@@ -24,6 +24,20 @@ function Rules.isUnlocked(config: any, data: any, zoneId: string): boolean
 	return zone ~= nil and (zone.cost == 0 or (data.zones ~= nil and data.zones[zoneId] == true))
 end
 
+-- Multipliers stack for this player: rebirths, equipped pets and an optional pass bonus.
+function Rules.stack(
+	config: any,
+	data: any,
+	petBonuses: { number },
+	passBonus: number
+): { [string]: { number } }
+	return {
+		rebirth = { config.rebirth.bonusPerRebirth * (data.rebirths or 0) },
+		pet = petBonuses,
+		pass = { passBonus },
+	}
+end
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
