@@ -7,6 +7,7 @@ local SPECS = {
 	Architecture = require("./Architecture.spec"),
 	Guard = require("./Guard.spec"),
 	Remote = require("./Remote.spec"),
+	Analytics = require("./Analytics.spec"),
 }
 
 local passed, failed = 0, 0
