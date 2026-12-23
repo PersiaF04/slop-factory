@@ -6,6 +6,7 @@ local SPECS = {
 	FactoryCli = require("./FactoryCli.spec"),
 	Architecture = require("./Architecture.spec"),
 	Guard = require("./Guard.spec"),
+	Remote = require("./Remote.spec"),
 }
 
 local passed, failed = 0, 0
