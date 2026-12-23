@@ -1,10 +1,27 @@
+local fs = require("@lune/fs")
 local process = require("@lune/process")
 local Cli = require("./cli")
+local Generate = require("./generate")
+local Spec = require("./spec")
 
 local command, err = Cli.parse(process.args)
 if not command then
 	print(err)
 	process.exit(2)
 end
-print(`{command.name}: not implemented yet ({command.spec})`)
-process.exit(1)
+assert(command, err)
+
+local spec, errors = Spec.parse(fs.readFile(command.spec), command.template)
+if not spec then
+	print(`{command.spec} is invalid:\n  {table.concat(errors, "\n  ")}`)
+	process.exit(1)
+end
+if command.name == "new" then
+	local folder = string.match(command.spec, "^(.*)/[^/]+$") or "."
+	for name, content in Generate.files(command.template, spec, command.spec) do
+		fs.writeFile(`{folder}/{name}`, content)
+		print(`wrote {folder}/{name}`)
+	end
+else
+	print(`{command.spec} is valid`)
+end
