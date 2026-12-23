@@ -1,0 +1,11 @@
+{
+  "name": "slop-factory",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": {
+        "$path": "packages/framework/src"
+      }
+    }
+  }
+}

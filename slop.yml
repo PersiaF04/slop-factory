@@ -1,0 +1,7 @@
+# Selene std: Roblox plus string requires (`require("./Module")`), which
+# both Roblox and Lune support. Lets one codebase run in-game and under Lune.
+base: roblox
+globals:
+  require:
+    args:
+      - type: any

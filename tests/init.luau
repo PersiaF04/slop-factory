@@ -1,0 +1,30 @@
+-- Minimal Lune test runner: `lune run tests`. Add new spec modules to SPECS.
+local process = require("@lune/process")
+
+local SPECS = {
+	Version = require("./Version.spec"),
+}
+
+local passed, failed = 0, 0
+
+for suite, spec in SPECS do
+	spec({
+		test = function(name: string, fn: () -> ())
+			local ok, err = pcall(fn)
+			if ok then
+				passed += 1
+			else
+				failed += 1
+				print(`FAIL {suite}: {name}\n  {err}`)
+			end
+		end,
+		expect = function(condition: any, message: string?)
+			if not condition then
+				error(message or "expectation failed", 2)
+			end
+		end,
+	})
+end
+
+print(`{passed} passed, {failed} failed`)
+process.exit(if failed == 0 and passed > 0 then 0 else 1)
