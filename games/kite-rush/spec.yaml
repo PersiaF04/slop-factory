@@ -1,0 +1,33 @@
+# Kite Rush: an original simulator. Generate with:
+#   lune run tools/factory new simulator games/kite-rush/spec.yaml
+template: simulator
+name: Kite Rush
+slug: kite-rush
+saveVersion: 1
+theme: { primary: "#4dabf7", accent: "#ffd43b" }
+currencies: [Breeze, Gems]
+train: { currency: Breeze, base: 1, cooldown: 0.2 }
+zones:
+  - { id: meadow, name: Meadow, cost: 0, bonus: 0 }
+  - { id: cliffs, name: Windy Cliffs, cost: 5000, bonus: 1 }
+  - { id: peak, name: Storm Peak, cost: 250000, bonus: 4 }
+rebirth: { currency: Breeze, baseCost: 100000, growth: 1.6, bonusPerRebirth: 0.5, reset: [Breeze] }
+collection:
+  rarities:
+    - { name: Common, weight: 75 }
+    - { name: Rare, weight: 22 }
+    - { name: Legendary, weight: 3 }
+  collectibles:
+    - { id: puff_sprite, name: Puff Sprite, rarity: Common, value: 1, bonus: 0.1 }
+    - { id: leaf_glider, name: Leaf Glider, rarity: Common, value: 2, bonus: 0.15 }
+    - { id: gale_moth, name: Gale Moth, rarity: Rare, value: 10, bonus: 0.5 }
+    - { id: thunder_ray, name: Thunder Ray, rarity: Legendary, value: 100, bonus: 2 }
+egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
+inventory: { capacity: 50, slots: 3 }
+monetization:
+  # Placeholder ids until the products exist on Roblox.
+  products:
+    - { id: 1, name: Gem Pack, grant: { currency: Gems, amount: 100 } }
+  passes:
+    - { id: 2, name: Double Breeze, perk: { bonus: 1 } }
+    - { id: 3, name: Auto Train, perk: { autoTrain: true } }
