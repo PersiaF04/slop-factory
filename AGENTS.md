@@ -28,7 +28,7 @@ The server owns currency, inventory and purchases. Clients send intents, never r
 | --- | --- |
 | `packages/framework/` | Shared Luau framework (saves, economy, monetization, ...) |
 | `templates/` | Genre templates built on the framework |
-| `games/` | Generated game projects, one folder per spec |
+| `games/` | One folder per game: `spec.yaml` plus generated `Config.luau` and `default.project.json` (golden-tested) |
 | `tools/factory/` | Lune CLI: `spec.yaml` -> game project |
 | `vendor/` | Third-party Luau fetched by `tools/vendor.sh` (not committed) |
 | `tests/` | Lune specs, run with `lune run tests` |
