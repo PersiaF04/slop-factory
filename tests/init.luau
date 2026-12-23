@@ -19,6 +19,7 @@ local SPECS = {
 	Collectibles = require("./Collectibles.spec"),
 	Inventory = require("./Inventory.spec"),
 	Trades = require("./Trades.spec"),
+	Simulator = require("./Simulator.spec"),
 }
 
 local passed, failed = 0, 0

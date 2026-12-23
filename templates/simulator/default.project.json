@@ -1,0 +1,22 @@
+{
+  "name": "simulator",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": {
+        "$path": "../../packages/framework/src"
+      },
+      "Simulator": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": {
+          "$path": "../../vendor/ProfileStore.luau"
+        }
+      }
+    }
+  }
+}
