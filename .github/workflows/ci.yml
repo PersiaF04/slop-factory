@@ -19,7 +19,7 @@ jobs:
       - name: Format
         run: stylua --check .
       - name: Lint
-        run: selene packages tests
+        run: selene packages tests tools
       - name: Build place
         run: |
           mkdir -p build
