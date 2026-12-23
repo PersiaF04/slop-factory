@@ -26,7 +26,7 @@ function Monetization.start(options: Options)
 	local marketplace = options.marketplace or (game :: any):GetService("MarketplaceService")
 	local decisions = options.decisions or (Enum :: any).ProductPurchaseDecision
 
-	local actions = options.actions or {}
+	local actions: { [string]: (any, any, any) -> boolean } = options.actions or {}
 	for id, product in options.catalogue.products do
 		local action = product.grant.action
 		assert(action == nil or actions[action], `product {id}: no handler for action {action}`)
