@@ -3,7 +3,8 @@ local Validate = require("../packages/framework/src/Validate")
 
 return function(t)
 	t.test("rejects malformed remote args", function()
-		local checks = { Validate.integer(1, 10), Validate.oneOf({ "buy", "sell" }), Validate.string(8) }
+		local checks =
+			{ Validate.integer(1, 10), Validate.oneOf({ "buy", "sell" }), Validate.string(8) }
 		t.expect(Validate.args(checks, 3, "buy", "ok"))
 		t.expect(not Validate.args(checks, 3, "buy"), "missing arg")
 		t.expect(not Validate.args(checks, 3, "buy", "ok", true), "extra arg")
