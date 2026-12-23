@@ -1,0 +1,89 @@
+-- Obby client: mobile-first HUD. Stage counter, a skip button (hidden at the finish) and
+-- pass buttons that open Roblox purchase prompts, and the global top 10. Display only.
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Obby.Config)
+local Rules = require(ReplicatedStorage.Obby.Rules)
+local player = Players.LocalPlayer
+local total = #Config.stages
+local accent = Color3.fromHex(Config.theme.accent)
+
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn = "ObbyUI", false
+
+local function label(props: { [string]: any }): any
+	local l = Instance.new(props.ClassName or "TextLabel")
+	l.TextScaled = true
+	for key, value in props do
+		if key ~= "ClassName" then
+			(l :: any)[key] = value
+		end
+	end
+	l.Parent = gui
+	Instance.new("UICorner").Parent = l
+	return l
+end
+
+local stageLabel =
+	label({ Size = UDim2.fromScale(0.5, 0.07), Position = UDim2.fromScale(0.25, 0.02) })
+
+local skip = label({
+	ClassName = "TextButton",
+	Text = "Skip stage",
+	BackgroundColor3 = accent,
+	Size = UDim2.fromScale(0.3, 0.09),
+	Position = UDim2.fromScale(0.68, 0.86),
+})
+Instance.new("UISizeConstraint", skip).MinSize = Vector2.new(56, 44) -- touch target
+local skipProduct = Config.monetization.products[1]
+skip.Activated:Connect(function()
+	MarketplaceService:PromptProductPurchase(player, skipProduct.id)
+end)
+
+for index, pass in Config.monetization.passes do
+	local button = label({
+		ClassName = "TextButton",
+		Text = pass.name,
+		Size = UDim2.fromScale(0.22, 0.07),
+		Position = UDim2.fromScale(0.02, 0.86 - (index - 1) * 0.08),
+	})
+	button.Activated:Connect(function()
+		MarketplaceService:PromptGamePassPurchase(player, pass.id)
+	end)
+end
+
+local top = label({
+	Size = UDim2.fromScale(0.26, 0.3),
+	Position = UDim2.fromScale(0.72, 0.12),
+	TextScaled = false,
+})
+top.TextYAlignment, top.TextXAlignment, top.BackgroundTransparency =
+	Enum.TextYAlignment.Top, Enum.TextXAlignment.Left, 0.4
+
+local function refreshBoard()
+	local board = ReplicatedStorage:FindFirstChild("Leaderboard")
+	local lines = { "Top climbers" }
+	for _, entry in if board then board:GetChildren() else {} do
+		local rank, name = string.match(entry.Name, "^(%d+):(.+)$")
+		lines[tonumber(rank) :: number + 1] = `{rank}. {name}  stage {entry.Value}`
+	end
+	top.Text = table.concat(lines, "\n")
+end
+
+task.spawn(function()
+	local stage = player:WaitForChild("leaderstats"):WaitForChild("Stage")
+	local function refresh()
+		stageLabel.Text = Rules.stageLabel(stage.Value, total)
+		skip.Visible = stage.Value <= total
+	end
+	stage.Changed:Connect(refresh)
+	refresh()
+	while true do
+		refreshBoard()
+		task.wait(30)
+	end
+end)
+
+gui.Parent = player:WaitForChild("PlayerGui")
