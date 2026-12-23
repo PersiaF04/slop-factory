@@ -1,0 +1,17 @@
+{
+  "name": "lantern-climb",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": { "$path": "../../packages/framework/src" },
+      "Obby": {
+        "$className": "Folder",
+        "Rules": { "$path": "../../templates/obby/src/shared/Rules.luau" },
+        "Config": { "$path": "Config.luau" }
+      }
+    },
+    "ServerScriptService": { "Server": { "$path": "../../templates/obby/src/server" } },
+    "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "../../templates/obby/src/client" } } },
+    "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }
+  }
+}

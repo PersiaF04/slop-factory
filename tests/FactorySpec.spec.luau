@@ -48,4 +48,32 @@ return function(t)
 		local spec, errors = Spec.parse("zones: [", "simulator")
 		t.expect(spec == nil and string.find(errors[1], "invalid YAML", 1, true))
 	end)
+
+	t.test("obby specs: sample valid, field-named errors, unknown template", function()
+		local obby = fs.readFile("games/lantern-climb/spec.yaml")
+		local spec, errors = Spec.parse(obby, "obby")
+		t.expect(spec ~= nil and #spec.stages == 8, table.concat(errors, "\n"))
+		for _, case in
+			{
+				{ "zigzag]", "lava]", "stages[8]: must be one of" },
+				{
+					"walkSpeed: 24",
+					"walkSpeed: 500",
+					"monetization.passes[1].perk.walkSpeed: must be <= 50",
+				},
+				{
+					"action: skipStage",
+					"action: doubleCoins",
+					"monetization.products[1].grant.action: must be skipStage",
+				},
+			}
+		do
+			local _, found = Spec.parse(string.gsub(obby, case[1], case[2], 1), "obby")
+			t.expect(
+				string.find(table.concat(found, "\n"), case[3], 1, true),
+				`{case[2]} -> {table.concat(found, "; ")}`
+			)
+		end
+		t.expect(select(2, Spec.parse(obby, "racer"))[1] == "template: unknown template racer")
+	end)
 end
