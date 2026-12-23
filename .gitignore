@@ -5,3 +5,4 @@ roblox.yml
 *.rbxl
 *.rbxlx
 .env
+vendor/
