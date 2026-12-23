@@ -12,6 +12,9 @@ external:
   - id: roblox
     name: Roblox Open Cloud
     description: Places, assets and the live game servers
+  - id: elevenlabs
+    name: ElevenLabs
+    description: Sound effects generated from text prompts
   - id: github
     name: GitHub Actions
     description: CI checks, place builds and publishing
@@ -50,4 +53,6 @@ relations:
   - [github, roblox, publishes via Open Cloud]
   - [player, roblox, plays]
   - [dashboard, roblox, reads analytics exports]
+  - [factory, elevenlabs, generates SFX]
+  - [factory, roblox, uploads assets]
   - [framework, roblox, sends analytics, saves (ProfileStore) and purchases]
