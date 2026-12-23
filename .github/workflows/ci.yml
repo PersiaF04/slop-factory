@@ -34,9 +34,11 @@ jobs:
             https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.32.0/scripts/globalTypes.d.luau
           luau-lsp analyze --settings=.vscode/settings.json --definitions=globalTypes.d.luau \
             --sourcemap=sourcemap.json packages
-          rojo sourcemap templates/simulator -o simulator.sourcemap.json
-          luau-lsp analyze --settings=.vscode/settings.json --definitions=globalTypes.d.luau \
-            --sourcemap=simulator.sourcemap.json templates
+          # Rojo writes sourcemap paths relative to the project folder, so analyze from there.
+          cd templates/simulator
+          rojo sourcemap -o sourcemap.json
+          luau-lsp analyze --settings=../../.vscode/settings.json --definitions=../../globalTypes.d.luau \
+            --sourcemap=sourcemap.json src
       - name: Test
         run: lune run tests
       - uses: actions/upload-artifact@v4
