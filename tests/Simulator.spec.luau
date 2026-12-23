@@ -2,6 +2,7 @@ local Catalogue = require("../packages/framework/src/Catalogue")
 local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/simulator/src/shared/Config")
 local Economy = require("../packages/framework/src/Economy")
+local Inventory = require("../packages/framework/src/Inventory")
 local Multipliers = require("../packages/framework/src/Multipliers")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
@@ -60,5 +61,37 @@ return function(t)
 		t.expect(not Rules.unlockZone(Config, economy, "p", data, "cliffs"), "already owned")
 		t.expect(not Rules.unlockZone(Config, economy, "p", data, "meadow"), "free zone")
 		t.expect(Rules.isUnlocked(Config, data, "cliffs") and data.currencies.Breeze == 1000)
+	end)
+
+	t.test("hatching spends once per pet and stops when the inventory is full", function()
+		local economy = Economy.new(Config.currencies)
+		local inventory = Inventory.new({
+			collection = Collectibles.new(Config.collection),
+			capacity = 1,
+			slots = 1,
+		})
+		local data = Rules.defaults(Config)
+		local roll = function()
+			return "gale_moth"
+		end
+		t.expect(Rules.hatch(Config, economy, inventory, "p", data, roll) == nil, "can't afford")
+		data.currencies.Breeze = 1200
+		t.expect(
+			Rules.hatch(Config, economy, inventory, "p", data, roll) == "i1"
+				and data.currencies.Breeze == 700
+		)
+		t.expect(
+			Rules.hatch(Config, economy, inventory, "p", data, roll) == nil
+				and data.currencies.Breeze == 700
+		)
+	end)
+
+	t.test("pass bonus counts only owned bonus passes", function()
+		t.expect(Rules.passBonus(Config, function()
+			return false
+		end) == 0)
+		t.expect(Rules.passBonus(Config, function()
+			return true
+		end) == 1, "Double Breeze adds +1; Auto Train has no bonus")
 	end)
 end

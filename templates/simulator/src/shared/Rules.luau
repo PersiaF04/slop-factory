@@ -45,6 +45,38 @@ function Rules.unlockZone(
 	return ok, reason
 end
 
+-- Buys one egg: checks for inventory room first, then spends the price, then adds the pet
+-- picked by `roll` (server RNG). Returns the new item's uid.
+function Rules.hatch(
+	config: any,
+	economy: any,
+	inventory: any,
+	owner: any,
+	data: any,
+	roll: () -> string
+): (string?, string?)
+	if inventory:count(data) >= inventory.capacity then
+		return nil, "inventory full"
+	end
+	local price = { currency = config.egg.currency, amount = -config.egg.cost, reason = "Shop" }
+	local ok, reason = economy:apply(owner, data, price)
+	if not ok then
+		return nil, reason
+	end
+	return inventory:add(data, roll())
+end
+
+-- Summed bonus of the passes the player owns (`owns(passId)`), for the "pass" source.
+function Rules.passBonus(config: any, owns: (passId: number) -> boolean): number
+	local bonus = 0
+	for _, pass in config.monetization.passes do
+		if pass.perk.bonus and owns(pass.id) then
+			bonus += pass.perk.bonus
+		end
+	end
+	return bonus
+end
+
 -- Multipliers stack for this player: rebirths, equipped pets and an optional pass bonus.
 function Rules.stack(
 	config: any,
