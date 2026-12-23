@@ -1,0 +1,34 @@
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local Metrics = require("../tools/dashboard/metrics")
+
+local function near(a, b)
+	return a ~= nil and math.abs(a - b) < 1e-9
+end
+
+return function(t)
+	local fixture = serde.decode("json", fs.readFile("tools/dashboard/fixtures/sample.json"))
+
+	t.test("summarizes the recorded fixture", function()
+		local kite = Metrics.summarize(fixture.games[1])
+		t.expect(near(kite.d1, 638 / 2000) and near(kite.d7, 209 / 2000), "pooled cohort retention")
+		t.expect(near(kite.avgSessionSeconds, 720) and near(kite.robuxPerDau, 11400 / 4050))
+		t.expect(kite.hint == "keep")
+		local pebble = Metrics.summarize(fixture.games[2])
+		t.expect(near(pebble.d1, 0.11) and pebble.hint == "kill")
+	end)
+
+	t.test("hint thresholds", function()
+		t.expect(Metrics.hint(0.2, 0.05) == "iterate")
+		t.expect(Metrics.hint(0.3, 0.02) == "kill" and Metrics.hint(0.25, 0.08) == "keep")
+		t.expect(Metrics.hint(nil, 0.1) == "need data")
+	end)
+
+	t.test("missing data gives nil metrics, not errors", function()
+		local empty = Metrics.summarize({ slug = "new", name = "New Game" })
+		t.expect(empty.d1 == nil and empty.robuxPerDau == nil and empty.avgSessionSeconds == nil)
+		local partial =
+			Metrics.summarize({ slug = "p", name = "P", cohorts = { { size = 10, d1 = 3 } } })
+		t.expect(near(partial.d1, 0.3) and partial.d7 == nil and partial.hint == "need data")
+	end)
+end

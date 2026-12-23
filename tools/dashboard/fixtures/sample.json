@@ -1,0 +1,29 @@
+{
+  "recordedAt": "2026-12-20",
+  "games": [
+    {
+      "slug": "kite-rush",
+      "name": "Kite Rush",
+      "days": [
+        { "date": "2026-12-14", "dau": 1200, "robux": 3100 },
+        { "date": "2026-12-15", "dau": 1350, "robux": 3900 },
+        { "date": "2026-12-16", "dau": 1500, "robux": 4400 }
+      ],
+      "cohorts": [
+        { "date": "2026-12-06", "size": 900, "d1": 297, "d7": 99 },
+        { "date": "2026-12-07", "size": 1100, "d1": 341, "d7": 110 }
+      ],
+      "sessions": { "count": 5200, "seconds": 3744000 }
+    },
+    {
+      "slug": "pebble-tycoon",
+      "name": "Pebble Tycoon",
+      "days": [
+        { "date": "2026-12-15", "dau": 400, "robux": 120 },
+        { "date": "2026-12-16", "dau": 380, "robux": 90 }
+      ],
+      "cohorts": [{ "date": "2026-12-07", "size": 600, "d1": 66, "d7": 12 }],
+      "sessions": { "count": 900, "seconds": 216000 }
+    }
+  ]
+}
