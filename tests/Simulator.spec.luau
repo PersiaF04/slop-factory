@@ -1,6 +1,7 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
 local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/simulator/src/shared/Config")
+local Economy = require("../packages/framework/src/Economy")
 local Multipliers = require("../packages/framework/src/Multipliers")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
@@ -45,5 +46,19 @@ return function(t)
 		local total = Multipliers.total(Rules.stack(Config, data, { 0.5, 0.5 }, 1))
 		t.expect(total == 2 * 2 * 2, `rebirth x2, pets x2, pass x2, got {total}`)
 		t.expect(Rules.trainGain(Config, "cliffs", total) == 16)
+	end)
+
+	t.test("buying a zone spends its cost once", function()
+		local economy = Economy.new(Config.currencies)
+		local data = Rules.defaults(Config)
+		data.currencies.Breeze = 6000
+		t.expect(not Rules.unlockZone(Config, economy, "p", data, "peak"), "too expensive")
+		t.expect(
+			Rules.unlockZone(Config, economy, "p", data, "cliffs")
+				and data.currencies.Breeze == 1000
+		)
+		t.expect(not Rules.unlockZone(Config, economy, "p", data, "cliffs"), "already owned")
+		t.expect(not Rules.unlockZone(Config, economy, "p", data, "meadow"), "free zone")
+		t.expect(Rules.isUnlocked(Config, data, "cliffs") and data.currencies.Breeze == 1000)
 	end)
 end

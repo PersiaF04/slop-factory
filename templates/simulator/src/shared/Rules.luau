@@ -24,6 +24,27 @@ function Rules.isUnlocked(config: any, data: any, zoneId: string): boolean
 	return zone ~= nil and (zone.cost == 0 or (data.zones ~= nil and data.zones[zoneId] == true))
 end
 
+-- Buys a paid zone with the config's train currency through the economy ledger.
+function Rules.unlockZone(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	zoneId: string
+): (boolean, string?)
+	local zone = Rules.zone(config, zoneId)
+	if not zone or Rules.isUnlocked(config, data, zoneId) then
+		return false, "nothing to unlock"
+	end
+	local delta = { currency = config.train.currency, amount = -zone.cost, reason = "Shop" }
+	local ok, reason = economy:apply(owner, data, delta)
+	if ok then
+		data.zones = data.zones or {}
+		data.zones[zoneId] = true
+	end
+	return ok, reason
+end
+
 -- Multipliers stack for this player: rebirths, equipped pets and an optional pass bonus.
 function Rules.stack(
 	config: any,
