@@ -9,7 +9,7 @@ if not command then
 	print(err)
 	process.exit(2)
 end
-assert(command)
+assert(command, err)
 
 local spec, errors = Spec.parse(fs.readFile(command.spec), command.template)
 if not spec then
