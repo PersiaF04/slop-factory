@@ -27,4 +27,15 @@ return function(t)
 		t.expect(Rules.skip(data, 8) and data.stage == 9 and data.best == 9, "skip onto the finish")
 		t.expect(not Rules.skip(data, 8) and data.stage == 9, "nothing left to skip")
 	end)
+
+	t.test("one checkpoint per stage start plus the finish, climbing", function()
+		local pads = Rules.checkpoints(Config)
+		t.expect(#pads == #Config.stages + 1 and pads[1].number == 1)
+		for i = 2, #pads do
+			t.expect(
+				pads[i].position[2] > pads[i - 1].position[2]
+					and pads[i].position[3] > pads[i - 1].position[3]
+			)
+		end
+	end)
 end
