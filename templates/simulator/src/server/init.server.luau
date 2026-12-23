@@ -110,6 +110,11 @@ task.spawn(function()
 	end
 end)
 
+-- Server -> client copy of the inventory for the pets panel (read-only on the client).
+local inventorySync = Instance.new("RemoteEvent")
+inventorySync.Name = "InventorySync"
+inventorySync.Parent = remotes
+
 local rng = Random.new()
 remote("HatchEgg", {}, function(player, data)
 	Rules.hatch(Config, economy, inventory, player, data, function()
@@ -117,10 +122,12 @@ remote("HatchEgg", {}, function(player, data)
 			return rng:NextNumber()
 		end).id
 	end)
+	inventorySync:FireClient(player, data.inventory)
 end)
 
-remote("Equip", { Validate.string(16), Validate.boolean() }, function(_player, data, uid, equipped)
+remote("Equip", { Validate.string(16), Validate.boolean() }, function(player, data, uid, equipped)
 	inventory:setEquipped(data, uid, equipped)
+	inventorySync:FireClient(player, data.inventory)
 end)
 
 -- One platform per zone, built from the config, side by side along X.
@@ -172,6 +179,7 @@ local function onPlayerAdded(player: Player)
 		value.Parent = stats
 	end
 	stats.Parent = player
+	inventorySync:FireClient(player, data.inventory)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)

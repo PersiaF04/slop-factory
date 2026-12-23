@@ -1,0 +1,118 @@
+-- Simulator client: mobile-first UI. Scale-based layout, thumb-reachable buttons along the
+-- bottom, text that scales. Shows server state and sends intents only.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Simulator.Config)
+local Rules = require(ReplicatedStorage.Simulator.Rules)
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local player = Players.LocalPlayer
+
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
+
+local function make(className: string, props: { [string]: any }, parent: Instance): any
+	local instance = Instance.new(className)
+	for key, value in props do
+		(instance :: any)[key] = value
+	end
+	instance.Parent = parent
+	return instance
+end
+
+local function button(text: string, position: UDim2, size: UDim2, onClick: () -> ()): TextButton
+	local b = make(
+		"TextButton",
+		{ Text = text, Position = position, Size = size, TextScaled = true },
+		gui
+	)
+	b.AnchorPoint = Vector2.new(0.5, 1)
+	make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, b)
+	make("UISizeConstraint", { MinSize = Vector2.new(56, 44) }, b) -- touch-target minimum
+	b.Activated:Connect(onClick)
+	return b
+end
+
+-- Balances along the top, from leaderstats.
+local bar = make("TextLabel", {
+	Size = UDim2.fromScale(0.6, 0.07),
+	Position = UDim2.fromScale(0.5, 0.02),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextScaled = true,
+	BackgroundTransparency = 0.4,
+}, gui)
+local function refreshBar()
+	local stats = player:FindFirstChild("leaderstats")
+	local parts = {}
+	for _, currency in Config.currencies do
+		local value = stats and stats:FindFirstChild(currency)
+		table.insert(parts, `{currency} {Rules.abbreviate(value and value.Value or 0)}`)
+	end
+	bar.Text = table.concat(parts, "   ")
+end
+task.spawn(function()
+	local stats = player:WaitForChild("leaderstats")
+	for _, value in stats:GetChildren() do
+		value.Changed:Connect(refreshBar)
+	end
+	refreshBar()
+end)
+
+-- Big train button in the thumb zone; secondary actions beside it.
+button("Train", UDim2.fromScale(0.5, 0.97), UDim2.fromScale(0.3, 0.14), function()
+	remotes.Train:FireServer()
+end)
+local zoneIndex = 1
+local function goToZone(step: number)
+	zoneIndex = math.clamp(zoneIndex + step, 1, #Config.zones)
+	local zone = Config.zones[zoneIndex]
+	remotes.UnlockZone:FireServer(zone.id)
+	remotes.EnterZone:FireServer(zone.id)
+end
+button("<", UDim2.fromScale(0.1, 0.97), UDim2.fromScale(0.12, 0.1), function()
+	goToZone(-1)
+end)
+button(">", UDim2.fromScale(0.9, 0.97), UDim2.fromScale(0.12, 0.1), function()
+	goToZone(1)
+end)
+button(
+	`{Config.egg.name}\n{Rules.abbreviate(Config.egg.cost)}`,
+	UDim2.fromScale(0.26, 0.82),
+	UDim2.fromScale(0.2, 0.09),
+	function()
+		remotes.HatchEgg:FireServer()
+	end
+)
+button("Rebirth", UDim2.fromScale(0.74, 0.82), UDim2.fromScale(0.2, 0.09), function()
+	remotes.Rebirth:FireServer()
+end)
+
+-- Pets panel: tap a pet to equip or unequip it.
+local pets = make("ScrollingFrame", {
+	Size = UDim2.fromScale(0.28, 0.5),
+	Position = UDim2.fromScale(0.01, 0.12),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	BackgroundTransparency = 0.5,
+}, gui)
+make("UIListLayout", { Padding = UDim.new(0, 4) }, pets)
+remotes.InventorySync.OnClientEvent:Connect(function(items)
+	for _, child in pets:GetChildren() do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+	for uid, item in items or {} do
+		local name = item.id
+		for _, collectible in Config.collection.collectibles do
+			name = if collectible.id == item.id then collectible.name else name
+		end
+		local entry = make("TextButton", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, pets)
+		entry.Text = if item.equipped then `[x] {name}` else name
+		entry.Activated:Connect(function()
+			remotes.Equip:FireServer(uid, not item.equipped)
+		end)
+	end
+end)
+
+gui.Parent = player:WaitForChild("PlayerGui")
