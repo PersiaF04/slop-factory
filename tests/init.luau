@@ -13,6 +13,7 @@ local SPECS = {
 	Vendor = require("./Vendor.spec"),
 	Economy = require("./Economy.spec"),
 	Rebirth = require("./Rebirth.spec"),
+	Receipts = require("./Receipts.spec"),
 }
 
 local passed, failed = 0, 0
