@@ -29,6 +29,10 @@ local function vector(t: { number }): Vector3
 	return Vector3.new(t[1], t[2], t[3])
 end
 
+local function point(t: { number }): Movement.Point
+	return { X = t[1], Y = t[2], Z = t[3] }
+end
+
 local function spawnAt(player: Player, stage: number)
 	local character = player.Character
 	if character then
@@ -54,8 +58,8 @@ local function onCheckpoint(player: Player, checkpoint: number)
 	local seconds = now - (lastReach[player] or 0)
 	if
 		not Movement.plausible(
-			vector(Rules.origin(from)),
-			vector(Rules.origin(checkpoint)),
+			point(Rules.origin(from)),
+			point(Rules.origin(checkpoint)),
 			seconds,
 			60,
 			10
