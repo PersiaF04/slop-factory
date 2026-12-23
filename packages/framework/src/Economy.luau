@@ -18,7 +18,7 @@ function Economy.new(currencies: { string }, onChanged: OnChanged?): Economy
 	return setmetatable({ currencies = currencies, onChanged = onChanged }, Economy)
 end
 
-function Economy.balance(self: Economy, data: any, currency: string): number
+function Economy.balance(_self: Economy, data: any, currency: string): number
 	local currencies = data.currencies or {}
 	return currencies[currency] or 0
 end
