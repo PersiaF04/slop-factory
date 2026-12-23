@@ -27,6 +27,7 @@ local SPECS = {
 	Obby = require("./Obby.spec"),
 	AssetsPng = require("./AssetsPng.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
+	AssetsPlan = require("./AssetsPlan.spec"),
 }
 
 local passed, failed = 0, 0
