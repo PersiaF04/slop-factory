@@ -24,6 +24,7 @@ local SPECS = {
 	FactorySchema = require("./FactorySchema.spec"),
 	FactorySpec = require("./FactorySpec.spec"),
 	FactoryGolden = require("./FactoryGolden.spec"),
+	Obby = require("./Obby.spec"),
 }
 
 local passed, failed = 0, 0

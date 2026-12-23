@@ -1,0 +1,30 @@
+local Catalogue = require("../packages/framework/src/Catalogue")
+local Config = require("../templates/obby/src/shared/Config")
+local Rules = require("../templates/obby/src/shared/Rules")
+
+return function(t)
+	t.test("sample config lays out every stage and passes the catalogue", function()
+		local stages = Rules.layout(Config)
+		t.expect(#stages == #Config.stages and #stages[1] == 2 and #stages[2] == 1)
+		t.expect(stages[3][1].offset[3] == 2 * Rules.STAGE_LENGTH + 20, "beam placed in stage 3")
+		Catalogue.new(Config.monetization, {})
+		t.expect(not pcall(Rules.layout, { stages = { "steps", "lava" } }), "unknown module")
+	end)
+
+	t.test("checkpoints only count in order", function()
+		local data = {}
+		t.expect(not Rules.reach(data, 3, 8), "can't jump ahead")
+		t.expect(Rules.reach(data, 2, 8) and data.stage == 2 and data.best == 2)
+		t.expect(
+			not Rules.reach(data, 2, 8) and not Rules.reach(data, 1, 8),
+			"going back changes nothing"
+		)
+		t.expect(Rules.reach(data, 3, 8) and data.stage == 3)
+	end)
+
+	t.test("skip advances one stage and refuses at the finish", function()
+		local data = { stage = 8 }
+		t.expect(Rules.skip(data, 8) and data.stage == 9 and data.best == 9, "skip onto the finish")
+		t.expect(not Rules.skip(data, 8) and data.stage == 9, "nothing left to skip")
+	end)
+end
