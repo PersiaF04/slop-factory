@@ -1,5 +1,5 @@
 build/
-sourcemap.json
+*sourcemap.json
 globalTypes.d.luau
 roblox.yml
 *.rbxl

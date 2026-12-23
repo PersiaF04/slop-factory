@@ -39,7 +39,8 @@ The server owns currency, inventory and purchases. Clients send intents, never r
 ```sh
 rokit install
 tools/vendor.sh   # pinned third-party Luau (ProfileStore) into vendor/
-stylua --check . && selene packages tests tools
+stylua --check . && selene packages templates tests tools
 rojo build -o build/slop-factory.rbxl
+rojo build templates/simulator -o build/simulator.rbxl
 lune run tests
 ```

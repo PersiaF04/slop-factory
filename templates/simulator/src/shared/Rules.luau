@@ -1,0 +1,36 @@
+--!strict
+-- Pure simulator rules shared by server and client (the client only uses them for display).
+
+local Rules = {}
+
+-- Breeze earned by one training click.
+function Rules.trainGain(config: any, zoneId: string, multiplier: number): number
+	local zone = Rules.zone(config, zoneId)
+	return math.floor(config.train.base * (1 + (zone and zone.bonus or 0)) * multiplier)
+end
+
+function Rules.zone(config: any, zoneId: string): any
+	for _, zone in config.zones do
+		if zone.id == zoneId then
+			return zone
+		end
+	end
+	return nil
+end
+
+-- Free zones are always open; paid zones once bought (data.zones[id] = true).
+function Rules.isUnlocked(config: any, data: any, zoneId: string): boolean
+	local zone = Rules.zone(config, zoneId)
+	return zone ~= nil and (zone.cost == 0 or (data.zones ~= nil and data.zones[zoneId] == true))
+end
+
+-- Defaults for a new save, derived from the config.
+function Rules.defaults(config: any): { [string]: any }
+	local currencies = {}
+	for _, currency in config.currencies do
+		currencies[currency] = 0
+	end
+	return { currencies = currencies, zones = {}, rebirths = 0, inventory = {}, nextUid = 0 }
+end
+
+return Rules
