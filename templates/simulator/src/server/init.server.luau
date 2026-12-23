@@ -7,9 +7,11 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Simulator.Config)
 local Analytics = require(Framework.Analytics)
+local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Economy = require(Framework.Economy)
 local Inventory = require(Framework.Inventory)
+local Monetization = require(Framework.Monetization)
 local Multipliers = require(Framework.Multipliers)
 local Rebirth = require(Framework.Rebirth)
 local RateLimit = require(Framework.RateLimit)
@@ -35,8 +37,9 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 end)
 
 local analytics = Analytics.new()
+local collection = Collectibles.new(Config.collection)
 local inventory = Inventory.new({
-	collection = Collectibles.new(Config.collection),
+	collection = collection,
 	capacity = Config.inventory.capacity,
 	slots = Config.inventory.slots,
 })
@@ -66,8 +69,16 @@ local function remote(name: string, checks: { any }, handler: (Player, any, ...a
 	}))
 end
 
-local function passBonus(_player: Player): number
-	return 0 -- game passes arrive with monetization wiring
+local passes = Monetization.start({
+	saves = saves,
+	economy = economy,
+	catalogue = Catalogue.new(Config.monetization, Config.currencies),
+})
+
+local function passBonus(player: Player): number
+	return Rules.passBonus(Config, function(passId)
+		return passes.owns(player, passId)
+	end)
 end
 
 local function train(player: Player, data: any)
@@ -83,6 +94,34 @@ local function train(player: Player, data: any)
 end
 
 remote("Train", {}, train)
+
+-- Auto Train pass: the server trains for owners once per second.
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			for _, pass in Config.monetization.passes do
+				if data and pass.perk.autoTrain and passes.owns(player, pass.id) then
+					train(player, data)
+				end
+			end
+		end
+	end
+end)
+
+local rng = Random.new()
+remote("HatchEgg", {}, function(player, data)
+	Rules.hatch(Config, economy, inventory, player, data, function()
+		return Collectibles.roll(collection, function()
+			return rng:NextNumber()
+		end).id
+	end)
+end)
+
+remote("Equip", { Validate.string(16), Validate.boolean() }, function(_player, data, uid, equipped)
+	inventory:setEquipped(data, uid, equipped)
+end)
 
 -- One platform per zone, built from the config, side by side along X.
 local zoneIds, pads = {}, {}
