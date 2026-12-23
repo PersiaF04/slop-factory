@@ -94,4 +94,10 @@ return function(t)
 			return true
 		end) == 1, "Double Breeze adds +1; Auto Train has no bonus")
 	end)
+
+	t.test("numbers abbreviate for small screens", function()
+		t.expect(Rules.abbreviate(999) == "999" and Rules.abbreviate(1250) == "1.2K")
+		t.expect(Rules.abbreviate(3_460_000) == "3.4M" and Rules.abbreviate(5.6e9) == "5.6B")
+		t.expect(Rules.abbreviate(7.8e12) == "7.8T" and Rules.abbreviate(0) == "0")
+	end)
 end

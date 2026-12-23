@@ -91,6 +91,16 @@ function Rules.stack(
 	}
 end
 
+-- Short number for small screens: 999, 1.2K, 3.4M, 5.6B, 7.8T.
+function Rules.abbreviate(n: number): string
+	for _, unit in { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } } do
+		if math.abs(n) >= unit[1] then
+			return string.format("%.1f%s", math.floor(n / unit[1] * 10) / 10, unit[2])
+		end
+	end
+	return tostring(math.floor(n))
+end
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
