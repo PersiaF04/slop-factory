@@ -11,6 +11,8 @@ export type Options = {
 	saves: any,
 	economy: Economy.Economy,
 	catalogue: Catalogue.Catalogue,
+	-- Handlers for action products: must not yield, return true once applied to `data`.
+	actions: { [string]: (player: any, data: any, product: any) -> boolean }?,
 	-- Injected in tests; the Roblox services and Enum by default.
 	players: any?,
 	marketplace: any?,
@@ -24,6 +26,12 @@ function Monetization.start(options: Options)
 	local marketplace = options.marketplace or (game :: any):GetService("MarketplaceService")
 	local decisions = options.decisions or (Enum :: any).ProductPurchaseDecision
 
+	local actions = options.actions or {}
+	for id, product in options.catalogue.products do
+		local action = product.grant.action
+		assert(action == nil or actions[action], `product {id}: no handler for action {action}`)
+	end
+
 	local passes = Passes.new(function(userId, passId)
 		return marketplace:UserOwnsGamePassAsync(userId, passId)
 	end)
@@ -35,6 +43,10 @@ function Monetization.start(options: Options)
 			return player and options.saves.get(player)
 		end,
 		grant = function(userId, data, product)
+			local action = product.grant.action
+			if action then
+				return actions[action](players:GetPlayerByUserId(userId), data, product)
+			end
 			local delta =
 				{ currency = product.grant.currency, amount = product.grant.amount, reason = "IAP" }
 			return (options.economy:apply(players:GetPlayerByUserId(userId), data, delta))

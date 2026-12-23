@@ -16,7 +16,8 @@ end
 local function world()
 	local saved, online = {}, {}
 	local fake = FakeProfileStore(saved, {})
-	local schema = SaveSchema.new({ version = 1, defaults = { currencies = { Coins = 0 } } })
+	local schema =
+		SaveSchema.new({ version = 1, defaults = { currencies = { Coins = 0 }, stage = 1 } })
 	local saves = Saves.new({
 		profileStore = fake,
 		storeName = "P",
@@ -37,8 +38,12 @@ local function world()
 			return false
 		end,
 	}
-	local spec =
-		{ products = { { id = 5, name = "Pouch", grant = { currency = "Coins", amount = 250 } } } }
+	local spec = {
+		products = {
+			{ id = 5, name = "Pouch", grant = { currency = "Coins", amount = 250 } },
+			{ id = 6, name = "Skip Stage", grant = { action = "skip" } },
+		},
+	}
 	Monetization.start({
 		saves = saves,
 		economy = Economy.new({ "Coins" }),
@@ -46,6 +51,12 @@ local function world()
 		players = players,
 		marketplace = marketplace,
 		decisions = { PurchaseGranted = "Granted", NotProcessedYet = "Retry" },
+		actions = {
+			skip = function(_, data)
+				data.stage += 1
+				return true
+			end,
+		},
 	})
 	local player = { UserId = 7, Parent = "Players", Kick = function() end }
 	online[7] = player
@@ -73,6 +84,33 @@ return function(t)
 		t.expect(
 			processReceipt({ PurchaseId = "r3", PlayerId = 7, ProductId = 404 }) == "Retry",
 			"unknown"
+		)
+	end)
+
+	t.test("action products run their handler exactly once", function()
+		local processReceipt, saves, player, saved = world()
+		saves.load(player)
+		local receipt = { PurchaseId = "s1", PlayerId = 7, ProductId = 6 }
+		t.expect(processReceipt(receipt) == "Granted" and processReceipt(receipt) == "Granted")
+		t.expect(saves.get(player).stage == 2 and saved.Player_7.stage == 2, "skipped once")
+	end)
+
+	t.test("action products need a handler and a valid action", function()
+		local spec = { products = { { id = 9, name = "Mystery", grant = { action = "nope" } } } }
+		t.expect(not pcall(Monetization.start, {
+			saves = {},
+			economy = Economy.new({}),
+			catalogue = Catalogue.new(spec, {}),
+			players = {},
+			marketplace = {},
+			decisions = {},
+		}))
+		t.expect(
+			not pcall(
+				Catalogue.new,
+				{ products = { { id = 9, name = "X", grant = { action = 1 } } } },
+				{}
+			)
 		)
 	end)
 end

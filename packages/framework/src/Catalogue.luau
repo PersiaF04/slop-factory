@@ -1,6 +1,7 @@
 --!strict
 -- Developer products and game passes from the game spec, validated at startup.
---   products: { { id, name, grant = { currency, amount } } }
+--   products: { { id, name, grant = { currency, amount } | { action } } }
+--   (an action product, e.g. skip a stage, is granted by a game-supplied handler)
 --   passes:   { { id, name, perk } }   -- perk is read by the template (e.g. a multiplier)
 
 export type Catalogue = { products: { [number]: any }, passes: { [number]: any } }
@@ -33,6 +34,13 @@ function Catalogue.new(spec: any, currencies: { string }): Catalogue
 	for id, product in products do
 		local grant = product.grant
 		assert(type(grant) == "table", `product {id}: missing grant`)
+		if grant.action ~= nil then
+			assert(
+				type(grant.action) == "string" and grant.action ~= "",
+				`product {id}: bad action`
+			)
+			continue
+		end
 		assert(
 			table.find(currencies, grant.currency),
 			`product {id}: unknown currency {grant.currency}`
