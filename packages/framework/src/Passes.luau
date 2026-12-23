@@ -11,7 +11,7 @@ function Passes.new(userOwnsGamePassAsync: Lookup)
 	local self = {}
 
 	function self.owns(player: any, passId: number): boolean
-		local owned = cache[player] or {}
+		local owned: { [number]: boolean } = cache[player] or {}
 		cache[player] = owned
 		if owned[passId] == nil then
 			local ok, result = pcall(userOwnsGamePassAsync, player.UserId, passId)

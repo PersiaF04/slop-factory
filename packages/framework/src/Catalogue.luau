@@ -17,7 +17,7 @@ local function index(
 	names: { [string]: boolean }
 ): { [number]: any }
 	local byId = {}
-	for i, entry in entries or {} do
+	for i, entry in (entries or {}) :: { any } do
 		assert(positiveInteger(entry.id), `{kind} {i}: id must be a positive integer`)
 		assert(type(entry.name) == "string" and entry.name ~= "", `{kind} {entry.id}: missing name`)
 		assert(byId[entry.id] == nil, `{kind} {entry.id}: duplicate id`)
