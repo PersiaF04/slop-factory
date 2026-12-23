@@ -67,6 +67,11 @@ function Rules.reach(data: any, checkpoint: number, total: number): boolean
 	return true
 end
 
+-- Label for the stage counter, e.g. "Stage 3 / 8" or "Finished!".
+function Rules.stageLabel(stage: number, total: number): string
+	return if stage > total then "Finished!" else `Stage {stage} / {total}`
+end
+
 -- The skip-stage product's action. Refuses at the finish so a purchase never does nothing.
 function Rules.skip(data: any, total: number): boolean
 	return Rules.reach(data, (data.stage or 1) + 1, total)

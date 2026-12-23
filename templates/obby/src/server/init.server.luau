@@ -149,6 +149,27 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
+-- Global leaderboard: top 10 best stages, refreshed every minute into ReplicatedStorage.
+local board = Instance.new("Folder")
+board.Name = "Leaderboard"
+board.Parent = ReplicatedStorage
+task.spawn(function()
+	while true do
+		local ok, pages = pcall(bestStages.GetSortedAsync, bestStages, false, 10)
+		if ok then
+			board:ClearAllChildren()
+			for rank, entry in pages:GetCurrentPage() do
+				local value = Instance.new("IntValue")
+				local named, name =
+					pcall(Players.GetNameFromUserIdAsync, Players, tonumber(entry.key))
+				value.Name, value.Value = `{rank}:{if named then name else entry.key}`, entry.value
+				value.Parent = board
+			end
+		end
+		task.wait(60)
+	end
+end)
+
 Players.PlayerRemoving:Connect(function(player)
 	local data = saves.get(player)
 	if data then

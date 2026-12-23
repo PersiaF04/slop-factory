@@ -38,4 +38,8 @@ return function(t)
 			)
 		end
 	end)
+
+	t.test("stage label", function()
+		t.expect(Rules.stageLabel(1, 8) == "Stage 1 / 8" and Rules.stageLabel(9, 8) == "Finished!")
+	end)
 end
