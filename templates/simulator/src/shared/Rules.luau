@@ -93,9 +93,15 @@ end
 
 -- Short number for small screens: 999, 1.2K, 3.4M, 5.6B, 7.8T.
 function Rules.abbreviate(n: number): string
-	for _, unit in { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } } do
-		if math.abs(n) >= unit[1] then
-			return string.format("%.1f%s", math.floor(n / unit[1] * 10) / 10, unit[2])
+	local units = {
+		{ size = 1e12, suffix = "T" },
+		{ size = 1e9, suffix = "B" },
+		{ size = 1e6, suffix = "M" },
+		{ size = 1e3, suffix = "K" },
+	}
+	for _, unit in units do
+		if math.abs(n) >= unit.size then
+			return string.format("%.1f%s", math.floor(n / unit.size * 10) / 10, unit.suffix)
 		end
 	end
 	return tostring(math.floor(n))
