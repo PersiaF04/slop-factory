@@ -45,4 +45,4 @@ relations:
   - [github, framework, builds and checks]
   - [github, roblox, publishes via Open Cloud]
   - [player, roblox, plays]
-  - [framework, roblox, sends analytics events and saves (ProfileStore)]
+  - [framework, roblox, sends analytics, saves (ProfileStore) and purchases]

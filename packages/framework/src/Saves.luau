@@ -9,6 +9,7 @@ export type Options = {
 	profileStore: any,
 	storeName: string,
 	schema: SaveSchema.SaveSchema,
+	wait: ((seconds: number) -> number)?, -- task.wait by default
 }
 
 local Saves = {}
@@ -63,6 +64,25 @@ function Saves.new(options: Options)
 	function self.get(player: any): SaveSchema.Data?
 		local profile = profiles[player]
 		return if profile then profile.Data else nil
+	end
+
+	-- Saves now and yields until the persisted copy passes `check` (e.g. holds a purchase id),
+	-- or `timeout` seconds pass. Also succeeds if the player leaves and the final save has it.
+	function self.awaitSaved(player: any, check: (saved: any) -> boolean, timeout: number?): boolean
+		local profile = profiles[player]
+		if not profile then
+			return false
+		end
+		local sleep = options.wait or (task :: any).wait
+		local remaining = timeout or 30
+		profile:Save()
+		while not check(profile.LastSavedData) do
+			if remaining <= 0 then
+				return false
+			end
+			remaining -= sleep(0.5)
+		end
+		return true
 	end
 
 	-- Saves and ends the session. Call from PlayerRemoving.
