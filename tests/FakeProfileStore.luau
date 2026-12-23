@@ -26,11 +26,17 @@ return function(saved: { [string]: any }, sessions: { [string]: any })
 			end
 			local listeners = {}
 			local profile = { Data = copy(saved[key] or template), AddUserId = function() end }
+			profile.LastSavedData = copy(profile.Data)
 			profile.OnSessionEnd = {
 				Connect = function(_, fn)
 					table.insert(listeners, fn)
 				end,
 			}
+			function profile.Save(p)
+				if not Fake.saveFails then
+					saved[key], p.LastSavedData = copy(p.Data), copy(p.Data)
+				end
+			end
 			function profile.EndSession(p)
 				saved[key], sessions[key] = copy(p.Data), nil
 				for _, fn in listeners do

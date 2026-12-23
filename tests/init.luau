@@ -15,6 +15,7 @@ local SPECS = {
 	Rebirth = require("./Rebirth.spec"),
 	Receipts = require("./Receipts.spec"),
 	Catalogue = require("./Catalogue.spec"),
+	Monetization = require("./Monetization.spec"),
 }
 
 local passed, failed = 0, 0
