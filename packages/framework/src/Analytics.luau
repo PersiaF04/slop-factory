@@ -12,7 +12,7 @@ Analytics.CUSTOM = { "Rebirth", "Purchase", "SessionEnded", "RemoteRejected" }
 
 local function robloxSink(player: any, event: Event)
 	local service = (game :: any):GetService("AnalyticsService")
-	local f = event.fields or {}
+	local f: { [string]: any } = event.fields or {}
 	if event.kind == "onboarding" then
 		service:LogOnboardingFunnelStepEvent(player, event.value, event.name)
 	elseif event.kind == "economy" then
@@ -34,7 +34,7 @@ function Analytics.new(sink: Sink?, clock: (() -> number)?)
 	function self.onboarding(player: any, stepName: string)
 		local step = table.find(Analytics.ONBOARDING, stepName)
 		assert(step, `unknown onboarding step {stepName}`)
-		local done = stepsDone[player] or {}
+		local done: { [number]: boolean } = stepsDone[player] or {}
 		stepsDone[player] = done
 		if not done[step] then
 			done[step] = true
