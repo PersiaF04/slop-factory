@@ -26,7 +26,9 @@ jobs:
         run: |
           mkdir -p build
           rojo build default.project.json -o build/slop-factory.rbxl
-          rojo build templates/simulator -o build/simulator.rbxl
+          for template in templates/*/; do
+            rojo build "$template" -o "build/$(basename "$template").rbxl"
+          done
           for project in games/*/default.project.json; do
             slug="$(basename "$(dirname "$project")")"
             rojo build "$project" -o "build/$slug.rbxl"
@@ -40,10 +42,11 @@ jobs:
             --sourcemap=sourcemap.json packages
           # Rojo writes sourcemap paths relative to the project folder, so analyze from there.
           # Third-party vendor/ code is not ours to type-check; our code stays strict.
-          cd templates/simulator
-          rojo sourcemap -o sourcemap.json
-          luau-lsp analyze --settings=../../.vscode/settings.json --definitions=../../globalTypes.d.luau \
-            --ignore="**/vendor/**" --sourcemap=sourcemap.json src
+          for template in templates/*/; do
+            (cd "$template" && rojo sourcemap -o sourcemap.json && luau-lsp analyze \
+              --settings=../../.vscode/settings.json --definitions=../../globalTypes.d.luau \
+              --ignore="**/vendor/**" --sourcemap=sourcemap.json src)
+          done
       - name: Test
         run: lune run tests
       - name: Dashboard

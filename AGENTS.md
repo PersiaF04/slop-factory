@@ -41,6 +41,6 @@ rokit install
 tools/vendor.sh   # pinned third-party Luau (ProfileStore) into vendor/
 stylua --check . && selene packages templates tests tools
 rojo build -o build/slop-factory.rbxl
-rojo build templates/simulator -o build/simulator.rbxl
+rojo build templates/simulator -o build/simulator.rbxl   # likewise for each template
 lune run tests
 ```
