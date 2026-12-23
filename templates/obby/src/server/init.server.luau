@@ -1,0 +1,159 @@
+-- Obby server: builds the course from Config, owns checkpoints (in order, at plausible
+-- speed), respawns at the last checkpoint, sells stage skips exactly once and applies
+-- speed/jump passes. Clients only send intents.
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Framework = ReplicatedStorage.Framework
+local Config = require(ReplicatedStorage.Obby.Config)
+local Rules = require(ReplicatedStorage.Obby.Rules)
+local Catalogue = require(Framework.Catalogue)
+local Economy = require(Framework.Economy)
+local Monetization = require(Framework.Monetization)
+local Movement = require(Framework.Movement)
+local SaveSchema = require(Framework.SaveSchema)
+local Saves = require(Framework.Saves)
+
+local TOTAL = #Config.stages
+local saves = Saves.new({
+	profileStore = require(ServerStorage.Vendor.ProfileStore),
+	storeName = Config.name,
+	schema = SaveSchema.new({ version = Config.saveVersion, defaults = { stage = 1, best = 1 } }),
+})
+local bestStages = DataStoreService:GetOrderedDataStore(`{Config.name}_BestStage`)
+local lastReach: { [Player]: number } = {}
+
+local function vector(t: { number }): Vector3
+	return Vector3.new(t[1], t[2], t[3])
+end
+
+local function point(t: { number }): Movement.Point
+	return { X = t[1], Y = t[2], Z = t[3] }
+end
+
+local function spawnAt(player: Player, stage: number)
+	local character = player.Character
+	if character then
+		character:PivotTo(CFrame.new(vector(Rules.origin(stage)) + Vector3.new(0, 4, 0)))
+	end
+end
+
+local function setStage(player: Player, stage: number)
+	local stats = player:FindFirstChild("leaderstats")
+	local value = stats and stats:FindFirstChild("Stage")
+	if value then
+		value.Value = stage
+	end
+end
+
+local function onCheckpoint(player: Player, checkpoint: number)
+	local data = saves.get(player)
+	if not data then
+		return
+	end
+	local from, now = data.stage, os.clock()
+	-- Walking the stage takes time: a pad reached faster than a sprint is a teleport.
+	local seconds = now - (lastReach[player] or 0)
+	if
+		not Movement.plausible(
+			point(Rules.origin(from)),
+			point(Rules.origin(checkpoint)),
+			seconds,
+			60,
+			10
+		)
+	then
+		return
+	end
+	if Rules.reach(data, checkpoint, TOTAL) then
+		lastReach[player] = now
+		setStage(player, checkpoint)
+	end
+end
+
+-- The course: stage platforms plus a numbered checkpoint pad at each stage start and the finish.
+local course = Instance.new("Folder")
+course.Name = "Course"
+local primary = Color3.fromHex(Config.theme.primary)
+for _, parts in Rules.layout(Config) do
+	for _, part in parts do
+		local platform = Instance.new("Part")
+		platform.Anchored, platform.Color = true, primary
+		platform.Size, platform.Position = vector(part.size), vector(part.offset)
+		platform.Parent = course
+	end
+end
+for _, checkpoint in Rules.checkpoints(Config) do
+	local pad = Instance.new("SpawnLocation")
+	pad.Name, pad.Anchored, pad.Neutral = `Checkpoint{checkpoint.number}`, true, true
+	pad.Size, pad.Position = Vector3.new(12, 1, 12), vector(checkpoint.position)
+	pad.Color, pad.Enabled = Color3.fromHex(Config.theme.accent), checkpoint.number == 1
+	pad.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		if player then
+			onCheckpoint(player, checkpoint.number)
+		end
+	end)
+	pad.Parent = course
+end
+course.Parent = workspace
+
+local passes = Monetization.start({
+	saves = saves,
+	economy = Economy.new({}),
+	catalogue = Catalogue.new(Config.monetization, {}),
+	actions = {
+		skipStage = function(player, data)
+			local skipped = Rules.skip(data, TOTAL)
+			if skipped and player then
+				setStage(player, data.stage)
+				spawnAt(player, data.stage)
+			end
+			return skipped
+		end,
+	},
+})
+
+local function onCharacter(player: Player, character: Model)
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	for _, pass in Config.monetization.passes do
+		if passes.owns(player, pass.id) then
+			humanoid.WalkSpeed = pass.perk.walkSpeed or humanoid.WalkSpeed
+			humanoid.UseJumpPower = true
+			humanoid.JumpPower = pass.perk.jumpPower or humanoid.JumpPower
+		end
+	end
+	local data = saves.get(player)
+	if data then
+		task.defer(spawnAt, player, data.stage)
+	end
+end
+
+Players.PlayerAdded:Connect(function(player)
+	local data = saves.load(player)
+	if not data then
+		return
+	end
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local stage = Instance.new("IntValue")
+	stage.Name, stage.Value, stage.Parent = "Stage", data.stage, stats
+	stats.Parent = player
+	player.CharacterAdded:Connect(function(character)
+		onCharacter(player, character)
+	end)
+	if player.Character then
+		onCharacter(player, player.Character)
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	local data = saves.get(player)
+	if data then
+		pcall(bestStages.SetAsync, bestStages, tostring(player.UserId), data.best)
+	end
+	lastReach[player] = nil
+	saves.release(player)
+end)

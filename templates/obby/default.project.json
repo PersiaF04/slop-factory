@@ -3,13 +3,24 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Framework": { "$path": "../../packages/framework/src" },
-      "Obby": { "$path": "src/shared" }
+      "Framework": {
+        "$path": "../../packages/framework/src"
+      },
+      "Obby": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "ObbyServer": {
+        "$path": "src/server"
+      }
     },
     "ServerStorage": {
       "Vendor": {
         "$className": "Folder",
-        "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" }
+        "ProfileStore": {
+          "$path": "../../vendor/ProfileStore.luau"
+        }
       }
     }
   }

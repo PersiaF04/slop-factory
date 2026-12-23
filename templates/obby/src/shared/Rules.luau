@@ -47,6 +47,15 @@ function Rules.layout(config: any): { { Part } }
 	return stages
 end
 
+-- Checkpoint pads: 1 at the start, one at the start of each later stage, the last one at the finish.
+function Rules.checkpoints(config: any): { { number: number, position: { number } } }
+	local pads = {}
+	for number = 1, #config.stages + 1 do
+		table.insert(pads, { number = number, position = Rules.origin(number) })
+	end
+	return pads
+end
+
 -- A touched checkpoint counts only if it is the next one: no skipping ahead by falling
 -- or flinging onto a later pad. Returns true when the player advanced.
 function Rules.reach(data: any, checkpoint: number, total: number): boolean
