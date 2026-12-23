@@ -5,6 +5,7 @@ local SPECS = {
 	Version = require("./Version.spec"),
 	FactoryCli = require("./FactoryCli.spec"),
 	Architecture = require("./Architecture.spec"),
+	Guard = require("./Guard.spec"),
 }
 
 local passed, failed = 0, 0
