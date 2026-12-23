@@ -9,6 +9,7 @@ local SPECS = {
 	Remote = require("./Remote.spec"),
 	Analytics = require("./Analytics.spec"),
 	SaveSchema = require("./SaveSchema.spec"),
+	Saves = require("./Saves.spec"),
 }
 
 local passed, failed = 0, 0
