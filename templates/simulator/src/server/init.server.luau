@@ -11,11 +11,13 @@ local Collectibles = require(Framework.Collectibles)
 local Economy = require(Framework.Economy)
 local Inventory = require(Framework.Inventory)
 local Multipliers = require(Framework.Multipliers)
+local Rebirth = require(Framework.Rebirth)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
+local Validate = require(Framework.Validate)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -81,6 +83,40 @@ local function train(player: Player, data: any)
 end
 
 remote("Train", {}, train)
+
+-- One platform per zone, built from the config, side by side along X.
+local zoneIds, pads = {}, {}
+local world = Instance.new("Folder")
+world.Name = "Zones"
+for index, zone in Config.zones do
+	local pad = Instance.new("Part")
+	pad.Name, pad.Anchored, pad.Size = zone.id, true, Vector3.new(80, 2, 80)
+	pad.Position = Vector3.new((index - 1) * 120, 0, 0)
+	pad.Parent = world
+	table.insert(zoneIds, zone.id)
+	pads[zone.id] = pad
+end
+world.Parent = workspace
+
+remote("UnlockZone", { Validate.oneOf(zoneIds) }, function(player, data, zoneId)
+	Rules.unlockZone(Config, economy, player, data, zoneId)
+end)
+
+remote("EnterZone", { Validate.oneOf(zoneIds) }, function(player, data, zoneId)
+	local character = player.Character
+	if Rules.isUnlocked(Config, data, zoneId) and character then
+		zoneOf[player] = zoneId
+		character:PivotTo(pads[zoneId].CFrame + Vector3.new(0, 5, 0))
+	end
+end)
+
+remote("Rebirth", {}, function(player, data)
+	if Rebirth.perform(Config.rebirth, economy, player, data) then
+		zoneOf[player] = nil
+		analytics.custom(player, "Rebirth", data.rebirths)
+		analytics.onboarding(player, "FirstRebirth")
+	end
+end)
 
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
