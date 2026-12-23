@@ -6,6 +6,14 @@
       "Framework": {
         "$path": "packages/framework/src"
       }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": {
+          "$path": "vendor/ProfileStore.luau"
+        }
+      }
     }
   }
 }

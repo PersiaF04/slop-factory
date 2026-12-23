@@ -7,3 +7,4 @@ Short records, newest last. Change a decision by adding a new entry that superse
 3. **Open Cloud publishing.** CI publishes built places and uploads assets through Roblox Open Cloud. The API key lives only in CI secrets.
 4. **Robux-only monetization.** Game passes and developer products; no external payments, no paid random items without disclosed odds.
 5. **R15 by default.** Templates assume R15 avatars unless a spec says otherwise.
+6. **Vendored libraries are fetched, not committed.** `tools/vendor.sh` downloads pinned versions and checks their SHA-256 into `vendor/`. Saves use ProfileStore (Apache-2.0) for session locking, wrapped by `Saves` so templates never call it directly.

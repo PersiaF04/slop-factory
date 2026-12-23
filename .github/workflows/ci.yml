@@ -20,6 +20,8 @@ jobs:
         run: stylua --check .
       - name: Lint
         run: selene packages tests tools
+      - name: Vendor
+        run: tools/vendor.sh
       - name: Build place
         run: |
           mkdir -p build

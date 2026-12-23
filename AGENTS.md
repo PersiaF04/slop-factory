@@ -30,6 +30,7 @@ The server owns currency, inventory and purchases. Clients send intents, never r
 | `templates/` | Genre templates built on the framework |
 | `games/` | Generated game projects, one folder per spec |
 | `tools/factory/` | Lune CLI: `spec.yaml` -> game project |
+| `vendor/` | Third-party Luau fetched by `tools/vendor.sh` (not committed) |
 | `tests/` | Lune specs, run with `lune run tests` |
 | `docs/` | Decisions and architecture model |
 
@@ -37,6 +38,7 @@ The server owns currency, inventory and purchases. Clients send intents, never r
 
 ```sh
 rokit install
+tools/vendor.sh   # pinned third-party Luau (ProfileStore) into vendor/
 stylua --check . && selene packages tests tools
 rojo build -o build/slop-factory.rbxl
 lune run tests

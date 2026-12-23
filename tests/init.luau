@@ -10,6 +10,7 @@ local SPECS = {
 	Analytics = require("./Analytics.spec"),
 	SaveSchema = require("./SaveSchema.spec"),
 	Saves = require("./Saves.spec"),
+	Vendor = require("./Vendor.spec"),
 }
 
 local passed, failed = 0, 0
