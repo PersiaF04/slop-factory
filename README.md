@@ -13,7 +13,9 @@ Game factory: original Roblox simulator, tycoon, obby and collector games from s
 
 ## At a glance
 
-See the [C4 views](docs/architecture/c4.md) and the [architecture model](docs/architecture/architecture.yaml).
+![slop-factory overview: specs feed the factory CLI, which instantiates genre templates on the framework; CI builds and publishes to Roblox](docs/architecture/overview.svg)
+
+Edit [`overview.excalidraw`](docs/architecture/overview.excalidraw) in Excalidraw and re-export the SVG. More detail: the [C4 views](docs/architecture/c4.md) and the [architecture model](docs/architecture/architecture.yaml).
 
 ## The idea
 
