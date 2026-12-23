@@ -4,6 +4,7 @@ local process = require("@lune/process")
 local SPECS = {
 	Version = require("./Version.spec"),
 	FactoryCli = require("./FactoryCli.spec"),
+	Architecture = require("./Architecture.spec"),
 }
 
 local passed, failed = 0, 0

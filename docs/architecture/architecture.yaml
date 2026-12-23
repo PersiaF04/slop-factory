@@ -1,0 +1,47 @@
+# Architecture model. Source of truth for the C4 views and the overview drawing.
+# Every container with a `path` must exist in the repo (checked by tests).
+system: slop-factory
+people:
+  - id: owner
+    name: Owner
+    description: Writes game specs, owns the Roblox account and Group
+  - id: player
+    name: Player
+    description: Plays published games on Roblox (R15)
+external:
+  - id: roblox
+    name: Roblox Open Cloud
+    description: Places, assets and the live game servers
+  - id: github
+    name: GitHub Actions
+    description: CI checks, place builds and publishing
+containers:
+  - id: specs
+    name: Game specs
+    tech: YAML
+    path: games
+  - id: factory
+    name: Factory CLI
+    tech: Lune
+    path: tools/factory
+  - id: templates
+    name: Genre templates
+    tech: Luau + Rojo
+    path: templates
+  - id: framework
+    name: Framework
+    tech: Luau
+    path: packages/framework
+  - id: tests
+    name: Test suite
+    tech: Lune
+    path: tests
+relations:
+  - [owner, specs, writes]
+  - [factory, specs, reads]
+  - [factory, templates, instantiates]
+  - [templates, framework, builds on]
+  - [tests, framework, verifies]
+  - [github, framework, builds and checks]
+  - [github, roblox, publishes via Open Cloud]
+  - [player, roblox, plays]
