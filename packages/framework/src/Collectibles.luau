@@ -1,9 +1,9 @@
 --!strict
 -- Data-driven collectibles (characters, pets) from the game spec, and weighted rarity rolls.
 --   rarities:     { { name, weight } }            -- weight > 0, relative odds
---   collectibles: { { id, name, rarity, value } } -- value is used by trade checks
+--   collectibles: { { id, name, rarity, value, bonus? } } -- value: trade checks; bonus: when equipped
 
-export type Collectible = { id: string, name: string, rarity: string, value: number }
+export type Collectible = { id: string, name: string, rarity: string, value: number, bonus: number? }
 export type Collection = {
 	byId: { [string]: Collectible },
 	byRarity: { [string]: { Collectible } },
@@ -36,6 +36,10 @@ function Collectibles.new(spec: any): Collection
 		)
 		assert(byRarity[item.rarity], `{item.id}: unknown rarity {item.rarity}`)
 		assert(type(item.value) == "number" and item.value >= 0, `{item.id}: bad value`)
+		assert(
+			item.bonus == nil or (type(item.bonus) == "number" and item.bonus >= 0),
+			`{item.id}: bad bonus`
+		)
 		byId[item.id] = item
 		table.insert(byRarity[item.rarity], item)
 	end
