@@ -12,6 +12,7 @@ local SPECS = {
 	Saves = require("./Saves.spec"),
 	Vendor = require("./Vendor.spec"),
 	Economy = require("./Economy.spec"),
+	Rebirth = require("./Rebirth.spec"),
 }
 
 local passed, failed = 0, 0
