@@ -1,2 +1,32 @@
+<div align="center">
+
 # slop-factory
-Game factory: original Roblox simulator, tycoon, obby and brainrot-collector games from specs (Luau + Rojo + Open Cloud)
+
+[![CI](https://github.com/PersiaF04/slop-factory/actions/workflows/ci.yml/badge.svg)](https://github.com/PersiaF04/slop-factory/actions/workflows/ci.yml)
+![kind: product](https://img.shields.io/badge/kind-product-blue)
+![Luau](https://img.shields.io/badge/language-Luau-00a2ff)
+![Roblox](https://img.shields.io/badge/platform-Roblox-black)
+
+Game factory: original Roblox simulator, tycoon, obby and collector games from specs.
+
+</div>
+
+## At a glance
+
+See the [C4 views](docs/architecture/c4.md) and the [architecture model](docs/architecture/architecture.yaml).
+
+## The idea
+
+Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth, show off. slop-factory keeps those loops in one tested Luau framework and a few genre templates, so a new game is a short `spec.yaml` instead of a new codebase. Every game is original: genres and mechanics are shared, names, characters, art and sounds are not.
+
+## The factory loop
+
+1. **Spec**: the owner writes `games/<name>/spec.yaml` (genre, theme, currencies, items, prices).
+2. **Generate**: `lune run tools/factory new games/<name>/spec.yaml` instantiates a template on the framework.
+3. **Check**: CI formats, lints, type-checks, tests and builds the `.rbxl` with Rojo.
+4. **Publish**: CI uploads assets and publishes the place through Roblox Open Cloud.
+5. **Measure**: retention and revenue per player decide which games get more work.
+
+## Develop
+
+See [AGENTS.md](AGENTS.md) for the working agreement and local checks, and [docs/decisions.md](docs/decisions.md) for why things are the way they are.
