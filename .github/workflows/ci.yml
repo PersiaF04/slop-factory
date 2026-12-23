@@ -27,6 +27,10 @@ jobs:
           mkdir -p build
           rojo build default.project.json -o build/slop-factory.rbxl
           rojo build templates/simulator -o build/simulator.rbxl
+          for project in games/*/default.project.json; do
+            slug="$(basename "$(dirname "$project")")"
+            rojo build "$project" -o "build/$slug.rbxl"
+          done
       - name: Type check
         run: |
           rojo sourcemap default.project.json -o sourcemap.json
