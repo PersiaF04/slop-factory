@@ -1,6 +1,7 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Metrics = require("../tools/dashboard/metrics")
+local Render = require("../tools/dashboard/render")
 
 local function near(a, b)
 	return a ~= nil and math.abs(a - b) < 1e-9
@@ -30,5 +31,21 @@ return function(t)
 		local partial =
 			Metrics.summarize({ slug = "p", name = "P", cohorts = { { size = 10, d1 = 3 } } })
 		t.expect(near(partial.d1, 0.3) and partial.d7 == nil and partial.hint == "need data")
+	end)
+
+	t.test("renders the fixture as static, phone-width HTML", function()
+		local html = Render.html(fixture)
+		t.expect(
+			string.find(html, 'name="viewport" content="width=device-width', 1, true),
+			"viewport"
+		)
+		t.expect(string.find(html, "Kite Rush", 1, true) and string.find(html, "31.9%", 1, true))
+		t.expect(string.find(html, 'class="hint kill"', 1, true), "kill hint shown")
+		t.expect(not string.find(string.lower(html), "<script", 1, true), "no client code")
+		t.expect(not string.find(html, "ROBLOX_OPEN_CLOUD_KEY", 1, true), "no credentials")
+		local hostile = Render.html({ games = { { slug = "x", name = "<img onerror=x>" } } })
+		t.expect(
+			not string.find(hostile, "<img", 1, true) and string.find(hostile, "&lt;img", 1, true)
+		)
 	end)
 end

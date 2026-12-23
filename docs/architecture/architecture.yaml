@@ -32,6 +32,10 @@ containers:
     name: Framework
     tech: Luau
     path: packages/framework
+  - id: dashboard
+    name: Winners dashboard
+    tech: Lune -> static HTML
+    path: tools/dashboard
   - id: tests
     name: Test suite
     tech: Lune
@@ -45,4 +49,5 @@ relations:
   - [github, framework, builds and checks]
   - [github, roblox, publishes via Open Cloud]
   - [player, roblox, plays]
+  - [dashboard, roblox, reads analytics exports]
   - [framework, roblox, sends analytics, saves (ProfileStore) and purchases]
