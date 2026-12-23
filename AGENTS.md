@@ -1,0 +1,43 @@
+# Working agreement
+
+Applies to every human and agent working in this repo.
+
+## How we work
+
+- **The requested approach is binding.** If an issue names a tool, layout or design, use it. Disagree in the PR, don't silently swap.
+- **KISS.** The simplest thing that meets the acceptance criteria. No speculative abstractions.
+- **Tests with every change.** New behaviour ships with a Lune spec in `tests/`. Never weaken lint, types or tests to get green.
+- **Honest validation.** Say what you ran and what you didn't. Never claim green you have not seen.
+- **Conventional Commits** (`feat(framework): ...`, `fix: ...`, `chore: ...`, `ci: ...`, `docs: ...`).
+- **Small PRs.** 50-150 changed lines, never over 200 including tests. Bigger work is a stacked series; each part green on its own. PR bodies start `Closes #N` (stack: `Part k/n of #N`).
+- **Docs move with code.** A new box or arrow updates `docs/architecture/` and the README in the same PR.
+
+## Content rules
+
+- Original games only. Genres and mechanics are fine; never a specific game's name, characters, art, sounds or look.
+- R15 avatars by default. Robux-only monetization.
+- No secrets in the repo. The Open Cloud key is the `ROBLOX_OPEN_CLOUD_KEY` CI secret.
+
+## Server authority
+
+The server owns currency, inventory and purchases. Clients send intents, never results. Developer product receipts are granted exactly once (see #3).
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `packages/framework/` | Shared Luau framework (saves, economy, monetization, ...) |
+| `templates/` | Genre templates built on the framework |
+| `games/` | Generated game projects, one folder per spec |
+| `tools/factory/` | Lune CLI: `spec.yaml` -> game project |
+| `tests/` | Lune specs, run with `lune run tests` |
+| `docs/` | Decisions and architecture model |
+
+## Local checks
+
+```sh
+rokit install
+stylua --check . && selene packages tests tools
+rojo build -o build/slop-factory.rbxl
+lune run tests
+```
