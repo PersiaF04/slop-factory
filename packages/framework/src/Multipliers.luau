@@ -1,0 +1,30 @@
+--!strict
+-- Multiplier stack. Bonuses within one source add up (+0.5 and +0.25 pets = x1.75);
+-- sources multiply together (pass x2 * rebirth x1.5 * pets x1.75 * event x1).
+
+export type Stack = { [string]: { number } }
+
+local Multipliers = {}
+
+Multipliers.SOURCES = { "pass", "rebirth", "pet", "event" }
+
+function Multipliers.total(stack: Stack): number
+	local total = 1
+	for source, bonuses in stack do
+		assert(table.find(Multipliers.SOURCES, source), `unknown multiplier source {source}`)
+		local sum = 0
+		for _, bonus in bonuses do
+			assert(bonus >= 0 and bonus < math.huge, `bad {source} bonus {bonus}`)
+			sum += bonus
+		end
+		total *= 1 + sum
+	end
+	return total
+end
+
+-- Whole-number reward after multipliers.
+function Multipliers.apply(amount: number, stack: Stack): number
+	return math.floor(amount * Multipliers.total(stack))
+end
+
+return Multipliers
