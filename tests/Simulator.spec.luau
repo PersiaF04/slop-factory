@@ -1,6 +1,7 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
 local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/simulator/src/shared/Config")
+local Multipliers = require("../packages/framework/src/Multipliers")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 
@@ -35,5 +36,14 @@ return function(t)
 			Rules.isUnlocked(Config, data, "cliffs")
 				and not Rules.isUnlocked(Config, data, "nowhere")
 		)
+	end)
+
+	t.test("multiplier stack combines rebirths, pets and passes", function()
+		local data = Rules.defaults(Config)
+		t.expect(Multipliers.total(Rules.stack(Config, data, {}, 0)) == 1, "fresh player")
+		data.rebirths = 2
+		local total = Multipliers.total(Rules.stack(Config, data, { 0.5, 0.5 }, 1))
+		t.expect(total == 2 * 2 * 2, `rebirth x2, pets x2, pass x2, got {total}`)
+		t.expect(Rules.trainGain(Config, "cliffs", total) == 16)
 	end)
 end
