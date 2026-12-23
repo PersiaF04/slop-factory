@@ -42,7 +42,10 @@ return function(t)
 			t.expect(found[`rectangle:{id}`], `overview.excalidraw lacks {id}`)
 		end
 		for _, rel in model.relations do
-			t.expect(found[`arrow:{rel[1]}-{rel[2]}`], `overview.excalidraw lacks {rel[1]} -> {rel[2]}`)
+			t.expect(
+				found[`arrow:{rel[1]}-{rel[2]}`],
+				`overview.excalidraw lacks {rel[1]} -> {rel[2]}`
+			)
 		end
 		t.expect(string.find(svg, "<svg", 1, true), "overview.svg is not an SVG")
 	end)
