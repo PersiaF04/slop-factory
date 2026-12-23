@@ -42,7 +42,11 @@ jobs:
             --ignore="**/vendor/**" --sourcemap=sourcemap.json src
       - name: Test
         run: lune run tests
+      - name: Dashboard
+        run: lune run tools/dashboard tools/dashboard/fixtures/sample.json build/dashboard.html
       - uses: actions/upload-artifact@v4
         with:
-          name: places
-          path: build/*.rbxl
+          name: build
+          path: |
+            build/*.rbxl
+            build/dashboard.html

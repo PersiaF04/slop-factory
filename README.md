@@ -27,7 +27,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 2. **Generate**: `lune run tools/factory new games/<name>/spec.yaml` instantiates a template on the framework.
 3. **Check**: CI formats, lints, type-checks, tests and builds the `.rbxl` with Rojo.
 4. **Publish**: CI uploads assets and publishes the place through Roblox Open Cloud.
-5. **Measure**: retention and revenue per player decide which games get more work.
+5. **Measure**: the winners dashboard (`lune run tools/dashboard <export.json> build/dashboard.html`) shows retention, session length and Robux per DAU per game with a keep/iterate/kill hint.
 
 ## Develop
 

@@ -1,0 +1,62 @@
+--!strict
+-- Static HTML for the winners dashboard: one card per game, single column at 390px,
+-- a grid on wider screens. No scripts, so nothing (and no credential) runs in the browser.
+
+local Metrics = require("./metrics")
+
+local Render = {}
+
+local function escape(text: string): string
+	return (
+		string.gsub(
+			text,
+			"[&<>\"']",
+			{ ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&#39;" }
+		)
+	)
+end
+
+local function percent(value: number?): string
+	return if value then string.format("%.1f%%", value * 100) else "–"
+end
+
+local function number(value: number?, format: string): string
+	return if value then string.format(format, value) else "–"
+end
+
+local CSS = [[
+body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#f6f7f9;color:#1e1e1e}
+h1{font-size:1.4rem;margin:0 0 4px}p.meta{color:#555;margin:0 0 16px}
+main{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+article{background:#fff;border-radius:12px;padding:14px;box-shadow:0 1px 3px #0002}
+h2{font-size:1.1rem;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
+dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:0}dd{margin:0;font-weight:600}
+.hint{font-size:.8rem;padding:2px 8px;border-radius:99px;background:#e9ecef}
+.keep{background:#b2f2bb}.kill{background:#ffc9c9}.iterate{background:#ffec99}
+]]
+
+function Render.html(fixture: any): string
+	local cards = {}
+	for _, record in fixture.games do
+		local s = Metrics.summarize(record)
+		table.insert(
+			cards,
+			`<article><h2>{escape(s.name)}<span class="hint {s.hint}">{s.hint}</span></h2><dl>`
+				.. `<dt>D1 retention</dt><dd>{percent(s.d1)}</dd><dt>D7 retention</dt><dd>{percent(
+					s.d7
+				)}</dd>`
+				.. `<dt>Avg session</dt><dd>{number(
+					s.avgSessionSeconds and s.avgSessionSeconds / 60,
+					"%.1f min"
+				)}</dd>`
+				.. `<dt>Robux per DAU</dt><dd>{number(s.robuxPerDau, "%.2f")}</dd></dl></article>`
+		)
+	end
+	return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">`
+		.. `<meta name="viewport" content="width=device-width, initial-scale=1">`
+		.. `<title>slop-factory winners</title><style>{CSS}</style></head><body>`
+		.. `<h1>Winners</h1><p class="meta">Recorded {escape(fixture.recordedAt or "?")}</p>`
+		.. `<main>{table.concat(cards)}</main></body></html>\n`
+end
+
+return Render
