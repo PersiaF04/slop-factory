@@ -21,6 +21,7 @@ local SPECS = {
 	Trades = require("./Trades.spec"),
 	Simulator = require("./Simulator.spec"),
 	Dashboard = require("./Dashboard.spec"),
+	FactorySchema = require("./FactorySchema.spec"),
 }
 
 local passed, failed = 0, 0
