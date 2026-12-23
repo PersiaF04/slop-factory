@@ -1,0 +1,15 @@
+# Lantern Climb: an original obby. Generate with:
+#   lune run tools/factory new obby games/lantern-climb/spec.yaml
+template: obby
+name: Lantern Climb
+slug: lantern-climb
+saveVersion: 1
+theme: { primary: "#845ef7", accent: "#ffa94d" }
+stages: [steps, gap, beam, steps, zigzag, gap, beam, zigzag]
+monetization:
+  # Placeholder ids until the products exist on Roblox.
+  products:
+    - { id: 11, name: Skip Stage, grant: { action: skipStage } }
+  passes:
+    - { id: 12, name: Swift Shoes, perk: { walkSpeed: 24 } }
+    - { id: 13, name: Spring Boots, perk: { jumpPower: 65 } }

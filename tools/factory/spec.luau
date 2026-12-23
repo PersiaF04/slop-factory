@@ -9,31 +9,54 @@ local Schema = require("./schema")
 local Spec = {}
 
 local function schemaFor(template: string): any
-	return serde.decode("json", fs.readFile(`tools/factory/schemas/{template}.schema.json`))
+	local path = `tools/factory/schemas/{template}.schema.json`
+	return if fs.isFile(path) then serde.decode("json", fs.readFile(path)) else nil
 end
+
+-- Checks the schema can't express, per template.
+local CHECKS = {
+	simulator = function(spec: any, errors: { string })
+		for _, field in { "train", "rebirth", "egg" } do
+			if not table.find(spec.currencies, spec[field].currency) then
+				table.insert(errors, `{field}.currency: unknown currency {spec[field].currency}`)
+			end
+		end
+		if spec.zones[1].cost ~= 0 then
+			table.insert(errors, "zones[1].cost: the first zone must be free")
+		end
+		local ok, err = pcall(Collectibles.new, spec.collection)
+		if not ok then
+			table.insert(errors, `collection: {err}`)
+		end
+	end,
+	obby = function(spec: any, errors: { string })
+		for index, product in spec.monetization.products do
+			if product.grant.action ~= "skipStage" then
+				table.insert(
+					errors,
+					`monetization.products[{index}].grant.action: must be skipStage`
+				)
+			end
+		end
+	end,
+}
 
 function Spec.parse(text: string, template: string): (any, { string })
 	local ok, spec = pcall(serde.decode, "yaml", text)
 	if not ok then
 		return nil, { `(root): invalid YAML: {spec}` }
 	end
-	local errors = Schema.validate(schemaFor(template), spec)
+	local schema = schemaFor(template)
+	if not schema then
+		return nil, { `template: unknown template {template}` }
+	end
+	local errors = Schema.validate(schema, spec)
 	if #errors > 0 then
 		return nil, errors
 	end
-	for _, field in { "train", "rebirth", "egg" } do
-		if not table.find(spec.currencies, spec[field].currency) then
-			table.insert(errors, `{field}.currency: unknown currency {spec[field].currency}`)
-		end
-	end
-	if spec.zones[1].cost ~= 0 then
-		table.insert(errors, "zones[1].cost: the first zone must be free")
-	end
-	local okCollection, collectionError = pcall(Collectibles.new, spec.collection)
-	if not okCollection then
-		table.insert(errors, `collection: {collectionError}`)
-	end
-	local okCatalogue, catalogueError = pcall(Catalogue.new, spec.monetization, spec.currencies)
+	CHECKS[template](spec, errors)
+	local okCatalogue, catalogueError =
+		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then
 		table.insert(errors, `monetization: {catalogueError}`)
 	end

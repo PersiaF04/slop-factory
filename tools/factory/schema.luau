@@ -1,7 +1,7 @@
 --!strict
 -- Validates decoded YAML/JSON against a JSON Schema subset: type, required, properties,
 -- additionalProperties (false only), items, enum, minimum, maximum, exclusiveMinimum,
--- minItems, minLength, and the extension keyword x-luaPattern (a Lua string pattern).
+-- minItems, maxItems, minLength, and the extension keyword x-luaPattern (a Lua string pattern).
 -- Every error starts with the field path, e.g. "zones[2].cost: must be >= 0".
 
 local Schema = {}
@@ -58,6 +58,9 @@ local function check(schema: any, value: any, path: string, errors: { string })
 	elseif type(value) == "table" then
 		if schema.minItems and #value < schema.minItems then
 			fail(`needs at least {schema.minItems} items`)
+		end
+		if schema.maxItems and #value > schema.maxItems then
+			fail(`allows at most {schema.maxItems} items`)
 		end
 		if schema.items then
 			for index, item in ipairs(value) do
