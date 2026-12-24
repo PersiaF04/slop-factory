@@ -28,6 +28,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 3. **Check**: CI formats, lints, type-checks, tests and builds the `.rbxl` with Rojo.
 4. **Publish**: CI uploads assets and publishes the place through Roblox Open Cloud.
 5. **Measure**: the winners dashboard (`lune run tools/dashboard <export.json> build/dashboard.html`) shows retention, session length and Robux per DAU per game with a keep/iterate/kill hint.
+6. **Publish**: CI publishes each game with Open Cloud (`lune run tools/publish <dev|live> spec.yaml place.rbxl [--dry-run]`): `main` goes to the DEV place, `v*` tags to the live place, never on pull requests. Set the `ROBLOX_OPEN_CLOUD_KEY` secret and a `publish: {universeId, devPlaceId, livePlaceId}` block in the spec; without them it skips with a notice.
 
 ## Develop
 

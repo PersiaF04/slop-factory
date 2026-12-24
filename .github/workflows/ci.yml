@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -57,3 +58,32 @@ jobs:
           path: |
             build/*.rbxl
             build/dashboard.html
+
+  # Never runs for pull requests. main -> DEV place, v* tag -> live place.
+  publish:
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: CompeyDev/setup-rokit@v0.1.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: build
+      - name: Publish
+        env:
+          ROBLOX_OPEN_CLOUD_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_KEY }}
+        run: |
+          if [ -z "$ROBLOX_OPEN_CLOUD_KEY" ]; then
+            echo "::notice::ROBLOX_OPEN_CLOUD_KEY is not set; skipping publish"
+            exit 0
+          fi
+          target=dev
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then target=live; fi
+          for spec in games/*/spec.yaml; do
+            slug="$(basename "$(dirname "$spec")")"
+            lune run tools/publish "$target" "$spec" "build/$slug.rbxl"
+          done
