@@ -1,0 +1,1 @@
+-- Tycoon client: stub. The HUD lands in a later part of #12.
