@@ -8,6 +8,10 @@
     "name": { "type": "string", "minLength": 1 },
     "slug": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9%-]*$" },
     "saveVersion": { "type": "integer", "minimum": 1 },
+    "publish": {
+      "type": "object", "additionalProperties": false, "required": ["universeId", "devPlaceId", "livePlaceId"],
+      "properties": { "universeId": { "type": "integer", "minimum": 1 }, "devPlaceId": { "type": "integer", "minimum": 1 }, "livePlaceId": { "type": "integer", "minimum": 1 } }
+    },
     "theme": {
       "type": "object", "additionalProperties": false, "required": ["primary", "accent"],
       "properties": {
