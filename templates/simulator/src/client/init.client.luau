@@ -37,6 +37,32 @@ local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+-- One look for every node, the framework panels' too (#722): one font, a type scale from
+-- 14 to the style's title size, one corner radius and themed buttons, never default grey.
+local ink, paint = Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 150, 60)
+local shade = Color3.fromRGB(30, 34, 60)
+local function skin(node: any)
+	local text = node:IsA("TextLabel") or node:IsA("TextButton")
+	if text then
+		node.Font, node.TextColor3 = (Enum.Font :: any)[style.font], ink
+		local fit = node:FindFirstChildOfClass("UITextSizeConstraint")
+			or Instance.new("UITextSizeConstraint", node)
+		fit.MinTextSize = math.max(fit.MinTextSize, 14)
+		fit.MaxTextSize = Style.text(style, "title")
+	end
+	if node:IsA("TextButton") or node:IsA("ScrollingFrame") then
+		node.BackgroundColor3 = if node:IsA("TextButton") then paint else shade
+	end
+	if text or node:IsA("Frame") or node:IsA("ScrollingFrame") then
+		node.BorderSizePixel = 0
+		if not node:FindFirstChildOfClass("UICorner") then
+			Instance.new("UICorner", node).CornerRadius = UDim.new(0, Style.corner(style))
+		end
+	end
+end
+gui.DescendantAdded:Connect(function(node)
+	task.defer(skin, node) -- once its own constraints are in
+end)
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
 -- which Feedback plays honour (#340).
@@ -64,7 +90,6 @@ local function make(
 		(instance :: any)[key] = value
 	end
 	if instance:IsA("TextLabel") or instance:IsA("TextButton") then
-		(instance :: any).Font = (Enum.Font :: any)[style.font]
 		local stroke = Instance.new("UIStroke")
 		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
 			style.outline, Enum.ApplyStrokeMode.Border, instance
@@ -78,7 +103,6 @@ local function button(text: string, at: Fit.Slot | Instance, onClick: () -> ()):
 	local slot = if typeof(at) == "Instance" then nil else at
 	local parent = if typeof(at) == "Instance" then at else gui
 	local b = make("TextButton", { Text = text, TextScaled = true }, parent, slot)
-	make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, b)
 	if not slot then
 		b.Size = UDim2.new(1, 0, 0, 44)
 	end
@@ -265,7 +289,7 @@ local theirs = make("TextLabel", {
 local confirm = button("Confirm", trading, function()
 	remotes.TradeConfirm:FireServer()
 end)
-local idle = confirm.BackgroundColor3
+local idle = paint
 local cancel = button("Cancel", trading, function()
 	remotes.TradeCancel:FireServer()
 end)
@@ -298,7 +322,6 @@ local function refreshPets()
 end
 -- Notices share one line under the rail, the most urgent first: this player's hatch reveal,
 -- other players' rare pulls, spin wins, offline earnings, the daily claim, Gust Hour (#722).
-local shade = Color3.fromRGB(30, 34, 60)
 local notice = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.notice)
 make("UITextSizeConstraint", { MinTextSize = 14 }, notice)
 local NOTICES, notes = { "reveal", "pull", "spin", "away", "daily", "gust" }, {}

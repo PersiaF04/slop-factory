@@ -497,4 +497,25 @@ return function(t)
 		end
 		t.expect(string.find(client, "Panels.exclusive(roots,", 1, true), "one panel at a time")
 	end)
+
+	t.test("one font, one type scale and one corner radius on every node (#722)", function()
+		local fs = require("@lune/fs")
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(
+			string.find(client, "gui.DescendantAdded:Connect(", 1, true),
+			"framework nodes too"
+		)
+		for _, needle in
+			{
+				"(Enum.Font :: any)[style.font]",
+				'fit.MaxTextSize = Style.text(style, "title")',
+				"UDim.new(0, Style.corner(style))",
+			}
+		do
+			t.expect(string.find(client, needle, 1, true), `skin lacks {needle}`)
+		end
+		local _, fonts = string.gsub(client, "%.Font%s*[,=]", "")
+		local _, corners = string.gsub(client, "CornerRadius", "")
+		t.expect(fonts == 1 and corners == 1, `one font and corner rule, got {fonts}, {corners}`)
+	end)
 end
