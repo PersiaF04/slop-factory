@@ -18,6 +18,7 @@ Rules:
 | --- | --- | --- | --- | --- | --- |
 | ProfileStore | 1.0.3 | Apache-2.0 | loleris (MadStudioRoblox) | [MadStudioRoblox/ProfileStore](https://github.com/MadStudioRoblox/ProfileStore), via npm `@rbxts/profile-store` | `vendor/ProfileStore.LICENSE` |
 | Jest Roblox | 3.10.0 | MIT | Copyright (c) 2017-2023 Roblox Corporation | [jsdotlua/jest-lua](https://github.com/jsdotlua/jest-lua), via npm `@jsdotlua/jest` | `vendor/Jest.LICENSE` (every package in the tree) |
+| Iris | 2.5.1 | MIT | Copyright (c) 2024 Michael_48 | [SirMallard/Iris](https://github.com/SirMallard/Iris), tag `v2.5.1` | `vendor/Iris.LICENSE` (DEV places only: the template Studio projects map it, golden games never do) |
 
 ## Adapted
 

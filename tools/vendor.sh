@@ -39,3 +39,14 @@ echo '{"generator":"retain_lines","rules":[{"rule":"convert_require",
   && darklua process -c darklua.json jest out >/dev/null)
 rm -rf vendor/Jest && mv "$tmp/out" vendor/Jest && mv "$tmp/LICENSES" vendor/Jest.LICENSE
 echo "vendored Jest Roblox 3.10.0"
+
+# Iris 2.5.1 by SirMallard (MIT), DEV places only (DevOverlay). GitHub tag archives are not
+# byte-stable, so the SHA-256 covers every file of lib/, sorted, like the Jest tree above.
+curl -sSfL -o "$tmp/iris.tgz" https://github.com/SirMallard/Iris/archive/refs/tags/v2.5.1.tar.gz
+tar -xzf "$tmp/iris.tgz" -C "$tmp" Iris-2.5.1/lib Iris-2.5.1/LICENSE.txt
+tree="$(cd "$tmp/Iris-2.5.1/lib" && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)"
+[ "$tree" = 0807083253d5f9857552e9ece14ea18242a4ba666837d7883925647c5efa35a0 ] \
+  || { echo "Iris tree checksum mismatch: $tree" >&2; exit 1; }
+rm -rf vendor/Iris && mv "$tmp/Iris-2.5.1/lib" vendor/Iris
+cp "$tmp/Iris-2.5.1/LICENSE.txt" vendor/Iris.LICENSE
+echo "vendored Iris 2.5.1"
