@@ -89,6 +89,7 @@ local SPECS = {
 	CollectorTiers = require("./CollectorTiers.spec"),
 	Raise = require("./Raise.spec"),
 	RaiseHud = require("./RaiseHud.spec"),
+	RaiseWorld = require("./RaiseWorld.spec"),
 	Audience = require("./Audience.spec"),
 	AnalyticsTiers = require("./AnalyticsTiers.spec"),
 	Maturity = require("./Maturity.spec"),
