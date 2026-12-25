@@ -1,0 +1,17 @@
+{
+  "name": "moss-mill",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": { "$path": "../../packages/framework/src" },
+      "Tycoon": {
+        "$className": "Folder",
+        "Rules": { "$path": "../../templates/tycoon/src/shared/Rules.luau" },
+        "Config": { "$path": "Config.luau" }
+      }
+    },
+    "ServerScriptService": { "Server": { "$path": "../../templates/tycoon/src/server" } },
+    "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "../../templates/tycoon/src/client" } } },
+    "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }
+  }
+}
