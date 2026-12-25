@@ -7,6 +7,7 @@
       "Framework": { "$path": "../../packages/framework/src" },
       "Defense": {
         "$className": "Folder",
+        "Feel": { "$path": "../../templates/defense/src/shared/Feel.luau" },
         "Goals": { "$path": "../../templates/defense/src/shared/Goals.luau" },
         "Kit": { "$path": "../../templates/defense/src/shared/Kit.luau" },
         "Meta": { "$path": "../../templates/defense/src/shared/Meta.luau" },

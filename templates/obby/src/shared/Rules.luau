@@ -18,6 +18,8 @@ function Rules.defaults(): { [string]: any }
 		currencies = { skips = 0 }, -- free skip tokens from the daily streak
 		daily = { day = -2, streak = 0 }, -- never claimed: the first claim is day 1
 		bestTime = 0, -- fastest clean lap in seconds (0: none yet)
+		weekend = false, -- earned the weekend event trail
+		lastSeen = 0, -- unix seconds at the last leave, for the overnight skip
 	}
 end
 
@@ -36,6 +38,11 @@ Rules.migrations = {
 	-- v4 the fastest clean lap.
 	[3] = function(data: any): any
 		data.bestTime = data.bestTime or 0
+		return data
+	end,
+	-- v5 the weekend trail and the overnight skip.
+	[4] = function(data: any): any
+		data.weekend, data.lastSeen = data.weekend or false, data.lastSeen or 0
 		return data
 	end,
 }
@@ -141,16 +148,57 @@ function Rules.equip(config: any, data: any, id: string): boolean
 			return true
 		end
 	end
+	if id == config.returns.weekend.id and data.weekend then
+		data.trail = id
+		return true
+	end
 	return false
 end
 
+-- The spec of trail `id`: a climb trail or the weekend one.
+function Rules.trail(config: any, id: string): any?
+	for _, trail in config.trails do
+		if trail.id == id then
+			return trail
+		end
+	end
+	return if id == config.returns.weekend.id then config.returns.weekend else nil
+end
+
+-- Whether the weekend event runs at `now` (framework LiveEvents' weekend preset, passed in).
+function Rules.weekend(liveEvents: any, now: number): boolean
+	return #liveEvents.active(liveEvents.weekends(now - 2 * 86400, 1, 0), now) > 0
+end
+
+-- A lap finished during the weekend event earns its trail once (any lap, skips included:
+-- the event rewards showing up, not speed). Returns true the first time.
+function Rules.earnWeekend(data: any, eventOn: boolean): boolean
+	if not eventOn or data.weekend then
+		return false
+	end
+	data.weekend = true
+	return true
+end
+
+-- The offline reward on join: away at least returns.overnightHours pays one free skip.
+-- data.lastSeen 0 is a first visit, which pays nothing.
+function Rules.offline(config: any, data: any, now: number): number
+	local away = now - (data.lastSeen or 0)
+	return if (data.lastSeen or 0) > 0 and away >= config.returns.overnightHours * 3600
+		then 1
+		else 0
+end
+
 -- HUD goals: the next checkpoint (minutes away) and the longer climb (next trail, then the finish).
-function Rules.goals(config: any, data: any): { next: string, long: string? }
+function Rules.goals(config: any, data: any, eventOn: boolean?): { next: string, long: string? }
 	local total, stage = #config.stages, data.stage or 1
 	local nextGoal = if stage > total
 		then "Finished! Show off a trail"
 		elseif stage == total then "Reach the finish"
 		else `Reach checkpoint {stage + 1}`
+	if eventOn and not data.weekend then -- a limited-time event outranks the climb's goals
+		return { next = nextGoal, long = `Weekend: finish a lap for {config.returns.weekend.name}` }
+	end
 	for _, trail in config.trails do
 		if trail.stage > (data.best or 1) then
 			return { next = nextGoal, long = `Unlock {trail.name} at checkpoint {trail.stage}` }
