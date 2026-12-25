@@ -9,3 +9,7 @@ Short records, newest last. Change a decision by adding a new entry that superse
 5. **R15 by default.** Templates assume R15 avatars unless a spec says otherwise.
 6. **Vendored libraries are fetched, not committed.** `tools/vendor.sh` downloads pinned versions and checks their SHA-256 into `vendor/`. Saves use ProfileStore (Apache-2.0) for session locking, wrapped by `Saves` so templates never call it directly.
 7. **The factory is Lune/Luau.** One language for games, tests and tooling; Lune reads YAML, writes files and runs the specs. Generated `games/<slug>/Config.luau` and `default.project.json` are committed (git stays the source of truth) and a golden test fails when they drift from their spec.
+
+## CI runs on the self-hosted harmony runner (2026-12-25)
+
+Hosted Actions minutes for this private repo are billed, and the account hit its limit, so CI runs on the free ARM64 runner on the harmony server. `tools/ci-tools.sh` installs the `rokit.toml` versions for the runner's CPU. Rojo moved to 7.8.1, the first pinned line with an ARM64 build. Selene publishes no ARM64 build, and the luau-lsp 1.32.0 "arm64" release holds an x86_64 binary, so the runner host provides selene 0.27.1 and luau-lsp 1.32.0 compiled from source.
