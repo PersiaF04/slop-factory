@@ -404,6 +404,16 @@ function Rules.hatchFeel(config: any, before: { [string]: any }, after: { [strin
 	return feel
 end
 
+-- The RewardFx toast event for a hatch (framework RewardFx.toast drops the common ones).
+function Rules.hatchToast(config: any, playerName: string, petId: string): any
+	local pet = Rules.pet(config, petId)
+	return {
+		player = playerName,
+		item = Rules.petName(config, petId),
+		rarity = pet and pet.rarity or "",
+	}
+end
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
