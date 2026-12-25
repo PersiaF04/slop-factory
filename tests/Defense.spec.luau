@@ -50,4 +50,40 @@ return function(t)
 		enemies[3].health = 90
 		t.expect(pick("strongest") == "b", "a tie goes to the one further along")
 	end)
+
+	t.test("placing needs the unit in your loadout, a free spot and the cash", function()
+		local match = Rules.newMatch(Config, "normal", { "a", "b" })
+		t.expect(match.cash.a == 250 and match.lives == 20)
+		local loadout = { "pebble_flinger", "frost_fern" }
+		local function place(owner, unit, spot)
+			return (Rules.place(Config, match, owner, loadout, unit, spot))
+		end
+		t.expect(not place("a", "spark_totem", 1), "not in loadout")
+		t.expect(not place("a", "pebble_flinger", 99), "no such spot")
+		t.expect(place("a", "pebble_flinger", 1) == "t1" and match.cash.a == 150)
+		t.expect(not place("b", "pebble_flinger", 1), "spot taken")
+		t.expect(not place("a", "frost_fern", 2) and match.cash.a == 150, "can't afford")
+		t.expect(place("b", "frost_fern", 2) == "t2" and match.cash.b == 75)
+		t.expect(not place("c", "pebble_flinger", 3), "not in this match")
+	end)
+
+	t.test("upgrades stack stats, cost cash and belong to the tower's owner", function()
+		local match = Rules.newMatch(Config, "normal", { "a", "b" })
+		match.cash.a = 1000
+		local uid =
+			Rules.place(Config, match, "a", { "pebble_flinger" }, "pebble_flinger", 1) :: string
+		t.expect(not Rules.upgrade(Config, match, "b", uid), "not b's tower")
+		t.expect(Rules.upgrade(Config, match, "a", uid) and Rules.upgrade(Config, match, "a", uid))
+		t.expect(not Rules.upgrade(Config, match, "a", uid), "no third upgrade")
+		t.expect(match.cash.a == 1000 - 100 - 80 - 160)
+		local stats = Rules.stats(Config, match.towers[uid], 0.5)
+		t.expect(stats.range == 18 and stats.damage == 27 and stats.fireRate == 1.5)
+		t.expect(
+			not Rules.setMode(match, "b", uid, "closest")
+				and not Rules.setMode(match, "a", uid, "x")
+		)
+		t.expect(
+			Rules.setMode(match, "a", uid, "strongest") and match.towers[uid].mode == "strongest"
+		)
+	end)
 end
