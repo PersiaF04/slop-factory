@@ -20,6 +20,7 @@ local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
 local Odds = require(Framework.Odds)
 local RewardFx = require(Framework.RewardFx)
+local SessionHooks = require(Framework.SessionHooks)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
 local Style = require(Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -210,6 +211,7 @@ end
 -- Game feel (#295): every XP gain pops its number, a level-up is a wow. The first readout
 -- after joining is the baseline, not a gain.
 local seen: { level: number, xp: number }? = nil
+local session = { xp = 0, levels = 0, drops = 0 } -- this session's gains, for the summary
 local function xpFeedback()
 	local level, xp = player:GetAttribute("Level"), player:GetAttribute("Xp")
 	if type(level) ~= "number" or type(xp) ~= "number" then
@@ -220,6 +222,9 @@ local function xpFeedback()
 		Feedback.play(gui, "LevelUp", "wow", { target = status, amount = gain })
 	elseif gain > 0 then
 		Feedback.play(gui, "Xp", "reward", { amount = gain })
+	end
+	if seen then
+		session.xp, session.levels = session.xp + gain, session.levels + level - seen.level
 	end
 	seen = { level = level, xp = xp }
 end
@@ -333,6 +338,7 @@ remotes.Bag.OnClientEvent:Connect(function(items)
 	local gear, kind = Hud.drop(Config, inventory, items)
 	if gear and bagSeen then -- a drop: the rarest tier is a wow
 		Feedback.play(gui, "Drop", kind)
+		session.drops += 1
 		-- Reveal card (#295 part 18): rarity-coloured, held longer the rarer the drop.
 		local rarities = Config.gear.rarities
 		local hold = Accessibility.tween(motion, RewardFx.revealSeconds(rarities, gear.rarity))
@@ -361,6 +367,23 @@ local function openBag()
 	fill(bagPanel, rows)
 end
 
+-- Session summary (#295 part 20): what this session earned and the gap to the longer goal,
+-- one tap away whenever the player pauses.
+local sessionPanel = panel(UDim2.fromScale(0.32, 0.2))
+local function openSession()
+	local text, rows = Hud.TEXT.gains, {}
+	local gains =
+		{ [text.xp] = session.xp, [text.levels] = session.levels, [text.drops] = session.drops }
+	for _, line in SessionHooks.summary(gains, Hud.milestone(goals)) do
+		table.insert(rows, { text = line })
+	end
+	fill(sessionPanel, rows)
+end
+button({
+	Text = Hud.TEXT.session,
+	Size = UDim2.fromScale(0.12, 0.06),
+	Position = UDim2.fromScale(0.02, 0.79),
+}, openSession)
 for index, entry in { { Hud.TEXT.party, openParty }, { Hud.TEXT.bag, openBag } } do
 	button({
 		Text = entry[1],
