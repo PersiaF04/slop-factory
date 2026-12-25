@@ -9,6 +9,7 @@ local Ladder = require("../factory/ladder")
 local Sim = require("../sim/sim")
 local Harness = require("../../tests/playtest/Harness")
 local Fit = require("../../packages/framework/src/device/Fit")
+local JoinOpen = require("../../tests/device/JoinOpen")
 local Placement = require("../../tests/device/Placement")
 local Rules = require("../../tests/device/Rules")
 
@@ -199,25 +200,63 @@ Score.ITEMS = {
 			if not fs.isFile(path) then
 				return { ok = false, note = `not measured: no {path} slots for the layout check` }
 			end
-			return Score.devices(GameFeel.client(name), require(`../../{path}`) :: any)
+			local r = Score.devices(GameFeel.client(name), require(`../../{path}`) :: any)
+			local allow = Score.HUD_ALLOW[name]
+			if not r.ok and allow then
+				return { ok = true, note = `#746 allow-list ({allow}): {r.note}` }
+			end
+			return r
 		end,
 	},
 } :: { { key: string, title: string, check: Check } }
 
+-- #746 HUD gate: templates not yet up to it, with the lane issue that lifts them. MAY
+-- ONLY SHRINK: tests/HudGate.spec fails when a listed template starts passing, so its
+-- lane removes it; nothing is ever added. A missing Slots.luau stays a hard fail.
+Score.HUD_ALLOW = {
+	collector = "#728",
+	defense = "#729",
+	fighter = "#730",
+	grow = "#731",
+	raise = "#733",
+	rpg = "#735",
+	simulator = "#722",
+	tame = "#736",
+	tycoon = "#737",
+}
+
 -- Devices: the device rules (#115) on the client, its ScreenGui in the safe area, every HUD
 -- element placed through a src/shared/Slots.luau slot, and those slots laid out by device/Fit
--- at phone, tablet and console with no overflow and 44 pt touch targets.
-function Score.devices(client: string, slots: { [string]: Fit.Slot }): Result
+-- on every screen with no overlap or clipped text, 44 pt touch targets, and no menu panel
+-- opening on join (#746).
+function Score.devicesFindings(client: string, slots: { [string]: Fit.Slot }): { string }
 	local findings = Placement.check(client)
 	for _, f in Rules.check("client", client) do
 		table.insert(findings, `line {f.line}: {f.message}`)
 	end
 	local fit = Fit.audit(slots)
 	table.move(fit, 1, #fit, #findings + 1, findings)
+	local open = JoinOpen.check(client)
+	table.move(open, 1, #open, #findings + 1, findings)
+	return findings
+end
+
+function Score.devices(client: string, slots: { [string]: Fit.Slot }): Result
+	local findings = Score.devicesFindings(client, slots)
 	if #findings == 0 then
-		return { ok = true, note = "device rules; fits phone, tablet and console" }
+		return { ok = true, note = "device rules; fits every screen; panels closed on join" }
 	end
 	return { ok = false, note = `{#findings} layout findings, first {findings[1]}` }
+end
+
+-- The #746 gate findings for a template: its Slots.luau missing, or its client and slots
+-- failing the devices check. The devices item and tests/HudGate.spec both read this.
+function Score.hudFindings(name: string): { string }
+	local path = `templates/{name}/src/shared/Slots.luau`
+	if not fs.isFile(path) then
+		return { `not measured: no {path} slots for the layout check` }
+	end
+	return Score.devicesFindings(GameFeel.client(name), require(`../../{path}`) :: any)
 end
 
 -- Spec passes and products with no price, or off the price ladder (tools/factory/ladder.luau)
