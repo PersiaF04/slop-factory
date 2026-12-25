@@ -158,4 +158,7 @@ return {
 			level = 1,
 		},
 	},
+	-- Parties of up to `size`; a kill's xp is shared by members in `range` studs, with a
+	-- `bonus` per extra member so grouping up never pays less than playing alone.
+	party = { size = 4, bonus = 0.25, range = 120 },
 }
