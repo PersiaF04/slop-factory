@@ -60,9 +60,14 @@ return function(t)
 	end)
 
 	t.test("coverage splits covered mechanics from gaps", function()
-		local cover = Benchmarks.coverage("obby")
+		-- A fixture, so closing a live gap never breaks this test.
+		local dir = Benchmarks.DIR
+		Benchmarks.DIR = "tests/fixtures/benchmarks"
+		local ok, cover = pcall(Benchmarks.coverage, "obby")
+		Benchmarks.DIR = dir
+		t.expect(ok, cover)
 		t.expect(
-			table.find(cover.covered, "checkpoints") and table.find(cover.gaps, "speedrun-timer")
+			table.find(cover.covered, "checkpoints") and table.find(cover.gaps, "future-mechanic")
 		)
 	end)
 end
