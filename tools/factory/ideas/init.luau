@@ -71,13 +71,13 @@ function Ideas.main(
 	folder: string,
 	marketPath: string?
 ): { string }
-	local path = marketPath or Market.PATH
+	local brief = marketPath or Market.PATH
 	local market = nil
-	if fs.isFile(path) then
+	if fs.isFile(brief) then
 		local errors
-		market, errors = Market.load(path)
+		market, errors = Market.load(brief)
 		if not market then
-			return { `{path} is invalid:`, table.unpack(errors) }
+			return { `{brief} is invalid:`, table.unpack(errors) }
 		end
 	end
 	local games = {}
