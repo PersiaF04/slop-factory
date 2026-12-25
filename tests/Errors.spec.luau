@@ -1,3 +1,4 @@
+local fs = require("@lune/fs")
 local Errors = require("../packages/framework/src/Errors")
 local RateLimit = require("../packages/framework/src/RateLimit")
 local Remote = require("../packages/framework/src/Remote")
@@ -123,5 +124,20 @@ return function(t)
 		t.expect(pcall(guarded, players[1]), "the error is caught, not thrown")
 		t.expect(#logged == 2 and string.find(logged[2].custom.F1, "handler broke", 1, true))
 		Remote.onError = nil
+	end)
+
+	t.test("every template server starts live error reporting", function()
+		local checked = 0
+		for _, name in fs.readDir("templates") do
+			local path = `templates/{name}/src/server/init.server.luau`
+			if fs.isFile(path) then
+				checked += 1
+				t.expect(
+					string.find(fs.readFile(path), "Errors).startLive()", 1, true) ~= nil,
+					`{name} server must call require(Framework.Errors).startLive()`
+				)
+			end
+		end
+		t.expect(checked > 0, "found template servers")
 	end)
 end

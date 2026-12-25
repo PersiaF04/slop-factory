@@ -247,4 +247,23 @@ return function(t)
 		t.expect(Rules.view(Config, data).wearing == "petal_cape", "wearing again is free")
 		t.expect(not Rules.dress(Config, economy, nil, data, "crown"), "unknown accessory")
 	end)
+
+	t.test("game-feel moments come from the change between two views", function()
+		local data = Rules.defaults(Config)
+		local before = Rules.view(Config, data)
+		t.expect(next(Rules.moments(Config, nil, before)) == nil, "nothing on the first view")
+		data.stats.hunger, data.stats.mood = 55, 48
+		local after = Rules.view(Config, table.clone(data))
+		local moments = Rules.moments(Config, Rules.view(Config, Rules.defaults(Config)), after)
+		t.expect(moments.neglect and not moments.care and not moments.evolve)
+		data.stats = { hunger = 85, mood = 48.5, energy = 100 }
+		moments = Rules.moments(Config, after, Rules.view(Config, data))
+		t.expect(moments.care == 30 and not moments.neglect, "a Sunberry pops +30")
+		data.growth, data.wearing = 120, "petal_cape"
+		moments = Rules.moments(Config, after, Rules.view(Config, data))
+		t.expect(moments.evolve and moments.dress and not moments.release)
+		data.sanctuary = { "jolly_puff" }
+		moments = Rules.moments(Config, after, Rules.view(Config, data))
+		t.expect(moments.release and not moments.evolve and moments.care == nil)
+	end)
 end
