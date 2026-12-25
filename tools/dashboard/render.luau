@@ -1,7 +1,8 @@
 --!strict
 -- Static HTML for the winners dashboard: one card per game, single column at 390px,
 -- a grid on wider screens. No scripts, so nothing (and no credential) runs in the browser.
--- `verdicts` is the optional nightly kill/keep report (tools/analytics), matched by slug.
+-- `verdicts` is the optional nightly kill/keep report (tools/analytics), matched by slug;
+-- `traces` maps slug to the spec's `market` trace (#294), shown beside the verdict.
 
 local Metrics = require("./metrics")
 
@@ -48,6 +49,14 @@ local function nightly(row: any?): string
 		.. `<dt>ARPDAU</dt><dd>{number(row.arpdau, "%.2f")}</dd>`
 end
 
+-- The market brief a drafted game was drafted against (#294), to learn if heat predicts winners.
+local function market(trace: any?): string
+	if not trace then
+		return ""
+	end
+	return `<dt>Market heat</dt><dd>{trace.heat}/5 as of {escape(trace.as_of)}</dd>`
+end
+
 local function spike(version: string?): string
 	return if version then ` <span class="hint kill">spike after {escape(version)}</span>` else ""
 end
@@ -68,7 +77,7 @@ local function clipTable(clips: { Metrics.ClipPlays }): string
 	return `<table><tr><th>Platform</th><th>Clip</th><th>Plays</th></tr>{table.concat(rows)}</table>`
 end
 
-function Render.html(fixture: any, verdicts: any?): string
+function Render.html(fixture: any, verdicts: any?, traces: { [string]: any }?): string
 	local bySlug = {}
 	for _, row in if verdicts then verdicts.games else {} do
 		bySlug[row.slug] = row
@@ -88,7 +97,9 @@ function Render.html(fixture: any, verdicts: any?): string
 				)}</dd>`
 				.. `<dt>Robux per DAU</dt><dd>{number(s.robuxPerDau, "%.2f")}</dd>`
 				.. `<dt>Errors per 1k DAU</dt><dd>{number(s.errorRate, "%.1f")}{spike(s.spikeAfter)}</dd>`
-				.. `{nightly(bySlug[s.slug])}</dl>{clipTable(s.clips)}</article>`
+				.. `{nightly(bySlug[s.slug])}{market(traces and traces[s.slug])}</dl>{clipTable(
+					s.clips
+				)}</article>`
 		)
 	end
 	return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">`
