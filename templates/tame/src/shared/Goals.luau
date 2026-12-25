@@ -26,7 +26,7 @@ local function totalBond(roster: any): number
 	return total
 end
 
-local function named(config: any, list: { any }, id: string): any
+local function named(list: { any }, id: string): any
 	for _, entry in list do
 		if entry.id == id then
 			return entry
@@ -54,7 +54,7 @@ function Goals.short(config: any, roster: any): string
 	end
 	local best: any = nil
 	for _, creature in config.collection.collectibles do
-		local zone = named(config, config.zones, creature.zone)
+		local zone = named(config.zones, creature.zone)
 		if not owned[creature.id] and zone and bond >= zone.bond then
 			if not best or weights[creature.rarity] > weights[best.rarity] then
 				best = creature
@@ -62,11 +62,7 @@ function Goals.short(config: any, roster: any): string
 		end
 	end
 	if best then
-		return string.format(
-			Goals.TEXT.tame,
-			best.name,
-			named(config, config.zones, best.zone).name
-		)
+		return string.format(Goals.TEXT.tame, best.name, named(config.zones, best.zone).name)
 	end
 	-- Otherwise the follower closest to its next level.
 	local soonest, wait = nil, math.huge
@@ -79,7 +75,7 @@ function Goals.short(config: any, roster: any): string
 		end
 	end
 	if soonest then
-		local name = named(config, config.collection.collectibles, soonest.id).name
+		local name = named(config.collection.collectibles, soonest.id).name
 		local level = Rules.level(config, soonest.bond) + 1
 		return string.format(Goals.TEXT.level, name, level, math.ceil(wait))
 	end
