@@ -1,3 +1,4 @@
+local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
 local Config = require("../templates/raise/src/shared/Config")
 local Rules = require("../templates/raise/src/shared/Rules")
@@ -180,5 +181,24 @@ return function(t)
 		t.expect(select(2, Rules.goals(Config, data)) == "Storm Puff: 13 min", "the steered form")
 		data.evolution = "storm_puff"
 		t.expect(select(2, Rules.goals(Config, data)) == Config.lineage.name)
+	end)
+
+	t.test("return hooks: an overnight share of coins and a daily streak", function()
+		local data = Rules.defaults(Config)
+		data.updatedAt = 1000
+		local coins = Rules.tick(Config, data, 1000 + 3600, true, 0, 1)
+		t.expect(coins == 12 and data.growth == 0, "baby: 2 a minute x 0.1 for an hour")
+		data.updatedAt, data.sanctuary = 0, { "jolly_puff" }
+		Rules.tick(Config, data, 1000, true, 0, 1)
+		t.expect(Rules.tick(Config, data, 1000 + 86400, true, 0, 1) == 120, "8 h cap, x1.25")
+		local daily, economy = Rules.daily(Config), Economy.new(Config.currencies)
+		local day = 20447 * 86400
+		t.expect(DailyStreak.next(daily, data, day) == 1, "a fresh save claims day 1")
+		t.expect(DailyStreak.claim(daily, economy, nil, data, day))
+		t.expect(not DailyStreak.claim(daily, economy, nil, data, day + 60), "once a day")
+		t.expect(
+			DailyStreak.claim(daily, economy, nil, data, day + 86400) and data.daily.streak == 2
+		)
+		t.expect(data.currencies.Coins == 50, "20 then 30 coins")
 	end)
 end
