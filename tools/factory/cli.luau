@@ -2,13 +2,13 @@
 
 local Cli = {}
 
-Cli.USAGE = "usage: lune run tools/factory <new|validate> <template> <spec.yaml>"
+Cli.USAGE = "usage: lune run tools/factory <new|validate|assets> <template> <spec.yaml>"
 
 export type Command = { name: string, template: string, spec: string }
 
 function Cli.parse(args: { string }): (Command?, string?)
 	local name, template, spec = args[1], args[2], args[3]
-	if (name ~= "new" and name ~= "validate") or template == nil then
+	if not table.find({ "new", "validate", "assets" }, name) or template == nil then
 		return nil, Cli.USAGE
 	end
 	if spec == nil or not string.match(spec, "%.ya?ml$") then

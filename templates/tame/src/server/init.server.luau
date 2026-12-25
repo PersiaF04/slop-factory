@@ -1,0 +1,165 @@
+-- Tame server: zones, wild spawns (server RNG), the taming meter and the Taming Lure product.
+-- The server times the meter itself (a client only says start and stop) and checks reach.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Framework = ReplicatedStorage.Framework
+local Config = require(ReplicatedStorage.Tame.Config)
+local Analytics = require(Framework.Analytics)
+local Catalogue = require(Framework.Catalogue)
+local Collectibles = require(Framework.Collectibles)
+local Economy = require(Framework.Economy)
+local Monetization = require(Framework.Monetization)
+local RateLimit = require(Framework.RateLimit)
+local Remote = require(Framework.Remote)
+local Rules = require(ReplicatedStorage.Tame.Rules)
+local SaveSchema = require(Framework.SaveSchema)
+local Saves = require(Framework.Saves)
+local Validate = require(Framework.Validate)
+
+local saves = Saves.new({
+	profileStore = require(ServerStorage.Vendor.ProfileStore),
+	storeName = Config.name,
+	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults() }),
+})
+local analytics = Analytics.new()
+
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+remotes.Parent = ReplicatedStorage
+local result = Instance.new("RemoteEvent")
+result.Name, result.Parent = "TameResult", remotes -- (outcome, creature id) to the tamer
+
+-- Exactly-once lure grants through the framework's receipt handling.
+local passes = Monetization.start({
+	saves = saves,
+	economy = Economy.new({}),
+	catalogue = Catalogue.new(Config.monetization, {}),
+	actions = {
+		lure = function(player, data)
+			local granted = Rules.grantLure(data)
+			if player then
+				player:SetAttribute("Lures", data.lures)
+			end
+			return granted
+		end,
+	},
+})
+
+local function perks(player: Player): { slots: number, bonus: number }
+	local slots, bonus = Rules.perks(Config, function(passId)
+		return passes.owns(player, passId)
+	end)
+	return { slots = slots, bonus = bonus }
+end
+
+-- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
+local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, remotes
+	event.OnServerEvent:Connect(Remote.guard({
+		checks = checks,
+		limiter = RateLimit.new(4, 2),
+		handler = function(player, ...)
+			local data = saves.get(player)
+			if data then
+				handler(player, data, ...)
+			end
+		end,
+	}))
+end
+
+-- Wild creatures: one Part each, named by a server id, with the creature's id and zone.
+local rng = Random.new()
+local wildFolder = Instance.new("Folder")
+wildFolder.Name, wildFolder.Parent = "Wild", workspace
+local wild: { [string]: { part: Part, creature: any, zone: string, index: number } } = {}
+local nextWild = 0
+
+local function spawnWild(zoneIndex: number)
+	local zone = Config.zones[zoneIndex]
+	local collection = Collectibles.new(Rules.zoneSpec(Config, zone.id))
+	local creature = Collectibles.roll(collection, function()
+		return rng:NextNumber()
+	end)
+	nextWild += 1
+	local id = `w{nextWild}`
+	local origin = Rules.zoneOrigin(zoneIndex)
+	local part = Instance.new("Part")
+	part.Name, part.Anchored, part.Size = id, true, Vector3.new(3, 3, 3)
+	part.Position =
+		Vector3.new(origin[1] + rng:NextInteger(-30, 30), 3, origin[3] + rng:NextInteger(-30, 30))
+	part:SetAttribute("Creature", creature.id)
+	part.Parent = wildFolder
+	wild[id] = { part = part, creature = creature, zone = zone.id, index = zoneIndex }
+end
+
+for index, zone in Config.zones do
+	local origin = Rules.zoneOrigin(index)
+	local pad = Instance.new("Part")
+	pad.Name, pad.Anchored, pad.Size = zone.id, true, Vector3.new(80, 2, 80)
+	pad.Position = Vector3.new(origin[1], 0, origin[3])
+	pad.Parent = workspace
+	for _ = 1, zone.wild do
+		spawnWild(index)
+	end
+end
+
+-- Server-measured distance from a player's character to a part (huge when not spawned).
+local function distance(player: Player, part: BasePart): number
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return if root then ((root :: BasePart).Position - part.Position).Magnitude else math.huge
+end
+
+-- The meter starts on the server's clock when a player in reach starts taming.
+local taming: { [Player]: { id: string, startedAt: number } } = {}
+
+remote("StartTame", { Validate.string(12) }, function(player, data, id)
+	local target = wild[id]
+	if
+		target
+		and Rules.canEnter(Config, data, target.zone)
+		and distance(player, target.part) <= Rules.REACH
+	then
+		taming[player] = { id = id, startedAt = os.clock() }
+	end
+end)
+
+remote("StopTame", {}, function(player, data)
+	local attempt = taming[player]
+	taming[player] = nil
+	local target = attempt and wild[attempt.id]
+	if not target then
+		return
+	end
+	local elapsed = os.clock() - attempt.startedAt
+	local uid, outcome =
+		Rules.tame(Config, data, target.creature, elapsed, os.time(), perks(player))
+	if uid then
+		wild[attempt.id] = nil
+		target.part:Destroy()
+		spawnWild(target.index)
+		analytics.custom(player, "Tamed", 1)
+	end
+	player:SetAttribute("Lures", data.lures)
+	result:FireClient(player, outcome, target.creature.id)
+end)
+
+local function onPlayerAdded(player: Player)
+	local data = saves.load(player)
+	if data and player.Parent then
+		analytics.joined(player)
+		player:SetAttribute("Lures", data.lures)
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	analytics.left(player)
+	taming[player] = nil
+	saves.release(player)
+end)

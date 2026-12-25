@@ -79,4 +79,21 @@ return function(t)
 		t.expect(matches[1].lives == matches[2].lives and matches[1].cash.a == matches[2].cash.a)
 		t.expect(matches[1].cash.a > 250, "the flinger got kills")
 	end)
+
+	t.test("clients get a snapshot keyed by player id, never the live match", function()
+		local match = Sim.new(Config, "normal", { "a" })
+		match.towers.t1 =
+			{ owner = "a", unit = "pebble_flinger", spot = 1, level = 1, mode = "first" }
+		Sim.startWave(Config, match)
+		Sim.step(Config, match, 0.5, noBonus)
+		local view = Sim.snapshot(match, function(player)
+			return `id-{player}`
+		end)
+		t.expect(view.cash["id-a"] == 250 and view.towers.t1.owner == "id-a" and view.lives == 20)
+		t.expect(
+			view.enemies.e1.id == "slug" and view.enemies.e1.maxHealth == 20 and view.wave == 1
+		)
+		view.enemies.e1.health = 0
+		t.expect(match.enemies.e1.health > 0, "a copy")
+	end)
 end
