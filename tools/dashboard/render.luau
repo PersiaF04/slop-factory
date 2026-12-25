@@ -36,10 +36,10 @@ dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:0}dd{margin:0
 .hint{font-size:.8rem;padding:2px 8px;border-radius:99px;background:#e9ecef}
 table{width:100%;border-collapse:collapse;margin-top:10px;font-size:.9rem}
 td,th{text-align:left;padding:2px 4px;overflow-wrap:anywhere}td.n{text-align:right}
-.keep{background:#b2f2bb}.kill{background:#ffc9c9}.iterate,.watch{background:#ffec99}
+.keep,.scale{background:#b2f2bb}.kill{background:#ffc9c9}.iterate,.watch{background:#ffec99}
 ]]
 
-local VERDICTS = { keep = true, watch = true, kill = true }
+local VERDICTS = { scale = true, keep = true, iterate = true, watch = true, kill = true }
 
 local function nightly(row: any?): string
 	if not row or not VERDICTS[row.verdict] then

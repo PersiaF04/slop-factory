@@ -139,7 +139,7 @@ lune run tools/dashboard <export.json> build/dashboard.html [analytics.json]
 ```
 
 `analytics` prints each published game's D1/D7 retention, ARPDAU, DAU and
-script-error count with a keep/watch/kill mark; `dashboard` renders the same
+script-error count with a scale/keep/iterate/kill/watch mark; `dashboard` renders the same
 plus per-clip joins. After 7 days live:
 
 ```sh

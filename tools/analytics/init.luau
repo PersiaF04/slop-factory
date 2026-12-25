@@ -1,4 +1,4 @@
--- lune run tools/analytics <out.json>: yesterday's metrics and a keep/watch/kill verdict per
+-- lune run tools/analytics <out.json>: yesterday's metrics and a scale/keep/iterate/kill/watch verdict per
 -- published game, plus dashboard-export.json beside it for tools/dashboard. The key comes
 -- from ROBLOX_OPEN_CLOUD_KEY; without it the job skips.
 local fs = require("@lune/fs")
