@@ -3,7 +3,7 @@ local Onboarding = require("../packages/framework/src/Onboarding")
 local OnboardingHint = require("../packages/framework/src/OnboardingHint")
 
 -- Templates wired to Onboarding so far; #151 grows this list until it names every template.
-local WIRED = { "simulator" }
+local WIRED = { "simulator", "grow" }
 
 local CONFIG = {
 	steps = {
