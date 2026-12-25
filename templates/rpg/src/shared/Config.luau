@@ -23,7 +23,7 @@ return {
 		power = 0.05, -- +5% ability damage per attack-stat point
 		armour = 40, -- damage taken is cut by defence / (defence + armour)
 		walkSpeed = { base = 16, perSpeed = 0.25, max = 26 },
-		mana = { base = 20, perMana = 6 },
+		mana = { base = 20, perMana = 6, regen = 3 }, -- regen: mana per second
 	},
 	-- One ability per button; cooldown in seconds, mana spent per use, range in studs.
 	abilities = {
@@ -55,6 +55,7 @@ return {
 			range = 36,
 		},
 	},
+	enemyReach = 6, -- studs: enemies hit players this close, once a second
 	enemies = {
 		{ id = "ash_sprite", name = "Ash Sprite", health = 40, damage = 6, xp = 12, drop = 0.2 },
 		{
