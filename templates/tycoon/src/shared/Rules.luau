@@ -268,6 +268,13 @@ function Rules.boardRows(entries: { any }, userId: number, score: number): { str
 	return rows
 end
 
+-- Game feel: a pad the owner can't afford jams (a funny fail), at most once every JAM_SECONDS
+-- per player so standing on it doesn't spam.
+Rules.JAM_SECONDS = 3
+function Rules.jams(lastJam: number?, now: number): boolean
+	return lastJam == nil or now - lastJam >= Rules.JAM_SECONDS
+end
+
 -- Visits (social.visits): the host's own choice, else the spec's default, else friends.
 function Rules.visitSetting(config: any, data: any): string
 	return data.visits or (config.social and config.social.visits) or "friends"

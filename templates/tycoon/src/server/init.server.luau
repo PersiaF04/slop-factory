@@ -9,6 +9,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Tycoon.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
@@ -31,8 +32,23 @@ local Visits = require(Framework.Visits)
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = (function()
+			local defaults = Rules.defaults(Config)
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
+	}),
 })
+
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
+Accessibility.serve(saves, function(name)
+	local event = Instance.new("RemoteEvent")
+	event.Name = name
+	event.Parent = ReplicatedStorage
+	return event
+end)
 
 -- Balances replicate one way, through leaderstats values the client can read.
 local economy = Economy.new(Config.currencies, function(player, currency, balance)
@@ -74,6 +90,10 @@ local passes = Monetization.start({
 })
 
 local plots = table.create(Config.plots, false)
+-- Game feel (#295): one event per confirmed action tells the owner's client what to play.
+local feel = Instance.new("RemoteEvent")
+feel.Name, feel.Parent = "Feel", ReplicatedStorage
+local lastJam: { [Player]: number } = {}
 local plotOf: { [Player]: Model } = {}
 
 local function perks(player: Player): (number, boolean)
@@ -132,10 +152,15 @@ local function render(player: Player, data: any)
 			local p = part(model.Buttons, `Buy {button.id}`, { 6, 1, 6 }, pad, origin)
 			p:SetAttribute("Label", `{button.name}: {button.cost}`)
 			onOwnerTouch(p, player, function(live)
-				if Rules.buy(Config, economy, player, live, button.id) then
+				local bought, reason = Rules.buy(Config, economy, player, live, button.id)
+				if bought then
+					feel:FireClient(player, "Buy", -button.cost)
 					moments.mark("milestone", button.id)
 					onboarding.did(player, "Buy")
 					render(player, live)
+				elseif reason ~= "not available" and Rules.jams(lastJam[player], os.clock()) then
+					lastJam[player] = os.clock()
+					feel:FireClient(player, "Jam", 0)
 				end
 			end)
 		end
@@ -176,7 +201,9 @@ local function buildPlot(player: Player, index: number, data: any)
 	buttons.Name, buttons.Parent = "Buttons", model
 	local collector = part(model, "Collector", { 10, 1, 10 }, { 0, 1, -40 }, floor.Position)
 	onOwnerTouch(collector, player, function(live)
-		if Rules.collect(Config, economy, player, live) > 0 then
+		local collected = Rules.collect(Config, economy, player, live)
+		if collected > 0 then
+			feel:FireClient(player, "Collect", collected)
 			analytics.onboarding(player, "FirstCollect")
 			onboarding.rewarded(player)
 			onboarding.did(player, "Collect")
@@ -267,6 +294,7 @@ rebirth.OnServerEvent:Connect(Remote.guard({
 		local data = saves.get(player)
 		if data and Rebirth.perform(Config.rebirth, economy, player, data) then
 			moments.mark("rebirth")
+			feel:FireClient(player, "Rebirth", data.rebirths)
 			task.spawn(board.submit, player.UserId, data.rebirths)
 			Rules.teardown(data)
 			render(player, data)
@@ -354,6 +382,7 @@ Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
 	social.leave(player)
+	lastJam[player] = nil
 	local data = saves.get(player)
 	if data and data.rebirths > 0 then
 		task.spawn(board.submit, player.UserId, data.rebirths)

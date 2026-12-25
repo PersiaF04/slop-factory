@@ -5,8 +5,10 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Config = require(ReplicatedStorage.Tycoon.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
@@ -17,6 +19,11 @@ local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "TycoonUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+
+-- Accessibility settings panel on the shared remotes (#340).
+ReplicatedStorage:WaitForChild("SetAccessibility")
+ReplicatedStorage:WaitForChild("AccessibilitySync")
+AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
@@ -141,6 +148,21 @@ local function refresh()
 	social.Text = player:GetAttribute("Social") or ""
 	social.Visible = social.Text ~= ""
 end
+
+-- Game feel (#295): the server confirms each action; a jam is the comedy block's funny fail.
+task.spawn(function()
+	ReplicatedStorage:WaitForChild("Feel").OnClientEvent:Connect(function(action: string, n: number)
+		if action == "Buy" then
+			Feedback.play(gui, "Buy", "reward", { amount = n, target = cash })
+		elseif action == "Collect" then
+			Feedback.play(gui, "Collect", "reward", { amount = n, target = cash })
+		elseif action == "Rebirth" then
+			Feedback.play(gui, "Rebirth", "wow", { target = rebirth })
+		elseif action == "Jam" then
+			Feedback.play(gui, "Jam", "fail", { target = goal })
+		end
+	end)
+end)
 
 -- Price tag over every build pad the server shows (its "Label" attribute).
 local function tag(part: Instance)
