@@ -1,6 +1,7 @@
 -- Simulator server: wires the framework to this game's Config. Server authority lives here;
 -- clients only send intents through guarded remotes.
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -13,6 +14,8 @@ local Economy = require(Framework.Economy)
 local Inventory = require(Framework.Inventory)
 local Monetization = require(Framework.Monetization)
 local Multipliers = require(Framework.Multipliers)
+local Odds = require(Framework.Odds)
+local RandomPolicy = require(Framework.RandomPolicy)
 local Rebirth = require(Framework.Rebirth)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
@@ -81,6 +84,19 @@ local function passBonus(player: Player): number
 	end)
 end
 
+-- Paid random items (#93): restricted players can't hatch a paid egg, and anyone may buy a
+-- chosen pet directly at its average cost through hatching. Rolls use the boosted odds that
+-- the client's Odds UI shows (Luck attribute).
+local policy = RandomPolicy.new(function(player)
+	return PolicyService:GetPolicyInfoForPlayerAsync(player)
+end)
+local eggIsPaid = Rules.isPaid(Config, Config.egg.currency)
+local function luck(player: Player): number
+	return Rules.luck(Config, function(passId)
+		return passes.owns(player, passId)
+	end)
+end
+
 local function train(player: Player, data: any)
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
 	local gain =
@@ -100,6 +116,8 @@ task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
+			player:SetAttribute("Luck", luck(player))
+			player:SetAttribute("EggRestricted", eggIsPaid and policy.restricted(player))
 			local data = saves.get(player)
 			for _, pass in Config.monetization.passes do
 				if data and pass.perk.autoTrain and passes.owns(player, pass.id) then
@@ -116,13 +134,36 @@ inventorySync.Name = "InventorySync"
 inventorySync.Parent = remotes
 
 local rng = Random.new()
-remote("HatchEgg", {}, function(player, data)
-	Rules.hatch(Config, economy, inventory, player, data, function()
-		return Collectibles.roll(collection, function()
-			return rng:NextNumber()
-		end).id
-	end)
+local function buy(player: Player, data: any, restricted: boolean, choice: string?)
+	local boost = luck(player) -- lookups may yield: finish them before spending
+	local id, cost = RandomPolicy.purchase(
+		restricted,
+		collection,
+		Config.egg.cost,
+		choice,
+		function()
+			return Odds.roll(collection, boost, function()
+				return rng:NextNumber()
+			end).id
+		end
+	)
+	if id then
+		Rules.hatch(Config, economy, inventory, player, data, function()
+			return id
+		end, cost)
+	end
 	inventorySync:FireClient(player, data.inventory)
+end
+
+remote("HatchEgg", {}, function(player, data)
+	buy(player, data, eggIsPaid and policy.restricted(player), nil)
+end)
+local petIds = {}
+for _, pet in Config.collection.collectibles do
+	table.insert(petIds, pet.id)
+end
+remote("BuyPet", { Validate.oneOf(petIds) }, function(player, data, choice)
+	buy(player, data, true, choice)
 end)
 
 remote("Equip", { Validate.string(16), Validate.boolean() }, function(player, data, uid, equipped)
@@ -188,6 +229,7 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
+	policy.forget(player)
 	zoneOf[player] = nil
 	saves.release(player)
 end)

@@ -51,6 +51,7 @@ return {
 		passes = {
 			{ id = 2, name = "Double Breeze", perk = { bonus = 1 } },
 			{ id = 3, name = "Auto Train", perk = { autoTrain = true } },
+			{ id = 4, name = "Lucky Kite", perk = { luck = 1 } },
 		},
 	},
 }

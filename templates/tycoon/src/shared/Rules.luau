@@ -116,6 +116,22 @@ function Rules.perSecond(config: any, data: any): number
 	return total
 end
 
+-- One second of play: droppers pay into the collector; Auto Collect owners bank it at once.
+function Rules.tick(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	second: number,
+	multiplier: number,
+	autoCollect: boolean
+)
+	data.pending = (data.pending or 0) + Rules.drops(config, data, second, multiplier)
+	if autoCollect then
+		Rules.collect(config, economy, owner, data)
+	end
+end
+
 -- Idle income: while away the base earns `idle.rate` of its usual pay into the collector,
 -- for at most `idle.maxOfflineSeconds`. A clock that went backwards pays nothing.
 function Rules.offline(config: any, data: any, now: number, multiplier: number): number
@@ -147,6 +163,17 @@ end
 function Rules.teardown(data: any)
 	data.built = {}
 	data.pending = 0
+end
+
+-- Short number for small screens: 999, 1.2K, 3.4M, 5.6B, 7.8T.
+function Rules.abbreviate(n: number): string
+	local units = { T = 1e12, B = 1e9, M = 1e6, K = 1e3 }
+	for _, suffix in { "T", "B", "M", "K" } do
+		if math.abs(n) >= units[suffix] then
+			return string.format("%.1f%s", math.floor(n / units[suffix] * 10) / 10, suffix)
+		end
+	end
+	return tostring(math.floor(n))
 end
 
 -- Defaults for a new save, derived from the config.
