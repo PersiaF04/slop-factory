@@ -358,7 +358,8 @@ Leaderboards.serve(remotes, { topRebirths = board })
 
 -- Badges award on marked moments (#324); badgeId is a placeholder until publish creates it.
 local badgeIds: { [string]: number } = {}
-for _, badge in Config.badges or {} do
+local badgeDefs: { any } = Config.badges or {}
+for _, badge in badgeDefs do
 	badgeIds[badge.id] = badge.badgeId or 0
 end
 local badges = Badges.new(badgeIds, {
