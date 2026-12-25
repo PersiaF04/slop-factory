@@ -1,5 +1,6 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
+local CollectorConfig = require("../templates/collector/src/shared/Config")
 local Spec = require("../tools/factory/spec")
 local TycoonConfig = require("../templates/tycoon/src/shared/Config")
 
@@ -130,6 +131,49 @@ return function(t)
 		do
 			local found = broken(case[2])
 			t.expect(string.find(found, case[1], 1, true), `{case[1]} -> {found}`)
+		end
+	end)
+
+	t.test("collector specs: the template sample is valid, bad fields are named", function()
+		-- Parses the collector template's sample config as a spec, with `path` set to `value`.
+		local function parse(path: { any }, value: any)
+			local spec = serde.decode("json", serde.encode("json", CollectorConfig))
+			spec.template, spec.slug = "collector", "goofball-heist"
+			spec.theme = { primary = "#ff922b", accent = "#74c0fc" }
+			local parent = spec
+			for index = 1, #path - 1 do
+				parent = parent[path[index]]
+			end
+			if #path > 0 then
+				parent[path[#path]] = value
+			end
+			local parsed, errors = Spec.parse(serde.encode("yaml", spec), "collector")
+			return parsed, table.concat(errors, "\n")
+		end
+		local spec, errors = parse({})
+		t.expect(spec ~= nil and spec.steal.tagRange == 8, errors)
+		for _, case in
+			{
+				{ { "cash" }, "Gold", "cash: unknown currency Gold" },
+				{ { "collection", "collectibles", 1, "value" }, 5, "needs a free (value 0)" },
+				{ { "collection", "collectibles", 2, "value" }, -50, "[2].value: must be >= 0" },
+				{
+					{ "collection", "collectibles", 2, "income" },
+					2.5,
+					"[2].income: expected integer",
+				},
+				{ { "collection", "collectibles", 3, "rarity" }, "Epic", "collection: " },
+				{
+					{ "monetization", "passes", 1, "perk", "slots" },
+					40,
+					"perk.slots: must be <= 20",
+				},
+				{ { "steal", "tagRange" }, 80, "steal.tagRange: must be <= 20" },
+				{ { "trade", "size" }, 50, "trade.size: must be <= 8" },
+			}
+		do
+			local _, found = parse(case[1], case[2])
+			t.expect(string.find(found, case[3], 1, true), `{case[3]} -> {found}`)
 		end
 	end)
 end
