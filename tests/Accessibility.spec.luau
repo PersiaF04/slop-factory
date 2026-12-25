@@ -291,4 +291,19 @@ return function(t)
 			t.expect(data and Accessibility.get(data).textScale == 1, "v1 save lost settings")
 		end)
 	end
+
+	t.test("a menu-hosted panel draws no gear and opens through toggle (#722)", function()
+		local gui = fakeMake("ScreenGui", {})
+		local remotes = {
+			SetAccessibility = { FireServer = function() end },
+			AccessibilitySync = { OnClientEvent = fakeSignal() },
+		}
+		local savedUi = AccessibilityPanel.ui
+		AccessibilityPanel.ui = fakeUi
+		local mounted = AccessibilityPanel.mount(remotes, nil, { gui = gui, menu = true })
+		AccessibilityPanel.ui = savedUi
+		t.expect(mounted.gear == nil and mounted.root.Visible == false, "no gear, closed")
+		mounted.toggle()
+		t.expect(mounted.root.Visible == true, "the menu opens it")
+	end)
 end
