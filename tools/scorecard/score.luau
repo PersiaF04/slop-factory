@@ -217,7 +217,6 @@ Score.HUD_ALLOW = {
 	collector = "#728",
 	defense = "#729",
 	fighter = "#730",
-	simulator = "#722",
 	tame = "#736",
 	tycoon = "#737",
 }
