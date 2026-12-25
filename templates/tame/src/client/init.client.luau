@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Tame.Config)
+local Cues = require(ReplicatedStorage.Framework.Cues)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local Goals = require(ReplicatedStorage.Tame.Goals)
@@ -19,6 +20,7 @@ local Panels = require(ReplicatedStorage.Framework.Panels)
 local Rules = require(ReplicatedStorage.Tame.Rules)
 local Slots = require(ReplicatedStorage.Tame.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
+local Topbar = require(ReplicatedStorage.Framework.Topbar)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local Trade = require(ReplicatedStorage.Tame.Trade)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -42,7 +44,20 @@ local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEve
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-AccessibilityPanel.mount(remotes, nil, { gui = gui })
+-- Every panel, by id: the menu row's, plus the framework panels the top bar opens (#736).
+local panels: { [string]: any } = {}
+local menus = {} -- top-bar icons: settings, daily and (with boards) the leaderboard
+local function topbarMenu(id: string, mounted: any)
+	panels[id] = mounted.root
+	table.insert(menus, {
+		id = `menu:{id}`,
+		label = Rules.TEXT[id],
+		open = function()
+			Panels.toggle(panels, id)
+		end,
+	})
+end
+topbarMenu("settings", AccessibilityPanel.mount(remotes, nil, { gui = gui, menu = true }))
 
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function make(
@@ -143,7 +158,7 @@ remotes.TameResult.OnClientEvent:Connect(function(outcome: string, id: string)
 end)
 
 -- Menu panels share the panel slot and start closed; the bottom row opens one at a time.
-local panels: { [string]: any }, lists: { [string]: any } = {}, {}
+local lists: { [string]: any } = {}
 for index, id in Rules.MENU do
 	if id == "stop" then
 		continue -- the Stop button above, shown while the meter runs
@@ -251,7 +266,18 @@ end)
 -- Return hooks: the daily lure streak panel (StreakSync in, ClaimStreak out) and the
 -- hourly Glimmer Surge banner.
 remotes:WaitForChild("StreakSync")
-StreakPanel.mount(remotes, nil, { gui = gui })
+topbarMenu("daily", StreakPanel.mount(remotes, nil, { gui = gui, menu = true }))
+-- A waiting daily claim is a badge on the Daily icon (Cues), never a panel over the HUD;
+-- opening Daily clears it.
+local cueState, cues, topbar: any = Cues.new(), {}, nil
+remotes.StreakSync.OnClientEvent:Connect(function(view)
+	if view.ready then
+		table.insert(cues, Cues.dot(`daily:{view.day}`, "menu:daily"))
+		if topbar then
+			topbar.sync()
+		end
+	end
+end)
 remotes.WelcomeBack.OnClientEvent:Connect(function(bond: number)
 	status.Text = string.format(Hooks.TEXT.welcome, math.floor(bond))
 end)
@@ -343,10 +369,24 @@ if Config.leaderboards and #Config.leaderboards > 0 then
 	for _, def in Config.leaderboards do
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
-	LeaderboardPanel.mount(
-		remotes,
-		{ boards = boards },
-		{ gui = gui, cas = game:GetService("ContextActionService") }
+	local cas = game:GetService("ContextActionService")
+	topbarMenu(
+		"board",
+		LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = cas, menu = true })
 	)
 end
+-- Every panel starts closed and only one shows at a time, however it opened (#740).
+Panels.exclusive(panels, function(root, fn)
+	root:GetPropertyChangedSignal("Visible"):Connect(fn)
+end)
+-- Top-bar icons (TopbarPlus, vendored, gamepad-selectable) for the framework panels.
+topbar = Topbar.mount(
+	require(ReplicatedStorage.Vendor.TopbarPlus) :: any,
+	menus,
+	cueState,
+	function()
+		return cues
+	end
+)
+
 gui.Parent = player:WaitForChild("PlayerGui")

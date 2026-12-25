@@ -1,5 +1,7 @@
 -- The tame HUD (#736): every element sits at a Slots.luau slot that fits every Fit screen,
 -- and every text slot is measured, so Fit checks it unclipped and apart from the rest.
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 local Fit = require("../packages/framework/src/device/Fit")
 local Slots = require("../templates/tame/src/shared/Slots")
 
@@ -27,5 +29,30 @@ return function(t)
 		t.expect(Slots.row.tap and Slots.row.pos[2] == 1, "the row sits at the bottom")
 		local meterBottom = Slots.meter.pos[2]
 		t.expect(meterBottom <= 1 - Slots.row.size[2], "the meter sits above the row")
+	end)
+
+	t.test("framework panels open from the top bar, one panel at a time", function()
+		local client = fs.readFile("templates/tame/src/client/init.client.luau")
+		for _, panel in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do
+			local call = string.match(client, `{panel}%.mount(%b())`)
+			t.expect(
+				call and string.find(call, "menu = true", 1, true),
+				`{panel} draws its own button`
+			)
+		end
+		t.expect(string.find(client, "Panels.exclusive(panels,", 1, true), "panels are exclusive")
+		t.expect(
+			string.find(client, 'Cues.dot(`daily:{view.day}`, "menu:daily")', 1, true),
+			"the daily claim is a badge"
+		)
+		local Rules = require("../templates/tame/src/shared/Rules")
+		for _, id in { "settings", "daily", "board" } do
+			t.expect(type(Rules.TEXT[id]) == "string", `no top-bar text for {id}`)
+		end
+		local project = serde.decode("json", fs.readFile("templates/tame/default.project.json"))
+		t.expect(
+			project.tree.ReplicatedStorage.Vendor.TopbarPlus,
+			"the template vendors TopbarPlus"
+		)
 	end)
 end
