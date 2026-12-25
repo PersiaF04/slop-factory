@@ -4,6 +4,7 @@ local Cli = {}
 
 Cli.USAGE = "usage: lune run tools/factory <new|validate|assets|art> <template> <spec.yaml>\n"
 	.. "       lune run tools/factory art <template> <spec.yaml> -- --init\n"
+	.. "       lune run tools/factory art <slug>\n"
 	.. "       lune run tools/factory ideas <trends.yaml> [report.json]"
 	.. "\n       lune run tools/factory promo plan <spec.yaml>"
 	.. "\n       lune run tools/factory market [market.yaml]"
@@ -22,6 +23,7 @@ export type Command = {
 	report: string?,
 	init: boolean?,
 	dryRun: boolean?,
+	prompts: boolean?,
 }
 
 function Cli.parse(args: { string }): (Command?, string?)
@@ -85,6 +87,10 @@ function Cli.parse(args: { string }): (Command?, string?)
 			return nil, Cli.USAGE
 		end
 		return { name = name, template = "", spec = brief }, nil
+	end
+	-- `art <slug>` lists games/<slug>'s art-kit pieces and writes its art.prompts.json (#756).
+	if name == "art" and spec == nil and string.match(template or "", "^[a-z0-9]+[a-z0-9%-]*$") then
+		return { name = name, template = "", spec = template :: string, prompts = true }, nil
 	end
 	-- `promo plan` reads the template from the spec itself.
 	if name == "promo" then
