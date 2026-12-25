@@ -4,6 +4,7 @@
 
 return {
 	name = "Goofball Heist",
+	uniqueMechanic = "Grab goofballs off a shared conveyor and sneak them out of rival bases before the tag",
 	saveVersion = 1,
 	currencies = { "Cash" },
 	cash = "Cash",

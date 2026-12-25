@@ -78,4 +78,18 @@ function Localization.csv(spec: any): (string, { string })
 	return table.concat(lines, "\n") .. "\n", errors
 end
 
+-- Hard-coded UI text in client source: `Text = "..."` (also .Text, PlaceholderText) whose
+-- literal, with `{...}` interpolations removed, still contains a letter. Returns line numbers.
+function Localization.hardcoded(source: string): { number }
+	local lines, number = {}, 0
+	for line in string.gmatch(source .. "\n", "(.-)\n") do
+		number += 1
+		local quote, literal = string.match(line, 'Text%s*=%s*(["`])(.-)%1')
+		if quote and string.find((string.gsub(literal, "%b{}", "")), "%a") then
+			table.insert(lines, number)
+		end
+	end
+	return lines
+end
+
 return Localization

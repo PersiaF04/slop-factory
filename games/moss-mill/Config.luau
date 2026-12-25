@@ -74,4 +74,5 @@ return {
 	slug = "moss-mill",
 	template = "tycoon",
 	theme = { accent = "#fab005", primary = "#2f9e44" },
+	uniqueMechanic = "Build a moss mill one press at a time, each button unlocking the next machine",
 }

@@ -8,7 +8,16 @@ export type Sink = (player: any, event: Event) -> ()
 local Analytics = {}
 
 Analytics.ONBOARDING = { "Joined", "FirstCollect", "FirstUpgrade", "FirstPurchase", "FirstRebirth" }
-Analytics.CUSTOM = { "Rebirth", "Purchase", "SessionEnded", "RemoteRejected" }
+Analytics.CUSTOM = {
+	"Rebirth",
+	"Purchase",
+	"SessionEnded",
+	"RemoteRejected",
+	"TimeToFirstReward",
+	"TutorialDropOff",
+}
+-- The tutorial ends at this onboarding step; leaving before it logs TutorialDropOff.
+Analytics.TUTORIAL_END = "FirstUpgrade"
 
 local function robloxSink(player: any, event: Event)
 	local service = (game :: any):GetService("AnalyticsService")
@@ -39,6 +48,9 @@ function Analytics.new(sink: Sink?, clock: (() -> number)?)
 		if not done[step] then
 			done[step] = true
 			send(player, { kind = "onboarding", name = stepName, value = step })
+			if stepName == "FirstCollect" and joinedAt[player] then
+				self.custom(player, "TimeToFirstReward", now() - joinedAt[player])
+			end
 		end
 	end
 
@@ -67,11 +79,21 @@ function Analytics.new(sink: Sink?, clock: (() -> number)?)
 		self.onboarding(player, "Joined")
 	end
 
-	-- Logs session length in seconds and forgets the player.
+	-- Logs session length in seconds, and the last step reached if the player leaves
+	-- mid-tutorial, then forgets the player.
 	function self.left(player: any)
 		local started = joinedAt[player]
 		if started then
 			self.custom(player, "SessionEnded", now() - started)
+			local done: { [number]: boolean } = stepsDone[player] or {}
+			local tutorialEnd = table.find(Analytics.ONBOARDING, Analytics.TUTORIAL_END) :: number
+			if not done[tutorialEnd] then
+				local reached = 0
+				while done[reached + 1] do
+					reached += 1
+				end
+				self.custom(player, "TutorialDropOff", reached)
+			end
 		end
 		joinedAt[player], stepsDone[player] = nil, nil
 	end

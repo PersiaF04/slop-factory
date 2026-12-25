@@ -1,0 +1,8 @@
+{
+  "currencies": { "Coins": 310 },
+  "seeds": { "glowbean": 3 },
+  "beds": { "1": { "seed": "dewmelon", "plantedAt": 1766620000, "growSeconds": 120 } },
+  "crops": [{ "seed": "glowbean", "mutation": "Giant" }],
+  "extraSlots": 1,
+  "shop": { "stock": { "glowbean": 5 }, "restockAt": 1766620800 }
+}

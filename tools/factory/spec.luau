@@ -9,9 +9,19 @@ local Schema = require("./schema")
 
 local Spec = {}
 
+-- Every template's spec names the one mechanic that sets the game apart (Roblox penalises
+-- near-identical experiences; see docs/decisions.md). Added here so no template can omit it.
+local UNIQUE_MECHANIC = { type = "string", minLength = 20 }
+
 local function schemaFor(template: string): any
 	local path = `tools/factory/schemas/{template}.schema.json`
-	return if fs.isFile(path) then serde.decode("json", fs.readFile(path)) else nil
+	if not fs.isFile(path) then
+		return nil
+	end
+	local schema = serde.decode("json", fs.readFile(path))
+	schema.properties.uniqueMechanic = UNIQUE_MECHANIC
+	table.insert(schema.required, "uniqueMechanic")
+	return schema
 end
 
 -- Checks the schema can't express, per template.

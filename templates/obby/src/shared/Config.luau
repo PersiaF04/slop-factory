@@ -5,6 +5,7 @@
 return {
 	template = "obby",
 	name = "Lantern Climb",
+	uniqueMechanic = "Climb a tower of lantern stages where every checkpoint relights the path below",
 	slug = "lantern-climb",
 	saveVersion = 1,
 	theme = { primary = "#845ef7", accent = "#ffa94d" },

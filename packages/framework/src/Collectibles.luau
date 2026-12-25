@@ -1,9 +1,17 @@
 --!strict
 -- Data-driven collectibles (characters, pets) from the game spec, and weighted rarity rolls.
 --   rarities:     { { name, weight } }            -- weight > 0, relative odds
---   collectibles: { { id, name, rarity, value, bonus? } } -- value: trade checks; bonus: when equipped
+--   collectibles: { { id, name, rarity, value, bonus?, paid? } } -- value: trade checks; bonus: when equipped
+--   paid: bought with Robux, so trading it needs IsPaidItemTradingAllowed
 
-export type Collectible = { id: string, name: string, rarity: string, value: number, bonus: number? }
+export type Collectible = {
+	id: string,
+	name: string,
+	rarity: string,
+	value: number,
+	bonus: number?,
+	paid: boolean?,
+}
 export type Collection = {
 	byId: { [string]: Collectible },
 	byRarity: { [string]: { Collectible } },
