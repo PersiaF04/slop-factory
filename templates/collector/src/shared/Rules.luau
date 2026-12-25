@@ -96,6 +96,11 @@ function Rules.buy(
 	return inventory:add(data, offer.id)
 end
 
+-- Centre (x, z) of a plot's base: bases sit in a row, 70 studs apart.
+function Rules.baseCenter(plot: number): (number, number)
+	return (plot - 1) * 70, 60
+end
+
 -- Lowest plot number not in `plotOf` (player -> plot), so bases fill gaps left by leavers.
 function Rules.freePlot(plotOf: { [any]: number }): number
 	local taken = {}
