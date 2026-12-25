@@ -11,11 +11,12 @@ local Content = {}
 
 Content.WORDS = serde.decode("json", fs.readFile("tools/factory/content.json"))
 
--- Fields that are never shown to players: ids, enum values (`kind`) and colours.
+-- Fields that are never shown to players: ids, enum values (`kind`, a badge's `on`) and colours.
 local SKIP = {
 	slug = true,
 	id = true,
 	kind = true,
+	on = true,
 	template = true,
 	audience = true,
 	primary = true,
