@@ -45,7 +45,7 @@ function Model.start(config: any, _player: any): any
 end
 
 function Model.income(state: any): number
-	return state.coinsPerSecond
+	return state.coinsPerSecond * Meta.coinBonus(state.config, state.data)
 end
 
 -- Level-ups (Coins) for every owned unit below max, and a free (Coins) summon once the summon
@@ -54,7 +54,17 @@ end
 function Model.goals(state: any): { any }
 	local config, data, goals = state.config, state.data, {}
 	for id, level in data.units do
-		if level < config.levels.max then
+		if level == config.levels.max and config.levels.ascend then
+			table.insert(goals, {
+				name = `rebirth: ascend {id}`,
+				cost = Meta.ascendCost(config),
+				rebirth = true,
+				buy = function(s, now)
+					s.data.units[id], s.now = 1, now
+					s.data.ascended[id] = (s.data.ascended[id] or 0) + 1
+				end,
+			})
+		elseif level < config.levels.max then
 			table.insert(goals, {
 				name = `level {id} to {level + 1}`,
 				cost = Meta.levelCost(config, level),

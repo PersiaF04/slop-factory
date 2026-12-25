@@ -7,6 +7,15 @@
 export type Entry = { userId: number, score: number, rank: number }
 type Cache = { at: number, pages: { { Entry } }, cursor: any }
 export type Options = { pageSize: number, maxPages: number, ttl: number, now: () -> number }
+export type ServeOptions = {
+	limiter: any?, -- RateLimit for the request remote (default 4 burst, 0.5/s)
+	friendsOf: ((player: any) -> { number })?, -- caller's friends' userIds, for their rank
+	maxPages: number?, -- page values the remote accepts (default 10)
+}
+
+local RateLimit = require("./RateLimit")
+local Remote = require("./Remote")
+local Validate = require("./Validate")
 
 local Leaderboards = {}
 
@@ -88,6 +97,47 @@ function Leaderboards.new(store: any, options: Options)
 	end
 
 	return self
+end
+
+-- Server-side: wires `remotes.LeaderboardRequest` so clients can pull one page of a board.
+-- The reply on `remotes.LeaderboardSync` carries the requested page, the caller's score
+-- row (`mine`, ranked among their friends when `friendsOf` is set) and the friends list.
+-- The remote is guarded: rate limited and the board id + page validated (#323).
+function Leaderboards.serve(remotes: any, boards: { [string]: any }, options: ServeOptions?)
+	local opts: ServeOptions = options or {}
+	local maxPages: number = opts.maxPages or 10
+	local friendsOf = opts.friendsOf
+	remotes.LeaderboardRequest.OnServerEvent:Connect(Remote.guard({
+		limiter = opts.limiter or RateLimit.new(4, 0.5),
+		checks = { Validate.string(40), Validate.integer(1, maxPages) },
+		handler = function(player: any, boardId: string, page: number)
+			local board = boards[boardId]
+			if not board then
+				return
+			end
+			local ids: { number } = { player.UserId }
+			if friendsOf then
+				for _, id in friendsOf(player) do
+					table.insert(ids, id)
+				end
+			end
+			local group = board.friends(ids)
+			local mine: Entry? = nil
+			for _, entry in group do
+				if entry.userId == player.UserId then
+					mine = entry
+					break
+				end
+			end
+			remotes.LeaderboardSync:FireClient(player, {
+				board = boardId,
+				page = page,
+				entries = board.top(page),
+				friends = group,
+				mine = mine,
+			})
+		end,
+	}))
 end
 
 return Leaderboards

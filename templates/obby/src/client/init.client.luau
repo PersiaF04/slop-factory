@@ -4,6 +4,8 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Obby.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
@@ -16,6 +18,15 @@ local accent = Color3.fromHex(Config.theme.accent)
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "ObbyUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+
+-- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
+-- which Feedback plays honour (#340).
+ReplicatedStorage:WaitForChild("SetAccessibility")
+local settings = Accessibility.defaults()
+ReplicatedStorage:WaitForChild("AccessibilitySync").OnClientEvent:Connect(function(next)
+	settings = next
+end)
+AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
@@ -57,7 +68,7 @@ player:GetAttributeChangedSignal("NextGoal"):Connect(showGoals)
 player:GetAttributeChangedSignal("LongGoal"):Connect(showGoals)
 player:GetAttributeChangedSignal("Unlocked"):Connect(function()
 	banner.Text, banner.Visible = `+ {player:GetAttribute("Unlocked")}`, true
-	Feedback.play(gui, "Unlock", "wow", { target = banner })
+	Feedback.play(gui, "Unlock", "wow", { target = banner, settings = settings })
 	task.delay(3, function()
 		banner.Visible = false
 	end)
@@ -86,7 +97,7 @@ end
 player:GetAttributeChangedSignal("Skips"):Connect(showTokens)
 skip:GetPropertyChangedSignal("Visible"):Connect(showTokens)
 skip.Activated:Connect(function()
-	Feedback.play(gui, "Tap", "tap", { target = skip })
+	Feedback.play(gui, "Tap", "tap", { target = skip, settings = settings })
 	if (player:GetAttribute("Skips") or 0) > 0 then
 		(ReplicatedStorage:WaitForChild("UseSkip") :: RemoteEvent):FireServer()
 	else
@@ -144,13 +155,13 @@ task.spawn(function()
 	local function refresh()
 		skip.Visible = stage.Value <= total
 		if stage.Value > last then -- game feel (#295): every server-confirmed checkpoint answers
-			Feedback.play(gui, "Checkpoint", "reward", { target = stageLabel })
+			Feedback.play(gui, "Checkpoint", "reward", { target = stageLabel, settings = settings })
 		end
 		last = stage.Value
 	end
 	stage.Changed:Connect(refresh)
 	deaths.Changed:Connect(function() -- the funny fail: a wobble, never a punishment
-		Feedback.play(gui, "Fall", "fail", { target = stageLabel })
+		Feedback.play(gui, "Fall", "fail", { target = stageLabel, settings = settings })
 	end)
 	refresh()
 	task.spawn(function() -- the stage counter plus the clean lap's running time, 10 times a second
