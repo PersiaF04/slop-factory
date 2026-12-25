@@ -14,6 +14,7 @@ local function find(config: any, id: any): any
 end
 
 -- Takes a quest from a board: known, not active or done, and the level is high enough.
+-- A `repeatable` quest (a bounty) is never done: it can be taken again once turned in.
 function Quests.accept(config: any, data: any, id: any): (boolean, string?)
 	local quest, quests = find(config, id), data.quests
 	if quest == nil then
@@ -48,7 +49,7 @@ function Quests.turnIn(config: any, data: any, id: any): number
 		return 0
 	end
 	data.quests.active[id] = nil
-	data.quests.done[id] = true
+	data.quests.done[id] = if quest.repeatable then nil else true
 	return quest.xp
 end
 

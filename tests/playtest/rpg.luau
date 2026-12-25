@@ -63,7 +63,8 @@ function Bot.new(config: any, deps: any)
 					if quest.name == goal.name and goal.kind == "take" then
 						data.quests.active[quest.id] = 0
 					elseif quest.name == goal.name then
-						data.quests.active[quest.id], data.quests.done[quest.id] = nil, true
+						data.quests.active[quest.id] = nil -- Quests.turnIn: a bounty is never done
+						data.quests.done[quest.id] = if quest.repeatable then nil else true
 						Rules.addXp(config, data, quest.xp)
 						table.insert(events, "reward")
 					end
