@@ -1,3 +1,4 @@
+local Contrast = require("../packages/framework/src/Contrast")
 local Plan = require("../tools/trailer/plan")
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -56,5 +57,10 @@ return function(t)
 	t.test("an unknown template still gets three generic hooks", function()
 		local plan = Plan.build({ template = "future", name = "X" })
 		t.expect(#plan.shots == 5 and plan.shots[2].text == "Play with friends")
+	end)
+
+	t.test("captions are readable: text on its plate clears 4.5:1", function()
+		local plan = Plan.build({ template = "obby", name = "Lantern Climb" })
+		t.expect(Contrast.ratio(plan.captions.color, plan.captions.background) >= Contrast.MIN_TEXT)
 	end)
 end
