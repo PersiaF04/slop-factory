@@ -1,6 +1,8 @@
 -- Tame server: zones, wild spawns (server RNG), the taming meter, the Taming Lure product,
 -- followers and bond.
 -- The server times the meter itself (a client only says start and stop) and checks reach.
+local BadgeService = game:GetService("BadgeService")
+local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -11,10 +13,13 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Tame.Config)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
+local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Economy = require(Framework.Economy)
+local Leaderboards = require(Framework.Leaderboards)
+local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
@@ -224,9 +229,9 @@ remote("StopTame", {}, function(player, data)
 		wild[attempt.id] = nil
 		target.part:Destroy()
 		spawnWild(target.index)
-		moments.mark("tame", attempt.id)
+		moments.mark("tame", attempt.id, player)
 		if target.creature.rarity ~= Config.collection.rarities[1].name then
-			moments.mark("rare-pull", target.creature.id) -- a Rare or rarer creature bonded
+			moments.mark("rare-pull", target.creature.id, player) -- a Rare or rarer creature bonded
 		end
 		analytics.custom(player, "Tamed", 1)
 		analytics.onboarding(player, "FirstCollect")
@@ -393,6 +398,38 @@ local function onPlayerAdded(player: Player)
 	end
 end
 
+-- Blessings leaderboard plus spec badges on marked moments (#324): the board serves the
+-- client panel through the guarded LeaderboardRequest remote.
+local board = Leaderboards.new(
+	DataStoreService:GetOrderedDataStore(`{Config.name}_Blessings`),
+	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
+)
+for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
+	local event = Instance.new("RemoteEvent")
+	event.Name = name
+	event.Parent = remotes
+end
+Leaderboards.serve(remotes, { topBonds = board })
+local badgeIds: { [string]: number } = {}
+local badgeDefs: { any } = Config.badges or {}
+for _, badge in badgeDefs do
+	badgeIds[badge.id] = badge.badgeId or 0 -- publish fills the real badge id
+end
+local badges = Badges.new(badgeIds, {
+	userHasBadge = function(userId, badgeId)
+		return BadgeService:UserHasBadgeAsync(userId, badgeId)
+	end,
+	awardBadge = function(userId, badgeId)
+		return BadgeService:AwardBadgeAsync(userId, badgeId)
+	end,
+})
+local milestones = Milestones.start({
+	config = Config,
+	saves = saves,
+	badges = badges,
+	leaderboards = { topBonds = board },
+})
+
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
@@ -400,6 +437,8 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
+	milestones.forget(player)
+	badges.forget(player)
 	taming[player] = nil
 	asked[player] = nil
 	local trade = tradeOf[player]
