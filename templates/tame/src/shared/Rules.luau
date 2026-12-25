@@ -107,6 +107,13 @@ function Rules.tame(
 	return uid, "tamed"
 end
 
+-- Seconds between roster copies to the client, and where follower `n` walks, in studs
+-- relative to the player (behind them, side by side).
+Rules.SYNC_EVERY = 5
+function Rules.followOffset(n: number): { number }
+	return { (n - 1) % 3 * 4 - 4, 0, 6 + math.floor((n - 1) / 3) * 4 }
+end
+
 -- Followers (at most roster.follow) walk with the player and grow their bond.
 function Rules.setFollowing(config: any, data: any, uid: string, following: boolean): boolean
 	local creature = data.roster[uid]

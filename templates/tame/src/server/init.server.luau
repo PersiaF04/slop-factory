@@ -1,4 +1,5 @@
--- Tame server: zones, wild spawns (server RNG), the taming meter and the Taming Lure product.
+-- Tame server: zones, wild spawns (server RNG), the taming meter, the Taming Lure product,
+-- followers and bond.
 -- The server times the meter itself (a client only says start and stop) and checks reach.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,6 +29,11 @@ local analytics = Analytics.new()
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 remotes.Parent = ReplicatedStorage
+local rosterSync = Instance.new("RemoteEvent")
+rosterSync.Name, rosterSync.Parent = "RosterSync", remotes -- server -> client copy, read-only
+local function sync(player: Player, data: any)
+	rosterSync:FireClient(player, data.roster)
+end
 local result = Instance.new("RemoteEvent")
 result.Name, result.Parent = "TameResult", remotes -- (outcome, creature id) to the tamer
 
@@ -144,6 +150,43 @@ remote("StopTame", {}, function(player, data)
 	end
 	player:SetAttribute("Lures", data.lures)
 	result:FireClient(player, outcome, target.creature.id)
+	sync(player, data)
+end)
+
+remote("Follow", { Validate.string(12), Validate.boolean() }, function(player, data, uid, on)
+	if Rules.setFollowing(Config, data, uid, on) then
+		sync(player, data)
+	end
+end)
+
+local zoneIds = {}
+for _, zone in Config.zones do
+	table.insert(zoneIds, zone.id)
+end
+remote("EnterZone", { Validate.oneOf(zoneIds) }, function(player, data, zoneId)
+	local character = player.Character
+	if character and Rules.canEnter(Config, data, zoneId) then
+		local origin = Rules.zoneOrigin(table.find(zoneIds, zoneId) :: number)
+		character:PivotTo(CFrame.new(origin[1], 5, origin[3]))
+	end
+end)
+
+-- Every second followers gain bond; the roster copy goes out every few seconds.
+task.spawn(function()
+	local second = 0
+	while true do
+		task.wait(1)
+		second += 1
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				Rules.bondTick(Config, data, 1)
+				if second % Rules.SYNC_EVERY == 0 then
+					sync(player, data)
+				end
+			end
+		end
+	end
 end)
 
 local function onPlayerAdded(player: Player)
@@ -151,6 +194,7 @@ local function onPlayerAdded(player: Player)
 	if data and player.Parent then
 		analytics.joined(player)
 		player:SetAttribute("Lures", data.lures)
+		sync(player, data)
 	end
 end
 
