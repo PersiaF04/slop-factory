@@ -38,14 +38,44 @@ return {
 		},
 		{ id = "sizzle_comet", name = "Sizzle Comet", stat = "power", requires = 400, damage = 75 },
 	},
-	-- At `total` stats a fighter may transform for `seconds`: training and damage times
-	-- `multiplier`, then `cooldown` seconds before the next one.
+	-- Avatar transformation tiers (#208 part 8): a `charge`-second charge-up, then the tier's
+	-- multiplier on training and damage for `seconds`, then `cooldown` seconds before the next.
+	-- Each unlocks once: at a stats `total`, or on reaching a rank or clearing a raid boss.
 	transformation = {
 		name = "Breakfast Ascension",
-		total = 2000,
-		multiplier = 2,
-		seconds = 30,
-		cooldown = 120,
+		charge = 2,
+		tiers = {
+			{
+				id = "toast_glow",
+				name = "Toast Glow",
+				multiplier = 2,
+				seconds = 30,
+				cooldown = 120,
+				aura = "ember",
+				palette = { aura = "#ff922b", hair = "#e8590c", eyes = "#fff3bf" },
+				unlock = { total = 2000 },
+			},
+			{
+				id = "syrup_storm",
+				name = "Syrup Storm",
+				multiplier = 2.5,
+				seconds = 30,
+				cooldown = 150,
+				aura = "storm",
+				palette = { aura = "#69db7c", hair = "#2b8a3e", eyes = "#d8f5a2" },
+				unlock = { total = 2000, milestone = "kettle_titan" },
+			},
+			{
+				id = "breakfast_ascension",
+				name = "Breakfast Ascension",
+				multiplier = 3.5,
+				seconds = 25,
+				cooldown = 180,
+				aura = "halo",
+				palette = { aura = "#845ef7", hair = "#e599f7", eyes = "#f3d9fa" },
+				unlock = { total = 8000, milestone = "storm_waffle" },
+			},
+		},
 	},
 	-- Dojo gear, bought in order with raid coins: each piece adds `gain` to the training
 	-- multiplier, so coins always have a next thing to buy.

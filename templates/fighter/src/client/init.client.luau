@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Fighter.Config)
+local forms = require(ReplicatedStorage.Fighter.Raid).forms(Config) -- the tiers, pure data
 local Actions = require(Framework.device.Actions)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
@@ -244,12 +245,17 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 	local fresh = lastTransform ~= nil and view.transformedAt > lastTransform
 	lastTransform = view.transformedAt
 	if fresh then
+		local tier = forms.tiers[1]
+		for _, each in forms.tiers do
+			tier = if each.id == view.tier then each else tier
+		end
+		card.Text = tier.name
 		StyleFx.transition(gui, style)
 		-- The strongest aura on our own character for the transformation (a local effect).
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") then
 			StyleFx.aura(root, style, #style.auras)
-			task.delay(Config.transformation.seconds, StyleFx.aura, root, style, 0)
+			task.delay(forms.charge + tier.seconds, StyleFx.aura, root, style, 0)
 		end
 		card.Visible = true
 		task.delay(style.titleCard.seconds, function()

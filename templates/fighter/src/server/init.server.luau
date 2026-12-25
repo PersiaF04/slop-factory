@@ -13,6 +13,7 @@ local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local Raid = require(ReplicatedStorage.Fighter.Raid)
@@ -65,7 +66,9 @@ local passes = Monetization.start({
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
 	actions = {
 		transform = function(_, data)
-			return Raid.force(Config, data, workspace:GetServerTimeNow())
+			Raid.force(Config, data, workspace:GetServerTimeNow())
+			moments.mark("transform", data.transform.tier)
+			return true
 		end,
 	},
 })
@@ -154,6 +157,7 @@ end)
 
 guarded("Transform", {}, 1, function(player, data)
 	if Raid.transform(Config, data, workspace:GetServerTimeNow()) then
+		moments.mark("transform", data.transform.tier)
 		analytics.custom(player, "Transformed", 1)
 	end
 end)
@@ -185,6 +189,7 @@ guarded("Hit", { Validate.oneOf(techniqueIds) }, 4, function(player, data, id)
 			onboarding.rewarded(owed.player)
 		end
 	end
+	moments.mark("boss-kill", raid.boss.id)
 	analytics.custom(player, "RaidCleared", raidIndex)
 	task.delay(10, function()
 		raidIndex = raidIndex % #Config.raids + 1
