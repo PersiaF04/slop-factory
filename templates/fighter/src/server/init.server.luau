@@ -13,6 +13,7 @@ local Config = require(ReplicatedStorage.Fighter.Config)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
+local Duel = require(ReplicatedStorage.Fighter.Duel)
 local Economy = require(Framework.Economy)
 local Leaderboards = require(Framework.Leaderboards)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
@@ -136,6 +137,8 @@ guarded("Train", { Validate.oneOf(Config.stats) }, 4, function(player, data, sta
 	local multiplier = boost
 		* Raid.multiplier(Config, data, now)
 		* Rules.gearMultiplier(Config, data)
+		* (1 + Rules.event(Config, os.time()))
+		* Rules.ascendMultiplier(Config, data)
 	if Rules.train(Config, data, stat, now, multiplier) then
 		onboarding.did(player, "Train")
 		earned(player, data, Rules.rank(Config, Rules.total(Config, data)).id)
@@ -163,6 +166,14 @@ guarded("BuyGear", { Validate.oneOf(gearIds) }, 2, function(player, data, id)
 	end
 end)
 
+-- Ascension: the intent takes no arguments; Rules.ascend checks the stats on the server.
+guarded("Ascend", {}, 1, function(player, data)
+	if Rules.ascend(Config, data) then
+		analytics.custom(player, "Rebirth", data.ascensions)
+		analytics.onboarding(player, "FirstRebirth")
+	end
+end)
+
 guarded("Transform", {}, 1, function(player, data)
 	if Raid.transform(Config, data, workspace:GetServerTimeNow()) then
 		moments.mark("transform", data.transform.tier)
@@ -174,7 +185,67 @@ local techniqueIds = {}
 for _, technique in Config.techniques do
 	table.insert(techniqueIds, technique.id)
 end
+-- PvP duels: one intent accepts a pending invite, or else challenges the nearest free player
+-- (the server picks; the client names no target). While dueling, hits go to the duel.
+local duels, duelSync = Duel.new(), remote("DuelSync")
+local function showFight(fight: any)
+	for _, each in fight.players do
+		local other = if fight.players[1] == each then fight.players[2] else fight.players[1]
+		duelSync:FireClient(each, {
+			opponent = other.DisplayName,
+			health = fight.health[each],
+			theirs = fight.health[other],
+		})
+	end
+end
+guarded("Duel", {}, 2, function(player)
+	local now = workspace:GetServerTimeNow()
+	if duels.invites[player] then
+		local fight = Duel.accept(Config, duels, player, now)
+		if fight then
+			showFight(fight)
+		end
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local nearest, best = nil, 30 -- studs
+	for _, other in Players:GetPlayers() do
+		local theirs = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		if other ~= player and root and theirs and not duels.fights[other] then
+			local distance = ((theirs :: BasePart).Position - (root :: BasePart).Position).Magnitude
+			nearest, best = if distance < best then other else nearest, math.min(best, distance)
+		end
+	end
+	if nearest and Duel.challenge(duels, player, nearest, now) then
+		duelSync:FireClient(nearest, { invite = player.DisplayName })
+	end
+end)
+
+local function duelHit(player: Player, data: any, id: string)
+	local fight = duels.fights[player]
+	local damage, winner, loser =
+		Duel.hit(Config, duels, player, data, id, workspace:GetServerTimeNow())
+	if damage > 0 and not winner then
+		showFight(fight)
+	end
+	if not winner then
+		return
+	end
+	local owner = saves.get(winner)
+	local coins = if owner then Duel.reward(Config, owner, os.time() // 86400) else 0
+	if owner and coins > 0 then
+		economy:apply(winner, owner, { currency = Config.coins, amount = coins, reason = "Duel" })
+	end
+	analytics.custom(winner, "DuelWon", coins)
+	duelSync:FireClient(winner, { won = coins })
+	duelSync:FireClient(loser, { lost = true })
+end
+
 guarded("Hit", { Validate.oneOf(techniqueIds) }, 4, function(player, data, id)
+	if duels.fights[player] then
+		duelHit(player, data, id)
+		return
+	end
 	if Raid.hit(Config, raid, data, player, id, workspace:GetServerTimeNow()) == 0 then
 		return
 	end
@@ -296,6 +367,10 @@ task.spawn(function()
 end)
 
 Players.PlayerRemoving:Connect(function(player)
+	local opponent = Duel.leave(duels, player) -- a forfeit pays nothing
+	if opponent then
+		duelSync:FireClient(opponent, { forfeit = true })
+	end
 	local data = saves.get(player)
 	if data then
 		task.spawn(board.submit, player.UserId, Rules.total(Config, data))

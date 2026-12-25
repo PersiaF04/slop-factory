@@ -2,7 +2,7 @@
   "$comment": "Spec for templates/fighter. Validated by tools/factory/schema.luau (JSON Schema subset).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["template", "name", "slug", "theme", "currencies", "coins", "stats", "train", "ranks", "techniques", "transformation", "gear", "attack", "raids", "duel", "returns", "monetization"],
+  "required": ["template", "name", "slug", "theme", "currencies", "coins", "stats", "train", "ranks", "techniques", "transformation", "gear", "attack", "raids", "duel", "ascension", "returns", "monetization"],
   "properties": {
     "template": { "enum": ["fighter"] },
     "name": { "type": "string", "minLength": 1 },
@@ -18,7 +18,7 @@
     },
     "currencies": { "type": "array", "minItems": 1, "items": { "type": "string", "x-luaPattern": "^%u%a*$" } },
     "coins": { "type": "string" },
-    "stats": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" } },
+    "stats": { "type": "array", "minItems": 1, "maxItems": 4, "items": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" } },
     "train": {
       "type": "object", "additionalProperties": false, "required": ["gain", "cooldown"],
       "properties": {
@@ -122,6 +122,16 @@
         }
       }
     },
+    "ascension": {
+      "type": "object", "additionalProperties": false, "required": ["name", "total", "growth", "bonus"],
+      "$comment": "Prestige: at total * growth ^ ascensions stats, reset stats for +bonus training each",
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "total": { "type": "number", "exclusiveMinimum": 0 },
+        "growth": { "type": "number", "minimum": 1, "maximum": 4 },
+        "bonus": { "type": "number", "exclusiveMinimum": 0, "maximum": 4 }
+      }
+    },
     "duel": {
       "type": "object", "additionalProperties": false, "required": ["health", "reward", "dailyWins", "inviteSeconds"],
       "$comment": "PvP duels at base technique damage; reward coins for at most dailyWins wins a day",
@@ -133,7 +143,7 @@
       }
     },
     "returns": {
-      "type": "object", "additionalProperties": false, "required": ["daily", "offline"],
+      "type": "object", "additionalProperties": false, "required": ["daily", "offline", "event"],
       "$comment": "D1/D7 hooks: daily streak coins, and coins per hour away up to maxHours",
       "properties": {
         "daily": { "type": "array", "minItems": 1, "maxItems": 30, "items": { "type": "integer", "minimum": 1 } },
@@ -142,6 +152,16 @@
           "properties": {
             "perHour": { "type": "integer", "minimum": 1 },
             "maxHours": { "type": "number", "exclusiveMinimum": 0, "maximum": 24 }
+          }
+        },
+        "event": {
+          "type": "object", "additionalProperties": false, "required": ["name", "every", "lasts", "boost"],
+          "$comment": "Timed event: every `every` hours (UTC) for `lasts` minutes, training x(1 + boost)",
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "every": { "type": "number", "minimum": 1, "maximum": 24 },
+            "lasts": { "type": "number", "minimum": 5, "maximum": 120 },
+            "boost": { "type": "number", "exclusiveMinimum": 0, "maximum": 4 }
           }
         }
       }

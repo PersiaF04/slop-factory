@@ -147,7 +147,7 @@ return function(t)
 		end
 		table.sort(keys)
 		t.expect(
-			table.concat(keys, ",") == "beds,crops,expansionCost,seeds,shop,slots,weather",
+			table.concat(keys, ",") == "beds,crops,expansionCost,index,seeds,shop,slots,weather",
 			"only the owner's garden; balances go via leaderstats"
 		)
 		t.expect(view.expansionCost == 500)

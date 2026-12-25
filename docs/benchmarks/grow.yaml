@@ -9,5 +9,6 @@ mechanics:
   - { id: sell-crops, uses: [Rules.sell] }
   - { id: seed-shop-restock, uses: [Rules.restock, Rules.buySeed] }
   - { id: plot-expansion, uses: [Rules.expand] }
+  - { id: crop-index, uses: [Rules.indexProgress, Rules.setComplete] }
   - { id: visit-gardens, gap: 10 }
   - { id: trading, gap: 10 }
