@@ -75,13 +75,14 @@ local function sized(ui: any, node: any)
 end
 
 local function frame(ui: any, name: string, parent: any, extra: { [string]: any }?): any
-	local props = {
+	local props: { [string]: any } = {
 		Name = name,
 		Size = ui.scale(1, 0),
 		AutomaticSize = ui.enum("AutomaticSize", "Y"),
 		BackgroundTransparency = 1,
 	}
-	for key, value in extra or {} do
+	local extraProps: { [string]: any } = extra or {}
+	for key, value in extraProps do
 		props[key] = value
 	end
 	return ui.make("Frame", props, parent)
