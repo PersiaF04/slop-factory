@@ -10,5 +10,6 @@ mechanics:
   - { id: big-number-format, uses: [Rules.abbreviate] }
   - { id: luck-boosts, uses: [Rules.luck] }
   - { id: egg-pity-meter, uses: [Rules.pityLeft, Rules.pityPool] }
+  - { id: combo-meter, uses: [Rules.combo, Rules.comboBonus] }
   - { id: pet-trading, uses: [Trades, Rules.tradeView] }
   - { id: leaderboard, uses: [Leaderboards, Rules.boardRows] }

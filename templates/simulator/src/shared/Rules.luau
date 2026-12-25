@@ -190,6 +190,22 @@ function Rules.stack(
 	}
 end
 
+-- Momentum (#295 compulsion loop): Train taps in a row build a combo, +COMBO.step a level up to
+-- COMBO.max (+50%); a gap longer than COMBO.window seconds drops it back to 1. Auto Train never
+-- builds it: the combo rewards hands-on play. Server-side only; the client just shows it.
+Rules.COMBO = { window = 1.5, step = 0.025, max = 21 }
+Rules.COMBO_TEXT = "Combo x%d"
+function Rules.combo(level: number?, last: number?, now: number): number
+	if level and last and now - last <= Rules.COMBO.window then
+		return math.min(level + 1, Rules.COMBO.max)
+	end
+	return 1
+end
+
+function Rules.comboBonus(level: number?): number
+	return ((level or 1) - 1) * Rules.COMBO.step
+end
+
 -- Egg pity (#295 compulsion loop): bad luck still counts. data.eggDry is the run of rolled
 -- hatches of the commonest rarity (nil on older saves); the PITY_AFTER-th is rarer for sure,
 -- from the pool of every rarer pet. The odds list shows the meter, so the odds stay disclosed.

@@ -106,6 +106,28 @@ end)
 button(">", UDim2.fromScale(0.9, 0.97), UDim2.fromScale(0.12, 0.1), function()
 	goToZone(1)
 end)
+-- Momentum: the server's Train combo over the button; every 5th level pops, the cap is a wow.
+local comboLabel = make("TextLabel", {
+	Size = UDim2.fromScale(0.24, 0.05),
+	Position = UDim2.fromScale(0.5, 0.82),
+	AnchorPoint = Vector2.new(0.5, 1),
+	BackgroundTransparency = 1,
+	TextScaled = true,
+	Visible = false,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, comboLabel)
+local comboLevel = 1
+player:GetAttributeChangedSignal("Combo"):Connect(function()
+	local level = player:GetAttribute("Combo") or 1
+	comboLabel.Visible = level > 1
+	comboLabel.Text = string.format(Rules.COMBO_TEXT, level)
+	local rose = level > comboLevel
+	comboLevel = level
+	if rose and (level == Rules.COMBO.max or level % 5 == 0) then
+		local kind = if level == Rules.COMBO.max then "wow" else "reward"
+		Feedback.play(gui, "Combo", kind, { target = comboLabel, settings = settings })
+	end
+end)
 -- Game feel (#295): every server-confirmed gain answers with Feedback. Breeze in is the
 -- Train payoff (number pop, bar bounce), a new rebirth is a wow.
 task.spawn(function()
