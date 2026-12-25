@@ -4,9 +4,9 @@ return {
 	badges = {
 		{
 			count = 1,
-			description = "Hatch your first kite",
+			description = "Hatch your first sky critter",
 			id = "firstHatch",
-			name = "Egg Cracker",
+			name = "First Hatch",
 			on = "hatch",
 		},
 	},
