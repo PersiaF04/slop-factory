@@ -2,6 +2,7 @@
 -- Server authority: clients only name a stat to train or a technique to use (checked by
 -- Validate); the server owns stats, timers, boss health and coins, and pays each fighter who
 -- damaged a boss once when it falls (Raid.rewards).
+local BadgeService = game:GetService("BadgeService")
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,12 +13,14 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Fighter.Config)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
+local Badges = require(Framework.Badges)
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
 local Duel = require(ReplicatedStorage.Fighter.Duel)
 local Economy = require(Framework.Economy)
 local Leaderboards = require(Framework.Leaderboards)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
+local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local Raid = require(ReplicatedStorage.Fighter.Raid)
@@ -80,7 +83,7 @@ local transform = actions.transform
 actions.transform = function(player, data, product)
 	local ok = transform(player, data, product)
 	if ok then
-		moments.mark("transform", data.transform.tier)
+		moments.mark("transform", data.transform.tier, player)
 	end
 	return ok
 end
@@ -197,7 +200,7 @@ end)
 
 guarded("Transform", {}, 1, function(player, data)
 	if Raid.transform(Config, data, workspace:GetServerTimeNow()) then
-		moments.mark("transform", data.transform.tier)
+		moments.mark("transform", data.transform.tier, player)
 		analytics.custom(player, "Transformed", 1)
 	end
 end)
@@ -287,9 +290,9 @@ guarded("Hit", { Validate.oneOf(techniqueIds) }, 4, function(player, data, id)
 			earned(owed.player, owner, raid.boss.id)
 			analytics.onboarding(owed.player, "FirstCollect")
 			onboarding.rewarded(owed.player)
+			moments.mark("boss-kill", raid.boss.id, owed.player)
 		end
 	end
-	moments.mark("boss-kill", raid.boss.id)
 	analytics.custom(player, "RaidCleared", raidIndex)
 	task.delay(10, function()
 		raidIndex = raidIndex % #Config.raids + 1
@@ -355,6 +358,28 @@ local board = Leaderboards.new(
 	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
 )
 local boardSync = remote("BoardSync")
+remote("LeaderboardRequest")
+remote("LeaderboardSync")
+Leaderboards.serve(remotes, { topPower = board })
+-- Badges award on marked moments; boards serve on request through guarded remotes (#327).
+local badgeIds: { [string]: number } = {}
+for _, badge in Config.badges or {} do
+	badgeIds[badge.id] = badge.badgeId or 0 -- placeholder until publish creates it
+end
+local badges = Badges.new(badgeIds, {
+	userHasBadge = function(userId, badgeId)
+		return BadgeService:UserHasBadgeAsync(userId, badgeId)
+	end,
+	awardBadge = function(userId, badgeId)
+		return BadgeService:AwardBadgeAsync(userId, badgeId)
+	end,
+})
+local milestones = Milestones.start({
+	config = Config,
+	saves = saves,
+	badges = badges,
+	leaderboards = { topPower = board },
+})
 local names: { [number]: string } = {}
 task.spawn(function()
 	while true do
@@ -398,5 +423,7 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	analytics.left(player)
 	onboarding.left(player)
+	milestones.forget(player)
+	badges.forget(player)
 	saves.release(player)
 end)

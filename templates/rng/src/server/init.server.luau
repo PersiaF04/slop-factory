@@ -1,5 +1,6 @@
 -- Rng server: rolls with server RNG and the luck the odds board shows, pity, Auto Roll and
 -- the Luck Potion product, and the equipped wisp around the avatar. A client only asks to roll; the server paces and picks.
+local BadgeService = game:GetService("BadgeService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
@@ -11,11 +12,14 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Rng.Config)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
+local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
+local Leaderboards = require(Framework.Leaderboards)
+local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Odds = require(Framework.Odds)
 local Onboarding = require(Framework.Onboarding)
@@ -56,6 +60,30 @@ Accessibility.serve(saves, function(name)
 	event.Name, event.Parent = name, remotes
 	return event
 end)
+for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, remotes
+end
+Leaderboards.serve(remotes, {})
+-- Badges award on marked moments; boards serve on request through guarded remotes (#327).
+local badgeIds: { [string]: number } = {}
+for _, badge in Config.badges or {} do
+	badgeIds[badge.id] = badge.badgeId or 0 -- placeholder until publish creates it
+end
+local badges = Badges.new(badgeIds, {
+	userHasBadge = function(userId, badgeId)
+		return BadgeService:UserHasBadgeAsync(userId, badgeId)
+	end,
+	awardBadge = function(userId, badgeId)
+		return BadgeService:AwardBadgeAsync(userId, badgeId)
+	end,
+})
+local milestones = Milestones.start({
+	config = Config,
+	saves = saves,
+	badges = badges,
+	leaderboards = {},
+})
 local result = Instance.new("RemoteEvent")
 result.Name, result.Parent = "RollResult", remotes -- (wisp id, data.index) to the roller
 local rare = Instance.new("RemoteEvent")
@@ -261,5 +289,7 @@ Players.PlayerRemoving:Connect(function(player)
 	onboarding.left(player)
 	lastRoll[player], autoOn[player] = nil, nil
 	policy.forget(player)
+	milestones.forget(player)
+	badges.forget(player)
 	saves.release(player)
 end)

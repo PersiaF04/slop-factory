@@ -199,7 +199,7 @@ return function(t)
 	end
 
 	-- Servers serve boards and award badges on marked moments (#327; #324 wired the rest).
-	for _, template in { "collector", "defense", "raise" } do
+	for _, template in { "collector", "defense", "fighter", "raise", "rng", "rpg" } do
 		local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
 		t.test(`{template} serves boards and starts milestones`, function()
 			t.expect(
