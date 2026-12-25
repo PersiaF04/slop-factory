@@ -37,7 +37,7 @@ return function(t)
 	end)
 
 	-- Templates whose HUD is placed through Slots.luau and fits every screen; only grows.
-	local DEVICES_PASS = { "grow", "simulator", "tycoon" }
+	local DEVICES_PASS = { "collector", "grow", "raise", "rpg", "simulator", "tycoon" }
 	t.test("lifted templates pass devices", function()
 		for _, row in rows do
 			if table.find(DEVICES_PASS, row.name) then
