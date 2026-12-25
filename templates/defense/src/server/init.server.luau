@@ -18,6 +18,7 @@ local Economy = require(Framework.Economy)
 local Kit = require(ReplicatedStorage.Defense.Kit)
 local MapKit = require(Framework.MapKit)
 local Meta = require(ReplicatedStorage.Defense.Meta)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Monetization = require(Framework.Monetization)
 local Odds = require(Framework.Odds)
 local Onboarding = require(Framework.Onboarding)
@@ -291,10 +292,13 @@ RunService.Heartbeat:Connect(function(dt)
 	if not match then
 		return
 	end
-	Sim.step(Config, match, dt * speed, function(owner, unitId)
+	local events = Sim.step(Config, match, dt * speed, function(owner, unitId)
 		local data = saves.get(owner)
 		return if data then Meta.damageBonus(Config, data, unitId) else 0
 	end)
+	for _, moment in events do
+		moments.mark(moment.kind, moment.detail)
+	end
 	sinceSync += dt
 	if sinceSync >= 0.2 or match.result then
 		sinceSync = 0
