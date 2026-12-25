@@ -16,6 +16,7 @@ local Inventory = require(Framework.Inventory)
 local Monetization = require(Framework.Monetization)
 local Multipliers = require(Framework.Multipliers)
 local Odds = require(Framework.Odds)
+local Onboarding = require(Framework.Onboarding)
 local RandomPolicy = require(Framework.RandomPolicy)
 local Rebirth = require(Framework.Rebirth)
 local RateLimit = require(Framework.RateLimit)
@@ -48,6 +49,23 @@ local inventory = Inventory.new({
 	slots = Config.inventory.slots,
 })
 local zoneOf: { [Player]: string } = {}
+local train: (Player, any) -> ()
+-- First minute: train, hatch, then aim for the next zone. Training is the guaranteed reward.
+local onboarding = Onboarding.new({
+	steps = {
+		{ id = "Train", hint = `Tap Train to earn {Config.train.currency}` },
+		{ id = "HatchEgg", hint = "Hatch an egg for your first pet" },
+	},
+	nextGoal = `Unlock {(Config.zones[2] or Config.zones[1]).name}`,
+}, {
+	analytics = analytics,
+	grant = function(player)
+		local data = saves.get(player)
+		if data then
+			train(player, data)
+		end
+	end,
+})
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
@@ -98,7 +116,7 @@ local function luck(player: Player): number
 	end)
 end
 
-local function train(player: Player, data: any)
+function train(player: Player, data: any)
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
 	local gain =
 		Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
@@ -108,9 +126,13 @@ local function train(player: Player, data: any)
 		{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
 	)
 	analytics.onboarding(player, "FirstCollect")
+	onboarding.rewarded(player)
 end
 
-remote("Train", {}, train)
+remote("Train", {}, function(player, data)
+	train(player, data)
+	onboarding.did(player, "Train")
+end)
 
 -- Auto Train pass: the server trains for owners once per second.
 task.spawn(function()
@@ -119,6 +141,8 @@ task.spawn(function()
 		for _, player in Players:GetPlayers() do
 			player:SetAttribute("Luck", luck(player))
 			player:SetAttribute("EggRestricted", eggIsPaid and policy.restricted(player))
+			onboarding.tick(player)
+			onboarding.publish(player)
 			local data = saves.get(player)
 			for _, pass in Config.monetization.passes do
 				if data and pass.perk.autoTrain and passes.owns(player, pass.id) then
@@ -148,12 +172,14 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 			end).id
 		end
 	)
-	if id then
-		Rules.hatch(Config, economy, inventory, player, data, function()
+	local hatched = id
+		and Rules.hatch(Config, economy, inventory, player, data, function()
 			return id
 		end, cost)
-	end
 	inventorySync:FireClient(player, data.inventory)
+	if hatched then
+		onboarding.did(player, "HatchEgg")
+	end
 end
 
 remote("HatchEgg", {}, function(player, data)
@@ -212,6 +238,8 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	analytics.joined(player)
+	local returning = data.rebirths > 0 or inventory:count(data) > 0
+	onboarding.start(player, returning or economy:balance(data, Config.train.currency) > 0)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -230,6 +258,7 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
+	onboarding.left(player)
 	policy.forget(player)
 	zoneOf[player] = nil
 	saves.release(player)

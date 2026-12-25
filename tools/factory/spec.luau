@@ -1,5 +1,6 @@
 -- Loads a game spec: YAML -> schema check (field-path errors) -> framework validators
 -- (collectibles, products, passes) -> cross-field checks, plus the optional `social` block.
+-- Every template also takes the optional fields in common.schema.json (badges, leaderboards).
 -- Returns the spec or a list of errors.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -8,6 +9,7 @@ local Catalogue = require("../../packages/framework/src/Catalogue")
 local Collectibles = require("../../packages/framework/src/Collectibles")
 local Localization = require("./localization")
 local Schema = require("./schema")
+local Style = require("../../packages/framework/src/Style")
 
 local Spec = {}
 
@@ -24,6 +26,9 @@ end
 -- The `promo` clip brief every spec carries (#205), checked as part of each template's schema.
 local PROMO = serde.decode("json", fs.readFile("tools/factory/schemas/promo.schema.json"))
 
+-- The optional visual style any spec may set (packages/framework/src/Style.luau).
+local STYLE = { enum = Style.NAMES }
+
 -- The optional `social` block any template may add, checked on its own (not a template).
 local SOCIAL = serde.decode("json", fs.readFile("tools/factory/schemas/social.schema.json"))
 
@@ -36,9 +41,29 @@ local function schemaFor(template: string): any
 	schema.properties.uniqueMechanic = UNIQUE_MECHANIC
 	table.insert(schema.required, "uniqueMechanic")
 	schema.properties.audience = AUDIENCE
+	schema.properties.style = STYLE
 	schema.properties.promo = PROMO
 	table.insert(schema.required, "promo")
+	local common = serde.decode("json", fs.readFile("tools/factory/common.schema.json"))
+	for key, property in common do
+		if key ~= "$comment" then
+			schema.properties[key] = property
+		end
+	end
 	return schema
+end
+
+-- Badge and leaderboard ids name save keys and DataStores, so they must be unique.
+local function checkCommon(spec: any, errors: { string })
+	for _, field in { "badges", "leaderboards" } do
+		local seen = {}
+		for index, entry in spec[field] or {} do
+			if seen[entry.id] then
+				table.insert(errors, `{field}[{index}].id: duplicate {entry.id}`)
+			end
+			seen[entry.id] = true
+		end
+	end
 end
 
 -- Checks the schema can't express, per template.
@@ -140,6 +165,32 @@ local CHECKS = {
 				table.insert(errors, `{path}: a dropper needs value and interval`)
 			end
 			seen[button.id] = true
+		end
+	end,
+	rng = function(spec: any, errors: { string })
+		local ok, err = pcall(Collectibles.new, spec.collection)
+		if not ok then
+			table.insert(errors, `collection: {err}`)
+			return
+		end
+		local rank = nil
+		for index, rarity in spec.collection.rarities do
+			rank = if rarity.name == spec.pity.rarity then index else rank
+		end
+		if not rank or rank == 1 then
+			table.insert(errors, "pity.rarity: must name a rarity rarer than the first")
+		end
+		for index, product in spec.monetization.products do
+			local action = product.grant and product.grant.action
+			if action ~= "potion" then
+				table.insert(errors, `monetization.products[{index}]: unknown action {action}`)
+			end
+		end
+		for index, pass in spec.monetization.passes do
+			local luck = pass.perk and pass.perk.luck
+			if luck ~= nil and not (type(luck) == "number" and luck >= 1) then
+				table.insert(errors, `monetization.passes[{index}].perk.luck: must be >= 1`)
+			end
 		end
 	end,
 	grow = function(spec: any, errors: { string })
@@ -290,6 +341,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 			table.insert(errors, message)
 		end
 	end
+	checkCommon(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then

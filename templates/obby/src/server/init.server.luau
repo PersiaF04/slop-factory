@@ -9,6 +9,8 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Obby.Config)
+local Kit = require(ReplicatedStorage.Obby.Kit)
+local MapKit = require(ReplicatedStorage.Framework.MapKit)
 local Rules = require(ReplicatedStorage.Obby.Rules)
 local Catalogue = require(Framework.Catalogue)
 local Economy = require(Framework.Economy)
@@ -98,6 +100,18 @@ for _, checkpoint in Rules.checkpoints(Config) do
 		end
 	end)
 	pad.Parent = course
+end
+-- Seeded scenery from the map kit, beside the course and out of the jump corridor.
+local scenery = Kit.scenery(Config, MapKit)
+local light = scenery.colours.light
+for _, prop in scenery.props do
+	local part = Instance.new("Part")
+	part.Name, part.Anchored, part.CanCollide = prop.prop, true, false
+	part.Size, part.Position =
+		Vector3.new(6, 6, 6) * prop.scale, Vector3.new(prop.x, prop.y, prop.z)
+	part.Color, part.Orientation =
+		Color3.fromRGB(light[1], light[2], light[3]), Vector3.new(0, prop.rotation, 0)
+	part.Parent = course
 end
 course.Parent = workspace
 
