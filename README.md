@@ -38,7 +38,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 
 | Template | Loop |
 | --- | --- |
-| `simulator` | train, hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10, fair pet trading, a goal rail (next egg, zone, rebirth, then the full index), a daily streak paid in eggs and up to 8 h of offline earnings, an hourly Gust Hour event that doubles training |
+| `simulator` | train, buy repeatable training upgrades (reset on rebirth), hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10, fair pet trading, a goal rail (next egg, zone, rebirth, then the full index), a daily streak paid in eggs and up to 8 h of offline earnings, an hourly Gust Hour event that doubles training |
 | `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth, a daily streak and weekend boost, more cash beside friends, rebirths in the player list; the HUD shows the next build and the next rebirth with their waits |
 | `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips |
 | `collector` | collect off a belt into a base, lock it, steal and trade, rebirth for a lasting Cash bonus, an index that outlives rebirths, rebirths and index size on the player list, offline earnings, always a next and a longer goal on the HUD |
@@ -58,7 +58,7 @@ The compulsion UI kit starts with `GoalRail` (`packages/framework/src/GoalRail.l
 
 Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy` (a one-line absurd `premise`, a `cast` with a comic flaw each, five or more running `gags`, and funny `fails`; kid-safe, kept out of `Config.luau`), optional `audience`, `style`, `market` (the market brief's `as_of` and genre `heat` a `factory ideas` draft was made against, kept out of `Config.luau`, shown on the dashboard), `social` (`friendBonus`, `invites`, `visits`, `stealShield`, `paidTrading`) and `liveops` (a daily `streak`: `currency`, `rewards` per day, `resetHour` UTC; and scheduled `events`), plus `template`, `name`, `slug`, `theme`, `saveVersion`, `monetization` and `art`. Per template (schemas in `tools/factory/schemas/`):
 
-- `simulator`: `currencies`, `train`, `zones`, `egg`, `collection`, `inventory`, `rebirth`, `assets`, `publish`
+- `simulator`: `currencies`, `train`, `zones`, `egg`, `upgrade` (a repeatable training upgrade: `cost`, `growth` per level, `bonus` per level, reset on rebirth), `collection`, `inventory`, `rebirth`, `assets`, `publish`
 - `tycoon`: `currencies`, `cash`, `plots`, `buttons`, `idle`, `rebirth`, `returns` (a daily login streak in cash and a weekend cash boost)
 - `obby`: `stages`, `trails`, `returns` (free skip tokens per login streak day), `assets`, `publish`
 - `collector`: `currencies`, `cash`, `base`, `belt`, `collection`, `lock`, `idle` (half pay for placed characters while away, capped), `rebirth`, `steal`, `trade`

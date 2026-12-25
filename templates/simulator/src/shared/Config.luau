@@ -18,7 +18,7 @@ return {
 	rebirth = {
 		currency = "Breeze",
 		baseCost = 100000,
-		growth = 1.6,
+		growth = 1.15,
 		bonusPerRebirth = 0.5,
 		reset = { "Breeze" },
 	},
@@ -48,6 +48,7 @@ return {
 		},
 	},
 	egg = { name = "Breeze Egg", currency = "Breeze", cost = 500 },
+	upgrade = { name = "Bigger Kite", cost = 25, growth = 1.2, bonus = 0.2 },
 	inventory = { capacity = 50, slots = 3 },
 	social = {
 		friendBonus = { perFriend = 0.1, maxFriends = 3 },

@@ -2,7 +2,7 @@
   "$comment": "Spec for templates/simulator. Validated by tools/factory/schema.luau (JSON Schema subset).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["template", "name", "slug", "theme", "currencies", "train", "zones", "rebirth", "collection", "egg", "inventory", "monetization"],
+  "required": ["template", "name", "slug", "theme", "currencies", "train", "zones", "rebirth", "collection", "egg", "upgrade", "inventory", "monetization"],
   "properties": {
     "template": { "enum": ["simulator"] },
     "name": { "type": "string", "minLength": 1 },
@@ -59,6 +59,16 @@
         "name": { "type": "string", "minLength": 1 },
         "currency": { "type": "string" },
         "cost": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "upgrade": {
+      "$comment": "Repeatable training upgrade: level n costs floor(cost * growth^n) and adds bonus to the upgrade multiplier; rebirth resets it.",
+      "type": "object", "additionalProperties": false, "required": ["name", "cost", "growth", "bonus"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "cost": { "type": "integer", "minimum": 1 },
+        "growth": { "type": "number", "exclusiveMinimum": 1 },
+        "bonus": { "type": "number", "exclusiveMinimum": 0 }
       }
     },
     "inventory": {
