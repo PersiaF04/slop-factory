@@ -64,10 +64,14 @@ function World.build(config: any, MapKit: any, rbx: any, parent: any): any
 	local cart = model("SellCart", commons)
 	block(cart, "Bed", v(10, 1, 6), at(cx + 20, 2.5, 20), palette.primary)
 	for side = -1, 1, 2 do
-		local wheel = block(cart, "Wheel", v(2, 4, 4), at(cx + 20 + side * 5, 2, 20), palette.ground)
+		local wheel =
+			block(cart, "Wheel", v(2, 4, 4), at(cx + 20 + side * 5, 2, 20), palette.ground)
 		wheel.Shape = rbx.Enum.PartType.Cylinder
 	end
-	label(block(cart, "Handle", v(6, 1, 1), at(cx + 28, 2.5, 20), palette.ground), `Sell {config.coins}`)
+	label(
+		block(cart, "Handle", v(6, 1, 1), at(cx + 28, 2.5, 20), palette.ground),
+		`Sell {config.coins}`
+	)
 	local heap = model("CompostHeap", commons)
 	local mound = block(heap, "Mound", v(8, 4, 8), at(cx - 20, 2, 20), palette.ground)
 	mound.Material = rbx.Enum.Material.Ground
