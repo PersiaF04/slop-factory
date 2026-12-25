@@ -1,6 +1,6 @@
 # Toolchain pins. Install with `rokit install`.
 [tools]
-rojo = "rojo-rbx/rojo@7.4.4"
+rojo = "rojo-rbx/rojo@7.8.1"
 stylua = "JohnnyMorganz/StyLua@2.0.2"
 selene = "Kampfkarren/selene@0.27.1"
 lune = "lune-org/lune@0.8.9"
