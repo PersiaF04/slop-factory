@@ -30,6 +30,7 @@ local SPECS = {
 	Heist = require("./Heist.spec"),
 	CollectorView = require("./CollectorView.spec"),
 	AssetsPng = require("./AssetsPng.spec"),
+	Grow = require("./Grow.spec"),
 	Odds = require("./Odds.spec"),
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
