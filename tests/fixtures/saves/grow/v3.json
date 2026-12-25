@@ -1,0 +1,11 @@
+{
+  "_version": 3,
+  "currencies": { "Coins": 720 },
+  "seeds": { "glowbean": 2, "dewmelon": 1 },
+  "beds": { "1": { "seed": "dewmelon", "plantedAt": 1798200000, "growSeconds": 120 } },
+  "crops": [{ "seed": "glowbean", "mutation": "Plain" }],
+  "index": { "glowbean/Plain": true, "glowbean/Giant": true, "dewmelon/Plain": true },
+  "extraSlots": 1,
+  "shop": { "stock": { "glowbean": 4 }, "restockAt": 1798200600 },
+  "daily": { "day": 20811, "streak": 4 }
+}
