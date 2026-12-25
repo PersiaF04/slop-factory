@@ -1,7 +1,7 @@
 --!strict
 -- Rpg return hooks on the server's clock (unix seconds, UTC), beside rested XP (Rules.rest):
 -- * a daily streak that pays a share of a level in XP, escalating to a whole level on day 7
---   (DailyStreak's day rules, so time zones can't skip a day; a missed day restarts, nothing
+--   (DailyStreak's day rules, so time zones can't skip a day; a missed day pauses, nothing
 --   is ever taken away),
 -- * Emberfall, a timed event for the first EVENT_SECONDS of every UTC hour where kills pay
 --   EVENT_XP times the XP.
