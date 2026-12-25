@@ -123,6 +123,44 @@ local CHECKS = {
 			end
 		end
 	end,
+	tame = function(spec: any, errors: { string })
+		local ok, err = pcall(Collectibles.new, spec.collection)
+		if not ok then
+			table.insert(errors, `collection: {err}`)
+			return
+		end
+		local zones = {}
+		for index, zone in spec.zones do
+			zones[zone.id] = index
+		end
+		local homes = {}
+		for index, creature in spec.collection.collectibles do
+			if not zones[creature.zone] then
+				local path = `collection.collectibles[{index}].zone`
+				table.insert(errors, `{path}: unknown zone {creature.zone}`)
+			end
+			homes[creature.zone] = true
+		end
+		for index, zone in spec.zones do
+			if not homes[zone.id] then
+				table.insert(errors, `zones[{index}]: no creature lives in {zone.id}`)
+			end
+		end
+		if spec.zones[1].bond ~= 0 then
+			table.insert(errors, "zones[1].bond: the first zone must be open")
+		end
+		for _, rarity in spec.collection.rarities do
+			local window = spec.taming.windows[rarity.name]
+			if type(window) ~= "number" or window <= 0 or window > 1 then
+				table.insert(errors, `taming.windows.{rarity.name}: must be in (0, 1]`)
+			end
+		end
+		for index, product in spec.monetization.products do
+			if product.grant.action ~= "lure" then
+				table.insert(errors, `monetization.products[{index}].grant.action: must be lure`)
+			end
+		end
+	end,
 }
 
 function Spec.parse(text: string, template: string): (any, { string })

@@ -5,6 +5,7 @@
 return {
 	template = "tame",
 	name = "Tame a Glimmer",
+	uniqueMechanic = "Calm wild glimmers with a timing minigame, then bond with them as followers",
 	slug = "tame-a-glimmer",
 	saveVersion = 1,
 	theme = { primary = "#4c6ef5", accent = "#ffd43b" },
