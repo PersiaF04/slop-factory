@@ -3,6 +3,7 @@
 template: obby
 name: Lantern Climb
 slug: lantern-climb
+uniqueMechanic: Climb a tower of lantern stages where every checkpoint relights the path below
 saveVersion: 1
 theme: { primary: "#845ef7", accent: "#ffa94d" }
 stages: [steps, gap, beam, steps, zigzag, gap, beam, zigzag]

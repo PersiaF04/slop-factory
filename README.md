@@ -23,7 +23,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 
 ## The factory loop
 
-1. **Spec**: the owner writes `games/<name>/spec.yaml` (genre, theme, currencies, items, prices).
+1. **Spec**: the owner writes `games/<name>/spec.yaml` (genre, theme, currencies, items, prices) and its `uniqueMechanic`: one sentence on what no other game of ours does.
 2. **Generate**: `lune run tools/factory new <template> games/<name>/spec.yaml` (`simulator`, `obby`, `collector`, `tycoon` or `grow`) validates the spec (errors name the field) and writes the game's `Config.luau` and Rojo project, reusing the template and framework.
 3. **Check**: CI formats, lints, type-checks, tests and builds the `.rbxl` with Rojo.
 4. **Publish**: CI publishes each game with a `publish` block (universe and place ids in its spec) through Roblox Open Cloud: the DEV place on a push to main, the live place on a `v*` tag, never on a pull request. It skips with a notice when the `ROBLOX_OPEN_CLOUD_KEY` secret is absent. Try it with `lune run tools/publish <slug> dev --dry-run`.
