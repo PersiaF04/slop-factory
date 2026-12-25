@@ -32,7 +32,9 @@
           "currency": { "type": "string", "minLength": 1 },
           "rewards": { "type": "array", "minItems": 1, "maxItems": 31, "items": { "type": "integer", "minimum": 1 } },
           "resetHour": { "type": "integer", "minimum": 0, "maximum": 23 },
-          "pause": { "type": "boolean", "$comment": "true: a missed day pauses the streak instead of restarting it" }
+          "pause": { "type": "boolean", "$comment": "kept for old specs: a missed day always pauses the streak unless reset is true" },
+          "reset": { "type": "boolean", "$comment": "true: a missed day past the free freezes restarts the streak at day 1" },
+          "freezes": { "type": "integer", "minimum": 1, "maximum": 2, "$comment": "free streak freezes when reset is true; default 2" }
         }
       },
       "events": {
