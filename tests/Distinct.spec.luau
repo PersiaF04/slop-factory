@@ -56,6 +56,7 @@ return function(t)
 		other.rebirth = { currency = "Pearls", baseCost = 40000, growth = 2.2, bonusPerRebirth = 1 }
 		other.collection.collectibles = { { id = "minnow", name = "Minnow", rarity = "Common" } }
 		other.egg = { name = "Clam", currency = "Pearls", cost = 120 }
+		other.upgrade = { name = "Longer Snorkel", cost = 60, growth = 1.5, bonus = 0.5 }
 		other.inventory = { capacity = 30, slots = 4 }
 		other.monetization = { products = {}, passes = {} }
 		other.badges =
