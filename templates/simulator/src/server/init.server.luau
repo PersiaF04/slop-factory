@@ -20,6 +20,7 @@ local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Inventory = require(Framework.Inventory)
 local Leaderboards = require(Framework.Leaderboards)
+local LiveEvents = require(Framework.LiveEvents)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Multipliers = require(Framework.Multipliers)
@@ -149,7 +150,7 @@ end
 
 function train(player: Player, data: any)
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
-	stack.event = { Rules.gustBonus(os.time()) } -- Gust Hour doubles training
+	stack.event = Rules.eventBonuses(LiveEvents, os.time()) -- Gust Hour x2, weekends +50%
 	stack.friend = { social.bonus(player) }
 	local gain =
 		Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))

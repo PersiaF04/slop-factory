@@ -16,6 +16,7 @@ local AccessibilityPanel = require(Framework.AccessibilityPanel)
 local AvatarFx = require(Framework.AvatarFx)
 local Device = require(Framework.device.Device)
 local Feedback = require(Framework.Feedback)
+local LeaderboardPanel = require(Framework.LeaderboardPanel)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Fighter.Rules)
@@ -39,6 +40,16 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
+
+-- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
+local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
+if #boardDefs > 0 then
+	local boards = {}
+	for _, def in boardDefs do
+		table.insert(boards, { id = def.id, title = def.stat })
+	end
+	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
+end
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")

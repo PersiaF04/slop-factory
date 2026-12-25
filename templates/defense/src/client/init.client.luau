@@ -1,5 +1,6 @@
 -- Tower defence client: mobile-first HUD and a local view of the server's match. Draws the
 -- path, build spots and enemies from MatchSync snapshots; taps send intents only.
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -8,6 +9,7 @@ local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPane
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Defense.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local Feel = require(ReplicatedStorage.Defense.Feel)
 local Goals = require(ReplicatedStorage.Defense.Goals)
 local Meta = require(ReplicatedStorage.Defense.Meta)
@@ -36,6 +38,16 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
+
+-- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
+local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
+if #boardDefs > 0 then
+	local boards = {}
+	for _, def in boardDefs do
+		table.insert(boards, { id = def.id, title = def.stat })
+	end
+	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
+end
 
 -- Text takes its font and outline from the spec's style (Style presets, #208).
 local function make(className: string, props: { [string]: any }, parent: Instance): any

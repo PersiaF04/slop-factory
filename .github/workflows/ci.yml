@@ -95,14 +95,17 @@ jobs:
           ELEVENLABS_API_KEY: ${{ github.event_name == 'push' && secrets.ELEVENLABS_API_KEY || '' }}
         run: |
           lune run tools/trailer/series games/goofball-heist/spec.yaml build/clips
-          cd tools/trailer && npm run render -- ../../build/clip.mp4 --props=../../build/clips/goofball-heist-3-reveal-b.json
+          (cd tools/trailer && npm run render:series -- ../../build/clips ../../build/videos --only=goofball-heist-3-reveal-b)
+          # The rendered clip must carry its manifest name, or post and export would skip it.
+          lune run tools/trailer/post games/goofball-heist/spec.yaml build/videos | tee build/post.txt
+          grep -q "would post goofball-heist-3-reveal-b.mp4" build/post.txt
       - uses: actions/upload-artifact@v4
         with:
           name: trailer
           path: |
             build/trailer.mp4
             build/thumbs/*.png
-            build/clip.mp4
+            build/videos/*.mp4
             build/clips/*.json
 
   engine-tests:

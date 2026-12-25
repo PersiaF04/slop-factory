@@ -9,6 +9,7 @@ local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPane
 local Config = require(ReplicatedStorage.Grow.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Goals = require(ReplicatedStorage.Grow.Goals)
+local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Grow.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -301,5 +302,17 @@ task.spawn(function()
 		render()
 	end
 end)
+-- Leaderboard panel (#324): one tab per configured board over guarded pull remotes.
+if Config.leaderboards and #Config.leaderboards > 0 then
+	local boards = {}
+	for _, def in Config.leaderboards do
+		table.insert(boards, { id = def.id, title = def.stat })
+	end
+	LeaderboardPanel.mount(
+		remotes,
+		{ boards = boards },
+		{ gui = gui, cas = game:GetService("ContextActionService") }
+	)
+end
 OnboardingHint.mount(gui, player) -- server-driven first-minute hints
 gui.Parent = player:WaitForChild("PlayerGui")

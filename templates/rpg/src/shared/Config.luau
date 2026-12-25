@@ -215,4 +215,18 @@ return {
 			{ id = 64, name = "Double XP", perk = { xp = 2 } },
 		},
 	},
+	-- Spec badges award on marked moments (#327); badgeId is a publish-time placeholder.
+	badges = {
+		{
+			id = "firstLeviathan",
+			name = "Rust Buster",
+			description = "Sink the Rust Leviathan in the Sunken Foundry",
+			badgeId = 5,
+			on = "boss-kill",
+		},
+	},
+	-- Board ids map to OrderedDataStores; `stat` names a leaderstat or save field.
+	leaderboards = {
+		{ id = "topLevel", stat = "level" },
+	},
 }
