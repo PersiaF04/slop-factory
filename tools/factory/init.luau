@@ -8,6 +8,7 @@ local Calendar = require("../trailer/calendar")
 local Manifest = require("./art/manifest")
 local Market = require("./market")
 local Cli = require("./cli")
+local Approve = require("./ideas/approve")
 local Generate = require("./generate")
 local Ideas = require("./ideas")
 local Spec = require("./spec")
@@ -22,6 +23,12 @@ assert(command, err)
 if command.name == "ideas" then
 	print(table.concat(Ideas.main(command.spec, command.report, Ideas.FOLDER), "\n"))
 	process.exit(0)
+end
+
+if command.name == "approve" then
+	local notes, approved = Approve.main(command.spec, Ideas.FOLDER, "games")
+	print(table.concat(notes, "\n"))
+	process.exit(if approved then 0 else 1)
 end
 
 if command.name == "init" then
