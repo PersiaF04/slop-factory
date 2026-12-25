@@ -85,6 +85,7 @@ local SPECS = {
 	Fighter = require("./Fighter.spec"),
 	FighterRaid = require("./FighterRaid.spec"),
 	FighterShop = require("./FighterShop.spec"),
+	FighterSchema = require("./FighterSchema.spec"),
 	Style = require("./Style.spec"),
 	Device = require("./Device.spec"),
 	Actions = require("./Actions.spec"),
