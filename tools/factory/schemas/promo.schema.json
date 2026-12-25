@@ -5,6 +5,7 @@
   "required": ["tone", "hooks", "moments"],
   "properties": {
     "tone": { "enum": ["silly", "hype", "cozy", "spooky"] },
+    "paid": { "type": "boolean", "$comment": "true while clips are sponsored or a creator is paid to post them: every post carries an Ad overlay, #ad and the platform's paid-partnership flag (tools/trailer/export.luau)" },
     "hooks": {
       "type": "array", "minItems": 3,
       "items": { "type": "string", "minLength": 8 }

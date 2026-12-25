@@ -2,7 +2,10 @@
 -- Per-platform posting manifests for a clip series: which variants fit the platform's length
 -- limit, the cover frame, title, caption and hashtags, and the AI-generated-content flag each
 -- platform asks for (our voice-overs are synthetic), and an attribution code plus deep link
--- per post (attribution.luau). Nothing here posts anything.
+-- per post (attribution.luau). A spec with `promo.paid` marks every post as a paid partnership:
+-- an in-video "Ad" overlay, #ad first in the caption and hashtags, and the platform's
+-- paid-partnership flag; `Export.compliance` names any paid post missing one, and post.luau
+-- refuses to post it (growth research rec 19). Nothing here posts anything.
 local Attribution = require("./attribution")
 local Clips = require("./clips")
 local Tier = require("./tier")
@@ -14,6 +17,9 @@ export type Post = {
 	caption: string,
 	hashtags: { string },
 	aiGenerated: boolean,
+	paidPartnership: boolean,
+	overlay: string?, -- "Ad" on a paid post, burned into the video
+
 	audience: any, -- the tier's platform setting (tools/trailer/tier.luau)
 	code: string,
 	link: string?,
@@ -48,7 +54,11 @@ function Export.manifests(spec: any, keep: { string }?): { [string]: { Post } }
 				local plan = variant.plan
 				if plan.durationInFrames / plan.fps <= rules.maxSeconds then
 					local hook = plan.shots[1].text
+					local paid = spec.promo and spec.promo.paid == true
 					local hashtags = { slugTag(spec.name), "#roblox" }
+					if paid then
+						table.insert(hashtags, 1, "#ad")
+					end
 					if not table.find(hashtags, rules.tag) then
 						table.insert(hashtags, rules.tag)
 					end
@@ -56,6 +66,9 @@ function Export.manifests(spec: any, keep: { string }?): { [string]: { Post } }
 					local link = Attribution.link(spec, code)
 					-- The search line stays: links in captions are not clickable everywhere.
 					local lines = { hook, plan.search }
+					if paid then
+						table.insert(lines, 1, "#ad Paid partnership")
+					end
 					if tier.caption then
 						table.insert(lines, tier.caption)
 					end
@@ -71,6 +84,8 @@ function Export.manifests(spec: any, keep: { string }?): { [string]: { Post } }
 						caption = table.concat(lines, "\n"),
 						hashtags = hashtags,
 						aiGenerated = true,
+						paidPartnership = paid,
+						overlay = if paid then "Ad" else nil,
 						audience = Tier.settings(spec, platform),
 						code = code,
 						link = link,
@@ -79,6 +94,26 @@ function Export.manifests(spec: any, keep: { string }?): { [string]: { Post } }
 			end
 		end
 		out[platform] = posts
+	end
+	return out
+end
+
+-- Problems with a post's disclosure, empty when it may go out. `paid`: the spec's promo.paid.
+function Export.compliance(post: Post, paid: boolean): { string }
+	local out = {}
+	if not post.aiGenerated then
+		table.insert(out, `{post.file}: synthetic voice-over without the AI flag`)
+	end
+	if paid then
+		if not post.paidPartnership then
+			table.insert(out, `{post.file}: paid post without the paid-partnership flag`)
+		end
+		if post.overlay ~= "Ad" then
+			table.insert(out, `{post.file}: paid post without the in-video Ad overlay`)
+		end
+		if post.hashtags[1] ~= "#ad" or not string.find(post.caption, "^#ad") then
+			table.insert(out, `{post.file}: paid post without #ad up front`)
+		end
 	end
 	return out
 end
