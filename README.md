@@ -67,7 +67,7 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 - `tame`: `zones`, `roster`, `taming`, `bond`, `collection`
 - `rng`: `roll`, `luck`, `pity`, `collection`
 - `fighter`: `currencies`, `coins`, `stats`, `train`, `ranks`, `techniques`, `transformation` (one form, or a `charge` and 3+ avatar `tiers`, each with a `palette` (aura, hair and eye colours the player's own avatar takes on), an `aura` shape (`ember`, `storm` or `halo`) and an `unlock` by total, boss losses or a rank or raid milestone), `attack`, `raids`
-- `rpg`: `xp`, `statPointsPerLevel`, `classes`, `scaling`, `abilities`, `enemyReach`, `enemies`, `zones`, `gear`, `board`, `pickups`, `npcs`, `quests`, `party`, `dungeons`
+- `rpg`: `xp`, `statPointsPerLevel`, `rested` (offline XP bonus), `classes`, `scaling`, `abilities`, `enemyReach`, `enemies`, `zones`, `gear`, `board`, `pickups`, `npcs`, `quests`, `party`, `dungeons`
 - `defense`: `currencies`, `map`, `enemies`, `waves`, `levels`, `difficulties`, `loadout`, `summon`, `collection`, `match`, `rewards` (`summonWin`: summon currency for a win), `returns` (`daily` streak Coins; default `Meta.DAILY`)
 
 ## Develop
