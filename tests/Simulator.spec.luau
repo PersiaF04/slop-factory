@@ -427,10 +427,29 @@ return function(t)
 		t.expect(#findings == 0, table.concat(findings, "; "))
 		local GoalRail = require("../packages/framework/src/GoalRail")
 		t.expect(Slots.goals.count == GoalRail.MAX_SLOTS, "goal rail slots")
+		for name, slot in Slots do
+			local small = slot.size[2] < Slots.train.size[2]
+			t.expect(
+				not slot.tap or name == "train" or small,
+				`Train is the big button, not {name}`
+			)
+		end
+	end)
+
+	t.test("Shop and Index menus open their panels one at a time (#722)", function()
+		local fs = require("@lune/fs")
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
 		t.expect(
-			Slots.train.tap and Slots.train.size[2] >= Slots.upgrade.size[2],
-			"Train is the big button"
+			string.find(client, "Panels.exclusive(roots,", 1, true),
+			"every panel starts closed"
 		)
+		for _, menu in { "shop", "pets" } do
+			t.expect(string.find(client, `Panels.toggle(roots, "{menu}")`, 1, true), `{menu} menu`)
+		end
+		local Slots = require("../templates/simulator/src/shared/Slots")
+		for _, gone in { "upgrade", "egg", "rebirth", "prevZone", "pets", "odds", "board", "top" } do
+			t.expect(Slots[gone] == nil, `{gone} lives in a menu panel, not on the HUD`)
+		end
 	end)
 
 	t.test("notices share one measured line under the hint, never a popup (#722)", function()

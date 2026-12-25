@@ -18,6 +18,7 @@ local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
+local Panels = require(ReplicatedStorage.Framework.Panels)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
@@ -70,13 +71,50 @@ local function make(
 	return instance
 end
 
-local function button(text: string, slot: Fit.Slot, onClick: () -> ()): TextButton
-	local b = make("TextButton", { Text = text, TextScaled = true }, gui, slot)
+-- A button at a slot, or a 44 pt row in a panel's list.
+local function button(text: string, at: Fit.Slot | Instance, onClick: () -> ()): TextButton
+	local slot = if typeof(at) == "Instance" then nil else at
+	local parent = if typeof(at) == "Instance" then at else gui
+	local b = make("TextButton", { Text = text, TextScaled = true }, parent, slot)
 	make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, b)
+	if not slot then
+		b.Size = UDim2.new(1, 0, 0, 44)
+	end
 	make("UISizeConstraint", { MinSize = Vector2.new(56, 44) }, b) -- touch-target minimum
 	b.Activated:Connect(onClick)
 	return b
 end
+
+-- Menu panels share Slots.panel, start closed and open one at a time (#722); `section` keeps
+-- a refreshed group of rows apart inside one.
+local function stack(frame: Instance)
+	make(
+		"UIListLayout",
+		{ Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder },
+		frame
+	)
+end
+local function list(): ScrollingFrame
+	local frame = make("ScrollingFrame", {
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		BackgroundTransparency = 0.15,
+	}, gui, Slots.panel)
+	stack(frame)
+	return frame
+end
+local function section(parent: Instance, order: number): Frame
+	local frame = make("Frame", {
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = order,
+	}, parent)
+	stack(frame)
+	return frame
+end
+local shop, petsPanel = list(), list()
+local roots: { [string]: any } = { shop = shop, pets = petsPanel } -- one open at a time
 
 -- Balances along the top, from leaderstats.
 local bar = make("TextLabel", {
@@ -92,7 +130,7 @@ local function refreshBar()
 	end
 	bar.Text = table.concat(parts, "   ")
 end
--- Big train button in the thumb zone; secondary actions beside it.
+-- Big train button in the thumb zone; everything else waits in the menus.
 local trainButton = button("Train", Slots.train, function()
 	remotes.Train:FireServer()
 end)
@@ -103,10 +141,11 @@ local function goToZone(step: number)
 	remotes.UnlockZone:FireServer(zone.id)
 	remotes.EnterZone:FireServer(zone.id)
 end
-button("<", Slots.prevZone, function()
+local shopActions = section(shop, 1)
+button("<", shopActions, function()
 	goToZone(-1)
 end)
-button(">", Slots.nextZone, function()
+button(">", shopActions, function()
 	goToZone(1)
 end)
 local session = Rules.session() -- this session's confirmed gains, for the summary panel
@@ -160,15 +199,15 @@ player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 	end
 	rebirths = now
 end)
-local egg = button(`{Config.egg.name}\n{Rules.abbreviate(Config.egg.cost)}`, Slots.egg, function()
+local egg = button(`{Config.egg.name} {Rules.abbreviate(Config.egg.cost)}`, shopActions, function()
 	remotes.HatchEgg:FireServer()
 end)
-button("Rebirth", Slots.rebirth, function()
+button("Rebirth", shopActions, function()
 	remotes.Rebirth:FireServer()
 end)
--- Training upgrade (spec name and live price), beside Train; a bought level pops, and every
+-- Training upgrade (spec name and live price), in the Shop; a bought level pops, and every
 -- milestone level is a wow.
-local upgrade = button("", Slots.upgrade, function()
+local upgrade = button("", shopActions, function()
 	remotes.Upgrade:FireServer()
 end)
 local level = player:GetAttribute("Upgrade") or 0
@@ -180,7 +219,7 @@ local function refreshUpgrade()
 	end
 	level = now
 	local price = Rules.abbreviate(Rules.upgradeCost(Config, now))
-	local label = `{Config.upgrade.name}\n{price}` -- spec name and number only
+	local label = `{Config.upgrade.name} {price}` -- spec name and number only
 	upgrade.Text = label
 end
 player:GetAttributeChangedSignal("Upgrade"):Connect(refreshUpgrade)
@@ -190,28 +229,20 @@ remotes:WaitForChild("EggFumble").OnClientEvent:Connect(function()
 	Feedback.play(gui, "EggFumble", "fail", { target = egg, settings = settings })
 end)
 
-local function list(slot: Fit.Slot): ScrollingFrame
-	local frame = make("ScrollingFrame", {
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		CanvasSize = UDim2.new(),
-		BackgroundTransparency = 0.5,
-	}, gui, slot)
-	make("UIListLayout", { Padding = UDim.new(0, 4) }, frame)
-	return frame
-end
-
--- Pets panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
-local pets = list(Slots.pets)
+-- Index panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
+local pets = section(petsPanel, 1)
 local items, trade, seenSync = {}, nil, false
+local trading = section(petsPanel, 2)
 local theirs = make("TextLabel", {
+	Size = UDim2.new(1, 0, 0, 44),
 	TextScaled = true,
 	Visible = false,
-}, gui, Slots.theirs)
-local confirm = button("Confirm", Slots.confirm, function()
+}, trading)
+local confirm = button("Confirm", trading, function()
 	remotes.TradeConfirm:FireServer()
 end)
 local idle = confirm.BackgroundColor3
-local cancel = button("Cancel", Slots.cancel, function()
+local cancel = button("Cancel", trading, function()
 	remotes.TradeCancel:FireServer()
 end)
 local function refreshPets()
@@ -300,6 +331,9 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	refreshPets()
 end)
 remotes.TradeSync.OnClientEvent:Connect(function(view)
+	if view and not trade and not petsPanel.Visible then
+		Panels.toggle(roots, "pets") -- a trade opened: show what is on offer
+	end
 	trade = view
 	refreshPets()
 end)
@@ -445,7 +479,7 @@ DevOverlay.mount(
 	end
 )
 -- Trade asks the nearest other player; the trade opens once they tap Trade too.
-button("Trade", Slots.trade, function()
+button("Trade", trading, function()
 	local others = {}
 	for _, other in Players:GetPlayers() do
 		local pivot = other ~= player and other.Character and other.Character:GetPivot()
@@ -463,7 +497,7 @@ end)
 -- Odds UI (#93): the egg's odds with this player's luck, updated live. Restricted players
 -- (EggRestricted) can't hatch a paid egg: they buy a chosen pet directly instead.
 local collection = Collectibles.new(Config.collection)
-local odds = list(Slots.odds)
+local odds = section(shop, 2)
 local function refreshOdds()
 	for _, child in odds:GetChildren() do
 		if child:IsA("GuiObject") then
@@ -513,13 +547,8 @@ if Config.leaderboards and #Config.leaderboards > 0 then
 	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
 end
 
--- Status panel, toggled from the top corner so it never covers play: the pet index
--- (silhouettes, completion and set bonus). Boards live in the leaderboard panel now.
-local board = list(Slots.board)
-board.Visible = false
-local topButton = button("Top", Slots.top, function()
-	board.Visible = not board.Visible
-end)
+-- The pet index under the pets (silhouettes, completion and set bonus).
+local board = section(petsPanel, 3)
 local held = {}
 local function refreshPanel()
 	for _, child in board:GetChildren() do
@@ -566,22 +595,32 @@ remotes.Hooks.OnClientEvent:Connect(function(_kind: string, amount: number)
 	note("away", text, nil, 6)
 end)
 
--- Top-bar menus (#585): the pet index and the daily streak, each icon counting what is new
--- (Cues dots); opening one clears its count. TopbarPlus (vendored, MPL-2.0) draws the icons,
--- gamepad-selectable. Pets owned at join count as seen.
+-- Top-bar menus (#585, #722): the shop, the pet index and the daily streak, each icon counting
+-- what is new (Cues dots); opening one clears its count and closes any other panel. TopbarPlus
+-- (vendored, MPL-2.0) draws the icons, gamepad-selectable. Pets owned at join count as seen.
 local cueState, cues, known = Cues.new(), {}, {}
 -- Daily streak and live events: StreakSync in, ClaimStreak out (#335); the Daily icon opens it.
 remotes:WaitForChild("StreakSync")
 local streakPanel = StreakPanel.mount(remotes, nil, { gui = gui })
+Panels.exclusive(roots, function(root, fn)
+	root:GetPropertyChangedSignal("Visible"):Connect(fn)
+end)
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
 local topbar = Topbar.mount(
 	TopbarPlus,
 	{
 		{
+			id = "menu:shop",
+			label = Rules.MENU_TEXT.shop,
+			open = function()
+				Panels.toggle(roots, "shop")
+			end,
+		},
+		{
 			id = "menu:index",
 			label = Rules.MENU_TEXT.index,
 			open = function()
-				board.Visible = true
+				Panels.toggle(roots, "pets")
 			end,
 		},
 		{
@@ -610,10 +649,6 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 		end
 	end
 	joined = true
-	topbar.sync()
-end)
-topButton.Activated:Connect(function()
-	Topbar.opened(cueState, cues, "menu:index")
 	topbar.sync()
 end)
 -- A claim waiting on the panel dots the Daily icon until opened.
