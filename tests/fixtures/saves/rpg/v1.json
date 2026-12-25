@@ -1,0 +1,13 @@
+{
+  "class": "warden",
+  "level": 4,
+  "xp": 120,
+  "points": 2,
+  "spent": { "strength": 5, "defence": 2, "speed": 0, "mana": 0 },
+  "quests": { "active": { "ember_shards": 1 }, "done": { "ash_cull": true } },
+  "dungeons": { "hollow_keep": 1798761600 },
+  "keys": 1,
+  "revives": 0,
+  "inventory": { "i1": { "id": "ash_blade", "equipped": true } },
+  "nextUid": 1
+}
