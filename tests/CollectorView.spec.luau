@@ -149,4 +149,22 @@ return function(t)
 			visits.request("stranger", "host") == "base" and not visits.request("host", "host")
 		)
 	end)
+
+	t.test("goal rail: the next buy and the rebirth fill with the Cash in hand", function()
+		local goals = {
+			next = { name = "Bagelphant", cost = 900, seconds = 150 },
+			rebirth = { cost = 30000, seconds = 600 },
+			found = 2,
+			total = 5,
+			cash = 450,
+		}
+		local rail = View.rail(goals, "Cash")
+		t.expect(rail[1].id == "next:Bagelphant" and rail[1].progress == 0.5)
+		t.expect(rail[2].id == "rebirth:30000" and rail[2].progress == 0.015)
+		t.expect(rail[1].text == "Next: Bagelphant (3 min)")
+		goals.next = nil
+		rail = View.rail(goals, "Cash")
+		t.expect(rail[1].id == "rebirth:30000" and rail[2].id == "index:2", "base maxed")
+		t.expect(rail[2].progress == 0.4)
+	end)
 end
