@@ -100,4 +100,14 @@ return {
 		path = { { 0, 0 }, { 60, 0 }, { 60, 40 }, { 120, 40 } },
 		spots = { { 30, 10 }, { 50, 20 }, { 70, 20 }, { 90, 30 }, { 100, 50 }, { 30, -10 } },
 	},
+	-- Spec badges award on marked moments (#327); badgeId is a publish-time placeholder.
+	badges = {
+		{
+			id = "firstWave",
+			name = "Gatekeeper",
+			description = "Clear your first wave",
+			badgeId = 5,
+			on = "wave-clear",
+		},
+	},
 }

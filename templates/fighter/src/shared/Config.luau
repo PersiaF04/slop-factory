@@ -116,4 +116,14 @@ return {
 		products = { { id = 51, name = "Instant Transform", grant = { action = "transform" } } },
 		passes = { { id = 52, name = "Training Boost", perk = { train = 2 } } },
 	},
+	-- Spec badges award on marked moments (#327); badgeId is a publish-time placeholder.
+	badges = {
+		{
+			id = "firstWhistle",
+			name = "First Whistle",
+			description = "Reach your first training milestone",
+			badgeId = 5,
+			on = "milestone",
+		},
+	},
 }
