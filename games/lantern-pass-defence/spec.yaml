@@ -18,7 +18,7 @@ promo:
   moments:
     - { kind: boss-kill, text: the Storm Kite falls in a burst of paper confetti }
     - { kind: wave-clear, text: dawn breaks as the final wave is stunned }
-saveVersion: 2
+saveVersion: 3
 theme: { primary: "#1c1c80", accent: "#ffa94d" }
 currencies: [Coins, Embers]
 match: { cash: 300, lives: 15, players: 3, waves: 12 }
@@ -40,8 +40,12 @@ levels: { currency: Coins, cost: 120, growth: 1.6, bonus: 0.08, max: 12 }
 loadout: { slots: 4, starter: wick_warden }
 rewards: { currency: Coins, perWave: 12, win: 140, summonWin: 20 }
 # Reasons to come back: a daily login streak (Coins for streak day k, then the list repeats)
-# and a weekend event (+1 = double match Coins, Saturday and Sunday UTC).
-returns: { daily: [50, 75, 100, 150, 200, 250, 500], weekend: 1 }
+# a weekend event (+1 = double match Coins, Saturday and Sunday UTC) and an overnight supply
+# cache (Coins per hour away, capped).
+returns:
+  daily: [50, 75, 100, 150, 200, 250, 500]
+  weekend: 1
+  offline: { perHour: 20, capHours: 12 }
 monetization:
   products:
     - { id: 81, name: Ember Pouch, grant: { currency: Embers, amount: 600 } }
