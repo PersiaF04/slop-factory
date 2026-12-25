@@ -48,7 +48,7 @@ function Captures.attach(plans: { any }, dir: string, public: string?): { string
 	if next(found) then
 		fs.writeDir(out)
 	end
-	for slot, file in found do
+	for _, file in found do
 		fs.copy(`{dir}/{file}`, `{out}/{file}`, true)
 	end
 	for _, plan in plans do
