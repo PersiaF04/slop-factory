@@ -30,7 +30,7 @@ function main(argv: string[]): number {
   const index: { id: string }[] = JSON.parse(readFileSync(resolve(clipsDir, "index.json"), "utf8"));
   const todo = index.filter((entry) => !only || entry.id === only);
   if (todo.length === 0) {
-    console.log(`no clip ${only ?? ""} in ${clipsDir}/index.json`.replace("  ", " "));
+    console.log(`no clip${only ? ` ${only}` : "s"} in ${clipsDir}/index.json`);
     return 1;
   }
   mkdirSync(outDir, { recursive: true });
