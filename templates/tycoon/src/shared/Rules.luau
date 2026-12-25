@@ -116,6 +116,22 @@ function Rules.perSecond(config: any, data: any): number
 	return total
 end
 
+-- One second of play: droppers pay into the collector; Auto Collect owners bank it at once.
+function Rules.tick(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	second: number,
+	multiplier: number,
+	autoCollect: boolean
+)
+	data.pending = (data.pending or 0) + Rules.drops(config, data, second, multiplier)
+	if autoCollect then
+		Rules.collect(config, economy, owner, data)
+	end
+end
+
 -- Idle income: while away the base earns `idle.rate` of its usual pay into the collector,
 -- for at most `idle.maxOfflineSeconds`. A clock that went backwards pays nothing.
 function Rules.offline(config: any, data: any, now: number, multiplier: number): number
