@@ -41,6 +41,7 @@ local saves = Saves.new({
 		defaults = (function()
 			local defaults = Rules.defaults(Config)
 			defaults.settings = Accessibility.defaults()
+			defaults.badges = {} -- Badges.award records earned ids here (#324)
 			return defaults
 		end)(),
 		migrations = Rules.migrations,
