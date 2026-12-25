@@ -46,6 +46,7 @@ local SPECS = {
 	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),
 	LuauExec = require("./LuauExec.spec"),
+	Localization = require("./Localization.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
 	Device = require("./Device.spec"),
 	DeviceRules = require("./DeviceRules.spec"),
