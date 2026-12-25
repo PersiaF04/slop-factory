@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Framework = ReplicatedStorage.Framework
+require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Rng.Config)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
@@ -36,6 +37,8 @@ remotes.Name = "Remotes"
 remotes.Parent = ReplicatedStorage
 local result = Instance.new("RemoteEvent")
 result.Name, result.Parent = "RollResult", remotes -- (wisp id, data.index) to the roller
+local rare = Instance.new("RemoteEvent")
+rare.Name, rare.Parent = "RareRoll", remotes -- (display name, wisp id) to everyone else
 
 -- Exactly-once potion grants through the framework's receipt handling (wall clock, so a
 -- potion keeps running across servers).
@@ -127,6 +130,13 @@ function roll(player: Player, data: any)
 	onboarding.rewarded(player)
 	player:SetAttribute("Dry", data.dry)
 	result:FireClient(player, item.id, data.index)
+	if Rules.announces(Config, item.rarity) then
+		for _, other in Players:GetPlayers() do
+			if other ~= player then
+				rare:FireClient(other, player.DisplayName, item.id)
+			end
+		end
+	end
 end
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.

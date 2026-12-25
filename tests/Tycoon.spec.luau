@@ -1,6 +1,8 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
 local Config = require("../templates/tycoon/src/shared/Config")
+local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
+local LiveEvents = require("../packages/framework/src/LiveEvents")
 local Multipliers = require("../packages/framework/src/Multipliers")
 local Rebirth = require("../packages/framework/src/Rebirth")
 local Rules = require("../templates/tycoon/src/shared/Rules")
@@ -164,6 +166,50 @@ return function(t)
 		for i, seconds in waits(3) do
 			t.expect(seconds <= 300, `purchase {i} waited {seconds}s after rebirths`)
 		end
+	end)
+
+	t.test("goals: the cheapest button on show, then the rebirth, each with its wait", function()
+		local data = Rules.defaults(Config)
+		data.built = { dropper1 = true, conveyor = true }
+		local goal, long = Rules.goals(Config, data, 9000, 10, 3)
+		t.expect(goal == "Build Moss Press: 100 (30s)", goal)
+		t.expect(long == "Rebirth 1: 9.0K (50m) for +50% Cash", long)
+		for _, button in Config.buttons do
+			data.built[button.id] = true
+		end
+		t.expect(Rules.goals(Config, data, 9000, 9000, 0) == "Rebirth 1: 9.0K (ready)")
+		t.expect(Rules.eta(10, 0, 0) == "?" and Rules.eta(130, 10, 2) == "1m")
+	end)
+
+	t.test("return hooks: a daily cash streak, paid once a day, and a weekend boost", function()
+		local economy, data, day = Economy.new(Config.currencies), Rules.defaults(Config), 86400
+		local daily = Rules.daily(Config)
+		t.expect(
+			DailyStreak.claim(daily, economy, "p", data, 10 * day) and data.currencies.Cash == 100
+		)
+		t.expect(not DailyStreak.claim(daily, economy, "p", data, 10 * day + 60), "once a day")
+		t.expect(
+			DailyStreak.claim(daily, economy, "p", data, 11 * day) and data.currencies.Cash == 300
+		)
+		local streak, event = Rules.returns(Config, data, 0)
+		t.expect(streak == "Streak day 2: 400 tomorrow" and event == "", streak)
+		-- Unix day 2 was a Saturday: boosted Saturday and Sunday, not Friday or Monday.
+		local saturday = (2 + 7 * 2900) * day
+		for offset, boost in { [-1] = 0, [0] = 1, [1] = 1, [2] = 0 } do
+			local now = saturday + offset * day + 3600
+			t.expect(Rules.eventBoost(Config, LiveEvents, now) == boost, `day {offset}`)
+		end
+		t.expect(select(2, Rules.returns(Config, data, 1)) == "Weekend: x2 Cash")
+		t.expect(Rules.multiplier(Config, data, 1, 1) == 4, "x2 pass, x2 weekend")
+	end)
+
+	t.test("social: friends on the server raise Cash, and the HUD says so", function()
+		local data = Rules.defaults(Config)
+		t.expect(Rules.multiplier(Config, data, 0, 0, 0.2) == 1.2, "two friends")
+		t.expect(Rules.multiplier(Config, data, 1, 1, 0.4) == 5.6, "pass, weekend, four friends")
+		t.expect(Rules.social(Config, 0) == "Play with friends: +10% each")
+		t.expect(Rules.social(Config, 0.3) == "Friends here: +30% Cash")
+		t.expect(Rules.social({ cash = "Cash" }, 0) == "", "no friend bonus in the spec")
 	end)
 
 	t.test("HUD numbers abbreviate for small screens", function()

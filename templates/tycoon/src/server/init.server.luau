@@ -11,7 +11,9 @@ local Config = require(ReplicatedStorage.Tycoon.Config)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
+local LiveEvents = require(Framework.LiveEvents)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
@@ -38,9 +40,6 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 end)
 
 local analytics = Analytics.new()
--- The spec's social block: friends in the server add income, invites pay once per save.
-local social =
-	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 -- First minute: build the first piece, bank its cash, then build the next one. The
 -- guarantee pays for that next piece.
 local first, second = Config.buttons[1], Config.buttons[2] or Config.buttons[1]
@@ -79,8 +78,14 @@ local function perks(player: Player): (number, boolean)
 	end)
 end
 
+-- The spec's social block: building beside friends pays more Cash, invites pay once per save.
+local social =
+	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
+
+local daily = Rules.daily(Config)
 local function multiplier(player: Player, data: any): number
-	return Rules.multiplier(Config, data, (perks(player)) + social.bonus(player))
+	local boost = Rules.eventBoost(Config, LiveEvents, os.time())
+	return Rules.multiplier(Config, data, (perks(player)), boost, social.bonus(player))
 end
 
 local function part(
@@ -133,10 +138,27 @@ local function render(player: Player, data: any)
 	end
 end
 
--- Collector cash and rebirths replicate to the HUD as player attributes.
+-- Collector cash, rebirths and the next and longer goals replicate to the HUD as attributes.
 local function pending(player: Player, data: any)
 	player:SetAttribute("Pending", data.pending)
 	player:SetAttribute("Rebirths", data.rebirths)
+	local rate = Rules.perSecond(Config, data) * multiplier(player, data)
+	local balance = economy:balance(data, Config.cash) + data.pending
+	local cost = Rebirth.cost(Config.rebirth, data.rebirths)
+	local goal, long = Rules.goals(Config, data, cost, balance, rate)
+	player:SetAttribute("Goal", goal)
+	player:SetAttribute("LongGoal", long)
+	local streak, event =
+		Rules.returns(Config, data, Rules.eventBoost(Config, LiveEvents, os.time()))
+	player:SetAttribute("Streak", streak)
+	player:SetAttribute("Event", event)
+	player:SetAttribute("Social", Rules.social(Config, social.bonus(player)))
+	-- Rebirths sit beside Cash in the player list, a show-off number for the whole server.
+	local shown = player:FindFirstChild("leaderstats")
+	local rebirths = shown and shown:FindFirstChild("Rebirths") :: IntValue?
+	if rebirths then
+		rebirths.Value = data.rebirths
+	end
 end
 
 local function buildPlot(player: Player, index: number, data: any)
@@ -180,9 +202,21 @@ task.spawn(function()
 			onboarding.publish(player)
 			local data = saves.get(player)
 			if data then
-				local bonus, autoCollect = perks(player)
-				local scale = Rules.multiplier(Config, data, bonus + social.bonus(player))
-				Rules.tick(Config, economy, player, data, elapsed, scale, autoCollect)
+				local _, autoCollect = perks(player)
+				Rules.tick(
+					Config,
+					economy,
+					player,
+					data,
+					elapsed,
+					multiplier(player, data),
+					autoCollect
+				)
+				-- The daily streak pays itself on the first tick of each day (once: DailyStreak checks).
+				if DailyStreak.next(daily, data, os.time()) > 0 then
+					DailyStreak.claim(daily, economy, player, data, os.time())
+					analytics.custom(player, "DailyStreak", data.daily.streak)
+				end
 				data.lastSeen = os.time()
 				pending(player, data)
 			end
@@ -228,6 +262,8 @@ local function onPlayerAdded(player: Player)
 		local value = Instance.new("IntValue")
 		value.Name, value.Value, value.Parent = currency, economy:balance(data, currency), stats
 	end
+	local rebirths = Instance.new("IntValue")
+	rebirths.Name, rebirths.Value, rebirths.Parent = "Rebirths", data.rebirths, stats
 	stats.Parent = player
 	social.join(player, data, returning)
 	Rules.offline(Config, data, os.time(), multiplier(player, data))
@@ -242,11 +278,11 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
+	social.leave(player)
 	Rules.release(plots, player)
 	if plotOf[player] then
 		plotOf[player]:Destroy()
 		plotOf[player] = nil
 	end
-	social.leave(player)
 	saves.release(player)
 end)

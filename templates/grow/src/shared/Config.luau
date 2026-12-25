@@ -4,6 +4,8 @@
 
 return {
 	template = "grow",
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	name = "Moonpetal Patch",
 	uniqueMechanic = "Grow moonpetal seeds on real time while weather events roll rare mutations",
 	slug = "moonpetal-patch",

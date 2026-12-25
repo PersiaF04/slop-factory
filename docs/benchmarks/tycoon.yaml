@@ -7,6 +7,8 @@ mechanics:
   - { id: droppers-and-collector, uses: [Rules.drops, Rules.collect] }
   - { id: passive-income, uses: [Rules.perSecond] }
   - { id: offline-earnings, uses: [Rules.offline] }
+  - { id: daily-streak, uses: [Rules.daily] }
+  - { id: timed-event, uses: [Rules.eventBoost] }
   - { id: rebirth, uses: [Rebirth] }
   - { id: visit-friends-bases, gap: 7 }
   - { id: leaderboard, gap: 7 }
