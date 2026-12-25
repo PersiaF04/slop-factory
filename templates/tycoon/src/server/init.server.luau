@@ -12,6 +12,7 @@ local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
+local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Rebirth = require(Framework.Rebirth)
 local Remote = require(Framework.Remote)
@@ -35,6 +36,28 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 end)
 
 local analytics = Analytics.new()
+-- First minute: build the first piece, bank its cash, then build the next one. The
+-- guarantee pays for that next piece.
+local first, second = Config.buttons[1], Config.buttons[2] or Config.buttons[1]
+local onboarding = Onboarding.new({
+	steps = {
+		{ id = "Buy", hint = `Step on the {first.name} pad to build it` },
+		{ id = "Collect", hint = "Step on the collector to bank your cash" },
+	},
+	nextGoal = `Build {second.name}`,
+}, {
+	analytics = analytics,
+	grant = function(player)
+		local data = saves.get(player)
+		if data then
+			economy:apply(
+				player,
+				data,
+				{ currency = Config.cash, amount = second.cost, reason = "Gameplay" }
+			)
+		end
+	end,
+})
 -- Processes developer product receipts exactly once (Cash Crate) and answers pass ownership.
 local passes = Monetization.start({
 	saves = saves,
@@ -96,6 +119,7 @@ local function render(player: Player, data: any)
 			p:SetAttribute("Label", `{button.name}: {button.cost}`)
 			onOwnerTouch(p, player, function(live)
 				if Rules.buy(Config, economy, player, live, button.id) then
+					onboarding.did(player, "Buy")
 					render(player, live)
 				end
 			end)
@@ -120,7 +144,11 @@ local function buildPlot(player: Player, index: number, data: any)
 	buttons.Name, buttons.Parent = "Buttons", model
 	local collector = part(model, "Collector", { 10, 1, 10 }, { 0, 1, -40 }, floor.Position)
 	onOwnerTouch(collector, player, function(live)
-		Rules.collect(Config, economy, player, live)
+		if Rules.collect(Config, economy, player, live) > 0 then
+			analytics.onboarding(player, "FirstCollect")
+			onboarding.rewarded(player)
+			onboarding.did(player, "Collect")
+		end
 		pending(player, live)
 	end)
 	model.Parent = workspace
@@ -142,6 +170,8 @@ task.spawn(function()
 		task.wait(1)
 		second += 1
 		for player in plotOf do
+			onboarding.tick(player)
+			onboarding.publish(player)
 			local data = saves.get(player)
 			if data then
 				local bonus, autoCollect = perks(player)
@@ -182,6 +212,8 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	analytics.joined(player)
+	local built = next(data.built) ~= nil or data.rebirths > 0
+	onboarding.start(player, built or economy:balance(data, Config.cash) > 0)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -200,6 +232,7 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
+	onboarding.left(player)
 	Rules.release(plots, player)
 	if plotOf[player] then
 		plotOf[player]:Destroy()

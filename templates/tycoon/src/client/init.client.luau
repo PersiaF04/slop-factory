@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Tycoon.Config)
+local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
 local player = Players.LocalPlayer
@@ -90,4 +91,5 @@ task.spawn(function()
 	refresh()
 end)
 refresh()
+OnboardingHint.mount(gui, player) -- server-driven first-minute hints
 gui.Parent = player:WaitForChild("PlayerGui")
