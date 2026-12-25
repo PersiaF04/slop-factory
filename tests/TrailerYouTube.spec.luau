@@ -100,11 +100,11 @@ return function(t)
 	end)
 
 	t.test("a paid post declares paid promotion on upload; an organic one does not", function()
-		local post = { title = "t", caption = "c", hashtags = { "#ad", "#roblox" } }
-		local organic = YouTube.metadata(post, "private")
+		local manual = { title = "t", caption = "c", hashtags = { "#ad", "#roblox" } }
+		local organic = YouTube.metadata(manual, "private")
 		t.expect(organic.paidProductPlacementDetails.hasPaidProductPlacement == false)
-		post.paidPartnership = true
-		local paid = YouTube.metadata(post, "private")
+		manual.paidPartnership = true
+		local paid = YouTube.metadata(manual, "private")
 		t.expect(paid.paidProductPlacementDetails.hasPaidProductPlacement == true)
 	end)
 end
