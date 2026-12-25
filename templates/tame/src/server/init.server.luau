@@ -42,6 +42,7 @@ local saves = Saves.new({
 			local defaults = Rules.defaults()
 			defaults.settings = Accessibility.defaults()
 			defaults.badges = {} -- Badges.award records earned ids here (#324)
+			defaults.pendingTrades = {} -- Trades journal; finished on load (#583)
 			return defaults
 		end)(),
 		migrations = Rules.migrations,
@@ -261,11 +262,20 @@ end)
 
 -- Trades: both players ask each other, offer up to Trade.SIZE non-following creatures,
 -- then both confirm. The framework's Trades escrows offers and re-checks them on the swap.
+local tradeInventory = Trade.inventory(Config, Collectibles.new(Config.collection))
 local trades = Trades.new({
-	inventory = Trade.inventory(Config, Collectibles.new(Config.collection)),
+	inventory = tradeInventory,
 	getData = function(player)
 		local data = saves.get(player)
 		return data and Trade.view(data, perks(player).slots)
+	end,
+	-- Trade journal (#583): the swap waits until both saves hold its record.
+	persist = function(a, b)
+		for _, player in { a, b } do
+			saves.awaitSaved(player, function(saved)
+				return next(saved.pendingTrades or {}) ~= nil
+			end, 10)
+		end
 	end,
 	maxValueRatio = Trade.MAX_VALUE_RATIO,
 })
@@ -368,6 +378,9 @@ end)
 
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
+	if data then
+		Trades.recover(tradeInventory, Trade.view(data, 0)) -- a crash-cut trade finishes on load
+	end
 	if data and player.Parent then
 		analytics.joined(player)
 		onboarding.start(player, next(data.roster) ~= nil or data.lures > 0)
