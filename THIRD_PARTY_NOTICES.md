@@ -24,3 +24,4 @@ Rules:
 | Our file | Adapted from | Licence | Copyright | What we took |
 | --- | --- | --- | --- | --- |
 | `packages/framework/src/Cleanup.luau` | [Sleitnick/RbxUtil](https://github.com/Sleitnick/RbxUtil) `Trove`; [howmanysmall/Janitor](https://github.com/howmanysmall/Janitor) | MIT | Copyright (c) 2026 Stephen Leitnick | The cleanup-bag shape: add connections, Instances, functions and threads, release newest-first |
+| `packages/framework/src/Spring.luau` | [fraktality/spr](https://github.com/fraktality/spr) | MIT | Copyright (c) 2023 Fractality | damping-ratio + frequency tuning model; closed-form step is ours |

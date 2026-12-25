@@ -173,6 +173,7 @@ local SPECS = {
 	Benchmarks = require("./Benchmarks.spec"),
 	MarketTrace = require("./MarketTrace.spec"),
 	GoalRail = require("./GoalRail.spec"),
+	Spring = require("./Spring.spec"),
 	StatusScreens = require("./StatusScreens.spec"),
 	UiGate = require("./UiGate.spec"),
 }
