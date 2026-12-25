@@ -13,6 +13,7 @@ local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Inventory = require(Framework.Inventory)
 local Leaderboards = require(Framework.Leaderboards)
@@ -34,7 +35,11 @@ local Validate = require(Framework.Validate)
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = Rules.defaults(Config),
+		migrations = Rules.migrations,
+	}),
 })
 
 -- Balances replicate one way, through leaderstats values the client can read.
@@ -126,6 +131,7 @@ end
 
 function train(player: Player, data: any)
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+	stack.event = { Rules.gustBonus(os.time()) } -- Gust Hour doubles training
 	stack.friend = { social.bonus(player) }
 	local gain =
 		Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
@@ -149,6 +155,14 @@ task.spawn(function()
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
 			player:SetAttribute("Luck", luck(player))
+			local saved = saves.get(player)
+			if saved then -- lastSeen for offline earnings; the rest for the goal rail (display)
+				saved.lastSeen = os.time()
+				player:SetAttribute("Rebirths", saved.rebirths)
+				for _, zone in Config.zones do
+					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
+				end
+			end
 			player:SetAttribute("EggRestricted", eggIsPaid and policy.restricted(player))
 			onboarding.tick(player)
 			onboarding.publish(player)
@@ -351,6 +365,10 @@ remote("Rebirth", {}, function(player, data)
 	end
 end)
 
+local hooks = Instance.new("RemoteEvent") -- join toasts: offline earnings, streak reward
+hooks.Name = "Hooks"
+hooks.Parent = remotes
+
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if not data then
@@ -371,6 +389,23 @@ local function onPlayerAdded(player: Player)
 	end
 	stats.Parent = player
 	inventorySync:FireClient(player, data.inventory)
+	-- Return hooks on join: offline earnings, then today's streak reward (once a day).
+	local now, currency = os.time(), Config.train.currency
+	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
+	local away = Rules.offline(data, rate, now)
+	data.lastSeen = now
+	if
+		away > 0
+		and economy:apply(player, data, { currency = currency, amount = away, reason = "Offline" })
+	then
+		hooks:FireClient(player, "away", away)
+	end
+	local daily = Rules.daily(Config)
+	local streak = DailyStreak.next(daily, data, now)
+	if streak > 0 and DailyStreak.claim(daily, economy, player, data, now) then
+		hooks:FireClient(player, "daily", DailyStreak.reward(daily, streak), streak)
+	end
 	social.join(player, data, returning)
 end
 
