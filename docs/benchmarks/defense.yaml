@@ -11,3 +11,4 @@ mechanics:
   - { id: game-modes, uses: [Rules.setMode] }
   - { id: match-speed, uses: [Meta.matchSpeed] }
   - { id: unit-trading, uses: [Trade.confirm] }
+  - { id: server-rare-announce, uses: [RewardFx.toast] }

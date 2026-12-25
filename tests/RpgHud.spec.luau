@@ -76,4 +76,14 @@ return function(t)
 			"every drop and chest item goes through loot"
 		)
 	end)
+
+	t.test("gear index: a set per slot, silhouettes for gear not in the bag", function()
+		local StatusScreens = require("../packages/framework/src/StatusScreens")
+		local sets = Hud.indexSets(Config)
+		t.expect(#sets == 3 and sets[1].name == "Weapon" and #sets[1].items == 2)
+		local rows = StatusScreens.index(sets, Hud.owned({ i1 = { id = "ash_blade" } }))
+		t.expect(rows[1].count == "1/2" and rows[1].percent == 50)
+		t.expect(rows[1].entries[1].text == "Ash Blade" and rows[1].entries[2].text == "???")
+		t.expect(string.format(Hud.TEXT.indexItem, "???", "Rare") == "??? (Rare)")
+	end)
 end
