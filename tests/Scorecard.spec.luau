@@ -2,6 +2,8 @@
 -- items fail, and docs/scorecard.md stays current and linked from the README.
 local fs = require("@lune/fs")
 local Benchmarks = require("./Benchmarks")
+local GameFeel = require("./GameFeel")
+local Sim = require("../tools/sim/sim")
 local Score = require("../tools/scorecard/score")
 
 return function(t)
@@ -20,9 +22,25 @@ return function(t)
 
 	t.test("an unmeasured item fails and names what it waits on", function()
 		for _, row in rows do
-			local r = row.results.timeToFun
-			t.expect(not r.ok, `{row.name} time to fun passes without a measurement`)
+			local r = row.results.devices
+			t.expect(not r.ok, `{row.name} devices passes without a measurement`)
 			t.expect(string.find(r.note, "not measured", 1, true), r.note)
+		end
+	end)
+
+	t.test("time to fun and session goals come from the new-player bot", function()
+		for _, row in rows do
+			local fun, goals = row.results.timeToFun, row.results.goals
+			if not fs.isFile(`tests/playtest/{row.name}.luau`) then
+				t.expect(
+					not fun.ok and string.find(fun.note, "no tests/playtest", 1, true),
+					fun.note
+				)
+				t.expect(not goals.ok, `{row.name} goals pass with no bot`)
+			else
+				t.expect(fun.ok or string.find(fun.note, "^first "), fun.note)
+				t.expect(goals.ok or string.find(goals.note, "^no next goal"), goals.note)
+			end
 		end
 	end)
 
@@ -76,6 +94,28 @@ return function(t)
 		t.expect(
 			string.find(score("money", "Framework.Monetization").note, "lacks Catalogue", 1, true)
 		)
+	end)
+
+	t.test("progression curve runs the economy sim on the golden game", function()
+		for _, row in rows do
+			local golden, r = Score.golden(row.name), row.results.curve
+			if Sim.MODELS[row.name] and golden then
+				local _, breaks = Sim.spec(fs.readFile(`games/{golden}/spec.yaml`), 7)
+				t.expect(r.ok == (#breaks == 0) and string.find(r.note, golden, 1, true), r.note)
+			else
+				t.expect(not r.ok and string.find(r.note, "not measured", 1, true), r.note)
+			end
+		end
+		t.expect(Score.golden("simulator") == "kite-rush" and Score.golden("nope") == nil)
+	end)
+
+	t.test("game feel names actions without feedback and waits on funny fails", function()
+		for _, row in rows do
+			local gaps = GameFeel.missing(GameFeel.client(row.name), GameFeel.CORE[row.name])
+			local r = row.results.feel
+			t.expect(not r.ok, `{row.name} game feel passes before funny fails are measured`)
+			t.expect(#gaps == 0 or string.find(r.note, gaps[1], 1, true), r.note)
+		end
 	end)
 
 	-- Same columns and a row per template; cell results move with every template lift, so

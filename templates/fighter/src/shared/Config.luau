@@ -94,6 +94,17 @@ return {
 		{ id = "kettle_titan", name = "Kettle Titan", health = 2500, reward = 150 },
 		{ id = "storm_waffle", name = "Storm Waffle", health = 20000, reward = 900 },
 	},
+	-- PvP duels: both start at `health` and hit at base technique damage (nothing paid applies);
+	-- a win pays `reward` coins for the first `dailyWins` wins a day.
+	duel = { health = 150, reward = 40, dailyWins = 5, inviteSeconds = 30 },
+	-- Return hooks: streak coins on the first visit of each day (day 7 is the big one), coins
+	-- for each hour away while the fighter meditates (up to `maxHours`) and a timed event.
+	returns = {
+		daily = { 20, 30, 40, 60, 80, 100, 300 },
+		offline = { perHour = 25, maxHours = 12 },
+		-- Timed event: every `every` hours (UTC) for `lasts` minutes, training x(1 + boost).
+		event = { name = "Griddle Rush", every = 3, lasts = 20, boost = 1 },
+	},
 	-- Product and pass ids are placeholders until the game's products exist on Roblox.
 	-- Instant Transform skips the total and the cooldown; Training Boost multiplies training.
 	monetization = {

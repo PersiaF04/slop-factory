@@ -70,19 +70,21 @@ local result = Instance.new("RemoteEvent")
 result.Name, result.Parent = "TameResult", remotes -- (outcome, creature id) to the tamer
 
 -- Exactly-once lure grants through the framework's receipt handling.
+-- Pure handlers from Rules; the server only shows the new lure count once one is granted.
+local actions = Rules.actions(Config)
+local lure = actions.lure
+actions.lure = function(player, data, product)
+	local granted = lure(player, data, product)
+	if granted and player then
+		player:SetAttribute("Lures", data.lures)
+	end
+	return granted
+end
 local passes = Monetization.start({
 	saves = saves,
 	economy = Economy.new({}),
 	catalogue = Catalogue.new(Config.monetization, {}),
-	actions = {
-		lure = function(player, data)
-			local granted = Rules.grantLure(data)
-			if player then
-				player:SetAttribute("Lures", data.lures)
-			end
-			return granted
-		end,
-	},
+	actions = actions,
 })
 
 local function perks(player: Player): { slots: number, bonus: number }
@@ -207,6 +209,17 @@ remote("ClaimDaily", {}, function(player, data)
 	DailyStreak.claim(Hooks.DAILY, Hooks.WALLET, player, data, os.time())
 	player:SetAttribute("Lures", data.lures)
 	daily:FireClient(player, data.lures - before, data.daily and data.daily.streak or 0)
+end)
+
+-- Prestige: release a max-level creature for a permanent blessing and a lure.
+remote("Release", { Validate.string(12) }, function(player, data, uid)
+	local creature = data.roster[uid]
+	if creature and Rules.release(Config, data, uid) then
+		analytics.custom(player, "Released", data.blessings)
+		player:SetAttribute("Lures", data.lures)
+		result:FireClient(player, "released", creature.id)
+		sync(player, data)
+	end
 end)
 
 local zoneIds = {}

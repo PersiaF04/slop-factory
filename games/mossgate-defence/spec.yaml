@@ -18,7 +18,7 @@ promo:
   moments:
     - { kind: wave-clear, text: the last wave falls at the gate }
     - { kind: boss-kill, text: the boss crumbles one tile from the gate }
-saveVersion: 2
+saveVersion: 3
 theme: { primary: "#2f9e44", accent: "#fab005" }
 currencies: [Coins, Gems]
 match: { cash: 250, lives: 20, players: 4, waves: 10 }
@@ -45,8 +45,13 @@ summon: { currency: Gems, cost: 50, pity: { rarity: Mythic, after: 25 } }
 levels: { currency: Coins, cost: 100, growth: 1.5, bonus: 0.1, max: 10 }
 loadout: { slots: 3, starter: pebble_flinger }
 rewards: { currency: Coins, perWave: 10, win: 100, summonWin: 25 }
-# Reasons to come back: a daily login streak (Coins for streak day k, then the list repeats).
-returns: { daily: [50, 75, 100, 150, 200, 250, 500] }
+# Reasons to come back: a daily login streak (Coins for streak day k, then the list repeats)
+# a weekend event (+1 = double match Coins, Saturday and Sunday UTC) and an overnight supply
+# cache (Coins per hour away, capped).
+returns:
+  daily: [50, 75, 100, 150, 200, 250, 500]
+  weekend: 1
+  offline: { perHour: 20, capHours: 12 }
 monetization:
   # Placeholder ids until the products exist on Roblox.
   products:
@@ -57,3 +62,5 @@ monetization:
 map:
   path: [[0, 0], [60, 0], [60, 40], [120, 40]]
   spots: [[30, 10], [50, 20], [70, 20], [90, 30], [100, 50], [30, -10]]
+badges:
+  - { id: firstWave, name: Gatekeeper, description: Clear your first wave, on: wave-clear }

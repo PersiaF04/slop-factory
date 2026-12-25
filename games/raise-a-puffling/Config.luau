@@ -6,6 +6,15 @@ return {
 		{ color = "#4dabf7", cost = 150, id = "raincloud_hat", name = "Raincloud Hat" },
 		{ color = "#ffd43b", cost = 400, id = "golden_ribbon", name = "Golden Ribbon" },
 	},
+	badges = {
+		{
+			count = 1,
+			description = "Evolve your puffling for the first time",
+			id = "firstEvolution",
+			name = "Proud Keeper",
+			on = "evolution",
+		},
+	},
 	care = {
 		decay = { energy = 1, hunger = 2, mood = 1.5 },
 		max = 100,
@@ -30,6 +39,14 @@ return {
 		{ amount = 40, cost = 20, id = "cloud_pillow", name = "Cloud Pillow", stat = "energy" },
 	},
 	lineage = { bonus = 0.25, name = "Release to the Puff Sanctuary" },
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Coins",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
+	},
 	monetization = {
 		passes = {
 			{

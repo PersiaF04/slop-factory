@@ -3,12 +3,14 @@
   "badges": {
     "type": "array",
     "items": {
-      "type": "object", "additionalProperties": false, "required": ["id", "name", "description"],
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "description", "on"],
       "properties": {
         "id": { "type": "string", "x-luaPattern": "^%l%w*$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 50 },
         "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
-        "badgeId": { "type": "integer", "minimum": 1 }
+        "badgeId": { "type": "integer", "minimum": 1 },
+        "on": { "$comment": "a promo moment kind; tools/factory/spec.luau fills in the enum" },
+        "count": { "type": "integer", "minimum": 1 }
       }
     }
   },
@@ -21,7 +23,7 @@
     }
   },
   "liveops": {
-    "$comment": "Daily streak and scheduled events (#332). tools/liveops checks live config events against `events` here too.",
+    "$comment": "Daily streak and scheduled events (#332). Absent: the first currency, 7 rising rewards, 0 UTC, no events. tools/liveops checks live config events against `events` here too.",
     "type": "object", "additionalProperties": false,
     "properties": {
       "streak": {

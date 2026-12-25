@@ -2,7 +2,16 @@
 -- Template scorecard (#295): pass or fail per bar item per template. An item with no
 -- measuring tool yet fails and names the tool it waits on: unmeasured is never a pass.
 local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 local Benchmarks = require("../../tests/Benchmarks")
+local GameFeel = require("../../tests/GameFeel")
+local Sim = require("../sim/sim")
+local Harness = require("../../tests/playtest/Harness")
+
+local FRAMEWORK = {}
+for _, module in { "Collectibles", "Economy", "Inventory", "Multipliers", "Odds", "Playtest" } do
+	FRAMEWORK[module] = require(`../../packages/framework/src/{module}`)
+end
 
 export type Result = { ok: boolean, note: string }
 export type Row = { name: string, results: { [string]: Result } }
@@ -16,6 +25,31 @@ local function has(source: string, what: string): boolean
 		return string.find(string.lower(source), what, 1, true) ~= nil
 	end
 	return string.find(source, `%.{what}%f[%W]`) ~= nil
+end
+
+-- The new-player bot's bar failures (tests/playtest) that start with `prefix`.
+local function playtest(prefix: string): Check
+	return function(name)
+		if not fs.isFile(`tests/playtest/{name}.luau`) then
+			return { ok = false, note = `not measured: no tests/playtest/{name}.luau bot` }
+		end
+		local shared = `../../templates/{name}/src/shared`
+		local failures = Harness.failures(FRAMEWORK, {
+			Config = require(`{shared}/Config`),
+			Rules = require(`{shared}/Rules`),
+			Bot = require(`../../tests/playtest/{name}`),
+		})
+		local mine = {}
+		for _, line in failures do
+			if string.sub(line, 1, #prefix) == prefix then
+				table.insert(mine, line)
+			end
+		end
+		return {
+			ok = #mine == 0,
+			note = if #mine == 0 then "bot within the bar" else table.concat(mine, "; "),
+		}
+	end
 end
 
 local function unmeasured(tool: string): Check
@@ -49,9 +83,26 @@ end
 local wiredMoney = wires("all", { "Monetization", "Catalogue" })
 
 Score.ITEMS = {
-	{ key = "timeToFun", title = "Time to fun", check = unmeasured("bot playtest (#295 part 2)") },
-	{ key = "goals", title = "Session goals", check = unmeasured("bot playtest (#295 part 2)") },
-	{ key = "curve", title = "Progression curve", check = unmeasured("economy sim (#295 part 1)") },
+	{ key = "timeToFun", title = "Time to fun", check = playtest("first ") },
+	{ key = "goals", title = "Session goals", check = playtest("no next goal") },
+	{
+		key = "curve",
+		title = "Progression curve",
+		check = function(name)
+			local golden = Score.golden(name)
+			if not Sim.MODELS[name] then
+				return { ok = false, note = `not measured: no tools/sim/models/{name}.luau` }
+			elseif not golden then
+				return { ok = false, note = "not measured: no golden game in games/" }
+			end
+			local _, breaks = Sim.spec(fs.readFile(`games/{golden}/spec.yaml`), 7)
+			local first = `{golden}: {#breaks} breaks, first {breaks[1]}`
+			return {
+				ok = #breaks == 0,
+				note = if #breaks == 0 then `{golden}: 7 days, no breaks` else first,
+			}
+		end,
+	},
 	{
 		key = "hooks",
 		title = "Return hooks",
@@ -65,7 +116,18 @@ Score.ITEMS = {
 	{
 		key = "feel",
 		title = "Game feel",
-		check = unmeasured("game-feel kit and lint (#295 part 3)"),
+		check = function(name)
+			local gaps =
+				GameFeel.missing(GameFeel.client(name), GameFeel.CORE[name] or { "core actions" })
+			if #gaps > 0 then
+				return { ok = false, note = `no feedback for {table.concat(gaps, ", ")}` }
+			end
+			-- The bar also wants the comedy block's funny fails visible in play: the bot measures that.
+			return {
+				ok = false,
+				note = "core actions have feedback; funny fails not measured (#295 part 2)",
+			}
+		end,
 	},
 	{
 		key = "money",
@@ -102,6 +164,19 @@ Score.ITEMS = {
 		check = unmeasured("phone, tablet and console layout check"),
 	},
 } :: { { key: string, title: string, check: Check } }
+
+-- The template's golden sample game: the first game folder whose spec names it.
+function Score.golden(name: string): string?
+	local games = fs.readDir("games")
+	table.sort(games)
+	for _, game in games do
+		local path = `games/{game}/spec.yaml`
+		if fs.isFile(path) and serde.decode("yaml", fs.readFile(path)).template == name then
+			return game
+		end
+	end
+	return nil
+end
 
 -- All Luau source under a template folder, files in sorted order.
 function Score.source(dir: string): string

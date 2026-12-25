@@ -3,6 +3,7 @@ local Collectibles = require("../packages/framework/src/Collectibles")
 local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Config = require("../templates/defense/src/shared/Config")
 local Economy = require("../packages/framework/src/Economy")
+local LiveEvents = require("../packages/framework/src/LiveEvents")
 local Meta = require("../templates/defense/src/shared/Meta")
 local Odds = require("../packages/framework/src/Odds")
 local RandomPolicy = require("../packages/framework/src/RandomPolicy")
@@ -153,6 +154,24 @@ return function(t)
 			DailyStreak.claim(daily, economy, nil, data, day + 86400) and data.daily.streak == 2
 		)
 		t.expect(economy:balance(data, "Coins") == 125)
+	end)
+
+	t.test("the weekend event boosts match Coins only on Saturday and Sunday UTC", function()
+		local saturday = 2 * 86400 + 20000 * 7 * 86400 -- unix day 2 was a Saturday
+		t.expect(Meta.eventBoost(Config, LiveEvents, saturday + 3600) == 1)
+		t.expect(Meta.eventBoost(Config, LiveEvents, saturday + 86400 + 3600) == 1, "Sunday")
+		t.expect(Meta.eventBoost(Config, LiveEvents, saturday + 2 * 86400 + 3600) == 0, "Monday")
+		t.expect(Meta.eventBoost(Config, LiveEvents, saturday - 3600) == 0, "Friday")
+		t.expect(Meta.eventBoost({ rewards = Config.rewards }, LiveEvents, saturday) == 0)
+	end)
+
+	t.test("the overnight cache pays Coins per hour away, capped, never for a new save", function()
+		local seen = 1798200000
+		t.expect(Meta.offline(Config, seen, seen + 2 * 3600) == 40)
+		t.expect(Meta.offline(Config, seen, seen + 30 * 3600) == 240, "capped at 12 hours")
+		t.expect(Meta.offline(Config, 0, seen) == 0 and Meta.offline(Config, seen, seen - 60) == 0)
+		t.expect(Meta.offline({ rewards = Config.rewards }, seen, seen + 3600) == 0)
+		t.expect(Meta.migrations[2]({ dry = 1 }).seenAt == 0)
 	end)
 
 	t.test("only a win pays summon currency, scaled by difficulty", function()

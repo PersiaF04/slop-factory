@@ -139,10 +139,30 @@ function Rules.followers(data: any): { string }
 	return uids
 end
 
+-- Prestige: releasing a max-level creature back to the wild is a permanent blessing, every
+-- follower bonds BLESSING faster for each one, and it pays a lure for the next tame. So the
+-- loop never ends: tame, bond to max, release, tame rarer.
+Rules.BLESSING = 0.1
+
+function Rules.bondRate(config: any, data: any): number
+	return config.bond.perSecond * (1 + Rules.BLESSING * (data.blessings or 0))
+end
+
+function Rules.release(config: any, data: any, uid: string): boolean
+	local creature = data.roster[uid]
+	if not creature or Rules.level(config, creature.bond) < config.bond.maxLevel then
+		return false
+	end
+	data.roster[uid] = nil
+	data.blessings += 1
+	data.lures += 1
+	return true
+end
+
 -- `seconds` of following: every follower gains bond.
 function Rules.bondTick(config: any, data: any, seconds: number)
 	for _, uid in Rules.followers(data) do
-		data.roster[uid].bond += config.bond.perSecond * seconds
+		data.roster[uid].bond += Rules.bondRate(config, data) * seconds
 	end
 end
 
@@ -183,17 +203,74 @@ function Rules.grantLure(data: any): boolean
 	return true
 end
 
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield.
+function Rules.actions(_config: any): { [string]: (any, any, any) -> boolean }
+	return {
+		lure = function(_, data)
+			return Rules.grantLure(data)
+		end,
+	}
+end
+
 -- v1 -> v2 adds lastSeen (overnight bond starts counting from the next visit).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.lastSeen = 0
 		return data
 	end,
+	-- v2 -> v3 adds blessings (released creatures).
+	[2] = function(data: any): any
+		data.blessings = 0
+		return data
+	end,
 }
+
+Rules.TEXT = { release = "Release" }
+
+-- Tame results as player text (string table) and their game feel. The miss is the comedy
+-- block's funny fail: the creature zooms off.
+Rules.OUTCOME = {
+	tamed = "%s tamed!",
+	missed = "%s zoomed off, cartoon-style! Try again",
+	released = "%s ran home happy: your followers bond 10%% faster forever",
+	["roster full"] = "Roster full: trade one away or grow your den",
+	["cooling down"] = "%s is still dizzy from the last try",
+}
+
+function Rules.outcomeText(outcome: string, name: string): string
+	return string.format(Rules.OUTCOME[outcome] or "%s", name)
+end
+
+-- "wow" for any tame rarer than the commonest rarity, "reward" otherwise, "fail" on a miss.
+function Rules.outcomeFeel(config: any, outcome: string, id: string): string?
+	if outcome == "missed" then
+		return "fail"
+	elseif outcome == "released" then
+		return "wow"
+	elseif outcome ~= "tamed" then
+		return nil
+	end
+	local top, rarity = 0, nil
+	for _, r in config.collection.rarities do
+		top = math.max(top, r.weight)
+	end
+	for _, creature in config.collection.collectibles do
+		if creature.id == id then
+			rarity = creature.rarity
+		end
+	end
+	for _, r in config.collection.rarities do
+		if r.name == rarity and r.weight < top then
+			return "wow"
+		end
+	end
+	return "reward"
+end
 
 -- Defaults for a new save.
 function Rules.defaults(): { [string]: any }
-	return { roster = {}, nextUid = 0, lures = 0, cooldownUntil = 0, lastSeen = 0 }
+	return { roster = {}, nextUid = 0, lures = 0, cooldownUntil = 0, lastSeen = 0, blessings = 0 }
 end
 
 return Rules

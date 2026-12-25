@@ -53,6 +53,20 @@ return function(t)
 		t.expect(text:find("Day 2 streak: %+100 Coins tomorrow") ~= nil, text)
 	end)
 
+	t.test("a running weekend event shows its boost", function()
+		local profile = Meta.defaults(Config)
+		t.expect(not Goals.hud(Config, profile, 0, LOBBY, 0):find("Weekend"))
+		local text = Goals.hud(Config, profile, 0, LOBBY, 1)
+		t.expect(text:find("Weekend event: x2 match Coins", 1, true) ~= nil, text)
+	end)
+
+	t.test("a return shows what the overnight cache paid", function()
+		local profile = Meta.defaults(Config)
+		profile.away = 240
+		local text = Goals.hud(Config, profile, 0, LOBBY)
+		t.expect(text:find("While you were away: +240 Coins", 1, true) ~= nil, text)
+	end)
+
 	t.test("every reachable lobby state shows both goals and never a paid summon", function()
 		for level = 1, Config.levels.max do
 			for _, coins in { 0, 50, 10000 } do
