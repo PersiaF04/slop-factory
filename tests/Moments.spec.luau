@@ -37,7 +37,7 @@ return function(t)
 		"templates mark the shared recorder, which records nothing until a capture starts",
 		function()
 			t.expect(#Moments.shared.stop() == 0)
-			for _, template in { "simulator", "tycoon", "obby", "grow", "tame" } do
+			for _, template in { "simulator", "tycoon", "obby", "grow", "tame", "fighter" } do
 				local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
 				t.expect(
 					string.find(server, "require(Framework.Moments).shared", 1, true),

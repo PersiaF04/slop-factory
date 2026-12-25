@@ -4,10 +4,12 @@
 
 return {
 	template = "obby",
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	name = "Lantern Climb",
 	uniqueMechanic = "Climb a tower of lantern stages where every checkpoint relights the path below",
 	slug = "lantern-climb",
-	saveVersion = 2,
+	saveVersion = 3,
 	theme = { primary = "#845ef7", accent = "#ffa94d" },
 	-- One module per stage, in order; see Rules.MODULES.
 	stages = {
@@ -31,6 +33,8 @@ return {
 		{ id = "aurora", name = "Aurora Trail", stage = 9, color = "#63e6be" },
 		{ id = "lantern", name = "Top Lantern Trail", stage = 13, color = "#ffd43b" },
 	},
+	-- Reasons to come back: free skip tokens for each login streak day (day 7 pays double).
+	returns = { daily = { 1, 1, 1, 1, 1, 1, 2 } },
 	monetization = {
 		products = { { id = 11, name = "Skip Stage", grant = { action = "skipStage" } } },
 		passes = {

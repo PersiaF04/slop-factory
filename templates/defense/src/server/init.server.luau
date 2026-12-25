@@ -12,6 +12,7 @@ local Config = require(ReplicatedStorage.Defense.Config)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Kit = require(ReplicatedStorage.Defense.Kit)
 local MapKit = require(Framework.MapKit)
@@ -113,9 +114,16 @@ local policy = RandomPolicy.new(function(player)
 	return PolicyService:GetPolicyInfoForPlayerAsync(player)
 end)
 local summonPaid = Meta.rollSources(Config)[1].paid
+local daily = Meta.daily(Config)
 local function sync(player: Player, data: any)
 	player:SetAttribute("SummonRestricted", summonPaid and policy.restricted(player))
-	profileSync:FireClient(player, { units = data.units, loadout = data.loadout })
+	local streak = if data.daily then data.daily.streak else 0
+	profileSync:FireClient(player, {
+		units = data.units,
+		loadout = data.loadout,
+		streak = streak,
+		tomorrow = DailyStreak.reward(daily, streak + 1),
+	})
 end
 
 local function lobby(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
@@ -220,7 +228,7 @@ RunService.Heartbeat:Connect(function(dt)
 		matchSync:FireAllClients(Sim.snapshot(match, userId))
 	end
 	if match.result then
-		local coins = Meta.reward(Config, match)
+		local coins, gems = Meta.reward(Config, match), Meta.summonReward(Config, match)
 		for _, player in match.players do
 			local data = saves.get(player)
 			if data then
@@ -229,6 +237,13 @@ RunService.Heartbeat:Connect(function(dt)
 					data,
 					{ currency = Config.rewards.currency, amount = coins, reason = "Gameplay" }
 				)
+				if gems > 0 then
+					economy:apply(
+						player,
+						data,
+						{ currency = Config.summon.currency, amount = gems, reason = "Gameplay" }
+					)
+				end
 				if coins > 0 then
 					analytics.onboarding(player, "FirstCollect")
 					onboarding.rewarded(player)
@@ -292,11 +307,17 @@ Players.PlayerAdded:Connect(function(player)
 	onboarding.start(player, gems > 0 or economy:balance(data, coinCurrency) > 0)
 end)
 
--- Once a second: the onboarding guarantee and hints.
+-- Once a second: the daily streak (paid on the first tick of each day, once: DailyStreak
+-- checks), the onboarding guarantee and hints.
 task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data and DailyStreak.next(daily, data, os.time()) > 0 then
+				DailyStreak.claim(daily, economy, player, data, os.time())
+				sync(player, data)
+			end
 			onboarding.tick(player)
 			onboarding.publish(player)
 		end

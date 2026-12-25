@@ -3,6 +3,7 @@ local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/collector/src/shared/Config")
 local Economy = require("../packages/framework/src/Economy")
 local Inventory = require("../packages/framework/src/Inventory")
+local Rebirth = require("../packages/framework/src/Rebirth")
 local Rules = require("../templates/collector/src/shared/Rules")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 
@@ -16,9 +17,11 @@ end
 return function(t)
 	t.test("collector sample config passes the framework validators", function()
 		Catalogue.new(Config.monetization, Config.currencies)
-		local fresh =
-			SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) })
-				:fresh()
+		local fresh = SaveSchema.new({
+			version = Config.saveVersion,
+			defaults = Rules.defaults(Config),
+			migrations = Rules.migrations,
+		}):fresh()
 		t.expect(fresh.currencies.Cash == 0 and next(fresh.inventory) == nil)
 		t.expect(table.find(Config.currencies, Config.cash), "cash is a currency")
 	end)
@@ -93,21 +96,93 @@ return function(t)
 		t.expect(view.carried.i1 and view.locked)
 	end)
 
-	t.test("a trade opens only once both players have asked each other", function()
-		local asked = {}
-		t.expect(not Rules.ask(asked, "a", "a"), "not with yourself")
-		t.expect(not Rules.ask(asked, "a", "b") and asked.a == "b")
-		t.expect(not Rules.ask(asked, "a", "b"), "asking twice is not consent")
-		t.expect(not Rules.ask(asked, "c", "a") and asked.c == "a")
-		t.expect(Rules.ask(asked, "b", "a") and asked.a == nil and asked.b == nil)
+	t.test("rebirth pays, gives up every character and adds +50% Cash for good", function()
+		local economy = Economy.new(Config.currencies)
+		local data = Rules.defaults(Config)
+		data.inventory, data.currencies.Cash =
+			{ i1 = { id = "bagelphant", equipped = true } }, 30000
+		local function perform()
+			return (Rebirth.perform(Config.rebirth, economy, "p", data))
+		end
+		t.expect(not Rules.rebirth(data, true, perform) and data.inventory.i1, "busy: refused")
+		t.expect(Rules.rebirth(data, false, perform) and next(data.inventory) == nil)
+		t.expect(data.rebirths == 1 and data.currencies.Cash == 0)
+		t.expect(Rules.bonus(Config, data, owns({ 3 })) == 1.5, "rebirth adds to Double Cash")
+		t.expect(not Rules.rebirth(data, false, perform), "the next one costs 45000")
 	end)
 
-	t.test("trade offers must be short lists of uid strings", function()
-		local check = Rules.uidList(3)
-		t.expect(check({}) and check({ "i1", "i2", "i3" }))
-		t.expect(not check({ "i1", "i2", "i3", "i4" }) and not check("i1") and not check({ 1 }))
-		local mixed: { [any]: string } = { "i1" }
-		mixed.x = "i2"
-		t.expect(not check(mixed) and not check({ string.rep("i", 17) }))
+	-- A greedy player on a seeded belt buys any offer that beats their weakest placed
+	-- character and rebirths once they can. The #295 bar: a Rare inside 3 minutes, never a
+	-- wait over 5 minutes for the next buy or rebirth, the first rebirth within a session.
+	t.test("greedy play never stalls and rebirths within a session", function()
+		for seed = 1, 20 do
+			local state = seed * 7919
+			local function random(): number
+				state = (state * 1103515245 + 12345) % 2147483648
+				return state / 2147483648
+			end
+			local economy, data = Economy.new(Config.currencies), Rules.defaults(Config)
+			local placed, second, last, rare, first = {}, 0, 0, math.huge, math.huge
+			data.currencies.Cash = 50 -- the onboarding grant
+			local function progressed()
+				t.expect(second - last <= 300, `seed {seed}: waited {second - last}s at {second}`)
+				last = second
+			end
+			while (data.rebirths or 0) < 3 do
+				second += 1
+				t.expect(second < 3600, `seed {seed}: stuck`)
+				local income = 0
+				for _, character in placed do
+					income += character.income
+				end
+				local bonus = Rules.bonus(Config, data, owns({}))
+				data.currencies.Cash += math.floor(income * (1 + bonus))
+				if
+					Rules.rebirth(data, false, function()
+						return (Rebirth.perform(Config.rebirth, economy, "p", data))
+					end)
+				then
+					placed, first = {}, math.min(first, second)
+					progressed()
+				elseif second % Config.belt.every == 0 then
+					local offer = Collectibles.roll(collection, random)
+					local slot = if #placed < Config.base.slots then #placed + 1 else 1
+					for index, character in if placed[slot] then placed else {} do
+						slot = if character.income < placed[slot].income then index else slot
+					end
+					local beats = not placed[slot] or offer.income > placed[slot].income
+					if beats and data.currencies.Cash >= offer.value then
+						data.currencies.Cash -= offer.value
+						placed[slot] = offer
+						rare = if offer.rarity == "Common" then rare else math.min(rare, second)
+						progressed()
+					end
+				end
+			end
+			t.expect(
+				rare <= 180 and first <= 15 * 60,
+				`seed {seed}: rare {rare}s, rebirth {first}s`
+			)
+		end
+	end)
+
+	t.test("goals: the next buy that beats the weakest slot, the rebirth and the index", function()
+		local data = Rules.defaults(Config)
+		data.currencies.Cash = 100
+		data.inventory = { i1 = { id = "wobblesock", equipped = true } }
+		local goals = Rules.goals(Config, collection, data, 2, 1)
+		t.expect(goals.next.name == "Pickle Pharaoh" and goals.next.seconds == 150, "base full")
+		t.expect(goals.rebirth.cost == 30000 and goals.found == 1 and goals.total == 5)
+		goals = Rules.goals(Config, collection, data, 0, 2)
+		t.expect(goals.next.name == "Toastronaut" and goals.next.seconds == 0, "a slot is free")
+		t.expect(goals.rebirth.seconds == nil, "no income yet")
+		data.inventory.i1.id, data.rebirths = "moon_muffin", 1
+		goals = Rules.goals(Config, collection, data, 90, 1)
+		t.expect(goals.next == nil and goals.rebirth.cost == 45000 and goals.found == 2)
+		data.inventory = {}
+		t.expect(Rules.discover(data) == 2, "the index outlives what the save holds")
+		local old = { currencies = { Cash = 5 }, inventory = { i1 = { id = "bagelphant" } } }
+		local migrated = Rules.migrations[1](old)
+		t.expect(migrated.found.bagelphant and migrated.rebirths == 0, "v1 saves seed the index")
 	end)
 end

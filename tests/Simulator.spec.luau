@@ -5,7 +5,9 @@ local Economy = require("../packages/framework/src/Economy")
 local Inventory = require("../packages/framework/src/Inventory")
 local Multipliers = require("../packages/framework/src/Multipliers")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local roblox = require("@lune/roblox")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
+local Trades = require("../packages/framework/src/Trades")
 
 return function(t)
 	t.test("sample config passes the framework validators", function()
@@ -135,5 +137,65 @@ return function(t)
 		t.expect(Rules.boardRows(top, 3, 2000)[3] == "You 2.0K  #1", "beats the whole board")
 		t.expect(#Rules.boardRows(top, 2, 7) == 2, "a listed player gets no extra row")
 		t.expect(Rules.boardRows({}, 3, 0)[1] == "You 0  #1", "empty board")
+	end)
+
+	t.test("pet trades swap fair offers once and show each side the other's pets", function()
+		local inventory = Inventory.new({
+			collection = Collectibles.new(Config.collection),
+			capacity = 50,
+			slots = 3,
+		})
+		local saves = { a = Rules.defaults(Config), b = Rules.defaults(Config) }
+		local trades = Trades.new({
+			inventory = inventory,
+			getData = function(p)
+				return saves[p]
+			end,
+			maxValueRatio = Rules.TRADE.maxValueRatio,
+		})
+		local ray = inventory:add(saves.a, "thunder_ray") :: string
+		local moth = inventory:add(saves.b, "gale_moth") :: string
+		local trade = trades.open("a", "b")
+		t.expect(trades.offer(trade, "a", { ray }) and trades.offer(trade, "b", { moth }))
+		local view = Rules.tradeView(Config, trade, "b", "a", saves.a)
+		t.expect(view.mine[1] == moth and view.theirs[1] == "Thunder Ray")
+		t.expect(
+			trades.confirm(trade, "a")
+				and Rules.tradeView(Config, trade, "b", "a", saves.a).confirmed[2]
+		)
+		t.expect(not trades.confirm(trade, "b"), "100 vs 10 is over 4x: refused")
+		t.expect(saves.a.inventory[ray] and saves.b.inventory[moth], "nothing moved")
+		local glider = inventory:add(saves.b, "leaf_glider") :: string
+		local fair = trades.open("a", "b")
+		t.expect(trades.offer(fair, "a", { ray }) and trades.offer(fair, "b", { moth, glider }))
+		t.expect(trades.confirm(fair, "a") and not trades.confirm(fair, "b"), "100 vs 12: refused")
+		fair = trades.open("a", "b")
+		local puff = inventory:add(saves.b, "puff_sprite") :: string
+		local mothA = inventory:add(saves.a, "gale_moth") :: string
+		t.expect(trades.offer(fair, "a", { mothA }) and trades.offer(fair, "b", { glider, puff }))
+		t.expect(trades.confirm(fair, "a") and trades.confirm(fair, "b"), "10 vs 3: fair, swapped")
+		t.expect(saves.a.inventory[mothA] == nil and inventory:count(saves.a) == 3)
+		t.expect(not trades.offer(trades.open("a", "b"), "a", { mothA }), "traded pet is gone")
+		t.expect(Rules.petName(Config, "nope") == "nope")
+		local allowed = function(p)
+			return p == "a"
+		end
+		t.expect(Rules.canTrade(false, allowed, "a", "b"), "free egg: pets trade freely")
+		t.expect(
+			not Rules.canTrade(true, allowed, "a", "b") and Rules.canTrade(true, allowed, "a", "a")
+		)
+	end)
+
+	t.test("trade taps toggle the offer and ask the nearest player in range", function()
+		t.expect(table.concat(Rules.toggleOffer({ "i1" }, "i2"), ",") == "i1,i2")
+		t.expect(table.concat(Rules.toggleOffer({ "i1", "i2" }, "i1"), ",") == "i2")
+		local v = roblox.Vector3.new
+		local others = {
+			{ player = "far", position = v(40, 0, 0) },
+			{ player = "near", position = v(0, 0, 12) },
+			{ player = "mid", position = v(20, 0, 0) },
+		}
+		t.expect(Rules.nearest(v(0, 0, 0), others, 30) == "near")
+		t.expect(Rules.nearest(v(0, 0, 0), { others[1] }, 30) == nil, "nobody in range")
 	end)
 end

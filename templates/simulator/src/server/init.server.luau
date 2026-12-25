@@ -27,6 +27,8 @@ local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
+local Social = require(Framework.Social)
+local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 
 local saves = Saves.new({
@@ -45,6 +47,9 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 end)
 
 local analytics = Analytics.new()
+-- The spec's social block: friends in the server boost training, invites pay once per save.
+local social =
+	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 local collection = Collectibles.new(Config.collection)
 local inventory = Inventory.new({
 	collection = collection,
@@ -121,6 +126,7 @@ end
 
 function train(player: Player, data: any)
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+	stack.friend = { social.bonus(player) }
 	local gain =
 		Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
 	economy:apply(
@@ -197,8 +203,85 @@ remote("BuyPet", { Validate.oneOf(petIds) }, function(player, data, choice)
 	buy(player, data, true, choice)
 end)
 
+-- Pet trading: two players tap Trade near each other, offer up to Rules.TRADE.size unequipped
+-- pets, then both confirm. Trades re-checks ownership and fairness at the swap (no dupes).
+local trades = Trades.new({
+	inventory = inventory,
+	getData = saves.get,
+	maxValueRatio = Rules.TRADE.maxValueRatio,
+})
+local asked: { [Player]: Player } = {}
+-- Pets from a paid egg are paid items (#93): they trade only where PolicyService allows it
+-- for both players. A failed lookup counts as not allowed and is retried next time.
+local paidTrading: { [Player]: boolean } = {}
+local function tradingAllowed(player: Player): boolean
+	if paidTrading[player] == nil then
+		local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+		if not ok then
+			return false
+		end
+		paidTrading[player] = info.IsPaidItemTradingAllowed == true
+	end
+	return paidTrading[player]
+end
+local tradeOf: { [Player]: any } = {}
+local tradeSync = Instance.new("RemoteEvent")
+tradeSync.Name = "TradeSync"
+tradeSync.Parent = remotes
+local function syncTrade(trade: any, open: boolean)
+	for index, player in trade.players do
+		local other = trade.players[3 - index]
+		tradeOf[player] = if open then trade else nil
+		local view = open and Rules.tradeView(Config, trade, player, other, saves.get(other))
+		tradeSync:FireClient(player, view or nil)
+		local data = saves.get(player)
+		if data then
+			inventorySync:FireClient(player, data.inventory)
+		end
+	end
+end
+
+remote("TradeAsk", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	local other = Players:GetPlayerByUserId(userId)
+	local trade = other
+		and saves.get(other)
+		and Rules.canTrade(eggIsPaid, tradingAllowed, player, other)
+		and Trades.ask(asked, player, other)
+		and trades.open(player, other)
+	if trade then
+		syncTrade(trade, true)
+	end
+end)
+remote(
+	"TradeOffer",
+	{ Validate.list(Validate.string(16), Rules.TRADE.size) },
+	function(player, _, uids)
+		local trade = tradeOf[player]
+		if trade and trades.offer(trade, player, uids) then
+			syncTrade(trade, true)
+		end
+	end
+)
+remote("TradeConfirm", {}, function(player)
+	local trade = tradeOf[player]
+	if trade then
+		trades.confirm(trade, player)
+		local both = trade.confirmed[trade.players[1]] and trade.confirmed[trade.players[2]]
+		syncTrade(trade, not both)
+	end
+end)
+remote("TradeCancel", {}, function(player)
+	local trade = tradeOf[player]
+	if trade then
+		trades.close(trade)
+		syncTrade(trade, false)
+	end
+end)
+
 remote("Equip", { Validate.string(16), Validate.boolean() }, function(player, data, uid, equipped)
-	inventory:setEquipped(data, uid, equipped)
+	if not trades.escrowed(player, uid) then -- an offered pet stays as offered
+		inventory:setEquipped(data, uid, equipped)
+	end
 	inventorySync:FireClient(player, data.inventory)
 end)
 
@@ -274,8 +357,10 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	analytics.joined(player)
-	local returning = data.rebirths > 0 or inventory:count(data) > 0
-	onboarding.start(player, returning or economy:balance(data, Config.train.currency) > 0)
+	local returning = data.rebirths > 0
+		or inventory:count(data) > 0
+		or economy:balance(data, Config.train.currency) > 0
+	onboarding.start(player, returning)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -286,6 +371,7 @@ local function onPlayerAdded(player: Player)
 	end
 	stats.Parent = player
 	inventorySync:FireClient(player, data.inventory)
+	social.join(player, data, returning)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -297,9 +383,21 @@ Players.PlayerRemoving:Connect(function(player)
 	if data and data.rebirths > 0 then
 		board.submit(player.UserId, data.rebirths)
 	end
+	local trade = tradeOf[player]
+	if trade then
+		trades.close(trade)
+		syncTrade(trade, false)
+	end
+	paidTrading[player] = nil
+	for asker, target in asked do
+		if asker == player or target == player then
+			asked[asker] = nil
+		end
+	end
 	analytics.left(player)
 	onboarding.left(player)
 	policy.forget(player)
 	zoneOf[player] = nil
+	social.leave(player)
 	saves.release(player)
 end)
