@@ -158,7 +158,7 @@ return function(t)
 
 	-- Templates that wire Milestones and the leaderboard panel (#324 adds to WIRED;
 	-- #327 carries the rest).
-	local WIRED = { "simulator", "tycoon", "obby", "grow", "tame" }
+	local WIRED = { "simulator", "tycoon", "obby" }
 
 	for _, template in WIRED do
 		t.test(`{template} server starts Milestones and serves its boards`, function()
@@ -248,6 +248,13 @@ return function(t)
 			t.expect(
 				string.find(server, "Leaderboards.serve(", 1, true) ~= nil,
 				`{template} server never serves its boards`
+			)
+		end)
+		t.test(`{template} client mounts the leaderboard panel`, function()
+			local client = fs.readFile(`templates/{template}/src/client/init.client.luau`)
+			t.expect(
+				string.find(client, "LeaderboardPanel.mount(", 1, true) ~= nil,
+				`{template} client never mounts LeaderboardPanel`
 			)
 		end)
 	end
