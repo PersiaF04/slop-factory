@@ -30,7 +30,7 @@ function Rules.pickClass(config: any, data: any, id: any): boolean
 end
 
 -- Adds XP, levelling up as often as it covers; each level grants stat points. Returns
--- the levels gained. XP stops counting at maxLevel.
+-- the levels gained. Past maxLevel XP keeps counting toward renown ranks (Rules.renown).
 function Rules.addXp(config: any, data: any, amount: number): number
 	assert(amount >= 0 and amount % 1 == 0, "bad xp amount")
 	local gained = 0
@@ -41,7 +41,6 @@ function Rules.addXp(config: any, data: any, amount: number): number
 		data.points += config.statPointsPerLevel
 		gained += 1
 	end
-	data.xp = if data.level >= config.xp.maxLevel then 0 else data.xp
 	return gained
 end
 
@@ -73,6 +72,19 @@ function Rules.stats(config: any, data: any, gear: { number }?): { [string]: num
 	return stats
 end
 
+-- Renown (#295 endgame): at max level every `xpToNext(maxLevel)` XP is a rank, and each
+-- rank adds `perRank` to ability power for good, so kills always build toward something.
+Rules.RENOWN = { perRank = 0.02 }
+
+-- The renown rank, and the XP into the next one (0, 0, need below max level).
+function Rules.renown(config: any, data: any): (number, number, number)
+	local need = Rules.xpToNext(config, config.xp.maxLevel)
+	if data.level < config.xp.maxLevel then
+		return 0, 0, need
+	end
+	return data.xp // need, data.xp % need, need
+end
+
 -- Derived combat numbers for the character.
 function Rules.derived(config: any, data: any, gear: { number }?): { [string]: number }
 	local stats, scaling = Rules.stats(config, data, gear), config.scaling
@@ -82,7 +94,8 @@ function Rules.derived(config: any, data: any, gear: { number }?): { [string]: n
 		maxHealth = scaling.health.base
 			+ scaling.health.perLevel * (data.level - 1)
 			+ scaling.health.perDefence * stats.defence,
-		power = 1 + scaling.power * attack,
+		power = (1 + scaling.power * attack)
+			* (1 + (config.renown or Rules.RENOWN).perRank * (Rules.renown(config, data))),
 		reduction = stats.defence / (stats.defence + scaling.armour),
 		walkSpeed = math.min(walk.max, walk.base + walk.perSpeed * stats.speed),
 		maxMana = scaling.mana.base + scaling.mana.perMana * stats.mana,
@@ -139,7 +152,8 @@ function Rules.goals(config: any, data: any): { next: any?, long: any? }
 	return { next = turnIn or best, long = Rules.longGoal(config, data) }
 end
 
--- The longer goal: the lowest-level dungeon still locked, else max level (nil once there).
+-- The longer goal: the lowest-level dungeon still locked, else max level, else the next
+-- renown rank.
 function Rules.longGoal(config: any, data: any): any?
 	local dungeon
 	for _, entry in config.dungeons do
@@ -151,7 +165,11 @@ function Rules.longGoal(config: any, data: any): any?
 		return { kind = "dungeon", name = dungeon.name, have = data.level, need = dungeon.level }
 	end
 	local max = config.xp.maxLevel
-	return if data.level < max then { kind = "maxLevel", have = data.level, need = max } else nil
+	if data.level < max then
+		return { kind = "maxLevel", have = data.level, need = max }
+	end
+	local rank, have, need = Rules.renown(config, data)
+	return { kind = "renown", name = `rank {rank + 1}`, rank = rank + 1, have = have, need = need }
 end
 
 -- Rested XP (#295 offline reward): each hour offline banks `perHour` of the current level's

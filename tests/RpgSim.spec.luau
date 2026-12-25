@@ -1,4 +1,4 @@
--- The rpg economy model (tools/sim/models/rpg.luau); max level is where its goals run out.
+-- The rpg economy model (tools/sim/models/rpg.luau); renown keeps goals coming past max level.
 local fs = require("@lune/fs")
 local Config = require("../templates/rpg/src/shared/Config")
 local Engine = require("../tools/sim/engine")
@@ -6,20 +6,17 @@ local Model = require("../tools/sim/models/rpg")
 local Sim = require("../tools/sim/sim")
 
 return function(t)
-	t.test("the sample rpg has no dead zone before max level, then runs out of goals", function()
+	t.test("the sample and golden rpg keep the curve for a week, renown past max level", function()
 		local report = Engine.run(Model, Config, Sim.RULES, 7)
 		local breaks = Engine.breaks(report, Sim.RULES)
-		t.expect(
-			#breaks == 1 and string.find(breaks[1], "forever for nothing left"),
-			table.concat(breaks, "; ")
-		)
-		local maxed = report.deadZones[1].at
-		t.expect(maxed > 3600 and maxed < 3 * 3600, `max level at {maxed} s`)
-	end)
-
-	t.test("the golden rpg without a bounty waits over 5 minutes for a level", function()
-		local _, breaks = Sim.spec(fs.readFile("games/brinehollow-quest/spec.yaml"), 7)
-		t.expect(string.find(table.concat(breaks, "\n"), "dead zone at %d+ s: %d+ s for level"))
+		t.expect(#breaks == 0, table.concat(breaks, "; "))
+		local renown = 0
+		for _, unlock in report.unlocks do
+			renown += if string.find(unlock.goal, "^renown") then 1 else 0
+		end
+		t.expect(renown > 10, `{renown} renown ranks in a week`)
+		local golden, goldenBreaks = Sim.spec(fs.readFile("games/brinehollow-quest/spec.yaml"), 7)
+		t.expect(#goldenBreaks == 0 and #golden.unlocks > 1000, table.concat(goldenBreaks, "; "))
 	end)
 
 	t.test("points go into the attack stat, so each level kills faster", function()
