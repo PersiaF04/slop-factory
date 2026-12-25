@@ -46,7 +46,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
 | `tame` | tame wild creatures with a meter, build a roster and bond (trade creatures with both players confirming), always a next and a longer goal on the HUD, daily lure streak, an hourly rare-spawn Surge, overnight follower bond, and game feel on every tame, miss and level-up |
 | `rng` | roll for rarities with published odds, luck and pity; 1%-or-rarer rolls are announced server-wide |
-| `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection) with a pity meter, a daily login streak, always a next and a longer goal on the HUD |
+| `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection) with a pity meter, fair unit trading, a daily login streak, always a next and a longer goal on the HUD |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons; HUD always shows a next and a longer goal |
 | `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses, buy dojo gear with raid coins, come back for streak and offline coins; the HUD always shows the next and the longer goal |
 
