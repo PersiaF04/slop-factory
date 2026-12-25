@@ -22,6 +22,7 @@ local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Rebirth = require(Framework.Rebirth)
 local Remote = require(Framework.Remote)
+local RewardFx = require(Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Collector.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Trades = require(Framework.Trades)
@@ -123,6 +124,16 @@ local goalSync = event("GoalSync")
 local awaySync = event("AwaySync") -- offline earnings paid on join
 -- Fx: (action, character id?) for a confirmed moment, so the client can play its feedback.
 local fx = event("Fx")
+-- RewardToast: a Rare or rarer character bought or stolen, told to the whole server.
+local rewardToast = event("RewardToast")
+local function showOff(player: Player, id: string)
+	local character = collection.byId[id]
+	RewardFx.toast(rewardToast, Config.collection.rarities, {
+		player = player.DisplayName,
+		item = character.name,
+		rarity = character.rarity,
+	})
+end
 
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
@@ -151,6 +162,7 @@ remote("Buy", { Validate.string(16) }, function(player, data, offerUid)
 	then
 		onboarding.did(player, "Buy")
 		fx:FireClient(player, "Buy", offer.id)
+		showOff(player, offer.id)
 	end
 end)
 
@@ -196,6 +208,7 @@ remote("Deliver", {}, function(player, data)
 		if Heist.deliver(Config, heist, inventory, player, data, victimData, home, os.clock()) then
 			fx:FireClient(player, "Deliver", steal.id)
 			fx:FireClient(steal.victim, "Steal", steal.id)
+			showOff(player, steal.id)
 		end
 		inventorySync:FireClient(steal.victim, victimData.inventory)
 	end

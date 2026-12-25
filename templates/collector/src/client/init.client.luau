@@ -7,6 +7,7 @@ local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Collector.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
+local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Style = require(ReplicatedStorage.Framework.Style)
 local View = require(ReplicatedStorage.Collector.View)
@@ -273,6 +274,29 @@ button("Trade", bar, function()
 	if userId then
 		remotes.TradeAsk:FireServer(userId)
 	end
+end)
+
+-- Social proof (#295): someone's Rare-or-rarer catch, as a rarity-coloured toast for 4 s.
+local toast = make("TextLabel", {
+	Size = UDim2.fromScale(0.5, 0.045),
+	Position = UDim2.fromScale(0.5, 0.21),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextScaled = true,
+	BackgroundTransparency = 0.3,
+	Visible = false,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, toast)
+local shown = 0
+remotes.RewardToast.OnClientEvent:Connect(function(event)
+	shown += 1
+	local mine = shown
+	toast.Text = RewardFx.toastText(event.player, event.item, event.rarity)
+	toast.TextColor3 =
+		Color3.fromHex(RewardFx.rarityColour(Config.collection.rarities, event.rarity))
+	toast.Visible = true
+	task.delay(4, function()
+		toast.Visible = toast.Visible and mine ~= shown -- a newer toast keeps its own timer
+	end)
 end)
 
 -- Game feel (#295): every server-confirmed moment answers with Feedback (kind from View.fx).

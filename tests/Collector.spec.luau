@@ -6,6 +6,7 @@ local Economy = require("../packages/framework/src/Economy")
 local LiveEvents = require("../packages/framework/src/LiveEvents")
 local Inventory = require("../packages/framework/src/Inventory")
 local Rebirth = require("../packages/framework/src/Rebirth")
+local RewardFx = require("../packages/framework/src/RewardFx")
 local Rules = require("../templates/collector/src/shared/Rules")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 
@@ -227,5 +228,20 @@ return function(t)
 		local streak, event = Rules.returns(Config, data, 0.5)
 		t.expect(streak == "Streak day 1: 250 Cash tomorrow" and event == "Weekend: +50% Cash")
 		t.expect(select(2, Rules.returns(Config, data, 0)) == "", "no event on weekdays")
+	end)
+
+	t.test("a Rare or rarer catch is toasted to the whole server, a Common is not", function()
+		local fired = {}
+		local remote = {
+			FireAllClients = function(_, event)
+				table.insert(fired, event)
+			end,
+		}
+		local rarities = Config.collection.rarities
+		local catch = { player = "Ana", item = "Toastronaut", rarity = "Common" }
+		t.expect(not RewardFx.toast(remote, rarities, catch) and #fired == 0)
+		catch.item, catch.rarity = "Moon Muffin Supreme", "Legendary"
+		t.expect(RewardFx.toast(remote, rarities, catch) and fired[1].item == catch.item)
+		t.expect(RewardFx.isToastWorthy(rarities, "Rare"), "Rares show off too")
 	end)
 end
