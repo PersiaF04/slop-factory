@@ -12,6 +12,8 @@ export type Options = {
 	currency: string,
 	inviteeReward: number,
 	inviterReward: number,
+	-- Most inviter rewards one save can ever earn, so alt accounts can't farm it.
+	maxInviterRewards: number,
 	-- Referrer's (player, data) if they are in this server, else nil (no inviter reward).
 	findPlayer: (userId: number) -> (any, any),
 }
@@ -43,7 +45,9 @@ function Invites.new(options: Options)
 		end
 		grant(player, data, options.inviteeReward)
 		local inviter, inviterData = options.findPlayer(referrerId :: number)
-		if inviter and inviterData then
+		local paid = inviterData and inviterData.invitesRewarded or 0
+		if inviter and inviterData and paid < options.maxInviterRewards then
+			inviterData.invitesRewarded = paid + 1
 			grant(inviter, inviterData, options.inviterReward)
 		end
 		return true

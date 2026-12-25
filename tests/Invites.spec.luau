@@ -9,6 +9,7 @@ local function setup()
 		currency = "Coins",
 		inviteeReward = 100,
 		inviterReward = 50,
+		maxInviterRewards = 2,
 		findPlayer = function(userId)
 			local entry = online[userId]
 			if entry then
@@ -54,5 +55,13 @@ return function(t)
 		local data = {}
 		t.expect(invites.onJoin("guest", 5, data, 99) and coins(data) == 100)
 		t.expect(data.invite.by == 99)
+	end)
+
+	t.test("inviter rewards stop at the cap", function()
+		local invites, online, coins = setup()
+		for userId = 10, 13 do
+			invites.onJoin(`alt{userId}`, userId, {}, 1)
+		end
+		t.expect(coins(online[1].data) == 100 and online[1].data.invitesRewarded == 2)
 	end)
 end
