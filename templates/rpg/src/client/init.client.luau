@@ -12,6 +12,7 @@ local Config = require(ReplicatedStorage.Rpg.Config)
 local Dungeon = require(ReplicatedStorage.Rpg.Dungeon)
 local Actions = require(Framework.device.Actions)
 local Feedback = require(Framework.Feedback)
+local GoalRail = require(Framework.GoalRail)
 local Hooks = require(ReplicatedStorage.Rpg.Hooks)
 local Hud = require(ReplicatedStorage.Rpg.Hud)
 local Layout = require(Framework.device.Layout)
@@ -56,17 +57,54 @@ local function button(props: { [string]: any }, onTap: () -> ()): any
 end
 
 local status = label({ Size = UDim2.fromScale(0.5, 0.06), Position = UDim2.fromScale(0.25, 0.02) })
--- The next goal and the longer one (#295), under the status line; the server sends both.
-local goalLine =
-	label({ Size = UDim2.fromScale(0.5, 0.035), Position = UDim2.fromScale(0.25, 0.08) })
-remotes:WaitForChild("Goals").OnClientEvent:Connect(function(goals)
-	goalLine.Text = Hud.goals(Config, goals)
-	goalLine.Visible = goalLine.Text ~= ""
+-- Goal rail (#295 part 17) under the status line: the next goal, the longer one and the
+-- session goal (Hud.rail of the server's Rules.goals). Bars ease toward live progress,
+-- glow past 80% and flash on completion as the next goal slides in.
+local rail, slots, goals: any = GoalRail.new(), {}, {}
+local glow, flashUntil = Color3.fromHex(Config.theme.accent), {}
+for i = 1, GoalRail.MAX_SLOTS do
+	local frame = Instance.new("Frame")
+	frame.Size, frame.Position =
+		UDim2.fromScale(0.4, 0.04), UDim2.fromScale(0.3, 0.08 + (i - 1) * 0.045)
+	frame.BackgroundTransparency, frame.Parent = 0.5, gui
+	local fill = Instance.new("Frame")
+	fill.Size, fill.BorderSizePixel, fill.BackgroundTransparency = UDim2.fromScale(0, 1), 0, 0.4
+	fill.BackgroundColor3, fill.Parent = Color3.fromHex(Config.theme.primary), frame
+	local text = -- over the fill
+		label({
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ZIndex = 2,
+			Parent = frame,
+		})
+	slots[i] = { frame = frame, fill = fill, text = text, idle = frame.BackgroundColor3 }
+end
+remotes:WaitForChild("Goals").OnClientEvent:Connect(function(sent)
+	goals = sent
+end)
+task.spawn(function()
+	while true do
+		local shown = GoalRail.step(rail, Hud.rail(Config, goals), 0.1)
+		for i, slot in slots do
+			local goal = goals.next and shown[i] -- hidden until a class is picked
+			slot.frame.Visible = goal ~= nil
+			if goal then
+				flashUntil[i] = if goal.effect == "celebrate"
+					then os.clock() + 0.6
+					else flashUntil[i]
+				local lit = goal.effect == "pulse" or os.clock() < (flashUntil[i] or 0)
+				slot.text.Text = `{goal.horizon}: {goal.text}`
+				slot.fill.Size = UDim2.fromScale(goal.fill, 1)
+				slot.frame.BackgroundColor3 = if lit then glow else slot.idle
+			end
+		end
+		task.wait(0.1)
+	end
 end)
 
 -- Class picker: one big button per class until the server has a class saved.
 local picker = Instance.new("Frame")
-picker.Size, picker.Position = UDim2.fromScale(0.6, 0.5), UDim2.fromScale(0.2, 0.2)
+picker.Size, picker.Position = UDim2.fromScale(0.6, 0.5), UDim2.fromScale(0.2, 0.3)
 picker.BackgroundTransparency, picker.Parent = 0.3, gui
 label({ Text = Hud.TEXT.pick, Size = UDim2.fromScale(1, 0.2), Parent = picker })
 for index, class in Config.classes do
@@ -364,5 +402,5 @@ end)
 
 bindAbility(player:GetAttribute("Class") or "")
 render()
-OnboardingHint.mount(gui, player, 0.12) -- first-minute hints, above the class picker
+OnboardingHint.mount(gui, player, 0.22) -- first-minute hints, under the goal rail
 gui.Parent = player:WaitForChild("PlayerGui")

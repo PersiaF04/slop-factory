@@ -167,6 +167,9 @@ end)
 lobby("LevelUp", { Validate.oneOf(unitIds) }, function(player, data, unitId)
 	Meta.levelUp(Config, economy, player, data, unitId)
 end)
+lobby("Ascend", { Validate.oneOf(unitIds) }, function(player, data, unitId)
+	Meta.ascend(Config, economy, player, data, unitId)
+end)
 lobby("SetLoadout", { Meta.idList(8) }, function(player, data, ids)
 	Meta.setLoadout(data, ids, Meta.loadoutSlots(Config, owns(player)))
 end)
@@ -306,15 +309,16 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	if match.result then
 		local boost = Meta.eventBoost(Config, LiveEvents, os.time())
-		local coins = math.floor(Meta.reward(Config, match) * (1 + boost))
+		local coins = Meta.reward(Config, match) * (1 + boost)
 		local gems = Meta.summonReward(Config, match)
 		for _, player in match.players do
 			local data = saves.get(player)
 			if data then
+				local paid = math.floor(coins * Meta.coinBonus(Config, data)) -- ascensions
 				economy:apply(
 					player,
 					data,
-					{ currency = Config.rewards.currency, amount = coins, reason = "Gameplay" }
+					{ currency = Config.rewards.currency, amount = paid, reason = "Gameplay" }
 				)
 				if gems > 0 then
 					economy:apply(
