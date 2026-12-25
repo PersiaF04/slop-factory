@@ -48,6 +48,15 @@ return {
 		},
 	},
 	egg = { name = "Breeze Egg", currency = "Breeze", cost = 500 },
+	-- Framework LiveOps (#335) pays the daily streak in egg-sized steps (day 1 is a free egg).
+	liveops = {
+		streak = {
+			currency = "Breeze",
+			rewards = { 500, 500, 1000, 1000, 1500, 1500, 2500 },
+			resetHour = 0,
+		},
+		events = {},
+	},
 	upgrade = { name = "Bigger Kite", cost = 25, growth = 1.2, bonus = 0.2 },
 	inventory = { capacity = 50, slots = 3 },
 	social = {
