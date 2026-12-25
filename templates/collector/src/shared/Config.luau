@@ -3,6 +3,8 @@
 -- Product and pass ids are placeholders until the game's products exist on Roblox.
 
 return {
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	name = "Goofball Heist",
 	uniqueMechanic = "Grab goofballs off a shared conveyor and sneak them out of rival bases before the tag",
 	saveVersion = 2,
