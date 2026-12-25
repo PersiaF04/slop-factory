@@ -37,12 +37,13 @@ function Actions.inputs(spec: Spec): { any }
 	return all
 end
 
--- Binds `handler(inputState)` to every input of the action. Errors on an incomplete spec.
-function Actions.bind(cas: Service, name: string, spec: Spec, handler: (any) -> ())
+-- Binds `handler(inputState, inputObject)` to every input of the action (the input object
+-- tells one key of a multi-key action from another). Errors on an incomplete spec.
+function Actions.bind(cas: Service, name: string, spec: Spec, handler: (any, any) -> ())
 	local ok, err = Actions.validate(name, spec)
 	assert(ok, err)
-	cas:BindAction(name, function(_, state)
-		handler(state)
+	cas:BindAction(name, function(_, state, input)
+		handler(state, input)
 		return nil
 	end, true, table.unpack(Actions.inputs(spec)))
 	cas:SetTitle(name, spec.title)
