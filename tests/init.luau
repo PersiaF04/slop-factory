@@ -48,6 +48,7 @@ local SPECS = {
 	FactoryDefense = require("./FactoryDefense.spec"),
 	FriendBonus = require("./FriendBonus.spec"),
 	Invites = require("./Invites.spec"),
+	Visits = require("./Visits.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),
