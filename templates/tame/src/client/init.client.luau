@@ -44,6 +44,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
+local PANEL_Z = 2 -- an open panel draws over the banners and the onboarding hint
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function make(
 	class: string,
@@ -148,7 +149,11 @@ for index, id in Rules.MENU do
 	if id == "stop" then
 		continue -- the Stop button above, shown while the meter runs
 	end
-	panels[id] = make("Frame", gui, { Visible = false, BackgroundTransparency = 1 }, Slots.panel)
+	panels[id] = make("Frame", gui, {
+		Visible = false,
+		BackgroundTransparency = 1,
+		ZIndex = PANEL_Z,
+	}, Slots.panel)
 	make("UIListLayout", panels[id], { SortOrder = Enum.SortOrder.LayoutOrder })
 	lists[id] = make("ScrollingFrame", panels[id], {
 		LayoutOrder = 1,
@@ -251,7 +256,7 @@ end)
 -- Return hooks: the daily lure streak panel (StreakSync in, ClaimStreak out) and the
 -- hourly Glimmer Surge banner.
 remotes:WaitForChild("StreakSync")
-StreakPanel.mount(remotes, nil, { gui = gui })
+StreakPanel.mount(remotes, nil, { gui = gui }).root.ZIndex = PANEL_Z
 remotes.WelcomeBack.OnClientEvent:Connect(function(bond: number)
 	status.Text = string.format(Hooks.TEXT.welcome, math.floor(bond))
 end)

@@ -1,5 +1,6 @@
 -- The tame HUD (#736): every element sits at a Slots.luau slot that fits every Fit screen,
 -- and every text slot is measured, so Fit checks it unclipped and apart from the rest.
+local fs = require("@lune/fs")
 local Fit = require("../packages/framework/src/device/Fit")
 local Slots = require("../templates/tame/src/shared/Slots")
 
@@ -27,5 +28,12 @@ return function(t)
 		t.expect(Slots.row.tap and Slots.row.pos[2] == 1, "the row sits at the bottom")
 		local meterBottom = Slots.meter.pos[2]
 		t.expect(meterBottom <= 1 - Slots.row.size[2], "the meter sits above the row")
+	end)
+
+	t.test("open panels draw over the banners and the onboarding hint", function()
+		local client = fs.readFile("templates/tame/src/client/init.client.luau")
+		local z = tonumber(string.match(client, "local PANEL_Z = (%d+)"))
+		t.expect(z and z > 1, "panels sit above the default ZIndex")
+		t.expect(select(2, string.gsub(client, "ZIndex = PANEL_Z", "")) >= 2, "menu and daily")
 	end)
 end
