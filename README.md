@@ -48,7 +48,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `rng` | roll for rarities with published odds, luck and pity; 1%-or-rarer rolls are announced server-wide |
 | `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection) with a pity meter, a daily login streak, always a next and a longer goal on the HUD |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons; HUD always shows a next and a longer goal |
-| `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses, buy dojo gear with raid coins; the HUD always shows the next and the longer goal |
+| `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses, buy dojo gear with raid coins, come back for streak and offline coins; the HUD always shows the next and the longer goal |
 
 Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today (every template has one, and a `uniqueMechanic` of its own); `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template.
 
@@ -66,7 +66,7 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 - `raise`: `currencies`, `coins`, `creature`, `care`, `growth`, `stages`, `evolutions`, `items`, `lineage` (release an evolved creature to hatch a new baby with a lasting coin and growth bonus), `returns` (a daily login streak, an overnight share of coins and a weekend event boost), `accessories` (dress-up bought once with coins, shown on the creature to everyone); the raise server also reads `social.friendBonus` (friends in the server speed coins and growth)
 - `tame`: `zones`, `roster`, `taming`, `bond`, `collection`
 - `rng`: `roll`, `luck`, `pity`, `collection`
-- `fighter`: `currencies`, `coins`, `stats`, `train`, `ranks`, `techniques`, `transformation` (one form, or a `charge` and 3+ avatar `tiers`, each with a `palette` (aura, hair and eye colours the player's own avatar takes on), an `aura` shape (`ember`, `storm` or `halo`) and an `unlock` by total, boss losses or a rank or raid milestone), `gear`, `attack`, `raids`
+- `fighter`: `currencies`, `coins`, `stats`, `train`, `ranks`, `techniques`, `transformation` (one form, or a `charge` and 3+ avatar `tiers`, each with a `palette` (aura, hair and eye colours the player's own avatar takes on), an `aura` shape (`ember`, `storm` or `halo`) and an `unlock` by total, boss losses or a rank or raid milestone), `gear`, `attack`, `raids`, `returns` (`daily` streak coins, `offline` coins per hour away up to `maxHours`)
 - `rpg`: `xp`, `statPointsPerLevel`, `rested` (offline XP bonus), `classes`, `scaling`, `abilities`, `enemyReach`, `enemies`, `zones`, `gear`, `board`, `pickups`, `npcs`, `quests`, `party`, `dungeons`
 - `defense`: `currencies`, `map`, `enemies`, `waves`, `levels`, `difficulties`, `loadout`, `summon` (`pity`: rarity guaranteed after N dry summons), `collection`, `match`, `rewards` (`summonWin`: summon currency for a win), `returns` (`daily` streak Coins; default `Meta.DAILY`)
 
