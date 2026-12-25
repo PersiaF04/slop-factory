@@ -8,7 +8,8 @@ const platforms: Zone[] = [zones.tiktok, zones.reels, zones.shorts];
 const side = (key: keyof Zone) => Math.max(...platforms.map((zone) => zone[key]));
 export const SAFE: Zone = { top: side("top"), bottom: side("bottom"), left: side("left"), right: side("right") };
 
-export type Shot = { kind: string; from: number; frames: number; text: string; clip?: string };
+// `start`: seconds into the capture the shot begins (A/B opening-frame variants).
+export type Shot = { kind: string; from: number; frames: number; text: string; clip?: string; start?: number };
 export type Plan = {
   fps: number;
   width: number;
@@ -41,7 +42,7 @@ const Card = ({ shot, plan }: { shot: Shot; plan: Plan }) => {
         opacity: fade,
       }}
     >
-      {clip ? <OffthreadVideo src={staticFile(clip)} muted /> : null}
+      {clip ? <OffthreadVideo src={staticFile(clip)} startFrom={Math.round((shot.start ?? 0) * fps)} muted /> : null}
       <AbsoluteFill
         style={{
           padding: `${SAFE.top}px ${SAFE.right}px ${SAFE.bottom}px ${SAFE.left}px`,

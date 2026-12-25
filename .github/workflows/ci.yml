@@ -34,6 +34,7 @@ jobs:
             slug="$(basename "$(dirname "$project")")"
             rojo build "$project" -o "build/$slug.rbxl"
           done
+          rojo build tests/engine -o build/engine-tests.rbxl
       - name: Type check
         run: |
           rojo sourcemap default.project.json -o sourcemap.json
@@ -87,9 +88,11 @@ jobs:
           npm run render -- ../../build/trailer.mp4 --props=../../build/trailer.json
           for props in ../../build/thumbs/*.json; do npm run still -- "${props%.json}.png" --props="$props"; done
       - name: Clip series
+        env:
+          ELEVENLABS_API_KEY: ${{ github.event_name == 'push' && secrets.ELEVENLABS_API_KEY || '' }}
         run: |
           lune run tools/trailer/series games/goofball-heist/spec.yaml build/clips
-          cd tools/trailer && npm run render -- ../../build/clip.mp4 --props=../../build/clips/goofball-heist-3-reveal.json
+          cd tools/trailer && npm run render -- ../../build/clip.mp4 --props=../../build/clips/goofball-heist-3-reveal-b.json
       - uses: actions/upload-artifact@v4
         with:
           name: trailer
@@ -119,10 +122,10 @@ jobs:
           name: build
           path: build
       - name: Plan (dry run)
-        run: lune run tools/luau-exec -- build/slop-factory.rbxl --shards 2 --dry-run
+        run: lune run tools/luau-exec -- build/engine-tests.rbxl --shards 2 --dry-run
       - name: Run engine tests
         if: env.ROBLOX_TEST_KEY != ''
-        run: lune run tools/luau-exec -- build/slop-factory.rbxl --shards 2
+        run: lune run tools/luau-exec -- build/engine-tests.rbxl --shards 2
 
   publish:
     needs: check

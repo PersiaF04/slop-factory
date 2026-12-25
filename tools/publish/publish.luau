@@ -1,6 +1,8 @@
 --!strict
 -- Open Cloud place publishing. I/O is injected (read, http, sleep) so specs can fake it.
 -- Never publishes without a key; dry-run only reports the plan.
+local Badges = require("./badges")
+
 local Publish = {}
 
 local API = "https://apis.roblox.com"
@@ -57,6 +59,18 @@ function Publish.run(opts: Options): { status: string, message: string }
 		return { status = "failed", message = `publish of {what} did not finish in time` }
 	end
 	return { status = "published", message = `published {what}` }
+end
+
+-- The place, then (once it is published) any spec badge still missing a badgeId.
+function Publish.all(opts: Options, icon: () -> string): { { status: string, message: string } }
+	local results: { { status: string, message: string } } = { Publish.run(opts) }
+	if results[1].status == "published" then
+		table.insert(
+			results,
+			Badges.create({ spec = opts.spec, key = opts.key, http = opts.http, icon = icon })
+		)
+	end
+	return results
 end
 
 return Publish

@@ -42,7 +42,13 @@ end
 function Combat.spawn(config: any, id: string): any
 	local enemy = find(config.enemies, id)
 	assert(enemy, `unknown enemy {id}`)
-	return { id = id, health = enemy.health, xp = enemy.xp }
+	return {
+		id = id,
+		health = enemy.health,
+		xp = enemy.xp,
+		damage = enemy.damage,
+		drop = enemy.drop,
+	}
 end
 
 function Combat.hit(enemy: any, amount: number): boolean
@@ -62,6 +68,11 @@ end
 -- Live state for a character entering the world: full mana, nothing on cooldown.
 function Combat.state(config: any, data: any): any
 	return { mana = Rules.derived(config, data).maxMana, cooldowns = {} }
+end
+
+-- Mana back over `seconds` at scaling.mana.regen per second, never above `pool`.
+function Combat.regen(config: any, state: any, pool: number, seconds: number)
+	state.mana = math.min(pool, state.mana + config.scaling.mana.regen * seconds)
 end
 
 return Combat
