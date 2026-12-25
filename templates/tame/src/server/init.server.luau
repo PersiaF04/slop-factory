@@ -26,12 +26,14 @@ local Remote = require(Framework.Remote)
 local Hooks = require(ReplicatedStorage.Tame.Hooks)
 local LiveEvents = require(Framework.LiveEvents)
 local LiveOps = require(Framework.LiveOps)
+local MapKit = require(Framework.MapKit)
 local Rules = require(ReplicatedStorage.Tame.Rules)
 local Trade = require(ReplicatedStorage.Tame.Trade)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
+local World = require(script.World)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -183,12 +185,12 @@ local function spawnWild(zoneIndex: number)
 	wild[id] = { part = part, creature = creature, zone = zone.id, index = zoneIndex }
 end
 
+-- The world from the spec (#736): the camp, one gated meadow per zone origin, the sky.
+local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
+rbx.UDim2, rbx.Enum = UDim2, Enum
+World.build(Config, Rules, MapKit, rbx, workspace)
+World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 for index, zone in Config.zones do
-	local origin = Rules.zoneOrigin(index)
-	local pad = Instance.new("Part")
-	pad.Name, pad.Anchored, pad.Size = zone.id, true, Vector3.new(80, 2, 80)
-	pad.Position = Vector3.new(origin[1], 0, origin[3])
-	pad.Parent = workspace
 	for _ = 1, zone.wild do
 		spawnWild(index)
 	end

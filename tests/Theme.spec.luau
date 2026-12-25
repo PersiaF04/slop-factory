@@ -13,10 +13,7 @@ return function(t)
 			local r = tonumber(colour:sub(2, 3), 16) or 0
 			local g = tonumber(colour:sub(4, 5), 16) or 0
 			local b = tonumber(colour:sub(6, 7), 16) or 0
-			t.expect(
-				not (r == g and g == b and colour ~= theme.ink),
-				`{key} {colour} is a grey`
-			)
+			t.expect(not (r == g and g == b and colour ~= theme.ink), `{key} {colour} is a grey`)
 		end
 		t.expect(theme.ink == "#ffffff", "ink is white")
 		t.expect(theme.secondary ~= theme.primary, "secondary is a lifted primary")
