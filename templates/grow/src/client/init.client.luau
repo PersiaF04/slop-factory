@@ -8,17 +8,20 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Grow.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local Goals = require(ReplicatedStorage.Grow.Goals)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Grow.Rules)
+local Slots = require(ReplicatedStorage.Grow.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("GrowRemotes")
 local player = Players.LocalPlayer
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "GrowUI", false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 -- Accessibility settings panel on the shared remotes (#340).
@@ -29,13 +32,17 @@ AccessibilityPanel.mount(remotes, nil, { gui = gui })
 remotes:WaitForChild("StreakSync")
 StreakPanel.mount(remotes, nil, { gui = gui })
 
-local function label(props: { [string]: any }): any
+-- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
+local function label(props: { [string]: any }, slot: Fit.Slot?, i: number?): any
 	local l = Instance.new(props.ClassName or "TextLabel")
 	l.TextScaled, l.Font = true, (Enum.Font :: any)[style.font]
 	for key, value in props do
 		if key ~= "ClassName" then
 			(l :: any)[key] = value
 		end
+	end
+	if slot then
+		Fit.apply(l, slot, i)
 	end
 	l.Parent = props.Parent or gui
 	Instance.new("UICorner").Parent = l
@@ -45,26 +52,26 @@ local function label(props: { [string]: any }): any
 	return l
 end
 
-local function button(props: { [string]: any }, onTap: () -> ()): any
+local function button(props: { [string]: any }, slot: Fit.Slot?, i: number?, onTap: () -> ()): any
 	props.ClassName = "TextButton"
 	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromHex(Config.theme.accent)
-	local b = label(props)
+	local b = label(props, slot, i)
 	local size = Instance.new("UISizeConstraint")
 	size.MinSize, size.Parent = Vector2.new(56, 44), b -- touch target
 	b.Activated:Connect(onTap)
 	return b
 end
 
-local coins = label({ Size = UDim2.fromScale(0.4, 0.06), Position = UDim2.fromScale(0.3, 0.02) })
-local status = label({ Size = UDim2.fromScale(0.5, 0.04), Position = UDim2.fromScale(0.25, 0.09) })
+local coins = label({}, Slots.coins)
+local status = label({}, Slots.status)
 -- Next goal (under 2 minutes) and the longer goal, from the synced garden view.
-local goals = label({ Size = UDim2.fromScale(0.5, 0.08), Position = UDim2.fromScale(0.25, 0.14) })
+local goals = label({}, Slots.goals)
 local minText = Instance.new("UITextSizeConstraint")
 minText.MinTextSize, minText.Parent = 14, goals
 
 -- Bed grid along the bottom; it scrolls once expansions and passes add beds.
 local grid = Instance.new("ScrollingFrame")
-grid.Size, grid.Position = UDim2.fromScale(0.62, 0.3), UDim2.fromScale(0.19, 0.68)
+Fit.apply(grid, Slots.grid)
 grid.AutomaticCanvasSize, grid.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
 grid.BackgroundTransparency, grid.Parent = 0.5, gui
 local layout = Instance.new("UIGridLayout")
@@ -76,36 +83,26 @@ local picked = Config.seeds[1].id
 local shopButtons = {}
 
 for index, seed in Config.seeds do
-	shopButtons[seed.id] = button({
-		Size = UDim2.fromScale(0.17, 0.07),
-		Position = UDim2.fromScale(0.02, 0.2 + (index - 1) * 0.08),
-	}, function()
+	shopButtons[seed.id] = button({}, Slots.seeds, index, function()
 		picked = seed.id
 		remotes.BuySeed:FireServer(seed.id)
 	end)
 end
-local expand = button({
-	Size = UDim2.fromScale(0.17, 0.07),
-	Position = UDim2.fromScale(0.81, 0.2),
-}, function()
+local expand = button({}, Slots.expand, nil, function()
 	remotes.Expand:FireServer()
 end)
 -- Crop index: one line per seed, missing variants as silhouettes, opened from a button.
 local indexPanel = Instance.new("ScrollingFrame")
-indexPanel.Size, indexPanel.Position = UDim2.fromScale(0.5, 0.4), UDim2.fromScale(0.25, 0.24)
+Fit.apply(indexPanel, Slots.index)
 indexPanel.AutomaticCanvasSize, indexPanel.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
 indexPanel.Visible, indexPanel.Parent = false, gui
 local indexList = Instance.new("UIListLayout")
 indexList.Padding, indexList.Parent = UDim.new(0, 4), indexPanel
-local indexButton = button({
-	Size = UDim2.fromScale(0.17, 0.07),
-	Position = UDim2.fromScale(0.02, 0.04),
-}, function()
+local indexButton = button({}, Slots.indexButton, nil, function()
 	indexPanel.Visible = not indexPanel.Visible
 end)
 -- Pity meter under the seed shop: plain harvests build toward a sure mutation.
-local pityLabel =
-	label({ Size = UDim2.fromScale(0.17, 0.05), Position = UDim2.fromScale(0.02, 0.6) })
+local pityLabel = label({}, Slots.pity)
 -- Visits: hop to the next player's garden, or back home.
 local visiting: number? = nil
 local function hosts(): { number }
@@ -115,20 +112,13 @@ local function hosts(): { number }
 	end
 	return ids
 end
-local visitButton = button({
-	Size = UDim2.fromScale(0.17, 0.07),
-	Position = UDim2.fromScale(0.81, 0.04),
-}, function()
+local visitButton = button({}, Slots.visit, nil, function()
 	visiting = Rules.nextHost(hosts(), player.UserId, visiting)
 	if visiting then
 		remotes.Visit:FireServer(visiting)
 	end
 end)
-button({
-	Text = Goals.TEXT.home,
-	Size = UDim2.fromScale(0.17, 0.07),
-	Position = UDim2.fromScale(0.81, 0.12),
-}, function()
+button({ Text = Goals.TEXT.home }, Slots.home, nil, function()
 	visiting = nil
 	remotes.Visit:FireServer(player.UserId)
 end)
@@ -140,7 +130,7 @@ local tradePanel = indexPanel:Clone()
 tradePanel.Parent = gui
 local function tradeRow(text: string, onTap: (() -> ())?)
 	local props = { Text = text, Parent = tradePanel }
-	local row = if onTap then button(props, onTap) else label(props)
+	local row = if onTap then button(props, nil, nil, onTap) else label(props)
 	row.Size = UDim2.new(1, 0, 0, 44)
 end
 local function renderTrade()
@@ -181,11 +171,7 @@ remotes:WaitForChild("TradeSync").OnClientEvent:Connect(function(next)
 	trade = next
 	renderTrade()
 end)
-button({
-	Text = Goals.TEXT.trade,
-	Size = UDim2.fromScale(0.17, 0.07),
-	Position = UDim2.fromScale(0.82, 0.9),
-}, function()
+button({ Text = Goals.TEXT.trade }, Slots.trade, nil, function()
 	local mine = player.Character and player.Character:GetPivot().Position
 	local best, bestDistance = nil, 40
 	for _, other in Players:GetPlayers() do
@@ -204,11 +190,7 @@ for _, product in Config.monetization.products do
 	table.insert(store, product)
 end
 for index, item in store do
-	button({
-		Text = item.name,
-		Size = UDim2.fromScale(0.17, 0.07),
-		Position = UDim2.fromScale(0.81, 0.2 + index * 0.08),
-	}, function()
+	button({ Text = item.name }, Slots.store, index, function()
 		if item.perk then
 			MarketplaceService:PromptGamePassPurchase(player, item.id)
 		else
@@ -264,7 +246,7 @@ local function render()
 	end
 	for bed = 1, view.slots do
 		local text = Rules.label(Config, view.beds[tostring(bed)], now)
-		button({ Text = text, Parent = grid, LayoutOrder = bed }, function()
+		button({ Text = text, Parent = grid, LayoutOrder = bed }, nil, nil, function()
 			if view.beds[tostring(bed)] then
 				remotes.Harvest:FireServer(bed) -- too early: the server answers with a funny fail
 			else
@@ -277,9 +259,7 @@ end
 -- Game feel (#295): the server confirms each action; other players' rare mutations toast.
 local toast = label({
 	Visible = false,
-	Size = UDim2.fromScale(0.5, 0.06),
-	Position = UDim2.fromScale(0.25, 0.6),
-})
+}, Slots.toast)
 remotes:WaitForChild("GrowFeel").OnClientEvent:Connect(function(action: string, n: number, ...)
 	if action == "Plant" then
 		Feedback.play(gui, "Plant", "tap", { target = grid })
