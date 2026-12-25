@@ -71,11 +71,18 @@ local function wearTrail(player: Player, data: any)
 	end
 end
 
+-- Stage counter plus the HUD's two goals (next checkpoint, longer climb) as attributes.
 local function setStage(player: Player, stage: number)
 	local stats = player:FindFirstChild("leaderstats")
 	local value = stats and stats:FindFirstChild("Stage")
 	if value then
 		value.Value = stage
+	end
+	local data = saves.get(player)
+	if data then
+		local goals = Rules.goals(Config, data)
+		player:SetAttribute("NextGoal", goals.next)
+		player:SetAttribute("LongGoal", goals.long or "")
 	end
 end
 
@@ -242,6 +249,7 @@ Players.PlayerAdded:Connect(function(player)
 	local stage = Instance.new("IntValue")
 	stage.Name, stage.Value, stage.Parent = "Stage", data.stage, stats
 	stats.Parent = player
+	setStage(player, data.stage)
 	analytics.joined(player)
 	onboarding.start(player, (data.best or 1) > 1)
 	player.CharacterAdded:Connect(function(character)
