@@ -301,7 +301,7 @@ function Rules.defaults(config: any): { [string]: any }
 	for _, currency in config.currencies do
 		currencies[currency] = 0
 	end
-	return { currencies = currencies, built = {}, pending = 0, rebirths = 0 }
+	return { currencies = currencies, built = {}, pending = 0, rebirths = 0, badges = {} }
 end
 
 return Rules

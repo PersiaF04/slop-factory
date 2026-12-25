@@ -157,7 +157,7 @@ return function(t)
 
 	-- Templates that wire Milestones and the leaderboard panel (#324 adds to WIRED;
 	-- #327 carries the rest).
-	local WIRED = { "simulator" }
+	local WIRED = { "simulator", "tycoon" }
 
 	for _, template in WIRED do
 		t.test(`{template} server starts Milestones and serves its boards`, function()

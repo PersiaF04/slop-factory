@@ -110,4 +110,18 @@ return {
 			{ id = 23, name = "Auto Collect", perk = { autoCollect = true } },
 		},
 	},
+	-- Spec badges award on marked moments (#324); badgeId is a publish-time placeholder.
+	badges = {
+		{
+			id = "firstKiln",
+			name = "Kiln Starter",
+			description = "Reach your first build milestone",
+			badgeId = 24,
+			on = "milestone",
+		},
+	},
+	-- Board ids map to OrderedDataStores; `stat` names a leaderstat or save field.
+	leaderboards = {
+		{ id = "topRebirths", stat = "rebirths" },
+	},
 }
