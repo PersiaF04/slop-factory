@@ -81,8 +81,53 @@ local beltList = list(UDim2.fromScale(0.69, 0.12), UDim2.fromScale(0.3, 0.45))
 local mineList = list(UDim2.fromScale(0.01, 0.12), UDim2.fromScale(0.28, 0.45))
 local grabList = list(UDim2.fromScale(0.36, 0.12), UDim2.fromScale(0.28, 0.3))
 
-remotes.InventorySync.OnClientEvent:Connect(function(items)
-	fill(mineList, View.inventory(collection, items or {}), function(row)
+local items, tradeState = {}, nil
+local tradePanel = make("Frame", {
+	Position = UDim2.fromScale(0.5, 0.45),
+	Size = UDim2.fromScale(0.5, 0.5),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Visible = false,
+}, gui)
+make("UIListLayout", { Padding = UDim.new(0, 4) }, tradePanel)
+local theirsLabel =
+	make("TextLabel", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, tradePanel)
+local offerList = make("ScrollingFrame", {
+	Size = UDim2.fromScale(1, 0.5),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+}, tradePanel)
+make("UIListLayout", { Padding = UDim.new(0, 4) }, offerList)
+local confirm = button("Confirm", tradePanel, function()
+	remotes.TradeConfirm:FireServer()
+end)
+button("Cancel", tradePanel, function()
+	remotes.TradeCancel:FireServer()
+end)
+
+-- Rebuilds the trade panel from the server's state; tapping a character changes the offer.
+local function showTrade()
+	tradePanel.Visible = tradeState ~= nil
+	if not tradeState then
+		return
+	end
+	local panel = View.trade(collection, items, tradeState)
+	theirsLabel.Text = `They offer: {if panel.theirs == "" then "nothing yet" else panel.theirs}`
+	confirm.Text = panel.status
+	fill(offerList, panel.mine, function(row)
+		remotes.TradeOffer:FireServer(View.toggle(tradeState.mine, row.uid))
+	end, function(row)
+		return not row.offered
+	end)
+end
+remotes.TradeSync.OnClientEvent:Connect(function(state)
+	tradeState = state
+	showTrade()
+end)
+
+remotes.InventorySync.OnClientEvent:Connect(function(synced)
+	items = synced or {}
+	showTrade()
+	fill(mineList, View.inventory(collection, items), function(row)
 		remotes.Place:FireServer(row.uid, not row.placed)
 	end, function(row)
 		return not row.placed
@@ -113,7 +158,7 @@ remotes.WorldSync.OnClientEvent:Connect(function(world)
 	grabList.Visible = at ~= nil
 end)
 
--- Thumb-zone actions: lock your base, deliver what you carry, tag the nearest thief.
+-- Thumb-zone actions: lock your base, deliver what you carry, tag a thief, ask to trade.
 local bar = make("Frame", {
 	Size = UDim2.fromScale(0.9, 0.1),
 	Position = UDim2.fromScale(0.5, 0.97),
@@ -131,7 +176,7 @@ end)
 button("Deliver", bar, function()
 	remotes.Deliver:FireServer()
 end)
-button("Tag thief", bar, function()
+local function nearby(range: number): { number }
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local others = {}
 	for _, other in Players:GetPlayers() do
@@ -144,9 +189,18 @@ button("Tag thief", bar, function()
 			)
 		end
 	end
+	return View.inReach(others, range)
+end
+button("Tag thief", bar, function()
 	-- The server tags only a thief carrying one of this player's characters.
-	for _, userId in View.inReach(others, Config.steal.tagRange) do
+	for _, userId in nearby(Config.steal.tagRange) do
 		remotes.Tag:FireServer(userId)
+	end
+end)
+button("Trade", bar, function()
+	local userId = nearby(Config.steal.range)[1] -- the other player must ask back
+	if userId then
+		remotes.TradeAsk:FireServer(userId)
 	end
 end)
 
