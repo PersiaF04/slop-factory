@@ -245,17 +245,22 @@ function Rules.announce(who: string, item: any): string
 end
 
 -- Game feel for a roll (#295): a pull at or under WOW chance (the pity tier and rarer) is the
--- wow, a first find pops as a reward, a dud with the pity meter at NEAR_MISS or fuller is the
--- comedy wobble ("so close"), anything else is a light tap. Never a purchase prompt.
+-- wow, a first find pops as a reward, the dud that brings the pity meter (`dry`, after the roll)
+-- to NEAR_MISS is the comedy wobble ("so close"), anything else is a light tap. Never a purchase
+-- prompt.
 Rules.WOW = 0.05
 Rules.NEAR_MISS = 0.8
+-- The near-miss is the comedy block's funny fail, said on the banner with the pity still to go.
+function Rules.nearMiss(config: any, dry: number): string
+	return `So close! Your wisp sighs and deflates. {config.pity.rarity} or rarer in {config.pity.after - dry}`
+end
 function Rules.rollFeel(config: any, rarity: string, firstFind: boolean, dry: number): string
 	if Rules.chance(config.collection.rarities, rarity) <= Rules.WOW then
 		return "wow"
 	elseif firstFind then
 		return "reward"
-	elseif dry >= config.pity.after * Rules.NEAR_MISS then
-		return "fail"
+	elseif dry == math.ceil(config.pity.after * Rules.NEAR_MISS) then
+		return "fail" -- once per pity window: the dud that brings the meter to NEAR_MISS
 	end
 	return "tap"
 end

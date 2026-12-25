@@ -101,6 +101,16 @@ return {
 	-- Reasons to come back: a daily streak (Cash for streak day k, then the list repeats) and a
 	-- weekend boost (+1 = double Cash, Saturday and Sunday UTC).
 	returns = { daily = { 100, 200, 400, 800, 1500, 2500, 5000 }, weekend = 1 },
+	-- Framework LiveOps (#335) pays the streak on a ClaimStreak tap; LiveConfig events come
+	-- from `lune run tools/liveops`.
+	liveops = {
+		streak = {
+			currency = "Cash",
+			rewards = { 100, 200, 400, 800, 1500, 2500, 5000 },
+			resetHour = 0,
+		},
+		events = {},
+	},
 	monetization = {
 		products = {
 			{ id = 21, name = "Cash Crate", grant = { currency = "Cash", amount = 1000 } },

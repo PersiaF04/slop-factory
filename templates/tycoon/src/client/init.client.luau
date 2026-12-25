@@ -15,6 +15,7 @@ local Cues = require(ReplicatedStorage.Framework.Cues)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
+local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
@@ -37,6 +38,10 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })
+
+-- Daily Cash streak and live events: StreakSync in, ClaimStreak out (#335).
+ReplicatedStorage:WaitForChild("StreakSync")
+StreakPanel.mount(ReplicatedStorage, nil, { gui = gui })
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
