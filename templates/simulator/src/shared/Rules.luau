@@ -148,12 +148,14 @@ function Rules.eggs(config: any): { any }
 	return eggs
 end
 
--- The egg sold in `zoneId`, else the nearest one in a zone before it.
-function Rules.eggFor(config: any, zoneId: string?): any
+-- The egg sold in `zoneId`, else the nearest one in a zone before it; with `open`, only in zones
+-- it says are open (the first zone always is).
+function Rules.eggFor(config: any, zoneId: string?, open: ((zoneId: string) -> boolean)?): any
 	local eggs, found = Rules.eggs(config), nil
-	for _, zone in config.zones do
+	for index, zone in config.zones do
 		for _, egg in eggs do
-			found = if egg.id == zone.id then egg else found
+			local sold = egg.id == zone.id and (index == 1 or not open or open(zone.id))
+			found = if sold then egg else found
 		end
 		if zone.id == zoneId then
 			break
@@ -465,7 +467,7 @@ Rules.GOAL_TEXT = {
 
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:
 -- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
--- hatched (pets held), full, upgrade (level) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
+-- hatched (pets held), full, upgrade (level), egg (the egg in reach, Config.egg by default) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
 function Rules.goals(config: any, seen: any): { any }
 	local text, balance = Rules.GOAL_TEXT, seen.balance
 	local function toward(cost: number): number
@@ -480,7 +482,7 @@ function Rules.goals(config: any, seen: any): { any }
 		},
 	}
 	if not seen.full then
-		local egg = config.egg
+		local egg = seen.egg or config.egg
 		table.insert(queue, {
 			id = `egg:{seen.hatched}`,
 			text = string.format(text.egg, egg.name),
@@ -616,14 +618,14 @@ Rules.migrations = {
 }
 
 -- Game feel for an inventory sync: each pet in `after` but not `before` with its feedback
--- kind, "wow" for the rarest rarity (the slow, loud reveal) and "reward" for the rest.
+-- kind, "wow" for the rarest rarity of its egg (the slow, loud reveal) and "reward" for the rest.
 function Rules.hatchFeel(config: any, before: { [string]: any }, after: { [string]: any }): { any }
-	local rarities = config.collection.rarities
-	local rarest = rarities[#rarities].name
 	local feel = {}
 	for uid, item in after do
 		if not before[uid] then
 			local pet = Rules.pet(config, item.id)
+			local rarities = pet and Rules.eggPool(config, pet.zone or config.zones[1].id).rarities
+			local rarest = rarities and rarities[#rarities].name
 			local kind = if pet and pet.rarity == rarest then "wow" else "reward"
 			table.insert(feel, { uid = uid, name = Rules.petName(config, item.id), kind = kind })
 		end
