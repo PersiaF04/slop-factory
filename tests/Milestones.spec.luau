@@ -11,12 +11,12 @@ local function rig(config)
 		end,
 	}
 	local badges = {
-		award = function(_, p, data, name)
-			data.badges = data.badges or {}
-			if data.badges[name] then
+		award = function(_, _p, pdata, name)
+			pdata.badges = pdata.badges or {}
+			if pdata.badges[name] then
 				return true
 			end
-			data.badges[name] = true
+			pdata.badges[name] = true
 			table.insert(awarded, name)
 			return true
 		end,
