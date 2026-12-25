@@ -122,4 +122,21 @@ function Meta.reward(config: any, match: any): number
 		+ (if match.result == "won" then config.rewards.win else 0)
 end
 
+-- Remote check for SetLoadout: a list of at most `max` id strings.
+function Meta.idList(max: number): (value: any) -> boolean
+	return function(value)
+		if type(value) ~= "table" or #value > max then
+			return false
+		end
+		local count = 0
+		for key, id in value do
+			count += 1
+			if type(key) ~= "number" or type(id) ~= "string" or #id > 32 then
+				return false
+			end
+		end
+		return count == #value
+	end
+end
+
 return Meta

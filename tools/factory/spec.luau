@@ -4,6 +4,7 @@ local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Catalogue = require("../../packages/framework/src/Catalogue")
 local Collectibles = require("../../packages/framework/src/Collectibles")
+local Localization = require("./localization")
 local Schema = require("./schema")
 
 local Spec = {}
@@ -46,6 +47,39 @@ local CHECKS = {
 				errors,
 				"collection.collectibles: needs a free (value 0) character to start"
 			)
+		end
+	end,
+	defense = function(spec: any, errors: { string })
+		for _, field in { "summon", "levels", "rewards" } do
+			if not table.find(spec.currencies, spec[field].currency) then
+				table.insert(errors, `{field}.currency: unknown currency {spec[field].currency}`)
+			end
+		end
+		local ok, err = pcall(Collectibles.new, spec.collection)
+		if not ok then
+			table.insert(errors, `collection: {err}`)
+		end
+		local starter = false
+		for _, unit in spec.collection.collectibles do
+			starter = starter or unit.id == spec.loadout.starter
+			for _, stat in { "cost", "range", "damage", "fireRate" } do
+				if type(unit[stat]) ~= "number" or unit[stat] <= 0 then
+					table.insert(
+						errors,
+						`collection.collectibles: {unit.id}.{stat} must be a positive number`
+					)
+				end
+			end
+		end
+		if not starter then
+			table.insert(errors, `loadout.starter: unknown unit {spec.loadout.starter}`)
+		end
+		local normal = false
+		for _, enemy in spec.enemies do
+			normal = normal or not enemy.boss
+		end
+		if not normal then
+			table.insert(errors, "enemies: needs at least one enemy that is not a boss")
 		end
 	end,
 	obby = function(spec: any, errors: { string })
@@ -151,6 +185,39 @@ local CHECKS = {
 			end
 		end
 	end,
+	raise = function(spec: any, errors: { string })
+		if not table.find(spec.currencies, spec.coins) then
+			table.insert(errors, `coins: unknown currency {spec.coins}`)
+		end
+		for _, list in { "items", "evolutions.branches" } do
+			local seen = {}
+			for index, entry in if list == "items" then spec.items else spec.evolutions.branches do
+				if seen[entry.id] then
+					table.insert(errors, `{list}[{index}].id: duplicate {entry.id}`)
+				end
+				seen[entry.id] = true
+			end
+		end
+		if spec.stages[1].growth ~= 0 then
+			table.insert(errors, "stages[1].growth: the first stage must start at 0")
+		end
+		for index = 2, #spec.stages do
+			if spec.stages[index].growth <= spec.stages[index - 1].growth then
+				table.insert(errors, `stages[{index}].growth: must be above the stage before`)
+			end
+		end
+		if spec.evolutions.growth <= spec.stages[#spec.stages].growth then
+			table.insert(errors, "evolutions.growth: must be above the last stage")
+		end
+		if spec.care.offline.floor >= spec.care.max or spec.growth.threshold > spec.care.max then
+			table.insert(errors, "care: offline.floor and growth.threshold must fit under care.max")
+		end
+		for index, product in spec.monetization.products do
+			if product.grant.action ~= "stageUp" then
+				table.insert(errors, `monetization.products[{index}].grant.action: must be stageUp`)
+			end
+		end
+	end,
 }
 
 function Spec.parse(text: string, template: string): (any, { string })
@@ -162,11 +229,24 @@ function Spec.parse(text: string, template: string): (any, { string })
 	if not schema then
 		return nil, { `template: unknown template {template}` }
 	end
+	-- Every template accepts hand-written translation overrides; Localization checks them.
+	local translations = type(spec) == "table" and spec.translations
+	if translations then
+		spec.translations = nil
+	end
 	local errors = Schema.validate(schema, spec)
 	if #errors > 0 then
 		return nil, errors
 	end
+	spec.translations = translations or nil
 	CHECKS[template](spec, errors)
+	if type(translations) ~= "table" and translations ~= nil then
+		table.insert(errors, "translations: must be a map of source text to locales")
+	else
+		for _, message in select(2, Localization.csv(spec)) do
+			table.insert(errors, message)
+		end
+	end
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then

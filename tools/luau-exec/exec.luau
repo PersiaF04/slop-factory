@@ -21,6 +21,11 @@ export type Options = {
 }
 export type Result = { status: string, message: string, passed: number?, failed: number? }
 
+-- The Luau each task runs: the place's EngineTests runner for one shard, returning its summary.
+function Exec.script(shard: number, shards: number): string
+	return `return require(game:GetService("ServerScriptService"):WaitForChild("EngineTests"))({shard}, {shards})`
+end
+
 function Exec.run(opts: Options): Result
 	local universe, place = opts.universeId, opts.placeId
 	if not universe or universe == "" or not place or place == "" then

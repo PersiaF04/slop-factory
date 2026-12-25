@@ -1,0 +1,18 @@
+{
+  "name": "tame-a-glimmer",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": { "$path": "../../packages/framework/src" },
+      "Tame": {
+        "$className": "Folder",
+        "Rules": { "$path": "../../templates/tame/src/shared/Rules.luau" },
+        "Config": { "$path": "Config.luau" }
+      }
+    },
+    "ServerScriptService": { "Server": { "$path": "../../templates/tame/src/server" } },
+    "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "../../templates/tame/src/client" } } },
+    "LocalizationService": { "Game": { "$path": "Localization.csv" } },
+    "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }
+  }
+}
