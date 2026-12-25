@@ -3,6 +3,7 @@ local Config = require("../templates/tame/src/shared/Config")
 local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Hooks = require("../templates/tame/src/shared/Hooks")
 local LiveEvents = require("../packages/framework/src/LiveEvents")
+local LiveOps = require("../packages/framework/src/LiveOps")
 local Rules = require("../templates/tame/src/shared/Rules")
 
 local DAY, T0 = 86400, 1767225600 -- 2026-01-01 00:00 UTC
@@ -19,6 +20,33 @@ return function(t)
 		t.expect(claim(T0 + 5 * DAY) and data.daily.streak == 1 and data.lures == 5)
 		t.expect(Hooks.dailyText(2, 3) == "Day 3 streak: +2 lures")
 		t.expect(Hooks.dailyText(0, 3) == Hooks.TEXT.tomorrow)
+	end)
+
+	t.test("live ops pays the lure streak from a generated game's liveops block", function()
+		local data, clock = Rules.defaults(), T0 + 3600
+		local live = LiveOps.new({
+			config = Hooks.liveops(Config.liveops),
+			saves = {
+				get = function()
+					return data
+				end,
+			},
+			economy = Hooks.WALLET,
+			multipliers = {},
+			store = {
+				GetAsync = function()
+					return nil
+				end,
+			},
+			clock = function()
+				return clock
+			end,
+		})
+		t.expect(live.view(nil).ready and live.view(nil).reward == 1, "an old save claims day 1")
+		t.expect(live.claim(nil) and data.lures == 1 and data.daily.streak == 1)
+		t.expect(not live.claim(nil) and data.lures == 1, "once a day")
+		clock += 2 * DAY
+		t.expect(live.claim(nil) and data.daily.streak == 1 and data.lures == 2, "a miss resets")
 	end)
 
 	t.test("the Glimmer Surge runs the first 10 minutes of every hour", function()

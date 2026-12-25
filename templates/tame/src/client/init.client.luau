@@ -16,6 +16,7 @@ local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Tame.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
+local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local Trade = require(ReplicatedStorage.Tame.Trade)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
@@ -213,11 +214,10 @@ player:GetAttributeChangedSignal("Lures"):Connect(function()
 	lureButton.Text = `{lure.name} ({player:GetAttribute("Lures") or 0})`
 end)
 
--- Return hooks: the daily lure claim and the hourly Glimmer Surge banner.
-button(gui, Hooks.TEXT.daily, UDim2.fromScale(0.22, 0.07), function()
-	remotes.ClaimDaily:FireServer()
-end).Position =
-	UDim2.fromScale(0.02, 0.04)
+-- Return hooks: the daily lure streak panel (StreakSync in, ClaimStreak out), placed above
+-- the zone buttons, and the hourly Glimmer Surge banner.
+remotes:WaitForChild("StreakSync")
+StreakPanel.mount(remotes, nil, { gui = gui }).open.Position = UDim2.fromScale(0.02, 0.04)
 remotes.WelcomeBack.OnClientEvent:Connect(function(bond: number)
 	status.Text = string.format(Hooks.TEXT.welcome, math.floor(bond))
 end)
