@@ -96,6 +96,7 @@ function Rules.defaults(): { [string]: any }
 		xp = 0,
 		points = 0,
 		spent = { strength = 0, defence = 0, speed = 0, mana = 0 },
+		quests = { active = {}, done = {} }, -- active[id] = progress
 	}
 end
 
