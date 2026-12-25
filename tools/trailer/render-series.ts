@@ -1,6 +1,7 @@
-// npm run render:series -- <clips dir> <out dir> [--only=<id>]: renders every plan in the clips
-// dir's index.json (written by `lune run tools/trailer/series`) to <out dir>/<id>.mp4, the names
-// the export manifests and `post` expect. A clip whose video is not older than its plan is skipped.
+// npm run render:series -- <clips dir> <out dir> [--only=<id>] [--force]: renders every plan in
+// the clips dir's index.json (written by `lune run tools/trailer/series`) to <out dir>/<id>.mp4,
+// the names the export manifests and `post` expect. A clip whose video is not older than its plan
+// is skipped; --force re-renders anyway.
 // RENDER_SERIES_CMD (a JSON array) replaces the default ["npx", "remotion"], for tests.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, statSync } from "node:fs";
@@ -18,9 +19,10 @@ export function upToDate(plan: string, video: string): boolean {
 
 function main(argv: string[]): number {
   const only = argv.find((a) => a.startsWith("--only="))?.slice("--only=".length);
+  const force = argv.includes("--force");
   const [clips, out] = argv.filter((a) => !a.startsWith("--"));
   if (!clips || !out) {
-    console.log("usage: npm run render:series -- <clips dir> <out dir> [--only=<id>]");
+    console.log("usage: npm run render:series -- <clips dir> <out dir> [--only=<id>] [--force]");
     return 2;
   }
   // npm runs scripts in tools/trailer: resolve the folders from where the user ran it.
@@ -41,7 +43,7 @@ function main(argv: string[]): number {
   for (const { id } of todo) {
     const plan = resolve(clipsDir, `${id}.json`);
     const video = resolve(outDir, `${id}.mp4`);
-    if (upToDate(plan, video)) {
+    if (!force && upToDate(plan, video)) {
       console.log(`skip ${id}: up to date`);
       continue;
     }
