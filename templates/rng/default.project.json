@@ -8,6 +8,15 @@
     "ReplicatedStorage": {
       "Framework": { "$path": "../../packages/framework/src" },
       "Rng": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "RngServer": { "$path": "src/server" }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" }
+      }
     }
   }
 }
