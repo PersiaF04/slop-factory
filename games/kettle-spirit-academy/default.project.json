@@ -7,6 +7,7 @@
       "Framework": { "$path": "../../packages/framework/src" },
       "Fighter": {
         "$className": "Folder",
+        "Duel": { "$path": "../../templates/fighter/src/shared/Duel.luau" },
         "Raid": { "$path": "../../templates/fighter/src/shared/Raid.luau" },
         "Rules": { "$path": "../../templates/fighter/src/shared/Rules.luau" },
         "Config": { "$path": "Config.luau" }

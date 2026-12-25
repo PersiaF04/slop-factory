@@ -4,6 +4,7 @@ return {
 	attack = { cooldown = 0.5 },
 	coins = "Coins",
 	currencies = { "Coins" },
+	duel = { dailyWins = 5, health = 180, inviteSeconds = 30, reward = 45 },
 	gear = {
 		{ cost = 60, gain = 0.5, id = "copper_ladle", name = "Copper Ladle" },
 		{ cost = 180, gain = 0.5, id = "steam_goggles", name = "Steam Goggles" },
@@ -11,6 +12,14 @@ return {
 		{ cost = 1100, gain = 1, id = "cast_iron_lid", name = "Cast-Iron Lid" },
 		{ cost = 2800, gain = 2, id = "boiler_gauntlets", name = "Boiler Gauntlets" },
 		{ cost = 7000, gain = 3, id = "zenith_kettle", name = "Zenith Kettle" },
+	},
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Coins",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
 	},
 	monetization = {
 		passes = {
@@ -40,6 +49,10 @@ return {
 		{ id = "B", name = "Storm", total = 2500 },
 		{ id = "A", name = "Tempest", total = 9000 },
 		{ id = "S", name = "Zenith", total = 35000 },
+	},
+	returns = {
+		daily = { 25, 35, 50, 70, 90, 120, 350 },
+		offline = { maxHours = 12, perHour = 30 },
 	},
 	saveVersion = 1,
 	slug = "kettle-spirit-academy",
