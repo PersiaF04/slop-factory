@@ -1,6 +1,6 @@
 --!strict
 -- Pure tame rules: which creatures spawn in a zone, the taming meter, tame attempts and the
--- roster. data.roster[uid] = { id, bond } for every tamed creature.
+-- roster, bond and zones. data.roster[uid] = { id, bond, following? } per tamed creature.
 -- Shared by server and client (the client only uses them for display).
 
 local Rules = {}
@@ -99,6 +99,57 @@ function Rules.tame(
 	local uid = `c{data.nextUid}`
 	data.roster[uid] = { id = creature.id, bond = 0 }
 	return uid, "tamed"
+end
+
+-- Followers (at most roster.follow) walk with the player and grow their bond.
+function Rules.setFollowing(config: any, data: any, uid: string, following: boolean): boolean
+	local creature = data.roster[uid]
+	if not creature or creature.following == following then
+		return false
+	end
+	if following and #Rules.followers(data) >= config.roster.follow then
+		return false
+	end
+	creature.following = following or nil
+	return true
+end
+
+-- Following uids, sorted so the order is stable.
+function Rules.followers(data: any): { string }
+	local uids = {}
+	for uid, creature in data.roster do
+		if creature.following then
+			table.insert(uids, uid)
+		end
+	end
+	table.sort(uids)
+	return uids
+end
+
+-- `seconds` of following: every follower gains bond.
+function Rules.bondTick(config: any, data: any, seconds: number)
+	for _, uid in Rules.followers(data) do
+		data.roster[uid].bond += config.bond.perSecond * seconds
+	end
+end
+
+-- A creature's level from its bond: 1, then one more per bond.perLevel, up to maxLevel.
+function Rules.level(config: any, bond: number): number
+	return math.min(config.bond.maxLevel, 1 + math.floor(bond / config.bond.perLevel))
+end
+
+-- Zones open once the roster's total bond reaches the zone's `bond`.
+function Rules.canEnter(config: any, data: any, zoneId: string): boolean
+	local total = 0
+	for _, creature in data.roster do
+		total += creature.bond
+	end
+	for _, zone in config.zones do
+		if zone.id == zoneId then
+			return total >= zone.bond
+		end
+	end
+	return false
 end
 
 -- The Taming Lure product's action.

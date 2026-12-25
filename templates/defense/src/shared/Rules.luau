@@ -97,6 +97,15 @@ function Rules.target(enemies: { any }, x: number, z: number, range: number, mod
 	return best
 end
 
+-- The ids of a list of spec entries, for remote argument checks (Validate.oneOf).
+function Rules.ids(list: { any }): { string }
+	local ids = {}
+	for _, entry in list do
+		table.insert(ids, entry.id)
+	end
+	return ids
+end
+
 Rules.MODES = { "first", "strongest", "closest" }
 
 -- A fresh match: each player's in-match cash, shared lives, no towers yet.

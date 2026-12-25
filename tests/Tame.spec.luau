@@ -77,4 +77,23 @@ return function(t)
 		t.expect(slots == 6 and bonus == 0)
 		t.expect(Rules.tame(Config, data, newt, 1, 0, { slots = slots, bonus = 0 }) == "c7")
 	end)
+
+	t.test("followers are capped and grow bond, levels and zone access", function()
+		local data = Rules.defaults()
+		for i = 1, 4 do
+			data.roster[`c{i}`] = { id = "puddle_newt", bond = 0 }
+		end
+		t.expect(Rules.canEnter(Config, data, "pond") and not Rules.canEnter(Config, data, "ridge"))
+		for i = 1, 3 do
+			t.expect(Rules.setFollowing(Config, data, `c{i}`, true))
+		end
+		t.expect(not Rules.setFollowing(Config, data, "c4", true), "only three follow")
+		t.expect(not Rules.setFollowing(Config, data, "c9", true), "unknown uid")
+		t.expect(Rules.setFollowing(Config, data, "c3", false) and #Rules.followers(data) == 2)
+		Rules.bondTick(Config, data, 50)
+		t.expect(data.roster.c1.bond == 50 and data.roster.c3.bond == 0)
+		t.expect(Rules.level(Config, 0) == 1 and Rules.level(Config, 50) == 2)
+		t.expect(Rules.level(Config, 1e6) == Config.bond.maxLevel)
+		t.expect(Rules.canEnter(Config, data, "ridge") and not Rules.canEnter(Config, data, "moon"))
+	end)
 end
