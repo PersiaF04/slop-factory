@@ -36,6 +36,7 @@ local SPECS = {
 	OddsGate = require("./OddsGate.spec"),
 	Tame = require("./Tame.spec"),
 	Raise = require("./Raise.spec"),
+	Text = require("./Text.spec"),
 	Defense = require("./Defense.spec"),
 	DefenseSim = require("./DefenseSim.spec"),
 	DefenseMeta = require("./DefenseMeta.spec"),
@@ -48,6 +49,7 @@ local SPECS = {
 	AssetsCommand = require("./AssetsCommand.spec"),
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
 	AnalyticsQuery = require("./AnalyticsQuery.spec"),
+	AnalyticsJob = require("./AnalyticsJob.spec"),
 }
 
 local passed, failed = 0, 0

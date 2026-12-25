@@ -39,6 +39,10 @@ containers:
     name: Winners dashboard
     tech: Lune -> static HTML
     path: tools/dashboard
+  - id: killkeep
+    name: Kill/keep job
+    tech: Lune, nightly
+    path: tools/analytics
   - id: tests
     name: Test suite
     tech: Lune
@@ -54,6 +58,7 @@ relations:
   - [github, roblox, runs engine tests via Luau Execution]
   - [player, roblox, plays]
   - [dashboard, roblox, reads analytics exports]
+  - [killkeep, roblox, queries D1/D7 and ARPDAU]
   - [factory, elevenlabs, generates SFX]
   - [factory, roblox, uploads assets]
-  - [framework, roblox, sends analytics, saves (ProfileStore) and purchases]
+  - [framework, roblox, sends analytics, saves (ProfileStore), purchases and text filtering]

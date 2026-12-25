@@ -9,6 +9,11 @@
     "ServerScriptService": {
       "RaiseServer": { "$path": "src/server" }
     },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "RaiseClient": { "$path": "src/client" }
+      }
+    },
     "ServerStorage": {
       "Vendor": {
         "$className": "Folder",
