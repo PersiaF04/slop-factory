@@ -1,101 +1,159 @@
 # Architecture model. Source of truth for the C4 views and the overview drawing.
-# Every container with a `path` must exist in the repo (checked by tests).
+# Every node is a box in overview.excalidraw (same id) and every relation an arrow (id `from-to`),
+# checked by tests/Architecture.spec.luau. Every container's `path` must exist in the repo.
+# The drawing reads top to bottom in these layers: idea in, original game out, promoted, measured, learned from.
 system: slop-factory
+layers:
+  - Inputs
+  - Factory CLI
+  - Game building blocks
+  - Quality gate
+  - Ship
+  - Promote
+  - Learn
 people:
   - id: owner
     name: Owner
-    description: Writes game specs, owns the Roblox account and Group
+    description: Writes or edits specs and approves every spend and publish (drafts, releases, posts)
   - id: player
     name: Player
-    description: Plays published games on Roblox (R15)
+    layer: Ship
+    description: Plays published games on Roblox on phones, tablets, PCs and consoles (R15)
 external:
-  - id: roblox
-    name: Roblox Open Cloud
-    description: Places, assets and the live game servers
-  - id: elevenlabs
-    name: ElevenLabs
-    description: Sound effects generated from text prompts
-  - id: youtube
-    name: YouTube
-    description: Shorts uploads through the Data API (private until the owner approves)
-  - id: claude
-    name: Claude API
-    description: The laugh test's judge, scoring promo clips for funny and kid-safe
   - id: github
     name: GitHub Actions
-    description: CI checks, place builds and publishing
+    layer: Quality gate
+    description: Runs every check on each change, builds places and publishes them
+  - id: roblox
+    name: Roblox Open Cloud
+    layer: Ship
+    description: Places, assets, live game servers, DataStores and the Analytics Query API
+  - id: ai
+    name: AI services
+    layer: Promote
+    description: ElevenLabs voice-over and sound effects; the Claude API as the laugh test's judge (funny and kid-safe)
+  - id: youtube
+    name: YouTube
+    layer: Promote
+    description: Shorts uploads through the Data API, private until the owner approves
 containers:
+  - id: market
+    name: Market brief and research
+    tech: YAML + Markdown
+    path: docs/market
+    layer: Inputs
+    description: Genre heat and rising mechanics (docs/market), research reports (docs/research), open-source survey (docs/inspiration.md)
   - id: specs
     name: Game specs
     tech: YAML
     path: games
+    layer: Inputs
+  - id: ideas
+    name: Idea ranking
+    tech: Lune
+    path: tools/factory/ideas
+    layer: Factory CLI
+    description: Ranks templates by market heat, trend hooks and keep/kill verdicts; drafts specs into games/_drafts
   - id: factory
     name: Factory CLI
     tech: Lune
     path: tools/factory
-  - id: templates
-    name: Genre templates
-    tech: Luau + Rojo
-    path: templates
+    layer: Factory CLI
+    description: init, validate, approve (schema, distinctness, IP guard, content lint), new (Config, Localization, Rojo project), art, retro
   - id: framework
     name: Framework
     tech: Luau
     path: packages/framework
-  - id: dashboard
-    name: Winners dashboard
-    tech: Lune -> static HTML
-    path: tools/dashboard
-  - id: killkeep
-    name: Kill/keep job
-    tech: Lune, nightly
-    path: tools/analytics
-  - id: liveops
-    name: Live-ops tool
-    tech: Lune
-    path: tools/liveops
-  - id: trailer
-    name: Trailer kit
-    tech: Lune + Remotion
-    path: tools/trailer
-  - id: backup
-    name: Save backups
-    tech: Lune, nightly
-    path: tools/backup
+    layer: Game building blocks
+    description: Economy, saves, purchases, live ops, leaderboards, badges, accessibility, engagement UI kit, sound kit, style packs
+  - id: templates
+    name: Genre templates
+    tech: Luau + Rojo
+    path: templates
+    layer: Game building blocks
   - id: sim
     name: Economy sim
     tech: Lune
     path: tools/sim
+    layer: Quality gate
+  - id: scorecard
+    name: Template scorecard
+    tech: Lune
+    path: tools/scorecard
+    layer: Quality gate
+    description: Scores every template against the #295 strength bar and its genre benchmark (docs/benchmarks)
   - id: tests
     name: Test suite
     tech: Lune
     path: tests
+    layer: Quality gate
+    description: Lint, types, specs, device rules, receipts and the new-player bot playtests
+  - id: publish
+    name: Publisher
+    tech: Lune
+    path: tools/publish
+    layer: Ship
+    description: Rojo build, Open Cloud publish with a dry run, badge creation, the maturity answers for the owner to confirm
+  - id: liveops
+    name: Live-ops tool
+    tech: Lune
+    path: tools/liveops
+    layer: Ship
+    description: Writes live config (prices, odds, events); nightly save backups run beside it (tools/backup)
+  - id: capture
+    name: Capture
+    tech: Studio + Lune
+    path: tools/trailer/footage
+    layer: Promote
+    description: Gameplay recorded in Studio with a moment timeline (docs/capture.md)
+  - id: trailer
+    name: Trailer kit
+    tech: Lune + Remotion
+    path: tools/trailer
+    layer: Promote
+    description: Trailers, clip series, thumbnails, voice-over and SFX
+  - id: export
+    name: Promo export
+    tech: Lune
+    path: tools/trailer/export
+    layer: Promote
+    description: Laugh test cut, per-platform manifests, posting calendar
+  - id: analytics
+    name: Analytics and dashboard
+    tech: Lune, nightly
+    path: tools/analytics
+    layer: Learn
+    description: D1/D7, ARPDAU, DAU and script errors with keep/watch/kill; renders the winners dashboard (tools/dashboard)
+  - id: retros
+    name: Retros
+    tech: YAML
+    path: docs/retros
+    layer: Learn
+    description: A results record per game after 7 days live, each naming at least one factory change
 relations:
-  - [owner, specs, writes]
-  - [factory, specs, reads]
-  - [factory, templates, instantiates]
+  - [owner, specs, writes or edits]
+  - [market, ideas, guides the ranking]
+  - [specs, factory, feed]
+  - [ideas, factory, drafts wait for the owner]
+  - [owner, factory, approves a draft]
+  - [factory, templates, builds a game from]
   - [templates, framework, builds on]
-  - [tests, framework, verifies]
-  - [tests, templates, checks device rules]
-  - [tests, templates, playtests a new-player bot through the real rules]
-  - [tests, sim, gates golden games' economy curves]
-  - [sim, templates, runs each template's economy rules for 7 virtual days]
-  - [github, framework, builds and checks]
-  - [github, roblox, publishes places and creates badges via Open Cloud]
-  - [github, roblox, runs engine tests via Luau Execution]
+  - [templates, github, every change goes to]
+  - [github, tests, runs]
+  - [tests, scorecard, feeds results]
+  - [sim, scorecard, feeds curves]
+  - [github, publish, ships green builds to]
+  - [owner, publish, confirms the release]
+  - [publish, roblox, uploads]
+  - [liveops, roblox, changes prices and events live]
   - [player, roblox, plays]
-  - [dashboard, roblox, reads analytics exports]
-  - [killkeep, roblox, queries D1/D7, ARPDAU, DAU and script errors]
-  - [dashboard, killkeep, renders its nightly export and verdicts]
-  - [dashboard, specs, reads market traces]
-  - [factory, killkeep, reads verdicts to rank idea drafts]
-  - [liveops, roblox, writes live config (prices, odds, events)]
-  - [backup, roblox, snapshots save DataStores]
-  - [factory, elevenlabs, generates SFX]
-  - [factory, roblox, uploads assets]
-  - [framework, roblox, sends analytics, saves (ProfileStore), purchases, text filtering, badges and leaderboards; polls live config]
-  - [trailer, specs, reads]
-  - [factory, trailer, plans the posting calendar]
-  - [trailer, youtube, posts Shorts]
-  - [trailer, claude, laugh-tests clips]
-  - [trailer, elevenlabs, generates voice-over and SFX]
-  - [trailer, roblox, uploads thumbnails]
+  - [publish, capture, the built game is filmed]
+  - [roblox, analytics, "reports players, Robux and errors"]
+  - [capture, trailer, feeds moments]
+  - [trailer, export, sends clips]
+  - [trailer, ai, "gets voice, SFX and a laugh score"]
+  - [export, youtube, posts on schedule]
+  - [owner, youtube, approves each post]
+  - [analytics, retros, feeds the numbers]
+  - [analytics, ideas, ranks the next ideas]
+  - [retros, market, "improves the brief, benchmarks and templates"]
