@@ -6,6 +6,8 @@
 -- so reduced-motion players get instant feedback.
 
 local Accessibility = require("./Accessibility")
+local Spring = require("./Spring")
+local Style = require("./Style")
 
 local RewardFx = {}
 
@@ -58,6 +60,29 @@ end
 function RewardFx.counterValue(from: number, to: number, t: number): number
 	local eased = 1 - (1 - math.clamp(t, 0, 1)) ^ 3
 	return math.round(from + (to - from) * eased)
+end
+
+-- A rolling counter on a `bar` spring (#580): each step retargets the same spring at the
+-- latest total, so a burst of coins speeds one count up instead of queueing tweens, and it
+-- never steps backwards on a rising total. Reduced motion shows the total at once.
+export type Counter = { spring: Spring.Spring }
+
+function RewardFx.counter(value: number): Counter
+	return { spring = Spring.new(value, Style.MOTION.bar.damping, Style.MOTION.bar.frequency) }
+end
+
+function RewardFx.counterStep(
+	counter: Counter,
+	total: number,
+	dt: number,
+	settings: Accessibility.Settings?
+): number
+	local spring = counter.spring
+	Spring.step(spring, total, dt)
+	if (settings and settings.reducedMotion) or math.abs(spring.position - total) < 0.5 then
+		spring.position, spring.velocity = total, 0
+	end
+	return math.round(spring.position)
 end
 
 -- At most MAX_VISIBLE items show at once; the rest stay queued for later slots.

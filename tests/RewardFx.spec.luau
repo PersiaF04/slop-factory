@@ -1,3 +1,6 @@
+local Accessibility = require("../packages/framework/src/Accessibility")
+local Style = require("../packages/framework/src/Style")
+local Spring = require("../packages/framework/src/Spring")
 local RewardFx = require("../packages/framework/src/RewardFx")
 
 local RARITIES = {
@@ -76,5 +79,40 @@ return function(t)
 			RewardFx.toastText("Alex", "Toastronaut", "Legendary")
 				== "Alex pulled Legendary Toastronaut!"
 		)
+	end)
+
+	t.test("motion presets exist and the bar spring never overshoots", function()
+		for _, name in { "pop", "panel", "bar", "toast" } do
+			local m = Style.MOTION[name]
+			t.expect(m and m.damping > 0 and m.frequency > 0, name)
+		end
+		local bar = Style.MOTION.bar
+		local s = Spring.new(0, bar.damping, bar.frequency)
+		local last = 0
+		for _ = 1, 200 do
+			Spring.step(s, 1, 1 / 60)
+			t.expect(s.position <= 1 and s.position >= last, `bar at {s.position}`)
+			last = s.position
+		end
+	end)
+
+	t.test("a burst of retargets counts up to the last total, never backwards", function()
+		local counter = RewardFx.counter(0)
+		local shown, totals = {}, { 10, 25, 40 }
+		for frame = 1, 120 do
+			-- three coin pickups land within the first 0.2 s
+			local total = totals[math.min(3, math.ceil(frame / 4))]
+			table.insert(shown, RewardFx.counterStep(counter, total, 1 / 60))
+		end
+		for i = 2, #shown do
+			t.expect(shown[i] >= shown[i - 1], `stepped back at frame {i}`)
+		end
+		t.expect(shown[1] < 10 and shown[#shown] == 40, `ends on {shown[#shown]}`)
+	end)
+
+	t.test("reduced motion shows the total at once", function()
+		local settings = Accessibility.defaults()
+		settings.reducedMotion = true
+		t.expect(RewardFx.counterStep(RewardFx.counter(0), 500, 1 / 60, settings) == 500)
 	end)
 end
