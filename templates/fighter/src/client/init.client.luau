@@ -26,11 +26,27 @@ local Rules = require(ReplicatedStorage.Fighter.Rules)
 local Style = require(Framework.Style)
 local StreakPanel = require(Framework.StreakPanel)
 local StyleFx = require(Framework.StyleFx)
+local Theme = require(Framework.Theme)
 local Topbar = require(Framework.Topbar)
+local Ui = require(Framework.Ui)
 local remotes = ReplicatedStorage:WaitForChild("FighterRemotes")
 local player = Players.LocalPlayer
 local style = Style.forAudience(Config.style, Config.audience)
-local font = (Enum.Font :: any)[style.font]
+-- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+local env = {
+	rbx = {
+		Instance = Instance,
+		UDim2 = UDim2,
+		UDim = UDim,
+		Color3 = Color3,
+		Enum = Enum,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	},
+	theme = Theme.fromSpec(Config.theme, style),
+	tweens = game:GetService("TweenService"),
+}
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "FighterUI", false
@@ -47,17 +63,16 @@ end)
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
-	l.TextScaled, l.Font = true, font
+	l.TextScaled = true
 	for key, value in props do
 		if key ~= "ClassName" then
 			(l :: any)[key] = value
 		end
 	end
 	l.Parent = props.Parent or gui
-	Instance.new("UICorner").Parent = l
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
-		style.outline, Enum.ApplyStrokeMode.Border, l
+	if l:IsA("TextLabel") or l:IsA("TextButton") then
+		Ui.ink(env, l, "body")
+	end
 	local text = Instance.new("UITextSizeConstraint")
 	text.MinTextSize, text.Parent = Layout.MIN_TEXT, l
 	return l
@@ -70,12 +85,16 @@ local function action(
 	gamepad: any,
 	onTap: () -> ()
 )
-	props.ClassName = "TextButton"
-	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromHex(Config.theme.accent)
-	local b = label(props)
+	local wrap, b = Ui.button(env, { text = props.Text or "", onTap = onTap })
+	for key, value in props do
+		if key ~= "Text" and key ~= "ClassName" and key ~= "Parent" then
+			(wrap :: any)[key] = value -- position and size land on the shadow wrap
+		end
+	end
+	b.TextScaled = true
+	wrap.Parent = props.Parent or gui
 	local size = Instance.new("UISizeConstraint")
-	size.MinSize, size.Parent = Vector2.new(56, 44), b -- touch target (Layout.MIN_TOUCH)
-	b.Activated:Connect(onTap)
+	size.MinSize, size.Parent = Vector2.new(56, 44), wrap -- touch target (Layout.MIN_TOUCH)
 	Actions.bind(
 		ContextActionService,
 		name,
