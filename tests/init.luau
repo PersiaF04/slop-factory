@@ -92,6 +92,7 @@ local SPECS = {
 	FighterSchema = require("./FighterSchema.spec"),
 	Style = require("./Style.spec"),
 	RngStyle = require("./RngStyle.spec"),
+	StyleGate = require("./StyleGate.spec"),
 	Device = require("./Device.spec"),
 	Actions = require("./Actions.spec"),
 	Onboarding = require("./Onboarding.spec"),
