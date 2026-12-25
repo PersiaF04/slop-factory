@@ -82,15 +82,12 @@ function LiveEvents.weekends(from: number, weeks: number, boost: number): { Even
 	local events = {}
 	for w = 0, weeks - 1 do
 		local start = (saturday + 7 * w) * DAY
-		table.insert(
-			events,
-			{
-				id = `weekend-{start // DAY}`,
-				startsAt = start,
-				endsAt = start + 2 * DAY,
-				boost = boost,
-			}
-		)
+		table.insert(events, {
+			id = `weekend-{start // DAY}`,
+			startsAt = start,
+			endsAt = start + 2 * DAY,
+			boost = boost,
+		})
 	end
 	return events
 end
