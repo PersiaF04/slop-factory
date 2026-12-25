@@ -82,6 +82,7 @@ return {
 	},
 	slots = 6,
 	slug = "moonpetal-patch",
+	social = { visits = "everyone" },
 	template = "grow",
 	theme = { accent = "#63e6be", primary = "#5f3dc4" },
 	uniqueMechanic = "Grow moonpetal seeds on real time while weather events roll rare mutations",
