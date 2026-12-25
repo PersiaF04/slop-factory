@@ -40,6 +40,7 @@ local saves = Saves.new({
 			defaults.settings = Accessibility.defaults()
 			return defaults
 		end)(),
+		migrations = Rules.migrations,
 	}),
 })
 
