@@ -190,6 +190,20 @@ Rules.migrations = {
 }
 
 -- Defaults for a new save.
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield.
+function Rules.actions(_config: any): { [string]: (any, any, any) -> boolean }
+	local Dungeon = require("./Dungeon")
+	return {
+		revive = function(_, data)
+			return Dungeon.grantRevive(data)
+		end,
+		key = function(_, data)
+			return Dungeon.grantKey(data)
+		end,
+	}
+end
+
 function Rules.defaults(): { [string]: any }
 	return {
 		class = "", -- picked once
