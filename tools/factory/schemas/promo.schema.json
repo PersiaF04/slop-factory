@@ -17,7 +17,7 @@
         "properties": {
           "kind": {
             "enum": ["rare-pull", "hatch", "evolution", "boss-kill", "wave-clear", "milestone",
-              "rebirth", "finish", "steal", "harvest", "tame", "transform"]
+              "rebirth", "finish", "steal", "harvest", "tame", "transform", "fail", "ragdoll"]
           },
           "text": { "type": "string", "minLength": 8 }
         }

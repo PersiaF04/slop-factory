@@ -23,6 +23,8 @@ Moments.KINDS = {
 	"harvest",
 	"tame",
 	"transform", -- an avatar transformation bursts into its form (#208 part 8)
+	"fail", -- a funny fail other players see (growth research rec 16: fails make clips spread)
+	"ragdoll", -- a ragdoll tumble, the slapstick clip format
 }
 
 function Moments.new(clock: (() -> number)?)
