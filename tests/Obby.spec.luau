@@ -1,4 +1,6 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
+local DailyStreak = require("../packages/framework/src/DailyStreak")
+local Economy = require("../packages/framework/src/Economy")
 local Config = require("../templates/obby/src/shared/Config")
 local Rules = require("../templates/obby/src/shared/Rules")
 
@@ -55,5 +57,55 @@ return function(t)
 
 	t.test("difficulty bands ramp from easy to extreme", function()
 		t.expect(Rules.band(1, 12) == 1 and Rules.band(6, 12) == 2 and Rules.band(12, 12) == 4)
+	end)
+
+	t.test("trails unlock from the best checkpoint and gate equipping", function()
+		t.expect(Rules.trailAt(Config, 3).id == "ember" and Rules.trailAt(Config, 4) == nil)
+		local data = Rules.defaults()
+		t.expect(not Rules.equip(Config, data, "ember") and data.trail == "", "locked")
+		data.best = 3
+		t.expect(Rules.equip(Config, data, "ember") and data.trail == "ember")
+		t.expect(not Rules.equip(Config, data, "moth") and not Rules.equip(Config, data, "nope"))
+	end)
+
+	t.test("goals: always a next checkpoint and a longer climb", function()
+		local data = Rules.defaults()
+		local goals = Rules.goals(Config, data)
+		t.expect(goals.next == "Reach checkpoint 2", goals.next)
+		t.expect(goals.long == "Unlock Ember Trail at checkpoint 3", goals.long)
+		data.stage, data.best = 12, 12
+		goals = Rules.goals(Config, data)
+		t.expect(
+			goals.next == "Reach the finish"
+				and goals.long == "Unlock Top Lantern Trail at checkpoint 13"
+		)
+		data.stage, data.best = 13, 13
+		goals = Rules.goals(Config, data)
+		t.expect(goals.next == "Finished! Show off a trail" and goals.long == nil)
+	end)
+
+	t.test("first trail lands within a few stages of the start", function()
+		t.expect(
+			Config.trails[1].stage <= 4
+				and Config.trails[#Config.trails].stage == #Config.stages + 1
+		)
+	end)
+
+	t.test("daily streak pays free skip tokens, spent one stage at a time", function()
+		local economy, data, DAY = Economy.new({ "skips" }), Rules.defaults(), 86400
+		local daily = Rules.daily(Config)
+		t.expect(not Rules.useToken(economy, "p", data, 12), "no token yet")
+		for day = 0, 6 do
+			t.expect(DailyStreak.claim(daily, economy, "p", data, 20000 * DAY + day * DAY))
+		end
+		t.expect(data.currencies.skips == 8 and data.daily.streak == 7, "day 7 pays double")
+		t.expect(not DailyStreak.claim(daily, economy, "p", data, 20006 * DAY + 60), "once a day")
+		t.expect(Rules.useToken(economy, "p", data, 12) and data.stage == 2)
+		t.expect(data.currencies.skips == 7, "one token per skip")
+		data.stage = 13
+		t.expect(
+			not Rules.useToken(economy, "p", data, 12) and data.currencies.skips == 7,
+			"kept at the finish"
+		)
 	end)
 end

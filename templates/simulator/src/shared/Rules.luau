@@ -136,6 +136,26 @@ function Rules.abbreviate(n: number): string
 	return tostring(math.floor(n))
 end
 
+-- Leaderboard rows for the HUD: the top `entries` ({ rank, name, score }), then the viewer's
+-- own row with how many more rebirths pass the next rank above them, a "just one more" goal.
+function Rules.boardRows(entries: { any }, userId: number, score: number): { string }
+	local rows, listed, above = {}, false, nil
+	for _, entry in entries do
+		listed = listed or entry.userId == userId
+		above = if entry.score > score then entry else above
+		table.insert(rows, `#{entry.rank} {entry.name} {Rules.abbreviate(entry.score)}`)
+	end
+	local you = `You {Rules.abbreviate(score)}`
+	if listed then
+		return rows
+	elseif above then
+		table.insert(rows, `{you}  +{above.score - score + 1} to #{above.rank}`)
+	else
+		table.insert(rows, `{you}  #1`)
+	end
+	return rows
+end
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}

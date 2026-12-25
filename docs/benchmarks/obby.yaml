@@ -7,7 +7,7 @@ mechanics:
   - { id: skip-stage, uses: [Rules.skip] }
   - { id: varied-stage-modules, uses: [Rules.MODULES] }
   - { id: movement-tuning, uses: [Movement] }
-  - { id: hazards, gap: 8 }
+  - { id: hazards, uses: [Rules.died, kill = true, spin = true] }
   - { id: speedrun-timer, gap: 8 }
-  - { id: stage-leaderboard, gap: 8 }
-  - { id: cosmetic-trails, gap: 8 }
+  - { id: stage-leaderboard, uses: [GetOrderedDataStore, Rules.reach] }
+  - { id: cosmetic-trails, uses: [Rules.trailAt, Rules.equip, wearTrail] }

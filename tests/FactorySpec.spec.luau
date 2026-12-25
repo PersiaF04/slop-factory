@@ -142,6 +142,10 @@ return function(t)
 		for _, case in
 			{
 				{ "spinner]", "pit]", "stages[12]: must be one of" },
+				{ "stage: 3,", "stage: 5,", "trails[1].stage: must be at most 4" },
+				{ "stage: 9,", "stage: 6,", "trails[3].stage: must climb" },
+				{ "id: moth", "id: ember", "trails[2].id: duplicate ember" },
+				{ "daily: %[1,", "daily: [9,", "returns.daily[1]: must be <= 5" },
 				{
 					"walkSpeed: 24",
 					"walkSpeed: 500",
