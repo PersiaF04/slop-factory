@@ -17,3 +17,7 @@ Hosted Actions minutes for this private repo are billed, and the account hit its
 ## Nightly keep / watch / kill rule (2026-12-25)
 
 Large Roblox games median D1 10.3% and D7 1.6%. A game is **keep** at D1 ≥ 13% and D7 ≥ 3%, **kill** below D1 7% or D7 1%, and **watch** otherwise or while its cohort is under 500 players. The numbers live in `tools/analytics/thresholds.json` so they can be tuned without code changes (#94).
+
+## Engine tests use their own Open Cloud key (2026-12-25)
+
+Lune specs can't reach real engine services, so CI also runs Jest Roblox suites inside a private test place through Open Cloud Luau Execution (`tools/luau-exec`, the `engine-tests` job). That job uses a separate `ROBLOX_TEST_KEY`, scoped only to the test universe (place version write and Luau Execution task write). `ROBLOX_OPEN_CLOUD_KEY` stays the only key that can publish games. A leaked or misused test key can't touch a live game, and pull requests never see the publishing key. The test place ids are repository variables (`ROBLOX_TEST_UNIVERSE_ID`, `ROBLOX_TEST_PLACE_ID`). Without the secret (forks, or before the key exists), the job only runs its dry run.
