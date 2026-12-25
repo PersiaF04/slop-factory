@@ -8,6 +8,6 @@
   "maxDailyIncomeGrowth": 20,
   "rebirthPaybackSeconds": 1800,
   "pendingLift": {
-    "moonpetal-patch": "#295 part 10: grow needs a cheaper second seed and a prestige so the plot never runs out of goals"
+    "moonpetal-patch": "#295 part 10: grow needs a prestige so a full plot never runs out of goals"
   }
 }
