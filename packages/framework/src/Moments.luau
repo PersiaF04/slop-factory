@@ -22,6 +22,7 @@ Moments.KINDS = {
 	"steal",
 	"harvest",
 	"tame",
+	"transform", -- an avatar transformation bursts into its form (#208 part 8)
 }
 
 function Moments.new(clock: (() -> number)?)
