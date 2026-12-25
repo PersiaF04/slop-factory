@@ -47,3 +47,5 @@ monetization:
   passes:
     - { id: 42, name: Auto Roll, perk: { autoRoll: true } }
     - { id: 43, name: Lucky Charm, perk: { luck: 2 } }
+badges:
+  - { id: firstRare, name: Wisp Whisperer, description: Roll your first rare wisp, on: rare-pull }
