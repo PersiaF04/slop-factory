@@ -33,3 +33,5 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | --- | --- | --- |
 | `ScriptError` | 1 | `signature` (script and line kept, other numbers as `#`, plus the top trace line), `message` (first 200 characters), `version`, `place` |
 | `ErrorsSuppressed` | Reports held back in the window that ended | `version`, `place` |
+
+Every template server calls `Errors.startLive()`. It reports `ScriptContext.Error` and errors raised in any `Remote.guard` handler, which are caught with a traceback. AnalyticsService custom events need a player, so each report is logged against one player on the server and dropped when the server is empty. The fields go in `CustomField01` (signature), `CustomField02` (version, the place's `PlaceVersion`) and `CustomField03` (place id).
