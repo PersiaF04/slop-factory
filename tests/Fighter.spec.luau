@@ -1,4 +1,6 @@
+local fs = require("@lune/fs")
 local Config = require("../templates/fighter/src/shared/Config")
+local Analytics = require("../packages/framework/src/Analytics")
 local Economy = require("../packages/framework/src/Economy")
 local Rules = require("../templates/fighter/src/shared/Rules")
 
@@ -128,5 +130,14 @@ return function(t)
 			Config.gear[1].cost <= Config.raids[1].reward,
 			"the first raid buys the first gear"
 		)
+	end)
+	t.test("the server logs only documented events and trains with the gear multiplier", function()
+		local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+		for name in string.gmatch(server, "analytics%.custom%(%w+, ([^,%)]+)") do
+			local quoted = string.match(name, '^"(%w+)"$')
+			t.expect(quoted and table.find(Analytics.CUSTOM, quoted), `undocumented event {name}`)
+		end
+		t.expect(string.find(server, 'guarded("BuyGear", { Validate.oneOf(gearIds) }', 1, true))
+		t.expect(string.find(server, "* Rules.gearMultiplier(Config, data)", 1, true))
 	end)
 end
