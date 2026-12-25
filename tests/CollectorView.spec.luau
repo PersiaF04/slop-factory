@@ -55,4 +55,28 @@ return function(t)
 		local ids = View.inReach(others, Config.steal.tagRange)
 		t.expect(#ids == 2 and ids[1] == 2 and ids[2] == 1, "3 is just out of reach")
 	end)
+
+	t.test("trade panel: stored characters to offer, their offer and confirm status", function()
+		local items = {
+			i1 = { id = "bagelphant", equipped = true },
+			i2 = { id = "wobblesock", equipped = false },
+			i3 = { id = "toastronaut", equipped = false },
+		}
+		local state = { mine = { "i2" }, theirs = { "moon_muffin" }, confirmed = { false, true } }
+		local panel = View.trade(collection, items, state)
+		t.expect(
+			#panel.mine == 2 and panel.mine[1].text == "[x] Sir Wobblesock (Common)",
+			"i1 placed"
+		)
+		t.expect(panel.mine[1].offered and not panel.mine[2].offered)
+		t.expect(
+			panel.theirs == "Moon Muffin Supreme (Legendary)" and panel.status == "They confirmed"
+		)
+		state.confirmed = { true, false }
+		t.expect(View.trade(collection, items, state).status == "Waiting for them")
+		local offer = View.toggle({ "i2" }, "i3")
+		t.expect(
+			#offer == 2 and #View.toggle(offer, "i2") == 1 and View.toggle(offer, "i2")[1] == "i3"
+		)
+	end)
 end
