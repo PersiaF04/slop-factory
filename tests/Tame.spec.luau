@@ -46,4 +46,35 @@ return function(t)
 			Rules.stops(Config, "Legendary", 1, 0) and not Rules.stops(Config, "Legendary", 0.8, 0)
 		)
 	end)
+
+	t.test("a miss starts the cooldown; a lure is a sure tame", function()
+		local data, perks = Rules.defaults(), { slots = 0, bonus = 0 }
+		local fox = { id = "ember_fox", rarity = "Common" }
+		t.expect(select(2, Rules.tame(Config, data, fox, 0, 100, perks)) == "missed")
+		t.expect(data.cooldownUntil == 104 and Rules.rosterSize(data) == 0)
+		t.expect(select(2, Rules.tame(Config, data, fox, 1, 103, perks)) == "cooling down")
+		t.expect(Rules.tame(Config, data, fox, 1, 104, perks) == "c1" and data.roster.c1.bond == 0)
+		Rules.grantLure(data)
+		t.expect(Rules.tame(Config, data, fox, 0, 105, perks) == "c2" and data.lures == 0)
+		t.expect(select(2, Rules.tame(Config, data, fox, 0, 200, perks)) == "missed", "lure spent")
+	end)
+
+	t.test("the roster caps tames; Big Den adds slots", function()
+		local data = Rules.defaults()
+		local newt = { id = "puddle_newt", rarity = "Common" }
+		for _ = 1, Config.roster.slots do
+			Rules.tame(Config, data, newt, 1, 0, { slots = 0, bonus = 0 })
+		end
+		data.lures = 1
+		t.expect(
+			select(2, Rules.tame(Config, data, newt, 1, 0, { slots = 0, bonus = 0 }))
+				== "roster full"
+		)
+		t.expect(data.lures == 1 and data.cooldownUntil == 0, "a full roster costs nothing")
+		local slots, bonus = Rules.perks(Config, function(id)
+			return id == 32
+		end)
+		t.expect(slots == 6 and bonus == 0)
+		t.expect(Rules.tame(Config, data, newt, 1, 0, { slots = slots, bonus = 0 }) == "c7")
+	end)
 end
