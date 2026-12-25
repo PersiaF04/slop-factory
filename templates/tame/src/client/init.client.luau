@@ -10,11 +10,13 @@ local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Tame.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local Goals = require(ReplicatedStorage.Tame.Goals)
 local Hooks = require(ReplicatedStorage.Tame.Hooks)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Tame.Rules)
+local Slots = require(ReplicatedStorage.Tame.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local Trade = require(ReplicatedStorage.Tame.Trade)
@@ -28,6 +30,7 @@ end
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "TameUI", false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
@@ -40,8 +43,12 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
-local function make(class: string, parent: Instance, props: { [string]: any }): any
+-- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
+local function make(class: string, parent: Instance, props: { [string]: any }, slot: any?): any
 	local o = Instance.new(class)
+	if slot then
+		Fit.apply(o, slot)
+	end
 	for key, value in props do
 		(o :: any)[key] = value
 	end
@@ -55,8 +62,14 @@ local function make(class: string, parent: Instance, props: { [string]: any }): 
 	return o
 end
 
-local function button(parent: Instance, text: string, size: UDim2, onTap: () -> ()): TextButton
-	local b = make("TextButton", parent, { Text = text, TextScaled = true, Size = size })
+local function button(
+	parent: Instance,
+	text: string,
+	size: UDim2?,
+	onTap: () -> (),
+	slot: any?
+): TextButton
+	local b = make("TextButton", parent, { Text = text, TextScaled = true, Size = size }, slot)
 	b.BackgroundColor3 = accent
 	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
 	b.Activated:Connect(function()
@@ -66,18 +79,11 @@ local function button(parent: Instance, text: string, size: UDim2, onTap: () -> 
 	return b
 end
 
-local status = make("TextLabel", gui, {
-	TextScaled = true,
-	Size = UDim2.fromScale(0.5, 0.06),
-	Position = UDim2.fromScale(0.25, 0.02),
-})
+local status = make("TextLabel", gui, { TextScaled = true }, Slots.status)
+make("UITextSizeConstraint", status, { MinTextSize = 14 })
 
 -- Next goal (under 2 minutes) and the longer goal, from the synced roster copy.
-local goals = make("TextLabel", gui, {
-	TextScaled = true,
-	Size = UDim2.fromScale(0.5, 0.08),
-	Position = UDim2.fromScale(0.25, 0.08),
-})
+local goals = make("TextLabel", gui, { TextScaled = true }, Slots.goals)
 make("UITextSizeConstraint", goals, { MinTextSize = 14 })
 local function showGoals(roster: any)
 	goals.Text = Goals.hud(Config, roster, player:GetAttribute("Blessings") or 0)
@@ -85,18 +91,17 @@ end
 showGoals({})
 
 -- Taming meter: fills while the server's meter runs; Stop sends the only other intent.
-local meter = make("Frame", gui, {
-	Visible = false,
-	Size = UDim2.fromScale(0.6, 0.06),
-	Position = UDim2.fromScale(0.2, 0.7),
-})
+local meter = make("Frame", gui, { Visible = false }, Slots.meter)
 local fill = make("Frame", meter, { BackgroundColor3 = accent, Size = UDim2.fromScale(0, 1) })
 local startedAt = 0
-button(meter, "Stop!", UDim2.new(0.4, 0, 1.6, 0), function()
+local stop = button(gui, Rules.TEXT.stop, nil, function()
 	meter.Visible = false
 	remotes.StopTame:FireServer()
-end).Position =
-	UDim2.fromScale(0.3, 1.2)
+end, Slots.stop)
+stop.Visible = false
+meter:GetPropertyChangedSignal("Visible"):Connect(function()
+	stop.Visible = meter.Visible -- Stop shows only while the meter runs
+end)
 
 local function prompt(part: Instance)
 	if part:IsA("BasePart") and part:GetAttribute("Creature") then
@@ -232,12 +237,7 @@ remotes.DailyResult.OnClientEvent:Connect(function(paid: number, streak: number)
 		)
 	end
 end)
-local surge = make("TextLabel", gui, {
-	TextScaled = true,
-	BackgroundColor3 = accent,
-	Size = UDim2.fromScale(0.4, 0.05),
-	Position = UDim2.fromScale(0.3, 0.17),
-})
+local surge = make("TextLabel", gui, { TextScaled = true, BackgroundColor3 = accent }, Slots.surge)
 make("UITextSizeConstraint", surge, { MinTextSize = 14 })
 task.spawn(function()
 	while true do
@@ -299,7 +299,7 @@ remotes.TradeSync.OnClientEvent:Connect(function(view)
 	end
 end)
 
-OnboardingHint.mount(gui, player, 0.6) -- first-minute hints, between the roster and the meter
+OnboardingHint.mount(gui, player, Slots.hint.pos[2]) -- first-minute hints, under the surge
 -- Leaderboard panel (#324): one tab per configured board over guarded pull remotes.
 if Config.leaderboards and #Config.leaderboards > 0 then
 	local boards = {}

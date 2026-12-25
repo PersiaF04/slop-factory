@@ -82,6 +82,7 @@ local SPECS = {
 	TameTrade = require("./TameTrade.spec"),
 	TameFeel = require("./TameFeel.spec"),
 	TameRelease = require("./TameRelease.spec"),
+	TameHud = require("./TameHud.spec"),
 	SimTame = require("./SimTame.spec"),
 	SimGrow = require("./SimGrow.spec"),
 	SimCollector = require("./SimCollector.spec"),
