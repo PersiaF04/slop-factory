@@ -1,6 +1,7 @@
--- lune run tools/analytics <out.json>: yesterday's metrics and a keep/watch/kill verdict per
--- published game, plus dashboard-export.json beside it for tools/dashboard. The key comes
--- from ROBLOX_OPEN_CLOUD_KEY; without it the job skips.
+-- lune run tools/analytics <out.json>: yesterday's metrics and a kill/iterate/keep/scale verdict
+-- per published game (ad cohorts from factory.yaml `ads.running` apart), plus
+-- dashboard-export.json beside it for tools/dashboard. The key comes from
+-- ROBLOX_OPEN_CLOUD_KEY; without it the job skips.
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
@@ -18,8 +19,12 @@ for _, slug in fs.readDir("games") do
 		table.insert(specs, serde.decode("yaml", fs.readFile(path)))
 	end
 end
+local factory = if fs.isFile("factory.yaml")
+	then serde.decode("yaml", fs.readFile("factory.yaml")) or {}
+	else {}
 local result = Job.run({
 	specs = specs,
+	adTests = factory.ads and factory.ads.running,
 	key = process.env.ROBLOX_OPEN_CLOUD_KEY,
 	date = os.date("!%Y-%m-%d", os.time() - 86400) :: string,
 	thresholds = Verdict.validate(

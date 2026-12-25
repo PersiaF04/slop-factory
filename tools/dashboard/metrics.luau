@@ -1,6 +1,6 @@
 --!strict
 -- Winners metrics per game from a recorded export (see fixtures/sample.json):
--- D1/D7 retention over cohorts, average session length, Robux per DAU-day, keep/kill hint,
+-- D1/D7/D30 retention over cohorts (D30 is the 28-day signal the verdict judges on), average session length, Robux per DAU-day, keep/kill hint,
 -- script errors per 1000 DAU-days with a spike flag after the latest release, and plays per
 -- platform per promo clip (ClipJoin events, docs/analytics.md).
 
@@ -17,6 +17,7 @@ export type Summary = {
 	name: string,
 	d1: number?,
 	d7: number?,
+	d30: number?,
 	avgSessionSeconds: number?,
 	robuxPerDau: number?,
 	hint: string,
@@ -113,7 +114,8 @@ function Metrics.summarize(record: any): Summary
 		robux += day.robux or 0
 		dau += day.dau or 0
 	end
-	local d1, d7 = retention(record.cohorts or {}, "d1"), retention(record.cohorts or {}, "d7")
+	local cohorts = record.cohorts or {}
+	local d1, d7 = retention(cohorts, "d1"), retention(cohorts, "d7")
 	local sessions = record.sessions or { count = 0, seconds = 0 }
 	local rate, spike = Metrics.errors(record)
 	return {
@@ -121,6 +123,7 @@ function Metrics.summarize(record: any): Summary
 		name = record.name,
 		d1 = d1,
 		d7 = d7,
+		d30 = retention(cohorts, "d30"),
 		avgSessionSeconds = ratio(sessions.seconds, sessions.count),
 		robuxPerDau = ratio(robux, dau),
 		hint = Metrics.hint(d1, d7),
