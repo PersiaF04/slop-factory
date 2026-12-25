@@ -383,7 +383,6 @@ function Rules.defaults(config: any): { [string]: any }
 		extraSlots = 0,
 		shop = { stock = {}, restockAt = 0 },
 		daily = { day = -1, streak = 0 },
-		badges = {},
 	}
 end
 
