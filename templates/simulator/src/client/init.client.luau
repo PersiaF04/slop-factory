@@ -3,6 +3,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
@@ -18,6 +20,15 @@ local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+
+-- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
+-- which Feedback plays honour (#340).
+remotes:WaitForChild("SetAccessibility")
+local settings = Accessibility.defaults()
+remotes:WaitForChild("AccessibilitySync").OnClientEvent:Connect(function(next)
+	settings = next
+end)
+AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
 local function make(className: string, props: { [string]: any }, parent: Instance): any
 	local instance = Instance.new(className)
@@ -94,7 +105,12 @@ task.spawn(function()
 		local last = value.Value
 		value.Changed:Connect(function(now)
 			if value.Name == Config.train.currency and now > last then
-				Feedback.play(gui, "Train", "reward", { amount = now - last, target = trainButton })
+				Feedback.play(
+					gui,
+					"Train",
+					"reward",
+					{ amount = now - last, target = trainButton, settings = settings }
+				)
 			end
 			last = now
 			refreshBar()
@@ -106,7 +122,7 @@ local rebirths = player:GetAttribute("Rebirths")
 player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 	local now = player:GetAttribute("Rebirths")
 	if rebirths ~= nil and now > rebirths then
-		Feedback.play(gui, "Rebirth", "wow", { target = bar })
+		Feedback.play(gui, "Rebirth", "wow", { target = bar, settings = settings })
 	end
 	rebirths = now
 end)
@@ -203,7 +219,7 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	-- The first sync is the saved inventory, not new pets.
 	local fresh: { any } = if seenSync then Rules.hatchFeel(Config, items, synced or {}) else {}
 	for _, hatched in fresh do
-		Feedback.play(gui, "HatchEgg", hatched.kind, { target = egg })
+		Feedback.play(gui, "HatchEgg", hatched.kind, { target = egg, settings = settings })
 	end
 	seenSync, items = true, synced or {}
 	refreshPets()
