@@ -98,4 +98,13 @@ return function(t)
 		t.expect(not result.ok and result.code == 1, tostring(result.code))
 		t.expect(result.stdout == `no rendered videos in {dir}\n`, result.stdout)
 	end)
+
+	t.test("a paid post declares paid promotion on upload; an organic one does not", function()
+		local post = { title = "t", caption = "c", hashtags = { "#ad", "#roblox" } }
+		local organic = YouTube.metadata(post, "private")
+		t.expect(organic.paidProductPlacementDetails.hasPaidProductPlacement == false)
+		post.paidPartnership = true
+		local paid = YouTube.metadata(post, "private")
+		t.expect(paid.paidProductPlacementDetails.hasPaidProductPlacement == true)
+	end)
 end

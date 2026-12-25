@@ -103,6 +103,11 @@ return function(t)
 	t.test("a paid series carries the Ad overlay, #ad and the paid-partnership flag", function()
 		local paid = Spec.parse(fs.readFile("games/kite-rush/spec.yaml"), "simulator")
 		paid.promo.paid = true
+		for n, clip in Clips.build(paid) do
+			for _, variant in Clips.variants(paid, clip, n) do
+				t.expect(variant.plan.ad == "Ad", `{variant.id}: the renderer draws the Ad badge`)
+			end
+		end
 		for platform, posts in Export.manifests(paid) do
 			for _, post in posts do
 				t.expect(post.paidPartnership and post.overlay == "Ad", `{platform} {post.file}`)

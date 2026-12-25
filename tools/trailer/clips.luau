@@ -48,6 +48,7 @@ local function plan(spec: any, shots: { any }): Plan.Trailer
 		durationInFrames = from + 2 * FPS,
 		title = spec.name,
 		search = Plan.search(spec.name),
+		ad = Plan.ad(spec),
 		colors = { primary = theme.primary or "#4dabf7", accent = theme.accent or "#ffd43b" },
 		shots = laid,
 	}

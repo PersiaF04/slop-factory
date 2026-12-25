@@ -85,7 +85,7 @@ function Export.manifests(spec: any, keep: { string }?): { [string]: { Post } }
 						hashtags = hashtags,
 						aiGenerated = true,
 						paidPartnership = paid,
-						overlay = if paid then "Ad" else nil,
+						overlay = plan.ad, -- what the renderer burns in (Plan.ad)
 						audience = Tier.settings(spec, platform),
 						code = code,
 						link = link,
