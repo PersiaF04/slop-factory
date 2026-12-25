@@ -15,10 +15,13 @@ local Rules = require(ReplicatedStorage.Obby.Rules)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
 local Movement = require(Framework.Movement)
 local Onboarding = require(Framework.Onboarding)
+local RateLimit = require(Framework.RateLimit)
+local Remote = require(Framework.Remote)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 
@@ -51,11 +54,47 @@ local function spawnAt(player: Player, stage: number)
 	end
 end
 
+-- The equipped trail behind the character, in its spec colour.
+local function wearTrail(player: Player, data: any)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local old = root and root:FindFirstChild("ObbyTrail")
+	if old then
+		old:Destroy()
+	end
+	for _, spec in Config.trails do
+		if root and spec.id == data.trail then
+			local trail, a0, a1 =
+				Instance.new("Trail"), Instance.new("Attachment"), Instance.new("Attachment")
+			a0.Position, a1.Position, a0.Parent, a1.Parent =
+				Vector3.new(0, 1, 0), Vector3.new(0, -1, 0), root, root
+			trail.Name, trail.Attachment0, trail.Attachment1 = "ObbyTrail", a0, a1
+			trail.Color, trail.Lifetime = ColorSequence.new(Color3.fromHex(spec.color)), 0.6
+			trail.Parent = root
+		end
+	end
+end
+
+-- Stage counter plus the HUD's two goals (next checkpoint, longer climb) as attributes.
 local function setStage(player: Player, stage: number)
 	local stats = player:FindFirstChild("leaderstats")
 	local value = stats and stats:FindFirstChild("Stage")
 	if value then
 		value.Value = stage
+	end
+	local data = saves.get(player)
+	if data then
+		local goals = Rules.goals(Config, data)
+		player:SetAttribute("NextGoal", goals.next)
+		player:SetAttribute("LongGoal", goals.long or "")
+	end
+end
+
+-- A trail unlocked at `checkpoint` is the climb's wow: wear it at once (reach or skip).
+local function unlockAt(player: Player, data: any, checkpoint: number)
+	local trail = Rules.trailAt(Config, checkpoint)
+	if trail and Rules.equip(Config, data, trail.id) then
+		player:SetAttribute("Unlocked", trail.name)
+		wearTrail(player, data)
 	end
 end
 
@@ -100,6 +139,7 @@ local function onCheckpoint(player: Player, checkpoint: number)
 		lastReach[player] = now
 		setStage(player, checkpoint)
 		moments.mark("milestone", tostring(checkpoint))
+		unlockAt(player, data, checkpoint)
 		analytics.onboarding(player, "FirstCollect")
 		onboarding.rewarded(player)
 		onboarding.did(player, "Checkpoint")
@@ -169,18 +209,43 @@ for _, prop in scenery.props do
 end
 course.Parent = workspace
 
+-- Free skip tokens (daily streak) live in data.currencies; the HUD reads the Skips attribute.
+local economy = Economy.new({ "skips" }, function(player, _, balance)
+	player:SetAttribute("Skips", balance)
+end)
+local daily = Rules.daily(Config)
+
+local function skipped(player: Player, data: any)
+	setStage(player, data.stage)
+	unlockAt(player, data, data.stage)
+	spawnAt(player, data.stage)
+end
+
+-- Spend-a-token intent: no arguments; the server checks the token and the stage.
+local useSkip = Instance.new("RemoteEvent")
+useSkip.Name, useSkip.Parent = "UseSkip", ReplicatedStorage
+useSkip.OnServerEvent:Connect(Remote.guard({
+	checks = {},
+	limiter = RateLimit.new(2, 1),
+	handler = function(player)
+		local data = saves.get(player)
+		if data and Rules.useToken(economy, player, data, TOTAL) then
+			skipped(player, data)
+		end
+	end,
+}))
+
 local passes = Monetization.start({
 	saves = saves,
-	economy = Economy.new({}),
+	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, {}),
 	actions = {
 		skipStage = function(player, data)
-			local skipped = Rules.skip(data, TOTAL)
-			if skipped and player then
-				setStage(player, data.stage)
-				spawnAt(player, data.stage)
+			local ok = Rules.skip(data, TOTAL)
+			if ok and player then
+				skipped(player, data)
 			end
-			return skipped
+			return ok
 		end,
 	},
 })
@@ -197,6 +262,7 @@ local function onCharacter(player: Player, character: Model)
 	local data = saves.get(player)
 	if data then
 		task.defer(spawnAt, player, data.stage)
+		task.defer(wearTrail, player, data)
 	end
 end
 
@@ -210,6 +276,8 @@ Players.PlayerAdded:Connect(function(player)
 	local stage = Instance.new("IntValue")
 	stage.Name, stage.Value, stage.Parent = "Stage", data.stage, stats
 	stats.Parent = player
+	setStage(player, data.stage)
+	player:SetAttribute("Skips", data.currencies.skips)
 	analytics.joined(player)
 	onboarding.start(player, (data.best or 1) > 1)
 	player.CharacterAdded:Connect(function(character)
@@ -220,11 +288,17 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
--- Once a second: the onboarding guarantee and hints.
+-- Once a second: the daily streak, the onboarding guarantee and hints.
 task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
+			-- The daily streak pays itself on the first tick of each day (once: DailyStreak checks).
+			local data = saves.get(player)
+			if data and DailyStreak.next(daily, data, os.time()) > 0 then
+				DailyStreak.claim(daily, economy, player, data, os.time())
+				analytics.custom(player, "DailyStreak", data.daily.streak)
+			end
 			onboarding.tick(player)
 			onboarding.publish(player)
 		end

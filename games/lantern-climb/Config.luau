@@ -23,7 +23,10 @@ return {
 		},
 	},
 	name = "Lantern Climb",
-	saveVersion = 2,
+	returns = {
+		daily = { 1, 1, 1, 1, 1, 1, 2 },
+	},
+	saveVersion = 3,
 	slug = "lantern-climb",
 	stages = {
 		"steps",
@@ -41,5 +44,11 @@ return {
 	},
 	template = "obby",
 	theme = { accent = "#ffa94d", primary = "#845ef7" },
+	trails = {
+		{ color = "#ff922b", id = "ember", name = "Ember Trail", stage = 3 },
+		{ color = "#ffe066", id = "moth", name = "Moth Dust Trail", stage = 6 },
+		{ color = "#63e6be", id = "aurora", name = "Aurora Trail", stage = 9 },
+		{ color = "#ffd43b", id = "lantern", name = "Top Lantern Trail", stage = 13 },
+	},
 	uniqueMechanic = "Climb a tower of lantern stages where every checkpoint relights the path below",
 }
