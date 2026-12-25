@@ -259,4 +259,17 @@ return function(t)
 		t.expect(#feel == 1 and feel[1].kind == "reward" and feel[1].name == "Gale Moth")
 		t.expect(#Rules.hatchFeel(Config, after, after) == 0, "no new pets: no feedback")
 	end)
+
+	t.test("training upgrades cost more each level, stack and spend once", function()
+		t.expect(Rules.upgradeCost(Config, 0) == 25 and Rules.upgradeCost(Config, 2) == 36)
+		local economy = Economy.new(Config.currencies)
+		local data = Rules.defaults(Config)
+		data.currencies.Breeze = 50
+		t.expect(Rules.buyUpgrade(Config, economy, "p", data) and data.upgrade == 1)
+		t.expect(data.currencies.Breeze == 25 and not Rules.buyUpgrade(Config, economy, "p", data))
+		t.expect(data.upgrade == 1 and data.currencies.Breeze == 25, "can't afford: nothing spent")
+		data.upgrade = 5
+		local total = Multipliers.total(Rules.stack(Config, data, {}, 0))
+		t.expect(math.abs(total - 2) < 1e-9, `5 upgrades at +0.2 = x2, got {total}`)
+	end)
 end

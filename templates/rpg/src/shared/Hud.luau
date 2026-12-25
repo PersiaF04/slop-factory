@@ -17,6 +17,7 @@ Hud.TEXT = {
 	bag = "Bag",
 	take = "Take",
 	turnIn = "Turn in",
+	reveal = "%s %s!", -- a drop's reveal card: rarity, then the gear's name
 	rested = "Rested: +%d XP (kills pay double)",
 	level = "Lv %d: %d/%d XP",
 	takeGoal = "Take %s at the %s",
