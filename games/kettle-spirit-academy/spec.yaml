@@ -63,10 +63,11 @@ raids:
   - { id: frost_toaster, name: Frost Toaster, health: 25000, reward: 1100 }
 # PvP duels at base technique damage; a win pays `reward` for the first `dailyWins` a day.
 duel: { health: 180, reward: 45, dailyWins: 5, inviteSeconds: 30 }
-# Return hooks: daily streak coins, and coins per hour away (up to maxHours).
+# Return hooks: daily streak coins, coins per hour away (up to maxHours) and a timed event.
 returns:
   daily: [25, 35, 50, 70, 90, 120, 350]
   offline: { perHour: 30, maxHours: 12 }
+  event: { name: Steam Hour, every: 3, lasts: 20, boost: 1 }
 monetization:
   products: [{ id: 61, name: Instant Full Boil, grant: { action: transform } }]
   passes: [{ id: 62, name: Double Steam, perk: { train: 2 } }]
