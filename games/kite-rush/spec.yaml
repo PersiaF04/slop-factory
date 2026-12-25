@@ -19,7 +19,7 @@ promo:
   moments:
     - { kind: hatch, text: a Thunder Ray bursts out of a Breeze Egg }
     - { kind: rebirth, text: the first rebirth boosts every gust by half }
-saveVersion: 2
+saveVersion: 3
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
 currencies: [Breeze, Gems]
 train: { currency: Breeze, base: 1, cooldown: 0.2 }

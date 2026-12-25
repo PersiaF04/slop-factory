@@ -159,6 +159,7 @@ task.spawn(function()
 			if saved then -- lastSeen for offline earnings; the rest for the goal rail (display)
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
+				player:SetAttribute("Upgrade", saved.upgrade)
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
@@ -355,8 +356,13 @@ task.spawn(function()
 	end
 end)
 
+remote("Upgrade", {}, function(player, data)
+	Rules.buyUpgrade(Config, economy, player, data)
+end)
+
 remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
+		data.upgrade = 0 -- upgrades restart each rebirth; the rebirth bonus stays
 		task.spawn(board.submit, player.UserId, data.rebirths)
 		zoneOf[player] = nil
 		moments.mark("rebirth")

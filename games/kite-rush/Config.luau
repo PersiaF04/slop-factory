@@ -69,7 +69,7 @@ return {
 		growth = 1.15,
 		reset = { "Breeze" },
 	},
-	saveVersion = 2,
+	saveVersion = 3,
 	slug = "kite-rush",
 	social = {
 		friendBonus = { maxFriends = 3, perFriend = 0.1 },
