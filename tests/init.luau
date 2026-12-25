@@ -53,6 +53,7 @@ local SPECS = {
 	CollectorView = require("./CollectorView.spec"),
 	AssetsPng = require("./AssetsPng.spec"),
 	Grow = require("./Grow.spec"),
+	GrowGoals = require("./GrowGoals.spec"),
 	Odds = require("./Odds.spec"),
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
