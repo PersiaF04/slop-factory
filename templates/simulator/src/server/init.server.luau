@@ -1,5 +1,6 @@
 -- Simulator server: wires the framework to this game's Config. Server authority lives here;
 -- clients only send intents through guarded remotes.
+local BadgeService = game:GetService("BadgeService")
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
@@ -11,6 +12,7 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Simulator.Config)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
+local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
@@ -18,6 +20,7 @@ local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Inventory = require(Framework.Inventory)
 local Leaderboards = require(Framework.Leaderboards)
+local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Multipliers = require(Framework.Multipliers)
 local Odds = require(Framework.Odds)
@@ -227,7 +230,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 			Config.collection.rarities,
 			Rules.hatchToast(Config, player.DisplayName, id)
 		)
-		moments.mark("hatch", id)
+		moments.mark("hatch", id, player)
 		onboarding.did(player, "HatchEgg")
 	end
 end
@@ -351,35 +354,40 @@ remote("EnterZone", { Validate.oneOf(zoneIds) }, function(player, data, zoneId)
 	end
 end)
 
--- Global rebirth leaderboard (show-off goal): scores are written by the server on rebirth and
--- on leave; every minute each player gets the top 10 plus their own rebirths.
+-- Global rebirth leaderboard (show-off goal): scores are written by the server on rebirth,
+-- on leave and through Milestones when a moment marks; the client panel pulls pages
+-- through the guarded LeaderboardRequest remote (#324).
 local board = Leaderboards.new(
 	DataStoreService:GetOrderedDataStore(`{Config.name}_Rebirths`),
 	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
 )
-local boardSync = Instance.new("RemoteEvent")
-boardSync.Name = "BoardSync"
-boardSync.Parent = remotes
-local names: { [number]: string } = {}
-task.spawn(function()
-	while true do
-		local entries = board.top(1)
-		for _, entry in entries do
-			if not names[entry.userId] then
-				local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, entry.userId)
-				names[entry.userId] = if ok then name else tostring(entry.userId)
-			end
-			entry.name = names[entry.userId]
-		end
-		for _, player in Players:GetPlayers() do
-			local data = saves.get(player)
-			if data then
-				boardSync:FireClient(player, Rules.boardRows(entries, player.UserId, data.rebirths))
-			end
-		end
-		task.wait(60)
-	end
-end)
+for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
+	local event = Instance.new("RemoteEvent")
+	event.Name = name
+	event.Parent = remotes
+end
+Leaderboards.serve(remotes, { topRebirths = board })
+
+-- Badges award on marked moments (#324); badgeId is a placeholder until publish creates it.
+local badgeIds: { [string]: number } = {}
+local badgeDefs: { any } = Config.badges or {}
+for _, badge in badgeDefs do
+	badgeIds[badge.id] = badge.badgeId or 0
+end
+local badges = Badges.new(badgeIds, {
+	userHasBadge = function(userId, badgeId)
+		return BadgeService:UserHasBadgeAsync(userId, badgeId)
+	end,
+	awardBadge = function(userId, badgeId)
+		return BadgeService:AwardBadgeAsync(userId, badgeId)
+	end,
+})
+local milestones = Milestones.start({
+	config = Config,
+	saves = saves,
+	badges = badges,
+	leaderboards = { topRebirths = board },
+})
 
 remote("Upgrade", {}, function(player, data)
 	Rules.buyUpgrade(Config, economy, player, data)
@@ -390,7 +398,7 @@ remote("Rebirth", {}, function(player, data)
 		data.upgrade = 0 -- upgrades restart each rebirth; the rebirth bonus stays
 		task.spawn(board.submit, player.UserId, data.rebirths)
 		zoneOf[player] = nil
-		moments.mark("rebirth")
+		moments.mark("rebirth", nil, player)
 		analytics.custom(player, "Rebirth", data.rebirths)
 		analytics.onboarding(player, "FirstRebirth")
 	end
@@ -463,6 +471,8 @@ Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
 	policy.forget(player)
+	milestones.forget(player)
+	badges.forget(player)
 	zoneOf[player] = nil
 	social.leave(player)
 	saves.release(player)
