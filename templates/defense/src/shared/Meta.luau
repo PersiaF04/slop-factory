@@ -2,6 +2,8 @@
 -- Between-match progression: owned units and their levels (data.units[id] = level), summons,
 -- level-ups and the loadout. Server-only writes; the client reads it for display.
 
+local Rules = require("./Rules")
+
 local Meta = {}
 
 function Meta.defaults(config: any): { [string]: any }
@@ -120,6 +122,16 @@ function Meta.reward(config: any, match: any): number
 	local cleared = if match.result == "won" then match.wave else math.max(match.wave - 1, 0)
 	return cleared * config.rewards.perWave
 		+ (if match.result == "won" then config.rewards.win else 0)
+end
+
+-- Summon currency for a finished match: only a win pays, scaled by the difficulty's reward,
+-- so summons (the collection) can be earned by playing, not only bought.
+function Meta.summonReward(config: any, match: any): number
+	local difficulty = Rules.byId(config.difficulties, match.difficulty)
+	if match.result ~= "won" or not difficulty then
+		return 0
+	end
+	return math.floor((config.rewards.summonWin or 0) * difficulty.reward)
 end
 
 -- Remote check for SetLoadout: a list of at most `max` id strings.
