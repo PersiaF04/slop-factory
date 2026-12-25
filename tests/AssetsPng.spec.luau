@@ -27,7 +27,7 @@ return function(t)
 		local png = Png.encode(4, 3, function(x, y)
 			return x * 10, y * 20, 7
 		end)
-		t.expect(string.sub(png, 1, 8) == "\x89PNG\r\n\x1a\n" and string.sub(png, 13, 16) == "IHDR")
+		t.expect(string.sub(png, 1, 8) == "\137PNG\r\n\26\n" and string.sub(png, 13, 16) == "IHDR")
 		local w, h, depth, colour = string.unpack(">I4I4BB", png, 17)
 		t.expect(w == 4 and h == 3 and depth == 8 and colour == 2)
 		local r, g, b = pixelAt(png, 4, 3, 2)
