@@ -39,8 +39,7 @@ Fit.ORDER = { "phone", "tablet", "console" }
 -- The slot's i-th position in Scale (a stack moves by `step` per item).
 local function at(slot: Slot, i: number): (number, number)
 	local step: { number } = slot.step or { 0, 0 }
-	local k = i - 1
-	return slot.pos[1] + step[1] * k, slot.pos[2] + step[2] * k
+	return slot.pos[1] + step[1] * (i - 1), slot.pos[2] + step[2] * (i - 1)
 end
 
 -- Pixel rect of the slot's i-th item inside `area`.
