@@ -1,4 +1,5 @@
 local Onboarding = require("../packages/framework/src/Onboarding")
+local OnboardingHint = require("../packages/framework/src/OnboardingHint")
 
 local CONFIG = {
 	steps = {
@@ -85,5 +86,27 @@ return function(t)
 				== "old:OnboardingSkipped:1 new:OnboardingStep:1 new:OnboardingDropOff:1"
 		)
 		t.expect(flow.view("new").hint == nil, "forgotten after leaving")
+	end)
+
+	t.test("publish replicates hint then goal; the banner text follows", function()
+		local flow, _, _, _ = setup()
+		local attrs = {}
+		local player = {
+			SetAttribute = function(_, key, value)
+				attrs[key] = value
+			end,
+		}
+		flow.start(player, false)
+		flow.publish(player)
+		t.expect(attrs.OnboardingHint == "Tap a glowing orb" and attrs.OnboardingGoal == nil)
+		flow.did(player, "collect")
+		flow.did(player, "upgrade")
+		flow.publish(player)
+		t.expect(attrs.OnboardingHint == nil and attrs.OnboardingGoal == "Reach 1,000 orbs")
+		t.expect(
+			OnboardingHint.text(attrs.OnboardingHint, attrs.OnboardingGoal)
+				== "Next goal: Reach 1,000 orbs"
+		)
+		t.expect(OnboardingHint.text("Tap", nil) == "Tap" and OnboardingHint.text(nil, nil) == nil)
 	end)
 end

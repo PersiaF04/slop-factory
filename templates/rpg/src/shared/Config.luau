@@ -25,4 +25,47 @@ return {
 		walkSpeed = { base = 16, perSpeed = 0.25, max = 26 },
 		mana = { base = 20, perMana = 6 },
 	},
+	-- One ability per button; cooldown in seconds, mana spent per use, range in studs.
+	abilities = {
+		{
+			id = "cleave",
+			name = "Cleave",
+			class = "warden",
+			power = 18,
+			cooldown = 1,
+			mana = 0,
+			range = 8,
+		},
+		{
+			id = "volley",
+			name = "Volley",
+			class = "ranger",
+			power = 14,
+			cooldown = 1,
+			mana = 0,
+			range = 40,
+		},
+		{
+			id = "ember_bolt",
+			name = "Ember Bolt",
+			class = "mystic",
+			power = 22,
+			cooldown = 2,
+			mana = 8,
+			range = 36,
+		},
+	},
+	enemies = {
+		{ id = "ash_sprite", name = "Ash Sprite", health = 40, damage = 6, xp = 12 },
+		{ id = "cinder_boar", name = "Cinder Boar", health = 90, damage = 11, xp = 30 },
+	},
+	-- Zones open at a character level.
+	zones = {
+		{
+			id = "cinder_glade",
+			name = "Cinder Glade",
+			level = 1,
+			enemies = { "ash_sprite", "cinder_boar" },
+		},
+	},
 }
