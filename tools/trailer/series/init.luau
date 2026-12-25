@@ -7,6 +7,7 @@ local net = require("@lune/net")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 local Audio = require("../audio")
+local Captures = require("../captures")
 local Clips = require("../clips")
 local Spec = require("../../factory/spec")
 
@@ -29,6 +30,14 @@ for n, clip in Clips.build(spec) do
 		-- A capture run's timeline (Moments) lines each moment shot up with the real footage.
 		table.insert(clips, if timeline then Clips.cue(variant, timeline) else variant)
 	end
+end
+local plans = {}
+for _, clip in clips do
+	table.insert(plans, clip.plan)
+end
+local missing = Captures.attach(plans, Captures.dir(spec.slug))
+if #missing > 0 then
+	print(`{#missing} footage slots missing (lune run tools/trailer/footage {input})`)
 end
 local files, audio = Audio.series(clips, process.env, net.request, spec.style)
 if files and audio then

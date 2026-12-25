@@ -9,3 +9,6 @@ vendor/
 node_modules/
 tools/trailer/public/
 out/
+# Promo footage stays local (#329); each game's captures/README.md is committed.
+games/*/captures/*
+!games/*/captures/README.md
