@@ -8,6 +8,7 @@ return {
 	slug = "toast-aura-dojo",
 	saveVersion = 1,
 	style = "anime",
+	audience = "all-ages",
 	theme = { primary = "#f08c00", accent = "#1c1c80" },
 	currencies = { "Coins" },
 	coins = "Coins",
