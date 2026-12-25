@@ -22,9 +22,25 @@ return function(t)
 
 	t.test("an unmeasured item fails and names what it waits on", function()
 		for _, row in rows do
-			local r = row.results.timeToFun
-			t.expect(not r.ok, `{row.name} time to fun passes without a measurement`)
+			local r = row.results.devices
+			t.expect(not r.ok, `{row.name} devices passes without a measurement`)
 			t.expect(string.find(r.note, "not measured", 1, true), r.note)
+		end
+	end)
+
+	t.test("time to fun and session goals come from the new-player bot", function()
+		for _, row in rows do
+			local fun, goals = row.results.timeToFun, row.results.goals
+			if not fs.isFile(`tests/playtest/{row.name}.luau`) then
+				t.expect(
+					not fun.ok and string.find(fun.note, "no tests/playtest", 1, true),
+					fun.note
+				)
+				t.expect(not goals.ok, `{row.name} goals pass with no bot`)
+			else
+				t.expect(fun.ok or string.find(fun.note, "^first "), fun.note)
+				t.expect(goals.ok or string.find(goals.note, "^no next goal"), goals.note)
+			end
 		end
 	end)
 

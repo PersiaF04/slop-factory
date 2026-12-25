@@ -72,12 +72,14 @@ function Hooks.surgeSpec(spec: any, now: number): any
 	return { rarities = rarities, collectibles = spec.collectibles }
 end
 
+local Rules = require("./Rules")
+
 -- Bond each follower earned while away since data.lastSeen; stamps lastSeen = now.
 function Hooks.offlineBond(config: any, data: any, now: number): number
 	local away = if data.lastSeen > 0
 		then math.clamp(now - data.lastSeen, 0, Hooks.OFFLINE_CAP)
 		else 0
-	local gained = away * config.bond.perSecond * Hooks.OFFLINE_RATE
+	local gained = away * Rules.bondRate(config, data) * Hooks.OFFLINE_RATE
 	for _, creature in data.roster do
 		if creature.following then
 			creature.bond += gained

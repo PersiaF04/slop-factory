@@ -10,4 +10,4 @@ mechanics:
   - { id: loadout, uses: [Meta.setLoadout] }
   - { id: game-modes, uses: [Rules.setMode] }
   - { id: match-speed, uses: [Meta.matchSpeed] }
-  - { id: unit-trading, gap: 14 }
+  - { id: unit-trading, uses: [Trade.confirm] }
