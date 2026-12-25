@@ -43,18 +43,20 @@ function Harness.failures(f: any, t: any): { string }
 	return f.Playtest.check(Harness.metrics(f, t))
 end
 
--- Returns (meets the verdict, report line), honouring PENDING.
+-- Returns (meets the verdict, report line and the R01 measured line), honouring PENDING.
 function Harness.play(template: string, f: any, t: any): (boolean, string)
-	local failures = Harness.failures(f, t)
+	local metrics = Harness.metrics(f, t)
+	local failures = f.Playtest.check(metrics)
 	local verdict = if #failures == 0 then "pass" else table.concat(failures, "; ")
 	local report = `playtest {template}: {verdict}`
+	local r01 = `\n  {f.Playtest.r01(metrics)}`
 	local pending = Harness.PENDING[template]
 	if pending and #failures == 0 then
-		return false, `{report}: remove {template} from PENDING`
+		return false, `{report}: remove {template} from PENDING{r01}`
 	elseif pending then
-		return true, `{report} (pending {pending})`
+		return true, `{report} (pending {pending}){r01}`
 	end
-	return #failures == 0, report
+	return #failures == 0, report .. r01
 end
 
 return Harness

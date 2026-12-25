@@ -47,6 +47,20 @@ return function(t)
 		t.expect(Playtest.BAR.firstPurchase == 30, "R01b's researched bar")
 	end)
 
+	t.test("R01 is its own measured line against 10 s, met or over", function()
+		local fast = Playtest.run(fake(3, 60, 30), 60, 1)
+		t.expect(
+			Playtest.r01(fast) == "R01 first reward at 3 s (bar 10 s): met",
+			Playtest.r01(fast)
+		)
+		local slow = Playtest.run(fake(12, 60, 30), 60, 1)
+		t.expect(Playtest.r01(slow) == "R01 first reward at 12 s (bar 10 s): over")
+		t.expect(#Playtest.check(slow) == 0, "measured, not a failure of the 30 s bar")
+		local never = Playtest.run(fake(math.huge, 60, 30), 60, 1)
+		t.expect(Playtest.r01(never) == "R01 first reward never (bar 10 s): over")
+		t.expect(Playtest.R01 == 10, "the researched R01 bar")
+	end)
+
 	t.test("a missing longer goal is blind too, and the bar is the #295 bar", function()
 		local bot = fake(1, 1, 10)
 		bot.goals = function()

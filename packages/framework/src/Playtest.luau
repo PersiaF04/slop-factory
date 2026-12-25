@@ -7,6 +7,8 @@ local Playtest = {}
 
 -- The #295 bar, in seconds. Never loosen it to make a template pass.
 Playtest.BAR = { firstReward = 30, firstPurchase = 30, firstWow = 180, nextGoal = 120 }
+-- R01 (engagement report): first reward within 10 s, reported as its own measured line.
+Playtest.R01 = 10
 
 -- `next`: seconds until the next goal is reached at the current pace; `long`: the longer goal.
 export type Goals = { next: number?, long: string? }
@@ -62,6 +64,14 @@ function Playtest.check(metrics: Metrics): { string }
 		table.insert(failures, `no next goal within {Playtest.BAR.nextGoal} s for {blind} s`)
 	end
 	return failures
+end
+
+-- The R01 measured line: when the first reward came against its 10 s bar.
+function Playtest.r01(metrics: Metrics): string
+	local at = metrics.firstReward
+	local seen = if at then `at {math.ceil(at)} s` else "never"
+	local verdict = if at and at <= Playtest.R01 then "met" else "over"
+	return `R01 first reward {seen} (bar {Playtest.R01} s): {verdict}`
 end
 
 return Playtest
