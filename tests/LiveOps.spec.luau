@@ -43,6 +43,16 @@ return function(t)
 		t.expect(result.status == "failed" and #requests == 0, result.message)
 	end)
 
+	t.test("events outside the spec's liveops.events schema are refused", function()
+		local odd = { events = { { id = "x", startsAt = 1, endsAt = 2, colour = "red" } } }
+		local result, requests = run({ config = odd })
+		t.expect(result.status == "failed" and #requests == 0)
+		t.expect(
+			string.find(result.message, "events[1].colour: is not allowed", 1, true),
+			result.message
+		)
+	end)
+
 	t.test("dry-run and a missing key never write", function()
 		local dry, a = run({ dryRun = true })
 		local keyless, b = run({ key = "" })
