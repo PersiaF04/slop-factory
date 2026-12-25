@@ -35,4 +35,13 @@ return function(t)
 		limiter:forget("a")
 		t.expect(limiter:allow("a"), "fresh after forget")
 	end)
+
+	t.test("list checks a short array of valid values", function()
+		local check = Validate.list(Validate.string(16), 3)
+		t.expect(check({}) and check({ "i1", "i2", "i3" }))
+		t.expect(not check({ "i1", "i2", "i3", "i4" }) and not check("i1") and not check({ 1 }))
+		local mixed: { [any]: string } = { "i1" }
+		mixed.x = "i2"
+		t.expect(not check(mixed) and not check({ string.rep("i", 17) }))
+	end)
 end

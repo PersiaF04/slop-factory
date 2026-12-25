@@ -12,6 +12,7 @@ local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
+local FriendBonus = require(Framework.FriendBonus)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
@@ -56,6 +57,16 @@ local onboarding = Onboarding.new({
 		end
 	end,
 })
+-- Co-play: raising beside friends speeds coins and growth (social.friendBonus in the spec).
+local friendSpec = Config.social and Config.social.friendBonus
+local friends = FriendBonus.new({
+	perFriend = if friendSpec then friendSpec.perFriend else 0,
+	maxFriends = if friendSpec then friendSpec.maxFriends else 0,
+	isFriends = function(a, b)
+		local ok, yes = pcall(a.IsFriendsWith, a, b.UserId)
+		return ok and yes
+	end,
+})
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
@@ -79,6 +90,9 @@ local daily = Rules.daily(Config)
 local function refresh(player: Player, data: any)
 	local view = Rules.view(Config, data)
 	view.streak = data.daily.streak
+	-- Percents for the HUD: friends in the server and the weekend event.
+	view.friends = math.floor(friends.bonus(player) * 100 + 0.5)
+	view.event = math.floor(Rules.event(Config, os.time()) * 100 + 0.5)
 	sync:FireClient(player, view)
 	local body = creatures[player]
 	if body then
@@ -143,7 +157,8 @@ local function tick(player: Player, data: any, offline: boolean)
 	local level, speed = Rules.perks(Config, function(passId)
 		return passes.owns(player, passId)
 	end)
-	local coins, evolved = Rules.tick(Config, data, os.time(), offline, level, speed)
+	local boost = friends.bonus(player) + Rules.event(Config, os.time())
+	local coins, evolved = Rules.tick(Config, data, os.time(), offline, level, speed, boost)
 	if coins > 0 then
 		economy:apply(player, data, { currency = Config.coins, amount = coins, reason = "Raise" })
 		analytics.onboarding(player, "FirstCollect")
@@ -181,6 +196,7 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	analytics.joined(player)
+	task.spawn(friends.join, player, Players:GetPlayers()) -- friend lookups yield
 	local raised = data.growth > 0 or next(data.cared) ~= nil
 	onboarding.start(player, raised or economy:balance(data, Config.coins) > 0)
 	tick(player, data, true) -- the capped decay while they were away
@@ -206,6 +222,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
+	friends.leave(player)
 	if creatures[player] then
 		creatures[player]:Destroy()
 		creatures[player] = nil

@@ -52,8 +52,11 @@ evolutions:
 # `bonus` (a fraction) to coins and growth for good.
 lineage: { name: Release to the Puff Sanctuary, bonus: 0.25 }
 # Reasons to come back: a daily login streak (coins for streak day k, then the list repeats)
-# and an overnight share of the creature's coins for the capped time away.
-returns: { daily: [20, 30, 40, 60, 80, 100, 200], overnight: 0.1 }
+# an overnight share of the creature's coins for the capped time away, and a weekend event
+# boost on coins and growth (Saturday and Sunday UTC).
+returns: { daily: [20, 30, 40, 60, 80, 100, 200], overnight: 0.1, weekend: 0.5 }
+# Co-play: each friend in the server adds perFriend to coins and growth, up to maxFriends.
+social: { friendBonus: { perFriend: 0.15, maxFriends: 4 } }
 monetization:
   products:
     - { id: 41, name: Instant Stage-Up, grant: { action: stageUp } }

@@ -19,6 +19,18 @@ export type Options = {
 
 local Trades = {}
 
+-- Trade handshake: records that `a` asked `b`; true once both have asked each other.
+function Trades.ask(asked: { [any]: any }, a: any, b: any): boolean
+	if a == b then
+		return false
+	elseif asked[b] == a then
+		asked[a], asked[b] = nil, nil
+		return true
+	end
+	asked[a] = b
+	return false
+end
+
 function Trades.new(options: Options)
 	local busy: { [any]: any } = {}
 	local inventory = options.inventory
