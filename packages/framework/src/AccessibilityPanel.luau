@@ -165,6 +165,7 @@ function AccessibilityPanel.mount(remotes: any, strings: Strings?, style: Host)
 		end)
 	end
 	remotes.AccessibilitySync.OnClientEvent:Connect(show)
+	show(settings)
 
 	return {
 		root = panel,

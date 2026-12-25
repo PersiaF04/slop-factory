@@ -76,10 +76,10 @@ return {
 	-- with Coins earned in matches, and pick a loadout.
 	-- Pity: 25 summons in a row without a Mythic make the next one a Mythic.
 	summon = { currency = "Gems", cost = 50, pity = { rarity = "Mythic", after = 25 } },
-	levels = { currency = "Coins", cost = 100, growth = 1.5, bonus = 0.1, max = 10 },
+	levels = { currency = "Coins", cost = 100, growth = 1.2, bonus = 0.1, max = 10 },
 	loadout = { slots = 3, starter = "pebble_flinger" },
 	-- A win also pays summonWin Gems (scaled by difficulty): two Normal wins buy a summon.
-	rewards = { currency = "Coins", perWave = 10, win = 100, summonWin = 25 },
+	rewards = { currency = "Coins", perWave = 10, win = 100, killShare = 0.75, summonWin = 25 },
 	-- Reasons to come back: a daily login streak (Coins for streak day k, then the list repeats)
 	-- a weekend event (+1 = double match Coins, Saturday and Sunday UTC) and an overnight
 	-- supply cache (Coins per hour away, capped).

@@ -173,4 +173,22 @@ return function(t)
 			Rules.label(Config, { seed = "gone", plantedAt = 0, growSeconds = 1 }, 0) == "gone 0%"
 		)
 	end)
+	t.test("every bed fits on its plot, clear of the stand and its neighbours", function()
+		local maxBeds = Config.slots + Config.expansion.slots * Config.expansion.max + 6
+		local seen = {}
+		for bed = 1, maxBeds do
+			local x, z = Rules.bedOffset(bed)
+			t.expect(
+				math.abs(x) + 4 <= 40 and z + 4 <= 40 and z - 4 > -32,
+				`bed {bed} off the plot`
+			)
+			for other, at in seen do
+				local apart = math.max(math.abs(at[1] - x), math.abs(at[2] - z))
+				t.expect(apart >= 9, `beds {other} and {bed} overlap`)
+			end
+			seen[bed] = { x, z }
+		end
+		t.expect(Rules.plantHeight(0) == 0.5 and Rules.plantHeight(1) == 4)
+		t.expect(Rules.plantHeight(0.5) > Rules.plantHeight(0.4) and Rules.plantHeight(2) == 4)
+	end)
 end

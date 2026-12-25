@@ -184,11 +184,18 @@ function Rules.rosterLabel(config: any, creature: any): string
 end
 
 -- Zones open once the roster's total bond reaches the zone's `bond`.
-function Rules.canEnter(config: any, data: any, zoneId: string): boolean
-	local total = 0
-	for _, creature in data.roster do
+-- Bond that counts toward zones: the roster's, plus a max-level creature's worth for each
+-- release, so releasing (prestige) never locks a zone the player had opened.
+function Rules.zoneBond(config: any, roster: any, blessings: number): number
+	local total = blessings * (config.bond.maxLevel - 1) * config.bond.perLevel
+	for _, creature in roster do
 		total += creature.bond
 	end
+	return total
+end
+
+function Rules.canEnter(config: any, data: any, zoneId: string): boolean
+	local total = Rules.zoneBond(config, data.roster, data.blessings or 0)
 	for _, zone in config.zones do
 		if zone.id == zoneId then
 			return total >= zone.bond
