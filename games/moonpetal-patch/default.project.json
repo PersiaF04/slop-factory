@@ -7,6 +7,7 @@
       "Framework": { "$path": "../../packages/framework/src" },
       "Grow": {
         "$className": "Folder",
+        "Goals": { "$path": "../../templates/grow/src/shared/Goals.luau" },
         "Rules": { "$path": "../../templates/grow/src/shared/Rules.luau" },
         "Config": { "$path": "Config.luau" }
       }

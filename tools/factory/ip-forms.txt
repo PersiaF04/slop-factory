@@ -1,0 +1,8 @@
+# IP guard form recipes (docs/decisions.md): the hair and aura colours of well-known anime
+# power-up forms. A transformation tier whose palette has both colours near one of these fails,
+# whatever it is called. One form per line: `name: hair #rrggbb, aura #rrggbb`.
+golden spiky power-up: hair #ffd700, aura #ffd700
+blue-haired god form: hair #1e90ff, aura #00bfff
+crimson god form: hair #c2185b, aura #ff1744
+silver instinct form: hair #c0c0c0, aura #b0e0ff
+white-haired red-eyed ghoul: hair #f5f5f5, aura #b71c1c
