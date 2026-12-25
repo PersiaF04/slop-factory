@@ -1,14 +1,25 @@
 --!strict
 -- Pure obby rules: stage layout from the spec, checkpoints and skips. data.stage is the
--- last checkpoint reached (1 = start), data.best the highest ever.
+-- last checkpoint reached (1 = start), data.best the highest ever, data.deaths the hazard
+-- touches and data.trail the equipped trail ("" for none). Trails unlock from data.best, so a reached
+-- milestone is never lost.
 
-export type Part = { size: { number }, offset: { number } }
+-- kill: a hazard that sends the player back to their checkpoint; spin: it turns in place.
+export type Part = { size: { number }, offset: { number }, kill: boolean?, spin: boolean? }
 
 local Rules = {}
 
 function Rules.defaults(): { [string]: any }
-	return { stage = 1, best = 1 }
+	return { stage = 1, best = 1, deaths = 0, trail = "" }
 end
+
+-- v1 -> v2 added the death counter and the equipped trail (none yet).
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.deaths, data.trail = data.deaths or 0, data.trail or ""
+		return data
+	end,
+}
 
 -- Built-in stage modules: platforms relative to the stage origin (studs), ending near z = 40.
 Rules.MODULES = {
@@ -22,6 +33,16 @@ Rules.MODULES = {
 		{ size = { 6, 1, 6 }, offset = { -6, 2, 10 } },
 		{ size = { 6, 1, 6 }, offset = { 6, 3, 20 } },
 		{ size = { 6, 1, 6 }, offset = { -6, 4, 30 } },
+	},
+	lava = {
+		{ size = { 8, 1, 8 }, offset = { 0, 1, 14 } },
+		{ size = { 8, 1, 8 }, offset = { 0, 2, 30 } },
+		{ size = { 8, 0.5, 32 }, offset = { 0, -1, 24 }, kill = true }, -- the floor between
+	},
+	spinner = {
+		{ size = { 12, 1, 12 }, offset = { 0, 1, 20 } },
+		{ size = { 14, 1, 1 }, offset = { 0, 3, 20 }, kill = true, spin = true },
+		{ size = { 8, 1, 6 }, offset = { 0, 2, 34 } },
 	},
 }
 Rules.STAGE_LENGTH = 48
@@ -44,6 +65,8 @@ function Rules.layout(config: any): { { Part } }
 			table.insert(parts, {
 				size = part.size,
 				offset = { origin[1] + o[1], origin[2] + o[2], origin[3] + o[3] },
+				kill = part.kill,
+				spin = part.spin,
 			})
 		end
 		table.insert(stages, parts)
@@ -69,6 +92,37 @@ function Rules.reach(data: any, checkpoint: number, total: number): boolean
 	data.stage = checkpoint
 	data.best = math.max(data.best or 1, checkpoint)
 	return true
+end
+
+-- Difficulty band 1-4 for stage `index` (easy to extreme), so the course colours ramp up.
+function Rules.band(index: number, total: number): number
+	return math.clamp(math.ceil(4 * index / total), 1, 4)
+end
+
+-- A hazard touch: one more death on the counter; the server respawns at data.stage.
+function Rules.died(data: any)
+	data.deaths = (data.deaths or 0) + 1
+end
+
+-- The trail unlocked by reaching `checkpoint`, if any (the server plays its reveal).
+function Rules.trailAt(config: any, checkpoint: number): any?
+	for _, trail in config.trails do
+		if trail.stage == checkpoint then
+			return trail
+		end
+	end
+	return nil
+end
+
+-- Equip intent: only a trail the player's best checkpoint has unlocked.
+function Rules.equip(config: any, data: any, id: string): boolean
+	for _, trail in config.trails do
+		if trail.id == id and trail.stage <= (data.best or 1) then
+			data.trail = id
+			return true
+		end
+	end
+	return false
 end
 
 -- Label for the stage counter, e.g. "Stage 3 / 8" or "Finished!".
