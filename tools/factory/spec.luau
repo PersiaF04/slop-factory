@@ -8,6 +8,7 @@ local Audience = require("./audience")
 local AvatarFx = require("../../packages/framework/src/AvatarFx")
 local Catalogue = require("../../packages/framework/src/Catalogue")
 local Collectibles = require("../../packages/framework/src/Collectibles")
+local LiveEvents = require("../../packages/framework/src/LiveEvents")
 local Localization = require("./localization")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
@@ -58,6 +59,21 @@ local function schemaFor(template: string): any
 		end
 	end
 	return schema
+end
+
+-- Checks an optional `liveops` block: the streak's currency and the event schedule.
+local function checkLiveOps(spec: any, errors: { string })
+	local liveops = spec.liveops
+	if liveops == nil then
+		return
+	end
+	local streak = liveops.streak
+	if streak and streak.currency and not table.find(spec.currencies or {}, streak.currency) then
+		table.insert(errors, `liveops.streak.currency: unknown currency {streak.currency}`)
+	end
+	for _, message in LiveEvents.validate(liveops.events or {}) do
+		table.insert(errors, `liveops.{message}`)
+	end
 end
 
 -- Badge and leaderboard ids name save keys and DataStores, so they must be unique.
@@ -119,6 +135,14 @@ local CHECKS = {
 		local ok, err = pcall(Collectibles.new, spec.collection)
 		if not ok then
 			table.insert(errors, `collection: {err}`)
+		end
+		local pity = spec.summon.pity
+		local rarityOk = not pity
+		for _, rarity in spec.collection.rarities do
+			rarityOk = rarityOk or rarity.name == pity.rarity
+		end
+		if not rarityOk then
+			table.insert(errors, `summon.pity.rarity: unknown rarity {pity.rarity}`)
 		end
 		local starter = false
 		for _, unit in spec.collection.collectibles do
@@ -498,6 +522,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 		end
 	end
 	checkCommon(spec, errors)
+	checkLiveOps(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then
