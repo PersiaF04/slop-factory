@@ -76,7 +76,12 @@ return function(t)
 		)
 		t.expect(
 			result.status == "failed"
-				and string.find(result.message, "firstRebirth returned 403: insufficient scope", 1, true)
+				and string.find(
+					result.message,
+					"firstRebirth returned 403: insufficient scope",
+					1,
+					true
+				)
 		)
 	end)
 end
