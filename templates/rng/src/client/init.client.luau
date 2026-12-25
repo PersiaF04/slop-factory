@@ -13,6 +13,7 @@ local AccessibilityPanel = require(Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Rng.Config)
 local Actions = require(Framework.device.Actions)
 local Feedback = require(Framework.Feedback)
+local Fit = require(Framework.device.Fit)
 local Layout = require(Framework.device.Layout)
 local LeaderboardPanel = require(Framework.LeaderboardPanel)
 local OnboardingHint = require(Framework.OnboardingHint)
@@ -20,6 +21,7 @@ local Panels = require(Framework.Panels)
 local Odds = require(Framework.Odds)
 local Rules = require(ReplicatedStorage.Rng.Rules)
 local Style = require(Framework.Style)
+local Slots = require(ReplicatedStorage.Rng.Slots)
 local StreakPanel = require(Framework.StreakPanel)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
@@ -77,13 +79,16 @@ Panels.exclusive(panels, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)
 
-local function label(props: { [string]: any }): any
+local function label(props: { [string]: any }, slot: any?, i: number?): any
 	local l = Instance.new(props.ClassName or "TextLabel")
 	l.TextScaled, l.Font = true, (Enum.Font :: any)[style.font]
 	for key, value in props do
 		if key ~= "ClassName" then
 			(l :: any)[key] = value
 		end
+	end
+	if slot then
+		Fit.apply(l, slot, i)
 	end
 	l.Parent = props.Parent or gui
 	Instance.new("UICorner").Parent = l
@@ -95,31 +100,30 @@ local function label(props: { [string]: any }): any
 	return l
 end
 
-local function button(props: { [string]: any }, onTap: () -> ()): any
+local function button(props: { [string]: any }, onTap: () -> (), slot: any?, i: number?): any
 	props.ClassName = "TextButton"
 	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromHex(Config.theme.accent)
-	local b = label(props)
+	local b = label(props, slot, i)
 	local size = Instance.new("UISizeConstraint")
 	size.MinSize, size.Parent = Vector2.new(56, 44), b -- touch target (Layout.MIN_TOUCH)
 	b.Activated:Connect(onTap)
 	return b
 end
 
-local banner = label({ Size = UDim2.fromScale(0.5, 0.07), Position = UDim2.fromScale(0.25, 0.02) })
-local status = label({ Size = UDim2.fromScale(0.4, 0.04), Position = UDim2.fromScale(0.3, 0.1) })
+-- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
+local banner = label({}, Slots.banner)
+local status = label({}, Slots.status)
 banner.Text = Rules.TEXT.prompt
 -- The next goal (about 2 minutes away) over the longer one and the closest set bonus.
-local goals = label({ Size = UDim2.fromScale(0.4, 0.1), Position = UDim2.fromScale(0.3, 0.21) })
+local goals = label({}, Slots.goals)
 
 local function roll()
 	remotes.Roll:FireServer()
 end
 button({
 	Text = Rules.TEXT.roll,
-	Size = UDim2.fromScale(0.3, 0.12),
-	Position = UDim2.fromScale(0.35, 0.84),
 	BackgroundColor3 = Color3.fromHex(Config.theme.primary),
-}, roll)
+}, roll, Slots.roll)
 local function onPress(handler: () -> ()): (any) -> ()
 	return function(state)
 		if state == Enum.UserInputState.Begin then
@@ -141,20 +145,16 @@ local function toggleAuto()
 	ContextActionService:SetTitle("AutoRoll", autoButton.Text) -- the touch button too
 	remotes.AutoRoll:FireServer(auto)
 end
-autoButton = button({
-	Text = Rules.TEXT.off,
-	Size = UDim2.fromScale(0.14, 0.07),
-	Position = UDim2.fromScale(0.67, 0.86),
-}, toggleAuto)
+autoButton = button({ Text = Rules.TEXT.off }, toggleAuto, Slots.auto)
 Actions.bind(ContextActionService, "AutoRoll", {
 	title = Rules.TEXT.off,
 	keyboard = { Enum.KeyCode.T },
 	gamepad = { Enum.KeyCode.ButtonY },
 }, onPress(toggleAuto))
 
-local function list(position: UDim2): ScrollingFrame
+local function list(slot: any): ScrollingFrame
 	local frame = Instance.new("ScrollingFrame")
-	frame.Size, frame.Position = UDim2.fromScale(0.22, 0.55), position
+	Fit.apply(frame, slot)
 	frame.AutomaticCanvasSize, frame.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
 	frame.BackgroundTransparency, frame.Parent = 0.5, gui
 	local layout = Instance.new("UIListLayout")
@@ -162,8 +162,8 @@ local function list(position: UDim2): ScrollingFrame
 		UDim.new(0, 4), Enum.SortOrder.LayoutOrder, frame
 	return frame
 end
-local board = list(UDim2.fromScale(0.02, 0.2))
-local shelf = list(UDim2.fromScale(0.76, 0.2))
+local board = list(Slots.board)
+local shelf = list(Slots.shelf)
 
 local store = table.clone(Config.monetization.passes)
 for _, product in Config.monetization.products do
@@ -171,11 +171,7 @@ for _, product in Config.monetization.products do
 end
 for index, item in store do
 	local isPotion = item.grant ~= nil and item.grant.action == "potion"
-	local b = button({
-		Text = item.name,
-		Size = UDim2.fromScale(0.14, 0.06),
-		Position = UDim2.fromScale(0.02 + (index - 1) * 0.15, 0.78),
-	}, function()
+	local b = button({ Text = item.name }, function()
 		if item.perk then
 			MarketplaceService:PromptGamePassPurchase(player, item.id)
 		elseif isPotion then
@@ -183,7 +179,7 @@ for index, item in store do
 		else
 			MarketplaceService:PromptProductPurchase(player, item.id)
 		end
-	end)
+	end, Slots.store, index)
 	-- Potions change roll odds (#320): hidden unless the server says this player may buy one.
 	if isPotion then
 		local function show()
@@ -243,12 +239,10 @@ end
 -- Full-screen title card for rolls rare enough for the style (1% for anime, 0.1% classic).
 local card = label({
 	Visible = false,
-	Size = UDim2.fromScale(1, 0.3),
-	Position = UDim2.fromScale(0, 0.35),
 	ZIndex = 5,
 	BackgroundColor3 = Color3.fromHex(style.titleCard.background),
 	TextColor3 = Color3.fromHex(Style.titleText(style)),
-})
+}, Slots.card)
 
 remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(id, next)
 	local firstFind = index[id] == nil
@@ -281,11 +275,7 @@ remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(id, next)
 	render()
 end)
 -- Another player's rare roll: a toast under the status line for a few seconds.
-local toast = label({
-	Visible = false,
-	Size = UDim2.fromScale(0.5, 0.05),
-	Position = UDim2.fromScale(0.25, 0.15),
-})
+local toast = label({ Visible = false }, Slots.toast)
 local shown = 0
 remotes:WaitForChild("RareRoll").OnClientEvent:Connect(function(who, id)
 	for _, item in Config.collection.collectibles do
