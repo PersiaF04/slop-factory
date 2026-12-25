@@ -33,6 +33,8 @@
 <text x="840.0" y="212.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">builds on</text>
 <path d="M980.0 120.0Q984.8 152.4 980.0 180.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
 <text x="980.0" y="142.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">verifies</text>
+<path d="M900.0 120.0Q815.0 140.0 750.0 180.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
+<text x="820.0" y="142.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">checks device rules</text>
 <path d="M770.0 340.0Q835.2 302.4 910.0 260.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
 <text x="840.0" y="292.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">builds</text>
 <path d="M800.0 380.0Q982.4 375.2 1160.0 380.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
@@ -57,6 +59,10 @@
 <text x="1385.0" y="155.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">queries metrics</text>
 <path d="M1610.0 180.0Q1610.0 150.0 1610.0 120.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
 <text x="1530.0" y="155.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">shows verdicts</text>
+<rect x="1440" y="340" width="200" height="80" rx="14" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/><rect x="1439.4" y="340.6" width="200" height="80" rx="14" fill="none" stroke="#1e1e1e" stroke-width="1" opacity="0.6"/>
+<text x="1540" y="375" font-size="20" text-anchor="middle"><tspan x="1540" dy="0">Live-ops tool</tspan><tspan x="1540" dy="24">(Lune)</tspan></text>
+<path d="M1440.0 380.0Q1400.0 380.0 1360.0 380.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
+<text x="1400.0" y="444.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">writes live config</text>
 <path d="M240.0 380.0Q280.0 384.8 320.0 380.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
 <text x="280.0" y="442.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">voice, SFX</text>
 </svg>

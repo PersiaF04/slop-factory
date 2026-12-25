@@ -1,0 +1,8 @@
+{
+  "currencies": { "Coins": 75 },
+  "stats": { "hunger": 64, "mood": 88.5, "energy": 40 },
+  "cared": { "hunger": 6, "mood": 2 },
+  "growth": 18,
+  "income": 1.5,
+  "updatedAt": 1766619000
+}

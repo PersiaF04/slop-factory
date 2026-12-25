@@ -28,4 +28,5 @@ return {
 	stages = { "steps", "gap", "beam", "steps", "zigzag", "gap", "beam", "zigzag" },
 	template = "obby",
 	theme = { accent = "#ffa94d", primary = "#845ef7" },
+	uniqueMechanic = "Climb a tower of lantern stages where every checkpoint relights the path below",
 }

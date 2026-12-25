@@ -1,5 +1,6 @@
 -- Loads a game spec: YAML -> schema check (field-path errors) -> framework validators
--- (collectibles, products, passes) -> cross-field checks. Returns the spec or a list of errors.
+-- (collectibles, products, passes) -> cross-field checks, plus the optional `social` block.
+-- Returns the spec or a list of errors.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Catalogue = require("../../packages/framework/src/Catalogue")
@@ -9,9 +10,22 @@ local Schema = require("./schema")
 
 local Spec = {}
 
+-- Every template's spec names the one mechanic that sets the game apart (Roblox penalises
+-- near-identical experiences; see docs/decisions.md). Added here so no template can omit it.
+local UNIQUE_MECHANIC = { type = "string", minLength = 20 }
+
+-- The optional `social` block any template may add, checked on its own (not a template).
+local SOCIAL = serde.decode("json", fs.readFile("tools/factory/schemas/social.schema.json"))
+
 local function schemaFor(template: string): any
 	local path = `tools/factory/schemas/{template}.schema.json`
-	return if fs.isFile(path) then serde.decode("json", fs.readFile(path)) else nil
+	if not fs.isFile(path) then
+		return nil
+	end
+	local schema = serde.decode("json", fs.readFile(path))
+	schema.properties.uniqueMechanic = UNIQUE_MECHANIC
+	table.insert(schema.required, "uniqueMechanic")
+	return schema
 end
 
 -- Checks the schema can't express, per template.
@@ -225,7 +239,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	if not ok then
 		return nil, { `(root): invalid YAML: {spec}` }
 	end
-	local schema = schemaFor(template)
+	local schema = CHECKS[template] and schemaFor(template)
 	if not schema then
 		return nil, { `template: unknown template {template}` }
 	end
@@ -234,7 +248,23 @@ function Spec.parse(text: string, template: string): (any, { string })
 	if translations then
 		spec.translations = nil
 	end
+	-- Social loops are opt-in for every template: check the block on its own schema.
+	local social = if type(spec) == "table" then spec.social else nil
+	if social ~= nil then
+		spec.social = nil
+	end
 	local errors = Schema.validate(schema, spec)
+	if social ~= nil then
+		spec.social = social
+		for _, message in Schema.validate(SOCIAL, social) do
+			local path = string.gsub(message, "^%(root%)", "", 1)
+			table.insert(errors, if path == message then `social.{message}` else `social{path}`)
+		end
+		local invites = type(social) == "table" and social.invites
+		if #errors == 0 and invites and not table.find(spec.currencies or {}, invites.currency) then
+			table.insert(errors, `social.invites.currency: unknown currency {invites.currency}`)
+		end
+	end
 	if #errors > 0 then
 		return nil, errors
 	end

@@ -1,0 +1,27 @@
+{
+  "$comment": "Optional `social` block any template's spec may add (framework social loops, #95).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "friendBonus": {
+      "type": "object", "additionalProperties": false, "required": ["perFriend", "maxFriends"],
+      "properties": {
+        "perFriend": { "type": "number", "minimum": 0, "maximum": 1 },
+        "maxFriends": { "type": "integer", "minimum": 0, "maximum": 10 }
+      }
+    },
+    "invites": {
+      "type": "object", "additionalProperties": false,
+      "required": ["currency", "inviteeReward", "inviterReward", "maxInviterRewards"],
+      "properties": {
+        "currency": { "type": "string" },
+        "inviteeReward": { "type": "integer", "minimum": 0 },
+        "inviterReward": { "type": "integer", "minimum": 0 },
+        "maxInviterRewards": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "visits": { "enum": ["everyone", "friends", "nobody"] },
+    "stealShield": { "type": "number", "minimum": 0, "maximum": 600 },
+    "paidTrading": { "type": "boolean" }
+  }
+}
