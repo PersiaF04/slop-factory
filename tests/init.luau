@@ -68,6 +68,7 @@ local SPECS = {
 	Tycoon = require("./Tycoon.spec"),
 	TycoonHud = require("./TycoonHud.spec"),
 	TycoonWorld = require("./TycoonWorld.spec"),
+	DefenseWorld = require("./DefenseWorld.spec"),
 	Heist = require("./Heist.spec"),
 	CollectorView = require("./CollectorView.spec"),
 	AssetsPng = require("./AssetsPng.spec"),
