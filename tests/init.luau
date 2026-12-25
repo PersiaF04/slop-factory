@@ -6,6 +6,7 @@ local SPECS = {
 	FactoryCli = require("./FactoryCli.spec"),
 	Architecture = require("./Architecture.spec"),
 	TrailerPlan = require("./TrailerPlan.spec"),
+	TrailerClips = require("./TrailerClips.spec"),
 	TrailerPackage = require("./TrailerPackage.spec"),
 	TrailerAudio = require("./TrailerAudio.spec"),
 	Guard = require("./Guard.spec"),
@@ -47,6 +48,7 @@ local SPECS = {
 	TextGate = require("./TextGate.spec"),
 	Rng = require("./Rng.spec"),
 	Rpg = require("./Rpg.spec"),
+	RpgCombat = require("./RpgCombat.spec"),
 	Defense = require("./Defense.spec"),
 	DefenseSim = require("./DefenseSim.spec"),
 	DefenseMeta = require("./DefenseMeta.spec"),
@@ -82,8 +84,10 @@ local SPECS = {
 	ArtManifest = require("./ArtManifest.spec"),
 	ArtImport = require("./ArtImport.spec"),
 	Palette = require("./Palette.spec"),
+	Accessibility = require("./Accessibility.spec"),
 	Models = require("./Models.spec"),
 	MapKit = require("./MapKit.spec"),
+	DefenseKit = require("./DefenseKit.spec"),
 	Leaderboards = require("./Leaderboards.spec"),
 }
 
