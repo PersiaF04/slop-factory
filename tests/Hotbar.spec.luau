@@ -1,3 +1,4 @@
+local FakeClient = require("./device/FakeClient")
 local Hotbar = require("../packages/framework/src/Hotbar")
 
 return function(t)
@@ -59,5 +60,49 @@ return function(t)
 		t.expect(bar.selected == nil and Hotbar.current(bar) == nil)
 		t.expect(not Hotbar.prune(bar, { a = true }), "nothing left to prune")
 		t.expect(Hotbar.cycle(bar, 1) == "a")
+	end)
+
+	t.test("the mounted bar picks by touch, number key and bumper, and refreshes", function()
+		local gui, bound, equips = FakeClient.make("ScreenGui", {}), {}, {}
+		local bar = Hotbar.new(3)
+		Hotbar.assign(bar, 1, "a")
+		Hotbar.assign(bar, 3, "c")
+		local savedUi = Hotbar.ui
+		Hotbar.ui = FakeClient.ui
+		local mounted = Hotbar.mount(bar, {
+			gui = gui,
+			cas = FakeClient.cas(bound),
+			label = string.upper,
+			onSelect = function(uid)
+				table.insert(equips, uid)
+			end,
+		})
+		Hotbar.ui = savedUi
+		t.expect(gui.ScreenInsets == "ScreenInsets.CoreUISafeInsets", "inside the safe area")
+		t.expect(#mounted.buttons == 3 and mounted.buttons[1].Text == "A")
+		t.expect(mounted.buttons[2].Text == "", "an empty slot shows no item")
+		local floor = mounted.buttons[1]._children[1].MinSize
+		t.expect(floor.x >= 64 and floor.y >= 64, "touch slots of at least 64 px")
+
+		mounted.buttons[3].Activated:Fire()
+		t.expect(equips[1] == "c" and mounted.buttons[3].BackgroundTransparency == 0)
+		mounted.buttons[2].Activated:Fire()
+		t.expect(#equips == 1, "tapping an empty slot sends nothing")
+
+		local press = function(key)
+			bound.Hotbar("Hotbar", "UserInputState.Begin", { KeyCode = `KeyCode.{key}` })
+		end
+		press("One")
+		t.expect(equips[2] == "a", "number key 1")
+		press("ButtonR1")
+		t.expect(equips[3] == "c", "right bumper cycles forward past the empty slot")
+		press("ButtonL1")
+		t.expect(equips[4] == "a", "left bumper cycles back")
+		bound.Hotbar("Hotbar", "UserInputState.End", { KeyCode = "KeyCode.Three" })
+		t.expect(#equips == 4, "only the press counts, not the release")
+
+		Hotbar.prune(bar, { c = true })
+		mounted.refresh()
+		t.expect(mounted.buttons[1].Text == "" and mounted.buttons[3].Text == "C")
 	end)
 end
