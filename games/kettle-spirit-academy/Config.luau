@@ -3,6 +3,15 @@
 return {
 	ascension = { bonus = 0.5, growth = 1.6, name = "Reboil", total = 2500 },
 	attack = { cooldown = 0.5 },
+	badges = {
+		{
+			count = 1,
+			description = "Reach your first training milestone",
+			id = "firstWhistle",
+			name = "First Whistle",
+			on = "milestone",
+		},
+	},
 	coins = "Coins",
 	currencies = { "Coins" },
 	duel = { dailyWins = 5, health = 180, inviteSeconds = 30, reward = 45 },

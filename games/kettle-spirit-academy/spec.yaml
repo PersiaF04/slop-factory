@@ -73,3 +73,5 @@ returns:
 monetization:
   products: [{ id: 61, name: Instant Full Boil, grant: { action: transform } }]
   passes: [{ id: 62, name: Double Steam, perk: { train: 2 } }]
+badges:
+  - { id: firstWhistle, name: First Whistle, description: Reach your first training milestone, on: milestone }
