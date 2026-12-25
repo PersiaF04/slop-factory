@@ -38,6 +38,8 @@ return {
 	-- Return hook: free Luck Potions on the first visit of each streak day (day 7 is the big
 	-- one); missing a day starts again at day 1, and potions never cost the streak anything.
 	returns = { daily = { 1, 1, 2, 2, 3, 3, 5 } },
+	-- Live config events (`lune run tools/liveops`); their boost raises luck, capped at max.
+	liveops = { events = {} },
 	monetization = {
 		products = { { id = 41, name = "Luck Potion", grant = { action = "potion" } } },
 		passes = {

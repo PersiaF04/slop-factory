@@ -11,6 +11,7 @@ return {
 		},
 	},
 	coins = "Coins",
+	compost = { bonus = 0.1, cost = 500 },
 	currencies = { "Coins" },
 	daily = {
 		rewards = { 20, 40, 60, 100, 150, 250, 500 },
