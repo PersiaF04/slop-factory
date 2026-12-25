@@ -79,4 +79,8 @@ return function(t)
 			#offer == 2 and #View.toggle(offer, "i2") == 1 and View.toggle(offer, "i2")[1] == "i3"
 		)
 	end)
+
+	t.test("the rebirth button shows the next rebirth's cost", function()
+		t.expect(View.rebirth(45000, "Cash") == "Rebirth (45000 Cash)")
+	end)
 end

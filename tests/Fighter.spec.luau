@@ -63,7 +63,10 @@ return function(t)
 	t.test("the HUD's next goal is the nearest milestone and the long goal is further", function()
 		local fresh = Rules.goals(Config, Rules.defaults(Config))
 		t.expect(fresh.next.name == "Crash Spoon" and fresh.next.need == 25, fresh.next.name)
-		t.expect(fresh.long.name == "Breakfast Ascension" and fresh.long.need == 2000)
+		t.expect(fresh.long.name == "Toast Glow" and fresh.long.need == 2000, fresh.long.name)
+		local glowing =
+			{ stats = { power = 2000 }, transform = { unlocked = { toast_glow = true } } }
+		t.expect(Rules.goals(Config, glowing).long.name == "Comet", "next tier waits on a raid")
 		local mid = Rules.goals(Config, { stats = { power = 30, speed = 30, spirit = 50 } })
 		t.expect(
 			mid.next.name == "Lantern Heart" and mid.next.have == 50 and mid.next.stat == "spirit"
@@ -74,9 +77,9 @@ return function(t)
 		)
 		local done = Rules.goals(Config, { stats = { power = 30000, speed = 30, spirit = 60 } })
 		t.expect(done.next == nil and done.long == nil)
-		local tiered = table.clone(Config)
-		tiered.transformation = { name = "Tiers", charge = {}, tiers = {} } -- no single total
-		t.expect(Rules.goals(tiered, Rules.defaults(Config)).long.name == "Puddle")
+		local single = table.clone(Config)
+		single.transformation = { name = "One Form", total = 3000 }
+		t.expect(Rules.goals(single, Rules.defaults(Config)).long.name == "One Form")
 	end)
 
 	t.test("property: a goal is always ahead until the top rank and every technique", function()
