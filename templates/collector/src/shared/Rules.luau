@@ -109,4 +109,49 @@ function Rules.freePlot(plotOf: { [any]: number }): number
 	return plot
 end
 
+-- What every client sees of one base: placed characters by uid, carried uids, lock state.
+function Rules.baseView(
+	data: any,
+	plot: number,
+	carried: { [string]: boolean },
+	locked: boolean
+): any
+	local placed = {}
+	for uid, item in data.inventory do
+		if item.equipped then
+			placed[uid] = item.id
+		end
+	end
+	return { plot = plot, placed = placed, carried = carried, locked = locked }
+end
+
+-- Trade handshake: records that `a` asked `b`; true once both have asked each other.
+function Rules.ask(asked: { [any]: any }, a: any, b: any): boolean
+	if a == b then
+		return false
+	elseif asked[b] == a then
+		asked[a], asked[b] = nil, nil
+		return true
+	end
+	asked[a] = b
+	return false
+end
+
+-- Remote check for a trade offer: a list of at most `max` uid strings.
+function Rules.uidList(max: number): (value: any) -> boolean
+	return function(value)
+		if type(value) ~= "table" or #value > max then
+			return false
+		end
+		local count = 0
+		for key, uid in value do
+			count += 1
+			if type(key) ~= "number" or type(uid) ~= "string" or #uid > 16 then
+				return false
+			end
+		end
+		return count == #value
+	end
+end
+
 return Rules
