@@ -148,6 +148,26 @@ local CHECKS = {
 				)
 			end
 		end
+		-- Trails are the climb's wow moments: the first lands early, each later one higher up.
+		local seen, last = {}, 1
+		for index, trail in spec.trails do
+			local path = `trails[{index}]`
+			if seen[trail.id] then
+				table.insert(errors, `{path}.id: duplicate {trail.id}`)
+			elseif trail.stage <= last or trail.stage > #spec.stages + 1 then
+				table.insert(
+					errors,
+					`{path}.stage: must climb, up to the finish ({#spec.stages + 1})`
+				)
+			end
+			seen[trail.id], last = true, trail.stage
+		end
+		if spec.trails[1].stage > 4 then
+			table.insert(
+				errors,
+				"trails[1].stage: must be at most 4 so the first unlock lands early"
+			)
+		end
 	end,
 	tycoon = function(spec: any, errors: { string })
 		for field, currency in { cash = spec.cash, ["rebirth.currency"] = spec.rebirth.currency } do
