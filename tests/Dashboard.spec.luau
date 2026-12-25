@@ -19,6 +19,16 @@ return function(t)
 		t.expect(near(pebble.d1, 0.11) and pebble.hint == "kill")
 	end)
 
+	t.test("D30 sits next to D1 and D7, a dash without data", function()
+		t.expect(near(Metrics.summarize(fixture.games[1]).d30, 100 / 2000))
+		t.expect(Metrics.summarize(fixture.games[2]).d30 == nil)
+		local html = Render.html(fixture)
+		local d7 = string.find(html, "<dt>D7 retention</dt>", 1, true)
+		local d30 = string.find(html, "<dt>D30 retention</dt><dd>5.0%</dd>", 1, true)
+		t.expect(d7 and d30 and d30 > d7, "D30 follows D7")
+		t.expect(string.find(html, "<dt>D30 retention</dt><dd>–</dd>", 1, true), "no D30 yet")
+	end)
+
 	t.test("plays per platform per clip, merged and ranked", function()
 		local clips = Metrics.summarize(fixture.games[1]).clips
 		t.expect(#clips == 3, `{#clips} rows`)

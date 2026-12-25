@@ -1,7 +1,7 @@
 --!strict
 -- The winners dashboard's export (tools/dashboard, fixtures/sample.json) from the nightly
 -- report: per published game, the queried day (DAU, Robux as ARPDAU x DAU, ScriptError
--- count), that day's D1/D7 cohort as player counts, and the repo's `v*` release tags (a live
+-- count), that day's D1/D7/D30 cohort as player counts, and the repo's `v*` release tags (a live
 -- publish ships every game, so they share them). Games whose query failed are left out.
 local Export = {}
 
@@ -31,6 +31,7 @@ function Export.build(report: any, releases: { any }): any
 					size = row.cohort,
 					d1 = round(row.d1 and row.d1 * row.cohort),
 					d7 = round(row.d7 and row.d7 * row.cohort),
+					d30 = round(row.d30 and row.d30 * row.cohort),
 				})
 			end
 			table.insert(games, {

@@ -41,6 +41,7 @@ return function(t)
 		local day = kite.days[1]
 		t.expect(day.dau == 2400 and day.robux == 5160 and day.errors == 18, day.robux)
 		t.expect(kite.cohorts[1].size == 1180 and kite.cohorts[1].d1 == 168)
+		t.expect(kite.cohorts[1].d30 == 13, "D30 as players of the cohort")
 		local summary = Metrics.summarize(kite)
 		t.expect(math.abs(summary.robuxPerDau :: number - 2.15) < 1e-9)
 		t.expect(
