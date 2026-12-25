@@ -44,8 +44,9 @@ collection:
     - { id: pickle_pharaoh, name: Pickle Pharaoh, rarity: Rare, value: 400, income: 9 }
     - { id: bagelphant, name: Bagelphant, rarity: Rare, value: 900, income: 18 }
     - { id: moon_muffin, name: Moon Muffin Supreme, rarity: Legendary, value: 6000, income: 90 }
-# A robbed base can't be robbed again for 2 minutes, so no one is farmed.
-social: { stealShield: 120 }
+# A robbed base can't be robbed again for 2 minutes, so no one is farmed; anyone may visit a
+# base until its host picks friends or nobody.
+social: { stealShield: 120, visits: everyone }
 monetization:
   # Placeholder ids until the products exist on Roblox.
   products:

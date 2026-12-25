@@ -9,7 +9,11 @@ local Sim = {}
 Sim.MODELS = {
 	simulator = require("./models/simulator"),
 	defense = require("./models/defense"),
+<<<<<<< HEAD
 	tame = require("./models/tame"),
+=======
+	obby = require("./models/obby"),
+>>>>>>> origin/main
 }
 
 Sim.RULES = serde.decode("json", fs.readFile("tools/sim/rules.json"))
