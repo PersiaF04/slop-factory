@@ -209,7 +209,7 @@ function Rules.goals(config: any, data: any, eventOn: boolean?): { next: string,
 		next = nextGoal,
 		long = if best > 0
 			then `Beat your best lap: {Rules.clock(best)}`
-			elseif stage > total then nil
+			elseif stage > total then "Next lap: climb it without skips for a time"
 			else `Reach the finish: {total} stages`,
 	}
 end
@@ -249,6 +249,30 @@ function Rules.useToken(economy: any, owner: any, data: any, total: number): boo
 	end
 	economy:apply(owner, data, { currency = "skips", amount = -1, reason = "SkipToken" })
 	return Rules.skip(data, total)
+end
+
+-- The social goal: the friend just ahead of you on best stage ("Pass Name: stage 9"), "Top
+-- of your friends" when none is, "" with no friends playing. `entries` are Leaderboards
+-- entries for you and your friends; your own score is taken live from `best`.
+function Rules.friendGoal(
+	entries: { any },
+	me: number,
+	best: number,
+	names: { [number]: string }
+): string
+	local ahead, friends = nil, 0
+	for _, entry in entries do
+		if entry.userId ~= me then
+			friends += 1
+			if entry.score > best and (ahead == nil or entry.score < ahead.score) then
+				ahead = entry
+			end
+		end
+	end
+	if ahead then
+		return `Pass {names[ahead.userId] or ahead.userId}: stage {ahead.score}`
+	end
+	return if friends > 0 then "Top of your friends" else ""
 end
 
 -- Label for the stage counter, e.g. "Stage 3 / 8" or "Finished!".

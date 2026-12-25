@@ -188,10 +188,13 @@ function Meta.setLoadout(data: any, ids: { string }, slots: number): boolean
 	return true
 end
 
--- Coins for a finished match: each cleared wave, plus a bonus for winning.
+-- Coins for a finished match: each cleared wave, `killShare` of the kill bounty (so every
+-- kill counts, won or lost), plus a bonus for winning.
 function Meta.reward(config: any, match: any): number
 	local cleared = if match.result == "won" then match.wave else math.max(match.wave - 1, 0)
+	local kills = math.floor((match.bounty or 0) * (config.rewards.killShare or 0))
 	return cleared * config.rewards.perWave
+		+ kills
 		+ (if match.result == "won" then config.rewards.win else 0)
 end
 

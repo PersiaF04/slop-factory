@@ -72,4 +72,25 @@ return function(t)
 			t.expect(player:goals().long == "Windy Cliffs")
 		end
 	)
+
+	t.test("the obby bot climbs at a first-timer's pace and laps through the real rules", function()
+		local obby = template("obby")
+		local player = obby.Bot.new(obby.Config, obby.Bot.deps(FRAMEWORK, obby))
+		local events = {}
+		for now = 1, 8 do
+			events = player:step(now)
+		end
+		t.expect(events[1] == "reward" and player.data.stage == 2, "stage 1 in 8 s")
+		t.expect(
+			player:goals().next == 8 and player:goals().long == "Unlock Ember Trail at checkpoint 3"
+		)
+		for now = 9, 16 do
+			events = player:step(now)
+		end
+		t.expect(events[2] == "wow" and player.data.trail == "ember", "first trail at 16 s")
+		for now = 17, 600 do
+			player:step(now)
+		end
+		t.expect(player.data.bestTime > 0 and player.data.deaths > 0, "laps timed, falls counted")
+	end)
 end
