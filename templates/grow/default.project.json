@@ -5,6 +5,20 @@
     "ReplicatedStorage": {
       "Framework": { "$path": "../../packages/framework/src" },
       "Grow": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "GrowServer": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "GrowClient": { "$path": "src/client" }
+      }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" }
+      }
     }
   }
 }
