@@ -15,10 +15,10 @@ local Analytics = require(Framework.Analytics)
 local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
-local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
+local LiveOps = require(Framework.LiveOps)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
@@ -113,10 +113,28 @@ end
 local social =
 	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 
-local daily = Rules.daily(Config)
-local function multiplier(player: Player, data: any): number
+-- Live ops: the daily streak pays Cash on a ClaimStreak tap (StreakSync out) and LiveConfig
+-- events add their boosts to the `event` source, on top of the local weekend boost.
+local multipliers: { [string]: { number } } = {}
+local live = LiveOps.start({
+	config = Config.liveops,
+	saves = saves,
+	economy = economy,
+	multipliers = multipliers,
+	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	analytics = analytics,
+}, ReplicatedStorage)
+local function eventBoost(): number
 	local boost = Rules.eventBoost(Config, LiveEvents, os.time())
-	return Rules.multiplier(Config, data, (perks(player)), boost, social.bonus(player))
+	local bonuses: { number } = multipliers.event or {}
+	for _, bonus in bonuses do
+		boost += bonus
+	end
+	return boost
+end
+
+local function multiplier(player: Player, data: any): number
+	return Rules.multiplier(Config, data, (perks(player)), eventBoost(), social.bonus(player))
 end
 
 local function part(
@@ -170,13 +188,13 @@ local function render(player: Player, data: any)
 			local p = part(model.Buttons, `Buy {button.id}`, { 6, 1, 6 }, pad, origin)
 			p.CanTouch = false
 			p:SetAttribute("Label", `{button.name}: {button.cost}`)
-			onOwnerTouch(p, player, function(live)
-				local bought, reason = Rules.buy(Config, economy, player, live, button.id)
+			onOwnerTouch(p, player, function(saved)
+				local bought, reason = Rules.buy(Config, economy, player, saved, button.id)
 				if bought then
 					feel:FireClient(player, "Buy", -button.cost)
 					moments.mark("milestone", button.id, player)
 					onboarding.did(player, "Buy")
-					render(player, live)
+					render(player, saved)
 				elseif reason ~= "not available" and Rules.jams(lastJam[player], os.clock()) then
 					lastJam[player] = os.clock()
 					feel:FireClient(player, "Jam", 0)
@@ -201,7 +219,8 @@ local function pending(player: Player, data: any)
 	player:SetAttribute("GoalProgress", progress)
 	player:SetAttribute("LongProgress", longProgress)
 	local now = os.time()
-	local boost, endsAt = Rules.eventBoost(Config, LiveEvents, now)
+	local _, endsAt = Rules.eventBoost(Config, LiveEvents, now)
+	local boost = eventBoost()
 	local left = if endsAt then SessionHooks.countdown(endsAt, now) else nil
 	local streak, event = Rules.returns(Config, data, boost, left)
 	player:SetAttribute("Streak", streak)
@@ -228,15 +247,15 @@ local function buildPlot(player: Player, index: number, data: any)
 	collector.CanTouch = false
 	-- The collector zone is created once and re-added after every pad rebuild in render().
 	collectorZones[player] = Zones.box(collector, collector.Size)
-	collectorZones[player].handler = function(live)
-		local collected = Rules.collect(Config, economy, player, live)
+	collectorZones[player].handler = function(saved)
+		local collected = Rules.collect(Config, economy, player, saved)
 		if collected > 0 then
 			feel:FireClient(player, "Collect", collected)
 			analytics.onboarding(player, "FirstCollect")
 			onboarding.rewarded(player)
 			onboarding.did(player, "Collect")
 		end
-		pending(player, live)
+		pending(player, saved)
 	end
 	model.Parent = workspace
 	plotOf[player] = model
@@ -271,11 +290,6 @@ task.spawn(function()
 					multiplier(player, data),
 					autoCollect
 				)
-				-- The daily streak pays itself on the first tick of each day (once: DailyStreak checks).
-				if DailyStreak.next(daily, data, os.time()) > 0 then
-					DailyStreak.claim(daily, economy, player, data, os.time())
-					analytics.custom(player, "DailyStreak", data.daily.streak)
-				end
 				data.lastSeen = os.time()
 				pending(player, data)
 			end
@@ -420,6 +434,7 @@ local function onPlayerAdded(player: Player)
 	local rebirths = Instance.new("IntValue")
 	rebirths.Name, rebirths.Value, rebirths.Parent = "Rebirths", data.rebirths, stats
 	stats.Parent = player
+	live.push(player)
 	player:SetAttribute("Visits", Rules.visitSetting(Config, data))
 	social.join(player, data, returning)
 	local away = os.time() - (data.lastSeen or os.time())
