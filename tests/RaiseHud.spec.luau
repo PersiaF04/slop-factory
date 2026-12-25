@@ -29,6 +29,9 @@ local function fits(slot: any, text: string): boolean
 	return n ~= nil and n <= slot.text[2]
 end
 
+local server = fs.readFile("templates/raise/src/server/init.server.luau")
+local NEXT_GOAL = string.match(server, 'nextGoal = "([^"]+)"')
+
 return function(t)
 	t.test("every slot is measured and fits every screen without overlap or clipping", function()
 		for name, slot in Slots do
@@ -57,6 +60,8 @@ return function(t)
 		end
 		t.expect(string.find(client, "Panels.exclusive(roots", 1, true), "Panels.exclusive")
 		t.expect(not string.find(client, "Visible = true", 1, true), "nothing opens itself")
+		t.expect(string.find(client, "entry.root.ZIndex = 2", 1, true), "panels draw over the HUD")
+		t.expect(string.find(client, "OnboardingHint.mount(gui, player), Slots.hint", 1, true))
 		t.expect(string.find(client, "Topbar.mount(", 1, true), "panels open from the top bar")
 		local dot = 'Cues.dot(`daily:{today}`, "menu:daily")'
 		t.expect(string.find(client, dot, 1, true), "a waiting daily reward is a dot")
@@ -102,6 +107,11 @@ return function(t)
 			t.expect(fits(Slots.goals, config.lineage.name), config.lineage.name)
 			t.expect(fits(Slots.goals, "Friends +15% each · Weekend +50%"), "bonuses")
 			t.expect(fits(Slots.release, config.lineage.name), config.lineage.name)
+			-- The onboarding hints the server sends (init.server.luau's steps and next goal).
+			local hints = { `Give your creature a {config.items[1].name}`, NEXT_GOAL }
+			for _, hint in hints do
+				t.expect(fits(Slots.hint, hint), hint)
+			end
 			for _, item in config.items do
 				t.expect(fits(Slots.goals, `{item.name} -> {item.stat} 100`), item.name)
 				t.expect(fits(Slots.bars, `{item.stat} 100`), item.stat)

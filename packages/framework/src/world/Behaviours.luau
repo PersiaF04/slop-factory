@@ -17,10 +17,11 @@ function Behaviours.resolveTarget(targets: { any }, target: string?): any?
 	if type(target) ~= "string" or target == "" then
 		return nil
 	end
-	local home = string.match(target, "^home:(.+)$")
+	local want = target :: string
+	local home = string.match(want, "^home:(.+)$")
 	for _, part in targets do
 		local id = part:GetAttribute("id")
-		if id == target or (home ~= nil and (part:GetAttribute("home") == home or id == home)) then
+		if id == want or (home ~= nil and (part:GetAttribute("home") == home or id == home)) then
 			return part
 		end
 	end
@@ -43,7 +44,7 @@ type Options = {
 
 function Behaviours.start(options: Options)
 	local now = options.now or os.clock
-	local delay = options.delay or task.delay
+	local delay: (number, () -> ()) -> () = options.delay or (task.delay :: any)
 	local cooldowns: { [any]: number } = {}
 	local flying: { [any]: Arc.Point } = {}
 
@@ -84,7 +85,7 @@ function Behaviours.start(options: Options)
 	function self.validate(player: any): boolean
 		local flight = flying[player]
 		flying[player] = nil
-		local root = flight and humanoidRoot(player)
+		local root: any = flight and humanoidRoot(player)
 		if not root then
 			return false
 		end
