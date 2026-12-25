@@ -32,6 +32,7 @@ local SessionHooks = require(Framework.SessionHooks)
 local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
 local Visits = require(Framework.Visits)
+local Zones = require(Framework.Zones)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -132,14 +133,18 @@ local function part(
 	return p
 end
 
--- A server-side touch by the plot's owner runs `handler` with their live save data.
+-- Physics-free pads (#584): each pad is a Zones.box the poll loop tests at 10 Hz against the
+-- owner's character position, so only the owner triggers it (a visitor just looks). `inside`
+-- is the caller-owned state Zones.step diffs against.
+local padZones: { [Player]: { any } } = {}
+local collectorZones: { [Player]: any } = {}
+local inside: { [Player]: { [any]: boolean } } = {}
+
 local function onOwnerTouch(pad: Part, owner: Player, handler: (any) -> ())
-	pad.Touched:Connect(function(hit)
-		local data = saves.get(owner)
-		if data and Rules.ownerTouch(hit.Parent, owner.Character) then
-			handler(data)
-		end
-	end)
+	local zone = Zones.box(pad, pad.Size)
+	zone.handler = handler
+	padZones[owner] = padZones[owner] or {}
+	table.insert(padZones[owner], zone)
 end
 
 -- Shows every built button's piece and every buyable button's pad; rebuilt after each change.
@@ -150,12 +155,20 @@ local function render(player: Player, data: any)
 	end
 	local origin = model:GetPivot().Position
 	model.Buttons:ClearAllChildren()
+	-- Pads are rebuilt each render: drop the stale zones and any inside marks they held.
+	padZones[player] = {}
+	inside[player] = nil
+	local collectorZone = collectorZones[player]
+	if collectorZone then
+		table.insert(padZones[player], collectorZone)
+	end
 	for index, button in Config.buttons do
 		local _, pad, build = Rules.slot(index)
 		if data.built[button.id] then
 			part(model.Buttons, button.id, { 8, 6, 8 }, build, origin)
 		elseif Rules.available(Config, data, button.id) then
 			local p = part(model.Buttons, `Buy {button.id}`, { 6, 1, 6 }, pad, origin)
+			p.CanTouch = false
 			p:SetAttribute("Label", `{button.name}: {button.cost}`)
 			onOwnerTouch(p, player, function(live)
 				local bought, reason = Rules.buy(Config, economy, player, live, button.id)
@@ -212,7 +225,10 @@ local function buildPlot(player: Player, index: number, data: any)
 	local buttons = Instance.new("Folder")
 	buttons.Name, buttons.Parent = "Buttons", model
 	local collector = part(model, "Collector", { 10, 1, 10 }, { 0, 1, -40 }, floor.Position)
-	onOwnerTouch(collector, player, function(live)
+	collector.CanTouch = false
+	-- The collector zone is created once and re-added after every pad rebuild in render().
+	collectorZones[player] = Zones.box(collector, collector.Size)
+	collectorZones[player].handler = function(live)
 		local collected = Rules.collect(Config, economy, player, live)
 		if collected > 0 then
 			feel:FireClient(player, "Collect", collected)
@@ -221,7 +237,7 @@ local function buildPlot(player: Player, index: number, data: any)
 			onboarding.did(player, "Collect")
 		end
 		pending(player, live)
-	end)
+	end
 	model.Parent = workspace
 	plotOf[player] = model
 	render(player, data)
@@ -262,6 +278,25 @@ task.spawn(function()
 				end
 				data.lastSeen = os.time()
 				pending(player, data)
+			end
+		end
+	end
+end)
+
+-- Pad poll at 10 Hz: each owner's character position is diffed against their zones by
+-- Zones.step; an entered zone runs its handler with the owner's live save data (#584).
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+		for player, zones in padZones do
+			local character = player.Character :: any
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local entered = Zones.step(zones, root and { [player] = root.Position } or {}, inside)
+			local data = saves.get(player)
+			if data then
+				for _, zone in entered[player] or {} do
+					zone.handler(data)
+				end
 			end
 		end
 	end
@@ -409,6 +444,9 @@ Players.PlayerRemoving:Connect(function(player)
 	if data and data.rebirths > 0 then
 		task.spawn(board.submit, player.UserId, data.rebirths)
 	end
+	padZones[player] = nil
+	collectorZones[player] = nil
+	inside[player] = nil
 	Rules.release(plots, player)
 	if plotOf[player] then
 		plotOf[player]:Destroy()
