@@ -46,6 +46,7 @@ local SPECS = {
 	LuauExec = require("./LuauExec.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
+	DailyStreak = require("./DailyStreak.spec"),
 	AnalyticsQuery = require("./AnalyticsQuery.spec"),
 }
 
