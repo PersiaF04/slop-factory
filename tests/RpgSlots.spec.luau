@@ -1,7 +1,12 @@
--- Rpg HUD slots (#735): every slot fits each Fit screen, and no two slots overlap except
--- panels, which share one place because only one is open at a time.
+-- Rpg HUD slots (#735): every slot fits each Fit screen with its text unclipped, and no two
+-- slots overlap, measured or not, except a group's, which the client shows one at a time.
 local Fit = require("../packages/framework/src/device/Fit")
 local Layout = require("../packages/framework/src/device/Layout")
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local serde = require("@lune/serde")
+local Config = require("../templates/rpg/src/shared/Config")
+local Hud = require("../templates/rpg/src/shared/Hud")
 local Slots = require("../templates/rpg/src/shared/Slots")
 local Rules = require("../templates/rpg/src/shared/Rules")
 local GoalRail = require("../packages/framework/src/GoalRail")
@@ -12,10 +17,12 @@ return function(t)
 		t.expect(#findings == 0, table.concat(findings, "; "))
 		t.expect(Slots.goals.count == GoalRail.MAX_SLOTS, "one rail slot per GoalRail slot")
 		t.expect(Slots.stats.count == #Rules.STATS, "one stat button per stat")
-		t.expect(Slots.menu.count == Slots.more.count, "two menu rows")
+		-- Eight menu buttons at most (with Ranks), then the store, in the two thumb-zone rows.
+		local store = #Config.monetization.passes + #Config.monetization.products
+		t.expect(8 + store <= Slots.menu.count + Slots.more.count, "menu and store fit two rows")
 	end)
 
-	t.test("no two slots overlap on any screen, panels apart", function()
+	t.test("no two slots overlap on any screen, groups apart", function()
 		for _, screenName in Fit.ORDER do
 			local screen = Fit.SCREENS[screenName]
 			local area = Layout.safeArea(screen.viewport, screen.topLeft, screen.bottomRight)
@@ -39,6 +46,43 @@ return function(t)
 						`{screenName}: {p.label} overlaps {q.label}`
 					)
 				end
+			end
+		end
+	end)
+
+	t.test("every goal rail line fits its slot, for the template and each rpg game", function()
+		local configs = { Config }
+		for _, slug in fs.readDir("games") do
+			local spec = `games/{slug}/spec.yaml`
+			if fs.isFile(spec) and serde.decode("yaml", fs.readFile(spec)).template == "rpg" then
+				table.insert(configs, luau.load(fs.readFile(`games/{slug}/Config.luau`))())
+			end
+		end
+		local big, width = 99999, Slots.goals.text[1]
+		for _, config in configs do
+			local max = config.xp.maxLevel
+			local goals: { any } = {
+				{ kind = "level", level = max, have = big, need = big },
+				{ kind = "maxLevel", have = max, need = max },
+				{ kind = "renown", rank = 99, have = big, need = big },
+			}
+			for _, quest in config.quests do
+				for _, kind in { "take", "turnIn", "quest" } do
+					table.insert(goals, { kind = kind, name = quest.name, have = 99, need = 99 })
+				end
+			end
+			for _, dungeon in config.dungeons do
+				table.insert(goals, { kind = "run", name = dungeon.name, have = 0, need = 1 })
+				table.insert(goals, {
+					kind = "dungeon",
+					name = dungeon.name,
+					have = dungeon.level,
+					need = dungeon.level,
+				})
+			end
+			for _, goal in goals do
+				local line = `{GoalRail.TEXT.horizons[3]}: {Hud.goal(config, goal)}` -- the longest
+				t.expect(#line <= width, `{config.name}: "{line}" is over {width} characters`)
 			end
 		end
 	end)

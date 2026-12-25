@@ -217,9 +217,11 @@ local function renderPity()
 	local pity = math.min(player:GetAttribute("Pity") or 0, every)
 	pityText.Text = string.format(Hud.TEXT.pity, pity, every)
 	pityFill.Size = UDim2.fromScale(pity / every, 1)
-	pityBack.Visible = (player:GetAttribute("Class") or "") ~= ""
+	-- The meter and the combo share a slot: the combo shows while a chain runs.
+	pityBack.Visible = (player:GetAttribute("Class") or "") ~= "" and not comboLabel.Visible
 end
 player:GetAttributeChangedSignal("Pity"):Connect(renderPity)
+player:GetAttributeChangedSignal("Combo"):Connect(renderPity)
 player:GetAttributeChangedSignal("Class"):Connect(renderPity)
 renderPity()
 
@@ -516,13 +518,19 @@ local menu = {
 if ranksPanel then
 	table.insert(menu, { "ranks", LeaderboardPanel.STRINGS.open, ranksPanel.toggle })
 end
+-- The thumb zone: menu then store buttons, Slots.menu's row first, then Slots.more's.
+local function rowSlot(n: number): (any, number)
+	local row = Slots.menu.count
+	return if n > row then Slots.more else Slots.menu, (n - 1) % row + 1
+end
 local cueFrames: { [string]: GuiObject } = { goal = slots[1].frame }
 for index, entry in menu do
+	local at, i = rowSlot(index)
 	local name, open = entry[1], entry[3]
 	cueFrames[name] = button({
 		Text = entry[2],
-		slot = if index > Slots.menu.count then Slots.more else Slots.menu,
-		i = (index - 1) % Slots.menu.count + 1,
+		slot = at,
+		i = i,
 	}, function()
 		if roots[name].Visible then
 			roots[name].Visible = false -- a second tap closes it
@@ -541,10 +549,11 @@ end)
 local store = table.clone(Config.monetization.passes)
 table.move(Config.monetization.products, 1, #Config.monetization.products, #store + 1, store)
 for index, item in store do
+	local at, i = rowSlot(#menu + index)
 	button({
 		Text = item.name,
-		slot = Slots.store,
-		i = index,
+		slot = at,
+		i = i,
 	}, function()
 		if item.perk then
 			MarketplaceService:PromptGamePassPurchase(player, item.id)
@@ -579,6 +588,10 @@ remotes:WaitForChild("RewardToast").OnClientEvent:Connect(function(pull)
 end)
 -- Return hooks as toasts, never a blocking panel: rested XP banked while away on join, and
 -- the daily claim's result (XP paid, or tomorrow's reward once claimed).
+-- The banner and toasts share a slot: a toast hides the banner while it shows.
+toast:GetPropertyChangedSignal("Visible"):Connect(function()
+	banner.Visible = not toast.Visible
+end)
 local function notice(text: string)
 	toast.Text, toast.TextColor3, toast.Visible = text, Color3.new(1, 1, 1), true
 	task.delay(4, function()
