@@ -148,7 +148,8 @@ return function(t)
 		local errors = check(
 			"## Dependencies\n\n| Name | Version | Licence | Copyright | Source | Licence text |\n"
 				.. "| --- | --- | --- | --- | --- | --- |\n"
-				.. "| Jest Roblox | 3.10.0 | MIT | Roblox | [jsdotlua/jest-lua](u) | vendor/Jest.LICENSE |\n",
+				.. "| Jest Roblox | 3.10.0 | MIT | Roblox | [jsdotlua/jest-lua](u) | vendor/Jest.LICENSE |\n"
+				.. "| TopbarPlus | 3.5.0 | MPL-2.0 | ForeverHD | [TopbarPlus](u) | vendor/TopbarPlus.LICENSE |\n",
 			vendorSh,
 			{},
 			fs.isFile
