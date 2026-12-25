@@ -101,4 +101,31 @@ function Trade.confirm(config: any, trade: any, player: any, dataOf: (player: an
 	return "swapped"
 end
 
+-- One side's view of an open trade, built on the server: its own offered ids, the other
+-- side's unit names, and the confirmations as { mine, theirs }.
+function Trade.view(config: any, trade: any, player: any, other: any): any
+	local theirs = {}
+	for _, id in trade.offers[other] do
+		for _, unit in config.collection.collectibles do
+			if unit.id == id then
+				table.insert(theirs, unit.name)
+			end
+		end
+	end
+	local confirmed = { trade.confirmed[player] == true, trade.confirmed[other] == true }
+	return { mine = trade.offers[player], theirs = theirs, confirmed = confirmed }
+end
+
+-- The offer after tapping `id`: adds it, or takes it back if already offered (client side).
+function Trade.toggle(current: { string }, id: string): { string }
+	local offer = table.clone(current)
+	local index = table.find(offer, id)
+	if index then
+		table.remove(offer, index)
+	else
+		table.insert(offer, id)
+	end
+	return offer
+end
+
 return Trade
