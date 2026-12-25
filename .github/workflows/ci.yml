@@ -59,6 +59,29 @@ jobs:
             build/*.rbxl
             build/dashboard.html
 
+  trailer:
+    # Renders a sample game's vertical trailer from its spec, as the trailer kit's end-to-end test.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Toolchain
+        run: tools/ci-tools.sh
+      - name: Plan
+        run: mkdir -p build && lune run tools/trailer games/goofball-heist/spec.yaml build/trailer.json
+      - name: Render
+        working-directory: tools/trailer
+        run: |
+          npm install --no-package-lock --no-audit --no-fund
+          npm run typecheck
+          npm run render -- ../../build/trailer.mp4 --props=../../build/trailer.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trailer
+          path: build/trailer.mp4
+
   publish:
     needs: check
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))

@@ -6,3 +6,4 @@ roblox.yml
 *.rbxlx
 .env
 vendor/
+node_modules/

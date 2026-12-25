@@ -47,6 +47,7 @@ local SPECS = {
 	AssetsCommand = require("./AssetsCommand.spec"),
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
 	TrailerPlan = require("./TrailerPlan.spec"),
+	TrailerPackage = require("./TrailerPackage.spec"),
 }
 
 local passed, failed = 0, 0
