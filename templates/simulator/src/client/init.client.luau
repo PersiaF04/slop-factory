@@ -161,6 +161,10 @@ local function refreshUpgrade()
 end
 player:GetAttributeChangedSignal("Upgrade"):Connect(refreshUpgrade)
 refreshUpgrade()
+-- Funny fail (#295 game feel): the server says an egg tapped too early wobbled and bonked.
+remotes:WaitForChild("EggFumble").OnClientEvent:Connect(function()
+	Feedback.play(gui, "EggFumble", "fail", { target = egg, settings = settings })
+end)
 
 local function list(position: UDim2): ScrollingFrame
 	local frame = make("ScrollingFrame", {
