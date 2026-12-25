@@ -55,6 +55,11 @@ return function(t)
 			local walk = root.DuelRing:FindFirstChild("Walkway")
 			local gap = world.ring.CFrame.X - world.ring.Size.X / 2 - root.Dojo.Floor.Size.X / 2
 			t.expect(walk and walk.Size.Z >= gap, "a walkway bridges the courtyard and the ring")
+			for _, part in root.DuelRing:GetChildren() do
+				local west = world.ring.CFrame.X - world.ring.Size.X / 2
+				local blocks = part.Name == "Rope" and math.abs(part.CFrame.X - west) < 1
+				t.expect(not blocks, "no rope across the walkway's end")
+			end
 			t.expect(#root.Dojo.Props:GetChildren() > 0, "seeded lanterns and rocks")
 			local parts = 0
 			for _, item in root:GetDescendants() do
