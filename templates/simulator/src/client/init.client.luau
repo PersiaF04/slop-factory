@@ -12,6 +12,7 @@ local DailySpin = require(ReplicatedStorage.Framework.DailySpin)
 local Cues = require(ReplicatedStorage.Framework.Cues)
 local DevOverlay = require(ReplicatedStorage.Framework.DevOverlay)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
@@ -21,6 +22,7 @@ local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
+local Slots = require(ReplicatedStorage.Simulator.Slots)
 local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
 local Style = require(ReplicatedStorage.Framework.Style)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
@@ -30,6 +32,7 @@ local player = Players.LocalPlayer
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
@@ -42,8 +45,18 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
-local function make(className: string, props: { [string]: any }, parent: Instance): any
+-- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
+local function make(
+	className: string,
+	props: { [string]: any },
+	parent: Instance,
+	slot: Fit.Slot?,
+	i: number?
+): any
 	local instance = Instance.new(className)
+	if slot then
+		Fit.apply(instance, slot, i)
+	end
 	for key, value in props do
 		(instance :: any)[key] = value
 	end
@@ -57,13 +70,8 @@ local function make(className: string, props: { [string]: any }, parent: Instanc
 	return instance
 end
 
-local function button(text: string, position: UDim2, size: UDim2, onClick: () -> ()): TextButton
-	local b = make(
-		"TextButton",
-		{ Text = text, Position = position, Size = size, TextScaled = true },
-		gui
-	)
-	b.AnchorPoint = Vector2.new(0.5, 1)
+local function button(text: string, slot: Fit.Slot, onClick: () -> ()): TextButton
+	local b = make("TextButton", { Text = text, TextScaled = true }, gui, slot)
 	make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, b)
 	make("UISizeConstraint", { MinSize = Vector2.new(56, 44) }, b) -- touch-target minimum
 	b.Activated:Connect(onClick)
@@ -72,12 +80,9 @@ end
 
 -- Balances along the top, from leaderstats.
 local bar = make("TextLabel", {
-	Size = UDim2.fromScale(0.6, 0.07),
-	Position = UDim2.fromScale(0.5, 0.02),
-	AnchorPoint = Vector2.new(0.5, 0),
 	TextScaled = true,
 	BackgroundTransparency = 0.4,
-}, gui)
+}, gui, Slots.bar)
 local function refreshBar()
 	local stats = player:FindFirstChild("leaderstats")
 	local parts = {}
@@ -88,14 +93,9 @@ local function refreshBar()
 	bar.Text = table.concat(parts, "   ")
 end
 -- Big train button in the thumb zone; secondary actions beside it.
-local trainButton = button(
-	"Train",
-	UDim2.fromScale(0.5, 0.97),
-	UDim2.fromScale(0.3, 0.14),
-	function()
-		remotes.Train:FireServer()
-	end
-)
+local trainButton = button("Train", Slots.train, function()
+	remotes.Train:FireServer()
+end)
 local zoneIndex = 1
 local function goToZone(step: number)
 	zoneIndex = math.clamp(zoneIndex + step, 1, #Config.zones)
@@ -103,22 +103,19 @@ local function goToZone(step: number)
 	remotes.UnlockZone:FireServer(zone.id)
 	remotes.EnterZone:FireServer(zone.id)
 end
-button("<", UDim2.fromScale(0.1, 0.97), UDim2.fromScale(0.12, 0.1), function()
+button("<", Slots.prevZone, function()
 	goToZone(-1)
 end)
-button(">", UDim2.fromScale(0.9, 0.97), UDim2.fromScale(0.12, 0.1), function()
+button(">", Slots.nextZone, function()
 	goToZone(1)
 end)
 local session = Rules.session() -- this session's confirmed gains, for the summary panel
 -- Momentum: the server's Train combo over the button; every 5th level pops, the cap is a wow.
 local comboLabel = make("TextLabel", {
-	Size = UDim2.fromScale(0.24, 0.05),
-	Position = UDim2.fromScale(0.5, 0.82),
-	AnchorPoint = Vector2.new(0.5, 1),
 	BackgroundTransparency = 1,
 	TextScaled = true,
 	Visible = false,
-}, gui)
+}, gui, Slots.combo)
 make("UITextSizeConstraint", { MinTextSize = 14 }, comboLabel)
 local comboLevel = 1
 player:GetAttributeChangedSignal("Combo"):Connect(function()
@@ -163,20 +160,15 @@ player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 	end
 	rebirths = now
 end)
-local egg = button(
-	`{Config.egg.name}\n{Rules.abbreviate(Config.egg.cost)}`,
-	UDim2.fromScale(0.26, 0.82),
-	UDim2.fromScale(0.2, 0.09),
-	function()
-		remotes.HatchEgg:FireServer()
-	end
-)
-button("Rebirth", UDim2.fromScale(0.74, 0.82), UDim2.fromScale(0.2, 0.09), function()
+local egg = button(`{Config.egg.name}\n{Rules.abbreviate(Config.egg.cost)}`, Slots.egg, function()
+	remotes.HatchEgg:FireServer()
+end)
+button("Rebirth", Slots.rebirth, function()
 	remotes.Rebirth:FireServer()
 end)
 -- Training upgrade (spec name and live price), beside Train; a bought level pops, and every
 -- milestone level is a wow.
-local upgrade = button("", UDim2.fromScale(0.26, 0.97), UDim2.fromScale(0.16, 0.09), function()
+local upgrade = button("", Slots.upgrade, function()
 	remotes.Upgrade:FireServer()
 end)
 local level = player:GetAttribute("Upgrade") or 0
@@ -198,37 +190,28 @@ remotes:WaitForChild("EggFumble").OnClientEvent:Connect(function()
 	Feedback.play(gui, "EggFumble", "fail", { target = egg, settings = settings })
 end)
 
-local function list(position: UDim2): ScrollingFrame
+local function list(slot: Fit.Slot): ScrollingFrame
 	local frame = make("ScrollingFrame", {
-		Size = UDim2.fromScale(0.28, 0.5),
-		Position = position,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
 		BackgroundTransparency = 0.5,
-	}, gui)
+	}, gui, slot)
 	make("UIListLayout", { Padding = UDim.new(0, 4) }, frame)
 	return frame
 end
 
 -- Pets panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
-local pets = list(UDim2.fromScale(0.01, 0.12))
+local pets = list(Slots.pets)
 local items, trade, seenSync = {}, nil, false
 local theirs = make("TextLabel", {
-	Size = UDim2.fromScale(0.28, 0.14),
-	Position = UDim2.fromScale(0.36, 0.56),
 	TextScaled = true,
 	Visible = false,
-}, gui)
-local confirm = button(
-	"Confirm",
-	UDim2.fromScale(0.43, 0.8),
-	UDim2.fromScale(0.12, 0.07),
-	function()
-		remotes.TradeConfirm:FireServer()
-	end
-)
+}, gui, Slots.theirs)
+local confirm = button("Confirm", Slots.confirm, function()
+	remotes.TradeConfirm:FireServer()
+end)
 local idle = confirm.BackgroundColor3
-local cancel = button("Cancel", UDim2.fromScale(0.57, 0.8), UDim2.fromScale(0.12, 0.07), function()
+local cancel = button("Cancel", Slots.cancel, function()
 	remotes.TradeCancel:FireServer()
 end)
 local function refreshPets()
@@ -262,12 +245,9 @@ end
 -- slow-mo hold before its name flips in (instant for the commonest, and with reduced motion).
 local rarities = Config.collection.rarities
 local card = make("TextLabel", {
-	Size = UDim2.fromScale(0.3, 0.12),
-	Position = UDim2.fromScale(0.5, 0.42),
-	AnchorPoint = Vector2.new(0.5, 0.5),
 	TextScaled = true,
 	Visible = false,
-}, gui)
+}, gui, Slots.card)
 make("UITextSizeConstraint", { MinTextSize = 14 }, card)
 local function reveal(item: any)
 	local pet = item and Rules.pet(Config, item.id)
@@ -314,11 +294,8 @@ local rail, slots, railShown = GoalRail.new(), {}, {}
 local glow, flashUntil = Color3.fromRGB(255, 205, 70), {}
 for i = 1, GoalRail.MAX_SLOTS do
 	local frame = make("Frame", {
-		Size = UDim2.fromScale(0.4, 0.045),
-		Position = UDim2.fromScale(0.5, 0.1 + (i - 1) * 0.05),
-		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundTransparency = 0.5,
-	}, gui)
+	}, gui, Slots.goals, i)
 	local fill = make("Frame", { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, frame)
 	fill.BackgroundColor3 = Color3.fromRGB(90, 200, 120)
 	local label = make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true }, frame)
@@ -361,15 +338,12 @@ end)
 -- Session summary (#295 part 20): what this session earned and the gap to the next zone or
 -- rebirth, one tap away whenever the player pauses; tap again to close.
 local sessionPanel = make("TextLabel", {
-	Size = UDim2.fromScale(0.4, 0.2),
-	Position = UDim2.fromScale(0.5, 0.45),
-	AnchorPoint = Vector2.new(0.5, 0.5),
 	TextScaled = true,
 	Visible = false,
 	ZIndex = 5,
-}, gui)
+}, gui, Slots.session)
 make("UITextSizeConstraint", { MinTextSize = 14 }, sessionPanel)
-button(Rules.SESSION.button, UDim2.fromScale(0.74, 0.97), UDim2.fromScale(0.16, 0.09), function()
+button(Rules.SESSION.button, Slots.sessionButton, function()
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
 	local seen = { balance = if balance then balance.Value else 0, unlocked = {} }
@@ -389,15 +363,12 @@ end)
 -- Free daily spin (#295 come-back hooks): earned by a few minutes of play each server day, shown
 -- with its odds before the tap; the server rolls and pays, the client only asks and celebrates.
 local spinOdds = make("TextLabel", {
-	Size = UDim2.fromScale(0.16, 0.1),
-	Position = UDim2.fromScale(0.1, 0.74),
-	AnchorPoint = Vector2.new(0.5, 1),
 	BackgroundTransparency = 0.5,
 	TextScaled = true,
-}, gui)
+}, gui, Slots.spinOdds)
 make("UITextSizeConstraint", { MinTextSize = 14 }, spinOdds)
 spinOdds.Text = table.concat(DailySpin.rows(Rules.SPIN.prizes), "\n")
-local spinButton = button("", UDim2.fromScale(0.1, 0.84), UDim2.fromScale(0.12, 0.09), function()
+local spinButton = button("", Slots.spin, function()
 	remotes.Spin:FireServer()
 end)
 local function refreshSpin()
@@ -456,7 +427,7 @@ DevOverlay.mount(
 	end
 )
 -- Trade asks the nearest other player; the trade opens once they tap Trade too.
-button("Trade", UDim2.fromScale(0.1, 0.1), UDim2.fromScale(0.12, 0.07), function()
+button("Trade", Slots.trade, function()
 	local others = {}
 	for _, other in Players:GetPlayers() do
 		local pivot = other ~= player and other.Character and other.Character:GetPivot()
@@ -474,7 +445,7 @@ end)
 -- Odds UI (#93): the egg's odds with this player's luck, updated live. Restricted players
 -- (EggRestricted) can't hatch a paid egg: they buy a chosen pet directly instead.
 local collection = Collectibles.new(Config.collection)
-local odds = list(UDim2.fromScale(0.71, 0.12))
+local odds = list(Slots.odds)
 local function refreshOdds()
 	for _, child in odds:GetChildren() do
 		if child:IsA("GuiObject") then
@@ -526,9 +497,9 @@ end
 
 -- Status panel, toggled from the top corner so it never covers play: the pet index
 -- (silhouettes, completion and set bonus). Boards live in the leaderboard panel now.
-local board = list(UDim2.fromScale(0.36, 0.12))
+local board = list(Slots.board)
 board.Visible = false
-local topButton = button("Top", UDim2.fromScale(0.9, 0.1), UDim2.fromScale(0.12, 0.07), function()
+local topButton = button("Top", Slots.top, function()
 	board.Visible = not board.Visible
 end)
 local held = {}
@@ -563,12 +534,9 @@ refreshPanel()
 
 -- Gust Hour banner (timed event): live countdown on the server's clock.
 local banner = make("TextLabel", {
-	Size = UDim2.fromScale(0.3, 0.04),
-	Position = UDim2.fromScale(0.5, 0.26),
-	AnchorPoint = Vector2.new(0.5, 0),
 	TextScaled = true,
 	BackgroundTransparency = 0.5,
-}, gui)
+}, gui, Slots.banner)
 make("UITextSizeConstraint", { MinTextSize = 14 }, banner)
 task.spawn(function()
 	while true do
@@ -583,12 +551,9 @@ end)
 
 -- Join toast for the return hooks (server-granted): offline earnings.
 local toast = make("TextLabel", {
-	Size = UDim2.fromScale(0.5, 0.1),
-	Position = UDim2.fromScale(0.5, 0.3),
-	AnchorPoint = Vector2.new(0.5, 0),
 	TextScaled = true,
 	Visible = false,
-}, gui)
+}, gui, Slots.toast)
 make("UITextSizeConstraint", { MinTextSize = 14 }, toast)
 local toasts = {}
 remotes.Hooks.OnClientEvent:Connect(function(_kind: string, amount: number)
