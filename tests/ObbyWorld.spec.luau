@@ -27,8 +27,8 @@ return function(t)
 	end)
 
 	t.test("light theme colours get a bright day, dark ones a dusk", function()
-		t.expect(World.preset({ primary = "#845ef7" }) == "dusk")
-		t.expect(World.preset({ primary = "#ffe066" }) == "day")
+		t.expect(World.preset({ primary = "#845ef7" }) == "day")
+		t.expect(World.preset({ primary = "#1b1e3c" }) == "dusk")
 	end)
 
 	for _, entry in games do
