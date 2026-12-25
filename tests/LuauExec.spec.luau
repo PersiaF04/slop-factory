@@ -87,4 +87,9 @@ return function(t)
 		local stuck = run({ maxPolls = 3 }, { { { state = "PROCESSING" } } })
 		t.expect(stuck.status == "failed" and string.find(stuck.message, "in time", 1, true))
 	end)
+
+	t.test("each shard runs the place's EngineTests runner", function()
+		local script = Exec.script(2, 3)
+		t.expect(string.find(script, 'WaitForChild("EngineTests"))(2, 3)', 1, true) ~= nil)
+	end)
 end

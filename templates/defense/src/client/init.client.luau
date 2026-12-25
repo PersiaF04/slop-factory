@@ -3,7 +3,11 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Defense.Config)
+local Meta = require(ReplicatedStorage.Defense.Meta)
+local Odds = require(ReplicatedStorage.Framework.Odds)
+local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local Rules = require(ReplicatedStorage.Defense.Rules)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
@@ -129,5 +133,77 @@ unitButton = button(units[selected].name, UDim2.fromScale(0.74, 0.97), function(
 	selected = selected % #units + 1
 	unitButton.Text = units[selected].name
 end)
+
+-- Lobby: the summon's published odds (Odds UI), Summon (hidden for restricted players), and
+-- per unit a direct buy at its average summon cost, a level-up and a loadout toggle.
+local collection = Collectibles.new(Config.collection)
+local lobby = make("ScrollingFrame", {
+	Size = UDim2.fromScale(0.3, 0.55),
+	Position = UDim2.fromScale(0.01, 0.12),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	BackgroundTransparency = 0.5,
+}, gui)
+make("UIListLayout", { Padding = UDim.new(0, 4) }, lobby)
+local function row(className: string, text: string, onClick: (() -> ())?)
+	local entry =
+		make(className, { Size = UDim2.new(1, 0, 0, 44), TextScaled = true, Text = text }, lobby)
+	if onClick then
+		entry.Activated:Connect(onClick)
+	end
+end
+local profile = { units = {}, loadout = {} }
+local function refreshLobby()
+	for _, child in lobby:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	row("TextLabel", `Summon odds ({Config.summon.cost} {Config.summon.currency})`)
+	for _, odds in Odds.rows(Odds.weights(Config.collection.rarities, 1)) do
+		row("TextLabel", odds.text)
+	end
+	if player:GetAttribute("SummonRestricted") ~= true then
+		row("TextButton", "Summon", function()
+			remotes.Summon:FireServer()
+		end)
+	end
+	for _, unit in units do
+		local level = profile.units[unit.id]
+		local price = RandomPolicy.directPrice(collection, unit.id, Config.summon.cost) :: number
+		row("TextButton", `Buy {unit.name} {price} {Config.summon.currency}`, function()
+			remotes.BuyUnit:FireServer(unit.id)
+		end)
+		if level then
+			row(
+				"TextButton",
+				`Level {level}: up for {Meta.levelCost(Config, level)} Coins`,
+				function()
+					remotes.LevelUp:FireServer(unit.id)
+				end
+			)
+			local equipped = table.find(profile.loadout, unit.id) ~= nil
+			row(
+				"TextButton",
+				if equipped then "In loadout (tap to remove)" else "Add to loadout",
+				function()
+					local nextLoadout = table.clone(profile.loadout)
+					if equipped then
+						table.remove(nextLoadout, table.find(nextLoadout, unit.id))
+					else
+						table.insert(nextLoadout, unit.id)
+					end
+					remotes.SetLoadout:FireServer(nextLoadout)
+				end
+			)
+		end
+	end
+end
+remotes.ProfileSync.OnClientEvent:Connect(function(next)
+	profile = next
+	refreshLobby()
+end)
+player:GetAttributeChangedSignal("SummonRestricted"):Connect(refreshLobby)
+refreshLobby()
 
 gui.Parent = player:WaitForChild("PlayerGui")

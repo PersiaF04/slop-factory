@@ -1,0 +1,5 @@
+local box = Instance.new("TextBox")
+local remote = Instance.new("RemoteEvent")
+box.FocusLost:Connect(function()
+	remote:FireServer(box.Text)
+end)

@@ -1,6 +1,7 @@
 --!strict
 -- Static HTML for the winners dashboard: one card per game, single column at 390px,
 -- a grid on wider screens. No scripts, so nothing (and no credential) runs in the browser.
+-- `verdicts` is the optional nightly kill/keep report (tools/analytics), matched by slug.
 
 local Metrics = require("./metrics")
 
@@ -32,10 +33,24 @@ article{background:#fff;border-radius:12px;padding:14px;box-shadow:0 1px 3px #00
 h2{font-size:1.1rem;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
 dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:0}dd{margin:0;font-weight:600}
 .hint{font-size:.8rem;padding:2px 8px;border-radius:99px;background:#e9ecef}
-.keep{background:#b2f2bb}.kill{background:#ffc9c9}.iterate{background:#ffec99}
+.keep{background:#b2f2bb}.kill{background:#ffc9c9}.iterate,.watch{background:#ffec99}
 ]]
 
-function Render.html(fixture: any): string
+local VERDICTS = { keep = true, watch = true, kill = true }
+
+local function nightly(row: any?): string
+	if not row or not VERDICTS[row.verdict] then
+		return ""
+	end
+	return `<dt>Nightly verdict</dt><dd><span class="hint {row.verdict}">{row.verdict}</span></dd>`
+		.. `<dt>ARPDAU</dt><dd>{number(row.arpdau, "%.2f")}</dd>`
+end
+
+function Render.html(fixture: any, verdicts: any?): string
+	local bySlug = {}
+	for _, row in if verdicts then verdicts.games else {} do
+		bySlug[row.slug] = row
+	end
 	local cards = {}
 	for _, record in fixture.games do
 		local s = Metrics.summarize(record)
@@ -49,7 +64,8 @@ function Render.html(fixture: any): string
 					s.avgSessionSeconds and s.avgSessionSeconds / 60,
 					"%.1f min"
 				)}</dd>`
-				.. `<dt>Robux per DAU</dt><dd>{number(s.robuxPerDau, "%.2f")}</dd></dl></article>`
+				.. `<dt>Robux per DAU</dt><dd>{number(s.robuxPerDau, "%.2f")}</dd>`
+				.. `{nightly(bySlug[s.slug])}</dl></article>`
 		)
 	end
 	return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">`

@@ -18,6 +18,18 @@ Hosted Actions minutes for this private repo are billed, and the account hit its
 
 Large Roblox games median D1 10.3% and D7 1.6%. A game is **keep** at D1 ≥ 13% and D7 ≥ 3%, **kill** below D1 7% or D7 1%, and **watch** otherwise or while its cohort is under 500 players. The numbers live in `tools/analytics/thresholds.json` so they can be tuned without code changes (#94).
 
+## Engine tests use their own Open Cloud key (2026-12-25)
+
+Lune specs can't reach real engine services, so CI also runs Jest Roblox suites inside a private test place through Open Cloud Luau Execution (`tools/luau-exec`, the `engine-tests` job). That job uses a separate `ROBLOX_TEST_KEY`, scoped only to the test universe (place version write and Luau Execution task write). `ROBLOX_OPEN_CLOUD_KEY` stays the only key that can publish games. A leaked or misused test key can't touch a live game, and pull requests never see the publishing key. The test place ids are repository variables (`ROBLOX_TEST_UNIVERSE_ID`, `ROBLOX_TEST_PLACE_ID`). Without the secret (forks, or before the key exists), the job only runs its dry run.
+
+## Player text is filtered on the server (2026-12-25)
+
+Any player-typed text shown to others goes through the framework `Text` module (TextService filtering, hidden on failure). `tests/TextGate.spec.luau` fails a template that takes typed text (a `TextBox`) without calling `Text` on its server, or that shows a box's text as-is (#150).
+
+## Translations come from the spec (2026-12-25)
+
+Most players don't read English. `factory new` writes each game's `Localization.csv`, which Rojo mounts as a LocalizationTable in `LocalizationService`. It has one row per player-facing `name` in the spec, keyed by its English source text, which is what Roblox automatic translation matches. A spec may add hand-written overrides under `translations` (source text -> locale -> text), and a typo in a source text or a malformed locale fails validation. Open Cloud has no API to switch on automatic translation, so the owner turns it on once per experience in the Creator Dashboard (Localization -> Automatic translation).
+
 ## Trailers render with Remotion, without a lockfile (2026-12-25)
 
 Issue #15 asks for Remotion, so the trailer kit is the repo's one Node project: Lune plans the trailer from the spec (`tools/trailer/plan.luau`), Remotion renders it. Its direct dependencies are pinned to exact versions in `tools/trailer/package.json` (a test enforces it) and no `package-lock.json` is committed: a lockfile is thousands of generated lines, over the PR size limit.
