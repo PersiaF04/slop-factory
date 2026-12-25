@@ -13,6 +13,7 @@ local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
+local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -370,22 +371,42 @@ player:GetAttributeChangedSignal("Luck"):Connect(refreshOdds)
 player:GetAttributeChangedSignal("EggRestricted"):Connect(refreshOdds)
 refreshOdds()
 
--- Global rebirth board (server-built rows), toggled from the top corner so it never covers play.
+-- Status panel, toggled from the top corner so it never covers play: the global rebirth
+-- board (server-built rows), then the pet index (silhouettes, completion and set bonus).
 local board = list(UDim2.fromScale(0.36, 0.12))
 board.Visible = false
 button("Top", UDim2.fromScale(0.9, 0.1), UDim2.fromScale(0.12, 0.07), function()
 	board.Visible = not board.Visible
 end)
-remotes.BoardSync.OnClientEvent:Connect(function(rows: { string })
+local boardRows, held = {}, {}
+local function refreshPanel()
 	for _, child in board:GetChildren() do
 		if child:IsA("GuiObject") then
 			child:Destroy()
 		end
 	end
+	local rows = table.clone(boardRows)
+	for _, set in StatusScreens.index(Rules.sets(Config), Rules.owned(held)) do
+		local names = {}
+		for _, entry in set.entries do
+			table.insert(names, entry.text)
+		end
+		table.insert(rows, `{set.name} {set.count} ({set.percent}%) {set.bonus}`)
+		table.insert(rows, table.concat(names, ", "))
+	end
 	for _, row in rows do
 		make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row }, board)
 	end
+end
+remotes.BoardSync.OnClientEvent:Connect(function(rows: { string })
+	boardRows = rows
+	refreshPanel()
 end)
+remotes.InventorySync.OnClientEvent:Connect(function(synced)
+	held = synced or {}
+	refreshPanel()
+end)
+refreshPanel()
 
 -- Gust Hour banner (timed event): live countdown on the server's clock.
 local banner = make("TextLabel", {
