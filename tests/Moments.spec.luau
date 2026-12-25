@@ -32,4 +32,22 @@ return function(t)
 		local kinds = schema.properties.moments.items.properties.kind.enum
 		t.expect(table.concat(kinds, ",") == table.concat(Moments.KINDS, ","))
 	end)
+
+	t.test(
+		"templates mark the shared recorder, which records nothing until a capture starts",
+		function()
+			t.expect(#Moments.shared.stop() == 0)
+			for _, template in { "simulator", "tycoon", "obby", "grow", "tame" } do
+				local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+				t.expect(
+					string.find(server, "require(Framework.Moments).shared", 1, true),
+					template
+				)
+				t.expect(
+					string.find(server, 'moments.mark("', 1, true),
+					`{template} marks no moment`
+				)
+			end
+		end
+	)
 end

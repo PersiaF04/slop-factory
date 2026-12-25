@@ -9,6 +9,7 @@ local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Tycoon.Config)
 local Analytics = require(Framework.Analytics)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
@@ -119,6 +120,7 @@ local function render(player: Player, data: any)
 			p:SetAttribute("Label", `{button.name}: {button.cost}`)
 			onOwnerTouch(p, player, function(live)
 				if Rules.buy(Config, economy, player, live, button.id) then
+					moments.mark("milestone", button.id)
 					onboarding.did(player, "Buy")
 					render(player, live)
 				end
@@ -193,6 +195,7 @@ rebirth.OnServerEvent:Connect(Remote.guard({
 	handler = function(player)
 		local data = saves.get(player)
 		if data and Rebirth.perform(Config.rebirth, economy, player, data) then
+			moments.mark("rebirth")
 			Rules.teardown(data)
 			render(player, data)
 			pending(player, data)
