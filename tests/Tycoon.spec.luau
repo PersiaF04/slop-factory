@@ -212,8 +212,8 @@ return function(t)
 		-- Unix day 2 was a Saturday: boosted Saturday and Sunday, not Friday or Monday.
 		local saturday = (2 + 7 * 2900) * day
 		for offset, boost in { [-1] = 0, [0] = 1, [1] = 1, [2] = 0 } do
-			local now = saturday + offset * day + 3600
-			t.expect(Rules.eventBoost(Config, LiveEvents, now) == boost, `day {offset}`)
+			local at = saturday + offset * day + 3600
+			t.expect(Rules.eventBoost(Config, LiveEvents, at) == boost, `day {offset}`)
 		end
 		t.expect(select(2, Rules.returns(Config, data, 1)) == "Weekend: x2 Cash")
 		local boost, endsAt = Rules.eventBoost(Config, LiveEvents, saturday + 3600)

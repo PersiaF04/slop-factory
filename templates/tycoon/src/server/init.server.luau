@@ -187,13 +187,13 @@ local function render(player: Player, data: any)
 			local p = part(model.Buttons, `Buy {button.id}`, { 6, 1, 6 }, pad, origin)
 			p.CanTouch = false
 			p:SetAttribute("Label", `{button.name}: {button.cost}`)
-			onOwnerTouch(p, player, function(live)
-				local bought, reason = Rules.buy(Config, economy, player, live, button.id)
+			onOwnerTouch(p, player, function(saved)
+				local bought, reason = Rules.buy(Config, economy, player, saved, button.id)
 				if bought then
 					feel:FireClient(player, "Buy", -button.cost)
 					moments.mark("milestone", button.id, player)
 					onboarding.did(player, "Buy")
-					render(player, live)
+					render(player, saved)
 				elseif reason ~= "not available" and Rules.jams(lastJam[player], os.clock()) then
 					lastJam[player] = os.clock()
 					feel:FireClient(player, "Jam", 0)
@@ -246,15 +246,15 @@ local function buildPlot(player: Player, index: number, data: any)
 	collector.CanTouch = false
 	-- The collector zone is created once and re-added after every pad rebuild in render().
 	collectorZones[player] = Zones.box(collector, collector.Size)
-	collectorZones[player].handler = function(live)
-		local collected = Rules.collect(Config, economy, player, live)
+	collectorZones[player].handler = function(saved)
+		local collected = Rules.collect(Config, economy, player, saved)
 		if collected > 0 then
 			feel:FireClient(player, "Collect", collected)
 			analytics.onboarding(player, "FirstCollect")
 			onboarding.rewarded(player)
 			onboarding.did(player, "Collect")
 		end
-		pending(player, live)
+		pending(player, saved)
 	end
 	model.Parent = workspace
 	plotOf[player] = model
