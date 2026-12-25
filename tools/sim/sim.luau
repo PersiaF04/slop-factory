@@ -14,6 +14,7 @@ Sim.MODELS = {
 	obby = require("./models/obby"),
 	rng = require("./models/rng"),
 	tame = require("./models/tame"),
+	collector = require("./models/collector"),
 	tycoon = require("./models/tycoon"),
 }
 

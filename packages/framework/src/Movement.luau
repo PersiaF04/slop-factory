@@ -26,6 +26,24 @@ function Movement.speed(base: number, multipliers: { [string]: number }): number
 	return math.clamp(total, 0, Movement.MAX_SPEED)
 end
 
+-- Roblox's default WalkSpeed; multipliers scale it.
+Movement.BASE_SPEED = 16
+-- The sprint's own multiplier while the bar lasts.
+Movement.SPRINT_FACTOR = 1.4
+
+-- Named multipliers from a Humanoid's attributes: `SpeedPass12 = 1.5` is the entry `Pass12`.
+-- The server sets its sources there, so the client's sprint stacks with them.
+function Movement.fromAttributes(attributes: { [string]: any }): { [string]: number }
+	local multipliers = {}
+	for key, value in attributes do
+		local name = string.match(key, "^Speed(%w+)$")
+		if name and type(value) == "number" then
+			multipliers[name] = value
+		end
+	end
+	return multipliers
+end
+
 function Movement.fresh(): Stamina
 	return { value = 1, wait = 0, sprinting = false }
 end
