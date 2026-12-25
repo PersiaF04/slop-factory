@@ -105,7 +105,7 @@ local startedAt = 0
 local stop = button(gui, Rules.TEXT.stop, function()
 	meter.Visible = false
 	remotes.StopTame:FireServer()
-end, Slots.stop)
+end, Slots.row, table.find(Rules.MENU, "stop"))
 stop.Visible = false
 meter:GetPropertyChangedSignal("Visible"):Connect(function()
 	stop.Visible = meter.Visible -- Stop shows only while the meter runs
@@ -142,9 +142,12 @@ remotes.TameResult.OnClientEvent:Connect(function(outcome: string, id: string)
 	end
 end)
 
--- Menu panels share the panel slot and start closed; the menu row opens one at a time.
+-- Menu panels share the panel slot and start closed; the bottom row opens one at a time.
 local panels: { [string]: any }, lists: { [string]: any } = {}, {}
 for index, id in Rules.MENU do
+	if id == "stop" then
+		continue -- the Stop button above, shown while the meter runs
+	end
 	panels[id] = make("Frame", gui, { Visible = false, BackgroundTransparency = 1 }, Slots.panel)
 	make("UIListLayout", panels[id], { SortOrder = Enum.SortOrder.LayoutOrder })
 	lists[id] = make("ScrollingFrame", panels[id], {
@@ -155,7 +158,7 @@ for index, id in Rules.MENU do
 	make("UIListLayout", lists[id], {})
 	button(gui, Rules.TEXT[id], function()
 		Panels.toggle(panels, id)
-	end, Slots.menu, index)
+	end, Slots.row, index)
 end
 -- A full-width 44 pt row in a menu panel.
 local function row(parent: Instance, text: string, onTap: () -> ()): TextButton

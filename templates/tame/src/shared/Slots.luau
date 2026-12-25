@@ -2,29 +2,29 @@
 -- Tame HUD slots (device/Fit): the Scale size, position and anchor of every on-screen
 -- element. The client places each through Fit.apply, and the scorecard's Devices item
 -- (#295) lays them out at phone, tablet and console. Buttons are 44+ pt tap targets.
--- Only the core loop is on screen at join: status, goals, the surge banner, the taming
--- meter with its Stop, and the menu row; the menu panels share one slot, open one at a time.
+-- Only the core loop is on screen at join: status, goals, the surge banner and the bottom
+-- row (the menu, with Stop in the middle while the meter runs); menu panels share one slot.
+-- Text slots are measured (`text`: longest line, lines), so Fit also checks them unclipped
+-- and apart at phone landscape and laptop sizes (#722).
 
 local function slot(w: number, h: number, x: number, y: number, ax: number, ay: number): any
 	return { size = { w, h }, pos = { x, y }, anchor = { ax, ay } }
 end
--- Buttons hang from their bottom centre, as the thumb-zone row does.
-local function tap(w: number, h: number, x: number, y: number): any
-	local s = slot(w, h, x, y, 0.5, 1)
-	s.tap = true
+local function text(s: any, chars: number, lines: number): any
+	s.text = { chars, lines }
 	return s
 end
 
-local menu = tap(0.23, 0.09, 0.125, 1)
-menu.step, menu.count = { 0.25, 0 }, 4 -- Rules.MENU, left to right
+-- The bottom row, one button per Rules.MENU entry; 44 pt tall even on a landscape phone.
+local row = text(slot(0.19, 0.142, 0.1, 1, 0.5, 1), 6, 1)
+row.tap, row.step, row.count = true, { 0.2, 0 }, 5
 
 return {
-	status = slot(0.6, 0.06, 0.5, 0, 0.5, 0),
-	goals = slot(0.6, 0.065, 0.5, 0.07, 0.5, 0),
-	surge = slot(0.5, 0.04, 0.5, 0.145, 0.5, 0),
-	hint = slot(0.5, 0.07, 0.5, 0.195, 0.5, 0), -- where OnboardingHint draws at this top edge
-	meter = slot(0.6, 0.04, 0.5, 0.71, 0.5, 0),
-	stop = tap(0.4, 0.1, 0.5, 0.88),
-	menu = menu,
-	panel = slot(0.9, 0.42, 0.5, 0.275, 0.5, 0), -- the open menu panel
+	status = text(slot(0.96, 0.115, 0.5, 0, 0.5, 0), 40, 2),
+	goals = text(slot(0.96, 0.115, 0.5, 0.12, 0.5, 0), 40, 2), -- Goals.hud: next, then long
+	surge = text(slot(0.96, 0.06, 0.5, 0.24, 0.5, 0), 40, 1),
+	hint = slot(0.5, 0.07, 0.5, 0.305, 0.5, 0), -- where OnboardingHint draws at this top edge
+	panel = text(slot(0.96, 0.495, 0.5, 0.305, 0.5, 0), 40, 1), -- the open menu panel's rows
+	meter = slot(0.6, 0.04, 0.5, 0.85, 0.5, 1),
+	row = row,
 }
