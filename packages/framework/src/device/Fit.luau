@@ -1,6 +1,6 @@
 --!strict
 -- On-screen layout check for the #295 Devices bar. A template declares its HUD as slots
--- (src/shared/Hud.luau): a Scale size and position, an anchor point, `tap` for touch targets
+-- (src/shared/Slots.luau): a Scale size and position, an anchor point, `tap` for touch targets
 -- and an optional `step` and `count` for a stack. Fit lays them out the way a ScreenGui
 -- with ScreenInsets = CoreUISafeInsets does (inside the notch and top-bar insets) and
 -- reports what overflows or is too small to tap. Pure numbers, so Lune runs it in CI.
