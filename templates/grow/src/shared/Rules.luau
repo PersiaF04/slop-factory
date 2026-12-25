@@ -254,6 +254,16 @@ function Rules.label(config: any, planting: any, now: number): (string, boolean)
 	return `{name} {math.floor(progress * 100)}%`, false
 end
 
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield. `now` is the server clock.
+function Rules.actions(config: any, now: () -> number): { [string]: (any, any, any) -> boolean }
+	return {
+		restock = function(_, data)
+			return Rules.restock(config, data, now(), true)
+		end,
+	}
+end
+
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
 	for _, currency in config.currencies do

@@ -8,4 +8,4 @@ mechanics:
   - { id: transformation, uses: [Raid.transform] }
   - { id: co-op-raid-boss, uses: [Raid.start, Raid.hit] }
   - { id: pvp-duels, gap: 16 }
-  - { id: leaderboard, gap: 16 }
+  - { id: leaderboard, uses: [Leaderboards.new, Rules.boardRows] }
