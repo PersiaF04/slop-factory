@@ -48,6 +48,7 @@ local SPECS = {
 	AssetsCommand = require("./AssetsCommand.spec"),
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
 	AnalyticsQuery = require("./AnalyticsQuery.spec"),
+	AnalyticsJob = require("./AnalyticsJob.spec"),
 }
 
 local passed, failed = 0, 0
