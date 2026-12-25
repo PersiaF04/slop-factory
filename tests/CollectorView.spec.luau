@@ -1,0 +1,58 @@
+local Collectibles = require("../packages/framework/src/Collectibles")
+local Config = require("../templates/collector/src/shared/Config")
+local Rules = require("../templates/collector/src/shared/Rules")
+local View = require("../templates/collector/src/shared/View")
+
+local collection = Collectibles.new(Config.collection)
+
+return function(t)
+	t.test("belt rows: live offers only, cheapest first, priced against cash", function()
+		local offers = {
+			o1 = { id = "bagelphant", expires = 10 },
+			o2 = { id = "wobblesock", expires = 10 },
+			o3 = { id = "moon_muffin", expires = 5 },
+		}
+		local rows = View.belt(collection, offers, 6, 100)
+		t.expect(#rows == 2 and rows[1].uid == "o2" and rows[1].canBuy, "o3 expired")
+		t.expect(rows[1].text == "Sir Wobblesock (Common)  $50" and not rows[2].canBuy)
+	end)
+
+	t.test("inventory rows list placed characters first", function()
+		local rows = View.inventory(collection, {
+			i1 = { id = "wobblesock", equipped = false },
+			i2 = { id = "bagelphant", equipped = true },
+			i3 = { id = "pickle_pharaoh", equipped = false },
+		})
+		t.expect(rows[1].uid == "i2" and rows[1].placed and rows[2].uid == "i3")
+	end)
+
+	t.test("bases sit in a row and only someone else's base offers grabs", function()
+		local x, z = Rules.baseCenter(2)
+		t.expect(x == 70 and z == 60)
+		local base = {
+			plot = 2,
+			placed = { i1 = "bagelphant", i2 = "toastronaut" },
+			carried = { i2 = true },
+		}
+		local bases = { ["1"] = { plot = 1 }, ["2"] = base }
+		t.expect(
+			View.baseAt(bases, "1", 75, 50, 30) == "2"
+				and View.baseAt(bases, "2", 75, 50, 30) == nil
+		)
+		t.expect(View.baseAt(bases, "1", 0, 60, 30) == nil, "standing in your own base")
+		local rows = View.grabbable(collection, base)
+		t.expect(#rows == 1 and rows[1].text == "Grab Bagelphant (Rare)", "i2 is being carried")
+		base.locked = true
+		t.expect(#View.grabbable(collection, base) == 0, "locked")
+	end)
+
+	t.test("tag aims at players in reach, nearest first", function()
+		local others = {
+			{ userId = 1, offset = { 6, 0, 0 } },
+			{ userId = 2, offset = { 0, 3, 4 } },
+			{ userId = 3, offset = { 8, 1, 0 } },
+		}
+		local ids = View.inReach(others, Config.steal.tagRange)
+		t.expect(#ids == 2 and ids[1] == 2 and ids[2] == 1, "3 is just out of reach")
+	end)
+end

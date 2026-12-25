@@ -82,7 +82,8 @@ end
 
 -- Bases sit in a row; a player takes the lowest free plot while in this server.
 local function basePosition(plot: number): Vector3
-	return Vector3.new((plot - 1) * 70, 0, 60)
+	local x, z = Rules.baseCenter(plot)
+	return Vector3.new(x, 0, z)
 end
 
 remote("Buy", { Validate.string(16) }, function(player, data, offerUid)
