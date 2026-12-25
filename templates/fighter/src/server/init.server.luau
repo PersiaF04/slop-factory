@@ -10,6 +10,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Fighter.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
@@ -31,7 +32,14 @@ local Validate = require(Framework.Validate)
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = (function()
+			local defaults = Rules.defaults(Config)
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
+	}),
 })
 local economy = Economy.new(Config.currencies, function(player, currency, balance)
 	local stats = player:FindFirstChild("leaderstats")
@@ -84,6 +92,13 @@ local passes = Monetization.start({
 
 local remotes = Instance.new("Folder")
 remotes.Name, remotes.Parent = "FighterRemotes", ReplicatedStorage
+
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#342).
+Accessibility.serve(saves, function(name)
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, remotes
+	return event
+end)
 local function remote(name: string): RemoteEvent
 	local event = Instance.new("RemoteEvent")
 	event.Name, event.Parent = name, remotes
