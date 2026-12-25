@@ -37,7 +37,10 @@ return function(t)
 		local kite, broken = result.report.games[1], result.report.games[2]
 		t.expect(#result.report.games == 2, "unpublished games are left out")
 		t.expect(kite.slug == "kite-rush" and kite.d1 == 0.142 and kite.verdict == "iterate")
-		t.expect(string.find(kite.reason, "median session no data of 1180", 1, true), kite.reason)
+		t.expect(
+			string.find(kite.reason, "median session 5.5 min of 1180 first plays, under 8", 1, true),
+			kite.reason
+		)
 		t.expect(kite.universeId == "4100000001" and kite.cohort == 1180)
 		t.expect(kite.audience == "all-ages" and result.report.tiers[1].games == 2)
 		t.expect(broken.verdict == "iterate" and string.find(broken.error, "HTTP 500", 1, true))
