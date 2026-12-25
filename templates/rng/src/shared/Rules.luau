@@ -1,6 +1,7 @@
 --!strict
--- Pure rng rules: rolls with a pity counter. data.dry counts rolls in a row below the pity
--- rarity. Shared by server and client (display only there).
+-- Pure rng rules: published "1 in N" odds, luck stacking with a cap, and rolls with a pity
+-- counter. data.dry counts rolls in a row below the pity rarity; data.potions holds the
+-- expiry times of active luck potions. Shared by server and client (display only there).
 
 local Rules = {}
 
@@ -34,6 +35,45 @@ function Rules.pitySpec(config: any): any
 	return { rarities = rarities, collectibles = items }
 end
 
+-- "1 in N" rows for the in-game odds board, from (luck-boosted) weights.
+function Rules.oneIn(weights: { any }): { { name: string, n: number, text: string } }
+	local total = 0
+	for _, rarity in weights do
+		total += rarity.weight
+	end
+	local rows = {}
+	for _, rarity in weights do
+		local n = math.max(1, math.floor(total / rarity.weight + 0.5))
+		table.insert(rows, { name = rarity.name, n = n, text = `{rarity.name} 1 in {n}` })
+	end
+	return rows
+end
+
+-- Current luck: 1 plus every unexpired potion's bonus, times owned luck passes, capped.
+-- Expired potions are dropped from data.potions.
+function Rules.luck(config: any, data: any, now: number, owns: (passId: number) -> boolean): number
+	local active = {}
+	for _, expiry in data.potions do
+		if expiry > now then
+			table.insert(active, expiry)
+		end
+	end
+	data.potions = active
+	local luck = 1 + #active * config.luck.potion.bonus
+	for _, pass in config.monetization.passes do
+		if owns(pass.id) and pass.perk.luck then
+			luck *= pass.perk.luck
+		end
+	end
+	return math.min(config.luck.max, luck)
+end
+
+-- The Luck Potion product's action: one more potion, running from `now`.
+function Rules.grantPotion(config: any, data: any, now: number): boolean
+	table.insert(data.potions, now + config.luck.potion.seconds)
+	return true
+end
+
 -- One roll. `pools` = { all, pity } Collections (Collectibles.new of the collection and of
 -- Rules.pitySpec); `draw(pool)` rolls one with server RNG and luck (Odds.roll). The roll
 -- that would make data.dry reach pity.after draws from the pity pool; any result at or
@@ -53,7 +93,7 @@ end
 
 -- Defaults for a new save.
 function Rules.defaults(): { [string]: any }
-	return { index = {}, dry = 0 }
+	return { index = {}, dry = 0, potions = {} }
 end
 
 return Rules
