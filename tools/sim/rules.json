@@ -7,5 +7,7 @@
   "deadZoneSeconds": 300,
   "maxDailyIncomeGrowth": 20,
   "rebirthPaybackSeconds": 1800,
-  "pendingLift": {}
+  "pendingLift": {
+    "moonpetal-patch": "#295 part 10: grow needs a cheaper second seed and a prestige so the plot never runs out of goals"
+  }
 }
