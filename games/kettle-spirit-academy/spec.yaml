@@ -5,6 +5,13 @@ name: Kettle Spirit Academy
 slug: kettle-spirit-academy
 uniqueMechanic: Build up steam by training focus, then vent it as a Full Boil transformation to topple giant kitchen bosses together
 style: anime
+comedy:
+  premise: "A martial arts academy where every student draws power from a slightly overheated kettle."
+  cast:
+    - { who: "Headmaster Spout", flaw: "whistles mid-speech whenever he gets excited" }
+    - { who: "Frost Toaster", flaw: "pops out frozen waffles when it panics" }
+  gags: ["training focus fogs up everyone's glasses", "Lid Slam always clangs a little too loud", "Full Boil makes you hover a few inches off the floor", "rank-ups come with a dramatic steam puff", "the Rust Golem squeaks when it walks"]
+  fails: ["over-training ends in a sad lukewarm fizzle", "a missed Whistle Dash slides you into the wall"]
 # Short-form clip brief (#205); not shipped in the game.
 promo:
   tone: silly
