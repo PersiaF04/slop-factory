@@ -1,6 +1,6 @@
 -- The grow economy model (#295): the restock caps how many beds a seed keeps busy, a found
--- index set raises the crop's worth, and Moonpetal Patch's week shows the gaps its lift must
--- close (the wait for the first Dewmelon, and nothing left to buy once the plot is full).
+-- index set raises the crop's worth, and Moonpetal Patch's week shows the gap its lift must
+-- still close: nothing left to buy once the plot is full.
 local fs = require("@lune/fs")
 local Engine = require("../tools/sim/engine")
 local Model = require("../tools/sim/models/grow")
@@ -41,12 +41,11 @@ return function(t)
 		end
 	end)
 
-	t.test("moonpetal-patch waits on its lift: early dead zone, then nothing left", function()
-		local rules = Sim.RULES
-		t.expect(rules.pendingLift["moonpetal-patch"], "listed in pendingLift")
+	t.test("moonpetal-patch's seed ladder fills the plot with no dead zone", function()
+		t.expect(Sim.RULES.pendingLift["moonpetal-patch"], "listed in pendingLift")
 		local _, breaks = Sim.spec(TEXT, 7)
+		-- Sunpea and Lanternfig bridge the price gaps; what is left is the missing prestige.
 		local text = table.concat(breaks, "; ")
-		t.expect(string.find(text, "for plant dewmelon", 1, true), text)
-		t.expect(string.find(text, "forever for nothing left", 1, true), text)
+		t.expect(#breaks == 1 and string.find(text, "forever for nothing left", 1, true), text)
 	end)
 end

@@ -226,10 +226,16 @@ Rules.GOALS = {
 	index = "Index %d/%d: find them all",
 	lap = "Roll every wisp x%d: %d/%d",
 }
-function Rules.goals(config: any, index: { [string]: number }, dry: number): (string, string)
+-- The third value is the seconds to the short goal at one roll per roll.seconds (expected rolls
+-- for a find, the pity countdown otherwise), which the playtest bot holds to the bar.
+function Rules.goals(
+	config: any,
+	index: { [string]: number },
+	dry: number
+): (string, string, number)
 	local items = config.collection.collectibles
 	if next(index) == nil then
-		return Rules.GOALS.first, string.format(Rules.GOALS.index, 0, #items)
+		return Rules.GOALS.first, string.format(Rules.GOALS.index, 0, #items), config.roll.seconds
 	end
 	local rows = {}
 	for _, row in Rules.oneIn(config.collection.rarities) do
@@ -244,11 +250,13 @@ function Rules.goals(config: any, index: { [string]: number }, dry: number): (st
 		end
 	end
 	local short = string.format(Rules.GOALS.pity, config.pity.rarity, config.pity.after - dry)
+	local seconds = (config.pity.after - dry) * config.roll.seconds
 	if best and rows[best.rarity] * config.roll.seconds <= Rules.GOAL_SECONDS then
 		short = string.format(Rules.GOALS.find, best.name, rows[best.rarity])
+		seconds = rows[best.rarity] * config.roll.seconds
 	end
 	if found < #items then
-		return short, string.format(Rules.GOALS.index, found, #items)
+		return short, string.format(Rules.GOALS.index, found, #items), seconds
 	end
 	local lap = math.huge
 	for _, item in items do
@@ -261,7 +269,7 @@ function Rules.goals(config: any, index: { [string]: number }, dry: number): (st
 	for _, item in items do
 		done += if index[item.id] >= n then 1 else 0
 	end
-	return short, string.format(Rules.GOALS.lap, n, done, #items)
+	return short, string.format(Rules.GOALS.lap, n, done, #items), seconds
 end
 
 function Rules.goalLines(config: any, index: { [string]: number }, dry: number): string
