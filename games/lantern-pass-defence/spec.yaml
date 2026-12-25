@@ -1,0 +1,50 @@
+# Lantern Pass Defence (original anime style): lune run tools/factory new defense games/lantern-pass-defence/spec.yaml
+template: defense
+name: Lantern Pass Defence
+slug: lantern-pass-defence
+uniqueMechanic: Guard a winding mountain pass at dusk with summoned lantern wardens whose beams cross to stun paper-kite raiders
+style: anime
+comedy:
+  premise: "Overdramatic lantern wardens defend a sleepy mountain pass from kites that only want to borrow some light."
+  cast:
+    - { who: "Wick Warden", flaw: "shouts its move name before every single shot" }
+    - { who: "Paper Kite Captain", flaw: "keeps getting tangled in its own string" }
+  gags: ["every summon lands with a dramatic speed-line pose", "paper kites cheer for whoever is winning", "lanterns flicker nervously before boss waves", "the gatekeeper narrates each wave like a tournament", "kites bow politely after being stunned"]
+  fails: ["a lost life makes every lantern dim and sigh", "two wardens strike the same pose and bump heads"]
+# Short-form clip brief (#205); not shipped in the game.
+promo:
+  tone: hype
+  hooks: ["Can lanterns hold the pass until dawn?", "The Storm Kite boss nearly made it", "This warden summon carried us"]
+  moments:
+    - { kind: boss-kill, text: the Storm Kite falls in a burst of paper confetti }
+    - { kind: wave-clear, text: dawn breaks as the final wave is stunned }
+saveVersion: 1
+theme: { primary: "#1c1c80", accent: "#ffa94d" }
+currencies: [Coins, Embers]
+match: { cash: 300, lives: 15, players: 3, waves: 12 }
+waves: { count: 5, countGrowth: 3, health: 1.22, speed: 1.05, bossEvery: 4, spacing: 1.5 }
+difficulties:
+  - { id: night, name: Night, health: 1.3, lives: 15, reward: 1.3 }
+enemies:
+  - { id: paper_kite, name: Paper Kite, health: 16, speed: 5, reward: 5 }
+  - { id: storm_kite, name: Storm Kite, health: 900, speed: 1.2, reward: 150, boss: true }
+collection:
+  rarities:
+    - { name: Ember, weight: 92 }
+    - { name: Sunburst, weight: 8 }
+  collectibles:
+    - { id: wick_warden, name: Wick Warden, rarity: Ember, value: 1, cost: 120, range: 16, damage: 5, fireRate: 2, upgrades: [{ cost: 90, damage: 4, range: 2 }] }
+    - { id: dawn_sentinel, name: Dawn Sentinel, rarity: Sunburst, value: 120, cost: 450, range: 22, damage: 35, fireRate: 0.6, upgrades: [{ cost: 350, damage: 25, range: 5 }] }
+summon: { currency: Embers, cost: 60 }
+levels: { currency: Coins, cost: 120, growth: 1.6, bonus: 0.08, max: 12 }
+loadout: { slots: 4, starter: wick_warden }
+rewards: { currency: Coins, perWave: 12, win: 140 }
+monetization:
+  products:
+    - { id: 81, name: Ember Pouch, grant: { currency: Embers, amount: 600 } }
+  passes:
+    - { id: 82, name: Fifth Lantern Slot, perk: { loadoutSlots: 1 } }
+    - { id: 83, name: Swift Dusk, perk: { matchSpeed: 2 } }
+map:
+  path: [[0, 0], [50, 0], [50, 40], [130, 40]]
+  spots: [[25, 10], [40, -10], [60, 25], [90, 50], [110, 30]]

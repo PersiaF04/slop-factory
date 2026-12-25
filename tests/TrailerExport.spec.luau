@@ -52,4 +52,34 @@ return function(t)
 		end
 		fs.removeDir(dir)
 	end)
+
+	t.test("after a laugh test, only the kept clips' variants are exported", function()
+		local dir = "build/test-laugh"
+		fs.writeDir(`{dir}/kite-rush`)
+		fs.writeFile(
+			`{dir}/kite-rush/laugh.json`,
+			serde.encode("json", { keep = { "kite-rush-3-reveal" } })
+		)
+		local result = process.spawn(
+			"lune",
+			{ "run", "tools/trailer/export", "games/kite-rush/spec.yaml", dir }
+		)
+		local posts =
+			serde.decode("json", fs.readFile(`{dir}/kite-rush/shorts/manifest.json`)).posts
+		fs.removeDir(dir)
+		t.expect(
+			result.ok and #posts == 3 and posts[1].file == "kite-rush-3-reveal-a.mp4",
+			result.stdout
+		)
+		local judged = process.spawn(
+			"lune",
+			{ "run", "tools/trailer/judge", "games/kite-rush/spec.yaml", dir },
+			{
+				env = { ANTHROPIC_API_KEY = "" },
+			}
+		)
+		t.expect(
+			judged.ok and string.find(judged.stdout, "nothing cut", 1, true) and not fs.isDir(dir)
+		)
+	end)
 end

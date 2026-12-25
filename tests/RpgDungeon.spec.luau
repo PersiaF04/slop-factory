@@ -1,4 +1,5 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
+local Combat = require("../templates/rpg/src/shared/Combat")
 local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/rpg/src/shared/Config")
 local Dungeon = require("../templates/rpg/src/shared/Dungeon")
@@ -32,6 +33,8 @@ return function(t)
 		t.expect(#loot == 2 and loot[1].rarity ~= "Common" and loot[2].rarity ~= "Common")
 		local plate = pool.byId.sunforged_plate
 		t.expect(Dungeon.chest(KEEP, error, plate)[2] == plate, "restricted key runs never roll")
+		t.expect(pool.byId[KEEP.chest.guaranteed], "the guaranteed item is in the chest")
+		t.expect(Combat.spawn(Config, KEEP.boss).health == 900, "the boss is a spec enemy")
 		local odd = table.clone(KEEP)
 		odd.chest = { rolls = 1, rarity = "Legendary" }
 		t.expect(not pcall(Dungeon.chestSpec, Config, odd))

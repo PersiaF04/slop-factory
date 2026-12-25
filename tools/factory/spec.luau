@@ -8,6 +8,7 @@ local Audience = require("./audience")
 local Catalogue = require("../../packages/framework/src/Catalogue")
 local Collectibles = require("../../packages/framework/src/Collectibles")
 local Localization = require("./localization")
+local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
 local Style = require("../../packages/framework/src/Style")
 
@@ -195,6 +196,64 @@ local CHECKS = {
 			if luck ~= nil and not (type(luck) == "number" and luck >= 1) then
 				table.insert(errors, `monetization.passes[{index}].perk.luck: must be >= 1`)
 			end
+		end
+	end,
+	rpg = function(spec: any, errors: { string })
+		local function ids(list: { any }): { [string]: any }
+			local found = {}
+			for _, entry in list do
+				found[entry.id] = entry
+			end
+			return found
+		end
+		local classes, enemies, zones = ids(spec.classes), ids(spec.enemies), ids(spec.zones)
+		local function need(ok: any, message: string)
+			if not ok then
+				table.insert(errors, message)
+			end
+		end
+		for _, class in spec.classes do
+			local has = false
+			for _, ability in spec.abilities do
+				has = has or ability.class == class.id
+			end
+			need(has, `classes.{class.id}: needs an ability`)
+		end
+		for _, ability in spec.abilities do
+			need(classes[ability.class], `abilities.{ability.id}: unknown class {ability.class}`)
+		end
+		for _, zone in spec.zones do
+			for _, id in zone.enemies do
+				need(enemies[id], `zones.{zone.id}: unknown enemy {id}`)
+			end
+		end
+		local targets = { kill = enemies, collect = ids(spec.pickups), deliver = ids(spec.npcs) }
+		for _, quest in spec.quests do
+			local known = targets[quest.kind]
+			need(
+				known and known[quest.target],
+				`quests.{quest.id}: unknown {quest.kind} target {quest.target}`
+			)
+		end
+		local ok, err = pcall(Collectibles.new, spec.gear)
+		need(ok, `gear: {err}`)
+		for _, dungeon in spec.dungeons do
+			need(zones[dungeon.zone], `dungeons.{dungeon.id}: unknown zone {dungeon.zone}`)
+			need(enemies[dungeon.boss], `dungeons.{dungeon.id}: unknown boss {dungeon.boss}`)
+			local chest, pool = false, nil
+			if ok then
+				chest, pool = pcall(RpgDungeon.chestSpec, spec, dungeon)
+			end
+			need(chest, `dungeons.{dungeon.id}: unknown chest rarity {dungeon.chest.rarity}`)
+			local item = chest and ids(pool.collectibles)[dungeon.chest.guaranteed]
+			need(not chest or item, `dungeons.{dungeon.id}: chest.guaranteed must be a chest item`)
+		end
+		for index, product in spec.monetization.products do
+			local action = product.grant and product.grant.action
+			need(
+				action == "revive" or action == "key",
+				`monetization.products[{index}]: unknown action {action}`
+			)
 		end
 	end,
 	grow = function(spec: any, errors: { string })

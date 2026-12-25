@@ -27,12 +27,16 @@ local function slugTag(name: string): string
 	return "#" .. string.lower((string.gsub(name, "[^%w]", "")))
 end
 
--- Returns { [platform] = { Post } } for every variant of every clip in the spec's series.
-function Export.manifests(spec: any): { [string]: { Post } }
+-- Returns { [platform] = { Post } } for every variant of every clip in the spec's series, or
+-- only of the clip ids in `keep` (the laugh test's survivors) when given.
+function Export.manifests(spec: any, keep: { string }?): { [string]: { Post } }
 	local out = {}
 	for platform, rules in PLATFORMS do
 		local posts = {}
 		for n, clip in Clips.build(spec) do
+			if keep and not table.find(keep, clip.id) then
+				continue
+			end
 			for _, variant in Clips.variants(spec, clip, n) do
 				local plan = variant.plan
 				if plan.durationInFrames / plan.fps <= rules.maxSeconds then

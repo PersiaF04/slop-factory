@@ -17,7 +17,10 @@ if not spec then
 	print(table.concat(errors, "\n"))
 	process.exit(1)
 end
-for platform, posts in Export.manifests(spec) do
+-- The laugh test's survivors only, once it has run (tools/trailer/judge.luau).
+local laugh = `{out}/{spec.slug}/laugh.json`
+local keep = if fs.isFile(laugh) then serde.decode("json", fs.readFile(laugh)).keep else nil
+for platform, posts in Export.manifests(spec, keep) do
 	local dir = `{out}/{spec.slug}/{platform}`
 	fs.writeDir(dir)
 	fs.writeFile(
