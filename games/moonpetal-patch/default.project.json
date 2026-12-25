@@ -10,6 +10,7 @@
         "$className": "Folder",
         "Goals": { "$path": "../../templates/grow/src/shared/Goals.luau" },
         "Rules": { "$path": "../../templates/grow/src/shared/Rules.luau" },
+        "Slots": { "$path": "../../templates/grow/src/shared/Slots.luau" },
         "Trade": { "$path": "../../templates/grow/src/shared/Trade.luau" },
         "Config": { "$path": "Config.luau" }
       }
