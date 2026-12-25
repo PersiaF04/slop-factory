@@ -1,3 +1,4 @@
+local fs = require("@lune/fs")
 local Rules = require("./device/Rules")
 
 local function rules(source: string): { [string]: number }
@@ -60,5 +61,24 @@ return function(t)
 		local src =
 			'Instance.new("Part")\nInstance.new("Part", f)\n"$className": "Part"\nInstance.new("Model")'
 		t.expect(Rules.parts(src) == 3, `got {Rules.parts(src)}`)
+	end)
+
+	t.test("AGENTS.md device rule names files that exist", function()
+		local agents = fs.readFile("AGENTS.md")
+		t.expect(string.find(agents, "## Devices", 1, true), "AGENTS.md lacks the device rule")
+		for _, path in { "packages/framework/src/device/Device", "tests/device/Rules.luau" } do
+			t.expect(string.find(agents, path, 1, true), `AGENTS.md does not name {path}`)
+			t.expect(fs.isFile(path) or fs.isFile(path .. ".luau"), `{path} is missing`)
+		end
+		for _, module in { "Actions", "Layout" } do
+			t.expect(
+				string.find(agents, `device/{module}`, 1, true),
+				`AGENTS.md does not name {module}`
+			)
+			t.expect(
+				fs.isFile(`packages/framework/src/device/{module}.luau`),
+				`{module} is missing`
+			)
+		end
 	end)
 end
