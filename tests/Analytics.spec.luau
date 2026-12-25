@@ -21,10 +21,42 @@ return function(t)
 		analytics.onboarding("p1", "FirstCollect")
 		time = 70
 		analytics.left("p1")
-		t.expect(#log == 3, `expected 3 events, got {#log}`)
+		t.expect(#log == 5, `expected 5 events, got {#log}`)
 		t.expect(log[1] == "p1|onboarding|Joined|1")
 		t.expect(log[2] == "p1|onboarding|FirstCollect|2")
-		t.expect(log[3] == "p1|custom|SessionEnded|60")
+		t.expect(log[3] == "p1|custom|TimeToFirstReward|0")
+		t.expect(log[4] == "p1|custom|SessionEnded|60")
+		t.expect(log[5] == "p1|custom|TutorialDropOff|2", "left before FirstUpgrade")
+	end)
+
+	t.test("time to first reward, once; no drop-off after the tutorial ends", function()
+		local log, sink = recorder()
+		local time = 100
+		local analytics = Analytics.new(sink, function()
+			return time
+		end)
+		analytics.joined("p1")
+		time = 130
+		analytics.onboarding("p1", "FirstCollect")
+		time = 200
+		analytics.onboarding("p1", "FirstCollect")
+		analytics.onboarding("p1", "FirstUpgrade")
+		analytics.left("p1")
+		t.expect(log[3] == "p1|custom|TimeToFirstReward|30" and #log == 5, table.concat(log, ","))
+		t.expect(log[5] == "p1|custom|SessionEnded|100", "no TutorialDropOff")
+	end)
+
+	t.test("drop-off reports the last step in order, even after a skipped one", function()
+		local log, sink = recorder()
+		local analytics = Analytics.new(sink, function()
+			return 0
+		end)
+		analytics.joined("p2")
+		analytics.onboarding("p2", "FirstPurchase")
+		analytics.left("p2")
+		t.expect(log[#log] == "p2|custom|TutorialDropOff|1", table.concat(log, ","))
+		analytics.left("p3")
+		t.expect(not string.find(log[#log], "p3", 1, true), "never joined: nothing logged")
 	end)
 
 	t.test("economy and custom events", function()

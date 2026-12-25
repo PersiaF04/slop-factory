@@ -1,0 +1,10 @@
+{
+  "name": "rng",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": { "$path": "../../packages/framework/src" },
+      "Rng": { "$path": "src/shared" }
+    }
+  }
+}

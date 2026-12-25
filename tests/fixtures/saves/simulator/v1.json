@@ -1,0 +1,7 @@
+{
+  "currencies": { "Breeze": 52000, "Gems": 15 },
+  "zones": { "cliffs": true },
+  "rebirths": 2,
+  "inventory": { "1": { "id": "gale_moth", "equipped": true } },
+  "nextUid": 1
+}

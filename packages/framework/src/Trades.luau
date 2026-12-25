@@ -2,6 +2,9 @@
 -- Server-side trades. Each player offers item uids; any offer change clears both
 -- confirmations; the swap runs only when both confirm. A player is in at most one trade,
 -- and the commit re-checks ownership, so an item can never be traded twice (no dupes).
+-- Offered items are in escrow until the trade closes: sell/equip code checks `escrowed`.
+-- Paid (Robux-bought) items trade only when both players' PolicyService info has
+-- IsPaidItemTradingAllowed; without `paidTradingAllowed` they never trade.
 
 local Inventory = require("./Inventory")
 
@@ -10,6 +13,8 @@ export type Options = {
 	getData: (player: any) -> any,
 	-- Optional fairness check on server-side values: bigger side <= ratio * smaller side.
 	maxValueRatio: number?,
+	-- Cached PolicyService:GetPolicyInfoForPlayerAsync(player).IsPaidItemTradingAllowed.
+	paidTradingAllowed: ((player: any) -> boolean)?,
 }
 
 local Trades = {}
@@ -36,6 +41,20 @@ function Trades.new(options: Options)
 			seen[uid] = true
 		end
 		return data ~= nil
+	end
+
+	-- Paid items need both players to be allowed paid-item trading.
+	local function paidOk(trade: any, player: any, uids: { string }): boolean
+		local allowed = options.paidTradingAllowed
+		local data = options.getData(player)
+		for _, uid in uids do
+			if inventory.collection.byId[data.inventory[uid].id].paid then
+				if not (allowed and allowed(trade.players[1]) and allowed(trade.players[2])) then
+					return false
+				end
+			end
+		end
+		return true
 	end
 
 	local function swap(trade: any): (boolean, string?)
@@ -90,9 +109,18 @@ function Trades.new(options: Options)
 		end
 	end
 
+	-- True while `uid` sits in the player's offer in an open trade.
+	function self.escrowed(player: any, uid: string): boolean
+		local trade = busy[player]
+		return trade ~= nil and table.find(trade.offers[player], uid) ~= nil
+	end
+
 	function self.offer(trade: any, player: any, uids: { string }): (boolean, string?)
 		if busy[player] ~= trade or not valid(player, uids) then
 			return false, "invalid offer"
+		end
+		if not paidOk(trade, player, uids) then
+			return false, "paid item trading not allowed"
 		end
 		trade.offers[player], trade.confirmed = table.clone(uids), {}
 		return true, nil
