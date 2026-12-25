@@ -110,6 +110,7 @@ local SPECS = {
 	RpgRested = require("./RpgRested.spec"),
 	RpgHooks = require("./RpgHooks.spec"),
 	RpgGoals = require("./RpgGoals.spec"),
+	RpgPanels = require("./RpgPanels.spec"),
 	Defense = require("./Defense.spec"),
 	DefenseSim = require("./DefenseSim.spec"),
 	DefenseMeta = require("./DefenseMeta.spec"),
