@@ -81,7 +81,18 @@ function Rules.harvest(
 		return nil
 	end
 	data.beds[tostring(bed)] = nil
-	local crop = { seed = planting.seed, mutation = Rules.mutation(config, random, boost) }
+	local mutation = Rules.mutation(config, random, boost)
+	-- Pity: after `mutationPity - 1` plain harvests in a row the next one is the commonest
+	-- mutation, so bad luck still builds toward a find (data.dry is the meter the HUD shows).
+	if not mutation and config.mutationPity and (data.dry or 0) + 1 >= config.mutationPity then
+		local commonest = config.mutations[1]
+		for _, entry in config.mutations do
+			commonest = if entry.chance > commonest.chance then entry else commonest
+		end
+		mutation = commonest.id
+	end
+	data.dry = if mutation then 0 else (data.dry or 0) + 1
+	local crop = { seed = planting.seed, mutation = mutation }
 	table.insert(data.crops, crop)
 	data.index[Rules.variant(crop.seed, crop.mutation)] = true
 	return crop

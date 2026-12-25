@@ -49,12 +49,28 @@ return function(t)
 		local data = Rules.defaults(Config)
 		data.seeds.glowbean = 1
 		Rules.plant(Config, data, 3, "glowbean", 0)
-		t.expect(Rules.harvest(Config, data, 3, 59, always(0.9)) == nil, "not grown yet")
-		t.expect(Rules.harvest(Config, data, 3, 60, always(0.9)).seed == "glowbean")
+		t.expect(Rules.harvest(Config, data, 3, 24, always(0.9)) == nil, "not grown yet")
+		t.expect(Rules.harvest(Config, data, 3, 25, always(0.9)).seed == "glowbean")
 		t.expect(data.beds["3"] == nil and #data.crops == 1 and data.crops[1].mutation == nil)
 		t.expect(Rules.harvest(Config, data, 3, 60, always(0.9)) == nil, "harvested once")
 		t.expect(Rules.harvest(Config, data, 4, 60, always(0.9)) == nil, "empty bed")
 	end)
+
+	t.test(
+		"pity: plain harvests in a row build to a sure mutation, which resets the meter",
+		function()
+			local data = Rules.defaults(Config)
+			local found = {}
+			for n = 1, Config.mutationPity + 1 do
+				data.beds["1"] = { seed = "glowbean", plantedAt = 0, growSeconds = 1 }
+				found[n] = Rules.harvest(Config, data, 1, 1, always(0.9)).mutation or "Plain"
+			end
+			t.expect(
+				found[Config.mutationPity - 1] == "Plain" and found[Config.mutationPity] == "Giant"
+			)
+			t.expect(found[Config.mutationPity + 1] == "Plain" and data.dry == 1, "meter reset")
+		end
+	)
 
 	t.test("mutation odds follow the config and weather boosts them", function()
 		t.expect(Rules.mutation(Config, always(0.005)) == "Shimmering")
@@ -88,7 +104,7 @@ return function(t)
 		t.expect(data.seeds.starroot == 1 and data.currencies.Coins == 100)
 		t.expect(not Rules.buySeed(Config, economy, "p", data, "starroot", 399), "sold out")
 		t.expect(Rules.buySeed(Config, economy, "p", data, "glowbean", 399))
-		t.expect(data.shop.stock.glowbean == 7 and data.currencies.Coins == 90)
+		t.expect(data.shop.stock.glowbean == 23 and data.currencies.Coins == 90)
 		data.currencies.Coins = 1500
 		t.expect(Rules.buySeed(Config, economy, "p", data, "starroot", 400), "restocked at 400")
 		t.expect(not Rules.restock(Config, data, 401) and data.shop.stock.starroot == 0)

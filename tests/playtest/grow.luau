@@ -22,7 +22,7 @@ end
 function Bot.new(config: any, deps: any)
 	local Rules, economy = deps.rules, deps.economy
 	local data = Rules.defaults(config)
-	local amount = config.seeds[1].cost -- onboarding's guaranteed first seed
+	local amount = config.seeds[1].cost * config.slots -- onboarding's grant: a seed a bed
 	economy:apply("bot", data, { currency = config.coins, amount = amount, reason = "Gameplay" })
 	local self = { data = data, now = 0 }
 
