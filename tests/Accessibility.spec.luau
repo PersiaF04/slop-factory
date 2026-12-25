@@ -244,7 +244,7 @@ return function(t)
 	end)
 
 	-- Templates that wire the settings (#340 adds to WIRED; #342 carries the rest).
-	local WIRED = { "collector", "grow", "obby", "simulator", "tycoon" }
+	local WIRED = { "collector", "grow", "obby", "raise", "simulator", "tycoon" }
 
 	for _, template in WIRED do
 		t.test(`{template} serves the settings and saves their defaults`, function()
