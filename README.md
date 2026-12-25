@@ -47,7 +47,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `tame` | tame wild creatures with a meter, build a roster and bond |
 | `rng` | roll for rarities with published odds, luck and pity |
 | `defense` | tower defense: place a loadout, survive waves |
-| `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons |
+| `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons; HUD always shows a next and a longer goal |
 | `fighter` | train stats, climb ranks, unlock original techniques, transform, raid bosses |
 
 Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today; `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template.
