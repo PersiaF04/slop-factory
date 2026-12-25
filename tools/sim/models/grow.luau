@@ -1,8 +1,9 @@
 -- Grow genre model for the economy simulator. A bed planted with a seed earns that crop's expected
 -- sale (mutations at the average weather boost, the set bonus once its index set is found) less
 -- the seed, per grow; the shop's restock caps how many beds each seed can keep busy. Goals: plant
--- an empty bed, replant a bed with a better seed, and the next plot expansion. Uses the template's
--- own Rules so the sim and the game cannot drift apart. Onboarding plants the first seed.
+-- an empty bed, replant a bed with a better seed, the next plot expansion, then compost levels.
+-- Uses the template's own Rules so the sim and the game cannot drift apart. Onboarding plants
+-- the first seed.
 local Rules = require("../../../templates/grow/src/shared/Rules")
 
 local Model = {}
@@ -123,6 +124,12 @@ function Model.goals(state: any): { any }
 		local name = `expand {data.extraSlots // config.expansion.slots + 1}`
 		goal(goals, name, expansion, function(s)
 			s.data.extraSlots += config.expansion.slots
+		end)
+	end
+	local compost = Rules.compostCost(config, data)
+	if compost then
+		goal(goals, `compost {(data.compost or 0) + 1}`, compost, function(s)
+			s.data.compost = (s.data.compost or 0) + 1
 		end)
 	end
 	return goals
