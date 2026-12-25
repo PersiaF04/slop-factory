@@ -36,6 +36,7 @@ local SPECS = {
 	OddsGate = require("./OddsGate.spec"),
 	Tame = require("./Tame.spec"),
 	Defense = require("./Defense.spec"),
+	DefenseSim = require("./DefenseSim.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),
