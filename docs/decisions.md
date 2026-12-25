@@ -45,3 +45,7 @@ Roblox bans repeatedly uploading identical or nearly identical experiences and g
 ## Distinctness gate: 50% similarity fails (2026-12-25)
 
 `tests/Distinct.spec.luau` scores every pair of games in `games/` with `tools/factory/distinct.luau` and fails CI at **50%** or more. The score is the mean of two Jaccard similarities over the spec (name, slug, saves, publish and asset ids left out): the *loop* (template plus every number and flag, by field path) and the *words* (every string, plus its words, including `uniqueMechanic`). A renamed copy scores about 94%, a reskin that renames everything but keeps the numbers about 73%, a same-template game with its own loop about 13%, and games on different templates under 6%. A game that fails should ship as a mode of the game it copies.
+
+## IP guard: anime-inspired, never anime-derived (2026-12-25)
+
+Anime games on Roblox are often taken down by copyright claims, so `tests/IpGuard.spec.luau` checks every string in every spec (names, units, moves, places, voice lines, captions; publish and asset ids left out) with `tools/factory/ipguard.luau` against `tools/factory/ip-blocklist.txt`: well-known titles, characters, clans and signature techniques. Runs of one to four words are compared with case, spaces and punctuation ignored, and entries of 5+ letters allow one typo (9+ allow two), so spaced or misspelt copies still fail. Everyday English words are kept off the list to avoid false hits. Genre conventions (auras, ranked tiers, named moves, transformations) stay allowed.

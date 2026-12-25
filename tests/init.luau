@@ -59,6 +59,7 @@ local SPECS = {
 	HardcodedUi = require("./HardcodedUi.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
 	Distinct = require("./Distinct.spec"),
+	IpGuard = require("./IpGuard.spec"),
 	Device = require("./Device.spec"),
 	Actions = require("./Actions.spec"),
 	DeviceRules = require("./DeviceRules.spec"),

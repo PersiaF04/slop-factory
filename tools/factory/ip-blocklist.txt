@@ -1,0 +1,20 @@
+# IP guard blocklist (docs/decisions.md): well-known anime and manga titles, characters,
+# clans and signature techniques our games must never use. One series per line, comma-separated.
+# Words that are also everyday English (a cleaning product, an instrument) are left out.
+Naruto, Naruto Uzumaki, Sasuke, Kakashi, Itachi, Madara, Uchiha, Hyuga, Akatsuki, Rasengan, Chidori, Sharingan, Rinnegan, Byakugan, Shadow Clone Jutsu
+Dragon Ball, Goku, Vegeta, Gohan, Frieza, Kamehameha, Super Saiyan, Spirit Bomb, Kaioken, Ultra Instinct
+One Piece, Luffy, Roronoa Zoro, Gomu Gomu, Gear Fifth, Haki, Straw Hat Pirates
+Jujutsu Kaisen, Gojo Satoru, Sukuna, Itadori, Domain Expansion, Hollow Purple, Cursed Energy
+Demon Slayer, Kimetsu no Yaiba, Tanjiro, Nezuko, Hashira, Hinokami Kagura, Total Concentration Breathing
+One Punch Man, Saitama, Serious Punch
+My Hero Academia, Boku no Hero, Deku, Bakugo, All Might, One For All, All For One
+Attack on Titan, Shingeki no Kyojin, Eren Yeager, Levi Ackerman, Mikasa, Survey Corps
+Hunter x Hunter, Gon Freecss, Killua, Zoldyck, Hisoka
+Bankai, Ichigo Kurosaki, Getsuga Tensho, Zanpakuto
+Chainsaw Man, Denji, Makima
+Fullmetal Alchemist, Edward Elric, Alphonse Elric
+JoJo, Jotaro, Za Warudo, Ora Ora
+Death Note, Light Yagami, Ryuk
+Solo Leveling, Sung Jinwoo
+Black Clover, Fairy Tail, Natsu Dragneel, Tokyo Ghoul, Kaneki, Blue Lock, Haikyuu, Spy x Family, Mob Psycho, Evangelion, Gundam, Sword Art Online, Sailor Moon
+Pokemon, Pikachu, Digimon, Yu-Gi-Oh
