@@ -36,6 +36,17 @@ function Rules.pitySpec(config: any): any
 end
 
 -- "1 in N" rows for the in-game odds board, from (luck-boosted) weights.
+-- The chance (0-1) of rolling `rarity` under `weights` (Odds.weights at the player's luck),
+-- for the title-card rule (Style.showsTitleCard).
+function Rules.chance(weights: { any }, rarity: string): number
+	local total, mine = 0, 0
+	for _, entry in weights do
+		total += entry.weight
+		mine += if entry.name == rarity then entry.weight else 0
+	end
+	return mine / total
+end
+
 function Rules.oneIn(weights: { any }): { { name: string, n: number, text: string } }
 	local total = 0
 	for _, rarity in weights do
