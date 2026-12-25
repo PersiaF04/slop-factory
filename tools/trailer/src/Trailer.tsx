@@ -1,5 +1,12 @@
 import { AbsoluteFill, Audio, interpolate, OffthreadVideo, Sequence, spring, staticFile } from "remotion";
 import { useCurrentFrame, useVideoConfig } from "remotion";
+import zones from "./safe.json";
+
+type Zone = { top: number; bottom: number; left: number; right: number };
+const platforms: Zone[] = [zones.tiktok, zones.reels, zones.shorts];
+// The area no platform's UI covers: the widest inset of each side.
+const side = (key: keyof Zone) => Math.max(...platforms.map((zone) => zone[key]));
+export const SAFE: Zone = { top: side("top"), bottom: side("bottom"), left: side("left"), right: side("right") };
 
 export type Shot = { kind: string; from: number; frames: number; text: string; clip?: string };
 export type Plan = {
@@ -31,47 +38,52 @@ const Card = ({ shot, plan }: { shot: Shot; plan: Plan }) => {
     <AbsoluteFill
       style={{
         background: `linear-gradient(${160 + frame}deg, ${plan.colors.primary}, ${plan.colors.accent})`,
-        justifyContent: big ? "center" : "flex-end",
-        alignItems: "center",
         opacity: fade,
       }}
     >
       {clip ? <OffthreadVideo src={staticFile(clip)} muted /> : null}
-      <div
+      <AbsoluteFill
         style={{
-          transform: `scale(${pop}) rotate(${(1 - pop) * -8}deg)`,
-          margin: big ? 0 : "0 0 320px",
-          padding: "24px 48px",
-          borderRadius: 48,
-          background: big ? "transparent" : "rgba(0,0,0,0.55)",
-          color: "white",
-          fontFamily: "sans-serif",
-          fontWeight: 900,
-          fontSize: big ? 140 : 96,
-          textAlign: "center",
-          textShadow: "0 8px 0 rgba(0,0,0,0.35)",
-          maxWidth: 960,
+          padding: `${SAFE.top}px ${SAFE.right}px ${SAFE.bottom}px ${SAFE.left}px`,
+          justifyContent: big ? "center" : "flex-end",
+          alignItems: "center",
         }}
       >
-        {shot.text}
-      </div>
+        <div
+          style={{
+            transform: `scale(${pop}) rotate(${(1 - pop) * -8}deg)`,
+            padding: "24px 48px",
+            borderRadius: 48,
+            background: big ? "transparent" : "rgba(0,0,0,0.55)",
+            color: "white",
+            fontFamily: "sans-serif",
+            fontWeight: 900,
+            fontSize: big ? 140 : 96,
+            textAlign: "center",
+            textShadow: "0 8px 0 rgba(0,0,0,0.35)",
+            maxWidth: 1080 - SAFE.left - SAFE.right,
+          }}
+        >
+          {shot.text}
+        </div>
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 };
 
-// Pinned near the top, clear of the platforms' bottom captions and buttons.
+// Pinned at the top of the safe area, clear of the platforms' bottom captions and buttons.
 const SearchBar = ({ plan }: { plan: Plan }) => (
   <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center" }}>
     <div
       style={{
-        marginTop: 180,
+        marginTop: SAFE.top,
         padding: "16px 40px",
         borderRadius: 999,
         background: "white",
         color: "black",
         fontFamily: "sans-serif",
         fontWeight: 800,
-        fontSize: 56,
+        fontSize: 48,
         boxShadow: "0 6px 0 rgba(0,0,0,0.35)",
       }}
     >

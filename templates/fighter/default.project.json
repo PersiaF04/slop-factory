@@ -1,0 +1,13 @@
+{
+  "name": "fighter",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$properties": { "StreamingEnabled": true }
+    },
+    "ReplicatedStorage": {
+      "Framework": { "$path": "../../packages/framework/src" },
+      "Fighter": { "$path": "src/shared" }
+    }
+  }
+}

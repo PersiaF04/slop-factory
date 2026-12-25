@@ -86,12 +86,18 @@ jobs:
           npm run typecheck
           npm run render -- ../../build/trailer.mp4 --props=../../build/trailer.json
           for props in ../../build/thumbs/*.json; do npm run still -- "${props%.json}.png" --props="$props"; done
+      - name: Clip series
+        run: |
+          lune run tools/trailer/series games/goofball-heist/spec.yaml build/clips
+          cd tools/trailer && npm run render -- ../../build/clip.mp4 --props=../../build/clips/goofball-heist-3-reveal.json
       - uses: actions/upload-artifact@v4
         with:
           name: trailer
           path: |
             build/trailer.mp4
             build/thumbs/*.png
+            build/clip.mp4
+            build/clips/*.json
 
   engine-tests:
     # Jest Roblox suites in a private test place through Open Cloud Luau Execution. Uses its own

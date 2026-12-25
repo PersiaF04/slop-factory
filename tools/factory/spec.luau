@@ -1,5 +1,6 @@
 -- Loads a game spec: YAML -> schema check (field-path errors) -> framework validators
 -- (collectibles, products, passes) -> cross-field checks, plus the optional `social` block.
+-- Every template also takes the optional fields in common.schema.json (badges, leaderboards).
 -- Returns the spec or a list of errors.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -43,7 +44,26 @@ local function schemaFor(template: string): any
 	schema.properties.style = STYLE
 	schema.properties.promo = PROMO
 	table.insert(schema.required, "promo")
+	local common = serde.decode("json", fs.readFile("tools/factory/common.schema.json"))
+	for key, property in common do
+		if key ~= "$comment" then
+			schema.properties[key] = property
+		end
+	end
 	return schema
+end
+
+-- Badge and leaderboard ids name save keys and DataStores, so they must be unique.
+local function checkCommon(spec: any, errors: { string })
+	for _, field in { "badges", "leaderboards" } do
+		local seen = {}
+		for index, entry in spec[field] or {} do
+			if seen[entry.id] then
+				table.insert(errors, `{field}[{index}].id: duplicate {entry.id}`)
+			end
+			seen[entry.id] = true
+		end
+	end
 end
 
 -- Checks the schema can't express, per template.
@@ -321,6 +341,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 			table.insert(errors, message)
 		end
 	end
+	checkCommon(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then
