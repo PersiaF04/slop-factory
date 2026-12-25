@@ -35,7 +35,7 @@ function ArtWorld.load(config: any, deps: Deps): (any?, any?)
 		return nil
 	end
 	local markers = Markers.fromMap(map)
-	local spawn = markers.get("Spawn")
+	local spawn = markers.get("Spawn") :: any -- validate found it
 	if not spawn:IsA("SpawnLocation") then -- players spawn on a SpawnLocation, so add one there
 		local at = deps.new("SpawnLocation")
 		at.Name, at.Anchored, at.Neutral, at.Transparency = "SpawnPoint", true, true, 1
