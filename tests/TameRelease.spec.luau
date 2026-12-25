@@ -59,4 +59,17 @@ return function(t)
 		t.expect(Goals.long(Config, {}, 1) == "Tame every creature: 0/5", "the HUD agrees")
 		t.expect(Goals.long(Config, {}) == "Bond 0/100 to open Ember Ridge")
 	end)
+
+	t.test("blessings stop adding rate at the cap; a release then pays only its lure", function()
+		local capped = { blessings = Rules.MAX_BLESSINGS }
+		t.expect(Rules.bondRate(Config, { blessings = 99 }) == Rules.bondRate(Config, capped))
+		t.expect(math.abs(Rules.bondRate(Config, capped) - 3) < 1e-9, "+200% at most")
+		local roster = { c1 = { id = "ember_fox", bond = MAX_BOND, following = true } }
+		for i, creature in Config.collection.collectibles do
+			roster[`k{i}`] = { id = creature.id, bond = 0 }
+		end
+		t.expect(
+			Goals.short(Config, roster, Rules.MAX_BLESSINGS) == "Release Ember Fox for a free lure"
+		)
+	end)
 end

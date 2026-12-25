@@ -55,9 +55,25 @@ function Hooks.dailyText(paid: number, streak: number): string
 	return if paid > 0 then string.format(Hooks.TEXT.claimed, streak, paid) else Hooks.TEXT.tomorrow
 end
 
--- A zone spawn spec (Rules.zoneSpec) with rarer weights boosted while the Surge runs.
-function Hooks.surgeSpec(spec: any, now: number): any
-	if not Hooks.surge(now) then
+-- The Surge as LiveEvents events (the hour of `now` and the next), so the server asks the
+-- framework's LiveEvents.active whether it runs, the same way as remote-config events.
+function Hooks.surgeEvents(now: number): { any }
+	local hour = now // 3600
+	local events = {}
+	for h = hour, hour + 1 do
+		table.insert(events, {
+			id = `surge-{h}`,
+			startsAt = h * 3600,
+			endsAt = h * 3600 + Hooks.SURGE_SECONDS,
+			boost = Hooks.SURGE_RARE_BOOST,
+		})
+	end
+	return events
+end
+
+-- A zone spawn spec (Rules.zoneSpec) with rarer weights boosted while the Surge `running`.
+function Hooks.surgeSpec(spec: any, running: boolean): any
+	if not running then
 		return spec
 	end
 	local top = 0

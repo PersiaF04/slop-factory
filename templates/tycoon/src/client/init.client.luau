@@ -6,12 +6,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
+local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Config = require(ReplicatedStorage.Tycoon.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
+local Visits = require(ReplicatedStorage.Framework.Visits)
 local player = Players.LocalPlayer
 
 local gui = Instance.new("ScreenGui")
@@ -98,6 +100,38 @@ task.spawn(function()
 			label({ Parent = rebirthBoard, Text = row, Size = UDim2.new(1, 0, 0, 32) })
 		end
 	end)
+end)
+
+-- Visits: hop to the next plot whose host lets you in; choose who may visit yours.
+local lastHost: number? = nil
+local function visit()
+	local userIds = {}
+	for _, other in Players:GetPlayers() do
+		table.insert(userIds, other.UserId)
+	end
+	lastHost = Visits.nextHost(userIds, player.UserId, lastHost)
+	if lastHost then
+		ReplicatedStorage:WaitForChild("Visit"):FireServer(lastHost) -- the server checks the host
+	end
+end
+button(Rules.VISIT.visit, 0.38, 0.88, visit)
+Actions.bind(game:GetService("ContextActionService"), "Visit", {
+	title = Rules.VISIT.visit,
+	keyboard = { Enum.KeyCode.V },
+	gamepad = { Enum.KeyCode.ButtonY },
+}, function(state)
+	if state == Enum.UserInputState.Begin then
+		visit()
+	end
+end)
+local function visitSetting(): string
+	return player:GetAttribute("Visits") or "friends"
+end
+local settingButton = button(Rules.VISIT.setting[visitSetting()], 0.38, 0.79, function()
+	ReplicatedStorage:WaitForChild("VisitSetting"):FireServer(Visits.nextSetting(visitSetting()))
+end)
+player:GetAttributeChangedSignal("Visits"):Connect(function()
+	settingButton.Text = Rules.VISIT.setting[visitSetting()]
 end)
 
 local function refresh()
