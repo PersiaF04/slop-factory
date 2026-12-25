@@ -59,17 +59,23 @@ local onboarding = Onboarding.new({
 		end
 	end,
 })
+-- Pure handlers from Raid; the server only adds the promo moment once a transform applies.
+local actions = Raid.actions(Config, function()
+	return workspace:GetServerTimeNow()
+end)
+local transform = actions.transform
+actions.transform = function(player, data, product)
+	local ok = transform(player, data, product)
+	if ok then
+		moments.mark("transform", data.transform.tier)
+	end
+	return ok
+end
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
-	actions = {
-		transform = function(_, data)
-			Raid.force(Config, data, workspace:GetServerTimeNow())
-			moments.mark("transform", data.transform.tier)
-			return true
-		end,
-	},
+	actions = actions,
 })
 
 local remotes = Instance.new("Folder")
