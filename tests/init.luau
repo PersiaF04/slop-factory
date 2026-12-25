@@ -114,6 +114,7 @@ local SPECS = {
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
 	DailyStreak = require("./DailyStreak.spec"),
 	Readme = require("./Readme.spec"),
+	Scorecard = require("./Scorecard.spec"),
 	Market = require("./Market.spec"),
 	IdeasMarket = require("./IdeasMarket.spec"),
 	LiveEvents = require("./LiveEvents.spec"),
