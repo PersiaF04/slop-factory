@@ -19,6 +19,8 @@ local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Grow.Rules)
+local Trade = require(ReplicatedStorage.Grow.Trade)
+local Trades = require(Framework.Trades)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
@@ -300,6 +302,54 @@ remote("Visit", { Validate.integer(1, 2 ^ 53) }, function(player, _, hostId)
 	end
 end)
 
+-- Crop trades: both players ask each other, offer crops by variant key, then both confirm.
+-- Grow's Trade re-checks both saves at the swap, so a sold or traded crop never moves twice.
+local asked: { [Player]: Player } = {}
+local tradeOf: { [Player]: any } = {}
+local tradeSync = Instance.new("RemoteEvent")
+tradeSync.Name, tradeSync.Parent = "TradeSync", remotes
+local function syncTrade(trade: any, open: boolean)
+	for _, side in trade.players do
+		tradeOf[side] = if open then trade else nil
+		tradeSync:FireClient(side, if open then Trade.view(trade, side) else nil)
+		local data = saves.get(side)
+		if data then
+			push(side, data)
+		end
+	end
+end
+remote("TradeAsk", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	local other = Players:GetPlayerByUserId(userId)
+	if other and saves.get(other) and not tradeOf[player] and not tradeOf[other] then
+		if Trades.ask(asked, player, other) then
+			syncTrade(Trade.new(player, other), true)
+		end
+	end
+end)
+remote(
+	"TradeOffer",
+	{ Validate.list(Validate.string(48), Trade.SIZE) },
+	function(player, data, keys)
+		local trade = tradeOf[player]
+		if trade and Trade.offer(trade, player, data, keys) then
+			syncTrade(trade, true)
+		end
+	end
+)
+remote("TradeConfirm", {}, function(player)
+	local trade = tradeOf[player]
+	if trade then
+		local a, b = trade.players[1], trade.players[2]
+		local datas = { [a] = saves.get(a), [b] = saves.get(b) }
+		syncTrade(trade, Trade.confirm(Config, trade, player, datas) == "waiting")
+	end
+end)
+remote("TradeCancel", {}, function(player)
+	if tradeOf[player] then
+		syncTrade(tradeOf[player], false)
+	end
+end)
+
 -- Every few seconds: restock due shops and refresh each garden (growth and weather).
 task.spawn(function()
 	while true do
@@ -352,6 +402,10 @@ Players.PlayerRemoving:Connect(function(player)
 	Rules.release(plots, player)
 	soilOf[player] = nil
 	lastFail[player] = nil
+	asked[player] = nil
+	if tradeOf[player] then
+		syncTrade(tradeOf[player], false)
+	end
 	if plotOf[player] then
 		plotOf[player]:Destroy()
 		plotOf[player] = nil
