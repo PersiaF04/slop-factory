@@ -90,6 +90,30 @@ function View.trade(collection: any, items: any, state: any): any
 	return { mine = mine, theirs = table.concat(theirs, ", "), status = status }
 end
 
+local function wait(goal: any, cash: string): string
+	if goal.seconds == 0 then
+		return "ready"
+	elseif not goal.seconds then
+		return `{goal.cost} {cash}`
+	end
+	return if goal.seconds < 60 then `{goal.seconds}s` else `{math.ceil(goal.seconds / 60)} min`
+end
+
+-- The HUD's two goal lines from Rules.goals: the next buy, then the rebirth and the index.
+function View.goals(goals: any, cash: string): (string, string)
+	local index =
+		`Index {goals.found}/{goals.total} ({math.floor(goals.found / goals.total * 100)}%)`
+	local short = if goals.next
+		then `Next: {goals.next.name} ({wait(goals.next, cash)})`
+		else `Base maxed: rebirth`
+	return short, `Rebirth: {wait(goals.rebirth, cash)} · {index}`
+end
+
+-- The rebirth button's label for the next rebirth's cost.
+function View.rebirth(cost: number, currency: string): string
+	return `Rebirth ({cost} {currency})`
+end
+
 -- The uids to offer after tapping `uid`: toggles it in or out of `current`.
 function View.toggle(current: { string }, uid: string): { string }
 	local nextOffer = table.clone(current)

@@ -183,9 +183,17 @@ function Rules.grantLure(data: any): boolean
 	return true
 end
 
+-- v1 -> v2 adds lastSeen (overnight bond starts counting from the next visit).
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.lastSeen = 0
+		return data
+	end,
+}
+
 -- Defaults for a new save.
 function Rules.defaults(): { [string]: any }
-	return { roster = {}, nextUid = 0, lures = 0, cooldownUntil = 0 }
+	return { roster = {}, nextUid = 0, lures = 0, cooldownUntil = 0, lastSeen = 0 }
 end
 
 return Rules
