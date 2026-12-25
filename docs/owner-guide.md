@@ -104,7 +104,7 @@ lune run tools/trailer/thumbs games/<slug>/spec.yaml <captures> build/thumbs
 
 Plan a trailer, a 5-10 clip series and thumbnails — each prints its plan JSON.
 Render them with the Remotion composition (`cd tools/trailer && npm install &&
-npm run render -- out.mp4 --props=<plan.json>`; `npm run still` for thumbs).
+npm run render -- out.mp4 --props=<plan.json>`; `npm run render:series -- <clips dir> <out dir>` renders a whole series to `<id>.mp4`, skipping up-to-date videos; `npm run still` for thumbs).
 Then judge, export and schedule:
 
 ```sh

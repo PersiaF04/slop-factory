@@ -1,6 +1,7 @@
 -- Raise server: the player's creature, care stat ticks, the item shop and passes.
 -- Server authority: clients only name an item to buy (checked by Validate); the server owns
 -- stats, growth, coins and time. Instant Stage-Up is granted once per receipt (Receipts).
+local BadgeService = game:GetService("BadgeService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -11,8 +12,11 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Raise.Config)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
+local Badges = require(Framework.Badges)
 local Catalogue = require(Framework.Catalogue)
 local Economy = require(Framework.Economy)
+local Leaderboards = require(Framework.Leaderboards)
+local Milestones = require(Framework.Milestones)
 local FriendBonus = require(Framework.FriendBonus)
 local LiveOps = require(Framework.LiveOps)
 local Monetization = require(Framework.Monetization)
@@ -91,6 +95,34 @@ Accessibility.serve(saves, function(name)
 	event.Name, event.Parent = name, remotes
 	return event
 end)
+
+-- Badges award on marked moments; boards serve on request through guarded remotes (#327).
+for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, remotes
+end
+Leaderboards.serve(remotes, {})
+local badgeIds: { [string]: number } = {}
+-- The spec's badges, if any (games add them; the template ships none).
+local badgeDefs: { any } = (Config :: any).badges or {}
+for _, badge in badgeDefs do
+	badgeIds[badge.id] = badge.badgeId or 0 -- placeholder until publish creates it
+end
+local badges = Badges.new(badgeIds, {
+	userHasBadge = function(userId, badgeId)
+		return BadgeService:UserHasBadgeAsync(userId, badgeId)
+	end,
+	awardBadge = function(userId, badgeId)
+		return BadgeService:AwardBadgeAsync(userId, badgeId)
+	end,
+})
+local milestones = Milestones.start({
+	config = Config :: any,
+	saves = saves,
+	badges = badges,
+	leaderboards = {},
+})
+
 -- Server -> client: the player's own creature (stats, form, growth).
 local sync = Instance.new("RemoteEvent")
 sync.Name, sync.Parent = "CreatureSync", remotes
@@ -122,7 +154,7 @@ local function refresh(player: Player, data: any)
 	local kind = Rules.promoMoment(Rules.moments(Config, lastView[player], view), data)
 	lastView[player] = view
 	if kind then
-		moments.mark(kind, view.form)
+		moments.mark(kind, view.form, player)
 	end
 	view.streak = data.daily.streak
 	-- Percents for the HUD: friends in the server and the weekend event.
@@ -290,6 +322,8 @@ Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
 	friends.leave(player)
+	milestones.forget(player)
+	badges.forget(player)
 	if creatures[player] then
 		creatures[player]:Destroy()
 		creatures[player] = nil
