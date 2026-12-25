@@ -66,7 +66,7 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 - `raise`: `currencies`, `coins`, `creature`, `care`, `growth`, `stages`, `evolutions`, `items`, `lineage` (release an evolved creature to hatch a new baby with a lasting coin and growth bonus), `returns` (a daily login streak, an overnight share of coins and a weekend event boost); the raise server also reads `social.friendBonus` (friends in the server speed coins and growth)
 - `tame`: `zones`, `roster`, `taming`, `bond`, `collection`
 - `rng`: `roll`, `luck`, `pity`, `collection`
-- `fighter`: `currencies`, `coins`, `stats`, `train`, `ranks`, `techniques`, `transformation` (one form, or a `charge` and 3+ avatar `tiers`, each with a `palette`, `aura` shape and `unlock` by total, boss losses or a rank or raid milestone), `attack`, `raids`
+- `fighter`: `currencies`, `coins`, `stats`, `train`, `ranks`, `techniques`, `transformation` (one form, or a `charge` and 3+ avatar `tiers`, each with a `palette` (aura, hair and eye colours the player's own avatar takes on), an `aura` shape (`ember`, `storm` or `halo`) and an `unlock` by total, boss losses or a rank or raid milestone), `attack`, `raids`
 - `rpg`: `xp`, `statPointsPerLevel`, `classes`, `scaling`, `abilities`, `enemyReach`, `enemies`, `zones`, `gear`, `board`, `pickups`, `npcs`, `quests`, `party`, `dungeons`
 - `defense`: `currencies`, `map`, `enemies`, `waves`, `levels`, `difficulties`, `loadout`, `summon`, `collection`, `match`, `rewards`
 

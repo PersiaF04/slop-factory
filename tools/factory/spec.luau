@@ -5,6 +5,7 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Audience = require("./audience")
+local AvatarFx = require("../../packages/framework/src/AvatarFx")
 local Catalogue = require("../../packages/framework/src/Catalogue")
 local Collectibles = require("../../packages/framework/src/Collectibles")
 local Localization = require("./localization")
@@ -387,6 +388,12 @@ local CHECKS = {
 					for _, entry in list do
 						known = known or entry.id == milestone
 					end
+				end
+				if not AvatarFx.SHAPES[tier.aura] then
+					table.insert(
+						errors,
+						`transformation.tiers[{index}].aura: unknown shape {tier.aura}`
+					)
 				end
 				if milestone and not known then
 					table.insert(
