@@ -1,4 +1,5 @@
 -- Named speed multipliers and the stamina sprint (#590).
+local fs = require("@lune/fs")
 local Movement = require("../packages/framework/src/Movement")
 
 local function run(state, wants: boolean, seconds: number)
@@ -39,5 +40,21 @@ return function(t)
 		state = run(state, false, 0.5)
 		state = run(state, true, 0.1)
 		t.expect(state.sprinting, "resumes above 20%")
+	end)
+	t.test("Humanoid attributes become named multipliers that stack with the sprint", function()
+		local multipliers = Movement.fromAttributes({ SpeedPass12 = 1.5, Speedy = "no", Stage = 3 })
+		t.expect(multipliers.Pass12 == 1.5 and multipliers.y == nil and multipliers.Stage == nil)
+		multipliers.Sprint = Movement.SPRINT_FACTOR
+		t.expect(math.abs(Movement.speed(Movement.BASE_SPEED, multipliers) - 33.6) < 1e-9)
+	end)
+
+	t.test("obby sets pass speed as a named multiplier and binds sprint on every device", function()
+		local server = fs.readFile("templates/obby/src/server/init.server.luau")
+		local client = fs.readFile("templates/obby/src/client/init.client.luau")
+		t.expect(not string.find(server, "WalkSpeed = pass", 1, true), "no direct WalkSpeed write")
+		t.expect(string.find(server, "`SpeedPass{pass.id}`", 1, true) ~= nil, "pass speed is named")
+		t.expect(string.find(server, "Movement.MAX_SPEED", 1, true) ~= nil, "check uses the clamp")
+		t.expect(string.find(client, 'Actions.bind(ContextActionService, "Sprint"', 1, true) ~= nil)
+		t.expect(string.find(client, "Movement.stamina(", 1, true) ~= nil)
 	end)
 end
