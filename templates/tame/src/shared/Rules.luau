@@ -282,7 +282,15 @@ end
 
 -- Defaults for a new save.
 function Rules.defaults(): { [string]: any }
-	return { roster = {}, nextUid = 0, lures = 0, cooldownUntil = 0, lastSeen = 0, blessings = 0 }
+	return {
+		roster = {},
+		nextUid = 0,
+		lures = 0,
+		cooldownUntil = 0,
+		lastSeen = 0,
+		blessings = 0,
+		badges = {},
+	}
 end
 
 return Rules
