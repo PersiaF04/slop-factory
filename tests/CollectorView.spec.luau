@@ -45,4 +45,14 @@ return function(t)
 		base.locked = true
 		t.expect(#View.grabbable(collection, base) == 0, "locked")
 	end)
+
+	t.test("tag aims at players in reach, nearest first", function()
+		local others = {
+			{ userId = 1, offset = { 6, 0, 0 } },
+			{ userId = 2, offset = { 0, 3, 4 } },
+			{ userId = 3, offset = { 8, 1, 0 } },
+		}
+		local ids = View.inReach(others, Config.steal.tagRange)
+		t.expect(#ids == 2 and ids[1] == 2 and ids[2] == 1, "3 is just out of reach")
+	end)
 end
