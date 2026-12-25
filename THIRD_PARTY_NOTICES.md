@@ -23,4 +23,4 @@ Rules:
 
 | Our file | Adapted from | Licence | Copyright | What we took |
 | --- | --- | --- | --- | --- |
-| _none yet_ | | | | |
+| `packages/framework/src/Style.luau` (size tokens) | [loneka/onyx-ui](https://github.com/loneka/onyx-ui) | MIT | Copyright (c) 2024 Avafe | The idea that spacing, corner radius, stroke and text sizes all derive from one base unit; no code |
