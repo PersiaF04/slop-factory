@@ -30,6 +30,7 @@ local SPECS = {
 	Backup = require("./Backup.spec"),
 	Saves = require("./Saves.spec"),
 	Vendor = require("./Vendor.spec"),
+	ThirdPartyNotices = require("./ThirdPartyNotices.spec"),
 	Economy = require("./Economy.spec"),
 	Rebirth = require("./Rebirth.spec"),
 	Receipts = require("./Receipts.spec"),
