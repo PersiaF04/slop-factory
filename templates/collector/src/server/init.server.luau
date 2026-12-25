@@ -42,6 +42,19 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 		value.Value = balance
 	end
 end)
+-- Refreshes the player list's rebirths and index (Cash follows every economy change).
+local function showStats(player: Player, data: any)
+	local stats = player:FindFirstChild("leaderstats")
+	if not stats then
+		return
+	end
+	for _, stat in Rules.leaderstats(Config, data) do
+		local value = stats:FindFirstChild(stat.name)
+		if value then
+			(value :: IntValue).Value = stat.value
+		end
+	end
+end
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
@@ -313,6 +326,7 @@ task.spawn(function()
 					Rules.income(collection, data, carried, Rules.bonus(Config, data, owns))
 				local slots = Rules.slots(Config, owns)
 				goalSync:FireClient(player, Rules.goals(Config, collection, data, amount, slots))
+				showStats(player, data)
 				if amount > 0 then
 					analytics.onboarding(player, "FirstCollect")
 					onboarding.rewarded(player)
@@ -361,9 +375,11 @@ Players.PlayerAdded:Connect(function(player)
 	end
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
-	local cash = Instance.new("IntValue")
-	cash.Name, cash.Value = Config.cash, economy:balance(data, Config.cash)
-	cash.Parent = stats
+	for _, stat in Rules.leaderstats(Config, data) do
+		local value = Instance.new("IntValue")
+		value.Name, value.Value = stat.name, stat.value
+		value.Parent = stats
+	end
 	stats.Parent = player
 	player:SetAttribute("Rebirths", data.rebirths or 0)
 	analytics.joined(player)
