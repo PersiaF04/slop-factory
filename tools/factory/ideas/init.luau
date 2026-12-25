@@ -4,6 +4,7 @@
 -- earlier draft. Drafts go to games/_drafts/ for the owner to approve; nothing is published.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
+local Budget = require("../budget")
 local Distinct = require("../distinct")
 local Draft = require("./draft")
 local Market = require("../market")
@@ -69,7 +70,8 @@ function Ideas.run(
 end
 
 -- Reads trends YAML, an optional report JSON, the market brief (when it exists) and games/;
--- writes each draft; returns the notes. An invalid brief stops it with the brief's errors.
+-- writes each draft; returns the notes, budget warnings first (budget.luau). An invalid brief
+-- stops it with the brief's errors.
 function Ideas.main(
 	trendsPath: string,
 	reportPath: string?,
@@ -95,6 +97,9 @@ function Ideas.main(
 	local report = reportPath and serde.decode("json", fs.readFile(reportPath))
 	local drafts, notes =
 		Ideas.run(serde.decode("yaml", fs.readFile(trendsPath)), report, games, market)
+	local warnings = Budget.warnings(Budget.retros(), Budget.caps(), market)
+	table.move(notes, 1, #notes, #warnings + 1, warnings)
+	notes = warnings
 	for _, draft in drafts do
 		fs.writeDir(`{folder}/{draft.slug}`)
 		local header = `# Draft by factory ideas: review it, move it to games/{draft.slug}/, then run\n`
