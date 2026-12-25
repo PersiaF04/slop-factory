@@ -1,0 +1,44 @@
+# Kettle Spirit Academy: an original anime-style fighter game. Generate with:
+#   lune run tools/factory new fighter games/kettle-spirit-academy/spec.yaml
+template: fighter
+name: Kettle Spirit Academy
+slug: kettle-spirit-academy
+uniqueMechanic: Build up steam by training focus, then vent it as a Full Boil transformation to topple giant kitchen bosses together
+style: anime
+# Short-form clip brief (#205); not shipped in the game.
+promo:
+  tone: silly
+  hooks: ["My kettle hit Full Boil", "E rank to S rank in one video", "We beat the Frost Toaster"]
+  moments:
+    - { kind: milestone, text: the first Full Boil transformation erupts }
+    - { kind: rare-pull, text: a raid boss falls with the whole server watching }
+saveVersion: 1
+theme: { primary: "#1864ab", accent: "#ffd43b" }
+currencies: [Coins]
+coins: Coins
+# Each train adds `gain` to one stat, at most once per `cooldown` seconds (server clock).
+stats: [power, focus, speed]
+train: { gain: 1, cooldown: 0.5 }
+# Ranks E to S by total stats.
+ranks:
+  - { id: E, name: Sprout, total: 0 }
+  - { id: D, name: Brook, total: 150 }
+  - { id: C, name: Gale, total: 600 }
+  - { id: B, name: Storm, total: 2500 }
+  - { id: A, name: Tempest, total: 9000 }
+  - { id: S, name: Zenith, total: 35000 }
+# A technique unlocks once its stat reaches `requires`.
+techniques:
+  - { id: lid_slam, name: Lid Slam, stat: power, requires: 20, damage: 12 }
+  - { id: whistle_dash, name: Whistle Dash, stat: speed, requires: 20, damage: 9 }
+  - { id: steam_burst, name: Steam Burst, stat: focus, requires: 80, damage: 25 }
+  - { id: boiling_point, name: Boiling Point, stat: power, requires: 500, damage: 90 }
+transformation: { name: Full Boil, total: 2500, multiplier: 2.5, seconds: 25, cooldown: 150 }
+attack: { cooldown: 0.5 }
+# Shared raid bosses; everyone who hit one is paid once when it falls.
+raids:
+  - { id: rust_golem, name: Rust Golem, health: 3000, reward: 180 }
+  - { id: frost_toaster, name: Frost Toaster, health: 25000, reward: 1100 }
+monetization:
+  products: [{ id: 61, name: Instant Full Boil, grant: { action: transform } }]
+  passes: [{ id: 62, name: Double Steam, perk: { train: 2 } }]
