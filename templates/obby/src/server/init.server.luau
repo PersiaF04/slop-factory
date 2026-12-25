@@ -26,10 +26,15 @@ local TOTAL = #Config.stages
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults() }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = Rules.defaults(),
+		migrations = Rules.migrations,
+	}),
 })
 local bestStages = DataStoreService:GetOrderedDataStore(`{Config.name}_BestStage`)
 local lastReach: { [Player]: number } = {}
+local lastDeath: { [Player]: number } = {}
 
 local function vector(t: { number }): Vector3
 	return Vector3.new(t[1], t[2], t[3])
@@ -105,14 +110,38 @@ end
 local course = Instance.new("Folder")
 course.Name = "Course"
 local primary = Color3.fromHex(Config.theme.primary)
-for _, parts in Rules.layout(Config) do
+local spinners: { BasePart } = {}
+for index, parts in Rules.layout(Config) do
+	-- Harder bands drift from the theme colour toward a warning orange-red.
+	local tint = primary:Lerp(Color3.fromHex("#e8590c"), (Rules.band(index, TOTAL) - 1) / 6)
 	for _, part in parts do
 		local platform = Instance.new("Part")
-		platform.Anchored, platform.Color = true, primary
+		platform.Anchored, platform.Color = true, tint
 		platform.Size, platform.Position = vector(part.size), vector(part.offset)
+		if part.kill then -- a hazard: touching it costs a death and the run back from the checkpoint
+			platform.Color, platform.Material = Color3.fromHex("#ff4d2e"), Enum.Material.Neon
+			platform.Touched:Connect(function(hit)
+				local player = Players:GetPlayerFromCharacter(hit.Parent)
+				local data = player and saves.get(player)
+				if data and player and os.clock() - (lastDeath[player] or 0) > 1 then
+					lastDeath[player] = os.clock()
+					Rules.died(data)
+					spawnAt(player, data.stage)
+				end
+			end)
+		end
+		if part.spin then
+			table.insert(spinners, platform)
+		end
 		platform.Parent = course
 	end
 end
+-- Spinners sweep their platform: half a turn a second, set on the server so every client agrees.
+game:GetService("RunService").Heartbeat:Connect(function(dt)
+	for _, spinner in spinners do
+		spinner.CFrame *= CFrame.Angles(0, math.pi * dt, 0)
+	end
+end)
 for _, checkpoint in Rules.checkpoints(Config) do
 	local pad = Instance.new("SpawnLocation")
 	pad.Name, pad.Anchored, pad.Neutral = `Checkpoint{checkpoint.number}`, true, true
@@ -230,6 +259,6 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	analytics.left(player)
 	onboarding.left(player)
-	lastReach[player] = nil
+	lastReach[player], lastDeath[player] = nil, nil
 	saves.release(player)
 end)
