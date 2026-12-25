@@ -80,7 +80,7 @@ local function lively(env: Env, node: any)
 end
 
 -- Chunky gradient button: label (or icon left of it) on a 4 px darker shadow frame.
-function Ui.button(env: Env, opts: { text: string, icon: string?, onTap: (() -> ())? }): any
+function Ui.button(env: Env, opts: { text: string, icon: string?, onTap: (() -> ())? }): (any, any)
 	local rbx, theme = env.rbx, env.theme
 	local wrap = rbx.Instance.new("Frame") -- the shadow, so the button can sink onto it
 	wrap.BackgroundTransparency = 1
@@ -116,7 +116,7 @@ function Ui.iconButton(env: Env, opts: { icon: string, tip: string, onTap: (() -
 end
 
 -- Pill currency counter: icon, big abbreviated number, '+' opening the shop.
-function Ui.pill(env: Env, opts: { icon: string?, onPlus: (() -> ())? }): any
+function Ui.pill(env: Env, opts: { icon: string?, onPlus: (() -> ())? }): (any, any)
 	local rbx, theme = env.rbx, env.theme
 	local pill = rbx.Instance.new("Frame")
 	face(env, pill, theme.shade, theme.corner)
@@ -145,7 +145,7 @@ function Ui.pill(env: Env, opts: { icon: string?, onPlus: (() -> ())? }): any
 end
 
 -- Card panel: rounded body, a coloured header strip with the title and a close X.
-function Ui.panel(env: Env, opts: { title: string }): any
+function Ui.panel(env: Env, opts: { title: string }): (any, any, any)
 	local rbx, theme = env.rbx, env.theme
 	local panel = rbx.Instance.new("Frame")
 	face(env, panel, theme.shade, theme.corner)
