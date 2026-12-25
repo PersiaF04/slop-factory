@@ -1,0 +1,15 @@
+{
+  "type": "object", "additionalProperties": false, "required": ["scores"],
+  "properties": {
+    "scores": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "funny", "kidSafe", "note"],
+        "properties": {
+          "id": { "type": "string" }, "funny": { "type": "integer" },
+          "kidSafe": { "type": "boolean" }, "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}
