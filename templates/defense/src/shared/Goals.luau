@@ -17,6 +17,7 @@ Goals.TEXT = {
 	level = "Level up %s to Lv %d",
 	milestone = "Loadout to Lv %d: %d/%d units",
 	maxed = "Every unit to Lv %d: %d/%d",
+	ascend = "Ascend a Lv %d unit: +%d%% Coins for good",
 	master = "Win on %s with a maxed loadout",
 	streak = "Day %d streak: +%d Coins tomorrow",
 	event = "Weekend event: x%g match Coins",
@@ -59,8 +60,8 @@ function Goals.short(config: any, profile: any, coins: number, snapshot: any): s
 	return string.format(Goals.TEXT.start, config.rewards.perWave)
 end
 
--- The long goal: the next 5-level milestone for the whole loadout, then every owned unit at
--- max, then winning the hardest difficulty.
+-- The long goal: the next 5-level milestone for the whole loadout, then ascending a maxed unit
+-- (when the spec has `levels.ascend`), else every owned unit at max, then the hardest win.
 function Goals.long(config: any, profile: any): string
 	local max, lowest = config.levels.max, math.huge
 	for _, id in profile.loadout do
@@ -73,6 +74,8 @@ function Goals.long(config: any, profile: any): string
 			reached += if (profile.units[id] or 1) >= target then 1 else 0
 		end
 		return string.format(Goals.TEXT.milestone, target, reached, #profile.loadout)
+	elseif config.levels.ascend then -- the loadout is maxed: the endless prestige goal
+		return string.format(Goals.TEXT.ascend, max, math.floor(config.levels.ascend * 100))
 	end
 	local owned, maxed = 0, 0
 	for _, level in profile.units do

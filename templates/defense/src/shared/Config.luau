@@ -5,7 +5,7 @@
 return {
 	name = "Mossgate Defence",
 	uniqueMechanic = "Hold the mossgate by placing summoned defenders on a shared path and upgrading them between waves",
-	saveVersion = 3, -- v2: summon pity meter; v3: last seen, for the overnight cache
+	saveVersion = 4, -- v2: summon pity meter; v3: last seen, for the overnight cache; v4: ascensions
 	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
 	audience = "all-ages",
 	currencies = { "Coins", "Gems" },
@@ -76,7 +76,8 @@ return {
 	-- with Coins earned in matches, and pick a loadout.
 	-- Pity: 25 summons in a row without a Mythic make the next one a Mythic.
 	summon = { currency = "Gems", cost = 50, pity = { rarity = "Mythic", after = 25 } },
-	levels = { currency = "Coins", cost = 100, growth = 1.2, bonus = 0.1, max = 10 },
+	-- Ascend: a max-level unit goes back to level 1 for +25% match Coins and its damage, for good.
+	levels = { currency = "Coins", cost = 100, growth = 1.2, bonus = 0.1, max = 10, ascend = 0.25 },
 	loadout = { slots = 3, starter = "pebble_flinger" },
 	-- A win also pays summonWin Gems (scaled by difficulty): two Normal wins buy a summon.
 	rewards = { currency = "Coins", perWave = 10, win = 100, killShare = 0.75, summonWin = 25 },
