@@ -1,0 +1,13 @@
+# Mechanics players expect from an obby today (#295 part 4). `uses` names code in
+# templates/obby/src that proves the mechanic; `gap` names the #295 part that adds it.
+genre: obby
+mechanics:
+  - { id: checkpoints, uses: [Rules.checkpoints, Rules.reach] }
+  - { id: stage-counter, uses: [Rules.stageLabel] }
+  - { id: skip-stage, uses: [Rules.skip] }
+  - { id: varied-stage-modules, uses: [Rules.MODULES] }
+  - { id: movement-tuning, uses: [Movement] }
+  - { id: hazards, gap: 8 }
+  - { id: speedrun-timer, gap: 8 }
+  - { id: stage-leaderboard, gap: 8 }
+  - { id: cosmetic-trails, gap: 8 }
