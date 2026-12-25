@@ -170,7 +170,9 @@ return {
 	-- `bonus` per extra member so grouping up never pays less than playing alone.
 	party = { size = 4, bonus = 0.25, range = 120 },
 	-- A dungeon per zone: a boss, then a chest of `chest.rolls` gear at `chest.rarity` or
-	-- better. One free run per `cooldown` seconds; a Dungeon Key skips the wait.
+	-- better. One free run per `cooldown` seconds; a Dungeon Key skips the wait. A key run is
+	-- a paid random item (#93): restricted players get `chest.guaranteed` instead of rolls.
+	-- Players enter at `origin` and fight the boss in the `arena`.
 	dungeons = {
 		{
 			id = "hollow_keep",
@@ -179,7 +181,9 @@ return {
 			level = 3,
 			boss = "ash_tyrant",
 			cooldown = 600,
-			chest = { rolls = 2, rarity = "Rare" },
+			chest = { rolls = 2, rarity = "Rare", guaranteed = "wind_charm" },
+			origin = { 40, 3, 20 },
+			arena = { 0, 3, 400 },
 		},
 	},
 	-- Product and pass ids are placeholders until the game's products exist on Roblox.
