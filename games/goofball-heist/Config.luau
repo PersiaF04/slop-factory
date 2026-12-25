@@ -97,6 +97,10 @@ return {
 		growth = 1.5,
 		reset = { "Cash" },
 	},
+	returns = {
+		daily = { 100, 250, 500, 1000, 2000, 3500, 6000 },
+		weekend = 0.5,
+	},
 	saveVersion = 3,
 	slug = "goofball-heist",
 	social = { stealShield = 120, visits = "everyone" },

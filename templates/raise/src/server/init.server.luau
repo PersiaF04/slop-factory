@@ -180,7 +180,7 @@ release.OnServerEvent:Connect(Remote.guard({
 	handler = function(player)
 		local data = saves.get(player)
 		if data and Rules.release(Config, data) then
-			analytics.custom(player, `Released_{#data.sanctuary}`)
+			analytics.custom(player, "Released", #data.sanctuary)
 			refresh(player, data)
 		end
 	end,
@@ -222,7 +222,7 @@ local function tick(player: Player, data: any, offline: boolean)
 	onboarding.tick(player)
 	onboarding.publish(player)
 	if evolved then
-		analytics.custom(player, `Evolved_{evolved.id}`)
+		analytics.custom(player, "Evolved", 1)
 	end
 	refresh(player, data)
 end
