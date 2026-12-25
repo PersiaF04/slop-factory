@@ -87,7 +87,29 @@ return function(t)
 		t.expect(#meadow.rarities == 0 and #meadow.collectibles == 0, "no pity pool to roll")
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
 		t.expect(string.find(server, "if #pity.rarities > 0 then", 1, true), "server skips it")
-		t.expect(#Rules.pityPool(config, "cliffs").collectibles == 2)
+		t.expect(#Rules.pityPool(config, "cliffs").collectibles == 1, "Legendary above its Rare")
+	end)
+
+	t.test("each egg keeps its own pity run, counted against its own commonest rarity", function()
+		local config = serde.decode("json", serde.encode("json", Config))
+		config.zones[2].egg = { name = "Cliff Egg", cost = 4000 }
+		for _, item in config.collection.collectibles do
+			item.zone = if item.rarity == "Common" then nil else "cliffs"
+		end
+		local data = Rules.defaults(config)
+		for _ = 1, 9 do
+			Rules.afterRoll(config, data, "Common", "meadow")
+		end
+		t.expect(Rules.pityLeft(data, config, "meadow") == 1, "meadow pity is due")
+		t.expect(Rules.pityLeft(data, config, "cliffs") == Rules.PITY_AFTER, "cliffs has its own")
+		Rules.afterRoll(config, data, "Rare", "cliffs") -- Rare is the cliff egg's commonest
+		t.expect(Rules.pityLeft(data, config, "cliffs") == Rules.PITY_AFTER - 1, "a miss there")
+		t.expect(Rules.pityLeft(data, config, "meadow") == 1, "and meadow keeps its run")
+		local pity = Rules.pityPool(config, "cliffs")
+		t.expect(#pity.rarities == 1 and pity.rarities[1].name == "Legendary", "Rare is no pity")
+		Rules.afterRoll(config, data, "Legendary", "cliffs")
+		t.expect(Rules.pityLeft(data, config, "cliffs") == Rules.PITY_AFTER, "a rarer pet resets")
+		t.expect(data.eggDry == 9 and Rules.pityLeft(data) == 1, "the first egg keeps eggDry")
 	end)
 
 	t.test("a rebirth-gated zone waits for its rebirths, then spends once", function()
