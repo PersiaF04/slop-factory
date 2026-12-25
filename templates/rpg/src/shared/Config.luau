@@ -161,4 +161,28 @@ return {
 	-- Parties of up to `size`; a kill's xp is shared by members in `range` studs, with a
 	-- `bonus` per extra member so grouping up never pays less than playing alone.
 	party = { size = 4, bonus = 0.25, range = 120 },
+	-- A dungeon per zone: a boss, then a chest of `chest.rolls` gear at `chest.rarity` or
+	-- better. One free run per `cooldown` seconds; a Dungeon Key skips the wait.
+	dungeons = {
+		{
+			id = "hollow_keep",
+			name = "Hollow Keep",
+			zone = "cinder_glade",
+			level = 3,
+			boss = "ash_tyrant",
+			cooldown = 600,
+			chest = { rolls = 2, rarity = "Rare" },
+		},
+	},
+	-- Product and pass ids are placeholders until the game's products exist on Roblox.
+	monetization = {
+		products = {
+			{ id = 61, name = "Revive", grant = { action = "revive" } },
+			{ id = 62, name = "Dungeon Key", grant = { action = "key" } },
+		},
+		passes = {
+			{ id = 63, name = "Big Backpack", perk = { capacity = 24 } },
+			{ id = 64, name = "Double XP", perk = { xp = 2 } },
+		},
+	},
 }

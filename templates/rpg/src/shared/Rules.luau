@@ -97,6 +97,9 @@ function Rules.defaults(): { [string]: any }
 		points = 0,
 		spent = { strength = 0, defence = 0, speed = 0, mana = 0 },
 		quests = { active = {}, done = {} }, -- active[id] = progress
+		dungeons = {}, -- dungeons[id] = os.time() the next free run opens
+		keys = 0,
+		revives = 0,
 	}
 end
 
