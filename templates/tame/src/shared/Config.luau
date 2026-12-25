@@ -4,10 +4,12 @@
 
 return {
 	template = "tame",
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	name = "Tame a Glimmer",
 	uniqueMechanic = "Calm wild glimmers with a timing minigame, then bond with them as followers",
 	slug = "tame-a-glimmer",
-	saveVersion = 2,
+	saveVersion = 3,
 	theme = { primary = "#4c6ef5", accent = "#ffd43b" },
 	-- Wild creatures: each lives in one zone and spawns there by its rarity's weight.
 	collection = {

@@ -2,7 +2,7 @@
   "$comment": "Spec for templates/fighter. Validated by tools/factory/schema.luau (JSON Schema subset).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["template", "name", "slug", "theme", "currencies", "coins", "stats", "train", "ranks", "techniques", "transformation", "attack", "raids", "monetization"],
+  "required": ["template", "name", "slug", "theme", "currencies", "coins", "stats", "train", "ranks", "techniques", "transformation", "gear", "attack", "raids", "duel", "returns", "monetization"],
   "properties": {
     "template": { "enum": ["fighter"] },
     "name": { "type": "string", "minLength": 1 },
@@ -93,6 +93,19 @@
         }
       }
     },
+    "gear": {
+      "type": "array", "minItems": 1, "maxItems": 12,
+      "$comment": "Coin sink: bought in order; each adds `gain` to the training multiplier",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name", "cost", "gain"],
+        "properties": {
+          "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+          "name": { "type": "string", "minLength": 1 },
+          "cost": { "type": "integer", "minimum": 1 },
+          "gain": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      }
+    },
     "attack": {
       "type": "object", "additionalProperties": false, "required": ["cooldown"],
       "properties": { "cooldown": { "type": "number", "minimum": 0.1 } }
@@ -106,6 +119,30 @@
           "name": { "type": "string", "minLength": 1 },
           "health": { "type": "number", "exclusiveMinimum": 0 },
           "reward": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "duel": {
+      "type": "object", "additionalProperties": false, "required": ["health", "reward", "dailyWins", "inviteSeconds"],
+      "$comment": "PvP duels at base technique damage; reward coins for at most dailyWins wins a day",
+      "properties": {
+        "health": { "type": "number", "exclusiveMinimum": 0 },
+        "reward": { "type": "integer", "minimum": 0 },
+        "dailyWins": { "type": "integer", "minimum": 0 },
+        "inviteSeconds": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "returns": {
+      "type": "object", "additionalProperties": false, "required": ["daily", "offline"],
+      "$comment": "D1/D7 hooks: daily streak coins, and coins per hour away up to maxHours",
+      "properties": {
+        "daily": { "type": "array", "minItems": 1, "maxItems": 30, "items": { "type": "integer", "minimum": 1 } },
+        "offline": {
+          "type": "object", "additionalProperties": false, "required": ["perHour", "maxHours"],
+          "properties": {
+            "perHour": { "type": "integer", "minimum": 1 },
+            "maxHours": { "type": "number", "exclusiveMinimum": 0, "maximum": 24 }
+          }
         }
       }
     },

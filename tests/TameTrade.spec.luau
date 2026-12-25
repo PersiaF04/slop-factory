@@ -79,4 +79,15 @@ return function(t)
 		t.expect(not Trade.ask(asked, "a", "a") and not Trade.ask(asked, "a", "b"))
 		t.expect(Trade.ask(asked, "b", "a") and next(asked) == nil)
 	end)
+
+	t.test("the panel toggles creatures in the offer and labels both sides", function()
+		t.expect(table.concat(Trade.toggle({ "c1" }, "c2"), ",") == "c1,c2")
+		t.expect(table.concat(Trade.toggle({ "c1", "c2" }, "c1"), ",") == "c2")
+		t.expect(#Trade.toggle({ "a", "b", "c" }, "d") == Trade.SIZE, "never past SIZE")
+		t.expect(Trade.label("ask", "Sam") == "Trade with Sam")
+		t.expect(
+			Trade.label("offers", "Sam", 1, "Frost Owl")
+				== "Trading with Sam\nYou offer 1 (tap your roster)\nThey offer: Frost Owl"
+		)
+	end)
 end

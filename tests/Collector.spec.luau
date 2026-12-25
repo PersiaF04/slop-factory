@@ -185,4 +185,32 @@ return function(t)
 		local migrated = Rules.migrations[1](old)
 		t.expect(migrated.found.bagelphant and migrated.rebirths == 0, "v1 saves seed the index")
 	end)
+
+	t.test("the player list shows Cash, rebirths and the index size", function()
+		local data = Rules.defaults(Config)
+		data.currencies.Cash, data.rebirths = 120, 2
+		data.found = { toastronaut = true, bagelphant = true }
+		local stats = Rules.leaderstats(Config, data)
+		t.expect(#stats == 3 and stats[1].name == "Cash" and stats[1].value == 120)
+		t.expect(stats[2].name == "Rebirths" and stats[2].value == 2)
+		t.expect(stats[3].name == "Index" and stats[3].value == 2)
+	end)
+
+	t.test(
+		"offline earnings: half pay while away, capped at 2 hours, none on a new save",
+		function()
+			local data = Rules.defaults(Config)
+			data.inventory = { i1 = { id = "bagelphant", equipped = true } }
+			t.expect(
+				Rules.offline(Config, collection, data, 1000, 0) == 0 and data.lastSeen == 1000
+			)
+			t.expect(Rules.offline(Config, collection, data, 1100, 0) == 900, "18/s x 100 s x 0.5")
+			t.expect(
+				Rules.offline(Config, collection, data, 1100 + 86400, 1) == 129600,
+				"2 h at x2"
+			)
+			t.expect(Rules.offline(Config, collection, data, 50, 0) == 0, "clock went back")
+			t.expect(Rules.migrations[2]({}).lastSeen == 0, "v2 saves start the clock on join")
+		end
+	)
 end

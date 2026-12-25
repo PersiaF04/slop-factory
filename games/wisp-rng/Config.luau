@@ -18,6 +18,9 @@ return {
 			{ name = "Mythic", weight = 5 },
 		},
 	},
+	liveops = {
+		events = {},
+	},
 	luck = {
 		max = 6,
 		potion = { bonus = 1, seconds = 300 },
