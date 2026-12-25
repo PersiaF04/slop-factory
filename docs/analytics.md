@@ -28,6 +28,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `TutorialDropOff` | On leaving before `FirstUpgrade` (the tutorial's end): the last funnel step reached in order (1 = only joined) |
 | `OnboardingStep` | `Onboarding`: index of the highlighted step the player just completed |
 | `Transformed` | Fighter: 1 per transformation started |
+| `TierUnlocked` | Fighter: index (1 = first) of a transformation tier just earned |
 | `DailyStreak` | The streak day just paid by `DailyStreak.claim` (1 = first day) |
 | `RaidCleared` | Fighter: the cleared raid boss's index in the spec, logged for the last hitter |
 | `OnboardingDone` | `Onboarding`: seconds from start to finishing the last step |

@@ -107,8 +107,13 @@ end
 
 -- Transformation tiers earned by a rank or raid boss milestone (or the total) are saved once.
 local function earned(player: Player, data: any, milestone: string)
+	local tiers = Raid.forms(Config).tiers
 	for _, id in Raid.earn(Config, data, milestone) do
-		analytics.custom(player, `TierUnlocked_{id}`)
+		for index, tier in tiers do
+			if tier.id == id then
+				analytics.custom(player, "TierUnlocked", index)
+			end
+		end
 	end
 end
 
