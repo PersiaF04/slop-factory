@@ -1,12 +1,14 @@
 -- lune run tools/trailer/series <spec.yaml> <dir> [timeline.json]: validates the spec, then writes one
 -- Remotion props file per clip variant of its promo series (<dir>/<id>-a.json, -b, -c) and
 -- <dir>/index.json. With a capture timeline (Moments), moment shots start at the real moment.
--- With ELEVENLABS_API_KEY set, each clip also gets its own voice-over in tools/trailer/public/.
+-- Footage found in games/<slug>/captures/<slot>.mp4 is copied into tools/trailer/public/ and
+-- plays behind its shots. With ELEVENLABS_API_KEY set, each clip also gets its own voice-over in tools/trailer/public/.
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 local Audio = require("../audio")
+local Captures = require("../captures")
 local Clips = require("../clips")
 local Spec = require("../../factory/spec")
 
@@ -29,6 +31,14 @@ for n, clip in Clips.build(spec) do
 		-- A capture run's timeline (Moments) lines each moment shot up with the real footage.
 		table.insert(clips, if timeline then Clips.cue(variant, timeline) else variant)
 	end
+end
+local plans = {}
+for _, clip in clips do
+	table.insert(plans, clip.plan)
+end
+local missing = Captures.attach(plans, spec.slug)
+if #missing > 0 then
+	print(`no footage for {table.concat(missing, ", ")}: those shots render on the gradient`)
 end
 local files, audio = Audio.series(clips, process.env, net.request, spec.style)
 if files and audio then
