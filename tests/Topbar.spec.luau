@@ -1,3 +1,4 @@
+local fs = require("@lune/fs")
 local Cues = require("../packages/framework/src/Cues")
 local Topbar = require("../packages/framework/src/Topbar")
 
@@ -81,5 +82,16 @@ return function(t)
 		table.insert(cues, Cues.dot("b", "menu:index"))
 		mounted.sync()
 		t.expect(index.notices == 1, "sync shows what arrived since")
+	end)
+
+	t.test("simulator mounts the index and daily icons over the vendored TopbarPlus", function()
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(string.find(client, "require(ReplicatedStorage.Vendor.TopbarPlus)", 1, true))
+		t.expect(string.find(client, "Topbar.mount(\n\tTopbarPlus,", 1, true), "mounted over it")
+		for _, menu in { "menu:index", "menu:daily" } do
+			t.expect(string.find(client, `id = "{menu}"`, 1, true), `{menu} icon`)
+		end
+		local project = fs.readFile("templates/simulator/default.project.json")
+		t.expect(string.find(project, "../../vendor/TopbarPlus", 1, true), "the place carries it")
 	end)
 end
