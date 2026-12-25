@@ -80,6 +80,39 @@ return function(t)
 		t.expect(plans[1].clips.peak == "kite-rush-peak.mp4" and plans[2].clips.peak ~= nil)
 		t.expect(plans[1].clips["hook-1"] == nil, "a missing slot keeps the gradient")
 	end)
+	t.test("footage is git-ignored except each game's captures README", function()
+		local function ignored(path: string): boolean
+			return process.spawn("git", { "check-ignore", "-q", "--no-index", path }).ok
+		end
+		t.expect(ignored("games/kite-rush/captures/peak.mp4"), "footage must stay out of git")
+		t.expect(ignored("games/kite-rush/captures/take-2.mov"), "any capture file is ignored")
+		t.expect(not ignored("games/kite-rush/captures/README.md"), "the README is tracked")
+		t.expect(
+			not ignored("tests/fixtures/captures/kite-rush/captures/peak.mp4"),
+			"fixtures stay"
+		)
+		for _, slug in fs.readDir("games") do
+			if fs.isDir(`games/{slug}`) then
+				local readme = `games/{slug}/captures/README.md`
+				t.expect(
+					fs.isFile(readme) and fs.readFile(readme) == Captures.README,
+					`{readme} is stale`
+				)
+			end
+		end
+	end)
+
+	t.test("ensure writes a captures README once and keeps the owner's edits", function()
+		local root = "build/test-captures-ensure"
+		local folder = Captures.ensure("demo", root)
+		local written = fs.readFile(`{folder}/README.md`)
+		fs.writeFile(`{folder}/README.md`, "mine")
+		Captures.ensure("demo", root)
+		local kept = fs.readFile(`{folder}/README.md`)
+		fs.removeDir(root)
+		t.expect(folder == `{root}/demo/captures` and written == Captures.README, folder)
+		t.expect(kept == "mine", "ensure never overwrites")
+	end)
 
 	t.test("the footage CLI lists every slot and fails while any is missing", function()
 		local args = { "run", "tools/trailer/footage", "games/kite-rush/spec.yaml" }
