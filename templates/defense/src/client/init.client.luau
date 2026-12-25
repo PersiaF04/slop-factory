@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Defense.Config)
+local Goals = require(ReplicatedStorage.Defense.Goals)
 local Meta = require(ReplicatedStorage.Defense.Meta)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
@@ -59,10 +60,31 @@ local status = make("TextLabel", {
 	Text = "Pick a difficulty",
 }, gui)
 
+-- Next goal (under 2 minutes) and the longer goal, from the synced profile, Coins and match.
+local goals = make("TextLabel", {
+	Size = UDim2.fromScale(0.5, 0.08),
+	Position = UDim2.fromScale(0.6, 0.1), -- clear of the lobby panel on the left
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextScaled = true,
+	BackgroundTransparency = 0.6,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, goals)
+local profile = { units = {}, loadout = {} }
+local snapshot: any = { wave = 0, lives = 0, cash = {}, towers = {}, enemies = {} }
+local function showGoals()
+	local stats = player:FindFirstChild("leaderstats")
+	local coins = stats and stats:FindFirstChild(Config.levels.currency) :: any
+	goals.Text = Goals.hud(Config, profile, if coins then coins.Value else 0, snapshot)
+end
+task.spawn(function()
+	local coins = player:WaitForChild("leaderstats"):WaitForChild(Config.levels.currency)
+	coins.Changed:Connect(showGoals)
+	showGoals()
+end)
+
 -- Tappable build spots, drawn locally (the server builds the ground, path and scenery).
 local world = make("Folder", { Name = "DefenseMap" }, workspace)
 
-local snapshot: any = { wave = 0, lives = 0, cash = {}, towers = {}, enemies = {} }
 local selected = 1 -- index into the unit list
 local units = Config.collection.collectibles
 local function act(spot: number)
@@ -97,6 +119,7 @@ local enemyParts: { [string]: Part } = {}
 remotes.MatchSync.OnClientEvent:Connect(function(next)
 	snapshot = next
 	status.Text = Rules.status(snapshot, me)
+	showGoals()
 	for spot in Config.map.spots do
 		spotLabels[spot].Text =
 			Rules.spotAction(Config, snapshot, me, spot, units[selected].id).label
@@ -154,7 +177,6 @@ local function row(className: string, text: string, onClick: (() -> ())?)
 		entry.Activated:Connect(onClick)
 	end
 end
-local profile = { units = {}, loadout = {} }
 local function refreshLobby()
 	for _, child in lobby:GetChildren() do
 		if child:IsA("GuiObject") then
@@ -204,9 +226,11 @@ end
 remotes.ProfileSync.OnClientEvent:Connect(function(next)
 	profile = next
 	refreshLobby()
+	showGoals()
 end)
 player:GetAttributeChangedSignal("SummonRestricted"):Connect(refreshLobby)
 refreshLobby()
+showGoals()
 
 OnboardingHint.mount(gui, player, 0.68) -- first-minute hints, clear of the lobby panel
 gui.Parent = player:WaitForChild("PlayerGui")

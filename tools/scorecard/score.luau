@@ -2,6 +2,7 @@
 -- Template scorecard (#295): pass or fail per bar item per template. An item with no
 -- measuring tool yet fails and names the tool it waits on: unmeasured is never a pass.
 local fs = require("@lune/fs")
+local Benchmarks = require("../../tests/Benchmarks")
 
 export type Result = { ok: boolean, note: string }
 export type Row = { name: string, results: { [string]: Result } }
@@ -81,11 +82,17 @@ Score.ITEMS = {
 		key = "benchmark",
 		title = "Genre benchmark",
 		check = function(name)
-			local path = `docs/benchmarks/{name}.yaml`
-			local ok = fs.isFile(path)
+			if not fs.isFile(`docs/benchmarks/{name}.yaml`) then
+				return { ok = false, note = `no docs/benchmarks/{name}.yaml (#295 part 4)` }
+			end
+			local cover = Benchmarks.coverage(name)
+			local open = table.clone(cover.gaps)
+			table.move(cover.missing, 1, #cover.missing, #open + 1, open)
+			local total = #cover.covered + #open
+			local note = `{#cover.covered}/{total} mechanics`
 			return {
-				ok = ok,
-				note = if ok then `{path}, coverage tested in CI` else `no {path} (#295 part 4)`,
+				ok = #open == 0,
+				note = if #open == 0 then note else `{note}; lacks {table.concat(open, ", ")}`,
 			}
 		end,
 	},

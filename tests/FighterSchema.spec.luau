@@ -9,7 +9,38 @@ local function errorsAfter(breakIt: (any) -> ()): string
 	return table.concat(select(2, Spec.parse(serde.encode("yaml", copy), "fighter")), "\n")
 end
 
+local function tier(id: string, multiplier: number, unlock: any): any
+	return {
+		id = id,
+		name = `Tier {id}`,
+		multiplier = multiplier,
+		seconds = 20,
+		cooldown = 60,
+		aura = "ember",
+		palette = { aura = "#ff8c42", hair = "#5c3d2e", eyes = "#ffe066" },
+		unlock = unlock,
+	}
+end
+
+local function withTiers(c: any)
+	c.transformation = {
+		name = "Power Up",
+		charge = 2,
+		tiers = {
+			tier("a", 1.5, { total = 100 }),
+			tier("b", 2, { bossLosses = 2 }),
+			tier("c", 3, {}),
+		},
+	}
+	c.transformation.tiers[3].unlock.milestone = c.raids[1].id
+end
+
 return function(t)
+	t.test("fighter specs: avatar tiers replace the single form", function()
+		local errors = errorsAfter(withTiers)
+		t.expect(errors == "", errors)
+	end)
+
 	t.test("fighter specs: the template sample is valid", function()
 		local spec, errors = Spec.parse(serde.encode("yaml", SamplePromo.with(Config)), "fighter")
 		t.expect(spec ~= nil and #spec.ranks == 6, table.concat(errors, "\n"))
@@ -38,6 +69,23 @@ return function(t)
 				end,
 				["train.cooldown"] = function(c)
 					c.train.cooldown = 0
+				end,
+				["transformation: needs tiers, or total, multiplier"] = function(c)
+					c.transformation.seconds = nil
+				end,
+				["transformation.tiers[2].multiplier: must beat the tier before"] = function(c)
+					withTiers(c)
+					c.transformation.tiers[2].multiplier = 1
+				end,
+				["transformation.tiers[1].unlock.milestone: unknown rank or raid moon"] = function(
+					c
+				)
+					withTiers(c)
+					c.transformation.tiers[1].unlock.milestone = "moon"
+				end,
+				["transformation.tiers: needs at least 3"] = function(c)
+					withTiers(c)
+					c.transformation.tiers[3] = nil
 				end,
 			}
 		do
