@@ -43,6 +43,7 @@ local saves = Saves.new({
 		defaults = (function()
 			local defaults = Meta.defaults(Config)
 			defaults.settings = Accessibility.defaults()
+			defaults.badges = {} -- Badges.award records earned ids here (#327)
 			return defaults
 		end)(),
 		migrations = Meta.migrations,
