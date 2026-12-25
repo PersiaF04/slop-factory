@@ -26,6 +26,7 @@ local RandomPolicy = require(Framework.RandomPolicy)
 local Rebirth = require(Framework.Rebirth)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
+local RewardFx = require(Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
@@ -172,6 +173,7 @@ task.spawn(function()
 			if saved then -- lastSeen for offline earnings; the rest for the goal rail (display)
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
+				player:SetAttribute("Upgrade", saved.upgrade)
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
@@ -194,6 +196,10 @@ local inventorySync = Instance.new("RemoteEvent")
 inventorySync.Name = "InventorySync"
 inventorySync.Parent = remotes
 
+local rewardToast = Instance.new("RemoteEvent")
+rewardToast.Name = "RewardToast"
+rewardToast.Parent = remotes
+
 local rng = Random.new()
 local function buy(player: Player, data: any, restricted: boolean, choice: string?)
 	local boost = luck(player) -- lookups may yield: finish them before spending
@@ -214,6 +220,12 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		end, cost)
 	inventorySync:FireClient(player, data.inventory)
 	if hatched then
+		-- Social proof: every client hears about a pull rarer than the commonest.
+		RewardFx.toast(
+			rewardToast,
+			Config.collection.rarities,
+			Rules.hatchToast(Config, player.DisplayName, id)
+		)
 		moments.mark("hatch", id)
 		onboarding.did(player, "HatchEgg")
 	end
@@ -368,8 +380,13 @@ task.spawn(function()
 	end
 end)
 
+remote("Upgrade", {}, function(player, data)
+	Rules.buyUpgrade(Config, economy, player, data)
+end)
+
 remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
+		data.upgrade = 0 -- upgrades restart each rebirth; the rebirth bonus stays
 		task.spawn(board.submit, player.UserId, data.rebirths)
 		zoneOf[player] = nil
 		moments.mark("rebirth")

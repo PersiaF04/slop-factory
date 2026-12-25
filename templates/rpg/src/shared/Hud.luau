@@ -17,6 +17,17 @@ Hud.TEXT = {
 	bag = "Bag",
 	take = "Take",
 	turnIn = "Turn in",
+	away = "Welcome back! +%d rested XP: kills pay double",
+	streak = "Daily XP streak",
+	cell = "Day %d\n%d%%",
+	claim = "Claim",
+	session = "Session",
+	index = "Index",
+	indexSet = "%s %s (%d%%)", -- slot, count, completion
+	indexItem = "%s (%s)", -- name or silhouette, rarity
+	gains = { xp = "XP", levels = "levels", drops = "gear drops" },
+	milestone = "%s (Lv %d)",
+	levelMilestone = "Lv %d",
 	reveal = "%s %s!", -- a drop's reveal card: rarity, then the gear's name
 	rested = "Rested: +%d XP (kills pay double)",
 	level = "Lv %d: %d/%d XP",
@@ -114,6 +125,55 @@ end
 
 function Hud.status(level: number, xp: number, toNext: number, mana: number): string
 	return `Lv {level}  XP {xp}/{toNext}  Mana {math.floor(mana)}`
+end
+
+-- The session summary's milestone (SessionHooks.Milestone): levels to the longer goal.
+function Hud.milestone(goals: any): any?
+	local long = goals.long
+	if not long then
+		return nil
+	end
+	local name = if long.name
+		then string.format(Hud.TEXT.milestone, long.name, long.need)
+		else string.format(Hud.TEXT.levelMilestone, long.need)
+	return { name = name, progress = long.have, needed = long.need }
+end
+
+-- The gear index's sets (StatusScreens.Set_): one per slot, in the spec's gear order.
+function Hud.indexSets(config: any): { any }
+	local sets, bySlot = {}, {}
+	for _, gear in config.gear.collectibles do
+		local set = bySlot[gear.slot]
+		if not set then
+			set = {
+				name = string.upper(string.sub(gear.slot, 1, 1)) .. string.sub(gear.slot, 2),
+				items = {},
+			}
+			bySlot[gear.slot] = set
+			table.insert(sets, set)
+		end
+		table.insert(set.items, { id = gear.id, name = gear.name, rarity = gear.rarity })
+	end
+	return sets
+end
+
+-- Gear ids in the bag, for StatusScreens.index's `owned`.
+function Hud.owned(bag: any): { [string]: boolean }
+	local owned = {}
+	for _, item in bag do
+		owned[item.id] = true
+	end
+	return owned
+end
+
+-- The join panel's title: the rested XP banked while away, else the streak calendar's.
+function Hud.welcome(banked: number): string
+	return if banked > 0 then string.format(Hud.TEXT.away, banked) else Hud.TEXT.streak
+end
+
+-- A streak calendar cell (SessionHooks.Cell): its day and reward (percent of a level).
+function Hud.cell(cell: any): string
+	return string.format(Hud.TEXT.cell, cell.streak, cell.reward)
 end
 
 -- The rested pool under the status line; "" once spent.

@@ -9,8 +9,10 @@
       "Templates": {
         "$className": "Folder",
         "simulator": { "$path": "../../templates/simulator/src/shared" },
+        "defense": { "$path": "../../templates/defense/src/shared" },
         "obby": { "$path": "../../templates/obby/src/shared" },
-        "tycoon": { "$path": "../../templates/tycoon/src/shared" }
+        "tycoon": { "$path": "../../templates/tycoon/src/shared" },
+        "fighter": { "$path": "../../templates/fighter/src/shared" }
       }
     },
     "ServerScriptService": {

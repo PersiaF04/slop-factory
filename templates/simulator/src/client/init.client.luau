@@ -12,6 +12,7 @@ local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
+local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -137,6 +138,25 @@ local egg = button(
 button("Rebirth", UDim2.fromScale(0.74, 0.82), UDim2.fromScale(0.2, 0.09), function()
 	remotes.Rebirth:FireServer()
 end)
+-- Training upgrade (spec name and live price), beside Train; a bought level pops, and every
+-- milestone level is a wow.
+local upgrade = button("", UDim2.fromScale(0.26, 0.97), UDim2.fromScale(0.16, 0.09), function()
+	remotes.Upgrade:FireServer()
+end)
+local level = player:GetAttribute("Upgrade") or 0
+local function refreshUpgrade()
+	local now = player:GetAttribute("Upgrade") or 0
+	if now > level then
+		local kind = if Rules.isMilestone(now) then "wow" else "reward"
+		Feedback.play(gui, "Upgrade", kind, { target = upgrade })
+	end
+	level = now
+	local price = Rules.abbreviate(Rules.upgradeCost(Config, now))
+	local label = `{Config.upgrade.name}\n{price}` -- spec name and number only
+	upgrade.Text = label
+end
+player:GetAttributeChangedSignal("Upgrade"):Connect(refreshUpgrade)
+refreshUpgrade()
 
 local function list(position: UDim2): ScrollingFrame
 	local frame = make("ScrollingFrame", {
@@ -198,11 +218,45 @@ local function refreshPets()
 		confirm.BackgroundColor3 = if trade.confirmed[1] then Color3.new(0.3, 0.8, 0.4) else idle
 	end
 end
+-- Reveal card for this player's hatch: rarity-coloured, and the rarer the pet the longer the
+-- slow-mo hold before its name flips in (instant for the commonest, and with reduced motion).
+local rarities = Config.collection.rarities
+local card = make("TextLabel", {
+	Size = UDim2.fromScale(0.3, 0.12),
+	Position = UDim2.fromScale(0.5, 0.42),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	TextScaled = true,
+	Visible = false,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, card)
+local function reveal(item: any)
+	local pet = item and Rules.pet(Config, item.id)
+	if not pet then
+		return
+	end
+	card.BackgroundColor3 = Color3.fromHex(RewardFx.rarityColour(rarities, pet.rarity))
+	card.Text, card.Visible = "?", true
+	task.delay(
+		Accessibility.tween(settings, RewardFx.revealSeconds(rarities, pet.rarity)),
+		function()
+			card.Text = `{pet.rarity}: {pet.name}`
+			task.delay(2, function()
+				card.Visible = false
+			end)
+		end
+	)
+end
+-- Other players' rare pulls, server-wide (RewardFx only sends the toast-worthy ones).
+remotes.RewardToast.OnClientEvent:Connect(function(event)
+	local hex = RewardFx.rarityColour(rarities, event.rarity)
+	RewardFx.pop(gui, settings, RewardFx.toastText(event.player, event.item, event.rarity), hex)
+end)
 remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	-- The first sync is the saved inventory, not new pets.
 	local fresh: { any } = if seenSync then Rules.hatchFeel(Config, items, synced or {}) else {}
 	for _, hatched in fresh do
 		Feedback.play(gui, "HatchEgg", hatched.kind, { target = egg, settings = settings })
+		reveal((synced or {})[hatched.uid])
 	end
 	seenSync, items = true, synced or {}
 	refreshPets()
@@ -237,6 +291,7 @@ task.spawn(function()
 		local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
 		local seen = { balance = if balance then balance.Value else 0, unlocked = {}, pets = {} }
 		seen.rebirths, seen.hatched = player:GetAttribute("Rebirths") or 0, 0
+		seen.upgrade = player:GetAttribute("Upgrade") or 0
 		for _, zone in Config.zones do
 			seen.unlocked[zone.id] = player:GetAttribute(`Zone_{zone.id}`) == true
 		end

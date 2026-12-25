@@ -134,6 +134,18 @@ player:GetAttributeChangedSignal("Visits"):Connect(function()
 	settingButton.Text = Rules.VISIT.setting[visitSetting()]
 end)
 
+-- "While you were away" on return (server-worded), for a few seconds under the HUD.
+local away = label({ Size = UDim2.fromScale(0.5, 0.06), Position = UDim2.fromScale(0.25, 0.24) })
+local function showAway()
+	local text = player:GetAttribute("Away")
+	away.Text, away.Visible = text or "", text ~= nil
+	task.delay(8, function()
+		away.Visible = false
+	end)
+end
+player:GetAttributeChangedSignal("Away"):Connect(showAway)
+showAway()
+
 local function refresh()
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.cash)
