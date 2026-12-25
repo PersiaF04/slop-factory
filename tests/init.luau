@@ -12,6 +12,7 @@ local SPECS = {
 	TrailerClips = require("./TrailerClips.spec"),
 	TrailerSeries = require("./TrailerSeries.spec"),
 	TrailerExport = require("./TrailerExport.spec"),
+	TrailerAttribution = require("./TrailerAttribution.spec"),
 	TrailerCalendar = require("./TrailerCalendar.spec"),
 	TrailerYouTube = require("./TrailerYouTube.spec"),
 	TrailerPackage = require("./TrailerPackage.spec"),

@@ -1,7 +1,9 @@
 --!strict
 -- Per-platform posting manifests for a clip series: which variants fit the platform's length
 -- limit, the cover frame, title, caption and hashtags, and the AI-generated-content flag each
--- platform asks for (our voice-overs are synthetic). Nothing here posts anything.
+-- platform asks for (our voice-overs are synthetic), and an attribution code plus deep link
+-- per post (attribution.luau). Nothing here posts anything.
+local Attribution = require("./attribution")
 local Clips = require("./clips")
 
 export type Post = {
@@ -11,6 +13,8 @@ export type Post = {
 	caption: string,
 	hashtags: { string },
 	aiGenerated: boolean,
+	code: string,
+	link: string?,
 }
 
 -- Upper length limits in seconds, title limits in characters, and each platform's own tag.
@@ -45,14 +49,24 @@ function Export.manifests(spec: any, keep: { string }?): { [string]: { Post } }
 					if not table.find(hashtags, rules.tag) then
 						table.insert(hashtags, rules.tag)
 					end
+					local code = Attribution.code(platform, variant.id)
+					local link = Attribution.link(spec, code)
+					-- The search line stays: links in captions are not clickable everywhere.
+					local lines = { hook, plan.search }
+					if link then
+						table.insert(lines, link)
+					end
+					table.insert(lines, table.concat(hashtags, " "))
 					table.insert(posts, {
 						file = `{variant.id}.mp4`,
 						-- The payoff's first beat, 15 frames in, is the most telling still.
 						cover = plan.shots[math.max(1, #plan.shots - 1)].from + 15,
 						title = string.sub(`{hook} | {spec.name}`, 1, rules.titleChars),
-						caption = `{hook}\n{plan.search}\n{table.concat(hashtags, " ")}`,
+						caption = table.concat(lines, "\n"),
 						hashtags = hashtags,
 						aiGenerated = true,
+						code = code,
+						link = link,
 					})
 				end
 			end
