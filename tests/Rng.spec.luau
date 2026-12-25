@@ -93,8 +93,53 @@ return function(t)
 		end
 		t.expect(Rules.autoRolls(Config, true, auto) and not Rules.autoRolls(Config, false, auto))
 		t.expect(not Rules.autoRolls(Config, true, never), "switched on without the pass")
+	end)
+
+	t.test("a Robux potion makes the roll a paid random item (#320)", function()
 		local sources = Rules.rollSources(Config)
-		t.expect(#sources == 1 and not sources[1].paid and sources[1].name == "Wisp RNG")
+		t.expect(#sources == 1 and sources[1].paid and sources[1].name == "Wisp RNG", "static gate")
+		t.expect(Rules.potionProduct(Config).id == 41)
+		local data = { potions = { 300 } }
+		t.expect(Rules.rollSources(Config, data, 100)[1].paid, "potion active")
+		t.expect(not Rules.rollSources(Config, data, 300)[1].paid, "potion expired")
+		local free = table.clone(Config)
+		free.monetization = { products = {}, passes = Config.monetization.passes }
+		t.expect(not Rules.rollSources(free)[1].paid and not Rules.potionProduct(free))
+	end)
+
+	t.test("the odds board shows 1 in N and exact percentages at boosted luck", function()
+		local weights = Odds.weights(Config.collection.rarities, 2)
+		local board = Rules.board(Odds.rows(weights), Rules.oneIn(weights))
+		local total = 0
+		for _, row in Odds.rows(weights) do
+			total += row.hundredths
+		end
+		t.expect(total == 10000 and #board == #Config.collection.rarities)
+		t.expect(string.match(board[1], "^Common 1 in %d+ %(%d+%.%d%d%%%)$"), board[1])
+	end)
+
+	t.test("restricted players can't be prompted for or granted a potion", function()
+		local server = fs.readFile("templates/rng/src/server/init.server.luau")
+		local client = fs.readFile("templates/rng/src/client/init.client.luau")
+		t.expect(string.find(server, 'GetAttribute("PotionRestricted") == false', 1, true), "grant")
+		local refuse = Rules.actions(Config, function()
+			return 10
+		end, function()
+			return false
+		end)
+		local data = Rules.defaults()
+		t.expect(refuse.potion({}, data) == false and #data.potions == 0, "refused grant")
+		t.expect(string.find(server, "if potion and not restricted then", 1, true), "prompt")
+		t.expect(string.find(client, "remotes.BuyPotion:FireServer()", 1, true), "client asks")
+		t.expect(
+			string.find(
+				client,
+				'b.Visible = player:GetAttribute("PotionRestricted") == false',
+				1,
+				true
+			),
+			"button hidden unless allowed"
+		)
 	end)
 
 	t.test("the server only logs documented analytics events", function()
@@ -140,5 +185,25 @@ return function(t)
 		t.expect(not Rules.announces(Config, "Common"))
 		local halo = POOLS.all.byId.void_halo
 		t.expect(Rules.announce("Nova", halo) == "Nova rolled Void Halo (Mythic)!")
+	end)
+
+	t.test("the HUD always shows a next goal under 2 minutes and a longer one", function()
+		local short, long = Rules.goals(Config, {}, 0)
+		t.expect(short == "Roll your first wisp" and long == "Index 0/6: find them all")
+		short, long = Rules.goals(Config, { dust_mote = 1 }, 1)
+		t.expect(short == "Next: find Dew Spark (1 in 2)" and long == "Index 1/6: find them all")
+		local index = { dust_mote = 3, dew_spark = 1, moth_glow = 2, tide_lantern = 1 }
+		index.ember_crown = 1
+		short, long = Rules.goals(Config, index, 12)
+		t.expect(short == "Epic or rarer in 48 rolls", "Mythic is 1 in 200: pity is nearer")
+		index.void_halo = 1
+		short, long = Rules.goals(Config, index, 0)
+		t.expect(long == "Roll every wisp x2: 2/6", long)
+		for id in index do
+			index[id] = 2
+		end
+		short, long = Rules.goals(Config, index, 0)
+		t.expect(long == "Roll every wisp x4: 0/6", long)
+		t.expect(Rules.goalLines(Config, {}, 0) == "Roll your first wisp\nIndex 0/6: find them all")
 	end)
 end
