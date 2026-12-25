@@ -83,7 +83,7 @@ return {
 		baseCost = 100000,
 		bonusPerRebirth = 0.5,
 		currency = "Breeze",
-		growth = 1.6,
+		growth = 1.15,
 		reset = { "Breeze" },
 	},
 	saveVersion = 2,
@@ -101,6 +101,7 @@ return {
 	theme = { accent = "#ffd43b", primary = "#4dabf7" },
 	train = { base = 1, cooldown = 0.2, currency = "Breeze" },
 	uniqueMechanic = "Train wind power to fly kites up three storm zones and hatch sky critters from eggs",
+	upgrade = { bonus = 0.2, cost = 25, growth = 1.2, name = "Bigger Kite" },
 	zones = {
 		{ bonus = 0, cost = 0, id = "meadow", name = "Meadow" },
 		{ bonus = 1, cost = 5000, id = "cliffs", name = "Windy Cliffs" },
