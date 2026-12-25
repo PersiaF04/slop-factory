@@ -55,6 +55,9 @@ return function(t)
 		data.stats.power, data.stats.spirit = 30, 70
 		local view = Rules.view(Config, data)
 		t.expect(view.total == 100 and view.rank == "D" and view.rankName == "Puddle")
-		t.expect(table.concat(view.techniques, ",") == "crash_spoon,lantern_heart")
+		t.expect(
+			table.concat(view.techniques, ",") == "crash_spoon,lantern_heart"
+				and view.transformedAt == 0
+		)
 	end)
 end
