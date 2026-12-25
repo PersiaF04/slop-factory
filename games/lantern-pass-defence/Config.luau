@@ -109,10 +109,11 @@ return {
 	name = "Lantern Pass Defence",
 	returns = {
 		daily = { 50, 75, 100, 150, 200, 250, 500 },
+		offline = { capHours = 12, perHour = 20 },
 		weekend = 1,
 	},
 	rewards = { currency = "Coins", perWave = 12, summonWin = 20, win = 140 },
-	saveVersion = 2,
+	saveVersion = 3,
 	slug = "lantern-pass-defence",
 	style = "anime",
 	summon = {
