@@ -181,6 +181,9 @@ local SPECS = {
 	LeaderboardPanel = require("./LeaderboardPanel.spec"),
 	TrailerRenderSeries = require("./TrailerRenderSeries.spec"),
 	SimRng = require("./SimRng.spec"),
+	Hotbar = require("./Hotbar.spec"),
+	RngOffline = require("./RngOffline.spec"),
+	SimGrow = require("./SimGrow.spec"),
 }
 
 local passed, failed = 0, 0
