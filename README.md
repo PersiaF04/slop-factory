@@ -40,7 +40,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | --- | --- |
 | `simulator` | train, hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10 |
 | `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth |
-| `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips |
+| `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips, timed laps with a fastest-laps board (skips never count) |
 | `collector` | collect off a belt into a base, lock it, steal and trade |
 | `grow` | plant seeds in plots, weather mutations, restocks, always a next and a longer goal on the HUD |
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |

@@ -113,17 +113,35 @@ local function refreshBoard()
 		local rank, name = string.match(entry.Name, "^(%d+):(.+)$")
 		lines[tonumber(rank) :: number + 1] = `{rank}. {name}  stage {entry.Value}`
 	end
+	local laps, fastest = ReplicatedStorage:FindFirstChild("FastestLaps"), {}
+	for _, entry in if laps then laps:GetChildren() else {} do
+		local rank, name = string.match(entry.Name, "^(%d+):(.+)$")
+		fastest[tonumber(rank) :: number] = `{rank}. {name}  {Rules.clock(entry.Value / 10)}`
+	end
+	if #fastest > 0 then
+		table.insert(lines, "")
+		table.move(fastest, 1, #fastest, #lines + 1, lines)
+	end
 	top.Text = table.concat(lines, "\n")
 end
 
 task.spawn(function()
 	local stage = player:WaitForChild("leaderstats"):WaitForChild("Stage")
 	local function refresh()
-		stageLabel.Text = Rules.stageLabel(stage.Value, total)
 		skip.Visible = stage.Value <= total
 	end
 	stage.Changed:Connect(refresh)
 	refresh()
+	task.spawn(function() -- the stage counter plus the clean lap's running time, 10 times a second
+		while true do
+			local start = player:GetAttribute("RunStart") or 0
+			local lap = if start > 0 and stage.Value <= total
+				then `  {Rules.clock(workspace:GetServerTimeNow() - start)}`
+				else ""
+			stageLabel.Text = Rules.stageLabel(stage.Value, total) .. lap
+			task.wait(0.1)
+		end
+	end)
 	while true do
 		refreshBoard()
 		task.wait(30)
