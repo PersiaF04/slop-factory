@@ -139,9 +139,14 @@ guarded("Train", { Validate.oneOf(Config.stats) }, 4, function(player, data, sta
 		* Rules.gearMultiplier(Config, data)
 		* (1 + Rules.event(Config, os.time()))
 		* Rules.ascendMultiplier(Config, data)
+	local before = Rules.rank(Config, Rules.total(Config, data)).id
 	if Rules.train(Config, data, stat, now, multiplier) then
 		onboarding.did(player, "Train")
-		earned(player, data, Rules.rank(Config, Rules.total(Config, data)).id)
+		local rank = Rules.rank(Config, Rules.total(Config, data)).id
+		if rank ~= before then
+			moments.mark("milestone", rank, player) -- a rank-up
+		end
+		earned(player, data, rank)
 	end
 end)
 

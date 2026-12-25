@@ -155,7 +155,9 @@ remote("ClaimDaily", {}, function(player, data)
 	DailyStreak.claim(daily, economy, player, data, os.time())
 end)
 remote("Expand", {}, function(player, data)
-	Rules.expand(Config, economy, player, data)
+	if Rules.expand(Config, economy, player, data) then
+		moments.mark("milestone", tostring(data.extraSlots), player) -- the garden grew
+	end
 end)
 
 -- One plot per player in a row; standing on the plot's sell stand sells every crop.
