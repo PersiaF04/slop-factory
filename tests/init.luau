@@ -58,6 +58,7 @@ local SPECS = {
 	AssetsPng = require("./AssetsPng.spec"),
 	Grow = require("./Grow.spec"),
 	GrowGoals = require("./GrowGoals.spec"),
+	GrowTrade = require("./GrowTrade.spec"),
 	Odds = require("./Odds.spec"),
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
