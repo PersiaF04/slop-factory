@@ -15,6 +15,8 @@ local moments = require(Framework.Moments).shared -- promo capture timeline (#20
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
+local Validate = require(Framework.Validate)
+local Visits = require(Framework.Visits)
 local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
 local Monetization = require(Framework.Monetization)
@@ -281,6 +283,38 @@ task.spawn(function()
 		task.wait(60)
 	end
 end)
+
+-- Visits (social.visits in the spec): tour other bases on the server. Visitors only look:
+-- pads and the collector answer their owner alone (onOwnerTouch).
+local visits = Visits.new({
+	settingOf = function()
+		return Config.social and Config.social.visits
+	end,
+	isFriends = function(a, b)
+		local ok, yes = pcall(a.IsFriendsWith, a, b.UserId)
+		return ok and yes
+	end,
+	spawnOf = function(host)
+		local model = plotOf[host]
+		return model and model:GetPivot() + Vector3.new(0, 5, 0)
+	end,
+})
+local visit = Instance.new("RemoteEvent")
+visit.Name, visit.Parent = "Visit", ReplicatedStorage
+visit.OnServerEvent:Connect(Remote.guard({
+	checks = { Validate.integer(1, 2 ^ 53) },
+	limiter = RateLimit.new(2, 1),
+	handler = function(player, userId)
+		local host = Players:GetPlayerByUserId(userId)
+		local character, home = player.Character, plotOf[player]
+		local at = if host == player and home
+			then home:GetPivot() + Vector3.new(0, 5, 0)
+			else host and visits.request(player, host)
+		if character and at then
+			character:PivotTo(at)
+		end
+	end,
+}))
 
 local rebirth = Instance.new("RemoteEvent")
 rebirth.Name = "Rebirth"

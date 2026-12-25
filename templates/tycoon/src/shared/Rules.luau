@@ -275,6 +275,19 @@ function Rules.jams(lastJam: number?, now: number): boolean
 	return lastJam == nil or now - lastJam >= Rules.JAM_SECONDS
 end
 
+-- The Visit button's next base: the owner after `current` in `owners` (user ids), wrapping
+-- round, so repeated taps tour every base on the server and come back home.
+function Rules.nextHost(owners: { number }, current: number): number
+	local sorted = table.clone(owners)
+	table.sort(sorted)
+	for _, id in sorted do
+		if id > current then
+			return id
+		end
+	end
+	return sorted[1] or current
+end
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}

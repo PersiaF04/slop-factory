@@ -227,6 +227,14 @@ return function(t)
 		t.expect(Rules.jams(nil, 10) and not Rules.jams(10, 12) and Rules.jams(10, 13))
 	end)
 
+	t.test("visits: the Visit button tours every base on the server, then home", function()
+		local owners = { 30, 10, 20 }
+		t.expect(Rules.nextHost(owners, 10) == 20 and Rules.nextHost(owners, 20) == 30)
+		t.expect(Rules.nextHost(owners, 30) == 10, "wraps back home")
+		t.expect(Rules.nextHost(owners, 25) == 30, "the visited player left")
+		t.expect(Rules.nextHost({}, 7) == 7)
+	end)
+
 	t.test("HUD numbers abbreviate for small screens", function()
 		t.expect(Rules.abbreviate(999) == "999" and Rules.abbreviate(1250) == "1.2K")
 		t.expect(Rules.abbreviate(3_460_000) == "3.4M" and Rules.abbreviate(7.8e12) == "7.8T")

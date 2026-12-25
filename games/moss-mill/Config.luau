@@ -122,6 +122,7 @@ return {
 	slug = "moss-mill",
 	social = {
 		friendBonus = { maxFriends = 4, perFriend = 0.1 },
+		visits = "everyone",
 	},
 	template = "tycoon",
 	theme = { accent = "#fab005", primary = "#2f9e44" },

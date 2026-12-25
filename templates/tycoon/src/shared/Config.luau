@@ -88,7 +88,8 @@ return {
 		reset = { "Cash" },
 	},
 	idle = { maxOfflineSeconds = 7200, rate = 0.5 },
-	-- Co-play: +10% Cash for each friend on the server, up to four; an invite pays both 100 Cash.
+	-- Co-play: +10% Cash for each friend on the server, up to four; an invite pays both 100 Cash;
+	-- anyone may visit a base.
 	social = {
 		friendBonus = { perFriend = 0.1, maxFriends = 4 },
 		invites = {
@@ -97,6 +98,7 @@ return {
 			inviterReward = 100,
 			maxInviterRewards = 20,
 		},
+		visits = "everyone",
 	},
 	-- Reasons to come back: a daily streak (Cash for streak day k, then the list repeats) and a
 	-- weekend boost (+1 = double Cash, Saturday and Sunday UTC).

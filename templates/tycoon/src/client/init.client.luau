@@ -78,6 +78,17 @@ for index, product in Config.monetization.products do
 	end)
 end
 
+-- Visit: each tap tours the next player's base on the server, then back home.
+local visiting = player.UserId
+button("Visit", 0.38, 0.88, function()
+	local owners = {}
+	for _, other in Players:GetPlayers() do
+		table.insert(owners, other.UserId)
+	end
+	visiting = Rules.nextHost(owners, visiting)
+	ReplicatedStorage:WaitForChild("Visit"):FireServer(visiting)
+end)
+
 -- Global rebirth board (server-built rows), toggled from the top corner so it never covers play.
 local rebirthBoard = Instance.new("ScrollingFrame")
 rebirthBoard.Size, rebirthBoard.Position = UDim2.fromScale(0.26, 0.45), UDim2.fromScale(0.72, 0.24)
