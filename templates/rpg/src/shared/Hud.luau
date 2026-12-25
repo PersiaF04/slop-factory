@@ -97,6 +97,30 @@ function Hud.rail(config: any, goals: any): { any }
 	return queue
 end
 
+-- Attention cues (framework Cues, passed in as `cues`; #295 part 19): a pulse on the attack
+-- stat while points wait to be spent (the best next buy), a dot on Bag for gear not yet looked
+-- at, a dot on the rail's first goal when a quest is ready to turn in, and the idle nudge on
+-- the rail. Each clears when acted on. view: { class, points, newGear, goal }.
+function Hud.cues(config: any, cues: any, state: any, view: any): { any }
+	local list = {}
+	for _, class in config.classes do
+		if class.id == view.class and view.points > 0 then
+			table.insert(list, cues.upgrade(if class.style == "magic" then "mana" else "strength"))
+		end
+	end
+	if view.newGear > 0 then
+		table.insert(list, cues.dot(`gear:{view.newGear}`, "bag"))
+	end
+	if view.goal and view.goal.kind == "turnIn" then
+		table.insert(list, cues.dot(`turnIn:{view.goal.name}`, "goal"))
+	end
+	local nudge = cues.nudge(state, "goal")
+	if nudge then
+		table.insert(list, nudge)
+	end
+	return cues.visible(state, list)
+end
+
 -- XP gained between two HUD readouts (level, xp), across any level-ups in between.
 function Hud.xpGain(config: any, level0: number, xp0: number, level: number, xp: number): number
 	local gain = xp - xp0

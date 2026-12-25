@@ -146,4 +146,15 @@ return function(t)
 			t.expect(n == i, `factory loop step {i} is numbered {n}: keep the newer copy only`)
 		end
 	end)
+
+	t.test("no README paragraph opens twice (a union merge kept both copies)", function()
+		local seen = {}
+		for line in string.gmatch(readme, "[^\n]+") do
+			local opening = string.sub(line, 1, 60)
+			if #line > 200 then -- prose paragraphs, not table rows or headings
+				t.expect(not seen[opening], `two paragraphs open "{opening}": merge them into one`)
+				seen[opening] = true
+			end
+		end
+	end)
 end

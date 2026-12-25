@@ -1,5 +1,6 @@
 -- Rpg HUD goals (#295): a next goal and a longer one at every stage of a character.
 local Config = require("../templates/rpg/src/shared/Config")
+local Cues = require("../packages/framework/src/Cues")
 local Hud = require("../templates/rpg/src/shared/Hud")
 local Rules = require("../templates/rpg/src/shared/Rules")
 
@@ -77,4 +78,28 @@ return function(t)
 		local rail = Hud.rail(Config, Rules.goals(Config, data))
 		t.expect(rail[#rail].id == "renown:rank 3" and rail[#rail].text == "Renown 3: 15/8215 XP")
 	end)
+
+	t.test(
+		"cues: points pulse the attack stat, new gear dots the bag, a turn-in dots the rail",
+		function()
+			local state = Cues.new()
+			local view = { class = "mystic", points = 3, newGear = 0, goal = nil }
+			local shown = Hud.cues(Config, Cues, state, view)
+			t.expect(#shown == 1 and shown[1].on == "mana" and shown[1].kind == "pulse")
+			view.points, view.newGear = 0, 2
+			view.goal = { kind = "turnIn", name = "Ash Cull" }
+			shown = Hud.cues(Config, Cues, state, view)
+			t.expect(#shown == 2 and shown[1].on == "bag" and shown[2].on == "goal")
+			view.newGear, view.goal = 0, nil
+			t.expect(
+				#Hud.cues(Config, Cues, state, view) == 0,
+				"opening the bag and turning in clear them"
+			)
+			Cues.step(state, 20, false)
+			shown = Hud.cues(Config, Cues, state, view)
+			t.expect(#shown == 1 and shown[1].kind == "nudge" and shown[1].on == "goal")
+			Cues.step(state, 0.5, true)
+			t.expect(#Hud.cues(Config, Cues, state, view) == 0, "XP gained clears the nudge")
+		end
+	)
 end

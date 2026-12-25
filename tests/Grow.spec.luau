@@ -93,6 +93,11 @@ return function(t)
 		data.crops = { { seed = "glowbean" }, { seed = "glowbean", mutation = "Giant" } }
 		t.expect(Rules.sell(Config, economy, "p", data) == 60 and data.currencies.Coins == 60)
 		t.expect(Rules.sell(Config, economy, "p", data) == 0 and data.currencies.Coins == 60)
+		-- A live-config event boost (+1 = double) scales the sale, floored.
+		data.crops = { { seed = "glowbean" } }
+		t.expect(Rules.sell(Config, economy, "p", data, 1) == 30 and data.currencies.Coins == 90)
+		-- LiveOps pays the spec's streak, and a missed day pauses it (#335).
+		t.expect(Config.liveops.streak.pause and Config.liveops.streak.currency == Config.coins)
 		t.expect(Rules.value(Config, { seed = "retired" }) == 0, "seed left the spec")
 	end)
 

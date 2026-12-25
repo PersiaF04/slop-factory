@@ -14,6 +14,7 @@ local Actions = require(Framework.device.Actions)
 local Accessibility = require(Framework.Accessibility)
 local AccessibilityPanel = require(Framework.AccessibilityPanel)
 local StreakPanel = require(Framework.StreakPanel)
+local Cues = require(Framework.Cues)
 local Feedback = require(Framework.Feedback)
 local LeaderboardPanel = require(Framework.LeaderboardPanel)
 local GoalRail = require(Framework.GoalRail)
@@ -160,6 +161,11 @@ abilityButton = button({
 		Feedback.play(gui, "UseAbility", "tap", { target = abilityButton, settings = motion })
 		remotes.UseAbility:FireServer(ability.id)
 	end
+end)
+
+-- Funny fail (#295 game feel): the server says the swing hit thin air, so the hero whiffs.
+remotes:WaitForChild("Whiff").OnClientEvent:Connect(function()
+	Feedback.play(gui, "Whiff", "fail", { target = abilityButton, settings = motion })
 end)
 
 -- Drop pity meter (#295 variable rewards) over the ability: dry kills fill it toward a sure drop.
@@ -386,13 +392,14 @@ end
 
 local bagPanel = panel(UDim2.fromScale(0.32, 0.2))
 local inventory = {}
-local bagSeen = false
+local bagSeen, newGear = false, 0 -- newGear: drops since the bag was last opened (a cue dot)
 -- `motion` (the synced settings) is declared with the panel mount above.
 remotes.Bag.OnClientEvent:Connect(function(items)
 	local gear, kind = Hud.drop(Config, inventory, items)
 	if gear and bagSeen then -- a drop: the rarest tier is a wow
 		Feedback.play(gui, "Drop", kind, { settings = motion })
 		session.drops += 1
+		newGear += 1
 		-- Reveal card (#295 part 18): rarity-coloured, held longer the rarer the drop.
 		local rarities = Config.gear.rarities
 		local hold = Accessibility.tween(motion, RewardFx.revealSeconds(rarities, gear.rarity))
@@ -404,6 +411,7 @@ remotes.Bag.OnClientEvent:Connect(function(items)
 	inventory, bagSeen = items, true
 end)
 local function openBag()
+	newGear = 0
 	local rows = {}
 	for uid, item in inventory do
 		for _, gear in Config.gear.collectibles do
@@ -462,8 +470,9 @@ button({
 	Size = UDim2.fromScale(0.12, 0.06),
 	Position = UDim2.fromScale(0.15, 0.79),
 }, openIndex)
+local cueFrames: { [string]: GuiObject } = { goal = slots[1].frame }
 for index, entry in { { Hud.TEXT.party, openParty }, { Hud.TEXT.bag, openBag } } do
-	button({
+	cueFrames[if index == 2 then "bag" else "party"] = button({
 		Text = entry[1],
 		Size = UDim2.fromScale(0.12, 0.06),
 		Position = UDim2.fromScale(0.02 + (index - 1) * 0.13, 0.86),
@@ -564,5 +573,33 @@ end)
 
 bindAbility(player:GetAttribute("Class") or "")
 render()
+-- Attention cues: at most three marks; the nudge waits for 20 s with no XP or points change
+-- (server-confirmed, so it never reads raw input).
+for _, stat in Rules.STATS do
+	cueFrames[stat] = stats[stat]
+end
+task.spawn(function()
+	local cueState, marks, lastProgress = Cues.new(), {}, ""
+	while true do
+		local now = `{player:GetAttribute("Xp")}:{player:GetAttribute("Points")}`
+		Cues.step(cueState, 0.5, now ~= lastProgress)
+		lastProgress = now
+		for _, mark in marks do
+			mark:Destroy()
+		end
+		table.clear(marks)
+		for _, cue in
+			Hud.cues(Config, Cues, cueState, {
+				class = player:GetAttribute("Class") or "",
+				points = player:GetAttribute("Points") or 0,
+				newGear = newGear,
+				goal = goals.next,
+			})
+		do
+			table.insert(marks, Cues.mark(cueFrames[cue.on], cue))
+		end
+		task.wait(0.5)
+	end
+end)
 OnboardingHint.mount(gui, player, 0.22) -- first-minute hints, under the goal rail
 gui.Parent = player:WaitForChild("PlayerGui")

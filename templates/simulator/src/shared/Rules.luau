@@ -190,6 +190,32 @@ function Rules.stack(
 	}
 end
 
+-- Egg pity (#295 compulsion loop): bad luck still counts. data.eggDry is the run of rolled
+-- hatches of the commonest rarity (nil on older saves); the PITY_AFTER-th is rarer for sure,
+-- from the pool of every rarer pet. The odds list shows the meter, so the odds stay disclosed.
+Rules.PITY_AFTER = 10
+Rules.PITY_TEXT = "%s or rarer for sure in %d"
+function Rules.pityLeft(data: any): number
+	return math.max(1, Rules.PITY_AFTER - (data.eggDry or 0))
+end
+
+function Rules.pityPool(config: any): any
+	local commonest = config.collection.rarities[1].name
+	local rarities, items = table.clone(config.collection.rarities), {}
+	table.remove(rarities, 1)
+	for _, item in config.collection.collectibles do
+		if item.rarity ~= commonest then
+			table.insert(items, item)
+		end
+	end
+	return { rarities = rarities, collectibles = items }
+end
+
+function Rules.afterRoll(config: any, data: any, rarity: string)
+	local common = rarity == config.collection.rarities[1].name
+	data.eggDry = if common then (data.eggDry or 0) + 1 else 0
+end
+
 -- Game feel: tapping an egg you can't afford yet makes it wobble and bonk you (the comedy
 -- block's funny fail). It costs nothing and plays at most once every FUMBLE_SECONDS per player,
 -- so mashing the egg doesn't spam. A full inventory is not funny: it is a goal (sell or rebirth).
