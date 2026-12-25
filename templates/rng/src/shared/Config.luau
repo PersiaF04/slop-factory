@@ -6,6 +6,7 @@ return {
 	template = "rng",
 	name = "Wisp RNG",
 	slug = "wisp-rng",
+	uniqueMechanic = "Free timed rolls with a visible pity counter: 60 dry rolls guarantee an Epic or rarer wisp",
 	saveVersion = 1,
 	theme = { primary = "#7048e8", accent = "#63e6be" },
 	-- Wisps to roll for; the equipped one orbits the avatar. Odds are shown as "1 in N".

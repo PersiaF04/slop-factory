@@ -7,6 +7,7 @@
       "Framework": { "$path": "../../packages/framework/src" },
       "Obby": {
         "$className": "Folder",
+        "Kit": { "$path": "../../templates/obby/src/shared/Kit.luau" },
         "Rules": { "$path": "../../templates/obby/src/shared/Rules.luau" },
         "Config": { "$path": "Config.luau" }
       }

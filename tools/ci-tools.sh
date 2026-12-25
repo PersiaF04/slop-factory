@@ -14,6 +14,7 @@ fetch() {  # <owner/repo> <tag> <asset> <binary>
 v=$(ver rojo); fetch rojo-rbx/rojo "v$v" "rojo-$v-linux-$arch.zip" rojo
 v=$(ver stylua); fetch JohnnyMorganz/StyLua "v$v" "stylua-linux-$arch.zip" stylua
 v=$(ver lune); fetch lune-org/lune "v$v" "lune-$v-linux-$arch.zip" lune
+v=$(ver darklua); fetch seaofvoices/darklua "v$v" "darklua-linux-$arch.zip" darklua
 # selene has no ARM64 build, and luau-lsp's 1.32.0 "arm64" zip holds an x86_64 binary, so on ARM64
 # the runner host provides both at the pinned version, built from source (docs/decisions.md).
 host() {  # <tool> <version>: link the host's copy if it is that version
@@ -23,4 +24,4 @@ host() {  # <tool> <version>: link the host's copy if it is that version
 v=$(ver luau-lsp); if [ "$arch" = x86_64 ]; then fetch JohnnyMorganz/luau-lsp "$v" luau-lsp-linux.zip luau-lsp; else host luau-lsp "$v"; fi
 v=$(ver selene); if [ "$arch" = x86_64 ]; then fetch Kampfkarren/selene "$v" "selene-$v-linux.zip" selene; else host selene "$v"; fi
 echo "$bin" >> "${GITHUB_PATH:-/dev/null}"
-for t in rojo stylua lune luau-lsp selene; do printf '%s: ' "$t"; "$bin/$t" --version | head -1; done
+for t in rojo stylua lune darklua luau-lsp selene; do printf '%s: ' "$t"; "$bin/$t" --version | head -1; done
