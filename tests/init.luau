@@ -1,4 +1,5 @@
 -- Minimal Lune test runner: `lune run tests`. Add new spec modules to SPECS.
+local fs = require("@lune/fs")
 local process = require("@lune/process")
 
 local SPECS = {
@@ -30,6 +31,7 @@ local SPECS = {
 	Backup = require("./Backup.spec"),
 	Saves = require("./Saves.spec"),
 	Vendor = require("./Vendor.spec"),
+	ThirdPartyNotices = require("./ThirdPartyNotices.spec"),
 	Economy = require("./Economy.spec"),
 	Rebirth = require("./Rebirth.spec"),
 	Receipts = require("./Receipts.spec"),
@@ -108,6 +110,9 @@ local SPECS = {
 	LiveOpsSaves = require("./LiveOpsSaves.spec"),
 	LiveOpsWired = require("./LiveOpsWired.spec"),
 	StreakPanel = require("./StreakPanel.spec"),
+	Cleanup = require("./Cleanup.spec"),
+	LeaderboardPanel = require("./LeaderboardPanel.spec"),
+	TrailerRenderSeries = require("./TrailerRenderSeries.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),
@@ -179,6 +184,15 @@ local SPECS = {
 }
 
 local passed, failed = 0, 0
+
+-- A merge can drop a SPECS line without a conflict; every spec file must still run here.
+for _, name in fs.readDir("tests") do
+	local suite = string.match(name, "^(%w+)%.spec%.luau$")
+	if suite and not SPECS[suite] then
+		failed += 1
+		print(`FAIL Runner: tests/{name} is not in SPECS, so it never runs`)
+	end
+end
 
 for suite, spec in SPECS do
 	spec({
