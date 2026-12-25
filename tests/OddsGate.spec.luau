@@ -5,6 +5,12 @@
 local fs = require("@lune/fs")
 local Odds = require("../packages/framework/src/Odds")
 
+-- A template still being built (stacked PRs) may not have its server or client yet: it
+-- cannot roll without a server, and a missing client fails the Odds UI check.
+local function read(path: string): string
+	return if fs.isFile(path) then fs.readFile(path) else ""
+end
+
 local function sum(rows): number
 	local total = 0
 	for _, row in rows do
@@ -16,9 +22,7 @@ end
 return function(t)
 	for _, template in fs.readDir("templates") do
 		local root = `templates/{template}/src`
-		local serverPath = `{root}/server/init.server.luau`
-		-- A template without a server yet (early in its stack) cannot roll.
-		local server = if fs.isFile(serverPath) then fs.readFile(serverPath) else ""
+		local server = read(`{root}/server/init.server.luau`)
 		local rolls = string.find(server, "Collectibles.roll", 1, true)
 			or string.find(server, "Odds.roll", 1, true)
 		local Rules = require(`../{root}/shared/Rules`)
@@ -29,7 +33,7 @@ return function(t)
 			)
 		end)
 		if Rules.rollSources then
-			local client = fs.readFile(`{root}/client/init.client.luau`)
+			local client = read(`{root}/client/init.client.luau`)
 			local configs = { `{root}/shared/Config` }
 			for _, slug in fs.readDir("games") do
 				local spec = `games/{slug}/spec.yaml`

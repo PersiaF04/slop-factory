@@ -34,7 +34,11 @@ local SPECS = {
 	Odds = require("./Odds.spec"),
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
+<<<<<<< HEAD
 	Defense = require("./Defense.spec"),
+=======
+	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
+>>>>>>> origin/main
 }
 
 local passed, failed = 0, 0
