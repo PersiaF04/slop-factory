@@ -41,8 +41,7 @@ local accessibilitySync = ReplicatedStorage:WaitForChild("AccessibilitySync") ::
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-local accessibility =
-	AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui, menu = true })
+local accessibility = AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui, menu = true })
 
 -- Daily Cash streak and live events: StreakSync in, ClaimStreak out (#335).
 ReplicatedStorage:WaitForChild("StreakSync")
