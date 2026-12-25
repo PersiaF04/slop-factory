@@ -220,7 +220,7 @@ RunService.Heartbeat:Connect(function(dt)
 		matchSync:FireAllClients(Sim.snapshot(match, userId))
 	end
 	if match.result then
-		local coins = Meta.reward(Config, match)
+		local coins, gems = Meta.reward(Config, match), Meta.summonReward(Config, match)
 		for _, player in match.players do
 			local data = saves.get(player)
 			if data then
@@ -229,6 +229,13 @@ RunService.Heartbeat:Connect(function(dt)
 					data,
 					{ currency = Config.rewards.currency, amount = coins, reason = "Gameplay" }
 				)
+				if gems > 0 then
+					economy:apply(
+						player,
+						data,
+						{ currency = Config.summon.currency, amount = gems, reason = "Gameplay" }
+					)
+				end
 				if coins > 0 then
 					analytics.onboarding(player, "FirstCollect")
 					onboarding.rewarded(player)
