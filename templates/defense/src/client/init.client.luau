@@ -48,17 +48,8 @@ local status = make("TextLabel", {
 	Text = "Pick a difficulty",
 }, gui)
 
--- The map, drawn locally from the config (visual only): path posts and tappable build spots.
+-- Tappable build spots, drawn locally (the server builds the ground, path and scenery).
 local world = make("Folder", { Name = "DefenseMap" }, workspace)
-for i = 1, Rules.pathLength(Config.map.path), 4 do
-	local x, z = Rules.pointAt(Config.map.path, i)
-	make("Part", {
-		Anchored = true,
-		CanCollide = false,
-		Size = Vector3.new(3, 0.2, 3),
-		Position = Vector3.new(x, 0, z),
-	}, world)
-end
 
 local snapshot: any = { wave = 0, lives = 0, cash = {}, towers = {}, enemies = {} }
 local selected = 1 -- index into the unit list

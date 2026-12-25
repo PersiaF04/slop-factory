@@ -6,6 +6,7 @@ local SPECS = {
 	FactoryCli = require("./FactoryCli.spec"),
 	Architecture = require("./Architecture.spec"),
 	TrailerPlan = require("./TrailerPlan.spec"),
+	TrailerClips = require("./TrailerClips.spec"),
 	TrailerPackage = require("./TrailerPackage.spec"),
 	TrailerAudio = require("./TrailerAudio.spec"),
 	TrailerThumbnails = require("./TrailerThumbnails.spec"),
@@ -86,6 +87,7 @@ local SPECS = {
 	Accessibility = require("./Accessibility.spec"),
 	Models = require("./Models.spec"),
 	MapKit = require("./MapKit.spec"),
+	DefenseKit = require("./DefenseKit.spec"),
 	Leaderboards = require("./Leaderboards.spec"),
 }
 
