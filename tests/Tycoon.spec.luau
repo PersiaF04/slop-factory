@@ -8,6 +8,7 @@ local LiveEvents = require("../packages/framework/src/LiveEvents")
 local Multipliers = require("../packages/framework/src/Multipliers")
 local Rebirth = require("../packages/framework/src/Rebirth")
 local Rules = require("../templates/tycoon/src/shared/Rules")
+local SessionHooks = require("../packages/framework/src/SessionHooks")
 local Visits = require("../packages/framework/src/Visits")
 
 return function(t)
@@ -319,6 +320,30 @@ return function(t)
 			t.expect(
 				string.find(client, "Accessibility.tween(settings", 1, true) ~= nil,
 				"no motion pref"
+			)
+		end
+	)
+
+	t.test(
+		"the session summary tallies confirmed actions and the gap to the next rebirth",
+		function()
+			local session = Rules.session()
+			for _, event in { { "Collect", 40 }, { "Buy", -25 }, { "Jam", 0 }, { "Collect", 12 } } do
+				Rules.record(session, event[1], event[2])
+			end
+			t.expect(session.cash == 52 and session.built == 1 and session.rebirths == 0)
+			local lines = SessionHooks.summary(
+				Rules.sessionGains(Config, session),
+				Rules.sessionMilestone(30.5, 100)
+			)
+			local text = table.concat(lines, "|")
+			t.expect(string.find(text, `+52 {Config.cash}`, 1, true) ~= nil, text)
+			t.expect(string.find(text, "+1 builds", 1, true) ~= nil, text)
+			t.expect(lines[#lines] == "70 to the next rebirth", text)
+			local client = fs.readFile("templates/tycoon/src/client/init.client.luau")
+			t.expect(
+				string.find(client, "Rules.record(session", 1, true) ~= nil,
+				"feel never tallied"
 			)
 		end
 	)
