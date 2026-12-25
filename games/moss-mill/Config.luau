@@ -97,6 +97,10 @@ return {
 		growth = 1.5,
 		reset = { "Cash" },
 	},
+	returns = {
+		daily = { 100, 200, 400, 800, 1500, 2500, 5000 },
+		weekend = 1,
+	},
 	saveVersion = 1,
 	slug = "moss-mill",
 	template = "tycoon",
