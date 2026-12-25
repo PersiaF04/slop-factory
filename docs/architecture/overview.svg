@@ -71,4 +71,6 @@
 <text x="1260" y="535" font-size="20" text-anchor="middle"><tspan x="1260" dy="0">Save backups</tspan><tspan x="1260" dy="24">(Lune, nightly)</tspan></text>
 <path d="M1260.0 500.0Q1262.0 460.0 1260.0 420.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
 <text x="1260.0" y="466.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">snapshots saves</text>
+<path d="M330.0 260.0Q275.0 296.0 240.0 340.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
+<text x="290.0" y="312.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">calendar</text>
 </svg>
