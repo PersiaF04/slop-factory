@@ -146,4 +146,21 @@ return function(t)
 		StreakPanel.mount(remotes, nil, { gui = gui, cas = nil })
 		t.expect(sync.live() == 1 and #gui.children > 0, "a remount is clean")
 	end)
+
+	t.test(
+		"a menu-hosted panel draws no button and stays closed on a ready claim (#722)",
+		function()
+			local gui = { children = {} }
+			local remotes = {
+				ClaimStreak = { FireServer = function() end },
+				StreakSync = { OnClientEvent = signal() },
+			}
+			local panel = StreakPanel.mount(remotes, nil, { gui = gui, menu = true })
+			t.expect(panel.open == nil and #gui.children == 1, "only the panel itself")
+			remotes.StreakSync.OnClientEvent.fire(view(true, 1))
+			t.expect(not panel.root.Visible, "a waiting claim never opens it on join")
+			panel.toggle()
+			t.expect(panel.root.Visible and panel.claim.Text == "Claim 10", "the menu opens it")
+		end
+	)
 end

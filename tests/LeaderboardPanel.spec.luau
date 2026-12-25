@@ -67,4 +67,28 @@ return function(t)
 		bound.LeaderboardsMenu("LeaderboardsMenu", "Begin")
 		t.expect(mounted.root.Visible == false, "action toggles closed")
 	end)
+
+	t.test("a menu-hosted panel draws no gear and asks when toggled open (#722)", function()
+		local gui = FakeClient.make("ScreenGui", {})
+		local asks = {}
+		local remotes = {
+			LeaderboardRequest = {
+				FireServer = function(_, board)
+					table.insert(asks, board)
+				end,
+			},
+			LeaderboardSync = { OnClientEvent = FakeClient.signal() },
+		}
+		local savedUi = LeaderboardPanel.ui
+		LeaderboardPanel.ui = FakeClient.ui
+		local mounted = LeaderboardPanel.mount(
+			remotes,
+			{ boards = { { id = "cash", title = "Cash" } } },
+			{ gui = gui, menu = true }
+		)
+		LeaderboardPanel.ui = savedUi
+		t.expect(mounted.gear == nil and mounted.root.Visible == false, "no gear, closed")
+		mounted.toggle()
+		t.expect(mounted.root.Visible == true and asks[1] == "cash", "the menu opens it")
+	end)
 end
