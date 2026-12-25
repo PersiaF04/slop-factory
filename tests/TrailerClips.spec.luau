@@ -132,4 +132,35 @@ return function(t)
 			)
 		end
 	)
+
+	t.test("anime games add a slow-mo power-up, a rival arc and rate my pull", function()
+		local spec = {
+			slug = "a",
+			name = "A",
+			style = "anime",
+			comedy = { cast = { { who = "Hero" }, { who = "Captain Crumb" } } },
+			promo = {
+				hooks = { "Hook one", "Hook two", "Hook three" },
+				moments = { { kind = "rare-pull", text = "a rare pull" } },
+			},
+		}
+		local formats, byFormat = {}, {}
+		for _, clip in Clips.build(spec) do
+			table.insert(formats, clip.format)
+			byFormat[clip.format] = clip.plan.shots
+		end
+		t.expect(
+			byFormat["power-up"][2].beat == "slow-mo"
+				and byFormat["power-up"][2].text == "a rare pull"
+		)
+		t.expect(byFormat["rival-arc"][1].text == "Captain Crumb wants a rematch")
+		t.expect(byFormat["rate-my-pull"] ~= nil, table.concat(formats, ","))
+		spec.style = nil
+		for _, clip in Clips.build(spec) do
+			t.expect(
+				clip.format ~= "power-up" and clip.format ~= "rival-arc",
+				"classic games skip them"
+			)
+		end
+	end)
 end
