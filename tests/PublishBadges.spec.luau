@@ -45,7 +45,7 @@ return function(t)
 				'name="name"\r\n\r\nBorn Again',
 				'name="expectedCost"\r\n\r\n0',
 				'name="paymentSourceType"\r\n\r\n1',
-				"demo-firstRebirth",
+				Badges.uuid("demo-firstRebirth"),
 			}
 		do
 			t.expect(string.find(request.body, part, 1, true) ~= nil, `body has {part}`)
@@ -83,5 +83,12 @@ return function(t)
 					true
 				)
 		)
+	end)
+
+	t.test("idempotency keys are stable UUIDs, one per game and badge", function()
+		local key = Badges.uuid("demo-firstRebirth")
+		t.expect(#key == 36 and string.match(key, "^%x+%-%x+%-4%x+%-8%x+%-%x+$") ~= nil, key)
+		t.expect(key == Badges.uuid("demo-firstRebirth"))
+		t.expect(key ~= Badges.uuid("demo-allZones"))
 	end)
 end
