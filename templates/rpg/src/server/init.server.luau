@@ -53,6 +53,9 @@ local function sync(player: Player, data: any)
 	if humanoid and data.class ~= "" then
 		local derived = Rules.derived(Config, data, Gear.bonus(inventory, data))
 		humanoid.MaxHealth, humanoid.WalkSpeed = derived.maxHealth, derived.walkSpeed
+		for name, value in Rules.stats(Config, data, Gear.bonus(inventory, data)) do
+			player:SetAttribute(name, value) -- stat totals for the HUD
+		end
 		player:SetAttribute("Reduction", derived.reduction)
 	end
 end
