@@ -1,6 +1,6 @@
 -- Fighter client: phone-first HUD styled by the spec's `style` (Style presets). Rank, coins
 -- and stats at the top, the raid boss's health bar, a train button per stat, four technique
--- slots (the strongest unlocked), Transform with its title card, and store buttons. Every action is bound through device/Actions to a key, a gamepad button and a
+-- slots (the strongest unlocked), Transform with its title card, dojo gear and store buttons. Every action is bound through device/Actions to a key, a gamepad button and a
 -- touch button. Display only: the server owns stats, timers, boss health and coins.
 local ContextActionService = game:GetService("ContextActionService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -157,16 +157,11 @@ local store = table.clone(Config.monetization.passes)
 for _, product in Config.monetization.products do
 	table.insert(store, product)
 end
-local storeKeys = { Enum.KeyCode.G, Enum.KeyCode.H, Enum.KeyCode.J, Enum.KeyCode.K }
-local storePads = {
-	Enum.KeyCode.DPadDown,
-	Enum.KeyCode.ButtonL3,
-	Enum.KeyCode.ButtonR3,
-	Enum.KeyCode.ButtonSelect,
-}
+local storeKeys = { Enum.KeyCode.G, Enum.KeyCode.H, Enum.KeyCode.J }
+local storePads = { Enum.KeyCode.DPadDown, Enum.KeyCode.ButtonL3, Enum.KeyCode.ButtonR3 }
 for i, item in store do
 	if i > #storeKeys then
-		break -- room for four store buttons, each with its own key and gamepad button
+		break -- room for three store buttons, each with its own key and gamepad button
 	end
 	action(
 		`Store{i}`,
@@ -186,6 +181,24 @@ for i, item in store do
 		end
 	)
 end
+
+-- The next dojo gear for coins (hidden once all is owned); the server checks price and order.
+local nextGear: any = Config.gear[1]
+local gearButton = action(
+	"BuyGear",
+	{
+		Text = Config.gear[1].name,
+		Size = UDim2.fromScale(0.2, 0.07),
+		Position = UDim2.fromScale(0.4, 0.69),
+	},
+	Enum.KeyCode.K,
+	Enum.KeyCode.ButtonSelect,
+	function()
+		if nextGear then
+			remotes.BuyGear:FireServer(nextGear.id)
+		end
+	end
+)
 
 -- Full-screen title card when a transformation starts (the style decides its look and length).
 local card = label({
@@ -211,6 +224,9 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 	-- With every milestone met the raid boss's bar is the goal left on screen.
 	goalLine.Text = goalText("▶", view.goals.next) .. goalText("★", view.goals.long)
 	goalLine.Visible = goalLine.Text ~= ""
+	nextGear = Config.gear[view.gear + 1]
+	gearButton.Visible = nextGear ~= nil
+	gearButton.Text = if nextGear then `{nextGear.name} · {nextGear.cost} {Config.coins}` else ""
 	local unlocked = {}
 	for _, technique in Config.techniques do
 		if table.find(view.techniques, technique.id) then

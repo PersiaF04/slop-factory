@@ -107,14 +107,38 @@ guarded("Train", { Validate.oneOf(Config.stats) }, 4, function(player, data, sta
 	local boost = Rules.perks(Config, function(passId)
 		return passes.owns(player, passId)
 	end)
-	if Rules.train(Config, data, stat, now, boost * Raid.multiplier(Config, data, now)) then
+	local multiplier = boost
+		* Raid.multiplier(Config, data, now)
+		* Rules.gearMultiplier(Config, data)
+	if Rules.train(Config, data, stat, now, multiplier) then
 		onboarding.did(player, "Train")
+	end
+end)
+
+local gearIds = {}
+for _, piece in Config.gear do
+	table.insert(gearIds, piece.id)
+end
+-- The intent names the piece it means, so a repeated tap cannot buy the one after.
+guarded("BuyGear", { Validate.oneOf(gearIds) }, 2, function(player, data, id)
+	if Rules.buyGear(Config, economy, player, data, id) then
+		analytics.onboarding(player, "FirstUpgrade")
+		local cost = Config.gear[data.gear].cost
+		analytics.economy(
+			player,
+			"Sink",
+			Config.coins,
+			cost,
+			economy:balance(data, Config.coins),
+			"Shop",
+			id
+		)
 	end
 end)
 
 guarded("Transform", {}, 1, function(player, data)
 	if Raid.transform(Config, data, workspace:GetServerTimeNow()) then
-		analytics.custom(player, "Transformed")
+		analytics.custom(player, "Transformed", 1)
 	end
 end)
 
@@ -144,7 +168,7 @@ guarded("Hit", { Validate.oneOf(techniqueIds) }, 4, function(player, data, id)
 			onboarding.rewarded(owed.player)
 		end
 	end
-	analytics.custom(player, `RaidCleared_{raid.boss.id}`)
+	analytics.custom(player, "RaidCleared", raidIndex)
 	task.delay(10, function()
 		raidIndex = raidIndex % #Config.raids + 1
 		raid = Raid.start(Config.raids[raidIndex])
