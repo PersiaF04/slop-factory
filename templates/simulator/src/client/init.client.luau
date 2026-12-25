@@ -3,8 +3,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
+local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
@@ -21,6 +22,15 @@ local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+
+-- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
+-- which Feedback plays honour (#340).
+remotes:WaitForChild("SetAccessibility")
+local settings = Accessibility.defaults()
+remotes:WaitForChild("AccessibilitySync").OnClientEvent:Connect(function(next)
+	settings = next
+end)
+AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
 local function make(className: string, props: { [string]: any }, parent: Instance): any
 	local instance = Instance.new(className)
@@ -97,7 +107,12 @@ task.spawn(function()
 		local last = value.Value
 		value.Changed:Connect(function(now)
 			if value.Name == Config.train.currency and now > last then
-				Feedback.play(gui, "Train", "reward", { amount = now - last, target = trainButton })
+				Feedback.play(
+					gui,
+					"Train",
+					"reward",
+					{ amount = now - last, target = trainButton, settings = settings }
+				)
 			end
 			last = now
 			refreshBar()
@@ -109,7 +124,7 @@ local rebirths = player:GetAttribute("Rebirths")
 player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 	local now = player:GetAttribute("Rebirths")
 	if rebirths ~= nil and now > rebirths then
-		Feedback.play(gui, "Rebirth", "wow", { target = bar })
+		Feedback.play(gui, "Rebirth", "wow", { target = bar, settings = settings })
 	end
 	rebirths = now
 end)
@@ -206,7 +221,7 @@ local function refreshPets()
 end
 -- Reveal card for this player's hatch: rarity-coloured, and the rarer the pet the longer the
 -- slow-mo hold before its name flips in (instant for the commonest, and with reduced motion).
-local rarities, motion = Config.collection.rarities, Accessibility.defaults()
+local rarities = Config.collection.rarities
 local card = make("TextLabel", {
 	Size = UDim2.fromScale(0.3, 0.12),
 	Position = UDim2.fromScale(0.5, 0.42),
@@ -222,23 +237,26 @@ local function reveal(item: any)
 	end
 	card.BackgroundColor3 = Color3.fromHex(RewardFx.rarityColour(rarities, pet.rarity))
 	card.Text, card.Visible = "?", true
-	task.delay(Accessibility.tween(motion, RewardFx.revealSeconds(rarities, pet.rarity)), function()
-		card.Text = `{pet.rarity}: {pet.name}`
-		task.delay(2, function()
-			card.Visible = false
-		end)
-	end)
+	task.delay(
+		Accessibility.tween(settings, RewardFx.revealSeconds(rarities, pet.rarity)),
+		function()
+			card.Text = `{pet.rarity}: {pet.name}`
+			task.delay(2, function()
+				card.Visible = false
+			end)
+		end
+	)
 end
 -- Other players' rare pulls, server-wide (RewardFx only sends the toast-worthy ones).
 remotes.RewardToast.OnClientEvent:Connect(function(event)
 	local hex = RewardFx.rarityColour(rarities, event.rarity)
-	RewardFx.pop(gui, motion, RewardFx.toastText(event.player, event.item, event.rarity), hex)
+	RewardFx.pop(gui, settings, RewardFx.toastText(event.player, event.item, event.rarity), hex)
 end)
 remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	-- The first sync is the saved inventory, not new pets.
 	local fresh: { any } = if seenSync then Rules.hatchFeel(Config, items, synced or {}) else {}
 	for _, hatched in fresh do
-		Feedback.play(gui, "HatchEgg", hatched.kind, { target = egg })
+		Feedback.play(gui, "HatchEgg", hatched.kind, { target = egg, settings = settings })
 		reveal((synced or {})[hatched.uid])
 	end
 	seenSync, items = true, synced or {}

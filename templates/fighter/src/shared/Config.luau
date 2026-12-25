@@ -94,8 +94,8 @@ return {
 		{ id = "kettle_titan", name = "Kettle Titan", health = 2500, reward = 150 },
 		{ id = "storm_waffle", name = "Storm Waffle", health = 20000, reward = 900 },
 	},
-	-- Ascension: at `total * growth ^ ascensions` stats, reset them for +`bonus` training each.
-	ascension = { name = "Fresh Batch", total = 2000, growth = 1.6, bonus = 0.5 },
+	-- Ascension: at `total * (1 + growth * ascensions)` stats, reset them for +`bonus` training.
+	ascension = { name = "Fresh Batch", total = 2000, growth = 0.6, bonus = 0.5 },
 	-- PvP duels: both start at `health` and hit at base technique damage (nothing paid applies);
 	-- a win pays `reward` coins for the first `dailyWins` wins a day.
 	duel = { health = 150, reward = 40, dailyWins = 5, inviteSeconds = 30 },

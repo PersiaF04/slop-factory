@@ -120,6 +120,24 @@ function Rules.reach(data: any, checkpoint: number, total: number): boolean
 	return true
 end
 
+-- A first-timer's modelled pace, shared by the playtest bot and the economy sim: a stage takes
+-- base seconds plus `band` for each difficulty band above the first, plus one fall on a hazard.
+Rules.PACE = { base = 8, band = 5, fall = 6 }
+
+function Rules.hazard(config: any, stage: number): boolean
+	for _, part in Rules.MODULES[config.stages[stage]] do
+		if part.kill then
+			return true
+		end
+	end
+	return false
+end
+
+function Rules.pace(config: any, stage: number): number
+	local seconds = Rules.PACE.base + Rules.PACE.band * (Rules.band(stage, #config.stages) - 1)
+	return seconds + (if Rules.hazard(config, stage) then Rules.PACE.fall else 0)
+end
+
 -- Difficulty band 1-4 for stage `index` (easy to extreme), so the course colours ramp up.
 function Rules.band(index: number, total: number): number
 	return math.clamp(math.ceil(4 * index / total), 1, 4)
