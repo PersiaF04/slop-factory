@@ -79,9 +79,25 @@ local function balance(): number
 	return if value then value.Value else 0
 end
 
+-- The two goals (#295) under the cash: the next buy, then the rebirth and the index.
+local goalLines = {}
+for index = 1, 2 do
+	goalLines[index] = make("TextLabel", {
+		Size = UDim2.fromScale(0.5, 0.035),
+		Position = UDim2.fromScale(0.5, 0.055 + index * 0.035),
+		AnchorPoint = Vector2.new(0.5, 0),
+		TextScaled = true,
+		BackgroundTransparency = 0.6,
+	}, gui)
+	make("UITextSizeConstraint", { MinTextSize = 14 }, goalLines[index])
+end
+remotes.GoalSync.OnClientEvent:Connect(function(goals)
+	goalLines[1].Text, goalLines[2].Text = View.goals(goals, Config.cash)
+end)
+
 local beltList = list(UDim2.fromScale(0.69, 0.12), UDim2.fromScale(0.3, 0.45))
 local mineList = list(UDim2.fromScale(0.01, 0.12), UDim2.fromScale(0.28, 0.45))
-local grabList = list(UDim2.fromScale(0.36, 0.12), UDim2.fromScale(0.28, 0.3))
+local grabList = list(UDim2.fromScale(0.36, 0.17), UDim2.fromScale(0.28, 0.3))
 
 local items, tradeState = {}, nil
 local tradePanel = make("Frame", {
