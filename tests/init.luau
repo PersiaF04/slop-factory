@@ -40,6 +40,7 @@ local SPECS = {
 	OddsGate = require("./OddsGate.spec"),
 	Tame = require("./Tame.spec"),
 	Raise = require("./Raise.spec"),
+	Audience = require("./Audience.spec"),
 	Text = require("./Text.spec"),
 	TextGate = require("./TextGate.spec"),
 	Rng = require("./Rng.spec"),
