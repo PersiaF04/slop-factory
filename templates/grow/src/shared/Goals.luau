@@ -9,6 +9,8 @@ local Goals = {}
 
 -- HUD strings (translated through the string table, never literals in the client).
 Goals.TEXT = {
+	daily = "Claim day %d reward (+%d)",
+	tomorrow = "Tomorrow: day %d (+%d)",
 	sell = "Sell %d crops at the stand",
 	harvest = "Harvest your %s",
 	plant = "Plant your %s",
@@ -31,6 +33,9 @@ end
 
 -- The short goal for the garden `view` (Rules.view), the owner's `coins` and `now`.
 function Goals.short(config: any, view: any, coins: number, now: number): string
+	if view.daily and view.daily.ready then
+		return string.format(Goals.TEXT.daily, view.daily.day, view.daily.reward)
+	end
 	if view.crops > 0 then
 		return string.format(Goals.TEXT.sell, view.crops)
 	end
