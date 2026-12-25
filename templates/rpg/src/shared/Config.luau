@@ -127,4 +127,35 @@ return {
 			},
 		},
 	},
+	-- Quests from NPC boards. kind: kill (enemy id), collect (pickup id), deliver (NPC id).
+	-- Each is done once; turning it in grants its xp.
+	quests = {
+		{
+			id = "ash_cull",
+			name = "Ash Cull",
+			kind = "kill",
+			target = "ash_sprite",
+			count = 5,
+			xp = 60,
+			level = 1,
+		},
+		{
+			id = "ember_shards",
+			name = "Ember Shards",
+			kind = "collect",
+			target = "ember_shard",
+			count = 3,
+			xp = 80,
+			level = 2,
+		},
+		{
+			id = "warm_letter",
+			name = "A Warm Letter",
+			kind = "deliver",
+			target = "glade_keeper",
+			count = 1,
+			xp = 40,
+			level = 1,
+		},
+	},
 }

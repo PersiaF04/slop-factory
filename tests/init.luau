@@ -55,6 +55,7 @@ local SPECS = {
 	Rpg = require("./Rpg.spec"),
 	RpgCombat = require("./RpgCombat.spec"),
 	RpgGear = require("./RpgGear.spec"),
+	RpgQuests = require("./RpgQuests.spec"),
 	Defense = require("./Defense.spec"),
 	DefenseSim = require("./DefenseSim.spec"),
 	DefenseMeta = require("./DefenseMeta.spec"),
