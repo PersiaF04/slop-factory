@@ -120,4 +120,16 @@ return function(t)
 		end
 		t.expect(wow == 150 and player.data.built.dropper2, `Moss Press triples income at {wow} s`)
 	end)
+
+	t.test("the grow bot buys, plants, harvests and sells through the real rules", function()
+		local grow = template("grow")
+		local player = grow.Bot.new(grow.Config, grow.Bot.deps(FRAMEWORK, grow))
+		t.expect(#player:step(1) == 0 and player.data.beds["1"].seed == "glowbean", "first seed")
+		t.expect(player:goals().next == 60 and player:goals().long == "expand 250")
+		local events = {}
+		for now = 2, 61 do
+			events = player:step(now)
+		end
+		t.expect(events[1] == "reward" and player.data.beds["1"] ~= nil, "sold, then replanted")
+	end)
 end
