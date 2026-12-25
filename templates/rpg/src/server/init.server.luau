@@ -2,6 +2,7 @@
 -- send intents (pick a class, spend points, use an ability, equip, take a quest, invite,
 -- revive); the server picks the target, works out damage, rolls drops and grants XP.
 local BadgeService = game:GetService("BadgeService")
+local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PolicyService = game:GetService("PolicyService")
