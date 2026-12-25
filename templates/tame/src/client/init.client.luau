@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Tame.Config)
 local Goals = require(ReplicatedStorage.Tame.Goals)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Tame.Rules)
+local Trade = require(ReplicatedStorage.Tame.Trade)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local accent = Color3.fromHex(Config.theme.accent)
@@ -101,6 +102,7 @@ local list = make("ScrollingFrame", gui, {
 })
 make("UIListLayout", list, {})
 local followers: { BasePart } = {}
+local trading: any = nil -- the open trade's view from the server, or nil
 remotes.RosterSync.OnClientEvent:Connect(function(roster)
 	showGoals(roster)
 	list:ClearAllChildren()
@@ -112,7 +114,11 @@ remotes.RosterSync.OnClientEvent:Connect(function(roster)
 	for uid, creature in roster do
 		local text = Rules.rosterLabel(Config, creature)
 		button(list, text, UDim2.new(1, 0, 0, 44), function()
-			remotes.Follow:FireServer(uid, not creature.following)
+			if trading then -- while trading, a tap adds or removes it from the offer
+				remotes.TradeOffer:FireServer(Trade.toggle(trading.mine, uid))
+			else
+				remotes.Follow:FireServer(uid, not creature.following)
+			end
 		end)
 		if creature.following then
 			local part = make(
@@ -156,6 +162,59 @@ end)
 lureButton.Position = UDim2.fromScale(0.72, 0.88)
 player:GetAttributeChangedSignal("Lures"):Connect(function()
 	lureButton.Text = `{lure.name} ({player:GetAttribute("Lures") or 0})`
+end)
+
+-- Trading: a button per other player (both must ask), then a panel with both offers.
+local people = make("Frame", gui, {
+	BackgroundTransparency = 1,
+	Size = UDim2.fromScale(0.3, 0.2),
+	Position = UDim2.fromScale(0.68, 0.58),
+})
+make("UIListLayout", people, {})
+local function listPeople()
+	people:ClearAllChildren()
+	make("UIListLayout", people, {})
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			button(people, Trade.label("ask", other.DisplayName), UDim2.new(1, 0, 0, 44), function()
+				remotes.TradeAsk:FireServer(other.UserId)
+			end)
+		end
+	end
+end
+Players.PlayerAdded:Connect(listPeople)
+Players.PlayerRemoving:Connect(function()
+	task.defer(listPeople)
+end)
+listPeople()
+local panel = make("Frame", gui, {
+	Visible = false,
+	Size = UDim2.fromScale(0.4, 0.3),
+	Position = UDim2.fromScale(0.3, 0.3),
+})
+local offers = make("TextLabel", panel, { TextScaled = true, Size = UDim2.fromScale(1, 0.6) })
+make("UITextSizeConstraint", offers, { MinTextSize = 14 })
+local confirm = button(panel, "", UDim2.fromScale(0.48, 0.3), function()
+	remotes.TradeConfirm:FireServer()
+end)
+confirm.Position = UDim2.fromScale(0, 0.65)
+button(panel, Trade.TEXT.cancel, UDim2.fromScale(0.48, 0.3), function()
+	remotes.TradeCancel:FireServer()
+end).Position =
+	UDim2.fromScale(0.52, 0.65)
+remotes.TradeAsked.OnClientEvent:Connect(function(name: string)
+	status.Text = Trade.label("asked", name, name)
+end)
+remotes.TradeSync.OnClientEvent:Connect(function(view)
+	trading, panel.Visible = view, view ~= nil
+	if view then
+		local theirs = {}
+		for _, id in view.theirs do
+			table.insert(theirs, names[id] or id)
+		end
+		offers.Text = Trade.label("offers", view.with, #view.mine, table.concat(theirs, ", "))
+		confirm.Text = Trade.label(if view.confirmed[1] then "waiting" else "confirm")
+	end
 end)
 
 OnboardingHint.mount(gui, player, 0.6) -- first-minute hints, between the roster and the meter
