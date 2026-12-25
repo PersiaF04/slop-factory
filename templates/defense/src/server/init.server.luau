@@ -39,6 +39,7 @@ local Sim = require(ReplicatedStorage.Defense.Sim)
 local Trade = require(ReplicatedStorage.Defense.Trade)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
+local World = require(script.World)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -398,39 +399,11 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
--- The map, built once from the spec by the kit: ground, path and seeded scenery.
-local layout = Kit.layout(Config, MapKit)
-local map = Instance.new("Folder")
-map.Name = "Map"
-local function block(
-	size: Vector3,
-	x: number,
-	y: number,
-	z: number,
-	colour: { number },
-	name: string
-)
-	local part = Instance.new("Part")
-	part.Name, part.Anchored, part.Size = name, true, size
-	part.Position, part.Color =
-		Vector3.new(x, y, z), Color3.fromRGB(colour[1], colour[2], colour[3])
-	part.Parent = map
-end
-block(
-	Vector3.new(layout.ground.size, 1, layout.ground.size),
-	layout.ground.x,
-	-1,
-	layout.ground.z,
-	layout.ground.colour,
-	"Ground"
-)
-for _, tile in layout.path.tiles do
-	block(Vector3.new(4, 0.2, 4), tile[1], -0.4, tile[2], layout.path.colour, "Path")
-end
-for _, prop in layout.props do
-	block(Vector3.new(3, 4, 3) * prop.scale, prop.x, 1.5, prop.z, layout.propColour, prop.prop)
-end
-map.Parent = workspace
+-- The world from the spec (#729): ground, path, portal, gate, build pads, scenery, themed sky.
+local rbx =
+	{ Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, Enum = Enum }
+World.build(Config, Kit.layout(Config, MapKit), MapKit, rbx, workspace)
+World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 
 Players.PlayerAdded:Connect(function(player)
 	local data = saves.load(player)
