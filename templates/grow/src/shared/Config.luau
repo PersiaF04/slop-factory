@@ -22,16 +22,16 @@ return {
 			id = "glowbean",
 			name = "Glowbean",
 			cost = 10,
-			growSeconds = 60,
+			growSeconds = 25,
 			sellValue = 15,
-			stock = 8,
+			stock = 24,
 		},
 		{
 			id = "sunpea",
 			name = "Sunpea",
 			cost = 40,
-			growSeconds = 180,
-			sellValue = 70,
+			growSeconds = 110,
+			sellValue = 55,
 			stock = 6,
 		},
 		{
@@ -68,6 +68,8 @@ return {
 		lasts = 180,
 		events = { { id = "Moonrain", boost = 2 }, { id = "Starfall", boost = 5 } },
 	},
+	-- Pity: after 4 plain harvests in a row the next one is the commonest mutation.
+	mutationPity = 5,
 	-- One roll per harvest, in this order; weather multiplies every chance.
 	mutations = {
 		{ id = "Shimmering", chance = 0.01, mult = 10 },

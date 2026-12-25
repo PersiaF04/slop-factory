@@ -124,10 +124,12 @@ return function(t)
 	t.test("the grow bot buys, plants, harvests and sells through the real rules", function()
 		local grow = template("grow")
 		local player = grow.Bot.new(grow.Config, grow.Bot.deps(FRAMEWORK, grow))
-		t.expect(#player:step(1) == 0 and player.data.beds["1"].seed == "glowbean", "first seed")
-		t.expect(player:goals().next == 60 and player:goals().long == "expand 250")
+		-- Onboarding's 60 coins: the dearest seed first (a Sunpea), then Glowbeans.
+		t.expect(#player:step(1) == 0 and player.data.beds["1"].seed == "sunpea", "first seed")
+		t.expect(player.data.beds["3"].seed == "glowbean" and player.data.beds["4"] == nil)
+		t.expect(player:goals().next == 25 and player:goals().long == "expand 250")
 		local events = {}
-		for now = 2, 61 do
+		for now = 2, 26 do
 			events = player:step(now)
 		end
 		t.expect(events[1] == "reward" and player.data.beds["1"] ~= nil, "sold, then replanted")
