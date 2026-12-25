@@ -8,7 +8,7 @@ mechanics:
   - { id: branching-evolution, uses: [Rules.branch, Rules.evolve] }
   - { id: auto-care, uses: [Rules.autoCare] }
   - { id: prestige-lineage, uses: [Rules.release, Rules.legacy] }
-  - { id: daily-streak, uses: [DailyStreak.claim] }
+  - { id: daily-streak, uses: [LiveOps.start, config.liveops] }
   - { id: offline-earnings, uses: [config.returns.overnight] }
   - { id: weekend-event, uses: [Rules.event] }
   - { id: co-play-bonus, uses: [FriendBonus] }
