@@ -1,0 +1,40 @@
+-- Sample game spec for the fighter template ("Toast Aura Dojo", an original anime-style theme).
+-- The factory CLI generates this file from games/<slug>/spec.yaml.
+
+return {
+	template = "fighter",
+	name = "Toast Aura Dojo",
+	uniqueMechanic = "Train three breakfast-powered stats whose balance decides which original techniques you unlock",
+	slug = "toast-aura-dojo",
+	saveVersion = 1,
+	style = "anime",
+	theme = { primary = "#f08c00", accent = "#1c1c80" },
+	currencies = { "Coins" },
+	coins = "Coins",
+	-- Each train intent adds `gain` (times the server's multipliers) to one stat, at most once
+	-- per `cooldown` seconds.
+	stats = { "power", "speed", "spirit" },
+	train = { gain = 1, cooldown = 0.4 },
+	-- Ranks E to S by total stats, with our own tier names.
+	ranks = {
+		{ id = "E", name = "Pebble", total = 0 },
+		{ id = "D", name = "Puddle", total = 100 },
+		{ id = "C", name = "Kettle", total = 500 },
+		{ id = "B", name = "Thunderbun", total = 2000 },
+		{ id = "A", name = "Comet", total = 8000 },
+		{ id = "S", name = "Sunburst", total = 30000 },
+	},
+	-- A technique unlocks once its stat reaches `requires`.
+	techniques = {
+		{ id = "crash_spoon", name = "Crash Spoon", stat = "power", requires = 25, damage = 10 },
+		{ id = "drift_teacup", name = "Drift Teacup", stat = "speed", requires = 25, damage = 8 },
+		{
+			id = "lantern_heart",
+			name = "Lantern Heart",
+			stat = "spirit",
+			requires = 60,
+			damage = 20,
+		},
+		{ id = "sizzle_comet", name = "Sizzle Comet", stat = "power", requires = 400, damage = 75 },
+	},
+}
