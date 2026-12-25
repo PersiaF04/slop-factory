@@ -8,6 +8,7 @@
     "name": { "type": "string", "minLength": 1 },
     "slug": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9%-]*$" },
     "saveVersion": { "type": "integer", "minimum": 1 },
+    "art": { "type": "object", "$comment": "Model asset ids by collectible or enemy id, written by factory art" },
     "theme": {
       "type": "object", "additionalProperties": false, "required": ["primary", "accent"],
       "properties": {
