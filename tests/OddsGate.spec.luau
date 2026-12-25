@@ -1,6 +1,6 @@
 -- Paid random items gate (#93): every roll source of every committed game has an odds table
 -- that adds up to exactly 100%, with and without its luck passes, and every paid roll source
--- has an Odds UI in its template's client. Templates whose server rolls must list their
+-- has an Odds UI in its template's client and a RandomPolicy check in its server. Templates whose server rolls must list their
 -- roll sources in Rules.rollSources.
 local fs = require("@lune/fs")
 local Odds = require("../packages/framework/src/Odds")
@@ -9,6 +9,12 @@ local Odds = require("../packages/framework/src/Odds")
 -- cannot roll without a server, and a missing client fails the Odds UI check.
 local function read(path: string): string
 	return if fs.isFile(path) then fs.readFile(path) else ""
+end
+
+-- The server builds a RandomPolicy gate and asks it whether a player is restricted.
+local function policyChecked(server: string): boolean
+	return string.find(server, "RandomPolicy.new(", 1, true) ~= nil
+		and string.find(server, ".restricted(", 1, true) ~= nil
 end
 
 local function sum(rows): number
@@ -20,6 +26,12 @@ local function sum(rows): number
 end
 
 return function(t)
+	t.test("the policy check needs both the gate and a restricted lookup", function()
+		t.expect(policyChecked("local p = RandomPolicy.new(lookup)\nif p.restricted(player) then"))
+		t.expect(not policyChecked("local p = RandomPolicy.new(lookup)"), "built but never asked")
+		t.expect(not policyChecked("Collectibles.roll(c, rng)"), "no gate at all")
+	end)
+
 	for _, template in fs.readDir("templates") do
 		local root = `templates/{template}/src`
 		local server = read(`{root}/server/init.server.luau`)
@@ -59,6 +71,12 @@ return function(t)
 						t.expect(
 							not source.paid or string.find(client, "Odds.rows", 1, true),
 							`{source.name} is a paid roll without an Odds UI`
+						)
+						-- Engagement rules R14/R14b: a paid roll reaches no policy-restricted
+						-- player, so its server asks RandomPolicy (PolicyService) first.
+						t.expect(
+							not source.paid or policyChecked(server),
+							`{source.name} is a paid roll but the server never asks RandomPolicy`
 						)
 					end
 				end)
