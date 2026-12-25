@@ -16,6 +16,7 @@ local Feedback = require(Framework.Feedback)
 local Layout = require(Framework.device.Layout)
 local LeaderboardPanel = require(Framework.LeaderboardPanel)
 local OnboardingHint = require(Framework.OnboardingHint)
+local Panels = require(Framework.Panels)
 local Odds = require(Framework.Odds)
 local Rules = require(ReplicatedStorage.Rng.Rules)
 local Style = require(Framework.Style)
@@ -36,10 +37,28 @@ local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEve
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-AccessibilityPanel.mount(remotes, nil, { gui = gui })
+-- One panel at a time (#734): opening one closes every other, so panels never overlap.
+local panels: { [string]: any } = {}
+panels.settings = AccessibilityPanel.mount(remotes, nil, { gui = gui }).root
 -- Daily free-potion streak and live events: StreakSync in, ClaimStreak out (#336).
 remotes:WaitForChild("StreakSync")
-StreakPanel.mount(remotes, nil, { gui = gui })
+local streak = StreakPanel.mount(remotes, nil, { gui = gui })
+panels.streak = streak.root
+-- Daily rewards are a badge on the Daily button, never a blocking panel (#734): the
+-- panel's join auto-open is closed again and the ready claim badges the button instead.
+-- A tap on the button (MouseButton1Down runs before Activated's toggle) is the player's own open.
+local streakByHand = false
+streak.open.MouseButton1Down:Connect(function()
+	streakByHand = true
+end)
+streak.root:GetPropertyChangedSignal("Visible"):Connect(function()
+	if streak.root.Visible and not streakByHand then
+		streak.root.Visible = false
+		streak.open.Text = streak.claim.Text
+	elseif not streak.root.Visible then
+		streakByHand = false
+	end
+end)
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
@@ -48,8 +67,15 @@ if #boardDefs > 0 then
 	for _, def in boardDefs do
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
-	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
+	panels.boards = LeaderboardPanel.mount(
+		remotes,
+		{ boards = boards },
+		{ gui = gui, cas = ContextActionService }
+	).root
 end
+Panels.exclusive(panels, function(root, fn)
+	root:GetPropertyChangedSignal("Visible"):Connect(fn)
+end)
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
