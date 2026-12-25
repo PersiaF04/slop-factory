@@ -57,12 +57,9 @@ local passes = Monetization.start({
 	saves = saves,
 	economy = Economy.new({}),
 	catalogue = Catalogue.new(Config.monetization, {}),
-	actions = {
-		potion = function(player, data)
-			return player:GetAttribute("PotionRestricted") == false
-				and Rules.grantPotion(Config, data, os.time())
-		end,
-	},
+	actions = Rules.actions(Config, os.time, function(player)
+		return player:GetAttribute("PotionRestricted") == false
+	end),
 })
 
 local function luck(player: Player, data: any): number
