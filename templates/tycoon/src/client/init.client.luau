@@ -5,6 +5,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Tycoon.Config)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
@@ -15,6 +16,11 @@ local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "TycoonUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+
+-- Accessibility settings panel on the shared remotes (#340).
+ReplicatedStorage:WaitForChild("SetAccessibility")
+ReplicatedStorage:WaitForChild("AccessibilitySync")
+AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
