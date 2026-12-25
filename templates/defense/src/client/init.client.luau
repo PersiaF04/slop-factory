@@ -69,7 +69,7 @@ local goals = make("TextLabel", {
 	BackgroundTransparency = 0.6,
 }, gui)
 make("UITextSizeConstraint", { MinTextSize = 14 }, goals)
-local profile = { units = {}, loadout = {} }
+local profile = { units = {}, loadout = {}, dry = 0 }
 local snapshot: any = { wave = 0, lives = 0, cash = {}, towers = {}, enemies = {} }
 local function showGoals()
 	local stats = player:FindFirstChild("leaderstats")
@@ -186,6 +186,10 @@ local function refreshLobby()
 	row("TextLabel", `Summon odds ({Config.summon.cost} {Config.summon.currency})`)
 	for _, odds in Odds.rows(Odds.weights(Config.collection.rarities, 1)) do
 		row("TextLabel", odds.text)
+	end
+	local pity = Meta.pityText(Config, profile.dry or 0)
+	if pity then
+		row("TextLabel", pity)
 	end
 	if player:GetAttribute("SummonRestricted") ~= true then
 		row("TextButton", "Summon", function()

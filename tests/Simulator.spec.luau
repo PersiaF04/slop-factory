@@ -13,9 +13,11 @@ return function(t)
 	t.test("sample config passes the framework validators", function()
 		Collectibles.new(Config.collection)
 		Catalogue.new(Config.monetization, Config.currencies)
-		local fresh =
-			SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) })
-				:fresh()
+		local fresh = SaveSchema.new({
+			version = Config.saveVersion,
+			defaults = Rules.defaults(Config),
+			migrations = Rules.migrations,
+		}):fresh()
 		t.expect(
 			fresh.currencies.Breeze == 0 and fresh.currencies.Gems == 0 and fresh.rebirths == 0
 		)
@@ -197,5 +199,53 @@ return function(t)
 		}
 		t.expect(Rules.nearest(v(0, 0, 0), others, 30) == "near")
 		t.expect(Rules.nearest(v(0, 0, 0), { others[1] }, 30) == nil, "nobody in range")
+	end)
+
+	t.test("goal rail always has a next egg, zone and rebirth, then the index", function()
+		local seen = { balance = 250, rebirths = 0, unlocked = {}, pets = {}, hatched = 0 }
+		local queue = Rules.goals(Config, seen)
+		t.expect(queue[1].id == "egg:0" and queue[1].progress == 0.5, queue[1].id)
+		t.expect(queue[2].text == "Unlock Windy Cliffs" and queue[2].progress == 250 / 5000)
+		t.expect(queue[3].text == "Rebirth at 100.0K Breeze: x1.5 for good", queue[3].text)
+		t.expect(queue[4].text == "Find every pet: 0/4" and #queue == 4)
+		seen.unlocked = { cliffs = true }
+		seen.pets, seen.hatched, seen.rebirths, seen.balance = { puff_sprite = true }, 1, 2, 0
+		queue = Rules.goals(Config, seen)
+		t.expect(queue[1].id == "egg:1", "each egg is a fresh goal, so each one celebrates")
+		t.expect(queue[2].text == "Unlock Storm Peak" and queue[3].id == "rebirth:2")
+		t.expect(string.find(queue[3].text, "x2.5", 1, true) and queue[4].progress == 0.25)
+		seen.full, seen.unlocked.peak = true, true
+		seen.pets = { puff_sprite = true, leaf_glider = true, gale_moth = true, thunder_ray = true }
+		queue = Rules.goals(Config, seen)
+		t.expect(#queue == 1 and queue[1].id == "rebirth:2", "a rebirth goal is never missing")
+	end)
+
+	t.test("return hooks: egg-sized streak rewards and capped offline earnings", function()
+		local daily = Rules.daily(Config)
+		t.expect(daily.rewards[1] == Config.egg.cost and daily.rewards[7] == 5 * Config.egg.cost)
+		t.expect(daily.currency == Config.egg.currency)
+		local data = Rules.defaults(Config)
+		t.expect(Rules.offline(data, 10, 1e9) == 0, "new save: no offline pay")
+		data.lastSeen = 1000
+		t.expect(Rules.offline(data, 10, 1059) == 0, "under a minute away")
+		t.expect(Rules.offline(data, 10, 1000 + 600) == 1200, "10 min at 0.2 trains/s of 10")
+		t.expect(Rules.offline(data, 10, 1000 + 86400) == 8 * 3600 * 2, "capped at 8 hours")
+		t.expect(Rules.offline(data, 10, 500) == 0, "clock went backwards")
+		t.expect(Rules.bestZone(Config, data) == "meadow")
+		data.zones = { cliffs = true, peak = true }
+		t.expect(Rules.bestZone(Config, data) == "peak")
+	end)
+
+	t.test("Gust Hour runs the first 10 minutes of each UTC hour and doubles training", function()
+		local hour = 1798200000 - 1798200000 % 3600
+		t.expect(Rules.gustBonus(hour) == 1 and Rules.gustBonus(hour + 599) == 1)
+		t.expect(Rules.gustBonus(hour + 600) == 0 and Rules.gustBonus(hour + 3599) == 0)
+		local on, left = Rules.gust(hour + 90)
+		t.expect(on and left == 510)
+		t.expect(Rules.gustBanner(Config, hour + 90) == "Gust Hour! x2 Breeze for 8:30")
+		t.expect(Rules.gustBanner(Config, hour + 600) == "Next Gust Hour in 50 min")
+		local stack = Rules.stack(Config, Rules.defaults(Config), {}, 0)
+		stack.event = { Rules.gustBonus(hour) }
+		t.expect(Rules.trainGain(Config, "meadow", Multipliers.total(stack)) == 2)
 	end)
 end

@@ -110,6 +110,67 @@ return function(t)
 		t.expect(#results == 1 and results[1].status == "failed" and #calls == 1)
 	end)
 
+	t.test(
+		"live refuses placeholder or repeated ids by path; dev warns; clean specs pass",
+		function()
+			local spec = {
+				slug = "demo",
+				publish = SPEC.publish,
+				monetization = {
+					products = { { id = 1 }, { id = 2000001 } },
+					passes = { { id = 2000001 } },
+				},
+				badges = { { id = "b", badgeId = 3 }, { id = "c" } },
+			}
+			local function all(target: string, dryRun: boolean)
+				local calls = 0
+				local opts = {
+					spec = spec,
+					target = target,
+					key = "k",
+					dryRun = dryRun,
+					read = function()
+						return "rbxl"
+					end,
+					http = function()
+						calls += 1
+						return reply({})
+					end,
+					sleep = function() end,
+				}
+				return Publish.all(opts :: any, function()
+					return "PNG"
+				end), calls
+			end
+			for _, dryRun in { false, true } do
+				local results, calls = all("live", dryRun)
+				local message = results[1].message
+				t.expect(#results == 1 and results[1].status == "failed" and calls == 0, message)
+				t.expect(
+					string.find(message, "monetization.products[1].id = 1 (placeholder)", 1, true)
+				)
+				t.expect(
+					string.find(message, "monetization.passes[1].id = 2000001 (repeats", 1, true)
+				)
+				t.expect(
+					string.find(message, "badges[1].badgeId = 3 (placeholder)", 1, true),
+					message
+				)
+				t.expect(
+					not string.find(message, "products[2].id = ", 1, true),
+					"a real id is fine"
+				)
+			end
+			local dev = all("dev", false)
+			t.expect(dev[1].status == "warning" and dev[2].status == "published", dev[1].message)
+			spec.monetization = { products = { { id = 1000001 } }, passes = { { id = 1000002 } } }
+			spec.badges = nil
+			t.expect(
+				#Publish.placeholders(spec) == 0 and all("live", false)[1].status == "published"
+			)
+		end
+	)
+
 	t.test("CI publishes only on pushes to main or release tags, never pull requests", function()
 		local ci = fs.readFile(".github/workflows/ci.yml")
 		t.expect(string.find(ci, "if: github.event_name == 'push' && (", 1, true) ~= nil)

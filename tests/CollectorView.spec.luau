@@ -101,4 +101,8 @@ return function(t)
 		goals.next = nil
 		t.expect(View.goals(goals, "Cash") == "Base maxed: rebirth")
 	end)
+
+	t.test("the away note names what the base earned", function()
+		t.expect(View.away(900, "Cash") == "While you were away your base earned 900 Cash")
+	end)
 end
