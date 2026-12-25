@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Obby.Config)
+local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Obby.Rules)
 local player = Players.LocalPlayer
 local total = #Config.stages
@@ -86,4 +87,5 @@ task.spawn(function()
 	end
 end)
 
+OnboardingHint.mount(gui, player, 0.5) -- first-minute hints, under the leaderboard
 gui.Parent = player:WaitForChild("PlayerGui")
