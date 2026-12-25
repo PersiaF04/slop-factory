@@ -8,6 +8,15 @@
     "ReplicatedStorage": {
       "Framework": { "$path": "../../packages/framework/src" },
       "Rpg": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "RpgServer": { "$path": "src/server" }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" }
+      }
     }
   }
 }

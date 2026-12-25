@@ -68,4 +68,40 @@ return function(t)
 			{ slug = "x", name = "X", promo = { hooks = { "a", "b", "c" }, moments = moments } }
 		t.expect(#Clips.build(spec) == 10)
 	end)
+
+	t.test(
+		"three named variants: as planned, next hook with swapped colours, payoff frame",
+		function()
+			local spec = {
+				slug = "k",
+				name = "K",
+				theme = { primary = "#111111", accent = "#222222" },
+				promo = {
+					hooks = { "Hook one", "Hook two", "Hook three" },
+					moments = {
+						{ kind = "hatch", text = "a hatch" },
+						{ kind = "milestone", text = "a milestone" },
+					},
+				},
+			}
+			local clip = Clips.build(spec)[1]
+			local a, b, c = table.unpack(Clips.variants(spec, clip, 1))
+			t.expect(
+				a.id == "k-1-hook-payoff-a"
+					and b.id == "k-1-hook-payoff-b"
+					and c.id == "k-1-hook-payoff-c"
+			)
+			t.expect(a.plan.shots[1].text == "Hook one" and a.plan.colors.primary == "#111111")
+			t.expect(b.plan.shots[1].text == "Hook two" and b.plan.colors.primary == "#222222")
+			t.expect(
+				c.plan.shots[1].text == "Hook three"
+					and c.plan.shots[1].clip == "moment-1"
+					and c.plan.shots[1].start == 2
+			)
+			t.expect(
+				clip.plan.shots[1].text == "Hook one" and clip.plan.colors.primary == "#111111",
+				"base clip untouched"
+			)
+		end
+	)
 end

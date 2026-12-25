@@ -39,4 +39,27 @@ function Audio.make(plan: any, env: { [string]: string? }, request: (any) -> any
 	}
 end
 
+-- A clip series shares one whoosh and gets its own voice-over per clip, named `<id>.mp3`.
+-- Returns the files to write and each clip's `audio`, or nil without a key.
+function Audio.series(
+	clips: { { id: string, plan: any } },
+	env: { [string]: string? },
+	request: (any) -> any
+): ({ [string]: string }?, { [string]: { voice: string, whoosh: string } }?)
+	local key = env.ELEVENLABS_API_KEY
+	if not key or key == "" then
+		return nil, nil
+	end
+	local client = ElevenLabs.new(key, request)
+	local files = { ["whoosh.mp3"] = client.generate(Audio.WHOOSH, 1) }
+	local audio = {}
+	for _, clip in clips do
+		local voice = `{clip.id}.mp3`
+		files[voice] =
+			client.speak(Audio.script(clip.plan), env.ELEVENLABS_VOICE_ID or Audio.DEFAULT_VOICE)
+		audio[clip.id] = { voice = voice, whoosh = "whoosh.mp3" }
+	end
+	return files, audio
+end
+
 return Audio
