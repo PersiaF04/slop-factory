@@ -4,7 +4,8 @@
 -- characters pay Rules.income every second, and onboarding's guarantee pays for the cheapest
 -- priced one. The bot buys the cheapest offer it can afford that beats its weakest placed
 -- character (any, while a slot is free) and places it over the weakest. A buy is a reward; a
--- Rare or rarer one a wow (View.fx). Goals are the HUD's, from Rules.goals.
+-- Rare or rarer one a wow (View.fx). With nothing to buy it taps a Rare-or-rarer offer it can't
+-- afford, which blows a raspberry (Rules.fumbles, the funny fail). Goals are the HUD's.
 local Bot = {}
 Bot.TICK = 1
 
@@ -35,6 +36,7 @@ function Bot.new(config: any, deps: any)
 	local data = Rules.defaults(config)
 	local belt = { offers = {}, next = 0 }
 	local self = { data = data, belt = belt }
+	local lastFumble: number? = nil
 	local function never(_passId: number): boolean
 		return false
 	end
@@ -87,10 +89,22 @@ function Bot.new(config: any, deps: any)
 					else uid
 			end
 		end
+		if not pick then -- an eager new player taps the shiny one rolling past anyway
+			for uid, offer in belt.offers do
+				local character = collection.byId[offer.id]
+				local shiny = character.rarity ~= "Common" and character.value > cash
+				pick = if offer.expires > now and shiny then uid else pick
+			end
+		end
 		local id = pick and belt.offers[pick].id
-		local bought = pick and Rules.buy(config, economy, inventory, "bot", data, belt, pick, now)
+		local bought, why = nil, nil
+		if pick then
+			bought, why = Rules.buy(config, economy, inventory, "bot", data, belt, pick, now)
+		end
 		if not bought then
-			return {}
+			local funny = Rules.fumbles(why, lastFumble, now)
+			lastFumble = if funny then now else lastFumble
+			return if funny then { "funny" } else {}
 		end
 		local old = weakest()
 		if low >= 0 and old then
