@@ -1,7 +1,7 @@
 name: Save backups
 
 # Nightly snapshot of every published game's save DataStore through Open Cloud (#155).
-# Snapshots are kept as a private workflow artifact for 90 days.
+# Snapshots are kept as a private workflow artifact for 90 days; roll back with `lune run tools/backup restore` (see the README).
 on:
   schedule:
     - cron: '0 4 * * *'
