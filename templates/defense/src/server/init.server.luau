@@ -15,7 +15,7 @@ local Analytics = require(Framework.Analytics)
 local Badges = require(Framework.Badges)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
-local DailyStreak = require(Framework.DailyStreak)
+local LiveOps = require(Framework.LiveOps)
 local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
 local Economy = require(Framework.Economy)
@@ -134,6 +134,19 @@ local milestones = Milestones.start({
 	badges = badges,
 	leaderboards = {},
 })
+
+-- Live ops (#337): the daily streak pays Coins on a ClaimStreak tap (StreakSync out) and
+-- LiveConfig events show on the panel. The weekend boost stays a local LiveEvents rule,
+-- so the multiplier stack is empty.
+local multipliers: { [string]: { number } } = {}
+local live = LiveOps.start({
+	config = Config.liveops,
+	saves = saves,
+	economy = economy,
+	multipliers = multipliers,
+	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	analytics = analytics,
+}, remotes)
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
 		checks = checks,
@@ -165,7 +178,7 @@ local policy = RandomPolicy.new(function(player)
 	return PolicyService:GetPolicyInfoForPlayerAsync(player)
 end)
 local summonPaid = Meta.rollSources(Config)[1].paid
-local daily = Meta.daily(Config)
+local streakRewards = Config.liveops.streak.rewards
 local function sync(player: Player, data: any, away: number?)
 	player:SetAttribute("SummonRestricted", summonPaid and policy.restricted(player))
 	local streak = if data.daily then data.daily.streak else 0
@@ -174,7 +187,7 @@ local function sync(player: Player, data: any, away: number?)
 		loadout = data.loadout,
 		streak = streak,
 		dry = data.dry,
-		tomorrow = DailyStreak.reward(daily, streak + 1),
+		tomorrow = streakRewards[streak % #streakRewards + 1],
 		away = away,
 	})
 end
@@ -438,13 +451,14 @@ Players.PlayerAdded:Connect(function(player)
 		economy:apply(player, data, { currency = coinCurrency, amount = away, reason = "Gameplay" })
 	end
 	sync(player, data, away)
+	live.push(player)
 	analytics.joined(player)
 	local gems = economy:balance(data, Config.summon.currency)
 	onboarding.start(player, gems > 0 or economy:balance(data, coinCurrency) > 0)
 end)
 
--- Once a second: the daily streak (paid on the first tick of each day, once: DailyStreak
--- checks), the onboarding guarantee and hints.
+-- Once a second: the onboarding guarantee and hints (the streak pays on a claim tap
+-- through LiveOps).
 task.spawn(function()
 	while true do
 		task.wait(1)
@@ -454,10 +468,6 @@ task.spawn(function()
 			local data = saves.get(player)
 			if data then
 				data.seenAt = os.time() -- saved with the profile: the cache counts from here
-			end
-			if data and DailyStreak.next(daily, data, os.time()) > 0 then
-				DailyStreak.claim(daily, economy, player, data, os.time())
-				sync(player, data)
 			end
 			onboarding.tick(player)
 			onboarding.publish(player)
