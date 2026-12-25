@@ -45,6 +45,14 @@ return function(t)
 		t.expect(Goals.long(Config, profile) == "Win on Hard with a maxed loadout")
 	end)
 
+	t.test("a running daily streak previews tomorrow's reward", function()
+		local profile = Meta.defaults(Config)
+		t.expect(not Goals.hud(Config, profile, 0, LOBBY):find("streak"))
+		profile.streak, profile.tomorrow = 2, 100
+		local text = Goals.hud(Config, profile, 0, LOBBY)
+		t.expect(text:find("Day 2 streak: %+100 Coins tomorrow") ~= nil, text)
+	end)
+
 	t.test("every reachable lobby state shows both goals and never a paid summon", function()
 		for level = 1, Config.levels.max do
 			for _, coins in { 0, 50, 10000 } do
