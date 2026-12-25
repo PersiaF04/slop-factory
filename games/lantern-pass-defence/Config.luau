@@ -60,6 +60,14 @@ return {
 		},
 	},
 	levels = { bonus = 0.08, cost = 120, currency = "Coins", growth = 1.6, max = 12 },
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Coins",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
+	},
 	loadout = { slots = 4, starter = "wick_warden" },
 	map = {
 		path = {
@@ -101,6 +109,7 @@ return {
 	name = "Lantern Pass Defence",
 	returns = {
 		daily = { 50, 75, 100, 150, 200, 250, 500 },
+		weekend = 1,
 	},
 	rewards = { currency = "Coins", perWave = 12, summonWin = 20, win = 140 },
 	saveVersion = 2,

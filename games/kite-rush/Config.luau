@@ -44,6 +44,14 @@ return {
 	currencies = { "Breeze", "Gems" },
 	egg = { cost = 500, currency = "Breeze", name = "Breeze Egg" },
 	inventory = { capacity = 50, slots = 3 },
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Breeze",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
+	},
 	monetization = {
 		passes = {
 			{

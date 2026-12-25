@@ -76,6 +76,14 @@ return {
 	cash = "Cash",
 	currencies = { "Cash" },
 	idle = { maxOfflineSeconds = 7200, rate = 0.5 },
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Cash",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
+	},
 	monetization = {
 		passes = {
 			{

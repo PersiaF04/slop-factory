@@ -17,6 +17,7 @@ function Rules.defaults(): { [string]: any }
 		trail = "",
 		currencies = { skips = 0 }, -- free skip tokens from the daily streak
 		daily = { day = -2, streak = 0 }, -- never claimed: the first claim is day 1
+		bestTime = 0, -- fastest clean lap in seconds (0: none yet)
 	}
 end
 
@@ -30,6 +31,11 @@ Rules.migrations = {
 	[2] = function(data: any): any
 		data.currencies = data.currencies or { skips = 0 }
 		data.daily = data.daily or { day = -2, streak = 0 }
+		return data
+	end,
+	-- v4 the fastest clean lap.
+	[3] = function(data: any): any
+		data.bestTime = data.bestTime or 0
 		return data
 	end,
 }
@@ -150,10 +156,36 @@ function Rules.goals(config: any, data: any): { next: string, long: string? }
 			return { next = nextGoal, long = `Unlock {trail.name} at checkpoint {trail.stage}` }
 		end
 	end
+	local best = data.bestTime or 0
 	return {
 		next = nextGoal,
-		long = if stage > total then nil else `Reach the finish: {total} stages`,
+		long = if best > 0
+			then `Beat your best lap: {Rules.clock(best)}`
+			elseif stage > total then nil
+			else `Reach the finish: {total} stages`,
 	}
+end
+
+-- Speedrun laps: "1:05.3" for 65.3 seconds.
+function Rules.clock(seconds: number): string
+	local tenths = math.floor(seconds * 10 + 0.5)
+	return string.format("%d:%04.1f", tenths // 600, (tenths % 600) / 10)
+end
+
+-- A lap reached the finish after `seconds`. Only a clean lap (from checkpoint 1, no skips,
+-- no lift) can set a record, so paid skips never buy a place on the fastest board.
+function Rules.finish(data: any, seconds: number, clean: boolean): boolean
+	local best = data.bestTime or 0
+	if not clean or (best > 0 and seconds >= best) then
+		return false
+	end
+	data.bestTime = math.floor(seconds * 10 + 0.5) / 10
+	return true
+end
+
+-- Start the next lap from the bottom; best, trails and tokens stay.
+function Rules.lap(data: any)
+	data.stage = 1
 end
 
 -- The daily login streak (framework DailyStreak), paid in free skip tokens.
@@ -179,6 +211,16 @@ end
 -- The skip-stage product's action. Refuses at the finish so a purchase never does nothing.
 function Rules.skip(data: any, total: number): boolean
 	return Rules.reach(data, (data.stage or 1) + 1, total)
+end
+
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield.
+function Rules.actions(config: any): { [string]: (any, any, any) -> boolean }
+	return {
+		skipStage = function(_, data)
+			return Rules.skip(data, #config.stages)
+		end,
+	}
 end
 
 return Rules
