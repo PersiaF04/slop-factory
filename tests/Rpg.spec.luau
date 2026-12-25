@@ -22,6 +22,11 @@ return function(t)
 		)
 	end)
 
+	t.test("game feel: a swing at thin air whiffs at most every few seconds", function()
+		t.expect(Rules.whiffs(nil, 10) and not Rules.whiffs(10, 12), "not again within 3 s")
+		t.expect(Rules.whiffs(10, 10 + Rules.WHIFF_SECONDS), "again after WHIFF_SECONDS")
+	end)
+
 	t.test("class is picked once from the spec", function()
 		local data = Rules.defaults()
 		t.expect(not Rules.pickClass(Config, data, "pirate"), "unknown class")

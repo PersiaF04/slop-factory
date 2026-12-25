@@ -85,6 +85,14 @@ function Rules.renown(config: any, data: any): (number, number, number)
 	return data.xp // need, data.xp % need, need
 end
 
+-- Game feel: an ability swung with no enemy in reach whiffs, so the hero spins on the spot and
+-- plops down (the comedy block's funny fail). The spent cooldown is its only cost, and it plays
+-- at most once every WHIFF_SECONDS per player, so mashing the button doesn't spam it.
+Rules.WHIFF_SECONDS = 3
+function Rules.whiffs(last: number?, now: number): boolean
+	return last == nil or now - last >= Rules.WHIFF_SECONDS
+end
+
 -- Derived combat numbers for the character.
 function Rules.derived(config: any, data: any, gear: { number }?): { [string]: number }
 	local stats, scaling = Rules.stats(config, data, gear), config.scaling

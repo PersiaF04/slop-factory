@@ -2,7 +2,8 @@
 -- Scripted new player for the rpg playtest (#295 part 15), through the real Rules: picks the
 -- first class, then fights the zone's enemies in turn with its ability (one hit a cooldown,
 -- a few seconds' walk between kills), takes and turns in each quest the HUD points at and
--- spends its stat points on the attack stat. Its goals are the HUD's (Rules.goals), timed at
+-- spends its stat points on the attack stat. Like a new player it swings once on the walk to its
+-- first enemy, so that swing whiffs (Rules.whiffs, the funny fail). Its goals are the HUD's (Rules.goals), timed at
 -- its own kill rate. Gear drops are left out: their chance only adds rewards.
 local Bot = {}
 Bot.TICK = 0.5
@@ -22,7 +23,7 @@ function Bot.new(config: any, deps: any)
 		ability = ability or (if entry.class == class.id then entry else nil)
 	end
 	local zone = config.zones[1]
-	local kills, hp, busy = 0, 0, 0
+	local kills, hp, busy, walkedIn = 0, 0, 0, false
 	local self = { data = data }
 
 	local function enemy(): any
@@ -79,6 +80,11 @@ function Bot.new(config: any, deps: any)
 			end
 		end
 		if now < busy then
+			return events
+		end
+		if not walkedIn then
+			walkedIn, busy = true, now + Bot.WALK
+			table.insert(events, "funny") -- no enemy in reach yet: the first swing whiffs
 			return events
 		end
 		local target = enemy()
