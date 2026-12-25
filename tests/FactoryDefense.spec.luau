@@ -26,6 +26,11 @@ return function(t)
 		for _, case in
 			{
 				{ { "summon", "currency" }, "Gold", "summon.currency: unknown currency Gold" },
+				{
+					{ "summon", "pity", "rarity" },
+					"Epic",
+					"summon.pity.rarity: unknown rarity Epic",
+				},
 				{ { "loadout", "starter" }, "ghost", "loadout.starter: unknown unit ghost" },
 				{
 					{ "collection", "collectibles", 2, "range" },
