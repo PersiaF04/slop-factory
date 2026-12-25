@@ -1,7 +1,7 @@
 --!strict
--- Pure grow rules: planting and real-time growth.
+-- Pure grow rules: planting, real-time growth, mutation rolls, harvest and sell.
 -- data.seeds[id] counts owned seeds; data.beds[tostring(i)] is { seed, plantedAt, growSeconds } or nil;
--- data.crops lists harvested crops waiting to be sold. Times are server
+-- data.crops lists harvested { seed, mutation? } waiting to be sold. Times are server
 -- os.time() seconds, saved with the plot, so growth continues while the owner is offline.
 
 local Rules = {}
@@ -53,6 +53,70 @@ end
 -- Growth from 0 to 1. A clock that went backwards counts as no progress.
 function Rules.progress(planting: any, now: number): number
 	return math.clamp((now - planting.plantedAt) / planting.growSeconds, 0, 1)
+end
+
+-- Rolls one mutation id (or nil) from `random()` in [0, 1); `boost` multiplies every chance.
+function Rules.mutation(config: any, random: () -> number, boost: number?): string?
+	local roll, edge = random(), 0
+	for _, mutation in config.mutations do
+		edge += mutation.chance * (boost or 1)
+		if roll < edge then
+			return mutation.id
+		end
+	end
+	return nil
+end
+
+-- Harvests a fully grown bed into data.crops; returns the crop.
+function Rules.harvest(
+	config: any,
+	data: any,
+	bed: number,
+	now: number,
+	random: () -> number,
+	boost: number?
+): any
+	local planting = data.beds[tostring(bed)]
+	if not planting or Rules.progress(planting, now) < 1 then
+		return nil
+	end
+	data.beds[tostring(bed)] = nil
+	local crop = { seed = planting.seed, mutation = Rules.mutation(config, random, boost) }
+	table.insert(data.crops, crop)
+	return crop
+end
+
+-- A crop's sell price; one whose seed left the spec is worth nothing.
+function Rules.value(config: any, crop: any): number
+	local seed = Rules.seed(config, crop.seed)
+	if not seed then
+		return 0
+	end
+	local mult = 1
+	for _, mutation in config.mutations do
+		if mutation.id == crop.mutation then
+			mult = mutation.mult
+		end
+	end
+	return math.floor(seed.sellValue * mult)
+end
+
+-- Sells every crop at the stand through the economy ledger; returns the coins earned.
+function Rules.sell(config: any, economy: any, owner: any, data: any): number
+	local total = 0
+	for _, crop in data.crops do
+		total += Rules.value(config, crop)
+	end
+	if total == 0 then
+		return 0
+	end
+	local ok =
+		economy:apply(owner, data, { currency = config.coins, amount = total, reason = "Sell" })
+	if not ok then
+		return 0
+	end
+	data.crops = {}
+	return total
 end
 
 function Rules.defaults(config: any): { [string]: any }
