@@ -3,7 +3,14 @@
 -- shots at 30 fps, 15-30 s long. All text comes from the game's own spec or generic genre
 -- lines; it never names another game.
 
-export type Shot = { kind: string, from: number, frames: number, text: string, clip: string? }
+export type Shot = {
+	kind: string,
+	from: number,
+	frames: number,
+	text: string,
+	clip: string?,
+	beat: string?,
+}
 export type Trailer = {
 	fps: number,
 	width: number,

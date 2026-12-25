@@ -267,6 +267,41 @@ local CHECKS = {
 			end
 		end
 	end,
+	fighter = function(spec: any, errors: { string })
+		if not table.find(spec.currencies, spec.coins) then
+			table.insert(errors, `coins: unknown currency {spec.coins}`)
+		end
+		for _, list in { "techniques", "raids" } do
+			local seen = {}
+			for index, entry in spec[list] do
+				if seen[entry.id] then
+					table.insert(errors, `{list}[{index}].id: duplicate {entry.id}`)
+				end
+				seen[entry.id] = true
+			end
+		end
+		for index, technique in spec.techniques do
+			if not table.find(spec.stats, technique.stat) then
+				table.insert(errors, `techniques[{index}].stat: unknown stat {technique.stat}`)
+			end
+		end
+		if spec.ranks[1].total ~= 0 then
+			table.insert(errors, "ranks[1].total: the first rank must start at 0")
+		end
+		for index = 2, #spec.ranks do
+			if spec.ranks[index].total <= spec.ranks[index - 1].total then
+				table.insert(errors, `ranks[{index}].total: must be above the rank before`)
+			end
+		end
+		for index, product in spec.monetization.products do
+			if product.grant.action ~= "transform" then
+				table.insert(
+					errors,
+					`monetization.products[{index}].grant.action: must be transform`
+				)
+			end
+		end
+	end,
 	raise = function(spec: any, errors: { string })
 		if not table.find(spec.currencies, spec.coins) then
 			table.insert(errors, `coins: unknown currency {spec.coins}`)

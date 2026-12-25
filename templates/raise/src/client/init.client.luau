@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Raise.Config)
+local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Raise.Rules)
 local remotes = ReplicatedStorage:WaitForChild("RaiseRemotes")
 local player = Players.LocalPlayer
@@ -131,4 +132,5 @@ task.spawn(function()
 		render()
 	end
 end)
+OnboardingHint.mount(gui, player, 0.72) -- first-minute hints, clear of bars and buttons
 gui.Parent = player:WaitForChild("PlayerGui")

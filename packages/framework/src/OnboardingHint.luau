@@ -15,12 +15,13 @@ function OnboardingHint.text(hint: string?, goal: string?): string?
 	return nil
 end
 
-function OnboardingHint.mount(gui: ScreenGui, player: Player): TextLabel
+-- `y` is the banner's top edge as a fraction of the screen (default 0.16, under the HUD).
+function OnboardingHint.mount(gui: ScreenGui, player: Player, y: number?): TextLabel
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	local label = Instance.new("TextLabel")
 	label.Name = "OnboardingHint"
 	label.AnchorPoint = Vector2.new(0.5, 0)
-	label.Position, label.Size = UDim2.fromScale(0.5, 0.16), UDim2.fromScale(0.6, 0.07)
+	label.Position, label.Size = UDim2.fromScale(0.5, y or 0.16), UDim2.fromScale(0.6, 0.07)
 	label.BackgroundTransparency, label.TextScaled = 0.3, true
 	local size = Instance.new("UITextSizeConstraint")
 	size.MinTextSize, size.Parent = 14, label
