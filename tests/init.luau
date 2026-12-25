@@ -82,6 +82,7 @@ local SPECS = {
 	ArtManifest = require("./ArtManifest.spec"),
 	ArtImport = require("./ArtImport.spec"),
 	Palette = require("./Palette.spec"),
+	Accessibility = require("./Accessibility.spec"),
 	Models = require("./Models.spec"),
 	MapKit = require("./MapKit.spec"),
 	Leaderboards = require("./Leaderboards.spec"),
