@@ -16,6 +16,7 @@ local Distinct = require("./distinct")
 local Generate = require("./generate")
 local Ideas = require("./ideas")
 local Spec = require("./spec")
+local Standout = require("./standout")
 local Starter = require("./starter")
 
 local command, err = Cli.parse(process.args)
@@ -27,6 +28,18 @@ assert(command, err)
 if command.name == "ideas" then
 	print(table.concat(Ideas.main(command.spec, command.report, Ideas.FOLDER), "\n"))
 	process.exit(0)
+end
+
+if command.name == "standout" then
+	local path = `games/{command.spec}/spec.yaml`
+	if not fs.isFile(path) then
+		print(`no game {path}`)
+		process.exit(1)
+	end
+	local text, why =
+		Standout.draft(serde.decode("yaml", fs.readFile(path)), (Retro.loadAll())[command.spec])
+	print(text or why)
+	process.exit(if text then 0 else 1)
 end
 
 if command.name == "distinct" then
