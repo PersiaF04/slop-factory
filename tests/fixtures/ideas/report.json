@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-24",
+  "games": [
+    { "slug": "moonpetal-patch", "verdict": "kill" },
+    { "slug": "tame-a-glimmer", "verdict": "keep" },
+    { "slug": "moss-mill", "verdict": "watch" }
+  ]
+}

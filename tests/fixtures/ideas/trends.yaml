@@ -1,0 +1,11 @@
+# Sample research notes for `factory ideas`: rising formats (0..1) and unique-mechanic hooks.
+formats:
+  - { template: grow, rising: 0.6 }
+  - { template: tame, rising: 0.5 }
+  - { template: obby, rising: 0.55 }
+  - { template: tycoon, rising: 0.3 }
+hooks:
+  - { template: grow, mechanic: Seeds only sprout under a moving moonbeam you steer across the plots }
+  - { template: tame, mechanic: Wild creatures copy your emotes and tame when you mirror theirs back }
+  - { template: simulator, mechanic: A hook for a format the notes do not rank is never drafted }
+  - { template: tycoon, mechanic: Machines run only while a neighbour's lights are on }

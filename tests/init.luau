@@ -31,6 +31,7 @@ local SPECS = {
 	FactorySchema = require("./FactorySchema.spec"),
 	FactorySpec = require("./FactorySpec.spec"),
 	FactoryGolden = require("./FactoryGolden.spec"),
+	IdeasRank = require("./IdeasRank.spec"),
 	Obby = require("./Obby.spec"),
 	Collector = require("./Collector.spec"),
 	Tycoon = require("./Tycoon.spec"),
