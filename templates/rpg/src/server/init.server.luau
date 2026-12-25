@@ -209,10 +209,12 @@ function sync(player: Player, data: any)
 	end
 end
 
--- The world from the spec (#735): grass, the town square with its spawn and quest board, NPCs.
+-- The world from the spec (#735): the town and its quest board, NPCs, a clearing per zone,
+-- dungeon gates and arenas, then the sky and light for the spec's theme.
 local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
 World.build(Config, MapKit, rbx, workspace)
+World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 
 -- Enemies: one part each in a ring round their zone's origin; respawn after a kill.
 local folder = Instance.new("Folder")
@@ -285,6 +287,8 @@ local function kill(player: Player, data: any, body: BasePart)
 	local xp = Party.split(Config, entry.enemy.xp, math.max(1, #sharers))
 	local chain, boost = Combat.combo(combat[player], os.clock())
 	player:SetAttribute("Combo", chain)
+	-- When the chain lapses, so the HUD can drop the combo without another kill.
+	player:SetAttribute("ComboUntil", workspace:GetServerTimeNow() + Combat.COMBO.window)
 	analytics.onboarding(player, "FirstCollect")
 	onboarding.rewarded(player)
 	onboarding.did(player, "Kill")

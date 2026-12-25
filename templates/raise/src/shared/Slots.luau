@@ -36,7 +36,9 @@ return {
 	bars = text(stack(slot(0.3, 0.06, 0.02, 0.3, 0, 0), 0, 0.065, 3), 12, 1),
 	-- The core loop: one care item per button along the bottom (name, cost, effect).
 	items = text(stack(tap(0.32, 0.175, 0.17, 0.99), 0.33, 0, 3), 13, 3),
-	-- Shown once evolved, under the bars and clear of the panel.
+	-- First-minute hints (OnboardingHint) under the bars, clear of the release and the panel.
+	hint = text(slot(0.44, 0.17, 0.02, 0.49, 0, 0), 19, 3),
+	-- Shown once evolved, under the hint and clear of the panel.
 	release = text(tap(0.44, 0.145, 0.24, 0.81), 19, 2),
 	panel = panel,
 }

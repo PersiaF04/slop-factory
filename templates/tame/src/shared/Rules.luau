@@ -238,7 +238,17 @@ Rules.migrations = {
 	end,
 }
 
-Rules.TEXT = { release = "Release", stop = "Stop!" }
+Rules.TEXT = {
+	release = "Release",
+	stop = "Stop!",
+	roster = "Roster",
+	zones = "Travel",
+	shop = "Shop",
+	people = "Trade",
+}
+-- The HUD's bottom row, left to right: each button opens its panel and closes the others,
+-- except Stop in the middle, which shows while the taming meter runs.
+Rules.MENU = { "roster", "zones", "stop", "shop", "people" }
 
 -- Tame results as player text (string table) and their game feel. The miss is the comedy
 -- block's funny fail: the creature zooms off.

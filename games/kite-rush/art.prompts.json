@@ -1,0 +1,156 @@
+{
+  "game": "kite-rush",
+  "pieces": [
+    {
+      "anchor": "HatchStation",
+      "prompt": "A stone pedestal holding the Breeze Egg, a big speckled egg with a faint glow, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        6,
+        9,
+        6
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:gale_moth",
+      "prompt": "A small rare companion creature called Gale Moth that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:leaf_glider",
+      "prompt": "A small common companion creature called Leaf Glider that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:puff_sprite",
+      "prompt": "A small common companion creature called Puff Sprite that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:thunder_ray",
+      "prompt": "A small legendary companion creature called Thunder Ray that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Plaza",
+      "prompt": "A floating starting island for Kite Rush: a flat paved plaza on a rocky underside with tufts of grass and a few small props at its rim, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        60,
+        30,
+        60
+      ],
+      "tool": "scene"
+    },
+    {
+      "anchor": "Shop",
+      "prompt": "A small market stall with a wooden counter, two posts and a striped awning, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        12,
+        9,
+        6
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Spawn",
+      "prompt": "A round spawn pad at the heart of the Kite Rush plaza, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        8,
+        1,
+        8
+      ],
+      "tool": "procedural"
+    },
+    {
+      "anchor": "TrainPad",
+      "prompt": "A glowing square training pad where players build up Breeze, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        12,
+        1,
+        12
+      ],
+      "tool": "procedural"
+    },
+    {
+      "anchor": "Zone:1",
+      "prompt": "A floating island named Meadow, the lowest of 3 areas in Kite Rush: a wide flat walkable top with scenery around its edge, gentle and welcoming, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        80,
+        30,
+        80
+      ],
+      "tool": "scene"
+    },
+    {
+      "anchor": "Zone:2",
+      "prompt": "A floating island named Windy Cliffs, the next of 3 areas in Kite Rush: a wide flat walkable top with scenery around its edge, wilder than the last, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        80,
+        30,
+        80
+      ],
+      "tool": "scene"
+    },
+    {
+      "anchor": "Zone:3",
+      "prompt": "A floating island named Storm Peak, the highest of 3 areas in Kite Rush: a wide flat walkable top with scenery around its edge, wilder than the last, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        80,
+        30,
+        80
+      ],
+      "tool": "scene"
+    },
+    {
+      "anchor": "ZoneGate:1",
+      "prompt": "An archway gate into Meadow: two tall pillars and a crossbeam wide enough to walk through, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        16,
+        14
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "ZoneGate:2",
+      "prompt": "An archway gate into Windy Cliffs: two tall pillars and a crossbeam wide enough to walk through, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        16,
+        14
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "ZoneGate:3",
+      "prompt": "An archway gate into Storm Peak: two tall pillars and a crossbeam wide enough to walk through, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        16,
+        14
+      ],
+      "tool": "mesh"
+    }
+  ],
+  "template": "simulator"
+}
