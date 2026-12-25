@@ -104,12 +104,13 @@ Accessibility.serve(saves, function(name)
 end)
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
-local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
+-- `schema` declares each argument (Remote.schema): a type string or a Validate check.
+local function remote(name: string, schema: { any }, handler: (Player, any, ...any) -> ())
 	local event = Instance.new("RemoteEvent")
 	event.Name = name
 	event.Parent = remotes
 	event.OnServerEvent:Connect(Remote.guard({
-		checks = checks,
+		checks = Remote.schema(schema),
 		limiter = RateLimit.new(5, 1 / Config.train.cooldown),
 		handler = function(player, ...)
 			local data = saves.get(player)
@@ -253,7 +254,7 @@ local petIds = {}
 for _, pet in Config.collection.collectibles do
 	table.insert(petIds, pet.id)
 end
-remote("BuyPet", { Validate.oneOf(petIds) }, function(player, data, choice)
+remote("BuyPet", { `enum({table.concat(petIds, "|")})` }, function(player, data, choice)
 	buy(player, data, true, choice)
 end)
 
@@ -295,7 +296,7 @@ local function syncTrade(trade: any, open: boolean)
 	end
 end
 
-remote("TradeAsk", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+remote("TradeAsk", { "integer(1,9007199254740992)" }, function(player, _, userId)
 	local other = Players:GetPlayerByUserId(userId)
 	local trade = other
 		and saves.get(other)
@@ -332,7 +333,7 @@ remote("TradeCancel", {}, function(player)
 	end
 end)
 
-remote("Equip", { Validate.string(16), Validate.boolean() }, function(player, data, uid, equipped)
+remote("Equip", { "string(0,16)", "boolean" }, function(player, data, uid, equipped)
 	if not trades.escrowed(player, uid) then -- an offered pet stays as offered
 		inventory:setEquipped(data, uid, equipped)
 	end
@@ -353,11 +354,11 @@ for index, zone in Config.zones do
 end
 world.Parent = workspace
 
-remote("UnlockZone", { Validate.oneOf(zoneIds) }, function(player, data, zoneId)
+remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
 	Rules.unlockZone(Config, economy, player, data, zoneId)
 end)
 
-remote("EnterZone", { Validate.oneOf(zoneIds) }, function(player, data, zoneId)
+remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
 	local character = player.Character
 	if Rules.isUnlocked(Config, data, zoneId) and character then
 		zoneOf[player] = zoneId

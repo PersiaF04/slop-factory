@@ -199,6 +199,8 @@ end)
 remote("Expand", {}, function(player, data)
 	if Rules.expand(Config, economy, player, data) then
 		moments.mark("milestone", tostring(data.extraSlots), player) -- the garden grew
+	elseif Rules.addCompost(Config, economy, player, data) then -- a full plot composts instead
+		moments.mark("milestone", `compost {data.compost}`, player)
 	end
 end)
 

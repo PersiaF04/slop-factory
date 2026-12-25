@@ -88,6 +88,8 @@ return {
 	daily = { rewards = { 20, 40, 60, 100, 150, 250, 500 } },
 	-- Crop index: harvest a seed plain and with every mutation to sell it for 50% more.
 	index = { setBonus = 0.5 },
+	-- Once the plot is fully expanded, each compost level (cost x level) adds 10% to every sale.
+	compost = { cost = 500, bonus = 0.1 },
 	monetization = {
 		products = { { id = 31, name = "Restock Now", grant = { action = "restock" } } },
 		passes = {

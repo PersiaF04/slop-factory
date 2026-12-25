@@ -1,6 +1,6 @@
 -- The grow economy model (#295): the restock caps how many beds a seed keeps busy, a found
--- index set raises the crop's worth, and Moonpetal Patch's week shows the gap its lift must
--- still close: nothing left to buy once the plot is full.
+-- index set raises the crop's worth, and Moonpetal Patch keeps the curve for a week: its seed
+-- ladder fills the plot with no dead zone and compost keeps a buy in reach after that.
 local fs = require("@lune/fs")
 local Engine = require("../tools/sim/engine")
 local Model = require("../tools/sim/models/grow")
@@ -41,11 +41,39 @@ return function(t)
 		end
 	end)
 
-	t.test("moonpetal-patch's seed ladder fills the plot with no dead zone", function()
-		t.expect(Sim.RULES.pendingLift["moonpetal-patch"], "listed in pendingLift")
-		local _, breaks = Sim.spec(TEXT, 7)
-		-- Sunpea and Lanternfig bridge the price gaps; what is left is the missing prestige.
-		local text = table.concat(breaks, "; ")
-		t.expect(#breaks == 1 and string.find(text, "forever for nothing left", 1, true), text)
+	t.test("moonpetal-patch keeps the curve: the seed ladder, then compost", function()
+		local report, breaks = Sim.spec(TEXT, 7)
+		t.expect(#breaks == 0, table.concat(breaks, "; "))
+		local composts = 0
+		for _, unlock in report.unlocks do
+			composts += if string.find(unlock.goal, "^compost") then 1 else 0
+		end
+		t.expect(composts > 50, `compost keeps a buy in reach on a full plot ({composts})`)
+	end)
+
+	t.test("compost needs a full plot, costs more each level and lifts every sale", function()
+		local Economy = require("../packages/framework/src/Economy")
+		local Rules = require("../templates/grow/src/shared/Rules")
+		local economy, data = Economy.new(spec.currencies), Rules.defaults(spec)
+		data.currencies.Coins = 1500
+		t.expect(
+			Rules.compostCost(spec, data) == nil and not Rules.addCompost(spec, economy, "p", data)
+		)
+		data.extraSlots = spec.expansion.slots * spec.expansion.max
+		local plain = Rules.value(spec, { seed = "glowbean" }, data)
+		t.expect(
+			Rules.addCompost(spec, economy, "p", data) and Rules.compostCost(spec, data) == 1000
+		)
+		t.expect(data.compost == 1 and data.currencies.Coins == 1000)
+		t.expect(
+			not Rules.addCompost(
+				spec,
+				economy,
+				"p",
+				{ currencies = { Coins = 0 }, compost = 1, extraSlots = 12 }
+			),
+			"broke"
+		)
+		t.expect(Rules.value(spec, { seed = "glowbean" }, data) == math.floor(plain * 1.1))
 	end)
 end
