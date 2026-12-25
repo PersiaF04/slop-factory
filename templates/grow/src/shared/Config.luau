@@ -88,6 +88,16 @@ return {
 	},
 	-- Daily login streak: escalating coins for each day in a row (day 8 starts the list again).
 	daily = { rewards = { 20, 40, 60, 100, 150, 250, 500 } },
+	-- Framework LiveOps (#335) pays that streak on a ClaimStreak tap; a missed day pauses it.
+	liveops = {
+		streak = {
+			currency = "Coins",
+			rewards = { 20, 40, 60, 100, 150, 250, 500 },
+			resetHour = 0,
+			pause = true,
+		},
+		events = {},
+	},
 	-- Crop index: harvest a seed plain and with every mutation to sell it for 50% more.
 	index = { setBonus = 0.5 },
 	-- Once the plot is fully expanded, each compost level (cost x level) adds 10% to every sale.

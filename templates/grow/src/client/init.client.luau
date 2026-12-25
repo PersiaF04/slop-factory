@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Grow.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Goals = require(ReplicatedStorage.Grow.Goals)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
+local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Grow.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -24,6 +25,9 @@ local style = Style.forAudience(Config.style, Config.audience) -- fonts and outl
 remotes:WaitForChild("SetAccessibility")
 remotes:WaitForChild("AccessibilitySync")
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
+-- Daily coin streak and live events: StreakSync in, ClaimStreak out (#335).
+remotes:WaitForChild("StreakSync")
+StreakPanel.mount(remotes, nil, { gui = gui })
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
@@ -85,13 +89,6 @@ local expand = button({
 	Position = UDim2.fromScale(0.81, 0.2),
 }, function()
 	remotes.Expand:FireServer()
-end)
--- Daily streak: claim today's coins, or preview tomorrow's day and reward.
-local dailyButton = button({
-	Size = UDim2.fromScale(0.17, 0.07),
-	Position = UDim2.fromScale(0.02, 0.12),
-}, function()
-	remotes.ClaimDaily:FireServer()
 end)
 -- Crop index: one line per seed, missing variants as silhouettes, opened from a button.
 local indexPanel = Instance.new("ScrollingFrame")
@@ -237,11 +234,6 @@ local function render()
 	end
 	local host = Players:GetPlayerByUserId(Rules.nextHost(hosts(), player.UserId, visiting) or 0)
 	visitButton.Text = if host then Goals.TEXT.visit:format(host.DisplayName) else Goals.TEXT.alone
-	local streak = view.daily
-	dailyButton.Text = (if streak.ready then Goals.TEXT.daily else Goals.TEXT.tomorrow):format(
-		streak.day,
-		streak.reward
-	)
 	local pityLine = Goals.pity(Config, view)
 	pityLabel.Visible = pityLine ~= nil
 	if pityLine then

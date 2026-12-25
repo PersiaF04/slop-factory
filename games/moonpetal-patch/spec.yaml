@@ -47,6 +47,8 @@ mutations:
   - { id: Giant, chance: 0.05, mult: 3 }
 # Daily login streak: escalating coins for each day in a row (day 8 starts the list again).
 daily: { rewards: [20, 40, 60, 100, 150, 250, 500] }
+# Framework LiveOps pays the streak on the panel's claim; a missed day pauses it, never restarts.
+liveops: { streak: { rewards: [20, 40, 60, 100, 150, 250, 500], pause: true } }
 # Crop index: harvest a seed plain and with every mutation to sell it for 50% more.
 index: { setBonus: 0.5 }
 # Once the plot is fully expanded, each compost level (cost x level) adds 10% to every sale.
