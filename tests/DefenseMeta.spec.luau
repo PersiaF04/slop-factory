@@ -7,6 +7,7 @@ local LiveEvents = require("../packages/framework/src/LiveEvents")
 local Meta = require("../templates/defense/src/shared/Meta")
 local Odds = require("../packages/framework/src/Odds")
 local RandomPolicy = require("../packages/framework/src/RandomPolicy")
+local RewardFx = require("../packages/framework/src/RewardFx")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 
 local collection = Collectibles.new(Config.collection)
@@ -159,6 +160,22 @@ return function(t)
 		data.units.pebble_flinger, data.currencies.Coins = Config.levels.max, 0
 		t.expect(not Meta.ascend(Config, economy, "p", data, "pebble_flinger"), "no Coins")
 		t.expect(Meta.migrations[3]({}).ascended ~= nil)
+	end)
+
+	t.test("a Rare or Mythic summon is toasted to the server, a Common isn't", function()
+		local fired = {}
+		local remote = {
+			FireAllClients = function(_, pull)
+				table.insert(fired, pull)
+			end,
+		}
+		local rarities = Config.collection.rarities
+		t.expect(
+			not RewardFx.toast(remote, rarities, { player = "A", item = "x", rarity = "Common" })
+		)
+		t.expect(RewardFx.toast(remote, rarities, { player = "A", item = "x", rarity = "Rare" }))
+		t.expect(RewardFx.toast(remote, rarities, { player = "A", item = "x", rarity = "Mythic" }))
+		t.expect(#fired == 2 and fired[2].rarity == "Mythic")
 	end)
 
 	t.test("a daily streak pays rising Coins once a day", function()
