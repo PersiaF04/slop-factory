@@ -136,6 +136,14 @@ function Meta.summonReward(config: any, match: any): number
 	return 0
 end
 
+-- The daily login streak (framework DailyStreak), paid in the match reward currency; specs
+-- without `returns` get Meta.DAILY.
+Meta.DAILY = { 50, 75, 100, 150, 200, 250, 500 }
+function Meta.daily(config: any): any
+	local returns = config.returns
+	return { currency = config.rewards.currency, rewards = returns and returns.daily or Meta.DAILY }
+end
+
 -- Remote check for SetLoadout: a list of at most `max` id strings.
 function Meta.idList(max: number): (value: any) -> boolean
 	return function(value)
