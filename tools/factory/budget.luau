@@ -11,6 +11,32 @@ local Budget = {}
 Budget.PATH = "factory.yaml"
 Budget.DEFAULTS = { per_game_cap = 50, monthly_cap = 150 }
 Budget.STREAK = 3
+Budget.MAX_LIVE = 5
+
+-- factory.yaml's `cadence.max_live_in_iteration`, default MAX_LIVE.
+function Budget.maxLive(path: string?): number
+	local file = path or Budget.PATH
+	local cadence = fs.isFile(file) and (serde.decode("yaml", fs.readFile(file)) or {}).cadence
+	return tonumber(cadence and cadence.max_live_in_iteration) or Budget.MAX_LIVE
+end
+
+-- Published games (a `publish.universeId`) still under iteration: no retro record yet, or one
+-- whose verdict is iterate. Sorted by slug.
+function Budget.inIteration(games: { [string]: any }, retros: { any }): { string }
+	local verdicts = {}
+	for _, record in retros do
+		verdicts[record.slug] = record.verdict
+	end
+	local out = {}
+	for slug, spec in games do
+		local live = type(spec.publish) == "table" and spec.publish.universeId ~= nil
+		if live and (verdicts[slug] == nil or verdicts[slug] == "iterate") then
+			table.insert(out, slug)
+		end
+	end
+	table.sort(out)
+	return out
+end
 
 -- The caps in factory.yaml's `ads` block, each falling back to its default.
 function Budget.caps(path: string?): { per_game_cap: number, monthly_cap: number }
