@@ -4,6 +4,7 @@ local Config = require("../templates/simulator/src/shared/Config")
 local Economy = require("../packages/framework/src/Economy")
 local Inventory = require("../packages/framework/src/Inventory")
 local Multipliers = require("../packages/framework/src/Multipliers")
+local Odds = require("../packages/framework/src/Odds")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local RewardFx = require("../packages/framework/src/RewardFx")
 local roblox = require("@lune/roblox")
@@ -89,6 +90,26 @@ return function(t)
 			Rules.hatch(Config, economy, inventory, "p", data, roll) == nil
 				and data.currencies.Breeze == 700
 		)
+	end)
+
+	t.test("egg pity: a run of commonest hatches ends in a rarer pet for sure", function()
+		local data = Rules.defaults(Config)
+		t.expect(Rules.pityLeft(data) == Rules.PITY_AFTER, "an old save starts the meter fresh")
+		for _ = 1, Rules.PITY_AFTER - 1 do
+			Rules.afterRoll(Config, data, "Common")
+		end
+		t.expect(Rules.pityLeft(data) == 1, "the next egg is the pity roll")
+		local pool = Collectibles.new(Rules.pityPool(Config))
+		t.expect(pool.byId.puff_sprite == nil and pool.byId.gale_moth ~= nil, "no Common in it")
+		for _, r in { 0, 0.5, 0.999 } do
+			local pet = Odds.roll(pool, 1, function()
+				return r
+			end)
+			t.expect(pet.rarity ~= "Common", `pity roll {r} gave {pet.id}`)
+		end
+		Rules.afterRoll(Config, data, "Legendary")
+		t.expect(Rules.pityLeft(data) == Rules.PITY_AFTER, "a rarer pet resets the meter")
+		t.expect(string.format(Rules.PITY_TEXT, "Rare", 3) == "Rare or rarer for sure in 3")
 	end)
 
 	t.test("game feel: an unaffordable egg fumbles at most every few seconds", function()
