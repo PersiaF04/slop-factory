@@ -144,6 +144,13 @@ task.spawn(function()
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
 			player:SetAttribute("Luck", luck(player))
+			local saved = saves.get(player)
+			if saved then -- for the goal rail (display only)
+				player:SetAttribute("Rebirths", saved.rebirths)
+				for _, zone in Config.zones do
+					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
+				end
+			end
 			player:SetAttribute("EggRestricted", eggIsPaid and policy.restricted(player))
 			onboarding.tick(player)
 			onboarding.publish(player)

@@ -198,4 +198,23 @@ return function(t)
 		t.expect(Rules.nearest(v(0, 0, 0), others, 30) == "near")
 		t.expect(Rules.nearest(v(0, 0, 0), { others[1] }, 30) == nil, "nobody in range")
 	end)
+
+	t.test("goal rail always has a next egg, zone and rebirth, then the index", function()
+		local seen = { balance = 250, rebirths = 0, unlocked = {}, pets = {}, hatched = 0 }
+		local queue = Rules.goals(Config, seen)
+		t.expect(queue[1].id == "egg:0" and queue[1].progress == 0.5, queue[1].id)
+		t.expect(queue[2].text == "Unlock Windy Cliffs" and queue[2].progress == 250 / 5000)
+		t.expect(queue[3].text == "Rebirth at 100.0K Breeze: x1.5 for good", queue[3].text)
+		t.expect(queue[4].text == "Find every pet: 0/4" and #queue == 4)
+		seen.unlocked = { cliffs = true }
+		seen.pets, seen.hatched, seen.rebirths, seen.balance = { puff_sprite = true }, 1, 2, 0
+		queue = Rules.goals(Config, seen)
+		t.expect(queue[1].id == "egg:1", "each egg is a fresh goal, so each one celebrates")
+		t.expect(queue[2].text == "Unlock Storm Peak" and queue[3].id == "rebirth:2")
+		t.expect(string.find(queue[3].text, "x2.5", 1, true) and queue[4].progress == 0.25)
+		seen.full, seen.unlocked.peak = true, true
+		seen.pets = { puff_sprite = true, leaf_glider = true, gale_moth = true, thunder_ray = true }
+		queue = Rules.goals(Config, seen)
+		t.expect(#queue == 1 and queue[1].id == "rebirth:2", "a rebirth goal is never missing")
+	end)
 end

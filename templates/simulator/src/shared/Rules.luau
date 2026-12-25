@@ -214,6 +214,62 @@ function Rules.tradeView(config: any, trade: any, player: any, other: any, other
 	return { mine = trade.offers[player], theirs = theirs, confirmed = confirmed }
 end
 
+-- HUD goal strings (translated through the string table, never literals in the client).
+Rules.GOAL_TEXT = {
+	egg = "Hatch a %s",
+	zone = "Unlock %s",
+	rebirth = "Rebirth at %s %s: x%s for good",
+	index = "Find every pet: %d/%d",
+}
+
+-- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:
+-- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
+-- hatched (pets held), full }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
+function Rules.goals(config: any, seen: any): { any }
+	local text, balance = Rules.GOAL_TEXT, seen.balance
+	local function toward(cost: number): number
+		return if cost <= 0 then 1 else math.min(1, balance / cost)
+	end
+	local queue = {}
+	if not seen.full then
+		local egg = config.egg
+		table.insert(queue, {
+			id = `egg:{seen.hatched}`,
+			text = string.format(text.egg, egg.name),
+			progress = toward(egg.cost),
+		})
+	end
+	for _, zone in config.zones do
+		if zone.cost > 0 and not seen.unlocked[zone.id] then
+			local goal = {
+				id = `zone:{zone.id}`,
+				text = string.format(text.zone, zone.name),
+				progress = toward(zone.cost),
+			}
+			table.insert(queue, goal)
+			break
+		end
+	end
+	local rebirth = config.rebirth
+	local cost = math.floor(rebirth.baseCost * rebirth.growth ^ seen.rebirths)
+	local multiplier = tostring(1 + rebirth.bonusPerRebirth * (seen.rebirths + 1))
+	local currency = rebirth.currency
+	local label = string.format(text.rebirth, Rules.abbreviate(cost), currency, multiplier)
+	table.insert(queue, { id = `rebirth:{seen.rebirths}`, text = label, progress = toward(cost) })
+	local found, total = 0, #config.collection.collectibles
+	for _, pet in config.collection.collectibles do
+		found += if seen.pets[pet.id] then 1 else 0
+	end
+	if found < total then
+		table.insert(queue, {
+			id = "index",
+			text = string.format(text.index, found, total),
+			progress = found / total,
+		})
+	end
+	return queue
+end
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
