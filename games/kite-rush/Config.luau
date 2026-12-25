@@ -49,7 +49,7 @@ return {
 		streak = {
 			currency = "Breeze",
 			resetHour = 0,
-			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+			rewards = { 500, 500, 1000, 1000, 1500, 1500, 2500 },
 		},
 	},
 	monetization = {

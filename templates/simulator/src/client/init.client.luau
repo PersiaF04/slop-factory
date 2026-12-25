@@ -20,7 +20,9 @@ local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
+local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
 local Style = require(ReplicatedStorage.Framework.Style)
+local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local Topbar = require(ReplicatedStorage.Framework.Topbar)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
@@ -106,6 +108,7 @@ end)
 button(">", UDim2.fromScale(0.9, 0.97), UDim2.fromScale(0.12, 0.1), function()
 	goToZone(1)
 end)
+local session = Rules.session() -- this session's confirmed gains, for the summary panel
 -- Momentum: the server's Train combo over the button; every 5th level pops, the cap is a wow.
 local comboLabel = make("TextLabel", {
 	Size = UDim2.fromScale(0.24, 0.05),
@@ -136,6 +139,7 @@ task.spawn(function()
 		local last = value.Value
 		value.Changed:Connect(function(now)
 			if value.Name == Config.train.currency and now > last then
+				session.earned += now - last
 				Feedback.play(
 					gui,
 					"Train",
@@ -153,6 +157,7 @@ local rebirths = player:GetAttribute("Rebirths")
 player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 	local now = player:GetAttribute("Rebirths")
 	if rebirths ~= nil and now > rebirths then
+		session.rebirths += 1
 		Feedback.play(gui, "Rebirth", "wow", { target = bar, settings = settings })
 	end
 	rebirths = now
@@ -288,6 +293,7 @@ end)
 remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	-- The first sync is the saved inventory, not new pets.
 	local fresh: { any } = if seenSync then Rules.hatchFeel(Config, items, synced or {}) else {}
+	session.hatched += #fresh
 	for _, hatched in fresh do
 		Feedback.play(gui, "HatchEgg", hatched.kind, { target = egg, settings = settings })
 		reveal((synced or {})[hatched.uid])
@@ -351,6 +357,33 @@ task.spawn(function()
 		task.wait(0.1)
 	end
 end)
+-- Session summary (#295 part 20): what this session earned and the gap to the next zone or
+-- rebirth, one tap away whenever the player pauses; tap again to close.
+local sessionPanel = make("TextLabel", {
+	Size = UDim2.fromScale(0.4, 0.2),
+	Position = UDim2.fromScale(0.5, 0.45),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	TextScaled = true,
+	Visible = false,
+	ZIndex = 5,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, sessionPanel)
+button(Rules.SESSION.button, UDim2.fromScale(0.74, 0.97), UDim2.fromScale(0.16, 0.09), function()
+	local stats = player:FindFirstChild("leaderstats")
+	local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
+	local seen = { balance = if balance then balance.Value else 0, unlocked = {} }
+	seen.rebirths = player:GetAttribute("Rebirths") or 0
+	for _, zone in Config.zones do
+		seen.unlocked[zone.id] = player:GetAttribute(`Zone_{zone.id}`) == true
+	end
+	local lines = SessionHooks.summary(
+		Rules.sessionGains(Config, session),
+		Rules.sessionMilestone(Config, seen)
+	)
+	sessionPanel.Text = table.concat(lines, "\n")
+	sessionPanel.Visible = not sessionPanel.Visible
+end)
+
 -- DEV-only tuning overlay (#587): Studio or the DEV place; read-only, so nothing reaches the server.
 local rate = DevOverlay.rate()
 DevOverlay.mount(
@@ -506,7 +539,7 @@ task.spawn(function()
 	end
 end)
 
--- Join toasts for the return hooks (server-granted): offline earnings and the daily streak.
+-- Join toast for the return hooks (server-granted): offline earnings.
 local toast = make("TextLabel", {
 	Size = UDim2.fromScale(0.5, 0.1),
 	Position = UDim2.fromScale(0.5, 0.3),
@@ -516,18 +549,10 @@ local toast = make("TextLabel", {
 }, gui)
 make("UITextSizeConstraint", { MinTextSize = 14 }, toast)
 local toasts = {}
-remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, streak: number?)
-	local text = Rules.HOOK_TEXT
+remotes.Hooks.OnClientEvent:Connect(function(_kind: string, amount: number)
 	table.insert(
 		toasts,
-		if kind == "daily"
-			then string.format(
-				text.daily,
-				streak or 1,
-				Rules.abbreviate(amount),
-				Config.egg.currency
-			)
-			else string.format(text.away, Rules.abbreviate(amount), Config.train.currency)
+		string.format(Rules.HOOK_TEXT.away, Rules.abbreviate(amount), Config.train.currency)
 	)
 	toast.Text, toast.Visible = table.concat(toasts, "\n"), true
 	task.delay(6, function()
@@ -540,7 +565,9 @@ end)
 -- (Cues dots); opening one clears its count. TopbarPlus (vendored, MPL-2.0) draws the icons,
 -- gamepad-selectable. Pets owned at join count as seen.
 local cueState, cues, known = Cues.new(), {}, {}
-local lastDaily = ""
+-- Daily streak and live events: StreakSync in, ClaimStreak out (#335); the Daily icon opens it.
+remotes:WaitForChild("StreakSync")
+local streakPanel = StreakPanel.mount(remotes, nil, { gui = gui })
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
 local topbar = Topbar.mount(
 	TopbarPlus,
@@ -556,10 +583,7 @@ local topbar = Topbar.mount(
 			id = "menu:daily",
 			label = Rules.MENU_TEXT.daily,
 			open = function()
-				toast.Text, toast.Visible = lastDaily, lastDaily ~= ""
-				task.delay(6, function()
-					toast.Text, toast.Visible = table.concat(toasts, "\n"), #toasts > 0
-				end)
+				streakPanel.root.Visible = true
 			end,
 		},
 	},
@@ -587,12 +611,10 @@ topButton.Activated:Connect(function()
 	Topbar.opened(cueState, cues, "menu:index")
 	topbar.sync()
 end)
-remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, streak: number?)
-	if kind == "daily" then
-		local currency = Config.egg.currency
-		lastDaily =
-			string.format(Rules.HOOK_TEXT.daily, streak or 1, Rules.abbreviate(amount), currency)
-		table.insert(cues, Cues.dot(`daily:{streak or 1}`, "menu:daily"))
+-- A claim waiting on the panel dots the Daily icon until opened.
+remotes.StreakSync.OnClientEvent:Connect(function(view)
+	if view.ready then
+		table.insert(cues, Cues.dot(`daily:{view.day}`, "menu:daily"))
 		topbar.sync()
 	end
 end)
