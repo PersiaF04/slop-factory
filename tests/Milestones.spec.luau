@@ -2,6 +2,9 @@ local Milestones = require("../packages/framework/src/Milestones")
 local Badges = require("../packages/framework/src/Badges")
 local Leaderboards = require("../packages/framework/src/Leaderboards")
 local Moments = require("../packages/framework/src/Moments")
+local SaveSchema = require("../packages/framework/src/SaveSchema")
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 
 local function rig(config)
 	local awarded, submitted = {}, {}
@@ -152,4 +155,42 @@ return function(t)
 		t.expect(#granted == 1, "the save still holds the badge")
 		t.expect(stored["7"] == 99, "the write throttle restarts after forget")
 	end)
+
+	-- Templates whose save defaults hold earned badges (#324 part 2; #327 carries the rest).
+	for _, template in { "grow", "obby", "simulator", "tame", "tycoon" } do
+		local function schema()
+			local config = require(`../templates/{template}/src/shared/Config`)
+			local rules = require(`../templates/{template}/src/shared/Rules`)
+			local defaults = rules.defaults(config)
+			defaults.badges = {}
+			return SaveSchema.new({
+				version = config.saveVersion,
+				defaults = defaults,
+				migrations = rules.migrations,
+			})
+		end
+
+		t.test(`{template} save defaults start with no badges`, function()
+			local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+			t.expect(
+				string.find(server, "defaults.badges = {}", 1, true) ~= nil,
+				`{template} save defaults lack badges`
+			)
+		end)
+
+		t.test(`{template}: every old save gains badges and keeps earned ones`, function()
+			local save = schema()
+			for v = 1, save.version do
+				local path = `tests/fixtures/saves/{template}/v{v}.json`
+				local data = save:load(serde.decode("json", fs.readFile(path)))
+				t.expect(data and type(data.badges) == "table", `{path} lost badges`)
+				t.expect(next(data.badges) == nil, `{path} starts with badges earned`)
+			end
+			local fixture = `tests/fixtures/saves/{template}/v{save.version}.json`
+			local earned = serde.decode("json", fs.readFile(fixture))
+			earned.badges = { firstSteal = true }
+			local data = save:load(earned)
+			t.expect(data and data.badges.firstSteal == true, "a reload re-awards nothing")
+		end)
+	end
 end
