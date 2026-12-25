@@ -76,6 +76,7 @@ local SPECS = {
 	Badges = require("./Badges.spec"),
 	ArtManifest = require("./ArtManifest.spec"),
 	ArtImport = require("./ArtImport.spec"),
+	IdeasRank = require("./IdeasRank.spec"),
 }
 
 local passed, failed = 0, 0
