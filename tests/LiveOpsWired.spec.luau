@@ -4,8 +4,11 @@
 -- stack (#336) build their options with Rules.liveops and pass an empty stack.
 local fs = require("@lune/fs")
 
-local TEMPLATES = { "simulator", "tycoon", "grow", "collector", "obby", "raise" }
-local NO_STACK = { obby = "Rules.liveops(Config.liveops, Config.returns)" }
+local TEMPLATES = { "simulator", "tycoon", "grow", "collector", "obby", "raise", "tame" }
+local NO_STACK = {
+	obby = "Rules.liveops(Config.liveops, Config.returns)",
+	tame = "Hooks.liveops(Config.liveops)",
+}
 local PENDING = { simulator = true, tycoon = true, grow = true }
 
 return function(t)
@@ -25,8 +28,9 @@ return function(t)
 			t.expect(client:find("StreakPanel.mount(", 1, true) ~= nil, "client mounts the panel")
 			local config = require(`../templates/{template}/src/shared/Config`)
 			if NO_STACK[template] then
-				local rules = require(`../templates/{template}/src/shared/Rules`)
-				config = { liveops = rules.liveops(config.liveops, config.returns) }
+				local module = string.match(NO_STACK[template], "^(%a+)%.")
+				local shared = require(`../templates/{template}/src/shared/{module}`)
+				config = { liveops = shared.liveops(config.liveops, config.returns) }
 			end
 			t.expect(config.liveops and config.liveops.streak ~= nil, "Config.liveops.streak")
 		end)

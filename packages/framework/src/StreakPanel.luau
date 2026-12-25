@@ -8,6 +8,8 @@
 -- the open action binds Enum.KeyCode.ButtonL1 through device/Actions.
 
 local Actions = require("./device/Actions")
+local Cleanup = require("./Cleanup")
+local Style = require("./Style")
 
 local StreakPanel = {}
 
@@ -21,7 +23,8 @@ StreakPanel.STRINGS = {
 }
 export type Strings = typeof(StreakPanel.STRINGS)
 
-export type Host = { gui: any, cas: Actions.Service?, minText: number? }
+-- `style` names the Style preset whose unit sizes the panel (default classic).
+export type Host = { gui: any, cas: Actions.Service?, minText: number?, style: string? }
 
 -- Every Roblox global the panel needs, swappable in specs.
 StreakPanel.ui = {
@@ -30,6 +33,9 @@ StreakPanel.ui = {
 	end,
 	vec = function(x: number, y: number)
 		return (Vector2 :: any).new(x, y)
+	end,
+	offset = function(px: number)
+		return (UDim :: any).new(0, px)
 	end,
 	key = function(name: string)
 		return (Enum :: any).KeyCode[name]
@@ -80,7 +86,8 @@ end
 -- labels and the event label.
 function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 	local ui, make, gui = strings or StreakPanel.STRINGS, StreakPanel.ui.make, host.gui
-	local base = host.minText or 14
+	local preset = Style.get(host.style)
+	local base = host.minText or Style.text(preset, "small")
 	-- A scaled text node with the phone text floor, and a 44 pt minimum when it is tapped.
 	local function node(className: string, name: string, size: any, parent: any): any
 		local made = make(className, { Name = name, Size = size, TextScaled = true }, parent)
@@ -98,7 +105,8 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 		Size = StreakPanel.ui.scale(0.4, 0.6),
 		Visible = false,
 	}, gui)
-	make("UIListLayout", {}, panel)
+	make("UICorner", { CornerRadius = StreakPanel.ui.offset(Style.corner(preset)) }, panel)
+	make("UIListLayout", { Padding = StreakPanel.ui.offset(Style.space(preset, 1)) }, panel)
 	local function label(name: string): any
 		return node("TextLabel", name, StreakPanel.ui.scale(1, 0.1), panel)
 	end
@@ -112,8 +120,11 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 	local function toggle()
 		panel.Visible = not panel.Visible
 	end
-	open.Activated:Connect(toggle)
-	claim.Activated:Connect(function()
+	local bag = Cleanup.new()
+	bag:add(open)
+	bag:add(panel)
+	bag:connect(open.Activated, toggle)
+	bag:connect(claim.Activated, function()
 		remotes.ClaimStreak:FireServer()
 	end)
 	if host.cas then
@@ -126,8 +137,11 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 				toggle()
 			end
 		end)
+		bag:add(function()
+			Actions.unbind(host.cas, "DailyStreak")
+		end)
 	end
-	remotes.StreakSync.OnClientEvent:Connect(function(view)
+	bag:connect(remotes.StreakSync.OnClientEvent, function(view)
 		local lines = StreakPanel.lines(view, ui)
 		for k, text in lines.days do
 			days[k] = days[k] or label(`Day{k}`)
@@ -139,7 +153,17 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 		end
 		synced = true
 	end)
-	return { root = panel, open = open, claim = claim, days = days, event = event }
+	-- unmount() destroys the panel's Instances and drops every connection in one call.
+	return {
+		root = panel,
+		open = open,
+		claim = claim,
+		days = days,
+		event = event,
+		unmount = function()
+			bag:clean()
+		end,
+	}
 end
 
 return StreakPanel
