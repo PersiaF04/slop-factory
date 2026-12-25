@@ -579,11 +579,11 @@ for _, stat in Rules.STATS do
 	cueFrames[stat] = stats[stat]
 end
 task.spawn(function()
-	local cueState, marks, seen = Cues.new(), {}, ""
+	local cueState, marks, lastProgress = Cues.new(), {}, ""
 	while true do
 		local now = `{player:GetAttribute("Xp")}:{player:GetAttribute("Points")}`
-		Cues.step(cueState, 0.5, now ~= seen)
-		seen = now
+		Cues.step(cueState, 0.5, now ~= lastProgress)
+		lastProgress = now
 		for _, mark in marks do
 			mark:Destroy()
 		end
