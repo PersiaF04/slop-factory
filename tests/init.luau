@@ -180,6 +180,9 @@ local SPECS = {
 	UiGate = require("./UiGate.spec"),
 	LeaderboardPanel = require("./LeaderboardPanel.spec"),
 	TrailerRenderSeries = require("./TrailerRenderSeries.spec"),
+	Hotbar = require("./Hotbar.spec"),
+	RngOffline = require("./RngOffline.spec"),
+	SimGrow = require("./SimGrow.spec"),
 }
 
 local passed, failed = 0, 0
