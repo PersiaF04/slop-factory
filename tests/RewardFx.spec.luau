@@ -1,0 +1,70 @@
+local RewardFx = require("../packages/framework/src/RewardFx")
+
+local RARITIES = {
+	{ name = "Common", weight = 70 },
+	{ name = "Rare", weight = 25 },
+	{ name = "Legendary", weight = 5 },
+}
+
+return function(t)
+	t.test("rank follows the spec's rarity order", function()
+		t.expect(RewardFx.rank(RARITIES, "Common") == 1)
+		t.expect(RewardFx.rank(RARITIES, "Legendary") == 3)
+		t.expect(RewardFx.rank(RARITIES, "MadeUp") == nil, "unknown rarity has no rank")
+	end)
+
+	t.test("only rarer-than-common pulls are toast-worthy", function()
+		t.expect(not RewardFx.isToastWorthy(RARITIES, "Common"))
+		t.expect(RewardFx.isToastWorthy(RARITIES, "Rare"))
+		t.expect(RewardFx.isToastWorthy(RARITIES, "Legendary"))
+		t.expect(not RewardFx.isToastWorthy(RARITIES, "MadeUp"), "unknown rarity never toasts")
+	end)
+
+	t.test("reveals slow down as rarity climbs", function()
+		t.expect(RewardFx.revealSeconds(RARITIES, "Common") == 0)
+		t.expect(RewardFx.revealSeconds(RARITIES, "Rare") == 0.6)
+		t.expect(RewardFx.revealSeconds(RARITIES, "Legendary") == 1.2)
+		t.expect(RewardFx.revealSeconds(RARITIES, "MadeUp") == 0)
+	end)
+
+	t.test("colours step up the rarity ladder", function()
+		t.expect(RewardFx.rarityColour(RARITIES, "Common") == RewardFx.RANK_COLOURS[1])
+		t.expect(RewardFx.rarityColour(RARITIES, "Legendary") == RewardFx.RANK_COLOURS[3])
+		local many = { { name = "a" }, { name = "b" }, { name = "c" }, { name = "d" }, { name = "e" } }
+		t.expect(RewardFx.rarityColour(many, "e") == RewardFx.RANK_COLOURS[4], "clamped at the top")
+	end)
+
+	t.test("pop text signs gains and spends", function()
+		t.expect(RewardFx.popText(25, "Cash") == "+25 Cash")
+		t.expect(RewardFx.popText(-10, "Cash") == "-10 Cash")
+	end)
+
+	t.test("the counter eases and lands exactly, never jumping", function()
+		t.expect(RewardFx.counterValue(0, 100, 0) == 0)
+		t.expect(RewardFx.counterValue(0, 100, 1) == 100)
+		local mid = RewardFx.counterValue(0, 100, 0.5)
+		t.expect(mid > 50, "eased past halfway")
+		t.expect(RewardFx.counterValue(100, 0, 1) == 0, "counts down too")
+	end)
+
+	t.test("at most MAX_VISIBLE rewards show at once", function()
+		local queue = { "a", "b", "c", "d", "e" }
+		t.expect(#RewardFx.take(queue) == 3)
+		t.expect(#RewardFx.take(queue, 2) == 2)
+		t.expect(#RewardFx.take({ "a" }) == 1)
+	end)
+
+	t.test("toasts fire for rare pulls only, to every client", function()
+		local fired = {}
+		local remote = {
+			FireAllClients = function(_, event)
+				table.insert(fired, event)
+			end,
+		}
+		local pull = { player = "Alex", item = "Toastronaut", rarity = "Common" }
+		t.expect(not RewardFx.toast(remote, RARITIES, pull) and #fired == 0)
+		t.expect(RewardFx.toast(remote, RARITIES, { player = "Alex", item = "Toastronaut", rarity = "Legendary" }))
+		t.expect(#fired == 1 and fired[1].item == "Toastronaut")
+		t.expect(RewardFx.toastText("Alex", "Toastronaut", "Legendary") == "Alex pulled Legendary Toastronaut!")
+	end)
+end
