@@ -6,6 +6,8 @@ return {
 	name = "Mossgate Defence",
 	uniqueMechanic = "Hold the mossgate by placing summoned defenders on a shared path and upgrading them between waves",
 	saveVersion = 1,
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	currencies = { "Coins", "Gems" },
 	match = { cash = 250, lives = 20, players = 4, waves = 10 },
 	-- Wave n has count + (n - 1) * countGrowth enemies; health and speed grow per wave.
