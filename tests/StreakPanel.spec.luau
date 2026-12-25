@@ -6,11 +6,22 @@ local function signal()
 	return {
 		Connect = function(_, fn)
 			table.insert(handlers, fn)
+			return {
+				Disconnect = function()
+					local i = table.find(handlers, fn)
+					if i then
+						table.remove(handlers, i)
+					end
+				end,
+			}
 		end,
 		fire = function(...)
 			for _, fn in handlers do
 				fn(...)
 			end
+		end,
+		live = function()
+			return #handlers
 		end,
 	}
 end
@@ -32,6 +43,15 @@ StreakPanel.ui = {
 	make = function(className, props, parent)
 		local node: any = table.clone(props)
 		node.ClassName, node.Activated, node.children = className, signal(), {}
+		node.Destroy = function()
+			if parent then
+				for i, child in parent.children do
+					if child == node then
+						table.remove(parent.children, i)
+					end
+				end
+			end
+		end
 		if parent then
 			table.insert(parent.children, node)
 		end
@@ -77,12 +97,15 @@ return function(t)
 			},
 			StreakSync = { OnClientEvent = signal() },
 		}
+		local unbound = {}
 		local cas = {
 			BindAction = function(_, name, fn, _, ...)
 				bound[name] = { fn = fn, inputs = { ... } }
 			end,
 			SetTitle = function() end,
-			UnbindAction = function() end,
+			UnbindAction = function(_, name)
+				unbound[name] = true
+			end,
 		}
 		local panel = StreakPanel.mount(remotes, nil, { gui = { children = {} }, cas = cas :: any })
 		for _, button in { panel.open, panel.claim } do
@@ -103,5 +126,21 @@ return function(t)
 		bound.DailyStreak.fn("DailyStreak", "End")
 		t.expect(not panel.root.Visible, "the action toggles once per press")
 		t.expect(bound.DailyStreak.inputs[1] == "F3" and bound.DailyStreak.inputs[2] == "ButtonL1")
+		t.expect(unbound.DailyStreak == nil, "the binding stays up while mounted")
+	end)
+
+	t.test("unmount drops every connection and remount is clean (#581)", function()
+		local gui = { children = {} }
+		local remotes = {
+			ClaimStreak = { FireServer = function() end },
+			StreakSync = { OnClientEvent = signal() },
+		}
+		local panel = StreakPanel.mount(remotes, nil, { gui = gui, cas = nil })
+		t.expect(remotes.StreakSync.OnClientEvent.live() == 1)
+		panel.unmount()
+		t.expect(remotes.StreakSync.OnClientEvent.live() == 0, "the sync connection drops")
+		t.expect(#gui.children == 0, "the panel's nodes are destroyed")
+		local again = StreakPanel.mount(remotes, nil, { gui = gui, cas = nil })
+		t.expect(again and remotes.StreakSync.OnClientEvent.live() == 1 and #gui.children > 0)
 	end)
 end
