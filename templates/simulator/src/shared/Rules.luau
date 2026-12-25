@@ -190,6 +190,15 @@ function Rules.stack(
 	}
 end
 
+-- Game feel: tapping an egg you can't afford yet makes it wobble and bonk you (the comedy
+-- block's funny fail). It costs nothing and plays at most once every FUMBLE_SECONDS per player,
+-- so mashing the egg doesn't spam. A full inventory is not funny: it is a goal (sell or rebirth).
+Rules.FUMBLE_SECONDS = 3
+function Rules.fumbles(reason: string?, last: number?, now: number): boolean
+	local broke = reason ~= nil and string.find(reason, "^not enough") ~= nil
+	return broke and (last == nil or now - last >= Rules.FUMBLE_SECONDS)
+end
+
 -- Short number for small screens: 999, 1.2K, 3.4M, 5.6B, 7.8T.
 function Rules.abbreviate(n: number): string
 	local units = {

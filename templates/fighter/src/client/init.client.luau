@@ -1,6 +1,6 @@
 -- Fighter client: phone-first HUD styled by the spec's `style` (Style presets). Rank, coins
--- and stats at the top, the raid boss's health bar, a train button per stat, four technique
--- slots (the strongest unlocked), Transform with its title card, dojo gear and store buttons. Every action is bound through device/Actions to a key, a gamepad button and a
+-- and stats at the top, the raid boss's health bar, a train button per stat, a technique
+-- Hotbar (the six strongest unlocked; a tap, key 1-6 or bumper strikes), Transform with its title card, dojo gear and store buttons. Every action is bound through device/Actions to a key, a gamepad button and a
 -- touch button. Display only: the server owns stats, timers, boss health and coins.
 local ContextActionService = game:GetService("ContextActionService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -16,6 +16,7 @@ local AccessibilityPanel = require(Framework.AccessibilityPanel)
 local AvatarFx = require(Framework.AvatarFx)
 local Device = require(Framework.device.Device)
 local Feedback = require(Framework.Feedback)
+local Hotbar = require(Framework.Hotbar)
 local LeaderboardPanel = require(Framework.LeaderboardPanel)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
@@ -114,8 +115,8 @@ bossFill.BackgroundColor3, bossFill.Size, bossFill.Parent =
 	Color3.fromHex(Config.theme.primary), UDim2.fromScale(1, 1), bossBack
 local bossText = label({ Parent = bossBack, BackgroundTransparency = 1, ZIndex = 2 })
 bossText.Size = UDim2.fromScale(1, 1) -- over the fill, so the name stays readable
--- Up to four stats (the spec's cap), so DPadRight is free for Ascend.
-local trainKeys = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four }
+-- Up to four stats (the spec's cap), so DPadRight is free for Ascend. Keys 1-6 are the Hotbar's.
+local trainKeys = { Enum.KeyCode.Q, Enum.KeyCode.E, Enum.KeyCode.R, Enum.KeyCode.F }
 local trainPads =
 	{ Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonB, Enum.KeyCode.DPadLeft }
 for i, stat in Config.stats do
@@ -123,8 +124,8 @@ for i, stat in Config.stats do
 		`Train{stat}`,
 		{
 			Text = stat,
-			Size = UDim2.fromScale(0.15, 0.08),
-			Position = UDim2.fromScale(0.02 + (i - 1) * 0.16, 0.88),
+			Size = UDim2.fromScale(0.14, 0.08),
+			Position = UDim2.fromScale(0.84, 0.5 + (i - 1) * 0.1),
 		},
 		trainKeys[i],
 		trainPads[i],
@@ -134,45 +135,35 @@ for i, stat in Config.stats do
 	)
 end
 
--- Four technique slots, refilled with the strongest unlocked techniques on every sync.
-local slots: { { button: any, id: string? } } = {}
-local slotKeys = { Enum.KeyCode.Q, Enum.KeyCode.E, Enum.KeyCode.R, Enum.KeyCode.F }
-local slotPads =
-	{ Enum.KeyCode.ButtonR1, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR2, Enum.KeyCode.ButtonL2 }
-for i = 1, 4 do
-	local slot = { button = nil :: any, id = nil :: string? }
-	slot.button = action(
-		`Technique{i}`,
-		{
-			Text = Config.techniques[1].name, -- replaced on the first sync
-			Visible = false,
-			Size = UDim2.fromScale(0.14, 0.08),
-			Position = UDim2.fromScale(0.84, 0.5 + (i - 1) * 0.1),
-		},
-		slotKeys[i],
-		slotPads[i],
-		function()
-			if slot.id then
-				remotes.Hit:FireServer(slot.id)
-				if not settings.reducedMotion then
-					StyleFx.impact(gui, style)
-				end
-				local damage = 0 -- the technique's base damage pops; the server applies multipliers
-				for _, technique in Config.techniques do
-					damage = if technique.id == slot.id then technique.damage else damage
-				end
-				local feel = {
-					target = slot.button,
-					amount = damage,
-					lowEnd = Device.read().lowEnd,
-					settings = settings,
-				}
-				Feedback.play(gui, "Hit", "reward", feel)
-			end
-		end
-	)
-	slots[i] = slot
+-- The technique Hotbar along the bottom (#586): the six strongest unlocked techniques keep
+-- their slots across syncs; a tap, key 1-6 or a bumper sends the Hit intent naming one, and
+-- the server checks it is unlocked and off cooldown.
+local techniques: { [string]: any } = {}
+for _, technique in Config.techniques do
+	techniques[technique.id] = technique
 end
+local bar = Hotbar.new(math.clamp(#Config.techniques, 1, Hotbar.SIZE))
+local hotbar: any
+hotbar = Hotbar.mount(bar, {
+	gui = gui,
+	cas = ContextActionService,
+	label = function(id)
+		return techniques[id].name
+	end,
+	onSelect = function(id)
+		remotes.Hit:FireServer(id)
+		if not settings.reducedMotion then
+			StyleFx.impact(gui, style)
+		end
+		local feel = { -- the base damage pops; the server applies multipliers
+			target = hotbar and hotbar.buttons[bar.selected :: number],
+			amount = techniques[id].damage,
+			lowEnd = Device.read().lowEnd,
+			settings = settings,
+		}
+		Feedback.play(gui, "Hit", "reward", feel)
+	end,
+})
 
 action(
 	"Transform",
@@ -326,11 +317,25 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 	table.sort(unlocked, function(a, b)
 		return a.damage > b.damage
 	end)
-	for i, slot in slots do
-		local technique = unlocked[i]
-		slot.id, slot.button.Visible = technique and technique.id, technique ~= nil
-		slot.button.Text = if technique then technique.name else slot.button.Text
+	local strongest, held = {}, {}
+	for i = 1, math.min(bar.size, #unlocked) do
+		strongest[unlocked[i].id] = true
 	end
+	Hotbar.prune(bar, strongest) -- a technique pushed out by a stronger one leaves its slot
+	for _, id in bar.slots do
+		held[id] = true
+	end
+	for i = 1, math.min(bar.size, #unlocked) do
+		local id = unlocked[i].id
+		for slot = 1, bar.size do
+			if held[id] then
+				break
+			elseif bar.slots[slot] == nil then
+				held[id] = Hotbar.assign(bar, slot, id)
+			end
+		end
+	end
+	hotbar.refresh()
 	local fresh = lastTransform ~= nil and view.transformedAt > lastTransform
 	lastTransform = view.transformedAt
 	if fresh then

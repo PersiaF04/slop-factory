@@ -1,0 +1,43 @@
+-- Flipbook stories (#588): every engagement kit module ships a story rendering
+-- the four demo states, and no template or game place carries one.
+local fs = require("@lune/fs")
+
+local UiKit = require("./device/UiKit")
+
+local DIR = "packages/framework/stories"
+local MODULES = UiKit.MODULES -- part 2 adds the StreakPanel/LeaderboardPanel/Cues panels
+local STATES = { "empty", "nearly done", "complete", "reduced motion" }
+
+return function(t)
+	t.test("every kit module has a story rendering the four states", function()
+		for _, name in MODULES do
+			local path = `{DIR}/{name}.story.luau`
+			local source = if fs.isFile(path) then fs.readFile(path) else ""
+			t.expect(#source > 0, `{name} has no story`)
+			t.expect(
+				string.find(source, "story = function", 1, true) ~= nil,
+				`{name} exports no story`
+			)
+			for _, state in STATES do
+				t.expect(
+					string.find(source, state, 1, true) ~= nil,
+					`{name} misses the "{state}" state`
+				)
+			end
+		end
+	end)
+
+	t.test("no template or game place carries a story", function()
+		for _, root in { "templates", "games" } do
+			for _, dir in fs.readDir(root) do
+				local project = `{root}/{dir}/default.project.json`
+				if fs.isFile(project) then
+					t.expect(
+						string.find(fs.readFile(project), "stories", 1, true) == nil,
+						`{dir} carries stories`
+					)
+				end
+			end
+		end
+	end)
+end

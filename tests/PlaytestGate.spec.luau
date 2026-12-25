@@ -52,7 +52,7 @@ return function(t)
 	end)
 
 	t.test(
-		"the simulator bot trains, upgrades, hatches and equips through the real rules",
+		"the simulator bot trains, upgrades, fumbles, hatches and equips through the real rules",
 		function()
 			local sim = template("simulator")
 			local f = FRAMEWORK
@@ -68,7 +68,9 @@ return function(t)
 			})
 			local events = player:step(0.2)
 			t.expect(events[1] == "reward" and player.data.currencies.Breeze == 1, "one tap")
+			t.expect(events[2] == "funny", "an egg tapped too early fumbles")
 			t.expect(math.abs(player:goals().next - 24 / 5) < 1e-9, "first upgrade in 4.8 s at 5/s")
+			t.expect(player:step(1)[2] == nil, "at most one fumble every few seconds")
 			player.data.currencies.Breeze = 524
 			events = player:step(0.4)
 			local uid = next(player.data.inventory)
