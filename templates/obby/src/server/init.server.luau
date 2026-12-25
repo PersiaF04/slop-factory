@@ -12,6 +12,7 @@ local Config = require(ReplicatedStorage.Obby.Config)
 local Kit = require(ReplicatedStorage.Obby.Kit)
 local MapKit = require(ReplicatedStorage.Framework.MapKit)
 local Rules = require(ReplicatedStorage.Obby.Rules)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
@@ -33,7 +34,11 @@ local saves = Saves.new({
 	storeName = Config.name,
 	schema = SaveSchema.new({
 		version = Config.saveVersion,
-		defaults = Rules.defaults(),
+		defaults = (function()
+			local defaults = Rules.defaults()
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
 		migrations = Rules.migrations,
 	}),
 })
@@ -272,6 +277,13 @@ local function skipped(player: Player, data: any)
 	unlockAt(player, data, data.stage)
 	spawnAt(player, data.stage)
 end
+
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
+Accessibility.serve(saves, function(name)
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, ReplicatedStorage
+	return event
+end)
 
 -- Spend-a-token intent: no arguments; the server checks the token and the stage.
 local useSkip = Instance.new("RemoteEvent")

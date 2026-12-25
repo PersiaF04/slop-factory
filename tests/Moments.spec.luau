@@ -1,5 +1,6 @@
 local Moments = require("../packages/framework/src/Moments")
 local fs = require("@lune/fs")
+local process = require("@lune/process")
 local serde = require("@lune/serde")
 
 local TEMPLATES = fs.readDir("templates")
@@ -88,5 +89,54 @@ return function(t)
 		t.expect(table.concat(Rng.moments(RngConfig, data, common), ",") == "milestone")
 		data.index.c = 2
 		t.expect(#Rng.moments(RngConfig, data, common) == 0, "a repeat is no milestone")
+	end)
+
+	t.test("the Studio capture switch records and prints the timeline between markers", function()
+		local changed, attrs = nil, {}
+		local target = {
+			GetAttribute = function(_, name)
+				return attrs[name]
+			end,
+			GetAttributeChangedSignal = function()
+				return {
+					Connect = function(_, fn)
+						changed = fn
+					end,
+				}
+			end,
+		}
+		local clock, lines = 0, {}
+		local recorder = Moments.new(function()
+			return clock
+		end)
+		Moments.capture(recorder, target, function(v)
+			return serde.encode("json", v)
+		end, function(line)
+			table.insert(lines, line)
+		end)
+		attrs.PromoCapture = true
+		changed()
+		clock = 2
+		recorder.mark("rare-pull", "storm_wisp")
+		attrs.PromoCapture = nil
+		changed()
+		t.expect(#lines == 3 and lines[1] == Moments.BEGIN and lines[3] == Moments.END)
+		local json = assert(Moments.fromLog(table.concat(lines, "\n")))
+		t.expect(serde.decode("json", json)[1].t == 2, json)
+	end)
+
+	t.test("the timeline CLI extracts the last capture from a Studio log", function()
+		local _, problem = Moments.fromLog("15:00:00.000  hello  -  Server - Script:1")
+		t.expect(problem and string.find(problem, Moments.BEGIN, 1, true), problem)
+		fs.writeDir("build")
+		local out = "build/test-timeline.json"
+		local result = process.spawn(
+			"lune",
+			{ "run", "tools/trailer/timeline", "tests/fixtures/capture/output.log", out }
+		)
+		t.expect(result.ok, result.stdout .. result.stderr)
+		local timeline = serde.decode("json", fs.readFile(out))
+		fs.removeFile(out)
+		t.expect(#timeline == 2 and Moments.first(timeline, "milestone") == 31.25)
 	end)
 end
