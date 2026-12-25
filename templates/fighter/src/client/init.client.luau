@@ -16,14 +16,17 @@ local AccessibilityPanel = require(Framework.AccessibilityPanel)
 local AvatarFx = require(Framework.AvatarFx)
 local Device = require(Framework.device.Device)
 local Feedback = require(Framework.Feedback)
+local Cues = require(Framework.Cues)
 local Hotbar = require(Framework.Hotbar)
 local LeaderboardPanel = require(Framework.LeaderboardPanel)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
+local Panels = require(Framework.Panels)
 local Rules = require(ReplicatedStorage.Fighter.Rules)
 local Style = require(Framework.Style)
 local StreakPanel = require(Framework.StreakPanel)
 local StyleFx = require(Framework.StyleFx)
+local Topbar = require(Framework.Topbar)
 local remotes = ReplicatedStorage:WaitForChild("FighterRemotes")
 local player = Players.LocalPlayer
 local style = Style.forAudience(Config.style, Config.audience)
@@ -33,28 +36,14 @@ local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "FighterUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 
--- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
--- which Feedback, StyleFx and AvatarFx honour (#342).
+-- Accessibility settings: syncs update `settings`, which Feedback, StyleFx and AvatarFx honour
+-- (#342). Its panel, the daily streak and the boards open from the top-bar menu below.
 remotes:WaitForChild("SetAccessibility")
 local settings = Accessibility.defaults()
 local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-AccessibilityPanel.mount(remotes, nil, { gui = gui })
--- Daily streak (Coins) and live events: StreakSync in, ClaimStreak out (#337).
-remotes:WaitForChild("StreakSync")
-StreakPanel.mount(remotes, nil, { gui = gui })
-
--- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
-local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
-if #boardDefs > 0 then
-	local boards = {}
-	for _, def in boardDefs do
-		table.insert(boards, { id = def.id, title = def.stat })
-	end
-	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
-end
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
@@ -469,21 +458,69 @@ task.spawn(function()
 	end
 end)
 
--- Power board: the top three and our own row with the gap to pass the next fighter, always on
--- screen under the store (no toggle, so it costs no input binding).
+-- Power board: the top three and our own row with the gap to pass the next fighter.
+local board = Instance.new("Frame")
+board.Name, board.BackgroundTransparency = "PowerBoard", 1
+board.Size, board.Position = UDim2.fromScale(0.3, 0.2), UDim2.fromScale(0.35, 0.3)
+Instance.new("UIListLayout").Parent = board
+board.Parent = gui
 local boardRows = {}
 for i = 1, 4 do
-	boardRows[i] = label({
-		Visible = false,
-		BackgroundTransparency = 0.4,
-		Size = UDim2.fromScale(0.2, 0.04),
-		Position = UDim2.fromScale(0.02, 0.46 + (i - 1) * 0.045),
-	})
+	boardRows[i] = label({ Parent = board, BackgroundTransparency = 0.4, Visible = false })
+	boardRows[i].Size = UDim2.fromScale(1, 0.25)
 end
 remotes:WaitForChild("BoardSync").OnClientEvent:Connect(function(rows: { string })
 	for i, row in boardRows do
 		row.Visible, row.Text = rows[i] ~= nil, rows[i] or ""
 	end
+end)
+
+-- Menus (#730): every panel starts closed and opens from its top-bar icon (TopbarPlus,
+-- vendored, MPL-2.0; gamepad-selectable), and opening one closes the rest. A waiting daily
+-- claim is a dot on the Daily icon, never a panel that opens by itself.
+local host = { gui = gui, cas = ContextActionService, menu = true }
+remotes:WaitForChild("StreakSync")
+local roots = {
+	board = board,
+	settings = AccessibilityPanel.mount(remotes, nil, host).root,
+	daily = StreakPanel.mount(remotes, nil, host).root,
+}
+local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
+if #boardDefs > 0 then
+	local boards = {}
+	for _, def in boardDefs do
+		table.insert(boards, { id = def.id, title = def.stat })
+	end
+	roots.ranks = LeaderboardPanel.mount(remotes, { boards = boards }, host).root
+end
+Panels.exclusive(roots, function(root, fn)
+	root:GetPropertyChangedSignal("Visible"):Connect(fn)
+end)
+local menus = {}
+for _, id in { "board", "daily", "settings", "ranks" } do
+	if roots[id] then
+		table.insert(menus, {
+			id = `menu:{id}`,
+			label = Rules.MENU_TEXT[id],
+			open = function()
+				Panels.toggle(roots, id)
+			end,
+		})
+	end
+end
+local cueState, cues = Cues.new(), {}
+local topbar = Topbar.mount(
+	require(ReplicatedStorage.Vendor.TopbarPlus),
+	menus,
+	cueState,
+	function()
+		return cues
+	end
+)
+remotes.StreakSync.OnClientEvent:Connect(function(view)
+	local today = workspace:GetServerTimeNow() // 86400
+	cues = if view.ready then { Cues.dot(`daily:{today}`, "menu:daily") } else {}
+	topbar.sync()
 end)
 
 OnboardingHint.mount(gui, player, 0.265) -- first-minute hints, under the boss bar
