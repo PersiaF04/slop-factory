@@ -70,19 +70,21 @@ local result = Instance.new("RemoteEvent")
 result.Name, result.Parent = "TameResult", remotes -- (outcome, creature id) to the tamer
 
 -- Exactly-once lure grants through the framework's receipt handling.
+-- Pure handlers from Rules; the server only shows the new lure count once one is granted.
+local actions = Rules.actions(Config)
+local lure = actions.lure
+actions.lure = function(player, data, product)
+	local granted = lure(player, data, product)
+	if granted and player then
+		player:SetAttribute("Lures", data.lures)
+	end
+	return granted
+end
 local passes = Monetization.start({
 	saves = saves,
 	economy = Economy.new({}),
 	catalogue = Catalogue.new(Config.monetization, {}),
-	actions = {
-		lure = function(player, data)
-			local granted = Rules.grantLure(data)
-			if player then
-				player:SetAttribute("Lures", data.lures)
-			end
-			return granted
-		end,
-	},
+	actions = actions,
 })
 
 local function perks(player: Player): { slots: number, bonus: number }

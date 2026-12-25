@@ -1,5 +1,7 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
+local Approve = require("../tools/factory/ideas/approve")
+local Cli = require("../tools/factory/cli")
 local Distinct = require("../tools/factory/distinct")
 local Ideas = require("../tools/factory/ideas")
 local Spec = require("../tools/factory/spec")
@@ -29,7 +31,7 @@ return function(t)
 			t.expect(serde.encode("yaml", draft) == serde.encode("yaml", again[index]))
 		end
 		local got = table.concat(slugs, " ")
-		t.expect(got == "tame:filume-nono grow:zeno-pitame tycoon:tapi-kasuro", got)
+		t.expect(got == "tame:dono-rolufi grow:nono-taze tycoon:dodolu-dono", got)
 	end)
 
 	t.test("every draft passes the spec schema and the distinctness gate", function()
@@ -54,8 +56,55 @@ return function(t)
 	t.test("main writes each draft with a review header", function()
 		local folder = "build/test-drafts"
 		local notes = Ideas.main(TRENDS_PATH, REPORT_PATH, folder)
-		local text = fs.readFile(`{folder}/filume-nono/spec.yaml`)
+		local text = fs.readFile(`{folder}/dono-rolufi/spec.yaml`)
 		fs.removeDir(folder)
 		t.expect(#notes == 3 and string.find(text, "^# Draft by factory ideas"), notes[1])
 	end)
+
+	-- The fixture drafts come from the fixture trends, as `factory ideas` writes them.
+
+	-- The approve tests use whatever the fixtures draft today, so new games or name rules
+	-- (which change the drafts) never strand them on a stale slug.
+	local drafted = Ideas.run(TRENDS, REPORT, games())
+	local first, second = drafted[1].slug, drafted[2].slug
+
+	t.test("approve re-checks a draft against today's games and names the gate", function()
+		local folder = "build/test-approve"
+		Ideas.main(TRENDS_PATH, REPORT_PATH, folder)
+		local text = fs.readFile(`{folder}/{first}/spec.yaml`)
+		fs.removeDir(folder)
+		local spec, errors = Approve.check(text, games())
+		t.expect(spec and spec.slug == first, table.concat(errors, "\n"))
+		local now = games()
+		now[first] = spec
+		t.expect(select(2, Approve.check(text, now))[1] == `slug: games/{first} already exists`)
+		now = { twin = spec }
+		t.expect(string.find(select(2, Approve.check(text, now))[1], "% like twin; make it"))
+		local copied = string.gsub(text, "\nname: [^\n]+", "\nname: Super Saiyan Farm", 1)
+		t.expect(string.find(select(2, Approve.check(copied, {}))[1], "(IP guard)", 1, true))
+		t.expect(Cli.parse({ "approve", "filume-nono" }).spec == "filume-nono")
+		t.expect(Cli.parse({ "approve" }) == nil and Cli.parse({ "approve", "A b" }) == nil)
+	end)
+
+	t.test(
+		"approve moves a passing draft into games and generates it; a refusal keeps it",
+		function()
+			local drafts, gamesDir = "build/test-approve-drafts", "build/test-approve-games"
+			Ideas.main(TRENDS_PATH, REPORT_PATH, drafts)
+			fs.writeDir(gamesDir)
+			local notes, ok = Approve.main(first, drafts, gamesDir)
+			local moved = fs.isFile(`{gamesDir}/{first}/Config.luau`)
+			local gone = not fs.isDir(`{drafts}/{first}`)
+			local header = string.find(fs.readFile(`{gamesDir}/{first}/spec.yaml`), "Draft by")
+			-- The second draft clashes with nothing, but a copy of the first under its name would.
+			fs.writeFile(`{drafts}/{second}/spec.yaml`, fs.readFile(`{gamesDir}/{first}/spec.yaml`))
+			local refused, again = Approve.main(second, drafts, gamesDir)
+			local kept = fs.isFile(`{drafts}/{second}/spec.yaml`)
+			fs.removeDir(drafts)
+			fs.removeDir(gamesDir)
+			t.expect(ok and moved and gone and not header, table.concat(notes, "\n"))
+			t.expect(not again and kept and string.find(refused[1], "stays a draft"), refused[2])
+			t.expect(not select(2, Approve.main("nope", drafts, gamesDir)))
+		end
+	)
 end

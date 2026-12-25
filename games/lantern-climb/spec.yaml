@@ -19,7 +19,7 @@ promo:
   moments:
     - { kind: milestone, text: the whole tower glows as a checkpoint relights }
     - { kind: finish, text: the top lantern lights up the night }
-saveVersion: 4
+saveVersion: 5
 theme: { primary: "#845ef7", accent: "#ffa94d" }
 stages: [steps, gap, beam, lava, steps, zigzag, spinner, gap, beam, lava, zigzag, spinner]
 # Trails unlock at checkpoints: the first early, the last at the finish.
@@ -28,8 +28,12 @@ trails:
   - { id: moth, name: Moth Dust Trail, stage: 6, color: "#ffe066" }
   - { id: aurora, name: Aurora Trail, stage: 9, color: "#63e6be" }
   - { id: lantern, name: Top Lantern Trail, stage: 13, color: "#ffd43b" }
-# Reasons to come back: free skip tokens for each login streak day (day 7 pays double).
-returns: { daily: [1, 1, 1, 1, 1, 1, 2] }
+# Reasons to come back: free skip tokens for each login streak day (day 7 pays double), a trail
+# only weekend laps earn, and a free skip after a night away.
+returns:
+  daily: [1, 1, 1, 1, 1, 1, 2]
+  weekend: { id: moonlit, name: Moonlit Weekend Trail, color: "#9775fa" }
+  overnightHours: 8
 monetization:
   # Placeholder ids until the products exist on Roblox.
   products:
@@ -37,3 +41,5 @@ monetization:
   passes:
     - { id: 12, name: Swift Shoes, perk: { walkSpeed: 24 } }
     - { id: 13, name: Spring Boots, perk: { jumpPower: 65 } }
+badges:
+  - { id: firstGlow, name: Lamplighter, description: Relight your first checkpoint, on: milestone }

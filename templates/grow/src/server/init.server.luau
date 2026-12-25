@@ -11,6 +11,7 @@ local Config = require(ReplicatedStorage.Grow.Config)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
@@ -19,12 +20,17 @@ local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Grow.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
+local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = Rules.defaults(Config),
+		migrations = Rules.migrations,
+	}),
 })
 local economy = Economy.new(Config.currencies, function(player, currency, balance)
 	local stats = player:FindFirstChild("leaderstats")
@@ -34,6 +40,9 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 	end
 end)
 local analytics = Analytics.new()
+-- The spec's social block: friends in the server speed growth, invites pay once per save.
+local social =
+	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 local coins = Config.currencies[1]
 -- First minute: one full grow loop, then aim to expand. The guarantee pays for a first seed.
 local onboarding = Onboarding.new({
@@ -77,8 +86,19 @@ remotes.Name, remotes.Parent = "GrowRemotes", ReplicatedStorage
 local sync = Instance.new("RemoteEvent")
 sync.Name, sync.Parent = "GardenSync", remotes
 
+-- The daily login streak pays coins; its claim takes no arguments and the day is server time.
+local daily = {
+	currency = Config.coins,
+	rewards = Config.daily.rewards,
+	resetHourUtc = (Config.daily :: any).resetHourUtc, -- optional in the spec
+	pause = true, -- a missed day pauses the path, never restarts it
+}
+
 local function push(player: Player, data: any)
-	sync:FireClient(player, Rules.view(Config, data, (perks(player)), os.time()))
+	local now = os.time()
+	local view = Rules.view(Config, data, (perks(player)), now)
+	view.daily = Rules.daily(Config, data, DailyStreak.next(daily, data, now))
+	sync:FireClient(player, view)
 end
 
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
@@ -116,7 +136,8 @@ remote("BuySeed", { Validate.oneOf(seedIds) }, function(player, data, id)
 end)
 remote("Plant", { bedCheck, Validate.oneOf(seedIds) }, function(player, data, bed, id)
 	local bonus, growth = perks(player)
-	if Rules.plant(Config, data, bed, id, os.time(), growth, bonus) then
+	local timer = growth / (1 + social.bonus(player)) -- friends nearby grow crops faster
+	if Rules.plant(Config, data, bed, id, os.time(), timer, bonus) then
 		onboarding.did(player, "Plant")
 	end
 end)
@@ -126,6 +147,9 @@ remote("Harvest", { bedCheck }, function(player, data, bed)
 		moments.mark("harvest")
 		onboarding.did(player, "Harvest")
 	end
+end)
+remote("ClaimDaily", {}, function(player, data)
+	DailyStreak.claim(daily, economy, player, data, os.time())
 end)
 remote("Expand", {}, function(player, data)
 	Rules.expand(Config, economy, player, data)
@@ -196,7 +220,8 @@ local function onPlayerAdded(player: Player)
 	end
 	analytics.joined(player)
 	local grown = next(data.seeds) ~= nil or next(data.beds) ~= nil or next(data.crops) ~= nil
-	onboarding.start(player, grown or data.extraSlots > 0 or economy:balance(data, coins) > 0)
+	local returning = grown or data.extraSlots > 0 or economy:balance(data, coins) > 0
+	onboarding.start(player, returning)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -204,6 +229,7 @@ local function onPlayerAdded(player: Player)
 		value.Name, value.Value, value.Parent = currency, economy:balance(data, currency), stats
 	end
 	stats.Parent = player
+	social.join(player, data, returning)
 	buildPlot(player, index)
 	push(player, data)
 end
@@ -220,5 +246,6 @@ Players.PlayerRemoving:Connect(function(player)
 		plotOf[player]:Destroy()
 		plotOf[player] = nil
 	end
+	social.leave(player)
 	saves.release(player)
 end)
