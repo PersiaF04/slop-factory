@@ -241,6 +241,18 @@ return function(t)
 		t.expect(Rules.away(Config, 5, 30) == nil and Rules.away(Config, 0, 3600) == nil)
 	end)
 
+	t.test("goal rail progress: the next goal's id and share, then the rebirth's", function()
+		local data = Rules.defaults(Config)
+		data.built = { dropper1 = true, conveyor = true }
+		local id, progress, long = Rules.progress(Config, data, 9000, 90)
+		t.expect(id == "dropper2" and progress == 0.9 and long == 0.01)
+		for _, button in Config.buttons do
+			data.built[button.id] = true
+		end
+		id, progress = Rules.progress(Config, data, 9000, 18000)
+		t.expect(id == "rebirth1" and progress == 1, "capped at full")
+	end)
+
 	t.test("HUD numbers abbreviate for small screens", function()
 		t.expect(Rules.abbreviate(999) == "999" and Rules.abbreviate(1250) == "1.2K")
 		t.expect(Rules.abbreviate(3_460_000) == "3.4M" and Rules.abbreviate(7.8e12) == "7.8T")

@@ -227,6 +227,23 @@ function Rules.abbreviate(n: number): string
 	return tostring(math.floor(n))
 end
 
+-- Goal rail progress (framework GoalRail): a stable id for the next goal (the cheapest button
+-- on show, else the rebirth) with its share of `balance`, and the next rebirth's share.
+function Rules.progress(config: any, data: any, rebirthCost: number, balance: number)
+	local best = nil
+	for _, button in config.buttons do
+		if Rules.available(config, data, button.id) and (not best or button.cost < best.cost) then
+			best = button
+		end
+	end
+	local rebirth = `rebirth{(data.rebirths or 0) + 1}`
+	local cost = if best then best.cost else rebirthCost
+	local function share(of: number): number
+		return if of <= 0 then 1 else math.min(1, balance / of)
+	end
+	return if best then best.id else rebirth, share(cost), share(rebirthCost)
+end
+
 -- How long `cost` is at `rate` cash a second from `balance`: "ready", "40s", "3m", or "?" with
 -- no income yet.
 function Rules.eta(cost: number, balance: number, rate: number): string
