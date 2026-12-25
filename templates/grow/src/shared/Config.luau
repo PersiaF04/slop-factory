@@ -27,12 +27,28 @@ return {
 			stock = 8,
 		},
 		{
+			id = "sunpea",
+			name = "Sunpea",
+			cost = 40,
+			growSeconds = 180,
+			sellValue = 70,
+			stock = 6,
+		},
+		{
 			id = "dewmelon",
 			name = "Dewmelon",
 			cost = 120,
 			growSeconds = 600,
 			sellValue = 200,
 			stock = 4,
+		},
+		{
+			id = "lanternfig",
+			name = "Lanternfig",
+			cost = 450,
+			growSeconds = 1500,
+			sellValue = 850,
+			stock = 2,
 		},
 		{
 			id = "starroot",
@@ -44,8 +60,8 @@ return {
 		},
 	},
 	restockSeconds = 300,
-	-- Each expansion adds `slots` beds and costs `cost` times its number (500, 1000, ...).
-	expansion = { cost = 500, slots = 3, max = 4 },
+	-- Each expansion adds `slots` beds and costs `cost` times its number (250, 500, ...).
+	expansion = { cost = 250, slots = 3, max = 4 },
 	-- A weather event runs for `lasts` seconds out of every `every`, cycling through `events`.
 	weather = {
 		every = 900,

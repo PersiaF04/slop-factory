@@ -6,11 +6,22 @@ local function signal()
 	return {
 		Connect = function(_, fn)
 			table.insert(handlers, fn)
+			return {
+				Disconnect = function()
+					local i = table.find(handlers, fn)
+					if i then
+						table.remove(handlers, i)
+					end
+				end,
+			}
 		end,
 		fire = function(...)
 			for _, fn in handlers do
 				fn(...)
 			end
+		end,
+		live = function()
+			return #handlers
 		end,
 	}
 end
@@ -23,6 +34,9 @@ StreakPanel.ui = {
 	vec = function(x, y)
 		return { x = x, y = y }
 	end,
+	offset = function(px)
+		return { offset = px }
+	end,
 	key = function(name)
 		return name
 	end,
@@ -32,6 +46,12 @@ StreakPanel.ui = {
 	make = function(className, props, parent)
 		local node: any = table.clone(props)
 		node.ClassName, node.Activated, node.children = className, signal(), {}
+		node.Destroy = function()
+			local i = parent and table.find(parent.children, node)
+			if i then
+				table.remove(parent.children, i)
+			end
+		end
 		if parent then
 			table.insert(parent.children, node)
 		end
@@ -77,12 +97,15 @@ return function(t)
 			},
 			StreakSync = { OnClientEvent = signal() },
 		}
+		local unbound = {}
 		local cas = {
 			BindAction = function(_, name, fn, _, ...)
 				bound[name] = { fn = fn, inputs = { ... } }
 			end,
 			SetTitle = function() end,
-			UnbindAction = function() end,
+			UnbindAction = function(_, name)
+				unbound[name] = true
+			end,
 		}
 		local panel = StreakPanel.mount(remotes, nil, { gui = { children = {} }, cas = cas :: any })
 		for _, button in { panel.open, panel.claim } do
@@ -92,6 +115,11 @@ return function(t)
 			)
 		end
 		t.expect(not panel.root.Visible)
+		-- Style tokens (#589): at the classic unit the 14 px text floor is unchanged.
+		local corner, list = panel.root.children[1], panel.root.children[2]
+		t.expect(corner.ClassName == "UICorner" and corner.CornerRadius.offset == 8)
+		t.expect(list.ClassName == "UIListLayout" and list.Padding.offset == 8)
+		t.expect(panel.claim.children[1].MinTextSize == 14)
 		remotes.StreakSync.OnClientEvent.fire(view(true, 1, { { id = "frost", endsAt = 1090 } }))
 		t.expect(panel.root.Visible and panel.claim.Text == "Claim 10" and #panel.days == 3)
 		t.expect(panel.event.Text == "frost ends in 1m")
@@ -103,5 +131,19 @@ return function(t)
 		bound.DailyStreak.fn("DailyStreak", "End")
 		t.expect(not panel.root.Visible, "the action toggles once per press")
 		t.expect(bound.DailyStreak.inputs[1] == "F3" and bound.DailyStreak.inputs[2] == "ButtonL1")
+		t.expect(unbound.DailyStreak == nil, "the binding stays up while mounted")
+	end)
+
+	t.test("unmount drops every connection and remount is clean (#581)", function()
+		local gui = { children = {} }
+		local remotes = {
+			ClaimStreak = { FireServer = function() end },
+			StreakSync = { OnClientEvent = signal() },
+		}
+		local sync = remotes.StreakSync.OnClientEvent
+		StreakPanel.mount(remotes, nil, { gui = gui, cas = nil }).unmount()
+		t.expect(sync.live() == 0 and #gui.children == 0, "sync drops with the nodes")
+		StreakPanel.mount(remotes, nil, { gui = gui, cas = nil })
+		t.expect(sync.live() == 1 and #gui.children > 0, "a remount is clean")
 	end)
 end

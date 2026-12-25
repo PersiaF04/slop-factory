@@ -16,7 +16,6 @@ local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
-local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Leaderboards = require(Framework.Leaderboards)
 local Milestones = require(Framework.Milestones)
@@ -26,6 +25,7 @@ local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Hooks = require(ReplicatedStorage.Tame.Hooks)
 local LiveEvents = require(Framework.LiveEvents)
+local LiveOps = require(Framework.LiveOps)
 local Rules = require(ReplicatedStorage.Tame.Rules)
 local Trade = require(ReplicatedStorage.Tame.Trade)
 local SaveSchema = require(Framework.SaveSchema)
@@ -131,6 +131,30 @@ local function remote(name: string, checks: { any }, handler: (Player, any, ...a
 	}))
 end
 
+-- Live ops: the daily lure streak (ClaimStreak in, StreakSync out) pays into data.lures and
+-- tells the claimer (DailyResult: lures paid, streak day); a running LiveConfig event fills
+-- the `event` source, and any event boost makes spawns surge like the Glimmer Surge.
+local dailyResult = Instance.new("RemoteEvent")
+dailyResult.Name, dailyResult.Parent = "DailyResult", remotes
+local multipliers: { [string]: { number } } = {}
+local live = LiveOps.start({
+	config = Hooks.liveops(Config.liveops),
+	saves = saves,
+	economy = {
+		apply = function(self, player: Player, data: any, grant: any): (boolean, string?)
+			local ok, reason = Hooks.WALLET.apply(self, player, data, grant)
+			player:SetAttribute("Lures", data.lures)
+			task.defer(function() -- once the claim has recorded the streak day
+				dailyResult:FireClient(player, grant.amount, data.daily.streak)
+			end)
+			return ok, reason
+		end,
+	},
+	multipliers = multipliers,
+	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	analytics = analytics,
+}, remotes)
+
 -- Wild creatures: one Part each, named by a server id, with the creature's id and zone.
 local rng = Random.new()
 local wildFolder = Instance.new("Folder")
@@ -142,6 +166,7 @@ local function spawnWild(zoneIndex: number)
 	local zone = Config.zones[zoneIndex]
 	local now = os.time()
 	local surging = #LiveEvents.active(Hooks.surgeEvents(now), now) > 0
+		or #(multipliers.event or {}) > 0
 	local collection = Collectibles.new(Hooks.surgeSpec(Rules.zoneSpec(Config, zone.id), surging))
 	local creature = Collectibles.roll(collection, function()
 		return rng:NextNumber()
@@ -225,16 +250,6 @@ remote("Follow", { Validate.string(12), Validate.boolean() }, function(player, d
 		end
 		sync(player, data)
 	end
-end)
-
--- Daily streak: lures once per UTC day; the result says how many (0 = already claimed).
-local daily = Instance.new("RemoteEvent")
-daily.Name, daily.Parent = "DailyResult", remotes
-remote("ClaimDaily", {}, function(player, data)
-	local before = data.lures
-	DailyStreak.claim(Hooks.DAILY, Hooks.WALLET, player, data, os.time())
-	player:SetAttribute("Lures", data.lures)
-	daily:FireClient(player, data.lures - before, data.daily and data.daily.streak or 0)
 end)
 
 -- Prestige: release a max-level creature for a permanent blessing and a lure.
@@ -391,6 +406,7 @@ local function onPlayerAdded(player: Player)
 		end
 		player:SetAttribute("Lures", data.lures)
 		sync(player, data)
+		live.push(player)
 	end
 end
 
