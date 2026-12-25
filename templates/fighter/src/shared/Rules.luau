@@ -104,10 +104,30 @@ function Rules.buyGear(
 	return ok, reason
 end
 
+-- The transformation still to earn by total: the one form, or the first tier not yet unlocked
+-- (nil while that tier waits on a raid milestone rather than stats).
+local function formGoal(config: any, data: any, total: number): any?
+	local form = config.transformation
+	if form.total then
+		return if total < form.total
+			then { name = form.name, have = total, need = form.total }
+			else nil
+	end
+	local unlocked = data.transform and data.transform.unlocked or {}
+	for _, tier in form.tiers or {} do
+		if not unlocked[tier.id] then
+			local need = tier.unlock and tier.unlock.total
+			return if need and total < need
+				then { name = tier.name, have = total, need = need }
+				else nil
+		end
+	end
+	return nil
+end
+
 -- The HUD's two goals (#295): `next` is the nearest unmet milestone (a technique by its stat,
 -- the next rank by total, or the next gear by coins), `long` the further of the next rank and
--- the transformation (the rank after when that is `next`; a tiered transformation with no
--- `total` is left to its tiers). Each is { name, have, need, stat? }; nil once all are met.
+-- the transformation (the rank after when that is `next`). Each is { name, have, need, stat? }; nil once all are met.
 function Rules.goals(config: any, data: any): { next: any?, long: any? }
 	local total = Rules.total(config, data)
 	local ranks = {}
@@ -142,10 +162,9 @@ function Rules.goals(config: any, data: any): { next: any?, long: any? }
 			nearest = goal
 		end
 	end
-	local form = config.transformation
-	local long = rank
-	if form.total and total < form.total and (not long or form.total > long.need) then
-		long = { name = form.name, have = total, need = form.total }
+	local long, form = rank, formGoal(config, data, total)
+	if form and (not long or form.need > long.need) then
+		long = form
 	end
 	if long == nearest then
 		long = ranks[2]
@@ -162,16 +181,11 @@ function Rules.defaults(config: any): { [string]: any }
 	for _, stat in config.stats do
 		stats[stat] = 0
 	end
-	return {
-		currencies = currencies,
-		stats = stats,
-		trainedAt = 0,
-		hitAt = 0,
-		transformedAt = 0,
-	}
+	return { currencies = currencies, stats = stats, trainedAt = 0, hitAt = 0, transformedAt = 0 }
 end
 
--- What the HUD shows: stats, total, rank, unlocked technique ids, gear owned and the two goals.
+-- What the HUD shows: stats, total, rank, unlocked technique ids, the last tier, gear owned
+-- and the two goals.
 function Rules.view(config: any, data: any): { [string]: any }
 	local total = Rules.total(config, data)
 	local rank = Rules.rank(config, total)
@@ -186,6 +200,7 @@ function Rules.view(config: any, data: any): { [string]: any }
 		rankName = rank.name,
 		techniques = techniques,
 		transformedAt = data.transformedAt or 0,
+		tier = data.transform and data.transform.tier, -- the tier started last
 		gear = data.gear or 0,
 		goals = Rules.goals(config, data),
 	}

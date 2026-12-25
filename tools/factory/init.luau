@@ -11,6 +11,7 @@ local Cli = require("./cli")
 local Generate = require("./generate")
 local Ideas = require("./ideas")
 local Spec = require("./spec")
+local Starter = require("./starter")
 
 local command, err = Cli.parse(process.args)
 if not command then
@@ -21,6 +22,16 @@ assert(command, err)
 if command.name == "ideas" then
 	print(table.concat(Ideas.main(command.spec, command.report, Ideas.FOLDER), "\n"))
 	process.exit(0)
+end
+
+if command.name == "init" then
+	if not fs.isFile(`tools/factory/schemas/{command.template}.schema.json`) then
+		print(`unknown template {command.template}\n{Cli.USAGE}`)
+		process.exit(2)
+	end
+	local path, problem = Starter.write(command.template, command.spec, "games")
+	print(path and `wrote {path}: replace every TODO, then run 'validate'` or problem)
+	process.exit(if path then 0 else 1)
 end
 
 if command.name == "market" then
@@ -40,6 +51,14 @@ end
 local spec, errors = Spec.parse(fs.readFile(command.spec), command.template)
 if not spec then
 	print(`{command.spec} is invalid:\n  {table.concat(errors, "\n  ")}`)
+	process.exit(1)
+end
+-- A starter spec's TODO names validate but must be replaced before a game is built from it.
+local todos = Starter.todos(serde.decode("yaml", fs.readFile(command.spec)))
+if #todos > 0 and (command.name == "validate" or command.name == "new") then
+	for _, path in todos do
+		print(`still a TODO: {path}`)
+	end
 	process.exit(1)
 end
 if command.name == "assets" then

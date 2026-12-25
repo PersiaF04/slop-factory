@@ -89,4 +89,6 @@
 <text x="570.0" y="152.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">runs rules</text>
 <path d="M880.0 80.0Q840.0 84.8 800.0 80.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
 <text x="840.0" y="66.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">gates</text>
+<path d="M1580.0 264.0L1580.0 296.0L200.0 296.0L200.0 264.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
+<text x="640.0" y="316.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">reads market traces</text>
 </svg>
