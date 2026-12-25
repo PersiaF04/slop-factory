@@ -419,6 +419,7 @@ function Rules.defaults(config: any): { [string]: any }
 		daily = { day = -2, streak = 0 },
 		lastSeen = 0,
 		upgrade = 0,
+		badges = {},
 	}
 end
 

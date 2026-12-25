@@ -1,5 +1,6 @@
 -- Simulator client: mobile-first UI. Scale-based layout, thumb-reachable buttons along the
 -- bottom, text that scales. Shows server state and sends intents only.
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -9,6 +10,7 @@ local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
+local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
@@ -334,22 +336,15 @@ player:GetAttributeChangedSignal("Luck"):Connect(refreshOdds)
 player:GetAttributeChangedSignal("EggRestricted"):Connect(refreshOdds)
 refreshOdds()
 
--- Global rebirth board (server-built rows), toggled from the top corner so it never covers play.
-local board = list(UDim2.fromScale(0.36, 0.12))
-board.Visible = false
-button("Top", UDim2.fromScale(0.9, 0.1), UDim2.fromScale(0.12, 0.07), function()
-	board.Visible = not board.Visible
-end)
-remotes.BoardSync.OnClientEvent:Connect(function(rows: { string })
-	for _, child in board:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
-		end
+-- Leaderboard panel (#324): one tab per configured board, served by the server's
+-- guarded LeaderboardRequest remote; opens by touch or the device action binding.
+if Config.leaderboards and #Config.leaderboards > 0 then
+	local boards = {}
+	for _, def in Config.leaderboards do
+		table.insert(boards, { id = def.id, title = def.stat })
 	end
-	for _, row in rows do
-		make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row }, board)
-	end
-end)
+	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
+end
 
 -- Gust Hour banner (timed event): live countdown on the server's clock.
 local banner = make("TextLabel", {

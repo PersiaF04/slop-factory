@@ -2,6 +2,9 @@ local Milestones = require("../packages/framework/src/Milestones")
 local Badges = require("../packages/framework/src/Badges")
 local Leaderboards = require("../packages/framework/src/Leaderboards")
 local Moments = require("../packages/framework/src/Moments")
+local SaveSchema = require("../packages/framework/src/SaveSchema")
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 
 local function rig(config)
 	local awarded, submitted = {}, {}
@@ -151,4 +154,41 @@ return function(t)
 		t.expect(#granted == 1, "the save still holds the badge")
 		t.expect(stored["7"] == 42, "the write throttle restarts after forget")
 	end)
+
+	-- Templates that wire Milestones and the leaderboard panel (#324 adds to WIRED;
+	-- #327 carries the rest).
+	local WIRED = { "simulator" }
+
+	for _, template in WIRED do
+		t.test(`{template} server starts Milestones and serves its boards`, function()
+			local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+			t.expect(
+				string.find(server, "Milestones.start(", 1, true) ~= nil,
+				`{template} server never calls Milestones.start`
+			)
+			t.expect(
+				string.find(server, "Leaderboards.serve(", 1, true) ~= nil,
+				`{template} server never serves its boards`
+			)
+		end)
+		t.test(`{template} client mounts the leaderboard panel`, function()
+			local client = fs.readFile(`templates/{template}/src/client/init.client.luau`)
+			t.expect(
+				string.find(client, "LeaderboardPanel.mount(", 1, true) ~= nil,
+				`{template} client never mounts LeaderboardPanel`
+			)
+		end)
+		t.test(`{template} save defaults hold badges and a v1 save migrates`, function()
+			local config = require(`../templates/{template}/src/shared/Config`)
+			local rules = require(`../templates/{template}/src/shared/Rules`)
+			local save = SaveSchema.new({
+				version = config.saveVersion,
+				defaults = rules.defaults(config),
+				migrations = rules.migrations,
+			})
+			local old = serde.decode("json", fs.readFile(`tests/fixtures/saves/{template}/v1.json`))
+			local data = save:load(old)
+			t.expect(type(data.badges) == "table", "v1 save lost the badges table")
+		end)
+	end
 end

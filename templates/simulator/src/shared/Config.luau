@@ -67,4 +67,18 @@ return {
 			{ id = 4, name = "Lucky Kite", perk = { luck = 1 } },
 		},
 	},
+	-- Spec badges award on marked moments (#324); badgeId is a publish-time placeholder.
+	badges = {
+		{
+			id = "firstHatch",
+			name = "Egg Cracker",
+			description = "Hatch your first kite",
+			badgeId = 5,
+			on = "hatch",
+		},
+	},
+	-- Board ids map to OrderedDataStores; `stat` names a leaderstat or save field.
+	leaderboards = {
+		{ id = "topRebirths", stat = "rebirths" },
+	},
 }
