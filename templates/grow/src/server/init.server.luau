@@ -8,6 +8,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Grow.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
@@ -29,7 +30,11 @@ local saves = Saves.new({
 	storeName = Config.name,
 	schema = SaveSchema.new({
 		version = Config.saveVersion,
-		defaults = Rules.defaults(Config),
+		defaults = (function()
+			local defaults = Rules.defaults(Config)
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
 		migrations = Rules.migrations,
 	}),
 })
@@ -83,6 +88,13 @@ end
 
 local remotes = Instance.new("Folder")
 remotes.Name, remotes.Parent = "GrowRemotes", ReplicatedStorage
+
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
+Accessibility.serve(saves, function(name)
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, remotes
+	return event
+end)
 -- Server -> client: the player's own garden, shop and the current weather.
 local sync = Instance.new("RemoteEvent")
 sync.Name, sync.Parent = "GardenSync", remotes

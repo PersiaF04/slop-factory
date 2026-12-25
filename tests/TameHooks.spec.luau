@@ -2,6 +2,7 @@ local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/tame/src/shared/Config")
 local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Hooks = require("../templates/tame/src/shared/Hooks")
+local LiveEvents = require("../packages/framework/src/LiveEvents")
 local Rules = require("../templates/tame/src/shared/Rules")
 
 local DAY, T0 = 86400, 1767225600 -- 2026-01-01 00:00 UTC
@@ -31,8 +32,8 @@ return function(t)
 
 	t.test("during the Surge rarer creatures spawn about 3x as often", function()
 		local spec = Rules.zoneSpec(Config, "ridge")
-		t.expect(Hooks.surgeSpec(spec, T0 + 900) == spec, "no change outside the Surge")
-		local surge = Collectibles.new(Hooks.surgeSpec(spec, T0))
+		t.expect(Hooks.surgeSpec(spec, false) == spec, "no change outside the Surge")
+		local surge = Collectibles.new(Hooks.surgeSpec(spec, true))
 		t.expect(surge.totalWeight == 70 + 25 * 3 + 5 * 3, `{surge.totalWeight}`)
 		t.expect(#Collectibles.new(spec).rarities == 3, "the base spec is untouched")
 	end)
@@ -47,5 +48,14 @@ return function(t)
 		t.expect(Hooks.offlineBond(Config, data, T0 + 600 + 3 * 86400) == 8 * 3600 / 2)
 		t.expect(Hooks.offlineBond(Config, data, T0) == 0, "a clock going back pays nothing")
 		t.expect(Rules.migrations[1]({ roster = {} }).lastSeen == 0)
+	end)
+
+	t.test("LiveEvents runs the Surge exactly when the banner says so", function()
+		for minute = 0, 24 * 60 do
+			local now = T0 + minute * 60 + 7
+			local running = #LiveEvents.active(Hooks.surgeEvents(now), now) > 0
+			t.expect(running == (Hooks.surge(now)), `minute {minute}`)
+		end
+		t.expect(#LiveEvents.validate(Hooks.surgeEvents(T0)) == 0, "valid events")
 	end)
 end
