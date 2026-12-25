@@ -57,4 +57,29 @@ function Market.heat(brief: any, genre: string): number?
 	return nil
 end
 
+-- The first of `phrases` that `text` contains, ignoring case, or nil.
+local function mentions(text: string, phrases: { string }): string?
+	local lower = string.lower(text)
+	for _, phrase in phrases do
+		if string.find(lower, string.lower(phrase), 1, true) then
+			return phrase
+		end
+	end
+	return nil
+end
+
+-- The rising mechanic a hook builds on, or nil.
+function Market.rising(brief: any, text: string): string?
+	return mentions(text, brief.rising_mechanics)
+end
+
+-- Words that show a uniqueMechanic says what it changes about a saturated loop.
+Market.TWIST = { " but ", " except ", " instead ", " unlike ", " only when ", " only while " }
+
+-- The saturated loop a hook is built on, unless it explains its twist; nil when it is fine.
+function Market.saturated(brief: any, text: string): string?
+	local loop = mentions(text, brief.saturated_loops)
+	return if loop and not mentions(` {text} `, Market.TWIST) then loop else nil
+end
+
 return Market
