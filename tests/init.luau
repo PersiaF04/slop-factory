@@ -70,6 +70,7 @@ local SPECS = {
 	GrowGoals = require("./GrowGoals.spec"),
 	GrowTrade = require("./GrowTrade.spec"),
 	Odds = require("./Odds.spec"),
+	Panels = require("./Panels.spec"),
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
 	Tame = require("./Tame.spec"),
