@@ -110,4 +110,20 @@ return function(t)
 			t.expect(i == 1 or x > Rules.slot(i - 1), "one lane per button")
 		end
 	end)
+
+	t.test("each second fills the collector; Auto Collect banks it", function()
+		local economy = Economy.new(Config.currencies)
+		local data = Rules.defaults(Config)
+		data.built = { dropper1 = true, dropper2 = true }
+		Rules.tick(Config, economy, "p", data, 1, 1, false)
+		Rules.tick(Config, economy, "p", data, 2, 2, false)
+		t.expect(data.pending == 13 and data.currencies.Cash == 0, "1, then (1 + 5) x2")
+		Rules.tick(Config, economy, "p", data, 3, 1, true)
+		t.expect(data.pending == 0 and data.currencies.Cash == 14, "auto collected")
+	end)
+
+	t.test("HUD numbers abbreviate for small screens", function()
+		t.expect(Rules.abbreviate(999) == "999" and Rules.abbreviate(1250) == "1.2K")
+		t.expect(Rules.abbreviate(3_460_000) == "3.4M" and Rules.abbreviate(7.8e12) == "7.8T")
+	end)
 end
