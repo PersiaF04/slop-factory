@@ -25,7 +25,8 @@ return function(t)
 	t.test("creator store slots are welcome with ids and creators", function()
 		local r = registry()
 		r.click = { source = "creator-store-roblox", assetId = "rbxassetid://1" }
-		r.coin = { source = "creator-store-public", assetId = "rbxassetid://2", creator = "soundSmith" }
+		r.coin =
+			{ source = "creator-store-public", assetId = "rbxassetid://2", creator = "soundSmith" }
 		t.expect(#Sounds.validate(r) == 0)
 	end)
 

@@ -15,22 +15,48 @@ export type Registry = { [string]: Slot }
 
 -- The moments every game gets a sound for.
 Sounds.SLOTS = {
-	"click", "coin", "upgrade", "levelUp", "achievement", "badge",
-	"rareReveal", "transform", "streak", "eventStart", "funnyFail",
+	"click",
+	"coin",
+	"upgrade",
+	"levelUp",
+	"achievement",
+	"badge",
+	"rareReveal",
+	"transform",
+	"streak",
+	"eventStart",
+	"funnyFail",
 }
 
 -- Meme-pack originals (owner priority): generated ourselves, prompt stored, never a
 -- ripped recording — Roblox audio moderation strikes uploaded copyrighted audio.
 Sounds.MEME = {
-	"bassBoom", "bruh", "recordScratch", "dramaticSting", "sadTrombone",
-	"airHorn", "crowdWow", "cartoonBonk", "errorBlip", "suspenseRiser",
+	"bassBoom",
+	"bruh",
+	"recordScratch",
+	"dramaticSting",
+	"sadTrombone",
+	"airHorn",
+	"crowdWow",
+	"cartoonBonk",
+	"errorBlip",
+	"suspenseRiser",
 }
 
 -- UI-kit events (parts 17-21) and the slot each one fires.
 Sounds.KIT_EVENTS = {
-	click = "click", goalDone = "achievement", pop = "coin", counter = "coin",
-	reveal = "rareReveal", toast = "crowdWow", pulse = "click", nudge = "click",
-	join = "streak", away = "coin", banner = "eventStart", summary = "levelUp",
+	click = "click",
+	goalDone = "achievement",
+	pop = "coin",
+	counter = "coin",
+	reveal = "rareReveal",
+	toast = "crowdWow",
+	pulse = "click",
+	nudge = "click",
+	join = "streak",
+	away = "coin",
+	banner = "eventStart",
+	summary = "levelUp",
 	funnyFail = "funnyFail",
 } :: { [string]: string }
 
@@ -62,7 +88,10 @@ function Sounds.validate(registry: Registry): { string }
 			if type(slot.assetId) ~= "string" or slot.assetId == "" then
 				table.insert(errors, `{name}: creator store slot needs an assetId`)
 			end
-			if slot.source == "creator-store-public" and (type(slot.creator) ~= "string" or slot.creator == "") then
+			if
+				slot.source == "creator-store-public"
+				and (type(slot.creator) ~= "string" or slot.creator == "")
+			then
 				table.insert(errors, `{name}: public creator store slot names its creator`)
 			end
 		end
