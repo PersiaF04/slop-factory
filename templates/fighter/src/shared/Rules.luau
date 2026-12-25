@@ -115,7 +115,7 @@ function Rules.goals(config: any, data: any): { next: any?, long: any? }
 			table.insert(ranks, { name = r.name, have = total, need = r.total })
 		end
 	end
-	local nearest, rank = nil, ranks[1]
+	local nearest: any, rank = nil, ranks[1]
 	local candidates = { rank }
 	for _, technique in config.techniques do
 		local have = data.stats and data.stats[technique.stat] or 0
