@@ -30,10 +30,13 @@ local SPECS = {
 	Heist = require("./Heist.spec"),
 	CollectorView = require("./CollectorView.spec"),
 	AssetsPng = require("./AssetsPng.spec"),
+	Grow = require("./Grow.spec"),
 	Odds = require("./Odds.spec"),
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
 	Defense = require("./Defense.spec"),
+	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
+	AssetsPlan = require("./AssetsPlan.spec"),
 }
 
 local passed, failed = 0, 0
