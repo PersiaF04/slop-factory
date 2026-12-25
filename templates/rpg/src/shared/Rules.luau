@@ -100,6 +100,59 @@ function Rules.rollSources(config: any): { any }
 	return sources
 end
 
+-- The HUD's two goals (#295), none before a class is picked. `next`: a finished quest to
+-- turn in, else the active quest or level-up nearest done, else (no quest active) a quest to
+-- take at the board, else a dungeon run. `long`: Rules.longGoal. Goal: { kind, name?, have, need }.
+function Rules.goals(config: any, data: any): { next: any?, long: any? }
+	if data.class == "" then
+		return {}
+	end
+	local best = if data.level >= config.xp.maxLevel
+		then nil
+		else {
+			kind = "level",
+			level = data.level + 1,
+			have = data.xp,
+			need = Rules.xpToNext(config, data.level),
+		}
+	local turnIn, take
+	for _, quest in config.quests do
+		local progress = data.quests.active[quest.id]
+		local goal = { name = quest.name, have = progress or 0, need = quest.count }
+		if progress and progress >= quest.count then
+			goal.kind, turnIn = "turnIn", turnIn or goal
+		elseif progress and (not best or progress / quest.count > best.have / best.need) then
+			goal.kind, best = "quest", goal
+		elseif not progress and not take and not data.quests.done[quest.id] then
+			goal.kind = "take"
+			take = if data.level >= quest.level then goal else nil
+		end
+	end
+	if take and next(data.quests.active) == nil then
+		best = take
+	end
+	local run = config.dungeons[1]
+	if not best and run and data.level >= run.level then
+		best = { kind = "run", name = run.name, have = 0, need = 1 }
+	end
+	return { next = turnIn or best, long = Rules.longGoal(config, data) }
+end
+
+-- The longer goal: the lowest-level dungeon still locked, else max level (nil once there).
+function Rules.longGoal(config: any, data: any): any?
+	local dungeon
+	for _, entry in config.dungeons do
+		if entry.level > data.level and (not dungeon or entry.level < dungeon.level) then
+			dungeon = entry
+		end
+	end
+	if dungeon then
+		return { kind = "dungeon", name = dungeon.name, have = data.level, need = dungeon.level }
+	end
+	local max = config.xp.maxLevel
+	return if data.level < max then { kind = "maxLevel", have = data.level, need = max } else nil
+end
+
 -- Defaults for a new save.
 function Rules.defaults(): { [string]: any }
 	return {
