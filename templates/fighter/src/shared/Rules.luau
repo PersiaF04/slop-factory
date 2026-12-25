@@ -101,4 +101,15 @@ function Rules.view(config: any, data: any): { [string]: any }
 	}
 end
 
+-- Action product handlers by grant.action, for Monetization (never yield, true once applied).
+-- `clock` is the server time source; Raid is required lazily because Raid requires this module.
+function Rules.actions(config: any, clock: (() -> number)?): { [string]: (any, any, any) -> boolean }
+	return {
+		transform = function(_, data)
+			local Raid = require("./Raid")
+			return Raid.force(config, data, (clock or os.time)())
+		end,
+	}
+end
+
 return Rules

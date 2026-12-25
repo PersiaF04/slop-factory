@@ -269,4 +269,13 @@ function Rules.defaults(config: any): { [string]: any }
 	}
 end
 
+-- Action product handlers by grant.action, for Monetization (never yield, true once applied).
+function Rules.actions(config: any, clock: (() -> number)?): { [string]: (any, any, any) -> boolean }
+	return {
+		restock = function(_, data)
+			return Rules.restock(config, data, (clock or os.time)(), true)
+		end,
+	}
+end
+
 return Rules

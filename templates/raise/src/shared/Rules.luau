@@ -395,4 +395,13 @@ Rules.migrations = {
 	end,
 }
 
+-- Action product handlers by grant.action, for Monetization (never yield, true once applied).
+function Rules.actions(config: any): { [string]: (any, any, any) -> boolean }
+	return {
+		stageUp = function(_, data)
+			return Rules.stageUp(config, data)
+		end,
+	}
+end
+
 return Rules

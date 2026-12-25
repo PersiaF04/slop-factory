@@ -181,4 +181,14 @@ function Rules.skip(data: any, total: number): boolean
 	return Rules.reach(data, (data.stage or 1) + 1, total)
 end
 
+-- Action product handlers by grant.action, for Monetization (never yield, true once applied).
+-- A skip at the finish is refused, so the purchase is not marked granted.
+function Rules.actions(config: any): { [string]: (any, any, any) -> boolean }
+	return {
+		skipStage = function(_, data)
+			return Rules.skip(data, #config.stages)
+		end,
+	}
+end
+
 return Rules

@@ -235,19 +235,20 @@ useSkip.OnServerEvent:Connect(Remote.guard({
 	end,
 }))
 
+local actions = Rules.actions(Config)
+local skipStage = actions.skipStage
+actions.skipStage = function(player, data, product) -- thin wrapper: move the player
+	local ok = skipStage(player, data, product)
+	if ok and player then
+		skipped(player, data)
+	end
+	return ok
+end
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, {}),
-	actions = {
-		skipStage = function(player, data)
-			local ok = Rules.skip(data, TOTAL)
-			if ok and player then
-				skipped(player, data)
-			end
-			return ok
-		end,
-	},
+	actions = actions,
 })
 
 local function onCharacter(player: Player, character: Model)
