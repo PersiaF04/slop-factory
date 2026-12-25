@@ -131,6 +131,7 @@ local SPECS = {
 	Accessibility = require("./Accessibility.spec"),
 	RewardFx = require("./RewardFx.spec"),
 	SessionHooks = require("./SessionHooks.spec"),
+	Sounds = require("./Sounds.spec"),
 	Models = require("./Models.spec"),
 	MapKit = require("./MapKit.spec"),
 	DefenseKit = require("./DefenseKit.spec"),
