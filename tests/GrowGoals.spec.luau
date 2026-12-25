@@ -56,7 +56,7 @@ return function(t)
 		end
 	end)
 	t.test("the daily streak leads the goals and previews tomorrow once claimed", function()
-		local daily = { currency = Config.coins, rewards = Config.daily.rewards }
+		local daily = { currency = Config.coins, rewards = Config.daily.rewards, pause = true }
 		local data, economy, day = Rules.defaults(Config), Economy.new(Config.currencies), 86400
 		Rules.restock(Config, data, 0)
 		local function hud(now)
@@ -74,5 +74,7 @@ return function(t)
 		end
 		v = hud(7 * day)
 		t.expect(v.daily.ready and v.daily.day == 8 and v.daily.reward == 20, "the list repeats")
+		v = hud(30 * day)
+		t.expect(v.daily.ready and v.daily.day == 8, "a missed week pauses the path")
 	end)
 end

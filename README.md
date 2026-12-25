@@ -62,7 +62,7 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 - `tycoon`: `currencies`, `cash`, `plots`, `buttons`, `idle`, `rebirth`
 - `obby`: `stages`, `trails`, `returns` (free skip tokens per login streak day), `assets`, `publish`
 - `collector`: `currencies`, `cash`, `base`, `belt`, `collection`, `lock`, `steal`, `trade`
-- `grow`: `currencies`, `coins`, `plots`, `seeds`, `slots`, `mutations`, `weather`, `expansion`, `restockSeconds`, `daily` (escalating login-streak coins, tomorrow previewed on the HUD)
+- `grow`: `currencies`, `coins`, `plots`, `seeds`, `slots`, `mutations`, `weather`, `expansion`, `restockSeconds`, `daily` (escalating login-streak coins, tomorrow previewed on the HUD; a missed day pauses the path)
 - `raise`: `currencies`, `coins`, `creature`, `care`, `growth`, `stages`, `evolutions`, `items`, `lineage` (release an evolved creature to hatch a new baby with a lasting coin and growth bonus), `returns` (a daily login streak, an overnight share of coins and a weekend event boost), `accessories` (dress-up bought once with coins, shown on the creature to everyone); the raise server also reads `social.friendBonus` (friends in the server speed coins and growth)
 - `tame`: `zones`, `roster`, `taming`, `bond`, `collection`
 - `rng`: `roll`, `luck`, `pity`, `collection`

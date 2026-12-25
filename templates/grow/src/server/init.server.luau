@@ -87,6 +87,7 @@ local daily = {
 	currency = Config.coins,
 	rewards = Config.daily.rewards,
 	resetHourUtc = (Config.daily :: any).resetHourUtc, -- optional in the spec
+	pause = true, -- a missed day pauses the path, never restarts it
 }
 
 local function push(player: Player, data: any)
