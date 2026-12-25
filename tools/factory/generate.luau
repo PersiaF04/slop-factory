@@ -1,6 +1,8 @@
--- Turns a validated spec into a game's files: Config.luau (the spec as a Luau table) and a
--- Rojo project that reuses the template's code with the game's Config swapped in.
+-- Turns a validated spec into a game's files: Config.luau (the spec as a Luau table), its
+-- Localization.csv (player-facing strings for Roblox translation) and a Rojo project that
+-- reuses the template's code with the game's Config swapped in.
 local fs = require("@lune/fs")
+local Localization = require("./localization")
 
 local Generate = {}
 
@@ -68,6 +70,7 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 		"    },",
 		`    "ServerScriptService": \{ "Server": \{ "$path": "{root}/server" } },`,
 		`    "StarterPlayer": \{ "StarterPlayerScripts": \{ "Client": \{ "$path": "{root}/client" } } },`,
+		'    "LocalizationService": { "Game": { "$path": "Localization.csv" } },',
 		'    "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }',
 		"  }",
 		"}",
@@ -79,6 +82,7 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 			0
 		)}\n`,
 		["default.project.json"] = project,
+		["Localization.csv"] = (Localization.csv(spec)),
 	}
 end
 
