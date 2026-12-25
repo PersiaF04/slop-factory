@@ -45,10 +45,15 @@ return function(t)
 				data.index[variant.key] = true
 			end
 		end
-		t.expect(
-			Goals.long(Config, view(data, 100), 0, 100) == "Moonrain now: mutations x2 for 80s"
-		)
-		t.expect(Goals.long(Config, view(data, 200), 0, 200) == "Starfall in 700s: mutations x5")
+		local long = Goals.long(Config, view(data, 100), 120, 100)
+		t.expect(long == "Save 120/500 for compost level 1 (+10% sell)", long)
+		local function plain(now) -- a spec without compost ends on the weather
+			local v = view(data, now)
+			v.compostCost = nil
+			return v
+		end
+		t.expect(Goals.long(Config, plain(100), 0, 100) == "Moonrain now: mutations x2 for 80s")
+		t.expect(Goals.long(Config, plain(200), 0, 200) == "Starfall in 700s: mutations x5")
 	end)
 
 	t.test("every point of a day shows both goals", function()

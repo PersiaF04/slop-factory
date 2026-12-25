@@ -250,7 +250,13 @@ local function render()
 		local row = label({ Text = line, Parent = indexPanel, LayoutOrder = order })
 		row.Size = UDim2.new(1, 0, 0, 36)
 	end
-	expand.Text = if view.expansionCost then `Expand ({view.expansionCost})` else "Fully expanded"
+	expand.Text = if view.expansionCost
+		then Goals.TEXT.expandButton:format(view.expansionCost)
+		elseif view.compostCost then Goals.TEXT.compostButton:format(
+			view.compost + 1,
+			view.compostCost
+		)
+		else Goals.TEXT.expanded
 	for _, child in grid:GetChildren() do
 		if child:IsA("TextButton") then
 			child:Destroy()
