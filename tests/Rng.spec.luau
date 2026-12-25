@@ -1,3 +1,4 @@
+local Catalogue = require("../packages/framework/src/Catalogue")
 local Collectibles = require("../packages/framework/src/Collectibles")
 local Odds = require("../packages/framework/src/Odds")
 local Config = require("../templates/rng/src/shared/Config")
@@ -7,6 +8,10 @@ local POOLS = {
 	all = Collectibles.new(Config.collection),
 	pity = Collectibles.new(Rules.pitySpec(Config)),
 }
+
+local function never()
+	return false
+end
 
 local function rolls(data, luck: number, count: number): { [string]: number }
 	local counts = {}
@@ -20,6 +25,14 @@ local function rolls(data, luck: number, count: number): { [string]: number }
 end
 
 return function(t)
+	t.test("odds are published as 1 in N and luck shifts them toward rare", function()
+		Catalogue.new(Config.monetization, {})
+		local rows = Rules.oneIn(Odds.weights(Config.collection.rarities, 1))
+		t.expect(rows[1].text == "Common 1 in 2" and rows[5].text == "Mythic 1 in 200")
+		local lucky = Rules.oneIn(Odds.weights(Config.collection.rarities, 2))
+		t.expect(lucky[5].n == 140 and lucky[4].n == 28, "luck x2 boosts all but Common")
+	end)
+
 	t.test("rolls follow the published odds", function()
 		math.randomseed(7)
 		local counts = rolls(Rules.defaults(), 1, 20000)
@@ -50,5 +63,23 @@ return function(t)
 		local long = Rules.defaults()
 		rolls(long, 1, 5000)
 		t.expect(long.dry < Config.pity.after, "the dry streak never reaches pity.after")
+	end)
+
+	t.test("potions stack, passes multiply, luck is capped and potions expire", function()
+		local data = Rules.defaults()
+		t.expect(Rules.luck(Config, data, 0, never) == 1)
+		Rules.grantPotion(Config, data, 0)
+		Rules.grantPotion(Config, data, 10)
+		t.expect(Rules.luck(Config, data, 20, never) == 3)
+		local charm = function(id)
+			return id == 43
+		end
+		t.expect(Rules.luck(Config, data, 20, charm) == 6, "(1 + 2) x 2")
+		for _ = 1, 5 do
+			Rules.grantPotion(Config, data, 20)
+		end
+		t.expect(Rules.luck(Config, data, 20, charm) == Config.luck.max, "capped")
+		t.expect(Rules.luck(Config, data, 305, never) == 6 and #data.potions == 6)
+		t.expect(Rules.luck(Config, data, 400, never) == 1 and #data.potions == 0)
 	end)
 end
