@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 460" width="1680" height="460" font-family="Virgil, 'Comic Sans MS', cursive">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 620" width="1680" height="620" font-family="Virgil, 'Comic Sans MS', cursive">
 <defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10" fill="none" stroke="#1e1e1e" stroke-width="1.5"/></marker></defs>
-<rect width="1680" height="460" fill="#fff"/>
+<rect width="1680" height="620" fill="#fff"/>
 <rect x="40" y="40" width="200" height="80" rx="14" fill="#ffec99" stroke="#1e1e1e" stroke-width="2"/><rect x="38.8" y="40" width="200" height="80" rx="14" fill="none" stroke="#1e1e1e" stroke-width="1" opacity="0.6"/>
 <text x="140" y="87" font-size="20" text-anchor="middle"><tspan x="140" dy="0">Owner</tspan></text>
 <rect x="880" y="40" width="200" height="80" rx="14" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/><rect x="880" y="39.4" width="200" height="80" rx="14" fill="none" stroke="#1e1e1e" stroke-width="1" opacity="0.6"/>
@@ -65,4 +65,8 @@
 <text x="1400.0" y="444.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">writes live config</text>
 <path d="M240.0 380.0Q280.0 384.8 320.0 380.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
 <text x="280.0" y="442.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">voice, SFX</text>
+<rect x="1160" y="500" width="200" height="80" rx="14" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/><rect x="1159.4" y="500.6" width="200" height="80" rx="14" fill="none" stroke="#1e1e1e" stroke-width="1" opacity="0.6"/>
+<text x="1260" y="535" font-size="20" text-anchor="middle"><tspan x="1260" dy="0">Save backups</tspan><tspan x="1260" dy="24">(Lune, nightly)</tspan></text>
+<path d="M1260.0 500.0Q1262.0 460.0 1260.0 420.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
+<text x="1260.0" y="466.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">snapshots saves</text>
 </svg>
