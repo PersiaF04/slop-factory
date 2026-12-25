@@ -53,6 +53,7 @@ local SPECS = {
 	CollectorView = require("./CollectorView.spec"),
 	AssetsPng = require("./AssetsPng.spec"),
 	Grow = require("./Grow.spec"),
+	GrowGoals = require("./GrowGoals.spec"),
 	Odds = require("./Odds.spec"),
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
@@ -76,6 +77,7 @@ local SPECS = {
 	Defense = require("./Defense.spec"),
 	DefenseSim = require("./DefenseSim.spec"),
 	DefenseMeta = require("./DefenseMeta.spec"),
+	DefenseGoals = require("./DefenseGoals.spec"),
 	FactoryDefense = require("./FactoryDefense.spec"),
 	FriendBonus = require("./FriendBonus.spec"),
 	Invites = require("./Invites.spec"),
@@ -131,6 +133,7 @@ local SPECS = {
 	Leaderboards = require("./Leaderboards.spec"),
 	EngineShard = require("./EngineShard.spec"),
 	Benchmarks = require("./Benchmarks.spec"),
+	GoalRail = require("./GoalRail.spec"),
 }
 
 local passed, failed = 0, 0

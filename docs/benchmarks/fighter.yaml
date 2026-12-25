@@ -1,0 +1,11 @@
+# Mechanics players expect from an anime fighter today (#295 part 4). `uses` names code in
+# templates/fighter/src that proves the mechanic; `gap` names the #295 part that adds it.
+genre: fighter
+mechanics:
+  - { id: stat-training, uses: [Rules.train] }
+  - { id: technique-unlocks, uses: [Rules.techniques] }
+  - { id: ranks, uses: [Rules.rank] }
+  - { id: transformation, uses: [Raid.transform] }
+  - { id: co-op-raid-boss, uses: [Raid.start, Raid.hit] }
+  - { id: pvp-duels, gap: 16 }
+  - { id: leaderboard, gap: 16 }

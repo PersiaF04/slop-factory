@@ -2,7 +2,7 @@
   "$comment": "Spec for templates/raise. Validated by tools/factory/schema.luau (JSON Schema subset).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["template", "name", "slug", "theme", "currencies", "coins", "creature", "care", "items", "growth", "stages", "evolutions", "lineage", "monetization"],
+  "required": ["template", "name", "slug", "theme", "currencies", "coins", "creature", "care", "items", "growth", "stages", "evolutions", "lineage", "returns", "monetization"],
   "properties": {
     "template": { "enum": ["raise"] },
     "name": { "type": "string", "minLength": 1 },
@@ -101,6 +101,13 @@
       "properties": {
         "name": { "type": "string", "minLength": 1 },
         "bonus": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      }
+    },
+    "returns": {
+      "type": "object", "additionalProperties": false, "required": ["daily", "overnight"],
+      "properties": {
+        "daily": { "type": "array", "minItems": 1, "maxItems": 30, "items": { "type": "integer", "minimum": 1 } },
+        "overnight": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
       }
     },
     "monetization": { "type": "object", "required": ["products", "passes"] }
