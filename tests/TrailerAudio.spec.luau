@@ -1,0 +1,43 @@
+local Audio = require("../tools/trailer/audio")
+local Plan = require("../tools/trailer/plan")
+local serde = require("@lune/serde")
+
+return function(t)
+	local plan = Plan.build({ template = "obby", name = "Lantern Climb" })
+
+	t.test("offline without a key: no audio, no requests", function()
+		local result = Audio.make(plan, {}, function()
+			error("no network offline")
+		end)
+		t.expect(result == nil)
+		t.expect(Audio.make(plan, { ELEVENLABS_API_KEY = "" }, error) == nil)
+	end)
+
+	t.test("the voice-over reads every shot in order", function()
+		t.expect(
+			Audio.script(plan)
+				== "Lantern Climb. Jump. Climb. Don't fall. Beat every stage. Race your friends to the top. Play Lantern Climb on Roblox!",
+			Audio.script(plan)
+		)
+	end)
+
+	t.test("with a key: speaks the script and generates the whoosh", function()
+		local sent = {}
+		local result = Audio.make(plan, { ELEVENLABS_API_KEY = "xi-test" }, function(request)
+			table.insert(sent, request)
+			return { ok = true, statusCode = 200, body = `mp3:{#sent}` }
+		end)
+		assert(result, "expected audio")
+		t.expect(result.audio.voice == "voice.mp3" and result.audio.whoosh == "whoosh.mp3")
+		t.expect(result.files["voice.mp3"] and result.files["whoosh.mp3"])
+		local urls = {}
+		for _, request in sent do
+			urls[request.url] = serde.decode("json", request.body)
+			t.expect(request.headers["xi-api-key"] == "xi-test")
+		end
+		local speech = urls[`https://api.elevenlabs.io/v1/text-to-speech/{Audio.DEFAULT_VOICE}`]
+		t.expect(speech and speech.text == Audio.script(plan))
+		local sfx = urls["https://api.elevenlabs.io/v1/sound-generation"]
+		t.expect(sfx and sfx.text == Audio.WHOOSH and sfx.duration_seconds == 1)
+	end)
+end

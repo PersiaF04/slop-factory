@@ -3,6 +3,7 @@
 -- Returns the spec or a list of errors.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
+local Audience = require("./audience")
 local Catalogue = require("../../packages/framework/src/Catalogue")
 local Collectibles = require("../../packages/framework/src/Collectibles")
 local Localization = require("./localization")
@@ -13,6 +14,12 @@ local Spec = {}
 -- Every template's spec names the one mechanic that sets the game apart (Roblox penalises
 -- near-identical experiences; see docs/decisions.md). Added here so no template can omit it.
 local UNIQUE_MECHANIC = { type = "string", minLength = 20 }
+
+-- The optional audience tier any spec may set (tools/factory/audience.luau).
+local AUDIENCE = { enum = {} }
+for _, tier in Audience.TIERS do
+	table.insert(AUDIENCE.enum, tier.id)
+end
 
 -- The optional `social` block any template may add, checked on its own (not a template).
 local SOCIAL = serde.decode("json", fs.readFile("tools/factory/schemas/social.schema.json"))
@@ -25,6 +32,7 @@ local function schemaFor(template: string): any
 	local schema = serde.decode("json", fs.readFile(path))
 	schema.properties.uniqueMechanic = UNIQUE_MECHANIC
 	table.insert(schema.required, "uniqueMechanic")
+	schema.properties.audience = AUDIENCE
 	return schema
 end
 
