@@ -21,6 +21,7 @@ local SAVING = {
 	obby = rules("obby"),
 	raise = rules("raise"),
 	rng = rules("rng"),
+	rpg = rules("rpg"),
 	simulator = rules("simulator"),
 	tame = rules("tame"),
 	tycoon = rules("tycoon"),

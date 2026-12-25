@@ -1,0 +1,61 @@
+--!strict
+-- Per-platform posting manifests for a clip series: which variants fit the platform's length
+-- limit, the cover frame, title, caption and hashtags, and the AI-generated-content flag each
+-- platform asks for (our voice-overs are synthetic). Nothing here posts anything.
+local Clips = require("./clips")
+
+export type Post = {
+	file: string,
+	cover: number,
+	title: string,
+	caption: string,
+	hashtags: { string },
+	aiGenerated: boolean,
+}
+
+-- Upper length limits in seconds, title limits in characters, and each platform's own tag.
+local PLATFORMS = {
+	tiktok = { maxSeconds = 600, titleChars = 150, tag = "#roblox" },
+	reels = { maxSeconds = 180, titleChars = 125, tag = "#reels" },
+	shorts = { maxSeconds = 180, titleChars = 100, tag = "#shorts" },
+}
+
+local Export = {}
+Export.PLATFORMS = PLATFORMS
+
+local function slugTag(name: string): string
+	return "#" .. string.lower((string.gsub(name, "[^%w]", "")))
+end
+
+-- Returns { [platform] = { Post } } for every variant of every clip in the spec's series.
+function Export.manifests(spec: any): { [string]: { Post } }
+	local out = {}
+	for platform, rules in PLATFORMS do
+		local posts = {}
+		for n, clip in Clips.build(spec) do
+			for _, variant in Clips.variants(spec, clip, n) do
+				local plan = variant.plan
+				if plan.durationInFrames / plan.fps <= rules.maxSeconds then
+					local hook = plan.shots[1].text
+					local hashtags = { slugTag(spec.name), "#roblox" }
+					if not table.find(hashtags, rules.tag) then
+						table.insert(hashtags, rules.tag)
+					end
+					table.insert(posts, {
+						file = `{variant.id}.mp4`,
+						-- The payoff's first beat, 15 frames in, is the most telling still.
+						cover = plan.shots[math.max(1, #plan.shots - 1)].from + 15,
+						title = string.sub(`{hook} | {spec.name}`, 1, rules.titleChars),
+						caption = `{hook}\n{plan.search}\n{table.concat(hashtags, " ")}`,
+						hashtags = hashtags,
+						aiGenerated = true,
+					})
+				end
+			end
+		end
+		out[platform] = posts
+	end
+	return out
+end
+
+return Export

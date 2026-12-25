@@ -66,13 +66,15 @@ return {
 			drop = 0.35,
 		},
 	},
-	-- Zones open at a character level.
+	-- Zones open at a character level; `spawns` enemies stand in a ring round `origin`.
 	zones = {
 		{
 			id = "cinder_glade",
 			name = "Cinder Glade",
 			level = 1,
 			enemies = { "ash_sprite", "cinder_boar" },
+			origin = { 0, 3, 60 },
+			spawns = 6,
 		},
 	},
 	-- Gear drops from enemies (chance per kill = enemy.drop), one equipped per slot.
