@@ -154,11 +154,26 @@ function Rules.perks(config: any, owns: (passId: number) -> boolean): (number, b
 	return bonus, autoCollect
 end
 
--- Cash multiplier, the same stack as Multipliers.total: rebirth, cash-pass and event sources
--- multiply.
-function Rules.multiplier(config: any, data: any, passBonus: number, eventBoost: number?): number
+-- Cash multiplier, the same stack as Multipliers.total: rebirth, cash-pass, event and friend
+-- sources multiply.
+function Rules.multiplier(
+	config: any,
+	data: any,
+	passBonus: number,
+	eventBoost: number?,
+	friendBonus: number?
+): number
 	local rebirth = 1 + config.rebirth.bonusPerRebirth * (data.rebirths or 0)
-	return rebirth * (1 + passBonus) * (1 + (eventBoost or 0))
+	return rebirth * (1 + passBonus) * (1 + (eventBoost or 0)) * (1 + (friendBonus or 0))
+end
+
+-- The HUD's co-play line: the friend bonus now, or what each friend who joins would add.
+function Rules.social(config: any, friendBonus: number): string
+	local spec = config.social and config.social.friendBonus
+	if friendBonus > 0 then
+		return `Friends here: +{math.floor(friendBonus * 100 + 0.5)}% {config.cash}`
+	end
+	return if spec then `Play with friends: +{math.floor(spec.perFriend * 100 + 0.5)}% each` else ""
 end
 
 -- The daily login streak (framework DailyStreak), paid in cash.
