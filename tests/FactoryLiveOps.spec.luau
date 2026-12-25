@@ -25,11 +25,12 @@ return function(t)
 
 	t.test("a spec's own streak and events are kept", function()
 		local spec, errors = parse("kite-rush", "simulator", {
-			streak = { currency = "Gems", rewards = { 1, 2 }, resetHour = 5 },
+			streak = { currency = "Gems", rewards = { 1, 2 }, resetHour = 5, pause = true },
 			events = { { id = "frost", startsAt = 10, endsAt = 20, boost = 1 } },
 		})
 		t.expect(spec ~= nil, errors)
 		t.expect(spec.liveops.streak.currency == "Gems" and spec.liveops.events[1].id == "frost")
+		t.expect(spec.liveops.streak.pause == true, "a paused streak is kept")
 	end)
 
 	t.test("errors name the liveops field", function()
