@@ -119,7 +119,9 @@ end
 local function button(props: { [string]: any }, onTap: () -> (), slot: any?, i: number?): any
 	local wrap, b = Ui.button(env, { text = props.Text or "", icon = props.icon, onTap = onTap })
 	for key, value in props do
-		if key ~= "Text" and key ~= "icon" and key ~= "Parent" then
+		if key == "Size" or key == "Position" or key == "AnchorPoint" or key == "LayoutOrder" then
+			(wrap :: any)[key] = value -- layout props land on the shadow wrap
+		elseif key ~= "Text" and key ~= "icon" and key ~= "Parent" then
 			(b :: any)[key] = value
 		end
 	end
