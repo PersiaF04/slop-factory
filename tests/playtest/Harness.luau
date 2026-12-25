@@ -6,7 +6,7 @@ local Harness = {}
 
 -- A template still below the bar, with its #295 lift part. The list only shrinks: a listed
 -- template that now passes fails until it is removed.
-Harness.PENDING = { simulator = "#295 part 6", fighter = "#295 part 16" } :: { [string]: string }
+Harness.PENDING = { simulator = "#295 part 6" } :: { [string]: string }
 Harness.SECONDS = 600
 
 -- `f`: framework modules (Collectibles, Economy, Inventory, Multipliers, Odds, Playtest);
