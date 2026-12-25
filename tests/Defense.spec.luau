@@ -86,4 +86,10 @@ return function(t)
 			Rules.setMode(match, "a", uid, "strongest") and match.towers[uid].mode == "strongest"
 		)
 	end)
+
+	t.test("remote checks accept only spec ids", function()
+		local ids = Rules.ids(Config.difficulties)
+		t.expect(#ids == 3 and ids[1] == "easy" and ids[3] == "hard")
+		t.expect(table.find(Rules.ids(Config.collection.collectibles), "spark_totem"))
+	end)
 end
