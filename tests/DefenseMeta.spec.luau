@@ -146,6 +146,21 @@ return function(t)
 		t.expect(select(2, Meta.pityRoll(noPity, pools, 99, common)) == 0)
 	end)
 
+	t.test("ascending a maxed unit resets it for a lasting Coins and damage bonus", function()
+		local economy, data = Economy.new(Config.currencies), Meta.defaults(Config)
+		data.currencies.Coins = 1000
+		t.expect(not Meta.ascend(Config, economy, "p", data, "pebble_flinger"), "not maxed yet")
+		data.units.pebble_flinger = Config.levels.max
+		t.expect(Meta.ascend(Config, economy, "p", data, "pebble_flinger"))
+		t.expect(data.units.pebble_flinger == 1 and data.ascended.pebble_flinger == 1)
+		t.expect(data.currencies.Coins == 1000 - Meta.ascendCost(Config))
+		t.expect(Meta.coinBonus(Config, data) == 1.25)
+		t.expect(math.abs(Meta.damageBonus(Config, data, "pebble_flinger") - 0.25) < 1e-9)
+		data.units.pebble_flinger, data.currencies.Coins = Config.levels.max, 0
+		t.expect(not Meta.ascend(Config, economy, "p", data, "pebble_flinger"), "no Coins")
+		t.expect(Meta.migrations[3]({}).ascended ~= nil)
+	end)
+
 	t.test("a daily streak pays rising Coins once a day", function()
 		local daily = Meta.daily(Config)
 		t.expect(daily.currency == "Coins" and daily.rewards == Config.returns.daily)

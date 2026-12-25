@@ -5,16 +5,25 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
+local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Config = require(ReplicatedStorage.Tycoon.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
+local Visits = require(ReplicatedStorage.Framework.Visits)
 local player = Players.LocalPlayer
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "TycoonUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+
+-- Accessibility settings panel on the shared remotes (#340).
+ReplicatedStorage:WaitForChild("SetAccessibility")
+ReplicatedStorage:WaitForChild("AccessibilitySync")
+AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
@@ -93,6 +102,50 @@ task.spawn(function()
 	end)
 end)
 
+-- Visits: hop to the next plot whose host lets you in; choose who may visit yours.
+local lastHost: number? = nil
+local function visit()
+	local userIds = {}
+	for _, other in Players:GetPlayers() do
+		table.insert(userIds, other.UserId)
+	end
+	lastHost = Visits.nextHost(userIds, player.UserId, lastHost)
+	if lastHost then
+		ReplicatedStorage:WaitForChild("Visit"):FireServer(lastHost) -- the server checks the host
+	end
+end
+button(Rules.VISIT.visit, 0.38, 0.88, visit)
+Actions.bind(game:GetService("ContextActionService"), "Visit", {
+	title = Rules.VISIT.visit,
+	keyboard = { Enum.KeyCode.V },
+	gamepad = { Enum.KeyCode.ButtonY },
+}, function(state)
+	if state == Enum.UserInputState.Begin then
+		visit()
+	end
+end)
+local function visitSetting(): string
+	return player:GetAttribute("Visits") or "friends"
+end
+local settingButton = button(Rules.VISIT.setting[visitSetting()], 0.38, 0.79, function()
+	ReplicatedStorage:WaitForChild("VisitSetting"):FireServer(Visits.nextSetting(visitSetting()))
+end)
+player:GetAttributeChangedSignal("Visits"):Connect(function()
+	settingButton.Text = Rules.VISIT.setting[visitSetting()]
+end)
+
+-- "While you were away" on return (server-worded), for a few seconds under the HUD.
+local away = label({ Size = UDim2.fromScale(0.5, 0.06), Position = UDim2.fromScale(0.25, 0.24) })
+local function showAway()
+	local text = player:GetAttribute("Away")
+	away.Text, away.Visible = text or "", text ~= nil
+	task.delay(8, function()
+		away.Visible = false
+	end)
+end
+player:GetAttributeChangedSignal("Away"):Connect(showAway)
+showAway()
+
 local function refresh()
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.cash)
@@ -107,6 +160,21 @@ local function refresh()
 	social.Text = player:GetAttribute("Social") or ""
 	social.Visible = social.Text ~= ""
 end
+
+-- Game feel (#295): the server confirms each action; a jam is the comedy block's funny fail.
+task.spawn(function()
+	ReplicatedStorage:WaitForChild("Feel").OnClientEvent:Connect(function(action: string, n: number)
+		if action == "Buy" then
+			Feedback.play(gui, "Buy", "reward", { amount = n, target = cash })
+		elseif action == "Collect" then
+			Feedback.play(gui, "Collect", "reward", { amount = n, target = cash })
+		elseif action == "Rebirth" then
+			Feedback.play(gui, "Rebirth", "wow", { target = rebirth })
+		elseif action == "Jam" then
+			Feedback.play(gui, "Jam", "fail", { target = goal })
+		end
+	end)
+end)
 
 -- Price tag over every build pad the server shows (its "Label" attribute).
 local function tag(part: Instance)

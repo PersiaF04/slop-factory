@@ -1,6 +1,8 @@
 local Accessibility = require("../packages/framework/src/Accessibility")
 local AccessibilityPanel = require("../packages/framework/src/AccessibilityPanel")
 local FakeProfileStore = require("./FakeProfileStore")
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 local Saves = require("../packages/framework/src/Saves")
 
@@ -240,4 +242,42 @@ return function(t)
 		sync:Fire(Accessibility.defaults())
 		t.expect(label.UITextSizeConstraint.MinTextSize == 14, "applyText follows syncs")
 	end)
+
+	-- Templates that wire the settings (#340 adds to WIRED; #342 carries the rest).
+	local WIRED = { "collector", "grow", "obby", "raise", "simulator", "tycoon" }
+
+	for _, template in WIRED do
+		t.test(`{template} serves the settings and saves their defaults`, function()
+			local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+			t.expect(
+				string.find(server, "Accessibility.serve(", 1, true) ~= nil,
+				`{template} server never calls Accessibility.serve`
+			)
+			t.expect(
+				string.find(server, "defaults.settings = Accessibility.defaults()", 1, true) ~= nil,
+				`{template} save defaults lack settings`
+			)
+		end)
+		t.test(`{template} mounts the settings panel`, function()
+			local client = fs.readFile(`templates/{template}/src/client/init.client.luau`)
+			t.expect(
+				string.find(client, "AccessibilityPanel.mount(", 1, true) ~= nil,
+				`{template} client never mounts AccessibilityPanel`
+			)
+		end)
+		t.test(`{template}: a v1 save gains the settings defaults`, function()
+			local config = require(`../templates/{template}/src/shared/Config`)
+			local rules = require(`../templates/{template}/src/shared/Rules`)
+			local defaults = rules.defaults(config)
+			defaults.settings = Accessibility.defaults()
+			local save = SaveSchema.new({
+				version = config.saveVersion,
+				defaults = defaults,
+				migrations = rules.migrations,
+			})
+			local old = serde.decode("json", fs.readFile(`tests/fixtures/saves/{template}/v1.json`))
+			local data = save:load(old)
+			t.expect(data and Accessibility.get(data).textScale == 1, "v1 save lost settings")
+		end)
+	end
 end

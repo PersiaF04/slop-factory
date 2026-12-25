@@ -45,6 +45,30 @@ function Rules.unlockZone(
 	return ok, reason
 end
 
+-- Price of the next training upgrade for a player at `level`.
+function Rules.upgradeCost(config: any, level: number): number
+	return math.floor(config.upgrade.cost * config.upgrade.growth ^ level)
+end
+
+-- Every 5th upgrade level is a milestone, another +100% training at the default bonus: the
+-- client plays it as a wow rather than a plain reward.
+Rules.UPGRADE_MILESTONE = 5
+
+function Rules.isMilestone(level: number): boolean
+	return level > 0 and level % Rules.UPGRADE_MILESTONE == 0
+end
+
+-- Buys the next training upgrade with the train currency; rebirth sets data.upgrade back to 0.
+function Rules.buyUpgrade(config: any, economy: any, owner: any, data: any): (boolean, string?)
+	local cost = Rules.upgradeCost(config, data.upgrade or 0)
+	local delta = { currency = config.train.currency, amount = -cost, reason = "Shop" }
+	local ok, reason = economy:apply(owner, data, delta)
+	if ok then
+		data.upgrade = (data.upgrade or 0) + 1
+	end
+	return ok, reason
+end
+
 -- Buys one egg: checks for inventory room first, then spends the price (`cost`, the egg's by
 -- default), then adds the pet picked by `roll` (server RNG). Returns the new item's uid.
 function Rules.hatch(
@@ -117,6 +141,7 @@ function Rules.stack(
 		rebirth = { config.rebirth.bonusPerRebirth * (data.rebirths or 0) },
 		pet = petBonuses,
 		pass = { passBonus },
+		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
 	}
 end
 
@@ -221,6 +246,7 @@ end
 
 -- HUD goal strings (translated through the string table, never literals in the client).
 Rules.GOAL_TEXT = {
+	upgrade = "Buy %s Lv %d",
 	egg = "Hatch a %s",
 	zone = "Unlock %s",
 	rebirth = "Rebirth at %s %s: x%s for good",
@@ -229,13 +255,20 @@ Rules.GOAL_TEXT = {
 
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:
 -- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
--- hatched (pets held), full }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
+-- hatched (pets held), full, upgrade (level) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
 function Rules.goals(config: any, seen: any): { any }
 	local text, balance = Rules.GOAL_TEXT, seen.balance
 	local function toward(cost: number): number
 		return if cost <= 0 then 1 else math.min(1, balance / cost)
 	end
-	local queue = {}
+	local level = seen.upgrade or 0
+	local queue = { -- the next upgrade: the fastest goal, and every one speeds up the rest
+		{
+			id = `upgrade:{level}`,
+			text = string.format(text.upgrade, config.upgrade.name, level + 1),
+			progress = toward(Rules.upgradeCost(config, level)),
+		},
+	}
 	if not seen.full then
 		local egg = config.egg
 		table.insert(queue, {
@@ -342,11 +375,15 @@ function Rules.gustBanner(config: any, now: number): string
 end
 
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
--- offline earnings on the first v2 join).
+-- offline earnings on the first v2 join); v3 the training upgrade level.
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
 		data.lastSeen = data.lastSeen or 0
+		return data
+	end,
+	[2] = function(data: any): any -- v3: training upgrades, none bought yet
+		data.upgrade = data.upgrade or 0
 		return data
 	end,
 }
@@ -381,6 +418,7 @@ function Rules.defaults(config: any): { [string]: any }
 		nextUid = 0,
 		daily = { day = -2, streak = 0 },
 		lastSeen = 0,
+		upgrade = 0,
 	}
 end
 

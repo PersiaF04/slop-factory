@@ -9,6 +9,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Simulator.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
@@ -37,7 +38,11 @@ local saves = Saves.new({
 	storeName = Config.name,
 	schema = SaveSchema.new({
 		version = Config.saveVersion,
-		defaults = Rules.defaults(Config),
+		defaults = (function()
+			local defaults = Rules.defaults(Config)
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
 		migrations = Rules.migrations,
 	}),
 })
@@ -83,6 +88,14 @@ local onboarding = Onboarding.new({
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 remotes.Parent = ReplicatedStorage
+
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
+Accessibility.serve(saves, function(name)
+	local event = Instance.new("RemoteEvent")
+	event.Name = name
+	event.Parent = remotes
+	return event
+end)
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
@@ -159,6 +172,7 @@ task.spawn(function()
 			if saved then -- lastSeen for offline earnings; the rest for the goal rail (display)
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
+				player:SetAttribute("Upgrade", saved.upgrade)
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
@@ -355,8 +369,13 @@ task.spawn(function()
 	end
 end)
 
+remote("Upgrade", {}, function(player, data)
+	Rules.buyUpgrade(Config, economy, player, data)
+end)
+
 remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
+		data.upgrade = 0 -- upgrades restart each rebirth; the rebirth bonus stays
 		task.spawn(board.submit, player.UserId, data.rebirths)
 		zoneOf[player] = nil
 		moments.mark("rebirth")

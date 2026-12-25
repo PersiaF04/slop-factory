@@ -3,7 +3,9 @@ local serde = require("@lune/serde")
 local Harness = require("./playtest/Harness")
 
 local FRAMEWORK = {}
-for _, name in { "Collectibles", "Economy", "Inventory", "Multipliers", "Odds", "Playtest" } do
+for _, name in
+	{ "Collectibles", "Economy", "Inventory", "Multipliers", "Odds", "Playtest", "Rebirth" }
+do
 	FRAMEWORK[name] = require(`../packages/framework/src/{name}`)
 end
 
@@ -21,6 +23,10 @@ local function template(name: string)
 	return {
 		Config = require(`../templates/{name}/src/shared/Config`),
 		Rules = require(`../templates/{name}/src/shared/Rules`),
+		Meta = fs.isFile(`templates/{name}/src/shared/Meta.luau`)
+			and require(`../templates/{name}/src/shared/Meta`),
+		Sim = fs.isFile(`templates/{name}/src/shared/Sim.luau`)
+			and require(`../templates/{name}/src/shared/Sim`),
 		Bot = require(`./playtest/{name}`),
 	}
 end
@@ -45,27 +51,71 @@ return function(t)
 		end
 	end)
 
-	t.test("the simulator bot trains, hatches and equips through the real rules", function()
-		local sim = template("simulator")
-		local f = FRAMEWORK
-		local collection = f.Collectibles.new(sim.Config.collection)
-		local player = sim.Bot.new(sim.Config, {
-			rules = sim.Rules,
-			economy = f.Economy.new(sim.Config.currencies),
-			inventory = f.Inventory.new({ collection = collection, capacity = 5, slots = 1 }),
-			roll = function()
-				return collection.byRarity.Rare[1]
-			end,
-			total = f.Multipliers.total,
-		})
-		local events = player:step(0.2)
-		t.expect(events[1] == "reward" and player.data.currencies.Breeze == 1, "one tap")
-		t.expect(math.abs(player:goals().next - 499 / 5) < 1e-9, "egg in 99.8 s at 5/s")
-		player.data.currencies.Breeze = 499
-		events = player:step(0.4)
-		local uid = next(player.data.inventory)
-		t.expect(uid and player.data.inventory[uid].equipped, "hatched and equipped")
-		t.expect(events[2] == "wow", "a rare hatch is a wow")
-		t.expect(player:goals().long == "Windy Cliffs")
+	t.test(
+		"the simulator bot trains, upgrades, hatches and equips through the real rules",
+		function()
+			local sim = template("simulator")
+			local f = FRAMEWORK
+			local collection = f.Collectibles.new(sim.Config.collection)
+			local player = sim.Bot.new(sim.Config, {
+				rules = sim.Rules,
+				economy = f.Economy.new(sim.Config.currencies),
+				inventory = f.Inventory.new({ collection = collection, capacity = 5, slots = 1 }),
+				roll = function()
+					return collection.byRarity.Rare[1]
+				end,
+				total = f.Multipliers.total,
+			})
+			local events = player:step(0.2)
+			t.expect(events[1] == "reward" and player.data.currencies.Breeze == 1, "one tap")
+			t.expect(math.abs(player:goals().next - 24 / 5) < 1e-9, "first upgrade in 4.8 s at 5/s")
+			player.data.currencies.Breeze = 524
+			events = player:step(0.4)
+			local uid = next(player.data.inventory)
+			t.expect(player.data.upgrade == 1, "bought the upgrade first")
+			t.expect(uid and player.data.inventory[uid].equipped, "then hatched and equipped")
+			t.expect(events[2] == "wow", "a rare hatch is a wow")
+			t.expect(player:goals().long == "Windy Cliffs")
+		end
+	)
+
+	t.test("the obby bot climbs at a first-timer's pace and laps through the real rules", function()
+		local obby = template("obby")
+		local player = obby.Bot.new(obby.Config, obby.Bot.deps(FRAMEWORK, obby))
+		local events = {}
+		for now = 1, 8 do
+			events = player:step(now)
+		end
+		t.expect(events[1] == "reward" and player.data.stage == 2, "stage 1 in 8 s")
+		t.expect(
+			player:goals().next == 8 and player:goals().long == "Unlock Ember Trail at checkpoint 3"
+		)
+		for now = 9, 16 do
+			events = player:step(now)
+		end
+		t.expect(events[2] == "wow" and player.data.trail == "ember", "first trail at 16 s")
+		for now = 17, 600 do
+			player:step(now)
+		end
+		t.expect(player.data.bestTime > 0 and player.data.deaths > 0, "laps timed, falls counted")
+	end)
+
+	t.test("the tycoon bot builds, collects and upgrades through the real rules", function()
+		local tycoon = template("tycoon")
+		local player = tycoon.Bot.new(tycoon.Config, tycoon.Bot.deps(FRAMEWORK, tycoon))
+		t.expect(player:step(1)[1] == "reward" and player.data.built.dropper1, "free starter")
+		local events = {}
+		for now = 2, 10 do
+			events = player:step(now)
+		end
+		t.expect(events[1] == "reward" and player.data.currencies.Cash == 9, "9 s of drops at 10 s")
+		t.expect(player:goals().next == 31 and string.find(player:goals().long, "^Rebirth 1"))
+		local wow = nil
+		for now = 11, 180 do
+			if table.find(player:step(now), "wow") and not wow then
+				wow = now
+			end
+		end
+		t.expect(wow == 150 and player.data.built.dropper2, `Moss Press triples income at {wow} s`)
 	end)
 end
