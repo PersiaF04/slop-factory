@@ -156,6 +156,7 @@ return function(t)
 			first.reward == 3 and first.wow == 102,
 			`buy at {first.reward}, Rare at {first.wow}`
 		)
+		t.expect(first.funny and first.funny < first.wow, "taps a Rare it can't afford first")
 		local placed = 0
 		for _, item in player.data.inventory do
 			placed += if item.equipped then 1 else 0

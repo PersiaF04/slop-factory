@@ -69,4 +69,12 @@ return function(t)
 		local rail = GoalRail.step(GoalRail.new(), {}, 0)
 		t.expect(#rail == 1 and rail[1].text == GoalRail.TEXT.done)
 	end)
+
+	t.test("reduced motion puts the bar on the real progress at once", function()
+		local state = GoalRail.new()
+		local queue = goals({ { "Earn 10 coins", 0 } })
+		GoalRail.step(state, queue, 0)
+		queue[1].progress = 0.6
+		t.expect(GoalRail.step(state, queue, 0.1, true)[1].fill == 0.6)
+	end)
 end
