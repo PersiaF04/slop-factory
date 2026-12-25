@@ -4,6 +4,7 @@ local CollectorConfig = require("../templates/collector/src/shared/Config")
 local Generate = require("../tools/factory/generate")
 local GrowConfig = require("../templates/grow/src/shared/Config")
 local RaiseConfig = require("../templates/raise/src/shared/Config")
+local RngConfig = require("../templates/rng/src/shared/Config")
 local SamplePromo = require("./SamplePromo")
 local Spec = require("../tools/factory/spec")
 local TameConfig = require("../templates/tame/src/shared/Config")
@@ -366,5 +367,38 @@ return function(t)
 		t.expect(typo[1] == "translations.Kite Rsh: not a player-facing string in this spec")
 		local _, bad = Spec.parse(SAMPLE .. "\ntranslations: hola\n", "simulator")
 		t.expect(bad[1] == "translations: must be a map of source text to locales")
+	end)
+
+	t.test("rng specs: template sample valid, broken odds and pity named", function()
+		local yaml = serde.encode("yaml", SamplePromo.with(RngConfig))
+		local spec, errors = Spec.parse(yaml, "rng")
+		t.expect(spec ~= nil and spec.pity.after == 60, table.concat(errors, "\n"))
+		local function broken(change: (any) -> ()): string
+			local copy = serde.decode("yaml", yaml)
+			change(copy)
+			return table.concat(select(2, Spec.parse(serde.encode("yaml", copy), "rng")), "\n")
+		end
+		for expected, change in
+			{
+				["pity.rarity: must name a rarity rarer"] = function(c)
+					c.pity.rarity = "Common"
+				end,
+				["pity.after: must be >= 2"] = function(c)
+					c.pity.after = 1
+				end,
+				["void_halo: unknown rarity Divine"] = function(c)
+					c.collection.collectibles[6].rarity = "Divine"
+				end,
+				["perk.luck: must be >= 1"] = function(c)
+					c.monetization.passes[2].perk.luck = 0.5
+				end,
+				["unknown action jackpot"] = function(c)
+					c.monetization.products[1].grant.action = "jackpot"
+				end,
+			}
+		do
+			local found = broken(change)
+			t.expect(string.find(found, expected, 1, true), `{expected} -> {found}`)
+		end
 	end)
 end
