@@ -28,24 +28,30 @@ belt: { every: 3, size: 5, lifetime: 20 }
 steal: { seconds: 20, range: 30, tagRange: 8 }
 lock: { seconds: 30, cooldown: 60 }
 # Rebirth gives up every character for +50% Cash for good; greedy play gets there in ~10 min.
+# Each costs x1.15 the last, and rebirths 5, 15 and 30 open a richer goofball on the belt, so
+# the 7-day curve has no wait over 5 minutes (lune run tools/sim -- games/goofball-heist/spec.yaml).
 # Away, placed characters keep earning at half pay for up to 2 hours.
 idle: { maxOfflineSeconds: 7200, rate: 0.5 }
 # Reasons to come back: a daily streak in Cash and +50% Cash every weekend.
 returns: { daily: [100, 250, 500, 1000, 2000, 3500, 6000], weekend: 0.5 }
-rebirth: { currency: Cash, baseCost: 30000, growth: 1.5, bonusPerRebirth: 0.5, reset: [Cash] }
+rebirth: { currency: Cash, baseCost: 30000, growth: 1.15, bonusPerRebirth: 0.5, reset: [Cash] }
 trade: { size: 4, maxValueRatio: 4 }
 collection:
   rarities:
     - { name: Common, weight: 70 }
     - { name: Rare, weight: 25 }
     - { name: Legendary, weight: 5 }
-  # value: belt price and trade value; income: Cash per second while placed.
+  # value: belt price and trade value; income: Cash per second while placed; rebirths: how many
+  # rebirths a player needs before they can buy it (everyone sees it ride the belt).
   collectibles:
     - { id: toastronaut, name: Toastronaut, rarity: Common, value: 0, income: 1 }
     - { id: wobblesock, name: Sir Wobblesock, rarity: Common, value: 50, income: 2 }
     - { id: pickle_pharaoh, name: Pickle Pharaoh, rarity: Rare, value: 400, income: 9 }
     - { id: bagelphant, name: Bagelphant, rarity: Rare, value: 900, income: 18 }
     - { id: moon_muffin, name: Moon Muffin Supreme, rarity: Legendary, value: 6000, income: 90 }
+    - { id: waffle_knight, name: Waffle Knight, rarity: Rare, value: 20000, income: 300, rebirths: 5 }
+    - { id: gummy_golem, name: Gummy Golem, rarity: Legendary, value: 120000, income: 1500, rebirths: 15 }
+    - { id: cosmic_croissant, name: Cosmic Croissant, rarity: Legendary, value: 800000, income: 8000, rebirths: 30 }
 # A robbed base can't be robbed again for 2 minutes, so no one is farmed; anyone may visit a
 # base until its host picks friends or nobody.
 social: { stealShield: 120, visits: everyone }
