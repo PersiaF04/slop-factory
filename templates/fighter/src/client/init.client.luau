@@ -170,11 +170,11 @@ local store = table.clone(Config.monetization.passes)
 for _, product in Config.monetization.products do
 	table.insert(store, product)
 end
-local storeKeys = { Enum.KeyCode.G, Enum.KeyCode.H, Enum.KeyCode.J }
-local storePads = { Enum.KeyCode.DPadDown, Enum.KeyCode.ButtonL3, Enum.KeyCode.ButtonR3 }
+local storeKeys = { Enum.KeyCode.G, Enum.KeyCode.H }
+local storePads = { Enum.KeyCode.DPadDown, Enum.KeyCode.ButtonL3 }
 for i, item in store do
 	if i > #storeKeys then
-		break -- room for three store buttons, each with its own key and gamepad button
+		break -- room for two store buttons, each with its own key and gamepad button
 	end
 	action(
 		`Store{i}`,
@@ -314,6 +314,69 @@ remotes:WaitForChild("RaidSync").OnClientEvent:Connect(function(raid)
 	bossFill.Size = UDim2.fromScale(raid.health / health, 1)
 end)
 
+-- Duels: one button challenges the nearest player or accepts an invite; the line above it
+-- shows the invite, both health bars as numbers, then the result.
+local duelLine = label({
+	Visible = false,
+	Size = UDim2.fromScale(0.3, 0.045),
+	Position = UDim2.fromScale(0.35, 0.63),
+})
+local duelButton = action(
+	"Duel",
+	{
+		Text = "⚔",
+		Size = UDim2.fromScale(0.08, 0.07),
+		Position = UDim2.fromScale(0.62, 0.69),
+	},
+	Enum.KeyCode.Y,
+	Enum.KeyCode.ButtonR3,
+	function()
+		remotes.Duel:FireServer()
+	end
+)
+local duelShown = 0 -- bumps on every update, so only the latest one may hide the line
+remotes:WaitForChild("DuelSync").OnClientEvent:Connect(function(duel)
+	duelShown += 1
+	local shown = duelShown
+	duelLine.Visible = true
+	if duel.invite then
+		duelLine.Text = `⚔ {duel.invite} ?`
+		Feedback.play(gui, "DuelInvite", "tap", { target = duelButton })
+	elseif duel.opponent then
+		duelLine.Text = `❤ {duel.health}  ⚔  {duel.opponent} ❤ {duel.theirs}`
+	elseif duel.won then
+		duelLine.Text = `🏆 +{duel.won} {Config.coins}`
+		Feedback.play(gui, "DuelWin", "wow", { target = duelLine, amount = duel.won })
+	else
+		duelLine.Text = if duel.forfeit then "🏆" else "💫"
+		Feedback.play(gui, "DuelEnd", if duel.lost then "fail" else "reward", { target = duelLine })
+	end
+	if not duel.opponent then
+		task.delay(if duel.invite then Config.duel.inviteSeconds else 4, function()
+			duelLine.Visible = duelLine.Visible and shown ~= duelShown
+		end)
+	end
+end)
+
+-- The timed event banner: on, with its boost and time left, or the countdown to the next one.
+-- Pure maths on the server clock (Rules.event), so it needs no remote.
+local eventLine = label({
+	BackgroundTransparency = 0.4,
+	Size = UDim2.fromScale(0.3, 0.035),
+	Position = UDim2.fromScale(0.35, 0.225),
+})
+task.spawn(function()
+	while true do
+		local boost, left = Rules.event(Config, math.floor(workspace:GetServerTimeNow()))
+		local clock = string.format("%d:%02d:%02d", left // 3600, left % 3600 // 60, left % 60)
+		local name = Config.returns.event.name
+		eventLine.Text = if boost > 0
+			then `⚡ {name} x{1 + boost} {clock}`
+			else `⏳ {name} {clock}`
+		task.wait(1)
+	end
+end)
+
 -- Power board: the top three and our own row with the gap to pass the next fighter, always on
 -- screen under the store (no toggle, so it costs no input binding).
 local boardRows = {}
@@ -331,5 +394,5 @@ remotes:WaitForChild("BoardSync").OnClientEvent:Connect(function(rows: { string 
 	end
 end)
 
-OnboardingHint.mount(gui, player, 0.24) -- first-minute hints, under the boss bar
+OnboardingHint.mount(gui, player, 0.265) -- first-minute hints, under the boss bar
 gui.Parent = player:WaitForChild("PlayerGui")

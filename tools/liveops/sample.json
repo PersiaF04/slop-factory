@@ -1,0 +1,16 @@
+{
+  "events": [
+    {
+      "id": "breeze-weekend",
+      "startsAt": 1798243200,
+      "endsAt": 1798416000,
+      "boost": 2
+    },
+    {
+      "id": "thunder-ray-window",
+      "startsAt": 1798848000,
+      "endsAt": 1799107200,
+      "items": ["thunder_ray"]
+    }
+  ]
+}
