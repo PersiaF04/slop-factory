@@ -16,6 +16,7 @@ local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
+local DailySpin = require(Framework.DailySpin)
 local Economy = require(Framework.Economy)
 local Inventory = require(Framework.Inventory)
 local Leaderboards = require(Framework.Leaderboards)
@@ -162,15 +163,19 @@ local live = LiveOps.start({
 	analytics = analytics,
 }, remotes)
 
-function train(player: Player, data: any, combo: number?)
+-- One Train tap's gain for this player now, with every multiplier source.
+local function gainOf(player: Player, data: any, combo: number?): number
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
 	stack.combo = { Rules.comboBonus(combo) }
 	stack.event = Rules.eventBonuses(LiveEvents, os.time()) -- Gust Hour x2, weekends +50%
 	local liveBonuses: { number } = multipliers.event or {}
 	table.move(liveBonuses, 1, #liveBonuses, #stack.event + 1, stack.event)
 	stack.friend = { social.bonus(player) }
-	local gain =
-		Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
+	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
+end
+
+function train(player: Player, data: any, combo: number?)
+	local gain = gainOf(player, data, combo)
 	economy:apply(
 		player,
 		data,
@@ -181,6 +186,9 @@ function train(player: Player, data: any, combo: number?)
 end
 
 local combos: { [Player]: { level: number, at: number } } = {}
+local function spinDay(): number -- the server's UTC day, never the client's clock
+	return os.time() // 86400
+end
 remote("Train", {}, function(player, data)
 	local now, last = os.clock(), combos[player]
 	local level = Rules.combo(last and last.level, last and last.at, now)
@@ -202,6 +210,11 @@ task.spawn(function()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
 				player:SetAttribute("EggPity", Rules.pityLeft(saved))
+				local day, last = spinDay(), combos[player]
+				if Rules.spinActive(last and last.at, os.clock()) then
+					DailySpin.play(saved, day, 1)
+				end
+				player:SetAttribute("SpinLeft", DailySpin.left(saved, day, Rules.SPIN.need) or -1)
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
@@ -277,6 +290,25 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		onboarding.did(player, "HatchEgg")
 	end
 end
+
+-- Free daily spin: spent once a day on the server (DailySpin marks it used before paying).
+local spinResult = Instance.new("RemoteEvent")
+spinResult.Name, spinResult.Parent = "SpinResult", remotes
+remote("Spin", {}, function(player, data)
+	local prize = DailySpin.spin(data, spinDay(), Rules.SPIN.need, Rules.SPIN.prizes, function()
+		return rng:NextNumber()
+	end)
+	if prize then
+		local amount = prize.amount * gainOf(player, data, nil)
+		economy:apply(
+			player,
+			data,
+			{ currency = Config.train.currency, amount = amount, reason = "Gameplay" }
+		)
+		player:SetAttribute("SpinLeft", -1)
+		spinResult:FireClient(player, prize.name, amount)
+	end
+end)
 
 remote("HatchEgg", {}, function(player, data)
 	buy(player, data, eggIsPaid and policy.restricted(player), nil)
