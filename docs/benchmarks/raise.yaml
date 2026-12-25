@@ -13,4 +13,4 @@ mechanics:
   - { id: weekend-event, uses: [Rules.event] }
   - { id: co-play-bonus, uses: [FriendBonus] }
   - { id: dress-up-accessories, uses: [Rules.dress] }
-  - { id: show-off-to-friends, uses: [Rules.worn] }
+  - { id: show-off-to-friends, uses: [Rules.worn, BillboardGui] }
