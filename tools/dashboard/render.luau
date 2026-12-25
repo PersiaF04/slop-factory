@@ -90,7 +90,7 @@ function Render.html(fixture: any, verdicts: any?, traces: { [string]: any }?): 
 			`<article><h2>{escape(s.name)}<span class="hint {s.hint}">{s.hint}</span></h2><dl>`
 				.. `<dt>D1 retention</dt><dd>{percent(s.d1)}</dd><dt>D7 retention</dt><dd>{percent(
 					s.d7
-				)}</dd>`
+				)}</dd><dt>D30 retention</dt><dd>{percent(s.d30)}</dd>`
 				.. `<dt>Avg session</dt><dd>{number(
 					s.avgSessionSeconds and s.avgSessionSeconds / 60,
 					"%.1f min"
