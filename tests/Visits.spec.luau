@@ -40,4 +40,19 @@ return function(t)
 		t.expect(not shield.protected("v", 201), "forgotten on leave")
 		t.expect(not pcall(StealShield.new, { seconds = -1 }))
 	end)
+
+	t.test("nextHost hops to the next other player in user-id order, wrapping round", function()
+		local ids = { 30, 10, 20 }
+		t.expect(Visits.nextHost(ids, 10, nil) == 20 and Visits.nextHost(ids, 10, 20) == 30)
+		t.expect(Visits.nextHost(ids, 10, 30) == 20, "wraps past the last host")
+		t.expect(Visits.nextHost({ 10 }, 10, nil) == nil, "alone: nowhere to visit")
+	end)
+
+	t.test("the visit setting cycles everyone, friends, nobody", function()
+		t.expect(
+			Visits.nextSetting("everyone") == "friends"
+				and Visits.nextSetting("friends") == "nobody"
+		)
+		t.expect(Visits.nextSetting("nobody") == "everyone")
+	end)
 end

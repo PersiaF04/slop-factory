@@ -41,6 +41,8 @@ roll: { seconds: 2 }
 pity: { rarity: Legend, after: 80 }
 # Active knots add 2 luck each; luck passes multiply; never above 8.
 luck: { max: 8, potion: { bonus: 2, seconds: 180 } }
+# Return hook: free Luck Potions on the first visit of each streak day (day 7 is the big one).
+returns: { daily: [1, 1, 1, 2, 2, 2, 4] }
 monetization:
   # Placeholder ids until the products exist on Roblox.
   products:

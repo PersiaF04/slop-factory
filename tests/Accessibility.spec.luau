@@ -10,6 +10,83 @@ local function player(id)
 	return { UserId = id, Parent = "Players", Kick = function() end }
 end
 
+-- Fake Instances for the panel's mount test: nodes keep a property bag, children by
+-- creation order, a signal per Activated and Roblox-style child access by name.
+local function fakeSignal()
+	local signal = { fns = {} }
+	function signal:Connect(fn)
+		table.insert(self.fns, fn)
+		return { Disconnect = function() end }
+	end
+	function signal:Fire(...)
+		for _, fn in self.fns do
+			fn(...)
+		end
+	end
+	return signal
+end
+
+local function fakeMake(className, props, parent)
+	local node = { _class = className, _children = {}, Name = className, Activated = fakeSignal() }
+	for key, value in props or {} do
+		node[key] = value
+	end
+	function node:FindFirstChildOfClass(class)
+		for _, child in self._children do
+			if child._class == class then
+				return child
+			end
+		end
+		return nil
+	end
+	node.Parent = parent
+	if parent and parent._children then
+		table.insert(parent._children, node)
+	end
+	return setmetatable(node, {
+		__index = function(self, key)
+			for _, child in self._children do
+				if child.Name == key then
+					return child
+				end
+			end
+			return nil
+		end,
+	})
+end
+
+local function fakeCas(bound)
+	return {
+		BindAction = function(_, name, fn)
+			bound[name] = fn
+		end,
+		SetTitle = function() end,
+		UnbindAction = function() end,
+	}
+end
+
+local fakeUi = {
+	scale = function(x, y)
+		return { sx = x, sy = y }
+	end,
+	udim = function(x, y)
+		return { x = x, y = y }
+	end,
+	vec = function(x, y)
+		return { x = x, y = y }
+	end,
+	safeInsets = function()
+		return "safe"
+	end,
+	autosizeY = function()
+		return "Y"
+	end,
+	key = function(name)
+		return name
+	end,
+	make = fakeMake,
+}
+
 return function(t)
 	t.test("settings validate before they are stored", function()
 		local data = {}
@@ -109,5 +186,58 @@ return function(t)
 		t.expect(#rows == 3 and rows[1].text == "Text size: 150%")
 		t.expect(rows[1].next == 1 and rows[2].next == false and rows[3].next == true)
 		t.expect(rows[2].text == "Reduced motion: On" and rows[3].text == "Camera shake: Off")
+	end)
+
+	t.test("panel mounts on fake Instances and drives intents (#339)", function()
+		local gui = fakeMake("ScreenGui", {})
+		local intents, sync, bound = {}, fakeSignal(), {}
+		local remotes = {
+			SetAccessibility = {
+				FireServer = function(_, key, value)
+					table.insert(intents, { key = key, value = value })
+				end,
+			},
+			AccessibilitySync = { OnClientEvent = sync },
+		}
+		local savedUi = AccessibilityPanel.ui
+		AccessibilityPanel.ui = fakeUi
+		local mounted = AccessibilityPanel.mount(remotes, nil, {
+			gui = gui,
+			cas = fakeCas(bound),
+			minText = 14,
+		})
+		AccessibilityPanel.ui = savedUi
+
+		t.expect(gui.ScreenInsets == "safe" and mounted.root.Parent == gui)
+		local gearMin = mounted.gear:FindFirstChildOfClass("UISizeConstraint").MinSize
+		t.expect(gearMin.x == 44 and gearMin.y == 44, "touch floor on the gear")
+		t.expect(
+			#mounted.buttons == 3 and mounted.buttons[1].Text == "Text size: 100%",
+			"rows shown from defaults before the first sync"
+		)
+
+		t.expect(mounted.root.Visible == false, "starts closed")
+		mounted.gear.Activated:Fire()
+		t.expect(mounted.root.Visible == true, "gear opens")
+		bound.AccessibilityMenu("AccessibilityMenu", "Begin")
+		t.expect(mounted.root.Visible == false, "action toggles")
+
+		mounted.buttons[2].Activated:Fire()
+		t.expect(
+			intents[1].key == "reducedMotion" and intents[1].value == true,
+			"toggle sends the next value"
+		)
+		mounted.buttons[1].Activated:Fire()
+		t.expect(intents[2].key == "textScale" and intents[2].value == 1.25)
+
+		sync:Fire({ textScale = 1.5, reducedMotion = true, cameraShake = true })
+		t.expect(mounted.buttons[1].Text == "Text size: 150%")
+		t.expect(mounted.buttons[1].UITextSizeConstraint.MinTextSize == 21)
+
+		local label = fakeMake("TextLabel", {})
+		mounted.applyText(label)
+		t.expect(label:FindFirstChildOfClass("UITextSizeConstraint").MinTextSize == 21)
+		sync:Fire(Accessibility.defaults())
+		t.expect(label.UITextSizeConstraint.MinTextSize == 14, "applyText follows syncs")
 	end)
 end

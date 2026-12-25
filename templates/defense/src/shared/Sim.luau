@@ -12,6 +12,7 @@ function Sim.new(config: any, difficultyId: string, players: { any }): any
 	local match = Rules.newMatch(config, difficultyId, players)
 	match.difficulty, match.players = difficultyId, players
 	match.wave, match.time, match.queue, match.enemies, match.nextEnemy = 0, 0, {}, {}, 0
+	match.bounty = 0 -- every kill's bounty, which each co-op player earns; a share pays Coins
 	match.cleared = 0 -- the last wave whose every enemy is gone, for the wave-clear moment
 	match.result = nil :: string?
 	return match
@@ -75,6 +76,7 @@ local function tick(
 				for _, player in match.players do -- co-op: every player earns the bounty
 					match.cash[player] += target.reward
 				end
+				match.bounty += target.reward
 				if Rules.byId(config.enemies, target.id).boss then
 					table.insert(events, { kind = "boss-kill", detail = target.id })
 				end

@@ -10,8 +10,10 @@ local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Rng.Config)
 local Analytics = require(Framework.Analytics)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
 local Odds = require(Framework.Odds)
@@ -139,6 +141,9 @@ function roll(player: Player, data: any)
 	onboarding.rewarded(player)
 	player:SetAttribute("Dry", data.dry)
 	result:FireClient(player, item.id, data.index)
+	for _, kind in Rules.moments(Config, data, item) do
+		moments.mark(kind, item.id, player)
+	end
 	if Rules.announces(Config, item.rarity) then
 		for _, other in Players:GetPlayers() do
 			if other ~= player then
@@ -213,6 +218,13 @@ local function onPlayerAdded(player: Player)
 		onboarding.start(player, next(data.index) ~= nil)
 		player:SetAttribute("Dry", data.dry)
 		player:SetAttribute("Equipped", data.equipped)
+		-- Return hook: today's streak potions, once per day on the server clock.
+		local gift = Rules.claimDaily(Config, data, os.time(), DailyStreak)
+		if gift > 0 then
+			analytics.custom(player, "DailyStreak", data.daily.streak)
+		end
+		player:SetAttribute("Streak", data.daily and data.daily.streak or 0)
+		player:SetAttribute("StreakGift", gift)
 		player.CharacterAdded:Connect(function(character)
 			character:WaitForChild("Head")
 			wear(player, data)
