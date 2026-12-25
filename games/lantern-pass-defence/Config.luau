@@ -90,7 +90,7 @@ return {
 		},
 	},
 	name = "Lantern Pass Defence",
-	rewards = { currency = "Coins", perWave = 12, win = 140 },
+	rewards = { currency = "Coins", perWave = 12, summonWin = 20, win = 140 },
 	saveVersion = 1,
 	slug = "lantern-pass-defence",
 	style = "anime",
