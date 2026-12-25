@@ -128,7 +128,13 @@ local function render()
 		return
 	end
 	growth.Text = Rules.growthLabel(view)
-	goals.Text = `{view.goal} · {view.longGoal}`
+	local social = Config.social and Config.social.friendBonus
+	local together = if view.friends > 0
+		then ` · Friends +{view.friends}%`
+		elseif social then ` · Friends +{math.floor(social.perFriend * 100)}% each`
+		else ""
+	local weekend = if view.event > 0 then ` · Weekend +{view.event}%` else ""
+	goals.Text = `{view.goal} · {view.longGoal}{together}{weekend}`
 	releaseButton.Visible = view.canRelease
 	for stat, bar in bars do
 		local value = view.stats[stat] or 0

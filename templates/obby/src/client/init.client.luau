@@ -35,6 +35,33 @@ end
 local stageLabel =
 	label({ Size = UDim2.fromScale(0.5, 0.07), Position = UDim2.fromScale(0.25, 0.02) })
 
+-- Goals and unlocks come from the server (player attributes): the next checkpoint, the longer
+-- climb, and a banner when a trail unlocks.
+local nextGoal = label({ Size = UDim2.fromScale(0.5, 0.05), Position = UDim2.fromScale(0.25, 0.1) })
+local longGoal =
+	label({ Size = UDim2.fromScale(0.5, 0.04), Position = UDim2.fromScale(0.25, 0.16) })
+longGoal.BackgroundTransparency = 0.5
+local banner = label({
+	Size = UDim2.fromScale(0.6, 0.1),
+	Position = UDim2.fromScale(0.2, 0.3),
+	BackgroundColor3 = accent,
+	Visible = false,
+})
+local function showGoals()
+	nextGoal.Text = player:GetAttribute("NextGoal") or ""
+	longGoal.Text = player:GetAttribute("LongGoal") or ""
+	longGoal.Visible = longGoal.Text ~= ""
+end
+player:GetAttributeChangedSignal("NextGoal"):Connect(showGoals)
+player:GetAttributeChangedSignal("LongGoal"):Connect(showGoals)
+player:GetAttributeChangedSignal("Unlocked"):Connect(function()
+	banner.Text, banner.Visible = `+ {player:GetAttribute("Unlocked")}`, true
+	task.delay(3, function()
+		banner.Visible = false
+	end)
+end)
+showGoals()
+
 local skip = label({
 	ClassName = "TextButton",
 	Text = "Skip stage",

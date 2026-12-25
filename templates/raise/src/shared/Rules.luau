@@ -176,17 +176,25 @@ function Rules.daily(config: any): any
 	return { currency = config.coins, rewards = config.returns.daily }
 end
 
+-- The timed event: the weekend boost, Saturday 00:00 to Monday 00:00 UTC (as the framework's
+-- LiveEvents.weekends preset), else 0. Unix day 0 was a Thursday.
+function Rules.event(config: any, now: number): number
+	local weekday = (now // 86400 + 4) % 7 -- 0 is Sunday, 6 Saturday
+	return if weekday == 0 or weekday == 6 then config.returns.weekend else 0
+end
+
 -- Advances the save to `now`. Offline (on join) the capped decay runs and the creature pays
 -- the overnight share of its coins for the capped time away; online the
 -- stats decay, auto care tops them up to `level`, the creature grows at `speed` and earns
--- coins by its form. A fresh save (updatedAt 0) only starts its clock. Returns whole coins earned (fractions carry over) and any evolution.
+-- coins by its form, all times the lineage plus `boost`. A fresh save (updatedAt 0) only starts its clock. Returns whole coins earned (fractions carry over) and any evolution.
 function Rules.tick(
 	config: any,
 	data: any,
 	now: number,
 	offline: boolean,
 	level: number,
-	speed: number
+	speed: number,
+	boost: number? -- online bonus on coins and growth, e.g. 0.3 for friends in the server
 ): (number, any)
 	local seconds = if data.updatedAt > 0 then math.max(0, now - data.updatedAt) else 0
 	data.updatedAt = now
@@ -206,6 +214,7 @@ function Rules.tick(
 	if level > 0 then
 		Rules.autoCare(config, data, level)
 	end
+	legacy += boost or 0
 	local evolved = Rules.grow(config, data, seconds, speed * legacy)
 	perMinute = if data.evolution
 		then config.evolutions.coins
