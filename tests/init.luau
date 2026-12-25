@@ -64,6 +64,7 @@ local SPECS = {
 	AnalyticsQuery = require("./AnalyticsQuery.spec"),
 	AnalyticsJob = require("./AnalyticsJob.spec"),
 	Errors = require("./Errors.spec"),
+	Badges = require("./Badges.spec"),
 }
 
 local passed, failed = 0, 0
