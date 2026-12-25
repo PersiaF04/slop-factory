@@ -169,6 +169,7 @@ local SPECS = {
 	Device = require("./Device.spec"),
 	Fit = require("./Fit.spec"),
 	HudGate = require("./HudGate.spec"),
+	WorldBehaviours = require("./WorldBehaviours.spec"),
 	Placement = require("./Placement.spec"),
 	Actions = require("./Actions.spec"),
 	Onboarding = require("./Onboarding.spec"),
