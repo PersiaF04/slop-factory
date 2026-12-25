@@ -2,6 +2,7 @@
 -- Server authority: clients only name a stat to train or a technique to use (checked by
 -- Validate); the server owns stats, timers, boss health and coins, and pays each fighter who
 -- damaged a boss once when it falls (Raid.rewards).
+local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -13,6 +14,7 @@ local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
+local Leaderboards = require(Framework.Leaderboards)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
@@ -254,7 +256,50 @@ task.spawn(function()
 	end
 end)
 
+-- Global power board (show-off goal): total stats, written by the server every minute and on
+-- leave; every minute each player gets the top three plus their own row and gap.
+local board = Leaderboards.new(
+	DataStoreService:GetOrderedDataStore(`{Config.name}_Power`),
+	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
+)
+local boardSync = remote("BoardSync")
+local names: { [number]: string } = {}
+task.spawn(function()
+	while true do
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				board.submit(player.UserId, Rules.total(Config, data))
+			end
+		end
+		local entries = board.top(1)
+		for _, entry in entries do
+			if not names[entry.userId] then
+				local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, entry.userId)
+				names[entry.userId] = if ok then name else tostring(entry.userId)
+			end
+			entry.name = names[entry.userId]
+		end
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				local viewer = {
+					userId = player.UserId,
+					name = player.DisplayName,
+					score = Rules.total(Config, data),
+				}
+				boardSync:FireClient(player, Rules.boardRows(entries, viewer, 3))
+			end
+		end
+		task.wait(60)
+	end
+end)
+
 Players.PlayerRemoving:Connect(function(player)
+	local data = saves.get(player)
+	if data then
+		task.spawn(board.submit, player.UserId, Rules.total(Config, data))
+	end
 	analytics.left(player)
 	onboarding.left(player)
 	saves.release(player)
