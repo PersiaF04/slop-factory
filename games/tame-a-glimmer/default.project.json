@@ -11,6 +11,7 @@
         "Goals": { "$path": "../../templates/tame/src/shared/Goals.luau" },
         "Hooks": { "$path": "../../templates/tame/src/shared/Hooks.luau" },
         "Rules": { "$path": "../../templates/tame/src/shared/Rules.luau" },
+        "Slots": { "$path": "../../templates/tame/src/shared/Slots.luau" },
         "Trade": { "$path": "../../templates/tame/src/shared/Trade.luau" },
         "Config": { "$path": "Config.luau" }
       }
