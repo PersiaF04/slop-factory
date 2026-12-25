@@ -1,0 +1,207 @@
+-- Collector client: mobile-first HUD. Scale-based layout, 44px touch targets, thumb-reachable
+-- actions along the bottom. Shows server state from View and sends intents only.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
+local Config = require(ReplicatedStorage.Collector.Config)
+local View = require(ReplicatedStorage.Collector.View)
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local player = Players.LocalPlayer
+local collection = Collectibles.new(Config.collection)
+
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn = "CollectorUI", false
+
+local function make(className: string, props: { [string]: any }, parent: Instance): any
+	local instance = Instance.new(className)
+	for key, value in props do
+		(instance :: any)[key] = value
+	end
+	instance.Parent = parent
+	return instance
+end
+
+local function button(text: string, parent: Instance, onClick: () -> ()): TextButton
+	local b = make(
+		"TextButton",
+		{ Text = text, Size = UDim2.new(1, 0, 0, 44), TextScaled = true },
+		parent
+	)
+	make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, b)
+	b.Activated:Connect(onClick)
+	return b
+end
+
+-- A scrolling list whose rows are rebuilt from a View model.
+local function list(position: UDim2, size: UDim2): ScrollingFrame
+	local frame = make("ScrollingFrame", {
+		Position = position,
+		Size = size,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		BackgroundTransparency = 0.5,
+	}, gui)
+	make("UIListLayout", { Padding = UDim.new(0, 4) }, frame)
+	return frame
+end
+local function fill(
+	frame: ScrollingFrame,
+	rows: { any },
+	onRow: (row: any) -> (),
+	muted: (row: any) -> boolean
+)
+	for _, child in frame:GetChildren() do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+	for _, row in rows do
+		local b = button(row.text, frame, function()
+			onRow(row)
+		end)
+		b.AutoButtonColor, b.TextTransparency = not muted(row), if muted(row) then 0.5 else 0
+	end
+end
+
+local cash = make("TextLabel", {
+	Size = UDim2.fromScale(0.4, 0.07),
+	Position = UDim2.fromScale(0.5, 0.02),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextScaled = true,
+	BackgroundTransparency = 0.4,
+}, gui)
+local function balance(): number
+	local stats = player:FindFirstChild("leaderstats")
+	local value = stats and stats:FindFirstChild(Config.cash)
+	return if value then value.Value else 0
+end
+
+local beltList = list(UDim2.fromScale(0.69, 0.12), UDim2.fromScale(0.3, 0.45))
+local mineList = list(UDim2.fromScale(0.01, 0.12), UDim2.fromScale(0.28, 0.45))
+local grabList = list(UDim2.fromScale(0.36, 0.12), UDim2.fromScale(0.28, 0.3))
+
+local items, tradeState = {}, nil
+local tradePanel = make("Frame", {
+	Position = UDim2.fromScale(0.5, 0.45),
+	Size = UDim2.fromScale(0.5, 0.5),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Visible = false,
+}, gui)
+make("UIListLayout", { Padding = UDim.new(0, 4) }, tradePanel)
+local theirsLabel =
+	make("TextLabel", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, tradePanel)
+local offerList = make("ScrollingFrame", {
+	Size = UDim2.fromScale(1, 0.5),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+}, tradePanel)
+make("UIListLayout", { Padding = UDim.new(0, 4) }, offerList)
+local confirm = button("Confirm", tradePanel, function()
+	remotes.TradeConfirm:FireServer()
+end)
+button("Cancel", tradePanel, function()
+	remotes.TradeCancel:FireServer()
+end)
+
+-- Rebuilds the trade panel from the server's state; tapping a character changes the offer.
+local function showTrade()
+	tradePanel.Visible = tradeState ~= nil
+	if not tradeState then
+		return
+	end
+	local panel = View.trade(collection, items, tradeState)
+	theirsLabel.Text = `They offer: {if panel.theirs == "" then "nothing yet" else panel.theirs}`
+	confirm.Text = panel.status
+	fill(offerList, panel.mine, function(row)
+		remotes.TradeOffer:FireServer(View.toggle(tradeState.mine, row.uid))
+	end, function(row)
+		return not row.offered
+	end)
+end
+remotes.TradeSync.OnClientEvent:Connect(function(state)
+	tradeState = state
+	showTrade()
+end)
+
+remotes.InventorySync.OnClientEvent:Connect(function(synced)
+	items = synced or {}
+	showTrade()
+	fill(mineList, View.inventory(collection, items), function(row)
+		remotes.Place:FireServer(row.uid, not row.placed)
+	end, function(row)
+		return not row.placed
+	end)
+end)
+
+remotes.WorldSync.OnClientEvent:Connect(function(world)
+	cash.Text = `{Config.cash} {balance()}`
+	fill(beltList, View.belt(collection, world.belt, world.now, balance()), function(row)
+		remotes.Buy:FireServer(row.uid)
+	end, function(row)
+		return not row.canBuy
+	end)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local at = root
+		and View.baseAt(
+			world.bases,
+			tostring(player.UserId),
+			root.Position.X,
+			root.Position.Z,
+			Config.steal.range
+		)
+	fill(grabList, if at then View.grabbable(collection, world.bases[at]) else {}, function(row)
+		remotes.Grab:FireServer(tonumber(at), row.uid)
+	end, function()
+		return false
+	end)
+	grabList.Visible = at ~= nil
+end)
+
+-- Thumb-zone actions: lock your base, deliver what you carry, tag a thief, ask to trade.
+local bar = make("Frame", {
+	Size = UDim2.fromScale(0.9, 0.1),
+	Position = UDim2.fromScale(0.5, 0.97),
+	AnchorPoint = Vector2.new(0.5, 1),
+	BackgroundTransparency = 1,
+}, gui)
+make(
+	"UIGridLayout",
+	{ CellSize = UDim2.new(1 / 3, -8, 1, 0), CellPadding = UDim2.fromOffset(8, 0) },
+	bar
+)
+button("Lock base", bar, function()
+	remotes.Lock:FireServer()
+end)
+button("Deliver", bar, function()
+	remotes.Deliver:FireServer()
+end)
+local function nearby(range: number): { number }
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local others = {}
+	for _, other in Players:GetPlayers() do
+		local theirs = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		if other ~= player and root and theirs then
+			local offset = theirs.Position - root.Position
+			table.insert(
+				others,
+				{ userId = other.UserId, offset = { offset.X, offset.Y, offset.Z } }
+			)
+		end
+	end
+	return View.inReach(others, range)
+end
+button("Tag thief", bar, function()
+	-- The server tags only a thief carrying one of this player's characters.
+	for _, userId in nearby(Config.steal.tagRange) do
+		remotes.Tag:FireServer(userId)
+	end
+end)
+button("Trade", bar, function()
+	local userId = nearby(Config.steal.range)[1] -- the other player must ask back
+	if userId then
+		remotes.TradeAsk:FireServer(userId)
+	end
+end)
+
+gui.Parent = player:WaitForChild("PlayerGui")

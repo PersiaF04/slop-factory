@@ -45,20 +45,22 @@ function Rules.unlockZone(
 	return ok, reason
 end
 
--- Buys one egg: checks for inventory room first, then spends the price, then adds the pet
--- picked by `roll` (server RNG). Returns the new item's uid.
+-- Buys one egg: checks for inventory room first, then spends the price (`cost`, the egg's by
+-- default), then adds the pet picked by `roll` (server RNG). Returns the new item's uid.
 function Rules.hatch(
 	config: any,
 	economy: any,
 	inventory: any,
 	owner: any,
 	data: any,
-	roll: () -> string
+	roll: () -> string,
+	cost: number?
 ): (string?, string?)
 	if inventory:count(data) >= inventory.capacity then
 		return nil, "inventory full"
 	end
-	local price = { currency = config.egg.currency, amount = -config.egg.cost, reason = "Shop" }
+	local amount = -(cost or config.egg.cost)
+	local price = { currency = config.egg.currency, amount = amount, reason = "Shop" }
 	local ok, reason = economy:apply(owner, data, price)
 	if not ok then
 		return nil, reason
@@ -75,6 +77,33 @@ function Rules.passBonus(config: any, owns: (passId: number) -> boolean): number
 		end
 	end
 	return bonus
+end
+
+-- Egg luck (see framework Odds): 1 plus every owned pass's `luck` perk.
+function Rules.luck(config: any, owns: (passId: number) -> boolean): number
+	local luck = 1
+	for _, pass in config.monetization.passes do
+		if pass.perk.luck and owns(pass.id) then
+			luck += pass.perk.luck
+		end
+	end
+	return luck
+end
+
+-- An egg is a paid random item when its currency can be bought with Robux (a product grants it).
+function Rules.isPaid(config: any, currency: string): boolean
+	for _, product in config.monetization.products do
+		if product.grant.currency == currency then
+			return true
+		end
+	end
+	return false
+end
+
+-- Roll sources and their odds tables, for the paid-random-items gate (tests/OddsGate.spec).
+function Rules.rollSources(config: any): { any }
+	local paid = Rules.isPaid(config, config.egg.currency)
+	return { { name = config.egg.name, rarities = config.collection.rarities, paid = paid } }
 end
 
 -- Multipliers stack for this player: rebirths, equipped pets and an optional pass bonus.

@@ -11,8 +11,8 @@ permissions:
 
 jobs:
   check:
-    # The free self-hosted runner on the harmony server (ARM64): hosted minutes for this private repo are billed.
-    runs-on: [self-hosted, harmony]
+    # Hosted runners are free while the repo is public (until 2027-01-01); a public repo must never use the self-hosted runner.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain

@@ -29,6 +29,25 @@ local CHECKS = {
 			table.insert(errors, `collection: {err}`)
 		end
 	end,
+	collector = function(spec: any, errors: { string })
+		if not table.find(spec.currencies, spec.cash) then
+			table.insert(errors, `cash: unknown currency {spec.cash}`)
+		end
+		local ok, err = pcall(Collectibles.new, spec.collection)
+		if not ok then
+			table.insert(errors, `collection: {err}`)
+		end
+		local free = false
+		for _, character in spec.collection.collectibles do
+			free = free or character.value == 0
+		end
+		if not free then
+			table.insert(
+				errors,
+				"collection.collectibles: needs a free (value 0) character to start"
+			)
+		end
+	end,
 	obby = function(spec: any, errors: { string })
 		for index, product in spec.monetization.products do
 			if product.grant.action ~= "skipStage" then
@@ -37,6 +56,29 @@ local CHECKS = {
 					`monetization.products[{index}].grant.action: must be skipStage`
 				)
 			end
+		end
+	end,
+	tycoon = function(spec: any, errors: { string })
+		for field, currency in { cash = spec.cash, ["rebirth.currency"] = spec.rebirth.currency } do
+			if not table.find(spec.currencies, currency) then
+				table.insert(errors, `{field}: unknown currency {currency}`)
+			end
+		end
+		local first = spec.buttons[1]
+		if first.cost ~= 0 or first.kind ~= "dropper" or first.requires then
+			table.insert(errors, "buttons[1]: must be a free dropper with no requirement")
+		end
+		local seen = {}
+		for index, button in spec.buttons do
+			local path = `buttons[{index}]`
+			if seen[button.id] then
+				table.insert(errors, `{path}.id: duplicate {button.id}`)
+			elseif button.requires and not seen[button.requires] then
+				table.insert(errors, `{path}.requires: must name an earlier button`)
+			elseif button.kind == "dropper" and not (button.value and button.interval) then
+				table.insert(errors, `{path}: a dropper needs value and interval`)
+			end
+			seen[button.id] = true
 		end
 	end,
 }

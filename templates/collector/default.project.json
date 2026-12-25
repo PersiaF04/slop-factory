@@ -1,0 +1,34 @@
+{
+  "name": "collector",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": {
+        "$path": "../../packages/framework/src"
+      },
+      "Collector": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "CollectorServer": {
+        "$path": "src/server"
+      }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": {
+          "$path": "../../vendor/ProfileStore.luau"
+        }
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "CollectorClient": {
+          "$path": "src/client"
+        }
+      }
+    }
+  }
+}

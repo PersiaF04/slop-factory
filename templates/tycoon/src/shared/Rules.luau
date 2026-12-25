@@ -1,0 +1,188 @@
+--!strict
+-- Pure tycoon rules: plot claims, build buttons, dropper income, the collector, idle
+-- income, passes and rebirth.
+-- data.built[id] = true for every bought button; data.pending is cash waiting in the collector.
+
+local Rules = {}
+
+-- Gives `owner` the first free plot (plots[i] is its owner or false); one plot per owner.
+function Rules.claim(plots: { any }, owner: any): number?
+	if table.find(plots, owner) then
+		return nil
+	end
+	local index = table.find(plots, false)
+	if index then
+		plots[index] = owner
+	end
+	return index
+end
+
+-- Frees the owner's plot when they leave; returns its index.
+function Rules.release(plots: { any }, owner: any): number?
+	local index = table.find(plots, owner)
+	if index then
+		plots[index] = false
+	end
+	return index
+end
+
+Rules.PLOT_SIZE = 100
+Rules.PLOT_GAP = 20
+
+-- Plot `index`'s centre, side by side along X.
+function Rules.plotOrigin(index: number): { number }
+	return { (index - 1) * (Rules.PLOT_SIZE + Rules.PLOT_GAP), 0, 0 }
+end
+
+-- Button `index` of a plot: its pad near the front edge and what it builds behind it,
+-- relative to the plot's centre, one 10-stud lane per button.
+function Rules.slot(index: number): (number, { number }, { number })
+	local x = (index - 1) * 10 - Rules.PLOT_SIZE / 2 + 10
+	return x, { x, 1, Rules.PLOT_SIZE / 2 - 10 }, { x, 4, 0 }
+end
+
+function Rules.button(config: any, id: string): any
+	for _, button in config.buttons do
+		if button.id == id then
+			return button
+		end
+	end
+	return nil
+end
+
+-- A button is shown (and buyable) once its requirement is built and until it is bought.
+function Rules.available(config: any, data: any, id: string): boolean
+	local button = Rules.button(config, id)
+	local built = data.built or {}
+	return button ~= nil and not built[id] and (button.requires == nil or built[button.requires])
+end
+
+-- Buys a button with the cash currency through the economy ledger, once.
+function Rules.buy(config: any, economy: any, owner: any, data: any, id: string): (boolean, string?)
+	if not Rules.available(config, data, id) then
+		return false, "not available"
+	end
+	local cost = Rules.button(config, id).cost
+	local ok, reason =
+		economy:apply(owner, data, { currency = config.cash, amount = -cost, reason = "Shop" })
+	if ok then
+		data.built = data.built or {}
+		data.built[id] = true
+	end
+	return ok, reason
+end
+
+-- Cash the built droppers drop at whole second `second`, scaled and floored.
+function Rules.drops(config: any, data: any, second: number, multiplier: number): number
+	local total = 0
+	for _, button in config.buttons do
+		if
+			button.kind == "dropper"
+			and (data.built or {})[button.id]
+			and second % button.interval == 0
+		then
+			total += button.value
+		end
+	end
+	return math.floor(total * multiplier)
+end
+
+-- Collecting moves the collector's cash into the balance in one ledger entry.
+function Rules.collect(config: any, economy: any, owner: any, data: any): number
+	local pending = data.pending or 0
+	if pending <= 0 then
+		return 0
+	end
+	local ok = economy:apply(
+		owner,
+		data,
+		{ currency = config.cash, amount = pending, reason = "Gameplay" }
+	)
+	if not ok then
+		return 0
+	end
+	data.pending = 0
+	return pending
+end
+
+-- Cash per second of the built droppers, before multipliers.
+function Rules.perSecond(config: any, data: any): number
+	local total = 0
+	for _, button in config.buttons do
+		if button.kind == "dropper" and (data.built or {})[button.id] then
+			total += button.value / button.interval
+		end
+	end
+	return total
+end
+
+-- One second of play: droppers pay into the collector; Auto Collect owners bank it at once.
+function Rules.tick(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	second: number,
+	multiplier: number,
+	autoCollect: boolean
+)
+	data.pending = (data.pending or 0) + Rules.drops(config, data, second, multiplier)
+	if autoCollect then
+		Rules.collect(config, economy, owner, data)
+	end
+end
+
+-- Idle income: while away the base earns `idle.rate` of its usual pay into the collector,
+-- for at most `idle.maxOfflineSeconds`. A clock that went backwards pays nothing.
+function Rules.offline(config: any, data: any, now: number, multiplier: number): number
+	local away = math.clamp(now - (data.lastSeen or now), 0, config.idle.maxOfflineSeconds)
+	local amount = math.floor(Rules.perSecond(config, data) * away * config.idle.rate * multiplier)
+	data.pending = (data.pending or 0) + amount
+	data.lastSeen = now
+	return amount
+end
+
+-- Owned pass perks (`owns(passId)`): summed cash bonus and whether collecting is automatic.
+function Rules.perks(config: any, owns: (passId: number) -> boolean): (number, boolean)
+	local bonus, autoCollect = 0, false
+	for _, pass in config.monetization.passes do
+		if owns(pass.id) then
+			bonus += pass.perk.bonus or 0
+			autoCollect = autoCollect or pass.perk.autoCollect == true
+		end
+	end
+	return bonus, autoCollect
+end
+
+-- Cash multiplier, the same stack as Multipliers.total: rebirth and cash-pass sources multiply.
+function Rules.multiplier(config: any, data: any, passBonus: number): number
+	return (1 + config.rebirth.bonusPerRebirth * (data.rebirths or 0)) * (1 + passBonus)
+end
+
+-- After a successful Rebirth.perform the base is torn down to build again.
+function Rules.teardown(data: any)
+	data.built = {}
+	data.pending = 0
+end
+
+-- Short number for small screens: 999, 1.2K, 3.4M, 5.6B, 7.8T.
+function Rules.abbreviate(n: number): string
+	local units = { T = 1e12, B = 1e9, M = 1e6, K = 1e3 }
+	for _, suffix in { "T", "B", "M", "K" } do
+		if math.abs(n) >= units[suffix] then
+			return string.format("%.1f%s", math.floor(n / units[suffix] * 10) / 10, suffix)
+		end
+	end
+	return tostring(math.floor(n))
+end
+
+-- Defaults for a new save, derived from the config.
+function Rules.defaults(config: any): { [string]: any }
+	local currencies = {}
+	for _, currency in config.currencies do
+		currencies[currency] = 0
+	end
+	return { currencies = currencies, built = {}, pending = 0, rebirths = 0 }
+end
+
+return Rules

@@ -25,6 +25,18 @@ local SPECS = {
 	FactorySpec = require("./FactorySpec.spec"),
 	FactoryGolden = require("./FactoryGolden.spec"),
 	Obby = require("./Obby.spec"),
+	Collector = require("./Collector.spec"),
+	Tycoon = require("./Tycoon.spec"),
+	Heist = require("./Heist.spec"),
+	CollectorView = require("./CollectorView.spec"),
+	AssetsPng = require("./AssetsPng.spec"),
+	Grow = require("./Grow.spec"),
+	Odds = require("./Odds.spec"),
+	RandomPolicy = require("./RandomPolicy.spec"),
+	OddsGate = require("./OddsGate.spec"),
+	Defense = require("./Defense.spec"),
+	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
+	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),
 }
 

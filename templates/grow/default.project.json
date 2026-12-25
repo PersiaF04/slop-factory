@@ -1,0 +1,10 @@
+{
+  "name": "grow",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": { "$path": "../../packages/framework/src" },
+      "Grow": { "$path": "src/shared" }
+    }
+  }
+}
