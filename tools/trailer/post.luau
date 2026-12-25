@@ -21,14 +21,24 @@ if not spec then
 	process.exit(1)
 end
 local youtube = YouTube.new(process.env, net.request)
-for _, post in Export.manifests(spec).shorts do
-	local path = `{dir}/{post.file}`
-	if not fs.isFile(path) then
+-- After a laugh test only its survivors post, and only once a real viewer has approved them.
+local path = `out/promo/{spec.slug}/laugh.json`
+local laugh = if fs.isFile(path) then serde.decode("json", fs.readFile(path)) else nil
+if youtube and laugh and laugh.viewer ~= "approved" then
+	print(`{path} is waiting for a viewer: dry run only`)
+	youtube = nil
+end
+for _, post in Export.manifests(spec, laugh and laugh.keep).shorts do
+	local video = `{dir}/{post.file}`
+	if not fs.isFile(video) then
 		continue
 	end
 	if youtube then
 		print(
-			`posted {post.file}: https://youtube.com/shorts/{youtube.upload(post, fs.readFile(path))}`
+			`posted {post.file}: https://youtube.com/shorts/{youtube.upload(
+				post,
+				fs.readFile(video)
+			)}`
 		)
 	else
 		print(`dry run: would post {post.file} as "{post.title}"`)
