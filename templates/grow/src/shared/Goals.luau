@@ -27,6 +27,14 @@ Goals.TEXT = {
 	alone = "No gardens to visit yet",
 	home = "Home",
 	rare = "%s harvested a %s %s!",
+	trade = "Trade nearby",
+	theirs = "Their offer: %s",
+	offerCrop = "Offer %s (have %d)",
+	clearOffer = "Clear my offer: %s",
+	confirm = "Confirm trade",
+	confirmed = "Confirmed, waiting",
+	cancel = "Cancel trade",
+	nothing = "nothing",
 	setDone = "%s set +%d%%: %s",
 	setOpen = "%s %d/%d: %s",
 }
@@ -123,6 +131,23 @@ function Goals.index(config: any, index: any): { string }
 		)
 	end
 	return lines
+end
+
+-- A crop's name from its variant key: "Giant Glowbean", or just "Glowbean" when plain.
+function Goals.crop(config: any, key: string): string
+	local id, mutation = string.match(key, "^([^/]+)/(.+)$")
+	local seed = Rules.seed(config, id or key)
+	local name = if seed then seed.name else key
+	return if mutation and mutation ~= "Plain" then `{mutation} {name}` else name
+end
+
+-- An offer as text for the trade panel.
+function Goals.offer(config: any, keys: { string }): string
+	local names = {}
+	for _, key in keys do
+		table.insert(names, Goals.crop(config, key))
+	end
+	return if #names > 0 then table.concat(names, ", ") else Goals.TEXT.nothing
 end
 
 -- Both goals on two lines, for the HUD label.
