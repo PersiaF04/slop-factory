@@ -290,12 +290,21 @@ Players.PlayerRemoving:Connect(function()
 	task.defer(listPeople)
 end)
 listPeople()
--- An open trade shows both offers above the roster, whose rows add or remove creatures.
-local panel = make("Frame", panels.roster, { Visible = false, Size = UDim2.fromScale(1, 0.35) })
+-- An open trade shows both offers above the roster, whose rows add or remove creatures. The
+-- header keeps its height on every screen: the offers' three lines at 14 and a 44 pt row.
+local TRADE_OFFERS, TRADE_ROW = 3 * 18, 44
+local panel = make("Frame", panels.roster, {
+	Visible = false,
+	Size = UDim2.new(1, 0, 0, TRADE_OFFERS + TRADE_ROW),
+})
 make("UIListLayout", panel, {})
-local offers = make("TextLabel", panel, { TextScaled = true, Size = UDim2.fromScale(1, 0.6) })
+local offers =
+	make("TextLabel", panel, { TextScaled = true, Size = UDim2.new(1, 0, 0, TRADE_OFFERS) })
 make("UITextSizeConstraint", offers, { MinTextSize = 14 })
-local choices = make("Frame", panel, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 0.4) })
+local choices = make("Frame", panel, {
+	BackgroundTransparency = 1,
+	Size = UDim2.new(1, 0, 0, TRADE_ROW),
+})
 make("UIListLayout", choices, { FillDirection = Enum.FillDirection.Horizontal })
 local confirm = button(choices, "", function()
 	remotes.TradeConfirm:FireServer()
@@ -310,7 +319,7 @@ remotes.TradeAsked.OnClientEvent:Connect(function(name: string)
 end)
 remotes.TradeSync.OnClientEvent:Connect(function(view)
 	trading, panel.Visible = view, view ~= nil
-	lists.roster.Size = UDim2.fromScale(1, if view then 0.65 else 1)
+	lists.roster.Size = UDim2.new(1, 0, 1, if view then -(TRADE_OFFERS + TRADE_ROW) else 0)
 	if view and not panels.roster.Visible then
 		Panels.toggle(panels, "roster")
 	end
