@@ -35,6 +35,14 @@ local SPECS = {
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
 	Tame = require("./Tame.spec"),
+	Raise = require("./Raise.spec"),
+	Defense = require("./Defense.spec"),
+	DefenseSim = require("./DefenseSim.spec"),
+	DefenseMeta = require("./DefenseMeta.spec"),
+	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
+	AssetsPlan = require("./AssetsPlan.spec"),
+	Publish = require("./Publish.spec"),
+	AssetsCommand = require("./AssetsCommand.spec"),
 }
 
 local passed, failed = 0, 0

@@ -7,7 +7,12 @@
     "template": { "enum": ["simulator"] },
     "name": { "type": "string", "minLength": 1 },
     "slug": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9%-]*$" },
+    "publish": {
+      "type": "object", "additionalProperties": false, "required": ["universeId", "devPlaceId", "livePlaceId"],
+      "properties": { "universeId": { "type": "integer", "minimum": 1 }, "devPlaceId": { "type": "integer", "minimum": 1 }, "livePlaceId": { "type": "integer", "minimum": 1 } }
+    },
     "saveVersion": { "type": "integer", "minimum": 1 },
+    "assets": {"type": "object", "additionalProperties": false, "required": ["icon", "thumbnail", "sfx"], "properties": {"icon": {"type": "integer", "minimum": 0}, "thumbnail": {"type": "integer", "minimum": 0}, "sfx": {"type": "object"}}},
     "theme": {
       "type": "object", "additionalProperties": false, "required": ["primary", "accent"],
       "properties": {

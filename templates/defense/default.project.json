@@ -1,0 +1,34 @@
+{
+  "name": "defense",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": {
+        "$path": "../../packages/framework/src"
+      },
+      "Defense": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "DefenseServer": {
+        "$path": "src/server"
+      }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": {
+          "$path": "../../vendor/ProfileStore.luau"
+        }
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "DefenseClient": {
+          "$path": "src/client"
+        }
+      }
+    }
+  }
+}
