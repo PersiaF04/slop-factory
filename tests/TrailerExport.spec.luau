@@ -1,3 +1,4 @@
+local Clips = require("../tools/trailer/clips")
 local Export = require("../tools/trailer/export")
 local Spec = require("../tools/factory/spec")
 local fs = require("@lune/fs")
@@ -7,6 +8,22 @@ local serde = require("@lune/serde")
 return function(t)
 	local text = fs.readFile("games/kite-rush/spec.yaml")
 	local spec = assert(Spec.parse(text, "simulator"))
+
+	-- CI renders one series clip to `<variant id>.mp4` and expects post to find it (#330).
+	t.test("every series variant's props file has a manifest file", function()
+		local files = {}
+		for _, post in Export.manifests(spec).tiktok do
+			files[post.file] = true
+		end
+		local count = 0
+		for n, clip in Clips.build(spec) do
+			for _, variant in Clips.variants(spec, clip, n) do
+				count += 1
+				t.expect(files[`{variant.id}.mp4`], `no manifest file for {variant.id}`)
+			end
+		end
+		t.expect(count >= 15, `only {count} variants`)
+	end)
 
 	t.test("every platform gets every variant with a disclosed, in-limit post", function()
 		local manifests = Export.manifests(spec)
