@@ -16,6 +16,7 @@ local Kit = require(ReplicatedStorage.Collector.Kit)
 local MapKit = require(Framework.MapKit)
 local Inventory = require(Framework.Inventory)
 local Monetization = require(Framework.Monetization)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Rebirth = require(Framework.Rebirth)
@@ -25,6 +26,7 @@ local SaveSchema = require(Framework.SaveSchema)
 local StealShield = require(Framework.StealShield)
 local Trades = require(Framework.Trades)
 local Saves = require(Framework.Saves)
+local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
 local Visits = require(Framework.Visits)
 
@@ -70,6 +72,9 @@ local belt = { offers = {}, next = 0 }
 local plotOf: { [Player]: number } = {}
 local rng = Random.new()
 local analytics = Analytics.new()
+-- The spec's social block: friends in the server add income, invites pay once per save.
+local social =
+	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 -- First minute: buy off the belt, place it, then hunt a rarer one. The guarantee pays for
 -- the cheapest priced character.
 local cheapest = math.huge
@@ -197,6 +202,10 @@ remote("Deliver", {}, function(player, data)
 		if Heist.deliver(Config, heist, inventory, player, data, victimData, home, os.clock()) then
 			fx:FireClient(player, "Deliver", steal.id)
 			fx:FireClient(steal.victim, "Steal", steal.id)
+			moments.mark("steal", steal.id)
+			if collection.byId[steal.id].rarity ~= Config.collection.rarities[1].name then
+				moments.mark("rare-pull", steal.id) -- a Rare or rarer goofball made it home
+			end
 		end
 		inventorySync:FireClient(steal.victim, victimData.inventory)
 	end
@@ -367,8 +376,8 @@ task.spawn(function()
 					return passes.owns(player, passId)
 				end
 				local carried = Heist.carried(heist, player)
-				local amount =
-					Rules.income(collection, data, carried, Rules.bonus(Config, data, owns))
+				local bonus = Rules.bonus(Config, data, owns) + social.bonus(player)
+				local amount = Rules.income(collection, data, carried, bonus)
 				local slots = Rules.slots(Config, owns)
 				goalSync:FireClient(player, Rules.goals(Config, collection, data, amount, slots))
 				showStats(player, data)
@@ -440,7 +449,9 @@ Players.PlayerAdded:Connect(function(player)
 	player:SetAttribute("Rebirths", data.rebirths or 0)
 	player:SetAttribute("Visits", Rules.visitSetting(Config, data))
 	analytics.joined(player)
-	onboarding.start(player, next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0)
+	local returning = next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0
+	onboarding.start(player, returning)
+	social.join(player, data, returning)
 	local plot = Rules.freePlot(plotOf)
 	plotOf[player] = plot
 	local pad = Instance.new("Part")
@@ -472,5 +483,6 @@ Players.PlayerRemoving:Connect(function(player)
 		pad:Destroy()
 	end
 	plotOf[player] = nil
+	social.leave(player)
 	saves.release(player)
 end)

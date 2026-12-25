@@ -54,6 +54,8 @@ end
 local banner = label({ Size = UDim2.fromScale(0.5, 0.07), Position = UDim2.fromScale(0.25, 0.02) })
 local status = label({ Size = UDim2.fromScale(0.4, 0.04), Position = UDim2.fromScale(0.3, 0.1) })
 banner.Text = Rules.TEXT.prompt
+-- The next goal (about 2 minutes away) over the longer one, always on screen.
+local goals = label({ Size = UDim2.fromScale(0.4, 0.07), Position = UDim2.fromScale(0.3, 0.21) })
 
 local function roll()
 	remotes.Roll:FireServer()
@@ -114,17 +116,28 @@ for _, product in Config.monetization.products do
 	table.insert(store, product)
 end
 for index, item in store do
-	button({
+	local isPotion = item.grant ~= nil and item.grant.action == "potion"
+	local b = button({
 		Text = item.name,
 		Size = UDim2.fromScale(0.14, 0.06),
 		Position = UDim2.fromScale(0.02 + (index - 1) * 0.15, 0.78),
 	}, function()
 		if item.perk then
 			MarketplaceService:PromptGamePassPurchase(player, item.id)
+		elseif isPotion then
+			remotes.BuyPotion:FireServer() -- the server checks the paid-random-items policy
 		else
 			MarketplaceService:PromptProductPurchase(player, item.id)
 		end
 	end)
+	-- Potions change roll odds (#320): hidden unless the server says this player may buy one.
+	if isPotion then
+		local function show()
+			b.Visible = player:GetAttribute("PotionRestricted") == false
+		end
+		player:GetAttributeChangedSignal("PotionRestricted"):Connect(show)
+		show()
+	end
 end
 
 local index: { [string]: number } = {}
@@ -138,11 +151,15 @@ end
 
 local function render()
 	local luck = player:GetAttribute("Luck") or 1
-	status.Text = Rules.status(Config, luck, player:GetAttribute("Dry") or 0)
+	local dry = player:GetAttribute("Dry") or 0
+	status.Text = Rules.status(Config, luck, dry)
+	goals.Text = Rules.goalLines(Config, index, dry)
 	clear(board)
-	for order, row in Rules.oneIn(Odds.weights(Config.collection.rarities, luck)) do
+	-- Odds UI (#93, #320): "1 in N" and the exact percentages at the live, potion-boosted luck.
+	local weights = Odds.weights(Config.collection.rarities, luck)
+	for order, text in Rules.board(Odds.rows(weights), Rules.oneIn(weights)) do
 		label({
-			Text = row.text,
+			Text = text,
 			Size = UDim2.new(1, 0, 0, 32),
 			LayoutOrder = order,
 			Parent = board,

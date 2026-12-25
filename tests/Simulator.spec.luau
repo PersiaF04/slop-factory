@@ -248,4 +248,15 @@ return function(t)
 		stack.event = { Rules.gustBonus(hour) }
 		t.expect(Rules.trainGain(Config, "meadow", Multipliers.total(stack)) == 2)
 	end)
+
+	t.test("hatch feel: new pets only, and the rarest rarity is a wow", function()
+		local before = { i1 = { id = "puff_sprite" } }
+		local after = { i1 = { id = "puff_sprite" }, i2 = { id = "thunder_ray" } }
+		local feel = Rules.hatchFeel(Config, before, after)
+		t.expect(#feel == 1 and feel[1].uid == "i2" and feel[1].kind == "wow")
+		after.i3 = { id = "gale_moth" }
+		feel = Rules.hatchFeel(Config, { i1 = before.i1, i2 = after.i2 }, after)
+		t.expect(#feel == 1 and feel[1].kind == "reward" and feel[1].name == "Gale Moth")
+		t.expect(#Rules.hatchFeel(Config, after, after) == 0, "no new pets: no feedback")
+	end)
 end
