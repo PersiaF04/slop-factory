@@ -15,6 +15,7 @@ local Cues = require(ReplicatedStorage.Framework.Cues)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
+local Panels = require(ReplicatedStorage.Framework.Panels)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Fit = require(ReplicatedStorage.Framework.device.Fit)
@@ -40,11 +41,11 @@ local accessibilitySync = ReplicatedStorage:WaitForChild("AccessibilitySync") ::
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })
+local accessibility = AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui, menu = true })
 
 -- Daily Cash streak and live events: StreakSync in, ClaimStreak out (#335).
 ReplicatedStorage:WaitForChild("StreakSync")
-StreakPanel.mount(ReplicatedStorage, nil, { gui = gui })
+local daily = StreakPanel.mount(ReplicatedStorage, nil, { gui = gui, menu = true })
 
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function label(props: { [string]: any }, slot: Fit.Slot?, i: number?): any
@@ -142,15 +143,16 @@ end
 
 -- Leaderboard panel (#324): one tab per configured board, served by the server's
 -- guarded LeaderboardRequest remote; opens by touch or the device action binding.
+local boards: any = nil
 if Config.leaderboards and #Config.leaderboards > 0 then
-	local boards = {}
+	local defs = {}
 	for _, def in Config.leaderboards do
-		table.insert(boards, { id = def.id, title = def.stat })
+		table.insert(defs, { id = def.id, title = def.stat })
 	end
-	LeaderboardPanel.mount(
+	boards = LeaderboardPanel.mount(
 		ReplicatedStorage,
-		{ boards = boards },
-		{ gui = gui, cas = game:GetService("ContextActionService") }
+		{ boards = defs },
+		{ gui = gui, cas = game:GetService("ContextActionService"), menu = true }
 	)
 end
 
@@ -237,10 +239,23 @@ local function refresh()
 	social.Visible = social.Text ~= ""
 end
 
+-- The menu column (#737): every panel starts closed and Panels.exclusive keeps at most one
+-- open, however it opened (menu button, key or gamepad binding). The session summary joins
+-- the same exclusivity from its own thumb-zone button.
+local roots: { [string]: any } = {}
+local menu = {
+	{ "Daily", "daily" },
+	{ "Settings", "settings" },
+}
+if boards then
+	table.insert(menu, 2, { "Boards", "boards" })
+end
+
 -- Session summary (#295 part 20): what this session earned and the gap to the next rebirth,
 -- one tap away whenever the player pauses.
 local session = Rules.session()
 local sessionPanel = label({ Visible = false }, Slots.session)
+roots.session = sessionPanel
 button(Rules.SESSION.button, Slots.sessionButton, nil, function()
 	local cost = Rebirth.cost(Config.rebirth, player:GetAttribute("Rebirths") or 0)
 	local lines = SessionHooks.summary(
@@ -248,7 +263,29 @@ button(Rules.SESSION.button, Slots.sessionButton, nil, function()
 		Rules.sessionMilestone(cashTarget, cost)
 	)
 	sessionPanel.Text = table.concat(lines, "\n")
-	sessionPanel.Visible = not sessionPanel.Visible
+	Panels.toggle(roots, "session")
+end)
+roots.daily, roots.settings = daily.root, accessibility.root
+if boards then
+	roots.boards = boards.root
+end
+Panels.exclusive(roots, function(root, fn)
+	root:GetPropertyChangedSignal("Visible"):Connect(fn)
+end)
+local dailyButton
+for i, entry in menu do
+	local made = button(entry[1], Slots.menu, i, function()
+		Panels.toggle(roots, entry[2])
+	end)
+	if entry[2] == "daily" then
+		dailyButton = made
+	end
+end
+-- A waiting claim dots the Daily button instead of opening a blocking panel.
+ReplicatedStorage:WaitForChild("StreakSync").OnClientEvent:Connect(function(view)
+	if dailyButton then
+		dailyButton.Text = if view.ready then "Daily •" else "Daily"
+	end
 end)
 
 -- Game feel (#295): the server confirms each action; a jam is the comedy block's funny fail.
