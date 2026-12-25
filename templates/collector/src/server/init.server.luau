@@ -45,7 +45,10 @@ end)
 -- Refreshes the player list's rebirths and index (Cash follows every economy change).
 local function showStats(player: Player, data: any)
 	local stats = player:FindFirstChild("leaderstats")
-	for _, stat in if stats then Rules.leaderstats(Config, data) else {} do
+	if not stats then
+		return
+	end
+	for _, stat in Rules.leaderstats(Config, data) do
 		local value = stats:FindFirstChild(stat.name)
 		if value then
 			(value :: IntValue).Value = stat.value
