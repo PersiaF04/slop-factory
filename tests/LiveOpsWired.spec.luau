@@ -1,13 +1,14 @@
 -- Live ops wiring (#335): each multiplier template's server starts LiveOps with its economy
 -- and `event` multiplier stack, and its client mounts StreakPanel. Templates not wired yet
--- are listed so the list only shrinks; collector is wired. Templates without a multiplier
--- stack (#336) build their options with Rules.liveops and pass an empty stack.
+-- are listed so the list only shrinks; collector is wired. Templates whose spec has no
+-- currency (#336) build their options with Rules.liveops or Hooks.liveops instead.
 local fs = require("@lune/fs")
 
-local TEMPLATES = { "simulator", "tycoon", "grow", "collector", "obby", "raise", "tame" }
+local TEMPLATES = { "simulator", "tycoon", "grow", "collector", "obby", "raise", "tame", "rng" }
 local NO_STACK = {
 	obby = "Rules.liveops(Config.liveops, Config.returns)",
 	tame = "Hooks.liveops(Config.liveops)",
+	rng = "Rules.liveops(Config.liveops, Config.returns)",
 }
 local PENDING = { simulator = true, tycoon = true, grow = true }
 
