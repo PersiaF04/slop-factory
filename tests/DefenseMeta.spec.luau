@@ -3,6 +3,7 @@ local Collectibles = require("../packages/framework/src/Collectibles")
 local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Config = require("../templates/defense/src/shared/Config")
 local Economy = require("../packages/framework/src/Economy")
+local LiveEvents = require("../packages/framework/src/LiveEvents")
 local Meta = require("../templates/defense/src/shared/Meta")
 local Odds = require("../packages/framework/src/Odds")
 local RandomPolicy = require("../packages/framework/src/RandomPolicy")
@@ -153,6 +154,15 @@ return function(t)
 			DailyStreak.claim(daily, economy, nil, data, day + 86400) and data.daily.streak == 2
 		)
 		t.expect(economy:balance(data, "Coins") == 125)
+	end)
+
+	t.test("the weekend event boosts match Coins only on Saturday and Sunday UTC", function()
+		local saturday = 2 * 86400 + 20000 * 7 * 86400 -- unix day 2 was a Saturday
+		t.expect(Meta.eventBoost(Config, LiveEvents, saturday + 3600) == 1)
+		t.expect(Meta.eventBoost(Config, LiveEvents, saturday + 86400 + 3600) == 1, "Sunday")
+		t.expect(Meta.eventBoost(Config, LiveEvents, saturday + 2 * 86400 + 3600) == 0, "Monday")
+		t.expect(Meta.eventBoost(Config, LiveEvents, saturday - 3600) == 0, "Friday")
+		t.expect(Meta.eventBoost({ rewards = Config.rewards }, LiveEvents, saturday) == 0)
 	end)
 
 	t.test("only a win pays summon currency, scaled by difficulty", function()

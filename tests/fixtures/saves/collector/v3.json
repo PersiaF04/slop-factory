@@ -1,0 +1,9 @@
+{
+  "_version": 3,
+  "currencies": { "Cash": 2400 },
+  "inventory": { "4": { "id": "bagelphant", "equipped": true }, "5": { "id": "wobblesock", "equipped": false } },
+  "nextUid": 5,
+  "found": { "toastronaut": true, "bagelphant": true, "wobblesock": true },
+  "rebirths": 1,
+  "lastSeen": 1798200000
+}
