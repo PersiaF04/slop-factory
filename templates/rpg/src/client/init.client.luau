@@ -16,8 +16,10 @@ local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
 local Odds = require(Framework.Odds)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
+local Style = require(Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
+local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "RpgUI", false
@@ -25,7 +27,7 @@ gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and th
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
-	l.TextScaled = true
+	l.TextScaled, l.Font = true, (Enum.Font :: any)[style.font]
 	for key, value in props do
 		if key ~= "ClassName" then
 			(l :: any)[key] = value
@@ -33,6 +35,9 @@ local function label(props: { [string]: any }): any
 	end
 	l.Parent = props.Parent or gui
 	Instance.new("UICorner").Parent = l
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+		style.outline, Enum.ApplyStrokeMode.Border, l
 	local text = Instance.new("UITextSizeConstraint")
 	text.MinTextSize, text.Parent = Layout.MIN_TEXT, l
 	return l
