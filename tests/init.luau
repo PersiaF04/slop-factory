@@ -146,6 +146,7 @@ local SPECS = {
 	MarketTrace = require("./MarketTrace.spec"),
 	GoalRail = require("./GoalRail.spec"),
 	StatusScreens = require("./StatusScreens.spec"),
+	UiGate = require("./UiGate.spec"),
 }
 
 local passed, failed = 0, 0
