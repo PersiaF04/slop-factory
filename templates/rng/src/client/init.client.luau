@@ -116,17 +116,28 @@ for _, product in Config.monetization.products do
 	table.insert(store, product)
 end
 for index, item in store do
-	button({
+	local isPotion = item.grant ~= nil and item.grant.action == "potion"
+	local b = button({
 		Text = item.name,
 		Size = UDim2.fromScale(0.14, 0.06),
 		Position = UDim2.fromScale(0.02 + (index - 1) * 0.15, 0.78),
 	}, function()
 		if item.perk then
 			MarketplaceService:PromptGamePassPurchase(player, item.id)
+		elseif isPotion then
+			remotes.BuyPotion:FireServer() -- the server checks the paid-random-items policy
 		else
 			MarketplaceService:PromptProductPurchase(player, item.id)
 		end
 	end)
+	-- Potions change roll odds (#320): hidden unless the server says this player may buy one.
+	if isPotion then
+		local function show()
+			b.Visible = player:GetAttribute("PotionRestricted") == false
+		end
+		player:GetAttributeChangedSignal("PotionRestricted"):Connect(show)
+		show()
+	end
 end
 
 local index: { [string]: number } = {}
@@ -144,9 +155,11 @@ local function render()
 	status.Text = Rules.status(Config, luck, dry)
 	goals.Text = Rules.goalLines(Config, index, dry)
 	clear(board)
-	for order, row in Rules.oneIn(Odds.weights(Config.collection.rarities, luck)) do
+	-- Odds UI (#93, #320): "1 in N" and the exact percentages at the live, potion-boosted luck.
+	local weights = Odds.weights(Config.collection.rarities, luck)
+	for order, text in Rules.board(Odds.rows(weights), Rules.oneIn(weights)) do
 		label({
-			Text = row.text,
+			Text = text,
 			Size = UDim2.new(1, 0, 0, 32),
 			LayoutOrder = order,
 			Parent = board,
@@ -216,6 +229,15 @@ remotes:WaitForChild("RareRoll").OnClientEvent:Connect(function(who, id)
 		end
 	end
 end)
+-- Today's streak gift, once per join (the server granted it before the client loaded).
+local function gift()
+	local potions = player:GetAttribute("StreakGift") or 0
+	if potions > 0 then
+		banner.Text = Rules.streak(player:GetAttribute("Streak") or 1, potions)
+	end
+end
+player:GetAttributeChangedSignal("StreakGift"):Connect(gift)
+gift()
 for _, attribute in { "Luck", "Dry", "Equipped" } do
 	player:GetAttributeChangedSignal(attribute):Connect(render)
 end

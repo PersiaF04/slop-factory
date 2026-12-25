@@ -4,11 +4,11 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Market = require("./market")
+local Retro = require("./retro")
 
 local Budget = {}
 
 Budget.PATH = "factory.yaml"
-Budget.RETROS = "docs/retros"
 Budget.DEFAULTS = { per_game_cap = 50, monthly_cap = 150 }
 Budget.STREAK = 3
 
@@ -22,23 +22,14 @@ function Budget.caps(path: string?): { per_game_cap: number, monthly_cap: number
 	}
 end
 
--- Every retro record (docs/retros/<slug>.yaml) with its slug, oldest launch first.
+-- Every valid retro record (retro.luau), oldest launch first.
 function Budget.retros(folder: string?): { any }
-	local dir, records = folder or Budget.RETROS, {}
-	if not fs.isDir(dir) then
-		return records
-	end
-	for _, name in fs.readDir(dir) do
-		local slug = string.match(name, "^(.+)%.ya?ml$")
-		if slug then
-			local record = serde.decode("yaml", fs.readFile(`{dir}/{name}`))
-			record.slug = record.slug or slug
-			table.insert(records, record)
-		end
+	local records = {}
+	for _, record in (Retro.loadAll(folder)) do
+		table.insert(records, record)
 	end
 	table.sort(records, function(a, b)
-		local ka, kb = tostring(a.launched or ""), tostring(b.launched or "")
-		return if ka == kb then a.slug < b.slug else ka < kb
+		return if a.launched == b.launched then a.slug < b.slug else a.launched < b.launched
 	end)
 	return records
 end
@@ -60,14 +51,14 @@ end
 function Budget.warnings(records: { any }, caps: any, market: any?): { string }
 	local notes, months, order, kills = {}, {}, {}, {}
 	for _, record in records do
-		local spend, cap = tonumber(record.ad_spend) or 0, caps.per_game_cap
+		local spend, cap = tonumber(record.ad_spend_usd) or 0, caps.per_game_cap
 		if spend > cap then
 			table.insert(
 				notes,
 				`budget: {record.slug} spent ${spend} on ads, over the ${cap} per-game cap`
 			)
 		end
-		local month = string.sub(tostring(record.launched or "unknown"), 1, 7)
+		local month = string.sub(record.launched, 1, 7)
 		if months[month] == nil then
 			table.insert(order, month)
 		end

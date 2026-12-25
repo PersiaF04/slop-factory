@@ -1,6 +1,7 @@
 -- Tycoon server: plots, build buttons, droppers, the collector, idle income, passes and rebirth.
 -- Server authority lives here: buttons and the collector are server-side touches by the
 -- plot's owner, and the only client intent (Rebirth) carries no arguments.
+local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -8,12 +9,13 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Tycoon.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
-local FriendBonus = require(Framework.FriendBonus)
+local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
@@ -23,12 +25,28 @@ local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
+local Social = require(Framework.Social)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = (function()
+			local defaults = Rules.defaults(Config)
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
+	}),
 })
+
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
+Accessibility.serve(saves, function(name)
+	local event = Instance.new("RemoteEvent")
+	event.Name = name
+	event.Parent = ReplicatedStorage
+	return event
+end)
 
 -- Balances replicate one way, through leaderstats values the client can read.
 local economy = Economy.new(Config.currencies, function(player, currency, balance)
@@ -78,21 +96,14 @@ local function perks(player: Player): (number, boolean)
 	end)
 end
 
--- Co-play: building beside friends pays more Cash (social.friendBonus in the spec).
-local friendSpec = Config.social and Config.social.friendBonus
-local friends = FriendBonus.new({
-	perFriend = if friendSpec then friendSpec.perFriend else 0,
-	maxFriends = if friendSpec then friendSpec.maxFriends else 0,
-	isFriends = function(a, b)
-		local ok, yes = pcall(a.IsFriendsWith, a, b.UserId)
-		return ok and yes
-	end,
-})
+-- The spec's social block: building beside friends pays more Cash, invites pay once per save.
+local social =
+	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 
 local daily = Rules.daily(Config)
 local function multiplier(player: Player, data: any): number
 	local boost = Rules.eventBoost(Config, LiveEvents, os.time())
-	return Rules.multiplier(Config, data, (perks(player)), boost, friends.bonus(player))
+	return Rules.multiplier(Config, data, (perks(player)), boost, social.bonus(player))
 end
 
 local function part(
@@ -159,7 +170,7 @@ local function pending(player: Player, data: any)
 		Rules.returns(Config, data, Rules.eventBoost(Config, LiveEvents, os.time()))
 	player:SetAttribute("Streak", streak)
 	player:SetAttribute("Event", event)
-	player:SetAttribute("Social", Rules.social(Config, friends.bonus(player)))
+	player:SetAttribute("Social", Rules.social(Config, social.bonus(player)))
 	-- Rebirths sit beside Cash in the player list, a show-off number for the whole server.
 	local shown = player:FindFirstChild("leaderstats")
 	local rebirths = shown and shown:FindFirstChild("Rebirths") :: IntValue?
@@ -231,6 +242,35 @@ task.spawn(function()
 	end
 end)
 
+-- Global rebirth board (show-off goal): the server writes scores on rebirth and on leave; every
+-- minute each player gets the top 10 plus their own row and gap to the next rank.
+local board = Leaderboards.new(
+	DataStoreService:GetOrderedDataStore(`{Config.name}_Rebirths`),
+	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
+)
+local boardSync = Instance.new("RemoteEvent")
+boardSync.Name, boardSync.Parent = "BoardSync", ReplicatedStorage
+local names: { [number]: string } = {}
+task.spawn(function()
+	while true do
+		local entries = board.top(1)
+		for _, entry in entries do
+			if not names[entry.userId] then
+				local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, entry.userId)
+				names[entry.userId] = if ok then name else tostring(entry.userId)
+			end
+			entry.name = names[entry.userId]
+		end
+		for player in plotOf do
+			local data = saves.get(player)
+			if data then
+				boardSync:FireClient(player, Rules.boardRows(entries, player.UserId, data.rebirths))
+			end
+		end
+		task.wait(60)
+	end
+end)
+
 local rebirth = Instance.new("RemoteEvent")
 rebirth.Name = "Rebirth"
 rebirth.Parent = ReplicatedStorage
@@ -241,6 +281,7 @@ rebirth.OnServerEvent:Connect(Remote.guard({
 		local data = saves.get(player)
 		if data and Rebirth.perform(Config.rebirth, economy, player, data) then
 			moments.mark("rebirth")
+			task.spawn(board.submit, player.UserId, data.rebirths)
 			Rules.teardown(data)
 			render(player, data)
 			pending(player, data)
@@ -261,7 +302,8 @@ local function onPlayerAdded(player: Player)
 	end
 	analytics.joined(player)
 	local built = next(data.built) ~= nil or data.rebirths > 0
-	onboarding.start(player, built or economy:balance(data, Config.cash) > 0)
+	local returning = built or economy:balance(data, Config.cash) > 0
+	onboarding.start(player, returning)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -271,7 +313,7 @@ local function onPlayerAdded(player: Player)
 	local rebirths = Instance.new("IntValue")
 	rebirths.Name, rebirths.Value, rebirths.Parent = "Rebirths", data.rebirths, stats
 	stats.Parent = player
-	task.spawn(friends.join, player, Players:GetPlayers()) -- friend lookups yield
+	social.join(player, data, returning)
 	Rules.offline(Config, data, os.time(), multiplier(player, data))
 	buildPlot(player, index, data)
 	pending(player, data)
@@ -284,7 +326,11 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
-	friends.leave(player)
+	social.leave(player)
+	local data = saves.get(player)
+	if data and data.rebirths > 0 then
+		task.spawn(board.submit, player.UserId, data.rebirths)
+	end
 	Rules.release(plots, player)
 	if plotOf[player] then
 		plotOf[player]:Destroy()

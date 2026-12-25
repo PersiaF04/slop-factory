@@ -12,7 +12,7 @@ local function retro(line: string)
 		slug = f[1],
 		template = f[2],
 		launched = f[3],
-		ad_spend = tonumber(f[4]),
+		ad_spend_usd = tonumber(f[4]),
 		verdict = f[5],
 	}
 end
@@ -59,21 +59,19 @@ return function(t)
 		t.expect(plain[1] == "budget: obby has 3 kills in a row; switch genre", plain[1])
 	end)
 
-	t.test("retros are read oldest launch first; no folder means no records", function()
-		local folder = "build/test-retros"
+	t.test("reads valid retros oldest launch first; no folder means no records", function()
+		local folder, example =
+			"build/test-retros", fs.readFile("tests/fixtures/retros/kite-rush.yaml")
 		fs.writeDir(folder)
-		fs.writeFile(
-			`{folder}/late.yaml`,
-			"template: obby\nlaunched: '2027-02-01'\nverdict: kill\n"
-		)
-		fs.writeFile(
-			`{folder}/early.yaml`,
-			"template: obby\nlaunched: '2027-01-01'\nverdict: scale\n"
-		)
-		fs.writeFile(`{folder}/README.md`, "# scoreboard\n")
+		fs.writeFile(`{folder}/kite-rush.yaml`, example)
+		local early =
+			string.gsub(string.gsub(example, "kite%-rush", "kite-dash"), "12%-01", "11-01")
+		fs.writeFile(`{folder}/kite-dash.yaml`, early)
 		local records = Budget.retros(folder)
 		fs.removeDir(folder)
-		t.expect(#records == 2 and records[1].slug == "early" and records[2].slug == "late")
+		t.expect(
+			#records == 2 and records[1].slug == "kite-dash" and records[2].slug == "kite-rush"
+		)
 		t.expect(#Budget.retros("build/no-retros") == 0)
 	end)
 end

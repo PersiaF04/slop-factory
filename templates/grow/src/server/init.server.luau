@@ -20,6 +20,7 @@ local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Grow.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
+local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
 
 local saves = Saves.new({
@@ -39,6 +40,9 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 	end
 end)
 local analytics = Analytics.new()
+-- The spec's social block: friends in the server speed growth, invites pay once per save.
+local social =
+	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 local coins = Config.currencies[1]
 -- First minute: one full grow loop, then aim to expand. The guarantee pays for a first seed.
 local onboarding = Onboarding.new({
@@ -90,7 +94,10 @@ local daily = {
 	pause = true, -- a missed day pauses the path, never restarts it
 }
 
+local drawGarden: (Player, any) -> () -- defined with the plots below
+
 local function push(player: Player, data: any)
+	drawGarden(player, data)
 	local now = os.time()
 	local view = Rules.view(Config, data, (perks(player)), now)
 	view.daily = Rules.daily(Config, data, DailyStreak.next(daily, data, now))
@@ -132,7 +139,8 @@ remote("BuySeed", { Validate.oneOf(seedIds) }, function(player, data, id)
 end)
 remote("Plant", { bedCheck, Validate.oneOf(seedIds) }, function(player, data, bed, id)
 	local bonus, growth = perks(player)
-	if Rules.plant(Config, data, bed, id, os.time(), growth, bonus) then
+	local timer = growth / (1 + social.bonus(player)) -- friends nearby grow crops faster
+	if Rules.plant(Config, data, bed, id, os.time(), timer, bonus) then
 		onboarding.did(player, "Plant")
 	end
 end)
@@ -147,12 +155,56 @@ remote("ClaimDaily", {}, function(player, data)
 	DailyStreak.claim(daily, economy, player, data, os.time())
 end)
 remote("Expand", {}, function(player, data)
-	Rules.expand(Config, economy, player, data)
+	if Rules.expand(Config, economy, player, data) then
+		moments.mark("milestone", tostring(data.extraSlots), player) -- the garden grew
+	end
 end)
 
 -- One plot per player in a row; standing on the plot's sell stand sells every crop.
 local plots = table.create(Config.plots, false)
 local plotOf: { [Player]: Part } = {}
+local soilOf: { [Player]: { Part } } = {}
+local SOIL, LEAF = Color3.fromRGB(92, 64, 51), Color3.fromRGB(64, 160, 72)
+local RIPE = Color3.fromHex(Config.theme.accent)
+
+-- Each garden is drawn in the world so neighbours see it grow: a soil patch per bed and a
+-- plant that rises with its growth and glows in the theme accent once ripe.
+function drawGarden(player: Player, data: any)
+	local floor = plotOf[player]
+	if not floor then
+		return
+	end
+	local soil = soilOf[player] or {}
+	soilOf[player] = soil
+	local now = os.time()
+	for bed = 1, Rules.slots(Config, data, (perks(player))) do
+		if not soil[bed] then
+			local x, z = Rules.bedOffset(bed)
+			local patch = Instance.new("Part")
+			patch.Name, patch.Anchored, patch.Size = `Bed{bed}`, true, Vector3.new(8, 1, 8)
+			patch.Color, patch.Material = SOIL, Enum.Material.Ground
+			patch.Position, patch.Parent = floor.Position + Vector3.new(x, 1, z), floor
+			soil[bed] = patch
+		end
+		local patch, planting = soil[bed], data.beds[tostring(bed)]
+		local found = patch:FindFirstChild("Plant") :: Part?
+		if not planting then
+			if found then
+				found:Destroy()
+			end
+			continue
+		end
+		local plant: Part = found or Instance.new("Part")
+		plant.Name, plant.Anchored, plant.CanCollide = "Plant", true, false
+		plant.Parent = patch
+		local progress = Rules.progress(planting, now)
+		local height = Rules.plantHeight(progress)
+		plant.Size = Vector3.new(2, height, 2)
+		plant.Position = patch.Position + Vector3.new(0, 0.5 + height / 2, 0)
+		plant.Color = if progress >= 1 then RIPE else LEAF
+		plant.Material = if progress >= 1 then Enum.Material.Neon else Enum.Material.Grass
+	end
+end
 
 local function buildPlot(player: Player, index: number)
 	local floor = Instance.new("Part")
@@ -215,7 +267,8 @@ local function onPlayerAdded(player: Player)
 	end
 	analytics.joined(player)
 	local grown = next(data.seeds) ~= nil or next(data.beds) ~= nil or next(data.crops) ~= nil
-	onboarding.start(player, grown or data.extraSlots > 0 or economy:balance(data, coins) > 0)
+	local returning = grown or data.extraSlots > 0 or economy:balance(data, coins) > 0
+	onboarding.start(player, returning)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -223,6 +276,7 @@ local function onPlayerAdded(player: Player)
 		value.Name, value.Value, value.Parent = currency, economy:balance(data, currency), stats
 	end
 	stats.Parent = player
+	social.join(player, data, returning)
 	buildPlot(player, index)
 	push(player, data)
 end
@@ -235,9 +289,11 @@ Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
 	Rules.release(plots, player)
+	soilOf[player] = nil
 	if plotOf[player] then
 		plotOf[player]:Destroy()
 		plotOf[player] = nil
 	end
+	social.leave(player)
 	saves.release(player)
 end)
