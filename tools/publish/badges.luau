@@ -5,6 +5,16 @@
 -- Without a key it skips cleanly. The new ids are reported for the owner to add to the spec.
 local Badges = {}
 
+-- Roblox's own reason, so a failed call explains itself in the CI log.
+function Badges.reason(body: any): string
+	if type(body) == "table" then
+		local first = type(body.errors) == "table" and body.errors[1]
+		local text = body.message or (type(first) == "table" and first.message)
+		return if text then `: {text}` else ""
+	end
+	return if type(body) == "string" and body ~= "" then `: {string.sub(body, 1, 200)}` else ""
+end
+
 local API = "https://apis.roblox.com"
 local BOUNDARY = "slop-factory-badge-4c1d"
 
@@ -19,7 +29,8 @@ function Badges.multipart(spec: any, badge: any, icon: string): string
 	local fields = {
 		name = badge.name,
 		description = badge.description,
-		paymentSourceType = "User",
+		-- The API takes 1 (user funds) or 2 (group funds); a name such as "User" is a 400.
+		paymentSourceType = "1",
 		expectedCost = "0",
 		isActive = "true",
 		idempotencyKey = `{spec.slug}-{badge.id}`,
@@ -75,9 +86,10 @@ function Badges.create(
 		})
 		local id = response.ok and response.body and tonumber(response.body.id)
 		if not id then
+			local why = Badges.reason(response.body)
 			return {
 				status = "failed",
-				message = `creating badge {badge.id} returned {response.status}`,
+				message = `creating badge {badge.id} returned {response.status}{why}`,
 				created = created,
 			}
 		end
