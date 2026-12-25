@@ -60,6 +60,7 @@ local SPECS = {
 	AssetsCommand = require("./AssetsCommand.spec"),
 	Distinct = require("./Distinct.spec"),
 	IpGuard = require("./IpGuard.spec"),
+	Cast = require("./Cast.spec"),
 	Device = require("./Device.spec"),
 	Actions = require("./Actions.spec"),
 	DeviceRules = require("./DeviceRules.spec"),
