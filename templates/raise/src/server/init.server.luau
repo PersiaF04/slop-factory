@@ -96,8 +96,12 @@ local function refresh(player: Player, data: any)
 	sync:FireClient(player, view)
 	local body = creatures[player]
 	if body then
+		local worn = Rules.worn(Config, data)
 		body.Size = Vector3.one * 2 * Rules.scale(Config, data)
 		body.Name = Rules.form(Config, data).name
+		-- Show-off: everyone sees the worn accessory's colour on the creature.
+		body.Color = Color3.fromHex(if worn then worn.color else Config.theme.accent)
+		body.Material = if worn then Enum.Material.Neon else Enum.Material.Plastic
 	end
 end
 
@@ -148,6 +152,23 @@ release.OnServerEvent:Connect(Remote.guard({
 		local data = saves.get(player)
 		if data and Rules.release(Config, data) then
 			analytics.custom(player, `Released_{#data.sanctuary}`)
+			refresh(player, data)
+		end
+	end,
+}))
+
+local accessoryIds = {}
+for _, accessory in Config.accessories do
+	table.insert(accessoryIds, accessory.id)
+end
+local dress = Instance.new("RemoteEvent")
+dress.Name, dress.Parent = "Dress", remotes
+dress.OnServerEvent:Connect(Remote.guard({
+	checks = { Validate.oneOf(accessoryIds) },
+	limiter = RateLimit.new(4, 2),
+	handler = function(player, id)
+		local data = saves.get(player)
+		if data and Rules.dress(Config, economy, player, data, id) then
 			refresh(player, data)
 		end
 	end,
