@@ -218,4 +218,9 @@ function Rules.spotAction(
 	return { kind = "place", label = `Place {unit.name} ${unit.cost}` }
 end
 
+-- Roll sources for the paid random items gate (tests/OddsGate.spec): the summon.
+function Rules.rollSources(config: any): { any }
+	return require("./Meta").rollSources(config)
+end
+
 return Rules
