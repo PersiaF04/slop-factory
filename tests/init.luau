@@ -30,6 +30,7 @@ local SPECS = {
 	Heist = require("./Heist.spec"),
 	CollectorView = require("./CollectorView.spec"),
 	AssetsPng = require("./AssetsPng.spec"),
+	Odds = require("./Odds.spec"),
 }
 
 local passed, failed = 0, 0
