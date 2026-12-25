@@ -2,7 +2,8 @@
 -- Scripted new player for the tycoon playtest (#295 part 7), through the real Rules: it builds the
 -- free starter dropper, walks to the collector every COLLECT_EVERY seconds (no Auto Collect pass)
 -- and builds the cheapest button on show as soon as it can. A collect is a reward; a build that
--- at least doubles the base's income (a big upgrade) is a wow.
+-- at least doubles the base's income (a big upgrade) is a wow. Standing on a pad it can't afford
+-- yet jams it, as the server does (Rules.jams): the comedy block's funny fail.
 local Bot = {}
 Bot.TICK = 1
 Bot.COLLECT_EVERY = 10
@@ -22,6 +23,7 @@ function Bot.new(config: any, deps: any)
 	local Rules, economy = deps.rules, deps.economy
 	local data = Rules.defaults(config)
 	local self = { data = data }
+	local lastJam: number? = nil
 
 	local function cheapest(): any
 		local best = nil
@@ -47,8 +49,15 @@ function Bot.new(config: any, deps: any)
 		end
 		local button = cheapest()
 		local before = rate()
-		if button and Rules.buy(config, economy, "bot", data, button.id) then
+		local bought, reason = false, nil
+		if button then
+			bought, reason = Rules.buy(config, economy, "bot", data, button.id)
+		end
+		if bought then
 			table.insert(events, if before > 0 and rate() >= 2 * before then "wow" else "reward")
+		elseif button and reason ~= "not available" and Rules.jams(lastJam, now) then
+			lastJam = now
+			table.insert(events, "funny")
 		end
 		return events
 	end

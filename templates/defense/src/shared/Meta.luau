@@ -18,6 +18,7 @@ function Meta.defaults(config: any): { [string]: any }
 		dry = 0,
 		seenAt = 0,
 		ascended = {}, -- unit id -> times ascended
+		daily = { day = -1, streak = 0 }, -- LiveOps streak, never claimed on a fresh save
 	}
 end
 
