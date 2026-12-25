@@ -2,8 +2,9 @@ local Moments = require("../packages/framework/src/Moments")
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 
-local TEMPLATES =
-	{ "simulator", "tycoon", "obby", "grow", "tame", "fighter", "collector", "defense", "raise" }
+local TEMPLATES = fs.readDir("templates")
+local Rng = require("../templates/rng/src/shared/Rules")
+local RngConfig = require("../templates/rng/src/shared/Config")
 
 -- A template's server and shared code, where its moment kinds are written.
 local function source(template: string): string
@@ -64,11 +65,11 @@ return function(t)
 			end
 		end
 	)
-	t.test("collector, defense and raise mark every moment their sample specs film", function()
+	t.test("every template marks every moment its sample specs film", function()
 		for _, slug in fs.readDir("games") do
 			local path = `games/{slug}/spec.yaml`
 			local spec = fs.isFile(path) and serde.decode("yaml", fs.readFile(path))
-			if spec and table.find({ "collector", "defense", "raise" }, spec.template) then
+			if spec then
 				local text = source(spec.template)
 				for _, moment in spec.promo.moments do
 					local marked = string.find(text, `"{moment.kind}"`, 1, true)
@@ -76,5 +77,16 @@ return function(t)
 				end
 			end
 		end
+	end)
+
+	t.test("rng marks a rare pull and every fifth new wisp in the index", function()
+		local epic = { id = "e", rarity = RngConfig.pity.rarity }
+		local common = { id = "c", rarity = RngConfig.collection.rarities[1].name }
+		local data = { index = { a = 1, b = 1, d = 3, e = 1 } }
+		t.expect(table.concat(Rng.moments(RngConfig, data, epic), ",") == "rare-pull")
+		data.index.c = 1
+		t.expect(table.concat(Rng.moments(RngConfig, data, common), ",") == "milestone")
+		data.index.c = 2
+		t.expect(#Rng.moments(RngConfig, data, common) == 0, "a repeat is no milestone")
 	end)
 end
