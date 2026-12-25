@@ -106,4 +106,31 @@ return function(t)
 			t.expect(table.find(Analytics.ONBOARDING, name), `unknown onboarding step {name}`)
 		end
 	end)
+
+	t.test("players wear their best wisp and can only equip rolled ones", function()
+		local data = Rules.defaults()
+		local byId = POOLS.all.byId
+		t.expect(not Rules.equip(data, "void_halo"), "never rolled")
+		for _, id in { "dew_spark", "dust_mote", "tide_lantern", "moth_glow" } do
+			data.index[id] = 1
+			if Rules.better(Config, POOLS.all, data, byId[id]) then
+				Rules.equip(data, id)
+			end
+		end
+		t.expect(data.equipped == "tide_lantern", data.equipped)
+		t.expect(Rules.equip(data, "dust_mote") and not Rules.equip(data, "dust_mote"))
+		t.expect(not Rules.better(Config, POOLS.all, data, byId.dew_spark), "same rank and value")
+		t.expect(Rules.glow(Config, "Mythic")[1] == 255 and Rules.glow(Config, "Common")[1] == 200)
+	end)
+
+	t.test("the HUD shows luck, pity progress and hides unrolled wisps", function()
+		t.expect(Rules.status(Config, 2, 12) == "Luck x2  Pity 12/60")
+		local crown = POOLS.all.byId.ember_crown
+		t.expect(Rules.entry(crown, nil, nil) == "??? (Epic)")
+		t.expect(
+			Rules.rolled(crown) == "You rolled Ember Crown (Epic)!" and Rules.TEXT.roll == "Roll"
+		)
+		t.expect(Rules.entry(crown, 3, "ember_crown") == "* Ember Crown x3")
+		t.expect(Rules.entry(crown, 1, "dust_mote") == "Ember Crown x1")
+	end)
 end
