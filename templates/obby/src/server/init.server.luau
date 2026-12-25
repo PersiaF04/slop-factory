@@ -11,6 +11,7 @@ local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Obby.Config)
 local Kit = require(ReplicatedStorage.Obby.Kit)
+local World = require(script.World)
 local MapKit = require(ReplicatedStorage.Framework.MapKit)
 local Rules = require(ReplicatedStorage.Obby.Rules)
 local Accessibility = require(Framework.Accessibility)
@@ -200,73 +201,42 @@ local function onCheckpoint(player: Player, checkpoint: number)
 	end
 end
 
--- The course: stage platforms plus a numbered checkpoint pad at each stage start and the finish.
-local course = Instance.new("Folder")
-course.Name = "Course"
-local primary = Color3.fromHex(Config.theme.primary)
-local spinners: { BasePart } = {}
-for index, parts in Rules.layout(Config) do
-	-- Harder bands drift from the theme colour toward a warning orange-red.
-	local tint = primary:Lerp(Color3.fromHex("#e8590c"), (Rules.band(index, TOTAL) - 1) / 6)
-	for _, part in parts do
-		local platform = Instance.new("Part")
-		platform.Anchored, platform.Color = true, tint
-		platform.Size, platform.Position = vector(part.size), vector(part.offset)
-		if part.kill then -- a hazard: touching it costs a death and the run back from the checkpoint
-			platform.Color, platform.Material = Color3.fromHex("#ff4d2e"), Enum.Material.Neon
-			platform.Touched:Connect(function(hit)
-				local player = Players:GetPlayerFromCharacter(hit.Parent)
-				local data = player and saves.get(player)
-				if data and player and os.clock() - (lastDeath[player] or 0) > 1 then
-					lastDeath[player] = os.clock()
-					Rules.died(data)
-					local deaths = player:FindFirstChild("leaderstats")
-					deaths = deaths and deaths:FindFirstChild("Deaths")
-					if deaths then
-						deaths.Value = data.deaths
-					end
-					spawnAt(player, data.stage)
-				end
-			end)
+-- The world from the spec (#732): the climb's platforms, checkpoint pads, seeded
+-- scenery and a theme sky; the server wires the parts' gameplay below.
+local rbx = { Instance = Instance, Vector3 = Vector3, Color3 = Color3, Enum = Enum }
+local world = World.build(Config, Rules, Kit, MapKit, rbx, workspace)
+for _, platform in world.hazards do
+	-- A hazard: touching it costs a death and the run back from the checkpoint.
+	platform.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		local data = player and saves.get(player)
+		if data and player and os.clock() - (lastDeath[player] or 0) > 1 then
+			lastDeath[player] = os.clock()
+			Rules.died(data)
+			local deaths = player:FindFirstChild("leaderstats")
+			deaths = deaths and deaths:FindFirstChild("Deaths")
+			if deaths then
+				deaths.Value = data.deaths
+			end
+			spawnAt(player, data.stage)
 		end
-		if part.spin then
-			table.insert(spinners, platform)
-		end
-		platform.Parent = course
-	end
+	end)
 end
 -- Spinners sweep their platform: half a turn a second, set on the server so every client agrees.
 game:GetService("RunService").Heartbeat:Connect(function(dt)
-	for _, spinner in spinners do
+	for _, spinner in world.spinners do
 		spinner.CFrame *= CFrame.Angles(0, math.pi * dt, 0)
 	end
 end)
-for _, checkpoint in Rules.checkpoints(Config) do
-	local pad = Instance.new("SpawnLocation")
-	pad.Name, pad.Anchored, pad.Neutral = `Checkpoint{checkpoint.number}`, true, true
-	pad.Size, pad.Position = Vector3.new(12, 1, 12), vector(checkpoint.position)
-	pad.Color, pad.Enabled = Color3.fromHex(Config.theme.accent), checkpoint.number == 1
+for number, pad in world.pads do
 	pad.Touched:Connect(function(hit)
 		local player = Players:GetPlayerFromCharacter(hit.Parent)
 		if player then
-			onCheckpoint(player, checkpoint.number)
+			onCheckpoint(player, number)
 		end
 	end)
-	pad.Parent = course
 end
--- Seeded scenery from the map kit, beside the course and out of the jump corridor.
-local scenery = Kit.scenery(Config, MapKit)
-local light = scenery.colours.light
-for _, prop in scenery.props do
-	local part = Instance.new("Part")
-	part.Name, part.Anchored, part.CanCollide = prop.prop, true, false
-	part.Size, part.Position =
-		Vector3.new(6, 6, 6) * prop.scale, Vector3.new(prop.x, prop.y, prop.z)
-	part.Color, part.Orientation =
-		Color3.fromRGB(light[1], light[2], light[3]), Vector3.new(0, prop.rotation, 0)
-	part.Parent = course
-end
-course.Parent = workspace
+World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 
 -- Free skip tokens (daily streak) live in data.currencies; the HUD reads the Skips attribute.
 local economy = Economy.new({ "skips" }, function(player, _, balance)
