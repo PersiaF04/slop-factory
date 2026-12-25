@@ -67,4 +67,14 @@ return function(t)
 		local ok, why = Transform.start(CONFIG, state, "ember", 50)
 		t.expect(not ok and why == "busy")
 	end)
+
+	t.test("check wants 3+ tiers, unique ids, rising multipliers, positive times", function()
+		t.expect(#Transform.check(CONFIG) == 0)
+		local bad: any = { charge = 0, tiers = { tier("a", 2, {}), tier("a", 1, {}) } }
+		bad.tiers[1].seconds = 0
+		local errors = table.concat(Transform.check(bad), "\n")
+		for _, want in { "at least 3", "charge", "duplicate a", "must beat", "seconds" } do
+			t.expect(string.find(errors, want, 1, true), `missing error: {want}`)
+		end
+	end)
 end

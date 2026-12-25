@@ -28,10 +28,10 @@ return function(t)
 		data.currencies.Cash = 300
 		t.expect(not Rules.buy(Config, economy, "p", data, "conveyor"), "needs dropper1 first")
 		t.expect(Rules.buy(Config, economy, "p", data, "dropper1") and data.currencies.Cash == 300)
-		t.expect(Rules.buy(Config, economy, "p", data, "conveyor") and data.currencies.Cash == 250)
+		t.expect(Rules.buy(Config, economy, "p", data, "conveyor") and data.currencies.Cash == 260)
 		t.expect(not Rules.buy(Config, economy, "p", data, "conveyor"), "already built")
 		t.expect(not Rules.buy(Config, economy, "p", data, "walls"), "needs dropper2")
-		t.expect(Rules.buy(Config, economy, "p", data, "dropper2") and data.currencies.Cash == 50)
+		t.expect(Rules.buy(Config, economy, "p", data, "dropper2") and data.currencies.Cash == 160)
 		data.built.dropper2 = nil
 		data.currencies.Cash = 10
 		t.expect(not Rules.buy(Config, economy, "p", data, "dropper2"), "can't afford")
@@ -85,19 +85,19 @@ return function(t)
 		data.rebirths = 2
 		local stack =
 			Multipliers.total({ rebirth = { Rebirth.bonus(Config.rebirth, 2) }, pass = { 1 } })
-		t.expect(Rules.multiplier(Config, data, bonus) == 3 and stack == 3, "x1.5 rebirth, x2 pass")
+		t.expect(Rules.multiplier(Config, data, bonus) == 4 and stack == 4, "x2 rebirth, x2 pass")
 	end)
 
 	t.test("rebirth charges the formula and tears the base down", function()
 		local economy = Economy.new(Config.currencies)
 		local data = Rules.defaults(Config)
-		data.built, data.pending, data.currencies.Cash = { dropper1 = true }, 5, 9999
+		data.built, data.pending, data.currencies.Cash = { dropper1 = true }, 5, 8999
 		t.expect(not Rebirth.perform(Config.rebirth, economy, "p", data), "too poor")
 		data.currencies.Cash = 12000
 		t.expect(Rebirth.perform(Config.rebirth, economy, "p", data) and data.currencies.Cash == 0)
 		Rules.teardown(data)
 		t.expect(data.rebirths == 1 and next(data.built) == nil and data.pending == 0)
-		t.expect(Rebirth.cost(Config.rebirth, data.rebirths) == 20000)
+		t.expect(Rebirth.cost(Config.rebirth, data.rebirths) == 13500)
 	end)
 
 	t.test("plots and button slots never overlap", function()
@@ -120,6 +120,50 @@ return function(t)
 		t.expect(data.pending == 13 and data.currencies.Cash == 0, "1, then (1 + 5) x2")
 		Rules.tick(Config, economy, "p", data, 3, 1, true)
 		t.expect(data.pending == 0 and data.currencies.Cash == 14, "auto collected")
+	end)
+
+	-- A greedy player who banks every second: the seconds each purchase waits, through `rebirths`
+	-- rebirths. The #295 bar: no wait over 2 minutes in the first session, none over 5 later.
+	local function waits(rebirths: number): { number }
+		local economy, data, out = Economy.new(Config.currencies), Rules.defaults(Config), {}
+		local second, waited = 0, 0
+		while data.rebirths <= rebirths do
+			local goalCost = Rebirth.cost(Config.rebirth, data.rebirths)
+			for _, button in Config.buttons do
+				if Rules.available(Config, data, button.id) then
+					goalCost = math.min(goalCost, button.cost)
+				end
+			end
+			if economy:balance(data, "Cash") >= goalCost then
+				local bought = false
+				for _, button in Config.buttons do
+					bought = bought or Rules.buy(Config, economy, "p", data, button.id)
+				end
+				if not bought and Rebirth.perform(Config.rebirth, economy, "p", data) then
+					Rules.teardown(data)
+				end
+				table.insert(out, waited)
+				waited = 0
+			else
+				second += 1
+				waited += 1
+				local scale = Rules.multiplier(Config, data, 0)
+				Rules.tick(Config, economy, "p", data, second, scale, true)
+			end
+		end
+		return out
+	end
+
+	t.test("the build curve has no dead zones and rebirth pays off in one session", function()
+		local first, total = waits(0), 0
+		for i, seconds in first do
+			t.expect(seconds <= 120, `purchase {i} waited {seconds}s`)
+			total += seconds
+		end
+		t.expect(#first == #Config.buttons + 1 and total < 20 * 60, `first rebirth at {total}s`)
+		for i, seconds in waits(3) do
+			t.expect(seconds <= 300, `purchase {i} waited {seconds}s after rebirths`)
+		end
 	end)
 
 	t.test("HUD numbers abbreviate for small screens", function()
