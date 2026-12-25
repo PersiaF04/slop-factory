@@ -170,11 +170,11 @@ local store = table.clone(Config.monetization.passes)
 for _, product in Config.monetization.products do
 	table.insert(store, product)
 end
-local storeKeys = { Enum.KeyCode.G, Enum.KeyCode.H, Enum.KeyCode.J }
-local storePads = { Enum.KeyCode.DPadDown, Enum.KeyCode.ButtonL3, Enum.KeyCode.ButtonR3 }
+local storeKeys = { Enum.KeyCode.G, Enum.KeyCode.H }
+local storePads = { Enum.KeyCode.DPadDown, Enum.KeyCode.ButtonL3 }
 for i, item in store do
 	if i > #storeKeys then
-		break -- room for three store buttons, each with its own key and gamepad button
+		break -- room for two store buttons, each with its own key and gamepad button
 	end
 	action(
 		`Store{i}`,
@@ -312,6 +312,50 @@ remotes:WaitForChild("RaidSync").OnClientEvent:Connect(function(raid)
 	end
 	bossText.Text = `{raid.name} {math.ceil(raid.health)}`
 	bossFill.Size = UDim2.fromScale(raid.health / health, 1)
+end)
+
+-- Duels: one button challenges the nearest player or accepts an invite; the line above it
+-- shows the invite, both health bars as numbers, then the result.
+local duelLine = label({
+	Visible = false,
+	Size = UDim2.fromScale(0.3, 0.045),
+	Position = UDim2.fromScale(0.35, 0.63),
+})
+local duelButton = action(
+	"Duel",
+	{
+		Text = "⚔",
+		Size = UDim2.fromScale(0.08, 0.07),
+		Position = UDim2.fromScale(0.62, 0.69),
+	},
+	Enum.KeyCode.Y,
+	Enum.KeyCode.ButtonR3,
+	function()
+		remotes.Duel:FireServer()
+	end
+)
+local duelShown = 0 -- bumps on every update, so only the latest one may hide the line
+remotes:WaitForChild("DuelSync").OnClientEvent:Connect(function(duel)
+	duelShown += 1
+	local shown = duelShown
+	duelLine.Visible = true
+	if duel.invite then
+		duelLine.Text = `⚔ {duel.invite} ?`
+		Feedback.play(gui, "DuelInvite", "tap", { target = duelButton })
+	elseif duel.opponent then
+		duelLine.Text = `❤ {duel.health}  ⚔  {duel.opponent} ❤ {duel.theirs}`
+	elseif duel.won then
+		duelLine.Text = `🏆 +{duel.won} {Config.coins}`
+		Feedback.play(gui, "DuelWin", "wow", { target = duelLine, amount = duel.won })
+	else
+		duelLine.Text = if duel.forfeit then "🏆" else "💫"
+		Feedback.play(gui, "DuelEnd", if duel.lost then "fail" else "reward", { target = duelLine })
+	end
+	if not duel.opponent then
+		task.delay(if duel.invite then Config.duel.inviteSeconds else 4, function()
+			duelLine.Visible = duelLine.Visible and shown ~= duelShown
+		end)
+	end
 end)
 
 -- Power board: the top three and our own row with the gap to pass the next fighter, always on
