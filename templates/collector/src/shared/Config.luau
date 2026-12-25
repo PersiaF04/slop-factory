@@ -16,6 +16,8 @@ return {
 	lock = { seconds = 30, cooldown = 60 },
 	-- Away, placed characters keep earning at half pay for up to 2 hours.
 	idle = { maxOfflineSeconds = 7200, rate = 0.5 },
+	-- Reasons to come back: a daily streak in Cash and +50% Cash every weekend.
+	returns = { daily = { 100, 250, 500, 1000, 2000, 3500, 6000 }, weekend = 0.5 },
 	-- Rebirth: spend Cash, give up every character, earn +50% Cash for good. Greedy play
 	-- rebirths in about 10 minutes with no wait over 5 (tests/Collector.spec.luau).
 	rebirth = {
