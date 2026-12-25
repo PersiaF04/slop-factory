@@ -1,0 +1,36 @@
+-- Rpg HUD panels (#735, after #722): framework panels open from the HUD menu, every panel
+-- starts closed and only one opens at a time, and return hooks are toasts or a badge.
+local fs = require("@lune/fs")
+
+local CLIENT = "templates/rpg/src/client/init.client.luau"
+
+return function(t)
+	local source = fs.readFile(CLIENT)
+	local function has(text: string): boolean
+		return string.find(source, text, 1, true) ~= nil
+	end
+
+	t.test("streak, settings and ranks panels mount with host.menu", function()
+		t.expect(has("AccessibilityPanel.mount(remotes, nil, { gui = gui, menu = true })"))
+		t.expect(has("StreakPanel.mount(remotes, nil, { gui = gui, menu = true })"))
+		t.expect(has("{ gui = gui, cas = ContextActionService, menu = true }"))
+	end)
+
+	t.test("every panel is in the exclusive set and has a menu entry", function()
+		local roots = string.match(source, "local roots: [^\n]*\n(.-)\n}")
+		t.expect(roots and has("Panels.exclusive(roots,"), "Panels.exclusive over roots")
+		local panels = 0
+		for name in string.gmatch(roots or "", "(%w+) = ") do
+			panels += 1
+			t.expect(name == "board" or has(`"{name}",`), `{name} has no menu button`)
+		end
+		local made = select(2, string.gsub(source, "= panel%(", ""))
+		t.expect(panels == made + 4, `{made} own panels plus odds, daily, settings, ranks`)
+	end)
+
+	t.test("no blocking join panel: rested XP and the daily result are toasts", function()
+		t.expect(not has("join.Visible = true"), "the join calendar panel is gone")
+		t.expect(has("notice(Hud.welcome(banked))") and has("notice(Hooks.dailyText("))
+		t.expect(has("Cues.mark(cueFrames.daily"), "a waiting claim is a badge")
+	end)
+end

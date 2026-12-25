@@ -24,6 +24,7 @@ local Hud = require(ReplicatedStorage.Rpg.Hud)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
 local Odds = require(Framework.Odds)
+local Panels = require(Framework.Panels)
 local RewardFx = require(Framework.RewardFx)
 local SessionHooks = require(Framework.SessionHooks)
 local StatusScreens = require(Framework.StatusScreens)
@@ -45,19 +46,23 @@ local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEve
 accessibilitySync.OnClientEvent:Connect(function(next)
 	motion = next
 end)
-AccessibilityPanel.mount(remotes, nil, { gui = gui })
+-- Framework panels open from the HUD menu (#722): no buttons of their own, and the streak
+-- panel never opens itself on join; a waiting claim is a badge on the Daily button.
+local settingsPanel = AccessibilityPanel.mount(remotes, nil, { gui = gui, menu = true })
 -- Daily XP streak and live events: StreakSync in, ClaimStreak out (#337).
 remotes:WaitForChild("StreakSync")
-StreakPanel.mount(remotes, nil, { gui = gui })
+local streakPanel = StreakPanel.mount(remotes, nil, { gui = gui, menu = true })
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
+local ranksPanel: any = nil
 if #boardDefs > 0 then
 	local boards = {}
 	for _, def in boardDefs do
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
-	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
+	local host = { gui = gui, cas = ContextActionService, menu = true }
+	ranksPanel = LeaderboardPanel.mount(remotes, { boards = boards }, host)
 end
 
 local function label(props: { [string]: any }): any
@@ -251,7 +256,7 @@ local restedLabel =
 
 local odds = Instance.new("Frame")
 odds.Size, odds.Position = UDim2.fromScale(0.18, 0.3), UDim2.fromScale(0.8, 0.12)
-odds.BackgroundTransparency, odds.Parent = 0.5, gui
+odds.BackgroundTransparency, odds.Visible, odds.Parent = 0.5, false, gui
 Instance.new("UIListLayout").Parent = odds
 label({ Text = Hud.TEXT.odds, Size = UDim2.new(1, 0, 0, 32), Parent = odds })
 for _, row in Odds.rows(Odds.weights(Config.gear.rarities, 1)) do
@@ -461,11 +466,6 @@ local function openSession()
 	end
 	fill(sessionPanel, rows)
 end
-button({
-	Text = Hud.TEXT.session,
-	Size = UDim2.fromScale(0.12, 0.06),
-	Position = UDim2.fromScale(0.02, 0.79),
-}, openSession)
 -- Gear index (#295 part 21): every slot's gear, silhouettes for what the bag lacks, and
 -- each slot's completion.
 local indexPanel = panel(UDim2.fromScale(0.32, 0.2))
@@ -485,19 +485,59 @@ local function openIndex()
 	end
 	fill(indexPanel, rows)
 end
-button({
-	Text = Hud.TEXT.index,
-	Size = UDim2.fromScale(0.12, 0.06),
-	Position = UDim2.fromScale(0.15, 0.79),
-}, openIndex)
-local cueFrames: { [string]: GuiObject } = { goal = slots[1].frame }
-for index, entry in { { Hud.TEXT.party, openParty }, { Hud.TEXT.bag, openBag } } do
-	cueFrames[if index == 2 then "bag" else "party"] = button({
-		Text = entry[1],
-		Size = UDim2.fromScale(0.12, 0.06),
-		Position = UDim2.fromScale(0.02 + (index - 1) * 0.13, 0.86),
-	}, entry[2])
+-- The menu: one button per panel. Every panel starts closed and at most one is open (#722).
+local roots: { [string]: any } = {
+	board = boardPanel,
+	party = partyPanel,
+	bag = bagPanel,
+	session = sessionPanel,
+	index = indexPanel,
+	odds = odds,
+	daily = streakPanel.root,
+	settings = settingsPanel.root,
+	ranks = ranksPanel and ranksPanel.root,
+}
+Panels.exclusive(roots, function(root, fn)
+	root:GetPropertyChangedSignal("Visible"):Connect(fn)
+end)
+local menu = {
+	{ "party", Hud.TEXT.party, openParty },
+	{ "bag", Hud.TEXT.bag, openBag },
+	{ "index", Hud.TEXT.index, openIndex },
+	{ "session", Hud.TEXT.session, openSession },
+	{
+		"odds",
+		Hud.TEXT.oddsButton,
+		function()
+			odds.Visible = true
+		end,
+	},
+	{ "daily", StreakPanel.STRINGS.open, streakPanel.toggle },
+	{ "settings", AccessibilityPanel.STRINGS.open, settingsPanel.toggle },
+}
+if ranksPanel then
+	table.insert(menu, { "ranks", LeaderboardPanel.STRINGS.open, ranksPanel.toggle })
 end
+local cueFrames: { [string]: GuiObject } = { goal = slots[1].frame }
+for index, entry in menu do
+	local name, open = entry[1], entry[3]
+	cueFrames[name] = button({
+		Text = entry[2],
+		Size = UDim2.fromScale(0.12, 0.06),
+		Position = UDim2.fromScale(0.02 + (index - 1) % 4 * 0.13, 0.79 + (index - 1) // 4 * 0.07),
+	}, function()
+		if roots[name].Visible then
+			roots[name].Visible = false -- a second tap closes it
+		else
+			open()
+		end
+	end)
+end
+-- A waiting daily claim is a badge on the Daily button, never a panel over the HUD.
+local dailyBadge = Cues.mark(cueFrames.daily, Cues.dot("daily", "daily"))
+remotes.StreakSync.OnClientEvent:Connect(function(view)
+	dailyBadge.Visible = view.ready == true
+end)
 
 -- Store: passes and products. A bought Revive is spent from the same button once down.
 local store = table.clone(Config.monetization.passes)
@@ -518,57 +558,6 @@ for index, item in store do
 	end)
 end
 
--- Return hooks: the daily XP claim (its result shows on the button) and the Emberfall banner.
-local daily = button({
-	Text = Hooks.TEXT.daily,
-	Size = UDim2.fromScale(0.16, 0.06),
-	Position = UDim2.fromScale(0.02, 0.1),
-}, function()
-	remotes.ClaimStreak:FireServer()
-end)
-remotes:WaitForChild("DailyResult").OnClientEvent:Connect(function(paid: number, streak: number)
-	daily.Text = Hooks.dailyText(paid, streak)
-	task.delay(4, function()
-		daily.Text = Hooks.TEXT.daily
-	end)
-end)
--- Session hooks (#295 part 20) on join: rested XP banked while away and the streak
--- calendar, today's claim and tomorrow's reward marked; Claim or Close dismisses it.
-local CELL = { today = Config.theme.accent, next = Config.theme.primary }
-local join = Instance.new("Frame")
-join.Size, join.Position = UDim2.fromScale(0.6, 0.34), UDim2.fromScale(0.2, 0.3)
-join.BackgroundTransparency, join.Visible, join.Parent = 0.2, false, gui
-local joinTitle = label({ Size = UDim2.fromScale(1, 0.25), Parent = join })
-local cells = {}
-for i = 1, 7 do
-	cells[i] = label({
-		Size = UDim2.fromScale(0.13, 0.35),
-		Position = UDim2.fromScale(0.01 + (i - 1) * 0.14, 0.3),
-		Parent = join,
-	})
-end
-for index, entry in { { Hud.TEXT.claim, true }, { Hud.TEXT.close, false } } do
-	button({
-		Text = entry[1],
-		Size = UDim2.fromScale(0.3, 0.25),
-		Position = UDim2.fromScale(0.15 + (index - 1) * 0.4, 0.72),
-		Parent = join,
-	}, function()
-		join.Visible = false
-		if entry[2] then
-			remotes.ClaimStreak:FireServer()
-		end
-	end)
-end
-remotes:WaitForChild("Welcome").OnClientEvent:Connect(function(banked: number, calendar)
-	joinTitle.Text = Hud.welcome(banked)
-	for i, cell in cells do
-		local day = calendar[i]
-		cell.Text = if day then Hud.cell(day) else ""
-		cell.BackgroundColor3 = Color3.fromHex(day and CELL[day.state] or "#3a3a46") -- locked: dim
-	end
-	join.Visible = true
-end)
 local banner = label({ Size = UDim2.fromScale(0.4, 0.05), Position = UDim2.fromScale(0.3, 0.84) })
 task.spawn(function()
 	while true do
@@ -589,6 +578,24 @@ remotes:WaitForChild("RewardToast").OnClientEvent:Connect(function(pull)
 			toast.Visible = false
 		end)
 	end
+end)
+-- Return hooks as toasts, never a blocking panel: rested XP banked while away on join, and
+-- the daily claim's result (XP paid, or tomorrow's reward once claimed).
+local function notice(text: string)
+	toast.Text, toast.TextColor3, toast.Visible = text, Color3.new(1, 1, 1), true
+	task.delay(4, function()
+		if toast.Text == text then
+			toast.Visible = false
+		end
+	end)
+end
+remotes:WaitForChild("Welcome").OnClientEvent:Connect(function(banked: number)
+	if banked > 0 then
+		notice(Hud.welcome(banked))
+	end
+end)
+remotes:WaitForChild("DailyResult").OnClientEvent:Connect(function(paid: number, streak: number)
+	notice(Hooks.dailyText(paid, streak))
 end)
 
 bindAbility(player:GetAttribute("Class") or "")

@@ -74,4 +74,67 @@ return function(t)
 			"top bar and title-safe kept clear"
 		)
 	end)
+
+	t.test(
+		"measured slots fail on overlap and clipped text, except within a group (#722)",
+		function()
+			local hud = {
+				a = { size = { 0.5, 0.1 }, pos = { 0, 0 }, anchor = { 0, 0 }, text = { 8 } },
+				b = { size = { 0.5, 0.1 }, pos = { 0.3, 0 }, anchor = { 0, 0 }, text = { 8 } },
+				shop = { size = { 0.6, 0.3 }, pos = { 0, 0.4 }, anchor = { 0, 0 }, text = { 8 } },
+				pets = { size = { 0.6, 0.3 }, pos = { 0, 0.4 }, anchor = { 0, 0 }, text = { 8 } },
+				raw = { size = { 0.6, 0.3 }, pos = { 0, 0.4 }, anchor = { 0, 0 } },
+				word = { size = { 0.1, 0.1 }, pos = { 0.8, 0.8 }, anchor = { 0, 0 }, text = { 13 } },
+				tall = {
+					size = { 0.4, 0.02 },
+					pos = { 0, 0.9 },
+					anchor = { 0, 0 },
+					text = { 4, 2 },
+				},
+			}
+			hud.shop.group, hud.pets.group = "panel", "panel"
+			local phone = table.concat(Fit.check(hud, "phone"), "; ")
+			t.expect(string.find(phone, "phone a overlaps b", 1, true), phone)
+			t.expect(not string.find(phone, "pets overlaps shop", 1, true), "a group shares space")
+			t.expect(not string.find(phone, "raw", 1, true), "unmeasured slots are not compared")
+			-- 39 px holds 13 letters at 14 only if 13 * 0.6 * 14 + 8 = 117 fits; 173 px at 22 needs 180.
+			t.expect(string.find(phone, "phone word: clips 13x1 text at 14", 1, true), phone)
+			t.expect(string.find(phone, "phone tall: clips 4x2 text at 14", 1, true), phone)
+			local console = table.concat(Fit.check(hud, "console"), "; ")
+			t.expect(string.find(console, "clips 13x1 text at 22", 1, true), "console reads at 22")
+		end
+	)
+
+	t.test("phone landscape and laptop lay out measured slots only", function()
+		local s = Fit.SCREENS
+		t.expect(s.landscape.viewport.X == 844 and s.landscape.viewport.Y == 390)
+		t.expect(s.laptop.viewport.X == 1366 and s.laptop.viewport.Y == 768)
+		t.expect(s.landscape.touch and not s.laptop.touch and s.landscape.topLeft.X > 0)
+		local flat = { size = { 0.2, 0.08 }, pos = { 0.5, 1 }, anchor = { 0.5, 1 }, tap = true }
+		t.expect(#Fit.check({ go = flat }, "landscape") == 0, "unmeasured: phone, tablet, console")
+		flat.text = { 2 }
+		local found = table.concat(Fit.check({ go = flat }, "landscape"), "; ")
+		t.expect(string.find(found, "landscape go: touch target 150x24 under 44", 1, true), found)
+	end)
+
+	t.test(
+		"overlap has no pixel tolerance; touching slots and the exact line height pass",
+		function()
+			local area = Fit.SCREENS.phone.viewport.X -- 390 px wide, no side insets
+			local function at(x: number, w: number): any
+				return { size = { w, 0.1 }, pos = { x, 0 }, anchor = { 0, 0 }, text = { 1 } }
+			end
+			local touching = { a = at(0, 0.5), b = at(0.5, 0.5) }
+			t.expect(#Fit.check(touching, "phone") == 0, table.concat(Fit.check(touching, "phone")))
+			local sliver = { a = at(0, 0.5 + 0.4 / area), b = at(0.5, 0.5) }
+			local found = table.concat(Fit.check(sliver, "phone"), "; ")
+			t.expect(string.find(found, "phone a overlaps b", 1, true), "0.4 px is an overlap")
+			local line = Fit.LINE * 14 / 705 -- the phone's safe area is 705 px tall
+			local exact =
+				{ s = { size = { 0.5, line }, pos = { 0, 0.5 }, anchor = { 0, 0 }, text = { 4 } } }
+			t.expect(#Fit.check(exact, "phone") == 0, "a line at 14 needs 17.5 px, no more")
+			exact.s.size[2] = line * 0.99
+			t.expect(#Fit.check(exact, "phone") == 1, "just under it clips")
+		end
+	)
 end
