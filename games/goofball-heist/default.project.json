@@ -5,6 +5,7 @@
     "Workspace": { "$properties": { "StreamingEnabled": true } },
     "ReplicatedStorage": {
       "Framework": { "$path": "../../packages/framework/src" },
+      "Vendor": { "$className": "Folder", "TopbarPlus": { "$path": "../../vendor/TopbarPlus" } },
       "Collector": {
         "$className": "Folder",
         "Heist": { "$path": "../../templates/collector/src/shared/Heist.luau" },
