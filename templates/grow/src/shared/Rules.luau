@@ -193,6 +193,32 @@ function Rules.weather(config: any, now: number): any
 	return weather.events[(now // weather.every) % #weather.events + 1]
 end
 
+-- Pass perks from `owns(passId)`: extra beds (perk.slots) and the growth factor (perk.growth).
+function Rules.perks(config: any, owns: (number) -> boolean): (number, number)
+	local slots, growth = 0, 1
+	for _, pass in config.monetization.passes do
+		if owns(pass.id) then
+			slots += pass.perk.slots or 0
+			growth *= pass.perk.growth or 1
+		end
+	end
+	return slots, growth
+end
+
+-- What the owner's HUD shows: their own garden, shop and the weather, never other players'.
+function Rules.view(config: any, data: any, bonus: number, now: number): { [string]: any }
+	local weather = Rules.weather(config, now)
+	return {
+		seeds = data.seeds,
+		beds = data.beds,
+		crops = #data.crops,
+		shop = data.shop,
+		slots = Rules.slots(config, data, bonus),
+		expansionCost = Rules.expansionCost(config, data),
+		weather = weather and weather.id,
+	}
+end
+
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
 	for _, currency in config.currencies do
