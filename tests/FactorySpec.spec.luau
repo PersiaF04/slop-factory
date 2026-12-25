@@ -5,6 +5,7 @@ local Generate = require("../tools/factory/generate")
 local GrowConfig = require("../templates/grow/src/shared/Config")
 local RaiseConfig = require("../templates/raise/src/shared/Config")
 local RngConfig = require("../templates/rng/src/shared/Config")
+local RpgConfig = require("../templates/rpg/src/shared/Config")
 local SamplePromo = require("./SamplePromo")
 local Spec = require("../tools/factory/spec")
 local TameConfig = require("../templates/tame/src/shared/Config")
@@ -402,6 +403,45 @@ return function(t)
 		t.expect(typo[1] == "translations.Kite Rsh: not a player-facing string in this spec")
 		local _, bad = Spec.parse(SAMPLE .. "\ntranslations: hola\n", "simulator")
 		t.expect(bad[1] == "translations: must be a map of source text to locales")
+	end)
+
+	t.test("rpg specs: template sample valid, broken references named", function()
+		local yaml = serde.encode("yaml", SamplePromo.with(RpgConfig))
+		local spec, errors = Spec.parse(yaml, "rpg")
+		t.expect(spec ~= nil, table.concat(errors, "\n"))
+		local function broken(change: (any) -> ()): string
+			local copy = serde.decode("yaml", yaml)
+			change(copy)
+			return table.concat(select(2, Spec.parse(serde.encode("yaml", copy), "rpg")), "\n")
+		end
+		for expected, change in
+			{
+				["classes.mystic: needs an ability"] = function(c)
+					c.abilities[3].class = "warden"
+				end,
+				["zones.cinder_glade: unknown enemy wolf"] = function(c)
+					c.zones[1].enemies[1] = "wolf"
+				end,
+				["quests.ember_shards: unknown collect target"] = function(c)
+					c.quests[2].target = "pebble"
+				end,
+				["dungeons.hollow_keep: unknown boss"] = function(c)
+					c.dungeons[1].boss = "dragon"
+				end,
+				["chest.guaranteed must be a chest item"] = function(c)
+					c.dungeons[1].chest.guaranteed = "ash_blade"
+				end,
+				["unknown action jackpot"] = function(c)
+					c.monetization.products[1].grant.action = "jackpot"
+				end,
+				["stats: allows at most 4 items"] = function(c)
+					c.classes[1].stats = { 1, 2, 3, 4, 5 }
+				end,
+			}
+		do
+			local found = broken(change)
+			t.expect(string.find(found, expected, 1, true), `want {expected}, got {found}`)
+		end
 	end)
 
 	t.test("rng specs: template sample valid, broken odds and pity named", function()

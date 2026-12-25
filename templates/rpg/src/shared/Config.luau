@@ -5,6 +5,7 @@ return {
 	template = "rpg",
 	name = "Emberwild Saga",
 	slug = "emberwild-saga",
+	uniqueMechanic = "A party shares one growing XP pool: every extra member adds a quarter more XP per kill",
 	saveVersion = 1,
 	theme = { primary = "#c2410c", accent = "#facc15" },
 	-- XP from level L to L+1 is floor(base * L ^ exponent); no XP past maxLevel.
