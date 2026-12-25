@@ -10,7 +10,14 @@ function FakeClient.signal()
 	local signal = { fns = {} }
 	function signal:Connect(fn)
 		table.insert(self.fns, fn)
-		return {}
+		return {
+			Disconnect = function()
+				local i = table.find(self.fns, fn)
+				if i then
+					table.remove(self.fns, i)
+				end
+			end,
+		}
 	end
 	function signal:Fire(...)
 		for _, fn in self.fns do

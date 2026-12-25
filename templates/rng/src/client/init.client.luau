@@ -8,9 +8,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Framework = ReplicatedStorage.Framework
+local Accessibility = require(Framework.Accessibility)
 local AccessibilityPanel = require(Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Rng.Config)
 local Actions = require(Framework.device.Actions)
+local Feedback = require(Framework.Feedback)
 local Layout = require(Framework.device.Layout)
 local LeaderboardPanel = require(Framework.LeaderboardPanel)
 local OnboardingHint = require(Framework.OnboardingHint)
@@ -26,8 +28,13 @@ gui.Name, gui.ResetOnSpawn = "RngUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 
 -- Accessibility settings panel on the shared remotes (#342).
+-- Syncs update `settings`, which Feedback plays honour (reduced motion, low end).
 remotes:WaitForChild("SetAccessibility")
-remotes:WaitForChild("AccessibilitySync")
+local settings = Accessibility.defaults()
+local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
+accessibilitySync.OnClientEvent:Connect(function(next)
+	settings = next
+end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
@@ -158,6 +165,10 @@ for index, item in store do
 end
 
 local index: { [string]: number } = {}
+local wisps: { [string]: any } = {} -- by id
+for _, item in Config.collection.collectibles do
+	wisps[item.id] = item
+end
 local function clear(frame: Instance)
 	for _, child in frame:GetChildren() do
 		if child:IsA("GuiObject") then
@@ -210,11 +221,22 @@ local card = label({
 })
 
 remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(id, next)
+	local firstFind = index[id] == nil
 	index = next
 	local weights = Odds.weights(Config.collection.rarities, player:GetAttribute("Luck") or 1)
 	for _, item in Config.collection.collectibles do
 		if item.id == id then
 			banner.Text = Rules.rolled(item)
+			-- Every server-confirmed roll answers: wow, first-find pop, near-miss wobble or tap.
+			local dry = player:GetAttribute("Dry") or 0
+			local kind = Rules.rollFeel(Config, item.rarity, firstFind, dry) :: Feedback.Kind
+			local amount = if firstFind then 1 else nil
+			Feedback.play(
+				gui,
+				"Roll",
+				kind,
+				{ amount = amount, target = banner, settings = settings }
+			)
 			if Style.showsTitleCard(style, Rules.chance(weights, item.rarity)) then
 				card.Text, card.Visible = Rules.rolled(item), true
 				task.delay(style.titleCard.seconds, function()
@@ -255,6 +277,22 @@ local function gift()
 end
 player:GetAttributeChangedSignal("StreakGift"):Connect(gift)
 gift()
+-- Overnight wisps: the free rolls the server made while the player was away, once per join.
+local function away()
+	local rolls = player:GetAttribute("AwayRolls") or 0
+	local best = wisps[player:GetAttribute("AwayBest") or ""]
+	if rolls > 0 and best then
+		banner.Text = Rules.awayText(rolls, best)
+		local kind = Rules.rollFeel(Config, best.rarity, false, 0) :: Feedback.Kind
+		Feedback.play(gui, "Away", if kind == "tap" then "reward" else kind, {
+			amount = rolls,
+			target = banner,
+			settings = settings,
+		})
+	end
+end
+player:GetAttributeChangedSignal("AwayBest"):Connect(away)
+away()
 for _, attribute in { "Luck", "Dry", "Equipped" } do
 	player:GetAttributeChangedSignal(attribute):Connect(render)
 end
