@@ -367,6 +367,8 @@ end
 -- second at the player's best zone and multiplier, for at most 8 hours away.
 Rules.DAILY_EGGS = { 1, 1, 2, 2, 3, 3, 5 }
 Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
+-- Top-bar menu labels (#585).
+Rules.MENU_TEXT = { index = "Index", daily = "Daily" }
 Rules.HOOK_TEXT = { daily = "Day %d streak: +%s %s", away = "While you were away: +%s %s" }
 
 -- The framework DailyStreak config for this game.
