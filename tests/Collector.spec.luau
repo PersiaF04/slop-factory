@@ -185,4 +185,14 @@ return function(t)
 		local migrated = Rules.migrations[1](old)
 		t.expect(migrated.found.bagelphant and migrated.rebirths == 0, "v1 saves seed the index")
 	end)
+
+	t.test("the player list shows Cash, rebirths and the index size", function()
+		local data = Rules.defaults(Config)
+		data.currencies.Cash, data.rebirths = 120, 2
+		data.found = { toastronaut = true, bagelphant = true }
+		local stats = Rules.leaderstats(Config, data)
+		t.expect(#stats == 3 and stats[1].name == "Cash" and stats[1].value == 120)
+		t.expect(stats[2].name == "Rebirths" and stats[2].value == 2)
+		t.expect(stats[3].name == "Index" and stats[3].value == 2)
+	end)
 end
