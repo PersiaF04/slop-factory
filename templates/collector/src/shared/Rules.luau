@@ -225,6 +225,15 @@ function Rules.addOffer(config: any, belt: any, id: string, now: number)
 	end
 end
 
+-- Game feel: tapping a belt goofball you can't afford yet makes it blow a raspberry and roll on
+-- (the comedy block's funny fail). Nothing is spent, and it plays at most once every
+-- FUMBLE_SECONDS per player so mashing doesn't spam. Full storage is a goal, not a joke.
+Rules.FUMBLE_SECONDS = 3
+function Rules.fumbles(reason: string?, last: number?, now: number): boolean
+	local broke = reason ~= nil and string.find(reason, "^not enough") ~= nil
+	return broke and (last == nil or now - last >= Rules.FUMBLE_SECONDS)
+end
+
 -- Buys a belt offer: the first buyer who can afford it and has room gets it, exactly once.
 function Rules.buy(
 	config: any,
