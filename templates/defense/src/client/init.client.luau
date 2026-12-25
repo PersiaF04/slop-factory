@@ -48,16 +48,12 @@ local status = make("TextLabel", {
 local world = make("Folder", { Name = "DefenseMap" }, workspace)
 for i = 1, Rules.pathLength(Config.map.path), 4 do
 	local x, z = Rules.pointAt(Config.map.path, i)
-	make(
-		"Part",
-		{
-			Anchored = true,
-			CanCollide = false,
-			Size = Vector3.new(3, 0.2, 3),
-			Position = Vector3.new(x, 0, z),
-		},
-		world
-	)
+	make("Part", {
+		Anchored = true,
+		CanCollide = false,
+		Size = Vector3.new(3, 0.2, 3),
+		Position = Vector3.new(x, 0, z),
+	}, world)
 end
 
 local snapshot: any = { wave = 0, lives = 0, cash = {}, towers = {}, enemies = {} }
@@ -73,15 +69,11 @@ local function act(spot: number)
 end
 local spotLabels = {}
 for spot, position in Config.map.spots do
-	local pad = make(
-		"Part",
-		{
-			Anchored = true,
-			Size = Vector3.new(6, 1, 6),
-			Position = Vector3.new(position[1], 0.5, position[2]),
-		},
-		world
-	)
+	local pad = make("Part", {
+		Anchored = true,
+		Size = Vector3.new(6, 1, 6),
+		Position = Vector3.new(position[1], 0.5, position[2]),
+	}, world)
 	make("ClickDetector", {}, pad).MouseClick:Connect(function()
 		act(spot)
 	end)
