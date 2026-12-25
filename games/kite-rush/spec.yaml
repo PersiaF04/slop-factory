@@ -39,6 +39,8 @@ collection:
     - { id: gale_moth, name: Gale Moth, rarity: Rare, value: 10, bonus: 0.5 }
     - { id: thunder_ray, name: Thunder Ray, rarity: Legendary, value: 100, bonus: 2 }
 egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
+# The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
+liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
 # Each Bigger Kite adds +20% training; prices climb 20% a level and reset on rebirth.
 upgrade: { name: Bigger Kite, cost: 25, growth: 1.2, bonus: 0.2 }
 inventory: { capacity: 50, slots: 3 }

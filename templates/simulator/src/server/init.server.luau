@@ -16,11 +16,11 @@ local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
-local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Inventory = require(Framework.Inventory)
 local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
+local LiveOps = require(Framework.LiveOps)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Multipliers = require(Framework.Multipliers)
@@ -150,9 +150,23 @@ local function luck(player: Player): number
 	end)
 end
 
+-- Live ops: the egg-sized daily streak pays on a ClaimStreak tap (StreakSync out) and
+-- LiveConfig events join Gust Hour and the weekend in the `event` source.
+local multipliers: { [string]: { number } } = {}
+local live = LiveOps.start({
+	config = Config.liveops,
+	saves = saves,
+	economy = economy,
+	multipliers = multipliers,
+	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	analytics = analytics,
+}, remotes)
+
 function train(player: Player, data: any)
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
 	stack.event = Rules.eventBonuses(LiveEvents, os.time()) -- Gust Hour x2, weekends +50%
+	local liveBonuses: { number } = multipliers.event or {}
+	table.move(liveBonuses, 1, #liveBonuses, #stack.event + 1, stack.event)
 	stack.friend = { social.bonus(player) }
 	local gain =
 		Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
@@ -435,7 +449,7 @@ remote("Rebirth", {}, function(player, data)
 	end
 end)
 
-local hooks = Instance.new("RemoteEvent") -- join toasts: offline earnings, streak reward
+local hooks = Instance.new("RemoteEvent") -- join toast: offline earnings
 hooks.Name = "Hooks"
 hooks.Parent = remotes
 
@@ -460,7 +474,7 @@ local function onPlayerAdded(player: Player)
 	end
 	stats.Parent = player
 	inventorySync:FireClient(player, data.inventory)
-	-- Return hooks on join: offline earnings, then today's streak reward (once a day).
+	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
 	local now, currency = os.time(), Config.train.currency
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
 	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
@@ -472,11 +486,7 @@ local function onPlayerAdded(player: Player)
 	then
 		hooks:FireClient(player, "away", away)
 	end
-	local daily = Rules.daily(Config)
-	local streak = DailyStreak.next(daily, data, now)
-	if streak > 0 and DailyStreak.claim(daily, economy, player, data, now) then
-		hooks:FireClient(player, "daily", DailyStreak.reward(daily, streak), streak)
-	end
+	live.push(player)
 	social.join(player, data, returning)
 end
 

@@ -255,9 +255,11 @@ return function(t)
 	end)
 
 	t.test("return hooks: egg-sized streak rewards and capped offline earnings", function()
-		local daily = Rules.daily(Config)
+		local daily = Config.liveops.streak -- paid by framework LiveOps (#335)
 		t.expect(daily.rewards[1] == Config.egg.cost and daily.rewards[7] == 5 * Config.egg.cost)
 		t.expect(daily.currency == Config.egg.currency)
+		local golden = require("../games/kite-rush/Config")
+		t.expect(golden.liveops.streak.rewards[7] == 5 * golden.egg.cost, "kite-rush: egg-sized")
 		local data = Rules.defaults(Config)
 		t.expect(Rules.offline(data, 10, 1e9) == 0, "new save: no offline pay")
 		data.lastSeen = 1000
