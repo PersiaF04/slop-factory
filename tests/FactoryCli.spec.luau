@@ -1,5 +1,9 @@
 local Cli = require("../tools/factory/cli")
 local Generate = require("../tools/factory/generate")
+local Spec = require("../tools/factory/spec")
+local Starter = require("../tools/factory/starter")
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 
 return function(t)
 	t.test("accepts new and validate with a template and a yaml spec", function()
@@ -61,5 +65,43 @@ return function(t)
 			string.find(files["Config.luau"], 'slug = "demo"', 1, true)
 				and files["Config.luau"]:find("saveVersion = 1")
 		)
+	end)
+
+	t.test("init takes a template and a lowercase slug", function()
+		local cmd = Cli.parse({ "init", "grow", "moss-patch" })
+		t.expect(cmd ~= nil and cmd.template == "grow" and cmd.spec == "moss-patch")
+		t.expect(
+			Cli.parse({ "init", "grow" }) == nil
+				and Cli.parse({ "init", "grow", "Moss Patch" }) == nil
+		)
+	end)
+
+	t.test("every template's starter validates, with each invented name a TODO", function()
+		for _, template in fs.readDir("templates") do
+			local text = Starter.yaml(Starter.make(template, "starter-demo"))
+			local spec, errors = Spec.parse(text, template)
+			t.expect(spec ~= nil, `{template}: {table.concat(errors or {}, "; ")}`)
+			local todos = Starter.todos(serde.decode("yaml", text))
+			for _, path in { "name", "uniqueMechanic", "comedy.premise", "promo.hooks[1]" } do
+				t.expect(table.find(todos, path) ~= nil, `{template}: {path} is not a TODO`)
+			end
+			t.expect(
+				string.find(text, "\n# The one mechanic that sets this game apart", 1, true) ~= nil
+			)
+		end
+		local collector = Starter.todos(Starter.make("collector", "starter-demo"))
+		t.expect(table.find(collector, "collection.collectibles[1].name") ~= nil)
+	end)
+
+	t.test("no sample game still has a TODO, and init never overwrites a game", function()
+		for _, slug in fs.readDir("games") do
+			local path = `games/{slug}/spec.yaml`
+			if fs.isFile(path) then
+				local todos = Starter.todos(serde.decode("yaml", fs.readFile(path)))
+				t.expect(#todos == 0, `{slug}: still a TODO: {todos[1]}`)
+			end
+		end
+		local written, problem = Starter.write("collector", "goofball-heist", "games")
+		t.expect(written == nil and string.find(problem or "", "already exists", 1, true) ~= nil)
 	end)
 end
