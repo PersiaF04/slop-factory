@@ -114,6 +114,7 @@ local SPECS = {
 	DailyStreak = require("./DailyStreak.spec"),
 	Readme = require("./Readme.spec"),
 	Market = require("./Market.spec"),
+	IdeasMarket = require("./IdeasMarket.spec"),
 	LiveEvents = require("./LiveEvents.spec"),
 	RemoteConfig = require("./RemoteConfig.spec"),
 	LiveOps = require("./LiveOps.spec"),
