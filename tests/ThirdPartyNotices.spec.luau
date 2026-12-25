@@ -38,7 +38,9 @@ local function sectionRows(notices: string, heading: string): { { string } }
 		elseif inSection and string.match(line, "^%s*|") then
 			local row = {}
 			for cell in string.gmatch(line, "|([^|]*)") do
-				table.insert(row, (string.gsub(cell, "^%s*(.-)%s*$", "%1")))
+				-- Trim, then drop one pair of code backticks: `packages/x.luau` names packages/x.luau.
+				local text = string.gsub(cell, "^%s*(.-)%s*$", "%1")
+				table.insert(row, (string.gsub(text, "^`(.*)`$", "%1")))
 			end
 			if row[#row] == "" then
 				table.remove(row)
