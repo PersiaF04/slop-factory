@@ -15,7 +15,7 @@ local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local Badges = require(Framework.Badges)
 local Catalogue = require(Framework.Catalogue)
-local DailyStreak = require(Framework.DailyStreak)
+local LiveOps = require(Framework.LiveOps)
 local Duel = require(ReplicatedStorage.Fighter.Duel)
 local Economy = require(Framework.Economy)
 local Leaderboards = require(Framework.Leaderboards)
@@ -110,7 +110,16 @@ local function remote(name: string): RemoteEvent
 end
 local sync, raidSync = remote("FighterSync"), remote("RaidSync") -- server -> client views
 
-local daily = Rules.daily(Config)
+-- Live ops (#337): the daily streak pays Coins on a ClaimStreak tap (StreakSync out) and
+-- LiveConfig events show on the panel; the timed training event stays a local rule.
+local live = LiveOps.start({
+	config = Config.liveops,
+	saves = saves,
+	economy = economy,
+	multipliers = {},
+	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	analytics = analytics,
+}, remotes)
 local raidIndex = 1
 local raid = Raid.start(Config.raids[raidIndex])
 local function syncRaid()
@@ -312,15 +321,12 @@ local function onPlayerAdded(player: Player)
 		trained = trained or value > 0
 	end
 	onboarding.start(player, trained or economy:balance(data, Config.coins) > 0)
-	-- Return hooks: coins for the time away, then today's streak (DailyStreak pays it once).
-	local now = os.time()
-	local away = Rules.offline(Config, data, now)
+	-- Return hooks: coins for the time away; the streak sits on the panel to claim.
+	local away = Rules.offline(Config, data, os.time())
 	if away > 0 then
 		economy:apply(player, data, { currency = Config.coins, amount = away, reason = "Offline" })
 	end
-	if DailyStreak.claim(daily, economy, player, data, now) then
-		analytics.custom(player, "DailyStreak", data.daily.streak)
-	end
+	live.push(player)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do

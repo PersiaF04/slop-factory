@@ -11,14 +11,25 @@ local function label(collection: any, id: string): string
 	return if character then `{character.name} ({character.rarity})` else id
 end
 
--- Live belt offers, cheapest first, with whether the player's cash covers the price.
-function View.belt(collection: any, offers: any, now: number, cash: number): { any }
+-- Live belt offers, cheapest first, with whether the player can buy one: the cash covers its
+-- price and they have the rebirths its spec `rebirths` gate needs (else the row names it).
+function View.belt(
+	collection: any,
+	offers: any,
+	now: number,
+	cash: number,
+	rebirths: number?
+): { any }
 	local rows = {}
 	for uid, offer in offers do
-		local price = collection.byId[offer.id].value
+		local character = collection.byId[offer.id]
+		local price, needs = character.value, character.rebirths or 0
 		if offer.expires > now then
-			local text = `{label(collection, offer.id)}  ${price}`
-			table.insert(rows, { uid = uid, text = text, price = price, canBuy = cash >= price })
+			local locked = needs > (rebirths or 0)
+			local cost = if locked then `Rebirth {needs}` else `${price}`
+			local text = `{label(collection, offer.id)}  {cost}`
+			local canBuy = not locked and cash >= price
+			table.insert(rows, { uid = uid, text = text, price = price, canBuy = canBuy })
 		end
 	end
 	table.sort(rows, function(a, b)
@@ -99,14 +110,17 @@ local function wait(goal: any, cash: string): string
 	return if goal.seconds < 60 then `{goal.seconds}s` else `{math.ceil(goal.seconds / 60)} min`
 end
 
--- The HUD's two goal lines from Rules.goals: the next buy, then the rebirth and the index.
+-- The HUD's two goal lines from Rules.goals: the next buy, then the rebirth and the next
+-- rebirth-gated character (the index once none is left).
 function View.goals(goals: any, cash: string): (string, string)
 	local index =
 		`Index {goals.found}/{goals.total} ({math.floor(goals.found / goals.total * 100)}%)`
 	local short = if goals.next
 		then `Next: {goals.next.name} ({wait(goals.next, cash)})`
 		else `Base maxed: rebirth`
-	return short, `Rebirth: {wait(goals.rebirth, cash)} · {index}`
+	local unlock = goals.unlock
+	local later = if unlock then `{unlock.name} at rebirth {unlock.rebirths}` else index
+	return short, `Rebirth: {wait(goals.rebirth, cash)} · {later}`
 end
 
 -- Feedback kind (#295 game feel) for a server-confirmed moment (the Fx remote): a non-Common
