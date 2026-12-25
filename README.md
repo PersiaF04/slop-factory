@@ -41,7 +41,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `simulator` | train, hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10, fair pet trading |
 | `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth |
 | `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips |
-| `collector` | collect off a belt into a base, lock it, steal and trade |
+| `collector` | collect off a belt into a base, lock it, steal and trade, rebirth for a lasting Cash bonus |
 | `grow` | plant seeds in plots, weather mutations, restocks, always a next and a longer goal on the HUD |
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
 | `tame` | tame wild creatures with a meter, build a roster and bond, always a next and a longer goal on the HUD, daily lure streak, an hourly rare-spawn Surge and overnight follower bond |
@@ -61,7 +61,7 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 - `simulator`: `currencies`, `train`, `zones`, `egg`, `collection`, `inventory`, `rebirth`, `assets`, `publish`
 - `tycoon`: `currencies`, `cash`, `plots`, `buttons`, `idle`, `rebirth`
 - `obby`: `stages`, `trails`, `returns` (free skip tokens per login streak day), `assets`, `publish`
-- `collector`: `currencies`, `cash`, `base`, `belt`, `collection`, `lock`, `steal`, `trade`
+- `collector`: `currencies`, `cash`, `base`, `belt`, `collection`, `lock`, `rebirth`, `steal`, `trade`
 - `grow`: `currencies`, `coins`, `plots`, `seeds`, `slots`, `mutations`, `weather`, `expansion`, `restockSeconds`
 - `raise`: `currencies`, `coins`, `creature`, `care`, `growth`, `stages`, `evolutions`, `items`, `lineage` (release an evolved creature to hatch a new baby with a lasting coin and growth bonus), `returns` (a daily login streak, an overnight share of coins and a weekend event boost), `accessories` (dress-up bought once with coins, shown on the creature to everyone); the raise server also reads `social.friendBonus` (friends in the server speed coins and growth)
 - `tame`: `zones`, `roster`, `taming`, `bond`, `collection`
