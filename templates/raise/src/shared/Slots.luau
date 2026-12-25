@@ -17,6 +17,10 @@ local function stack(s: any, dx: number, dy: number, count: number): any
 	return s
 end
 
+-- The open panel (its menu is in the top bar), down the right; `rows` entries tall, each a tap target.
+local panel = slot(0.4, 0.5, 0.76, 0.2, 1, 0)
+panel.rows = 4
+
 return {
 	header = slot(0.6, 0.06, 0.5, 0.01, 0.5, 0),
 	growth = slot(0.6, 0.04, 0.5, 0.08, 0.5, 0),
@@ -26,6 +30,5 @@ return {
 	-- The core loop: one care item per button along the bottom.
 	items = stack(tap(0.3, 0.09, 0.18, 0.97), 0.32, 0, 3),
 	release = tap(0.4, 0.07, 0.5, 0.86),
-	-- Passes, products, then accessories down the right.
-	store = stack(tap(0.2, 0.07, 0.88, 0.27), 0, 0.08, 6),
+	panel = panel,
 }

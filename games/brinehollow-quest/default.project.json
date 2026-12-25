@@ -16,6 +16,7 @@
         "Party": { "$path": "../../templates/rpg/src/shared/Party.luau" },
         "Quests": { "$path": "../../templates/rpg/src/shared/Quests.luau" },
         "Rules": { "$path": "../../templates/rpg/src/shared/Rules.luau" },
+        "Slots": { "$path": "../../templates/rpg/src/shared/Slots.luau" },
         "Config": { "$path": "Config.luau" }
       }
     },

@@ -16,6 +16,7 @@ local Badges = require(Framework.Badges)
 local Catalogue = require(Framework.Catalogue)
 local Economy = require(Framework.Economy)
 local Leaderboards = require(Framework.Leaderboards)
+local MapKit = require(Framework.MapKit)
 local Milestones = require(Framework.Milestones)
 local FriendBonus = require(Framework.FriendBonus)
 local LiveOps = require(Framework.LiveOps)
@@ -28,6 +29,7 @@ local Rules = require(ReplicatedStorage.Raise.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Validate = require(Framework.Validate)
+local World = require(script.World)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -85,6 +87,12 @@ local passes = Monetization.start({
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
 	actions = Rules.actions(Config),
 })
+
+-- The world from the spec (#733): the meadow, the pen and the care, dress-up and release
+-- stations, in place of a bare baseplate.
+local rbx =
+	{ Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, Enum = Enum }
+World.build(Config, MapKit, rbx, workspace)
 
 local remotes = Instance.new("Folder")
 remotes.Name, remotes.Parent = "RaiseRemotes", ReplicatedStorage
