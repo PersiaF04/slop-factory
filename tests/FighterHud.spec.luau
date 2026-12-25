@@ -14,7 +14,9 @@ return function(t)
 			t.expect(mounts == 1 and hosted == 1, `{panel} mounts once, on the menu host`)
 		end
 		t.expect(string.find(client, "Panels.exclusive(roots,", 1, true), "one open at a time")
-		t.expect(string.find(client, "Panels.toggle(roots, id)", 1, true), "menus toggle")
+		t.expect(string.find(client, "local open = panels[id].toggle", 1, true), "own toggles")
+		-- The panels' shortcuts would take Y, L1 and X from training and the Hotbar (#765).
+		t.expect(string.find(client, "local host = { gui = gui, menu = true }", 1, true))
 		t.expect(not string.find(client, "board.Visible = true", 1, true), "the board starts shut")
 	end)
 
