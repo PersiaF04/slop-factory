@@ -1,11 +1,66 @@
 local Config = require("../templates/fighter/src/shared/Config")
 local Raid = require("../templates/fighter/src/shared/Raid")
+Raid.use(require("../packages/framework/src/Transform"))
 
 local function fighter(power: number)
 	return { stats = { power = power, speed = 0, spirit = 2000 } }
 end
 
+-- The sample with three avatar tiers: by total, by rank C, by clearing the first raid boss.
+local function tiered(): any
+	local config = table.clone(Config)
+	local function tier(id: string, multiplier: number, unlock: any): any
+		local palette = { aura = "#ff8c42", hair = "#5c3d2e", eyes = "#ffe066" }
+		return {
+			id = id,
+			name = id,
+			multiplier = multiplier,
+			seconds = 20,
+			cooldown = 60,
+			aura = id,
+			palette = palette,
+			unlock = unlock,
+		}
+	end
+	config.transformation = {
+		name = "Power Up",
+		charge = 2,
+		tiers = {
+			tier("ember", 1.5, { total = 100 }),
+			tier("storm", 2, { milestone = "C" }),
+			tier("ascended", 3, { milestone = Config.raids[1].id }),
+		},
+	}
+	return config
+end
+
 return function(t)
+	t.test(
+		"tiers unlock by total, rank and raid milestones; transform picks the strongest",
+		function()
+			local config, data = tiered(), fighter(0)
+			data.stats.spirit = 50
+			local ok, reason = Raid.transform(config, data, 0)
+			t.expect(not ok and reason == "not strong enough")
+			data.stats.spirit = 100
+			t.expect(Raid.transform(config, data, 0) and data.transform.tier == "ember")
+			t.expect(Raid.multiplier(config, data, 1) == 1, "charging")
+			t.expect(Raid.multiplier(config, data, 2) == 1.5)
+			t.expect(Raid.earn(config, data, Config.raids[1].id)[1] == "ascended")
+			t.expect(not data.transform.unlocked.storm, "rank C needs a bigger total")
+			t.expect(Raid.transform(config, data, 82) and data.transform.tier == "ascended")
+			t.expect(Raid.multiplier(config, data, 90) == 3)
+		end
+	)
+
+	t.test("Instant Transform on tiers starts the strongest unlocked, else the first", function()
+		local config, data = tiered(), fighter(0)
+		t.expect(Raid.force(config, data, 0) and data.transform.tier == "ember")
+		Raid.earn(config, data, Config.raids[1].id)
+		t.expect(Raid.force(config, data, 5) and data.transform.tier == "ascended")
+		t.expect(Raid.multiplier(config, data, 8) == 3)
+	end)
+
 	t.test("transformation needs the total, doubles for its seconds, then cools down", function()
 		local weak, strong = fighter(0), fighter(500)
 		weak.stats.spirit = 10
