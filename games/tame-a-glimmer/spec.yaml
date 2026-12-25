@@ -19,7 +19,7 @@ promo:
   moments:
     - { kind: tame, text: the timing ring lands and the glimmer calms }
     - { kind: rare-pull, text: a rare glimmer appears in the wild }
-saveVersion: 2
+saveVersion: 3
 theme: { primary: "#4c6ef5", accent: "#ffd43b" }
 # Each creature lives in one zone and spawns there by its rarity's weight.
 collection:
