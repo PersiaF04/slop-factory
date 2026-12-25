@@ -127,7 +127,7 @@ end
 -- character in is a wow, losing one (stolen, or tagged while carrying) a funny-fail wobble.
 function View.fx(collection: any, action: string, id: string?): string
 	local character = id and collection.byId[id]
-	if action == "Steal" or action == "Tagged" then
+	if action == "Steal" or action == "Tagged" or action == "Raspberry" then
 		return "fail"
 	elseif action == "Grab" then
 		return "tap"

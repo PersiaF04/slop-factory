@@ -368,6 +368,8 @@ remotes.Fx.OnClientEvent:Connect(function(action: string, id: string?)
 		Feedback.play(gui, "Tag", kind, { target = bar, settings = settings })
 	elseif action == "Rebirth" then
 		Feedback.play(gui, "Rebirth", kind, { target = cash, settings = settings })
+	elseif action == "Raspberry" then -- funny fail: tapped a goofball you can't afford yet
+		Feedback.play(gui, "Raspberry", "fail", { target = beltList, settings = settings })
 	end
 end)
 
