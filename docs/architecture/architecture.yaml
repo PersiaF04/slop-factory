@@ -51,6 +51,10 @@ containers:
     name: Trailer kit
     tech: Lune + Remotion
     path: tools/trailer
+  - id: backup
+    name: Save backups
+    tech: Lune, nightly
+    path: tools/backup
   - id: tests
     name: Test suite
     tech: Lune
@@ -70,6 +74,7 @@ relations:
   - [killkeep, roblox, queries D1/D7 and ARPDAU]
   - [dashboard, killkeep, shows nightly verdicts]
   - [liveops, roblox, writes live config (prices, odds, events)]
+  - [backup, roblox, snapshots save DataStores]
   - [factory, elevenlabs, generates SFX]
   - [factory, roblox, uploads assets]
   - [framework, roblox, sends analytics, saves (ProfileStore), purchases, text filtering and badges]

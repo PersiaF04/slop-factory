@@ -64,4 +64,18 @@ return function(t)
 		local result = run({}, "Player_202")
 		t.expect(result.status == "failed" and result.snapshot == nil, result.message)
 	end)
+
+	t.test("the nightly workflow snapshots every game and keeps it", function()
+		local workflow = fs.readFile(".github/workflows/backup.yml")
+		for _, needle in
+			{
+				"schedule:",
+				"for spec in games/*/spec.yaml",
+				"lune run tools/backup",
+				"retention-days",
+			}
+		do
+			t.expect(string.find(workflow, needle, 1, true), `backup.yml lacks {needle}`)
+		end
+	end)
 end
