@@ -404,7 +404,11 @@ local function refreshPanel()
 		end
 		make(
 			"TextLabel",
-			{ Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = `{set.name} {set.count} ({set.percent}%) {set.bonus}` },
+			{
+				Size = UDim2.new(1, 0, 0, 32),
+				TextScaled = true,
+				Text = `{set.name} {set.count} ({set.percent}%) {set.bonus}`,
+			},
 			board
 		)
 		make(
