@@ -6,6 +6,16 @@
 
 local Rules = {}
 
+-- Top-bar menu labels (#733), in menu order: each opens one panel.
+Rules.MENU = {
+	shop = "Shop",
+	wardrobe = "Wardrobe",
+	daily = "Daily",
+	settings = "Settings",
+	boards = "Top",
+}
+Rules.MENU_ORDER = { "shop", "wardrobe", "daily", "settings", "boards" }
+
 -- Applies `seconds` of decay to every care stat. Offline decay counts at most
 -- care.offline.seconds and stops at care.offline.floor (a stat already lower stays put).
 -- A clock that went backwards decays nothing.
