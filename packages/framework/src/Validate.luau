@@ -40,6 +40,23 @@ function Validate.oneOf(options: { any }): Check
 	end
 end
 
+-- An array of at most `max` values that each pass `check` (no holes, no string keys).
+function Validate.list(check: Check, max: number): Check
+	return function(value)
+		if type(value) ~= "table" or #value > max then
+			return false
+		end
+		local count = 0
+		for key, item in value do
+			count += 1
+			if type(key) ~= "number" or not check(item) then
+				return false
+			end
+		end
+		return count == #value
+	end
+end
+
 -- Checks a remote's arguments against `checks`, one per position. Extra or
 -- missing arguments are rejected. Returns ok and, on failure, a reason.
 function Validate.args(checks: { Check }, ...: any): (boolean, string?)
