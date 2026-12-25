@@ -89,9 +89,15 @@ function Rules.derived(config: any, data: any, gear: { number }?): { [string]: n
 	}
 end
 
--- What the server rolls, for the odds gate and Odds UI (#93): free gear drops.
+-- What the server rolls, for the odds gate and Odds UI (#93): free gear drops, and each
+-- dungeon chest (paid: a Dungeon Key run).
 function Rules.rollSources(config: any): { any }
-	return { { name = "Gear drops", rarities = config.gear.rarities, paid = false } }
+	local sources = { { name = "Gear drops", rarities = config.gear.rarities, paid = false } }
+	for _, dungeon in config.dungeons do
+		local spec = require("./Dungeon").chestSpec(config, dungeon)
+		table.insert(sources, { name = dungeon.name, rarities = spec.rarities, paid = true })
+	end
+	return sources
 end
 
 -- Defaults for a new save.

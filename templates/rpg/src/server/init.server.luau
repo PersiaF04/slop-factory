@@ -1,21 +1,27 @@
--- Rpg server: characters, combat, XP, gear, quests and parties. Clients only send intents
--- (pick a class, spend points, use an ability, equip, take a quest, invite); the server
--- picks the target, works out damage, rolls drops, counts quest progress and grants XP.
+-- Rpg server: characters, combat, XP, gear, quests, parties, dungeons and Robux. Clients only
+-- send intents (pick a class, spend points, use an ability, equip, take a quest, invite,
+-- revive); the server picks the target, works out damage, rolls drops and grants XP.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PolicyService = game:GetService("PolicyService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Rpg.Config)
 local Analytics = require(Framework.Analytics)
+local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Combat = require(ReplicatedStorage.Rpg.Combat)
+local Dungeon = require(ReplicatedStorage.Rpg.Dungeon)
+local Economy = require(Framework.Economy)
 local Gear = require(ReplicatedStorage.Rpg.Gear)
 local Inventory = require(Framework.Inventory)
+local Monetization = require(Framework.Monetization)
 local Odds = require(Framework.Odds)
 local Onboarding = require(Framework.Onboarding)
 local Party = require(ReplicatedStorage.Rpg.Party)
 local Quests = require(ReplicatedStorage.Rpg.Quests)
+local RandomPolicy = require(Framework.RandomPolicy)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
@@ -60,6 +66,41 @@ local function random(): number
 	return rng:NextNumber()
 end
 local parties = Party.state()
+
+-- Robux: Revive and Dungeon Key grants, once per receipt (framework Receipts); pass perks
+-- (Double XP, Big Backpack); the paid random item gate for key runs.
+local passes = Monetization.start({
+	saves = saves,
+	economy = Economy.new({}),
+	catalogue = Catalogue.new(Config.monetization, {}),
+	actions = {
+		revive = function(_, data)
+			return Dungeon.grantRevive(data)
+		end,
+		key = function(_, data)
+			return Dungeon.grantKey(data)
+		end,
+	},
+})
+local policy = RandomPolicy.new(function(player)
+	return PolicyService:GetPolicyInfoForPlayerAsync(player)
+end)
+local function perks(player: Player): any
+	return Dungeon.perks(Config, function(passId)
+		return passes.owns(player, passId)
+	end)
+end
+local bags = {} -- an Inventory per capacity
+local function bag(player: Player): any
+	local capacity = perks(player).capacity
+	bags[capacity] = bags[capacity]
+		or Inventory.new({ collection = gearPool, capacity = capacity, slots = Gear.slots(Config) })
+	return bags[capacity]
+end
+local chests = {}
+for _, dungeon in Config.dungeons do
+	chests[dungeon.id] = Collectibles.new(Dungeon.chestSpec(Config, dungeon))
+end
 local live: { [Player]: any } = {} -- Combat.state: mana and cooldowns, not saved
 
 local remotes = Instance.new("Folder")
@@ -69,7 +110,7 @@ local function event(name: string): RemoteEvent
 	remote.Name, remote.Parent = name, remotes
 	return remote
 end
-local bag = event("Bag") -- (inventory) to the player after every change
+local bagSent = event("Bag") -- (inventory) to the player after every change
 local openBoard = event("OpenBoard") -- (quests) to the player at the board
 local invited = event("Invited") -- (host's display name) to an invited player
 
@@ -80,7 +121,9 @@ function sync(player: Player, data: any)
 	player:SetAttribute("Xp", data.xp)
 	player:SetAttribute("XpToNext", Rules.xpToNext(Config, data.level))
 	player:SetAttribute("Points", data.points)
-	bag:FireClient(player, data.inventory)
+	player:SetAttribute("Revives", data.revives)
+	player:SetAttribute("Keys", data.keys)
+	bagSent:FireClient(player, data.inventory)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid and data.class ~= "" then
 		local derived = Rules.derived(Config, data, Gear.bonus(inventory, data))
@@ -106,6 +149,7 @@ local function spawnEnemy(zone: any, id: string, position: Vector3)
 	body:SetAttribute("Health", enemy.health)
 	body.Parent = folder
 	enemies[body] = { enemy = enemy, zone = zone, position = position }
+	return body
 end
 
 for _, zone in Config.zones do
@@ -124,6 +168,26 @@ end
 local function near(player: Player, position: Vector3, range: number): boolean
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	return root ~= nil and ((root :: BasePart).Position - position).Magnitude <= range
+end
+
+-- The boss chest goes to the player who started the run.
+local function openChest(run: any)
+	local owner, pool = run.owner, chests[run.dungeon.id]
+	local guaranteed = run.paid
+		and policy.restricted(owner)
+		and pool.byId[run.dungeon.chest.guaranteed]
+	local data = saves.get(owner)
+	if not data then
+		return -- left before the boss fell
+	end
+	for _, item in
+		Dungeon.chest(run.dungeon, function()
+			return Odds.roll(pool, 1, random)
+		end, guaranteed or nil)
+	do
+		bag(owner):add(data, item.id)
+	end
+	sync(owner, data)
 end
 
 -- Kill XP goes to the killer's party members within party.range, split with the group
@@ -145,7 +209,7 @@ local function kill(player: Player, data: any, body: BasePart)
 	onboarding.did(player, "Kill")
 	for _, member in sharers do
 		local memberData = saves.get(member)
-		Rules.addXp(Config, memberData, xp)
+		Rules.addXp(Config, memberData, xp * perks(member).xp)
 		Quests.progress(Config, memberData, "kill", entry.enemy.id)
 		sync(member, memberData)
 	end
@@ -153,10 +217,14 @@ local function kill(player: Player, data: any, body: BasePart)
 		return Odds.roll(gearPool, 1, random)
 	end)
 	if item then
-		inventory:add(data, item.id) -- a full bag drops it
+		bag(player):add(data, item.id) -- a full bag drops it
 	end
 	sync(player, data)
-	task.delay(8, spawnEnemy, entry.zone, entry.enemy.id, entry.position)
+	if entry.run then
+		openChest(entry.run)
+	else
+		task.delay(8, spawnEnemy, entry.zone, entry.enemy.id, entry.position)
+	end
 end
 
 -- The nearest living enemy within `range` of the character, in a zone it has opened.
@@ -240,6 +308,12 @@ remote("AcceptInvite", {}, function(player)
 end)
 remote("LeaveParty", {}, function(player)
 	Party.leave(parties, player.UserId)
+	for body, entry in enemies do
+		if entry.run and entry.run.owner == player then
+			enemies[body] = nil -- their boss leaves with them
+			body:Destroy()
+		end
+	end
 end)
 
 -- Quests are taken and turned in at the board; pickups and NPCs move quests on.
@@ -252,7 +326,7 @@ remote("AcceptQuest", { Validate.string(32) }, function(player, data, id)
 end)
 remote("TurnIn", { Validate.string(32) }, function(player, data, id)
 	if near(player, board, 16) then
-		Rules.addXp(Config, data, Quests.turnIn(Config, data, id))
+		Rules.addXp(Config, data, Quests.turnIn(Config, data, id) * perks(player).xp)
 		sync(player, data)
 		openBoard:FireClient(player, data.quests)
 	end
@@ -290,6 +364,37 @@ for _, npc in Config.npcs do
 		Quests.progress(Config, data, "deliver", npc.id)
 	end)
 end
+
+-- Dungeons: the entrance prompt takes a free run or a key, moves the player to the arena
+-- and spawns the boss; killing it opens the chest.
+for _, dungeon in Config.dungeons do
+	local zone = Config.zones[1]
+	for _, entry in Config.zones do
+		zone = if entry.id == dungeon.zone then entry else zone
+	end
+	prompt(dungeon.name, dungeon.origin, function(player, data)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local ok, how = false, nil
+		if root then
+			ok, how = Dungeon.enter(Config, data, dungeon.id, os.time())
+		end
+		if ok then
+			local arena = vector(dungeon.arena)
+			player.Character:PivotTo(CFrame.new(arena))
+			local boss = spawnEnemy(zone, dungeon.boss, arena + Vector3.new(0, 0, 24))
+			enemies[boss].run = { owner = player, dungeon = dungeon, paid = how == "key" }
+			sync(player, data)
+		end
+	end)
+end
+remote("Revive", {}, function(player, data)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local where = player.Character and player.Character:GetPivot()
+	if humanoid and humanoid.Health <= 0 and Dungeon.useRevive(data) then
+		player:LoadCharacter()
+		player.Character:PivotTo(where)
+	end
+end)
 
 -- Each second: mana comes back and enemies hit players beside them (armour applies).
 task.spawn(function()
