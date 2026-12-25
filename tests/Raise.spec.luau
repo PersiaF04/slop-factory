@@ -101,7 +101,8 @@ return function(t)
 	t.test("a tick decays, auto-cares, grows and pays by form", function()
 		local data = Rules.defaults(Config)
 		t.expect(data.stats.mood == 100 and data.currencies.Coins == 0 and data.evolution == nil)
-		data.updatedAt = 1000
+		t.expect(Rules.tick(Config, data, 1000, false, 0, 1) == 0 and data.growth == 0)
+		t.expect(data.updatedAt == 1000, "a fresh save only starts its clock")
 		t.expect(Rules.tick(Config, data, 1090, false, 0, 1) == 3, "baby: 2 coins a minute")
 		t.expect(data.stats.hunger == 97 and data.growth == 7.5 and data.income == 0)
 		t.expect(Rules.tick(Config, data, 1100, false, 0, 1) == 0 and data.income > 0.33)
@@ -110,11 +111,19 @@ return function(t)
 		t.expect(data.stats.hunger == 20 and data.growth == grown, "offline: decay only, no growth")
 		t.expect(Rules.tick(Config, data, 1100 + 7260, false, 60, 1) == 2)
 		t.expect(data.stats.hunger == 60 and data.growth == grown + 5, "auto care keeps it growing")
-		t.expect(Rules.tick(Config, data, 0, false, 0, 1) == 0 and data.updatedAt == 0)
-		data.updatedAt, data.growth, data.cared = 0, 999, { hunger = 1 }
-		local coins, evolved = Rules.tick(Config, data, 60, false, 60, 1)
+		t.expect(Rules.tick(Config, data, 1, false, 0, 1) == 0 and data.updatedAt == 1)
+		data.growth, data.cared = 999, { hunger = 1 }
+		local coins, evolved = Rules.tick(Config, data, 61, false, 60, 1)
 		t.expect(evolved.id == "glutton_puff" and coins == 12)
 		local view = Rules.view(Config, data)
 		t.expect(view.formName == "Plump Puff" and view.growth == 1004 and view.nextGrowth == nil)
+	end)
+	t.test("the creature grows in size with each stage and its evolution", function()
+		t.expect(
+			Rules.scale(Config, { growth = 0 }) == 1
+				and Rules.scale(Config, { growth = 100 }) == 1.5
+		)
+		t.expect(Rules.scale(Config, { growth = 400 }) == 2)
+		t.expect(Rules.scale(Config, { growth = 1000, evolution = "storm_puff" }) == 2.5)
 	end)
 end

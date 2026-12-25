@@ -155,7 +155,7 @@ end
 
 -- Advances the save to `now`. Offline (on join) only the capped decay runs; online the
 -- stats decay, auto care tops them up to `level`, the creature grows at `speed` and earns
--- coins by its form. Returns whole coins earned (fractions carry over) and any evolution.
+-- coins by its form. A fresh save (updatedAt 0) only starts its clock. Returns whole coins earned (fractions carry over) and any evolution.
 function Rules.tick(
 	config: any,
 	data: any,
@@ -164,7 +164,7 @@ function Rules.tick(
 	level: number,
 	speed: number
 ): (number, any)
-	local seconds = math.max(0, now - data.updatedAt)
+	local seconds = if data.updatedAt > 0 then math.max(0, now - data.updatedAt) else 0
 	data.updatedAt = now
 	Rules.decay(config, data.stats, seconds, offline)
 	if offline then
@@ -181,6 +181,12 @@ function Rules.tick(
 	local whole = math.floor(data.income)
 	data.income -= whole
 	return whole, evolved
+end
+
+-- The creature's size factor: 1 as a baby, half again per later stage, and once more evolved.
+function Rules.scale(config: any, data: any): number
+	local index = table.find(config.stages, Rules.stage(config, data.growth)) or 1
+	return 1 + 0.5 * (index - 1 + (if data.evolution then 1 else 0))
 end
 
 -- What the owner's HUD shows: their own creature's stats, form and progress.
