@@ -15,6 +15,7 @@ local Goals = require(ReplicatedStorage.Tame.Goals)
 local Hooks = require(ReplicatedStorage.Tame.Hooks)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
+local Panels = require(ReplicatedStorage.Framework.Panels)
 local Rules = require(ReplicatedStorage.Tame.Rules)
 local Slots = require(ReplicatedStorage.Tame.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -43,11 +44,18 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
+local PANEL_Z = 2 -- an open panel draws over the banners and the onboarding hint
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
-local function make(class: string, parent: Instance, props: { [string]: any }, slot: any?): any
+local function make(
+	class: string,
+	parent: Instance,
+	props: { [string]: any },
+	slot: any?,
+	i: number?
+): any
 	local o = Instance.new(class)
 	if slot then
-		Fit.apply(o, slot)
+		Fit.apply(o, slot, i)
 	end
 	for key, value in props do
 		(o :: any)[key] = value
@@ -62,14 +70,15 @@ local function make(class: string, parent: Instance, props: { [string]: any }, s
 	return o
 end
 
+-- A tap button at a slot, or (no slot) a row the caller sizes inside a list.
 local function button(
 	parent: Instance,
 	text: string,
-	size: UDim2?,
 	onTap: () -> (),
-	slot: any?
+	slot: any?,
+	i: number?
 ): TextButton
-	local b = make("TextButton", parent, { Text = text, TextScaled = true, Size = size }, slot)
+	local b = make("TextButton", parent, { Text = text, TextScaled = true }, slot, i)
 	b.BackgroundColor3 = accent
 	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
 	b.Activated:Connect(function()
@@ -94,10 +103,10 @@ showGoals({})
 local meter = make("Frame", gui, { Visible = false }, Slots.meter)
 local fill = make("Frame", meter, { BackgroundColor3 = accent, Size = UDim2.fromScale(0, 1) })
 local startedAt = 0
-local stop = button(gui, Rules.TEXT.stop, nil, function()
+local stop = button(gui, Rules.TEXT.stop, function()
 	meter.Visible = false
 	remotes.StopTame:FireServer()
-end, Slots.stop)
+end, Slots.row, table.find(Rules.MENU, "stop"))
 stop.Visible = false
 meter:GetPropertyChangedSignal("Visible"):Connect(function()
 	stop.Visible = meter.Visible -- Stop shows only while the meter runs
@@ -134,13 +143,37 @@ remotes.TameResult.OnClientEvent:Connect(function(outcome: string, id: string)
 	end
 end)
 
+-- Menu panels share the panel slot and start closed; the bottom row opens one at a time.
+local panels: { [string]: any }, lists: { [string]: any } = {}, {}
+for index, id in Rules.MENU do
+	if id == "stop" then
+		continue -- the Stop button above, shown while the meter runs
+	end
+	panels[id] = make("Frame", gui, {
+		Visible = false,
+		BackgroundTransparency = 1,
+		ZIndex = PANEL_Z,
+	}, Slots.panel)
+	make("UIListLayout", panels[id], { SortOrder = Enum.SortOrder.LayoutOrder })
+	lists[id] = make("ScrollingFrame", panels[id], {
+		LayoutOrder = 1,
+		Size = UDim2.fromScale(1, 1),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	})
+	make("UIListLayout", lists[id], {})
+	button(gui, Rules.TEXT[id], function()
+		Panels.toggle(panels, id)
+	end, Slots.row, index)
+end
+-- A full-width 44 pt row in a menu panel.
+local function row(parent: Instance, text: string, onTap: () -> ()): TextButton
+	local b = button(parent, text, onTap)
+	b.Size = UDim2.new(1, 0, 0, 44)
+	return b
+end
+
 -- Roster panel with follow toggles, and follower parts drawn behind the character.
-local list = make("ScrollingFrame", gui, {
-	Size = UDim2.fromScale(0.3, 0.45),
-	Position = UDim2.fromScale(0.68, 0.12),
-	AutomaticCanvasSize = Enum.AutomaticSize.Y,
-})
-make("UIListLayout", list, {})
+local list = lists.roster
 local followers: { BasePart } = {}
 local trading: any = nil -- the open trade's view from the server, or nil
 local levels: { [string]: number } = {}
@@ -162,18 +195,22 @@ remotes.RosterSync.OnClientEvent:Connect(function(roster)
 	for uid, creature in roster do
 		local text = Rules.rosterLabel(Config, creature)
 		local maxed = Rules.level(Config, creature.bond) >= Config.bond.maxLevel
-		local row = button(list, text, UDim2.new(if maxed then 0.65 else 1, 0, 0, 44), function()
+		local line =
+			make("Frame", list, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44) })
+		make("UIListLayout", line, { FillDirection = Enum.FillDirection.Horizontal })
+		local follow = button(line, text, function()
 			if trading then -- while trading, a tap adds or removes it from the offer
 				remotes.TradeOffer:FireServer(Trade.toggle(trading.mine, uid))
 			else
 				remotes.Follow:FireServer(uid, not creature.following)
 			end
 		end)
+		follow.Size = UDim2.fromScale(if maxed then 0.65 else 1, 1)
 		if maxed then -- prestige: a Release button beside every max-level creature
-			button(row, Rules.TEXT.release, UDim2.fromScale(0.5, 1), function()
+			local release = button(line, Rules.TEXT.release, function()
 				remotes.Release:FireServer(uid)
-			end).Position =
-				UDim2.fromScale(1.02, 0)
+			end)
+			release.Size = UDim2.fromScale(0.35, 1)
 		end
 		if creature.following then
 			local part = make(
@@ -198,31 +235,28 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
-for index, zone in Config.zones do
-	button(gui, zone.name, UDim2.fromScale(0.22, 0.07), function()
+for _, zone in Config.zones do
+	row(lists.zones, zone.name, function()
 		remotes.EnterZone:FireServer(zone.id)
-	end).Position =
-		UDim2.fromScale(0.02, 0.12 + (index - 1) * 0.08)
-end
-for index, pass in Config.monetization.passes do
-	button(gui, pass.name, UDim2.fromScale(0.22, 0.07), function()
-		MarketplaceService:PromptGamePassPurchase(player, pass.id)
-	end).Position =
-		UDim2.fromScale(0.02, 0.88 - (index - 1) * 0.08)
+	end)
 end
 local lure = Config.monetization.products[1]
-local lureButton = button(gui, lure.name, UDim2.fromScale(0.26, 0.07), function()
+local lureButton = row(lists.shop, lure.name, function()
 	MarketplaceService:PromptProductPurchase(player, lure.id)
 end)
-lureButton.Position = UDim2.fromScale(0.72, 0.88)
+for _, pass in Config.monetization.passes do
+	row(lists.shop, pass.name, function()
+		MarketplaceService:PromptGamePassPurchase(player, pass.id)
+	end)
+end
 player:GetAttributeChangedSignal("Lures"):Connect(function()
 	lureButton.Text = `{lure.name} ({player:GetAttribute("Lures") or 0})`
 end)
 
--- Return hooks: the daily lure streak panel (StreakSync in, ClaimStreak out), placed above
--- the zone buttons, and the hourly Glimmer Surge banner.
+-- Return hooks: the daily lure streak panel (StreakSync in, ClaimStreak out) and the
+-- hourly Glimmer Surge banner.
 remotes:WaitForChild("StreakSync")
-StreakPanel.mount(remotes, nil, { gui = gui }).open.Position = UDim2.fromScale(0.02, 0.04)
+StreakPanel.mount(remotes, nil, { gui = gui }).root.ZIndex = PANEL_Z
 remotes.WelcomeBack.OnClientEvent:Connect(function(bond: number)
 	status.Text = string.format(Hooks.TEXT.welcome, math.floor(bond))
 end)
@@ -247,18 +281,13 @@ task.spawn(function()
 end)
 
 -- Trading: a button per other player (both must ask), then a panel with both offers.
-local people = make("Frame", gui, {
-	BackgroundTransparency = 1,
-	Size = UDim2.fromScale(0.3, 0.2),
-	Position = UDim2.fromScale(0.68, 0.58),
-})
-make("UIListLayout", people, {})
+local people = lists.people
 local function listPeople()
 	people:ClearAllChildren()
 	make("UIListLayout", people, {})
 	for _, other in Players:GetPlayers() do
 		if other ~= player then
-			button(people, Trade.label("ask", other.DisplayName), UDim2.new(1, 0, 0, 44), function()
+			row(people, Trade.label("ask", other.DisplayName), function()
 				remotes.TradeAsk:FireServer(other.UserId)
 			end)
 		end
@@ -269,26 +298,39 @@ Players.PlayerRemoving:Connect(function()
 	task.defer(listPeople)
 end)
 listPeople()
-local panel = make("Frame", gui, {
+-- An open trade shows both offers above the roster, whose rows add or remove creatures. The
+-- header keeps its height on every screen: the offers' three lines at 14 and a 44 pt row.
+local TRADE_OFFERS, TRADE_ROW = 3 * 18, 44
+local panel = make("Frame", panels.roster, {
 	Visible = false,
-	Size = UDim2.fromScale(0.4, 0.3),
-	Position = UDim2.fromScale(0.3, 0.3),
+	Size = UDim2.new(1, 0, 0, TRADE_OFFERS + TRADE_ROW),
 })
-local offers = make("TextLabel", panel, { TextScaled = true, Size = UDim2.fromScale(1, 0.6) })
+make("UIListLayout", panel, {})
+local offers =
+	make("TextLabel", panel, { TextScaled = true, Size = UDim2.new(1, 0, 0, TRADE_OFFERS) })
 make("UITextSizeConstraint", offers, { MinTextSize = 14 })
-local confirm = button(panel, "", UDim2.fromScale(0.48, 0.3), function()
+local choices = make("Frame", panel, {
+	BackgroundTransparency = 1,
+	Size = UDim2.new(1, 0, 0, TRADE_ROW),
+})
+make("UIListLayout", choices, { FillDirection = Enum.FillDirection.Horizontal })
+local confirm = button(choices, "", function()
 	remotes.TradeConfirm:FireServer()
 end)
-confirm.Position = UDim2.fromScale(0, 0.65)
-button(panel, Trade.TEXT.cancel, UDim2.fromScale(0.48, 0.3), function()
+confirm.Size = UDim2.fromScale(0.5, 1)
+local cancel = button(choices, Trade.TEXT.cancel, function()
 	remotes.TradeCancel:FireServer()
-end).Position =
-	UDim2.fromScale(0.52, 0.65)
+end)
+cancel.Size = UDim2.fromScale(0.5, 1)
 remotes.TradeAsked.OnClientEvent:Connect(function(name: string)
 	status.Text = Trade.label("asked", name, name)
 end)
 remotes.TradeSync.OnClientEvent:Connect(function(view)
 	trading, panel.Visible = view, view ~= nil
+	lists.roster.Size = UDim2.new(1, 0, 1, if view then -(TRADE_OFFERS + TRADE_ROW) else 0)
+	if view and not panels.roster.Visible then
+		Panels.toggle(panels, "roster")
+	end
 	if view then
 		local theirs = {}
 		for _, id in view.theirs do

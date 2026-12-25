@@ -101,6 +101,23 @@ local function checkCommon(spec: any, errors: { string })
 			seen[entry.id] = true
 		end
 	end
+	-- Generated pet models (#755): art.pets maps a collectible id to a Model asset id.
+	local pets = spec.art and spec.art.pets
+	if pets ~= nil and type(pets) ~= "table" then
+		table.insert(errors, "art.pets: must be a map of pet id to Model asset id")
+	end
+	local known = {}
+	for _, pet in (spec.collection or {}).collectibles or {} do
+		known[pet.id] = true
+	end
+	for id, assetId in if type(pets) == "table" then pets else {} do
+		if not known[id] then
+			table.insert(errors, `art.pets.{id}: unknown collectible`)
+		end
+		if type(assetId) ~= "number" or assetId % 1 ~= 0 or assetId < 1000000 then
+			table.insert(errors, `art.pets.{id}: must be a Model asset id >= 1000000`)
+		end
+	end
 end
 
 -- Checks the schema can't express, per template.

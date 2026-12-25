@@ -47,7 +47,7 @@ containers:
     tech: Lune
     path: tools/factory
     layer: Factory
-    description: init, validate, approve (schema, distinctness, IP guard, content lint), new (Config, Localization, Rojo project), art, retro
+    description: init, validate, approve (schema, distinctness, IP guard, content lint), new (Config, Localization, Rojo project), art (Blender upload, art-kit prompts), retro
   - id: blocks
     name: Genre templates on the framework
     tech: Luau + Rojo
