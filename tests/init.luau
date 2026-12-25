@@ -201,6 +201,7 @@ local SPECS = {
 	Sounds = require("./Sounds.spec"),
 	Milestones = require("./Milestones.spec"),
 	Models = require("./Models.spec"),
+	ArtWorld = require("./ArtWorld.spec"),
 	Markers = require("./Markers.spec"),
 	MapKit = require("./MapKit.spec"),
 	DefenseKit = require("./DefenseKit.spec"),
