@@ -30,6 +30,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `Transformed` | Fighter: 1 per transformation started |
 | `TierUnlocked` | Fighter: index (1 = first) of a transformation tier just earned |
 | `DailyStreak` | The streak day just paid by `DailyStreak.claim` (1 = first day), also sent by `LiveOps` for a `ClaimStreak` intent |
+| `DuelWon` | Fighter: coins a duel win paid (0 past the daily cap) |
 | `RaidCleared` | Fighter: the cleared raid boss's index in the spec, logged for the last hitter |
 | `OnboardingDone` | `Onboarding`: seconds from start to finishing the last step |
 | `OnboardingSkipped` | `Onboarding`: 1 when a returning player skips it |
