@@ -44,7 +44,10 @@ function Publish.run(opts: Options): { status: string, message: string }
 		body = opts.read(),
 	})
 	if not upload.ok then
-		return { status = "failed", message = `upload of {what} returned {upload.status}` }
+		return {
+			status = "failed",
+			message = `upload of {what} returned {upload.status}{Badges.reason(upload.body)}`,
+		}
 	end
 	local path = upload.body and upload.body.path
 	for _ = 1, if path then 30 else 0 do
