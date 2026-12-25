@@ -37,8 +37,8 @@ return function(t)
 
 	t.test("the long goal is the next expansion, then the next weather boost", function()
 		local data = Rules.defaults(Config)
-		t.expect(Goals.long(Config, view(data, 0), 120, 0) == "Save 120/500 to expand your plot")
-		t.expect(Goals.long(Config, view(data, 0), 900, 0) == "Save 500/500 to expand your plot")
+		t.expect(Goals.long(Config, view(data, 0), 120, 0) == "Save 120/250 to expand your plot")
+		t.expect(Goals.long(Config, view(data, 0), 900, 0) == "Save 250/250 to expand your plot")
 		data.extraSlots = Config.expansion.slots * Config.expansion.max
 		for _, seed in Config.seeds do
 			for _, variant in Rules.variants(Config, seed.id) do
@@ -86,7 +86,7 @@ return function(t)
 		local data = Rules.defaults(Config)
 		data.extraSlots = Config.expansion.slots * Config.expansion.max
 		t.expect(
-			Goals.long(Config, view(data, 0), 0, 0) == "Crop index 0/9: finish a set for +50% sell"
+			Goals.long(Config, view(data, 0), 0, 0) == "Crop index 0/15: finish a set for +50% sell"
 		)
 		t.expect(Goals.index(Config, data.index)[1] == "Glowbean 0/3: ???, ???, ???")
 		for _, roll in { 0.9, 0.02, 0.005 } do
@@ -102,7 +102,7 @@ return function(t)
 			Goals.index(Config, data.index)[1] == "Glowbean set +50%: Glowbean, Shimmering, Giant"
 		)
 		t.expect(
-			Goals.long(Config, view(data, 0), 0, 0) == "Crop index 3/9: finish a set for +50% sell"
+			Goals.long(Config, view(data, 0), 0, 0) == "Crop index 3/15: finish a set for +50% sell"
 		)
 		-- 15 plain + 45 Giant + 150 Shimmering, each with the 50% set bonus, floored.
 		t.expect(Rules.sell(Config, Economy.new(Config.currencies), "p", data) == 314)
