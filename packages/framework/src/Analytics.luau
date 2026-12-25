@@ -23,6 +23,7 @@ Analytics.CUSTOM = {
 	"Transformed",
 	"RaidCleared",
 	"TierUnlocked",
+	"DailyStreak",
 }
 -- The tutorial ends at this onboarding step; leaving before it logs TutorialDropOff.
 Analytics.TUTORIAL_END = "FirstUpgrade"

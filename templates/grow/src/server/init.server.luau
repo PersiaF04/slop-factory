@@ -59,11 +59,7 @@ local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
-	actions = {
-		restock = function(_, data)
-			return Rules.restock(Config, data, os.time(), true)
-		end,
-	},
+	actions = Rules.actions(Config, os.time),
 })
 local random = Random.new()
 local function roll(): number

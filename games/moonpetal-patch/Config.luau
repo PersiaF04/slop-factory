@@ -7,6 +7,14 @@ return {
 		rewards = { 20, 40, 60, 100, 150, 250, 500 },
 	},
 	expansion = { cost = 500, max = 4, slots = 3 },
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Coins",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
+	},
 	monetization = {
 		passes = {
 			{

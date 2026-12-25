@@ -1,6 +1,7 @@
 local fs = require("@lune/fs")
 local Config = require("../templates/fighter/src/shared/Config")
 local Analytics = require("../packages/framework/src/Analytics")
+local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
 local Rules = require("../templates/fighter/src/shared/Rules")
 
@@ -139,5 +140,73 @@ return function(t)
 		end
 		t.expect(string.find(server, 'guarded("BuyGear", { Validate.oneOf(gearIds) }', 1, true))
 		t.expect(string.find(server, "* Rules.gearMultiplier(Config, data)", 1, true))
+	end)
+	t.test("time away pays coins per hour up to the cap, once, and never backwards", function()
+		local data, offline = Rules.defaults(Config), Config.returns.offline
+		t.expect(Rules.offline(Config, data, 1000) == 0 and data.seenAt == 1000, "first visit")
+		t.expect(Rules.offline(Config, data, 1000 + 2 * 3600) == 2 * offline.perHour)
+		t.expect(Rules.offline(Config, data, 1000 + 2 * 3600) == 0, "paid once")
+		local week = 1000 + 2 * 3600 + 7 * 86400
+		t.expect(Rules.offline(Config, data, week) == offline.maxHours * offline.perHour, "capped")
+		t.expect(Rules.offline(Config, data, 0) == 0 and data.seenAt == 0, "clock went back")
+	end)
+
+	t.test("the daily streak pays its coins once a day and day 7 pays the most", function()
+		local economy, data = Economy.new(Config.currencies), Rules.defaults(Config)
+		local daily, day = Rules.daily(Config), 1766620800
+		t.expect(DailyStreak.claim(daily, economy, nil, data, day))
+		t.expect(not DailyStreak.claim(daily, economy, nil, data, day + 3600), "once a day")
+		t.expect(data.currencies.Coins == Config.returns.daily[1])
+		t.expect(Rules.view(Config, data).streak == 1)
+		local best = 0
+		for _, coins in Config.returns.daily do
+			best = math.max(best, coins)
+		end
+		t.expect(Config.returns.daily[7] == best, "a D7 reason to return")
+	end)
+
+	t.test("the server pays both return hooks on join and keeps the offline clock fresh", function()
+		local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+		t.expect(string.find(server, "Rules.offline(Config, data, now)", 1, true))
+		t.expect(
+			string.find(server, "DailyStreak.claim(daily, economy, player, data, now)", 1, true)
+		)
+		t.expect(string.find(server, "data.seenAt = os.time()", 1, true))
+	end)
+	t.test("game-feel moments: training pops its gain, rank ups and unlocks are a wow", function()
+		local before = Rules.view(Config, { stats = { power = 24, speed = 0, spirit = 0 } })
+		t.expect(next(Rules.moments(nil, before)) == nil, "the first sync plays nothing")
+		local after =
+			Rules.view(Config, { gear = 1, stats = { power = 26, speed = 0, spirit = 0 } })
+		local moments = Rules.moments(before, after)
+		t.expect(moments.trained == 2 and moments.gear and moments.unlocked, "Crash Spoon at 25")
+		t.expect(not moments.rankUp and not Rules.moments(after, after).trained)
+		local ranked =
+			Rules.view(Config, { gear = 1, stats = { power = 100, speed = 0, spirit = 0 } })
+		t.expect(Rules.moments(after, ranked).rankUp)
+	end)
+	t.test("the power board shows the top three and the viewer's gap to the next above", function()
+		local entries = {
+			{ userId = 1, name = "Ada", score = 900, rank = 1 },
+			{ userId = 2, name = "Bo", score = 500, rank = 2 },
+			{ userId = 3, name = "Cy", score = 300, rank = 3 },
+			{ userId = 4, name = "Di", score = 120, rank = 4 },
+		}
+		local rows = Rules.boardRows(entries, { userId = 9, name = "Me", score = 100 }, 3)
+		t.expect(#rows == 4 and rows[1] == "#1 Ada 900" and rows[3] == "#3 Cy 300", rows[3])
+		t.expect(rows[4] == "▶ Me 100  +21 → #4", rows[4])
+		local top = Rules.boardRows(entries, { userId = 1, name = "Ada", score = 950 }, 3)
+		t.expect(top[4] == "▶ Ada 950", "the leader has no one to pass")
+		local few = Rules.boardRows({ entries[1] }, { userId = 1, name = "Ada", score = 900 }, 3)
+		t.expect(#few == 1, "listed on a short board: no extra row")
+		t.expect(#Rules.boardRows({}, { userId = 5, name = "New", score = 0 }, 3) == 1)
+	end)
+
+	t.test("the server writes power scores and sends every player the board", function()
+		local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+		t.expect(
+			string.find(server, "board.submit(player.UserId, Rules.total(Config, data))", 1, true)
+		)
+		t.expect(string.find(server, "boardSync:FireClient(player, Rules.boardRows(", 1, true))
 	end)
 end
