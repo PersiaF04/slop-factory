@@ -1,5 +1,6 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
 local Collectibles = require("../packages/framework/src/Collectibles")
+local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Config = require("../templates/defense/src/shared/Config")
 local Economy = require("../packages/framework/src/Economy")
 local Meta = require("../templates/defense/src/shared/Meta")
@@ -114,6 +115,20 @@ return function(t)
 		t.expect(Meta.reward(Config, { wave = 4, result = "lost" }) == 30)
 		t.expect(Meta.reward(Config, { wave = 10, result = "won" }) == 200)
 		t.expect(Meta.reward(Config, { wave = 0, result = "lost" }) == 0)
+	end)
+
+	t.test("a daily streak pays rising Coins once a day", function()
+		local daily = Meta.daily(Config)
+		t.expect(daily.currency == "Coins" and daily.rewards == Config.returns.daily)
+		t.expect(Meta.daily({ rewards = Config.rewards }).rewards == Meta.DAILY)
+		local economy, data = Economy.new(Config.currencies), Meta.defaults(Config)
+		local day = 20000 * 86400
+		t.expect(DailyStreak.claim(daily, economy, nil, data, day))
+		t.expect(not DailyStreak.claim(daily, economy, nil, data, day + 60), "once a day")
+		t.expect(
+			DailyStreak.claim(daily, economy, nil, data, day + 86400) and data.daily.streak == 2
+		)
+		t.expect(economy:balance(data, "Coins") == 125)
 	end)
 
 	t.test("only a win pays summon currency, scaled by difficulty", function()

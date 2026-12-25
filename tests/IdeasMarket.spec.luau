@@ -61,6 +61,17 @@ return function(t)
 		t.expect(#drafts == 0 and string.find(notes[1], "saturated loop", 1, true), notes[1])
 	end)
 
+	t.test("each draft records the brief's as_of and its genre heat", function()
+		local trends = {
+			formats = { { template = "grow", rising = 0.5 } },
+			hooks = { { template = "grow", mechanic = "Seeds sprout only under a moonbeam" } },
+		}
+		local heat = Market.heat(MARKET, "grow")
+		local traced = Ideas.run(trends, nil, games(), MARKET)[1]
+		t.expect(heat and traced.market.as_of == MARKET.as_of and traced.market.heat == heat)
+		t.expect(Ideas.run(trends, nil, games())[1].market == nil, "no brief, no trace")
+	end)
+
 	t.test("main stops on an invalid brief and names it", function()
 		local bad = "build/test-market.yaml"
 		fs.writeDir("build")
