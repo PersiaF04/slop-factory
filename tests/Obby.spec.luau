@@ -161,4 +161,17 @@ return function(t)
 		data.lastSeen = now - 30 * 3600
 		t.expect(Rules.offline(Config, data, now) == 1, "one skip however long away")
 	end)
+
+	t.test("friend goal: the friend just ahead, then top of your friends", function()
+		local names = { [2] = "Ada", [3] = "Bo" }
+		local entries = {
+			{ userId = 1, score = 3, rank = 3 }, -- stale: your live best wins
+			{ userId = 2, score = 12, rank = 1 },
+			{ userId = 3, score = 7, rank = 2 },
+		}
+		t.expect(Rules.friendGoal(entries, 1, 5, names) == "Pass Bo: stage 7")
+		t.expect(Rules.friendGoal(entries, 1, 9, names) == "Pass Ada: stage 12")
+		t.expect(Rules.friendGoal(entries, 1, 13, names) == "Top of your friends")
+		t.expect(Rules.friendGoal({ entries[1] }, 1, 5, names) == "", "no friends playing")
+	end)
 end

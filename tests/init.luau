@@ -97,6 +97,7 @@ local SPECS = {
 	Visits = require("./Visits.spec"),
 	FactorySocial = require("./FactorySocial.spec"),
 	FactoryLiveOps = require("./FactoryLiveOps.spec"),
+	LiveOpsServer = require("./LiveOpsServer.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),

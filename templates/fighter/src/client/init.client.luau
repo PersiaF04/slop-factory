@@ -92,15 +92,10 @@ bossFill.BackgroundColor3, bossFill.Size, bossFill.Parent =
 	Color3.fromHex(Config.theme.primary), UDim2.fromScale(1, 1), bossBack
 local bossText = label({ Parent = bossBack, BackgroundTransparency = 1, ZIndex = 2 })
 bossText.Size = UDim2.fromScale(1, 1) -- over the fill, so the name stays readable
-local trainKeys =
-	{ Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five }
-local trainPads = {
-	Enum.KeyCode.ButtonX,
-	Enum.KeyCode.ButtonY,
-	Enum.KeyCode.ButtonB,
-	Enum.KeyCode.DPadLeft,
-	Enum.KeyCode.DPadRight,
-}
+-- Up to four stats (the spec's cap), so DPadRight is free for Ascend.
+local trainKeys = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four }
+local trainPads =
+	{ Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonB, Enum.KeyCode.DPadLeft }
 for i, stat in Config.stats do
 	action(
 		`Train{stat}`,
@@ -223,6 +218,23 @@ local card = label({
 	TextColor3 = Color3.fromHex(Style.titleText(style)),
 })
 
+-- Ascend (prestige), shown once the stats reach the next ascension; the server checks again.
+local ascendButton = action(
+	"Ascend",
+	{
+		Text = Config.ascension.name,
+		Visible = false,
+		Size = UDim2.fromScale(0.2, 0.07),
+		Position = UDim2.fromScale(0.4, 0.545),
+		BackgroundColor3 = Color3.fromHex(Config.theme.primary),
+	},
+	Enum.KeyCode.Z,
+	Enum.KeyCode.DPadRight,
+	function()
+		remotes.Ascend:FireServer()
+	end
+)
+
 local lastTransform: number? = nil -- the first sync only records it, so joining shows no card
 local lastView: any = nil
 remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
@@ -235,7 +247,10 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 	if moments.gear then
 		Feedback.play(gui, "Gear", "reward", { target = gearButton, lowEnd = lowEnd })
 	end
-	if moments.rankUp or moments.unlocked then
+	if moments.ascended then
+		Feedback.play(gui, "Ascend", "wow", { target = header, lowEnd = lowEnd })
+	end
+	if (moments.rankUp or moments.unlocked) and not moments.ascended then
 		Feedback.play(gui, "RankUp", "wow", { target = header, lowEnd = lowEnd })
 	end
 	local stats = player:FindFirstChild("leaderstats")
@@ -250,6 +265,7 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 	-- With every milestone met the raid boss's bar is the goal left on screen.
 	goalLine.Text = goalText("▶", view.goals.next) .. goalText("★", view.goals.long)
 	goalLine.Visible = goalLine.Text ~= ""
+	ascendButton.Visible = view.goals.next.name == Config.ascension.name
 	nextGear = Config.gear[view.gear + 1]
 	gearButton.Visible = nextGear ~= nil
 	gearButton.Text = if nextGear then `{nextGear.name} · {nextGear.cost} {Config.coins}` else ""
