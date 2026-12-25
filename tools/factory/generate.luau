@@ -78,10 +78,12 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 		"}",
 		"",
 	}, "\n")
-	-- The promo and comedy briefs guide clips and writing; they stay out of the place for now.
+	-- The promo and comedy briefs guide clips and writing, and the market trace guides the
+	-- dashboard; they stay out of the place.
 	local config = table.clone(spec)
 	config.promo = nil
 	config.comedy = nil
+	config.market = nil
 	-- Badges are earned on their `on` moment `count` times; templates read the default here.
 	if spec.badges then
 		config.badges = {}

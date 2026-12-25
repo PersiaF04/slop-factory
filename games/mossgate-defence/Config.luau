@@ -118,6 +118,9 @@ return {
 		},
 	},
 	name = "Mossgate Defence",
+	returns = {
+		daily = { 50, 75, 100, 150, 200, 250, 500 },
+	},
 	rewards = { currency = "Coins", perWave = 10, summonWin = 25, win = 100 },
 	saveVersion = 1,
 	slug = "mossgate-defence",
