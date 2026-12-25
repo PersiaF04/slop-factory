@@ -3,7 +3,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
+local Odds = require(ReplicatedStorage.Framework.Odds)
+local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
@@ -75,7 +78,7 @@ end)
 button(">", UDim2.fromScale(0.9, 0.97), UDim2.fromScale(0.12, 0.1), function()
 	goToZone(1)
 end)
-button(
+local egg = button(
 	`{Config.egg.name}\n{Rules.abbreviate(Config.egg.cost)}`,
 	UDim2.fromScale(0.26, 0.82),
 	UDim2.fromScale(0.2, 0.09),
@@ -87,15 +90,20 @@ button("Rebirth", UDim2.fromScale(0.74, 0.82), UDim2.fromScale(0.2, 0.09), funct
 	remotes.Rebirth:FireServer()
 end)
 
+local function list(position: UDim2): ScrollingFrame
+	local frame = make("ScrollingFrame", {
+		Size = UDim2.fromScale(0.28, 0.5),
+		Position = position,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		BackgroundTransparency = 0.5,
+	}, gui)
+	make("UIListLayout", { Padding = UDim.new(0, 4) }, frame)
+	return frame
+end
+
 -- Pets panel: tap a pet to equip or unequip it.
-local pets = make("ScrollingFrame", {
-	Size = UDim2.fromScale(0.28, 0.5),
-	Position = UDim2.fromScale(0.01, 0.12),
-	AutomaticCanvasSize = Enum.AutomaticSize.Y,
-	CanvasSize = UDim2.new(),
-	BackgroundTransparency = 0.5,
-}, gui)
-make("UIListLayout", { Padding = UDim.new(0, 4) }, pets)
+local pets = list(UDim2.fromScale(0.01, 0.12))
 remotes.InventorySync.OnClientEvent:Connect(function(items)
 	for _, child in pets:GetChildren() do
 		if child:IsA("TextButton") then
@@ -114,5 +122,42 @@ remotes.InventorySync.OnClientEvent:Connect(function(items)
 		end)
 	end
 end)
+
+-- Odds UI (#93): the egg's odds with this player's luck, updated live. Restricted players
+-- (EggRestricted) can't hatch a paid egg: they buy a chosen pet directly instead.
+local collection = Collectibles.new(Config.collection)
+local odds = list(UDim2.fromScale(0.71, 0.12))
+local function refreshOdds()
+	for _, child in odds:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local luck = player:GetAttribute("Luck") or 1
+	make(
+		"TextLabel",
+		{ Size = UDim2.new(1, 0, 0, 44), TextScaled = true, Text = `{Config.egg.name} odds` },
+		odds
+	)
+	for _, row in Odds.rows(Odds.weights(Config.collection.rarities, luck)) do
+		make(
+			"TextLabel",
+			{ Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row.text },
+			odds
+		)
+	end
+	for _, pet in Config.collection.collectibles do
+		local price = RandomPolicy.directPrice(collection, pet.id, Config.egg.cost) :: number
+		local entry = make("TextButton", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, odds)
+		entry.Text = `Buy {pet.name} {Rules.abbreviate(price)}`
+		entry.Activated:Connect(function()
+			remotes.BuyPet:FireServer(pet.id)
+		end)
+	end
+	egg.Visible = player:GetAttribute("EggRestricted") ~= true
+end
+player:GetAttributeChangedSignal("Luck"):Connect(refreshOdds)
+player:GetAttributeChangedSignal("EggRestricted"):Connect(refreshOdds)
+refreshOdds()
 
 gui.Parent = player:WaitForChild("PlayerGui")

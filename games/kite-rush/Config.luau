@@ -47,6 +47,11 @@ return {
 				name = "Auto Train",
 				perk = { autoTrain = true },
 			},
+			{
+				id = 4,
+				name = "Lucky Kite",
+				perk = { luck = 1 },
+			},
 		},
 		products = {
 			{
