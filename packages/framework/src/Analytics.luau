@@ -15,6 +15,10 @@ Analytics.CUSTOM = {
 	"RemoteRejected",
 	"TimeToFirstReward",
 	"TutorialDropOff",
+	"OnboardingStep",
+	"OnboardingDone",
+	"OnboardingSkipped",
+	"OnboardingDropOff",
 }
 -- The tutorial ends at this onboarding step; leaving before it logs TutorialDropOff.
 Analytics.TUTORIAL_END = "FirstUpgrade"
