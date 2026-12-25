@@ -63,4 +63,17 @@ return function(t)
 		t.expect(result == "units changed" and a.units.frost_fern == nil)
 		t.expect(not Trade.offer(Trade.new("A", "B"), "C", {}, {}), "outsiders can't offer")
 	end)
+
+	t.test("each side sees its own offer, the other's unit names and both ticks", function()
+		local a, b = saves()
+		local trade = Trade.new("A", "B")
+		Trade.offer(trade, "A", a, { "pebble_flinger" })
+		Trade.offer(trade, "B", b, { "frost_fern" })
+		trade.confirmed.B = true
+		local view = Trade.view(Config, trade, "A", "B")
+		t.expect(view.mine[1] == "pebble_flinger" and view.theirs[1] == "Frost Fern")
+		t.expect(not view.confirmed[1] and view.confirmed[2])
+		local offer = Trade.toggle({ "pebble_flinger" }, "frost_fern")
+		t.expect(#offer == 2 and #Trade.toggle(offer, "pebble_flinger") == 1)
+	end)
 end
