@@ -44,12 +44,9 @@ StreakPanel.ui = {
 		local node: any = table.clone(props)
 		node.ClassName, node.Activated, node.children = className, signal(), {}
 		node.Destroy = function()
-			if parent then
-				for i, child in parent.children do
-					if child == node then
-						table.remove(parent.children, i)
-					end
-				end
+			local i = parent and table.find(parent.children, node)
+			if i then
+				table.remove(parent.children, i)
 			end
 		end
 		if parent then
@@ -135,12 +132,10 @@ return function(t)
 			ClaimStreak = { FireServer = function() end },
 			StreakSync = { OnClientEvent = signal() },
 		}
-		local panel = StreakPanel.mount(remotes, nil, { gui = gui, cas = nil })
-		t.expect(remotes.StreakSync.OnClientEvent.live() == 1)
-		panel.unmount()
-		t.expect(remotes.StreakSync.OnClientEvent.live() == 0, "the sync connection drops")
-		t.expect(#gui.children == 0, "the panel's nodes are destroyed")
-		local again = StreakPanel.mount(remotes, nil, { gui = gui, cas = nil })
-		t.expect(again and remotes.StreakSync.OnClientEvent.live() == 1 and #gui.children > 0)
+		local sync = remotes.StreakSync.OnClientEvent
+		StreakPanel.mount(remotes, nil, { gui = gui, cas = nil }).unmount()
+		t.expect(sync.live() == 0 and #gui.children == 0, "sync drops with the nodes")
+		StreakPanel.mount(remotes, nil, { gui = gui, cas = nil })
+		t.expect(sync.live() == 1 and #gui.children > 0, "a remount is clean")
 	end)
 end

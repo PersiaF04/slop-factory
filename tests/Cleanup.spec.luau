@@ -6,12 +6,16 @@ return function(t)
 	t.test("clean releases each kind once, newest first; a second clean() is a no-op", function()
 		local order, again = {}, 0
 		local bag = Cleanup.new()
-		bag:add({ Disconnect = function()
-			table.insert(order, "conn")
-		end })
-		bag:add({ Destroy = function()
-			table.insert(order, "inst")
-		end })
+		bag:add({
+			Disconnect = function()
+				table.insert(order, "conn")
+			end,
+		})
+		bag:add({
+			Destroy = function()
+				table.insert(order, "inst")
+			end,
+		})
 		bag:add(function()
 			table.insert(order, "fn")
 			again += 1
@@ -33,9 +37,11 @@ return function(t)
 		local signal = {
 			Connect = function(_, fn)
 				table.insert(handlers, fn)
-				return { Disconnect = function()
-					table.remove(handlers)
-				end }
+				return {
+					Disconnect = function()
+						table.remove(handlers)
+					end,
+				}
 			end,
 		}
 		local bag = Cleanup.new()
@@ -46,8 +52,7 @@ return function(t)
 	end)
 
 	t.test("adding during clean errors", function()
-		local bag = Cleanup.new()
-		local inside = nil
+		local bag, inside = Cleanup.new(), nil
 		bag:add(function()
 			inside = pcall(bag.add, bag, function() end)
 		end)
