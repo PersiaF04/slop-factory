@@ -10,9 +10,11 @@ local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Raise.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Raise.Rules)
+local Slots = require(ReplicatedStorage.Raise.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local remotes = ReplicatedStorage:WaitForChild("RaiseRemotes")
@@ -48,8 +50,18 @@ if #boardDefs > 0 then
 end
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 
-local function make(class: string, parent: Instance, props: { [string]: any }): any
+-- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
+local function make(
+	class: string,
+	parent: Instance,
+	props: { [string]: any },
+	slot: Fit.Slot?,
+	i: number?
+): any
 	local o = Instance.new(class)
+	if slot then
+		Fit.apply(o, slot, i)
+	end
 	for key, value in props do
 		(o :: any)[key] = value
 	end
@@ -58,19 +70,19 @@ local function make(class: string, parent: Instance, props: { [string]: any }): 
 		local stroke = Instance.new("UIStroke")
 		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
 			style.outline, Enum.ApplyStrokeMode.Border, o
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MinTextSize, limit.Parent = 14, o -- readable on phones
 	end
 	o.Parent = parent
 	return o
 end
 
-local function button(text: string, position: UDim2, onTap: () -> ()): TextButton
+local function button(text: string, slot: Fit.Slot, i: number, onTap: () -> ()): TextButton
 	local b = make("TextButton", gui, {
 		Text = text,
 		TextScaled = true,
 		BackgroundColor3 = accent,
-		Size = UDim2.fromScale(0.2, 0.08),
-		Position = position,
-	})
+	}, slot, i)
 	make("UICorner", b, {})
 	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
 	b.Activated:Connect(function()
@@ -80,32 +92,18 @@ local function button(text: string, position: UDim2, onTap: () -> ()): TextButto
 	return b
 end
 
-local header = make("TextLabel", gui, {
-	TextScaled = true,
-	Size = UDim2.fromScale(0.5, 0.06),
-	Position = UDim2.fromScale(0.25, 0.02),
-})
-local growth = make("TextLabel", gui, {
-	TextScaled = true,
-	Size = UDim2.fromScale(0.5, 0.04),
-	Position = UDim2.fromScale(0.25, 0.09),
-})
+local header = make("TextLabel", gui, { TextScaled = true }, Slots.header)
+local growth = make("TextLabel", gui, { TextScaled = true }, Slots.growth)
 
 -- The two goals (#295): the next care action and the next form or the release.
-local goals = make("TextLabel", gui, {
-	TextScaled = true,
-	Size = UDim2.fromScale(0.5, 0.04),
-	Position = UDim2.fromScale(0.25, 0.14),
-})
+local goals = make("TextLabel", gui, { TextScaled = true }, Slots.goals)
 
 -- One bar per care stat, stacked on the left.
 local bars = {}
 local index = 0
 for stat in Config.care.decay do
-	local back = make("Frame", gui, {
-		Size = UDim2.fromScale(0.25, 0.045),
-		Position = UDim2.fromScale(0.02, 0.2 + index * 0.06),
-	})
+	index += 1
+	local back = make("Frame", gui, {}, Slots.bars, index)
 	local fill = make("Frame", back, { BackgroundColor3 = primary, Size = UDim2.fromScale(1, 1) })
 	local text = make("TextLabel", back, {
 		Text = stat,
@@ -114,7 +112,6 @@ for stat in Config.care.decay do
 		Size = UDim2.fromScale(1, 1),
 	})
 	bars[stat] = { fill = fill, text = text }
-	index += 1
 end
 
 -- Shop items along the bottom, each with a key and gamepad shortcut.
@@ -124,11 +121,7 @@ for i, item in Config.items do
 	local function buy()
 		remotes.Care:FireServer(item.id)
 	end
-	button(
-		`{item.name} {item.cost} (+{item.amount} {item.stat}) [{i}]`,
-		UDim2.fromScale(0.02 + (i - 1) * 0.22, 0.88),
-		buy
-	)
+	button(`{item.name} {item.cost}\n+{item.amount} {item.stat}`, Slots.items, i, buy)
 	ContextActionService:BindAction(`Raise{item.id}`, function(_, state)
 		if state == Enum.UserInputState.Begin then
 			buy()
@@ -142,7 +135,7 @@ for _, product in Config.monetization.products do
 	table.insert(store, product)
 end
 for i, item in store do
-	button(item.name, UDim2.fromScale(0.78, 0.2 + (i - 1) * 0.1), function()
+	button(item.name, Slots.store, i, function()
 		if item.perk then
 			MarketplaceService:PromptGamePassPurchase(player, item.id)
 		else
@@ -154,20 +147,16 @@ end
 -- Dress-up below the store: each accessory shows its price until owned, then wears it.
 local wardrobe = {}
 for i, accessory in Config.accessories do
-	wardrobe[accessory.id] = button(
-		"",
-		UDim2.fromScale(0.78, 0.2 + (#store + i - 1) * 0.1),
-		function()
-			remotes.Dress:FireServer(accessory.id)
-		end
-	)
+	wardrobe[accessory.id] = button("", Slots.store, #store + i, function()
+		remotes.Dress:FireServer(accessory.id)
+	end)
 end
 
 -- The prestige: shown once the creature has evolved.
-local releaseButton = button(Config.lineage.name, UDim2.fromScale(0.3, 0.8), function()
+local releaseButton = button(Config.lineage.name, Slots.release, 1, function()
 	remotes.Release:FireServer()
 end)
-releaseButton.Size, releaseButton.Visible = UDim2.fromScale(0.4, 0.07), false
+releaseButton.Visible = false
 
 local view: any = nil
 local function render()

@@ -10,6 +10,7 @@
         "$className": "Folder",
         "Kit": { "$path": "../../templates/obby/src/shared/Kit.luau" },
         "Rules": { "$path": "../../templates/obby/src/shared/Rules.luau" },
+        "Slots": { "$path": "../../templates/obby/src/shared/Slots.luau" },
         "Config": { "$path": "Config.luau" }
       }
     },
