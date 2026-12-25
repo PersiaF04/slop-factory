@@ -36,9 +36,13 @@ function Hotbar.assign(bar: Bar, slot: number, uid: string?): boolean
 			end
 		end
 	end
-	bar.slots[slot] = uid
-	if bar.selected == slot and uid == nil then
-		bar.selected = nil
+	if uid then
+		bar.slots[slot] = uid
+	else
+		bar.slots[slot] = nil
+		if bar.selected == slot then
+			bar.selected = nil
+		end
 	end
 	return true
 end
