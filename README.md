@@ -39,7 +39,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | Template | Loop |
 | --- | --- |
 | `simulator` | train, hatch eggs, unlock zones, rebirth |
-| `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth |
+| `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth; the HUD shows the next build and the next rebirth with their waits |
 | `obby` | stages and checkpoints |
 | `collector` | collect off a belt into a base, lock it, steal and trade |
 | `grow` | plant seeds in plots, weather mutations, restocks |

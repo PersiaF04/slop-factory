@@ -43,6 +43,9 @@ end
 
 local cash = label({ Size = UDim2.fromScale(0.4, 0.07), Position = UDim2.fromScale(0.3, 0.02) })
 local pending = label({ Size = UDim2.fromScale(0.3, 0.05), Position = UDim2.fromScale(0.35, 0.1) })
+-- The next build (or rebirth) and the next rebirth, with their waits, worded by the server.
+local goal = label({ Size = UDim2.fromScale(0.26, 0.05), Position = UDim2.fromScale(0.72, 0.02) })
+local long = label({ Size = UDim2.fromScale(0.26, 0.04), Position = UDim2.fromScale(0.72, 0.08) })
 
 local rebirth = button("Rebirth", 0.74, 0.88, function()
 	ReplicatedStorage:WaitForChild("Rebirth"):FireServer()
@@ -66,6 +69,7 @@ local function refresh()
 	pending.Text = `Collector: {Rules.abbreviate(player:GetAttribute("Pending") or 0)}`
 	local cost = Rebirth.cost(Config.rebirth, player:GetAttribute("Rebirths") or 0)
 	rebirth.Text = `Rebirth ({Rules.abbreviate(cost)})`
+	goal.Text, long.Text = player:GetAttribute("Goal") or "", player:GetAttribute("LongGoal") or ""
 end
 
 -- Price tag over every build pad the server shows (its "Label" attribute).
@@ -86,6 +90,8 @@ end
 
 player:GetAttributeChangedSignal("Pending"):Connect(refresh)
 player:GetAttributeChangedSignal("Rebirths"):Connect(refresh)
+player:GetAttributeChangedSignal("Goal"):Connect(refresh)
+player:GetAttributeChangedSignal("LongGoal"):Connect(refresh)
 task.spawn(function()
 	player:WaitForChild("leaderstats"):WaitForChild(Config.cash).Changed:Connect(refresh)
 	refresh()
