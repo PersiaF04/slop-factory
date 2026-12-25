@@ -21,11 +21,28 @@ local Panels = require(Framework.Panels)
 local Odds = require(Framework.Odds)
 local Rules = require(ReplicatedStorage.Rng.Rules)
 local Style = require(Framework.Style)
+local Theme = require(Framework.Theme)
+local Ui = require(Framework.Ui)
 local Slots = require(ReplicatedStorage.Rng.Slots)
 local StreakPanel = require(Framework.StreakPanel)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local style = Style.forAudience(Config.style, Config.audience)
+-- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+local env = {
+	rbx = {
+		Instance = Instance,
+		UDim2 = UDim2,
+		UDim = UDim,
+		Color3 = Color3,
+		Enum = Enum,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	},
+	theme = Theme.fromSpec(Config.theme, style),
+	tweens = game:GetService("TweenService"),
+}
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "RngUI", false
@@ -91,22 +108,28 @@ local function label(props: { [string]: any }, slot: any?, i: number?): any
 		Fit.apply(l, slot, i)
 	end
 	l.Parent = props.Parent or gui
-	Instance.new("UICorner").Parent = l
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
-		style.outline, Enum.ApplyStrokeMode.Border, l
+	if l:IsA("TextLabel") or l:IsA("TextButton") then
+		Ui.ink(env, l, "body")
+	end
 	local text = Instance.new("UITextSizeConstraint")
 	text.MinTextSize, text.Parent = Layout.MIN_TEXT, l
 	return l
 end
 
 local function button(props: { [string]: any }, onTap: () -> (), slot: any?, i: number?): any
-	props.ClassName = "TextButton"
-	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromHex(Config.theme.accent)
-	local b = label(props, slot, i)
+	local wrap, b = Ui.button(env, { text = props.Text or "", icon = props.icon, onTap = onTap })
+	for key, value in props do
+		if key ~= "Text" and key ~= "icon" and key ~= "Parent" then
+			(b :: any)[key] = value
+		end
+	end
+	b.TextScaled = true
+	if slot then
+		Fit.apply(wrap, slot, i)
+	end
+	wrap.Parent = props.Parent or gui
 	local size = Instance.new("UISizeConstraint")
-	size.MinSize, size.Parent = Vector2.new(56, 44), b -- touch target (Layout.MIN_TOUCH)
-	b.Activated:Connect(onTap)
+	size.MinSize, size.Parent = Vector2.new(56, 44), wrap -- touch target (Layout.MIN_TOUCH)
 	return b
 end
 
