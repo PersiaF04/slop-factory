@@ -9,8 +9,10 @@ return {
 	cash = "Cash",
 	base = { slots = 4, storage = 20 },
 	belt = { every = 4, size = 5, lifetime = 20 },
-	steal = { seconds = 20, range = 30 },
+	steal = { seconds = 20, range = 30, tagRange = 8 },
 	lock = { seconds = 30, cooldown = 60 },
+	-- Trades: at most `size` characters a side; the richer side is worth at most maxValueRatio x.
+	trade = { size = 4, maxValueRatio = 4 },
 	collection = {
 		rarities = {
 			{ name = "Common", weight = 70 },
