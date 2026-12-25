@@ -34,9 +34,10 @@ end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
-if Config.leaderboards and #Config.leaderboards > 0 then
+local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
+if #boardDefs > 0 then
 	local boards = {}
-	for _, def in Config.leaderboards do
+	for _, def in boardDefs do
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
 	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
