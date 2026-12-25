@@ -1,6 +1,7 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
 local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/collector/src/shared/Config")
+local Economy = require("../packages/framework/src/Economy")
 local Inventory = require("../packages/framework/src/Inventory")
 local Rules = require("../templates/collector/src/shared/Rules")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
@@ -43,5 +44,36 @@ return function(t)
 		t.expect(Rules.income(collection, data, { [a] = true }, 0) == 2, "a is being stolen")
 		t.expect(Rules.income(collection, data, {}, 1) == 22, "Double Cash")
 		t.expect(Rules.income(collection, data, {}, 0.5) == 16, "income floors")
+	end)
+	t.test("the belt keeps at most `size` live offers and drops expired ones", function()
+		local belt = { offers = {}, next = 0 }
+		for _ = 1, 7 do
+			Rules.addOffer(Config, belt, "bagelphant", 0)
+		end
+		t.expect(belt.offers.o5 and not belt.offers.o6, "full at 5")
+		Rules.addOffer(Config, belt, "toastronaut", 20)
+		t.expect(belt.offers.o6 and not belt.offers.o1, "old offers expired at their lifetime")
+		t.expect(belt.offers.o6.id == "toastronaut" and belt.offers.o6.expires == 40)
+	end)
+
+	t.test("a belt offer is sold exactly once, to a buyer who can pay and has room", function()
+		local economy = Economy.new(Config.currencies)
+		local inventory = Inventory.new({ collection = collection, capacity = 1, slots = 1 })
+		local belt = { offers = {}, next = 0 }
+		Rules.addOffer(Config, belt, "pickle_pharaoh", 0)
+		Rules.addOffer(Config, belt, "wobblesock", 0)
+		local rich, poor = Rules.defaults(Config), Rules.defaults(Config)
+		rich.currencies.Cash, poor.currencies.Cash = 1000, 10
+		local function buy(data, uid, now)
+			return Rules.buy(Config, economy, inventory, "p", data, belt, uid, now)
+		end
+		t.expect(buy(poor, "o1", 1) == nil and belt.offers.o1, "can't afford: offer stays")
+		t.expect(buy(rich, "o1", 20) == nil and rich.currencies.Cash == 1000, "expired")
+		t.expect(buy(rich, "o1", 1) == "i1" and rich.currencies.Cash == 600)
+		t.expect(rich.inventory.i1.id == "pickle_pharaoh" and belt.offers.o1 == nil)
+		t.expect(buy(poor, "o1", 1) == nil, "already sold")
+		local _, reason = buy(rich, "o2", 1)
+		t.expect(reason == "storage full" and rich.currencies.Cash == 600 and belt.offers.o2)
+		t.expect(buy(rich, "o9", 1) == nil, "unknown offer")
 	end)
 end
