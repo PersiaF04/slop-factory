@@ -40,7 +40,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | --- | --- |
 | `simulator` | train, hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10, fair pet trading, a goal rail (next egg, zone, rebirth, then the full index), a daily streak paid in eggs and up to 8 h of offline earnings, an hourly Gust Hour event that doubles training |
 | `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth, a daily streak and weekend boost, more cash beside friends, rebirths in the player list; the HUD shows the next build and the next rebirth with their waits |
-| `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips, timed laps with a fastest-laps board (skips never count), feedback on every checkpoint, fall and unlock |
+| `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips, a weekend-only event trail, a free skip after a night away, timed laps with a fastest-laps board (skips never count), feedback on every checkpoint, fall and unlock |
 | `collector` | collect off a belt into a base, lock it, steal and trade, rebirth for a lasting Cash bonus, an index that outlives rebirths, rebirths and index size on the player list, offline earnings, feedback on every buy, grab, steal and tag, always a next and a longer goal on the HUD |
 | `grow` | plant seeds in plots, weather mutations, restocks, always a next and a longer goal on the HUD |
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
@@ -60,7 +60,7 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 
 - `simulator`: `currencies`, `train`, `zones`, `egg`, `collection`, `inventory`, `rebirth`, `assets`, `publish`
 - `tycoon`: `currencies`, `cash`, `plots`, `buttons`, `idle`, `rebirth`, `returns` (a daily login streak in cash and a weekend cash boost)
-- `obby`: `stages`, `trails`, `returns` (free skip tokens per login streak day), `assets`, `publish`
+- `obby`: `stages`, `trails`, `returns` (free skip tokens per login streak day, a `weekend` event trail, `overnightHours` away for a free skip), `assets`, `publish`
 - `collector`: `currencies`, `cash`, `base`, `belt`, `collection`, `lock`, `idle` (half pay for placed characters while away, capped), `rebirth`, `steal`, `trade`
 - `grow`: `currencies`, `coins`, `plots`, `seeds`, `slots`, `mutations`, `weather`, `expansion`, `restockSeconds`
 - `raise`: `currencies`, `coins`, `creature`, `care`, `growth`, `stages`, `evolutions`, `items`, `lineage` (release an evolved creature to hatch a new baby with a lasting coin and growth bonus), `returns` (a daily login streak, an overnight share of coins and a weekend event boost), `accessories` (dress-up bought once with coins, shown on the creature to everyone); the raise server also reads `social.friendBonus` (friends in the server speed coins and growth)
