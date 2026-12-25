@@ -6,9 +6,7 @@ local Harness = {}
 
 -- A template still below the bar, with its #295 lift part. The list only shrinks: a listed
 -- template that now passes fails until it is removed.
-Harness.PENDING = {
-	rpg = "15: from Lv 5 the only goal is a level-up over 2 min away; needs repeatable goals",
-} :: { [string]: string }
+Harness.PENDING = {} :: { [string]: string }
 Harness.SECONDS = 600
 
 -- `f`: framework modules (Collectibles, Economy, Inventory, Multipliers, Odds, Playtest);
