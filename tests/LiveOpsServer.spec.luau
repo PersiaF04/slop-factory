@@ -8,7 +8,7 @@ local function setup(entry: any)
 	local clock = { now = 100 * DAY + 3600 }
 	local store = { entry = entry }
 	function store.GetAsync(self: any, key: string)
-		assert(key == LiveOps.ENTRY)
+		assert(key == LiveOps.ENTRY, `unexpected entry {key}`)
 		if self.entry == "down" then
 			error("DataStore unreachable")
 		end
