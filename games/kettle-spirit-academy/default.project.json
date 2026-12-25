@@ -1,0 +1,20 @@
+{
+  "name": "kettle-spirit-academy",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": { "$properties": { "StreamingEnabled": true } },
+    "ReplicatedStorage": {
+      "Framework": { "$path": "../../packages/framework/src" },
+      "Fighter": {
+        "$className": "Folder",
+        "Raid": { "$path": "../../templates/fighter/src/shared/Raid.luau" },
+        "Rules": { "$path": "../../templates/fighter/src/shared/Rules.luau" },
+        "Config": { "$path": "Config.luau" }
+      }
+    },
+    "ServerScriptService": { "Server": { "$path": "../../templates/fighter/src/server" } },
+    "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "../../templates/fighter/src/client" } } },
+    "LocalizationService": { "Game": { "$path": "Localization.csv" } },
+    "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }
+  }
+}

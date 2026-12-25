@@ -7,8 +7,9 @@ local Localization = require("./localization")
 local Generate = {}
 
 -- Deterministic Luau literal: keys sorted, arrays in order, tabs for indentation;
--- flat tables that fit in 100 columns stay on one line.
-local function literal(value: any, depth: number): string
+-- flat tables that fit in 100 columns stay on one line. `lead` counts what precedes the value
+-- on its line (`key = `), so the whole line with its trailing comma fits too.
+local function literal(value: any, depth: number, lead: number?): string
 	if type(value) == "string" then
 		return string.format("%q", value)
 	elseif type(value) == "number" then
@@ -29,14 +30,14 @@ local function literal(value: any, depth: number): string
 		end
 		table.sort(keys)
 		for _, key in keys do
-			table.insert(parts, `{key} = {literal(value[key], depth + 1)}`)
+			table.insert(parts, `{key} = {literal(value[key], depth + 1, #tostring(key) + 3)}`)
 			flat = flat and type(value[key]) ~= "table"
 		end
 	end
 	local line = `\{ {table.concat(parts, ", ")} }`
 	if #parts == 0 then
 		return "{}"
-	elseif flat and #line + 4 * (depth + 1) <= 100 then
+	elseif flat and #line + 4 * (depth + 1) <= 100 and 4 * depth + (lead or 0) + #line < 100 then
 		return line
 	end
 	local pad = string.rep("\t", depth + 1)

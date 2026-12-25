@@ -2,6 +2,7 @@ local Export = require("../tools/trailer/export")
 local Spec = require("../tools/factory/spec")
 local YouTube = require("../tools/trailer/youtube")
 local fs = require("@lune/fs")
+local process = require("@lune/process")
 local serde = require("@lune/serde")
 
 local SECRETS = {
@@ -65,6 +66,23 @@ return function(t)
 		t.expect(
 			not string.find(err, "refresh_token", 1, true)
 				and not string.find(err, "s/ecret", 1, true)
+		)
+	end)
+
+	t.test("the post CLI only lists what it would post without the secrets", function()
+		local dir = "build/test-post"
+		fs.writeDir(dir)
+		fs.writeFile(`{dir}/{post.file}`, "not really a video")
+		local result = process.spawn(
+			"lune",
+			{ "run", "tools/trailer/post", "games/kite-rush/spec.yaml", dir },
+			{ env = { YOUTUBE_CLIENT_ID = "" } }
+		)
+		fs.removeDir(dir)
+		t.expect(result.ok, result.stdout .. result.stderr)
+		t.expect(
+			result.stdout == `dry run: would post {post.file} as "{post.title}"\n`,
+			result.stdout
 		)
 	end)
 end

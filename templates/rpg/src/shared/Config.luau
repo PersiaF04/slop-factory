@@ -130,6 +130,11 @@ return {
 			},
 		},
 	},
+	-- Where players take and turn in quests, the pickups collect quests count and the NPCs
+	-- deliver quests visit, each at a world position.
+	board = { name = "Quest Board", origin = { 0, 3, 20 } },
+	pickups = { { id = "ember_shard", name = "Ember Shard", origin = { 30, 2, 70 } } },
+	npcs = { { id = "glade_keeper", name = "Glade Keeper", origin = { -30, 3, 40 } } },
 	-- Quests from NPC boards. kind: kill (enemy id), collect (pickup id), deliver (NPC id).
 	-- Each is done once; turning it in grants its xp.
 	quests = {

@@ -1,12 +1,13 @@
 --!strict
 -- Rpg parties (live server state, not saved): up to config.party.size players, and the
 -- XP split of a kill among the members close enough to share it.
--- state = { of = { [userId] = party }, nextId = n }; a party = { id, leader, members }.
+-- state = { of = { [userId] = party }, nextId, invites = { [target] = host } };
+-- a party = { id, leader, members }.
 
 local Party = {}
 
 function Party.state(): any
-	return { of = {}, nextId = 0 }
+	return { of = {}, nextId = 0, invites = {} }
 end
 
 -- `joiner` joins `host`'s party (made on the spot if the host has none). Fails when the
@@ -43,6 +44,20 @@ function Party.leave(state: any, player: number)
 	if #party.members == 1 then
 		state.of[party.members[1]] = nil
 	end
+end
+
+-- `host` invites `target`; a later invite replaces it. accept() joins the inviter's party.
+function Party.invite(state: any, host: number, target: number)
+	state.invites[target] = if host ~= target then host else nil
+end
+
+function Party.accept(config: any, state: any, target: number): (boolean, string?)
+	local host = state.invites[target]
+	state.invites[target] = nil
+	if host == nil then
+		return false, "no invite"
+	end
+	return Party.join(config, state, host, target)
 end
 
 -- The killer's party, or just the killer.
