@@ -199,6 +199,8 @@ task.spawn(function()
 end)
 
 local function onPlayerAdded(player: Player)
+	-- Before the save loads, so a potion receipt retried on join can be granted (#320).
+	player:SetAttribute("PotionRestricted", policy.restricted(player))
 	local data = saves.load(player)
 	if data and player.Parent then
 		analytics.joined(player)
