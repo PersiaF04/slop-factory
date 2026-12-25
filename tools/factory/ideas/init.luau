@@ -38,6 +38,11 @@ function Ideas.run(
 			local base = bases[pick.template]
 			local loop = market and Market.saturated(market, hook.mechanic)
 			local draft = base and not loop and Draft.make(base, hook.mechanic)
+			-- The spec trace: which brief and heat it was drafted against, for the dashboard.
+			local heat = market and Market.heat(market, pick.template)
+			if draft and heat then
+				draft.market = { as_of = market.as_of, heat = heat }
+			end
 			local problem = if loop
 				then `built on the saturated loop "{loop}": say the twist (but, instead, ...)`
 				elseif base then nil

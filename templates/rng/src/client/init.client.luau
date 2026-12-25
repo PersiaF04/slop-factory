@@ -191,6 +191,27 @@ remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(id, next)
 	end
 	render()
 end)
+-- Another player's rare roll: a toast under the status line for a few seconds.
+local toast = label({
+	Visible = false,
+	Size = UDim2.fromScale(0.5, 0.05),
+	Position = UDim2.fromScale(0.25, 0.15),
+})
+local shown = 0
+remotes:WaitForChild("RareRoll").OnClientEvent:Connect(function(who, id)
+	for _, item in Config.collection.collectibles do
+		if item.id == id then
+			shown += 1
+			local mine = shown
+			toast.Text, toast.Visible = Rules.announce(who, item), true
+			task.delay(4, function()
+				if mine == shown then -- a newer toast keeps its own timer
+					toast.Visible = false
+				end
+			end)
+		end
+	end
+end)
 for _, attribute in { "Luck", "Dry", "Equipped" } do
 	player:GetAttributeChangedSignal(attribute):Connect(render)
 end
