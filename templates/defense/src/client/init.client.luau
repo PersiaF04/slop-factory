@@ -373,8 +373,9 @@ local panels = {
 if boards then
 	table.insert(panels, 3, { "Boards", boards.root, boards.toggle })
 end
+local dailyButton
 for i, entry in panels do
-	button(entry[1], Slots.menu, function()
+	local made = button(entry[1], Slots.menu, function()
 		for _, other in panels do
 			if other ~= entry then
 				other[2].Visible = false
@@ -382,7 +383,16 @@ for i, entry in panels do
 		end
 		entry[3]()
 	end, i)
+	if entry[1] == "Daily" then
+		dailyButton = made
+	end
 end
+-- A waiting claim dots the Daily button instead of opening a blocking panel.
+remotes:WaitForChild("StreakSync").OnClientEvent:Connect(function(view)
+	if dailyButton then
+		dailyButton.Text = if view.ready then "Daily •" else "Daily"
+	end
+end)
 
 OnboardingHint.mount(gui, player, 0.68) -- first-minute hints, clear of the lobby panel
 gui.Parent = player:WaitForChild("PlayerGui")
