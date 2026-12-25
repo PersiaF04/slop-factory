@@ -85,6 +85,16 @@ function Rules.grantPotion(config: any, data: any, now: number): boolean
 	return true
 end
 
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield. `now` is the server clock.
+function Rules.actions(config: any, now: () -> number): { [string]: (any, any, any) -> boolean }
+	return {
+		potion = function(_, data)
+			return Rules.grantPotion(config, data, now())
+		end,
+	}
+end
+
 -- One roll. `pools` = { all, pity } Collections (Collectibles.new of the collection and of
 -- Rules.pitySpec); `draw(pool)` rolls one with server RNG and luck (Odds.roll). The roll
 -- that would make data.dry reach pity.after draws from the pity pool; any result at or
@@ -227,6 +237,27 @@ end
 function Rules.goalLines(config: any, index: { [string]: number }, dry: number): string
 	local short, long = Rules.goals(config, index, dry)
 	return `{short}\n{long}`
+end
+
+-- Daily streak (framework DailyStreak days, server clock): the first visit of each day grants
+-- returns.daily[streak] free potions from `now`. Returns the potions granted (0 if already
+-- claimed today); data.daily = { day, streak } as DailyStreak keeps it. `DailyStreak` is the
+-- framework module, passed in so these rules stay free of Roblox paths.
+function Rules.claimDaily(config: any, data: any, now: number, DailyStreak: any): number
+	local daily = { currency = "", rewards = config.returns.daily }
+	local streak = DailyStreak.next(daily, data, now)
+	if streak == 0 then
+		return 0
+	end
+	local potions = DailyStreak.reward(daily, streak)
+	for _ = 1, potions do
+		Rules.grantPotion(config, data, now)
+	end
+	data.daily = { day = DailyStreak.dayIndex(daily, now), streak = streak }
+	return potions
+end
+function Rules.streak(day: number, potions: number): string
+	return `Day {day} streak: {potions} free Luck Potion{if potions == 1 then "" else "s"}!`
 end
 
 -- Rolls are free (no currency), so the roll source is not a paid random item.

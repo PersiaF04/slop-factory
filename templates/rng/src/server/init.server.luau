@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Rng.Config)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
 local Odds = require(Framework.Odds)
@@ -46,11 +47,7 @@ local passes = Monetization.start({
 	saves = saves,
 	economy = Economy.new({}),
 	catalogue = Catalogue.new(Config.monetization, {}),
-	actions = {
-		potion = function(_, data)
-			return Rules.grantPotion(Config, data, os.time())
-		end,
-	},
+	actions = Rules.actions(Config, os.time),
 })
 
 local function luck(player: Player, data: any): number
@@ -194,6 +191,13 @@ local function onPlayerAdded(player: Player)
 		onboarding.start(player, next(data.index) ~= nil)
 		player:SetAttribute("Dry", data.dry)
 		player:SetAttribute("Equipped", data.equipped)
+		-- Return hook: today's streak potions, once per day on the server clock.
+		local gift = Rules.claimDaily(Config, data, os.time(), DailyStreak)
+		if gift > 0 then
+			analytics.custom(player, "DailyStreak", data.daily.streak)
+		end
+		player:SetAttribute("Streak", data.daily and data.daily.streak or 0)
+		player:SetAttribute("StreakGift", gift)
 		player.CharacterAdded:Connect(function(character)
 			character:WaitForChild("Head")
 			wear(player, data)

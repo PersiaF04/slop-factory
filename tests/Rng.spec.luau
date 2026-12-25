@@ -2,6 +2,7 @@ local Analytics = require("../packages/framework/src/Analytics")
 local Catalogue = require("../packages/framework/src/Catalogue")
 local fs = require("@lune/fs")
 local Collectibles = require("../packages/framework/src/Collectibles")
+local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Odds = require("../packages/framework/src/Odds")
 local Config = require("../templates/rng/src/shared/Config")
 local Rules = require("../templates/rng/src/shared/Rules")
@@ -169,5 +170,22 @@ return function(t)
 		t.expect(Rules.feel(Config, byId.tide_lantern, 40) == "reward", "only the commonest sighs")
 		t.expect(Rules.feel(Config, byId.dust_mote, 29) == "reward")
 		t.expect(Rules.feel(Config, byId.dust_mote, 30) == "fail", "half way to pity")
+	end)
+
+	t.test("the first visit of each streak day grants free potions, once", function()
+		local data, day = Rules.defaults(), 86400
+		t.expect(Rules.claimDaily(Config, data, 10 * day, DailyStreak) == 1, "day 1")
+		t.expect(Rules.claimDaily(Config, data, 10 * day + 3600, DailyStreak) == 0, "same day")
+		for k = 2, 7 do
+			Rules.claimDaily(Config, data, (9 + k) * day, DailyStreak)
+		end
+		t.expect(Rules.luck(Config, data, 16 * day + 60, never) == 6, "capped at luck.max")
+		t.expect(data.daily.streak == 7 and #data.potions == 5, "day 7 is the big one")
+		t.expect(
+			Rules.claimDaily(Config, data, 19 * day, DailyStreak) == 1,
+			"a missed day restarts"
+		)
+		t.expect(Rules.streak(7, 5) == "Day 7 streak: 5 free Luck Potions!")
+		t.expect(Rules.streak(1, 1) == "Day 1 streak: 1 free Luck Potion!")
 	end)
 end
