@@ -22,7 +22,7 @@ function World.preset(theme: { primary: string }): string
 end
 
 -- `layout` is Kit.layout(config, MapKit): ground centre/size, path tiles, build spots, props.
-function World.build(config: any, layout: any, MapKit: any, rbx: any, parent: any): any
+function World.build(layout: any, rbx: any, parent: any): any
 	local function colour(rgb: { number }): any
 		return rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 	end

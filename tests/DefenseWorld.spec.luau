@@ -29,7 +29,7 @@ return function(t)
 		t.test(`{entry.slug}: the world has its anchors, one pad per spot, under budget`, function()
 			local game = roblox.Instance.new("DataModel")
 			local workspace = game:GetService("Workspace")
-			World.build(entry.config, Kit.layout(entry.config, MapKit), MapKit, roblox, workspace)
+			World.build(Kit.layout(entry.config, MapKit), roblox, workspace)
 			local root = workspace:FindFirstChild("World")
 			t.expect(root ~= nil, "World is in the workspace")
 			for _, name in { "Ground", "Path", "Portal", "Gate", "Props" } do

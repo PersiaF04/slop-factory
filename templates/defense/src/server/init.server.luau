@@ -402,7 +402,7 @@ end)
 -- The world from the spec (#729): ground, path, portal, gate, build pads, scenery, themed sky.
 local rbx =
 	{ Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, Enum = Enum }
-World.build(Config, Kit.layout(Config, MapKit), MapKit, rbx, workspace)
+World.build(Kit.layout(Config, MapKit), rbx, workspace)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 
 Players.PlayerAdded:Connect(function(player)
