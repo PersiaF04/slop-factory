@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Tame.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Goals = require(ReplicatedStorage.Tame.Goals)
 local Hooks = require(ReplicatedStorage.Tame.Hooks)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
@@ -44,7 +45,10 @@ local function button(parent: Instance, text: string, size: UDim2, onTap: () -> 
 	local b = make("TextButton", parent, { Text = text, TextScaled = true, Size = size })
 	b.BackgroundColor3 = accent
 	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
-	b.Activated:Connect(onTap)
+	b.Activated:Connect(function()
+		Feedback.play(gui, "Tap", "tap", { target = b })
+		onTap()
+	end)
 	return b
 end
 
@@ -99,8 +103,16 @@ for _, part in wild:GetChildren() do
 	prompt(part)
 end
 
+-- Game feel (#295): a tame pops and bursts (rarer ones are a "wow"); a miss is the funny
+-- fail, the creature zooming off; every server-confirmed result answers with Feedback.
 remotes.TameResult.OnClientEvent:Connect(function(outcome: string, id: string)
-	status.Text = `{names[id] or id}: {outcome}`
+	status.Text = Rules.outcomeText(outcome, names[id] or id)
+	local kind = Rules.outcomeFeel(Config, outcome, id)
+	if kind == "fail" then
+		Feedback.play(gui, "Miss", "fail", { target = status })
+	elseif kind then
+		Feedback.play(gui, "Tame", kind, { amount = 1, target = status })
+	end
 end)
 
 -- Roster panel with follow toggles, and follower parts drawn behind the character.
@@ -112,8 +124,16 @@ local list = make("ScrollingFrame", gui, {
 make("UIListLayout", list, {})
 local followers: { BasePart } = {}
 local trading: any = nil -- the open trade's view from the server, or nil
+local levels: { [string]: number } = {}
 remotes.RosterSync.OnClientEvent:Connect(function(roster)
 	showGoals(roster)
+	for uid, creature in roster do
+		local level = Rules.level(Config, creature.bond)
+		if levels[uid] and level > levels[uid] then
+			Feedback.play(gui, "LevelUp", "reward", { target = goals })
+		end
+		levels[uid] = level
+	end
 	list:ClearAllChildren()
 	make("UIListLayout", list, {})
 	for _, part in followers do
@@ -183,6 +203,9 @@ remotes.WelcomeBack.OnClientEvent:Connect(function(bond: number)
 end)
 remotes.DailyResult.OnClientEvent:Connect(function(paid: number, streak: number)
 	status.Text = Hooks.dailyText(paid, streak)
+	if paid > 0 then
+		Feedback.play(gui, "Daily", "reward", { amount = paid, target = status })
+	end
 end)
 local surge = make("TextLabel", gui, {
 	TextScaled = true,
