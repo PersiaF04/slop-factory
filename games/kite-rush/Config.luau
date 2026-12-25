@@ -71,6 +71,15 @@ return {
 	},
 	saveVersion = 1,
 	slug = "kite-rush",
+	social = {
+		friendBonus = { maxFriends = 3, perFriend = 0.1 },
+		invites = {
+			currency = "Gems",
+			inviteeReward = 25,
+			inviterReward = 25,
+			maxInviterRewards = 20,
+		},
+	},
 	template = "simulator",
 	theme = { accent = "#ffd43b", primary = "#4dabf7" },
 	train = { base = 1, cooldown = 0.2, currency = "Breeze" },
