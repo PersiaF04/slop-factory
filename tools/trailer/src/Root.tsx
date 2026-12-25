@@ -9,6 +9,7 @@ const fallback: Plan = {
   durationInFrames: 90,
   title: "Trailer",
   colors: { primary: "#4dabf7", accent: "#ffd43b" },
+  search: 'Search "Trailer" on Roblox',
   shots: [{ kind: "title", from: 0, frames: 90, text: "Trailer" }],
 };
 
