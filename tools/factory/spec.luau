@@ -49,6 +49,39 @@ local CHECKS = {
 			)
 		end
 	end,
+	defense = function(spec: any, errors: { string })
+		for _, field in { "summon", "levels", "rewards" } do
+			if not table.find(spec.currencies, spec[field].currency) then
+				table.insert(errors, `{field}.currency: unknown currency {spec[field].currency}`)
+			end
+		end
+		local ok, err = pcall(Collectibles.new, spec.collection)
+		if not ok then
+			table.insert(errors, `collection: {err}`)
+		end
+		local starter = false
+		for _, unit in spec.collection.collectibles do
+			starter = starter or unit.id == spec.loadout.starter
+			for _, stat in { "cost", "range", "damage", "fireRate" } do
+				if type(unit[stat]) ~= "number" or unit[stat] <= 0 then
+					table.insert(
+						errors,
+						`collection.collectibles: {unit.id}.{stat} must be a positive number`
+					)
+				end
+			end
+		end
+		if not starter then
+			table.insert(errors, `loadout.starter: unknown unit {spec.loadout.starter}`)
+		end
+		local normal = false
+		for _, enemy in spec.enemies do
+			normal = normal or not enemy.boss
+		end
+		if not normal then
+			table.insert(errors, "enemies: needs at least one enemy that is not a boss")
+		end
+	end,
 	obby = function(spec: any, errors: { string })
 		for index, product in spec.monetization.products do
 			if product.grant.action ~= "skipStage" then
