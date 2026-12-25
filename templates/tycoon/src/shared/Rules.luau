@@ -165,6 +165,17 @@ function Rules.teardown(data: any)
 	data.pending = 0
 end
 
+-- Short number for small screens: 999, 1.2K, 3.4M, 5.6B, 7.8T.
+function Rules.abbreviate(n: number): string
+	local units = { T = 1e12, B = 1e9, M = 1e6, K = 1e3 }
+	for _, suffix in { "T", "B", "M", "K" } do
+		if math.abs(n) >= units[suffix] then
+			return string.format("%.1f%s", math.floor(n / units[suffix] * 10) / 10, suffix)
+		end
+	end
+	return tostring(math.floor(n))
+end
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
