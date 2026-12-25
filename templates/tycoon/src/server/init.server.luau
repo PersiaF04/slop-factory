@@ -19,6 +19,7 @@ local Economy = require(Framework.Economy)
 local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
 local LiveOps = require(Framework.LiveOps)
+local MapKit = require(Framework.MapKit)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
@@ -33,6 +34,7 @@ local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
 local Visits = require(Framework.Visits)
 local Zones = require(Framework.Zones)
+local World = require(script.World)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -97,6 +99,14 @@ local passes = Monetization.start({
 })
 
 local plots = table.create(Config.plots, false)
+-- The world from the spec (#737): ground under the plot row, a spawn plaza, a front walk
+-- per plot, seeded props, and a sky and light preset per theme instead of the default sky.
+local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
+rbx.Enum = Enum
+local plotXs = {}
+for i = 1, Config.plots do plotXs[i] = Rules.plotOrigin(i)[1] end
+World.build(Config, plotXs, MapKit, rbx, workspace)
+World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 -- Game feel (#295): one event per confirmed action tells the owner's client what to play.
 local feel = Instance.new("RemoteEvent")
 feel.Name, feel.Parent = "Feel", ReplicatedStorage

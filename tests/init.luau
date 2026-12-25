@@ -64,6 +64,7 @@ local SPECS = {
 	Obby = require("./Obby.spec"),
 	Collector = require("./Collector.spec"),
 	Tycoon = require("./Tycoon.spec"),
+	TycoonWorld = require("./TycoonWorld.spec"),
 	Heist = require("./Heist.spec"),
 	CollectorView = require("./CollectorView.spec"),
 	AssetsPng = require("./AssetsPng.spec"),
