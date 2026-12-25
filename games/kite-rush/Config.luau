@@ -55,19 +55,19 @@ return {
 	monetization = {
 		passes = {
 			{
-				id = 2,
+				id = 2133435754,
 				name = "Double Breeze",
 				perk = { bonus = 1 },
 				price = 199,
 			},
 			{
-				id = 3,
+				id = 2133253918,
 				name = "Auto Train",
 				perk = { autoTrain = true },
 				price = 99,
 			},
 			{
-				id = 4,
+				id = 2133524961,
 				name = "Lucky Kite",
 				perk = { luck = 1 },
 				price = 199,
@@ -76,7 +76,7 @@ return {
 		products = {
 			{
 				grant = { amount = 100, currency = "Gems" },
-				id = 1,
+				id = 3752387749,
 				name = "Gem Pack",
 				price = 49,
 			},

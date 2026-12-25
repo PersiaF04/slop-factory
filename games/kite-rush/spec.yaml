@@ -51,12 +51,12 @@ social:
   friendBonus: { perFriend: 0.1, maxFriends: 3 }
   invites: { currency: Gems, inviteeReward: 25, inviterReward: 25, maxInviterRewards: 20 }
 monetization:
-  # Placeholder ids until the products exist on Roblox.
+  # Real ids on the PKStudios experience (created 2026-12-25).
   products:
-    - { id: 1, name: Gem Pack, price: 49, grant: { currency: Gems, amount: 100 } }
+    - { id: 3752387749, name: Gem Pack, price: 49, grant: { currency: Gems, amount: 100 } }
   passes:
-    - { id: 2, name: Double Breeze, price: 199, perk: { bonus: 1 } }
-    - { id: 3, name: Auto Train, price: 99, perk: { autoTrain: true } }
-    - { id: 4, name: Lucky Kite, price: 199, perk: { luck: 1 } }
+    - { id: 2133435754, name: Double Breeze, price: 199, perk: { bonus: 1 } }
+    - { id: 2133253918, name: Auto Train, price: 99, perk: { autoTrain: true } }
+    - { id: 2133524961, name: Lucky Kite, price: 199, perk: { luck: 1 } }
 badges:
   - { id: firstHatch, name: Egg Cracker, description: Hatch your first kite, on: hatch }

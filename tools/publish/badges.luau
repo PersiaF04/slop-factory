@@ -1,6 +1,7 @@
 --!strict
 -- Creates the spec's badges through Open Cloud (legacy-badges) at publish time. Only badges
--- without a `badgeId` are created; each request carries an idempotency key per game and badge,
+-- without a `badgeId` are created; each request carries an idempotency key per game and badge
+-- (a UUID derived from both, as the API requires),
 -- and expectedCost 0, so a repeat publish neither duplicates a badge nor spends Robux.
 -- Without a key it skips cleanly. The new ids are reported for the owner to add to the spec.
 local Badges = {}
@@ -25,6 +26,25 @@ export type Options = {
 	http: (request: any) -> { ok: boolean, status: number, body: any },
 }
 
+-- A stable UUID-shaped key for a text: four FNV-1a passes with different seeds, so a rerun of
+-- the same game and badge sends the same key and Roblox does not create a second badge.
+function Badges.uuid(text: string): string
+	local hex = {}
+	for seed = 1, 4 do
+		local hash = bit32.bxor(2166136261, seed)
+		for i = 1, #text do
+			hash = bit32.bxor(hash, string.byte(text, i))
+			-- hash * 16777619 (the FNV prime, 2^24 + 403) without losing bits to floats.
+			hash = (bit32.lshift(hash, 24) + hash * 403) % 2 ^ 32
+		end
+		table.insert(hex, string.format("%08x", hash))
+	end
+	local s = table.concat(hex)
+	local head = `{string.sub(s, 1, 8)}-{string.sub(s, 9, 12)}`
+	local tail = `4{string.sub(s, 14, 16)}-8{string.sub(s, 18, 20)}-{string.sub(s, 21, 32)}`
+	return `{head}-{tail}`
+end
+
 function Badges.multipart(spec: any, badge: any, icon: string): string
 	local fields = {
 		name = badge.name,
@@ -33,7 +53,7 @@ function Badges.multipart(spec: any, badge: any, icon: string): string
 		paymentSourceType = "1",
 		expectedCost = "0",
 		isActive = "true",
-		idempotencyKey = `{spec.slug}-{badge.id}`,
+		idempotencyKey = Badges.uuid(`{spec.slug}-{badge.id}`),
 	}
 	local parts = {}
 	for _, field in
