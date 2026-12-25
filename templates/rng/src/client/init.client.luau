@@ -234,6 +234,9 @@ remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(id, next)
 			-- Every server-confirmed roll answers: wow, first-find pop, near-miss wobble or tap.
 			local dry = player:GetAttribute("Dry") or 0
 			local kind = Rules.rollFeel(Config, item.rarity, firstFind, dry) :: Feedback.Kind
+			if kind == "fail" then -- the funny fail: the wisp deflates, the pity countdown shows
+				banner.Text = Rules.nearMiss(Config, dry)
+			end
 			local amount = if firstFind then 1 else nil
 			Feedback.play(
 				gui,

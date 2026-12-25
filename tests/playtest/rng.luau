@@ -2,7 +2,7 @@
 -- Scripted new player for the rng playtest (#295 part 13): one roll per roll.seconds through the
 -- real Rules.roll (pity included) at base luck, with the harness's deterministic draw. A roll is a
 -- reward when it finds a new wisp, a wow when Rules.rollFeel calls it one (the pity tier and
--- rarer). The HUD's short goal and its seconds come from Rules.goals, as the client shows them.
+-- rarer), and a near-miss dud is the funny fail. The HUD's short goal and its seconds come from Rules.goals, as the client shows them.
 local Bot = {}
 Bot.TICK = 1
 
@@ -35,15 +35,18 @@ function Bot.new(config: any, deps: any)
 			return {}
 		end
 		wait = 0
-		local dry = data.dry -- the pity meter the roll lands on
 		local item = Rules.roll(config, deps.pools, data, deps.draw)
+		local dry = data.dry -- the pity meter after the roll, as the client reads it
 		local fresh = data.index[item.id] == 1
 		local events = {}
 		if fresh then
 			table.insert(events, "reward")
 		end
-		if Rules.rollFeel(config, item.rarity, fresh, dry) == "wow" then
+		local feel = Rules.rollFeel(config, item.rarity, fresh, dry)
+		if feel == "wow" then
 			table.insert(events, "wow")
+		elseif feel == "fail" then
+			table.insert(events, "funny") -- a near-miss dud: the comedy block's funny fail
 		end
 		return events
 	end
