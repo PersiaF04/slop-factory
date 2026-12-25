@@ -142,10 +142,15 @@ end
 -- Prestige: releasing a max-level creature back to the wild is a permanent blessing, every
 -- follower bonds BLESSING faster for each one, and it pays a lure for the next tame. So the
 -- loop never ends: tame, bond to max, release, tame rarer.
+-- Capped at MAX_BLESSINGS (+200%): uncapped, faster bond means faster releases and the rate
+-- compounds without end (the economy sim measured x28 in a day). Past the cap a release still
+-- pays its lure.
 Rules.BLESSING = 0.1
+Rules.MAX_BLESSINGS = 20
 
 function Rules.bondRate(config: any, data: any): number
-	return config.bond.perSecond * (1 + Rules.BLESSING * (data.blessings or 0))
+	local blessings = math.min(data.blessings or 0, Rules.MAX_BLESSINGS)
+	return config.bond.perSecond * (1 + Rules.BLESSING * blessings)
 end
 
 function Rules.release(config: any, data: any, uid: string): boolean
@@ -184,11 +189,18 @@ function Rules.rosterLabel(config: any, creature: any): string
 end
 
 -- Zones open once the roster's total bond reaches the zone's `bond`.
-function Rules.canEnter(config: any, data: any, zoneId: string): boolean
-	local total = 0
-	for _, creature in data.roster do
+-- Bond that counts toward zones: the roster's, plus a max-level creature's worth for each
+-- release, so releasing (prestige) never locks a zone the player had opened.
+function Rules.zoneBond(config: any, roster: any, blessings: number): number
+	local total = blessings * (config.bond.maxLevel - 1) * config.bond.perLevel
+	for _, creature in roster do
 		total += creature.bond
 	end
+	return total
+end
+
+function Rules.canEnter(config: any, data: any, zoneId: string): boolean
+	local total = Rules.zoneBond(config, data.roster, data.blessings or 0)
 	for _, zone in config.zones do
 		if zone.id == zoneId then
 			return total >= zone.bond

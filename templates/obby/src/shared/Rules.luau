@@ -120,6 +120,24 @@ function Rules.reach(data: any, checkpoint: number, total: number): boolean
 	return true
 end
 
+-- A first-timer's modelled pace, shared by the playtest bot and the economy sim: a stage takes
+-- base seconds plus `band` for each difficulty band above the first, plus one fall on a hazard.
+Rules.PACE = { base = 8, band = 5, fall = 6 }
+
+function Rules.hazard(config: any, stage: number): boolean
+	for _, part in Rules.MODULES[config.stages[stage]] do
+		if part.kill then
+			return true
+		end
+	end
+	return false
+end
+
+function Rules.pace(config: any, stage: number): number
+	local seconds = Rules.PACE.base + Rules.PACE.band * (Rules.band(stage, #config.stages) - 1)
+	return seconds + (if Rules.hazard(config, stage) then Rules.PACE.fall else 0)
+end
+
 -- Difficulty band 1-4 for stage `index` (easy to extreme), so the course colours ramp up.
 function Rules.band(index: number, total: number): number
 	return math.clamp(math.ceil(4 * index / total), 1, 4)
@@ -209,7 +227,7 @@ function Rules.goals(config: any, data: any, eventOn: boolean?): { next: string,
 		next = nextGoal,
 		long = if best > 0
 			then `Beat your best lap: {Rules.clock(best)}`
-			elseif stage > total then nil
+			elseif stage > total then "Next lap: climb it without skips for a time"
 			else `Reach the finish: {total} stages`,
 	}
 end
@@ -249,6 +267,30 @@ function Rules.useToken(economy: any, owner: any, data: any, total: number): boo
 	end
 	economy:apply(owner, data, { currency = "skips", amount = -1, reason = "SkipToken" })
 	return Rules.skip(data, total)
+end
+
+-- The social goal: the friend just ahead of you on best stage ("Pass Name: stage 9"), "Top
+-- of your friends" when none is, "" with no friends playing. `entries` are Leaderboards
+-- entries for you and your friends; your own score is taken live from `best`.
+function Rules.friendGoal(
+	entries: { any },
+	me: number,
+	best: number,
+	names: { [number]: string }
+): string
+	local ahead, friends = nil, 0
+	for _, entry in entries do
+		if entry.userId ~= me then
+			friends += 1
+			if entry.score > best and (ahead == nil or entry.score < ahead.score) then
+				ahead = entry
+			end
+		end
+	end
+	if ahead then
+		return `Pass {names[ahead.userId] or ahead.userId}: stage {ahead.score}`
+	end
+	return if friends > 0 then "Top of your friends" else ""
 end
 
 -- Label for the stage counter, e.g. "Stage 3 / 8" or "Finished!".

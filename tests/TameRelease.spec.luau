@@ -48,4 +48,28 @@ return function(t)
 		t.expect(Rules.bondRate(Config, { blessings = 1 }) > Rules.bondRate(Config, data))
 		t.expect(Rules.migrations[2]({}).blessings == 0)
 	end)
+
+	t.test("releasing never locks a zone the player had opened", function()
+		local data = Rules.defaults()
+		data.roster = { c1 = { id = "frost_owl", bond = MAX_BOND } }
+		t.expect(Rules.canEnter(Config, data, "ridge"))
+		t.expect(Rules.release(Config, data, "c1") and next(data.roster) == nil)
+		t.expect(Rules.canEnter(Config, data, "ridge"), "ridge still open after the release")
+		t.expect(Rules.zoneBond(Config, data.roster, data.blessings) == MAX_BOND)
+		t.expect(Goals.long(Config, {}, 1) == "Tame every creature: 0/5", "the HUD agrees")
+		t.expect(Goals.long(Config, {}) == "Bond 0/100 to open Ember Ridge")
+	end)
+
+	t.test("blessings stop adding rate at the cap; a release then pays only its lure", function()
+		local capped = { blessings = Rules.MAX_BLESSINGS }
+		t.expect(Rules.bondRate(Config, { blessings = 99 }) == Rules.bondRate(Config, capped))
+		t.expect(math.abs(Rules.bondRate(Config, capped) - 3) < 1e-9, "+200% at most")
+		local roster = { c1 = { id = "ember_fox", bond = MAX_BOND, following = true } }
+		for i, creature in Config.collection.collectibles do
+			roster[`k{i}`] = { id = creature.id, bond = 0 }
+		end
+		t.expect(
+			Goals.short(Config, roster, Rules.MAX_BLESSINGS) == "Release Ember Fox for a free lure"
+		)
+	end)
 end

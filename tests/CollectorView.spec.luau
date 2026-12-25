@@ -2,6 +2,7 @@ local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/collector/src/shared/Config")
 local Rules = require("../templates/collector/src/shared/Rules")
 local View = require("../templates/collector/src/shared/View")
+local Visits = require("../packages/framework/src/Visits")
 
 local collection = Collectibles.new(Config.collection)
 
@@ -113,5 +114,39 @@ return function(t)
 		t.expect(View.fx(collection, "Grab", "toastronaut") == "tap")
 		t.expect(View.fx(collection, "Tag") == "reward" and View.fx(collection, "Tagged") == "fail")
 		t.expect(View.fx(collection, "Rebirth") == "wow")
+	end)
+
+	t.test("every visit setting has a label", function()
+		for _, setting in Visits.SETTINGS do
+			t.expect(type(View.VISIT.setting[setting]) == "string", setting)
+		end
+	end)
+
+	-- The server's Visits uses Rules.visitSetting: the host's choice, then the spec, then friends.
+	t.test("the host's visit setting decides who may come and look", function()
+		local saves = { host = {}, stranger = {}, friend = {} }
+		local visits = Visits.new({
+			settingOf = function(host)
+				return Rules.visitSetting(Config, saves[host]) :: any
+			end,
+			isFriends = function(a, b)
+				return a == "friend" and b == "host"
+			end,
+			spawnOf = function()
+				return "base"
+			end,
+		})
+		local default = (Config.social and Config.social.visits) or "friends"
+		t.expect(Rules.visitSetting(Config, saves.host) == default)
+		saves.host.visits = "friends"
+		t.expect(
+			visits.request("friend", "host") == "base" and not visits.request("stranger", "host")
+		)
+		saves.host.visits = "nobody"
+		t.expect(not visits.request("friend", "host"), "closed to everyone")
+		saves.host.visits = "everyone"
+		t.expect(
+			visits.request("stranger", "host") == "base" and not visits.request("host", "host")
+		)
 	end)
 end

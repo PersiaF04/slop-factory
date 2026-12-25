@@ -84,7 +84,8 @@
         "cost": { "type": "integer", "minimum": 1 },
         "growth": { "type": "number", "minimum": 1 },
         "bonus": { "type": "number", "minimum": 0, "maximum": 1 },
-        "max": { "type": "integer", "minimum": 1, "maximum": 100 }
+        "max": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "ascend": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "$comment": "Ascending a max-level unit (back to level 1) adds this to match Coins and that unit's damage, for good" }
       }
     },
     "loadout": {
@@ -97,6 +98,7 @@
         "currency": { "type": "string" },
         "perWave": { "type": "integer", "minimum": 0 },
         "win": { "type": "integer", "minimum": 0 },
+        "killShare": { "type": "number", "minimum": 0, "maximum": 2, "$comment": "Coins per unit of kill bounty, paid at match end, won or lost" },
         "summonWin": { "type": "integer", "minimum": 0, "$comment": "Summon currency for a win, scaled by the difficulty's reward: a free path to summons" }
       }
     },

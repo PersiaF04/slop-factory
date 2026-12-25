@@ -65,6 +65,48 @@ end
 -- The one recorder per server that templates mark and a capture run starts and stops.
 Moments.shared = Moments.new()
 
+-- The capture run (#328, docs/capture.md): setting the `PromoCapture` attribute on `target`
+-- (ServerScriptService) starts `recorder`; clearing it stops it and writes the timeline JSON
+-- between the markers with `out` (print), for `lune run tools/trailer/timeline` to extract.
+-- Encoding is local (HttpService:JSONEncode works with HTTP off), so nothing leaves Studio.
+Moments.BEGIN, Moments.END = "PROMO_TIMELINE_BEGIN", "PROMO_TIMELINE_END"
+function Moments.capture(recorder: any, target: any, encode: (any) -> string, out: (string) -> ())
+	target:GetAttributeChangedSignal("PromoCapture"):Connect(function()
+		if target:GetAttribute("PromoCapture") then
+			recorder.start()
+		else
+			out(Moments.BEGIN)
+			out(encode(recorder.stop()))
+			out(Moments.END)
+		end
+	end)
+end
+
+-- The JSON of the last timeline in a copied Studio Output log (lines may carry timestamps
+-- and sources), or nil and why.
+function Moments.fromLog(log: string): (string?, string?)
+	local block = nil
+	for text in string.gmatch(log, `{Moments.BEGIN}(.-){Moments.END}`) do
+		block = text
+	end
+	local json = block and string.match(block, "%[.*%]")
+	if not json then
+		return nil, `no {Moments.BEGIN} ... {Moments.END} block with a timeline`
+	end
+	return json, nil
+end
+
+-- Only in a Studio play session, on the server: the switch runs the shared recorder.
+local ok, run = pcall(function()
+	return (game :: any):GetService("RunService")
+end)
+if ok and run:IsStudio() and run:IsServer() then
+	local http = (game :: any):GetService("HttpService")
+	Moments.capture(Moments.shared, (game :: any):GetService("ServerScriptService"), function(v)
+		return http:JSONEncode(v)
+	end, print)
+end
+
 -- Seconds into the footage of the first `kind` moment, or nil when it never happened.
 function Moments.first(timeline: { Moment }, kind: string): number?
 	for _, moment in timeline do

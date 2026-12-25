@@ -290,6 +290,35 @@ function Rules.release(plots: { any }, owner: any): number?
 	return index
 end
 
+-- Where bed `bed` sits on its 80-stud plot, as an (x, z) offset from the plot's centre: rows
+-- of six 8-stud patches behind the sell stand (z = -36), so 24 beds fit with room to walk.
+function Rules.bedOffset(bed: number): (number, number)
+	local col, row = (bed - 1) % 6, (bed - 1) // 6
+	return (col - 2.5) * 11, row * 11 - 20
+end
+
+-- A plant's height in studs at `progress`: a sprout at 0.5 rising to 4 when ripe.
+function Rules.plantHeight(progress: number): number
+	return 0.5 + 3.5 * math.clamp(progress, 0, 1)
+end
+
+-- The next garden to visit after `current` among `hosts` (user ids in the server), skipping
+-- `me` and wrapping around; nil when nobody else is here.
+function Rules.nextHost(hosts: { number }, me: number, current: number?): number?
+	local sorted = table.clone(hosts)
+	table.sort(sorted)
+	local first = nil
+	for _, id in sorted do
+		if id ~= me then
+			first = first or id
+			if current and id > current then
+				return id
+			end
+		end
+	end
+	return first
+end
+
 -- A bed's HUD text: empty, growing with its percentage, or ready to harvest.
 function Rules.label(config: any, planting: any, now: number): (string, boolean)
 	if not planting then

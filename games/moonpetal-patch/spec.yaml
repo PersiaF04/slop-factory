@@ -45,6 +45,8 @@ mutations:
 daily: { rewards: [20, 40, 60, 100, 150, 250, 500] }
 # Crop index: harvest a seed plain and with every mutation to sell it for 50% more.
 index: { setBonus: 0.5 }
+# Anyone may hop to a garden to watch it grow (visitors only look).
+social: { visits: everyone }
 monetization:
   # Placeholder ids until the products exist on Roblox.
   products:

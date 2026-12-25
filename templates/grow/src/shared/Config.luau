@@ -57,7 +57,9 @@ return {
 		{ id = "Shimmering", chance = 0.01, mult = 10 },
 		{ id = "Giant", chance = 0.05, mult = 3 },
 	},
+	-- Anyone may hop to a garden to watch it grow (visitors only look).
 	social = {
+		visits = "everyone",
 		friendBonus = { perFriend = 0.1, maxFriends = 3 },
 		invites = {
 			currency = "Coins",

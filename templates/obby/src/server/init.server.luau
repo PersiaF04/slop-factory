@@ -12,10 +12,12 @@ local Config = require(ReplicatedStorage.Obby.Config)
 local Kit = require(ReplicatedStorage.Obby.Kit)
 local MapKit = require(ReplicatedStorage.Framework.MapKit)
 local Rules = require(ReplicatedStorage.Obby.Rules)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
+local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
@@ -32,11 +34,19 @@ local saves = Saves.new({
 	storeName = Config.name,
 	schema = SaveSchema.new({
 		version = Config.saveVersion,
-		defaults = Rules.defaults(),
+		defaults = (function()
+			local defaults = Rules.defaults()
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
 		migrations = Rules.migrations,
 	}),
 })
 local bestStages = DataStoreService:GetOrderedDataStore(`{Config.name}_BestStage`)
+-- Best stages through the framework board: cached friend lookups for the social goal.
+local stageBoard =
+	Leaderboards.new(bestStages, { pageSize = 10, maxPages = 1, ttl = 60, now = os.clock })
+local friendsOf: { [Player]: { [number]: string } } = {} -- up to 6 friends' ids and names
 local lastReach: { [Player]: number } = {}
 local lastDeath: { [Player]: number } = {}
 local fastest = DataStoreService:GetOrderedDataStore(`{Config.name}_FastestLap`)
@@ -157,8 +167,12 @@ local function onCheckpoint(player: Player, checkpoint: number)
 	then
 		return
 	end
+	local best = data.best
 	if Rules.reach(data, checkpoint, TOTAL) then
 		lastReach[player] = now
+		if data.best > best then -- a new best goes on the board at once, not only on leave
+			task.spawn(stageBoard.submit, player.UserId, data.best)
+		end
 		setStage(player, checkpoint)
 		moments.mark("milestone", tostring(checkpoint))
 		unlockAt(player, data, checkpoint)
@@ -264,6 +278,13 @@ local function skipped(player: Player, data: any)
 	spawnAt(player, data.stage)
 end
 
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
+Accessibility.serve(saves, function(name)
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, ReplicatedStorage
+	return event
+end)
+
 -- Spend-a-token intent: no arguments; the server checks the token and the stage.
 local useSkip = Instance.new("RemoteEvent")
 useSkip.Name, useSkip.Parent = "UseSkip", ReplicatedStorage
@@ -337,6 +358,18 @@ Players.PlayerAdded:Connect(function(player)
 	player:SetAttribute("Skips", data.currencies.skips)
 	startRun(player, data.stage == 1)
 	nextLap(player, data)
+	task.spawn(function() -- the first friends page, for the social goal
+		local ok, pages = pcall(Players.GetFriendsAsync, Players, player.UserId)
+		local friends = {}
+		for i, friend in if ok then pages:GetCurrentPage() else {} do
+			if i <= 6 then
+				friends[friend.Id] = friend.Username
+			end
+		end
+		if player.Parent then
+			friendsOf[player] = friends
+		end
+	end)
 	analytics.joined(player)
 	onboarding.start(player, (data.best or 1) > 1)
 	player.CharacterAdded:Connect(function(character)
@@ -387,13 +420,30 @@ local function publishBoard(store: OrderedDataStore, name: string, ascending: bo
 	end)
 end
 publishBoard(bestStages, "Leaderboard", false)
+-- Every minute each player's social goal: the friend just ahead of them.
+task.spawn(function()
+	while true do
+		for player, friends in friendsOf do
+			local data, ids = saves.get(player), { player.UserId }
+			for id in friends do
+				table.insert(ids, id)
+			end
+			if data then
+				local goal =
+					Rules.friendGoal(stageBoard.friends(ids), player.UserId, data.best, friends)
+				player:SetAttribute("FriendGoal", goal)
+			end
+		end
+		task.wait(60)
+	end
+end)
 publishBoard(fastest, "FastestLaps", true)
 
 Players.PlayerRemoving:Connect(function(player)
 	local data = saves.get(player)
 	if data then
 		data.lastSeen = os.time()
-		pcall(bestStages.SetAsync, bestStages, tostring(player.UserId), data.best)
+		stageBoard.submit(player.UserId, data.best)
 		if data.bestTime > 0 then -- tenths of a second, ascending on the board
 			pcall(
 				fastest.SetAsync,
@@ -405,6 +455,6 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	analytics.left(player)
 	onboarding.left(player)
-	lastReach[player], lastDeath[player], runs[player] = nil, nil, nil
+	lastReach[player], lastDeath[player], runs[player], friendsOf[player] = nil, nil, nil, nil
 	saves.release(player)
 end)

@@ -1,0 +1,16 @@
+# Example results record (#487). Real ones live in docs/retros/<slug>.yaml.
+slug: kite-rush
+template: simulator
+launched: "2026-12-01"
+heat_at_launch: 4
+ad_spend_usd: 50
+cost_per_player_usd: 0.04
+d1_retention: 0.21
+d7_retention: 0.06
+avg_session_minutes: 11.5
+robux_per_visit: 0.8
+drop_step: FirstUpgrade
+verdict: iterate
+notes: Players stalled before the first upgrade; the zone-2 price looked out of reach.
+factory_change:
+  - { target: templates/simulator, change: "Cheaper first upgrade so a new player buys one inside two minutes", ref: "#295" }

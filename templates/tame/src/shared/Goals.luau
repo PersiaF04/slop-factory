@@ -17,15 +17,8 @@ Goals.TEXT = {
 	collect = "Tame every creature: %d/%d",
 	maxed = "Bond every creature to Lv %d: %d/%d",
 	release = "Release %s for +10%% bond forever",
+	releaseLure = "Release %s for a free lure",
 }
-
-local function totalBond(roster: any): number
-	local total = 0
-	for _, creature in roster do
-		total += creature.bond
-	end
-	return total
-end
 
 local function named(list: { any }, id: string): any
 	for _, entry in list do
@@ -37,7 +30,7 @@ local function named(list: { any }, id: string): any
 end
 
 -- The short goal for `roster` (uid -> { id, bond, following? }).
-function Goals.short(config: any, roster: any): string
+function Goals.short(config: any, roster: any, blessings: number?): string
 	local followers = Rules.followers({ roster = roster })
 	if next(roster) == nil then
 		return Goals.TEXT.first
@@ -45,7 +38,7 @@ function Goals.short(config: any, roster: any): string
 		return Goals.TEXT.follow
 	end
 	-- An untamed creature in an open zone, most common first (the quickest tame).
-	local owned, bond = {}, totalBond(roster)
+	local owned, bond = {}, Rules.zoneBond(config, roster, blessings or 0)
 	for _, creature in roster do
 		owned[creature.id] = true
 	end
@@ -69,7 +62,11 @@ function Goals.short(config: any, roster: any): string
 	for _, creature in roster do
 		if Rules.level(config, creature.bond) >= config.bond.maxLevel then
 			local name = named(config.collection.collectibles, creature.id).name
-			return string.format(Goals.TEXT.release, name)
+			local capped = (blessings or 0) >= Rules.MAX_BLESSINGS
+			return string.format(
+				if capped then Goals.TEXT.releaseLure else Goals.TEXT.release,
+				name
+			)
 		end
 	end
 	-- Otherwise the follower closest to its next level.
@@ -91,8 +88,8 @@ function Goals.short(config: any, roster: any): string
 end
 
 -- The long goal: the next locked zone, then the full collection, then every creature maxed.
-function Goals.long(config: any, roster: any): string
-	local bond = totalBond(roster)
+function Goals.long(config: any, roster: any, blessings: number?): string
+	local bond = Rules.zoneBond(config, roster, blessings or 0)
 	for _, zone in config.zones do
 		if bond < zone.bond then
 			return string.format(Goals.TEXT.zone, math.floor(bond), zone.bond, zone.name)
@@ -116,8 +113,8 @@ function Goals.long(config: any, roster: any): string
 end
 
 -- Both goals on two lines, for the HUD label.
-function Goals.hud(config: any, roster: any): string
-	return `{Goals.short(config, roster)}\n{Goals.long(config, roster)}`
+function Goals.hud(config: any, roster: any, blessings: number?): string
+	return `{Goals.short(config, roster, blessings)}\n{Goals.long(config, roster, blessings)}`
 end
 
 return Goals

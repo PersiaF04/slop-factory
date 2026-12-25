@@ -1,0 +1,107 @@
+-- StreakPanel (#334): its texts, and the panel mounted on fake Instances (no Roblox globals).
+local StreakPanel = require("../packages/framework/src/StreakPanel")
+
+local function signal()
+	local handlers = {}
+	return {
+		Connect = function(_, fn)
+			table.insert(handlers, fn)
+		end,
+		fire = function(...)
+			for _, fn in handlers do
+				fn(...)
+			end
+		end,
+	}
+end
+
+-- Fake ui: every node is a table of its props with an Activated signal and its children.
+StreakPanel.ui = {
+	scale = function(x, y)
+		return { x, y }
+	end,
+	vec = function(x, y)
+		return { x = x, y = y }
+	end,
+	key = function(name)
+		return name
+	end,
+	began = function()
+		return "Begin"
+	end,
+	make = function(className, props, parent)
+		local node: any = table.clone(props)
+		node.ClassName, node.Activated, node.children = className, signal(), {}
+		if parent then
+			table.insert(parent.children, node)
+		end
+		return node
+	end,
+}
+
+local function view(ready: boolean, day: number, events: { any }?): any
+	return {
+		ready = ready,
+		day = day,
+		reward = if ready then 10 * day else 0,
+		rewards = { 10, 20, 30 },
+		events = events or {},
+		now = 1000,
+	}
+end
+
+return function(t)
+	t.test("lines mark today's day, the claim and the event's time left", function()
+		local lines = StreakPanel.lines(
+			view(true, 2, { { id = "frost", endsAt = 1000 + 3600 + 300 } }),
+			StreakPanel.STRINGS
+		)
+		t.expect(lines.days[2] == "> Day 2: 20" and lines.days[1] == "Day 1: 10")
+		t.expect(lines.claim == "Claim 20" and lines.event == "frost ends in 1h 5m", lines.event)
+		local done = StreakPanel.lines(view(false, 4), StreakPanel.STRINGS)
+		t.expect(
+			done.claim == "Come back tomorrow"
+				and done.days[1] == "> Day 1: 10"
+				and done.event == ""
+		)
+		t.expect(StreakPanel.duration(30) == "30s" and StreakPanel.duration(-5) == "0s")
+	end)
+
+	t.test("mounts with 44 pt targets, opens on a ready claim, taps send the intent", function()
+		local fired, bound = 0, {}
+		local remotes = {
+			ClaimStreak = {
+				FireServer = function()
+					fired += 1
+				end,
+			},
+			StreakSync = { OnClientEvent = signal() },
+		}
+		local cas = {
+			BindAction = function(_, name, fn, _, ...)
+				bound[name] = { fn = fn, inputs = { ... } }
+			end,
+			SetTitle = function() end,
+			UnbindAction = function() end,
+		}
+		local panel = StreakPanel.mount(remotes, nil, { gui = { children = {} }, cas = cas :: any })
+		for _, button in { panel.open, panel.claim } do
+			local min = button.children[2]
+			t.expect(
+				min.ClassName == "UISizeConstraint" and min.MinSize.x == 44 and min.MinSize.y == 44
+			)
+		end
+		t.expect(not panel.root.Visible)
+		remotes.StreakSync.OnClientEvent.fire(view(true, 1, { { id = "frost", endsAt = 1090 } }))
+		t.expect(panel.root.Visible and panel.claim.Text == "Claim 10" and #panel.days == 3)
+		t.expect(panel.event.Text == "frost ends in 1m")
+		panel.claim.Activated.fire()
+		t.expect(fired == 1)
+		remotes.StreakSync.OnClientEvent.fire(view(false, 1))
+		t.expect(panel.claim.Text == "Come back tomorrow" and #panel.days == 3)
+		bound.DailyStreak.fn("DailyStreak", "Begin")
+		bound.DailyStreak.fn("DailyStreak", "End")
+		t.expect(not panel.root.Visible, "the action toggles once per press")
+		t.expect(bound.DailyStreak.inputs[1] == "F3" and bound.DailyStreak.inputs[2] == "ButtonL1")
+	end)
+end

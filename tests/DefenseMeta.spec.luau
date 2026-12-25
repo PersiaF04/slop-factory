@@ -72,7 +72,7 @@ return function(t)
 	t.test("levels cost Coins, grow damage and stop at the max", function()
 		local economy = Economy.new(Config.currencies)
 		local data = Meta.defaults(Config)
-		t.expect(Meta.levelCost(Config, 1) == 100 and Meta.levelCost(Config, 3) == 225)
+		t.expect(Meta.levelCost(Config, 1) == 100 and Meta.levelCost(Config, 3) == 144)
 		t.expect(not Meta.levelUp(Config, economy, "p", data, "pebble_flinger"), "no Coins")
 		t.expect(not Meta.levelUp(Config, economy, "p", data, "spark_totem"), "not owned")
 		data.currencies.Coins = 250
@@ -118,6 +118,10 @@ return function(t)
 		t.expect(Meta.reward(Config, { wave = 4, result = "lost" }) == 30)
 		t.expect(Meta.reward(Config, { wave = 10, result = "won" }) == 200)
 		t.expect(Meta.reward(Config, { wave = 0, result = "lost" }) == 0)
+		local share = Config.rewards.killShare
+		t.expect(
+			Meta.reward(Config, { wave = 4, result = "lost", bounty = 100 }) == 30 + 100 * share
+		)
 	end)
 
 	t.test("summon pity: a dry streak guarantees the pity rarity, and resets on one", function()
@@ -140,6 +144,21 @@ return function(t)
 		local noPity = { summon = { currency = "Gems", cost = 50 }, collection = Config.collection }
 		t.expect(Meta.pitySpec(noPity) == nil and Meta.pityText(noPity, 3) == nil)
 		t.expect(select(2, Meta.pityRoll(noPity, pools, 99, common)) == 0)
+	end)
+
+	t.test("ascending a maxed unit resets it for a lasting Coins and damage bonus", function()
+		local economy, data = Economy.new(Config.currencies), Meta.defaults(Config)
+		data.currencies.Coins = 1000
+		t.expect(not Meta.ascend(Config, economy, "p", data, "pebble_flinger"), "not maxed yet")
+		data.units.pebble_flinger = Config.levels.max
+		t.expect(Meta.ascend(Config, economy, "p", data, "pebble_flinger"))
+		t.expect(data.units.pebble_flinger == 1 and data.ascended.pebble_flinger == 1)
+		t.expect(data.currencies.Coins == 1000 - Meta.ascendCost(Config))
+		t.expect(Meta.coinBonus(Config, data) == 1.25)
+		t.expect(math.abs(Meta.damageBonus(Config, data, "pebble_flinger") - 0.25) < 1e-9)
+		data.units.pebble_flinger, data.currencies.Coins = Config.levels.max, 0
+		t.expect(not Meta.ascend(Config, economy, "p", data, "pebble_flinger"), "no Coins")
+		t.expect(Meta.migrations[3]({}).ascended ~= nil)
 	end)
 
 	t.test("a daily streak pays rising Coins once a day", function()

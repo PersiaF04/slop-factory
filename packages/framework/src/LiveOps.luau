@@ -22,6 +22,7 @@ export type Options = {
 	store: any, -- DataStore (GetAsync)
 	analytics: any?, -- Analytics: custom(player, name, value)
 	clock: (() -> number)?, -- server unix seconds; default workspace:GetServerTimeNow()
+	send: ((player: any, view: { [string]: any }) -> ())?, -- set by start: fires StreakSync
 }
 
 -- The fresh-save fields live ops uses: the last claimed streak day (-1 = never) and count.
@@ -67,13 +68,46 @@ function LiveOps.new(options: Options)
 		return ok, reason
 	end
 
+	-- What the streak panel shows (#334): whether a claim pays now, the day it would pay and
+	-- its reward, the reward list, and the events running now with their end times.
+	function self.view(player: any): { [string]: any }
+		local data = options.saves.get(player)
+		local running = {}
+		for _, event in LiveEvents.active(remote:get("events"), now()) do
+			table.insert(running, { id = event.id, endsAt = event.endsAt })
+		end
+		local day = if daily and data then DailyStreak.next(daily, data, now()) else 0
+		return {
+			ready = day > 0,
+			day = if day > 0 then day else (data and data.daily and data.daily.streak or 0),
+			reward = if daily and day > 0 then DailyStreak.reward(daily, day) else 0,
+			rewards = if daily then daily.rewards else {},
+			events = running,
+			now = now(),
+		}
+	end
+
+	-- Sends the player their view (start wires it to StreakSync); call when their save loads.
+	function self.push(player: any)
+		if options.send then
+			options.send(player, self.view(player))
+		end
+	end
+
 	return self
 end
 
--- Starts live ops on a game server: the poll loop and a rate-limited `ClaimStreak` remote
--- (no arguments) under `remotes`. Returns the LiveOps object.
+-- Starts live ops on a game server: the poll loop, a rate-limited `ClaimStreak` remote (no
+-- arguments) and a `StreakSync` view under `remotes`. Returns the LiveOps object; call its
+-- push(player) once the player's save loads.
 function LiveOps.start(options: Options, remotes: Instance)
-	local live = LiveOps.new(options)
+	local sync = Instance.new("RemoteEvent")
+	sync.Name, sync.Parent = "StreakSync", remotes
+	local wired = table.clone(options)
+	wired.send = function(player, view)
+		sync:FireClient(player, view)
+	end
+	local live = LiveOps.new(wired)
 	local claim = Instance.new("RemoteEvent")
 	claim.Name, claim.Parent = "ClaimStreak", remotes
 	claim.OnServerEvent:Connect(Remote.guard({
@@ -81,6 +115,7 @@ function LiveOps.start(options: Options, remotes: Instance)
 		limiter = RateLimit.new(2, 0.2),
 		handler = function(player)
 			live.claim(player)
+			live.push(player)
 		end,
 	}))
 	task.spawn(function()
