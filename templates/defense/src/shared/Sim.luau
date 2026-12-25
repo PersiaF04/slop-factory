@@ -34,7 +34,12 @@ function Sim.startWave(config: any, match: any): boolean
 	return true
 end
 
-local function tick(config: any, match: any, dt: number, damageBonus: (owner: any) -> number)
+local function tick(
+	config: any,
+	match: any,
+	dt: number,
+	damageBonus: (owner: any, unit: string) -> number
+)
 	match.time += dt
 	while match.queue[1] and match.queue[1].at <= match.time do
 		local spawn = table.remove(match.queue, 1) :: any
@@ -55,7 +60,7 @@ local function tick(config: any, match: any, dt: number, damageBonus: (owner: an
 		end
 	end
 	for _, tower in match.towers do
-		local stats = Rules.stats(config, tower, damageBonus(tower.owner))
+		local stats = Rules.stats(config, tower, damageBonus(tower.owner, tower.unit))
 		local spot = config.map.spots[tower.spot]
 		tower.cooldown = math.max((tower.cooldown or 0) - dt, 0)
 		local target = Rules.target(inRange, spot[1], spot[2], stats.range, tower.mode)
@@ -82,8 +87,13 @@ local function tick(config: any, match: any, dt: number, damageBonus: (owner: an
 	end
 end
 
--- Advances the match by `dt` seconds. `damageBonus(owner)` is the unit-level bonus.
-function Sim.step(config: any, match: any, dt: number, damageBonus: (owner: any) -> number)
+-- Advances the match by `dt` seconds. `damageBonus(owner, unit)` is the unit-level bonus.
+function Sim.step(
+	config: any,
+	match: any,
+	dt: number,
+	damageBonus: (owner: any, unit: string) -> number
+)
 	local left = math.clamp(dt, 0, 5)
 	while left > 0 and not match.result do
 		local step = math.min(left, Sim.TICK)
