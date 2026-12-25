@@ -42,7 +42,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth |
 | `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb |
 | `collector` | collect off a belt into a base, lock it, steal and trade |
-| `grow` | plant seeds in plots, weather mutations, restocks |
+| `grow` | plant seeds in plots, weather mutations, restocks, always a next and a longer goal on the HUD |
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
 | `tame` | tame wild creatures with a meter, build a roster and bond, always a next and a longer goal on the HUD |
 | `rng` | roll for rarities with published odds, luck and pity |
