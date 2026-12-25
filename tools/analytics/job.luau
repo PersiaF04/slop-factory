@@ -36,7 +36,7 @@ function Job.run(opts: Options): { status: string, message: string, report: any?
 				failures += 1
 				row.error = tostring(result)
 			end
-			row.verdict = Verdict.decide(row, opts.thresholds)
+			row.verdict, row.reason = Verdict.decide(row, opts.thresholds)
 			table.insert(games, row)
 		end
 	end

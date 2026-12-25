@@ -123,7 +123,7 @@ containers:
     tech: Lune, nightly
     path: tools/analytics
     layer: Learn
-    description: D1/D7, ARPDAU, DAU and script errors with keep/watch/kill; renders the winners dashboard (tools/dashboard)
+    description: D1/D7, ARPDAU, DAU and script errors with kill/iterate/keep; renders the winners dashboard (tools/dashboard)
   - id: retros
     name: Retros
     tech: YAML
