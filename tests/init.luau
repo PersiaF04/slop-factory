@@ -58,6 +58,7 @@ local SPECS = {
 	Localization = require("./Localization.spec"),
 	HardcodedUi = require("./HardcodedUi.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
+	Distinct = require("./Distinct.spec"),
 	Device = require("./Device.spec"),
 	Actions = require("./Actions.spec"),
 	DeviceRules = require("./DeviceRules.spec"),
