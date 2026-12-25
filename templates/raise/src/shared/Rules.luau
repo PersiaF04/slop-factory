@@ -6,6 +6,17 @@
 
 local Rules = {}
 
+-- HUD menu labels (#733), in menu order; `ready` badges a waiting daily reward.
+Rules.MENU = {
+	shop = "Shop",
+	wardrobe = "Wardrobe",
+	daily = "Daily",
+	settings = "Settings",
+	boards = "Top",
+	ready = "!",
+}
+Rules.MENU_ORDER = { "shop", "wardrobe", "daily", "settings", "boards" }
+
 -- Applies `seconds` of decay to every care stat. Offline decay counts at most
 -- care.offline.seconds and stops at care.offline.floor (a stat already lower stays put).
 -- A clock that went backwards decays nothing.
