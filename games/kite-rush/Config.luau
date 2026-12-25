@@ -83,6 +83,11 @@ return {
 		},
 	},
 	name = "Kite Rush",
+	publish = {
+		devPlaceId = 99340643718722,
+		livePlaceId = 92205887522294,
+		universeId = 10794713879,
+	},
 	rebirth = {
 		baseCost = 100000,
 		bonusPerRebirth = 0.5,
