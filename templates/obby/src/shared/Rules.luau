@@ -209,7 +209,7 @@ function Rules.goals(config: any, data: any, eventOn: boolean?): { next: string,
 		next = nextGoal,
 		long = if best > 0
 			then `Beat your best lap: {Rules.clock(best)}`
-			elseif stage > total then nil
+			elseif stage > total then "Next lap: climb it without skips for a time"
 			else `Reach the finish: {total} stages`,
 	}
 end
