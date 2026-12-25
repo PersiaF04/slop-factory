@@ -82,8 +82,8 @@ end
 local banner = label({ Size = UDim2.fromScale(0.5, 0.07), Position = UDim2.fromScale(0.25, 0.02) })
 local status = label({ Size = UDim2.fromScale(0.4, 0.04), Position = UDim2.fromScale(0.3, 0.1) })
 banner.Text = Rules.TEXT.prompt
--- The next goal (about 2 minutes away) over the longer one, always on screen.
-local goals = label({ Size = UDim2.fromScale(0.4, 0.07), Position = UDim2.fromScale(0.3, 0.21) })
+-- The next goal (about 2 minutes away) over the longer one and the closest set bonus.
+local goals = label({ Size = UDim2.fromScale(0.4, 0.1), Position = UDim2.fromScale(0.3, 0.21) })
 
 local function roll()
 	remotes.Roll:FireServer()
