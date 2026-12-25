@@ -1,0 +1,50 @@
+# Sash Spirit RNG: an original anime-style roll-for-rarity game. Generate with:
+#   lune run tools/factory new rng games/sash-spirit-rng/spec.yaml
+template: rng
+name: Sash Spirit RNG
+slug: sash-spirit-rng
+uniqueMechanic: "Roll for training sashes that each hold a tiny spirit; Legend rolls and rarer get a full title-card reveal"
+style: anime
+comedy:
+  premise: "A dojo where the sashes have more fighting spirit than the students wearing them."
+  cast:
+    - { who: "Frayed Sash", flaw: "unties itself whenever it gets nervous" }
+    - { who: "Comet Obi", flaw: "announces its own entrance three times" }
+  gags: ["every reveal comes with a gust that messes up your hair", "the Lucky Knot is tied wrong on purpose", "Faded sashes bow politely and wander off", "the odds board shouts each rarity like a tournament host", "auto-roll mutters a battle cry each spin"]
+  fails: ["a Faded roll flops onto your head like a wet towel", "a near-miss Legend makes the whole dojo gasp then sigh"]
+# Short-form clip brief (#205); not shipped in the game.
+promo:
+  tone: hype
+  hooks: ["My first Celestial sash", "Pity hit at roll 80", "Rate my sash collection"]
+  moments:
+    - { kind: rare-pull, text: a Celestial sash unfurls with a full-screen title card }
+    - { kind: milestone, text: the pity counter reaches 80 and a Legend sash drops }
+saveVersion: 1
+theme: { primary: "#c92a2a", accent: "#ffe066" }
+# Sashes to roll for; the equipped one flutters on the avatar. Odds are shown as "1 in N".
+collection:
+  rarities:
+    - { name: Faded, weight: 700 }
+    - { name: Bright, weight: 230 }
+    - { name: Radiant, weight: 60 }
+    - { name: Legend, weight: 8 }
+    - { name: Celestial, weight: 2 }
+  collectibles:
+    - { id: frayed_sash, name: Frayed Sash, rarity: Faded, value: 1 }
+    - { id: rope_belt, name: Rope Belt, rarity: Faded, value: 1 }
+    - { id: dawn_band, name: Dawn Band, rarity: Bright, value: 4 }
+    - { id: thunder_wrap, name: Thunder Wrap, rarity: Radiant, value: 15 }
+    - { id: comet_obi, name: Comet Obi, rarity: Legend, value: 80 }
+    - { id: starfall_sash, name: Starfall Sash, rarity: Celestial, value: 400 }
+roll: { seconds: 2 }
+# The 80th roll in a row below Legend is Legend or rarer.
+pity: { rarity: Legend, after: 80 }
+# Active knots add 2 luck each; luck passes multiply; never above 8.
+luck: { max: 8, potion: { bonus: 2, seconds: 180 } }
+monetization:
+  # Placeholder ids until the products exist on Roblox.
+  products:
+    - { id: 71, name: Lucky Knot, grant: { action: potion } }
+  passes:
+    - { id: 72, name: Endless Spin, perk: { autoRoll: true } }
+    - { id: 73, name: Fortune Headband, perk: { luck: 3 } }

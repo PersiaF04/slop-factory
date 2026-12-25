@@ -11,6 +11,7 @@ local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Rng.Config)
 local Actions = require(Framework.device.Actions)
 local Layout = require(Framework.device.Layout)
+local OnboardingHint = require(Framework.OnboardingHint)
 local Odds = require(Framework.Odds)
 local Rules = require(ReplicatedStorage.Rng.Rules)
 local Style = require(Framework.Style)
@@ -194,4 +195,5 @@ for _, attribute in { "Luck", "Dry", "Equipped" } do
 	player:GetAttributeChangedSignal(attribute):Connect(render)
 end
 render()
+OnboardingHint.mount(gui, player, 0.5) -- first-minute hints, between the two lists
 gui.Parent = player:WaitForChild("PlayerGui")

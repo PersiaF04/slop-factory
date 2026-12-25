@@ -13,6 +13,7 @@ local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
+local Onboarding = require(Framework.Onboarding)
 local Raid = require(ReplicatedStorage.Fighter.Raid)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
@@ -34,6 +35,28 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 	end
 end)
 local analytics = Analytics.new()
+-- First minute: train a stat, hit the raid boss, then clear it. The guarantee pays a tenth of
+-- the first boss's reward.
+local onboarding = Onboarding.new({
+	steps = {
+		{ id = "Train", hint = `Tap {Config.stats[1]} to train it` },
+		{ id = "Hit", hint = "Hit the raid boss with a technique" },
+	},
+	nextGoal = `Help clear {Config.raids[1].name} for {Config.coins}`,
+}, {
+	analytics = analytics,
+	grant = function(player)
+		local data = saves.get(player)
+		if data then
+			local amount = math.max(1, math.floor(Config.raids[1].reward / 10))
+			economy:apply(
+				player,
+				data,
+				{ currency = Config.coins, amount = amount, reason = "Gameplay" }
+			)
+		end
+	end,
+})
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
@@ -84,7 +107,9 @@ guarded("Train", { Validate.oneOf(Config.stats) }, 4, function(player, data, sta
 	local boost = Rules.perks(Config, function(passId)
 		return passes.owns(player, passId)
 	end)
-	Rules.train(Config, data, stat, now, boost * Raid.multiplier(Config, data, now))
+	if Rules.train(Config, data, stat, now, boost * Raid.multiplier(Config, data, now)) then
+		onboarding.did(player, "Train")
+	end
 end)
 
 guarded("Transform", {}, 1, function(player, data)
@@ -101,6 +126,7 @@ guarded("Hit", { Validate.oneOf(techniqueIds) }, 4, function(player, data, id)
 	if Raid.hit(Config, raid, data, player, id, workspace:GetServerTimeNow()) == 0 then
 		return
 	end
+	onboarding.did(player, "Hit")
 	syncRaid()
 	if raid.health > 0 then
 		return
@@ -114,6 +140,8 @@ guarded("Hit", { Validate.oneOf(techniqueIds) }, 4, function(player, data, id)
 				owner,
 				{ currency = Config.coins, amount = owed.amount, reason = "Raid" }
 			)
+			analytics.onboarding(owed.player, "FirstCollect")
+			onboarding.rewarded(owed.player)
 		end
 	end
 	analytics.custom(player, `RaidCleared_{raid.boss.id}`)
@@ -130,6 +158,11 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	analytics.joined(player)
+	local trained = false
+	for _, value in data.stats do
+		trained = trained or value > 0
+	end
+	onboarding.start(player, trained or economy:balance(data, Config.coins) > 0)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -145,7 +178,19 @@ Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
+-- Once a second: the onboarding guarantee and hints.
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for _, player in Players:GetPlayers() do
+			onboarding.tick(player)
+			onboarding.publish(player)
+		end
+	end
+end)
+
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
+	onboarding.left(player)
 	saves.release(player)
 end)
