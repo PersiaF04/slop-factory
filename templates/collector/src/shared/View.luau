@@ -65,6 +65,43 @@ function View.grabbable(collection: any, base: any): { any }
 	return rows
 end
 
+-- Trade panel from the server's TradeSync state: your stored characters (tap to offer or
+-- take back; placed ones can't be traded), the other side's offer and who has confirmed.
+function View.trade(collection: any, items: any, state: any): any
+	local offered, mine = {}, {}
+	for _, uid in state.mine do
+		offered[uid] = true
+	end
+	for _, row in View.inventory(collection, items) do
+		if not row.placed then
+			local text = if offered[row.uid] then `[x] {row.text}` else row.text
+			table.insert(mine, { uid = row.uid, text = text, offered = offered[row.uid] == true })
+		end
+	end
+	local theirs = {}
+	for _, id in state.theirs do
+		table.insert(theirs, label(collection, id))
+	end
+	local you, them = state.confirmed[1], state.confirmed[2]
+	local status = if you
+		then "Waiting for them"
+		elseif them then "They confirmed"
+		else "Confirm when ready"
+	return { mine = mine, theirs = table.concat(theirs, ", "), status = status }
+end
+
+-- The uids to offer after tapping `uid`: toggles it in or out of `current`.
+function View.toggle(current: { string }, uid: string): { string }
+	local nextOffer = table.clone(current)
+	local index = table.find(nextOffer, uid)
+	if index then
+		table.remove(nextOffer, index)
+	else
+		table.insert(nextOffer, uid)
+	end
+	return nextOffer
+end
+
 -- Players within `range` of the local player, nearest first: who "Tag thief" aims at.
 -- `others` lists { userId, offset } with the offset from the local player as { x, y, z }.
 function View.inReach(others: { any }, range: number): { number }
