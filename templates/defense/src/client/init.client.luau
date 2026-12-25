@@ -7,6 +7,7 @@ local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Defense.Config)
 local Meta = require(ReplicatedStorage.Defense.Meta)
 local Odds = require(ReplicatedStorage.Framework.Odds)
+local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local Rules = require(ReplicatedStorage.Defense.Rules)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -197,4 +198,5 @@ end)
 player:GetAttributeChangedSignal("SummonRestricted"):Connect(refreshLobby)
 refreshLobby()
 
+OnboardingHint.mount(gui, player, 0.68) -- first-minute hints, clear of the lobby panel
 gui.Parent = player:WaitForChild("PlayerGui")
