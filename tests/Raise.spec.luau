@@ -126,4 +126,11 @@ return function(t)
 		t.expect(Rules.scale(Config, { growth = 400 }) == 2)
 		t.expect(Rules.scale(Config, { growth = 1000, evolution = "storm_puff" }) == 2.5)
 	end)
+	t.test("the HUD growth line counts to the next stage, then says fully grown", function()
+		local view = Rules.view(Config, { stats = {}, growth = 150.7, cared = {} })
+		t.expect(Rules.growthLabel(view) == "Growth 150 / 400" and view.formName == "Teen")
+		view =
+			Rules.view(Config, { stats = {}, growth = 1000, cared = {}, evolution = "jolly_puff" })
+		t.expect(Rules.growthLabel(view) == "Fully grown")
+	end)
 end
