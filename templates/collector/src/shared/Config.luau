@@ -9,7 +9,7 @@ return {
 	cash = "Cash",
 	base = { slots = 4, storage = 20 },
 	belt = { every = 4, size = 5, lifetime = 20 },
-	steal = { seconds = 20, range = 30 },
+	steal = { seconds = 20, range = 30, tagRange = 8 },
 	lock = { seconds = 30, cooldown = 60 },
 	collection = {
 		rarities = {
