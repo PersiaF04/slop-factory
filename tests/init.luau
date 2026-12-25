@@ -104,6 +104,7 @@ local SPECS = {
 	Feedback = require("./Feedback.spec"),
 	GameFeel = require("./GameFeel.spec"),
 	Transform = require("./Transform.spec"),
+	AvatarFx = require("./AvatarFx.spec"),
 	RngStyle = require("./RngStyle.spec"),
 	StyleGate = require("./StyleGate.spec"),
 	Device = require("./Device.spec"),
@@ -139,6 +140,7 @@ local SPECS = {
 	Leaderboards = require("./Leaderboards.spec"),
 	EngineShard = require("./EngineShard.spec"),
 	Benchmarks = require("./Benchmarks.spec"),
+	MarketTrace = require("./MarketTrace.spec"),
 	GoalRail = require("./GoalRail.spec"),
 }
 
