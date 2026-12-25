@@ -97,6 +97,38 @@ return function(t)
 		end
 	end)
 
+	t.test("every spec carries a comedy brief with enough gags, never shipped", function()
+		for _, slug in fs.readDir("games") do
+			local text = fs.readFile(`games/{slug}/spec.yaml`)
+			local template = string.match(text, "template:%s*([%w_]+)") :: string
+			local spec = serde.decode("yaml", text)
+			spec.comedy = nil
+			local _, errors = Spec.parse(serde.encode("yaml", spec), template)
+			t.expect(table.find(errors, "comedy: is required"), `{slug} -> {errors[1]}`)
+			spec.comedy = {
+				premise = "Too short",
+				cast = { { who = "A" } },
+				gags = { "one gag" },
+				fails = {},
+			}
+			local found =
+				table.concat(select(2, Spec.parse(serde.encode("yaml", spec), template)), "; ")
+			for _, want in
+				{
+					"comedy.premise",
+					"comedy.cast[1].flaw: is required",
+					"comedy.gags: needs at least 5",
+					"comedy.fails",
+				}
+			do
+				t.expect(string.find(found, want, 1, true), `{slug}: {want} -> {found}`)
+			end
+			local config =
+				Generate.files(template, (Spec.parse(text, template)), "spec.yaml")["Config.luau"]
+			t.expect(not string.find(config, "comedy", 1, true), `{slug} Config.luau ships comedy`)
+		end
+	end)
+
 	t.test("broken YAML is reported, not thrown", function()
 		local spec, errors = Spec.parse("zones: [", "simulator")
 		t.expect(spec == nil and string.find(errors[1], "invalid YAML", 1, true))

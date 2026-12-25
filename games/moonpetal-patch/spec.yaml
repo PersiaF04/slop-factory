@@ -5,6 +5,13 @@ name: Moonpetal Patch
 slug: moonpetal-patch
 uniqueMechanic: Grow moonpetal seeds on real time while weather events roll rare mutations
 # Short-form clip brief (#205); not shipped in the game.
+comedy:
+  premise: "Night-blooming crops that throw tantrums when the weather changes."
+  cast:
+    - { who: "Glowbean", flaw: "glows brighter when it is lying" }
+    - { who: "Dewmelon", flaw: "rolls off its plot whenever it gets bored" }
+  gags: ["the scarecrow is scared of everything", "storms mutate crops into ridiculous shapes", "Starroot hums while it grows", "the shop restocks with a drumroll", "sold crops wave from the cart"]
+  fails: ["harvest too early and the plant blows a raspberry", "tripping over the hose sends seeds everywhere"]
 promo:
   tone: cozy
   hooks:
