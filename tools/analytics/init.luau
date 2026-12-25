@@ -1,9 +1,11 @@
 -- lune run tools/analytics <out.json>: yesterday's metrics and a keep/watch/kill verdict per
--- published game. The key comes from ROBLOX_OPEN_CLOUD_KEY; without it the job skips.
+-- published game, plus dashboard-export.json beside it for tools/dashboard. The key comes
+-- from ROBLOX_OPEN_CLOUD_KEY; without it the job skips.
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
+local Export = require("./export")
 local Job = require("./job")
 local Verdict = require("./verdict")
 
@@ -36,6 +38,15 @@ local result = Job.run({
 })
 if result.report then
 	fs.writeFile(output, serde.encode("json", result.report, true))
+	local tags = process.spawn("git", {
+		"for-each-ref",
+		"--format=%(refname:short) %(creatordate:short)",
+		"refs/tags/v*",
+	})
+	local releases = Export.releases(if tags.ok then tags.stdout else "")
+	local dir = string.match(output, "^(.*)/[^/]*$") or "."
+	local export = Export.build(result.report, releases)
+	fs.writeFile(`{dir}/dashboard-export.json`, serde.encode("json", export, true))
 end
 local prefix = ({ skipped = "::notice::analytics skipped: ", failed = "::error::analytics: " })[result.status]
 print((prefix or "") .. result.message)

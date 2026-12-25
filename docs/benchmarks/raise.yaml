@@ -1,0 +1,16 @@
+# Mechanics players expect from a pet-raising game today (#295 part 4). `uses` names code in
+# templates/raise/src that proves the mechanic; `gap` names the #295 part that adds it.
+genre: raise
+mechanics:
+  - { id: care-actions, uses: [Rules.care] }
+  - { id: needs-decay, uses: [Rules.decay] }
+  - { id: growth-stages, uses: [Rules.stageUp, Rules.nextGrowth] }
+  - { id: branching-evolution, uses: [Rules.branch, Rules.evolve] }
+  - { id: auto-care, uses: [Rules.autoCare] }
+  - { id: prestige-lineage, uses: [Rules.release, Rules.legacy] }
+  - { id: daily-streak, uses: [DailyStreak.claim] }
+  - { id: offline-earnings, uses: [config.returns.overnight] }
+  - { id: weekend-event, uses: [Rules.event] }
+  - { id: co-play-bonus, uses: [FriendBonus] }
+  - { id: dress-up-accessories, gap: 11 }
+  - { id: show-off-to-friends, gap: 11 }
