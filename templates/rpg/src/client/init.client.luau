@@ -11,11 +11,16 @@ local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Rpg.Config)
 local Dungeon = require(ReplicatedStorage.Rpg.Dungeon)
 local Actions = require(Framework.device.Actions)
+local Accessibility = require(Framework.Accessibility)
+local Feedback = require(Framework.Feedback)
+local GoalRail = require(Framework.GoalRail)
 local Hooks = require(ReplicatedStorage.Rpg.Hooks)
 local Hud = require(ReplicatedStorage.Rpg.Hud)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
 local Odds = require(Framework.Odds)
+local RewardFx = require(Framework.RewardFx)
+local SessionHooks = require(Framework.SessionHooks)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
 local Style = require(Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -55,17 +60,54 @@ local function button(props: { [string]: any }, onTap: () -> ()): any
 end
 
 local status = label({ Size = UDim2.fromScale(0.5, 0.06), Position = UDim2.fromScale(0.25, 0.02) })
--- The next goal and the longer one (#295), under the status line; the server sends both.
-local goalLine =
-	label({ Size = UDim2.fromScale(0.5, 0.035), Position = UDim2.fromScale(0.25, 0.08) })
-remotes:WaitForChild("Goals").OnClientEvent:Connect(function(goals)
-	goalLine.Text = Hud.goals(Config, goals)
-	goalLine.Visible = goalLine.Text ~= ""
+-- Goal rail (#295 part 17) under the status line: the next goal, the longer one and the
+-- session goal (Hud.rail of the server's Rules.goals). Bars ease toward live progress,
+-- glow past 80% and flash on completion as the next goal slides in.
+local rail, slots, goals: any = GoalRail.new(), {}, {}
+local glow, flashUntil = Color3.fromHex(Config.theme.accent), {}
+for i = 1, GoalRail.MAX_SLOTS do
+	local frame = Instance.new("Frame")
+	frame.Size, frame.Position =
+		UDim2.fromScale(0.4, 0.04), UDim2.fromScale(0.3, 0.08 + (i - 1) * 0.045)
+	frame.BackgroundTransparency, frame.Parent = 0.5, gui
+	local fill = Instance.new("Frame")
+	fill.Size, fill.BorderSizePixel, fill.BackgroundTransparency = UDim2.fromScale(0, 1), 0, 0.4
+	fill.BackgroundColor3, fill.Parent = Color3.fromHex(Config.theme.primary), frame
+	local text = -- over the fill
+		label({
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ZIndex = 2,
+			Parent = frame,
+		})
+	slots[i] = { frame = frame, fill = fill, text = text, idle = frame.BackgroundColor3 }
+end
+remotes:WaitForChild("Goals").OnClientEvent:Connect(function(sent)
+	goals = sent
+end)
+task.spawn(function()
+	while true do
+		local shown = GoalRail.step(rail, Hud.rail(Config, goals), 0.1)
+		for i, slot in slots do
+			local goal = goals.next and shown[i] -- hidden until a class is picked
+			slot.frame.Visible = goal ~= nil
+			if goal then
+				flashUntil[i] = if goal.effect == "celebrate"
+					then os.clock() + 0.6
+					else flashUntil[i]
+				local lit = goal.effect == "pulse" or os.clock() < (flashUntil[i] or 0)
+				slot.text.Text = `{goal.horizon}: {goal.text}`
+				slot.fill.Size = UDim2.fromScale(goal.fill, 1)
+				slot.frame.BackgroundColor3 = if lit then glow else slot.idle
+			end
+		end
+		task.wait(0.1)
+	end
 end)
 
 -- Class picker: one big button per class until the server has a class saved.
 local picker = Instance.new("Frame")
-picker.Size, picker.Position = UDim2.fromScale(0.6, 0.5), UDim2.fromScale(0.2, 0.2)
+picker.Size, picker.Position = UDim2.fromScale(0.6, 0.5), UDim2.fromScale(0.2, 0.3)
 picker.BackgroundTransparency, picker.Parent = 0.3, gui
 label({ Text = Hud.TEXT.pick, Size = UDim2.fromScale(1, 0.2), Parent = picker })
 for index, class in Config.classes do
@@ -80,13 +122,15 @@ for index, class in Config.classes do
 end
 
 -- The class ability: a big on-screen button and the Actions binding.
-local abilityButton = button({
+local abilityButton: any
+abilityButton = button({
 	Size = UDim2.fromScale(0.16, 0.14),
 	Position = UDim2.fromScale(0.8, 0.7),
 	BackgroundColor3 = Color3.fromHex(Config.theme.primary),
 }, function()
 	local ability = Hud.ability(Config, player:GetAttribute("Class") or "")
 	if ability then
+		Feedback.play(gui, "UseAbility", "tap", { target = abilityButton })
 		remotes.UseAbility:FireServer(ability.id)
 	end
 end)
@@ -103,6 +147,7 @@ local function bindAbility(class: string)
 		gamepad = { Enum.KeyCode.ButtonX },
 	}, function(state)
 		if state == Enum.UserInputState.Begin then
+			Feedback.play(gui, "UseAbility", "tap", { target = abilityButton })
 			remotes.UseAbility:FireServer(ability.id)
 		end
 	end)
@@ -161,6 +206,39 @@ player:GetAttributeChangedSignal("Class"):Connect(function()
 end)
 for _, attribute in { "Level", "Xp", "Points", "Mana", "Rested", table.unpack(Rules.STATS) } do
 	player:GetAttributeChangedSignal(attribute):Connect(render)
+end
+
+-- Game feel (#295): every XP gain pops its number, a level-up is a wow. The first readout
+-- after joining is the baseline, not a gain.
+local seen: { level: number, xp: number }? = nil
+local session = { xp = 0, levels = 0, drops = 0 } -- this session's gains, for the summary
+local function xpFeedback()
+	local level, xp = player:GetAttribute("Level"), player:GetAttribute("Xp")
+	if type(level) ~= "number" or type(xp) ~= "number" then
+		return
+	end
+	local gain = if seen then Hud.xpGain(Config, seen.level, seen.xp, level, xp) else 0
+	if seen and level > seen.level then
+		Feedback.play(gui, "LevelUp", "wow", { target = status, amount = gain })
+	elseif gain > 0 then
+		Feedback.play(gui, "Xp", "reward", { amount = gain })
+	end
+	if seen then
+		session.xp, session.levels = session.xp + gain, session.levels + level - seen.level
+	end
+	seen = { level = level, xp = xp }
+end
+local pending = false
+for _, attribute in { "Xp", "Level" } do -- one check per sync, after both are set
+	player:GetAttributeChangedSignal(attribute):Connect(function()
+		if not pending then
+			pending = true
+			task.defer(function()
+				pending = false
+				xpFeedback()
+			end)
+		end
+	end)
 end
 
 -- Panels: quest board (opened by the server at the board), party and bag.
@@ -254,8 +332,22 @@ end
 
 local bagPanel = panel(UDim2.fromScale(0.32, 0.2))
 local inventory = {}
+local bagSeen = false
+local motion = Accessibility.defaults() -- the motion settings Feedback uses too
 remotes.Bag.OnClientEvent:Connect(function(items)
-	inventory = items
+	local gear, kind = Hud.drop(Config, inventory, items)
+	if gear and bagSeen then -- a drop: the rarest tier is a wow
+		Feedback.play(gui, "Drop", kind)
+		session.drops += 1
+		-- Reveal card (#295 part 18): rarity-coloured, held longer the rarer the drop.
+		local rarities = Config.gear.rarities
+		local hold = Accessibility.tween(motion, RewardFx.revealSeconds(rarities, gear.rarity))
+		task.delay(hold, function()
+			local text = string.format(Hud.TEXT.reveal, gear.rarity, gear.name)
+			RewardFx.pop(gui, motion, text, RewardFx.rarityColour(rarities, gear.rarity))
+		end)
+	end
+	inventory, bagSeen = items, true
 end)
 local function openBag()
 	local rows = {}
@@ -275,6 +367,23 @@ local function openBag()
 	fill(bagPanel, rows)
 end
 
+-- Session summary (#295 part 20): what this session earned and the gap to the longer goal,
+-- one tap away whenever the player pauses.
+local sessionPanel = panel(UDim2.fromScale(0.32, 0.2))
+local function openSession()
+	local text, rows = Hud.TEXT.gains, {}
+	local gains =
+		{ [text.xp] = session.xp, [text.levels] = session.levels, [text.drops] = session.drops }
+	for _, line in SessionHooks.summary(gains, Hud.milestone(goals)) do
+		table.insert(rows, { text = line })
+	end
+	fill(sessionPanel, rows)
+end
+button({
+	Text = Hud.TEXT.session,
+	Size = UDim2.fromScale(0.12, 0.06),
+	Position = UDim2.fromScale(0.02, 0.79),
+}, openSession)
 for index, entry in { { Hud.TEXT.party, openParty }, { Hud.TEXT.bag, openBag } } do
 	button({
 		Text = entry[1],
@@ -316,6 +425,43 @@ remotes:WaitForChild("DailyResult").OnClientEvent:Connect(function(paid: number,
 		daily.Text = Hooks.TEXT.daily
 	end)
 end)
+-- Session hooks (#295 part 20) on join: rested XP banked while away and the streak
+-- calendar, today's claim and tomorrow's reward marked; Claim or Close dismisses it.
+local CELL = { today = Config.theme.accent, next = Config.theme.primary }
+local join = Instance.new("Frame")
+join.Size, join.Position = UDim2.fromScale(0.6, 0.34), UDim2.fromScale(0.2, 0.3)
+join.BackgroundTransparency, join.Visible, join.Parent = 0.2, false, gui
+local joinTitle = label({ Size = UDim2.fromScale(1, 0.25), Parent = join })
+local cells = {}
+for i = 1, 7 do
+	cells[i] = label({
+		Size = UDim2.fromScale(0.13, 0.35),
+		Position = UDim2.fromScale(0.01 + (i - 1) * 0.14, 0.3),
+		Parent = join,
+	})
+end
+for index, entry in { { Hud.TEXT.claim, true }, { Hud.TEXT.close, false } } do
+	button({
+		Text = entry[1],
+		Size = UDim2.fromScale(0.3, 0.25),
+		Position = UDim2.fromScale(0.15 + (index - 1) * 0.4, 0.72),
+		Parent = join,
+	}, function()
+		join.Visible = false
+		if entry[2] then
+			remotes.ClaimDaily:FireServer()
+		end
+	end)
+end
+remotes:WaitForChild("Welcome").OnClientEvent:Connect(function(banked: number, calendar)
+	joinTitle.Text = Hud.welcome(banked)
+	for i, cell in cells do
+		local day = calendar[i]
+		cell.Text = if day then Hud.cell(day) else ""
+		cell.BackgroundColor3 = Color3.fromHex(day and CELL[day.state] or "#3a3a46") -- locked: dim
+	end
+	join.Visible = true
+end)
 local banner = label({ Size = UDim2.fromScale(0.4, 0.05), Position = UDim2.fromScale(0.3, 0.84) })
 task.spawn(function()
 	while true do
@@ -324,7 +470,21 @@ task.spawn(function()
 	end
 end)
 
+-- Other players' Rare-or-better drops, toasted for a few seconds (social proof).
+local toast = label({ Size = UDim2.fromScale(0.4, 0.05), Position = UDim2.fromScale(0.3, 0.78) })
+toast.Visible = false
+remotes:WaitForChild("RewardToast").OnClientEvent:Connect(function(pull)
+	if pull.player ~= player.DisplayName then
+		toast.Text = RewardFx.toastText(pull.player, pull.item, pull.rarity)
+		toast.TextColor3 = Color3.fromHex(RewardFx.rarityColour(Config.gear.rarities, pull.rarity))
+		toast.Visible = true
+		task.delay(3, function()
+			toast.Visible = false
+		end)
+	end
+end)
+
 bindAbility(player:GetAttribute("Class") or "")
 render()
-OnboardingHint.mount(gui, player, 0.12) -- first-minute hints, above the class picker
+OnboardingHint.mount(gui, player, 0.22) -- first-minute hints, under the goal rail
 gui.Parent = player:WaitForChild("PlayerGui")

@@ -34,4 +34,28 @@ return function(t)
 		t.expect(Hooks.eventText(7200 + 59) == "Emberfall! Kills pay x1.5 XP for 9:01")
 		t.expect(Hooks.eventText(7200 + 1800) == "Next Emberfall in 30 min")
 	end)
+
+	t.test("the join panel: rested XP banked and the calendar with today's claim", function()
+		local Hud = require("../templates/rpg/src/shared/Hud")
+		local SessionHooks = require("../packages/framework/src/SessionHooks")
+		t.expect(Hud.welcome(30) == "Welcome back! +30 rested XP: kills pay double")
+		t.expect(Hud.welcome(0) == "Daily XP streak")
+		local data = Rules.defaults()
+		local cells = SessionHooks.calendar(Hooks.DAILY, data, 1000 * DAY)
+		t.expect(#cells == 7 and cells[1].state == "today" and cells[2].state == "next")
+		t.expect(Hud.cell(cells[1]) == "Day 1\n25%" and Hud.cell(cells[7]) == "Day 7\n100%")
+	end)
+
+	t.test("the session summary: gains and the levels to the longer goal", function()
+		local Hud = require("../templates/rpg/src/shared/Hud")
+		local SessionHooks = require("../packages/framework/src/SessionHooks")
+		local data = Rules.defaults()
+		data.class = "warden"
+		local goals = Rules.goals(Config, data)
+		local lines = SessionHooks.summary({ XP = 120 }, Hud.milestone(goals))
+		t.expect(lines[1] == "+120 XP" and lines[2] == "2 to Hollow Keep (Lv 3)")
+		data.level = 3
+		t.expect(Hud.milestone(Rules.goals(Config, data)).name == "Lv 30")
+		t.expect(Hud.milestone({}) == nil)
+	end)
 end

@@ -123,6 +123,16 @@ function Rules.indexProgress(config: any, data: any): (number, number)
 	return found, total
 end
 
+-- A 1%-or-rarer mutation is announced to the whole server (show-off, social proof).
+function Rules.announces(config: any, mutation: string?): boolean
+	for _, entry in config.mutations do
+		if entry.id == mutation then
+			return entry.chance <= 0.01
+		end
+	end
+	return false
+end
+
 -- A crop's sell price, with the set bonus once `data` completed its seed's set; one whose
 -- seed left the spec is worth nothing.
 function Rules.value(config: any, crop: any, data: any?): number
@@ -300,6 +310,23 @@ end
 -- A plant's height in studs at `progress`: a sprout at 0.5 rising to 4 when ripe.
 function Rules.plantHeight(progress: number): number
 	return 0.5 + 3.5 * math.clamp(progress, 0, 1)
+end
+
+-- The next garden to visit after `current` among `hosts` (user ids in the server), skipping
+-- `me` and wrapping around; nil when nobody else is here.
+function Rules.nextHost(hosts: { number }, me: number, current: number?): number?
+	local sorted = table.clone(hosts)
+	table.sort(sorted)
+	local first = nil
+	for _, id in sorted do
+		if id ~= me then
+			first = first or id
+			if current and id > current then
+				return id
+			end
+		end
+	end
+	return first
 end
 
 -- A bed's HUD text: empty, growing with its percentage, or ready to harvest.

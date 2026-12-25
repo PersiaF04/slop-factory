@@ -6,6 +6,7 @@ local LiveEvents = require("../packages/framework/src/LiveEvents")
 local Multipliers = require("../packages/framework/src/Multipliers")
 local Rebirth = require("../packages/framework/src/Rebirth")
 local Rules = require("../templates/tycoon/src/shared/Rules")
+local Visits = require("../packages/framework/src/Visits")
 
 return function(t)
 	t.test("sample config passes the catalogue and starts with a free dropper", function()
@@ -85,9 +86,9 @@ return function(t)
 		local data = Rules.defaults(Config)
 		t.expect(Rules.multiplier(Config, data, 0) == 1)
 		data.rebirths = 2
-		local stack =
-			Multipliers.total({ rebirth = { Rebirth.bonus(Config.rebirth, 2) }, pass = { 1 } })
-		t.expect(Rules.multiplier(Config, data, bonus) == 4 and stack == 4, "x2 rebirth, x2 pass")
+		local stack = Multipliers.total({ rebirth = { 1.1 ^ 2 - 1 }, pass = { 1 } })
+		t.expect(Rules.multiplier(Config, data, bonus) == stack, "x1.1 x1.1 rebirths, x2 pass")
+		t.expect(math.abs(stack - 2.42) < 1e-9)
 	end)
 
 	t.test("rebirth charges the formula and tears the base down", function()
@@ -99,7 +100,7 @@ return function(t)
 		t.expect(Rebirth.perform(Config.rebirth, economy, "p", data) and data.currencies.Cash == 0)
 		Rules.teardown(data)
 		t.expect(data.rebirths == 1 and next(data.built) == nil and data.pending == 0)
-		t.expect(Rebirth.cost(Config.rebirth, data.rebirths) == 13500)
+		t.expect(Rebirth.cost(Config.rebirth, data.rebirths) == 9990)
 	end)
 
 	t.test("plots and button slots never overlap", function()
@@ -173,7 +174,7 @@ return function(t)
 		data.built = { dropper1 = true, conveyor = true }
 		local goal, long = Rules.goals(Config, data, 9000, 10, 3)
 		t.expect(goal == "Build Moss Press: 100 (30s)", goal)
-		t.expect(long == "Rebirth 1: 9.0K (50m) for +50% Cash", long)
+		t.expect(long == "Rebirth 1: 9.0K (50m) for +10% Cash", long)
 		for _, button in Config.buttons do
 			data.built[button.id] = true
 		end
@@ -200,6 +201,12 @@ return function(t)
 			t.expect(Rules.eventBoost(Config, LiveEvents, now) == boost, `day {offset}`)
 		end
 		t.expect(select(2, Rules.returns(Config, data, 1)) == "Weekend: x2 Cash")
+		local boost, endsAt = Rules.eventBoost(Config, LiveEvents, saturday + 3600)
+		t.expect(boost == 1 and endsAt == saturday + 2 * day, "ends Monday 00:00 UTC")
+		t.expect(
+			select(2, Rules.returns(Config, data, 1, "1d 4h")) == "Weekend: x2 Cash, ends in 1d 4h"
+		)
+		t.expect(select(2, Rules.eventBoost(Config, LiveEvents, saturday - 3600)) == nil)
 		t.expect(Rules.multiplier(Config, data, 1, 1) == 4, "x2 pass, x2 weekend")
 	end)
 
@@ -223,8 +230,52 @@ return function(t)
 		t.expect(Rules.boardRows({}, 3, 0)[1] == "You 0", "empty board")
 	end)
 
+	t.test("game feel: an unaffordable pad jams at most once every few seconds", function()
+		t.expect(Rules.jams(nil, 10) and not Rules.jams(10, 12) and Rules.jams(10, 13))
+	end)
+
+	t.test("while you were away: idle cash in the collector, after a real break", function()
+		t.expect(
+			Rules.away(Config, 1250, 3600) == "While you were away: +1.2K Cash in your collector"
+		)
+		t.expect(Rules.away(Config, 5, 30) == nil and Rules.away(Config, 0, 3600) == nil)
+	end)
+
 	t.test("HUD numbers abbreviate for small screens", function()
 		t.expect(Rules.abbreviate(999) == "999" and Rules.abbreviate(1250) == "1.2K")
 		t.expect(Rules.abbreviate(3_460_000) == "3.4M" and Rules.abbreviate(7.8e12) == "7.8T")
+	end)
+
+	t.test("only the plot's owner can use its pads, so a visitor just looks", function()
+		local owner, visitor = {}, {}
+		t.expect(Rules.ownerTouch(owner, owner) and not Rules.ownerTouch(visitor, owner))
+		t.expect(not Rules.ownerTouch(nil, nil), "no character yet: nothing happens")
+	end)
+
+	t.test("visits follow the host's setting, then the spec, then friends", function()
+		local saves = { host = {} }
+		local visits = Visits.new({
+			settingOf = function(host)
+				return Rules.visitSetting(Config, saves[host]) :: any
+			end,
+			isFriends = function(a, b)
+				return a == "friend" and b == "host"
+			end,
+			spawnOf = function()
+				return "plot"
+			end,
+		})
+		t.expect(Rules.visitSetting(Config, saves.host) == "friends", "default")
+		t.expect(Rules.visitSetting({ social = { visits = "everyone" } }, {}) == "everyone", "spec")
+		t.expect(
+			visits.request("friend", "host") == "plot" and not visits.request("stranger", "host")
+		)
+		saves.host.visits = "everyone"
+		t.expect(visits.request("stranger", "host") == "plot")
+		saves.host.visits = "nobody"
+		t.expect(not visits.request("friend", "host"))
+		for _, setting in Visits.SETTINGS do
+			t.expect(type(Rules.VISIT.setting[setting]) == "string", setting)
+		end
 	end)
 end

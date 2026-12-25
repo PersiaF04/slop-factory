@@ -8,6 +8,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Grow.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
@@ -22,13 +23,18 @@ local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
+local Visits = require(Framework.Visits)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
 	schema = SaveSchema.new({
 		version = Config.saveVersion,
-		defaults = Rules.defaults(Config),
+		defaults = (function()
+			local defaults = Rules.defaults(Config)
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
 		migrations = Rules.migrations,
 	}),
 })
@@ -82,6 +88,13 @@ end
 
 local remotes = Instance.new("Folder")
 remotes.Name, remotes.Parent = "GrowRemotes", ReplicatedStorage
+
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
+Accessibility.serve(saves, function(name)
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, remotes
+	return event
+end)
 -- Server -> client: the player's own garden, shop and the current weather.
 local sync = Instance.new("RemoteEvent")
 sync.Name, sync.Parent = "GardenSync", remotes
@@ -137,25 +150,48 @@ remote("BuySeed", { Validate.oneOf(seedIds) }, function(player, data, id)
 		onboarding.did(player, "BuySeed")
 	end
 end)
+-- Game feel (#295): one event per confirmed action tells the owner's client what to play; a
+-- harvest tapped too early is the comedy block's funny fail, at most every 3 seconds.
+local feel = Instance.new("RemoteEvent")
+feel.Name, feel.Parent = "GrowFeel", remotes
+local lastFail: { [Player]: number } = {}
+
 remote("Plant", { bedCheck, Validate.oneOf(seedIds) }, function(player, data, bed, id)
 	local bonus, growth = perks(player)
 	local timer = growth / (1 + social.bonus(player)) -- friends nearby grow crops faster
 	if Rules.plant(Config, data, bed, id, os.time(), timer, bonus) then
+		feel:FireClient(player, "Plant", 0)
 		onboarding.did(player, "Plant")
 	end
 end)
 remote("Harvest", { bedCheck }, function(player, data, bed)
 	local weather = Rules.weather(Config, os.time())
-	if Rules.harvest(Config, data, bed, os.time(), roll, weather and weather.boost) then
+	local crop = Rules.harvest(Config, data, bed, os.time(), roll, weather and weather.boost)
+	if crop then
+		local worth = Rules.value(Config, crop, data)
+		feel:FireClient(player, if crop.mutation then "Wow" else "Harvest", worth, crop.mutation)
+		if Rules.announces(Config, crop.mutation) then
+			local seed = Rules.seed(Config, crop.seed).name
+			for _, other in Players:GetPlayers() do
+				if other ~= player then
+					feel:FireClient(other, "Rare", 0, player.DisplayName, crop.mutation, seed)
+				end
+			end
+		end
 		moments.mark("harvest")
 		onboarding.did(player, "Harvest")
+	elseif data.beds[tostring(bed)] and os.clock() - (lastFail[player] or -math.huge) >= 3 then
+		lastFail[player] = os.clock()
+		feel:FireClient(player, "Fail", 0)
 	end
 end)
 remote("ClaimDaily", {}, function(player, data)
 	DailyStreak.claim(daily, economy, player, data, os.time())
 end)
 remote("Expand", {}, function(player, data)
-	Rules.expand(Config, economy, player, data)
+	if Rules.expand(Config, economy, player, data) then
+		moments.mark("milestone", tostring(data.extraSlots), player) -- the garden grew
+	end
 end)
 
 -- One plot per player in a row; standing on the plot's sell stand sells every crop.
@@ -215,11 +251,11 @@ local function buildPlot(player: Player, index: number)
 	stand.Parent = floor
 	stand.Touched:Connect(function(hit)
 		local data = saves.get(player)
-		if
-			data
-			and hit.Parent == player.Character
-			and Rules.sell(Config, economy, player, data) > 0
-		then
+		local earned = if data and hit.Parent == player.Character
+			then Rules.sell(Config, economy, player, data)
+			else 0
+		if data and earned > 0 then
+			feel:FireClient(player, "Sell", earned)
 			analytics.onboarding(player, "FirstCollect")
 			onboarding.rewarded(player)
 			onboarding.did(player, "Sell")
@@ -236,6 +272,33 @@ local function buildPlot(player: Player, index: number)
 		spawnOnPlot(player.Character)
 	end
 end
+
+-- Garden visits: hop to another plot to watch it grow (spec social.visits says who may; the
+-- framework default is friends). Visitors only look: every intent acts on the sender's save.
+local function plotSpawn(host: Player): CFrame?
+	local floor = plotOf[host]
+	return floor and floor.CFrame + Vector3.new(0, 5, 0)
+end
+local visits = Visits.new({
+	settingOf = function()
+		return ((Config :: any).social or {}).visits
+	end,
+	isFriends = function(a, b)
+		local ok, friends = pcall(a.IsFriendsWith, a, b.UserId)
+		return ok and friends == true
+	end,
+	spawnOf = plotSpawn,
+})
+remote("Visit", { Validate.integer(1, 2 ^ 53) }, function(player, _, hostId)
+	local host = Players:GetPlayerByUserId(hostId)
+	local at = if host == player
+		then plotSpawn(player)
+		elseif host then visits.request(player, host)
+		else nil
+	if at and player.Character then
+		player.Character:PivotTo(at)
+	end
+end)
 
 -- Every few seconds: restock due shops and refresh each garden (growth and weather).
 task.spawn(function()
@@ -288,6 +351,7 @@ Players.PlayerRemoving:Connect(function(player)
 	onboarding.left(player)
 	Rules.release(plots, player)
 	soilOf[player] = nil
+	lastFail[player] = nil
 	if plotOf[player] then
 		plotOf[player]:Destroy()
 		plotOf[player] = nil

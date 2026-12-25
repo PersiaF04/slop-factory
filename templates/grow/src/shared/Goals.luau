@@ -23,6 +23,10 @@ Goals.TEXT = {
 	index = "Crop index %d/%d: finish a set for +%d%% sell",
 	unknown = "???",
 	indexButton = "Index %d/%d (%d%%)",
+	visit = "Visit %s",
+	alone = "No gardens to visit yet",
+	home = "Home",
+	rare = "%s harvested a %s %s!",
 	setDone = "%s set +%d%%: %s",
 	setOpen = "%s %d/%d: %s",
 }

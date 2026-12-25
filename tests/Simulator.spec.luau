@@ -201,23 +201,27 @@ return function(t)
 		t.expect(Rules.nearest(v(0, 0, 0), { others[1] }, 30) == nil, "nobody in range")
 	end)
 
-	t.test("goal rail always has a next egg, zone and rebirth, then the index", function()
+	t.test("goal rail always has a next upgrade, egg, zone and rebirth, then the index", function()
 		local seen = { balance = 250, rebirths = 0, unlocked = {}, pets = {}, hatched = 0 }
 		local queue = Rules.goals(Config, seen)
-		t.expect(queue[1].id == "egg:0" and queue[1].progress == 0.5, queue[1].id)
-		t.expect(queue[2].text == "Unlock Windy Cliffs" and queue[2].progress == 250 / 5000)
-		t.expect(queue[3].text == "Rebirth at 100.0K Breeze: x1.5 for good", queue[3].text)
-		t.expect(queue[4].text == "Find every pet: 0/4" and #queue == 4)
+		t.expect(queue[1].id == "upgrade:0" and queue[1].progress == 1, "first upgrade affordable")
+		t.expect(queue[1].text == "Buy Bigger Kite Lv 1", queue[1].text)
+		t.expect(queue[2].id == "egg:0" and queue[2].progress == 0.5, queue[2].id)
+		t.expect(queue[3].text == "Unlock Windy Cliffs" and queue[3].progress == 250 / 5000)
+		t.expect(queue[4].text == "Rebirth at 100.0K Breeze: x1.5 for good", queue[4].text)
+		t.expect(queue[5].text == "Find every pet: 0/4" and #queue == 5)
 		seen.unlocked = { cliffs = true }
 		seen.pets, seen.hatched, seen.rebirths, seen.balance = { puff_sprite = true }, 1, 2, 0
+		seen.upgrade = 3
 		queue = Rules.goals(Config, seen)
-		t.expect(queue[1].id == "egg:1", "each egg is a fresh goal, so each one celebrates")
-		t.expect(queue[2].text == "Unlock Storm Peak" and queue[3].id == "rebirth:2")
-		t.expect(string.find(queue[3].text, "x2.5", 1, true) and queue[4].progress == 0.25)
+		t.expect(queue[1].id == "upgrade:3" and queue[1].text == "Buy Bigger Kite Lv 4")
+		t.expect(queue[2].id == "egg:1", "each egg is a fresh goal, so each one celebrates")
+		t.expect(queue[3].text == "Unlock Storm Peak" and queue[4].id == "rebirth:2")
+		t.expect(string.find(queue[4].text, "x2.5", 1, true) and queue[5].progress == 0.25)
 		seen.full, seen.unlocked.peak = true, true
 		seen.pets = { puff_sprite = true, leaf_glider = true, gale_moth = true, thunder_ray = true }
 		queue = Rules.goals(Config, seen)
-		t.expect(#queue == 1 and queue[1].id == "rebirth:2", "a rebirth goal is never missing")
+		t.expect(#queue == 2 and queue[2].id == "rebirth:2", "upgrade and rebirth never run out")
 	end)
 
 	t.test("return hooks: egg-sized streak rewards and capped offline earnings", function()
@@ -258,5 +262,23 @@ return function(t)
 		feel = Rules.hatchFeel(Config, { i1 = before.i1, i2 = after.i2 }, after)
 		t.expect(#feel == 1 and feel[1].kind == "reward" and feel[1].name == "Gale Moth")
 		t.expect(#Rules.hatchFeel(Config, after, after) == 0, "no new pets: no feedback")
+	end)
+
+	t.test("training upgrades cost more each level, stack and spend once", function()
+		t.expect(Rules.upgradeCost(Config, 0) == 25 and Rules.upgradeCost(Config, 2) == 36)
+		local economy = Economy.new(Config.currencies)
+		local data = Rules.defaults(Config)
+		data.currencies.Breeze = 50
+		t.expect(Rules.buyUpgrade(Config, economy, "p", data) and data.upgrade == 1)
+		t.expect(data.currencies.Breeze == 25 and not Rules.buyUpgrade(Config, economy, "p", data))
+		t.expect(data.upgrade == 1 and data.currencies.Breeze == 25, "can't afford: nothing spent")
+		data.upgrade = 5
+		local total = Multipliers.total(Rules.stack(Config, data, {}, 0))
+		t.expect(math.abs(total - 2) < 1e-9, `5 upgrades at +0.2 = x2, got {total}`)
+	end)
+
+	t.test("every fifth upgrade level is a milestone wow", function()
+		t.expect(not Rules.isMilestone(0) and not Rules.isMilestone(4))
+		t.expect(Rules.isMilestone(5) and Rules.isMilestone(10) and not Rules.isMilestone(11))
 	end)
 end

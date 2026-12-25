@@ -7,7 +7,9 @@ local describe, expect, it = JestGlobals.describe, JestGlobals.expect, JestGloba
 local Bots = ReplicatedStorage.Playtest
 local Harness = require(Bots.Harness)
 local FRAMEWORK = {}
-for _, name in { "Collectibles", "Economy", "Inventory", "Multipliers", "Odds", "Playtest" } do
+for _, name in
+	{ "Collectibles", "Economy", "Inventory", "Multipliers", "Odds", "Playtest", "Rebirth" }
+do
 	FRAMEWORK[name] = require(ReplicatedStorage.Framework[name])
 end
 
@@ -19,6 +21,8 @@ describe("Playtest", function()
 				local ok, report = Harness.play(bot.Name, FRAMEWORK, {
 					Config = require(shared.Config),
 					Rules = require(shared.Rules),
+					Meta = shared:FindFirstChild("Meta") and require(shared.Meta),
+					Sim = shared:FindFirstChild("Sim") and require(shared.Sim),
 					Bot = require(bot),
 				})
 				expect(if ok then "ok" else report).toBe("ok")

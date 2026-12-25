@@ -10,6 +10,7 @@ local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Rpg.Config)
 local Analytics = require(Framework.Analytics)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Combat = require(ReplicatedStorage.Rpg.Combat)
@@ -27,9 +28,11 @@ local Quests = require(ReplicatedStorage.Rpg.Quests)
 local RandomPolicy = require(Framework.RandomPolicy)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
+local RewardFx = require(Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
+local SessionHooks = require(Framework.SessionHooks)
 local Validate = require(Framework.Validate)
 
 local saves = Saves.new({
@@ -49,6 +52,13 @@ local inventory = Inventory.new({
 })
 local rng = Random.new()
 local analytics = Analytics.new()
+
+-- XP through the levelling rules; every level the server grants is a promo milestone.
+local function addXp(player: Player, data: any, amount: number)
+	if Rules.addXp(Config, data, amount) > 0 then
+		moments.mark("milestone", `level {data.level}`, player)
+	end
+end
 local sync: (Player, any) -> ()
 -- First minute: pick a class, defeat an enemy, then take a quest. The guarantee is half a
 -- level of XP.
@@ -63,7 +73,7 @@ local onboarding = Onboarding.new({
 	grant = function(player)
 		local data = saves.get(player)
 		if data then
-			Rules.addXp(Config, data, math.floor(Rules.xpToNext(Config, data.level) / 2))
+			addXp(player, data, math.floor(Rules.xpToNext(Config, data.level) / 2))
 			sync(player, data)
 		end
 	end,
@@ -114,6 +124,19 @@ local bagSent = event("Bag") -- (inventory) to the player after every change
 local openBoard = event("OpenBoard") -- (quests) to the player at the board
 local invited = event("Invited") -- (host's display name) to an invited player
 local goalsSent = event("Goals") -- (Rules.goals) to the player after every change
+local welcome = event("Welcome") -- (rested XP banked, streak calendar) to a joining player
+local toasts = event("RewardToast") -- ({ player, item, rarity }) to everyone on a rare drop
+
+-- Adds a drop to the owner's bag; a Rare or better one is toasted server-wide (social proof).
+local function loot(owner: Player, data: any, item: any)
+	if bag(owner):add(data, item.id) then -- a full bag drops it
+		RewardFx.toast(toasts, Config.gear.rarities, {
+			player = owner.DisplayName,
+			item = item.name,
+			rarity = item.rarity,
+		})
+	end
+end
 
 -- Level, XP, points and class as attributes for the HUD; stats onto the humanoid.
 function sync(player: Player, data: any)
@@ -188,7 +211,7 @@ local function openChest(run: any)
 			return Odds.roll(pool, 1, random)
 		end, guaranteed or nil)
 	do
-		bag(owner):add(data, item.id)
+		loot(owner, data, item)
 	end
 	sync(owner, data)
 end
@@ -213,7 +236,7 @@ local function kill(player: Player, data: any, body: BasePart)
 	for _, member in sharers do
 		local memberData = saves.get(member)
 		local earned = Hooks.killXp(xp * perks(member).xp, os.time()) -- Emberfall boost
-		Rules.addXp(Config, memberData, earned + Rules.restedBonus(memberData, earned))
+		addXp(member, memberData, earned + Rules.restedBonus(memberData, earned))
 		Quests.progress(Config, memberData, "kill", entry.enemy.id)
 		sync(member, memberData)
 	end
@@ -221,10 +244,11 @@ local function kill(player: Player, data: any, body: BasePart)
 		return Odds.roll(gearPool, 1, random)
 	end)
 	if item then
-		bag(player):add(data, item.id) -- a full bag drops it
+		loot(player, data, item)
 	end
 	sync(player, data)
 	if entry.run then
+		moments.mark("boss-kill", entry.enemy.id, player) -- the dungeon boss fell
 		openChest(entry.run)
 	else
 		task.delay(8, spawnEnemy, entry.zone, entry.enemy.id, entry.position)
@@ -339,7 +363,7 @@ remote("AcceptQuest", { Validate.string(32) }, function(player, data, id)
 end)
 remote("TurnIn", { Validate.string(32) }, function(player, data, id)
 	if near(player, board, 16) then
-		Rules.addXp(Config, data, Quests.turnIn(Config, data, id) * perks(player).xp)
+		addXp(player, data, Quests.turnIn(Config, data, id) * perks(player).xp)
 		sync(player, data)
 		openBoard:FireClient(player, data.quests)
 	end
@@ -440,7 +464,10 @@ local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if data and player.Parent then
 		analytics.joined(player)
-		Rules.rest(Config, data, os.time()) -- offline time becomes rested XP
+		local banked = Rules.rest(Config, data, os.time()) -- offline time becomes rested XP
+		if data.class ~= "" then -- returning characters; a new one picks a class first
+			welcome:FireClient(player, banked, SessionHooks.calendar(Hooks.DAILY, data, os.time()))
+		end
 		onboarding.start(player, data.class ~= "" or data.level > 1)
 		live[player] = if data.class ~= "" then Combat.state(Config, data) else nil
 		player.CharacterAdded:Connect(function(character)

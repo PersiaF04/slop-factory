@@ -1,0 +1,145 @@
+--!strict
+-- Client panel for the daily streak and live events (#334): a row per streak day, a claim
+-- button and the running event with its end time, all drawn from the server's StreakSync
+-- view (LiveOps.view). Texts come from STRINGS, so a game can swap or translate them. Taps
+-- send the ClaimStreak intent, and the panel opens by itself on join when a claim is ready.
+-- Every Roblox global goes through StreakPanel.ui so a Lune spec can mount it on fake
+-- Instances. Device rules: the button and claim carry MinSize = Vector2.new(44, 44) via ui.vec;
+-- the open action binds Enum.KeyCode.ButtonL1 through device/Actions.
+
+local Actions = require("./device/Actions")
+
+local StreakPanel = {}
+
+StreakPanel.STRINGS = {
+	open = "Daily",
+	title = "Daily streak",
+	day = "Day",
+	claim = "Claim",
+	claimed = "Come back tomorrow",
+	endsIn = "ends in",
+}
+export type Strings = typeof(StreakPanel.STRINGS)
+
+export type Host = { gui: any, cas: Actions.Service?, minText: number? }
+
+-- Every Roblox global the panel needs, swappable in specs.
+StreakPanel.ui = {
+	scale = function(x: number, y: number)
+		return (UDim2 :: any).fromScale(x, y)
+	end,
+	vec = function(x: number, y: number)
+		return (Vector2 :: any).new(x, y)
+	end,
+	key = function(name: string)
+		return (Enum :: any).KeyCode[name]
+	end,
+	began = function()
+		return (Enum :: any).UserInputState.Begin
+	end,
+	make = function(className: string, props: { [string]: any }, parent: any): any
+		local node = (Instance :: any).new(className)
+		for key, value in props do
+			node[key] = value
+		end
+		node.Parent = parent
+		return node
+	end,
+}
+
+-- "2h 5m", "4m" or "30s" until an event ends.
+function StreakPanel.duration(seconds: number): string
+	local s = math.max(0, math.floor(seconds))
+	if s >= 3600 then
+		return `{s // 3600}h {s % 3600 // 60}m`
+	end
+	return if s >= 60 then `{s // 60}m` else `{s}s`
+end
+
+-- The panel's texts for a StreakSync view: one per streak day, the claim button, the event.
+function StreakPanel.lines(
+	view: any,
+	strings: Strings
+): { days: { string }, claim: string, event: string }
+	local days = {}
+	for k, reward in view.rewards do
+		local mark = if view.day > 0 and k == (view.day - 1) % #view.rewards + 1 then "> " else ""
+		table.insert(days, `{mark}{strings.day} {k}: {reward}`)
+	end
+	local event = view.events[1]
+	return {
+		days = days,
+		claim = if view.ready then `{strings.claim} {view.reward}` else strings.claimed,
+		event = if event
+			then `{event.id} {strings.endsIn} {StreakPanel.duration(event.endsAt - view.now)}`
+			else "",
+	}
+end
+
+-- Mounts under host.gui; returns the root frame, the open button, the claim button, the day
+-- labels and the event label.
+function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
+	local ui, make, gui = strings or StreakPanel.STRINGS, StreakPanel.ui.make, host.gui
+	local base = host.minText or 14
+	-- A scaled text node with the phone text floor, and a 44 pt minimum when it is tapped.
+	local function node(className: string, name: string, size: any, parent: any): any
+		local made = make(className, { Name = name, Size = size, TextScaled = true }, parent)
+		make("UITextSizeConstraint", { MinTextSize = base }, made)
+		if className == "TextButton" then
+			make("UISizeConstraint", { MinSize = StreakPanel.ui.vec(44, 44) }, made)
+		end
+		return made
+	end
+	local open = node("TextButton", "StreakButton", StreakPanel.ui.scale(0.08, 0.05), gui)
+	open.Text, open.Position = ui.open, StreakPanel.ui.scale(0.01, 0.12)
+	local panel = make("Frame", {
+		Name = "StreakPanel",
+		Position = StreakPanel.ui.scale(0.3, 0.2),
+		Size = StreakPanel.ui.scale(0.4, 0.6),
+		Visible = false,
+	}, gui)
+	make("UIListLayout", {}, panel)
+	local function label(name: string): any
+		return node("TextLabel", name, StreakPanel.ui.scale(1, 0.1), panel)
+	end
+	label("Title").Text = ui.title
+	local claim = node("TextButton", "Claim", StreakPanel.ui.scale(1, 0.12), panel)
+	claim.Text = ui.claimed
+	local event = label("Event")
+	local days: { any } = {}
+	local synced = false
+
+	local function toggle()
+		panel.Visible = not panel.Visible
+	end
+	open.Activated:Connect(toggle)
+	claim.Activated:Connect(function()
+		remotes.ClaimStreak:FireServer()
+	end)
+	if host.cas then
+		Actions.bind(host.cas, "DailyStreak", {
+			title = ui.open,
+			keyboard = { StreakPanel.ui.key("F3") },
+			gamepad = { StreakPanel.ui.key("ButtonL1") },
+		}, function(state)
+			if state == StreakPanel.ui.began() then
+				toggle()
+			end
+		end)
+	end
+	remotes.StreakSync.OnClientEvent:Connect(function(view)
+		local lines = StreakPanel.lines(view, ui)
+		for k, text in lines.days do
+			days[k] = days[k] or label(`Day{k}`)
+			days[k].Text = text
+		end
+		claim.Text, event.Text = lines.claim, lines.event
+		if not synced and view.ready then
+			panel.Visible = true -- a claim is waiting: show it on join
+		end
+		synced = true
+	end)
+	return { root = panel, open = open, claim = claim, days = days, event = event }
+end
+
+return StreakPanel

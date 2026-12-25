@@ -4,10 +4,7 @@ local fs = require("@lune/fs")
 local GameFeel = require("./GameFeel")
 
 local PENDING = {
-	tycoon = true,
-	grow = true,
 	rng = true,
-	rpg = true,
 }
 
 return function(t)
