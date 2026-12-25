@@ -103,24 +103,76 @@ local function list(position: UDim2): ScrollingFrame
 	return frame
 end
 
--- Pets panel: tap a pet to equip or unequip it.
+-- Pets panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
 local pets = list(UDim2.fromScale(0.01, 0.12))
-remotes.InventorySync.OnClientEvent:Connect(function(items)
+local items, trade = {}, nil
+local theirs = make("TextLabel", {
+	Size = UDim2.fromScale(0.28, 0.14),
+	Position = UDim2.fromScale(0.36, 0.56),
+	TextScaled = true,
+	Visible = false,
+}, gui)
+local confirm = button(
+	"Confirm",
+	UDim2.fromScale(0.43, 0.8),
+	UDim2.fromScale(0.12, 0.07),
+	function()
+		remotes.TradeConfirm:FireServer()
+	end
+)
+local idle = confirm.BackgroundColor3
+local cancel = button("Cancel", UDim2.fromScale(0.57, 0.8), UDim2.fromScale(0.12, 0.07), function()
+	remotes.TradeCancel:FireServer()
+end)
+local function refreshPets()
 	for _, child in pets:GetChildren() do
 		if child:IsA("TextButton") then
 			child:Destroy()
 		end
 	end
-	for uid, item in items or {} do
-		local name = item.id
-		for _, collectible in Config.collection.collectibles do
-			name = if collectible.id == item.id then collectible.name else name
-		end
+	for uid, item in items do
+		local offered = trade and table.find(trade.mine, uid)
+		local name = Rules.petName(Config, item.id)
 		local entry = make("TextButton", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, pets)
-		entry.Text = if item.equipped then `[x] {name}` else name
+		entry.Text = if offered then `[>] {name}` elseif item.equipped then `[x] {name}` else name
 		entry.Activated:Connect(function()
-			remotes.Equip:FireServer(uid, not item.equipped)
+			if not trade then
+				remotes.Equip:FireServer(uid, not item.equipped)
+				return
+			end
+			remotes.TradeOffer:FireServer(Rules.toggleOffer(trade.mine, uid))
 		end)
+	end
+	theirs.Visible, confirm.Visible, cancel.Visible = trade ~= nil, trade ~= nil, trade ~= nil
+	if trade then
+		local mark = if trade.confirmed[2] then "✓ " else ""
+		theirs.Text = mark
+			.. (if #trade.theirs > 0 then table.concat(trade.theirs, ", ") else "…")
+		confirm.BackgroundColor3 = if trade.confirmed[1] then Color3.new(0.3, 0.8, 0.4) else idle
+	end
+end
+remotes.InventorySync.OnClientEvent:Connect(function(synced)
+	items = synced or {}
+	refreshPets()
+end)
+remotes.TradeSync.OnClientEvent:Connect(function(view)
+	trade = view
+	refreshPets()
+end)
+refreshPets() -- hides the trade controls until a trade opens
+-- Trade asks the nearest other player; the trade opens once they tap Trade too.
+button("Trade", UDim2.fromScale(0.1, 0.1), UDim2.fromScale(0.12, 0.07), function()
+	local others = {}
+	for _, other in Players:GetPlayers() do
+		local pivot = other ~= player and other.Character and other.Character:GetPivot()
+		if pivot then
+			table.insert(others, { player = other, position = pivot.Position })
+		end
+	end
+	local mine = player.Character and player.Character:GetPivot().Position
+	local best = mine and Rules.nearest(mine, others, 30)
+	if best then
+		remotes.TradeAsk:FireServer(best.UserId)
 	end
 end)
 
