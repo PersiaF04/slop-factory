@@ -19,6 +19,7 @@ local LiveOps = require(Framework.LiveOps)
 local Duel = require(ReplicatedStorage.Fighter.Duel)
 local Economy = require(Framework.Economy)
 local Leaderboards = require(Framework.Leaderboards)
+local MapKit = require(Framework.MapKit)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
@@ -31,6 +32,12 @@ local Rules = require(ReplicatedStorage.Fighter.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Validate = require(Framework.Validate)
+local World = require(script.World)
+
+-- The world from the spec (#730): the dojo courtyard, the raid arena and the duel ring.
+local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
+rbx.UDim2, rbx.Enum = UDim2, Enum
+World.build(Config, MapKit, rbx, workspace)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),

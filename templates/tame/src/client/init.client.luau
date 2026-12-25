@@ -45,17 +45,14 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 -- Every panel, by id: the menu row's, plus the framework panels the top bar opens (#736).
+-- Each opens through its own toggle (the leaderboard asks for scores there); Panels.exclusive
+-- below closes the rest.
+local PANEL_Z = 2 -- an open panel draws over the banners and the onboarding hint
 local panels: { [string]: any } = {}
 local menus = {} -- top-bar icons: settings, daily and (with boards) the leaderboard
 local function topbarMenu(id: string, mounted: any)
-	panels[id] = mounted.root
-	table.insert(menus, {
-		id = `menu:{id}`,
-		label = Rules.TEXT[id],
-		open = function()
-			Panels.toggle(panels, id)
-		end,
-	})
+	panels[id], mounted.root.ZIndex = mounted.root, PANEL_Z
+	table.insert(menus, { id = `menu:{id}`, label = Rules.TEXT[id], open = mounted.toggle })
 end
 topbarMenu("settings", AccessibilityPanel.mount(remotes, nil, { gui = gui, menu = true }))
 
@@ -163,7 +160,11 @@ for index, id in Rules.MENU do
 	if id == "stop" then
 		continue -- the Stop button above, shown while the meter runs
 	end
-	panels[id] = make("Frame", gui, { Visible = false, BackgroundTransparency = 1 }, Slots.panel)
+	panels[id] = make("Frame", gui, {
+		Visible = false,
+		BackgroundTransparency = 1,
+		ZIndex = PANEL_Z,
+	}, Slots.panel)
 	make("UIListLayout", panels[id], { SortOrder = Enum.SortOrder.LayoutOrder })
 	lists[id] = make("ScrollingFrame", panels[id], {
 		LayoutOrder = 1,

@@ -41,6 +41,8 @@ return function(t)
 			)
 		end
 		t.expect(string.find(client, "Panels.exclusive(panels,", 1, true), "panels are exclusive")
+		-- Their own toggle opens them: the leaderboard requests its scores there.
+		t.expect(string.find(client, "open = mounted.toggle", 1, true), "opens by its toggle")
 		t.expect(
 			string.find(client, 'Cues.dot(`daily:{view.day}`, "menu:daily")', 1, true),
 			"the daily claim is a badge"
@@ -53,6 +55,17 @@ return function(t)
 		t.expect(
 			project.tree.ReplicatedStorage.Vendor.TopbarPlus,
 			"the template vendors TopbarPlus"
+		)
+	end)
+
+	t.test("open panels draw over the banners and the onboarding hint", function()
+		local client = fs.readFile("templates/tame/src/client/init.client.luau")
+		local z = tonumber(string.match(client, "local PANEL_Z = (%d+)"))
+		t.expect(z and z > 1, "panels sit above the default ZIndex")
+		t.expect(string.find(client, "ZIndex = PANEL_Z", 1, true), "menu panels")
+		t.expect(
+			string.find(client, "mounted.root.ZIndex = mounted.root, PANEL_Z", 1, true),
+			"top bar"
 		)
 	end)
 end
