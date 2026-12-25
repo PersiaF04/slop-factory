@@ -35,6 +35,7 @@ local SPECS = {
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
 	Defense = require("./Defense.spec"),
+	DefenseSim = require("./DefenseSim.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
 }
