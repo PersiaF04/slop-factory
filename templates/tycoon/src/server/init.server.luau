@@ -13,7 +13,6 @@ local moments = require(Framework.Moments).shared -- promo capture timeline (#20
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
-local FriendBonus = require(Framework.FriendBonus)
 local LiveEvents = require(Framework.LiveEvents)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
@@ -23,6 +22,7 @@ local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
+local Social = require(Framework.Social)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -78,21 +78,14 @@ local function perks(player: Player): (number, boolean)
 	end)
 end
 
--- Co-play: building beside friends pays more Cash (social.friendBonus in the spec).
-local friendSpec = Config.social and Config.social.friendBonus
-local friends = FriendBonus.new({
-	perFriend = if friendSpec then friendSpec.perFriend else 0,
-	maxFriends = if friendSpec then friendSpec.maxFriends else 0,
-	isFriends = function(a, b)
-		local ok, yes = pcall(a.IsFriendsWith, a, b.UserId)
-		return ok and yes
-	end,
-})
+-- The spec's social block: building beside friends pays more Cash, invites pay once per save.
+local social =
+	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 
 local daily = Rules.daily(Config)
 local function multiplier(player: Player, data: any): number
 	local boost = Rules.eventBoost(Config, LiveEvents, os.time())
-	return Rules.multiplier(Config, data, (perks(player)), boost, friends.bonus(player))
+	return Rules.multiplier(Config, data, (perks(player)), boost, social.bonus(player))
 end
 
 local function part(
@@ -159,7 +152,7 @@ local function pending(player: Player, data: any)
 		Rules.returns(Config, data, Rules.eventBoost(Config, LiveEvents, os.time()))
 	player:SetAttribute("Streak", streak)
 	player:SetAttribute("Event", event)
-	player:SetAttribute("Social", Rules.social(Config, friends.bonus(player)))
+	player:SetAttribute("Social", Rules.social(Config, social.bonus(player)))
 	-- Rebirths sit beside Cash in the player list, a show-off number for the whole server.
 	local shown = player:FindFirstChild("leaderstats")
 	local rebirths = shown and shown:FindFirstChild("Rebirths") :: IntValue?
@@ -261,7 +254,8 @@ local function onPlayerAdded(player: Player)
 	end
 	analytics.joined(player)
 	local built = next(data.built) ~= nil or data.rebirths > 0
-	onboarding.start(player, built or economy:balance(data, Config.cash) > 0)
+	local returning = built or economy:balance(data, Config.cash) > 0
+	onboarding.start(player, returning)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -271,7 +265,7 @@ local function onPlayerAdded(player: Player)
 	local rebirths = Instance.new("IntValue")
 	rebirths.Name, rebirths.Value, rebirths.Parent = "Rebirths", data.rebirths, stats
 	stats.Parent = player
-	task.spawn(friends.join, player, Players:GetPlayers()) -- friend lookups yield
+	social.join(player, data, returning)
 	Rules.offline(Config, data, os.time(), multiplier(player, data))
 	buildPlot(player, index, data)
 	pending(player, data)
@@ -284,7 +278,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
-	friends.leave(player)
+	social.leave(player)
 	Rules.release(plots, player)
 	if plotOf[player] then
 		plotOf[player]:Destroy()

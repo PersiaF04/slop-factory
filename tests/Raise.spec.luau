@@ -35,6 +35,25 @@ return function(t)
 		t.expect(capped.energy == 20 and Config.care.offline.seconds == 8 * 3600)
 	end)
 
+	t.test("a new stage is a milestone moment, evolving an evolution, a release neither", function()
+		local data = Rules.defaults(Config)
+		local baby = Rules.view(Config, data)
+		data.growth = Config.stages[2].growth
+		local grown = Rules.view(Config, data)
+		t.expect(Rules.promoMoment(Rules.moments(Config, baby, grown), data) == "milestone")
+		t.expect(Rules.promoMoment(Rules.moments(Config, grown, grown), data) == nil)
+		t.expect(Rules.promoMoment(Rules.moments(Config, nil, grown), data) == nil, "first view")
+		data.growth = Config.evolutions.growth
+		local evolved = Rules.evolve(Config, data)
+		local final = Rules.view(Config, data)
+		t.expect(
+			evolved and Rules.promoMoment(Rules.moments(Config, grown, final), data) == "evolution"
+		)
+		t.expect(Rules.release(Config, data))
+		local released = Rules.moments(Config, final, Rules.view(Config, data))
+		t.expect(Rules.promoMoment(released, data) == nil, "a release is not a moment")
+	end)
+
 	t.test("stages follow growth thresholds", function()
 		t.expect(Rules.stage(Config, 0).id == "baby" and Rules.stage(Config, 99).id == "baby")
 		t.expect(Rules.stage(Config, 100).id == "teen" and Rules.stage(Config, 399).id == "teen")

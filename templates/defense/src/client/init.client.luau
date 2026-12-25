@@ -5,6 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Defense.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local Feel = require(ReplicatedStorage.Defense.Feel)
 local Goals = require(ReplicatedStorage.Defense.Goals)
 local Meta = require(ReplicatedStorage.Defense.Meta)
 local Odds = require(ReplicatedStorage.Framework.Odds)
@@ -98,7 +100,7 @@ local function act(spot: number)
 		remotes.Upgrade:FireServer(action.uid)
 	end
 end
-local spotLabels = {}
+local spotLabels, pads = {}, {}
 for spot, position in Config.map.spots do
 	local pad = make("Part", {
 		Anchored = true,
@@ -115,11 +117,31 @@ for spot, position in Config.map.spots do
 	)
 	spotLabels[spot] =
 		make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true }, billboard)
+	pads[spot] = pad
+end
+
+-- Game feel for each server-confirmed change (Feel.events): towers placed and upgraded on
+-- their pad, a cash pop on every cleared wave (a wow on boss waves), a wobble on a leak.
+local function feel(before: any, after: any)
+	for _, event in Feel.events(Config, before, after, me) do
+		local opts =
+			{ at = event.spot and pads[event.spot], amount = event.amount, target = status }
+		if event.action == "Place" then
+			Feedback.play(gui, "Place", event.kind, opts)
+		elseif event.action == "Upgrade" then
+			Feedback.play(gui, "Upgrade", event.kind, opts)
+		elseif event.action == "WaveCleared" then
+			Feedback.play(gui, "WaveCleared", event.kind, opts)
+		else
+			Feedback.play(gui, "Leak", event.kind, opts)
+		end
+	end
 end
 
 -- Enemies as plain parts moved to their server-reported progress along the path.
 local enemyParts: { [string]: Part } = {}
 remotes.MatchSync.OnClientEvent:Connect(function(next)
+	feel(snapshot, next)
 	snapshot = next
 	status.Text = Rules.status(snapshot, me)
 	showGoals()

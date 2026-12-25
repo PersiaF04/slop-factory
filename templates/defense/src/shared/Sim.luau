@@ -13,6 +13,7 @@ function Sim.new(config: any, difficultyId: string, players: { any }): any
 	match.difficulty, match.players = difficultyId, players
 	match.wave, match.time, match.queue, match.enemies, match.nextEnemy = 0, 0, {}, {}, 0
 	match.bounty = 0 -- every kill's bounty, which each co-op player earns; a share pays Coins
+	match.cleared = 0 -- the last wave whose every enemy is gone, for the wave-clear moment
 	match.result = nil :: string?
 	return match
 end
@@ -39,7 +40,8 @@ local function tick(
 	config: any,
 	match: any,
 	dt: number,
-	damageBonus: (owner: any, unit: string) -> number
+	damageBonus: (owner: any, unit: string) -> number,
+	events: { any }
 )
 	match.time += dt
 	while match.queue[1] and match.queue[1].at <= match.time do
@@ -75,6 +77,9 @@ local function tick(
 					match.cash[player] += target.reward
 				end
 				match.bounty += target.reward
+				if Rules.byId(config.enemies, target.id).boss then
+					table.insert(events, { kind = "boss-kill", detail = target.id })
+				end
 			end
 		end
 	end
@@ -87,21 +92,33 @@ local function tick(
 	then
 		match.result = "won"
 	end
+	if
+		match.result ~= "lost"
+		and match.wave > match.cleared
+		and #match.queue == 0
+		and next(match.enemies) == nil
+	then
+		match.cleared = match.wave
+		table.insert(events, { kind = "wave-clear", detail = tostring(match.wave) })
+	end
 end
 
 -- Advances the match by `dt` seconds. `damageBonus(owner, unit)` is the unit-level bonus.
+-- Returns the promo moments it saw ({ kind, detail }): each boss killed and each wave cleared.
 function Sim.step(
 	config: any,
 	match: any,
 	dt: number,
 	damageBonus: (owner: any, unit: string) -> number
-)
+): { any }
+	local events = {}
 	local left = math.clamp(dt, 0, 5)
 	while left > 0 and not match.result do
 		local step = math.min(left, Sim.TICK)
-		tick(config, match, step, damageBonus)
+		tick(config, match, step, damageBonus, events)
 		left -= step
 	end
+	return events
 end
 
 -- What clients see of a match, with players keyed by `idOf(player)` (their UserId in game).
@@ -133,6 +150,7 @@ function Sim.snapshot(match: any, idOf: (player: any) -> string): any
 		cash = cash,
 		towers = towers,
 		enemies = enemies,
+		pending = #match.queue, -- enemies still to spawn this wave
 		result = match.result,
 	}
 end
