@@ -77,6 +77,7 @@ local SPECS = {
 	ArtManifest = require("./ArtManifest.spec"),
 	ArtImport = require("./ArtImport.spec"),
 	Models = require("./Models.spec"),
+	MapKit = require("./MapKit.spec"),
 }
 
 local passed, failed = 0, 0
