@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Tame.Config)
+local Goals = require(ReplicatedStorage.Tame.Goals)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Tame.Rules)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -42,6 +43,18 @@ local status = make("TextLabel", gui, {
 	Size = UDim2.fromScale(0.5, 0.06),
 	Position = UDim2.fromScale(0.25, 0.02),
 })
+
+-- Next goal (under 2 minutes) and the longer goal, from the synced roster copy.
+local goals = make("TextLabel", gui, {
+	TextScaled = true,
+	Size = UDim2.fromScale(0.5, 0.08),
+	Position = UDim2.fromScale(0.25, 0.08),
+})
+make("UITextSizeConstraint", goals, { MinTextSize = 14 })
+local function showGoals(roster: any)
+	goals.Text = Goals.hud(Config, roster)
+end
+showGoals({})
 
 -- Taming meter: fills while the server's meter runs; Stop sends the only other intent.
 local meter = make("Frame", gui, {
@@ -89,6 +102,7 @@ local list = make("ScrollingFrame", gui, {
 make("UIListLayout", list, {})
 local followers: { BasePart } = {}
 remotes.RosterSync.OnClientEvent:Connect(function(roster)
+	showGoals(roster)
 	list:ClearAllChildren()
 	make("UIListLayout", list, {})
 	for _, part in followers do
