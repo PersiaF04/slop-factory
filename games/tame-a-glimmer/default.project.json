@@ -2,6 +2,7 @@
   "name": "tame-a-glimmer",
   "tree": {
     "$className": "DataModel",
+    "Workspace": { "$properties": { "StreamingEnabled": true } },
     "ReplicatedStorage": {
       "Framework": { "$path": "../../packages/framework/src" },
       "Tame": {
