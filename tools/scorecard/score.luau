@@ -158,10 +158,17 @@ Score.ITEMS = {
 		key = "money",
 		title = "Monetisation",
 		check = function(name, source)
-			-- Never a pass until the researched price ladder (#294) can be checked too.
+			local wired, golden = wiredMoney(name, source), Score.golden(name)
+			if not golden then
+				return { ok = false, note = `{wired.note}; no golden game to price` }
+			end
+			local spec = serde.decode("yaml", fs.readFile(`games/{golden}/spec.yaml`))
+			local off = Score.offLadder(spec.monetization)
 			return {
-				ok = false,
-				note = `{wiredMoney(name, source).note}; price ladder not measured (#294)`,
+				ok = wired.ok and #off == 0,
+				note = if #off == 0
+					then `{wired.note}; priced on the ladder`
+					else `{wired.note}; {off[1]}`,
 			}
 		end,
 	},
@@ -210,6 +217,28 @@ function Score.devices(client: string, slots: { [string]: Fit.Slot }): Result
 		return { ok = true, note = "device rules; fits phone, tablet and console" }
 	end
 	return { ok = false, note = `{#findings} layout findings, first {findings[1]}` }
+end
+
+-- The researched Robux price ladder (docs/research/2026-12-launch.md, item 6): passes and
+-- developer products sit on its common steps.
+Score.LADDER = { 49, 99, 199, 499 }
+
+-- Spec passes and products with no price, or a price off the ladder.
+function Score.offLadder(monetization: any): { string }
+	local off = {}
+	for _, kind in { "passes", "products" } do
+		for _, entry in monetization[kind] or {} do
+			if entry.price == nil then
+				table.insert(off, `{entry.name} has no price`)
+			elseif not table.find(Score.LADDER, entry.price) then
+				table.insert(
+					off,
+					`{entry.name} at R${entry.price} is off the R$49/99/199/499 ladder`
+				)
+			end
+		end
+	end
+	return off
 end
 
 -- The template's golden sample game: the first game folder whose spec names it.

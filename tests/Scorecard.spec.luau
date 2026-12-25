@@ -123,13 +123,34 @@ return function(t)
 		t.expect(not score("social", "require(Framework.Economy)").ok)
 	end)
 
-	t.test("monetisation reports its wiring but cannot pass before the price ladder", function()
-		local r = score("money", "Framework.Monetization Framework.Catalogue")
-		t.expect(not r.ok and string.find(r.note, "^wired; price ladder not measured"), r.note)
-		t.expect(
-			string.find(score("money", "Framework.Monetization").note, "lacks Catalogue", 1, true)
-		)
-	end)
+	t.test(
+		"monetisation needs the wiring and every pass and product on the price ladder",
+		function()
+			t.expect(
+				string.find(
+					score("money", "Framework.Monetization").note,
+					"lacks Catalogue",
+					1,
+					true
+				)
+			)
+			local off = Score.offLadder({
+				passes = { { name = "Fast", price = 199 }, { name = "Odd", price = 150 } },
+				products = { { name = "Free" } },
+			})
+			t.expect(
+				#off == 2 and off[1] == "Odd at R$150 is off the R$49/99/199/499 ladder",
+				off[1]
+			)
+			t.expect(off[2] == "Free has no price", off[2])
+			t.expect(#Score.offLadder({ passes = { { name = "A", price = 499 } } }) == 0)
+			for _, row in rows do
+				local r, golden = row.results.money, Score.golden(row.name)
+				t.expect(not r.ok or string.find(r.note, "priced on the ladder", 1, true), r.note)
+				t.expect(golden or not r.ok, `{row.name} prices with no golden game`)
+			end
+		end
+	)
 
 	t.test("progression curve runs the economy sim on the golden game", function()
 		for _, row in rows do

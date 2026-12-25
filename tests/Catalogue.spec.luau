@@ -18,6 +18,9 @@ return function(t)
 		t.expect(
 			catalogue.products[11].grant.amount == 500 and catalogue.passes[21].perk.bonus == 1
 		)
+		local priced = spec()
+		priced.passes[1].price = 199
+		t.expect(Catalogue.new(priced, CURRENCIES).passes[21].price == 199, "a Robux price is kept")
 	end)
 
 	t.test("rejects invalid specs", function()
@@ -39,6 +42,12 @@ return function(t)
 			end,
 			function(s)
 				s.passes[1].name = "Coin Pouch"
+			end,
+			function(s)
+				s.passes[1].price = 99.5
+			end,
+			function(s)
+				s.products[1].price = 0
 			end,
 		}
 		for i, mutate in cases do
