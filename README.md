@@ -19,7 +19,7 @@ Edit [`overview.excalidraw`](docs/architecture/overview.excalidraw) in Excalidra
 
 ## The idea
 
-Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth, show off. slop-factory keeps those loops in one tested Luau framework and a few genre templates, so a new game is a short `spec.yaml` instead of a new codebase. Every game is original: genres and mechanics are shared, names, characters, art and sounds are not. The IP guard (`tests/IpGuard.spec.luau`) fails any spec whose names come too close to a well-known anime's, or whose transformation palette copies a known form's hair and aura colours. On the client the framework's engagement kit covers the moments that keep players watching: number pops, a rolling currency counter, rarity-coloured reveal cards and server-wide toasts for rare pulls (`RewardFx`), all pacing-aware for reduced motion, and attention cues — dots on claimable menus, a pulse on the best next buy, an idle nudge, never more than three at once (`Cues`).
+Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth, show off. slop-factory keeps those loops in one tested Luau framework and a few genre templates, so a new game is a short `spec.yaml` instead of a new codebase. Every game is original: genres and mechanics are shared, names, characters, art and sounds are not. The IP guard (`tests/IpGuard.spec.luau`) fails any spec whose names come too close to a well-known anime's, or whose transformation palette copies a known form's hair and aura colours. On the client the framework's engagement kit covers the moments that keep players watching: number pops, a rolling currency counter, rarity-coloured reveal cards and server-wide toasts for rare pulls (`RewardFx`), all pacing-aware for reduced motion, attention cues — dots on claimable menus, a pulse on the best next buy, an idle nudge, never more than three at once (`Cues`), and session hooks — a streak calendar previewing tomorrow's reward, capped while-you-were-away earnings, an event countdown banner and a session-end progress summary (`SessionHooks`).
 
 ## The factory loop
 
@@ -45,7 +45,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `grow` | plant seeds in plots, weather mutations, restocks, a daily login streak, always a next and a longer goal on the HUD |
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
 | `tame` | tame wild creatures with a meter, build a roster and bond, always a next and a longer goal on the HUD, daily lure streak, an hourly rare-spawn Surge and overnight follower bond |
-| `rng` | roll for rarities with published odds, luck and pity |
+| `rng` | roll for rarities with published odds, luck and pity; 1%-or-rarer rolls are announced server-wide |
 | `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection), a daily login streak, always a next and a longer goal on the HUD |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons; HUD always shows a next and a longer goal |
 | `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses |
