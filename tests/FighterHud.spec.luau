@@ -1,7 +1,32 @@
 -- The fighter HUD (#730): on join only the core loop shows. Every panel opens from its top-bar
 -- menu, starts closed and closes the others; a waiting daily claim is a dot, not a panel.
 local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local serde = require("@lune/serde")
+local Fit = require("../packages/framework/src/device/Fit")
 local Rules = require("../templates/fighter/src/shared/Rules")
+local Slots = require("../templates/fighter/src/shared/Slots")
+
+-- The longest word: TextScaled wraps a name between words, never inside one.
+local function longest(text: string): number
+	local word = 0
+	for each in string.gmatch(text, "%S+") do
+		word = math.max(word, utf8.len(each) :: number)
+	end
+	return word
+end
+
+-- The sample config and every committed fighter game.
+local function configs(): { [string]: any }
+	local found = { template = require("../templates/fighter/src/shared/Config") }
+	for _, slug in fs.readDir("games") do
+		local spec = `games/{slug}/spec.yaml`
+		if fs.isFile(spec) and serde.decode("yaml", fs.readFile(spec)).template == "fighter" then
+			found[slug] = luau.load(fs.readFile(`games/{slug}/Config.luau`))()
+		end
+	end
+	return found
+end
 
 return function(t)
 	local client = fs.readFile("templates/fighter/src/client/init.client.luau")
@@ -11,6 +36,7 @@ return function(t)
 		for _, panel in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do
 			local _, mounts = string.gsub(client, `{panel}%.mount%(`, "")
 			local _, hosted = string.gsub(client, `{panel}%.mount%([^\n]*, host%)`, "")
+			hosted += select(2, string.gsub(client, `{panel}%.mount%([^\n]*menu = true }%)`, ""))
 			t.expect(mounts == 1 and hosted == 1, `{panel} mounts once, on the menu host`)
 		end
 		t.expect(string.find(client, "Panels.exclusive(roots,", 1, true), "one open at a time")
@@ -25,5 +51,39 @@ return function(t)
 			t.expect(type(Rules.MENU_TEXT[id]) == "string", `no label for {id}`)
 		end
 		t.expect(string.find(client, 'Cues.dot(`daily:{today}`, "menu:daily")', 1, true))
+	end)
+
+	t.test("HUD slots fit every screen with no overlap, clipping or small tap targets", function()
+		local findings = Fit.audit(Slots)
+		t.expect(#findings == 0, table.concat(findings, "; "))
+		t.expect(Slots.hotbar.count + Slots.hotbarLow.count == 6, "a slot per Hotbar button")
+	end)
+
+	t.test("every spec name fits its slot's text budget", function()
+		for slug, config in configs() do
+			local names = { train = config.stats, transform = { config.transformation.name } }
+			names.ascend, names.hotbar, names.gear, names.store =
+				{ config.ascension.name }, {}, {}, {}
+			for _, technique in config.techniques do
+				table.insert(names.hotbar, technique.name)
+			end
+			for _, piece in config.gear do
+				table.insert(names.gear, piece.name)
+			end
+			for _, kind in { "passes", "products" } do
+				for _, item in config.monetization[kind] do
+					table.insert(names.store, item.name)
+				end
+			end
+			for key, list in names do
+				local budget = Slots[key].text
+				for _, name in list do
+					-- The gear button gives its name one line and its cost the next.
+					local whole = budget[2] == 1 or key == "gear"
+					local chars = if whole then utf8.len(name) :: number else longest(name)
+					t.expect(chars <= budget[1], `{slug}: "{name}" is over {budget[1]} for {key}`)
+				end
+			end
+		end
 	end)
 end

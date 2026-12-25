@@ -3,7 +3,9 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
+local ArtWorld = require("../packages/framework/src/ArtWorld")
 local MapKit = require("../packages/framework/src/MapKit")
+local Markers = require("../packages/framework/src/Markers")
 local World = require("../templates/simulator/src/server/World")
 
 local function simulatorGames(): { { slug: string, config: any } }
@@ -38,6 +40,18 @@ return function(t)
 			return zone:FindFirstChild("Trunk").CFrame.Position
 		end
 		t.expect(first("a-game") == first("a-game") and first("a-game") ~= first("b-game"))
+	end)
+
+	t.test("without a map, EnterZone lands on each zone's built ground (#755)", function()
+		local config = games[1].config
+		local built = World.build(config, MapKit, roblox, nil)
+		local markers = Markers.anchors(World.anchors(config, built))
+		t.expect(markers.get("Spawn") == built.root.Plaza.Spawn, "Spawn anchor")
+		t.expect(markers.get("TrainPad") == built.root.Plaza.TrainSpot, "TrainPad anchor")
+		for _, zone in config.zones do
+			local landing = ArtWorld.landing(markers, config.zones, zone.id)
+			t.expect(landing == built.pads[zone.id].CFrame, `{zone.id} lands on its ground`)
+		end
 	end)
 
 	t.test("equipped pets fly on strings beside their owner and follow equip changes", function()

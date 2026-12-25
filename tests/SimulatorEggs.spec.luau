@@ -1,0 +1,98 @@
+-- Per-zone eggs and rebirth-gated zones in the simulator template (#793).
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local Collectibles = require("../packages/framework/src/Collectibles")
+local Config = require("../templates/simulator/src/shared/Config")
+local Economy = require("../packages/framework/src/Economy")
+local Rules = require("../templates/simulator/src/shared/Rules")
+local Spec = require("../tools/factory/spec")
+
+-- The sample config with an egg in its second zone that holds a Mythic, and its third zone gated
+-- at two rebirths.
+local function zoned(): any
+	local config = serde.decode("json", serde.encode("json", Config))
+	config.zones[2].egg = { name = "Cliff Egg", cost = 4000 }
+	config.zones[3].rebirths = 2
+	table.insert(config.collection.rarities, { name = "Mythic", weight = 1 })
+	local items = config.collection.collectibles
+	table.insert(items, { id = "a", name = "A", rarity = "Common", value = 1, zone = "cliffs" })
+	table.insert(items, { id = "m", name = "M", rarity = "Mythic", value = 1, zone = "cliffs" })
+	return config
+end
+
+return function(t)
+	t.test("a spec without zone eggs keeps one egg that hatches everything", function()
+		local eggs = Rules.eggs(Config)
+		t.expect(#eggs == 1 and eggs[1].id == "meadow" and eggs[1].name == Config.egg.name)
+		t.expect(eggs[1].cost == Config.egg.cost and eggs[1].currency == Config.egg.currency)
+		t.expect(
+			Rules.eggFor(Config, "peak").id == "meadow",
+			"every zone falls back to the first egg"
+		)
+		local pool = Rules.eggPool(Config, "meadow")
+		t.expect(#pool.collectibles == #Config.collection.collectibles)
+		t.expect(#pool.rarities == #Config.collection.rarities)
+		local sources = Rules.rollSources(Config)
+		t.expect(#sources == 1 and sources[1].rarities[1].name == "Common")
+		for _, item in Rules.pityPool(Config).collectibles do
+			t.expect(item.rarity ~= "Common", item.id)
+		end
+	end)
+
+	t.test("each zone egg hatches its own pets, and a Mythic shows only where it lives", function()
+		local config = zoned()
+		local eggs = Rules.eggs(config)
+		t.expect(#eggs == 2 and eggs[2].id == "cliffs" and eggs[2].currency == "Breeze")
+		t.expect(Rules.eggFor(config, "meadow").id == "meadow")
+		t.expect(Rules.eggFor(config, "peak").id == "cliffs", "no egg in peak: the one below")
+		local meadow, cliffs = Rules.eggPool(config, "meadow"), Rules.eggPool(config, "cliffs")
+		t.expect(#meadow.collectibles == 4 and #meadow.rarities == 3, "no Mythic in meadow")
+		t.expect(#cliffs.collectibles == 2 and cliffs.rarities[2].name == "Mythic")
+		Collectibles.new(meadow)
+		Collectibles.new(cliffs)
+		local sources = Rules.rollSources(config)
+		t.expect(#sources == 2 and sources[2].name == "Cliff Egg" and #sources[2].rarities == 2)
+		local pity = Rules.pityPool(config, "cliffs")
+		t.expect(#pity.collectibles == 1 and pity.collectibles[1].id == "m")
+	end)
+
+	t.test("a rebirth-gated zone waits for its rebirths, then spends once", function()
+		local config, economy = zoned(), Economy.new(Config.currencies)
+		local data = Rules.defaults(config)
+		data.currencies.Breeze, data.rebirths = 1e6, 1
+		local ok, why = Rules.unlockZone(config, economy, "p", data, "peak")
+		t.expect(not ok and why == "Needs 2 rebirths" and data.currencies.Breeze == 1e6, why)
+		data.rebirths = 2
+		t.expect(Rules.unlockZone(config, economy, "p", data, "peak"))
+		t.expect(data.currencies.Breeze == 1e6 - config.zones[3].cost)
+	end)
+
+	t.test("the factory checks every egg hatches and every pet's zone sells one", function()
+		local text = fs.readFile("games/kite-rush/spec.yaml")
+		local function errors(change: (any) -> ()): string
+			local spec = serde.decode("yaml", text)
+			change(spec)
+			return table.concat(
+				select(2, Spec.parse(serde.encode("yaml", spec), "simulator")),
+				"\n"
+			)
+		end
+		t.expect(errors(function() end) == "", "kite-rush is valid")
+		local empty = errors(function(spec)
+			spec.zones[2].egg = { name = "Cliff Egg", cost = 4000 }
+		end)
+		t.expect(
+			string.find(empty, "zones.cliffs.egg: no collectible has zone cliffs", 1, true),
+			empty
+		)
+		local stray = errors(function(spec)
+			spec.collection.collectibles[1].zone = "cliffs"
+		end)
+		local want = "collection.collectibles[1].zone: cliffs is not a zone with an egg"
+		t.expect(string.find(stray, want, 1, true), stray)
+		local gated = errors(function(spec)
+			spec.zones[3].rebirths = -1
+		end)
+		t.expect(string.find(gated, "zones[3].rebirths", 1, true), gated)
+	end)
+end

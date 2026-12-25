@@ -37,6 +37,9 @@ AccessibilityPanel.ui = {
 	vec = function(x: number, y: number)
 		return (Vector2 :: any).new(x, y)
 	end,
+	began = function()
+		return (Enum :: any).UserInputState.Begin
+	end,
 	safeInsets = function()
 		return (Enum :: any).ScreenInsets.CoreUISafeInsets
 	end,
@@ -163,12 +166,15 @@ function AccessibilityPanel.mount(remotes: any, strings: Strings?, style: Host)
 		gear.Activated:Connect(toggle)
 	end
 	if host.cas then
+		local began = AccessibilityPanel.ui.began()
 		Actions.bind(host.cas, "AccessibilityMenu", {
 			title = ui.open,
 			keyboard = { AccessibilityPanel.ui.key("F4") },
 			gamepad = { AccessibilityPanel.ui.key("ButtonY") },
-		}, function()
-			toggle()
+		}, function(state) -- on the press only: the release would close it again
+			if state == began then
+				toggle()
+			end
 		end)
 	end
 	remotes.AccessibilitySync.OnClientEvent:Connect(show)
