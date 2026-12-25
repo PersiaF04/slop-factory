@@ -51,6 +51,7 @@ local SPECS = {
 	Localization = require("./Localization.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
 	Device = require("./Device.spec"),
+	Actions = require("./Actions.spec"),
 	DeviceRules = require("./DeviceRules.spec"),
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
 	DailyStreak = require("./DailyStreak.spec"),
