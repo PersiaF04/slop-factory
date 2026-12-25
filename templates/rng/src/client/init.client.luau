@@ -113,18 +113,31 @@ local store = table.clone(Config.monetization.passes)
 for _, product in Config.monetization.products do
 	table.insert(store, product)
 end
+local potionButtons: { any } = {}
 for index, item in store do
-	button({
+	local isPotion = item.grant ~= nil and item.grant.action == "potion"
+	local b = button({
 		Text = item.name,
 		Size = UDim2.fromScale(0.14, 0.06),
 		Position = UDim2.fromScale(0.02 + (index - 1) * 0.15, 0.78),
 	}, function()
 		if item.perk then
 			MarketplaceService:PromptGamePassPurchase(player, item.id)
+		elseif isPotion then
+			remotes.BuyPotion:FireServer() -- the server prompts unrestricted players only
 		else
 			MarketplaceService:PromptProductPurchase(player, item.id)
 		end
 	end)
+	if isPotion then
+		table.insert(potionButtons, b)
+	end
+end
+-- Luck potions are paid random items: hidden for restricted players (the server also refuses).
+local function showPotions()
+	for _, b in potionButtons do
+		b.Visible = player:GetAttribute("PotionRestricted") == false
+	end
 end
 
 local index: { [string]: number } = {}
@@ -140,7 +153,7 @@ local function render()
 	local luck = player:GetAttribute("Luck") or 1
 	status.Text = Rules.status(Config, luck, player:GetAttribute("Dry") or 0)
 	clear(board)
-	for order, row in Rules.oneIn(Odds.weights(Config.collection.rarities, luck)) do
+	for order, row in Odds.rows(Odds.weights(Config.collection.rarities, luck)) do
 		label({
 			Text = row.text,
 			Size = UDim2.new(1, 0, 0, 32),
@@ -212,6 +225,8 @@ remotes:WaitForChild("RareRoll").OnClientEvent:Connect(function(who, id)
 		end
 	end
 end)
+player:GetAttributeChangedSignal("PotionRestricted"):Connect(showPotions)
+showPotions()
 for _, attribute in { "Luck", "Dry", "Equipped" } do
 	player:GetAttributeChangedSignal(attribute):Connect(render)
 end

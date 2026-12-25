@@ -79,8 +79,13 @@ function Rules.luck(config: any, data: any, now: number, owns: (passId: number) 
 	return math.min(config.luck.max, luck)
 end
 
--- The Luck Potion product's action: one more potion, running from `now`.
-function Rules.grantPotion(config: any, data: any, now: number): boolean
+-- The Luck Potion product's action: one more potion, running from `now`. Refused (false, so
+-- the receipt is not granted) for a player restricted from paid random items; potions they
+-- already hold keep running.
+function Rules.grantPotion(config: any, data: any, now: number, restricted: boolean?): boolean
+	if restricted ~= false then
+		return false
+	end
 	table.insert(data.potions, now + config.luck.potion.seconds)
 	return true
 end
@@ -163,9 +168,16 @@ function Rules.announce(who: string, item: any): string
 	return `{who} rolled {item.name} ({item.rarity})!`
 end
 
--- Rolls are free (no currency), so the roll source is not a paid random item.
-function Rules.rollSources(config: any): { any }
-	return { { name = config.name, rarities = config.collection.rarities, paid = false } }
+-- Rolls are free, but a Robux luck potion changes the odds, which makes the roll a paid random
+-- item (docs/decisions.md). `active` is whether the player has a potion running; left out, the
+-- worst case counts: paid whenever the config sells a potion.
+function Rules.rollSources(config: any, active: boolean?): { any }
+	local sold = false
+	for _, product in config.monetization.products do
+		sold = sold or (product.grant ~= nil and product.grant.action == "potion")
+	end
+	local paid = sold and active ~= false
+	return { { name = config.name, rarities = config.collection.rarities, paid = paid } }
 end
 
 -- A player may roll again once roll.seconds have passed since `last` (server clock).

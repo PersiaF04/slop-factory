@@ -1,5 +1,7 @@
 -- Rng server: rolls with server RNG and the luck the odds board shows, pity, Auto Roll and
 -- the Luck Potion product, and the equipped wisp around the avatar. A client only asks to roll; the server paces and picks.
+local MarketplaceService = game:GetService("MarketplaceService")
+local PolicyService = game:GetService("PolicyService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -14,6 +16,7 @@ local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
 local Odds = require(Framework.Odds)
 local Onboarding = require(Framework.Onboarding)
+local RandomPolicy = require(Framework.RandomPolicy)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Rng.Rules)
@@ -40,6 +43,12 @@ result.Name, result.Parent = "RollResult", remotes -- (wisp id, data.index) to t
 local rare = Instance.new("RemoteEvent")
 rare.Name, rare.Parent = "RareRoll", remotes -- (display name, wisp id) to everyone else
 
+-- Paid random items (#320): a Robux luck potion changes the odds, so restricted players
+-- (PolicyService, fail closed) can neither be prompted for it nor be granted it.
+local policy = RandomPolicy.new(function(player)
+	return PolicyService:GetPolicyInfoForPlayerAsync(player)
+end)
+
 -- Exactly-once potion grants through the framework's receipt handling (wall clock, so a
 -- potion keeps running across servers).
 local passes = Monetization.start({
@@ -47,8 +56,8 @@ local passes = Monetization.start({
 	economy = Economy.new({}),
 	catalogue = Catalogue.new(Config.monetization, {}),
 	actions = {
-		potion = function(_, data)
-			return Rules.grantPotion(Config, data, os.time())
+		potion = function(player, data)
+			return Rules.grantPotion(Config, data, os.time(), policy.restricted(player))
 		end,
 	},
 })
@@ -162,6 +171,16 @@ end)
 remote("Equip", { Validate.string(32) }, function(player, data, id)
 	equip(player, data, id)
 end)
+remote("BuyPotion", {}, function(player)
+	if policy.restricted(player) then
+		return
+	end
+	for _, product in Config.monetization.products do
+		if product.grant and product.grant.action == "potion" then
+			MarketplaceService:PromptProductPurchase(player, product.id)
+		end
+	end
+end)
 remote("AutoRoll", { Validate.boolean() }, function(player, _, on)
 	autoOn[player] = on or nil
 end)
@@ -191,6 +210,7 @@ local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if data and player.Parent then
 		analytics.joined(player)
+		player:SetAttribute("PotionRestricted", policy.restricted(player))
 		onboarding.start(player, next(data.index) ~= nil)
 		player:SetAttribute("Dry", data.dry)
 		player:SetAttribute("Equipped", data.equipped)
@@ -213,5 +233,6 @@ Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
 	lastRoll[player], autoOn[player] = nil, nil
+	policy.forget(player)
 	saves.release(player)
 end)
