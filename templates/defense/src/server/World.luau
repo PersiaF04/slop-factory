@@ -38,7 +38,13 @@ function World.build(config: any, layout: any, MapKit: any, rbx: any, parent: an
 
 	local root = rbx.Instance.new("Model")
 	root.Name = "World"
-	block(root, "Ground", v(layout.ground.size, 1, layout.ground.size), at(layout.ground.x, -1, layout.ground.z), layout.ground.colour)
+	block(
+		root,
+		"Ground",
+		v(layout.ground.size, 1, layout.ground.size),
+		at(layout.ground.x, -1, layout.ground.z),
+		layout.ground.colour
+	)
 
 	local path = rbx.Instance.new("Folder")
 	path.Name, path.Parent = "Path", root
