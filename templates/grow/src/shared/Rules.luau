@@ -149,6 +149,9 @@ function Rules.value(config: any, crop: any, data: any?): number
 	if data and Rules.setComplete(config, data, crop.seed) then
 		mult *= 1 + config.index.setBonus
 	end
+	if data then
+		mult *= Rules.compostMult(config, data)
+	end
 	return math.floor(seed.sellValue * mult)
 end
 
@@ -235,6 +238,36 @@ function Rules.expand(config: any, economy: any, owner: any, data: any): (boolea
 	return ok, reason
 end
 
+-- Compost: an endless sell-price upgrade once the plot is fully expanded. Level n costs cost * n
+-- (rising with the income it adds, so a buy stays in reach) and adds `bonus` to every crop's price.
+function Rules.compostCost(config: any, data: any): number?
+	local compost = config.compost
+	if not compost or Rules.expansionCost(config, data) then
+		return nil
+	end
+	return compost.cost * ((data.compost or 0) + 1)
+end
+
+function Rules.compostMult(config: any, data: any): number
+	return 1 + (if config.compost then config.compost.bonus else 0) * (data.compost or 0)
+end
+
+function Rules.addCompost(config: any, economy: any, owner: any, data: any): (boolean, string?)
+	local cost = Rules.compostCost(config, data)
+	if not cost then
+		return false, "no compost yet"
+	end
+	local ok, reason = economy:apply(
+		owner,
+		data,
+		{ currency = config.coins, amount = -(cost :: number), reason = "Compost" }
+	)
+	if ok then
+		data.compost = (data.compost or 0) + 1
+	end
+	return ok, reason
+end
+
 -- The weather event running at `now`, or nil. Pure in time, so every server agrees.
 function Rules.weather(config: any, now: number): any
 	local weather = config.weather
@@ -276,6 +309,8 @@ function Rules.view(config: any, data: any, bonus: number, now: number): { [stri
 		shop = data.shop,
 		slots = Rules.slots(config, data, bonus),
 		expansionCost = Rules.expansionCost(config, data),
+		compostCost = Rules.compostCost(config, data),
+		compost = data.compost or 0,
 		weather = weather and weather.id,
 		index = data.index,
 	}
