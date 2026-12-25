@@ -181,6 +181,7 @@ task.spawn(function()
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
+				player:SetAttribute("EggPity", Rules.pityLeft(saved))
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
@@ -213,17 +214,23 @@ fumble.Parent = remotes
 local lastFumble: { [Player]: number } = {}
 
 local rng = Random.new()
+local pityPool = if #Config.collection.rarities > 1 -- one rarity: nothing rarer to promise
+	then Collectibles.new(Rules.pityPool(Config))
+	else nil
 local function buy(player: Player, data: any, restricted: boolean, choice: string?)
 	local boost = luck(player) -- lookups may yield: finish them before spending
+	local rolled: any = nil -- the egg roll's pet; nil for a chosen pet bought outright
 	local id, cost = RandomPolicy.purchase(
 		restricted,
 		collection,
 		Config.egg.cost,
 		choice,
 		function()
-			return Odds.roll(collection, boost, function()
+			local pool = if pityPool and Rules.pityLeft(data) == 1 then pityPool else collection
+			rolled = Odds.roll(pool, boost, function()
 				return rng:NextNumber()
-			end).id
+			end)
+			return rolled.id
 		end
 	)
 	local hatched, why
@@ -237,6 +244,9 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		lastFumble[player] = os.clock()
 		fumble:FireClient(player) -- funny fail: the egg wobbles and bonks, nothing is spent
 	elseif hatched then
+		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
+			Rules.afterRoll(Config, data, rolled.rarity)
+		end
 		-- Social proof: every client hears about a pull rarer than the commonest.
 		RewardFx.toast(
 			rewardToast,

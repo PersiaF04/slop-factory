@@ -397,6 +397,11 @@ local function refreshOdds()
 			odds
 		)
 	end
+	local rarer, left = Config.collection.rarities[2], player:GetAttribute("EggPity")
+	if rarer and left then -- the pity meter: bad luck still moves this toward a rarer pet
+		local meter = make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true }, odds)
+		meter.Text = string.format(Rules.PITY_TEXT, rarer.name, left)
+	end
 	for _, pet in Config.collection.collectibles do
 		local price = RandomPolicy.directPrice(collection, pet.id, Config.egg.cost) :: number
 		local entry = make("TextButton", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, odds)
@@ -409,6 +414,7 @@ local function refreshOdds()
 end
 player:GetAttributeChangedSignal("Luck"):Connect(refreshOdds)
 player:GetAttributeChangedSignal("EggRestricted"):Connect(refreshOdds)
+player:GetAttributeChangedSignal("EggPity"):Connect(refreshOdds)
 refreshOdds()
 
 -- Leaderboard panel (#324): one tab per configured board, served by the server's
