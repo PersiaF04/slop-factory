@@ -51,8 +51,11 @@ if #boardDefs > 0 then
 	for _, def in boardDefs do
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
-	roots.boards =
-		LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService }).root
+	roots.boards = LeaderboardPanel.mount(
+		remotes,
+		{ boards = boards },
+		{ gui = gui, cas = ContextActionService }
+	).root
 end
 
 local function make(className: string, props: { [string]: any }, parent: Instance): any
