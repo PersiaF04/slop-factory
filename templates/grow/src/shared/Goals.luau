@@ -18,6 +18,10 @@ Goals.TEXT = {
 	ripe = "%s ripe in %ds",
 	restock = "Seed shop restocks in %ds",
 	expand = "Save %d/%d to expand your plot",
+	compost = "Save %d/%d for compost level %d (+%d%% sell)",
+	expandButton = "Expand (%d)",
+	compostButton = "Compost L%d (%d)",
+	expanded = "Fully expanded",
 	weather = "%s in %ds: mutations x%d",
 	storm = "%s now: mutations x%d for %ds",
 	index = "Crop index %d/%d: finish a set for +%d%% sell",
@@ -87,7 +91,8 @@ function Goals.short(config: any, view: any, coins: number, now: number): string
 	return string.format(Goals.TEXT.restock, math.max(0, math.ceil(view.shop.restockAt - now)))
 end
 
--- The long goal: the next expansion, then the next weather event and its mutation boost.
+-- The long goal: the next expansion, the crop index, the next compost level, then the next
+-- weather event and its mutation boost.
 function Goals.long(config: any, view: any, coins: number, now: number): string
 	if view.expansionCost then
 		return string.format(
@@ -100,6 +105,17 @@ function Goals.long(config: any, view: any, coins: number, now: number): string
 	if found < total then
 		local bonus = math.floor(config.index.setBonus * 100)
 		return string.format(Goals.TEXT.index, found, total, bonus)
+	end
+	if view.compostCost then
+		local bonus = math.floor(config.compost.bonus * 100 + 0.5)
+		local cost = view.compostCost
+		return string.format(
+			Goals.TEXT.compost,
+			math.min(coins, cost),
+			cost,
+			view.compost + 1,
+			bonus
+		)
 	end
 	local weather, every = config.weather, config.weather.every
 	local current = Rules.weather(config, now)
