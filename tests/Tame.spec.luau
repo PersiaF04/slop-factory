@@ -96,4 +96,11 @@ return function(t)
 		t.expect(Rules.level(Config, 1e6) == Config.bond.maxLevel)
 		t.expect(Rules.canEnter(Config, data, "ridge") and not Rules.canEnter(Config, data, "moon"))
 	end)
+
+	t.test("zones sit apart, wider than their spawn area", function()
+		t.expect(
+			Rules.zoneOrigin(1)[1] == 0 and Rules.zoneOrigin(2)[1] - Rules.zoneOrigin(1)[1] > 80
+		)
+		t.expect(Rules.REACH > 0 and Rules.REACH < 30)
+	end)
 end

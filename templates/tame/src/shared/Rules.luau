@@ -34,6 +34,12 @@ function Rules.rollSources(config: any): { any }
 	return sources
 end
 
+-- Zone `index`'s centre, side by side along X, and how close a player must be to tame.
+Rules.REACH = 12
+function Rules.zoneOrigin(index: number): { number }
+	return { (index - 1) * 120, 0, 0 }
+end
+
 -- Meter position in [0, 1] after `elapsed` seconds: a triangle wave, 0 -> 1 -> 0 per period.
 function Rules.meter(config: any, elapsed: number): number
 	local phase = (elapsed % config.taming.period) / config.taming.period
