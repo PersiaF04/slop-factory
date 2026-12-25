@@ -1,5 +1,9 @@
+local fs = require("@lune/fs")
 local Onboarding = require("../packages/framework/src/Onboarding")
 local OnboardingHint = require("../packages/framework/src/OnboardingHint")
+
+-- Templates wired to Onboarding so far; #151 grows this list until it names every template.
+local WIRED = { "simulator" }
 
 local CONFIG = {
 	steps = {
@@ -109,4 +113,28 @@ return function(t)
 		)
 		t.expect(OnboardingHint.text("Tap", nil) == "Tap" and OnboardingHint.text(nil, nil) == nil)
 	end)
+
+	t.test(
+		"wired templates start, tick, publish and forget onboarding, and show the hint",
+		function()
+			for _, template in WIRED do
+				local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+				for _, call in
+					{
+						"onboarding.start(",
+						"onboarding.tick(",
+						"onboarding.publish(",
+						"onboarding.left(",
+					}
+				do
+					t.expect(string.find(server, call, 1, true), `{template} server lacks {call}`)
+				end
+				local client = fs.readFile(`templates/{template}/src/client/init.client.luau`)
+				t.expect(
+					string.find(client, "OnboardingHint.mount(", 1, true),
+					`{template} client lacks the hint`
+				)
+			end
+		end
+	)
 end
