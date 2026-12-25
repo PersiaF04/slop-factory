@@ -128,10 +128,11 @@ return {
 	name = "Mossgate Defence",
 	returns = {
 		daily = { 50, 75, 100, 150, 200, 250, 500 },
+		offline = { capHours = 12, perHour = 20 },
 		weekend = 1,
 	},
 	rewards = { currency = "Coins", perWave = 10, summonWin = 25, win = 100 },
-	saveVersion = 2,
+	saveVersion = 3,
 	slug = "mossgate-defence",
 	summon = {
 		cost = 50,
