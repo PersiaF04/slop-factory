@@ -8,6 +8,6 @@ mechanics:
   - { id: varied-stage-modules, uses: [Rules.MODULES] }
   - { id: movement-tuning, uses: [Movement] }
   - { id: hazards, uses: [Rules.died, kill = true, spin = true] }
-  - { id: speedrun-timer, gap: 8 }
+  - { id: speedrun-timer, uses: [Rules.clock, Rules.finish, FastestLap] }
   - { id: stage-leaderboard, uses: [GetOrderedDataStore, Rules.reach] }
   - { id: cosmetic-trails, uses: [Rules.trailAt, Rules.equip, wearTrail] }

@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Collector.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -254,6 +255,24 @@ button("Trade", bar, function()
 	local userId = nearby(Config.steal.range)[1] -- the other player must ask back
 	if userId then
 		remotes.TradeAsk:FireServer(userId)
+	end
+end)
+
+-- Game feel (#295): every server-confirmed moment answers with Feedback (kind from View.fx).
+remotes.Fx.OnClientEvent:Connect(function(action: string, id: string?)
+	local kind = View.fx(collection, action, id) :: any
+	if action == "Grab" then
+		Feedback.play(gui, "Grab", kind, { target = grabList })
+	elseif action == "Deliver" then
+		Feedback.play(gui, "Deliver", kind, { target = mineList })
+	elseif action == "Steal" then
+		Feedback.play(gui, "Steal", kind, { target = mineList })
+	elseif action == "Buy" then
+		Feedback.play(gui, "Buy", kind, { target = mineList })
+	elseif action == "Tag" or action == "Tagged" then
+		Feedback.play(gui, "Tag", kind, { target = bar })
+	elseif action == "Rebirth" then
+		Feedback.play(gui, "Rebirth", kind, { target = cash })
 	end
 end)
 
