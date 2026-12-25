@@ -20,6 +20,7 @@ Goals.TEXT = {
 	master = "Win on %s with a maxed loadout",
 	streak = "Day %d streak: +%d Coins tomorrow",
 	event = "Weekend event: x%g match Coins",
+	away = "While you were away: +%d Coins",
 }
 
 -- True while a match is running (the client's snapshot before any match has 0 lives).
@@ -90,6 +91,9 @@ function Goals.hud(config: any, profile: any, coins: number, snapshot: any, boos
 	local text = `{Goals.short(config, profile, coins, snapshot)}\n{Goals.long(config, profile)}`
 	if (profile.streak or 0) > 0 then
 		text ..= "\n" .. string.format(Goals.TEXT.streak, profile.streak, profile.tomorrow)
+	end
+	if (profile.away or 0) > 0 then
+		text ..= "\n" .. string.format(Goals.TEXT.away, profile.away)
 	end
 	if (boost or 0) > 0 then
 		text ..= "\n" .. string.format(Goals.TEXT.event, 1 + (boost :: number))
