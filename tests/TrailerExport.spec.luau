@@ -99,4 +99,29 @@ return function(t)
 			judged.ok and string.find(judged.stdout, "nothing cut", 1, true) and not fs.isDir(dir)
 		)
 	end)
+
+	t.test("a paid series carries the Ad overlay, #ad and the paid-partnership flag", function()
+		local paid = Spec.parse(fs.readFile("games/kite-rush/spec.yaml"), "simulator")
+		paid.promo.paid = true
+		for platform, posts in Export.manifests(paid) do
+			for _, post in posts do
+				t.expect(post.paidPartnership and post.overlay == "Ad", `{platform} {post.file}`)
+				t.expect(post.hashtags[1] == "#ad" and string.find(post.caption, "^#ad Paid"))
+				t.expect(
+					#Export.compliance(post, true) == 0,
+					table.concat(Export.compliance(post, true), "; ")
+				)
+			end
+		end
+	end)
+
+	t.test("compliance refuses an unmarked post once the series is paid", function()
+		local kite = Spec.parse(fs.readFile("games/kite-rush/spec.yaml"), "simulator")
+		local post = Export.manifests(kite).shorts[1]
+		t.expect(not post.paidPartnership and post.overlay == nil, "organic posts carry no Ad")
+		t.expect(#Export.compliance(post, false) == 0, "an organic post may go out")
+		local problems = Export.compliance(post, true)
+		t.expect(#problems == 3, table.concat(problems, "; "))
+		t.expect(string.find(problems[2], "without the in-video Ad overlay", 1, true), problems[2])
+	end)
 end

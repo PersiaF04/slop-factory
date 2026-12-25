@@ -35,6 +35,11 @@ for _, post in Export.manifests(spec, laugh and laugh.keep).shorts do
 		continue
 	end
 	found += 1
+	local problems = Export.compliance(post, spec.promo.paid == true)
+	if #problems > 0 then
+		print(`refused: {table.concat(problems, "; ")}`)
+		process.exit(1)
+	end
 	if youtube then
 		print(
 			`posted {post.file}: https://youtube.com/shorts/{youtube.upload(
