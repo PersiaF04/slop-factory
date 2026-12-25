@@ -77,6 +77,9 @@ return function(t)
 		local done =
 			Rules.goals(Config, { gear = 6, stats = { power = 30000, speed = 30, spirit = 60 } })
 		t.expect(done.next == nil and done.long == nil)
+		local tiered = table.clone(Config)
+		tiered.transformation = { name = "Tiers", charge = {}, tiers = {} } -- no single total
+		t.expect(Rules.goals(tiered, Rules.defaults(Config)).long.name == "Puddle")
 	end)
 
 	t.test("property: a goal is always ahead until the top rank and every technique", function()
