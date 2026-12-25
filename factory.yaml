@@ -7,3 +7,7 @@ ads:
   # Slugs whose new players come from a paid ad test right now. The nightly verdict
   # (tools/analytics) reports them apart and never judges an ad cohort as organic.
   running: []
+# Release cadence (growth research rec 14): `factory approve` refuses a new game while this many
+# published games still lack a kill or scale verdict in docs/retros/.
+cadence:
+  max_live_in_iteration: 5

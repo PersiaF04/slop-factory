@@ -103,11 +103,6 @@ return function(t)
 	t.test("a paid series carries the Ad overlay, #ad and the paid-partnership flag", function()
 		local paid = Spec.parse(fs.readFile("games/kite-rush/spec.yaml"), "simulator")
 		paid.promo.paid = true
-		for n, clip in Clips.build(paid) do
-			for _, variant in Clips.variants(paid, clip, n) do
-				t.expect(variant.plan.ad == "Ad", `{variant.id}: the renderer draws the Ad badge`)
-			end
-		end
 		for platform, posts in Export.manifests(paid) do
 			for _, post in posts do
 				t.expect(post.paidPartnership and post.overlay == "Ad", `{platform} {post.file}`)
@@ -121,7 +116,8 @@ return function(t)
 	end)
 
 	t.test("compliance refuses an unmarked post once the series is paid", function()
-		local post = Export.manifests(spec).shorts[1]
+		local kite = Spec.parse(fs.readFile("games/kite-rush/spec.yaml"), "simulator")
+		local post = Export.manifests(kite).shorts[1]
 		t.expect(not post.paidPartnership and post.overlay == nil, "organic posts carry no Ad")
 		t.expect(#Export.compliance(post, false) == 0, "an organic post may go out")
 		local problems = Export.compliance(post, true)

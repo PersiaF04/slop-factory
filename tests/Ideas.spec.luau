@@ -1,6 +1,7 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Approve = require("../tools/factory/ideas/approve")
+local Budget = require("../tools/factory/budget")
 local Cli = require("../tools/factory/cli")
 local Distinct = require("../tools/factory/distinct")
 local Ideas = require("../tools/factory/ideas")
@@ -110,4 +111,40 @@ return function(t)
 			t.expect(not select(2, Approve.main("nope", drafts, gamesDir)))
 		end
 	)
+
+	t.test("approve waits while too many published games are still iterating", function()
+		local drafts, gamesDir, retros =
+			"build/test-cadence-drafts", "build/test-cadence-games", "build/test-cadence-retros"
+		Ideas.main(TRENDS_PATH, REPORT_PATH, drafts)
+		local limit = Budget.maxLive()
+		t.expect(limit == 5, "factory.yaml's cadence limit")
+		local live = {}
+		for i = 1, limit do
+			local slug = if i == 1 then "kite-rush" else `live-{i}`
+			live[slug] = { name = `Live {i}`, template = "obby", publish = { universeId = i } }
+			fs.writeDir(`{gamesDir}/{slug}`)
+			fs.writeFile(`{gamesDir}/{slug}/spec.yaml`, serde.encode("yaml", live[slug]))
+		end
+		live.unpublished = { name = "Quiet", template = "obby" }
+		t.expect(#Budget.inIteration(live, {}) == limit, "unpublished games never count")
+		local slug = fs.readDir(drafts)[1]
+		local notes, ok = Approve.main(slug, drafts, gamesDir, retros)
+		t.expect(
+			not ok and string.find(notes[2], `{limit} published games still iterating`),
+			notes[2]
+		)
+		-- A scale verdict for kite-rush (the fixture record, re-decided) frees one slot.
+		local record = string.gsub(
+			fs.readFile("tests/fixtures/retros/kite-rush.yaml"),
+			"verdict: iterate",
+			"verdict: scale"
+		)
+		fs.writeDir(retros)
+		fs.writeFile(`{retros}/kite-rush.yaml`, record)
+		local again, approved = Approve.main(slug, drafts, gamesDir, retros)
+		fs.removeDir(drafts)
+		fs.removeDir(gamesDir)
+		fs.removeDir(retros)
+		t.expect(approved, table.concat(again, "\n"))
+	end)
 end
