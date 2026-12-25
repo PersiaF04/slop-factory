@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local Cues = require(ReplicatedStorage.Framework.Cues)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Raise.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
@@ -17,6 +18,7 @@ local Panels = require(ReplicatedStorage.Framework.Panels)
 local Rules = require(ReplicatedStorage.Raise.Rules)
 local Slots = require(ReplicatedStorage.Raise.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
+local Topbar = require(ReplicatedStorage.Framework.Topbar)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local remotes = ReplicatedStorage:WaitForChild("RaiseRemotes")
 local player = Players.LocalPlayer
@@ -49,7 +51,8 @@ if #boardDefs > 0 then
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
 	local host = { gui = gui, cas = ContextActionService, menu = true }
-	menuPanels.boards = LeaderboardPanel.mount(remotes, { boards = boards }, host)
+	menuPanels.boards =
+		LeaderboardPanel.mount(remotes, { boards = boards, openPad = "ButtonL1" }, host)
 end
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 
@@ -142,12 +145,13 @@ end
 
 -- Shop items along the bottom, each with a key and gamepad shortcut.
 local keys = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three }
-local pads = { Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonB }
+-- The B button stays free: TopbarPlus clears its icon focus with it (Devin Review on #771).
+local pads = { Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonR1 }
 for i, item in Config.items do
 	local function buy()
 		remotes.Care:FireServer(item.id)
 	end
-	button(`{item.name} {item.cost}\n+{item.amount} {item.stat}`, Slots.items, i, buy)
+	button(`{item.name}\n{item.cost}\n+{item.amount} {item.stat}`, Slots.items, i, buy)
 	ContextActionService:BindAction(`Raise{item.id}`, function(_, state)
 		if state == Enum.UserInputState.Begin then
 			buy()
@@ -185,23 +189,33 @@ local releaseButton = button(Config.lineage.name, Slots.release, 1, function()
 end)
 releaseButton.Visible = false
 
--- The menu: one button per panel, every panel closed until tapped, at most one open.
-local roots, n = {}, 0
+-- The menu: one top-bar icon per panel (TopbarPlus, vendored, MPL-2.0; gamepad-selectable
+-- and clear of the HUD), every panel closed until tapped, at most one open.
+local roots, menus = {}, {}
 for _, name in Rules.MENU_ORDER do
 	local entry = menuPanels[name]
 	if entry then
-		n += 1
 		roots[name] = entry.root
-		menuPanels[name].button = button(Rules.MENU[name], Slots.menu, n, entry.toggle)
+		table.insert(menus, { id = `menu:{name}`, label = Rules.MENU[name], open = entry.toggle })
 	end
 end
 Panels.exclusive(roots, function(root, changed)
 	root:GetPropertyChangedSignal("Visible"):Connect(changed)
 end)
--- A waiting daily reward is a badge on its menu button, never a panel that opens by itself.
+local cueState, cues = Cues.new(), {}
+local topbar = Topbar.mount(
+	require(ReplicatedStorage.Vendor.TopbarPlus),
+	menus,
+	cueState,
+	function()
+		return cues
+	end
+)
+-- A waiting daily reward is a dot on the Daily icon, never a panel that opens by itself.
 remotes.StreakSync.OnClientEvent:Connect(function(streak)
-	local label = Rules.MENU.daily
-	menuPanels.daily.button.Text = if streak.ready then `{label} {Rules.MENU.ready}` else label
+	local today = workspace:GetServerTimeNow() // 86400
+	cues = if streak.ready then { Cues.dot(`daily:{today}`, "menu:daily") } else {}
+	topbar.sync()
 end)
 
 local view: any = nil
@@ -215,12 +229,17 @@ local function render()
 	end
 	growth.Text = Rules.growthLabel(view)
 	local social = Config.social and Config.social.friendBonus
-	local together = if view.friends > 0
-		then ` · Friends +{view.friends}%`
-		elseif social then ` · Friends +{math.floor(social.perFriend * 100)}% each`
-		else ""
-	local weekend = if view.event > 0 then ` · Weekend +{view.event}%` else ""
-	goals.Text = `{view.goal} · {view.longGoal}{together}{weekend}`
+	local bonuses = {}
+	if view.friends > 0 then
+		table.insert(bonuses, `Friends +{view.friends}%`)
+	elseif social then
+		table.insert(bonuses, `Friends +{math.floor(social.perFriend * 100)}% each`)
+	end
+	if view.event > 0 then
+		table.insert(bonuses, `Weekend +{view.event}%`)
+	end
+	local lines = { view.goal, view.longGoal, table.concat(bonuses, " · ") }
+	goals.Text = table.concat(lines, "\n")
 	releaseButton.Visible = view.canRelease
 	for _, accessory in Config.accessories do
 		local owned = view.wardrobe and view.wardrobe[accessory.id]
