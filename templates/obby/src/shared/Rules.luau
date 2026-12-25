@@ -20,7 +20,6 @@ function Rules.defaults(): { [string]: any }
 		bestTime = 0, -- fastest clean lap in seconds (0: none yet)
 		weekend = false, -- earned the weekend event trail
 		lastSeen = 0, -- unix seconds at the last leave, for the overnight skip
-		badges = {},
 	}
 end
 
