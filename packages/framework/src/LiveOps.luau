@@ -33,9 +33,10 @@ function LiveOps.new(options: Options)
 	local streak = options.config.streak
 	local daily = streak
 		and { currency = streak.currency, rewards = streak.rewards, resetHourUtc = streak.resetHour }
-	local now = options.clock or function()
-		return workspace:GetServerTimeNow()
-	end
+	local now: () -> number = options.clock
+		or function(): number
+			return workspace:GetServerTimeNow()
+		end
 	local remote = RemoteConfig.new({
 		defaults = { events = options.config.events or {} },
 		fetch = RemoteConfig.fromDataStore(options.store, LiveOps.ENTRY),
