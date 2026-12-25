@@ -1,7 +1,8 @@
 --!strict
 -- The raise world (#733), built from the spec at server start: a meadow with the spawn, the
 -- creature's round pen in the middle, a pantry stand with one crate per care item, a wardrobe
--- rack with one hanger per accessory and the sanctuary hill that released creatures go to.
+-- rack with one hanger per accessory and the sanctuary hill that released creatures go to,
+-- ringed by seeded trees and rocks (MapKit: each game its own), under a sky per theme.
 -- Anchored parts only (no models from the Creator Store), so it streams with StreamingEnabled.
 -- `rbx` holds the engine types: the globals in game, @lune/roblox in tests.
 
@@ -9,8 +10,14 @@ local World = {}
 
 World.SIZE = 160 -- meadow width
 World.PEN = 12 -- pen radius
-World.STATIONS =
-	{ Pen = { 0, 0 }, Pantry = { -28, -20 }, Wardrobe = { 28, -20 }, Sanctuary = { 0, -56 } }
+World.SCENERY = 24 -- seeded trees and rocks
+World.CLEAR = 18 -- studs between props and from stations: room for all 24 in any seed
+World.STATIONS = {
+	Pen = { 0, 0 },
+	Pantry = { -28, -20 },
+	Wardrobe = { 28, -20 },
+	Sanctuary = { 0, -56 },
+} :: { [string]: { number } }
 World.SPAWN = { 0, 30 }
 
 local function rgb(hex: string): { number }
@@ -101,8 +108,73 @@ function World.build(config: any, MapKit: any, rbx: any, parent: any): any
 	local glow = block(sanctuary, "Arch", v(12, 1.5, 1.5), at(sx, 13.5, sz), palette.accent)
 	glow.Material = Enum.Material.Neon
 
+	-- Seeded scenery: each game gets its own trees and rocks, clear of every station.
+	local scenery = model("Scenery", root)
+	local reserved: { { number } } = { World.SPAWN }
+	for _, spot in World.STATIONS do
+		table.insert(reserved, spot)
+	end
+	local props = MapKit.scatter(
+		MapKit.seed(config.slug or "raise"),
+		{ "Tree", "Rock" },
+		World.SCENERY,
+		World.SIZE - 20,
+		reserved,
+		World.CLEAR
+	)
+	for _, prop in props do
+		local s, turn = prop.scale, rbx.CFrame.Angles(0, math.rad(prop.rotation), 0)
+		if prop.prop == "Tree" then
+			block(scenery, "Trunk", v(1.5, 6, 1.5) * s, at(prop.x, 3 * s, prop.z), palette.ground)
+			local crown =
+				block(scenery, "Crown", v(7, 7, 7) * s, at(prop.x, 8 * s, prop.z), palette.light)
+			crown.Shape, crown.Material = Enum.PartType.Ball, Enum.Material.Grass
+		else
+			local rock = block(
+				scenery,
+				"Rock",
+				v(4, 2.5, 3) * s,
+				at(prop.x, 1, prop.z) * turn,
+				palette.ground
+			)
+			rock.Material = Enum.Material.Slate
+		end
+	end
 	root.Parent = parent
 	return { root = root, crates = crates, hangers = hangers }
+end
+
+-- Sky and light per theme: a bright morning for a light primary colour, a sunset for a dark
+-- one, the haze tinted from the theme and procedural clouds (no skybox assets).
+World.SKY = {
+	morning = { clock = 10, brightness = 3, density = 0.3, haze = 1, cover = 0.5, stars = 0 },
+	sunset = { clock = 17.6, brightness = 2, density = 0.4, haze = 2, cover = 0.65, stars = 2000 },
+}
+
+function World.preset(theme: { primary: string }): string
+	local c = rgb(theme.primary)
+	local luma = (0.299 * c[1] + 0.587 * c[2] + 0.114 * c[3]) / 255
+	return if luma >= 0.45 then "morning" else "sunset"
+end
+
+function World.sky(config: any, MapKit: any, rbx: any, lighting: any, terrain: any?)
+	local theme = config.theme or { primary = "#e8590c", accent = "#74c0fc" }
+	local preset, palette = World.SKY[World.preset(theme)], MapKit.palette(theme)
+	local function tint(c: { number }, white: number): any
+		return rbx.Color3.fromRGB(c[1], c[2], c[3]):Lerp(rbx.Color3.new(1, 1, 1), white)
+	end
+	lighting.ClockTime, lighting.Brightness = preset.clock, preset.brightness
+	lighting.OutdoorAmbient = tint(palette.light, 0.6)
+	local sky = rbx.Instance.new("Sky")
+	sky.StarCount, sky.SunAngularSize, sky.Parent = preset.stars, 16, lighting
+	local atmosphere = rbx.Instance.new("Atmosphere")
+	atmosphere.Density, atmosphere.Haze = preset.density, preset.haze
+	atmosphere.Color, atmosphere.Decay = tint(palette.light, 0.5), tint(palette.accent, 0.3)
+	atmosphere.Parent = lighting
+	if terrain then
+		local clouds = rbx.Instance.new("Clouds")
+		clouds.Cover, clouds.Density, clouds.Parent = preset.cover, 0.7, terrain
+	end
 end
 
 return World

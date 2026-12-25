@@ -53,7 +53,7 @@ The factory only records and recommends. The owner approves every spec, release,
 | `raise` | Raise a creature | Cares for a creature that grows, evolves and is released | No playtest bot or sim model yet |
 | `tame` | Tame | Tames wild creatures, builds a roster and bonds with them | No playtest bot yet |
 | `rng` | RNG | Rolls for rarities with published odds, luck and pity | Bot and economy sim pass |
-| `defense` | Tower defense | Places units, survives waves and summons new units | Bot and economy sim pass |
+| `defense` | Tower defense | Places units, survives waves and summons new units; its gate, portal and themed sky build from the spec at server start | Bot and economy sim pass |
 | `rpg` | RPG | Picks a class, levels up, quests and runs dungeons | Bot and economy sim pass |
 | `fighter` | Fighter | Trains stats, learns techniques, transforms and raids bosses | Bot and economy sim pass |
 

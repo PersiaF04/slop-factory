@@ -1,6 +1,6 @@
 # Art: from Blender to a game
 
-Templates show placeholder blocks until a game has its own models. This guide covers getting a game's original models from Blender into the game.
+Templates show placeholder blocks until a game has its own models. This guide covers getting a game's original models from Blender into the game. For the list of pieces to make, with a prompt and a size for each, see [art kits](art-kits.md).
 
 ## 1. Start the manifest
 

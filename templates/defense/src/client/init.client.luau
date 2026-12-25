@@ -9,17 +9,20 @@ local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPane
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Defense.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local Feel = require(ReplicatedStorage.Defense.Feel)
 local Goals = require(ReplicatedStorage.Defense.Goals)
 local Meta = require(ReplicatedStorage.Defense.Meta)
 local Odds = require(ReplicatedStorage.Framework.Odds)
+local Panels = require(ReplicatedStorage.Framework.Panels)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local Style = require(ReplicatedStorage.Framework.Style)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Defense.Rules)
+local Slots = require(ReplicatedStorage.Defense.Slots)
 local Trade = require(ReplicatedStorage.Defense.Trade)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
@@ -29,6 +32,7 @@ local font = (Enum.Font :: any)[style.font]
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "DefenseUI", false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
 -- which Feedback plays honour (#342).
@@ -38,19 +42,24 @@ local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEve
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-AccessibilityPanel.mount(remotes, nil, { gui = gui })
+local accessibility = AccessibilityPanel.mount(remotes, nil, { gui = gui, menu = true })
 -- Daily streak (Coins) and live events: StreakSync in, ClaimStreak out (#337).
 remotes:WaitForChild("StreakSync")
-StreakPanel.mount(remotes, nil, { gui = gui })
+local streak = StreakPanel.mount(remotes, nil, { gui = gui, menu = true })
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
+local boards: any = nil
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
 if #boardDefs > 0 then
-	local boards = {}
+	local defs = {}
 	for _, def in boardDefs do
-		table.insert(boards, { id = def.id, title = def.stat })
+		table.insert(defs, { id = def.id, title = def.stat })
 	end
-	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
+	boards = LeaderboardPanel.mount(
+		remotes,
+		{ boards = defs },
+		{ gui = gui, cas = ContextActionService, menu = true }
+	)
 end
 
 -- Text takes its font and outline from the spec's style (Style presets, #208).
@@ -69,14 +78,10 @@ local function make(className: string, props: { [string]: any }, parent: Instanc
 	return instance
 end
 
-local function button(text: string, position: UDim2, onClick: () -> ()): TextButton
-	local b = make("TextButton", {
-		Text = text,
-		Position = position,
-		Size = UDim2.fromScale(0.22, 0.09),
-		AnchorPoint = Vector2.new(0.5, 1),
-		TextScaled = true,
-	}, gui)
+-- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
+local function button(text: string, slot: any, onClick: () -> (), i: number?): TextButton
+	local b = make("TextButton", { Text = text, TextScaled = true }, gui)
+	Fit.apply(b, slot, i)
 	make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, b)
 	make("UISizeConstraint", { MinSize = Vector2.new(56, 44) }, b) -- touch-target minimum
 	b.Activated:Connect(onClick)
@@ -84,22 +89,18 @@ local function button(text: string, position: UDim2, onClick: () -> ()): TextBut
 end
 
 local status = make("TextLabel", {
-	Size = UDim2.fromScale(0.6, 0.07),
-	Position = UDim2.fromScale(0.5, 0.02),
-	AnchorPoint = Vector2.new(0.5, 0),
 	TextScaled = true,
 	BackgroundTransparency = 0.4,
 	Text = "Pick a difficulty",
 }, gui)
+Fit.apply(status, Slots.status)
 
 -- Next goal (under 2 minutes) and the longer goal, from the synced profile, Coins and match.
 local goals = make("TextLabel", {
-	Size = UDim2.fromScale(0.5, 0.08),
-	Position = UDim2.fromScale(0.6, 0.1), -- clear of the lobby panel on the left
-	AnchorPoint = Vector2.new(0.5, 0),
 	TextScaled = true,
 	BackgroundTransparency = 0.6,
 }, gui)
+Fit.apply(goals, Slots.goals)
 make("UITextSizeConstraint", { MinTextSize = 14 }, goals)
 local profile = { units = {}, loadout = {}, dry = 0 }
 local snapshot: any = { wave = 0, lives = 0, cash = {}, towers = {}, enemies = {} }
@@ -204,15 +205,15 @@ end)
 
 -- Thumb-zone actions: difficulties to start a match, next wave, and which unit to place.
 for i, difficulty in Config.difficulties do
-	button(difficulty.name, UDim2.fromScale(0.14 + (i - 1) * 0.24, 0.86), function()
+	button(difficulty.name, Slots.difficulty, function()
 		remotes.StartMatch:FireServer(difficulty.id)
-	end)
+	end, i)
 end
-button("Next wave", UDim2.fromScale(0.26, 0.97), function()
+button("Next wave", Slots.nextwave, function()
 	remotes.StartWave:FireServer()
 end)
 local unitButton
-unitButton = button(units[selected].name, UDim2.fromScale(0.74, 0.97), function()
+unitButton = button(units[selected].name, Slots.unit, function()
 	selected = selected % #units + 1
 	unitButton.Text = units[selected].name
 end)
@@ -221,12 +222,12 @@ end)
 -- per unit a direct buy at its average summon cost, a level-up and a loadout toggle.
 local collection = Collectibles.new(Config.collection)
 local lobby = make("ScrollingFrame", {
-	Size = UDim2.fromScale(0.3, 0.55),
-	Position = UDim2.fromScale(0.01, 0.12),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	CanvasSize = UDim2.new(),
 	BackgroundTransparency = 0.5,
+	Visible = false,
 }, gui)
+Fit.apply(lobby, Slots.lobby)
 make("UIListLayout", { Padding = UDim.new(0, 4) }, lobby)
 local function row(className: string, text: string, onClick: (() -> ())?)
 	local entry =
@@ -322,7 +323,7 @@ remotes.TradeSync.OnClientEvent:Connect(function(view)
 end)
 player:GetAttributeChangedSignal("SummonRestricted"):Connect(refreshLobby)
 -- Trade asks the nearest other player (30 studs); it opens once they tap Trade on you too.
-button("Trade", UDim2.fromScale(0.86, 0.86), function()
+button("Trade", Slots.trade, function()
 	local mine = player.Character and player.Character:GetPivot().Position
 	local best, bestDistance = nil, 30
 	for _, other in Players:GetPlayers() do
@@ -341,13 +342,11 @@ showGoals()
 
 -- Other players' Rare-or-better summons, toasted for a few seconds in their rarity colour.
 local toast = make("TextLabel", {
-	Size = UDim2.fromScale(0.5, 0.05),
-	Position = UDim2.fromScale(0.6, 0.19),
-	AnchorPoint = Vector2.new(0.5, 0),
 	TextScaled = true,
 	BackgroundTransparency = 0.6,
 	Visible = false,
 }, gui)
+Fit.apply(toast, Slots.toast)
 make("UITextSizeConstraint", { MinTextSize = 14 }, toast)
 local shown = 0
 remotes:WaitForChild("RewardToast").OnClientEvent:Connect(function(pull)
@@ -361,6 +360,40 @@ remotes:WaitForChild("RewardToast").OnClientEvent:Connect(function(pull)
 		task.delay(4, function()
 			toast.Visible = mine ~= shown and toast.Visible -- a newer toast keeps its own timer
 		end)
+	end
+end)
+
+-- The menu column (#729): every panel starts closed and Panels.exclusive keeps at most one
+-- open, however it opened (menu button, key or gamepad binding).
+local roots: { [string]: any } =
+	{ units = lobby, daily = streak.root, settings = accessibility.root }
+if boards then
+	roots.boards = boards.root
+end
+Panels.exclusive(roots, function(root, fn)
+	root:GetPropertyChangedSignal("Visible"):Connect(fn)
+end)
+local menu = {
+	{ "Units", "units" },
+	{ "Daily", "daily" },
+	{ "Settings", "settings" },
+}
+if boards then
+	table.insert(menu, 3, { "Boards", "boards" })
+end
+local dailyButton
+for i, entry in menu do
+	local made = button(entry[1], Slots.menu, function()
+		Panels.toggle(roots, entry[2])
+	end, i)
+	if entry[2] == "daily" then
+		dailyButton = made
+	end
+end
+-- A waiting claim dots the Daily button instead of opening a blocking panel.
+remotes:WaitForChild("StreakSync").OnClientEvent:Connect(function(view)
+	if dailyButton then
+		dailyButton.Text = if view.ready then "Daily •" else "Daily"
 	end
 end)
 

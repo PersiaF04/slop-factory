@@ -213,6 +213,7 @@ for _, name in Rules.MENU_ORDER do
 	local entry = menuPanels[name]
 	if entry then
 		roots[name] = entry.root
+		entry.root.ZIndex = 2 -- an open panel draws over the HUD it shares the gui with
 		table.insert(menus, { id = `menu:{name}`, label = Rules.MENU[name], open = entry.toggle })
 	end
 end
@@ -308,5 +309,5 @@ task.spawn(function()
 		render()
 	end
 end)
-OnboardingHint.mount(gui, player, 0.72) -- first-minute hints, clear of bars and buttons
+Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- first-minute hints, under the bars
 gui.Parent = player:WaitForChild("PlayerGui")
