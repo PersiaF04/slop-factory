@@ -1,8 +1,10 @@
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
+local serde = require("@lune/serde")
 local Art = require("./art/import")
 local Assets = require("./assets")
+local Calendar = require("../trailer/calendar")
 local Manifest = require("./art/manifest")
 local Cli = require("./cli")
 local Generate = require("./generate")
@@ -20,6 +22,9 @@ if command.name == "ideas" then
 	process.exit(0)
 end
 
+if command.name == "promo" then
+	command.template = tostring(serde.decode("yaml", fs.readFile(command.spec)).template)
+end
 local spec, errors = Spec.parse(fs.readFile(command.spec), command.template)
 if not spec then
 	print(`{command.spec} is invalid:\n  {table.concat(errors, "\n  ")}`)
@@ -50,6 +55,13 @@ elseif command.name == "art" then
 	end, upload :: any)
 	fs.writeFile(command.spec, Art.writeBack(fs.readFile(command.spec), ids))
 	print(`wrote art ids to {command.spec}; run 'new' to regenerate the game`)
+elseif command.name == "promo" then
+	local dir = `out/promo/{spec.slug}`
+	local slots = Calendar.build(spec)
+	fs.writeDir(dir)
+	fs.writeFile(`{dir}/calendar.json`, serde.encode("json", slots, true))
+	fs.writeFile(`{dir}/checklist.md`, Calendar.checklist(spec, slots))
+	print(`wrote {#slots} scheduled posts to {dir}/calendar.json and checklist.md`)
 elseif command.name == "new" then
 	local folder = string.match(command.spec, "^(.*)/[^/]+$") or "."
 	for name, content in Generate.files(command.template, spec, command.spec) do
