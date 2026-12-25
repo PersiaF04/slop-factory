@@ -51,10 +51,10 @@ social:
 monetization:
   # Placeholder ids until the products exist on Roblox.
   products:
-    - { id: 1, name: Gem Pack, grant: { currency: Gems, amount: 100 } }
+    - { id: 1, name: Gem Pack, price: 49, grant: { currency: Gems, amount: 100 } }
   passes:
-    - { id: 2, name: Double Breeze, perk: { bonus: 1 } }
-    - { id: 3, name: Auto Train, perk: { autoTrain: true } }
-    - { id: 4, name: Lucky Kite, perk: { luck: 1 } }
+    - { id: 2, name: Double Breeze, price: 199, perk: { bonus: 1 } }
+    - { id: 3, name: Auto Train, price: 99, perk: { autoTrain: true } }
+    - { id: 4, name: Lucky Kite, price: 199, perk: { luck: 1 } }
 badges:
   - { id: firstHatch, name: Egg Cracker, description: Hatch your first kite, on: hatch }

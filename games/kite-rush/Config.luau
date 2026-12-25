@@ -58,16 +58,19 @@ return {
 				id = 2,
 				name = "Double Breeze",
 				perk = { bonus = 1 },
+				price = 199,
 			},
 			{
 				id = 3,
 				name = "Auto Train",
 				perk = { autoTrain = true },
+				price = 99,
 			},
 			{
 				id = 4,
 				name = "Lucky Kite",
 				perk = { luck = 1 },
+				price = 199,
 			},
 		},
 		products = {
@@ -75,6 +78,7 @@ return {
 				grant = { amount = 100, currency = "Gems" },
 				id = 1,
 				name = "Gem Pack",
+				price = 49,
 			},
 		},
 	},

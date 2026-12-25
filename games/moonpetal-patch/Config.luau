@@ -33,11 +33,13 @@ return {
 				id = 32,
 				name = "Big Garden",
 				perk = { slots = 6 },
+				price = 199,
 			},
 			{
 				id = 33,
 				name = "Quick Grow",
 				perk = { growth = 0.5 },
+				price = 99,
 			},
 		},
 		products = {
@@ -45,6 +47,7 @@ return {
 				grant = { action = "restock" },
 				id = 31,
 				name = "Restock Now",
+				price = 49,
 			},
 		},
 	},
