@@ -71,7 +71,7 @@ local function roll(player: Player, data: any)
 			return rng:NextNumber()
 		end)
 	end)
-	analytics.custom(player, "Rolled", Rules.rank(Config, item.rarity))
+	analytics.onboarding(player, "FirstCollect") -- the first roll is the first reward
 	player:SetAttribute("Dry", data.dry)
 	result:FireClient(player, item.id, data.index)
 end
