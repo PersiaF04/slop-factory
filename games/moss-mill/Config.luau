@@ -109,9 +109,9 @@ return {
 	plots = 6,
 	rebirth = {
 		baseCost = 9000,
-		bonusPerRebirth = 0.5,
+		bonusPerRebirth = 0.1,
 		currency = "Cash",
-		growth = 1.5,
+		growth = 1.11,
 		reset = { "Cash" },
 	},
 	returns = {
