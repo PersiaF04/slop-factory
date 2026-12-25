@@ -43,6 +43,7 @@ return function(t)
 		t.expect(select(1, Content.needs("dead drunk")) == "mature", "the highest need wins")
 		local spec = table.clone(SAMPLE)
 		spec.slug = "kill-kites"
+		spec.promo = { moments = { { kind = "boss-kill" } } }
 		t.expect(#Content.check(spec) == 0)
 	end)
 end

@@ -11,9 +11,16 @@ local Content = {}
 
 Content.WORDS = serde.decode("json", fs.readFile("tools/factory/content.json"))
 
--- Fields that are never shown to players.
-local SKIP =
-	{ slug = true, id = true, template = true, audience = true, primary = true, accent = true }
+-- Fields that are never shown to players: ids, enum values (`kind`) and colours.
+local SKIP = {
+	slug = true,
+	id = true,
+	kind = true,
+	template = true,
+	audience = true,
+	primary = true,
+	accent = true,
+}
 
 local function collect(value: any, path: string, out: { { path: string, text: string } })
 	if type(value) == "string" then
