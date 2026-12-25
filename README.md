@@ -69,3 +69,5 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 ## Develop
 
 See [AGENTS.md](AGENTS.md) for the working agreement and local checks (`tools/ci-tools.sh` installs the pinned toolchain in CI, `tools/vendor.sh` fetches pinned third-party Luau), and [docs/decisions.md](docs/decisions.md) for why things are the way they are. `tests/Readme.spec.luau` fails when a template, tool or spec field is missing from this README.
+
+**Template scorecard:** `lune run tools/scorecard` scores every template against the [#295](https://github.com/PersiaF04/slop-factory/issues/295) strength bar (time to fun, session goals, progression curve, return hooks, social pull, game feel, monetisation, genre benchmark, devices) and writes [the scorecard](docs/scorecard.md). An item with no measuring tool yet fails and names the tool it waits on; `tests/Scorecard.spec.luau` fails when the scorecard is stale.
