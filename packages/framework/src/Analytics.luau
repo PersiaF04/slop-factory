@@ -20,6 +20,9 @@ Analytics.CUSTOM = {
 	"OnboardingSkipped",
 	"OnboardingDropOff",
 	"ClipJoin",
+	"Transformed",
+	"RaidCleared",
+	"TierUnlocked",
 }
 -- The tutorial ends at this onboarding step; leaving before it logs TutorialDropOff.
 Analytics.TUTORIAL_END = "FirstUpgrade"
