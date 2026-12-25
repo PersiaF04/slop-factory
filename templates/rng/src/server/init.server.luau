@@ -12,6 +12,7 @@ local Collectibles = require(Framework.Collectibles)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
 local Odds = require(Framework.Odds)
+local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Rng.Rules)
@@ -92,8 +93,22 @@ end
 local rng = Random.new()
 local lastRoll: { [Player]: number } = {}
 local autoOn: { [Player]: boolean } = {}
+local roll: (Player, any) -> ()
+-- First minute: roll once, then fill the index. The guarantee is one roll the server makes.
+local onboarding = Onboarding.new({
+	steps = { { id = "Roll", hint = "Tap Roll to find your first wisp" } },
+	nextGoal = "Fill your collection index",
+}, {
+	analytics = analytics,
+	grant = function(player)
+		local data = saves.get(player)
+		if data then
+			roll(player, data)
+		end
+	end,
+})
 
-local function roll(player: Player, data: any)
+function roll(player: Player, data: any)
 	local now = os.clock()
 	if not Rules.ready(Config, lastRoll[player], now) then
 		return
@@ -109,6 +124,7 @@ local function roll(player: Player, data: any)
 		equip(player, data, item.id)
 	end
 	analytics.onboarding(player, "FirstCollect") -- the first roll is the first reward
+	onboarding.rewarded(player)
 	player:SetAttribute("Dry", data.dry)
 	result:FireClient(player, item.id, data.index)
 end
@@ -129,7 +145,10 @@ local function remote(name: string, checks: { any }, handler: (Player, any, ...a
 	}))
 end
 
-remote("Roll", {}, roll)
+remote("Roll", {}, function(player, data)
+	roll(player, data)
+	onboarding.did(player, "Roll")
+end)
 remote("Equip", { Validate.string(32) }, function(player, data, id)
 	equip(player, data, id)
 end)
@@ -142,6 +161,8 @@ task.spawn(function()
 	while true do
 		task.wait(Config.roll.seconds)
 		for _, player in Players:GetPlayers() do
+			onboarding.tick(player)
+			onboarding.publish(player)
 			local data = saves.get(player)
 			if data then
 				player:SetAttribute("Luck", luck(player, data))
@@ -160,6 +181,7 @@ local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if data and player.Parent then
 		analytics.joined(player)
+		onboarding.start(player, next(data.index) ~= nil)
 		player:SetAttribute("Dry", data.dry)
 		player:SetAttribute("Equipped", data.equipped)
 		player.CharacterAdded:Connect(function(character)
@@ -179,6 +201,7 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
+	onboarding.left(player)
 	lastRoll[player], autoOn[player] = nil, nil
 	saves.release(player)
 end)

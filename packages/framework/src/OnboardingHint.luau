@@ -21,7 +21,7 @@ function OnboardingHint.mount(gui: ScreenGui, player: Player, y: number?): TextL
 	local label = Instance.new("TextLabel")
 	label.Name = "OnboardingHint"
 	label.AnchorPoint = Vector2.new(0.5, 0)
-	label.Position, label.Size = UDim2.fromScale(0.5, y or 0.16), UDim2.fromScale(0.6, 0.07)
+	label.Position, label.Size = UDim2.fromScale(0.5, y or 0.16), UDim2.fromScale(0.5, 0.07)
 	label.BackgroundTransparency, label.TextScaled = 0.3, true
 	local size = Instance.new("UITextSizeConstraint")
 	size.MinTextSize, size.Parent = 14, label
