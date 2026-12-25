@@ -99,4 +99,15 @@ return function(t)
 		t.expect(data.rebirths == 1 and next(data.built) == nil and data.pending == 0)
 		t.expect(Rebirth.cost(Config.rebirth, data.rebirths) == 20000)
 	end)
+
+	t.test("plots and button slots never overlap", function()
+		local a, b = Rules.plotOrigin(1), Rules.plotOrigin(2)
+		t.expect(a[1] == 0 and b[1] - a[1] > Rules.PLOT_SIZE, "a gap between plots")
+		local half = Rules.PLOT_SIZE / 2
+		for i = 1, #Config.buttons do
+			local x, pad, build = Rules.slot(i)
+			t.expect(math.abs(x) < half and math.abs(pad[3]) < half and pad[3] > build[3])
+			t.expect(i == 1 or x > Rules.slot(i - 1), "one lane per button")
+		end
+	end)
 end
