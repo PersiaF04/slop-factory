@@ -249,7 +249,9 @@ end)
 
 remotes.WorldSync.OnClientEvent:Connect(function(world)
 	cash.Text = `{Config.cash} {balance()}`
-	fill(beltList, View.belt(collection, world.belt, world.now, balance()), function(row)
+	local rows =
+		View.belt(collection, world.belt, world.now, balance(), player:GetAttribute("Rebirths"))
+	fill(beltList, rows, function(row)
 		remotes.Buy:FireServer(row.uid)
 	end, function(row)
 		return not row.canBuy
