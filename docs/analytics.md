@@ -30,6 +30,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `OnboardingDone` | `Onboarding`: seconds from start to finishing the last step |
 | `OnboardingSkipped` | `Onboarding`: 1 when a returning player skips it |
 | `OnboardingDropOff` | `Onboarding`: steps completed when the player left mid-onboarding |
+| `ClipJoin` | 1 when a player joins through a promo post's deep link; custom fields `platform` (CustomField01) and `clip` variant id (CustomField02) from its `launchData` |
 
 ## Errors
 
