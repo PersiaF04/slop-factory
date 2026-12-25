@@ -209,6 +209,17 @@ remote("ClaimDaily", {}, function(player, data)
 	daily:FireClient(player, data.lures - before, data.daily and data.daily.streak or 0)
 end)
 
+-- Prestige: release a max-level creature for a permanent blessing and a lure.
+remote("Release", { Validate.string(12) }, function(player, data, uid)
+	local creature = data.roster[uid]
+	if creature and Rules.release(Config, data, uid) then
+		analytics.custom(player, "Released", data.blessings)
+		player:SetAttribute("Lures", data.lures)
+		result:FireClient(player, "released", creature.id)
+		sync(player, data)
+	end
+end)
+
 local zoneIds = {}
 for _, zone in Config.zones do
 	table.insert(zoneIds, zone.id)
