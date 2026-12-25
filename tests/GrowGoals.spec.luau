@@ -16,8 +16,8 @@ return function(t)
 		data.seeds.glowbean = 1
 		t.expect(Goals.short(Config, view(data, 0), 0, 0) == Goals.TEXT.plant:format("Glowbean"))
 		Rules.plant(Config, data, 1, "glowbean", 0)
-		t.expect(Goals.short(Config, view(data, 1), 0, 1) == "Glowbean ripe in 59s")
-		t.expect(Goals.short(Config, view(data, 60), 0, 60) == "Harvest your Glowbean")
+		t.expect(Goals.short(Config, view(data, 1), 0, 1) == "Glowbean ripe in 24s")
+		t.expect(Goals.short(Config, view(data, 25), 0, 25) == "Harvest your Glowbean")
 		table.insert(data.crops, { seed = "glowbean" })
 		data.beds = {}
 		t.expect(Goals.short(Config, view(data, 60), 0, 60) == "Sell 1 crops at the stand")
