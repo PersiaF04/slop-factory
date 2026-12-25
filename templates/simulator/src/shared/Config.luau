@@ -3,6 +3,8 @@
 -- Product and pass ids are placeholders until the game's products exist on Roblox.
 
 return {
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	name = "Kite Rush",
 	uniqueMechanic = "Train wind power to fly kites up three storm zones and hatch sky critters from eggs",
 	saveVersion = 1,

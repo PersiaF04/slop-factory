@@ -176,6 +176,42 @@ function Rules.abbreviate(n: number): string
 	return tostring(math.floor(n))
 end
 
+-- How long `cost` is at `rate` cash a second from `balance`: "ready", "40s", "3m", or "?" with
+-- no income yet.
+function Rules.eta(cost: number, balance: number, rate: number): string
+	if balance >= cost then
+		return "ready"
+	elseif rate <= 0 then
+		return "?"
+	end
+	local seconds = math.ceil((cost - balance) / rate)
+	return if seconds < 60 then `{seconds}s` else `{math.ceil(seconds / 60)}m`
+end
+
+-- The HUD's two goals (server-built, so the text comes from the spec): the cheapest button on
+-- show, or the rebirth once the base is done, and the next rebirth as the longer goal. Each says
+-- its cost and how far away it is at the base's current `rate` from `balance`.
+function Rules.goals(
+	config: any,
+	data: any,
+	rebirthCost: number,
+	balance: number,
+	rate: number
+): (string, string)
+	local best
+	for _, button in config.buttons do
+		if Rules.available(config, data, button.id) and (not best or button.cost < best.cost) then
+			best = button
+		end
+	end
+	local function goal(what: string, cost: number): string
+		return `{what}: {Rules.abbreviate(cost)} ({Rules.eta(cost, balance, rate)})`
+	end
+	local rebirth = goal(`Rebirth {(data.rebirths or 0) + 1}`, rebirthCost)
+	local bonus = `+{math.floor(config.rebirth.bonusPerRebirth * 100)}% {config.cash}`
+	return if best then goal(`Build {best.name}`, best.cost) else rebirth, `{rebirth} for {bonus}`
+end
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}

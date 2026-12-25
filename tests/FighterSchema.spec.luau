@@ -83,6 +83,10 @@ return function(t)
 					withTiers(c)
 					c.transformation.tiers[1].unlock.milestone = "moon"
 				end,
+				["transformation.tiers[2].aura: unknown shape fizz"] = function(c)
+					withTiers(c)
+					c.transformation.tiers[2].aura = "fizz"
+				end,
 				["transformation.tiers: needs at least 3"] = function(c)
 					withTiers(c)
 					c.transformation.tiers[3] = nil

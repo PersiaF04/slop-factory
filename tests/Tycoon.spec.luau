@@ -166,6 +166,19 @@ return function(t)
 		end
 	end)
 
+	t.test("goals: the cheapest button on show, then the rebirth, each with its wait", function()
+		local data = Rules.defaults(Config)
+		data.built = { dropper1 = true, conveyor = true }
+		local goal, long = Rules.goals(Config, data, 9000, 10, 3)
+		t.expect(goal == "Build Moss Press: 100 (30s)", goal)
+		t.expect(long == "Rebirth 1: 9.0K (50m) for +50% Cash", long)
+		for _, button in Config.buttons do
+			data.built[button.id] = true
+		end
+		t.expect(Rules.goals(Config, data, 9000, 9000, 0) == "Rebirth 1: 9.0K (ready)")
+		t.expect(Rules.eta(10, 0, 0) == "?" and Rules.eta(130, 10, 2) == "1m")
+	end)
+
 	t.test("HUD numbers abbreviate for small screens", function()
 		t.expect(Rules.abbreviate(999) == "999" and Rules.abbreviate(1250) == "1.2K")
 		t.expect(Rules.abbreviate(3_460_000) == "3.4M" and Rules.abbreviate(7.8e12) == "7.8T")
