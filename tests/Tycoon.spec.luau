@@ -1,9 +1,9 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
 local Config = require("../templates/tycoon/src/shared/Config")
 local Cues = require("../packages/framework/src/Cues")
-local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
 local LiveEvents = require("../packages/framework/src/LiveEvents")
+local LiveOps = require("../packages/framework/src/LiveOps")
 local Multipliers = require("../packages/framework/src/Multipliers")
 local Rebirth = require("../packages/framework/src/Rebirth")
 local Rules = require("../templates/tycoon/src/shared/Rules")
@@ -183,16 +183,29 @@ return function(t)
 		t.expect(Rules.eta(10, 0, 0) == "?" and Rules.eta(130, 10, 2) == "1m")
 	end)
 
-	t.test("return hooks: a daily cash streak, paid once a day, and a weekend boost", function()
+	t.test("return hooks: a LiveOps cash streak, paid once a day, and a weekend boost", function()
 		local economy, data, day = Economy.new(Config.currencies), Rules.defaults(Config), 86400
-		local daily = Rules.daily(Config)
-		t.expect(
-			DailyStreak.claim(daily, economy, "p", data, 10 * day) and data.currencies.Cash == 100
-		)
-		t.expect(not DailyStreak.claim(daily, economy, "p", data, 10 * day + 60), "once a day")
-		t.expect(
-			DailyStreak.claim(daily, economy, "p", data, 11 * day) and data.currencies.Cash == 300
-		)
+		local now = 10 * day
+		local live = LiveOps.new({
+			config = Config.liveops,
+			saves = {
+				get = function()
+					return data
+				end,
+			},
+			economy = economy,
+			multipliers = {},
+			store = {},
+			clock = function()
+				return now
+			end,
+		})
+		t.expect(live.view("p").ready and live.view("p").reward == 100, "day 1 claim ready")
+		t.expect(live.claim("p") and data.currencies.Cash == 100)
+		now += 60
+		t.expect(not live.claim("p") and not live.view("p").ready, "once a day")
+		now = 11 * day
+		t.expect(live.claim("p") and data.currencies.Cash == 300)
 		local streak, event = Rules.returns(Config, data, 0)
 		t.expect(streak == "Streak day 2: 400 tomorrow" and event == "", streak)
 		-- Unix day 2 was a Saturday: boosted Saturday and Sunday, not Friday or Monday.

@@ -177,11 +177,6 @@ function Rules.social(config: any, friendBonus: number): string
 	return if spec then `Play with friends: +{math.floor(spec.perFriend * 100 + 0.5)}% each` else ""
 end
 
--- The daily login streak (framework DailyStreak), paid in cash.
-function Rules.daily(config: any): any
-	return { currency = config.cash, rewards = config.returns.daily }
-end
-
 -- The weekend boost at `now` (0 on weekdays), from framework LiveEvents' weekend preset.
 -- Also returns when the running weekend ends (unix seconds), for the banner's countdown.
 function Rules.eventBoost(config: any, liveEvents: any, now: number): (number, number?)
@@ -194,7 +189,10 @@ end
 -- with `left` (a countdown such as "1d 4h") until it ends.
 function Rules.returns(config: any, data: any, boost: number, left: string?): (string, string)
 	local streak = if data.daily then data.daily.streak else 0
-	local rewards = config.returns.daily
+	-- The spec's liveops streak pays the rewards (LiveOps); older configs keep returns.daily.
+	local rewards = if config.liveops and config.liveops.streak
+		then config.liveops.streak.rewards
+		else config.returns.daily
 	local tomorrow = Rules.abbreviate(rewards[streak % #rewards + 1])
 	local ends = if left then `, ends in {left}` else ""
 	local event = if boost > 0 then `Weekend: x{1 + boost} {config.cash}{ends}` else ""

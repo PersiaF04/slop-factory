@@ -12,6 +12,7 @@ local Cues = require(ReplicatedStorage.Framework.Cues)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
+local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
@@ -27,6 +28,10 @@ local style = Style.forAudience(Config.style, Config.audience) -- fonts and outl
 ReplicatedStorage:WaitForChild("SetAccessibility")
 ReplicatedStorage:WaitForChild("AccessibilitySync")
 AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })
+
+-- Daily Cash streak and live events: StreakSync in, ClaimStreak out (#335).
+ReplicatedStorage:WaitForChild("StreakSync")
+StreakPanel.mount(ReplicatedStorage, nil, { gui = gui })
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")

@@ -15,10 +15,10 @@ local Analytics = require(Framework.Analytics)
 local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
-local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
+local LiveOps = require(Framework.LiveOps)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
@@ -112,10 +112,27 @@ end
 local social =
 	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 
-local daily = Rules.daily(Config)
-local function multiplier(player: Player, data: any): number
+-- Live ops: the daily streak pays Cash on a ClaimStreak tap (StreakSync out) and LiveConfig
+-- events add their boosts to the `event` source, on top of the local weekend boost.
+local multipliers: { [string]: { number } } = {}
+local live = LiveOps.start({
+	config = Config.liveops,
+	saves = saves,
+	economy = economy,
+	multipliers = multipliers,
+	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	analytics = analytics,
+}, ReplicatedStorage)
+local function eventBoost(): number
 	local boost = Rules.eventBoost(Config, LiveEvents, os.time())
-	return Rules.multiplier(Config, data, (perks(player)), boost, social.bonus(player))
+	for _, bonus in multipliers.event or {} do
+		boost += bonus
+	end
+	return boost
+end
+
+local function multiplier(player: Player, data: any): number
+	return Rules.multiplier(Config, data, (perks(player)), eventBoost(), social.bonus(player))
 end
 
 local function part(
@@ -188,7 +205,8 @@ local function pending(player: Player, data: any)
 	player:SetAttribute("GoalProgress", progress)
 	player:SetAttribute("LongProgress", longProgress)
 	local now = os.time()
-	local boost, endsAt = Rules.eventBoost(Config, LiveEvents, now)
+	local _, endsAt = Rules.eventBoost(Config, LiveEvents, now)
+	local boost = eventBoost()
 	local left = if endsAt then SessionHooks.countdown(endsAt, now) else nil
 	local streak, event = Rules.returns(Config, data, boost, left)
 	player:SetAttribute("Streak", streak)
@@ -255,11 +273,6 @@ task.spawn(function()
 					multiplier(player, data),
 					autoCollect
 				)
-				-- The daily streak pays itself on the first tick of each day (once: DailyStreak checks).
-				if DailyStreak.next(daily, data, os.time()) > 0 then
-					DailyStreak.claim(daily, economy, player, data, os.time())
-					analytics.custom(player, "DailyStreak", data.daily.streak)
-				end
 				data.lastSeen = os.time()
 				pending(player, data)
 			end
@@ -385,6 +398,7 @@ local function onPlayerAdded(player: Player)
 	local rebirths = Instance.new("IntValue")
 	rebirths.Name, rebirths.Value, rebirths.Parent = "Rebirths", data.rebirths, stats
 	stats.Parent = player
+	live.push(player)
 	player:SetAttribute("Visits", Rules.visitSetting(Config, data))
 	social.join(player, data, returning)
 	local away = os.time() - (data.lastSeen or os.time())
