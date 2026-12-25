@@ -101,6 +101,7 @@ local SPECS = {
 	FighterSchema = require("./FighterSchema.spec"),
 	Style = require("./Style.spec"),
 	StyleFx = require("./StyleFx.spec"),
+	Feedback = require("./Feedback.spec"),
 	Transform = require("./Transform.spec"),
 	RngStyle = require("./RngStyle.spec"),
 	StyleGate = require("./StyleGate.spec"),
@@ -132,6 +133,7 @@ local SPECS = {
 	Leaderboards = require("./Leaderboards.spec"),
 	EngineShard = require("./EngineShard.spec"),
 	Benchmarks = require("./Benchmarks.spec"),
+	GoalRail = require("./GoalRail.spec"),
 }
 
 local passed, failed = 0, 0
