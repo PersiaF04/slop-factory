@@ -50,7 +50,8 @@ function StatusScreens.profile(
 	player: { name: string, rank: string, title: string?, rarest: { Item }? }
 )
 	local rarest = {}
-	for _, item in player.rarest or {} do
+	local items: { Item } = player.rarest or {}
+	for _, item in items do
 		table.insert(rarest, `{item.name} ({item.rarity})`)
 	end
 	return {
