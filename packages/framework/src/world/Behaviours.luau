@@ -28,8 +28,13 @@ function Behaviours.resolveTarget(targets: { any }, target: string?): any?
 end
 
 type Options = {
-	tags: any, -- getTagged(tag) -> { Instance }; optional tagAdded(tag) -> signal
+	tags: any, -- getTagged(tag) -> { Instance }
 	players: any,
+	data: ((player: any) -> { [string]: any }?)?, -- saves.get
+	economy: any?,
+	badges: any?,
+	chestDelta: ((chest: any) -> { [string]: number })?,
+	toast: ((player: any, text: string) -> ())?,
 	now: (() -> number)?,
 	delay: ((seconds: number, fn: () -> ()) -> ())?,
 }
@@ -73,7 +78,7 @@ function Behaviours.start(options: Options)
 
 	-- Landing validation, run once the flight window closes: a character that arrives
 	-- within the radius is stopped dead (no slide off the target); one that is not is
-	-- left to physics â€” the fling itself was the only intervention.
+	-- left to physics — the fling itself was the only intervention.
 	function self.validate(player: any): boolean
 		local flight = flying[player]
 		flying[player] = nil
@@ -88,21 +93,59 @@ function Behaviours.start(options: Options)
 		return false
 	end
 
+	-- A SecretChest pays once per save (`chestDelta` applied through `economy`, told by
+	-- `toast`); opening every chest on the map awards "explorer" when `badges` is wired.
+	function self.open(player: any, chest: any): boolean
+		local data, id = options.data and options.data(player), chest:GetAttribute("id")
+		if not data or id == nil or (data.chests or {})[id] then
+			return false
+		end
+		data.chests = data.chests or {}
+		data.chests[id] = true
+		if options.chestDelta and options.economy then
+			options.economy:apply(player, data, options.chestDelta(chest))
+		end
+		if options.toast then
+			options.toast(player, `Secret chest {id}!`)
+		end
+		local seen = 0
+		for _ in data.chests do
+			seen += 1
+		end
+		if options.badges and seen >= #options.tags.getTagged("SecretChest") then
+			options.badges.award(player, data, "explorer")
+		end
+		return true
+	end
+
+	-- Reaching a Lookout awards its badge once; Badges.award dedupes on the save.
+	function self.reach(player: any)
+		local data = options.data and options.data(player)
+		if data and options.badges then
+			options.badges.award(player, data, "lookout")
+		end
+	end
+
 	local bag = Cleanup.new()
 
-	-- Wire every tagged launcher's Touched; unmount drops the connections. The map is
-	-- fully loaded server-side before mount runs, so a one-shot scan is enough.
+	-- Wire every tagged part's Touched; unmount drops the connections. The map is fully
+	-- loaded server-side before mount runs, so a one-shot scan is enough.
 	function self.mount()
-		for _, part in options.tags.getTagged("WindLauncher") do
-			bag:connect(part.Touched, function(hit)
-				local player = hit
-					and hit.Parent
-					and options.players:GetPlayerFromCharacter(hit.Parent)
-				if player then
-					self.launch(player, part)
-				end
-			end)
+		local function onTouch(tag: string, fn: (player: any, part: any) -> ())
+			for _, part in options.tags.getTagged(tag) do
+				bag:connect(part.Touched, function(hit)
+					local player = hit
+						and hit.Parent
+						and options.players:GetPlayerFromCharacter(hit.Parent)
+					if player then
+						fn(player, part)
+					end
+				end)
+			end
 		end
+		onTouch("WindLauncher", self.launch)
+		onTouch("SecretChest", self.open)
+		onTouch("Lookout", self.reach)
 		return self
 	end
 	function self.unmount()
