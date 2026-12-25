@@ -38,6 +38,13 @@ return function(t)
 		t.expect(Generate.literal({}, 0) == "{}" and Generate.literal(true, 0) == "true")
 		local long = Generate.literal({ text = string.rep("x", 120) }, 0)
 		t.expect(string.find(long, "\n", 1, true) ~= nil, "long tables wrap")
+		-- A long key pushes a flat table past 100 columns: it must wrap, or stylua rejects it.
+		local inner = { a = string.rep("x", 65), b = 1 } -- `{ a = "xx...", b = 1 }` is 82 wide
+		local keyed = Generate.literal({ list = { { transformation = inner } } }, 0)
+		for line in string.gmatch(keyed, "[^\n]+") do
+			local _, tabs = string.gsub(line, "\t", "")
+			t.expect(#line + 3 * tabs <= 100, `line over 100 columns: {line}`)
+		end
 	end)
 
 	t.test("generated project swaps in the game's Config and reuses template code", function()
