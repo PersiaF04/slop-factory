@@ -1,7 +1,7 @@
 -- Sample game spec for the fighter template ("Toast Aura Dojo", an original anime-style theme).
 -- The factory CLI generates this file from games/<slug>/spec.yaml.
 
-return {
+local config = {
 	template = "fighter",
 	name = "Toast Aura Dojo",
 	uniqueMechanic = "Train three breakfast-powered stats whose balance decides which original techniques you unlock",
@@ -127,3 +127,12 @@ return {
 		},
 	},
 }
+
+-- Live ops (#337): the streak pays Coins from `returns.daily` on a ClaimStreak tap;
+-- scheduled events come from the LiveConfig entry (`lune run tools/liveops`).
+config.liveops = {
+	streak = { currency = config.coins, rewards = config.returns.daily, resetHour = 0 },
+	events = {},
+}
+
+return config

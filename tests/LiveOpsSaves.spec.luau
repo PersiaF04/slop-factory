@@ -5,7 +5,8 @@ local DailyStreak = require("../packages/framework/src/DailyStreak")
 local LiveOps = require("../packages/framework/src/LiveOps")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 
-local TEMPLATES = { "simulator", "tycoon", "grow", "collector", "obby", "raise", "defense" }
+local TEMPLATES =
+	{ "simulator", "tycoon", "grow", "collector", "obby", "raise", "defense", "fighter" }
 local MODULE = { defense = "Meta" } -- templates whose save schema lives outside Rules.luau
 local STREAK = { currency = "Coins", rewards = { 10, 20 }, resetHourUtc = 0 }
 
