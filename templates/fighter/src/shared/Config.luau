@@ -94,6 +94,9 @@ return {
 		{ id = "kettle_titan", name = "Kettle Titan", health = 2500, reward = 150 },
 		{ id = "storm_waffle", name = "Storm Waffle", health = 20000, reward = 900 },
 	},
+	-- PvP duels: both start at `health` and hit at base technique damage (nothing paid applies);
+	-- a win pays `reward` coins for the first `dailyWins` wins a day.
+	duel = { health = 150, reward = 40, dailyWins = 5, inviteSeconds = 30 },
 	-- Return hooks: streak coins on the first visit of each day (day 7 is the big one), and
 	-- coins for each hour away while the fighter meditates, up to `maxHours`.
 	returns = {

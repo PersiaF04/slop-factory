@@ -39,8 +39,9 @@ summon: { currency: Embers, cost: 60, pity: { rarity: Sunburst, after: 20 } }
 levels: { currency: Coins, cost: 120, growth: 1.6, bonus: 0.08, max: 12 }
 loadout: { slots: 4, starter: wick_warden }
 rewards: { currency: Coins, perWave: 12, win: 140, summonWin: 20 }
-# Reasons to come back: a daily login streak (Coins for streak day k, then the list repeats).
-returns: { daily: [50, 75, 100, 150, 200, 250, 500] }
+# Reasons to come back: a daily login streak (Coins for streak day k, then the list repeats)
+# and a weekend event (+1 = double match Coins, Saturday and Sunday UTC).
+returns: { daily: [50, 75, 100, 150, 200, 250, 500], weekend: 1 }
 monetization:
   products:
     - { id: 81, name: Ember Pouch, grant: { currency: Embers, amount: 600 } }
