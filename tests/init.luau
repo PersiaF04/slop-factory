@@ -88,6 +88,7 @@ local SPECS = {
 	DefenseMeta = require("./DefenseMeta.spec"),
 	DefenseEconomy = require("./DefenseEconomy.spec"),
 	DefenseTrade = require("./DefenseTrade.spec"),
+	DefenseFeel = require("./DefenseFeel.spec"),
 	DefenseGoals = require("./DefenseGoals.spec"),
 	FactoryDefense = require("./FactoryDefense.spec"),
 	FriendBonus = require("./FriendBonus.spec"),

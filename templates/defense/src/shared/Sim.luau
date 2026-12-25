@@ -131,6 +131,7 @@ function Sim.snapshot(match: any, idOf: (player: any) -> string): any
 		cash = cash,
 		towers = towers,
 		enemies = enemies,
+		pending = #match.queue, -- enemies still to spawn this wave
 		result = match.result,
 	}
 end
