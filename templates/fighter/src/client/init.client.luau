@@ -1,8 +1,7 @@
--- Fighter client: phone-first HUD styled by the spec's `style` (Style presets), laid out by
--- Slots.luau. Rank, coins, stats and goals at the top, the raid boss's health bar, a train
--- button per stat, a technique Hotbar (the six strongest unlocked; a tap, key 1-6 or bumper
--- strikes), Transform with its title card, dojo gear and store buttons. Every action is bound
--- through device/Actions to a key, a gamepad button and a touch button. Display only: the server owns stats, timers, boss health and coins.
+-- Fighter client: phone-first HUD styled by the spec's `style` (Style presets). Rank, coins
+-- and stats at the top, the raid boss's health bar, a train button per stat, a technique
+-- Hotbar (the six strongest unlocked; a tap, key 1-6 or bumper strikes), Transform with its title card, dojo gear and store buttons. Every action is bound through device/Actions to a key, a gamepad button and a
+-- touch button. Display only: the server owns stats, timers, boss health and coins.
 local ContextActionService = game:GetService("ContextActionService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -488,7 +487,7 @@ local panels = {
 		end,
 	},
 	settings = AccessibilityPanel.mount(remotes, nil, host),
-	daily = StreakPanel.mount(remotes, nil, host),
+	daily = StreakPanel.mount(remotes, nil, { gui = gui, menu = true }), -- spelled out for #746
 }
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
 if #boardDefs > 0 then

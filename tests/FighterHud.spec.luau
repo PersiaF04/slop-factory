@@ -36,6 +36,7 @@ return function(t)
 		for _, panel in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do
 			local _, mounts = string.gsub(client, `{panel}%.mount%(`, "")
 			local _, hosted = string.gsub(client, `{panel}%.mount%([^\n]*, host%)`, "")
+			hosted += select(2, string.gsub(client, `{panel}%.mount%([^\n]*menu = true }%)`, ""))
 			t.expect(mounts == 1 and hosted == 1, `{panel} mounts once, on the menu host`)
 		end
 		t.expect(string.find(client, "Panels.exclusive(roots,", 1, true), "one open at a time")
