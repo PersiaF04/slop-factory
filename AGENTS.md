@@ -15,6 +15,7 @@ Applies to every human and agent working in this repo.
 ## Content rules
 
 - Original games only. Genres and mechanics are fine; never a specific game's name, characters, art, sounds or look.
+- `THIRD_PARTY_NOTICES.md` stays true (`tests/ThirdPartyNotices.spec.luau`): every package `tools/vendor.sh` vendors has a Dependencies row with the same name and version, every file crediting `Adapted from <url>` in its header has an Adapted row, and licences are limited to MIT, Apache-2.0, BSD, ISC, MPL-2.0 or Unlicense (GPL sources are ideas only).
 - R15 avatars by default. Robux-only monetization.
 - Player-facing text comes from the spec (its `name` fields feed `Localization.csv`) or a string table, never a `Text = "..."` literal in a client: `tests/HardcodedUi.spec.luau` fails on new ones.
 - No secrets in the repo. The Open Cloud key is the `ROBLOX_OPEN_CLOUD_KEY` CI secret.
