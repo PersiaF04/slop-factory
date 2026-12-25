@@ -4,7 +4,7 @@
 -- stack (#336) build their options with Rules.liveops and pass an empty stack.
 local fs = require("@lune/fs")
 
-local TEMPLATES = { "simulator", "tycoon", "grow", "collector", "obby" }
+local TEMPLATES = { "simulator", "tycoon", "grow", "collector", "obby", "raise" }
 local NO_STACK = { obby = "Rules.liveops(Config.liveops, Config.returns)" }
 local PENDING = { simulator = true, tycoon = true, grow = true }
 
