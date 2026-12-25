@@ -34,6 +34,14 @@ return function(t)
 		t.expect(plan.shots[2].kind == "hook" and plan.shots[2].clip == "hook-1")
 	end)
 
+	t.test("opens on the peak capture and burns the exact title in as a search line", function()
+		local plan = Plan.build({ template = "tycoon", name = "Moss & Gears: Deluxe" })
+		t.expect(plan.shots[1].clip == "peak" and plan.shots[1].from == 0)
+		t.expect(plan.search == 'Search "Moss & Gears: Deluxe" on Roblox', plan.search)
+		local tsx = fs.readFile("tools/trailer/src/Trailer.tsx")
+		t.expect(string.find(tsx, "{plan.search}", 1, true), "Trailer.tsx never draws plan.search")
+	end)
+
 	t.test("casts the three rarest collectibles, rarest first", function()
 		local items = {}
 		for _, name in { "Puff", "Leaf", "Moth", "Ray" } do

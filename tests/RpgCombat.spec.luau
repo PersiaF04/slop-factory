@@ -1,0 +1,51 @@
+local Combat = require("../templates/rpg/src/shared/Combat")
+local Config = require("../templates/rpg/src/shared/Config")
+local Rules = require("../templates/rpg/src/shared/Rules")
+
+local function hero(class: string)
+	local data = Rules.defaults()
+	assert(Rules.pickClass(Config, data, class))
+	return data, Combat.state(Config, data)
+end
+
+return function(t)
+	t.test("abilities wait out their cooldown and cost mana", function()
+		local data, state = hero("mystic")
+		t.expect(state.mana == 56, "starts with full mana")
+		t.expect(Combat.use(Config, data, state, "ember_bolt", 10) ~= nil and state.mana == 48)
+		local _, why = Combat.use(Config, data, state, "ember_bolt", 11.9)
+		t.expect(why == "cooldown" and state.mana == 48, "a refused use costs nothing")
+		t.expect(Combat.use(Config, data, state, "ember_bolt", 12) ~= nil, "ready after 2 s")
+		state.mana = 3
+		t.expect(select(2, Combat.use(Config, data, state, "ember_bolt", 20)) == "mana")
+		t.expect(
+			select(2, Combat.use(Config, data, state, "cleave", 20)) == "unknown",
+			"class only"
+		)
+		t.expect(select(2, Combat.use(Config, data, state, {}, 20)) == "unknown")
+	end)
+
+	t.test("damage scales with power and armour and kills once", function()
+		local cleave = Config.abilities[1]
+		t.expect(Combat.damage(cleave, 1.25, 0) == 22 and Combat.damage(cleave, 1.25, 0.5) == 11)
+		t.expect(Combat.damage(cleave, 0.01, 0.99) == 1, "every hit does at least 1")
+		local boar = Combat.spawn(Config, "cinder_boar")
+		t.expect(not Combat.hit(boar, 60) and boar.health == 30)
+		t.expect(Combat.hit(boar, 60) and boar.health == 0, "the killing blow")
+		t.expect(not Combat.hit(boar, 5), "a dead enemy is not killed twice")
+		t.expect(not pcall(Combat.spawn, Config, "dragon"))
+	end)
+
+	t.test("zones open by level", function()
+		local data = hero("warden")
+		local deep = table.clone(Config)
+		deep.zones = { { id = "ember_hollow", level = 5, enemies = {} } }
+		t.expect(Combat.zoneOpen(Config, data, "cinder_glade"))
+		t.expect(
+			not Combat.zoneOpen(deep, data, "ember_hollow")
+				and not Combat.zoneOpen(Config, data, "x")
+		)
+		Rules.addXp(Config, data, 50 + 141 + 259 + 400)
+		t.expect(data.level == 5 and Combat.zoneOpen(deep, data, "ember_hollow"))
+	end)
+end
