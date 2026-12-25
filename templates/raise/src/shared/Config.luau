@@ -4,10 +4,12 @@
 
 return {
 	template = "raise",
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	name = "Raise a Puffling",
 	uniqueMechanic = "Feed, wash and play with one puffling so its care stats decide which form it evolves into",
 	slug = "raise-a-puffling",
-	saveVersion = 2,
+	saveVersion = 4,
 	theme = { primary = "#e8590c", accent = "#74c0fc" },
 	currencies = { "Coins" },
 	coins = "Coins",
@@ -47,6 +49,18 @@ return {
 	-- Releasing an evolved creature (the prestige) hatches a new baby; each one released adds
 	-- `bonus` to its coins and growth multiplier for good.
 	lineage = { name = "Release to the Puff Sanctuary", bonus = 0.25 },
+	-- Reasons to come back: a daily login streak (coins for streak day k, then the list repeats)
+	-- an `overnight` share of the creature's coins for the capped time away, and a `weekend`
+	-- event boost on coins and growth.
+	returns = { daily = { 20, 30, 40, 60, 80, 100, 200 }, overnight = 0.1, weekend = 0.5 },
+	-- Co-play: each friend in the server adds `perFriend` to coins and growth, up to `maxFriends`.
+	social = { friendBonus = { perFriend = 0.15, maxFriends = 4 } },
+	-- Dress-up, bought once with coins: everyone sees the worn one on the creature.
+	accessories = {
+		{ id = "petal_cape", name = "Petal Cape", cost = 60, color = "#f783ac" },
+		{ id = "raincloud_hat", name = "Raincloud Hat", cost = 150, color = "#4dabf7" },
+		{ id = "golden_ribbon", name = "Golden Ribbon", cost = 400, color = "#ffd43b" },
+	},
 	monetization = {
 		products = { { id = 41, name = "Instant Stage-Up", grant = { action = "stageUp" } } },
 		passes = {

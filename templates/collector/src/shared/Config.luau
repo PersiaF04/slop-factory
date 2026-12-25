@@ -3,15 +3,28 @@
 -- Product and pass ids are placeholders until the game's products exist on Roblox.
 
 return {
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	name = "Goofball Heist",
 	uniqueMechanic = "Grab goofballs off a shared conveyor and sneak them out of rival bases before the tag",
-	saveVersion = 1,
+	saveVersion = 3,
 	currencies = { "Cash" },
 	cash = "Cash",
 	base = { slots = 4, storage = 20 },
-	belt = { every = 4, size = 5, lifetime = 20 },
+	belt = { every = 3, size = 5, lifetime = 20 },
 	steal = { seconds = 20, range = 30, tagRange = 8 },
 	lock = { seconds = 30, cooldown = 60 },
+	-- Away, placed characters keep earning at half pay for up to 2 hours.
+	idle = { maxOfflineSeconds = 7200, rate = 0.5 },
+	-- Rebirth: spend Cash, give up every character, earn +50% Cash for good. Greedy play
+	-- rebirths in about 10 minutes with no wait over 5 (tests/Collector.spec.luau).
+	rebirth = {
+		currency = "Cash",
+		baseCost = 30000,
+		growth = 1.5,
+		bonusPerRebirth = 0.5,
+		reset = { "Cash" },
+	},
 	-- Trades: at most `size` characters a side; the richer side is worth at most maxValueRatio x.
 	trade = { size = 4, maxValueRatio = 4 },
 	collection = {
@@ -47,6 +60,7 @@ return {
 			},
 		},
 	},
+	social = { stealShield = 120 }, -- a robbed base is shielded for 2 minutes
 	monetization = {
 		products = { { id = 1, name = "Cash Crate", grant = { currency = "Cash", amount = 5000 } } },
 		passes = {

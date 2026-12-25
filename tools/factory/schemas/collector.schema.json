@@ -2,7 +2,7 @@
   "$comment": "Spec for templates/collector. Validated by tools/factory/schema.luau (JSON Schema subset).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["template", "name", "slug", "theme", "currencies", "cash", "base", "belt", "steal", "lock", "trade", "collection", "monetization"],
+  "required": ["template", "name", "slug", "theme", "currencies", "cash", "base", "belt", "steal", "lock", "rebirth", "idle", "trade", "collection", "monetization"],
   "properties": {
     "template": { "enum": ["collector"] },
     "name": { "type": "string", "minLength": 1 },
@@ -41,6 +41,23 @@
     "lock": {
       "type": "object", "additionalProperties": false, "required": ["seconds", "cooldown"],
       "properties": { "seconds": { "type": "number", "minimum": 1 }, "cooldown": { "type": "number", "minimum": 0 } }
+    },
+    "idle": {
+      "type": "object", "additionalProperties": false, "required": ["maxOfflineSeconds", "rate"],
+      "properties": {
+        "maxOfflineSeconds": { "type": "integer", "minimum": 0, "maximum": 86400 },
+        "rate": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "rebirth": {
+      "type": "object", "additionalProperties": false, "required": ["currency", "baseCost", "growth", "bonusPerRebirth", "reset"],
+      "properties": {
+        "currency": { "type": "string" },
+        "baseCost": { "type": "integer", "minimum": 1 },
+        "growth": { "type": "number", "minimum": 1 },
+        "bonusPerRebirth": { "type": "number", "minimum": 0 },
+        "reset": { "type": "array", "items": { "type": "string" } }
+      }
     },
     "trade": {
       "type": "object", "additionalProperties": false, "required": ["size", "maxValueRatio"],

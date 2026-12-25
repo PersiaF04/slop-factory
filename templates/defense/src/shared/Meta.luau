@@ -10,8 +10,27 @@ function Meta.defaults(config: any): { [string]: any }
 		currencies[currency] = 0
 	end
 	local starter = config.loadout.starter
-	return { currencies = currencies, units = { [starter] = 1 }, loadout = { starter } }
+	-- dry: summons in a row below the pity rarity (old saves get 0 from reconcile).
+	return {
+		currencies = currencies,
+		units = { [starter] = 1 },
+		loadout = { starter },
+		dry = 0,
+		seenAt = 0,
+	}
 end
+
+-- Save migrations: v2 added the summon pity meter, empty for an existing save.
+Meta.migrations = {
+	[1] = function(data: any): any
+		data.dry = data.dry or 0
+		return data
+	end,
+	[2] = function(data: any): any -- v3: last seen unknown, so no overnight cache yet
+		data.seenAt = data.seenAt or 0
+		return data
+	end,
+}
 
 -- Summon roll sources, for the paid random items gate (#93). Summons are paid when a
 -- product grants the summon currency.
@@ -21,6 +40,60 @@ function Meta.rollSources(config: any): { any }
 		paid = paid or product.grant.currency == config.summon.currency
 	end
 	return { { name = "Summon", rarities = config.collection.rarities, paid = paid } }
+end
+
+local function rank(config: any, rarity: string): number
+	for index, entry in config.collection.rarities do
+		if entry.name == rarity then
+			return index
+		end
+	end
+	return 0
+end
+
+-- The pity summon's pool as a Collectibles spec (the pity rarity and every rarer one), or
+-- nil when the spec has no pity.
+function Meta.pitySpec(config: any): any
+	local pity = config.summon.pity
+	if not pity then
+		return nil
+	end
+	local floor, rarities, units = rank(config, pity.rarity), {}, {}
+	for index, rarity in config.collection.rarities do
+		if index >= floor then
+			table.insert(rarities, rarity)
+		end
+	end
+	for _, unit in config.collection.collectibles do
+		if rank(config, unit.rarity) >= floor then
+			table.insert(units, unit)
+		end
+	end
+	return { rarities = rarities, collectibles = units }
+end
+
+-- One summon roll: the roll that would make `dry` reach pity.after draws from the pity pool.
+-- Returns the unit and the new dry count; the server stores it only once the spend succeeds.
+-- `draw(pool)` rolls with server RNG (Odds.roll); `pools` = { all, pity } Collections.
+function Meta.pityRoll(
+	config: any,
+	pools: any,
+	dry: number,
+	draw: (pool: any) -> any
+): (any, number)
+	local pity = config.summon.pity
+	local pool = if pity and dry + 1 >= pity.after then pools.pity else pools.all
+	local unit = draw(pool)
+	if not pity or rank(config, unit.rarity) >= rank(config, pity.rarity) then
+		return unit, 0
+	end
+	return unit, dry + 1
+end
+
+-- The pity meter under the published odds, so bad luck still shows progress; nil without pity.
+function Meta.pityText(config: any, dry: number): string?
+	local pity = config.summon.pity
+	return pity and `Pity {dry}/{pity.after}: {pity.rarity} or better by summon {pity.after}`
 end
 
 -- Gives a unit: a new one starts at level 1, a duplicate adds a level up to the max.
@@ -120,6 +193,48 @@ function Meta.reward(config: any, match: any): number
 	local cleared = if match.result == "won" then match.wave else math.max(match.wave - 1, 0)
 	return cleared * config.rewards.perWave
 		+ (if match.result == "won" then config.rewards.win else 0)
+end
+
+-- Summon currency for a finished match: only a win pays, scaled by the difficulty's reward,
+-- so summons (the collection) can be earned by playing, not only bought.
+function Meta.summonReward(config: any, match: any): number
+	if match.result ~= "won" then
+		return 0
+	end
+	for _, difficulty in config.difficulties do -- not Rules.byId: Rules requires Meta
+		if difficulty.id == match.difficulty then
+			return math.floor((config.rewards.summonWin or 0) * difficulty.reward)
+		end
+	end
+	return 0
+end
+
+-- The daily login streak (framework DailyStreak), paid in the match reward currency; specs
+-- without `returns` get Meta.DAILY.
+Meta.DAILY = { 50, 75, 100, 150, 200, 250, 500 }
+function Meta.daily(config: any): any
+	local returns = config.returns
+	return { currency = config.rewards.currency, rewards = returns and returns.daily or Meta.DAILY }
+end
+
+-- The weekend event's match Coins boost at `now` (0 on weekdays or without `returns.weekend`),
+-- from framework LiveEvents' weekend preset (passed in: Meta stays free of framework paths).
+function Meta.eventBoost(config: any, liveEvents: any, now: number): number
+	local boost = config.returns and config.returns.weekend or 0
+	if boost <= 0 then
+		return 0
+	end
+	return #liveEvents.active(liveEvents.weekends(now - 2 * 86400, 1, boost), now) * boost
+end
+
+-- The overnight supply cache: Coins for the hours since `seenAt` (unix seconds; 0 = never),
+-- capped at capHours, so a day away pays the same as a night. 0 without `returns.offline`.
+function Meta.offline(config: any, seenAt: number, now: number): number
+	local offline = config.returns and config.returns.offline
+	if not offline or seenAt <= 0 or now <= seenAt then
+		return 0
+	end
+	return math.floor(math.min((now - seenAt) / 3600, offline.capHours) * offline.perHour)
 end
 
 -- Remote check for SetLoadout: a list of at most `max` id strings.

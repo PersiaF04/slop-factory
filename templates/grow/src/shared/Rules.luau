@@ -219,6 +219,14 @@ function Rules.view(config: any, data: any, bonus: number, now: number): { [stri
 	}
 end
 
+-- The HUD's daily reward: claimable today (`streak` from DailyStreak.next, 0 once claimed),
+-- or tomorrow's day and reward as a preview so there is always a reason to come back.
+function Rules.daily(config: any, data: any, streak: number): { [string]: any }
+	local day = if streak > 0 then streak else (data.daily and data.daily.streak or 0) + 1
+	local rewards = config.daily.rewards
+	return { ready = streak > 0, day = day, reward = rewards[(day - 1) % #rewards + 1] }
+end
+
 -- Gives `owner` the first free plot (plots[i] is its owner or false); one plot per owner.
 function Rules.claim(plots: { any }, owner: any): number?
 	if table.find(plots, owner) then
@@ -252,6 +260,16 @@ function Rules.label(config: any, planting: any, now: number): (string, boolean)
 		return `Harvest {name}`, true
 	end
 	return `{name} {math.floor(progress * 100)}%`, false
+end
+
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield. `now` is the server clock.
+function Rules.actions(config: any, now: () -> number): { [string]: (any, any, any) -> boolean }
+	return {
+		restock = function(_, data)
+			return Rules.restock(config, data, now(), true)
+		end,
+	}
 end
 
 function Rules.defaults(config: any): { [string]: any }

@@ -4,6 +4,8 @@
 
 return {
 	template = "grow",
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	name = "Moonpetal Patch",
 	uniqueMechanic = "Grow moonpetal seeds on real time while weather events roll rare mutations",
 	slug = "moonpetal-patch",
@@ -55,6 +57,8 @@ return {
 		{ id = "Shimmering", chance = 0.01, mult = 10 },
 		{ id = "Giant", chance = 0.05, mult = 3 },
 	},
+	-- Daily login streak: escalating coins for each day in a row (day 8 starts the list again).
+	daily = { rewards = { 20, 40, 60, 100, 150, 250, 500 } },
 	monetization = {
 		products = { { id = 31, name = "Restock Now", grant = { action = "restock" } } },
 		passes = {

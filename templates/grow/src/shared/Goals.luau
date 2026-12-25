@@ -1,0 +1,98 @@
+--!strict
+-- Grow HUD goals: always a next goal reachable in a couple of minutes, plus a longer one
+-- (the next plot expansion, then the next weather event's mutation boost), so a session
+-- never stalls. Pure and display only: the client reads its synced garden view.
+
+local Rules = require("./Rules")
+
+local Goals = {}
+
+-- HUD strings (translated through the string table, never literals in the client).
+Goals.TEXT = {
+	daily = "Claim day %d reward (+%d)",
+	tomorrow = "Tomorrow: day %d (+%d)",
+	sell = "Sell %d crops at the stand",
+	harvest = "Harvest your %s",
+	plant = "Plant your %s",
+	buy = "Buy a %s seed (%d)",
+	ripe = "%s ripe in %ds",
+	restock = "Seed shop restocks in %ds",
+	expand = "Save %d/%d to expand your plot",
+	weather = "%s in %ds: mutations x%d",
+	storm = "%s now: mutations x%d for %ds",
+}
+
+local function emptyBed(view: any): boolean
+	for bed = 1, view.slots do
+		if not view.beds[tostring(bed)] then
+			return true
+		end
+	end
+	return false
+end
+
+-- The short goal for the garden `view` (Rules.view), the owner's `coins` and `now`.
+function Goals.short(config: any, view: any, coins: number, now: number): string
+	if view.daily and view.daily.ready then
+		return string.format(Goals.TEXT.daily, view.daily.day, view.daily.reward)
+	end
+	if view.crops > 0 then
+		return string.format(Goals.TEXT.sell, view.crops)
+	end
+	local soonest, wait = nil, math.huge
+	for _, planting in view.beds do
+		local left = planting.plantedAt + planting.growSeconds - now
+		if left <= 0 then
+			return string.format(Goals.TEXT.harvest, Rules.seed(config, planting.seed).name)
+		elseif left < wait then
+			soonest, wait = planting, left
+		end
+	end
+	local free = emptyBed(view)
+	for _, seed in config.seeds do
+		if free and (view.seeds[seed.id] or 0) > 0 then
+			return string.format(Goals.TEXT.plant, seed.name)
+		end
+	end
+	-- The dearest seed in stock the owner can afford (the best crop they can start now).
+	local buy = nil
+	for _, seed in config.seeds do
+		if free and (view.shop.stock[seed.id] or 0) > 0 and coins >= seed.cost then
+			buy = seed
+		end
+	end
+	if buy and (not soonest or wait > 30) then
+		return string.format(Goals.TEXT.buy, buy.name, buy.cost)
+	elseif soonest then
+		local name = Rules.seed(config, soonest.seed).name
+		return string.format(Goals.TEXT.ripe, name, math.ceil(wait))
+	end
+	return string.format(Goals.TEXT.restock, math.max(0, math.ceil(view.shop.restockAt - now)))
+end
+
+-- The long goal: the next expansion, then the next weather event and its mutation boost.
+function Goals.long(config: any, view: any, coins: number, now: number): string
+	if view.expansionCost then
+		return string.format(
+			Goals.TEXT.expand,
+			math.min(coins, view.expansionCost),
+			view.expansionCost
+		)
+	end
+	local weather, every = config.weather, config.weather.every
+	local current = Rules.weather(config, now)
+	if current then
+		local left = weather.lasts - now % every
+		return string.format(Goals.TEXT.storm, current.id, current.boost, math.ceil(left))
+	end
+	local nextAt = (now // every + 1) * every
+	local event = Rules.weather(config, nextAt)
+	return string.format(Goals.TEXT.weather, event.id, math.ceil(nextAt - now), event.boost)
+end
+
+-- Both goals on two lines, for the HUD label.
+function Goals.hud(config: any, view: any, coins: number, now: number): string
+	return `{Goals.short(config, view, coins, now)}\n{Goals.long(config, view, coins, now)}`
+end
+
+return Goals

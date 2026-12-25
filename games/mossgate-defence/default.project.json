@@ -7,10 +7,12 @@
       "Framework": { "$path": "../../packages/framework/src" },
       "Defense": {
         "$className": "Folder",
+        "Goals": { "$path": "../../templates/defense/src/shared/Goals.luau" },
         "Kit": { "$path": "../../templates/defense/src/shared/Kit.luau" },
         "Meta": { "$path": "../../templates/defense/src/shared/Meta.luau" },
         "Rules": { "$path": "../../templates/defense/src/shared/Rules.luau" },
         "Sim": { "$path": "../../templates/defense/src/shared/Sim.luau" },
+        "Trade": { "$path": "../../templates/defense/src/shared/Trade.luau" },
         "Config": { "$path": "Config.luau" }
       }
     },

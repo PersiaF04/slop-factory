@@ -5,15 +5,19 @@ local Economy = require("../packages/framework/src/Economy")
 local Inventory = require("../packages/framework/src/Inventory")
 local Multipliers = require("../packages/framework/src/Multipliers")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local roblox = require("@lune/roblox")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
+local Trades = require("../packages/framework/src/Trades")
 
 return function(t)
 	t.test("sample config passes the framework validators", function()
 		Collectibles.new(Config.collection)
 		Catalogue.new(Config.monetization, Config.currencies)
-		local fresh =
-			SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) })
-				:fresh()
+		local fresh = SaveSchema.new({
+			version = Config.saveVersion,
+			defaults = Rules.defaults(Config),
+			migrations = Rules.migrations,
+		}):fresh()
 		t.expect(
 			fresh.currencies.Breeze == 0 and fresh.currencies.Gems == 0 and fresh.rebirths == 0
 		)
@@ -122,5 +126,137 @@ return function(t)
 		t.expect(not Rules.hatch(Config, economy, inventory, "p", data, pick, 1200), "can't afford")
 		t.expect(Rules.hatch(Config, economy, inventory, "p", data, pick, 900) == "i1")
 		t.expect(data.currencies.Breeze == 100 and data.inventory.i1.id == "thunder_ray")
+	end)
+	t.test("leaderboard rows show the top and the viewer's gap to the next rank", function()
+		local top = {
+			{ userId = 1, rank = 1, name = "Ava", score = 1500 },
+			{ userId = 2, rank = 2, name = "Bo", score = 7 },
+		}
+		local rows = Rules.boardRows(top, 3, 4)
+		t.expect(rows[1] == "#1 Ava 1.5K" and rows[2] == "#2 Bo 7", rows[1])
+		t.expect(rows[3] == "You 4  +4 to #2", rows[3])
+		t.expect(Rules.boardRows(top, 3, 9)[3] == "You 9  +1492 to #1", "past #2: aim at #1")
+		t.expect(Rules.boardRows(top, 3, 2000)[3] == "You 2.0K  #1", "beats the whole board")
+		t.expect(#Rules.boardRows(top, 2, 7) == 2, "a listed player gets no extra row")
+		t.expect(Rules.boardRows({}, 3, 0)[1] == "You 0  #1", "empty board")
+	end)
+
+	t.test("pet trades swap fair offers once and show each side the other's pets", function()
+		local inventory = Inventory.new({
+			collection = Collectibles.new(Config.collection),
+			capacity = 50,
+			slots = 3,
+		})
+		local saves = { a = Rules.defaults(Config), b = Rules.defaults(Config) }
+		local trades = Trades.new({
+			inventory = inventory,
+			getData = function(p)
+				return saves[p]
+			end,
+			maxValueRatio = Rules.TRADE.maxValueRatio,
+		})
+		local ray = inventory:add(saves.a, "thunder_ray") :: string
+		local moth = inventory:add(saves.b, "gale_moth") :: string
+		local trade = trades.open("a", "b")
+		t.expect(trades.offer(trade, "a", { ray }) and trades.offer(trade, "b", { moth }))
+		local view = Rules.tradeView(Config, trade, "b", "a", saves.a)
+		t.expect(view.mine[1] == moth and view.theirs[1] == "Thunder Ray")
+		t.expect(
+			trades.confirm(trade, "a")
+				and Rules.tradeView(Config, trade, "b", "a", saves.a).confirmed[2]
+		)
+		t.expect(not trades.confirm(trade, "b"), "100 vs 10 is over 4x: refused")
+		t.expect(saves.a.inventory[ray] and saves.b.inventory[moth], "nothing moved")
+		local glider = inventory:add(saves.b, "leaf_glider") :: string
+		local fair = trades.open("a", "b")
+		t.expect(trades.offer(fair, "a", { ray }) and trades.offer(fair, "b", { moth, glider }))
+		t.expect(trades.confirm(fair, "a") and not trades.confirm(fair, "b"), "100 vs 12: refused")
+		fair = trades.open("a", "b")
+		local puff = inventory:add(saves.b, "puff_sprite") :: string
+		local mothA = inventory:add(saves.a, "gale_moth") :: string
+		t.expect(trades.offer(fair, "a", { mothA }) and trades.offer(fair, "b", { glider, puff }))
+		t.expect(trades.confirm(fair, "a") and trades.confirm(fair, "b"), "10 vs 3: fair, swapped")
+		t.expect(saves.a.inventory[mothA] == nil and inventory:count(saves.a) == 3)
+		t.expect(not trades.offer(trades.open("a", "b"), "a", { mothA }), "traded pet is gone")
+		t.expect(Rules.petName(Config, "nope") == "nope")
+		local allowed = function(p)
+			return p == "a"
+		end
+		t.expect(Rules.canTrade(false, allowed, "a", "b"), "free egg: pets trade freely")
+		t.expect(
+			not Rules.canTrade(true, allowed, "a", "b") and Rules.canTrade(true, allowed, "a", "a")
+		)
+	end)
+
+	t.test("trade taps toggle the offer and ask the nearest player in range", function()
+		t.expect(table.concat(Rules.toggleOffer({ "i1" }, "i2"), ",") == "i1,i2")
+		t.expect(table.concat(Rules.toggleOffer({ "i1", "i2" }, "i1"), ",") == "i2")
+		local v = roblox.Vector3.new
+		local others = {
+			{ player = "far", position = v(40, 0, 0) },
+			{ player = "near", position = v(0, 0, 12) },
+			{ player = "mid", position = v(20, 0, 0) },
+		}
+		t.expect(Rules.nearest(v(0, 0, 0), others, 30) == "near")
+		t.expect(Rules.nearest(v(0, 0, 0), { others[1] }, 30) == nil, "nobody in range")
+	end)
+
+	t.test("goal rail always has a next egg, zone and rebirth, then the index", function()
+		local seen = { balance = 250, rebirths = 0, unlocked = {}, pets = {}, hatched = 0 }
+		local queue = Rules.goals(Config, seen)
+		t.expect(queue[1].id == "egg:0" and queue[1].progress == 0.5, queue[1].id)
+		t.expect(queue[2].text == "Unlock Windy Cliffs" and queue[2].progress == 250 / 5000)
+		t.expect(queue[3].text == "Rebirth at 100.0K Breeze: x1.5 for good", queue[3].text)
+		t.expect(queue[4].text == "Find every pet: 0/4" and #queue == 4)
+		seen.unlocked = { cliffs = true }
+		seen.pets, seen.hatched, seen.rebirths, seen.balance = { puff_sprite = true }, 1, 2, 0
+		queue = Rules.goals(Config, seen)
+		t.expect(queue[1].id == "egg:1", "each egg is a fresh goal, so each one celebrates")
+		t.expect(queue[2].text == "Unlock Storm Peak" and queue[3].id == "rebirth:2")
+		t.expect(string.find(queue[3].text, "x2.5", 1, true) and queue[4].progress == 0.25)
+		seen.full, seen.unlocked.peak = true, true
+		seen.pets = { puff_sprite = true, leaf_glider = true, gale_moth = true, thunder_ray = true }
+		queue = Rules.goals(Config, seen)
+		t.expect(#queue == 1 and queue[1].id == "rebirth:2", "a rebirth goal is never missing")
+	end)
+
+	t.test("return hooks: egg-sized streak rewards and capped offline earnings", function()
+		local daily = Rules.daily(Config)
+		t.expect(daily.rewards[1] == Config.egg.cost and daily.rewards[7] == 5 * Config.egg.cost)
+		t.expect(daily.currency == Config.egg.currency)
+		local data = Rules.defaults(Config)
+		t.expect(Rules.offline(data, 10, 1e9) == 0, "new save: no offline pay")
+		data.lastSeen = 1000
+		t.expect(Rules.offline(data, 10, 1059) == 0, "under a minute away")
+		t.expect(Rules.offline(data, 10, 1000 + 600) == 1200, "10 min at 0.2 trains/s of 10")
+		t.expect(Rules.offline(data, 10, 1000 + 86400) == 8 * 3600 * 2, "capped at 8 hours")
+		t.expect(Rules.offline(data, 10, 500) == 0, "clock went backwards")
+		t.expect(Rules.bestZone(Config, data) == "meadow")
+		data.zones = { cliffs = true, peak = true }
+		t.expect(Rules.bestZone(Config, data) == "peak")
+	end)
+
+	t.test("Gust Hour runs the first 10 minutes of each UTC hour and doubles training", function()
+		local hour = 1798200000 - 1798200000 % 3600
+		t.expect(Rules.gustBonus(hour) == 1 and Rules.gustBonus(hour + 599) == 1)
+		t.expect(Rules.gustBonus(hour + 600) == 0 and Rules.gustBonus(hour + 3599) == 0)
+		local on, left = Rules.gust(hour + 90)
+		t.expect(on and left == 510)
+		t.expect(Rules.gustBanner(Config, hour + 90) == "Gust Hour! x2 Breeze for 8:30")
+		t.expect(Rules.gustBanner(Config, hour + 600) == "Next Gust Hour in 50 min")
+		local stack = Rules.stack(Config, Rules.defaults(Config), {}, 0)
+		stack.event = { Rules.gustBonus(hour) }
+		t.expect(Rules.trainGain(Config, "meadow", Multipliers.total(stack)) == 2)
+	end)
+
+	t.test("hatch feel: new pets only, and the rarest rarity is a wow", function()
+		local before = { i1 = { id = "puff_sprite" } }
+		local after = { i1 = { id = "puff_sprite" }, i2 = { id = "thunder_ray" } }
+		local feel = Rules.hatchFeel(Config, before, after)
+		t.expect(#feel == 1 and feel[1].uid == "i2" and feel[1].kind == "wow")
+		after.i3 = { id = "gale_moth" }
+		feel = Rules.hatchFeel(Config, { i1 = before.i1, i2 = after.i2 }, after)
+		t.expect(#feel == 1 and feel[1].kind == "reward" and feel[1].name == "Gale Moth")
+		t.expect(#Rules.hatchFeel(Config, after, after) == 0, "no new pets: no feedback")
 	end)
 end

@@ -1,7 +1,8 @@
 --!strict
 -- Pure obby rules: stage layout from the spec, checkpoints and skips. data.stage is the
 -- last checkpoint reached (1 = start), data.best the highest ever, data.deaths the hazard
--- touches and data.trail the equipped trail ("" for none).
+-- touches and data.trail the equipped trail ("" for none). Trails unlock from data.best, so a reached
+-- milestone is never lost.
 
 -- kill: a hazard that sends the player back to their checkpoint; spin: it turns in place.
 export type Part = { size: { number }, offset: { number }, kill: boolean?, spin: boolean? }
@@ -9,13 +10,32 @@ export type Part = { size: { number }, offset: { number }, kill: boolean?, spin:
 local Rules = {}
 
 function Rules.defaults(): { [string]: any }
-	return { stage = 1, best = 1, deaths = 0, trail = "" }
+	return {
+		stage = 1,
+		best = 1,
+		deaths = 0,
+		trail = "",
+		currencies = { skips = 0 }, -- free skip tokens from the daily streak
+		daily = { day = -2, streak = 0 }, -- never claimed: the first claim is day 1
+		bestTime = 0, -- fastest clean lap in seconds (0: none yet)
+	}
 end
 
 -- v1 -> v2 added the death counter and the equipped trail (none yet).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.deaths, data.trail = data.deaths or 0, data.trail or ""
+		return data
+	end,
+	-- v3 the daily streak (unclaimed) and its skip tokens.
+	[2] = function(data: any): any
+		data.currencies = data.currencies or { skips = 0 }
+		data.daily = data.daily or { day = -2, streak = 0 }
+		return data
+	end,
+	-- v4 the fastest clean lap.
+	[3] = function(data: any): any
+		data.bestTime = data.bestTime or 0
 		return data
 	end,
 }
@@ -103,6 +123,86 @@ function Rules.died(data: any)
 	data.deaths = (data.deaths or 0) + 1
 end
 
+-- The trail unlocked by reaching `checkpoint`, if any (the server plays its reveal).
+function Rules.trailAt(config: any, checkpoint: number): any?
+	for _, trail in config.trails do
+		if trail.stage == checkpoint then
+			return trail
+		end
+	end
+	return nil
+end
+
+-- Equip intent: only a trail the player's best checkpoint has unlocked.
+function Rules.equip(config: any, data: any, id: string): boolean
+	for _, trail in config.trails do
+		if trail.id == id and trail.stage <= (data.best or 1) then
+			data.trail = id
+			return true
+		end
+	end
+	return false
+end
+
+-- HUD goals: the next checkpoint (minutes away) and the longer climb (next trail, then the finish).
+function Rules.goals(config: any, data: any): { next: string, long: string? }
+	local total, stage = #config.stages, data.stage or 1
+	local nextGoal = if stage > total
+		then "Finished! Show off a trail"
+		elseif stage == total then "Reach the finish"
+		else `Reach checkpoint {stage + 1}`
+	for _, trail in config.trails do
+		if trail.stage > (data.best or 1) then
+			return { next = nextGoal, long = `Unlock {trail.name} at checkpoint {trail.stage}` }
+		end
+	end
+	local best = data.bestTime or 0
+	return {
+		next = nextGoal,
+		long = if best > 0
+			then `Beat your best lap: {Rules.clock(best)}`
+			elseif stage > total then nil
+			else `Reach the finish: {total} stages`,
+	}
+end
+
+-- Speedrun laps: "1:05.3" for 65.3 seconds.
+function Rules.clock(seconds: number): string
+	local tenths = math.floor(seconds * 10 + 0.5)
+	return string.format("%d:%04.1f", tenths // 600, (tenths % 600) / 10)
+end
+
+-- A lap reached the finish after `seconds`. Only a clean lap (from checkpoint 1, no skips,
+-- no lift) can set a record, so paid skips never buy a place on the fastest board.
+function Rules.finish(data: any, seconds: number, clean: boolean): boolean
+	local best = data.bestTime or 0
+	if not clean or (best > 0 and seconds >= best) then
+		return false
+	end
+	data.bestTime = math.floor(seconds * 10 + 0.5) / 10
+	return true
+end
+
+-- Start the next lap from the bottom; best, trails and tokens stay.
+function Rules.lap(data: any)
+	data.stage = 1
+end
+
+-- The daily login streak (framework DailyStreak), paid in free skip tokens.
+function Rules.daily(config: any): any
+	return { currency = "skips", rewards = config.returns.daily }
+end
+
+-- Spend one free skip token on the next stage. Refuses at the finish or with no token, so
+-- a token is never spent for nothing.
+function Rules.useToken(economy: any, owner: any, data: any, total: number): boolean
+	if (data.stage or 1) > total or not economy:canAfford(data, "skips", 1) then
+		return false
+	end
+	economy:apply(owner, data, { currency = "skips", amount = -1, reason = "SkipToken" })
+	return Rules.skip(data, total)
+end
+
 -- Label for the stage counter, e.g. "Stage 3 / 8" or "Finished!".
 function Rules.stageLabel(stage: number, total: number): string
 	return if stage > total then "Finished!" else `Stage {stage} / {total}`
@@ -111,6 +211,16 @@ end
 -- The skip-stage product's action. Refuses at the finish so a purchase never does nothing.
 function Rules.skip(data: any, total: number): boolean
 	return Rules.reach(data, (data.stage or 1) + 1, total)
+end
+
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield.
+function Rules.actions(config: any): { [string]: (any, any, any) -> boolean }
+	return {
+		skipStage = function(_, data)
+			return Rules.skip(data, #config.stages)
+		end,
+	}
 end
 
 return Rules

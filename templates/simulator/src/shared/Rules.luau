@@ -136,13 +136,252 @@ function Rules.abbreviate(n: number): string
 	return tostring(math.floor(n))
 end
 
+-- Leaderboard rows for the HUD: the top `entries` ({ rank, name, score }), then the viewer's
+-- own row with how many more rebirths pass the next rank above them, a "just one more" goal.
+function Rules.boardRows(entries: { any }, userId: number, score: number): { string }
+	local rows, listed, above = {}, false, nil
+	for _, entry in entries do
+		listed = listed or entry.userId == userId
+		above = if entry.score > score then entry else above
+		table.insert(rows, `#{entry.rank} {entry.name} {Rules.abbreviate(entry.score)}`)
+	end
+	local you = `You {Rules.abbreviate(score)}`
+	if listed then
+		return rows
+	elseif above then
+		table.insert(rows, `{you}  +{above.score - score + 1} to #{above.rank}`)
+	else
+		table.insert(rows, `{you}  #1`)
+	end
+	return rows
+end
+
+-- Pet trades: at most `size` pets a side; the richer side is worth at most maxValueRatio x.
+Rules.TRADE = { size = 3, maxValueRatio = 4 }
+
+-- Pets from a paid egg trade only when both players may trade paid items (#93).
+function Rules.canTrade(
+	eggIsPaid: boolean,
+	allowed: (player: any) -> boolean,
+	a: any,
+	b: any
+): boolean
+	return not eggIsPaid or (allowed(a) and allowed(b))
+end
+
+-- The offer after tapping `uid`: toggles it in or out of `current`.
+function Rules.toggleOffer(current: { string }, uid: string): { string }
+	local offer = table.clone(current)
+	local index = table.find(offer, uid)
+	if index then
+		table.remove(offer, index)
+	else
+		table.insert(offer, uid)
+	end
+	return offer
+end
+
+-- Who Trade asks: the closest of `others` ({ player, position }) within `range` studs.
+function Rules.nearest(origin: Vector3, others: { any }, range: number): any
+	local best, bestDistance = nil, range
+	for _, other in others do
+		local distance = (other.position - origin).Magnitude
+		if distance <= bestDistance then
+			best, bestDistance = other.player, distance
+		end
+	end
+	return best
+end
+
+function Rules.pet(config: any, id: string): any
+	for _, pet in config.collection.collectibles do
+		if pet.id == id then
+			return pet
+		end
+	end
+	return nil
+end
+
+function Rules.petName(config: any, id: string): string
+	local pet = Rules.pet(config, id)
+	return if pet then pet.name else id
+end
+
+-- One side's view of an open trade: its own offered uids, the other side's pet names, and
+-- the confirmations as { mine, theirs }. Built on the server; the client only shows it.
+function Rules.tradeView(config: any, trade: any, player: any, other: any, otherData: any): any
+	local theirs = {}
+	for _, uid in trade.offers[other] do
+		local item = otherData and otherData.inventory[uid]
+		table.insert(theirs, if item then Rules.petName(config, item.id) else "?")
+	end
+	local confirmed = { trade.confirmed[player] == true, trade.confirmed[other] == true }
+	return { mine = trade.offers[player], theirs = theirs, confirmed = confirmed }
+end
+
+-- HUD goal strings (translated through the string table, never literals in the client).
+Rules.GOAL_TEXT = {
+	egg = "Hatch a %s",
+	zone = "Unlock %s",
+	rebirth = "Rebirth at %s %s: x%s for good",
+	index = "Find every pet: %d/%d",
+}
+
+-- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:
+-- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
+-- hatched (pets held), full }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
+function Rules.goals(config: any, seen: any): { any }
+	local text, balance = Rules.GOAL_TEXT, seen.balance
+	local function toward(cost: number): number
+		return if cost <= 0 then 1 else math.min(1, balance / cost)
+	end
+	local queue = {}
+	if not seen.full then
+		local egg = config.egg
+		table.insert(queue, {
+			id = `egg:{seen.hatched}`,
+			text = string.format(text.egg, egg.name),
+			progress = toward(egg.cost),
+		})
+	end
+	for _, zone in config.zones do
+		if zone.cost > 0 and not seen.unlocked[zone.id] then
+			local goal = {
+				id = `zone:{zone.id}`,
+				text = string.format(text.zone, zone.name),
+				progress = toward(zone.cost),
+			}
+			table.insert(queue, goal)
+			break
+		end
+	end
+	local rebirth = config.rebirth
+	local cost = math.floor(rebirth.baseCost * rebirth.growth ^ seen.rebirths)
+	local multiplier = tostring(1 + rebirth.bonusPerRebirth * (seen.rebirths + 1))
+	local currency = rebirth.currency
+	local label = string.format(text.rebirth, Rules.abbreviate(cost), currency, multiplier)
+	table.insert(queue, { id = `rebirth:{seen.rebirths}`, text = label, progress = toward(cost) })
+	local found, total = 0, #config.collection.collectibles
+	for _, pet in config.collection.collectibles do
+		found += if seen.pets[pet.id] then 1 else 0
+	end
+	if found < total then
+		table.insert(queue, {
+			id = "index",
+			text = string.format(text.index, found, total),
+			progress = found / total,
+		})
+	end
+	return queue
+end
+
+-- Return hooks, on the server's clock (unix seconds, UTC). The daily streak pays the egg's
+-- currency in egg-sized steps (day 1 is a free egg); offline earnings pay a fifth of a train a
+-- second at the player's best zone and multiplier, for at most 8 hours away.
+Rules.DAILY_EGGS = { 1, 1, 2, 2, 3, 3, 5 }
+Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
+Rules.HOOK_TEXT = { daily = "Day %d streak: +%s %s", away = "While you were away: +%s %s" }
+
+-- The framework DailyStreak config for this game.
+function Rules.daily(config: any): any
+	local rewards = {}
+	for day, eggs in Rules.DAILY_EGGS do
+		rewards[day] = eggs * config.egg.cost
+	end
+	return { currency = config.egg.currency, rewards = rewards, resetHourUtc = 0 }
+end
+
+-- The highest-bonus zone the player owns (where offline training happens).
+function Rules.bestZone(config: any, data: any): string
+	local best = config.zones[1]
+	for _, zone in config.zones do
+		if zone.bonus > best.bonus and Rules.isUnlocked(config, data, zone.id) then
+			best = zone
+		end
+	end
+	return best.id
+end
+
+-- Offline earnings for the time since data.lastSeen, at `rate` per train; 0 for a new save
+-- or a short gap.
+function Rules.offline(data: any, rate: number, now: number): number
+	local away = math.min(now - data.lastSeen, Rules.OFFLINE.cap)
+	if data.lastSeen <= 0 or away < Rules.OFFLINE.min then
+		return 0
+	end
+	return math.floor(away * Rules.OFFLINE.trainsPerSecond * rate)
+end
+
+-- Gust Hour, the timed event: the first `lasts` seconds of every UTC hour add `boost` to the
+-- "event" multiplier for training. The banner counts down to its end or its next start
+-- (events only; nothing on a purchase ever counts down).
+Rules.GUST = { every = 3600, lasts = 600, boost = 1 }
+Rules.EVENT_TEXT = { on = "Gust Hour! x%d %s for %d:%02d", soon = "Next Gust Hour in %d min" }
+
+-- Whether Gust Hour runs at `now`, and the seconds until it starts or ends.
+function Rules.gust(now: number): (boolean, number)
+	local into = now % Rules.GUST.every
+	if into < Rules.GUST.lasts then
+		return true, Rules.GUST.lasts - into
+	end
+	return false, Rules.GUST.every - into
+end
+
+-- The "event" source bonus for training at `now`.
+function Rules.gustBonus(now: number): number
+	return if Rules.gust(now) then Rules.GUST.boost else 0
+end
+
+function Rules.gustBanner(config: any, now: number): string
+	local on, left = Rules.gust(now)
+	if on then
+		local x, currency = 1 + Rules.GUST.boost, config.train.currency
+		return string.format(Rules.EVENT_TEXT.on, x, currency, left // 60, left % 60)
+	end
+	return string.format(Rules.EVENT_TEXT.soon, math.ceil(left / 60))
+end
+
+-- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
+-- offline earnings on the first v2 join).
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.daily = data.daily or { day = -2, streak = 0 }
+		data.lastSeen = data.lastSeen or 0
+		return data
+	end,
+}
+
+-- Game feel for an inventory sync: each pet in `after` but not `before` with its feedback
+-- kind, "wow" for the rarest rarity (the slow, loud reveal) and "reward" for the rest.
+function Rules.hatchFeel(config: any, before: { [string]: any }, after: { [string]: any }): { any }
+	local rarities = config.collection.rarities
+	local rarest = rarities[#rarities].name
+	local feel = {}
+	for uid, item in after do
+		if not before[uid] then
+			local pet = Rules.pet(config, item.id)
+			local kind = if pet and pet.rarity == rarest then "wow" else "reward"
+			table.insert(feel, { uid = uid, name = Rules.petName(config, item.id), kind = kind })
+		end
+	end
+	return feel
+end
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
 	for _, currency in config.currencies do
 		currencies[currency] = 0
 	end
-	return { currencies = currencies, zones = {}, rebirths = 0, inventory = {}, nextUid = 0 }
+	return {
+		currencies = currencies,
+		zones = {},
+		rebirths = 0,
+		inventory = {},
+		nextUid = 0,
+		daily = { day = -2, streak = 0 },
+		lastSeen = 0,
+	}
 end
 
 return Rules

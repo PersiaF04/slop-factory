@@ -5,7 +5,7 @@
 return {
 	name = "Mossgate Defence",
 	uniqueMechanic = "Hold the mossgate by placing summoned defenders on a shared path and upgrading them between waves",
-	saveVersion = 1,
+	saveVersion = 3, -- v2: summon pity meter; v3: last seen, for the overnight cache
 	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
 	audience = "all-ages",
 	currencies = { "Coins", "Gems" },
@@ -74,10 +74,20 @@ return {
 	},
 	-- Between matches: summon units (Gems, a paid random item with published odds), level them
 	-- with Coins earned in matches, and pick a loadout.
-	summon = { currency = "Gems", cost = 50 },
+	-- Pity: 25 summons in a row without a Mythic make the next one a Mythic.
+	summon = { currency = "Gems", cost = 50, pity = { rarity = "Mythic", after = 25 } },
 	levels = { currency = "Coins", cost = 100, growth = 1.5, bonus = 0.1, max = 10 },
 	loadout = { slots = 3, starter = "pebble_flinger" },
-	rewards = { currency = "Coins", perWave = 10, win = 100 },
+	-- A win also pays summonWin Gems (scaled by difficulty): two Normal wins buy a summon.
+	rewards = { currency = "Coins", perWave = 10, win = 100, summonWin = 25 },
+	-- Reasons to come back: a daily login streak (Coins for streak day k, then the list repeats)
+	-- a weekend event (+1 = double match Coins, Saturday and Sunday UTC) and an overnight
+	-- supply cache (Coins per hour away, capped).
+	returns = {
+		daily = { 50, 75, 100, 150, 200, 250, 500 },
+		weekend = 1,
+		offline = { perHour = 20, capHours = 12 },
+	},
 	monetization = {
 		products = { { id = 1, name = "Summon Pack", grant = { currency = "Gems", amount = 500 } } },
 		passes = {

@@ -79,4 +79,39 @@ return function(t)
 			#offer == 2 and #View.toggle(offer, "i2") == 1 and View.toggle(offer, "i2")[1] == "i3"
 		)
 	end)
+
+	t.test("the rebirth button shows the next rebirth's cost", function()
+		t.expect(View.rebirth(45000, "Cash") == "Rebirth (45000 Cash)")
+	end)
+
+	t.test("goal lines: the next buy's wait, then the rebirth and the index", function()
+		local goals = {
+			next = { name = "Bagelphant", cost = 900, seconds = 150 },
+			rebirth = { cost = 30000 },
+			found = 2,
+			total = 5,
+		}
+		local short, long = View.goals(goals, "Cash")
+		t.expect(
+			short == "Next: Bagelphant (3 min)" and long == "Rebirth: 30000 Cash · Index 2/5 (40%)"
+		)
+		goals.next.seconds, goals.rebirth.seconds = 0, 45
+		short, long = View.goals(goals, "Cash")
+		t.expect(short == "Next: Bagelphant (ready)" and string.find(long, "Rebirth: 45s", 1, true))
+		goals.next = nil
+		t.expect(View.goals(goals, "Cash") == "Base maxed: rebirth")
+	end)
+
+	t.test("the away note names what the base earned", function()
+		t.expect(View.away(900, "Cash") == "While you were away your base earned 900 Cash")
+	end)
+
+	t.test("feedback kinds: rare characters wow, losing one wobbles", function()
+		t.expect(View.fx(collection, "Buy", "wobblesock") == "reward")
+		t.expect(View.fx(collection, "Deliver", "moon_muffin") == "wow")
+		t.expect(View.fx(collection, "Steal", "moon_muffin") == "fail")
+		t.expect(View.fx(collection, "Grab", "toastronaut") == "tap")
+		t.expect(View.fx(collection, "Tag") == "reward" and View.fx(collection, "Tagged") == "fail")
+		t.expect(View.fx(collection, "Rebirth") == "wow")
+	end)
 end

@@ -4,7 +4,12 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "Framework": { "$path": "../../packages/framework/src" },
-      "Jest": { "$path": "../../vendor/Jest" }
+      "Jest": { "$path": "../../vendor/Jest" },
+      "Playtest": { "$path": "../playtest" },
+      "Templates": {
+        "$className": "Folder",
+        "simulator": { "$path": "../../templates/simulator/src/shared" }
+      }
     },
     "ServerScriptService": {
       "$properties": { "LoadStringEnabled": true },

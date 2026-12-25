@@ -54,6 +54,8 @@ end
 local banner = label({ Size = UDim2.fromScale(0.5, 0.07), Position = UDim2.fromScale(0.25, 0.02) })
 local status = label({ Size = UDim2.fromScale(0.4, 0.04), Position = UDim2.fromScale(0.3, 0.1) })
 banner.Text = Rules.TEXT.prompt
+-- The next goal (about 2 minutes away) over the longer one, always on screen.
+local goals = label({ Size = UDim2.fromScale(0.4, 0.07), Position = UDim2.fromScale(0.3, 0.21) })
 
 local function roll()
 	remotes.Roll:FireServer()
@@ -138,7 +140,9 @@ end
 
 local function render()
 	local luck = player:GetAttribute("Luck") or 1
-	status.Text = Rules.status(Config, luck, player:GetAttribute("Dry") or 0)
+	local dry = player:GetAttribute("Dry") or 0
+	status.Text = Rules.status(Config, luck, dry)
+	goals.Text = Rules.goalLines(Config, index, dry)
 	clear(board)
 	for order, row in Rules.oneIn(Odds.weights(Config.collection.rarities, luck)) do
 		label({
@@ -190,6 +194,27 @@ remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(id, next)
 		end
 	end
 	render()
+end)
+-- Another player's rare roll: a toast under the status line for a few seconds.
+local toast = label({
+	Visible = false,
+	Size = UDim2.fromScale(0.5, 0.05),
+	Position = UDim2.fromScale(0.25, 0.15),
+})
+local shown = 0
+remotes:WaitForChild("RareRoll").OnClientEvent:Connect(function(who, id)
+	for _, item in Config.collection.collectibles do
+		if item.id == id then
+			shown += 1
+			local mine = shown
+			toast.Text, toast.Visible = Rules.announce(who, item), true
+			task.delay(4, function()
+				if mine == shown then -- a newer toast keeps its own timer
+					toast.Visible = false
+				end
+			end)
+		end
+	end
 end)
 for _, attribute in { "Luck", "Dry", "Equipped" } do
 	player:GetAttributeChangedSignal(attribute):Connect(render)

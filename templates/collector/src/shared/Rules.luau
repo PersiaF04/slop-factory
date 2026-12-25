@@ -10,7 +10,39 @@ function Rules.defaults(config: any): { [string]: any }
 	for _, currency in config.currencies do
 		currencies[currency] = 0
 	end
-	return { currencies = currencies, inventory = {}, nextUid = 0 }
+	-- found: every character id ever owned (the index); it survives rebirths and trades.
+	-- lastSeen: os.time() of the last server tick for this save (0 for a new one).
+	return {
+		currencies = currencies,
+		inventory = {},
+		nextUid = 0,
+		found = {},
+		rebirths = 0,
+		lastSeen = 0,
+	}
+end
+
+-- Save migrations: v2 added the index (seeded from what the save owns) and the rebirth count.
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.found, data.rebirths = {}, data.rebirths or 0
+		Rules.discover(data)
+		return data
+	end,
+	-- v3 added lastSeen for offline earnings; an old save starts its clock on its next join.
+	[2] = function(data: any): any
+		data.lastSeen = 0
+		return data
+	end,
+}
+
+-- Offline earnings on join: `idle.rate` of what the placed characters earn at `bonus`, for
+-- the time away up to `idle.maxOfflineSeconds`. A new save or a clock gone back pays nothing.
+function Rules.offline(config: any, collection: any, data: any, now: number, bonus: number): number
+	local since = if data.lastSeen > 0 then data.lastSeen else now
+	local away = math.clamp(now - since, 0, config.idle.maxOfflineSeconds)
+	data.lastSeen = now
+	return math.floor(Rules.income(collection, data, {}, bonus) * away * config.idle.rate)
 end
 
 -- Base slots for a player: the config's slots plus every owned pass's `slots` perk.
@@ -35,6 +67,22 @@ function Rules.passBonus(config: any, owns: (passId: number) -> boolean): number
 	return bonus
 end
 
+-- Income bonus: owned passes' `bonus` perks plus +bonusPerRebirth for every rebirth.
+function Rules.bonus(config: any, data: any, owns: (passId: number) -> boolean): number
+	return Rules.passBonus(config, owns) + config.rebirth.bonusPerRebirth * (data.rebirths or 0)
+end
+
+-- Rebirth intent: refused while `busy` (a trade is open or a steal involves the player's
+-- characters), since those hold uids. `perform` pays (Rebirth.perform), then every
+-- character is given up.
+function Rules.rebirth(data: any, busy: boolean, perform: () -> boolean): boolean
+	if busy or not perform() then
+		return false
+	end
+	data.inventory = {}
+	return true
+end
+
 -- Cash per second from placed characters, skipping uids being carried off by a thief.
 function Rules.income(
 	collection: any,
@@ -49,6 +97,66 @@ function Rules.income(
 		end
 	end
 	return math.floor(total * (1 + bonus))
+end
+
+-- Adds every owned character to the index; returns how many ids it now holds.
+function Rules.discover(data: any): number
+	local found = 0
+	for _, item in data.inventory do
+		data.found[item.id] = true
+	end
+	for _ in data.found do
+		found += 1
+	end
+	return found
+end
+
+-- The player-list leaderboard (#295 social pull): Cash, rebirths and index size, in order.
+function Rules.leaderstats(config: any, data: any): { { name: string, value: number } }
+	local found = 0
+	for _ in data.found do
+		found += 1
+	end
+	return {
+		{ name = config.cash, value = data.currencies[config.cash] or 0 },
+		{ name = "Rebirths", value = data.rebirths or 0 },
+		{ name = "Index", value = found },
+	}
+end
+
+-- The HUD's goals (#295): `next`, the cheapest character that beats the weakest placed one
+-- (any, while a slot is free), and the rebirth, each with its cost and seconds at `income`
+-- (0 once affordable, nil with no income); plus index progress.
+function Rules.goals(config: any, collection: any, data: any, income: number, slots: number): any
+	local cash, placed, weakest = data.currencies[config.cash] or 0, 0, math.huge
+	for _, item in data.inventory do
+		if item.equipped then
+			placed += 1
+			weakest = math.min(weakest, collection.byId[item.id].income or 0)
+		end
+	end
+	weakest = if placed < slots then -1 else weakest
+	local function eta(cost: number): any
+		local seconds = if cost <= cash then 0 elseif income > 0 then (cost - cash) / income else nil
+		return { cost = cost, seconds = seconds and math.ceil(seconds) }
+	end
+	local best
+	for _, character in config.collection.collectibles do
+		if character.income > weakest and (not best or character.value < best.value) then
+			best = character
+		end
+	end
+	local goals = {
+		rebirth = eta(
+			math.floor(config.rebirth.baseCost * config.rebirth.growth ^ (data.rebirths or 0))
+		),
+	}
+	goals.found, goals.total = Rules.discover(data), #config.collection.collectibles
+	if best then
+		goals.next = eta(best.value)
+		goals.next.name = best.name
+	end
+	return goals
 end
 
 -- Roll sources and their odds tables, for the paid-random-items gate (tests/OddsGate.spec).
@@ -134,35 +242,6 @@ function Rules.baseView(
 		end
 	end
 	return { plot = plot, placed = placed, carried = carried, locked = locked }
-end
-
--- Trade handshake: records that `a` asked `b`; true once both have asked each other.
-function Rules.ask(asked: { [any]: any }, a: any, b: any): boolean
-	if a == b then
-		return false
-	elseif asked[b] == a then
-		asked[a], asked[b] = nil, nil
-		return true
-	end
-	asked[a] = b
-	return false
-end
-
--- Remote check for a trade offer: a list of at most `max` uid strings.
-function Rules.uidList(max: number): (value: any) -> boolean
-	return function(value)
-		if type(value) ~= "table" or #value > max then
-			return false
-		end
-		local count = 0
-		for key, uid in value do
-			count += 1
-			if type(key) ~= "number" or type(uid) ~= "string" or #uid > 16 then
-				return false
-			end
-		end
-		return count == #value
-	end
 end
 
 return Rules

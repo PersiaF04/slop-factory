@@ -18,9 +18,11 @@ local Inventory = require(Framework.Inventory)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
+local Rebirth = require(Framework.Rebirth)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Collector.Rules)
 local SaveSchema = require(Framework.SaveSchema)
+local StealShield = require(Framework.StealShield)
 local Trades = require(Framework.Trades)
 local Saves = require(Framework.Saves)
 local Validate = require(Framework.Validate)
@@ -28,7 +30,11 @@ local Validate = require(Framework.Validate)
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = Rules.defaults(Config),
+		migrations = Rules.migrations,
+	}),
 })
 local economy = Economy.new(Config.currencies, function(player, currency, balance)
 	local stats = player:FindFirstChild("leaderstats")
@@ -37,13 +43,28 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 		value.Value = balance
 	end
 end)
+-- Refreshes the player list's rebirths and index (Cash follows every economy change).
+local function showStats(player: Player, data: any)
+	local stats = player:FindFirstChild("leaderstats")
+	if not stats then
+		return
+	end
+	for _, stat in Rules.leaderstats(Config, data) do
+		local value = stats:FindFirstChild(stat.name)
+		if value then
+			(value :: IntValue).Value = stat.value
+		end
+	end
+end
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
 })
 local collection = Collectibles.new(Config.collection)
-local heist = Heist.new()
+-- social.stealShield: seconds a robbed base can't be robbed again, so no one is farmed.
+local shieldSeconds = Config.social and Config.social.stealShield
+local heist = Heist.new(if shieldSeconds then StealShield.new({ seconds = shieldSeconds }) else nil)
 local belt = { offers = {}, next = 0 }
 local plotOf: { [Player]: number } = {}
 local rng = Random.new()
@@ -96,7 +117,12 @@ local function event(name: string): RemoteEvent
 	return remoteEvent
 end
 -- Server -> client: the player's own inventory, and everyone's bases plus the belt.
+-- GoalSync: the player's HUD goals and index (Rules.goals), once a second.
 local inventorySync, worldSync = event("InventorySync"), event("WorldSync")
+local goalSync = event("GoalSync")
+local awaySync = event("AwaySync") -- offline earnings paid on join
+-- Fx: (action, character id?) for a confirmed moment, so the client can play its feedback.
+local fx = event("Fx")
 
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
@@ -119,10 +145,12 @@ local function basePosition(plot: number): Vector3
 end
 
 remote("Buy", { Validate.string(16) }, function(player, data, offerUid)
+	local offer = belt.offers[offerUid]
 	if
 		Rules.buy(Config, economy, inventoryFor(player), player, data, belt, offerUid, os.clock())
 	then
 		onboarding.did(player, "Buy")
+		fx:FireClient(player, "Buy", offer.id)
 	end
 end)
 
@@ -152,7 +180,9 @@ remote(
 		local victimData = victim and plotOf[victim] and saves.get(victim)
 		if victimData then
 			local reach = distance(player, basePosition(plotOf[victim]))
-			Heist.grab(Config, heist, player, victim, victimData, uid, reach, os.clock())
+			if Heist.grab(Config, heist, player, victim, victimData, uid, reach, os.clock()) then
+				fx:FireClient(player, "Grab", victimData.inventory[uid].id)
+			end
 		end
 	end
 )
@@ -163,7 +193,10 @@ remote("Deliver", {}, function(player, data)
 	local victimData = steal and saves.get(steal.victim)
 	if victimData and plotOf[player] then
 		local home = distance(player, basePosition(plotOf[player]))
-		Heist.deliver(Config, heist, inventory, player, data, victimData, home, os.clock())
+		if Heist.deliver(Config, heist, inventory, player, data, victimData, home, os.clock()) then
+			fx:FireClient(player, "Deliver", steal.id)
+			fx:FireClient(steal.victim, "Steal", steal.id)
+		end
 		inventorySync:FireClient(steal.victim, victimData.inventory)
 	end
 end)
@@ -174,7 +207,10 @@ remote("Tag", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if thief and root then
 		local reach = distance(thief, (root :: BasePart).Position)
-		Heist.defend(Config, heist, player, thief, reach)
+		if Heist.defend(Config, heist, player, thief, reach) then
+			fx:FireClient(player, "Tag")
+			fx:FireClient(thief, "Tagged")
+		end
 	end
 end)
 
@@ -224,7 +260,7 @@ end
 
 remote("TradeAsk", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
 	local other = Players:GetPlayerByUserId(userId)
-	if other and saves.get(other) and Rules.ask(asked, player, other) then
+	if other and saves.get(other) and Trades.ask(asked, player, other) then
 		local trade = trades.open(player, other)
 		if trade then
 			syncTrade(trade, true)
@@ -232,12 +268,16 @@ remote("TradeAsk", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
 	end
 end)
 
-remote("TradeOffer", { Rules.uidList(Config.trade.size) }, function(player, _, uids)
-	local trade = tradeOf[player]
-	if trade and trades.offer(trade, player, uids) then
-		syncTrade(trade, true)
+remote(
+	"TradeOffer",
+	{ Validate.list(Validate.string(16), Config.trade.size) },
+	function(player, _, uids)
+		local trade = tradeOf[player]
+		if trade and trades.offer(trade, player, uids) then
+			syncTrade(trade, true)
+		end
 	end
-end)
+)
 
 remote("TradeConfirm", {}, function(player)
 	local trade = tradeOf[player]
@@ -247,6 +287,22 @@ remote("TradeConfirm", {}, function(player)
 			trade,
 			not (trade.confirmed[trade.players[1]] and trade.confirmed[trade.players[2]])
 		)
+	end
+end)
+
+-- Rebirth (#295): pays the cost and gives up every character for a lasting Cash bonus.
+remote("Rebirth", {}, function(player, data)
+	local busy = tradeOf[player] ~= nil
+		or heist.steals[player] ~= nil
+		or next(Heist.carried(heist, player)) ~= nil
+	if
+		Rules.rebirth(data, busy, function()
+			return Rebirth.perform(Config.rebirth, economy, player, data)
+		end)
+	then
+		player:SetAttribute("Rebirths", data.rebirths)
+		analytics.custom(player, "Rebirth", data.rebirths)
+		fx:FireClient(player, "Rebirth")
 	end
 end)
 
@@ -279,11 +335,16 @@ task.spawn(function()
 		for player, plot in plotOf do
 			local data = saves.get(player)
 			if data then
-				local bonus = Rules.passBonus(Config, function(passId)
+				local function owns(passId: number): boolean
 					return passes.owns(player, passId)
-				end)
+				end
 				local carried = Heist.carried(heist, player)
-				local amount = Rules.income(collection, data, carried, bonus)
+				local amount =
+					Rules.income(collection, data, carried, Rules.bonus(Config, data, owns))
+				local slots = Rules.slots(Config, owns)
+				goalSync:FireClient(player, Rules.goals(Config, collection, data, amount, slots))
+				showStats(player, data)
+				data.lastSeen = os.time()
 				if amount > 0 then
 					analytics.onboarding(player, "FirstCollect")
 					onboarding.rewarded(player)
@@ -295,7 +356,9 @@ task.spawn(function()
 					data,
 					{ currency = Config.cash, amount = amount, reason = "Gameplay" }
 				)
-				local locked = Heist.isLocked(heist, player, os.clock())
+				local now = os.clock()
+				local locked = Heist.isLocked(heist, player, now)
+					or Heist.shielded(heist, player, now)
 				bases[tostring(player.UserId)] = Rules.baseView(data, plot, carried, locked)
 			end
 		end
@@ -332,10 +395,21 @@ Players.PlayerAdded:Connect(function(player)
 	end
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
-	local cash = Instance.new("IntValue")
-	cash.Name, cash.Value = Config.cash, economy:balance(data, Config.cash)
-	cash.Parent = stats
+	for _, stat in Rules.leaderstats(Config, data) do
+		local value = Instance.new("IntValue")
+		value.Name, value.Value = stat.name, stat.value
+		value.Parent = stats
+	end
 	stats.Parent = player
+	local bonus = Rules.bonus(Config, data, function(passId)
+		return passes.owns(player, passId)
+	end)
+	local away = Rules.offline(Config, collection, data, os.time(), bonus)
+	if away > 0 then
+		economy:apply(player, data, { currency = Config.cash, amount = away, reason = "Gameplay" })
+		awaySync:FireClient(player, away)
+	end
+	player:SetAttribute("Rebirths", data.rebirths or 0)
 	analytics.joined(player)
 	onboarding.start(player, next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0)
 	local plot = Rules.freePlot(plotOf)

@@ -1,4 +1,6 @@
+local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
+local FriendBonus = require("../packages/framework/src/FriendBonus")
 local Config = require("../templates/raise/src/shared/Config")
 local Rules = require("../templates/raise/src/shared/Rules")
 
@@ -180,5 +182,88 @@ return function(t)
 		t.expect(select(2, Rules.goals(Config, data)) == "Storm Puff: 13 min", "the steered form")
 		data.evolution = "storm_puff"
 		t.expect(select(2, Rules.goals(Config, data)) == Config.lineage.name)
+	end)
+
+	t.test("return hooks: an overnight share of coins and a daily streak", function()
+		local data = Rules.defaults(Config)
+		data.updatedAt = 1000
+		local coins = Rules.tick(Config, data, 1000 + 3600, true, 0, 1)
+		t.expect(coins == 12 and data.growth == 0, "baby: 2 a minute x 0.1 for an hour")
+		data.updatedAt, data.sanctuary = 0, { "jolly_puff" }
+		Rules.tick(Config, data, 1000, true, 0, 1)
+		t.expect(Rules.tick(Config, data, 1000 + 86400, true, 0, 1) == 120, "8 h cap, x1.25")
+		local daily, economy = Rules.daily(Config), Economy.new(Config.currencies)
+		local day = 20447 * 86400
+		t.expect(DailyStreak.next(daily, data, day) == 1, "a fresh save claims day 1")
+		t.expect(DailyStreak.claim(daily, economy, nil, data, day))
+		t.expect(not DailyStreak.claim(daily, economy, nil, data, day + 60), "once a day")
+		t.expect(
+			DailyStreak.claim(daily, economy, nil, data, day + 86400) and data.daily.streak == 2
+		)
+		t.expect(data.currencies.Coins == 50, "20 then 30 coins")
+	end)
+
+	t.test("co-play: friends in the server boost coins and growth", function()
+		local data = Rules.defaults(Config)
+		data.updatedAt = 1000
+		t.expect(Rules.tick(Config, data, 1060, false, 0, 1, 0.3) == 2)
+		t.expect(math.abs(data.income - 0.6) < 1e-9, "coins x1.3 with two friends")
+		t.expect(math.abs(data.growth - 52) < 1e-9, "growth x1.3 too")
+		local bonus = FriendBonus.new({
+			perFriend = Config.social.friendBonus.perFriend,
+			maxFriends = Config.social.friendBonus.maxFriends,
+			isFriends = function()
+				return true
+			end,
+		})
+		local players = { "a", "b", "c", "d", "e", "f" }
+		for _, p in players do
+			bonus.join(p, players)
+		end
+		t.expect(bonus.bonus("a") == 0.6, "capped at four friends")
+	end)
+
+	t.test("the weekend event boosts from Saturday to Monday UTC", function()
+		local saturday = 20449 * 86400 -- 2025-12-27, a Saturday
+		t.expect(Rules.event(Config, saturday) == 0.5 and Rules.event(Config, saturday - 1) == 0)
+		t.expect(Rules.event(Config, saturday + 2 * 86400 - 1) == 0.5, "all of Sunday")
+		t.expect(Rules.event(Config, saturday + 2 * 86400) == 0, "over on Monday")
+	end)
+
+	t.test("dress-up: an accessory is bought once, then worn for free", function()
+		local data, economy = Rules.defaults(Config), Economy.new(Config.currencies)
+		data.currencies.Coins = 100
+		local ok, reason = Rules.dress(Config, economy, nil, data, "raincloud_hat")
+		t.expect(not ok and reason == "not enough Coins" and not data.wardrobe.raincloud_hat)
+		t.expect(
+			Rules.dress(Config, economy, nil, data, "petal_cape") and data.currencies.Coins == 40
+		)
+		t.expect(Rules.worn(Config, data).name == "Petal Cape" and data.wardrobe.petal_cape)
+		data.wearing = ""
+		t.expect(Rules.worn(Config, data) == nil)
+		t.expect(
+			Rules.dress(Config, economy, nil, data, "petal_cape") and data.currencies.Coins == 40
+		)
+		t.expect(Rules.view(Config, data).wearing == "petal_cape", "wearing again is free")
+		t.expect(not Rules.dress(Config, economy, nil, data, "crown"), "unknown accessory")
+	end)
+
+	t.test("game-feel moments come from the change between two views", function()
+		local data = Rules.defaults(Config)
+		local before = Rules.view(Config, data)
+		t.expect(next(Rules.moments(Config, nil, before)) == nil, "nothing on the first view")
+		data.stats.hunger, data.stats.mood = 55, 48
+		local after = Rules.view(Config, table.clone(data))
+		local moments = Rules.moments(Config, Rules.view(Config, Rules.defaults(Config)), after)
+		t.expect(moments.neglect and not moments.care and not moments.evolve)
+		data.stats = { hunger = 85, mood = 48.5, energy = 100 }
+		moments = Rules.moments(Config, after, Rules.view(Config, data))
+		t.expect(moments.care == 30 and not moments.neglect, "a Sunberry pops +30")
+		data.growth, data.wearing = 120, "petal_cape"
+		moments = Rules.moments(Config, after, Rules.view(Config, data))
+		t.expect(moments.evolve and moments.dress and not moments.release)
+		data.sanctuary = { "jolly_puff" }
+		moments = Rules.moments(Config, after, Rules.view(Config, data))
+		t.expect(moments.release and not moments.evolve and moments.care == nil)
 	end)
 end

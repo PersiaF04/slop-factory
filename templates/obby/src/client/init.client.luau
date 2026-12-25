@@ -5,18 +5,21 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Obby.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Obby.Rules)
+local Style = require(ReplicatedStorage.Framework.Style)
 local player = Players.LocalPlayer
 local total = #Config.stages
 local accent = Color3.fromHex(Config.theme.accent)
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "ObbyUI", false
+local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
-	l.TextScaled = true
+	l.TextScaled, l.Font = true, (Enum.Font :: any)[style.font]
 	for key, value in props do
 		if key ~= "ClassName" then
 			(l :: any)[key] = value
@@ -24,11 +27,42 @@ local function label(props: { [string]: any }): any
 	end
 	l.Parent = gui
 	Instance.new("UICorner").Parent = l
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+		style.outline, Enum.ApplyStrokeMode.Border, l
 	return l
 end
 
 local stageLabel =
 	label({ Size = UDim2.fromScale(0.5, 0.07), Position = UDim2.fromScale(0.25, 0.02) })
+
+-- Goals and unlocks come from the server (player attributes): the next checkpoint, the longer
+-- climb, and a banner when a trail unlocks.
+local nextGoal = label({ Size = UDim2.fromScale(0.5, 0.05), Position = UDim2.fromScale(0.25, 0.1) })
+local longGoal =
+	label({ Size = UDim2.fromScale(0.5, 0.04), Position = UDim2.fromScale(0.25, 0.16) })
+longGoal.BackgroundTransparency = 0.5
+local banner = label({
+	Size = UDim2.fromScale(0.6, 0.1),
+	Position = UDim2.fromScale(0.2, 0.3),
+	BackgroundColor3 = accent,
+	Visible = false,
+})
+local function showGoals()
+	nextGoal.Text = player:GetAttribute("NextGoal") or ""
+	longGoal.Text = player:GetAttribute("LongGoal") or ""
+	longGoal.Visible = longGoal.Text ~= ""
+end
+player:GetAttributeChangedSignal("NextGoal"):Connect(showGoals)
+player:GetAttributeChangedSignal("LongGoal"):Connect(showGoals)
+player:GetAttributeChangedSignal("Unlocked"):Connect(function()
+	banner.Text, banner.Visible = `+ {player:GetAttribute("Unlocked")}`, true
+	Feedback.play(gui, "Unlock", "wow", { target = banner })
+	task.delay(3, function()
+		banner.Visible = false
+	end)
+end)
+showGoals()
 
 local skip = label({
 	ClassName = "TextButton",
@@ -39,8 +73,25 @@ local skip = label({
 })
 Instance.new("UISizeConstraint", skip).MinSize = Vector2.new(56, 44) -- touch target
 local skipProduct = Config.monetization.products[1]
+-- Free skip tokens from the daily streak go first; with none left the button sells a skip.
+local tokens = label({
+	Size = UDim2.fromScale(0.06, 0.05),
+	Position = UDim2.fromScale(0.93, 0.83),
+	BackgroundColor3 = Color3.fromHex(Config.theme.primary),
+})
+local function showTokens()
+	local count = player:GetAttribute("Skips") or 0
+	tokens.Text, tokens.Visible = tostring(count), count > 0 and skip.Visible
+end
+player:GetAttributeChangedSignal("Skips"):Connect(showTokens)
+skip:GetPropertyChangedSignal("Visible"):Connect(showTokens)
 skip.Activated:Connect(function()
-	MarketplaceService:PromptProductPurchase(player, skipProduct.id)
+	Feedback.play(gui, "Tap", "tap", { target = skip })
+	if (player:GetAttribute("Skips") or 0) > 0 then
+		(ReplicatedStorage:WaitForChild("UseSkip") :: RemoteEvent):FireServer()
+	else
+		MarketplaceService:PromptProductPurchase(player, skipProduct.id)
+	end
 end)
 
 for index, pass in Config.monetization.passes do
@@ -70,17 +121,44 @@ local function refreshBoard()
 		local rank, name = string.match(entry.Name, "^(%d+):(.+)$")
 		lines[tonumber(rank) :: number + 1] = `{rank}. {name}  stage {entry.Value}`
 	end
+	local laps, fastest = ReplicatedStorage:FindFirstChild("FastestLaps"), {}
+	for _, entry in if laps then laps:GetChildren() else {} do
+		local rank, name = string.match(entry.Name, "^(%d+):(.+)$")
+		fastest[tonumber(rank) :: number] = `{rank}. {name}  {Rules.clock(entry.Value / 10)}`
+	end
+	if #fastest > 0 then
+		table.insert(lines, "")
+		table.move(fastest, 1, #fastest, #lines + 1, lines)
+	end
 	top.Text = table.concat(lines, "\n")
 end
 
 task.spawn(function()
 	local stage = player:WaitForChild("leaderstats"):WaitForChild("Stage")
+	local stats = player:WaitForChild("leaderstats")
+	local deaths, last = stats:WaitForChild("Deaths") :: IntValue, stage.Value
 	local function refresh()
-		stageLabel.Text = Rules.stageLabel(stage.Value, total)
 		skip.Visible = stage.Value <= total
+		if stage.Value > last then -- game feel (#295): every server-confirmed checkpoint answers
+			Feedback.play(gui, "Checkpoint", "reward", { target = stageLabel })
+		end
+		last = stage.Value
 	end
 	stage.Changed:Connect(refresh)
+	deaths.Changed:Connect(function() -- the funny fail: a wobble, never a punishment
+		Feedback.play(gui, "Fall", "fail", { target = stageLabel })
+	end)
 	refresh()
+	task.spawn(function() -- the stage counter plus the clean lap's running time, 10 times a second
+		while true do
+			local start = player:GetAttribute("RunStart") or 0
+			local lap = if start > 0 and stage.Value <= total
+				then `  {Rules.clock(workspace:GetServerTimeNow() - start)}`
+				else ""
+			stageLabel.Text = Rules.stageLabel(stage.Value, total) .. lap
+			task.wait(0.1)
+		end
+	end)
 	while true do
 		refreshBoard()
 		task.wait(30)

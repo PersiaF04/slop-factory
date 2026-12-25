@@ -100,7 +100,110 @@ function Rules.rollSources(config: any): { any }
 	return sources
 end
 
+-- The HUD's two goals (#295), none before a class is picked. `next`: a finished quest to
+-- turn in, else the active quest or level-up nearest done, else (no quest active) a quest to
+-- take at the board, else a dungeon run. `long`: Rules.longGoal. Goal: { kind, name?, have, need }.
+function Rules.goals(config: any, data: any): { next: any?, long: any? }
+	if data.class == "" then
+		return {}
+	end
+	local best = if data.level >= config.xp.maxLevel
+		then nil
+		else {
+			kind = "level",
+			level = data.level + 1,
+			have = data.xp,
+			need = Rules.xpToNext(config, data.level),
+		}
+	local turnIn, take
+	for _, quest in config.quests do
+		local progress = data.quests.active[quest.id]
+		local goal = { name = quest.name, have = progress or 0, need = quest.count }
+		if progress and progress >= quest.count then
+			goal.kind, turnIn = "turnIn", turnIn or goal
+		elseif progress and (not best or progress / quest.count > best.have / best.need) then
+			goal.kind, best = "quest", goal
+		elseif not progress and not take and not data.quests.done[quest.id] then
+			goal.kind = "take"
+			take = if data.level >= quest.level then goal else nil
+		end
+	end
+	if take and next(data.quests.active) == nil then
+		best = take
+	end
+	local run = config.dungeons[1]
+	if not best and run and data.level >= run.level then
+		best = { kind = "run", name = run.name, have = 0, need = 1 }
+	end
+	return { next = turnIn or best, long = Rules.longGoal(config, data) }
+end
+
+-- The longer goal: the lowest-level dungeon still locked, else max level (nil once there).
+function Rules.longGoal(config: any, data: any): any?
+	local dungeon
+	for _, entry in config.dungeons do
+		if entry.level > data.level and (not dungeon or entry.level < dungeon.level) then
+			dungeon = entry
+		end
+	end
+	if dungeon then
+		return { kind = "dungeon", name = dungeon.name, have = data.level, need = dungeon.level }
+	end
+	local max = config.xp.maxLevel
+	return if data.level < max then { kind = "maxLevel", have = data.level, need = max } else nil
+end
+
+-- Rested XP (#295 offline reward): each hour offline banks `perHour` of the current level's
+-- XP to next, up to `cap` levels' worth; kills pay double until the pool is spent.
+Rules.RESTED = { perHour = 0.25, cap = 1.5 }
+
+-- On join: banks the time offline since data.lastSeen (0 = never left). Returns the XP banked.
+function Rules.rest(config: any, data: any, now: number): number
+	local rested = config.rested or Rules.RESTED
+	if data.lastSeen <= 0 or now <= data.lastSeen or data.level >= config.xp.maxLevel then
+		return 0
+	end
+	local toNext = Rules.xpToNext(config, data.level)
+	local hours = (now - data.lastSeen) / 3600
+	local before = data.rested
+	data.rested = math.min(
+		math.floor(rested.cap * toNext),
+		before + math.floor(hours * rested.perHour * toNext)
+	)
+	data.lastSeen = 0
+	return data.rested - before
+end
+
+-- A kill's bonus XP from the rested pool: as much again as the kill, never more than is left.
+function Rules.restedBonus(data: any, xp: number): number
+	local bonus = math.min(xp, data.rested)
+	data.rested -= bonus
+	return bonus
+end
+
+-- v1 -> v2 added the rested pool and the time the player last left.
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.rested, data.lastSeen = data.rested or 0, data.lastSeen or 0
+		return data
+	end,
+}
+
 -- Defaults for a new save.
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield.
+function Rules.actions(_config: any): { [string]: (any, any, any) -> boolean }
+	local Dungeon = require("./Dungeon")
+	return {
+		revive = function(_, data)
+			return Dungeon.grantRevive(data)
+		end,
+		key = function(_, data)
+			return Dungeon.grantKey(data)
+		end,
+	}
+end
+
 function Rules.defaults(): { [string]: any }
 	return {
 		class = "", -- picked once
@@ -114,6 +217,8 @@ function Rules.defaults(): { [string]: any }
 		revives = 0,
 		inventory = {}, -- gear: framework Inventory
 		nextUid = 0,
+		rested = 0, -- bonus XP banked offline (Rules.rest)
+		lastSeen = 0, -- os.time() the player left; 0 while playing
 	}
 end
 

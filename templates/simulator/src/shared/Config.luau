@@ -3,9 +3,11 @@
 -- Product and pass ids are placeholders until the game's products exist on Roblox.
 
 return {
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	name = "Kite Rush",
 	uniqueMechanic = "Train wind power to fly kites up three storm zones and hatch sky critters from eggs",
-	saveVersion = 1,
+	saveVersion = 2,
 	currencies = { "Breeze", "Gems" },
 	train = { currency = "Breeze", base = 1, cooldown = 0.2 },
 	zones = {
@@ -47,6 +49,15 @@ return {
 	},
 	egg = { name = "Breeze Egg", currency = "Breeze", cost = 500 },
 	inventory = { capacity = 50, slots = 3 },
+	social = {
+		friendBonus = { perFriend = 0.1, maxFriends = 3 },
+		invites = {
+			currency = "Gems",
+			inviteeReward = 25,
+			inviterReward = 25,
+			maxInviterRewards = 20,
+		},
+	},
 	monetization = {
 		products = { { id = 1, name = "Gem Pack", grant = { currency = "Gems", amount = 100 } } },
 		passes = {

@@ -1,22 +1,25 @@
--- Grow client: mobile-first HUD. Coins, weather and crop readouts, the seed shop, a bed grid
--- (tap an empty bed to plant the picked seed, a grown one to harvest), plot expansion, and
--- pass and product buttons. Display only: the server owns stock, timers, rolls and coins.
+-- Grow client: mobile-first HUD. Coins, weather and crop readouts, the next and longer goal,
+-- the seed shop, a bed grid (tap an empty bed to plant the picked seed, a grown one to
+-- harvest), plot expansion, and pass and product buttons. Display only: the server owns stock, timers, rolls and coins.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Grow.Config)
+local Goals = require(ReplicatedStorage.Grow.Goals)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Grow.Rules)
+local Style = require(ReplicatedStorage.Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("GrowRemotes")
 local player = Players.LocalPlayer
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "GrowUI", false
+local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
-	l.TextScaled = true
+	l.TextScaled, l.Font = true, (Enum.Font :: any)[style.font]
 	for key, value in props do
 		if key ~= "ClassName" then
 			(l :: any)[key] = value
@@ -24,6 +27,9 @@ local function label(props: { [string]: any }): any
 	end
 	l.Parent = props.Parent or gui
 	Instance.new("UICorner").Parent = l
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+		style.outline, Enum.ApplyStrokeMode.Border, l
 	return l
 end
 
@@ -39,6 +45,10 @@ end
 
 local coins = label({ Size = UDim2.fromScale(0.4, 0.06), Position = UDim2.fromScale(0.3, 0.02) })
 local status = label({ Size = UDim2.fromScale(0.5, 0.04), Position = UDim2.fromScale(0.25, 0.09) })
+-- Next goal (under 2 minutes) and the longer goal, from the synced garden view.
+local goals = label({ Size = UDim2.fromScale(0.5, 0.08), Position = UDim2.fromScale(0.25, 0.14) })
+local minText = Instance.new("UITextSizeConstraint")
+minText.MinTextSize, minText.Parent = 14, goals
 
 -- Bed grid along the bottom; it scrolls once expansions and passes add beds.
 local grid = Instance.new("ScrollingFrame")
@@ -68,6 +78,13 @@ local expand = button({
 }, function()
 	remotes.Expand:FireServer()
 end)
+-- Daily streak: claim today's coins, or preview tomorrow's day and reward.
+local dailyButton = button({
+	Size = UDim2.fromScale(0.17, 0.07),
+	Position = UDim2.fromScale(0.02, 0.12),
+}, function()
+	remotes.ClaimDaily:FireServer()
+end)
 local store = table.clone(Config.monetization.passes)
 for _, product in Config.monetization.products do
 	table.insert(store, product)
@@ -94,12 +111,18 @@ local function render()
 		return
 	end
 	local now = workspace:GetServerTimeNow()
+	goals.Text = Goals.hud(Config, view, balance and balance.Value or 0, now)
 	status.Text = `Crops: {view.crops} (sell at the stand)  Weather: {view.weather or "Clear"}`
 	for _, seed in Config.seeds do
 		local owned, stock = view.seeds[seed.id] or 0, view.shop.stock[seed.id] or 0
 		local mark = if seed.id == picked then "> " else ""
 		shopButtons[seed.id].Text = `{mark}{seed.name} {seed.cost} ({stock} left, have {owned})`
 	end
+	local streak = view.daily
+	dailyButton.Text = (if streak.ready then Goals.TEXT.daily else Goals.TEXT.tomorrow):format(
+		streak.day,
+		streak.reward
+	)
 	expand.Text = if view.expansionCost then `Expand ({view.expansionCost})` else "Fully expanded"
 	for _, child in grid:GetChildren() do
 		if child:IsA("TextButton") then

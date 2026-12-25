@@ -67,7 +67,15 @@
     "collection": { "type": "object", "required": ["rarities", "collectibles"] },
     "summon": {
       "type": "object", "additionalProperties": false, "required": ["currency", "cost"],
-      "properties": { "currency": { "type": "string" }, "cost": { "type": "integer", "minimum": 1 } }
+      "properties": {
+        "currency": { "type": "string" },
+        "cost": { "type": "integer", "minimum": 1 },
+        "pity": {
+          "type": "object", "additionalProperties": false, "required": ["rarity", "after"],
+          "$comment": "Summon `after` in a row below `rarity` guarantees that rarity or rarer",
+          "properties": { "rarity": { "type": "string" }, "after": { "type": "integer", "minimum": 2 } }
+        }
+      }
     },
     "levels": {
       "type": "object", "additionalProperties": false, "required": ["currency", "cost", "growth", "bonus", "max"],
@@ -88,7 +96,24 @@
       "properties": {
         "currency": { "type": "string" },
         "perWave": { "type": "integer", "minimum": 0 },
-        "win": { "type": "integer", "minimum": 0 }
+        "win": { "type": "integer", "minimum": 0 },
+        "summonWin": { "type": "integer", "minimum": 0, "$comment": "Summon currency for a win, scaled by the difficulty's reward: a free path to summons" }
+      }
+    },
+    "returns": {
+      "type": "object", "additionalProperties": false, "required": ["daily"],
+      "$comment": "Reasons to come back; without it Meta.DAILY applies",
+      "properties": {
+        "daily": { "type": "array", "minItems": 1, "maxItems": 30, "items": { "type": "integer", "minimum": 1 } },
+        "weekend": { "type": "number", "minimum": 0, "maximum": 4, "$comment": "Match Coins boost Saturday-Sunday UTC: 1 doubles them" },
+        "offline": {
+          "type": "object", "additionalProperties": false, "required": ["perHour", "capHours"],
+          "$comment": "Coins per hour away, for at most capHours: the overnight supply cache",
+          "properties": {
+            "perHour": { "type": "integer", "minimum": 1 },
+            "capHours": { "type": "number", "exclusiveMinimum": 0, "maximum": 24 }
+          }
+        }
       }
     },
     "monetization": { "type": "object", "required": ["products", "passes"] },

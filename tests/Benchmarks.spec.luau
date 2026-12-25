@@ -44,6 +44,14 @@ return function(t)
 		end
 	end)
 
+	t.test("every template has a benchmark and a uniqueMechanic", function()
+		for _, template in fs.readDir("templates") do
+			t.expect(fs.isFile(`{Benchmarks.DIR}/{template}.yaml`), `no benchmark for {template}`)
+			local config = fs.readFile(`templates/{template}/src/shared/Config.luau`)
+			t.expect(string.find(config, 'uniqueMechanic = "%a'), `{template}: no uniqueMechanic`)
+		end
+	end)
+
 	t.test("each template covers its benchmark", function()
 		for _, genre in genres() do
 			local missing = Benchmarks.coverage(genre).missing
@@ -52,7 +60,14 @@ return function(t)
 	end)
 
 	t.test("coverage splits covered mechanics from gaps", function()
-		local cover = Benchmarks.coverage("simulator")
-		t.expect(table.find(cover.covered, "rebirth") and table.find(cover.gaps, "leaderboard"))
+		-- A fixture, so closing a live gap never breaks this test.
+		local dir = Benchmarks.DIR
+		Benchmarks.DIR = "tests/fixtures/benchmarks"
+		local ok, cover = pcall(Benchmarks.coverage, "obby")
+		Benchmarks.DIR = dir
+		t.expect(ok, cover)
+		t.expect(
+			table.find(cover.covered, "checkpoints") and table.find(cover.gaps, "future-mechanic")
+		)
 	end)
 end

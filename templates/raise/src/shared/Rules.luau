@@ -171,29 +171,95 @@ function Rules.release(config: any, data: any): (boolean, string?)
 	return true
 end
 
--- Advances the save to `now`. Offline (on join) only the capped decay runs; online the
+-- Dress-up: buys an accessory once with coins (the coin sink), then wearing it again is free.
+-- Others see the worn one on the creature (the show-off).
+function Rules.dress(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	id: string
+): (boolean, string?)
+	local accessory
+	for _, candidate in config.accessories do
+		if candidate.id == id then
+			accessory = candidate
+		end
+	end
+	if not accessory then
+		return false, "unknown accessory"
+	end
+	if not data.wardrobe[id] then
+		local ok, reason = economy:apply(
+			owner,
+			data,
+			{ currency = config.coins, amount = -accessory.cost, reason = "Dress" }
+		)
+		if not ok then
+			return false, reason
+		end
+		data.wardrobe[id] = true
+	end
+	data.wearing = id
+	return true
+end
+
+-- The accessory the creature wears, or nil.
+function Rules.worn(config: any, data: any): any
+	for _, accessory in config.accessories do
+		if accessory.id == data.wearing then
+			return accessory
+		end
+	end
+	return nil
+end
+
+-- The daily login streak (framework DailyStreak), paid in coins.
+function Rules.daily(config: any): any
+	return { currency = config.coins, rewards = config.returns.daily }
+end
+
+-- The timed event: the weekend boost, Saturday 00:00 to Monday 00:00 UTC (as the framework's
+-- LiveEvents.weekends preset), else 0. Unix day 0 was a Thursday.
+function Rules.event(config: any, now: number): number
+	local weekday = (now // 86400 + 4) % 7 -- 0 is Sunday, 6 Saturday
+	return if weekday == 0 or weekday == 6 then config.returns.weekend else 0
+end
+
+-- Advances the save to `now`. Offline (on join) the capped decay runs and the creature pays
+-- the overnight share of its coins for the capped time away; online the
 -- stats decay, auto care tops them up to `level`, the creature grows at `speed` and earns
--- coins by its form. A fresh save (updatedAt 0) only starts its clock. Returns whole coins earned (fractions carry over) and any evolution.
+-- coins by its form, all times the lineage plus `boost`. A fresh save (updatedAt 0) only starts its clock. Returns whole coins earned (fractions carry over) and any evolution.
 function Rules.tick(
 	config: any,
 	data: any,
 	now: number,
 	offline: boolean,
 	level: number,
-	speed: number
+	speed: number,
+	boost: number? -- online bonus on coins and growth, e.g. 0.3 for friends in the server
 ): (number, any)
 	local seconds = if data.updatedAt > 0 then math.max(0, now - data.updatedAt) else 0
 	data.updatedAt = now
 	Rules.decay(config, data.stats, seconds, offline)
+	local legacy = Rules.legacy(config, data)
+	local perMinute = if data.evolution
+		then config.evolutions.coins
+		else Rules.stage(config, data.growth).coins
 	if offline then
-		return 0, nil
+		-- The overnight reward: a share of its form's coins for the capped time away.
+		local away = math.min(seconds, config.care.offline.seconds)
+		data.income += perMinute * legacy * config.returns.overnight * away / 60
+		local whole = math.floor(data.income)
+		data.income -= whole
+		return whole, nil
 	end
 	if level > 0 then
 		Rules.autoCare(config, data, level)
 	end
-	local legacy = Rules.legacy(config, data)
+	legacy += boost or 0
 	local evolved = Rules.grow(config, data, seconds, speed * legacy)
-	local perMinute = if data.evolution
+	perMinute = if data.evolution
 		then config.evolutions.coins
 		else Rules.stage(config, data.growth).coins
 	data.income += perMinute * legacy * seconds / 60
@@ -221,6 +287,8 @@ function Rules.view(config: any, data: any): { [string]: any }
 		lineage = #data.sanctuary,
 		bonus = Rules.legacy(config, data),
 		canRelease = data.evolution ~= nil,
+		wardrobe = data.wardrobe,
+		wearing = data.wearing,
 		goal = goal,
 		longGoal = longGoal,
 	}
@@ -257,12 +325,45 @@ function Rules.goals(config: any, data: any): (string, string)
 	return short, `{name}: {math.ceil((target - data.growth) / pace)} min`
 end
 
+-- What changed between two HUD views, for the client's game feel: `care` the biggest stat gain
+-- of at least 1 (auto care's tiny top-ups stay quiet), `evolve` a new stage or evolution,
+-- `release` a new lineage, `dress` a new accessory worn, `neglect` a stat that just fell below
+-- the growth threshold (the comedy block's flop-over fail).
+function Rules.moments(config: any, prev: any, now: any): { [string]: any }
+	if not prev then
+		return {}
+	end
+	local moments: { [string]: any } = {
+		release = now.lineage > prev.lineage,
+		dress = now.wearing ~= prev.wearing and now.wearing ~= "",
+	}
+	moments.evolve = now.form ~= prev.form and not moments.release
+	local threshold, gain = config.growth.threshold, 0
+	for stat, value in now.stats do
+		local before = prev.stats[stat] or value
+		gain = math.max(gain, value - before)
+		moments.neglect = moments.neglect or (before >= threshold and value < threshold)
+	end
+	moments.care = if gain >= 1 and not moments.release then math.floor(gain) else nil
+	return moments
+end
+
 -- The HUD's growth line, e.g. "Growth 150 / 400", or "Fully grown" once evolved.
 function Rules.growthLabel(view: any): string
 	if not view.nextGrowth then
 		return "Fully grown"
 	end
 	return `Growth {view.growth} / {view.nextGrowth}`
+end
+
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield.
+function Rules.actions(config: any): { [string]: (any, any, any) -> boolean }
+	return {
+		stageUp = function(_, data)
+			return Rules.stageUp(config, data)
+		end,
+	}
 end
 
 function Rules.defaults(config: any): { [string]: any }
@@ -278,16 +379,28 @@ function Rules.defaults(config: any): { [string]: any }
 		stats = stats,
 		cared = {},
 		sanctuary = {},
+		daily = { day = -2, streak = 0 }, -- never claimed: the first claim is day 1
+		wardrobe = {},
+		wearing = "",
 		growth = 0,
 		income = 0,
 		updatedAt = 0,
 	}
 end
 
--- Save migrations: v2 added the sanctuary (the lineage), empty for an existing creature.
+-- Save migrations: v2 added the sanctuary (the lineage), empty for an existing creature;
+-- v3 the daily streak, unclaimed; v4 the wardrobe, empty.
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.sanctuary = data.sanctuary or {}
+		return data
+	end,
+	[2] = function(data: any): any
+		data.daily = data.daily or { day = -2, streak = 0 }
+		return data
+	end,
+	[3] = function(data: any): any
+		data.wardrobe, data.wearing = data.wardrobe or {}, data.wearing or ""
 		return data
 	end,
 }

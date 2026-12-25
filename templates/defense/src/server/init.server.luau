@@ -12,6 +12,8 @@ local Config = require(ReplicatedStorage.Defense.Config)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
+local DailyStreak = require(Framework.DailyStreak)
+local LiveEvents = require(Framework.LiveEvents)
 local Economy = require(Framework.Economy)
 local Kit = require(ReplicatedStorage.Defense.Kit)
 local MapKit = require(Framework.MapKit)
@@ -26,12 +28,18 @@ local Rules = require(ReplicatedStorage.Defense.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Sim = require(ReplicatedStorage.Defense.Sim)
+local Trade = require(ReplicatedStorage.Defense.Trade)
+local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Meta.defaults(Config) }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = Meta.defaults(Config),
+		migrations = Meta.migrations,
+	}),
 })
 local economy = Economy.new(Config.currencies, function(player, currency, balance)
 	local stats = player:FindFirstChild("leaderstats")
@@ -108,14 +116,25 @@ local unitIds = Rules.ids(Config.collection.collectibles)
 -- buy a chosen unit at its average summon cost. Profiles sync to their owner after changes.
 local profileSync = event("ProfileSync")
 local collection = Collectibles.new(Config.collection)
+local pitySpec = Meta.pitySpec(Config)
+local pools = { all = collection, pity = pitySpec and Collectibles.new(pitySpec) }
 local rng = Random.new()
 local policy = RandomPolicy.new(function(player)
 	return PolicyService:GetPolicyInfoForPlayerAsync(player)
 end)
 local summonPaid = Meta.rollSources(Config)[1].paid
-local function sync(player: Player, data: any)
+local daily = Meta.daily(Config)
+local function sync(player: Player, data: any, away: number?)
 	player:SetAttribute("SummonRestricted", summonPaid and policy.restricted(player))
-	profileSync:FireClient(player, { units = data.units, loadout = data.loadout })
+	local streak = if data.daily then data.daily.streak else 0
+	profileSync:FireClient(player, {
+		units = data.units,
+		loadout = data.loadout,
+		streak = streak,
+		dry = data.dry,
+		tomorrow = DailyStreak.reward(daily, streak + 1),
+		away = away,
+	})
 end
 
 local function lobby(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
@@ -126,10 +145,14 @@ local function lobby(name: string, checks: { any }, handler: (Player, any, ...an
 end
 lobby("Summon", {}, function(player, data)
 	if not (summonPaid and policy.restricted(player)) then -- the lookup may yield: before spending
-		local unit = Odds.roll(collection, 1, function()
-			return rng:NextNumber()
+		local unit, dry = Meta.pityRoll(Config, pools, data.dry, function(pool)
+			return Odds.roll(pool, 1, function()
+				return rng:NextNumber()
+			end)
 		end)
-		Meta.summon(Config, economy, player, data, unit.id)
+		if Meta.summon(Config, economy, player, data, unit.id) then
+			data.dry = dry
+		end
 	end
 end)
 lobby("BuyUnit", { Validate.oneOf(unitIds) }, function(player, data, unitId)
@@ -145,6 +168,64 @@ lobby("LevelUp", { Validate.oneOf(unitIds) }, function(player, data, unitId)
 end)
 lobby("SetLoadout", { Meta.idList(8) }, function(player, data, ids)
 	Meta.setLoadout(data, ids, Meta.loadoutSlots(Config, owns(player)))
+end)
+
+-- Unit trading (Trade): two players tap Trade on each other, offer up to Trade.SIZE units,
+-- then both confirm. When summons are paid, units are paid items (#93): a trade needs
+-- PolicyService's IsPaidItemTradingAllowed for both players (a failed lookup means no).
+local asked: { [Player]: Player } = {}
+local tradeOf: { [Player]: any } = {}
+local paidTrading: { [Player]: boolean } = {}
+local function tradingAllowed(player: Player): boolean
+	if not summonPaid then
+		return true
+	elseif paidTrading[player] == nil then
+		local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+		if not ok then
+			return false
+		end
+		paidTrading[player] = info.IsPaidItemTradingAllowed == true
+	end
+	return paidTrading[player]
+end
+local tradeSync = event("TradeSync")
+local function syncTrade(trade: any, open: boolean)
+	for index, player in trade.players do
+		local other = trade.players[3 - index]
+		tradeOf[player] = if open then trade else nil
+		tradeSync:FireClient(player, if open then Trade.view(Config, trade, player, other) else nil)
+		local data = saves.get(player)
+		if data then
+			sync(player, data)
+		end
+	end
+end
+remote("TradeAsk", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	local other = Players:GetPlayerByUserId(userId)
+	if not (other and saves.get(other) and tradingAllowed(player) and tradingAllowed(other)) then
+		return -- the policy lookups may yield: busy checks come after
+	end
+	if not tradeOf[player] and not tradeOf[other] and Trades.ask(asked, player, other) then
+		syncTrade(Trade.new(player, other), true)
+	end
+end)
+remote("TradeOffer", { Validate.list(Validate.string(32), Trade.SIZE) }, function(player, data, ids)
+	local trade = tradeOf[player]
+	if trade and Trade.offer(trade, player, data, ids) then
+		syncTrade(trade, true)
+	end
+end)
+remote("TradeConfirm", {}, function(player)
+	local trade = tradeOf[player]
+	if trade then
+		syncTrade(trade, Trade.confirm(Config, trade, player, saves.get) == "waiting")
+	end
+end)
+remote("TradeCancel", {}, function(player)
+	local trade = tradeOf[player]
+	if trade then
+		syncTrade(trade, false)
+	end
 end)
 
 remote("StartMatch", { Validate.oneOf(difficultyIds) }, function(starter, _, difficultyId)
@@ -220,7 +301,9 @@ RunService.Heartbeat:Connect(function(dt)
 		matchSync:FireAllClients(Sim.snapshot(match, userId))
 	end
 	if match.result then
-		local coins = Meta.reward(Config, match)
+		local boost = Meta.eventBoost(Config, LiveEvents, os.time())
+		local coins = math.floor(Meta.reward(Config, match) * (1 + boost))
+		local gems = Meta.summonReward(Config, match)
 		for _, player in match.players do
 			local data = saves.get(player)
 			if data then
@@ -229,6 +312,13 @@ RunService.Heartbeat:Connect(function(dt)
 					data,
 					{ currency = Config.rewards.currency, amount = coins, reason = "Gameplay" }
 				)
+				if gems > 0 then
+					economy:apply(
+						player,
+						data,
+						{ currency = Config.summon.currency, amount = gems, reason = "Gameplay" }
+					)
+				end
 				if coins > 0 then
 					analytics.onboarding(player, "FirstCollect")
 					onboarding.rewarded(player)
@@ -286,17 +376,34 @@ Players.PlayerAdded:Connect(function(player)
 		value.Parent = stats
 	end
 	stats.Parent = player
-	sync(player, data)
+	-- The overnight supply cache, paid once on join from the server clock ("while you were away").
+	local away = Meta.offline(Config, data.seenAt, os.time())
+	data.seenAt = os.time()
+	if away > 0 then
+		economy:apply(player, data, { currency = coinCurrency, amount = away, reason = "Gameplay" })
+	end
+	sync(player, data, away)
 	analytics.joined(player)
 	local gems = economy:balance(data, Config.summon.currency)
 	onboarding.start(player, gems > 0 or economy:balance(data, coinCurrency) > 0)
 end)
 
--- Once a second: the onboarding guarantee and hints.
+-- Once a second: the daily streak (paid on the first tick of each day, once: DailyStreak
+-- checks), the onboarding guarantee and hints.
 task.spawn(function()
 	while true do
 		task.wait(1)
+		-- The live weekend boost, for every client's HUD (the server pays it at match end).
+		ReplicatedStorage:SetAttribute("EventBoost", Meta.eventBoost(Config, LiveEvents, os.time()))
 		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				data.seenAt = os.time() -- saved with the profile: the cache counts from here
+			end
+			if data and DailyStreak.next(daily, data, os.time()) > 0 then
+				DailyStreak.claim(daily, economy, player, data, os.time())
+				sync(player, data)
+			end
 			onboarding.tick(player)
 			onboarding.publish(player)
 		end
@@ -304,6 +411,16 @@ task.spawn(function()
 end)
 
 Players.PlayerRemoving:Connect(function(player)
+	local trade = tradeOf[player]
+	if trade then
+		syncTrade(trade, false)
+	end
+	paidTrading[player] = nil
+	for asker, target in asked do
+		if asker == player or target == player then
+			asked[asker] = nil
+		end
+	end
 	analytics.left(player)
 	onboarding.left(player)
 	policy.forget(player)

@@ -10,7 +10,9 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Raise.Config)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
+local FriendBonus = require(Framework.FriendBonus)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
@@ -55,15 +57,21 @@ local onboarding = Onboarding.new({
 		end
 	end,
 })
+-- Co-play: raising beside friends speeds coins and growth (social.friendBonus in the spec).
+local friendSpec = Config.social and Config.social.friendBonus
+local friends = FriendBonus.new({
+	perFriend = if friendSpec then friendSpec.perFriend else 0,
+	maxFriends = if friendSpec then friendSpec.maxFriends else 0,
+	isFriends = function(a, b)
+		local ok, yes = pcall(a.IsFriendsWith, a, b.UserId)
+		return ok and yes
+	end,
+})
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
-	actions = {
-		stageUp = function(_, data)
-			return Rules.stageUp(Config, data)
-		end,
-	},
+	actions = Rules.actions(Config),
 })
 
 local remotes = Instance.new("Folder")
@@ -74,12 +82,28 @@ sync.Name, sync.Parent = "CreatureSync", remotes
 
 -- The creature: a placeholder Part welded beside its owner, sized by its form.
 local creatures: { [Player]: Part } = {}
+local daily = Rules.daily(Config)
 local function refresh(player: Player, data: any)
-	sync:FireClient(player, Rules.view(Config, data))
+	local view = Rules.view(Config, data)
+	view.streak = data.daily.streak
+	-- Percents for the HUD: friends in the server and the weekend event.
+	view.friends = math.floor(friends.bonus(player) * 100 + 0.5)
+	view.event = math.floor(Rules.event(Config, os.time()) * 100 + 0.5)
+	sync:FireClient(player, view)
 	local body = creatures[player]
 	if body then
+		local worn = Rules.worn(Config, data)
 		body.Size = Vector3.one * 2 * Rules.scale(Config, data)
 		body.Name = Rules.form(Config, data).name
+		-- Show-off: everyone sees the worn accessory's colour and name on the creature.
+		body.Color = Color3.fromHex(if worn then worn.color else Config.theme.accent)
+		body.Material = if worn then Enum.Material.Neon else Enum.Material.Plastic
+		local tag = body:FindFirstChild("Tag")
+		local label = tag and tag:FindFirstChildOfClass("TextLabel")
+		if label then -- the name tag everyone reads: accessory, form and owner
+			label.Text =
+				`{if worn then worn.name .. " " else ""}{body.Name} · {player.DisplayName}`
+		end
 	end
 end
 
@@ -92,6 +116,14 @@ local function attach(player: Player, character: Model)
 	body.Shape, body.CanCollide, body.Massless = Enum.PartType.Ball, false, true
 	body.Color = Color3.fromHex(Config.theme.accent)
 	body.CFrame = root.CFrame * CFrame.new(3, 0, 0)
+	local tag = Instance.new("BillboardGui")
+	tag.Name, tag.Size, tag.StudsOffset = "Tag", UDim2.fromScale(6, 1.2), Vector3.new(0, 3, 0)
+	tag.MaxDistance, tag.Parent = 80, body
+	local label = Instance.new("TextLabel")
+	label.Size, label.BackgroundTransparency, label.TextScaled = UDim2.fromScale(1, 1), 1, true
+	label.TextColor3, label.TextStrokeTransparency = Color3.new(1, 1, 1), 0
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MinTextSize, limit.Parent, label.Parent = 14, label, tag
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0, weld.Part1, weld.Parent = root, body, body
 	body.Parent = character
@@ -135,15 +167,38 @@ release.OnServerEvent:Connect(Remote.guard({
 	end,
 }))
 
+local accessoryIds = {}
+for _, accessory in Config.accessories do
+	table.insert(accessoryIds, accessory.id)
+end
+local dress = Instance.new("RemoteEvent")
+dress.Name, dress.Parent = "Dress", remotes
+dress.OnServerEvent:Connect(Remote.guard({
+	checks = { Validate.oneOf(accessoryIds) },
+	limiter = RateLimit.new(4, 2),
+	handler = function(player, id)
+		local data = saves.get(player)
+		if data and Rules.dress(Config, economy, player, data, id) then
+			refresh(player, data)
+		end
+	end,
+}))
+
 local function tick(player: Player, data: any, offline: boolean)
 	local level, speed = Rules.perks(Config, function(passId)
 		return passes.owns(player, passId)
 	end)
-	local coins, evolved = Rules.tick(Config, data, os.time(), offline, level, speed)
+	local boost = friends.bonus(player) + Rules.event(Config, os.time())
+	local coins, evolved = Rules.tick(Config, data, os.time(), offline, level, speed, boost)
 	if coins > 0 then
 		economy:apply(player, data, { currency = Config.coins, amount = coins, reason = "Raise" })
 		analytics.onboarding(player, "FirstCollect")
 		onboarding.rewarded(player)
+	end
+	-- The daily streak pays itself on the first tick of each day (once: DailyStreak checks).
+	if DailyStreak.next(daily, data, os.time()) > 0 then
+		DailyStreak.claim(daily, economy, player, data, os.time())
+		analytics.custom(player, "DailyStreak", data.daily.streak)
 	end
 	onboarding.tick(player)
 	onboarding.publish(player)
@@ -172,6 +227,7 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	analytics.joined(player)
+	task.spawn(friends.join, player, Players:GetPlayers()) -- friend lookups yield
 	local raised = data.growth > 0 or next(data.cared) ~= nil
 	onboarding.start(player, raised or economy:balance(data, Config.coins) > 0)
 	tick(player, data, true) -- the capped decay while they were away
@@ -197,6 +253,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
+	friends.leave(player)
 	if creatures[player] then
 		creatures[player]:Destroy()
 		creatures[player] = nil

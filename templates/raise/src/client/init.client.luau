@@ -7,8 +7,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Raise.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Raise.Rules)
+local Style = require(ReplicatedStorage.Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("RaiseRemotes")
 local player = Players.LocalPlayer
 local accent = Color3.fromHex(Config.theme.accent)
@@ -16,12 +18,19 @@ local primary = Color3.fromHex(Config.theme.primary)
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "RaiseUI", false
+local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 
 local function make(class: string, parent: Instance, props: { [string]: any }): any
 	local o = Instance.new(class)
 	for key, value in props do
 		(o :: any)[key] = value
+	end
+	if o:IsA("TextLabel") or o:IsA("TextButton") then
+		(o :: any).Font = (Enum.Font :: any)[style.font]
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+			style.outline, Enum.ApplyStrokeMode.Border, o
 	end
 	o.Parent = parent
 	return o
@@ -37,7 +46,10 @@ local function button(text: string, position: UDim2, onTap: () -> ()): TextButto
 	})
 	make("UICorner", b, {})
 	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
-	b.Activated:Connect(onTap)
+	b.Activated:Connect(function()
+		Feedback.play(gui, "Tap", "tap", { target = b })
+		onTap()
+	end)
 	return b
 end
 
@@ -112,6 +124,18 @@ for i, item in store do
 	end)
 end
 
+-- Dress-up below the store: each accessory shows its price until owned, then wears it.
+local wardrobe = {}
+for i, accessory in Config.accessories do
+	wardrobe[accessory.id] = button(
+		"",
+		UDim2.fromScale(0.78, 0.2 + (#store + i - 1) * 0.1),
+		function()
+			remotes.Dress:FireServer(accessory.id)
+		end
+	)
+end
+
 -- The prestige: shown once the creature has evolved.
 local releaseButton = button(Config.lineage.name, UDim2.fromScale(0.3, 0.8), function()
 	remotes.Release:FireServer()
@@ -123,13 +147,26 @@ local function render()
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.coins)
 	local coins = `{Config.coins}: {balance and balance.Value or 0}`
-	header.Text = if view then `{view.formName} · {coins}` else coins
+	header.Text = if view then `{view.formName} · {coins} · Streak {view.streak}` else coins
 	if not view then
 		return
 	end
 	growth.Text = Rules.growthLabel(view)
-	goals.Text = `{view.goal} · {view.longGoal}`
+	local social = Config.social and Config.social.friendBonus
+	local together = if view.friends > 0
+		then ` · Friends +{view.friends}%`
+		elseif social then ` · Friends +{math.floor(social.perFriend * 100)}% each`
+		else ""
+	local weekend = if view.event > 0 then ` · Weekend +{view.event}%` else ""
+	goals.Text = `{view.goal} · {view.longGoal}{together}{weekend}`
 	releaseButton.Visible = view.canRelease
+	for _, accessory in Config.accessories do
+		local owned = view.wardrobe and view.wardrobe[accessory.id]
+		local mark = if view.wearing == accessory.id then " *" else ""
+		wardrobe[accessory.id].Text = if owned
+			then `{accessory.name}{mark}`
+			else `{accessory.name} {accessory.cost}`
+	end
 	for stat, bar in bars do
 		local value = view.stats[stat] or 0
 		bar.fill.Size = UDim2.fromScale(value / Config.care.max, 1)
@@ -137,9 +174,35 @@ local function render()
 	end
 end
 
+-- Game feel (#295): every server-confirmed change answers with Feedback.
 remotes:WaitForChild("CreatureSync").OnClientEvent:Connect(function(next)
+	local moments = Rules.moments(Config, view, next)
 	view = next
 	render()
+	if moments.care then
+		Feedback.play(gui, "Care", "reward", { amount = moments.care })
+	end
+	if moments.evolve then
+		Feedback.play(gui, "Evolve", "wow", { target = header })
+	end
+	if moments.release then
+		Feedback.play(gui, "Release", "wow", { target = header })
+	end
+	if moments.dress then
+		Feedback.play(gui, "Dress", "reward")
+	end
+	if moments.neglect then
+		Feedback.play(gui, "Neglect", "fail", { target = growth })
+	end
+end)
+-- Big coin gains (the daily streak, the overnight share) pop their amount.
+local balance = player:WaitForChild("leaderstats"):WaitForChild(Config.coins) :: IntValue
+local last = balance.Value
+balance.Changed:Connect(function(value)
+	if value - last >= 10 then
+		Feedback.play(gui, "Collect", "reward", { amount = value - last })
+	end
+	last = value
 end)
 task.spawn(function()
 	while true do

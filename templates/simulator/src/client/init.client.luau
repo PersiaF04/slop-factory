@@ -5,20 +5,30 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
+local Style = require(ReplicatedStorage.Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
+local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 local function make(className: string, props: { [string]: any }, parent: Instance): any
 	local instance = Instance.new(className)
 	for key, value in props do
 		(instance :: any)[key] = value
+	end
+	if instance:IsA("TextLabel") or instance:IsA("TextButton") then
+		(instance :: any).Font = (Enum.Font :: any)[style.font]
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+			style.outline, Enum.ApplyStrokeMode.Border, instance
 	end
 	instance.Parent = parent
 	return instance
@@ -54,18 +64,15 @@ local function refreshBar()
 	end
 	bar.Text = table.concat(parts, "   ")
 end
-task.spawn(function()
-	local stats = player:WaitForChild("leaderstats")
-	for _, value in stats:GetChildren() do
-		value.Changed:Connect(refreshBar)
-	end
-	refreshBar()
-end)
-
 -- Big train button in the thumb zone; secondary actions beside it.
-button("Train", UDim2.fromScale(0.5, 0.97), UDim2.fromScale(0.3, 0.14), function()
-	remotes.Train:FireServer()
-end)
+local trainButton = button(
+	"Train",
+	UDim2.fromScale(0.5, 0.97),
+	UDim2.fromScale(0.3, 0.14),
+	function()
+		remotes.Train:FireServer()
+	end
+)
 local zoneIndex = 1
 local function goToZone(step: number)
 	zoneIndex = math.clamp(zoneIndex + step, 1, #Config.zones)
@@ -78,6 +85,30 @@ button("<", UDim2.fromScale(0.1, 0.97), UDim2.fromScale(0.12, 0.1), function()
 end)
 button(">", UDim2.fromScale(0.9, 0.97), UDim2.fromScale(0.12, 0.1), function()
 	goToZone(1)
+end)
+-- Game feel (#295): every server-confirmed gain answers with Feedback. Breeze in is the
+-- Train payoff (number pop, bar bounce), a new rebirth is a wow.
+task.spawn(function()
+	local stats = player:WaitForChild("leaderstats")
+	for _, value in stats:GetChildren() do
+		local last = value.Value
+		value.Changed:Connect(function(now)
+			if value.Name == Config.train.currency and now > last then
+				Feedback.play(gui, "Train", "reward", { amount = now - last, target = trainButton })
+			end
+			last = now
+			refreshBar()
+		end)
+	end
+	refreshBar()
+end)
+local rebirths = player:GetAttribute("Rebirths")
+player:GetAttributeChangedSignal("Rebirths"):Connect(function()
+	local now = player:GetAttribute("Rebirths")
+	if rebirths ~= nil and now > rebirths then
+		Feedback.play(gui, "Rebirth", "wow", { target = bar })
+	end
+	rebirths = now
 end)
 local egg = button(
 	`{Config.egg.name}\n{Rules.abbreviate(Config.egg.cost)}`,
@@ -103,24 +134,130 @@ local function list(position: UDim2): ScrollingFrame
 	return frame
 end
 
--- Pets panel: tap a pet to equip or unequip it.
+-- Pets panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
 local pets = list(UDim2.fromScale(0.01, 0.12))
-remotes.InventorySync.OnClientEvent:Connect(function(items)
+local items, trade, seenSync = {}, nil, false
+local theirs = make("TextLabel", {
+	Size = UDim2.fromScale(0.28, 0.14),
+	Position = UDim2.fromScale(0.36, 0.56),
+	TextScaled = true,
+	Visible = false,
+}, gui)
+local confirm = button(
+	"Confirm",
+	UDim2.fromScale(0.43, 0.8),
+	UDim2.fromScale(0.12, 0.07),
+	function()
+		remotes.TradeConfirm:FireServer()
+	end
+)
+local idle = confirm.BackgroundColor3
+local cancel = button("Cancel", UDim2.fromScale(0.57, 0.8), UDim2.fromScale(0.12, 0.07), function()
+	remotes.TradeCancel:FireServer()
+end)
+local function refreshPets()
 	for _, child in pets:GetChildren() do
 		if child:IsA("TextButton") then
 			child:Destroy()
 		end
 	end
-	for uid, item in items or {} do
-		local name = item.id
-		for _, collectible in Config.collection.collectibles do
-			name = if collectible.id == item.id then collectible.name else name
-		end
+	for uid, item in items do
+		local offered = trade and table.find(trade.mine, uid)
+		local name = Rules.petName(Config, item.id)
 		local entry = make("TextButton", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, pets)
-		entry.Text = if item.equipped then `[x] {name}` else name
+		entry.Text = if offered then `[>] {name}` elseif item.equipped then `[x] {name}` else name
 		entry.Activated:Connect(function()
-			remotes.Equip:FireServer(uid, not item.equipped)
+			if not trade then
+				remotes.Equip:FireServer(uid, not item.equipped)
+				return
+			end
+			remotes.TradeOffer:FireServer(Rules.toggleOffer(trade.mine, uid))
 		end)
+	end
+	theirs.Visible, confirm.Visible, cancel.Visible = trade ~= nil, trade ~= nil, trade ~= nil
+	if trade then
+		local mark = if trade.confirmed[2] then "✓ " else ""
+		theirs.Text = mark
+			.. (if #trade.theirs > 0 then table.concat(trade.theirs, ", ") else "…")
+		confirm.BackgroundColor3 = if trade.confirmed[1] then Color3.new(0.3, 0.8, 0.4) else idle
+	end
+end
+remotes.InventorySync.OnClientEvent:Connect(function(synced)
+	-- The first sync is the saved inventory, not new pets.
+	local fresh: { any } = if seenSync then Rules.hatchFeel(Config, items, synced or {}) else {}
+	for _, hatched in fresh do
+		Feedback.play(gui, "HatchEgg", hatched.kind, { target = egg })
+	end
+	seenSync, items = true, synced or {}
+	refreshPets()
+end)
+remotes.TradeSync.OnClientEvent:Connect(function(view)
+	trade = view
+	refreshPets()
+end)
+refreshPets() -- hides the trade controls until a trade opens
+
+-- Goal rail (#295 part 17): next egg, next zone, next rebirth, then the index; bars ease
+-- toward live progress, glow past 80% and flash on completion as the next goal slides in.
+local rail, slots = GoalRail.new(), {}
+local glow, flashUntil = Color3.fromRGB(255, 205, 70), {}
+for i = 1, GoalRail.MAX_SLOTS do
+	local frame = make("Frame", {
+		Size = UDim2.fromScale(0.4, 0.045),
+		Position = UDim2.fromScale(0.5, 0.1 + (i - 1) * 0.05),
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundTransparency = 0.5,
+	}, gui)
+	local fill = make("Frame", { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, frame)
+	fill.BackgroundColor3 = Color3.fromRGB(90, 200, 120)
+	local label = make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true }, frame)
+	label.BackgroundTransparency = 1
+	make("UITextSizeConstraint", { MinTextSize = 14 }, label)
+	slots[i] = { frame = frame, fill = fill, label = label, idle = frame.BackgroundColor3 }
+end
+task.spawn(function()
+	while true do
+		local stats = player:FindFirstChild("leaderstats")
+		local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
+		local seen = { balance = if balance then balance.Value else 0, unlocked = {}, pets = {} }
+		seen.rebirths, seen.hatched = player:GetAttribute("Rebirths") or 0, 0
+		for _, zone in Config.zones do
+			seen.unlocked[zone.id] = player:GetAttribute(`Zone_{zone.id}`) == true
+		end
+		for _, item in items do
+			seen.pets[item.id], seen.hatched = true, seen.hatched + 1
+		end
+		seen.full = seen.hatched >= Config.inventory.capacity
+		local shown = GoalRail.step(rail, Rules.goals(Config, seen), 0.1)
+		for i, slot in slots do
+			local goal = shown[i]
+			slot.frame.Visible = goal ~= nil
+			if goal then
+				flashUntil[i] = if goal.effect == "celebrate"
+					then os.clock() + 0.6
+					else flashUntil[i]
+				local lit = goal.effect == "pulse" or os.clock() < (flashUntil[i] or 0)
+				slot.label.Text = `{goal.horizon}: {goal.text}`
+				slot.fill.Size = UDim2.fromScale(goal.fill, 1)
+				slot.frame.BackgroundColor3 = if lit then glow else slot.idle
+			end
+		end
+		task.wait(0.1)
+	end
+end)
+-- Trade asks the nearest other player; the trade opens once they tap Trade too.
+button("Trade", UDim2.fromScale(0.1, 0.1), UDim2.fromScale(0.12, 0.07), function()
+	local others = {}
+	for _, other in Players:GetPlayers() do
+		local pivot = other ~= player and other.Character and other.Character:GetPivot()
+		if pivot then
+			table.insert(others, { player = other, position = pivot.Position })
+		end
+	end
+	local mine = player.Character and player.Character:GetPivot().Position
+	local best = mine and Rules.nearest(mine, others, 30)
+	if best then
+		remotes.TradeAsk:FireServer(best.UserId)
 	end
 end)
 
@@ -160,6 +297,73 @@ end
 player:GetAttributeChangedSignal("Luck"):Connect(refreshOdds)
 player:GetAttributeChangedSignal("EggRestricted"):Connect(refreshOdds)
 refreshOdds()
+
+-- Global rebirth board (server-built rows), toggled from the top corner so it never covers play.
+local board = list(UDim2.fromScale(0.36, 0.12))
+board.Visible = false
+button("Top", UDim2.fromScale(0.9, 0.1), UDim2.fromScale(0.12, 0.07), function()
+	board.Visible = not board.Visible
+end)
+remotes.BoardSync.OnClientEvent:Connect(function(rows: { string })
+	for _, child in board:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	for _, row in rows do
+		make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row }, board)
+	end
+end)
+
+-- Gust Hour banner (timed event): live countdown on the server's clock.
+local banner = make("TextLabel", {
+	Size = UDim2.fromScale(0.3, 0.04),
+	Position = UDim2.fromScale(0.5, 0.26),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextScaled = true,
+	BackgroundTransparency = 0.5,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, banner)
+task.spawn(function()
+	while true do
+		local now = math.floor(workspace:GetServerTimeNow())
+		banner.Text = Rules.gustBanner(Config, now)
+		banner.BackgroundColor3 = if Rules.gust(now)
+			then Color3.fromRGB(255, 205, 70)
+			else Color3.fromRGB(40, 40, 60)
+		task.wait(1)
+	end
+end)
+
+-- Join toasts for the return hooks (server-granted): offline earnings and the daily streak.
+local toast = make("TextLabel", {
+	Size = UDim2.fromScale(0.5, 0.1),
+	Position = UDim2.fromScale(0.5, 0.3),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextScaled = true,
+	Visible = false,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, toast)
+local toasts = {}
+remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, streak: number?)
+	local text = Rules.HOOK_TEXT
+	table.insert(
+		toasts,
+		if kind == "daily"
+			then string.format(
+				text.daily,
+				streak or 1,
+				Rules.abbreviate(amount),
+				Config.egg.currency
+			)
+			else string.format(text.away, Rules.abbreviate(amount), Config.train.currency)
+	)
+	toast.Text, toast.Visible = table.concat(toasts, "\n"), true
+	task.delay(6, function()
+		table.remove(toasts, 1)
+		toast.Text, toast.Visible = table.concat(toasts, "\n"), #toasts > 0
+	end)
+end)
 
 OnboardingHint.mount(gui, player) -- server-driven first-minute hints
 gui.Parent = player:WaitForChild("PlayerGui")

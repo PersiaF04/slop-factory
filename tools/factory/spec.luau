@@ -5,8 +5,10 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Audience = require("./audience")
+local AvatarFx = require("../../packages/framework/src/AvatarFx")
 local Catalogue = require("../../packages/framework/src/Catalogue")
 local Collectibles = require("../../packages/framework/src/Collectibles")
+local LiveEvents = require("../../packages/framework/src/LiveEvents")
 local Localization = require("./localization")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
@@ -56,7 +58,35 @@ local function schemaFor(template: string): any
 			schema.properties[key] = property
 		end
 	end
+	-- A badge is earned on a promo moment (#205), `count` times (default 1).
+	schema.properties.badges.items.properties.on =
+		{ enum = PROMO.properties.moments.items.properties.kind.enum }
 	return schema
+end
+
+-- The daily streak a game pays in its first currency when its spec leaves `liveops` out.
+Spec.STREAK_REWARDS = { 10, 15, 20, 30, 45, 65, 100 }
+
+-- Fills `liveops` defaults (templates with no currency get no default streak), then checks
+-- the streak's currency and the event schedule.
+local function checkLiveOps(spec: any, errors: { string })
+	local liveops = spec.liveops or {}
+	local currency = spec.coins or (spec.currencies or {})[1]
+	local streak = liveops.streak
+	if streak == nil and currency then
+		streak = { rewards = table.clone(Spec.STREAK_REWARDS) }
+	end
+	if streak then
+		streak.currency, streak.resetHour = streak.currency or currency, streak.resetHour or 0
+		if not table.find(spec.currencies or {}, streak.currency) then
+			table.insert(errors, `liveops.streak.currency: unknown currency {streak.currency}`)
+		end
+	end
+	liveops.streak, liveops.events = streak, liveops.events or {}
+	for _, message in LiveEvents.validate(liveops.events) do
+		table.insert(errors, `liveops.{message}`)
+	end
+	spec.liveops = liveops
 end
 
 -- Badge and leaderboard ids name save keys and DataStores, so they must be unique.
@@ -89,8 +119,10 @@ local CHECKS = {
 		end
 	end,
 	collector = function(spec: any, errors: { string })
-		if not table.find(spec.currencies, spec.cash) then
-			table.insert(errors, `cash: unknown currency {spec.cash}`)
+		for field, currency in { cash = spec.cash, ["rebirth.currency"] = spec.rebirth.currency } do
+			if not table.find(spec.currencies, currency) then
+				table.insert(errors, `{field}: unknown currency {currency}`)
+			end
 		end
 		local ok, err = pcall(Collectibles.new, spec.collection)
 		if not ok then
@@ -116,6 +148,14 @@ local CHECKS = {
 		local ok, err = pcall(Collectibles.new, spec.collection)
 		if not ok then
 			table.insert(errors, `collection: {err}`)
+		end
+		local pity = spec.summon.pity
+		local rarityOk = not pity
+		for _, rarity in spec.collection.rarities do
+			rarityOk = rarityOk or rarity.name == pity.rarity
+		end
+		if not rarityOk then
+			table.insert(errors, `summon.pity.rarity: unknown rarity {pity.rarity}`)
 		end
 		local starter = false
 		for _, unit in spec.collection.collectibles do
@@ -148,6 +188,26 @@ local CHECKS = {
 					`monetization.products[{index}].grant.action: must be skipStage`
 				)
 			end
+		end
+		-- Trails are the climb's wow moments: the first lands early, each later one higher up.
+		local seen, last = {}, 1
+		for index, trail in spec.trails do
+			local path = `trails[{index}]`
+			if seen[trail.id] then
+				table.insert(errors, `{path}.id: duplicate {trail.id}`)
+			elseif trail.stage <= last or trail.stage > #spec.stages + 1 then
+				table.insert(
+					errors,
+					`{path}.stage: must climb, up to the finish ({#spec.stages + 1})`
+				)
+			end
+			seen[trail.id], last = true, trail.stage
+		end
+		if spec.trails[1].stage > 4 then
+			table.insert(
+				errors,
+				"trails[1].stage: must be at most 4 so the first unlock lands early"
+			)
 		end
 	end,
 	tycoon = function(spec: any, errors: { string })
@@ -368,6 +428,12 @@ local CHECKS = {
 						known = known or entry.id == milestone
 					end
 				end
+				if not AvatarFx.SHAPES[tier.aura] then
+					table.insert(
+						errors,
+						`transformation.tiers[{index}].aura: unknown shape {tier.aura}`
+					)
+				end
 				if milestone and not known then
 					table.insert(
 						errors,
@@ -469,6 +535,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 		end
 	end
 	checkCommon(spec, errors)
+	checkLiveOps(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then
