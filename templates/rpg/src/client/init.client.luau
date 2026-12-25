@@ -631,7 +631,7 @@ for _, stat in Rules.STATS do
 	cueFrames[stat] = stats[stat]
 end
 task.spawn(function()
-	local marks, lastProgress = {}, ""
+	local marks, lastProgress, synced = {}, "", ""
 	while true do
 		local now = `{player:GetAttribute("Xp")}:{player:GetAttribute("Points")}`
 		Cues.step(cueState, 0.5, now ~= lastProgress)
@@ -656,10 +656,23 @@ task.spawn(function()
 			if cueFrames[cue.on] then
 				table.insert(marks, Cues.mark(cueFrames[cue.on], cue))
 			end
-			local on = if table.find(Rules.STATS, cue.on) then "stats" else cue.on
-			table.insert(menuCues, { id = cue.id, kind = cue.kind, on = on })
+			-- Icon notices get their own ids, one per drop or level, so opening Bag or Stats
+			-- dismisses only that notice: never the stat button's mark, never the next one.
+			if cue.on == "bag" then
+				table.insert(menuCues, Cues.dot(`bag:{session.drops}`, "bag"))
+			elseif table.find(Rules.STATS, cue.on) then
+				table.insert(menuCues, Cues.dot(`stats:{player:GetAttribute("Level")}`, "stats"))
+			end
 		end
-		topbar.sync()
+		-- Re-sync only on a change: TopbarPlus keeps a record per notice it ever made.
+		local ids = {}
+		for _, cue in menuCues do
+			table.insert(ids, cue.id)
+		end
+		if table.concat(ids, ",") ~= synced then
+			synced = table.concat(ids, ",")
+			topbar.sync()
+		end
 		task.wait(0.5)
 	end
 end)
