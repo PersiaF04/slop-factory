@@ -91,6 +91,14 @@ return function(t)
 		)
 	end)
 
+	t.test("game feel: an unaffordable egg fumbles at most every few seconds", function()
+		local broke = "not enough Breeze"
+		t.expect(Rules.fumbles(broke, nil, 10) and not Rules.fumbles(broke, 10, 12))
+		t.expect(Rules.fumbles(broke, 10, 13), "again after FUMBLE_SECONDS")
+		t.expect(not Rules.fumbles("inventory full", nil, 10), "a full inventory is a goal")
+		t.expect(not Rules.fumbles(nil, nil, 10), "a hatch that worked")
+	end)
+
 	t.test("pass bonus counts only owned bonus passes", function()
 		t.expect(Rules.passBonus(Config, function()
 			return false

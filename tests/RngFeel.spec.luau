@@ -25,4 +25,18 @@ return function(t)
 		local gaps = GameFeel.missing(GameFeel.client("rng"), { "Roll" })
 		t.expect(#gaps == 0, table.concat(gaps, ", "))
 	end)
+
+	t.test("the HUD's short goal is always within the bar, at any pity and index state", function()
+		local full = {}
+		for _, item in Config.collection.collectibles do
+			full[item.id] = 1
+		end
+		for _, index in { {}, { dust_mote = 1 }, full } do
+			for dry = 0, Config.pity.after - 1 do
+				local short, long, seconds = Rules.goals(Config, index, dry)
+				t.expect(seconds > 0 and seconds <= Rules.GOAL_SECONDS, `{short}: {seconds} s`)
+				t.expect(long ~= "", "a longer goal is always shown")
+			end
+		end
+	end)
 end
