@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Collector.Config)
+local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local View = require(ReplicatedStorage.Collector.View)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
@@ -204,4 +205,5 @@ button("Trade", bar, function()
 	end
 end)
 
+OnboardingHint.mount(gui, player, 0.6) -- first-minute hints, below the lists
 gui.Parent = player:WaitForChild("PlayerGui")

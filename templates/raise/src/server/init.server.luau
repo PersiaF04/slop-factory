@@ -12,6 +12,7 @@ local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
+local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Raise.Rules)
@@ -32,6 +33,24 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 	end
 end)
 local analytics = Analytics.new()
+-- First minute: care for the creature once, then grow it. The guarantee pays for more care.
+local onboarding = Onboarding.new({
+	steps = { { id = "Care", hint = `Give your creature a {Config.items[1].name}` } },
+	nextGoal = "Raise your creature to its next form",
+}, {
+	analytics = analytics,
+	grant = function(player)
+		local data = saves.get(player)
+		if data then
+			local amount = Config.items[1].cost
+			economy:apply(
+				player,
+				data,
+				{ currency = Config.coins, amount = amount, reason = "Raise" }
+			)
+		end
+	end,
+})
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
@@ -91,6 +110,7 @@ care.OnServerEvent:Connect(Remote.guard({
 	handler = function(player, id)
 		local data = saves.get(player)
 		if data and Rules.care(Config, economy, player, data, id) then
+			onboarding.did(player, "Care")
 			refresh(player, data)
 		end
 	end,
@@ -103,7 +123,11 @@ local function tick(player: Player, data: any, offline: boolean)
 	local coins, evolved = Rules.tick(Config, data, os.time(), offline, level, speed)
 	if coins > 0 then
 		economy:apply(player, data, { currency = Config.coins, amount = coins, reason = "Raise" })
+		analytics.onboarding(player, "FirstCollect")
+		onboarding.rewarded(player)
 	end
+	onboarding.tick(player)
+	onboarding.publish(player)
 	if evolved then
 		analytics.custom(player, `Evolved_{evolved.id}`)
 	end
@@ -129,6 +153,8 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	analytics.joined(player)
+	local raised = data.growth > 0 or next(data.cared) ~= nil
+	onboarding.start(player, raised or economy:balance(data, Config.coins) > 0)
 	tick(player, data, true) -- the capped decay while they were away
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -151,6 +177,7 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
+	onboarding.left(player)
 	if creatures[player] then
 		creatures[player]:Destroy()
 		creatures[player] = nil
