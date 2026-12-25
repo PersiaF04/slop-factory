@@ -6,6 +6,7 @@ local Art = require("./art/import")
 local Assets = require("./assets")
 local Calendar = require("../trailer/calendar")
 local Manifest = require("./art/manifest")
+local Market = require("./market")
 local Cli = require("./cli")
 local Generate = require("./generate")
 local Ideas = require("./ideas")
@@ -20,6 +21,17 @@ assert(command, err)
 if command.name == "ideas" then
 	print(table.concat(Ideas.main(command.spec, command.report, Ideas.FOLDER), "\n"))
 	process.exit(0)
+end
+
+if command.name == "market" then
+	local brief, problems = Market.load(command.spec)
+	if not brief then
+		print(`{command.spec} is invalid:\n  {table.concat(problems, "\n  ")}`)
+		process.exit(1)
+	end
+	local status, _, line = Market.staleness(brief, os.date("!%Y-%m-%d"))
+	print(line)
+	process.exit(if status == "fail" then 1 else 0)
 end
 
 if command.name == "promo" then
