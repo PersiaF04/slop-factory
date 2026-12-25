@@ -1,5 +1,10 @@
 {
   "$comment": "Optional spec fields shared by every template; merged into each template schema by tools/factory/spec.luau.",
+  "world": {
+    "$comment": "Art-first world (#755): a whole-map Model asset with tagged marker parts (docs/art-worlds.md). Absent: the template builds its primitive world.",
+    "type": "object", "additionalProperties": false, "required": ["map"],
+    "properties": { "map": { "type": "integer", "minimum": 1000000 } }
+  },
   "badges": {
     "type": "array",
     "items": {
