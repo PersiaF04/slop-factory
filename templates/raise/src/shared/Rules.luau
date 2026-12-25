@@ -153,4 +153,64 @@ function Rules.stageUp(config: any, data: any): boolean
 	return true
 end
 
+-- Advances the save to `now`. Offline (on join) only the capped decay runs; online the
+-- stats decay, auto care tops them up to `level`, the creature grows at `speed` and earns
+-- coins by its form. Returns whole coins earned (fractions carry over) and any evolution.
+function Rules.tick(
+	config: any,
+	data: any,
+	now: number,
+	offline: boolean,
+	level: number,
+	speed: number
+): (number, any)
+	local seconds = math.max(0, now - data.updatedAt)
+	data.updatedAt = now
+	Rules.decay(config, data.stats, seconds, offline)
+	if offline then
+		return 0, nil
+	end
+	if level > 0 then
+		Rules.autoCare(config, data, level)
+	end
+	local evolved = Rules.grow(config, data, seconds, speed)
+	local perMinute = if data.evolution
+		then config.evolutions.coins
+		else Rules.stage(config, data.growth).coins
+	data.income += perMinute * seconds / 60
+	local whole = math.floor(data.income)
+	data.income -= whole
+	return whole, evolved
+end
+
+-- What the owner's HUD shows: their own creature's stats, form and progress.
+function Rules.view(config: any, data: any): { [string]: any }
+	local form = Rules.form(config, data)
+	return {
+		stats = data.stats,
+		growth = math.floor(data.growth),
+		nextGrowth = Rules.nextGrowth(config, data),
+		form = form.id,
+		formName = form.name,
+	}
+end
+
+function Rules.defaults(config: any): { [string]: any }
+	local currencies, stats = {}, {}
+	for _, currency in config.currencies do
+		currencies[currency] = 0
+	end
+	for stat in config.care.decay do
+		stats[stat] = config.care.max
+	end
+	return {
+		currencies = currencies,
+		stats = stats,
+		cared = {},
+		growth = 0,
+		income = 0,
+		updatedAt = 0,
+	}
+end
+
 return Rules
