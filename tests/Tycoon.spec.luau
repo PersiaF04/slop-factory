@@ -1,6 +1,8 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
 local Config = require("../templates/tycoon/src/shared/Config")
 local Economy = require("../packages/framework/src/Economy")
+local Multipliers = require("../packages/framework/src/Multipliers")
+local Rebirth = require("../packages/framework/src/Rebirth")
 local Rules = require("../templates/tycoon/src/shared/Rules")
 
 return function(t)
@@ -35,5 +37,66 @@ return function(t)
 		t.expect(not Rules.buy(Config, economy, "p", data, "dropper2"), "can't afford")
 		t.expect(data.currencies.Cash == 10 and not data.built.dropper2)
 		t.expect(not Rules.buy(Config, economy, "p", data, "nothing"), "unknown button")
+	end)
+
+	t.test("droppers pay on their interval, scaled and floored", function()
+		local data = Rules.defaults(Config)
+		t.expect(Rules.drops(Config, data, 1, 1) == 0, "nothing built")
+		data.built = { dropper1 = true, dropper2 = true, conveyor = true }
+		t.expect(Rules.drops(Config, data, 1, 1) == 1 and Rules.drops(Config, data, 2, 1) == 6)
+		t.expect(Rules.drops(Config, data, 2, 2.5) == 15 and Rules.drops(Config, data, 3, 1.5) == 1)
+	end)
+
+	t.test("collecting moves pending cash into the balance once", function()
+		local economy = Economy.new(Config.currencies)
+		local data = Rules.defaults(Config)
+		t.expect(Rules.collect(Config, economy, "p", data) == 0, "empty collector")
+		data.pending = 42
+		t.expect(Rules.collect(Config, economy, "p", data) == 42 and data.currencies.Cash == 42)
+		t.expect(Rules.collect(Config, economy, "p", data) == 0 and data.currencies.Cash == 42)
+	end)
+
+	t.test("idle income pays a capped share of the base's rate", function()
+		local data = Rules.defaults(Config)
+		data.built = { dropper1 = true, dropper2 = true }
+		t.expect(Rules.perSecond(Config, data) == 3.5)
+		t.expect(Rules.offline(Config, data, 1000, 1) == 0 and data.lastSeen == 1000, "first visit")
+		t.expect(Rules.offline(Config, data, 1100, 2) == 350 and data.pending == 350)
+		t.expect(Rules.offline(Config, data, 1e6, 1) == 12600, "capped at two hours")
+		t.expect(
+			Rules.offline(Config, data, 5, 1) == 0 and data.pending == 12950,
+			"clock went back"
+		)
+	end)
+
+	t.test("passes: cash bonus stacks with rebirths, auto collect flag", function()
+		local none, all = function()
+			return false
+		end, function()
+			return true
+		end
+		t.expect(
+			select(1, Rules.perks(Config, none)) == 0 and not select(2, Rules.perks(Config, none))
+		)
+		local bonus, autoCollect = Rules.perks(Config, all)
+		t.expect(bonus == 1 and autoCollect)
+		local data = Rules.defaults(Config)
+		t.expect(Rules.multiplier(Config, data, 0) == 1)
+		data.rebirths = 2
+		local stack =
+			Multipliers.total({ rebirth = { Rebirth.bonus(Config.rebirth, 2) }, pass = { 1 } })
+		t.expect(Rules.multiplier(Config, data, bonus) == 3 and stack == 3, "x1.5 rebirth, x2 pass")
+	end)
+
+	t.test("rebirth charges the formula and tears the base down", function()
+		local economy = Economy.new(Config.currencies)
+		local data = Rules.defaults(Config)
+		data.built, data.pending, data.currencies.Cash = { dropper1 = true }, 5, 9999
+		t.expect(not Rebirth.perform(Config.rebirth, economy, "p", data), "too poor")
+		data.currencies.Cash = 12000
+		t.expect(Rebirth.perform(Config.rebirth, economy, "p", data) and data.currencies.Cash == 0)
+		Rules.teardown(data)
+		t.expect(data.rebirths == 1 and next(data.built) == nil and data.pending == 0)
+		t.expect(Rebirth.cost(Config.rebirth, data.rebirths) == 20000)
 	end)
 end
