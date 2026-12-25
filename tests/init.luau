@@ -46,6 +46,7 @@ local SPECS = {
 	Inventory = require("./Inventory.spec"),
 	Trades = require("./Trades.spec"),
 	Simulator = require("./Simulator.spec"),
+	CollectorWorld = require("./CollectorWorld.spec"),
 	SimulatorWorld = require("./SimulatorWorld.spec"),
 	Playtest = require("./Playtest.spec"),
 	PlaytestGate = require("./PlaytestGate.spec"),
