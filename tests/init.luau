@@ -1,4 +1,5 @@
 -- Minimal Lune test runner: `lune run tests`. Add new spec modules to SPECS.
+local fs = require("@lune/fs")
 local process = require("@lune/process")
 
 local SPECS = {
@@ -179,6 +180,8 @@ local SPECS = {
 	GoalRail = require("./GoalRail.spec"),
 	StatusScreens = require("./StatusScreens.spec"),
 	UiGate = require("./UiGate.spec"),
+	LeaderboardPanel = require("./LeaderboardPanel.spec"),
+	TrailerRenderSeries = require("./TrailerRenderSeries.spec"),
 }
 
 local passed, failed = 0, 0
@@ -200,6 +203,15 @@ for suite, spec in SPECS do
 			end
 		end,
 	})
+end
+
+-- Every spec file runs: a merge that drops a SPECS line must not silently skip its tests.
+for _, file in fs.readDir("tests") do
+	local name = string.match(file, "^(.+)%.spec%.luau$")
+	if name and not SPECS[name] then
+		failed += 1
+		print(`FAIL runner: tests/{file} is not listed in SPECS (tests/init.luau)`)
+	end
 end
 
 print(`{passed} passed, {failed} failed`)

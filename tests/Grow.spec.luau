@@ -102,9 +102,9 @@ return function(t)
 	t.test("expansions add beds at rising prices up to the cap", function()
 		local economy = Economy.new(Config.currencies)
 		local data = Rules.defaults(Config)
-		data.currencies.Coins = 5000
+		data.currencies.Coins = 2500
 		for n = 1, 4 do
-			t.expect(Rules.expansionCost(Config, data) == 500 * n)
+			t.expect(Rules.expansionCost(Config, data) == 250 * n)
 			t.expect(Rules.expand(Config, economy, "p", data))
 		end
 		t.expect(Rules.slots(Config, data) == 18 and data.currencies.Coins == 0)
@@ -151,7 +151,7 @@ return function(t)
 				== "beds,cropKeys,crops,expansionCost,index,seeds,shop,slots,weather",
 			"only the owner's garden; balances go via leaderstats"
 		)
-		t.expect(view.expansionCost == 500)
+		t.expect(view.expansionCost == 250)
 		t.expect(Rules.view(Config, data, 0, 200).weather == nil)
 	end)
 
