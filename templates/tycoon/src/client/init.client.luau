@@ -9,6 +9,7 @@ local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPane
 local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Config = require(ReplicatedStorage.Tycoon.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
@@ -80,27 +81,18 @@ for index, product in Config.monetization.products do
 	end)
 end
 
--- Global rebirth board (server-built rows), toggled from the top corner so it never covers play.
-local rebirthBoard = Instance.new("ScrollingFrame")
-rebirthBoard.Size, rebirthBoard.Position = UDim2.fromScale(0.26, 0.45), UDim2.fromScale(0.72, 0.24)
-rebirthBoard.AutomaticCanvasSize, rebirthBoard.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
-rebirthBoard.BackgroundTransparency, rebirthBoard.Visible, rebirthBoard.Parent = 0.5, false, gui
-Instance.new("UIListLayout").Parent = rebirthBoard
-button("Top", 0.74, 0.14, function()
-	rebirthBoard.Visible = not rebirthBoard.Visible
-end)
-task.spawn(function()
-	ReplicatedStorage:WaitForChild("BoardSync").OnClientEvent:Connect(function(rows: { string })
-		for _, child in rebirthBoard:GetChildren() do
-			if child:IsA("GuiObject") then
-				child:Destroy()
-			end
-		end
-		for _, row in rows do
-			label({ Parent = rebirthBoard, Text = row, Size = UDim2.new(1, 0, 0, 32) })
-		end
-	end)
-end)
+-- Leaderboard panel (#324): one tab per configured board, served by the server's
+-- guarded LeaderboardRequest remote; opens by touch or the device action binding.
+if Config.leaderboards and #Config.leaderboards > 0 then
+	local boards = {}
+	for _, def in Config.leaderboards do
+		table.insert(boards, { id = def.id, title = def.stat })
+	end
+	LeaderboardPanel.mount(ReplicatedStorage, { boards = boards }, {
+		gui = gui,
+		cas = game:GetService("ContextActionService"),
+	})
+end
 
 -- Visits: hop to the next plot whose host lets you in; choose who may visit yours.
 local lastHost: number? = nil
