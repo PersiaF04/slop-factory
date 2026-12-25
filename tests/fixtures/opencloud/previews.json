@@ -1,0 +1,11 @@
+{
+  "path": "assets/9100000002",
+  "assetId": "9100000002",
+  "assetType": "ASSET_TYPE_PLACE",
+  "displayName": "Kite Rush",
+  "previews": [
+    { "asset": "assets/18452070321", "altText": "Gameplay from Kite Rush" },
+    { "asset": "assets/18452070321", "altText": "Gameplay from Kite Rush" },
+    { "asset": "assets/18452070321", "altText": "Gameplay from Kite Rush" }
+  ]
+}
