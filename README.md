@@ -46,7 +46,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
 | `tame` | tame wild creatures with a meter, build a roster and bond, always a next and a longer goal on the HUD |
 | `rng` | roll for rarities with published odds, luck and pity |
-| `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection), always a next and a longer goal on the HUD |
+| `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection), a daily login streak, always a next and a longer goal on the HUD |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons |
 | `fighter` | train stats, climb ranks, unlock original techniques, transform, raid bosses |
 
@@ -66,7 +66,7 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 - `rng`: `roll`, `luck`, `pity`, `collection`
 - `fighter`: `currencies`, `coins`, `stats`, `train`, `ranks`, `techniques`, `transformation` (one form, or a `charge` and 3+ avatar `tiers`, each with a `palette`, `aura` shape and `unlock` by total, boss losses or a rank or raid milestone), `attack`, `raids`
 - `rpg`: `xp`, `statPointsPerLevel`, `classes`, `scaling`, `abilities`, `enemyReach`, `enemies`, `zones`, `gear`, `board`, `pickups`, `npcs`, `quests`, `party`, `dungeons`
-- `defense`: `currencies`, `map`, `enemies`, `waves`, `levels`, `difficulties`, `loadout`, `summon`, `collection`, `match`, `rewards` (`summonWin`: summon currency for a win)
+- `defense`: `currencies`, `map`, `enemies`, `waves`, `levels`, `difficulties`, `loadout`, `summon`, `collection`, `match`, `rewards` (`summonWin`: summon currency for a win), `returns` (`daily` streak Coins; default `Meta.DAILY`)
 
 ## Develop
 
