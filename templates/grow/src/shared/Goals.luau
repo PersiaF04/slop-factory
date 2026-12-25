@@ -10,7 +10,6 @@ local Goals = {}
 -- HUD strings (translated through the string table, never literals in the client).
 Goals.TEXT = {
 	daily = "Claim day %d reward (+%d)",
-	tomorrow = "Tomorrow: day %d (+%d)",
 	sell = "Sell %d crops at the stand",
 	harvest = "Harvest your %s",
 	plant = "Plant your %s",

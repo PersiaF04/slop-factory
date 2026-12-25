@@ -167,11 +167,13 @@ function Rules.value(config: any, crop: any, data: any?): number
 end
 
 -- Sells every crop at the stand through the economy ledger; returns the coins earned.
-function Rules.sell(config: any, economy: any, owner: any, data: any): number
+-- `boost`: live-config events' earning bonus (LiveOps `event` multipliers), +1 = double.
+function Rules.sell(config: any, economy: any, owner: any, data: any, boost: number?): number
 	local total = 0
 	for _, crop in data.crops do
 		total += Rules.value(config, crop, data)
 	end
+	total = math.floor(total * (1 + (boost or 0)))
 	if total == 0 then
 		return 0
 	end
@@ -332,7 +334,9 @@ end
 -- or tomorrow's day and reward as a preview so there is always a reason to come back.
 function Rules.daily(config: any, data: any, streak: number): { [string]: any }
 	local day = if streak > 0 then streak else (data.daily and data.daily.streak or 0) + 1
-	local rewards = config.daily.rewards
+	local rewards = if config.liveops and config.liveops.streak
+		then config.liveops.streak.rewards
+		else config.daily.rewards
 	return { ready = streak > 0, day = day, reward = rewards[(day - 1) % #rewards + 1] }
 end
 
