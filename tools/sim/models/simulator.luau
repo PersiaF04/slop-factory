@@ -1,5 +1,6 @@
 -- Simulator genre model for the economy simulator: train in the best open zone, buy zones, hatch
--- eggs while a hatch can still improve the equipped pets, rebirth for a lasting multiplier.
+-- eggs while a hatch can still improve the equipped pets, buy training upgrades (reset on rebirth),
+-- rebirth for a lasting multiplier.
 -- Uses the template's own Rules so the sim and the game cannot drift apart.
 local Multipliers = require("../../../packages/framework/src/Multipliers")
 local Rebirth = require("../../../packages/framework/src/Rebirth")
@@ -39,6 +40,7 @@ function Model.start(config: any, player: any): any
 		config = config,
 		balance = 0,
 		rebirths = 0,
+		upgrade = 0,
 		zones = {},
 		pets = {}, -- equipped bonuses, best first (players drop the rest, so capacity is ignored)
 		clicks = math.min(player.clicksPerSecond, 1 / config.train.cooldown),
@@ -60,7 +62,8 @@ local function bestZone(state: any): string
 end
 
 function Model.income(state: any): number
-	local stack = Rules.stack(state.config, { rebirths = state.rebirths }, state.pets, 0)
+	local data = { rebirths = state.rebirths, upgrade = state.upgrade }
+	local stack = Rules.stack(state.config, data, state.pets, 0)
 	return Rules.trainGain(state.config, bestZone(state), Multipliers.total(stack)) * state.clicks
 end
 
@@ -95,12 +98,19 @@ function Model.goals(state: any): { any }
 		})
 	end
 	table.insert(goals, {
+		name = `{config.upgrade.name} {state.upgrade + 1}`,
+		cost = Rules.upgradeCost(config, state.upgrade),
+		buy = function(s)
+			s.upgrade += 1
+		end,
+	})
+	table.insert(goals, {
 		name = `rebirth {state.rebirths + 1}`,
 		cost = Rebirth.cost(config.rebirth, state.rebirths),
 		rebirth = true,
 		buy = function(s)
 			s.rebirths += 1
-			s.balance = 0
+			s.balance, s.upgrade = 0, 0
 		end,
 	})
 	return goals
