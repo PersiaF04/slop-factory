@@ -8,7 +8,7 @@ local serde = require("@lune/serde")
 
 local TOKEN = "https://oauth2.googleapis.com/token"
 local UPLOAD =
-	"https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status"
+	"https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status,paidProductPlacementDetails"
 
 local YouTube = {}
 
@@ -40,6 +40,8 @@ function YouTube.metadata(post: any, privacy: string): any
 			selfDeclaredMadeForKids = false,
 			containsSyntheticMedia = true,
 		},
+		-- A paid series (export.luau paidPartnership) declares its paid promotion.
+		paidProductPlacementDetails = { hasPaidProductPlacement = post.paidPartnership == true },
 	}
 end
 

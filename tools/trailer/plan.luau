@@ -57,6 +57,11 @@ end
 
 -- Burned into every shot: links in Shorts descriptions don't click, so viewers search the
 -- exact title. Quoted so the name reads as one search term.
+-- "Ad" for a paid series (the spec's promo.paid), burned into every frame; nil otherwise.
+function Plan.ad(spec: any): string?
+	return if spec.promo and spec.promo.paid == true then "Ad" else nil
+end
+
 function Plan.search(name: string): string
 	return `Search "{name}" on Roblox`
 end
@@ -87,6 +92,7 @@ function Plan.build(spec: any): Trailer
 		durationInFrames = #shots * SHOT,
 		title = spec.name,
 		search = Plan.search(spec.name),
+		ad = Plan.ad(spec),
 		captions = { color = Contrast.textOn(CAPTION_BACKGROUND), background = CAPTION_BACKGROUND },
 		colors = { primary = theme.primary or "#4dabf7", accent = theme.accent or "#ffd43b" },
 		shots = shots,

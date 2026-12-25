@@ -20,6 +20,8 @@ export type Plan = {
   colors: { primary: string; accent: string };
   // The exact-title search line burned over every shot (e.g. 'Search "Kite Rush" on Roblox').
   search: string;
+  // "Ad" on a paid series (Plan.ad), drawn in the top-left of every frame.
+  ad?: string;
   // Caption colours from plan.luau (contrast-checked against each other).
   captions?: { color: string; background: string };
   shots: Shot[];
@@ -114,6 +116,27 @@ const SearchBar = ({ plan }: { plan: Plan }) => (
   </AbsoluteFill>
 );
 
+// The paid-partnership label: top-left, inside every platform's safe area, on every frame.
+const AdBadge = ({ label }: { label: string }) => (
+  <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "flex-start" }}>
+    <div
+      style={{
+        marginTop: SAFE.top + 110,
+        marginLeft: SAFE.left + 24,
+        padding: "6px 18px",
+        borderRadius: 12,
+        background: "rgba(0,0,0,0.75)",
+        color: "white",
+        fontFamily: "sans-serif",
+        fontWeight: 800,
+        fontSize: 40,
+      }}
+    >
+      {label}
+    </div>
+  </AbsoluteFill>
+);
+
 export const Trailer = (plan: Plan) => (
   <AbsoluteFill style={{ backgroundColor: plan.colors.primary }}>
     {plan.shots.map((shot) => (
@@ -129,6 +152,7 @@ export const Trailer = (plan: Plan) => (
       </Sequence>
     ))}
     <SearchBar plan={plan} />
+    {plan.ad ? <AdBadge label={plan.ad} /> : null}
     {plan.audio ? <Audio src={staticFile(plan.audio.voice)} /> : null}
   </AbsoluteFill>
 );
