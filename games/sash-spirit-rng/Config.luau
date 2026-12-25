@@ -57,6 +57,9 @@ return {
 	},
 	name = "Sash Spirit RNG",
 	pity = { after = 80, rarity = "Legend" },
+	returns = {
+		daily = { 1, 1, 1, 2, 2, 2, 4 },
+	},
 	roll = { seconds = 2 },
 	saveVersion = 1,
 	slug = "sash-spirit-rng",

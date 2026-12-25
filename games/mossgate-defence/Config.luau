@@ -77,7 +77,7 @@ return {
 			speed = 1.5,
 		},
 	},
-	levels = { bonus = 0.1, cost = 100, currency = "Coins", growth = 1.5, max = 10 },
+	levels = { ascend = 0.25, bonus = 0.1, cost = 100, currency = "Coins", growth = 1.2, max = 10 },
 	liveops = {
 		events = {},
 		streak = {
@@ -131,8 +131,8 @@ return {
 		offline = { capHours = 12, perHour = 20 },
 		weekend = 1,
 	},
-	rewards = { currency = "Coins", perWave = 10, summonWin = 25, win = 100 },
-	saveVersion = 3,
+	rewards = { currency = "Coins", killShare = 0.75, perWave = 10, summonWin = 25, win = 100 },
+	saveVersion = 4,
 	slug = "mossgate-defence",
 	summon = {
 		cost = 50,

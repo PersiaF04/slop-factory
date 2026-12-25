@@ -244,4 +244,9 @@ function Rules.baseView(
 	return { plot = plot, placed = placed, carried = carried, locked = locked }
 end
 
+-- Who may visit this player's base: their own choice, else the spec's social.visits, else friends.
+function Rules.visitSetting(config: any, data: any): string
+	return data.visits or (config.social and config.social.visits) or "friends"
+end
+
 return Rules

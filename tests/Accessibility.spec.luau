@@ -1,6 +1,8 @@
 local Accessibility = require("../packages/framework/src/Accessibility")
 local AccessibilityPanel = require("../packages/framework/src/AccessibilityPanel")
 local FakeProfileStore = require("./FakeProfileStore")
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 local Saves = require("../packages/framework/src/Saves")
 
@@ -9,6 +11,83 @@ local schema = SaveSchema.new({ version = 1, defaults = { settings = Accessibili
 local function player(id)
 	return { UserId = id, Parent = "Players", Kick = function() end }
 end
+
+-- Fake Instances for the panel's mount test: nodes keep a property bag, children by
+-- creation order, a signal per Activated and Roblox-style child access by name.
+local function fakeSignal()
+	local signal = { fns = {} }
+	function signal:Connect(fn)
+		table.insert(self.fns, fn)
+		return { Disconnect = function() end }
+	end
+	function signal:Fire(...)
+		for _, fn in self.fns do
+			fn(...)
+		end
+	end
+	return signal
+end
+
+local function fakeMake(className, props, parent)
+	local node = { _class = className, _children = {}, Name = className, Activated = fakeSignal() }
+	for key, value in props or {} do
+		node[key] = value
+	end
+	function node:FindFirstChildOfClass(class)
+		for _, child in self._children do
+			if child._class == class then
+				return child
+			end
+		end
+		return nil
+	end
+	node.Parent = parent
+	if parent and parent._children then
+		table.insert(parent._children, node)
+	end
+	return setmetatable(node, {
+		__index = function(self, key)
+			for _, child in self._children do
+				if child.Name == key then
+					return child
+				end
+			end
+			return nil
+		end,
+	})
+end
+
+local function fakeCas(bound)
+	return {
+		BindAction = function(_, name, fn)
+			bound[name] = fn
+		end,
+		SetTitle = function() end,
+		UnbindAction = function() end,
+	}
+end
+
+local fakeUi = {
+	scale = function(x, y)
+		return { sx = x, sy = y }
+	end,
+	udim = function(x, y)
+		return { x = x, y = y }
+	end,
+	vec = function(x, y)
+		return { x = x, y = y }
+	end,
+	safeInsets = function()
+		return "safe"
+	end,
+	autosizeY = function()
+		return "Y"
+	end,
+	key = function(name)
+		return name
+	end,
+	make = fakeMake,
+}
 
 return function(t)
 	t.test("settings validate before they are stored", function()
@@ -110,4 +189,95 @@ return function(t)
 		t.expect(rows[1].next == 1 and rows[2].next == false and rows[3].next == true)
 		t.expect(rows[2].text == "Reduced motion: On" and rows[3].text == "Camera shake: Off")
 	end)
+
+	t.test("panel mounts on fake Instances and drives intents (#339)", function()
+		local gui = fakeMake("ScreenGui", {})
+		local intents, sync, bound = {}, fakeSignal(), {}
+		local remotes = {
+			SetAccessibility = {
+				FireServer = function(_, key, value)
+					table.insert(intents, { key = key, value = value })
+				end,
+			},
+			AccessibilitySync = { OnClientEvent = sync },
+		}
+		local savedUi = AccessibilityPanel.ui
+		AccessibilityPanel.ui = fakeUi
+		local mounted = AccessibilityPanel.mount(remotes, nil, {
+			gui = gui,
+			cas = fakeCas(bound),
+			minText = 14,
+		})
+		AccessibilityPanel.ui = savedUi
+
+		t.expect(gui.ScreenInsets == "safe" and mounted.root.Parent == gui)
+		local gearMin = mounted.gear:FindFirstChildOfClass("UISizeConstraint").MinSize
+		t.expect(gearMin.x == 44 and gearMin.y == 44, "touch floor on the gear")
+		t.expect(
+			#mounted.buttons == 3 and mounted.buttons[1].Text == "Text size: 100%",
+			"rows shown from defaults before the first sync"
+		)
+
+		t.expect(mounted.root.Visible == false, "starts closed")
+		mounted.gear.Activated:Fire()
+		t.expect(mounted.root.Visible == true, "gear opens")
+		bound.AccessibilityMenu("AccessibilityMenu", "Begin")
+		t.expect(mounted.root.Visible == false, "action toggles")
+
+		mounted.buttons[2].Activated:Fire()
+		t.expect(
+			intents[1].key == "reducedMotion" and intents[1].value == true,
+			"toggle sends the next value"
+		)
+		mounted.buttons[1].Activated:Fire()
+		t.expect(intents[2].key == "textScale" and intents[2].value == 1.25)
+
+		sync:Fire({ textScale = 1.5, reducedMotion = true, cameraShake = true })
+		t.expect(mounted.buttons[1].Text == "Text size: 150%")
+		t.expect(mounted.buttons[1].UITextSizeConstraint.MinTextSize == 21)
+
+		local label = fakeMake("TextLabel", {})
+		mounted.applyText(label)
+		t.expect(label:FindFirstChildOfClass("UITextSizeConstraint").MinTextSize == 21)
+		sync:Fire(Accessibility.defaults())
+		t.expect(label.UITextSizeConstraint.MinTextSize == 14, "applyText follows syncs")
+	end)
+
+	-- Templates that wire the settings (#340 adds to WIRED; #342 carries the rest).
+	local WIRED = { "collector", "grow", "obby", "simulator", "tycoon" }
+
+	for _, template in WIRED do
+		t.test(`{template} serves the settings and saves their defaults`, function()
+			local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+			t.expect(
+				string.find(server, "Accessibility.serve(", 1, true) ~= nil,
+				`{template} server never calls Accessibility.serve`
+			)
+			t.expect(
+				string.find(server, "defaults.settings = Accessibility.defaults()", 1, true) ~= nil,
+				`{template} save defaults lack settings`
+			)
+		end)
+		t.test(`{template} mounts the settings panel`, function()
+			local client = fs.readFile(`templates/{template}/src/client/init.client.luau`)
+			t.expect(
+				string.find(client, "AccessibilityPanel.mount(", 1, true) ~= nil,
+				`{template} client never mounts AccessibilityPanel`
+			)
+		end)
+		t.test(`{template}: a v1 save gains the settings defaults`, function()
+			local config = require(`../templates/{template}/src/shared/Config`)
+			local rules = require(`../templates/{template}/src/shared/Rules`)
+			local defaults = rules.defaults(config)
+			defaults.settings = Accessibility.defaults()
+			local save = SaveSchema.new({
+				version = config.saveVersion,
+				defaults = defaults,
+				migrations = rules.migrations,
+			})
+			local old = serde.decode("json", fs.readFile(`tests/fixtures/saves/{template}/v1.json`))
+			local data = save:load(old)
+			t.expect(data and Accessibility.get(data).textScale == 1, "v1 save lost settings")
+		end)
+	end
 end

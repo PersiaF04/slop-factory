@@ -3,6 +3,8 @@ local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
 local LiveEvents = require("../packages/framework/src/LiveEvents")
 local Config = require("../templates/obby/src/shared/Config")
+local Engine = require("../tools/sim/engine")
+local Model = require("../tools/sim/models/obby")
 local Rules = require("../templates/obby/src/shared/Rules")
 
 return function(t)
@@ -82,7 +84,8 @@ return function(t)
 		)
 		data.stage, data.best = 13, 13
 		goals = Rules.goals(Config, data)
-		t.expect(goals.next == "Finished! Show off a trail" and goals.long == nil)
+		t.expect(goals.next == "Finished! Show off a trail")
+		t.expect(goals.long == "Next lap: climb it without skips for a time", "never an empty rail")
 	end)
 
 	t.test("first trail lands within a few stages of the start", function()
@@ -161,4 +164,51 @@ return function(t)
 		data.lastSeen = now - 30 * 3600
 		t.expect(Rules.offline(Config, data, now) == 1, "one skip however long away")
 	end)
+
+	t.test("friend goal: the friend just ahead, then top of your friends", function()
+		local names = { [2] = "Ada", [3] = "Bo" }
+		local entries = {
+			{ userId = 1, score = 3, rank = 3 }, -- stale: your live best wins
+			{ userId = 2, score = 12, rank = 1 },
+			{ userId = 3, score = 7, rank = 2 },
+		}
+		t.expect(Rules.friendGoal(entries, 1, 5, names) == "Pass Bo: stage 7")
+		t.expect(Rules.friendGoal(entries, 1, 9, names) == "Pass Ada: stage 12")
+		t.expect(Rules.friendGoal(entries, 1, 13, names) == "Top of your friends")
+		t.expect(Rules.friendGoal({ entries[1] }, 1, 5, names) == "", "no friends playing")
+	end)
+
+	t.test(
+		"pace: harder bands and hazards take longer; one model for the bot and the sim",
+		function()
+			t.expect(Rules.pace(Config, 1) == 8 and Rules.pace(Config, 4) == 19, "lava in band 2")
+			t.expect(
+				Rules.pace(Config, 12) == 29
+					and Rules.hazard(Config, 12)
+					and not Rules.hazard(Config, 1)
+			)
+		end
+	)
+
+	t.test(
+		"sim: trails, then laps, priced in climbing seconds; a far-off trail is a dead zone",
+		function()
+			local state = Model.start(Config, {})
+			local costs = {}
+			for _ = 1, 5 do
+				local goal = Model.goals(state)[1]
+				table.insert(costs, goal.cost)
+				goal.buy(state)
+			end
+			t.expect(table.concat(costs, ",") == "16,40,55,99,5", table.concat(costs, ","))
+			t.expect(Model.goals(state)[1].cost == 215 and Model.goals(state)[1].name == "lap 2")
+			local rules =
+				{ player = { sessionsPerDay = 1, sessionMinutes = 30 }, deadZoneSeconds = 300 }
+			rules.maxDailyIncomeGrowth, rules.rebirthPaybackSeconds = 20, 1800
+			local stages = table.create(30, "spinner")
+			local far = { stages = stages, trails = { { id = "x", name = "X", stage = 31 } } }
+			local breaks = Engine.breaks(Engine.run(Model, far, rules, 1), rules)
+			t.expect(#breaks > 0 and string.find(breaks[1], "for trail x", 1, true), breaks[1])
+		end
+	)
 end
