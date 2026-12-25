@@ -7,6 +7,7 @@
 -- "scratch" (record scratch on the cut). Anime-styled games (#208) also get a power-up reveal
 -- with a "slow-mo" impact frame (white flash, footage at a third of the speed), a rival-arc mini
 -- story with the comedy brief's rival, and "rate my pull".
+local Moments = require("../../packages/framework/src/Moments")
 local Plan = require("./plan")
 
 export type Clip = { id: string, format: string, plan: Plan.Trailer }
@@ -17,7 +18,8 @@ local SHOWCASES = { milestone = true, finish = true, harvest = true, ["wave-clea
 
 local Clips = {}
 
--- `shots` are { kind, seconds, text, clip?, beat? }; frames are laid back to back.
+-- `shots` are { kind, seconds, text, clip?, beat?, cue? }; frames are laid back to back. `cue`
+-- is the promo moment kind a shot shows, so a capture timeline can line its footage up.
 local function plan(spec: any, shots: { any }): Plan.Trailer
 	local laid, from = {}, 0
 	for _, shot in shots do
@@ -29,6 +31,7 @@ local function plan(spec: any, shots: { any }): Plan.Trailer
 			text = shot[3],
 			clip = shot[4],
 			beat = shot[5],
+			cue = shot[6],
 		})
 		from += frames
 	end
@@ -75,14 +78,14 @@ function Clips.build(spec: any): { Clip }
 		local hook = hooks[(i - 1) % #hooks + 1]
 		add("hook-payoff", {
 			{ "hook", 2, hook, `moment-{i}` },
-			{ "moment", 4, moment.text, `moment-{i}`, "zoom-punch" },
+			{ "moment", 4, moment.text, `moment-{i}`, "zoom-punch", moment.kind },
 		})
 	end
 	local reveal = find(moments, REVEALS)
 	if reveal then
 		add("reveal", {
 			{ "hook", 2, "Wait for it...", "build-up", "silence" },
-			{ "moment", 4, reveal.text, "reveal", "zoom-punch" },
+			{ "moment", 4, reveal.text, "reveal", "zoom-punch", reveal.kind },
 		})
 	end
 	if spec.style == "anime" then
@@ -110,7 +113,7 @@ function Clips.build(spec: any): { Clip }
 	local showcase = find(moments, SHOWCASES) or moments[#moments]
 	add("challenge", {
 		{ "hook", 2, "Can you do this?", "attempt", "silence" },
-		{ "moment", 4, showcase.text, "attempt", "freeze" },
+		{ "moment", 4, showcase.text, "attempt", "freeze", showcase.kind },
 	})
 	return clips
 end
@@ -141,6 +144,23 @@ function Clips.variants(spec: any, clip: Clip, n: number): { Clip }
 		variant("b", hooks[n % #hooks + 1], true, false),
 		variant("c", hooks[(n + 1) % #hooks + 1], false, true),
 	}
+end
+
+-- Lines each cued shot up with its real moment in a capture timeline (Moments.stop() output):
+-- the footage starts 1 s before the moment so the payoff lands on screen. Shots whose moment
+-- never happened in the capture keep their start.
+function Clips.cue(clip: Clip, timeline: { Moments.Moment }): Clip
+	local copy = table.clone(clip.plan)
+	copy.shots = table.clone(copy.shots)
+	for i, shot in copy.shots do
+		local t = shot.cue and Moments.first(timeline, shot.cue)
+		if t then
+			local cued = table.clone(shot)
+			cued.start = math.max(0, t - 1)
+			copy.shots[i] = cued
+		end
+	end
+	return { id = clip.id, format = clip.format, plan = copy }
 end
 
 return Clips
