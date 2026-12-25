@@ -96,4 +96,33 @@ function Rules.buy(
 	return inventory:add(data, offer.id)
 end
 
+-- Lowest plot number not in `plotOf` (player -> plot), so bases fill gaps left by leavers.
+function Rules.freePlot(plotOf: { [any]: number }): number
+	local taken = {}
+	for _, plot in plotOf do
+		taken[plot] = true
+	end
+	local plot = 1
+	while taken[plot] do
+		plot += 1
+	end
+	return plot
+end
+
+-- What every client sees of one base: placed characters by uid, carried uids, lock state.
+function Rules.baseView(
+	data: any,
+	plot: number,
+	carried: { [string]: boolean },
+	locked: boolean
+): any
+	local placed = {}
+	for uid, item in data.inventory do
+		if item.equipped then
+			placed[uid] = item.id
+		end
+	end
+	return { plot = plot, placed = placed, carried = carried, locked = locked }
+end
+
 return Rules

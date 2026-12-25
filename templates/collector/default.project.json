@@ -9,6 +9,19 @@
       "Collector": {
         "$path": "src/shared"
       }
+    },
+    "ServerScriptService": {
+      "CollectorServer": {
+        "$path": "src/server"
+      }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": {
+          "$path": "../../vendor/ProfileStore.luau"
+        }
+      }
     }
   }
 }

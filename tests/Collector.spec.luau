@@ -76,4 +76,20 @@ return function(t)
 		t.expect(reason == "storage full" and rich.currencies.Cash == 600 and belt.offers.o2)
 		t.expect(buy(rich, "o9", 1) == nil, "unknown offer")
 	end)
+
+	t.test("bases take the lowest free plot", function()
+		t.expect(Rules.freePlot({}) == 1 and Rules.freePlot({ a = 1, b = 3 }) == 2)
+		t.expect(Rules.freePlot({ a = 2, b = 1 }) == 3)
+	end)
+
+	t.test("a base shows its placed characters, carried uids and lock to everyone", function()
+		local data = Rules.defaults(Config)
+		data.inventory = {
+			i1 = { id = "bagelphant", equipped = true },
+			i2 = { id = "toastronaut", equipped = false },
+		}
+		local view = Rules.baseView(data, 2, { i1 = true }, true)
+		t.expect(view.plot == 2 and view.placed.i1 == "bagelphant" and view.placed.i2 == nil)
+		t.expect(view.carried.i1 and view.locked)
+	end)
 end
