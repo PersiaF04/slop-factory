@@ -34,6 +34,7 @@ local SPECS = {
 	Odds = require("./Odds.spec"),
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
+	Tame = require("./Tame.spec"),
 }
 
 local passed, failed = 0, 0
