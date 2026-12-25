@@ -5,12 +5,13 @@ local process = require("@lune/process")
 local serde = require("@lune/serde")
 local task = require("@lune/task")
 local Maturity = require("./maturity")
+local Png = require("../factory/assets/png")
 local Publish = require("./publish")
 
 local slug, target = process.args[1], process.args[2]
 assert(slug and target, "usage: lune run tools/publish <slug> <dev|live> [--dry-run]")
 local spec = serde.decode("yaml", fs.readFile(`games/{slug}/spec.yaml`))
-local result = Publish.run({
+local results = Publish.all({
 	spec = spec,
 	target = target,
 	key = process.env.ROBLOX_OPEN_CLOUD_KEY,
@@ -24,9 +25,14 @@ local result = Publish.run({
 		return { ok = response.ok, status = response.statusCode, body = if ok then body else nil }
 	end,
 	sleep = task.wait,
-})
-local prefix = ({ skipped = "::notice::publish skipped: ", failed = "::error::" })[result.status]
-print((prefix or "") .. result.message)
+}, function()
+	return Png.themeArt(512, 512, spec.theme.primary, spec.theme.accent)
+end)
+local PREFIX =
+	{ skipped = "::notice::publish skipped: ", failed = "::error::", created = "::warning::" }
+for _, result in results do
+	print((PREFIX[result.status] or "") .. result.message)
+end
 -- The maturity label and answers the owner confirms in Creator Hub, in the job summary.
 local summary = process.env.GITHUB_STEP_SUMMARY
 if summary and summary ~= "" then
@@ -35,4 +41,4 @@ if summary and summary ~= "" then
 else
 	print(Maturity.summary(spec))
 end
-process.exit(if result.status == "failed" then 1 else 0)
+process.exit(if results[#results].status == "failed" then 1 else 0)
