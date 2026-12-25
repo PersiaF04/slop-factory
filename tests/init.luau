@@ -42,6 +42,7 @@ local SPECS = {
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),
+	LuauExec = require("./LuauExec.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
 }
