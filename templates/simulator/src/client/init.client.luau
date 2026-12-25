@@ -161,5 +161,22 @@ player:GetAttributeChangedSignal("Luck"):Connect(refreshOdds)
 player:GetAttributeChangedSignal("EggRestricted"):Connect(refreshOdds)
 refreshOdds()
 
+-- Global rebirth board (server-built rows), toggled from the top corner so it never covers play.
+local board = list(UDim2.fromScale(0.36, 0.12))
+board.Visible = false
+button("Top", UDim2.fromScale(0.9, 0.1), UDim2.fromScale(0.12, 0.07), function()
+	board.Visible = not board.Visible
+end)
+remotes.BoardSync.OnClientEvent:Connect(function(rows: { string })
+	for _, child in board:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	for _, row in rows do
+		make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row }, board)
+	end
+end)
+
 OnboardingHint.mount(gui, player) -- server-driven first-minute hints
 gui.Parent = player:WaitForChild("PlayerGui")
