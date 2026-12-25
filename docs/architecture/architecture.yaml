@@ -1,12 +1,15 @@
 # Architecture model. Source of truth for the C4 views and the overview drawing.
 # Every node is a box in overview.excalidraw (same id) and every relation an arrow (id `from-to`),
 # checked by tests/Architecture.spec.luau. Every container's `path` must exist in the repo.
-# The drawing reads top to bottom in these layers: idea in, original game out, promoted, measured, learned from.
+# The drawing reads top to bottom down one spine, a container per layer: idea in, original game out,
+# promoted, measured, learned from. Outside services sit beside their layer as dashed boxes.
+# A relation's optional fourth entry marks a decision the owner makes: the drawing puts an orange
+# "owner approves" tag on that arrow (the `owner` box is the first tag) instead of an owner lane.
 system: slop-factory
 layers:
-  - Inputs
-  - Factory CLI
-  - Game building blocks
+  - Ideas
+  - Factory
+  - Building blocks
   - Quality gate
   - Ship
   - Promote
@@ -15,10 +18,6 @@ people:
   - id: owner
     name: Owner
     description: Writes or edits specs and approves every spend and publish (drafts, releases, posts)
-  - id: player
-    name: Player
-    layer: Ship
-    description: Plays published games on Roblox on phones, tablets, PCs and consoles (R15)
 external:
   - id: github
     name: GitHub Actions
@@ -27,7 +26,7 @@ external:
   - id: roblox
     name: Roblox Open Cloud
     layer: Ship
-    description: Places, assets, live game servers, DataStores and the Analytics Query API
+    description: Places, assets, live game servers where players play on every device, DataStores and the Analytics Query API
   - id: ai
     name: AI services
     layer: Promote
@@ -37,123 +36,57 @@ external:
     layer: Promote
     description: Shorts uploads through the Data API, private until the owner approves
 containers:
-  - id: market
-    name: Market brief and research
-    tech: YAML + Markdown
-    path: docs/market
-    layer: Inputs
-    description: Genre heat and rising mechanics (docs/market), research reports (docs/research), open-source survey (docs/inspiration.md)
-  - id: specs
-    name: Game specs
-    tech: YAML
-    path: games
-    layer: Inputs
   - id: ideas
-    name: Idea ranking
-    tech: Lune
-    path: tools/factory/ideas
-    layer: Factory CLI
-    description: Ranks templates by market heat, trend hooks and keep/kill verdicts; drafts specs into games/_drafts
+    name: Ideas and specs
+    tech: YAML + Markdown + Lune
+    path: docs/market
+    layer: Ideas
+    description: Market brief and research (docs/market, docs/research, docs/inspiration.md), idea ranking (tools/factory/ideas) and the game specs (games/) the owner writes or approves
   - id: factory
     name: Factory CLI
     tech: Lune
     path: tools/factory
-    layer: Factory CLI
+    layer: Factory
     description: init, validate, approve (schema, distinctness, IP guard, content lint), new (Config, Localization, Rojo project), art, retro
-  - id: framework
-    name: Framework
-    tech: Luau
-    path: packages/framework
-    layer: Game building blocks
-    description: Economy, saves, purchases, live ops, leaderboards, badges, accessibility, engagement UI kit, sound kit, style packs
-  - id: templates
-    name: Genre templates
+  - id: blocks
+    name: Genre templates on the framework
     tech: Luau + Rojo
     path: templates
-    layer: Game building blocks
-  - id: sim
-    name: Economy sim
-    tech: Lune
-    path: tools/sim
-    layer: Quality gate
-  - id: scorecard
-    name: Template scorecard
-    tech: Lune
-    path: tools/scorecard
-    layer: Quality gate
-    description: Scores every template against the #295 strength bar and its genre benchmark (docs/benchmarks)
-  - id: tests
-    name: Test suite
+    layer: Building blocks
+    description: Genre templates built on the shared framework (packages/framework) for economy, saves, purchases, live ops, UI, sound and style packs
+  - id: gate
+    name: Checks and playtests
     tech: Lune
     path: tests
     layer: Quality gate
-    description: Lint, types, specs, device rules, receipts and the new-player bot playtests
-  - id: publish
-    name: Publisher
+    description: Lint, types, specs, device rules, receipts, new-player bot playtests, the economy sim (tools/sim) and the template scorecard (tools/scorecard)
+  - id: ship
+    name: Publisher and live ops
     tech: Lune
     path: tools/publish
     layer: Ship
-    description: Rojo build, Open Cloud publish with a dry run, badge creation, the maturity answers for the owner to confirm
-  - id: liveops
-    name: Live-ops tool
-    tech: Lune
-    path: tools/liveops
-    layer: Ship
-    description: Writes live config (prices, odds, events); nightly save backups run beside it (tools/backup)
-  - id: capture
-    name: Capture
-    tech: Studio + Lune
-    path: tools/trailer/footage
-    layer: Promote
-    description: Gameplay recorded in Studio with a moment timeline (docs/capture.md)
-  - id: trailer
+    description: Rojo build, Open Cloud publish with a dry run, badges, maturity answers; live config (tools/liveops) and nightly save backups (tools/backup)
+  - id: promote
     name: Trailer kit
-    tech: Lune + Remotion
+    tech: Studio + Lune + Remotion
     path: tools/trailer
     layer: Promote
-    description: Trailers, clip series, thumbnails, voice-over and SFX
-  - id: export
-    name: Promo export
-    tech: Lune
-    path: tools/trailer/export
-    layer: Promote
-    description: Laugh test cut, per-platform manifests, posting calendar
-  - id: analytics
-    name: Analytics and dashboard
-    tech: Lune, nightly
+    description: Captured gameplay moments, trailers, clip series, thumbnails, laugh test cut and per-platform export with a posting calendar
+  - id: learn
+    name: Analytics and retros
+    tech: Lune, nightly + YAML
     path: tools/analytics
     layer: Learn
-    description: D1/D7, ARPDAU, DAU and script errors with kill/iterate/keep; renders the winners dashboard (tools/dashboard)
-  - id: retros
-    name: Retros
-    tech: YAML
-    path: docs/retros
-    layer: Learn
-    description: A results record per game after 7 days live, each naming at least one factory change
+    description: Roblox numbers (D1/D7, ARPDAU, DAU, script errors) into kill/iterate/keep, the winners dashboard (tools/dashboard) and a retro per game (docs/retros)
 relations:
-  - [owner, specs, writes or edits]
-  - [market, ideas, guides the ranking]
-  - [specs, factory, feed]
-  - [ideas, factory, drafts wait for the owner]
-  - [owner, factory, approves a draft]
-  - [factory, templates, builds a game from]
-  - [templates, framework, builds on]
-  - [templates, github, every change goes to]
-  - [github, tests, runs]
-  - [tests, scorecard, feeds results]
-  - [sim, scorecard, feeds curves]
-  - [github, publish, ships green builds to]
-  - [owner, publish, confirms the release]
-  - [publish, roblox, uploads]
-  - [liveops, roblox, changes prices and events live]
-  - [player, roblox, plays]
-  - [publish, capture, the built game is filmed]
-  - [roblox, analytics, "reports players, Robux and errors"]
-  - [capture, trailer, feeds moments]
-  - [trailer, export, sends clips]
-  - [trailer, ai, "gets voice, SFX and a laugh score"]
-  - [export, youtube, posts on schedule]
-  - [owner, youtube, approves each post]
-  - [analytics, retros, feeds the numbers]
-  - [analytics, ideas, ranks the next ideas]
-  - [retros, market, "improves the brief, benchmarks and templates"]
+  - [ideas, factory, spec drafts, owner approves]
+  - [factory, blocks, builds from]
+  - [blocks, gate, every change]
+  - [github, gate, runs checks]
+  - [gate, ship, green builds, owner approves]
+  - [ship, roblox, publishes]
+  - [ship, promote, built game filmed]
+  - [promote, ai, "voice, laugh score"]
+  - [promote, youtube, posts, owner approves]
+  - [promote, learn, then measured]
+  - [learn, ideas, ranks next ideas]
