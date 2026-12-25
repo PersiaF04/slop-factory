@@ -4,6 +4,7 @@
 -- generates the game. A refused draft stays where it was.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
+local Budget = require("../budget")
 local Content = require("../content")
 local Distinct = require("../distinct")
 local Generate = require("../generate")
@@ -42,7 +43,14 @@ function Approve.check(text: string, games: { [string]: any }): (any, { string }
 end
 
 -- Approves drafts/<slug> into gamesFolder; returns the notes and whether it was approved.
-function Approve.main(slug: string, drafts: string, gamesFolder: string): ({ string }, boolean)
+-- Refused while factory.yaml's cadence limit of published games still lack a kill or scale
+-- verdict (retros: the records folder, default docs/retros).
+function Approve.main(
+	slug: string,
+	drafts: string,
+	gamesFolder: string,
+	retros: string?
+): ({ string }, boolean)
 	local draft = `{drafts}/{slug}/spec.yaml`
 	if not fs.isFile(draft) then
 		return { `no draft {draft}` }, false
@@ -60,6 +68,15 @@ function Approve.main(slug: string, drafts: string, gamesFolder: string): ({ str
 	if not spec then
 		table.insert(errors, 1, `{draft} stays a draft:`)
 		return errors, false
+	end
+	local waiting = Budget.inIteration(games, Budget.retros(retros))
+	if #waiting >= Budget.maxLive() then
+		return {
+			`{draft} stays a draft:`,
+			`{#waiting} published games still iterating (limit {Budget.maxLive()}): `
+				.. `{table.concat(waiting, ", ")}; give each a kill or scale verdict first`,
+		},
+			false
 	end
 	local folder = `{gamesFolder}/{spec.slug}`
 	fs.writeDir(folder)
