@@ -118,6 +118,25 @@ function Rules.roll(config: any, pools: any, data: any, draw: (pool: any) -> any
 	return item
 end
 
+-- Promo moments for a roll the server made (#326): "rare-pull" at the pity rarity or rarer,
+-- "milestone" when a new wisp brings the index to a multiple of INDEX_STEP or completes it.
+Rules.INDEX_STEP = 5
+function Rules.moments(config: any, data: any, item: any): { string }
+	local kinds = {}
+	if Rules.rank(config, item.rarity) >= Rules.rank(config, config.pity.rarity) then
+		table.insert(kinds, "rare-pull")
+	end
+	local found = 0
+	for _ in data.index do
+		found += 1
+	end
+	local total = #config.collection.collectibles
+	if data.index[item.id] == 1 and (found % Rules.INDEX_STEP == 0 or found == total) then
+		table.insert(kinds, "milestone")
+	end
+	return kinds
+end
+
 -- Equips a rolled wisp (one in the collection index); false if it was never rolled.
 function Rules.equip(data: any, id: string): boolean
 	if not data.index[id] or data.equipped == id then
