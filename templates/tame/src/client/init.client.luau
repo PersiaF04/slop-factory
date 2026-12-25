@@ -18,6 +18,8 @@ local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Tame.Rules)
 local Slots = require(ReplicatedStorage.Tame.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
+local Theme = require(ReplicatedStorage.Framework.Theme)
+local Ui = require(ReplicatedStorage.Framework.Ui)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local Trade = require(ReplicatedStorage.Tame.Trade)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -32,6 +34,21 @@ local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "TameUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+-- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+local env = {
+	rbx = {
+		Instance = Instance,
+		UDim2 = UDim2,
+		UDim = UDim,
+		Color3 = Color3,
+		Enum = Enum,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	},
+	theme = Theme.fromSpec(Config.theme, style),
+	tweens = game:GetService("TweenService"),
+}
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
 -- which Feedback plays honour (#342).
@@ -53,10 +70,7 @@ local function make(class: string, parent: Instance, props: { [string]: any }, s
 		(o :: any)[key] = value
 	end
 	if o:IsA("TextLabel") or o:IsA("TextButton") then
-		(o :: any).Font = (Enum.Font :: any)[style.font]
-		local stroke = Instance.new("UIStroke")
-		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
-			style.outline, Enum.ApplyStrokeMode.Border, o
+		Ui.ink(env, o, "body")
 	end
 	o.Parent = parent
 	return o
@@ -69,14 +83,20 @@ local function button(
 	onTap: () -> (),
 	slot: any?
 ): TextButton
-	local b = make("TextButton", parent, { Text = text, TextScaled = true, Size = size }, slot)
-	b.BackgroundColor3 = accent
+	local wrap, b = Ui.button(env, { text = text })
+	b.TextScaled = true
+	if slot then
+		Fit.apply(wrap, slot)
+	elseif size then
+		wrap.Size = size
+	end
+	wrap.Parent = parent
 	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
 	b.Activated:Connect(function()
 		Feedback.play(gui, "Tap", "tap", { target = b, settings = settings })
 		onTap()
 	end)
-	return b
+	return wrap, b
 end
 
 local status = make("TextLabel", gui, { TextScaled = true }, Slots.status)
@@ -94,10 +114,10 @@ showGoals({})
 local meter = make("Frame", gui, { Visible = false }, Slots.meter)
 local fill = make("Frame", meter, { BackgroundColor3 = accent, Size = UDim2.fromScale(0, 1) })
 local startedAt = 0
-local stop = button(gui, Rules.TEXT.stop, nil, function()
+local stop = (button(gui, Rules.TEXT.stop, nil, function()
 	meter.Visible = false
 	remotes.StopTame:FireServer()
-end, Slots.stop)
+end, Slots.stop))
 stop.Visible = false
 meter:GetPropertyChangedSignal("Visible"):Connect(function()
 	stop.Visible = meter.Visible -- Stop shows only while the meter runs
@@ -211,10 +231,10 @@ for index, pass in Config.monetization.passes do
 		UDim2.fromScale(0.02, 0.88 - (index - 1) * 0.08)
 end
 local lure = Config.monetization.products[1]
-local lureButton = button(gui, lure.name, UDim2.fromScale(0.26, 0.07), function()
+local lureWrap, lureButton = button(gui, lure.name, UDim2.fromScale(0.26, 0.07), function()
 	MarketplaceService:PromptProductPurchase(player, lure.id)
 end)
-lureButton.Position = UDim2.fromScale(0.72, 0.88)
+lureWrap.Position = UDim2.fromScale(0.72, 0.88)
 player:GetAttributeChangedSignal("Lures"):Connect(function()
 	lureButton.Text = `{lure.name} ({player:GetAttribute("Lures") or 0})`
 end)
@@ -276,10 +296,10 @@ local panel = make("Frame", gui, {
 })
 local offers = make("TextLabel", panel, { TextScaled = true, Size = UDim2.fromScale(1, 0.6) })
 make("UITextSizeConstraint", offers, { MinTextSize = 14 })
-local confirm = button(panel, "", UDim2.fromScale(0.48, 0.3), function()
+local confirmWrap, confirm = button(panel, "", UDim2.fromScale(0.48, 0.3), function()
 	remotes.TradeConfirm:FireServer()
 end)
-confirm.Position = UDim2.fromScale(0, 0.65)
+confirmWrap.Position = UDim2.fromScale(0, 0.65)
 button(panel, Trade.TEXT.cancel, UDim2.fromScale(0.48, 0.3), function()
 	remotes.TradeCancel:FireServer()
 end).Position =
