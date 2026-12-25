@@ -10,7 +10,9 @@ local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Fighter.Config)
 local Analytics = require(Framework.Analytics)
+local Catalogue = require(Framework.Catalogue)
 local Economy = require(Framework.Economy)
+local Monetization = require(Framework.Monetization)
 local Raid = require(ReplicatedStorage.Fighter.Raid)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
@@ -32,6 +34,16 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 	end
 end)
 local analytics = Analytics.new()
+local passes = Monetization.start({
+	saves = saves,
+	economy = economy,
+	catalogue = Catalogue.new(Config.monetization, Config.currencies),
+	actions = {
+		transform = function(_, data)
+			return Raid.force(Config, data, workspace:GetServerTimeNow())
+		end,
+	},
+})
 
 local remotes = Instance.new("Folder")
 remotes.Name, remotes.Parent = "FighterRemotes", ReplicatedStorage
@@ -67,14 +79,12 @@ local function guarded(
 	}))
 end
 
-guarded("Train", { Validate.oneOf(Config.stats) }, 4, function(_, data, stat)
-	Rules.train(
-		Config,
-		data,
-		stat,
-		workspace:GetServerTimeNow(),
-		Raid.multiplier(Config, data, workspace:GetServerTimeNow())
-	)
+guarded("Train", { Validate.oneOf(Config.stats) }, 4, function(player, data, stat)
+	local now = workspace:GetServerTimeNow()
+	local boost = Rules.perks(Config, function(passId)
+		return passes.owns(player, passId)
+	end)
+	Rules.train(Config, data, stat, now, boost * Raid.multiplier(Config, data, now))
 end)
 
 guarded("Transform", {}, 1, function(player, data)
