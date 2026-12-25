@@ -55,4 +55,5 @@ return {
 	},
 	template = "raise",
 	theme = { accent = "#74c0fc", primary = "#e8590c" },
+	uniqueMechanic = "Feed, wash and play with one puffling so its care stats decide which form it evolves into",
 }

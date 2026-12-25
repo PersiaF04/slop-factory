@@ -66,5 +66,5 @@ relations:
   - [dashboard, killkeep, shows nightly verdicts]
   - [factory, elevenlabs, generates SFX]
   - [factory, roblox, uploads assets]
-  - [framework, roblox, sends analytics, saves (ProfileStore), purchases and text filtering]
+  - [framework, roblox, sends analytics, saves (ProfileStore), purchases, text filtering and badges]
   - [trailer, specs, reads]

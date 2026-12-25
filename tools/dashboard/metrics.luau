@@ -1,12 +1,15 @@
 --!strict
 -- Winners metrics per game from a recorded export (see fixtures/sample.json):
--- D1/D7 retention over cohorts, average session length, Robux per DAU-day, keep/kill hint.
+-- D1/D7 retention over cohorts, average session length, Robux per DAU-day, keep/kill hint,
+-- and script errors per 1000 DAU-days with a spike flag after the latest release.
 
 local Metrics = {}
 
 -- Hint thresholds. Keep: worth more content and ads. Kill: stop investing. Else iterate.
 Metrics.KEEP = { d1 = 0.25, d7 = 0.08 }
 Metrics.KILL = { d1 = 0.15, d7 = 0.03 }
+-- A release spiked errors when its error rate is more than SPIKE times the rate before it.
+Metrics.SPIKE = 2
 
 export type Summary = {
 	slug: string,
@@ -16,6 +19,8 @@ export type Summary = {
 	avgSessionSeconds: number?,
 	robuxPerDau: number?,
 	hint: string,
+	errorRate: number?,
+	spikeAfter: string?,
 }
 
 local function ratio(numerator: number, denominator: number): number?
@@ -44,6 +49,37 @@ function Metrics.hint(d1: number?, d7: number?): string
 	return "iterate"
 end
 
+-- Errors per 1000 DAU over the days that report `errors` and are on or after `from` (and
+-- before `to`), as ISO dates that compare as strings.
+local function errorRate(days: { any }, from: string?, to: string?): number?
+	local errors, dau = 0, 0
+	for _, day in days do
+		if day.errors ~= nil and (not from or day.date >= from) and (not to or day.date < to) then
+			errors += day.errors
+			dau += day.dau or 0
+		end
+	end
+	local rate = ratio(errors, dau)
+	return rate and rate * 1000
+end
+
+-- The overall error rate, and the latest release's version when errors spiked after it.
+function Metrics.errors(record: any): (number?, string?)
+	local days = record.days or {}
+	local latest
+	for _, release in record.releases or {} do
+		if not latest or release.date > latest.date then
+			latest = release
+		end
+	end
+	if not latest then
+		return errorRate(days), nil
+	end
+	local before, after = errorRate(days, nil, latest.date), errorRate(days, latest.date)
+	local spiked = before ~= nil and after ~= nil and after > Metrics.SPIKE * before
+	return errorRate(days), if spiked then latest.version else nil
+end
+
 function Metrics.summarize(record: any): Summary
 	local robux, dau = 0, 0
 	for _, day in record.days or {} do
@@ -52,6 +88,7 @@ function Metrics.summarize(record: any): Summary
 	end
 	local d1, d7 = retention(record.cohorts or {}, "d1"), retention(record.cohorts or {}, "d7")
 	local sessions = record.sessions or { count = 0, seconds = 0 }
+	local rate, spike = Metrics.errors(record)
 	return {
 		slug = record.slug,
 		name = record.name,
@@ -60,6 +97,8 @@ function Metrics.summarize(record: any): Summary
 		avgSessionSeconds = ratio(sessions.seconds, sessions.count),
 		robuxPerDau = ratio(robux, dau),
 		hint = Metrics.hint(d1, d7),
+		errorRate = rate,
+		spikeAfter = spike,
 	}
 end
 

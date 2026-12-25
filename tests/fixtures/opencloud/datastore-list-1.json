@@ -1,0 +1,7 @@
+{
+  "dataStoreEntries": [
+    { "path": "universes/1/data-stores/Kite Rush/entries/Player_101", "id": "Player_101" },
+    { "path": "universes/1/data-stores/Kite Rush/entries/Player_202", "id": "Player_202" }
+  ],
+  "nextPageToken": "page/2+"
+}

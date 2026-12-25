@@ -2,6 +2,7 @@
 template: defense
 name: Mossgate Defence
 slug: mossgate-defence
+uniqueMechanic: Hold the mossgate by placing summoned defenders on a shared path and upgrading them between waves
 saveVersion: 1
 theme: { primary: "#2f9e44", accent: "#fab005" }
 currencies: [Coins, Gems]

@@ -78,6 +78,7 @@ return {
 	},
 	template = "tame",
 	theme = { accent = "#ffd43b", primary = "#4c6ef5" },
+	uniqueMechanic = "Calm wild glimmers with a timing minigame, then bond with them as followers",
 	zones = {
 		{ bond = 0, id = "pond", name = "Glimmer Pond", wild = 6 },
 		{ bond = 100, id = "ridge", name = "Ember Ridge", wild = 4 },

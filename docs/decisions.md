@@ -14,6 +14,10 @@ Short records, newest last. Change a decision by adding a new entry that superse
 
 Hosted Actions minutes for this private repo are billed, and the account hit its limit, so CI runs on the free ARM64 runner on the harmony server. `tools/ci-tools.sh` installs the `rokit.toml` versions for the runner's CPU. Rojo moved to 7.8.1, the first pinned line with an ARM64 build. Selene publishes no ARM64 build, and the luau-lsp 1.32.0 "arm64" release holds an x86_64 binary, so the runner host provides selene 0.27.1 and luau-lsp 1.32.0 compiled from source.
 
+## Trailers render with Remotion, without a lockfile (2026-12-25)
+
+Issue #15 asks for Remotion, so the trailer kit is the repo's one Node project: Lune plans the trailer from the spec (`tools/trailer/plan.luau`), Remotion renders it. Its direct dependencies are pinned to exact versions in `tools/trailer/package.json` (a test enforces it) and no `package-lock.json` is committed: a lockfile is thousands of generated lines, over the PR size limit.
+
 ## Nightly keep / watch / kill rule (2026-12-25)
 
 Large Roblox games median D1 10.3% and D7 1.6%. A game is **keep** at D1 ≥ 13% and D7 ≥ 3%, **kill** below D1 7% or D7 1%, and **watch** otherwise or while its cohort is under 500 players. The numbers live in `tools/analytics/thresholds.json` so they can be tuned without code changes (#94).
@@ -34,6 +38,6 @@ Most players don't read English. `factory new` writes each game's `Localization.
 
 Every template that saves keeps one real-shaped old save per `saveVersion` in `tests/fixtures/saves/<template>/v<N>.json`. Fixtures are append-only. `SaveFixtures.spec` migrates each to the current version and fails on a missing, stale or wrong-typed field, and requires the newest fixture to match today's defaults. So a defaults change needs a `saveVersion` bump, a migration in the template's `Rules.migrations`, passed to `SaveSchema.new` in its server, and a new fixture (#155).
 
-## Trailers render with Remotion, without a lockfile (2026-12-25)
+## Every game names its unique mechanic (2026-12-25)
 
-Issue #15 asks for Remotion, so the trailer kit is the repo's one Node project: Lune plans the trailer from the spec (`tools/trailer/plan.luau`), Remotion renders it. Its direct dependencies are pinned to exact versions in `tools/trailer/package.json` (a test enforces it) and no `package-lock.json` is committed: a lockfile is thousands of generated lines, over the PR size limit.
+Roblox bans repeatedly uploading identical or nearly identical experiences and gives non-unique games less discovery, and one strike hits the whole account. So every spec, whatever its template, must carry `uniqueMechanic`: one sentence (20+ characters) on what this game does that our other games don't. `tools/factory/spec.luau` adds the field to every template's schema, so a new template cannot leave it out. A game that cannot name one should ship as a mode of an existing game instead.

@@ -78,4 +78,5 @@ return {
 	template = "collector",
 	theme = { accent = "#74c0fc", primary = "#ff922b" },
 	trade = { maxValueRatio = 4, size = 4 },
+	uniqueMechanic = "Grab goofballs off a shared conveyor and sneak them out of rival bases before the tag",
 }
