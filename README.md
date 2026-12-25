@@ -38,15 +38,15 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 
 | Template | Loop |
 | --- | --- |
-| `simulator` | train, hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10, fair pet trading |
+| `simulator` | train, hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10, fair pet trading, a goal rail (next egg, zone, rebirth, then the full index), a daily streak paid in eggs and up to 8 h of offline earnings, an hourly Gust Hour event that doubles training |
 | `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth, a daily streak and weekend boost, more cash beside friends, rebirths in the player list; the HUD shows the next build and the next rebirth with their waits |
 | `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips |
-| `collector` | collect off a belt into a base, lock it, steal and trade, rebirth for a lasting Cash bonus, an index that outlives rebirths, rebirths and index size on the player list, always a next and a longer goal on the HUD |
+| `collector` | collect off a belt into a base, lock it, steal and trade, rebirth for a lasting Cash bonus, an index that outlives rebirths, rebirths and index size on the player list, offline earnings, always a next and a longer goal on the HUD |
 | `grow` | plant seeds in plots, weather mutations, restocks, always a next and a longer goal on the HUD |
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
 | `tame` | tame wild creatures with a meter, build a roster and bond, always a next and a longer goal on the HUD, daily lure streak, an hourly rare-spawn Surge and overnight follower bond |
 | `rng` | roll for rarities with published odds, luck and pity; 1%-or-rarer rolls are announced server-wide |
-| `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection), a daily login streak, always a next and a longer goal on the HUD |
+| `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection) with a pity meter, a daily login streak, always a next and a longer goal on the HUD |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons; HUD always shows a next and a longer goal |
 | `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses, buy dojo gear with raid coins, come back for streak and offline coins; the HUD always shows the next and the longer goal |
 
@@ -61,14 +61,14 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 - `simulator`: `currencies`, `train`, `zones`, `egg`, `collection`, `inventory`, `rebirth`, `assets`, `publish`
 - `tycoon`: `currencies`, `cash`, `plots`, `buttons`, `idle`, `rebirth`, `returns` (a daily login streak in cash and a weekend cash boost)
 - `obby`: `stages`, `trails`, `returns` (free skip tokens per login streak day), `assets`, `publish`
-- `collector`: `currencies`, `cash`, `base`, `belt`, `collection`, `lock`, `rebirth`, `steal`, `trade`
+- `collector`: `currencies`, `cash`, `base`, `belt`, `collection`, `lock`, `idle` (half pay for placed characters while away, capped), `rebirth`, `steal`, `trade`
 - `grow`: `currencies`, `coins`, `plots`, `seeds`, `slots`, `mutations`, `weather`, `expansion`, `restockSeconds`
 - `raise`: `currencies`, `coins`, `creature`, `care`, `growth`, `stages`, `evolutions`, `items`, `lineage` (release an evolved creature to hatch a new baby with a lasting coin and growth bonus), `returns` (a daily login streak, an overnight share of coins and a weekend event boost), `accessories` (dress-up bought once with coins, shown on the creature to everyone); the raise server also reads `social.friendBonus` (friends in the server speed coins and growth)
 - `tame`: `zones`, `roster`, `taming`, `bond`, `collection`
 - `rng`: `roll`, `luck`, `pity`, `collection`
 - `fighter`: `currencies`, `coins`, `stats`, `train`, `ranks`, `techniques`, `transformation` (one form, or a `charge` and 3+ avatar `tiers`, each with a `palette` (aura, hair and eye colours the player's own avatar takes on), an `aura` shape (`ember`, `storm` or `halo`) and an `unlock` by total, boss losses or a rank or raid milestone), `gear`, `attack`, `raids`, `returns` (`daily` streak coins, `offline` coins per hour away up to `maxHours`)
 - `rpg`: `xp`, `statPointsPerLevel`, `rested` (offline XP bonus), `classes`, `scaling`, `abilities`, `enemyReach`, `enemies`, `zones`, `gear`, `board`, `pickups`, `npcs`, `quests`, `party`, `dungeons`
-- `defense`: `currencies`, `map`, `enemies`, `waves`, `levels`, `difficulties`, `loadout`, `summon`, `collection`, `match`, `rewards` (`summonWin`: summon currency for a win), `returns` (`daily` streak Coins; default `Meta.DAILY`)
+- `defense`: `currencies`, `map`, `enemies`, `waves`, `levels`, `difficulties`, `loadout`, `summon` (`pity`: rarity guaranteed after N dry summons), `collection`, `match`, `rewards` (`summonWin`: summon currency for a win), `returns` (`daily` streak Coins; default `Meta.DAILY`)
 
 ## Develop
 

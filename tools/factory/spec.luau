@@ -136,6 +136,14 @@ local CHECKS = {
 		if not ok then
 			table.insert(errors, `collection: {err}`)
 		end
+		local pity = spec.summon.pity
+		local rarityOk = not pity
+		for _, rarity in spec.collection.rarities do
+			rarityOk = rarityOk or rarity.name == pity.rarity
+		end
+		if not rarityOk then
+			table.insert(errors, `summon.pity.rarity: unknown rarity {pity.rarity}`)
+		end
 		local starter = false
 		for _, unit in spec.collection.collectibles do
 			starter = starter or unit.id == spec.loadout.starter
