@@ -13,7 +13,8 @@
         "obby": { "$path": "../../templates/obby/src/shared" },
         "tycoon": { "$path": "../../templates/tycoon/src/shared" },
         "fighter": { "$path": "../../templates/fighter/src/shared" },
-        "rpg": { "$path": "../../templates/rpg/src/shared" }
+        "rpg": { "$path": "../../templates/rpg/src/shared" },
+        "rng": { "$path": "../../templates/rng/src/shared" }
       }
     },
     "ServerScriptService": {
