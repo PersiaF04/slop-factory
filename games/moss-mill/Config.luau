@@ -90,11 +90,13 @@ return {
 				id = 22,
 				name = "Double Cash",
 				perk = { bonus = 1 },
+				price = 199,
 			},
 			{
 				id = 23,
 				name = "Auto Collect",
 				perk = { autoCollect = true },
+				price = 99,
 			},
 		},
 		products = {
@@ -102,6 +104,7 @@ return {
 				grant = { amount = 1000, currency = "Cash" },
 				id = 21,
 				name = "Cash Crate",
+				price = 49,
 			},
 		},
 	},
