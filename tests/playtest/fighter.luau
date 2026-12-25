@@ -5,6 +5,7 @@
 -- ready. Its goals are the HUD's (Rules.goals), timed at its own training and raid rates.
 local Bot = {}
 Bot.TICK = 0.5
+Bot.GRANT_AT = 20 -- the server's onboarding rewardSeconds: the guarantee pays the first gear
 
 function Bot.deps(f: any, t: any): any
 	return { rules = t.Rules, economy = f.Economy.new(t.Config.currencies) }
@@ -13,7 +14,7 @@ end
 function Bot.new(config: any, deps: any)
 	local Rules, economy = deps.rules, deps.economy
 	local data = Rules.defaults(config)
-	local boss, ticks = config.raids[1], 0
+	local boss, ticks, clock = config.raids[1], 0, 0
 	local health = boss.health
 	local self = { data = data }
 
@@ -40,6 +41,12 @@ function Bot.new(config: any, deps: any)
 
 	function self.step(_, now: number): { string }
 		local events, before = {}, Rules.view(config, data)
+		clock = now
+		if now == Bot.GRANT_AT and data.currencies[config.coins] == 0 then
+			local grant =
+				{ currency = config.coins, amount = config.gear[1].cost, reason = "Gameplay" }
+			economy:apply("bot", data, grant)
+		end
 		ticks += 1
 		if trainShare() == 1 or ticks % 2 == 0 then
 			local stat = config.stats[ticks % #config.stats + 1]
@@ -63,6 +70,7 @@ function Bot.new(config: any, deps: any)
 		local piece = config.gear[(data.gear or 0) + 1]
 		if piece and Rules.buyGear(config, economy, "bot", data, piece.id) then
 			table.insert(events, "reward")
+			table.insert(events, "purchase")
 		end
 		if Rules.goals(config, data).next.name == config.ascension.name then
 			Rules.ascend(config, data)
@@ -83,7 +91,9 @@ function Bot.new(config: any, deps: any)
 			isGear = isGear or piece.name == goal.name
 		end
 		local left = goal.need - goal.have
-		if isGear then
+		if isGear and not data.gear and clock < Bot.GRANT_AT then
+			seconds = Bot.GRANT_AT - clock -- onboarding's guarantee is on its way
+		elseif isGear then
 			local rate = coinsPerSecond()
 			seconds = if rate > 0 then left / rate else math.huge
 		elseif goal.stat then

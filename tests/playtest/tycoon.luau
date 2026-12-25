@@ -55,6 +55,9 @@ function Bot.new(config: any, deps: any)
 		end
 		if bought then
 			table.insert(events, if before > 0 and rate() >= 2 * before then "wow" else "reward")
+			if button.cost > 0 then -- the free starter is no purchase
+				table.insert(events, "purchase")
+			end
 		elseif button and reason ~= "not available" and Rules.jams(lastJam, now) then
 			lastJam = now
 			table.insert(events, "funny")

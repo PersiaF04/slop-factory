@@ -40,6 +40,21 @@ return function(t)
 		end)
 	end
 
+	t.test("every bot game buys or upgrades within 30 s", function()
+		for _, name in BOTS do
+			local metrics = Harness.metrics(FRAMEWORK, template(name))
+			local at = metrics.firstPurchase
+			t.expect(at and at <= FRAMEWORK.Playtest.BAR.firstPurchase, `{name}: first buy {at}`)
+		end
+	end)
+
+	t.test("the fighter bot's onboarding grant comes when the server's does", function()
+		local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+		local seconds = tonumber(string.match(server, "rewardSeconds = (%d+)"))
+		t.expect(seconds == require("./playtest/fighter").GRANT_AT, "rewardSeconds")
+		t.expect(string.find(server, "local amount = Config.gear[1].cost", 1, true))
+	end)
+
 	t.test("the engine test place mounts every bot's template", function()
 		local project = serde.decode("json", fs.readFile("tests/engine/default.project.json"))
 		local mounted = project.tree.ReplicatedStorage.Templates
@@ -111,21 +126,22 @@ return function(t)
 			events = player:step(now)
 		end
 		t.expect(events[1] == "reward" and player.data.currencies.Cash == 9, "9 s of drops at 10 s")
-		t.expect(player:goals().next == 31 and string.find(player:goals().long, "^Rebirth 1"))
+		t.expect(player:goals().next == 6 and string.find(player:goals().long, "^Rebirth 1"))
 		local wow = nil
 		for now = 11, 180 do
 			if table.find(player:step(now), "wow") and not wow then
 				wow = now
 			end
 		end
-		t.expect(wow == 150 and player.data.built.dropper2, `Moss Press triples income at {wow} s`)
+		t.expect(wow == 120 and player.data.built.dropper2, `Moss Press triples income at {wow} s`)
 	end)
 
 	t.test("the grow bot buys, plants, harvests and sells through the real rules", function()
 		local grow = template("grow")
 		local player = grow.Bot.new(grow.Config, grow.Bot.deps(FRAMEWORK, grow))
 		-- Onboarding's 60 coins: the dearest seed first (a Sunpea), then Glowbeans.
-		t.expect(#player:step(1) == 0 and player.data.beds["1"].seed == "sunpea", "first seed")
+		local first = player:step(1)
+		t.expect(first[1] == "purchase" and player.data.beds["1"].seed == "sunpea", "first seed")
 		t.expect(player.data.beds["3"].seed == "glowbean" and player.data.beds["4"] == nil)
 		t.expect(player:goals().next == 25 and player:goals().long == "expand 250")
 		local events = {}

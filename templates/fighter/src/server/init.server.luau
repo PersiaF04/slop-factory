@@ -53,9 +53,10 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 	end
 end)
 local analytics = Analytics.new()
--- First minute: train a stat, hit the raid boss, then clear it. The guarantee pays a tenth of
--- the first boss's reward.
+-- First minute: train a stat, hit the raid boss, then clear it. The guarantee comes at 20 s and
+-- pays for the first gear, so a new player's first upgrade lands inside 30 s (#686).
 local onboarding = Onboarding.new({
+	rewardSeconds = 20,
 	steps = {
 		{ id = "Train", hint = `Tap {Config.stats[1]} to train it` },
 		{ id = "Hit", hint = "Hit the raid boss with a technique" },
@@ -66,7 +67,7 @@ local onboarding = Onboarding.new({
 	grant = function(player)
 		local data = saves.get(player)
 		if data then
-			local amount = math.max(1, math.floor(Config.raids[1].reward / 10))
+			local amount = Config.gear[1].cost
 			economy:apply(
 				player,
 				data,

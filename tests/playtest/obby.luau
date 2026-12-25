@@ -40,6 +40,7 @@ function Bot.new(config: any, deps: any)
 			local trail = Rules.trailAt(config, checkpoint)
 			if trail and Rules.equip(config, data, trail.id) then
 				table.insert(events, "wow")
+				table.insert(events, "purchase") -- a trail unlock is the obby's upgrade
 			end
 			if checkpoint > total then
 				Rules.finish(data, lap, true)

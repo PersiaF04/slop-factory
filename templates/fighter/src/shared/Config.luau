@@ -81,8 +81,9 @@ local config = {
 		},
 	},
 	-- Dojo gear, bought in order with raid coins: each piece adds `gain` to the training
-	-- multiplier, so coins always have a next thing to buy.
+	-- multiplier, so coins always have a next thing to buy. Onboarding's guarantee pays the first.
 	gear = {
+		{ id = "toast_tongs", name = "Toast Tongs", cost = 20, gain = 0.1 },
 		{ id = "wooden_spatula", name = "Wooden Spatula", cost = 50, gain = 0.5 },
 		{ id = "oven_mitts", name = "Oven Mitts", cost = 150, gain = 0.5 },
 		{ id = "iron_skillet", name = "Iron Skillet", cost = 400, gain = 1 },

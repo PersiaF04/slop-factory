@@ -55,10 +55,13 @@ function Bot.new(config: any, deps: any)
 		for uid in match.towers do
 			if Rules.upgrade(config, match, "bot", uid) then
 				table.insert(events, "wow")
+				table.insert(events, "purchase")
 			end
 		end
 		for spot in config.map.spots do
-			Rules.place(config, match, "bot", data.loadout, data.loadout[1], spot)
+			if Rules.place(config, match, "bot", data.loadout, data.loadout[1], spot) then
+				table.insert(events, "purchase")
+			end
 		end
 		Sim.startWave(config, match)
 		local before = match.cash.bot
