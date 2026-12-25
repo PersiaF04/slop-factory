@@ -1,0 +1,10 @@
+{
+  "_version": 2,
+  "currencies": { "Coins": 240 },
+  "stats": { "hunger": 71, "mood": 90, "energy": 55.5 },
+  "cared": { "mood": 3 },
+  "sanctuary": ["jolly_puff"],
+  "growth": 42,
+  "income": 0.5,
+  "updatedAt": 1766705400
+}
