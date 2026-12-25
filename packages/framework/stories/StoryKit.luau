@@ -19,7 +19,6 @@ local function label(parent: Instance, name: string, text: string, order: number
 	row.Parent = parent
 end
 
--- A full-width auto-sized sheet; `section(name)` adds a labelled block and returns it.
 function StoryKit.sheet(title: string): (GuiObject, (name: string) -> GuiObject)
 	local root = Instance.new("Frame")
 	root.Name, root.BackgroundTransparency = `Story:{title}`, 1

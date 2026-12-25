@@ -15,11 +15,8 @@ return function(t)
 	t.test("every kit module has a story rendering the four states", function()
 		for _, name in MODULES do
 			local path = `{DIR}/{name}.story.luau`
-			t.expect(fs.isFile(path), `{name} has no story`)
-			if not fs.isFile(path) then
-				continue
-			end
-			local source = fs.readFile(path)
+			local source = if fs.isFile(path) then fs.readFile(path) else ""
+			t.expect(#source > 0, `{name} has no story`)
 			t.expect(
 				string.find(source, "story = function", 1, true) ~= nil,
 				`{name} exports no story`
