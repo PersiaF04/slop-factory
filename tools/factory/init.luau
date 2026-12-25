@@ -4,6 +4,7 @@ local process = require("@lune/process")
 local serde = require("@lune/serde")
 local stdio = require("@lune/stdio")
 local Art = require("./art/import")
+local ArtPrompts = require("./art/prompts")
 local Assets = require("./assets")
 local Calendar = require("../trailer/calendar")
 local Manifest = require("./art/manifest")
@@ -124,6 +125,28 @@ if command.name == "retro" then
 		fs.writeFile(`{Retro.DIR}/README.md`, Retro.board((Retro.loadAll())))
 		print(`wrote {Retro.DIR}/{command.spec}.yaml and the scoreboard`)
 	end
+	process.exit(0)
+end
+
+if command.prompts then
+	local folder = `games/{command.spec}`
+	if not fs.isFile(`{folder}/spec.yaml`) then
+		print(`no game {folder}/spec.yaml`)
+		process.exit(1)
+	end
+	local text = fs.readFile(`{folder}/spec.yaml`)
+	local template = tostring(serde.decode("yaml", text).template)
+	local spec, problems = Spec.parse(text, template)
+	if not spec then
+		print(`{folder}/spec.yaml is invalid:\n  {table.concat(problems, "\n  ")}`)
+		process.exit(1)
+	end
+	local doc = ArtPrompts.build(template, spec)
+	for _, piece in doc.pieces do
+		print(`{piece.anchor} [{piece.tool}, {table.concat(piece.size, "x")} studs] {piece.prompt}`)
+	end
+	fs.writeFile(`{folder}/art.prompts.json`, ArtPrompts.json(doc))
+	print(`wrote {folder}/art.prompts.json: {#doc.pieces} pieces (docs/art-kits.md)`)
 	process.exit(0)
 end
 

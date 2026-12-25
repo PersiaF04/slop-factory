@@ -4,8 +4,9 @@
 -- text prompt built from the spec, and the anchor's bounding box in studs. A template can give its
 -- own list in templates/<t>/art.luau; every other template gets `Prompts.default`. Anchor names
 -- follow the #755 marker tags (Spawn, TrainPad, HatchStation, Shop, ZoneGate) plus `Zone:<n>`
--- areas and `Pet:<id>` / `Enemy:<id>` models. Prompts use only the spec's own (IP-guarded)
--- names, never another game, franchise, character or brand.
+-- areas and `Collectible:<id>` / `Enemy:<id>` models (a template's own list can name them more
+-- closely, such as `Pet:<id>`). Prompts use only the spec's own (IP-guarded) names, never another
+-- game, franchise, character or brand.
 local serde = require("@lune/serde")
 
 local Prompts = {}
@@ -15,7 +16,9 @@ export type Piece = { anchor: string, tool: string, prompt: string, size: { numb
 Prompts.TOOLS = { "mesh", "procedural", "scene" }
 
 -- Templates with their own list; the rest use the default.
-Prompts.TEMPLATES = {} :: { [string]: { pieces: (spec: any, kit: any) -> { Piece } } }
+Prompts.TEMPLATES = {
+	simulator = require("../../../templates/simulator/art"),
+} :: { [string]: { pieces: (spec: any, kit: any) -> { Piece } } }
 
 -- The shared look every prompt ends with: the spec's theme and the rules for original art.
 function Prompts.style(spec: any): string
@@ -47,17 +50,21 @@ function Prompts.default(spec: any): { Piece }
 			prompt = `The {zone.name or zone.id} area of {name}, area {index} of {#zones}: a wide walkable ground with scenery around its edge, {style}.`,
 		})
 	end
-	local creatures = spec.collection and spec.collection.collectibles or {}
+	-- Collectibles stay neutral (a pet, a sash or a crop): the prompt leans only on the name.
+	local collectibles = spec.collection and spec.collection.collectibles or {}
 	for _, list in
-		{ { "Pet", creatures, { 2, 2, 2 } }, { "Enemy", spec.enemies or {}, { 4, 6, 4 } } }
+		{
+			{ "Collectible", collectibles, { 2, 2, 2 } },
+			{ "Enemy", spec.enemies or {}, { 4, 6, 4 } },
+		}
 	do
 		for _, entry in list[2] do
-			local kind = if list[1] == "Pet" then "companion creature" else "enemy creature"
+			local kind = if list[1] == "Enemy" then "An enemy creature" else "A collectible"
 			table.insert(pieces, {
 				anchor = `{list[1]}:{entry.id}`,
 				tool = "mesh",
 				size = list[3],
-				prompt = `A {kind} called {entry.name or entry.id}, its look drawn only from that name, {style}.`,
+				prompt = `{kind} called {entry.name or entry.id}, its look drawn only from that name, {style}.`,
 			})
 		end
 	end

@@ -1,53 +1,39 @@
--- The tame HUD (#736): every element sits at a Slots.luau slot that fits phone, tablet and
--- console, and no two on-screen slots overlap there.
+-- The tame HUD (#736): every element sits at a Slots.luau slot that fits every Fit screen,
+-- and every text slot is measured, so Fit checks it unclipped and apart from the rest.
+local fs = require("@lune/fs")
 local Fit = require("../packages/framework/src/device/Fit")
-local Layout = require("../packages/framework/src/device/Layout")
 local Slots = require("../templates/tame/src/shared/Slots")
 
--- "a and b" for every pair of slot items whose rects overlap on `screenName`.
-local function overlaps(screenName: string): { string }
-	local screen = Fit.SCREENS[screenName]
-	local area = Layout.safeArea(screen.viewport, screen.topLeft, screen.bottomRight)
-	local items = {}
-	for name, slot in Slots do
-		for i = 1, slot.count or 1 do
-			table.insert(items, { name = `{name}[{i}]`, rect = Fit.rect(slot, area, i) })
-		end
-	end
-	table.sort(items, function(a, b)
-		return a.name < b.name
-	end)
-	local found = {}
-	for a = 1, #items do
-		for b = a + 1, #items do
-			local p, q = items[a].rect, items[b].rect
-			local apart = p.x + p.width <= q.x + 0.5
-				or q.x + q.width <= p.x + 0.5
-				or p.y + p.height <= q.y + 0.5
-				or q.y + q.height <= p.y + 0.5
-			if not apart then
-				table.insert(found, `{screenName} {items[a].name} and {items[b].name}`)
-			end
-		end
-	end
-	return found
-end
-
 return function(t)
-	t.test("HUD slots fit phone, tablet and console", function()
+	t.test("HUD slots fit every screen, text unclipped and apart", function()
 		local findings = Fit.audit(Slots)
 		t.expect(#findings == 0, table.concat(findings, "; "))
 	end)
 
-	t.test("no two HUD slots overlap on any screen", function()
-		for _, screenName in Fit.ORDER do
-			local found = overlaps(screenName)
-			t.expect(#found == 0, table.concat(found, "; "))
+	t.test("every text slot is measured", function()
+		for name, slot in Slots do
+			local unmeasured = name == "meter" or name == "hint" -- a bar; OnboardingHint's own
+			t.expect(unmeasured or slot.text, `{name} has no measured text`)
 		end
 	end)
 
-	t.test("Stop is the big tap target under the meter", function()
-		t.expect(Slots.stop.tap and Slots.stop.size[2] >= 0.1, "Stop is a big tap target")
-		t.expect(Slots.stop.pos[2] - Slots.stop.size[2] >= Slots.meter.pos[2] + Slots.meter.size[2])
+	t.test("one bottom-row button per menu entry, Stop in the middle, labels unclipped", function()
+		local Rules = require("../templates/tame/src/shared/Rules")
+		t.expect(Slots.row.count == #Rules.MENU, `{Slots.row.count} row slots`)
+		t.expect(table.find(Rules.MENU, "stop") == 3, "Stop sits in the middle")
+		for _, id in Rules.MENU do
+			local label = Rules.TEXT[id]
+			t.expect(type(label) == "string" and #label <= Slots.row.text[1], `{id} label`)
+		end
+		t.expect(Slots.row.tap and Slots.row.pos[2] == 1, "the row sits at the bottom")
+		local meterBottom = Slots.meter.pos[2]
+		t.expect(meterBottom <= 1 - Slots.row.size[2], "the meter sits above the row")
+	end)
+
+	t.test("open panels draw over the banners and the onboarding hint", function()
+		local client = fs.readFile("templates/tame/src/client/init.client.luau")
+		local z = tonumber(string.match(client, "local PANEL_Z = (%d+)"))
+		t.expect(z and z > 1, "panels sit above the default ZIndex")
+		t.expect(select(2, string.gsub(client, "ZIndex = PANEL_Z", "")) >= 2, "menu and daily")
 	end)
 end

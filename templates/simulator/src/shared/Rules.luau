@@ -455,7 +455,7 @@ end
 -- second at the player's best zone and multiplier, for at most 8 hours away.
 Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
 -- Top-bar menu labels (#585).
-Rules.MENU_TEXT = { index = "Index", daily = "Daily" }
+Rules.MENU_TEXT = { shop = "Shop", index = "Index", daily = "Daily" }
 Rules.HOOK_TEXT = { away = "While you were away: +%s %s" }
 
 -- The highest-bonus zone the player owns (where offline training happens).
