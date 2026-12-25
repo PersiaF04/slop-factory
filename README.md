@@ -25,7 +25,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 
 1. **Spec**: the owner writes `games/<name>/spec.yaml` (genre, theme, currencies, items, prices).
 2. **Generate**: `lune run tools/factory new <template> games/<name>/spec.yaml` (`simulator`, `obby`, `collector`, `tycoon` or `grow`) validates the spec (errors name the field) and writes the game's `Config.luau` and Rojo project, reusing the template and framework.
-3. **Check**: CI formats, lints, type-checks, tests and builds the `.rbxl` with Rojo.
+3. **Check**: CI formats, lints, type-checks, tests and builds the `.rbxl` with Rojo, then runs engine tests in a private test place through Open Cloud Luau Execution (`tools/luau-exec`, its own narrow key).
 4. **Publish**: CI publishes each game with a `publish` block (universe and place ids in its spec) through Roblox Open Cloud: the DEV place on a push to main, the live place on a `v*` tag, never on a pull request. It skips with a notice when the `ROBLOX_OPEN_CLOUD_KEY` secret is absent. Try it with `lune run tools/publish <slug> dev --dry-run`.
 5. **Measure**: the winners dashboard (`lune run tools/dashboard <export.json> build/dashboard.html`) shows retention, session length and Robux per DAU per game with a keep/iterate/kill hint.
 6. **Promote**: `lune run tools/trailer games/<name>/spec.yaml build/trailer.json` plans a 15-30 s vertical trailer (title, genre hooks, the rarest collectibles, call to action) for the Remotion composition to render.
