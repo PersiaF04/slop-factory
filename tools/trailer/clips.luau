@@ -9,6 +9,7 @@
 -- story with the comedy brief's rival, and "rate my pull".
 local Moments = require("../../packages/framework/src/Moments")
 local Plan = require("./plan")
+local Tier = require("./tier")
 
 export type Clip = { id: string, format: string, plan: Plan.Trailer }
 
@@ -65,6 +66,7 @@ function Clips.build(spec: any): { Clip }
 	local promo = spec.promo
 	local hooks, moments = promo.hooks, promo.moments
 	local clips: { Clip } = {}
+	local _, tier = Tier.of(spec) -- stock hook lines follow the audience tier (#206)
 	local function add(format: string, shots: { any })
 		if #clips < 10 then
 			table.insert(clips, {
@@ -84,14 +86,14 @@ function Clips.build(spec: any): { Clip }
 	local reveal = find(moments, REVEALS)
 	if reveal then
 		add("reveal", {
-			{ "hook", 2, "Wait for it...", "build-up", "silence" },
+			{ "hook", 2, tier.hooks.reveal, "build-up", "silence" },
 			{ "moment", 4, reveal.text, "reveal", "zoom-punch", reveal.kind },
 		})
 	end
 	if spec.style == "anime" then
 		local payoff = reveal or find(moments, SHOWCASES) or moments[#moments]
 		add("power-up", {
-			{ "hook", 2, "Watch this power-up", "build-up", "silence" },
+			{ "hook", 2, tier.hooks.powerUp, "build-up", "silence" },
 			{ "moment", 3, payoff.text, "power-up", "slow-mo" },
 		})
 		local cast = spec.comedy and spec.comedy.cast or {}
@@ -112,7 +114,7 @@ function Clips.build(spec: any): { Clip }
 	add("rate-my", { { "hook", 5, `Rate my {spec.name} setup, 1 to 10`, "showcase", "freeze" } })
 	local showcase = find(moments, SHOWCASES) or moments[#moments]
 	add("challenge", {
-		{ "hook", 2, "Can you do this?", "attempt", "silence" },
+		{ "hook", 2, tier.hooks.challenge, "attempt", "silence" },
 		{ "moment", 4, showcase.text, "attempt", "freeze", showcase.kind },
 	})
 	return clips
