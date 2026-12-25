@@ -74,7 +74,7 @@ local inventory = Inventory.new({
 	slots = Config.inventory.slots,
 })
 local zoneOf: { [Player]: string } = {}
-local train: (Player, any) -> ()
+local train: (Player, any, number?) -> ()
 -- First minute: train, hatch, then aim for the next zone. Training is the guaranteed reward.
 local onboarding = Onboarding.new({
 	steps = {
@@ -162,8 +162,9 @@ local live = LiveOps.start({
 	analytics = analytics,
 }, remotes)
 
-function train(player: Player, data: any)
+function train(player: Player, data: any, combo: number?)
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+	stack.combo = { Rules.comboBonus(combo) }
 	stack.event = Rules.eventBonuses(LiveEvents, os.time()) -- Gust Hour x2, weekends +50%
 	local liveBonuses: { number } = multipliers.event or {}
 	table.move(liveBonuses, 1, #liveBonuses, #stack.event + 1, stack.event)
@@ -179,8 +180,13 @@ function train(player: Player, data: any)
 	onboarding.rewarded(player)
 end
 
+local combos: { [Player]: { level: number, at: number } } = {}
 remote("Train", {}, function(player, data)
-	train(player, data)
+	local now, last = os.clock(), combos[player]
+	local level = Rules.combo(last and last.level, last and last.at, now)
+	combos[player] = { level = level, at = now }
+	player:SetAttribute("Combo", level)
+	train(player, data, level)
 	onboarding.did(player, "Train")
 end)
 
@@ -506,6 +512,7 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	paidTrading[player] = nil
 	lastFumble[player] = nil
+	combos[player] = nil
 	for asker, target in asked do
 		if asker == player or target == player then
 			asked[asker] = nil
