@@ -4,6 +4,7 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local MapKit = require("../packages/framework/src/MapKit")
+local Markers = require("../packages/framework/src/Markers")
 local Prompts = require("../tools/factory/art/prompts")
 local Spec = require("../tools/factory/spec")
 local World = require("../templates/simulator/src/server/World")
@@ -79,6 +80,15 @@ return function(t)
 				pet.id
 			)
 			t.expect(string.find(piece.prompt, pet.name, 1, true) ~= nil)
+		end
+	end)
+
+	t.test("station anchors are the #755 marker tags, gates keyed by zone number", function()
+		for _, tag in Markers.REQUIRED do
+			t.expect(pieces[tag] ~= nil, `{tag} has a piece`)
+		end
+		for index in spec.zones do
+			t.expect(Markers.ZONED.ZoneGate and pieces[`ZoneGate:{index}`] ~= nil, `gate {index}`)
 		end
 	end)
 end
