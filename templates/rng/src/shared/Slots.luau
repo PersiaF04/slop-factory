@@ -13,7 +13,7 @@ local function tap(w: number, h: number, x: number, y: number): any
 	return s
 end
 
-local store = tap(0.14, 0.06, 0.09, 0.84) -- bottom row, one per pass and product
+local store = tap(0.14, 0.07, 0.09, 0.84) -- bottom row, one per pass and product
 store.step, store.count = { 0.15, 0 }, 3 -- passes and products in Config.monetization
 
 return {
