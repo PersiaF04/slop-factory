@@ -158,7 +158,7 @@ return function(t)
 
 	-- Templates that wire Milestones and the leaderboard panel (#324 adds to WIRED;
 	-- #327 carries the rest).
-	local WIRED = { "simulator", "tycoon", "obby", "grow" }
+	local WIRED = { "simulator", "tycoon", "obby", "grow", "tame" }
 
 	for _, template in WIRED do
 		t.test(`{template} server starts Milestones and serves its boards`, function()
@@ -234,6 +234,21 @@ return function(t)
 			earned.badges = { firstSteal = true }
 			local data = save:load(earned)
 			t.expect(data and data.badges.firstSteal == true, "a reload re-awards nothing")
+		end)
+	end
+
+	-- Servers serve boards and award badges on marked moments (#327; #324 wired the rest).
+	for _, template in { "collector", "defense", "fighter", "raise", "rng", "rpg" } do
+		local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+		t.test(`{template} serves boards and starts milestones`, function()
+			t.expect(
+				string.find(server, "Milestones.start(", 1, true) ~= nil,
+				`{template} server never calls Milestones.start`
+			)
+			t.expect(
+				string.find(server, "Leaderboards.serve(", 1, true) ~= nil,
+				`{template} server never serves its boards`
+			)
 		end)
 	end
 end
