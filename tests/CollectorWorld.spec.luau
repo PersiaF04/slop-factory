@@ -31,50 +31,43 @@ return function(t)
 	end)
 
 	for _, entry in games do
-		t.test(
-			`{entry.slug}: the world has its anchors, themed and under budget`,
-			function()
-				local game = roblox.Instance.new("DataModel")
-				local workspace = game:GetService("Workspace")
-				local layout = Kit.layout(entry.config, MapKit, 4)
-				local world = World.build(entry.config, MapKit, layout, roblox, workspace)
-				local root = workspace:FindFirstChild("World")
-				t.expect(root == world.root, "World is in the workspace")
-				local belt = root:FindFirstChild("Belt")
-				t.expect(belt == world.belt.Parent, "the belt model holds the conveyor")
-				local last = layout.pads[#layout.pads]
-				t.expect(
-					math.abs(world.belt.Size.X - (last.x + 100)) < 1,
-					"the belt spans the base row and then some"
-				)
-				local plaza = root:FindFirstChild("Plaza")
-				t.expect(
-					plaza and plaza:FindFirstChild("Spawn") ~= nil,
-					"missing Spawn"
-				)
-				t.expect(plaza.Spawn:IsA("SpawnLocation"), "Spawn is a SpawnLocation")
-				t.expect(
-					root:FindFirstChild("Bases") == world.bases,
-					"per-player base pads parent into World.Bases"
-				)
-				local parts = 0
-				for _, item in root:GetDescendants() do
-					if item:IsA("BasePart") then
-						parts += 1
-						t.expect(item.Anchored, `{item:GetFullName()} is anchored`)
-					end
+		t.test(`{entry.slug}: the world has its anchors, themed and under budget`, function()
+			local game = roblox.Instance.new("DataModel")
+			local workspace = game:GetService("Workspace")
+			local layout = Kit.layout(entry.config, MapKit, 4)
+			local world = World.build(entry.config, MapKit, layout, roblox, workspace)
+			local root = workspace:FindFirstChild("World")
+			t.expect(root == world.root, "World is in the workspace")
+			local belt = root:FindFirstChild("Belt")
+			t.expect(belt == world.belt.Parent, "the belt model holds the conveyor")
+			local last = layout.pads[#layout.pads]
+			t.expect(
+				math.abs(world.belt.Size.X - (last.x + 100)) < 1,
+				"the belt spans the base row and then some"
+			)
+			local plaza = root:FindFirstChild("Plaza")
+			t.expect(plaza and plaza:FindFirstChild("Spawn") ~= nil, "missing Spawn")
+			t.expect(plaza.Spawn:IsA("SpawnLocation"), "Spawn is a SpawnLocation")
+			t.expect(
+				root:FindFirstChild("Bases") == world.bases,
+				"per-player base pads parent into World.Bases"
+			)
+			local parts = 0
+			for _, item in root:GetDescendants() do
+				if item:IsA("BasePart") then
+					parts += 1
+					t.expect(item.Anchored, `{item:GetFullName()} is anchored`)
 				end
-				t.expect(parts > 0 and parts < 5000, `{parts} parts`)
-				local lighting, terrain =
-					game:GetService("Lighting"), roblox.Instance.new("Terrain")
-				World.sky(entry.config, MapKit, roblox, lighting, terrain)
-				t.expect(lighting:FindFirstChildOfClass("Sky") ~= nil, "the theme's sky is set")
-				t.expect(
-					lighting:FindFirstChildOfClass("Atmosphere") ~= nil,
-					"the theme's atmosphere is set"
-				)
-				t.expect(terrain:FindFirstChildOfClass("Clouds") ~= nil, "procedural clouds")
 			end
-		)
+			t.expect(parts > 0 and parts < 5000, `{parts} parts`)
+			local lighting, terrain = game:GetService("Lighting"), roblox.Instance.new("Terrain")
+			World.sky(entry.config, MapKit, roblox, lighting, terrain)
+			t.expect(lighting:FindFirstChildOfClass("Sky") ~= nil, "the theme's sky is set")
+			t.expect(
+				lighting:FindFirstChildOfClass("Atmosphere") ~= nil,
+				"the theme's atmosphere is set"
+			)
+			t.expect(terrain:FindFirstChildOfClass("Clouds") ~= nil, "procedural clouds")
+		end)
 	end
 end
