@@ -125,7 +125,7 @@ local policy = RandomPolicy.new(function(player)
 end)
 local summonPaid = Meta.rollSources(Config)[1].paid
 local daily = Meta.daily(Config)
-local function sync(player: Player, data: any)
+local function sync(player: Player, data: any, away: number?)
 	player:SetAttribute("SummonRestricted", summonPaid and policy.restricted(player))
 	local streak = if data.daily then data.daily.streak else 0
 	profileSync:FireClient(player, {
@@ -134,6 +134,7 @@ local function sync(player: Player, data: any)
 		streak = streak,
 		dry = data.dry,
 		tomorrow = DailyStreak.reward(daily, streak + 1),
+		away = away,
 	})
 end
 
@@ -379,7 +380,13 @@ Players.PlayerAdded:Connect(function(player)
 		value.Parent = stats
 	end
 	stats.Parent = player
-	sync(player, data)
+	-- The overnight supply cache, paid once on join from the server clock ("while you were away").
+	local away = Meta.offline(Config, data.seenAt, os.time())
+	data.seenAt = os.time()
+	if away > 0 then
+		economy:apply(player, data, { currency = coinCurrency, amount = away, reason = "Gameplay" })
+	end
+	sync(player, data, away)
 	analytics.joined(player)
 	local gems = economy:balance(data, Config.summon.currency)
 	onboarding.start(player, gems > 0 or economy:balance(data, coinCurrency) > 0)
@@ -394,6 +401,9 @@ task.spawn(function()
 		ReplicatedStorage:SetAttribute("EventBoost", Meta.eventBoost(Config, LiveEvents, os.time()))
 		for _, player in Players:GetPlayers() do
 			local data = saves.get(player)
+			if data then
+				data.seenAt = os.time() -- saved with the profile: the cache counts from here
+			end
 			if data and DailyStreak.next(daily, data, os.time()) > 0 then
 				DailyStreak.claim(daily, economy, player, data, os.time())
 				sync(player, data)
