@@ -2,34 +2,80 @@
 -- Transformation and PvE raid bosses, all on the server. Clients send "transform" and
 -- "hit <technique>" intents; the server checks unlocks, pacing and its own clock, keeps the
 -- boss's health, and pays every fighter who dealt damage exactly once when the boss falls.
+-- Transformations use the framework's Transform, passed in once with Raid.use
+-- (ReplicatedStorage.Framework.Transform in game), like the other kits.
 local Rules = require("./Rules")
 
 local Raid = {}
+local Transform: any = nil
 
--- Starts a transformation if the fighter has the total and is off cooldown.
-function Raid.transform(config: any, data: any, now: number): (boolean, string?)
-	local form = config.transformation
-	if Rules.total(config, data) < form.total then
-		return false, "not strong enough"
-	elseif data.transformedAt and now < data.transformedAt + form.seconds + form.cooldown then
-		return false, "cooling down"
-	end
-	data.transformedAt = now
-	return true
+function Raid.use(module: any)
+	Transform = module
 end
 
--- The Instant Transform product: transforms now, whatever the total or cooldown. Granted
--- through Receipts, so each purchase applies exactly once; never yields.
-function Raid.force(_config: any, data: any, now: number): boolean
+-- The spec's avatar tiers (#208 part 8) as a Transform config; a single-form spec is one tier
+-- unlocked at its total, with no charge-up.
+function Raid.forms(config: any): any
+	local form = config.transformation
+	if form.tiers then
+		return { charge = form.charge or 1, tiers = form.tiers }
+	end
+	local only = { id = "form", name = form.name, multiplier = form.multiplier, aura = "ember" }
+	only.seconds, only.cooldown, only.unlock = form.seconds, form.cooldown, { total = form.total }
+	only.palette = { aura = "#ffd43b", hair = "#000000", eyes = "#000000" } -- unused: no tiers
+	return { charge = 0, tiers = { only } }
+end
+
+-- The save's transformation state, created on first use (older saves have none).
+local function state(data: any): any
+	data.transform = data.transform or Transform.defaults()
+	return data.transform
+end
+
+-- Records a milestone (a rank or raid boss id) and unlocks any tiers now earned.
+function Raid.earn(config: any, data: any, milestone: string?): { string }
+	local total = Rules.total(config, data)
+	if milestone then
+		return Transform.reach(Raid.forms(config), state(data), milestone, total)
+	end
+	return Transform.refresh(Raid.forms(config), state(data), total)
+end
+
+local function strongest(config: any, data: any): string
+	local forms, best = Raid.forms(config), nil
+	for _, tier in forms.tiers do
+		best = if state(data).unlocked[tier.id] then tier.id else best
+	end
+	return best or forms.tiers[1].id
+end
+
+-- Starts tier `id` (default: the strongest unlocked) if it is earned and off cooldown.
+function Raid.transform(config: any, data: any, now: number, id: string?): (boolean, string?)
+	Raid.earn(config, data, Rules.rank(config, Rules.total(config, data)).id)
+	local ok, reason =
+		Transform.start(Raid.forms(config), state(data), id or strongest(config, data), now)
+	if ok then
+		data.transformedAt = now
+	end
+	return ok,
+		if reason == "locked"
+			then "not strong enough"
+			elseif reason == "busy" then "cooling down"
+			else reason
+end
+
+-- The Instant Transform product: the strongest unlocked tier (else the first) now, whatever
+-- the unlocks or cooldown. Granted through Receipts, so each purchase applies once; never yields.
+function Raid.force(config: any, data: any, now: number): boolean
+	local transform = state(data)
+	transform.tier, transform.at = strongest(config, data), now
 	data.transformedAt = now
 	return true
 end
 
 -- Training and damage multiplier from an active transformation (1 otherwise).
 function Raid.multiplier(config: any, data: any, now: number): number
-	local at = data.transformedAt
-	local active = at ~= nil and now >= at and now < at + config.transformation.seconds
-	return if active then config.transformation.multiplier else 1
+	return Transform.multiplier(Raid.forms(config), state(data), now)
 end
 
 export type State = { boss: any, health: number, damage: { [any]: number }, paid: { [any]: boolean } }
