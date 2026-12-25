@@ -60,6 +60,12 @@ Emulator for an iPhone-size phone, an iPad-size tablet, 1080p desktop and a
 console (10-foot) view, plus a gamepad pass. Touch targets must be at least
 44 pt and every action must answer through a keyboard, gamepad and touch input.
 
+To preview the engagement kit's panels without a play session, install the
+[flipbook](https://github.com/flipbook-labs/flipbook) Studio plugin (MIT,
+dev tooling only — it never ships in a build). `rojo serve` the root project
+and pick a story under `FrameworkStories`: every kit module renders its
+empty, nearly-done, complete and reduced-motion states in one sheet.
+
 ## 4. Publish dev
 
 Give the spec a `publish` block (universe and place ids from Creator Hub), then:
