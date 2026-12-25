@@ -169,6 +169,30 @@ function Rules.canTrade(
 	return not eggIsPaid or (allowed(a) and allowed(b))
 end
 
+-- The offer after tapping `uid`: toggles it in or out of `current`.
+function Rules.toggleOffer(current: { string }, uid: string): { string }
+	local offer = table.clone(current)
+	local index = table.find(offer, uid)
+	if index then
+		table.remove(offer, index)
+	else
+		table.insert(offer, uid)
+	end
+	return offer
+end
+
+-- Who Trade asks: the closest of `others` ({ player, position }) within `range` studs.
+function Rules.nearest(origin: Vector3, others: { any }, range: number): any
+	local best, bestDistance = nil, range
+	for _, other in others do
+		local distance = (other.position - origin).Magnitude
+		if distance <= bestDistance then
+			best, bestDistance = other.player, distance
+		end
+	end
+	return best
+end
+
 function Rules.petName(config: any, id: string): string
 	for _, pet in config.collection.collectibles do
 		if pet.id == id then

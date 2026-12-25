@@ -105,6 +105,7 @@ local SPECS = {
 	Feedback = require("./Feedback.spec"),
 	GameFeel = require("./GameFeel.spec"),
 	Transform = require("./Transform.spec"),
+	AvatarFx = require("./AvatarFx.spec"),
 	RngStyle = require("./RngStyle.spec"),
 	StyleGate = require("./StyleGate.spec"),
 	Device = require("./Device.spec"),
