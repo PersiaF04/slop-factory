@@ -23,7 +23,9 @@ function LiveEvents.validate(events: { Event }): { string }
 		if type(event.id) ~= "string" or seen[event.id] then
 			table.insert(errors, `{name}: id must be a unique string`)
 		end
-		seen[event.id] = true
+		if type(event.id) == "string" then
+			seen[event.id] = true
+		end
 		if
 			type(event.startsAt) ~= "number"
 			or type(event.endsAt) ~= "number"
