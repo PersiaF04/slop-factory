@@ -251,8 +251,8 @@ local visits = Visits.new({
 		return if data then Rules.visitSetting(Config, data) :: any else "nobody"
 	end,
 	isFriends = function(a, b)
-		local ok, friends = pcall(a.IsFriendsWith, a, b.UserId)
-		return ok and friends
+		local ok, isFriend = pcall(a.IsFriendsWith, a, b.UserId)
+		return ok and isFriend
 	end,
 	spawnOf = function(host)
 		return plotOf[host] and plotOf[host]:GetPivot().Position
