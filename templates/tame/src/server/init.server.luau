@@ -13,6 +13,7 @@ local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
+local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Tame.Rules)
@@ -26,6 +27,25 @@ local saves = Saves.new({
 	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults() }),
 })
 local analytics = Analytics.new()
+-- First minute: start taming, finish a tame, set it following, then explore. The guarantee
+-- is one free lure.
+local onboarding = Onboarding.new({
+	steps = {
+		{ id = "StartTame", hint = "Walk up to a wild creature and start taming" },
+		{ id = "Tame", hint = "Stop the meter in the zone to tame it" },
+		{ id = "Follow", hint = "Set your new friend to follow you" },
+	},
+	nextGoal = "Tame a creature in the next zone",
+}, {
+	analytics = analytics,
+	grant = function(player)
+		local data = saves.get(player)
+		if data then
+			data.lures += 1
+			player:SetAttribute("Lures", data.lures)
+		end
+	end,
+})
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
@@ -130,6 +150,7 @@ remote("StartTame", { Validate.string(12) }, function(player, data, id)
 		and distance(player, target.part) <= Rules.REACH
 	then
 		taming[player] = { id = id, startedAt = os.clock() }
+		onboarding.did(player, "StartTame")
 	end
 end)
 
@@ -148,6 +169,9 @@ remote("StopTame", {}, function(player, data)
 		target.part:Destroy()
 		spawnWild(target.index)
 		analytics.custom(player, "Tamed", 1)
+		analytics.onboarding(player, "FirstCollect")
+		onboarding.rewarded(player)
+		onboarding.did(player, "Tame")
 	end
 	player:SetAttribute("Lures", data.lures)
 	result:FireClient(player, outcome, target.creature.id)
@@ -156,6 +180,9 @@ end)
 
 remote("Follow", { Validate.string(12), Validate.boolean() }, function(player, data, uid, on)
 	if Rules.setFollowing(Config, data, uid, on) then
+		if on then
+			onboarding.did(player, "Follow")
+		end
 		sync(player, data)
 	end
 end)
@@ -179,6 +206,8 @@ task.spawn(function()
 		task.wait(1)
 		second += 1
 		for _, player in Players:GetPlayers() do
+			onboarding.tick(player)
+			onboarding.publish(player)
 			local data = saves.get(player)
 			if data then
 				Rules.bondTick(Config, data, 1)
@@ -194,6 +223,7 @@ local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if data and player.Parent then
 		analytics.joined(player)
+		onboarding.start(player, next(data.roster) ~= nil or data.lures > 0)
 		player:SetAttribute("Lures", data.lures)
 		sync(player, data)
 	end
@@ -205,6 +235,7 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
+	onboarding.left(player)
 	taming[player] = nil
 	saves.release(player)
 end)
