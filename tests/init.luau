@@ -60,6 +60,7 @@ local SPECS = {
 	Device = require("./Device.spec"),
 	Actions = require("./Actions.spec"),
 	DeviceRules = require("./DeviceRules.spec"),
+	DeviceCheck = require("./DeviceCheck.spec"),
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
 	DailyStreak = require("./DailyStreak.spec"),
 	LiveEvents = require("./LiveEvents.spec"),
