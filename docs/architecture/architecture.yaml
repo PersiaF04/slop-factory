@@ -18,6 +18,9 @@ external:
   - id: youtube
     name: YouTube
     description: Shorts uploads through the Data API (private until the owner approves)
+  - id: claude
+    name: Claude API
+    description: The laugh test's judge, scoring promo clips for funny and kid-safe
   - id: github
     name: GitHub Actions
     description: CI checks, place builds and publishing
@@ -85,5 +88,6 @@ relations:
   - [trailer, specs, reads]
   - [factory, trailer, plans the posting calendar]
   - [trailer, youtube, posts Shorts]
+  - [trailer, claude, laugh-tests clips]
   - [trailer, elevenlabs, generates voice-over and SFX]
   - [trailer, roblox, uploads thumbnails]
