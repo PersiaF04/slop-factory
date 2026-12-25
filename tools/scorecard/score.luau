@@ -9,18 +9,58 @@ type Check = (name: string, source: string) -> Result
 
 local Score = {}
 
+-- Does the template wire this framework or template module (a lowercase word: mention it)?
+local function has(source: string, what: string): boolean
+	if string.lower(what) == what then
+		return string.find(string.lower(source), what, 1, true) ~= nil
+	end
+	return string.find(source, `%.{what}%f[%W]`) ~= nil
+end
+
 local function unmeasured(tool: string): Check
 	return function()
 		return { ok = false, note = `not measured: needs {tool}` }
 	end
 end
 
+-- Passes when the template wires every one (mode "all") or at least one (mode "any") of list.
+local function wires(mode: string, list: { string }): Check
+	return function(_, source)
+		local found, gaps = {}, {}
+		for _, what in list do
+			table.insert(if has(source, what) then found else gaps, what)
+		end
+		if mode == "all" then
+			return {
+				ok = #gaps == 0,
+				note = if #gaps == 0 then "wired" else `lacks {table.concat(gaps, ", ")}`,
+			}
+		end
+		return {
+			ok = #found > 0,
+			note = if #found > 0
+				then table.concat(found, ", ")
+				else `none of {table.concat(list, ", ")}`,
+		}
+	end
+end
+
+local wiredMoney = wires("all", { "Monetization", "Catalogue" })
+
 Score.ITEMS = {
 	{ key = "timeToFun", title = "Time to fun", check = unmeasured("bot playtest (#295 part 2)") },
 	{ key = "goals", title = "Session goals", check = unmeasured("bot playtest (#295 part 2)") },
 	{ key = "curve", title = "Progression curve", check = unmeasured("economy sim (#295 part 1)") },
-	{ key = "hooks", title = "Return hooks", check = unmeasured("wiring check (#295 part 5b)") },
-	{ key = "social", title = "Social pull", check = unmeasured("wiring check (#295 part 5b)") },
+	{
+		key = "hooks",
+		title = "Return hooks",
+		check = wires("all", { "DailyStreak", "LiveEvents", "offline" }),
+	},
+	{
+		key = "social",
+		title = "Social pull",
+		check = wires("any", { "Trades", "Visits", "Leaderboards", "Raid", "Party" }),
+	},
 	{
 		key = "feel",
 		title = "Game feel",
@@ -29,7 +69,13 @@ Score.ITEMS = {
 	{
 		key = "money",
 		title = "Monetisation",
-		check = unmeasured("price ladder (#294) and wiring check (#295 part 5b)"),
+		check = function(name, source)
+			-- Never a pass until the researched price ladder (#294) can be checked too.
+			return {
+				ok = false,
+				note = `{wiredMoney(name, source).note}; price ladder not measured (#294)`,
+			}
+		end,
 	},
 	{
 		key = "benchmark",
