@@ -91,7 +91,8 @@ if command.name == "retro" then
 	else
 		fs.writeDir(Retro.DIR)
 		fs.writeFile(`{Retro.DIR}/{command.spec}.yaml`, text)
-		print(`wrote {Retro.DIR}/{command.spec}.yaml`)
+		fs.writeFile(`{Retro.DIR}/README.md`, Retro.board((Retro.loadAll())))
+		print(`wrote {Retro.DIR}/{command.spec}.yaml and the scoreboard`)
 	end
 	process.exit(0)
 end
