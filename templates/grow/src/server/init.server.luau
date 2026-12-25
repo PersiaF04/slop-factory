@@ -1,4 +1,4 @@
--- Grow server: saves, the seed shop, planting, harvest, expansion and passes.
+-- Grow server: plots, the seed shop, planting, harvest, the sell stand, expansion and passes.
 -- Server authority: clients send intents (a bed number, a seed id) checked by Validate; the
 -- server owns stock, timers, rolls and coins. Restock Now is granted once per receipt.
 local Players = game:GetService("Players")
@@ -97,20 +97,70 @@ remote("Plant", { bedCheck, Validate.oneOf(seedIds) }, function(player, data, be
 	local bonus, growth = perks(player)
 	Rules.plant(Config, data, bed, id, os.time(), growth, bonus)
 end)
-remote("Harvest", { bedCheck }, function(player, data, bed)
+remote("Harvest", { bedCheck }, function(_, data, bed)
 	local weather = Rules.weather(Config, os.time())
-	local crop = Rules.harvest(Config, data, bed, os.time(), roll, weather and weather.boost)
-	if crop and crop.mutation then
-		analytics.custom(player, "Mutation", 1)
-	end
+	Rules.harvest(Config, data, bed, os.time(), roll, weather and weather.boost)
 end)
 remote("Expand", {}, function(player, data)
 	Rules.expand(Config, economy, player, data)
 end)
 
+-- One plot per player in a row; standing on the plot's sell stand sells every crop.
+local plots = table.create(Config.plots, false)
+local plotOf: { [Player]: Part } = {}
+
+local function buildPlot(player: Player, index: number)
+	local floor = Instance.new("Part")
+	floor.Name, floor.Anchored, floor.Size = `Plot{index}`, true, Vector3.new(80, 1, 80)
+	floor.Position = Vector3.new((index - 1) * 100, 0, 0)
+	floor:SetAttribute("Owner", player.UserId)
+	local stand = Instance.new("Part")
+	stand.Name, stand.Anchored, stand.Size = "SellStand", true, Vector3.new(8, 1, 8)
+	stand.Position = floor.Position + Vector3.new(0, 1, -36)
+	stand.Parent = floor
+	stand.Touched:Connect(function(hit)
+		local data = saves.get(player)
+		if
+			data
+			and hit.Parent == player.Character
+			and Rules.sell(Config, economy, player, data) > 0
+		then
+			push(player, data)
+		end
+	end)
+	floor.Parent = workspace
+	plotOf[player] = floor
+	local function spawnOnPlot(character: Model)
+		character:PivotTo(floor.CFrame + Vector3.new(0, 5, 0))
+	end
+	player.CharacterAdded:Connect(spawnOnPlot)
+	if player.Character then
+		spawnOnPlot(player.Character)
+	end
+end
+
+-- Every few seconds: restock due shops and refresh each garden (growth and weather).
+task.spawn(function()
+	while true do
+		task.wait(3)
+		for player in plotOf do
+			local data = saves.get(player)
+			if data then
+				Rules.restock(Config, data, os.time())
+				push(player, data)
+			end
+		end
+	end
+end)
+
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if not data or not player.Parent then
+		return
+	end
+	local index = Rules.claim(plots, player)
+	if not index then
+		player:Kick("No free plot on this server, please rejoin.")
 		return
 	end
 	analytics.joined(player)
@@ -121,6 +171,7 @@ local function onPlayerAdded(player: Player)
 		value.Name, value.Value, value.Parent = currency, economy:balance(data, currency), stats
 	end
 	stats.Parent = player
+	buildPlot(player, index)
 	push(player, data)
 end
 
@@ -130,5 +181,10 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
+	Rules.release(plots, player)
+	if plotOf[player] then
+		plotOf[player]:Destroy()
+		plotOf[player] = nil
+	end
 	saves.release(player)
 end)

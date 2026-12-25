@@ -219,6 +219,27 @@ function Rules.view(config: any, data: any, bonus: number, now: number): { [stri
 	}
 end
 
+-- Gives `owner` the first free plot (plots[i] is its owner or false); one plot per owner.
+function Rules.claim(plots: { any }, owner: any): number?
+	if table.find(plots, owner) then
+		return nil
+	end
+	local index = table.find(plots, false)
+	if index then
+		plots[index] = owner
+	end
+	return index
+end
+
+-- Frees the owner's plot when they leave; returns its index.
+function Rules.release(plots: { any }, owner: any): number?
+	local index = table.find(plots, owner)
+	if index then
+		plots[index] = false
+	end
+	return index
+end
+
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
 	for _, currency in config.currencies do

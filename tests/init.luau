@@ -40,6 +40,7 @@ local SPECS = {
 	DefenseMeta = require("./DefenseMeta.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
+	Publish = require("./Publish.spec"),
 }
 
 local passed, failed = 0, 0
