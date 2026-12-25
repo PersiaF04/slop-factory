@@ -47,7 +47,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `tame` | tame wild creatures with a meter, build a roster and bond |
 | `rng` | roll for rarities with published odds, luck and pity |
 | `defense` | tower defense: place a loadout, survive waves |
-| `rpg` | classes, levels, abilities and gear drops (no factory schema yet) |
+| `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons |
 | `fighter` | train stats, climb ranks, unlock original techniques, transform, raid bosses |
 
 ## Spec fields
@@ -63,6 +63,7 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 - `tame`: `zones`, `roster`, `taming`, `bond`, `collection`
 - `rng`: `roll`, `luck`, `pity`, `collection`
 - `fighter`: `currencies`, `coins`, `stats`, `train`, `ranks`, `techniques`, `transformation`, `attack`, `raids`
+- `rpg`: `xp`, `statPointsPerLevel`, `classes`, `scaling`, `abilities`, `enemyReach`, `enemies`, `zones`, `gear`, `board`, `pickups`, `npcs`, `quests`, `party`, `dungeons`
 - `defense`: `currencies`, `map`, `enemies`, `waves`, `levels`, `difficulties`, `loadout`, `summon`, `collection`, `match`, `rewards`
 
 ## Develop
