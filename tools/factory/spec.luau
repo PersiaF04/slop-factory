@@ -81,6 +81,38 @@ local CHECKS = {
 			seen[button.id] = true
 		end
 	end,
+	grow = function(spec: any, errors: { string })
+		if not table.find(spec.currencies, spec.coins) then
+			table.insert(errors, `coins: unknown currency {spec.coins}`)
+		end
+		local seen = {}
+		for index, seed in spec.seeds do
+			if seen[seed.id] then
+				table.insert(errors, `seeds[{index}].id: duplicate {seed.id}`)
+			end
+			seen[seed.id] = true
+		end
+		if spec.weather.lasts >= spec.weather.every then
+			table.insert(errors, "weather.lasts: must be shorter than weather.every")
+		end
+		-- Every mutation must stay reachable at the strongest weather boost.
+		local boost, total = 1, 0
+		for _, event in spec.weather.events do
+			boost = math.max(boost, event.boost)
+		end
+		for _, mutation in spec.mutations do
+			total += mutation.chance * boost
+		end
+		if total > 1 then
+			table.insert(errors, "mutations: chances times the top weather boost add up past 100%")
+		end
+		for index, product in spec.monetization.products do
+			local action = product.grant and product.grant.action
+			if action ~= nil and action ~= "restock" then
+				table.insert(errors, `monetization.products[{index}]: unknown action {action}`)
+			end
+		end
+	end,
 	tame = function(spec: any, errors: { string })
 		local ok, err = pcall(Collectibles.new, spec.collection)
 		if not ok then

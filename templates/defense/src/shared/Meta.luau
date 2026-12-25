@@ -1,0 +1,125 @@
+--!strict
+-- Between-match progression: owned units and their levels (data.units[id] = level), summons,
+-- level-ups and the loadout. Server-only writes; the client reads it for display.
+
+local Meta = {}
+
+function Meta.defaults(config: any): { [string]: any }
+	local currencies = {}
+	for _, currency in config.currencies do
+		currencies[currency] = 0
+	end
+	local starter = config.loadout.starter
+	return { currencies = currencies, units = { [starter] = 1 }, loadout = { starter } }
+end
+
+-- Summon roll sources, for the paid random items gate (#93). Summons are paid when a
+-- product grants the summon currency.
+function Meta.rollSources(config: any): { any }
+	local paid = false
+	for _, product in config.monetization.products do
+		paid = paid or product.grant.currency == config.summon.currency
+	end
+	return { { name = "Summon", rarities = config.collection.rarities, paid = paid } }
+end
+
+-- Gives a unit: a new one starts at level 1, a duplicate adds a level up to the max.
+function Meta.give(config: any, data: any, unitId: string)
+	data.units[unitId] = math.min((data.units[unitId] or 0) + 1, config.levels.max)
+end
+
+-- One summon: spends `cost` (the summon's, or a direct-buy price) and gives `unitId`, which
+-- the server picked (an Odds roll, or the restricted player's choice; see RandomPolicy).
+function Meta.summon(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	unitId: string,
+	cost: number?
+): (boolean, string?)
+	local delta = {
+		currency = config.summon.currency,
+		amount = -(cost or config.summon.cost),
+		reason = "Shop",
+	}
+	local ok, reason = economy:apply(owner, data, delta)
+	if ok then
+		Meta.give(config, data, unitId)
+	end
+	return ok, reason
+end
+
+-- Coins to raise a unit from `level` to the next.
+function Meta.levelCost(config: any, level: number): number
+	return math.floor(config.levels.cost * config.levels.growth ^ (level - 1))
+end
+
+function Meta.levelUp(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	unitId: string
+): (boolean, string?)
+	local level = data.units[unitId]
+	if not level or level >= config.levels.max then
+		return false, "can't level up"
+	end
+	local delta = {
+		currency = config.levels.currency,
+		amount = -Meta.levelCost(config, level),
+		reason = "Shop",
+	}
+	local ok, reason = economy:apply(owner, data, delta)
+	if ok then
+		data.units[unitId] = level + 1
+	end
+	return ok, reason
+end
+
+-- A unit's damage bonus from its level, for Sim.step.
+function Meta.damageBonus(config: any, data: any, unitId: string): number
+	return ((data.units[unitId] or 1) - 1) * config.levels.bonus
+end
+
+-- Loadout slots and match speed from owned passes (`owns(passId)`).
+function Meta.loadoutSlots(config: any, owns: (passId: number) -> boolean): number
+	local slots = config.loadout.slots
+	for _, pass in config.monetization.passes do
+		slots += if pass.perk.loadoutSlots and owns(pass.id) then pass.perk.loadoutSlots else 0
+	end
+	return slots
+end
+function Meta.matchSpeed(config: any, owns: (passId: number) -> boolean): number
+	local speed = 1
+	for _, pass in config.monetization.passes do
+		speed = if pass.perk.matchSpeed and owns(pass.id)
+			then math.max(speed, pass.perk.matchSpeed)
+			else speed
+	end
+	return speed
+end
+
+-- Sets the loadout: 1 to `slots` different units the player owns.
+function Meta.setLoadout(data: any, ids: { string }, slots: number): boolean
+	if #ids < 1 or #ids > slots then
+		return false
+	end
+	for i, id in ids do
+		if type(id) ~= "string" or not data.units[id] or table.find(ids, id) ~= i then
+			return false
+		end
+	end
+	data.loadout = table.clone(ids)
+	return true
+end
+
+-- Coins for a finished match: each cleared wave, plus a bonus for winning.
+function Meta.reward(config: any, match: any): number
+	local cleared = if match.result == "won" then match.wave else math.max(match.wave - 1, 0)
+	return cleared * config.rewards.perWave
+		+ (if match.result == "won" then config.rewards.win else 0)
+end
+
+return Meta
