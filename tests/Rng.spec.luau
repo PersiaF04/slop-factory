@@ -2,6 +2,7 @@ local Analytics = require("../packages/framework/src/Analytics")
 local Catalogue = require("../packages/framework/src/Catalogue")
 local fs = require("@lune/fs")
 local Collectibles = require("../packages/framework/src/Collectibles")
+local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Odds = require("../packages/framework/src/Odds")
 local Config = require("../templates/rng/src/shared/Config")
 local Rules = require("../templates/rng/src/shared/Rules")
@@ -93,8 +94,53 @@ return function(t)
 		end
 		t.expect(Rules.autoRolls(Config, true, auto) and not Rules.autoRolls(Config, false, auto))
 		t.expect(not Rules.autoRolls(Config, true, never), "switched on without the pass")
+	end)
+
+	t.test("a Robux potion makes the roll a paid random item (#320)", function()
 		local sources = Rules.rollSources(Config)
-		t.expect(#sources == 1 and not sources[1].paid and sources[1].name == "Wisp RNG")
+		t.expect(#sources == 1 and sources[1].paid and sources[1].name == "Wisp RNG", "static gate")
+		t.expect(Rules.potionProduct(Config).id == 41)
+		local data = { potions = { 300 } }
+		t.expect(Rules.rollSources(Config, data, 100)[1].paid, "potion active")
+		t.expect(not Rules.rollSources(Config, data, 300)[1].paid, "potion expired")
+		local free = table.clone(Config)
+		free.monetization = { products = {}, passes = Config.monetization.passes }
+		t.expect(not Rules.rollSources(free)[1].paid and not Rules.potionProduct(free))
+	end)
+
+	t.test("the odds board shows 1 in N and exact percentages at boosted luck", function()
+		local weights = Odds.weights(Config.collection.rarities, 2)
+		local board = Rules.board(Odds.rows(weights), Rules.oneIn(weights))
+		local total = 0
+		for _, row in Odds.rows(weights) do
+			total += row.hundredths
+		end
+		t.expect(total == 10000 and #board == #Config.collection.rarities)
+		t.expect(string.match(board[1], "^Common 1 in %d+ %(%d+%.%d%d%%%)$"), board[1])
+	end)
+
+	t.test("restricted players can't be prompted for or granted a potion", function()
+		local server = fs.readFile("templates/rng/src/server/init.server.luau")
+		local client = fs.readFile("templates/rng/src/client/init.client.luau")
+		t.expect(string.find(server, 'GetAttribute("PotionRestricted") == false', 1, true), "grant")
+		local refuse = Rules.actions(Config, function()
+			return 10
+		end, function()
+			return false
+		end)
+		local data = Rules.defaults()
+		t.expect(refuse.potion({}, data) == false and #data.potions == 0, "refused grant")
+		t.expect(string.find(server, "if potion and not restricted then", 1, true), "prompt")
+		t.expect(string.find(client, "remotes.BuyPotion:FireServer()", 1, true), "client asks")
+		t.expect(
+			string.find(
+				client,
+				'b.Visible = player:GetAttribute("PotionRestricted") == false',
+				1,
+				true
+			),
+			"button hidden unless allowed"
+		)
 	end)
 
 	t.test("the server only logs documented analytics events", function()
@@ -160,5 +206,22 @@ return function(t)
 		short, long = Rules.goals(Config, index, 0)
 		t.expect(long == "Roll every wisp x4: 0/6", long)
 		t.expect(Rules.goalLines(Config, {}, 0) == "Roll your first wisp\nIndex 0/6: find them all")
+	end)
+
+	t.test("the first visit of each streak day grants free potions, once", function()
+		local data, day = Rules.defaults(), 86400
+		t.expect(Rules.claimDaily(Config, data, 10 * day, DailyStreak) == 1, "day 1")
+		t.expect(Rules.claimDaily(Config, data, 10 * day + 3600, DailyStreak) == 0, "same day")
+		for k = 2, 7 do
+			Rules.claimDaily(Config, data, (9 + k) * day, DailyStreak)
+		end
+		t.expect(Rules.luck(Config, data, 16 * day + 60, never) == 6, "capped at luck.max")
+		t.expect(data.daily.streak == 7 and #data.potions == 5, "day 7 is the big one")
+		t.expect(
+			Rules.claimDaily(Config, data, 19 * day, DailyStreak) == 1,
+			"a missed day restarts"
+		)
+		t.expect(Rules.streak(7, 5) == "Day 7 streak: 5 free Luck Potions!")
+		t.expect(Rules.streak(1, 1) == "Day 1 streak: 1 free Luck Potion!")
 	end)
 end
