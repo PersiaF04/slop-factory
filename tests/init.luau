@@ -117,6 +117,7 @@ local SPECS = {
 	StreakPanel = require("./StreakPanel.spec"),
 	Cleanup = require("./Cleanup.spec"),
 	DevOverlay = require("./DevOverlay.spec"),
+	DailySpin = require("./DailySpin.spec"),
 	Stories = require("./Stories.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
