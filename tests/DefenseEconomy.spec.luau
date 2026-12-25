@@ -30,8 +30,13 @@ return function(t)
 		end
 		t.expect(summon and summon.cost == 0, "a summon once wins paid for it")
 		state.data.units.pebble_flinger = Config.levels.max
+		local ascend = nil
 		for _, goal in Model.goals(state) do
 			t.expect(goal.name ~= "level pebble_flinger to 11", "maxed units stop levelling")
+			ascend = if goal.name == "rebirth: ascend pebble_flinger" then goal else ascend
 		end
+		local before = Model.income(state)
+		ascend.buy(state, 0)
+		t.expect(state.data.units.pebble_flinger == 1 and Model.income(state) == before * 1.25)
 	end)
 end

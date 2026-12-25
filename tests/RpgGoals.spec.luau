@@ -15,10 +15,10 @@ return function(t)
 		local goals = Rules.goals(Config, hero())
 		t.expect(goals.next.kind == "take" and goals.next.name == "Ash Cull")
 		t.expect(goals.long.kind == "dungeon" and goals.long.need == 3)
-		t.expect(
-			Hud.goals(Config, goals)
-				== "▶ Take Ash Cull at the Quest Board   ★ Hollow Keep opens at Lv 3 (Lv 1)"
-		)
+		local rail = Hud.rail(Config, goals)
+		t.expect(#rail == 3 and rail[1].text == "Take Ash Cull at the Quest Board")
+		t.expect(rail[2].text == "Hollow Keep opens at Lv 3 (Lv 1)" and rail[3].id == "maxLevel:30")
+		t.expect(rail[2].progress == 1 / 3 and #Hud.rail(Config, {}) == 0)
 	end)
 
 	t.test("the active quest or level-up nearest done, and a finished quest first", function()
