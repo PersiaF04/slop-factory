@@ -71,6 +71,7 @@ return {
 			maxInviterRewards = 20,
 		},
 		stealShield = 120, -- a robbed base is shielded for 2 minutes
+		visits = "everyone", -- open to visitors until the host picks friends or nobody
 	},
 	monetization = {
 		products = { { id = 1, name = "Cash Crate", grant = { currency = "Cash", amount = 5000 } } },
