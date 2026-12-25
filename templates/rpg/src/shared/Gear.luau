@@ -15,10 +15,31 @@ function Gear.slots(config: any): number
 	return count
 end
 
+-- Kills in a row without a drop before the next kill is sure to drop (gear.pity overrides).
+Gear.PITY = 8
+
 -- The gear a kill drops, or nil: enemy.drop is the chance, then `draw()` rolls the
 -- published tier odds (Odds.roll on the gear Collection). `random` is server RNG in [0, 1).
-function Gear.drop(enemy: any, random: () -> number, draw: () -> any): any
-	return if random() < enemy.drop then draw() else nil
+-- With a save, data.pity counts dry kills and the pity-th one always drops (bad luck still
+-- builds toward something); a drop resets it.
+function Gear.drop(
+	enemy: any,
+	random: () -> number,
+	draw: () -> any,
+	data: any?,
+	every: number?
+): any
+	local lucky = data ~= nil and data.pity + 1 >= (every or Gear.PITY)
+	if random() < enemy.drop or lucky then
+		if data then
+			data.pity = 0
+		end
+		return draw()
+	end
+	if data then
+		data.pity += 1
+	end
+	return nil
 end
 
 -- Equips an owned item, taking off whatever is in the same slot.

@@ -136,6 +136,33 @@ abilityButton = button({
 	end
 end)
 
+-- Drop pity meter (#295 variable rewards) over the ability: dry kills fill it toward a sure drop.
+local pityBack = label({
+	Text = "",
+	Size = UDim2.fromScale(0.16, 0.04),
+	Position = UDim2.fromScale(0.8, 0.65),
+	BackgroundTransparency = 0.5,
+})
+local pityFill = Instance.new("Frame")
+pityFill.BorderSizePixel, pityFill.BackgroundColor3 = 0, Color3.fromHex(Config.theme.accent)
+pityFill.Size, pityFill.Parent = UDim2.fromScale(0, 1), pityBack
+local pityText = label({
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	ZIndex = 2,
+	Parent = pityBack,
+})
+local function renderPity()
+	local every = Config.gear.pity or 8
+	local pity = math.min(player:GetAttribute("Pity") or 0, every)
+	pityText.Text = string.format(Hud.TEXT.pity, pity, every)
+	pityFill.Size = UDim2.fromScale(pity / every, 1)
+	pityBack.Visible = (player:GetAttribute("Class") or "") ~= ""
+end
+player:GetAttributeChangedSignal("Pity"):Connect(renderPity)
+player:GetAttributeChangedSignal("Class"):Connect(renderPity)
+renderPity()
+
 local function bindAbility(class: string)
 	local ability = Hud.ability(Config, class)
 	if not ability then
