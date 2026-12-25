@@ -148,6 +148,7 @@ local SPECS = {
 	StyleGate = require("./StyleGate.spec"),
 	Device = require("./Device.spec"),
 	Fit = require("./Fit.spec"),
+	Placement = require("./Placement.spec"),
 	Actions = require("./Actions.spec"),
 	Onboarding = require("./Onboarding.spec"),
 	DeviceRules = require("./DeviceRules.spec"),
