@@ -65,6 +65,7 @@ local SPECS = {
 	Distinct = require("./Distinct.spec"),
 	IpGuard = require("./IpGuard.spec"),
 	Fighter = require("./Fighter.spec"),
+	FighterRaid = require("./FighterRaid.spec"),
 	Device = require("./Device.spec"),
 	Actions = require("./Actions.spec"),
 	Onboarding = require("./Onboarding.spec"),
