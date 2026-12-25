@@ -50,7 +50,9 @@
 <rect x="1440" y="40" width="200" height="80" rx="14" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/><rect x="1439.4" y="40.6" width="200" height="80" rx="14" fill="none" stroke="#1e1e1e" stroke-width="1" opacity="0.6"/>
 <text x="1540" y="75" font-size="20" text-anchor="middle"><tspan x="1540" dy="0">Kill/keep job</tspan><tspan x="1540" dy="24">(Lune, nightly)</tspan></text>
 <path d="M1470.0 120.0Q1400.0 230.0 1330.0 340.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
-<text x="1545.0" y="155.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">queries metrics</text>
+<text x="1385.0" y="155.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">queries metrics</text>
+<path d="M1610.0 180.0Q1610.0 150.0 1610.0 120.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
+<text x="1530.0" y="155.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">shows verdicts</text>
 <rect x="40" y="340" width="200" height="80" rx="14" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/><rect x="39.4" y="340.6" width="200" height="80" rx="14" fill="none" stroke="#1e1e1e" stroke-width="1" opacity="0.6"/>
 <text x="140" y="375" font-size="20" text-anchor="middle"><tspan x="140" dy="0">Live-ops tool</tspan><tspan x="140" dy="24">(Lune)</tspan></text>
 <path d="M140.0 420.0Q700.0 540.0 1260.0 420.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>

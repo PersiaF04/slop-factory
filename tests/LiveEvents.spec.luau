@@ -40,6 +40,10 @@ return function(t)
 		})
 		t.expect(#errors == 3, table.concat(errors, "; "))
 		t.expect(string.find(errors[1], "events[1] (a)", 1, true))
+		t.expect(
+			#LiveEvents.validate({ { startsAt = 1, endsAt = 2 } :: any }) == 1,
+			"a missing id is an error"
+		)
 	end)
 
 	t.test("weekend preset covers Saturday and Sunday UTC", function()

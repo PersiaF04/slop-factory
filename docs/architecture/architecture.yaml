@@ -63,6 +63,7 @@ relations:
   - [player, roblox, plays]
   - [dashboard, roblox, reads analytics exports]
   - [killkeep, roblox, queries D1/D7 and ARPDAU]
+  - [dashboard, killkeep, shows nightly verdicts]
   - [liveops, roblox, writes live config (prices, odds, events)]
   - [factory, elevenlabs, generates SFX]
   - [factory, roblox, uploads assets]
