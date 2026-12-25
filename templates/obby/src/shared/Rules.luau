@@ -6,6 +6,10 @@ export type Part = { size: { number }, offset: { number } }
 
 local Rules = {}
 
+function Rules.defaults(): { [string]: any }
+	return { stage = 1, best = 1 }
+end
+
 -- Built-in stage modules: platforms relative to the stage origin (studs), ending near z = 40.
 Rules.MODULES = {
 	steps = {

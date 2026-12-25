@@ -10,6 +10,7 @@ local SPECS = {
 	Remote = require("./Remote.spec"),
 	Analytics = require("./Analytics.spec"),
 	SaveSchema = require("./SaveSchema.spec"),
+	SaveFixtures = require("./SaveFixtures.spec"),
 	Saves = require("./Saves.spec"),
 	Vendor = require("./Vendor.spec"),
 	Economy = require("./Economy.spec"),
