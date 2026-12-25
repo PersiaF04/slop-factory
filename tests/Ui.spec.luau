@@ -4,7 +4,8 @@ local Theme = require("../packages/framework/src/Theme")
 local Ui = require("../packages/framework/src/Ui")
 
 return function(t)
-	local env = { rbx = roblox, theme = Theme.fromSpec({ primary = "#4dabf7", accent = "#ffd43b" }) }
+	local env =
+		{ rbx = roblox, theme = Theme.fromSpec({ primary = "#4dabf7", accent = "#ffd43b" }) }
 
 	t.test("buttons are chunky: corner, gradient, stroke, shadow and a press scale", function()
 		local wrap, b = Ui.button(env, { text = "Train" })

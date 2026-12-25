@@ -121,10 +121,12 @@ showGoals({})
 local meter = make("Frame", gui, { Visible = false }, Slots.meter)
 local fill = make("Frame", meter, { BackgroundColor3 = accent, Size = UDim2.fromScale(0, 1) })
 local startedAt = 0
-local stop = (button(gui, Rules.TEXT.stop, function()
-	meter.Visible = false
-	remotes.StopTame:FireServer()
-end, Slots.row, table.find(Rules.MENU, "stop")))
+local stop = (
+	button(gui, Rules.TEXT.stop, function()
+		meter.Visible = false
+		remotes.StopTame:FireServer()
+	end, Slots.row, table.find(Rules.MENU, "stop"))
+)
 stop.Visible = false
 meter:GetPropertyChangedSignal("Visible"):Connect(function()
 	stop.Visible = meter.Visible -- Stop shows only while the meter runs
@@ -336,9 +338,11 @@ local confirmWrap, confirm = button(choices, "", function()
 	remotes.TradeConfirm:FireServer()
 end)
 confirmWrap.Size = UDim2.fromScale(0.5, 1)
-local cancelWrap = (button(choices, Trade.TEXT.cancel, function()
-	remotes.TradeCancel:FireServer()
-end))
+local cancelWrap = (
+	button(choices, Trade.TEXT.cancel, function()
+		remotes.TradeCancel:FireServer()
+	end)
+)
 cancelWrap.Size = UDim2.fromScale(0.5, 1)
 remotes.TradeAsked.OnClientEvent:Connect(function(name: string)
 	status.Text = Trade.label("asked", name, name)
