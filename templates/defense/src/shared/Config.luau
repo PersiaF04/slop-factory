@@ -5,7 +5,7 @@
 return {
 	name = "Mossgate Defence",
 	uniqueMechanic = "Hold the mossgate by placing summoned defenders on a shared path and upgrading them between waves",
-	saveVersion = 2, -- v2: summon pity meter
+	saveVersion = 3, -- v2: summon pity meter; v3: last seen, for the overnight cache
 	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
 	audience = "all-ages",
 	currencies = { "Coins", "Gems" },
@@ -81,8 +81,13 @@ return {
 	-- A win also pays summonWin Gems (scaled by difficulty): two Normal wins buy a summon.
 	rewards = { currency = "Coins", perWave = 10, win = 100, summonWin = 25 },
 	-- Reasons to come back: a daily login streak (Coins for streak day k, then the list repeats)
-	-- and a weekend event (+1 = double match Coins, Saturday and Sunday UTC).
-	returns = { daily = { 50, 75, 100, 150, 200, 250, 500 }, weekend = 1 },
+	-- a weekend event (+1 = double match Coins, Saturday and Sunday UTC) and an overnight
+	-- supply cache (Coins per hour away, capped).
+	returns = {
+		daily = { 50, 75, 100, 150, 200, 250, 500 },
+		weekend = 1,
+		offline = { perHour = 20, capHours = 12 },
+	},
 	monetization = {
 		products = { { id = 1, name = "Summon Pack", grant = { currency = "Gems", amount = 500 } } },
 		passes = {
