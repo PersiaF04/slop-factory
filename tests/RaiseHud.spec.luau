@@ -12,7 +12,9 @@ return function(t)
 	t.test("HUD slots fit phone, tablet and console", function()
 		local findings = Fit.audit(Slots)
 		t.expect(#findings == 0, table.concat(findings, "; "))
-		t.expect(#Rules.MENU_ORDER <= Slots.menu.count, "one menu slot per panel")
+		for _, name in Rules.MENU_ORDER do
+			t.expect(type(Rules.MENU[name]) == "string", `no menu label for {name}`)
+		end
 		for _, name in { "phone", "tablet" } do
 			local screen = Fit.SCREENS[name]
 			local area = Layout.safeArea(screen.viewport, screen.topLeft, screen.bottomRight)
@@ -31,6 +33,9 @@ return function(t)
 		end
 		t.expect(string.find(client, "Panels.exclusive(roots", 1, true), "Panels.exclusive")
 		t.expect(not string.find(client, "Visible = true", 1, true), "nothing opens itself")
+		t.expect(string.find(client, "Topbar.mount(", 1, true), "panels open from the top bar")
+		local dot = 'Cues.dot(`daily:{today}`, "menu:daily")'
+		t.expect(string.find(client, dot, 1, true), "a waiting daily reward is a dot")
 	end)
 
 	for _, slug in fs.readDir("games") do
