@@ -51,6 +51,14 @@ return {
 		},
 	},
 	levels = { bonus = 0.08, cost = 120, currency = "Coins", growth = 1.6, max = 12 },
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Coins",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
+	},
 	loadout = { slots = 4, starter = "wick_warden" },
 	map = {
 		path = {
@@ -94,10 +102,14 @@ return {
 		daily = { 50, 75, 100, 150, 200, 250, 500 },
 	},
 	rewards = { currency = "Coins", perWave = 12, summonWin = 20, win = 140 },
-	saveVersion = 1,
+	saveVersion = 2,
 	slug = "lantern-pass-defence",
 	style = "anime",
-	summon = { cost = 60, currency = "Embers" },
+	summon = {
+		cost = 60,
+		currency = "Embers",
+		pity = { after = 20, rarity = "Sunburst" },
+	},
 	template = "defense",
 	theme = { accent = "#ffa94d", primary = "#1c1c80" },
 	uniqueMechanic = "Guard a winding mountain pass at dusk with summoned lantern wardens whose beams cross to stun paper-kite raiders",

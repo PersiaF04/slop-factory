@@ -2,13 +2,24 @@
 -- Template scorecard (#295): pass or fail per bar item per template. An item with no
 -- measuring tool yet fails and names the tool it waits on: unmeasured is never a pass.
 local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 local Benchmarks = require("../../tests/Benchmarks")
+local GameFeel = require("../../tests/GameFeel")
+local Sim = require("../sim/sim")
 
 export type Result = { ok: boolean, note: string }
 export type Row = { name: string, results: { [string]: Result } }
-type Check = (name: string) -> Result
+type Check = (name: string, source: string) -> Result
 
 local Score = {}
+
+-- Does the template wire this framework or template module (a lowercase word: mention it)?
+local function has(source: string, what: string): boolean
+	if string.lower(what) == what then
+		return string.find(string.lower(source), what, 1, true) ~= nil
+	end
+	return string.find(source, `%.{what}%f[%W]`) ~= nil
+end
 
 local function unmeasured(tool: string): Check
 	return function()
@@ -16,21 +27,87 @@ local function unmeasured(tool: string): Check
 	end
 end
 
+-- Passes when the template wires every one (mode "all") or at least one (mode "any") of list.
+local function wires(mode: string, list: { string }): Check
+	return function(_, source)
+		local found, gaps = {}, {}
+		for _, what in list do
+			table.insert(if has(source, what) then found else gaps, what)
+		end
+		if mode == "all" then
+			return {
+				ok = #gaps == 0,
+				note = if #gaps == 0 then "wired" else `lacks {table.concat(gaps, ", ")}`,
+			}
+		end
+		return {
+			ok = #found > 0,
+			note = if #found > 0
+				then table.concat(found, ", ")
+				else `none of {table.concat(list, ", ")}`,
+		}
+	end
+end
+
+local wiredMoney = wires("all", { "Monetization", "Catalogue" })
+
 Score.ITEMS = {
 	{ key = "timeToFun", title = "Time to fun", check = unmeasured("bot playtest (#295 part 2)") },
 	{ key = "goals", title = "Session goals", check = unmeasured("bot playtest (#295 part 2)") },
-	{ key = "curve", title = "Progression curve", check = unmeasured("economy sim (#295 part 1)") },
-	{ key = "hooks", title = "Return hooks", check = unmeasured("wiring check (#295 part 5b)") },
-	{ key = "social", title = "Social pull", check = unmeasured("wiring check (#295 part 5b)") },
+	{
+		key = "curve",
+		title = "Progression curve",
+		check = function(name)
+			local golden = Score.golden(name)
+			if not Sim.MODELS[name] then
+				return { ok = false, note = `not measured: no tools/sim/models/{name}.luau` }
+			elseif not golden then
+				return { ok = false, note = "not measured: no golden game in games/" }
+			end
+			local _, breaks = Sim.spec(fs.readFile(`games/{golden}/spec.yaml`), 7)
+			local first = `{golden}: {#breaks} breaks, first {breaks[1]}`
+			return {
+				ok = #breaks == 0,
+				note = if #breaks == 0 then `{golden}: 7 days, no breaks` else first,
+			}
+		end,
+	},
+	{
+		key = "hooks",
+		title = "Return hooks",
+		check = wires("all", { "DailyStreak", "LiveEvents", "offline" }),
+	},
+	{
+		key = "social",
+		title = "Social pull",
+		check = wires("any", { "Trades", "Visits", "Leaderboards", "Raid", "Party" }),
+	},
 	{
 		key = "feel",
 		title = "Game feel",
-		check = unmeasured("game-feel kit and lint (#295 part 3)"),
+		check = function(name)
+			local gaps =
+				GameFeel.missing(GameFeel.client(name), GameFeel.CORE[name] or { "core actions" })
+			if #gaps > 0 then
+				return { ok = false, note = `no feedback for {table.concat(gaps, ", ")}` }
+			end
+			-- The bar also wants the comedy block's funny fails visible in play: the bot measures that.
+			return {
+				ok = false,
+				note = "core actions have feedback; funny fails not measured (#295 part 2)",
+			}
+		end,
 	},
 	{
 		key = "money",
 		title = "Monetisation",
-		check = unmeasured("price ladder (#294) and wiring check (#295 part 5b)"),
+		check = function(name, source)
+			-- Never a pass until the researched price ladder (#294) can be checked too.
+			return {
+				ok = false,
+				note = `{wiredMoney(name, source).note}; price ladder not measured (#294)`,
+			}
+		end,
 	},
 	{
 		key = "benchmark",
@@ -57,13 +134,41 @@ Score.ITEMS = {
 	},
 } :: { { key: string, title: string, check: Check } }
 
+-- The template's golden sample game: the first game folder whose spec names it.
+function Score.golden(name: string): string?
+	local games = fs.readDir("games")
+	table.sort(games)
+	for _, game in games do
+		local path = `games/{game}/spec.yaml`
+		if fs.isFile(path) and serde.decode("yaml", fs.readFile(path)).template == name then
+			return game
+		end
+	end
+	return nil
+end
+
+-- All Luau source under a template folder, files in sorted order.
+function Score.source(dir: string): string
+	local names, parts = fs.readDir(dir), {}
+	table.sort(names)
+	for _, name in names do
+		local path = `{dir}/{name}`
+		if fs.isDir(path) then
+			table.insert(parts, Score.source(path))
+		elseif string.match(name, "%.luau$") then
+			table.insert(parts, fs.readFile(path))
+		end
+	end
+	return table.concat(parts, "\n")
+end
+
 function Score.all(root: string): { Row }
 	local names, rows = fs.readDir(root), {}
 	table.sort(names)
 	for _, name in names do
-		local results = {}
+		local source, results = Score.source(`{root}/{name}`), {}
 		for _, item in Score.ITEMS do
-			results[item.key] = item.check(name)
+			results[item.key] = item.check(name, source)
 		end
 		table.insert(rows, { name = name, results = results })
 	end
