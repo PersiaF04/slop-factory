@@ -48,7 +48,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `rng` | roll for rarities with published odds, luck and pity; 1%-or-rarer rolls are announced server-wide |
 | `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection) with a pity meter, fair unit trading, a daily login streak, always a next and a longer goal on the HUD |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons; HUD always shows a next and a longer goal |
-| `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses, buy dojo gear with raid coins, come back for streak and offline coins; the HUD always shows the next and the longer goal |
+| `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses, buy dojo gear with raid coins, come back for streak and offline coins, climb a global power board; the HUD always shows the next and the longer goal |
 
 Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today (every template has one, and a `uniqueMechanic` of its own); `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template.
 
