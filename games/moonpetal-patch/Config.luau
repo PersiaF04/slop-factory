@@ -22,8 +22,9 @@ return {
 		events = {},
 		streak = {
 			currency = "Coins",
+			pause = true,
 			resetHour = 0,
-			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+			rewards = { 20, 40, 60, 100, 150, 250, 500 },
 		},
 	},
 	monetization = {

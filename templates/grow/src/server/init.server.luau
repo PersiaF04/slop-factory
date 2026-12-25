@@ -15,8 +15,8 @@ local Analytics = require(Framework.Analytics)
 local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
-local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
+local LiveOps = require(Framework.LiveOps)
 local Leaderboards = require(Framework.Leaderboards)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
@@ -107,13 +107,24 @@ end)
 local sync = Instance.new("RemoteEvent")
 sync.Name, sync.Parent = "GardenSync", remotes
 
--- The daily login streak pays coins; its claim takes no arguments and the day is server time.
-local daily = {
-	currency = Config.coins,
-	rewards = Config.daily.rewards,
-	resetHourUtc = (Config.daily :: any).resetHourUtc, -- optional in the spec
-	pause = true, -- a missed day pauses the path, never restarts it
-}
+-- Live ops: the daily coin streak pays on a ClaimStreak tap (StreakSync out; a missed day
+-- pauses it) and LiveConfig events boost sales through the `event` source.
+local multipliers: { [string]: { number } } = {}
+local live = LiveOps.start({
+	config = Config.liveops,
+	saves = saves,
+	economy = economy,
+	multipliers = multipliers,
+	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	analytics = analytics,
+}, remotes)
+local function eventBoost(): number
+	local boost, bonuses: { number } = 0, multipliers.event or {}
+	for _, bonus in bonuses do
+		boost += bonus
+	end
+	return boost
+end
 
 local drawGarden: (Player, any) -> () -- defined with the plots below
 
@@ -121,7 +132,8 @@ local function push(player: Player, data: any)
 	drawGarden(player, data)
 	local now = os.time()
 	local view = Rules.view(Config, data, (perks(player)), now)
-	view.daily = Rules.daily(Config, data, DailyStreak.next(daily, data, now))
+	local streak = live.view(player)
+	view.daily = Rules.daily(Config, data, if streak.ready then streak.day else 0)
 	sync:FireClient(player, view)
 end
 
@@ -193,9 +205,6 @@ remote("Harvest", { bedCheck }, function(player, data, bed)
 		feel:FireClient(player, "Fail", 0)
 	end
 end)
-remote("ClaimDaily", {}, function(player, data)
-	DailyStreak.claim(daily, economy, player, data, os.time())
-end)
 remote("Expand", {}, function(player, data)
 	if Rules.expand(Config, economy, player, data) then
 		moments.mark("milestone", tostring(data.extraSlots), player) -- the garden grew
@@ -262,7 +271,7 @@ local function buildPlot(player: Player, index: number)
 	stand.Touched:Connect(function(hit)
 		local data = saves.get(player)
 		local earned = if data and hit.Parent == player.Character
-			then Rules.sell(Config, economy, player, data)
+			then Rules.sell(Config, economy, player, data, eventBoost())
 			else 0
 		if data and earned > 0 then
 			feel:FireClient(player, "Sell", earned)
@@ -398,6 +407,7 @@ local function onPlayerAdded(player: Player)
 	social.join(player, data, returning)
 	buildPlot(player, index)
 	push(player, data)
+	live.push(player)
 end
 
 -- Garden-size leaderboard plus spec badges on marked moments (#324): the board serves the
