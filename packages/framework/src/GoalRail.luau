@@ -33,12 +33,7 @@ end
 
 -- The rail for the live goal queue (soonest first), `dt` seconds since the last step.
 -- With `reducedMotion` (Accessibility) bars jump straight to the real progress.
-function GoalRail.step(
-	state: State,
-	goals: { Goal },
-	dt: number,
-	reducedMotion: boolean?
-): { Slot }
+function GoalRail.step(state: State, goals: { Goal }, dt: number, reducedMotion: boolean?): { Slot }
 	local slots, seen = {}, {}
 	for i, goal in goals do
 		if i > GoalRail.MAX_SLOTS then
