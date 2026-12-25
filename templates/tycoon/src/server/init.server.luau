@@ -102,8 +102,10 @@ local function render(player: Player, data: any)
 	end
 end
 
+-- Collector cash and rebirths replicate to the HUD as player attributes.
 local function pending(player: Player, data: any)
 	player:SetAttribute("Pending", data.pending)
+	player:SetAttribute("Rebirths", data.rebirths)
 end
 
 local function buildPlot(player: Player, index: number, data: any)

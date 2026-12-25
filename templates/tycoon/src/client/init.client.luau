@@ -1,0 +1,92 @@
+-- Tycoon client: mobile-first HUD. Cash and collector readouts, a rebirth button with its cost,
+-- pass and product buttons that open Roblox purchase prompts, and price tags over build pads.
+-- Display only: the server owns every balance and purchase.
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Tycoon.Config)
+local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
+local Rules = require(ReplicatedStorage.Tycoon.Rules)
+local player = Players.LocalPlayer
+
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn = "TycoonUI", false
+
+local function label(props: { [string]: any }): any
+	local l = Instance.new(props.ClassName or "TextLabel")
+	l.TextScaled = true
+	for key, value in props do
+		if key ~= "ClassName" then
+			(l :: any)[key] = value
+		end
+	end
+	l.Parent = props.Parent or gui
+	Instance.new("UICorner").Parent = l
+	return l
+end
+
+local function button(text: string, x: number, y: number, onTap: () -> ()): any
+	local b = label({
+		ClassName = "TextButton",
+		Text = text,
+		Size = UDim2.fromScale(0.24, 0.08),
+		Position = UDim2.fromScale(x, y),
+	})
+	local size = Instance.new("UISizeConstraint")
+	size.MinSize, size.Parent = Vector2.new(56, 44), b -- touch target
+	b.Activated:Connect(onTap)
+	return b
+end
+
+local cash = label({ Size = UDim2.fromScale(0.4, 0.07), Position = UDim2.fromScale(0.3, 0.02) })
+local pending = label({ Size = UDim2.fromScale(0.3, 0.05), Position = UDim2.fromScale(0.35, 0.1) })
+
+local rebirth = button("Rebirth", 0.74, 0.88, function()
+	ReplicatedStorage:WaitForChild("Rebirth"):FireServer()
+end)
+
+for index, pass in Config.monetization.passes do
+	button(pass.name, 0.02, 0.88 - (index - 1) * 0.09, function()
+		MarketplaceService:PromptGamePassPurchase(player, pass.id)
+	end)
+end
+for index, product in Config.monetization.products do
+	button(product.name, 0.74, 0.79 - (index - 1) * 0.09, function()
+		MarketplaceService:PromptProductPurchase(player, product.id)
+	end)
+end
+
+local function refresh()
+	local stats = player:FindFirstChild("leaderstats")
+	local balance = stats and stats:FindFirstChild(Config.cash)
+	cash.Text = `{Config.cash}: {Rules.abbreviate(balance and balance.Value or 0)}`
+	pending.Text = `Collector: {Rules.abbreviate(player:GetAttribute("Pending") or 0)}`
+	local cost = Rebirth.cost(Config.rebirth, player:GetAttribute("Rebirths") or 0)
+	rebirth.Text = `Rebirth ({Rules.abbreviate(cost)})`
+end
+
+-- Price tag over every build pad the server shows (its "Label" attribute).
+local function tag(part: Instance)
+	local text = part:GetAttribute("Label")
+	if part:IsA("BasePart") and text then
+		local board = Instance.new("BillboardGui")
+		board.Size, board.StudsOffset, board.AlwaysOnTop =
+			UDim2.fromOffset(160, 40), Vector3.new(0, 3, 0), true
+		label({ Parent = board, Text = text, Size = UDim2.fromScale(1, 1) })
+		board.Parent = part
+	end
+end
+workspace.DescendantAdded:Connect(tag)
+for _, part in workspace:GetDescendants() do
+	tag(part)
+end
+
+player:GetAttributeChangedSignal("Pending"):Connect(refresh)
+player:GetAttributeChangedSignal("Rebirths"):Connect(refresh)
+task.spawn(function()
+	player:WaitForChild("leaderstats"):WaitForChild(Config.cash).Changed:Connect(refresh)
+	refresh()
+end)
+refresh()
+gui.Parent = player:WaitForChild("PlayerGui")
