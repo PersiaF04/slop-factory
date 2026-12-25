@@ -99,7 +99,7 @@ function Behaviours.start(options: Options)
 	-- A SecretChest pays once per save (`chestDelta` applied through `economy`, told by
 	-- `toast`); opening every chest on the map awards "explorer" when `badges` is wired.
 	function self.open(player: any, chest: any): boolean
-		local data, id = options.data and options.data(player), chest:GetAttribute("id")
+		local data: any, id = options.data and options.data(player), chest:GetAttribute("id")
 		if not data or id == nil or (data.chests or {})[id] then
 			return false
 		end
