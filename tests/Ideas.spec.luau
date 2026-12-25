@@ -62,16 +62,22 @@ return function(t)
 	end)
 
 	-- The fixture drafts come from the fixture trends, as `factory ideas` writes them.
+
+	-- The approve tests use whatever the fixtures draft today, so new games or name rules
+	-- (which change the drafts) never strand them on a stale slug.
+	local drafted = Ideas.run(TRENDS, REPORT, games())
+	local first, second = drafted[1].slug, drafted[2].slug
+
 	t.test("approve re-checks a draft against today's games and names the gate", function()
 		local folder = "build/test-approve"
 		Ideas.main(TRENDS_PATH, REPORT_PATH, folder)
-		local text = fs.readFile(`{folder}/filume-nono/spec.yaml`)
+		local text = fs.readFile(`{folder}/{first}/spec.yaml`)
 		fs.removeDir(folder)
 		local spec, errors = Approve.check(text, games())
-		t.expect(spec and spec.slug == "filume-nono", table.concat(errors, "\n"))
+		t.expect(spec and spec.slug == first, table.concat(errors, "\n"))
 		local now = games()
-		now["filume-nono"] = spec
-		t.expect(select(2, Approve.check(text, now))[1] == "slug: games/filume-nono already exists")
+		now[first] = spec
+		t.expect(select(2, Approve.check(text, now))[1] == `slug: games/{first} already exists`)
 		now = { twin = spec }
 		t.expect(string.find(select(2, Approve.check(text, now))[1], "% like twin; make it"))
 		local copied = string.gsub(text, "\nname: [^\n]+", "\nname: Super Saiyan Farm", 1)
@@ -86,17 +92,14 @@ return function(t)
 			local drafts, gamesDir = "build/test-approve-drafts", "build/test-approve-games"
 			Ideas.main(TRENDS_PATH, REPORT_PATH, drafts)
 			fs.writeDir(gamesDir)
-			local notes, ok = Approve.main("filume-nono", drafts, gamesDir)
-			local moved = fs.isFile(`{gamesDir}/filume-nono/Config.luau`)
-			local gone = not fs.isDir(`{drafts}/filume-nono`)
-			local header = string.find(fs.readFile(`{gamesDir}/filume-nono/spec.yaml`), "Draft by")
-			-- tapi-kasuro now clashes with nothing, but a copy of filume-nono under it would.
-			fs.writeFile(
-				`{drafts}/tapi-kasuro/spec.yaml`,
-				fs.readFile(`{gamesDir}/filume-nono/spec.yaml`)
-			)
-			local refused, again = Approve.main("tapi-kasuro", drafts, gamesDir)
-			local kept = fs.isFile(`{drafts}/tapi-kasuro/spec.yaml`)
+			local notes, ok = Approve.main(first, drafts, gamesDir)
+			local moved = fs.isFile(`{gamesDir}/{first}/Config.luau`)
+			local gone = not fs.isDir(`{drafts}/{first}`)
+			local header = string.find(fs.readFile(`{gamesDir}/{first}/spec.yaml`), "Draft by")
+			-- The second draft clashes with nothing, but a copy of the first under its name would.
+			fs.writeFile(`{drafts}/{second}/spec.yaml`, fs.readFile(`{gamesDir}/{first}/spec.yaml`))
+			local refused, again = Approve.main(second, drafts, gamesDir)
+			local kept = fs.isFile(`{drafts}/{second}/spec.yaml`)
 			fs.removeDir(drafts)
 			fs.removeDir(gamesDir)
 			t.expect(ok and moved and gone and not header, table.concat(notes, "\n"))
