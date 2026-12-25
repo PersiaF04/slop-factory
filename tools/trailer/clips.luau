@@ -4,7 +4,9 @@
 -- pull reveal, before/after, "rate my ...", and a challenge. Text comes from the spec only.
 -- Comic timing beats on a shot (the renderer plays them): "zoom-punch" on a payoff,
 -- "silence" (no whoosh) just before one, "freeze" (freeze-frame under the caption) and
--- "scratch" (record scratch on the cut).
+-- "scratch" (record scratch on the cut). Anime-styled games (#208) also get a power-up reveal
+-- with a "slow-mo" impact frame (white flash, footage at a third of the speed), a rival-arc mini
+-- story with the comedy brief's rival, and "rate my pull".
 local Plan = require("./plan")
 
 export type Clip = { id: string, format: string, plan: Plan.Trailer }
@@ -82,6 +84,23 @@ function Clips.build(spec: any): { Clip }
 			{ "hook", 2, "Wait for it...", "build-up", "silence" },
 			{ "moment", 4, reveal.text, "reveal", "zoom-punch" },
 		})
+	end
+	if spec.style == "anime" then
+		local payoff = reveal or find(moments, SHOWCASES) or moments[#moments]
+		add("power-up", {
+			{ "hook", 2, "Watch this power-up", "build-up", "silence" },
+			{ "moment", 3, payoff.text, "power-up", "slow-mo" },
+		})
+		local cast = spec.comedy and spec.comedy.cast or {}
+		local rival = cast[2] or cast[1]
+		add("rival-arc", {
+			{ "hook", 2, if rival then `{rival.who} wants a rematch` else "The rematch", "rival" },
+			{ "moment", 2, "Round 1", "round-1", "scratch" },
+			{ "moment", 3, payoff.text, "round-2", "zoom-punch" },
+		})
+		if reveal then
+			add("rate-my-pull", { { "hook", 5, "Rate my pull, 1 to 10", "reveal", "freeze" } })
+		end
 	end
 	add(
 		"before-after",
