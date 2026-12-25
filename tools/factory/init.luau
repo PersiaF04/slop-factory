@@ -2,11 +2,14 @@ local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
+local stdio = require("@lune/stdio")
 local Art = require("./art/import")
 local Assets = require("./assets")
 local Calendar = require("../trailer/calendar")
 local Manifest = require("./art/manifest")
 local Market = require("./market")
+local Query = require("../analytics/query")
+local Retro = require("./retro")
 local Cli = require("./cli")
 local Approve = require("./ideas/approve")
 local Generate = require("./generate")
@@ -39,6 +42,58 @@ if command.name == "init" then
 	local path, problem = Starter.write(command.template, command.spec, "games")
 	print(path and `wrote {path}: replace every TODO, then run 'validate'` or problem)
 	process.exit(if path then 0 else 1)
+end
+
+if command.name == "retro" then
+	-- Pulls D1/D7 and ARPDAU for yesterday when the key and a universe exist; asks for the rest.
+	local spec = serde.decode("yaml", fs.readFile(`games/{command.spec}/spec.yaml`))
+	local key, universe =
+		process.env.ROBLOX_OPEN_CLOUD_KEY, spec.publish and spec.publish.universeId
+	local pulled = nil
+	if key and key ~= "" and universe then
+		pulled = Query.fetch(
+			tostring(universe),
+			os.date("!%Y-%m-%d", os.time() - 86400) :: string,
+			key,
+			function(request)
+				local response = net.request({
+					url = request.url,
+					method = request.method,
+					headers = request.headers,
+					body = serde.encode("json", request.body),
+				})
+				local ok, body = pcall(serde.decode, "json", response.body)
+				return {
+					ok = response.ok,
+					status = response.statusCode,
+					body = if ok then body else nil,
+				}
+			end
+		)
+	else
+		print("no ROBLOX_OPEN_CLOUD_KEY or publish.universeId: enter the numbers by hand")
+	end
+	local piped: { string }? = nil -- answers piped in, one per line, when stdin is no terminal
+	local record, problems = Retro.draft(spec, Market.load(), pulled, function(field)
+		local ok, answer = pcall(stdio.prompt, "text", field)
+		if ok and not piped then
+			return answer
+		end
+		piped = piped or string.split(stdio.readToEnd(), "\n")
+		return table.remove(piped :: { string }, 1)
+	end)
+	local text = serde.encode("yaml", record)
+	if #problems > 0 then
+		print(`{text}\ninvalid:\n  {table.concat(problems, "\n  ")}`)
+		process.exit(1)
+	elseif command.dryRun then
+		print(text)
+	else
+		fs.writeDir(Retro.DIR)
+		fs.writeFile(`{Retro.DIR}/{command.spec}.yaml`, text)
+		print(`wrote {Retro.DIR}/{command.spec}.yaml`)
+	end
+	process.exit(0)
 end
 
 if command.name == "market" then
