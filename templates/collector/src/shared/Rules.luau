@@ -51,6 +51,12 @@ function Rules.income(
 	return math.floor(total * (1 + bonus))
 end
 
+-- Roll sources and their odds tables, for the paid-random-items gate (tests/OddsGate.spec).
+-- The belt rolls for free and shows each character before anyone pays, so it is not paid.
+function Rules.rollSources(config: any): { any }
+	return { { name = "Belt", rarities = config.collection.rarities, paid = false } }
+end
+
 -- Shared server belt: drops expired offers, then adds `id` unless the belt is full.
 function Rules.addOffer(config: any, belt: any, id: string, now: number)
 	for uid, offer in belt.offers do
