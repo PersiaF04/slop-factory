@@ -109,4 +109,20 @@ function Rules.freePlot(plotOf: { [any]: number }): number
 	return plot
 end
 
+-- What every client sees of one base: placed characters by uid, carried uids, lock state.
+function Rules.baseView(
+	data: any,
+	plot: number,
+	carried: { [string]: boolean },
+	locked: boolean
+): any
+	local placed = {}
+	for uid, item in data.inventory do
+		if item.equipped then
+			placed[uid] = item.id
+		end
+	end
+	return { plot = plot, placed = placed, carried = carried, locked = locked }
+end
+
 return Rules
