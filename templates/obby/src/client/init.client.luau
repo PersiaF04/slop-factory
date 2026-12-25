@@ -25,7 +25,8 @@ local total = #Config.stages
 local accent = Color3.fromHex(Config.theme.accent)
 
 local gui = Instance.new("ScreenGui")
-gui.Name, gui.ResetOnSpawn, gui.ScreenInsets = "ObbyUI", false, Enum.ScreenInsets.CoreUISafeInsets
+gui.Name, gui.ResetOnSpawn = "ObbyUI", false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
