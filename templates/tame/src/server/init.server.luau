@@ -185,10 +185,11 @@ local function spawnWild(zoneIndex: number)
 	wild[id] = { part = part, creature = creature, zone = zone.id, index = zoneIndex }
 end
 
--- The world from the spec (#736): the camp, then one gated meadow per zone origin.
+-- The world from the spec (#736): the camp, one gated meadow per zone origin, the sky.
 local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
 World.build(Config, Rules, MapKit, rbx, workspace)
+World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 for index, zone in Config.zones do
 	for _ = 1, zone.wild do
 		spawnWild(index)
