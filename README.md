@@ -52,7 +52,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 
 Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today (every template has one, and a `uniqueMechanic` of its own); `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template.
 
-The compulsion UI kit starts with `GoalRail` (`packages/framework/src/GoalRail.luau`): the always-visible stack of the next, soon and session goals, whose bars ease toward live progress, pulse near completion and celebrate it before the next goal slides in — the rail is never empty.
+The compulsion UI kit starts with `GoalRail` (`packages/framework/src/GoalRail.luau`): the always-visible stack of the next, soon and session goals, whose bars ease toward live progress, pulse near completion and celebrate it before the next goal slides in — the rail is never empty. `RewardLayer` (`packages/framework/src/RewardLayer.luau`) plays the reward: a rolling counter that never jumps, the gain flying to it, a rarity-coloured reveal card with a slow-mo build for rare pulls, and a server-wide toast for another player's rare.
 
 ## Spec fields
 

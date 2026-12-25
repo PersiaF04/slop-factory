@@ -134,6 +134,7 @@ local SPECS = {
 	EngineShard = require("./EngineShard.spec"),
 	Benchmarks = require("./Benchmarks.spec"),
 	GoalRail = require("./GoalRail.spec"),
+	RewardLayer = require("./RewardLayer.spec"),
 }
 
 local passed, failed = 0, 0
