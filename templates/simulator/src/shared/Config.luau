@@ -47,6 +47,15 @@ return {
 	},
 	egg = { name = "Breeze Egg", currency = "Breeze", cost = 500 },
 	inventory = { capacity = 50, slots = 3 },
+	social = {
+		friendBonus = { perFriend = 0.1, maxFriends = 3 },
+		invites = {
+			currency = "Gems",
+			inviteeReward = 25,
+			inviterReward = 25,
+			maxInviterRewards = 20,
+		},
+	},
 	monetization = {
 		products = { { id = 1, name = "Gem Pack", grant = { currency = "Gems", amount = 100 } } },
 		passes = {

@@ -101,6 +101,7 @@ local SPECS = {
 	Style = require("./Style.spec"),
 	StyleFx = require("./StyleFx.spec"),
 	Feedback = require("./Feedback.spec"),
+	Social = require("./Social.spec"),
 	GameFeel = require("./GameFeel.spec"),
 	Transform = require("./Transform.spec"),
 	RngStyle = require("./RngStyle.spec"),
