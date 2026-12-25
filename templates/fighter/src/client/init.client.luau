@@ -14,8 +14,10 @@ local Actions = require(Framework.device.Actions)
 local Accessibility = require(Framework.Accessibility)
 local AvatarFx = require(Framework.AvatarFx)
 local Device = require(Framework.device.Device)
+local Feedback = require(Framework.Feedback)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
+local Rules = require(ReplicatedStorage.Fighter.Rules)
 local Style = require(Framework.Style)
 local StyleFx = require(Framework.StyleFx)
 local remotes = ReplicatedStorage:WaitForChild("FighterRemotes")
@@ -136,6 +138,13 @@ for i = 1, 4 do
 			if slot.id then
 				remotes.Hit:FireServer(slot.id)
 				StyleFx.impact(gui, style)
+				local damage = 0 -- the technique's base damage pops; the server applies multipliers
+				for _, technique in Config.techniques do
+					damage = if technique.id == slot.id then technique.damage else damage
+				end
+				local feel =
+					{ target = slot.button, amount = damage, lowEnd = Device.read().lowEnd }
+				Feedback.play(gui, "Hit", "reward", feel)
 			end
 		end
 	)
@@ -215,7 +224,20 @@ local card = label({
 })
 
 local lastTransform: number? = nil -- the first sync only records it, so joining shows no card
+local lastView: any = nil
 remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
+	-- Game feel (#295) for server-confirmed changes: a pop per train, a wow per rank or unlock.
+	local moments, lowEnd = Rules.moments(lastView, view), Device.read().lowEnd
+	lastView = view
+	if moments.trained then
+		Feedback.play(gui, "Train", "tap", { amount = moments.trained, lowEnd = lowEnd })
+	end
+	if moments.gear then
+		Feedback.play(gui, "Gear", "reward", { target = gearButton, lowEnd = lowEnd })
+	end
+	if moments.rankUp or moments.unlocked then
+		Feedback.play(gui, "RankUp", "wow", { target = header, lowEnd = lowEnd })
+	end
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.coins)
 	header.Text =
@@ -254,6 +276,7 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 		end
 		card.Text = tier.name
 		StyleFx.transition(gui, style)
+		Feedback.play(gui, "Transform", "wow", { target = card, lowEnd = Device.read().lowEnd })
 		-- On our own avatar (a local effect): charge up, then burst into the tier's form with an
 		-- impact flash and its title card. A single-form spec shows the style's strongest aura.
 		local function burst()
