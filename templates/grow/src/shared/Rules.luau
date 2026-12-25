@@ -119,12 +119,93 @@ function Rules.sell(config: any, economy: any, owner: any, data: any): number
 	return total
 end
 
+-- Refills the shop to the spec's stock once its timer is due, or at once when `force` is
+-- set by the Restock Now product. data.shop = { stock = { [id] = n }, restockAt }.
+function Rules.restock(config: any, data: any, now: number, force: boolean?): boolean
+	local shop = data.shop
+	if not force and now < shop.restockAt then
+		return false
+	end
+	for _, seed in config.seeds do
+		shop.stock[seed.id] = seed.stock
+	end
+	shop.restockAt = now + config.restockSeconds
+	return true
+end
+
+-- Buys one seed from the shop through the economy ledger.
+function Rules.buySeed(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	id: string,
+	now: number
+): (boolean, string?)
+	local seed = Rules.seed(config, id)
+	if not seed then
+		return false, "unknown seed"
+	end
+	Rules.restock(config, data, now)
+	if (data.shop.stock[id] or 0) < 1 then
+		return false, "sold out"
+	end
+	local ok, reason = economy:apply(
+		owner,
+		data,
+		{ currency = config.coins, amount = -seed.cost, reason = "Seed" }
+	)
+	if ok then
+		data.shop.stock[id] -= 1
+		data.seeds[id] = (data.seeds[id] or 0) + 1
+	end
+	return ok, reason
+end
+
+-- The next plot expansion's price, or nil once the plot is fully expanded.
+function Rules.expansionCost(config: any, data: any): number?
+	local bought = data.extraSlots // config.expansion.slots
+	return if bought < config.expansion.max then config.expansion.cost * (bought + 1) else nil
+end
+
+function Rules.expand(config: any, economy: any, owner: any, data: any): (boolean, string?)
+	local cost = Rules.expansionCost(config, data)
+	if not cost then
+		return false, "fully expanded"
+	end
+	local ok, reason = economy:apply(
+		owner,
+		data,
+		{ currency = config.coins, amount = -(cost :: number), reason = "Expand" }
+	)
+	if ok then
+		data.extraSlots += config.expansion.slots
+	end
+	return ok, reason
+end
+
+-- The weather event running at `now`, or nil. Pure in time, so every server agrees.
+function Rules.weather(config: any, now: number): any
+	local weather = config.weather
+	if now % weather.every >= weather.lasts then
+		return nil
+	end
+	return weather.events[(now // weather.every) % #weather.events + 1]
+end
+
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
 	for _, currency in config.currencies do
 		currencies[currency] = 0
 	end
-	return { currencies = currencies, seeds = {}, beds = {}, crops = {}, extraSlots = 0 }
+	return {
+		currencies = currencies,
+		seeds = {},
+		beds = {},
+		crops = {},
+		extraSlots = 0,
+		shop = { stock = {}, restockAt = 0 },
+	}
 end
 
 return Rules

@@ -12,10 +12,41 @@ return {
 	plots = 6,
 	slots = 6, -- planting spots on a new plot
 	-- Seeds grow on real time (also while the owner is offline) into a crop worth `sellValue`.
+	-- The shop holds `stock` of each and refills every `restockSeconds`.
 	seeds = {
-		{ id = "glowbean", name = "Glowbean", cost = 10, growSeconds = 60, sellValue = 15 },
-		{ id = "dewmelon", name = "Dewmelon", cost = 120, growSeconds = 600, sellValue = 200 },
-		{ id = "starroot", name = "Starroot", cost = 1500, growSeconds = 3600, sellValue = 2800 },
+		{
+			id = "glowbean",
+			name = "Glowbean",
+			cost = 10,
+			growSeconds = 60,
+			sellValue = 15,
+			stock = 8,
+		},
+		{
+			id = "dewmelon",
+			name = "Dewmelon",
+			cost = 120,
+			growSeconds = 600,
+			sellValue = 200,
+			stock = 4,
+		},
+		{
+			id = "starroot",
+			name = "Starroot",
+			cost = 1500,
+			growSeconds = 3600,
+			sellValue = 2800,
+			stock = 1,
+		},
+	},
+	restockSeconds = 300,
+	-- Each expansion adds `slots` beds and costs `cost` times its number (500, 1000, ...).
+	expansion = { cost = 500, slots = 3, max = 4 },
+	-- A weather event runs for `lasts` seconds out of every `every`, cycling through `events`.
+	weather = {
+		every = 900,
+		lasts = 180,
+		events = { { id = "Moonrain", boost = 2 }, { id = "Starfall", boost = 5 } },
 	},
 	-- One roll per harvest, in this order; weather multiplies every chance.
 	mutations = {
