@@ -8,6 +8,7 @@ local Sim = {}
 
 Sim.MODELS = {
 	fighter = require("./models/fighter"),
+	grow = require("./models/grow"),
 	rpg = require("./models/rpg"),
 	simulator = require("./models/simulator"),
 	defense = require("./models/defense"),

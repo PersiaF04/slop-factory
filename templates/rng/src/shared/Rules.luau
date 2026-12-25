@@ -198,6 +198,22 @@ function Rules.announce(who: string, item: any): string
 	return `{who} rolled {item.name} ({item.rarity})!`
 end
 
+-- Game feel for a roll (#295): a pull at or under WOW chance (the pity tier and rarer) is the
+-- wow, a first find pops as a reward, a dud with the pity meter at NEAR_MISS or fuller is the
+-- comedy wobble ("so close"), anything else is a light tap. Never a purchase prompt.
+Rules.WOW = 0.05
+Rules.NEAR_MISS = 0.8
+function Rules.rollFeel(config: any, rarity: string, firstFind: boolean, dry: number): string
+	if Rules.chance(config.collection.rarities, rarity) <= Rules.WOW then
+		return "wow"
+	elseif firstFind then
+		return "reward"
+	elseif dry >= config.pity.after * Rules.NEAR_MISS then
+		return "fail"
+	end
+	return "tap"
+end
+
 -- HUD goals: always a next goal reachable in about 2 minutes, plus a longer one.
 -- Short: the first roll, then the likeliest unrolled wisp when it is due within
 -- GOAL_SECONDS of rolling, else the pity guarantee (at most pity.after rolls away).
@@ -321,6 +337,34 @@ function Rules.autoRolls(config: any, on: boolean, owns: (passId: number) -> boo
 		end
 	end
 	return false
+end
+
+-- Overnight wisps (#295 return hook): time away since data.seenAt earns OFFLINE.perHour free
+-- rolls an hour, capped at OFFLINE.maxHours, rolled through Rules.roll (so they fill the index
+-- and the pity meter like any roll). Moves data.seenAt to `now`; a first visit or a clock
+-- that went backwards earns none. Returns how many rolled and the rarest of them.
+Rules.OFFLINE = { perHour = 4, maxHours = 8 }
+function Rules.offline(
+	config: any,
+	pools: any,
+	data: any,
+	now: number,
+	draw: (any) -> any
+): (number, any?)
+	local away = if data.seenAt then math.max(0, now - data.seenAt) else 0
+	data.seenAt = now
+	local rolls = math.floor(math.min(away / 3600, Rules.OFFLINE.maxHours) * Rules.OFFLINE.perHour)
+	local best = nil
+	for _ = 1, rolls do
+		local item = Rules.roll(config, pools, data, draw)
+		if not best or Rules.rank(config, item.rarity) > Rules.rank(config, best.rarity) then
+			best = item
+		end
+	end
+	return rolls, best
+end
+function Rules.awayText(rolls: number, best: any): string
+	return `While you were away your wisps rolled {rolls} times. Best: {best.name} ({best.rarity})!`
 end
 
 -- Defaults for a new save.
