@@ -298,4 +298,18 @@ return function(t)
 		)
 		t.expect(#fired == 1 and RewardFx.revealSeconds(rarities, "Legendary") > 0)
 	end)
+
+	t.test("pet index: one set per rarity, and a full set boosts the pet multiplier", function()
+		local sets = Rules.sets(Config)
+		t.expect(#sets == 3 and sets[1].name == "Common" and #sets[1].items == 2)
+		t.expect(sets[3].bonus == "+25% Breeze", sets[3].bonus)
+		local data = Rules.defaults(Config)
+		data.inventory = { a = { id = "puff_sprite" } }
+		t.expect(Rules.setBonus(Config, data) == 0, "half a set")
+		data.inventory.b = { id = "leaf_glider" }
+		data.inventory.c = { id = "thunder_ray" }
+		t.expect(Rules.setBonus(Config, data) == 0.5, "Common and Legendary complete")
+		local total = Multipliers.total(Rules.stack(Config, data, {}, 0))
+		t.expect(math.abs(total - 1.5) < 1e-9, `sets ride the pet source, got {total}`)
+	end)
 end
