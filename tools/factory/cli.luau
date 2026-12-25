@@ -7,6 +7,7 @@ Cli.USAGE = "usage: lune run tools/factory <new|validate|assets|art> <template> 
 	.. "       lune run tools/factory ideas <trends.yaml> [report.json]"
 	.. "\n       lune run tools/factory promo plan <spec.yaml>"
 	.. "\n       lune run tools/factory market [market.yaml]"
+	.. "\n       lune run tools/factory distinct"
 	.. "\n       lune run tools/factory init <template> <slug>"
 	.. "\n       lune run tools/factory approve <draft-slug>"
 	.. "\n       lune run tools/factory retro <slug> [-- --dry-run]"
@@ -59,6 +60,11 @@ function Cli.parse(args: { string }): (Command?, string?)
 			return nil, Cli.USAGE
 		end
 		return { name = name, template = "", spec = template, dryRun = dry }, nil
+	end
+	-- `distinct` prints every pair of games' similarity and fails on a near-duplicate.
+	if name == "distinct" then
+		return if template == nil then { name = name, template = "", spec = "games" } else nil,
+			if template == nil then nil else Cli.USAGE
 	end
 	-- `market` checks the brief's staleness; spec is the brief, defaulting to the repo's.
 	if name == "market" then

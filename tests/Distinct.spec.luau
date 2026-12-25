@@ -1,5 +1,6 @@
 -- Distinctness gate: no two games in games/ may be near-duplicates (docs/decisions.md).
 local fs = require("@lune/fs")
+local process = require("@lune/process")
 local serde = require("@lune/serde")
 local Distinct = require("../tools/factory/distinct")
 
@@ -63,5 +64,52 @@ return function(t)
 			{ { id = "deepDiver", name = "Deep Diver", description = "Dive deep", on = "finish" } }
 		other.social = nil -- its own game, not kite-rush's social numbers
 		t.expect(Distinct.score(other, load("kite-rush")) < Distinct.LIMIT / 2)
+	end)
+
+	t.test("a near-identical title fails on its own, even with a new loop", function()
+		local all = { ["kite-rush"] = load("kite-rush"), ["moss-mill"] = load("moss-mill") }
+		all["moss-mill"].name = "Kite Rush Mill"
+		local errors = Distinct.check(all)
+		t.expect(
+			#errors == 1 and string.find(errors[1], "title 66% like kite-rush's", 1, true),
+			errors[1]
+		)
+	end)
+
+	t.test("a shared asset set fails on its own", function()
+		local a, b = load("kite-rush"), load("moss-mill")
+		a.assets = { icon = "rbxassetid://1", music = "rbxassetid://2" }
+		b.assets = { icon = "rbxassetid://1", music = "rbxassetid://2", sfx = "rbxassetid://3" }
+		local errors = Distinct.check({ a = a, b = b })
+		t.expect(
+			#errors == 1 and string.find(errors[1], "assets 66% shared with a", 1, true),
+			errors[1]
+		)
+		t.expect(Distinct.parts(a, load("moss-mill")).assets == nil, "no assets on one side: n/a")
+	end)
+
+	t.test("the report lists every pair, most alike first, with each part", function()
+		local all = games()
+		local lines = Distinct.report(all)
+		local n = 0
+		for _ in all do
+			n += 1
+		end
+		t.expect(#lines == n * (n - 1) / 2, `{#lines} pairs for {n} games`)
+		t.expect(
+			string.match(
+				lines[1],
+				"^[%w-]+ ~ [%w-]+: %d+%% %(loop %d+%%, words %d+%%, title %d+%%, assets n/a%)$"
+			),
+			lines[1]
+		)
+		local first = tonumber(string.match(lines[1], ": (%d+)%%"))
+		local last = tonumber(string.match(lines[#lines], ": (%d+)%%"))
+		t.expect(first >= last and first < Distinct.LIMIT * 100, lines[1])
+		local cli = process.spawn("lune", { "run", "tools/factory", "distinct" })
+		t.expect(
+			cli.code == 0 and string.find(cli.stdout, lines[1], 1, true),
+			cli.stdout .. cli.stderr
+		)
 	end)
 end
