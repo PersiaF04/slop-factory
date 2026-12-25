@@ -9,6 +9,11 @@
     "ServerScriptService": {
       "GrowServer": { "$path": "src/server" }
     },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "GrowClient": { "$path": "src/client" }
+      }
+    },
     "ServerStorage": {
       "Vendor": {
         "$className": "Folder",

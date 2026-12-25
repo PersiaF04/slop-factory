@@ -43,7 +43,9 @@ return {
 	-- The taming meter sweeps 0 -> 1 -> 0 every `period` seconds; stopping it in the top
 	-- `windows[rarity]` of its range tames. A failed try locks taming for `cooldown` seconds.
 	taming = { period = 2, cooldown = 4, windows = { Common = 0.5, Rare = 0.25, Legendary = 0.1 } },
-	roster = { slots = 6 },
+	-- Up to `follow` creatures follow the player; followers gain `bond.perSecond` bond.
+	roster = { slots = 6, follow = 3 },
+	bond = { perSecond = 1, perLevel = 50, maxLevel = 10 },
 	monetization = {
 		products = { { id = 31, name = "Taming Lure", grant = { action = "lure" } } },
 		passes = {
