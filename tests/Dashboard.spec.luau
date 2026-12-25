@@ -19,6 +19,26 @@ return function(t)
 		t.expect(near(pebble.d1, 0.11) and pebble.hint == "kill")
 	end)
 
+	t.test("plays per platform per clip, merged and ranked", function()
+		local clips = Metrics.summarize(fixture.games[1]).clips
+		t.expect(#clips == 3, `{#clips} rows`)
+		t.expect(clips[1].platform == "tiktok" and clips[1].plays == 350, "repeats merge")
+		t.expect(clips[2].platform == "reels" and clips[3].platform == "shorts", "ties by platform")
+		t.expect(#Metrics.summarize(fixture.games[2]).clips == 0)
+		local html = Render.html(fixture)
+		t.expect(
+			string.find(
+				html,
+				'<td>tiktok</td><td>kite-rush-1-hook-payoff-a</td><td class="n">350</td>',
+				1,
+				true
+			),
+			"clip row"
+		)
+		local _, tables = string.gsub(html, "<table>", "")
+		t.expect(tables == 1, "no clip table for a game without clip plays")
+	end)
+
 	t.test("hint thresholds", function()
 		t.expect(Metrics.hint(0.2, 0.05) == "iterate")
 		t.expect(Metrics.hint(0.3, 0.02) == "kill" and Metrics.hint(0.25, 0.08) == "keep")
