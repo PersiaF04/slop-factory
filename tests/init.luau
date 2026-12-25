@@ -38,6 +38,7 @@ local SPECS = {
 	Defense = require("./Defense.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
+	Publish = require("./Publish.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
 }
 
