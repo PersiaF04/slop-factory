@@ -1,7 +1,8 @@
 --!strict
 -- Server-only steal and defend rules. Session state, never saved: a crash mid-steal leaves
 -- the character with its owner. `bases[owner]` holds lock timers; `steals[thief]` holds
--- what the thief carries. The character stays in the victim's save while it is carried.
+-- what the thief carries. The character stays in the victim's save until delivery, which
+-- moves it in one step after re-checking it, so a steal can never duplicate or lose one.
 
 local Heist = {}
 
@@ -61,6 +62,59 @@ function Heist.grab(
 	heist.steals[thief] =
 		{ victim = victim, uid = uid, id = item.id, deadline = now + config.steal.seconds }
 	return true, nil
+end
+
+-- Delivers at the thief's own base (`distance` from it). Returns the thief's new uid.
+function Heist.deliver(
+	config: any,
+	heist: any,
+	inventory: any,
+	thief: any,
+	thiefData: any,
+	victimData: any,
+	distance: number,
+	now: number
+): (string?, string?)
+	local steal = heist.steals[thief]
+	if not steal then
+		return nil, "not carrying"
+	elseif now <= steal.deadline and distance > config.steal.range then
+		return nil, "not home yet"
+	end
+	heist.steals[thief] = nil
+	local item = victimData.inventory[steal.uid]
+	if now > steal.deadline or not item or item.id ~= steal.id then
+		return nil, "steal failed"
+	elseif inventory:count(thiefData) >= inventory.capacity then
+		return nil, "storage full"
+	end
+	inventory:remove(victimData, steal.uid)
+	return inventory:add(thiefData, steal.id)
+end
+
+-- The owner tags a thief carrying one of their characters: it goes straight back.
+function Heist.defend(heist: any, owner: any, thief: any): boolean
+	local steal = heist.steals[thief]
+	if steal and steal.victim == owner then
+		heist.steals[thief] = nil
+		return true
+	end
+	return false
+end
+
+-- The thief died: the character they carried goes back.
+function Heist.drop(heist: any, thief: any)
+	heist.steals[thief] = nil
+end
+
+-- Call when a player leaves: their lock and steals by or from them are called off.
+function Heist.forget(heist: any, player: any)
+	heist.bases[player] = nil
+	for thief, steal in heist.steals do
+		if thief == player or steal.victim == player then
+			heist.steals[thief] = nil
+		end
+	end
 end
 
 return Heist

@@ -36,4 +36,74 @@ return function(t)
 		t.expect(grab("t", "i1", 30) and Heist.carried(heist, "v").i1)
 		t.expect(not grab("t", "i1", 0) and not grab("u", "i1", 0), "already carried")
 	end)
+
+	t.test("delivering home moves the character exactly once", function()
+		local heist, victim, thief = setup()
+		Heist.grab(Config, heist, "t", "v", victim, "i1", 0, 0)
+		local function deliver(distance, now)
+			return Heist.deliver(Config, heist, inventory, "t", thief, victim, distance, now)
+		end
+		local _, reason = deliver(31, 5)
+		t.expect(reason == "not home yet" and Heist.carried(heist, "v").i1, "still carrying")
+		t.expect(deliver(0, 5) == "i1" and thief.inventory.i1.id == "bagelphant")
+		t.expect(victim.inventory.i1 == nil and not thief.inventory.i1.equipped)
+		t.expect(deliver(0, 5) == nil and inventory:count(thief) == 1, "no second copy")
+	end)
+
+	t.test("a steal fails without loss when slow, defended, traded or full", function()
+		for _, case in
+			{
+				{ "slow", 21 },
+				{
+					"defended",
+					5,
+					function(heist)
+						t.expect(
+							not Heist.defend(heist, "u", "t") and Heist.defend(heist, "v", "t")
+						)
+					end,
+				},
+				{
+					"died",
+					5,
+					function(heist)
+						Heist.drop(heist, "t")
+					end,
+				},
+				{
+					"victim left",
+					5,
+					function(heist)
+						Heist.forget(heist, "v")
+					end,
+				},
+				{
+					"traded away",
+					5,
+					function(_, victim)
+						inventory:remove(victim, "i1")
+					end,
+				},
+				{
+					"storage full",
+					5,
+					function(_, _, thief)
+						inventory:add(thief, "toastronaut")
+						inventory:add(thief, "toastronaut")
+					end,
+				},
+			}
+		do
+			local heist, victim, thief = setup()
+			Heist.grab(Config, heist, "t", "v", victim, "i1", 0, 0)
+			if case[3] then
+				case[3](heist, victim, thief)
+			end
+			local before = inventory:count(thief)
+			local uid = Heist.deliver(Config, heist, inventory, "t", thief, victim, 0, case[2])
+			t.expect(uid == nil and inventory:count(thief) == before, case[1])
+			t.expect(next(Heist.carried(heist, "v")) == nil, `{case[1]}: steal is over`)
+			t.expect(case[1] == "traded away" or victim.inventory.i1, `{case[1]}: owner keeps it`)
+		end
+	end)
 end
