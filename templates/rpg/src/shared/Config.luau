@@ -66,6 +66,7 @@ return {
 			xp = 30,
 			drop = 0.35,
 		},
+		{ id = "ash_tyrant", name = "Ash Tyrant", health = 900, damage = 24, xp = 400, drop = 1 }, -- boss
 	},
 	-- Zones open at a character level; `spawns` enemies stand in a ring round `origin`.
 	zones = {
