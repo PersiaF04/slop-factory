@@ -52,7 +52,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 
 Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today (every template has one, and a `uniqueMechanic` of its own); `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template.
 
-The compulsion UI kit starts with `GoalRail` (`packages/framework/src/GoalRail.luau`): the always-visible stack of the next, soon and session goals, whose bars ease toward live progress, pulse near completion and celebrate it before the next goal slides in — the rail is never empty. `StatusScreens` (`packages/framework/src/StatusScreens.luau`) draws the collection index (silhouettes, per-set completion and bonus previews), the in-world profile card, and leaderboard panels that always pin your own row with the gap to the next rank.
+The compulsion UI kit starts with `GoalRail` (`packages/framework/src/GoalRail.luau`): the always-visible stack of the next, soon and session goals, whose bars ease toward live progress, pulse near completion and celebrate it before the next goal slides in — the rail is never empty. `StatusScreens` (`packages/framework/src/StatusScreens.luau`) draws the collection index (silhouettes, per-set completion and bonus previews), the in-world profile card, and leaderboard panels that always pin your own row with the gap to the next rank. `tests/UiGate.spec.luau` gates every adopted template on mounting the kit, 44 pt touch targets, a one-tap core action and an engine shot spec at phone, tablet and console sizes.
 
 ## Spec fields
 
