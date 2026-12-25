@@ -7,10 +7,23 @@ return {
 	name = "Lantern Climb",
 	uniqueMechanic = "Climb a tower of lantern stages where every checkpoint relights the path below",
 	slug = "lantern-climb",
-	saveVersion = 1,
+	saveVersion = 2,
 	theme = { primary = "#845ef7", accent = "#ffa94d" },
 	-- One module per stage, in order; see Rules.MODULES.
-	stages = { "steps", "gap", "beam", "steps", "zigzag", "gap", "beam", "zigzag" },
+	stages = {
+		"steps",
+		"gap",
+		"beam",
+		"lava",
+		"steps",
+		"zigzag",
+		"spinner",
+		"gap",
+		"beam",
+		"lava",
+		"zigzag",
+		"spinner",
+	},
 	monetization = {
 		products = { { id = 11, name = "Skip Stage", grant = { action = "skipStage" } } },
 		passes = {

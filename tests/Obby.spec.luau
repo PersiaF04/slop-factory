@@ -8,7 +8,7 @@ return function(t)
 		t.expect(#stages == #Config.stages and #stages[1] == 2 and #stages[2] == 1)
 		t.expect(stages[3][1].offset[3] == 2 * Rules.STAGE_LENGTH + 20, "beam placed in stage 3")
 		Catalogue.new(Config.monetization, {})
-		t.expect(not pcall(Rules.layout, { stages = { "steps", "lava" } }), "unknown module")
+		t.expect(not pcall(Rules.layout, { stages = { "steps", "pit" } }), "unknown module")
 	end)
 
 	t.test("checkpoints only count in order", function()
@@ -41,5 +41,19 @@ return function(t)
 
 	t.test("stage label", function()
 		t.expect(Rules.stageLabel(1, 8) == "Stage 1 / 8" and Rules.stageLabel(9, 8) == "Finished!")
+	end)
+
+	t.test("hazard modules carry kill parts; spinners spin", function()
+		local stages = Rules.layout({ stages = { "lava", "spinner" } })
+		t.expect(stages[1][3].kill and not stages[1][3].spin and not stages[1][1].kill)
+		t.expect(stages[2][2].kill and stages[2][2].spin)
+		t.expect(stages[1][3].offset[2] < 0, "lava sits under the platforms")
+		local data = Rules.defaults()
+		Rules.died(data)
+		t.expect(data.deaths == 1 and data.stage == 1, "a death keeps the checkpoint")
+	end)
+
+	t.test("difficulty bands ramp from easy to extreme", function()
+		t.expect(Rules.band(1, 12) == 1 and Rules.band(6, 12) == 2 and Rules.band(12, 12) == 4)
 	end)
 end

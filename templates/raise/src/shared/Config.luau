@@ -7,7 +7,7 @@ return {
 	name = "Raise a Puffling",
 	uniqueMechanic = "Feed, wash and play with one puffling so its care stats decide which form it evolves into",
 	slug = "raise-a-puffling",
-	saveVersion = 1,
+	saveVersion = 2,
 	theme = { primary = "#e8590c", accent = "#74c0fc" },
 	currencies = { "Coins" },
 	coins = "Coins",
@@ -44,6 +44,9 @@ return {
 			{ id = "storm_puff", name = "Storm Puff", stat = "energy" },
 		},
 	},
+	-- Releasing an evolved creature (the prestige) hatches a new baby; each one released adds
+	-- `bonus` to its coins and growth multiplier for good.
+	lineage = { name = "Release to the Puff Sanctuary", bonus = 0.25 },
 	monetization = {
 		products = { { id = 41, name = "Instant Stage-Up", grant = { action = "stageUp" } } },
 		passes = {
