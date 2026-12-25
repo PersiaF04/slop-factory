@@ -19,7 +19,7 @@ promo:
   moments:
     - { kind: hatch, text: a Thunder Ray bursts out of a Breeze Egg }
     - { kind: rebirth, text: the first rebirth boosts every gust by half }
-saveVersion: 2
+saveVersion: 3
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
 currencies: [Breeze, Gems]
 train: { currency: Breeze, base: 1, cooldown: 0.2 }
@@ -27,7 +27,7 @@ zones:
   - { id: meadow, name: Meadow, cost: 0, bonus: 0 }
   - { id: cliffs, name: Windy Cliffs, cost: 5000, bonus: 1 }
   - { id: peak, name: Storm Peak, cost: 250000, bonus: 4 }
-rebirth: { currency: Breeze, baseCost: 100000, growth: 1.6, bonusPerRebirth: 0.5, reset: [Breeze] }
+rebirth: { currency: Breeze, baseCost: 100000, growth: 1.15, bonusPerRebirth: 0.5, reset: [Breeze] }
 collection:
   rarities:
     - { name: Common, weight: 75 }
@@ -39,6 +39,8 @@ collection:
     - { id: gale_moth, name: Gale Moth, rarity: Rare, value: 10, bonus: 0.5 }
     - { id: thunder_ray, name: Thunder Ray, rarity: Legendary, value: 100, bonus: 2 }
 egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
+# Each Bigger Kite adds +20% training; prices climb 20% a level and reset on rebirth.
+upgrade: { name: Bigger Kite, cost: 25, growth: 1.2, bonus: 0.2 }
 inventory: { capacity: 50, slots: 3 }
 # Friends in the server boost training 10% each (up to 3); an invite pays both players Gems once.
 social:

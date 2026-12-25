@@ -76,11 +76,11 @@ return function(t)
 			mid.next.name == "Lantern Heart" and mid.next.have == 50 and mid.next.stat == "spirit"
 		)
 		local late =
-			{ gear = 6, ascensions = 1, stats = { power = 2500, speed = 100, spirit = 100 } }
+			{ gear = 6, ascensions = 1, stats = { power = 2500, speed = 150, spirit = 220 } }
 		local goals = Rules.goals(Config, late)
 		t.expect(goals.next.name == "Comet" and goals.next.need == 8000)
 		t.expect(goals.long.name == "Fresh Batch" and goals.long.need == 3200, goals.long.name)
-		late.ascensions = 0 -- 2700 stats: the ascension is in reach, so it is the next goal
+		late.ascensions = 0 -- 2870 stats: the ascension is in reach, so it is the next goal
 		t.expect(Rules.goals(Config, late).next.name == "Fresh Batch")
 		local single = table.clone(Config)
 		single.transformation = { name = "One Form", total = 1500 }

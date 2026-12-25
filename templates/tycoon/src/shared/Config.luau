@@ -83,8 +83,8 @@ return {
 	rebirth = {
 		currency = "Cash",
 		baseCost = 9000,
-		growth = 1.5,
-		bonusPerRebirth = 0.5,
+		growth = 1.11,
+		bonusPerRebirth = 0.1, -- compounds: x1.1 Cash a rebirth
 		reset = { "Cash" },
 	},
 	idle = { maxOfflineSeconds = 7200, rate = 0.5 },
