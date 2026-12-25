@@ -74,6 +74,7 @@ local SPECS = {
 	TameRelease = require("./TameRelease.spec"),
 	SimTame = require("./SimTame.spec"),
 	SimGrow = require("./SimGrow.spec"),
+	SimCollector = require("./SimCollector.spec"),
 	Raise = require("./Raise.spec"),
 	Audience = require("./Audience.spec"),
 	AnalyticsTiers = require("./AnalyticsTiers.spec"),
@@ -179,13 +180,11 @@ local SPECS = {
 	Benchmarks = require("./Benchmarks.spec"),
 	MarketTrace = require("./MarketTrace.spec"),
 	GoalRail = require("./GoalRail.spec"),
+	Spring = require("./Spring.spec"),
 	StatusScreens = require("./StatusScreens.spec"),
 	UiGate = require("./UiGate.spec"),
 	LeaderboardPanel = require("./LeaderboardPanel.spec"),
 	TrailerRenderSeries = require("./TrailerRenderSeries.spec"),
-	Hotbar = require("./Hotbar.spec"),
-	RngOffline = require("./RngOffline.spec"),
-	SimGrow = require("./SimGrow.spec"),
 }
 
 local passed, failed = 0, 0
