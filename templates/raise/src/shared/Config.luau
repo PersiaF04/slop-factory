@@ -18,6 +18,14 @@ return {
 		decay = { hunger = 2, mood = 1.5, energy = 1 },
 		offline = { seconds = 8 * 3600, floor = 20 },
 	},
+	-- Shop items, bought with coins: each restores `amount` of one care stat (capped at max).
+	items = {
+		{ id = "sunberry", name = "Sunberry", stat = "hunger", amount = 30, cost = 10 },
+		{ id = "bounce_ball", name = "Bounce Ball", stat = "mood", amount = 25, cost = 15 },
+		{ id = "cloud_pillow", name = "Cloud Pillow", stat = "energy", amount = 40, cost = 20 },
+	},
+	-- While online and every stat is at least `threshold`, it gains `perMinute` growth points.
+	growth = { perMinute = 5, threshold = 50 },
 	-- Growth points needed to reach each stage, in order.
 	stages = {
 		{ id = "baby", name = "Baby", growth = 0 },
@@ -32,6 +40,13 @@ return {
 			{ id = "glutton_puff", name = "Plump Puff", stat = "hunger" },
 			{ id = "jolly_puff", name = "Jolly Puff", stat = "mood" },
 			{ id = "storm_puff", name = "Storm Puff", stat = "energy" },
+		},
+	},
+	monetization = {
+		products = { { id = 41, name = "Instant Stage-Up", grant = { action = "stageUp" } } },
+		passes = {
+			{ id = 42, name = "Auto Care", perk = { autoCare = 60 } },
+			{ id = 43, name = "Growth Boost", perk = { growth = 2 } },
 		},
 	},
 }

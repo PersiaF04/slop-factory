@@ -65,4 +65,92 @@ function Rules.form(config: any, data: any): any
 	return Rules.stage(config, data.growth)
 end
 
+-- Buys one shop item with coins and uses it: its stat goes up (capped) and counts as care.
+function Rules.care(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	id: string
+): (boolean, string?)
+	local item
+	for _, candidate in config.items do
+		if candidate.id == id then
+			item = candidate
+		end
+	end
+	if not item then
+		return false, "unknown item"
+	end
+	local ok, reason = economy:apply(
+		owner,
+		data,
+		{ currency = config.coins, amount = -item.cost, reason = "Care" }
+	)
+	if ok then
+		local value = data.stats[item.stat] or config.care.max
+		data.stats[item.stat] = math.min(config.care.max, value + item.amount)
+		data.cared[item.stat] = (data.cared[item.stat] or 0) + 1
+	end
+	return ok, reason
+end
+
+-- `seconds` of online growth, scaled by `speed` (the growth pass), only while every stat is
+-- at least growth.threshold. Returns the evolution branch if this growth evolved it.
+function Rules.grow(config: any, data: any, seconds: number, speed: number): any
+	for stat in config.care.decay do
+		if (data.stats[stat] or config.care.max) < config.growth.threshold then
+			return nil
+		end
+	end
+	data.growth += config.growth.perMinute * math.max(0, seconds) / 60 * speed
+	return Rules.evolve(config, data)
+end
+
+-- The auto-care pass: tops every stat below `level` up to it. Free, and not counted as care,
+-- so it never steers the evolution.
+function Rules.autoCare(config: any, data: any, level: number)
+	for stat in config.care.decay do
+		data.stats[stat] = math.max(data.stats[stat] or config.care.max, level)
+	end
+end
+
+-- Pass perks from `owns(passId)`: the auto-care level (highest wins) and the growth speed.
+function Rules.perks(config: any, owns: (number) -> boolean): (number, number)
+	local level, speed = 0, 1
+	for _, pass in config.monetization.passes do
+		if owns(pass.id) then
+			level = math.max(level, pass.perk.autoCare or 0)
+			speed *= pass.perk.growth or 1
+		end
+	end
+	return level, speed
+end
+
+-- The growth needed for the next stage or the evolution, or nil once evolved.
+function Rules.nextGrowth(config: any, data: any): number?
+	if data.evolution then
+		return nil
+	end
+	for _, stage in config.stages do
+		if stage.growth > data.growth then
+			return stage.growth
+		end
+	end
+	return config.evolutions.growth
+end
+
+-- The stage-up product: jumps to the next stage (or evolves). Granted once per receipt by the
+-- caller; an already evolved creature gets full stats instead, so a purchase is never wasted.
+function Rules.stageUp(config: any, data: any): boolean
+	local target = Rules.nextGrowth(config, data)
+	if target then
+		data.growth = math.max(data.growth, target)
+		Rules.evolve(config, data)
+	else
+		Rules.autoCare(config, data, config.care.max)
+	end
+	return true
+end
+
 return Rules
