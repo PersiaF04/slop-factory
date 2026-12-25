@@ -64,7 +64,7 @@ return {
 		streak = {
 			currency = "Cash",
 			resetHour = 0,
-			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+			rewards = { 100, 250, 500, 1000, 2000, 3500, 6000 },
 		},
 	},
 	lock = { cooldown = 60, seconds = 30 },
@@ -96,10 +96,6 @@ return {
 		currency = "Cash",
 		growth = 1.5,
 		reset = { "Cash" },
-	},
-	returns = {
-		daily = { 100, 250, 500, 1000, 2000, 3500, 6000 },
-		weekend = 0.5,
 	},
 	saveVersion = 3,
 	slug = "goofball-heist",

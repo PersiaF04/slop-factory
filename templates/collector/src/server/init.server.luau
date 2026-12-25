@@ -156,7 +156,7 @@ end
 -- Live ops (#335): the daily streak (ClaimStreak in, StreakSync out) and LiveConfig events,
 -- whose boosts feed the `event` multiplier source the income tick reads.
 local multipliers: { [string]: { number } } = {}
-local liveops = LiveOps.start({
+local live = LiveOps.start({
 	config = Config.liveops,
 	saves = saves,
 	economy = economy,
@@ -435,7 +435,8 @@ task.spawn(function()
 		end
 		local bases = {}
 		local boost = 0 -- live ops owns the `event` source (LiveConfig schedule, #335)
-		for _, bonus in multipliers.event or {} do
+		local bonuses: { number } = multipliers.event or {}
+		for _, bonus in bonuses do
 			boost += bonus
 		end
 		for player, plot in plotOf do
@@ -507,7 +508,7 @@ Players.PlayerAdded:Connect(function(player)
 		value.Parent = stats
 	end
 	stats.Parent = player
-	liveops.push(player)
+	live.push(player)
 	local bonus = Rules.bonus(Config, data, function(passId)
 		return passes.owns(player, passId)
 	end)

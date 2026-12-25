@@ -99,7 +99,7 @@ return function(t)
 				`{template} server never calls LiveOps.start`
 			)
 			t.expect(
-				string.find(server, "liveops.push(", 1, true) ~= nil,
+				string.find(server, "live.push(", 1, true) ~= nil,
 				`{template} never pushes the streak view on join`
 			)
 		end)
