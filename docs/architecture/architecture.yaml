@@ -61,6 +61,10 @@ containers:
     name: Save backups
     tech: Lune, nightly
     path: tools/backup
+  - id: sim
+    name: Economy sim
+    tech: Lune
+    path: tools/sim
   - id: tests
     name: Test suite
     tech: Lune
@@ -72,6 +76,8 @@ relations:
   - [templates, framework, builds on]
   - [tests, framework, verifies]
   - [tests, templates, checks device rules]
+  - [tests, sim, gates golden games' economy curves]
+  - [sim, templates, runs each template's economy rules for 7 virtual days]
   - [github, framework, builds and checks]
   - [github, roblox, publishes places and creates badges via Open Cloud]
   - [github, roblox, runs engine tests via Luau Execution]
