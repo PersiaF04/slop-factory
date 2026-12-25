@@ -38,6 +38,7 @@ local SPECS = {
 	Inventory = require("./Inventory.spec"),
 	Trades = require("./Trades.spec"),
 	Simulator = require("./Simulator.spec"),
+	Playtest = require("./Playtest.spec"),
 	Sim = require("./Sim.spec"),
 	Dashboard = require("./Dashboard.spec"),
 	FactorySchema = require("./FactorySchema.spec"),
@@ -77,6 +78,7 @@ local SPECS = {
 	RpgParty = require("./RpgParty.spec"),
 	RpgHud = require("./RpgHud.spec"),
 	RpgDungeon = require("./RpgDungeon.spec"),
+	RpgRested = require("./RpgRested.spec"),
 	RpgGoals = require("./RpgGoals.spec"),
 	Defense = require("./Defense.spec"),
 	DefenseSim = require("./DefenseSim.spec"),
@@ -149,6 +151,7 @@ local SPECS = {
 	MarketTrace = require("./MarketTrace.spec"),
 	GoalRail = require("./GoalRail.spec"),
 	StatusScreens = require("./StatusScreens.spec"),
+	UiGate = require("./UiGate.spec"),
 }
 
 local passed, failed = 0, 0

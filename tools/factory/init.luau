@@ -67,8 +67,20 @@ if command.name == "assets" then
 	print(`wrote asset ids to {command.spec}; run 'new' to regenerate the game`)
 elseif command.name == "art" then
 	local folder = (string.match(command.spec, "^(.*)/[^/]+$") or ".") .. "/art"
+	if command.init then
+		if fs.isFile(`{folder}/art.yaml`) then
+			print(`{folder}/art.yaml already exists; edit it instead`)
+			process.exit(1)
+		end
+		fs.writeDir(folder)
+		fs.writeFile(`{folder}/art.yaml`, Manifest.starter(spec))
+		print(`wrote {folder}/art.yaml: export each listed model from Blender (docs/art.md)`)
+		process.exit(0)
+	end
 	if not fs.isFile(`{folder}/art.yaml`) then
-		print(`no {folder}/art.yaml yet: it comes with the game's Blender models`)
+		print(
+			`no {folder}/art.yaml yet: run 'lune run tools/factory art {command.template} {command.spec} -- --init' and see docs/art.md`
+		)
 		process.exit(1)
 	end
 	local models, problems = Manifest.parse(fs.readFile(`{folder}/art.yaml`), spec)
