@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
@@ -63,18 +64,15 @@ local function refreshBar()
 	end
 	bar.Text = table.concat(parts, "   ")
 end
-task.spawn(function()
-	local stats = player:WaitForChild("leaderstats")
-	for _, value in stats:GetChildren() do
-		value.Changed:Connect(refreshBar)
-	end
-	refreshBar()
-end)
-
 -- Big train button in the thumb zone; secondary actions beside it.
-button("Train", UDim2.fromScale(0.5, 0.97), UDim2.fromScale(0.3, 0.14), function()
-	remotes.Train:FireServer()
-end)
+local trainButton = button(
+	"Train",
+	UDim2.fromScale(0.5, 0.97),
+	UDim2.fromScale(0.3, 0.14),
+	function()
+		remotes.Train:FireServer()
+	end
+)
 local zoneIndex = 1
 local function goToZone(step: number)
 	zoneIndex = math.clamp(zoneIndex + step, 1, #Config.zones)
@@ -87,6 +85,30 @@ button("<", UDim2.fromScale(0.1, 0.97), UDim2.fromScale(0.12, 0.1), function()
 end)
 button(">", UDim2.fromScale(0.9, 0.97), UDim2.fromScale(0.12, 0.1), function()
 	goToZone(1)
+end)
+-- Game feel (#295): every server-confirmed gain answers with Feedback. Breeze in is the
+-- Train payoff (number pop, bar bounce), a new rebirth is a wow.
+task.spawn(function()
+	local stats = player:WaitForChild("leaderstats")
+	for _, value in stats:GetChildren() do
+		local last = value.Value
+		value.Changed:Connect(function(now)
+			if value.Name == Config.train.currency and now > last then
+				Feedback.play(gui, "Train", "reward", { amount = now - last, target = trainButton })
+			end
+			last = now
+			refreshBar()
+		end)
+	end
+	refreshBar()
+end)
+local rebirths = player:GetAttribute("Rebirths")
+player:GetAttributeChangedSignal("Rebirths"):Connect(function()
+	local now = player:GetAttribute("Rebirths")
+	if rebirths ~= nil and now > rebirths then
+		Feedback.play(gui, "Rebirth", "wow", { target = bar })
+	end
+	rebirths = now
 end)
 local egg = button(
 	`{Config.egg.name}\n{Rules.abbreviate(Config.egg.cost)}`,
@@ -114,7 +136,7 @@ end
 
 -- Pets panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
 local pets = list(UDim2.fromScale(0.01, 0.12))
-local items, trade = {}, nil
+local items, trade, seenSync = {}, nil, false
 local theirs = make("TextLabel", {
 	Size = UDim2.fromScale(0.28, 0.14),
 	Position = UDim2.fromScale(0.36, 0.56),
@@ -161,7 +183,12 @@ local function refreshPets()
 	end
 end
 remotes.InventorySync.OnClientEvent:Connect(function(synced)
-	items = synced or {}
+	-- The first sync is the saved inventory, not new pets.
+	local fresh: { any } = if seenSync then Rules.hatchFeel(Config, items, synced or {}) else {}
+	for _, hatched in fresh do
+		Feedback.play(gui, "HatchEgg", hatched.kind, { target = egg })
+	end
+	seenSync, items = true, synced or {}
 	refreshPets()
 end)
 remotes.TradeSync.OnClientEvent:Connect(function(view)
