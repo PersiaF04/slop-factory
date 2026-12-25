@@ -8,6 +8,7 @@ local Catalogue = require("../../packages/framework/src/Catalogue")
 local Collectibles = require("../../packages/framework/src/Collectibles")
 local Localization = require("./localization")
 local Schema = require("./schema")
+local Style = require("../../packages/framework/src/Style")
 
 local Spec = {}
 
@@ -24,6 +25,9 @@ end
 -- The `promo` clip brief every spec carries (#205), checked as part of each template's schema.
 local PROMO = serde.decode("json", fs.readFile("tools/factory/schemas/promo.schema.json"))
 
+-- The optional visual style any spec may set (packages/framework/src/Style.luau).
+local STYLE = { enum = Style.NAMES }
+
 -- The optional `social` block any template may add, checked on its own (not a template).
 local SOCIAL = serde.decode("json", fs.readFile("tools/factory/schemas/social.schema.json"))
 
@@ -36,6 +40,7 @@ local function schemaFor(template: string): any
 	schema.properties.uniqueMechanic = UNIQUE_MECHANIC
 	table.insert(schema.required, "uniqueMechanic")
 	schema.properties.audience = AUDIENCE
+	schema.properties.style = STYLE
 	schema.properties.promo = PROMO
 	table.insert(schema.required, "promo")
 	return schema
