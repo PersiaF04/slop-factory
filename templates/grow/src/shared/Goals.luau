@@ -26,6 +26,7 @@ Goals.TEXT = {
 	visit = "Visit %s",
 	alone = "No gardens to visit yet",
 	home = "Home",
+	rare = "%s harvested a %s %s!",
 	setDone = "%s set +%d%%: %s",
 	setOpen = "%s %d/%d: %s",
 }

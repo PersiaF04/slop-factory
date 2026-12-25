@@ -402,6 +402,43 @@ remotes:WaitForChild("DailyResult").OnClientEvent:Connect(function(paid: number,
 		daily.Text = Hooks.TEXT.daily
 	end)
 end)
+-- Session hooks (#295 part 20) on join: rested XP banked while away and the streak
+-- calendar, today's claim and tomorrow's reward marked; Claim or Close dismisses it.
+local CELL = { today = Config.theme.accent, next = Config.theme.primary }
+local join = Instance.new("Frame")
+join.Size, join.Position = UDim2.fromScale(0.6, 0.34), UDim2.fromScale(0.2, 0.3)
+join.BackgroundTransparency, join.Visible, join.Parent = 0.2, false, gui
+local joinTitle = label({ Size = UDim2.fromScale(1, 0.25), Parent = join })
+local cells = {}
+for i = 1, 7 do
+	cells[i] = label({
+		Size = UDim2.fromScale(0.13, 0.35),
+		Position = UDim2.fromScale(0.01 + (i - 1) * 0.14, 0.3),
+		Parent = join,
+	})
+end
+for index, entry in { { Hud.TEXT.claim, true }, { Hud.TEXT.close, false } } do
+	button({
+		Text = entry[1],
+		Size = UDim2.fromScale(0.3, 0.25),
+		Position = UDim2.fromScale(0.15 + (index - 1) * 0.4, 0.72),
+		Parent = join,
+	}, function()
+		join.Visible = false
+		if entry[2] then
+			remotes.ClaimDaily:FireServer()
+		end
+	end)
+end
+remotes:WaitForChild("Welcome").OnClientEvent:Connect(function(banked: number, calendar)
+	joinTitle.Text = Hud.welcome(banked)
+	for i, cell in cells do
+		local day = calendar[i]
+		cell.Text = if day then Hud.cell(day) else ""
+		cell.BackgroundColor3 = Color3.fromHex(day and CELL[day.state] or "#3a3a46") -- locked: dim
+	end
+	join.Visible = true
+end)
 local banner = label({ Size = UDim2.fromScale(0.4, 0.05), Position = UDim2.fromScale(0.3, 0.84) })
 task.spawn(function()
 	while true do
