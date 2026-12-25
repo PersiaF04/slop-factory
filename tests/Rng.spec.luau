@@ -171,4 +171,12 @@ return function(t)
 		t.expect(Rules.entry(crown, 3, "ember_crown") == "* Ember Crown x3")
 		t.expect(Rules.entry(crown, 1, "dust_mote") == "Ember Crown x1")
 	end)
+
+	t.test("only rolls at 1% base odds or rarer are announced to the server", function()
+		t.expect(Rules.announces(Config, "Mythic"), "1 in 200")
+		t.expect(not Rules.announces(Config, "Epic"), "1 in 40 would flood the chat")
+		t.expect(not Rules.announces(Config, "Common"))
+		local halo = POOLS.all.byId.void_halo
+		t.expect(Rules.announce("Nova", halo) == "Nova rolled Void Halo (Mythic)!")
+	end)
 end

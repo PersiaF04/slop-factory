@@ -11,4 +11,4 @@ mechanics:
   - { id: trading, uses: [Trades] }
   - { id: rebirth, uses: [Rules.rebirth, Rules.bonus] }
   - { id: index-completion, uses: [Rules.discover, Rules.goals] }
-  - { id: leaderboard, gap: 9 }
+  - { id: leaderboard, uses: [Rules.leaderstats] }

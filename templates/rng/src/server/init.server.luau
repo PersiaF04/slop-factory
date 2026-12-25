@@ -40,6 +40,8 @@ remotes.Name = "Remotes"
 remotes.Parent = ReplicatedStorage
 local result = Instance.new("RemoteEvent")
 result.Name, result.Parent = "RollResult", remotes -- (wisp id, data.index) to the roller
+local rare = Instance.new("RemoteEvent")
+rare.Name, rare.Parent = "RareRoll", remotes -- (display name, wisp id) to everyone else
 
 -- A Robux Luck Potion changes roll odds, so it is a paid random item (#320): restricted
 -- players (PolicyService, fails closed) can't be prompted for one, and a grant waits until
@@ -140,6 +142,13 @@ function roll(player: Player, data: any)
 	onboarding.rewarded(player)
 	player:SetAttribute("Dry", data.dry)
 	result:FireClient(player, item.id, data.index)
+	if Rules.announces(Config, item.rarity) then
+		for _, other in Players:GetPlayers() do
+			if other ~= player then
+				rare:FireClient(other, player.DisplayName, item.id)
+			end
+		end
+	end
 end
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
