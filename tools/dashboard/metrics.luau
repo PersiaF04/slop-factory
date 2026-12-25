@@ -1,7 +1,8 @@
 --!strict
 -- Winners metrics per game from a recorded export (see fixtures/sample.json):
 -- D1/D7 retention over cohorts, average session length, Robux per DAU-day, keep/kill hint,
--- and script errors per 1000 DAU-days with a spike flag after the latest release.
+-- script errors per 1000 DAU-days with a spike flag after the latest release, and plays per
+-- platform per promo clip (ClipJoin events, docs/analytics.md).
 
 local Metrics = {}
 
@@ -21,7 +22,10 @@ export type Summary = {
 	hint: string,
 	errorRate: number?,
 	spikeAfter: string?,
+	clips: { ClipPlays },
 }
+
+export type ClipPlays = { platform: string, clip: string, plays: number }
 
 local function ratio(numerator: number, denominator: number): number?
 	return if denominator > 0 then numerator / denominator else nil
@@ -80,6 +84,29 @@ function Metrics.errors(record: any): (number?, string?)
 	return errorRate(days), if spiked then latest.version else nil
 end
 
+-- Plays per platform per clip, most first (ties by platform, then clip), merging repeats.
+function Metrics.clips(rows: { any }?): { ClipPlays }
+	local byKey: { [string]: ClipPlays } = {}
+	local out = {}
+	for _, row in rows or {} do
+		local key = `{row.platform}|{row.clip}`
+		local entry = byKey[key]
+		if not entry then
+			entry = { platform = row.platform, clip = row.clip, plays = 0 }
+			byKey[key] = entry
+			table.insert(out, entry)
+		end
+		entry.plays += row.plays or 0
+	end
+	table.sort(out, function(a, b)
+		if a.plays ~= b.plays then
+			return a.plays > b.plays
+		end
+		return if a.platform ~= b.platform then a.platform < b.platform else a.clip < b.clip
+	end)
+	return out
+end
+
 function Metrics.summarize(record: any): Summary
 	local robux, dau = 0, 0
 	for _, day in record.days or {} do
@@ -99,6 +126,7 @@ function Metrics.summarize(record: any): Summary
 		hint = Metrics.hint(d1, d7),
 		errorRate = rate,
 		spikeAfter = spike,
+		clips = Metrics.clips(record.clips),
 	}
 end
 
