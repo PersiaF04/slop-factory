@@ -72,15 +72,17 @@ return function(t)
 	end)
 
 	t.test("a malformed schema errors at load", function()
-		for _, bad in {
-			"string",
-			"integer(5,1)",
-			"number(a,b)",
-			"enum()",
-			"enum(a||b)",
-			"float(0,1)",
-			"boolean(1,2)",
-		} do
+		for _, bad in
+			{
+				"string",
+				"integer(5,1)",
+				"number(a,b)",
+				"enum()",
+				"enum(a||b)",
+				"float(0,1)",
+				"boolean(1,2)",
+			}
+		do
 			t.expect(not pcall(Remote.schema, { bad }), bad)
 		end
 	end)
