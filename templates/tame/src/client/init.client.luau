@@ -66,7 +66,7 @@ local goals = make("TextLabel", gui, {
 })
 make("UITextSizeConstraint", goals, { MinTextSize = 14 })
 local function showGoals(roster: any)
-	goals.Text = Goals.hud(Config, roster)
+	goals.Text = Goals.hud(Config, roster, player:GetAttribute("Blessings") or 0)
 end
 showGoals({})
 

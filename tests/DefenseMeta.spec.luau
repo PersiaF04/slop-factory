@@ -72,7 +72,7 @@ return function(t)
 	t.test("levels cost Coins, grow damage and stop at the max", function()
 		local economy = Economy.new(Config.currencies)
 		local data = Meta.defaults(Config)
-		t.expect(Meta.levelCost(Config, 1) == 100 and Meta.levelCost(Config, 3) == 225)
+		t.expect(Meta.levelCost(Config, 1) == 100 and Meta.levelCost(Config, 3) == 144)
 		t.expect(not Meta.levelUp(Config, economy, "p", data, "pebble_flinger"), "no Coins")
 		t.expect(not Meta.levelUp(Config, economy, "p", data, "spark_totem"), "not owned")
 		data.currencies.Coins = 250
@@ -118,6 +118,10 @@ return function(t)
 		t.expect(Meta.reward(Config, { wave = 4, result = "lost" }) == 30)
 		t.expect(Meta.reward(Config, { wave = 10, result = "won" }) == 200)
 		t.expect(Meta.reward(Config, { wave = 0, result = "lost" }) == 0)
+		local share = Config.rewards.killShare
+		t.expect(
+			Meta.reward(Config, { wave = 4, result = "lost", bounty = 100 }) == 30 + 100 * share
+		)
 	end)
 
 	t.test("summon pity: a dry streak guarantees the pity rarity, and resets on one", function()
