@@ -3,24 +3,20 @@
 -- clip variant, and, once the spec has a live place, a Roblox deep link that passes the code
 -- as launchData. The game reads it from the joining player's join data and logs it, so the
 -- dashboard can count plays per platform per clip. Codes never hold anything personal.
-local Attribution = {}
+local Analytics = require("../../packages/framework/src/Analytics")
 
-Attribution.PREFIX = "clip"
+local Attribution = {}
 
 -- "clip:<platform>:<variant id>", e.g. "clip:tiktok:kite-rush-1-hook-payoff-a".
 function Attribution.code(platform: string, variant: string): string
 	assert(string.match(platform, "^%w+$"), `bad platform {platform}`)
 	assert(string.match(variant, "^[%w%-]+$"), `bad variant id {variant}`)
-	return `{Attribution.PREFIX}:{platform}:{variant}`
+	return `clip:{platform}:{variant}`
 end
 
 -- The platform and variant id in a code, or nil for anything else (a friend's invite, junk).
-function Attribution.parse(code: string?): (string?, string?)
-	if type(code) ~= "string" then
-		return nil, nil
-	end
-	return string.match(code, `^{Attribution.PREFIX}:(%w+):([%w%-]+)$`)
-end
+-- The game parses join data with the same function.
+Attribution.parse = Analytics.clipSource
 
 local function encode(text: string): string
 	return (
