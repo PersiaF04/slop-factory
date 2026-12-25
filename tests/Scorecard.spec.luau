@@ -20,12 +20,45 @@ return function(t)
 		end
 	end)
 
-	t.test("an unmeasured item fails and names what it waits on", function()
+	-- Templates whose HUD is placed through Slots.luau and fits every screen; only grows.
+	local DEVICES_PASS = { "tycoon" }
+	t.test("lifted templates pass devices", function()
 		for _, row in rows do
-			local r = row.results.devices
-			t.expect(not r.ok, `{row.name} devices passes without a measurement`)
-			t.expect(string.find(r.note, "not measured", 1, true), r.note)
+			if table.find(DEVICES_PASS, row.name) then
+				t.expect(row.results.devices.ok, `{row.name}: {row.results.devices.note}`)
+			end
 		end
+	end)
+
+	t.test("devices passes only with a Slots.luau whose slots fit every screen", function()
+		for _, row in rows do
+			local r, hud = row.results.devices, `templates/{row.name}/src/shared/Slots.luau`
+			if not fs.isFile(hud) then
+				t.expect(
+					not r.ok and string.find(r.note, `not measured: no {hud}`, 1, true),
+					r.note
+				)
+			end
+		end
+		local safe = "gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets\n"
+		local hud =
+			{ go = { size = { 0.2, 0.08 }, pos = { 0.5, 1 }, anchor = { 0.5, 1 }, tap = true } }
+		t.expect(Score.devices(safe, hud).ok, Score.devices(safe, hud).note)
+		local raw = Score.devices(safe .. "b.Position = UDim2.fromScale(0.5, 0.5)", hud)
+		t.expect(
+			not raw.ok
+				and string.find(raw.note, "line 2: place it through a Slots.luau slot", 1, true),
+			raw.note
+		)
+		local small =
+			{ go = { size = { 0.05, 0.05 }, pos = { 0, 0 }, anchor = { 0, 0 }, tap = true } }
+		local tiny = Score.devices(safe, small)
+		t.expect(
+			not tiny.ok and string.find(tiny.note, "phone go: touch target", 1, true),
+			tiny.note
+		)
+		local offset = Score.devices(safe .. "b.Size = UDim2.fromOffset(40, 40)", hud)
+		t.expect(not offset.ok and string.find(offset.note, "Offset only", 1, true), offset.note)
 	end)
 
 	t.test("time to fun and session goals come from the new-player bot", function()

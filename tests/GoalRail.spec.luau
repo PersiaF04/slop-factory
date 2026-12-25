@@ -77,4 +77,17 @@ return function(t)
 		queue[1].progress = 0.6
 		t.expect(GoalRail.step(state, queue, 0.1, true)[1].fill == 0.6)
 	end)
+
+	t.test("endowed progress pre-fills only the first track, within 10-20%", function()
+		local state = GoalRail.new(0.15)
+		local queue = goals({ { "Earn 10 coins", 0 }, { "Buy the first upgrade", 0 } })
+		local rail = GoalRail.step(state, queue, 0)
+		t.expect(rail[1].fill == 0.15 and rail[2].fill == 0, `first {rail[1].fill}`)
+		queue[1].progress = 1
+		t.expect(GoalRail.step(state, queue, 0, true)[1].effect == "celebrate")
+		table.remove(queue, 1)
+		t.expect(GoalRail.step(state, queue, 0)[1].fill == 0, "the next goal starts unendowed")
+		t.expect(GoalRail.new(0.5).endowed == 0.2 and GoalRail.new(0.01).endowed == 0.1)
+		t.expect(GoalRail.new().endowed == 0, "off by default")
+	end)
 end
