@@ -1,0 +1,13 @@
+# Mechanics players expect from a growing game today (#295 part 4). `uses` names code in
+# templates/grow/src that proves the mechanic; `gap` names the #295 part that adds it.
+genre: grow
+mechanics:
+  - { id: plant-and-harvest, uses: [Rules.plant, Rules.harvest] }
+  - { id: real-time-growth, uses: [Rules.progress] }
+  - { id: mutations, uses: [Rules.mutation] }
+  - { id: weather-events, uses: [Rules.weather] }
+  - { id: sell-crops, uses: [Rules.sell] }
+  - { id: seed-shop-restock, uses: [Rules.restock, Rules.buySeed] }
+  - { id: plot-expansion, uses: [Rules.expand] }
+  - { id: visit-gardens, gap: 10 }
+  - { id: trading, gap: 10 }
