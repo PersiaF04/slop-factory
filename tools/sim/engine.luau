@@ -38,7 +38,7 @@ function Engine.run(model: any, config: any, rules: any, days: number): any
 		if best.rebirth then
 			pending = { at = t, income = rate }
 		end
-		best.buy(state)
+		best.buy(state, t)
 		table.insert(report.unlocks, { at = t, goal = best.name })
 	end
 	if pending and total - pending.at > rules.rebirthPaybackSeconds then
