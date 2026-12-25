@@ -2,7 +2,7 @@
 -- characters made for this project). The factory CLI generates this from games/<slug>/spec.yaml.
 -- Product and pass ids are placeholders until the game's products exist on Roblox.
 
-return {
+local config = {
 	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
 	audience = "all-ages",
 	name = "Goofball Heist",
@@ -81,3 +81,12 @@ return {
 		},
 	},
 }
+
+-- Live ops (LiveOps.start): the daily streak pays Cash from `returns.daily`. Timed events
+-- come from the LiveConfig entry (`lune run tools/liveops`); the weekend boost is local.
+config.liveops = {
+	streak = { currency = config.cash, rewards = config.returns.daily, resetHour = 0 },
+	events = {},
+}
+
+return config
