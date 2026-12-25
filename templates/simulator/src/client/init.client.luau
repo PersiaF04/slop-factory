@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
+local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
@@ -168,6 +169,55 @@ remotes.TradeSync.OnClientEvent:Connect(function(view)
 	refreshPets()
 end)
 refreshPets() -- hides the trade controls until a trade opens
+
+-- Goal rail (#295 part 17): next egg, next zone, next rebirth, then the index; bars ease
+-- toward live progress, glow past 80% and flash on completion as the next goal slides in.
+local rail, slots = GoalRail.new(), {}
+local glow, flashUntil = Color3.fromRGB(255, 205, 70), {}
+for i = 1, GoalRail.MAX_SLOTS do
+	local frame = make("Frame", {
+		Size = UDim2.fromScale(0.4, 0.045),
+		Position = UDim2.fromScale(0.5, 0.1 + (i - 1) * 0.05),
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundTransparency = 0.5,
+	}, gui)
+	local fill = make("Frame", { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, frame)
+	fill.BackgroundColor3 = Color3.fromRGB(90, 200, 120)
+	local label = make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true }, frame)
+	label.BackgroundTransparency = 1
+	make("UITextSizeConstraint", { MinTextSize = 14 }, label)
+	slots[i] = { frame = frame, fill = fill, label = label, idle = frame.BackgroundColor3 }
+end
+task.spawn(function()
+	while true do
+		local stats = player:FindFirstChild("leaderstats")
+		local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
+		local seen = { balance = if balance then balance.Value else 0, unlocked = {}, pets = {} }
+		seen.rebirths, seen.hatched = player:GetAttribute("Rebirths") or 0, 0
+		for _, zone in Config.zones do
+			seen.unlocked[zone.id] = player:GetAttribute(`Zone_{zone.id}`) == true
+		end
+		for _, item in items do
+			seen.pets[item.id], seen.hatched = true, seen.hatched + 1
+		end
+		seen.full = seen.hatched >= Config.inventory.capacity
+		local shown = GoalRail.step(rail, Rules.goals(Config, seen), 0.1)
+		for i, slot in slots do
+			local goal = shown[i]
+			slot.frame.Visible = goal ~= nil
+			if goal then
+				flashUntil[i] = if goal.effect == "celebrate"
+					then os.clock() + 0.6
+					else flashUntil[i]
+				local lit = goal.effect == "pulse" or os.clock() < (flashUntil[i] or 0)
+				slot.label.Text = `{goal.horizon}: {goal.text}`
+				slot.fill.Size = UDim2.fromScale(goal.fill, 1)
+				slot.frame.BackgroundColor3 = if lit then glow else slot.idle
+			end
+		end
+		task.wait(0.1)
+	end
+end)
 -- Trade asks the nearest other player; the trade opens once they tap Trade too.
 button("Trade", UDim2.fromScale(0.1, 0.1), UDim2.fromScale(0.12, 0.07), function()
 	local others = {}
@@ -236,6 +286,56 @@ remotes.BoardSync.OnClientEvent:Connect(function(rows: { string })
 	for _, row in rows do
 		make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row }, board)
 	end
+end)
+
+-- Gust Hour banner (timed event): live countdown on the server's clock.
+local banner = make("TextLabel", {
+	Size = UDim2.fromScale(0.3, 0.04),
+	Position = UDim2.fromScale(0.5, 0.26),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextScaled = true,
+	BackgroundTransparency = 0.5,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, banner)
+task.spawn(function()
+	while true do
+		local now = math.floor(workspace:GetServerTimeNow())
+		banner.Text = Rules.gustBanner(Config, now)
+		banner.BackgroundColor3 = if Rules.gust(now)
+			then Color3.fromRGB(255, 205, 70)
+			else Color3.fromRGB(40, 40, 60)
+		task.wait(1)
+	end
+end)
+
+-- Join toasts for the return hooks (server-granted): offline earnings and the daily streak.
+local toast = make("TextLabel", {
+	Size = UDim2.fromScale(0.5, 0.1),
+	Position = UDim2.fromScale(0.5, 0.3),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextScaled = true,
+	Visible = false,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, toast)
+local toasts = {}
+remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, streak: number?)
+	local text = Rules.HOOK_TEXT
+	table.insert(
+		toasts,
+		if kind == "daily"
+			then string.format(
+				text.daily,
+				streak or 1,
+				Rules.abbreviate(amount),
+				Config.egg.currency
+			)
+			else string.format(text.away, Rules.abbreviate(amount), Config.train.currency)
+	)
+	toast.Text, toast.Visible = table.concat(toasts, "\n"), true
+	task.delay(6, function()
+		table.remove(toasts, 1)
+		toast.Text, toast.Visible = table.concat(toasts, "\n"), #toasts > 0
+	end)
 end)
 
 OnboardingHint.mount(gui, player) -- server-driven first-minute hints
