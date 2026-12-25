@@ -55,8 +55,8 @@ local function luck(player: Player, data: any): number
 	end)
 end
 
--- The equipped wisp: one glowing part per player, welded beside the head (the client
--- orbits it locally), coloured by rarity.
+-- The equipped wisp: one glowing part per player, welded beside the head and coloured by
+-- rarity.
 local function wear(player: Player, data: any)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
