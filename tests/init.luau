@@ -190,6 +190,7 @@ local SPECS = {
 	DefenseKit = require("./DefenseKit.spec"),
 	CollectorKit = require("./CollectorKit.spec"),
 	ObbyKit = require("./ObbyKit.spec"),
+	ObbyWorld = require("./ObbyWorld.spec"),
 	Leaderboards = require("./Leaderboards.spec"),
 	EngineShard = require("./EngineShard.spec"),
 	Benchmarks = require("./Benchmarks.spec"),
