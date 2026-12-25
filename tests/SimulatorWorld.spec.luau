@@ -42,6 +42,11 @@ return function(t)
 					t.expect(root.Plaza:FindFirstChild(name) ~= nil, `missing {name}`)
 				end
 				t.expect(root.Plaza.Spawn:IsA("SpawnLocation"), "Spawn is a SpawnLocation")
+				local sign = root.Plaza.Egg:FindFirstChildOfClass("BillboardGui")
+				t.expect(
+					sign and sign.StudsOffset.Y > root.Plaza.Egg.Size.Y / 2,
+					"egg sign clears it"
+				)
 				local zones = root.Zones:GetChildren()
 				t.expect(#zones == #entry.config.zones, `{#zones} zones`)
 				local lastY = -math.huge

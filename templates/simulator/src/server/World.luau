@@ -57,10 +57,10 @@ function World.build(config: any, MapKit: any, rbx: any, parent: any): any
 	local trainSpot = block(plaza, "TrainSpot", v(12, 1, 12), at(-18, 0.5, 0), palette.primary)
 	trainSpot.Material = rbx.Enum.Material.Neon
 	label(trainSpot, config.train.currency)
-	local pedestal = block(plaza, "EggPedestal", v(6, 4, 6), at(18, 2, -12), palette.ground)
+	block(plaza, "EggPedestal", v(6, 4, 6), at(18, 2, -12), palette.ground)
 	local egg = block(plaza, "Egg", v(4, 5, 4), at(18, 6.5, -12), palette.accent)
 	egg.Shape = rbx.Enum.PartType.Ball
-	label(pedestal, `{config.egg.name}: {config.egg.cost} {config.egg.currency}`)
+	label(egg, `{config.egg.name}: {config.egg.cost} {config.egg.currency}`)
 	local shop = model("ShopStand", plaza)
 	block(shop, "Counter", v(10, 3, 4), at(18, 1.5, 12), palette.ground)
 	for side = -1, 1, 2 do
