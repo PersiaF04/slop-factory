@@ -1,0 +1,8 @@
+# Sample brief for tests: made-up heat, not research.
+as_of: "2026-12-20"
+genres:
+  - { genre: grow, heat: 5, evidence_date: "2026-12-18", source: sample notes }
+  - { genre: obby, heat: 2, evidence_date: "2026-12-01" }
+  - { genre: horror, heat: 4, evidence_date: "2026-12-20" }
+rising_mechanics: [co-op raids, shared garden plots]
+saturated_loops: [click to gain strength]
