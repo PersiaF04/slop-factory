@@ -169,6 +169,10 @@ for index, item in store do
 end
 
 local index: { [string]: number } = {}
+local wisps: { [string]: any } = {} -- by id
+for _, item in Config.collection.collectibles do
+	wisps[item.id] = item
+end
 local function clear(frame: Instance)
 	for _, child in frame:GetChildren() do
 		if child:IsA("GuiObject") then
@@ -277,6 +281,22 @@ local function gift()
 end
 player:GetAttributeChangedSignal("StreakGift"):Connect(gift)
 gift()
+-- Overnight wisps: the free rolls the server made while the player was away, once per join.
+local function away()
+	local rolls = player:GetAttribute("AwayRolls") or 0
+	local best = wisps[player:GetAttribute("AwayBest") or ""]
+	if rolls > 0 and best then
+		banner.Text = Rules.awayText(rolls, best)
+		local kind = Rules.rollFeel(Config, best.rarity, false, 0) :: Feedback.Kind
+		Feedback.play(gui, "Away", if kind == "tap" then "reward" else kind, {
+			amount = rolls,
+			target = banner,
+			settings = settings,
+		})
+	end
+end
+player:GetAttributeChangedSignal("AwayBest"):Connect(away)
+away()
 for _, attribute in { "Luck", "Dry", "Equipped" } do
 	player:GetAttributeChangedSignal(attribute):Connect(render)
 end
