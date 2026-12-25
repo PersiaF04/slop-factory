@@ -1,5 +1,7 @@
 local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 local Spec = require("../tools/factory/spec")
+local TycoonConfig = require("../templates/tycoon/src/shared/Config")
 
 local SAMPLE = fs.readFile("games/kite-rush/spec.yaml")
 
@@ -75,5 +77,59 @@ return function(t)
 			)
 		end
 		t.expect(select(2, Spec.parse(obby, "racer"))[1] == "template: unknown template racer")
+	end)
+
+	t.test("tycoon specs: template sample valid, broken build orders named", function()
+		local yaml = serde.encode("yaml", TycoonConfig)
+		local spec, errors = Spec.parse(yaml, "tycoon")
+		t.expect(spec ~= nil and #spec.buttons == 5, table.concat(errors, "\n"))
+		local function broken(change: (any) -> ()): string
+			local copy = serde.decode("yaml", yaml)
+			change(copy)
+			return table.concat(select(2, Spec.parse(serde.encode("yaml", copy), "tycoon")), "\n")
+		end
+		for _, case in
+			{
+				{
+					"buttons[1]: must be a free dropper",
+					function(c)
+						c.buttons[1].cost = 5
+					end,
+				},
+				{
+					"buttons[3].requires: must name an earlier",
+					function(c)
+						c.buttons[3].requires = "walls"
+					end,
+				},
+				{
+					"buttons[2].id: duplicate dropper1",
+					function(c)
+						c.buttons[2].id = "dropper1"
+					end,
+				},
+				{
+					"buttons[3]: a dropper needs value",
+					function(c)
+						c.buttons[3].interval = nil
+					end,
+				},
+				{
+					"cash: unknown currency Gold",
+					function(c)
+						c.cash = "Gold"
+					end,
+				},
+				{
+					"buttons[2].kind: must be one of",
+					function(c)
+						c.buttons[2].kind = "lava"
+					end,
+				},
+			}
+		do
+			local found = broken(case[2])
+			t.expect(string.find(found, case[1], 1, true), `{case[1]} -> {found}`)
+		end
 	end)
 end
