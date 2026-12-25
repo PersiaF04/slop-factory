@@ -22,6 +22,7 @@ local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Fighter.Rules)
 local Style = require(Framework.Style)
+local StreakPanel = require(Framework.StreakPanel)
 local StyleFx = require(Framework.StyleFx)
 local remotes = ReplicatedStorage:WaitForChild("FighterRemotes")
 local player = Players.LocalPlayer
@@ -41,6 +42,9 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
+-- Daily streak (Coins) and live events: StreakSync in, ClaimStreak out (#337).
+remotes:WaitForChild("StreakSync")
+StreakPanel.mount(remotes, nil, { gui = gui })
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none

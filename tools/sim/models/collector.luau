@@ -75,7 +75,7 @@ function Model.goals(state: any): { any }
 	weakest = if placed < config.base.slots then -1 else weakest
 	local rate = Model.income(state)
 	for _, item in config.collection.collectibles do
-		if item.income > weakest then
+		if item.income > weakest and (item.rebirths or 0) <= (data.rebirths or 0) then
 			local cost = math.max(state.balance, item.value) + rate * beltWait(state, item)
 			table.insert(goals, {
 				name = `buy {item.id}`,
