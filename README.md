@@ -30,7 +30,7 @@ The [owner's guide](docs/owner-guide.md) walks one game through every step.
 
 1. **Spec**: the owner writes the game's names, prices and one unique mechanic in a spec. `lune run tools/factory init <template> <slug>` ([spec fields](docs/spec.md))
 2. **Generate**: the factory checks the spec and writes the game's config and Rojo project. `lune run tools/factory new <template> games/<slug>/spec.yaml` ([factory CLI](docs/factory-cli.md#generate))
-3. **Check**: CI lints, tests, playtests with bots and simulates 7 days of each economy. `lune run tools/sim -- games/<slug>/spec.yaml --days 7` ([checks](docs/checks.md))
+3. **Check**: CI lints, tests, playtests with bots and simulates 7 days of each economy that has a sim model. `lune run tools/sim -- games/<slug>/spec.yaml --days 7` ([checks](docs/checks.md))
 4. **Publish**: CI publishes the DEV place on merge and the live place on a `v*` tag. `lune run tools/publish <slug> dev dry-run` ([publish](docs/publish.md#publish))
 5. **Back up**: a nightly job snapshots every published game's saves. `lune run tools/backup <slug> <out.json>` ([back up](docs/publish.md#back-up))
 6. **Measure**: a dashboard shows retention, session length and Robux per player for each game. `lune run tools/dashboard <export.json> build/dashboard.html` ([measure](docs/measure.md#measure))
