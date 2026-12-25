@@ -1,5 +1,6 @@
 local Collectibles = require("../packages/framework/src/Collectibles")
 local FakeProfileStore = require("./FakeProfileStore")
+local fs = require("@lune/fs")
 local Inventory = require("../packages/framework/src/Inventory")
 local Trades = require("../packages/framework/src/Trades")
 
@@ -113,6 +114,20 @@ return function(t)
 		t.expect(trades.confirm(trade, "b") and ids(saves.a) == "nova_owl")
 		t.expect(checks == "true,true,true,true", checks)
 		t.expect(not trades.escrowed("a", pup) and trades.open("a", "b") ~= nil, "closed after")
+	end)
+
+	t.test("every template that trades persists the journal and finishes it on load", function()
+		for _, template in fs.readDir("templates") do
+			local path = `templates/{template}/src/server/init.server.luau`
+			local server = if fs.isFile(path) then fs.readFile(path) else ""
+			if string.find(server, "Trades.new(", 1, true) then
+				for _, needed in
+					{ "persist = function", "Trades.recover(", "defaults.pendingTrades = {}" }
+				do
+					t.expect(string.find(server, needed, 1, true), `{template} lacks {needed}`)
+				end
+			end
+		end
 	end)
 
 	t.test("journal: recovery runs a pending trade once, however often it is called", function()

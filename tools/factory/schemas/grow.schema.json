@@ -43,6 +43,14 @@
         "max": { "type": "integer", "minimum": 0, "maximum": 8 }
       }
     },
+    "compost": {
+      "type": "object", "additionalProperties": false, "required": ["cost", "bonus"],
+      "$comment": "Endless sell-price upgrade once the plot is fully expanded: level n costs cost * n",
+      "properties": {
+        "cost": { "type": "integer", "minimum": 1 },
+        "bonus": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      }
+    },
     "weather": {
       "type": "object", "additionalProperties": false, "required": ["every", "lasts", "events"],
       "properties": {

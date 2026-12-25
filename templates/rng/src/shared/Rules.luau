@@ -277,23 +277,29 @@ function Rules.goalLines(config: any, index: { [string]: number }, dry: number):
 	return `{short}\n{long}`
 end
 
--- Daily streak (framework DailyStreak days, server clock): the first visit of each day grants
--- returns.daily[streak] free potions from `now`. Returns the potions granted (0 if already
--- claimed today); data.daily = { day, streak } as DailyStreak keeps it. `DailyStreak` is the
--- framework module, passed in so these rules stay free of Roblox paths.
-function Rules.claimDaily(config: any, data: any, now: number, DailyStreak: any): number
-	local daily = { currency = "", rewards = config.returns.daily }
-	local streak = DailyStreak.next(daily, data, now)
-	if streak == 0 then
-		return 0
-	end
-	local potions = DailyStreak.reward(daily, streak)
-	for _ = 1, potions do
-		Rules.grantPotion(config, data, now)
-	end
-	data.daily = { day = DailyStreak.dayIndex(daily, now), streak = streak }
-	return potions
+-- Framework LiveOps options (Config.liveops, Config.returns): the daily streak pays
+-- returns.daily[streak] free Luck Potions (an rng spec has no currencies, so the factory gives
+-- it no streak of its own), plus the spec's live events.
+function Rules.liveops(liveops: any?, returns: any): any
+	local events = if liveops then liveops.events else nil
+	return {
+		streak = { currency = "potions", rewards = returns.daily, resetHour = 0 },
+		events = events or {},
+	}
 end
+
+-- The wallet LiveOps pays the streak into: each potion starts now (`now()`, unix seconds).
+function Rules.potionWallet(config: any, now: () -> number): any
+	return {
+		apply = function(_self: any, _owner: any, data: any, grant: any): (boolean, string?)
+			for _ = 1, grant.amount do
+				Rules.grantPotion(config, data, now())
+			end
+			return true, nil
+		end,
+	}
+end
+
 function Rules.streak(day: number, potions: number): string
 	return `Day {day} streak: {potions} free Luck Potion{if potions == 1 then "" else "s"}!`
 end
