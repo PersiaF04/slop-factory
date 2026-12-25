@@ -200,6 +200,25 @@ function Rules.moments(prev: any?, now: any): { [string]: any }
 	}
 end
 
+-- Power board rows for the HUD: the top `shown` entries ({ rank, name, score }), then the
+-- viewer's own row with the points that pass the next fighter above, a "one more" goal.
+function Rules.boardRows(entries: { any }, viewer: any, shown: number): { string }
+	local rows, listed, above = {}, false, nil
+	for _, entry in entries do
+		listed = listed or entry.userId == viewer.userId
+		above = if entry.score > viewer.score then entry else above
+		if entry.rank <= shown then
+			table.insert(rows, `#{entry.rank} {entry.name} {entry.score}`)
+		end
+	end
+	if listed and #entries <= shown then
+		return rows
+	end
+	local gap = if above then `  +{above.score - viewer.score + 1} → #{above.rank}` else ""
+	table.insert(rows, `▶ {viewer.name} {viewer.score}{gap}`)
+	return rows
+end
+
 -- A fresh save: no coins, untrained stats and no timers.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies, stats = {}, {}
