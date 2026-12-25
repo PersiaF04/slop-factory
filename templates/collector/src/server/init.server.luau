@@ -16,6 +16,7 @@ local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Collector.Rules)
 local SaveSchema = require(Framework.SaveSchema)
+local Trades = require(Framework.Trades)
 local Saves = require(Framework.Saves)
 local Validate = require(Framework.Validate)
 
@@ -40,6 +41,7 @@ local collection = Collectibles.new(Config.collection)
 local heist = Heist.new()
 local belt = { offers = {}, next = 0 }
 local plotOf: { [Player]: number } = {}
+local rng = Random.new()
 
 -- One Inventory per slot count: the Extra Slots pass raises a player's base slots.
 local inventories: { [number]: any } = {}
@@ -61,8 +63,8 @@ local function event(name: string): RemoteEvent
 	remoteEvent.Parent = remotes
 	return remoteEvent
 end
--- Server -> client: the player's own inventory (read-only on the client).
-local inventorySync = event("InventorySync")
+-- Server -> client: the player's own inventory, and everyone's bases plus the belt.
+local inventorySync, worldSync = event("InventorySync"), event("WorldSync")
 
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
@@ -93,6 +95,169 @@ remote("Place", { Validate.string(16), Validate.boolean() }, function(player, da
 	end
 end)
 
+-- Server-measured distance from a player's character to a point (huge when not spawned).
+local function distance(player: Player, point: Vector3): number
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return if root then ((root :: BasePart).Position - point).Magnitude else math.huge
+end
+
+remote("Lock", {}, function(player)
+	Heist.lock(Config, heist, player, os.clock())
+end)
+
+remote(
+	"Grab",
+	{ Validate.integer(1, 2 ^ 53), Validate.string(16) },
+	function(player, _, userId, uid)
+		local victim = Players:GetPlayerByUserId(userId)
+		local victimData = victim and plotOf[victim] and saves.get(victim)
+		if victimData then
+			local reach = distance(player, basePosition(plotOf[victim]))
+			Heist.grab(Config, heist, player, victim, victimData, uid, reach, os.clock())
+		end
+	end
+)
+
+remote("Deliver", {}, function(player, data)
+	local inventory = inventoryFor(player) -- may yield on a first pass lookup: before the steal
+	local steal = heist.steals[player]
+	local victimData = steal and saves.get(steal.victim)
+	if victimData and plotOf[player] then
+		local home = distance(player, basePosition(plotOf[player]))
+		Heist.deliver(Config, heist, inventory, player, data, victimData, home, os.clock())
+		inventorySync:FireClient(steal.victim, victimData.inventory)
+	end
+end)
+
+-- Defend: the owner tags a thief within reach and the character goes straight back.
+remote("Tag", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	local thief = Players:GetPlayerByUserId(userId)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if thief and root then
+		local reach = distance(thief, (root :: BasePart).Position)
+		Heist.defend(Config, heist, player, thief, reach)
+	end
+end)
+
+-- Trades (#5): both players ask each other, offer stored characters, then both confirm.
+-- Placed (and so carried) characters can't be offered: Trades refuses equipped items.
+local trades = Trades.new({
+	inventory = Inventory.new({
+		collection = collection,
+		capacity = Config.base.storage,
+		slots = 0,
+	}),
+	getData = saves.get,
+	maxValueRatio = Config.trade.maxValueRatio,
+})
+local asked: { [Player]: Player } = {}
+local tradeOf: { [Player]: any } = {}
+local tradeSync = event("TradeSync")
+
+-- Sends each side its view: the other player, both offers (theirs as character ids), confirms.
+local function syncTrade(trade: any, open: boolean)
+	for index, player in trade.players do
+		local other = trade.players[3 - index]
+		local otherData = saves.get(other)
+		local theirs = {}
+		for _, uid in trade.offers[other] do
+			local item = otherData and otherData.inventory[uid]
+			table.insert(theirs, if item then item.id else "?")
+		end
+		tradeOf[player] = if open then trade else nil
+		tradeSync:FireClient(
+			player,
+			if open
+				then {
+					with = other.UserId,
+					mine = trade.offers[player],
+					theirs = theirs,
+					confirmed = { trade.confirmed[player] == true, trade.confirmed[other] == true },
+				}
+				else nil
+		)
+		local data = saves.get(player)
+		if data then
+			inventorySync:FireClient(player, data.inventory)
+		end
+	end
+end
+
+remote("TradeAsk", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	local other = Players:GetPlayerByUserId(userId)
+	if other and saves.get(other) and Rules.ask(asked, player, other) then
+		local trade = trades.open(player, other)
+		if trade then
+			syncTrade(trade, true)
+		end
+	end
+end)
+
+remote("TradeOffer", { Rules.uidList(Config.trade.size) }, function(player, _, uids)
+	local trade = tradeOf[player]
+	if trade and trades.offer(trade, player, uids) then
+		syncTrade(trade, true)
+	end
+end)
+
+remote("TradeConfirm", {}, function(player)
+	local trade = tradeOf[player]
+	if trade then
+		trades.confirm(trade, player)
+		syncTrade(
+			trade,
+			not (trade.confirmed[trade.players[1]] and trade.confirmed[trade.players[2]])
+		)
+	end
+end)
+
+remote("TradeCancel", {}, function(player)
+	local trade = tradeOf[player]
+	if trade then
+		trades.close(trade)
+		syncTrade(trade, false)
+	end
+end)
+
+-- Every second: pay income, then send the shared world state to every client.
+task.spawn(function()
+	local sinceOffer = math.huge
+	while true do
+		task.wait(1)
+		sinceOffer += 1
+		if sinceOffer >= Config.belt.every then
+			sinceOffer = 0
+			Rules.addOffer(
+				Config,
+				belt,
+				Collectibles.roll(collection, function()
+					return rng:NextNumber()
+				end).id,
+				os.clock()
+			)
+		end
+		local bases = {}
+		for player, plot in plotOf do
+			local data = saves.get(player)
+			if data then
+				local bonus = Rules.passBonus(Config, function(passId)
+					return passes.owns(player, passId)
+				end)
+				local carried = Heist.carried(heist, player)
+				local amount = Rules.income(collection, data, carried, bonus)
+				economy:apply(
+					player,
+					data,
+					{ currency = Config.cash, amount = amount, reason = "Gameplay" }
+				)
+				local locked = Heist.isLocked(heist, player, os.clock())
+				bases[tostring(player.UserId)] = Rules.baseView(data, plot, carried, locked)
+			end
+		end
+		worldSync:FireAllClients({ belt = belt.offers, bases = bases, now = os.clock() })
+	end
+end)
+
 Players.PlayerAdded:Connect(function(player)
 	local data = saves.load(player)
 	if not data then
@@ -112,6 +277,10 @@ Players.PlayerAdded:Connect(function(player)
 	pad.Parent = workspace
 	player.CharacterAdded:Connect(function(character)
 		character:PivotTo(CFrame.new(basePosition(plot) + Vector3.new(0, 4, 0)))
+		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+		humanoid.Died:Connect(function()
+			Heist.drop(heist, player) -- the carried character goes back to its owner
+		end)
 	end)
 	player:LoadCharacter()
 	inventorySync:FireClient(player, data.inventory)
@@ -119,6 +288,11 @@ end)
 
 Players.PlayerRemoving:Connect(function(player)
 	Heist.forget(heist, player)
+	asked[player] = nil
+	if tradeOf[player] then
+		trades.close(tradeOf[player])
+		syncTrade(tradeOf[player], false)
+	end
 	local pad = plotOf[player] and workspace:FindFirstChild(`Base{plotOf[player]}`)
 	if pad then
 		pad:Destroy()
