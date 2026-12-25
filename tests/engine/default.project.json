@@ -14,7 +14,8 @@
         "tycoon": { "$path": "../../templates/tycoon/src/shared" },
         "fighter": { "$path": "../../templates/fighter/src/shared" },
         "rpg": { "$path": "../../templates/rpg/src/shared" },
-        "rng": { "$path": "../../templates/rng/src/shared" }
+        "rng": { "$path": "../../templates/rng/src/shared" },
+        "grow": { "$path": "../../templates/grow/src/shared" }
       }
     },
     "ServerScriptService": {
