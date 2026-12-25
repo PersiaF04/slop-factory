@@ -60,6 +60,12 @@ Emulator for an iPhone-size phone, an iPad-size tablet, 1080p desktop and a
 console (10-foot) view, plus a gamepad pass. Touch targets must be at least
 44 pt and every action must answer through a keyboard, gamepad and touch input.
 
+To preview the engagement kit's panels without a play session, install the
+[flipbook](https://github.com/flipbook-labs/flipbook) Studio plugin (MIT,
+dev tooling only — it never ships in a build). `rojo serve` the root project
+and pick a story under `FrameworkStories`: every kit module renders its
+empty, nearly-done, complete and reduced-motion states in one sheet.
+
 ## 4. Publish dev
 
 Give the spec a `publish` block (universe and place ids from Creator Hub), then:
@@ -104,7 +110,7 @@ lune run tools/trailer/thumbs games/<slug>/spec.yaml <captures> build/thumbs
 
 Plan a trailer, a 5-10 clip series and thumbnails — each prints its plan JSON.
 Render them with the Remotion composition (`cd tools/trailer && npm install &&
-npm run render -- out.mp4 --props=<plan.json>`; `npm run render:series -- <clips dir> <out dir>` renders a whole series to `<id>.mp4`, skipping up-to-date videos; `npm run still` for thumbs).
+npm run render -- out.mp4 --props=<plan.json>`; `npm run render:series -- <clips dir> <out dir>` renders a whole series to `<id>.mp4`, skipping up-to-date videos (`--force` re-renders); `npm run still` for thumbs).
 Then judge, export and schedule:
 
 ```sh

@@ -267,7 +267,7 @@ return function(t)
 	t.test("grow specs: template sample valid, broken gardens named", function()
 		local yaml = serde.encode("yaml", SamplePromo.with(GrowConfig))
 		local spec, errors = Spec.parse(yaml, "grow")
-		t.expect(spec ~= nil and #spec.seeds == 3, table.concat(errors, "\n"))
+		t.expect(spec ~= nil and #spec.seeds == 5, table.concat(errors, "\n"))
 		local function broken(change: (any) -> ()): string
 			local copy = serde.decode("yaml", yaml)
 			change(copy)

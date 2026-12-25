@@ -15,7 +15,7 @@ return {
 	daily = {
 		rewards = { 20, 40, 60, 100, 150, 250, 500 },
 	},
-	expansion = { cost = 500, max = 4, slots = 3 },
+	expansion = { cost = 250, max = 4, slots = 3 },
 	index = { setBonus = 0.5 },
 	liveops = {
 		events = {},
@@ -64,12 +64,28 @@ return {
 			stock = 8,
 		},
 		{
+			cost = 40,
+			growSeconds = 180,
+			id = "sunpea",
+			name = "Sunpea",
+			sellValue = 70,
+			stock = 6,
+		},
+		{
 			cost = 120,
 			growSeconds = 600,
 			id = "dewmelon",
 			name = "Dewmelon",
 			sellValue = 200,
 			stock = 4,
+		},
+		{
+			cost = 450,
+			growSeconds = 1500,
+			id = "lanternfig",
+			name = "Lanternfig",
+			sellValue = 850,
+			stock = 2,
 		},
 		{
 			cost = 1500,
