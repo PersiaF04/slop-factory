@@ -1,4 +1,6 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
+local DailyStreak = require("../packages/framework/src/DailyStreak")
+local Economy = require("../packages/framework/src/Economy")
 local Config = require("../templates/obby/src/shared/Config")
 local Rules = require("../templates/obby/src/shared/Rules")
 
@@ -86,6 +88,24 @@ return function(t)
 		t.expect(
 			Config.trails[1].stage <= 4
 				and Config.trails[#Config.trails].stage == #Config.stages + 1
+		)
+	end)
+
+	t.test("daily streak pays free skip tokens, spent one stage at a time", function()
+		local economy, data, DAY = Economy.new({ "skips" }), Rules.defaults(), 86400
+		local daily = Rules.daily(Config)
+		t.expect(not Rules.useToken(economy, "p", data, 12), "no token yet")
+		for day = 0, 6 do
+			t.expect(DailyStreak.claim(daily, economy, "p", data, 20000 * DAY + day * DAY))
+		end
+		t.expect(data.currencies.skips == 8 and data.daily.streak == 7, "day 7 pays double")
+		t.expect(not DailyStreak.claim(daily, economy, "p", data, 20006 * DAY + 60), "once a day")
+		t.expect(Rules.useToken(economy, "p", data, 12) and data.stage == 2)
+		t.expect(data.currencies.skips == 7, "one token per skip")
+		data.stage = 13
+		t.expect(
+			not Rules.useToken(economy, "p", data, 12) and data.currencies.skips == 7,
+			"kept at the finish"
 		)
 	end)
 end
