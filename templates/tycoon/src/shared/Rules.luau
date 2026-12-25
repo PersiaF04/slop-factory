@@ -343,10 +343,14 @@ function Rules.defaults(config: any): { [string]: any }
 end
 
 -- Save migrations: v2 holds the daily streak in the defaults (a save that already claimed
--- one keeps it).
+-- one keeps it); v3 earned badges.
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -1, streak = 0 }
+		return data
+	end,
+	[2] = function(data: any): any -- v3: badges, none earned yet
+		data.badges = data.badges or {}
 		return data
 	end,
 }
