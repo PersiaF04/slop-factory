@@ -1,0 +1,8 @@
+15:02:01.004  Wisp RNG server started  -  Server - Script:12
+15:02:03.120  PROMO_TIMELINE_BEGIN  -  Server - Moments:72
+15:02:03.121  []  -  Server - Moments:73
+15:02:03.121  PROMO_TIMELINE_END  -  Server - Moments:74
+15:04:40.512  PROMO_TIMELINE_BEGIN  -  Server - Moments:72
+15:04:40.513  [{"t":4.5,"kind":"rare-pull","detail":"storm_wisp"},{"t":31.25,"kind":"milestone","detail":"ember_wisp"}]  -  Server - Moments:73
+15:04:40.513  PROMO_TIMELINE_END  -  Server - Moments:74
+15:04:41.000  Saved profile  -  Server - Saves:88

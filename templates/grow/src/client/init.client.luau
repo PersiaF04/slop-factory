@@ -5,6 +5,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Grow.Config)
 local Goals = require(ReplicatedStorage.Grow.Goals)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
@@ -16,6 +17,11 @@ local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "GrowUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+
+-- Accessibility settings panel on the shared remotes (#340).
+remotes:WaitForChild("SetAccessibility")
+remotes:WaitForChild("AccessibilitySync")
+AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
