@@ -3,8 +3,25 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Framework": { "$path": "../../packages/framework/src" },
-      "Tame": { "$path": "src/shared" }
+      "Framework": {
+        "$path": "../../packages/framework/src"
+      },
+      "Tame": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "TameServer": {
+        "$path": "src/server"
+      }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": {
+          "$path": "../../vendor/ProfileStore.luau"
+        }
+      }
     }
   }
 }

@@ -7,6 +7,7 @@ return {
 	name = "Moonpetal Patch",
 	slug = "moonpetal-patch",
 	saveVersion = 1,
+	theme = { primary = "#5f3dc4", accent = "#63e6be" },
 	currencies = { "Coins" },
 	coins = "Coins",
 	plots = 6,
