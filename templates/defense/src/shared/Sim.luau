@@ -1,0 +1,95 @@
+--!strict
+-- Server-side match simulation: spawns, movement, shots, kills, cash and shared lives all
+-- happen here, so clients can't fake kills or cash. The server calls `step` on a heartbeat
+-- (dt scaled by match speed); big steps are split into ticks of at most TICK seconds.
+
+local Rules = require("./Rules")
+
+local Sim = {}
+Sim.TICK = 0.1
+
+function Sim.new(config: any, difficultyId: string, players: { any }): any
+	local match = Rules.newMatch(config, difficultyId, players)
+	match.difficulty, match.players = difficultyId, players
+	match.wave, match.time, match.queue, match.enemies, match.nextEnemy = 0, 0, {}, {}, 0
+	match.result = nil :: string?
+	return match
+end
+
+-- Starts the next wave once the last one is fully cleared.
+function Sim.startWave(config: any, match: any): boolean
+	if
+		match.result
+		or #match.queue > 0
+		or next(match.enemies)
+		or match.wave >= config.match.waves
+	then
+		return false
+	end
+	match.wave += 1
+	for _, spawn in Rules.wave(config, match.wave, match.difficulty) do
+		spawn.at += match.time
+		table.insert(match.queue, spawn)
+	end
+	return true
+end
+
+local function tick(config: any, match: any, dt: number, damageBonus: (owner: any) -> number)
+	match.time += dt
+	while match.queue[1] and match.queue[1].at <= match.time do
+		local spawn = table.remove(match.queue, 1) :: any
+		match.nextEnemy += 1
+		spawn.progress, spawn.maxHealth = 0, spawn.health
+		match.enemies[`e{match.nextEnemy}`] = spawn
+	end
+	local length = Rules.pathLength(config.map.path)
+	local inRange = {}
+	for uid, enemy in match.enemies do
+		enemy.progress += enemy.speed * dt
+		if enemy.progress >= length then
+			match.enemies[uid] = nil
+			match.lives -= if Rules.byId(config.enemies, enemy.id).boss then 5 else 1
+		else
+			enemy.uid, enemy.x, enemy.z = uid, Rules.pointAt(config.map.path, enemy.progress)
+			table.insert(inRange, enemy)
+		end
+	end
+	for _, tower in match.towers do
+		local stats = Rules.stats(config, tower, damageBonus(tower.owner))
+		local spot = config.map.spots[tower.spot]
+		tower.cooldown = math.max((tower.cooldown or 0) - dt, 0)
+		local target = Rules.target(inRange, spot[1], spot[2], stats.range, tower.mode)
+		if target and tower.cooldown == 0 then
+			tower.cooldown = 1 / stats.fireRate
+			target.health -= stats.damage
+			if target.health <= 0 and match.enemies[target.uid] then
+				match.enemies[target.uid] = nil
+				table.remove(inRange, table.find(inRange, target))
+				for _, player in match.players do -- co-op: every player earns the bounty
+					match.cash[player] += target.reward
+				end
+			end
+		end
+	end
+	if match.lives <= 0 then
+		match.result = "lost"
+	elseif
+		match.wave >= config.match.waves
+		and #match.queue == 0
+		and next(match.enemies) == nil
+	then
+		match.result = "won"
+	end
+end
+
+-- Advances the match by `dt` seconds. `damageBonus(owner)` is the unit-level bonus.
+function Sim.step(config: any, match: any, dt: number, damageBonus: (owner: any) -> number)
+	local left = math.clamp(dt, 0, 5)
+	while left > 0 and not match.result do
+		local step = math.min(left, Sim.TICK)
+		tick(config, match, step, damageBonus)
+		left -= step
+	end
+end
+
+return Sim
