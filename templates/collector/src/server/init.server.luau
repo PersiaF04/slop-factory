@@ -118,6 +118,7 @@ end
 -- GoalSync: the player's HUD goals and index (Rules.goals), once a second.
 local inventorySync, worldSync = event("InventorySync"), event("WorldSync")
 local goalSync = event("GoalSync")
+local awaySync = event("AwaySync") -- offline earnings paid on join
 
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
@@ -334,6 +335,7 @@ task.spawn(function()
 				local slots = Rules.slots(Config, owns)
 				goalSync:FireClient(player, Rules.goals(Config, collection, data, amount, slots))
 				showStats(player, data)
+				data.lastSeen = os.time()
 				if amount > 0 then
 					analytics.onboarding(player, "FirstCollect")
 					onboarding.rewarded(player)
@@ -388,6 +390,14 @@ Players.PlayerAdded:Connect(function(player)
 		value.Parent = stats
 	end
 	stats.Parent = player
+	local bonus = Rules.bonus(Config, data, function(passId)
+		return passes.owns(player, passId)
+	end)
+	local away = Rules.offline(Config, collection, data, os.time(), bonus)
+	if away > 0 then
+		economy:apply(player, data, { currency = Config.cash, amount = away, reason = "Gameplay" })
+		awaySync:FireClient(player, away)
+	end
 	player:SetAttribute("Rebirths", data.rebirths or 0)
 	analytics.joined(player)
 	onboarding.start(player, next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0)
