@@ -5,7 +5,11 @@ local function rig(config)
 	local awarded, submitted = {}, {}
 	local player = { UserId = 7 }
 	local data = { cash = 500 }
-	local saves = { get = function() return data end }
+	local saves = {
+		get = function()
+			return data
+		end,
+	}
 	local badges = {
 		award = function(_, p, data, name)
 			data.badges = data.badges or {}
@@ -37,11 +41,20 @@ local function rig(config)
 			return clock.t
 		end,
 	})
-	return { player = player, moments = moments, awarded = awarded, submitted = submitted, clock = clock }
+	return {
+		player = player,
+		moments = moments,
+		awarded = awarded,
+		submitted = submitted,
+		clock = clock,
+	}
 end
 
 local CONFIG = {
-	badges = { { id = "firstSteal", on = "steal" }, { id = "tripleHarvest", on = "harvest", count = 3 } },
+	badges = {
+		{ id = "firstSteal", on = "steal" },
+		{ id = "tripleHarvest", on = "harvest", count = 3 },
+	},
 	leaderboards = { { id = "topCash", stat = "cash" } },
 }
 
@@ -79,10 +92,16 @@ return function(t)
 
 	t.test("a leaderstat beats the save field when both exist", function()
 		local leaf = { Value = 900 }
-		local folder = { FindFirstChild = function(_, n) return n == "cash" and leaf or nil end }
+		local folder = {
+			FindFirstChild = function(_, n)
+				return n == "cash" and leaf or nil
+			end,
+		}
 		local player = {
 			UserId = 7,
-			FindFirstChild = function(_, n) return n == "leaderstats" and folder or nil end,
+			FindFirstChild = function(_, n)
+				return n == "leaderstats" and folder or nil
+			end,
 		}
 		t.expect(Milestones.stat(player, { cash = 500 }, "cash") == 900)
 		t.expect(Milestones.stat({ UserId = 7 }, { cash = 500 }, "cash") == 500)
