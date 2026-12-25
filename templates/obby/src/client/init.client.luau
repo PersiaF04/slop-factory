@@ -12,6 +12,7 @@ local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Obby.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
+local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local player = Players.LocalPlayer
 local total = #Config.stages
 local accent = Color3.fromHex(Config.theme.accent)
@@ -29,6 +30,9 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })
+-- Daily streak (skip tokens) and live events: StreakSync in, ClaimStreak out (#336).
+ReplicatedStorage:WaitForChild("StreakSync")
+StreakPanel.mount(ReplicatedStorage, nil, { gui = gui })
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")

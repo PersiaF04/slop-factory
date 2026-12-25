@@ -8,6 +8,7 @@
 -- the open action binds Enum.KeyCode.ButtonL1 through device/Actions.
 
 local Actions = require("./device/Actions")
+local Cleanup = require("./Cleanup")
 
 local StreakPanel = {}
 
@@ -112,8 +113,11 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 	local function toggle()
 		panel.Visible = not panel.Visible
 	end
-	open.Activated:Connect(toggle)
-	claim.Activated:Connect(function()
+	local bag = Cleanup.new()
+	bag:add(open)
+	bag:add(panel)
+	bag:connect(open.Activated, toggle)
+	bag:connect(claim.Activated, function()
 		remotes.ClaimStreak:FireServer()
 	end)
 	if host.cas then
@@ -126,8 +130,11 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 				toggle()
 			end
 		end)
+		bag:add(function()
+			Actions.unbind(host.cas, "DailyStreak")
+		end)
 	end
-	remotes.StreakSync.OnClientEvent:Connect(function(view)
+	bag:connect(remotes.StreakSync.OnClientEvent, function(view)
 		local lines = StreakPanel.lines(view, ui)
 		for k, text in lines.days do
 			days[k] = days[k] or label(`Day{k}`)
@@ -139,7 +146,17 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 		end
 		synced = true
 	end)
-	return { root = panel, open = open, claim = claim, days = days, event = event }
+	-- unmount() destroys the panel's Instances and drops every connection in one call.
+	return {
+		root = panel,
+		open = open,
+		claim = claim,
+		days = days,
+		event = event,
+		unmount = function()
+			bag:clean()
+		end,
+	}
 end
 
 return StreakPanel

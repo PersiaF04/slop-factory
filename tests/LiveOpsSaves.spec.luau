@@ -5,7 +5,7 @@ local DailyStreak = require("../packages/framework/src/DailyStreak")
 local LiveOps = require("../packages/framework/src/LiveOps")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 
-local TEMPLATES = { "simulator", "tycoon", "grow", "collector" }
+local TEMPLATES = { "simulator", "tycoon", "grow", "collector", "obby", "raise" }
 local STREAK = { currency = "Coins", rewards = { 10, 20 }, resetHourUtc = 0 }
 
 local function schema(template: string)

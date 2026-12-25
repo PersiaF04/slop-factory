@@ -214,11 +214,6 @@ function Rules.worn(config: any, data: any): any
 	return nil
 end
 
--- The daily login streak (framework DailyStreak), paid in coins.
-function Rules.daily(config: any): any
-	return { currency = config.coins, rewards = config.returns.daily }
-end
-
 -- The timed event: the weekend boost, Saturday 00:00 to Monday 00:00 UTC (as the framework's
 -- LiveEvents.weekends preset), else 0. Unix day 0 was a Thursday.
 function Rules.event(config: any, now: number): number
