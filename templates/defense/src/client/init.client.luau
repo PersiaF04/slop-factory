@@ -75,8 +75,10 @@ local snapshot: any = { wave = 0, lives = 0, cash = {}, towers = {}, enemies = {
 local function showGoals()
 	local stats = player:FindFirstChild("leaderstats")
 	local coins = stats and stats:FindFirstChild(Config.levels.currency) :: any
-	goals.Text = Goals.hud(Config, profile, if coins then coins.Value else 0, snapshot)
+	local boost = ReplicatedStorage:GetAttribute("EventBoost")
+	goals.Text = Goals.hud(Config, profile, if coins then coins.Value else 0, snapshot, boost)
 end
+ReplicatedStorage:GetAttributeChangedSignal("EventBoost"):Connect(showGoals)
 task.spawn(function()
 	local coins = player:WaitForChild("leaderstats"):WaitForChild(Config.levels.currency)
 	coins.Changed:Connect(showGoals)

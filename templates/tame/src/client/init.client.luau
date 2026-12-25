@@ -142,13 +142,20 @@ remotes.RosterSync.OnClientEvent:Connect(function(roster)
 	table.clear(followers)
 	for uid, creature in roster do
 		local text = Rules.rosterLabel(Config, creature)
-		button(list, text, UDim2.new(1, 0, 0, 44), function()
+		local maxed = Rules.level(Config, creature.bond) >= Config.bond.maxLevel
+		local row = button(list, text, UDim2.new(if maxed then 0.65 else 1, 0, 0, 44), function()
 			if trading then -- while trading, a tap adds or removes it from the offer
 				remotes.TradeOffer:FireServer(Trade.toggle(trading.mine, uid))
 			else
 				remotes.Follow:FireServer(uid, not creature.following)
 			end
 		end)
+		if maxed then -- prestige: a Release button beside every max-level creature
+			button(row, Rules.TEXT.release, UDim2.fromScale(0.5, 1), function()
+				remotes.Release:FireServer(uid)
+			end).Position =
+				UDim2.fromScale(1.02, 0)
+		end
 		if creature.following then
 			local part = make(
 				"Part",
