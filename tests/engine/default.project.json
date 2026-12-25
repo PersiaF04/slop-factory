@@ -1,0 +1,20 @@
+{
+  "name": "engine-tests",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": { "$path": "../../packages/framework/src" },
+      "Jest": { "$path": "../../vendor/Jest" }
+    },
+    "ServerScriptService": {
+      "$properties": { "LoadStringEnabled": true },
+      "EngineTests": { "$path": "EngineTests" }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" }
+      }
+    }
+  }
+}
