@@ -406,18 +406,25 @@ remote("TradeCancel", {}, function(player)
 	end
 end)
 
-remote("Equip", { "string(0,16)", "boolean" }, function(player, data, uid, equipped)
-	if not trades.escrowed(player, uid) then -- an offered pet stays as offered
-		inventory:setEquipped(data, uid, equipped)
-	end
-	inventorySync:FireClient(player, data.inventory)
-end)
-
 -- The world from the spec (#723): spawn plaza, one gated area per zone climbing upward, sky.
 local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
 local pads = World.build(Config, MapKit, rbx, workspace).pads
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+local function showPets(player: Player, data: any)
+	if player.Character then -- equipped pets fly beside their owner
+		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data))
+	end
+end
+
+remote("Equip", { "string(0,16)", "boolean" }, function(player, data, uid, equipped)
+	if not trades.escrowed(player, uid) then -- an offered pet stays as offered
+		inventory:setEquipped(data, uid, equipped)
+	end
+	showPets(player, data)
+	inventorySync:FireClient(player, data.inventory)
+end)
+
 local zoneIds = {}
 for _, zone in Config.zones do
 	table.insert(zoneIds, zone.id)
@@ -510,6 +517,11 @@ local function onPlayerAdded(player: Player)
 	end
 	stats.Parent = player
 	inventorySync:FireClient(player, data.inventory)
+	player.CharacterAdded:Connect(function(character)
+		character:WaitForChild("HumanoidRootPart", 10)
+		showPets(player, data)
+	end)
+	showPets(player, data)
 	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
 	local now, currency = os.time(), Config.train.currency
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
