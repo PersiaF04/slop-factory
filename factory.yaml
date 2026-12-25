@@ -1,0 +1,6 @@
+# Factory-wide settings the owner edits. Read by tools/factory/budget.luau (#487 part 5).
+# Ad caps in USD: `factory ideas` warns when a game or a launch month goes over them.
+# The factory only records and recommends; the owner approves every ad spend.
+ads:
+  per_game_cap: 50
+  monthly_cap: 150
