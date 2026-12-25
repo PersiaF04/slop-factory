@@ -72,11 +72,7 @@ local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
-	actions = {
-		stageUp = function(_, data)
-			return Rules.stageUp(Config, data)
-		end,
-	},
+	actions = Rules.actions(Config),
 })
 
 local remotes = Instance.new("Folder")

@@ -1,0 +1,6 @@
+# Fixture for tests/Benchmarks.spec.luau: one covered mechanic and one known gap, so the split
+# is tested without depending on which gaps the live benchmarks still have.
+genre: obby
+mechanics:
+  - { id: checkpoints, uses: [Rules.checkpoints] }
+  - { id: future-mechanic, gap: 8 }

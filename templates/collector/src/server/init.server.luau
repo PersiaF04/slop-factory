@@ -119,6 +119,8 @@ end
 local inventorySync, worldSync = event("InventorySync"), event("WorldSync")
 local goalSync = event("GoalSync")
 local awaySync = event("AwaySync") -- offline earnings paid on join
+-- Fx: (action, character id?) for a confirmed moment, so the client can play its feedback.
+local fx = event("Fx")
 
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
@@ -141,10 +143,12 @@ local function basePosition(plot: number): Vector3
 end
 
 remote("Buy", { Validate.string(16) }, function(player, data, offerUid)
+	local offer = belt.offers[offerUid]
 	if
 		Rules.buy(Config, economy, inventoryFor(player), player, data, belt, offerUid, os.clock())
 	then
 		onboarding.did(player, "Buy")
+		fx:FireClient(player, "Buy", offer.id)
 	end
 end)
 
@@ -174,7 +178,9 @@ remote(
 		local victimData = victim and plotOf[victim] and saves.get(victim)
 		if victimData then
 			local reach = distance(player, basePosition(plotOf[victim]))
-			Heist.grab(Config, heist, player, victim, victimData, uid, reach, os.clock())
+			if Heist.grab(Config, heist, player, victim, victimData, uid, reach, os.clock()) then
+				fx:FireClient(player, "Grab", victimData.inventory[uid].id)
+			end
 		end
 	end
 )
@@ -185,11 +191,12 @@ remote("Deliver", {}, function(player, data)
 	local victimData = steal and saves.get(steal.victim)
 	if victimData and plotOf[player] then
 		local home = distance(player, basePosition(plotOf[player]))
-		local id = steal.id -- deliver clears the steal; a uid back means it landed
 		if Heist.deliver(Config, heist, inventory, player, data, victimData, home, os.clock()) then
-			moments.mark("steal", id)
-			if collection.byId[id].rarity ~= Config.collection.rarities[1].name then
-				moments.mark("rare-pull", id) -- a Rare or rarer goofball made it home
+			fx:FireClient(player, "Deliver", steal.id)
+			fx:FireClient(steal.victim, "Steal", steal.id)
+			moments.mark("steal", steal.id)
+			if collection.byId[steal.id].rarity ~= Config.collection.rarities[1].name then
+				moments.mark("rare-pull", steal.id) -- a Rare or rarer goofball made it home
 			end
 		end
 		inventorySync:FireClient(steal.victim, victimData.inventory)
@@ -202,7 +209,10 @@ remote("Tag", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if thief and root then
 		local reach = distance(thief, (root :: BasePart).Position)
-		Heist.defend(Config, heist, player, thief, reach)
+		if Heist.defend(Config, heist, player, thief, reach) then
+			fx:FireClient(player, "Tag")
+			fx:FireClient(thief, "Tagged")
+		end
 	end
 end)
 
@@ -294,6 +304,7 @@ remote("Rebirth", {}, function(player, data)
 	then
 		player:SetAttribute("Rebirths", data.rebirths)
 		analytics.custom(player, "Rebirth", data.rebirths)
+		fx:FireClient(player, "Rebirth")
 	end
 end)
 
