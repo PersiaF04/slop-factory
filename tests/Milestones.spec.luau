@@ -11,7 +11,7 @@ local function rig(config)
 		end,
 	}
 	local badges = {
-		award = function(_, _p, pdata, name)
+		award = function(_player, pdata, name)
 			pdata.badges = pdata.badges or {}
 			if pdata.badges[name] then
 				return true
@@ -23,7 +23,7 @@ local function rig(config)
 	}
 	local boards = {
 		topCash = {
-			submit = function(_, userId, score)
+			submit = function(userId, score)
 				table.insert(submitted, { userId = userId, score = score })
 				return true
 			end,

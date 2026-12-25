@@ -57,7 +57,7 @@ function Milestones.start(deps: Deps)
 		for _, badge in badgeDefs do
 			local held = data and data.badges and data.badges[badge.id]
 			if badge.on == kind and seen[kind] >= (badge.count or 1) and not held then
-				deps.badges:award(player, data or {}, badge.id)
+				deps.badges.award(player, data or {}, badge.id)
 			end
 		end
 		local wrote: { [string]: number } = lastWrite[player] or {}
@@ -67,7 +67,7 @@ function Milestones.start(deps: Deps)
 			if not wrote[board.id] or at - wrote[board.id] >= Milestones.WRITE_EVERY then
 				local instance = boards[board.id]
 				if instance then
-					instance:submit(player.UserId, Milestones.stat(player, data, board.stat))
+					instance.submit(player.UserId, Milestones.stat(player, data, board.stat))
 					wrote[board.id] = at
 				end
 			end
