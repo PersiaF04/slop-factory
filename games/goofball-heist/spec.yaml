@@ -53,3 +53,5 @@ monetization:
   passes:
     - { id: 2, name: Extra Slots, perk: { slots: 4 } }
     - { id: 3, name: Double Cash, perk: { bonus: 1 } }
+badges:
+  - { id: firstSteal, name: Sticky Fingers, description: Sneak your first item out of a base, on: steal }

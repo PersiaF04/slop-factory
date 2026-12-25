@@ -51,3 +51,5 @@ monetization:
 map:
   path: [[0, 0], [50, 0], [50, 40], [130, 40]]
   spots: [[25, 10], [40, -10], [60, 25], [90, 50], [110, 30]]
+badges:
+  - { id: firstBoss, name: Confetti Maker, description: Bring down your first boss, on: boss-kill }
