@@ -14,6 +14,7 @@ local WIRED = {
 	"obby",
 	"rng",
 	"fighter",
+	"rpg",
 }
 
 local CONFIG = {

@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Rpg.Config)
 local Actions = require(Framework.device.Actions)
 local Hud = require(ReplicatedStorage.Rpg.Hud)
 local Layout = require(Framework.device.Layout)
+local OnboardingHint = require(Framework.OnboardingHint)
 local Odds = require(Framework.Odds)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -136,4 +137,5 @@ for _, attribute in { "Level", "Xp", "Points", "Mana", table.unpack(Rules.STATS)
 end
 bindAbility(player:GetAttribute("Class") or "")
 render()
+OnboardingHint.mount(gui, player, 0.12) -- first-minute hints, above the class picker
 gui.Parent = player:WaitForChild("PlayerGui")

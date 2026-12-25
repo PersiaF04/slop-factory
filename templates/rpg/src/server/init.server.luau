@@ -7,11 +7,13 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Rpg.Config)
+local Analytics = require(Framework.Analytics)
 local Collectibles = require(Framework.Collectibles)
 local Combat = require(ReplicatedStorage.Rpg.Combat)
 local Gear = require(ReplicatedStorage.Rpg.Gear)
 local Inventory = require(Framework.Inventory)
 local Odds = require(Framework.Odds)
+local Onboarding = require(Framework.Onboarding)
 local Party = require(ReplicatedStorage.Rpg.Party)
 local Quests = require(ReplicatedStorage.Rpg.Quests)
 local RateLimit = require(Framework.RateLimit)
@@ -33,6 +35,27 @@ local inventory = Inventory.new({
 	slots = Gear.slots(Config),
 })
 local rng = Random.new()
+local analytics = Analytics.new()
+local sync: (Player, any) -> ()
+-- First minute: pick a class, defeat an enemy, then take a quest. The guarantee is half a
+-- level of XP.
+local onboarding = Onboarding.new({
+	steps = {
+		{ id = "PickClass", hint = "Pick a class to start your adventure" },
+		{ id = "Kill", hint = "Defeat an enemy with an ability" },
+	},
+	nextGoal = "Accept a quest from a quest board",
+}, {
+	analytics = analytics,
+	grant = function(player)
+		local data = saves.get(player)
+		if data then
+			Rules.addXp(Config, data, math.floor(Rules.xpToNext(Config, data.level) / 2))
+			sync(player, data)
+		end
+	end,
+})
+
 local function random(): number
 	return rng:NextNumber()
 end
@@ -43,7 +66,7 @@ local remotes = Instance.new("Folder")
 remotes.Name, remotes.Parent = "Remotes", ReplicatedStorage
 
 -- Level, XP, points and class as attributes for the HUD; stats onto the humanoid.
-local function sync(player: Player, data: any)
+function sync(player: Player, data: any)
 	player:SetAttribute("Class", data.class)
 	player:SetAttribute("Level", data.level)
 	player:SetAttribute("Xp", data.xp)
@@ -108,6 +131,9 @@ local function kill(player: Player, data: any, body: BasePart)
 		end
 	end
 	local xp = Party.split(Config, entry.enemy.xp, math.max(1, #sharers))
+	analytics.onboarding(player, "FirstCollect")
+	onboarding.rewarded(player)
+	onboarding.did(player, "Kill")
 	for _, member in sharers do
 		local memberData = saves.get(member)
 		Rules.addXp(Config, memberData, xp)
@@ -175,6 +201,7 @@ end
 remote("PickClass", { Validate.string(32) }, function(player, data, id)
 	if Rules.pickClass(Config, data, id) then
 		live[player] = Combat.state(Config, data)
+		onboarding.did(player, "PickClass")
 		sync(player, data)
 	end
 end)
@@ -260,6 +287,8 @@ task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
+			onboarding.tick(player)
+			onboarding.publish(player)
 			local data, state = saves.get(player), live[player]
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -281,6 +310,8 @@ end)
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if data and player.Parent then
+		analytics.joined(player)
+		onboarding.start(player, data.class ~= "" or data.level > 1)
 		live[player] = if data.class ~= "" then Combat.state(Config, data) else nil
 		player.CharacterAdded:Connect(function(character)
 			character:WaitForChild("Humanoid")
@@ -295,6 +326,8 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 Players.PlayerRemoving:Connect(function(player)
+	analytics.left(player)
+	onboarding.left(player)
 	live[player], picked[player] = nil, nil
 	Party.leave(parties, player.UserId)
 	parties.invites[player.UserId] = nil
