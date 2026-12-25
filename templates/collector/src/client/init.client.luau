@@ -9,10 +9,12 @@ local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Collector.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Style = require(ReplicatedStorage.Framework.Style)
+local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local View = require(ReplicatedStorage.Collector.View)
 local Visits = require(ReplicatedStorage.Framework.Visits)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -103,20 +105,44 @@ local function balance(): number
 	return if value then value.Value else 0
 end
 
--- The two goals (#295) under the cash: the next buy, then the rebirth and the index.
-local goalLines = {}
+-- Goal rail under the cash (the next buy, then the rebirth or the index) (#295 part 17): bars ease toward live progress, glow past 80% and flash when done.
+local rail, slots, latest, flashUntil = GoalRail.new(), {}, nil, {}
+local glow = Color3.fromRGB(255, 205, 70)
 for index = 1, 2 do
-	goalLines[index] = make("TextLabel", {
+	local frame = make("Frame", {
 		Size = UDim2.fromScale(0.5, 0.035),
 		Position = UDim2.fromScale(0.5, 0.055 + index * 0.035),
 		AnchorPoint = Vector2.new(0.5, 0),
-		TextScaled = true,
-		BackgroundTransparency = 0.6,
+		BackgroundTransparency = 0.5,
 	}, gui)
-	make("UITextSizeConstraint", { MinTextSize = 14 }, goalLines[index])
+	local meter = make("Frame", { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, frame)
+	meter.BackgroundColor3 = Color3.fromHex(RewardFx.RANK_COLOURS[2])
+	local text = make("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		TextScaled = true,
+		BackgroundTransparency = 1,
+	}, frame)
+	make("UITextSizeConstraint", { MinTextSize = 14 }, text)
+	slots[index] = { frame = frame, meter = meter, text = text, idle = frame.BackgroundColor3 }
 end
 remotes.GoalSync.OnClientEvent:Connect(function(goals)
-	goalLines[1].Text, goalLines[2].Text = View.goals(goals, Config.cash)
+	latest = goals
+end)
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+		local queue = if latest then View.rail(latest, Config.cash) else {}
+		for index, shown in GoalRail.step(rail, queue, 0.1) do
+			local slot = slots[index]
+			flashUntil[index] = if shown.effect == "celebrate"
+				then os.clock() + 0.6
+				else flashUntil[index]
+			local lit = shown.effect == "pulse" or os.clock() < (flashUntil[index] or 0)
+			slot.text.Text = `{shown.horizon}: {shown.text}`
+			slot.meter.Size = UDim2.fromScale(shown.fill, 1)
+			slot.frame.BackgroundColor3 = if lit then glow else slot.idle
+		end
+	end
 end)
 
 -- Offline earnings: a note under the goals for a few seconds after joining.
@@ -135,25 +161,25 @@ remotes.AwaySync.OnClientEvent:Connect(function(amount)
 	end)
 end)
 
--- Return hooks, worded by the server: the streak with tomorrow's reward, and a live event.
-for index, attribute in { "Streak", "Event" } do
-	local line = make("TextLabel", {
-		Size = UDim2.fromScale(0.26, 0.04),
-		Position = UDim2.fromScale(0.01, 0.025 + (index - 1) * 0.045),
-		TextScaled = true,
-		BackgroundTransparency = 0.6,
-	}, gui)
-	make("UITextSizeConstraint", { MinTextSize = 14 }, line)
-	local function refresh()
-		line.Text = player:GetAttribute(attribute) or ""
-		line.Visible = line.Text ~= ""
-	end
-	player:GetAttributeChangedSignal(attribute):Connect(refresh)
-	refresh()
+-- Return hooks: the weekend/live event line worded by the server, and the daily streak
+-- panel (StreakSync in, ClaimStreak out) from the framework.
+StreakPanel.mount(remotes, nil, { gui = gui })
+local eventLine = make("TextLabel", {
+	Size = UDim2.fromScale(0.26, 0.04),
+	Position = UDim2.fromScale(0.01, 0.025),
+	TextScaled = true,
+	BackgroundTransparency = 0.6,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, eventLine)
+local function refreshEvent()
+	eventLine.Text = player:GetAttribute("Event") or ""
+	eventLine.Visible = eventLine.Text ~= ""
 end
+player:GetAttributeChangedSignal("Event"):Connect(refreshEvent)
+refreshEvent()
 
 local beltList = list(UDim2.fromScale(0.69, 0.12), UDim2.fromScale(0.3, 0.45))
-local mineList = list(UDim2.fromScale(0.01, 0.12), UDim2.fromScale(0.28, 0.45))
+local mineList = list(UDim2.fromScale(0.01, 0.18), UDim2.fromScale(0.28, 0.4)) -- below StreakButton
 local grabList = list(UDim2.fromScale(0.36, 0.17), UDim2.fromScale(0.28, 0.3))
 
 local items, tradeState = {}, nil
