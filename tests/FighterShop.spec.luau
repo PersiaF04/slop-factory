@@ -1,6 +1,7 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
 local Config = require("../templates/fighter/src/shared/Config")
 local Raid = require("../templates/fighter/src/shared/Raid")
+Raid.use(require("../packages/framework/src/Transform"))
 local Rules = require("../templates/fighter/src/shared/Rules")
 
 return function(t)

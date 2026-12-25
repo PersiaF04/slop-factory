@@ -125,6 +125,24 @@ function Rules.equip(config: any, data: any, id: string): boolean
 	return false
 end
 
+-- HUD goals: the next checkpoint (minutes away) and the longer climb (next trail, then the finish).
+function Rules.goals(config: any, data: any): { next: string, long: string? }
+	local total, stage = #config.stages, data.stage or 1
+	local nextGoal = if stage > total
+		then "Finished! Show off a trail"
+		elseif stage == total then "Reach the finish"
+		else `Reach checkpoint {stage + 1}`
+	for _, trail in config.trails do
+		if trail.stage > (data.best or 1) then
+			return { next = nextGoal, long = `Unlock {trail.name} at checkpoint {trail.stage}` }
+		end
+	end
+	return {
+		next = nextGoal,
+		long = if stage > total then nil else `Reach the finish: {total} stages`,
+	}
+end
+
 -- Label for the stage counter, e.g. "Stage 3 / 8" or "Finished!".
 function Rules.stageLabel(stage: number, total: number): string
 	return if stage > total then "Finished!" else `Stage {stage} / {total}`
