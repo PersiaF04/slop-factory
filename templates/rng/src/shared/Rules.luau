@@ -118,6 +118,25 @@ function Rules.roll(config: any, pools: any, data: any, draw: (pool: any) -> any
 	return item
 end
 
+-- Promo moments for a roll the server made (#326): "rare-pull" at the pity rarity or rarer,
+-- "milestone" when a new wisp brings the index to a multiple of INDEX_STEP or completes it.
+Rules.INDEX_STEP = 5
+function Rules.moments(config: any, data: any, item: any): { string }
+	local kinds = {}
+	if Rules.rank(config, item.rarity) >= Rules.rank(config, config.pity.rarity) then
+		table.insert(kinds, "rare-pull")
+	end
+	local found = 0
+	for _ in data.index do
+		found += 1
+	end
+	local total = #config.collection.collectibles
+	if data.index[item.id] == 1 and (found % Rules.INDEX_STEP == 0 or found == total) then
+		table.insert(kinds, "milestone")
+	end
+	return kinds
+end
+
 -- Equips a rolled wisp (one in the collection index); false if it was never rolled.
 function Rules.equip(data: any, id: string): boolean
 	if not data.index[id] or data.equipped == id then
@@ -232,6 +251,27 @@ end
 function Rules.goalLines(config: any, index: { [string]: number }, dry: number): string
 	local short, long = Rules.goals(config, index, dry)
 	return `{short}\n{long}`
+end
+
+-- Daily streak (framework DailyStreak days, server clock): the first visit of each day grants
+-- returns.daily[streak] free potions from `now`. Returns the potions granted (0 if already
+-- claimed today); data.daily = { day, streak } as DailyStreak keeps it. `DailyStreak` is the
+-- framework module, passed in so these rules stay free of Roblox paths.
+function Rules.claimDaily(config: any, data: any, now: number, DailyStreak: any): number
+	local daily = { currency = "", rewards = config.returns.daily }
+	local streak = DailyStreak.next(daily, data, now)
+	if streak == 0 then
+		return 0
+	end
+	local potions = DailyStreak.reward(daily, streak)
+	for _ = 1, potions do
+		Rules.grantPotion(config, data, now)
+	end
+	data.daily = { day = DailyStreak.dayIndex(daily, now), streak = streak }
+	return potions
+end
+function Rules.streak(day: number, potions: number): string
+	return `Day {day} streak: {potions} free Luck Potion{if potions == 1 then "" else "s"}!`
 end
 
 -- Odds board rows: "Rare 1 in 50 (2.00%)" from Odds.rows (exactly 100%) and Rules.oneIn.

@@ -11,4 +11,4 @@ mechanics:
   - { id: timed-event, uses: [Rules.eventBoost] }
   - { id: rebirth, uses: [Rebirth] }
   - { id: visit-friends-bases, gap: 7 }
-  - { id: leaderboard, gap: 7 }
+  - { id: leaderboard, uses: [Rules.boardRows] }
