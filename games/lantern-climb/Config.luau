@@ -37,8 +37,10 @@ return {
 	name = "Lantern Climb",
 	returns = {
 		daily = { 1, 1, 1, 1, 1, 1, 2 },
+		overnightHours = 8,
+		weekend = { color = "#9775fa", id = "moonlit", name = "Moonlit Weekend Trail" },
 	},
-	saveVersion = 4,
+	saveVersion = 5,
 	slug = "lantern-climb",
 	stages = {
 		"steps",

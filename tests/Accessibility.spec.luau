@@ -1,4 +1,5 @@
 local Accessibility = require("../packages/framework/src/Accessibility")
+local AccessibilityPanel = require("../packages/framework/src/AccessibilityPanel")
 local FakeProfileStore = require("./FakeProfileStore")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 local Saves = require("../packages/framework/src/Saves")
@@ -98,5 +99,15 @@ return function(t)
 		t.expect(#fired == 1, "no save loaded, nothing stored")
 		server.push(alice)
 		t.expect(#fired == 2 and fired[2].player == alice)
+	end)
+
+	t.test("panel rows describe the next value a tap sends (#339)", function()
+		local rows = AccessibilityPanel.rows(
+			{ textScale = 1.5, reducedMotion = true, cameraShake = false },
+			AccessibilityPanel.STRINGS
+		)
+		t.expect(#rows == 3 and rows[1].text == "Text size: 150%")
+		t.expect(rows[1].next == 1 and rows[2].next == false and rows[3].next == true)
+		t.expect(rows[2].text == "Reduced motion: On" and rows[3].text == "Camera shake: Off")
 	end)
 end
