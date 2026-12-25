@@ -47,6 +47,35 @@ function Market.load(path: string?): (any, { string })
 	return if #errors == 0 then brief else nil, errors
 end
 
+-- The staleness gate: CI warns when `as_of` is over WARN_DAYS old and fails at FAIL_DAYS.
+Market.WARN_DAYS = 45
+Market.FAIL_DAYS = 90
+
+-- Days since 1970 for an ISO date (noon UTC, so the division never lands on a boundary).
+local function dayNumber(iso: string): number
+	local y, m, d = string.match(iso, "^(%d%d%d%d)-(%d%d)-(%d%d)$")
+	assert(y and m and d, `not an ISO date: {iso}`)
+	local time = os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 })
+	return time // 86400
+end
+
+-- How stale the brief is on `today` (an ISO date): "ok", "warn" or "fail", the age in days
+-- and a line for the CI log (a GitHub Actions annotation when it warns or fails).
+function Market.staleness(brief: any, today: string): (string, number, string)
+	local age = dayNumber(today) - dayNumber(brief.as_of)
+	local text = `market brief as_of {brief.as_of} is {age} days old`
+	if age >= Market.FAIL_DAYS then
+		return "fail",
+			age,
+			`::error file={Market.PATH}::{text} (limit {Market.FAIL_DAYS}): refresh it`
+	elseif age > Market.WARN_DAYS then
+		return "warn",
+			age,
+			`::warning file={Market.PATH}::{text}: refresh it before {Market.FAIL_DAYS}`
+	end
+	return "ok", age, text
+end
+
 -- A genre's heat, or nil when the brief does not rate it.
 function Market.heat(brief: any, genre: string): number?
 	for _, entry in brief.genres do
