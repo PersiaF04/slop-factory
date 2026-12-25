@@ -205,6 +205,7 @@ local SPECS = {
 	Milestones = require("./Milestones.spec"),
 	Models = require("./Models.spec"),
 	Markers = require("./Markers.spec"),
+	WorldSchema = require("./WorldSchema.spec"),
 	MapKit = require("./MapKit.spec"),
 	DefenseKit = require("./DefenseKit.spec"),
 	CollectorKit = require("./CollectorKit.spec"),
