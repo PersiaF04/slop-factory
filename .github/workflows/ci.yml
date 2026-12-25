@@ -72,6 +72,9 @@ jobs:
       - name: Toolchain
         run: tools/ci-tools.sh
       - name: Plan
+        env:
+          # Voice-over and SFX only on pushes to main, so pull requests spend no ElevenLabs credits.
+          ELEVENLABS_API_KEY: ${{ github.event_name == 'push' && secrets.ELEVENLABS_API_KEY || '' }}
         run: mkdir -p build && lune run tools/trailer games/goofball-heist/spec.yaml build/trailer.json
       - name: Render
         working-directory: tools/trailer

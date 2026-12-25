@@ -1,0 +1,136 @@
+-- Rng server: rolls with server RNG and the luck the odds board shows, pity, Auto Roll and
+-- the Luck Potion product. A client only asks to roll; the server paces and picks.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Framework = ReplicatedStorage.Framework
+local Config = require(ReplicatedStorage.Rng.Config)
+local Analytics = require(Framework.Analytics)
+local Catalogue = require(Framework.Catalogue)
+local Collectibles = require(Framework.Collectibles)
+local Economy = require(Framework.Economy)
+local Monetization = require(Framework.Monetization)
+local Odds = require(Framework.Odds)
+local RateLimit = require(Framework.RateLimit)
+local Remote = require(Framework.Remote)
+local Rules = require(ReplicatedStorage.Rng.Rules)
+local SaveSchema = require(Framework.SaveSchema)
+local Saves = require(Framework.Saves)
+local Validate = require(Framework.Validate)
+
+local saves = Saves.new({
+	profileStore = require(ServerStorage.Vendor.ProfileStore),
+	storeName = Config.name,
+	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults() }),
+})
+local analytics = Analytics.new()
+local pools = {
+	all = Collectibles.new(Config.collection),
+	pity = Collectibles.new(Rules.pitySpec(Config)),
+}
+
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+remotes.Parent = ReplicatedStorage
+local result = Instance.new("RemoteEvent")
+result.Name, result.Parent = "RollResult", remotes -- (wisp id, data.index) to the roller
+
+-- Exactly-once potion grants through the framework's receipt handling (wall clock, so a
+-- potion keeps running across servers).
+local passes = Monetization.start({
+	saves = saves,
+	economy = Economy.new({}),
+	catalogue = Catalogue.new(Config.monetization, {}),
+	actions = {
+		potion = function(_, data)
+			return Rules.grantPotion(Config, data, os.time())
+		end,
+	},
+})
+
+local function luck(player: Player, data: any): number
+	return Rules.luck(Config, data, os.time(), function(passId)
+		return passes.owns(player, passId)
+	end)
+end
+
+local rng = Random.new()
+local lastRoll: { [Player]: number } = {}
+local autoOn: { [Player]: boolean } = {}
+
+local function roll(player: Player, data: any)
+	local now = os.clock()
+	if not Rules.ready(Config, lastRoll[player], now) then
+		return
+	end
+	lastRoll[player] = now
+	local boost = luck(player, data) -- pass lookups may yield: finish them before rolling
+	local item = Rules.roll(Config, pools, data, function(pool)
+		return Odds.roll(pool, boost, function()
+			return rng:NextNumber()
+		end)
+	end)
+	analytics.custom(player, "Rolled", Rules.rank(Config, item.rarity))
+	player:SetAttribute("Dry", data.dry)
+	result:FireClient(player, item.id, data.index)
+end
+
+-- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
+local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, remotes
+	event.OnServerEvent:Connect(Remote.guard({
+		checks = checks,
+		limiter = RateLimit.new(4, 2),
+		handler = function(player, ...)
+			local data = saves.get(player)
+			if data then
+				handler(player, data, ...)
+			end
+		end,
+	}))
+end
+
+remote("Roll", {}, roll)
+remote("AutoRoll", { Validate.boolean() }, function(player, _, on)
+	autoOn[player] = on or nil
+end)
+
+-- Each tick: Auto Roll for pass owners who switched it on, and the live Luck attribute.
+task.spawn(function()
+	while true do
+		task.wait(Config.roll.seconds)
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				player:SetAttribute("Luck", luck(player, data))
+				local owns = function(passId)
+					return passes.owns(player, passId)
+				end
+				if Rules.autoRolls(Config, autoOn[player] == true, owns) then
+					roll(player, data)
+				end
+			end
+		end
+	end
+end)
+
+local function onPlayerAdded(player: Player)
+	local data = saves.load(player)
+	if data and player.Parent then
+		analytics.joined(player)
+		player:SetAttribute("Dry", data.dry)
+		result:FireClient(player, nil, data.index)
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	analytics.left(player)
+	lastRoll[player], autoOn[player] = nil, nil
+	saves.release(player)
+end)
