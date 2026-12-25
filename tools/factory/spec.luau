@@ -89,8 +89,10 @@ local CHECKS = {
 		end
 	end,
 	collector = function(spec: any, errors: { string })
-		if not table.find(spec.currencies, spec.cash) then
-			table.insert(errors, `cash: unknown currency {spec.cash}`)
+		for field, currency in { cash = spec.cash, ["rebirth.currency"] = spec.rebirth.currency } do
+			if not table.find(spec.currencies, currency) then
+				table.insert(errors, `{field}: unknown currency {currency}`)
+			end
 		end
 		local ok, err = pcall(Collectibles.new, spec.collection)
 		if not ok then
