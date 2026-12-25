@@ -60,7 +60,7 @@ end
 -- `echo "vendored <Name> <version>"` lines -> { {name=, version=}, ... }.
 local function vendored(vendorSh: string): { { name: string, version: string } }
 	local out = {}
-	for name, version in string.gmatch(vendorSh, 'echo "vendored (.*) ([^" ]+)"') do
+	for name, version in string.gmatch(vendorSh, 'echo "vendored ([^"\n]+) ([^" \n]+)"') do
 		table.insert(out, { name = name, version = version })
 	end
 	return out
@@ -113,7 +113,10 @@ local function check(
 		if not row then
 			table.insert(errors, `tools/vendor.sh vendors {pkg.name} but Dependencies has no row`)
 		elseif row[2] ~= pkg.version then
-			table.insert(errors, `{pkg.name}: vendor.sh pins {pkg.version}, Dependencies says {row[2]}`)
+			table.insert(
+				errors,
+				`{pkg.name}: vendor.sh pins {pkg.version}, Dependencies says {row[2]}`
+			)
 		end
 	end
 	for path, url in markers do
@@ -132,7 +135,8 @@ return function(t)
 	local vendorSh = fs.readFile("tools/vendor.sh")
 
 	t.test("the notices stay true on main", function()
-		local markers = adaptedMarkers(luaFiles("packages", luaFiles("templates", luaFiles("tools", {}))))
+		local markers =
+			adaptedMarkers(luaFiles("packages", luaFiles("templates", luaFiles("tools", {}))))
 		local errors = check(notices, vendorSh, markers, fs.isFile)
 		t.expect(#errors == 0, table.concat(errors, "\n"))
 	end)
@@ -167,21 +171,24 @@ return function(t)
 		t.expect(string.find(errors[1], "GPL-3.0", 1, true), errors[1])
 	end)
 
-	t.test("an Adapted row naming a missing file fails, and so does an unlisted adapted file", function()
-		local errors = check(
-			"## Dependencies\n\n| Name | Version | Licence | Copyright | Source | Licence text |\n| --- |\n"
-				.. "## Adapted\n\n| Our file | Adapted from | Licence | Copyright | What we took |\n"
-				.. "| --- | --- | --- | --- | --- |\n"
-				.. "| packages/framework/src/Gone.luau | [X](https://example.com/x) | MIT | x | the idea |\n",
-			"echo nothing vendored here",
-			{ ["templates/obby/src/Thing.luau"] = "https://example.com/thing" },
-			function(path)
-				return path ~= "packages/framework/src/Gone.luau"
-			end
-		)
-		t.expect(#errors == 2, table.concat(errors, "\n"))
-		local text = table.concat(errors, "\n")
-		t.expect(string.find(text, "Gone.luau, which does not exist", 1, true), text)
-		t.expect(string.find(text, "no Adapted row", 1, true), text)
-	end)
+	t.test(
+		"an Adapted row naming a missing file fails, and so does an unlisted adapted file",
+		function()
+			local errors = check(
+				"## Dependencies\n\n| Name | Version | Licence | Copyright | Source | Licence text |\n| --- |\n"
+					.. "## Adapted\n\n| Our file | Adapted from | Licence | Copyright | What we took |\n"
+					.. "| --- | --- | --- | --- | --- |\n"
+					.. "| packages/framework/src/Gone.luau | [X](https://example.com/x) | MIT | x | the idea |\n",
+				"echo nothing vendored here",
+				{ ["templates/obby/src/Thing.luau"] = "https://example.com/thing" },
+				function(path)
+					return path ~= "packages/framework/src/Gone.luau"
+				end
+			)
+			t.expect(#errors == 2, table.concat(errors, "\n"))
+			local text = table.concat(errors, "\n")
+			t.expect(string.find(text, "Gone.luau, which does not exist", 1, true), text)
+			t.expect(string.find(text, "no Adapted row", 1, true), text)
+		end
+	)
 end
