@@ -7,7 +7,7 @@ return {
 	name = "Tame a Glimmer",
 	uniqueMechanic = "Calm wild glimmers with a timing minigame, then bond with them as followers",
 	slug = "tame-a-glimmer",
-	saveVersion = 1,
+	saveVersion = 2,
 	theme = { primary = "#4c6ef5", accent = "#ffd43b" },
 	-- Wild creatures: each lives in one zone and spawns there by its rarity's weight.
 	collection = {
