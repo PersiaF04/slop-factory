@@ -1,5 +1,6 @@
 -- Tower defence server: saves, the economy and one co-op match per server. The match runs in
 -- Sim on the server; clients send intents through guarded remotes and only display state.
+local BadgeService = game:GetService("BadgeService")
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,15 +12,18 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Defense.Config)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
+local Badges = require(Framework.Badges)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local DailyStreak = require(Framework.DailyStreak)
+local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
 local Economy = require(Framework.Economy)
 local Kit = require(ReplicatedStorage.Defense.Kit)
 local MapKit = require(Framework.MapKit)
 local Meta = require(ReplicatedStorage.Defense.Meta)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
+local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Odds = require(Framework.Odds)
 local Onboarding = require(Framework.Onboarding)
@@ -104,6 +108,30 @@ end
 
 -- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#342).
 Accessibility.serve(saves, event)
+
+-- Badges award on marked moments; boards serve on request through guarded remotes (#327).
+for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
+	event(name)
+end
+Leaderboards.serve(remotes, {})
+local badgeIds: { [string]: number } = {}
+for _, badge in Config.badges or {} do
+	badgeIds[badge.id] = badge.badgeId or 0 -- placeholder until publish creates it
+end
+local badges = Badges.new(badgeIds, {
+	userHasBadge = function(userId, badgeId)
+		return BadgeService:UserHasBadgeAsync(userId, badgeId)
+	end,
+	awardBadge = function(userId, badgeId)
+		return BadgeService:AwardBadgeAsync(userId, badgeId)
+	end,
+})
+local milestones = Milestones.start({
+	config = Config,
+	saves = saves,
+	badges = badges,
+	leaderboards = {},
+})
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
 		checks = checks,
@@ -315,7 +343,9 @@ RunService.Heartbeat:Connect(function(dt)
 		return if data then Meta.damageBonus(Config, data, unitId) else 0
 	end)
 	for _, moment in events do
-		moments.mark(moment.kind, moment.detail)
+		for _, player in match.players do -- co-op: every player in the match marks it
+			moments.mark(moment.kind, moment.detail, player)
+		end
 	end
 	sinceSync += dt
 	if sinceSync >= 0.2 or match.result then
@@ -447,5 +477,7 @@ Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
 	policy.forget(player)
+	milestones.forget(player)
+	badges.forget(player)
 	saves.release(player)
 end)

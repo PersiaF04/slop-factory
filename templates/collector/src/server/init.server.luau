@@ -1,5 +1,6 @@
 -- Collector server: wires the framework, the belt and the bases to this game's Config.
 -- Server authority lives here; clients only send intents through guarded remotes.
+local BadgeService = game:GetService("BadgeService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -9,6 +10,7 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Collector.Config)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
+local Badges = require(Framework.Badges)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local DailyStreak = require(Framework.DailyStreak)
@@ -17,7 +19,9 @@ local Heist = require(ReplicatedStorage.Collector.Heist)
 local Kit = require(ReplicatedStorage.Collector.Kit)
 local MapKit = require(Framework.MapKit)
 local Inventory = require(Framework.Inventory)
+local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
+local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Onboarding = require(Framework.Onboarding)
@@ -153,6 +157,30 @@ end
 -- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
 Accessibility.serve(saves, event)
 
+-- Badges award on marked moments; boards serve on request through guarded remotes (#327).
+for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
+	event(name)
+end
+Leaderboards.serve(remotes, {})
+local badgeIds: { [string]: number } = {}
+for _, badge in Config.badges or {} do
+	badgeIds[badge.id] = badge.badgeId or 0 -- placeholder until publish creates it
+end
+local badges = Badges.new(badgeIds, {
+	userHasBadge = function(userId, badgeId)
+		return BadgeService:UserHasBadgeAsync(userId, badgeId)
+	end,
+	awardBadge = function(userId, badgeId)
+		return BadgeService:AwardBadgeAsync(userId, badgeId)
+	end,
+})
+local milestones = Milestones.start({
+	config = Config,
+	saves = saves,
+	badges = badges,
+	leaderboards = {},
+})
+
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
 		checks = checks,
@@ -227,9 +255,9 @@ remote("Deliver", {}, function(player, data)
 			fx:FireClient(player, "Deliver", steal.id)
 			fx:FireClient(steal.victim, "Steal", steal.id)
 			showOff(player, steal.id)
-			moments.mark("steal", steal.id)
+			moments.mark("steal", steal.id, player)
 			if collection.byId[steal.id].rarity ~= Config.collection.rarities[1].name then
-				moments.mark("rare-pull", steal.id) -- a Rare or rarer goofball made it home
+				moments.mark("rare-pull", steal.id, player) -- a Rare or rarer goofball made it home
 			end
 		end
 		inventorySync:FireClient(steal.victim, victimData.inventory)
@@ -506,6 +534,8 @@ Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
 	Heist.forget(heist, player)
+	milestones.forget(player)
+	badges.forget(player)
 	asked[player] = nil
 	if tradeOf[player] then
 		trades.close(tradeOf[player])
