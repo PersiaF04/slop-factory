@@ -54,6 +54,13 @@ local function button(props: { [string]: any }, onTap: () -> ()): any
 end
 
 local status = label({ Size = UDim2.fromScale(0.5, 0.06), Position = UDim2.fromScale(0.25, 0.02) })
+-- The next goal and the longer one (#295), under the status line; the server sends both.
+local goalLine =
+	label({ Size = UDim2.fromScale(0.5, 0.035), Position = UDim2.fromScale(0.25, 0.08) })
+remotes:WaitForChild("Goals").OnClientEvent:Connect(function(goals)
+	goalLine.Text = Hud.goals(Config, goals)
+	goalLine.Visible = goalLine.Text ~= ""
+end)
 
 -- Class picker: one big button per class until the server has a class saved.
 local picker = Instance.new("Frame")
@@ -112,6 +119,9 @@ for index, stat in Rules.STATS do
 end
 local pointsLabel =
 	label({ Size = UDim2.fromScale(0.16, 0.05), Position = UDim2.fromScale(0.02, 0.24) })
+-- Rested XP banked while away (#295 offline reward), above the stat points.
+local restedLabel =
+	label({ Size = UDim2.fromScale(0.16, 0.05), Position = UDim2.fromScale(0.02, 0.18) })
 
 local odds = Instance.new("Frame")
 odds.Size, odds.Position = UDim2.fromScale(0.18, 0.3), UDim2.fromScale(0.8, 0.12)
@@ -135,6 +145,8 @@ local function render()
 	local xp, toNext = player:GetAttribute("Xp") or 0, player:GetAttribute("XpToNext") or 0
 	status.Text = Hud.status(level, xp, toNext, player:GetAttribute("Mana") or 0)
 	pointsLabel.Text = Hud.points(points)
+	restedLabel.Text = Hud.rested(player:GetAttribute("Rested") or 0)
+	restedLabel.Visible = class ~= "" and restedLabel.Text ~= ""
 	abilityButton.Visible = class ~= ""
 	for _, stat in Rules.STATS do
 		stats[stat].Text = Hud.stat(stat, player:GetAttribute(stat) or 0, points)
@@ -146,7 +158,7 @@ player:GetAttributeChangedSignal("Class"):Connect(function()
 	bindAbility(player:GetAttribute("Class") or "")
 	render()
 end)
-for _, attribute in { "Level", "Xp", "Points", "Mana", table.unpack(Rules.STATS) } do
+for _, attribute in { "Level", "Xp", "Points", "Mana", "Rested", table.unpack(Rules.STATS) } do
 	player:GetAttributeChangedSignal(attribute):Connect(render)
 end
 

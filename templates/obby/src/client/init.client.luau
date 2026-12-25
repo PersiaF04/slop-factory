@@ -7,16 +7,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Obby.Config)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Obby.Rules)
+local Style = require(ReplicatedStorage.Framework.Style)
 local player = Players.LocalPlayer
 local total = #Config.stages
 local accent = Color3.fromHex(Config.theme.accent)
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "ObbyUI", false
+local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
-	l.TextScaled = true
+	l.TextScaled, l.Font = true, (Enum.Font :: any)[style.font]
 	for key, value in props do
 		if key ~= "ClassName" then
 			(l :: any)[key] = value
@@ -24,6 +26,9 @@ local function label(props: { [string]: any }): any
 	end
 	l.Parent = gui
 	Instance.new("UICorner").Parent = l
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+		style.outline, Enum.ApplyStrokeMode.Border, l
 	return l
 end
 
