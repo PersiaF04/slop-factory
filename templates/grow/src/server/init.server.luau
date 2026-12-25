@@ -97,12 +97,9 @@ remote("Plant", { bedCheck, Validate.oneOf(seedIds) }, function(player, data, be
 	local bonus, growth = perks(player)
 	Rules.plant(Config, data, bed, id, os.time(), growth, bonus)
 end)
-remote("Harvest", { bedCheck }, function(player, data, bed)
+remote("Harvest", { bedCheck }, function(_, data, bed)
 	local weather = Rules.weather(Config, os.time())
-	local crop = Rules.harvest(Config, data, bed, os.time(), roll, weather and weather.boost)
-	if crop and crop.mutation then
-		analytics.custom(player, "Mutation", 1)
-	end
+	Rules.harvest(Config, data, bed, os.time(), roll, weather and weather.boost)
 end)
 remote("Expand", {}, function(player, data)
 	Rules.expand(Config, economy, player, data)

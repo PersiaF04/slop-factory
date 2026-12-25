@@ -141,7 +141,16 @@ return function(t)
 		data.crops = { { seed = "glowbean" } }
 		local view = Rules.view(Config, data, slots, 0)
 		t.expect(view.slots == 12 and view.crops == 1 and view.weather == "Moonrain")
-		t.expect(view.expansionCost == 500 and view.currencies == nil, "balances via leaderstats")
+		local keys = {}
+		for key in view do
+			table.insert(keys, key)
+		end
+		table.sort(keys)
+		t.expect(
+			table.concat(keys, ",") == "beds,crops,expansionCost,seeds,shop,slots,weather",
+			"only the owner's garden; balances go via leaderstats"
+		)
+		t.expect(view.expansionCost == 500)
 		t.expect(Rules.view(Config, data, 0, 200).weather == nil)
 	end)
 
