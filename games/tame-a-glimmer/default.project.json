@@ -9,6 +9,7 @@
         "$className": "Folder",
         "Goals": { "$path": "../../templates/tame/src/shared/Goals.luau" },
         "Rules": { "$path": "../../templates/tame/src/shared/Rules.luau" },
+        "Trade": { "$path": "../../templates/tame/src/shared/Trade.luau" },
         "Config": { "$path": "Config.luau" }
       }
     },
