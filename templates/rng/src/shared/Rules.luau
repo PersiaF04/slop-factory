@@ -152,6 +152,17 @@ function Rules.entry(item: any, count: number?, equipped: string?): string
 	return `{if item.id == equipped then "* " else ""}{item.name} x{count}`
 end
 
+-- Server-wide show-off: a roll whose base chance (no luck) is at most ANNOUNCE (1%) is
+-- announced to everyone else in the server, so a rare pull is social proof, not a private
+-- moment. Base odds keep it rare however much luck the roller stacks.
+Rules.ANNOUNCE = 0.01
+function Rules.announces(config: any, rarity: string): boolean
+	return Rules.chance(config.collection.rarities, rarity) <= Rules.ANNOUNCE
+end
+function Rules.announce(who: string, item: any): string
+	return `{who} rolled {item.name} ({item.rarity})!`
+end
+
 -- Rolls are free (no currency), so the roll source is not a paid random item.
 function Rules.rollSources(config: any): { any }
 	return { { name = config.name, rarities = config.collection.rarities, paid = false } }
