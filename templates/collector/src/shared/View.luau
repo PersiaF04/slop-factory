@@ -90,6 +90,11 @@ function View.trade(collection: any, items: any, state: any): any
 	return { mine = mine, theirs = table.concat(theirs, ", "), status = status }
 end
 
+-- The rebirth button's label for the next rebirth's cost.
+function View.rebirth(cost: number, currency: string): string
+	return `Rebirth ({cost} {currency})`
+end
+
 -- The uids to offer after tapping `uid`: toggles it in or out of `current`.
 function View.toggle(current: { string }, uid: string): { string }
 	local nextOffer = table.clone(current)

@@ -44,6 +44,8 @@ summon: { currency: Gems, cost: 50 }
 levels: { currency: Coins, cost: 100, growth: 1.5, bonus: 0.1, max: 10 }
 loadout: { slots: 3, starter: pebble_flinger }
 rewards: { currency: Coins, perWave: 10, win: 100, summonWin: 25 }
+# Reasons to come back: a daily login streak (Coins for streak day k, then the list repeats).
+returns: { daily: [50, 75, 100, 150, 200, 250, 500] }
 monetization:
   # Placeholder ids until the products exist on Roblox.
   products:

@@ -2,7 +2,8 @@
 -- Tame return hooks, on the server's clock (unix seconds, UTC):
 -- * a daily streak that pays lures (DailyStreak's day rules, so time zones can't skip a day),
 -- * the Glimmer Surge, a timed event for the first SURGE_SECONDS of every UTC hour where
---   wild spawns favour rarer creatures.
+--   wild spawns favour rarer creatures,
+-- * overnight bond: followers keep bonding while the player is away, at half rate, capped.
 
 local Hooks = {}
 
@@ -13,11 +14,14 @@ Hooks.TEXT = {
 	tomorrow = "Come back tomorrow for more lures",
 	surge = "Glimmer Surge! Rare creatures for %d:%02d",
 	nextSurge = "Next Glimmer Surge in %d min",
+	welcome = "Welcome back! Your followers bonded +%d while you were away",
 }
 
 Hooks.DAILY = { currency = "lures", rewards = { 1, 1, 2, 1, 1, 2, 3 }, resetHourUtc = 0 }
 Hooks.SURGE_SECONDS = 600
 Hooks.SURGE_RARE_BOOST = 3 -- weight multiplier for every rarity except the commonest
+Hooks.OFFLINE_RATE = 0.5
+Hooks.OFFLINE_CAP = 8 * 3600
 
 -- Lures live in data.lures, not an Economy balance: this stands in for one in
 -- DailyStreak.claim(Hooks.DAILY, Hooks.WALLET, player, data, now).
@@ -66,6 +70,21 @@ function Hooks.surgeSpec(spec: any, now: number): any
 		table.insert(rarities, { name = rarity.name, weight = rarity.weight * boost })
 	end
 	return { rarities = rarities, collectibles = spec.collectibles }
+end
+
+-- Bond each follower earned while away since data.lastSeen; stamps lastSeen = now.
+function Hooks.offlineBond(config: any, data: any, now: number): number
+	local away = if data.lastSeen > 0
+		then math.clamp(now - data.lastSeen, 0, Hooks.OFFLINE_CAP)
+		else 0
+	local gained = away * config.bond.perSecond * Hooks.OFFLINE_RATE
+	for _, creature in data.roster do
+		if creature.following then
+			creature.bond += gained
+		end
+	end
+	data.lastSeen = now
+	return gained
 end
 
 return Hooks
