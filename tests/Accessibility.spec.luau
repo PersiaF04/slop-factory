@@ -243,8 +243,9 @@ return function(t)
 		t.expect(label.UITextSizeConstraint.MinTextSize == 14, "applyText follows syncs")
 	end)
 
-	-- Templates that wire the settings (#340 adds to WIRED; #342 carries the rest).
-	local WIRED = { "collector", "grow", "obby", "raise", "simulator", "tycoon" }
+	-- Templates that wire the settings (#340 wired six; #342 finishes the set, then the test
+	-- iterates every template).
+	local WIRED = { "collector", "grow", "obby", "raise", "rpg", "simulator", "tame", "tycoon" }
 
 	for _, template in WIRED do
 		t.test(`{template} serves the settings and saves their defaults`, function()
