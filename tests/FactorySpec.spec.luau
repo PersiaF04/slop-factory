@@ -138,10 +138,10 @@ return function(t)
 	t.test("obby specs: sample valid, field-named errors, unknown template", function()
 		local obby = fs.readFile("games/lantern-climb/spec.yaml")
 		local spec, errors = Spec.parse(obby, "obby")
-		t.expect(spec ~= nil and #spec.stages == 8, table.concat(errors, "\n"))
+		t.expect(spec ~= nil and #spec.stages == 12, table.concat(errors, "\n"))
 		for _, case in
 			{
-				{ "zigzag]", "lava]", "stages[8]: must be one of" },
+				{ "spinner]", "pit]", "stages[12]: must be one of" },
 				{
 					"walkSpeed: 24",
 					"walkSpeed: 500",
