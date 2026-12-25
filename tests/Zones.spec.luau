@@ -1,3 +1,4 @@
+local fs = require("@lune/fs")
 local Zones = require("../packages/framework/src/Zones")
 local roblox = require("@lune/roblox")
 
