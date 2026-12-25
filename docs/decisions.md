@@ -14,6 +14,10 @@ Short records, newest last. Change a decision by adding a new entry that superse
 
 Hosted Actions minutes for this private repo are billed, and the account hit its limit, so CI runs on the free ARM64 runner on the harmony server. `tools/ci-tools.sh` installs the `rokit.toml` versions for the runner's CPU. Rojo moved to 7.8.1, the first pinned line with an ARM64 build. Selene publishes no ARM64 build, and the luau-lsp 1.32.0 "arm64" release holds an x86_64 binary, so the runner host provides selene 0.27.1 and luau-lsp 1.32.0 compiled from source.
 
+## Trailers render with Remotion, without a lockfile (2026-12-25)
+
+Issue #15 asks for Remotion, so the trailer kit is the repo's one Node project: Lune plans the trailer from the spec (`tools/trailer/plan.luau`), Remotion renders it. Its direct dependencies are pinned to exact versions in `tools/trailer/package.json` (a test enforces it) and no `package-lock.json` is committed: a lockfile is thousands of generated lines, over the PR size limit.
+
 ## Nightly keep / watch / kill rule (2026-12-25)
 
 Large Roblox games median D1 10.3% and D7 1.6%. A game is **keep** at D1 ≥ 13% and D7 ≥ 3%, **kill** below D1 7% or D7 1%, and **watch** otherwise or while its cohort is under 500 players. The numbers live in `tools/analytics/thresholds.json` so they can be tuned without code changes (#94).
