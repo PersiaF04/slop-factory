@@ -33,6 +33,7 @@ local SPECS = {
 	Receipts = require("./Receipts.spec"),
 	Catalogue = require("./Catalogue.spec"),
 	Monetization = require("./Monetization.spec"),
+	GameReceipts = require("./GameReceipts.spec"),
 	Collectibles = require("./Collectibles.spec"),
 	Inventory = require("./Inventory.spec"),
 	Trades = require("./Trades.spec"),
