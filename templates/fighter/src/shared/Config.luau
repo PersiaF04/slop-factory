@@ -64,6 +64,12 @@ return {
 		{ id = "kettle_titan", name = "Kettle Titan", health = 2500, reward = 150 },
 		{ id = "storm_waffle", name = "Storm Waffle", health = 20000, reward = 900 },
 	},
+	-- Return hooks: streak coins on the first visit of each day (day 7 is the big one), and
+	-- coins for each hour away while the fighter meditates, up to `maxHours`.
+	returns = {
+		daily = { 20, 30, 40, 60, 80, 100, 300 },
+		offline = { perHour = 25, maxHours = 12 },
+	},
 	-- Product and pass ids are placeholders until the game's products exist on Roblox.
 	-- Instant Transform skips the total and the cooldown; Training Boost multiplies training.
 	monetization = {

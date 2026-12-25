@@ -41,6 +41,10 @@ return {
 		{ id = "A", name = "Tempest", total = 9000 },
 		{ id = "S", name = "Zenith", total = 35000 },
 	},
+	returns = {
+		daily = { 25, 35, 50, 70, 90, 120, 350 },
+		offline = { maxHours = 12, perHour = 30 },
+	},
 	saveVersion = 1,
 	slug = "kettle-spirit-academy",
 	stats = { "power", "focus", "speed" },

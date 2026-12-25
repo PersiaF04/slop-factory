@@ -1,6 +1,7 @@
 local fs = require("@lune/fs")
 local Config = require("../templates/fighter/src/shared/Config")
 local Analytics = require("../packages/framework/src/Analytics")
+local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
 local Rules = require("../templates/fighter/src/shared/Rules")
 
@@ -136,5 +137,37 @@ return function(t)
 		end
 		t.expect(string.find(server, 'guarded("BuyGear", { Validate.oneOf(gearIds) }', 1, true))
 		t.expect(string.find(server, "* Rules.gearMultiplier(Config, data)", 1, true))
+	end)
+	t.test("time away pays coins per hour up to the cap, once, and never backwards", function()
+		local data, offline = Rules.defaults(Config), Config.returns.offline
+		t.expect(Rules.offline(Config, data, 1000) == 0 and data.seenAt == 1000, "first visit")
+		t.expect(Rules.offline(Config, data, 1000 + 2 * 3600) == 2 * offline.perHour)
+		t.expect(Rules.offline(Config, data, 1000 + 2 * 3600) == 0, "paid once")
+		local week = 1000 + 2 * 3600 + 7 * 86400
+		t.expect(Rules.offline(Config, data, week) == offline.maxHours * offline.perHour, "capped")
+		t.expect(Rules.offline(Config, data, 0) == 0 and data.seenAt == 0, "clock went back")
+	end)
+
+	t.test("the daily streak pays its coins once a day and day 7 pays the most", function()
+		local economy, data = Economy.new(Config.currencies), Rules.defaults(Config)
+		local daily, day = Rules.daily(Config), 1766620800
+		t.expect(DailyStreak.claim(daily, economy, nil, data, day))
+		t.expect(not DailyStreak.claim(daily, economy, nil, data, day + 3600), "once a day")
+		t.expect(data.currencies.Coins == Config.returns.daily[1])
+		t.expect(Rules.view(Config, data).streak == 1)
+		local best = 0
+		for _, coins in Config.returns.daily do
+			best = math.max(best, coins)
+		end
+		t.expect(Config.returns.daily[7] == best, "a D7 reason to return")
+	end)
+
+	t.test("the server pays both return hooks on join and keeps the offline clock fresh", function()
+		local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+		t.expect(string.find(server, "Rules.offline(Config, data, now)", 1, true))
+		t.expect(
+			string.find(server, "DailyStreak.claim(daily, economy, player, data, now)", 1, true)
+		)
+		t.expect(string.find(server, "data.seenAt = os.time()", 1, true))
 	end)
 end
