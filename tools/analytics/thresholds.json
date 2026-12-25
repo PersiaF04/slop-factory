@@ -1,5 +1,6 @@
 {
   "minCohort": 1000,
   "kill": { "d1": 0.05 },
-  "keep": { "d1": 0.10, "sessionMinutes": 8 }
+  "keep": { "d1": 0.10, "sessionMinutes": 8 },
+  "scale": { "d7": 0.03, "d30OfD7": 0.5, "maxBounce": 0.25, "sessionBand": [12, 20] }
 }
