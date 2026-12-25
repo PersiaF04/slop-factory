@@ -14,6 +14,7 @@ Sim.MODELS = {
 	defense = require("./models/defense"),
 	obby = require("./models/obby"),
 	tame = require("./models/tame"),
+	collector = require("./models/collector"),
 	tycoon = require("./models/tycoon"),
 }
 
