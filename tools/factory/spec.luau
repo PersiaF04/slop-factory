@@ -29,6 +29,25 @@ local CHECKS = {
 			table.insert(errors, `collection: {err}`)
 		end
 	end,
+	collector = function(spec: any, errors: { string })
+		if not table.find(spec.currencies, spec.cash) then
+			table.insert(errors, `cash: unknown currency {spec.cash}`)
+		end
+		local ok, err = pcall(Collectibles.new, spec.collection)
+		if not ok then
+			table.insert(errors, `collection: {err}`)
+		end
+		local free = false
+		for _, character in spec.collection.collectibles do
+			free = free or character.value == 0
+		end
+		if not free then
+			table.insert(
+				errors,
+				"collection.collectibles: needs a free (value 0) character to start"
+			)
+		end
+	end,
 	obby = function(spec: any, errors: { string })
 		for index, product in spec.monetization.products do
 			if product.grant.action ~= "skipStage" then

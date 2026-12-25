@@ -1,0 +1,91 @@
+{
+  "$comment": "Spec for templates/collector. Validated by tools/factory/schema.luau (JSON Schema subset).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["template", "name", "slug", "theme", "currencies", "cash", "base", "belt", "steal", "lock", "trade", "collection", "monetization"],
+  "properties": {
+    "template": { "enum": ["collector"] },
+    "name": { "type": "string", "minLength": 1 },
+    "slug": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9%-]*$" },
+    "saveVersion": { "type": "integer", "minimum": 1 },
+    "theme": {
+      "type": "object", "additionalProperties": false, "required": ["primary", "accent"],
+      "properties": {
+        "primary": { "type": "string", "x-luaPattern": "^#%x%x%x%x%x%x$" },
+        "accent": { "type": "string", "x-luaPattern": "^#%x%x%x%x%x%x$" }
+      }
+    },
+    "currencies": { "type": "array", "minItems": 1, "items": { "type": "string", "x-luaPattern": "^%u%a*$" } },
+    "cash": { "type": "string" },
+    "base": {
+      "type": "object", "additionalProperties": false, "required": ["slots", "storage"],
+      "properties": { "slots": { "type": "integer", "minimum": 1 }, "storage": { "type": "integer", "minimum": 1 } }
+    },
+    "belt": {
+      "type": "object", "additionalProperties": false, "required": ["every", "size", "lifetime"],
+      "properties": {
+        "every": { "type": "number", "minimum": 1 },
+        "size": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "lifetime": { "type": "number", "minimum": 1 }
+      }
+    },
+    "steal": {
+      "type": "object", "additionalProperties": false, "required": ["seconds", "range", "tagRange"],
+      "properties": {
+        "seconds": { "type": "number", "minimum": 1 },
+        "range": { "type": "number", "minimum": 1, "maximum": 100 },
+        "tagRange": { "type": "number", "minimum": 1, "maximum": 20 }
+      }
+    },
+    "lock": {
+      "type": "object", "additionalProperties": false, "required": ["seconds", "cooldown"],
+      "properties": { "seconds": { "type": "number", "minimum": 1 }, "cooldown": { "type": "number", "minimum": 0 } }
+    },
+    "trade": {
+      "type": "object", "additionalProperties": false, "required": ["size", "maxValueRatio"],
+      "properties": {
+        "size": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "maxValueRatio": { "type": "number", "minimum": 1 }
+      }
+    },
+    "collection": {
+      "type": "object", "additionalProperties": false, "required": ["rarities", "collectibles"],
+      "properties": {
+        "rarities": { "type": "array", "minItems": 1 },
+        "collectibles": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "name", "rarity", "value", "income"],
+            "properties": {
+              "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+              "name": { "type": "string", "minLength": 1 },
+              "rarity": { "type": "string" },
+              "value": { "type": "integer", "minimum": 0 },
+              "income": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "monetization": {
+      "type": "object", "required": ["products", "passes"],
+      "properties": {
+        "passes": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["id", "name", "perk"],
+            "properties": {
+              "perk": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "slots": { "type": "integer", "minimum": 1, "maximum": 20 },
+                  "bonus": { "type": "number", "exclusiveMinimum": 0, "maximum": 5 }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
