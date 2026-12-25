@@ -4,6 +4,8 @@
 
 return {
 	template = "tame",
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	name = "Tame a Glimmer",
 	uniqueMechanic = "Calm wild glimmers with a timing minigame, then bond with them as followers",
 	slug = "tame-a-glimmer",
