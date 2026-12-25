@@ -109,7 +109,7 @@ return {
 		},
 	},
 	name = "Mossgate Defence",
-	rewards = { currency = "Coins", perWave = 10, win = 100 },
+	rewards = { currency = "Coins", perWave = 10, summonWin = 25, win = 100 },
 	saveVersion = 1,
 	slug = "mossgate-defence",
 	summon = { cost = 50, currency = "Gems" },

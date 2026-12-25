@@ -104,10 +104,11 @@
       }
     },
     "returns": {
-      "type": "object", "additionalProperties": false, "required": ["daily", "overnight"],
+      "type": "object", "additionalProperties": false, "required": ["daily", "overnight", "weekend"],
       "properties": {
         "daily": { "type": "array", "minItems": 1, "maxItems": 30, "items": { "type": "integer", "minimum": 1 } },
-        "overnight": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+        "overnight": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "weekend": { "type": "number", "minimum": 0, "maximum": 2 }
       }
     },
     "monetization": { "type": "object", "required": ["products", "passes"] }
