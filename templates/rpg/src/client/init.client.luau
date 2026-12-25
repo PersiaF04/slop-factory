@@ -13,6 +13,7 @@ local Dungeon = require(ReplicatedStorage.Rpg.Dungeon)
 local Actions = require(Framework.device.Actions)
 local Accessibility = require(Framework.Accessibility)
 local AccessibilityPanel = require(Framework.AccessibilityPanel)
+local StreakPanel = require(Framework.StreakPanel)
 local Feedback = require(Framework.Feedback)
 local LeaderboardPanel = require(Framework.LeaderboardPanel)
 local GoalRail = require(Framework.GoalRail)
@@ -43,6 +44,9 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	motion = next
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
+-- Daily XP streak and live events: StreakSync in, ClaimStreak out (#337).
+remotes:WaitForChild("StreakSync")
+StreakPanel.mount(remotes, nil, { gui = gui })
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
@@ -491,7 +495,7 @@ local daily = button({
 	Size = UDim2.fromScale(0.16, 0.06),
 	Position = UDim2.fromScale(0.02, 0.1),
 }, function()
-	remotes.ClaimDaily:FireServer()
+	remotes.ClaimStreak:FireServer()
 end)
 remotes:WaitForChild("DailyResult").OnClientEvent:Connect(function(paid: number, streak: number)
 	daily.Text = Hooks.dailyText(paid, streak)
@@ -523,7 +527,7 @@ for index, entry in { { Hud.TEXT.claim, true }, { Hud.TEXT.close, false } } do
 	}, function()
 		join.Visible = false
 		if entry[2] then
-			remotes.ClaimDaily:FireServer()
+			remotes.ClaimStreak:FireServer()
 		end
 	end)
 end
