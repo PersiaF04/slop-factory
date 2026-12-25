@@ -2,6 +2,7 @@
 -- Sim on the server; clients send intents through guarded remotes and only display state.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Framework = ReplicatedStorage.Framework
@@ -62,6 +63,8 @@ local function remote(name: string, checks: { any }, handler: (Player, any, ...a
 	}))
 end
 
+local matchSync = event("MatchSync")
+
 local match: any = nil
 local speed = 1
 local difficultyIds = Rules.ids(Config.difficulties)
@@ -115,6 +118,42 @@ remote(
 		end
 	end
 )
+
+local function userId(player: Player): string
+	return tostring(player.UserId)
+end
+
+-- Runs the match on the server; clients get a snapshot five times a second. When the match
+-- ends, every player in it is paid its Coins once and the match is cleared.
+local sinceSync = 0
+RunService.Heartbeat:Connect(function(dt)
+	if not match then
+		return
+	end
+	Sim.step(Config, match, dt * speed, function(owner, unitId)
+		local data = saves.get(owner)
+		return if data then Meta.damageBonus(Config, data, unitId) else 0
+	end)
+	sinceSync += dt
+	if sinceSync >= 0.2 or match.result then
+		sinceSync = 0
+		matchSync:FireAllClients(Sim.snapshot(match, userId))
+	end
+	if match.result then
+		local coins = Meta.reward(Config, match)
+		for _, player in match.players do
+			local data = saves.get(player)
+			if data then
+				economy:apply(
+					player,
+					data,
+					{ currency = Config.rewards.currency, amount = coins, reason = "Gameplay" }
+				)
+			end
+		end
+		match = nil
+	end
+end)
 
 Players.PlayerAdded:Connect(function(player)
 	local data = saves.load(player)
