@@ -11,6 +11,7 @@ local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Rpg.Config)
 local Dungeon = require(ReplicatedStorage.Rpg.Dungeon)
 local Actions = require(Framework.device.Actions)
+local Accessibility = require(Framework.Accessibility)
 local Feedback = require(Framework.Feedback)
 local GoalRail = require(Framework.GoalRail)
 local Hooks = require(ReplicatedStorage.Rpg.Hooks)
@@ -18,6 +19,7 @@ local Hud = require(ReplicatedStorage.Rpg.Hud)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
 local Odds = require(Framework.Odds)
+local RewardFx = require(Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
 local Style = require(Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -326,10 +328,18 @@ end
 local bagPanel = panel(UDim2.fromScale(0.32, 0.2))
 local inventory = {}
 local bagSeen = false
+local motion = Accessibility.defaults() -- the motion settings Feedback uses too
 remotes.Bag.OnClientEvent:Connect(function(items)
 	local gear, kind = Hud.drop(Config, inventory, items)
 	if gear and bagSeen then -- a drop: the rarest tier is a wow
 		Feedback.play(gui, "Drop", kind)
+		-- Reveal card (#295 part 18): rarity-coloured, held longer the rarer the drop.
+		local rarities = Config.gear.rarities
+		local hold = Accessibility.tween(motion, RewardFx.revealSeconds(rarities, gear.rarity))
+		task.delay(hold, function()
+			local text = string.format(Hud.TEXT.reveal, gear.rarity, gear.name)
+			RewardFx.pop(gui, motion, text, RewardFx.rarityColour(rarities, gear.rarity))
+		end)
 	end
 	inventory, bagSeen = items, true
 end)
@@ -397,6 +407,20 @@ task.spawn(function()
 	while true do
 		banner.Text = Hooks.eventText(workspace:GetServerTimeNow())
 		task.wait(1)
+	end
+end)
+
+-- Other players' Rare-or-better drops, toasted for a few seconds (social proof).
+local toast = label({ Size = UDim2.fromScale(0.4, 0.05), Position = UDim2.fromScale(0.3, 0.78) })
+toast.Visible = false
+remotes:WaitForChild("RewardToast").OnClientEvent:Connect(function(pull)
+	if pull.player ~= player.DisplayName then
+		toast.Text = RewardFx.toastText(pull.player, pull.item, pull.rarity)
+		toast.TextColor3 = Color3.fromHex(RewardFx.rarityColour(Config.gear.rarities, pull.rarity))
+		toast.Visible = true
+		task.delay(3, function()
+			toast.Visible = false
+		end)
 	end
 end)
 

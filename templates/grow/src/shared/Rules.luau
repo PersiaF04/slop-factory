@@ -302,6 +302,23 @@ function Rules.plantHeight(progress: number): number
 	return 0.5 + 3.5 * math.clamp(progress, 0, 1)
 end
 
+-- The next garden to visit after `current` among `hosts` (user ids in the server), skipping
+-- `me` and wrapping around; nil when nobody else is here.
+function Rules.nextHost(hosts: { number }, me: number, current: number?): number?
+	local sorted = table.clone(hosts)
+	table.sort(sorted)
+	local first = nil
+	for _, id in sorted do
+		if id ~= me then
+			first = first or id
+			if current and id > current then
+				return id
+			end
+		end
+	end
+	return first
+end
+
 -- A bed's HUD text: empty, growing with its percentage, or ready to harvest.
 function Rules.label(config: any, planting: any, now: number): (string, boolean)
 	if not planting then
