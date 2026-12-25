@@ -25,14 +25,14 @@ local Fit = {}
 
 -- Phone and tablet keep a notch or status bar plus the 58 pt top bar clear; the console
 -- keeps a 5% TV title-safe margin plus the top bar.
-local function screen(x: number, y: number, inset: Layout.Vec, bottom: number, touch: boolean)
+local function makeScreen(x: number, y: number, inset: Layout.Vec, bottom: number, touch: boolean)
 	local far = { X = inset.X, Y = bottom }
 	return { viewport = { X = x, Y = y }, topLeft = inset, bottomRight = far, touch = touch }
 end
 Fit.SCREENS = {
-	phone = screen(390, 844, { X = 0, Y = 47 + 58 }, 34, true),
-	tablet = screen(1024, 768, { X = 0, Y = 24 + 58 }, 20, true),
-	console = screen(1920, 1080, { X = 96, Y = 54 + 58 }, 54, false),
+	phone = makeScreen(390, 844, { X = 0, Y = 47 + 58 }, 34, true),
+	tablet = makeScreen(1024, 768, { X = 0, Y = 24 + 58 }, 20, true),
+	console = makeScreen(1920, 1080, { X = 96, Y = 54 + 58 }, 54, false),
 } :: { [string]: Screen }
 Fit.ORDER = { "phone", "tablet", "console" }
 
