@@ -122,6 +122,20 @@ function Meta.reward(config: any, match: any): number
 		+ (if match.result == "won" then config.rewards.win else 0)
 end
 
+-- Summon currency for a finished match: only a win pays, scaled by the difficulty's reward,
+-- so summons (the collection) can be earned by playing, not only bought.
+function Meta.summonReward(config: any, match: any): number
+	if match.result ~= "won" then
+		return 0
+	end
+	for _, difficulty in config.difficulties do -- not Rules.byId: Rules requires Meta
+		if difficulty.id == match.difficulty then
+			return math.floor((config.rewards.summonWin or 0) * difficulty.reward)
+		end
+	end
+	return 0
+end
+
 -- Remote check for SetLoadout: a list of at most `max` id strings.
 function Meta.idList(max: number): (value: any) -> boolean
 	return function(value)
