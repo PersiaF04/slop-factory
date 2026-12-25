@@ -6,7 +6,6 @@ local GameFeel = require("./GameFeel")
 local PENDING = {
 	tycoon = true,
 	obby = true,
-	collector = true,
 	grow = true,
 	tame = true,
 	rng = true,

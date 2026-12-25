@@ -201,7 +201,8 @@ local function refreshPets()
 end
 remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	-- The first sync is the saved inventory, not new pets.
-	for _, hatched in if seenSync then Rules.hatchFeel(Config, items, synced or {}) else {} do
+	local fresh: { any } = if seenSync then Rules.hatchFeel(Config, items, synced or {}) else {}
+	for _, hatched in fresh do
 		Feedback.play(gui, "HatchEgg", hatched.kind, { target = egg })
 	end
 	seenSync, items = true, synced or {}

@@ -2,6 +2,8 @@
 -- items fail, and docs/scorecard.md stays current and linked from the README.
 local fs = require("@lune/fs")
 local Benchmarks = require("./Benchmarks")
+local GameFeel = require("./GameFeel")
+local Sim = require("../tools/sim/sim")
 local Score = require("../tools/scorecard/score")
 
 return function(t)
@@ -41,6 +43,62 @@ return function(t)
 					`{row.name} hides gap {gap}`
 				)
 			end
+		end
+	end)
+
+	local function score(key: string, source: string)
+		for _, item in Score.ITEMS do
+			if item.key == key then
+				return item.check("demo", source)
+			end
+		end
+		error(`no bar item {key}`)
+	end
+
+	t.test("return hooks need a daily streak, a timed event and an offline reward", function()
+		local all = "Framework.DailyStreak\nFramework.LiveEvents\nlocal offlineCoins = 1"
+		t.expect(score("hooks", all).ok, score("hooks", all).note)
+		local r = score("hooks", "Framework.DailyStreak")
+		t.expect(not r.ok and r.note == "lacks LiveEvents, offline", r.note)
+		t.expect(
+			not score("hooks", "Framework.DailyStreakish\nFramework.LiveEvents\noffline").ok,
+			"whole names only"
+		)
+	end)
+
+	t.test("social pull needs trading, visits, a leaderboard or co-op", function()
+		t.expect(score("social", "require(Framework.Visits)").ok)
+		t.expect(score("social", "require(ReplicatedStorage.Rpg.Party)").note == "Party")
+		t.expect(not score("social", "require(Framework.Economy)").ok)
+	end)
+
+	t.test("monetisation reports its wiring but cannot pass before the price ladder", function()
+		local r = score("money", "Framework.Monetization Framework.Catalogue")
+		t.expect(not r.ok and string.find(r.note, "^wired; price ladder not measured"), r.note)
+		t.expect(
+			string.find(score("money", "Framework.Monetization").note, "lacks Catalogue", 1, true)
+		)
+	end)
+
+	t.test("progression curve runs the economy sim on the golden game", function()
+		for _, row in rows do
+			local golden, r = Score.golden(row.name), row.results.curve
+			if Sim.MODELS[row.name] and golden then
+				local _, breaks = Sim.spec(fs.readFile(`games/{golden}/spec.yaml`), 7)
+				t.expect(r.ok == (#breaks == 0) and string.find(r.note, golden, 1, true), r.note)
+			else
+				t.expect(not r.ok and string.find(r.note, "not measured", 1, true), r.note)
+			end
+		end
+		t.expect(Score.golden("simulator") == "kite-rush" and Score.golden("nope") == nil)
+	end)
+
+	t.test("game feel names actions without feedback and waits on funny fails", function()
+		for _, row in rows do
+			local gaps = GameFeel.missing(GameFeel.client(row.name), GameFeel.CORE[row.name])
+			local r = row.results.feel
+			t.expect(not r.ok, `{row.name} game feel passes before funny fails are measured`)
+			t.expect(#gaps == 0 or string.find(r.note, gaps[1], 1, true), r.note)
 		end
 	end)
 

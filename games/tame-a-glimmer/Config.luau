@@ -46,6 +46,9 @@ return {
 			{ name = "Legendary", weight = 5 },
 		},
 	},
+	liveops = {
+		events = {},
+	},
 	monetization = {
 		passes = {
 			{
