@@ -135,6 +135,7 @@ local CHECKS = {
 		local ok, err = pcall(Collectibles.new, spec.collection)
 		if not ok then
 			table.insert(errors, `collection: {err}`)
+			return -- the egg checks below need well-formed pets
 		end
 		-- Per-zone eggs (#793): each collectible's `zone` sells an egg, and every egg hatches.
 		local eggs = {}

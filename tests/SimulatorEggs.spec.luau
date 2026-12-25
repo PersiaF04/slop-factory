@@ -56,6 +56,40 @@ return function(t)
 		t.expect(#pity.collectibles == 1 and pity.collectibles[1].id == "m")
 	end)
 
+	t.test("the egg in reach follows open zones, the goal rail and the wow reveal", function()
+		local config = zoned()
+		local closed = function(_zoneId: string)
+			return false
+		end
+		t.expect(Rules.eggFor(config, "peak", closed).id == "meadow", "cliffs still locked")
+		t.expect(Rules.eggFor(config, "peak", function(id)
+			return id == "cliffs"
+		end).id == "cliffs")
+		local seen = { balance = 2000, rebirths = 0, unlocked = {}, pets = {}, hatched = 0 }
+		seen.egg = Rules.eggFor(config, "cliffs")
+		local goal = Rules.goals(config, seen)[2]
+		t.expect(goal.text == "Hatch a Cliff Egg" and goal.progress == 0.5, goal.text)
+		local feel = Rules.hatchFeel(config, {}, { u1 = { id = "thunder_ray" }, u2 = { id = "m" } })
+		table.sort(feel, function(a, b)
+			return a.uid < b.uid
+		end)
+		t.expect(feel[1].kind == "wow", "Legendary is still the meadow egg's rarest")
+		t.expect(feel[2].kind == "wow", "and Mythic the cliff egg's")
+	end)
+
+	t.test("an egg with nothing rarer than its commonest pets promises no pity", function()
+		local config = serde.decode("json", serde.encode("json", Config))
+		config.zones[2].egg = { name = "Cliff Egg", cost = 4000 }
+		for _, item in config.collection.collectibles do
+			item.zone = if item.rarity == "Common" then nil else "cliffs"
+		end
+		local meadow = Rules.pityPool(config, "meadow")
+		t.expect(#meadow.rarities == 0 and #meadow.collectibles == 0, "no pity pool to roll")
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		t.expect(string.find(server, "if #pity.rarities > 0 then", 1, true), "server skips it")
+		t.expect(#Rules.pityPool(config, "cliffs").collectibles == 2)
+	end)
+
 	t.test("a rebirth-gated zone waits for its rebirths, then spends once", function()
 		local config, economy = zoned(), Economy.new(Config.currencies)
 		local data = Rules.defaults(config)
@@ -90,6 +124,10 @@ return function(t)
 		end)
 		local want = "collection.collectibles[1].zone: cliffs is not a zone with an egg"
 		t.expect(string.find(stray, want, 1, true), stray)
+		local broken = errors(function(spec)
+			spec.collection.collectibles[1].rarity = nil
+		end)
+		t.expect(string.find(broken, "^collection: ") ~= nil, broken)
 		local gated = errors(function(spec)
 			spec.zones[3].rebirths = -1
 		end)
