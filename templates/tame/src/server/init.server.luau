@@ -62,6 +62,7 @@ remotes.Parent = ReplicatedStorage
 local rosterSync = Instance.new("RemoteEvent")
 rosterSync.Name, rosterSync.Parent = "RosterSync", remotes -- server -> client copy, read-only
 local function sync(player: Player, data: any)
+	player:SetAttribute("Blessings", data.blessings) -- before the roster, for the HUD goals
 	rosterSync:FireClient(player, data.roster)
 end
 local welcome = Instance.new("RemoteEvent")
