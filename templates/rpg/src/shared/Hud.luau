@@ -37,6 +37,7 @@ Hud.TEXT = {
 	unlock = "%s opens at Lv %d (Lv %d)",
 	maxLevel = "Max Lv %d (Lv %d)",
 	renown = "Renown %d: %d/%d XP",
+	combo = "Combo x%d: +%d%% XP",
 }
 
 -- A quest board line and its button: take it, show progress, turn it in, or done.

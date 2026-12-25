@@ -276,12 +276,15 @@ local function kill(player: Player, data: any, body: BasePart)
 		end
 	end
 	local xp = Party.split(Config, entry.enemy.xp, math.max(1, #sharers))
+	local chain, boost = Combat.combo(combat[player], os.clock())
+	player:SetAttribute("Combo", chain)
 	analytics.onboarding(player, "FirstCollect")
 	onboarding.rewarded(player)
 	onboarding.did(player, "Kill")
 	for _, member in sharers do
 		local memberData = saves.get(member)
-		local earned = Hooks.killXp(xp * perks(member).xp, os.time()) -- Emberfall boost
+		local own = if member == player then boost else 1 -- the combo is the killer's
+		local earned = Hooks.killXp(math.floor(xp * perks(member).xp * own), os.time()) -- Emberfall
 		addXp(member, memberData, earned + Rules.restedBonus(memberData, earned))
 		Quests.progress(Config, memberData, "kill", entry.enemy.id)
 		sync(member, memberData)

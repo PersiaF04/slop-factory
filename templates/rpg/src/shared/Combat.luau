@@ -70,6 +70,18 @@ function Combat.state(config: any, data: any): any
 	return { mana = Rules.derived(config, data).maxMana, cooldowns = {} }
 end
 
+-- Kill combo (#295 momentum): a kill within `window` seconds of the last one grows the chain
+-- by one, up to `max`; each link is +`step` XP on the killer's own share. A gap only resets the
+-- chain, nothing is lost. `state` is the live combat state; returns the chain and multiplier.
+Combat.COMBO = { window = 8, step = 0.1, max = 5 }
+function Combat.combo(state: any, now: number): (number, number)
+	local combo = Combat.COMBO
+	local kept = state.lastKill ~= nil and now - state.lastKill <= combo.window
+	state.combo = if kept then math.min(combo.max, (state.combo or 0) + 1) else 0
+	state.lastKill = now
+	return state.combo, 1 + combo.step * state.combo
+end
+
 -- Mana back over `seconds` at scaling.mana.regen per second, never above `pool`.
 function Combat.regen(config: any, state: any, pool: number, seconds: number)
 	state.mana = math.min(pool, state.mana + config.scaling.mana.regen * seconds)

@@ -9,6 +9,18 @@ local function hero(class: string)
 end
 
 return function(t)
+	t.test("kill combo: quick kills chain to +50% XP, a gap only resets it", function()
+		local _, state = hero("warden")
+		local chain, boost = Combat.combo(state, 0)
+		t.expect(chain == 0 and boost == 1, "the first kill starts the chain")
+		for i = 1, 7 do
+			chain, boost = Combat.combo(state, i * 5)
+		end
+		t.expect(chain == Combat.COMBO.max and math.abs(boost - 1.5) < 1e-9, "capped at x5")
+		chain, boost = Combat.combo(state, 35 + Combat.COMBO.window + 1)
+		t.expect(chain == 0 and boost == 1, "a long gap resets")
+	end)
+
 	t.test("abilities wait out their cooldown and cost mana", function()
 		local data, state = hero("mystic")
 		t.expect(state.mana == 56, "starts with full mana")

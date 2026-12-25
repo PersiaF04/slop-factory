@@ -19,6 +19,7 @@ local Feedback = require(Framework.Feedback)
 local LeaderboardPanel = require(Framework.LeaderboardPanel)
 local GoalRail = require(Framework.GoalRail)
 local Hooks = require(ReplicatedStorage.Rpg.Hooks)
+local Combat = require(ReplicatedStorage.Rpg.Combat)
 local Hud = require(ReplicatedStorage.Rpg.Hud)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
@@ -166,6 +167,25 @@ end)
 -- Funny fail (#295 game feel): the server says the swing hit thin air, so the hero whiffs.
 remotes:WaitForChild("Whiff").OnClientEvent:Connect(function()
 	Feedback.play(gui, "Whiff", "fail", { target = abilityButton, settings = motion })
+end)
+
+-- Kill combo (#295 momentum) over the pity meter: shown while a chain runs, and it pops as
+-- each link lands.
+local comboLabel = label({
+	Text = "",
+	Size = UDim2.fromScale(0.16, 0.04),
+	Position = UDim2.fromScale(0.8, 0.6),
+	BackgroundTransparency = 0.5,
+	Visible = false,
+})
+player:GetAttributeChangedSignal("Combo"):Connect(function()
+	local chain = player:GetAttribute("Combo") or 0
+	comboLabel.Visible = chain > 0
+	comboLabel.Text =
+		string.format(Hud.TEXT.combo, chain, math.round(chain * Combat.COMBO.step * 100))
+	if chain > 0 then
+		Feedback.play(gui, "Combo", "reward", { target = comboLabel, settings = motion })
+	end
 end)
 
 -- Drop pity meter (#295 variable rewards) over the ability: dry kills fill it toward a sure drop.
