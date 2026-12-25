@@ -9,7 +9,6 @@ local PENDING = {
 	obby = true,
 	collector = true,
 	grow = true,
-	tame = true,
 	rng = true,
 	defense = true,
 	rpg = true,
