@@ -36,6 +36,7 @@ Hud.TEXT = {
 	run = "Run %s",
 	unlock = "%s opens at Lv %d (Lv %d)",
 	maxLevel = "Max Lv %d (Lv %d)",
+	renown = "Renown %d: %d/%d XP",
 }
 
 -- A quest board line and its button: take it, show progress, turn it in, or done.
@@ -69,6 +70,8 @@ function Hud.goal(config: any, goal: any?): string
 		return string.format(text.unlock, goal.name, goal.need, goal.have)
 	elseif goal.kind == "maxLevel" then
 		return string.format(text.maxLevel, goal.need, goal.have)
+	elseif goal.kind == "renown" then
+		return string.format(text.renown, goal.rank, goal.have, goal.need)
 	end
 	return `{goal.name} {goal.have}/{goal.need}`
 end

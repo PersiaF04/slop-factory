@@ -66,6 +66,8 @@ quests:
   - { id: nibbler_patrol, name: Nibbler Patrol, kind: kill, target: bog_nibbler, count: 6, xp: 55, level: 1 }
   - { id: buoy_round_up, name: Buoy Round-up, kind: collect, target: lost_buoy, count: 3, xp: 75, level: 2 }
   - { id: soggy_paperwork, name: Soggy Paperwork, kind: deliver, target: harbourmaster_pell, count: 1, xp: 35, level: 1 }
+  # Repeatable: a short goal at every level once the story quests are done.
+  - { id: brute_bounty, name: Brute Bounty, kind: kill, target: barnacle_brute, count: 3, xp: 95, level: 3, repeatable: true }
 party: { size: 4, bonus: 0.3, range: 110 }
 # One free run per cooldown (seconds); a Tide Key (paid random item, #93) skips the wait.
 dungeons:
