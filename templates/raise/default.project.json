@@ -5,6 +5,15 @@
     "ReplicatedStorage": {
       "Framework": { "$path": "../../packages/framework/src" },
       "Raise": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "RaiseServer": { "$path": "src/server" }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" }
+      }
     }
   }
 }
