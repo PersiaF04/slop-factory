@@ -40,11 +40,12 @@ local accessibilitySync = ReplicatedStorage:WaitForChild("AccessibilitySync") ::
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })
+local accessibility =
+	AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui, menu = true })
 
 -- Daily Cash streak and live events: StreakSync in, ClaimStreak out (#335).
 ReplicatedStorage:WaitForChild("StreakSync")
-StreakPanel.mount(ReplicatedStorage, nil, { gui = gui })
+local streak = StreakPanel.mount(ReplicatedStorage, nil, { gui = gui, menu = true })
 
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function label(props: { [string]: any }, slot: Fit.Slot?, i: number?): any
@@ -142,15 +143,16 @@ end
 
 -- Leaderboard panel (#324): one tab per configured board, served by the server's
 -- guarded LeaderboardRequest remote; opens by touch or the device action binding.
+local boards: any = nil
 if Config.leaderboards and #Config.leaderboards > 0 then
-	local boards = {}
+	local defs = {}
 	for _, def in Config.leaderboards do
-		table.insert(boards, { id = def.id, title = def.stat })
+		table.insert(defs, { id = def.id, title = def.stat })
 	end
-	LeaderboardPanel.mount(
+	boards = LeaderboardPanel.mount(
 		ReplicatedStorage,
-		{ boards = boards },
-		{ gui = gui, cas = game:GetService("ContextActionService") }
+		{ boards = defs },
+		{ gui = gui, cas = game:GetService("ContextActionService"), menu = true }
 	)
 end
 
@@ -237,6 +239,8 @@ local function refresh()
 	social.Visible = social.Text ~= ""
 end
 
+local closeOthers -- the menu column assigns it once every panel exists
+
 -- Session summary (#295 part 20): what this session earned and the gap to the next rebirth,
 -- one tap away whenever the player pauses.
 local session = Rules.session()
@@ -248,7 +252,44 @@ button(Rules.SESSION.button, Slots.sessionButton, nil, function()
 		Rules.sessionMilestone(cashTarget, cost)
 	)
 	sessionPanel.Text = table.concat(lines, "\n")
+	closeOthers(sessionPanel)
 	sessionPanel.Visible = not sessionPanel.Visible
+end)
+
+-- The menu column (#737): every panel starts closed and only one is open at a time. A
+-- waiting claim dots the Daily button instead of opening a blocking panel.
+local panels = {
+	{ "Daily", streak.root, streak.toggle },
+	{ "Settings", accessibility.root, accessibility.toggle },
+	{ "Session", sessionPanel }, -- its own thumb-zone button opens it
+}
+if boards then
+	table.insert(panels, 2, { "Boards", boards.root, boards.toggle })
+end
+function closeOthers(keep: any)
+	for _, entry in panels do
+		if entry[2] ~= keep then
+			entry[2].Visible = false
+		end
+	end
+end
+local menuIndex, dailyButton = 0, nil
+for _, entry in panels do
+	if entry[3] then
+		menuIndex += 1
+		local made = button(entry[1], Slots.menu, menuIndex, function()
+			closeOthers(entry[2])
+			entry[3]()
+		end)
+		if entry[1] == "Daily" then
+			dailyButton = made
+		end
+	end
+end
+ReplicatedStorage:WaitForChild("StreakSync").OnClientEvent:Connect(function(view)
+	if dailyButton then
+		dailyButton.Text = if view.ready then "Daily •" else "Daily"
+	end
 end)
 
 -- Game feel (#295): the server confirms each action; a jam is the comedy block's funny fail.
