@@ -17,6 +17,8 @@ type State = { step: number, startedAt: number, rewarded: boolean, done: boolean
 local Onboarding = {}
 
 Onboarding.REWARD_SECONDS = 30
+Onboarding.HINT = "OnboardingHint" -- player attributes the client reads
+Onboarding.GOAL = "OnboardingGoal"
 
 function Onboarding.new(config: Config, hooks: Hooks)
 	assert(#config.steps > 0, "onboarding needs at least one step")
@@ -75,6 +77,13 @@ function Onboarding.new(config: Config, hooks: Hooks)
 			}
 		end
 		return { hint = config.steps[s.step].hint, goal = nil, done = false }
+	end
+
+	-- Replicates the view to the client as player attributes, which OnboardingHint shows.
+	function self.publish(player: any)
+		local view = self.view(player)
+		player:SetAttribute(Onboarding.HINT, view.hint)
+		player:SetAttribute(Onboarding.GOAL, view.goal)
 	end
 
 	-- Logs the last step completed if the player leaves mid-onboarding, then forgets them.
