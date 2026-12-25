@@ -201,6 +201,12 @@ return function(t)
 			t.expect(Rules.eventBoost(Config, LiveEvents, now) == boost, `day {offset}`)
 		end
 		t.expect(select(2, Rules.returns(Config, data, 1)) == "Weekend: x2 Cash")
+		local boost, endsAt = Rules.eventBoost(Config, LiveEvents, saturday + 3600)
+		t.expect(boost == 1 and endsAt == saturday + 2 * day, "ends Monday 00:00 UTC")
+		t.expect(
+			select(2, Rules.returns(Config, data, 1, "1d 4h")) == "Weekend: x2 Cash, ends in 1d 4h"
+		)
+		t.expect(select(2, Rules.eventBoost(Config, LiveEvents, saturday - 3600)) == nil)
 		t.expect(Rules.multiplier(Config, data, 1, 1) == 4, "x2 pass, x2 weekend")
 	end)
 
@@ -226,6 +232,25 @@ return function(t)
 
 	t.test("game feel: an unaffordable pad jams at most once every few seconds", function()
 		t.expect(Rules.jams(nil, 10) and not Rules.jams(10, 12) and Rules.jams(10, 13))
+	end)
+
+	t.test("while you were away: idle cash in the collector, after a real break", function()
+		t.expect(
+			Rules.away(Config, 1250, 3600) == "While you were away: +1.2K Cash in your collector"
+		)
+		t.expect(Rules.away(Config, 5, 30) == nil and Rules.away(Config, 0, 3600) == nil)
+	end)
+
+	t.test("goal rail progress: the next goal's id and share, then the rebirth's", function()
+		local data = Rules.defaults(Config)
+		data.built = { dropper1 = true, conveyor = true }
+		local id, progress, long = Rules.progress(Config, data, 9000, 90)
+		t.expect(id == "dropper2" and progress == 0.9 and long == 0.01)
+		for _, button in Config.buttons do
+			data.built[button.id] = true
+		end
+		id, progress = Rules.progress(Config, data, 9000, 18000)
+		t.expect(id == "rebirth1" and progress == 1, "capped at full")
 	end)
 
 	t.test("HUD numbers abbreviate for small screens", function()

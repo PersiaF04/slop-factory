@@ -9,6 +9,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Rng.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
@@ -29,7 +30,14 @@ local Validate = require(Framework.Validate)
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults() }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = (function()
+			local defaults = Rules.defaults()
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
+	}),
 })
 local analytics = Analytics.new()
 local pools = {
@@ -40,6 +48,13 @@ local pools = {
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 remotes.Parent = ReplicatedStorage
+
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#342).
+Accessibility.serve(saves, function(name)
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, remotes
+	return event
+end)
 local result = Instance.new("RemoteEvent")
 result.Name, result.Parent = "RollResult", remotes -- (wisp id, data.index) to the roller
 local rare = Instance.new("RemoteEvent")

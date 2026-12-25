@@ -362,6 +362,11 @@ Rules.migrations = {
 		end
 		return data
 	end,
+	-- v3 holds the daily streak (LiveOps.defaults); a save that already claimed one keeps it.
+	[2] = function(data: any): any
+		data.daily = data.daily or { day = -1, streak = 0 }
+		return data
+	end,
 }
 
 function Rules.defaults(config: any): { [string]: any }
@@ -377,6 +382,7 @@ function Rules.defaults(config: any): { [string]: any }
 		index = {},
 		extraSlots = 0,
 		shop = { stock = {}, restockAt = 0 },
+		daily = { day = -1, streak = 0 },
 		badges = {},
 	}
 end
