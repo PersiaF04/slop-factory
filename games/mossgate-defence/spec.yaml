@@ -4,6 +4,13 @@ name: Mossgate Defence
 slug: mossgate-defence
 uniqueMechanic: Hold the mossgate by placing summoned defenders on a shared path and upgrading them between waves
 # Short-form clip brief (#205); not shipped in the game.
+comedy:
+  premise: "Tiny defenders guard a mossy gate from slugs who just want a hug."
+  cast:
+    - { who: "Pebble Flinger", flaw: "misses on purpose to look cool" }
+    - { who: "Grumble Slug", flaw: "complains loudly the whole way down the path" }
+  gags: ["slugs high-five each other after every wave", "Frost Fern apologises before freezing anyone", "the gate squeaks when nervous", "summons arrive by tripping out of a portal", "the boss slug wears a tiny crown"]
+  fails: ["a lost life makes the gate faint dramatically", "defenders bonk into each other in slow motion"]
 promo:
   tone: hype
   hooks:

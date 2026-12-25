@@ -5,6 +5,13 @@ name: Lantern Climb
 slug: lantern-climb
 uniqueMechanic: Climb a tower of lantern stages where every checkpoint relights the path below
 # Short-form clip brief (#205); not shipped in the game.
+comedy:
+  premise: "A tower of grumpy lanterns that only light up when you stop falling off them."
+  cast:
+    - { who: "The Top Lantern", flaw: "refuses to shine until someone says please" }
+    - { who: "Checkpoint Lamp", flaw: "cheers far too loudly for tiny progress" }
+  gags: ["lanterns blush when you land on them", "the beam stage creaks a dramatic warning", "a moth follows you all the way up", "each skip costs you a lantern's disappointed sigh", "the zigzag sings off-key"]
+  fails: ["falls end in a cartoon splat and a lantern gasp", "missed jumps flail in slow motion before the drop"]
 promo:
   tone: cozy
   hooks:

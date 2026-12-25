@@ -29,6 +29,17 @@ function Rules.train(
 	return true
 end
 
+-- Training multiplier from owned passes (`owns(passId)`); perks multiply together.
+function Rules.perks(config: any, owns: (number) -> boolean): number
+	local train = 1
+	for _, pass in config.monetization.passes do
+		if owns(pass.id) then
+			train *= pass.perk.train or 1
+		end
+	end
+	return train
+end
+
 function Rules.total(config: any, data: any): number
 	local total = 0
 	for _, stat in config.stats do

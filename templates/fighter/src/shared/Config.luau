@@ -53,4 +53,10 @@ return {
 		{ id = "kettle_titan", name = "Kettle Titan", health = 2500, reward = 150 },
 		{ id = "storm_waffle", name = "Storm Waffle", health = 20000, reward = 900 },
 	},
+	-- Product and pass ids are placeholders until the game's products exist on Roblox.
+	-- Instant Transform skips the total and the cooldown; Training Boost multiplies training.
+	monetization = {
+		products = { { id = 51, name = "Instant Transform", grant = { action = "transform" } } },
+		passes = { { id = 52, name = "Training Boost", perk = { train = 2 } } },
+	},
 }
