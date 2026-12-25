@@ -88,6 +88,11 @@ return {
 		reset = { "Cash" },
 	},
 	idle = { maxOfflineSeconds = 7200, rate = 0.5 },
+	-- Co-play: +10% Cash for each friend on the server, up to four.
+	social = { friendBonus = { perFriend = 0.1, maxFriends = 4 } },
+	-- Reasons to come back: a daily streak (Cash for streak day k, then the list repeats) and a
+	-- weekend boost (+1 = double Cash, Saturday and Sunday UTC).
+	returns = { daily = { 100, 200, 400, 800, 1500, 2500, 5000 }, weekend = 1 },
 	monetization = {
 		products = {
 			{ id = 21, name = "Cash Crate", grant = { currency = "Cash", amount = 1000 } },

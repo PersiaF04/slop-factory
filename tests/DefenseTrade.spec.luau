@@ -57,8 +57,8 @@ return function(t)
 		t.expect(run({ "spark_totem" }, { "pebble_flinger" }) == "trade too uneven") -- 100 vs 1
 		t.expect(run({ "spark_totem" }, {}) == "both sides must offer")
 		t.expect(run({ "pebble_flinger" }, { "pebble_flinger" }) == "same unit on both sides")
-		local result, a = run({ "pebble_flinger" }, { "frost_fern" }, function(a)
-			a.units.pebble_flinger = nil -- sold or traded elsewhere before the swap
+		local result, a = run({ "pebble_flinger" }, { "frost_fern" }, function(seller)
+			seller.units.pebble_flinger = nil -- sold or traded elsewhere before the swap
 		end)
 		t.expect(result == "units changed" and a.units.frost_fern == nil)
 		t.expect(not Trade.offer(Trade.new("A", "B"), "C", {}, {}), "outsiders can't offer")

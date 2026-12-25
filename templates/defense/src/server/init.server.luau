@@ -34,7 +34,11 @@ local Validate = require(Framework.Validate)
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Meta.defaults(Config) }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = Meta.defaults(Config),
+		migrations = Meta.migrations,
+	}),
 })
 local economy = Economy.new(Config.currencies, function(player, currency, balance)
 	local stats = player:FindFirstChild("leaderstats")
@@ -111,6 +115,8 @@ local unitIds = Rules.ids(Config.collection.collectibles)
 -- buy a chosen unit at its average summon cost. Profiles sync to their owner after changes.
 local profileSync = event("ProfileSync")
 local collection = Collectibles.new(Config.collection)
+local pitySpec = Meta.pitySpec(Config)
+local pools = { all = collection, pity = pitySpec and Collectibles.new(pitySpec) }
 local rng = Random.new()
 local policy = RandomPolicy.new(function(player)
 	return PolicyService:GetPolicyInfoForPlayerAsync(player)
@@ -124,6 +130,7 @@ local function sync(player: Player, data: any)
 		units = data.units,
 		loadout = data.loadout,
 		streak = streak,
+		dry = data.dry,
 		tomorrow = DailyStreak.reward(daily, streak + 1),
 	})
 end
@@ -136,10 +143,14 @@ local function lobby(name: string, checks: { any }, handler: (Player, any, ...an
 end
 lobby("Summon", {}, function(player, data)
 	if not (summonPaid and policy.restricted(player)) then -- the lookup may yield: before spending
-		local unit = Odds.roll(collection, 1, function()
-			return rng:NextNumber()
+		local unit, dry = Meta.pityRoll(Config, pools, data.dry, function(pool)
+			return Odds.roll(pool, 1, function()
+				return rng:NextNumber()
+			end)
 		end)
-		Meta.summon(Config, economy, player, data, unit.id)
+		if Meta.summon(Config, economy, player, data, unit.id) then
+			data.dry = dry
+		end
 	end
 end)
 lobby("BuyUnit", { Validate.oneOf(unitIds) }, function(player, data, unitId)

@@ -10,4 +10,5 @@ mechanics:
   - { id: base-lock, uses: [Heist.lock, Heist.defend] }
   - { id: trading, uses: [Trades] }
   - { id: rebirth, uses: [Rules.rebirth, Rules.bonus] }
-  - { id: leaderboard, gap: 9 }
+  - { id: index-completion, uses: [Rules.discover, Rules.goals] }
+  - { id: leaderboard, uses: [Rules.leaderstats] }

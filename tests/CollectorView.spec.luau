@@ -83,4 +83,26 @@ return function(t)
 	t.test("the rebirth button shows the next rebirth's cost", function()
 		t.expect(View.rebirth(45000, "Cash") == "Rebirth (45000 Cash)")
 	end)
+
+	t.test("goal lines: the next buy's wait, then the rebirth and the index", function()
+		local goals = {
+			next = { name = "Bagelphant", cost = 900, seconds = 150 },
+			rebirth = { cost = 30000 },
+			found = 2,
+			total = 5,
+		}
+		local short, long = View.goals(goals, "Cash")
+		t.expect(
+			short == "Next: Bagelphant (3 min)" and long == "Rebirth: 30000 Cash · Index 2/5 (40%)"
+		)
+		goals.next.seconds, goals.rebirth.seconds = 0, 45
+		short, long = View.goals(goals, "Cash")
+		t.expect(short == "Next: Bagelphant (ready)" and string.find(long, "Rebirth: 45s", 1, true))
+		goals.next = nil
+		t.expect(View.goals(goals, "Cash") == "Base maxed: rebirth")
+	end)
+
+	t.test("the away note names what the base earned", function()
+		t.expect(View.away(900, "Cash") == "While you were away your base earned 900 Cash")
+	end)
 end
