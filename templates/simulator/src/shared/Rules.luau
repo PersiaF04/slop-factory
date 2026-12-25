@@ -45,6 +45,22 @@ function Rules.unlockZone(
 	return ok, reason
 end
 
+-- Price of the next training upgrade for a player at `level`.
+function Rules.upgradeCost(config: any, level: number): number
+	return math.floor(config.upgrade.cost * config.upgrade.growth ^ level)
+end
+
+-- Buys the next training upgrade with the train currency; rebirth sets data.upgrade back to 0.
+function Rules.buyUpgrade(config: any, economy: any, owner: any, data: any): (boolean, string?)
+	local cost = Rules.upgradeCost(config, data.upgrade or 0)
+	local delta = { currency = config.train.currency, amount = -cost, reason = "Shop" }
+	local ok, reason = economy:apply(owner, data, delta)
+	if ok then
+		data.upgrade = (data.upgrade or 0) + 1
+	end
+	return ok, reason
+end
+
 -- Buys one egg: checks for inventory room first, then spends the price (`cost`, the egg's by
 -- default), then adds the pet picked by `roll` (server RNG). Returns the new item's uid.
 function Rules.hatch(
@@ -117,6 +133,7 @@ function Rules.stack(
 		rebirth = { config.rebirth.bonusPerRebirth * (data.rebirths or 0) },
 		pet = petBonuses,
 		pass = { passBonus },
+		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
 	}
 end
 
