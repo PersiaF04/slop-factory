@@ -10,6 +10,7 @@ local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Rng.Config)
 local Analytics = require(Framework.Analytics)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local DailyStreak = require(Framework.DailyStreak)
@@ -140,6 +141,9 @@ function roll(player: Player, data: any)
 	onboarding.rewarded(player)
 	player:SetAttribute("Dry", data.dry)
 	result:FireClient(player, item.id, data.index)
+	for _, kind in Rules.moments(Config, data, item) do
+		moments.mark(kind, item.id, player)
+	end
 	if Rules.announces(Config, item.rarity) then
 		for _, other in Players:GetPlayers() do
 			if other ~= player then
