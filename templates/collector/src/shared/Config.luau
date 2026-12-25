@@ -1,0 +1,54 @@
+-- Sample game spec for the collector template ("Goofball Heist", an original theme with
+-- characters made for this project). The factory CLI generates this from games/<slug>/spec.yaml.
+-- Product and pass ids are placeholders until the game's products exist on Roblox.
+
+return {
+	name = "Goofball Heist",
+	saveVersion = 1,
+	currencies = { "Cash" },
+	cash = "Cash",
+	base = { slots = 4, storage = 20 },
+	belt = { every = 4, size = 5, lifetime = 20 },
+	steal = { seconds = 20, range = 30 },
+	lock = { seconds = 30, cooldown = 60 },
+	collection = {
+		rarities = {
+			{ name = "Common", weight = 70 },
+			{ name = "Rare", weight = 25 },
+			{ name = "Legendary", weight = 5 },
+		},
+		-- value: belt price and trade value; income: Cash per second while placed in the base.
+		collectibles = {
+			{ id = "toastronaut", name = "Toastronaut", rarity = "Common", value = 0, income = 1 },
+			{
+				id = "wobblesock",
+				name = "Sir Wobblesock",
+				rarity = "Common",
+				value = 50,
+				income = 2,
+			},
+			{
+				id = "pickle_pharaoh",
+				name = "Pickle Pharaoh",
+				rarity = "Rare",
+				value = 400,
+				income = 9,
+			},
+			{ id = "bagelphant", name = "Bagelphant", rarity = "Rare", value = 900, income = 18 },
+			{
+				id = "moon_muffin",
+				name = "Moon Muffin Supreme",
+				rarity = "Legendary",
+				value = 6000,
+				income = 90,
+			},
+		},
+	},
+	monetization = {
+		products = { { id = 1, name = "Cash Crate", grant = { currency = "Cash", amount = 5000 } } },
+		passes = {
+			{ id = 2, name = "Extra Slots", perk = { slots = 4 } },
+			{ id = 3, name = "Double Cash", perk = { bonus = 1 } },
+		},
+	},
+}

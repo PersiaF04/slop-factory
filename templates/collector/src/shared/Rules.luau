@@ -1,0 +1,99 @@
+--!strict
+-- Pure collector rules: the belt of characters for sale, base slots and passive income.
+-- Placed characters are the inventory's equipped items (Inventory slots = base slots).
+
+local Rules = {}
+
+-- Defaults for a new save, derived from the config.
+function Rules.defaults(config: any): { [string]: any }
+	local currencies = {}
+	for _, currency in config.currencies do
+		currencies[currency] = 0
+	end
+	return { currencies = currencies, inventory = {}, nextUid = 0 }
+end
+
+-- Base slots for a player: the config's slots plus every owned pass's `slots` perk.
+function Rules.slots(config: any, owns: (passId: number) -> boolean): number
+	local slots = config.base.slots
+	for _, pass in config.monetization.passes do
+		if pass.perk.slots and owns(pass.id) then
+			slots += pass.perk.slots
+		end
+	end
+	return slots
+end
+
+-- Summed `bonus` perk of owned passes (Double Cash adds 1).
+function Rules.passBonus(config: any, owns: (passId: number) -> boolean): number
+	local bonus = 0
+	for _, pass in config.monetization.passes do
+		if pass.perk.bonus and owns(pass.id) then
+			bonus += pass.perk.bonus
+		end
+	end
+	return bonus
+end
+
+-- Cash per second from placed characters, skipping uids being carried off by a thief.
+function Rules.income(
+	collection: any,
+	data: any,
+	carried: { [string]: boolean },
+	bonus: number
+): number
+	local total = 0
+	for uid, item in data.inventory or {} do
+		if item.equipped and not carried[uid] then
+			total += collection.byId[item.id].income or 0
+		end
+	end
+	return math.floor(total * (1 + bonus))
+end
+
+-- Shared server belt: drops expired offers, then adds `id` unless the belt is full.
+function Rules.addOffer(config: any, belt: any, id: string, now: number)
+	for uid, offer in belt.offers do
+		if offer.expires <= now then
+			belt.offers[uid] = nil
+		end
+	end
+	local count = 0
+	for _ in belt.offers do
+		count += 1
+	end
+	if count < config.belt.size then
+		belt.next += 1
+		belt.offers[`o{belt.next}`] = { id = id, expires = now + config.belt.lifetime }
+	end
+end
+
+-- Buys a belt offer: the first buyer who can afford it and has room gets it, exactly once.
+function Rules.buy(
+	config: any,
+	economy: any,
+	inventory: any,
+	owner: any,
+	data: any,
+	belt: any,
+	offerUid: string,
+	now: number
+): (string?, string?)
+	local offer = belt.offers[offerUid]
+	if not offer or offer.expires <= now then
+		return nil, "offer gone"
+	end
+	if inventory:count(data) >= inventory.capacity then
+		return nil, "storage full"
+	end
+	local price = inventory.collection.byId[offer.id].value
+	local ok, reason =
+		economy:apply(owner, data, { currency = config.cash, amount = -price, reason = "Shop" })
+	if not ok then
+		return nil, reason
+	end
+	belt.offers[offerUid] = nil
+	return inventory:add(data, offer.id)
+end
+
+return Rules
