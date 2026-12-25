@@ -75,7 +75,9 @@ return function(t)
 		local all = "Framework.DailyStreak\nFramework.LiveEvents\nlocal offlineCoins = 1"
 		t.expect(score("hooks", all).ok, score("hooks", all).note)
 		local r = score("hooks", "Framework.DailyStreak")
-		t.expect(not r.ok and r.note == "lacks LiveEvents, offline", r.note)
+		t.expect(not r.ok and r.note == "lacks LiveEvents/LiveOps, offline", r.note)
+		local live = score("hooks", "Framework.LiveOps\nlocal offlineCoins = 1")
+		t.expect(live.ok, `LiveOps runs the streak and events: {live.note}`)
 		t.expect(
 			not score("hooks", "Framework.DailyStreakish\nFramework.LiveEvents\noffline").ok,
 			"whole names only"

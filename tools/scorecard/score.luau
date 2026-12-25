@@ -63,11 +63,16 @@ local function unmeasured(tool: string): Check
 end
 
 -- Passes when the template wires every one (mode "all") or at least one (mode "any") of list.
+-- An entry "A/B" is wired by either name.
 local function wires(mode: string, list: { string }): Check
 	return function(_, source)
 		local found, gaps = {}, {}
 		for _, what in list do
-			table.insert(if has(source, what) then found else gaps, what)
+			local wired = false
+			for name in string.gmatch(what, "[^/]+") do
+				wired = wired or has(source, name)
+			end
+			table.insert(if wired then found else gaps, what)
 		end
 		if mode == "all" then
 			return {
@@ -110,7 +115,8 @@ Score.ITEMS = {
 	{
 		key = "hooks",
 		title = "Return hooks",
-		check = wires("all", { "DailyStreak", "LiveEvents", "offline" }),
+		-- Framework LiveOps (#333) runs the daily streak and the live-config events.
+		check = wires("all", { "DailyStreak/LiveOps", "LiveEvents/LiveOps", "offline" }),
 	},
 	{
 		key = "social",
