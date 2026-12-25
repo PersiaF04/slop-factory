@@ -89,6 +89,19 @@ function Rules.discover(data: any): number
 	return found
 end
 
+-- The player-list leaderboard (#295 social pull): Cash, rebirths and index size, in order.
+function Rules.leaderstats(config: any, data: any): { { name: string, value: number } }
+	local found = 0
+	for _ in data.found do
+		found += 1
+	end
+	return {
+		{ name = config.cash, value = data.currencies[config.cash] or 0 },
+		{ name = "Rebirths", value = data.rebirths or 0 },
+		{ name = "Index", value = found },
+	}
+end
+
 -- The HUD's goals (#295): `next`, the cheapest character that beats the weakest placed one
 -- (any, while a slot is free), and the rebirth, each with its cost and seconds at `income`
 -- (0 once affordable, nil with no income); plus index progress.
