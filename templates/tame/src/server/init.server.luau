@@ -62,6 +62,7 @@ remotes.Parent = ReplicatedStorage
 local rosterSync = Instance.new("RemoteEvent")
 rosterSync.Name, rosterSync.Parent = "RosterSync", remotes -- server -> client copy, read-only
 local function sync(player: Player, data: any)
+	player:SetAttribute("Blessings", data.blessings) -- before the roster, for the HUD goals
 	rosterSync:FireClient(player, data.roster)
 end
 local welcome = Instance.new("RemoteEvent")
@@ -182,6 +183,9 @@ remote("StopTame", {}, function(player, data)
 		target.part:Destroy()
 		spawnWild(target.index)
 		moments.mark("tame", attempt.id)
+		if target.creature.rarity ~= Config.collection.rarities[1].name then
+			moments.mark("rare-pull", target.creature.id) -- a Rare or rarer creature bonded
+		end
 		analytics.custom(player, "Tamed", 1)
 		analytics.onboarding(player, "FirstCollect")
 		onboarding.rewarded(player)

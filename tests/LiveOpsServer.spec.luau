@@ -53,6 +53,29 @@ return function(t)
 		t.expect(#events == 2 and events[2][1] == "DailyStreak" and events[2][2] == 2)
 	end)
 
+	t.test(
+		"the streak view says when a claim pays, its day and reward, and running events",
+		function()
+			local now = 100 * DAY + 3600
+			local live, _, clock =
+				setup({ events = { { id = "frost", startsAt = now - 10, endsAt = now + 10 } } })
+			live.refresh()
+			local view = live.view("p")
+			t.expect(view.ready and view.day == 1 and view.reward == 10 and #view.rewards == 2)
+			t.expect(
+				#view.events == 1
+					and view.events[1].id == "frost"
+					and view.events[1].endsAt == now + 10
+			)
+			live.claim("p")
+			view = live.view("p")
+			t.expect(not view.ready and view.day == 1 and view.reward == 0)
+			clock.now += DAY
+			view = live.view("p")
+			t.expect(view.ready and view.day == 2 and view.reward == 20 and #view.events == 0)
+		end
+	)
+
 	t.test("running events boost the event source; a bad entry keeps the last good one", function()
 		local now = 100 * DAY + 3600
 		local good =
