@@ -17,6 +17,7 @@ local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local Style = require(ReplicatedStorage.Framework.Style)
+local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Defense.Rules)
 local Trade = require(ReplicatedStorage.Defense.Trade)
@@ -38,6 +39,9 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
+-- Daily streak (Coins) and live events: StreakSync in, ClaimStreak out (#337).
+remotes:WaitForChild("StreakSync")
+StreakPanel.mount(remotes, nil, { gui = gui })
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
