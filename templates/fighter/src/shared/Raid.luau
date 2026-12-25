@@ -18,6 +18,13 @@ function Raid.transform(config: any, data: any, now: number): (boolean, string?)
 	return true
 end
 
+-- The Instant Transform product: transforms now, whatever the total or cooldown. Granted
+-- through Receipts, so each purchase applies exactly once; never yields.
+function Raid.force(config: any, data: any, now: number): boolean
+	data.transformedAt = now
+	return true
+end
+
 -- Training and damage multiplier from an active transformation (1 otherwise).
 function Raid.multiplier(config: any, data: any, now: number): number
 	local at = data.transformedAt
