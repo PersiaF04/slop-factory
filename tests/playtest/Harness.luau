@@ -10,12 +10,11 @@ Harness.PENDING = { simulator = "#295 part 6" } :: { [string]: string }
 Harness.SECONDS = 600
 
 -- `f`: framework modules (Collectibles, Economy, Inventory, Multipliers, Odds, Playtest);
--- `t`: the template's Config, Rules and Bot (plus Meta and Sim where the template has them).
--- Returns the bar failures (Playtest.check), raw.
+-- `t`: the template's Config, Rules and Bot. Returns the bar failures (Playtest.check), raw.
 function Harness.failures(f: any, t: any): { string }
 	local config = t.Config
-	if t.Bot.TICK then -- a bot that builds its own deps from `f` and the template modules `t`
-		local bot = t.Bot.new(config, f, t)
+	if t.Bot.deps then -- a bot that builds its own deps and tick (obby); the rest is the simulator's
+		local bot = t.Bot.new(config, t.Bot.deps(f, t))
 		return f.Playtest.check(f.Playtest.run(bot, Harness.SECONDS, t.Bot.TICK))
 	end
 	local collection = f.Collectibles.new(config.collection)

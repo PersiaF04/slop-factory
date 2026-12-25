@@ -2,15 +2,24 @@
 -- Scripted new player for the defense template (#295 playtest bar): starts a middle-difficulty
 -- match, spends match cash on upgrades (the big-upgrade wow) and new placements, sends each wave
 -- once the last is cleared, and after a match levels its units with the Coins it earned. It
--- plays the real Sim, Rules and Meta, which the Harness passes in (`t`) with the framework (`f`).
+-- plays the real Sim, Rules and Meta (Bot.deps).
 
 local Bot = {}
 
 Bot.TICK = 0.5 -- seconds of match per step
 
-function Bot.new(config: any, f: any, t: any)
-	local Rules, Sim, Meta = t.Rules, t.Sim, t.Meta
-	local economy = f.Economy.new(config.currencies)
+-- The Harness passes the framework (`f`) and template modules (`t`, with Meta and Sim).
+function Bot.deps(f: any, t: any): any
+	return {
+		rules = t.Rules,
+		sim = t.Sim,
+		meta = t.Meta,
+		economy = f.Economy.new(t.Config.currencies),
+	}
+end
+
+function Bot.new(config: any, deps: any)
+	local Rules, Sim, Meta, economy = deps.rules, deps.sim, deps.meta, deps.economy
 	local data = Meta.defaults(config)
 	local difficulty = config.difficulties[math.ceil(#config.difficulties / 2)].id
 	local match: any, started, now = nil, 0, 0

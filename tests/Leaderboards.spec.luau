@@ -98,4 +98,62 @@ return function(t)
 		board.friends({ 1, 2 })
 		t.expect(store.reads == 3, "second view reads nothing")
 	end)
+
+	-- Fake remote pair: the guard's handler is captured on connect; FireClient records.
+	local function fakeRemotes()
+		local remote = { replies = {} }
+		local request = {
+			OnServerEvent = {
+				Connect = function(_, fn)
+					remote.handler = fn
+				end,
+			},
+		}
+		local sync = {
+			FireClient = function(_, player, payload)
+				table.insert(remote.replies, { player = player, payload = payload })
+			end,
+		}
+		return remote, { LeaderboardRequest = request, LeaderboardSync = sync }
+	end
+
+	t.test("serve replies with the page, friends and the caller's own row", function()
+		local remote, remotes = fakeRemotes()
+		local board = Leaderboards.new(fakeStore(), options)
+		board.submit(1, 50)
+		board.submit(2, 40)
+		board.submit(3, 30)
+		board.submit(7, 10)
+		Leaderboards.serve(remotes, { topCash = board }, {
+			friendsOf = function(player)
+				return if player.UserId == 7 then { 3 } else {}
+			end,
+		})
+		local player = { UserId = 7 }
+		remote.handler(player, "topCash", 1)
+		local reply = remote.replies[1].payload
+		t.expect(reply.board == "topCash" and reply.page == 1)
+		t.expect(#reply.entries == 2 and reply.entries[1].userId == 1, "top page")
+		t.expect(reply.mine.userId == 7 and reply.mine.score == 10)
+		t.expect(reply.mine.rank == 2, "ranked second among {7, 3}")
+	end)
+
+	t.test("serve rejects bad pages and unknown boards, and rate limits", function()
+		local player = { UserId = 7 }
+		local board = Leaderboards.new(fakeStore(), options)
+		local invalid, remotes = fakeRemotes()
+		Leaderboards.serve(remotes, { topCash = board }, { maxPages = 2 })
+		invalid.handler(player, "topCash", 99)
+		invalid.handler(player, "missing", 1)
+		invalid.handler(player, "topCash")
+		t.expect(#invalid.replies == 0, "invalid calls produce nothing")
+		local limited, remotes2 = fakeRemotes()
+		Leaderboards.serve(remotes2, { topCash = board })
+		for _ = 1, 4 do
+			limited.handler(player, "topCash", 1)
+		end
+		t.expect(#limited.replies == 4, "burst of four allowed")
+		limited.handler(player, "topCash", 1)
+		t.expect(#limited.replies == 4, "fifth call inside the window is dropped")
+	end)
 end
