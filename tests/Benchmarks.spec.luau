@@ -60,7 +60,9 @@ return function(t)
 	end)
 
 	t.test("coverage splits covered mechanics from gaps", function()
-		local cover = Benchmarks.coverage("simulator")
-		t.expect(table.find(cover.covered, "rebirth") and table.find(cover.gaps, "pet-trading"))
+		local cover = Benchmarks.coverage("obby")
+		t.expect(
+			table.find(cover.covered, "checkpoints") and table.find(cover.gaps, "speedrun-timer")
+		)
 	end)
 end

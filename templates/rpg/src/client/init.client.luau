@@ -54,6 +54,13 @@ local function button(props: { [string]: any }, onTap: () -> ()): any
 end
 
 local status = label({ Size = UDim2.fromScale(0.5, 0.06), Position = UDim2.fromScale(0.25, 0.02) })
+-- The next goal and the longer one (#295), under the status line; the server sends both.
+local goalLine =
+	label({ Size = UDim2.fromScale(0.5, 0.035), Position = UDim2.fromScale(0.25, 0.08) })
+remotes:WaitForChild("Goals").OnClientEvent:Connect(function(goals)
+	goalLine.Text = Hud.goals(Config, goals)
+	goalLine.Visible = goalLine.Text ~= ""
+end)
 
 -- Class picker: one big button per class until the server has a class saved.
 local picker = Instance.new("Frame")

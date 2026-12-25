@@ -5,13 +5,22 @@
 return {
 	name = "Goofball Heist",
 	uniqueMechanic = "Grab goofballs off a shared conveyor and sneak them out of rival bases before the tag",
-	saveVersion = 1,
+	saveVersion = 2,
 	currencies = { "Cash" },
 	cash = "Cash",
 	base = { slots = 4, storage = 20 },
-	belt = { every = 4, size = 5, lifetime = 20 },
+	belt = { every = 3, size = 5, lifetime = 20 },
 	steal = { seconds = 20, range = 30, tagRange = 8 },
 	lock = { seconds = 30, cooldown = 60 },
+	-- Rebirth: spend Cash, give up every character, earn +50% Cash for good. Greedy play
+	-- rebirths in about 10 minutes with no wait over 5 (tests/Collector.spec.luau).
+	rebirth = {
+		currency = "Cash",
+		baseCost = 30000,
+		growth = 1.5,
+		bonusPerRebirth = 0.5,
+		reset = { "Cash" },
+	},
 	-- Trades: at most `size` characters a side; the richer side is worth at most maxValueRatio x.
 	trade = { size = 4, maxValueRatio = 4 },
 	collection = {

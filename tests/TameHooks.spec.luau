@@ -1,0 +1,51 @@
+local Collectibles = require("../packages/framework/src/Collectibles")
+local Config = require("../templates/tame/src/shared/Config")
+local DailyStreak = require("../packages/framework/src/DailyStreak")
+local Hooks = require("../templates/tame/src/shared/Hooks")
+local Rules = require("../templates/tame/src/shared/Rules")
+
+local DAY, T0 = 86400, 1767225600 -- 2026-01-01 00:00 UTC
+
+return function(t)
+	t.test("the daily streak pays lures once a UTC day and resets after a miss", function()
+		local data = Rules.defaults()
+		local claim = function(now)
+			return DailyStreak.claim(Hooks.DAILY, Hooks.WALLET, nil, data, now)
+		end
+		t.expect(claim(T0 + 3600) and data.lures == 1 and data.daily.streak == 1)
+		t.expect(not claim(T0 + 20 * 3600) and data.lures == 1, "twice in one day")
+		t.expect(claim(T0 + DAY) and claim(T0 + 2 * DAY) and data.lures == 4)
+		t.expect(claim(T0 + 5 * DAY) and data.daily.streak == 1 and data.lures == 5)
+		t.expect(Hooks.dailyText(2, 3) == "Day 3 streak: +2 lures")
+		t.expect(Hooks.dailyText(0, 3) == Hooks.TEXT.tomorrow)
+	end)
+
+	t.test("the Glimmer Surge runs the first 10 minutes of every hour", function()
+		local on, left = Hooks.surge(T0 + 60)
+		t.expect(on and left == 540)
+		on, left = Hooks.surge(T0 + 600)
+		t.expect(not on and left == 3000)
+		t.expect(Hooks.surgeText(T0 + 60.4) == "Glimmer Surge! Rare creatures for 9:00")
+		t.expect(Hooks.surgeText(T0 + 1800) == "Next Glimmer Surge in 30 min")
+	end)
+
+	t.test("during the Surge rarer creatures spawn about 3x as often", function()
+		local spec = Rules.zoneSpec(Config, "ridge")
+		t.expect(Hooks.surgeSpec(spec, T0 + 900) == spec, "no change outside the Surge")
+		local surge = Collectibles.new(Hooks.surgeSpec(spec, T0))
+		t.expect(surge.totalWeight == 70 + 25 * 3 + 5 * 3, `{surge.totalWeight}`)
+		t.expect(#Collectibles.new(spec).rarities == 3, "the base spec is untouched")
+	end)
+
+	t.test("followers bond overnight at half rate, capped at 8 hours", function()
+		local data = Rules.defaults()
+		data.roster = { c1 = { id = "ember_fox", bond = 0, following = true } }
+		data.roster.c2 = { id = "frost_owl", bond = 5 }
+		t.expect(Hooks.offlineBond(Config, data, T0) == 0 and data.lastSeen == T0, "first join")
+		t.expect(Hooks.offlineBond(Config, data, T0 + 600) == 300 and data.roster.c1.bond == 300)
+		t.expect(data.roster.c2.bond == 5, "only followers bond")
+		t.expect(Hooks.offlineBond(Config, data, T0 + 600 + 3 * 86400) == 8 * 3600 / 2)
+		t.expect(Hooks.offlineBond(Config, data, T0) == 0, "a clock going back pays nothing")
+		t.expect(Rules.migrations[1]({ roster = {} }).lastSeen == 0)
+	end)
+end

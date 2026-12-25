@@ -9,7 +9,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Fighter.Config)
+local forms = require(ReplicatedStorage.Fighter.Raid).forms(Config) -- the tiers, pure data
 local Actions = require(Framework.device.Actions)
+local Accessibility = require(Framework.Accessibility)
+local AvatarFx = require(Framework.AvatarFx)
+local Device = require(Framework.device.Device)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
 local Style = require(Framework.Style)
@@ -215,17 +219,37 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 	local fresh = lastTransform ~= nil and view.transformedAt > lastTransform
 	lastTransform = view.transformedAt
 	if fresh then
-		StyleFx.transition(gui, style)
-		-- The strongest aura on our own character for the transformation (a local effect).
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if root and root:IsA("BasePart") then
-			StyleFx.aura(root, style, #style.auras)
-			task.delay(Config.transformation.seconds, StyleFx.aura, root, style, 0)
+		local tier = forms.tiers[1]
+		for _, each in forms.tiers do
+			tier = if each.id == view.tier then each else tier
 		end
-		card.Visible = true
-		task.delay(style.titleCard.seconds, function()
-			card.Visible = false
-		end)
+		card.Text = tier.name
+		StyleFx.transition(gui, style)
+		-- On our own avatar (a local effect): charge up, then burst into the tier's form with an
+		-- impact flash and its title card. A single-form spec shows the style's strongest aura.
+		local function burst()
+			StyleFx.impact(gui, style)
+			card.Visible = true
+			task.delay(style.titleCard.seconds, function()
+				card.Visible = false
+			end)
+		end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		-- Default motion settings until this template reads the player's own (Accessibility).
+		local shake = if Device.read().lowEnd
+			then 0
+			else Accessibility.shake(Accessibility.defaults(), 0.3)
+		if character and tier.palette then
+			AvatarFx.charge(character, tier.palette, tier.aura, forms.charge, shake, function()
+				burst()
+				AvatarFx.form(character, tier.palette, tier.aura, tier.seconds)
+			end)
+		elseif root and root:IsA("BasePart") then
+			StyleFx.aura(root, style, #style.auras)
+			task.delay(forms.charge + tier.seconds, StyleFx.aura, root, style, 0)
+			burst()
+		end
 	end
 end)
 
