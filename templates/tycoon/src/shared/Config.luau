@@ -7,6 +7,7 @@ return {
 	name = "Moss Mill",
 	slug = "moss-mill",
 	saveVersion = 1,
+	theme = { primary = "#2f9e44", accent = "#fab005" },
 	currencies = { "Cash" },
 	cash = "Cash",
 	plots = 6,

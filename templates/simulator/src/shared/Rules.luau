@@ -100,6 +100,12 @@ function Rules.isPaid(config: any, currency: string): boolean
 	return false
 end
 
+-- Roll sources and their odds tables, for the paid-random-items gate (tests/OddsGate.spec).
+function Rules.rollSources(config: any): { any }
+	local paid = Rules.isPaid(config, config.egg.currency)
+	return { { name = config.egg.name, rarities = config.collection.rarities, paid = paid } }
+end
+
 -- Multipliers stack for this player: rebirths, equipped pets and an optional pass bonus.
 function Rules.stack(
 	config: any,
