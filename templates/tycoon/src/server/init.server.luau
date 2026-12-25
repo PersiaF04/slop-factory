@@ -1,6 +1,7 @@
 -- Tycoon server: plots, build buttons, droppers, the collector, idle income, passes and rebirth.
 -- Server authority lives here: buttons and the collector are server-side touches by the
 -- plot's owner, and the only client intent (Rebirth) carries no arguments.
+local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -13,6 +14,7 @@ local moments = require(Framework.Moments).shared -- promo capture timeline (#20
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
+local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
@@ -224,6 +226,35 @@ task.spawn(function()
 	end
 end)
 
+-- Global rebirth board (show-off goal): the server writes scores on rebirth and on leave; every
+-- minute each player gets the top 10 plus their own row and gap to the next rank.
+local board = Leaderboards.new(
+	DataStoreService:GetOrderedDataStore(`{Config.name}_Rebirths`),
+	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
+)
+local boardSync = Instance.new("RemoteEvent")
+boardSync.Name, boardSync.Parent = "BoardSync", ReplicatedStorage
+local names: { [number]: string } = {}
+task.spawn(function()
+	while true do
+		local entries = board.top(1)
+		for _, entry in entries do
+			if not names[entry.userId] then
+				local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, entry.userId)
+				names[entry.userId] = if ok then name else tostring(entry.userId)
+			end
+			entry.name = names[entry.userId]
+		end
+		for player in plotOf do
+			local data = saves.get(player)
+			if data then
+				boardSync:FireClient(player, Rules.boardRows(entries, player.UserId, data.rebirths))
+			end
+		end
+		task.wait(60)
+	end
+end)
+
 local rebirth = Instance.new("RemoteEvent")
 rebirth.Name = "Rebirth"
 rebirth.Parent = ReplicatedStorage
@@ -234,6 +265,7 @@ rebirth.OnServerEvent:Connect(Remote.guard({
 		local data = saves.get(player)
 		if data and Rebirth.perform(Config.rebirth, economy, player, data) then
 			moments.mark("rebirth")
+			task.spawn(board.submit, player.UserId, data.rebirths)
 			Rules.teardown(data)
 			render(player, data)
 			pending(player, data)
@@ -279,6 +311,10 @@ Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
 	social.leave(player)
+	local data = saves.get(player)
+	if data and data.rebirths > 0 then
+		task.spawn(board.submit, player.UserId, data.rebirths)
+	end
 	Rules.release(plots, player)
 	if plotOf[player] then
 		plotOf[player]:Destroy()
