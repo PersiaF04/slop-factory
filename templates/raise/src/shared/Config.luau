@@ -2,7 +2,7 @@
 -- The factory CLI generates this file from games/<slug>/spec.yaml.
 -- Product and pass ids are placeholders until the game's products exist on Roblox.
 
-return {
+local config = {
 	template = "raise",
 	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
 	audience = "all-ages",
@@ -69,3 +69,12 @@ return {
 		},
 	},
 }
+
+-- Live ops (LiveOps.start): the daily streak pays coins from `returns.daily`. Timed events
+-- come from the LiveConfig entry (`lune run tools/liveops`) and add to the weekend boost.
+config.liveops = {
+	streak = { currency = config.coins, rewards = config.returns.daily, resetHour = 0 },
+	events = {},
+}
+
+return config

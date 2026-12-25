@@ -13,6 +13,7 @@ local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Raise.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
+local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local remotes = ReplicatedStorage:WaitForChild("RaiseRemotes")
 local player = Players.LocalPlayer
 local accent = Color3.fromHex(Config.theme.accent)
@@ -31,6 +32,9 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
+-- Daily coin streak and live events: StreakSync in, ClaimStreak out (#336).
+remotes:WaitForChild("StreakSync")
+StreakPanel.mount(remotes, nil, { gui = gui })
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 
 local function make(class: string, parent: Instance, props: { [string]: any }): any

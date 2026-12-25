@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local DataStoreService = game:GetService("DataStoreService")
 
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
@@ -11,9 +12,9 @@ local Config = require(ReplicatedStorage.Raise.Config)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
-local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local FriendBonus = require(Framework.FriendBonus)
+local LiveOps = require(Framework.LiveOps)
 local Monetization = require(Framework.Monetization)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Onboarding = require(Framework.Onboarding)
@@ -96,7 +97,25 @@ sync.Name, sync.Parent = "CreatureSync", remotes
 
 -- The creature: a placeholder Part welded beside its owner, sized by its form.
 local creatures: { [Player]: Part } = {}
-local daily = Rules.daily(Config)
+-- Live ops: the daily streak (ClaimStreak in, StreakSync out) and LiveConfig events, whose
+-- boosts fill the `event` multiplier source and add to the weekend event boost.
+local multipliers: { [string]: { number } } = {}
+local live = LiveOps.start({
+	config = Config.liveops,
+	saves = saves,
+	economy = economy,
+	multipliers = multipliers,
+	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	analytics = analytics,
+}, remotes)
+local function eventBoost(): number
+	local boost = Rules.event(Config, os.time())
+	local bonuses: { number } = multipliers.event or {}
+	for _, bonus in bonuses do
+		boost += bonus
+	end
+	return boost
+end
 local lastView: { [Player]: any } = {}
 local function refresh(player: Player, data: any)
 	local view = Rules.view(Config, data)
@@ -108,7 +127,7 @@ local function refresh(player: Player, data: any)
 	view.streak = data.daily.streak
 	-- Percents for the HUD: friends in the server and the weekend event.
 	view.friends = math.floor(friends.bonus(player) * 100 + 0.5)
-	view.event = math.floor(Rules.event(Config, os.time()) * 100 + 0.5)
+	view.event = math.floor(eventBoost() * 100 + 0.5)
 	sync:FireClient(player, view)
 	local body = creatures[player]
 	if body then
@@ -208,17 +227,12 @@ local function tick(player: Player, data: any, offline: boolean)
 	local level, speed = Rules.perks(Config, function(passId)
 		return passes.owns(player, passId)
 	end)
-	local boost = friends.bonus(player) + Rules.event(Config, os.time())
+	local boost = friends.bonus(player) + eventBoost()
 	local coins, evolved = Rules.tick(Config, data, os.time(), offline, level, speed, boost)
 	if coins > 0 then
 		economy:apply(player, data, { currency = Config.coins, amount = coins, reason = "Raise" })
 		analytics.onboarding(player, "FirstCollect")
 		onboarding.rewarded(player)
-	end
-	-- The daily streak pays itself on the first tick of each day (once: DailyStreak checks).
-	if DailyStreak.next(daily, data, os.time()) > 0 then
-		DailyStreak.claim(daily, economy, player, data, os.time())
-		analytics.custom(player, "DailyStreak", data.daily.streak)
 	end
 	onboarding.tick(player)
 	onboarding.publish(player)
@@ -251,6 +265,7 @@ local function onPlayerAdded(player: Player)
 	local raised = data.growth > 0 or next(data.cared) ~= nil
 	onboarding.start(player, raised or economy:balance(data, Config.coins) > 0)
 	tick(player, data, true) -- the capped decay while they were away
+	live.push(player)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
