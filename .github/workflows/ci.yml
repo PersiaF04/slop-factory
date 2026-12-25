@@ -51,6 +51,9 @@ jobs:
           done
       - name: Test
         run: lune run tests
+      - name: Market brief staleness
+        # Warns when docs/market/market.yaml's as_of is over 45 days old, fails at 90 (#294).
+        run: lune run tools/factory market
       - name: Dashboard
         run: |
           lune run tools/dashboard tools/dashboard/fixtures/sample.json build/dashboard.html \
