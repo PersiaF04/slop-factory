@@ -1,52 +1,57 @@
 --!strict
--- Nightly keep / watch / kill verdict per game. Thresholds live in thresholds.json.
--- Keep: D1 and D7 at or above `keep` on a cohort of at least `minCohort` players.
--- Kill: the same cohort size, and D1 or D7 below `kill`. Anything else, or too few players: watch.
+-- Nightly kill / iterate / keep verdict per game, the rule in docs/research/2026-12-growth.md
+-- (actions A14, A41); thresholds.json holds the numbers. Under `minCohort` first plays nothing
+-- is judged (iterate). Kill: D1 under kill.d1. Keep: D1 at keep.d1 and a median session of
+-- keep.sessionMinutes; anything between is iterate. Every reason names its cohort, the
+-- denominator of each rate.
 
 export type Thresholds = {
 	minCohort: number,
-	keep: { d1: number, d7: number },
-	kill: { d1: number, d7: number },
+	kill: { d1: number },
+	keep: { d1: number, sessionMinutes: number },
 }
 
-export type Metrics = { cohort: number?, d1: number?, d7: number? }
+-- session: the median session in minutes.
+export type Metrics = { cohort: number?, d1: number?, d7: number?, session: number? }
 
 local Verdict = {}
 
-function Verdict.validate(thresholds: any): Thresholds
-	assert(type(thresholds) == "table", "thresholds must be an object")
-	assert(
-		type(thresholds.minCohort) == "number" and thresholds.minCohort > 0,
-		"minCohort must be > 0"
-	)
-	for _, band in { "keep", "kill" } do
-		local rates = thresholds[band]
-		assert(type(rates) == "table", `{band} must be an object`)
-		for _, day in { "d1", "d7" } do
-			local rate = rates[day]
-			assert(
-				type(rate) == "number" and rate >= 0 and rate <= 1,
-				`{band}.{day} must be in 0..1`
-			)
-		end
+function Verdict.validate(t: any): Thresholds
+	assert(type(t) == "table", "thresholds must be an object")
+	assert(type(t.minCohort) == "number" and t.minCohort > 0, "minCohort must be > 0")
+	for _, field in { "kill", "keep" } do
+		local v = type(t[field]) == "table" and t[field].d1
+		assert(type(v) == "number" and v >= 0 and v <= 1, `{field}.d1 must be in 0..1`)
 	end
-	assert(
-		thresholds.kill.d1 <= thresholds.keep.d1 and thresholds.kill.d7 <= thresholds.keep.d7,
-		"kill thresholds must not exceed keep thresholds"
-	)
-	return thresholds
+	local minutes = t.keep.sessionMinutes
+	assert(type(minutes) == "number" and minutes > 0, "keep.sessionMinutes must be > 0")
+	assert(t.kill.d1 <= t.keep.d1, "kill thresholds must not exceed keep thresholds")
+	return t
 end
 
-function Verdict.decide(metrics: Metrics, thresholds: Thresholds): string
-	local cohort, d1, d7 = metrics.cohort, metrics.d1, metrics.d7
-	if cohort == nil or d1 == nil or d7 == nil or cohort < thresholds.minCohort then
-		return "watch"
-	elseif d1 >= thresholds.keep.d1 and d7 >= thresholds.keep.d7 then
-		return "keep"
-	elseif d1 < thresholds.kill.d1 or d7 < thresholds.kill.d7 then
-		return "kill"
+local function pct(value: number): string
+	return string.format("%.1f%%", value * 100)
+end
+
+-- Returns the verdict and a reason citing the cohort (the denominator of every rate).
+function Verdict.decide(m: Metrics, t: Thresholds): (string, string)
+	local cohort = m.cohort
+	if cohort == nil or cohort < t.minCohort then
+		return "iterate", `{cohort or 0} first plays, under {t.minCohort}: not judged yet`
 	end
-	return "watch"
+	local of = `of {cohort} first plays`
+	local d1, session = m.d1, m.session
+	if d1 == nil then
+		return "iterate", `no D1 for the {cohort} first plays`
+	elseif d1 < t.kill.d1 then
+		return "kill", `D1 {pct(d1)} {of}, under {pct(t.kill.d1)}`
+	elseif d1 < t.keep.d1 then
+		return "iterate", `D1 {pct(d1)} {of}, under {pct(t.keep.d1)}`
+	elseif session == nil or session < t.keep.sessionMinutes then
+		local seen = if session then `{session} min` else "no data"
+		return "iterate", `median session {seen} {of}, under {t.keep.sessionMinutes} min`
+	end
+	return "keep", `D1 {pct(d1)} and median session {session} min {of}`
 end
 
 return Verdict
