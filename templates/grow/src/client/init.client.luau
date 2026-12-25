@@ -1,0 +1,130 @@
+-- Grow client: mobile-first HUD. Coins, weather and crop readouts, the seed shop, a bed grid
+-- (tap an empty bed to plant the picked seed, a grown one to harvest), plot expansion, and
+-- pass and product buttons. Display only: the server owns stock, timers, rolls and coins.
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Grow.Config)
+local Rules = require(ReplicatedStorage.Grow.Rules)
+local remotes = ReplicatedStorage:WaitForChild("GrowRemotes")
+local player = Players.LocalPlayer
+
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn = "GrowUI", false
+
+local function label(props: { [string]: any }): any
+	local l = Instance.new(props.ClassName or "TextLabel")
+	l.TextScaled = true
+	for key, value in props do
+		if key ~= "ClassName" then
+			(l :: any)[key] = value
+		end
+	end
+	l.Parent = props.Parent or gui
+	Instance.new("UICorner").Parent = l
+	return l
+end
+
+local function button(props: { [string]: any }, onTap: () -> ()): any
+	props.ClassName = "TextButton"
+	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromHex(Config.theme.accent)
+	local b = label(props)
+	local size = Instance.new("UISizeConstraint")
+	size.MinSize, size.Parent = Vector2.new(56, 44), b -- touch target
+	b.Activated:Connect(onTap)
+	return b
+end
+
+local coins = label({ Size = UDim2.fromScale(0.4, 0.06), Position = UDim2.fromScale(0.3, 0.02) })
+local status = label({ Size = UDim2.fromScale(0.5, 0.04), Position = UDim2.fromScale(0.25, 0.09) })
+
+-- Bed grid along the bottom; it scrolls once expansions and passes add beds.
+local grid = Instance.new("ScrollingFrame")
+grid.Size, grid.Position = UDim2.fromScale(0.62, 0.3), UDim2.fromScale(0.19, 0.68)
+grid.AutomaticCanvasSize, grid.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
+grid.BackgroundTransparency, grid.Parent = 0.5, gui
+local layout = Instance.new("UIGridLayout")
+layout.CellSize, layout.CellPadding = UDim2.new(0.31, 0, 0, 48), UDim2.fromOffset(6, 6)
+layout.Parent = grid
+
+local view: any = nil
+local picked = Config.seeds[1].id
+local shopButtons = {}
+
+for index, seed in Config.seeds do
+	shopButtons[seed.id] = button({
+		Size = UDim2.fromScale(0.17, 0.07),
+		Position = UDim2.fromScale(0.02, 0.2 + (index - 1) * 0.08),
+	}, function()
+		picked = seed.id
+		remotes.BuySeed:FireServer(seed.id)
+	end)
+end
+local expand = button({
+	Size = UDim2.fromScale(0.17, 0.07),
+	Position = UDim2.fromScale(0.81, 0.2),
+}, function()
+	remotes.Expand:FireServer()
+end)
+local store = table.clone(Config.monetization.passes)
+for _, product in Config.monetization.products do
+	table.insert(store, product)
+end
+for index, item in store do
+	button({
+		Text = item.name,
+		Size = UDim2.fromScale(0.17, 0.07),
+		Position = UDim2.fromScale(0.81, 0.2 + index * 0.08),
+	}, function()
+		if item.perk then
+			MarketplaceService:PromptGamePassPurchase(player, item.id)
+		else
+			MarketplaceService:PromptProductPurchase(player, item.id)
+		end
+	end)
+end
+
+local function render()
+	local stats = player:FindFirstChild("leaderstats")
+	local balance = stats and stats:FindFirstChild(Config.coins)
+	coins.Text = `{Config.coins}: {balance and balance.Value or 0}`
+	if not view then
+		return
+	end
+	local now = workspace:GetServerTimeNow()
+	status.Text = `Crops: {view.crops} (sell at the stand)  Weather: {view.weather or "Clear"}`
+	for _, seed in Config.seeds do
+		local owned, stock = view.seeds[seed.id] or 0, view.shop.stock[seed.id] or 0
+		local mark = if seed.id == picked then "> " else ""
+		shopButtons[seed.id].Text = `{mark}{seed.name} {seed.cost} ({stock} left, have {owned})`
+	end
+	expand.Text = if view.expansionCost then `Expand ({view.expansionCost})` else "Fully expanded"
+	for _, child in grid:GetChildren() do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+	for bed = 1, view.slots do
+		local text, ready = Rules.label(Config, view.beds[tostring(bed)], now)
+		button({ Text = text, Parent = grid, LayoutOrder = bed }, function()
+			if ready then
+				remotes.Harvest:FireServer(bed)
+			elseif not view.beds[tostring(bed)] then
+				remotes.Plant:FireServer(bed, picked)
+			end
+		end)
+	end
+end
+
+remotes:WaitForChild("GardenSync").OnClientEvent:Connect(function(next)
+	view = next
+	render()
+end)
+task.spawn(function()
+	while true do
+		task.wait(1)
+		render()
+	end
+end)
+gui.Parent = player:WaitForChild("PlayerGui")
