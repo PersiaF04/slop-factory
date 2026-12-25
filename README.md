@@ -48,7 +48,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `rng` | roll for rarities with published odds, luck and pity |
 | `defense` | tower defense: place a loadout, survive waves |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons |
-| `fighter` | train stats, climb ranks, unlock original techniques, transform, raid bosses |
+| `fighter` | train stats, climb ranks, unlock original techniques, transform, raid bosses; the HUD always shows the next and the longer goal |
 
 ## Spec fields
 

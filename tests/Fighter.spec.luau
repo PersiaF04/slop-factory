@@ -60,4 +60,35 @@ return function(t)
 				and view.transformedAt == 0
 		)
 	end)
+	t.test("the HUD's next goal is the nearest milestone and the long goal is further", function()
+		local fresh = Rules.goals(Config, Rules.defaults(Config))
+		t.expect(fresh.next.name == "Crash Spoon" and fresh.next.need == 25, fresh.next.name)
+		t.expect(fresh.long.name == "Breakfast Ascension" and fresh.long.need == 2000)
+		local mid = Rules.goals(Config, { stats = { power = 30, speed = 30, spirit = 50 } })
+		t.expect(
+			mid.next.name == "Lantern Heart" and mid.next.have == 50 and mid.next.stat == "spirit"
+		)
+		local late = Rules.goals(Config, { stats = { power = 2500, speed = 100, spirit = 100 } })
+		t.expect(
+			late.next.name == "Comet" and late.next.need == 8000 and late.long.name == "Sunburst"
+		)
+		local done = Rules.goals(Config, { stats = { power = 30000, speed = 30, spirit = 60 } })
+		t.expect(done.next == nil and done.long == nil)
+	end)
+
+	t.test("property: a goal is always ahead until the top rank and every technique", function()
+		local data = Rules.defaults(Config)
+		for step = 1, 12000 do
+			local stat = Config.stats[step % #Config.stats + 1]
+			data.stats[stat] += 3
+			local goals = Rules.goals(Config, data)
+			if goals.next then
+				t.expect(goals.next.need > goals.next.have, goals.next.name)
+				t.expect(goals.long ~= goals.next, goals.next.name)
+			else
+				t.expect(Rules.total(Config, data) >= Config.ranks[#Config.ranks].total)
+			end
+		end
+		t.expect(Rules.view(Config, data).goals.next == nil)
+	end)
 end

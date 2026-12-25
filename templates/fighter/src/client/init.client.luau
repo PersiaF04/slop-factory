@@ -70,7 +70,17 @@ end
 local header = label({ Size = UDim2.fromScale(0.5, 0.06), Position = UDim2.fromScale(0.25, 0.02) })
 local statsLine =
 	label({ Size = UDim2.fromScale(0.5, 0.04), Position = UDim2.fromScale(0.25, 0.09) })
-local bossBack = label({ Size = UDim2.fromScale(0.4, 0.04), Position = UDim2.fromScale(0.3, 0.15) })
+-- The next goal (▶, nearest milestone) and the longer one (★), under the stats line.
+local goalLine =
+	label({ Size = UDim2.fromScale(0.5, 0.035), Position = UDim2.fromScale(0.25, 0.135) })
+local function goalText(icon: string, goal: any?): string
+	if not goal then
+		return ""
+	end
+	local stat = if goal.stat then `{goal.stat} ` else ""
+	return `{icon} {goal.name} {stat}{math.floor(goal.have)}/{goal.need}   `
+end
+local bossBack = label({ Size = UDim2.fromScale(0.4, 0.04), Position = UDim2.fromScale(0.3, 0.18) })
 local bossFill = Instance.new("Frame")
 bossFill.BackgroundColor3, bossFill.Size, bossFill.Parent =
 	Color3.fromHex(Config.theme.primary), UDim2.fromScale(1, 1), bossBack
@@ -198,6 +208,9 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 		table.insert(parts, `{stat} {math.floor(view.stats[stat] or 0)}`)
 	end
 	statsLine.Text = table.concat(parts, "  ")
+	-- With every milestone met the raid boss's bar is the goal left on screen.
+	goalLine.Text = goalText("▶", view.goals.next) .. goalText("★", view.goals.long)
+	goalLine.Visible = goalLine.Text ~= ""
 	local unlocked = {}
 	for _, technique in Config.techniques do
 		if table.find(view.techniques, technique.id) then
@@ -238,5 +251,5 @@ remotes:WaitForChild("RaidSync").OnClientEvent:Connect(function(raid)
 	bossFill.Size = UDim2.fromScale(raid.health / health, 1)
 end)
 
-OnboardingHint.mount(gui, player, 0.21) -- first-minute hints, under the boss bar
+OnboardingHint.mount(gui, player, 0.24) -- first-minute hints, under the boss bar
 gui.Parent = player:WaitForChild("PlayerGui")

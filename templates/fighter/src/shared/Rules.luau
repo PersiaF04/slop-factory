@@ -70,6 +70,46 @@ function Rules.techniques(config: any, data: any): { any }
 	return unlocked
 end
 
+-- The HUD's two goals (#295): `next` is the nearest unmet milestone (a technique by its stat,
+-- or the next rank by total), `long` the further of the next rank and the transformation (the
+-- rank after when that is `next`). Each is { name, have, need, stat? }; nil once all are met.
+function Rules.goals(config: any, data: any): { next: any?, long: any? }
+	local total = Rules.total(config, data)
+	local ranks = {}
+	for _, r in config.ranks do
+		if r.total > total then
+			table.insert(ranks, { name = r.name, have = total, need = r.total })
+		end
+	end
+	local nearest, rank = nil, ranks[1]
+	local candidates = { rank }
+	for _, technique in config.techniques do
+		local have = data.stats and data.stats[technique.stat] or 0
+		if have < technique.requires then
+			table.insert(candidates, {
+				name = technique.name,
+				have = have,
+				need = technique.requires,
+				stat = technique.stat,
+			})
+		end
+	end
+	for _, goal in candidates do
+		if not nearest or goal.need - goal.have < nearest.need - nearest.have then
+			nearest = goal
+		end
+	end
+	local form = config.transformation
+	local long = rank
+	if total < form.total and (not long or form.total > long.need) then
+		long = { name = form.name, have = total, need = form.total }
+	end
+	if long == nearest then
+		long = ranks[2]
+	end
+	return { next = nearest, long = long }
+end
+
 -- A fresh save: no coins, untrained stats and no timers.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies, stats = {}, {}
@@ -82,7 +122,7 @@ function Rules.defaults(config: any): { [string]: any }
 	return { currencies = currencies, stats = stats, trainedAt = 0, hitAt = 0, transformedAt = 0 }
 end
 
--- What the HUD shows: stats, total, rank and unlocked technique ids.
+-- What the HUD shows: stats, total, rank, unlocked technique ids and the two goals.
 function Rules.view(config: any, data: any): { [string]: any }
 	local total = Rules.total(config, data)
 	local rank = Rules.rank(config, total)
@@ -97,6 +137,7 @@ function Rules.view(config: any, data: any): { [string]: any }
 		rankName = rank.name,
 		techniques = techniques,
 		transformedAt = data.transformedAt or 0,
+		goals = Rules.goals(config, data),
 	}
 end
 
