@@ -129,10 +129,16 @@ local function render(player: Player, data: any)
 	end
 end
 
--- Collector cash and rebirths replicate to the HUD as player attributes.
+-- Collector cash, rebirths and the next and longer goals replicate to the HUD as attributes.
 local function pending(player: Player, data: any)
 	player:SetAttribute("Pending", data.pending)
 	player:SetAttribute("Rebirths", data.rebirths)
+	local rate = Rules.perSecond(Config, data) * multiplier(player, data)
+	local balance = economy:balance(data, Config.cash) + data.pending
+	local cost = Rebirth.cost(Config.rebirth, data.rebirths)
+	local goal, long = Rules.goals(Config, data, cost, balance, rate)
+	player:SetAttribute("Goal", goal)
+	player:SetAttribute("LongGoal", long)
 end
 
 local function buildPlot(player: Player, index: number, data: any)
