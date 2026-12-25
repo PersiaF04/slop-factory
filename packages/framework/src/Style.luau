@@ -87,6 +87,17 @@ function Style.forAudience(name: string?, audience: string?): Preset
 	return toned
 end
 
+-- Named spring presets per kind of motion (#580; named spring configs are an idea adapted
+-- from littensy/ripple, MIT, Copyright (c) 2025 littensy): damping ratio and frequency in Hz
+-- for framework Spring. `bar` is critically damped, so a filling bar never overshoots.
+export type Motion = { damping: number, frequency: number }
+Style.MOTION = {
+	pop = { damping = 0.5, frequency = 4 },
+	panel = { damping = 0.8, frequency = 3 },
+	bar = { damping = 1, frequency = 2 },
+	toast = { damping = 0.75, frequency = 2.5 },
+} :: { [string]: Motion }
+
 -- Size tokens, in px. `scale` is Layout.scale for the viewport (default 1: a panel under a
 -- UIScale already gets it from Roblox). Text sizes are multiples of the unit per level and
 -- never drop below the phone floor (Layout.MIN_TEXT).

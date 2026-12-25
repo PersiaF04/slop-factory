@@ -22,6 +22,8 @@ Goals.TEXT = {
 	expandButton = "Expand (%d)",
 	compostButton = "Compost L%d (%d)",
 	expanded = "Fully expanded",
+	pity = "Sure mutation in %d harvests",
+	pityNext = "Next harvest mutates!",
 	weather = "%s in %ds: mutations x%d",
 	storm = "%s now: mutations x%d for %ds",
 	index = "Crop index %d/%d: finish a set for +%d%% sell",
@@ -126,6 +128,16 @@ function Goals.long(config: any, view: any, coins: number, now: number): string
 	local nextAt = (now // every + 1) * every
 	local event = Rules.weather(config, nextAt)
 	return string.format(Goals.TEXT.weather, event.id, math.ceil(nextAt - now), event.boost)
+end
+
+-- The pity meter: harvests left before a sure mutation, or nil when the spec has no pity.
+function Goals.pity(config: any, view: any): string?
+	local pity = config.mutationPity
+	if not pity then
+		return nil
+	end
+	local left = math.max(1, pity - view.dry)
+	return if left == 1 then Goals.TEXT.pityNext else string.format(Goals.TEXT.pity, left)
 end
 
 -- One index line per seed: found variants by name, missing ones as silhouettes (???).
