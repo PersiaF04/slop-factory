@@ -42,7 +42,8 @@ LeaderboardPanel.ui = {
 		return node
 	end,
 	clear = function(parent: any)
-		for _, child in table.clone(parent:GetChildren()) do
+		local children: { any } = table.clone(parent:GetChildren())
+		for _, child in children do
 			child:Destroy()
 		end
 	end,
