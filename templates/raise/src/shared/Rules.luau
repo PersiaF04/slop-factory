@@ -171,7 +171,13 @@ function Rules.release(config: any, data: any): (boolean, string?)
 	return true
 end
 
--- Advances the save to `now`. Offline (on join) only the capped decay runs; online the
+-- The daily login streak (framework DailyStreak), paid in coins.
+function Rules.daily(config: any): any
+	return { currency = config.coins, rewards = config.returns.daily }
+end
+
+-- Advances the save to `now`. Offline (on join) the capped decay runs and the creature pays
+-- the overnight share of its coins for the capped time away; online the
 -- stats decay, auto care tops them up to `level`, the creature grows at `speed` and earns
 -- coins by its form. A fresh save (updatedAt 0) only starts its clock. Returns whole coins earned (fractions carry over) and any evolution.
 function Rules.tick(
@@ -185,15 +191,23 @@ function Rules.tick(
 	local seconds = if data.updatedAt > 0 then math.max(0, now - data.updatedAt) else 0
 	data.updatedAt = now
 	Rules.decay(config, data.stats, seconds, offline)
+	local legacy = Rules.legacy(config, data)
+	local perMinute = if data.evolution
+		then config.evolutions.coins
+		else Rules.stage(config, data.growth).coins
 	if offline then
-		return 0, nil
+		-- The overnight reward: a share of its form's coins for the capped time away.
+		local away = math.min(seconds, config.care.offline.seconds)
+		data.income += perMinute * legacy * config.returns.overnight * away / 60
+		local whole = math.floor(data.income)
+		data.income -= whole
+		return whole, nil
 	end
 	if level > 0 then
 		Rules.autoCare(config, data, level)
 	end
-	local legacy = Rules.legacy(config, data)
 	local evolved = Rules.grow(config, data, seconds, speed * legacy)
-	local perMinute = if data.evolution
+	perMinute = if data.evolution
 		then config.evolutions.coins
 		else Rules.stage(config, data.growth).coins
 	data.income += perMinute * legacy * seconds / 60
@@ -278,16 +292,22 @@ function Rules.defaults(config: any): { [string]: any }
 		stats = stats,
 		cared = {},
 		sanctuary = {},
+		daily = { day = -2, streak = 0 }, -- never claimed: the first claim is day 1
 		growth = 0,
 		income = 0,
 		updatedAt = 0,
 	}
 end
 
--- Save migrations: v2 added the sanctuary (the lineage), empty for an existing creature.
+-- Save migrations: v2 added the sanctuary (the lineage), empty for an existing creature;
+-- v3 the daily streak, unclaimed.
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.sanctuary = data.sanctuary or {}
+		return data
+	end,
+	[2] = function(data: any): any
+		data.daily = data.daily or { day = -2, streak = 0 }
 		return data
 	end,
 }
