@@ -97,6 +97,7 @@
         "currency": { "type": "string" },
         "perWave": { "type": "integer", "minimum": 0 },
         "win": { "type": "integer", "minimum": 0 },
+        "killShare": { "type": "number", "minimum": 0, "maximum": 2, "$comment": "Coins per unit of kill bounty, paid at match end, won or lost" },
         "summonWin": { "type": "integer", "minimum": 0, "$comment": "Summon currency for a win, scaled by the difficulty's reward: a free path to summons" }
       }
     },

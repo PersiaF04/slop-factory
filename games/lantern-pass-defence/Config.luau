@@ -50,7 +50,7 @@ return {
 			speed = 1.2,
 		},
 	},
-	levels = { bonus = 0.08, cost = 120, currency = "Coins", growth = 1.6, max = 12 },
+	levels = { bonus = 0.08, cost = 120, currency = "Coins", growth = 1.15, max = 12 },
 	liveops = {
 		events = {},
 		streak = {
@@ -102,7 +102,7 @@ return {
 		daily = { 50, 75, 100, 150, 200, 250, 500 },
 		weekend = 1,
 	},
-	rewards = { currency = "Coins", perWave = 12, summonWin = 20, win = 140 },
+	rewards = { currency = "Coins", killShare = 0.75, perWave = 12, summonWin = 30, win = 140 },
 	saveVersion = 2,
 	slug = "lantern-pass-defence",
 	style = "anime",
