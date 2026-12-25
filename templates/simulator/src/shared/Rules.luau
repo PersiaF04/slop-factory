@@ -445,7 +445,7 @@ function Rules.gustBanner(config: any, now: number): string
 end
 
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
--- offline earnings on the first v2 join); v3 the training upgrade level; v4 earned badges.
+-- offline earnings on the first v2 join); v3 the training upgrade level.
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -454,10 +454,6 @@ Rules.migrations = {
 	end,
 	[2] = function(data: any): any -- v3: training upgrades, none bought yet
 		data.upgrade = data.upgrade or 0
-		return data
-	end,
-	[3] = function(data: any): any -- v4: badges, none earned yet
-		data.badges = data.badges or {}
 		return data
 	end,
 }
