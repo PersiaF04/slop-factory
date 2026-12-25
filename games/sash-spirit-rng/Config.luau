@@ -18,6 +18,9 @@ return {
 			{ name = "Celestial", weight = 2 },
 		},
 	},
+	liveops = {
+		events = {},
+	},
 	luck = {
 		max = 8,
 		potion = { bonus = 2, seconds = 180 },

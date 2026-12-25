@@ -10,6 +10,19 @@ local function parse(game: string, template: string, liveops: any): (any, string
 end
 
 return function(t)
+	t.test("without a liveops block: first currency, 7 rising rewards, 0 UTC, no events", function()
+		local spec, errors = parse("kite-rush", "simulator", nil)
+		t.expect(spec ~= nil, errors)
+		local streak = spec.liveops.streak
+		t.expect(streak.currency == "Breeze" and streak.resetHour == 0 and #streak.rewards == 7)
+		for day = 2, 7 do
+			t.expect(streak.rewards[day] > streak.rewards[day - 1], "rewards rise")
+		end
+		t.expect(#spec.liveops.events == 0)
+		local obby = parse("lantern-climb", "obby", nil)
+		t.expect(obby.liveops.streak == nil, "no currency, no default streak")
+	end)
+
 	t.test("a spec's own streak and events are kept", function()
 		local spec, errors = parse("kite-rush", "simulator", {
 			streak = { currency = "Gems", rewards = { 1, 2 }, resetHour = 5 },

@@ -11,6 +11,7 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Fighter.Config)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Monetization = require(Framework.Monetization)
@@ -59,17 +60,23 @@ local onboarding = Onboarding.new({
 		end
 	end,
 })
+-- Pure handlers from Raid; the server only adds the promo moment once a transform applies.
+local actions = Raid.actions(Config, function()
+	return workspace:GetServerTimeNow()
+end)
+local transform = actions.transform
+actions.transform = function(player, data, product)
+	local ok = transform(player, data, product)
+	if ok then
+		moments.mark("transform", data.transform.tier)
+	end
+	return ok
+end
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
-	actions = {
-		transform = function(_, data)
-			Raid.force(Config, data, workspace:GetServerTimeNow())
-			moments.mark("transform", data.transform.tier)
-			return true
-		end,
-	},
+	actions = actions,
 })
 
 local remotes = Instance.new("Folder")
@@ -81,6 +88,7 @@ local function remote(name: string): RemoteEvent
 end
 local sync, raidSync = remote("FighterSync"), remote("RaidSync") -- server -> client views
 
+local daily = Rules.daily(Config)
 local raidIndex = 1
 local raid = Raid.start(Config.raids[raidIndex])
 local function syncRaid()
@@ -207,6 +215,15 @@ local function onPlayerAdded(player: Player)
 		trained = trained or value > 0
 	end
 	onboarding.start(player, trained or economy:balance(data, Config.coins) > 0)
+	-- Return hooks: coins for the time away, then today's streak (DailyStreak pays it once).
+	local now = os.time()
+	local away = Rules.offline(Config, data, now)
+	if away > 0 then
+		economy:apply(player, data, { currency = Config.coins, amount = away, reason = "Offline" })
+	end
+	if DailyStreak.claim(daily, economy, player, data, now) then
+		analytics.custom(player, "DailyStreak", data.daily.streak)
+	end
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -222,11 +239,15 @@ Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
--- Once a second: the onboarding guarantee and hints.
+-- Once a second: the offline clock, the onboarding guarantee and hints.
 task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				data.seenAt = os.time() -- the offline clock, kept fresh in case the server stops
+			end
 			onboarding.tick(player)
 			onboarding.publish(player)
 		end
