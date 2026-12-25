@@ -153,6 +153,7 @@ return function(t)
 			byFormat["power-up"][2].beat == "slow-mo"
 				and byFormat["power-up"][2].text == "a rare pull"
 		)
+		t.expect(byFormat["power-up"][2].cue == nil, "only a transform moment is cued")
 		t.expect(byFormat["rival-arc"][1].text == "Captain Crumb wants a rematch")
 		t.expect(byFormat["rate-my-pull"] ~= nil, table.concat(formats, ","))
 		spec.style = nil
@@ -161,6 +162,27 @@ return function(t)
 				clip.format ~= "power-up" and clip.format ~= "rival-arc",
 				"classic games skip them"
 			)
+		end
+	end)
+
+	t.test("a transform moment is the power-up payoff, cued to the real burst", function()
+		local spec = {
+			slug = "f",
+			name = "F",
+			style = "anime",
+			promo = {
+				hooks = { "Hook one", "Hook two", "Hook three" },
+				moments = {
+					{ kind = "rare-pull", text = "a rare pull" },
+					{ kind = "transform", text = "the first full form" },
+				},
+			},
+		}
+		for _, clip in Clips.build(spec) do
+			if clip.format == "power-up" then
+				local shot = clip.plan.shots[2]
+				t.expect(shot.text == "the first full form" and shot.cue == "transform")
+			end
 		end
 	end)
 
