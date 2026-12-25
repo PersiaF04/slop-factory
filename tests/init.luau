@@ -148,6 +148,7 @@ local SPECS = {
 	Cues = require("./Cues.spec"),
 	SessionHooks = require("./SessionHooks.spec"),
 	Sounds = require("./Sounds.spec"),
+	Milestones = require("./Milestones.spec"),
 	Models = require("./Models.spec"),
 	MapKit = require("./MapKit.spec"),
 	DefenseKit = require("./DefenseKit.spec"),
