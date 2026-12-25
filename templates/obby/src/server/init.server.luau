@@ -12,10 +12,12 @@ local Config = require(ReplicatedStorage.Obby.Config)
 local Kit = require(ReplicatedStorage.Obby.Kit)
 local MapKit = require(ReplicatedStorage.Framework.MapKit)
 local Rules = require(ReplicatedStorage.Obby.Rules)
+local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
 local Movement = require(Framework.Movement)
+local Onboarding = require(Framework.Onboarding)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 
@@ -51,6 +53,24 @@ local function setStage(player: Player, stage: number)
 	end
 end
 
+local analytics = Analytics.new()
+-- First minute: reach the first checkpoint, then the finish. A player stuck on stage 1 for
+-- 30 s is lifted to checkpoint 2 once, as the guaranteed reward.
+local onboarding = Onboarding.new({
+	steps = { { id = "Checkpoint", hint = "Jump along the platforms to the glowing pad" } },
+	nextGoal = `Reach the finish: {TOTAL} stages`,
+}, {
+	analytics = analytics,
+	grant = function(player)
+		local data = saves.get(player)
+		if data and Rules.reach(data, 2, TOTAL) then
+			lastReach[player] = os.clock()
+			setStage(player, 2)
+			spawnAt(player, 2)
+		end
+	end,
+})
+
 local function onCheckpoint(player: Player, checkpoint: number)
 	local data = saves.get(player)
 	if not data then
@@ -73,6 +93,9 @@ local function onCheckpoint(player: Player, checkpoint: number)
 	if Rules.reach(data, checkpoint, TOTAL) then
 		lastReach[player] = now
 		setStage(player, checkpoint)
+		analytics.onboarding(player, "FirstCollect")
+		onboarding.rewarded(player)
+		onboarding.did(player, "Checkpoint")
 	end
 end
 
@@ -156,11 +179,24 @@ Players.PlayerAdded:Connect(function(player)
 	local stage = Instance.new("IntValue")
 	stage.Name, stage.Value, stage.Parent = "Stage", data.stage, stats
 	stats.Parent = player
+	analytics.joined(player)
+	onboarding.start(player, (data.best or 1) > 1)
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(player, character)
 	end)
 	if player.Character then
 		onCharacter(player, player.Character)
+	end
+end)
+
+-- Once a second: the onboarding guarantee and hints.
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for _, player in Players:GetPlayers() do
+			onboarding.tick(player)
+			onboarding.publish(player)
+		end
 	end
 end)
 
@@ -190,6 +226,8 @@ Players.PlayerRemoving:Connect(function(player)
 	if data then
 		pcall(bestStages.SetAsync, bestStages, tostring(player.UserId), data.best)
 	end
+	analytics.left(player)
+	onboarding.left(player)
 	lastReach[player] = nil
 	saves.release(player)
 end)

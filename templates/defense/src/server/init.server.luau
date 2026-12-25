@@ -9,6 +9,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Defense.Config)
+local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Economy = require(Framework.Economy)
@@ -17,6 +18,7 @@ local MapKit = require(Framework.MapKit)
 local Meta = require(ReplicatedStorage.Defense.Meta)
 local Monetization = require(Framework.Monetization)
 local Odds = require(Framework.Odds)
+local Onboarding = require(Framework.Onboarding)
 local RandomPolicy = require(Framework.RandomPolicy)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
@@ -42,6 +44,31 @@ local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
+})
+local analytics = Analytics.new()
+local coinCurrency = Config.rewards.currency
+-- First minute: start a match, place a unit, send the first wave, then win a match. The
+-- guarantee pays one wave's Coins.
+local onboarding = Onboarding.new({
+	steps = {
+		{ id = "StartMatch", hint = "Pick a difficulty to start a match" },
+		{ id = "Place", hint = "Tap a glowing spot to place a unit" },
+		{ id = "StartWave", hint = "Tap Next wave to send the enemies" },
+	},
+	nextGoal = "Win a match for a big Coins reward",
+}, {
+	analytics = analytics,
+	grant = function(player)
+		local data = saves.get(player)
+		if data then
+			local amount = Config.rewards.perWave
+			economy:apply(
+				player,
+				data,
+				{ currency = coinCurrency, amount = amount, reason = "Gameplay" }
+			)
+		end
+	end,
 })
 local function owns(player: Player)
 	return function(passId: number): boolean
@@ -120,7 +147,7 @@ lobby("SetLoadout", { Meta.idList(8) }, function(player, data, ids)
 	Meta.setLoadout(data, ids, Meta.loadoutSlots(Config, owns(player)))
 end)
 
-remote("StartMatch", { Validate.oneOf(difficultyIds) }, function(_, _, difficultyId)
+remote("StartMatch", { Validate.oneOf(difficultyIds) }, function(starter, _, difficultyId)
 	if match then
 		return
 	end
@@ -135,11 +162,12 @@ remote("StartMatch", { Validate.oneOf(difficultyIds) }, function(_, _, difficult
 		speed = math.max(speed, Meta.matchSpeed(Config, owns(player))) -- lookups yield: before the match exists
 	end
 	match = Sim.new(Config, difficultyId, players)
+	onboarding.did(starter, "StartMatch")
 end)
 
-remote("StartWave", {}, function()
-	if match then
-		Sim.startWave(Config, match)
+remote("StartWave", {}, function(player)
+	if match and Sim.startWave(Config, match) then
+		onboarding.did(player, "StartWave")
 	end
 end)
 
@@ -148,7 +176,9 @@ remote(
 	{ Validate.oneOf(unitIds), Validate.integer(1, #Config.map.spots) },
 	function(player, data, unitId, spot)
 		if match then
-			Rules.place(Config, match, player, data.loadout, unitId, spot)
+			if Rules.place(Config, match, player, data.loadout, unitId, spot) then
+				onboarding.did(player, "Place")
+			end
 		end
 	end
 )
@@ -199,6 +229,10 @@ RunService.Heartbeat:Connect(function(dt)
 					data,
 					{ currency = Config.rewards.currency, amount = coins, reason = "Gameplay" }
 				)
+				if coins > 0 then
+					analytics.onboarding(player, "FirstCollect")
+					onboarding.rewarded(player)
+				end
 			end
 		end
 		match = nil
@@ -253,9 +287,25 @@ Players.PlayerAdded:Connect(function(player)
 	end
 	stats.Parent = player
 	sync(player, data)
+	analytics.joined(player)
+	local gems = economy:balance(data, Config.summon.currency)
+	onboarding.start(player, gems > 0 or economy:balance(data, coinCurrency) > 0)
+end)
+
+-- Once a second: the onboarding guarantee and hints.
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for _, player in Players:GetPlayers() do
+			onboarding.tick(player)
+			onboarding.publish(player)
+		end
+	end
 end)
 
 Players.PlayerRemoving:Connect(function(player)
+	analytics.left(player)
+	onboarding.left(player)
 	policy.forget(player)
 	saves.release(player)
 end)
