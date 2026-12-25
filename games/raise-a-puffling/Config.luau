@@ -18,7 +18,7 @@ return {
 		coins = 12,
 		growth = 1000,
 	},
-	growth = { perMinute = 5, threshold = 50 },
+	growth = { perMinute = 40, threshold = 50 },
 	items = {
 		{ amount = 30, cost = 10, id = "sunberry", name = "Sunberry", stat = "hunger" },
 		{ amount = 25, cost = 15, id = "bounce_ball", name = "Bounce Ball", stat = "mood" },

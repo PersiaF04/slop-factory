@@ -26,7 +26,7 @@ return {
 		{ id = "cloud_pillow", name = "Cloud Pillow", stat = "energy", amount = 40, cost = 20 },
 	},
 	-- While online and every stat is at least `threshold`, it gains `perMinute` growth points.
-	growth = { perMinute = 5, threshold = 50 },
+	growth = { perMinute = 40, threshold = 50 },
 	-- Growth points needed to reach each stage, in order, and the coins a minute it earns online.
 	stages = {
 		{ id = "baby", name = "Baby", growth = 0, coins = 2 },
