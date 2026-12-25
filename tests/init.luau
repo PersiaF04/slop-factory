@@ -78,6 +78,7 @@ local SPECS = {
 	ArtImport = require("./ArtImport.spec"),
 	IdeasRank = require("./IdeasRank.spec"),
 	IdeasDraft = require("./IdeasDraft.spec"),
+	Ideas = require("./Ideas.spec"),
 }
 
 local passed, failed = 0, 0

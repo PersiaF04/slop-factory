@@ -22,6 +22,9 @@ return function(t)
 	-- and the gate holds them back; the ideas command reports that instead of writing them.
 	t.test("drafts of every game validate; all but obby pass the distinctness gate", function()
 		for _, slug in fs.readDir("games") do
+			if not fs.isFile(`games/{slug}/spec.yaml`) then
+				continue -- e.g. games/_drafts
+			end
 			local text = fs.readFile(`games/{slug}/spec.yaml`)
 			local template = string.match(text, "\ntemplate:%s*([%w_]+)")
 			local draft = Draft.make(serde.decode("yaml", text), `{HOOK} in {slug}`)
