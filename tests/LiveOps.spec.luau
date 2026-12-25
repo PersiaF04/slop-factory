@@ -1,4 +1,5 @@
 local serde = require("@lune/serde")
+local Load = require("../tools/liveops/load")
 local LiveOps = require("../tools/liveops/liveops")
 
 local spec = { slug = "demo", publish = { universeId = 42 } }
@@ -57,6 +58,25 @@ return function(t)
 		local dry, a = run({ dryRun = true })
 		local keyless, b = run({ key = "" })
 		t.expect(dry.status == "dry-run" and keyless.status == "skipped" and #a + #b == 0)
+	end)
+
+	t.test("the sample config is valid for kite-rush", function()
+		local config, err = Load.json("tools/liveops/sample.json")
+		t.expect(config ~= nil, err)
+		local ids = {}
+		for _, event in config.events do
+			ids[event.id] = true
+		end
+		t.expect(ids["breeze-weekend"] and ids["thunder-ray-window"], "boost and limited item")
+		local result = run({ config = config, dryRun = true })
+		t.expect(result.status == "dry-run", result.message)
+	end)
+
+	t.test("a missing or invalid file is one line, never a stack trace", function()
+		local config, err = Load.json("tools/liveops/nope.json")
+		t.expect(config == nil and string.find(err, "no such file", 1, true) ~= nil, err)
+		config, err = Load.json("README.md")
+		t.expect(config == nil and string.find(err, "not JSON", 1, true) ~= nil, err)
 	end)
 
 	t.test("an HTTP error fails with its status", function()

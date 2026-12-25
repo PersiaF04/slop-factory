@@ -22,6 +22,7 @@ Analytics.CUSTOM = {
 	"ClipJoin",
 	"Transformed",
 	"RaidCleared",
+	"DuelWon",
 	"TierUnlocked",
 	"DailyStreak",
 }
