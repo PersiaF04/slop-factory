@@ -71,6 +71,54 @@ function Retro.loadAll(dir: string?): ({ [string]: any }, { string })
 	return records, errors
 end
 
+-- Fields filled before asking: the template from the spec, heat from the market brief, and
+-- D1/D7 and Robux per visit (ARPDAU stands in) from Open Cloud analytics when pulled.
+Retro.ASKED = {
+	"launched",
+	"ad_spend_usd",
+	"cost_per_player_usd",
+	"d1_retention",
+	"d7_retention",
+	"avg_session_minutes",
+	"robux_per_visit",
+	"drop_step",
+	"verdict",
+}
+
+-- Builds a record for `factory retro`: `pulled` is Query.fetch's result (or nil without a
+-- key) and `ask(field)` the manual-entry prompt for every field still unknown.
+function Retro.draft(
+	spec: any,
+	market: any,
+	pulled: any?,
+	ask: (field: string) -> string?
+): (any, { string })
+	local record: any = { slug = spec.slug, template = spec.template }
+	for _, entry in (market and market.genres) or {} do
+		if entry.genre == spec.template then
+			record.heat_at_launch = entry.heat
+		end
+	end
+	local got = pulled or {}
+	record.d1_retention, record.d7_retention, record.robux_per_visit = got.d1, got.d7, got.arpdau
+	for _, field in Retro.ASKED do
+		if record[field] == nil then
+			local answer = ask(field)
+			local kind = Retro.SCHEMA.properties[field].type
+			record[field] = if kind == "number" then tonumber(answer) else answer
+		end
+	end
+	-- One lesson for the factory (more can be added to the file by hand).
+	local target, change, ref =
+		ask("factory_change.target"), ask("factory_change.change"), ask("factory_change.ref")
+	record.factory_change = if target
+			or change
+			or ref
+		then { { target = target, change = change, ref = ref } }
+		else {}
+	return record, Retro.check(record, spec.slug)
+end
+
 local function pct(x: number): string
 	return `{math.floor(x * 1000 + 0.5) / 10}%`
 end
