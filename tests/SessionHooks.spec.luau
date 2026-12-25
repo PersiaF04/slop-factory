@@ -32,10 +32,16 @@ return function(t)
 	end)
 
 	t.test("the summary lists gains then the milestone gap", function()
-		local lines = SessionHooks.summary({ Cash = 240, Gems = -5 }, { name = "Level 5", progress = 80, needed = 100 })
+		local lines = SessionHooks.summary(
+			{ Cash = 240, Gems = -5 },
+			{ name = "Level 5", progress = 80, needed = 100 }
+		)
 		t.expect(#lines == 3)
 		t.expect(lines[3] == "20 to Level 5")
-		local reached = SessionHooks.summary({ Cash = 10 }, { name = "Level 5", progress = 100, needed = 100 })
+		local reached = SessionHooks.summary(
+			{ Cash = 10 },
+			{ name = "Level 5", progress = 100, needed = 100 }
+		)
 		t.expect(reached[2] == "Level 5 reached")
 		local empty = SessionHooks.summary({}, nil)
 		t.expect(#empty == 1 and empty[1] == "No earnings this session")
