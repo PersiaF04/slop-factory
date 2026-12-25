@@ -3,6 +3,7 @@ local serde = require("@lune/serde")
 local CollectorConfig = require("../templates/collector/src/shared/Config")
 local GrowConfig = require("../templates/grow/src/shared/Config")
 local Spec = require("../tools/factory/spec")
+local TameConfig = require("../templates/tame/src/shared/Config")
 local TycoonConfig = require("../templates/tycoon/src/shared/Config")
 
 local SAMPLE = fs.readFile("games/kite-rush/spec.yaml")
@@ -211,6 +212,59 @@ return function(t)
 		do
 			local found = broken(change)
 			t.expect(string.find(found, expected, 1, true), `{expected} -> {found}`)
+		end
+	end)
+
+	t.test("tame specs: template sample valid, broken zones and windows named", function()
+		local yaml = serde.encode("yaml", TameConfig)
+		local spec, errors = Spec.parse(yaml, "tame")
+		t.expect(spec ~= nil and #spec.zones == 2, table.concat(errors, "\n"))
+		for _, case in
+			{
+				{
+					"collectibles[1].zone: unknown zone moon",
+					function(c)
+						c.collection.collectibles[1].zone = "moon"
+					end,
+				},
+				{
+					"zones[1]: no creature lives in pond",
+					function(c)
+						c.collection.collectibles[1].zone = "ridge"
+						c.collection.collectibles[2].zone = "ridge"
+					end,
+				},
+				{
+					"zones[1].bond: the first zone must be open",
+					function(c)
+						c.zones[1].bond = 5
+					end,
+				},
+				{
+					"taming.windows.Rare: must be in (0, 1]",
+					function(c)
+						c.taming.windows.Rare = 2
+					end,
+				},
+				{
+					"grant.action: must be lure",
+					function(c)
+						c.monetization.products[1].grant.action = "gems"
+					end,
+				},
+				{
+					"roster.follow: must be <= 6",
+					function(c)
+						c.roster.follow = 9
+					end,
+				},
+			}
+		do
+			local copy = serde.decode("yaml", yaml)
+			case[2](copy)
+			local found =
+				table.concat(select(2, Spec.parse(serde.encode("yaml", copy), "tame")), "\n")
+			t.expect(string.find(found, case[1], 1, true), `{case[1]} -> {found}`)
 		end
 	end)
 end
