@@ -17,6 +17,7 @@ function Meta.defaults(config: any): { [string]: any }
 		loadout = { starter },
 		dry = 0,
 		seenAt = 0,
+		ascended = {}, -- unit id -> times ascended
 	}
 end
 
@@ -28,6 +29,10 @@ Meta.migrations = {
 	end,
 	[2] = function(data: any): any -- v3: last seen unknown, so no overnight cache yet
 		data.seenAt = data.seenAt or 0
+		return data
+	end,
+	[3] = function(data: any): any -- v4: no unit ascended yet
+		data.ascended = data.ascended or {}
 		return data
 	end,
 }
@@ -153,7 +158,39 @@ end
 
 -- A unit's damage bonus from its level, for Sim.step.
 function Meta.damageBonus(config: any, data: any, unitId: string): number
-	return ((data.units[unitId] or 1) - 1) * config.levels.bonus
+	local ascended = (data.ascended and data.ascended[unitId] or 0) * (config.levels.ascend or 0)
+	return ((data.units[unitId] or 1) - 1) * config.levels.bonus + ascended
+end
+
+-- The price of an ascension: the same as the unit's last level-up.
+function Meta.ascendCost(config: any): number
+	return Meta.levelCost(config, config.levels.max - 1)
+end
+
+-- Ascends a max-level unit (the prestige sink): it goes back to level 1 for Meta.ascendCost,
+-- and each ascension adds levels.ascend to match Coins and its damage, for good.
+function Meta.ascend(config: any, economy: any, owner: any, data: any, unitId: string): boolean
+	local level = data.units[unitId]
+	if not config.levels.ascend or level ~= config.levels.max then
+		return false
+	end
+	local delta =
+		{ currency = config.levels.currency, amount = -Meta.ascendCost(config), reason = "Shop" }
+	if not economy:apply(owner, data, delta) then
+		return false
+	end
+	data.units[unitId] = 1
+	data.ascended[unitId] = (data.ascended[unitId] or 0) + 1
+	return true
+end
+
+-- The match Coins multiplier from every ascension the player has made.
+function Meta.coinBonus(config: any, data: any): number
+	local total = 0
+	for _, times in data.ascended or {} do
+		total += times
+	end
+	return 1 + total * (config.levels.ascend or 0)
 end
 
 -- Loadout slots and match speed from owned passes (`owns(passId)`).

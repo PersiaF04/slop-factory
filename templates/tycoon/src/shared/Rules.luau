@@ -268,6 +268,13 @@ function Rules.boardRows(entries: { any }, userId: number, score: number): { str
 	return rows
 end
 
+-- Game feel: a pad the owner can't afford jams (a funny fail), at most once every JAM_SECONDS
+-- per player so standing on it doesn't spam.
+Rules.JAM_SECONDS = 3
+function Rules.jams(lastJam: number?, now: number): boolean
+	return lastJam == nil or now - lastJam >= Rules.JAM_SECONDS
+end
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
