@@ -13,7 +13,7 @@ Game factory: original Roblox simulator, tycoon, obby, collector, grow-a-garden,
 
 ## At a glance
 
-![slop-factory overview: specs feed the factory CLI, which instantiates genre templates on the framework; CI builds and publishes to Roblox](docs/architecture/overview.svg)
+![slop-factory overview, seven layers read top to bottom: Inputs (market brief and research, game specs) feed the Factory CLI, which ranks ideas, drafts games, checks they are original and builds each from a genre template on the shared framework (Game building blocks); every change passes the Quality gate (GitHub runs code checks, tests and bot playtests, the economy simulator, the strength-bar scorecard); Ship builds and publishes to Roblox, where players play and live ops change prices and events; Promote films the built game, makes trailers and clip series with AI voice and a laugh test, exports per platform and posts YouTube Shorts; Learn turns Roblox numbers into keep, watch or kill and a retro per game, looping back to rank the next ideas and improve the brief, benchmarks and templates. The owner, a lane on the right, writes specs and approves each draft, release and post](docs/architecture/overview.svg)
 
 Edit [`overview.excalidraw`](docs/architecture/overview.excalidraw) in Excalidraw and re-export the SVG. More detail: the [C4 views](docs/architecture/c4.md) and the [architecture model](docs/architecture/architecture.yaml).
 
