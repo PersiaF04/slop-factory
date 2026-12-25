@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 460" width="1680" height="460" font-family="Virgil, 'Comic Sans MS', cursive">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 520" width="1680" height="520" font-family="Virgil, 'Comic Sans MS', cursive">
 <defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10" fill="none" stroke="#1e1e1e" stroke-width="1.5"/></marker></defs>
-<rect width="1680" height="460" fill="#fff"/>
+<rect width="1680" height="520" fill="#fff"/>
 <rect x="40" y="40" width="200" height="80" rx="14" fill="#ffec99" stroke="#1e1e1e" stroke-width="2"/><rect x="38.8" y="40" width="200" height="80" rx="14" fill="none" stroke="#1e1e1e" stroke-width="1" opacity="0.6"/>
 <text x="140" y="87" font-size="20" text-anchor="middle"><tspan x="140" dy="0">Owner</tspan></text>
 <rect x="880" y="40" width="200" height="80" rx="14" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/><rect x="880" y="39.4" width="200" height="80" rx="14" fill="none" stroke="#1e1e1e" stroke-width="1" opacity="0.6"/>
@@ -51,4 +51,8 @@
 <text x="1540" y="75" font-size="20" text-anchor="middle"><tspan x="1540" dy="0">Kill/keep job</tspan><tspan x="1540" dy="24">(Lune, nightly)</tspan></text>
 <path d="M1470.0 120.0Q1400.0 230.0 1330.0 340.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
 <text x="1545.0" y="155.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">queries metrics</text>
+<rect x="40" y="340" width="200" height="80" rx="14" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/><rect x="39.4" y="340.6" width="200" height="80" rx="14" fill="none" stroke="#1e1e1e" stroke-width="1" opacity="0.6"/>
+<text x="140" y="375" font-size="20" text-anchor="middle"><tspan x="140" dy="0">Live-ops tool</tspan><tspan x="140" dy="24">(Lune)</tspan></text>
+<path d="M140.0 420.0Q700.0 540.0 1260.0 420.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
+<text x="660.0" y="484.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">writes live config</text>
 </svg>

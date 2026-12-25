@@ -1,0 +1,59 @@
+local serde = require("@lune/serde")
+local LiveOps = require("../tools/liveops/liveops")
+
+local spec = { slug = "demo", publish = { universeId = 42 } }
+local good = { eggPrice = 80, events = { { id = "frost", startsAt = 10, endsAt = 20, boost = 1 } } }
+
+local function run(overrides)
+	local requests = {}
+	local opts = {
+		spec = spec,
+		config = good,
+		key = "k",
+		dryRun = false,
+		http = function(request)
+			table.insert(requests, request)
+			return { ok = overrides.status == nil, status = overrides.status or 200 }
+		end,
+		encode = function(value)
+			return serde.encode("json", value)
+		end,
+	}
+	for key, value in overrides do
+		opts[key] = value
+	end
+	return LiveOps.run(opts :: any), requests
+end
+
+return function(t)
+	t.test("writes the entry RemoteConfig reads", function()
+		local result, requests = run({})
+		t.expect(result.status == "written" and #requests == 1, result.message)
+		local request = requests[1]
+		t.expect(request.method == "PATCH" and request.headers["x-api-key"] == "k")
+		t.expect(
+			string.find(request.url, "/universes/42/data-stores/LiveConfig/entries/live?", 1, true)
+		)
+		t.expect(serde.decode("json", request.body).value.eggPrice == 80)
+	end)
+
+	t.test("a bad schedule is refused before any request", function()
+		local bad = { events = { { id = "x", startsAt = 20, endsAt = 10 } } }
+		local result, requests = run({ config = bad })
+		t.expect(result.status == "failed" and #requests == 0, result.message)
+	end)
+
+	t.test("dry-run and a missing key never write", function()
+		local dry, a = run({ dryRun = true })
+		local keyless, b = run({ key = "" })
+		t.expect(dry.status == "dry-run" and keyless.status == "skipped" and #a + #b == 0)
+	end)
+
+	t.test("an HTTP error fails with its status", function()
+		local result = run({ status = 403 })
+		t.expect(
+			result.status == "failed" and string.find(result.message, "403", 1, true),
+			result.message
+		)
+	end)
+end

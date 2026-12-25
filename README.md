@@ -29,6 +29,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 4. **Publish**: CI publishes each game with a `publish` block (universe and place ids in its spec) through Roblox Open Cloud: the DEV place on a push to main, the live place on a `v*` tag, never on a pull request. It skips with a notice when the `ROBLOX_OPEN_CLOUD_KEY` secret is absent. Try it with `lune run tools/publish <slug> dev --dry-run`.
 5. **Measure**: the winners dashboard (`lune run tools/dashboard <export.json> build/dashboard.html`) shows retention, session length and Robux per DAU per game with a keep/iterate/kill hint.
 6. **Decide**: a nightly workflow (`lune run tools/analytics build/analytics.json`) asks the Analytics Query API for each published game's D1/D7 retention and ARPDAU and marks it keep, watch or kill (thresholds in `tools/analytics/thresholds.json`). It skips with a notice when the key is absent.
+7. **Run live ops**: the framework pays daily login streaks and runs scheduled events (boosts, limited items, weekend presets) from a remote config, so prices, odds and events change without republishing. `lune run tools/liveops <slug> <config.json>` validates the config and writes it to the game's `LiveConfig` DataStore; servers keep the last good config if the store is unreachable.
 
 ## Develop
 

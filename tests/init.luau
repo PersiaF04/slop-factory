@@ -50,6 +50,7 @@ local SPECS = {
 	DailyStreak = require("./DailyStreak.spec"),
 	LiveEvents = require("./LiveEvents.spec"),
 	RemoteConfig = require("./RemoteConfig.spec"),
+	LiveOps = require("./LiveOps.spec"),
 	AnalyticsQuery = require("./AnalyticsQuery.spec"),
 	AnalyticsJob = require("./AnalyticsJob.spec"),
 }
