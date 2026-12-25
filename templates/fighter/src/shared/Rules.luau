@@ -70,6 +70,40 @@ function Rules.techniques(config: any, data: any): { any }
 	return unlocked
 end
 
+-- data.gear counts the gear bought so far, in config order (nil on older saves means none).
+-- The training multiplier it adds up to:
+function Rules.gearMultiplier(config: any, data: any): number
+	local multiplier = 1
+	for i = 1, math.min(data.gear or 0, #config.gear) do
+		multiplier += config.gear[i].gain
+	end
+	return multiplier
+end
+
+-- Buys the next piece of gear with coins (server only; the intent names it, so a double tap
+-- cannot buy two). `economy` refuses the spend when coins are short.
+function Rules.buyGear(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	id: string
+): (boolean, string?)
+	local piece = config.gear[(data.gear or 0) + 1]
+	if not piece or piece.id ~= id then
+		return false, "not the next gear"
+	end
+	local ok, reason = economy:apply(
+		owner,
+		data,
+		{ currency = config.coins, amount = -piece.cost, reason = "Gear" }
+	)
+	if ok then
+		data.gear = (data.gear or 0) + 1
+	end
+	return ok, reason
+end
+
 -- The transformation still to earn by total: the one form, or the first tier not yet unlocked
 -- (nil while that tier waits on a raid milestone rather than stats).
 local function formGoal(config: any, data: any, total: number): any?
@@ -92,8 +126,8 @@ local function formGoal(config: any, data: any, total: number): any?
 end
 
 -- The HUD's two goals (#295): `next` is the nearest unmet milestone (a technique by its stat,
--- or the next rank by total), `long` the further of the next rank and the transformation (the
--- rank after when that is `next`). Each is { name, have, need, stat? }; nil once all are met.
+-- the next rank by total, or the next gear by coins), `long` the further of the next rank and
+-- the transformation (the rank after when that is `next`). Each is { name, have, need, stat? }; nil once all are met.
 function Rules.goals(config: any, data: any): { next: any?, long: any? }
 	local total = Rules.total(config, data)
 	local ranks = {}
@@ -114,6 +148,14 @@ function Rules.goals(config: any, data: any): { next: any?, long: any? }
 				stat = technique.stat,
 			})
 		end
+	end
+	local piece = config.gear[(data.gear or 0) + 1]
+	if piece then
+		local coins = data.currencies and data.currencies[config.coins] or 0
+		table.insert(
+			candidates,
+			{ name = piece.name, have = math.min(coins, piece.cost), need = piece.cost }
+		)
 	end
 	for _, goal in candidates do
 		if not nearest or goal.need - goal.have < nearest.need - nearest.have then
@@ -142,8 +184,8 @@ function Rules.defaults(config: any): { [string]: any }
 	return { currencies = currencies, stats = stats, trainedAt = 0, hitAt = 0, transformedAt = 0 }
 end
 
--- What the HUD shows: stats, total, rank, unlocked technique ids, the last tier and the two
--- goals.
+-- What the HUD shows: stats, total, rank, unlocked technique ids, the last tier, gear owned
+-- and the two goals.
 function Rules.view(config: any, data: any): { [string]: any }
 	local total = Rules.total(config, data)
 	local rank = Rules.rank(config, total)
@@ -159,6 +201,7 @@ function Rules.view(config: any, data: any): { [string]: any }
 		techniques = techniques,
 		transformedAt = data.transformedAt or 0,
 		tier = data.transform and data.transform.tier, -- the tier started last
+		gear = data.gear or 0,
 		goals = Rules.goals(config, data),
 	}
 end
