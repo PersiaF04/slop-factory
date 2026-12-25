@@ -4,6 +4,14 @@ template: collector
 name: Goofball Heist
 slug: goofball-heist
 uniqueMechanic: Grab goofballs off a shared conveyor and sneak them out of rival bases before the tag
+# Short-form clip brief (#205); not shipped in the game.
+promo:
+  tone: silly
+  hooks:
+    ["POV: you just stole a Moon Muffin Supreme", "He did NOT see me take his Bagelphant", "Rate my base of very serious goofballs"]
+  moments:
+    - { kind: steal, text: sneaking a Legendary out seconds before the tag }
+    - { kind: rare-pull, text: a Moon Muffin Supreme rolls down the belt }
 saveVersion: 1
 theme: { primary: "#ff922b", accent: "#74c0fc" }
 currencies: [Cash]

@@ -9,6 +9,8 @@ export type Plan = {
   durationInFrames: number;
   title: string;
   colors: { primary: string; accent: string };
+  // The exact-title search line burned over every shot (e.g. 'Search "Kite Rush" on Roblox').
+  search: string;
   shots: Shot[];
   // Captured gameplay per clip slot, as files under public/ (e.g. { "hook-1": "hook-1.mp4" }).
   clips?: Record<string, string>;
@@ -57,6 +59,27 @@ const Card = ({ shot, plan }: { shot: Shot; plan: Plan }) => {
   );
 };
 
+// Pinned near the top, clear of the platforms' bottom captions and buttons.
+const SearchBar = ({ plan }: { plan: Plan }) => (
+  <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center" }}>
+    <div
+      style={{
+        marginTop: 180,
+        padding: "16px 40px",
+        borderRadius: 999,
+        background: "white",
+        color: "black",
+        fontFamily: "sans-serif",
+        fontWeight: 800,
+        fontSize: 56,
+        boxShadow: "0 6px 0 rgba(0,0,0,0.35)",
+      }}
+    >
+      {plan.search}
+    </div>
+  </AbsoluteFill>
+);
+
 export const Trailer = (plan: Plan) => (
   <AbsoluteFill style={{ backgroundColor: plan.colors.primary }}>
     {plan.shots.map((shot) => (
@@ -65,6 +88,7 @@ export const Trailer = (plan: Plan) => (
         {plan.audio ? <Audio src={staticFile(plan.audio.whoosh)} volume={0.6} /> : null}
       </Sequence>
     ))}
+    <SearchBar plan={plan} />
     {plan.audio ? <Audio src={staticFile(plan.audio.voice)} /> : null}
   </AbsoluteFill>
 );

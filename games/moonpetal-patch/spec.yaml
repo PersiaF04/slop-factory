@@ -4,6 +4,14 @@ template: grow
 name: Moonpetal Patch
 slug: moonpetal-patch
 uniqueMechanic: Grow moonpetal seeds on real time while weather events roll rare mutations
+# Short-form clip brief (#205); not shipped in the game.
+promo:
+  tone: cozy
+  hooks:
+    ["A storm just mutated my moonpetal", "Day 1 vs day 7 of my garden", "This seed is worth more than my house"]
+  moments:
+    - { kind: harvest, text: a mutated moonpetal sells for a fortune }
+    - { kind: milestone, text: the full garden glowing under the moon }
 saveVersion: 1
 theme: { primary: "#5f3dc4", accent: "#63e6be" }
 currencies: [Coins]

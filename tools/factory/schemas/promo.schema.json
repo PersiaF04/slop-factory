@@ -1,0 +1,26 @@
+{
+  "$comment": "The `promo` block every spec carries for short-form clips (#205): opening hooks, the moments worth filming, and the tone. Marketing only: kept out of the generated Config.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tone", "hooks", "moments"],
+  "properties": {
+    "tone": { "enum": ["silly", "hype", "cozy", "spooky"] },
+    "hooks": {
+      "type": "array", "minItems": 3,
+      "items": { "type": "string", "minLength": 8 }
+    },
+    "moments": {
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["kind", "text"],
+        "properties": {
+          "kind": {
+            "enum": ["rare-pull", "hatch", "evolution", "boss-kill", "wave-clear", "milestone",
+              "rebirth", "finish", "steal", "harvest", "tame"]
+          },
+          "text": { "type": "string", "minLength": 8 }
+        }
+      }
+    }
+  }
+}

@@ -3,6 +3,14 @@ template: defense
 name: Mossgate Defence
 slug: mossgate-defence
 uniqueMechanic: Hold the mossgate by placing summoned defenders on a shared path and upgrading them between waves
+# Short-form clip brief (#205); not shipped in the game.
+promo:
+  tone: hype
+  hooks:
+    ["Can 6 defenders hold the mossgate?", "Wave 10 was a mistake", "This summon carried the whole team"]
+  moments:
+    - { kind: wave-clear, text: the last wave falls at the gate }
+    - { kind: boss-kill, text: the boss crumbles one tile from the gate }
 saveVersion: 1
 theme: { primary: "#2f9e44", accent: "#fab005" }
 currencies: [Coins, Gems]

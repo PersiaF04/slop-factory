@@ -12,6 +12,8 @@ local Config = require(ReplicatedStorage.Defense.Config)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Economy = require(Framework.Economy)
+local Kit = require(ReplicatedStorage.Defense.Kit)
+local MapKit = require(Framework.MapKit)
 local Meta = require(ReplicatedStorage.Defense.Meta)
 local Monetization = require(Framework.Monetization)
 local Odds = require(Framework.Odds)
@@ -202,6 +204,40 @@ RunService.Heartbeat:Connect(function(dt)
 		match = nil
 	end
 end)
+
+-- The map, built once from the spec by the kit: ground, path and seeded scenery.
+local layout = Kit.layout(Config, MapKit)
+local map = Instance.new("Folder")
+map.Name = "Map"
+local function block(
+	size: Vector3,
+	x: number,
+	y: number,
+	z: number,
+	colour: { number },
+	name: string
+)
+	local part = Instance.new("Part")
+	part.Name, part.Anchored, part.Size = name, true, size
+	part.Position, part.Color =
+		Vector3.new(x, y, z), Color3.fromRGB(colour[1], colour[2], colour[3])
+	part.Parent = map
+end
+block(
+	Vector3.new(layout.ground.size, 1, layout.ground.size),
+	layout.ground.x,
+	-1,
+	layout.ground.z,
+	layout.ground.colour,
+	"Ground"
+)
+for _, tile in layout.path.tiles do
+	block(Vector3.new(4, 0.2, 4), tile[1], -0.4, tile[2], layout.path.colour, "Path")
+end
+for _, prop in layout.props do
+	block(Vector3.new(3, 4, 3) * prop.scale, prop.x, 1.5, prop.z, layout.propColour, prop.prop)
+end
+map.Parent = workspace
 
 Players.PlayerAdded:Connect(function(player)
 	local data = saves.load(player)
