@@ -413,22 +413,17 @@ end)
 local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
 local InsertService = game:GetService("InsertService")
-local markers = ArtWorld.start(
-	Config,
-	{
-		load = function(assetId)
-			return InsertService:LoadAsset(assetId)
-		end,
-		parent = workspace,
-		new = Instance.new,
-		warn = warn,
-	},
-	Players,
-	task.spawn,
-	function()
-		return Markers.anchors(World.anchors(Config, World.build(Config, MapKit, rbx, workspace)))
-	end
-)
+local artDeps = {
+	load = function(assetId)
+		return InsertService:LoadAsset(assetId)
+	end,
+	parent = workspace,
+	new = Instance.new,
+	warn = warn,
+}
+local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
+	return Markers.anchors(World.anchors(Config, World.build(Config, MapKit, rbx, workspace)))
+end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 local function showPets(player: Player, data: any)
 	if player.Character then -- equipped pets fly beside their owner
