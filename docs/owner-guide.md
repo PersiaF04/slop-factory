@@ -122,7 +122,8 @@ lune run tools/trailer/post games/<slug>/spec.yaml <videos>
 ```
 
 Uploads private Shorts once the laugh export's `viewer` is `approved` — a dry
-run otherwise. `lune run tools/trailer/upload games/<slug>/spec.yaml build/thumbs`
+run otherwise. If `<videos>` holds none of the manifest's files it says
+`no rendered videos in <videos>` and exits 1. `lune run tools/trailer/upload games/<slug>/spec.yaml build/thumbs`
 sets the live place's detail-page thumbnails.
 
 ## 8. Measure and decide
