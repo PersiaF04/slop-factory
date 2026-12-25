@@ -4,7 +4,6 @@ local fs = require("@lune/fs")
 local GameFeel = require("./GameFeel")
 
 local PENDING = {
-	grow = true,
 	rng = true,
 }
 
