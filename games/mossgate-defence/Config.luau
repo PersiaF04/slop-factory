@@ -69,6 +69,14 @@ return {
 		},
 	},
 	levels = { bonus = 0.1, cost = 100, currency = "Coins", growth = 1.5, max = 10 },
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Coins",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
+	},
 	loadout = { slots = 3, starter = "pebble_flinger" },
 	map = {
 		path = {

@@ -4,6 +4,14 @@ return {
 	attack = { cooldown = 0.5 },
 	coins = "Coins",
 	currencies = { "Coins" },
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Coins",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
+	},
 	monetization = {
 		passes = {
 			{
