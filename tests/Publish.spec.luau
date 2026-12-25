@@ -64,6 +64,15 @@ return function(t)
 		t.expect(run({}, pending).status == "failed")
 	end)
 
+	t.test("CI installs tools from pinned release assets, never setup-rokit", function()
+		-- setup-rokit asks the GitHub API for the latest rokit release, which rate-limits to 403.
+		local ci = fs.readFile(".github/workflows/ci.yml")
+		t.expect(string.find(ci, "setup-rokit", 1, true) == nil)
+		local _, jobs = string.gsub(ci, "\n    runs%-on:", "")
+		local _, installs = string.gsub(ci, "run: tools/ci%-tools%.sh", "")
+		t.expect(installs == jobs, `{installs} toolchain steps for {jobs} jobs`)
+	end)
+
 	t.test("CI publishes only on pushes to main or release tags, never pull requests", function()
 		local ci = fs.readFile(".github/workflows/ci.yml")
 		t.expect(string.find(ci, "if: github.event_name == 'push' && (", 1, true) ~= nil)

@@ -62,20 +62,20 @@ function Rules.spend(data: any, stat: any, points: any): boolean
 	return true
 end
 
--- Class base stats plus spent points.
-function Rules.stats(config: any, data: any): { [string]: number }
+-- Class base stats plus spent points plus equipped gear (Gear.bonus, same stat order).
+function Rules.stats(config: any, data: any, gear: { number }?): { [string]: number }
 	local base = class(config, data.class)
 	assert(base, "no class picked")
 	local stats = {}
 	for index, name in Rules.STATS do
-		stats[name] = base.stats[index] + data.spent[name]
+		stats[name] = base.stats[index] + data.spent[name] + (if gear then gear[index] else 0)
 	end
 	return stats
 end
 
 -- Derived combat numbers for the character.
-function Rules.derived(config: any, data: any): { [string]: number }
-	local stats, scaling = Rules.stats(config, data), config.scaling
+function Rules.derived(config: any, data: any, gear: { number }?): { [string]: number }
+	local stats, scaling = Rules.stats(config, data, gear), config.scaling
 	local attack = if class(config, data.class).style == "magic" then stats.mana else stats.strength
 	local walk = scaling.walkSpeed
 	return {
@@ -96,6 +96,7 @@ function Rules.defaults(): { [string]: any }
 		xp = 0,
 		points = 0,
 		spent = { strength = 0, defence = 0, speed = 0, mana = 0 },
+		quests = { active = {}, done = {} }, -- active[id] = progress
 	}
 end
 

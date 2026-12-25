@@ -1,0 +1,6 @@
+{
+  "$comment": "Pixels each platform's UI covers on a 1080x1920 frame (captions, buttons, tabs). Text stays inside the union of all three.",
+  "tiktok": { "top": 160, "bottom": 480, "left": 60, "right": 140 },
+  "reels": { "top": 220, "bottom": 420, "left": 60, "right": 120 },
+  "shorts": { "top": 160, "bottom": 380, "left": 60, "right": 140 }
+}

@@ -50,7 +50,7 @@ Every game plays on phones, tablets, desktop and console from the first build; m
 
 ```sh
 rokit install
-tools/vendor.sh   # pinned third-party Luau (ProfileStore) into vendor/
+tools/vendor.sh   # pinned third-party Luau (ProfileStore, Jest Roblox via npm + darklua) into vendor/
 stylua --check . && selene packages templates tests tools
 rojo build -o build/slop-factory.rbxl
 rojo build templates/simulator -o build/simulator.rbxl   # likewise for each template
