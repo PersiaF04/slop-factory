@@ -13,6 +13,8 @@ export type State = {
 	shown: { [string]: number },
 	celebrated: { [string]: boolean },
 	springs: { [string]: Spring.Spring },
+	endowed: number, -- head start shown on the first goal (0 for none)
+	first: string?, -- id of the first goal the rail showed
 }
 
 local GoalRail = {}
@@ -20,6 +22,7 @@ local GoalRail = {}
 GoalRail.MAX_SLOTS = 3
 GoalRail.PULSE_AT = 0.8 -- a bar past this pulses until its goal completes
 GoalRail.SNAP_AT = 0.01 -- closer than this, the bar rests on the real progress
+GoalRail.ENDOWED = { min = 0.1, max = 0.2 } -- endowed-progress head start bounds (#686)
 
 -- Slot badges and the all-done line, translated through the string table.
 GoalRail.TEXT = {
@@ -27,8 +30,14 @@ GoalRail.TEXT = {
 	done = "Goals complete — keep going!",
 }
 
-function GoalRail.new(): State
-	return { shown = {}, celebrated = {}, springs = {} }
+-- `endowed` (optional) pre-fills the first goal the rail shows by that fraction, clamped
+-- to ENDOWED: a new player starts a track already part done (endowed progress), and the
+-- real progress fills the rest of the bar, so it still completes exactly at 100%.
+function GoalRail.new(endowed: number?): State
+	local head = if endowed and endowed > 0
+		then math.clamp(endowed, GoalRail.ENDOWED.min, GoalRail.ENDOWED.max)
+		else 0
+	return { shown = {}, celebrated = {}, springs = {}, endowed = head }
 end
 
 -- The rail for the live goal queue (soonest first), `dt` seconds since the last step.
@@ -40,7 +49,11 @@ function GoalRail.step(state: State, goals: { Goal }, dt: number, reducedMotion:
 			break
 		end
 		seen[goal.id] = true
+		state.first = state.first or goal.id
 		local target = math.clamp(goal.progress, 0, 1)
+		if goal.id == state.first then
+			target = state.endowed + (1 - state.endowed) * target
+		end
 		local previous = state.shown[goal.id]
 		local arrived = previous == nil
 		-- A goal slides in at its real progress; afterwards its bar springs toward it.
