@@ -48,6 +48,14 @@ transformation:
     - { id: simmer, name: Simmer, multiplier: 2, seconds: 25, cooldown: 120, aura: ember, palette: { aura: "#ff8787", hair: "#c92a2a", eyes: "#ffe3e3" }, unlock: { total: 2500 } }
     - { id: rolling_boil, name: Rolling Boil, multiplier: 2.5, seconds: 25, cooldown: 150, aura: storm, palette: { aura: "#74c0fc", hair: "#1864ab", eyes: "#e7f5ff" }, unlock: { total: 2500, milestone: rust_golem } }
     - { id: full_boil, name: Full Boil, multiplier: 3.5, seconds: 20, cooldown: 180, aura: halo, palette: { aura: "#f783ac", hair: "#a61e4d", eyes: "#fff0f6" }, unlock: { total: 9000, milestone: frost_toaster } }
+# Academy gear, bought in order with raid coins; each adds `gain` to the training multiplier.
+gear:
+  - { id: copper_ladle, name: Copper Ladle, cost: 60, gain: 0.5 }
+  - { id: steam_goggles, name: Steam Goggles, cost: 180, gain: 0.5 }
+  - { id: whistle_charm, name: Whistle Charm, cost: 450, gain: 1 }
+  - { id: cast_iron_lid, name: Cast-Iron Lid, cost: 1100, gain: 1 }
+  - { id: boiler_gauntlets, name: Boiler Gauntlets, cost: 2800, gain: 2 }
+  - { id: zenith_kettle, name: Zenith Kettle, cost: 7000, gain: 3 }
 attack: { cooldown: 0.5 }
 # Shared raid bosses; everyone who hit one is paid once when it falls.
 raids:

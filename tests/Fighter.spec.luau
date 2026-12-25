@@ -1,4 +1,5 @@
 local Config = require("../templates/fighter/src/shared/Config")
+local Economy = require("../packages/framework/src/Economy")
 local Rules = require("../templates/fighter/src/shared/Rules")
 
 return function(t)
@@ -58,6 +59,74 @@ return function(t)
 		t.expect(
 			table.concat(view.techniques, ",") == "crash_spoon,lantern_heart"
 				and view.transformedAt == 0
+		)
+	end)
+	t.test("the HUD's next goal is the nearest milestone and the long goal is further", function()
+		local fresh = Rules.goals(Config, Rules.defaults(Config))
+		t.expect(fresh.next.name == "Crash Spoon" and fresh.next.need == 25, fresh.next.name)
+		t.expect(fresh.long.name == "Toast Glow" and fresh.long.need == 2000, fresh.long.name)
+		local glowing =
+			{ stats = { power = 2000 }, transform = { unlocked = { toast_glow = true } } }
+		t.expect(Rules.goals(Config, glowing).long.name == "Comet", "next tier waits on a raid")
+		local mid = Rules.goals(Config, { stats = { power = 30, speed = 30, spirit = 50 } })
+		t.expect(
+			mid.next.name == "Lantern Heart" and mid.next.have == 50 and mid.next.stat == "spirit"
+		)
+		local late =
+			Rules.goals(Config, { gear = 6, stats = { power = 2500, speed = 100, spirit = 100 } })
+		t.expect(
+			late.next.name == "Comet" and late.next.need == 8000 and late.long.name == "Sunburst"
+		)
+		local done =
+			Rules.goals(Config, { gear = 6, stats = { power = 30000, speed = 30, spirit = 60 } })
+		t.expect(done.next == nil and done.long == nil)
+		local single = table.clone(Config)
+		single.transformation = { name = "One Form", total = 3000 }
+		t.expect(Rules.goals(single, Rules.defaults(Config)).long.name == "One Form")
+	end)
+
+	t.test("property: a goal is always ahead until the top rank and every technique", function()
+		local data = Rules.defaults(Config)
+		data.gear = #Config.gear
+		for step = 1, 12000 do
+			local stat = Config.stats[step % #Config.stats + 1]
+			data.stats[stat] += 3
+			local goals = Rules.goals(Config, data)
+			if goals.next then
+				t.expect(goals.next.need > goals.next.have, goals.next.name)
+				t.expect(goals.long ~= goals.next, goals.next.name)
+			else
+				t.expect(Rules.total(Config, data) >= Config.ranks[#Config.ranks].total)
+			end
+		end
+		t.expect(Rules.view(Config, data).goals.next == nil)
+	end)
+	t.test("gear is bought in order with coins, once each, and multiplies training", function()
+		local economy = Economy.new(Config.currencies)
+		local data = Rules.defaults(Config)
+		t.expect(Rules.gearMultiplier(Config, data) == 1)
+		local ok, reason = Rules.buyGear(Config, economy, nil, data, "wooden_spatula")
+		t.expect(not ok and reason == "not enough Coins" and not data.gear, reason)
+		data.currencies.Coins = 120
+		t.expect(Rules.goals(Config, data).next.name == "Wooden Spatula")
+		t.expect(not Rules.buyGear(Config, economy, nil, data, "oven_mitts"), "skips the ladder")
+		t.expect(Rules.buyGear(Config, economy, nil, data, "wooden_spatula"))
+		t.expect(not Rules.buyGear(Config, economy, nil, data, "wooden_spatula"), "only once")
+		t.expect(data.gear == 1 and data.currencies.Coins == 70)
+		t.expect(Rules.gearMultiplier(Config, data) == 1.5 and Rules.view(Config, data).gear == 1)
+		data.gear = 99 -- a save from a spec with more gear never over-counts
+		t.expect(Rules.gearMultiplier(Config, data) == 9)
+		t.expect(not Rules.buyGear(Config, economy, nil, data, "sunrise_griddle"))
+	end)
+
+	t.test("property: gear costs climb by at most x3 and the first raid buys the first", function()
+		for i = 2, #Config.gear do
+			local step = Config.gear[i].cost / Config.gear[i - 1].cost
+			t.expect(step > 1 and step <= 3, Config.gear[i].id)
+		end
+		t.expect(
+			Config.gear[1].cost <= Config.raids[1].reward,
+			"the first raid buys the first gear"
 		)
 	end)
 end
