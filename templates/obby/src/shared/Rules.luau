@@ -17,6 +17,9 @@ function Rules.defaults(): { [string]: any }
 		trail = "",
 		currencies = { skips = 0 }, -- free skip tokens from the daily streak
 		daily = { day = -2, streak = 0 }, -- never claimed: the first claim is day 1
+		bestTime = 0, -- fastest clean lap in seconds (0: none yet)
+		weekend = false, -- earned the weekend event trail
+		lastSeen = 0, -- unix seconds at the last leave, for the overnight skip
 	}
 end
 
@@ -30,6 +33,16 @@ Rules.migrations = {
 	[2] = function(data: any): any
 		data.currencies = data.currencies or { skips = 0 }
 		data.daily = data.daily or { day = -2, streak = 0 }
+		return data
+	end,
+	-- v4 the fastest clean lap.
+	[3] = function(data: any): any
+		data.bestTime = data.bestTime or 0
+		return data
+	end,
+	-- v5 the weekend trail and the overnight skip.
+	[4] = function(data: any): any
+		data.weekend, data.lastSeen = data.weekend or false, data.lastSeen or 0
 		return data
 	end,
 }
@@ -135,25 +148,92 @@ function Rules.equip(config: any, data: any, id: string): boolean
 			return true
 		end
 	end
+	if id == config.returns.weekend.id and data.weekend then
+		data.trail = id
+		return true
+	end
 	return false
 end
 
+-- The spec of trail `id`: a climb trail or the weekend one.
+function Rules.trail(config: any, id: string): any?
+	for _, trail in config.trails do
+		if trail.id == id then
+			return trail
+		end
+	end
+	return if id == config.returns.weekend.id then config.returns.weekend else nil
+end
+
+-- Whether the weekend event runs at `now` (framework LiveEvents' weekend preset, passed in).
+function Rules.weekend(liveEvents: any, now: number): boolean
+	return #liveEvents.active(liveEvents.weekends(now - 2 * 86400, 1, 0), now) > 0
+end
+
+-- A lap finished during the weekend event earns its trail once (any lap, skips included:
+-- the event rewards showing up, not speed). Returns true the first time.
+function Rules.earnWeekend(data: any, eventOn: boolean): boolean
+	if not eventOn or data.weekend then
+		return false
+	end
+	data.weekend = true
+	return true
+end
+
+-- The offline reward on join: away at least returns.overnightHours pays one free skip.
+-- data.lastSeen 0 is a first visit, which pays nothing.
+function Rules.offline(config: any, data: any, now: number): number
+	local away = now - (data.lastSeen or 0)
+	return if (data.lastSeen or 0) > 0 and away >= config.returns.overnightHours * 3600
+		then 1
+		else 0
+end
+
 -- HUD goals: the next checkpoint (minutes away) and the longer climb (next trail, then the finish).
-function Rules.goals(config: any, data: any): { next: string, long: string? }
+function Rules.goals(config: any, data: any, eventOn: boolean?): { next: string, long: string? }
 	local total, stage = #config.stages, data.stage or 1
 	local nextGoal = if stage > total
 		then "Finished! Show off a trail"
 		elseif stage == total then "Reach the finish"
 		else `Reach checkpoint {stage + 1}`
+	if eventOn and not data.weekend then -- a limited-time event outranks the climb's goals
+		return { next = nextGoal, long = `Weekend: finish a lap for {config.returns.weekend.name}` }
+	end
 	for _, trail in config.trails do
 		if trail.stage > (data.best or 1) then
 			return { next = nextGoal, long = `Unlock {trail.name} at checkpoint {trail.stage}` }
 		end
 	end
+	local best = data.bestTime or 0
 	return {
 		next = nextGoal,
-		long = if stage > total then nil else `Reach the finish: {total} stages`,
+		long = if best > 0
+			then `Beat your best lap: {Rules.clock(best)}`
+			elseif stage > total then nil
+			else `Reach the finish: {total} stages`,
 	}
+end
+
+-- Speedrun laps: "1:05.3" for 65.3 seconds.
+function Rules.clock(seconds: number): string
+	local tenths = math.floor(seconds * 10 + 0.5)
+	return string.format("%d:%04.1f", tenths // 600, (tenths % 600) / 10)
+end
+
+-- A lap reached the finish after `seconds`. Only a clean lap (from checkpoint 1, no skips,
+-- no lift) can set a record, so paid skips never buy a place on the fastest board.
+function Rules.finish(data: any, seconds: number, clean: boolean): boolean
+	local best = data.bestTime or 0
+	if not clean or (best > 0 and seconds >= best) then
+		return false
+	end
+	data.bestTime = math.floor(seconds * 10 + 0.5) / 10
+	return true
+end
+
+-- Start the next lap from the bottom; best, trails and tokens stay.
+function Rules.lap(data: any)
+	data.stage = 1
 end
 
 -- The daily login streak (framework DailyStreak), paid in free skip tokens.
@@ -171,6 +251,30 @@ function Rules.useToken(economy: any, owner: any, data: any, total: number): boo
 	return Rules.skip(data, total)
 end
 
+-- The social goal: the friend just ahead of you on best stage ("Pass Name: stage 9"), "Top
+-- of your friends" when none is, "" with no friends playing. `entries` are Leaderboards
+-- entries for you and your friends; your own score is taken live from `best`.
+function Rules.friendGoal(
+	entries: { any },
+	me: number,
+	best: number,
+	names: { [number]: string }
+): string
+	local ahead, friends = nil, 0
+	for _, entry in entries do
+		if entry.userId ~= me then
+			friends += 1
+			if entry.score > best and (ahead == nil or entry.score < ahead.score) then
+				ahead = entry
+			end
+		end
+	end
+	if ahead then
+		return `Pass {names[ahead.userId] or ahead.userId}: stage {ahead.score}`
+	end
+	return if friends > 0 then "Top of your friends" else ""
+end
+
 -- Label for the stage counter, e.g. "Stage 3 / 8" or "Finished!".
 function Rules.stageLabel(stage: number, total: number): string
 	return if stage > total then "Finished!" else `Stage {stage} / {total}`
@@ -179,6 +283,16 @@ end
 -- The skip-stage product's action. Refuses at the finish so a purchase never does nothing.
 function Rules.skip(data: any, total: number): boolean
 	return Rules.reach(data, (data.stage or 1) + 1, total)
+end
+
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield.
+function Rules.actions(config: any): { [string]: (any, any, any) -> boolean }
+	return {
+		skipStage = function(_, data)
+			return Rules.skip(data, #config.stages)
+		end,
+	}
 end
 
 return Rules

@@ -16,14 +16,17 @@ local Kit = require(ReplicatedStorage.Collector.Kit)
 local MapKit = require(Framework.MapKit)
 local Inventory = require(Framework.Inventory)
 local Monetization = require(Framework.Monetization)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Rebirth = require(Framework.Rebirth)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Collector.Rules)
 local SaveSchema = require(Framework.SaveSchema)
+local StealShield = require(Framework.StealShield)
 local Trades = require(Framework.Trades)
 local Saves = require(Framework.Saves)
+local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
 
 local saves = Saves.new({
@@ -61,11 +64,16 @@ local passes = Monetization.start({
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
 })
 local collection = Collectibles.new(Config.collection)
-local heist = Heist.new()
+-- social.stealShield: seconds a robbed base can't be robbed again, so no one is farmed.
+local shieldSeconds = Config.social and Config.social.stealShield
+local heist = Heist.new(if shieldSeconds then StealShield.new({ seconds = shieldSeconds }) else nil)
 local belt = { offers = {}, next = 0 }
 local plotOf: { [Player]: number } = {}
 local rng = Random.new()
 local analytics = Analytics.new()
+-- The spec's social block: friends in the server add income, invites pay once per save.
+local social =
+	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 -- First minute: buy off the belt, place it, then hunt a rarer one. The guarantee pays for
 -- the cheapest priced character.
 local cheapest = math.huge
@@ -118,6 +126,8 @@ end
 local inventorySync, worldSync = event("InventorySync"), event("WorldSync")
 local goalSync = event("GoalSync")
 local awaySync = event("AwaySync") -- offline earnings paid on join
+-- Fx: (action, character id?) for a confirmed moment, so the client can play its feedback.
+local fx = event("Fx")
 
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
@@ -140,10 +150,12 @@ local function basePosition(plot: number): Vector3
 end
 
 remote("Buy", { Validate.string(16) }, function(player, data, offerUid)
+	local offer = belt.offers[offerUid]
 	if
 		Rules.buy(Config, economy, inventoryFor(player), player, data, belt, offerUid, os.clock())
 	then
 		onboarding.did(player, "Buy")
+		fx:FireClient(player, "Buy", offer.id)
 	end
 end)
 
@@ -173,7 +185,9 @@ remote(
 		local victimData = victim and plotOf[victim] and saves.get(victim)
 		if victimData then
 			local reach = distance(player, basePosition(plotOf[victim]))
-			Heist.grab(Config, heist, player, victim, victimData, uid, reach, os.clock())
+			if Heist.grab(Config, heist, player, victim, victimData, uid, reach, os.clock()) then
+				fx:FireClient(player, "Grab", victimData.inventory[uid].id)
+			end
 		end
 	end
 )
@@ -184,7 +198,14 @@ remote("Deliver", {}, function(player, data)
 	local victimData = steal and saves.get(steal.victim)
 	if victimData and plotOf[player] then
 		local home = distance(player, basePosition(plotOf[player]))
-		Heist.deliver(Config, heist, inventory, player, data, victimData, home, os.clock())
+		if Heist.deliver(Config, heist, inventory, player, data, victimData, home, os.clock()) then
+			fx:FireClient(player, "Deliver", steal.id)
+			fx:FireClient(steal.victim, "Steal", steal.id)
+			moments.mark("steal", steal.id)
+			if collection.byId[steal.id].rarity ~= Config.collection.rarities[1].name then
+				moments.mark("rare-pull", steal.id) -- a Rare or rarer goofball made it home
+			end
+		end
 		inventorySync:FireClient(steal.victim, victimData.inventory)
 	end
 end)
@@ -195,7 +216,10 @@ remote("Tag", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if thief and root then
 		local reach = distance(thief, (root :: BasePart).Position)
-		Heist.defend(Config, heist, player, thief, reach)
+		if Heist.defend(Config, heist, player, thief, reach) then
+			fx:FireClient(player, "Tag")
+			fx:FireClient(thief, "Tagged")
+		end
 	end
 end)
 
@@ -287,6 +311,7 @@ remote("Rebirth", {}, function(player, data)
 	then
 		player:SetAttribute("Rebirths", data.rebirths)
 		analytics.custom(player, "Rebirth", data.rebirths)
+		fx:FireClient(player, "Rebirth")
 	end
 end)
 
@@ -323,8 +348,8 @@ task.spawn(function()
 					return passes.owns(player, passId)
 				end
 				local carried = Heist.carried(heist, player)
-				local amount =
-					Rules.income(collection, data, carried, Rules.bonus(Config, data, owns))
+				local bonus = Rules.bonus(Config, data, owns) + social.bonus(player)
+				local amount = Rules.income(collection, data, carried, bonus)
 				local slots = Rules.slots(Config, owns)
 				goalSync:FireClient(player, Rules.goals(Config, collection, data, amount, slots))
 				showStats(player, data)
@@ -340,7 +365,9 @@ task.spawn(function()
 					data,
 					{ currency = Config.cash, amount = amount, reason = "Gameplay" }
 				)
-				local locked = Heist.isLocked(heist, player, os.clock())
+				local now = os.clock()
+				local locked = Heist.isLocked(heist, player, now)
+					or Heist.shielded(heist, player, now)
 				bases[tostring(player.UserId)] = Rules.baseView(data, plot, carried, locked)
 			end
 		end
@@ -393,7 +420,9 @@ Players.PlayerAdded:Connect(function(player)
 	end
 	player:SetAttribute("Rebirths", data.rebirths or 0)
 	analytics.joined(player)
-	onboarding.start(player, next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0)
+	local returning = next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0
+	onboarding.start(player, returning)
+	social.join(player, data, returning)
 	local plot = Rules.freePlot(plotOf)
 	plotOf[player] = plot
 	local pad = Instance.new("Part")
@@ -425,5 +454,6 @@ Players.PlayerRemoving:Connect(function(player)
 		pad:Destroy()
 	end
 	plotOf[player] = nil
+	social.leave(player)
 	saves.release(player)
 end)

@@ -2,6 +2,7 @@
 -- Server authority: clients only name a stat to train or a technique to use (checked by
 -- Validate); the server owns stats, timers, boss health and coins, and pays each fighter who
 -- damaged a boss once when it falls (Raid.rewards).
+local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -11,7 +12,10 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Fighter.Config)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
+local DailyStreak = require(Framework.DailyStreak)
+local Duel = require(ReplicatedStorage.Fighter.Duel)
 local Economy = require(Framework.Economy)
+local Leaderboards = require(Framework.Leaderboards)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
@@ -59,17 +63,23 @@ local onboarding = Onboarding.new({
 		end
 	end,
 })
+-- Pure handlers from Raid; the server only adds the promo moment once a transform applies.
+local actions = Raid.actions(Config, function()
+	return workspace:GetServerTimeNow()
+end)
+local transform = actions.transform
+actions.transform = function(player, data, product)
+	local ok = transform(player, data, product)
+	if ok then
+		moments.mark("transform", data.transform.tier)
+	end
+	return ok
+end
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
-	actions = {
-		transform = function(_, data)
-			Raid.force(Config, data, workspace:GetServerTimeNow())
-			moments.mark("transform", data.transform.tier)
-			return true
-		end,
-	},
+	actions = actions,
 })
 
 local remotes = Instance.new("Folder")
@@ -81,6 +91,7 @@ local function remote(name: string): RemoteEvent
 end
 local sync, raidSync = remote("FighterSync"), remote("RaidSync") -- server -> client views
 
+local daily = Rules.daily(Config)
 local raidIndex = 1
 local raid = Raid.start(Config.raids[raidIndex])
 local function syncRaid()
@@ -108,8 +119,13 @@ end
 
 -- Transformation tiers earned by a rank or raid boss milestone (or the total) are saved once.
 local function earned(player: Player, data: any, milestone: string)
+	local tiers = Raid.forms(Config).tiers
 	for _, id in Raid.earn(Config, data, milestone) do
-		analytics.custom(player, `TierUnlocked_{id}`)
+		for index, tier in tiers do
+			if tier.id == id then
+				analytics.custom(player, "TierUnlocked", index)
+			end
+		end
 	end
 end
 
@@ -118,16 +134,50 @@ guarded("Train", { Validate.oneOf(Config.stats) }, 4, function(player, data, sta
 	local boost = Rules.perks(Config, function(passId)
 		return passes.owns(player, passId)
 	end)
-	if Rules.train(Config, data, stat, now, boost * Raid.multiplier(Config, data, now)) then
+	local multiplier = boost
+		* Raid.multiplier(Config, data, now)
+		* Rules.gearMultiplier(Config, data)
+		* (1 + Rules.event(Config, os.time()))
+		* Rules.ascendMultiplier(Config, data)
+	if Rules.train(Config, data, stat, now, multiplier) then
 		onboarding.did(player, "Train")
 		earned(player, data, Rules.rank(Config, Rules.total(Config, data)).id)
+	end
+end)
+
+local gearIds = {}
+for _, piece in Config.gear do
+	table.insert(gearIds, piece.id)
+end
+-- The intent names the piece it means, so a repeated tap cannot buy the one after.
+guarded("BuyGear", { Validate.oneOf(gearIds) }, 2, function(player, data, id)
+	if Rules.buyGear(Config, economy, player, data, id) then
+		analytics.onboarding(player, "FirstUpgrade")
+		local cost = Config.gear[data.gear].cost
+		analytics.economy(
+			player,
+			"Sink",
+			Config.coins,
+			cost,
+			economy:balance(data, Config.coins),
+			"Shop",
+			id
+		)
+	end
+end)
+
+-- Ascension: the intent takes no arguments; Rules.ascend checks the stats on the server.
+guarded("Ascend", {}, 1, function(player, data)
+	if Rules.ascend(Config, data) then
+		analytics.custom(player, "Rebirth", data.ascensions)
+		analytics.onboarding(player, "FirstRebirth")
 	end
 end)
 
 guarded("Transform", {}, 1, function(player, data)
 	if Raid.transform(Config, data, workspace:GetServerTimeNow()) then
 		moments.mark("transform", data.transform.tier)
-		analytics.custom(player, "Transformed")
+		analytics.custom(player, "Transformed", 1)
 	end
 end)
 
@@ -135,7 +185,67 @@ local techniqueIds = {}
 for _, technique in Config.techniques do
 	table.insert(techniqueIds, technique.id)
 end
+-- PvP duels: one intent accepts a pending invite, or else challenges the nearest free player
+-- (the server picks; the client names no target). While dueling, hits go to the duel.
+local duels, duelSync = Duel.new(), remote("DuelSync")
+local function showFight(fight: any)
+	for _, each in fight.players do
+		local other = if fight.players[1] == each then fight.players[2] else fight.players[1]
+		duelSync:FireClient(each, {
+			opponent = other.DisplayName,
+			health = fight.health[each],
+			theirs = fight.health[other],
+		})
+	end
+end
+guarded("Duel", {}, 2, function(player)
+	local now = workspace:GetServerTimeNow()
+	if duels.invites[player] then
+		local fight = Duel.accept(Config, duels, player, now)
+		if fight then
+			showFight(fight)
+		end
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local nearest, best = nil, 30 -- studs
+	for _, other in Players:GetPlayers() do
+		local theirs = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		if other ~= player and root and theirs and not duels.fights[other] then
+			local distance = ((theirs :: BasePart).Position - (root :: BasePart).Position).Magnitude
+			nearest, best = if distance < best then other else nearest, math.min(best, distance)
+		end
+	end
+	if nearest and Duel.challenge(duels, player, nearest, now) then
+		duelSync:FireClient(nearest, { invite = player.DisplayName })
+	end
+end)
+
+local function duelHit(player: Player, data: any, id: string)
+	local fight = duels.fights[player]
+	local damage, winner, loser =
+		Duel.hit(Config, duels, player, data, id, workspace:GetServerTimeNow())
+	if damage > 0 and not winner then
+		showFight(fight)
+	end
+	if not winner then
+		return
+	end
+	local owner = saves.get(winner)
+	local coins = if owner then Duel.reward(Config, owner, os.time() // 86400) else 0
+	if owner and coins > 0 then
+		economy:apply(winner, owner, { currency = Config.coins, amount = coins, reason = "Duel" })
+	end
+	analytics.custom(winner, "DuelWon", coins)
+	duelSync:FireClient(winner, { won = coins })
+	duelSync:FireClient(loser, { lost = true })
+end
+
 guarded("Hit", { Validate.oneOf(techniqueIds) }, 4, function(player, data, id)
+	if duels.fights[player] then
+		duelHit(player, data, id)
+		return
+	end
 	if Raid.hit(Config, raid, data, player, id, workspace:GetServerTimeNow()) == 0 then
 		return
 	end
@@ -159,7 +269,7 @@ guarded("Hit", { Validate.oneOf(techniqueIds) }, 4, function(player, data, id)
 		end
 	end
 	moments.mark("boss-kill", raid.boss.id)
-	analytics.custom(player, `RaidCleared_{raid.boss.id}`)
+	analytics.custom(player, "RaidCleared", raidIndex)
 	task.delay(10, function()
 		raidIndex = raidIndex % #Config.raids + 1
 		raid = Raid.start(Config.raids[raidIndex])
@@ -178,6 +288,15 @@ local function onPlayerAdded(player: Player)
 		trained = trained or value > 0
 	end
 	onboarding.start(player, trained or economy:balance(data, Config.coins) > 0)
+	-- Return hooks: coins for the time away, then today's streak (DailyStreak pays it once).
+	local now = os.time()
+	local away = Rules.offline(Config, data, now)
+	if away > 0 then
+		economy:apply(player, data, { currency = Config.coins, amount = away, reason = "Offline" })
+	end
+	if DailyStreak.claim(daily, economy, player, data, now) then
+		analytics.custom(player, "DailyStreak", data.daily.streak)
+	end
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -193,18 +312,69 @@ Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
--- Once a second: the onboarding guarantee and hints.
+-- Once a second: the offline clock, the onboarding guarantee and hints.
 task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				data.seenAt = os.time() -- the offline clock, kept fresh in case the server stops
+			end
 			onboarding.tick(player)
 			onboarding.publish(player)
 		end
 	end
 end)
 
+-- Global power board (show-off goal): total stats, written by the server every minute and on
+-- leave; every minute each player gets the top three plus their own row and gap.
+local board = Leaderboards.new(
+	DataStoreService:GetOrderedDataStore(`{Config.name}_Power`),
+	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
+)
+local boardSync = remote("BoardSync")
+local names: { [number]: string } = {}
+task.spawn(function()
+	while true do
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				board.submit(player.UserId, Rules.total(Config, data))
+			end
+		end
+		local entries = board.top(1)
+		for _, entry in entries do
+			if not names[entry.userId] then
+				local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, entry.userId)
+				names[entry.userId] = if ok then name else tostring(entry.userId)
+			end
+			entry.name = names[entry.userId]
+		end
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				local viewer = {
+					userId = player.UserId,
+					name = player.DisplayName,
+					score = Rules.total(Config, data),
+				}
+				boardSync:FireClient(player, Rules.boardRows(entries, viewer, 3))
+			end
+		end
+		task.wait(60)
+	end
+end)
+
 Players.PlayerRemoving:Connect(function(player)
+	local opponent = Duel.leave(duels, player) -- a forfeit pays nothing
+	if opponent then
+		duelSync:FireClient(opponent, { forfeit = true })
+	end
+	local data = saves.get(player)
+	if data then
+		task.spawn(board.submit, player.UserId, Rules.total(Config, data))
+	end
 	analytics.left(player)
 	onboarding.left(player)
 	saves.release(player)

@@ -9,7 +9,7 @@ return {
 	name = "Lantern Climb",
 	uniqueMechanic = "Climb a tower of lantern stages where every checkpoint relights the path below",
 	slug = "lantern-climb",
-	saveVersion = 3,
+	saveVersion = 5,
 	theme = { primary = "#845ef7", accent = "#ffa94d" },
 	-- One module per stage, in order; see Rules.MODULES.
 	stages = {
@@ -33,8 +33,13 @@ return {
 		{ id = "aurora", name = "Aurora Trail", stage = 9, color = "#63e6be" },
 		{ id = "lantern", name = "Top Lantern Trail", stage = 13, color = "#ffd43b" },
 	},
-	-- Reasons to come back: free skip tokens for each login streak day (day 7 pays double).
-	returns = { daily = { 1, 1, 1, 1, 1, 1, 2 } },
+	-- Reasons to come back: free skip tokens for each login streak day (day 7 pays double), a
+	-- trail only weekend laps earn, and a free skip after a night away.
+	returns = {
+		daily = { 1, 1, 1, 1, 1, 1, 2 },
+		weekend = { id = "moonlit", name = "Moonlit Weekend Trail", color = "#9775fa" },
+		overnightHours = 8,
+	},
 	monetization = {
 		products = { { id = 11, name = "Skip Stage", grant = { action = "skipStage" } } },
 		passes = {

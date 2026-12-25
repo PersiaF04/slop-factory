@@ -1,4 +1,7 @@
+local fs = require("@lune/fs")
 local Config = require("../templates/fighter/src/shared/Config")
+local Analytics = require("../packages/framework/src/Analytics")
+local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
 local Rules = require("../templates/fighter/src/shared/Rules")
 
@@ -73,33 +76,32 @@ return function(t)
 			mid.next.name == "Lantern Heart" and mid.next.have == 50 and mid.next.stat == "spirit"
 		)
 		local late =
-			Rules.goals(Config, { gear = 6, stats = { power = 2500, speed = 100, spirit = 100 } })
-		t.expect(
-			late.next.name == "Comet" and late.next.need == 8000 and late.long.name == "Sunburst"
-		)
-		local done =
-			Rules.goals(Config, { gear = 6, stats = { power = 30000, speed = 30, spirit = 60 } })
-		t.expect(done.next == nil and done.long == nil)
+			{ gear = 6, ascensions = 1, stats = { power = 2500, speed = 100, spirit = 100 } }
+		local goals = Rules.goals(Config, late)
+		t.expect(goals.next.name == "Comet" and goals.next.need == 8000)
+		t.expect(goals.long.name == "Fresh Batch" and goals.long.need == 3200, goals.long.name)
+		late.ascensions = 0 -- 2700 stats: the ascension is in reach, so it is the next goal
+		t.expect(Rules.goals(Config, late).next.name == "Fresh Batch")
 		local single = table.clone(Config)
-		single.transformation = { name = "One Form", total = 3000 }
+		single.transformation = { name = "One Form", total = 1500 }
 		t.expect(Rules.goals(single, Rules.defaults(Config)).long.name == "One Form")
 	end)
 
-	t.test("property: a goal is always ahead until the top rank and every technique", function()
+	t.test("property: a next goal is always on screen, ascending whenever it is ready", function()
 		local data = Rules.defaults(Config)
 		data.gear = #Config.gear
 		for step = 1, 12000 do
 			local stat = Config.stats[step % #Config.stats + 1]
 			data.stats[stat] += 3
 			local goals = Rules.goals(Config, data)
-			if goals.next then
-				t.expect(goals.next.need > goals.next.have, goals.next.name)
-				t.expect(goals.long ~= goals.next, goals.next.name)
+			t.expect(goals.next and goals.long ~= goals.next, tostring(step))
+			if goals.next.name == Config.ascension.name then
+				t.expect(Rules.ascend(Config, data), "ready means it works")
 			else
-				t.expect(Rules.total(Config, data) >= Config.ranks[#Config.ranks].total)
+				t.expect(goals.next.need > goals.next.have, goals.next.name)
 			end
 		end
-		t.expect(Rules.view(Config, data).goals.next == nil)
+		t.expect(Rules.view(Config, data).ascensions >= 3, "several ascensions on the way")
 	end)
 	t.test("gear is bought in order with coins, once each, and multiplies training", function()
 		local economy = Economy.new(Config.currencies)
@@ -129,4 +131,117 @@ return function(t)
 			"the first raid buys the first gear"
 		)
 	end)
+	t.test("the server logs only documented events and trains with the gear multiplier", function()
+		local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+		for name in string.gmatch(server, "analytics%.custom%(%w+, ([^,%)]+)") do
+			local quoted = string.match(name, '^"(%w+)"$')
+			t.expect(quoted and table.find(Analytics.CUSTOM, quoted), `undocumented event {name}`)
+		end
+		t.expect(string.find(server, 'guarded("BuyGear", { Validate.oneOf(gearIds) }', 1, true))
+		t.expect(string.find(server, "* Rules.gearMultiplier(Config, data)", 1, true))
+	end)
+	t.test("time away pays coins per hour up to the cap, once, and never backwards", function()
+		local data, offline = Rules.defaults(Config), Config.returns.offline
+		t.expect(Rules.offline(Config, data, 1000) == 0 and data.seenAt == 1000, "first visit")
+		t.expect(Rules.offline(Config, data, 1000 + 2 * 3600) == 2 * offline.perHour)
+		t.expect(Rules.offline(Config, data, 1000 + 2 * 3600) == 0, "paid once")
+		local week = 1000 + 2 * 3600 + 7 * 86400
+		t.expect(Rules.offline(Config, data, week) == offline.maxHours * offline.perHour, "capped")
+		t.expect(Rules.offline(Config, data, 0) == 0 and data.seenAt == 0, "clock went back")
+	end)
+
+	t.test("the daily streak pays its coins once a day and day 7 pays the most", function()
+		local economy, data = Economy.new(Config.currencies), Rules.defaults(Config)
+		local daily, day = Rules.daily(Config), 1766620800
+		t.expect(DailyStreak.claim(daily, economy, nil, data, day))
+		t.expect(not DailyStreak.claim(daily, economy, nil, data, day + 3600), "once a day")
+		t.expect(data.currencies.Coins == Config.returns.daily[1])
+		t.expect(Rules.view(Config, data).streak == 1)
+		local best = 0
+		for _, coins in Config.returns.daily do
+			best = math.max(best, coins)
+		end
+		t.expect(Config.returns.daily[7] == best, "a D7 reason to return")
+	end)
+
+	t.test("the server pays both return hooks on join and keeps the offline clock fresh", function()
+		local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+		t.expect(string.find(server, "Rules.offline(Config, data, now)", 1, true))
+		t.expect(
+			string.find(server, "DailyStreak.claim(daily, economy, player, data, now)", 1, true)
+		)
+		t.expect(string.find(server, "data.seenAt = os.time()", 1, true))
+	end)
+	t.test("game-feel moments: training pops its gain, rank ups and unlocks are a wow", function()
+		local before = Rules.view(Config, { stats = { power = 24, speed = 0, spirit = 0 } })
+		t.expect(next(Rules.moments(nil, before)) == nil, "the first sync plays nothing")
+		local after =
+			Rules.view(Config, { gear = 1, stats = { power = 26, speed = 0, spirit = 0 } })
+		local moments = Rules.moments(before, after)
+		t.expect(moments.trained == 2 and moments.gear and moments.unlocked, "Crash Spoon at 25")
+		t.expect(not moments.rankUp and not Rules.moments(after, after).trained)
+		local ranked =
+			Rules.view(Config, { gear = 1, stats = { power = 100, speed = 0, spirit = 0 } })
+		t.expect(Rules.moments(after, ranked).rankUp)
+	end)
+	t.test("the power board shows the top three and the viewer's gap to the next above", function()
+		local entries = {
+			{ userId = 1, name = "Ada", score = 900, rank = 1 },
+			{ userId = 2, name = "Bo", score = 500, rank = 2 },
+			{ userId = 3, name = "Cy", score = 300, rank = 3 },
+			{ userId = 4, name = "Di", score = 120, rank = 4 },
+		}
+		local rows = Rules.boardRows(entries, { userId = 9, name = "Me", score = 100 }, 3)
+		t.expect(#rows == 4 and rows[1] == "#1 Ada 900" and rows[3] == "#3 Cy 300", rows[3])
+		t.expect(rows[4] == "▶ Me 100  +21 → #4", rows[4])
+		local top = Rules.boardRows(entries, { userId = 1, name = "Ada", score = 950 }, 3)
+		t.expect(top[4] == "▶ Ada 950", "the leader has no one to pass")
+		local few = Rules.boardRows({ entries[1] }, { userId = 1, name = "Ada", score = 900 }, 3)
+		t.expect(#few == 1, "listed on a short board: no extra row")
+		t.expect(#Rules.boardRows({}, { userId = 5, name = "New", score = 0 }, 3) == 1)
+	end)
+
+	t.test("the server writes power scores and sends every player the board", function()
+		local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+		t.expect(
+			string.find(server, "board.submit(player.UserId, Rules.total(Config, data))", 1, true)
+		)
+		t.expect(string.find(server, "boardSync:FireClient(player, Rules.boardRows(", 1, true))
+	end)
+	t.test(
+		"the timed event runs `lasts` minutes every `every` hours and boosts training",
+		function()
+			local event, day = Config.returns.event, 1766620800 -- a UTC midnight
+			local boost, left = Rules.event(Config, day + 60)
+			t.expect(boost == event.boost and left == event.lasts * 60 - 60, tostring(left))
+			boost, left = Rules.event(Config, day + event.lasts * 60)
+			t.expect(
+				boost == 0 and left == (event.every * 60 - event.lasts) * 60,
+				"off until the next"
+			)
+			t.expect(Rules.event(Config, day + event.every * 3600) == event.boost, "and on again")
+			local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+			t.expect(string.find(server, "* (1 + Rules.event(Config, os.time()))", 1, true))
+		end
+	)
+	t.test(
+		"ascending resets stats only, for a lasting training bonus, at a growing need",
+		function()
+			local data = Rules.defaults(Config)
+			data.gear, data.currencies.Coins, data.stats.power = 2, 99, 1999
+			t.expect(not Rules.ascend(Config, data) and Rules.ascendMultiplier(Config, data) == 1)
+			data.stats.power = 2000
+			t.expect(Rules.ascend(Config, data) and data.stats.power == 0 and data.ascensions == 1)
+			t.expect(data.gear == 2 and data.currencies.Coins == 99, "coins and gear stay")
+			t.expect(
+				Rules.ascendMultiplier(Config, data) == 1.5
+					and Rules.ascendNeed(Config, data) == 3200
+			)
+			local before = Rules.view(Config, { ascensions = 0, stats = { power = 2000 } })
+			t.expect(Rules.moments(before, Rules.view(Config, data)).ascended, "a wow on the HUD")
+			local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+			t.expect(string.find(server, 'guarded("Ascend", {}, 1,', 1, true))
+			t.expect(string.find(server, "* Rules.ascendMultiplier(Config, data)", 1, true))
+		end
+	)
 end

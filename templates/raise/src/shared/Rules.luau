@@ -348,12 +348,31 @@ function Rules.moments(config: any, prev: any, now: any): { [string]: any }
 	return moments
 end
 
+-- The promo moment (#205) for a HUD change: "evolution" when it just evolved, "milestone" on a
+-- new stage; nothing on a release (a fresh baby) or any other change.
+function Rules.promoMoment(moments: { [string]: any }, data: any): string?
+	if not moments.evolve then
+		return nil
+	end
+	return if data.evolution then "evolution" else "milestone"
+end
+
 -- The HUD's growth line, e.g. "Growth 150 / 400", or "Fully grown" once evolved.
 function Rules.growthLabel(view: any): string
 	if not view.nextGrowth then
 		return "Fully grown"
 	end
 	return `Growth {view.growth} / {view.nextGrowth}`
+end
+
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield.
+function Rules.actions(config: any): { [string]: (any, any, any) -> boolean }
+	return {
+		stageUp = function(_, data)
+			return Rules.stageUp(config, data)
+		end,
+	}
 end
 
 function Rules.defaults(config: any): { [string]: any }
