@@ -1,0 +1,183 @@
+--!strict
+-- Client settings panel for Accessibility (#339): a gear opens three rows (text size,
+-- reduced motion, camera shake). Taps send the SetAccessibility intent; the server's
+-- AccessibilitySync reply is the truth the rows show. `style` carries the host ScreenGui,
+-- an optional ContextActionService slice and the base text size. Every Roblox global goes
+-- through AccessibilityPanel.ui so a Lune spec can mount the panel on fake Instances.
+-- Device rules: gear and rows carry MinSize = Vector2.new(44, 44) via ui.vec; the open
+-- action binds Enum.KeyCode.ButtonY through device/Actions.
+
+local Accessibility = require("./Accessibility")
+local Actions = require("./device/Actions")
+
+local AccessibilityPanel = {}
+
+AccessibilityPanel.STRINGS = {
+	open = "Settings",
+	title = "Accessibility",
+	textScale = "Text size",
+	reducedMotion = "Reduced motion",
+	cameraShake = "Camera shake",
+	on = "On",
+	off = "Off",
+}
+export type Strings = typeof(AccessibilityPanel.STRINGS)
+
+export type Host = { gui: any, cas: Actions.Service?, minText: number? }
+
+-- Every Roblox global the panel needs, swappable in specs.
+AccessibilityPanel.ui = {
+	scale = function(x: number, y: number)
+		return (UDim2 :: any).fromScale(x, y)
+	end,
+	udim = function(x: number, y: number)
+		return (UDim :: any).new(x, y)
+	end,
+	vec = function(x: number, y: number)
+		return (Vector2 :: any).new(x, y)
+	end,
+	safeInsets = function()
+		return (Enum :: any).ScreenInsets.CoreUISafeInsets
+	end,
+	autosizeY = function()
+		return (Enum :: any).AutomaticSize.Y
+	end,
+	key = function(name: string)
+		return (Enum :: any).KeyCode[name]
+	end,
+	make = function(className: string, props: { [string]: any }, parent: any): any
+		local node = (Instance :: any).new(className)
+		for key, value in props do
+			node[key] = value
+		end
+		node.Parent = parent
+		return node
+	end,
+}
+
+-- Rows for the settings: label text and the value a tap would send.
+function AccessibilityPanel.rows(
+	settings: Accessibility.Settings,
+	strings: Strings
+): { { key: string, text: string, next: any } }
+	local scales = Accessibility.TEXT_SCALES
+	local index = table.find(scales, settings.textScale) or 1
+	local rows = {
+		{
+			key = "textScale",
+			text = `{strings.textScale}: {math.floor(settings.textScale * 100 + 0.5)}%`,
+			next = scales[index % #scales + 1],
+		},
+	}
+	for _, key in { "reducedMotion", "cameraShake" } do
+		local value: boolean = (settings :: any)[key]
+		table.insert(rows, {
+			key = key,
+			text = `{(strings :: any)[key]}: {if value then strings.on else strings.off}`,
+			next = not value,
+		})
+	end
+	return rows
+end
+
+-- Mounts under style.gui; returns the root frame, gear, row buttons and applyText(node),
+-- which stamps a UITextSizeConstraint at the player's scale on any HUD label and keeps it
+-- updated on every sync.
+function AccessibilityPanel.mount(remotes: any, strings: Strings?, style: Host)
+	local ui = strings or AccessibilityPanel.STRINGS
+	local host = style :: Host
+	local make, gui = AccessibilityPanel.ui.make, host.gui
+	local base = host.minText or 14
+	gui.ScreenInsets = AccessibilityPanel.ui.safeInsets()
+
+	local gear = make("TextButton", {
+		Name = "AccessibilityButton",
+		Text = ui.open,
+		AnchorPoint = AccessibilityPanel.ui.vec(1, 0),
+		Position = AccessibilityPanel.ui.scale(0.99, 0.01),
+		Size = AccessibilityPanel.ui.scale(0.07, 0.05),
+		TextScaled = true,
+	}, gui)
+	make("UITextSizeConstraint", { MinTextSize = base }, gear)
+	make("UISizeConstraint", { MinSize = AccessibilityPanel.ui.vec(44, 44) }, gear)
+
+	local panel = make("Frame", {
+		Name = "AccessibilityPanel",
+		AnchorPoint = AccessibilityPanel.ui.vec(1, 0),
+		Position = AccessibilityPanel.ui.scale(0.99, 0.08),
+		Size = AccessibilityPanel.ui.scale(0.4, 0),
+		AutomaticSize = AccessibilityPanel.ui.autosizeY(),
+		Visible = false,
+	}, gui)
+	make("UIListLayout", { Padding = AccessibilityPanel.ui.udim(0, 4) }, panel)
+	make("TextLabel", {
+		Name = "Title",
+		Text = ui.title,
+		Size = AccessibilityPanel.ui.scale(1, 0),
+		AutomaticSize = AccessibilityPanel.ui.autosizeY(),
+		TextWrapped = true,
+		TextScaled = true,
+		BackgroundTransparency = 1,
+	}, panel)
+
+	local buttons, scaled, settings = {}, {}, Accessibility.defaults()
+	local current = AccessibilityPanel.rows(settings, ui)
+	local function show(next: Accessibility.Settings)
+		settings = next
+		current = AccessibilityPanel.rows(next, ui)
+		for index, row in current do
+			local button = buttons[index]
+			if not button then
+				button = make("TextButton", {
+					Name = `Row{index}`,
+					Size = AccessibilityPanel.ui.scale(1, 0),
+					AutomaticSize = AccessibilityPanel.ui.autosizeY(),
+					TextWrapped = true,
+					TextScaled = true,
+				}, panel)
+				make("UITextSizeConstraint", {}, button)
+				make("UISizeConstraint", { MinSize = AccessibilityPanel.ui.vec(44, 44) }, button)
+				buttons[index] = button
+				button.Activated:Connect(function()
+					local tapped = current[index]
+					remotes.SetAccessibility:FireServer(tapped.key, tapped.next)
+				end)
+			end
+			button.Text = row.text
+			button.UITextSizeConstraint.MinTextSize = Accessibility.textSize(next, base)
+		end
+		for _, node in scaled do
+			node.UITextSizeConstraint.MinTextSize = Accessibility.textSize(next, base)
+		end
+	end
+
+	local function toggle()
+		panel.Visible = not panel.Visible
+	end
+	gear.Activated:Connect(toggle)
+	if host.cas then
+		Actions.bind(host.cas, "AccessibilityMenu", {
+			title = ui.open,
+			keyboard = { AccessibilityPanel.ui.key("F4") },
+			gamepad = { AccessibilityPanel.ui.key("ButtonY") },
+		}, function()
+			toggle()
+		end)
+	end
+	remotes.AccessibilitySync.OnClientEvent:Connect(show)
+
+	return {
+		root = panel,
+		gear = gear,
+		buttons = buttons,
+		-- Applies Accessibility.textSize to a HUD label; the constraint follows every sync.
+		applyText = function(node: any)
+			local constraint = node:FindFirstChildOfClass("UITextSizeConstraint")
+				or make("UITextSizeConstraint", {}, node)
+			constraint.MinTextSize = Accessibility.textSize(settings, base)
+			table.insert(scaled, node)
+		end,
+	}
+end
+
+return AccessibilityPanel

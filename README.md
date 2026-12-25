@@ -50,7 +50,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons |
 | `fighter` | train stats, climb ranks, unlock original techniques, transform, raid bosses |
 
-Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today; `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template.
+Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today; `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template. Every game can mount the framework's accessibility settings panel (`AccessibilityPanel.mount`), so players can change text size, reduced motion and camera shake on any device; the server saves the choices per player.
 
 ## Spec fields
 
