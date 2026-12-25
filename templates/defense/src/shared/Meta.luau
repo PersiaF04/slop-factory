@@ -11,13 +11,23 @@ function Meta.defaults(config: any): { [string]: any }
 	end
 	local starter = config.loadout.starter
 	-- dry: summons in a row below the pity rarity (old saves get 0 from reconcile).
-	return { currencies = currencies, units = { [starter] = 1 }, loadout = { starter }, dry = 0 }
+	return {
+		currencies = currencies,
+		units = { [starter] = 1 },
+		loadout = { starter },
+		dry = 0,
+		seenAt = 0,
+	}
 end
 
 -- Save migrations: v2 added the summon pity meter, empty for an existing save.
 Meta.migrations = {
 	[1] = function(data: any): any
 		data.dry = data.dry or 0
+		return data
+	end,
+	[2] = function(data: any): any -- v3: last seen unknown, so no overnight cache yet
+		data.seenAt = data.seenAt or 0
 		return data
 	end,
 }
@@ -215,6 +225,16 @@ function Meta.eventBoost(config: any, liveEvents: any, now: number): number
 		return 0
 	end
 	return #liveEvents.active(liveEvents.weekends(now - 2 * 86400, 1, boost), now) * boost
+end
+
+-- The overnight supply cache: Coins for the hours since `seenAt` (unix seconds; 0 = never),
+-- capped at capHours, so a day away pays the same as a night. 0 without `returns.offline`.
+function Meta.offline(config: any, seenAt: number, now: number): number
+	local offline = config.returns and config.returns.offline
+	if not offline or seenAt <= 0 or now <= seenAt then
+		return 0
+	end
+	return math.floor(math.min((now - seenAt) / 3600, offline.capHours) * offline.perHour)
 end
 
 -- Remote check for SetLoadout: a list of at most `max` id strings.
