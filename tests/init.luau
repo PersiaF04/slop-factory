@@ -139,6 +139,7 @@ local SPECS = {
 	Cast = require("./Cast.spec"),
 	Fighter = require("./Fighter.spec"),
 	FighterDuel = require("./FighterDuel.spec"),
+	FighterHud = require("./FighterHud.spec"),
 	FighterRaid = require("./FighterRaid.spec"),
 	FighterShop = require("./FighterShop.spec"),
 	FighterSim = require("./FighterSim.spec"),
