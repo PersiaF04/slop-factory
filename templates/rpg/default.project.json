@@ -9,6 +9,11 @@
       "Framework": { "$path": "../../packages/framework/src" },
       "Rpg": { "$path": "src/shared" }
     },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "RpgClient": { "$path": "src/client" }
+      }
+    },
     "ServerScriptService": {
       "RpgServer": { "$path": "src/server" }
     },
