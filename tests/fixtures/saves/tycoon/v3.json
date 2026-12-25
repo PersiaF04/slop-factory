@@ -1,9 +1,0 @@
-{
-  "_version": 3,
-  "currencies": { "Cash": 9800 },
-  "built": { "dropper1": true, "conveyor": true, "dropper2": true },
-  "pending": 340,
-  "rebirths": 1,
-  "daily": { "day": 20811, "streak": 2 },
-  "badges": {}
-}
