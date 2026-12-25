@@ -219,7 +219,6 @@ Score.HUD_ALLOW = {
 	fighter = "#730",
 	simulator = "#722",
 	tame = "#736",
-	tycoon = "#737",
 }
 
 -- Devices: the device rules (#115) on the client, its ScreenGui in the safe area, every HUD
