@@ -7,6 +7,7 @@ local SPECS = {
 	Architecture = require("./Architecture.spec"),
 	TrailerPlan = require("./TrailerPlan.spec"),
 	TrailerPackage = require("./TrailerPackage.spec"),
+	TrailerAudio = require("./TrailerAudio.spec"),
 	Guard = require("./Guard.spec"),
 	Remote = require("./Remote.spec"),
 	Analytics = require("./Analytics.spec"),
@@ -40,6 +41,7 @@ local SPECS = {
 	OddsGate = require("./OddsGate.spec"),
 	Tame = require("./Tame.spec"),
 	Raise = require("./Raise.spec"),
+	Audience = require("./Audience.spec"),
 	Text = require("./Text.spec"),
 	TextGate = require("./TextGate.spec"),
 	Rng = require("./Rng.spec"),
@@ -75,6 +77,7 @@ local SPECS = {
 	Badges = require("./Badges.spec"),
 	ArtManifest = require("./ArtManifest.spec"),
 	ArtImport = require("./ArtImport.spec"),
+	Models = require("./Models.spec"),
 }
 
 local passed, failed = 0, 0

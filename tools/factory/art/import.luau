@@ -3,7 +3,30 @@
 -- top-level `art:` map (id -> asset id), which the generator copies into Config.luau.
 -- Models that already have an id are not uploaded again.
 
+local OpenCloud = require("../assets/opencloud")
+
 local Import = {}
+
+-- The Open Cloud upload function from the environment's keys, or nil (with the reason)
+-- when they are missing: art uploads need a real key, so there is no offline mode.
+function Import.uploader(
+	env: { [string]: string? },
+	request: (any) -> any
+): (((any) -> number)?, string?)
+	local creator = if env.ROBLOX_CREATOR_GROUP_ID
+		then { groupId = env.ROBLOX_CREATOR_GROUP_ID }
+		elseif env.ROBLOX_CREATOR_USER_ID then { userId = env.ROBLOX_CREATOR_USER_ID }
+		else nil
+	if not env.ROBLOX_OPEN_CLOUD_KEY or not creator then
+		return nil,
+			"set ROBLOX_OPEN_CLOUD_KEY and ROBLOX_CREATOR_USER_ID (or _GROUP_ID) to upload art"
+	end
+	return OpenCloud.new({
+		apiKey = env.ROBLOX_OPEN_CLOUD_KEY,
+		creator = creator :: any,
+		request = request,
+	}).upload
+end
 
 -- Uploads the models missing from `existing`; returns every id -> asset id.
 --   readFile(file) returns an FBX file's bytes; upload(Upload) returns the new asset id.

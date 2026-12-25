@@ -79,3 +79,4 @@ relations:
   - [factory, roblox, uploads assets]
   - [framework, roblox, sends analytics, saves (ProfileStore), purchases, text filtering and badges]
   - [trailer, specs, reads]
+  - [trailer, elevenlabs, generates voice-over and SFX]
