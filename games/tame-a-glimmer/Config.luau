@@ -72,7 +72,7 @@ return {
 	},
 	name = "Tame a Glimmer",
 	roster = { follow = 3, slots = 6 },
-	saveVersion = 2,
+	saveVersion = 3,
 	slug = "tame-a-glimmer",
 	taming = {
 		cooldown = 4,
