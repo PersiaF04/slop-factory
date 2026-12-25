@@ -209,4 +209,20 @@ return function(t)
 		)
 		t.expect(string.find(server, "boardSync:FireClient(player, Rules.boardRows(", 1, true))
 	end)
+	t.test(
+		"the timed event runs `lasts` minutes every `every` hours and boosts training",
+		function()
+			local event, day = Config.returns.event, 1766620800 -- a UTC midnight
+			local boost, left = Rules.event(Config, day + 60)
+			t.expect(boost == event.boost and left == event.lasts * 60 - 60, tostring(left))
+			boost, left = Rules.event(Config, day + event.lasts * 60)
+			t.expect(
+				boost == 0 and left == (event.every * 60 - event.lasts) * 60,
+				"off until the next"
+			)
+			t.expect(Rules.event(Config, day + event.every * 3600) == event.boost, "and on again")
+			local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+			t.expect(string.find(server, "* (1 + Rules.event(Config, os.time()))", 1, true))
+		end
+	)
 end
