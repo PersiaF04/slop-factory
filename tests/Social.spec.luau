@@ -1,3 +1,4 @@
+local fs = require("@lune/fs")
 local Economy = require("../packages/framework/src/Economy")
 local Social = require("../packages/framework/src/Social")
 local Config = require("../games/kite-rush/Config")
@@ -74,5 +75,16 @@ return function(t)
 		local social = Social.new({ economy = Economy.new({ "Gems" }), players = {}, data = print })
 		local data = {}
 		t.expect(not social.join(p, data, false) and data.invite == nil and social.bonus(p) == 0)
+	end)
+
+	t.test("wired templates start the social block on their server", function()
+		for _, template in { "simulator", "tycoon", "grow", "collector" } do
+			local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+			for _, call in
+				{ "Social.new%(", "social%.join%(", "social%.leave%(", "social%.bonus%(" }
+			do
+				t.expect(string.find(server, call) ~= nil, `{template} lacks {call}`)
+			end
+		end
 	end)
 end

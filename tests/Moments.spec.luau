@@ -2,6 +2,18 @@ local Moments = require("../packages/framework/src/Moments")
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 
+local TEMPLATES =
+	{ "simulator", "tycoon", "obby", "grow", "tame", "fighter", "collector", "defense", "raise" }
+
+-- A template's server and shared code, where its moment kinds are written.
+local function source(template: string): string
+	local text = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+	for _, file in fs.readDir(`templates/{template}/src/shared`) do
+		text ..= fs.readFile(`templates/{template}/src/shared/{file}`)
+	end
+	return text
+end
+
 return function(t)
 	t.test("records real moments with times from the start of the capture", function()
 		local clock = 100
@@ -37,17 +49,32 @@ return function(t)
 		"templates mark the shared recorder, which records nothing until a capture starts",
 		function()
 			t.expect(#Moments.shared.stop() == 0)
-			for _, template in { "simulator", "tycoon", "obby", "grow", "tame", "fighter" } do
+			for _, template in TEMPLATES do
 				local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
 				t.expect(
 					string.find(server, "require(Framework.Moments).shared", 1, true),
 					template
 				)
 				t.expect(
-					string.find(server, 'moments.mark("', 1, true),
+					-- Kinds may be computed (defense's Sim events, raise's promoMoment); the
+					-- test below checks every kind a sample spec films is written in the code.
+					string.find(server, "moments.mark(", 1, true),
 					`{template} marks no moment`
 				)
 			end
 		end
 	)
+	t.test("collector, defense and raise mark every moment their sample specs film", function()
+		for _, slug in fs.readDir("games") do
+			local path = `games/{slug}/spec.yaml`
+			local spec = fs.isFile(path) and serde.decode("yaml", fs.readFile(path))
+			if spec and table.find({ "collector", "defense", "raise" }, spec.template) then
+				local text = source(spec.template)
+				for _, moment in spec.promo.moments do
+					local marked = string.find(text, `"{moment.kind}"`, 1, true)
+					t.expect(marked ~= nil, `{slug}: {spec.template} never marks {moment.kind}`)
+				end
+			end
+		end
+	end)
 end

@@ -2,7 +2,7 @@
   "$comment": "Spec for templates/fighter. Validated by tools/factory/schema.luau (JSON Schema subset).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["template", "name", "slug", "theme", "currencies", "coins", "stats", "train", "ranks", "techniques", "transformation", "gear", "attack", "raids", "duel", "returns", "monetization"],
+  "required": ["template", "name", "slug", "theme", "currencies", "coins", "stats", "train", "ranks", "techniques", "transformation", "gear", "attack", "raids", "duel", "ascension", "returns", "monetization"],
   "properties": {
     "template": { "enum": ["fighter"] },
     "name": { "type": "string", "minLength": 1 },
@@ -18,7 +18,7 @@
     },
     "currencies": { "type": "array", "minItems": 1, "items": { "type": "string", "x-luaPattern": "^%u%a*$" } },
     "coins": { "type": "string" },
-    "stats": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" } },
+    "stats": { "type": "array", "minItems": 1, "maxItems": 4, "items": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" } },
     "train": {
       "type": "object", "additionalProperties": false, "required": ["gain", "cooldown"],
       "properties": {
@@ -120,6 +120,16 @@
           "health": { "type": "number", "exclusiveMinimum": 0 },
           "reward": { "type": "integer", "minimum": 0 }
         }
+      }
+    },
+    "ascension": {
+      "type": "object", "additionalProperties": false, "required": ["name", "total", "growth", "bonus"],
+      "$comment": "Prestige: at total * growth ^ ascensions stats, reset stats for +bonus training each",
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "total": { "type": "number", "exclusiveMinimum": 0 },
+        "growth": { "type": "number", "minimum": 1, "maximum": 4 },
+        "bonus": { "type": "number", "exclusiveMinimum": 0, "maximum": 4 }
       }
     },
     "duel": {
