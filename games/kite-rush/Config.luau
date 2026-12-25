@@ -3,6 +3,7 @@
 return {
 	badges = {
 		{
+			badgeId = 3390112025135953,
 			count = 1,
 			description = "Hatch your first sky critter",
 			id = "firstHatch",
