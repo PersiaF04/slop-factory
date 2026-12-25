@@ -4,6 +4,7 @@
 -- owner must invent with TODO; `validate` and `new` report each one as `still a TODO: <path>`.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
+local Captures = require("../trailer/captures")
 
 local Starter = {}
 
@@ -115,6 +116,7 @@ function Starter.write(template: string, slug: string, root: string): (string?, 
 	end
 	fs.writeDir(folder)
 	fs.writeFile(`{folder}/spec.yaml`, Starter.yaml(Starter.make(template, slug)))
+	Captures.ensure(slug, root)
 	return `{folder}/spec.yaml`, nil
 end
 
