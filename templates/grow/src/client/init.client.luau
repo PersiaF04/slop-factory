@@ -13,6 +13,7 @@ local Goals = require(ReplicatedStorage.Grow.Goals)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
+local Panels = require(ReplicatedStorage.Framework.Panels)
 local Rules = require(ReplicatedStorage.Grow.Rules)
 local Slots = require(ReplicatedStorage.Grow.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -24,30 +25,17 @@ gui.Name, gui.ResetOnSpawn = "GrowUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
--- One panel at a time (#731): opening one closes every other, so panels never overlap.
-local panels: { any } = {}
-local function watch(panel: any)
-	table.insert(panels, panel)
-	panel:GetPropertyChangedSignal("Visible"):Connect(function()
-		if not panel.Visible then
-			return
-		end
-		for _, other in panels do
-			if other ~= panel then
-				other.Visible = false
-			end
-		end
-	end)
-end
+-- One panel at a time (#731): `Panels.exclusive` below closes the rest when one opens.
+local roots: { [string]: any } = {}
 
 -- Accessibility settings panel on the shared remotes (#340).
 remotes:WaitForChild("SetAccessibility")
 remotes:WaitForChild("AccessibilitySync")
-watch(AccessibilityPanel.mount(remotes, nil, { gui = gui }).root)
+roots.a11y = AccessibilityPanel.mount(remotes, nil, { gui = gui }).root
 -- Daily coin streak and live events: StreakSync in, ClaimStreak out (#335).
 remotes:WaitForChild("StreakSync")
 local streak = StreakPanel.mount(remotes, nil, { gui = gui })
-watch(streak.root)
+roots.streak = streak.root
 -- Daily rewards are a badge on the Daily button, never a blocking panel (#731): the panel's
 -- join auto-open is closed again and the ready claim badges the button instead. A tap on
 -- the button (MouseButton1Down runs before Activated's toggle) is the player's own open.
@@ -128,7 +116,7 @@ local indexPanel = Instance.new("ScrollingFrame")
 Fit.apply(indexPanel, Slots.index)
 indexPanel.AutomaticCanvasSize, indexPanel.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
 indexPanel.Visible, indexPanel.Parent = false, gui
-watch(indexPanel)
+roots.index = indexPanel
 local indexList = Instance.new("UIListLayout")
 indexList.Padding, indexList.Parent = UDim.new(0, 4), indexPanel
 local indexButton = button({}, Slots.indexButton, nil, function()
@@ -161,7 +149,7 @@ local Trade = require(ReplicatedStorage.Grow.Trade)
 local trade: any = nil
 local tradePanel = indexPanel:Clone()
 tradePanel.Parent = gui
-watch(tradePanel)
+roots.trade = tradePanel
 local function tradeRow(text: string, onTap: (() -> ())?)
 	local props = { Text = text, Parent = tradePanel }
 	local row = if onTap then button(props, nil, nil, onTap) else label(props)
@@ -328,13 +316,14 @@ if Config.leaderboards and #Config.leaderboards > 0 then
 	for _, def in Config.leaderboards do
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
-	watch(
-		LeaderboardPanel.mount(
-			remotes,
-			{ boards = boards },
-			{ gui = gui, cas = game:GetService("ContextActionService") }
-		).root
-	)
+	roots.boards = LeaderboardPanel.mount(
+		remotes,
+		{ boards = boards },
+		{ gui = gui, cas = game:GetService("ContextActionService") }
+	).root
 end
 OnboardingHint.mount(gui, player) -- server-driven first-minute hints
+Panels.exclusive(roots, function(root, fn)
+	root:GetPropertyChangedSignal("Visible"):Connect(fn)
+end)
 gui.Parent = player:WaitForChild("PlayerGui")
