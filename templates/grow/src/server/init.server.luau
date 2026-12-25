@@ -23,6 +23,7 @@ local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
+local Visits = require(Framework.Visits)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -250,6 +251,33 @@ local function buildPlot(player: Player, index: number)
 		spawnOnPlot(player.Character)
 	end
 end
+
+-- Garden visits: hop to another plot to watch it grow (spec social.visits says who may; the
+-- framework default is friends). Visitors only look: every intent acts on the sender's save.
+local function plotSpawn(host: Player): CFrame?
+	local floor = plotOf[host]
+	return floor and floor.CFrame + Vector3.new(0, 5, 0)
+end
+local visits = Visits.new({
+	settingOf = function()
+		return ((Config :: any).social or {}).visits
+	end,
+	isFriends = function(a, b)
+		local ok, friends = pcall(a.IsFriendsWith, a, b.UserId)
+		return ok and friends == true
+	end,
+	spawnOf = plotSpawn,
+})
+remote("Visit", { Validate.integer(1, 2 ^ 53) }, function(player, _, hostId)
+	local host = Players:GetPlayerByUserId(hostId)
+	local at = if host == player
+		then plotSpawn(player)
+		elseif host then visits.request(player, host)
+		else nil
+	if at and player.Character then
+		player.Character:PivotTo(at)
+	end
+end)
 
 -- Every few seconds: restock due shops and refresh each garden (growth and weather).
 task.spawn(function()
