@@ -47,4 +47,18 @@ return {
 			{ id = 13, name = "Spring Boots", perk = { jumpPower = 65 } },
 		},
 	},
+	-- Spec badges award on marked moments (#324); badgeId is a publish-time placeholder.
+	badges = {
+		{
+			id = "firstGlow",
+			name = "Lamplighter",
+			description = "Relight your first checkpoint",
+			badgeId = 14,
+			on = "milestone",
+		},
+	},
+	-- Board ids map to OrderedDataStores; `stat` names a leaderstat or save field.
+	leaderboards = {
+		{ id = "topStages", stat = "best" },
+	},
 }
