@@ -1,62 +1,71 @@
-local Collectibles = require("../packages/framework/src/Collectibles")
-local Economy = require("../packages/framework/src/Economy")
-local Inventory = require("../packages/framework/src/Inventory")
-local Multipliers = require("../packages/framework/src/Multipliers")
-local Odds = require("../packages/framework/src/Odds")
-local Playtest = require("../packages/framework/src/Playtest")
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local Harness = require("./playtest/Harness")
 
--- Templates with a new-player bot in tests/playtest. A template still below the bar is listed
--- in PENDING with its #295 lift part; the list only shrinks: a listed template that now passes
--- fails this spec until it is removed.
-local BOTS = { "simulator" }
-local PENDING = { simulator = "#295 part 6" }
+local FRAMEWORK = {}
+for _, name in { "Collectibles", "Economy", "Inventory", "Multipliers", "Odds", "Playtest" } do
+	FRAMEWORK[name] = require(`../packages/framework/src/{name}`)
+end
 
-local function bot(template: string)
-	local config = require(`../templates/{template}/src/shared/Config`)
-	local collection = Collectibles.new(config.collection)
-	local seed = 295 -- fixed seed (an LCG): the playtest is deterministic
-	return require(`./playtest/{template}`).new(config, {
-		economy = Economy.new(config.currencies),
-		inventory = Inventory.new({
-			collection = collection,
-			capacity = config.inventory.capacity,
-			slots = config.inventory.slots,
-		}),
-		roll = function()
-			return Odds.roll(collection, 1, function()
-				seed = (seed * 1103515245 + 12345) % 2147483648
-				return seed / 2147483648
-			end)
-		end,
-		total = Multipliers.total,
-	}),
-		config
+-- Every template with a new-player bot in tests/playtest; the engine suite plays the same ones,
+-- and tests/engine mounts each one's shared folder.
+local BOTS = {}
+for _, file in fs.readDir("tests/playtest") do
+	local name = string.match(file, "^(%l%w*)%.luau$")
+	if name then
+		table.insert(BOTS, name)
+	end
+end
+
+local function template(name: string)
+	return {
+		Config = require(`../templates/{name}/src/shared/Config`),
+		Rules = require(`../templates/{name}/src/shared/Rules`),
+		Bot = require(`./playtest/{name}`),
+	}
 end
 
 return function(t)
-	for _, template in BOTS do
-		t.test(`{template}: a new player meets the bar, or it is pending its lift`, function()
-			local player, config = bot(template)
-			local failures = Playtest.check(Playtest.run(player, 600, config.train.cooldown))
-			local verdict = if #failures == 0 then "pass" else table.concat(failures, "; ")
-			print(`playtest {template}: {verdict}`)
-			if PENDING[template] then
-				t.expect(#failures > 0, `{template} passes now: remove it from PENDING`)
-			else
-				t.expect(#failures == 0, `{template}: {verdict}`)
-			end
+	for _, name in BOTS do
+		t.test(`{name}: a new player meets the bar, or it is pending its lift`, function()
+			local ok, report = Harness.play(name, FRAMEWORK, template(name))
+			print(report)
+			t.expect(ok, report)
 		end)
 	end
 
+	t.test("the engine test place mounts every bot's template", function()
+		local project = serde.decode("json", fs.readFile("tests/engine/default.project.json"))
+		local mounted = project.tree.ReplicatedStorage.Templates
+		for _, name in BOTS do
+			t.expect(
+				mounted[name] ~= nil,
+				`tests/engine/default.project.json lacks Templates.{name}`
+			)
+		end
+	end)
+
 	t.test("the simulator bot trains, hatches and equips through the real rules", function()
-		local player = bot("simulator")
+		local sim = template("simulator")
+		local f = FRAMEWORK
+		local collection = f.Collectibles.new(sim.Config.collection)
+		local player = sim.Bot.new(sim.Config, {
+			rules = sim.Rules,
+			economy = f.Economy.new(sim.Config.currencies),
+			inventory = f.Inventory.new({ collection = collection, capacity = 5, slots = 1 }),
+			roll = function()
+				return collection.byRarity.Rare[1]
+			end,
+			total = f.Multipliers.total,
+		})
 		local events = player:step(0.2)
 		t.expect(events[1] == "reward" and player.data.currencies.Breeze == 1, "one tap")
 		t.expect(math.abs(player:goals().next - 499 / 5) < 1e-9, "egg in 99.8 s at 5/s")
 		player.data.currencies.Breeze = 499
-		player:step(0.4)
+		events = player:step(0.4)
 		local uid = next(player.data.inventory)
 		t.expect(uid and player.data.inventory[uid].equipped, "hatched and equipped")
+		t.expect(events[2] == "wow", "a rare hatch is a wow")
 		t.expect(player:goals().long == "Windy Cliffs")
 	end)
 end
