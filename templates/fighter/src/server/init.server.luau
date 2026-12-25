@@ -137,6 +137,7 @@ guarded("Train", { Validate.oneOf(Config.stats) }, 4, function(player, data, sta
 	local multiplier = boost
 		* Raid.multiplier(Config, data, now)
 		* Rules.gearMultiplier(Config, data)
+		* (1 + Rules.event(Config, os.time()))
 	if Rules.train(Config, data, stat, now, multiplier) then
 		onboarding.did(player, "Train")
 		earned(player, data, Rules.rank(Config, Rules.total(Config, data)).id)
