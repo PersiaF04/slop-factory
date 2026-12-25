@@ -64,8 +64,10 @@ return function(t)
 		})
 		t.expect(mounted.list._children[2].Text == "You #4  1", "own row under empty row")
 
-		bound.LeaderboardsMenu("LeaderboardsMenu", "Begin")
+		bound.LeaderboardsMenu("LeaderboardsMenu", "UserInputState.Begin")
 		t.expect(mounted.root.Visible == false, "action toggles closed")
+		bound.LeaderboardsMenu("LeaderboardsMenu", "UserInputState.End")
+		t.expect(mounted.root.Visible == false, "the release leaves it as the press did")
 	end)
 
 	t.test("a menu-hosted panel draws no gear and asks when toggled open (#722)", function()
