@@ -1,0 +1,91 @@
+--!strict
+-- Player accessibility settings, saved with the player's data (data.settings) so they follow
+-- them to every server: text size, reduced motion and camera shake. The server validates
+-- and stores them; clients read them to scale text and tone down motion.
+
+export type Settings = { textScale: number, reducedMotion: boolean, cameraShake: boolean }
+
+local RateLimit = require("./RateLimit")
+local Remote = require("./Remote")
+local Validate = require("./Validate")
+
+local Accessibility = {}
+
+Accessibility.TEXT_SCALES = { 1, 1.25, 1.5 }
+Accessibility.KEYS = { "textScale", "reducedMotion", "cameraShake" }
+
+-- Save-schema defaults: add `settings = Accessibility.defaults()` to a template's defaults.
+function Accessibility.defaults(): Settings
+	return { textScale = 1, reducedMotion = false, cameraShake = true }
+end
+
+-- The server-side handler for a settings change. Unknown keys and bad values are refused,
+-- so a client can never store anything but the three settings.
+function Accessibility.set(data: any, key: string, value: any): boolean
+	local ok = if key == "textScale"
+		then table.find(Accessibility.TEXT_SCALES, value) ~= nil
+		else table.find(Accessibility.KEYS, key) ~= nil and type(value) == "boolean"
+	if ok then
+		data.settings = data.settings or Accessibility.defaults()
+		data.settings[key] = value
+	end
+	return ok
+end
+
+-- Saved settings over the defaults (older saves may lack some).
+function Accessibility.get(data: any): Settings
+	local settings = Accessibility.defaults()
+	for _, key in Accessibility.KEYS do
+		local saved = data.settings and data.settings[key]
+		if saved ~= nil then
+			(settings :: any)[key] = saved
+		end
+	end
+	return settings
+end
+
+-- Camera shake to apply: none when shake is off or motion is reduced.
+function Accessibility.shake(settings: Settings, amount: number): number
+	return if settings.cameraShake and not settings.reducedMotion then amount else 0
+end
+
+-- Tween length to use: instant when motion is reduced.
+function Accessibility.tween(settings: Settings, seconds: number): number
+	return if settings.reducedMotion then 0 else seconds
+end
+
+-- Text size in points at the player's scale, never under the 14 pt readable minimum.
+function Accessibility.textSize(settings: Settings, base: number): number
+	return math.max(14, math.floor(base * settings.textScale + 0.5))
+end
+
+-- Server wiring: a guarded SetAccessibility(key, value) intent saves a setting, and
+-- AccessibilitySync sends the player's settings back after each change and on `push`.
+-- `event(name)` makes a RemoteEvent (a fake in specs); `saves` is the template's Saves.
+function Accessibility.serve(saves: any, event: (name: string) -> any)
+	local sync = event("AccessibilitySync")
+	local function push(player: any)
+		local data = saves.get(player)
+		if data then
+			sync:FireClient(player, Accessibility.get(data))
+		end
+	end
+	event("SetAccessibility").OnServerEvent:Connect(Remote.guard({
+		checks = {
+			Validate.oneOf(Accessibility.KEYS),
+			function(value: any)
+				return type(value) == "number" or type(value) == "boolean"
+			end,
+		},
+		limiter = RateLimit.new(5, 1),
+		handler = function(player, key, value)
+			local data = saves.get(player)
+			if data and Accessibility.set(data, key, value) then
+				push(player)
+			end
+		end,
+	}))
+	return { push = push }
+end
+
+return Accessibility

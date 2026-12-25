@@ -79,4 +79,47 @@ function Backup.snapshot(opts: Options): { status: string, message: string, snap
 	}
 end
 
+-- Writes a snapshot back: every entry, or only `Player_<userId>` when userId is given.
+-- Without `confirm` it only reports what it would overwrite. Restore while the affected
+-- players are out of the game, or their live session will save over the restored data.
+function Backup.restore(
+	opts: Options & { snapshot: Snapshot, userId: number?, confirm: boolean }
+): { status: string, message: string }
+	local spec, snapshot = opts.spec, opts.snapshot
+	local universeId = spec.publish and spec.publish.universeId
+	if snapshot.universeId ~= universeId or snapshot.dataStore ~= spec.name then
+		return { status = "failed", message = `snapshot is not of {spec.slug}'s saves` }
+	end
+	local ids = {}
+	for id in snapshot.entries do
+		if not opts.userId or id == `Player_{opts.userId}` then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	if #ids == 0 then
+		return { status = "failed", message = "the snapshot has no matching saves" }
+	end
+	local what =
+		`{#ids} saves of {spec.slug} from {os.date("!%Y-%m-%d %H:%M", snapshot.takenAt)} UTC`
+	if not opts.confirm then
+		return { status = "dry-run", message = `would restore {what}: {table.concat(ids, ", ")}` }
+	end
+	if not opts.key or opts.key == "" then
+		return { status = "failed", message = "ROBLOX_OPEN_CLOUD_KEY is not set" }
+	end
+	for _, id in ids do
+		local response = opts.http({
+			url = `{Backup.base(spec)}/{encode(id)}?allowMissing=true`,
+			method = "PATCH",
+			headers = { ["x-api-key"] = opts.key, ["Content-Type"] = "application/json" },
+			body = { value = snapshot.entries[id] },
+		})
+		if not response.ok then
+			return { status = "failed", message = `restoring {id} returned {response.status}` }
+		end
+	end
+	return { status = "restored", message = `restored {what}` }
+end
+
 return Backup

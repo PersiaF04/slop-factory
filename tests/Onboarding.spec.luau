@@ -1,4 +1,9 @@
+local fs = require("@lune/fs")
 local Onboarding = require("../packages/framework/src/Onboarding")
+local OnboardingHint = require("../packages/framework/src/OnboardingHint")
+
+-- Templates wired to Onboarding so far; #151 grows this list until it names every template.
+local WIRED = { "simulator" }
 
 local CONFIG = {
 	steps = {
@@ -86,4 +91,50 @@ return function(t)
 		)
 		t.expect(flow.view("new").hint == nil, "forgotten after leaving")
 	end)
+
+	t.test("publish replicates hint then goal; the banner text follows", function()
+		local flow, _, _, _ = setup()
+		local attrs = {}
+		local player = {
+			SetAttribute = function(_, key, value)
+				attrs[key] = value
+			end,
+		}
+		flow.start(player, false)
+		flow.publish(player)
+		t.expect(attrs.OnboardingHint == "Tap a glowing orb" and attrs.OnboardingGoal == nil)
+		flow.did(player, "collect")
+		flow.did(player, "upgrade")
+		flow.publish(player)
+		t.expect(attrs.OnboardingHint == nil and attrs.OnboardingGoal == "Reach 1,000 orbs")
+		t.expect(
+			OnboardingHint.text(attrs.OnboardingHint, attrs.OnboardingGoal)
+				== "Next goal: Reach 1,000 orbs"
+		)
+		t.expect(OnboardingHint.text("Tap", nil) == "Tap" and OnboardingHint.text(nil, nil) == nil)
+	end)
+
+	t.test(
+		"wired templates start, tick, publish and forget onboarding, and show the hint",
+		function()
+			for _, template in WIRED do
+				local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+				for _, call in
+					{
+						"onboarding.start(",
+						"onboarding.tick(",
+						"onboarding.publish(",
+						"onboarding.left(",
+					}
+				do
+					t.expect(string.find(server, call, 1, true), `{template} server lacks {call}`)
+				end
+				local client = fs.readFile(`templates/{template}/src/client/init.client.luau`)
+				t.expect(
+					string.find(client, "OnboardingHint.mount(", 1, true),
+					`{template} client lacks the hint`
+				)
+			end
+		end
+	)
 end
