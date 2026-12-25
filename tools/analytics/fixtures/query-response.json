@@ -8,6 +8,11 @@
     { "name": "ARPDAU", "value": 2.15 },
     { "name": "ARPPU", "value": 96.4 },
     { "name": "DailyActiveUsers", "value": 2400 },
-    { "name": "CustomEvent.ScriptError", "value": 18 }
+    { "name": "CustomEvent.ScriptError", "value": 18 },
+    { "name": "CustomEvent.SessionUnder3m", "value": 200 },
+    { "name": "CustomEvent.Session3to8m", "value": 300 },
+    { "name": "CustomEvent.Session8to12m", "value": 250 },
+    { "name": "CustomEvent.Session12to20m", "value": 150 },
+    { "name": "CustomEvent.SessionOver20m", "value": 100 }
   ]
 }

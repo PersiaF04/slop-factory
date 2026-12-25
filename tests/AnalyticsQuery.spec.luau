@@ -17,7 +17,9 @@ return function(t)
 		t.expect(result.dau == 2400 and result.errors == 18)
 		t.expect(result.cohort == 1180, "smaller of the D1 and D7 cohorts")
 		t.expect(seen.method == "POST" and string.find(seen.url, "4100000001", 1, true))
-		t.expect(seen.body.date == "2026-12-24" and #seen.body.metrics == 7)
+		t.expect(seen.body.date == "2026-12-24" and #seen.body.metrics == 12)
+		t.expect(result.bounce == 0.2 and result.session == 5.5, "from the band counts")
+		t.expect(result.SessionUnder3m == nil, "band counts stay inside the query")
 	end)
 
 	t.test("the key only travels as a header", function()
@@ -39,5 +41,21 @@ return function(t)
 			return { ok = false, status = 403, body = nil }
 		end)
 		t.expect(not ok and string.find(tostring(err), "universe 77 failed: HTTP 403", 1, true))
+	end)
+	t.test("bounce and the median band's midpoint from the session bands", function()
+		local function counts(a, b, c, d, e)
+			return Query.sessions({
+				SessionUnder3m = a,
+				Session3to8m = b,
+				Session8to12m = c,
+				Session12to20m = d,
+				SessionOver20m = e,
+			})
+		end
+		local bounce, median = counts(10, 0, 40, 30, 20)
+		t.expect(bounce == 0.1 and median == 10, `{bounce} {median}`)
+		t.expect(select(2, counts(0, 0, 0, 60, 40)) == 16, "12-20 band")
+		t.expect(select(2, counts(0, 0, 0, 0, 5)) == 25, "open top band sits above 20")
+		t.expect(select(2, counts(5, 0, 0, 0, 0)) == 1.5 and counts() == nil)
 	end)
 end

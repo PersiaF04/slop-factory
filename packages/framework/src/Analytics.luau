@@ -30,6 +30,21 @@ Analytics.CUSTOM = {
 	"Tamed",
 	"Traded",
 	"OfflineBond",
+	"SessionUnder3m",
+	"Session3to8m",
+	"Session8to12m",
+	"Session12to20m",
+	"SessionOver20m",
+}
+-- Each session also logs 1 to the band its length falls in (`upTo` seconds, exclusive), so the
+-- nightly verdict (tools/analytics) can count bounces before 180 s and find the median band.
+-- The edges are the verdict's bars: 3 min bounce, 8 min keep, the 12-20 min scale band.
+Analytics.SESSION_BANDS = {
+	{ name = "SessionUnder3m", upTo = 180 },
+	{ name = "Session3to8m", upTo = 480 },
+	{ name = "Session8to12m", upTo = 720 },
+	{ name = "Session12to20m", upTo = 1200 },
+	{ name = "SessionOver20m", upTo = math.huge },
 }
 -- The tutorial ends at this onboarding step; leaving before it logs TutorialDropOff.
 Analytics.TUTORIAL_END = "FirstUpgrade"
@@ -116,12 +131,19 @@ function Analytics.new(sink: Sink?, clock: (() -> number)?)
 		end
 	end
 
-	-- Logs session length in seconds, and the last step reached if the player leaves
+	-- Logs session length in seconds and its band, and the last step reached if the player leaves
 	-- mid-tutorial, then forgets the player.
 	function self.left(player: any)
 		local started = joinedAt[player]
 		if started then
-			self.custom(player, "SessionEnded", now() - started)
+			local seconds = now() - started
+			self.custom(player, "SessionEnded", seconds)
+			for _, band in Analytics.SESSION_BANDS do
+				if seconds < band.upTo then
+					self.custom(player, band.name, 1)
+					break
+				end
+			end
 			local done: { [number]: boolean } = stepsDone[player] or {}
 			local tutorialEnd = table.find(Analytics.ONBOARDING, Analytics.TUTORIAL_END) :: number
 			if not done[tutorialEnd] then
