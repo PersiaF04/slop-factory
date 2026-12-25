@@ -103,6 +103,7 @@ local SPECS = {
 	FactoryLiveOps = require("./FactoryLiveOps.spec"),
 	LiveOpsServer = require("./LiveOpsServer.spec"),
 	LiveOpsSaves = require("./LiveOpsSaves.spec"),
+	LiveOpsWired = require("./LiveOpsWired.spec"),
 	StreakPanel = require("./StreakPanel.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
