@@ -46,7 +46,7 @@ The factory only records and recommends. The owner approves every spec, release,
 | Template | Genre | What the player does | Status |
 | --- | --- | --- | --- |
 | `simulator` | Simulator | Trains, hatches pets from eggs, unlocks zones and rebirths | Bot and economy sim pass |
-| `tycoon` | Tycoon | Buys droppers on a plot, collects idle cash and rebirths | Bot and economy sim pass |
+| `tycoon` | Tycoon | Buys droppers on a plot, collects idle cash and rebirths; its world and themed sky build from the spec at server start | Bot and economy sim pass |
 | `obby` | Obstacle course | Climbs hazard stages, unlocks trails and races timed laps | Bot and economy sim pass |
 | `collector` | Collector | Buys characters off a belt, guards a base, steals and trades | Bot and economy sim pass |
 | `grow` | Grow a garden | Plants seeds, harvests crops, chases rare mutations | Bot and economy sim pass |
