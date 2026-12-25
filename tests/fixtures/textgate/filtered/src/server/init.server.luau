@@ -1,0 +1,7 @@
+local Text = require(script.Framework.Text)
+local text = Text.new()
+local remote = Instance.new("RemoteEvent")
+remote.OnServerEvent:Connect(function(player, note: string)
+	local shown = text.broadcast(note, player.UserId)
+	remote:FireAllClients(shown)
+end)

@@ -1,0 +1,7 @@
+{
+  "date": "2026-12-20",
+  "games": [
+    { "slug": "kite-rush", "cohort": 2000, "d1": 0.319, "d7": 0.105, "arpdau": 2.81, "verdict": "keep" },
+    { "slug": "pebble-tycoon", "cohort": 600, "d1": 0.11, "d7": 0.02, "arpdau": 0.28, "verdict": "watch" }
+  ]
+}
