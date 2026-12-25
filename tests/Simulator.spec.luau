@@ -9,6 +9,7 @@ local Rules = require("../templates/simulator/src/shared/Rules")
 local RewardFx = require("../packages/framework/src/RewardFx")
 local roblox = require("@lune/roblox")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
+local SessionHooks = require("../packages/framework/src/SessionHooks")
 local Trades = require("../packages/framework/src/Trades")
 
 return function(t)
@@ -91,6 +92,33 @@ return function(t)
 				and data.currencies.Breeze == 700
 		)
 	end)
+
+	t.test(
+		"session summary: this session's gains, then the gap to the next zone or rebirth",
+		function()
+			local session = Rules.session()
+			session.earned, session.hatched = 1200, 3
+			local seen = { balance = 1000.4, unlocked = {}, rebirths = 0 }
+			local lines = SessionHooks.summary(
+				Rules.sessionGains(Config, session),
+				Rules.sessionMilestone(Config, seen)
+			)
+			table.sort(lines)
+			t.expect(
+				table.concat(lines, "|") == "+1200 Breeze|+3 pets hatched|4000 to Windy Cliffs"
+			)
+			for _, zone in Config.zones do
+				seen.unlocked[zone.id] = true
+			end
+			local rebirth = Rules.sessionMilestone(Config, seen)
+			t.expect(rebirth.name == "Rebirth" and rebirth.needed == Config.rebirth.baseCost)
+			seen.rebirths = 2
+			t.expect(
+				Rules.sessionMilestone(Config, seen).needed > rebirth.needed,
+				"rebirths cost more"
+			)
+		end
+	)
 
 	t.test("momentum: Train taps in a row build a capped combo; a pause drops it", function()
 		local level, at = Rules.combo(nil, nil, 0), 0
