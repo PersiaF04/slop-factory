@@ -84,7 +84,7 @@ return function(t)
 	-- Commands are read out of backtick spans and standalone lines only, so prose
 	-- words after a command are never mistaken for its arguments.
 	t.test("documented lune commands still exist", function()
-		for _, doc in { "README.md" } do
+		for _, doc in { "README.md", "docs/owner-guide.md" } do
 			local text = fs.readFile(doc)
 			local commands = {}
 			for cmd in string.gmatch(text, "`(lune run tools/[^`\n]+)`") do
