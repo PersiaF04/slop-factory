@@ -46,9 +46,9 @@ returns: { daily: [100, 200, 400, 800, 1500, 2500, 5000], weekend: 1 }
 monetization:
   # Placeholder ids until the products exist on Roblox.
   products:
-    - { id: 21, name: Cash Crate, grant: { currency: Cash, amount: 1000 } }
+    - { id: 21, name: Cash Crate, price: 49, grant: { currency: Cash, amount: 1000 } }
   passes:
-    - { id: 22, name: Double Cash, perk: { bonus: 1 } }
-    - { id: 23, name: Auto Collect, perk: { autoCollect: true } }
+    - { id: 22, name: Double Cash, price: 199, perk: { bonus: 1 } }
+    - { id: 23, name: Auto Collect, price: 99, perk: { autoCollect: true } }
 badges:
   - { id: firstKiln, name: Kiln Starter, description: Reach your first build milestone, on: milestone }
