@@ -5,6 +5,7 @@
 return {
 	template = "grow",
 	name = "Moonpetal Patch",
+	uniqueMechanic = "Grow moonpetal seeds on real time while weather events roll rare mutations",
 	slug = "moonpetal-patch",
 	saveVersion = 1,
 	theme = { primary = "#5f3dc4", accent = "#63e6be" },

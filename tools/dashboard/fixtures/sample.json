@@ -5,10 +5,11 @@
       "slug": "kite-rush",
       "name": "Kite Rush",
       "days": [
-        { "date": "2026-12-14", "dau": 1200, "robux": 3100 },
-        { "date": "2026-12-15", "dau": 1350, "robux": 3900 },
-        { "date": "2026-12-16", "dau": 1500, "robux": 4400 }
+        { "date": "2026-12-14", "dau": 1200, "robux": 3100, "errors": 6 },
+        { "date": "2026-12-15", "dau": 1350, "robux": 3900, "errors": 8 },
+        { "date": "2026-12-16", "dau": 1500, "robux": 4400, "errors": 45 }
       ],
+      "releases": [{ "date": "2026-12-16", "version": "v1.3.0" }],
       "cohorts": [
         { "date": "2026-12-06", "size": 900, "d1": 297, "d7": 99 },
         { "date": "2026-12-07", "size": 1100, "d1": 341, "d7": 110 }

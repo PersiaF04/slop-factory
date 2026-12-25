@@ -47,6 +47,10 @@ containers:
     name: Live-ops tool
     tech: Lune
     path: tools/liveops
+  - id: trailer
+    name: Trailer kit
+    tech: Lune + Remotion
+    path: tools/trailer
   - id: tests
     name: Test suite
     tech: Lune
@@ -67,4 +71,5 @@ relations:
   - [liveops, roblox, writes live config (prices, odds, events)]
   - [factory, elevenlabs, generates SFX]
   - [factory, roblox, uploads assets]
-  - [framework, roblox, sends analytics, saves (ProfileStore), purchases and text filtering]
+  - [framework, roblox, sends analytics, saves (ProfileStore), purchases, text filtering and badges]
+  - [trailer, specs, reads]

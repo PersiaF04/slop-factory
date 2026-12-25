@@ -43,10 +43,25 @@ return function(t)
 				{ "currency: Gems, amount: 100", "currency: Gems, amount: 0", "monetization: " },
 				{ "template: simulator", "template: racer", "template: must be one of simulator" },
 				{ "slots: 3 }", "slots: 3, pets: 9 }", "inventory.pets: is not allowed" },
+				{
+					"uniqueMechanic: [^\n]+",
+					"uniqueMechanic: Kites",
+					"uniqueMechanic: must have at least 20 characters",
+				},
 			}
 		do
 			local spec, errors = errorsFor(case[1], case[2])
 			t.expect(spec == nil and string.find(errors, case[3], 1, true), `{case[2]} -> {errors}`)
+		end
+	end)
+
+	t.test("every template requires uniqueMechanic", function()
+		for _, slug in fs.readDir("games") do
+			local text = fs.readFile(`games/{slug}/spec.yaml`)
+			local template = string.match(text, "\ntemplate:%s*([%w_]+)")
+			local _, errors =
+				Spec.parse(string.gsub(text, "uniqueMechanic: [^\n]+\n", ""), template)
+			t.expect(table.find(errors, "uniqueMechanic: is required"), `{slug} -> {errors[1]}`)
 		end
 	end)
 
@@ -307,5 +322,21 @@ return function(t)
 				table.concat(select(2, Spec.parse(serde.encode("yaml", copy), "raise")), "\n")
 			t.expect(string.find(found, expected, 1, true), `{expected} -> {found}`)
 		end
+	end)
+
+	t.test("any template takes translation overrides, and typos in them are named", function()
+		local spec, errors = Spec.parse(
+			SAMPLE .. '\ntranslations: { "Kite Rush": { es: "Carrera de cometas" } }\n',
+			"simulator"
+		)
+		t.expect(
+			spec ~= nil and spec.translations["Kite Rush"].es == "Carrera de cometas",
+			table.concat(errors, "\n")
+		)
+		local _, typo =
+			Spec.parse(SAMPLE .. '\ntranslations: { "Kite Rsh": { es: "x" } }\n', "simulator")
+		t.expect(typo[1] == "translations.Kite Rsh: not a player-facing string in this spec")
+		local _, bad = Spec.parse(SAMPLE .. "\ntranslations: hola\n", "simulator")
+		t.expect(bad[1] == "translations: must be a map of source text to locales")
 	end)
 end

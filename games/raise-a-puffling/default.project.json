@@ -12,6 +12,7 @@
     },
     "ServerScriptService": { "Server": { "$path": "../../templates/raise/src/server" } },
     "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "../../templates/raise/src/client" } } },
+    "LocalizationService": { "Game": { "$path": "Localization.csv" } },
     "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }
   }
 }

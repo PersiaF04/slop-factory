@@ -12,6 +12,7 @@
     },
     "ServerScriptService": { "Server": { "$path": "../../templates/tycoon/src/server" } },
     "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "../../templates/tycoon/src/client" } } },
+    "LocalizationService": { "Game": { "$path": "Localization.csv" } },
     "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }
   }
 }

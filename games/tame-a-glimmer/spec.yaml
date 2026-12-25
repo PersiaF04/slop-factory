@@ -3,6 +3,7 @@
 template: tame
 name: Tame a Glimmer
 slug: tame-a-glimmer
+uniqueMechanic: Calm wild glimmers with a timing minigame, then bond with them as followers
 saveVersion: 1
 theme: { primary: "#4c6ef5", accent: "#ffd43b" }
 # Each creature lives in one zone and spawns there by its rarity's weight.
