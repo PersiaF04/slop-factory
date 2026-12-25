@@ -14,7 +14,9 @@ function Zones.box(cframeLike: any, size: Vector3): Zone
 	local function contains(point: Vector3): boolean
 		local cf = if typeof(cframeLike) == "CFrame" then cframeLike else cframeLike.CFrame
 		local p = cf:PointToObjectSpace(point)
-		return math.abs(p.X) <= size.X / 2 and math.abs(p.Y) <= size.Y / 2 and math.abs(p.Z) <= size.Z / 2
+		return math.abs(p.X) <= size.X / 2
+			and math.abs(p.Y) <= size.Y / 2
+			and math.abs(p.Z) <= size.Z / 2
 	end
 	return { contains = contains }
 end
@@ -39,7 +41,7 @@ function Zones.step(
 ): ({ [any]: { Zone } }, { [any]: { Zone } })
 	local entered, exited = {}, {}
 	for key, point in positions do
-		local inZones = inside[key] or {}
+		local inZones: { [Zone]: boolean } = inside[key] or {}
 		inside[key] = inZones
 		for _, zone in zones do
 			if zone.contains(point) then
@@ -56,7 +58,7 @@ function Zones.step(
 		end
 	end
 	for key, inZones in inside do
-		if positions[key] == nil then
+		if not positions[key] then
 			for zone in inZones do
 				exited[key] = exited[key] or {}
 				table.insert(exited[key], zone)
