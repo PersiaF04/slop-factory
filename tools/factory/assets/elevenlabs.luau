@@ -33,8 +33,10 @@ function ElevenLabs.new(apiKey: string, request: (options: any) -> any)
 	end
 
 	-- Text to speech with one of the account's voices (a stock or designed voice, never a clone).
-	function self.speak(text: string, voiceId: string): string
-		return post(TTS .. voiceId, { text = text, model_id = "eleven_multilingual_v2" }, "speech")
+	-- `settings` (e.g. { stability = 0.3, style = 0.9 }) push a read towards over-the-top.
+	function self.speak(text: string, voiceId: string, settings: any?): string
+		local body = { text = text, model_id = "eleven_multilingual_v2", voice_settings = settings }
+		return post(TTS .. voiceId, body, "speech")
 	end
 
 	return self
