@@ -7,10 +7,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Tame.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Goals = require(ReplicatedStorage.Tame.Goals)
 local Hooks = require(ReplicatedStorage.Tame.Hooks)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Tame.Rules)
+local Style = require(ReplicatedStorage.Framework.Style)
+local Trade = require(ReplicatedStorage.Tame.Trade)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local accent = Color3.fromHex(Config.theme.accent)
@@ -21,11 +24,18 @@ end
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "TameUI", false
+local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 local function make(class: string, parent: Instance, props: { [string]: any }): any
 	local o = Instance.new(class)
 	for key, value in props do
 		(o :: any)[key] = value
+	end
+	if o:IsA("TextLabel") or o:IsA("TextButton") then
+		(o :: any).Font = (Enum.Font :: any)[style.font]
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+			style.outline, Enum.ApplyStrokeMode.Border, o
 	end
 	o.Parent = parent
 	return o
@@ -35,7 +45,10 @@ local function button(parent: Instance, text: string, size: UDim2, onTap: () -> 
 	local b = make("TextButton", parent, { Text = text, TextScaled = true, Size = size })
 	b.BackgroundColor3 = accent
 	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
-	b.Activated:Connect(onTap)
+	b.Activated:Connect(function()
+		Feedback.play(gui, "Tap", "tap", { target = b })
+		onTap()
+	end)
 	return b
 end
 
@@ -90,8 +103,16 @@ for _, part in wild:GetChildren() do
 	prompt(part)
 end
 
+-- Game feel (#295): a tame pops and bursts (rarer ones are a "wow"); a miss is the funny
+-- fail, the creature zooming off; every server-confirmed result answers with Feedback.
 remotes.TameResult.OnClientEvent:Connect(function(outcome: string, id: string)
-	status.Text = `{names[id] or id}: {outcome}`
+	status.Text = Rules.outcomeText(outcome, names[id] or id)
+	local kind = Rules.outcomeFeel(Config, outcome, id)
+	if kind == "fail" then
+		Feedback.play(gui, "Miss", "fail", { target = status })
+	elseif kind then
+		Feedback.play(gui, "Tame", kind, { amount = 1, target = status })
+	end
 end)
 
 -- Roster panel with follow toggles, and follower parts drawn behind the character.
@@ -102,8 +123,17 @@ local list = make("ScrollingFrame", gui, {
 })
 make("UIListLayout", list, {})
 local followers: { BasePart } = {}
+local trading: any = nil -- the open trade's view from the server, or nil
+local levels: { [string]: number } = {}
 remotes.RosterSync.OnClientEvent:Connect(function(roster)
 	showGoals(roster)
+	for uid, creature in roster do
+		local level = Rules.level(Config, creature.bond)
+		if levels[uid] and level > levels[uid] then
+			Feedback.play(gui, "LevelUp", "reward", { target = goals })
+		end
+		levels[uid] = level
+	end
 	list:ClearAllChildren()
 	make("UIListLayout", list, {})
 	for _, part in followers do
@@ -112,9 +142,20 @@ remotes.RosterSync.OnClientEvent:Connect(function(roster)
 	table.clear(followers)
 	for uid, creature in roster do
 		local text = Rules.rosterLabel(Config, creature)
-		button(list, text, UDim2.new(1, 0, 0, 44), function()
-			remotes.Follow:FireServer(uid, not creature.following)
+		local maxed = Rules.level(Config, creature.bond) >= Config.bond.maxLevel
+		local row = button(list, text, UDim2.new(if maxed then 0.65 else 1, 0, 0, 44), function()
+			if trading then -- while trading, a tap adds or removes it from the offer
+				remotes.TradeOffer:FireServer(Trade.toggle(trading.mine, uid))
+			else
+				remotes.Follow:FireServer(uid, not creature.following)
+			end
 		end)
+		if maxed then -- prestige: a Release button beside every max-level creature
+			button(row, Rules.TEXT.release, UDim2.fromScale(0.5, 1), function()
+				remotes.Release:FireServer(uid)
+			end).Position =
+				UDim2.fromScale(1.02, 0)
+		end
 		if creature.following then
 			local part = make(
 				"Part",
@@ -169,6 +210,9 @@ remotes.WelcomeBack.OnClientEvent:Connect(function(bond: number)
 end)
 remotes.DailyResult.OnClientEvent:Connect(function(paid: number, streak: number)
 	status.Text = Hooks.dailyText(paid, streak)
+	if paid > 0 then
+		Feedback.play(gui, "Daily", "reward", { amount = paid, target = status })
+	end
 end)
 local surge = make("TextLabel", gui, {
 	TextScaled = true,
@@ -181,6 +225,59 @@ task.spawn(function()
 	while true do
 		surge.Text = Hooks.surgeText(workspace:GetServerTimeNow())
 		task.wait(1)
+	end
+end)
+
+-- Trading: a button per other player (both must ask), then a panel with both offers.
+local people = make("Frame", gui, {
+	BackgroundTransparency = 1,
+	Size = UDim2.fromScale(0.3, 0.2),
+	Position = UDim2.fromScale(0.68, 0.58),
+})
+make("UIListLayout", people, {})
+local function listPeople()
+	people:ClearAllChildren()
+	make("UIListLayout", people, {})
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			button(people, Trade.label("ask", other.DisplayName), UDim2.new(1, 0, 0, 44), function()
+				remotes.TradeAsk:FireServer(other.UserId)
+			end)
+		end
+	end
+end
+Players.PlayerAdded:Connect(listPeople)
+Players.PlayerRemoving:Connect(function()
+	task.defer(listPeople)
+end)
+listPeople()
+local panel = make("Frame", gui, {
+	Visible = false,
+	Size = UDim2.fromScale(0.4, 0.3),
+	Position = UDim2.fromScale(0.3, 0.3),
+})
+local offers = make("TextLabel", panel, { TextScaled = true, Size = UDim2.fromScale(1, 0.6) })
+make("UITextSizeConstraint", offers, { MinTextSize = 14 })
+local confirm = button(panel, "", UDim2.fromScale(0.48, 0.3), function()
+	remotes.TradeConfirm:FireServer()
+end)
+confirm.Position = UDim2.fromScale(0, 0.65)
+button(panel, Trade.TEXT.cancel, UDim2.fromScale(0.48, 0.3), function()
+	remotes.TradeCancel:FireServer()
+end).Position =
+	UDim2.fromScale(0.52, 0.65)
+remotes.TradeAsked.OnClientEvent:Connect(function(name: string)
+	status.Text = Trade.label("asked", name, name)
+end)
+remotes.TradeSync.OnClientEvent:Connect(function(view)
+	trading, panel.Visible = view, view ~= nil
+	if view then
+		local theirs = {}
+		for _, id in view.theirs do
+			table.insert(theirs, names[id] or id)
+		end
+		offers.Text = Trade.label("offers", view.with, #view.mine, table.concat(theirs, ", "))
+		confirm.Text = Trade.label(if view.confirmed[1] then "waiting" else "confirm")
 	end
 end)
 

@@ -7,13 +7,15 @@ return {
 	audience = "all-ages",
 	name = "Goofball Heist",
 	uniqueMechanic = "Grab goofballs off a shared conveyor and sneak them out of rival bases before the tag",
-	saveVersion = 2,
+	saveVersion = 3,
 	currencies = { "Cash" },
 	cash = "Cash",
 	base = { slots = 4, storage = 20 },
 	belt = { every = 3, size = 5, lifetime = 20 },
 	steal = { seconds = 20, range = 30, tagRange = 8 },
 	lock = { seconds = 30, cooldown = 60 },
+	-- Away, placed characters keep earning at half pay for up to 2 hours.
+	idle = { maxOfflineSeconds = 7200, rate = 0.5 },
 	-- Rebirth: spend Cash, give up every character, earn +50% Cash for good. Greedy play
 	-- rebirths in about 10 minutes with no wait over 5 (tests/Collector.spec.luau).
 	rebirth = {

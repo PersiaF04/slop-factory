@@ -7,13 +7,10 @@ local PENDING = {
 	simulator = true,
 	tycoon = true,
 	obby = true,
-	collector = true,
 	grow = true,
-	tame = true,
 	rng = true,
 	defense = true,
 	rpg = true,
-	fighter = true,
 }
 
 return function(t)

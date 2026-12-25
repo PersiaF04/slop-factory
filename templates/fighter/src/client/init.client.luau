@@ -1,6 +1,6 @@
 -- Fighter client: phone-first HUD styled by the spec's `style` (Style presets). Rank, coins
 -- and stats at the top, the raid boss's health bar, a train button per stat, four technique
--- slots (the strongest unlocked), Transform with its title card, and store buttons. Every action is bound through device/Actions to a key, a gamepad button and a
+-- slots (the strongest unlocked), Transform with its title card, dojo gear and store buttons. Every action is bound through device/Actions to a key, a gamepad button and a
 -- touch button. Display only: the server owns stats, timers, boss health and coins.
 local ContextActionService = game:GetService("ContextActionService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -14,8 +14,10 @@ local Actions = require(Framework.device.Actions)
 local Accessibility = require(Framework.Accessibility)
 local AvatarFx = require(Framework.AvatarFx)
 local Device = require(Framework.device.Device)
+local Feedback = require(Framework.Feedback)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
+local Rules = require(ReplicatedStorage.Fighter.Rules)
 local Style = require(Framework.Style)
 local StyleFx = require(Framework.StyleFx)
 local remotes = ReplicatedStorage:WaitForChild("FighterRemotes")
@@ -74,7 +76,17 @@ end
 local header = label({ Size = UDim2.fromScale(0.5, 0.06), Position = UDim2.fromScale(0.25, 0.02) })
 local statsLine =
 	label({ Size = UDim2.fromScale(0.5, 0.04), Position = UDim2.fromScale(0.25, 0.09) })
-local bossBack = label({ Size = UDim2.fromScale(0.4, 0.04), Position = UDim2.fromScale(0.3, 0.15) })
+-- The next goal (▶, nearest milestone) and the longer one (★), under the stats line.
+local goalLine =
+	label({ Size = UDim2.fromScale(0.5, 0.035), Position = UDim2.fromScale(0.25, 0.135) })
+local function goalText(icon: string, goal: any?): string
+	if not goal then
+		return ""
+	end
+	local stat = if goal.stat then `{goal.stat} ` else ""
+	return `{icon} {goal.name} {stat}{math.floor(goal.have)}/{goal.need}   `
+end
+local bossBack = label({ Size = UDim2.fromScale(0.4, 0.04), Position = UDim2.fromScale(0.3, 0.18) })
 local bossFill = Instance.new("Frame")
 bossFill.BackgroundColor3, bossFill.Size, bossFill.Parent =
 	Color3.fromHex(Config.theme.primary), UDim2.fromScale(1, 1), bossBack
@@ -126,6 +138,13 @@ for i = 1, 4 do
 			if slot.id then
 				remotes.Hit:FireServer(slot.id)
 				StyleFx.impact(gui, style)
+				local damage = 0 -- the technique's base damage pops; the server applies multipliers
+				for _, technique in Config.techniques do
+					damage = if technique.id == slot.id then technique.damage else damage
+				end
+				local feel =
+					{ target = slot.button, amount = damage, lowEnd = Device.read().lowEnd }
+				Feedback.play(gui, "Hit", "reward", feel)
 			end
 		end
 	)
@@ -151,16 +170,11 @@ local store = table.clone(Config.monetization.passes)
 for _, product in Config.monetization.products do
 	table.insert(store, product)
 end
-local storeKeys = { Enum.KeyCode.G, Enum.KeyCode.H, Enum.KeyCode.J, Enum.KeyCode.K }
-local storePads = {
-	Enum.KeyCode.DPadDown,
-	Enum.KeyCode.ButtonL3,
-	Enum.KeyCode.ButtonR3,
-	Enum.KeyCode.ButtonSelect,
-}
+local storeKeys = { Enum.KeyCode.G, Enum.KeyCode.H, Enum.KeyCode.J }
+local storePads = { Enum.KeyCode.DPadDown, Enum.KeyCode.ButtonL3, Enum.KeyCode.ButtonR3 }
 for i, item in store do
 	if i > #storeKeys then
-		break -- room for four store buttons, each with its own key and gamepad button
+		break -- room for three store buttons, each with its own key and gamepad button
 	end
 	action(
 		`Store{i}`,
@@ -181,6 +195,24 @@ for i, item in store do
 	)
 end
 
+-- The next dojo gear for coins (hidden once all is owned); the server checks price and order.
+local nextGear: any = Config.gear[1]
+local gearButton = action(
+	"BuyGear",
+	{
+		Text = Config.gear[1].name,
+		Size = UDim2.fromScale(0.2, 0.07),
+		Position = UDim2.fromScale(0.4, 0.69),
+	},
+	Enum.KeyCode.K,
+	Enum.KeyCode.ButtonSelect,
+	function()
+		if nextGear then
+			remotes.BuyGear:FireServer(nextGear.id)
+		end
+	end
+)
+
 -- Full-screen title card when a transformation starts (the style decides its look and length).
 local card = label({
 	Text = Config.transformation.name,
@@ -192,16 +224,35 @@ local card = label({
 })
 
 local lastTransform: number? = nil -- the first sync only records it, so joining shows no card
+local lastView: any = nil
 remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
+	-- Game feel (#295) for server-confirmed changes: a pop per train, a wow per rank or unlock.
+	local moments, lowEnd = Rules.moments(lastView, view), Device.read().lowEnd
+	lastView = view
+	if moments.trained then
+		Feedback.play(gui, "Train", "tap", { amount = moments.trained, lowEnd = lowEnd })
+	end
+	if moments.gear then
+		Feedback.play(gui, "Gear", "reward", { target = gearButton, lowEnd = lowEnd })
+	end
+	if moments.rankUp or moments.unlocked then
+		Feedback.play(gui, "RankUp", "wow", { target = header, lowEnd = lowEnd })
+	end
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.coins)
 	header.Text =
-		`{view.rank} · {view.rankName} · {Config.coins}: {balance and balance.Value or 0}`
+		`{view.rank} · {view.rankName} · {Config.coins}: {balance and balance.Value or 0} · 🔥{view.streak}`
 	local parts = {}
 	for _, stat in Config.stats do
 		table.insert(parts, `{stat} {math.floor(view.stats[stat] or 0)}`)
 	end
 	statsLine.Text = table.concat(parts, "  ")
+	-- With every milestone met the raid boss's bar is the goal left on screen.
+	goalLine.Text = goalText("▶", view.goals.next) .. goalText("★", view.goals.long)
+	goalLine.Visible = goalLine.Text ~= ""
+	nextGear = Config.gear[view.gear + 1]
+	gearButton.Visible = nextGear ~= nil
+	gearButton.Text = if nextGear then `{nextGear.name} · {nextGear.cost} {Config.coins}` else ""
 	local unlocked = {}
 	for _, technique in Config.techniques do
 		if table.find(view.techniques, technique.id) then
@@ -225,6 +276,7 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 		end
 		card.Text = tier.name
 		StyleFx.transition(gui, style)
+		Feedback.play(gui, "Transform", "wow", { target = card, lowEnd = Device.read().lowEnd })
 		-- On our own avatar (a local effect): charge up, then burst into the tier's form with an
 		-- impact flash and its title card. A single-form spec shows the style's strongest aura.
 		local function burst()
@@ -262,5 +314,22 @@ remotes:WaitForChild("RaidSync").OnClientEvent:Connect(function(raid)
 	bossFill.Size = UDim2.fromScale(raid.health / health, 1)
 end)
 
-OnboardingHint.mount(gui, player, 0.21) -- first-minute hints, under the boss bar
+-- Power board: the top three and our own row with the gap to pass the next fighter, always on
+-- screen under the store (no toggle, so it costs no input binding).
+local boardRows = {}
+for i = 1, 4 do
+	boardRows[i] = label({
+		Visible = false,
+		BackgroundTransparency = 0.4,
+		Size = UDim2.fromScale(0.2, 0.04),
+		Position = UDim2.fromScale(0.02, 0.46 + (i - 1) * 0.045),
+	})
+end
+remotes:WaitForChild("BoardSync").OnClientEvent:Connect(function(rows: { string })
+	for i, row in boardRows do
+		row.Visible, row.Text = rows[i] ~= nil, rows[i] or ""
+	end
+end)
+
+OnboardingHint.mount(gui, player, 0.24) -- first-minute hints, under the boss bar
 gui.Parent = player:WaitForChild("PlayerGui")
