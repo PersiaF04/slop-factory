@@ -205,7 +205,10 @@ return function(t)
 		end
 		short, long = Rules.goals(Config, index, 0)
 		t.expect(long == "Roll every wisp x4: 0/6", long)
-		t.expect(Rules.goalLines(Config, {}, 0) == "Roll your first wisp\nIndex 0/6: find them all")
+		t.expect(
+			Rules.goalLines(Config, {}, 0)
+				== "Roll your first wisp\nIndex 0/6: find them all\nSet Common 0/2: +10% luck (now +0% luck)"
+		)
 	end)
 
 	t.test("each streak day's claim grants free potions, once", function()
