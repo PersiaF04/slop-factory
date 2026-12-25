@@ -162,4 +162,47 @@ function World.build(config: any, MapKit: any, rbx: any, parent: any): any
 	return { root = root, spawn = spawn }
 end
 
+-- Sky and light per theme: a warm afternoon for a light primary colour, a lantern-lit dusk
+-- for a dark one, the haze tinted from the theme and procedural clouds (no skybox assets).
+World.SKY = {
+	day = { clock = 15, brightness = 2.6, density = 0.32, haze = 1.2, cover = 0.5, stars = 0 },
+	dusk = {
+		clock = 18.6,
+		brightness = 1.6,
+		density = 0.42,
+		haze = 2.4,
+		cover = 0.65,
+		stars = 2500,
+	},
+}
+
+function World.preset(theme: { primary: string }): string
+	local function channel(i: number): number
+		return tonumber(string.sub(theme.primary, 2 + i * 2, 3 + i * 2), 16) :: number / 255
+	end
+	local luma = 0.299 * channel(0) + 0.587 * channel(1) + 0.114 * channel(2)
+	return if luma >= 0.45 then "day" else "dusk"
+end
+
+function World.sky(config: any, MapKit: any, rbx: any, lighting: any, terrain: any?)
+	local theme = config.theme or World.THEME
+	local preset, palette = World.SKY[World.preset(theme)], MapKit.palette(theme)
+	local function tint(rgb: { number }, white: number): any
+		return rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3]):Lerp(rbx.Color3.new(1, 1, 1), white)
+	end
+	lighting.ClockTime, lighting.Brightness = preset.clock, preset.brightness
+	lighting.OutdoorAmbient = tint(palette.light, 0.55)
+	local sky = rbx.Instance.new("Sky")
+	sky.StarCount, sky.SunAngularSize, sky.MoonAngularSize, sky.Parent =
+		preset.stars, 12, 9, lighting
+	local atmosphere = rbx.Instance.new("Atmosphere")
+	atmosphere.Density, atmosphere.Haze = preset.density, preset.haze
+	atmosphere.Color, atmosphere.Decay = tint(palette.light, 0.45), tint(palette.accent, 0.3)
+	atmosphere.Parent = lighting
+	if terrain then
+		local clouds = rbx.Instance.new("Clouds")
+		clouds.Cover, clouds.Density, clouds.Parent = preset.cover, 0.6, terrain
+	end
+end
+
 return World
