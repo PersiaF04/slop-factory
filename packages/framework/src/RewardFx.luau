@@ -73,7 +73,11 @@ end
 
 -- Server: tell every client about this pull when it is toast-worthy. `remote` is the
 -- RewardToast RemoteEvent (a fake in specs); returns true when it fired.
-function RewardFx.toast(remote: any, rarities: { { name: string } }, event: { player: string, item: string, rarity: string }): boolean
+function RewardFx.toast(
+	remote: any,
+	rarities: { { name: string } },
+	event: { player: string, item: string, rarity: string }
+): boolean
 	if not RewardFx.isToastWorthy(rarities, event.rarity) then
 		return false
 	end

@@ -30,7 +30,8 @@ return function(t)
 	t.test("colours step up the rarity ladder", function()
 		t.expect(RewardFx.rarityColour(RARITIES, "Common") == RewardFx.RANK_COLOURS[1])
 		t.expect(RewardFx.rarityColour(RARITIES, "Legendary") == RewardFx.RANK_COLOURS[3])
-		local many = { { name = "a" }, { name = "b" }, { name = "c" }, { name = "d" }, { name = "e" } }
+		local many =
+			{ { name = "a" }, { name = "b" }, { name = "c" }, { name = "d" }, { name = "e" } }
 		t.expect(RewardFx.rarityColour(many, "e") == RewardFx.RANK_COLOURS[4], "clamped at the top")
 	end)
 
@@ -63,8 +64,17 @@ return function(t)
 		}
 		local pull = { player = "Alex", item = "Toastronaut", rarity = "Common" }
 		t.expect(not RewardFx.toast(remote, RARITIES, pull) and #fired == 0)
-		t.expect(RewardFx.toast(remote, RARITIES, { player = "Alex", item = "Toastronaut", rarity = "Legendary" }))
+		t.expect(
+			RewardFx.toast(
+				remote,
+				RARITIES,
+				{ player = "Alex", item = "Toastronaut", rarity = "Legendary" }
+			)
+		)
 		t.expect(#fired == 1 and fired[1].item == "Toastronaut")
-		t.expect(RewardFx.toastText("Alex", "Toastronaut", "Legendary") == "Alex pulled Legendary Toastronaut!")
+		t.expect(
+			RewardFx.toastText("Alex", "Toastronaut", "Legendary")
+				== "Alex pulled Legendary Toastronaut!"
+		)
 	end)
 end
