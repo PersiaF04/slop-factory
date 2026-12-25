@@ -1,5 +1,6 @@
 --!strict
--- Pure tycoon rules: plot claims and build buttons.
+-- Pure tycoon rules: plot claims, build buttons, dropper income, the collector, idle
+-- income, passes and rebirth.
 -- data.built[id] = true for every bought button; data.pending is cash waiting in the collector.
 
 local Rules = {}
@@ -54,6 +55,83 @@ function Rules.buy(config: any, economy: any, owner: any, data: any, id: string)
 		data.built[id] = true
 	end
 	return ok, reason
+end
+
+-- Cash the built droppers drop at whole second `second`, scaled and floored.
+function Rules.drops(config: any, data: any, second: number, multiplier: number): number
+	local total = 0
+	for _, button in config.buttons do
+		if
+			button.kind == "dropper"
+			and (data.built or {})[button.id]
+			and second % button.interval == 0
+		then
+			total += button.value
+		end
+	end
+	return math.floor(total * multiplier)
+end
+
+-- Collecting moves the collector's cash into the balance in one ledger entry.
+function Rules.collect(config: any, economy: any, owner: any, data: any): number
+	local pending = data.pending or 0
+	if pending <= 0 then
+		return 0
+	end
+	local ok = economy:apply(
+		owner,
+		data,
+		{ currency = config.cash, amount = pending, reason = "Gameplay" }
+	)
+	if not ok then
+		return 0
+	end
+	data.pending = 0
+	return pending
+end
+
+-- Cash per second of the built droppers, before multipliers.
+function Rules.perSecond(config: any, data: any): number
+	local total = 0
+	for _, button in config.buttons do
+		if button.kind == "dropper" and (data.built or {})[button.id] then
+			total += button.value / button.interval
+		end
+	end
+	return total
+end
+
+-- Idle income: while away the base earns `idle.rate` of its usual pay into the collector,
+-- for at most `idle.maxOfflineSeconds`. A clock that went backwards pays nothing.
+function Rules.offline(config: any, data: any, now: number, multiplier: number): number
+	local away = math.clamp(now - (data.lastSeen or now), 0, config.idle.maxOfflineSeconds)
+	local amount = math.floor(Rules.perSecond(config, data) * away * config.idle.rate * multiplier)
+	data.pending = (data.pending or 0) + amount
+	data.lastSeen = now
+	return amount
+end
+
+-- Owned pass perks (`owns(passId)`): summed cash bonus and whether collecting is automatic.
+function Rules.perks(config: any, owns: (passId: number) -> boolean): (number, boolean)
+	local bonus, autoCollect = 0, false
+	for _, pass in config.monetization.passes do
+		if owns(pass.id) then
+			bonus += pass.perk.bonus or 0
+			autoCollect = autoCollect or pass.perk.autoCollect == true
+		end
+	end
+	return bonus, autoCollect
+end
+
+-- Cash multiplier, the same stack as Multipliers.total: rebirth and cash-pass sources multiply.
+function Rules.multiplier(config: any, data: any, passBonus: number): number
+	return (1 + config.rebirth.bonusPerRebirth * (data.rebirths or 0)) * (1 + passBonus)
+end
+
+-- After a successful Rebirth.perform the base is torn down to build again.
+function Rules.teardown(data: any)
+	data.built = {}
+	data.pending = 0
 end
 
 -- Defaults for a new save, derived from the config.

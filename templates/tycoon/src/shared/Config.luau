@@ -48,6 +48,14 @@ return {
 			requires = "walls",
 		},
 	},
+	rebirth = {
+		currency = "Cash",
+		baseCost = 10000,
+		growth = 2,
+		bonusPerRebirth = 0.25,
+		reset = { "Cash" },
+	},
+	idle = { maxOfflineSeconds = 7200, rate = 0.5 },
 	monetization = {
 		products = {
 			{ id = 21, name = "Cash Crate", grant = { currency = "Cash", amount = 1000 } },
