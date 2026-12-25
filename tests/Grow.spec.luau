@@ -79,4 +79,49 @@ return function(t)
 		t.expect(Rules.sell(Config, economy, "p", data) == 0 and data.currencies.Coins == 60)
 		t.expect(Rules.value(Config, { seed = "retired" }) == 0, "seed left the spec")
 	end)
+
+	t.test("the shop sells its stock, then restocks on its timer or on demand", function()
+		local economy = Economy.new(Config.currencies)
+		local data = Rules.defaults(Config)
+		data.currencies.Coins = 1600
+		t.expect(Rules.buySeed(Config, economy, "p", data, "starroot", 100), "first visit stocks")
+		t.expect(data.seeds.starroot == 1 and data.currencies.Coins == 100)
+		t.expect(not Rules.buySeed(Config, economy, "p", data, "starroot", 399), "sold out")
+		t.expect(Rules.buySeed(Config, economy, "p", data, "glowbean", 399))
+		t.expect(data.shop.stock.glowbean == 7 and data.currencies.Coins == 90)
+		data.currencies.Coins = 1500
+		t.expect(Rules.buySeed(Config, economy, "p", data, "starroot", 400), "restocked at 400")
+		t.expect(not Rules.restock(Config, data, 401) and data.shop.stock.starroot == 0)
+		t.expect(Rules.restock(Config, data, 401, true) and data.shop.stock.starroot == 1)
+		t.expect(data.shop.restockAt == 701, "Restock Now restarts the timer")
+		t.expect(not Rules.buySeed(Config, economy, "p", data, "starroot", 402), "can't afford")
+		t.expect(data.shop.stock.starroot == 1 and data.seeds.starroot == 2)
+		t.expect(not Rules.buySeed(Config, economy, "p", data, "nothing", 402), "unknown seed")
+	end)
+
+	t.test("expansions add beds at rising prices up to the cap", function()
+		local economy = Economy.new(Config.currencies)
+		local data = Rules.defaults(Config)
+		data.currencies.Coins = 5000
+		for n = 1, 4 do
+			t.expect(Rules.expansionCost(Config, data) == 500 * n)
+			t.expect(Rules.expand(Config, economy, "p", data))
+		end
+		t.expect(Rules.slots(Config, data) == 18 and data.currencies.Coins == 0)
+		t.expect(
+			Rules.expansionCost(Config, data) == nil
+				and not Rules.expand(Config, economy, "p", data)
+		)
+	end)
+
+	t.test("weather follows the clock and cycles its events", function()
+		t.expect(
+			Rules.weather(Config, 0).id == "Moonrain" and Rules.weather(Config, 179).boost == 2
+		)
+		t.expect(Rules.weather(Config, 180) == nil and Rules.weather(Config, 899) == nil)
+		t.expect(
+			Rules.weather(Config, 900).id == "Starfall"
+				and Rules.weather(Config, 1800).id == "Moonrain"
+		)
+	end)
 end
