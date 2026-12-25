@@ -1,0 +1,76 @@
+-- Sample game spec for the tower defence template ("Mossgate Defence", an original theme with
+-- units and enemies made for this project). The factory CLI generates this from a spec.
+-- Product and pass ids are placeholders until the game's products exist on Roblox.
+
+return {
+	name = "Mossgate Defence",
+	saveVersion = 1,
+	currencies = { "Coins", "Gems" },
+	match = { cash = 250, lives = 20, players = 4, waves = 10 },
+	-- Wave n has count + (n - 1) * countGrowth enemies; health and speed grow per wave.
+	waves = { count = 6, countGrowth = 2, health = 1.18, speed = 1.03, bossEvery = 5, spacing = 1 },
+	difficulties = {
+		{ id = "easy", name = "Easy", health = 0.75, lives = 30, reward = 0.8 },
+		{ id = "normal", name = "Normal", health = 1, lives = 20, reward = 1 },
+		{ id = "hard", name = "Hard", health = 1.5, lives = 10, reward = 1.5 },
+	},
+	enemies = {
+		{ id = "slug", name = "Grumble Slug", health = 20, speed = 4, reward = 6 },
+		{ id = "beetle", name = "Rust Beetle", health = 45, speed = 3, reward = 10 },
+		{
+			id = "toad",
+			name = "Thunder Toad",
+			health = 600,
+			speed = 1.5,
+			reward = 120,
+			boss = true,
+		},
+	},
+	-- Units are the collection's collectibles: summoned between matches, placed during them.
+	collection = {
+		rarities = {
+			{ name = "Common", weight = 70 },
+			{ name = "Rare", weight = 25 },
+			{ name = "Mythic", weight = 5 },
+		},
+		collectibles = {
+			{
+				id = "pebble_flinger",
+				name = "Pebble Flinger",
+				rarity = "Common",
+				value = 1,
+				cost = 100,
+				range = 14,
+				damage = 6,
+				fireRate = 1.5,
+				upgrades = { { cost = 80, damage = 4 }, { cost = 160, damage = 8, range = 4 } },
+			},
+			{
+				id = "frost_fern",
+				name = "Frost Fern",
+				rarity = "Rare",
+				value = 10,
+				cost = 175,
+				range = 12,
+				damage = 10,
+				fireRate = 1,
+				upgrades = { { cost = 120, damage = 6, fireRate = 0.3 } },
+			},
+			{
+				id = "spark_totem",
+				name = "Spark Totem",
+				rarity = "Mythic",
+				value = 100,
+				cost = 400,
+				range = 18,
+				damage = 40,
+				fireRate = 0.5,
+				upgrades = { { cost = 300, damage = 30, range = 4 } },
+			},
+		},
+	},
+	map = {
+		path = { { 0, 0 }, { 60, 0 }, { 60, 40 }, { 120, 40 } },
+		spots = { { 30, 10 }, { 50, 20 }, { 70, 20 }, { 90, 30 }, { 100, 50 }, { 30, -10 } },
+	},
+}

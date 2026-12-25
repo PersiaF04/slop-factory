@@ -1,7 +1,7 @@
 --!strict
--- Pure grow rules: planting and real-time growth.
+-- Pure grow rules: planting, real-time growth, mutation rolls, harvest and sell.
 -- data.seeds[id] counts owned seeds; data.beds[tostring(i)] is { seed, plantedAt, growSeconds } or nil;
--- data.crops lists harvested crops waiting to be sold. Times are server
+-- data.crops lists harvested { seed, mutation? } waiting to be sold. Times are server
 -- os.time() seconds, saved with the plot, so growth continues while the owner is offline.
 
 local Rules = {}
@@ -55,12 +55,183 @@ function Rules.progress(planting: any, now: number): number
 	return math.clamp((now - planting.plantedAt) / planting.growSeconds, 0, 1)
 end
 
+-- Rolls one mutation id (or nil) from `random()` in [0, 1); `boost` multiplies every chance.
+function Rules.mutation(config: any, random: () -> number, boost: number?): string?
+	local roll, edge = random(), 0
+	for _, mutation in config.mutations do
+		edge += mutation.chance * (boost or 1)
+		if roll < edge then
+			return mutation.id
+		end
+	end
+	return nil
+end
+
+-- Harvests a fully grown bed into data.crops; returns the crop.
+function Rules.harvest(
+	config: any,
+	data: any,
+	bed: number,
+	now: number,
+	random: () -> number,
+	boost: number?
+): any
+	local planting = data.beds[tostring(bed)]
+	if not planting or Rules.progress(planting, now) < 1 then
+		return nil
+	end
+	data.beds[tostring(bed)] = nil
+	local crop = { seed = planting.seed, mutation = Rules.mutation(config, random, boost) }
+	table.insert(data.crops, crop)
+	return crop
+end
+
+-- A crop's sell price; one whose seed left the spec is worth nothing.
+function Rules.value(config: any, crop: any): number
+	local seed = Rules.seed(config, crop.seed)
+	if not seed then
+		return 0
+	end
+	local mult = 1
+	for _, mutation in config.mutations do
+		if mutation.id == crop.mutation then
+			mult = mutation.mult
+		end
+	end
+	return math.floor(seed.sellValue * mult)
+end
+
+-- Sells every crop at the stand through the economy ledger; returns the coins earned.
+function Rules.sell(config: any, economy: any, owner: any, data: any): number
+	local total = 0
+	for _, crop in data.crops do
+		total += Rules.value(config, crop)
+	end
+	if total == 0 then
+		return 0
+	end
+	local ok =
+		economy:apply(owner, data, { currency = config.coins, amount = total, reason = "Sell" })
+	if not ok then
+		return 0
+	end
+	data.crops = {}
+	return total
+end
+
+-- Refills the shop to the spec's stock once its timer is due, or at once when `force` is
+-- set by the Restock Now product. data.shop = { stock = { [id] = n }, restockAt }.
+function Rules.restock(config: any, data: any, now: number, force: boolean?): boolean
+	local shop = data.shop
+	if not force and now < shop.restockAt then
+		return false
+	end
+	for _, seed in config.seeds do
+		shop.stock[seed.id] = seed.stock
+	end
+	shop.restockAt = now + config.restockSeconds
+	return true
+end
+
+-- Buys one seed from the shop through the economy ledger.
+function Rules.buySeed(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	id: string,
+	now: number
+): (boolean, string?)
+	local seed = Rules.seed(config, id)
+	if not seed then
+		return false, "unknown seed"
+	end
+	Rules.restock(config, data, now)
+	if (data.shop.stock[id] or 0) < 1 then
+		return false, "sold out"
+	end
+	local ok, reason = economy:apply(
+		owner,
+		data,
+		{ currency = config.coins, amount = -seed.cost, reason = "Seed" }
+	)
+	if ok then
+		data.shop.stock[id] -= 1
+		data.seeds[id] = (data.seeds[id] or 0) + 1
+	end
+	return ok, reason
+end
+
+-- The next plot expansion's price, or nil once the plot is fully expanded.
+function Rules.expansionCost(config: any, data: any): number?
+	local bought = data.extraSlots // config.expansion.slots
+	return if bought < config.expansion.max then config.expansion.cost * (bought + 1) else nil
+end
+
+function Rules.expand(config: any, economy: any, owner: any, data: any): (boolean, string?)
+	local cost = Rules.expansionCost(config, data)
+	if not cost then
+		return false, "fully expanded"
+	end
+	local ok, reason = economy:apply(
+		owner,
+		data,
+		{ currency = config.coins, amount = -(cost :: number), reason = "Expand" }
+	)
+	if ok then
+		data.extraSlots += config.expansion.slots
+	end
+	return ok, reason
+end
+
+-- The weather event running at `now`, or nil. Pure in time, so every server agrees.
+function Rules.weather(config: any, now: number): any
+	local weather = config.weather
+	if now % weather.every >= weather.lasts then
+		return nil
+	end
+	return weather.events[(now // weather.every) % #weather.events + 1]
+end
+
+-- Pass perks from `owns(passId)`: extra beds (perk.slots) and the growth factor (perk.growth).
+function Rules.perks(config: any, owns: (number) -> boolean): (number, number)
+	local slots, growth = 0, 1
+	for _, pass in config.monetization.passes do
+		if owns(pass.id) then
+			slots += pass.perk.slots or 0
+			growth *= pass.perk.growth or 1
+		end
+	end
+	return slots, growth
+end
+
+-- What the owner's HUD shows: their own garden, shop and the weather, never other players'.
+function Rules.view(config: any, data: any, bonus: number, now: number): { [string]: any }
+	local weather = Rules.weather(config, now)
+	return {
+		seeds = data.seeds,
+		beds = data.beds,
+		crops = #data.crops,
+		shop = data.shop,
+		slots = Rules.slots(config, data, bonus),
+		expansionCost = Rules.expansionCost(config, data),
+		weather = weather and weather.id,
+	}
+end
+
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
 	for _, currency in config.currencies do
 		currencies[currency] = 0
 	end
-	return { currencies = currencies, seeds = {}, beds = {}, crops = {}, extraSlots = 0 }
+	return {
+		currencies = currencies,
+		seeds = {},
+		beds = {},
+		crops = {},
+		extraSlots = 0,
+		shop = { stock = {}, restockAt = 0 },
+	}
 end
 
 return Rules

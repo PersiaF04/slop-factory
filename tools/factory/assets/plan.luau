@@ -1,0 +1,42 @@
+--!strict
+-- Which assets a game needs, per template. Prompts describe generic sounds for the game's
+-- own theme name; they never reference another game.
+
+export type Sound = { key: string, prompt: string, seconds: number }
+export type Image = { key: string, width: number, height: number }
+export type Plan = { sounds: { Sound }, images: { Image } }
+
+local SOUNDS: { [string]: { { string } } } = {
+	simulator = {
+		{ "train", "a quick airy whoosh, light and satisfying, for tapping to train" },
+		{ "hatch", "an egg cracking open followed by a sparkly reveal chime" },
+		{ "rebirth", "a rising magical chime that resolves on a bright chord" },
+	},
+	obby = {
+		{ "checkpoint", "a bright two-note ding for reaching a checkpoint" },
+		{ "skip", "a fast upward swoosh" },
+		{ "finish", "a short cheerful victory fanfare" },
+	},
+}
+
+local Plan = {}
+
+function Plan.build(spec: any): Plan
+	local sounds = {}
+	for _, entry in SOUNDS[spec.template] or {} do
+		table.insert(sounds, {
+			key = entry[1],
+			prompt = `Video game sound effect for "{spec.name}": {entry[2]}. No music, no voice.`,
+			seconds = 1.5,
+		})
+	end
+	return {
+		sounds = sounds,
+		images = {
+			{ key = "icon", width = 512, height = 512 },
+			{ key = "thumbnail", width = 960, height = 540 },
+		},
+	}
+end
+
+return Plan
