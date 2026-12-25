@@ -11,6 +11,7 @@ local Localization = require("./localization")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
 local Style = require("../../packages/framework/src/Style")
+local Transform = require("../../packages/framework/src/Transform")
 
 local Spec = {}
 
@@ -147,6 +148,26 @@ local CHECKS = {
 					`monetization.products[{index}].grant.action: must be skipStage`
 				)
 			end
+		end
+		-- Trails are the climb's wow moments: the first lands early, each later one higher up.
+		local seen, last = {}, 1
+		for index, trail in spec.trails do
+			local path = `trails[{index}]`
+			if seen[trail.id] then
+				table.insert(errors, `{path}.id: duplicate {trail.id}`)
+			elseif trail.stage <= last or trail.stage > #spec.stages + 1 then
+				table.insert(
+					errors,
+					`{path}.stage: must climb, up to the finish ({#spec.stages + 1})`
+				)
+			end
+			seen[trail.id], last = true, trail.stage
+		end
+		if spec.trails[1].stage > 4 then
+			table.insert(
+				errors,
+				"trails[1].stage: must be at most 4 so the first unlock lands early"
+			)
 		end
 	end,
 	tycoon = function(spec: any, errors: { string })
@@ -351,6 +372,34 @@ local CHECKS = {
 			if spec.ranks[index].total <= spec.ranks[index - 1].total then
 				table.insert(errors, `ranks[{index}].total: must be above the rank before`)
 			end
+		end
+		local form = spec.transformation
+		if form.tiers then
+			-- Avatar tiers (#208 part 8); a milestone is a rank or raid boss id reached.
+			local config = { charge = form.charge or 1, tiers = form.tiers }
+			for _, problem in Transform.check(config) do
+				table.insert(errors, `transformation.{problem}`)
+			end
+			for index, tier in form.tiers do
+				local milestone = tier.unlock.milestone
+				local known = false
+				for _, list in { spec.ranks, spec.raids } do
+					for _, entry in list do
+						known = known or entry.id == milestone
+					end
+				end
+				if milestone and not known then
+					table.insert(
+						errors,
+						`transformation.tiers[{index}].unlock.milestone: unknown rank or raid {milestone}`
+					)
+				end
+			end
+		elseif not (form.total and form.multiplier and form.seconds and form.cooldown) then
+			table.insert(
+				errors,
+				"transformation: needs tiers, or total, multiplier, seconds and cooldown"
+			)
 		end
 		for index, product in spec.monetization.products do
 			if product.grant.action ~= "transform" then

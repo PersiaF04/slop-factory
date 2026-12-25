@@ -26,10 +26,15 @@ local TOTAL = #Config.stages
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults() }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = Rules.defaults(),
+		migrations = Rules.migrations,
+	}),
 })
 local bestStages = DataStoreService:GetOrderedDataStore(`{Config.name}_BestStage`)
 local lastReach: { [Player]: number } = {}
+local lastDeath: { [Player]: number } = {}
 
 local function vector(t: { number }): Vector3
 	return Vector3.new(t[1], t[2], t[3])
@@ -46,11 +51,40 @@ local function spawnAt(player: Player, stage: number)
 	end
 end
 
+-- The equipped trail behind the character, in its spec colour.
+local function wearTrail(player: Player, data: any)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local old = root and root:FindFirstChild("ObbyTrail")
+	if old then
+		old:Destroy()
+	end
+	for _, spec in Config.trails do
+		if root and spec.id == data.trail then
+			local trail, a0, a1 =
+				Instance.new("Trail"), Instance.new("Attachment"), Instance.new("Attachment")
+			a0.Position, a1.Position, a0.Parent, a1.Parent =
+				Vector3.new(0, 1, 0), Vector3.new(0, -1, 0), root, root
+			trail.Name, trail.Attachment0, trail.Attachment1 = "ObbyTrail", a0, a1
+			trail.Color, trail.Lifetime = ColorSequence.new(Color3.fromHex(spec.color)), 0.6
+			trail.Parent = root
+		end
+	end
+end
+
 local function setStage(player: Player, stage: number)
 	local stats = player:FindFirstChild("leaderstats")
 	local value = stats and stats:FindFirstChild("Stage")
 	if value then
 		value.Value = stage
+	end
+end
+
+-- A trail unlocked at `checkpoint` is the climb's wow: wear it at once (reach or skip).
+local function unlockAt(player: Player, data: any, checkpoint: number)
+	local trail = Rules.trailAt(Config, checkpoint)
+	if trail and Rules.equip(Config, data, trail.id) then
+		player:SetAttribute("Unlocked", trail.name)
+		wearTrail(player, data)
 	end
 end
 
@@ -95,6 +129,7 @@ local function onCheckpoint(player: Player, checkpoint: number)
 		lastReach[player] = now
 		setStage(player, checkpoint)
 		moments.mark("milestone", tostring(checkpoint))
+		unlockAt(player, data, checkpoint)
 		analytics.onboarding(player, "FirstCollect")
 		onboarding.rewarded(player)
 		onboarding.did(player, "Checkpoint")
@@ -105,14 +140,38 @@ end
 local course = Instance.new("Folder")
 course.Name = "Course"
 local primary = Color3.fromHex(Config.theme.primary)
-for _, parts in Rules.layout(Config) do
+local spinners: { BasePart } = {}
+for index, parts in Rules.layout(Config) do
+	-- Harder bands drift from the theme colour toward a warning orange-red.
+	local tint = primary:Lerp(Color3.fromHex("#e8590c"), (Rules.band(index, TOTAL) - 1) / 6)
 	for _, part in parts do
 		local platform = Instance.new("Part")
-		platform.Anchored, platform.Color = true, primary
+		platform.Anchored, platform.Color = true, tint
 		platform.Size, platform.Position = vector(part.size), vector(part.offset)
+		if part.kill then -- a hazard: touching it costs a death and the run back from the checkpoint
+			platform.Color, platform.Material = Color3.fromHex("#ff4d2e"), Enum.Material.Neon
+			platform.Touched:Connect(function(hit)
+				local player = Players:GetPlayerFromCharacter(hit.Parent)
+				local data = player and saves.get(player)
+				if data and player and os.clock() - (lastDeath[player] or 0) > 1 then
+					lastDeath[player] = os.clock()
+					Rules.died(data)
+					spawnAt(player, data.stage)
+				end
+			end)
+		end
+		if part.spin then
+			table.insert(spinners, platform)
+		end
 		platform.Parent = course
 	end
 end
+-- Spinners sweep their platform: half a turn a second, set on the server so every client agrees.
+game:GetService("RunService").Heartbeat:Connect(function(dt)
+	for _, spinner in spinners do
+		spinner.CFrame *= CFrame.Angles(0, math.pi * dt, 0)
+	end
+end)
 for _, checkpoint in Rules.checkpoints(Config) do
 	local pad = Instance.new("SpawnLocation")
 	pad.Name, pad.Anchored, pad.Neutral = `Checkpoint{checkpoint.number}`, true, true
@@ -149,6 +208,7 @@ local passes = Monetization.start({
 			local skipped = Rules.skip(data, TOTAL)
 			if skipped and player then
 				setStage(player, data.stage)
+				unlockAt(player, data, data.stage)
 				spawnAt(player, data.stage)
 			end
 			return skipped
@@ -168,6 +228,7 @@ local function onCharacter(player: Player, character: Model)
 	local data = saves.get(player)
 	if data then
 		task.defer(spawnAt, player, data.stage)
+		task.defer(wearTrail, player, data)
 	end
 end
 
@@ -230,6 +291,6 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	analytics.left(player)
 	onboarding.left(player)
-	lastReach[player] = nil
+	lastReach[player], lastDeath[player] = nil, nil
 	saves.release(player)
 end)
