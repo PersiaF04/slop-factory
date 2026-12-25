@@ -92,6 +92,13 @@
         "summonWin": { "type": "integer", "minimum": 0, "$comment": "Summon currency for a win, scaled by the difficulty's reward: a free path to summons" }
       }
     },
+    "returns": {
+      "type": "object", "additionalProperties": false, "required": ["daily"],
+      "$comment": "Reasons to come back; without it Meta.DAILY applies",
+      "properties": {
+        "daily": { "type": "array", "minItems": 1, "maxItems": 30, "items": { "type": "integer", "minimum": 1 } }
+      }
+    },
     "monetization": { "type": "object", "required": ["products", "passes"] },
     "map": {
       "type": "object", "additionalProperties": false, "required": ["path", "spots"],

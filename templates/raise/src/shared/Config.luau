@@ -7,7 +7,7 @@ return {
 	name = "Raise a Puffling",
 	uniqueMechanic = "Feed, wash and play with one puffling so its care stats decide which form it evolves into",
 	slug = "raise-a-puffling",
-	saveVersion = 3,
+	saveVersion = 4,
 	theme = { primary = "#e8590c", accent = "#74c0fc" },
 	currencies = { "Coins" },
 	coins = "Coins",
@@ -53,6 +53,12 @@ return {
 	returns = { daily = { 20, 30, 40, 60, 80, 100, 200 }, overnight = 0.1, weekend = 0.5 },
 	-- Co-play: each friend in the server adds `perFriend` to coins and growth, up to `maxFriends`.
 	social = { friendBonus = { perFriend = 0.15, maxFriends = 4 } },
+	-- Dress-up, bought once with coins: everyone sees the worn one on the creature.
+	accessories = {
+		{ id = "petal_cape", name = "Petal Cape", cost = 60, color = "#f783ac" },
+		{ id = "raincloud_hat", name = "Raincloud Hat", cost = 150, color = "#4dabf7" },
+		{ id = "golden_ribbon", name = "Golden Ribbon", cost = 400, color = "#ffd43b" },
+	},
 	monetization = {
 		products = { { id = 41, name = "Instant Stage-Up", grant = { action = "stageUp" } } },
 		passes = {
