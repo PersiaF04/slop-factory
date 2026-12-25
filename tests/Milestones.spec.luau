@@ -158,7 +158,7 @@ return function(t)
 
 	-- Templates that wire Milestones and the leaderboard panel (#324 adds to WIRED;
 	-- #327 carries the rest).
-	local WIRED = { "simulator" }
+	local WIRED = { "simulator", "tycoon" }
 
 	for _, template in WIRED do
 		t.test(`{template} server starts Milestones and serves its boards`, function()
@@ -195,11 +195,15 @@ return function(t)
 		end)
 	end
 
-	-- Templates whose save defaults hold earned badges (#324 part 2; #327 carries the rest).
-	for _, template in { "grow", "obby", "simulator", "tame", "tycoon" } do
+	-- Every template's save defaults hold earned badges (#324, then #327 for the rest).
+	-- `DEFAULTS` names the shared module whose `defaults`/`migrations` build the schema
+	-- when it is not Rules (defense keeps its rules in Meta).
+	local DEFAULTS: { [string]: string } = { defense = "Meta" }
+	for _, template in fs.readDir("templates") do
 		local function schema()
 			local config = require(`../templates/{template}/src/shared/Config`)
-			local rules = require(`../templates/{template}/src/shared/Rules`)
+			local rules =
+				require(`../templates/{template}/src/shared/{DEFAULTS[template] or "Rules"}`)
 			local defaults = rules.defaults(config)
 			defaults.badges = {}
 			return SaveSchema.new({
