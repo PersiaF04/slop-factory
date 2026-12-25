@@ -56,7 +56,7 @@ Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mecha
 
 The compulsion UI kit starts with `GoalRail` (`packages/framework/src/GoalRail.luau`): the always-visible stack of the next, soon and session goals, whose bars ease toward live progress, pulse near completion and celebrate it before the next goal slides in — the rail is never empty. `StatusScreens` (`packages/framework/src/StatusScreens.luau`) draws the collection index (silhouettes, per-set completion and bonus previews), the in-world profile card, and leaderboard panels that always pin your own row with the gap to the next rank. `tests/UiGate.spec.luau` gates every adopted template on mounting the kit, 44 pt touch targets, a one-tap core action and an engine shot spec at phone, tablet and console sizes.
 
-`Hotbar` (`packages/framework/src/Hotbar.luau`) is the quick-equip model: up to six slots of inventory uids, `assign` (an item lives in one slot), `select`, `cycle(+1/-1)` that wraps and skips empty slots, and `prune` that empties the slot of an item that left the inventory. The client sends the selected uid as an equip intent; the server checks ownership.
+`Hotbar` (`packages/framework/src/Hotbar.luau`) is the quick-equip model: up to six slots of inventory uids, `assign` (an item lives in one slot), `select`, `cycle(+1/-1)` that wraps and skips empty slots, and `prune` that empties the slot of an item that left the inventory. `Hotbar.mount` draws the slots (touch targets of at least 64 px) along the bottom of the safe area and binds them through `device/Actions`: keys 1-6 pick a slot, the gamepad bumpers or the touch button cycle. The client sends the selected uid as an equip intent; the server checks ownership.
 
 ## Spec fields
 
