@@ -10,8 +10,18 @@ function Rules.defaults(config: any): { [string]: any }
 	for _, currency in config.currencies do
 		currencies[currency] = 0
 	end
-	return { currencies = currencies, inventory = {}, nextUid = 0 }
+	-- found: every character id ever owned (the index); it survives rebirths and trades.
+	return { currencies = currencies, inventory = {}, nextUid = 0, found = {}, rebirths = 0 }
 end
+
+-- Save migrations: v2 added the index (seeded from what the save owns) and the rebirth count.
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.found, data.rebirths = {}, data.rebirths or 0
+		Rules.discover(data)
+		return data
+	end,
+}
 
 -- Base slots for a player: the config's slots plus every owned pass's `slots` perk.
 function Rules.slots(config: any, owns: (passId: number) -> boolean): number
@@ -65,6 +75,53 @@ function Rules.income(
 		end
 	end
 	return math.floor(total * (1 + bonus))
+end
+
+-- Adds every owned character to the index; returns how many ids it now holds.
+function Rules.discover(data: any): number
+	local found = 0
+	for _, item in data.inventory do
+		data.found[item.id] = true
+	end
+	for _ in data.found do
+		found += 1
+	end
+	return found
+end
+
+-- The HUD's goals (#295): `next`, the cheapest character that beats the weakest placed one
+-- (any, while a slot is free), and the rebirth, each with its cost and seconds at `income`
+-- (0 once affordable, nil with no income); plus index progress.
+function Rules.goals(config: any, collection: any, data: any, income: number, slots: number): any
+	local cash, placed, weakest = data.currencies[config.cash] or 0, 0, math.huge
+	for _, item in data.inventory do
+		if item.equipped then
+			placed += 1
+			weakest = math.min(weakest, collection.byId[item.id].income or 0)
+		end
+	end
+	weakest = if placed < slots then -1 else weakest
+	local function eta(cost: number): any
+		local seconds = if cost <= cash then 0 elseif income > 0 then (cost - cash) / income else nil
+		return { cost = cost, seconds = seconds and math.ceil(seconds) }
+	end
+	local best
+	for _, character in config.collection.collectibles do
+		if character.income > weakest and (not best or character.value < best.value) then
+			best = character
+		end
+	end
+	local goals = {
+		rebirth = eta(
+			math.floor(config.rebirth.baseCost * config.rebirth.growth ^ (data.rebirths or 0))
+		),
+	}
+	goals.found, goals.total = Rules.discover(data), #config.collection.collectibles
+	if best then
+		goals.next = eta(best.value)
+		goals.next.name = best.name
+	end
+	return goals
 end
 
 -- Roll sources and their odds tables, for the paid-random-items gate (tests/OddsGate.spec).
