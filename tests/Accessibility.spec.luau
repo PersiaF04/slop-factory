@@ -62,4 +62,41 @@ return function(t)
 				and Accessibility.textSize(Accessibility.defaults(), 10) == 14
 		)
 	end)
+
+	t.test("serve: a guarded intent saves the setting and syncs it back", function()
+		local events, fired, data = {}, {}, { settings = Accessibility.defaults() }
+		local alice = player(1)
+		local saves = {
+			get = function(p)
+				return if p == alice then data else nil
+			end,
+		}
+		local server = Accessibility.serve(saves, function(name)
+			local e = {
+				FireClient = function(_, p, settings)
+					table.insert(fired, { player = p, settings = settings })
+				end,
+				OnServerEvent = {
+					Connect = function(self, fn)
+						self.fn = fn
+					end,
+				},
+			}
+			events[name] = e
+			return e
+		end)
+		local set = events.SetAccessibility.OnServerEvent.fn
+		set(alice, "textScale", 1.25)
+		t.expect(
+			data.settings.textScale == 1.25 and #fired == 1 and fired[1].settings.textScale == 1.25
+		)
+		set(alice, "textScale", "huge")
+		set(alice, "coins", 5)
+		set(alice, "reducedMotion", 1)
+		t.expect(#fired == 1 and data.settings.coins == nil, "bad calls change nothing")
+		set(player(2), "cameraShake", false)
+		t.expect(#fired == 1, "no save loaded, nothing stored")
+		server.push(alice)
+		t.expect(#fired == 2 and fired[2].player == alice)
+	end)
 end
