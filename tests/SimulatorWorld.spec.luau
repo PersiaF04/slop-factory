@@ -24,6 +24,11 @@ return function(t)
 		t.expect(#games > 0)
 	end)
 
+	t.test("light theme colours get a bright day, dark ones a dusk", function()
+		t.expect(World.preset({ primary = "#4dabf7" }) == "day")
+		t.expect(World.preset({ primary = "#1b1e3c" }) == "dusk")
+	end)
+
 	for _, entry in games do
 		t.test(
 			`{entry.slug}: the world has its anchors, one area per zone, under budget`,
@@ -49,6 +54,12 @@ return function(t)
 					local y = world.pads[zone.id].CFrame.Position.Y
 					t.expect(y > lastY, `zone {index} climbs above the one before`)
 					lastY = y
+					local label =
+						area.Gate.Arch:FindFirstChildOfClass("BillboardGui").TextLabel.Text
+					t.expect(
+						zone.cost == 0 or string.find(label, tostring(zone.cost), 1, true),
+						label
+					)
 				end
 				local parts = 0
 				for _, item in root:GetDescendants() do
@@ -58,6 +69,14 @@ return function(t)
 					end
 				end
 				t.expect(parts > 0 and parts < 5000, `{parts} parts`)
+				local lighting, terrain =
+					game:GetService("Lighting"), roblox.Instance.new("Terrain")
+				World.sky(entry.config, MapKit, roblox, lighting, terrain)
+				local preset = World.SKY[World.preset(entry.config.theme)]
+				t.expect(lighting:FindFirstChildOfClass("Sky") ~= nil, "no Sky")
+				t.expect(lighting:FindFirstChildOfClass("Atmosphere") ~= nil, "no Atmosphere")
+				t.expect(terrain:FindFirstChildOfClass("Clouds") ~= nil, "no Clouds")
+				t.expect(lighting.ClockTime == preset.clock, "the theme's time of day")
 			end
 		)
 	end
