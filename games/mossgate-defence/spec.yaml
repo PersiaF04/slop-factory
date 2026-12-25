@@ -43,7 +43,7 @@ collection:
 summon: { currency: Gems, cost: 50 }
 levels: { currency: Coins, cost: 100, growth: 1.5, bonus: 0.1, max: 10 }
 loadout: { slots: 3, starter: pebble_flinger }
-rewards: { currency: Coins, perWave: 10, win: 100 }
+rewards: { currency: Coins, perWave: 10, win: 100, summonWin: 25 }
 monetization:
   # Placeholder ids until the products exist on Roblox.
   products:
