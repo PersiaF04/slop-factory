@@ -24,7 +24,10 @@ function FriendBonus.new(options: Options)
 		friends[player] = friends[player] or {}
 		for _, other in others do
 			if other ~= player and friends[other] and options.isFriends(player, other) then
-				friends[player][other], friends[other][player] = true, true
+				-- The lookup yields: either player may have left meanwhile.
+				if friends[player] and friends[other] then
+					friends[player][other], friends[other][player] = true, true
+				end
 			end
 		end
 	end

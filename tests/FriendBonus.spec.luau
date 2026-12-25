@@ -53,6 +53,21 @@ return function(t)
 		t.expect(bonus.count("x") == 0, "players that never joined are ignored")
 	end)
 
+	t.test("a player leaving during the yielding lookup is skipped", function()
+		local bonus
+		bonus = FriendBonus.new({
+			perFriend = 0.1,
+			maxFriends = 2,
+			isFriends = function(_, other)
+				bonus.leave(other)
+				return true
+			end,
+		})
+		bonus.join("a", {})
+		bonus.join("b", { "a" })
+		t.expect(bonus.count("b") == 0 and bonus.count("a") == 0)
+	end)
+
 	t.test("negative bonuses are rejected", function()
 		t.expect(not pcall(FriendBonus.new, { perFriend = -1, maxFriends = 1, isFriends = print }))
 	end)
