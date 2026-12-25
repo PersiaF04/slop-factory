@@ -32,7 +32,11 @@ local saves = Saves.new({
 	storeName = Config.name,
 	schema = SaveSchema.new({
 		version = Config.saveVersion,
-		defaults = Rules.defaults(),
+		defaults = (function()
+			local defaults = Rules.defaults()
+			defaults.badges = {} -- Badges.award records earned ids here (#324)
+			return defaults
+		end)(),
 		migrations = Rules.migrations,
 	}),
 })
