@@ -8,6 +8,7 @@ local Audience = require("./audience")
 local AvatarFx = require("../../packages/framework/src/AvatarFx")
 local Catalogue = require("../../packages/framework/src/Catalogue")
 local Collectibles = require("../../packages/framework/src/Collectibles")
+local LiveEvents = require("../../packages/framework/src/LiveEvents")
 local Localization = require("./localization")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
@@ -58,6 +59,31 @@ local function schemaFor(template: string): any
 		end
 	end
 	return schema
+end
+
+-- The daily streak a game pays in its first currency when its spec leaves `liveops` out.
+Spec.STREAK_REWARDS = { 10, 15, 20, 30, 45, 65, 100 }
+
+-- Fills `liveops` defaults (templates with no currency get no default streak), then checks
+-- the streak's currency and the event schedule.
+local function checkLiveOps(spec: any, errors: { string })
+	local liveops = spec.liveops or {}
+	local currency = spec.coins or (spec.currencies or {})[1]
+	local streak = liveops.streak
+	if streak == nil and currency then
+		streak = { rewards = table.clone(Spec.STREAK_REWARDS) }
+	end
+	if streak then
+		streak.currency, streak.resetHour = streak.currency or currency, streak.resetHour or 0
+		if not table.find(spec.currencies or {}, streak.currency) then
+			table.insert(errors, `liveops.streak.currency: unknown currency {streak.currency}`)
+		end
+	end
+	liveops.streak, liveops.events = streak, liveops.events or {}
+	for _, message in LiveEvents.validate(liveops.events) do
+		table.insert(errors, `liveops.{message}`)
+	end
+	spec.liveops = liveops
 end
 
 -- Badge and leaderboard ids name save keys and DataStores, so they must be unique.
@@ -119,6 +145,14 @@ local CHECKS = {
 		local ok, err = pcall(Collectibles.new, spec.collection)
 		if not ok then
 			table.insert(errors, `collection: {err}`)
+		end
+		local pity = spec.summon.pity
+		local rarityOk = not pity
+		for _, rarity in spec.collection.rarities do
+			rarityOk = rarityOk or rarity.name == pity.rarity
+		end
+		if not rarityOk then
+			table.insert(errors, `summon.pity.rarity: unknown rarity {pity.rarity}`)
 		end
 		local starter = false
 		for _, unit in spec.collection.collectibles do
@@ -498,6 +532,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 		end
 	end
 	checkCommon(spec, errors)
+	checkLiveOps(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then

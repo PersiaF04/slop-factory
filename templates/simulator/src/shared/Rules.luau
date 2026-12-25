@@ -214,13 +214,153 @@ function Rules.tradeView(config: any, trade: any, player: any, other: any, other
 	return { mine = trade.offers[player], theirs = theirs, confirmed = confirmed }
 end
 
+-- HUD goal strings (translated through the string table, never literals in the client).
+Rules.GOAL_TEXT = {
+	egg = "Hatch a %s",
+	zone = "Unlock %s",
+	rebirth = "Rebirth at %s %s: x%s for good",
+	index = "Find every pet: %d/%d",
+}
+
+-- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:
+-- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
+-- hatched (pets held), full }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
+function Rules.goals(config: any, seen: any): { any }
+	local text, balance = Rules.GOAL_TEXT, seen.balance
+	local function toward(cost: number): number
+		return if cost <= 0 then 1 else math.min(1, balance / cost)
+	end
+	local queue = {}
+	if not seen.full then
+		local egg = config.egg
+		table.insert(queue, {
+			id = `egg:{seen.hatched}`,
+			text = string.format(text.egg, egg.name),
+			progress = toward(egg.cost),
+		})
+	end
+	for _, zone in config.zones do
+		if zone.cost > 0 and not seen.unlocked[zone.id] then
+			local goal = {
+				id = `zone:{zone.id}`,
+				text = string.format(text.zone, zone.name),
+				progress = toward(zone.cost),
+			}
+			table.insert(queue, goal)
+			break
+		end
+	end
+	local rebirth = config.rebirth
+	local cost = math.floor(rebirth.baseCost * rebirth.growth ^ seen.rebirths)
+	local multiplier = tostring(1 + rebirth.bonusPerRebirth * (seen.rebirths + 1))
+	local currency = rebirth.currency
+	local label = string.format(text.rebirth, Rules.abbreviate(cost), currency, multiplier)
+	table.insert(queue, { id = `rebirth:{seen.rebirths}`, text = label, progress = toward(cost) })
+	local found, total = 0, #config.collection.collectibles
+	for _, pet in config.collection.collectibles do
+		found += if seen.pets[pet.id] then 1 else 0
+	end
+	if found < total then
+		table.insert(queue, {
+			id = "index",
+			text = string.format(text.index, found, total),
+			progress = found / total,
+		})
+	end
+	return queue
+end
+
+-- Return hooks, on the server's clock (unix seconds, UTC). The daily streak pays the egg's
+-- currency in egg-sized steps (day 1 is a free egg); offline earnings pay a fifth of a train a
+-- second at the player's best zone and multiplier, for at most 8 hours away.
+Rules.DAILY_EGGS = { 1, 1, 2, 2, 3, 3, 5 }
+Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
+Rules.HOOK_TEXT = { daily = "Day %d streak: +%s %s", away = "While you were away: +%s %s" }
+
+-- The framework DailyStreak config for this game.
+function Rules.daily(config: any): any
+	local rewards = {}
+	for day, eggs in Rules.DAILY_EGGS do
+		rewards[day] = eggs * config.egg.cost
+	end
+	return { currency = config.egg.currency, rewards = rewards, resetHourUtc = 0 }
+end
+
+-- The highest-bonus zone the player owns (where offline training happens).
+function Rules.bestZone(config: any, data: any): string
+	local best = config.zones[1]
+	for _, zone in config.zones do
+		if zone.bonus > best.bonus and Rules.isUnlocked(config, data, zone.id) then
+			best = zone
+		end
+	end
+	return best.id
+end
+
+-- Offline earnings for the time since data.lastSeen, at `rate` per train; 0 for a new save
+-- or a short gap.
+function Rules.offline(data: any, rate: number, now: number): number
+	local away = math.min(now - data.lastSeen, Rules.OFFLINE.cap)
+	if data.lastSeen <= 0 or away < Rules.OFFLINE.min then
+		return 0
+	end
+	return math.floor(away * Rules.OFFLINE.trainsPerSecond * rate)
+end
+
+-- Gust Hour, the timed event: the first `lasts` seconds of every UTC hour add `boost` to the
+-- "event" multiplier for training. The banner counts down to its end or its next start
+-- (events only; nothing on a purchase ever counts down).
+Rules.GUST = { every = 3600, lasts = 600, boost = 1 }
+Rules.EVENT_TEXT = { on = "Gust Hour! x%d %s for %d:%02d", soon = "Next Gust Hour in %d min" }
+
+-- Whether Gust Hour runs at `now`, and the seconds until it starts or ends.
+function Rules.gust(now: number): (boolean, number)
+	local into = now % Rules.GUST.every
+	if into < Rules.GUST.lasts then
+		return true, Rules.GUST.lasts - into
+	end
+	return false, Rules.GUST.every - into
+end
+
+-- The "event" source bonus for training at `now`.
+function Rules.gustBonus(now: number): number
+	return if Rules.gust(now) then Rules.GUST.boost else 0
+end
+
+function Rules.gustBanner(config: any, now: number): string
+	local on, left = Rules.gust(now)
+	if on then
+		local x, currency = 1 + Rules.GUST.boost, config.train.currency
+		return string.format(Rules.EVENT_TEXT.on, x, currency, left // 60, left % 60)
+	end
+	return string.format(Rules.EVENT_TEXT.soon, math.ceil(left / 60))
+end
+
+-- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
+-- offline earnings on the first v2 join).
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.daily = data.daily or { day = -2, streak = 0 }
+		data.lastSeen = data.lastSeen or 0
+		return data
+	end,
+}
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
 	for _, currency in config.currencies do
 		currencies[currency] = 0
 	end
-	return { currencies = currencies, zones = {}, rebirths = 0, inventory = {}, nextUid = 0 }
+	return {
+		currencies = currencies,
+		zones = {},
+		rebirths = 0,
+		inventory = {},
+		nextUid = 0,
+		daily = { day = -2, streak = 0 },
+		lastSeen = 0,
+	}
 end
 
 return Rules

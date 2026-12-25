@@ -49,6 +49,15 @@ return {
 		},
 	},
 	currencies = { "Cash" },
+	idle = { maxOfflineSeconds = 7200, rate = 0.5 },
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Cash",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
+	},
 	lock = { cooldown = 60, seconds = 30 },
 	monetization = {
 		passes = {
@@ -79,7 +88,7 @@ return {
 		growth = 1.5,
 		reset = { "Cash" },
 	},
-	saveVersion = 2,
+	saveVersion = 3,
 	slug = "goofball-heist",
 	social = { stealShield = 120, visits = "everyone" },
 	steal = { range = 30, seconds = 20, tagRange = 8 },

@@ -20,8 +20,10 @@ local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Hooks = require(ReplicatedStorage.Tame.Hooks)
 local Rules = require(ReplicatedStorage.Tame.Rules)
+local Trade = require(ReplicatedStorage.Tame.Trade)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
+local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 
 local saves = Saves.new({
@@ -207,6 +209,17 @@ remote("ClaimDaily", {}, function(player, data)
 	daily:FireClient(player, data.lures - before, data.daily and data.daily.streak or 0)
 end)
 
+-- Prestige: release a max-level creature for a permanent blessing and a lure.
+remote("Release", { Validate.string(12) }, function(player, data, uid)
+	local creature = data.roster[uid]
+	if creature and Rules.release(Config, data, uid) then
+		analytics.custom(player, "Released", data.blessings)
+		player:SetAttribute("Lures", data.lures)
+		result:FireClient(player, "released", creature.id)
+		sync(player, data)
+	end
+end)
+
 local zoneIds = {}
 for _, zone in Config.zones do
 	table.insert(zoneIds, zone.id)
@@ -216,6 +229,92 @@ remote("EnterZone", { Validate.oneOf(zoneIds) }, function(player, data, zoneId)
 	if character and Rules.canEnter(Config, data, zoneId) then
 		local origin = Rules.zoneOrigin(table.find(zoneIds, zoneId) :: number)
 		character:PivotTo(CFrame.new(origin[1], 5, origin[3]))
+	end
+end)
+
+-- Trades: both players ask each other, offer up to Trade.SIZE non-following creatures,
+-- then both confirm. The framework's Trades escrows offers and re-checks them on the swap.
+local trades = Trades.new({
+	inventory = Trade.inventory(Config, Collectibles.new(Config.collection)),
+	getData = function(player)
+		local data = saves.get(player)
+		return data and Trade.view(data, perks(player).slots)
+	end,
+	maxValueRatio = Trade.MAX_VALUE_RATIO,
+})
+local asked: { [Player]: Player } = {}
+local tradeOf: { [Player]: any } = {}
+local tradeSync = Instance.new("RemoteEvent")
+tradeSync.Name, tradeSync.Parent = "TradeSync", remotes -- each side's view, or nil when closed
+local tradeAsked = Instance.new("RemoteEvent")
+tradeAsked.Name, tradeAsked.Parent = "TradeAsked", remotes -- (asker's name) to the asked
+
+local function syncTrade(trade: any, open: boolean)
+	for index, player in trade.players do
+		local other = trade.players[3 - index]
+		local otherData = saves.get(other)
+		local theirs = {}
+		for _, uid in trade.offers[other] do
+			local creature = otherData and otherData.roster[uid]
+			table.insert(theirs, if creature then creature.id else "?")
+		end
+		tradeOf[player] = if open then trade else nil
+		tradeSync:FireClient(
+			player,
+			if open
+				then {
+					with = other.DisplayName,
+					mine = trade.offers[player],
+					theirs = theirs,
+					confirmed = { trade.confirmed[player] == true, trade.confirmed[other] == true },
+				}
+				else nil
+		)
+		local data = saves.get(player)
+		if data then
+			sync(player, data)
+		end
+	end
+end
+
+remote("TradeAsk", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	local other = Players:GetPlayerByUserId(userId)
+	if not (other and saves.get(other)) then
+		return
+	elseif Trade.ask(asked, player, other) then
+		local trade = trades.open(player, other)
+		if trade then
+			syncTrade(trade, true)
+		end
+	elseif asked[player] == other then
+		tradeAsked:FireClient(other, player.DisplayName) -- they tap Trade back to accept
+	end
+end)
+
+remote("TradeOffer", { Trade.uidList }, function(player, _, uids)
+	local trade = tradeOf[player]
+	if trade and trades.offer(trade, player, uids) then
+		syncTrade(trade, true)
+	end
+end)
+
+remote("TradeConfirm", {}, function(player)
+	local trade = tradeOf[player]
+	if trade then
+		local _, outcome = trades.confirm(trade, player)
+		local done = trade.confirmed[trade.players[1]] and trade.confirmed[trade.players[2]]
+		if done and not outcome then
+			analytics.custom(player, "Traded", 1)
+		end
+		syncTrade(trade, not done)
+	end
+end)
+
+remote("TradeCancel", {}, function(player)
+	local trade = tradeOf[player]
+	if trade then
+		trades.close(trade)
+		syncTrade(trade, false)
 	end
 end)
 
@@ -263,5 +362,11 @@ Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
 	taming[player] = nil
+	asked[player] = nil
+	local trade = tradeOf[player]
+	if trade then
+		trades.close(trade)
+		syncTrade(trade, false)
+	end
 	saves.release(player)
 end)

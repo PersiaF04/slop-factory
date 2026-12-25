@@ -1,21 +1,22 @@
--- lune run tools/publish <slug> <dev|live> [--dry-run]; the key comes from ROBLOX_OPEN_CLOUD_KEY.
+-- lune run tools/publish <slug> <dev|live> [dry-run]; the key comes from ROBLOX_OPEN_CLOUD_KEY.
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 local task = require("@lune/task")
+local Args = require("../args")
 local Maturity = require("./maturity")
 local Png = require("../factory/assets/png")
 local Publish = require("./publish")
 
 local slug, target = process.args[1], process.args[2]
-assert(slug and target, "usage: lune run tools/publish <slug> <dev|live> [--dry-run]")
+assert(slug and target, "usage: lune run tools/publish <slug> <dev|live> [dry-run]")
 local spec = serde.decode("yaml", fs.readFile(`games/{slug}/spec.yaml`))
 local results = Publish.all({
 	spec = spec,
 	target = target,
 	key = process.env.ROBLOX_OPEN_CLOUD_KEY,
-	dryRun = table.find(process.args, "--dry-run") ~= nil,
+	dryRun = Args.dryRun(process.args),
 	read = function()
 		return fs.readFile(`build/{slug}.rbxl`)
 	end,
@@ -28,8 +29,12 @@ local results = Publish.all({
 }, function()
 	return Png.themeArt(512, 512, spec.theme.primary, spec.theme.accent)
 end)
-local PREFIX =
-	{ skipped = "::notice::publish skipped: ", failed = "::error::", created = "::warning::" }
+local PREFIX = {
+	skipped = "::notice::publish skipped: ",
+	failed = "::error::",
+	created = "::warning::",
+	warning = "::warning::",
+}
 for _, result in results do
 	print((PREFIX[result.status] or "") .. result.message)
 end
