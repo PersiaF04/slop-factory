@@ -1,7 +1,10 @@
 --!strict
 -- On-screen layout check for the #295 Devices bar. A template declares its HUD as slots
 -- (src/shared/Slots.luau): a Scale size and position, an anchor point, `tap` for touch targets
--- and an optional `step` and `count` for a stack. Fit lays them out the way a ScreenGui
+-- and an optional `step` and `count` for a stack. A slot that declares `text` (its longest line
+-- in characters and its line count) is measured: it must hold that text on one line per line at
+-- the screen's smallest text size, and must not overlap another measured slot unless both name
+-- the same `group` (alternatives the client shows one at a time). Fit lays them out the way a ScreenGui
 -- with ScreenInsets = CoreUISafeInsets does (inside the notch and top-bar insets) and
 -- reports what overflows or is too small to tap. Pure numbers, so Lune runs it in CI.
 local Layout = require("./Layout")
@@ -13,28 +16,50 @@ export type Slot = {
 	tap: boolean?,
 	step: { number }?,
 	count: number?,
+	text: { number }?, -- { longest line in characters, lines }
+	group: string?,
 }
 export type Screen = {
 	viewport: Layout.Vec,
 	topLeft: Layout.Vec,
 	bottomRight: Layout.Vec,
 	touch: boolean,
+	minText: number, -- smallest text size the screen's UITextSizeConstraint allows
+	measuredOnly: boolean?, -- lays out measured slots only (#722 added these screens)
 }
 
 local Fit = {}
 
 -- Phone and tablet keep a notch or status bar plus the 58 pt top bar clear; the console
 -- keeps a 5% TV title-safe margin plus the top bar.
-local function makeScreen(x: number, y: number, inset: Layout.Vec, bottom: number, touch: boolean)
-	local far = { X = inset.X, Y = bottom }
-	return { viewport = { X = x, Y = y }, topLeft = inset, bottomRight = far, touch = touch }
+-- keeps a 5% TV title-safe margin plus the top bar. A landscape phone keeps its notch clear
+-- on both sides; a laptop keeps only the top bar.
+local function makeScreen(x: number, y: number, inset: Layout.Vec, bottom: number, preset: string)
+	local far, min = { X = inset.X, Y = bottom }, Layout.PRESETS[preset].minText
+	local touch = Layout.PRESETS[preset].minTouch > 0
+	local view = { X = x, Y = y }
+	return { viewport = view, topLeft = inset, bottomRight = far, touch = touch, minText = min }
+end
+local function measuredOnly(screen: Screen): Screen
+	screen.measuredOnly = true
+	return screen
 end
 Fit.SCREENS = {
-	phone = makeScreen(390, 844, { X = 0, Y = 47 + 58 }, 34, true),
-	tablet = makeScreen(1024, 768, { X = 0, Y = 24 + 58 }, 20, true),
-	console = makeScreen(1920, 1080, { X = 96, Y = 54 + 58 }, 54, false),
+	phone = makeScreen(390, 844, { X = 0, Y = 47 + 58 }, 34, "phonePortrait"),
+	landscape = measuredOnly(makeScreen(844, 390, { X = 47, Y = 58 }, 21, "phoneLandscape")),
+	tablet = makeScreen(1024, 768, { X = 0, Y = 24 + 58 }, 20, "tablet"),
+	laptop = measuredOnly(makeScreen(1366, 768, { X = 0, Y = 58 }, 0, "desktop")),
+	console = makeScreen(1920, 1080, { X = 96, Y = 54 + 58 }, 54, "console"),
 } :: { [string]: Screen }
-Fit.ORDER = { "phone", "tablet", "console" }
+Fit.ORDER = { "phone", "landscape", "tablet", "laptop", "console" }
+-- Text at size s: a glyph averages GLYPH * s wide and a line LINE * s tall, plus PAD a side.
+Fit.GLYPH, Fit.LINE, Fit.PAD = 0.6, 1.25, 4
+
+local function overlaps(a: Layout.Rect, b: Layout.Rect): boolean
+	local w = math.min(a.x + a.width, b.x + b.width) - math.max(a.x, b.x)
+	local h = math.min(a.y + a.height, b.y + b.height) - math.max(a.y, b.y)
+	return w > 0.5 and h > 0.5
+end
 
 -- The slot's i-th position in Scale (a stack moves by `step` per item).
 local function at(slot: Slot, i: number): (number, number)
@@ -64,8 +89,12 @@ function Fit.check(slots: { [string]: Slot }, screenName: string): { string }
 		table.insert(names, name)
 	end
 	table.sort(names)
+	local measured: { { label: string, rect: Layout.Rect, slot: Slot } } = {}
 	for _, name in names do
 		local slot = slots[name]
+		if screen.measuredOnly and not slot.text then
+			continue
+		end
 		if not slot.anchor then
 			table.insert(findings, `{screenName} {name}: no anchor point`)
 			continue
@@ -86,12 +115,29 @@ function Fit.check(slots: { [string]: Slot }, screenName: string): { string }
 				local size = `{math.floor(r.width)}x{math.floor(r.height)}`
 				table.insert(findings, `{screenName} {label}: touch target {size} under 44`)
 			end
+			if slot.text then
+				local s, chars, lines = screen.minText, slot.text[1], slot.text[2] or 1
+				local fits = r.width >= chars * Fit.GLYPH * s + 2 * Fit.PAD
+				if not fits or r.height < lines * Fit.LINE * s then
+					table.insert(
+						findings,
+						`{screenName} {label}: clips {chars}x{lines} text at {s}`
+					)
+				end
+				for _, other in measured do
+					local shared = slot.group and slot.group == other.slot.group
+					if not shared and overlaps(r, other.rect) then
+						table.insert(findings, `{screenName} {other.label} overlaps {label}`)
+					end
+				end
+				table.insert(measured, { label = label, rect = r, slot = slot })
+			end
 		end
 	end
 	return findings
 end
 
--- Findings at phone, tablet and console, in that order.
+-- Findings on every screen, in Fit.ORDER.
 function Fit.audit(slots: { [string]: Slot }): { string }
 	local all = {}
 	for _, screenName in Fit.ORDER do
