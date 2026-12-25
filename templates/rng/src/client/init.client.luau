@@ -1,0 +1,175 @@
+-- Rng client: mobile-first HUD. A big Roll button and the Auto Roll switch (both also bound
+-- through device/Actions: R / T on keyboard, X / Y on gamepad), the odds board as "1 in N" at the player's live luck, pity progress, the
+-- collection index (tap a rolled wisp to equip it) and store buttons. Display only: the
+-- server owns rolls, luck, pity and the index.
+local ContextActionService = game:GetService("ContextActionService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Framework = ReplicatedStorage.Framework
+local Config = require(ReplicatedStorage.Rng.Config)
+local Actions = require(Framework.device.Actions)
+local Layout = require(Framework.device.Layout)
+local Odds = require(Framework.Odds)
+local Rules = require(ReplicatedStorage.Rng.Rules)
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local player = Players.LocalPlayer
+
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn = "RngUI", false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
+
+local function label(props: { [string]: any }): any
+	local l = Instance.new(props.ClassName or "TextLabel")
+	l.TextScaled = true
+	for key, value in props do
+		if key ~= "ClassName" then
+			(l :: any)[key] = value
+		end
+	end
+	l.Parent = props.Parent or gui
+	Instance.new("UICorner").Parent = l
+	local text = Instance.new("UITextSizeConstraint")
+	text.MinTextSize, text.Parent = Layout.MIN_TEXT, l
+	return l
+end
+
+local function button(props: { [string]: any }, onTap: () -> ()): any
+	props.ClassName = "TextButton"
+	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromHex(Config.theme.accent)
+	local b = label(props)
+	local size = Instance.new("UISizeConstraint")
+	size.MinSize, size.Parent = Vector2.new(56, 44), b -- touch target (Layout.MIN_TOUCH)
+	b.Activated:Connect(onTap)
+	return b
+end
+
+local banner = label({ Size = UDim2.fromScale(0.5, 0.07), Position = UDim2.fromScale(0.25, 0.02) })
+local status = label({ Size = UDim2.fromScale(0.4, 0.04), Position = UDim2.fromScale(0.3, 0.1) })
+banner.Text = Rules.TEXT.prompt
+
+local function roll()
+	remotes.Roll:FireServer()
+end
+button({
+	Text = Rules.TEXT.roll,
+	Size = UDim2.fromScale(0.3, 0.12),
+	Position = UDim2.fromScale(0.35, 0.84),
+	BackgroundColor3 = Color3.fromHex(Config.theme.primary),
+}, roll)
+local function onPress(handler: () -> ()): (any) -> ()
+	return function(state)
+		if state == Enum.UserInputState.Begin then
+			handler()
+		end
+	end
+end
+Actions.bind(ContextActionService, "Roll", {
+	title = Rules.TEXT.roll,
+	keyboard = { Enum.KeyCode.R },
+	gamepad = { Enum.KeyCode.ButtonX },
+}, onPress(roll))
+
+local auto = false
+local autoButton: any
+local function toggleAuto()
+	auto = not auto
+	autoButton.Text = if auto then Rules.TEXT.on else Rules.TEXT.off
+	ContextActionService:SetTitle("AutoRoll", autoButton.Text) -- the touch button too
+	remotes.AutoRoll:FireServer(auto)
+end
+autoButton = button({
+	Text = Rules.TEXT.off,
+	Size = UDim2.fromScale(0.14, 0.07),
+	Position = UDim2.fromScale(0.67, 0.86),
+}, toggleAuto)
+Actions.bind(ContextActionService, "AutoRoll", {
+	title = Rules.TEXT.off,
+	keyboard = { Enum.KeyCode.T },
+	gamepad = { Enum.KeyCode.ButtonY },
+}, onPress(toggleAuto))
+
+local function list(position: UDim2): ScrollingFrame
+	local frame = Instance.new("ScrollingFrame")
+	frame.Size, frame.Position = UDim2.fromScale(0.22, 0.55), position
+	frame.AutomaticCanvasSize, frame.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
+	frame.BackgroundTransparency, frame.Parent = 0.5, gui
+	local layout = Instance.new("UIListLayout")
+	layout.Padding, layout.SortOrder, layout.Parent =
+		UDim.new(0, 4), Enum.SortOrder.LayoutOrder, frame
+	return frame
+end
+local board = list(UDim2.fromScale(0.02, 0.2))
+local shelf = list(UDim2.fromScale(0.76, 0.2))
+
+local store = table.clone(Config.monetization.passes)
+for _, product in Config.monetization.products do
+	table.insert(store, product)
+end
+for index, item in store do
+	button({
+		Text = item.name,
+		Size = UDim2.fromScale(0.14, 0.06),
+		Position = UDim2.fromScale(0.02 + (index - 1) * 0.15, 0.78),
+	}, function()
+		if item.perk then
+			MarketplaceService:PromptGamePassPurchase(player, item.id)
+		else
+			MarketplaceService:PromptProductPurchase(player, item.id)
+		end
+	end)
+end
+
+local index: { [string]: number } = {}
+local function clear(frame: Instance)
+	for _, child in frame:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
+
+local function render()
+	local luck = player:GetAttribute("Luck") or 1
+	status.Text = Rules.status(Config, luck, player:GetAttribute("Dry") or 0)
+	clear(board)
+	for order, row in Rules.oneIn(Odds.weights(Config.collection.rarities, luck)) do
+		label({
+			Text = row.text,
+			Size = UDim2.new(1, 0, 0, 32),
+			LayoutOrder = order,
+			Parent = board,
+		})
+	end
+	clear(shelf)
+	local equipped = player:GetAttribute("Equipped")
+	for order, item in Config.collection.collectibles do
+		local count = index[item.id]
+		button({
+			Text = Rules.entry(item, count, equipped),
+			Size = UDim2.new(1, 0, 0, 44),
+			LayoutOrder = order,
+			Parent = shelf,
+		}, function()
+			if count then
+				remotes.Equip:FireServer(item.id)
+			end
+		end)
+	end
+end
+
+remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(id, next)
+	index = next
+	for _, item in Config.collection.collectibles do
+		if item.id == id then
+			banner.Text = Rules.rolled(item)
+		end
+	end
+	render()
+end)
+for _, attribute in { "Luck", "Dry", "Equipped" } do
+	player:GetAttributeChangedSignal(attribute):Connect(render)
+end
+render()
+gui.Parent = player:WaitForChild("PlayerGui")

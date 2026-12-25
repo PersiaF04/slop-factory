@@ -11,6 +11,8 @@ local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Economy = require(Framework.Economy)
 local Heist = require(ReplicatedStorage.Collector.Heist)
+local Kit = require(ReplicatedStorage.Collector.Kit)
+local MapKit = require(Framework.MapKit)
 local Inventory = require(Framework.Inventory)
 local Monetization = require(Framework.Monetization)
 local RateLimit = require(Framework.RateLimit)
@@ -260,6 +262,28 @@ task.spawn(function()
 	end
 end)
 
+-- The map kit: ground and seeded scenery around a row of plots, one per possible player.
+local layout = Kit.layout(Config, MapKit, Players.MaxPlayers)
+local function colour(rgb: { number }): Color3
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+local scenery = Instance.new("Folder")
+scenery.Name = "Scenery"
+local ground = Instance.new("Part")
+ground.Name, ground.Anchored = "Ground", true
+ground.Size = Vector3.new(layout.ground.size, 1, layout.ground.size)
+ground.Position, ground.Color =
+	Vector3.new(layout.ground.x, -1, layout.ground.z), colour(layout.ground.colour)
+ground.Parent = scenery
+for _, prop in layout.props do
+	local part = Instance.new("Part")
+	part.Name, part.Anchored, part.Size = prop.prop, true, Vector3.new(4, 6, 4) * prop.scale
+	part.Position, part.Color = Vector3.new(prop.x, 2.5, prop.z), colour(layout.propColour)
+	part.Orientation = Vector3.new(0, prop.rotation, 0)
+	part.Parent = scenery
+end
+scenery.Parent = workspace
+
 Players.PlayerAdded:Connect(function(player)
 	local data = saves.load(player)
 	if not data then
@@ -274,8 +298,8 @@ Players.PlayerAdded:Connect(function(player)
 	local plot = Rules.freePlot(plotOf)
 	plotOf[player] = plot
 	local pad = Instance.new("Part")
-	pad.Name, pad.Anchored, pad.Size = `Base{plot}`, true, Vector3.new(60, 1, 40)
-	pad.Position = basePosition(plot)
+	pad.Name, pad.Anchored, pad.Size = `Base{plot}`, true, Vector3.new(Kit.PAD[1], 1, Kit.PAD[2])
+	pad.Position, pad.Color = basePosition(plot), colour(layout.padColour)
 	pad.Parent = workspace
 	player.CharacterAdded:Connect(function(character)
 		character:PivotTo(CFrame.new(basePosition(plot) + Vector3.new(0, 4, 0)))

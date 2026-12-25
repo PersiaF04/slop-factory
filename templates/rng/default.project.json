@@ -12,6 +12,11 @@
     "ServerScriptService": {
       "RngServer": { "$path": "src/server" }
     },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "RngClient": { "$path": "src/client" }
+      }
+    },
     "ServerStorage": {
       "Vendor": {
         "$className": "Folder",
