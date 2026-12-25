@@ -123,7 +123,7 @@ local function render()
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.coins)
 	local coins = `{Config.coins}: {balance and balance.Value or 0}`
-	header.Text = if view then `{view.formName} · {coins}` else coins
+	header.Text = if view then `{view.formName} · {coins} · Streak {view.streak}` else coins
 	if not view then
 		return
 	end
