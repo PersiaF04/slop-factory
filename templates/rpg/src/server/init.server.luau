@@ -287,6 +287,8 @@ local function kill(player: Player, data: any, body: BasePart)
 	local xp = Party.split(Config, entry.enemy.xp, math.max(1, #sharers))
 	local chain, boost = Combat.combo(combat[player], os.clock())
 	player:SetAttribute("Combo", chain)
+	-- When the chain lapses, so the HUD can drop the combo without another kill.
+	player:SetAttribute("ComboUntil", workspace:GetServerTimeNow() + Combat.COMBO.window)
 	analytics.onboarding(player, "FirstCollect")
 	onboarding.rewarded(player)
 	onboarding.did(player, "Kill")

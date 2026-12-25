@@ -1,5 +1,6 @@
 -- The tame world (#736): every committed tame game builds its camp and one gated meadow per
--- zone on the server's zone origins, anchored and under the part budget.
+-- zone on the server's zone origins, scenery clear of the wild spawns, anchored and under the
+-- part budget, and a sky preset per theme.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
@@ -46,6 +47,16 @@ return function(t)
 				-- Wild creatures spawn around the zone origin, so the meadow must sit on it.
 				local origin, pad = Rules.zoneOrigin(index), world.pads[zone.id].CFrame.Position
 				t.expect(pad.X == origin[1] and pad.Z == origin[3], `{zone.id} is off its origin`)
+				local props = 0
+				for _, part in area:GetChildren() do
+					if table.find({ "Trunk", "Rock", "Bush" }, part.Name) then
+						props += 1
+						local p = part.CFrame.Position
+						local off = math.max(math.abs(p.X - origin[1]), math.abs(p.Z - origin[3]))
+						t.expect(off > World.WILD, `{zone.id} scenery in the wild square`)
+					end
+				end
+				t.expect(props > 0, `{zone.id} has no scenery`)
 			end
 			local parts = 0
 			for _, item in root:GetDescendants() do
@@ -57,4 +68,23 @@ return function(t)
 			t.expect(parts > 0 and parts < 5000, `{parts} parts`)
 		end)
 	end
+
+	t.test(
+		"a sky and atmosphere per theme: day for a light primary, dusk for a dark one",
+		function()
+			t.expect(World.preset({ primary = "#ffd8a8" }) == "day", "light theme")
+			t.expect(World.preset({ primary = "#1c1f3a" }) == "dusk", "dark theme")
+			for _, entry in games do
+				local lighting = roblox.Instance.new("DataModel"):GetService("Lighting")
+				World.sky(entry.config, MapKit, roblox, lighting, nil)
+				local preset = World.SKY[World.preset(entry.config.theme)]
+				t.expect(lighting:FindFirstChildOfClass("Sky") ~= nil, `{entry.slug} has no Sky`)
+				t.expect(
+					lighting:FindFirstChildOfClass("Atmosphere") ~= nil,
+					`{entry.slug} no haze`
+				)
+				t.expect(lighting.ClockTime == preset.clock, `{entry.slug} clock`)
+			end
+		end
+	)
 end

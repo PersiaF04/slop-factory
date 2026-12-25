@@ -86,6 +86,9 @@ local fakeUi = {
 	key = function(name)
 		return name
 	end,
+	began = function()
+		return "Begin"
+	end,
 	make = fakeMake,
 }
 
@@ -223,6 +226,8 @@ return function(t)
 		t.expect(mounted.root.Visible == true, "gear opens")
 		bound.AccessibilityMenu("AccessibilityMenu", "Begin")
 		t.expect(mounted.root.Visible == false, "action toggles")
+		bound.AccessibilityMenu("AccessibilityMenu", "End")
+		t.expect(mounted.root.Visible == false, "the release leaves it as the press did")
 
 		mounted.buttons[2].Activated:Fire()
 		t.expect(

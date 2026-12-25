@@ -6,7 +6,7 @@ Each Luau tool runs from the repo root through lune, and the two `.sh` scripts r
 
 | Tool | What it does | Detail |
 | --- | --- | --- |
-| `tools/factory` | Spec to game: `init`, `new`, `art`, `ideas`, `approve`, `market`, `retro`, `promo plan` | [below](#generate) |
+| `tools/factory` | Spec to game: `init`, `new`, `art`, `ideas`, `approve`, `market`, `retro`, `promo plan` | [below](#generate); `art <slug>`: [art kits](art-kits.md) |
 | `tools/sim` | Plays a game's economy for 7 virtual days and flags breaks | [checks.md](checks.md#check) |
 | `tools/scorecard` | Scores every template against the #295 bar | [checks.md](checks.md#template-scorecard) |
 | `tools/luau-exec` | Runs the Jest Roblox suites in a test place over Open Cloud | [checks.md](checks.md#check) |
@@ -22,7 +22,7 @@ Each Luau tool runs from the repo root through lune, and the two `.sh` scripts r
 
 ## Generate
 
-Start a new game with `lune run tools/factory init <template> <slug>`: it writes `games/<slug>/spec.yaml` from the template's sample loop, with a comment per field, a stub `promo` and `comedy` block and every name to invent marked `TODO` (`validate` and `new` list each as `still a TODO: <path>`; it never overwrites an existing folder). Then `lune run tools/factory new <template> games/<name>/spec.yaml` (any template with a schema in `tools/factory/schemas/`; see [Templates](templates.md)) validates the spec (errors name the field) and writes the game's `Config.luau`, `Localization.csv` (every player-facing name, plus optional `translations` overrides, for Roblox translation) and Rojo project, reusing the template and framework.
+Start a new game with `lune run tools/factory init <template> <slug>`: it writes `games/<slug>/spec.yaml` from the template's sample loop, with a comment per field, a stub `promo` and `comedy` block and every name to invent marked `TODO` (`validate` and `new` list each as `still a TODO: <path>`; it never overwrites an existing folder). Then `lune run tools/factory new <template> games/<name>/spec.yaml` (any template with a schema in `tools/factory/schemas/`; see [Templates](templates.md)) validates the spec (errors name the field) and writes the game's `Config.luau`, `Localization.csv` (every player-facing name, plus optional `translations` overrides, for Roblox translation) and Rojo project, reusing the template and framework. `lune run tools/factory art <slug>` lists the art-kit pieces to generate for the game and writes `games/<slug>/art.prompts.json` ([art kits](art-kits.md)).
 
 ## Draft the next games
 

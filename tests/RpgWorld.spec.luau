@@ -104,6 +104,8 @@ return function(t)
 			local atmosphere = lighting:FindFirstChildOfClass("Atmosphere")
 			local density = atmosphere and math.abs(atmosphere.Density - preset.density) < 0.01
 			t.expect(density, "the preset's Atmosphere")
+			-- Decay, the accent tint, renders only with Haze and Glare above 0.
+			t.expect(atmosphere.Haze > 0 and atmosphere.Glare > 0, "the accent decay shows")
 			t.expect(terrain:FindFirstChildOfClass("Clouds"), "procedural clouds")
 		end)
 	end

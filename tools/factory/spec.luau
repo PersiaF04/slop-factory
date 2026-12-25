@@ -13,6 +13,7 @@ local LiveEvents = require("../../packages/framework/src/LiveEvents")
 local Localization = require("./localization")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
+local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
 local Style = require("../../packages/framework/src/Style")
 local Transform = require("../../packages/framework/src/Transform")
 
@@ -134,6 +135,21 @@ local CHECKS = {
 		local ok, err = pcall(Collectibles.new, spec.collection)
 		if not ok then
 			table.insert(errors, `collection: {err}`)
+			return -- the egg checks below need well-formed pets
+		end
+		-- Per-zone eggs (#793): each collectible's `zone` sells an egg, and every egg hatches.
+		local eggs = {}
+		for _, egg in SimulatorRules.eggs(spec) do
+			eggs[egg.id] = true
+			if #SimulatorRules.eggPool(spec, egg.id).collectibles == 0 then
+				table.insert(errors, `zones.{egg.id}.egg: no collectible has zone {egg.id}`)
+			end
+		end
+		for index, item in spec.collection.collectibles or {} do
+			if item.zone ~= nil and not eggs[item.zone] then
+				local path = `collection.collectibles[{index}].zone`
+				table.insert(errors, `{path}: {item.zone} is not a zone with an egg`)
+			end
 		end
 	end,
 	collector = function(spec: any, errors: { string })

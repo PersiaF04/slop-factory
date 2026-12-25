@@ -11,6 +11,7 @@
         "Duel": { "$path": "../../templates/fighter/src/shared/Duel.luau" },
         "Raid": { "$path": "../../templates/fighter/src/shared/Raid.luau" },
         "Rules": { "$path": "../../templates/fighter/src/shared/Rules.luau" },
+        "Slots": { "$path": "../../templates/fighter/src/shared/Slots.luau" },
         "Config": { "$path": "Config.luau" }
       }
     },
