@@ -62,7 +62,7 @@ function AccessibilityPanel.rows(
 ): { { key: string, text: string, next: any } }
 	local scales = Accessibility.TEXT_SCALES
 	local index = table.find(scales, settings.textScale) or 1
-	local rows = {
+	local rows: { { key: string, text: string, next: any } } = {
 		{
 			key = "textScale",
 			text = `{strings.textScale}: {math.floor(settings.textScale * 100 + 0.5)}%`,
@@ -120,7 +120,7 @@ function AccessibilityPanel.mount(remotes: any, strings: Strings?, style: Host)
 		BackgroundTransparency = 1,
 	}, panel)
 
-	local buttons, scaled, settings = {}, {}, Accessibility.defaults()
+	local buttons, scaled: { any }, settings = {}, {}, Accessibility.defaults()
 	local current = AccessibilityPanel.rows(settings, ui)
 	local function show(next: Accessibility.Settings)
 		settings = next
