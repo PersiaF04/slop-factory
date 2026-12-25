@@ -1,0 +1,26 @@
+# Third-party notices
+
+Code we use or adapt from other projects, with its licence. Survey and verdicts:
+[docs/inspiration.md](docs/inspiration.md).
+
+Rules:
+
+- **Adopt** (a dependency, unmodified): pin the version and checksum in `tools/vendor.sh`, which
+  also copies the upstream licence into `vendor/` next to the code. List it under Dependencies.
+- **Adapt** (our own code following someone's pattern or code): MIT, Apache-2.0, BSD, ISC, MPL-2.0
+  and Unlicense only. Credit the source in a header comment of the file and list it under Adapted.
+- **GPL, AGPL or no licence:** ideas only. Nothing is copied, so nothing is listed here.
+- Never art, images, icons, sounds, fonts, game names or characters from any repo.
+
+## Dependencies
+
+| Name | Version | Licence | Copyright | Source | Licence text |
+| --- | --- | --- | --- | --- | --- |
+| ProfileStore | 1.0.3 | Apache-2.0 | loleris (MadStudioRoblox) | [MadStudioRoblox/ProfileStore](https://github.com/MadStudioRoblox/ProfileStore), via npm `@rbxts/profile-store` | `vendor/ProfileStore.LICENSE` |
+| Jest Roblox | 3.10.0 | MIT | Copyright (c) 2017-2023 Roblox Corporation | [jsdotlua/jest-lua](https://github.com/jsdotlua/jest-lua), via npm `@jsdotlua/jest` | `vendor/Jest.LICENSE` (every package in the tree) |
+
+## Adapted
+
+| Our file | Adapted from | Licence | Copyright | What we took |
+| --- | --- | --- | --- | --- |
+| _none yet_ | | | | |
