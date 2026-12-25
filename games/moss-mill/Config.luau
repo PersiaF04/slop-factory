@@ -97,8 +97,15 @@ return {
 		growth = 1.5,
 		reset = { "Cash" },
 	},
+	returns = {
+		daily = { 100, 200, 400, 800, 1500, 2500, 5000 },
+		weekend = 1,
+	},
 	saveVersion = 1,
 	slug = "moss-mill",
+	social = {
+		friendBonus = { maxFriends = 4, perFriend = 0.1 },
+	},
 	template = "tycoon",
 	theme = { accent = "#fab005", primary = "#2f9e44" },
 	uniqueMechanic = "Build a moss mill one press at a time, each button unlocking the next machine",
