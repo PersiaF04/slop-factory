@@ -10,6 +10,7 @@ Sim.MODELS = {
 	fighter = require("./models/fighter"),
 	simulator = require("./models/simulator"),
 	defense = require("./models/defense"),
+	obby = require("./models/obby"),
 }
 
 Sim.RULES = serde.decode("json", fs.readFile("tools/sim/rules.json"))

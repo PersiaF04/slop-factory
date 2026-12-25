@@ -223,6 +223,10 @@ return function(t)
 		t.expect(Rules.boardRows({}, 3, 0)[1] == "You 0", "empty board")
 	end)
 
+	t.test("game feel: an unaffordable pad jams at most once every few seconds", function()
+		t.expect(Rules.jams(nil, 10) and not Rules.jams(10, 12) and Rules.jams(10, 13))
+	end)
+
 	t.test("HUD numbers abbreviate for small screens", function()
 		t.expect(Rules.abbreviate(999) == "999" and Rules.abbreviate(1250) == "1.2K")
 		t.expect(Rules.abbreviate(3_460_000) == "3.4M" and Rules.abbreviate(7.8e12) == "7.8T")
