@@ -21,7 +21,9 @@ export type Options = {
 	maxValueRatio: number?,
 	-- Cached PolicyService:GetPolicyInfoForPlayerAsync(player).IsPaidItemTradingAllowed.
 	paidTradingAllowed: ((player: any) -> boolean)?,
-	-- Saves both players' profiles (profile:Save()) once the journal is written.
+	-- Saves both players' profiles once the journal is written. It may yield until both saves
+	-- land (ProfileStore's Save only queues one: wait for OnAfterSave); the trade stays open,
+	-- its items escrowed and its offers locked, until the swap is applied.
 	persist: ((a: any, b: any) -> ())?,
 }
 
@@ -167,7 +169,7 @@ function Trades.new(options: Options)
 	end
 
 	function self.offer(trade: any, player: any, uids: { string }): (boolean, string?)
-		if busy[player] ~= trade or not valid(player, uids) then
+		if busy[player] ~= trade or trade.committing or not valid(player, uids) then
 			return false, "invalid offer"
 		end
 		if not paidOk(trade, player, uids) then
@@ -179,15 +181,17 @@ function Trades.new(options: Options)
 
 	-- Confirms for `player`; when both have confirmed, swaps and closes the trade.
 	function self.confirm(trade: any, player: any): (boolean, string?)
-		if busy[player] ~= trade then
+		if busy[player] ~= trade or trade.committing then
 			return false, "not in this trade"
 		end
 		trade.confirmed[player] = true
 		if not (trade.confirmed[trade.players[1]] and trade.confirmed[trade.players[2]]) then
 			return true, nil
 		end
+		trade.committing = true
+		local ok, reason = swap(trade)
 		self.close(trade)
-		return swap(trade)
+		return ok, reason
 	end
 
 	return self

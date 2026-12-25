@@ -92,6 +92,29 @@ return function(t)
 		end
 	end)
 
+	t.test("journal: while persist yields, the trade is locked and its items escrowed", function()
+		local trades, inventory, saves = setup()
+		local pup, owl = inventory:add(saves.a, "pebble_pup"), inventory:add(saves.b, "nova_owl")
+		local trade, checks
+		trades = Trades.new({
+			inventory = inventory,
+			getData = function(player)
+				return saves[player]
+			end,
+			persist = function()
+				checks = `{not trades.confirm(trade, "a")},{not trades.offer(trade, "b", {})}`
+					.. `,{trades.open("a", "c") == nil},{trades.escrowed("a", pup)}`
+			end,
+		})
+		trade = trades.open("a", "b")
+		trades.offer(trade, "a", { pup })
+		trades.offer(trade, "b", { owl })
+		trades.confirm(trade, "a")
+		t.expect(trades.confirm(trade, "b") and ids(saves.a) == "nova_owl")
+		t.expect(checks == "true,true,true,true", checks)
+		t.expect(not trades.escrowed("a", pup) and trades.open("a", "b") ~= nil, "closed after")
+	end)
+
 	t.test("journal: recovery runs a pending trade once, however often it is called", function()
 		local saved, inventory = crashAt(1)
 		t.expect(Trades.recover(inventory, saved.b) == 0 and ids(saved.b) == "pebble_pup")
