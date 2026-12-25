@@ -74,7 +74,8 @@ local function adaptedMarkers(paths: { string }): { [string]: string }
 		for i = 1, math.min(10, #lines) do
 			local url = string.match(lines[i], "[Aa]dapted%s+from%s+(%S+)")
 			if url then
-				out[path] = url
+				-- "Adapted from owner/repo's Trove, ..." credits owner/repo.
+				out[path] = string.gsub(string.gsub(url, "[%.,;:%)]+$", ""), "'s$", "")
 				break
 			end
 		end
@@ -100,6 +101,8 @@ local function check(
 		end
 	end
 	for _, row in adapted do
+		-- The Our file cell is `path`, optionally followed by a note: "`path` (trade journal)".
+		row[1] = string.match(row[1], "^`([^`]+)`") or row[1]
 		byFile[row[1]] = row
 		if not ALLOWED[row[3] or ""] then
 			table.insert(errors, `Adapted row for {row[1]} has licence {row[3]}`)
