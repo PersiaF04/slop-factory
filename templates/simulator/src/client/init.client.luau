@@ -46,7 +46,8 @@ local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEve
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-local access = AccessibilityPanel.mount(remotes, nil, { gui = gui, menu = true })
+local access =
+	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function make(
@@ -441,7 +442,8 @@ end)
 -- with its odds before the tap; the server rolls and pays, the client only asks and celebrates.
 -- Both sit in the Daily menu, under the streak (the streak panel never opens by itself).
 remotes:WaitForChild("StreakSync")
-local streakPanel = StreakPanel.mount(remotes, nil, { gui = gui, menu = true })
+local streakPanel =
+	StreakPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 local spinRows = section(streakPanel.root, 100)
 local spinButton = button("", spinRows, function()
 	remotes.Spin:FireServer()
