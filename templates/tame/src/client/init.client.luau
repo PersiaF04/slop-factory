@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Tame.Config)
+local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Tame.Rules)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
@@ -143,4 +144,5 @@ player:GetAttributeChangedSignal("Lures"):Connect(function()
 	lureButton.Text = `{lure.name} ({player:GetAttribute("Lures") or 0})`
 end)
 
+OnboardingHint.mount(gui, player, 0.6) -- first-minute hints, between the roster and the meter
 gui.Parent = player:WaitForChild("PlayerGui")
