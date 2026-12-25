@@ -1,0 +1,77 @@
+-- device/Fit (#295 Devices bar): HUD slots laid out in the safe area at phone, tablet and
+-- console sizes, flagging overflow, missing anchors and touch targets under 44.
+local Fit = require("../packages/framework/src/device/Fit")
+
+return function(t)
+	t.test("a slot lays out in the phone's safe area below the notch and top bar", function()
+		local area = { x = 0, y = 105, width = 390, height = 705 }
+		local r = Fit.rect({ size = { 0.2, 0.1 }, pos = { 0.5, 1 }, anchor = { 0.5, 1 } }, area)
+		t.expect(math.abs(r.x - 156) < 1e-6 and math.abs(r.y - 739.5) < 1e-6, `{r.x},{r.y}`)
+		t.expect(math.abs(r.width - 78) < 1e-6 and math.abs(r.height - 70.5) < 1e-6)
+		local third = Fit.rect(
+			{ size = { 0.1, 0.1 }, pos = { 0, 0 }, anchor = { 0, 0 }, step = { 0, 0.1 } },
+			area,
+			3
+		)
+		t.expect(math.abs(third.y - (105 + 0.2 * 705)) < 1e-6, "a stack steps per item")
+	end)
+
+	t.test("a HUD inside the safe area with big tap targets passes everywhere", function()
+		local hud = {
+			cash = { size = { 0.4, 0.06 }, pos = { 0.5, 0 }, anchor = { 0.5, 0 } },
+			go = { size = { 0.2, 0.08 }, pos = { 0.5, 1 }, anchor = { 0.5, 1 }, tap = true },
+			list = {
+				size = { 0.2, 0.07 },
+				pos = { 0, 0.2 },
+				anchor = { 0, 0 },
+				step = { 0, 0.08 },
+				count = 5,
+			},
+		}
+		local findings = Fit.audit(hud)
+		t.expect(#findings == 0, table.concat(findings, "; "))
+	end)
+
+	t.test("overflow, a missing anchor and a small tap target are named per screen", function()
+		local hud = {
+			off = { size = { 0.3, 0.1 }, pos = { 0.9, 0.5 }, anchor = { 0, 0.5 } },
+			loose = { size = { 0.1, 0.1 }, pos = { 0, 0 } } :: any,
+			tiny = { size = { 0.1, 0.05 }, pos = { 0.5, 0.5 }, anchor = { 0.5, 0.5 }, tap = true },
+			stack = {
+				size = { 0.1, 0.1 },
+				pos = { 0, 0.85 },
+				anchor = { 0, 0 },
+				step = { 0, 0.1 },
+				count = 3,
+			},
+		}
+		local phone = table.concat(Fit.check(hud, "phone"), "; ")
+		t.expect(string.find(phone, "phone off: overflows the safe area", 1, true), phone)
+		t.expect(string.find(phone, "phone loose: no anchor point", 1, true), phone)
+		t.expect(string.find(phone, "phone tiny: touch target 39x35 under 44", 1, true), phone)
+		t.expect(string.find(phone, "phone stack[2]: overflows", 1, true), phone)
+		t.expect(not string.find(phone, "stack[1]", 1, true), phone)
+		local console = table.concat(Fit.check(hud, "console"), "; ")
+		t.expect(not string.find(console, "touch target", 1, true), "no touch on a console")
+		t.expect(string.find(console, "console off: overflows", 1, true), console)
+		t.expect(
+			#Fit.audit(hud)
+				== #Fit.check(hud, "phone")
+					+ #Fit.check(hud, "tablet")
+					+ #Fit.check(hud, "console")
+		)
+	end)
+
+	t.test("screens are a 390x844 phone, a 1024x768 tablet and a 1080p console", function()
+		local s = Fit.SCREENS
+		t.expect(s.phone.viewport.X == 390 and s.phone.viewport.Y == 844 and s.phone.touch)
+		t.expect(s.tablet.viewport.X == 1024 and s.tablet.viewport.Y == 768 and s.tablet.touch)
+		t.expect(
+			s.console.viewport.X == 1920 and s.console.viewport.Y == 1080 and not s.console.touch
+		)
+		t.expect(
+			s.phone.topLeft.Y >= 58 and s.console.topLeft.X > 0,
+			"top bar and title-safe kept clear"
+		)
+	end)
+end
