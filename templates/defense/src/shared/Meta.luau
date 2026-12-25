@@ -2,8 +2,6 @@
 -- Between-match progression: owned units and their levels (data.units[id] = level), summons,
 -- level-ups and the loadout. Server-only writes; the client reads it for display.
 
-local Rules = require("./Rules")
-
 local Meta = {}
 
 function Meta.defaults(config: any): { [string]: any }
@@ -127,11 +125,15 @@ end
 -- Summon currency for a finished match: only a win pays, scaled by the difficulty's reward,
 -- so summons (the collection) can be earned by playing, not only bought.
 function Meta.summonReward(config: any, match: any): number
-	local difficulty = Rules.byId(config.difficulties, match.difficulty)
-	if match.result ~= "won" or not difficulty then
+	if match.result ~= "won" then
 		return 0
 	end
-	return math.floor((config.rewards.summonWin or 0) * difficulty.reward)
+	for _, difficulty in config.difficulties do -- not Rules.byId: Rules requires Meta
+		if difficulty.id == match.difficulty then
+			return math.floor((config.rewards.summonWin or 0) * difficulty.reward)
+		end
+	end
+	return 0
 end
 
 -- The daily login streak (framework DailyStreak), paid in the match reward currency; specs
