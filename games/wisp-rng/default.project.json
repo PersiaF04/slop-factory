@@ -5,6 +5,7 @@
     "Workspace": { "$properties": { "StreamingEnabled": true } },
     "ReplicatedStorage": {
       "Framework": { "$path": "../../packages/framework/src" },
+      "Vendor": { "$className": "Folder", "TopbarPlus": { "$path": "../../vendor/TopbarPlus" } },
       "Rng": {
         "$className": "Folder",
         "Rules": { "$path": "../../templates/rng/src/shared/Rules.luau" },
