@@ -73,6 +73,14 @@ function Milestones.start(deps: Deps)
 			end
 		end
 	end)
+
+	-- Call from PlayerRemoving so per-player state does not outlive the player.
+	return {
+		forget = function(player: any)
+			counts[player] = nil
+			lastWrite[player] = nil
+		end,
+	}
 end
 
 return Milestones

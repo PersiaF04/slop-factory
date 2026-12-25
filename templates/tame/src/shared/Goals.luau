@@ -17,6 +17,7 @@ Goals.TEXT = {
 	collect = "Tame every creature: %d/%d",
 	maxed = "Bond every creature to Lv %d: %d/%d",
 	release = "Release %s for +10%% bond forever",
+	releaseLure = "Release %s for a free lure",
 }
 
 local function named(list: { any }, id: string): any
@@ -61,7 +62,11 @@ function Goals.short(config: any, roster: any, blessings: number?): string
 	for _, creature in roster do
 		if Rules.level(config, creature.bond) >= config.bond.maxLevel then
 			local name = named(config.collection.collectibles, creature.id).name
-			return string.format(Goals.TEXT.release, name)
+			local capped = (blessings or 0) >= Rules.MAX_BLESSINGS
+			return string.format(
+				if capped then Goals.TEXT.releaseLure else Goals.TEXT.release,
+				name
+			)
 		end
 	end
 	-- Otherwise the follower closest to its next level.

@@ -1,6 +1,6 @@
 -- Tycoon server: plots, build buttons, droppers, the collector, idle income, passes and rebirth.
 -- Server authority lives here: buttons and the collector are server-side touches by the
--- plot's owner, and the only client intent (Rebirth) carries no arguments.
+-- plot's owner. Client intents: Rebirth (no arguments) and visits (another plot, or who may visit).
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +26,8 @@ local Rules = require(ReplicatedStorage.Tycoon.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
+local Validate = require(Framework.Validate)
+local Visits = require(Framework.Visits)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -128,7 +130,7 @@ end
 local function onOwnerTouch(pad: Part, owner: Player, handler: (any) -> ())
 	pad.Touched:Connect(function(hit)
 		local data = saves.get(owner)
-		if data and hit.Parent == owner.Character then
+		if data and Rules.ownerTouch(hit.Parent, owner.Character) then
 			handler(data)
 		end
 	end)
@@ -302,6 +304,46 @@ rebirth.OnServerEvent:Connect(Remote.guard({
 	end,
 }))
 
+-- Visits: the host's setting decides who may come and look at their plot.
+local visits = Visits.new({
+	settingOf = function(host)
+		local data = saves.get(host)
+		return if data then Rules.visitSetting(Config, data) :: any else "nobody"
+	end,
+	isFriends = function(a, b)
+		local ok, isFriend = pcall(a.IsFriendsWith, a, b.UserId)
+		return ok and isFriend
+	end,
+	spawnOf = function(host)
+		return plotOf[host] and plotOf[host]:GetPivot().Position
+	end,
+})
+local function intent(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, ReplicatedStorage
+	event.OnServerEvent:Connect(Remote.guard({
+		checks = checks,
+		limiter = RateLimit.new(2, 1),
+		handler = function(player, ...)
+			local data = saves.get(player)
+			if data then
+				handler(player, data, ...)
+			end
+		end,
+	}))
+end
+intent("Visit", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	local host = Players:GetPlayerByUserId(userId)
+	local spawn = host and visits.request(player, host)
+	if spawn and player.Character then
+		player.Character:PivotTo(CFrame.new(spawn + Vector3.new(0, 5, 0)))
+	end
+end)
+intent("VisitSetting", { Validate.oneOf(Visits.SETTINGS) }, function(player, data, setting)
+	data.visits = setting
+	player:SetAttribute("Visits", setting)
+end)
+
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if not data or not player.Parent then
@@ -325,6 +367,7 @@ local function onPlayerAdded(player: Player)
 	local rebirths = Instance.new("IntValue")
 	rebirths.Name, rebirths.Value, rebirths.Parent = "Rebirths", data.rebirths, stats
 	stats.Parent = player
+	player:SetAttribute("Visits", Rules.visitSetting(Config, data))
 	social.join(player, data, returning)
 	Rules.offline(Config, data, os.time(), multiplier(player, data))
 	buildPlot(player, index, data)
