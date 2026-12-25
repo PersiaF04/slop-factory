@@ -133,6 +133,12 @@ return function(t)
 			events = player:step(now)
 		end
 		t.expect(events[1] == "reward" and player.data.beds["1"] ~= nil, "sold, then replanted")
+		local fails = FRAMEWORK.Playtest.run(
+			grow.Bot.new(grow.Config, grow.Bot.deps(FRAMEWORK, grow)),
+			120,
+			1
+		).fails
+		t.expect(fails >= 2 and fails <= 120 / grow.Bot.FUMBLE_EVERY, `funny fails: {fails}`)
 	end)
 
 	t.test("the collector bot buys off the belt and places through the real rules", function()

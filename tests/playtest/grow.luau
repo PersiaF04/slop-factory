@@ -1,11 +1,13 @@
 --!strict
 -- Scripted new player for the grow playtest (#295 part 10), through the real Rules: onboarding's
--- grant buys a first seed; each second it harvests ripe beds (weather boosting mutations), sells
+-- grant buys a seed a bed; each second it harvests ripe beds (weather boosting mutations), sells
 -- at the stand, expands or composts when it can, then buys the dearest seed in stock it can afford
--- for each empty bed. A sale is a reward; a mutated crop or a new expansion is a wow. The HUD's
--- next goal is the soonest ripe bed, or the restock when the shop is out and a bed is free.
+-- for each empty bed. A sale is a reward; a mutated crop or a new expansion is a wow; tapping an
+-- unripe bed (every FUMBLE_EVERY s at most) is the funny fail. The HUD's next goal is the
+-- soonest ripe bed, or the restock when the shop is out and a bed is free.
 local Bot = {}
 Bot.TICK = 1
+Bot.FUMBLE_EVERY = 30
 
 function Bot.deps(f: any, t: any): any
 	local seed = 295 -- the harness's LCG: the same in Lune and the engine place
@@ -25,6 +27,7 @@ function Bot.new(config: any, deps: any)
 	local amount = config.seeds[1].cost * config.slots -- onboarding's grant: a seed a bed
 	economy:apply("bot", data, { currency = config.coins, amount = amount, reason = "Gameplay" })
 	local self = { data = data, now = 0 }
+	local lastFumble = -math.huge
 
 	local function coins(): number
 		return economy:balance(data, config.coins)
@@ -34,6 +37,15 @@ function Bot.new(config: any, deps: any)
 		self.now = now
 		local events = {}
 		local weather = Rules.weather(config, now)
+		-- A new player taps the first bed before it is ripe now and then: the comedy block's
+		-- funny fail (the plant blows a raspberry), at most once every FUMBLE_EVERY seconds.
+		local first = data.beds["1"]
+		if first and Rules.progress(first, now) < 1 and now - lastFumble >= Bot.FUMBLE_EVERY then
+			lastFumble = now
+			if not Rules.harvest(config, data, 1, now, deps.random) then
+				table.insert(events, "funny")
+			end
+		end
 		for bed = 1, Rules.slots(config, data) do
 			local crop =
 				Rules.harvest(config, data, bed, now, deps.random, weather and weather.boost)
