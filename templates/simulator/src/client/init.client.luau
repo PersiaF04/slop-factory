@@ -339,6 +339,7 @@ local function note(kind: string, text: string?, hex: string?, seconds: number?)
 		if shown then
 			notice.Text, notice.Visible = shown.text, true
 			notice.BackgroundColor3 = if shown.colour then Color3.fromHex(shown.colour) else shade
+			notice.TextColor3 = if shown.colour then Color3.new(0, 0, 0) else Color3.new(1, 1, 1)
 			return
 		end
 	end
