@@ -1,5 +1,6 @@
 -- lune run tools/trailer/series <spec.yaml> <dir>: validates the spec, then writes one
--- Remotion props file per clip of its promo series (<dir>/<id>.json) and <dir>/index.json.
+-- Remotion props file per clip variant of its promo series (<dir>/<id>-a.json, -b, -c) and
+-- <dir>/index.json.
 -- With ELEVENLABS_API_KEY set, each clip also gets its own voice-over in tools/trailer/public/.
 local fs = require("@lune/fs")
 local net = require("@lune/net")
@@ -21,7 +22,12 @@ if not spec then
 	process.exit(1)
 end
 fs.writeDir(dir)
-local clips = Clips.build(spec)
+local clips = {}
+for n, clip in Clips.build(spec) do
+	for _, variant in Clips.variants(spec, clip, n) do
+		table.insert(clips, variant)
+	end
+end
 local files, audio = Audio.series(clips, process.env, net.request)
 if files and audio then
 	fs.writeDir("tools/trailer/public")
