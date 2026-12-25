@@ -314,7 +314,23 @@ function Rules.defaults(config: any): { [string]: any }
 	for _, currency in config.currencies do
 		currencies[currency] = 0
 	end
-	return { currencies = currencies, built = {}, pending = 0, rebirths = 0 }
+	-- daily: the last claimed streak day (-1 = never) and count, as LiveOps.defaults().
+	return {
+		currencies = currencies,
+		built = {},
+		pending = 0,
+		rebirths = 0,
+		daily = { day = -1, streak = 0 },
+	}
 end
+
+-- Save migrations: v2 holds the daily streak in the defaults (a save that already claimed
+-- one keeps it).
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.daily = data.daily or { day = -1, streak = 0 }
+		return data
+	end,
+}
 
 return Rules
