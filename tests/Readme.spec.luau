@@ -44,6 +44,19 @@ return function(t)
 		end
 	end)
 
+	t.test("README's factory loop numbers each step once, in order", function()
+		-- A merge that keeps both sides of a step leaves it twice; one line per step.
+		local expected = 1
+		for number in string.gmatch(readme, "\n(%d+)%. %*%*") do
+			t.expect(
+				tonumber(number) == expected,
+				`factory loop step {number} where {expected} belongs`
+			)
+			expected += 1
+		end
+		t.expect(expected > 1, "README.md lacks the numbered factory loop")
+	end)
+
 	t.test("README names every tool", function()
 		for _, name in sorted(fs.readDir("tools")) do
 			t.expect(string.find(readme, `tools/{name}`, 1, true), `README.md lacks tools/{name}`)
