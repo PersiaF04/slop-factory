@@ -39,7 +39,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | Template | Loop |
 | --- | --- |
 | `simulator` | train, hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10, fair pet trading |
-| `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth; the HUD shows the next build and the next rebirth with their waits |
+| `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth, a daily streak and weekend boost; the HUD shows the next build and the next rebirth with their waits |
 | `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips |
 | `collector` | collect off a belt into a base, lock it, steal and trade, rebirth for a lasting Cash bonus, an index that outlives rebirths, rebirths and index size on the player list, always a next and a longer goal on the HUD |
 | `grow` | plant seeds in plots, weather mutations, restocks, always a next and a longer goal on the HUD |
@@ -47,7 +47,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `tame` | tame wild creatures with a meter, build a roster and bond, always a next and a longer goal on the HUD, daily lure streak, an hourly rare-spawn Surge and overnight follower bond |
 | `rng` | roll for rarities with published odds, luck and pity |
 | `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection), a daily login streak, always a next and a longer goal on the HUD |
-| `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons |
+| `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons; HUD always shows a next and a longer goal |
 | `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses |
 
 Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today (every template has one, and a `uniqueMechanic` of its own); `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template.
@@ -59,7 +59,7 @@ The compulsion UI kit starts with `GoalRail` (`packages/framework/src/GoalRail.l
 Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy` (a one-line absurd `premise`, a `cast` with a comic flaw each, five or more running `gags`, and funny `fails`; kid-safe, kept out of `Config.luau`), optional `audience`, `style`, `market` (the market brief's `as_of` and genre `heat` a `factory ideas` draft was made against, kept out of `Config.luau`, shown on the dashboard) and `social` (`friendBonus`, `invites`, `visits`, `stealShield`, `paidTrading`), plus `template`, `name`, `slug`, `theme`, `saveVersion`, `monetization` and `art`. Per template (schemas in `tools/factory/schemas/`):
 
 - `simulator`: `currencies`, `train`, `zones`, `egg`, `collection`, `inventory`, `rebirth`, `assets`, `publish`
-- `tycoon`: `currencies`, `cash`, `plots`, `buttons`, `idle`, `rebirth`
+- `tycoon`: `currencies`, `cash`, `plots`, `buttons`, `idle`, `rebirth`, `returns` (a daily login streak in cash and a weekend cash boost)
 - `obby`: `stages`, `trails`, `returns` (free skip tokens per login streak day), `assets`, `publish`
 - `collector`: `currencies`, `cash`, `base`, `belt`, `collection`, `lock`, `rebirth`, `steal`, `trade`
 - `grow`: `currencies`, `coins`, `plots`, `seeds`, `slots`, `mutations`, `weather`, `expansion`, `restockSeconds`
