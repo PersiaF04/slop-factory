@@ -116,6 +116,25 @@ return function(t)
 		t.expect(Meta.reward(Config, { wave = 0, result = "lost" }) == 0)
 	end)
 
+	t.test("only a win pays summon currency, scaled by difficulty", function()
+		local function gems(result, difficulty)
+			return Meta.summonReward(
+				Config,
+				{ wave = 10, result = result, difficulty = difficulty }
+			)
+		end
+		t.expect(
+			gems("won", "normal") == 25 and gems("won", "hard") == 37 and gems("won", "easy") == 20
+		)
+		t.expect(gems("lost", "hard") == 0)
+		-- Two Normal wins buy a summon: the collection never needs Robux.
+		t.expect(2 * gems("won", "normal") >= Config.summon.cost)
+		t.expect(Meta.summonReward({ rewards = {}, difficulties = Config.difficulties }, {
+			result = "won",
+			difficulty = "normal",
+		}) == 0)
+	end)
+
 	t.test("loadout requests must be short lists of id strings", function()
 		local check = Meta.idList(3)
 		t.expect(check({}) and check({ "frost_fern", "spark_totem" }))
