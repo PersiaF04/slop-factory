@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Obby.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Obby.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -56,6 +57,7 @@ player:GetAttributeChangedSignal("NextGoal"):Connect(showGoals)
 player:GetAttributeChangedSignal("LongGoal"):Connect(showGoals)
 player:GetAttributeChangedSignal("Unlocked"):Connect(function()
 	banner.Text, banner.Visible = `+ {player:GetAttribute("Unlocked")}`, true
+	Feedback.play(gui, "Unlock", "wow", { target = banner })
 	task.delay(3, function()
 		banner.Visible = false
 	end)
@@ -84,6 +86,7 @@ end
 player:GetAttributeChangedSignal("Skips"):Connect(showTokens)
 skip:GetPropertyChangedSignal("Visible"):Connect(showTokens)
 skip.Activated:Connect(function()
+	Feedback.play(gui, "Tap", "tap", { target = skip })
 	if (player:GetAttribute("Skips") or 0) > 0 then
 		(ReplicatedStorage:WaitForChild("UseSkip") :: RemoteEvent):FireServer()
 	else
@@ -132,10 +135,19 @@ end
 
 task.spawn(function()
 	local stage = player:WaitForChild("leaderstats"):WaitForChild("Stage")
+	local stats = player:WaitForChild("leaderstats")
+	local deaths, last = stats:WaitForChild("Deaths") :: IntValue, stage.Value
 	local function refresh()
 		skip.Visible = stage.Value <= total
+		if stage.Value > last then -- game feel (#295): every server-confirmed checkpoint answers
+			Feedback.play(gui, "Checkpoint", "reward", { target = stageLabel })
+		end
+		last = stage.Value
 	end
 	stage.Changed:Connect(refresh)
+	deaths.Changed:Connect(function() -- the funny fail: a wobble, never a punishment
+		Feedback.play(gui, "Fall", "fail", { target = stageLabel })
+	end)
 	refresh()
 	task.spawn(function() -- the stage counter plus the clean lap's running time, 10 times a second
 		while true do
