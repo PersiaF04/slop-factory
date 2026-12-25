@@ -152,9 +152,38 @@ function Rules.entry(item: any, count: number?, equipped: string?): string
 	return `{if item.id == equipped then "* " else ""}{item.name} x{count}`
 end
 
--- Rolls are free (no currency), so the roll source is not a paid random item.
-function Rules.rollSources(config: any): { any }
-	return { { name = config.name, rarities = config.collection.rarities, paid = false } }
+-- Odds board rows: "Rare 1 in 50 (2.00%)" from Odds.rows (exactly 100%) and Rules.oneIn.
+function Rules.board(rows: { any }, oneIn: { any }): { string }
+	local texts = {}
+	for index, row in rows do
+		local pct = string.format("%d.%02d%%", row.hundredths // 100, row.hundredths % 100)
+		table.insert(texts, `{oneIn[index].text} ({pct})`)
+	end
+	return texts
+end
+
+-- The Robux product with the potion action, if the game sells one.
+function Rules.potionProduct(config: any): any?
+	for _, product in config.monetization.products do
+		if product.grant.action == "potion" then
+			return product
+		end
+	end
+	return nil
+end
+
+-- Rolls are free, but a Robux Luck Potion changes their odds, so while one is active the
+-- roll is a paid random item (#320, docs/decisions.md). Without a save (the static odds gate)
+-- it counts as paid whenever the game sells a potion.
+function Rules.rollSources(config: any, data: any?, now: number?): { any }
+	local paid = Rules.potionProduct(config) ~= nil
+	if paid and data then
+		paid = false
+		for _, expiry in data.potions do
+			paid = paid or expiry > (now :: number)
+		end
+	end
+	return { { name = config.name, rarities = config.collection.rarities, paid = paid } }
 end
 
 -- A player may roll again once roll.seconds have passed since `last` (server clock).

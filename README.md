@@ -45,7 +45,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `grow` | plant seeds in plots, weather mutations, restocks, always a next and a longer goal on the HUD |
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
 | `tame` | tame wild creatures with a meter, build a roster and bond, always a next and a longer goal on the HUD, daily lure streak, an hourly rare-spawn Surge and overnight follower bond |
-| `rng` | roll for rarities with published odds, luck and pity |
+| `rng` | roll for rarities with published odds, luck and pity; Robux luck potions only where paid random items are allowed |
 | `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection), a daily login streak, always a next and a longer goal on the HUD |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons; HUD always shows a next and a longer goal |
 | `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses |
