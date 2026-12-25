@@ -106,31 +106,6 @@ function Hud.drop(config: any, before: any, after: any): (any?, string)
 	return nil, "reward"
 end
 
--- XP gained between two HUD readouts (level, xp), across any level-ups in between.
-function Hud.xpGain(config: any, level0: number, xp0: number, level: number, xp: number): number
-	local gain = xp - xp0
-	for l = level0, level - 1 do
-		gain += Rules.xpToNext(config, l)
-	end
-	return math.max(0, gain)
-end
-
--- A gear drop's feedback kind: "wow" for the rarest tier, else "reward". `before` and
--- `after` are bag contents (uid -> { id }); returns the new item's collectible, if any.
-function Hud.drop(config: any, before: any, after: any): (any?, string)
-	local rarest = config.gear.rarities[#config.gear.rarities].name
-	for uid, item in after do
-		if before[uid] == nil then
-			for _, gear in config.gear.collectibles do
-				if gear.id == item.id then
-					return gear, if gear.rarity == rarest then "wow" else "reward"
-				end
-			end
-		end
-	end
-	return nil, "reward"
-end
-
 -- A bag entry; "* " marks equipped gear.
 function Hud.gear(item: any, equipped: boolean): string
 	return `{if equipped then "* " else ""}{item.name} ({item.rarity}, {item.slot})`
