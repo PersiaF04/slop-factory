@@ -24,6 +24,13 @@ return {
 		"zigzag",
 		"spinner",
 	},
+	-- Trails unlock at checkpoints (Rules.trailAt): the first early, the last at the finish.
+	trails = {
+		{ id = "ember", name = "Ember Trail", stage = 3, color = "#ff922b" },
+		{ id = "moth", name = "Moth Dust Trail", stage = 6, color = "#ffe066" },
+		{ id = "aurora", name = "Aurora Trail", stage = 9, color = "#63e6be" },
+		{ id = "lantern", name = "Top Lantern Trail", stage = 13, color = "#ffd43b" },
+	},
 	monetization = {
 		products = { { id = 11, name = "Skip Stage", grant = { action = "skipStage" } } },
 		passes = {

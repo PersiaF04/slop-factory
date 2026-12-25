@@ -6,5 +6,8 @@
   },
   "deadZoneSeconds": 300,
   "maxDailyIncomeGrowth": 20,
-  "rebirthPaybackSeconds": 1800
+  "rebirthPaybackSeconds": 1800,
+  "pendingLift": {
+    "kite-rush": "#295 part 6 lifts the simulator template"
+  }
 }

@@ -1,3 +1,4 @@
+local Cli = require("../tools/factory/cli")
 local Market = require("../tools/factory/market")
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -58,5 +59,36 @@ return function(t)
 			table.insert(b.saturated_loops, "Co-op Raids")
 		end)
 		t.expect(both[1] == "rising_mechanics[1]: co-op raids is also saturated", both[1])
+	end)
+
+	t.test("staleness warns after 45 days and fails at 90", function()
+		local brief = { as_of = "2026-12-20" }
+		local function status(today: string): (string, number, string)
+			return Market.staleness(brief, today)
+		end
+		local ok, age, line = status("2027-02-03")
+		t.expect(
+			ok == "ok" and age == 45 and line == "market brief as_of 2026-12-20 is 45 days old"
+		)
+		local warn, warnAge, warnLine = status("2027-02-04")
+		t.expect(warn == "warn" and warnAge == 46, `{warn} {warnAge}`)
+		t.expect(
+			string.find(warnLine, "^::warning file=docs/market/market.yaml::") ~= nil,
+			warnLine
+		)
+		local almost = status("2027-03-19")
+		t.expect(almost == "warn", almost)
+		local fail, failAge, failLine = status("2027-03-20")
+		t.expect(fail == "fail" and failAge == 90, `{fail} {failAge}`)
+		t.expect(string.find(failLine, "^::error file=docs/market/market.yaml::") ~= nil, failLine)
+		t.expect(status("2026-12-20") == "ok" and status("2028-01-01") == "fail")
+	end)
+
+	t.test("the factory CLI runs the gate on the repo's brief or a given one", function()
+		local default = Cli.parse({ "market" })
+		t.expect(default ~= nil and default.name == "market" and default.spec == Market.PATH)
+		local given = Cli.parse({ "market", FIXTURE })
+		t.expect(given ~= nil and given.spec == FIXTURE)
+		t.expect(Cli.parse({ "market", "brief.json" }) == nil)
 	end)
 end

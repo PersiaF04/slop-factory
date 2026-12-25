@@ -51,11 +51,40 @@ local function spawnAt(player: Player, stage: number)
 	end
 end
 
+-- The equipped trail behind the character, in its spec colour.
+local function wearTrail(player: Player, data: any)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local old = root and root:FindFirstChild("ObbyTrail")
+	if old then
+		old:Destroy()
+	end
+	for _, spec in Config.trails do
+		if root and spec.id == data.trail then
+			local trail, a0, a1 =
+				Instance.new("Trail"), Instance.new("Attachment"), Instance.new("Attachment")
+			a0.Position, a1.Position, a0.Parent, a1.Parent =
+				Vector3.new(0, 1, 0), Vector3.new(0, -1, 0), root, root
+			trail.Name, trail.Attachment0, trail.Attachment1 = "ObbyTrail", a0, a1
+			trail.Color, trail.Lifetime = ColorSequence.new(Color3.fromHex(spec.color)), 0.6
+			trail.Parent = root
+		end
+	end
+end
+
 local function setStage(player: Player, stage: number)
 	local stats = player:FindFirstChild("leaderstats")
 	local value = stats and stats:FindFirstChild("Stage")
 	if value then
 		value.Value = stage
+	end
+end
+
+-- A trail unlocked at `checkpoint` is the climb's wow: wear it at once (reach or skip).
+local function unlockAt(player: Player, data: any, checkpoint: number)
+	local trail = Rules.trailAt(Config, checkpoint)
+	if trail and Rules.equip(Config, data, trail.id) then
+		player:SetAttribute("Unlocked", trail.name)
+		wearTrail(player, data)
 	end
 end
 
@@ -100,6 +129,7 @@ local function onCheckpoint(player: Player, checkpoint: number)
 		lastReach[player] = now
 		setStage(player, checkpoint)
 		moments.mark("milestone", tostring(checkpoint))
+		unlockAt(player, data, checkpoint)
 		analytics.onboarding(player, "FirstCollect")
 		onboarding.rewarded(player)
 		onboarding.did(player, "Checkpoint")
@@ -178,6 +208,7 @@ local passes = Monetization.start({
 			local skipped = Rules.skip(data, TOTAL)
 			if skipped and player then
 				setStage(player, data.stage)
+				unlockAt(player, data, data.stage)
 				spawnAt(player, data.stage)
 			end
 			return skipped
@@ -197,6 +228,7 @@ local function onCharacter(player: Player, character: Model)
 	local data = saves.get(player)
 	if data then
 		task.defer(spawnAt, player, data.stage)
+		task.defer(wearTrail, player, data)
 	end
 end
 
