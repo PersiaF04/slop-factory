@@ -10,12 +10,12 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # The free self-hosted runner on the harmony server (ARM64): hosted minutes for this private repo are billed.
+    runs-on: [self-hosted, harmony]
     steps:
       - uses: actions/checkout@v4
-      - uses: CompeyDev/setup-rokit@v0.1.2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Toolchain
+        run: tools/ci-tools.sh
       - name: Format
         run: stylua --check .
       - name: Lint
