@@ -5,6 +5,7 @@ local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Benchmarks = require("../../tests/Benchmarks")
 local GameFeel = require("../../tests/GameFeel")
+local Ladder = require("../factory/ladder")
 local Sim = require("../sim/sim")
 local Harness = require("../../tests/playtest/Harness")
 local Fit = require("../../packages/framework/src/device/Fit")
@@ -219,24 +220,19 @@ function Score.devices(client: string, slots: { [string]: Fit.Slot }): Result
 	return { ok = false, note = `{#findings} layout findings, first {findings[1]}` }
 end
 
--- The researched Robux price ladder (docs/research/2026-12-launch.md, item 6): passes and
--- developer products sit on its common steps.
-Score.LADDER = { 49, 99, 199, 499 }
-
--- Spec passes and products with no price, or a price off the ladder.
+-- Spec passes and products with no price, or off the price ladder (tools/factory/ladder.luau)
+-- without a reason.
 function Score.offLadder(monetization: any): { string }
 	local off = {}
 	for _, kind in { "passes", "products" } do
 		for _, entry in monetization[kind] or {} do
 			if entry.price == nil then
 				table.insert(off, `{entry.name} has no price`)
-			elseif not table.find(Score.LADDER, entry.price) then
-				table.insert(
-					off,
-					`{entry.name} at R${entry.price} is off the R$49/99/199/499 ladder`
-				)
 			end
 		end
+	end
+	for _, f in Ladder.off(monetization) do
+		table.insert(off, `{f.name} at R${f.price} is off the {Ladder.TEXT} ladder`)
 	end
 	return off
 end
