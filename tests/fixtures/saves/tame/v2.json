@@ -1,0 +1,8 @@
+{
+  "_version": 2,
+  "roster": { "1": { "id": "puddle_newt", "bond": 42.5, "following": true }, "2": { "id": "ember_fox", "bond": 0 } },
+  "nextUid": 2,
+  "lures": 3,
+  "cooldownUntil": 0,
+  "lastSeen": 1767225600
+}
