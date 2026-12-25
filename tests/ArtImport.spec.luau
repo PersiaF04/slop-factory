@@ -55,4 +55,15 @@ return function(t)
 		local spec, errors = Spec.parse(text, "defense")
 		t.expect(spec and spec.art.slug == 77, table.concat(errors, "\n"))
 	end)
+
+	t.test("art uploads need a key and a creator; there is no offline mode", function()
+		local upload, reason = Import.uploader({}, function() end)
+		t.expect(upload == nil and string.find(reason, "ROBLOX_OPEN_CLOUD_KEY", 1, true))
+		t.expect(
+			Import.uploader(
+				{ ROBLOX_OPEN_CLOUD_KEY = "k", ROBLOX_CREATOR_GROUP_ID = "5" },
+				function() end
+			)
+		)
+	end)
 end

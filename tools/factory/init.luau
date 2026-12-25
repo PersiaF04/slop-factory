@@ -1,7 +1,9 @@
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
+local Art = require("./art/import")
 local Assets = require("./assets")
+local Manifest = require("./art/manifest")
 local Cli = require("./cli")
 local Generate = require("./generate")
 local Ideas = require("./ideas")
@@ -27,6 +29,27 @@ if command.name == "assets" then
 	local ids = Assets.make(spec, process.env, net.request)
 	fs.writeFile(command.spec, Assets.writeBack(fs.readFile(command.spec), ids))
 	print(`wrote asset ids to {command.spec}; run 'new' to regenerate the game`)
+elseif command.name == "art" then
+	local folder = (string.match(command.spec, "^(.*)/[^/]+$") or ".") .. "/art"
+	if not fs.isFile(`{folder}/art.yaml`) then
+		print(`no {folder}/art.yaml yet: it comes with the game's Blender models`)
+		process.exit(1)
+	end
+	local models, problems = Manifest.parse(fs.readFile(`{folder}/art.yaml`), spec)
+	local upload, reason = Art.uploader(process.env, net.request)
+	if not models or not upload then
+		print(
+			if models
+				then reason
+				else `{folder}/art.yaml is invalid:\n  {table.concat(problems, "\n  ")}`
+		)
+		process.exit(1)
+	end
+	local ids = Art.run(spec.slug, models, spec.art, function(file)
+		return fs.readFile(`{folder}/{file}`)
+	end, upload :: any)
+	fs.writeFile(command.spec, Art.writeBack(fs.readFile(command.spec), ids))
+	print(`wrote art ids to {command.spec}; run 'new' to regenerate the game`)
 elseif command.name == "new" then
 	local folder = string.match(command.spec, "^(.*)/[^/]+$") or "."
 	for name, content in Generate.files(command.template, spec, command.spec) do

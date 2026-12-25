@@ -4,6 +4,14 @@ template: obby
 name: Lantern Climb
 slug: lantern-climb
 uniqueMechanic: Climb a tower of lantern stages where every checkpoint relights the path below
+# Short-form clip brief (#205); not shipped in the game.
+promo:
+  tone: cozy
+  hooks:
+    ["Can you relight the top lantern?", "Every checkpoint lights the way down", "Don't look down. Okay, look down."]
+  moments:
+    - { kind: milestone, text: the whole tower glows as a checkpoint relights }
+    - { kind: finish, text: the top lantern lights up the night }
 saveVersion: 1
 theme: { primary: "#845ef7", accent: "#ffa94d" }
 stages: [steps, gap, beam, steps, zigzag, gap, beam, zigzag]

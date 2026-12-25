@@ -24,8 +24,12 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `Purchase` | Robux spent on a granted product or pass |
 | `SessionEnded` | Session length in seconds |
 | `RemoteRejected` | 1 per rejected remote call (from `Remote.guard` `onReject`) |
-| `TimeToFirstReward` | Seconds from `Joined` to `FirstCollect`, once per player |
+| `TimeToFirstReward` | Seconds from `Joined` to `FirstCollect` (a collect, or `Onboarding`'s guaranteed reward), once per player |
 | `TutorialDropOff` | On leaving before `FirstUpgrade` (the tutorial's end): the last funnel step reached in order (1 = only joined) |
+| `OnboardingStep` | `Onboarding`: index of the highlighted step the player just completed |
+| `OnboardingDone` | `Onboarding`: seconds from start to finishing the last step |
+| `OnboardingSkipped` | `Onboarding`: 1 when a returning player skips it |
+| `OnboardingDropOff` | `Onboarding`: steps completed when the player left mid-onboarding |
 
 ## Errors
 

@@ -1,5 +1,5 @@
 -- Rng server: rolls with server RNG and the luck the odds board shows, pity, Auto Roll and
--- the Luck Potion product. A client only asks to roll; the server paces and picks.
+-- the Luck Potion product, and the equipped wisp around the avatar. A client only asks to roll; the server paces and picks.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -55,6 +55,40 @@ local function luck(player: Player, data: any): number
 	end)
 end
 
+-- The equipped wisp: one glowing part per player, welded beside the head (the client
+-- orbits it locally), coloured by rarity.
+local function wear(player: Player, data: any)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	local item = data.equipped and pools.all.byId[data.equipped]
+	local old = character and character:FindFirstChild("Wisp")
+	if old then
+		old:Destroy()
+	end
+	if not head or not item then
+		return
+	end
+	local rgb = Rules.glow(Config, item.rarity)
+	local wisp = Instance.new("Part")
+	wisp.Name, wisp.Shape, wisp.Material = "Wisp", Enum.PartType.Ball, Enum.Material.Neon
+	wisp.Size, wisp.CanCollide, wisp.Massless = Vector3.new(0.8, 0.8, 0.8), false, true
+	wisp.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+	wisp.CFrame = (head :: BasePart).CFrame * CFrame.new(2, 0.5, 0)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1, weld.Parent = head, wisp, wisp
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Parent = wisp.Color, 6, wisp
+	wisp:SetAttribute("Item", item.id)
+	wisp.Parent = character
+end
+
+local function equip(player: Player, data: any, id: string)
+	if Rules.equip(data, id) then
+		player:SetAttribute("Equipped", id)
+		wear(player, data)
+	end
+end
+
 local rng = Random.new()
 local lastRoll: { [Player]: number } = {}
 local autoOn: { [Player]: boolean } = {}
@@ -71,7 +105,10 @@ local function roll(player: Player, data: any)
 			return rng:NextNumber()
 		end)
 	end)
-	analytics.custom(player, "Rolled", Rules.rank(Config, item.rarity))
+	if Rules.better(Config, pools.all, data, item) then
+		equip(player, data, item.id)
+	end
+	analytics.onboarding(player, "FirstCollect") -- the first roll is the first reward
 	player:SetAttribute("Dry", data.dry)
 	result:FireClient(player, item.id, data.index)
 end
@@ -93,6 +130,9 @@ local function remote(name: string, checks: { any }, handler: (Player, any, ...a
 end
 
 remote("Roll", {}, roll)
+remote("Equip", { Validate.string(32) }, function(player, data, id)
+	equip(player, data, id)
+end)
 remote("AutoRoll", { Validate.boolean() }, function(player, _, on)
 	autoOn[player] = on or nil
 end)
@@ -121,6 +161,14 @@ local function onPlayerAdded(player: Player)
 	if data and player.Parent then
 		analytics.joined(player)
 		player:SetAttribute("Dry", data.dry)
+		player:SetAttribute("Equipped", data.equipped)
+		player.CharacterAdded:Connect(function(character)
+			character:WaitForChild("Head")
+			wear(player, data)
+		end)
+		if player.Character then
+			wear(player, data)
+		end
 		result:FireClient(player, nil, data.index)
 	end
 end

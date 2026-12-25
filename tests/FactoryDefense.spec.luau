@@ -1,10 +1,11 @@
 local serde = require("@lune/serde")
 local DefenseConfig = require("../templates/defense/src/shared/Config")
+local SamplePromo = require("./SamplePromo")
 local Spec = require("../tools/factory/spec")
 
 -- Parses the defence template's sample config as a spec, with `path` set to `value`.
 local function parse(path: { any }, value: any)
-	local spec = serde.decode("json", serde.encode("json", DefenseConfig))
+	local spec = SamplePromo.with(DefenseConfig)
 	spec.template, spec.slug = "defense", "mossgate-defence"
 	spec.theme = { primary = "#2f9e44", accent = "#fab005" }
 	local parent = spec
