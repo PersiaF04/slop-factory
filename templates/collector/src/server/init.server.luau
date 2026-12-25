@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local DataStoreService = game:GetService("DataStoreService")
 
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
@@ -11,13 +12,13 @@ local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
-local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Heist = require(ReplicatedStorage.Collector.Heist)
 local Kit = require(ReplicatedStorage.Collector.Kit)
 local MapKit = require(Framework.MapKit)
 local Inventory = require(Framework.Inventory)
 local LiveEvents = require(Framework.LiveEvents)
+local LiveOps = require(Framework.LiveOps)
 local Monetization = require(Framework.Monetization)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Onboarding = require(Framework.Onboarding)
@@ -42,6 +43,7 @@ local saves = Saves.new({
 		defaults = (function()
 			local defaults = Rules.defaults(Config)
 			defaults.settings = Accessibility.defaults()
+			defaults.badges = {} -- Badges.award records earned ids here (#327)
 			return defaults
 		end)(),
 		migrations = Rules.migrations,
@@ -73,7 +75,6 @@ local passes = Monetization.start({
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
 })
 local collection = Collectibles.new(Config.collection)
-local daily = Rules.daily(Config)
 -- social.stealShield: seconds a robbed base can't be robbed again, so no one is farmed.
 local shieldSeconds = Config.social and Config.social.stealShield
 local heist = Heist.new(if shieldSeconds then StealShield.new({ seconds = shieldSeconds }) else nil)
@@ -147,6 +148,26 @@ local function showOff(player: Player, id: string)
 		item = character.name,
 		rarity = character.rarity,
 	})
+end
+
+-- Live ops: the `event` source of the multiplier stack (income adds its sum, with the local
+-- weekend boost), the daily streak (ClaimStreak in, StreakSync out) and LiveConfig events.
+local multipliers: { [string]: { number } } = {}
+local live = LiveOps.start({
+	config = Config.liveops,
+	saves = saves,
+	economy = economy,
+	multipliers = multipliers,
+	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	analytics = analytics,
+}, remotes)
+local function eventBoost(): number
+	local boost = Rules.eventBoost(Config, LiveEvents, os.time())
+	local bonuses: { number } = multipliers.event or {}
+	for _, bonus in bonuses do
+		boost += bonus
+	end
+	return boost
 end
 
 -- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
@@ -392,7 +413,7 @@ task.spawn(function()
 				os.clock()
 			)
 		end
-		local bases, boost = {}, Rules.eventBoost(Config, LiveEvents, os.time())
+		local bases, boost = {}, eventBoost()
 		for player, plot in plotOf do
 			local data = saves.get(player)
 			if data then
@@ -402,14 +423,8 @@ task.spawn(function()
 				local carried = Heist.carried(heist, player)
 				local bonus = Rules.bonus(Config, data, owns, boost) + social.bonus(player)
 				local amount = Rules.income(collection, data, carried, bonus)
-				-- The daily streak pays itself on the first tick of each day (once: DailyStreak checks).
-				if DailyStreak.next(daily, data, os.time()) > 0 then
-					DailyStreak.claim(daily, economy, player, data, os.time())
-					analytics.custom(player, "DailyStreak", data.daily.streak)
-				end
-				local streak, live = Rules.returns(Config, data, boost)
-				player:SetAttribute("Streak", streak)
-				player:SetAttribute("Event", live)
+				local _, eventText = Rules.returns(Config, data, boost)
+				player:SetAttribute("Event", eventText)
 				local slots = Rules.slots(Config, owns)
 				goalSync:FireClient(player, Rules.goals(Config, collection, data, amount, slots))
 				showStats(player, data)
@@ -470,6 +485,7 @@ Players.PlayerAdded:Connect(function(player)
 		value.Parent = stats
 	end
 	stats.Parent = player
+	live.push(player)
 	local bonus = Rules.bonus(Config, data, function(passId)
 		return passes.owns(player, passId)
 	end)
