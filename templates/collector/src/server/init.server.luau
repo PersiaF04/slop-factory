@@ -42,6 +42,7 @@ local saves = Saves.new({
 		defaults = (function()
 			local defaults = Rules.defaults(Config)
 			defaults.settings = Accessibility.defaults()
+			defaults.badges = {} -- Badges.award records earned ids here (#327)
 			return defaults
 		end)(),
 		migrations = Rules.migrations,
@@ -148,21 +149,19 @@ local function showOff(player: Player, id: string)
 	})
 end
 
--- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
-Accessibility.serve(saves, event)
-
--- Live ops (#335): the streak pays on a guarded ClaimStreak intent, once per server day;
--- the poll loop feeds running events' boosts into the `event` source the tick loop reads
--- (collector's only stack source — pass/perks/social stay computed in Rules.bonus).
-local stack = { event = {} }
+-- Live ops (#335): the daily streak (ClaimStreak in, StreakSync out) and LiveConfig events,
+-- whose boosts feed the `event` multiplier source the income tick reads.
+local multipliers: { [string]: { number } } = {}
 local liveops = LiveOps.start({
 	config = Config.liveops,
 	saves = saves,
 	economy = economy,
-	multipliers = stack,
+	multipliers = multipliers,
 	store = DataStoreService:GetDataStore(LiveOps.STORE),
 	analytics = analytics,
 }, remotes)
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
+Accessibility.serve(saves, event)
 
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
@@ -406,7 +405,7 @@ task.spawn(function()
 		end
 		local bases = {}
 		local boost = 0 -- live ops owns the `event` source (LiveConfig schedule, #335)
-		for _, bonus in stack.event do
+		for _, bonus in multipliers.event or {} do
 			boost += bonus
 		end
 		for player, plot in plotOf do
@@ -478,6 +477,7 @@ Players.PlayerAdded:Connect(function(player)
 		value.Parent = stats
 	end
 	stats.Parent = player
+	liveops.push(player)
 	local bonus = Rules.bonus(Config, data, function(passId)
 		return passes.owns(player, passId)
 	end)
@@ -492,7 +492,6 @@ Players.PlayerAdded:Connect(function(player)
 	local returning = next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0
 	onboarding.start(player, returning)
 	social.join(player, data, returning)
-	liveops.push(player)
 	local plot = Rules.freePlot(plotOf)
 	plotOf[player] = plot
 	local pad = Instance.new("Part")

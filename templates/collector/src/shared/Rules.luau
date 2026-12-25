@@ -166,6 +166,7 @@ function Rules.goals(config: any, collection: any, data: any, income: number, sl
 		),
 	}
 	goals.found, goals.total = Rules.discover(data), #config.collection.collectibles
+	goals.cash = cash
 	if best then
 		goals.next = eta(best.value)
 		goals.next.name = best.name

@@ -2,7 +2,7 @@
 -- characters made for this project). The factory CLI generates this from games/<slug>/spec.yaml.
 -- Product and pass ids are placeholders until the game's products exist on Roblox.
 
-return {
+local config = {
 	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
 	audience = "all-ages",
 	name = "Goofball Heist",
@@ -89,3 +89,5 @@ return {
 		},
 	},
 }
+
+return config
