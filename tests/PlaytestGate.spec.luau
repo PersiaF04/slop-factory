@@ -48,6 +48,20 @@ return function(t)
 		end
 	end)
 
+	t.test("every bot game's report carries its R01 first-reward line", function()
+		for _, name in BOTS do
+			local metrics = Harness.metrics(FRAMEWORK, template(name))
+			local _, report = Harness.play(name, FRAMEWORK, template(name))
+			local r01 = string.match(report, "\n  (R01 first reward [^\n]+)$")
+			t.expect(r01 == FRAMEWORK.Playtest.r01(metrics), `{name}: {report}`)
+		end
+		local pending = Harness.PENDING
+		Harness.PENDING = { simulator = "a test lift" }
+		local _, report = Harness.play("simulator", FRAMEWORK, template("simulator"))
+		Harness.PENDING = pending
+		t.expect(string.find(report, "from PENDING\n  R01 first reward at 1 s", 1, true), report)
+	end)
+
 	t.test("the fighter bot's onboarding grant comes when the server's does", function()
 		local server = fs.readFile("templates/fighter/src/server/init.server.luau")
 		local seconds = tonumber(string.match(server, "rewardSeconds = (%d+)"))

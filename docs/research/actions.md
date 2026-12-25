@@ -49,7 +49,7 @@ Source keys: **G** growth "Recommendations as buildable issues" #n, **GE** growt
 | A30 | Rewarded video ads behind a flag at 2,000+ monthly visitors | L7, M ads | OWNER | `docs/decisions.md` limits money to passes and products; the owner decides first (epic #16 owner list). |
 | A31 | Maturity answers from the spec; Minimal/Mild; re-rate on change | LR rating | PARTIAL | `tools/publish/maturity.luau`, `tests/Maturity.spec.luau` (#319). Missing: re-rate flag when answers change. |
 | A32 | Publish only what passes private playtests (1,000 R$ fee) | LR fee | PARTIAL | Publish needs `check` (bot playtests). Missing: live publish gated on the private-place run. The fee is the owner's. |
-| A33 | First reward ≤10 s, first purchase ≤30 s, core loop ≤60 s | E1, R01, R01b, L3 | PARTIAL | `Playtest.luau` bar 30 s for first reward (`tests/PlaytestGate.spec.luau`). Missing: 10 s bar, first-purchase metric. |
+| A33 | First reward ≤10 s, first purchase ≤30 s, core loop ≤60 s | E1, R01, R01b, L3 | PARTIAL | `Playtest.luau` fails a bot game over 30 s to first reward or to first purchase or upgrade, and reports R01 (10 s) as a measured line per bot (`tests/PlaytestGate.spec.luau`, #686). Missing: core loop ≤60 s. |
 | A34 | First-play bounce before 180 s under 25% | E2, R02 | NOT DONE | No bounce metric or threshold. |
 | A35 | Unlock gap ≤90 s in minutes 0-10, ≤180 s in 10-30 | E3, R03, R03b | PARTIAL | `tools/sim` flat 300 s dead zone (`tests/Sim.spec.luau`). Missing: time-tiered gaps. |
 | A36 | Session end shows next goal with an ETA within 20% | E4, R04, R04b | PARTIAL | `SessionHooks.summary` shows the gap (#656, #672). Missing: ETA. |
