@@ -1,0 +1,78 @@
+local Economy = require("../packages/framework/src/Economy")
+local Social = require("../packages/framework/src/Social")
+local Config = require("../games/kite-rush/Config")
+
+-- Fake players: friends by a shared `circle`, join data from an invite link.
+local circles: { [number]: string } = {}
+local function fake(userId: number, circle: string?, referrer: number?)
+	circles[userId] = circle :: string
+	return {
+		UserId = userId,
+		IsFriendsWith = function(_, other: number)
+			return circle ~= nil and other ~= userId and circles[other] == circle
+		end,
+		GetJoinData = function()
+			return { ReferredByPlayerId = referrer }
+		end,
+	}
+end
+
+local function setup(online: { any })
+	local saves, byId, economy = {}, {}, Economy.new(Config.currencies)
+	for _, p in online do
+		byId[p.UserId] = p
+	end
+	local social = Social.new({
+		social = Config.social,
+		economy = economy,
+		players = {
+			GetPlayers = function()
+				return online
+			end,
+			GetPlayerByUserId = function(_, id)
+				return byId[id]
+			end,
+		}, -- stylua: ignore
+		data = function(p)
+			return saves[p]
+		end, -- stylua: ignore
+		spawn = function(fn, ...)
+			fn(...)
+		end, -- stylua: ignore
+	})
+	return social, saves, function(data)
+		return economy:balance(data, "Gems")
+	end -- stylua: ignore
+end
+
+return function(t)
+	t.test("kite-rush turns both loops on: invites pay once, friends boost", function()
+		local host, guest = fake(1, "kites"), fake(2, "kites", 1)
+		local online = { host, guest }
+		local social, saves, gems = setup(online)
+		saves[host], saves[guest] = {}, {}
+		social.join(host, saves[host], true)
+		t.expect(social.join(guest, saves[guest], false), "the invited first join pays")
+		t.expect(gems(saves[guest]) == 25 and gems(saves[host]) == 25)
+		t.expect(not social.join(guest, saves[guest], true), "rejoining pays nothing")
+		t.expect(gems(saves[guest]) == 25 and gems(saves[host]) == 25, "exactly once")
+		t.expect(math.abs(social.bonus(guest) - 0.1) < 1e-9, "one friend, +10%")
+		social.leave(host)
+		t.expect(social.bonus(guest) == 0, "the bonus ends when the friend leaves")
+	end)
+
+	t.test("a save from before invites gets the migration default, not a reward", function()
+		local old = fake(3, nil, 1)
+		local social, saves, gems = setup({ fake(1), old })
+		saves[old] = { currencies = { Breeze = 500 } }
+		t.expect(not social.join(old, saves[old], true) and gems(saves[old]) == 0)
+		t.expect(saves[old].invite.by == 0)
+	end)
+
+	t.test("no social block, no loops", function()
+		local p = fake(4, "kites", 1)
+		local social = Social.new({ economy = Economy.new({ "Gems" }), players = {}, data = print })
+		local data = {}
+		t.expect(not social.join(p, data, false) and data.invite == nil and social.bonus(p) == 0)
+	end)
+end
