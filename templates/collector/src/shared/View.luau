@@ -109,6 +109,11 @@ function View.goals(goals: any, cash: string): (string, string)
 	return short, `Rebirth: {wait(goals.rebirth, cash)} · {index}`
 end
 
+-- The "while you were away" note shown on join.
+function View.away(amount: number, cash: string): string
+	return `While you were away your base earned {amount} {cash}`
+end
+
 -- The rebirth button's label for the next rebirth's cost.
 function View.rebirth(cost: number, currency: string): string
 	return `Rebirth ({cost} {currency})`
