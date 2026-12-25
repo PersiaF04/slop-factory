@@ -20,14 +20,14 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local style = Style.forAudience(Config.style, Config.audience)
 
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn = "RngUI", false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
+
 -- Accessibility settings panel on the shared remotes (#342).
 remotes:WaitForChild("SetAccessibility")
 remotes:WaitForChild("AccessibilitySync")
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
-
-local gui = Instance.new("ScreenGui")
-gui.Name, gui.ResetOnSpawn = "RngUI", false
-gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
