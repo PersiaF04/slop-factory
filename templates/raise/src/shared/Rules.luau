@@ -171,7 +171,13 @@ function Rules.release(config: any, data: any): (boolean, string?)
 	return true
 end
 
--- Advances the save to `now`. Offline (on join) only the capped decay runs; online the
+-- The daily login streak (framework DailyStreak), paid in coins.
+function Rules.daily(config: any): any
+	return { currency = config.coins, rewards = config.returns.daily }
+end
+
+-- Advances the save to `now`. Offline (on join) the capped decay runs and the creature pays
+-- the overnight share of its coins for the capped time away; online the
 -- stats decay, auto care tops them up to `level`, the creature grows at `speed` and earns
 -- coins by its form. A fresh save (updatedAt 0) only starts its clock. Returns whole coins earned (fractions carry over) and any evolution.
 function Rules.tick(
@@ -185,15 +191,23 @@ function Rules.tick(
 	local seconds = if data.updatedAt > 0 then math.max(0, now - data.updatedAt) else 0
 	data.updatedAt = now
 	Rules.decay(config, data.stats, seconds, offline)
+	local legacy = Rules.legacy(config, data)
+	local perMinute = if data.evolution
+		then config.evolutions.coins
+		else Rules.stage(config, data.growth).coins
 	if offline then
-		return 0, nil
+		-- The overnight reward: a share of its form's coins for the capped time away.
+		local away = math.min(seconds, config.care.offline.seconds)
+		data.income += perMinute * legacy * config.returns.overnight * away / 60
+		local whole = math.floor(data.income)
+		data.income -= whole
+		return whole, nil
 	end
 	if level > 0 then
 		Rules.autoCare(config, data, level)
 	end
-	local legacy = Rules.legacy(config, data)
 	local evolved = Rules.grow(config, data, seconds, speed * legacy)
-	local perMinute = if data.evolution
+	perMinute = if data.evolution
 		then config.evolutions.coins
 		else Rules.stage(config, data.growth).coins
 	data.income += perMinute * legacy * seconds / 60
@@ -211,6 +225,7 @@ end
 -- What the owner's HUD shows: their own creature's stats, form and progress.
 function Rules.view(config: any, data: any): { [string]: any }
 	local form = Rules.form(config, data)
+	local goal, longGoal = Rules.goals(config, data)
 	return {
 		stats = data.stats,
 		growth = math.floor(data.growth),
@@ -220,7 +235,40 @@ function Rules.view(config: any, data: any): { [string]: any }
 		lineage = #data.sanctuary,
 		bonus = Rules.legacy(config, data),
 		canRelease = data.evolution ~= nil,
+		goal = goal,
+		longGoal = longGoal,
 	}
+end
+
+-- The HUD's two goals (#295): a short one, care for the lowest stat with its item, and a long
+-- one, the next form and the minutes to it at the lineage pace, or the release once evolved.
+function Rules.goals(config: any, data: any): (string, string)
+	local low, value = nil, math.huge
+	for stat in config.care.decay do
+		local level = data.stats[stat] or config.care.max
+		if level < value or (level == value and stat < low) then
+			low, value = stat, level
+		end
+	end
+	local short = `{low} {math.floor(value)}`
+	for _, item in config.items do
+		if item.stat == low then
+			short = `{item.name} -> {short}`
+			break
+		end
+	end
+	if data.evolution then
+		return short, config.lineage.name
+	end
+	local target = Rules.nextGrowth(config, data) :: number
+	local name = Rules.branch(config, data.cared).name -- the form its care is steering to
+	for _, stage in config.stages do
+		if stage.growth == target then
+			name = stage.name
+		end
+	end
+	local pace = config.growth.perMinute * Rules.legacy(config, data)
+	return short, `{name}: {math.ceil((target - data.growth) / pace)} min`
 end
 
 -- The HUD's growth line, e.g. "Growth 150 / 400", or "Fully grown" once evolved.
@@ -244,16 +292,22 @@ function Rules.defaults(config: any): { [string]: any }
 		stats = stats,
 		cared = {},
 		sanctuary = {},
+		daily = { day = -2, streak = 0 }, -- never claimed: the first claim is day 1
 		growth = 0,
 		income = 0,
 		updatedAt = 0,
 	}
 end
 
--- Save migrations: v2 added the sanctuary (the lineage), empty for an existing creature.
+-- Save migrations: v2 added the sanctuary (the lineage), empty for an existing creature;
+-- v3 the daily streak, unclaimed.
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.sanctuary = data.sanctuary or {}
+		return data
+	end,
+	[2] = function(data: any): any
+		data.daily = data.daily or { day = -2, streak = 0 }
 		return data
 	end,
 }
