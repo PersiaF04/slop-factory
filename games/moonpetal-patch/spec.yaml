@@ -1,0 +1,34 @@
+# Moonpetal Patch: an original grow-a-garden game. Generate with:
+#   lune run tools/factory new grow games/moonpetal-patch/spec.yaml
+template: grow
+name: Moonpetal Patch
+slug: moonpetal-patch
+saveVersion: 1
+theme: { primary: "#5f3dc4", accent: "#63e6be" }
+currencies: [Coins]
+coins: Coins
+plots: 6
+slots: 6
+# Seeds grow on real time, offline too; the shop holds `stock` and refills every restockSeconds.
+seeds:
+  - { id: glowbean, name: Glowbean, cost: 10, growSeconds: 60, sellValue: 15, stock: 8 }
+  - { id: dewmelon, name: Dewmelon, cost: 120, growSeconds: 600, sellValue: 200, stock: 4 }
+  - { id: starroot, name: Starroot, cost: 1500, growSeconds: 3600, sellValue: 2800, stock: 1 }
+restockSeconds: 300
+expansion: { cost: 500, slots: 3, max: 4 }
+weather:
+  every: 900
+  lasts: 180
+  events:
+    - { id: Moonrain, boost: 2 }
+    - { id: Starfall, boost: 5 }
+mutations:
+  - { id: Shimmering, chance: 0.01, mult: 10 }
+  - { id: Giant, chance: 0.05, mult: 3 }
+monetization:
+  # Placeholder ids until the products exist on Roblox.
+  products:
+    - { id: 31, name: Restock Now, grant: { action: restock } }
+  passes:
+    - { id: 32, name: Big Garden, perk: { slots: 6 } }
+    - { id: 33, name: Quick Grow, perk: { growth: 0.5 } }
