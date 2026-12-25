@@ -29,7 +29,7 @@ return {
 	returns = {
 		daily = { 1, 1, 1, 1, 1, 1, 2 },
 	},
-	saveVersion = 3,
+	saveVersion = 4,
 	slug = "lantern-climb",
 	stages = {
 		"steps",

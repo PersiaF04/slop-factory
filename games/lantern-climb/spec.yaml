@@ -19,7 +19,7 @@ promo:
   moments:
     - { kind: milestone, text: the whole tower glows as a checkpoint relights }
     - { kind: finish, text: the top lantern lights up the night }
-saveVersion: 3
+saveVersion: 4
 theme: { primary: "#845ef7", accent: "#ffa94d" }
 stages: [steps, gap, beam, lava, steps, zigzag, spinner, gap, beam, lava, zigzag, spinner]
 # Trails unlock at checkpoints: the first early, the last at the finish.
