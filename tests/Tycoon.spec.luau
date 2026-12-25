@@ -1,3 +1,4 @@
+local fs = require("@lune/fs")
 local Catalogue = require("../packages/framework/src/Catalogue")
 local Config = require("../templates/tycoon/src/shared/Config")
 local Cues = require("../packages/framework/src/Cues")
@@ -307,4 +308,18 @@ return function(t)
 			t.expect(type(Rules.VISIT.setting[setting]) == "string", setting)
 		end
 	end)
+
+	t.test(
+		"the HUD's cash rolls to each balance through RewardFx, honouring reduced motion",
+		function()
+			local client = fs.readFile("templates/tycoon/src/client/init.client.luau")
+			local _, sets = string.gsub(client, "cash%.Text =", "")
+			t.expect(sets == 1, `cash text is set {sets} times; only the roller sets it`)
+			t.expect(string.find(client, "RewardFx.roll(", 1, true) ~= nil, "cash never rolls")
+			t.expect(
+				string.find(client, "Accessibility.tween(settings", 1, true) ~= nil,
+				"no motion pref"
+			)
+		end
+	)
 end
