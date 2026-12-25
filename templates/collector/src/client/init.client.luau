@@ -10,6 +10,7 @@ local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Collector.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
@@ -17,6 +18,7 @@ local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Style = require(ReplicatedStorage.Framework.Style)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
+local Slots = require(ReplicatedStorage.Collector.Slots)
 local View = require(ReplicatedStorage.Collector.View)
 local Visits = require(ReplicatedStorage.Framework.Visits)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -25,6 +27,7 @@ local collection = Collectibles.new(Config.collection)
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "CollectorUI", false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
@@ -73,15 +76,14 @@ local function button(text: string, parent: Instance, onClick: () -> ()): TextBu
 	return b
 end
 
--- A scrolling list whose rows are rebuilt from a View model.
-local function list(position: UDim2, size: UDim2): ScrollingFrame
+-- A scrolling list whose rows are rebuilt from a View model, placed at a Slots.luau slot (#728).
+local function list(slot: Fit.Slot): ScrollingFrame
 	local frame = make("ScrollingFrame", {
-		Position = position,
-		Size = size,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
 		BackgroundTransparency = 0.5,
 	}, gui)
+	Fit.apply(frame, slot)
 	make("UIListLayout", { Padding = UDim.new(0, 4) }, frame)
 	return frame
 end
@@ -105,12 +107,10 @@ local function fill(
 end
 
 local cash = make("TextLabel", {
-	Size = UDim2.fromScale(0.4, 0.07),
-	Position = UDim2.fromScale(0.5, 0.02),
-	AnchorPoint = Vector2.new(0.5, 0),
 	TextScaled = true,
 	BackgroundTransparency = 0.4,
 }, gui)
+Fit.apply(cash, Slots.cash)
 local function balance(): number
 	local stats = player:FindFirstChild("leaderstats")
 	local value = stats and stats:FindFirstChild(Config.cash)
@@ -122,11 +122,9 @@ local rail, slots, latest, flashUntil = GoalRail.new(), {}, nil, {}
 local glow = Color3.fromRGB(255, 205, 70)
 for index = 1, 2 do
 	local frame = make("Frame", {
-		Size = UDim2.fromScale(0.5, 0.035),
-		Position = UDim2.fromScale(0.5, 0.055 + index * 0.035),
-		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundTransparency = 0.5,
 	}, gui)
+	Fit.apply(frame, Slots.goals, index)
 	local meter = make("Frame", { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, frame)
 	meter.BackgroundColor3 = Color3.fromHex(RewardFx.RANK_COLOURS[2])
 	local text = make("TextLabel", {
@@ -159,12 +157,10 @@ end)
 
 -- Offline earnings: a note under the goals for a few seconds after joining.
 local awayNote = make("TextLabel", {
-	Size = UDim2.fromScale(0.5, 0.035),
-	Position = UDim2.fromScale(0.5, 0.165),
-	AnchorPoint = Vector2.new(0.5, 0),
 	TextScaled = true,
 	Visible = false,
 }, gui)
+Fit.apply(awayNote, Slots.away)
 make("UITextSizeConstraint", { MinTextSize = 14 }, awayNote)
 remotes.AwaySync.OnClientEvent:Connect(function(amount)
 	awayNote.Text, awayNote.Visible = View.away(amount, Config.cash), true
@@ -177,11 +173,10 @@ end)
 -- panel (StreakSync in, ClaimStreak out) from the framework.
 StreakPanel.mount(remotes, nil, { gui = gui })
 local eventLine = make("TextLabel", {
-	Size = UDim2.fromScale(0.26, 0.04),
-	Position = UDim2.fromScale(0.01, 0.025),
 	TextScaled = true,
 	BackgroundTransparency = 0.6,
 }, gui)
+Fit.apply(eventLine, Slots.event)
 make("UITextSizeConstraint", { MinTextSize = 14 }, eventLine)
 local function refreshEvent()
 	eventLine.Text = player:GetAttribute("Event") or ""
@@ -190,17 +185,15 @@ end
 player:GetAttributeChangedSignal("Event"):Connect(refreshEvent)
 refreshEvent()
 
-local beltList = list(UDim2.fromScale(0.69, 0.12), UDim2.fromScale(0.3, 0.45))
-local mineList = list(UDim2.fromScale(0.01, 0.18), UDim2.fromScale(0.28, 0.4)) -- below StreakButton
-local grabList = list(UDim2.fromScale(0.36, 0.17), UDim2.fromScale(0.28, 0.3))
+local beltList = list(Slots.belt)
+local mineList = list(Slots.mine) -- below StreakButton
+local grabList = list(Slots.grab)
 
 local items, tradeState = {}, nil
 local tradePanel = make("Frame", {
-	Position = UDim2.fromScale(0.5, 0.45),
-	Size = UDim2.fromScale(0.5, 0.5),
-	AnchorPoint = Vector2.new(0.5, 0.5),
 	Visible = false,
 }, gui)
+Fit.apply(tradePanel, Slots.trade)
 make("UIListLayout", { Padding = UDim.new(0, 4) }, tradePanel)
 local theirsLabel =
 	make("TextLabel", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, tradePanel)
@@ -275,11 +268,9 @@ end)
 
 -- Thumb-zone actions: lock your base, deliver what you carry, tag a thief, ask to trade.
 local bar = make("Frame", {
-	Size = UDim2.fromScale(0.9, 0.1),
-	Position = UDim2.fromScale(0.5, 0.97),
-	AnchorPoint = Vector2.new(0.5, 1),
 	BackgroundTransparency = 1,
 }, gui)
+Fit.apply(bar, Slots.bar)
 make(
 	"UIGridLayout",
 	{ CellSize = UDim2.new(1 / 5, -8, 1, 0), CellPadding = UDim2.fromOffset(8, 0) },
@@ -332,13 +323,11 @@ end)
 
 -- Social proof (#295): someone's Rare-or-rarer catch, as a rarity-coloured toast for 4 s.
 local toast = make("TextLabel", {
-	Size = UDim2.fromScale(0.5, 0.045),
-	Position = UDim2.fromScale(0.5, 0.21),
-	AnchorPoint = Vector2.new(0.5, 0),
 	TextScaled = true,
 	BackgroundTransparency = 0.3,
 	Visible = false,
 }, gui)
+Fit.apply(toast, Slots.toast)
 make("UITextSizeConstraint", { MinTextSize = 14 }, toast)
 local shown = 0
 remotes.RewardToast.OnClientEvent:Connect(function(event)
@@ -375,11 +364,9 @@ end)
 
 -- Visits: hop to the next base whose host lets you in; choose who may visit yours.
 local visitBar = make("Frame", {
-	Size = UDim2.fromScale(0.4, 0.07),
-	Position = UDim2.fromScale(0.5, 0.86),
-	AnchorPoint = Vector2.new(0.5, 1),
 	BackgroundTransparency = 1,
 }, gui)
+Fit.apply(visitBar, Slots.visitBar)
 make(
 	"UIGridLayout",
 	{ CellSize = UDim2.new(0.5, -8, 1, 0), CellPadding = UDim2.fromOffset(8, 0) },
