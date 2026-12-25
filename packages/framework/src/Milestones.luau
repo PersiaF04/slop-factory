@@ -51,7 +51,7 @@ function Milestones.start(deps: Deps)
 			return
 		end
 		local data = deps.saves.get(player)
-		local seen = counts[player] or {}
+		local seen: { [string]: number } = counts[player] or {}
 		counts[player] = seen
 		seen[kind] = (seen[kind] or 0) + 1
 		for _, badge in badgeDefs do
@@ -60,7 +60,7 @@ function Milestones.start(deps: Deps)
 				deps.badges:award(player, data or {}, badge.id)
 			end
 		end
-		local wrote = lastWrite[player] or {}
+		local wrote: { [string]: number } = lastWrite[player] or {}
 		lastWrite[player] = wrote
 		for _, board in boardDefs do
 			local at = now()
