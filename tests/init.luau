@@ -118,6 +118,7 @@ local SPECS = {
 	LiveOps = require("./LiveOps.spec"),
 	AnalyticsQuery = require("./AnalyticsQuery.spec"),
 	AnalyticsJob = require("./AnalyticsJob.spec"),
+	AnalyticsExport = require("./AnalyticsExport.spec"),
 	Errors = require("./Errors.spec"),
 	Badges = require("./Badges.spec"),
 	ArtManifest = require("./ArtManifest.spec"),
@@ -132,6 +133,7 @@ local SPECS = {
 	Leaderboards = require("./Leaderboards.spec"),
 	EngineShard = require("./EngineShard.spec"),
 	Benchmarks = require("./Benchmarks.spec"),
+	GoalRail = require("./GoalRail.spec"),
 }
 
 local passed, failed = 0, 0
