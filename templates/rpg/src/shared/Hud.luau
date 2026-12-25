@@ -17,6 +17,7 @@ Hud.TEXT = {
 	bag = "Bag",
 	take = "Take",
 	turnIn = "Turn in",
+	reveal = "%s %s!", -- a drop's reveal card: rarity, then the gear's name
 	rested = "Rested: +%d XP (kills pay double)",
 	level = "Lv %d: %d/%d XP",
 	takeGoal = "Take %s at the %s",
@@ -60,15 +61,25 @@ function Hud.goal(config: any, goal: any?): string
 	return `{goal.name} {goal.have}/{goal.need}`
 end
 
--- Both goals on the HUD line: the next one (▶) then the longer one (★).
-function Hud.goals(config: any, goals: any): string
-	local line = {}
-	for _, pair in { { "▶", goals.next }, { "★", goals.long } } do
-		if pair[2] then
-			table.insert(line, `{pair[1]} {Hud.goal(config, pair[2])}`)
+-- The goal rail queue (GoalRail.Goal list, soonest first): the next goal, the longer one,
+-- then max level as the session goal when the longer one is a dungeon.
+function Hud.rail(config: any, goals: any): { any }
+	local list = { goals.next, goals.long }
+	if goals.long and goals.long.kind == "dungeon" then
+		list[3] = { kind = "maxLevel", have = goals.long.have, need = config.xp.maxLevel }
+	end
+	local queue = {}
+	for i = 1, 3 do
+		local goal = list[i]
+		if goal then
+			table.insert(queue, {
+				id = `{goal.kind}:{goal.name or goal.need}`,
+				text = Hud.goal(config, goal),
+				progress = goal.have / math.max(1, goal.need),
+			})
 		end
 	end
-	return table.concat(line, "   ")
+	return queue
 end
 
 -- XP gained between two HUD readouts (level, xp), across any level-ups in between.

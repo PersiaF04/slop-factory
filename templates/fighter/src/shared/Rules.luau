@@ -130,10 +130,12 @@ function Rules.event(config: any, now: number): (number, number)
 	return 0, period - into
 end
 
--- Ascension (prestige): at `total * growth ^ ascensions` stats a fighter may reset every stat
--- to 0 for a lasting `bonus` on training per ascension. Coins, gear and earned tiers stay.
+-- Ascension (prestige): at `total * (1 + growth * ascensions)` stats a fighter may reset every
+-- stat to 0 for a lasting `bonus` on training per ascension. Coins, gear and earned tiers stay.
+-- The need grows as the bonus does (linearly), so a late prestige loop never stalls (tools/sim).
 function Rules.ascendNeed(config: any, data: any): number
-	return math.floor(config.ascension.total * config.ascension.growth ^ (data.ascensions or 0))
+	local ascension = config.ascension
+	return math.floor(ascension.total * (1 + ascension.growth * (data.ascensions or 0)))
 end
 
 function Rules.ascendMultiplier(config: any, data: any): number

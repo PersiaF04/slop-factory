@@ -275,6 +275,25 @@ function Rules.jams(lastJam: number?, now: number): boolean
 	return lastJam == nil or now - lastJam >= Rules.JAM_SECONDS
 end
 
+-- Visits (social.visits): the host's own choice, else the spec's default, else friends.
+function Rules.visitSetting(config: any, data: any): string
+	return data.visits or (config.social and config.social.visits) or "friends"
+end
+
+-- Build pads and the collector answer only their plot's owner, so a visitor just looks.
+function Rules.ownerTouch(hitModel: any, ownerCharacter: any): boolean
+	return ownerCharacter ~= nil and hitModel == ownerCharacter
+end
+
+Rules.VISIT = {
+	visit = "Visit a plot",
+	setting = {
+		everyone = "Visitors: everyone",
+		friends = "Visitors: friends",
+		nobody = "Visitors: nobody",
+	},
+}
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}

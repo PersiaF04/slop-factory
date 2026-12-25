@@ -191,4 +191,12 @@ return function(t)
 		t.expect(Rules.plantHeight(0) == 0.5 and Rules.plantHeight(1) == 4)
 		t.expect(Rules.plantHeight(0.5) > Rules.plantHeight(0.4) and Rules.plantHeight(2) == 4)
 	end)
+	t.test("visits cycle through the other gardens in the server and wrap", function()
+		t.expect(Rules.nextHost({ 7 }, 7) == nil, "alone")
+		local hosts = { 30, 7, 12 }
+		t.expect(Rules.nextHost(hosts, 7) == 12)
+		t.expect(Rules.nextHost(hosts, 7, 12) == 30)
+		t.expect(Rules.nextHost(hosts, 7, 30) == 12, "wraps, never home")
+		t.expect(Rules.nextHost(hosts, 12, 7) == 30 and Rules.nextHost({ 7, 12 }, 7, 99) == 12)
+	end)
 end

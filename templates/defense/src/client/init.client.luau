@@ -254,6 +254,13 @@ local function refreshLobby()
 					remotes.LevelUp:FireServer(unit.id)
 				end
 			)
+			if level == Config.levels.max and Config.levels.ascend then
+				local cost = Meta.ascendCost(Config)
+				local gain = math.floor(Config.levels.ascend * 100)
+				row("TextButton", `Ascend for {cost} Coins: +{gain}% Coins for good`, function()
+					remotes.Ascend:FireServer(unit.id)
+				end)
+			end
 			local equipped = table.find(profile.loadout, unit.id) ~= nil
 			row(
 				"TextButton",
