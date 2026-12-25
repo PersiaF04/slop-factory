@@ -29,22 +29,30 @@ local function has(source: string, what: string): boolean
 	return string.find(source, `%.{what}%f[%W]`) ~= nil
 end
 
+-- The new-player bot's 10-minute playtest metrics (tests/playtest), or nil without a bot.
+local function botRun(name: string): any
+	if not fs.isFile(`tests/playtest/{name}.luau`) then
+		return nil
+	end
+	local shared = `../../templates/{name}/src/shared`
+	return Harness.metrics(FRAMEWORK, {
+		Config = require(`{shared}/Config`),
+		Rules = require(`{shared}/Rules`),
+		Meta = fs.isFile(`templates/{name}/src/shared/Meta.luau`) and require(`{shared}/Meta`),
+		Sim = fs.isFile(`templates/{name}/src/shared/Sim.luau`) and require(`{shared}/Sim`),
+		Bot = require(`../../tests/playtest/{name}`),
+	})
+end
+
 -- The new-player bot's bar failures (tests/playtest) that start with `prefix`.
 local function playtest(prefix: string): Check
 	return function(name)
-		if not fs.isFile(`tests/playtest/{name}.luau`) then
+		local metrics = botRun(name)
+		if not metrics then
 			return { ok = false, note = `not measured: no tests/playtest/{name}.luau bot` }
 		end
-		local shared = `../../templates/{name}/src/shared`
-		local failures = Harness.failures(FRAMEWORK, {
-			Config = require(`{shared}/Config`),
-			Rules = require(`{shared}/Rules`),
-			Meta = fs.isFile(`templates/{name}/src/shared/Meta.luau`) and require(`{shared}/Meta`),
-			Sim = fs.isFile(`templates/{name}/src/shared/Sim.luau`) and require(`{shared}/Sim`),
-			Bot = require(`../../tests/playtest/{name}`),
-		})
 		local mine = {}
-		for _, line in failures do
+		for _, line in FRAMEWORK.Playtest.check(metrics) do
 			if string.sub(line, 1, #prefix) == prefix then
 				table.insert(mine, line)
 			end
@@ -126,10 +134,18 @@ Score.ITEMS = {
 			if #gaps > 0 then
 				return { ok = false, note = `no feedback for {table.concat(gaps, ", ")}` }
 			end
-			-- The bar also wants the comedy block's funny fails visible in play: the bot measures that.
+			-- The bar also wants the comedy block's funny fails visible in play: the bot reports
+			-- the first one it meets ("funny" events) in its 10-minute run.
+			local metrics = botRun(name)
+			if metrics and metrics.firstFunny then
+				local at = math.ceil(metrics.firstFunny)
+				return { ok = true, note = `core actions have feedback; funny fail at {at} s` }
+			end
 			return {
 				ok = false,
-				note = "core actions have feedback; funny fails not measured (#295 part 2)",
+				note = if metrics
+					then "core actions have feedback; the bot meets no funny fail"
+					else "core actions have feedback; funny fails not measured (no bot)",
 			}
 		end,
 	},

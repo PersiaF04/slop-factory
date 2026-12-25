@@ -27,6 +27,26 @@ return function(t)
 		t.expect(Playtest.run(fake(1, 1, nil), 10, 1).blindSeconds == 10, "no goal is blind")
 	end)
 
+	t.test("records the first funny fail and never fails the bar without one", function()
+		local seen = 0
+		local bot = {
+			step = function(_, now)
+				seen += 1
+				return if now == 7 or now == 9 then { "funny" } else { "reward", "wow" }
+			end,
+			goals = function()
+				return { next = 1, long = "Rebirth" }
+			end,
+		}
+		local m = Playtest.run(bot, 20, 1)
+		t.expect(seen == 20 and m.firstFunny == 7, "first funny fail at 7 s")
+		t.expect(Playtest.run(fake(1, 1, 1), 10, 1).firstFunny == nil, "no funny fail seen")
+		t.expect(
+			#Playtest.check(Playtest.run(fake(1, 1, 1), 10, 1)) == 0,
+			"funny is not a bar item"
+		)
+	end)
+
 	t.test("a missing longer goal is blind too, and the bar is the #295 bar", function()
 		local bot = fake(1, 1, 10)
 		bot.goals = function()

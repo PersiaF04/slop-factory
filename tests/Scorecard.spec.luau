@@ -109,12 +109,19 @@ return function(t)
 		t.expect(Score.golden("simulator") == "kite-rush" and Score.golden("nope") == nil)
 	end)
 
-	t.test("game feel names actions without feedback and waits on funny fails", function()
+	t.test("game feel names gaps and passes on a bot-seen funny fail", function()
 		for _, row in rows do
 			local gaps = GameFeel.missing(GameFeel.client(row.name), GameFeel.CORE[row.name])
 			local r = row.results.feel
-			t.expect(not r.ok, `{row.name} game feel passes before funny fails are measured`)
 			t.expect(#gaps == 0 or string.find(r.note, gaps[1], 1, true), r.note)
+			local seen = string.find(r.note, "funny fail at %d+ s") ~= nil
+			t.expect(r.ok == (#gaps == 0 and seen), `{row.name}: {r.note}`)
+		end
+		-- The tycoon bot steps on a pad it can't afford yet: the server's jam is its funny fail.
+		for _, row in rows do
+			if row.name == "tycoon" then
+				t.expect(row.results.feel.ok, `tycoon game feel: {row.results.feel.note}`)
+			end
 		end
 	end)
 
