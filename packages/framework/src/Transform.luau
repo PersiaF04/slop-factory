@@ -108,4 +108,29 @@ function Transform.multiplier(config: Config, state: State, now: number): number
 	return if phase == "form" and tier then tier.multiplier else 1
 end
 
+-- Config problems, by path: 3+ tiers, unique ids, each stronger than the last, positive times.
+function Transform.check(config: Config): { string }
+	local errors, seen = {}, {}
+	if #config.tiers < 3 then
+		table.insert(errors, "tiers: needs at least 3")
+	end
+	if config.charge <= 0 then
+		table.insert(errors, "charge: must be positive")
+	end
+	for i, tier in config.tiers do
+		if seen[tier.id] then
+			table.insert(errors, `tiers[{i}].id: duplicate {tier.id}`)
+		end
+		seen[tier.id] = true
+		if tier.seconds <= 0 or tier.cooldown < 0 then
+			table.insert(errors, `tiers[{i}]: seconds must be positive, cooldown not negative`)
+		end
+		local previous = config.tiers[i - 1]
+		if previous and tier.multiplier <= previous.multiplier then
+			table.insert(errors, `tiers[{i}].multiplier: must beat the tier before`)
+		end
+	end
+	return errors
+end
+
 return Transform
