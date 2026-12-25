@@ -3,8 +3,18 @@ local Onboarding = require("../packages/framework/src/Onboarding")
 local OnboardingHint = require("../packages/framework/src/OnboardingHint")
 
 -- Every playable template (server and client) must be wired to Onboarding (#151).
-local WIRED =
-	{ "simulator", "grow", "tycoon", "collector", "raise", "defense", "tame", "obby", "rng" }
+local WIRED = {
+	"simulator",
+	"grow",
+	"tycoon",
+	"collector",
+	"raise",
+	"defense",
+	"tame",
+	"obby",
+	"rng",
+	"fighter",
+}
 
 local CONFIG = {
 	steps = {

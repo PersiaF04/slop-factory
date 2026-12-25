@@ -11,6 +11,7 @@ local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Fighter.Config)
 local Actions = require(Framework.device.Actions)
 local Layout = require(Framework.device.Layout)
+local OnboardingHint = require(Framework.OnboardingHint)
 local Style = require(Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("FighterRemotes")
 local player = Players.LocalPlayer
@@ -173,4 +174,5 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 	end
 end)
 
+OnboardingHint.mount(gui, player) -- server-driven first-minute hints
 gui.Parent = player:WaitForChild("PlayerGui")
