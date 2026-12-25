@@ -126,7 +126,8 @@ local live = LiveOps.start({
 }, ReplicatedStorage)
 local function eventBoost(): number
 	local boost = Rules.eventBoost(Config, LiveEvents, os.time())
-	for _, bonus in multipliers.event or {} do
+	local bonuses: { number } = multipliers.event or {}
+	for _, bonus in bonuses do
 		boost += bonus
 	end
 	return boost
