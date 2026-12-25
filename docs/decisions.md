@@ -73,3 +73,7 @@ Jest Roblox loads each suite with `loadstring` when `debug.loadmodule` is unavai
 ## Anime style by audience tier (2026-12-25)
 
 `style: anime` stays all-ages by default (#208). `Style.forAudience` tones the preset down at Roblox's *Mild* violence label (all-ages): impact frames of 0.04 s at most, title cards of 2 s at most, and no red auras. Teen (*Moderate*) and mature get the full shounen-style effects. The framework keeps its own tier-to-violence table because games run without the factory; `tests/Style.spec.luau` checks it against `tools/factory/audience.luau`.
+
+## A Robux product that changes random odds is a paid random item (2026-12-25)
+
+A Robux product that changes the odds of a random outcome counts as a paid random item, even when the roll itself is free (#320). The rng template's Luck Potion is one: restricted players (PolicyService `ArePaidRandomItemsRestricted`, a failed lookup counts as restricted) get no potion button, the server refuses to prompt them, and a potion receipt is not granted until the server knows the player may buy it (it stays `NotProcessedYet`, so Roblox refunds it if that never happens). `Rules.rollSources` marks the roll paid while a potion is active, so the odds gate requires the Odds UI with the boosted odds.
