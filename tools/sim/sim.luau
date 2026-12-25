@@ -1,0 +1,30 @@
+-- Loads a spec, picks its template's model and runs the economy simulator against rules.json.
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local Engine = require("./engine")
+local Spec = require("../factory/spec")
+
+local Sim = {}
+
+Sim.MODELS = {
+	simulator = require("./models/simulator"),
+}
+
+Sim.RULES = serde.decode("json", fs.readFile("tools/sim/rules.json"))
+
+function Sim.spec(text: string, days: number): (any, { string })
+	local template = serde.decode("yaml", text).template
+	local model = assert(Sim.MODELS[template], `no economy model for template {template}`)
+	local spec, errors = Spec.parse(text, template)
+	assert(spec, table.concat(errors or {}, "\n"))
+	local report = Engine.run(model, spec, Sim.RULES, days)
+	for _, unlock in report.unlocks do
+		if string.find(unlock.goal, "^rebirth") then
+			report.firstRebirth = `{math.floor(unlock.at)} s`
+			break
+		end
+	end
+	return report, Engine.breaks(report, Sim.RULES)
+end
+
+return Sim

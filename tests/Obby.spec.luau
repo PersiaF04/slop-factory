@@ -56,4 +56,20 @@ return function(t)
 	t.test("difficulty bands ramp from easy to extreme", function()
 		t.expect(Rules.band(1, 12) == 1 and Rules.band(6, 12) == 2 and Rules.band(12, 12) == 4)
 	end)
+
+	t.test("trails unlock from the best checkpoint and gate equipping", function()
+		t.expect(Rules.trailAt(Config, 3).id == "ember" and Rules.trailAt(Config, 4) == nil)
+		local data = Rules.defaults()
+		t.expect(not Rules.equip(Config, data, "ember") and data.trail == "", "locked")
+		data.best = 3
+		t.expect(Rules.equip(Config, data, "ember") and data.trail == "ember")
+		t.expect(not Rules.equip(Config, data, "moth") and not Rules.equip(Config, data, "nope"))
+	end)
+
+	t.test("first trail lands within a few stages of the start", function()
+		t.expect(
+			Config.trails[1].stage <= 4
+				and Config.trails[#Config.trails].stage == #Config.stages + 1
+		)
+	end)
 end

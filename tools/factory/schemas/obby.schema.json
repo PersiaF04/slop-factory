@@ -2,7 +2,7 @@
   "$comment": "Spec for templates/obby. Validated by tools/factory/schema.luau (JSON Schema subset).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["template", "name", "slug", "theme", "stages", "monetization"],
+  "required": ["template", "name", "slug", "theme", "stages", "trails", "monetization"],
   "properties": {
     "template": { "enum": ["obby"] },
     "name": { "type": "string", "minLength": 1 },
@@ -22,6 +22,19 @@
       }
     },
     "stages": { "type": "array", "minItems": 1, "items": { "enum": ["steps", "gap", "beam", "zigzag", "lava", "spinner"] } },
+    "trails": {
+      "type": "array", "minItems": 1,
+      "$comment": "Trails unlocked by reaching a checkpoint (the climb's wow moments); stages ascend, the first by checkpoint 4",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name", "stage", "color"],
+        "properties": {
+          "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+          "name": { "type": "string", "minLength": 1 },
+          "stage": { "type": "integer", "minimum": 2 },
+          "color": { "type": "string", "x-luaPattern": "^#%x%x%x%x%x%x$" }
+        }
+      }
+    },
     "monetization": {
       "type": "object", "additionalProperties": false, "required": ["products", "passes"],
       "properties": {

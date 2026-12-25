@@ -1,6 +1,7 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Engine = require("../tools/sim/engine")
+local Sim = require("../tools/sim/sim")
 
 -- A toy model: income `rate` per second, one goal per price in `prices`, then nothing left. Each
 -- buy multiplies income by `growth` (1.01 by default); the `rebirthAt`-th goal halves it.
@@ -34,7 +35,8 @@ local function toy(rate: number, prices: { number }, rebirthAt: number?, growth:
 end
 
 return function(t)
-	local rules = serde.decode("json", fs.readFile("tools/sim/rules.json"))
+	local rules = Sim.RULES
+	local day = rules.player.sessionsPerDay * rules.player.sessionMinutes * 60
 
 	t.test("a steady curve has no breaks", function()
 		local prices = table.create(200, 100)
@@ -68,5 +70,30 @@ return function(t)
 			dailyIncome = { 10, 10 * rules.maxDailyIncomeGrowth + 1 },
 		}
 		t.expect(string.find(Engine.breaks(report, rules)[1], "inflation on day 2", 1, true))
+	end)
+
+	t.test("the simulator model is deterministic and reaches a first rebirth by day 3", function()
+		local text = fs.readFile("games/kite-rush/spec.yaml")
+		local a, b = Sim.spec(text, 7), Sim.spec(text, 7)
+		t.expect(#a.unlocks == #b.unlocks and a.firstRebirth == b.firstRebirth)
+		local first = tonumber(string.match(a.firstRebirth, "^%d+"))
+		t.expect(first and first > day and first < 3 * day, a.firstRebirth)
+	end)
+
+	-- CI gate: every golden game with an economy model keeps the curve rules, except games waiting
+	-- on their template's #295 lift; those must still fail, so the list cannot go stale.
+	t.test("golden games keep the curve rules", function()
+		for _, entry in fs.readDir("games") do
+			local path = `games/{entry}/spec.yaml`
+			local template = fs.isFile(path) and serde.decode("yaml", fs.readFile(path)).template
+			if template and Sim.MODELS[template] then
+				local _, breaks = Sim.spec(fs.readFile(path), 7)
+				if rules.pendingLift[entry] then
+					t.expect(#breaks > 0, `{entry} now passes: drop it from pendingLift`)
+				else
+					t.expect(#breaks == 0, `{entry}: {table.concat(breaks, "; ")}`)
+				end
+			end
+		end
 	end)
 end

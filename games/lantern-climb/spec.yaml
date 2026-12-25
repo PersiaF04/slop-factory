@@ -22,6 +22,12 @@ promo:
 saveVersion: 2
 theme: { primary: "#845ef7", accent: "#ffa94d" }
 stages: [steps, gap, beam, lava, steps, zigzag, spinner, gap, beam, lava, zigzag, spinner]
+# Trails unlock at checkpoints: the first early, the last at the finish.
+trails:
+  - { id: ember, name: Ember Trail, stage: 3, color: "#ff922b" }
+  - { id: moth, name: Moth Dust Trail, stage: 6, color: "#ffe066" }
+  - { id: aurora, name: Aurora Trail, stage: 9, color: "#63e6be" }
+  - { id: lantern, name: Top Lantern Trail, stage: 13, color: "#ffd43b" }
 monetization:
   # Placeholder ids until the products exist on Roblox.
   products:
