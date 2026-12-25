@@ -25,6 +25,17 @@ return function(t)
 		t.expect(tagline ~= "", "README.md lacks the '... from specs.' tagline")
 	end)
 
+	t.test("README lists each template once in the template table", function()
+		local rows = {}
+		for name in string.gmatch(readme, "\n| `(%l+)` |") do
+			t.expect(
+				not rows[name],
+				`README.md lists template \`{name}\` twice; keep the newer row`
+			)
+			rows[name] = true
+		end
+	end)
+
 	t.test("README names every template, also in the tagline", function()
 		for _, name in sorted(fs.readDir("templates")) do
 			t.expect(

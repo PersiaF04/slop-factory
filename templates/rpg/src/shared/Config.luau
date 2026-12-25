@@ -6,7 +6,7 @@ return {
 	name = "Emberwild Saga",
 	slug = "emberwild-saga",
 	uniqueMechanic = "A party shares one growing XP pool: every extra member adds a quarter more XP per kill",
-	saveVersion = 2,
+	saveVersion = 3,
 	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
 	audience = "all-ages",
 	theme = { primary = "#c2410c", accent = "#facc15" },
@@ -89,6 +89,7 @@ return {
 	-- stats = { strength, defence, speed, mana } added while equipped.
 	gear = {
 		capacity = 24,
+		pity = 8, -- the 8th kill in a row without a drop always drops
 		rarities = {
 			{ name = "Common", weight = 70 },
 			{ name = "Rare", weight = 25 },

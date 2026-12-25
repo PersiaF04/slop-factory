@@ -74,9 +74,36 @@ function Rules.passBonus(config: any, owns: (passId: number) -> boolean): number
 	return bonus
 end
 
--- Income bonus: owned passes' `bonus` perks plus +bonusPerRebirth for every rebirth.
-function Rules.bonus(config: any, data: any, owns: (passId: number) -> boolean): number
-	return Rules.passBonus(config, owns) + config.rebirth.bonusPerRebirth * (data.rebirths or 0)
+-- Income bonus: owned passes' `bonus` perks, +bonusPerRebirth for every rebirth and a live
+-- event's `boost` (Rules.eventBoost).
+function Rules.bonus(
+	config: any,
+	data: any,
+	owns: (passId: number) -> boolean,
+	boost: number?
+): number
+	local rebirths = config.rebirth.bonusPerRebirth * (data.rebirths or 0)
+	return Rules.passBonus(config, owns) + rebirths + (boost or 0)
+end
+
+-- The daily login streak (framework DailyStreak), paid in Cash.
+function Rules.daily(config: any): any
+	return { currency = config.cash, rewards = config.returns.daily }
+end
+
+-- The weekend boost at `now` (0 on weekdays), from framework LiveEvents' weekend preset.
+function Rules.eventBoost(config: any, liveEvents: any, now: number): number
+	local weekend = liveEvents.weekends(now - 2 * 86400, 1, config.returns.weekend)
+	return #liveEvents.active(weekend, now) * config.returns.weekend
+end
+
+-- The HUD's return hooks: the streak day with tomorrow's reward, and the weekend boost if on.
+function Rules.returns(config: any, data: any, boost: number): (string, string)
+	local streak = if data.daily then data.daily.streak else 0
+	local rewards = config.returns.daily
+	local tomorrow = rewards[streak % #rewards + 1]
+	local event = if boost > 0 then `Weekend: +{boost * 100}% {config.cash}` else ""
+	return `Streak day {streak}: {tomorrow} {config.cash} tomorrow`, event
 end
 
 -- Rebirth intent: refused while `busy` (a trade is open or a steal involves the player's
