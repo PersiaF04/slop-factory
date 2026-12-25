@@ -185,20 +185,16 @@ function drawGarden(player: Player, data: any)
 			soil[bed] = patch
 		end
 		local patch, planting = soil[bed], data.beds[tostring(bed)]
-		local plant = patch:FindFirstChild("Plant") :: Part?
+		local found = patch:FindFirstChild("Plant") :: Part?
 		if not planting then
-			if plant then
-				plant:Destroy()
+			if found then
+				found:Destroy()
 			end
 			continue
 		end
-		if not plant then
-			plant = Instance.new("Part")
-			assert(plant)
-			plant.Name, plant.Anchored, plant.CanCollide = "Plant", true, false
-			plant.Parent = patch
-		end
-		assert(plant)
+		local plant: Part = found or Instance.new("Part")
+		plant.Name, plant.Anchored, plant.CanCollide = "Plant", true, false
+		plant.Parent = patch
 		local progress = Rules.progress(planting, now)
 		local height = Rules.plantHeight(progress)
 		plant.Size = Vector3.new(2, height, 2)
