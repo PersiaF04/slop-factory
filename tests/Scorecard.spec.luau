@@ -20,6 +20,22 @@ return function(t)
 		end
 	end)
 
+	-- Templates lifted to the whole #295 bar: every item passes. Only grows.
+	local AT_BAR = { "grow", "simulator", "tycoon" }
+	t.test("templates at the bar pass every bar item", function()
+		for _, name in AT_BAR do
+			local row
+			for _, r in rows do
+				row = if r.name == name then r else row
+			end
+			t.expect(row, `{name} has no scorecard row`)
+			for _, item in Score.ITEMS do
+				local r = row.results[item.key]
+				t.expect(r.ok, `{name} {item.title}: {r.note}`)
+			end
+		end
+	end)
+
 	-- Templates whose HUD is placed through Slots.luau and fits every screen; only grows.
 	local DEVICES_PASS = { "grow", "simulator", "tycoon" }
 	t.test("lifted templates pass devices", function()
