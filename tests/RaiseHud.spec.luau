@@ -4,12 +4,33 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local serde = require("@lune/serde")
 local Fit = require("../packages/framework/src/device/Fit")
+local Layout = require("../packages/framework/src/device/Layout")
+local Rules = require("../templates/raise/src/shared/Rules")
 local Slots = require("../templates/raise/src/shared/Slots")
 
 return function(t)
 	t.test("HUD slots fit phone, tablet and console", function()
 		local findings = Fit.audit(Slots)
 		t.expect(#findings == 0, table.concat(findings, "; "))
+		t.expect(#Rules.MENU_ORDER <= Slots.menu.count, "one menu slot per panel")
+		for _, name in { "phone", "tablet" } do
+			local screen = Fit.SCREENS[name]
+			local area = Layout.safeArea(screen.viewport, screen.topLeft, screen.bottomRight)
+			local tall = Fit.rect(Slots.panel, area).height * (1 / Slots.panel.rows - 0.02)
+			t.expect(tall >= Layout.MIN_TOUCH, `{name} panel rows are {math.floor(tall)} tall`)
+		end
+	end)
+
+	t.test("every panel opens from the menu, starts closed and is kept one at a time", function()
+		local client = fs.readFile("templates/raise/src/client/init.client.luau")
+		for _, panel in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do
+			local call = string.match(client, `{panel}%.mount%(([^\n]*)`)
+			local hosted = call
+				and (string.find(call, "menu = true") or string.find(call, "host%)"))
+			t.expect(hosted, `{panel} mounts without menu = true`)
+		end
+		t.expect(string.find(client, "Panels.exclusive(roots", 1, true), "Panels.exclusive")
+		t.expect(not string.find(client, "Visible = true", 1, true), "nothing opens itself")
 	end)
 
 	for _, slug in fs.readDir("games") do
@@ -24,10 +45,11 @@ return function(t)
 				stats += 1
 			end
 			local m = config.monetization
-			local store = #m.passes + #m.products + #config.accessories
+			local store = #m.passes + #m.products
 			t.expect(stats <= Slots.bars.count, `{stats} care stats`)
 			t.expect(#config.items <= Slots.items.count, `{#config.items} items`)
-			t.expect(store <= Slots.store.count, `{store} store entries`)
+			t.expect(store <= Slots.panel.rows, `{store} shop entries`)
+			t.expect(#config.accessories <= Slots.panel.rows, "wardrobe rows")
 		end)
 	end
 end
