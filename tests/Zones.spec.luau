@@ -51,4 +51,10 @@ return function(t)
 		t.expect(inside.p == nil, "p is gone from the state")
 		t.expect(exited.q == nil, "q untouched")
 	end)
+
+	t.test("tycoon pads are zones: the server polls Zones.step, never .Touched", function()
+		local server = fs.readFile("templates/tycoon/src/server/init.server.luau")
+		t.expect(string.find(server, "Zones.step(", 1, true) ~= nil, "tycoon never polls zones")
+		t.expect(string.find(server, ".Touched", 1, true) == nil, "tycoon still uses .Touched")
+	end)
 end
