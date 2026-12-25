@@ -40,7 +40,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | --- | --- |
 | `simulator` | train, hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10, fair pet trading, a goal rail (next egg, zone, rebirth, then the full index), a daily streak paid in eggs and up to 8 h of offline earnings, an hourly Gust Hour event that doubles training |
 | `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth, a daily streak and weekend boost, more cash beside friends, rebirths in the player list; the HUD shows the next build and the next rebirth with their waits |
-| `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips, timed laps with a fastest-laps board (skips never count) |
+| `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips, timed laps with a fastest-laps board (skips never count), feedback on every checkpoint, fall and unlock |
 | `collector` | collect off a belt into a base, lock it, steal and trade, rebirth for a lasting Cash bonus, an index that outlives rebirths, rebirths and index size on the player list, offline earnings, feedback on every buy, grab, steal and tag, always a next and a longer goal on the HUD |
 | `grow` | plant seeds in plots, weather mutations, restocks, always a next and a longer goal on the HUD |
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
@@ -48,7 +48,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `rng` | roll for rarities with published odds, luck and pity; 1%-or-rarer rolls are announced server-wide |
 | `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection) with a pity meter, fair unit trading, a daily login streak, a weekend Coins event and an overnight supply cache, always a next and a longer goal on the HUD |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons; HUD always shows a next and a longer goal |
-| `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses, buy dojo gear with raid coins, come back for streak and offline coins, climb a global power board; the HUD always shows the next and the longer goal |
+| `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses, buy dojo gear with raid coins, come back for streak and offline coins, climb a global power board, duel nearby players at base damage; the HUD always shows the next and the longer goal |
 
 Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today (every template has one, and a `uniqueMechanic` of its own); `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template.
 
