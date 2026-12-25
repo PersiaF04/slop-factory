@@ -96,4 +96,17 @@ function Rules.buy(
 	return inventory:add(data, offer.id)
 end
 
+-- Lowest plot number not in `plotOf` (player -> plot), so bases fill gaps left by leavers.
+function Rules.freePlot(plotOf: { [any]: number }): number
+	local taken = {}
+	for _, plot in plotOf do
+		taken[plot] = true
+	end
+	local plot = 1
+	while taken[plot] do
+		plot += 1
+	end
+	return plot
+end
+
 return Rules

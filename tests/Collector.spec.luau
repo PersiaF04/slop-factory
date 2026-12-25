@@ -76,4 +76,9 @@ return function(t)
 		t.expect(reason == "storage full" and rich.currencies.Cash == 600 and belt.offers.o2)
 		t.expect(buy(rich, "o9", 1) == nil, "unknown offer")
 	end)
+
+	t.test("bases take the lowest free plot", function()
+		t.expect(Rules.freePlot({}) == 1 and Rules.freePlot({ a = 1, b = 3 }) == 2)
+		t.expect(Rules.freePlot({ a = 2, b = 1 }) == 3)
+	end)
 end
