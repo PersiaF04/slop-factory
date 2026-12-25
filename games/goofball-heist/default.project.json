@@ -11,6 +11,7 @@
         "Heist": { "$path": "../../templates/collector/src/shared/Heist.luau" },
         "Kit": { "$path": "../../templates/collector/src/shared/Kit.luau" },
         "Rules": { "$path": "../../templates/collector/src/shared/Rules.luau" },
+        "Slots": { "$path": "../../templates/collector/src/shared/Slots.luau" },
         "View": { "$path": "../../templates/collector/src/shared/View.luau" },
         "Config": { "$path": "Config.luau" }
       }
