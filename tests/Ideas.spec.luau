@@ -29,7 +29,7 @@ return function(t)
 			t.expect(serde.encode("yaml", draft) == serde.encode("yaml", again[index]))
 		end
 		local got = table.concat(slugs, " ")
-		t.expect(got == "tame:filume-nono grow:zeno-pitame tycoon:tapi-kasuro", got)
+		t.expect(got == "tame:dono-rolufi grow:nono-taze tycoon:dodolu-dono", got)
 	end)
 
 	t.test("every draft passes the spec schema and the distinctness gate", function()
@@ -54,7 +54,7 @@ return function(t)
 	t.test("main writes each draft with a review header", function()
 		local folder = "build/test-drafts"
 		local notes = Ideas.main(TRENDS_PATH, REPORT_PATH, folder)
-		local text = fs.readFile(`{folder}/filume-nono/spec.yaml`)
+		local text = fs.readFile(`{folder}/dono-rolufi/spec.yaml`)
 		fs.removeDir(folder)
 		t.expect(#notes == 3 and string.find(text, "^# Draft by factory ideas"), notes[1])
 	end)

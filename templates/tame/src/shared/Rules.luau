@@ -203,6 +203,16 @@ function Rules.grantLure(data: any): boolean
 	return true
 end
 
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield.
+function Rules.actions(_config: any): { [string]: (any, any, any) -> boolean }
+	return {
+		lure = function(_, data)
+			return Rules.grantLure(data)
+		end,
+	}
+end
+
 -- v1 -> v2 adds lastSeen (overnight bond starts counting from the next visit).
 Rules.migrations = {
 	[1] = function(data: any): any

@@ -68,3 +68,5 @@ monetization:
   passes:
     - { id: 42, name: Auto Care, perk: { autoCare: 60 } }
     - { id: 43, name: Growth Boost, perk: { growth: 2 } }
+badges:
+  - { id: firstEvolution, name: Proud Keeper, description: Evolve your puffling for the first time, on: evolution }
