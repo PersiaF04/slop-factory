@@ -1,6 +1,6 @@
 -- Fighter client: phone-first HUD styled by the spec's `style` (Style presets). Rank, coins
--- and stats at the top, a train button per stat, Transform with its title card, and store
--- buttons. Every action is bound through device/Actions to a key, a gamepad button and a
+-- and stats at the top, the raid boss's health bar, a train button per stat, four technique
+-- slots (the strongest unlocked), Transform with its title card, and store buttons. Every action is bound through device/Actions to a key, a gamepad button and a
 -- touch button. Display only: the server owns stats, timers, boss health and coins.
 local ContextActionService = game:GetService("ContextActionService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -68,6 +68,12 @@ end
 local header = label({ Size = UDim2.fromScale(0.5, 0.06), Position = UDim2.fromScale(0.25, 0.02) })
 local statsLine =
 	label({ Size = UDim2.fromScale(0.5, 0.04), Position = UDim2.fromScale(0.25, 0.09) })
+local bossBack = label({ Size = UDim2.fromScale(0.4, 0.04), Position = UDim2.fromScale(0.3, 0.15) })
+local bossFill = Instance.new("Frame")
+bossFill.BackgroundColor3, bossFill.Size, bossFill.Parent =
+	Color3.fromHex(Config.theme.primary), UDim2.fromScale(1, 1), bossBack
+local bossText = label({ Parent = bossBack, BackgroundTransparency = 1, ZIndex = 2 })
+bossText.Size = UDim2.fromScale(1, 1) -- over the fill, so the name stays readable
 local trainKeys =
 	{ Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five }
 local trainPads = {
@@ -91,6 +97,32 @@ for i, stat in Config.stats do
 			remotes.Train:FireServer(stat)
 		end
 	)
+end
+
+-- Four technique slots, refilled with the strongest unlocked techniques on every sync.
+local slots: { { button: any, id: string? } } = {}
+local slotKeys = { Enum.KeyCode.Q, Enum.KeyCode.E, Enum.KeyCode.R, Enum.KeyCode.F }
+local slotPads =
+	{ Enum.KeyCode.ButtonR1, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR2, Enum.KeyCode.ButtonL2 }
+for i = 1, 4 do
+	local slot = { button = nil :: any, id = nil :: string? }
+	slot.button = action(
+		`Technique{i}`,
+		{
+			Text = Config.techniques[1].name, -- replaced on the first sync
+			Visible = false,
+			Size = UDim2.fromScale(0.14, 0.08),
+			Position = UDim2.fromScale(0.84, 0.5 + (i - 1) * 0.1),
+		},
+		slotKeys[i],
+		slotPads[i],
+		function()
+			if slot.id then
+				remotes.Hit:FireServer(slot.id)
+			end
+		end
+	)
+	slots[i] = slot
 end
 
 action(
@@ -163,6 +195,20 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 		table.insert(parts, `{stat} {math.floor(view.stats[stat] or 0)}`)
 	end
 	statsLine.Text = table.concat(parts, "  ")
+	local unlocked = {}
+	for _, technique in Config.techniques do
+		if table.find(view.techniques, technique.id) then
+			table.insert(unlocked, technique)
+		end
+	end
+	table.sort(unlocked, function(a, b)
+		return a.damage > b.damage
+	end)
+	for i, slot in slots do
+		local technique = unlocked[i]
+		slot.id, slot.button.Visible = technique and technique.id, technique ~= nil
+		slot.button.Text = if technique then technique.name else slot.button.Text
+	end
 	local fresh = lastTransform ~= nil and view.transformedAt > lastTransform
 	lastTransform = view.transformedAt
 	if fresh then
@@ -171,6 +217,15 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 			card.Visible = false
 		end)
 	end
+end)
+
+remotes:WaitForChild("RaidSync").OnClientEvent:Connect(function(raid)
+	local health = Config.raids[1].health
+	for _, boss in Config.raids do
+		health = if boss.id == raid.boss then boss.health else health
+	end
+	bossText.Text = `{raid.name} {math.ceil(raid.health)}`
+	bossFill.Size = UDim2.fromScale(raid.health / health, 1)
 end)
 
 gui.Parent = player:WaitForChild("PlayerGui")

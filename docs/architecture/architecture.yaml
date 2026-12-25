@@ -15,6 +15,9 @@ external:
   - id: elevenlabs
     name: ElevenLabs
     description: Sound effects generated from text prompts
+  - id: youtube
+    name: YouTube
+    description: Shorts uploads through the Data API (private until the owner approves)
   - id: github
     name: GitHub Actions
     description: CI checks, place builds and publishing
@@ -81,5 +84,6 @@ relations:
   - [framework, roblox, sends analytics, saves (ProfileStore), purchases, text filtering, badges and leaderboards]
   - [trailer, specs, reads]
   - [factory, trailer, plans the posting calendar]
+  - [trailer, youtube, posts Shorts]
   - [trailer, elevenlabs, generates voice-over and SFX]
   - [trailer, roblox, uploads thumbnails]

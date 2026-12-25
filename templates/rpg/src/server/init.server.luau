@@ -1,6 +1,6 @@
--- Rpg server: characters, combat, XP and gear. Clients only send intents (pick a class,
--- spend points, use an ability, equip); the server picks the target, works out damage,
--- rolls drops and grants XP.
+-- Rpg server: characters, combat, XP, gear, quests and parties. Clients only send intents
+-- (pick a class, spend points, use an ability, equip, take a quest, invite); the server
+-- picks the target, works out damage, rolls drops, counts quest progress and grants XP.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -12,6 +12,8 @@ local Combat = require(ReplicatedStorage.Rpg.Combat)
 local Gear = require(ReplicatedStorage.Rpg.Gear)
 local Inventory = require(Framework.Inventory)
 local Odds = require(Framework.Odds)
+local Party = require(ReplicatedStorage.Rpg.Party)
+local Quests = require(ReplicatedStorage.Rpg.Quests)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
@@ -34,6 +36,7 @@ local rng = Random.new()
 local function random(): number
 	return rng:NextNumber()
 end
+local parties = Party.state()
 local live: { [Player]: any } = {} -- Combat.state: mana and cooldowns, not saved
 
 local remotes = Instance.new("Folder")
@@ -50,6 +53,9 @@ local function sync(player: Player, data: any)
 	if humanoid and data.class ~= "" then
 		local derived = Rules.derived(Config, data, Gear.bonus(inventory, data))
 		humanoid.MaxHealth, humanoid.WalkSpeed = derived.maxHealth, derived.walkSpeed
+		for name, value in Rules.stats(Config, data, Gear.bonus(inventory, data)) do
+			player:SetAttribute(name, value) -- stat totals for the HUD
+		end
 		player:SetAttribute("Reduction", derived.reduction)
 	end
 end
@@ -79,11 +85,35 @@ for _, zone in Config.zones do
 	end
 end
 
+local function vector(origin: { number }): Vector3
+	return Vector3.new(origin[1], origin[2], origin[3])
+end
+
+local function near(player: Player, position: Vector3, range: number): boolean
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and ((root :: BasePart).Position - position).Magnitude <= range
+end
+
+-- Kill XP goes to the killer's party members within party.range, split with the group
+-- bonus; each sharer's kill quests move on. The drop goes to the killer.
 local function kill(player: Player, data: any, body: BasePart)
 	local entry = enemies[body]
 	enemies[body] = nil
 	body:Destroy()
-	Rules.addXp(Config, data, entry.enemy.xp)
+	local sharers = {}
+	for _, userId in Party.members(parties, player.UserId) do
+		local member = Players:GetPlayerByUserId(userId)
+		if member and saves.get(member) and near(member, entry.position, Config.party.range) then
+			table.insert(sharers, member)
+		end
+	end
+	local xp = Party.split(Config, entry.enemy.xp, math.max(1, #sharers))
+	for _, member in sharers do
+		local memberData = saves.get(member)
+		Rules.addXp(Config, memberData, xp)
+		Quests.progress(Config, memberData, "kill", entry.enemy.id)
+		sync(member, memberData)
+	end
 	local item = Gear.drop(entry.enemy, random, function()
 		return Odds.roll(gearPool, 1, random)
 	end)
@@ -164,6 +194,67 @@ remote("Equip", { Validate.string(16) }, function(player, data, uid)
 	end
 end)
 
+remote("Invite", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	if Players:GetPlayerByUserId(userId) then
+		Party.invite(parties, player.UserId, userId)
+	end
+end)
+remote("AcceptInvite", {}, function(player)
+	Party.accept(Config, parties, player.UserId)
+end)
+remote("LeaveParty", {}, function(player)
+	Party.leave(parties, player.UserId)
+end)
+
+-- Quests are taken and turned in at the board; pickups and NPCs move quests on.
+local board = vector(Config.board.origin)
+remote("AcceptQuest", { Validate.string(32) }, function(player, data, id)
+	if near(player, board, 16) then
+		Quests.accept(Config, data, id)
+	end
+end)
+remote("TurnIn", { Validate.string(32) }, function(player, data, id)
+	if near(player, board, 16) then
+		Rules.addXp(Config, data, Quests.turnIn(Config, data, id))
+		sync(player, data)
+	end
+end)
+
+local function prompt(name: string, origin: { number }, triggered: (Player, any) -> ())
+	local part = Instance.new("Part")
+	part.Name, part.Anchored, part.Size = name, true, Vector3.new(2, 4, 2)
+	part.Position, part.Parent = vector(origin), workspace
+	local proximity = Instance.new("ProximityPrompt")
+	proximity.ActionText, proximity.Parent = name, part
+	proximity.Triggered:Connect(function(player)
+		local data = saves.get(player)
+		if data then
+			triggered(player, data)
+		end
+	end)
+end
+
+local openBoard = Instance.new("RemoteEvent")
+openBoard.Name, openBoard.Parent = "OpenBoard", remotes -- (quests) to the player at the board
+prompt(Config.board.name, Config.board.origin, function(player, data)
+	openBoard:FireClient(player, data.quests)
+end)
+local picked: { [Player]: { [string]: number } } = {} -- a pickup counts once per 20 s
+for _, pickup in Config.pickups do
+	prompt(pickup.name, pickup.origin, function(player, data)
+		local last = picked[player] or {}
+		if os.clock() - (last[pickup.id] or -math.huge) >= 20 then
+			last[pickup.id], picked[player] = os.clock(), last
+			Quests.progress(Config, data, "collect", pickup.id)
+		end
+	end)
+end
+for _, npc in Config.npcs do
+	prompt(npc.name, npc.origin, function(_, data)
+		Quests.progress(Config, data, "deliver", npc.id)
+	end)
+end
+
 -- Each second: mana comes back and enemies hit players beside them (armour applies).
 task.spawn(function()
 	while true do
@@ -204,6 +295,8 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 Players.PlayerRemoving:Connect(function(player)
-	live[player] = nil
+	live[player], picked[player] = nil, nil
+	Party.leave(parties, player.UserId)
+	parties.invites[player.UserId] = nil
 	saves.release(player)
 end)
