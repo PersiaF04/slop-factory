@@ -40,6 +40,7 @@ local collection = Collectibles.new(Config.collection)
 local heist = Heist.new()
 local belt = { offers = {}, next = 0 }
 local plotOf: { [Player]: number } = {}
+local rng = Random.new()
 
 -- One Inventory per slot count: the Extra Slots pass raises a player's base slots.
 local inventories: { [number]: any } = {}
@@ -61,8 +62,8 @@ local function event(name: string): RemoteEvent
 	remoteEvent.Parent = remotes
 	return remoteEvent
 end
--- Server -> client: the player's own inventory (read-only on the client).
-local inventorySync = event("InventorySync")
+-- Server -> client: the player's own inventory, and everyone's bases plus the belt.
+local inventorySync, worldSync = event("InventorySync"), event("WorldSync")
 
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
@@ -90,6 +91,45 @@ end)
 remote("Place", { Validate.string(16), Validate.boolean() }, function(player, data, uid, placed)
 	if not Heist.carried(heist, player)[uid] then
 		inventoryFor(player):setEquipped(data, uid, placed)
+	end
+end)
+
+-- Every second: pay income, then send the shared world state to every client.
+task.spawn(function()
+	local sinceOffer = math.huge
+	while true do
+		task.wait(1)
+		sinceOffer += 1
+		if sinceOffer >= Config.belt.every then
+			sinceOffer = 0
+			Rules.addOffer(
+				Config,
+				belt,
+				Collectibles.roll(collection, function()
+					return rng:NextNumber()
+				end).id,
+				os.clock()
+			)
+		end
+		local bases = {}
+		for player, plot in plotOf do
+			local data = saves.get(player)
+			if data then
+				local bonus = Rules.passBonus(Config, function(passId)
+					return passes.owns(player, passId)
+				end)
+				local carried = Heist.carried(heist, player)
+				local amount = Rules.income(collection, data, carried, bonus)
+				economy:apply(
+					player,
+					data,
+					{ currency = Config.cash, amount = amount, reason = "Gameplay" }
+				)
+				local locked = Heist.isLocked(heist, player, os.clock())
+				bases[tostring(player.UserId)] = Rules.baseView(data, plot, carried, locked)
+			end
+		end
+		worldSync:FireAllClients({ belt = belt.offers, bases = bases, now = os.clock() })
 	end
 end)
 
