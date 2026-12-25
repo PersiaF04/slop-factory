@@ -16,7 +16,10 @@ return function(t)
 		t.expect(data.level == 3 and data.xp == 10 and data.points == 6)
 		t.expect(not pcall(Rules.addXp, Config, data, -5), "negative xp is rejected")
 		Rules.addXp(Config, data, 10 ^ 7)
-		t.expect(data.level == Config.xp.maxLevel and data.xp == 0, "xp stops at max level")
+		t.expect(
+			data.level == Config.xp.maxLevel and data.xp > 0,
+			"xp past max level is kept for renown"
+		)
 	end)
 
 	t.test("class is picked once from the spec", function()

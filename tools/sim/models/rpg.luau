@@ -2,7 +2,7 @@
 -- in an open zone pay it, a level costs the XP still missing, a quest or dungeon run costs the
 -- XP the time spent on it could have ground (and pays its own XP back), and a run's chest equips
 -- the next missing chest gear in its slot. The greedy player plays the first class and puts every point in
--- its attack stat; at max level XP is worth nothing, so only missing chest gear stays a goal.
+-- its attack stat; past max level XP buys renown ranks (more power), so every goal stays.
 -- Uses the template's own Rules and Combat; kill drops and rested XP are left out (conservative).
 local Combat = require("../../../templates/rpg/src/shared/Combat")
 local Dungeon = require("../../../templates/rpg/src/shared/Dungeon")
@@ -83,7 +83,6 @@ end
 function Model.goals(state: any): { any }
 	local config, data, goals = state.config, state.data, {}
 	local rate = Model.income(state)
-	local capped = data.level >= config.xp.maxLevel
 	local function add(name: string, seconds: number, buy: (number) -> ())
 		table.insert(goals, {
 			name = name,
@@ -94,30 +93,32 @@ function Model.goals(state: any): { any }
 			end,
 		})
 	end
-	if not capped then
-		table.insert(goals, {
-			name = `level {data.level + 1}`,
-			cost = Rules.xpToNext(config, data.level) - data.xp,
-			buy = function(s: any, t: number)
-				s.now = t or s.now
-				grant(s, Rules.xpToNext(config, data.level) - data.xp)
-			end,
-		})
-		for _, quest in config.quests do
-			if data.level >= quest.level and not data.quests.done[quest.id] then
-				local enemy = quest.kind == "kill" and find(config.enemies, quest.target)
-				local seconds = quest.count
-					* (if enemy then killTime(state, enemy) + Model.RESPAWN else Model.WALK)
-				add(`quest {quest.id}`, seconds, function()
-					data.quests.done[quest.id] = if quest.repeatable then nil else true
-					grant(state, quest.xp + (if enemy then quest.count * enemy.xp else 0))
-				end)
-			end
+	-- The next level, or past max level the next renown rank.
+	local rank, have, need = Rules.renown(config, data)
+	local capped = data.level >= config.xp.maxLevel
+	local missingXp = if capped then need - have else Rules.xpToNext(config, data.level) - data.xp
+	table.insert(goals, {
+		name = if capped then `renown {rank + 1}` else `level {data.level + 1}`,
+		cost = missingXp,
+		buy = function(s: any, t: number)
+			s.now = t or s.now
+			grant(s, missingXp)
+		end,
+	})
+	for _, quest in config.quests do
+		if data.level >= quest.level and not data.quests.done[quest.id] then
+			local enemy = quest.kind == "kill" and find(config.enemies, quest.target)
+			local seconds = quest.count
+				* (if enemy then killTime(state, enemy) + Model.RESPAWN else Model.WALK)
+			add(`quest {quest.id}`, seconds, function()
+				data.quests.done[quest.id] = if quest.repeatable then nil else true
+				grant(state, quest.xp + (if enemy then quest.count * enemy.xp else 0))
+			end)
 		end
 	end
 	for _, dungeon in config.dungeons do
 		local missing = missingChestGear(state, dungeon)
-		if data.level >= dungeon.level and (not capped or #missing > 0) then
+		if data.level >= dungeon.level then
 			local boss = find(config.enemies, dungeon.boss)
 			local wait = math.max(0, (data.dungeons[dungeon.id] or 0) - state.now)
 			add(`run {dungeon.id}`, wait + killTime(state, boss), function(now)

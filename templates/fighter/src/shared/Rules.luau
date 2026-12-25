@@ -273,7 +273,14 @@ function Rules.defaults(config: any): { [string]: any }
 	for _, stat in config.stats do
 		stats[stat] = 0
 	end
-	return { currencies = currencies, stats = stats, trainedAt = 0, hitAt = 0, transformedAt = 0 }
+	return {
+		currencies = currencies,
+		stats = stats,
+		trainedAt = 0,
+		hitAt = 0,
+		transformedAt = 0,
+		daily = { day = -1, streak = 0 }, -- LiveOps streak, never claimed on a fresh save
+	}
 end
 
 -- What the HUD shows: stats, total, rank, unlocked technique ids, the last tier, gear owned
