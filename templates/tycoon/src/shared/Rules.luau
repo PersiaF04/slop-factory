@@ -154,9 +154,46 @@ function Rules.perks(config: any, owns: (passId: number) -> boolean): (number, b
 	return bonus, autoCollect
 end
 
--- Cash multiplier, the same stack as Multipliers.total: rebirth and cash-pass sources multiply.
-function Rules.multiplier(config: any, data: any, passBonus: number): number
-	return (1 + config.rebirth.bonusPerRebirth * (data.rebirths or 0)) * (1 + passBonus)
+-- Cash multiplier, the same stack as Multipliers.total: rebirth, cash-pass, event and friend
+-- sources multiply.
+function Rules.multiplier(
+	config: any,
+	data: any,
+	passBonus: number,
+	eventBoost: number?,
+	friendBonus: number?
+): number
+	local rebirth = 1 + config.rebirth.bonusPerRebirth * (data.rebirths or 0)
+	return rebirth * (1 + passBonus) * (1 + (eventBoost or 0)) * (1 + (friendBonus or 0))
+end
+
+-- The HUD's co-play line: the friend bonus now, or what each friend who joins would add.
+function Rules.social(config: any, friendBonus: number): string
+	local spec = config.social and config.social.friendBonus
+	if friendBonus > 0 then
+		return `Friends here: +{math.floor(friendBonus * 100 + 0.5)}% {config.cash}`
+	end
+	return if spec then `Play with friends: +{math.floor(spec.perFriend * 100 + 0.5)}% each` else ""
+end
+
+-- The daily login streak (framework DailyStreak), paid in cash.
+function Rules.daily(config: any): any
+	return { currency = config.cash, rewards = config.returns.daily }
+end
+
+-- The weekend boost at `now` (0 on weekdays), from framework LiveEvents' weekend preset.
+function Rules.eventBoost(config: any, liveEvents: any, now: number): number
+	local weekend = liveEvents.weekends(now - 2 * 86400, 1, config.returns.weekend)
+	return #liveEvents.active(weekend, now) * config.returns.weekend
+end
+
+-- The HUD's return hooks: the streak day with tomorrow's reward, and the weekend boost if on.
+function Rules.returns(config: any, data: any, boost: number): (string, string)
+	local streak = if data.daily then data.daily.streak else 0
+	local rewards = config.returns.daily
+	local tomorrow = Rules.abbreviate(rewards[streak % #rewards + 1])
+	local event = if boost > 0 then `Weekend: x{1 + boost} {config.cash}` else ""
+	return `Streak day {streak}: {tomorrow} tomorrow`, event
 end
 
 -- After a successful Rebirth.perform the base is torn down to build again.

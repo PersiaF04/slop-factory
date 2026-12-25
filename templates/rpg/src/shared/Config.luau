@@ -6,13 +6,16 @@ return {
 	name = "Emberwild Saga",
 	slug = "emberwild-saga",
 	uniqueMechanic = "A party shares one growing XP pool: every extra member adds a quarter more XP per kill",
-	saveVersion = 1,
+	saveVersion = 2,
 	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
 	audience = "all-ages",
 	theme = { primary = "#c2410c", accent = "#facc15" },
 	-- XP from level L to L+1 is floor(base * L ^ exponent); no XP past maxLevel.
 	xp = { base = 50, exponent = 1.5, maxLevel = 30 },
 	statPointsPerLevel = 3,
+	-- Rested XP: each offline hour banks perHour of a level's XP, up to cap levels; kills
+	-- pay double until it is spent.
+	rested = { perHour = 0.25, cap = 1.5 },
 	-- Starting classes: style picks the attack stat (melee/ranged: strength, magic: mana).
 	-- stats = { strength, defence, speed, mana } at level 1.
 	classes = {
