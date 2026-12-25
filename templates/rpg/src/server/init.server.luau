@@ -41,6 +41,14 @@ local live: { [Player]: any } = {} -- Combat.state: mana and cooldowns, not save
 
 local remotes = Instance.new("Folder")
 remotes.Name, remotes.Parent = "Remotes", ReplicatedStorage
+local function event(name: string): RemoteEvent
+	local remote = Instance.new("RemoteEvent")
+	remote.Name, remote.Parent = name, remotes
+	return remote
+end
+local bag = event("Bag") -- (inventory) to the player after every change
+local openBoard = event("OpenBoard") -- (quests) to the player at the board
+local invited = event("Invited") -- (host's display name) to an invited player
 
 -- Level, XP, points and class as attributes for the HUD; stats onto the humanoid.
 local function sync(player: Player, data: any)
@@ -49,6 +57,7 @@ local function sync(player: Player, data: any)
 	player:SetAttribute("Xp", data.xp)
 	player:SetAttribute("XpToNext", Rules.xpToNext(Config, data.level))
 	player:SetAttribute("Points", data.points)
+	bag:FireClient(player, data.inventory)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid and data.class ~= "" then
 		local derived = Rules.derived(Config, data, Gear.bonus(inventory, data))
@@ -158,9 +167,7 @@ end
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
-	local event = Instance.new("RemoteEvent")
-	event.Name, event.Parent = name, remotes
-	event.OnServerEvent:Connect(Remote.guard({
+	event(name).OnServerEvent:Connect(Remote.guard({
 		checks = checks,
 		limiter = RateLimit.new(6, 4),
 		handler = function(player, ...)
@@ -195,8 +202,10 @@ remote("Equip", { Validate.string(16) }, function(player, data, uid)
 end)
 
 remote("Invite", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
-	if Players:GetPlayerByUserId(userId) then
+	local invitee = Players:GetPlayerByUserId(userId)
+	if invitee and invitee ~= player then
 		Party.invite(parties, player.UserId, userId)
+		invited:FireClient(invitee, player.DisplayName)
 	end
 end)
 remote("AcceptInvite", {}, function(player)
@@ -211,12 +220,14 @@ local board = vector(Config.board.origin)
 remote("AcceptQuest", { Validate.string(32) }, function(player, data, id)
 	if near(player, board, 16) then
 		Quests.accept(Config, data, id)
+		openBoard:FireClient(player, data.quests)
 	end
 end)
 remote("TurnIn", { Validate.string(32) }, function(player, data, id)
 	if near(player, board, 16) then
 		Rules.addXp(Config, data, Quests.turnIn(Config, data, id))
 		sync(player, data)
+		openBoard:FireClient(player, data.quests)
 	end
 end)
 
@@ -234,8 +245,6 @@ local function prompt(name: string, origin: { number }, triggered: (Player, any)
 	end)
 end
 
-local openBoard = Instance.new("RemoteEvent")
-openBoard.Name, openBoard.Parent = "OpenBoard", remotes -- (quests) to the player at the board
 prompt(Config.board.name, Config.board.origin, function(player, data)
 	openBoard:FireClient(player, data.quests)
 end)

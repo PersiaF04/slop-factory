@@ -1,6 +1,7 @@
 -- Rpg client: mobile-first HUD. Class picker, level/XP/mana readout, the class ability on a
 -- big button (also bound through device/Actions: Q on keyboard, X on gamepad), stat point
--- buttons and the gear drop odds board. Display only: the server owns every number.
+-- buttons, the gear drop odds board, and quest board, party and bag panels.
+-- Display only: the server owns every number.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -134,6 +135,127 @@ end)
 for _, attribute in { "Level", "Xp", "Points", "Mana", table.unpack(Rules.STATS) } do
 	player:GetAttributeChangedSignal(attribute):Connect(render)
 end
+
+-- Panels: quest board (opened by the server at the board), party and bag.
+local function panel(position: UDim2): ScrollingFrame
+	local frame = Instance.new("ScrollingFrame")
+	frame.Size, frame.Position, frame.Visible = UDim2.fromScale(0.36, 0.5), position, false
+	frame.AutomaticCanvasSize, frame.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
+	frame.BackgroundTransparency, frame.Parent = 0.3, gui
+	local layout = Instance.new("UIListLayout")
+	layout.Padding, layout.SortOrder, layout.Parent =
+		UDim.new(0, 4), Enum.SortOrder.LayoutOrder, frame
+	return frame
+end
+local function fill(
+	frame: ScrollingFrame,
+	rows: { { text: string, action: string?, tap: (() -> ())? } }
+)
+	for _, child in frame:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	button(
+		{ Text = Hud.TEXT.close, Size = UDim2.new(1, 0, 0, 44), LayoutOrder = 0, Parent = frame },
+		function()
+			frame.Visible = false
+		end
+	)
+	for order, row in rows do
+		local make = if row.tap then button else label
+		make(
+			{ Text = row.text, Size = UDim2.new(1, 0, 0, 44), LayoutOrder = order, Parent = frame },
+			row.tap
+		)
+	end
+	frame.Visible = true
+end
+
+local boardPanel = panel(UDim2.fromScale(0.32, 0.2))
+remotes.OpenBoard.OnClientEvent:Connect(function(quests)
+	local rows = {}
+	for _, quest in Config.quests do
+		local text, action = Hud.quest(quest, quests, player:GetAttribute("Level") or 1)
+		local intent = if action == Hud.TEXT.take then "AcceptQuest" else "TurnIn"
+		table.insert(rows, {
+			text = if action then `{action}: {text}` else text,
+			tap = if action
+				then function()
+					remotes[intent]:FireServer(quest.id)
+				end
+				else nil,
+		})
+	end
+	fill(boardPanel, rows)
+end)
+
+local partyPanel = panel(UDim2.fromScale(0.32, 0.2))
+local inviter: string? = nil
+remotes.Invited.OnClientEvent:Connect(function(host)
+	inviter = host
+end)
+local function openParty()
+	local rows = {}
+	if inviter then
+		table.insert(rows, {
+			text = `{Hud.TEXT.join}: {inviter}`,
+			tap = function()
+				remotes.AcceptInvite:FireServer()
+				partyPanel.Visible, inviter = false, nil
+			end,
+		})
+	end
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			table.insert(rows, {
+				text = `{Hud.TEXT.invite}: {other.DisplayName}`,
+				tap = function()
+					remotes.Invite:FireServer(other.UserId)
+				end,
+			})
+		end
+	end
+	table.insert(rows, {
+		text = Hud.TEXT.leave,
+		tap = function()
+			remotes.LeaveParty:FireServer()
+		end,
+	})
+	fill(partyPanel, rows)
+end
+
+local bagPanel = panel(UDim2.fromScale(0.32, 0.2))
+local inventory = {}
+remotes.Bag.OnClientEvent:Connect(function(items)
+	inventory = items
+end)
+local function openBag()
+	local rows = {}
+	for uid, item in inventory do
+		for _, gear in Config.gear.collectibles do
+			if gear.id == item.id then
+				table.insert(rows, {
+					text = Hud.gear(gear, item.equipped),
+					tap = function()
+						remotes.Equip:FireServer(uid)
+						bagPanel.Visible = false
+					end,
+				})
+			end
+		end
+	end
+	fill(bagPanel, rows)
+end
+
+for index, entry in { { Hud.TEXT.party, openParty }, { Hud.TEXT.bag, openBag } } do
+	button({
+		Text = entry[1],
+		Size = UDim2.fromScale(0.12, 0.06),
+		Position = UDim2.fromScale(0.02 + (index - 1) * 0.13, 0.86),
+	}, entry[2])
+end
+
 bindAbility(player:GetAttribute("Class") or "")
 render()
 gui.Parent = player:WaitForChild("PlayerGui")
