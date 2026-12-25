@@ -1,5 +1,6 @@
 -- The rpg world (#735): every committed rpg game builds its world from its spec, with its
--- named anchors, grass under every place the spec names, anchored and under the part budget.
+-- named anchors (town, board, NPCs, zones, dungeons), grass under every place the spec names,
+-- anchored and under the part budget.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
@@ -36,6 +37,29 @@ return function(t)
 			t.expect(root.Town:FindFirstChild("QuestBoard"), "missing QuestBoard")
 			for _, npc in config.npcs do
 				t.expect(root.Npcs:FindFirstChild(npc.id), `missing NPC {npc.id}`)
+			end
+			-- A clearing per zone holds its enemy ring; each dungeon has a gate and an arena
+			-- floor under the arena point and the boss spot, 24 studs in.
+			local function under(part: any, point: { number }, offset: number): boolean
+				local p = part.CFrame:PointToObjectSpace(roblox.Vector3.new(table.unpack(point)))
+				return math.abs(p.X) + offset < part.Size.X / 2
+					and math.abs(p.Z) + offset < part.Size.Z / 2
+			end
+			for _, zone in config.zones do
+				local area = root.Zones:FindFirstChild(zone.id)
+				t.expect(area and area:GetAttribute("Zone") == zone.id, `missing zone {zone.id}`)
+				t.expect(
+					under(area.Clearing, zone.origin, 20),
+					`{zone.id}: the ring is off the clearing`
+				)
+			end
+			for _, dungeon in config.dungeons do
+				local keep = root.Dungeons:FindFirstChild(dungeon.id)
+				t.expect(keep and keep:FindFirstChild("Gate"), `missing gate for {dungeon.id}`)
+				t.expect(
+					under(keep.Arena.Floor, dungeon.arena, 24),
+					`{dungeon.id}: the boss is off the arena`
+				)
 			end
 			-- Every spec origin stands over the ground part.
 			local ground = root.Ground
