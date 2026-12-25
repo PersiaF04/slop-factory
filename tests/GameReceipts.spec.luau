@@ -196,4 +196,20 @@ return function(t)
 			end
 		end
 	end)
+
+	t.test("docs/receipts.md covers the receipt flow and action products (#436)", function()
+		local page = fs.readFile("docs/receipts.md")
+		for _, phrase in
+			{
+				"ProcessReceipt",
+				"PurchaseGranted",
+				"NotProcessedYet",
+				"exactly once",
+				"Rules.actions",
+				"grant: { action }",
+			}
+		do
+			t.expect(string.find(page, phrase, 1, true) ~= nil, `docs/receipts.md lacks "{phrase}"`)
+		end
+	end)
 end
