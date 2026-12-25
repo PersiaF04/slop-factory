@@ -31,6 +31,15 @@ return {
 		},
 	},
 	audience = "all-ages",
+	badges = {
+		{
+			count = 1,
+			description = "Sink the Rust Leviathan in the Sunken Foundry",
+			id = "firstLeviathan",
+			name = "Rust Buster",
+			on = "boss-kill",
+		},
+	},
 	board = {
 		name = "Harbour Notices",
 		origin = { 0, 3, 20 },

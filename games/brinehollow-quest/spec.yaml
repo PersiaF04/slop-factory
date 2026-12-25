@@ -86,3 +86,5 @@ monetization:
   passes:
     - { id: 83, name: Deep Pockets, perk: { capacity: 20 } }
     - { id: 84, name: Double XP, perk: { xp: 2 } }
+badges:
+  - { id: firstLeviathan, name: Rust Buster, description: Sink the Rust Leviathan in the Sunken Foundry, on: boss-kill }
