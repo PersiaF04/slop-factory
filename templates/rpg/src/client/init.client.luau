@@ -36,7 +36,7 @@ gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and th
 -- which Feedback and RewardFx plays honour (#342).
 local motion = Accessibility.defaults()
 remotes:WaitForChild("SetAccessibility")
-remotes:WaitForChild("AccessibilitySync").OnClientEvent:Connect(function(next)
+(remotes:WaitForChild("AccessibilitySync") :: RemoteEvent).OnClientEvent:Connect(function(next)
 	motion = next
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
