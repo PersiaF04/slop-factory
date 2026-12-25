@@ -5,7 +5,10 @@ local fs = require("@lune/fs")
 local UiKit = require("./device/UiKit")
 
 local DIR = "packages/framework/stories"
-local MODULES = UiKit.MODULES -- part 2 adds the StreakPanel/LeaderboardPanel/Cues panels
+local MODULES = table.clone(UiKit.MODULES)
+for _, name in { "StreakPanel", "LeaderboardPanel", "Cues" } do
+	table.insert(MODULES, name)
+end
 local STATES = { "empty", "nearly done", "complete", "reduced motion" }
 
 return function(t)
