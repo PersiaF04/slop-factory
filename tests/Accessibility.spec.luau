@@ -243,11 +243,20 @@ return function(t)
 		t.expect(label.UITextSizeConstraint.MinTextSize == 14, "applyText follows syncs")
 	end)
 
-	-- Templates that wire the settings (#340 wired six; #342 finishes the set, then the test
-	-- iterates every template).
-	local WIRED = { "collector", "grow", "obby", "raise", "rpg", "simulator", "tame", "tycoon" }
+	-- Every playable template wires the settings (#340 + #342); a new template's client and
+	-- server are checked automatically. `DEFAULTS` names the shared module whose `defaults`
+	-- feed the save schema.
+	local DEFAULTS: { [string]: string } = { defense = "Meta" }
 
-	for _, template in WIRED do
+	for _, template in fs.readDir("templates") do
+		if
+			not (
+				fs.isFile(`templates/{template}/src/client/init.client.luau`)
+				and fs.isFile(`templates/{template}/src/server/init.server.luau`)
+			)
+		then
+			continue
+		end
 		t.test(`{template} serves the settings and saves their defaults`, function()
 			local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
 			t.expect(
@@ -268,7 +277,8 @@ return function(t)
 		end)
 		t.test(`{template}: a v1 save gains the settings defaults`, function()
 			local config = require(`../templates/{template}/src/shared/Config`)
-			local rules = require(`../templates/{template}/src/shared/Rules`)
+			local rules =
+				require(`../templates/{template}/src/shared/{DEFAULTS[template] or "Rules"}`)
 			local defaults = rules.defaults(config)
 			defaults.settings = Accessibility.defaults()
 			local save = SaveSchema.new({
