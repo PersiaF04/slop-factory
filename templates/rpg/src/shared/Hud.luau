@@ -17,6 +17,10 @@ Hud.TEXT = {
 	bag = "Bag",
 	take = "Take",
 	turnIn = "Turn in",
+	away = "Welcome back! +%d rested XP: kills pay double",
+	streak = "Daily XP streak",
+	cell = "Day %d\n%d%%",
+	claim = "Claim",
 	reveal = "%s %s!", -- a drop's reveal card: rarity, then the gear's name
 	rested = "Rested: +%d XP (kills pay double)",
 	level = "Lv %d: %d/%d XP",
@@ -114,6 +118,16 @@ end
 
 function Hud.status(level: number, xp: number, toNext: number, mana: number): string
 	return `Lv {level}  XP {xp}/{toNext}  Mana {math.floor(mana)}`
+end
+
+-- The join panel's title: the rested XP banked while away, else the streak calendar's.
+function Hud.welcome(banked: number): string
+	return if banked > 0 then string.format(Hud.TEXT.away, banked) else Hud.TEXT.streak
+end
+
+-- A streak calendar cell (SessionHooks.Cell): its day and reward (percent of a level).
+function Hud.cell(cell: any): string
+	return string.format(Hud.TEXT.cell, cell.streak, cell.reward)
 end
 
 -- The rested pool under the status line; "" once spent.
