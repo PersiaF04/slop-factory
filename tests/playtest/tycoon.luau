@@ -57,7 +57,7 @@ function Bot.new(config: any, deps: any)
 			table.insert(events, if before > 0 and rate() >= 2 * before then "wow" else "reward")
 		elseif button and reason ~= "not available" and Rules.jams(lastJam, now) then
 			lastJam = now
-			table.insert(events, "fail")
+			table.insert(events, "funny")
 		end
 		return events
 	end

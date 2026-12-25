@@ -28,9 +28,9 @@ return function(t)
 		t.expect(m.fails == 0, "no funny fails from a bot that never fails")
 		local clumsy = fake(1, 1, 10)
 		clumsy.step = function(_, now)
-			return if now % 3 == 0 then { "reward", "fail" } else { "reward", "wow" }
+			return if now % 3 == 0 then { "reward", "funny" } else { "reward", "wow" }
 		end
-		t.expect(Playtest.run(clumsy, 9, 1).fails == 3, "every fail event counts")
+		t.expect(Playtest.run(clumsy, 9, 1).fails == 3, "every funny fail counts")
 	end)
 
 	t.test("a missing longer goal is blind too, and the bar is the #295 bar", function()
