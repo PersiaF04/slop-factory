@@ -85,6 +85,16 @@ function Rules.grantPotion(config: any, data: any, now: number): boolean
 	return true
 end
 
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield. `now` is the server clock.
+function Rules.actions(config: any, now: () -> number): { [string]: (any, any, any) -> boolean }
+	return {
+		potion = function(_, data)
+			return Rules.grantPotion(config, data, now())
+		end,
+	}
+end
+
 -- One roll. `pools` = { all, pity } Collections (Collectibles.new of the collection and of
 -- Rules.pitySpec); `draw(pool)` rolls one with server RNG and luck (Odds.roll). The roll
 -- that would make data.dry reach pity.after draws from the pity pool; any result at or
