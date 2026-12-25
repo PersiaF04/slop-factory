@@ -16,6 +16,7 @@ end
 local SAVING = {
 	collector = rules("collector"),
 	defense = rules("defense", "Meta"),
+	fighter = rules("fighter"),
 	grow = rules("grow"),
 	obby = rules("obby"),
 	raise = rules("raise"),
