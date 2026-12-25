@@ -20,7 +20,7 @@ Issue #15 asks for Remotion, so the trailer kit is the repo's one Node project: 
 
 ## Nightly keep / watch / kill rule (2026-12-25)
 
-Large Roblox games median D1 10.3% and D7 1.6%. A game is **keep** at D1 ≥ 13% and D7 ≥ 3%, **kill** below D1 7% or D7 1%, and **watch** otherwise or while its cohort is under 500 players. The numbers live in `tools/analytics/thresholds.json` so they can be tuned without code changes (#94).
+Large Roblox games median D1 10.3% and D7 1.6%. After 1,000 first plays a game is **kill** below D1 5%, **keep** at D1 ≥ 10% with an 8 min median session, and **iterate** otherwise or while its cohort is smaller (#680, the rule in `docs/research/2026-12-growth.md`). The numbers live in `tools/analytics/thresholds.json` so they can be tuned without code changes (#94).
 
 ## Engine tests use their own Open Cloud key (2026-12-25)
 

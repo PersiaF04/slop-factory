@@ -39,7 +39,7 @@ td,th{text-align:left;padding:2px 4px;overflow-wrap:anywhere}td.n{text-align:rig
 .keep{background:#b2f2bb}.kill{background:#ffc9c9}.iterate,.watch{background:#ffec99}
 ]]
 
-local VERDICTS = { keep = true, watch = true, kill = true }
+local VERDICTS = { kill = true, iterate = true, keep = true, scale = true }
 
 local function nightly(row: any?): string
 	if not row or not VERDICTS[row.verdict] then
