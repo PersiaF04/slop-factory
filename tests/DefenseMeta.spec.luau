@@ -64,4 +64,55 @@ return function(t)
 				and data.currencies.Gems == 1000
 		)
 	end)
+
+	t.test("levels cost Coins, grow damage and stop at the max", function()
+		local economy = Economy.new(Config.currencies)
+		local data = Meta.defaults(Config)
+		t.expect(Meta.levelCost(Config, 1) == 100 and Meta.levelCost(Config, 3) == 225)
+		t.expect(not Meta.levelUp(Config, economy, "p", data, "pebble_flinger"), "no Coins")
+		t.expect(not Meta.levelUp(Config, economy, "p", data, "spark_totem"), "not owned")
+		data.currencies.Coins = 250
+		t.expect(
+			Meta.levelUp(Config, economy, "p", data, "pebble_flinger")
+				and data.currencies.Coins == 150
+		)
+		t.expect(math.abs(Meta.damageBonus(Config, data, "pebble_flinger") - 0.1) < 1e-9)
+		data.units.pebble_flinger = 10
+		t.expect(
+			not Meta.levelUp(Config, economy, "p", data, "pebble_flinger")
+				and data.currencies.Coins == 150
+		)
+	end)
+
+	t.test("loadouts hold different owned units, with an extra slot from the pass", function()
+		local data = Meta.defaults(Config)
+		data.units.frost_fern, data.units.spark_totem = 1, 1
+		local slots = Meta.loadoutSlots(Config, function()
+			return false
+		end)
+		t.expect(slots == 3 and Meta.loadoutSlots(Config, function(id)
+			return id == 2
+		end) == 4)
+		t.expect(
+			Meta.setLoadout(data, { "frost_fern", "spark_totem" }, slots)
+				and data.loadout[2] == "spark_totem"
+		)
+		t.expect(
+			not Meta.setLoadout(data, {}, slots)
+				and not Meta.setLoadout(data, { "frost_fern", "frost_fern" }, slots)
+		)
+		t.expect(not Meta.setLoadout(data, { "ghost" }, slots), "not owned")
+		t.expect(
+			not Meta.setLoadout(data, { "pebble_flinger", "frost_fern", "spark_totem", "x" }, slots)
+		)
+		t.expect(Meta.matchSpeed(Config, function(id)
+			return id == 3
+		end) == 2)
+	end)
+
+	t.test("matches reward Coins per cleared wave and for winning", function()
+		t.expect(Meta.reward(Config, { wave = 4, result = "lost" }) == 30)
+		t.expect(Meta.reward(Config, { wave = 10, result = "won" }) == 200)
+		t.expect(Meta.reward(Config, { wave = 0, result = "lost" }) == 0)
+	end)
 end

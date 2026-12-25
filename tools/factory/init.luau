@@ -1,5 +1,7 @@
 local fs = require("@lune/fs")
+local net = require("@lune/net")
 local process = require("@lune/process")
+local Assets = require("./assets")
 local Cli = require("./cli")
 local Generate = require("./generate")
 local Spec = require("./spec")
@@ -16,7 +18,11 @@ if not spec then
 	print(`{command.spec} is invalid:\n  {table.concat(errors, "\n  ")}`)
 	process.exit(1)
 end
-if command.name == "new" then
+if command.name == "assets" then
+	local ids = Assets.make(spec, process.env, net.request)
+	fs.writeFile(command.spec, Assets.writeBack(fs.readFile(command.spec), ids))
+	print(`wrote asset ids to {command.spec}; run 'new' to regenerate the game`)
+elseif command.name == "new" then
 	local folder = string.match(command.spec, "^(.*)/[^/]+$") or "."
 	for name, content in Generate.files(command.template, spec, command.spec) do
 		fs.writeFile(`{folder}/{name}`, content)

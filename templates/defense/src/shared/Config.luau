@@ -74,6 +74,7 @@ return {
 	summon = { currency = "Gems", cost = 50 },
 	levels = { currency = "Coins", cost = 100, growth = 1.5, bonus = 0.1, max = 10 },
 	loadout = { slots = 3, starter = "pebble_flinger" },
+	rewards = { currency = "Coins", perWave = 10, win = 100 },
 	monetization = {
 		products = { { id = 1, name = "Summon Pack", grant = { currency = "Gems", amount = 500 } } },
 		passes = {

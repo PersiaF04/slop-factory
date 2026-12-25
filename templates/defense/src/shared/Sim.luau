@@ -34,7 +34,12 @@ function Sim.startWave(config: any, match: any): boolean
 	return true
 end
 
-local function tick(config: any, match: any, dt: number, damageBonus: (owner: any) -> number)
+local function tick(
+	config: any,
+	match: any,
+	dt: number,
+	damageBonus: (owner: any, unit: string) -> number
+)
 	match.time += dt
 	while match.queue[1] and match.queue[1].at <= match.time do
 		local spawn = table.remove(match.queue, 1) :: any
@@ -55,7 +60,7 @@ local function tick(config: any, match: any, dt: number, damageBonus: (owner: an
 		end
 	end
 	for _, tower in match.towers do
-		local stats = Rules.stats(config, tower, damageBonus(tower.owner))
+		local stats = Rules.stats(config, tower, damageBonus(tower.owner, tower.unit))
 		local spot = config.map.spots[tower.spot]
 		tower.cooldown = math.max((tower.cooldown or 0) - dt, 0)
 		local target = Rules.target(inRange, spot[1], spot[2], stats.range, tower.mode)
@@ -82,14 +87,52 @@ local function tick(config: any, match: any, dt: number, damageBonus: (owner: an
 	end
 end
 
--- Advances the match by `dt` seconds. `damageBonus(owner)` is the unit-level bonus.
-function Sim.step(config: any, match: any, dt: number, damageBonus: (owner: any) -> number)
+-- Advances the match by `dt` seconds. `damageBonus(owner, unit)` is the unit-level bonus.
+function Sim.step(
+	config: any,
+	match: any,
+	dt: number,
+	damageBonus: (owner: any, unit: string) -> number
+)
 	local left = math.clamp(dt, 0, 5)
 	while left > 0 and not match.result do
 		local step = math.min(left, Sim.TICK)
 		tick(config, match, step, damageBonus)
 		left -= step
 	end
+end
+
+-- What clients see of a match, with players keyed by `idOf(player)` (their UserId in game).
+function Sim.snapshot(match: any, idOf: (player: any) -> string): any
+	local cash, towers, enemies = {}, {}, {}
+	for player, amount in match.cash do
+		cash[idOf(player)] = amount
+	end
+	for uid, tower in match.towers do
+		towers[uid] = {
+			owner = idOf(tower.owner),
+			unit = tower.unit,
+			spot = tower.spot,
+			level = tower.level,
+			mode = tower.mode,
+		}
+	end
+	for uid, enemy in match.enemies do
+		enemies[uid] = {
+			id = enemy.id,
+			progress = enemy.progress,
+			health = enemy.health,
+			maxHealth = enemy.maxHealth,
+		}
+	end
+	return {
+		wave = match.wave,
+		lives = match.lives,
+		cash = cash,
+		towers = towers,
+		enemies = enemies,
+		result = match.result,
+	}
 end
 
 return Sim

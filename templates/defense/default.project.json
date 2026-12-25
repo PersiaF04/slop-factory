@@ -9,6 +9,19 @@
       "Defense": {
         "$path": "src/shared"
       }
+    },
+    "ServerScriptService": {
+      "DefenseServer": {
+        "$path": "src/server"
+      }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": {
+          "$path": "../../vendor/ProfileStore.luau"
+        }
+      }
     }
   }
 }
