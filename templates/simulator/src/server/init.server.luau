@@ -413,10 +413,11 @@ remote("Equip", { "string(0,16)", "boolean" }, function(player, data, uid, equip
 	inventorySync:FireClient(player, data.inventory)
 end)
 
--- The world from the spec (#723): spawn plaza, then one area per zone climbing upward.
+-- The world from the spec (#723): spawn plaza, one gated area per zone climbing upward, sky.
 local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
 local pads = World.build(Config, MapKit, rbx, workspace).pads
+World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 local zoneIds = {}
 for _, zone in Config.zones do
 	table.insert(zoneIds, zone.id)
