@@ -123,6 +123,16 @@ function Rules.indexProgress(config: any, data: any): (number, number)
 	return found, total
 end
 
+-- A 1%-or-rarer mutation is announced to the whole server (show-off, social proof).
+function Rules.announces(config: any, mutation: string?): boolean
+	for _, entry in config.mutations do
+		if entry.id == mutation then
+			return entry.chance <= 0.01
+		end
+	end
+	return false
+end
+
 -- A crop's sell price, with the set bonus once `data` completed its seed's set; one whose
 -- seed left the spec is worth nothing.
 function Rules.value(config: any, crop: any, data: any?): number
