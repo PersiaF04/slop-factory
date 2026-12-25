@@ -48,4 +48,15 @@ return function(t)
 		t.expect(Rules.bondRate(Config, { blessings = 1 }) > Rules.bondRate(Config, data))
 		t.expect(Rules.migrations[2]({}).blessings == 0)
 	end)
+
+	t.test("releasing never locks a zone the player had opened", function()
+		local data = Rules.defaults()
+		data.roster = { c1 = { id = "frost_owl", bond = MAX_BOND } }
+		t.expect(Rules.canEnter(Config, data, "ridge"))
+		t.expect(Rules.release(Config, data, "c1") and next(data.roster) == nil)
+		t.expect(Rules.canEnter(Config, data, "ridge"), "ridge still open after the release")
+		t.expect(Rules.zoneBond(Config, data.roster, data.blessings) == MAX_BOND)
+		t.expect(Goals.long(Config, {}, 1) == "Tame every creature: 0/5", "the HUD agrees")
+		t.expect(Goals.long(Config, {}) == "Bond 0/100 to open Ember Ridge")
+	end)
 end
