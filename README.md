@@ -46,7 +46,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
 | `tame` | tame wild creatures with a meter, build a roster and bond (trade creatures with both players confirming), always a next and a longer goal on the HUD, daily lure streak, an hourly rare-spawn Surge and overnight follower bond |
 | `rng` | roll for rarities with published odds, luck and pity; 1%-or-rarer rolls are announced server-wide |
-| `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection) with a pity meter, a daily login streak, always a next and a longer goal on the HUD |
+| `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection) with a pity meter, a daily login streak and a weekend Coins event, always a next and a longer goal on the HUD |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons; HUD always shows a next and a longer goal |
 | `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses, buy dojo gear with raid coins, come back for streak and offline coins; the HUD always shows the next and the longer goal |
 
@@ -68,7 +68,7 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 - `rng`: `roll`, `luck`, `pity`, `collection`
 - `fighter`: `currencies`, `coins`, `stats`, `train`, `ranks`, `techniques`, `transformation` (one form, or a `charge` and 3+ avatar `tiers`, each with a `palette` (aura, hair and eye colours the player's own avatar takes on), an `aura` shape (`ember`, `storm` or `halo`) and an `unlock` by total, boss losses or a rank or raid milestone), `gear`, `attack`, `raids`, `returns` (`daily` streak coins, `offline` coins per hour away up to `maxHours`)
 - `rpg`: `xp`, `statPointsPerLevel`, `rested` (offline XP bonus), `classes`, `scaling`, `abilities`, `enemyReach`, `enemies`, `zones`, `gear`, `board`, `pickups`, `npcs`, `quests`, `party`, `dungeons`
-- `defense`: `currencies`, `map`, `enemies`, `waves`, `levels`, `difficulties`, `loadout`, `summon` (`pity`: rarity guaranteed after N dry summons), `collection`, `match`, `rewards` (`summonWin`: summon currency for a win), `returns` (`daily` streak Coins; default `Meta.DAILY`)
+- `defense`: `currencies`, `map`, `enemies`, `waves`, `levels`, `difficulties`, `loadout`, `summon` (`pity`: rarity guaranteed after N dry summons), `collection`, `match`, `rewards` (`summonWin`: summon currency for a win), `returns` (`daily` streak Coins, default `Meta.DAILY`; `weekend` match Coins boost)
 
 ## Develop
 

@@ -207,6 +207,16 @@ function Meta.daily(config: any): any
 	return { currency = config.rewards.currency, rewards = returns and returns.daily or Meta.DAILY }
 end
 
+-- The weekend event's match Coins boost at `now` (0 on weekdays or without `returns.weekend`),
+-- from framework LiveEvents' weekend preset (passed in: Meta stays free of framework paths).
+function Meta.eventBoost(config: any, liveEvents: any, now: number): number
+	local boost = config.returns and config.returns.weekend or 0
+	if boost <= 0 then
+		return 0
+	end
+	return #liveEvents.active(liveEvents.weekends(now - 2 * 86400, 1, boost), now) * boost
+end
+
 -- Remote check for SetLoadout: a list of at most `max` id strings.
 function Meta.idList(max: number): (value: any) -> boolean
 	return function(value)
