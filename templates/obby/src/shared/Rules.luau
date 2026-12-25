@@ -9,6 +9,9 @@ export type Part = { size: { number }, offset: { number }, kill: boolean?, spin:
 
 local Rules = {}
 
+-- Player-facing labels the client shows (HardcodedUi rule).
+Rules.TEXT = { sprint = "Sprint" }
+
 function Rules.defaults(): { [string]: any }
 	return {
 		stage = 1,
