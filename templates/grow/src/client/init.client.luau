@@ -14,6 +14,8 @@ local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Panels = require(ReplicatedStorage.Framework.Panels)
+local Theme = require(ReplicatedStorage.Framework.Theme)
+local Ui = require(ReplicatedStorage.Framework.Ui)
 local Rules = require(ReplicatedStorage.Grow.Rules)
 local Slots = require(ReplicatedStorage.Grow.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -24,6 +26,21 @@ local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "GrowUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+-- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+local env = {
+	rbx = {
+		Instance = Instance,
+		UDim2 = UDim2,
+		UDim = UDim,
+		Color3 = Color3,
+		Enum = Enum,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	},
+	theme = Theme.fromSpec(Config.theme, style),
+	tweens = game:GetService("TweenService"),
+}
 
 -- One panel at a time (#731): `Panels.exclusive` below closes the rest when one opens.
 local roots: { [string]: any } = {}
@@ -55,7 +72,7 @@ end)
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function label(props: { [string]: any }, slot: Fit.Slot?, i: number?): any
 	local l = Instance.new(props.ClassName or "TextLabel")
-	l.TextScaled, l.Font = true, (Enum.Font :: any)[style.font]
+	l.TextScaled = true
 	for key, value in props do
 		if key ~= "ClassName" then
 			(l :: any)[key] = value
@@ -65,24 +82,32 @@ local function label(props: { [string]: any }, slot: Fit.Slot?, i: number?): any
 		Fit.apply(l, slot, i)
 	end
 	l.Parent = props.Parent or gui
-	Instance.new("UICorner").Parent = l
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
-		style.outline, Enum.ApplyStrokeMode.Border, l
+	if l:IsA("TextLabel") or l:IsA("TextButton") then
+		Ui.ink(env, l, "body")
+	end
 	return l
 end
 
 local function button(props: { [string]: any }, slot: Fit.Slot?, i: number?, onTap: () -> ()): any
-	props.ClassName = "TextButton"
-	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromHex(Config.theme.accent)
-	local b = label(props, slot, i)
+	local wrap, b = Ui.button(env, { text = props.Text or "", icon = props.icon, onTap = onTap })
+	for key, value in props do
+		if key ~= "Text" and key ~= "icon" and key ~= "Parent" then
+			(b :: any)[key] = value
+		end
+	end
+	b.TextScaled = true
 	local size = Instance.new("UISizeConstraint")
 	size.MinSize, size.Parent = Vector2.new(56, 44), b -- touch target
-	b.Activated:Connect(onTap)
+	if slot then
+		Fit.apply(wrap, slot, i)
+	end
+	wrap.Parent = props.Parent or gui
 	return b
 end
 
-local coins = label({}, Slots.coins)
+local coins, setCoins = Ui.pill(env, {})
+coins.Parent = gui
+Fit.apply(coins, Slots.coins)
 local status = label({}, Slots.status)
 -- Next goal (under 2 minutes) and the longer goal, from the synced garden view.
 local goals = label({}, Slots.goals)
@@ -224,7 +249,7 @@ end
 local function render()
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.coins)
-	coins.Text = `{Config.coins}: {balance and balance.Value or 0}`
+	setCoins(balance and balance.Value or 0)
 	if not view then
 		return
 	end
