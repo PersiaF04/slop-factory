@@ -127,10 +127,30 @@ return function(t)
 		t.expect(Rules.scale(Config, { growth = 1000, evolution = "storm_puff" }) == 2.5)
 	end)
 	t.test("the HUD growth line counts to the next stage, then says fully grown", function()
-		local view = Rules.view(Config, { stats = {}, growth = 150.7, cared = {} })
+		local view = Rules.view(Config, { stats = {}, growth = 150.7, cared = {}, sanctuary = {} })
 		t.expect(Rules.growthLabel(view) == "Growth 150 / 400" and view.formName == "Teen")
-		view =
-			Rules.view(Config, { stats = {}, growth = 1000, cared = {}, evolution = "jolly_puff" })
+		view = Rules.view(
+			Config,
+			{ stats = {}, growth = 1000, cared = {}, sanctuary = {}, evolution = "jolly_puff" }
+		)
 		t.expect(Rules.growthLabel(view) == "Fully grown")
+	end)
+
+	t.test("releasing an evolved creature hatches a baby with a lasting bonus", function()
+		local data = Rules.defaults(Config)
+		local ok, reason = Rules.release(Config, data)
+		t.expect(not ok and reason == "not evolved yet" and #data.sanctuary == 0)
+		data.growth, data.evolution, data.cared = 1200, "storm_puff", { energy = 4 }
+		data.stats.mood, data.currencies.Coins = 10, 300
+		t.expect(Rules.view(Config, data).canRelease and Rules.legacy(Config, data) == 1)
+		t.expect(Rules.release(Config, data) and data.sanctuary[1] == "storm_puff")
+		t.expect(data.growth == 0 and data.evolution == nil and next(data.cared) == nil)
+		t.expect(data.stats.mood == 100 and data.currencies.Coins == 300, "coins are kept")
+		local view = Rules.view(Config, data)
+		t.expect(view.form == "baby" and view.lineage == 1 and view.bonus == 1.25)
+		t.expect(not view.canRelease and not Rules.release(Config, data), "only once per evolution")
+		data.updatedAt = 1000
+		t.expect(Rules.tick(Config, data, 1120, false, 0, 1) == 5, "baby: 2 coins a minute x1.25")
+		t.expect(data.growth == 12.5, "growth x1.25 too")
 	end)
 end
