@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Tycoon.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
@@ -107,6 +108,21 @@ local function refresh()
 	social.Text = player:GetAttribute("Social") or ""
 	social.Visible = social.Text ~= ""
 end
+
+-- Game feel (#295): the server confirms each action; a jam is the comedy block's funny fail.
+task.spawn(function()
+	ReplicatedStorage:WaitForChild("Feel").OnClientEvent:Connect(function(action: string, n: number)
+		if action == "Buy" then
+			Feedback.play(gui, "Buy", "reward", { amount = n, target = cash })
+		elseif action == "Collect" then
+			Feedback.play(gui, "Collect", "reward", { amount = n, target = cash })
+		elseif action == "Rebirth" then
+			Feedback.play(gui, "Rebirth", "wow", { target = rebirth })
+		elseif action == "Jam" then
+			Feedback.play(gui, "Jam", "fail", { target = goal })
+		end
+	end)
+end)
 
 -- Price tag over every build pad the server shows (its "Label" attribute).
 local function tag(part: Instance)
