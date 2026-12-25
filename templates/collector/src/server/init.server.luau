@@ -1,0 +1,128 @@
+-- Collector server: wires the framework, the belt and the bases to this game's Config.
+-- Server authority lives here; clients only send intents through guarded remotes.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Framework = ReplicatedStorage.Framework
+local Config = require(ReplicatedStorage.Collector.Config)
+local Catalogue = require(Framework.Catalogue)
+local Collectibles = require(Framework.Collectibles)
+local Economy = require(Framework.Economy)
+local Heist = require(ReplicatedStorage.Collector.Heist)
+local Inventory = require(Framework.Inventory)
+local Monetization = require(Framework.Monetization)
+local RateLimit = require(Framework.RateLimit)
+local Remote = require(Framework.Remote)
+local Rules = require(ReplicatedStorage.Collector.Rules)
+local SaveSchema = require(Framework.SaveSchema)
+local Saves = require(Framework.Saves)
+local Validate = require(Framework.Validate)
+
+local saves = Saves.new({
+	profileStore = require(ServerStorage.Vendor.ProfileStore),
+	storeName = Config.name,
+	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) }),
+})
+local economy = Economy.new(Config.currencies, function(player, currency, balance)
+	local stats = player:FindFirstChild("leaderstats")
+	local value = stats and stats:FindFirstChild(currency)
+	if value then
+		value.Value = balance
+	end
+end)
+local passes = Monetization.start({
+	saves = saves,
+	economy = economy,
+	catalogue = Catalogue.new(Config.monetization, Config.currencies),
+})
+local collection = Collectibles.new(Config.collection)
+local heist = Heist.new()
+local belt = { offers = {}, next = 0 }
+local plotOf: { [Player]: number } = {}
+
+-- One Inventory per slot count: the Extra Slots pass raises a player's base slots.
+local inventories: { [number]: any } = {}
+local function inventoryFor(player: Player): any
+	local slots = Rules.slots(Config, function(passId)
+		return passes.owns(player, passId)
+	end)
+	inventories[slots] = inventories[slots]
+		or Inventory.new({ collection = collection, capacity = Config.base.storage, slots = slots })
+	return inventories[slots]
+end
+
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+remotes.Parent = ReplicatedStorage
+local function event(name: string): RemoteEvent
+	local remoteEvent = Instance.new("RemoteEvent")
+	remoteEvent.Name = name
+	remoteEvent.Parent = remotes
+	return remoteEvent
+end
+-- Server -> client: the player's own inventory (read-only on the client).
+local inventorySync = event("InventorySync")
+
+local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
+	event(name).OnServerEvent:Connect(Remote.guard({
+		checks = checks,
+		limiter = RateLimit.new(5, 4),
+		handler = function(player, ...)
+			local data = saves.get(player)
+			if data then
+				handler(player, data, ...)
+				inventorySync:FireClient(player, data.inventory)
+			end
+		end,
+	}))
+end
+
+-- Bases sit in a row; a player takes the lowest free plot while in this server.
+local function basePosition(plot: number): Vector3
+	return Vector3.new((plot - 1) * 70, 0, 60)
+end
+
+remote("Buy", { Validate.string(16) }, function(player, data, offerUid)
+	Rules.buy(Config, economy, inventoryFor(player), player, data, belt, offerUid, os.clock())
+end)
+
+remote("Place", { Validate.string(16), Validate.boolean() }, function(player, data, uid, placed)
+	if not Heist.carried(heist, player)[uid] then
+		inventoryFor(player):setEquipped(data, uid, placed)
+	end
+end)
+
+Players.PlayerAdded:Connect(function(player)
+	local data = saves.load(player)
+	if not data then
+		return
+	end
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local cash = Instance.new("IntValue")
+	cash.Name, cash.Value = Config.cash, economy:balance(data, Config.cash)
+	cash.Parent = stats
+	stats.Parent = player
+	local plot = Rules.freePlot(plotOf)
+	plotOf[player] = plot
+	local pad = Instance.new("Part")
+	pad.Name, pad.Anchored, pad.Size = `Base{plot}`, true, Vector3.new(60, 1, 40)
+	pad.Position = basePosition(plot)
+	pad.Parent = workspace
+	player.CharacterAdded:Connect(function(character)
+		character:PivotTo(CFrame.new(basePosition(plot) + Vector3.new(0, 4, 0)))
+	end)
+	player:LoadCharacter()
+	inventorySync:FireClient(player, data.inventory)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	Heist.forget(heist, player)
+	local pad = plotOf[player] and workspace:FindFirstChild(`Base{plotOf[player]}`)
+	if pad then
+		pad:Destroy()
+	end
+	plotOf[player] = nil
+	saves.release(player)
+end)
