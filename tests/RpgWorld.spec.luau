@@ -86,4 +86,27 @@ return function(t)
 			t.expect(parts > 0 and parts < 5000, `{parts} parts`)
 		end)
 	end
+
+	t.test("a light theme gets an afternoon, a dark one a dusk", function()
+		t.expect(World.preset({ primary = "#facc15" }) == "day")
+		t.expect(World.preset({ primary = "#0e7490" }) == "dusk")
+	end)
+
+	for _, entry in games do
+		t.test(`{entry.slug}: a themed sky, atmosphere and clouds, not the default`, function()
+			local game = roblox.Instance.new("DataModel")
+			local lighting = game:GetService("Lighting")
+			local terrain = roblox.Instance.new("Terrain")
+			World.sky(entry.config, MapKit, roblox, lighting, terrain)
+			local preset = World.SKY[World.preset(entry.config.theme)]
+			t.expect(math.abs(lighting.ClockTime - preset.clock) < 0.01, "the preset's time of day")
+			t.expect(lighting:FindFirstChildOfClass("Sky"), "a Sky")
+			local atmosphere = lighting:FindFirstChildOfClass("Atmosphere")
+			local density = atmosphere and math.abs(atmosphere.Density - preset.density) < 0.01
+			t.expect(density, "the preset's Atmosphere")
+			-- Decay, the accent tint, renders only with Haze and Glare above 0.
+			t.expect(atmosphere.Haze > 0 and atmosphere.Glare > 0, "the accent decay shows")
+			t.expect(terrain:FindFirstChildOfClass("Clouds"), "procedural clouds")
+		end)
+	end
 end

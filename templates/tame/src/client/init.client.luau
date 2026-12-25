@@ -44,6 +44,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
+local PANEL_Z = 2 -- an open panel draws over the banners and the onboarding hint
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function make(
 	class: string,
@@ -105,7 +106,7 @@ local startedAt = 0
 local stop = button(gui, Rules.TEXT.stop, function()
 	meter.Visible = false
 	remotes.StopTame:FireServer()
-end, Slots.stop)
+end, Slots.row, table.find(Rules.MENU, "stop"))
 stop.Visible = false
 meter:GetPropertyChangedSignal("Visible"):Connect(function()
 	stop.Visible = meter.Visible -- Stop shows only while the meter runs
@@ -142,10 +143,17 @@ remotes.TameResult.OnClientEvent:Connect(function(outcome: string, id: string)
 	end
 end)
 
--- Menu panels share the panel slot and start closed; the menu row opens one at a time.
+-- Menu panels share the panel slot and start closed; the bottom row opens one at a time.
 local panels: { [string]: any }, lists: { [string]: any } = {}, {}
 for index, id in Rules.MENU do
-	panels[id] = make("Frame", gui, { Visible = false, BackgroundTransparency = 1 }, Slots.panel)
+	if id == "stop" then
+		continue -- the Stop button above, shown while the meter runs
+	end
+	panels[id] = make("Frame", gui, {
+		Visible = false,
+		BackgroundTransparency = 1,
+		ZIndex = PANEL_Z,
+	}, Slots.panel)
 	make("UIListLayout", panels[id], { SortOrder = Enum.SortOrder.LayoutOrder })
 	lists[id] = make("ScrollingFrame", panels[id], {
 		LayoutOrder = 1,
@@ -155,7 +163,7 @@ for index, id in Rules.MENU do
 	make("UIListLayout", lists[id], {})
 	button(gui, Rules.TEXT[id], function()
 		Panels.toggle(panels, id)
-	end, Slots.menu, index)
+	end, Slots.row, index)
 end
 -- A full-width 44 pt row in a menu panel.
 local function row(parent: Instance, text: string, onTap: () -> ()): TextButton
@@ -248,7 +256,7 @@ end)
 -- Return hooks: the daily lure streak panel (StreakSync in, ClaimStreak out) and the
 -- hourly Glimmer Surge banner.
 remotes:WaitForChild("StreakSync")
-StreakPanel.mount(remotes, nil, { gui = gui })
+StreakPanel.mount(remotes, nil, { gui = gui }).root.ZIndex = PANEL_Z
 remotes.WelcomeBack.OnClientEvent:Connect(function(bond: number)
 	status.Text = string.format(Hooks.TEXT.welcome, math.floor(bond))
 end)
