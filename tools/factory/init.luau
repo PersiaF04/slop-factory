@@ -8,6 +8,7 @@ local Calendar = require("../trailer/calendar")
 local Manifest = require("./art/manifest")
 local Cli = require("./cli")
 local Generate = require("./generate")
+local Ideas = require("./ideas")
 local Spec = require("./spec")
 
 local command, err = Cli.parse(process.args)
@@ -16,6 +17,10 @@ if not command then
 	process.exit(2)
 end
 assert(command, err)
+if command.name == "ideas" then
+	print(table.concat(Ideas.main(command.spec, command.report, Ideas.FOLDER), "\n"))
+	process.exit(0)
+end
 
 if command.name == "promo" then
 	command.template = tostring(serde.decode("yaml", fs.readFile(command.spec)).template)

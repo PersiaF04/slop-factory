@@ -37,6 +37,7 @@ local SPECS = {
 	FactoryGolden = require("./FactoryGolden.spec"),
 	IdeasRank = require("./IdeasRank.spec"),
 	IdeasDraft = require("./IdeasDraft.spec"),
+	Ideas = require("./Ideas.spec"),
 	FactoryCommon = require("./FactoryCommon.spec"),
 	Obby = require("./Obby.spec"),
 	Collector = require("./Collector.spec"),
@@ -53,6 +54,7 @@ local SPECS = {
 	Audience = require("./Audience.spec"),
 	AnalyticsTiers = require("./AnalyticsTiers.spec"),
 	Maturity = require("./Maturity.spec"),
+	ContentLint = require("./ContentLint.spec"),
 	Text = require("./Text.spec"),
 	TextGate = require("./TextGate.spec"),
 	Rng = require("./Rng.spec"),
@@ -109,6 +111,7 @@ local SPECS = {
 	CollectorKit = require("./CollectorKit.spec"),
 	ObbyKit = require("./ObbyKit.spec"),
 	Leaderboards = require("./Leaderboards.spec"),
+	EngineShard = require("./EngineShard.spec"),
 }
 
 local passed, failed = 0, 0

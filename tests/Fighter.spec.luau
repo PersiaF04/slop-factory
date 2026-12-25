@@ -47,4 +47,14 @@ return function(t)
 		t.expect(table.concat(ids, ",") == "crash_spoon,lantern_heart", table.concat(ids, ","))
 		t.expect(#Rules.techniques(Config, {}) == 0)
 	end)
+
+	t.test("a fresh save trains from zero and the view shows rank and techniques", function()
+		local data = Rules.defaults(Config)
+		t.expect(data.currencies.Coins == 0 and data.stats.power == 0)
+		t.expect(Rules.train(Config, data, "power", 1766619000, 1), "a zero timer never blocks")
+		data.stats.power, data.stats.spirit = 30, 70
+		local view = Rules.view(Config, data)
+		t.expect(view.total == 100 and view.rank == "D" and view.rankName == "Puddle")
+		t.expect(table.concat(view.techniques, ",") == "crash_spoon,lantern_heart")
+	end)
 end

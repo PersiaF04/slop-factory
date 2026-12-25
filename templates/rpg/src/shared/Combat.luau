@@ -42,7 +42,13 @@ end
 function Combat.spawn(config: any, id: string): any
 	local enemy = find(config.enemies, id)
 	assert(enemy, `unknown enemy {id}`)
-	return { id = id, health = enemy.health, xp = enemy.xp }
+	return {
+		id = id,
+		health = enemy.health,
+		xp = enemy.xp,
+		damage = enemy.damage,
+		drop = enemy.drop,
+	}
 end
 
 function Combat.hit(enemy: any, amount: number): boolean
