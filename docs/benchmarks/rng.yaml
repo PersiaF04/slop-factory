@@ -9,4 +9,4 @@ mechanics:
   - { id: auto-roll, uses: [Rules.autoRolls] }
   - { id: equip-aura, uses: [Rules.equip, Rules.glow] }
   - { id: collection-index, uses: [data.index] }
-  - { id: server-rare-announce, gap: 13 }
+  - { id: server-rare-announce, uses: [Rules.announces] }
