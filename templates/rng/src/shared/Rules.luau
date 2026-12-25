@@ -226,10 +226,16 @@ Rules.GOALS = {
 	index = "Index %d/%d: find them all",
 	lap = "Roll every wisp x%d: %d/%d",
 }
-function Rules.goals(config: any, index: { [string]: number }, dry: number): (string, string)
+-- The third value is the seconds to the short goal at one roll per roll.seconds (expected rolls
+-- for a find, the pity countdown otherwise), which the playtest bot holds to the bar.
+function Rules.goals(
+	config: any,
+	index: { [string]: number },
+	dry: number
+): (string, string, number)
 	local items = config.collection.collectibles
 	if next(index) == nil then
-		return Rules.GOALS.first, string.format(Rules.GOALS.index, 0, #items)
+		return Rules.GOALS.first, string.format(Rules.GOALS.index, 0, #items), config.roll.seconds
 	end
 	local rows = {}
 	for _, row in Rules.oneIn(config.collection.rarities) do
@@ -244,11 +250,13 @@ function Rules.goals(config: any, index: { [string]: number }, dry: number): (st
 		end
 	end
 	local short = string.format(Rules.GOALS.pity, config.pity.rarity, config.pity.after - dry)
+	local seconds = (config.pity.after - dry) * config.roll.seconds
 	if best and rows[best.rarity] * config.roll.seconds <= Rules.GOAL_SECONDS then
 		short = string.format(Rules.GOALS.find, best.name, rows[best.rarity])
+		seconds = rows[best.rarity] * config.roll.seconds
 	end
 	if found < #items then
-		return short, string.format(Rules.GOALS.index, found, #items)
+		return short, string.format(Rules.GOALS.index, found, #items), seconds
 	end
 	local lap = math.huge
 	for _, item in items do
@@ -261,7 +269,7 @@ function Rules.goals(config: any, index: { [string]: number }, dry: number): (st
 	for _, item in items do
 		done += if index[item.id] >= n then 1 else 0
 	end
-	return short, string.format(Rules.GOALS.lap, n, done, #items)
+	return short, string.format(Rules.GOALS.lap, n, done, #items), seconds
 end
 
 function Rules.goalLines(config: any, index: { [string]: number }, dry: number): string
@@ -337,6 +345,34 @@ function Rules.autoRolls(config: any, on: boolean, owns: (passId: number) -> boo
 		end
 	end
 	return false
+end
+
+-- Overnight wisps (#295 return hook): time away since data.seenAt earns OFFLINE.perHour free
+-- rolls an hour, capped at OFFLINE.maxHours, rolled through Rules.roll (so they fill the index
+-- and the pity meter like any roll). Moves data.seenAt to `now`; a first visit or a clock
+-- that went backwards earns none. Returns how many rolled and the rarest of them.
+Rules.OFFLINE = { perHour = 4, maxHours = 8 }
+function Rules.offline(
+	config: any,
+	pools: any,
+	data: any,
+	now: number,
+	draw: (any) -> any
+): (number, any?)
+	local away = if data.seenAt then math.max(0, now - data.seenAt) else 0
+	data.seenAt = now
+	local rolls = math.floor(math.min(away / 3600, Rules.OFFLINE.maxHours) * Rules.OFFLINE.perHour)
+	local best = nil
+	for _ = 1, rolls do
+		local item = Rules.roll(config, pools, data, draw)
+		if not best or Rules.rank(config, item.rarity) > Rules.rank(config, best.rarity) then
+			best = item
+		end
+	end
+	return rolls, best
+end
+function Rules.awayText(rolls: number, best: any): string
+	return `While you were away your wisps rolled {rolls} times. Best: {best.name} ({best.rarity})!`
 end
 
 -- Defaults for a new save.

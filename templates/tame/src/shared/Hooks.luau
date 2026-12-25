@@ -9,7 +9,6 @@ local Hooks = {}
 
 -- HUD strings (string table, never literals in the client).
 Hooks.TEXT = {
-	daily = "Daily lures",
 	claimed = "Day %d streak: +%d lures",
 	tomorrow = "Come back tomorrow for more lures",
 	surge = "Glimmer Surge! Rare creatures for %d:%02d",
@@ -22,6 +21,17 @@ Hooks.SURGE_SECONDS = 600
 Hooks.SURGE_RARE_BOOST = 3 -- weight multiplier for every rarity except the commonest
 Hooks.OFFLINE_RATE = 0.5
 Hooks.OFFLINE_CAP = 8 * 3600
+
+-- Framework LiveOps options (Config.liveops): the daily streak pays Hooks.DAILY's lures (a
+-- tame spec has no currencies, so the factory gives it no streak of its own), plus the
+-- spec's live events.
+function Hooks.liveops(liveops: any?): any
+	local events = if liveops then liveops.events else nil
+	return {
+		streak = { currency = "lures", rewards = Hooks.DAILY.rewards, resetHour = 0 },
+		events = events or {},
+	}
+end
 
 -- Lures live in data.lures, not an Economy balance: this stands in for one in
 -- DailyStreak.claim(Hooks.DAILY, Hooks.WALLET, player, data, now).
