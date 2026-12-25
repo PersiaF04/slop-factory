@@ -40,6 +40,10 @@ collection:
     - { id: thunder_ray, name: Thunder Ray, rarity: Legendary, value: 100, bonus: 2 }
 egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
 inventory: { capacity: 50, slots: 3 }
+# Friends in the server boost training 10% each (up to 3); an invite pays both players Gems once.
+social:
+  friendBonus: { perFriend: 0.1, maxFriends: 3 }
+  invites: { currency: Gems, inviteeReward: 25, inviterReward: 25, maxInviterRewards: 20 }
 monetization:
   # Placeholder ids until the products exist on Roblox.
   products:
