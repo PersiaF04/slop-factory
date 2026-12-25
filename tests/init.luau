@@ -85,6 +85,7 @@ local SPECS = {
 	Rng = require("./Rng.spec"),
 	RngFeel = require("./RngFeel.spec"),
 	RngOffline = require("./RngOffline.spec"),
+	RngSets = require("./RngSets.spec"),
 	Rpg = require("./Rpg.spec"),
 	RpgCombat = require("./RpgCombat.spec"),
 	RpgGear = require("./RpgGear.spec"),

@@ -60,7 +60,8 @@ function Rules.oneIn(weights: { any }): { { name: string, n: number, text: strin
 	return rows
 end
 
--- Current luck: 1 plus every unexpired potion's bonus, times owned luck passes, capped.
+-- Current luck: 1 plus every unexpired potion's bonus and the set bonuses, times owned luck
+-- passes, capped.
 -- Expired potions are dropped from data.potions.
 function Rules.luck(config: any, data: any, now: number, owns: (passId: number) -> boolean): number
 	local active = {}
@@ -70,13 +71,58 @@ function Rules.luck(config: any, data: any, now: number, owns: (passId: number) 
 		end
 	end
 	data.potions = active
-	local luck = 1 + #active * config.luck.potion.bonus
+	local luck = 1 + #active * config.luck.potion.bonus + Rules.setLuck(config, data.index)
 	for _, pass in config.monetization.passes do
 		if owns(pass.id) and pass.perk.luck then
 			luck *= pass.perk.luck
 		end
 	end
 	return math.min(config.luck.max, luck)
+end
+
+-- Collection sets (#295 collection pull): every wisp of one rarity found completes that set
+-- for a permanent SET_LUCK luck, earned only by rolling. Sets in rarity order, with progress.
+Rules.SET_LUCK = 0.1
+function Rules.sets(config: any, index: { [string]: number }): { any }
+	local sets = {}
+	for _, rarity in config.collection.rarities do
+		local set = { rarity = rarity.name, found = 0, total = 0 }
+		for _, item in config.collection.collectibles do
+			if item.rarity == rarity.name then
+				set.total += 1
+				set.found += if index[item.id] then 1 else 0
+			end
+		end
+		if set.total > 0 then
+			table.insert(sets, set)
+		end
+	end
+	return sets
+end
+function Rules.setLuck(config: any, index: { [string]: number }): number
+	local luck = 0
+	for _, set in Rules.sets(config, index) do
+		luck += if set.found == set.total then Rules.SET_LUCK else 0
+	end
+	return luck
+end
+-- The HUD's set line: the unfinished set expected soonest (missing wisps over the rarity's
+-- chance) and what it pays, or all sets done.
+function Rules.setLine(config: any, index: { [string]: number }): string
+	local done, best, soonest = 0, nil, math.huge
+	for _, set in Rules.sets(config, index) do
+		local rolls = (set.total - set.found) / Rules.chance(config.collection.rarities, set.rarity)
+		if set.found == set.total then
+			done += 1
+		elseif rolls < soonest then
+			best, soonest = set, rolls
+		end
+	end
+	local bonus = `+{math.floor(done * Rules.SET_LUCK * 100 + 0.5)}% luck`
+	if not best then
+		return `All sets done: {bonus}`
+	end
+	return `Set {best.rarity} {best.found}/{best.total}: +{math.floor(Rules.SET_LUCK * 100 + 0.5)}% luck (now {bonus})`
 end
 
 -- The Luck Potion product's action: one more potion, running from `now`.
@@ -274,7 +320,7 @@ end
 
 function Rules.goalLines(config: any, index: { [string]: number }, dry: number): string
 	local short, long = Rules.goals(config, index, dry)
-	return `{short}\n{long}`
+	return `{short}\n{long}\n{Rules.setLine(config, index)}`
 end
 
 -- Framework LiveOps options (Config.liveops, Config.returns): the daily streak pays
