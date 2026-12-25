@@ -202,10 +202,10 @@ remote("Equip", { Validate.string(16) }, function(player, data, uid)
 end)
 
 remote("Invite", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
-	local target = Players:GetPlayerByUserId(userId)
-	if target and target ~= player then
+	local invitee = Players:GetPlayerByUserId(userId)
+	if invitee and invitee ~= player then
 		Party.invite(parties, player.UserId, userId)
-		invited:FireClient(target, player.DisplayName)
+		invited:FireClient(invitee, player.DisplayName)
 	end
 end)
 remote("AcceptInvite", {}, function(player)
