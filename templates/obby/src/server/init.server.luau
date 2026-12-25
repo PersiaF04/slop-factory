@@ -165,7 +165,7 @@ local function onCheckpoint(player: Player, checkpoint: number)
 			point(Rules.origin(from)),
 			point(Rules.origin(checkpoint)),
 			seconds,
-			60,
+			Movement.MAX_SPEED,
 			10
 		)
 	then
