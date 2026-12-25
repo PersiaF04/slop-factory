@@ -32,4 +32,15 @@ return function(t)
 		t.expect(Hud.quest(cull, quests, 1) == "Ash Cull: done")
 		t.expect(Hud.gear(Config.gear.collectibles[1], true) == "* Ash Blade (Common, weapon)")
 	end)
+
+	t.test("game feel: XP gains across level-ups and drops by rarity", function()
+		t.expect(Hud.xpGain(Config, 1, 10, 1, 22) == 12)
+		t.expect(Hud.xpGain(Config, 1, 40, 2, 5) == 15, "10 to finish level 1, then 5")
+		t.expect(Hud.xpGain(Config, 2, 5, 2, 5) == 0)
+		local bag = { i1 = { id = "ash_blade" } }
+		t.expect(Hud.drop(Config, bag, bag) == nil, "no new item")
+		local gear, kind = Hud.drop(Config, bag, { i1 = bag.i1, i2 = { id = "bark_mail" } })
+		t.expect(gear.id == "bark_mail" and kind == "reward")
+		t.expect(select(2, Hud.drop(Config, {}, { i3 = { id = "sunforged_plate" } })) == "wow")
+	end)
 end

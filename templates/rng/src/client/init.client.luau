@@ -229,6 +229,15 @@ remotes:WaitForChild("RareRoll").OnClientEvent:Connect(function(who, id)
 		end
 	end
 end)
+-- Today's streak gift, once per join (the server granted it before the client loaded).
+local function gift()
+	local potions = player:GetAttribute("StreakGift") or 0
+	if potions > 0 then
+		banner.Text = Rules.streak(player:GetAttribute("Streak") or 1, potions)
+	end
+end
+player:GetAttributeChangedSignal("StreakGift"):Connect(gift)
+gift()
 for _, attribute in { "Luck", "Dry", "Equipped" } do
 	player:GetAttributeChangedSignal(attribute):Connect(render)
 end
