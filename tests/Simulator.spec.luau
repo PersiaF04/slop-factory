@@ -303,7 +303,7 @@ return function(t)
 		t.expect(queue[1].text == "Buy Bigger Kite Lv 1", queue[1].text)
 		t.expect(queue[2].id == "egg:0" and queue[2].progress == 0.5, queue[2].id)
 		t.expect(queue[3].text == "Unlock Windy Cliffs" and queue[3].progress == 250 / 5000)
-		t.expect(queue[4].text == "Rebirth at 100.0K Breeze: x1.5 for good", queue[4].text)
+		t.expect(queue[4].text == "Rebirth at 100.0K Breeze: x1.5", queue[4].text)
 		t.expect(queue[5].text == "Find every pet: 0/4" and #queue == 5)
 		seen.unlocked = { cliffs = true }
 		seen.pets, seen.hatched, seen.rebirths, seen.balance = { puff_sprite = true }, 1, 2, 0
@@ -420,20 +420,29 @@ return function(t)
 		t.expect(#Rules.eventBonuses(LiveEvents, saturday - 600) == 2, "both at once on a weekend")
 	end)
 
-	t.test("HUD slots fit phone, tablet and console, the rail one per GoalRail slot", function()
+	t.test("HUD slots fit every screen with no overlap or clipped text (#722)", function()
 		local Fit = require("../packages/framework/src/device/Fit")
+		local GoalRail = require("../packages/framework/src/GoalRail")
 		local Slots = require("../templates/simulator/src/shared/Slots")
 		local findings = Fit.audit(Slots)
 		t.expect(#findings == 0, table.concat(findings, "; "))
-		local GoalRail = require("../packages/framework/src/GoalRail")
-		t.expect(Slots.goals.count == GoalRail.MAX_SLOTS, "goal rail slots")
 		for name, slot in Slots do
-			local small = slot.size[2] < Slots.train.size[2]
-			t.expect(
-				not slot.tap or name == "train" or small,
-				`Train is the big button, not {name}`
-			)
+			t.expect(slot.text ~= nil, `{name} is measured, so Fit sees overlap and clipping`)
 		end
+		t.expect(Slots.goals.count == GoalRail.MAX_SLOTS, "goal rail slots")
+		t.expect(Slots.train.tap and Slots.train.size[2] >= 0.14, "Train is the big button")
+		-- The rail's longest line in the sample game fits what the slot declares.
+		local longest = 0
+		for _, balance in { 0, 999, 1e6, 1e9 } do
+			for rebirths = 0, 3 do
+				local seen = { balance = balance, rebirths = rebirths, unlocked = {}, pets = {} }
+				seen.hatched, seen.upgrade = 0, rebirths * 10
+				for _, goal in Rules.goals(Config, seen) do
+					longest = math.max(longest, #`{GoalRail.TEXT.horizons[3]}: {goal.text}`)
+				end
+			end
+		end
+		t.expect(longest > 0 and longest <= Slots.goals.text[1], `goal line of {longest}`)
 	end)
 
 	t.test("Shop and Index menus open their panels one at a time (#722)", function()
@@ -463,5 +472,29 @@ return function(t)
 		)
 		local _, notes = string.gsub(client, 'note%(%s*"%a+",', "")
 		t.expect(notes >= 6, `every notice goes through note(), got {notes}`)
+	end)
+
+	t.test("on join only the core loop shows; menus open one panel at a time (#722)", function()
+		local fs = require("@lune/fs")
+		local Slots = require("../templates/simulator/src/shared/Slots")
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local taps = {}
+		for name, slot in Slots do
+			if slot.tap then
+				table.insert(taps, name)
+			end
+		end
+		t.expect(table.concat(taps, ",") == "train", "Train is the only HUD button")
+		local _, menus = string.gsub(client, 'id = "menu:%a+"', "")
+		t.expect(menus == 4, `at most 4 menu buttons, got {menus}`)
+		for _, mount in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do
+			local call = string.match(client, `{mount}%.mount%(([^\n]+)`) or ""
+			local host = string.match(client, "local host = ([^\n]+)") or ""
+			t.expect(
+				string.find(call .. host, "menu = true", 1, true),
+				`{mount} opens from the menu, not its own button`
+			)
+		end
+		t.expect(string.find(client, "Panels.exclusive(roots,", 1, true), "one panel at a time")
 	end)
 end

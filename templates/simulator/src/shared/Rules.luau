@@ -391,7 +391,7 @@ Rules.GOAL_TEXT = {
 	upgrade = "Buy %s Lv %d",
 	egg = "Hatch a %s",
 	zone = "Unlock %s",
-	rebirth = "Rebirth at %s %s: x%s for good",
+	rebirth = "Rebirth at %s %s: x%s", -- short enough for one line on a phone (#722)
 	index = "Find every pet: %d/%d",
 }
 
@@ -455,7 +455,7 @@ end
 -- second at the player's best zone and multiplier, for at most 8 hours away.
 Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
 -- Top-bar menu labels (#585).
-Rules.MENU_TEXT = { shop = "Shop", index = "Index", daily = "Daily" }
+Rules.MENU_TEXT = { shop = "Shop", index = "Index", daily = "Daily", settings = "Settings" }
 Rules.HOOK_TEXT = { away = "While you were away: +%s %s" }
 
 -- The highest-bonus zone the player owns (where offline training happens).
