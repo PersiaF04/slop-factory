@@ -41,6 +41,14 @@ techniques:
   - { id: steam_burst, name: Steam Burst, stat: focus, requires: 80, damage: 25 }
   - { id: boiling_point, name: Boiling Point, stat: power, requires: 500, damage: 90 }
 transformation: { name: Full Boil, total: 2500, multiplier: 2.5, seconds: 25, cooldown: 150 }
+# Academy gear, bought in order with raid coins; each adds `gain` to the training multiplier.
+gear:
+  - { id: copper_ladle, name: Copper Ladle, cost: 60, gain: 0.5 }
+  - { id: steam_goggles, name: Steam Goggles, cost: 180, gain: 0.5 }
+  - { id: whistle_charm, name: Whistle Charm, cost: 450, gain: 1 }
+  - { id: cast_iron_lid, name: Cast-Iron Lid, cost: 1100, gain: 1 }
+  - { id: boiler_gauntlets, name: Boiler Gauntlets, cost: 2800, gain: 2 }
+  - { id: zenith_kettle, name: Zenith Kettle, cost: 7000, gain: 3 }
 attack: { cooldown: 0.5 }
 # Shared raid bosses; everyone who hit one is paid once when it falls.
 raids:

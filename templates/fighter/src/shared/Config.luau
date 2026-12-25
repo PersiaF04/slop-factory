@@ -47,6 +47,16 @@ return {
 		seconds = 30,
 		cooldown = 120,
 	},
+	-- Dojo gear, bought in order with raid coins: each piece adds `gain` to the training
+	-- multiplier, so coins always have a next thing to buy.
+	gear = {
+		{ id = "wooden_spatula", name = "Wooden Spatula", cost = 50, gain = 0.5 },
+		{ id = "oven_mitts", name = "Oven Mitts", cost = 150, gain = 0.5 },
+		{ id = "iron_skillet", name = "Iron Skillet", cost = 400, gain = 1 },
+		{ id = "golden_whisk", name = "Golden Whisk", cost = 1000, gain = 1 },
+		{ id = "thunder_toaster", name = "Thunder Toaster", cost = 2500, gain = 2 },
+		{ id = "sunrise_griddle", name = "Sunrise Griddle", cost = 6000, gain = 3 },
+	},
 	-- PvE raid bosses: every fighter who dealt damage gets `reward` coins once when it falls.
 	-- Hits are server-paced by `attack.cooldown`; damage is the technique's times the multiplier.
 	attack = { cooldown = 0.5 },

@@ -2,7 +2,7 @@
   "$comment": "Spec for templates/fighter. Validated by tools/factory/schema.luau (JSON Schema subset).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["template", "name", "slug", "theme", "currencies", "coins", "stats", "train", "ranks", "techniques", "transformation", "attack", "raids", "monetization"],
+  "required": ["template", "name", "slug", "theme", "currencies", "coins", "stats", "train", "ranks", "techniques", "transformation", "gear", "attack", "raids", "monetization"],
   "properties": {
     "template": { "enum": ["fighter"] },
     "name": { "type": "string", "minLength": 1 },
@@ -58,6 +58,19 @@
         "multiplier": { "type": "number", "minimum": 1 },
         "seconds": { "type": "number", "exclusiveMinimum": 0 },
         "cooldown": { "type": "number", "minimum": 0 }
+      }
+    },
+    "gear": {
+      "type": "array", "minItems": 1, "maxItems": 12,
+      "$comment": "Coin sink: bought in order; each adds `gain` to the training multiplier",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name", "cost", "gain"],
+        "properties": {
+          "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+          "name": { "type": "string", "minLength": 1 },
+          "cost": { "type": "integer", "minimum": 1 },
+          "gain": { "type": "number", "exclusiveMinimum": 0 }
+        }
       }
     },
     "attack": {

@@ -62,7 +62,7 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 - `raise`: `currencies`, `coins`, `creature`, `care`, `growth`, `stages`, `evolutions`, `items`
 - `tame`: `zones`, `roster`, `taming`, `bond`, `collection`
 - `rng`: `roll`, `luck`, `pity`, `collection`
-- `fighter`: `currencies`, `coins`, `stats`, `train`, `ranks`, `techniques`, `transformation`, `attack`, `raids`
+- `fighter`: `currencies`, `coins`, `stats`, `train`, `ranks`, `techniques`, `transformation`, `gear`, `attack`, `raids`
 - `rpg`: `xp`, `statPointsPerLevel`, `classes`, `scaling`, `abilities`, `enemyReach`, `enemies`, `zones`, `gear`, `board`, `pickups`, `npcs`, `quests`, `party`, `dungeons`
 - `defense`: `currencies`, `map`, `enemies`, `waves`, `levels`, `difficulties`, `loadout`, `summon`, `collection`, `match`, `rewards`
 

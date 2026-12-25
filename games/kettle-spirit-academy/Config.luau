@@ -4,6 +4,14 @@ return {
 	attack = { cooldown = 0.5 },
 	coins = "Coins",
 	currencies = { "Coins" },
+	gear = {
+		{ cost = 60, gain = 0.5, id = "copper_ladle", name = "Copper Ladle" },
+		{ cost = 180, gain = 0.5, id = "steam_goggles", name = "Steam Goggles" },
+		{ cost = 450, gain = 1, id = "whistle_charm", name = "Whistle Charm" },
+		{ cost = 1100, gain = 1, id = "cast_iron_lid", name = "Cast-Iron Lid" },
+		{ cost = 2800, gain = 2, id = "boiler_gauntlets", name = "Boiler Gauntlets" },
+		{ cost = 7000, gain = 3, id = "zenith_kettle", name = "Zenith Kettle" },
+	},
 	monetization = {
 		passes = {
 			{
