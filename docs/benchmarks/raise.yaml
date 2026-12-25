@@ -12,5 +12,5 @@ mechanics:
   - { id: offline-earnings, uses: [config.returns.overnight] }
   - { id: weekend-event, uses: [Rules.event] }
   - { id: co-play-bonus, uses: [FriendBonus] }
-  - { id: dress-up-accessories, gap: 11 }
-  - { id: show-off-to-friends, gap: 11 }
+  - { id: dress-up-accessories, uses: [Rules.dress] }
+  - { id: show-off-to-friends, uses: [Rules.worn] }
