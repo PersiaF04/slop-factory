@@ -7,6 +7,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Collector.Config)
+local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Economy = require(Framework.Economy)
@@ -15,6 +16,7 @@ local Kit = require(ReplicatedStorage.Collector.Kit)
 local MapKit = require(Framework.MapKit)
 local Inventory = require(Framework.Inventory)
 local Monetization = require(Framework.Monetization)
+local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Collector.Rules)
@@ -45,6 +47,33 @@ local heist = Heist.new()
 local belt = { offers = {}, next = 0 }
 local plotOf: { [Player]: number } = {}
 local rng = Random.new()
+local analytics = Analytics.new()
+-- First minute: buy off the belt, place it, then hunt a rarer one. The guarantee pays for
+-- the cheapest priced character.
+local cheapest = math.huge
+for _, item in Config.collection.collectibles do
+	cheapest = if item.value > 0 then math.min(cheapest, item.value) else cheapest
+end
+local onboarding = Onboarding.new({
+	steps = {
+		{ id = "Buy", hint = "Buy a character off the belt" },
+		{ id = "Place", hint = `Place it in your base to earn {Config.cash}` },
+	},
+	nextGoal = "Collect a Rare from the belt",
+}, {
+	analytics = analytics,
+	grant = function(player)
+		local data = saves.get(player)
+		local amount = if cheapest < math.huge then cheapest else 100
+		if data then
+			economy:apply(
+				player,
+				data,
+				{ currency = Config.cash, amount = amount, reason = "Gameplay" }
+			)
+		end
+	end,
+})
 
 -- One Inventory per slot count: the Extra Slots pass raises a player's base slots.
 local inventories: { [number]: any } = {}
@@ -90,12 +119,18 @@ local function basePosition(plot: number): Vector3
 end
 
 remote("Buy", { Validate.string(16) }, function(player, data, offerUid)
-	Rules.buy(Config, economy, inventoryFor(player), player, data, belt, offerUid, os.clock())
+	if
+		Rules.buy(Config, economy, inventoryFor(player), player, data, belt, offerUid, os.clock())
+	then
+		onboarding.did(player, "Buy")
+	end
 end)
 
 remote("Place", { Validate.string(16), Validate.boolean() }, function(player, data, uid, placed)
 	if not Heist.carried(heist, player)[uid] then
-		inventoryFor(player):setEquipped(data, uid, placed)
+		if inventoryFor(player):setEquipped(data, uid, placed) and placed then
+			onboarding.did(player, "Place")
+		end
 	end
 end)
 
@@ -249,6 +284,12 @@ task.spawn(function()
 				end)
 				local carried = Heist.carried(heist, player)
 				local amount = Rules.income(collection, data, carried, bonus)
+				if amount > 0 then
+					analytics.onboarding(player, "FirstCollect")
+					onboarding.rewarded(player)
+				end
+				onboarding.tick(player)
+				onboarding.publish(player)
 				economy:apply(
 					player,
 					data,
@@ -295,6 +336,8 @@ Players.PlayerAdded:Connect(function(player)
 	cash.Name, cash.Value = Config.cash, economy:balance(data, Config.cash)
 	cash.Parent = stats
 	stats.Parent = player
+	analytics.joined(player)
+	onboarding.start(player, next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0)
 	local plot = Rules.freePlot(plotOf)
 	plotOf[player] = plot
 	local pad = Instance.new("Part")
@@ -313,6 +356,8 @@ Players.PlayerAdded:Connect(function(player)
 end)
 
 Players.PlayerRemoving:Connect(function(player)
+	analytics.left(player)
+	onboarding.left(player)
 	Heist.forget(heist, player)
 	asked[player] = nil
 	if tradeOf[player] then

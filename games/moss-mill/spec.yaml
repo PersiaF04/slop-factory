@@ -5,6 +5,13 @@ name: Moss Mill
 slug: moss-mill
 uniqueMechanic: Build a moss mill one press at a time, each button unlocking the next machine
 # Short-form clip brief (#205); not shipped in the game.
+comedy:
+  premise: "A mill run by moss that is extremely serious about money and extremely bad at math."
+  cast:
+    - { who: "Spore Dropper", flaw: "drops one spore and takes a long break" }
+    - { who: "Lichen Kiln", flaw: "overheats from excitement at every upgrade" }
+  gags: ["the Root Belt sometimes goes backwards out of spite", "Bark Walls clap when built", "the cash counter hiccups on big numbers", "idle earnings arrive with a sleepy yawn", "rebirth resets the moss's memory, it is shocked every time"]
+  fails: ["the press jams and showers you in moss", "rebirth confetti lands entirely on your face"]
 promo:
   tone: hype
   hooks:

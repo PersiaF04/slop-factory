@@ -104,4 +104,32 @@ return function(t)
 			)
 		end
 	)
+
+	t.test(
+		"comic timing: payoffs punch, reveals pause first, cuts scratch, showcases freeze",
+		function()
+			local spec = {
+				slug = "k",
+				name = "K",
+				promo = {
+					hooks = { "Hook one", "Hook two", "Hook three" },
+					moments = {
+						{ kind = "hatch", text = "a hatch" },
+						{ kind = "milestone", text = "a milestone" },
+					},
+				},
+			}
+			local beats = {}
+			for _, clip in Clips.build(spec) do
+				local shots = clip.plan.shots
+				beats[clip.format] = `{shots[1].beat or "-"}/{shots[2].beat or "-"}`
+			end
+			t.expect(beats["hook-payoff"] == "-/zoom-punch", beats["hook-payoff"])
+			t.expect(beats.reveal == "silence/zoom-punch" and beats["before-after"] == "-/scratch")
+			t.expect(
+				beats["rate-my"] == "freeze/-" and beats.challenge == "silence/freeze",
+				beats.challenge
+			)
+		end
+	)
 end
