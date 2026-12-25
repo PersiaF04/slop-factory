@@ -2,6 +2,7 @@
 -- Turns a game spec into a vertical (9:16) trailer plan for the Remotion composition: timed
 -- shots at 30 fps, 15-30 s long. All text comes from the game's own spec or generic genre
 -- lines; it never names another game.
+local Contrast = require("../../packages/framework/src/Contrast")
 
 export type Shot = {
 	kind: string,
@@ -21,6 +22,9 @@ export type Trailer = {
 	title: string,
 	colors: { primary: string, accent: string },
 	search: string,
+	-- Captions burned under every shot (the voice-over line, for viewers on mute): solid
+	-- background, text colour picked by Contrast.textOn so it clears WCAG 4.5:1.
+	captions: { color: string, background: string },
 	shots: { Shot },
 }
 
@@ -36,6 +40,7 @@ local HOOKS: { [string]: { string } } = {
 	tame = { "Find wild creatures", "Tame them", "Bond and explore" },
 	defense = { "Place your units", "Hold every wave", "Upgrade and summon" },
 }
+local CAPTION_BACKGROUND = "#101418"
 local FALLBACK = { "Play with friends", "Unlock everything", "Become the best" }
 
 local Plan = {}
@@ -82,6 +87,7 @@ function Plan.build(spec: any): Trailer
 		durationInFrames = #shots * SHOT,
 		title = spec.name,
 		search = Plan.search(spec.name),
+		captions = { color = Contrast.textOn(CAPTION_BACKGROUND), background = CAPTION_BACKGROUND },
 		colors = { primary = theme.primary or "#4dabf7", accent = theme.accent or "#ffd43b" },
 		shots = shots,
 	}

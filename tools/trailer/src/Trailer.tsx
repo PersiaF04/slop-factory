@@ -20,6 +20,8 @@ export type Plan = {
   colors: { primary: string; accent: string };
   // The exact-title search line burned over every shot (e.g. 'Search "Kite Rush" on Roblox').
   search: string;
+  // Caption colours from plan.luau (contrast-checked against each other).
+  captions?: { color: string; background: string };
   shots: Shot[];
   // Captured gameplay per clip slot, as files under public/ (e.g. { "hook-1": "hook-1.mp4" }).
   clips?: Record<string, string>;
@@ -73,8 +75,9 @@ const Card = ({ shot, plan }: { shot: Shot; plan: Plan }) => {
             transform: `scale(${pop}) rotate(${(1 - pop) * -8}deg)`,
             padding: "24px 48px",
             borderRadius: 48,
-            background: big ? "transparent" : "rgba(0,0,0,0.55)",
-            color: "white",
+            // Every shot's text is a caption on a solid, contrast-checked plate, even over footage.
+            background: plan.captions?.background ?? "rgba(0,0,0,0.75)",
+            color: plan.captions?.color ?? "white",
             fontFamily: "sans-serif",
             fontWeight: 900,
             fontSize: big ? 140 : 96,
