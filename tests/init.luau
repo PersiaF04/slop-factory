@@ -42,6 +42,7 @@ local SPECS = {
 	Tame = require("./Tame.spec"),
 	Raise = require("./Raise.spec"),
 	Audience = require("./Audience.spec"),
+	AnalyticsTiers = require("./AnalyticsTiers.spec"),
 	Text = require("./Text.spec"),
 	TextGate = require("./TextGate.spec"),
 	Rng = require("./Rng.spec"),
