@@ -45,14 +45,14 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `grow` | plant seeds in plots, weather mutations, restocks, always a next and a longer goal on the HUD |
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
 | `tame` | tame wild creatures with a meter, build a roster and bond, always a next and a longer goal on the HUD, daily lure streak, an hourly rare-spawn Surge and overnight follower bond |
-| `rng` | roll for rarities with published odds, luck and pity |
+| `rng` | roll for rarities with published odds, luck and pity; 1%-or-rarer rolls are announced server-wide |
 | `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection), a daily login streak, always a next and a longer goal on the HUD |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons; HUD always shows a next and a longer goal |
 | `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses |
 
 Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today (every template has one, and a `uniqueMechanic` of its own); `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template.
 
-The compulsion UI kit starts with `GoalRail` (`packages/framework/src/GoalRail.luau`): the always-visible stack of the next, soon and session goals, whose bars ease toward live progress, pulse near completion and celebrate it before the next goal slides in — the rail is never empty.
+The compulsion UI kit starts with `GoalRail` (`packages/framework/src/GoalRail.luau`): the always-visible stack of the next, soon and session goals, whose bars ease toward live progress, pulse near completion and celebrate it before the next goal slides in — the rail is never empty. `StatusScreens` (`packages/framework/src/StatusScreens.luau`) draws the collection index (silhouettes, per-set completion and bonus previews), the in-world profile card, and leaderboard panels that always pin your own row with the gap to the next rank.
 
 ## Spec fields
 
