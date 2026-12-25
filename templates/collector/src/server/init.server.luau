@@ -18,6 +18,7 @@ local Inventory = require(Framework.Inventory)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
+local Rebirth = require(Framework.Rebirth)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Collector.Rules)
 local SaveSchema = require(Framework.SaveSchema)
@@ -250,6 +251,21 @@ remote("TradeConfirm", {}, function(player)
 	end
 end)
 
+-- Rebirth (#295): pays the cost and gives up every character for a lasting Cash bonus.
+remote("Rebirth", {}, function(player, data)
+	local busy = tradeOf[player] ~= nil
+		or heist.steals[player] ~= nil
+		or next(Heist.carried(heist, player)) ~= nil
+	if
+		Rules.rebirth(data, busy, function()
+			return Rebirth.perform(Config.rebirth, economy, player, data)
+		end)
+	then
+		player:SetAttribute("Rebirths", data.rebirths)
+		analytics.custom(player, "Rebirth", data.rebirths)
+	end
+end)
+
 remote("TradeCancel", {}, function(player)
 	local trade = tradeOf[player]
 	if trade then
@@ -279,7 +295,7 @@ task.spawn(function()
 		for player, plot in plotOf do
 			local data = saves.get(player)
 			if data then
-				local bonus = Rules.passBonus(Config, function(passId)
+				local bonus = Rules.bonus(Config, data, function(passId)
 					return passes.owns(player, passId)
 				end)
 				local carried = Heist.carried(heist, player)
@@ -336,6 +352,7 @@ Players.PlayerAdded:Connect(function(player)
 	cash.Name, cash.Value = Config.cash, economy:balance(data, Config.cash)
 	cash.Parent = stats
 	stats.Parent = player
+	player:SetAttribute("Rebirths", data.rebirths or 0)
 	analytics.joined(player)
 	onboarding.start(player, next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0)
 	local plot = Rules.freePlot(plotOf)

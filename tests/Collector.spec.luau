@@ -3,6 +3,7 @@ local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/collector/src/shared/Config")
 local Economy = require("../packages/framework/src/Economy")
 local Inventory = require("../packages/framework/src/Inventory")
+local Rebirth = require("../packages/framework/src/Rebirth")
 local Rules = require("../templates/collector/src/shared/Rules")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 
@@ -109,5 +110,74 @@ return function(t)
 		local mixed: { [any]: string } = { "i1" }
 		mixed.x = "i2"
 		t.expect(not check(mixed) and not check({ string.rep("i", 17) }))
+	end)
+	t.test("rebirth pays, gives up every character and adds +50% Cash for good", function()
+		local economy = Economy.new(Config.currencies)
+		local data = Rules.defaults(Config)
+		data.inventory, data.currencies.Cash =
+			{ i1 = { id = "bagelphant", equipped = true } }, 30000
+		local function perform()
+			return (Rebirth.perform(Config.rebirth, economy, "p", data))
+		end
+		t.expect(not Rules.rebirth(data, true, perform) and data.inventory.i1, "busy: refused")
+		t.expect(Rules.rebirth(data, false, perform) and next(data.inventory) == nil)
+		t.expect(data.rebirths == 1 and data.currencies.Cash == 0)
+		t.expect(Rules.bonus(Config, data, owns({ 3 })) == 1.5, "rebirth adds to Double Cash")
+		t.expect(not Rules.rebirth(data, false, perform), "the next one costs 45000")
+	end)
+
+	-- A greedy player on a seeded belt buys any offer that beats their weakest placed
+	-- character and rebirths once they can. The #295 bar: a Rare inside 3 minutes, never a
+	-- wait over 5 minutes for the next buy or rebirth, the first rebirth within a session.
+	t.test("greedy play never stalls and rebirths within a session", function()
+		for seed = 1, 20 do
+			local state = seed * 7919
+			local function random(): number
+				state = (state * 1103515245 + 12345) % 2147483648
+				return state / 2147483648
+			end
+			local economy, data = Economy.new(Config.currencies), Rules.defaults(Config)
+			local placed, second, last, rare, first = {}, 0, 0, math.huge, math.huge
+			data.currencies.Cash = 50 -- the onboarding grant
+			local function progressed()
+				t.expect(second - last <= 300, `seed {seed}: waited {second - last}s at {second}`)
+				last = second
+			end
+			while (data.rebirths or 0) < 3 do
+				second += 1
+				t.expect(second < 3600, `seed {seed}: stuck`)
+				local income = 0
+				for _, character in placed do
+					income += character.income
+				end
+				local bonus = Rules.bonus(Config, data, owns({}))
+				data.currencies.Cash += math.floor(income * (1 + bonus))
+				if
+					Rules.rebirth(data, false, function()
+						return (Rebirth.perform(Config.rebirth, economy, "p", data))
+					end)
+				then
+					placed, first = {}, math.min(first, second)
+					progressed()
+				elseif second % Config.belt.every == 0 then
+					local offer = Collectibles.roll(collection, random)
+					local slot = if #placed < Config.base.slots then #placed + 1 else 1
+					for index, character in if placed[slot] then placed else {} do
+						slot = if character.income < placed[slot].income then index else slot
+					end
+					local beats = not placed[slot] or offer.income > placed[slot].income
+					if beats and data.currencies.Cash >= offer.value then
+						data.currencies.Cash -= offer.value
+						placed[slot] = offer
+						rare = if offer.rarity == "Common" then rare else math.min(rare, second)
+						progressed()
+					end
+				end
+			end
+			t.expect(
+				rare <= 180 and first <= 15 * 60,
+				`seed {seed}: rare {rare}s, rebirth {first}s`
+			)
+		end
 	end)
 end
