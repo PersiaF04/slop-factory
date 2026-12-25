@@ -141,6 +141,7 @@ end
 for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
 	event(name)
 end
+local whiff, lastWhiff: { [Player]: number } = event("Whiff"), {}
 Leaderboards.serve(remotes, {})
 -- Badges award on marked moments; boards serve on request through guarded remotes (#327).
 local badgeIds: { [string]: number } = {}
@@ -319,8 +320,13 @@ local function useAbility(player: Player, data: any, id: string)
 	if not combat[player] or not humanoid or humanoid.Health <= 0 or not root then
 		return
 	end
-	local ability = Combat.use(Config, data, combat[player], id, os.clock())
+	local now = os.clock()
+	local ability = Combat.use(Config, data, combat[player], id, now)
 	local body = ability and target(data, root :: BasePart, ability.range)
+	if ability and not body and Rules.whiffs(lastWhiff[player], now) then
+		lastWhiff[player] = now
+		whiff:FireClient(player) -- funny fail: a swing at thin air, nothing else is lost
+	end
 	if not body then
 		return
 	end
@@ -549,7 +555,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
-	combat[player], picked[player] = nil, nil
+	combat[player], picked[player], lastWhiff[player] = nil, nil, nil
 	Party.leave(parties, player.UserId)
 	parties.invites[player.UserId] = nil
 	milestones.forget(player)
