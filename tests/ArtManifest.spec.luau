@@ -1,4 +1,7 @@
+local fs = require("@lune/fs")
+local Cli = require("../tools/factory/cli")
 local Manifest = require("../tools/factory/art/manifest")
+local Spec = require("../tools/factory/spec")
 
 local SPEC = {
 	collection = { collectibles = { { id = "pebble_flinger" }, { id = "frost_fern" } } },
@@ -39,4 +42,42 @@ return function(t)
 			select(2, Manifest.parse("models: [", SPEC))[1] == "(root): expected a models list"
 		)
 	end)
+
+	t.test("art --init parses; other extra arguments are refused", function()
+		local cmd = Cli.parse({ "art", "grow", "games/moss/spec.yaml", "--init" })
+		t.expect(cmd and cmd.init and cmd.template == "grow")
+		t.expect(not (Cli.parse({ "art", "grow", "games/moss/spec.yaml" }) :: any).init)
+		t.expect(Cli.parse({ "new", "grow", "games/moss/spec.yaml", "--init" }) == nil)
+		t.expect(Cli.parse({ "art", "grow", "games/moss/spec.yaml", "--force" }) == nil)
+	end)
+
+	t.test("the starter manifest lists every model slot and validates", function()
+		local text = Manifest.starter({
+			name = "Demo",
+			collection = SPEC.collection,
+			enemies = SPEC.enemies,
+		})
+		local models, errors = Manifest.parse(text, SPEC)
+		t.expect(models and #models == 3, table.concat(errors, "\n"))
+		t.expect(models[1].id == "frost_fern" and models[1].file == "frost_fern.fbx", "sorted ids")
+		local none = Manifest.starter({ name = "Climb" })
+		t.expect(string.find(none, "placeholder blocks", 1, true) and Manifest.parse(none, {}))
+	end)
+
+	-- Every sample game gets a starter that lists exactly its template's slots.
+	for _, slug in fs.readDir("games") do
+		local path = `games/{slug}/spec.yaml`
+		if fs.isFile(path) then
+			t.test(`{slug}: the starter art.yaml covers every model slot`, function()
+				local text = fs.readFile(path)
+				local spec = Spec.parse(text, string.match(text, "\ntemplate:%s*([%w_]+)"))
+				local models = Manifest.parse(Manifest.starter(spec), spec)
+				local slots = 0
+				for _ in Manifest.modelIds(spec) do
+					slots += 1
+				end
+				t.expect(models and #models == slots, `{slug}: {slots} slots`)
+			end)
+		end
+	end
 end
