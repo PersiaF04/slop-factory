@@ -42,6 +42,9 @@ function Bot.new(config: any, deps: any)
 		if fresh then
 			table.insert(events, "reward")
 		end
+		if Rules.better(config, deps.pools.all, data, item) and Rules.equip(data, item.id) then
+			table.insert(events, "purchase") -- wearing a better wisp: the rng's upgrade
+		end
 		local feel = Rules.rollFeel(config, item.rarity, fresh, dry)
 		if feel == "wow" then
 			table.insert(events, "wow")

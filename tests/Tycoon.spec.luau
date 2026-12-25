@@ -34,10 +34,10 @@ return function(t)
 		data.currencies.Cash = 300
 		t.expect(not Rules.buy(Config, economy, "p", data, "conveyor"), "needs dropper1 first")
 		t.expect(Rules.buy(Config, economy, "p", data, "dropper1") and data.currencies.Cash == 300)
-		t.expect(Rules.buy(Config, economy, "p", data, "conveyor") and data.currencies.Cash == 260)
+		t.expect(Rules.buy(Config, economy, "p", data, "conveyor") and data.currencies.Cash == 285)
 		t.expect(not Rules.buy(Config, economy, "p", data, "conveyor"), "already built")
 		t.expect(not Rules.buy(Config, economy, "p", data, "walls"), "needs dropper2")
-		t.expect(Rules.buy(Config, economy, "p", data, "dropper2") and data.currencies.Cash == 160)
+		t.expect(Rules.buy(Config, economy, "p", data, "dropper2") and data.currencies.Cash == 185)
 		data.built.dropper2 = nil
 		data.currencies.Cash = 10
 		t.expect(not Rules.buy(Config, economy, "p", data, "dropper2"), "can't afford")

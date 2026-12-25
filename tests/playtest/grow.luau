@@ -57,6 +57,7 @@ function Bot.new(config: any, deps: any)
 			table.insert(events, "reward")
 		end
 		if Rules.expand(config, economy, "bot", data) then
+			table.insert(events, "purchase")
 			table.insert(events, "wow")
 		end
 		Rules.addCompost(config, economy, "bot", data)
@@ -69,6 +70,7 @@ function Bot.new(config: any, deps: any)
 						and Rules.buySeed(config, economy, "bot", data, seed.id, now)
 					then
 						Rules.plant(config, data, bed, seed.id, now)
+						table.insert(events, "purchase")
 						break
 					end
 				end

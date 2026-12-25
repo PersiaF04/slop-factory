@@ -66,7 +66,7 @@ return function(t)
 	end)
 	t.test("the HUD's next goal is the nearest milestone and the long goal is further", function()
 		local fresh = Rules.goals(Config, Rules.defaults(Config))
-		t.expect(fresh.next.name == "Crash Spoon" and fresh.next.need == 25, fresh.next.name)
+		t.expect(fresh.next.name == "Toast Tongs" and fresh.next.need == 20, fresh.next.name)
 		t.expect(fresh.long.name == "Toast Glow" and fresh.long.need == 2000, fresh.long.name)
 		local glowing =
 			{ stats = { power = 2000 }, transform = { unlocked = { toast_glow = true } } }
@@ -76,7 +76,7 @@ return function(t)
 			mid.next.name == "Lantern Heart" and mid.next.have == 50 and mid.next.stat == "spirit"
 		)
 		local late =
-			{ gear = 6, ascensions = 1, stats = { power = 2500, speed = 150, spirit = 220 } }
+			{ gear = 7, ascensions = 1, stats = { power = 2500, speed = 150, spirit = 220 } }
 		local goals = Rules.goals(Config, late)
 		t.expect(goals.next.name == "Comet" and goals.next.need == 8000)
 		t.expect(goals.long.name == "Fresh Batch" and goals.long.need == 3200, goals.long.name)
@@ -107,17 +107,23 @@ return function(t)
 		local economy = Economy.new(Config.currencies)
 		local data = Rules.defaults(Config)
 		t.expect(Rules.gearMultiplier(Config, data) == 1)
-		local ok, reason = Rules.buyGear(Config, economy, nil, data, "wooden_spatula")
+		local ok, reason = Rules.buyGear(Config, economy, nil, data, "toast_tongs")
 		t.expect(not ok and reason == "not enough Coins" and not data.gear, reason)
 		data.currencies.Coins = 120
-		t.expect(Rules.goals(Config, data).next.name == "Wooden Spatula")
-		t.expect(not Rules.buyGear(Config, economy, nil, data, "oven_mitts"), "skips the ladder")
+		t.expect(Rules.goals(Config, data).next.name == "Toast Tongs")
+		t.expect(
+			not Rules.buyGear(Config, economy, nil, data, "wooden_spatula"),
+			"skips the ladder"
+		)
+		t.expect(Rules.buyGear(Config, economy, nil, data, "toast_tongs"))
+		t.expect(not Rules.buyGear(Config, economy, nil, data, "toast_tongs"), "only once")
+		t.expect(data.gear == 1 and data.currencies.Coins == 100)
+		t.expect(math.abs(Rules.gearMultiplier(Config, data) - 1.1) < 1e-9)
 		t.expect(Rules.buyGear(Config, economy, nil, data, "wooden_spatula"))
-		t.expect(not Rules.buyGear(Config, economy, nil, data, "wooden_spatula"), "only once")
-		t.expect(data.gear == 1 and data.currencies.Coins == 70)
-		t.expect(Rules.gearMultiplier(Config, data) == 1.5 and Rules.view(Config, data).gear == 1)
+		t.expect(math.abs(Rules.gearMultiplier(Config, data) - 1.6) < 1e-9)
+		t.expect(Rules.view(Config, data).gear == 2 and data.currencies.Coins == 50)
 		data.gear = 99 -- a save from a spec with more gear never over-counts
-		t.expect(Rules.gearMultiplier(Config, data) == 9)
+		t.expect(math.abs(Rules.gearMultiplier(Config, data) - 9.1) < 1e-9)
 		t.expect(not Rules.buyGear(Config, economy, nil, data, "sunrise_griddle"))
 	end)
 

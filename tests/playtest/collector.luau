@@ -112,7 +112,7 @@ function Bot.new(config: any, deps: any)
 		end
 		inventory:setEquipped(data, bought, true)
 		Rules.discover(data)
-		return { if collection.byId[id].rarity == "Common" then "reward" else "wow" }
+		return { if collection.byId[id].rarity == "Common" then "reward" else "wow", "purchase" }
 	end
 
 	function self.goals(_): { next: number?, long: string? }

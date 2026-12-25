@@ -106,6 +106,7 @@ function Bot.new(config: any, deps: any)
 		end
 		if data.level > level then
 			Rules.spend(data, if class.style == "magic" then "mana" else "strength", data.points)
+			table.insert(events, "purchase") -- stat points spent: the rpg's upgrade
 			table.insert(events, "wow")
 		end
 		return events

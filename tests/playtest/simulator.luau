@@ -28,12 +28,13 @@ function Bot.new(config: any, deps: any)
 			{ currency = config.train.currency, amount = gain, reason = "Gameplay" }
 		)
 		table.insert(events, "reward")
-		if Rules.buyUpgrade(config, economy, "bot", data) and Rules.isMilestone(data.upgrade) then
+		local bought = Rules.buyUpgrade(config, economy, "bot", data)
+		if bought and Rules.isMilestone(data.upgrade) then
 			table.insert(events, "wow")
 		end
 		local nextZone = config.zones[zone + 1]
 		if nextZone and Rules.unlockZone(config, economy, "bot", data, nextZone.id) then
-			zone += 1
+			zone, bought = zone + 1, true
 			table.insert(events, "wow")
 		end
 		local pet
@@ -46,9 +47,13 @@ function Bot.new(config: any, deps: any)
 			table.insert(events, "funny")
 		elseif uid then
 			inventory:setEquipped(data, uid, true)
+			bought = true
 			if pet.rarity ~= config.collection.rarities[1].name then
 				table.insert(events, "wow")
 			end
+		end
+		if bought then
+			table.insert(events, "purchase") -- an upgrade, a zone or an egg
 		end
 		return events
 	end

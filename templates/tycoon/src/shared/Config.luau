@@ -28,7 +28,7 @@ return {
 		{
 			id = "conveyor",
 			name = "Root Belt",
-			cost = 40,
+			cost = 15, -- the first paid build within 30 s at the starter's pace (#686)
 			kind = "conveyor",
 			requires = "dropper1",
 		},
