@@ -151,6 +151,18 @@ function Rules.level(config: any, bond: number): number
 	return math.min(config.bond.maxLevel, 1 + math.floor(bond / config.bond.perLevel))
 end
 
+-- Roster panel line, e.g. "Ember Fox Lv 2 (following)".
+function Rules.rosterLabel(config: any, creature: any): string
+	local name = creature.id
+	for _, known in config.collection.collectibles do
+		if known.id == creature.id then
+			name = known.name
+		end
+	end
+	local level = Rules.level(config, creature.bond)
+	return `{name} Lv {level}{if creature.following then " (following)" else ""}`
+end
+
 -- Zones open once the roster's total bond reaches the zone's `bond`.
 function Rules.canEnter(config: any, data: any, zoneId: string): boolean
 	local total = 0
