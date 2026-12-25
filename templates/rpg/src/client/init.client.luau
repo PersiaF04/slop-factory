@@ -21,6 +21,7 @@ local GoalRail = require(Framework.GoalRail)
 local Hooks = require(ReplicatedStorage.Rpg.Hooks)
 local Combat = require(ReplicatedStorage.Rpg.Combat)
 local Hud = require(ReplicatedStorage.Rpg.Hud)
+local Fit = require(Framework.device.Fit)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
 local Odds = require(Framework.Odds)
@@ -29,6 +30,7 @@ local RewardFx = require(Framework.RewardFx)
 local SessionHooks = require(Framework.SessionHooks)
 local StatusScreens = require(Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
+local Slots = require(ReplicatedStorage.Rpg.Slots)
 local Style = require(Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
@@ -65,11 +67,15 @@ if #boardDefs > 0 then
 	ranksPanel = LeaderboardPanel.mount(remotes, { boards = boards }, host)
 end
 
+-- Every HUD element sits at a Slots.luau slot (device/Fit): `slot` and its stack index `i`.
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
 	l.TextScaled, l.Font = true, (Enum.Font :: any)[style.font]
+	if props.slot then
+		Fit.apply(l, props.slot, props.i)
+	end
 	for key, value in props do
-		if key ~= "ClassName" then
+		if key ~= "ClassName" and key ~= "slot" and key ~= "i" then
 			(l :: any)[key] = value
 		end
 	end
@@ -93,16 +99,14 @@ local function button(props: { [string]: any }, onTap: () -> ()): any
 	return b
 end
 
-local status = label({ Size = UDim2.fromScale(0.5, 0.06), Position = UDim2.fromScale(0.25, 0.02) })
+local status = label({ slot = Slots.status })
 -- Goal rail (#295 part 17) under the status line: the next goal, the longer one and the
 -- session goal (Hud.rail of the server's Rules.goals). Bars ease toward live progress,
 -- glow past 80% and flash on completion as the next goal slides in.
 local rail, slots, goals: any = GoalRail.new(), {}, {}
 local glow, flashUntil = Color3.fromHex(Config.theme.accent), {}
 for i = 1, GoalRail.MAX_SLOTS do
-	local frame = Instance.new("Frame")
-	frame.Size, frame.Position =
-		UDim2.fromScale(0.4, 0.04), UDim2.fromScale(0.3, 0.08 + (i - 1) * 0.045)
+	local frame = Fit.apply(Instance.new("Frame"), Slots.goals, i)
 	frame.BackgroundTransparency, frame.Parent = 0.5, gui
 	local fill = Instance.new("Frame")
 	fill.Size, fill.BorderSizePixel, fill.BackgroundTransparency = UDim2.fromScale(0, 1), 0, 0.4
@@ -140,15 +144,17 @@ task.spawn(function()
 end)
 
 -- Class picker: one big button per class until the server has a class saved.
-local picker = Instance.new("Frame")
-picker.Size, picker.Position = UDim2.fromScale(0.6, 0.5), UDim2.fromScale(0.2, 0.3)
+local picker = Fit.apply(Instance.new("Frame"), Slots.picker)
 picker.BackgroundTransparency, picker.Parent = 0.3, gui
+local column = Instance.new("UIListLayout")
+column.Padding, column.SortOrder, column.Parent =
+	UDim.new(0.02, 0), Enum.SortOrder.LayoutOrder, picker
 label({ Text = Hud.TEXT.pick, Size = UDim2.fromScale(1, 0.2), Parent = picker })
 for index, class in Config.classes do
 	button({
 		Text = class.name,
-		Size = UDim2.fromScale(0.3, 0.6),
-		Position = UDim2.fromScale(0.025 + (index - 1) * 0.325, 0.3),
+		Size = UDim2.fromScale(1, 0.76 / #Config.classes),
+		LayoutOrder = index,
 		Parent = picker,
 	}, function()
 		remotes.PickClass:FireServer(class.id)
@@ -158,8 +164,7 @@ end
 -- The class ability: a big on-screen button and the Actions binding.
 local abilityButton: any
 abilityButton = button({
-	Size = UDim2.fromScale(0.16, 0.14),
-	Position = UDim2.fromScale(0.8, 0.7),
+	slot = Slots.ability,
 	BackgroundColor3 = Color3.fromHex(Config.theme.primary),
 }, function()
 	local ability = Hud.ability(Config, player:GetAttribute("Class") or "")
@@ -178,8 +183,7 @@ end)
 -- each link lands.
 local comboLabel = label({
 	Text = "",
-	Size = UDim2.fromScale(0.16, 0.04),
-	Position = UDim2.fromScale(0.8, 0.6),
+	slot = Slots.combo,
 	BackgroundTransparency = 0.5,
 	Visible = false,
 })
@@ -196,8 +200,7 @@ end)
 -- Drop pity meter (#295 variable rewards) over the ability: dry kills fill it toward a sure drop.
 local pityBack = label({
 	Text = "",
-	Size = UDim2.fromScale(0.16, 0.04),
-	Position = UDim2.fromScale(0.8, 0.65),
+	slot = Slots.pity,
 	BackgroundTransparency = 0.5,
 })
 local pityFill = Instance.new("Frame")
@@ -241,21 +244,16 @@ end
 -- Stat buttons spend one point each; the odds board shows the published gear drop odds.
 local stats = {}
 for index, stat in Rules.STATS do
-	stats[stat] = button({
-		Size = UDim2.fromScale(0.16, 0.06),
-		Position = UDim2.fromScale(0.02, 0.3 + (index - 1) * 0.07),
-	}, function()
+	stats[stat] = button({ slot = Slots.stats, i = index }, function()
 		remotes.Spend:FireServer(stat, 1)
 	end)
 end
-local pointsLabel =
-	label({ Size = UDim2.fromScale(0.16, 0.05), Position = UDim2.fromScale(0.02, 0.24) })
+local pointsLabel = label({ slot = Slots.points })
 -- Rested XP banked while away (#295 offline reward), above the stat points.
-local restedLabel =
-	label({ Size = UDim2.fromScale(0.16, 0.05), Position = UDim2.fromScale(0.02, 0.18) })
+local restedLabel = label({ slot = Slots.rested })
 
-local odds = Instance.new("Frame")
-odds.Size, odds.Position = UDim2.fromScale(0.18, 0.3), UDim2.fromScale(0.8, 0.12)
+local odds = Fit.apply(Instance.new("ScrollingFrame"), Slots.panel)
+odds.AutomaticCanvasSize, odds.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
 odds.BackgroundTransparency, odds.Visible, odds.Parent = 0.5, false, gui
 Instance.new("UIListLayout").Parent = odds
 label({ Text = Hud.TEXT.odds, Size = UDim2.new(1, 0, 0, 32), Parent = odds })
@@ -327,9 +325,9 @@ for _, attribute in { "Xp", "Level" } do -- one check per sync, after both are s
 end
 
 -- Panels: quest board (opened by the server at the board), party and bag.
-local function panel(position: UDim2): ScrollingFrame
-	local frame = Instance.new("ScrollingFrame")
-	frame.Size, frame.Position, frame.Visible = UDim2.fromScale(0.36, 0.5), position, false
+local function panel(): ScrollingFrame
+	local frame = Fit.apply(Instance.new("ScrollingFrame"), Slots.panel)
+	frame.Visible = false
 	frame.AutomaticCanvasSize, frame.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
 	frame.BackgroundTransparency, frame.Parent = 0.3, gui
 	local layout = Instance.new("UIListLayout")
@@ -362,7 +360,7 @@ local function fill(
 	frame.Visible = true
 end
 
-local boardPanel = panel(UDim2.fromScale(0.32, 0.2))
+local boardPanel = panel()
 remotes.OpenBoard.OnClientEvent:Connect(function(quests)
 	local rows = {}
 	for _, quest in Config.quests do
@@ -380,7 +378,7 @@ remotes.OpenBoard.OnClientEvent:Connect(function(quests)
 	fill(boardPanel, rows)
 end)
 
-local partyPanel = panel(UDim2.fromScale(0.32, 0.2))
+local partyPanel = panel()
 local inviter: string? = nil
 remotes.Invited.OnClientEvent:Connect(function(host)
 	inviter = host
@@ -415,7 +413,7 @@ local function openParty()
 	fill(partyPanel, rows)
 end
 
-local bagPanel = panel(UDim2.fromScale(0.32, 0.2))
+local bagPanel = panel()
 local inventory = {}
 local bagSeen, newGear = false, 0 -- newGear: drops since the bag was last opened (a cue dot)
 -- `motion` (the synced settings) is declared with the panel mount above.
@@ -456,7 +454,7 @@ end
 
 -- Session summary (#295 part 20): what this session earned and the gap to the longer goal,
 -- one tap away whenever the player pauses.
-local sessionPanel = panel(UDim2.fromScale(0.32, 0.2))
+local sessionPanel = panel()
 local function openSession()
 	local text, rows = Hud.TEXT.gains, {}
 	local gains =
@@ -468,7 +466,7 @@ local function openSession()
 end
 -- Gear index (#295 part 21): every slot's gear, silhouettes for what the bag lacks, and
 -- each slot's completion.
-local indexPanel = panel(UDim2.fromScale(0.32, 0.2))
+local indexPanel = panel()
 local function openIndex()
 	local rows = {}
 	for _, set in StatusScreens.index(Hud.indexSets(Config), Hud.owned(inventory)) do
@@ -523,8 +521,8 @@ for index, entry in menu do
 	local name, open = entry[1], entry[3]
 	cueFrames[name] = button({
 		Text = entry[2],
-		Size = UDim2.fromScale(0.12, 0.06),
-		Position = UDim2.fromScale(0.02 + (index - 1) % 4 * 0.13, 0.79 + (index - 1) // 4 * 0.07),
+		slot = if index > Slots.menu.count then Slots.more else Slots.menu,
+		i = (index - 1) % Slots.menu.count + 1,
 	}, function()
 		if roots[name].Visible then
 			roots[name].Visible = false -- a second tap closes it
@@ -545,8 +543,8 @@ table.move(Config.monetization.products, 1, #Config.monetization.products, #stor
 for index, item in store do
 	button({
 		Text = item.name,
-		Size = UDim2.fromScale(0.12, 0.06),
-		Position = UDim2.fromScale(0.28 + (index - 1) * 0.13, 0.92),
+		slot = Slots.store,
+		i = index,
 	}, function()
 		if item.perk then
 			MarketplaceService:PromptGamePassPurchase(player, item.id)
@@ -558,7 +556,7 @@ for index, item in store do
 	end)
 end
 
-local banner = label({ Size = UDim2.fromScale(0.4, 0.05), Position = UDim2.fromScale(0.3, 0.84) })
+local banner = label({ slot = Slots.banner })
 task.spawn(function()
 	while true do
 		banner.Text = Hooks.eventText(workspace:GetServerTimeNow())
@@ -567,7 +565,7 @@ task.spawn(function()
 end)
 
 -- Other players' Rare-or-better drops, toasted for a few seconds (social proof).
-local toast = label({ Size = UDim2.fromScale(0.4, 0.05), Position = UDim2.fromScale(0.3, 0.78) })
+local toast = label({ slot = Slots.toast })
 toast.Visible = false
 remotes:WaitForChild("RewardToast").OnClientEvent:Connect(function(pull)
 	if pull.player ~= player.DisplayName then
@@ -628,5 +626,5 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
-OnboardingHint.mount(gui, player, 0.22) -- first-minute hints, under the goal rail
+OnboardingHint.mount(gui, player, Slots.hint.pos[2]) -- first-minute hints, under the goal rail
 gui.Parent = player:WaitForChild("PlayerGui")
