@@ -76,4 +76,62 @@ return function(t)
 			)
 		end
 	end)
+
+	-- Every `lune run tools/...` command in the docs must still resolve: the tool
+	-- directory or file exists, a `tools/<tool>/<sub>` path names a real file, and
+	-- each bare-word argument is a subcommand named in the tool's own sources or a
+	-- game slug (catches a renamed or removed command, like the `--dry-run` drift).
+	-- Commands are read out of backtick spans and standalone lines only, so prose
+	-- words after a command are never mistaken for its arguments.
+	t.test("documented lune commands still exist", function()
+		for _, doc in { "README.md" } do
+			local text = fs.readFile(doc)
+			local commands = {}
+			for cmd in string.gmatch(text, "`(lune run tools/[^`\n]+)`") do
+				commands[cmd] = true
+			end
+			for cmd in string.gmatch(text, "\n%s*(lune run tools/[^\n`]+)") do
+				commands[cmd] = true
+			end
+			for cmd in commands do
+				local tool = string.match(cmd, "lune run tools/([%w_%-]+)")
+				local toolPath = `tools/{tool}`
+				local toolPat = string.gsub(tool, "%-", "%%-")
+				t.expect(
+					fs.isDir(toolPath) or fs.isFile(`{toolPath}.luau`),
+					`{doc}: lune run tools/{tool} has no matching tool`
+				)
+				local sub = string.match(cmd, `lune run tools/{toolPat}/([%w_%-]+)`)
+				if sub then
+					t.expect(
+						fs.isFile(`{toolPath}/{sub}.luau`)
+							or fs.isFile(`{toolPath}/{sub}/init.luau`)
+							or fs.isDir(`{toolPath}/{sub}`),
+						`{doc}: tools/{tool}/{sub} does not exist`
+					)
+				end
+				local source = ""
+				if fs.isDir(toolPath) then
+					for _, file in fs.readDir(toolPath) do
+						local path = `{toolPath}/{file}`
+						if string.match(file, "%.luau$") and fs.isFile(path) then
+							source ..= fs.readFile(path)
+						end
+					end
+				else
+					source = fs.readFile(`{toolPath}.luau`)
+				end
+				local rest = string.match(cmd, `lune run tools/{toolPat}[%w_%-/]*(.*)`)
+				for token in string.gmatch(rest or "", "%S+") do
+					local word = string.match(token, "^(%a[%a%-]+)$")
+					if word then
+						t.expect(
+							string.find(source, word, 1, true) ~= nil or fs.isDir(`games/{word}`),
+							`{doc}: tools/{tool} has no \`{word}\` subcommand`
+						)
+					end
+				end
+			end
+		end
+	end)
 end
