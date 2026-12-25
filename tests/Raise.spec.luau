@@ -1,5 +1,6 @@
 local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
+local FriendBonus = require("../packages/framework/src/FriendBonus")
 local Config = require("../templates/raise/src/shared/Config")
 local Rules = require("../templates/raise/src/shared/Rules")
 
@@ -200,5 +201,32 @@ return function(t)
 			DailyStreak.claim(daily, economy, nil, data, day + 86400) and data.daily.streak == 2
 		)
 		t.expect(data.currencies.Coins == 50, "20 then 30 coins")
+	end)
+
+	t.test("co-play: friends in the server boost coins and growth", function()
+		local data = Rules.defaults(Config)
+		data.updatedAt = 1000
+		t.expect(Rules.tick(Config, data, 1060, false, 0, 1, 0.3) == 2)
+		t.expect(math.abs(data.income - 0.6) < 1e-9, "coins x1.3 with two friends")
+		t.expect(math.abs(data.growth - 52) < 1e-9, "growth x1.3 too")
+		local bonus = FriendBonus.new({
+			perFriend = Config.social.friendBonus.perFriend,
+			maxFriends = Config.social.friendBonus.maxFriends,
+			isFriends = function()
+				return true
+			end,
+		})
+		local players = { "a", "b", "c", "d", "e", "f" }
+		for _, p in players do
+			bonus.join(p, players)
+		end
+		t.expect(bonus.bonus("a") == 0.6, "capped at four friends")
+	end)
+
+	t.test("the weekend event boosts from Saturday to Monday UTC", function()
+		local saturday = 20449 * 86400 -- 2025-12-27, a Saturday
+		t.expect(Rules.event(Config, saturday) == 0.5 and Rules.event(Config, saturday - 1) == 0)
+		t.expect(Rules.event(Config, saturday + 2 * 86400 - 1) == 0.5, "all of Sunday")
+		t.expect(Rules.event(Config, saturday + 2 * 86400) == 0, "over on Monday")
 	end)
 end
