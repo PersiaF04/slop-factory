@@ -9,6 +9,7 @@
       "Tycoon": {
         "$className": "Folder",
         "Rules": { "$path": "../../templates/tycoon/src/shared/Rules.luau" },
+        "Slots": { "$path": "../../templates/tycoon/src/shared/Slots.luau" },
         "Config": { "$path": "Config.luau" }
       }
     },

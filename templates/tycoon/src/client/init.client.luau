@@ -17,16 +17,19 @@ local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
+local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
+local Slots = require(ReplicatedStorage.Tycoon.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
 local Visits = require(ReplicatedStorage.Framework.Visits)
 local player = Players.LocalPlayer
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "TycoonUI", false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 -- Accessibility settings panel on the shared remotes (#340).
@@ -43,13 +46,17 @@ AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })
 ReplicatedStorage:WaitForChild("StreakSync")
 StreakPanel.mount(ReplicatedStorage, nil, { gui = gui })
 
-local function label(props: { [string]: any }): any
+-- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
+local function label(props: { [string]: any }, slot: Fit.Slot?, i: number?): any
 	local l = Instance.new(props.ClassName or "TextLabel")
 	l.TextScaled, l.Font = true, (Enum.Font :: any)[style.font]
 	for key, value in props do
 		if key ~= "ClassName" then
 			(l :: any)[key] = value
 		end
+	end
+	if slot then
+		Fit.apply(l, slot, i)
 	end
 	l.Parent = props.Parent or gui
 	Instance.new("UICorner").Parent = l
@@ -59,29 +66,26 @@ local function label(props: { [string]: any }): any
 	return l
 end
 
-local function button(text: string, x: number, y: number, onTap: () -> ()): any
+local function button(text: string, slot: Fit.Slot, i: number?, onTap: () -> ()): any
 	local b = label({
 		ClassName = "TextButton",
 		Text = text,
 		BackgroundColor3 = Color3.fromHex(Config.theme.accent),
-		Size = UDim2.fromScale(0.24, 0.08),
-		Position = UDim2.fromScale(x, y),
-	})
+	}, slot, i)
 	local size = Instance.new("UISizeConstraint")
 	size.MinSize, size.Parent = Vector2.new(56, 44), b -- touch target
 	b.Activated:Connect(onTap)
 	return b
 end
 
-local cash = label({ Size = UDim2.fromScale(0.4, 0.07), Position = UDim2.fromScale(0.3, 0.02) })
-local pending = label({ Size = UDim2.fromScale(0.3, 0.05), Position = UDim2.fromScale(0.35, 0.1) })
+local cash = label({}, Slots.cash)
+local pending = label({}, Slots.pending)
 -- Goal rail (#295 part 17): the next build (or rebirth) and the next rebirth, worded by the
 -- server with their waits; bars ease toward live progress, glow past 80% and flash when done.
 local rail, slots, glow, flashUntil = GoalRail.new(), {}, Color3.fromRGB(255, 205, 70), {}
 for i = 1, 2 do
 	local frame = Instance.new("Frame")
-	frame.Size, frame.Position =
-		UDim2.fromScale(0.26, 0.05), UDim2.fromScale(0.72, 0.02 + (i - 1) * 0.06)
+	Fit.apply(frame, Slots.goals, i)
 	frame.BackgroundTransparency, frame.Parent = 0.5, gui
 	local fill = Instance.new("Frame")
 	fill.Size, fill.BorderSizePixel, fill.Parent = UDim2.fromScale(0, 1), 0, frame
@@ -117,21 +121,21 @@ task.spawn(function()
 	end
 end)
 -- Return hooks, also worded by the server: the streak with tomorrow's reward, and a live event.
-local streak = label({ Size = UDim2.fromScale(0.26, 0.05), Position = UDim2.fromScale(0.02, 0.02) })
-local event = label({ Size = UDim2.fromScale(0.26, 0.04), Position = UDim2.fromScale(0.02, 0.08) })
-local social = label({ Size = UDim2.fromScale(0.22, 0.04), Position = UDim2.fromScale(0.02, 0.13) })
+local streak = label({}, Slots.streak)
+local event = label({}, Slots.event)
+local social = label({}, Slots.social)
 
-local rebirth = button("Rebirth", 0.74, 0.88, function()
+local rebirth = button("Rebirth", Slots.rebirth, nil, function()
 	ReplicatedStorage:WaitForChild("Rebirth"):FireServer()
 end)
 
 for index, pass in Config.monetization.passes do
-	button(pass.name, 0.02, 0.88 - (index - 1) * 0.09, function()
+	button(pass.name, Slots.passes, index, function()
 		MarketplaceService:PromptGamePassPurchase(player, pass.id)
 	end)
 end
 for index, product in Config.monetization.products do
-	button(product.name, 0.74, 0.79 - (index - 1) * 0.09, function()
+	button(product.name, Slots.products, index, function()
 		MarketplaceService:PromptProductPurchase(player, product.id)
 	end)
 end
@@ -162,7 +166,7 @@ local function visit()
 		ReplicatedStorage:WaitForChild("Visit"):FireServer(lastHost) -- the server checks the host
 	end
 end
-button(Rules.VISIT.visit, 0.38, 0.88, visit)
+button(Rules.VISIT.visit, Slots.visit, nil, visit)
 Actions.bind(game:GetService("ContextActionService"), "Visit", {
 	title = Rules.VISIT.visit,
 	keyboard = { Enum.KeyCode.V },
@@ -175,15 +179,21 @@ end)
 local function visitSetting(): string
 	return player:GetAttribute("Visits") or "friends"
 end
-local settingButton = button(Rules.VISIT.setting[visitSetting()], 0.38, 0.79, function()
-	ReplicatedStorage:WaitForChild("VisitSetting"):FireServer(Visits.nextSetting(visitSetting()))
-end)
+local settingButton = button(
+	Rules.VISIT.setting[visitSetting()],
+	Slots.visitSetting,
+	nil,
+	function()
+		ReplicatedStorage:WaitForChild("VisitSetting")
+			:FireServer(Visits.nextSetting(visitSetting()))
+	end
+)
 player:GetAttributeChangedSignal("Visits"):Connect(function()
 	settingButton.Text = Rules.VISIT.setting[visitSetting()]
 end)
 
 -- "While you were away" on return (server-worded), for a few seconds under the HUD.
-local away = label({ Size = UDim2.fromScale(0.5, 0.06), Position = UDim2.fromScale(0.25, 0.24) })
+local away = label({}, Slots.away)
 local function showAway()
 	local text = player:GetAttribute("Away")
 	away.Text, away.Visible = text or "", text ~= nil
@@ -230,12 +240,8 @@ end
 -- Session summary (#295 part 20): what this session earned and the gap to the next rebirth,
 -- one tap away whenever the player pauses.
 local session = Rules.session()
-local sessionPanel = label({
-	Size = UDim2.fromScale(0.4, 0.2),
-	Position = UDim2.fromScale(0.3, 0.32),
-	Visible = false,
-})
-button(Rules.SESSION.button, 0.38, 0.7, function()
+local sessionPanel = label({ Visible = false }, Slots.session)
+button(Rules.SESSION.button, Slots.sessionButton, nil, function()
 	local cost = Rebirth.cost(Config.rebirth, player:GetAttribute("Rebirths") or 0)
 	local lines = SessionHooks.summary(
 		Rules.sessionGains(Config, session),
@@ -266,8 +272,8 @@ local function tag(part: Instance)
 	local text = part:GetAttribute("Label")
 	if part:IsA("BasePart") and text then
 		local board = Instance.new("BillboardGui")
-		board.Size, board.StudsOffset, board.AlwaysOnTop =
-			UDim2.fromOffset(160, 40), Vector3.new(0, 3, 0), true
+		board.StudsOffset, board.Size = Vector3.new(0, 3, 0), UDim2.fromOffset(160, 40)
+		board.AlwaysOnTop = true
 		label({ Parent = board, Text = text, Size = UDim2.fromScale(1, 1) })
 		board.Parent = part
 	end

@@ -20,6 +20,16 @@ return function(t)
 		end
 	end)
 
+	-- Templates whose HUD is placed through Slots.luau and fits every screen; only grows.
+	local DEVICES_PASS = { "tycoon" }
+	t.test("lifted templates pass devices", function()
+		for _, row in rows do
+			if table.find(DEVICES_PASS, row.name) then
+				t.expect(row.results.devices.ok, `{row.name}: {row.results.devices.note}`)
+			end
+		end
+	end)
+
 	t.test("devices passes only with a Slots.luau whose slots fit every screen", function()
 		for _, row in rows do
 			local r, hud = row.results.devices, `templates/{row.name}/src/shared/Slots.luau`
