@@ -61,3 +61,7 @@ Roblox raised Restricted from 17+ to 18+, so `mature` means 18+ even though #206
 ## IP guard: anime-inspired, never anime-derived (2026-12-25)
 
 Anime games on Roblox are often taken down by copyright claims, so `tests/IpGuard.spec.luau` checks every string in every spec (names, units, moves, places, voice lines, captions; publish and asset ids left out) with `tools/factory/ipguard.luau` against `tools/factory/ip-blocklist.txt`: well-known titles, characters, clans and signature techniques. Runs of one to four words are compared with case, spaces and punctuation ignored, and entries of 5+ letters allow one typo (9+ allow two), so spaced or misspelt copies still fail. Everyday English words are kept off the list to avoid false hits. Genre conventions (auras, ranked tiers, named moves, transformations) stay allowed.
+
+## Jest Roblox is vendored from npm and converted by darklua (2026-12-25)
+
+The Wally registry is not reachable from every agent sandbox, but npm is, and jsdotlua publishes Jest Roblox 3.10.0 there. Its modules require each other by string path (`@pkg/@jsdotlua/...`), which a place can't resolve, so `tools/vendor.sh` runs darklua (pinned in `rokit.toml`) to rewrite them to instance paths and writes the tree to `vendor/Jest`. Ranges in the npm packages float, so one SHA-256 over the whole resolved tree pins it: any changed dependency fails the vendor step until it is reviewed and the hash updated. `tests/Vendor.spec.luau` fails if a live string require survives (#96).
