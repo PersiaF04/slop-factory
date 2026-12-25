@@ -5,6 +5,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "render": "remotion render src/index.ts Trailer",
+    "render:series": "node render-series.ts",
     "still": "remotion still src/index.ts Thumbnail"
   },
   "dependencies": {

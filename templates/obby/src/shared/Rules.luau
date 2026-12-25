@@ -254,9 +254,16 @@ function Rules.lap(data: any)
 	data.stage = 1
 end
 
--- The daily login streak (framework DailyStreak), paid in free skip tokens.
-function Rules.daily(config: any): any
-	return { currency = "skips", rewards = config.returns.daily }
+-- Framework LiveOps options (Config.liveops, Config.returns): the daily login streak pays
+-- free skip tokens from `returns.daily` (an obby spec has no currencies, so the factory gives
+-- it no streak of its own), plus the spec's live events. Obby has no multiplier stack, so an
+-- event's boost has nothing to multiply; the panel still shows the event and its end time.
+function Rules.liveops(liveops: any?, returns: any): any
+	local events = if liveops then liveops.events else nil
+	return {
+		streak = { currency = "skips", rewards = returns.daily, resetHour = 0 },
+		events = events or {},
+	}
 end
 
 -- Spend one free skip token on the next stage. Refuses at the finish or with no token, so

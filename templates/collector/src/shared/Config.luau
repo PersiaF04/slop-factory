@@ -90,4 +90,19 @@ local config = {
 	},
 }
 
+-- Spec badges award on marked moments (#327); badgeId is a publish-time placeholder.
+config.badges = {
+	{
+		id = "firstSteal",
+		name = "Sticky Fingers",
+		description = "Sneak your first item out of a base",
+		badgeId = 5,
+		on = "steal",
+	},
+}
+-- Board ids map to OrderedDataStores; `stat` names a leaderstat or save field.
+config.leaderboards = {
+	{ id = "topRebirths", stat = "rebirths" },
+}
+
 return config

@@ -1,6 +1,7 @@
 -- Obby server: builds the course from Config, owns checkpoints (in order, at plausible
 -- speed), respawns at the last checkpoint, sells stage skips exactly once and applies
 -- speed/jump passes. Clients only send intents.
+local BadgeService = game:GetService("BadgeService")
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,12 +15,14 @@ local MapKit = require(ReplicatedStorage.Framework.MapKit)
 local Rules = require(ReplicatedStorage.Obby.Rules)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
+local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
-local DailyStreak = require(Framework.DailyStreak)
 local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
+local LiveOps = require(Framework.LiveOps)
 local Economy = require(Framework.Economy)
+local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Movement = require(Framework.Movement)
 local Onboarding = require(Framework.Onboarding)
@@ -175,7 +178,7 @@ local function onCheckpoint(player: Player, checkpoint: number)
 			task.spawn(stageBoard.submit, player.UserId, data.best)
 		end
 		setStage(player, checkpoint)
-		moments.mark("milestone", tostring(checkpoint))
+		moments.mark("milestone", tostring(checkpoint), player)
 		unlockAt(player, data, checkpoint)
 		analytics.onboarding(player, "FirstCollect")
 		onboarding.rewarded(player)
@@ -183,7 +186,7 @@ local function onCheckpoint(player: Player, checkpoint: number)
 		if checkpoint == TOTAL + 1 then
 			local run = runs[player]
 			if run and Rules.finish(data, now - run.start, run.clean) then
-				moments.mark("finish", Rules.clock(data.bestTime)) -- a new personal best
+				moments.mark("finish", Rules.clock(data.bestTime), player) -- a new personal best
 			end
 			-- The weekend event: any lap finished on a Saturday or Sunday earns its trail once.
 			if Rules.earnWeekend(data, Rules.weekend(LiveEvents, os.time())) then
@@ -269,7 +272,17 @@ course.Parent = workspace
 local economy = Economy.new({ "skips" }, function(player, _, balance)
 	player:SetAttribute("Skips", balance)
 end)
-local daily = Rules.daily(Config)
+-- Live ops: the daily streak pays skip tokens on a ClaimStreak tap (StreakSync out) and
+-- LiveConfig events show on the panel. Obby has no multiplier stack, so event boosts go
+-- unused (see Rules.liveops).
+local live = LiveOps.start({
+	config = Rules.liveops(Config.liveops, Config.returns),
+	saves = saves,
+	economy = economy,
+	multipliers = {},
+	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	analytics = analytics,
+}, ReplicatedStorage)
 
 local function skipped(player: Player, data: any)
 	startRun(player, false) -- a skipped lap still climbs but never sets a time
@@ -357,6 +370,7 @@ Players.PlayerAdded:Connect(function(player)
 	end
 	data.lastSeen = os.time() -- stamped now too, so a crash before leaving never pays it twice
 	player:SetAttribute("Skips", data.currencies.skips)
+	live.push(player)
 	startRun(player, data.stage == 1)
 	nextLap(player, data)
 	task.spawn(function() -- the first friends page, for the social goal
@@ -381,17 +395,11 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
--- Once a second: the daily streak, the onboarding guarantee and hints.
+-- Once a second: the onboarding guarantee and hints.
 task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
-			-- The daily streak pays itself on the first tick of each day (once: DailyStreak checks).
-			local data = saves.get(player)
-			if data and DailyStreak.next(daily, data, os.time()) > 0 then
-				DailyStreak.claim(daily, economy, player, data, os.time())
-				analytics.custom(player, "DailyStreak", data.daily.streak)
-			end
 			onboarding.tick(player)
 			onboarding.publish(player)
 		end
@@ -440,6 +448,34 @@ task.spawn(function()
 end)
 publishBoard(fastest, "FastestLaps", true)
 
+-- Milestones and the client leaderboard panel (#324): spec badges award on marked
+-- moments, and the stages board serves guarded pull remotes.
+for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
+	local event = Instance.new("RemoteEvent")
+	event.Name = name
+	event.Parent = ReplicatedStorage
+end
+Leaderboards.serve(ReplicatedStorage, { topStages = stageBoard })
+local badgeIds: { [string]: number } = {}
+local badgeDefs: { any } = Config.badges or {}
+for _, badge in badgeDefs do
+	badgeIds[badge.id] = badge.badgeId or 0 -- publish fills the real badge id
+end
+local badges = Badges.new(badgeIds, {
+	userHasBadge = function(userId, badgeId)
+		return BadgeService:UserHasBadgeAsync(userId, badgeId)
+	end,
+	awardBadge = function(userId, badgeId)
+		return BadgeService:AwardBadgeAsync(userId, badgeId)
+	end,
+})
+local milestones = Milestones.start({
+	config = Config,
+	saves = saves,
+	badges = badges,
+	leaderboards = { topStages = stageBoard },
+})
+
 Players.PlayerRemoving:Connect(function(player)
 	local data = saves.get(player)
 	if data then
@@ -456,6 +492,8 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	analytics.left(player)
 	onboarding.left(player)
+	milestones.forget(player)
+	badges.forget(player)
 	lastReach[player], lastDeath[player], runs[player], friendsOf[player] = nil, nil, nil, nil
 	saves.release(player)
 end)

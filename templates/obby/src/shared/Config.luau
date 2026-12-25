@@ -40,11 +40,27 @@ return {
 		weekend = { id = "moonlit", name = "Moonlit Weekend Trail", color = "#9775fa" },
 		overnightHours = 8,
 	},
+	-- Live config events (`lune run tools/liveops`); the streak itself pays `returns.daily`.
+	liveops = { events = {} },
 	monetization = {
 		products = { { id = 11, name = "Skip Stage", grant = { action = "skipStage" } } },
 		passes = {
 			{ id = 12, name = "Swift Shoes", perk = { walkSpeed = 24 } },
 			{ id = 13, name = "Spring Boots", perk = { jumpPower = 65 } },
 		},
+	},
+	-- Spec badges award on marked moments (#324); badgeId is a publish-time placeholder.
+	badges = {
+		{
+			id = "firstGlow",
+			name = "Lamplighter",
+			description = "Relight your first checkpoint",
+			badgeId = 14,
+			on = "milestone",
+		},
+	},
+	-- Board ids map to OrderedDataStores; `stat` names a leaderstat or save field.
+	leaderboards = {
+		{ id = "topStages", stat = "best" },
 	},
 }
