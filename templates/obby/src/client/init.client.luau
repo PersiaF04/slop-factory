@@ -11,10 +11,13 @@ local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Obby.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local Movement = require(ReplicatedStorage.Framework.Movement)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
+local Panels = require(ReplicatedStorage.Framework.Panels)
 local Rules = require(ReplicatedStorage.Obby.Rules)
+local Slots = require(ReplicatedStorage.Obby.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local player = Players.LocalPlayer
@@ -22,7 +25,7 @@ local total = #Config.stages
 local accent = Color3.fromHex(Config.theme.accent)
 
 local gui = Instance.new("ScreenGui")
-gui.Name, gui.ResetOnSpawn = "ObbyUI", false
+gui.Name, gui.ResetOnSpawn, gui.ScreenInsets = "ObbyUI", false, Enum.ScreenInsets.CoreUISafeInsets
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
@@ -33,18 +36,40 @@ local accessibilitySync = ReplicatedStorage:WaitForChild("AccessibilitySync") ::
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })
+-- One panel at a time (#732): opening one closes every other, so panels never overlap.
+local panels: { [string]: any } = {}
+panels.settings = AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui }).root
 -- Daily streak (skip tokens) and live events: StreakSync in, ClaimStreak out (#336).
 ReplicatedStorage:WaitForChild("StreakSync")
-StreakPanel.mount(ReplicatedStorage, nil, { gui = gui })
+local streak = StreakPanel.mount(ReplicatedStorage, nil, { gui = gui })
+panels.streak = streak.root
+-- Daily rewards are a badge on the Daily button, never a blocking panel (#732): the
+-- panel's join auto-open is closed again and the ready claim badges the button instead.
+-- A tap on the button (MouseButton1Down runs before Activated's toggle) is the player's own open.
+local streakByHand = false
+streak.open.MouseButton1Down:Connect(function()
+	streakByHand = true
+end)
+streak.root:GetPropertyChangedSignal("Visible"):Connect(function()
+	if streak.root.Visible and not streakByHand then
+		streak.root.Visible = false
+		streak.open.Text = streak.claim.Text
+	elseif not streak.root.Visible then
+		streakByHand = false
+	end
+end)
 
-local function label(props: { [string]: any }): any
+-- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
+local function label(props: { [string]: any }, slot: any?, i: number?): any
 	local l = Instance.new(props.ClassName or "TextLabel")
 	l.TextScaled, l.Font = true, (Enum.Font :: any)[style.font]
 	for key, value in props do
 		if key ~= "ClassName" then
 			(l :: any)[key] = value
 		end
+	end
+	if slot then
+		Fit.apply(l, slot, i)
 	end
 	l.Parent = gui
 	Instance.new("UICorner").Parent = l
@@ -54,21 +79,14 @@ local function label(props: { [string]: any }): any
 	return l
 end
 
-local stageLabel =
-	label({ Size = UDim2.fromScale(0.5, 0.07), Position = UDim2.fromScale(0.25, 0.02) })
+local stageLabel = label({}, Slots.stage)
 
 -- Goals and unlocks come from the server (player attributes): the next checkpoint, the longer
 -- climb, and a banner when a trail unlocks.
-local nextGoal = label({ Size = UDim2.fromScale(0.5, 0.05), Position = UDim2.fromScale(0.25, 0.1) })
-local longGoal =
-	label({ Size = UDim2.fromScale(0.5, 0.04), Position = UDim2.fromScale(0.25, 0.16) })
+local nextGoal = label({}, Slots.goal)
+local longGoal = label({}, Slots.longGoal)
 longGoal.BackgroundTransparency = 0.5
-local banner = label({
-	Size = UDim2.fromScale(0.6, 0.1),
-	Position = UDim2.fromScale(0.2, 0.3),
-	BackgroundColor3 = accent,
-	Visible = false,
-})
+local banner = label({ BackgroundColor3 = accent, Visible = false }, Slots.banner)
 local function showGoals()
 	nextGoal.Text = player:GetAttribute("NextGoal") or ""
 	longGoal.Text = player:GetAttribute("LongGoal") or ""
@@ -89,17 +107,13 @@ local skip = label({
 	ClassName = "TextButton",
 	Text = "Skip stage",
 	BackgroundColor3 = accent,
-	Size = UDim2.fromScale(0.3, 0.09),
-	Position = UDim2.fromScale(0.68, 0.86),
-})
+}, Slots.skip)
 Instance.new("UISizeConstraint", skip).MinSize = Vector2.new(56, 44) -- touch target
 local skipProduct = Config.monetization.products[1]
 -- Free skip tokens from the daily streak go first; with none left the button sells a skip.
 local tokens = label({
-	Size = UDim2.fromScale(0.06, 0.05),
-	Position = UDim2.fromScale(0.93, 0.83),
 	BackgroundColor3 = Color3.fromHex(Config.theme.primary),
-})
+}, Slots.tokens)
 local function showTokens()
 	local count = player:GetAttribute("Skips") or 0
 	tokens.Text, tokens.Visible = tostring(count), count > 0 and skip.Visible
@@ -119,19 +133,13 @@ for index, pass in Config.monetization.passes do
 	local button = label({
 		ClassName = "TextButton",
 		Text = pass.name,
-		Size = UDim2.fromScale(0.22, 0.07),
-		Position = UDim2.fromScale(0.02, 0.86 - (index - 1) * 0.08),
-	})
+	}, Slots.pass, index)
 	button.Activated:Connect(function()
 		MarketplaceService:PromptGamePassPurchase(player, pass.id)
 	end)
 end
 
-local top = label({
-	Size = UDim2.fromScale(0.26, 0.3),
-	Position = UDim2.fromScale(0.72, 0.12),
-	TextScaled = false,
-})
+local top = label({ TextScaled = false }, Slots.board)
 top.TextYAlignment, top.TextXAlignment, top.BackgroundTransparency =
 	Enum.TextYAlignment.Top, Enum.TextXAlignment.Left, 0.4
 
@@ -195,7 +203,8 @@ end)
 local stamina, sprintHeld = Movement.fresh(), false
 local bar = Instance.new("Frame")
 bar.BackgroundColor3, bar.BorderSizePixel = accent, 0
-bar.Position, bar.Size, bar.Parent = UDim2.fromScale(0.4, 0.96), UDim2.fromScale(0.2, 0.012), gui
+Fit.apply(bar, Slots.stamina)
+bar.Parent = gui
 Actions.bind(ContextActionService, "Sprint", {
 	title = Rules.TEXT.sprint,
 	keyboard = { Enum.KeyCode.LeftShift },
@@ -221,10 +230,13 @@ if Config.leaderboards and #Config.leaderboards > 0 then
 	for _, def in Config.leaderboards do
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
-	LeaderboardPanel.mount(
+	panels.boards = LeaderboardPanel.mount(
 		ReplicatedStorage,
 		{ boards = boards },
 		{ gui = gui, cas = game:GetService("ContextActionService") }
-	)
+	).root
 end
+Panels.exclusive(panels, function(root, fn)
+	root:GetPropertyChangedSignal("Visible"):Connect(fn)
+end)
 gui.Parent = player:WaitForChild("PlayerGui")
