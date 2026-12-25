@@ -56,8 +56,15 @@ return {
 		},
 	},
 	enemies = {
-		{ id = "ash_sprite", name = "Ash Sprite", health = 40, damage = 6, xp = 12 },
-		{ id = "cinder_boar", name = "Cinder Boar", health = 90, damage = 11, xp = 30 },
+		{ id = "ash_sprite", name = "Ash Sprite", health = 40, damage = 6, xp = 12, drop = 0.2 },
+		{
+			id = "cinder_boar",
+			name = "Cinder Boar",
+			health = 90,
+			damage = 11,
+			xp = 30,
+			drop = 0.35,
+		},
 	},
 	-- Zones open at a character level.
 	zones = {
@@ -66,6 +73,58 @@ return {
 			name = "Cinder Glade",
 			level = 1,
 			enemies = { "ash_sprite", "cinder_boar" },
+		},
+	},
+	-- Gear drops from enemies (chance per kill = enemy.drop), one equipped per slot.
+	-- stats = { strength, defence, speed, mana } added while equipped.
+	gear = {
+		capacity = 24,
+		rarities = {
+			{ name = "Common", weight = 70 },
+			{ name = "Rare", weight = 25 },
+			{ name = "Epic", weight = 5 },
+		},
+		collectibles = {
+			{
+				id = "ash_blade",
+				name = "Ash Blade",
+				rarity = "Common",
+				value = 5,
+				slot = "weapon",
+				stats = { 2, 0, 0, 0 },
+			},
+			{
+				id = "bark_mail",
+				name = "Bark Mail",
+				rarity = "Common",
+				value = 5,
+				slot = "armour",
+				stats = { 0, 2, 0, 0 },
+			},
+			{
+				id = "ember_staff",
+				name = "Ember Staff",
+				rarity = "Rare",
+				value = 20,
+				slot = "weapon",
+				stats = { 0, 0, 0, 4 },
+			},
+			{
+				id = "wind_charm",
+				name = "Wind Charm",
+				rarity = "Rare",
+				value = 20,
+				slot = "charm",
+				stats = { 0, 0, 3, 0 },
+			},
+			{
+				id = "sunforged_plate",
+				name = "Sunforged Plate",
+				rarity = "Epic",
+				value = 80,
+				slot = "armour",
+				stats = { 1, 6, 0, 0 },
+			},
 		},
 	},
 }
