@@ -59,7 +59,7 @@ function Png.encode(
 		end
 	end
 	local bytes = buffer.tostring(raw)
-	local blocks = { "\x78\x01" }
+	local blocks = { "\120\1" }
 	for start = 1, math.max(#bytes, 1), 65535 do
 		local block = string.sub(bytes, start, start + 65534)
 		local final = if start + 65535 > #bytes then 1 else 0
@@ -69,7 +69,7 @@ function Png.encode(
 		)
 	end
 	table.insert(blocks, string.pack(">I4", adler32(bytes)))
-	return "\x89PNG\r\n\x1a\n"
+	return "\137PNG\r\n\26\n"
 		.. chunk("IHDR", string.pack(">I4I4BBBBB", width, height, 8, 2, 0, 0, 0))
 		.. chunk("IDAT", table.concat(blocks))
 		.. chunk("IEND", "")
