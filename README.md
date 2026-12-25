@@ -39,7 +39,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | Template | Loop |
 | --- | --- |
 | `simulator` | train, hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10, fair pet trading |
-| `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth, a daily streak and weekend boost, more cash beside friends, rebirths in the player list; the HUD shows the next build and the next rebirth with their waits |
+| `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth, a daily streak and weekend boost, more cash beside friends, visit other plots (the host picks everyone, friends or nobody), rebirths in the player list; the HUD shows the next build and the next rebirth with their waits |
 | `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips |
 | `collector` | collect off a belt into a base, lock it, steal and trade (a robbed base is shielded for `social.stealShield` seconds), visit other bases (the host picks everyone, friends or nobody; `social.visits` sets the default), rebirth for a lasting Cash bonus, an index that outlives rebirths, rebirths and index size on the player list, always a next and a longer goal on the HUD |
 | `grow` | plant seeds in plots, weather mutations, restocks, always a next and a longer goal on the HUD |
