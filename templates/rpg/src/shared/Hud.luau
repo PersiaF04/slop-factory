@@ -9,6 +9,7 @@ local Hud = {}
 Hud.TEXT = {
 	pick = "Choose your class",
 	odds = "Gear drop odds",
+	oddsButton = "Odds",
 	close = "Close",
 	party = "Party",
 	leave = "Leave party",

@@ -29,6 +29,35 @@ return function(t)
 		t.expect(World.preset({ primary = "#1b1e3c" }) == "dusk")
 	end)
 
+	t.test("each game seeds its own scenery", function()
+		local config = table.clone(games[1].config)
+		local function first(slug: string): any
+			config.slug = slug
+			local world = World.build(config, MapKit, roblox, nil)
+			local zone = world.root.Zones:FindFirstChild(config.zones[1].id)
+			return zone:FindFirstChild("Trunk").CFrame.Position
+		end
+		t.expect(first("a-game") == first("a-game") and first("a-game") ~= first("b-game"))
+	end)
+
+	t.test("equipped pets fly on strings beside their owner and follow equip changes", function()
+		local config = games[1].config
+		local character = roblox.Instance.new("Model")
+		local root = roblox.Instance.new("Part")
+		root.Name, root.Parent = "HumanoidRootPart", character
+		local pets = config.collection.collectibles
+		World.pets(config, MapKit, roblox, character, { pets[1], pets[2] })
+		local shown = character.Pets:GetChildren()
+		t.expect(#shown == 2 and character.Pets:FindFirstChild(pets[2].id) ~= nil)
+		for _, pet in shown do
+			t.expect(pet.WeldConstraint.Part0 == root and pet.RopeConstraint.Visible)
+		end
+		World.pets(config, MapKit, roblox, character, { pets[1] })
+		t.expect(#character:GetChildren() == 2 and #character.Pets:GetChildren() == 1)
+		World.pets(config, MapKit, roblox, character, {})
+		t.expect(character:FindFirstChild("Pets") == nil, "unequipping all clears them")
+	end)
+
 	for _, entry in games do
 		t.test(
 			`{entry.slug}: the world has its anchors, one area per zone, under budget`,
@@ -56,6 +85,12 @@ return function(t)
 						area and area:GetAttribute("Zone") == zone.id,
 						`missing zone {zone.id}`
 					)
+					local kind = World.PROPS[(index - 1) % #World.PROPS + 1]
+					local props = 0
+					for _, part in area:GetChildren() do
+						props += if part.Name == kind or part.Name == "Trunk" then 1 else 0
+					end
+					t.expect(props == World.SCENERY, `{zone.id} has {props} {kind} props`)
 					local y = world.pads[zone.id].CFrame.Position.Y
 					t.expect(y > lastY, `zone {index} climbs above the one before`)
 					lastY = y
