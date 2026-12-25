@@ -115,7 +115,7 @@ function Rules.goals(config: any, data: any): { next: any?, long: any? }
 			have = data.xp,
 			need = Rules.xpToNext(config, data.level),
 		}
-	local turnIn, take, quested
+	local turnIn: any, take: any, quested: any = nil, nil, nil
 	for _, quest in config.quests do
 		local progress = data.quests.active[quest.id]
 		local goal = { name = quest.name, have = progress or 0, need = quest.count }
