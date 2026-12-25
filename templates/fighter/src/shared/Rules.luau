@@ -59,4 +59,33 @@ function Rules.techniques(config: any, data: any): { any }
 	return unlocked
 end
 
+-- A fresh save: no coins, untrained stats and no timers.
+function Rules.defaults(config: any): { [string]: any }
+	local currencies, stats = {}, {}
+	for _, currency in config.currencies do
+		currencies[currency] = 0
+	end
+	for _, stat in config.stats do
+		stats[stat] = 0
+	end
+	return { currencies = currencies, stats = stats, trainedAt = 0, hitAt = 0, transformedAt = 0 }
+end
+
+-- What the HUD shows: stats, total, rank and unlocked technique ids.
+function Rules.view(config: any, data: any): { [string]: any }
+	local total = Rules.total(config, data)
+	local rank = Rules.rank(config, total)
+	local techniques = {}
+	for _, technique in Rules.techniques(config, data) do
+		table.insert(techniques, technique.id)
+	end
+	return {
+		stats = data.stats,
+		total = total,
+		rank = rank.id,
+		rankName = rank.name,
+		techniques = techniques,
+	}
+end
+
 return Rules
