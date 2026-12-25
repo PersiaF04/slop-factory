@@ -7,5 +7,7 @@
   "deadZoneSeconds": 300,
   "maxDailyIncomeGrowth": 20,
   "rebirthPaybackSeconds": 1800,
-  "pendingLift": {}
+  "pendingLift": {
+    "brinehollow-quest": "#295 part 15: rpg needs a repeatable bounty here and a max-level loop so goals never run out"
+  }
 }
