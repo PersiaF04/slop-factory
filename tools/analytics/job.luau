@@ -1,7 +1,9 @@
 --!strict
 -- Nightly kill/keep job: query each published game's metrics and add a verdict.
 -- I/O is injected (http) so specs replay the recorded fixture. Never queries without a key.
+local Audience = require("../factory/audience")
 local Query = require("./query")
+local Tiers = require("./tiers")
 local Verdict = require("./verdict")
 
 export type Options = {
@@ -24,6 +26,7 @@ function Job.run(opts: Options): { status: string, message: string, report: any?
 		if universeId then
 			local row: any =
 				{ slug = spec.slug, name = spec.name, universeId = tostring(universeId) }
+			row.audience = spec.audience or Audience.DEFAULT
 			local ok, result = pcall(Query.fetch, row.universeId, opts.date, opts.key, opts.http)
 			if ok then
 				for field, value in result do
@@ -37,7 +40,12 @@ function Job.run(opts: Options): { status: string, message: string, report: any?
 			table.insert(games, row)
 		end
 	end
-	local report = { date = opts.date, thresholds = opts.thresholds, games = games }
+	local report = {
+		date = opts.date,
+		thresholds = opts.thresholds,
+		games = games,
+		tiers = Tiers.split(games),
+	}
 	local message = `{#games} games, {failures} failed`
 	return { status = if failures > 0 then "failed" else "ok", message = message, report = report }
 end

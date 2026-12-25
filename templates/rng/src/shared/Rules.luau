@@ -91,6 +91,26 @@ function Rules.roll(config: any, pools: any, data: any, draw: (pool: any) -> any
 	return item
 end
 
+-- Rolls are free (no currency), so the roll source is not a paid random item.
+function Rules.rollSources(config: any): { any }
+	return { { name = config.name, rarities = config.collection.rarities, paid = false } }
+end
+
+-- A player may roll again once roll.seconds have passed since `last` (server clock).
+function Rules.ready(config: any, last: number?, now: number): boolean
+	return last == nil or now - last >= config.roll.seconds
+end
+
+-- Auto Roll is on when the player owns a pass with perk.autoRoll and has switched it on.
+function Rules.autoRolls(config: any, on: boolean, owns: (passId: number) -> boolean): boolean
+	for _, pass in config.monetization.passes do
+		if on and pass.perk.autoRoll and owns(pass.id) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Defaults for a new save.
 function Rules.defaults(): { [string]: any }
 	return { index = {}, dry = 0, potions = {} }
