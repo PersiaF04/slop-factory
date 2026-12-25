@@ -249,6 +249,25 @@ function Rules.goals(
 	return if best then goal(`Build {best.name}`, best.cost) else rebirth, `{rebirth} for {bonus}`
 end
 
+-- Global board rows for the HUD: the top `entries` ({ rank, name, score }), then the viewer's
+-- own row with how many more rebirths pass the next rank above them.
+function Rules.boardRows(entries: { any }, userId: number, score: number): { string }
+	local rows, listed, above = {}, false, nil
+	for _, entry in entries do
+		listed = listed or entry.userId == userId
+		above = if entry.score > score then entry else above
+		table.insert(rows, `#{entry.rank} {entry.name} {Rules.abbreviate(entry.score)}`)
+	end
+	if not listed then
+		local you = `You {Rules.abbreviate(score)}`
+		table.insert(
+			rows,
+			if above then `{you}  +{above.score - score + 1} to #{above.rank}` else you
+		)
+	end
+	return rows
+end
+
 -- Visits (social.visits): the host's own choice, else the spec's default, else friends.
 function Rules.visitSetting(config: any, data: any): string
 	return data.visits or (config.social and config.social.visits) or "friends"

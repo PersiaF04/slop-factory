@@ -213,6 +213,17 @@ return function(t)
 		t.expect(Rules.social({ cash = "Cash" }, 0) == "", "no friend bonus in the spec")
 	end)
 
+	t.test("rebirth board: top rows, then your own row and the gap to the next rank", function()
+		local top = {
+			{ userId = 1, name = "Ana", score = 12, rank = 1 },
+			{ userId = 2, name = "Bo", score = 5, rank = 2 },
+		}
+		local rows = Rules.boardRows(top, 3, 3)
+		t.expect(#rows == 3 and rows[1] == "#1 Ana 12" and rows[3] == "You 3  +3 to #2", rows[3])
+		t.expect(#Rules.boardRows(top, 2, 5) == 2, "already listed")
+		t.expect(Rules.boardRows({}, 3, 0)[1] == "You 0", "empty board")
+	end)
+
 	t.test("HUD numbers abbreviate for small screens", function()
 		t.expect(Rules.abbreviate(999) == "999" and Rules.abbreviate(1250) == "1.2K")
 		t.expect(Rules.abbreviate(3_460_000) == "3.4M" and Rules.abbreviate(7.8e12) == "7.8T")
