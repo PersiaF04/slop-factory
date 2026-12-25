@@ -12,6 +12,9 @@ return {
 	},
 	coins = "Coins",
 	currencies = { "Coins" },
+	daily = {
+		rewards = { 20, 40, 60, 100, 150, 250, 500 },
+	},
 	expansion = { cost = 500, max = 4, slots = 3 },
 	liveops = {
 		events = {},
