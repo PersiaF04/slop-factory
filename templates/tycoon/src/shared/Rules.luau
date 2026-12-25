@@ -321,7 +321,6 @@ function Rules.defaults(config: any): { [string]: any }
 		pending = 0,
 		rebirths = 0,
 		daily = { day = -1, streak = 0 },
-		badges = {},
 	}
 end
 

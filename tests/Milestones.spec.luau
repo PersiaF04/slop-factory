@@ -182,9 +182,11 @@ return function(t)
 		t.test(`{template} save defaults hold badges and a v1 save migrates`, function()
 			local config = require(`../templates/{template}/src/shared/Config`)
 			local rules = require(`../templates/{template}/src/shared/Rules`)
+			local defaults = rules.defaults(config)
+			defaults.badges = {} -- merged server-side next to settings (#324)
 			local save = SaveSchema.new({
 				version = config.saveVersion,
-				defaults = rules.defaults(config),
+				defaults = defaults,
 				migrations = rules.migrations,
 			})
 			local old = serde.decode("json", fs.readFile(`tests/fixtures/saves/{template}/v1.json`))
