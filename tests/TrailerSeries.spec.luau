@@ -80,4 +80,54 @@ return function(t)
 		t.expect(plans[1].clips.peak == "kite-rush-peak.mp4" and plans[2].clips.peak ~= nil)
 		t.expect(plans[1].clips["hook-1"] == nil, "a missing slot keeps the gradient")
 	end)
+	t.test(
+		"the footage check lists found and missing slots and exits 1 unless allow-missing",
+		function()
+			local args = {
+				"run",
+				"tools/trailer/footage",
+				"games/kite-rush/spec.yaml",
+				"tests/fixtures/captures",
+			}
+			local strict = process.spawn("lune", args)
+			t.expect(not strict.ok, "exits 1 with slots missing")
+			t.expect(
+				string.find(
+					strict.stdout,
+					"found    peak  tests/fixtures/captures/kite-rush/captures/peak.mp4",
+					1,
+					true
+				) ~= nil,
+				strict.stdout
+			)
+			t.expect(
+				string.find(strict.stdout, "missing  hook-1", 1, true) ~= nil,
+				"names a missing trailer slot"
+			)
+			t.expect(
+				string.find(strict.stdout, "missing  reveal", 1, true) ~= nil,
+				"names a missing series slot"
+			)
+			table.insert(args, "allow-missing")
+			t.expect(process.spawn("lune", args).ok, "allow-missing only reports")
+			-- Every slot present: the check passes without the flag.
+			local root = "build/test-footage"
+			fs.writeDir(`{root}/kite-rush/captures`)
+			for line in string.gmatch(strict.stdout, "[^\n]+") do
+				local slot = string.match(line, "^%a+%s+(%S+)%s+%S+%.mp4$")
+				if slot then
+					fs.writeFile(`{root}/kite-rush/captures/{slot}.mp4`, "")
+				end
+			end
+			local full = process.spawn(
+				"lune",
+				{ "run", "tools/trailer/footage", "games/kite-rush/spec.yaml", root }
+			)
+			fs.removeDir(root)
+			t.expect(
+				full.ok and string.find(full.stdout, "all footage found", 1, true) ~= nil,
+				full.stdout
+			)
+		end
+	)
 end
