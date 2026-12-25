@@ -89,6 +89,11 @@ function Rules.derived(config: any, data: any, gear: { number }?): { [string]: n
 	}
 end
 
+-- What the server rolls, for the odds gate and Odds UI (#93): free gear drops.
+function Rules.rollSources(config: any): { any }
+	return { { name = "Gear drops", rarities = config.gear.rarities, paid = false } }
+end
+
 -- Defaults for a new save.
 function Rules.defaults(): { [string]: any }
 	return {
