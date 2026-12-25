@@ -182,6 +182,9 @@ remote("StopTame", {}, function(player, data)
 		target.part:Destroy()
 		spawnWild(target.index)
 		moments.mark("tame", attempt.id)
+		if target.creature.rarity ~= Config.collection.rarities[1].name then
+			moments.mark("rare-pull", target.creature.id) -- a Rare or rarer creature bonded
+		end
 		analytics.custom(player, "Tamed", 1)
 		analytics.onboarding(player, "FirstCollect")
 		onboarding.rewarded(player)
