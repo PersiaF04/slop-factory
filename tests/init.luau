@@ -48,6 +48,7 @@ local SPECS = {
 	AssetsCommand = require("./AssetsCommand.spec"),
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
 	DailyStreak = require("./DailyStreak.spec"),
+	LiveEvents = require("./LiveEvents.spec"),
 	AnalyticsQuery = require("./AnalyticsQuery.spec"),
 	AnalyticsJob = require("./AnalyticsJob.spec"),
 }
