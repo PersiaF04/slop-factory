@@ -80,6 +80,10 @@ return {
 		growth = 1.5,
 		reset = { "Cash" },
 	},
+	returns = {
+		daily = { 100, 250, 500, 1000, 2000, 3500, 6000 },
+		weekend = 0.5,
+	},
 	saveVersion = 3,
 	slug = "goofball-heist",
 	steal = { range = 30, seconds = 20, tagRange = 8 },

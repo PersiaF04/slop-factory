@@ -30,6 +30,8 @@ lock: { seconds: 30, cooldown: 60 }
 # Rebirth gives up every character for +50% Cash for good; greedy play gets there in ~10 min.
 # Away, placed characters keep earning at half pay for up to 2 hours.
 idle: { maxOfflineSeconds: 7200, rate: 0.5 }
+# Reasons to come back: a daily streak in Cash and +50% Cash every weekend.
+returns: { daily: [100, 250, 500, 1000, 2000, 3500, 6000], weekend: 0.5 }
 rebirth: { currency: Cash, baseCost: 30000, growth: 1.5, bonusPerRebirth: 0.5, reset: [Cash] }
 trade: { size: 4, maxValueRatio: 4 }
 collection:

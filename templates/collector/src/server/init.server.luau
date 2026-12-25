@@ -10,11 +10,13 @@ local Config = require(ReplicatedStorage.Collector.Config)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Heist = require(ReplicatedStorage.Collector.Heist)
 local Kit = require(ReplicatedStorage.Collector.Kit)
 local MapKit = require(Framework.MapKit)
 local Inventory = require(Framework.Inventory)
+local LiveEvents = require(Framework.LiveEvents)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
@@ -61,6 +63,7 @@ local passes = Monetization.start({
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
 })
 local collection = Collectibles.new(Config.collection)
+local daily = Rules.daily(Config)
 local heist = Heist.new()
 local belt = { offers = {}, next = 0 }
 local plotOf: { [Player]: number } = {}
@@ -328,7 +331,7 @@ task.spawn(function()
 				os.clock()
 			)
 		end
-		local bases = {}
+		local bases, boost = {}, Rules.eventBoost(Config, LiveEvents, os.time())
 		for player, plot in plotOf do
 			local data = saves.get(player)
 			if data then
@@ -336,8 +339,16 @@ task.spawn(function()
 					return passes.owns(player, passId)
 				end
 				local carried = Heist.carried(heist, player)
-				local amount =
-					Rules.income(collection, data, carried, Rules.bonus(Config, data, owns))
+				local bonus = Rules.bonus(Config, data, owns, boost)
+				local amount = Rules.income(collection, data, carried, bonus)
+				-- The daily streak pays itself on the first tick of each day (once: DailyStreak checks).
+				if DailyStreak.next(daily, data, os.time()) > 0 then
+					DailyStreak.claim(daily, economy, player, data, os.time())
+					analytics.custom(player, "DailyStreak", data.daily.streak)
+				end
+				local streak, event = Rules.returns(Config, data, boost)
+				player:SetAttribute("Streak", streak)
+				player:SetAttribute("Event", event)
 				local slots = Rules.slots(Config, owns)
 				goalSync:FireClient(player, Rules.goals(Config, collection, data, amount, slots))
 				showStats(player, data)
