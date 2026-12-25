@@ -18,6 +18,35 @@ function Manifest.modelIds(spec: any): { [string]: boolean }
 	return ids
 end
 
+-- A starter art.yaml (`factory art <template> <spec> --init`): one entry per model slot in the
+-- spec, sorted, each naming the FBX file to export from Blender (docs/art.md). A spec with no
+-- slots gets an empty list: its template keeps its placeholder blocks.
+function Manifest.starter(spec: any): string
+	local ids = {}
+	for id in Manifest.modelIds(spec) do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	local lines = {
+		`# Art manifest for {spec.name}: export each model from Blender as art/<file> (docs/art.md),`,
+		"# then run `lune run tools/factory art <template> <spec.yaml>` to upload them.",
+		"# scale multiplies the model's size; colours (optional) list its palette as #rrggbb.",
+	}
+	if #ids == 0 then
+		table.insert(
+			lines,
+			"# This game has no model slots yet: its template uses placeholder blocks."
+		)
+		table.insert(lines, "models: []")
+	else
+		table.insert(lines, "models:")
+	end
+	for _, id in ids do
+		table.insert(lines, `  - \{ id: {id}, file: {id}.fbx, scale: 1 }`)
+	end
+	return table.concat(lines, "\n") .. "\n"
+end
+
 function Manifest.parse(text: string, spec: any): (any, { string })
 	local ok, manifest = pcall(serde.decode, "yaml", text)
 	if not ok or type(manifest) ~= "table" or type(manifest.models) ~= "table" then

@@ -153,6 +153,42 @@ function Rules.longGoal(config: any, data: any): any?
 	return if data.level < max then { kind = "maxLevel", have = data.level, need = max } else nil
 end
 
+-- Rested XP (#295 offline reward): each hour offline banks `perHour` of the current level's
+-- XP to next, up to `cap` levels' worth; kills pay double until the pool is spent.
+Rules.RESTED = { perHour = 0.25, cap = 1.5 }
+
+-- On join: banks the time offline since data.lastSeen (0 = never left). Returns the XP banked.
+function Rules.rest(config: any, data: any, now: number): number
+	local rested = config.rested or Rules.RESTED
+	if data.lastSeen <= 0 or now <= data.lastSeen or data.level >= config.xp.maxLevel then
+		return 0
+	end
+	local toNext = Rules.xpToNext(config, data.level)
+	local hours = (now - data.lastSeen) / 3600
+	local before = data.rested
+	data.rested = math.min(
+		math.floor(rested.cap * toNext),
+		before + math.floor(hours * rested.perHour * toNext)
+	)
+	data.lastSeen = 0
+	return data.rested - before
+end
+
+-- A kill's bonus XP from the rested pool: as much again as the kill, never more than is left.
+function Rules.restedBonus(data: any, xp: number): number
+	local bonus = math.min(xp, data.rested)
+	data.rested -= bonus
+	return bonus
+end
+
+-- v1 -> v2 added the rested pool and the time the player last left.
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.rested, data.lastSeen = data.rested or 0, data.lastSeen or 0
+		return data
+	end,
+}
+
 -- Defaults for a new save.
 function Rules.defaults(): { [string]: any }
 	return {
@@ -167,6 +203,8 @@ function Rules.defaults(): { [string]: any }
 		revives = 0,
 		inventory = {}, -- gear: framework Inventory
 		nextUid = 0,
+		rested = 0, -- bonus XP banked offline (Rules.rest)
+		lastSeen = 0, -- os.time() the player left; 0 while playing
 	}
 end
 
