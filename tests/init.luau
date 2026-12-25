@@ -115,6 +115,7 @@ local SPECS = {
 	LiveOpsWired = require("./LiveOpsWired.spec"),
 	StreakPanel = require("./StreakPanel.spec"),
 	Cleanup = require("./Cleanup.spec"),
+	DevOverlay = require("./DevOverlay.spec"),
 	Stories = require("./Stories.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),

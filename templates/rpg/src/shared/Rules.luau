@@ -244,6 +244,7 @@ function Rules.defaults(): { [string]: any }
 		rested = 0, -- bonus XP banked offline (Rules.rest)
 		lastSeen = 0, -- os.time() the player left; 0 while playing
 		pity = 0, -- kills since the last gear drop (Gear.drop)
+		daily = { day = -1, streak = 0 }, -- LiveOps streak, never claimed on a fresh save
 	}
 end
 

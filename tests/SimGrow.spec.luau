@@ -17,8 +17,8 @@ return function(t)
 		local first = Model.income(state)
 		t.expect(first > 0, `first bed earns {first}/s`)
 		state.beds = { "glowbean", "glowbean", "glowbean", "glowbean" }
-		-- Glowbean: 8 a restock (300 s), 60 s to grow, so 1.6 beds stay busy.
-		t.expect(math.abs(Model.income(state) - first * 1.6) < 1e-9, "glowbean beds capped")
+		-- Glowbean: 24 a restock (300 s), 25 s to grow, so 2 beds stay busy.
+		t.expect(math.abs(Model.income(state) - first * 2) < 1e-9, "glowbean beds capped")
 	end)
 
 	t.test("a found index set sells for the set bonus", function()

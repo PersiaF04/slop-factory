@@ -12,6 +12,12 @@
       "Simulator": {
         "$path": "src/shared"
       },
+      "DevVendor": {
+        "$className": "Folder",
+        "Iris": {
+          "$path": "../../vendor/Iris"
+        }
+      },
       "Vendor": {
         "$className": "Folder",
         "TopbarPlus": {
