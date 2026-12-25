@@ -8,6 +8,15 @@
     "ReplicatedStorage": {
       "Framework": { "$path": "../../packages/framework/src" },
       "Fighter": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "FighterServer": { "$path": "src/server" }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" }
+      }
     }
   }
 }

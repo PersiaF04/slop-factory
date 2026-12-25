@@ -165,10 +165,10 @@ end
 
 -- Every second: droppers pay into collectors, Auto Collect owners collect, lastSeen moves on.
 task.spawn(function()
-	local second = 0
+	local elapsed = 0
 	while true do
 		task.wait(1)
-		second += 1
+		elapsed += 1
 		for player in plotOf do
 			onboarding.tick(player)
 			onboarding.publish(player)
@@ -176,7 +176,7 @@ task.spawn(function()
 			if data then
 				local bonus, autoCollect = perks(player)
 				local scale = Rules.multiplier(Config, data, bonus)
-				Rules.tick(Config, economy, player, data, second, scale, autoCollect)
+				Rules.tick(Config, economy, player, data, elapsed, scale, autoCollect)
 				data.lastSeen = os.time()
 				pending(player, data)
 			end

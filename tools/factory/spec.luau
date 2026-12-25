@@ -25,6 +25,8 @@ end
 
 -- The `promo` clip brief every spec carries (#205), checked as part of each template's schema.
 local PROMO = serde.decode("json", fs.readFile("tools/factory/schemas/promo.schema.json"))
+-- The `comedy` block (premise, cast flaws, running gags, funny fails) every spec carries (#205).
+local COMEDY = serde.decode("json", fs.readFile("tools/factory/schemas/comedy.schema.json"))
 
 -- The optional visual style any spec may set (packages/framework/src/Style.luau).
 local STYLE = { enum = Style.NAMES }
@@ -44,6 +46,8 @@ local function schemaFor(template: string): any
 	schema.properties.style = STYLE
 	schema.properties.promo = PROMO
 	table.insert(schema.required, "promo")
+	schema.properties.comedy = COMEDY
+	table.insert(schema.required, "comedy")
 	local common = serde.decode("json", fs.readFile("tools/factory/common.schema.json"))
 	for key, property in common do
 		if key ~= "$comment" then
