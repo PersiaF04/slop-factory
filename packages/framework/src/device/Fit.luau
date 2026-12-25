@@ -34,21 +34,29 @@ local Fit = {}
 -- keeps a 5% TV title-safe margin plus the top bar.
 -- keeps a 5% TV title-safe margin plus the top bar. A landscape phone keeps its notch clear
 -- on both sides; a laptop keeps only the top bar.
-local function makeScreen(x: number, y: number, inset: Layout.Vec, bottom: number, preset: string)
+local function makeScreen(
+	x: number,
+	y: number,
+	inset: Layout.Vec,
+	bottom: number,
+	preset: string,
+	measuredOnly: boolean?
+): Screen
 	local far, min = { X = inset.X, Y = bottom }, Layout.PRESETS[preset].minText
-	local touch = Layout.PRESETS[preset].minTouch > 0
-	local view = { X = x, Y = y }
-	return { viewport = view, topLeft = inset, bottomRight = far, touch = touch, minText = min }
-end
-local function measuredOnly(screen: Screen): Screen
-	screen.measuredOnly = true
-	return screen
+	return {
+		viewport = { X = x, Y = y },
+		topLeft = inset,
+		bottomRight = far,
+		touch = Layout.PRESETS[preset].minTouch > 0,
+		minText = min,
+		measuredOnly = measuredOnly,
+	}
 end
 Fit.SCREENS = {
 	phone = makeScreen(390, 844, { X = 0, Y = 47 + 58 }, 34, "phonePortrait"),
-	landscape = measuredOnly(makeScreen(844, 390, { X = 47, Y = 58 }, 21, "phoneLandscape")),
+	landscape = makeScreen(844, 390, { X = 47, Y = 58 }, 21, "phoneLandscape", true),
 	tablet = makeScreen(1024, 768, { X = 0, Y = 24 + 58 }, 20, "tablet"),
-	laptop = measuredOnly(makeScreen(1366, 768, { X = 0, Y = 58 }, 0, "desktop")),
+	laptop = makeScreen(1366, 768, { X = 0, Y = 58 }, 0, "desktop", true),
 	console = makeScreen(1920, 1080, { X = 96, Y = 54 + 58 }, 54, "console"),
 } :: { [string]: Screen }
 Fit.ORDER = { "phone", "landscape", "tablet", "laptop", "console" }
