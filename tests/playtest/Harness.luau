@@ -13,6 +13,10 @@ Harness.SECONDS = 600
 -- `t`: the template's Config, Rules and Bot. Returns the bar failures (Playtest.check), raw.
 function Harness.failures(f: any, t: any): { string }
 	local config = t.Config
+	if t.Bot.deps then -- a bot that builds its own deps and tick (obby); the rest is the simulator's
+		local bot = t.Bot.new(config, t.Bot.deps(f, t))
+		return f.Playtest.check(f.Playtest.run(bot, Harness.SECONDS, t.Bot.TICK))
+	end
 	local collection = f.Collectibles.new(config.collection)
 	local seed = 295 -- an LCG, the same in both runtimes: the playtest is deterministic
 	local bot = t.Bot.new(config, {

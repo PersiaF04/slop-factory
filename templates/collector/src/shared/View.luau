@@ -168,4 +168,14 @@ function View.inReach(others: { any }, range: number): { number }
 	return ids
 end
 
+-- Visits (social.visits): button text for the visit bar.
+View.VISIT = {
+	visit = "Visit a base",
+	setting = {
+		everyone = "Visitors: everyone",
+		friends = "Visitors: friends",
+		nobody = "Visitors: nobody",
+	},
+}
+
 return View
