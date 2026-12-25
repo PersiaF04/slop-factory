@@ -39,6 +39,7 @@ local SPECS = {
 	Trades = require("./Trades.spec"),
 	Simulator = require("./Simulator.spec"),
 	Playtest = require("./Playtest.spec"),
+	PlaytestGate = require("./PlaytestGate.spec"),
 	Sim = require("./Sim.spec"),
 	Dashboard = require("./Dashboard.spec"),
 	FactorySchema = require("./FactorySchema.spec"),
@@ -90,6 +91,7 @@ local SPECS = {
 	Invites = require("./Invites.spec"),
 	Visits = require("./Visits.spec"),
 	FactorySocial = require("./FactorySocial.spec"),
+	FactoryLiveOps = require("./FactoryLiveOps.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),
@@ -151,6 +153,7 @@ local SPECS = {
 	MarketTrace = require("./MarketTrace.spec"),
 	GoalRail = require("./GoalRail.spec"),
 	StatusScreens = require("./StatusScreens.spec"),
+	UiGate = require("./UiGate.spec"),
 }
 
 local passed, failed = 0, 0
