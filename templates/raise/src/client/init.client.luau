@@ -10,6 +10,7 @@ local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Raise.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Raise.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -31,6 +32,15 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
+
+-- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
+if Config.leaderboards and #Config.leaderboards > 0 then
+	local boards = {}
+	for _, def in Config.leaderboards do
+		table.insert(boards, { id = def.id, title = def.stat })
+	end
+	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
+end
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 
 local function make(class: string, parent: Instance, props: { [string]: any }): any

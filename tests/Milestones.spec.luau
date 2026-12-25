@@ -211,5 +211,12 @@ return function(t)
 				`{template} server never serves its boards`
 			)
 		end)
+		t.test(`{template} client mounts the leaderboard panel`, function()
+			local client = fs.readFile(`templates/{template}/src/client/init.client.luau`)
+			t.expect(
+				string.find(client, "LeaderboardPanel.mount(", 1, true) ~= nil,
+				`{template} client never mounts LeaderboardPanel`
+			)
+		end)
 	end
 end

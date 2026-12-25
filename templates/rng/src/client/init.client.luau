@@ -12,6 +12,7 @@ local AccessibilityPanel = require(Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Rng.Config)
 local Actions = require(Framework.device.Actions)
 local Layout = require(Framework.device.Layout)
+local LeaderboardPanel = require(Framework.LeaderboardPanel)
 local OnboardingHint = require(Framework.OnboardingHint)
 local Odds = require(Framework.Odds)
 local Rules = require(ReplicatedStorage.Rng.Rules)
@@ -28,6 +29,15 @@ gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and th
 remotes:WaitForChild("SetAccessibility")
 remotes:WaitForChild("AccessibilitySync")
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
+
+-- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
+if Config.leaderboards and #Config.leaderboards > 0 then
+	local boards = {}
+	for _, def in Config.leaderboards do
+		table.insert(boards, { id = def.id, title = def.stat })
+	end
+	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
+end
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
