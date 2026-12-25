@@ -26,6 +26,8 @@ return {
 			{ id = "void_halo", name = "Void Halo", rarity = "Mythic", value = 200 },
 		},
 	},
+	-- One roll per `seconds` per player, by hand or with the Auto Roll pass.
+	roll = { seconds = 1 },
 	-- The `after`-th roll in a row below `rarity` is that rarity or better.
 	pity = { rarity = "Epic", after = 60 },
 	-- Active potions add `potion.bonus` luck each; luck passes multiply; never above `max`.
