@@ -1,6 +1,7 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
 local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/simulator/src/shared/Config")
+local DailySpin = require("../packages/framework/src/DailySpin")
 local Economy = require("../packages/framework/src/Economy")
 local Inventory = require("../packages/framework/src/Inventory")
 local Multipliers = require("../packages/framework/src/Multipliers")
@@ -119,6 +120,25 @@ return function(t)
 			)
 		end
 	)
+
+	t.test("free daily spin: earned by active play, once a day, odds shown", function()
+		t.expect(Rules.spinActive(100, 100 + Rules.SPIN.active), "a recent Train tap is play")
+		t.expect(not Rules.spinActive(100, 131) and not Rules.spinActive(nil, 0), "idle isn't")
+		local data, day = Rules.defaults(Config), 20000
+		for _ = 1, Rules.SPIN.need do
+			DailySpin.play(data, day, 1)
+		end
+		local prize = DailySpin.spin(data, day, Rules.SPIN.need, Rules.SPIN.prizes, function()
+			return 0.99
+		end)
+		t.expect(prize and prize.name == "Jackpot", "the rarest slice is last")
+		t.expect(DailySpin.left(data, day, Rules.SPIN.need) == nil, "spent")
+		local rows = table.concat(DailySpin.rows(Rules.SPIN.prizes), "|")
+		t.expect(rows == "Nice 70%|Great 25%|Jackpot 5%", rows)
+		t.expect(
+			string.format(Rules.SPIN_TEXT.won, "Great", "1.2K", "Breeze") == "Great: +1.2K Breeze"
+		)
+	end)
 
 	t.test("momentum: Train taps in a row build a capped combo; a pause drops it", function()
 		local level, at = Rules.combo(nil, nil, 0), 0
