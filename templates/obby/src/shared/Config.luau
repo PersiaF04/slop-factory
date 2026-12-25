@@ -9,7 +9,7 @@ return {
 	name = "Lantern Climb",
 	uniqueMechanic = "Climb a tower of lantern stages where every checkpoint relights the path below",
 	slug = "lantern-climb",
-	saveVersion = 3,
+	saveVersion = 4,
 	theme = { primary = "#845ef7", accent = "#ffa94d" },
 	-- One module per stage, in order; see Rules.MODULES.
 	stages = {
