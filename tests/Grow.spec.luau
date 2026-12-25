@@ -144,4 +144,13 @@ return function(t)
 		t.expect(view.expansionCost == 500 and view.currencies == nil, "balances via leaderstats")
 		t.expect(Rules.view(Config, data, 0, 200).weather == nil)
 	end)
+
+	t.test("one plot per player, freed on leave", function()
+		local plots = { false, false }
+		t.expect(Rules.claim(plots, "a") == 1 and Rules.claim(plots, "b") == 2)
+		t.expect(Rules.claim(plots, "a") == nil, "already has a plot")
+		t.expect(Rules.claim(plots, "c") == nil, "server full")
+		t.expect(Rules.release(plots, "a") == 1 and Rules.claim(plots, "c") == 1)
+		t.expect(Rules.release(plots, "nobody") == nil)
+	end)
 end
