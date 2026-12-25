@@ -14,6 +14,7 @@ local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local Movement = require(ReplicatedStorage.Framework.Movement)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
+local Panels = require(ReplicatedStorage.Framework.Panels)
 local Rules = require(ReplicatedStorage.Obby.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
@@ -33,10 +34,28 @@ local accessibilitySync = ReplicatedStorage:WaitForChild("AccessibilitySync") ::
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })
+-- One panel at a time (#732): opening one closes every other, so panels never overlap.
+local panels: { [string]: any } = {}
+panels.settings = AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui }).root
 -- Daily streak (skip tokens) and live events: StreakSync in, ClaimStreak out (#336).
 ReplicatedStorage:WaitForChild("StreakSync")
-StreakPanel.mount(ReplicatedStorage, nil, { gui = gui })
+local streak = StreakPanel.mount(ReplicatedStorage, nil, { gui = gui })
+panels.streak = streak.root
+-- Daily rewards are a badge on the Daily button, never a blocking panel (#732): the
+-- panel's join auto-open is closed again and the ready claim badges the button instead.
+-- A tap on the button (MouseButton1Down runs before Activated's toggle) is the player's own open.
+local streakByHand = false
+streak.open.MouseButton1Down:Connect(function()
+	streakByHand = true
+end)
+streak.root:GetPropertyChangedSignal("Visible"):Connect(function()
+	if streak.root.Visible and not streakByHand then
+		streak.root.Visible = false
+		streak.open.Text = streak.claim.Text
+	elseif not streak.root.Visible then
+		streakByHand = false
+	end
+end)
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
@@ -221,10 +240,13 @@ if Config.leaderboards and #Config.leaderboards > 0 then
 	for _, def in Config.leaderboards do
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
-	LeaderboardPanel.mount(
+	panels.boards = LeaderboardPanel.mount(
 		ReplicatedStorage,
 		{ boards = boards },
 		{ gui = gui, cas = game:GetService("ContextActionService") }
-	)
+	).root
 end
+Panels.exclusive(panels, function(root, fn)
+	root:GetPropertyChangedSignal("Visible"):Connect(fn)
+end)
 gui.Parent = player:WaitForChild("PlayerGui")
