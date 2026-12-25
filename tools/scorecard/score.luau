@@ -218,7 +218,6 @@ Score.HUD_ALLOW = {
 	defense = "#729",
 	fighter = "#730",
 	simulator = "#722",
-	tame = "#736",
 	tycoon = "#737",
 }
 
