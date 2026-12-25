@@ -244,6 +244,25 @@ function Rules.progress(config: any, data: any, rebirthCost: number, balance: nu
 	return if best then best.id else rebirth, share(cost), share(rebirthCost)
 end
 
+-- Attention cues (framework Cues, passed in as `cues`): a pulse on Rebirth once it is affordable,
+-- a dot on the collector once it holds enough for the next goal, and the idle nudge on the goal
+-- rail. Each clears by itself when acted on (rebirth spends the cash, collecting empties it).
+-- view: { cash, pending, rebirthCost, goalId, goalProgress }.
+function Rules.cues(cues: any, state: any, view: any): { any }
+	local list = {}
+	if view.cash >= view.rebirthCost then
+		table.insert(list, cues.upgrade("rebirth"))
+	end
+	if view.pending > 0 and view.goalProgress >= 1 and view.cash < view.rebirthCost then
+		table.insert(list, cues.dot(`collect:{view.goalId}`, "collector"))
+	end
+	local nudge = cues.nudge(state, "goal")
+	if nudge then
+		table.insert(list, nudge)
+	end
+	return cues.visible(state, list)
+end
+
 -- How long `cost` is at `rate` cash a second from `balance`: "ready", "40s", "3m", or "?" with
 -- no income yet.
 function Rules.eta(cost: number, balance: number, rate: number): string
@@ -342,10 +361,14 @@ function Rules.defaults(config: any): { [string]: any }
 end
 
 -- Save migrations: v2 holds the daily streak in the defaults (a save that already claimed
--- one keeps it).
+-- one keeps it); v3 earned badges.
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -1, streak = 0 }
+		return data
+	end,
+	[2] = function(data: any): any -- v3: badges, none earned yet
+		data.badges = data.badges or {}
 		return data
 	end,
 }
