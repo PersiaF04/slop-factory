@@ -162,6 +162,11 @@ abilityButton = button({
 	end
 end)
 
+-- Funny fail (#295 game feel): the server says the swing hit thin air, so the hero whiffs.
+remotes:WaitForChild("Whiff").OnClientEvent:Connect(function()
+	Feedback.play(gui, "Whiff", "fail", { target = abilityButton, settings = motion })
+end)
+
 -- Drop pity meter (#295 variable rewards) over the ability: dry kills fill it toward a sure drop.
 local pityBack = label({
 	Text = "",
