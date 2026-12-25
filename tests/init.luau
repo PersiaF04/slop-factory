@@ -7,6 +7,7 @@ local SPECS = {
 	Architecture = require("./Architecture.spec"),
 	TrailerPlan = require("./TrailerPlan.spec"),
 	TrailerClips = require("./TrailerClips.spec"),
+	TrailerSeries = require("./TrailerSeries.spec"),
 	TrailerPackage = require("./TrailerPackage.spec"),
 	TrailerAudio = require("./TrailerAudio.spec"),
 	Guard = require("./Guard.spec"),
