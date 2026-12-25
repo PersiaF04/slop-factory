@@ -100,4 +100,27 @@ return function(t)
 		t.expect(Rules.abbreviate(3_460_000) == "3.4M" and Rules.abbreviate(5.6e9) == "5.6B")
 		t.expect(Rules.abbreviate(7.8e12) == "7.8T" and Rules.abbreviate(0) == "0")
 	end)
+
+	t.test("eggs: luck from passes, paid only when Robux buys the currency, direct buys", function()
+		t.expect(Rules.luck(Config, function()
+			return false
+		end) == 1 and Rules.luck(Config, function(id)
+			return id == 4
+		end) == 2, "Lucky Kite doubles the rarer odds")
+		t.expect(not Rules.isPaid(Config, "Breeze") and Rules.isPaid(Config, "Gems"))
+		local inventory = Inventory.new({
+			collection = Collectibles.new(Config.collection),
+			capacity = 5,
+			slots = 1,
+		})
+		local data = Rules.defaults(Config)
+		data.currencies.Breeze = 1000
+		local function pick()
+			return "thunder_ray"
+		end
+		local economy = Economy.new(Config.currencies)
+		t.expect(not Rules.hatch(Config, economy, inventory, "p", data, pick, 1200), "can't afford")
+		t.expect(Rules.hatch(Config, economy, inventory, "p", data, pick, 900) == "i1")
+		t.expect(data.currencies.Breeze == 100 and data.inventory.i1.id == "thunder_ray")
+	end)
 end
