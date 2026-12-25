@@ -7,13 +7,16 @@ local Generate = require("../tools/factory/generate")
 local Spec = require("../tools/factory/spec")
 local Style = require("../packages/framework/src/Style")
 
-local ANIME_READY = { "defense", "fighter", "rng", "rpg", "simulator", "tycoon", "obby" }
+local ANIME_READY =
+	{ "defense", "fighter", "rng", "rpg", "simulator", "tycoon", "obby", "collector", "grow" }
 
--- Golden games of the templates wired in #343, generated again with `style: anime`.
+-- Golden games of the templates wired in #343 and #344, generated again with `style: anime`.
 local ANIME_FIXTURES = {
 	simulator = "games/kite-rush/spec.yaml",
 	tycoon = "games/moss-mill/spec.yaml",
 	obby = "games/lantern-climb/spec.yaml",
+	collector = "games/goofball-heist/spec.yaml",
+	grow = "games/moonpetal-patch/spec.yaml",
 }
 
 return function(t)
