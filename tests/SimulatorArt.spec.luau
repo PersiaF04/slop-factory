@@ -1,0 +1,84 @@
+-- Simulator art prompts (#756): each piece's box matches what World.luau builds at its anchor,
+-- so a generated model fits where the placeholder parts stood.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local MapKit = require("../packages/framework/src/MapKit")
+local Prompts = require("../tools/factory/art/prompts")
+local Spec = require("../tools/factory/spec")
+local World = require("../templates/simulator/src/server/World")
+
+-- The axis-aligned box (x, y, z studs) around a part or every part inside a model.
+local function box(instance: any): { number }
+	local parts = if instance:IsA("BasePart") then { instance } else instance:GetDescendants()
+	local low, high = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for _, part in parts do
+		if part:IsA("BasePart") then
+			local at, size = part.CFrame.Position, part.Size
+			for i, axis in { "X", "Y", "Z" } do
+				low[i] = math.min(low[i], at[axis] - size[axis] / 2)
+				high[i] = math.max(high[i], at[axis] + size[axis] / 2)
+			end
+		end
+	end
+	return { high[1] - low[1], high[2] - low[2], high[3] - low[3] }
+end
+
+return function(t)
+	local text = fs.readFile("games/kite-rush/spec.yaml")
+	local spec = Spec.parse(text, "simulator")
+	local config = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
+	local world = World.build(config, MapKit, roblox, nil).root
+	local pieces = {}
+	for _, piece in Prompts.build("simulator", spec).pieces do
+		pieces[piece.anchor] = piece
+	end
+	local plaza, zones = world:FindFirstChild("Plaza"), world:FindFirstChild("Zones")
+
+	t.test("every station's box matches the world it replaces", function()
+		local egg = roblox.Instance.new("Model")
+		plaza:FindFirstChild("EggPedestal"):Clone().Parent = egg
+		plaza:FindFirstChild("Egg"):Clone().Parent = egg
+		local built = {
+			Spawn = plaza:FindFirstChild("Spawn"),
+			TrainPad = plaza:FindFirstChild("TrainSpot"),
+			HatchStation = egg,
+			Shop = plaza:FindFirstChild("ShopStand"),
+		}
+		for anchor, instance in built do
+			local want, got = box(instance), pieces[anchor].size
+			t.expect(
+				table.concat(want, "x") == table.concat(got, "x"),
+				`{anchor}: {table.concat(got, "x")}`
+			)
+		end
+	end)
+
+	t.test(
+		"each zone gets an island the size of its ground and a gate the size of its arch",
+		function()
+			t.expect(pieces.Plaza.size[1] == box(plaza:FindFirstChild("Floor"))[1])
+			for index, zone in spec.zones do
+				local area = zones:FindFirstChild(zone.id)
+				local island, gate = pieces[`Zone:{index}`], pieces[`ZoneGate:{index}`]
+				t.expect(island.size[1] == box(area:FindFirstChild("Ground"))[1], zone.id)
+				t.expect(
+					table.concat(gate.size, "x")
+						== table.concat(box(area:FindFirstChild("Gate")), "x")
+				)
+				t.expect(string.find(island.prompt, zone.name, 1, true) ~= nil, island.prompt)
+			end
+		end
+	)
+
+	t.test("every collectible gets a pet the size of its in-game ball", function()
+		for _, pet in spec.collection.collectibles do
+			local piece = pieces[`Pet:{pet.id}`]
+			t.expect(
+				piece and piece.tool == "mesh" and table.concat(piece.size, "x") == "2x2x2",
+				pet.id
+			)
+			t.expect(string.find(piece.prompt, pet.name, 1, true) ~= nil)
+		end
+	end)
+end
