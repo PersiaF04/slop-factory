@@ -64,6 +64,7 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 		'    "Workspace": { "$properties": { "StreamingEnabled": true } },',
 		'    "ReplicatedStorage": {',
 		'      "Framework": { "$path": "../../packages/framework/src" },',
+		'      "Vendor": { "$className": "Folder", "TopbarPlus": { "$path": "../../vendor/TopbarPlus" } },',
 		`      "{template:sub(1, 1):upper()}{template:sub(2)}": \{`,
 		'        "$className": "Folder",',
 		table.concat(shared, "\n"),
