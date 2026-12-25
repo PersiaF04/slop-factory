@@ -1,0 +1,54 @@
+-- Sample game spec for the tame template ("Tame a Glimmer", an original theme).
+-- The factory CLI generates this file from games/<slug>/spec.yaml.
+-- Product and pass ids are placeholders until the game's products exist on Roblox.
+
+return {
+	template = "tame",
+	name = "Tame a Glimmer",
+	slug = "tame-a-glimmer",
+	saveVersion = 1,
+	theme = { primary = "#4c6ef5", accent = "#ffd43b" },
+	-- Wild creatures: each lives in one zone and spawns there by its rarity's weight.
+	collection = {
+		rarities = {
+			{ name = "Common", weight = 70 },
+			{ name = "Rare", weight = 25 },
+			{ name = "Legendary", weight = 5 },
+		},
+		collectibles = {
+			{
+				id = "puddle_newt",
+				name = "Puddle Newt",
+				rarity = "Common",
+				value = 1,
+				zone = "pond",
+			},
+			{ id = "moss_hopper", name = "Moss Hopper", rarity = "Rare", value = 5, zone = "pond" },
+			{ id = "ember_fox", name = "Ember Fox", rarity = "Common", value = 2, zone = "ridge" },
+			{ id = "frost_owl", name = "Frost Owl", rarity = "Rare", value = 10, zone = "ridge" },
+			{
+				id = "star_stag",
+				name = "Star Stag",
+				rarity = "Legendary",
+				value = 50,
+				zone = "ridge",
+			},
+		},
+	},
+	-- `bond` is the roster's total bond needed to enter; `wild` is how many roam at once.
+	zones = {
+		{ id = "pond", name = "Glimmer Pond", bond = 0, wild = 6 },
+		{ id = "ridge", name = "Ember Ridge", bond = 100, wild = 4 },
+	},
+	-- The taming meter sweeps 0 -> 1 -> 0 every `period` seconds; stopping it in the top
+	-- `windows[rarity]` of its range tames. A failed try locks taming for `cooldown` seconds.
+	taming = { period = 2, cooldown = 4, windows = { Common = 0.5, Rare = 0.25, Legendary = 0.1 } },
+	roster = { slots = 6 },
+	monetization = {
+		products = { { id = 31, name = "Taming Lure", grant = { action = "lure" } } },
+		passes = {
+			{ id = 32, name = "Big Den", perk = { rosterSlots = 6 } },
+			{ id = 33, name = "Quick Tamer", perk = { tameBonus = 0.5 } },
+		},
+	},
+}
