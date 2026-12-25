@@ -1,6 +1,7 @@
 -- Tower defence server: saves, the economy and one co-op match per server. The match runs in
 -- Sim on the server; clients send intents through guarded remotes and only display state.
 local BadgeService = game:GetService("BadgeService")
+local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
