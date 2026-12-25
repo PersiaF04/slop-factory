@@ -115,6 +115,7 @@ local SPECS = {
 	LiveOps = require("./LiveOps.spec"),
 	AnalyticsQuery = require("./AnalyticsQuery.spec"),
 	AnalyticsJob = require("./AnalyticsJob.spec"),
+	AnalyticsExport = require("./AnalyticsExport.spec"),
 	Errors = require("./Errors.spec"),
 	Badges = require("./Badges.spec"),
 	ArtManifest = require("./ArtManifest.spec"),
