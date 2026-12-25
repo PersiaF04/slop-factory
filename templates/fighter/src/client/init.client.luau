@@ -48,8 +48,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 
--- Every HUD element sits at a Slots.luau slot (device/Fit; `Slot` and its stack `Index`), so
--- the layout check sees it. One font, the style's, for every label and button.
+-- Each element sits at its Slots.luau `Slot` (stack `Index`) via Fit; one font, the style's.
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
 	l.TextScaled, l.Font = true, font
@@ -82,7 +81,7 @@ local function action(
 	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromHex(Config.theme.accent)
 	local b = label(props)
 	local size = Instance.new("UISizeConstraint")
-	size.MinSize, size.Parent = Vector2.new(56, 44), b -- touch target (Layout.MIN_TOUCH)
+	size.MinSize, size.Parent = Vector2.new(44, 44), b -- touch target (Layout.MIN_TOUCH)
 	b.Activated:Connect(onTap)
 	Actions.bind(
 		ContextActionService,
@@ -163,9 +162,10 @@ hotbar = Hotbar.mount(bar, {
 		Feedback.play(gui, "Hit", "reward", feel)
 	end,
 })
--- Two rows of three over the bottom right, so every name reads at 14 pt on a phone.
+-- Two rows of three (names at 14 pt on a phone); a 44 pt floor, as a 64 one overlaps rows.
 for i, button in hotbar.buttons do
 	button.Parent = gui
+	button:FindFirstChildOfClass("UISizeConstraint").MinSize = Vector2.new(44, 44)
 	Fit.apply(button, if i <= 3 then Slots.hotbarLow else Slots.hotbar, (i - 1) % 3 + 1)
 end
 
