@@ -104,6 +104,20 @@ function Rules.buyGear(
 	return ok, reason
 end
 
+-- The framework DailyStreak config for the spec's streak coins.
+function Rules.daily(config: any): any
+	return { currency = config.coins, rewards = config.returns.daily }
+end
+
+-- Whole coins for the time away since data.seenAt (capped at `maxHours`), and the clock moved
+-- to `now`. A first visit (no seenAt) or a clock that went backwards pays nothing.
+function Rules.offline(config: any, data: any, now: number): number
+	local away = if data.seenAt then math.max(0, now - data.seenAt) else 0
+	data.seenAt = now
+	local hours = math.min(away / 3600, config.returns.offline.maxHours)
+	return math.floor(hours * config.returns.offline.perHour)
+end
+
 -- The transformation still to earn by total: the one form, or the first tier not yet unlocked
 -- (nil while that tier waits on a raid milestone rather than stats).
 local function formGoal(config: any, data: any, total: number): any?
@@ -202,6 +216,7 @@ function Rules.view(config: any, data: any): { [string]: any }
 		transformedAt = data.transformedAt or 0,
 		tier = data.transform and data.transform.tier, -- the tier started last
 		gear = data.gear or 0,
+		streak = data.daily and data.daily.streak or 0,
 		goals = Rules.goals(config, data),
 	}
 end
