@@ -124,4 +124,24 @@ return function(t)
 				and Rules.weather(Config, 1800).id == "Moonrain"
 		)
 	end)
+
+	t.test("pass perks stack, and the view is the owner's own garden", function()
+		local owned = { [32] = true, [33] = true }
+		local slots, growth = Rules.perks(Config, function(id)
+			return owned[id] == true
+		end)
+		t.expect(slots == 6 and growth == 0.5)
+		t.expect(select(
+			2,
+			Rules.perks(Config, function()
+				return false
+			end)
+		) == 1)
+		local data = Rules.defaults(Config)
+		data.crops = { { seed = "glowbean" } }
+		local view = Rules.view(Config, data, slots, 0)
+		t.expect(view.slots == 12 and view.crops == 1 and view.weather == "Moonrain")
+		t.expect(view.expansionCost == 500 and view.currencies == nil, "balances via leaderstats")
+		t.expect(Rules.view(Config, data, 0, 200).weather == nil)
+	end)
 end
