@@ -111,6 +111,9 @@ return {
 	},
 	saveVersion = 1,
 	slug = "moss-mill",
+	social = {
+		friendBonus = { maxFriends = 4, perFriend = 0.1 },
+	},
 	template = "tycoon",
 	theme = { accent = "#fab005", primary = "#2f9e44" },
 	uniqueMechanic = "Build a moss mill one press at a time, each button unlocking the next machine",
