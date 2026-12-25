@@ -10,6 +10,7 @@
         "Combat": { "$path": "../../templates/rpg/src/shared/Combat.luau" },
         "Dungeon": { "$path": "../../templates/rpg/src/shared/Dungeon.luau" },
         "Gear": { "$path": "../../templates/rpg/src/shared/Gear.luau" },
+        "Hooks": { "$path": "../../templates/rpg/src/shared/Hooks.luau" },
         "Hud": { "$path": "../../templates/rpg/src/shared/Hud.luau" },
         "Party": { "$path": "../../templates/rpg/src/shared/Party.luau" },
         "Quests": { "$path": "../../templates/rpg/src/shared/Quests.luau" },
