@@ -57,18 +57,12 @@ function OpenCloud.new(options: Options)
 		return serde.decode("json", response.body)
 	end
 
-	-- Uploads and returns the new asset id (a number).
-	function self.upload(upload: Upload): number
-		local body = OpenCloud.multipart(upload, options.creator)
-		local operation = call("POST", "assets", body, `multipart/form-data; boundary={BOUNDARY}`)
+	-- Polls a long-running operation until it is done and returns its response.
+	local function finish(operation: any): any
 		for _ = 1, options.maxPolls or 10 do
 			if operation.done then
-				local id = operation.response and tonumber(operation.response.assetId)
-				return id
-					or error(
-						`Open Cloud operation {operation.path} finished without an asset id`,
-						0
-					)
+				return operation.response
+					or error(`Open Cloud operation {operation.path} finished empty`, 0)
 			end
 			if options.sleep then
 				options.sleep(1)
@@ -76,6 +70,31 @@ function OpenCloud.new(options: Options)
 			operation = call("GET", operation.path)
 		end
 		error(`Open Cloud operation {operation.path} did not finish`, 0)
+	end
+
+	-- Uploads and returns the new asset id (a number).
+	function self.upload(upload: Upload): number
+		local body = OpenCloud.multipart(upload, options.creator)
+		local operation = call("POST", "assets", body, `multipart/form-data; boundary={BOUNDARY}`)
+		local response = finish(operation)
+		return tonumber(response.assetId)
+			or error(`Open Cloud operation {operation.path} finished without an asset id`, 0)
+	end
+
+	-- Replaces a place's detail-page thumbnails (its "previews") with `imageIds`, in order.
+	function self.setPreviews(placeId: number, imageIds: { number }, altText: string)
+		local previews = {}
+		for _, id in imageIds do
+			table.insert(previews, { asset = `assets/{id}`, altText = altText })
+		end
+		local meta = serde.encode("json", { assetId = placeId, previews = previews })
+		local body =
+			`--{BOUNDARY}\r\nContent-Disposition: form-data; name="request"\r\n\r\n{meta}\r\n--{BOUNDARY}--\r\n`
+		local path = `assets/{placeId}?updateMask=previews`
+		local reply = call("PATCH", path, body, `multipart/form-data; boundary={BOUNDARY}`)
+		if string.match(reply.path or "", "^operations/") then
+			finish(reply) -- a long-running update; otherwise the reply is the updated asset
+		end
 	end
 
 	return self

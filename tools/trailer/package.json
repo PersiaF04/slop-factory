@@ -4,7 +4,8 @@
   "description": "Remotion composition that renders a game's trailer plan (tools/trailer/plan.luau) to a 9:16 MP4",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "render": "remotion render src/index.ts Trailer"
+    "render": "remotion render src/index.ts Trailer",
+    "still": "remotion still src/index.ts Thumbnail"
   },
   "dependencies": {
     "@remotion/cli": "4.0.551",
