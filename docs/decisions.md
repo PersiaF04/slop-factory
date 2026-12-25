@@ -21,3 +21,7 @@ Large Roblox games median D1 10.3% and D7 1.6%. A game is **keep** at D1 ≥ 13%
 ## Engine tests use their own Open Cloud key (2026-12-25)
 
 Lune specs can't reach real engine services, so CI also runs Jest Roblox suites inside a private test place through Open Cloud Luau Execution (`tools/luau-exec`, the `engine-tests` job). That job uses a separate `ROBLOX_TEST_KEY`, scoped only to the test universe (place version write and Luau Execution task write). `ROBLOX_OPEN_CLOUD_KEY` stays the only key that can publish games. A leaked or misused test key can't touch a live game, and pull requests never see the publishing key. The test place ids are repository variables (`ROBLOX_TEST_UNIVERSE_ID`, `ROBLOX_TEST_PLACE_ID`). Without the secret (forks, or before the key exists), the job only runs its dry run.
+
+## Player text is filtered on the server (2026-12-25)
+
+Any player-typed text shown to others goes through the framework `Text` module (TextService filtering, hidden on failure). `tests/TextGate.spec.luau` fails a template that takes typed text (a `TextBox`) without calling `Text` on its server, or that shows a box's text as-is (#150).

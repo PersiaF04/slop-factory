@@ -51,7 +51,9 @@ jobs:
       - name: Test
         run: lune run tests
       - name: Dashboard
-        run: lune run tools/dashboard tools/dashboard/fixtures/sample.json build/dashboard.html
+        run: |
+          lune run tools/dashboard tools/dashboard/fixtures/sample.json build/dashboard.html \
+            tools/dashboard/fixtures/analytics.json
       - uses: actions/upload-artifact@v4
         with:
           name: build
