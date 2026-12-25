@@ -241,35 +241,52 @@ local function refreshPets()
 		confirm.BackgroundColor3 = if trade.confirmed[1] then Color3.new(0.3, 0.8, 0.4) else idle
 	end
 end
--- Reveal card for this player's hatch: rarity-coloured, and the rarer the pet the longer the
+-- Notices share one line under the rail, the most urgent first: this player's hatch reveal,
+-- other players' rare pulls, spin wins, offline earnings, the daily claim, Gust Hour (#722).
+local shade = Color3.fromRGB(30, 34, 60)
+local notice = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.notice)
+make("UITextSizeConstraint", { MinTextSize = 14 }, notice)
+local NOTICES, notes = { "reveal", "pull", "spin", "away", "daily", "gust" }, {}
+local function note(kind: string, text: string?, hex: string?, seconds: number?)
+	notes[kind] = if text then { text = text, colour = hex } else nil
+	if text and seconds then
+		task.delay(seconds, function()
+			if notes[kind] and notes[kind].text == text then
+				note(kind, nil)
+			end
+		end)
+	end
+	for _, k in NOTICES do
+		local shown = notes[k]
+		if shown then
+			notice.Text, notice.Visible = shown.text, true
+			notice.BackgroundColor3 = if shown.colour then Color3.fromHex(shown.colour) else shade
+			return
+		end
+	end
+	notice.Visible = false
+end
+-- Reveal for this player's hatch: rarity-coloured, and the rarer the pet the longer the
 -- slow-mo hold before its name flips in (instant for the commonest, and with reduced motion).
 local rarities = Config.collection.rarities
-local card = make("TextLabel", {
-	TextScaled = true,
-	Visible = false,
-}, gui, Slots.card)
-make("UITextSizeConstraint", { MinTextSize = 14 }, card)
 local function reveal(item: any)
 	local pet = item and Rules.pet(Config, item.id)
 	if not pet then
 		return
 	end
-	card.BackgroundColor3 = Color3.fromHex(RewardFx.rarityColour(rarities, pet.rarity))
-	card.Text, card.Visible = "?", true
+	local hex = RewardFx.rarityColour(rarities, pet.rarity)
+	note("reveal", "?", hex)
 	task.delay(
 		Accessibility.tween(settings, RewardFx.revealSeconds(rarities, pet.rarity)),
 		function()
-			card.Text = `{pet.rarity}: {pet.name}`
-			task.delay(2, function()
-				card.Visible = false
-			end)
+			note("reveal", `{pet.rarity}: {pet.name}`, hex, 2)
 		end
 	)
 end
 -- Other players' rare pulls, server-wide (RewardFx only sends the toast-worthy ones).
 remotes.RewardToast.OnClientEvent:Connect(function(event)
 	local hex = RewardFx.rarityColour(rarities, event.rarity)
-	RewardFx.pop(gui, settings, RewardFx.toastText(event.player, event.item, event.rarity), hex)
+	note("pull", RewardFx.toastText(event.player, event.item, event.rarity), hex, 4)
 end)
 remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	-- The first sync is the saved inventory, not new pets.
@@ -390,10 +407,11 @@ remotes:WaitForChild("SpinResult").OnClientEvent:Connect(function(name: string, 
 	local kind = if jackpot then "wow" else "reward"
 	Feedback.play(gui, "Spin", kind, { amount = amount, target = spinButton, settings = settings })
 	local currency = Config.train.currency
-	RewardFx.pop(
-		gui,
-		settings,
-		string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), currency)
+	note(
+		"spin",
+		string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), currency),
+		nil,
+		4
 	)
 end)
 
@@ -532,40 +550,20 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 end)
 refreshPanel()
 
--- Gust Hour banner (timed event): live countdown on the server's clock.
-local banner = make("TextLabel", {
-	TextScaled = true,
-	BackgroundTransparency = 0.5,
-}, gui, Slots.banner)
-make("UITextSizeConstraint", { MinTextSize = 14 }, banner)
+-- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
 task.spawn(function()
 	while true do
 		local now = math.floor(workspace:GetServerTimeNow())
-		banner.Text = Rules.gustBanner(Config, now)
-		banner.BackgroundColor3 = if Rules.gust(now)
-			then Color3.fromRGB(255, 205, 70)
-			else Color3.fromRGB(40, 40, 60)
+		note("gust", if Rules.gust(now) then Rules.gustBanner(Config, now) else nil, "#ffcd46")
 		task.wait(1)
 	end
 end)
 
--- Join toast for the return hooks (server-granted): offline earnings.
-local toast = make("TextLabel", {
-	TextScaled = true,
-	Visible = false,
-}, gui, Slots.toast)
-make("UITextSizeConstraint", { MinTextSize = 14 }, toast)
-local toasts = {}
+-- Join notice for the return hooks (server-granted): offline earnings.
 remotes.Hooks.OnClientEvent:Connect(function(_kind: string, amount: number)
-	table.insert(
-		toasts,
+	local text =
 		string.format(Rules.HOOK_TEXT.away, Rules.abbreviate(amount), Config.train.currency)
-	)
-	toast.Text, toast.Visible = table.concat(toasts, "\n"), true
-	task.delay(6, function()
-		table.remove(toasts, 1)
-		toast.Text, toast.Visible = table.concat(toasts, "\n"), #toasts > 0
-	end)
+	note("away", text, nil, 6)
 end)
 
 -- Top-bar menus (#585): the pet index and the daily streak, each icon counting what is new
@@ -626,5 +624,5 @@ remotes.StreakSync.OnClientEvent:Connect(function(view)
 	end
 end)
 
-OnboardingHint.mount(gui, player) -- server-driven first-minute hints
+Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- server-driven first-minute hints
 gui.Parent = player:WaitForChild("PlayerGui")

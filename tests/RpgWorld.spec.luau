@@ -1,0 +1,65 @@
+-- The rpg world (#735): every committed rpg game builds its world from its spec, with its
+-- named anchors, grass under every place the spec names, anchored and under the part budget.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
+local MapKit = require("../packages/framework/src/MapKit")
+local World = require("../templates/rpg/src/server/World")
+
+local function rpgGames(): { { slug: string, config: any } }
+	local found = {}
+	for _, slug in fs.readDir("games") do
+		local spec = `games/{slug}/spec.yaml`
+		if fs.isFile(spec) and serde.decode("yaml", fs.readFile(spec)).template == "rpg" then
+			local source = fs.readFile(`games/{slug}/Config.luau`)
+			table.insert(found, { slug = slug, config = luau.load(source)() })
+		end
+	end
+	return found
+end
+
+return function(t)
+	local games = rpgGames()
+	t.test("there is at least one committed rpg game", function()
+		t.expect(#games > 0)
+	end)
+
+	for _, entry in games do
+		local config = entry.config
+		t.test(`{entry.slug}: the world has its anchors, on grass, under budget`, function()
+			local workspace = roblox.Instance.new("DataModel"):GetService("Workspace")
+			local world = World.build(config, MapKit, roblox, workspace)
+			local root = workspace:FindFirstChild("World")
+			t.expect(root == world.root, "World is in the workspace")
+			t.expect(root.Town.Spawn:IsA("SpawnLocation") and world.spawn == root.Town.Spawn)
+			t.expect(root.Town:FindFirstChild("QuestBoard"), "missing QuestBoard")
+			for _, npc in config.npcs do
+				t.expect(root.Npcs:FindFirstChild(npc.id), `missing NPC {npc.id}`)
+			end
+			-- Every spec origin stands over the ground part.
+			local ground = root.Ground
+			local half = ground.Size / 2
+			local places = { config.board }
+			for _, list in { config.npcs, config.pickups, config.zones, config.dungeons } do
+				table.move(list, 1, #list, #places + 1, places)
+			end
+			for _, place in places do
+				local p =
+					ground.CFrame:PointToObjectSpace(roblox.Vector3.new(table.unpack(place.origin)))
+				t.expect(
+					math.abs(p.X) < half.X and math.abs(p.Z) < half.Z,
+					`{place.id or place.name} is off the ground`
+				)
+			end
+			local parts = 0
+			for _, item in root:GetDescendants() do
+				if item:IsA("BasePart") then
+					parts += 1
+					t.expect(item.Anchored, `{item:GetFullName()} is anchored`)
+				end
+			end
+			t.expect(parts > 0 and parts < 5000, `{parts} parts`)
+		end)
+	end
+end
