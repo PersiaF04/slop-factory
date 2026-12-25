@@ -30,7 +30,8 @@ gui.Name, gui.ResetOnSpawn = "DefenseUI", false
 -- which Feedback plays honour (#342).
 remotes:WaitForChild("SetAccessibility")
 local settings = Accessibility.defaults()
-(remotes:WaitForChild("AccessibilitySync") :: RemoteEvent).OnClientEvent:Connect(function(next)
+local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
+accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
