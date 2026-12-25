@@ -91,10 +91,12 @@ function Clips.build(spec: any): { Clip }
 		})
 	end
 	if spec.style == "anime" then
-		local payoff = reveal or find(moments, SHOWCASES) or moments[#moments]
+		-- A real transformation is the best power-up payoff; the cue lines it up with the footage.
+		local burst = find(moments, { transform = true })
+		local payoff = burst or reveal or find(moments, SHOWCASES) or moments[#moments]
 		add("power-up", {
 			{ "hook", 2, tier.hooks.powerUp, "build-up", "silence" },
-			{ "moment", 3, payoff.text, "power-up", "slow-mo" },
+			{ "moment", 3, payoff.text, "power-up", "slow-mo", burst and burst.kind },
 		})
 		local cast = spec.comedy and spec.comedy.cast or {}
 		local rival = cast[2] or cast[1]

@@ -156,6 +156,40 @@ function Rules.boardRows(entries: { any }, userId: number, score: number): { str
 	return rows
 end
 
+-- Pet trades: at most `size` pets a side; the richer side is worth at most maxValueRatio x.
+Rules.TRADE = { size = 3, maxValueRatio = 4 }
+
+-- Pets from a paid egg trade only when both players may trade paid items (#93).
+function Rules.canTrade(
+	eggIsPaid: boolean,
+	allowed: (player: any) -> boolean,
+	a: any,
+	b: any
+): boolean
+	return not eggIsPaid or (allowed(a) and allowed(b))
+end
+
+function Rules.petName(config: any, id: string): string
+	for _, pet in config.collection.collectibles do
+		if pet.id == id then
+			return pet.name
+		end
+	end
+	return id
+end
+
+-- One side's view of an open trade: its own offered uids, the other side's pet names, and
+-- the confirmations as { mine, theirs }. Built on the server; the client only shows it.
+function Rules.tradeView(config: any, trade: any, player: any, other: any, otherData: any): any
+	local theirs = {}
+	for _, uid in trade.offers[other] do
+		local item = otherData and otherData.inventory[uid]
+		table.insert(theirs, if item then Rules.petName(config, item.id) else "?")
+	end
+	local confirmed = { trade.confirmed[player] == true, trade.confirmed[other] == true }
+	return { mine = trade.offers[player], theirs = theirs, confirmed = confirmed }
+end
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}

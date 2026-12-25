@@ -12,11 +12,13 @@ local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
+local Hooks = require(ReplicatedStorage.Tame.Hooks)
 local Rules = require(ReplicatedStorage.Tame.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
@@ -25,7 +27,11 @@ local Validate = require(Framework.Validate)
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults() }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = Rules.defaults(),
+		migrations = Rules.migrations,
+	}),
 })
 local analytics = Analytics.new()
 -- First minute: start taming, finish a tame, set it following, then explore. The guarantee
@@ -56,6 +62,8 @@ rosterSync.Name, rosterSync.Parent = "RosterSync", remotes -- server -> client c
 local function sync(player: Player, data: any)
 	rosterSync:FireClient(player, data.roster)
 end
+local welcome = Instance.new("RemoteEvent")
+welcome.Name, welcome.Parent = "WelcomeBack", remotes -- overnight bond, once per join
 local result = Instance.new("RemoteEvent")
 result.Name, result.Parent = "TameResult", remotes -- (outcome, creature id) to the tamer
 
@@ -107,7 +115,7 @@ local nextWild = 0
 
 local function spawnWild(zoneIndex: number)
 	local zone = Config.zones[zoneIndex]
-	local collection = Collectibles.new(Rules.zoneSpec(Config, zone.id))
+	local collection = Collectibles.new(Hooks.surgeSpec(Rules.zoneSpec(Config, zone.id), os.time()))
 	local creature = Collectibles.roll(collection, function()
 		return rng:NextNumber()
 	end)
@@ -189,6 +197,16 @@ remote("Follow", { Validate.string(12), Validate.boolean() }, function(player, d
 	end
 end)
 
+-- Daily streak: lures once per UTC day; the result says how many (0 = already claimed).
+local daily = Instance.new("RemoteEvent")
+daily.Name, daily.Parent = "DailyResult", remotes
+remote("ClaimDaily", {}, function(player, data)
+	local before = data.lures
+	DailyStreak.claim(Hooks.DAILY, Hooks.WALLET, player, data, os.time())
+	player:SetAttribute("Lures", data.lures)
+	daily:FireClient(player, data.lures - before, data.daily and data.daily.streak or 0)
+end)
+
 local zoneIds = {}
 for _, zone in Config.zones do
 	table.insert(zoneIds, zone.id)
@@ -213,6 +231,7 @@ task.spawn(function()
 			local data = saves.get(player)
 			if data then
 				Rules.bondTick(Config, data, 1)
+				data.lastSeen = os.time()
 				if second % Rules.SYNC_EVERY == 0 then
 					sync(player, data)
 				end
@@ -226,6 +245,11 @@ local function onPlayerAdded(player: Player)
 	if data and player.Parent then
 		analytics.joined(player)
 		onboarding.start(player, next(data.roster) ~= nil or data.lures > 0)
+		local away = Hooks.offlineBond(Config, data, os.time())
+		if away > 0 then
+			analytics.custom(player, "OfflineBond", away)
+			welcome:FireClient(player, away)
+		end
 		player:SetAttribute("Lures", data.lures)
 		sync(player, data)
 	end

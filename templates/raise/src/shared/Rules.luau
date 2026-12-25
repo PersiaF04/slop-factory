@@ -171,22 +171,73 @@ function Rules.release(config: any, data: any): (boolean, string?)
 	return true
 end
 
+-- Dress-up: buys an accessory once with coins (the coin sink), then wearing it again is free.
+-- Others see the worn one on the creature (the show-off).
+function Rules.dress(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	id: string
+): (boolean, string?)
+	local accessory
+	for _, candidate in config.accessories do
+		if candidate.id == id then
+			accessory = candidate
+		end
+	end
+	if not accessory then
+		return false, "unknown accessory"
+	end
+	if not data.wardrobe[id] then
+		local ok, reason = economy:apply(
+			owner,
+			data,
+			{ currency = config.coins, amount = -accessory.cost, reason = "Dress" }
+		)
+		if not ok then
+			return false, reason
+		end
+		data.wardrobe[id] = true
+	end
+	data.wearing = id
+	return true
+end
+
+-- The accessory the creature wears, or nil.
+function Rules.worn(config: any, data: any): any
+	for _, accessory in config.accessories do
+		if accessory.id == data.wearing then
+			return accessory
+		end
+	end
+	return nil
+end
+
 -- The daily login streak (framework DailyStreak), paid in coins.
 function Rules.daily(config: any): any
 	return { currency = config.coins, rewards = config.returns.daily }
 end
 
+-- The timed event: the weekend boost, Saturday 00:00 to Monday 00:00 UTC (as the framework's
+-- LiveEvents.weekends preset), else 0. Unix day 0 was a Thursday.
+function Rules.event(config: any, now: number): number
+	local weekday = (now // 86400 + 4) % 7 -- 0 is Sunday, 6 Saturday
+	return if weekday == 0 or weekday == 6 then config.returns.weekend else 0
+end
+
 -- Advances the save to `now`. Offline (on join) the capped decay runs and the creature pays
 -- the overnight share of its coins for the capped time away; online the
 -- stats decay, auto care tops them up to `level`, the creature grows at `speed` and earns
--- coins by its form. A fresh save (updatedAt 0) only starts its clock. Returns whole coins earned (fractions carry over) and any evolution.
+-- coins by its form, all times the lineage plus `boost`. A fresh save (updatedAt 0) only starts its clock. Returns whole coins earned (fractions carry over) and any evolution.
 function Rules.tick(
 	config: any,
 	data: any,
 	now: number,
 	offline: boolean,
 	level: number,
-	speed: number
+	speed: number,
+	boost: number? -- online bonus on coins and growth, e.g. 0.3 for friends in the server
 ): (number, any)
 	local seconds = if data.updatedAt > 0 then math.max(0, now - data.updatedAt) else 0
 	data.updatedAt = now
@@ -206,6 +257,7 @@ function Rules.tick(
 	if level > 0 then
 		Rules.autoCare(config, data, level)
 	end
+	legacy += boost or 0
 	local evolved = Rules.grow(config, data, seconds, speed * legacy)
 	perMinute = if data.evolution
 		then config.evolutions.coins
@@ -235,6 +287,8 @@ function Rules.view(config: any, data: any): { [string]: any }
 		lineage = #data.sanctuary,
 		bonus = Rules.legacy(config, data),
 		canRelease = data.evolution ~= nil,
+		wardrobe = data.wardrobe,
+		wearing = data.wearing,
 		goal = goal,
 		longGoal = longGoal,
 	}
@@ -293,6 +347,8 @@ function Rules.defaults(config: any): { [string]: any }
 		cared = {},
 		sanctuary = {},
 		daily = { day = -2, streak = 0 }, -- never claimed: the first claim is day 1
+		wardrobe = {},
+		wearing = "",
 		growth = 0,
 		income = 0,
 		updatedAt = 0,
@@ -300,7 +356,7 @@ function Rules.defaults(config: any): { [string]: any }
 end
 
 -- Save migrations: v2 added the sanctuary (the lineage), empty for an existing creature;
--- v3 the daily streak, unclaimed.
+-- v3 the daily streak, unclaimed; v4 the wardrobe, empty.
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.sanctuary = data.sanctuary or {}
@@ -308,6 +364,10 @@ Rules.migrations = {
 	end,
 	[2] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
+		return data
+	end,
+	[3] = function(data: any): any
+		data.wardrobe, data.wearing = data.wardrobe or {}, data.wearing or ""
 		return data
 	end,
 }
