@@ -2,6 +2,9 @@
   "name": "rng",
   "tree": {
     "$className": "DataModel",
+    "Workspace": {
+      "$properties": { "StreamingEnabled": true }
+    },
     "ReplicatedStorage": {
       "Framework": { "$path": "../../packages/framework/src" },
       "Rng": { "$path": "src/shared" }
