@@ -79,6 +79,7 @@ return function(t)
 		match.queue = { { id = "slug", health = 1, speed = 4, reward = 6, at = match.time } }
 		clear(match, 1)
 		t.expect(match.result == "won" and match.lives == 20 and match.cash.a == 256)
+		t.expect(match.bounty == 6, "kills add to the match bounty")
 	end)
 
 	t.test("one big step plays out like many small ones", function()
