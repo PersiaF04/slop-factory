@@ -9,6 +9,7 @@ local SPECS = {
 	Architecture = require("./Architecture.spec"),
 	TrailerPlan = require("./TrailerPlan.spec"),
 	Moments = require("./Moments.spec"),
+	Notifications = require("./Notifications.spec"),
 	Laugh = require("./Laugh.spec"),
 	VoicePack = require("./VoicePack.spec"),
 	TrailerClips = require("./TrailerClips.spec"),

@@ -151,6 +151,24 @@ return function(t)
 		t.expect(tycoon[1] and string.find(tycoon[1], "no rebirth in the run", 1, true))
 	end)
 
+	t.test("idle genres keep every priced track's growth within 1.07-1.15 a copy", function()
+		local quick = { unlocks = {}, firstRebirth = "1500 s" }
+		for i = 1, 60 do
+			quick.unlocks[i] = { at = i * 30, goal = "g" }
+		end
+		local spec = {
+			upgrade = { cost = 25, growth = 1.2 },
+			rebirth = { baseCost = 9000, growth = 1.11 },
+			levels = { cost = 10, growth = 1.05 },
+			growth = { perMinute = 40 }, -- not a priced track
+		}
+		local lines = Pacing.check(quick, "simulator", spec)
+		t.expect(#lines == 2, table.concat(lines, "; "))
+		t.expect(lines[1] == "R07_cost_growth: levels grows x1.05 a copy (window 1.07-1.15)")
+		t.expect(lines[2] == "R07_cost_growth: upgrade grows x1.2 a copy (window 1.07-1.15)")
+		t.expect(#Pacing.check(quick, "defense", spec) == 0, "R07 covers idle genres only")
+	end)
+
 	t.test("the CLI prints the report and exits 1 on a broken curve", function()
 		-- Kite Rush with the old steep rebirth price (x1.6 a rebirth) breaks the curve.
 		local text = fs.readFile("games/kite-rush/spec.yaml")

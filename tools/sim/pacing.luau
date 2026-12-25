@@ -1,7 +1,9 @@
 -- The engagement report's sim-checked pacing rules (tools/sim/engagement.luau) applied to an
 -- economy report: R03/R03b, the longest wait between unlocks in minutes 0-10 and 10-30 (a gap
 -- counts in the window it starts in, the first one from spawn), and R08, the first rebirth
--- between 20 and 40 active minutes. Returns "<rule id>: <what broke>" lines.
+-- between 20 and 40 active minutes. R07 reads the spec: every priced track (a top-level block
+-- with a `cost` or `baseCost` and a `growth` factor) grows 1.07-1.15 a copy in idle genres.
+-- Returns "<rule id>: <what broke>" lines.
 local Engagement = require("./engagement")
 
 local Pacing = {}
@@ -25,8 +27,35 @@ local function gapRule(out: { string }, rule: any, unlocks: { any }, from: numbe
 	end
 end
 
-function Pacing.check(report: any, template: string): { string }
+local function costGrowth(out: { string }, rule: any, spec: any)
+	local low, high = rule.threshold[1], rule.threshold[2]
+	local names = {}
+	for name in spec do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	for _, name in names do
+		local block = spec[name]
+		local priced = type(block) == "table" and (block.cost or block.baseCost)
+		if
+			priced
+			and type(block.growth) == "number"
+			and (block.growth < low or block.growth > high)
+		then
+			table.insert(
+				out,
+				`{rule.id}: {name} grows x{block.growth} a copy (window {low}-{high})`
+			)
+		end
+	end
+end
+
+function Pacing.check(report: any, template: string, spec: any?): { string }
 	local out = {}
+	local growth = Engagement.rule(Pacing.RULES, "R07_cost_growth")
+	if spec and table.find(Engagement.forGenre(Pacing.RULES, template, "lint"), growth) then
+		costGrowth(out, growth, spec)
+	end
 	for _, rule in Engagement.forGenre(Pacing.RULES, template, "sim") do
 		if rule.id == "R03_unlock_gap_first10" then
 			gapRule(out, rule, report.unlocks, 0, 600)

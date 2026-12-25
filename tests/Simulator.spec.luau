@@ -419,4 +419,17 @@ return function(t)
 		t.expect(table.concat(Rules.eventBonuses(LiveEvents, saturday), ",") == "0.5", "weekend")
 		t.expect(#Rules.eventBonuses(LiveEvents, saturday - 600) == 2, "both at once on a weekend")
 	end)
+
+	t.test("HUD slots fit phone, tablet and console, the rail one per GoalRail slot", function()
+		local Fit = require("../packages/framework/src/device/Fit")
+		local Slots = require("../templates/simulator/src/shared/Slots")
+		local findings = Fit.audit(Slots)
+		t.expect(#findings == 0, table.concat(findings, "; "))
+		local GoalRail = require("../packages/framework/src/GoalRail")
+		t.expect(Slots.goals.count == GoalRail.MAX_SLOTS, "goal rail slots")
+		t.expect(
+			Slots.train.tap and Slots.train.size[2] >= Slots.upgrade.size[2],
+			"Train is the big button"
+		)
+	end)
 end
