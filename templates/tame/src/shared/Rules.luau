@@ -238,7 +238,7 @@ Rules.migrations = {
 	end,
 }
 
-Rules.TEXT = { release = "Release" }
+Rules.TEXT = { release = "Release", stop = "Stop!" }
 
 -- Tame results as player text (string table) and their game feel. The miss is the comedy
 -- block's funny fail: the creature zooms off.
