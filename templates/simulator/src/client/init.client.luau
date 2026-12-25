@@ -402,15 +402,11 @@ local function refreshPanel()
 		for _, entry in set.entries do
 			table.insert(names, entry.text)
 		end
-		make(
-			"TextLabel",
-			{
-				Size = UDim2.new(1, 0, 0, 32),
-				TextScaled = true,
-				Text = `{set.name} {set.count} ({set.percent}%) {set.bonus}`,
-			},
-			board
-		)
+		make("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 32),
+			TextScaled = true,
+			Text = `{set.name} {set.count} ({set.percent}%) {set.bonus}`,
+		}, board)
 		make(
 			"TextLabel",
 			{ Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = table.concat(names, ", ") },
