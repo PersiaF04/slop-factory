@@ -16,6 +16,28 @@ local Visits = {}
 
 Visits.SETTINGS = { "everyone", "friends", "nobody" }
 
+-- The host's next setting, for a HUD button that cycles everyone -> friends -> nobody.
+function Visits.nextSetting(current: string): Setting
+	return Visits.SETTINGS[(table.find(Visits.SETTINGS, current) or 0) % #Visits.SETTINGS + 1] :: any
+end
+
+-- The next other player after `last` in user-id order, wrapping round; nil when alone.
+function Visits.nextHost(userIds: { number }, me: number, last: number?): number?
+	local others = {}
+	for _, userId in userIds do
+		if userId ~= me then
+			table.insert(others, userId)
+		end
+	end
+	table.sort(others)
+	for _, userId in others do
+		if last == nil or userId > last then
+			return userId
+		end
+	end
+	return others[1]
+end
+
 function Visits.new(options: Options)
 	local self = {}
 
