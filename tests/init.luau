@@ -47,6 +47,7 @@ local SPECS = {
 	Playtest = require("./Playtest.spec"),
 	PlaytestGate = require("./PlaytestGate.spec"),
 	Sim = require("./Sim.spec"),
+	EngagementRules = require("./EngagementRules.spec"),
 	Dashboard = require("./Dashboard.spec"),
 	FactorySchema = require("./FactorySchema.spec"),
 	FactorySpec = require("./FactorySpec.spec"),
