@@ -116,8 +116,8 @@ return function(t)
 	end)
 
 	t.test("compliance refuses an unmarked post once the series is paid", function()
-		local spec = Spec.parse(fs.readFile("games/kite-rush/spec.yaml"), "simulator")
-		local post = Export.manifests(spec).shorts[1]
+		local kite = Spec.parse(fs.readFile("games/kite-rush/spec.yaml"), "simulator")
+		local post = Export.manifests(kite).shorts[1]
 		t.expect(not post.paidPartnership and post.overlay == nil, "organic posts carry no Ad")
 		t.expect(#Export.compliance(post, false) == 0, "an organic post may go out")
 		local problems = Export.compliance(post, true)
