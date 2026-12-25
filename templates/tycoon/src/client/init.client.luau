@@ -71,6 +71,28 @@ for index, product in Config.monetization.products do
 	end)
 end
 
+-- Global rebirth board (server-built rows), toggled from the top corner so it never covers play.
+local board = Instance.new("ScrollingFrame")
+board.Size, board.Position = UDim2.fromScale(0.26, 0.45), UDim2.fromScale(0.72, 0.24)
+board.AutomaticCanvasSize, board.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
+board.BackgroundTransparency, board.Visible, board.Parent = 0.5, false, gui
+Instance.new("UIListLayout").Parent = board
+button("Top", 0.74, 0.14, function()
+	board.Visible = not board.Visible
+end)
+task.spawn(function()
+	ReplicatedStorage:WaitForChild("BoardSync").OnClientEvent:Connect(function(rows: { string })
+		for _, child in board:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		for _, row in rows do
+			label({ Parent = board, Text = row, Size = UDim2.new(1, 0, 0, 32) })
+		end
+	end)
+end)
+
 local function refresh()
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.cash)
