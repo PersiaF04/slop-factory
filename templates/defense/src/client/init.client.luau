@@ -15,6 +15,7 @@ local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local Style = require(ReplicatedStorage.Framework.Style)
+local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Defense.Rules)
 local Trade = require(ReplicatedStorage.Defense.Trade)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -30,7 +31,8 @@ gui.Name, gui.ResetOnSpawn = "DefenseUI", false
 -- which Feedback plays honour (#342).
 remotes:WaitForChild("SetAccessibility")
 local settings = Accessibility.defaults()
-(remotes:WaitForChild("AccessibilitySync") :: RemoteEvent).OnClientEvent:Connect(function(next)
+local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
+accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
@@ -320,6 +322,31 @@ button("Trade", UDim2.fromScale(0.86, 0.86), function()
 end)
 refreshLobby()
 showGoals()
+
+-- Other players' Rare-or-better summons, toasted for a few seconds in their rarity colour.
+local toast = make("TextLabel", {
+	Size = UDim2.fromScale(0.5, 0.05),
+	Position = UDim2.fromScale(0.6, 0.19),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextScaled = true,
+	BackgroundTransparency = 0.6,
+	Visible = false,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, toast)
+local shown = 0
+remotes:WaitForChild("RewardToast").OnClientEvent:Connect(function(pull)
+	if pull.player ~= player.DisplayName then
+		shown += 1
+		local mine = shown
+		toast.Text = RewardFx.toastText(pull.player, pull.item, pull.rarity)
+		toast.TextColor3 =
+			Color3.fromHex(RewardFx.rarityColour(Config.collection.rarities, pull.rarity))
+		toast.Visible = true
+		task.delay(4, function()
+			toast.Visible = mine ~= shown and toast.Visible -- a newer toast keeps its own timer
+		end)
+	end
+end)
 
 OnboardingHint.mount(gui, player, 0.68) -- first-minute hints, clear of the lobby panel
 gui.Parent = player:WaitForChild("PlayerGui")

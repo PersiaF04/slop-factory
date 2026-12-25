@@ -160,6 +160,7 @@ function sync(player: Player, data: any)
 	player:SetAttribute("Revives", data.revives)
 	player:SetAttribute("Keys", data.keys)
 	player:SetAttribute("Rested", data.rested)
+	player:SetAttribute("Pity", data.pity)
 	bagSent:FireClient(player, data.inventory)
 	goalsSent:FireClient(player, Rules.goals(Config, data))
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -254,7 +255,7 @@ local function kill(player: Player, data: any, body: BasePart)
 	end
 	local item = Gear.drop(entry.enemy, random, function()
 		return Odds.roll(gearPool, 1, random)
-	end)
+	end, data, Config.gear.pity)
 	if item then
 		loot(player, data, item)
 	end
