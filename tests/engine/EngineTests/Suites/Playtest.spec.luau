@@ -7,7 +7,9 @@ local describe, expect, it = JestGlobals.describe, JestGlobals.expect, JestGloba
 local Bots = ReplicatedStorage.Playtest
 local Harness = require(Bots.Harness)
 local FRAMEWORK = {}
-for _, name in { "Collectibles", "Economy", "Inventory", "Multipliers", "Odds", "Playtest" } do
+for _, name in
+	{ "Collectibles", "Economy", "Inventory", "Multipliers", "Odds", "Playtest", "Rebirth" }
+do
 	FRAMEWORK[name] = require(ReplicatedStorage.Framework[name])
 end
 

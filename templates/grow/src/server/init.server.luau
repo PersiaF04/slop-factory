@@ -150,18 +150,39 @@ remote("BuySeed", { Validate.oneOf(seedIds) }, function(player, data, id)
 		onboarding.did(player, "BuySeed")
 	end
 end)
+-- Game feel (#295): one event per confirmed action tells the owner's client what to play; a
+-- harvest tapped too early is the comedy block's funny fail, at most every 3 seconds.
+local feel = Instance.new("RemoteEvent")
+feel.Name, feel.Parent = "GrowFeel", remotes
+local lastFail: { [Player]: number } = {}
+
 remote("Plant", { bedCheck, Validate.oneOf(seedIds) }, function(player, data, bed, id)
 	local bonus, growth = perks(player)
 	local timer = growth / (1 + social.bonus(player)) -- friends nearby grow crops faster
 	if Rules.plant(Config, data, bed, id, os.time(), timer, bonus) then
+		feel:FireClient(player, "Plant", 0)
 		onboarding.did(player, "Plant")
 	end
 end)
 remote("Harvest", { bedCheck }, function(player, data, bed)
 	local weather = Rules.weather(Config, os.time())
-	if Rules.harvest(Config, data, bed, os.time(), roll, weather and weather.boost) then
+	local crop = Rules.harvest(Config, data, bed, os.time(), roll, weather and weather.boost)
+	if crop then
+		local worth = Rules.value(Config, crop, data)
+		feel:FireClient(player, if crop.mutation then "Wow" else "Harvest", worth, crop.mutation)
+		if Rules.announces(Config, crop.mutation) then
+			local seed = Rules.seed(Config, crop.seed).name
+			for _, other in Players:GetPlayers() do
+				if other ~= player then
+					feel:FireClient(other, "Rare", 0, player.DisplayName, crop.mutation, seed)
+				end
+			end
+		end
 		moments.mark("harvest")
 		onboarding.did(player, "Harvest")
+	elseif data.beds[tostring(bed)] and os.clock() - (lastFail[player] or -math.huge) >= 3 then
+		lastFail[player] = os.clock()
+		feel:FireClient(player, "Fail", 0)
 	end
 end)
 remote("ClaimDaily", {}, function(player, data)
@@ -230,11 +251,11 @@ local function buildPlot(player: Player, index: number)
 	stand.Parent = floor
 	stand.Touched:Connect(function(hit)
 		local data = saves.get(player)
-		if
-			data
-			and hit.Parent == player.Character
-			and Rules.sell(Config, economy, player, data) > 0
-		then
+		local earned = if data and hit.Parent == player.Character
+			then Rules.sell(Config, economy, player, data)
+			else 0
+		if data and earned > 0 then
+			feel:FireClient(player, "Sell", earned)
 			analytics.onboarding(player, "FirstCollect")
 			onboarding.rewarded(player)
 			onboarding.did(player, "Sell")
@@ -330,6 +351,7 @@ Players.PlayerRemoving:Connect(function(player)
 	onboarding.left(player)
 	Rules.release(plots, player)
 	soilOf[player] = nil
+	lastFail[player] = nil
 	if plotOf[player] then
 		plotOf[player]:Destroy()
 		plotOf[player] = nil

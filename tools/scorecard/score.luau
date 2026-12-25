@@ -9,7 +9,9 @@ local Sim = require("../sim/sim")
 local Harness = require("../../tests/playtest/Harness")
 
 local FRAMEWORK = {}
-for _, module in { "Collectibles", "Economy", "Inventory", "Multipliers", "Odds", "Playtest" } do
+for _, module in
+	{ "Collectibles", "Economy", "Inventory", "Multipliers", "Odds", "Playtest", "Rebirth" }
+do
 	FRAMEWORK[module] = require(`../../packages/framework/src/{module}`)
 end
 

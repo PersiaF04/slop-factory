@@ -40,7 +40,7 @@
         "currency": { "type": "string" },
         "baseCost": { "type": "integer", "minimum": 1 },
         "growth": { "type": "number", "minimum": 1 },
-        "bonusPerRebirth": { "type": "number", "minimum": 0 },
+        "bonusPerRebirth": { "type": "number", "minimum": 0, "$comment": "Compounds: x(1 + bonus) Cash for each rebirth." },
         "reset": { "type": "array", "items": { "type": "string" } }
       }
     },
