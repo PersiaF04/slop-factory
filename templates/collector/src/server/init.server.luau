@@ -16,6 +16,7 @@ local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Collector.Rules)
 local SaveSchema = require(Framework.SaveSchema)
+local Trades = require(Framework.Trades)
 local Saves = require(Framework.Saves)
 local Validate = require(Framework.Validate)
 
@@ -138,6 +139,86 @@ remote("Tag", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
 	end
 end)
 
+-- Trades (#5): both players ask each other, offer stored characters, then both confirm.
+-- Placed (and so carried) characters can't be offered: Trades refuses equipped items.
+local trades = Trades.new({
+	inventory = Inventory.new({
+		collection = collection,
+		capacity = Config.base.storage,
+		slots = 0,
+	}),
+	getData = saves.get,
+	maxValueRatio = Config.trade.maxValueRatio,
+})
+local asked: { [Player]: Player } = {}
+local tradeOf: { [Player]: any } = {}
+local tradeSync = event("TradeSync")
+
+-- Sends each side its view: the other player, both offers (theirs as character ids), confirms.
+local function syncTrade(trade: any, open: boolean)
+	for index, player in trade.players do
+		local other = trade.players[3 - index]
+		local otherData = saves.get(other)
+		local theirs = {}
+		for _, uid in trade.offers[other] do
+			local item = otherData and otherData.inventory[uid]
+			table.insert(theirs, if item then item.id else "?")
+		end
+		tradeOf[player] = if open then trade else nil
+		tradeSync:FireClient(
+			player,
+			if open
+				then {
+					with = other.UserId,
+					mine = trade.offers[player],
+					theirs = theirs,
+					confirmed = { trade.confirmed[player] == true, trade.confirmed[other] == true },
+				}
+				else nil
+		)
+		local data = saves.get(player)
+		if data then
+			inventorySync:FireClient(player, data.inventory)
+		end
+	end
+end
+
+remote("TradeAsk", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	local other = Players:GetPlayerByUserId(userId)
+	if other and saves.get(other) and Rules.ask(asked, player, other) then
+		local trade = trades.open(player, other)
+		if trade then
+			syncTrade(trade, true)
+		end
+	end
+end)
+
+remote("TradeOffer", { Rules.uidList(Config.trade.size) }, function(player, _, uids)
+	local trade = tradeOf[player]
+	if trade and trades.offer(trade, player, uids) then
+		syncTrade(trade, true)
+	end
+end)
+
+remote("TradeConfirm", {}, function(player)
+	local trade = tradeOf[player]
+	if trade then
+		trades.confirm(trade, player)
+		syncTrade(
+			trade,
+			not (trade.confirmed[trade.players[1]] and trade.confirmed[trade.players[2]])
+		)
+	end
+end)
+
+remote("TradeCancel", {}, function(player)
+	local trade = tradeOf[player]
+	if trade then
+		trades.close(trade)
+		syncTrade(trade, false)
+	end
+end)
+
 -- Every second: pay income, then send the shared world state to every client.
 task.spawn(function()
 	local sinceOffer = math.huge
@@ -207,6 +288,11 @@ end)
 
 Players.PlayerRemoving:Connect(function(player)
 	Heist.forget(heist, player)
+	asked[player] = nil
+	if tradeOf[player] then
+		trades.close(tradeOf[player])
+		syncTrade(tradeOf[player], false)
+	end
 	local pad = plotOf[player] and workspace:FindFirstChild(`Base{plotOf[player]}`)
 	if pad then
 		pad:Destroy()
