@@ -149,8 +149,12 @@ for i = 1, 4 do
 				for _, technique in Config.techniques do
 					damage = if technique.id == slot.id then technique.damage else damage
 				end
-				local feel =
-					{ target = slot.button, amount = damage, lowEnd = Device.read().lowEnd, settings = settings }
+				local feel = {
+					target = slot.button,
+					amount = damage,
+					lowEnd = Device.read().lowEnd,
+					settings = settings,
+				}
 				Feedback.play(gui, "Hit", "reward", feel)
 			end
 		end
@@ -254,16 +258,36 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 	local moments, lowEnd = Rules.moments(lastView, view), Device.read().lowEnd
 	lastView = view
 	if moments.trained then
-		Feedback.play(gui, "Train", "tap", { amount = moments.trained, lowEnd = lowEnd , settings = settings })
+		Feedback.play(
+			gui,
+			"Train",
+			"tap",
+			{ amount = moments.trained, lowEnd = lowEnd, settings = settings }
+		)
 	end
 	if moments.gear then
-		Feedback.play(gui, "Gear", "reward", { target = gearButton, lowEnd = lowEnd , settings = settings })
+		Feedback.play(
+			gui,
+			"Gear",
+			"reward",
+			{ target = gearButton, lowEnd = lowEnd, settings = settings }
+		)
 	end
 	if moments.ascended then
-		Feedback.play(gui, "Ascend", "wow", { target = header, lowEnd = lowEnd , settings = settings })
+		Feedback.play(
+			gui,
+			"Ascend",
+			"wow",
+			{ target = header, lowEnd = lowEnd, settings = settings }
+		)
 	end
 	if (moments.rankUp or moments.unlocked) and not moments.ascended then
-		Feedback.play(gui, "RankUp", "wow", { target = header, lowEnd = lowEnd , settings = settings })
+		Feedback.play(
+			gui,
+			"RankUp",
+			"wow",
+			{ target = header, lowEnd = lowEnd, settings = settings }
+		)
 	end
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.coins)
@@ -326,9 +350,7 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		-- Default motion settings until this template reads the player's own (Accessibility).
-		local shake = if Device.read().lowEnd
-			then 0
-			else Accessibility.shake(settings, 0.3)
+		local shake = if Device.read().lowEnd then 0 else Accessibility.shake(settings, 0.3)
 		if character and tier.palette then
 			AvatarFx.charge(character, tier.palette, tier.aura, forms.charge, shake, function()
 				burst()
@@ -380,15 +402,25 @@ remotes:WaitForChild("DuelSync").OnClientEvent:Connect(function(duel)
 	duelLine.Visible = true
 	if duel.invite then
 		duelLine.Text = `⚔ {duel.invite} ?`
-		Feedback.play(gui, "DuelInvite", "tap", { target = duelButton , settings = settings })
+		Feedback.play(gui, "DuelInvite", "tap", { target = duelButton, settings = settings })
 	elseif duel.opponent then
 		duelLine.Text = `❤ {duel.health}  ⚔  {duel.opponent} ❤ {duel.theirs}`
 	elseif duel.won then
 		duelLine.Text = `🏆 +{duel.won} {Config.coins}`
-		Feedback.play(gui, "DuelWin", "wow", { target = duelLine, amount = duel.won , settings = settings })
+		Feedback.play(
+			gui,
+			"DuelWin",
+			"wow",
+			{ target = duelLine, amount = duel.won, settings = settings }
+		)
 	else
 		duelLine.Text = if duel.forfeit then "🏆" else "💫"
-		Feedback.play(gui, "DuelEnd", if duel.lost then "fail" else "reward", { target = duelLine , settings = settings })
+		Feedback.play(
+			gui,
+			"DuelEnd",
+			if duel.lost then "fail" else "reward",
+			{ target = duelLine, settings = settings }
+		)
 	end
 	if not duel.opponent then
 		task.delay(if duel.invite then Config.duel.inviteSeconds else 4, function()

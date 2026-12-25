@@ -135,8 +135,12 @@ end
 -- their pad, a cash pop on every cleared wave (a wow on boss waves), a wobble on a leak.
 local function feel(before: any, after: any)
 	for _, event in Feel.events(Config, before, after, me) do
-		local opts =
-			{ at = event.spot and pads[event.spot], amount = event.amount, target = status, settings = settings }
+		local opts = {
+			at = event.spot and pads[event.spot],
+			amount = event.amount,
+			target = status,
+			settings = settings,
+		}
 		if event.action == "Place" then
 			Feedback.play(gui, "Place", event.kind, opts)
 		elseif event.action == "Upgrade" then

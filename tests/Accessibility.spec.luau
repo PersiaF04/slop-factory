@@ -277,7 +277,8 @@ return function(t)
 		end)
 		t.test(`{template}: a v1 save gains the settings defaults`, function()
 			local config = require(`../templates/{template}/src/shared/Config`)
-			local rules = require(`../templates/{template}/src/shared/{DEFAULTS[template] or "Rules"}`)
+			local rules =
+				require(`../templates/{template}/src/shared/{DEFAULTS[template] or "Rules"}`)
 			local defaults = rules.defaults(config)
 			defaults.settings = Accessibility.defaults()
 			local save = SaveSchema.new({
