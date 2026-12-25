@@ -15,7 +15,7 @@ local LiveOps = {}
 LiveOps.STORE, LiveOps.ENTRY, LiveOps.POLL_SECONDS = "LiveConfig", "live", 60
 
 export type Options = {
-	config: any, -- Config.liveops: { streak: { currency, rewards, resetHour }?, events }
+	config: any, -- Config.liveops: { streak: { currency, rewards, resetHour, pause? }?, events }
 	saves: any, -- Saves: get(player) -> data?
 	economy: any, -- Economy
 	multipliers: { [string]: { number } }, -- the Multipliers stack whose `event` source we own
@@ -32,8 +32,14 @@ end
 
 function LiveOps.new(options: Options)
 	local streak = options.config.streak
+	-- `pause`: a missed day pauses the streak instead of restarting it (DailyStreak).
 	local daily = streak
-		and { currency = streak.currency, rewards = streak.rewards, resetHourUtc = streak.resetHour }
+		and {
+			currency = streak.currency,
+			rewards = streak.rewards,
+			resetHourUtc = streak.resetHour,
+			pause = streak.pause,
+		}
 	local now: () -> number = options.clock
 		or function(): number
 			return workspace:GetServerTimeNow()

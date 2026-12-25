@@ -31,7 +31,8 @@
         "properties": {
           "currency": { "type": "string", "minLength": 1 },
           "rewards": { "type": "array", "minItems": 1, "maxItems": 31, "items": { "type": "integer", "minimum": 1 } },
-          "resetHour": { "type": "integer", "minimum": 0, "maximum": 23 }
+          "resetHour": { "type": "integer", "minimum": 0, "maximum": 23 },
+          "pause": { "type": "boolean", "$comment": "true: a missed day pauses the streak instead of restarting it" }
         }
       },
       "events": {
