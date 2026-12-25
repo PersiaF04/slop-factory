@@ -12,7 +12,6 @@ local PENDING = {
 	tame = true,
 	rng = true,
 	defense = true,
-	rpg = true,
 	fighter = true,
 }
 
