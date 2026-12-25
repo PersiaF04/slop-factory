@@ -1,0 +1,25 @@
+{
+  "name": "brinehollow-quest",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": { "$properties": { "StreamingEnabled": true } },
+    "ReplicatedStorage": {
+      "Framework": { "$path": "../../packages/framework/src" },
+      "Rpg": {
+        "$className": "Folder",
+        "Combat": { "$path": "../../templates/rpg/src/shared/Combat.luau" },
+        "Dungeon": { "$path": "../../templates/rpg/src/shared/Dungeon.luau" },
+        "Gear": { "$path": "../../templates/rpg/src/shared/Gear.luau" },
+        "Hud": { "$path": "../../templates/rpg/src/shared/Hud.luau" },
+        "Party": { "$path": "../../templates/rpg/src/shared/Party.luau" },
+        "Quests": { "$path": "../../templates/rpg/src/shared/Quests.luau" },
+        "Rules": { "$path": "../../templates/rpg/src/shared/Rules.luau" },
+        "Config": { "$path": "Config.luau" }
+      }
+    },
+    "ServerScriptService": { "Server": { "$path": "../../templates/rpg/src/server" } },
+    "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "../../templates/rpg/src/client" } } },
+    "LocalizationService": { "Game": { "$path": "Localization.csv" } },
+    "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }
+  }
+}

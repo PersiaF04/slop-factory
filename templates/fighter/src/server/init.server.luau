@@ -138,6 +138,7 @@ guarded("Train", { Validate.oneOf(Config.stats) }, 4, function(player, data, sta
 		* Raid.multiplier(Config, data, now)
 		* Rules.gearMultiplier(Config, data)
 		* (1 + Rules.event(Config, os.time()))
+		* Rules.ascendMultiplier(Config, data)
 	if Rules.train(Config, data, stat, now, multiplier) then
 		onboarding.did(player, "Train")
 		earned(player, data, Rules.rank(Config, Rules.total(Config, data)).id)
@@ -162,6 +163,14 @@ guarded("BuyGear", { Validate.oneOf(gearIds) }, 2, function(player, data, id)
 			"Shop",
 			id
 		)
+	end
+end)
+
+-- Ascension: the intent takes no arguments; Rules.ascend checks the stats on the server.
+guarded("Ascend", {}, 1, function(player, data)
+	if Rules.ascend(Config, data) then
+		analytics.custom(player, "Rebirth", data.ascensions)
+		analytics.onboarding(player, "FirstRebirth")
 	end
 end)
 

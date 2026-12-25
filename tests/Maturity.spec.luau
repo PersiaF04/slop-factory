@@ -27,8 +27,9 @@ return function(t)
 		t.expect(string.find(summon, "Paid random items: yes (Summon cost Robux", 1, true), summon)
 		t.expect(string.find(kite, "Violence: none (no combat in simulator", 1, true))
 		t.expect(string.find(kite, "Paid item trading: no", 1, true))
+		-- Wisp RNG's rolls are free, but its Robux Luck Potion changes their odds (#320).
 		local wisp = answers("wisp-rng")
-		t.expect(string.find(wisp, "Paid random items: none", 1, true), wisp)
+		t.expect(string.find(wisp, "Paid random items: yes (Wisp RNG cost", 1, true), wisp)
 		local fighter = answers("kettle-spirit-academy")
 		t.expect(string.find(fighter, "Violence: mild (fighter combat", 1, true), fighter)
 		local _, traded = Maturity.answers({
