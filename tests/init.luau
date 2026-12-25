@@ -78,6 +78,7 @@ local SPECS = {
 	DeviceCheck = require("./DeviceCheck.spec"),
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
 	DailyStreak = require("./DailyStreak.spec"),
+	Readme = require("./Readme.spec"),
 	LiveEvents = require("./LiveEvents.spec"),
 	RemoteConfig = require("./RemoteConfig.spec"),
 	LiveOps = require("./LiveOps.spec"),
