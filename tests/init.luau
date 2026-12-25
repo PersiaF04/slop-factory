@@ -53,6 +53,7 @@ local SPECS = {
 	Audience = require("./Audience.spec"),
 	AnalyticsTiers = require("./AnalyticsTiers.spec"),
 	Maturity = require("./Maturity.spec"),
+	ContentLint = require("./ContentLint.spec"),
 	Text = require("./Text.spec"),
 	TextGate = require("./TextGate.spec"),
 	Rng = require("./Rng.spec"),
