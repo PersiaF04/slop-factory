@@ -12,4 +12,4 @@ Short records, newest last. Change a decision by adding a new entry that superse
 
 ## CI runs on the self-hosted harmony runner (2026-12-25)
 
-Hosted Actions minutes for this private repo are billed, and the account hit its limit, so CI runs on the free ARM64 runner on the harmony server. `tools/ci-tools.sh` installs the `rokit.toml` versions for the runner's CPU. Rojo moved to 7.8.1, the first pinned line with an ARM64 build. Selene publishes no ARM64 build, so the runner host provides selene 0.27.1 compiled from source.
+Hosted Actions minutes for this private repo are billed, and the account hit its limit, so CI runs on the free ARM64 runner on the harmony server. `tools/ci-tools.sh` installs the `rokit.toml` versions for the runner's CPU. Rojo moved to 7.8.1, the first pinned line with an ARM64 build. Selene publishes no ARM64 build, and the luau-lsp 1.32.0 "arm64" release holds an x86_64 binary, so the runner host provides selene 0.27.1 and luau-lsp 1.32.0 compiled from source.
