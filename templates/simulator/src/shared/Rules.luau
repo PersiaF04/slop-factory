@@ -270,13 +270,68 @@ function Rules.goals(config: any, seen: any): { any }
 	return queue
 end
 
+-- Return hooks, on the server's clock (unix seconds, UTC). The daily streak pays the egg's
+-- currency in egg-sized steps (day 1 is a free egg); offline earnings pay a fifth of a train a
+-- second at the player's best zone and multiplier, for at most 8 hours away.
+Rules.DAILY_EGGS = { 1, 1, 2, 2, 3, 3, 5 }
+Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
+Rules.HOOK_TEXT = { daily = "Day %d streak: +%s %s", away = "While you were away: +%s %s" }
+
+-- The framework DailyStreak config for this game.
+function Rules.daily(config: any): any
+	local rewards = {}
+	for day, eggs in Rules.DAILY_EGGS do
+		rewards[day] = eggs * config.egg.cost
+	end
+	return { currency = config.egg.currency, rewards = rewards, resetHourUtc = 0 }
+end
+
+-- The highest-bonus zone the player owns (where offline training happens).
+function Rules.bestZone(config: any, data: any): string
+	local best = config.zones[1]
+	for _, zone in config.zones do
+		if zone.bonus > best.bonus and Rules.isUnlocked(config, data, zone.id) then
+			best = zone
+		end
+	end
+	return best.id
+end
+
+-- Offline earnings for the time since data.lastSeen, at `rate` per train; 0 for a new save
+-- or a short gap.
+function Rules.offline(data: any, rate: number, now: number): number
+	local away = math.min(now - data.lastSeen, Rules.OFFLINE.cap)
+	if data.lastSeen <= 0 or away < Rules.OFFLINE.min then
+		return 0
+	end
+	return math.floor(away * Rules.OFFLINE.trainsPerSecond * rate)
+end
+
+-- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
+-- offline earnings on the first v2 join).
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.daily = data.daily or { day = -2, streak = 0 }
+		data.lastSeen = data.lastSeen or 0
+		return data
+	end,
+}
+
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
 	for _, currency in config.currencies do
 		currencies[currency] = 0
 	end
-	return { currencies = currencies, zones = {}, rebirths = 0, inventory = {}, nextUid = 0 }
+	return {
+		currencies = currencies,
+		zones = {},
+		rebirths = 0,
+		inventory = {},
+		nextUid = 0,
+		daily = { day = -2, streak = 0 },
+		lastSeen = 0,
+	}
 end
 
 return Rules

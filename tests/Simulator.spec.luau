@@ -13,9 +13,11 @@ return function(t)
 	t.test("sample config passes the framework validators", function()
 		Collectibles.new(Config.collection)
 		Catalogue.new(Config.monetization, Config.currencies)
-		local fresh =
-			SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) })
-				:fresh()
+		local fresh = SaveSchema.new({
+			version = Config.saveVersion,
+			defaults = Rules.defaults(Config),
+			migrations = Rules.migrations,
+		}):fresh()
 		t.expect(
 			fresh.currencies.Breeze == 0 and fresh.currencies.Gems == 0 and fresh.rebirths == 0
 		)
@@ -216,5 +218,21 @@ return function(t)
 		seen.pets = { puff_sprite = true, leaf_glider = true, gale_moth = true, thunder_ray = true }
 		queue = Rules.goals(Config, seen)
 		t.expect(#queue == 1 and queue[1].id == "rebirth:2", "a rebirth goal is never missing")
+	end)
+
+	t.test("return hooks: egg-sized streak rewards and capped offline earnings", function()
+		local daily = Rules.daily(Config)
+		t.expect(daily.rewards[1] == Config.egg.cost and daily.rewards[7] == 5 * Config.egg.cost)
+		t.expect(daily.currency == Config.egg.currency)
+		local data = Rules.defaults(Config)
+		t.expect(Rules.offline(data, 10, 1e9) == 0, "new save: no offline pay")
+		data.lastSeen = 1000
+		t.expect(Rules.offline(data, 10, 1059) == 0, "under a minute away")
+		t.expect(Rules.offline(data, 10, 1000 + 600) == 1200, "10 min at 0.2 trains/s of 10")
+		t.expect(Rules.offline(data, 10, 1000 + 86400) == 8 * 3600 * 2, "capped at 8 hours")
+		t.expect(Rules.offline(data, 10, 500) == 0, "clock went backwards")
+		t.expect(Rules.bestZone(Config, data) == "meadow")
+		data.zones = { cliffs = true, peak = true }
+		t.expect(Rules.bestZone(Config, data) == "peak")
 	end)
 end

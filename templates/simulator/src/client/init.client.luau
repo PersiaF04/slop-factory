@@ -280,5 +280,35 @@ remotes.BoardSync.OnClientEvent:Connect(function(rows: { string })
 	end
 end)
 
+-- Join toasts for the return hooks (server-granted): offline earnings and the daily streak.
+local toast = make("TextLabel", {
+	Size = UDim2.fromScale(0.5, 0.1),
+	Position = UDim2.fromScale(0.5, 0.3),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextScaled = true,
+	Visible = false,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, toast)
+local toasts = {}
+remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, streak: number?)
+	local text = Rules.HOOK_TEXT
+	table.insert(
+		toasts,
+		if kind == "daily"
+			then string.format(
+				text.daily,
+				streak or 1,
+				Rules.abbreviate(amount),
+				Config.egg.currency
+			)
+			else string.format(text.away, Rules.abbreviate(amount), Config.train.currency)
+	)
+	toast.Text, toast.Visible = table.concat(toasts, "\n"), true
+	task.delay(6, function()
+		table.remove(toasts, 1)
+		toast.Text, toast.Visible = table.concat(toasts, "\n"), #toasts > 0
+	end)
+end)
+
 OnboardingHint.mount(gui, player) -- server-driven first-minute hints
 gui.Parent = player:WaitForChild("PlayerGui")

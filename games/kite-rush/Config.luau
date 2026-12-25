@@ -69,7 +69,7 @@ return {
 		growth = 1.6,
 		reset = { "Breeze" },
 	},
-	saveVersion = 1,
+	saveVersion = 2,
 	slug = "kite-rush",
 	template = "simulator",
 	theme = { accent = "#ffd43b", primary = "#4dabf7" },
