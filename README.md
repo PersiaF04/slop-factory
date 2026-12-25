@@ -52,7 +52,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 
 ## Spec fields
 
-Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), optional `audience`, `style` and `social` (`friendBonus`, `invites`, `visits`, `stealShield`, `paidTrading`), plus `template`, `name`, `slug`, `theme`, `saveVersion`, `monetization` and `art`. Per template (schemas in `tools/factory/schemas/`):
+Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy` (a one-line absurd `premise`, a `cast` with a comic flaw each, five or more running `gags`, and funny `fails`; kid-safe, kept out of `Config.luau`), optional `audience`, `style` and `social` (`friendBonus`, `invites`, `visits`, `stealShield`, `paidTrading`), plus `template`, `name`, `slug`, `theme`, `saveVersion`, `monetization` and `art`. Per template (schemas in `tools/factory/schemas/`):
 
 - `simulator`: `currencies`, `train`, `zones`, `egg`, `collection`, `inventory`, `rebirth`, `assets`, `publish`
 - `tycoon`: `currencies`, `cash`, `plots`, `buttons`, `idle`, `rebirth`

@@ -5,6 +5,13 @@ name: Tame a Glimmer
 slug: tame-a-glimmer
 uniqueMechanic: Calm wild glimmers with a timing minigame, then bond with them as followers
 # Short-form clip brief (#205); not shipped in the game.
+comedy:
+  premise: "Shy glowing critters that can only be calmed by people with good rhythm, so, not you."
+  cast:
+    - { who: "Moss Hopper", flaw: "hops away right before every tame" }
+    - { who: "Star Stag", flaw: "poses heroically whenever anyone looks" }
+  gags: ["Puddle Newt splashes you on a perfect beat", "Ember Fox's tail lights the grass, then apologises", "followers line up in size order", "the timing ring wobbles when it is nervous", "bonded glimmers do a tiny victory dance"]
+  fails: ["a missed beat sends the glimmer zooming off cartoon-style", "tripping in the pond makes every glimmer laugh"]
 promo:
   tone: cozy
   hooks:

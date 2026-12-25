@@ -5,7 +5,9 @@ local Distinct = {}
 Distinct.LIMIT = 0.5
 
 -- Identity and plumbing, not gameplay: a renamed copy must still look like a copy.
-local SKIP = { name = true, slug = true, saveVersion = true, publish = true, assets = true }
+-- The comedy brief is writing flavour, not the loop, so it never makes two games look alike.
+local SKIP =
+	{ name = true, slug = true, saveVersion = true, publish = true, assets = true, comedy = true }
 
 type Features = { loop: { [string]: boolean }, words: { [string]: boolean } }
 

@@ -5,6 +5,13 @@ name: Wisp RNG
 slug: wisp-rng
 uniqueMechanic: "Free timed rolls with a visible pity counter: 60 dry rolls guarantee an Epic or rarer wisp"
 # Short-form clip brief (#205); not shipped in the game.
+comedy:
+  premise: "Wisps that roll fate for you and are suspiciously smug about it."
+  cast:
+    - { who: "Dust Mote", flaw: "insists every roll is its best ever" }
+    - { who: "Ember Crown", flaw: "acts royal; is mostly smoke" }
+  gags: ["near-misses get a dramatic record-scratch", "Luck Potions taste like socks", "the odds board winks at you", "Moth Glow follows you around between rolls", "auto-roll falls asleep mid-spin"]
+  fails: ["a bad roll makes your wisp sigh and deflate", "a rare miss triggers a slow-mo freeze-frame"]
 promo:
   tone: hype
   hooks: ["One in two hundred on my first try", "Pity saved me at roll 60", "Rolling until the Void Halo"]

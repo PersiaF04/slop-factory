@@ -5,6 +5,13 @@ name: Goofball Heist
 slug: goofball-heist
 uniqueMechanic: Grab goofballs off a shared conveyor and sneak them out of rival bases before the tag
 # Short-form clip brief (#205); not shipped in the game.
+comedy:
+  premise: "Snack-shaped goofballs ride a conveyor and everyone is trying to steal them, very badly."
+  cast:
+    - { who: "Sir Wobblesock", flaw: "thinks he is a master of disguise; is a sock" }
+    - { who: "Pickle Pharaoh", flaw: "demands a royal parade every time he is stolen" }
+  gags: ["Toastronaut pops out of his slot when nervous", "every lock beeps a tiny anthem", "the belt speeds up whenever someone says 'easy'", "Bagelphant gets stuck in doorways", "stolen goofballs wave goodbye to their old base"]
+  fails: ["tagged thieves freeze in a dramatic slow-mo pose", "dropped goofballs bounce away giggling"]
 promo:
   tone: silly
   hooks:

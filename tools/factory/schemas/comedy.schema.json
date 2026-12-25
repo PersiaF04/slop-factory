@@ -1,0 +1,21 @@
+{
+  "$comment": "The `comedy` block every spec carries (#205): funny is the hook. Kid-safe: silly, absurd, slapstick; never mean, adult, or at a real person's expense.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["premise", "cast", "gags", "fails"],
+  "properties": {
+    "premise": { "type": "string", "minLength": 10 },
+    "cast": {
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["who", "flaw"],
+        "properties": {
+          "who": { "type": "string", "minLength": 2 },
+          "flaw": { "type": "string", "minLength": 6 }
+        }
+      }
+    },
+    "gags": { "type": "array", "minItems": 5, "items": { "type": "string", "minLength": 6 } },
+    "fails": { "type": "array", "minItems": 2, "items": { "type": "string", "minLength": 6 } }
+  }
+}
