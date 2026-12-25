@@ -105,4 +105,13 @@ return function(t)
 	t.test("the away note names what the base earned", function()
 		t.expect(View.away(900, "Cash") == "While you were away your base earned 900 Cash")
 	end)
+
+	t.test("feedback kinds: rare characters wow, losing one wobbles", function()
+		t.expect(View.fx(collection, "Buy", "wobblesock") == "reward")
+		t.expect(View.fx(collection, "Deliver", "moon_muffin") == "wow")
+		t.expect(View.fx(collection, "Steal", "moon_muffin") == "fail")
+		t.expect(View.fx(collection, "Grab", "toastronaut") == "tap")
+		t.expect(View.fx(collection, "Tag") == "reward" and View.fx(collection, "Tagged") == "fail")
+		t.expect(View.fx(collection, "Rebirth") == "wow")
+	end)
 end

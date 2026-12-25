@@ -1,14 +1,13 @@
 --!strict
 -- Scripted new player for the playtest bar (framework Playtest, #295 part 2): taps Train every
 -- cooldown, buys the training upgrade the goal rail leads with, hatches and equips pets, and
--- flies to the next zone once it can buy it, all through the real Rules. Framework pieces come from the caller: `economy`, `inventory`, `roll` (server
--- RNG, returns a collectible) and `total` (Multipliers.total).
-local Rules = require("../../templates/simulator/src/shared/Rules")
+-- flies to the next zone once it can buy it, all through the real Rules. Everything comes from the caller (Harness): the template's `rules`, `economy`,
+-- `inventory`, `roll` (server RNG, returns a collectible) and `total` (Multipliers.total).
 
 local Bot = {}
 
 function Bot.new(config: any, deps: any)
-	local economy, inventory, roll = deps.economy, deps.inventory, deps.roll
+	local Rules, economy, inventory, roll = deps.rules, deps.economy, deps.inventory, deps.roll
 	local data = Rules.defaults(config)
 	local zone = 1
 	local self = { data = data }

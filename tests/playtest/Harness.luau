@@ -1,0 +1,46 @@
+--!strict
+-- One playtest for Lune (tests/PlaytestGate.spec) and the engine test place (tests/engine): builds
+-- a template's new-player bot from injected modules, plays it for 10 minutes with a fixed seed
+-- and judges it against the #295 bar. Requires nothing, so both runtimes pass their own modules.
+local Harness = {}
+
+-- A template still below the bar, with its #295 lift part. The list only shrinks: a listed
+-- template that now passes fails until it is removed.
+Harness.PENDING = {} :: { [string]: string }
+Harness.SECONDS = 600
+
+-- `f`: framework modules (Collectibles, Economy, Inventory, Multipliers, Odds, Playtest);
+-- `t`: the template's Config, Rules and Bot. Returns (meets the verdict, report line).
+function Harness.play(template: string, f: any, t: any): (boolean, string)
+	local config = t.Config
+	local collection = f.Collectibles.new(config.collection)
+	local seed = 295 -- an LCG, the same in both runtimes: the playtest is deterministic
+	local bot = t.Bot.new(config, {
+		rules = t.Rules,
+		economy = f.Economy.new(config.currencies),
+		inventory = f.Inventory.new({
+			collection = collection,
+			capacity = config.inventory.capacity,
+			slots = config.inventory.slots,
+		}),
+		roll = function()
+			return f.Odds.roll(collection, 1, function()
+				seed = (seed * 1103515245 + 12345) % 2147483648
+				return seed / 2147483648
+			end)
+		end,
+		total = f.Multipliers.total,
+	})
+	local failures = f.Playtest.check(f.Playtest.run(bot, Harness.SECONDS, config.train.cooldown))
+	local verdict = if #failures == 0 then "pass" else table.concat(failures, "; ")
+	local report = `playtest {template}: {verdict}`
+	local pending = Harness.PENDING[template]
+	if pending and #failures == 0 then
+		return false, `{report}: remove {template} from PENDING`
+	elseif pending then
+		return true, `{report} (pending {pending})`
+	end
+	return #failures == 0, report
+end
+
+return Harness
