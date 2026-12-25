@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Raise.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Raise.Rules)
+local Style = require(ReplicatedStorage.Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("RaiseRemotes")
 local player = Players.LocalPlayer
 local accent = Color3.fromHex(Config.theme.accent)
@@ -17,12 +18,19 @@ local primary = Color3.fromHex(Config.theme.primary)
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "RaiseUI", false
+local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 
 local function make(class: string, parent: Instance, props: { [string]: any }): any
 	local o = Instance.new(class)
 	for key, value in props do
 		(o :: any)[key] = value
+	end
+	if o:IsA("TextLabel") or o:IsA("TextButton") then
+		(o :: any).Font = (Enum.Font :: any)[style.font]
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+			style.outline, Enum.ApplyStrokeMode.Border, o
 	end
 	o.Parent = parent
 	return o
