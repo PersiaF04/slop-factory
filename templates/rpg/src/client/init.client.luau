@@ -12,6 +12,7 @@ local Config = require(ReplicatedStorage.Rpg.Config)
 local Dungeon = require(ReplicatedStorage.Rpg.Dungeon)
 local Actions = require(Framework.device.Actions)
 local Accessibility = require(Framework.Accessibility)
+local AccessibilityPanel = require(Framework.AccessibilityPanel)
 local Feedback = require(Framework.Feedback)
 local GoalRail = require(Framework.GoalRail)
 local Hooks = require(ReplicatedStorage.Rpg.Hooks)
@@ -29,6 +30,15 @@ local style = Style.forAudience(Config.style, Config.audience) -- fonts and outl
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "RpgUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
+
+-- Accessibility settings: the panel mounts on the shared remotes; syncs update `motion`,
+-- which Feedback and RewardFx plays honour (#342).
+local motion = Accessibility.defaults()
+remotes:WaitForChild("SetAccessibility")
+remotes:WaitForChild("AccessibilitySync").OnClientEvent:Connect(function(next)
+	motion = next
+end)
+AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
@@ -129,7 +139,7 @@ abilityButton = button({
 }, function()
 	local ability = Hud.ability(Config, player:GetAttribute("Class") or "")
 	if ability then
-		Feedback.play(gui, "UseAbility", "tap", { target = abilityButton })
+		Feedback.play(gui, "UseAbility", "tap", { target = abilityButton, settings = motion })
 		remotes.UseAbility:FireServer(ability.id)
 	end
 end)
@@ -146,7 +156,7 @@ local function bindAbility(class: string)
 		gamepad = { Enum.KeyCode.ButtonX },
 	}, function(state)
 		if state == Enum.UserInputState.Begin then
-			Feedback.play(gui, "UseAbility", "tap", { target = abilityButton })
+			Feedback.play(gui, "UseAbility", "tap", { target = abilityButton, settings = motion })
 			remotes.UseAbility:FireServer(ability.id)
 		end
 	end)
@@ -217,9 +227,9 @@ local function xpFeedback()
 	end
 	local gain = if seen then Hud.xpGain(Config, seen.level, seen.xp, level, xp) else 0
 	if seen and level > seen.level then
-		Feedback.play(gui, "LevelUp", "wow", { target = status, amount = gain })
+		Feedback.play(gui, "LevelUp", "wow", { target = status, amount = gain, settings = motion })
 	elseif gain > 0 then
-		Feedback.play(gui, "Xp", "reward", { amount = gain })
+		Feedback.play(gui, "Xp", "reward", { amount = gain, settings = motion })
 	end
 	seen = { level = level, xp = xp }
 end
@@ -328,11 +338,11 @@ end
 local bagPanel = panel(UDim2.fromScale(0.32, 0.2))
 local inventory = {}
 local bagSeen = false
-local motion = Accessibility.defaults() -- the motion settings Feedback uses too
+-- `motion` (the synced settings) is declared with the panel mount above.
 remotes.Bag.OnClientEvent:Connect(function(items)
 	local gear, kind = Hud.drop(Config, inventory, items)
 	if gear and bagSeen then -- a drop: the rarest tier is a wow
-		Feedback.play(gui, "Drop", kind)
+		Feedback.play(gui, "Drop", kind, { settings = motion })
 		-- Reveal card (#295 part 18): rarity-coloured, held longer the rarer the drop.
 		local rarities = Config.gear.rarities
 		local hold = Accessibility.tween(motion, RewardFx.revealSeconds(rarities, gear.rarity))
