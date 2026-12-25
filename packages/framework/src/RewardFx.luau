@@ -60,6 +60,25 @@ function RewardFx.counterValue(from: number, to: number, t: number): number
 	return math.round(from + (to - from) * eased)
 end
 
+-- A rolling counter's state: what it shows, easing from `from` to the latest target `to`
+-- since `at`. Retargeting mid-roll starts from the value on screen, so it never jumps.
+export type Roll = { from: number, to: number, at: number, shown: number }
+
+function RewardFx.roller(value: number): Roll
+	return { from = value, to = value, at = 0, shown = value }
+end
+
+-- Advances `roll` to `now` towards `target` over `seconds` (0 snaps: reduced motion) and
+-- returns the value to show.
+function RewardFx.roll(roll: Roll, target: number, now: number, seconds: number): number
+	if target ~= roll.to then
+		roll.from, roll.to, roll.at = roll.shown, target, now
+	end
+	local t = if seconds <= 0 then 1 else (now - roll.at) / seconds
+	roll.shown = RewardFx.counterValue(roll.from, roll.to, t)
+	return roll.shown
+end
+
 -- At most MAX_VISIBLE items show at once; the rest stay queued for later slots.
 function RewardFx.take(queue: { any }, max: number?): { any }
 	local shown = math.min(#queue, max or RewardFx.MAX_VISIBLE)
