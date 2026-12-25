@@ -88,7 +88,8 @@
       "properties": {
         "currency": { "type": "string" },
         "perWave": { "type": "integer", "minimum": 0 },
-        "win": { "type": "integer", "minimum": 0 }
+        "win": { "type": "integer", "minimum": 0 },
+        "summonWin": { "type": "integer", "minimum": 0, "$comment": "Summon currency for a win, scaled by the difficulty's reward: a free path to summons" }
       }
     },
     "monetization": { "type": "object", "required": ["products", "passes"] },
