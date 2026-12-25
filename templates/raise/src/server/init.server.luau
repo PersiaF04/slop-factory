@@ -89,10 +89,11 @@ local passes = Monetization.start({
 })
 
 -- The world from the spec (#733): the meadow, the pen and the care, dress-up and release
--- stations, in place of a bare baseplate.
+-- stations and seeded scenery under a theme sky, in place of a bare baseplate.
 local rbx =
 	{ Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, Enum = Enum }
 World.build(Config, MapKit, rbx, workspace)
+World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 
 local remotes = Instance.new("Folder")
 remotes.Name, remotes.Parent = "RaiseRemotes", ReplicatedStorage
