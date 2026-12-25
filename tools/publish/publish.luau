@@ -20,6 +20,9 @@ export type Options = {
 function Publish.run(opts: Options): { status: string, message: string }
 	local config = opts.spec.publish
 	if not config then
+		if opts.dryRun then
+			return { status = "dry-run", message = Publish.plan(opts.spec) }
+		end
 		return { status = "skipped", message = `{opts.spec.slug} has no publish block` }
 	end
 	local places = { dev = config.devPlaceId, live = config.livePlaceId }
@@ -59,6 +62,25 @@ function Publish.run(opts: Options): { status: string, message: string }
 		return { status = "failed", message = `publish of {what} did not finish in time` }
 	end
 	return { status = "published", message = `published {what}` }
+end
+
+-- What a dry-run reports for a game without a publish block: the badges it would
+-- create, the maturity answers it prints, and the spec fields to add (#351).
+function Publish.plan(spec: any): string
+	local lines = {
+		`{spec.slug} has no publish block`,
+		`would publish: add publish.universeId, publish.devPlaceId and publish.livePlaceId to games/{spec.slug}/spec.yaml`,
+	}
+	for _, badge in spec.badges or {} do
+		if badge.badgeId == nil then
+			table.insert(lines, `would create badge {badge.name}`)
+		end
+	end
+	table.insert(
+		lines,
+		"would print the maturity label and questionnaire answers to confirm in Creator Hub"
+	)
+	return table.concat(lines, "\n")
 end
 
 -- The place, then (once it is published) any spec badge still missing a badgeId.
