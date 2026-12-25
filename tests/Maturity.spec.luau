@@ -5,13 +5,38 @@ local Maturity = require("../tools/publish/maturity")
 return function(t)
 	t.test("each tier records its label and answers for the owner", function()
 		local label, lines = Maturity.answers({ slug = "a" })
-		t.expect(label == "Mild" and lines[1] == "Violence: at most mild")
+		t.expect(label == "Mild" and string.find(lines[1], "the tier allows at most mild", 1, true))
 		t.expect(table.find(lines, "Strong language: no") and table.find(lines, "Voice chat: no"))
 		label = Maturity.answers({ slug = "b", audience = "teen" })
 		t.expect(label == "Moderate")
 		label, lines = Maturity.answers({ slug = "c", audience = "mature" })
 		t.expect(label == "Restricted" and table.find(lines, "Romantic themes: yes"))
 		t.expect(not pcall(Maturity.answers, { slug = "d", audience = "adults" }))
+	end)
+
+	t.test("answers the spec decides say where they came from", function()
+		local function answers(slug)
+			local _, lines =
+				Maturity.answers(serde.decode("yaml", fs.readFile(`games/{slug}/spec.yaml`)))
+			return table.concat(lines, "\n")
+		end
+		local kite = answers("kite-rush")
+		-- Kite Rush's Breeze Egg costs Breeze, which no product sells, so it is not paid.
+		t.expect(string.find(kite, "Paid random items: none", 1, true), kite)
+		local summon = answers("mossgate-defence")
+		t.expect(string.find(summon, "Paid random items: yes (Summon cost Robux", 1, true), summon)
+		t.expect(string.find(kite, "Violence: none (no combat in simulator", 1, true))
+		t.expect(string.find(kite, "Paid item trading: no", 1, true))
+		local wisp = answers("wisp-rng")
+		t.expect(string.find(wisp, "Paid random items: none", 1, true), wisp)
+		local fighter = answers("kettle-spirit-academy")
+		t.expect(string.find(fighter, "Violence: mild (fighter combat", 1, true), fighter)
+		local _, traded = Maturity.answers({
+			slug = "x",
+			template = "collector",
+			social = { paidTrading = true },
+		})
+		t.expect(table.find(traded, "Paid item trading: yes (social.paidTrading is on)"))
 	end)
 
 	t.test("the summary names the game and label and says it is never auto-submitted", function()

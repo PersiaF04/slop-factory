@@ -79,6 +79,8 @@ return {
 	loadout = { slots = 3, starter = "pebble_flinger" },
 	-- A win also pays summonWin Gems (scaled by difficulty): two Normal wins buy a summon.
 	rewards = { currency = "Coins", perWave = 10, win = 100, summonWin = 25 },
+	-- Reasons to come back: a daily login streak (Coins for streak day k, then the list repeats).
+	returns = { daily = { 50, 75, 100, 150, 200, 250, 500 } },
 	monetization = {
 		products = { { id = 1, name = "Summon Pack", grant = { currency = "Gems", amount = 500 } } },
 		passes = {

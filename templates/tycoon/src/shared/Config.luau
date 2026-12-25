@@ -4,6 +4,8 @@
 
 return {
 	template = "tycoon",
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	name = "Moss Mill",
 	uniqueMechanic = "Build a moss mill one press at a time, each button unlocking the next machine",
 	slug = "moss-mill",

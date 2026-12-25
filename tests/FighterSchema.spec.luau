@@ -71,7 +71,7 @@ return function(t)
 					c.train.cooldown = 0
 				end,
 				["transformation: needs tiers, or total, multiplier"] = function(c)
-					c.transformation.seconds = nil
+					c.transformation = { name = "Power Up", total = 10, seconds = 5 }
 				end,
 				["transformation.tiers[2].multiplier: must beat the tier before"] = function(c)
 					withTiers(c)
@@ -82,6 +82,10 @@ return function(t)
 				)
 					withTiers(c)
 					c.transformation.tiers[1].unlock.milestone = "moon"
+				end,
+				["transformation.tiers[2].aura: unknown shape fizz"] = function(c)
+					withTiers(c)
+					c.transformation.tiers[2].aura = "fizz"
 				end,
 				["transformation.tiers: needs at least 3"] = function(c)
 					withTiers(c)
