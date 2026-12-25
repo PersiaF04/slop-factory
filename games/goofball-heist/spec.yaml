@@ -19,7 +19,7 @@ promo:
   moments:
     - { kind: steal, text: sneaking a Legendary out seconds before the tag }
     - { kind: rare-pull, text: a Moon Muffin Supreme rolls down the belt }
-saveVersion: 1
+saveVersion: 2
 theme: { primary: "#ff922b", accent: "#74c0fc" }
 currencies: [Cash]
 cash: Cash

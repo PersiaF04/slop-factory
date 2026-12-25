@@ -1,0 +1,8 @@
+{
+  "_version": 2,
+  "currencies": { "Cash": 920 },
+  "inventory": { "3": { "id": "pickle_pharaoh", "equipped": true } },
+  "nextUid": 3,
+  "found": { "toastronaut": true, "bagelphant": true, "pickle_pharaoh": true },
+  "rebirths": 1
+}
