@@ -24,7 +24,7 @@ local function release(item: any)
 	if type(item) == "function" then
 		item()
 	elseif type(item) == "thread" then
-		(task :: any).cancel(item)
+		(coroutine :: any).close(item) -- coroutine.close: Lune has no `task` global
 	elseif type(item) == "table" then
 		-- Lune spec fakes mirror Roblox handles as plain tables.
 		if item.Disconnect then
