@@ -19,7 +19,7 @@ promo:
   moments:
     - { kind: steal, text: sneaking a Legendary out seconds before the tag }
     - { kind: rare-pull, text: a Moon Muffin Supreme rolls down the belt }
-saveVersion: 2
+saveVersion: 3
 theme: { primary: "#ff922b", accent: "#74c0fc" }
 currencies: [Cash]
 cash: Cash
@@ -28,6 +28,8 @@ belt: { every: 3, size: 5, lifetime: 20 }
 steal: { seconds: 20, range: 30, tagRange: 8 }
 lock: { seconds: 30, cooldown: 60 }
 # Rebirth gives up every character for +50% Cash for good; greedy play gets there in ~10 min.
+# Away, placed characters keep earning at half pay for up to 2 hours.
+idle: { maxOfflineSeconds: 7200, rate: 0.5 }
 rebirth: { currency: Cash, baseCost: 30000, growth: 1.5, bonusPerRebirth: 0.5, reset: [Cash] }
 trade: { size: 4, maxValueRatio: 4 }
 collection:
