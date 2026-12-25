@@ -1,7 +1,7 @@
 name: Save backups
 
 # Nightly snapshot of every published game's save DataStore through Open Cloud (#155).
-# Snapshots are kept as a private workflow artifact for 90 days.
+# Snapshots are kept as a private workflow artifact for 90 days; roll back with `lune run tools/backup restore` (see the README).
 on:
   schedule:
     - cron: '0 4 * * *'
@@ -21,12 +21,15 @@ jobs:
         env:
           ROBLOX_OPEN_CLOUD_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_KEY }}
         run: |
-          mkdir -p build/backups
+          # One game's failure must not stop the others' backups; fail the job at the end.
+          mkdir -p build/backups && status=0
           for spec in games/*/spec.yaml; do
             slug="$(basename "$(dirname "$spec")")"
-            lune run tools/backup "$slug" "build/backups/$slug.json"
+            lune run tools/backup "$slug" "build/backups/$slug.json" || status=1
           done
+          exit "$status"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: save-backups-${{ github.run_id }}
           path: build/backups

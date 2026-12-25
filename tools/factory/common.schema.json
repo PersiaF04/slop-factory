@@ -1,0 +1,25 @@
+{
+  "$comment": "Optional spec fields shared by every template; merged into each template schema by tools/factory/spec.luau.",
+  "badges": {
+    "type": "array",
+    "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "description"],
+      "properties": {
+        "id": { "type": "string", "x-luaPattern": "^%l%w*$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "badgeId": { "type": "integer", "minimum": 1 }
+      }
+    }
+  },
+  "leaderboards": {
+    "type": "array",
+    "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "stat"],
+      "properties": {
+        "id": { "type": "string", "x-luaPattern": "^%l%w*$" },
+        "stat": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

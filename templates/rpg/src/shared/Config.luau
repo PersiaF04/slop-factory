@@ -56,8 +56,15 @@ return {
 		},
 	},
 	enemies = {
-		{ id = "ash_sprite", name = "Ash Sprite", health = 40, damage = 6, xp = 12 },
-		{ id = "cinder_boar", name = "Cinder Boar", health = 90, damage = 11, xp = 30 },
+		{ id = "ash_sprite", name = "Ash Sprite", health = 40, damage = 6, xp = 12, drop = 0.2 },
+		{
+			id = "cinder_boar",
+			name = "Cinder Boar",
+			health = 90,
+			damage = 11,
+			xp = 30,
+			drop = 0.35,
+		},
 	},
 	-- Zones open at a character level.
 	zones = {
@@ -68,4 +75,90 @@ return {
 			enemies = { "ash_sprite", "cinder_boar" },
 		},
 	},
+	-- Gear drops from enemies (chance per kill = enemy.drop), one equipped per slot.
+	-- stats = { strength, defence, speed, mana } added while equipped.
+	gear = {
+		capacity = 24,
+		rarities = {
+			{ name = "Common", weight = 70 },
+			{ name = "Rare", weight = 25 },
+			{ name = "Epic", weight = 5 },
+		},
+		collectibles = {
+			{
+				id = "ash_blade",
+				name = "Ash Blade",
+				rarity = "Common",
+				value = 5,
+				slot = "weapon",
+				stats = { 2, 0, 0, 0 },
+			},
+			{
+				id = "bark_mail",
+				name = "Bark Mail",
+				rarity = "Common",
+				value = 5,
+				slot = "armour",
+				stats = { 0, 2, 0, 0 },
+			},
+			{
+				id = "ember_staff",
+				name = "Ember Staff",
+				rarity = "Rare",
+				value = 20,
+				slot = "weapon",
+				stats = { 0, 0, 0, 4 },
+			},
+			{
+				id = "wind_charm",
+				name = "Wind Charm",
+				rarity = "Rare",
+				value = 20,
+				slot = "charm",
+				stats = { 0, 0, 3, 0 },
+			},
+			{
+				id = "sunforged_plate",
+				name = "Sunforged Plate",
+				rarity = "Epic",
+				value = 80,
+				slot = "armour",
+				stats = { 1, 6, 0, 0 },
+			},
+		},
+	},
+	-- Quests from NPC boards. kind: kill (enemy id), collect (pickup id), deliver (NPC id).
+	-- Each is done once; turning it in grants its xp.
+	quests = {
+		{
+			id = "ash_cull",
+			name = "Ash Cull",
+			kind = "kill",
+			target = "ash_sprite",
+			count = 5,
+			xp = 60,
+			level = 1,
+		},
+		{
+			id = "ember_shards",
+			name = "Ember Shards",
+			kind = "collect",
+			target = "ember_shard",
+			count = 3,
+			xp = 80,
+			level = 2,
+		},
+		{
+			id = "warm_letter",
+			name = "A Warm Letter",
+			kind = "deliver",
+			target = "glade_keeper",
+			count = 1,
+			xp = 40,
+			level = 1,
+		},
+	},
+	-- Parties of up to `size`; a kill's xp is shared by members in `range` studs, with a
+	-- `bonus` per extra member so grouping up never pays less than playing alone.
+	party = { size = 4, bonus = 0.25, range = 120 },
 }

@@ -1,0 +1,62 @@
+--!strict
+-- Pure fighter rules: server-paced stat training, ranks by total stats and technique unlocks.
+-- data.stats[stat] counts training points; data.trainedAt is the server time of the last train.
+
+local Rules = {}
+
+-- Trains one stat. The server passes its own clock and multiplier (passes, events); a train
+-- inside the cooldown, or of an unknown stat, does nothing.
+function Rules.train(
+	config: any,
+	data: any,
+	stat: string,
+	now: number,
+	multiplier: number
+): (boolean, string?)
+	if not table.find(config.stats, stat) then
+		return false, "unknown stat"
+	end
+	if
+		data.trainedAt
+		and now - data.trainedAt < config.train.cooldown
+		and now >= data.trainedAt
+	then
+		return false, "too fast"
+	end
+	data.stats = data.stats or {}
+	data.stats[stat] = (data.stats[stat] or 0) + config.train.gain * math.max(1, multiplier)
+	data.trainedAt = now
+	return true
+end
+
+function Rules.total(config: any, data: any): number
+	local total = 0
+	for _, stat in config.stats do
+		total += data.stats and data.stats[stat] or 0
+	end
+	return total
+end
+
+-- The highest rank whose total is met.
+function Rules.rank(config: any, total: number): any
+	local reached = config.ranks[1]
+	for _, rank in config.ranks do
+		if total >= rank.total then
+			reached = rank
+		end
+	end
+	return reached
+end
+
+-- Techniques whose stat has reached their requirement, in config order.
+function Rules.techniques(config: any, data: any): { any }
+	local unlocked = {}
+	for _, technique in config.techniques do
+		if (data.stats and data.stats[technique.stat] or 0) >= technique.requires then
+			table.insert(unlocked, technique)
+		end
+	end
+	return unlocked
+end
+
+return Rules

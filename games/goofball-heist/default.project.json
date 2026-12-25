@@ -8,6 +8,7 @@
       "Collector": {
         "$className": "Folder",
         "Heist": { "$path": "../../templates/collector/src/shared/Heist.luau" },
+        "Kit": { "$path": "../../templates/collector/src/shared/Kit.luau" },
         "Rules": { "$path": "../../templates/collector/src/shared/Rules.luau" },
         "View": { "$path": "../../templates/collector/src/shared/View.luau" },
         "Config": { "$path": "Config.luau" }
