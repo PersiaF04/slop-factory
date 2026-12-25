@@ -4,7 +4,7 @@ local Rules = require("../templates/rng/src/shared/Rules")
 
 return function(t)
 	t.test("pity-tier and rarer rolls are a wow, first finds pop, near-miss duds wobble", function()
-		local near = Config.pity.after * Rules.NEAR_MISS
+		local near = math.ceil(Config.pity.after * Rules.NEAR_MISS)
 		t.expect(Rules.rollFeel(Config, "Epic", false, 0) == "wow", "the pity tier is a wow")
 		t.expect(Rules.rollFeel(Config, "Mythic", true, 0) == "wow")
 		t.expect(Rules.rollFeel(Config, "Rare", false, 0) == "tap", "a repeat Rare is a tap")
@@ -14,6 +14,8 @@ return function(t)
 			"so close: pity nearly full"
 		)
 		t.expect(Rules.rollFeel(Config, "Uncommon", false, near - 1) == "tap")
+		t.expect(Rules.rollFeel(Config, "Uncommon", false, near + 1) == "tap", "once per window")
+		t.expect(string.find(Rules.nearMiss(Config, near), "Epic or rarer in 12", 1, true) ~= nil)
 	end)
 
 	t.test("the first wow is never further than the pity guarantee", function()
