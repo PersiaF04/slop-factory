@@ -40,7 +40,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | --- | --- |
 | `simulator` | train, hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10 |
 | `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth |
-| `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb |
+| `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips |
 | `collector` | collect off a belt into a base, lock it, steal and trade |
 | `grow` | plant seeds in plots, weather mutations, restocks, always a next and a longer goal on the HUD |
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
@@ -58,7 +58,7 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 
 - `simulator`: `currencies`, `train`, `zones`, `egg`, `collection`, `inventory`, `rebirth`, `assets`, `publish`
 - `tycoon`: `currencies`, `cash`, `plots`, `buttons`, `idle`, `rebirth`
-- `obby`: `stages`, `trails`, `assets`, `publish`
+- `obby`: `stages`, `trails`, `returns` (free skip tokens per login streak day), `assets`, `publish`
 - `collector`: `currencies`, `cash`, `base`, `belt`, `collection`, `lock`, `steal`, `trade`
 - `grow`: `currencies`, `coins`, `plots`, `seeds`, `slots`, `mutations`, `weather`, `expansion`, `restockSeconds`
 - `raise`: `currencies`, `coins`, `creature`, `care`, `growth`, `stages`, `evolutions`, `items`, `lineage` (release an evolved creature to hatch a new baby with a lasting coin and growth bonus), `returns` (a daily login streak and an overnight share of coins)
