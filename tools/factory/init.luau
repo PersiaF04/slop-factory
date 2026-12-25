@@ -12,6 +12,7 @@ local Query = require("../analytics/query")
 local Retro = require("./retro")
 local Cli = require("./cli")
 local Approve = require("./ideas/approve")
+local Distinct = require("./distinct")
 local Generate = require("./generate")
 local Ideas = require("./ideas")
 local Spec = require("./spec")
@@ -26,6 +27,22 @@ assert(command, err)
 if command.name == "ideas" then
 	print(table.concat(Ideas.main(command.spec, command.report, Ideas.FOLDER), "\n"))
 	process.exit(0)
+end
+
+if command.name == "distinct" then
+	local games = {}
+	for _, slug in fs.readDir(command.spec) do
+		local path = `{command.spec}/{slug}/spec.yaml`
+		if fs.isFile(path) then
+			games[slug] = serde.decode("yaml", fs.readFile(path))
+		end
+	end
+	print(table.concat(Distinct.report(games), "\n"))
+	local errors = Distinct.check(games)
+	for _, line in errors do
+		print(`FAIL {line}`)
+	end
+	process.exit(if #errors == 0 then 0 else 1)
 end
 
 if command.name == "approve" then
