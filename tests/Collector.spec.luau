@@ -17,9 +17,11 @@ end
 return function(t)
 	t.test("collector sample config passes the framework validators", function()
 		Catalogue.new(Config.monetization, Config.currencies)
-		local fresh =
-			SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) })
-				:fresh()
+		local fresh = SaveSchema.new({
+			version = Config.saveVersion,
+			defaults = Rules.defaults(Config),
+			migrations = Rules.migrations,
+		}):fresh()
 		t.expect(fresh.currencies.Cash == 0 and next(fresh.inventory) == nil)
 		t.expect(table.find(Config.currencies, Config.cash), "cash is a currency")
 	end)
@@ -162,5 +164,25 @@ return function(t)
 				`seed {seed}: rare {rare}s, rebirth {first}s`
 			)
 		end
+	end)
+
+	t.test("goals: the next buy that beats the weakest slot, the rebirth and the index", function()
+		local data = Rules.defaults(Config)
+		data.currencies.Cash = 100
+		data.inventory = { i1 = { id = "wobblesock", equipped = true } }
+		local goals = Rules.goals(Config, collection, data, 2, 1)
+		t.expect(goals.next.name == "Pickle Pharaoh" and goals.next.seconds == 150, "base full")
+		t.expect(goals.rebirth.cost == 30000 and goals.found == 1 and goals.total == 5)
+		goals = Rules.goals(Config, collection, data, 0, 2)
+		t.expect(goals.next.name == "Toastronaut" and goals.next.seconds == 0, "a slot is free")
+		t.expect(goals.rebirth.seconds == nil, "no income yet")
+		data.inventory.i1.id, data.rebirths = "moon_muffin", 1
+		goals = Rules.goals(Config, collection, data, 90, 1)
+		t.expect(goals.next == nil and goals.rebirth.cost == 45000 and goals.found == 2)
+		data.inventory = {}
+		t.expect(Rules.discover(data) == 2, "the index outlives what the save holds")
+		local old = { currencies = { Cash = 5 }, inventory = { i1 = { id = "bagelphant" } } }
+		local migrated = Rules.migrations[1](old)
+		t.expect(migrated.found.bagelphant and migrated.rebirths == 0, "v1 saves seed the index")
 	end)
 end
