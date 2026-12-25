@@ -1,4 +1,6 @@
 local Errors = require("../packages/framework/src/Errors")
+local RateLimit = require("../packages/framework/src/RateLimit")
+local Remote = require("../packages/framework/src/Remote")
 
 local function setup(perWindow: number?)
 	local events, now = {}, 0
@@ -71,5 +73,55 @@ return function(t)
 			#event.fields.message == 200
 				and string.find(event.fields.signature, "@ Script:1", 1, true)
 		)
+	end)
+
+	t.test("live wiring: ScriptContext and guarded remotes reach AnalyticsService", function()
+		local onError, logged, players = nil, {}, {}
+		Errors.start({
+			scriptContext = {
+				Error = {
+					Connect = function(_, fn)
+						onError = fn
+					end,
+				},
+			},
+			analytics = {
+				LogCustomEvent = function(_, player, name, value, custom)
+					table.insert(
+						logged,
+						{ player = player, name = name, value = value, custom = custom }
+					)
+				end,
+			},
+			players = {
+				GetPlayers = function()
+					return players
+				end,
+			},
+			fieldKeys = { "F1", "F2", "F3" },
+			clock = function()
+				return 0
+			end,
+			version = "7",
+			place = 9,
+		})
+		onError("Script:1: lonely", "")
+		t.expect(#logged == 0, "dropped on an empty server")
+		players[1] = { UserId = 1 }
+		onError("Script:2: boom", "Script:2\n")
+		t.expect(
+			#logged == 1 and logged[1].name == "ScriptError" and logged[1].player == players[1]
+		)
+		t.expect(logged[1].custom.F1 == "Script:2: boom @ Script:2" and logged[1].custom.F3 == "9")
+		local guarded = Remote.guard({
+			checks = {},
+			limiter = RateLimit.new(5, 1),
+			handler = function()
+				error("handler broke")
+			end,
+		})
+		t.expect(pcall(guarded, players[1]), "the error is caught, not thrown")
+		t.expect(#logged == 2 and string.find(logged[2].custom.F1, "handler broke", 1, true))
+		Remote.onError = nil
 	end)
 end

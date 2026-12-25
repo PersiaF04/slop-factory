@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Framework = ReplicatedStorage.Framework
+require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Defense.Config)
 local Catalogue = require(Framework.Catalogue)
 local Economy = require(Framework.Economy)
