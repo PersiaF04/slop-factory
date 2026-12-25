@@ -14,6 +14,9 @@ local Spec = {}
 -- near-identical experiences; see docs/decisions.md). Added here so no template can omit it.
 local UNIQUE_MECHANIC = { type = "string", minLength = 20 }
 
+-- The optional `social` block any template may add, checked on its own (not a template).
+local SOCIAL = serde.decode("json", fs.readFile("tools/factory/schemas/social.schema.json"))
+
 local function schemaFor(template: string): any
 	local path = `tools/factory/schemas/{template}.schema.json`
 	if not fs.isFile(path) then
@@ -253,7 +256,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	local errors = Schema.validate(schema, spec)
 	if social ~= nil then
 		spec.social = social
-		for _, message in Schema.validate(schemaFor("social"), social) do
+		for _, message in Schema.validate(SOCIAL, social) do
 			local path = string.gsub(message, "^%(root%)", "", 1)
 			table.insert(errors, if path == message then `social.{message}` else `social{path}`)
 		end
