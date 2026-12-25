@@ -1,0 +1,5 @@
+{
+  "$comment": "Words that need at least this audience tier (tools/factory/audience.luau). Matched as whole words, case ignored. Keep it to markers of a tier's content; the TextService filter still runs on every tier.",
+  "teen": ["kill", "kills", "killed", "blood", "bloody", "gun", "guns", "stab", "dead", "crap", "sucks", "loser", "idiot"],
+  "mature": ["damn", "hell", "booze", "beer", "wine", "drunk", "gore", "gory", "corpse", "flirt", "kiss"]
+}

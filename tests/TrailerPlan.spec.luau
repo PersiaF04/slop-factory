@@ -5,6 +5,9 @@ local serde = require("@lune/serde")
 return function(t)
 	t.test("every sample game plans a 9:16 trailer of 15-30 s with back-to-back shots", function()
 		for _, dir in fs.readDir("games") do
+			if not fs.isFile(`games/{dir}/spec.yaml`) then
+				continue -- e.g. games/_drafts
+			end
 			local spec = serde.decode("yaml", fs.readFile(`games/{dir}/spec.yaml`))
 			local plan = Plan.build(spec)
 			local seconds = plan.durationInFrames / plan.fps

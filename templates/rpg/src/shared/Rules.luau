@@ -22,7 +22,7 @@ end
 
 -- A new character picks its class once.
 function Rules.pickClass(config: any, data: any, id: any): boolean
-	if data.class ~= nil or type(id) ~= "string" or class(config, id) == nil then
+	if data.class ~= "" or type(id) ~= "string" or class(config, id) == nil then
 		return false
 	end
 	data.class = id
@@ -92,6 +92,7 @@ end
 -- Defaults for a new save.
 function Rules.defaults(): { [string]: any }
 	return {
+		class = "", -- picked once
 		level = 1,
 		xp = 0,
 		points = 0,
@@ -100,6 +101,8 @@ function Rules.defaults(): { [string]: any }
 		dungeons = {}, -- dungeons[id] = os.time() the next free run opens
 		keys = 0,
 		revives = 0,
+		inventory = {}, -- gear: framework Inventory
+		nextUid = 0,
 	}
 end
 

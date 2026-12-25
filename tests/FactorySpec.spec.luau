@@ -60,6 +60,9 @@ return function(t)
 
 	t.test("every template requires uniqueMechanic", function()
 		for _, slug in fs.readDir("games") do
+			if not fs.isFile(`games/{slug}/spec.yaml`) then
+				continue -- e.g. games/_drafts
+			end
 			local text = fs.readFile(`games/{slug}/spec.yaml`)
 			local template = string.match(text, "\ntemplate:%s*([%w_]+)")
 			local _, errors =
