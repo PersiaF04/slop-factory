@@ -1,4 +1,6 @@
 local Config = require("../templates/grow/src/shared/Config")
+local DailyStreak = require("../packages/framework/src/DailyStreak")
+local Economy = require("../packages/framework/src/Economy")
 local Goals = require("../templates/grow/src/shared/Goals")
 local Rules = require("../templates/grow/src/shared/Rules")
 
@@ -52,5 +54,27 @@ return function(t)
 			local hud = Goals.hud(Config, view(data, now), now % 2000, now)
 			t.expect(#hud:split("\n") == 2 and not hud:find("\n$"), hud)
 		end
+	end)
+	t.test("the daily streak leads the goals and previews tomorrow once claimed", function()
+		local daily = { currency = Config.coins, rewards = Config.daily.rewards, pause = true }
+		local data, economy, day = Rules.defaults(Config), Economy.new(Config.currencies), 86400
+		Rules.restock(Config, data, 0)
+		local function hud(now)
+			local v = view(data, now)
+			v.daily = Rules.daily(Config, data, DailyStreak.next(daily, data, now))
+			return v
+		end
+		t.expect(Goals.short(Config, hud(0), 0, 0) == "Claim day 1 reward (+20)")
+		t.expect(DailyStreak.claim(daily, economy, "p", data, 0) and data.currencies.Coins == 20)
+		local v = hud(10)
+		t.expect(not v.daily.ready and v.daily.day == 2 and v.daily.reward == 40)
+		t.expect(Goals.short(Config, v, 20, 10) == "Buy a Glowbean seed (10)")
+		for k = 1, 6 do
+			DailyStreak.claim(daily, economy, "p", data, k * day)
+		end
+		v = hud(7 * day)
+		t.expect(v.daily.ready and v.daily.day == 8 and v.daily.reward == 20, "the list repeats")
+		v = hud(30 * day)
+		t.expect(v.daily.ready and v.daily.day == 8, "a missed week pauses the path")
 	end)
 end
