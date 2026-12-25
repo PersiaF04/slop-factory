@@ -464,4 +464,17 @@ return function(t)
 		local _, notes = string.gsub(client, 'note%(%s*"%a+",', "")
 		t.expect(notes >= 6, `every notice goes through note(), got {notes}`)
 	end)
+
+	t.test("notices share one measured line under the hint, never a popup (#722)", function()
+		local fs = require("@lune/fs")
+		local Slots = require("../templates/simulator/src/shared/Slots")
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(Slots.hint.text and Slots.notice.text, "both lines are measured by Fit")
+		t.expect(not string.find(client, "RewardFx.pop(", 1, true), "no popup over play")
+		t.expect(
+			string.find(client, "Fit.apply(OnboardingHint.mount(gui, player), Slots.hint)", 1, true)
+		)
+		local _, notes = string.gsub(client, 'note%(%s*"%a+",', "")
+		t.expect(notes >= 6, `every notice goes through note(), got {notes}`)
+	end)
 end

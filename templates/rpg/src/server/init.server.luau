@@ -19,6 +19,7 @@ local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Combat = require(ReplicatedStorage.Rpg.Combat)
 local LiveOps = require(Framework.LiveOps)
+local MapKit = require(Framework.MapKit)
 local Dungeon = require(ReplicatedStorage.Rpg.Dungeon)
 local Economy = require(Framework.Economy)
 local Gear = require(ReplicatedStorage.Rpg.Gear)
@@ -40,6 +41,7 @@ local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local SessionHooks = require(Framework.SessionHooks)
 local Validate = require(Framework.Validate)
+local World = require(script.World)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -206,6 +208,11 @@ function sync(player: Player, data: any)
 		player:SetAttribute("Reduction", derived.reduction)
 	end
 end
+
+-- The world from the spec (#735): grass, the town square with its spawn and quest board, NPCs.
+local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
+rbx.UDim2, rbx.Enum = UDim2, Enum
+World.build(Config, MapKit, rbx, workspace)
 
 -- Enemies: one part each in a ring round their zone's origin; respawn after a kill.
 local folder = Instance.new("Folder")
