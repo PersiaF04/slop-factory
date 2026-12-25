@@ -1,4 +1,5 @@
 local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 local Analytics = require("../packages/framework/src/Analytics")
 
 local function recorder()
@@ -21,12 +22,13 @@ return function(t)
 		analytics.onboarding("p1", "FirstCollect")
 		time = 70
 		analytics.left("p1")
-		t.expect(#log == 5, `expected 5 events, got {#log}`)
+		t.expect(#log == 6, `expected 6 events, got {#log}`)
 		t.expect(log[1] == "p1|onboarding|Joined|1")
 		t.expect(log[2] == "p1|onboarding|FirstCollect|2")
 		t.expect(log[3] == "p1|custom|TimeToFirstReward|0")
 		t.expect(log[4] == "p1|custom|SessionEnded|60")
-		t.expect(log[5] == "p1|custom|TutorialDropOff|2", "left before FirstUpgrade")
+		t.expect(log[5] == "p1|custom|SessionUnder3m|1", "a 60 s session bounced")
+		t.expect(log[6] == "p1|custom|TutorialDropOff|2", "left before FirstUpgrade")
 	end)
 
 	t.test("time to first reward, once; no drop-off after the tutorial ends", function()
@@ -42,8 +44,9 @@ return function(t)
 		analytics.onboarding("p1", "FirstCollect")
 		analytics.onboarding("p1", "FirstUpgrade")
 		analytics.left("p1")
-		t.expect(log[3] == "p1|custom|TimeToFirstReward|30" and #log == 5, table.concat(log, ","))
+		t.expect(log[3] == "p1|custom|TimeToFirstReward|30" and #log == 6, table.concat(log, ","))
 		t.expect(log[5] == "p1|custom|SessionEnded|100", "no TutorialDropOff")
+		t.expect(log[6] == "p1|custom|SessionUnder3m|1")
 	end)
 
 	t.test("drop-off reports the last step in order, even after a skipped one", function()
@@ -68,6 +71,16 @@ return function(t)
 		t.expect(not pcall(analytics.economy, "p1", "Steal", "Coins", 1, 1, "Shop"), "bad flow")
 		t.expect(not pcall(analytics.custom, "p1", "Undocumented"), "unknown event")
 		t.expect(not pcall(analytics.onboarding, "p1", "Nope"), "unknown step")
+	end)
+
+	t.test("session band edges are the verdict's bars", function()
+		local bars = serde.decode("json", fs.readFile("tools/analytics/thresholds.json"))
+		local edges = {}
+		for _, band in Analytics.SESSION_BANDS do
+			edges[band.upTo] = true
+		end
+		t.expect(edges[180] and edges[bars.keep.sessionMinutes * 60] and edges[math.huge])
+		t.expect(edges[bars.scale.sessionBand[1] * 60] and edges[bars.scale.sessionBand[2] * 60])
 	end)
 
 	t.test("every event name is documented", function()
