@@ -115,6 +115,7 @@ local SPECS = {
 	LiveOpsWired = require("./LiveOpsWired.spec"),
 	StreakPanel = require("./StreakPanel.spec"),
 	Cleanup = require("./Cleanup.spec"),
+	DevOverlay = require("./DevOverlay.spec"),
 	Stories = require("./Stories.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
@@ -189,6 +190,7 @@ local SPECS = {
 	UiGate = require("./UiGate.spec"),
 	LeaderboardPanel = require("./LeaderboardPanel.spec"),
 	TrailerRenderSeries = require("./TrailerRenderSeries.spec"),
+	SimRng = require("./SimRng.spec"),
 }
 
 local passed, failed = 0, 0

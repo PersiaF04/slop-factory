@@ -6,7 +6,7 @@ local LiveOps = require("../packages/framework/src/LiveOps")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 
 local TEMPLATES =
-	{ "simulator", "tycoon", "grow", "collector", "obby", "raise", "defense", "fighter" }
+	{ "simulator", "tycoon", "grow", "collector", "obby", "raise", "defense", "fighter", "rpg" }
 local MODULE = { defense = "Meta" } -- templates whose save schema lives outside Rules.luau
 local STREAK = { currency = "Coins", rewards = { 10, 20 }, resetHourUtc = 0 }
 

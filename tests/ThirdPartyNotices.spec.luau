@@ -149,6 +149,7 @@ return function(t)
 			"## Dependencies\n\n| Name | Version | Licence | Copyright | Source | Licence text |\n"
 				.. "| --- | --- | --- | --- | --- | --- |\n"
 				.. "| Jest Roblox | 3.10.0 | MIT | Roblox | [jsdotlua/jest-lua](u) | vendor/Jest.LICENSE |\n"
+				.. "| Iris | 2.5.1 | MIT | Michael_48 | [SirMallard/Iris](u) | vendor/Iris.LICENSE |\n"
 				.. "| TopbarPlus | 3.5.0 | MPL-2.0 | ForeverHD | [TopbarPlus](u) | vendor/TopbarPlus.LICENSE |\n",
 			vendorSh,
 			{},
