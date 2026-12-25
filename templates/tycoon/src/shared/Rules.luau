@@ -325,6 +325,37 @@ function Rules.jams(lastJam: number?, now: number): boolean
 	return lastJam == nil or now - lastJam >= Rules.JAM_SECONDS
 end
 
+-- Session summary (#295 part 20): this session's tally, counted from the server's confirmed
+-- feel events, and the gap to the next rebirth, for SessionHooks.summary.
+Rules.SESSION = {
+	button = "This session",
+	built = "builds",
+	rebirths = "rebirths",
+	milestone = "the next rebirth",
+}
+function Rules.session(): { cash: number, built: number, rebirths: number }
+	return { cash = 0, built = 0, rebirths = 0 }
+end
+function Rules.record(session: any, action: string, amount: number)
+	if action == "Collect" and amount > 0 then
+		session.cash += amount
+	elseif action == "Buy" then
+		session.built += 1
+	elseif action == "Rebirth" then
+		session.rebirths += 1
+	end
+end
+function Rules.sessionGains(config: any, session: any): { [string]: number }
+	return {
+		[config.cash] = session.cash,
+		[Rules.SESSION.built] = session.built,
+		[Rules.SESSION.rebirths] = session.rebirths,
+	}
+end
+function Rules.sessionMilestone(balance: number, rebirthCost: number): any
+	return { name = Rules.SESSION.milestone, progress = math.floor(balance), needed = rebirthCost }
+end
+
 -- Visits (social.visits): the host's own choice, else the spec's default, else friends.
 function Rules.visitSetting(config: any, data: any): string
 	return data.visits or (config.social and config.social.visits) or "friends"
