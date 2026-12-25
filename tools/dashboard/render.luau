@@ -33,6 +33,8 @@ article{background:#fff;border-radius:12px;padding:14px;box-shadow:0 1px 3px #00
 h2{font-size:1.1rem;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
 dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:0}dd{margin:0;font-weight:600}
 .hint{font-size:.8rem;padding:2px 8px;border-radius:99px;background:#e9ecef}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:.9rem}
+td,th{text-align:left;padding:2px 4px;overflow-wrap:anywhere}td.n{text-align:right}
 .keep{background:#b2f2bb}.kill{background:#ffc9c9}.iterate,.watch{background:#ffec99}
 ]]
 
@@ -48,6 +50,22 @@ end
 
 local function spike(version: string?): string
 	return if version then ` <span class="hint kill">spike after {escape(version)}</span>` else ""
+end
+
+-- Plays from each promo clip on each platform (top 5), or nothing before any clip brought one.
+local function clipTable(clips: { Metrics.ClipPlays }): string
+	if #clips == 0 then
+		return ""
+	end
+	local rows = {}
+	for i = 1, math.min(5, #clips) do
+		local c = clips[i]
+		table.insert(
+			rows,
+			`<tr><td>{escape(c.platform)}</td><td>{escape(c.clip)}</td><td class="n">{c.plays}</td></tr>`
+		)
+	end
+	return `<table><tr><th>Platform</th><th>Clip</th><th>Plays</th></tr>{table.concat(rows)}</table>`
 end
 
 function Render.html(fixture: any, verdicts: any?): string
@@ -70,7 +88,7 @@ function Render.html(fixture: any, verdicts: any?): string
 				)}</dd>`
 				.. `<dt>Robux per DAU</dt><dd>{number(s.robuxPerDau, "%.2f")}</dd>`
 				.. `<dt>Errors per 1k DAU</dt><dd>{number(s.errorRate, "%.1f")}{spike(s.spikeAfter)}</dd>`
-				.. `{nightly(bySlug[s.slug])}</dl></article>`
+				.. `{nightly(bySlug[s.slug])}</dl>{clipTable(s.clips)}</article>`
 		)
 	end
 	return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">`
