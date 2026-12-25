@@ -17,7 +17,8 @@ LeaderboardPanel.STRINGS = {
 
 export type Board = { id: string, title: string }
 export type Config = { boards: { Board }, openKey: string?, openPad: string? }
-export type Host = { gui: any, cas: any? }
+-- `menu`: the host's menu opens the panel through `toggle`, so it draws no gear (#722).
+export type Host = { gui: any, cas: any?, menu: boolean? }
 
 -- Every Roblox global the panel needs, swappable in specs.
 LeaderboardPanel.ui = {
@@ -96,15 +97,19 @@ function LeaderboardPanel.mount(remotes: any, config: Config, host: Host)
 	local make, gui = ui.make, host.gui
 	gui.ScreenInsets = ui.enum("ScreenInsets", "CoreUISafeInsets")
 
-	local gear = make("TextButton", {
-		Name = "LeaderboardsButton",
-		Text = strings.open,
-		AnchorPoint = ui.vec(1, 0),
-		Position = ui.scale(0.9, 0.01),
-		Size = ui.scale(0.07, 0.05),
-		TextScaled = true,
-	}, gui)
-	sized(ui, gear)
+	local gear = if host.menu
+		then nil
+		else make("TextButton", {
+			Name = "LeaderboardsButton",
+			Text = strings.open,
+			AnchorPoint = ui.vec(1, 0),
+			Position = ui.scale(0.9, 0.01),
+			Size = ui.scale(0.07, 0.05),
+			TextScaled = true,
+		}, gui)
+	if gear then
+		sized(ui, gear)
+	end
 
 	local panel = frame(ui, "LeaderboardPanel", gui, {
 		AnchorPoint = ui.vec(1, 0),
@@ -180,7 +185,9 @@ function LeaderboardPanel.mount(remotes: any, config: Config, host: Host)
 			ask()
 		end
 	end
-	gear.Activated:Connect(toggle)
+	if gear then
+		gear.Activated:Connect(toggle)
+	end
 	if host.cas then
 		Actions.bind(host.cas, "LeaderboardsMenu", {
 			title = strings.open,
@@ -189,7 +196,7 @@ function LeaderboardPanel.mount(remotes: any, config: Config, host: Host)
 		}, toggle)
 	end
 
-	return { root = panel, gear = gear, tabs = tabButtons, list = list }
+	return { root = panel, gear = gear, tabs = tabButtons, list = list, toggle = toggle }
 end
 
 return LeaderboardPanel
