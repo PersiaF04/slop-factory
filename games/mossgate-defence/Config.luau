@@ -69,6 +69,14 @@ return {
 		},
 	},
 	levels = { bonus = 0.1, cost = 100, currency = "Coins", growth = 1.5, max = 10 },
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Coins",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
+	},
 	loadout = { slots = 3, starter = "pebble_flinger" },
 	map = {
 		path = {
@@ -111,11 +119,16 @@ return {
 	name = "Mossgate Defence",
 	returns = {
 		daily = { 50, 75, 100, 150, 200, 250, 500 },
+		weekend = 1,
 	},
 	rewards = { currency = "Coins", perWave = 10, summonWin = 25, win = 100 },
-	saveVersion = 1,
+	saveVersion = 2,
 	slug = "mossgate-defence",
-	summon = { cost = 50, currency = "Gems" },
+	summon = {
+		cost = 50,
+		currency = "Gems",
+		pity = { after = 25, rarity = "Mythic" },
+	},
 	template = "defense",
 	theme = { accent = "#fab005", primary = "#2f9e44" },
 	uniqueMechanic = "Hold the mossgate by placing summoned defenders on a shared path and upgrading them between waves",

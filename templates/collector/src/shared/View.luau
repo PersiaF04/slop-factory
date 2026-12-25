@@ -109,6 +109,27 @@ function View.goals(goals: any, cash: string): (string, string)
 	return short, `Rebirth: {wait(goals.rebirth, cash)} · {index}`
 end
 
+-- Feedback kind (#295 game feel) for a server-confirmed moment (the Fx remote): a non-Common
+-- character in is a wow, losing one (stolen, or tagged while carrying) a funny-fail wobble.
+function View.fx(collection: any, action: string, id: string?): string
+	local character = id and collection.byId[id]
+	if action == "Steal" or action == "Tagged" then
+		return "fail"
+	elseif action == "Grab" then
+		return "tap"
+	elseif
+		action == "Rebirth" or (character and character.rarity ~= collection.rarities[1].name)
+	then
+		return "wow"
+	end
+	return "reward"
+end
+
+-- The "while you were away" note shown on join.
+function View.away(amount: number, cash: string): string
+	return `While you were away your base earned {amount} {cash}`
+end
+
 -- The rebirth button's label for the next rebirth's cost.
 function View.rebirth(cost: number, currency: string): string
 	return `Rebirth ({cost} {currency})`

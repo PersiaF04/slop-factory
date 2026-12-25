@@ -3,6 +3,7 @@ local Collectibles = require("../packages/framework/src/Collectibles")
 local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Config = require("../templates/defense/src/shared/Config")
 local Economy = require("../packages/framework/src/Economy")
+local LiveEvents = require("../packages/framework/src/LiveEvents")
 local Meta = require("../templates/defense/src/shared/Meta")
 local Odds = require("../packages/framework/src/Odds")
 local RandomPolicy = require("../packages/framework/src/RandomPolicy")
@@ -13,9 +14,11 @@ local collection = Collectibles.new(Config.collection)
 return function(t)
 	t.test("defence sample config passes the framework validators", function()
 		Catalogue.new(Config.monetization, Config.currencies)
-		local fresh =
-			SaveSchema.new({ version = Config.saveVersion, defaults = Meta.defaults(Config) })
-				:fresh()
+		local fresh = SaveSchema.new({
+			version = Config.saveVersion,
+			defaults = Meta.defaults(Config),
+			migrations = Meta.migrations,
+		}):fresh()
 		t.expect(fresh.units.pebble_flinger == 1 and fresh.loadout[1] == "pebble_flinger")
 		t.expect(fresh.currencies.Gems == 0 and fresh.currencies.Coins == 0)
 	end)
@@ -117,6 +120,28 @@ return function(t)
 		t.expect(Meta.reward(Config, { wave = 0, result = "lost" }) == 0)
 	end)
 
+	t.test("summon pity: a dry streak guarantees the pity rarity, and resets on one", function()
+		local pools = { all = collection, pity = Collectibles.new(Meta.pitySpec(Config)) }
+		t.expect(pools.pity.byId.spark_totem and not pools.pity.byId.frost_fern)
+		local function common(pool)
+			return if pool == pools.pity
+				then pool.byId.spark_totem
+				else collection.byId.pebble_flinger
+		end
+		local unit, dry = Meta.pityRoll(Config, pools, 0, common)
+		t.expect(unit.id == "pebble_flinger" and dry == 1)
+		unit, dry = Meta.pityRoll(Config, pools, 24, common)
+		t.expect(unit.rarity == "Mythic" and dry == 0, "the 25th dry summon is a Mythic")
+		unit, dry = Meta.pityRoll(Config, pools, 3, function()
+			return collection.byId.spark_totem
+		end)
+		t.expect(dry == 0, "a lucky Mythic resets the meter")
+		t.expect(Meta.pityText(Config, 3) == "Pity 3/25: Mythic or better by summon 25")
+		local noPity = { summon = { currency = "Gems", cost = 50 }, collection = Config.collection }
+		t.expect(Meta.pitySpec(noPity) == nil and Meta.pityText(noPity, 3) == nil)
+		t.expect(select(2, Meta.pityRoll(noPity, pools, 99, common)) == 0)
+	end)
+
 	t.test("a daily streak pays rising Coins once a day", function()
 		local daily = Meta.daily(Config)
 		t.expect(daily.currency == "Coins" and daily.rewards == Config.returns.daily)
@@ -129,6 +154,15 @@ return function(t)
 			DailyStreak.claim(daily, economy, nil, data, day + 86400) and data.daily.streak == 2
 		)
 		t.expect(economy:balance(data, "Coins") == 125)
+	end)
+
+	t.test("the weekend event boosts match Coins only on Saturday and Sunday UTC", function()
+		local saturday = 2 * 86400 + 20000 * 7 * 86400 -- unix day 2 was a Saturday
+		t.expect(Meta.eventBoost(Config, LiveEvents, saturday + 3600) == 1)
+		t.expect(Meta.eventBoost(Config, LiveEvents, saturday + 86400 + 3600) == 1, "Sunday")
+		t.expect(Meta.eventBoost(Config, LiveEvents, saturday + 2 * 86400 + 3600) == 0, "Monday")
+		t.expect(Meta.eventBoost(Config, LiveEvents, saturday - 3600) == 0, "Friday")
+		t.expect(Meta.eventBoost({ rewards = Config.rewards }, LiveEvents, saturday) == 0)
 	end)
 
 	t.test("only a win pays summon currency, scaled by difficulty", function()

@@ -67,7 +67,15 @@
     "collection": { "type": "object", "required": ["rarities", "collectibles"] },
     "summon": {
       "type": "object", "additionalProperties": false, "required": ["currency", "cost"],
-      "properties": { "currency": { "type": "string" }, "cost": { "type": "integer", "minimum": 1 } }
+      "properties": {
+        "currency": { "type": "string" },
+        "cost": { "type": "integer", "minimum": 1 },
+        "pity": {
+          "type": "object", "additionalProperties": false, "required": ["rarity", "after"],
+          "$comment": "Summon `after` in a row below `rarity` guarantees that rarity or rarer",
+          "properties": { "rarity": { "type": "string" }, "after": { "type": "integer", "minimum": 2 } }
+        }
+      }
     },
     "levels": {
       "type": "object", "additionalProperties": false, "required": ["currency", "cost", "growth", "bonus", "max"],
@@ -96,7 +104,8 @@
       "type": "object", "additionalProperties": false, "required": ["daily"],
       "$comment": "Reasons to come back; without it Meta.DAILY applies",
       "properties": {
-        "daily": { "type": "array", "minItems": 1, "maxItems": 30, "items": { "type": "integer", "minimum": 1 } }
+        "daily": { "type": "array", "minItems": 1, "maxItems": 30, "items": { "type": "integer", "minimum": 1 } },
+        "weekend": { "type": "number", "minimum": 0, "maximum": 4, "$comment": "Match Coins boost Saturday-Sunday UTC: 1 doubles them" }
       }
     },
     "monetization": { "type": "object", "required": ["products", "passes"] },
