@@ -9,6 +9,7 @@
       "Rng": {
         "$className": "Folder",
         "Rules": { "$path": "../../templates/rng/src/shared/Rules.luau" },
+        "Slots": { "$path": "../../templates/rng/src/shared/Slots.luau" },
         "Config": { "$path": "Config.luau" }
       }
     },

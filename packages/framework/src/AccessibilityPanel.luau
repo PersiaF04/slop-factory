@@ -23,7 +23,8 @@ AccessibilityPanel.STRINGS = {
 }
 export type Strings = typeof(AccessibilityPanel.STRINGS)
 
-export type Host = { gui: any, cas: Actions.Service?, minText: number? }
+-- `menu`: the host's menu opens the panel through `toggle`, so it draws no gear (#722).
+export type Host = { gui: any, cas: Actions.Service?, minText: number?, menu: boolean? }
 
 -- Every Roblox global the panel needs, swappable in specs.
 AccessibilityPanel.ui = {
@@ -90,16 +91,20 @@ function AccessibilityPanel.mount(remotes: any, strings: Strings?, style: Host)
 	local base = host.minText or 14
 	gui.ScreenInsets = AccessibilityPanel.ui.safeInsets()
 
-	local gear = make("TextButton", {
-		Name = "AccessibilityButton",
-		Text = ui.open,
-		AnchorPoint = AccessibilityPanel.ui.vec(1, 0),
-		Position = AccessibilityPanel.ui.scale(0.99, 0.01),
-		Size = AccessibilityPanel.ui.scale(0.07, 0.05),
-		TextScaled = true,
-	}, gui)
-	make("UITextSizeConstraint", { MinTextSize = base }, gear)
-	make("UISizeConstraint", { MinSize = AccessibilityPanel.ui.vec(44, 44) }, gear)
+	local gear = if host.menu
+		then nil
+		else make("TextButton", {
+			Name = "AccessibilityButton",
+			Text = ui.open,
+			AnchorPoint = AccessibilityPanel.ui.vec(1, 0),
+			Position = AccessibilityPanel.ui.scale(0.99, 0.01),
+			Size = AccessibilityPanel.ui.scale(0.07, 0.05),
+			TextScaled = true,
+		}, gui)
+	if gear then
+		make("UITextSizeConstraint", { MinTextSize = base }, gear)
+		make("UISizeConstraint", { MinSize = AccessibilityPanel.ui.vec(44, 44) }, gear)
+	end
 
 	local panel = make("Frame", {
 		Name = "AccessibilityPanel",
@@ -154,7 +159,9 @@ function AccessibilityPanel.mount(remotes: any, strings: Strings?, style: Host)
 	local function toggle()
 		panel.Visible = not panel.Visible
 	end
-	gear.Activated:Connect(toggle)
+	if gear then
+		gear.Activated:Connect(toggle)
+	end
 	if host.cas then
 		Actions.bind(host.cas, "AccessibilityMenu", {
 			title = ui.open,
@@ -171,6 +178,7 @@ function AccessibilityPanel.mount(remotes: any, strings: Strings?, style: Host)
 		root = panel,
 		gear = gear,
 		buttons = buttons,
+		toggle = toggle,
 		-- Applies Accessibility.textSize to a HUD label; the constraint follows every sync.
 		applyText = function(node: any)
 			local constraint = node:FindFirstChildOfClass("UITextSizeConstraint")
