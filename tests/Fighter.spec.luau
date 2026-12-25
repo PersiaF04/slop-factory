@@ -76,33 +76,32 @@ return function(t)
 			mid.next.name == "Lantern Heart" and mid.next.have == 50 and mid.next.stat == "spirit"
 		)
 		local late =
-			Rules.goals(Config, { gear = 6, stats = { power = 2500, speed = 100, spirit = 100 } })
-		t.expect(
-			late.next.name == "Comet" and late.next.need == 8000 and late.long.name == "Sunburst"
-		)
-		local done =
-			Rules.goals(Config, { gear = 6, stats = { power = 30000, speed = 30, spirit = 60 } })
-		t.expect(done.next == nil and done.long == nil)
+			{ gear = 6, ascensions = 1, stats = { power = 2500, speed = 100, spirit = 100 } }
+		local goals = Rules.goals(Config, late)
+		t.expect(goals.next.name == "Comet" and goals.next.need == 8000)
+		t.expect(goals.long.name == "Fresh Batch" and goals.long.need == 3200, goals.long.name)
+		late.ascensions = 0 -- 2700 stats: the ascension is in reach, so it is the next goal
+		t.expect(Rules.goals(Config, late).next.name == "Fresh Batch")
 		local single = table.clone(Config)
-		single.transformation = { name = "One Form", total = 3000 }
+		single.transformation = { name = "One Form", total = 1500 }
 		t.expect(Rules.goals(single, Rules.defaults(Config)).long.name == "One Form")
 	end)
 
-	t.test("property: a goal is always ahead until the top rank and every technique", function()
+	t.test("property: a next goal is always on screen, ascending whenever it is ready", function()
 		local data = Rules.defaults(Config)
 		data.gear = #Config.gear
 		for step = 1, 12000 do
 			local stat = Config.stats[step % #Config.stats + 1]
 			data.stats[stat] += 3
 			local goals = Rules.goals(Config, data)
-			if goals.next then
-				t.expect(goals.next.need > goals.next.have, goals.next.name)
-				t.expect(goals.long ~= goals.next, goals.next.name)
+			t.expect(goals.next and goals.long ~= goals.next, tostring(step))
+			if goals.next.name == Config.ascension.name then
+				t.expect(Rules.ascend(Config, data), "ready means it works")
 			else
-				t.expect(Rules.total(Config, data) >= Config.ranks[#Config.ranks].total)
+				t.expect(goals.next.need > goals.next.have, goals.next.name)
 			end
 		end
-		t.expect(Rules.view(Config, data).goals.next == nil)
+		t.expect(Rules.view(Config, data).ascensions >= 3, "several ascensions on the way")
 	end)
 	t.test("gear is bought in order with coins, once each, and multiplies training", function()
 		local economy = Economy.new(Config.currencies)
@@ -223,6 +222,26 @@ return function(t)
 			t.expect(Rules.event(Config, day + event.every * 3600) == event.boost, "and on again")
 			local server = fs.readFile("templates/fighter/src/server/init.server.luau")
 			t.expect(string.find(server, "* (1 + Rules.event(Config, os.time()))", 1, true))
+		end
+	)
+	t.test(
+		"ascending resets stats only, for a lasting training bonus, at a growing need",
+		function()
+			local data = Rules.defaults(Config)
+			data.gear, data.currencies.Coins, data.stats.power = 2, 99, 1999
+			t.expect(not Rules.ascend(Config, data) and Rules.ascendMultiplier(Config, data) == 1)
+			data.stats.power = 2000
+			t.expect(Rules.ascend(Config, data) and data.stats.power == 0 and data.ascensions == 1)
+			t.expect(data.gear == 2 and data.currencies.Coins == 99, "coins and gear stay")
+			t.expect(
+				Rules.ascendMultiplier(Config, data) == 1.5
+					and Rules.ascendNeed(Config, data) == 3200
+			)
+			local before = Rules.view(Config, { ascensions = 0, stats = { power = 2000 } })
+			t.expect(Rules.moments(before, Rules.view(Config, data)).ascended, "a wow on the HUD")
+			local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+			t.expect(string.find(server, 'guarded("Ascend", {}, 1,', 1, true))
+			t.expect(string.find(server, "* Rules.ascendMultiplier(Config, data)", 1, true))
 		end
 	)
 end

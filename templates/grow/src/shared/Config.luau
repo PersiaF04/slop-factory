@@ -57,6 +57,15 @@ return {
 		{ id = "Shimmering", chance = 0.01, mult = 10 },
 		{ id = "Giant", chance = 0.05, mult = 3 },
 	},
+	social = {
+		friendBonus = { perFriend = 0.1, maxFriends = 3 },
+		invites = {
+			currency = "Coins",
+			inviteeReward = 100,
+			inviterReward = 100,
+			maxInviterRewards = 20,
+		},
+	},
 	-- Daily login streak: escalating coins for each day in a row (day 8 starts the list again).
 	daily = { rewards = { 20, 40, 60, 100, 150, 250, 500 } },
 	-- Crop index: harvest a seed plain and with every mutation to sell it for 50% more.
