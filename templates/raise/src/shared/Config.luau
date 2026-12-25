@@ -5,6 +5,7 @@
 return {
 	template = "raise",
 	name = "Raise a Puffling",
+	uniqueMechanic = "Feed, wash and play with one puffling so its care stats decide which form it evolves into",
 	slug = "raise-a-puffling",
 	saveVersion = 1,
 	theme = { primary = "#e8590c", accent = "#74c0fc" },
@@ -26,16 +27,17 @@ return {
 	},
 	-- While online and every stat is at least `threshold`, it gains `perMinute` growth points.
 	growth = { perMinute = 5, threshold = 50 },
-	-- Growth points needed to reach each stage, in order.
+	-- Growth points needed to reach each stage, in order, and the coins a minute it earns online.
 	stages = {
-		{ id = "baby", name = "Baby", growth = 0 },
-		{ id = "teen", name = "Teen", growth = 100 },
-		{ id = "adult", name = "Adult", growth = 400 },
+		{ id = "baby", name = "Baby", growth = 0, coins = 2 },
+		{ id = "teen", name = "Teen", growth = 100, coins = 4 },
+		{ id = "adult", name = "Adult", growth = 400, coins = 8 },
 	},
 	-- At `growth` an adult evolves into the branch whose `stat` it was cared for most
 	-- (care actions counted per stat); a tie goes to the branch listed first.
 	evolutions = {
 		growth = 1000,
+		coins = 12,
 		branches = {
 			{ id = "glutton_puff", name = "Plump Puff", stat = "hunger" },
 			{ id = "jolly_puff", name = "Jolly Puff", stat = "mood" },

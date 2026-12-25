@@ -161,6 +161,39 @@ local CHECKS = {
 			end
 		end
 	end,
+	raise = function(spec: any, errors: { string })
+		if not table.find(spec.currencies, spec.coins) then
+			table.insert(errors, `coins: unknown currency {spec.coins}`)
+		end
+		for _, list in { "items", "evolutions.branches" } do
+			local seen = {}
+			for index, entry in if list == "items" then spec.items else spec.evolutions.branches do
+				if seen[entry.id] then
+					table.insert(errors, `{list}[{index}].id: duplicate {entry.id}`)
+				end
+				seen[entry.id] = true
+			end
+		end
+		if spec.stages[1].growth ~= 0 then
+			table.insert(errors, "stages[1].growth: the first stage must start at 0")
+		end
+		for index = 2, #spec.stages do
+			if spec.stages[index].growth <= spec.stages[index - 1].growth then
+				table.insert(errors, `stages[{index}].growth: must be above the stage before`)
+			end
+		end
+		if spec.evolutions.growth <= spec.stages[#spec.stages].growth then
+			table.insert(errors, "evolutions.growth: must be above the last stage")
+		end
+		if spec.care.offline.floor >= spec.care.max or spec.growth.threshold > spec.care.max then
+			table.insert(errors, "care: offline.floor and growth.threshold must fit under care.max")
+		end
+		for index, product in spec.monetization.products do
+			if product.grant.action ~= "stageUp" then
+				table.insert(errors, `monetization.products[{index}].grant.action: must be stageUp`)
+			end
+		end
+	end,
 }
 
 function Spec.parse(text: string, template: string): (any, { string })
