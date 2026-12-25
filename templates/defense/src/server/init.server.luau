@@ -1,6 +1,7 @@
 -- Tower defence server: saves, the economy and one co-op match per server. The match runs in
 -- Sim on the server; clients send intents through guarded remotes and only display state.
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -9,9 +10,12 @@ local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Defense.Config)
 local Catalogue = require(Framework.Catalogue)
+local Collectibles = require(Framework.Collectibles)
 local Economy = require(Framework.Economy)
 local Meta = require(ReplicatedStorage.Defense.Meta)
 local Monetization = require(Framework.Monetization)
+local Odds = require(Framework.Odds)
+local RandomPolicy = require(Framework.RandomPolicy)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Defense.Rules)
@@ -70,6 +74,49 @@ local match: any = nil
 local speed = 1
 local difficultyIds = Rules.ids(Config.difficulties)
 local unitIds = Rules.ids(Config.collection.collectibles)
+
+-- Lobby (#93): summons are paid random items, so restricted players can't summon; anyone can
+-- buy a chosen unit at its average summon cost. Profiles sync to their owner after changes.
+local profileSync = event("ProfileSync")
+local collection = Collectibles.new(Config.collection)
+local rng = Random.new()
+local policy = RandomPolicy.new(function(player)
+	return PolicyService:GetPolicyInfoForPlayerAsync(player)
+end)
+local summonPaid = Meta.rollSources(Config)[1].paid
+local function sync(player: Player, data: any)
+	player:SetAttribute("SummonRestricted", summonPaid and policy.restricted(player))
+	profileSync:FireClient(player, { units = data.units, loadout = data.loadout })
+end
+
+local function lobby(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
+	remote(name, checks, function(player, data, ...)
+		handler(player, data, ...)
+		sync(player, data)
+	end)
+end
+lobby("Summon", {}, function(player, data)
+	if not (summonPaid and policy.restricted(player)) then -- the lookup may yield: before spending
+		local unit = Odds.roll(collection, 1, function()
+			return rng:NextNumber()
+		end)
+		Meta.summon(Config, economy, player, data, unit.id)
+	end
+end)
+lobby("BuyUnit", { Validate.oneOf(unitIds) }, function(player, data, unitId)
+	local id, price = RandomPolicy.purchase(true, collection, Config.summon.cost, unitId, function()
+		return unitId
+	end)
+	if id then
+		Meta.summon(Config, economy, player, data, id, price)
+	end
+end)
+lobby("LevelUp", { Validate.oneOf(unitIds) }, function(player, data, unitId)
+	Meta.levelUp(Config, economy, player, data, unitId)
+end)
+lobby("SetLoadout", { Meta.idList(8) }, function(player, data, ids)
+	Meta.setLoadout(data, ids, Meta.loadoutSlots(Config, owns(player)))
+end)
 
 remote("StartMatch", { Validate.oneOf(difficultyIds) }, function(_, _, difficultyId)
 	if match then
@@ -169,8 +216,10 @@ Players.PlayerAdded:Connect(function(player)
 		value.Parent = stats
 	end
 	stats.Parent = player
+	sync(player, data)
 end)
 
 Players.PlayerRemoving:Connect(function(player)
+	policy.forget(player)
 	saves.release(player)
 end)
