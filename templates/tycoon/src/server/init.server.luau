@@ -104,7 +104,9 @@ local plots = table.create(Config.plots, false)
 local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
 rbx.Enum = Enum
 local plotXs = {}
-for i = 1, Config.plots do plotXs[i] = Rules.plotOrigin(i)[1] end
+for i = 1, Config.plots do
+	plotXs[i] = Rules.plotOrigin(i)[1]
+end
 World.build(Config, plotXs, MapKit, rbx, workspace)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 -- Game feel (#295): one event per confirmed action tells the owner's client what to play.

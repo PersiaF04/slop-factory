@@ -57,7 +57,8 @@ function World.build(config: any, plotXs: { number }, MapKit: any, rbx: any, par
 	local cz = 130
 	block(plaza, "Floor", v(World.PAD, 2, World.PAD), at(mid, -1, cz), palette.light)
 	local spawn = rbx.Instance.new("SpawnLocation")
-	spawn.Name, spawn.Anchored, spawn.Size, spawn.CFrame = "Spawn", true, v(8, 1, 8), at(mid, 0.5, cz)
+	spawn.Name, spawn.Anchored, spawn.Size, spawn.CFrame =
+		"Spawn", true, v(8, 1, 8), at(mid, 0.5, cz)
 	spawn.Color, spawn.Neutral, spawn.Parent = colour(palette.accent), true, plaza
 	local board = model("NoticeBoard", plaza)
 	for side = -1, 1, 2 do
@@ -74,7 +75,8 @@ function World.build(config: any, plotXs: { number }, MapKit: any, rbx: any, par
 	-- Seeded props, kept clear of the plaza and every plot front; z maps onto the ground.
 	local reserved = { { mid, cz } }
 	for _, x in plotXs do
-		table.insert(reserved, { x, 25 }); table.insert(reserved, { x, 90 })
+		table.insert(reserved, { x, 25 })
+		table.insert(reserved, { x, 90 })
 	end
 	local props = model("Props", root)
 	local shapes = {
@@ -82,11 +84,24 @@ function World.build(config: any, plotXs: { number }, MapKit: any, rbx: any, par
 		Spire = { size = v(6, 18, 6), y = 7, rgb = palette.primary },
 		Boulder = { size = v(6, 5, 6), y = 0, rgb = palette.light, ball = true },
 	}
-	local spots = MapKit.scatter(MapKit.seed(config.name or "tycoon"), World.PROPS, World.PROP_COUNT, span, reserved, 30)
+	local spots = MapKit.scatter(
+		MapKit.seed(config.name or "tycoon"),
+		World.PROPS,
+		World.PROP_COUNT,
+		span,
+		reserved,
+		30
+	)
 	for _, spot in spots do
 		local shape = shapes[spot.prop]
 		local z = -80 + (spot.z + span / 2) / span * 240
-		local prop = block(props, spot.prop, shape.size * spot.scale, at(mid + spot.x, shape.y, z), shape.rgb)
+		local prop = block(
+			props,
+			spot.prop,
+			shape.size * spot.scale,
+			at(mid + spot.x, shape.y, z),
+			shape.rgb
+		)
 		if shape.ball then
 			prop.Shape = rbx.Enum.PartType.Ball
 		end
