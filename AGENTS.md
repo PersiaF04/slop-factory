@@ -22,6 +22,17 @@ Applies to every human and agent working in this repo.
 
 The server owns currency, inventory and purchases. Clients send intents, never results. Developer product receipts are granted exactly once (see #3).
 
+## Devices
+
+Every game plays on phones, tablets, desktop and console from the first build; most players are on phones.
+
+- Read the device from `packages/framework/src/device/Device` (touch, gamepad, small screen, low end, layout preset); never sniff UserInputService in a template.
+- Bind every action through `device/Actions`: a keyboard or mouse input, a gamepad input and a touch button. No keyboard-only or hover-only interactions.
+- Size UI with Scale, `UIScale` from `device/Layout.scale`, and keep it inside `Layout.safeArea`. Touch targets at least 44x44, text never below 14 on phones (`UITextSizeConstraint`).
+- Keep templates within the part budget, StreamingEnabled on, effects that drop on low frame rates, no per-frame RemoteEvents.
+- `lune run tests` enforces the static rules (`tests/device/Rules.luau`). `-- device-check: ignore` needs a reason in the same comment.
+- A template PR that adds or changes UI includes Studio Device Emulator screenshots for an iPhone-size phone, an iPad-size tablet, a 1080p desktop and a console (10-foot) view, plus a gamepad pass.
+
 ## Layout
 
 | Path | What |
