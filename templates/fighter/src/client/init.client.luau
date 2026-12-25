@@ -314,5 +314,22 @@ remotes:WaitForChild("RaidSync").OnClientEvent:Connect(function(raid)
 	bossFill.Size = UDim2.fromScale(raid.health / health, 1)
 end)
 
+-- Power board: the top three and our own row with the gap to pass the next fighter, always on
+-- screen under the store (no toggle, so it costs no input binding).
+local boardRows = {}
+for i = 1, 4 do
+	boardRows[i] = label({
+		Visible = false,
+		BackgroundTransparency = 0.4,
+		Size = UDim2.fromScale(0.2, 0.04),
+		Position = UDim2.fromScale(0.02, 0.46 + (i - 1) * 0.045),
+	})
+end
+remotes:WaitForChild("BoardSync").OnClientEvent:Connect(function(rows: { string })
+	for i, row in boardRows do
+		row.Visible, row.Text = rows[i] ~= nil, rows[i] or ""
+	end
+end)
+
 OnboardingHint.mount(gui, player, 0.24) -- first-minute hints, under the boss bar
 gui.Parent = player:WaitForChild("PlayerGui")
