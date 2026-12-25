@@ -69,7 +69,7 @@ local goals = make("TextLabel", {
 	BackgroundTransparency = 0.6,
 }, gui)
 make("UITextSizeConstraint", { MinTextSize = 14 }, goals)
-local profile = { units = {}, loadout = {} }
+local profile = { units = {}, loadout = {}, dry = 0 }
 local snapshot: any = { wave = 0, lives = 0, cash = {}, towers = {}, enemies = {} }
 local function showGoals()
 	local stats = player:FindFirstChild("leaderstats")
