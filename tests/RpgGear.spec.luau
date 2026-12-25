@@ -34,6 +34,27 @@ return function(t)
 		t.expect(Gear.drop({ drop = 0 }, math.random, error) == nil, "no drop, no roll")
 	end)
 
+	t.test("dry kills fill the pity meter and the pity-th kill always drops", function()
+		local data = Rules.defaults()
+		local never = function()
+			return 1 -- no luck at all
+		end
+		local draw = function()
+			return Config.gear.collectibles[1]
+		end
+		for kill = 1, Config.gear.pity - 1 do
+			t.expect(Gear.drop(Config.enemies[1], never, draw, data, Config.gear.pity) == nil)
+			t.expect(data.pity == kill)
+		end
+		t.expect(Gear.drop(Config.enemies[1], never, draw, data, Config.gear.pity) ~= nil)
+		t.expect(data.pity == 0, "a drop resets the meter")
+		local lucky = function()
+			return 0
+		end
+		data.pity = 5
+		t.expect(Gear.drop(Config.enemies[1], lucky, draw, data) and data.pity == 0)
+	end)
+
 	t.test("one item per slot and equipped gear adds stats", function()
 		t.expect(Gear.slots(Config) == 3)
 		local data = Rules.defaults()
