@@ -75,6 +75,7 @@ local SPECS = {
 	SimTame = require("./SimTame.spec"),
 	SimGrow = require("./SimGrow.spec"),
 	SimCollector = require("./SimCollector.spec"),
+	CollectorTiers = require("./CollectorTiers.spec"),
 	Raise = require("./Raise.spec"),
 	Audience = require("./Audience.spec"),
 	AnalyticsTiers = require("./AnalyticsTiers.spec"),
