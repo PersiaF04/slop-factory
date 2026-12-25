@@ -1,0 +1,19 @@
+{
+  "name": "goofball-heist",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": { "$path": "../../packages/framework/src" },
+      "Collector": {
+        "$className": "Folder",
+        "Heist": { "$path": "../../templates/collector/src/shared/Heist.luau" },
+        "Rules": { "$path": "../../templates/collector/src/shared/Rules.luau" },
+        "View": { "$path": "../../templates/collector/src/shared/View.luau" },
+        "Config": { "$path": "Config.luau" }
+      }
+    },
+    "ServerScriptService": { "Server": { "$path": "../../templates/collector/src/server" } },
+    "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "../../templates/collector/src/client" } } },
+    "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }
+  }
+}
