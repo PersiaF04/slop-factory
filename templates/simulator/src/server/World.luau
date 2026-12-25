@@ -136,6 +136,21 @@ function World.build(config: any, MapKit: any, rbx: any, parent: any): any
 	return { root = root, pads = pads }
 end
 
+-- The built world's anchors for Markers.anchors (#755): the same names an art-first map tags.
+function World.anchors(config: any, built: any): { [string]: any }
+	local plaza, pads = built.root.Plaza, {}
+	for index, zone in config.zones do
+		pads[index] = built.pads[zone.id]
+	end
+	return {
+		Spawn = plaza.Spawn,
+		TrainPad = plaza.TrainSpot,
+		HatchStation = plaza.EggPedestal,
+		Shop = plaza.ShopStand.Counter,
+		ZoneSpawn = pads,
+	}
+end
+
 -- Sky and light per theme: a bright day for a light primary colour, a dusk for a dark one, with
 -- the haze tinted from the theme and procedural clouds (no skybox assets to upload or borrow).
 World.SKY = {
