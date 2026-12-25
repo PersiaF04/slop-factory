@@ -85,6 +85,7 @@ relations:
   - [dashboard, roblox, reads analytics exports]
   - [killkeep, roblox, queries D1/D7, ARPDAU, DAU and script errors]
   - [dashboard, killkeep, renders its nightly export and verdicts]
+  - [dashboard, specs, reads market traces]
   - [factory, killkeep, reads verdicts to rank idea drafts]
   - [liveops, roblox, writes live config (prices, odds, events)]
   - [backup, roblox, snapshots save DataStores]
