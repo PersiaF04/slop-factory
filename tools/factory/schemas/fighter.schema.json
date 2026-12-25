@@ -2,7 +2,7 @@
   "$comment": "Spec for templates/fighter. Validated by tools/factory/schema.luau (JSON Schema subset).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["template", "name", "slug", "theme", "currencies", "coins", "stats", "train", "ranks", "techniques", "transformation", "gear", "attack", "raids", "returns", "monetization"],
+  "required": ["template", "name", "slug", "theme", "currencies", "coins", "stats", "train", "ranks", "techniques", "transformation", "gear", "attack", "raids", "duel", "returns", "monetization"],
   "properties": {
     "template": { "enum": ["fighter"] },
     "name": { "type": "string", "minLength": 1 },
@@ -120,6 +120,16 @@
           "health": { "type": "number", "exclusiveMinimum": 0 },
           "reward": { "type": "integer", "minimum": 0 }
         }
+      }
+    },
+    "duel": {
+      "type": "object", "additionalProperties": false, "required": ["health", "reward", "dailyWins", "inviteSeconds"],
+      "$comment": "PvP duels at base technique damage; reward coins for at most dailyWins wins a day",
+      "properties": {
+        "health": { "type": "number", "exclusiveMinimum": 0 },
+        "reward": { "type": "integer", "minimum": 0 },
+        "dailyWins": { "type": "integer", "minimum": 0 },
+        "inviteSeconds": { "type": "number", "exclusiveMinimum": 0 }
       }
     },
     "returns": {

@@ -38,6 +38,14 @@ local saves = Saves.new({
 local bestStages = DataStoreService:GetOrderedDataStore(`{Config.name}_BestStage`)
 local lastReach: { [Player]: number } = {}
 local lastDeath: { [Player]: number } = {}
+local fastest = DataStoreService:GetOrderedDataStore(`{Config.name}_FastestLap`)
+-- The current lap: when it started (server clock) and whether it is still clean (no skip).
+local runs: { [Player]: { start: number, clean: boolean } } = {}
+
+local function startRun(player: Player, clean: boolean)
+	runs[player] = { start = os.clock(), clean = clean }
+	player:SetAttribute("RunStart", if clean then workspace:GetServerTimeNow() else 0)
+end
 
 local function vector(t: { number }): Vector3
 	return Vector3.new(t[1], t[2], t[3])
@@ -98,6 +106,19 @@ local function unlockAt(player: Player, data: any, checkpoint: number)
 	end
 end
 
+-- A moment at the top, then the next lap from the bottom (reached, skipped or rejoined there).
+local function nextLap(player: Player, data: any)
+	task.delay(5, function()
+		if saves.get(player) == data and data.stage > TOTAL then
+			Rules.lap(data)
+			lastReach[player] = os.clock()
+			setStage(player, 1)
+			spawnAt(player, 1)
+			startRun(player, true)
+		end
+	end)
+end
+
 local analytics = Analytics.new()
 -- First minute: reach the first checkpoint, then the finish. A player stuck on stage 1 for
 -- 30 s is lifted to checkpoint 2 once, as the guaranteed reward.
@@ -110,6 +131,7 @@ local onboarding = Onboarding.new({
 		local data = saves.get(player)
 		if data and Rules.reach(data, 2, TOTAL) then
 			lastReach[player] = os.clock()
+			startRun(player, false)
 			setStage(player, 2)
 			spawnAt(player, 2)
 		end
@@ -143,6 +165,13 @@ local function onCheckpoint(player: Player, checkpoint: number)
 		analytics.onboarding(player, "FirstCollect")
 		onboarding.rewarded(player)
 		onboarding.did(player, "Checkpoint")
+		if checkpoint == TOTAL + 1 then
+			local run = runs[player]
+			if run and Rules.finish(data, now - run.start, run.clean) then
+				moments.mark("finish", Rules.clock(data.bestTime)) -- a new personal best
+			end
+			nextLap(player, data)
+		end
 	end
 end
 
@@ -166,6 +195,11 @@ for index, parts in Rules.layout(Config) do
 				if data and player and os.clock() - (lastDeath[player] or 0) > 1 then
 					lastDeath[player] = os.clock()
 					Rules.died(data)
+					local deaths = player:FindFirstChild("leaderstats")
+					deaths = deaths and deaths:FindFirstChild("Deaths")
+					if deaths then
+						deaths.Value = data.deaths
+					end
 					spawnAt(player, data.stage)
 				end
 			end)
@@ -216,6 +250,8 @@ end)
 local daily = Rules.daily(Config)
 
 local function skipped(player: Player, data: any)
+	startRun(player, false) -- a skipped lap still climbs but never sets a time
+	nextLap(player, data)
 	setStage(player, data.stage)
 	unlockAt(player, data, data.stage)
 	spawnAt(player, data.stage)
@@ -277,9 +313,13 @@ Players.PlayerAdded:Connect(function(player)
 	stats.Name = "leaderstats"
 	local stage = Instance.new("IntValue")
 	stage.Name, stage.Value, stage.Parent = "Stage", data.stage, stats
+	local deaths = Instance.new("IntValue") -- the funny-fail counter, shown on the player list
+	deaths.Name, deaths.Value, deaths.Parent = "Deaths", data.deaths, stats
 	stats.Parent = player
 	setStage(player, data.stage)
 	player:SetAttribute("Skips", data.currencies.skips)
+	startRun(player, data.stage == 1)
+	nextLap(player, data)
 	analytics.joined(player)
 	onboarding.start(player, (data.best or 1) > 1)
 	player.CharacterAdded:Connect(function(character)
@@ -307,34 +347,46 @@ task.spawn(function()
 	end
 end)
 
--- Global leaderboard: top 10 best stages, refreshed every minute into ReplicatedStorage.
-local board = Instance.new("Folder")
-board.Name = "Leaderboard"
-board.Parent = ReplicatedStorage
-task.spawn(function()
-	while true do
-		local ok, pages = pcall(bestStages.GetSortedAsync, bestStages, false, 10)
-		if ok then
-			board:ClearAllChildren()
-			for rank, entry in pages:GetCurrentPage() do
-				local value = Instance.new("IntValue")
-				local named, name =
-					pcall(Players.GetNameFromUserIdAsync, Players, tonumber(entry.key))
-				value.Name, value.Value = `{rank}:{if named then name else entry.key}`, entry.value
-				value.Parent = board
+-- Global boards, refreshed every minute into ReplicatedStorage: the top 10 best stages and the
+-- 10 fastest clean laps (tenths of a second, lowest first).
+local function publishBoard(store: OrderedDataStore, name: string, ascending: boolean)
+	local board = Instance.new("Folder")
+	board.Name, board.Parent = name, ReplicatedStorage
+	task.spawn(function()
+		while true do
+			local ok, pages = pcall(store.GetSortedAsync, store, ascending, 10)
+			if ok then
+				board:ClearAllChildren()
+				for rank, entry in pages:GetCurrentPage() do
+					local value = Instance.new("IntValue")
+					local named, player =
+						pcall(Players.GetNameFromUserIdAsync, Players, tonumber(entry.key))
+					value.Name = `{rank}:{if named then player else entry.key}`
+					value.Value, value.Parent = entry.value, board
+				end
 			end
+			task.wait(60)
 		end
-		task.wait(60)
-	end
-end)
+	end)
+end
+publishBoard(bestStages, "Leaderboard", false)
+publishBoard(fastest, "FastestLaps", true)
 
 Players.PlayerRemoving:Connect(function(player)
 	local data = saves.get(player)
 	if data then
 		pcall(bestStages.SetAsync, bestStages, tostring(player.UserId), data.best)
+		if data.bestTime > 0 then -- tenths of a second, ascending on the board
+			pcall(
+				fastest.SetAsync,
+				fastest,
+				tostring(player.UserId),
+				math.round(data.bestTime * 10)
+			)
+		end
 	end
 	analytics.left(player)
 	onboarding.left(player)
-	lastReach[player], lastDeath[player] = nil, nil
+	lastReach[player], lastDeath[player], runs[player] = nil, nil, nil
 	saves.release(player)
 end)
