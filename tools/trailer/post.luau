@@ -28,11 +28,13 @@ if youtube and laugh and laugh.viewer ~= "approved" then
 	print(`{path} is waiting for a viewer: dry run only`)
 	youtube = nil
 end
+local found = 0
 for _, post in Export.manifests(spec, laugh and laugh.keep).shorts do
 	local video = `{dir}/{post.file}`
 	if not fs.isFile(video) then
 		continue
 	end
+	found += 1
 	if youtube then
 		print(
 			`posted {post.file}: https://youtube.com/shorts/{youtube.upload(
@@ -43,4 +45,8 @@ for _, post in Export.manifests(spec, laugh and laugh.keep).shorts do
 	else
 		print(`dry run: would post {post.file} as "{post.title}"`)
 	end
+end
+if found == 0 then
+	print(`no rendered videos in {dir}`)
+	process.exit(1)
 end
