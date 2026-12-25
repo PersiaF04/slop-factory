@@ -21,6 +21,7 @@ local OnboardingHint = require(Framework.OnboardingHint)
 local Odds = require(Framework.Odds)
 local RewardFx = require(Framework.RewardFx)
 local SessionHooks = require(Framework.SessionHooks)
+local StatusScreens = require(Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
 local Style = require(Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -384,6 +385,30 @@ button({
 	Size = UDim2.fromScale(0.12, 0.06),
 	Position = UDim2.fromScale(0.02, 0.79),
 }, openSession)
+-- Gear index (#295 part 21): every slot's gear, silhouettes for what the bag lacks, and
+-- each slot's completion.
+local indexPanel = panel(UDim2.fromScale(0.32, 0.2))
+local function openIndex()
+	local rows = {}
+	for _, set in StatusScreens.index(Hud.indexSets(Config), Hud.owned(inventory)) do
+		table.insert(
+			rows,
+			{ text = string.format(Hud.TEXT.indexSet, set.name, set.count, set.percent) }
+		)
+		for _, entry in set.entries do
+			table.insert(
+				rows,
+				{ text = string.format(Hud.TEXT.indexItem, entry.text, entry.rarity) }
+			)
+		end
+	end
+	fill(indexPanel, rows)
+end
+button({
+	Text = Hud.TEXT.index,
+	Size = UDim2.fromScale(0.12, 0.06),
+	Position = UDim2.fromScale(0.15, 0.79),
+}, openIndex)
 for index, entry in { { Hud.TEXT.party, openParty }, { Hud.TEXT.bag, openBag } } do
 	button({
 		Text = entry[1],
