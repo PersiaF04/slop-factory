@@ -8,7 +8,6 @@
   "maxDailyIncomeGrowth": 20,
   "rebirthPaybackSeconds": 1800,
   "pendingLift": {
-    "moonpetal-patch": "#295 part 10: grow needs a prestige so a full plot never runs out of goals",
     "brinehollow-quest": "#295 part 15: rpg needs a repeatable bounty here and a max-level loop so goals never run out"
   }
 }

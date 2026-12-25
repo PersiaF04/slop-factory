@@ -57,11 +57,12 @@ function Validate.list(check: Check, max: number): Check
 	end
 end
 
--- Checks a remote's arguments against `checks`, one per position. Extra or
--- missing arguments are rejected. Returns ok and, on failure, a reason.
+-- Checks a remote's arguments against `checks`, one per position. Extra arguments are
+-- rejected; a missing one is checked as nil, so only an optional check (Remote.schema's
+-- "?") accepts it. Returns ok and, on failure, a reason.
 function Validate.args(checks: { Check }, ...: any): (boolean, string?)
 	local count = select("#", ...)
-	if count ~= #checks then
+	if count > #checks then
 		return false, `expected {#checks} arguments, got {count}`
 	end
 	for index, check in checks do
