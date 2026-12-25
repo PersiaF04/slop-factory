@@ -50,6 +50,8 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons |
 | `fighter` | train stats, climb ranks, unlock original techniques, transform, raid bosses |
 
+Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today; `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template.
+
 ## Spec fields
 
 Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy` (a one-line absurd `premise`, a `cast` with a comic flaw each, five or more running `gags`, and funny `fails`; kid-safe, kept out of `Config.luau`), optional `audience`, `style` and `social` (`friendBonus`, `invites`, `visits`, `stealShield`, `paidTrading`), plus `template`, `name`, `slug`, `theme`, `saveVersion`, `monetization` and `art`. Per template (schemas in `tools/factory/schemas/`):
