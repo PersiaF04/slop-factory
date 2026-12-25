@@ -36,6 +36,19 @@ return function(t)
 		t.expect(not trades.confirm(trade, "a"), "a closed trade can't swap again")
 	end)
 
+	t.test("the journal lands in the real save and a crash-cut trade finishes on load", function()
+		saves.a = save({ { id = "frost_owl", bond = 9 } })
+		saves.a.pendingTrades = {}
+		local view = Trade.view(saves.a, 0)
+		view.pendingTrades.x = { give = { "c1" }, get = { "moss_hopper" } }
+		t.expect(next(saves.a.pendingTrades) == "x", "one table with the save")
+		local inventory = Trade.inventory(Config, Collectibles.new(Config.collection))
+		t.expect(
+			Trades.recover(inventory, Trade.view(saves.a, 0)) == 1 and saves.a.roster.c1 == nil
+		)
+		t.expect(saves.a.roster.c2.id == "moss_hopper" and next(saves.a.pendingTrades) == nil)
+	end)
+
 	t.test("followers can't be offered and lopsided trades are refused", function()
 		saves.a = save({
 			{ id = "star_stag", bond = 0, following = true },
