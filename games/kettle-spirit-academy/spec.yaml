@@ -17,8 +17,8 @@ promo:
   tone: silly
   hooks: ["My kettle hit Full Boil", "E rank to S rank in one video", "We beat the Frost Toaster"]
   moments:
-    - { kind: milestone, text: the first Full Boil transformation erupts }
-    - { kind: rare-pull, text: a raid boss falls with the whole server watching }
+    - { kind: transform, text: the first Full Boil transformation erupts }
+    - { kind: boss-kill, text: a raid boss falls with the whole server watching }
 saveVersion: 1
 theme: { primary: "#1864ab", accent: "#ffd43b" }
 currencies: [Coins]

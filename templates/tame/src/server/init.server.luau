@@ -27,7 +27,11 @@ local Validate = require(Framework.Validate)
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults() }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = Rules.defaults(),
+		migrations = Rules.migrations,
+	}),
 })
 local analytics = Analytics.new()
 -- First minute: start taming, finish a tame, set it following, then explore. The guarantee
@@ -58,6 +62,8 @@ rosterSync.Name, rosterSync.Parent = "RosterSync", remotes -- server -> client c
 local function sync(player: Player, data: any)
 	rosterSync:FireClient(player, data.roster)
 end
+local welcome = Instance.new("RemoteEvent")
+welcome.Name, welcome.Parent = "WelcomeBack", remotes -- overnight bond, once per join
 local result = Instance.new("RemoteEvent")
 result.Name, result.Parent = "TameResult", remotes -- (outcome, creature id) to the tamer
 
@@ -225,6 +231,7 @@ task.spawn(function()
 			local data = saves.get(player)
 			if data then
 				Rules.bondTick(Config, data, 1)
+				data.lastSeen = os.time()
 				if second % Rules.SYNC_EVERY == 0 then
 					sync(player, data)
 				end
@@ -238,6 +245,11 @@ local function onPlayerAdded(player: Player)
 	if data and player.Parent then
 		analytics.joined(player)
 		onboarding.start(player, next(data.roster) ~= nil or data.lures > 0)
+		local away = Hooks.offlineBond(Config, data, os.time())
+		if away > 0 then
+			analytics.custom(player, "OfflineBond", away)
+			welcome:FireClient(player, away)
+		end
 		player:SetAttribute("Lures", data.lures)
 		sync(player, data)
 	end
