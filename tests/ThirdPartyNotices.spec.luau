@@ -43,8 +43,7 @@ local function sectionRows(notices: string, heading: string): { { string } }
 			if row[#row] == "" then
 				table.remove(row)
 			end
-			row[1] = string.gsub(row[1] or "", "`", "")
-			local first = row[1]
+			local first = row[1] or ""
 			if
 				first ~= "Name"
 				and first ~= "Our file"

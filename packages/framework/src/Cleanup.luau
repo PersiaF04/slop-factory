@@ -1,8 +1,8 @@
 --!strict
--- Cleanup bag for client panels (#581). Adapted from https://github.com/Sleitnick/RbxUtil
--- (Trove, MIT, Copyright (c) 2026 Stephen Leitnick; keyed-cleanup idea from
--- howmanysmall/Janitor, MIT). add() collects connections, Instances, functions and
--- threads; clean() releases them newest-first, so a panel's unmount leaks nothing.
+-- Cleanup bag for client panels (#581), adapted from Sleitnick/RbxUtil's Trove (MIT,
+-- Copyright (c) 2026 Stephen Leitnick; keyed-cleanup idea from howmanysmall/Janitor,
+-- MIT). add() collects connections, Instances, functions and threads; clean()
+-- releases them newest-first, so a panel's unmount leaks nothing.
 
 local Cleanup = {}
 Cleanup.__index = Cleanup
