@@ -23,7 +23,7 @@ return {
 		power = 0.05, -- +5% ability damage per attack-stat point
 		armour = 40, -- damage taken is cut by defence / (defence + armour)
 		walkSpeed = { base = 16, perSpeed = 0.25, max = 26 },
-		mana = { base = 20, perMana = 6 },
+		mana = { base = 20, perMana = 6, regen = 3 }, -- regen: mana per second
 	},
 	-- One ability per button; cooldown in seconds, mana spent per use, range in studs.
 	abilities = {
@@ -55,6 +55,7 @@ return {
 			range = 36,
 		},
 	},
+	enemyReach = 6, -- studs: enemies hit players this close, once a second
 	enemies = {
 		{ id = "ash_sprite", name = "Ash Sprite", health = 40, damage = 6, xp = 12, drop = 0.2 },
 		{
@@ -66,13 +67,15 @@ return {
 			drop = 0.35,
 		},
 	},
-	-- Zones open at a character level.
+	-- Zones open at a character level; `spawns` enemies stand in a ring round `origin`.
 	zones = {
 		{
 			id = "cinder_glade",
 			name = "Cinder Glade",
 			level = 1,
 			enemies = { "ash_sprite", "cinder_boar" },
+			origin = { 0, 3, 60 },
+			spawns = 6,
 		},
 	},
 	-- Gear drops from enemies (chance per kill = enemy.drop), one equipped per slot.
@@ -161,4 +164,28 @@ return {
 	-- Parties of up to `size`; a kill's xp is shared by members in `range` studs, with a
 	-- `bonus` per extra member so grouping up never pays less than playing alone.
 	party = { size = 4, bonus = 0.25, range = 120 },
+	-- A dungeon per zone: a boss, then a chest of `chest.rolls` gear at `chest.rarity` or
+	-- better. One free run per `cooldown` seconds; a Dungeon Key skips the wait.
+	dungeons = {
+		{
+			id = "hollow_keep",
+			name = "Hollow Keep",
+			zone = "cinder_glade",
+			level = 3,
+			boss = "ash_tyrant",
+			cooldown = 600,
+			chest = { rolls = 2, rarity = "Rare" },
+		},
+	},
+	-- Product and pass ids are placeholders until the game's products exist on Roblox.
+	monetization = {
+		products = {
+			{ id = 61, name = "Revive", grant = { action = "revive" } },
+			{ id = 62, name = "Dungeon Key", grant = { action = "key" } },
+		},
+		passes = {
+			{ id = 63, name = "Big Backpack", perk = { capacity = 24 } },
+			{ id = 64, name = "Double XP", perk = { xp = 2 } },
+		},
+	},
 }

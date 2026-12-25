@@ -2,6 +2,9 @@
 -- Turns a spec's `promo` brief into a series of 5-10 short vertical clips, each a trailer plan
 -- the same Remotion composition renders. Formats: hook -> payoff (one per moment), the rare
 -- pull reveal, before/after, "rate my ...", and a challenge. Text comes from the spec only.
+-- Comic timing beats on a shot (the renderer plays them): "zoom-punch" on a payoff,
+-- "silence" (no whoosh) just before one, "freeze" (freeze-frame under the caption) and
+-- "scratch" (record scratch on the cut).
 local Plan = require("./plan")
 
 export type Clip = { id: string, format: string, plan: Plan.Trailer }
@@ -12,15 +15,19 @@ local SHOWCASES = { milestone = true, finish = true, harvest = true, ["wave-clea
 
 local Clips = {}
 
--- `shots` are { kind, seconds, text, clip? }; frames are laid back to back.
+-- `shots` are { kind, seconds, text, clip?, beat? }; frames are laid back to back.
 local function plan(spec: any, shots: { any }): Plan.Trailer
 	local laid, from = {}, 0
 	for _, shot in shots do
 		local frames = shot[2] * FPS
-		table.insert(
-			laid,
-			{ kind = shot[1], from = from, frames = frames, text = shot[3], clip = shot[4] }
-		)
+		table.insert(laid, {
+			kind = shot[1],
+			from = from,
+			frames = frames,
+			text = shot[3],
+			clip = shot[4],
+			beat = shot[5],
+		})
 		from += frames
 	end
 	table.insert(
@@ -64,26 +71,57 @@ function Clips.build(spec: any): { Clip }
 	end
 	for i, moment in moments do
 		local hook = hooks[(i - 1) % #hooks + 1]
-		add(
-			"hook-payoff",
-			{ { "hook", 2, hook, `moment-{i}` }, { "moment", 4, moment.text, `moment-{i}` } }
-		)
+		add("hook-payoff", {
+			{ "hook", 2, hook, `moment-{i}` },
+			{ "moment", 4, moment.text, `moment-{i}`, "zoom-punch" },
+		})
 	end
 	local reveal = find(moments, REVEALS)
 	if reveal then
-		add(
-			"reveal",
-			{ { "hook", 2, "Wait for it...", "build-up" }, { "moment", 4, reveal.text, "reveal" } }
-		)
+		add("reveal", {
+			{ "hook", 2, "Wait for it...", "build-up", "silence" },
+			{ "moment", 4, reveal.text, "reveal", "zoom-punch" },
+		})
 	end
-	add("before-after", { { "hook", 3, "Before", "before" }, { "moment", 3, "After", "after" } })
-	add("rate-my", { { "hook", 5, `Rate my {spec.name} setup, 1 to 10`, "showcase" } })
-	local showcase = find(moments, SHOWCASES) or moments[#moments]
 	add(
-		"challenge",
-		{ { "hook", 2, "Can you do this?", "attempt" }, { "moment", 4, showcase.text, "attempt" } }
+		"before-after",
+		{ { "hook", 3, "Before", "before" }, { "moment", 3, "After", "after", "scratch" } }
 	)
+	add("rate-my", { { "hook", 5, `Rate my {spec.name} setup, 1 to 10`, "showcase", "freeze" } })
+	local showcase = find(moments, SHOWCASES) or moments[#moments]
+	add("challenge", {
+		{ "hook", 2, "Can you do this?", "attempt", "silence" },
+		{ "moment", 4, showcase.text, "attempt", "freeze" },
+	})
 	return clips
+end
+
+-- Three openings of one clip for A/B tests, ids `<clip-id>-a`, `-b` and `-c` so results map
+-- back: a is the clip as planned; b opens on the next promo hook with the theme colours
+-- swapped; c opens on the hook after that over the payoff's capture, 2 s in (a different first
+-- frame).
+function Clips.variants(spec: any, clip: Clip, n: number): { Clip }
+	local hooks = spec.promo.hooks
+	local function variant(letter: string, hook: string?, swap: boolean, payoffFrame: boolean): Clip
+		local copy = table.clone(clip.plan)
+		copy.shots = table.clone(copy.shots)
+		local first = table.clone(copy.shots[1])
+		first.text = hook or first.text
+		if payoffFrame then
+			first.clip = copy.shots[math.max(1, #copy.shots - 1)].clip
+			first.start = 2
+		end
+		copy.shots[1] = first
+		if swap then
+			copy.colors = { primary = copy.colors.accent, accent = copy.colors.primary }
+		end
+		return { id = `{clip.id}-{letter}`, format = clip.format, plan = copy }
+	end
+	return {
+		variant("a", nil, false, false),
+		variant("b", hooks[n % #hooks + 1], true, false),
+		variant("c", hooks[(n + 1) % #hooks + 1], false, true),
+	}
 end
 
 return Clips

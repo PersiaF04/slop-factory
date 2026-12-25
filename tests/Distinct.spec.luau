@@ -10,6 +10,9 @@ end
 local function games(): { [string]: any }
 	local all = {}
 	for _, slug in fs.readDir("games") do
+		if not fs.isFile(`games/{slug}/spec.yaml`) then
+			continue -- e.g. games/_drafts
+		end
 		all[slug] = load(slug)
 	end
 	return all
