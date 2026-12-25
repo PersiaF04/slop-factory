@@ -2,7 +2,7 @@
 -- units and enemies made for this project). The factory CLI generates this from a spec.
 -- Product and pass ids are placeholders until the game's products exist on Roblox.
 
-return {
+local config = {
 	name = "Mossgate Defence",
 	uniqueMechanic = "Hold the mossgate by placing summoned defenders on a shared path and upgrading them between waves",
 	saveVersion = 4, -- v2: summon pity meter; v3: last seen, for the overnight cache; v4: ascensions
@@ -111,3 +111,12 @@ return {
 		},
 	},
 }
+
+-- Live ops (#337): the streak pays Coins from `returns.daily` on a ClaimStreak tap;
+-- scheduled events come from the LiveConfig entry (`lune run tools/liveops`).
+config.liveops = {
+	streak = { currency = "Coins", rewards = config.returns.daily, resetHour = 0 },
+	events = {},
+}
+
+return config
