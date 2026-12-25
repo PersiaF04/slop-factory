@@ -101,8 +101,8 @@ function Rules.rollSources(config: any): { any }
 end
 
 -- The HUD's two goals (#295), none before a class is picked. `next`: a finished quest to
--- turn in, else the active quest or level-up nearest done, else (no quest active) a quest to
--- take at the board, else a dungeon run. `long`: Rules.longGoal. Goal: { kind, name?, have, need }.
+-- turn in, else the active quest nearest done, else a quest (or bounty) to take at the board,
+-- else the level-up, else a dungeon run. `long`: Rules.longGoal. Goal: { kind, name?, have, need }.
 function Rules.goals(config: any, data: any): { next: any?, long: any? }
 	if data.class == "" then
 		return {}
@@ -115,22 +115,23 @@ function Rules.goals(config: any, data: any): { next: any?, long: any? }
 			have = data.xp,
 			need = Rules.xpToNext(config, data.level),
 		}
-	local turnIn, take
+	local turnIn: any, take: any, quested: any = nil, nil, nil
 	for _, quest in config.quests do
 		local progress = data.quests.active[quest.id]
 		local goal = { name = quest.name, have = progress or 0, need = quest.count }
 		if progress and progress >= quest.count then
 			goal.kind, turnIn = "turnIn", turnIn or goal
-		elseif progress and (not best or progress / quest.count > best.have / best.need) then
-			goal.kind, best = "quest", goal
+		elseif
+			progress and (not quested or progress / quest.count > quested.have / quested.need)
+		then
+			goal.kind, quested = "quest", goal
 		elseif not progress and not take and not data.quests.done[quest.id] then
 			goal.kind = "take"
 			take = if data.level >= quest.level then goal else nil
 		end
 	end
-	if take and next(data.quests.active) == nil then
-		best = take
-	end
+	-- Quests are the short loop: an active one, else one to take, beats the level-up.
+	best = quested or take or best
 	local run = config.dungeons[1]
 	if not best and run and data.level >= run.level then
 		best = { kind = "run", name = run.name, have = 0, need = 1 }
