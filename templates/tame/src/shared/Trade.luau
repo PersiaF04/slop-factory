@@ -38,13 +38,14 @@ function Trade.toggle(offer: { string }, uid: string): { string }
 end
 
 -- What Trades' getData returns: the roster as an inventory, with the real save behind it.
--- `extra` is the player's pass roster slots, so capacity is checked per player.
+-- `extra` is the player's pass roster slots, so capacity is checked per player. It shares the
+-- save's `pendingTrades`, so the Trades journal (#583) lands in the real save.
 function Trade.view(data: any, extra: number): any
 	local inventory = {}
 	for uid, creature in data.roster do
 		inventory[uid] = { id = creature.id, equipped = creature.following == true }
 	end
-	return { inventory = inventory, save = data, extra = extra }
+	return { inventory = inventory, save = data, extra = extra, pendingTrades = data.pendingTrades }
 end
 
 -- The Inventory stand-in for Trades.new({ inventory = ... }). `collection` is
