@@ -42,7 +42,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth, a daily streak and weekend boost, more cash beside friends, rebirths in the player list; the HUD shows the next build and the next rebirth with their waits |
 | `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips, timed laps with a fastest-laps board (skips never count), feedback on every checkpoint, fall and unlock |
 | `collector` | collect off a belt into a base, lock it, steal and trade (a robbed base is shielded for `social.stealShield` seconds), rebirth for a lasting Cash bonus, an index that outlives rebirths, rebirths and index size on the player list, offline earnings, feedback on every buy, grab, steal and tag, always a next and a longer goal on the HUD |
-| `grow` | plant seeds in plots, weather mutations, restocks, a daily login streak, always a next and a longer goal on the HUD |
+| `grow` | plant seeds in plots, weather mutations, restocks, a crop index with set bonuses, a daily login streak, always a next and a longer goal on the HUD |
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
 | `tame` | tame wild creatures with a meter, build a roster and bond (trade creatures with both players confirming), always a next and a longer goal on the HUD, daily lure streak, an hourly rare-spawn Surge, overnight follower bond, game feel on every tame, miss and level-up, and release max-level creatures for a permanent bond blessing (prestige) |
 | `rng` | roll for rarities with published odds, luck and pity; HUD next and longer goals; 1%-or-rarer rolls are announced server-wide |
@@ -62,7 +62,7 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 - `tycoon`: `currencies`, `cash`, `plots`, `buttons`, `idle`, `rebirth`, `returns` (a daily login streak in cash and a weekend cash boost)
 - `obby`: `stages`, `trails`, `returns` (free skip tokens per login streak day), `assets`, `publish`
 - `collector`: `currencies`, `cash`, `base`, `belt`, `collection`, `lock`, `idle` (half pay for placed characters while away, capped), `rebirth`, `steal`, `trade`
-- `grow`: `currencies`, `coins`, `plots`, `seeds`, `slots`, `mutations`, `weather`, `expansion`, `restockSeconds`, `daily` (escalating login-streak coins, tomorrow previewed on the HUD; a missed day pauses the path)
+- `grow`: `currencies`, `coins`, `plots`, `seeds`, `slots`, `mutations`, `weather`, `expansion`, `restockSeconds`, `daily` (escalating login-streak coins, tomorrow previewed on the HUD; a missed day pauses the path), `index` (crop index set bonus)
 - `raise`: `currencies`, `coins`, `creature`, `care`, `growth`, `stages`, `evolutions`, `items`, `lineage` (release an evolved creature to hatch a new baby with a lasting coin and growth bonus), `returns` (a daily login streak, an overnight share of coins and a weekend event boost), `accessories` (dress-up bought once with coins, shown on the creature to everyone); the raise server also reads `social.friendBonus` (friends in the server speed coins and growth)
 - `tame`: `zones`, `roster`, `taming`, `bond`, `collection`
 - `rng`: `roll`, `luck`, `pity`, `collection`
