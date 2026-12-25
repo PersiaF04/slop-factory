@@ -4,6 +4,8 @@
 
 return {
 	template = "tycoon",
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	name = "Moss Mill",
 	uniqueMechanic = "Build a moss mill one press at a time, each button unlocking the next machine",
 	slug = "moss-mill",
@@ -86,6 +88,9 @@ return {
 		reset = { "Cash" },
 	},
 	idle = { maxOfflineSeconds = 7200, rate = 0.5 },
+	-- Reasons to come back: a daily streak (Cash for streak day k, then the list repeats) and a
+	-- weekend boost (+1 = double Cash, Saturday and Sunday UTC).
+	returns = { daily = { 100, 200, 400, 800, 1500, 2500, 5000 }, weekend = 1 },
 	monetization = {
 		products = {
 			{ id = 21, name = "Cash Crate", grant = { currency = "Cash", amount = 1000 } },
