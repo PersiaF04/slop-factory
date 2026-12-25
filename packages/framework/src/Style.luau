@@ -53,6 +53,34 @@ function Style.get(name: string?): Preset
 	return preset
 end
 
+-- Roblox violence label per audience tier (tools/factory/audience.luau keeps the full table;
+-- tests/Style.spec.luau checks the two agree). Games run without the factory, so the
+-- framework keeps its own copy of the one field it needs.
+Style.VIOLENCE = { ["all-ages"] = "mild", teen = "moderate", mature = "strong" }
+
+-- The preset for a style at an audience tier (default all-ages). At mild violence the
+-- effects are toned down: shorter impact frames and title cards, no red auras. Teen and up
+-- get the full shounen-style effects.
+function Style.forAudience(name: string?, audience: string?): Preset
+	local preset = Style.get(name)
+	local violence = Style.VIOLENCE[audience or "all-ages"]
+	assert(violence, `unknown audience {audience}`)
+	if violence ~= "mild" then
+		return preset
+	end
+	local toned = table.clone(preset)
+	toned.impactFrame = math.min(preset.impactFrame, 0.04)
+	toned.titleCard = table.clone(preset.titleCard)
+	toned.titleCard.seconds = math.min(preset.titleCard.seconds, 2)
+	toned.auras = {}
+	for i, aura in preset.auras do
+		toned.auras[i] = if aura.color == "#f03e3e"
+			then { color = "#ffa94d", size = aura.size, rate = aura.rate }
+			else aura
+	end
+	return toned
+end
+
 -- Whether rolling something this rare (chance 0-1) gets a full-screen title-card reveal.
 function Style.showsTitleCard(preset: Preset, chance: number): boolean
 	return chance <= preset.titleCard.maxChance
