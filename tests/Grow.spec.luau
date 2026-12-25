@@ -153,4 +153,15 @@ return function(t)
 		t.expect(Rules.release(plots, "a") == 1 and Rules.claim(plots, "c") == 1)
 		t.expect(Rules.release(plots, "nobody") == nil)
 	end)
+
+	t.test("bed labels show empty, growing and ready", function()
+		local planting = { seed = "dewmelon", plantedAt = 0, growSeconds = 600 }
+		t.expect(Rules.label(Config, nil, 0) == "Empty")
+		t.expect(Rules.label(Config, planting, 150) == "Dewmelon 25%")
+		local text, ready = Rules.label(Config, planting, 600)
+		t.expect(text == "Harvest Dewmelon" and ready)
+		t.expect(
+			Rules.label(Config, { seed = "gone", plantedAt = 0, growSeconds = 1 }, 0) == "gone 0%"
+		)
+	end)
 end

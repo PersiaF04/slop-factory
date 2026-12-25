@@ -240,6 +240,20 @@ function Rules.release(plots: { any }, owner: any): number?
 	return index
 end
 
+-- A bed's HUD text: empty, growing with its percentage, or ready to harvest.
+function Rules.label(config: any, planting: any, now: number): (string, boolean)
+	if not planting then
+		return "Empty", false
+	end
+	local seed = Rules.seed(config, planting.seed)
+	local name = if seed then seed.name else planting.seed
+	local progress = Rules.progress(planting, now)
+	if progress >= 1 then
+		return `Harvest {name}`, true
+	end
+	return `{name} {math.floor(progress * 100)}%`, false
+end
+
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
 	for _, currency in config.currencies do
