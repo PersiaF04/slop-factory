@@ -46,4 +46,27 @@ return function(t)
 		local empty = SessionHooks.summary({}, nil)
 		t.expect(#empty == 1 and empty[1] == "No earnings this session")
 	end)
+
+	t.test("the summary gives the next milestone an ETA and shows the offline cap", function()
+		local lines = SessionHooks.summary(
+			{},
+			{ name = "Zone 2", progress = 40, needed = 400, rate = 1 },
+			SessionHooks.awayCap()
+		)
+		t.expect(lines[2] == "360 to Zone 2 (about 6m 0s)", lines[2])
+		t.expect(lines[3] == "Offline progress keeps going for up to 8 h", lines[3])
+		local slow = SessionHooks.summary(
+			{},
+			{ name = "Zone 2", progress = 0, needed = 10, rate = 0 }
+		)
+		t.expect(slow[2] == "10 to Zone 2" and #slow == 2, "no rate, no ETA and no cap line")
+	end)
+
+	t.test("an upgraded offline cap stays between 8 h and 24 h", function()
+		t.expect(SessionHooks.awayCap(4 * 3600) == 12 * 3600)
+		t.expect(SessionHooks.awayCap(100 * 3600) == 24 * 3600)
+		t.expect(SessionHooks.awayCap(-5) == 8 * 3600)
+		local away = SessionHooks.away("Cash", 1, 30 * 3600, SessionHooks.awayCap(100 * 3600))
+		t.expect(away ~= nil and away.amount == 24 * 3600)
+	end)
 end

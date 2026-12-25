@@ -379,7 +379,8 @@ button(Rules.SESSION.button, UDim2.fromScale(0.74, 0.97), UDim2.fromScale(0.16, 
 	end
 	local lines = SessionHooks.summary(
 		Rules.sessionGains(Config, session),
-		Rules.sessionMilestone(Config, seen)
+		Rules.sessionMilestone(Config, seen),
+		Rules.OFFLINE.cap
 	)
 	sessionPanel.Text = table.concat(lines, "\n")
 	sessionPanel.Visible = not sessionPanel.Visible
