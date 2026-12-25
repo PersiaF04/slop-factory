@@ -15,11 +15,13 @@ local TEMPLATES = {
 	"rng",
 	"defense",
 	"fighter",
+	"rpg",
 }
 local NO_STACK = {
 	obby = "Rules.liveops(Config.liveops, Config.returns)",
 	tame = "Hooks.liveops(Config.liveops)",
 	rng = "Rules.liveops(Config.liveops, Config.returns)",
+	rpg = "Hooks.liveops(Config.liveops)",
 }
 local PENDING = { simulator = true, tycoon = true, grow = true }
 

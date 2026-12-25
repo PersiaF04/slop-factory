@@ -47,6 +47,7 @@ return {
 			},
 		},
 	},
+	mutationPity = 5,
 	mutations = {
 		{ chance = 0.01, id = "Shimmering", mult = 10 },
 		{ chance = 0.05, id = "Giant", mult = 3 },
@@ -58,18 +59,18 @@ return {
 	seeds = {
 		{
 			cost = 10,
-			growSeconds = 60,
+			growSeconds = 25,
 			id = "glowbean",
 			name = "Glowbean",
 			sellValue = 15,
-			stock = 8,
+			stock = 24,
 		},
 		{
 			cost = 40,
-			growSeconds = 180,
+			growSeconds = 110,
 			id = "sunpea",
 			name = "Sunpea",
-			sellValue = 70,
+			sellValue = 55,
 			stock = 6,
 		},
 		{

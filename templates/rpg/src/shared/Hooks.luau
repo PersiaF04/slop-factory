@@ -21,6 +21,16 @@ Hooks.TEXT = {
 
 -- Rewards are percent of the current level's XP to next, so they stay worth it at any level.
 Hooks.DAILY = { currency = "xp", rewards = { 25, 25, 50, 25, 25, 50, 100 }, resetHourUtc = 0 }
+
+-- Config.liveops -> LiveOps.start options: the streak pays percent-of-level XP on a
+-- ClaimStreak tap; events come from the LiveConfig entry.
+function Hooks.liveops(liveops: any?): any
+	local events = if liveops then liveops.events else nil
+	return {
+		streak = { currency = "xp", rewards = Hooks.DAILY.rewards, resetHour = 0 },
+		events = events or {},
+	}
+end
 Hooks.EVENT_SECONDS = 600
 Hooks.EVENT_XP = 1.5
 

@@ -6,9 +6,7 @@ local Harness = {}
 
 -- A template still below the bar, with its #295 lift part. The list only shrinks: a listed
 -- template that now passes fails until it is removed.
-Harness.PENDING = {
-	grow = "#295 part 10: first sale at 61 s, first mutation or expansion at 421 s",
-} :: { [string]: string }
+Harness.PENDING = {} :: { [string]: string }
 Harness.SECONDS = 600
 
 -- `f`: framework modules (Collectibles, Economy, Inventory, Multipliers, Odds, Playtest);

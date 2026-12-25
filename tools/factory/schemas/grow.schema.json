@@ -43,6 +43,7 @@
         "max": { "type": "integer", "minimum": 0, "maximum": 8 }
       }
     },
+    "mutationPity": { "type": "integer", "minimum": 2, "$comment": "Plain harvests in a row before a sure mutation" },
     "compost": {
       "type": "object", "additionalProperties": false, "required": ["cost", "bonus"],
       "$comment": "Endless sell-price upgrade once the plot is fully expanded: level n costs cost * n",

@@ -27,8 +27,8 @@ plots: 6
 slots: 6
 # Seeds grow on real time, offline too; the shop holds `stock` and refills every restockSeconds.
 seeds:
-  - { id: glowbean, name: Glowbean, cost: 10, growSeconds: 60, sellValue: 15, stock: 8 }
-  - { id: sunpea, name: Sunpea, cost: 40, growSeconds: 180, sellValue: 70, stock: 6 }
+  - { id: glowbean, name: Glowbean, cost: 10, growSeconds: 25, sellValue: 15, stock: 24 }
+  - { id: sunpea, name: Sunpea, cost: 40, growSeconds: 110, sellValue: 55, stock: 6 }
   - { id: dewmelon, name: Dewmelon, cost: 120, growSeconds: 600, sellValue: 200, stock: 4 }
   - { id: lanternfig, name: Lanternfig, cost: 450, growSeconds: 1500, sellValue: 850, stock: 2 }
   - { id: starroot, name: Starroot, cost: 1500, growSeconds: 3600, sellValue: 2800, stock: 1 }
@@ -40,6 +40,8 @@ weather:
   events:
     - { id: Moonrain, boost: 2 }
     - { id: Starfall, boost: 5 }
+# Pity: after 4 plain harvests in a row the next one is the commonest mutation.
+mutationPity: 5
 mutations:
   - { id: Shimmering, chance: 0.01, mult: 10 }
   - { id: Giant, chance: 0.05, mult: 3 }

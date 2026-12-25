@@ -9,9 +9,11 @@ local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPane
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
 local Cues = require(ReplicatedStorage.Framework.Cues)
+local DevOverlay = require(ReplicatedStorage.Framework.DevOverlay)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
+local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
@@ -279,7 +281,7 @@ refreshPets() -- hides the trade controls until a trade opens
 
 -- Goal rail (#295 part 17): next egg, next zone, next rebirth, then the index; bars ease
 -- toward live progress, glow past 80% and flash on completion as the next goal slides in.
-local rail, slots = GoalRail.new(), {}
+local rail, slots, railShown = GoalRail.new(), {}, {}
 local glow, flashUntil = Color3.fromRGB(255, 205, 70), {}
 for i = 1, GoalRail.MAX_SLOTS do
 	local frame = make("Frame", {
@@ -310,6 +312,7 @@ task.spawn(function()
 		end
 		seen.full = seen.hatched >= Config.inventory.capacity
 		local shown = GoalRail.step(rail, Rules.goals(Config, seen), 0.1)
+		railShown = shown
 		for i, slot in slots do
 			local goal = shown[i]
 			slot.frame.Visible = goal ~= nil
@@ -326,6 +329,35 @@ task.spawn(function()
 		task.wait(0.1)
 	end
 end)
+-- DEV-only tuning overlay (#587): Studio or the DEV place; read-only, so nothing reaches the server.
+local rate = DevOverlay.rate()
+DevOverlay.mount(
+	-- Config has no DEV place id until the factory emits one from spec.publish, so Studio only.
+	DevOverlay.enabled(game.PlaceId, nil, game:GetService("RunService"):IsStudio()),
+	ReplicatedStorage:FindFirstChild("DevVendor")
+		and ReplicatedStorage.DevVendor:FindFirstChild("Iris"),
+	"Dev overlay",
+	function()
+		local stats = player:FindFirstChild("leaderstats")
+		local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
+		local perMinute = DevOverlay.sample(rate, os.clock(), if balance then balance.Value else 0)
+		local boosts = Rules.eventBonuses(LiveEvents, os.time())
+		local rows = {
+			`{Config.train.currency}/min: {Rules.abbreviate(perMinute)}`,
+			`rebirths {player:GetAttribute("Rebirths") or 0}, upgrade {player:GetAttribute(
+				"Upgrade"
+			) or 0}, luck x{player:GetAttribute("Luck") or 1}`,
+			`event boosts: {if #boosts > 0 then table.concat(boosts, " + ") else "none"} ({Rules.gustBanner(
+				Config,
+				os.time()
+			)})`,
+		}
+		for _, goal in railShown do
+			table.insert(rows, `{goal.horizon}: {goal.text} {math.floor(goal.fill * 100)}%`)
+		end
+		return rows
+	end
+)
 -- Trade asks the nearest other player; the trade opens once they tap Trade too.
 button("Trade", UDim2.fromScale(0.1, 0.1), UDim2.fromScale(0.12, 0.07), function()
 	local others = {}
