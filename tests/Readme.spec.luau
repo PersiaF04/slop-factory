@@ -1,5 +1,6 @@
--- README freshness: every template, tool and spec field the repo has is named in README.md,
--- and the tagline names every genre template and every non-default style.
+-- README freshness: every template is named in README.md, every tool in docs/factory-cli.md and
+-- every spec field in docs/spec.md (both linked from it), and the tagline names every genre
+-- template and every non-default style.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Style = require("../packages/framework/src/Style")
@@ -69,13 +70,28 @@ return function(t)
 		end
 	end)
 
-	t.test("README names every tool", function()
+	-- The tool index and the spec field list moved out of the README into docs it links.
+	local function linked(doc: string)
+		t.expect(
+			string.find(readme, `(docs/{doc})`, 1, true)
+				or string.find(readme, `(docs/{doc}#`, 1, true),
+			`README.md lacks a link to docs/{doc}`
+		)
+		return fs.readFile(`docs/{doc}`)
+	end
+
+	t.test("docs/factory-cli.md, linked from the README, names every tool", function()
+		local cli = linked("factory-cli.md")
 		for _, name in sorted(fs.readDir("tools")) do
-			t.expect(string.find(readme, `tools/{name}`, 1, true), `README.md lacks tools/{name}`)
+			t.expect(
+				string.find(cli, `tools/{name}`, 1, true),
+				`docs/factory-cli.md lacks tools/{name}`
+			)
 		end
 	end)
 
-	t.test("README names every spec field", function()
+	t.test("docs/spec.md, linked from the README, names every spec field", function()
+		local spec = linked("spec.md")
 		local fields = table.clone(SHARED_FIELDS)
 		for _, file in sorted(fs.readDir(SCHEMAS)) do
 			local schema = serde.decode("json", fs.readFile(`{SCHEMAS}/{file}`))
@@ -85,8 +101,8 @@ return function(t)
 		end
 		for _, field in fields do
 			t.expect(
-				string.find(readme, `\`{field}\``, 1, true),
-				`README.md lacks spec field \`{field}\``
+				string.find(spec, `\`{field}\``, 1, true),
+				`docs/spec.md lacks spec field \`{field}\``
 			)
 		end
 	end)
