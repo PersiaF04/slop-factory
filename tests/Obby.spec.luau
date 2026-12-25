@@ -1,7 +1,7 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
-local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
 local LiveEvents = require("../packages/framework/src/LiveEvents")
+local LiveOps = require("../packages/framework/src/LiveOps")
 local Config = require("../templates/obby/src/shared/Config")
 local Engine = require("../tools/sim/engine")
 local Model = require("../tools/sim/models/obby")
@@ -97,13 +97,33 @@ return function(t)
 
 	t.test("daily streak pays free skip tokens, spent one stage at a time", function()
 		local economy, data, DAY = Economy.new({ "skips" }), Rules.defaults(), 86400
-		local daily = Rules.daily(Config)
+		local clock = 20000 * DAY
+		local live = LiveOps.new({
+			config = Rules.liveops({ events = {} }, Config.returns), -- a generated game's block
+			saves = {
+				get = function()
+					return data
+				end,
+			},
+			economy = economy,
+			multipliers = {},
+			store = {
+				GetAsync = function()
+					return nil
+				end,
+			},
+			clock = function()
+				return clock
+			end,
+		})
 		t.expect(not Rules.useToken(economy, "p", data, 12), "no token yet")
 		for day = 0, 6 do
-			t.expect(DailyStreak.claim(daily, economy, "p", data, 20000 * DAY + day * DAY))
+			clock = 20000 * DAY + day * DAY
+			t.expect(live.claim("p"), `day {day + 1} claims`)
 		end
 		t.expect(data.currencies.skips == 8 and data.daily.streak == 7, "day 7 pays double")
-		t.expect(not DailyStreak.claim(daily, economy, "p", data, 20006 * DAY + 60), "once a day")
+		clock += 60
+		t.expect(not live.claim("p") and data.currencies.skips == 8, "once a day")
 		t.expect(Rules.useToken(economy, "p", data, 12) and data.stage == 2)
 		t.expect(data.currencies.skips == 7, "one token per skip")
 		data.stage = 13
