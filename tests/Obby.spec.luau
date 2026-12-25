@@ -1,6 +1,7 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
 local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
+local LiveEvents = require("../packages/framework/src/LiveEvents")
 local Config = require("../templates/obby/src/shared/Config")
 local Rules = require("../templates/obby/src/shared/Rules")
 
@@ -130,5 +131,34 @@ return function(t)
 		t.expect(data.stage == 1 and data.best == 13, "a new lap keeps best and trails")
 		local goals = Rules.goals(Config, data)
 		t.expect(goals.long == "Beat your best lap: 4:50.0", goals.long)
+	end)
+
+	t.test("weekend event: a lap on Saturday or Sunday earns its trail once", function()
+		local saturday, monday = 20001 * 86400, 20003 * 86400 -- unix days 2 and 4 mod 7
+		t.expect(
+			Rules.weekend(LiveEvents, saturday + 3600) and not Rules.weekend(LiveEvents, monday)
+		)
+		local data = Rules.defaults()
+		t.expect(not Rules.equip(Config, data, "moonlit"), "not earned yet")
+		t.expect(
+			Rules.goals(Config, data, true).long
+				== "Weekend: finish a lap for Moonlit Weekend Trail"
+		)
+		t.expect(not Rules.earnWeekend(data, false) and Rules.earnWeekend(data, true))
+		t.expect(not Rules.earnWeekend(data, true), "only once")
+		t.expect(
+			Rules.equip(Config, data, "moonlit")
+				and Rules.trail(Config, "moonlit").color == "#9775fa"
+		)
+		t.expect(Rules.goals(Config, data, true).long ~= nil and Rules.trail(Config, "nope") == nil)
+	end)
+
+	t.test("offline: a night away pays one free skip, a first visit nothing", function()
+		local data, now = Rules.defaults(), 1798200000
+		t.expect(Rules.offline(Config, data, now) == 0, "first visit")
+		data.lastSeen = now - 7 * 3600
+		t.expect(Rules.offline(Config, data, now) == 0, "under 8 hours")
+		data.lastSeen = now - 30 * 3600
+		t.expect(Rules.offline(Config, data, now) == 1, "one skip however long away")
 	end)
 end
