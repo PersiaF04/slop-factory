@@ -12,6 +12,7 @@ local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
+local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local Style = require(ReplicatedStorage.Framework.Style)
 local View = require(ReplicatedStorage.Collector.View)
 local Visits = require(ReplicatedStorage.Framework.Visits)
@@ -32,6 +33,12 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
+
+-- Live ops streak panel (#335): the claim button fires ClaimStreak; StreakSync drives the view.
+StreakPanel.mount(remotes, nil, {
+	gui = gui,
+	cas = game:GetService("ContextActionService"),
+})
 
 local function make(className: string, props: { [string]: any }, parent: Instance): any
 	local instance = Instance.new(className)
@@ -135,22 +142,7 @@ remotes.AwaySync.OnClientEvent:Connect(function(amount)
 	end)
 end)
 
--- Return hooks, worded by the server: the streak with tomorrow's reward, and a live event.
-for index, attribute in { "Streak", "Event" } do
-	local line = make("TextLabel", {
-		Size = UDim2.fromScale(0.26, 0.04),
-		Position = UDim2.fromScale(0.01, 0.025 + (index - 1) * 0.045),
-		TextScaled = true,
-		BackgroundTransparency = 0.6,
-	}, gui)
-	make("UITextSizeConstraint", { MinTextSize = 14 }, line)
-	local function refresh()
-		line.Text = player:GetAttribute(attribute) or ""
-		line.Visible = line.Text ~= ""
-	end
-	player:GetAttributeChangedSignal(attribute):Connect(refresh)
-	refresh()
-end
+-- Return hooks moved into the StreakPanel (#335): streak claim + running live events.
 
 local beltList = list(UDim2.fromScale(0.69, 0.12), UDim2.fromScale(0.3, 0.45))
 local mineList = list(UDim2.fromScale(0.01, 0.12), UDim2.fromScale(0.28, 0.45))

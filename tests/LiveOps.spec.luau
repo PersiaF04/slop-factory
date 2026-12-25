@@ -1,4 +1,5 @@
 local serde = require("@lune/serde")
+local fs = require("@lune/fs")
 local Load = require("../tools/liveops/load")
 local LiveOps = require("../tools/liveops/liveops")
 
@@ -86,4 +87,40 @@ return function(t)
 			result.message
 		)
 	end)
+
+	-- Templates that wire live ops (#335 adds to WIRED; #336 and #337 carry the rest).
+	local WIRED = { "collector" }
+
+	for _, template in WIRED do
+		t.test(`{template} server starts LiveOps and pushes joins`, function()
+			local server = fs.readFile(`templates/{template}/src/server/init.server.luau`)
+			t.expect(
+				string.find(server, "LiveOps.start(", 1, true) ~= nil,
+				`{template} server never calls LiveOps.start`
+			)
+			t.expect(
+				string.find(server, "liveops.push(", 1, true) ~= nil,
+				`{template} never pushes the streak view on join`
+			)
+		end)
+		t.test(`{template} client mounts the streak panel`, function()
+			local client = fs.readFile(`templates/{template}/src/client/init.client.luau`)
+			t.expect(
+				string.find(client, "StreakPanel.mount(", 1, true) ~= nil,
+				`{template} client never mounts StreakPanel`
+			)
+		end)
+		t.test(`{template} config carries a streak block`, function()
+			local config = require(`../templates/{template}/src/shared/Config`)
+			local streak = config.liveops and config.liveops.streak
+			t.expect(type(streak) == "table", `{template} lacks Config.liveops.streak`)
+			t.expect(
+				type(streak.currency) == "string"
+					and type(streak.rewards) == "table"
+					and #streak.rewards == 7
+					and type(streak.resetHour) == "number",
+				`{template} streak block malformed`
+			)
+		end)
+	end
 end

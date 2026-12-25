@@ -16,8 +16,16 @@ return {
 	lock = { seconds = 30, cooldown = 60 },
 	-- Away, placed characters keep earning at half pay for up to 2 hours.
 	idle = { maxOfflineSeconds = 7200, rate = 0.5 },
-	-- Reasons to come back: a daily streak in Cash and +50% Cash every weekend.
-	returns = { daily = { 100, 250, 500, 1000, 2000, 3500, 6000 }, weekend = 0.5 },
+	-- Live ops (#335): seven rising streak rewards in Cash, reset at 0 UTC, claimed on the
+	-- panel. The +50% weekend Cash boost moved to the LiveConfig schedule (tools/liveops).
+	liveops = {
+		streak = {
+			currency = "Cash",
+			rewards = { 100, 250, 500, 1000, 2000, 3500, 6000 },
+			resetHour = 0,
+		},
+		events = {},
+	},
 	-- Rebirth: spend Cash, give up every character, earn +50% Cash for good. Greedy play
 	-- rebirths in about 10 minutes with no wait over 5 (tests/Collector.spec.luau).
 	rebirth = {
