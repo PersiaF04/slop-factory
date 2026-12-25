@@ -9,7 +9,7 @@ const side = (key: keyof Zone) => Math.max(...platforms.map((zone) => zone[key])
 export const SAFE: Zone = { top: side("top"), bottom: side("bottom"), left: side("left"), right: side("right") };
 
 // `start`: seconds into the capture the shot begins (A/B opening-frame variants).
-// `beat`: comic timing (tools/trailer/clips.luau): zoom-punch, silence, freeze or scratch.
+// `beat`: comic timing (tools/trailer/clips.luau): zoom-punch, silence, freeze, scratch or slow-mo.
 export type Shot = { kind: string; from: number; frames: number; text: string; clip?: string; start?: number; beat?: string };
 export type Plan = {
   fps: number;
@@ -38,8 +38,16 @@ const Card = ({ shot, plan }: { shot: Shot; plan: Plan }) => {
   const big = shot.kind === "title" || shot.kind === "cta";
   // Zoom punch: the payoff slams in at 125% and settles.
   const punch = shot.beat === "zoom-punch" ? interpolate(pop, [0, 1], [1.25, 1]) : 1;
+  // Slow-mo impact frame: a white flash over the first frames, footage at a third of the speed.
+  const slow = shot.beat === "slow-mo";
+  const flash = slow ? interpolate(frame, [0, 6], [0.9, 0], { extrapolateRight: "clamp" }) : 0;
   const video = clip ? (
-    <OffthreadVideo src={staticFile(clip)} startFrom={Math.round((shot.start ?? 0) * fps)} muted />
+    <OffthreadVideo
+      src={staticFile(clip)}
+      startFrom={Math.round((shot.start ?? 0) * fps)}
+      playbackRate={slow ? 1 / 3 : 1}
+      muted
+    />
   ) : null;
   return (
     <AbsoluteFill
@@ -52,6 +60,7 @@ const Card = ({ shot, plan }: { shot: Shot; plan: Plan }) => {
       }}
     >
       {shot.beat === "freeze" && frame >= fps ? <Freeze frame={fps}>{video}</Freeze> : video}
+      {flash > 0 ? <AbsoluteFill style={{ background: "white", opacity: flash }} /> : null}
       <AbsoluteFill
         style={{
           padding: `${SAFE.top}px ${SAFE.right}px ${SAFE.bottom}px ${SAFE.left}px`,
