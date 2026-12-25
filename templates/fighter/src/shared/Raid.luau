@@ -27,7 +27,7 @@ function Raid.forms(config: any): any
 end
 
 -- The save's transformation state, created on first use (older saves have none).
-local function state(data: any): any
+local function saved(data: any): any
 	data.transform = data.transform or Transform.defaults()
 	return data.transform
 end
@@ -36,15 +36,15 @@ end
 function Raid.earn(config: any, data: any, milestone: string?): { string }
 	local total = Rules.total(config, data)
 	if milestone then
-		return Transform.reach(Raid.forms(config), state(data), milestone, total)
+		return Transform.reach(Raid.forms(config), saved(data), milestone, total)
 	end
-	return Transform.refresh(Raid.forms(config), state(data), total)
+	return Transform.refresh(Raid.forms(config), saved(data), total)
 end
 
 local function strongest(config: any, data: any): string
 	local forms, best = Raid.forms(config), nil
 	for _, tier in forms.tiers do
-		best = if state(data).unlocked[tier.id] then tier.id else best
+		best = if saved(data).unlocked[tier.id] then tier.id else best
 	end
 	return best or forms.tiers[1].id
 end
@@ -53,7 +53,7 @@ end
 function Raid.transform(config: any, data: any, now: number, id: string?): (boolean, string?)
 	Raid.earn(config, data, Rules.rank(config, Rules.total(config, data)).id)
 	local ok, reason =
-		Transform.start(Raid.forms(config), state(data), id or strongest(config, data), now)
+		Transform.start(Raid.forms(config), saved(data), id or strongest(config, data), now)
 	if ok then
 		data.transformedAt = now
 	end
@@ -67,7 +67,7 @@ end
 -- The Instant Transform product: the strongest unlocked tier (else the first) now, whatever
 -- the unlocks or cooldown. Granted through Receipts, so each purchase applies once; never yields.
 function Raid.force(config: any, data: any, now: number): boolean
-	local transform = state(data)
+	local transform = saved(data)
 	transform.tier, transform.at = strongest(config, data), now
 	data.transformedAt = now
 	return true
@@ -75,7 +75,7 @@ end
 
 -- Training and damage multiplier from an active transformation (1 otherwise).
 function Raid.multiplier(config: any, data: any, now: number): number
-	return Transform.multiplier(Raid.forms(config), state(data), now)
+	return Transform.multiplier(Raid.forms(config), saved(data), now)
 end
 
 export type State = { boss: any, health: number, damage: { [any]: number }, paid: { [any]: boolean } }
