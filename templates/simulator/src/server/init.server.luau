@@ -28,6 +28,7 @@ local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
+local Social = require(Framework.Social)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 
@@ -51,6 +52,9 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 end)
 
 local analytics = Analytics.new()
+-- The spec's social block: friends in the server boost training, invites pay once per save.
+local social =
+	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 local collection = Collectibles.new(Config.collection)
 local inventory = Inventory.new({
 	collection = collection,
@@ -128,6 +132,7 @@ end
 function train(player: Player, data: any)
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
 	stack.event = { Rules.gustBonus(os.time()) } -- Gust Hour doubles training
+	stack.friend = { social.bonus(player) }
 	local gain =
 		Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
 	economy:apply(
@@ -370,8 +375,10 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	analytics.joined(player)
-	local returning = data.rebirths > 0 or inventory:count(data) > 0
-	onboarding.start(player, returning or economy:balance(data, Config.train.currency) > 0)
+	local returning = data.rebirths > 0
+		or inventory:count(data) > 0
+		or economy:balance(data, Config.train.currency) > 0
+	onboarding.start(player, returning)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -399,6 +406,7 @@ local function onPlayerAdded(player: Player)
 	if streak > 0 and DailyStreak.claim(daily, economy, player, data, now) then
 		hooks:FireClient(player, "daily", DailyStreak.reward(daily, streak), streak)
 	end
+	social.join(player, data, returning)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -425,5 +433,6 @@ Players.PlayerRemoving:Connect(function(player)
 	onboarding.left(player)
 	policy.forget(player)
 	zoneOf[player] = nil
+	social.leave(player)
 	saves.release(player)
 end)

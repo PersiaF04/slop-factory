@@ -33,7 +33,11 @@ local Validate = require(Framework.Validate)
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults() }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = Rules.defaults(),
+		migrations = Rules.migrations,
+	}),
 })
 local gearPool = Collectibles.new(Config.gear)
 local inventory = Inventory.new({
@@ -125,6 +129,7 @@ function sync(player: Player, data: any)
 	player:SetAttribute("Points", data.points)
 	player:SetAttribute("Revives", data.revives)
 	player:SetAttribute("Keys", data.keys)
+	player:SetAttribute("Rested", data.rested)
 	bagSent:FireClient(player, data.inventory)
 	goalsSent:FireClient(player, Rules.goals(Config, data))
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -212,7 +217,8 @@ local function kill(player: Player, data: any, body: BasePart)
 	onboarding.did(player, "Kill")
 	for _, member in sharers do
 		local memberData = saves.get(member)
-		Rules.addXp(Config, memberData, xp * perks(member).xp)
+		local earned = xp * perks(member).xp
+		Rules.addXp(Config, memberData, earned + Rules.restedBonus(memberData, earned))
 		Quests.progress(Config, memberData, "kill", entry.enemy.id)
 		sync(member, memberData)
 	end
@@ -431,6 +437,7 @@ local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if data and player.Parent then
 		analytics.joined(player)
+		Rules.rest(Config, data, os.time()) -- offline time becomes rested XP
 		onboarding.start(player, data.class ~= "" or data.level > 1)
 		live[player] = if data.class ~= "" then Combat.state(Config, data) else nil
 		player.CharacterAdded:Connect(function(character)
@@ -451,5 +458,9 @@ Players.PlayerRemoving:Connect(function(player)
 	live[player], picked[player] = nil, nil
 	Party.leave(parties, player.UserId)
 	parties.invites[player.UserId] = nil
+	local data = saves.get(player)
+	if data then
+		data.lastSeen = os.time() -- rested XP banks from here
+	end
 	saves.release(player)
 end)
