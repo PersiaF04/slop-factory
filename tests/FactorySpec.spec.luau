@@ -166,7 +166,7 @@ return function(t)
 	t.test("tycoon specs: template sample valid, broken build orders named", function()
 		local yaml = serde.encode("yaml", SamplePromo.with(TycoonConfig))
 		local spec, errors = Spec.parse(yaml, "tycoon")
-		t.expect(spec ~= nil and #spec.buttons == 5, table.concat(errors, "\n"))
+		t.expect(spec ~= nil and #spec.buttons == 8, table.concat(errors, "\n"))
 		local function broken(change: (any) -> ()): string
 			local copy = serde.decode("yaml", yaml)
 			change(copy)
