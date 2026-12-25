@@ -9,14 +9,16 @@ local Config = require(ReplicatedStorage.Tycoon.Config)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
+local Style = require(ReplicatedStorage.Framework.Style)
 local player = Players.LocalPlayer
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "TycoonUI", false
+local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
-	l.TextScaled = true
+	l.TextScaled, l.Font = true, (Enum.Font :: any)[style.font]
 	for key, value in props do
 		if key ~= "ClassName" then
 			(l :: any)[key] = value
@@ -24,6 +26,9 @@ local function label(props: { [string]: any }): any
 	end
 	l.Parent = props.Parent or gui
 	Instance.new("UICorner").Parent = l
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+		style.outline, Enum.ApplyStrokeMode.Border, l
 	return l
 end
 

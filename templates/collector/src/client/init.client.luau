@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Collector.Config)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
+local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local View = require(ReplicatedStorage.Collector.View)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
@@ -168,7 +169,7 @@ local bar = make("Frame", {
 }, gui)
 make(
 	"UIGridLayout",
-	{ CellSize = UDim2.new(1 / 3, -8, 1, 0), CellPadding = UDim2.fromOffset(8, 0) },
+	{ CellSize = UDim2.new(1 / 5, -8, 1, 0), CellPadding = UDim2.fromOffset(8, 0) },
 	bar
 )
 button("Lock base", bar, function()
@@ -197,6 +198,17 @@ button("Tag thief", bar, function()
 	for _, userId in nearby(Config.steal.tagRange) do
 		remotes.Tag:FireServer(userId)
 	end
+end)
+-- Rebirth: the server checks the cost and that no trade or steal is under way.
+local function rebirthLabel(): string
+	local cost = Rebirth.cost(Config.rebirth, player:GetAttribute("Rebirths") or 0)
+	return View.rebirth(cost, Config.rebirth.currency)
+end
+local rebirth = button(rebirthLabel(), bar, function()
+	remotes.Rebirth:FireServer()
+end)
+player:GetAttributeChangedSignal("Rebirths"):Connect(function()
+	rebirth.Text = rebirthLabel()
 end)
 button("Trade", bar, function()
 	local userId = nearby(Config.steal.range)[1] -- the other player must ask back
