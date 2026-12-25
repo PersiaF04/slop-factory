@@ -5,6 +5,7 @@ local Economy = require("../packages/framework/src/Economy")
 local Inventory = require("../packages/framework/src/Inventory")
 local Multipliers = require("../packages/framework/src/Multipliers")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local roblox = require("@lune/roblox")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 local Trades = require("../packages/framework/src/Trades")
 
@@ -183,5 +184,18 @@ return function(t)
 		t.expect(
 			not Rules.canTrade(true, allowed, "a", "b") and Rules.canTrade(true, allowed, "a", "a")
 		)
+	end)
+
+	t.test("trade taps toggle the offer and ask the nearest player in range", function()
+		t.expect(table.concat(Rules.toggleOffer({ "i1" }, "i2"), ",") == "i1,i2")
+		t.expect(table.concat(Rules.toggleOffer({ "i1", "i2" }, "i1"), ",") == "i2")
+		local v = roblox.Vector3.new
+		local others = {
+			{ player = "far", position = v(40, 0, 0) },
+			{ player = "near", position = v(0, 0, 12) },
+			{ player = "mid", position = v(20, 0, 0) },
+		}
+		t.expect(Rules.nearest(v(0, 0, 0), others, 30) == "near")
+		t.expect(Rules.nearest(v(0, 0, 0), { others[1] }, 30) == nil, "nobody in range")
 	end)
 end
