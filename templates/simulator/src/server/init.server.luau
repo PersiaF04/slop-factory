@@ -12,6 +12,7 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Simulator.Config)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
+local ArtWorld = require(Framework.ArtWorld)
 local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
@@ -23,6 +24,7 @@ local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
 local LiveOps = require(Framework.LiveOps)
 local MapKit = require(Framework.MapKit)
+local Markers = require(Framework.Markers)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Multipliers = require(Framework.Multipliers)
@@ -406,10 +408,27 @@ remote("TradeCancel", {}, function(player)
 	end
 end)
 
--- The world from the spec (#723): spawn plaza, one gated area per zone climbing upward, sky.
+-- The world from the spec: its art-first map (#755) when it names one that loads with every
+-- marker, else the primitive build (#723): spawn plaza, one gated area per zone climbing upward.
 local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
-local pads = World.build(Config, MapKit, rbx, workspace).pads
+local InsertService = game:GetService("InsertService")
+local markers = ArtWorld.start(
+	Config,
+	{
+		load = function(assetId)
+			return InsertService:LoadAsset(assetId)
+		end,
+		parent = workspace,
+		new = Instance.new,
+		warn = warn,
+	},
+	Players,
+	task.spawn,
+	function()
+		return Markers.anchors(World.anchors(Config, World.build(Config, MapKit, rbx, workspace)))
+	end
+)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 local function showPets(player: Player, data: any)
 	if player.Character then -- equipped pets fly beside their owner
@@ -435,10 +454,10 @@ remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, 
 end)
 
 remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
-	local character = player.Character
-	if Rules.isUnlocked(Config, data, zoneId) and character then
+	local character, landing = player.Character, ArtWorld.landing(markers(), Config.zones, zoneId)
+	if Rules.isUnlocked(Config, data, zoneId) and character and landing then
 		zoneOf[player] = zoneId
-		character:PivotTo(pads[zoneId].CFrame + Vector3.new(0, 5, 0))
+		character:PivotTo(landing + Vector3.new(0, 5, 0))
 	end
 end)
 

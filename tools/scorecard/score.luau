@@ -214,9 +214,7 @@ Score.ITEMS = {
 -- ONLY SHRINK: tests/HudGate.spec fails when a listed template starts passing, so its
 -- lane removes it; nothing is ever added. A missing Slots.luau stays a hard fail.
 Score.HUD_ALLOW = {
-	fighter = "#730",
 	simulator = "#722",
-	tame = "#736",
 }
 
 -- Devices: the device rules (#115) on the client, its ScreenGui in the safe area, every HUD
