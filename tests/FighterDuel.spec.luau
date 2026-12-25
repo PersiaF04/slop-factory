@@ -1,3 +1,4 @@
+local fs = require("@lune/fs")
 local Config = require("../templates/fighter/src/shared/Config")
 local Duel = require("../templates/fighter/src/shared/Duel")
 
@@ -59,5 +60,15 @@ return function(t)
 		end
 		t.expect(paid == Config.duel.reward * Config.duel.dailyWins, tostring(paid))
 		t.expect(Duel.reward(Config, data, 20001) == Config.duel.reward, "a new day pays again")
+	end)
+	t.test("the server routes hits to a duel, pays capped wins and forfeits on leave", function()
+		local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+		t.expect(
+			string.find(server, 'guarded("Duel", {}, 2,', 1, true),
+			"the intent names no target"
+		)
+		t.expect(string.find(server, "if duels.fights[player] then\n\t\tduelHit(", 1, true))
+		t.expect(string.find(server, "Duel.reward(Config, owner, os.time() // 86400)", 1, true))
+		t.expect(string.find(server, "Duel.leave(duels, player)", 1, true))
 	end)
 end
