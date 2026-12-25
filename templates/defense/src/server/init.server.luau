@@ -295,8 +295,8 @@ RunService.Heartbeat:Connect(function(dt)
 		local data = saves.get(owner)
 		return if data then Meta.damageBonus(Config, data, unitId) else 0
 	end)
-	for _, event in events do
-		moments.mark(event.kind, event.detail)
+	for _, moment in events do
+		moments.mark(moment.kind, moment.detail)
 	end
 	sinceSync += dt
 	if sinceSync >= 0.2 or match.result then
