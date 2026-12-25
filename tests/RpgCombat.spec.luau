@@ -54,4 +54,16 @@ return function(t)
 		t.expect(boar.drop == 0.35 and boar.damage == 11 and boar.xp == 30)
 		t.expect(Rules.defaults().class == "", "no class until one is picked")
 	end)
+
+	t.test("mana comes back over time up to the pool", function()
+		local _, state = hero("mystic")
+		state.mana = 0
+		Combat.regen(Config, state, 56, 2)
+		t.expect(state.mana == 6)
+		Combat.regen(Config, state, 80, 100)
+		t.expect(state.mana == 80, "never above the pool")
+		local sources = Rules.rollSources(Config)
+		t.expect(#sources == 1 and sources[1].rarities == Config.gear.rarities)
+		t.expect(not sources[1].paid, "gear drops are free")
+	end)
 end

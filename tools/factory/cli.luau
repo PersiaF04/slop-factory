@@ -4,6 +4,7 @@ local Cli = {}
 
 Cli.USAGE = "usage: lune run tools/factory <new|validate|assets|art> <template> <spec.yaml>\n"
 	.. "       lune run tools/factory ideas <trends.yaml> [report.json]"
+	.. "\n       lune run tools/factory promo plan <spec.yaml>"
 
 -- For `ideas`, spec is the trends file and report the kill/keep job's output, if any.
 export type Command = { name: string, template: string, spec: string, report: string? }
@@ -16,7 +17,11 @@ function Cli.parse(args: { string }): (Command?, string?)
 		end
 		return { name = name, template = "", spec = template, report = spec }, nil
 	end
-	if not table.find({ "new", "validate", "assets", "art" }, name) or template == nil then
+	-- `promo plan` reads the template from the spec itself.
+	if name == "promo" then
+		template = if template == "plan" then "" else nil
+	end
+	if not table.find({ "new", "validate", "assets", "art", "promo" }, name) or template == nil then
 		return nil, Cli.USAGE
 	end
 	if spec == nil or not string.match(spec, "%.ya?ml$") then

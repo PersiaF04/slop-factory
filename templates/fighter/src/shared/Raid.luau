@@ -20,7 +20,7 @@ end
 
 -- The Instant Transform product: transforms now, whatever the total or cooldown. Granted
 -- through Receipts, so each purchase applies exactly once; never yields.
-function Raid.force(config: any, data: any, now: number): boolean
+function Raid.force(_config: any, data: any, now: number): boolean
 	data.transformedAt = now
 	return true
 end

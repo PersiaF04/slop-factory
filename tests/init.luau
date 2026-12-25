@@ -9,6 +9,7 @@ local SPECS = {
 	TrailerClips = require("./TrailerClips.spec"),
 	TrailerSeries = require("./TrailerSeries.spec"),
 	TrailerExport = require("./TrailerExport.spec"),
+	TrailerCalendar = require("./TrailerCalendar.spec"),
 	TrailerPackage = require("./TrailerPackage.spec"),
 	TrailerAudio = require("./TrailerAudio.spec"),
 	TrailerThumbnails = require("./TrailerThumbnails.spec"),
@@ -112,6 +113,7 @@ local SPECS = {
 	CollectorKit = require("./CollectorKit.spec"),
 	ObbyKit = require("./ObbyKit.spec"),
 	Leaderboards = require("./Leaderboards.spec"),
+	EngineShard = require("./EngineShard.spec"),
 }
 
 local passed, failed = 0, 0
