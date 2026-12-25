@@ -2,6 +2,9 @@
 -- Turns a spec's `promo` brief into a series of 5-10 short vertical clips, each a trailer plan
 -- the same Remotion composition renders. Formats: hook -> payoff (one per moment), the rare
 -- pull reveal, before/after, "rate my ...", and a challenge. Text comes from the spec only.
+-- Comic timing beats on a shot (the renderer plays them): "zoom-punch" on a payoff,
+-- "silence" (no whoosh) just before one, "freeze" (freeze-frame under the caption) and
+-- "scratch" (record scratch on the cut).
 local Plan = require("./plan")
 
 export type Clip = { id: string, format: string, plan: Plan.Trailer }
@@ -12,15 +15,19 @@ local SHOWCASES = { milestone = true, finish = true, harvest = true, ["wave-clea
 
 local Clips = {}
 
--- `shots` are { kind, seconds, text, clip? }; frames are laid back to back.
+-- `shots` are { kind, seconds, text, clip?, beat? }; frames are laid back to back.
 local function plan(spec: any, shots: { any }): Plan.Trailer
 	local laid, from = {}, 0
 	for _, shot in shots do
 		local frames = shot[2] * FPS
-		table.insert(
-			laid,
-			{ kind = shot[1], from = from, frames = frames, text = shot[3], clip = shot[4] }
-		)
+		table.insert(laid, {
+			kind = shot[1],
+			from = from,
+			frames = frames,
+			text = shot[3],
+			clip = shot[4],
+			beat = shot[5],
+		})
 		from += frames
 	end
 	table.insert(
@@ -64,25 +71,28 @@ function Clips.build(spec: any): { Clip }
 	end
 	for i, moment in moments do
 		local hook = hooks[(i - 1) % #hooks + 1]
-		add(
-			"hook-payoff",
-			{ { "hook", 2, hook, `moment-{i}` }, { "moment", 4, moment.text, `moment-{i}` } }
-		)
+		add("hook-payoff", {
+			{ "hook", 2, hook, `moment-{i}` },
+			{ "moment", 4, moment.text, `moment-{i}`, "zoom-punch" },
+		})
 	end
 	local reveal = find(moments, REVEALS)
 	if reveal then
-		add(
-			"reveal",
-			{ { "hook", 2, "Wait for it...", "build-up" }, { "moment", 4, reveal.text, "reveal" } }
-		)
+		add("reveal", {
+			{ "hook", 2, "Wait for it...", "build-up", "silence" },
+			{ "moment", 4, reveal.text, "reveal", "zoom-punch" },
+		})
 	end
-	add("before-after", { { "hook", 3, "Before", "before" }, { "moment", 3, "After", "after" } })
-	add("rate-my", { { "hook", 5, `Rate my {spec.name} setup, 1 to 10`, "showcase" } })
-	local showcase = find(moments, SHOWCASES) or moments[#moments]
 	add(
-		"challenge",
-		{ { "hook", 2, "Can you do this?", "attempt" }, { "moment", 4, showcase.text, "attempt" } }
+		"before-after",
+		{ { "hook", 3, "Before", "before" }, { "moment", 3, "After", "after", "scratch" } }
 	)
+	add("rate-my", { { "hook", 5, `Rate my {spec.name} setup, 1 to 10`, "showcase", "freeze" } })
+	local showcase = find(moments, SHOWCASES) or moments[#moments]
+	add("challenge", {
+		{ "hook", 2, "Can you do this?", "attempt", "silence" },
+		{ "moment", 4, showcase.text, "attempt", "freeze" },
+	})
 	return clips
 end
 
