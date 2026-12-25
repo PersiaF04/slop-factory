@@ -47,6 +47,7 @@ local saves = Saves.new({
 			local defaults = Rules.defaults(Config)
 			defaults.settings = Accessibility.defaults()
 			defaults.badges = {} -- Badges.award records earned ids here (#324)
+			defaults.pendingTrades = {} -- Trades journal; finished on load (#583)
 			return defaults
 		end)(),
 		migrations = Rules.migrations,
@@ -263,6 +264,14 @@ end)
 local trades = Trades.new({
 	inventory = inventory,
 	getData = saves.get,
+	-- Trade journal (#583): the swap waits until both saves hold its record.
+	persist = function(a, b)
+		for _, player in { a, b } do
+			saves.awaitSaved(player, function(saved)
+				return next(saved.pendingTrades or {}) ~= nil
+			end, 10)
+		end
+	end,
 	maxValueRatio = Rules.TRADE.maxValueRatio,
 })
 local asked: { [Player]: Player } = {}
@@ -425,6 +434,7 @@ local function onPlayerAdded(player: Player)
 	if not data then
 		return
 	end
+	Trades.recover(inventory, data) -- a trade a crash cut short finishes the same on both sides
 	analytics.joined(player)
 	local returning = data.rebirths > 0
 		or inventory:count(data) > 0
