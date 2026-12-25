@@ -67,7 +67,15 @@
     "collection": { "type": "object", "required": ["rarities", "collectibles"] },
     "summon": {
       "type": "object", "additionalProperties": false, "required": ["currency", "cost"],
-      "properties": { "currency": { "type": "string" }, "cost": { "type": "integer", "minimum": 1 } }
+      "properties": {
+        "currency": { "type": "string" },
+        "cost": { "type": "integer", "minimum": 1 },
+        "pity": {
+          "type": "object", "additionalProperties": false, "required": ["rarity", "after"],
+          "$comment": "Summon `after` in a row below `rarity` guarantees that rarity or rarer",
+          "properties": { "rarity": { "type": "string" }, "after": { "type": "integer", "minimum": 2 } }
+        }
+      }
     },
     "levels": {
       "type": "object", "additionalProperties": false, "required": ["currency", "cost", "growth", "bonus", "max"],
