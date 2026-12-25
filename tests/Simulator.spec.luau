@@ -92,6 +92,23 @@ return function(t)
 		)
 	end)
 
+	t.test("momentum: Train taps in a row build a capped combo; a pause drops it", function()
+		local level, at = Rules.combo(nil, nil, 0), 0
+		t.expect(level == 1 and Rules.comboBonus(level) == 0, "the first tap has no bonus")
+		for _ = 1, 30 do
+			at += Config.train.cooldown
+			level = Rules.combo(level, at - Config.train.cooldown, at)
+		end
+		t.expect(level == Rules.COMBO.max, "capped")
+		t.expect(math.abs(Rules.comboBonus(level) - 0.5) < 1e-9, "+50% at the cap")
+		t.expect(Rules.combo(level, at, at + Rules.COMBO.window + 0.01) == 1, "a pause resets it")
+		local stack = Rules.stack(Config, Rules.defaults(Config), {}, 0)
+		stack.combo = { Rules.comboBonus(level) }
+		t.expect(math.abs(Multipliers.total(stack) - 1.5) < 1e-9, "combo is its own source")
+		t.expect(string.format(Rules.COMBO_TEXT, 7) == "Combo x7")
+		t.expect(Rules.comboBonus(nil) == 0, "Auto Train never builds the combo")
+	end)
+
 	t.test("egg pity: a run of commonest hatches ends in a rarer pet for sure", function()
 		local data = Rules.defaults(Config)
 		t.expect(Rules.pityLeft(data) == Rules.PITY_AFTER, "an old save starts the meter fresh")
