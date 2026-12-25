@@ -24,7 +24,7 @@ export type Plan = {
   // Captured gameplay per clip slot, as files under public/ (e.g. { "hook-1": "hook-1.mp4" }).
   clips?: Record<string, string>;
   // ElevenLabs voice-over and transition SFX under public/, written by `lune run tools/trailer`.
-  audio?: { voice: string; whoosh: string; scratch?: string };
+  audio?: { voice: string; whoosh: string; scratch?: string; stinger?: string };
 };
 
 const Card = ({ shot, plan }: { shot: Shot; plan: Plan }) => {
@@ -118,6 +118,8 @@ export const Trailer = (plan: Plan) => (
         <Card shot={shot} plan={plan} />
         {plan.audio && shot.beat === "scratch" && plan.audio.scratch ? (
           <Audio src={staticFile(plan.audio.scratch)} />
+        ) : plan.audio && shot.beat === "slow-mo" && plan.audio.stinger ? (
+          <Audio src={staticFile(plan.audio.stinger)} />
         ) : plan.audio && shot.beat !== "silence" ? (
           <Audio src={staticFile(plan.audio.whoosh)} volume={0.6} />
         ) : null}

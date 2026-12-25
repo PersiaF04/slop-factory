@@ -28,7 +28,7 @@ for n, clip in Clips.build(spec) do
 		table.insert(clips, variant)
 	end
 end
-local files, audio = Audio.series(clips, process.env, net.request)
+local files, audio = Audio.series(clips, process.env, net.request, spec.style)
 if files and audio then
 	fs.writeDir("tools/trailer/public")
 	for name, bytes in files do

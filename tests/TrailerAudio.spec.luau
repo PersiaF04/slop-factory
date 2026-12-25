@@ -61,4 +61,33 @@ return function(t)
 			t.expect(audio["a-2"].voice == "a-2.mp3" and audio["a-2"].whoosh == "whoosh.mp3")
 		end
 	)
+
+	t.test("anime series add an original stinger and read as an announcer", function()
+		local clips = { { id = "a-1", plan = plan } }
+		local requests = {}
+		local files, audio = Audio.series(
+			clips,
+			{ ELEVENLABS_API_KEY = "xi-test" },
+			function(request)
+				table.insert(requests, request)
+				return { ok = true, statusCode = 200, body = "mp3" }
+			end,
+			"anime"
+		)
+		assert(files and audio, "expected audio")
+		t.expect(files["stinger.mp3"] and audio["a-1"].stinger == "stinger.mp3")
+		local saw = { stinger = false, announcer = false }
+		for _, request in requests do
+			local body = serde.decode("json", request.body)
+			saw.stinger = saw.stinger or body.text == Audio.STINGER
+			saw.announcer = saw.announcer
+				or (body.voice_settings and body.voice_settings.style == 1)
+		end
+		t.expect(saw.stinger and saw.announcer, "stinger prompt and announcer settings sent")
+		local _, classic = Audio.series(clips, { ELEVENLABS_API_KEY = "xi-test" }, function()
+			return { ok = true, statusCode = 200, body = "mp3" }
+		end)
+		assert(classic, "expected audio")
+		t.expect(classic["a-1"].stinger == nil, "classic series have no stinger")
+	end)
 end
