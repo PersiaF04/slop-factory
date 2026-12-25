@@ -33,6 +33,7 @@ local RewardFx = require(Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
+local SessionHooks = require(Framework.SessionHooks)
 local Validate = require(Framework.Validate)
 
 local saves = Saves.new({
@@ -135,6 +136,7 @@ local bagSent = event("Bag") -- (inventory) to the player after every change
 local openBoard = event("OpenBoard") -- (quests) to the player at the board
 local invited = event("Invited") -- (host's display name) to an invited player
 local goalsSent = event("Goals") -- (Rules.goals) to the player after every change
+local welcome = event("Welcome") -- (rested XP banked, streak calendar) to a joining player
 local toasts = event("RewardToast") -- ({ player, item, rarity }) to everyone on a rare drop
 
 -- Adds a drop to the owner's bag; a Rare or better one is toasted server-wide (social proof).
@@ -474,7 +476,10 @@ local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if data and player.Parent then
 		analytics.joined(player)
-		Rules.rest(Config, data, os.time()) -- offline time becomes rested XP
+		local banked = Rules.rest(Config, data, os.time()) -- offline time becomes rested XP
+		if data.class ~= "" then -- returning characters; a new one picks a class first
+			welcome:FireClient(player, banked, SessionHooks.calendar(Hooks.DAILY, data, os.time()))
+		end
 		onboarding.start(player, data.class ~= "" or data.level > 1)
 		live[player] = if data.class ~= "" then Combat.state(Config, data) else nil
 		player.CharacterAdded:Connect(function(character)
