@@ -13,6 +13,7 @@ local Actions = require(Framework.device.Actions)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
 local Style = require(Framework.Style)
+local StyleFx = require(Framework.StyleFx)
 local remotes = ReplicatedStorage:WaitForChild("FighterRemotes")
 local player = Players.LocalPlayer
 local style = Style.forAudience(Config.style, Config.audience)
@@ -120,6 +121,7 @@ for i = 1, 4 do
 		function()
 			if slot.id then
 				remotes.Hit:FireServer(slot.id)
+				StyleFx.impact(gui, style)
 			end
 		end
 	)
@@ -213,6 +215,13 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 	local fresh = lastTransform ~= nil and view.transformedAt > lastTransform
 	lastTransform = view.transformedAt
 	if fresh then
+		StyleFx.transition(gui, style)
+		-- The strongest aura on our own character for the transformation (a local effect).
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			StyleFx.aura(root, style, #style.auras)
+			task.delay(Config.transformation.seconds, StyleFx.aura, root, style, 0)
+		end
 		card.Visible = true
 		task.delay(style.titleCard.seconds, function()
 			card.Visible = false
