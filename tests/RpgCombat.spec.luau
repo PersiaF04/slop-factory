@@ -56,7 +56,7 @@ return function(t)
 	end)
 
 	t.test("mana comes back over time up to the pool", function()
-		local data, state = hero("mystic")
+		local _, state = hero("mystic")
 		state.mana = 0
 		Combat.regen(Config, state, 56, 2)
 		t.expect(state.mana == 6)
