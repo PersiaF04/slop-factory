@@ -122,6 +122,7 @@ local SPECS = {
 	ObbyKit = require("./ObbyKit.spec"),
 	Leaderboards = require("./Leaderboards.spec"),
 	EngineShard = require("./EngineShard.spec"),
+	Benchmarks = require("./Benchmarks.spec"),
 }
 
 local passed, failed = 0, 0
