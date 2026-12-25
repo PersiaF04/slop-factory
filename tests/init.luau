@@ -25,6 +25,7 @@ local SPECS = {
 	Guard = require("./Guard.spec"),
 	Remote = require("./Remote.spec"),
 	Movement = require("./Movement.spec"),
+	Zones = require("./Zones.spec"),
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
 	SaveSchema = require("./SaveSchema.spec"),
