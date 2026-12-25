@@ -152,8 +152,8 @@ end
 
 -- Pet ids the player holds now ({ [id] = true }).
 function Rules.owned(inventory: { [string]: any }?): { [string]: boolean }
-	local owned = {}
-	for _, item in inventory or {} do
+	local owned, held: { [string]: any } = {}, inventory or {}
+	for _, item in held do
 		owned[item.id] = true
 	end
 	return owned
