@@ -12,11 +12,13 @@ local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
+local Hooks = require(ReplicatedStorage.Tame.Hooks)
 local Rules = require(ReplicatedStorage.Tame.Rules)
 local Trade = require(ReplicatedStorage.Tame.Trade)
 local SaveSchema = require(Framework.SaveSchema)
@@ -109,7 +111,7 @@ local nextWild = 0
 
 local function spawnWild(zoneIndex: number)
 	local zone = Config.zones[zoneIndex]
-	local collection = Collectibles.new(Rules.zoneSpec(Config, zone.id))
+	local collection = Collectibles.new(Hooks.surgeSpec(Rules.zoneSpec(Config, zone.id), os.time()))
 	local creature = Collectibles.roll(collection, function()
 		return rng:NextNumber()
 	end)
@@ -189,6 +191,16 @@ remote("Follow", { Validate.string(12), Validate.boolean() }, function(player, d
 		end
 		sync(player, data)
 	end
+end)
+
+-- Daily streak: lures once per UTC day; the result says how many (0 = already claimed).
+local daily = Instance.new("RemoteEvent")
+daily.Name, daily.Parent = "DailyResult", remotes
+remote("ClaimDaily", {}, function(player, data)
+	local before = data.lures
+	DailyStreak.claim(Hooks.DAILY, Hooks.WALLET, player, data, os.time())
+	player:SetAttribute("Lures", data.lures)
+	daily:FireClient(player, data.lures - before, data.daily and data.daily.streak or 0)
 end)
 
 local zoneIds = {}

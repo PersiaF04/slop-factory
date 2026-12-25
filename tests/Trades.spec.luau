@@ -125,4 +125,13 @@ return function(t)
 			"no policy check: never trades"
 		)
 	end)
+
+	t.test("a trade opens only once both players have asked each other", function()
+		local asked = {}
+		t.expect(not Trades.ask(asked, "a", "a"), "not with yourself")
+		t.expect(not Trades.ask(asked, "a", "b") and asked.a == "b")
+		t.expect(not Trades.ask(asked, "a", "b"), "asking twice is not consent")
+		t.expect(not Trades.ask(asked, "c", "a") and asked.c == "a")
+		t.expect(Trades.ask(asked, "b", "a") and asked.a == nil and asked.b == nil)
+	end)
 end
