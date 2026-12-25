@@ -24,6 +24,7 @@ local SPECS = {
 	TrailerPreviews = require("./TrailerPreviews.spec"),
 	Guard = require("./Guard.spec"),
 	Remote = require("./Remote.spec"),
+	Movement = require("./Movement.spec"),
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
 	SaveSchema = require("./SaveSchema.spec"),
