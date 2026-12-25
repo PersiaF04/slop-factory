@@ -48,3 +48,5 @@ monetization:
   passes:
     - { id: 32, name: Big Garden, perk: { slots: 6 } }
     - { id: 33, name: Quick Grow, perk: { growth: 0.5 } }
+badges:
+  - { id: firstHarvest, name: Green Thumb, description: Harvest your first crop, on: harvest }
