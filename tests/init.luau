@@ -132,6 +132,7 @@ local SPECS = {
 	Leaderboards = require("./Leaderboards.spec"),
 	EngineShard = require("./EngineShard.spec"),
 	Benchmarks = require("./Benchmarks.spec"),
+	MarketTrace = require("./MarketTrace.spec"),
 }
 
 local passed, failed = 0, 0

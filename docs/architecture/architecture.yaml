@@ -77,6 +77,7 @@ relations:
   - [github, roblox, runs engine tests via Luau Execution]
   - [player, roblox, plays]
   - [dashboard, roblox, reads analytics exports]
+  - [dashboard, specs, reads market traces]
   - [killkeep, roblox, queries D1/D7 and ARPDAU]
   - [dashboard, killkeep, shows nightly verdicts]
   - [factory, killkeep, reads verdicts to rank idea drafts]
