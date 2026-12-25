@@ -61,6 +61,7 @@ local SPECS = {
 	Tame = require("./Tame.spec"),
 	TameGoals = require("./TameGoals.spec"),
 	TameHooks = require("./TameHooks.spec"),
+	TameTrade = require("./TameTrade.spec"),
 	Raise = require("./Raise.spec"),
 	Audience = require("./Audience.spec"),
 	AnalyticsTiers = require("./AnalyticsTiers.spec"),
