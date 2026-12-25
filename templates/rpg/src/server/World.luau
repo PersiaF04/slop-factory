@@ -165,12 +165,21 @@ end
 -- Sky and light per theme: a warm afternoon for a light primary colour, a lantern-lit dusk
 -- for a dark one, the haze tinted from the theme and procedural clouds (no skybox assets).
 World.SKY = {
-	day = { clock = 15, brightness = 2.6, density = 0.32, haze = 1.2, cover = 0.5, stars = 0 },
+	day = {
+		clock = 15,
+		brightness = 2.6,
+		density = 0.32,
+		haze = 1.2,
+		glare = 0.3,
+		cover = 0.5,
+		stars = 0,
+	},
 	dusk = {
 		clock = 18.6,
 		brightness = 1.6,
 		density = 0.42,
 		haze = 2.4,
+		glare = 0.8,
 		cover = 0.65,
 		stars = 2500,
 	},
@@ -196,7 +205,9 @@ function World.sky(config: any, MapKit: any, rbx: any, lighting: any, terrain: a
 	sky.StarCount, sky.SunAngularSize, sky.MoonAngularSize, sky.Parent =
 		preset.stars, 12, 9, lighting
 	local atmosphere = rbx.Instance.new("Atmosphere")
-	atmosphere.Density, atmosphere.Haze = preset.density, preset.haze
+	-- Decay (the accent tint away from the sun) only renders with Haze and Glare above 0.
+	atmosphere.Density, atmosphere.Haze, atmosphere.Glare =
+		preset.density, preset.haze, preset.glare
 	atmosphere.Color, atmosphere.Decay = tint(palette.light, 0.45), tint(palette.accent, 0.3)
 	atmosphere.Parent = lighting
 	if terrain then

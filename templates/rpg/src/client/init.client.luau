@@ -52,9 +52,11 @@ end)
 -- Framework panels open from the HUD menu (#722): no buttons of their own, and the streak
 -- panel never opens itself on join; a waiting claim is a badge on the Daily button.
 local settingsPanel = AccessibilityPanel.mount(remotes, nil, { gui = gui, menu = true })
+settingsPanel.root.ZIndex = 5 -- these place themselves, so they draw above the HUD's notices
 -- Daily XP streak and live events: StreakSync in, ClaimStreak out (#337).
 remotes:WaitForChild("StreakSync")
 local streakPanel = StreakPanel.mount(remotes, nil, { gui = gui, menu = true })
+streakPanel.root.ZIndex = 5
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
@@ -66,6 +68,7 @@ if #boardDefs > 0 then
 	end
 	local host = { gui = gui, cas = ContextActionService, menu = true }
 	ranksPanel = LeaderboardPanel.mount(remotes, { boards = boards }, host)
+	ranksPanel.root.ZIndex = 5
 end
 
 -- Every HUD element sits at a Slots.luau slot (device/Fit): `slot` and its stack index `i`.
@@ -226,6 +229,19 @@ player:GetAttributeChangedSignal("Pity"):Connect(renderPity)
 player:GetAttributeChangedSignal("Combo"):Connect(renderPity)
 player:GetAttributeChangedSignal("Class"):Connect(renderPity)
 renderPity()
+-- A chain lapses COMBO.window after its last kill: the combo goes and the meter comes back.
+player:GetAttributeChangedSignal("ComboUntil"):Connect(function()
+	local function lapsed(): boolean
+		return (player:GetAttribute("ComboUntil") or 0) <= workspace:GetServerTimeNow()
+	end
+	local wait = (player:GetAttribute("ComboUntil") or 0) - workspace:GetServerTimeNow()
+	task.delay(math.max(0, wait) + 0.1, function()
+		if lapsed() then
+			comboLabel.Visible = false
+			renderPity()
+		end
+	end)
+end)
 
 local function bindAbility(class: string)
 	local ability = Hud.ability(Config, class)
