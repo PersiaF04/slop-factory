@@ -1,0 +1,72 @@
+--!strict
+-- Turns a game spec into a vertical (9:16) trailer plan for the Remotion composition: timed
+-- shots at 30 fps, 15-30 s long. All text comes from the game's own spec or generic genre
+-- lines; it never names another game.
+
+export type Shot = { kind: string, from: number, frames: number, text: string, clip: string? }
+export type Trailer = {
+	fps: number,
+	width: number,
+	height: number,
+	durationInFrames: number,
+	title: string,
+	colors: { primary: string, accent: string },
+	shots: { Shot },
+}
+
+local FPS, SHOT = 30, 90 -- every shot runs 3 s
+
+-- Generic genre hooks; three per template keeps every trailer at 15 s or more.
+local HOOKS: { [string]: { string } } = {
+	simulator = { "Tap to train", "Hatch rare pets", "Rebirth for huge boosts" },
+	tycoon = { "Build your own empire", "Earn while you're away", "Rebirth and grow faster" },
+	obby = { "Jump. Climb. Don't fall.", "Beat every stage", "Race your friends to the top" },
+	collector = { "Collect them all", "Guard your base", "Trade for legendaries" },
+	grow = { "Plant your plot", "Grow rare crops", "Harvest and sell" },
+	tame = { "Find wild creatures", "Tame them", "Bond and explore" },
+	defense = { "Place your units", "Hold every wave", "Upgrade and summon" },
+}
+local FALLBACK = { "Play with friends", "Unlock everything", "Become the best" }
+
+local Plan = {}
+
+-- Rarest collectibles first: the last items in a spec's collection are the rarest.
+local function cast(spec: any): { string }
+	local items = spec.collection and spec.collection.items or {}
+	local names = {}
+	for i = #items, math.max(1, #items - 2), -1 do
+		table.insert(names, items[i].name)
+	end
+	return names
+end
+
+function Plan.build(spec: any): Trailer
+	local shots: { Shot } = {}
+	local function add(kind: string, text: string, clip: string?)
+		table.insert(
+			shots,
+			{ kind = kind, from = #shots * SHOT, frames = SHOT, text = text, clip = clip }
+		)
+	end
+	add("title", spec.name)
+	for i, hook in HOOKS[spec.template] or FALLBACK do
+		add("hook", hook, `hook-{i}`)
+	end
+	local names = cast(spec)
+	if #names > 0 then
+		add("cast", table.concat(names, " · "))
+	end
+	add("cta", `Play {spec.name} on Roblox`)
+	local theme = spec.theme or {}
+	return {
+		fps = FPS,
+		width = 1080,
+		height = 1920,
+		durationInFrames = #shots * SHOT,
+		title = spec.name,
+		colors = { primary = theme.primary or "#4dabf7", accent = theme.accent or "#ffd43b" },
+		shots = shots,
+	}
+end
+
+return Plan

@@ -5,6 +5,7 @@ local SPECS = {
 	Version = require("./Version.spec"),
 	FactoryCli = require("./FactoryCli.spec"),
 	Architecture = require("./Architecture.spec"),
+	TrailerPlan = require("./TrailerPlan.spec"),
 	Guard = require("./Guard.spec"),
 	Remote = require("./Remote.spec"),
 	Analytics = require("./Analytics.spec"),
