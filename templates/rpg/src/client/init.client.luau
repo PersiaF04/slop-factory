@@ -11,6 +11,7 @@ local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Rpg.Config)
 local Dungeon = require(ReplicatedStorage.Rpg.Dungeon)
 local Actions = require(Framework.device.Actions)
+local Feedback = require(Framework.Feedback)
 local Hooks = require(ReplicatedStorage.Rpg.Hooks)
 local Hud = require(ReplicatedStorage.Rpg.Hud)
 local Layout = require(Framework.device.Layout)
@@ -80,13 +81,15 @@ for index, class in Config.classes do
 end
 
 -- The class ability: a big on-screen button and the Actions binding.
-local abilityButton = button({
+local abilityButton: any
+abilityButton = button({
 	Size = UDim2.fromScale(0.16, 0.14),
 	Position = UDim2.fromScale(0.8, 0.7),
 	BackgroundColor3 = Color3.fromHex(Config.theme.primary),
 }, function()
 	local ability = Hud.ability(Config, player:GetAttribute("Class") or "")
 	if ability then
+		Feedback.play(gui, "UseAbility", "tap", { target = abilityButton })
 		remotes.UseAbility:FireServer(ability.id)
 	end
 end)
@@ -103,6 +106,7 @@ local function bindAbility(class: string)
 		gamepad = { Enum.KeyCode.ButtonX },
 	}, function(state)
 		if state == Enum.UserInputState.Begin then
+			Feedback.play(gui, "UseAbility", "tap", { target = abilityButton })
 			remotes.UseAbility:FireServer(ability.id)
 		end
 	end)
@@ -161,6 +165,35 @@ player:GetAttributeChangedSignal("Class"):Connect(function()
 end)
 for _, attribute in { "Level", "Xp", "Points", "Mana", "Rested", table.unpack(Rules.STATS) } do
 	player:GetAttributeChangedSignal(attribute):Connect(render)
+end
+
+-- Game feel (#295): every XP gain pops its number, a level-up is a wow. The first readout
+-- after joining is the baseline, not a gain.
+local seen: { level: number, xp: number }? = nil
+local function xpFeedback()
+	local level, xp = player:GetAttribute("Level"), player:GetAttribute("Xp")
+	if type(level) ~= "number" or type(xp) ~= "number" then
+		return
+	end
+	local gain = if seen then Hud.xpGain(Config, seen.level, seen.xp, level, xp) else 0
+	if seen and level > seen.level then
+		Feedback.play(gui, "LevelUp", "wow", { target = status, amount = gain })
+	elseif gain > 0 then
+		Feedback.play(gui, "Xp", "reward", { amount = gain })
+	end
+	seen = { level = level, xp = xp }
+end
+local pending = false
+for _, attribute in { "Xp", "Level" } do -- one check per sync, after both are set
+	player:GetAttributeChangedSignal(attribute):Connect(function()
+		if not pending then
+			pending = true
+			task.defer(function()
+				pending = false
+				xpFeedback()
+			end)
+		end
+	end)
 end
 
 -- Panels: quest board (opened by the server at the board), party and bag.
@@ -254,8 +287,13 @@ end
 
 local bagPanel = panel(UDim2.fromScale(0.32, 0.2))
 local inventory = {}
+local bagSeen = false
 remotes.Bag.OnClientEvent:Connect(function(items)
-	inventory = items
+	local gear, kind = Hud.drop(Config, inventory, items)
+	if gear and bagSeen then -- a drop: the rarest tier is a wow
+		Feedback.play(gui, "Drop", kind)
+	end
+	inventory, bagSeen = items, true
 end)
 local function openBag()
 	local rows = {}
