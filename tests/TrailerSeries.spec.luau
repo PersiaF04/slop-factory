@@ -80,4 +80,15 @@ return function(t)
 		t.expect(plans[1].clips.peak == "kite-rush-peak.mp4" and plans[2].clips.peak ~= nil)
 		t.expect(plans[1].clips["hook-1"] == nil, "a missing slot keeps the gradient")
 	end)
+
+	t.test("the footage CLI lists every slot and fails while any is missing", function()
+		local args = { "run", "tools/trailer/footage", "games/kite-rush/spec.yaml" }
+		local strict = process.spawn("lune", args)
+		local line = "missing games/kite-rush/captures/peak.mp4"
+		t.expect(not strict.ok and string.find(strict.stdout, line, 1, true), strict.stdout)
+		t.expect(string.find(strict.stdout, "moment-1.mp4", 1, true), "series slots listed")
+		table.insert(args, "allow-missing")
+		local relaxed = process.spawn("lune", args)
+		t.expect(relaxed.ok, relaxed.stdout .. relaxed.stderr)
+	end)
 end

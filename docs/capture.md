@@ -14,4 +14,4 @@ Promo clips (`lune run tools/trailer/series`) cut on real gameplay. Luau Executi
    It keeps the last capture in the log. Then plan the clips on the real moments:
    `lune run tools/trailer/series games/<slug>/spec.yaml build/clips timeline.json`
 
-Times in the timeline are seconds from step 3, so start the video and the timeline together. One take is one `moment-N.mp4` plus one `timeline.json`.
+Times in the timeline are seconds from step 3, so start the video and the timeline together. `lune run tools/trailer/footage games/<slug>/spec.yaml` lists every clip slot (`games/<slug>/captures/<slot>.mp4`), found or missing, and exits 1 while any is missing (`allow-missing` for CI). One take is one `moment-N.mp4` plus one `timeline.json`.
