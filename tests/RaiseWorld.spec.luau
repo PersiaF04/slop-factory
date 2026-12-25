@@ -18,6 +18,17 @@ local function raiseGames(): { { slug: string, config: any } }
 	return found
 end
 
+-- One word per tree (its trunk) or rock in the world's Scenery.
+local function scenery(root: any): string
+	local names = {}
+	for _, part in root.Scenery:GetChildren() do
+		if part.Name ~= "Crown" then
+			table.insert(names, part.Name)
+		end
+	end
+	return table.concat(names, " ")
+end
+
 return function(t)
 	local games = raiseGames()
 	t.test("there is at least one committed raise game", function()
@@ -27,6 +38,16 @@ return function(t)
 	t.test("light theme colours get a morning, dark ones a sunset", function()
 		t.expect(World.preset({ primary = "#ffd8a8" }) == "morning")
 		t.expect(World.preset({ primary = "#1b1e3c" }) == "sunset")
+	end)
+
+	t.test("every seed places all its trees and rocks", function()
+		for i = 1, 100 do
+			local config = table.clone(games[1].config)
+			config.slug = `raise-game-{i}`
+			local _, props =
+				string.gsub(scenery(World.build(config, MapKit, roblox, nil).root), "%a+", "")
+			t.expect(props == World.SCENERY, `{config.slug}: {props} trees and rocks`)
+		end
 	end)
 
 	for _, entry in games do
@@ -65,7 +86,8 @@ return function(t)
 				end
 				t.expect(parts > 0 and parts < 5000, `{parts} parts`)
 				-- Seeded scenery, clear of every station, and the theme's sky.
-				t.expect(#root.Scenery:GetChildren() >= World.SCENERY, "too little scenery")
+				local _, props = string.gsub(scenery(root), "%a+", "")
+				t.expect(props == World.SCENERY, `{props} trees and rocks`)
 				for _, prop in root.Scenery:GetChildren() do
 					local at = prop.CFrame.Position
 					for name, spot in World.STATIONS do

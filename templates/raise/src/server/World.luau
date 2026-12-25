@@ -11,8 +11,13 @@ local World = {}
 World.SIZE = 160 -- meadow width
 World.PEN = 12 -- pen radius
 World.SCENERY = 24 -- seeded trees and rocks
-World.STATIONS =
-	{ Pen = { 0, 0 }, Pantry = { -28, -20 }, Wardrobe = { 28, -20 }, Sanctuary = { 0, -56 } }
+World.CLEAR = 18 -- studs between props and from stations: room for all 24 in any seed
+World.STATIONS = {
+	Pen = { 0, 0 },
+	Pantry = { -28, -20 },
+	Wardrobe = { 28, -20 },
+	Sanctuary = { 0, -56 },
+} :: { [string]: { number } }
 World.SPAWN = { 0, 30 }
 
 local function rgb(hex: string): { number }
@@ -105,7 +110,7 @@ function World.build(config: any, MapKit: any, rbx: any, parent: any): any
 
 	-- Seeded scenery: each game gets its own trees and rocks, clear of every station.
 	local scenery = model("Scenery", root)
-	local reserved = { World.SPAWN }
+	local reserved: { { number } } = { World.SPAWN }
 	for _, spot in World.STATIONS do
 		table.insert(reserved, spot)
 	end
@@ -115,7 +120,7 @@ function World.build(config: any, MapKit: any, rbx: any, parent: any): any
 		World.SCENERY,
 		World.SIZE - 20,
 		reserved,
-		22
+		World.CLEAR
 	)
 	for _, prop in props do
 		local s, turn = prop.scale, rbx.CFrame.Angles(0, math.rad(prop.rotation), 0)
