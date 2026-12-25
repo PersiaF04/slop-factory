@@ -53,6 +53,7 @@ relations:
   - [factory, templates, instantiates]
   - [templates, framework, builds on]
   - [tests, framework, verifies]
+  - [tests, templates, checks device rules]
   - [github, framework, builds and checks]
   - [github, roblox, publishes via Open Cloud]
   - [github, roblox, runs engine tests via Luau Execution]

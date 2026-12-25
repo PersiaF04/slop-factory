@@ -49,6 +49,7 @@ local SPECS = {
 	AssetsCommand = require("./AssetsCommand.spec"),
 	Device = require("./Device.spec"),
 	DeviceRules = require("./DeviceRules.spec"),
+	DeviceCheck = require("./DeviceCheck.spec"),
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
 	DailyStreak = require("./DailyStreak.spec"),
 	AnalyticsQuery = require("./AnalyticsQuery.spec"),
