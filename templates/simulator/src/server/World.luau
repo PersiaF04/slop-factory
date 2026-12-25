@@ -12,6 +12,8 @@ World.PAD = 80 -- zone platform width
 World.PLAZA = 60
 World.THEME = { primary = "#4dabf7", accent = "#ffd43b" } -- for a spec without one
 World.MATERIALS = { "Grass", "Slate", "Basalt", "Sand", "Glacier" } -- one look per zone, cycled
+World.PROPS = { "Tree", "Rock", "Crystal" } -- each zone's scenery, cycled
+World.SCENERY = 10 -- props per zone, seeded from the slug so every game's map is its own
 
 function World.build(config: any, MapKit: any, rbx: any, parent: any): any
 	local palette = MapKit.palette(config.theme or World.THEME)
@@ -87,6 +89,28 @@ function World.build(config: any, MapKit: any, rbx: any, parent: any): any
 		)
 		ground.Material = rbx.Enum.Material[World.MATERIALS[(index - 1) % #World.MATERIALS + 1]]
 		pads[zone.id] = ground
+		local kind = World.PROPS[(index - 1) % #World.PROPS + 1]
+		local seed = MapKit.seed(`{config.slug or config.name}/{zone.id}`)
+		local clear = { { 0, 0 }, { -half, 0 } } -- the landing spot and the gate stay open
+		for _, prop in MapKit.scatter(seed, { kind }, World.SCENERY, World.PAD - 12, clear, 10) do
+			local base = at(x + prop.x, y, prop.z)
+				* rbx.CFrame.Angles(0, math.rad(prop.rotation), 0)
+			local k = prop.scale
+			if kind == "Tree" then
+				block(area, "Trunk", v(1.5, 6, 1.5) * k, base * at(0, 3 * k, 0), palette.ground)
+				local crown =
+					block(area, "Crown", v(7, 7, 7) * k, base * at(0, 8 * k, 0), palette.primary)
+				crown.Shape = rbx.Enum.PartType.Ball
+			elseif kind == "Rock" then
+				local rock =
+					block(area, "Rock", v(5, 3, 4) * k, base * at(0, 1.5 * k, 0), palette.ground)
+				rock.Material = rbx.Enum.Material.Slate
+			else
+				local tilt = base * rbx.CFrame.Angles(math.rad(15), 0, 0) * at(0, 3 * k, 0)
+				block(area, "Crystal", v(2, 6, 2) * k, tilt, palette.accent).Material =
+					rbx.Enum.Material.Neon
+			end
+		end
 		-- A walkway up from the plaza or the last zone, then the gate at this zone's edge.
 		local edge = v(x - half, y, 0)
 		local length = (edge - previous).Magnitude
@@ -146,6 +170,48 @@ function World.sky(config: any, MapKit: any, rbx: any, lighting: any, terrain: a
 		local clouds = rbx.Instance.new("Clouds")
 		clouds.Cover, clouds.Density, clouds.Parent = preset.cover, 0.7, terrain
 	end
+end
+
+-- Equipped pets fly beside their owner on a visible string, like kites: welded to the root part
+-- so they move with the character and replicate without per-frame updates. Rebuilt on every
+-- equip change and respawn; coloured by rarity (commonest primary, rarest accent).
+World.PET_COLOURS = { "primary", "light", "accent" }
+
+function World.pets(config: any, MapKit: any, rbx: any, character: any, equipped: { any }): any?
+	local old = character:FindFirstChild("Pets")
+	if old then
+		old:Destroy()
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root or #equipped == 0 then
+		return nil
+	end
+	local palette, ranks = MapKit.palette(config.theme or World.THEME), {}
+	for rank, rarity in config.collection.rarities do
+		ranks[rarity.name] = math.min(rank, #World.PET_COLOURS)
+	end
+	local hold = root:FindFirstChild("PetString") or rbx.Instance.new("Attachment")
+	hold.Name, hold.Parent = "PetString", root
+	local pets = rbx.Instance.new("Model")
+	pets.Name = "Pets"
+	for slot, pet in equipped do
+		local part = rbx.Instance.new("Part")
+		part.Name, part.Shape, part.Size = pet.id, rbx.Enum.PartType.Ball, rbx.Vector3.new(2, 2, 2)
+		part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
+		local rgb = palette[World.PET_COLOURS[ranks[pet.rarity] or 1]]
+		part.Color = rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		part.CFrame = root.CFrame * rbx.CFrame.new((slot - (#equipped + 1) / 2) * 4, 7, 5)
+		local weld = rbx.Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1, weld.Parent = root, part, part
+		local tail = rbx.Instance.new("Attachment")
+		tail.Parent = part
+		local rope = rbx.Instance.new("RopeConstraint")
+		rope.Attachment0, rope.Attachment1, rope.Visible, rope.Length = hold, tail, true, 12
+		rope.Parent = part
+		part.Parent = pets
+	end
+	pets.Parent = character
+	return pets
 end
 
 return World
