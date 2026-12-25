@@ -18,6 +18,7 @@ Rules:
 | --- | --- | --- | --- | --- | --- |
 | ProfileStore | 1.0.3 | Apache-2.0 | loleris (MadStudioRoblox) | [MadStudioRoblox/ProfileStore](https://github.com/MadStudioRoblox/ProfileStore), via npm `@rbxts/profile-store` | `vendor/ProfileStore.LICENSE` |
 | Jest Roblox | 3.10.0 | MIT | Copyright (c) 2017-2023 Roblox Corporation | [jsdotlua/jest-lua](https://github.com/jsdotlua/jest-lua), via npm `@jsdotlua/jest` | `vendor/Jest.LICENSE` (every package in the tree) |
+| TopbarPlus | 3.5.0 | MPL-2.0 | ForeverHD and HD Admin (bundles Janitor and GoodSignal, MIT) | [1ForeverHD/TopbarPlus](https://github.com/1ForeverHD/TopbarPlus), tag `v3.5.0` | `vendor/TopbarPlus.LICENSE` (files unmodified, `Attribute.lua` included, as its credit terms ask) |
 
 ## Adapted
 

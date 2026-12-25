@@ -2,7 +2,7 @@ local Analytics = require("../packages/framework/src/Analytics")
 local Catalogue = require("../packages/framework/src/Catalogue")
 local fs = require("@lune/fs")
 local Collectibles = require("../packages/framework/src/Collectibles")
-local DailyStreak = require("../packages/framework/src/DailyStreak")
+local LiveOps = require("../packages/framework/src/LiveOps")
 local Odds = require("../packages/framework/src/Odds")
 local Config = require("../templates/rng/src/shared/Config")
 local Rules = require("../templates/rng/src/shared/Rules")
@@ -208,19 +208,39 @@ return function(t)
 		t.expect(Rules.goalLines(Config, {}, 0) == "Roll your first wisp\nIndex 0/6: find them all")
 	end)
 
-	t.test("the first visit of each streak day grants free potions, once", function()
+	t.test("each streak day's claim grants free potions, once", function()
 		local data, day = Rules.defaults(), 86400
-		t.expect(Rules.claimDaily(Config, data, 10 * day, DailyStreak) == 1, "day 1")
-		t.expect(Rules.claimDaily(Config, data, 10 * day + 3600, DailyStreak) == 0, "same day")
+		local clock = 10 * day
+		local now = function()
+			return clock
+		end
+		local live = LiveOps.new({
+			config = Rules.liveops({ events = {} }, Config.returns), -- a generated game's block
+			saves = {
+				get = function()
+					return data
+				end,
+			},
+			economy = Rules.potionWallet(Config, now),
+			multipliers = {},
+			store = {
+				GetAsync = function()
+					return nil
+				end,
+			},
+			clock = now,
+		})
+		t.expect(live.claim(nil) and #data.potions == 1, "day 1")
+		clock += 3600
+		t.expect(not live.claim(nil) and #data.potions == 1, "same day")
 		for k = 2, 7 do
-			Rules.claimDaily(Config, data, (9 + k) * day, DailyStreak)
+			clock = (9 + k) * day
+			live.claim(nil)
 		end
 		t.expect(Rules.luck(Config, data, 16 * day + 60, never) == 6, "capped at luck.max")
 		t.expect(data.daily.streak == 7 and #data.potions == 5, "day 7 is the big one")
-		t.expect(
-			Rules.claimDaily(Config, data, 19 * day, DailyStreak) == 1,
-			"a missed day restarts"
-		)
+		clock = 19 * day
+		t.expect(live.claim(nil) and data.daily.streak == 1, "a missed day restarts")
 		t.expect(Rules.streak(7, 5) == "Day 7 streak: 5 free Luck Potions!")
 		t.expect(Rules.streak(1, 1) == "Day 1 streak: 1 free Luck Potion!")
 	end)

@@ -49,4 +49,26 @@ return function(t)
 			)
 		end
 	end)
+
+	t.test("vendored TopbarPlus has the Icon API Topbar wraps, unmodified", function()
+		t.expect(fs.isFile("vendor/TopbarPlus/init.lua"), "run tools/vendor.sh first")
+		local source = fs.readFile("vendor/TopbarPlus/init.lua")
+		for _, api in
+			{
+				"function Icon.new()",
+				"function Icon:setLabel(",
+				"function Icon:setImage(",
+				"function Icon:notify(",
+				"function Icon:clearNotices()",
+				"function Icon:bindEvent(",
+			}
+		do
+			t.expect(string.find(source, api, 1, true), `missing {api}`)
+		end
+		t.expect(fs.isFile("vendor/TopbarPlus/Attribute.lua"), "its credit file stays")
+		t.expect(
+			string.find(fs.readFile("vendor/TopbarPlus.LICENSE"), "Mozilla Public License", 1, true),
+			"MPL-2.0 text beside the code"
+		)
+	end)
 end
