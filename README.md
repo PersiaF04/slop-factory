@@ -44,7 +44,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `collector` | collect off a belt into a base, lock it, steal and trade |
 | `grow` | plant seeds in plots, weather mutations, restocks |
 | `raise` | care for a creature that grows and evolves |
-| `tame` | tame wild creatures with a meter, build a roster and bond, always a next and a longer goal on the HUD |
+| `tame` | tame wild creatures with a meter, build a roster and bond, always a next and a longer goal on the HUD, daily lure streak and an hourly rare-spawn Surge |
 | `rng` | roll for rarities with published odds, luck and pity |
 | `defense` | tower defense: place a loadout, survive waves |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons |
