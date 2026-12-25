@@ -10,3 +10,4 @@ mechanics:
   - { id: gated-zones, uses: [Rules.canEnter] }
   - { id: lures, uses: [Rules.grantLure] }
   - { id: trading, uses: [Trade.inventory, trades.confirm] }
+  - { id: prestige-release, uses: [Rules.release, Rules.bondRate] }

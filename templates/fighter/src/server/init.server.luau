@@ -2,6 +2,7 @@
 -- Server authority: clients only name a stat to train or a technique to use (checked by
 -- Validate); the server owns stats, timers, boss health and coins, and pays each fighter who
 -- damaged a boss once when it falls (Raid.rewards).
+local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -12,7 +13,9 @@ local Config = require(ReplicatedStorage.Fighter.Config)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
+local Duel = require(ReplicatedStorage.Fighter.Duel)
 local Economy = require(Framework.Economy)
+local Leaderboards = require(Framework.Leaderboards)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
@@ -60,17 +63,23 @@ local onboarding = Onboarding.new({
 		end
 	end,
 })
+-- Pure handlers from Raid; the server only adds the promo moment once a transform applies.
+local actions = Raid.actions(Config, function()
+	return workspace:GetServerTimeNow()
+end)
+local transform = actions.transform
+actions.transform = function(player, data, product)
+	local ok = transform(player, data, product)
+	if ok then
+		moments.mark("transform", data.transform.tier)
+	end
+	return ok
+end
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
-	actions = {
-		transform = function(_, data)
-			Raid.force(Config, data, workspace:GetServerTimeNow())
-			moments.mark("transform", data.transform.tier)
-			return true
-		end,
-	},
+	actions = actions,
 })
 
 local remotes = Instance.new("Folder")
@@ -166,7 +175,67 @@ local techniqueIds = {}
 for _, technique in Config.techniques do
 	table.insert(techniqueIds, technique.id)
 end
+-- PvP duels: one intent accepts a pending invite, or else challenges the nearest free player
+-- (the server picks; the client names no target). While dueling, hits go to the duel.
+local duels, duelSync = Duel.new(), remote("DuelSync")
+local function showFight(fight: any)
+	for _, each in fight.players do
+		local other = if fight.players[1] == each then fight.players[2] else fight.players[1]
+		duelSync:FireClient(each, {
+			opponent = other.DisplayName,
+			health = fight.health[each],
+			theirs = fight.health[other],
+		})
+	end
+end
+guarded("Duel", {}, 2, function(player)
+	local now = workspace:GetServerTimeNow()
+	if duels.invites[player] then
+		local fight = Duel.accept(Config, duels, player, now)
+		if fight then
+			showFight(fight)
+		end
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local nearest, best = nil, 30 -- studs
+	for _, other in Players:GetPlayers() do
+		local theirs = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		if other ~= player and root and theirs and not duels.fights[other] then
+			local distance = ((theirs :: BasePart).Position - (root :: BasePart).Position).Magnitude
+			nearest, best = if distance < best then other else nearest, math.min(best, distance)
+		end
+	end
+	if nearest and Duel.challenge(duels, player, nearest, now) then
+		duelSync:FireClient(nearest, { invite = player.DisplayName })
+	end
+end)
+
+local function duelHit(player: Player, data: any, id: string)
+	local fight = duels.fights[player]
+	local damage, winner, loser =
+		Duel.hit(Config, duels, player, data, id, workspace:GetServerTimeNow())
+	if damage > 0 and not winner then
+		showFight(fight)
+	end
+	if not winner then
+		return
+	end
+	local owner = saves.get(winner)
+	local coins = if owner then Duel.reward(Config, owner, os.time() // 86400) else 0
+	if owner and coins > 0 then
+		economy:apply(winner, owner, { currency = Config.coins, amount = coins, reason = "Duel" })
+	end
+	analytics.custom(winner, "DuelWon", coins)
+	duelSync:FireClient(winner, { won = coins })
+	duelSync:FireClient(loser, { lost = true })
+end
+
 guarded("Hit", { Validate.oneOf(techniqueIds) }, 4, function(player, data, id)
+	if duels.fights[player] then
+		duelHit(player, data, id)
+		return
+	end
 	if Raid.hit(Config, raid, data, player, id, workspace:GetServerTimeNow()) == 0 then
 		return
 	end
@@ -248,7 +317,54 @@ task.spawn(function()
 	end
 end)
 
+-- Global power board (show-off goal): total stats, written by the server every minute and on
+-- leave; every minute each player gets the top three plus their own row and gap.
+local board = Leaderboards.new(
+	DataStoreService:GetOrderedDataStore(`{Config.name}_Power`),
+	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
+)
+local boardSync = remote("BoardSync")
+local names: { [number]: string } = {}
+task.spawn(function()
+	while true do
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				board.submit(player.UserId, Rules.total(Config, data))
+			end
+		end
+		local entries = board.top(1)
+		for _, entry in entries do
+			if not names[entry.userId] then
+				local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, entry.userId)
+				names[entry.userId] = if ok then name else tostring(entry.userId)
+			end
+			entry.name = names[entry.userId]
+		end
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				local viewer = {
+					userId = player.UserId,
+					name = player.DisplayName,
+					score = Rules.total(Config, data),
+				}
+				boardSync:FireClient(player, Rules.boardRows(entries, viewer, 3))
+			end
+		end
+		task.wait(60)
+	end
+end)
+
 Players.PlayerRemoving:Connect(function(player)
+	local opponent = Duel.leave(duels, player) -- a forfeit pays nothing
+	if opponent then
+		duelSync:FireClient(opponent, { forfeit = true })
+	end
+	local data = saves.get(player)
+	if data then
+		task.spawn(board.submit, player.UserId, Rules.total(Config, data))
+	end
 	analytics.left(player)
 	onboarding.left(player)
 	saves.release(player)

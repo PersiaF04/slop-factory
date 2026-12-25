@@ -356,6 +356,16 @@ function Rules.growthLabel(view: any): string
 	return `Growth {view.growth} / {view.nextGrowth}`
 end
 
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield.
+function Rules.actions(config: any): { [string]: (any, any, any) -> boolean }
+	return {
+		stageUp = function(_, data)
+			return Rules.stageUp(config, data)
+		end,
+	}
+end
+
 function Rules.defaults(config: any): { [string]: any }
 	local currencies, stats = {}, {}
 	for _, currency in config.currencies do
