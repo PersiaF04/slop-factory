@@ -87,7 +87,8 @@
               "name": { "type": "string", "minLength": 1 },
               "rarity": { "type": "string" },
               "value": { "type": "integer", "minimum": 0 },
-              "income": { "type": "integer", "minimum": 0 }
+              "income": { "type": "integer", "minimum": 0 },
+              "rebirths": { "type": "integer", "minimum": 0 }
             }
           }
         }

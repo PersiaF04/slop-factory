@@ -160,7 +160,8 @@ end
 
 -- The HUD's goals (#295): `next`, the cheapest character that beats the weakest placed one
 -- (any, while a slot is free), and the rebirth, each with its cost and seconds at `income`
--- (0 once affordable, nil with no income); plus index progress.
+-- (0 once affordable, nil with no income); plus index progress and `unlock`, the character
+-- the fewest rebirths away (a spec `rebirths` gate; the belt shows it, Rules.buy refuses it).
 function Rules.goals(config: any, collection: any, data: any, income: number, slots: number): any
 	local cash, placed, weakest = data.currencies[config.cash] or 0, 0, math.huge
 	for _, item in data.inventory do
@@ -174,9 +175,13 @@ function Rules.goals(config: any, collection: any, data: any, income: number, sl
 		local seconds = if cost <= cash then 0 elseif income > 0 then (cost - cash) / income else nil
 		return { cost = cost, seconds = seconds and math.ceil(seconds) }
 	end
-	local best
+	local best, unlock
+	local rebirths = data.rebirths or 0
 	for _, character in config.collection.collectibles do
-		if character.income > weakest and (not best or character.value < best.value) then
+		local needs = character.rebirths or 0
+		if needs > rebirths then
+			unlock = if unlock and unlock.rebirths <= needs then unlock else character
+		elseif character.income > weakest and (not best or character.value < best.value) then
 			best = character
 		end
 	end
@@ -187,6 +192,9 @@ function Rules.goals(config: any, collection: any, data: any, income: number, sl
 	}
 	goals.found, goals.total = Rules.discover(data), #config.collection.collectibles
 	goals.cash = cash
+	if unlock then -- the longer goal: the next rebirth-gated character
+		goals.unlock = { name = unlock.name, rebirths = unlock.rebirths }
+	end
 	if best then
 		goals.next = eta(best.value)
 		goals.next.name = best.name
@@ -232,10 +240,14 @@ function Rules.buy(
 	if not offer or offer.expires <= now then
 		return nil, "offer gone"
 	end
+	local character = inventory.collection.byId[offer.id]
+	if (character.rebirths or 0) > (data.rebirths or 0) then
+		return nil, "needs more rebirths"
+	end
 	if inventory:count(data) >= inventory.capacity then
 		return nil, "storage full"
 	end
-	local price = inventory.collection.byId[offer.id].value
+	local price = character.value
 	local ok, reason =
 		economy:apply(owner, data, { currency = config.cash, amount = -price, reason = "Shop" })
 	if not ok then
