@@ -1,13 +1,15 @@
 -- Rpg client: mobile-first HUD. Class picker, level/XP/mana readout, the class ability on a
 -- big button (also bound through device/Actions: Q on keyboard, X on gamepad), stat point
--- buttons, the gear drop odds board, and quest board, party and bag panels.
+-- buttons, gear drop and dungeon chest odds, quest board, party, bag and store.
 -- Display only: the server owns every number.
 local ContextActionService = game:GetService("ContextActionService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Rpg.Config)
+local Dungeon = require(ReplicatedStorage.Rpg.Dungeon)
 local Actions = require(Framework.device.Actions)
 local Hud = require(ReplicatedStorage.Rpg.Hud)
 local Layout = require(Framework.device.Layout)
@@ -113,6 +115,12 @@ Instance.new("UIListLayout").Parent = odds
 label({ Text = Hud.TEXT.odds, Size = UDim2.new(1, 0, 0, 32), Parent = odds })
 for _, row in Odds.rows(Odds.weights(Config.gear.rarities, 1)) do
 	label({ Text = row.text, Size = UDim2.new(1, 0, 0, 32), Parent = odds })
+end
+for _, dungeon in Config.dungeons do -- key runs are paid: show the chest odds too (#93)
+	label({ Text = dungeon.name, Size = UDim2.new(1, 0, 0, 32), Parent = odds })
+	for _, row in Odds.rows(Odds.weights(Dungeon.chestSpec(Config, dungeon).rarities, 1)) do
+		label({ Text = row.text, Size = UDim2.new(1, 0, 0, 32), Parent = odds })
+	end
 end
 
 local function render()
@@ -255,6 +263,25 @@ for index, entry in { { Hud.TEXT.party, openParty }, { Hud.TEXT.bag, openBag } }
 		Size = UDim2.fromScale(0.12, 0.06),
 		Position = UDim2.fromScale(0.02 + (index - 1) * 0.13, 0.86),
 	}, entry[2])
+end
+
+-- Store: passes and products. A bought Revive is spent from the same button once down.
+local store = table.clone(Config.monetization.passes)
+table.move(Config.monetization.products, 1, #Config.monetization.products, #store + 1, store)
+for index, item in store do
+	button({
+		Text = item.name,
+		Size = UDim2.fromScale(0.12, 0.06),
+		Position = UDim2.fromScale(0.28 + (index - 1) * 0.13, 0.92),
+	}, function()
+		if item.perk then
+			MarketplaceService:PromptGamePassPurchase(player, item.id)
+		elseif item.grant.action == "revive" and (player:GetAttribute("Revives") or 0) > 0 then
+			remotes.Revive:FireServer()
+		else
+			MarketplaceService:PromptProductPurchase(player, item.id)
+		end
+	end)
 end
 
 bindAbility(player:GetAttribute("Class") or "")
