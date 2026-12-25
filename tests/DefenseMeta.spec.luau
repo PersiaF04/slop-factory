@@ -115,4 +115,13 @@ return function(t)
 		t.expect(Meta.reward(Config, { wave = 10, result = "won" }) == 200)
 		t.expect(Meta.reward(Config, { wave = 0, result = "lost" }) == 0)
 	end)
+
+	t.test("loadout requests must be short lists of id strings", function()
+		local check = Meta.idList(3)
+		t.expect(check({}) and check({ "frost_fern", "spark_totem" }))
+		t.expect(not check({ "a", "b", "c", "d" }) and not check("frost_fern") and not check({ 7 }))
+		local mixed: { [any]: string } = { "a" }
+		mixed.x = "b"
+		t.expect(not check(mixed) and not check({ string.rep("x", 33) }))
+	end)
 end
