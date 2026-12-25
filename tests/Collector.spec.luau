@@ -106,6 +106,8 @@ return function(t)
 		local check = Rules.uidList(3)
 		t.expect(check({}) and check({ "i1", "i2", "i3" }))
 		t.expect(not check({ "i1", "i2", "i3", "i4" }) and not check("i1") and not check({ 1 }))
-		t.expect(not check({ "i1", x = "i2" }) and not check({ string.rep("i", 17) }))
+		local mixed: { [any]: string } = { "i1" }
+		mixed.x = "i2"
+		t.expect(not check(mixed) and not check({ string.rep("i", 17) }))
 	end)
 end
