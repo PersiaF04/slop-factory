@@ -377,6 +377,7 @@ function Rules.defaults(config: any): { [string]: any }
 		index = {},
 		extraSlots = 0,
 		shop = { stock = {}, restockAt = 0 },
+		badges = {},
 	}
 end
 

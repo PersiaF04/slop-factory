@@ -79,4 +79,18 @@ return {
 			{ id = 33, name = "Quick Grow", perk = { growth = 0.5 } },
 		},
 	},
+	-- Spec badges award on marked moments (#324); badgeId is a publish-time placeholder.
+	badges = {
+		{
+			id = "firstHarvest",
+			name = "Green Thumb",
+			description = "Harvest your first crop",
+			badgeId = 34,
+			on = "harvest",
+		},
+	},
+	-- Board ids map to OrderedDataStores; `stat` names a leaderstat or save field.
+	leaderboards = {
+		{ id = "topGardens", stat = "extraSlots" },
+	},
 }
