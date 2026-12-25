@@ -1,11 +1,12 @@
--- Grow client: mobile-first HUD. Coins, weather and crop readouts, the seed shop, a bed grid
--- (tap an empty bed to plant the picked seed, a grown one to harvest), plot expansion, and
--- pass and product buttons. Display only: the server owns stock, timers, rolls and coins.
+-- Grow client: mobile-first HUD. Coins, weather and crop readouts, the next and longer goal,
+-- the seed shop, a bed grid (tap an empty bed to plant the picked seed, a grown one to
+-- harvest), plot expansion, and pass and product buttons. Display only: the server owns stock, timers, rolls and coins.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Grow.Config)
+local Goals = require(ReplicatedStorage.Grow.Goals)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Grow.Rules)
 local remotes = ReplicatedStorage:WaitForChild("GrowRemotes")
@@ -39,6 +40,10 @@ end
 
 local coins = label({ Size = UDim2.fromScale(0.4, 0.06), Position = UDim2.fromScale(0.3, 0.02) })
 local status = label({ Size = UDim2.fromScale(0.5, 0.04), Position = UDim2.fromScale(0.25, 0.09) })
+-- Next goal (under 2 minutes) and the longer goal, from the synced garden view.
+local goals = label({ Size = UDim2.fromScale(0.5, 0.08), Position = UDim2.fromScale(0.25, 0.14) })
+local minText = Instance.new("UITextSizeConstraint")
+minText.MinTextSize, minText.Parent = 14, goals
 
 -- Bed grid along the bottom; it scrolls once expansions and passes add beds.
 local grid = Instance.new("ScrollingFrame")
@@ -94,6 +99,7 @@ local function render()
 		return
 	end
 	local now = workspace:GetServerTimeNow()
+	goals.Text = Goals.hud(Config, view, balance and balance.Value or 0, now)
 	status.Text = `Crops: {view.crops} (sell at the stand)  Weather: {view.weather or "Clear"}`
 	for _, seed in Config.seeds do
 		local owned, stock = view.seeds[seed.id] or 0, view.shop.stock[seed.id] or 0
