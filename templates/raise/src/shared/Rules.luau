@@ -6,14 +6,13 @@
 
 local Rules = {}
 
--- HUD menu labels (#733), in menu order; `ready` badges a waiting daily reward.
+-- Top-bar menu labels (#733), in menu order: each opens one panel.
 Rules.MENU = {
 	shop = "Shop",
 	wardrobe = "Wardrobe",
 	daily = "Daily",
 	settings = "Settings",
 	boards = "Top",
-	ready = "!",
 }
 Rules.MENU_ORDER = { "shop", "wardrobe", "daily", "settings", "boards" }
 
