@@ -46,3 +46,5 @@ monetization:
   passes:
     - { id: 32, name: Big Den, perk: { rosterSlots: 6 } }
     - { id: 33, name: Quick Tamer, perk: { tameBonus: 0.5 } }
+badges:
+  - { id: firstTame, name: Calm Hands, description: Tame your first glimmer, on: tame }

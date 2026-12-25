@@ -44,3 +44,5 @@ monetization:
   passes:
     - { id: 22, name: Double Cash, perk: { bonus: 1 } }
     - { id: 23, name: Auto Collect, perk: { autoCollect: true } }
+badges:
+  - { id: firstKiln, name: Kiln Starter, description: Reach your first build milestone, on: milestone }

@@ -56,6 +56,9 @@ local function schemaFor(template: string): any
 			schema.properties[key] = property
 		end
 	end
+	-- A badge is earned on a promo moment (#205), `count` times (default 1).
+	schema.properties.badges.items.properties.on =
+		{ enum = PROMO.properties.moments.items.properties.kind.enum }
 	return schema
 end
 

@@ -2,6 +2,15 @@
 
 return {
 	attack = { cooldown = 0.5 },
+	badges = {
+		{
+			count = 1,
+			description = "Reach your first training milestone",
+			id = "firstWhistle",
+			name = "First Whistle",
+			on = "milestone",
+		},
+	},
 	coins = "Coins",
 	currencies = { "Coins" },
 	monetization = {
