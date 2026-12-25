@@ -39,3 +39,16 @@ echo '{"generator":"retain_lines","rules":[{"rule":"convert_require",
   && darklua process -c darklua.json jest out >/dev/null)
 rm -rf vendor/Jest && mv "$tmp/out" vendor/Jest && mv "$tmp/LICENSES" vendor/Jest.LICENSE
 echo "vendored Jest Roblox 3.10.0"
+
+# TopbarPlus 3.5.0 by ForeverHD (MPL-2.0), from the v3.5.0 tag. MPL is file-level copyleft, so
+# its files stay unmodified (Attribute.lua included, which its credit terms require); the
+# framework's Topbar.luau wraps it. The SHA-256 covers every file under src/.
+curl -sSfL -o "$tmp/topbarplus.tgz" \
+  https://codeload.github.com/1ForeverHD/TopbarPlus/tar.gz/refs/tags/v3.5.0
+tar -xzf "$tmp/topbarplus.tgz" -C "$tmp" TopbarPlus-3.5.0/src TopbarPlus-3.5.0/LICENSE
+tree="$(cd "$tmp/TopbarPlus-3.5.0/src" && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)"
+[ "$tree" = 04335fe91dc85037551e5904d7c4b049d1b503102260d1f525dcbe5a0874e7f6 ] \
+  || { echo "TopbarPlus tree checksum mismatch: $tree" >&2; exit 1; }
+rm -rf vendor/TopbarPlus && mv "$tmp/TopbarPlus-3.5.0/src" vendor/TopbarPlus
+cp "$tmp/TopbarPlus-3.5.0/LICENSE" vendor/TopbarPlus.LICENSE
+echo "vendored TopbarPlus 3.5.0"
