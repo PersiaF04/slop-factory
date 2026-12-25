@@ -52,6 +52,7 @@ return {
 	},
 	returns = {
 		daily = { 25, 35, 50, 70, 90, 120, 350 },
+		event = { boost = 1, every = 3, lasts = 20, name = "Steam Hour" },
 		offline = { maxHours = 12, perHour = 30 },
 	},
 	saveVersion = 1,
