@@ -7,6 +7,9 @@ local Benchmarks = require("../../tests/Benchmarks")
 local GameFeel = require("../../tests/GameFeel")
 local Sim = require("../sim/sim")
 local Harness = require("../../tests/playtest/Harness")
+local Fit = require("../../packages/framework/src/device/Fit")
+local Placement = require("../../tests/device/Placement")
+local Rules = require("../../tests/device/Rules")
 
 local FRAMEWORK = {}
 for _, module in
@@ -62,12 +65,6 @@ local function playtest(prefix: string): Check
 			ok = #mine == 0,
 			note = if #mine == 0 then "bot within the bar" else table.concat(mine, "; "),
 		}
-	end
-end
-
-local function unmeasured(tool: string): Check
-	return function()
-		return { ok = false, note = `not measured: needs {tool}` }
 	end
 end
 
@@ -189,9 +186,31 @@ Score.ITEMS = {
 	{
 		key = "devices",
 		title = "Devices",
-		check = unmeasured("phone, tablet and console layout check"),
+		check = function(name)
+			local path = `templates/{name}/src/shared/Slots.luau`
+			if not fs.isFile(path) then
+				return { ok = false, note = `not measured: no {path} slots for the layout check` }
+			end
+			return Score.devices(GameFeel.client(name), require(`../../{path}`) :: any)
+		end,
 	},
 } :: { { key: string, title: string, check: Check } }
+
+-- Devices: the device rules (#115) on the client, its ScreenGui in the safe area, every HUD
+-- element placed through a src/shared/Slots.luau slot, and those slots laid out by device/Fit
+-- at phone, tablet and console with no overflow and 44 pt touch targets.
+function Score.devices(client: string, slots: { [string]: Fit.Slot }): Result
+	local findings = Placement.check(client)
+	for _, f in Rules.check("client", client) do
+		table.insert(findings, `line {f.line}: {f.message}`)
+	end
+	local fit = Fit.audit(slots)
+	table.move(fit, 1, #fit, #findings + 1, findings)
+	if #findings == 0 then
+		return { ok = true, note = "device rules; fits phone, tablet and console" }
+	end
+	return { ok = false, note = `{#findings} layout findings, first {findings[1]}` }
+end
 
 -- The template's golden sample game: the first game folder whose spec names it.
 function Score.golden(name: string): string?
