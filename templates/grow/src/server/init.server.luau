@@ -18,6 +18,7 @@ local Catalogue = require(Framework.Catalogue)
 local Economy = require(Framework.Economy)
 local LiveOps = require(Framework.LiveOps)
 local Leaderboards = require(Framework.Leaderboards)
+local MapKit = require(Framework.MapKit)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
@@ -31,6 +32,7 @@ local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
 local Visits = require(Framework.Visits)
+local World = require(script.World)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -220,6 +222,14 @@ local soilOf: { [Player]: { Part } } = {}
 local SOIL, LEAF = Color3.fromRGB(92, 64, 51), Color3.fromRGB(64, 160, 72)
 local RIPE = Color3.fromHex(Config.theme.accent)
 
+-- The world from the spec (#731): the commons (spawn, seed shop, sell cart, compost heap)
+-- under World/, the sky themed from spec.theme; each player's plot floor parents into
+-- World.Plots so the village stays one model.
+local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
+rbx.UDim2, rbx.Enum = UDim2, Enum
+local world = World.build(Config, MapKit, rbx, workspace)
+World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+
 -- Each garden is drawn in the world so neighbours see it grow: a soil patch per bed and a
 -- plant that rises with its growth and glows in the theme accent once ripe.
 function drawGarden(player: Player, data: any)
@@ -281,7 +291,7 @@ local function buildPlot(player: Player, index: number)
 			push(player, data)
 		end
 	end)
-	floor.Parent = workspace
+	floor.Parent = world.plots
 	plotOf[player] = floor
 	local function spawnOnPlot(character: Model)
 		character:PivotTo(floor.CFrame + Vector3.new(0, 5, 0))
