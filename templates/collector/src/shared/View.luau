@@ -65,4 +65,25 @@ function View.grabbable(collection: any, base: any): { any }
 	return rows
 end
 
+-- Players within `range` of the local player, nearest first: who "Tag thief" aims at.
+-- `others` lists { userId, offset } with the offset from the local player as { x, y, z }.
+function View.inReach(others: { any }, range: number): { number }
+	local near = {}
+	for _, other in others do
+		local x, y, z = table.unpack(other.offset)
+		local distance = math.sqrt(x * x + y * y + z * z)
+		if distance <= range then
+			table.insert(near, { userId = other.userId, distance = distance })
+		end
+	end
+	table.sort(near, function(a, b)
+		return a.distance < b.distance
+	end)
+	local ids = {}
+	for _, entry in near do
+		table.insert(ids, entry.userId)
+	end
+	return ids
+end
+
 return View
