@@ -132,4 +132,27 @@ return function(t)
 		end
 		t.expect(events[1] == "reward" and player.data.beds["1"] ~= nil, "sold, then replanted")
 	end)
+
+	t.test("the collector bot buys off the belt and places through the real rules", function()
+		local collector = template("collector")
+		local player = collector.Bot.new(collector.Config, collector.Bot.deps(FRAMEWORK, collector))
+		local first, goals = {}, {}
+		for now = 1, 600 do
+			for _, event in player:step(now) do
+				first[event] = first[event] or now
+			end
+			goals = player:goals()
+			t.expect(goals.next and goals.next <= 120, `a next goal at {now} s`)
+		end
+		t.expect(
+			first.reward == 3 and first.wow == 102,
+			`buy at {first.reward}, Rare at {first.wow}`
+		)
+		local placed = 0
+		for _, item in player.data.inventory do
+			placed += if item.equipped then 1 else 0
+			t.expect(not item.equipped or item.id == "moon_muffin", `{item.id} still placed`)
+		end
+		t.expect(placed == 4 and goals.long == "Rebirth 30000", "a full base of Legendaries")
+	end)
 end
