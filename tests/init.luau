@@ -93,6 +93,7 @@ local SPECS = {
 	MapKit = require("./MapKit.spec"),
 	DefenseKit = require("./DefenseKit.spec"),
 	CollectorKit = require("./CollectorKit.spec"),
+	ObbyKit = require("./ObbyKit.spec"),
 	Leaderboards = require("./Leaderboards.spec"),
 }
 
