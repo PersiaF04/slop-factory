@@ -7,6 +7,7 @@ local Spec = require("../factory/spec")
 local Sim = {}
 
 Sim.MODELS = {
+	fighter = require("./models/fighter"),
 	simulator = require("./models/simulator"),
 }
 
