@@ -229,4 +229,7 @@ return {
 	leaderboards = {
 		{ id = "topLevel", stat = "level" },
 	},
+	-- Live ops (#337): streak options come from `Hooks.liveops`; events are the
+	-- LiveConfig entry (`lune run tools/liveops`).
+	liveops = { events = {} },
 }

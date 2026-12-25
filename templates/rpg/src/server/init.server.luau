@@ -2,6 +2,7 @@
 -- send intents (pick a class, spend points, use an ability, equip, take a quest, invite,
 -- revive); the server picks the target, works out damage, rolls drops and grants XP.
 local BadgeService = game:GetService("BadgeService")
+local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PolicyService = game:GetService("PolicyService")
@@ -17,7 +18,7 @@ local moments = require(Framework.Moments).shared -- promo capture timeline (#20
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Combat = require(ReplicatedStorage.Rpg.Combat)
-local DailyStreak = require(Framework.DailyStreak)
+local LiveOps = require(Framework.LiveOps)
 local Dungeon = require(ReplicatedStorage.Rpg.Dungeon)
 local Economy = require(Framework.Economy)
 local Gear = require(ReplicatedStorage.Rpg.Gear)
@@ -121,7 +122,7 @@ local chests = {}
 for _, dungeon in Config.dungeons do
 	chests[dungeon.id] = Collectibles.new(Dungeon.chestSpec(Config, dungeon))
 end
-local live: { [Player]: any } = {} -- Combat.state: mana and cooldowns, not saved
+local combat: { [Player]: any } = {} -- Combat.state: mana and cooldowns, not saved
 
 local remotes = Instance.new("Folder")
 remotes.Name, remotes.Parent = "Remotes", ReplicatedStorage
@@ -315,10 +316,10 @@ local function useAbility(player: Player, data: any, id: string)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not live[player] or not humanoid or humanoid.Health <= 0 or not root then
+	if not combat[player] or not humanoid or humanoid.Health <= 0 or not root then
 		return
 	end
-	local ability = Combat.use(Config, data, live[player], id, os.clock())
+	local ability = Combat.use(Config, data, combat[player], id, os.clock())
 	local body = ability and target(data, root :: BasePart, ability.range)
 	if not body then
 		return
@@ -347,20 +348,38 @@ end
 
 remote("PickClass", { Validate.string(32) }, function(player, data, id)
 	if Rules.pickClass(Config, data, id) then
-		live[player] = Combat.state(Config, data)
+		combat[player] = Combat.state(Config, data)
 		onboarding.did(player, "PickClass")
 		sync(player, data)
 	end
 end)
 remote("UseAbility", { Validate.string(32) }, useAbility)
--- Daily streak: XP once per UTC day; the result says how much (0 = already claimed).
+-- Live ops (#337): the daily XP streak pays on a ClaimStreak tap (StreakSync out) and
+-- LiveConfig events show on the panel. XP isn't an Economy balance, so the wallet stands
+-- in; its DailyResult still lands on the claim buttons.
 local dailySent = event("DailyResult") -- (xp paid, streak day) to the claimer
-remote("ClaimDaily", {}, function(player, data)
-	local wallet = Hooks.wallet(Config)
-	DailyStreak.claim(Hooks.DAILY, wallet, player, data, os.time())
-	dailySent:FireClient(player, wallet.paid, if data.daily then data.daily.streak else 0)
-	sync(player, data)
-end)
+local wallet = Hooks.wallet(Config)
+local live = LiveOps.start({
+	config = Hooks.liveops(Config.liveops),
+	saves = saves,
+	economy = {
+		apply = function(self, player: Player, data: any, grant: any): (boolean, string?)
+			local ok, reason = wallet.apply(self, player, data, grant)
+			task.defer(function() -- once the claim has recorded the streak day
+				dailySent:FireClient(
+					player,
+					wallet.paid,
+					if data.daily then data.daily.streak else 0
+				)
+				sync(player, data)
+			end)
+			return ok, reason
+		end,
+	},
+	multipliers = {},
+	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	analytics = analytics,
+}, remotes)
 remote(
 	"Spend",
 	{ Validate.oneOf(Rules.STATS), Validate.integer(1, 300) },
@@ -486,7 +505,7 @@ task.spawn(function()
 		for _, player in Players:GetPlayers() do
 			onboarding.tick(player)
 			onboarding.publish(player)
-			local data, state = saves.get(player), live[player]
+			local data, state = saves.get(player), combat[player]
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -513,12 +532,13 @@ local function onPlayerAdded(player: Player)
 			welcome:FireClient(player, banked, SessionHooks.calendar(Hooks.DAILY, data, os.time()))
 		end
 		onboarding.start(player, data.class ~= "" or data.level > 1)
-		live[player] = if data.class ~= "" then Combat.state(Config, data) else nil
+		combat[player] = if data.class ~= "" then Combat.state(Config, data) else nil
 		player.CharacterAdded:Connect(function(character)
 			character:WaitForChild("Humanoid")
 			sync(player, data)
 		end)
 		sync(player, data)
+		live.push(player)
 	end
 end
 
@@ -529,7 +549,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
-	live[player], picked[player] = nil, nil
+	combat[player], picked[player] = nil, nil
 	Party.leave(parties, player.UserId)
 	parties.invites[player.UserId] = nil
 	milestones.forget(player)
