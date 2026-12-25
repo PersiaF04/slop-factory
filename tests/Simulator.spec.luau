@@ -123,4 +123,17 @@ return function(t)
 		t.expect(Rules.hatch(Config, economy, inventory, "p", data, pick, 900) == "i1")
 		t.expect(data.currencies.Breeze == 100 and data.inventory.i1.id == "thunder_ray")
 	end)
+	t.test("leaderboard rows show the top and the viewer's gap to the next rank", function()
+		local top = {
+			{ userId = 1, rank = 1, name = "Ava", score = 1500 },
+			{ userId = 2, rank = 2, name = "Bo", score = 7 },
+		}
+		local rows = Rules.boardRows(top, 3, 4)
+		t.expect(rows[1] == "#1 Ava 1.5K" and rows[2] == "#2 Bo 7", rows[1])
+		t.expect(rows[3] == "You 4  +4 to #2", rows[3])
+		t.expect(Rules.boardRows(top, 3, 9)[3] == "You 9  +1492 to #1", "past #2: aim at #1")
+		t.expect(Rules.boardRows(top, 3, 2000)[3] == "You 2.0K  #1", "beats the whole board")
+		t.expect(#Rules.boardRows(top, 2, 7) == 2, "a listed player gets no extra row")
+		t.expect(Rules.boardRows({}, 3, 0)[1] == "You 0  #1", "empty board")
+	end)
 end

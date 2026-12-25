@@ -1,0 +1,11 @@
+{
+  "_version": 3,
+  "currencies": { "Coins": 410 },
+  "stats": { "hunger": 58, "mood": 77.5, "energy": 63 },
+  "cared": { "hunger": 4, "energy": 1 },
+  "sanctuary": ["jolly_puff", "storm_puff"],
+  "daily": { "day": 20447, "streak": 3 },
+  "growth": 130,
+  "income": 0.25,
+  "updatedAt": 1766791800
+}

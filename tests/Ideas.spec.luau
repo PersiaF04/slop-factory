@@ -29,7 +29,7 @@ return function(t)
 			t.expect(serde.encode("yaml", draft) == serde.encode("yaml", again[index]))
 		end
 		local got = table.concat(slugs, " ")
-		t.expect(got == "tame:filume-nono grow:zeno-pitame tycoon:baka-dovoro", got)
+		t.expect(got == "tame:filume-nono grow:zeno-pitame tycoon:tapi-kasuro", got)
 	end)
 
 	t.test("every draft passes the spec schema and the distinctness gate", function()

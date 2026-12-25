@@ -52,6 +52,13 @@ local growth = make("TextLabel", gui, {
 	Position = UDim2.fromScale(0.25, 0.09),
 })
 
+-- The two goals (#295): the next care action and the next form or the release.
+local goals = make("TextLabel", gui, {
+	TextScaled = true,
+	Size = UDim2.fromScale(0.5, 0.04),
+	Position = UDim2.fromScale(0.25, 0.14),
+})
+
 -- One bar per care stat, stacked on the left.
 local bars = {}
 local index = 0
@@ -105,16 +112,24 @@ for i, item in store do
 	end)
 end
 
+-- The prestige: shown once the creature has evolved.
+local releaseButton = button(Config.lineage.name, UDim2.fromScale(0.3, 0.8), function()
+	remotes.Release:FireServer()
+end)
+releaseButton.Size, releaseButton.Visible = UDim2.fromScale(0.4, 0.07), false
+
 local view: any = nil
 local function render()
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.coins)
 	local coins = `{Config.coins}: {balance and balance.Value or 0}`
-	header.Text = if view then `{view.formName} · {coins}` else coins
+	header.Text = if view then `{view.formName} · {coins} · Streak {view.streak}` else coins
 	if not view then
 		return
 	end
 	growth.Text = Rules.growthLabel(view)
+	goals.Text = `{view.goal} · {view.longGoal}`
+	releaseButton.Visible = view.canRelease
 	for stat, bar in bars do
 		local value = view.stats[stat] or 0
 		bar.fill.Size = UDim2.fromScale(value / Config.care.max, 1)
