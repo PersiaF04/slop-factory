@@ -219,9 +219,7 @@ return function(t)
 	t.test("return hooks: the live ops streak pays in Cash (#335)", function()
 		local economy, data = Economy.new(Config.currencies), Rules.defaults(Config)
 		local streak = Config.liveops.streak
-		t.expect(
-			streak.currency == "Cash" and #streak.rewards == 7 and streak.resetHour == 0
-		)
+		t.expect(streak.currency == "Cash" and #streak.rewards == 7 and streak.resetHour == 0)
 		local daily = {
 			currency = streak.currency,
 			rewards = streak.rewards,
