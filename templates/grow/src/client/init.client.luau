@@ -24,13 +24,45 @@ gui.Name, gui.ResetOnSpawn = "GrowUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
+-- One panel at a time (#731): opening one closes every other, so panels never overlap.
+local panels: { any } = {}
+local function watch(panel: any)
+	table.insert(panels, panel)
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not panel.Visible then
+			return
+		end
+		for _, other in panels do
+			if other ~= panel then
+				other.Visible = false
+			end
+		end
+	end)
+end
+
 -- Accessibility settings panel on the shared remotes (#340).
 remotes:WaitForChild("SetAccessibility")
 remotes:WaitForChild("AccessibilitySync")
-AccessibilityPanel.mount(remotes, nil, { gui = gui })
+watch(AccessibilityPanel.mount(remotes, nil, { gui = gui }).root)
 -- Daily coin streak and live events: StreakSync in, ClaimStreak out (#335).
 remotes:WaitForChild("StreakSync")
-StreakPanel.mount(remotes, nil, { gui = gui })
+local streak = StreakPanel.mount(remotes, nil, { gui = gui })
+watch(streak.root)
+-- Daily rewards are a badge on the Daily button, never a blocking panel (#731): the panel's
+-- join auto-open is closed again and the ready claim badges the button instead. A tap on
+-- the button (MouseButton1Down runs before Activated's toggle) is the player's own open.
+local streakByHand = false
+streak.open.MouseButton1Down:Connect(function()
+	streakByHand = true
+end)
+streak.root:GetPropertyChangedSignal("Visible"):Connect(function()
+	if streak.root.Visible and not streakByHand then
+		streak.root.Visible = false
+		streak.open.Text = streak.claim.Text
+	elseif not streak.root.Visible then
+		streakByHand = false
+	end
+end)
 
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function label(props: { [string]: any }, slot: Fit.Slot?, i: number?): any
@@ -96,6 +128,7 @@ local indexPanel = Instance.new("ScrollingFrame")
 Fit.apply(indexPanel, Slots.index)
 indexPanel.AutomaticCanvasSize, indexPanel.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
 indexPanel.Visible, indexPanel.Parent = false, gui
+watch(indexPanel)
 local indexList = Instance.new("UIListLayout")
 indexList.Padding, indexList.Parent = UDim.new(0, 4), indexPanel
 local indexButton = button({}, Slots.indexButton, nil, function()
@@ -128,6 +161,7 @@ local Trade = require(ReplicatedStorage.Grow.Trade)
 local trade: any = nil
 local tradePanel = indexPanel:Clone()
 tradePanel.Parent = gui
+watch(tradePanel)
 local function tradeRow(text: string, onTap: (() -> ())?)
 	local props = { Text = text, Parent = tradePanel }
 	local row = if onTap then button(props, nil, nil, onTap) else label(props)
@@ -294,10 +328,12 @@ if Config.leaderboards and #Config.leaderboards > 0 then
 	for _, def in Config.leaderboards do
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
-	LeaderboardPanel.mount(
-		remotes,
-		{ boards = boards },
-		{ gui = gui, cas = game:GetService("ContextActionService") }
+	watch(
+		LeaderboardPanel.mount(
+			remotes,
+			{ boards = boards },
+			{ gui = gui, cas = game:GetService("ContextActionService") }
+		).root
 	)
 end
 OnboardingHint.mount(gui, player) -- server-driven first-minute hints
