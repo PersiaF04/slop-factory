@@ -77,6 +77,7 @@ local SPECS = {
 	Badges = require("./Badges.spec"),
 	ArtManifest = require("./ArtManifest.spec"),
 	ArtImport = require("./ArtImport.spec"),
+	Palette = require("./Palette.spec"),
 	Models = require("./Models.spec"),
 	MapKit = require("./MapKit.spec"),
 }
