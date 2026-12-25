@@ -43,6 +43,10 @@ containers:
     name: Kill/keep job
     tech: Lune, nightly
     path: tools/analytics
+  - id: liveops
+    name: Live-ops tool
+    tech: Lune
+    path: tools/liveops
   - id: trailer
     name: Trailer kit
     tech: Lune + Remotion
@@ -64,6 +68,7 @@ relations:
   - [dashboard, roblox, reads analytics exports]
   - [killkeep, roblox, queries D1/D7 and ARPDAU]
   - [dashboard, killkeep, shows nightly verdicts]
+  - [liveops, roblox, writes live config (prices, odds, events)]
   - [factory, elevenlabs, generates SFX]
   - [factory, roblox, uploads assets]
   - [framework, roblox, sends analytics, saves (ProfileStore), purchases, text filtering and badges]

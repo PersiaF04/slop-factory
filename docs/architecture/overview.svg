@@ -57,4 +57,8 @@
 <text x="1385.0" y="155.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">queries metrics</text>
 <path d="M1610.0 180.0Q1610.0 150.0 1610.0 120.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
 <text x="1530.0" y="155.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">shows verdicts</text>
+<rect x="1440" y="340" width="200" height="80" rx="14" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/><rect x="1439.4" y="340.6" width="200" height="80" rx="14" fill="none" stroke="#1e1e1e" stroke-width="1" opacity="0.6"/>
+<text x="1540" y="375" font-size="20" text-anchor="middle"><tspan x="1540" dy="0">Live-ops tool</tspan><tspan x="1540" dy="24">(Lune)</tspan></text>
+<path d="M1440.0 380.0Q1400.0 380.0 1360.0 380.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
+<text x="1400.0" y="444.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">writes live config</text>
 </svg>
