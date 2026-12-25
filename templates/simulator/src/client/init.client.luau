@@ -14,6 +14,8 @@ local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
+local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
+local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -27,7 +29,8 @@ local style = Style.forAudience(Config.style, Config.audience) -- fonts and outl
 -- which Feedback plays honour (#340).
 remotes:WaitForChild("SetAccessibility")
 local settings = Accessibility.defaults()
-remotes:WaitForChild("AccessibilitySync").OnClientEvent:Connect(function(next)
+local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
+accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
@@ -219,11 +222,45 @@ local function refreshPets()
 		confirm.BackgroundColor3 = if trade.confirmed[1] then Color3.new(0.3, 0.8, 0.4) else idle
 	end
 end
+-- Reveal card for this player's hatch: rarity-coloured, and the rarer the pet the longer the
+-- slow-mo hold before its name flips in (instant for the commonest, and with reduced motion).
+local rarities = Config.collection.rarities
+local card = make("TextLabel", {
+	Size = UDim2.fromScale(0.3, 0.12),
+	Position = UDim2.fromScale(0.5, 0.42),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	TextScaled = true,
+	Visible = false,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, card)
+local function reveal(item: any)
+	local pet = item and Rules.pet(Config, item.id)
+	if not pet then
+		return
+	end
+	card.BackgroundColor3 = Color3.fromHex(RewardFx.rarityColour(rarities, pet.rarity))
+	card.Text, card.Visible = "?", true
+	task.delay(
+		Accessibility.tween(settings, RewardFx.revealSeconds(rarities, pet.rarity)),
+		function()
+			card.Text = `{pet.rarity}: {pet.name}`
+			task.delay(2, function()
+				card.Visible = false
+			end)
+		end
+	)
+end
+-- Other players' rare pulls, server-wide (RewardFx only sends the toast-worthy ones).
+remotes.RewardToast.OnClientEvent:Connect(function(event)
+	local hex = RewardFx.rarityColour(rarities, event.rarity)
+	RewardFx.pop(gui, settings, RewardFx.toastText(event.player, event.item, event.rarity), hex)
+end)
 remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	-- The first sync is the saved inventory, not new pets.
 	local fresh: { any } = if seenSync then Rules.hatchFeel(Config, items, synced or {}) else {}
 	for _, hatched in fresh do
 		Feedback.play(gui, "HatchEgg", hatched.kind, { target = egg, settings = settings })
+		reveal((synced or {})[hatched.uid])
 	end
 	seenSync, items = true, synced or {}
 	refreshPets()
@@ -345,6 +382,43 @@ if Config.leaderboards and #Config.leaderboards > 0 then
 	end
 	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
 end
+
+-- Status panel, toggled from the top corner so it never covers play: the pet index
+-- (silhouettes, completion and set bonus). Boards live in the leaderboard panel now.
+local board = list(UDim2.fromScale(0.36, 0.12))
+board.Visible = false
+button("Top", UDim2.fromScale(0.9, 0.1), UDim2.fromScale(0.12, 0.07), function()
+	board.Visible = not board.Visible
+end)
+local held = {}
+local function refreshPanel()
+	for _, child in board:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	for _, set in StatusScreens.index(Rules.sets(Config), Rules.owned(held)) do
+		local names = {}
+		for _, entry in set.entries do
+			table.insert(names, entry.text)
+		end
+		make(
+			"TextLabel",
+			{ Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = `{set.name} {set.count} ({set.percent}%) {set.bonus}` },
+			board
+		)
+		make(
+			"TextLabel",
+			{ Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = table.concat(names, ", ") },
+			board
+		)
+	end
+end
+remotes.InventorySync.OnClientEvent:Connect(function(synced)
+	held = synced or {}
+	refreshPanel()
+end)
+refreshPanel()
 
 -- Gust Hour banner (timed event): live countdown on the server's clock.
 local banner = make("TextLabel", {

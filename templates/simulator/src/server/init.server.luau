@@ -29,6 +29,7 @@ local RandomPolicy = require(Framework.RandomPolicy)
 local Rebirth = require(Framework.Rebirth)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
+local RewardFx = require(Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
@@ -198,6 +199,10 @@ local inventorySync = Instance.new("RemoteEvent")
 inventorySync.Name = "InventorySync"
 inventorySync.Parent = remotes
 
+local rewardToast = Instance.new("RemoteEvent")
+rewardToast.Name = "RewardToast"
+rewardToast.Parent = remotes
+
 local rng = Random.new()
 local function buy(player: Player, data: any, restricted: boolean, choice: string?)
 	local boost = luck(player) -- lookups may yield: finish them before spending
@@ -218,6 +223,12 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		end, cost)
 	inventorySync:FireClient(player, data.inventory)
 	if hatched then
+		-- Social proof: every client hears about a pull rarer than the commonest.
+		RewardFx.toast(
+			rewardToast,
+			Config.collection.rarities,
+			Rules.hatchToast(Config, player.DisplayName, id)
+		)
 		moments.mark("hatch", id, player)
 		onboarding.did(player, "HatchEgg")
 	end

@@ -23,6 +23,10 @@ local function template(name: string)
 	return {
 		Config = require(`../templates/{name}/src/shared/Config`),
 		Rules = require(`../templates/{name}/src/shared/Rules`),
+		Meta = fs.isFile(`templates/{name}/src/shared/Meta.luau`)
+			and require(`../templates/{name}/src/shared/Meta`),
+		Sim = fs.isFile(`templates/{name}/src/shared/Sim.luau`)
+			and require(`../templates/{name}/src/shared/Sim`),
 		Bot = require(`./playtest/{name}`),
 	}
 end

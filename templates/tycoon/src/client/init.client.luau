@@ -9,6 +9,7 @@ local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPane
 local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Config = require(ReplicatedStorage.Tycoon.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
@@ -58,9 +59,47 @@ end
 
 local cash = label({ Size = UDim2.fromScale(0.4, 0.07), Position = UDim2.fromScale(0.3, 0.02) })
 local pending = label({ Size = UDim2.fromScale(0.3, 0.05), Position = UDim2.fromScale(0.35, 0.1) })
--- The next build (or rebirth) and the next rebirth, with their waits, worded by the server.
-local goal = label({ Size = UDim2.fromScale(0.26, 0.05), Position = UDim2.fromScale(0.72, 0.02) })
-local long = label({ Size = UDim2.fromScale(0.26, 0.04), Position = UDim2.fromScale(0.72, 0.08) })
+-- Goal rail (#295 part 17): the next build (or rebirth) and the next rebirth, worded by the
+-- server with their waits; bars ease toward live progress, glow past 80% and flash when done.
+local rail, slots, glow, flashUntil = GoalRail.new(), {}, Color3.fromRGB(255, 205, 70), {}
+for i = 1, 2 do
+	local frame = Instance.new("Frame")
+	frame.Size, frame.Position =
+		UDim2.fromScale(0.26, 0.05), UDim2.fromScale(0.72, 0.02 + (i - 1) * 0.06)
+	frame.BackgroundTransparency, frame.Parent = 0.5, gui
+	local fill = Instance.new("Frame")
+	fill.Size, fill.BorderSizePixel, fill.Parent = UDim2.fromScale(0, 1), 0, frame
+	fill.BackgroundColor3 = Color3.fromHex(Config.theme.primary)
+	local text = label({ Parent = frame, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
+	slots[i] = { frame = frame, fill = fill, text = text, idle = frame.BackgroundColor3 }
+end
+local goal = slots[1].frame
+task.spawn(function()
+	while true do
+		local rebirths = player:GetAttribute("Rebirths") or 0
+		local goals = {
+			{
+				id = player:GetAttribute("GoalId") or "",
+				text = player:GetAttribute("Goal") or "",
+				progress = player:GetAttribute("GoalProgress") or 0,
+			},
+			{
+				id = `long{rebirths}`,
+				text = player:GetAttribute("LongGoal") or "",
+				progress = player:GetAttribute("LongProgress") or 0,
+			},
+		}
+		for i, shown in GoalRail.step(rail, goals, 0.1) do
+			local slot = slots[i]
+			flashUntil[i] = if shown.effect == "celebrate" then os.clock() + 0.6 else flashUntil[i]
+			local lit = shown.effect == "pulse" or os.clock() < (flashUntil[i] or 0)
+			slot.text.Text = `{shown.horizon}: {shown.text}`
+			slot.fill.Size = UDim2.fromScale(shown.fill, 1)
+			slot.frame.BackgroundColor3 = if lit then glow else slot.idle
+		end
+		task.wait(0.1)
+	end
+end)
 -- Return hooks, also worded by the server: the streak with tomorrow's reward, and a live event.
 local streak = label({ Size = UDim2.fromScale(0.26, 0.05), Position = UDim2.fromScale(0.02, 0.02) })
 local event = label({ Size = UDim2.fromScale(0.26, 0.04), Position = UDim2.fromScale(0.02, 0.08) })
@@ -127,6 +166,18 @@ player:GetAttributeChangedSignal("Visits"):Connect(function()
 	settingButton.Text = Rules.VISIT.setting[visitSetting()]
 end)
 
+-- "While you were away" on return (server-worded), for a few seconds under the HUD.
+local away = label({ Size = UDim2.fromScale(0.5, 0.06), Position = UDim2.fromScale(0.25, 0.24) })
+local function showAway()
+	local text = player:GetAttribute("Away")
+	away.Text, away.Visible = text or "", text ~= nil
+	task.delay(8, function()
+		away.Visible = false
+	end)
+end
+player:GetAttributeChangedSignal("Away"):Connect(showAway)
+showAway()
+
 local function refresh()
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.cash)
@@ -134,7 +185,6 @@ local function refresh()
 	pending.Text = `Collector: {Rules.abbreviate(player:GetAttribute("Pending") or 0)}`
 	local cost = Rebirth.cost(Config.rebirth, player:GetAttribute("Rebirths") or 0)
 	rebirth.Text = `Rebirth ({Rules.abbreviate(cost)})`
-	goal.Text, long.Text = player:GetAttribute("Goal") or "", player:GetAttribute("LongGoal") or ""
 	streak.Text, event.Text =
 		player:GetAttribute("Streak") or "", player:GetAttribute("Event") or ""
 	event.Visible = event.Text ~= ""
@@ -175,8 +225,6 @@ end
 
 player:GetAttributeChangedSignal("Pending"):Connect(refresh)
 player:GetAttributeChangedSignal("Rebirths"):Connect(refresh)
-player:GetAttributeChangedSignal("Goal"):Connect(refresh)
-player:GetAttributeChangedSignal("LongGoal"):Connect(refresh)
 player:GetAttributeChangedSignal("Streak"):Connect(refresh)
 player:GetAttributeChangedSignal("Event"):Connect(refresh)
 player:GetAttributeChangedSignal("Social"):Connect(refresh)

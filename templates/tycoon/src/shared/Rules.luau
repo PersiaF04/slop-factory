@@ -183,18 +183,31 @@ function Rules.daily(config: any): any
 end
 
 -- The weekend boost at `now` (0 on weekdays), from framework LiveEvents' weekend preset.
-function Rules.eventBoost(config: any, liveEvents: any, now: number): number
-	local weekend = liveEvents.weekends(now - 2 * 86400, 1, config.returns.weekend)
-	return #liveEvents.active(weekend, now) * config.returns.weekend
+-- Also returns when the running weekend ends (unix seconds), for the banner's countdown.
+function Rules.eventBoost(config: any, liveEvents: any, now: number): (number, number?)
+	local running =
+		liveEvents.active(liveEvents.weekends(now - 2 * 86400, 1, config.returns.weekend), now)
+	return #running * config.returns.weekend, if running[1] then running[1].endsAt else nil
 end
 
--- The HUD's return hooks: the streak day with tomorrow's reward, and the weekend boost if on.
-function Rules.returns(config: any, data: any, boost: number): (string, string)
+-- The HUD's return hooks: the streak day with tomorrow's reward, and the weekend boost if on,
+-- with `left` (a countdown such as "1d 4h") until it ends.
+function Rules.returns(config: any, data: any, boost: number, left: string?): (string, string)
 	local streak = if data.daily then data.daily.streak else 0
 	local rewards = config.returns.daily
 	local tomorrow = Rules.abbreviate(rewards[streak % #rewards + 1])
-	local event = if boost > 0 then `Weekend: x{1 + boost} {config.cash}` else ""
+	local ends = if left then `, ends in {left}` else ""
+	local event = if boost > 0 then `Weekend: x{1 + boost} {config.cash}{ends}` else ""
 	return `Streak day {streak}: {tomorrow} tomorrow`, event
+end
+
+-- The "while you were away" line on return: what idle income left in the collector, shown only
+-- after a real break (a minute or more) that earned something.
+function Rules.away(config: any, amount: number, seconds: number): string?
+	if seconds < 60 or amount <= 0 then
+		return nil
+	end
+	return `While you were away: +{Rules.abbreviate(amount)} {config.cash} in your collector`
 end
 
 -- After a successful Rebirth.perform the base is torn down to build again.
@@ -212,6 +225,23 @@ function Rules.abbreviate(n: number): string
 		end
 	end
 	return tostring(math.floor(n))
+end
+
+-- Goal rail progress (framework GoalRail): a stable id for the next goal (the cheapest button
+-- on show, else the rebirth) with its share of `balance`, and the next rebirth's share.
+function Rules.progress(config: any, data: any, rebirthCost: number, balance: number)
+	local best = nil
+	for _, button in config.buttons do
+		if Rules.available(config, data, button.id) and (not best or button.cost < best.cost) then
+			best = button
+		end
+	end
+	local rebirth = `rebirth{(data.rebirths or 0) + 1}`
+	local cost = if best then best.cost else rebirthCost
+	local function share(of: number): number
+		return if of <= 0 then 1 else math.min(1, balance / of)
+	end
+	return if best then best.id else rebirth, share(cost), share(rebirthCost)
 end
 
 -- How long `cost` is at `rate` cash a second from `balance`: "ready", "40s", "3m", or "?" with
@@ -301,7 +331,24 @@ function Rules.defaults(config: any): { [string]: any }
 	for _, currency in config.currencies do
 		currencies[currency] = 0
 	end
-	return { currencies = currencies, built = {}, pending = 0, rebirths = 0, badges = {} }
+	-- daily: the last claimed streak day (-1 = never) and count, as LiveOps.defaults().
+	return {
+		currencies = currencies,
+		built = {},
+		pending = 0,
+		rebirths = 0,
+		daily = { day = -1, streak = 0 },
+		badges = {},
+	}
 end
+
+-- Save migrations: v2 holds the daily streak in the defaults (a save that already claimed
+-- one keeps it).
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.daily = data.daily or { day = -1, streak = 0 }
+		return data
+	end,
+}
 
 return Rules
