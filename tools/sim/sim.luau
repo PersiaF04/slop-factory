@@ -35,7 +35,7 @@ function Sim.spec(text: string, days: number): (any, { string }, { string })
 			break
 		end
 	end
-	return report, Engine.breaks(report, Sim.RULES), Pacing.check(report, template)
+	return report, Engine.breaks(report, Sim.RULES), Pacing.check(report, template, spec)
 end
 
 return Sim
