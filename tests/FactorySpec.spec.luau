@@ -43,10 +43,25 @@ return function(t)
 				{ "currency: Gems, amount: 100", "currency: Gems, amount: 0", "monetization: " },
 				{ "template: simulator", "template: racer", "template: must be one of simulator" },
 				{ "slots: 3 }", "slots: 3, pets: 9 }", "inventory.pets: is not allowed" },
+				{
+					"uniqueMechanic: [^\n]+",
+					"uniqueMechanic: Kites",
+					"uniqueMechanic: must have at least 20 characters",
+				},
 			}
 		do
 			local spec, errors = errorsFor(case[1], case[2])
 			t.expect(spec == nil and string.find(errors, case[3], 1, true), `{case[2]} -> {errors}`)
+		end
+	end)
+
+	t.test("every template requires uniqueMechanic", function()
+		for _, slug in fs.readDir("games") do
+			local text = fs.readFile(`games/{slug}/spec.yaml`)
+			local template = string.match(text, "\ntemplate:%s*([%w_]+)")
+			local _, errors =
+				Spec.parse(string.gsub(text, "uniqueMechanic: [^\n]+\n", ""), template)
+			t.expect(table.find(errors, "uniqueMechanic: is required"), `{slug} -> {errors[1]}`)
 		end
 	end)
 

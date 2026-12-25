@@ -5,6 +5,7 @@
 return {
 	template = "raise",
 	name = "Raise a Puffling",
+	uniqueMechanic = "Feed, wash and play with one puffling so its care stats decide which form it evolves into",
 	slug = "raise-a-puffling",
 	saveVersion = 1,
 	theme = { primary = "#e8590c", accent = "#74c0fc" },

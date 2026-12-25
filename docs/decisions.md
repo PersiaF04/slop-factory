@@ -33,3 +33,7 @@ Most players don't read English. `factory new` writes each game's `Localization.
 ## Save fixtures gate schema changes (2026-12-25)
 
 Every template that saves keeps one real-shaped old save per `saveVersion` in `tests/fixtures/saves/<template>/v<N>.json`. Fixtures are append-only. `SaveFixtures.spec` migrates each to the current version and fails on a missing, stale or wrong-typed field, and requires the newest fixture to match today's defaults. So a defaults change needs a `saveVersion` bump, a migration in the template's `Rules.migrations`, passed to `SaveSchema.new` in its server, and a new fixture (#155).
+
+## Every game names its unique mechanic (2026-12-25)
+
+Roblox bans repeatedly uploading identical or nearly identical experiences and gives non-unique games less discovery, and one strike hits the whole account. So every spec, whatever its template, must carry `uniqueMechanic`: one sentence (20+ characters) on what this game does that our other games don't. `tools/factory/spec.luau` adds the field to every template's schema, so a new template cannot leave it out. A game that cannot name one should ship as a mode of an existing game instead.

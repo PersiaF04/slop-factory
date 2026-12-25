@@ -115,5 +115,6 @@ return {
 	summon = { cost = 50, currency = "Gems" },
 	template = "defense",
 	theme = { accent = "#fab005", primary = "#2f9e44" },
+	uniqueMechanic = "Hold the mossgate by placing summoned defenders on a shared path and upgrading them between waves",
 	waves = { bossEvery = 5, count = 6, countGrowth = 2, health = 1.18, spacing = 1, speed = 1.03 },
 }

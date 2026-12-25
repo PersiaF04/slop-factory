@@ -3,6 +3,7 @@
 template: raise
 name: Raise a Puffling
 slug: raise-a-puffling
+uniqueMechanic: Feed, wash and play with one puffling so its care stats decide which form it evolves into
 saveVersion: 1
 theme: { primary: "#e8590c", accent: "#74c0fc" }
 currencies: [Coins]
