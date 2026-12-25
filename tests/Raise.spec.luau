@@ -229,4 +229,22 @@ return function(t)
 		t.expect(Rules.event(Config, saturday + 2 * 86400 - 1) == 0.5, "all of Sunday")
 		t.expect(Rules.event(Config, saturday + 2 * 86400) == 0, "over on Monday")
 	end)
+
+	t.test("dress-up: an accessory is bought once, then worn for free", function()
+		local data, economy = Rules.defaults(Config), Economy.new(Config.currencies)
+		data.currencies.Coins = 100
+		local ok, reason = Rules.dress(Config, economy, nil, data, "raincloud_hat")
+		t.expect(not ok and reason == "not enough Coins" and not data.wardrobe.raincloud_hat)
+		t.expect(
+			Rules.dress(Config, economy, nil, data, "petal_cape") and data.currencies.Coins == 40
+		)
+		t.expect(Rules.worn(Config, data).name == "Petal Cape" and data.wardrobe.petal_cape)
+		data.wearing = ""
+		t.expect(Rules.worn(Config, data) == nil)
+		t.expect(
+			Rules.dress(Config, economy, nil, data, "petal_cape") and data.currencies.Coins == 40
+		)
+		t.expect(Rules.view(Config, data).wearing == "petal_cape", "wearing again is free")
+		t.expect(not Rules.dress(Config, economy, nil, data, "crown"), "unknown accessory")
+	end)
 end
