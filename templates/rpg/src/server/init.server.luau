@@ -114,6 +114,7 @@ end
 local bagSent = event("Bag") -- (inventory) to the player after every change
 local openBoard = event("OpenBoard") -- (quests) to the player at the board
 local invited = event("Invited") -- (host's display name) to an invited player
+local goalsSent = event("Goals") -- (Rules.goals) to the player after every change
 
 -- Level, XP, points and class as attributes for the HUD; stats onto the humanoid.
 function sync(player: Player, data: any)
@@ -125,6 +126,7 @@ function sync(player: Player, data: any)
 	player:SetAttribute("Revives", data.revives)
 	player:SetAttribute("Keys", data.keys)
 	bagSent:FireClient(player, data.inventory)
+	goalsSent:FireClient(player, Rules.goals(Config, data))
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid and data.class ~= "" then
 		local derived = Rules.derived(Config, data, Gear.bonus(inventory, data))
@@ -323,6 +325,7 @@ remote("AcceptQuest", { Validate.string(32) }, function(player, data, id)
 	if near(player, board, 16) then
 		Quests.accept(Config, data, id)
 		openBoard:FireClient(player, data.quests)
+		goalsSent:FireClient(player, Rules.goals(Config, data))
 	end
 end)
 remote("TurnIn", { Validate.string(32) }, function(player, data, id)
@@ -357,12 +360,14 @@ for _, pickup in Config.pickups do
 		if os.clock() - (last[pickup.id] or -math.huge) >= 20 then
 			last[pickup.id], picked[player] = os.clock(), last
 			Quests.progress(Config, data, "collect", pickup.id)
+			goalsSent:FireClient(player, Rules.goals(Config, data))
 		end
 	end)
 end
 for _, npc in Config.npcs do
-	prompt(npc.name, npc.origin, function(_, data)
+	prompt(npc.name, npc.origin, function(player, data)
 		Quests.progress(Config, data, "deliver", npc.id)
+		goalsSent:FireClient(player, Rules.goals(Config, data))
 	end)
 end
 
