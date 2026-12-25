@@ -19,6 +19,7 @@ Goals.TEXT = {
 	maxed = "Every unit to Lv %d: %d/%d",
 	master = "Win on %s with a maxed loadout",
 	streak = "Day %d streak: +%d Coins tomorrow",
+	event = "Weekend event: x%g match Coins",
 }
 
 -- True while a match is running (the client's snapshot before any match has 0 lives).
@@ -83,11 +84,15 @@ function Goals.long(config: any, profile: any): string
 	return string.format(Goals.TEXT.master, config.difficulties[#config.difficulties].name)
 end
 
--- Both goals on two lines, for the HUD label, then the daily streak once one is running.
-function Goals.hud(config: any, profile: any, coins: number, snapshot: any): string
+-- Both goals on two lines, for the HUD label, then the daily streak once one is running and
+-- the weekend event while it runs (`boost`, from the server's EventBoost attribute).
+function Goals.hud(config: any, profile: any, coins: number, snapshot: any, boost: number?): string
 	local text = `{Goals.short(config, profile, coins, snapshot)}\n{Goals.long(config, profile)}`
 	if (profile.streak or 0) > 0 then
 		text ..= "\n" .. string.format(Goals.TEXT.streak, profile.streak, profile.tomorrow)
+	end
+	if (boost or 0) > 0 then
+		text ..= "\n" .. string.format(Goals.TEXT.event, 1 + (boost :: number))
 	end
 	return text
 end
