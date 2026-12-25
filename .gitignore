@@ -7,3 +7,4 @@ roblox.yml
 .env
 vendor/
 node_modules/
+tools/trailer/public/

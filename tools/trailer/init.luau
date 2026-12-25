@@ -1,8 +1,11 @@
 -- lune run tools/trailer <spec.yaml> <props.json>: writes the trailer plan the Remotion
--- composition in tools/trailer renders.
+-- composition in tools/trailer renders. With ELEVENLABS_API_KEY set it also writes the
+-- voice-over and SFX into tools/trailer/public/ and names them in the plan.
 local fs = require("@lune/fs")
+local net = require("@lune/net")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
+local Audio = require("./audio")
 local Plan = require("./plan")
 
 local input, output = process.args[1], process.args[2]
@@ -10,8 +13,16 @@ if not input or not output then
 	print("usage: lune run tools/trailer <spec.yaml> <props.json>")
 	process.exit(2)
 end
-fs.writeFile(
-	output,
-	serde.encode("json", Plan.build(serde.decode("yaml", fs.readFile(input))), true)
-)
+local plan: any = Plan.build(serde.decode("yaml", fs.readFile(input)))
+local sound = Audio.make(plan, process.env, net.request)
+if sound then
+	fs.writeDir("tools/trailer/public")
+	for name, bytes in sound.files do
+		fs.writeFile(`tools/trailer/public/{name}`, bytes)
+	end
+	plan.audio = sound.audio
+else
+	print("ELEVENLABS_API_KEY not set: the trailer renders silent")
+end
+fs.writeFile(output, serde.encode("json", plan, true))
 print(`wrote {output}`)

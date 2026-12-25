@@ -28,7 +28,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 3. **Check**: CI formats, lints, type-checks, tests and builds the `.rbxl` with Rojo.
 4. **Publish**: CI publishes each game with a `publish` block (universe and place ids in its spec) through Roblox Open Cloud: the DEV place on a push to main, the live place on a `v*` tag, never on a pull request. It skips with a notice when the `ROBLOX_OPEN_CLOUD_KEY` secret is absent. Try it with `lune run tools/publish <slug> dev --dry-run`.
 5. **Measure**: the winners dashboard (`lune run tools/dashboard <export.json> build/dashboard.html`) shows retention, session length and Robux per DAU per game with a keep/iterate/kill hint.
-6. **Promote**: `lune run tools/trailer games/<name>/spec.yaml build/trailer.json` plans a 15-30 s vertical trailer (title, genre hooks, the rarest collectibles, call to action) for the Remotion composition to render.
+6. **Promote**: `lune run tools/trailer games/<name>/spec.yaml build/trailer.json` plans a 15-30 s vertical trailer (title, genre hooks, the rarest collectibles, call to action) for the Remotion composition to render (`cd tools/trailer && npm install && npm run render -- out.mp4 --props=<plan.json>`). With `ELEVENLABS_API_KEY` set the plan also gets an original voice-over and transition SFX; CI renders a sample trailer as the `trailer` artifact.
 
 ## Develop
 
