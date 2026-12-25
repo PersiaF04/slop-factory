@@ -9,6 +9,7 @@ local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Collector.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
+local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
@@ -103,20 +104,44 @@ local function balance(): number
 	return if value then value.Value else 0
 end
 
--- The two goals (#295) under the cash: the next buy, then the rebirth and the index.
-local goalLines = {}
+-- Goal rail under the cash (the next buy, then the rebirth or the index) (#295 part 17): bars ease toward live progress, glow past 80% and flash when done.
+local rail, slots, latest, flashUntil = GoalRail.new(), {}, nil, {}
+local glow = Color3.fromRGB(255, 205, 70)
 for index = 1, 2 do
-	goalLines[index] = make("TextLabel", {
+	local frame = make("Frame", {
 		Size = UDim2.fromScale(0.5, 0.035),
 		Position = UDim2.fromScale(0.5, 0.055 + index * 0.035),
 		AnchorPoint = Vector2.new(0.5, 0),
-		TextScaled = true,
-		BackgroundTransparency = 0.6,
+		BackgroundTransparency = 0.5,
 	}, gui)
-	make("UITextSizeConstraint", { MinTextSize = 14 }, goalLines[index])
+	local meter = make("Frame", { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, frame)
+	meter.BackgroundColor3 = Color3.fromHex(RewardFx.RANK_COLOURS[2])
+	local text = make("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		TextScaled = true,
+		BackgroundTransparency = 1,
+	}, frame)
+	make("UITextSizeConstraint", { MinTextSize = 14 }, text)
+	slots[index] = { frame = frame, meter = meter, text = text, idle = frame.BackgroundColor3 }
 end
 remotes.GoalSync.OnClientEvent:Connect(function(goals)
-	goalLines[1].Text, goalLines[2].Text = View.goals(goals, Config.cash)
+	latest = goals
+end)
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+		local queue = if latest then View.rail(latest, Config.cash) else {}
+		for index, shown in GoalRail.step(rail, queue, 0.1) do
+			local slot = slots[index]
+			flashUntil[index] = if shown.effect == "celebrate"
+				then os.clock() + 0.6
+				else flashUntil[index]
+			local lit = shown.effect == "pulse" or os.clock() < (flashUntil[index] or 0)
+			slot.text.Text = `{shown.horizon}: {shown.text}`
+			slot.meter.Size = UDim2.fromScale(shown.fill, 1)
+			slot.frame.BackgroundColor3 = if lit then glow else slot.idle
+		end
+	end
 end)
 
 -- Offline earnings: a note under the goals for a few seconds after joining.
