@@ -29,8 +29,10 @@ return function(t)
 			.. 'button("Go", UDim2.fromScale(0.5, 0.9), UDim2.fromScale(0.2, 0.1))\n'
 			.. "\tUDim2.fromScale(0.5, 0.97),\n"
 			.. "f.Size, f.Position = UDim2.fromScale(1, 1), UDim2.fromScale(0, 0)\n"
+			.. "local pets = list(UDim2.fromScale(0.01, 0.12))\n"
+			.. 'local cancel = button("Cancel", UDim2.fromScale(0.5, 0.8), UDim2.fromScale(0.1, 0.1))\n'
 		local findings = Placement.check(source)
-		t.expect(#findings == 4, table.concat(findings, "; "))
+		t.expect(#findings == 6, table.concat(findings, "; "))
 		t.expect(
 			findings[1] == "line 2: place it through a Slots.luau slot (device/Fit)",
 			findings[1]
