@@ -18,6 +18,7 @@ Goals.TEXT = {
 	milestone = "Loadout to Lv %d: %d/%d units",
 	maxed = "Every unit to Lv %d: %d/%d",
 	master = "Win on %s with a maxed loadout",
+	streak = "Day %d streak: +%d Coins tomorrow",
 }
 
 -- True while a match is running (the client's snapshot before any match has 0 lives).
@@ -82,9 +83,13 @@ function Goals.long(config: any, profile: any): string
 	return string.format(Goals.TEXT.master, config.difficulties[#config.difficulties].name)
 end
 
--- Both goals on two lines, for the HUD label.
+-- Both goals on two lines, for the HUD label, then the daily streak once one is running.
 function Goals.hud(config: any, profile: any, coins: number, snapshot: any): string
-	return `{Goals.short(config, profile, coins, snapshot)}\n{Goals.long(config, profile)}`
+	local text = `{Goals.short(config, profile, coins, snapshot)}\n{Goals.long(config, profile)}`
+	if (profile.streak or 0) > 0 then
+		text ..= "\n" .. string.format(Goals.TEXT.streak, profile.streak, profile.tomorrow)
+	end
+	return text
 end
 
 return Goals

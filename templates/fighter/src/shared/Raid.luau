@@ -22,7 +22,7 @@ function Raid.forms(config: any): any
 	end
 	local only = { id = "form", name = form.name, multiplier = form.multiplier, aura = "ember" }
 	only.seconds, only.cooldown, only.unlock = form.seconds, form.cooldown, { total = form.total }
-	only.palette = { aura = "#ffd43b", hair = "#000000", eyes = "#000000" } -- unused: no tiers
+	-- No palette: the client shows the style's own aura and leaves the avatar's colours alone.
 	return { charge = 0, tiers = { only } }
 end
 
