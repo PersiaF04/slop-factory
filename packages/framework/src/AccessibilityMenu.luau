@@ -50,6 +50,7 @@ function AccessibilityMenu.mount(
 	onChange: ((Accessibility.Settings) -> ())?
 ): Frame
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	local remote: any = remotes
 	local function make(className: string, props: { [string]: any }, parent: Instance): any
 		local instance = Instance.new(className)
 		for key, value in props do
@@ -86,13 +87,16 @@ function AccessibilityMenu.mount(
 		for index, row in current do
 			local button = buttons[index]
 			if not button then
-				button =
-					make("TextButton", { Size = UDim2.new(1, 0, 0.25, 0), TextScaled = true }, panel)
+				button = make(
+					"TextButton",
+					{ Size = UDim2.new(1, 0, 0.25, 0), TextScaled = true },
+					panel
+				)
 				make("UITextSizeConstraint", {}, button)
 				buttons[index] = button
 				button.Activated:Connect(function()
-					local row = current[index]
-					(remotes :: any).SetAccessibility:FireServer(row.key, row.next)
+					local tapped = current[index]
+					remote.SetAccessibility:FireServer(tapped.key, tapped.next)
 				end)
 			end
 			button.Text = row.text
@@ -105,8 +109,8 @@ function AccessibilityMenu.mount(
 	gear.Activated:Connect(function()
 		panel.Visible = not panel.Visible
 	end)
-	(remotes :: any):WaitForChild("AccessibilitySync").OnClientEvent:Connect(show)
-	(remotes :: any).RequestAccessibility:FireServer()
+	remote:WaitForChild("AccessibilitySync").OnClientEvent:Connect(show)
+	remote.RequestAccessibility:FireServer()
 	return panel
 end
 

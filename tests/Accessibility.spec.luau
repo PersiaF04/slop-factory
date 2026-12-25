@@ -110,7 +110,10 @@ return function(t)
 		local big = { textScale = 1.5, reducedMotion = true, cameraShake = true }
 		t.expect(AccessibilityMenu.rows(big)[1].next == 1, "wraps back to 100%")
 		for _, row in rows do
-			t.expect(Accessibility.set({}, row.key, row.next), "every tap is accepted by the server")
+			t.expect(
+				Accessibility.set({}, row.key, row.next),
+				"every tap is accepted by the server"
+			)
 		end
 	end)
 
@@ -141,9 +144,7 @@ return function(t)
 
 	t.test("the simulator wires the menu, the intent and the save defaults", function()
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
-		for _, call in
-			{ "Accessibility.serve(", "Accessibility.defaults()", "accessibility.push(" }
-		do
+		for _, call in { "Accessibility.serve(", "Accessibility.defaults()", "accessibility.push(" } do
 			t.expect(string.find(server, call, 1, true), `simulator server lacks {call}`)
 		end
 		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
