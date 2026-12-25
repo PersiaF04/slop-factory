@@ -2,7 +2,9 @@
 -- Client panel for the daily streak and live events (#334): a row per streak day, a claim
 -- button and the running event with its end time, all drawn from the server's StreakSync
 -- view (LiveOps.view). Texts come from STRINGS, so a game can swap or translate them. Taps
--- send the ClaimStreak intent, and the panel opens by itself on join when a claim is ready.
+-- send the ClaimStreak intent, and the panel opens by itself on join when a claim is ready,
+-- unless `host.menu`: then the host's menu opens it through `toggle` and shows the waiting
+-- claim as a badge, and the panel draws no open button of its own (#722).
 -- Every Roblox global goes through StreakPanel.ui so a Lune spec can mount it on fake
 -- Instances. Device rules: the button and claim carry MinSize = Vector2.new(44, 44) via ui.vec;
 -- the open action binds Enum.KeyCode.ButtonL1 through device/Actions.
@@ -24,7 +26,13 @@ StreakPanel.STRINGS = {
 export type Strings = typeof(StreakPanel.STRINGS)
 
 -- `style` names the Style preset whose unit sizes the panel (default classic).
-export type Host = { gui: any, cas: Actions.Service?, minText: number?, style: string? }
+export type Host = {
+	gui: any,
+	cas: Actions.Service?,
+	minText: number?,
+	style: string?,
+	menu: boolean?,
+}
 
 -- Every Roblox global the panel needs, swappable in specs.
 StreakPanel.ui = {
@@ -97,8 +105,12 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 		end
 		return made
 	end
-	local open = node("TextButton", "StreakButton", StreakPanel.ui.scale(0.08, 0.05), gui)
-	open.Text, open.Position = ui.open, StreakPanel.ui.scale(0.01, 0.12)
+	local open = if host.menu
+		then nil
+		else node("TextButton", "StreakButton", StreakPanel.ui.scale(0.08, 0.05), gui)
+	if open then
+		open.Text, open.Position = ui.open, StreakPanel.ui.scale(0.01, 0.12)
+	end
 	local panel = make("Frame", {
 		Name = "StreakPanel",
 		Position = StreakPanel.ui.scale(0.3, 0.2),
@@ -121,9 +133,11 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 		panel.Visible = not panel.Visible
 	end
 	local bag = Cleanup.new()
-	bag:add(open)
 	bag:add(panel)
-	bag:connect(open.Activated, toggle)
+	if open then
+		bag:add(open)
+		bag:connect(open.Activated, toggle)
+	end
 	bag:connect(claim.Activated, function()
 		remotes.ClaimStreak:FireServer()
 	end)
@@ -148,7 +162,7 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 			days[k].Text = text
 		end
 		claim.Text, event.Text = lines.claim, lines.event
-		if not synced and view.ready then
+		if not synced and view.ready and not host.menu then
 			panel.Visible = true -- a claim is waiting: show it on join
 		end
 		synced = true
@@ -160,6 +174,7 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 		claim = claim,
 		days = days,
 		event = event,
+		toggle = toggle,
 		unmount = function()
 			bag:clean()
 		end,
