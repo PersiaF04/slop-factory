@@ -1,0 +1,35 @@
+{
+  "_version": 3,
+  "class": "ranger",
+  "level": 7,
+  "xp": 40,
+  "points": 0,
+  "spent": {
+    "strength": 3,
+    "defence": 3,
+    "speed": 6,
+    "mana": 0
+  },
+  "quests": {
+    "active": {},
+    "done": {
+      "ash_cull": true,
+      "warm_letter": true
+    }
+  },
+  "dungeons": {
+    "hollow_keep": 1798761600
+  },
+  "keys": 0,
+  "revives": 1,
+  "inventory": {
+    "i1": {
+      "id": "wind_charm",
+      "equipped": true
+    }
+  },
+  "nextUid": 1,
+  "rested": 120,
+  "lastSeen": 1798765200,
+  "pity": 3
+}

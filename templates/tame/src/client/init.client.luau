@@ -6,6 +6,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Tame.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Goals = require(ReplicatedStorage.Tame.Goals)
@@ -27,6 +29,16 @@ local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "TameUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
+-- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
+-- which Feedback plays honour (#342).
+remotes:WaitForChild("SetAccessibility")
+local settings = Accessibility.defaults()
+local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
+accessibilitySync.OnClientEvent:Connect(function(next)
+	settings = next
+end)
+AccessibilityPanel.mount(remotes, nil, { gui = gui })
+
 local function make(class: string, parent: Instance, props: { [string]: any }): any
 	local o = Instance.new(class)
 	for key, value in props do
@@ -47,7 +59,7 @@ local function button(parent: Instance, text: string, size: UDim2, onTap: () -> 
 	b.BackgroundColor3 = accent
 	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
 	b.Activated:Connect(function()
-		Feedback.play(gui, "Tap", "tap", { target = b })
+		Feedback.play(gui, "Tap", "tap", { target = b, settings = settings })
 		onTap()
 	end)
 	return b
@@ -110,9 +122,9 @@ remotes.TameResult.OnClientEvent:Connect(function(outcome: string, id: string)
 	status.Text = Rules.outcomeText(outcome, names[id] or id)
 	local kind = Rules.outcomeFeel(Config, outcome, id)
 	if kind == "fail" then
-		Feedback.play(gui, "Miss", "fail", { target = status })
+		Feedback.play(gui, "Miss", "fail", { target = status, settings = settings })
 	elseif kind then
-		Feedback.play(gui, "Tame", kind, { amount = 1, target = status })
+		Feedback.play(gui, "Tame", kind, { amount = 1, target = status, settings = settings })
 	end
 end)
 
@@ -131,7 +143,7 @@ remotes.RosterSync.OnClientEvent:Connect(function(roster)
 	for uid, creature in roster do
 		local level = Rules.level(Config, creature.bond)
 		if levels[uid] and level > levels[uid] then
-			Feedback.play(gui, "LevelUp", "reward", { target = goals })
+			Feedback.play(gui, "LevelUp", "reward", { target = goals, settings = settings })
 		end
 		levels[uid] = level
 	end
@@ -212,7 +224,12 @@ end)
 remotes.DailyResult.OnClientEvent:Connect(function(paid: number, streak: number)
 	status.Text = Hooks.dailyText(paid, streak)
 	if paid > 0 then
-		Feedback.play(gui, "Daily", "reward", { amount = paid, target = status })
+		Feedback.play(
+			gui,
+			"Daily",
+			"reward",
+			{ amount = paid, target = status, settings = settings }
+		)
 	end
 end)
 local surge = make("TextLabel", gui, {

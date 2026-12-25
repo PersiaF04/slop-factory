@@ -3,6 +3,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Defense.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
@@ -13,6 +15,7 @@ local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local Style = require(ReplicatedStorage.Framework.Style)
+local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Defense.Rules)
 local Trade = require(ReplicatedStorage.Defense.Trade)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -23,6 +26,16 @@ local font = (Enum.Font :: any)[style.font]
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "DefenseUI", false
+
+-- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
+-- which Feedback plays honour (#342).
+remotes:WaitForChild("SetAccessibility")
+local settings = Accessibility.defaults()
+local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
+accessibilitySync.OnClientEvent:Connect(function(next)
+	settings = next
+end)
+AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
 -- Text takes its font and outline from the spec's style (Style presets, #208).
 local function make(className: string, props: { [string]: any }, parent: Instance): any
@@ -124,8 +137,12 @@ end
 -- their pad, a cash pop on every cleared wave (a wow on boss waves), a wobble on a leak.
 local function feel(before: any, after: any)
 	for _, event in Feel.events(Config, before, after, me) do
-		local opts =
-			{ at = event.spot and pads[event.spot], amount = event.amount, target = status }
+		local opts = {
+			at = event.spot and pads[event.spot],
+			amount = event.amount,
+			target = status,
+			settings = settings,
+		}
 		if event.action == "Place" then
 			Feedback.play(gui, "Place", event.kind, opts)
 		elseif event.action == "Upgrade" then
@@ -305,6 +322,31 @@ button("Trade", UDim2.fromScale(0.86, 0.86), function()
 end)
 refreshLobby()
 showGoals()
+
+-- Other players' Rare-or-better summons, toasted for a few seconds in their rarity colour.
+local toast = make("TextLabel", {
+	Size = UDim2.fromScale(0.5, 0.05),
+	Position = UDim2.fromScale(0.6, 0.19),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextScaled = true,
+	BackgroundTransparency = 0.6,
+	Visible = false,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, toast)
+local shown = 0
+remotes:WaitForChild("RewardToast").OnClientEvent:Connect(function(pull)
+	if pull.player ~= player.DisplayName then
+		shown += 1
+		local mine = shown
+		toast.Text = RewardFx.toastText(pull.player, pull.item, pull.rarity)
+		toast.TextColor3 =
+			Color3.fromHex(RewardFx.rarityColour(Config.collection.rarities, pull.rarity))
+		toast.Visible = true
+		task.delay(4, function()
+			toast.Visible = mine ~= shown and toast.Visible -- a newer toast keeps its own timer
+		end)
+	end
+end)
 
 OnboardingHint.mount(gui, player, 0.68) -- first-minute hints, clear of the lobby panel
 gui.Parent = player:WaitForChild("PlayerGui")
