@@ -7,15 +7,17 @@ local collection = Collectibles.new({
 	collectibles = {
 		{ id = "pebble_pup", name = "Pebble Pup", rarity = "Common", value = 1 },
 		{ id = "nova_owl", name = "Nova Owl", rarity = "Common", value = 50 },
+		{ id = "sun_moth", name = "Sun Moth", rarity = "Common", value = 5, paid = true },
 	},
 })
 
-local function setup(ratio)
+local function setup(ratio, allowed)
 	local inventory = Inventory.new({ collection = collection, capacity = 3, slots = 1 })
 	local saves = { a = {}, b = {}, c = {} }
 	local trades = Trades.new({
 		inventory = inventory,
 		maxValueRatio = ratio,
+		paidTradingAllowed = allowed,
 		getData = function(player)
 			return saves[player]
 		end,
@@ -76,6 +78,51 @@ return function(t)
 		gifts.confirm(trade, "b")
 		t.expect(
 			select(2, gifts.confirm(trade, "c")) == "inventory full" and ids(data.b) == "nova_owl"
+		)
+	end)
+
+	t.test("offered items stay in escrow until the trade closes", function()
+		local trades, inventory, saves = setup()
+		local pup, owl = inventory:add(saves.a, "pebble_pup"), inventory:add(saves.b, "nova_owl")
+		local trade = trades.open("a", "b")
+		trades.offer(trade, "a", { pup })
+		t.expect(trades.escrowed("a", pup) and not trades.escrowed("b", owl), "only offered items")
+		trades.offer(trade, "b", { owl })
+		trades.confirm(trade, "a")
+		trades.confirm(trade, "b")
+		t.expect(
+			not trades.escrowed("a", pup) and not trades.escrowed("b", owl),
+			"released on close"
+		)
+	end)
+
+	t.test("paid items trade only where both players may trade paid items", function()
+		local policy = { a = true, b = false }
+		local trades, inventory, saves = setup(nil, function(player)
+			return policy[player] == true
+		end)
+		local moth = inventory:add(saves.a, "sun_moth")
+		local trade = trades.open("a", "b")
+		local ok, reason = trades.offer(trade, "a", { moth })
+		t.expect(not ok and reason == "paid item trading not allowed", "b's policy disallows it")
+		t.expect(
+			trades.offer(trade, "a", { inventory:add(saves.a, "pebble_pup") }),
+			"free items still trade"
+		)
+		trades.forget("a")
+		policy.b = true
+		trade = trades.open("a", "b")
+		t.expect(
+			trades.offer(trade, "a", { moth })
+				and trades.confirm(trade, "a")
+				and trades.confirm(trade, "b")
+		)
+		t.expect(saves.b.inventory and ids(saves.b) == "sun_moth", "allowed on both sides: swapped")
+		local strict, inv, data = setup()
+		local paid = inv:add(data.a, "sun_moth")
+		t.expect(
+			not strict.offer(strict.open("a", "b"), "a", { paid }),
+			"no policy check: never trades"
 		)
 	end)
 end

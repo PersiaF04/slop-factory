@@ -1,0 +1,40 @@
+-- Sample game spec for the rng template ("Wisp RNG", an original theme).
+-- The factory CLI generates this file from games/<slug>/spec.yaml.
+-- Product and pass ids are placeholders until the game's products exist on Roblox.
+
+return {
+	template = "rng",
+	name = "Wisp RNG",
+	slug = "wisp-rng",
+	saveVersion = 1,
+	theme = { primary = "#7048e8", accent = "#63e6be" },
+	-- Wisps to roll for; the equipped one orbits the avatar. Odds are shown as "1 in N".
+	collection = {
+		rarities = {
+			{ name = "Common", weight = 600 },
+			{ name = "Uncommon", weight = 280 },
+			{ name = "Rare", weight = 90 },
+			{ name = "Epic", weight = 25 },
+			{ name = "Mythic", weight = 5 },
+		},
+		collectibles = {
+			{ id = "dust_mote", name = "Dust Mote", rarity = "Common", value = 1 },
+			{ id = "dew_spark", name = "Dew Spark", rarity = "Common", value = 1 },
+			{ id = "moth_glow", name = "Moth Glow", rarity = "Uncommon", value = 3 },
+			{ id = "tide_lantern", name = "Tide Lantern", rarity = "Rare", value = 10 },
+			{ id = "ember_crown", name = "Ember Crown", rarity = "Epic", value = 40 },
+			{ id = "void_halo", name = "Void Halo", rarity = "Mythic", value = 200 },
+		},
+	},
+	-- The `after`-th roll in a row below `rarity` is that rarity or better.
+	pity = { rarity = "Epic", after = 60 },
+	-- Active potions add `potion.bonus` luck each; luck passes multiply; never above `max`.
+	luck = { max = 6, potion = { bonus = 1, seconds = 300 } },
+	monetization = {
+		products = { { id = 41, name = "Luck Potion", grant = { action = "potion" } } },
+		passes = {
+			{ id = 42, name = "Auto Roll", perk = { autoRoll = true } },
+			{ id = 43, name = "Lucky Charm", perk = { luck = 2 } },
+		},
+	},
+}

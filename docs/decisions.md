@@ -25,3 +25,11 @@ Lune specs can't reach real engine services, so CI also runs Jest Roblox suites 
 ## Player text is filtered on the server (2026-12-25)
 
 Any player-typed text shown to others goes through the framework `Text` module (TextService filtering, hidden on failure). `tests/TextGate.spec.luau` fails a template that takes typed text (a `TextBox`) without calling `Text` on its server, or that shows a box's text as-is (#150).
+
+## Translations come from the spec (2026-12-25)
+
+Most players don't read English. `factory new` writes each game's `Localization.csv`, which Rojo mounts as a LocalizationTable in `LocalizationService`. It has one row per player-facing `name` in the spec, keyed by its English source text, which is what Roblox automatic translation matches. A spec may add hand-written overrides under `translations` (source text -> locale -> text), and a typo in a source text or a malformed locale fails validation. Open Cloud has no API to switch on automatic translation, so the owner turns it on once per experience in the Creator Dashboard (Localization -> Automatic translation).
+
+## Save fixtures gate schema changes (2026-12-25)
+
+Every template that saves keeps one real-shaped old save per `saveVersion` in `tests/fixtures/saves/<template>/v<N>.json`. Fixtures are append-only. `SaveFixtures.spec` migrates each to the current version and fails on a missing, stale or wrong-typed field, and requires the newest fixture to match today's defaults. So a defaults change needs a `saveVersion` bump, a migration in the template's `Rules.migrations`, passed to `SaveSchema.new` in its server, and a new fixture (#155).

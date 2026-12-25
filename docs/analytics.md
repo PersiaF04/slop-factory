@@ -24,6 +24,8 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `Purchase` | Robux spent on a granted product or pass |
 | `SessionEnded` | Session length in seconds |
 | `RemoteRejected` | 1 per rejected remote call (from `Remote.guard` `onReject`) |
+| `TimeToFirstReward` | Seconds from `Joined` to `FirstCollect`, once per player |
+| `TutorialDropOff` | On leaving before `FirstUpgrade` (the tutorial's end): the last funnel step reached in order (1 = only joined) |
 
 ## Errors
 

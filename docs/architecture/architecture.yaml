@@ -43,6 +43,10 @@ containers:
     name: Kill/keep job
     tech: Lune, nightly
     path: tools/analytics
+  - id: trailer
+    name: Trailer kit
+    tech: Lune + Remotion
+    path: tools/trailer
   - id: tests
     name: Test suite
     tech: Lune
@@ -63,3 +67,4 @@ relations:
   - [factory, elevenlabs, generates SFX]
   - [factory, roblox, uploads assets]
   - [framework, roblox, sends analytics, saves (ProfileStore), purchases and text filtering]
+  - [trailer, specs, reads]
