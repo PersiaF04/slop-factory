@@ -166,6 +166,7 @@ local SPECS = {
 	Accessibility = require("./Accessibility.spec"),
 	RewardFx = require("./RewardFx.spec"),
 	Cues = require("./Cues.spec"),
+	Topbar = require("./Topbar.spec"),
 	Hotbar = require("./Hotbar.spec"),
 	SessionHooks = require("./SessionHooks.spec"),
 	Sounds = require("./Sounds.spec"),
