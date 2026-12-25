@@ -173,4 +173,56 @@ return function(t)
 		)
 		t.expect(string.find(server, "data.seenAt = os.time()", 1, true))
 	end)
+	t.test("game-feel moments: training pops its gain, rank ups and unlocks are a wow", function()
+		local before = Rules.view(Config, { stats = { power = 24, speed = 0, spirit = 0 } })
+		t.expect(next(Rules.moments(nil, before)) == nil, "the first sync plays nothing")
+		local after =
+			Rules.view(Config, { gear = 1, stats = { power = 26, speed = 0, spirit = 0 } })
+		local moments = Rules.moments(before, after)
+		t.expect(moments.trained == 2 and moments.gear and moments.unlocked, "Crash Spoon at 25")
+		t.expect(not moments.rankUp and not Rules.moments(after, after).trained)
+		local ranked =
+			Rules.view(Config, { gear = 1, stats = { power = 100, speed = 0, spirit = 0 } })
+		t.expect(Rules.moments(after, ranked).rankUp)
+	end)
+	t.test("the power board shows the top three and the viewer's gap to the next above", function()
+		local entries = {
+			{ userId = 1, name = "Ada", score = 900, rank = 1 },
+			{ userId = 2, name = "Bo", score = 500, rank = 2 },
+			{ userId = 3, name = "Cy", score = 300, rank = 3 },
+			{ userId = 4, name = "Di", score = 120, rank = 4 },
+		}
+		local rows = Rules.boardRows(entries, { userId = 9, name = "Me", score = 100 }, 3)
+		t.expect(#rows == 4 and rows[1] == "#1 Ada 900" and rows[3] == "#3 Cy 300", rows[3])
+		t.expect(rows[4] == "▶ Me 100  +21 → #4", rows[4])
+		local top = Rules.boardRows(entries, { userId = 1, name = "Ada", score = 950 }, 3)
+		t.expect(top[4] == "▶ Ada 950", "the leader has no one to pass")
+		local few = Rules.boardRows({ entries[1] }, { userId = 1, name = "Ada", score = 900 }, 3)
+		t.expect(#few == 1, "listed on a short board: no extra row")
+		t.expect(#Rules.boardRows({}, { userId = 5, name = "New", score = 0 }, 3) == 1)
+	end)
+
+	t.test("the server writes power scores and sends every player the board", function()
+		local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+		t.expect(
+			string.find(server, "board.submit(player.UserId, Rules.total(Config, data))", 1, true)
+		)
+		t.expect(string.find(server, "boardSync:FireClient(player, Rules.boardRows(", 1, true))
+	end)
+	t.test(
+		"the timed event runs `lasts` minutes every `every` hours and boosts training",
+		function()
+			local event, day = Config.returns.event, 1766620800 -- a UTC midnight
+			local boost, left = Rules.event(Config, day + 60)
+			t.expect(boost == event.boost and left == event.lasts * 60 - 60, tostring(left))
+			boost, left = Rules.event(Config, day + event.lasts * 60)
+			t.expect(
+				boost == 0 and left == (event.every * 60 - event.lasts) * 60,
+				"off until the next"
+			)
+			t.expect(Rules.event(Config, day + event.every * 3600) == event.boost, "and on again")
+			local server = fs.readFile("templates/fighter/src/server/init.server.luau")
+			t.expect(string.find(server, "* (1 + Rules.event(Config, os.time()))", 1, true))
+		end
+	)
 end
