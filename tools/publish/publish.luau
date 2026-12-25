@@ -83,10 +83,49 @@ function Publish.plan(spec: any): string
 	return table.concat(lines, "\n")
 end
 
--- The place, then (once it is published) any spec badge still missing a badgeId.
+-- Real Roblox product, pass and badge ids are far above this; the sample specs use 1, 2, 3.
+Publish.MIN_ID = 1000000
+
+-- Each product, pass or badge id that is a placeholder (below MIN_ID) or used twice, by its
+-- spec path, e.g. "monetization.products[1].id = 1 (placeholder)".
+function Publish.placeholders(spec: any): { string }
+	local problems, seen = {}, {}
+	local function check(list: { any }?, path: string, field: string)
+		for i, entry in list or {} do
+			local id = entry[field]
+			if id ~= nil then
+				local at = `{path}[{i}].{field} = {id}`
+				if type(id) ~= "number" or id < Publish.MIN_ID then
+					table.insert(problems, `{at} (placeholder)`)
+				elseif seen[id] then
+					table.insert(problems, `{at} (repeats {seen[id]})`)
+				end
+				seen[id] = seen[id] or `{path}[{i}].{field}`
+			end
+		end
+	end
+	local monetization = spec.monetization or {}
+	check(monetization.products, "monetization.products", "id")
+	check(monetization.passes, "monetization.passes", "id")
+	check(spec.badges, "badges", "badgeId")
+	return problems
+end
+
+-- The place, then (once it is published) any spec badge still missing a badgeId. A live
+-- publish (dry run included) with placeholder ids is refused, so players never get prompts
+-- for products that don't exist or are someone else's; dev only warns.
 function Publish.all(opts: Options, icon: () -> string): { { status: string, message: string } }
-	local results: { { status: string, message: string } } = { Publish.run(opts) }
-	if results[1].status == "published" then
+	local problems = if opts.spec.publish then Publish.placeholders(opts.spec) else {}
+	local results: { { status: string, message: string } } = {}
+	if #problems > 0 then
+		local list = `replace in games/{opts.spec.slug}/spec.yaml: {table.concat(problems, ", ")}`
+		if opts.target == "live" then
+			return { { status = "failed", message = `live publish refused, {list}` } }
+		end
+		table.insert(results, { status = "warning", message = `placeholder ids, {list}` })
+	end
+	table.insert(results, Publish.run(opts))
+	if results[#results].status == "published" then
 		table.insert(
 			results,
 			Badges.create({ spec = opts.spec, key = opts.key, http = opts.http, icon = icon })

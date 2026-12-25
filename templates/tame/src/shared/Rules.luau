@@ -191,6 +191,43 @@ Rules.migrations = {
 	end,
 }
 
+-- Tame results as player text (string table) and their game feel. The miss is the comedy
+-- block's funny fail: the creature zooms off.
+Rules.OUTCOME = {
+	tamed = "%s tamed!",
+	missed = "%s zoomed off, cartoon-style! Try again",
+	["roster full"] = "Roster full: trade one away or grow your den",
+	["cooling down"] = "%s is still dizzy from the last try",
+}
+
+function Rules.outcomeText(outcome: string, name: string): string
+	return string.format(Rules.OUTCOME[outcome] or "%s", name)
+end
+
+-- "wow" for any tame rarer than the commonest rarity, "reward" otherwise, "fail" on a miss.
+function Rules.outcomeFeel(config: any, outcome: string, id: string): string?
+	if outcome == "missed" then
+		return "fail"
+	elseif outcome ~= "tamed" then
+		return nil
+	end
+	local top, rarity = 0, nil
+	for _, r in config.collection.rarities do
+		top = math.max(top, r.weight)
+	end
+	for _, creature in config.collection.collectibles do
+		if creature.id == id then
+			rarity = creature.rarity
+		end
+	end
+	for _, r in config.collection.rarities do
+		if r.name == rarity and r.weight < top then
+			return "wow"
+		end
+	end
+	return "reward"
+end
+
 -- Defaults for a new save.
 function Rules.defaults(): { [string]: any }
 	return { roster = {}, nextUid = 0, lures = 0, cooldownUntil = 0, lastSeen = 0 }
