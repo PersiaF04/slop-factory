@@ -52,6 +52,8 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 
 Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today; `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template.
 
+The compulsion UI kit starts with `GoalRail` (`packages/framework/src/GoalRail.luau`): the always-visible stack of the next, soon and session goals, whose bars ease toward live progress, pulse near completion and celebrate it before the next goal slides in — the rail is never empty.
+
 ## Spec fields
 
 Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy` (a one-line absurd `premise`, a `cast` with a comic flaw each, five or more running `gags`, and funny `fails`; kid-safe, kept out of `Config.luau`), optional `audience`, `style` and `social` (`friendBonus`, `invites`, `visits`, `stealShield`, `paidTrading`), plus `template`, `name`, `slug`, `theme`, `saveVersion`, `monetization` and `art`. Per template (schemas in `tools/factory/schemas/`):

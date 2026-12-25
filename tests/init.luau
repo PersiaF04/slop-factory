@@ -129,6 +129,7 @@ local SPECS = {
 	Leaderboards = require("./Leaderboards.spec"),
 	EngineShard = require("./EngineShard.spec"),
 	Benchmarks = require("./Benchmarks.spec"),
+	GoalRail = require("./GoalRail.spec"),
 }
 
 local passed, failed = 0, 0
