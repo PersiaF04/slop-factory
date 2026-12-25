@@ -9,3 +9,5 @@ vendor/
 node_modules/
 tools/trailer/public/
 out/
+games/*/captures/*
+!games/*/captures/README.md

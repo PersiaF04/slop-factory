@@ -1,6 +1,7 @@
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
+local Captures = require("../tools/trailer/captures")
 
 return function(t)
 	t.test("the series CLI writes three variants per clip and an index", function()
@@ -47,6 +48,32 @@ return function(t)
 			result.stdout
 		)
 		fs.removeFile("build/no-promo.yaml")
+	end)
+
+	t.test("footage slots resolve to the captures folder and stage into public/", function()
+		local root = "tests/fixtures/footage"
+		local plan = {
+			shots = { { clip = "peak" }, { clip = "hook-1" }, { clip = "hook-2" }, {}, { clip = "peak" } },
+		}
+		t.expect(table.concat(Captures.slots({ plan }), ",") == "hook-1,hook-2,peak", "slots")
+		local out = "build/test-footage"
+		local missing = Captures.stage("demo", { plan }, root, out)
+		local staged = fs.isFile(`{out}/peak.mp4`) and fs.isFile(`{out}/hook-1.mp4`)
+		local named = (plan :: any).clips.peak == "peak.mp4"
+		fs.removeDir(out)
+		t.expect(#missing == 1 and missing[1] == "hook-2", "missing slots")
+		t.expect(staged and named, "found files copied and named")
+	end)
+
+	t.test("the footage CLI lists slots and exits 1 unless --allow-missing", function()
+		local spec = "games/kite-rush/spec.yaml"
+		local strict = process.spawn("lune", { "run", "tools/trailer/footage", spec })
+		t.expect(not strict.ok and string.find(strict.stdout, "missing peak", 1, true), strict.stdout)
+		local lax = process.spawn("lune", { "run", "tools/trailer/footage", spec, "--allow-missing" })
+		t.expect(
+			lax.ok and string.find(lax.stdout, "missing hook-1", 1, true),
+			lax.stdout .. lax.stderr
+		)
 	end)
 
 	t.test("caption safe zones cover TikTok, Reels and Shorts and leave room for text", function()

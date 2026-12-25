@@ -9,7 +9,7 @@ Promo clips (`lune run tools/trailer/series`) cut on real gameplay. Luau Executi
    (or tick the `PromoCapture` attribute on ServerScriptService in the Properties panel).
 4. **Play the moments** your spec's `promo.moments` name: roll until a rare pull, clear a dungeon, rank up. Only server-confirmed events are marked.
 5. **Stop the timeline and the video together**: set `PromoCapture` to `false` (or clear it). The Output window prints the timeline JSON between `PROMO_TIMELINE_BEGIN` and `PROMO_TIMELINE_END`.
-6. **Save the files**: save the video as `moment-N.mp4` (N counts up per take) in the game's footage folder. Select everything in the Output window, copy it into `output.log`, then run
+6. **Save the files**: save the video as `moment-N.mp4` (N counts up per take) in the game's footage folder, `games/<slug>/captures/` (`lune run tools/trailer/footage <spec.yaml>` lists what is still missing). Select everything in the Output window, copy it into `output.log`, then run
    `lune run tools/trailer/timeline output.log timeline.json`
    It keeps the last capture in the log. Then plan the clips on the real moments:
    `lune run tools/trailer/series games/<slug>/spec.yaml build/clips timeline.json`

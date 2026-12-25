@@ -55,7 +55,7 @@ containers:
     path: tools/liveops
   - id: trailer
     name: Trailer kit
-    tech: Lune + Remotion
+    tech: Lune + Remotion (footage in games/<slug>/captures/)
     path: tools/trailer
   - id: backup
     name: Save backups
