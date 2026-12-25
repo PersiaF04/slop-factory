@@ -1,3 +1,4 @@
+local fs = require("@lune/fs")
 local FakeClient = require("./device/FakeClient")
 local Hotbar = require("../packages/framework/src/Hotbar")
 
@@ -104,5 +105,17 @@ return function(t)
 		Hotbar.prune(bar, { c = true })
 		mounted.refresh()
 		t.expect(mounted.buttons[1].Text == "" and mounted.buttons[3].Text == "C")
+	end)
+
+	t.test("fighter strikes from the Hotbar, and nothing else binds keys 1-6", function()
+		local source = fs.readFile("templates/fighter/src/client/init.client.luau")
+		t.expect(string.find(source, "Hotbar.mount(bar", 1, true), "fighter mounts the Hotbar")
+		t.expect(string.find(source, "remotes.Hit:FireServer(id)", 1, true), "a pick sends Hit")
+		for _, key in Hotbar.KEYS do
+			t.expect(
+				not string.find(source, `KeyCode.{key}`, 1, true),
+				`KeyCode.{key} is the Hotbar's`
+			)
+		end
 	end)
 end

@@ -5,6 +5,9 @@
     "ReplicatedStorage": {
       "Framework": {
         "$path": "packages/framework/src"
+      },
+      "FrameworkStories": {
+        "$path": "packages/framework/stories"
       }
     },
     "ServerStorage": {

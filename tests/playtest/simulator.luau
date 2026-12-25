@@ -1,6 +1,6 @@
 --!strict
 -- Scripted new player for the playtest bar (framework Playtest, #295 part 2): taps Train every
--- cooldown, buys the training upgrade the goal rail leads with, hatches and equips pets, and
+-- cooldown, buys the training upgrade the goal rail leads with, hatches and equips pets (an egg tapped too early fumbles, a funny fail), and
 -- flies to the next zone once it can buy it, all through the real Rules. Everything comes from the caller (Harness): the template's `rules`, `economy`,
 -- `inventory`, `roll` (server RNG, returns a collectible) and `total` (Multipliers.total).
 
@@ -10,6 +10,7 @@ function Bot.new(config: any, deps: any)
 	local Rules, economy, inventory, roll = deps.rules, deps.economy, deps.inventory, deps.roll
 	local data = Rules.defaults(config)
 	local zone = 1
+	local lastFumble: number?
 	local self = { data = data }
 
 	local function rate(): number
@@ -18,7 +19,7 @@ function Bot.new(config: any, deps: any)
 		return gain / config.train.cooldown
 	end
 
-	function self.step(_, _now: number): { string }
+	function self.step(_, now: number): { string }
 		local events = {}
 		local gain = rate() * config.train.cooldown
 		economy:apply(
@@ -36,11 +37,14 @@ function Bot.new(config: any, deps: any)
 			table.insert(events, "wow")
 		end
 		local pet
-		local uid = Rules.hatch(config, economy, inventory, "bot", data, function()
+		local uid, why = Rules.hatch(config, economy, inventory, "bot", data, function()
 			pet = roll()
 			return pet.id
 		end)
-		if uid then
+		if not uid and Rules.fumbles(why, lastFumble, now) then
+			lastFumble = now -- tapped the egg too early: the comedy block's funny fail
+			table.insert(events, "funny")
+		elseif uid then
 			inventory:setEquipped(data, uid, true)
 			if pet.rarity ~= config.collection.rarities[1].name then
 				table.insert(events, "wow")
