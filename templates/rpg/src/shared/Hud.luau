@@ -15,6 +15,12 @@ Hud.TEXT = {
 	bag = "Bag",
 	take = "Take",
 	turnIn = "Turn in",
+	rested = "Rested: +%d XP (kills pay double)",
+	level = "Lv %d: %d/%d XP",
+	takeGoal = "Take %s at the %s",
+	run = "Run %s",
+	unlock = "%s opens at Lv %d (Lv %d)",
+	maxLevel = "Max Lv %d (Lv %d)",
 }
 
 -- A quest board line and its button: take it, show progress, turn it in, or done.
@@ -31,6 +37,38 @@ function Hud.quest(quest: any, quests: any, level: number): (string, string?)
 	return `{quest.name}: {progress}/{quest.count}`, nil
 end
 
+-- A goal from Rules.goals as one line; "" for none.
+function Hud.goal(config: any, goal: any?): string
+	local text = Hud.TEXT
+	if not goal then
+		return ""
+	elseif goal.kind == "level" then
+		return string.format(text.level, goal.level, goal.have, goal.need)
+	elseif goal.kind == "turnIn" then
+		return `{text.turnIn}: {goal.name}`
+	elseif goal.kind == "take" then
+		return string.format(text.takeGoal, goal.name, config.board.name)
+	elseif goal.kind == "run" then
+		return string.format(text.run, goal.name)
+	elseif goal.kind == "dungeon" then
+		return string.format(text.unlock, goal.name, goal.need, goal.have)
+	elseif goal.kind == "maxLevel" then
+		return string.format(text.maxLevel, goal.need, goal.have)
+	end
+	return `{goal.name} {goal.have}/{goal.need}`
+end
+
+-- Both goals on the HUD line: the next one (▶) then the longer one (★).
+function Hud.goals(config: any, goals: any): string
+	local line = {}
+	for _, pair in { { "▶", goals.next }, { "★", goals.long } } do
+		if pair[2] then
+			table.insert(line, `{pair[1]} {Hud.goal(config, pair[2])}`)
+		end
+	end
+	return table.concat(line, "   ")
+end
+
 -- A bag entry; "* " marks equipped gear.
 function Hud.gear(item: any, equipped: boolean): string
 	return `{if equipped then "* " else ""}{item.name} ({item.rarity}, {item.slot})`
@@ -38,6 +76,11 @@ end
 
 function Hud.status(level: number, xp: number, toNext: number, mana: number): string
 	return `Lv {level}  XP {xp}/{toNext}  Mana {math.floor(mana)}`
+end
+
+-- The rested pool under the status line; "" once spent.
+function Hud.rested(pool: number): string
+	return if pool > 0 then string.format(Hud.TEXT.rested, pool) else ""
 end
 
 -- A stat button: "+ Strength (7)" while points remain, else just the value.

@@ -3,13 +3,21 @@
 local Cli = {}
 
 Cli.USAGE = "usage: lune run tools/factory <new|validate|assets|art> <template> <spec.yaml>\n"
+	.. "       lune run tools/factory art <template> <spec.yaml> -- --init\n"
 	.. "       lune run tools/factory ideas <trends.yaml> [report.json]"
 	.. "\n       lune run tools/factory promo plan <spec.yaml>"
 	.. "\n       lune run tools/factory market [market.yaml]"
 	.. "\n       lune run tools/factory init <template> <slug>"
 
 -- For `ideas`, spec is the trends file and report the kill/keep job's output, if any.
-export type Command = { name: string, template: string, spec: string, report: string? }
+-- For `art`, init asks for a starter art.yaml instead of an upload.
+export type Command = {
+	name: string,
+	template: string,
+	spec: string,
+	report: string?,
+	init: boolean?,
+}
 
 function Cli.parse(args: { string }): (Command?, string?)
 	local name, template, spec = args[1], args[2], args[3]
@@ -44,7 +52,10 @@ function Cli.parse(args: { string }): (Command?, string?)
 	if spec == nil or not string.match(spec, "%.ya?ml$") then
 		return nil, "expected a .yaml spec file\n" .. Cli.USAGE
 	end
-	return { name = name, template = template, spec = spec }, nil
+	if args[4] ~= nil and not (name == "art" and args[4] == "--init") then
+		return nil, Cli.USAGE
+	end
+	return { name = name, template = template, spec = spec, init = args[4] == "--init" }, nil
 end
 
 return Cli
