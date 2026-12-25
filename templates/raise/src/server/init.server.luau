@@ -1,0 +1,158 @@
+-- Raise server: the player's creature, care stat ticks, the item shop and passes.
+-- Server authority: clients only name an item to buy (checked by Validate); the server owns
+-- stats, growth, coins and time. Instant Stage-Up is granted once per receipt (Receipts).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Framework = ReplicatedStorage.Framework
+local Config = require(ReplicatedStorage.Raise.Config)
+local Analytics = require(Framework.Analytics)
+local Catalogue = require(Framework.Catalogue)
+local Economy = require(Framework.Economy)
+local Monetization = require(Framework.Monetization)
+local RateLimit = require(Framework.RateLimit)
+local Remote = require(Framework.Remote)
+local Rules = require(ReplicatedStorage.Raise.Rules)
+local SaveSchema = require(Framework.SaveSchema)
+local Saves = require(Framework.Saves)
+local Validate = require(Framework.Validate)
+
+local saves = Saves.new({
+	profileStore = require(ServerStorage.Vendor.ProfileStore),
+	storeName = Config.name,
+	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) }),
+})
+local economy = Economy.new(Config.currencies, function(player, currency, balance)
+	local stats = player:FindFirstChild("leaderstats")
+	local value = stats and stats:FindFirstChild(currency)
+	if value then
+		value.Value = balance
+	end
+end)
+local analytics = Analytics.new()
+local passes = Monetization.start({
+	saves = saves,
+	economy = economy,
+	catalogue = Catalogue.new(Config.monetization, Config.currencies),
+	actions = {
+		stageUp = function(_, data)
+			return Rules.stageUp(Config, data)
+		end,
+	},
+})
+
+local remotes = Instance.new("Folder")
+remotes.Name, remotes.Parent = "RaiseRemotes", ReplicatedStorage
+-- Server -> client: the player's own creature (stats, form, growth).
+local sync = Instance.new("RemoteEvent")
+sync.Name, sync.Parent = "CreatureSync", remotes
+
+-- The creature: a placeholder Part welded beside its owner, sized by its form.
+local creatures: { [Player]: Part } = {}
+local function refresh(player: Player, data: any)
+	sync:FireClient(player, Rules.view(Config, data))
+	local body = creatures[player]
+	if body then
+		body.Size = Vector3.one * 2 * Rules.scale(Config, data)
+		body.Name = Rules.form(Config, data).name
+	end
+end
+
+local function attach(player: Player, character: Model)
+	local root = character:WaitForChild("HumanoidRootPart") :: BasePart
+	if creatures[player] then
+		creatures[player]:Destroy()
+	end
+	local body = Instance.new("Part")
+	body.Shape, body.CanCollide, body.Massless = Enum.PartType.Ball, false, true
+	body.Color = Color3.fromHex(Config.theme.accent)
+	body.CFrame = root.CFrame * CFrame.new(3, 0, 0)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1, weld.Parent = root, body, body
+	body.Parent = character
+	creatures[player] = body
+	local data = saves.get(player)
+	if data then
+		refresh(player, data)
+	end
+end
+
+local itemIds = {}
+for _, item in Config.items do
+	table.insert(itemIds, item.id)
+end
+local care = Instance.new("RemoteEvent")
+care.Name, care.Parent = "Care", remotes
+care.OnServerEvent:Connect(Remote.guard({
+	checks = { Validate.oneOf(itemIds) },
+	limiter = RateLimit.new(8, 4),
+	handler = function(player, id)
+		local data = saves.get(player)
+		if data and Rules.care(Config, economy, player, data, id) then
+			refresh(player, data)
+		end
+	end,
+}))
+
+local function tick(player: Player, data: any, offline: boolean)
+	local level, speed = Rules.perks(Config, function(passId)
+		return passes.owns(player, passId)
+	end)
+	local coins, evolved = Rules.tick(Config, data, os.time(), offline, level, speed)
+	if coins > 0 then
+		economy:apply(player, data, { currency = Config.coins, amount = coins, reason = "Raise" })
+	end
+	if evolved then
+		analytics.custom(player, `Evolved_{evolved.id}`)
+	end
+	refresh(player, data)
+end
+
+-- Every few seconds each creature's stats tick, it grows and earns.
+task.spawn(function()
+	while true do
+		task.wait(3)
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				tick(player, data, false)
+			end
+		end
+	end
+end)
+
+local function onPlayerAdded(player: Player)
+	local data = saves.load(player)
+	if not data or not player.Parent then
+		return
+	end
+	analytics.joined(player)
+	tick(player, data, true) -- the capped decay while they were away
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	for _, currency in Config.currencies do
+		local value = Instance.new("IntValue")
+		value.Name, value.Value, value.Parent = currency, economy:balance(data, currency), stats
+	end
+	stats.Parent = player
+	player.CharacterAdded:Connect(function(character)
+		attach(player, character)
+	end)
+	if player.Character then
+		attach(player, player.Character)
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	analytics.left(player)
+	if creatures[player] then
+		creatures[player]:Destroy()
+		creatures[player] = nil
+	end
+	saves.release(player)
+end)

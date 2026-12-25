@@ -51,6 +51,7 @@ relations:
   - [tests, framework, verifies]
   - [github, framework, builds and checks]
   - [github, roblox, publishes via Open Cloud]
+  - [github, roblox, runs engine tests via Luau Execution]
   - [player, roblox, plays]
   - [dashboard, roblox, reads analytics exports]
   - [factory, elevenlabs, generates SFX]

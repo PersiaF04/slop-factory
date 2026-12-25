@@ -1,12 +1,12 @@
 --!strict
 -- Multiplier stack. Bonuses within one source add up (+0.5 and +0.25 pets = x1.75);
--- sources multiply together (pass x2 * rebirth x1.5 * pets x1.75 * event x1).
+-- sources multiply together (pass x2 * rebirth x1.5 * pets x1.75 * event x1 * friends x1.2).
 
 export type Stack = { [string]: { number } }
 
 local Multipliers = {}
 
-Multipliers.SOURCES = { "pass", "rebirth", "pet", "event" }
+Multipliers.SOURCES = { "pass", "rebirth", "pet", "event", "friend" }
 
 function Multipliers.total(stack: Stack): number
 	local total = 1

@@ -39,11 +39,15 @@ local SPECS = {
 	Defense = require("./Defense.spec"),
 	DefenseSim = require("./DefenseSim.spec"),
 	DefenseMeta = require("./DefenseMeta.spec"),
+	FriendBonus = require("./FriendBonus.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),
+	LuauExec = require("./LuauExec.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
 	Device = require("./Device.spec"),
+	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
+	AnalyticsQuery = require("./AnalyticsQuery.spec"),
 }
 
 local passed, failed = 0, 0

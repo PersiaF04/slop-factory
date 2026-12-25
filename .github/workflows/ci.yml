@@ -59,6 +59,33 @@ jobs:
             build/*.rbxl
             build/dashboard.html
 
+
+  engine-tests:
+    # Jest Roblox suites in a private test place through Open Cloud Luau Execution. Uses its own
+    # narrow key (docs/decisions.md); forks and repos without the secret skip the real run.
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      ROBLOX_TEST_KEY: ${{ secrets.ROBLOX_TEST_KEY }}
+      ROBLOX_TEST_UNIVERSE_ID: ${{ vars.ROBLOX_TEST_UNIVERSE_ID }}
+      ROBLOX_TEST_PLACE_ID: ${{ vars.ROBLOX_TEST_PLACE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: CompeyDev/setup-rokit@v0.1.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: build
+      - name: Plan (dry run)
+        run: lune run tools/luau-exec -- build/slop-factory.rbxl --shards 2 --dry-run
+      - name: Run engine tests
+        if: env.ROBLOX_TEST_KEY != ''
+        run: lune run tools/luau-exec -- build/slop-factory.rbxl --shards 2
+
   publish:
     needs: check
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
