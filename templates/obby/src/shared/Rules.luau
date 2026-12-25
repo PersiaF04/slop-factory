@@ -1,7 +1,8 @@
 --!strict
 -- Pure obby rules: stage layout from the spec, checkpoints and skips. data.stage is the
 -- last checkpoint reached (1 = start), data.best the highest ever, data.deaths the hazard
--- touches and data.trail the equipped trail ("" for none).
+-- touches and data.trail the equipped trail ("" for none). Trails unlock from data.best, so a reached
+-- milestone is never lost.
 
 -- kill: a hazard that sends the player back to their checkpoint; spin: it turns in place.
 export type Part = { size: { number }, offset: { number }, kill: boolean?, spin: boolean? }
@@ -101,6 +102,27 @@ end
 -- A hazard touch: one more death on the counter; the server respawns at data.stage.
 function Rules.died(data: any)
 	data.deaths = (data.deaths or 0) + 1
+end
+
+-- The trail unlocked by reaching `checkpoint`, if any (the server plays its reveal).
+function Rules.trailAt(config: any, checkpoint: number): any?
+	for _, trail in config.trails do
+		if trail.stage == checkpoint then
+			return trail
+		end
+	end
+	return nil
+end
+
+-- Equip intent: only a trail the player's best checkpoint has unlocked.
+function Rules.equip(config: any, data: any, id: string): boolean
+	for _, trail in config.trails do
+		if trail.id == id and trail.stage <= (data.best or 1) then
+			data.trail = id
+			return true
+		end
+	end
+	return false
 end
 
 -- Label for the stage counter, e.g. "Stage 3 / 8" or "Finished!".

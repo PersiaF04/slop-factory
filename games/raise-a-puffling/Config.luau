@@ -47,7 +47,11 @@ return {
 		},
 	},
 	name = "Raise a Puffling",
-	saveVersion = 2,
+	returns = {
+		daily = { 20, 30, 40, 60, 80, 100, 200 },
+		overnight = 0.1,
+	},
+	saveVersion = 3,
 	slug = "raise-a-puffling",
 	stages = {
 		{ coins = 2, growth = 0, id = "baby", name = "Baby" },

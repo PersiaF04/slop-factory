@@ -1,5 +1,6 @@
 -- Simulator server: wires the framework to this game's Config. Server authority lives here;
 -- clients only send intents through guarded remotes.
+local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +15,7 @@ local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Economy = require(Framework.Economy)
 local Inventory = require(Framework.Inventory)
+local Leaderboards = require(Framework.Leaderboards)
 local Monetization = require(Framework.Monetization)
 local Multipliers = require(Framework.Multipliers)
 local Odds = require(Framework.Odds)
@@ -226,8 +228,39 @@ remote("EnterZone", { Validate.oneOf(zoneIds) }, function(player, data, zoneId)
 	end
 end)
 
+-- Global rebirth leaderboard (show-off goal): scores are written by the server on rebirth and
+-- on leave; every minute each player gets the top 10 plus their own rebirths.
+local board = Leaderboards.new(
+	DataStoreService:GetOrderedDataStore(`{Config.name}_Rebirths`),
+	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
+)
+local boardSync = Instance.new("RemoteEvent")
+boardSync.Name = "BoardSync"
+boardSync.Parent = remotes
+local names: { [number]: string } = {}
+task.spawn(function()
+	while true do
+		local entries = board.top(1)
+		for _, entry in entries do
+			if not names[entry.userId] then
+				local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, entry.userId)
+				names[entry.userId] = if ok then name else tostring(entry.userId)
+			end
+			entry.name = names[entry.userId]
+		end
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				boardSync:FireClient(player, Rules.boardRows(entries, player.UserId, data.rebirths))
+			end
+		end
+		task.wait(60)
+	end
+end)
+
 remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
+		task.spawn(board.submit, player.UserId, data.rebirths)
 		zoneOf[player] = nil
 		moments.mark("rebirth")
 		analytics.custom(player, "Rebirth", data.rebirths)
@@ -260,6 +293,10 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 Players.PlayerRemoving:Connect(function(player)
+	local data = saves.get(player)
+	if data and data.rebirths > 0 then
+		board.submit(player.UserId, data.rebirths)
+	end
 	analytics.left(player)
 	onboarding.left(player)
 	policy.forget(player)
