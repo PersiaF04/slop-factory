@@ -219,7 +219,7 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.coins)
 	header.Text =
-		`{view.rank} · {view.rankName} · {Config.coins}: {balance and balance.Value or 0}`
+		`{view.rank} · {view.rankName} · {Config.coins}: {balance and balance.Value or 0} · 🔥{view.streak}`
 	local parts = {}
 	for _, stat in Config.stats do
 		table.insert(parts, `{stat} {math.floor(view.stats[stat] or 0)}`)
