@@ -61,6 +61,10 @@ attack: { cooldown: 0.5 }
 raids:
   - { id: rust_golem, name: Rust Golem, health: 3000, reward: 180 }
   - { id: frost_toaster, name: Frost Toaster, health: 25000, reward: 1100 }
+# Return hooks: daily streak coins, and coins per hour away (up to maxHours).
+returns:
+  daily: [25, 35, 50, 70, 90, 120, 350]
+  offline: { perHour: 30, maxHours: 12 }
 monetization:
   products: [{ id: 61, name: Instant Full Boil, grant: { action: transform } }]
   passes: [{ id: 62, name: Double Steam, perk: { train: 2 } }]
