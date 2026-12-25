@@ -13,6 +13,7 @@ local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
+local Panels = require(ReplicatedStorage.Framework.Panels)
 local Rules = require(ReplicatedStorage.Raise.Rules)
 local Slots = require(ReplicatedStorage.Raise.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -34,10 +35,11 @@ local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEve
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-AccessibilityPanel.mount(remotes, nil, { gui = gui })
+-- Every panel opens from the HUD menu (#733): none draws its own button or opens by itself.
+local menuPanels = { settings = AccessibilityPanel.mount(remotes, nil, { gui = gui, menu = true }) }
 -- Daily coin streak and live events: StreakSync in, ClaimStreak out (#336).
 remotes:WaitForChild("StreakSync")
-StreakPanel.mount(remotes, nil, { gui = gui })
+menuPanels.daily = StreakPanel.mount(remotes, nil, { gui = gui, menu = true })
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
@@ -46,7 +48,8 @@ if #boardDefs > 0 then
 	for _, def in boardDefs do
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
-	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
+	local host = { gui = gui, cas = ContextActionService, menu = true }
+	menuPanels.boards = LeaderboardPanel.mount(remotes, { boards = boards }, host)
 end
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 
@@ -77,12 +80,7 @@ local function make(
 	return o
 end
 
-local function button(text: string, slot: Fit.Slot, i: number, onTap: () -> ()): TextButton
-	local b = make("TextButton", gui, {
-		Text = text,
-		TextScaled = true,
-		BackgroundColor3 = accent,
-	}, slot, i)
+local function wire(b: TextButton, onTap: () -> ()): TextButton
 	make("UICorner", b, {})
 	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
 	b.Activated:Connect(function()
@@ -90,6 +88,34 @@ local function button(text: string, slot: Fit.Slot, i: number, onTap: () -> ()):
 		onTap()
 	end)
 	return b
+end
+local function button(text: string, slot: Fit.Slot, i: number, onTap: () -> ()): TextButton
+	local props = { Text = text, TextScaled = true, BackgroundColor3 = accent }
+	return wire(make("TextButton", gui, props, slot, i), onTap)
+end
+
+-- The shop and the wardrobe share the panel slot, one row per entry.
+local function panel(name: string): Frame
+	local frame = make("Frame", gui, { BackgroundColor3 = primary, Visible = false }, Slots.panel)
+	make("UICorner", frame, {})
+	make(
+		"UIListLayout",
+		frame,
+		{ Padding = UDim.new(0.02, 0), SortOrder = Enum.SortOrder.LayoutOrder }
+	)
+	menuPanels[name] = {
+		root = frame,
+		toggle = function()
+			frame.Visible = not frame.Visible
+		end,
+	}
+	return frame
+end
+local function row(frame: Frame, i: number, text: string, onTap: () -> ()): TextButton
+	local height = 1 / Slots.panel.rows - 0.02
+	local props = { Text = text, TextScaled = true, BackgroundColor3 = accent, LayoutOrder = i }
+	props.Size = UDim2.fromScale(1, height)
+	return wire(make("TextButton", frame, props), onTap)
 end
 
 local header = make("TextLabel", gui, { TextScaled = true }, Slots.header)
@@ -134,8 +160,9 @@ local store = table.clone(Config.monetization.passes)
 for _, product in Config.monetization.products do
 	table.insert(store, product)
 end
+local shop = panel("shop")
 for i, item in store do
-	button(item.name, Slots.store, i, function()
+	row(shop, i, item.name, function()
 		if item.perk then
 			MarketplaceService:PromptGamePassPurchase(player, item.id)
 		else
@@ -144,10 +171,10 @@ for i, item in store do
 	end)
 end
 
--- Dress-up below the store: each accessory shows its price until owned, then wears it.
-local wardrobe = {}
+-- Dress-up: each accessory shows its price until owned, then wears it.
+local wardrobe, closet = {}, panel("wardrobe")
 for i, accessory in Config.accessories do
-	wardrobe[accessory.id] = button("", Slots.store, #store + i, function()
+	wardrobe[accessory.id] = row(closet, i, "", function()
 		remotes.Dress:FireServer(accessory.id)
 	end)
 end
@@ -157,6 +184,25 @@ local releaseButton = button(Config.lineage.name, Slots.release, 1, function()
 	remotes.Release:FireServer()
 end)
 releaseButton.Visible = false
+
+-- The menu: one button per panel, every panel closed until tapped, at most one open.
+local roots, n = {}, 0
+for _, name in Rules.MENU_ORDER do
+	local entry = menuPanels[name]
+	if entry then
+		n += 1
+		roots[name] = entry.root
+		menuPanels[name].button = button(Rules.MENU[name], Slots.menu, n, entry.toggle)
+	end
+end
+Panels.exclusive(roots, function(root, changed)
+	root:GetPropertyChangedSignal("Visible"):Connect(changed)
+end)
+-- A waiting daily reward is a badge on its menu button, never a panel that opens by itself.
+remotes.StreakSync.OnClientEvent:Connect(function(streak)
+	local label = Rules.MENU.daily
+	menuPanels.daily.button.Text = if streak.ready then `{label} {Rules.MENU.ready}` else label
+end)
 
 local view: any = nil
 local function render()
