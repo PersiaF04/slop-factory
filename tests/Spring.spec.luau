@@ -56,10 +56,7 @@ return function(t)
 			local s = Spring.new(0, 1, 1.5)
 			Spring.step(s, 10, dt)
 			local y = -10 * (1 + w * dt) * math.exp(-w * dt)
-			t.expect(
-				math.abs(s.position - (10 + y)) < 1e-9,
-				`dt={dt}: {s.position} vs {10 + y}`
-			)
+			t.expect(math.abs(s.position - (10 + y)) < 1e-9, `dt={dt}: {s.position} vs {10 + y}`)
 		end
 	end)
 end
