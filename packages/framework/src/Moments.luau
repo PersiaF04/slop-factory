@@ -51,6 +51,9 @@ function Moments.new(clock: (() -> number)?)
 	return self
 end
 
+-- The one recorder per server that templates mark and a capture run starts and stops.
+Moments.shared = Moments.new()
+
 -- Seconds into the footage of the first `kind` moment, or nil when it never happened.
 function Moments.first(timeline: { Moment }, kind: string): number?
 	for _, moment in timeline do

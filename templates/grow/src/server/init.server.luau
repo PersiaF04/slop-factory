@@ -9,6 +9,7 @@ local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Grow.Config)
 local Analytics = require(Framework.Analytics)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
@@ -126,6 +127,7 @@ end)
 remote("Harvest", { bedCheck }, function(player, data, bed)
 	local weather = Rules.weather(Config, os.time())
 	if Rules.harvest(Config, data, bed, os.time(), roll, weather and weather.boost) then
+		moments.mark("harvest")
 		onboarding.did(player, "Harvest")
 	end
 end)

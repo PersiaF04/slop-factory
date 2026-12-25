@@ -9,6 +9,7 @@ local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Simulator.Config)
 local Analytics = require(Framework.Analytics)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Economy = require(Framework.Economy)
@@ -178,6 +179,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		end, cost)
 	inventorySync:FireClient(player, data.inventory)
 	if hatched then
+		moments.mark("hatch", id)
 		onboarding.did(player, "HatchEgg")
 	end
 end
@@ -227,6 +229,7 @@ end)
 remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
 		zoneOf[player] = nil
+		moments.mark("rebirth")
 		analytics.custom(player, "Rebirth", data.rebirths)
 		analytics.onboarding(player, "FirstRebirth")
 	end
