@@ -73,6 +73,17 @@ function Raid.force(config: any, data: any, now: number): boolean
 	return true
 end
 
+-- Action product handlers for Monetization (#3). Fighter's live here, not in Rules, because
+-- the transform is Raid's (Rules cannot require Raid back). Receipts runs them with the save
+-- it records the purchase in, so they are pure and never yield. `now` is the server clock.
+function Raid.actions(config: any, now: () -> number): { [string]: (any, any, any) -> boolean }
+	return {
+		transform = function(_, data)
+			return Raid.force(config, data, now())
+		end,
+	}
+end
+
 -- Training and damage multiplier from an active transformation (1 otherwise).
 function Raid.multiplier(config: any, data: any, now: number): number
 	return Transform.multiplier(Raid.forms(config), saved(data), now)

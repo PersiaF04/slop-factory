@@ -10,8 +10,8 @@ Harness.PENDING = {} :: { [string]: string }
 Harness.SECONDS = 600
 
 -- `f`: framework modules (Collectibles, Economy, Inventory, Multipliers, Odds, Playtest);
--- `t`: the template's Config, Rules and Bot. Returns (meets the verdict, report line).
-function Harness.play(template: string, f: any, t: any): (boolean, string)
+-- `t`: the template's Config, Rules and Bot. Returns the bar failures (Playtest.check), raw.
+function Harness.failures(f: any, t: any): { string }
 	local config = t.Config
 	local collection = f.Collectibles.new(config.collection)
 	local seed = 295 -- an LCG, the same in both runtimes: the playtest is deterministic
@@ -31,7 +31,12 @@ function Harness.play(template: string, f: any, t: any): (boolean, string)
 		end,
 		total = f.Multipliers.total,
 	})
-	local failures = f.Playtest.check(f.Playtest.run(bot, Harness.SECONDS, config.train.cooldown))
+	return f.Playtest.check(f.Playtest.run(bot, Harness.SECONDS, config.train.cooldown))
+end
+
+-- Returns (meets the verdict, report line), honouring PENDING.
+function Harness.play(template: string, f: any, t: any): (boolean, string)
+	local failures = Harness.failures(f, t)
 	local verdict = if #failures == 0 then "pass" else table.concat(failures, "; ")
 	local report = `playtest {template}: {verdict}`
 	local pending = Harness.PENDING[template]

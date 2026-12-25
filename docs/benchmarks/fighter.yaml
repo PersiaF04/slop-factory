@@ -7,5 +7,5 @@ mechanics:
   - { id: ranks, uses: [Rules.rank] }
   - { id: transformation, uses: [Raid.transform] }
   - { id: co-op-raid-boss, uses: [Raid.start, Raid.hit] }
-  - { id: pvp-duels, gap: 16 }
-  - { id: leaderboard, gap: 16 }
+  - { id: pvp-duels, uses: [Duel.challenge, Duel.hit, Duel.reward] }
+  - { id: leaderboard, uses: [Leaderboards.new, Rules.boardRows] }
