@@ -48,4 +48,15 @@ return function(t)
 			not string.find(hostile, "<img", 1, true) and string.find(hostile, "&lt;img", 1, true)
 		)
 	end)
+
+	t.test("shows the nightly verdict by slug, whitelisted", function()
+		local verdicts = { games = { { slug = "kite-rush", verdict = "watch", arpdau = 2.15 } } }
+		local html = Render.html(fixture, verdicts)
+		t.expect(string.find(html, '<span class="hint watch">watch</span>', 1, true))
+		t.expect(string.find(html, "<dd>2.15</dd>", 1, true), "ARPDAU")
+		t.expect(select(2, string.gsub(html, "Nightly verdict", "")) == 1, "only matched games")
+		t.expect(not string.find(Render.html(fixture), "Nightly verdict", 1, true))
+		local hostile = { games = { { slug = "kite-rush", verdict = '"><script>' } } }
+		t.expect(not string.find(Render.html(fixture, hostile), "<script", 1, true))
+	end)
 end

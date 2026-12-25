@@ -46,12 +46,14 @@ local SPECS = {
 	Publish = require("./Publish.spec"),
 	LuauExec = require("./LuauExec.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
+	Device = require("./Device.spec"),
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
 	DailyStreak = require("./DailyStreak.spec"),
 	LiveEvents = require("./LiveEvents.spec"),
 	RemoteConfig = require("./RemoteConfig.spec"),
 	AnalyticsQuery = require("./AnalyticsQuery.spec"),
 	AnalyticsJob = require("./AnalyticsJob.spec"),
+	Errors = require("./Errors.spec"),
 }
 
 local passed, failed = 0, 0
