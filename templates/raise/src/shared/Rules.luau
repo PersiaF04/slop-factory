@@ -325,6 +325,29 @@ function Rules.goals(config: any, data: any): (string, string)
 	return short, `{name}: {math.ceil((target - data.growth) / pace)} min`
 end
 
+-- What changed between two HUD views, for the client's game feel: `care` the biggest stat gain
+-- of at least 1 (auto care's tiny top-ups stay quiet), `evolve` a new stage or evolution,
+-- `release` a new lineage, `dress` a new accessory worn, `neglect` a stat that just fell below
+-- the growth threshold (the comedy block's flop-over fail).
+function Rules.moments(config: any, prev: any, now: any): { [string]: any }
+	if not prev then
+		return {}
+	end
+	local moments: { [string]: any } = {
+		release = now.lineage > prev.lineage,
+		dress = now.wearing ~= prev.wearing and now.wearing ~= "",
+	}
+	moments.evolve = now.form ~= prev.form and not moments.release
+	local threshold, gain = config.growth.threshold, 0
+	for stat, value in now.stats do
+		local before = prev.stats[stat] or value
+		gain = math.max(gain, value - before)
+		moments.neglect = moments.neglect or (before >= threshold and value < threshold)
+	end
+	moments.care = if gain >= 1 and not moments.release then math.floor(gain) else nil
+	return moments
+end
+
 -- The HUD's growth line, e.g. "Growth 150 / 400", or "Fully grown" once evolved.
 function Rules.growthLabel(view: any): string
 	if not view.nextGrowth then
