@@ -307,6 +307,35 @@ function Rules.offline(data: any, rate: number, now: number): number
 	return math.floor(away * Rules.OFFLINE.trainsPerSecond * rate)
 end
 
+-- Gust Hour, the timed event: the first `lasts` seconds of every UTC hour add `boost` to the
+-- "event" multiplier for training. The banner counts down to its end or its next start
+-- (events only; nothing on a purchase ever counts down).
+Rules.GUST = { every = 3600, lasts = 600, boost = 1 }
+Rules.EVENT_TEXT = { on = "Gust Hour! x%d %s for %d:%02d", soon = "Next Gust Hour in %d min" }
+
+-- Whether Gust Hour runs at `now`, and the seconds until it starts or ends.
+function Rules.gust(now: number): (boolean, number)
+	local into = now % Rules.GUST.every
+	if into < Rules.GUST.lasts then
+		return true, Rules.GUST.lasts - into
+	end
+	return false, Rules.GUST.every - into
+end
+
+-- The "event" source bonus for training at `now`.
+function Rules.gustBonus(now: number): number
+	return if Rules.gust(now) then Rules.GUST.boost else 0
+end
+
+function Rules.gustBanner(config: any, now: number): string
+	local on, left = Rules.gust(now)
+	if on then
+		local x, currency = 1 + Rules.GUST.boost, config.train.currency
+		return string.format(Rules.EVENT_TEXT.on, x, currency, left // 60, left % 60)
+	end
+	return string.format(Rules.EVENT_TEXT.soon, math.ceil(left / 60))
+end
+
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
 -- offline earnings on the first v2 join).
 Rules.migrations = {

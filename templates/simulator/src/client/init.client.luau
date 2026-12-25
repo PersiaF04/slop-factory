@@ -280,6 +280,26 @@ remotes.BoardSync.OnClientEvent:Connect(function(rows: { string })
 	end
 end)
 
+-- Gust Hour banner (timed event): live countdown on the server's clock.
+local banner = make("TextLabel", {
+	Size = UDim2.fromScale(0.3, 0.04),
+	Position = UDim2.fromScale(0.5, 0.26),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextScaled = true,
+	BackgroundTransparency = 0.5,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, banner)
+task.spawn(function()
+	while true do
+		local now = math.floor(workspace:GetServerTimeNow())
+		banner.Text = Rules.gustBanner(Config, now)
+		banner.BackgroundColor3 = if Rules.gust(now)
+			then Color3.fromRGB(255, 205, 70)
+			else Color3.fromRGB(40, 40, 60)
+		task.wait(1)
+	end
+end)
+
 -- Join toasts for the return hooks (server-granted): offline earnings and the daily streak.
 local toast = make("TextLabel", {
 	Size = UDim2.fromScale(0.5, 0.1),

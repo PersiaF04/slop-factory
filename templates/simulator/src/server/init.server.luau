@@ -127,6 +127,7 @@ end
 
 function train(player: Player, data: any)
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+	stack.event = { Rules.gustBonus(os.time()) } -- Gust Hour doubles training
 	local gain =
 		Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
 	economy:apply(

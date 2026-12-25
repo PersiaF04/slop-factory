@@ -235,4 +235,17 @@ return function(t)
 		data.zones = { cliffs = true, peak = true }
 		t.expect(Rules.bestZone(Config, data) == "peak")
 	end)
+
+	t.test("Gust Hour runs the first 10 minutes of each UTC hour and doubles training", function()
+		local hour = 1798200000 - 1798200000 % 3600
+		t.expect(Rules.gustBonus(hour) == 1 and Rules.gustBonus(hour + 599) == 1)
+		t.expect(Rules.gustBonus(hour + 600) == 0 and Rules.gustBonus(hour + 3599) == 0)
+		local on, left = Rules.gust(hour + 90)
+		t.expect(on and left == 510)
+		t.expect(Rules.gustBanner(Config, hour + 90) == "Gust Hour! x2 Breeze for 8:30")
+		t.expect(Rules.gustBanner(Config, hour + 600) == "Next Gust Hour in 50 min")
+		local stack = Rules.stack(Config, Rules.defaults(Config), {}, 0)
+		stack.event = { Rules.gustBonus(hour) }
+		t.expect(Rules.trainGain(Config, "meadow", Multipliers.total(stack)) == 2)
+	end)
 end
