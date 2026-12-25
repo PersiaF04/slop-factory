@@ -35,7 +35,9 @@ buttons:
   - { id: dropper5, name: Glow Vat, cost: 2400, kind: dropper, value: 60, interval: 3, requires: dropper4 }
   - { id: dropper6, name: Spore Tower, cost: 4800, kind: dropper, value: 120, interval: 3, requires: dropper5 }
 # Greedy play reaches the first rebirth in about 13 minutes with no wait over 2 (tests/Tycoon.spec.luau).
-rebirth: { currency: Cash, baseCost: 9000, growth: 1.5, bonusPerRebirth: 0.5, reset: [Cash] }
+# Each rebirth compounds +10% Cash while its cost grows x1.11, so the 7-day curve has no dead
+# zone and no runaway inflation (lune run tools/sim -- games/moss-mill/spec.yaml --days 7).
+rebirth: { currency: Cash, baseCost: 9000, growth: 1.11, bonusPerRebirth: 0.1, reset: [Cash] }
 idle: { maxOfflineSeconds: 7200, rate: 0.5 }
 # Co-play: +10% Cash for each friend on the server, up to four.
 social: { friendBonus: { perFriend: 0.1, maxFriends: 4 } }

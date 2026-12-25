@@ -155,7 +155,8 @@ function Rules.perks(config: any, owns: (passId: number) -> boolean): (number, b
 end
 
 -- Cash multiplier, the same stack as Multipliers.total: rebirth, cash-pass, event and friend
--- sources multiply.
+-- sources multiply. The rebirth bonus compounds (x1.1 a rebirth at 0.1) so it keeps pace with the
+-- rebirth cost's growth over days of play instead of falling behind it.
 function Rules.multiplier(
 	config: any,
 	data: any,
@@ -163,7 +164,7 @@ function Rules.multiplier(
 	eventBoost: number?,
 	friendBonus: number?
 ): number
-	local rebirth = 1 + config.rebirth.bonusPerRebirth * (data.rebirths or 0)
+	local rebirth = (1 + config.rebirth.bonusPerRebirth) ^ (data.rebirths or 0)
 	return rebirth * (1 + passBonus) * (1 + (eventBoost or 0)) * (1 + (friendBonus or 0))
 end
 
