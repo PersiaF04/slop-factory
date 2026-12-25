@@ -40,4 +40,21 @@ return function(t)
 		local sfx = urls["https://api.elevenlabs.io/v1/sound-generation"]
 		t.expect(sfx and sfx.text == Audio.WHOOSH and sfx.duration_seconds == 1)
 	end)
+
+	t.test("a clip series shares one whoosh and voices each clip under its own id", function()
+		local clips = { { id = "a-1", plan = plan }, { id = "a-2", plan = plan } }
+		t.expect(Audio.series(clips, {}, error) == nil)
+		local urls = {}
+		local files, audio = Audio.series(
+			clips,
+			{ ELEVENLABS_API_KEY = "xi-test" },
+			function(request)
+				table.insert(urls, request.url)
+				return { ok = true, statusCode = 200, body = "mp3" }
+			end
+		)
+		assert(files and audio, "expected audio")
+		t.expect(#urls == 3 and files["whoosh.mp3"] and files["a-1.mp3"] and files["a-2.mp3"])
+		t.expect(audio["a-2"].voice == "a-2.mp3" and audio["a-2"].whoosh == "whoosh.mp3")
+	end)
 end
