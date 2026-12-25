@@ -15,6 +15,7 @@ Hud.TEXT = {
 	bag = "Bag",
 	take = "Take",
 	turnIn = "Turn in",
+	rested = "Rested: +%d XP (kills pay double)",
 	level = "Lv %d: %d/%d XP",
 	takeGoal = "Take %s at the %s",
 	run = "Run %s",
@@ -75,6 +76,11 @@ end
 
 function Hud.status(level: number, xp: number, toNext: number, mana: number): string
 	return `Lv {level}  XP {xp}/{toNext}  Mana {math.floor(mana)}`
+end
+
+-- The rested pool under the status line; "" once spent.
+function Hud.rested(pool: number): string
+	return if pool > 0 then string.format(Hud.TEXT.rested, pool) else ""
 end
 
 -- A stat button: "+ Strength (7)" while points remain, else just the value.
