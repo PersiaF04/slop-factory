@@ -1,6 +1,7 @@
 local fs = require("@lune/fs")
 local Audience = require("../tools/factory/audience")
 local Contrast = require("../packages/framework/src/Contrast")
+local Layout = require("../packages/framework/src/device/Layout")
 local Spec = require("../tools/factory/spec")
 local Style = require("../packages/framework/src/Style")
 
@@ -13,6 +14,33 @@ return function(t)
 			Style.get(nil) == Style.PRESETS.classic and Style.get("anime") == Style.PRESETS.anime
 		)
 		t.expect(not pcall(Style.get, "sparkly"), "unknown styles fail loudly")
+	end)
+
+	t.test("size tokens scale linearly with the unit and the viewport scale", function()
+		for name, preset in Style.PRESETS do
+			local u = preset.unit
+			t.expect(type(u) == "number" and u > 0, `{name} has no unit`)
+			for _, scale in { 0.6, 1, 1.5 } do
+				t.expect(Style.space(preset, 3, scale) == u * 3 * scale, `{name} space`)
+				t.expect(Style.corner(preset, scale) == u * scale, `{name} corner`)
+				t.expect(Style.stroke(preset, scale) == u / 4 * scale, `{name} stroke`)
+				t.expect(Style.space(preset, 2, scale) == 2 * Style.space(preset, 1, scale))
+			end
+			t.expect(Style.space(preset, 1) == u and Style.text(preset, "title") >= 14)
+			t.expect(not pcall(Style.text, preset, "huge" :: any), "unknown levels fail")
+		end
+	end)
+
+	t.test("text never drops below 14 at the smallest phone scale", function()
+		local phone = Layout.scale({ X = 390, Y = 844 })
+		for name, preset in Style.PRESETS do
+			for level in Style.TEXT_STEPS do
+				local size = Style.text(preset, level :: any, phone)
+				t.expect(size >= 14 and size == math.floor(size), `{name} {level}: {size}`)
+			end
+			t.expect(Style.text(preset, "small", 0.6) == 14, name)
+		end
+		t.expect(Style.text(Style.get(), "body") == 18, "classic body matches Layout's base 18")
 	end)
 
 	t.test("every preset's colours parse and its title card is readable", function()
