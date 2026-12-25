@@ -9,7 +9,7 @@ return {
 	name = "Moonpetal Patch",
 	uniqueMechanic = "Grow moonpetal seeds on real time while weather events roll rare mutations",
 	slug = "moonpetal-patch",
-	saveVersion = 1,
+	saveVersion = 2,
 	theme = { primary = "#5f3dc4", accent = "#63e6be" },
 	currencies = { "Coins" },
 	coins = "Coins",
@@ -57,6 +57,10 @@ return {
 		{ id = "Shimmering", chance = 0.01, mult = 10 },
 		{ id = "Giant", chance = 0.05, mult = 3 },
 	},
+	-- Daily login streak: escalating coins for each day in a row (day 8 starts the list again).
+	daily = { rewards = { 20, 40, 60, 100, 150, 250, 500 } },
+	-- Crop index: harvest a seed plain and with every mutation to sell it for 50% more.
+	index = { setBonus = 0.5 },
 	monetization = {
 		products = { { id = 31, name = "Restock Now", grant = { action = "restock" } } },
 		passes = {

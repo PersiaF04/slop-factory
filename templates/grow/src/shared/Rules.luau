@@ -83,11 +83,49 @@ function Rules.harvest(
 	data.beds[tostring(bed)] = nil
 	local crop = { seed = planting.seed, mutation = Rules.mutation(config, random, boost) }
 	table.insert(data.crops, crop)
+	data.index[Rules.variant(crop.seed, crop.mutation)] = true
 	return crop
 end
 
--- A crop's sell price; one whose seed left the spec is worth nothing.
-function Rules.value(config: any, crop: any): number
+-- Crop index (data.index[key] = true once harvested): every seed plain plus each mutation.
+function Rules.variant(seed: string, mutation: string?): string
+	return `{seed}/{mutation or "Plain"}`
+end
+
+-- One seed's variants as { key, mutation? }, plain first.
+function Rules.variants(config: any, seed: string): { any }
+	local list = { { key = Rules.variant(seed) } }
+	for _, mutation in config.mutations do
+		table.insert(list, { key = Rules.variant(seed, mutation.id), mutation = mutation.id })
+	end
+	return list
+end
+
+-- A seed's set is complete once every variant was harvested: its crops sell for more.
+function Rules.setComplete(config: any, data: any, seed: string): boolean
+	for _, variant in Rules.variants(config, seed) do
+		if not data.index[variant.key] then
+			return false
+		end
+	end
+	return true
+end
+
+-- Index entries found and the total, for the HUD's completion %.
+function Rules.indexProgress(config: any, data: any): (number, number)
+	local found, total = 0, 0
+	for _, seed in config.seeds do
+		for _, variant in Rules.variants(config, seed.id) do
+			total += 1
+			found += if data.index[variant.key] then 1 else 0
+		end
+	end
+	return found, total
+end
+
+-- A crop's sell price, with the set bonus once `data` completed its seed's set; one whose
+-- seed left the spec is worth nothing.
+function Rules.value(config: any, crop: any, data: any?): number
 	local seed = Rules.seed(config, crop.seed)
 	if not seed then
 		return 0
@@ -98,6 +136,9 @@ function Rules.value(config: any, crop: any): number
 			mult = mutation.mult
 		end
 	end
+	if data and Rules.setComplete(config, data, crop.seed) then
+		mult *= 1 + config.index.setBonus
+	end
 	return math.floor(seed.sellValue * mult)
 end
 
@@ -105,7 +146,7 @@ end
 function Rules.sell(config: any, economy: any, owner: any, data: any): number
 	local total = 0
 	for _, crop in data.crops do
-		total += Rules.value(config, crop)
+		total += Rules.value(config, crop, data)
 	end
 	if total == 0 then
 		return 0
@@ -216,7 +257,16 @@ function Rules.view(config: any, data: any, bonus: number, now: number): { [stri
 		slots = Rules.slots(config, data, bonus),
 		expansionCost = Rules.expansionCost(config, data),
 		weather = weather and weather.id,
+		index = data.index,
 	}
+end
+
+-- The HUD's daily reward: claimable today (`streak` from DailyStreak.next, 0 once claimed),
+-- or tomorrow's day and reward as a preview so there is always a reason to come back.
+function Rules.daily(config: any, data: any, streak: number): { [string]: any }
+	local day = if streak > 0 then streak else (data.daily and data.daily.streak or 0) + 1
+	local rewards = config.daily.rewards
+	return { ready = streak > 0, day = day, reward = rewards[(day - 1) % #rewards + 1] }
 end
 
 -- Gives `owner` the first free plot (plots[i] is its owner or false); one plot per owner.
@@ -264,6 +314,17 @@ function Rules.actions(config: any, now: () -> number): { [string]: (any, any, a
 	}
 end
 
+-- Save migrations: v2 added the crop index, seeded from crops still waiting to be sold.
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.index = data.index or {}
+		for _, crop in data.crops or {} do
+			data.index[Rules.variant(crop.seed, crop.mutation)] = true
+		end
+		return data
+	end,
+}
+
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
 	for _, currency in config.currencies do
@@ -274,6 +335,7 @@ function Rules.defaults(config: any): { [string]: any }
 		seeds = {},
 		beds = {},
 		crops = {},
+		index = {},
 		extraSlots = 0,
 		shop = { stock = {}, restockAt = 0 },
 	}
