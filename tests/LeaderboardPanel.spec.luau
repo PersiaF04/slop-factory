@@ -1,3 +1,4 @@
+local FakeClient = require("./device/FakeClient")
 local LeaderboardPanel = require("../packages/framework/src/LeaderboardPanel")
 
 return function(t)
@@ -20,5 +21,50 @@ return function(t)
 			mine = { userId = 7, rank = 1, score = 9 },
 		})
 		t.expect(#onPage == 1, "caller already listed")
+	end)
+
+	t.test("panel mounts on fake Instances and asks for the open board", function()
+		local gui = FakeClient.make("ScreenGui", {})
+		local asks, sync, bound = {}, FakeClient.signal(), {}
+		local remotes = {
+			LeaderboardRequest = {
+				FireServer = function(_, board, page)
+					table.insert(asks, { board = board, page = page })
+				end,
+			},
+			LeaderboardSync = { OnClientEvent = sync },
+		}
+		local savedUi = LeaderboardPanel.ui
+		LeaderboardPanel.ui = FakeClient.ui
+		local mounted = LeaderboardPanel.mount(remotes, {
+			boards = { { id = "cash", title = "Cash" }, { id = "wins", title = "Wins" } },
+		}, { gui = gui, cas = FakeClient.cas(bound) })
+		LeaderboardPanel.ui = savedUi
+
+		t.expect(gui.ScreenInsets == "ScreenInsets.CoreUISafeInsets")
+		t.expect(#mounted.tabs == 2 and mounted.root.Parent == gui)
+		t.expect(mounted.gear._children[2].MinSize.x == 44, "touch floor on the gear")
+
+		t.expect(mounted.root.Visible == false, "starts closed")
+		mounted.gear.Activated:Fire()
+		t.expect(mounted.root.Visible == true and asks[1].board == "cash", "open asks board 1")
+
+		sync:Fire({ board = "cash", page = 1, entries = { { rank = 1, userId = 5, score = 9 } } })
+		t.expect(mounted.list._children[1].Text == "#1  5  9", "row from the reply")
+		sync:Fire({ board = "wins", page = 1, entries = {} })
+		t.expect(#mounted.list._children == 1, "other board's reply ignored")
+
+		mounted.tabs[2].Activated:Fire()
+		t.expect(asks[2].board == "wins", "tab switches and asks")
+		sync:Fire({
+			board = "wins",
+			page = 1,
+			entries = {},
+			mine = { userId = 7, rank = 4, score = 1 },
+		})
+		t.expect(mounted.list._children[2].Text == "You #4  1", "own row under empty row")
+
+		bound.LeaderboardsMenu("LeaderboardsMenu", "Begin")
+		t.expect(mounted.root.Visible == false, "action toggles closed")
 	end)
 end
