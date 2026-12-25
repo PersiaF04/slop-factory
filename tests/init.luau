@@ -143,6 +143,7 @@ local SPECS = {
 	RewardFx = require("./RewardFx.spec"),
 	Cues = require("./Cues.spec"),
 	SessionHooks = require("./SessionHooks.spec"),
+	Sounds = require("./Sounds.spec"),
 	Models = require("./Models.spec"),
 	MapKit = require("./MapKit.spec"),
 	DefenseKit = require("./DefenseKit.spec"),
