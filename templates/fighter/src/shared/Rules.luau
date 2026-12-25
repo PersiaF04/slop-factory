@@ -82,7 +82,7 @@ function Rules.defaults(config: any): { [string]: any }
 	return { currencies = currencies, stats = stats, trainedAt = 0, hitAt = 0, transformedAt = 0 }
 end
 
--- What the HUD shows: stats, total, rank and unlocked technique ids.
+-- What the HUD shows: stats, total, rank, unlocked technique ids and the last tier.
 function Rules.view(config: any, data: any): { [string]: any }
 	local total = Rules.total(config, data)
 	local rank = Rules.rank(config, total)
@@ -97,6 +97,7 @@ function Rules.view(config: any, data: any): { [string]: any }
 		rankName = rank.name,
 		techniques = techniques,
 		transformedAt = data.transformedAt or 0,
+		tier = data.transform and data.transform.tier, -- the tier started last
 	}
 end
 

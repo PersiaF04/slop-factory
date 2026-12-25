@@ -112,6 +112,18 @@ for i, item in store do
 	end)
 end
 
+-- Dress-up below the store: each accessory shows its price until owned, then wears it.
+local wardrobe = {}
+for i, accessory in Config.accessories do
+	wardrobe[accessory.id] = button(
+		"",
+		UDim2.fromScale(0.78, 0.2 + (#store + i - 1) * 0.1),
+		function()
+			remotes.Dress:FireServer(accessory.id)
+		end
+	)
+end
+
 -- The prestige: shown once the creature has evolved.
 local releaseButton = button(Config.lineage.name, UDim2.fromScale(0.3, 0.8), function()
 	remotes.Release:FireServer()
@@ -136,6 +148,13 @@ local function render()
 	local weekend = if view.event > 0 then ` · Weekend +{view.event}%` else ""
 	goals.Text = `{view.goal} · {view.longGoal}{together}{weekend}`
 	releaseButton.Visible = view.canRelease
+	for _, accessory in Config.accessories do
+		local owned = view.wardrobe and view.wardrobe[accessory.id]
+		local mark = if view.wearing == accessory.id then " *" else ""
+		wardrobe[accessory.id].Text = if owned
+			then `{accessory.name}{mark}`
+			else `{accessory.name} {accessory.cost}`
+	end
 	for stat, bar in bars do
 		local value = view.stats[stat] or 0
 		bar.fill.Size = UDim2.fromScale(value / Config.care.max, 1)

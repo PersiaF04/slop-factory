@@ -61,15 +61,31 @@ return function(t)
 		t.expect(Raid.multiplier(config, data, 8) == 3)
 	end)
 
-	t.test("transformation needs the total, doubles for its seconds, then cools down", function()
-		local weak, strong = fighter(0), fighter(500)
-		weak.stats.spirit = 10
-		t.expect(not Raid.transform(Config, weak, 0))
-		t.expect(Raid.transform(Config, strong, 0) and Raid.multiplier(Config, strong, 29) == 2)
-		t.expect(Raid.multiplier(Config, strong, 30) == 1)
-		local ok, reason = Raid.transform(Config, strong, 100)
-		t.expect(not ok and reason == "cooling down")
-		t.expect(Raid.transform(Config, strong, 150))
+	t.test(
+		"the first tier needs the total, charges, doubles for its seconds, cools down",
+		function()
+			local weak, strong = fighter(0), fighter(500)
+			weak.stats.spirit = 10
+			t.expect(not Raid.transform(Config, weak, 0))
+			t.expect(Raid.transform(Config, strong, 0) and Raid.multiplier(Config, strong, 1) == 1)
+			t.expect(
+				Raid.multiplier(Config, strong, 31) == 2
+					and Raid.multiplier(Config, strong, 32) == 1
+			)
+			local ok, reason = Raid.transform(Config, strong, 100)
+			t.expect(not ok and reason == "cooling down")
+			t.expect(Raid.transform(Config, strong, 152))
+		end
+	)
+
+	t.test("a single-form spec is one tier at its total, with no charge-up", function()
+		local config = table.clone(Config)
+		config.transformation =
+			{ name = "Glow", total = 100, multiplier = 2, seconds = 10, cooldown = 5 }
+		local data = fighter(0)
+		data.stats.spirit = 100
+		t.expect(Raid.transform(config, data, 0) and Raid.multiplier(config, data, 0) == 2)
+		t.expect(Raid.multiplier(config, data, 10) == 1 and Raid.transform(config, data, 15))
 	end)
 
 	t.test("hits need an unlocked technique and are server-paced", function()
@@ -88,9 +104,9 @@ return function(t)
 				Raid.start({ id = "x", name = "X", health = 15, reward = 5 }), fighter(30)
 			Raid.transform(Config, data, 0)
 			t.expect(
-				Raid.hit(Config, state, data, "a", "crash_spoon", 0) == 15 and state.health == 0
+				Raid.hit(Config, state, data, "a", "crash_spoon", 2) == 15 and state.health == 0
 			)
-			local _, reason = Raid.hit(Config, state, data, "a", "crash_spoon", 1)
+			local _, reason = Raid.hit(Config, state, data, "a", "crash_spoon", 3)
 			t.expect(reason == "already defeated")
 		end
 	)
