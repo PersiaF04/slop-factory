@@ -42,7 +42,9 @@ function Milestones.start(deps: Deps)
 	local now = deps.now or os.clock
 	local counts: { [any]: { [string]: number } } = {}
 	local lastWrite: { [any]: { [string]: number } } = {}
-	local boards = deps.leaderboards or {}
+	local boards: { [string]: any } = deps.leaderboards or {}
+	local badgeDefs: { { id: string, on: string, count: number? } } = deps.config.badges or {}
+	local boardDefs: { { id: string, stat: string } } = deps.config.leaderboards or {}
 
 	moments.onMark(function(player: any, kind: string, _detail: string?)
 		if player == nil then
@@ -52,7 +54,7 @@ function Milestones.start(deps: Deps)
 		local seen = counts[player] or {}
 		counts[player] = seen
 		seen[kind] = (seen[kind] or 0) + 1
-		for _, badge in deps.config.badges or {} do
+		for _, badge in badgeDefs do
 			local held = data and data.badges and data.badges[badge.id]
 			if badge.on == kind and seen[kind] >= (badge.count or 1) and not held then
 				deps.badges:award(player, data or {}, badge.id)
@@ -60,7 +62,7 @@ function Milestones.start(deps: Deps)
 		end
 		local wrote = lastWrite[player] or {}
 		lastWrite[player] = wrote
-		for _, board in deps.config.leaderboards or {} do
+		for _, board in boardDefs do
 			local at = now()
 			if not wrote[board.id] or at - wrote[board.id] >= Milestones.WRITE_EVERY then
 				local instance = boards[board.id]
