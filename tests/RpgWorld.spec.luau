@@ -86,4 +86,27 @@ return function(t)
 			t.expect(parts > 0 and parts < 5000, `{parts} parts`)
 		end)
 	end
+
+	-- The arena is walled (Devin Review on #781): the server must let players out and must not
+	-- leave a finished run's boss behind for the next one.
+	t.test(
+		"the server returns arena survivors to the gate and retires ended runs' bosses",
+		function()
+			local server = fs.readFile("templates/rpg/src/server/init.server.luau")
+			local function has(text: string): boolean
+				return string.find(server, text, 1, true) ~= nil
+			end
+			t.expect(
+				has("near(member, vector(dungeon.arena), World.ARENA)"),
+				"a way out after the boss"
+			)
+			t.expect(
+				has("CFrame.new(vector(dungeon.origin) - Vector3.new(0, 0, 6))"),
+				"back to the gate"
+			)
+			local _, retires = string.gsub(server, "retire%(player%)", "")
+			t.expect(retires == 4, `re-entry, leaving the party or game, respawning: {retires}`)
+			t.expect(has("if not reviving[player] then"), "a Revive keeps the run")
+		end
+	)
 end
