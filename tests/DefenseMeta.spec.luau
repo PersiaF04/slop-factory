@@ -165,6 +165,15 @@ return function(t)
 		t.expect(Meta.eventBoost({ rewards = Config.rewards }, LiveEvents, saturday) == 0)
 	end)
 
+	t.test("the overnight cache pays Coins per hour away, capped, never for a new save", function()
+		local seen = 1798200000
+		t.expect(Meta.offline(Config, seen, seen + 2 * 3600) == 40)
+		t.expect(Meta.offline(Config, seen, seen + 30 * 3600) == 240, "capped at 12 hours")
+		t.expect(Meta.offline(Config, 0, seen) == 0 and Meta.offline(Config, seen, seen - 60) == 0)
+		t.expect(Meta.offline({ rewards = Config.rewards }, seen, seen + 3600) == 0)
+		t.expect(Meta.migrations[2]({ dry = 1 }).seenAt == 0)
+	end)
+
 	t.test("only a win pays summon currency, scaled by difficulty", function()
 		local function gems(result, difficulty)
 			return Meta.summonReward(
