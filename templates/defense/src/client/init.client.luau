@@ -15,6 +15,7 @@ local Feel = require(ReplicatedStorage.Defense.Feel)
 local Goals = require(ReplicatedStorage.Defense.Goals)
 local Meta = require(ReplicatedStorage.Defense.Meta)
 local Odds = require(ReplicatedStorage.Framework.Odds)
+local Panels = require(ReplicatedStorage.Framework.Panels)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -362,28 +363,30 @@ remotes:WaitForChild("RewardToast").OnClientEvent:Connect(function(pull)
 	end
 end)
 
--- The menu column (#729): every panel starts closed and only one is open at a time.
-local panels = {
-	{ "Units", lobby, function()
-		lobby.Visible = not lobby.Visible
-	end },
-	{ "Daily", streak.root, streak.toggle },
-	{ "Settings", accessibility.root, accessibility.toggle },
+-- The menu column (#729): every panel starts closed and Panels.exclusive keeps at most one
+-- open, however it opened (menu button, key or gamepad binding).
+local roots: { [string]: any } =
+	{ units = lobby, daily = streak.root, settings = accessibility.root }
+if boards then
+	roots.boards = boards.root
+end
+Panels.exclusive(roots, function(root, fn)
+	root:GetPropertyChangedSignal("Visible"):Connect(fn)
+end)
+local menu = {
+	{ "Units", "units" },
+	{ "Daily", "daily" },
+	{ "Settings", "settings" },
 }
 if boards then
-	table.insert(panels, 3, { "Boards", boards.root, boards.toggle })
+	table.insert(menu, 3, { "Boards", "boards" })
 end
 local dailyButton
-for i, entry in panels do
+for i, entry in menu do
 	local made = button(entry[1], Slots.menu, function()
-		for _, other in panels do
-			if other ~= entry then
-				other[2].Visible = false
-			end
-		end
-		entry[3]()
+		Panels.toggle(roots, entry[2])
 	end, i)
-	if entry[1] == "Daily" then
+	if entry[2] == "daily" then
 		dailyButton = made
 	end
 end
