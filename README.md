@@ -38,7 +38,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 
 | Template | Loop |
 | --- | --- |
-| `simulator` | train, hatch eggs, unlock zones, rebirth |
+| `simulator` | train, hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10 |
 | `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth |
 | `obby` | stages and checkpoints |
 | `collector` | collect off a belt into a base, lock it, steal and trade |
