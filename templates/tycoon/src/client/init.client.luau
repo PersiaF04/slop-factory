@@ -18,6 +18,7 @@ local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
+local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
 local Visits = require(ReplicatedStorage.Framework.Visits)
@@ -221,9 +222,28 @@ local function refresh()
 	social.Visible = social.Text ~= ""
 end
 
+-- Session summary (#295 part 20): what this session earned and the gap to the next rebirth,
+-- one tap away whenever the player pauses.
+local session = Rules.session()
+local sessionPanel = label({
+	Size = UDim2.fromScale(0.4, 0.2),
+	Position = UDim2.fromScale(0.3, 0.32),
+	Visible = false,
+})
+button(Rules.SESSION.button, 0.38, 0.7, function()
+	local cost = Rebirth.cost(Config.rebirth, player:GetAttribute("Rebirths") or 0)
+	local lines = SessionHooks.summary(
+		Rules.sessionGains(Config, session),
+		Rules.sessionMilestone(cashTarget, cost)
+	)
+	sessionPanel.Text = table.concat(lines, "\n")
+	sessionPanel.Visible = not sessionPanel.Visible
+end)
+
 -- Game feel (#295): the server confirms each action; a jam is the comedy block's funny fail.
 task.spawn(function()
 	ReplicatedStorage:WaitForChild("Feel").OnClientEvent:Connect(function(action: string, n: number)
+		Rules.record(session, action, n)
 		if action == "Buy" then
 			Feedback.play(gui, "Buy", "reward", { amount = n, target = cash })
 		elseif action == "Collect" then
