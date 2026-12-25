@@ -11,6 +11,32 @@ local Trade = {}
 Trade.SIZE = 3 -- creatures per side
 Trade.MAX_VALUE_RATIO = 4 -- the bigger side is worth at most 4x the smaller (no lopsided scams)
 
+-- Trade panel strings (string table, never literals in the client).
+Trade.TEXT = {
+	ask = "Trade with %s",
+	asked = "%s wants to trade: tap Trade with %s",
+	offers = "Trading with %s\nYou offer %d (tap your roster)\nThey offer: %s",
+	confirm = "Confirm",
+	waiting = "Waiting for them",
+	cancel = "Cancel",
+}
+
+function Trade.label(key: string, ...: any): string
+	return string.format(Trade.TEXT[key], ...)
+end
+
+-- The offer with `uid` added, or removed when it is already in (at most SIZE).
+function Trade.toggle(offer: { string }, uid: string): { string }
+	local next = table.clone(offer)
+	local at = table.find(next, uid)
+	if at then
+		table.remove(next, at)
+	elseif #next < Trade.SIZE then
+		table.insert(next, uid)
+	end
+	return next
+end
+
 -- What Trades' getData returns: the roster as an inventory, with the real save behind it.
 -- `extra` is the player's pass roster slots, so capacity is checked per player.
 function Trade.view(data: any, extra: number): any
