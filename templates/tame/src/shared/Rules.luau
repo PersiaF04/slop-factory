@@ -289,7 +289,6 @@ function Rules.defaults(): { [string]: any }
 		cooldownUntil = 0,
 		lastSeen = 0,
 		blessings = 0,
-		badges = {},
 	}
 end
 
