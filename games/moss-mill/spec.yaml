@@ -18,7 +18,7 @@ promo:
     ["From one dropper to a moss empire", "My mill makes money while I sleep", "Rate my moss factory"]
   moments:
     - { kind: milestone, text: the Lichen Kiln switches on }
-    - { kind: rebirth, text: rebirthing for a quarter more cash }
+    - { kind: rebirth, text: rebirthing for half again more cash }
 saveVersion: 1
 theme: { primary: "#2f9e44", accent: "#fab005" }
 currencies: [Cash]
@@ -27,11 +27,15 @@ plots: 6
 # Build order: each button shows once the one it requires is built.
 buttons:
   - { id: dropper1, name: Spore Dropper, cost: 0, kind: dropper, value: 1, interval: 1 }
-  - { id: conveyor, name: Root Belt, cost: 50, kind: conveyor, requires: dropper1 }
-  - { id: dropper2, name: Moss Press, cost: 200, kind: dropper, value: 5, interval: 2, requires: conveyor }
-  - { id: walls, name: Bark Walls, cost: 500, kind: wall, requires: dropper2 }
-  - { id: dropper3, name: Lichen Kiln, cost: 2500, kind: dropper, value: 40, interval: 4, requires: walls }
-rebirth: { currency: Cash, baseCost: 10000, growth: 2, bonusPerRebirth: 0.25, reset: [Cash] }
+  - { id: conveyor, name: Root Belt, cost: 40, kind: conveyor, requires: dropper1 }
+  - { id: dropper2, name: Moss Press, cost: 100, kind: dropper, value: 5, interval: 2, requires: conveyor }
+  - { id: walls, name: Bark Walls, cost: 300, kind: wall, requires: dropper2 }
+  - { id: dropper3, name: Fern Funnel, cost: 400, kind: dropper, value: 14, interval: 2, requires: walls }
+  - { id: dropper4, name: Lichen Kiln, cost: 1200, kind: dropper, value: 40, interval: 4, requires: dropper3 }
+  - { id: dropper5, name: Glow Vat, cost: 2400, kind: dropper, value: 60, interval: 3, requires: dropper4 }
+  - { id: dropper6, name: Spore Tower, cost: 4800, kind: dropper, value: 120, interval: 3, requires: dropper5 }
+# Greedy play reaches the first rebirth in about 13 minutes with no wait over 2 (tests/Tycoon.spec.luau).
+rebirth: { currency: Cash, baseCost: 9000, growth: 1.5, bonusPerRebirth: 0.5, reset: [Cash] }
 idle: { maxOfflineSeconds: 7200, rate: 0.5 }
 monetization:
   # Placeholder ids until the products exist on Roblox.

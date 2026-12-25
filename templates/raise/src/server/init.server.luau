@@ -23,7 +23,11 @@ local Validate = require(Framework.Validate)
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = Rules.defaults(Config),
+		migrations = Rules.migrations,
+	}),
 })
 local economy = Economy.new(Config.currencies, function(player, currency, balance)
 	local stats = player:FindFirstChild("leaderstats")
@@ -111,6 +115,21 @@ care.OnServerEvent:Connect(Remote.guard({
 		local data = saves.get(player)
 		if data and Rules.care(Config, economy, player, data, id) then
 			onboarding.did(player, "Care")
+			refresh(player, data)
+		end
+	end,
+}))
+
+-- Release takes no arguments: the server checks the creature has evolved.
+local release = Instance.new("RemoteEvent")
+release.Name, release.Parent = "Release", remotes
+release.OnServerEvent:Connect(Remote.guard({
+	checks = {},
+	limiter = RateLimit.new(2, 1),
+	handler = function(player)
+		local data = saves.get(player)
+		if data and Rules.release(Config, data) then
+			analytics.custom(player, `Released_{#data.sanctuary}`)
 			refresh(player, data)
 		end
 	end,
