@@ -103,5 +103,10 @@ return function(t)
 		end
 		local written, problem = Starter.write("collector", "goofball-heist", "games")
 		t.expect(written == nil and string.find(problem or "", "already exists", 1, true) ~= nil)
+		local root = "build/test-starter-captures"
+		local spec = Starter.write("collector", "starter-demo", root)
+		local readme = fs.isFile(`{root}/starter-demo/captures/README.md`)
+		fs.removeDir(root)
+		t.expect(spec ~= nil and readme, "init gives the new game its captures README")
 	end)
 end
