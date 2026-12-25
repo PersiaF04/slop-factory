@@ -103,7 +103,9 @@ local function check(
 	for _, row in adapted do
 		-- The Our file cell is `path`, optionally followed by a note: "`path` (trade journal)".
 		row[1] = string.match(row[1], "^`([^`]+)`") or row[1]
-		byFile[row[1]] = row
+		-- A file may take ideas from several sources: one row each, "`path` (note)".
+		byFile[row[1]] = byFile[row[1]] or {}
+		table.insert(byFile[row[1]], row[2] or "")
 		if not ALLOWED[row[3] or ""] then
 			table.insert(errors, `Adapted row for {row[1]} has licence {row[3]}`)
 		end
@@ -123,11 +125,14 @@ local function check(
 		end
 	end
 	for path, url in markers do
-		local row = byFile[path]
-		if not row then
+		local sources = byFile[path]
+		if not sources then
 			table.insert(errors, `{path} credits "Adapted from {url}" but has no Adapted row`)
-		elseif not string.find(row[2] or "", url, 1, true) then
-			table.insert(errors, `{path}: Adapted row credits {row[2]}, header credits {url}`)
+		elseif not string.find(table.concat(sources, " "), url, 1, true) then
+			table.insert(
+				errors,
+				`{path}: Adapted rows credit {table.concat(sources, ", ")}, header credits {url}`
+			)
 		end
 	end
 	return errors
@@ -196,4 +201,33 @@ return function(t)
 			t.expect(string.find(text, "no Adapted row", 1, true), text)
 		end
 	)
+
+	t.test("a file with two Adapted rows passes when one credits its header's source", function()
+		local function rows(second: string)
+			return "## Dependencies\n\n| Name | Version | Licence | Copyright | Source | Licence text |\n| --- |\n"
+				.. "## Adapted\n\n| Our file | Adapted from | Licence | Copyright | What we took |\n"
+				.. "| --- | --- | --- | --- | --- |\n"
+				.. "| `a/Style.luau` (sizes) | [x/one](https://example.com/x/one) | MIT | x | the idea |\n"
+				.. "| `a/Style.luau` (motion) | "
+				.. second
+				.. " | MIT | y | the idea |\n"
+		end
+		local function run(second: string, header: string)
+			return check(
+				rows(second),
+				"echo nothing vendored here",
+				{ ["a/Style.luau"] = header },
+				function()
+					return true
+				end
+			)
+		end
+		local ok = run("[y/two](https://example.com/y/two)", "x/one")
+		t.expect(#ok == 0, table.concat(ok, "\n"))
+		local bad = run("[y/two](https://example.com/y/two)", "z/three")
+		t.expect(
+			#bad == 1 and string.find(bad[1], "header credits z/three", 1, true) ~= nil,
+			table.concat(bad, "\n")
+		)
+	end)
 end
