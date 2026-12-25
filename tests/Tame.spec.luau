@@ -114,4 +114,10 @@ return function(t)
 		end
 		t.expect(Rules.SYNC_EVERY >= 1)
 	end)
+
+	t.test("roster labels show name, level and following", function()
+		local fox = { id = "ember_fox", bond = 60, following = true }
+		t.expect(Rules.rosterLabel(Config, fox) == "Ember Fox Lv 2 (following)")
+		t.expect(Rules.rosterLabel(Config, { id = "gone", bond = 0 }) == "gone Lv 1")
+	end)
 end
