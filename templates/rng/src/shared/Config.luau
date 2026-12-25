@@ -45,4 +45,14 @@ return {
 			{ id = 43, name = "Lucky Charm", perk = { luck = 2 } },
 		},
 	},
+	-- Spec badges award on marked moments (#327); badgeId is a publish-time placeholder.
+	badges = {
+		{
+			id = "firstRare",
+			name = "Lucky Sash",
+			description = "Roll your first rare sash",
+			badgeId = 5,
+			on = "rare-pull",
+		},
+	},
 }

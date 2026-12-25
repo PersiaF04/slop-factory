@@ -363,7 +363,9 @@ remote("LeaderboardSync")
 Leaderboards.serve(remotes, { topPower = board })
 -- Badges award on marked moments; boards serve on request through guarded remotes (#327).
 local badgeIds: { [string]: number } = {}
-for _, badge in Config.badges or {} do
+-- The spec's badges, if any (games add them; the template ships none).
+local badgeDefs: { any } = (Config :: any).badges or {}
+for _, badge in badgeDefs do
 	badgeIds[badge.id] = badge.badgeId or 0 -- placeholder until publish creates it
 end
 local badges = Badges.new(badgeIds, {
@@ -375,7 +377,7 @@ local badges = Badges.new(badgeIds, {
 	end,
 })
 local milestones = Milestones.start({
-	config = Config,
+	config = Config :: any,
 	saves = saves,
 	badges = badges,
 	leaderboards = { topPower = board },
