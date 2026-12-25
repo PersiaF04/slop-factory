@@ -11,10 +11,19 @@ local SessionHooks = {}
 
 export type Cell = { streak: number, reward: number, state: string } -- claimed | today | next | locked
 export type Away = { amount: number, currency: string, seconds: number }
-export type Milestone = { name: string, progress: number, needed: number }
+-- `rate`: progress per second at the current pace, for an ETA (engagement rule 4: the next goal
+-- is shown with how long it takes, not left for the player to remember).
+export type Milestone = { name: string, progress: number, needed: number, rate: number? }
 
 SessionHooks.CALENDAR_DAYS = 7
 SessionHooks.AWAY_CAP_SECONDS = 8 * 3600 -- offline earnings stop after one sleep
+SessionHooks.MAX_AWAY_CAP_SECONDS = 24 * 3600 -- an upgraded cap never passes one day (rule 11)
+
+-- The offline cap after `extraSeconds` of upgrades, never under 8 h or over 24 h.
+function SessionHooks.awayCap(extraSeconds: number?): number
+	local cap = SessionHooks.AWAY_CAP_SECONDS + math.max(0, extraSeconds or 0)
+	return math.min(cap, SessionHooks.MAX_AWAY_CAP_SECONDS)
+end
 
 -- The streak calendar: one cell per reward day, today's claim marked, tomorrow's reward
 -- previewed so there is always a reason to come back.
@@ -42,8 +51,8 @@ end
 
 -- Offline earnings on return: `rate` per second for `away` seconds, capped so a night
 -- away never out-earns playing. Nothing when the break was under a minute.
-function SessionHooks.away(currency: string, rate: number, awaySeconds: number): Away?
-	local seconds = math.min(awaySeconds, SessionHooks.AWAY_CAP_SECONDS)
+function SessionHooks.away(currency: string, rate: number, awaySeconds: number, cap: number?): Away?
+	local seconds = math.min(awaySeconds, cap or SessionHooks.AWAY_CAP_SECONDS)
 	local amount = math.floor(rate * seconds)
 	if awaySeconds < 60 or amount <= 0 then
 		return nil
@@ -66,8 +75,13 @@ function SessionHooks.countdown(endsAt: number, now: number): string
 end
 
 -- The session-end summary lines: what was earned this session, then how close the next
--- milestone is. Empty gains say so rather than listing nothing.
-function SessionHooks.summary(gains: { [string]: number }, milestone: Milestone?): { string }
+-- milestone is (with an ETA when its rate is known), then the offline cap when `awayCap` is
+-- given, so the exit screen says how long progress keeps going. Empty gains say so.
+function SessionHooks.summary(
+	gains: { [string]: number },
+	milestone: Milestone?,
+	awayCap: number?
+): { string }
 	local lines = {}
 	for currency, amount in gains do
 		if amount ~= 0 then
@@ -79,10 +93,17 @@ function SessionHooks.summary(gains: { [string]: number }, milestone: Milestone?
 	end
 	if milestone then
 		local gap = math.max(0, milestone.needed - milestone.progress)
+		local rate = milestone.rate or 0
+		local eta = if gap > 0 and rate > 0
+			then ` (about {SessionHooks.countdown(math.ceil(gap / rate), 0)})`
+			else ""
 		table.insert(
 			lines,
-			if gap > 0 then `{gap} to {milestone.name}` else `{milestone.name} reached`
+			if gap > 0 then `{gap} to {milestone.name}{eta}` else `{milestone.name} reached`
 		)
+	end
+	if awayCap then
+		table.insert(lines, `Offline progress keeps going for up to {awayCap // 3600} h`)
 	end
 	return lines
 end
