@@ -18,8 +18,11 @@ return function(t)
 	end)
 
 	t.test("every exported post has its own code; no link before a live place", function()
+		-- Kite Rush now has a live place, so drop it to test the before-launch captions.
+		local draft = table.clone(spec)
+		draft.publish = nil
 		local seen = {}
-		for platform, posts in Export.manifests(spec) do
+		for platform, posts in Export.manifests(draft) do
 			for _, post in posts do
 				local where, variant = Attribution.parse(post.code)
 				t.expect(where == platform and `{variant}.mp4` == post.file, post.code)
