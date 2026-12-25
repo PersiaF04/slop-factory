@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Raise.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Raise.Rules)
 local remotes = ReplicatedStorage:WaitForChild("RaiseRemotes")
@@ -37,7 +38,10 @@ local function button(text: string, position: UDim2, onTap: () -> ()): TextButto
 	})
 	make("UICorner", b, {})
 	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
-	b.Activated:Connect(onTap)
+	b.Activated:Connect(function()
+		Feedback.play(gui, "Tap", "tap", { target = b })
+		onTap()
+	end)
 	return b
 end
 
@@ -162,9 +166,35 @@ local function render()
 	end
 end
 
+-- Game feel (#295): every server-confirmed change answers with Feedback.
 remotes:WaitForChild("CreatureSync").OnClientEvent:Connect(function(next)
+	local moments = Rules.moments(Config, view, next)
 	view = next
 	render()
+	if moments.care then
+		Feedback.play(gui, "Care", "reward", { amount = moments.care })
+	end
+	if moments.evolve then
+		Feedback.play(gui, "Evolve", "wow", { target = header })
+	end
+	if moments.release then
+		Feedback.play(gui, "Release", "wow", { target = header })
+	end
+	if moments.dress then
+		Feedback.play(gui, "Dress", "reward")
+	end
+	if moments.neglect then
+		Feedback.play(gui, "Neglect", "fail", { target = growth })
+	end
+end)
+-- Big coin gains (the daily streak, the overnight share) pop their amount.
+local balance = player:WaitForChild("leaderstats"):WaitForChild(Config.coins) :: IntValue
+local last = balance.Value
+balance.Changed:Connect(function(value)
+	if value - last >= 10 then
+		Feedback.play(gui, "Collect", "reward", { amount = value - last })
+	end
+	last = value
 end)
 task.spawn(function()
 	while true do

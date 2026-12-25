@@ -36,4 +36,16 @@ return function(t)
 		t.expect(surge.totalWeight == 70 + 25 * 3 + 5 * 3, `{surge.totalWeight}`)
 		t.expect(#Collectibles.new(spec).rarities == 3, "the base spec is untouched")
 	end)
+
+	t.test("followers bond overnight at half rate, capped at 8 hours", function()
+		local data = Rules.defaults()
+		data.roster = { c1 = { id = "ember_fox", bond = 0, following = true } }
+		data.roster.c2 = { id = "frost_owl", bond = 5 }
+		t.expect(Hooks.offlineBond(Config, data, T0) == 0 and data.lastSeen == T0, "first join")
+		t.expect(Hooks.offlineBond(Config, data, T0 + 600) == 300 and data.roster.c1.bond == 300)
+		t.expect(data.roster.c2.bond == 5, "only followers bond")
+		t.expect(Hooks.offlineBond(Config, data, T0 + 600 + 3 * 86400) == 8 * 3600 / 2)
+		t.expect(Hooks.offlineBond(Config, data, T0) == 0, "a clock going back pays nothing")
+		t.expect(Rules.migrations[1]({ roster = {} }).lastSeen == 0)
+	end)
 end
