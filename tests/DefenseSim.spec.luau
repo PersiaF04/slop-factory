@@ -51,6 +51,25 @@ return function(t)
 		t.expect(boss.lives == 25)
 	end)
 
+	t.test("step reports each cleared wave once and each boss killed", function()
+		local match = Sim.new(Config, "easy", { "a" })
+		match.towers.t1 =
+			{ owner = "a", unit = "pebble_flinger", spot = 1, level = 0, mode = "first" }
+		Sim.startWave(Config, match)
+		match.queue = {
+			{ id = "slug", health = 1, speed = 4, reward = 6, at = 0 },
+			{ id = "toad", health = 1, speed = 4, reward = 0, at = 0 },
+		}
+		local seen = {}
+		repeat
+			for _, event in Sim.step(Config, match, 1, noBonus) do
+				table.insert(seen, `{event.kind}:{event.detail}`)
+			end
+		until #match.queue == 0 and next(match.enemies) == nil
+		t.expect(table.concat(seen, ",") == "boss-kill:toad,wave-clear:1", table.concat(seen, ","))
+		t.expect(#Sim.step(Config, match, 1, noBonus) == 0, "a cleared wave is reported once")
+	end)
+
 	t.test("clearing the last wave wins", function()
 		local match = Sim.new(Config, "normal", { "a" })
 		match.wave = Config.match.waves - 1
@@ -60,6 +79,7 @@ return function(t)
 		match.queue = { { id = "slug", health = 1, speed = 4, reward = 6, at = match.time } }
 		clear(match, 1)
 		t.expect(match.result == "won" and match.lives == 20 and match.cash.a == 256)
+		t.expect(match.bounty == 6, "kills add to the match bounty")
 	end)
 
 	t.test("one big step plays out like many small ones", function()

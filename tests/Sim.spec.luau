@@ -73,12 +73,17 @@ return function(t)
 		t.expect(string.find(Engine.breaks(report, rules)[1], "inflation on day 2", 1, true))
 	end)
 
-	t.test("the simulator model is deterministic and reaches a first rebirth by day 3", function()
+	t.test("the simulator model is deterministic and reaches a first rebirth on day 1", function()
 		local text = fs.readFile("games/kite-rush/spec.yaml")
 		local a, b = Sim.spec(text, 7), Sim.spec(text, 7)
 		t.expect(#a.unlocks == #b.unlocks and a.firstRebirth == b.firstRebirth)
 		local first = tonumber(string.match(a.firstRebirth, "^%d+"))
-		t.expect(first and first > day and first < 3 * day, a.firstRebirth)
+		t.expect(first and first < day, `rebirth is a session goal: {a.firstRebirth}`)
+		local upgrades = 0
+		for _, unlock in a.unlocks do
+			upgrades += if string.find(unlock.goal, "^Bigger Kite") then 1 else 0
+		end
+		t.expect(upgrades > 100, "the upgrade track keeps a buy in reach")
 	end)
 
 	-- CI gate: every golden game with an economy model keeps the curve rules, except games waiting
@@ -99,7 +104,14 @@ return function(t)
 	end)
 
 	t.test("the CLI prints the report and exits 1 on a broken curve", function()
-		local spec = "games/kite-rush/spec.yaml"
+		-- Kite Rush with the old steep rebirth price (x1.6 a rebirth) breaks the curve.
+		local text = fs.readFile("games/kite-rush/spec.yaml")
+		local steep =
+			string.gsub(text, "baseCost: 100000, growth: 1.15", "baseCost: 100000, growth: 1.6")
+		t.expect(steep ~= text, "kite-rush rebirth line changed: update this test")
+		fs.writeDir("build")
+		local spec = "build/sim-steep.yaml"
+		fs.writeFile(spec, steep)
 		local week = process.spawn("lune", { "run", "tools/sim", "--", spec, "--days", "7" })
 		t.expect(
 			week.code == 1 and string.find(week.stdout, "FAIL dead zone", 1, true),

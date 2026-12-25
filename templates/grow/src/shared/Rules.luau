@@ -83,11 +83,59 @@ function Rules.harvest(
 	data.beds[tostring(bed)] = nil
 	local crop = { seed = planting.seed, mutation = Rules.mutation(config, random, boost) }
 	table.insert(data.crops, crop)
+	data.index[Rules.variant(crop.seed, crop.mutation)] = true
 	return crop
 end
 
--- A crop's sell price; one whose seed left the spec is worth nothing.
-function Rules.value(config: any, crop: any): number
+-- Crop index (data.index[key] = true once harvested): every seed plain plus each mutation.
+function Rules.variant(seed: string, mutation: string?): string
+	return `{seed}/{mutation or "Plain"}`
+end
+
+-- One seed's variants as { key, mutation? }, plain first.
+function Rules.variants(config: any, seed: string): { any }
+	local list = { { key = Rules.variant(seed) } }
+	for _, mutation in config.mutations do
+		table.insert(list, { key = Rules.variant(seed, mutation.id), mutation = mutation.id })
+	end
+	return list
+end
+
+-- A seed's set is complete once every variant was harvested: its crops sell for more.
+function Rules.setComplete(config: any, data: any, seed: string): boolean
+	for _, variant in Rules.variants(config, seed) do
+		if not data.index[variant.key] then
+			return false
+		end
+	end
+	return true
+end
+
+-- Index entries found and the total, for the HUD's completion %.
+function Rules.indexProgress(config: any, data: any): (number, number)
+	local found, total = 0, 0
+	for _, seed in config.seeds do
+		for _, variant in Rules.variants(config, seed.id) do
+			total += 1
+			found += if data.index[variant.key] then 1 else 0
+		end
+	end
+	return found, total
+end
+
+-- A 1%-or-rarer mutation is announced to the whole server (show-off, social proof).
+function Rules.announces(config: any, mutation: string?): boolean
+	for _, entry in config.mutations do
+		if entry.id == mutation then
+			return entry.chance <= 0.01
+		end
+	end
+	return false
+end
+
+-- A crop's sell price, with the set bonus once `data` completed its seed's set; one whose
+-- seed left the spec is worth nothing.
+function Rules.value(config: any, crop: any, data: any?): number
 	local seed = Rules.seed(config, crop.seed)
 	if not seed then
 		return 0
@@ -98,6 +146,9 @@ function Rules.value(config: any, crop: any): number
 			mult = mutation.mult
 		end
 	end
+	if data and Rules.setComplete(config, data, crop.seed) then
+		mult *= 1 + config.index.setBonus
+	end
 	return math.floor(seed.sellValue * mult)
 end
 
@@ -105,7 +156,7 @@ end
 function Rules.sell(config: any, economy: any, owner: any, data: any): number
 	local total = 0
 	for _, crop in data.crops do
-		total += Rules.value(config, crop)
+		total += Rules.value(config, crop, data)
 	end
 	if total == 0 then
 		return 0
@@ -216,6 +267,7 @@ function Rules.view(config: any, data: any, bonus: number, now: number): { [stri
 		slots = Rules.slots(config, data, bonus),
 		expansionCost = Rules.expansionCost(config, data),
 		weather = weather and weather.id,
+		index = data.index,
 	}
 end
 
@@ -248,6 +300,35 @@ function Rules.release(plots: { any }, owner: any): number?
 	return index
 end
 
+-- Where bed `bed` sits on its 80-stud plot, as an (x, z) offset from the plot's centre: rows
+-- of six 8-stud patches behind the sell stand (z = -36), so 24 beds fit with room to walk.
+function Rules.bedOffset(bed: number): (number, number)
+	local col, row = (bed - 1) % 6, (bed - 1) // 6
+	return (col - 2.5) * 11, row * 11 - 20
+end
+
+-- A plant's height in studs at `progress`: a sprout at 0.5 rising to 4 when ripe.
+function Rules.plantHeight(progress: number): number
+	return 0.5 + 3.5 * math.clamp(progress, 0, 1)
+end
+
+-- The next garden to visit after `current` among `hosts` (user ids in the server), skipping
+-- `me` and wrapping around; nil when nobody else is here.
+function Rules.nextHost(hosts: { number }, me: number, current: number?): number?
+	local sorted = table.clone(hosts)
+	table.sort(sorted)
+	local first = nil
+	for _, id in sorted do
+		if id ~= me then
+			first = first or id
+			if current and id > current then
+				return id
+			end
+		end
+	end
+	return first
+end
+
 -- A bed's HUD text: empty, growing with its percentage, or ready to harvest.
 function Rules.label(config: any, planting: any, now: number): (string, boolean)
 	if not planting then
@@ -272,6 +353,17 @@ function Rules.actions(config: any, now: () -> number): { [string]: (any, any, a
 	}
 end
 
+-- Save migrations: v2 added the crop index, seeded from crops still waiting to be sold.
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.index = data.index or {}
+		for _, crop in data.crops or {} do
+			data.index[Rules.variant(crop.seed, crop.mutation)] = true
+		end
+		return data
+	end,
+}
+
 function Rules.defaults(config: any): { [string]: any }
 	local currencies = {}
 	for _, currency in config.currencies do
@@ -282,6 +374,7 @@ function Rules.defaults(config: any): { [string]: any }
 		seeds = {},
 		beds = {},
 		crops = {},
+		index = {},
 		extraSlots = 0,
 		shop = { stock = {}, restockAt = 0 },
 	}

@@ -6,6 +6,8 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Raise.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
@@ -19,6 +21,15 @@ local primary = Color3.fromHex(Config.theme.primary)
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "RaiseUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+
+-- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
+-- which Feedback plays honour (#340).
+remotes:WaitForChild("SetAccessibility")
+local settings = Accessibility.defaults()
+remotes:WaitForChild("AccessibilitySync").OnClientEvent:Connect(function(next)
+	settings = next
+end)
+AccessibilityPanel.mount(remotes, nil, { gui = gui })
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 
 local function make(class: string, parent: Instance, props: { [string]: any }): any
@@ -47,7 +58,7 @@ local function button(text: string, position: UDim2, onTap: () -> ()): TextButto
 	make("UICorner", b, {})
 	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
 	b.Activated:Connect(function()
-		Feedback.play(gui, "Tap", "tap", { target = b })
+		Feedback.play(gui, "Tap", "tap", { target = b, settings = settings })
 		onTap()
 	end)
 	return b
@@ -180,19 +191,19 @@ remotes:WaitForChild("CreatureSync").OnClientEvent:Connect(function(next)
 	view = next
 	render()
 	if moments.care then
-		Feedback.play(gui, "Care", "reward", { amount = moments.care })
+		Feedback.play(gui, "Care", "reward", { amount = moments.care, settings = settings })
 	end
 	if moments.evolve then
-		Feedback.play(gui, "Evolve", "wow", { target = header })
+		Feedback.play(gui, "Evolve", "wow", { target = header, settings = settings })
 	end
 	if moments.release then
-		Feedback.play(gui, "Release", "wow", { target = header })
+		Feedback.play(gui, "Release", "wow", { target = header, settings = settings })
 	end
 	if moments.dress then
-		Feedback.play(gui, "Dress", "reward")
+		Feedback.play(gui, "Dress", "reward", { settings = settings })
 	end
 	if moments.neglect then
-		Feedback.play(gui, "Neglect", "fail", { target = growth })
+		Feedback.play(gui, "Neglect", "fail", { target = growth, settings = settings })
 	end
 end)
 -- Big coin gains (the daily streak, the overnight share) pop their amount.
@@ -200,7 +211,7 @@ local balance = player:WaitForChild("leaderstats"):WaitForChild(Config.coins) ::
 local last = balance.Value
 balance.Changed:Connect(function(value)
 	if value - last >= 10 then
-		Feedback.play(gui, "Collect", "reward", { amount = value - last })
+		Feedback.play(gui, "Collect", "reward", { amount = value - last, settings = settings })
 	end
 	last = value
 end)

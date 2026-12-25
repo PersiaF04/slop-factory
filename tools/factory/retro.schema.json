@@ -1,0 +1,36 @@
+{
+  "$comment": "A shipped game's results record (#487, docs/retros/<slug>.yaml), written after 7 days of live data or a failed playtest or ad test. The factory only records and recommends; the owner approves any spend.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["slug", "template", "launched", "heat_at_launch", "ad_spend_usd", "cost_per_player_usd", "d1_retention", "d7_retention", "avg_session_minutes", "robux_per_visit", "drop_step", "verdict", "factory_change"],
+  "properties": {
+    "slug": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9%-]*$" },
+    "template": { "type": "string" },
+    "launched": { "type": "string", "x-luaPattern": "^%d%d%d%d%-%d%d%-%d%d$" },
+    "heat_at_launch": { "type": "integer", "minimum": 1, "maximum": 5 },
+    "ad_spend_usd": { "type": "number", "minimum": 0 },
+    "cost_per_player_usd": { "type": "number", "minimum": 0 },
+    "d1_retention": { "type": "number", "minimum": 0, "maximum": 1 },
+    "d7_retention": { "type": "number", "minimum": 0, "maximum": 1 },
+    "avg_session_minutes": { "type": "number", "minimum": 0 },
+    "robux_per_visit": { "type": "number", "minimum": 0 },
+    "drop_step": { "enum": ["Joined", "FirstCollect", "FirstUpgrade", "FirstPurchase", "FirstRebirth"] },
+    "verdict": { "enum": ["kill", "iterate", "scale"] },
+    "notes": { "type": "string" },
+    "factory_change": {
+      "$comment": "What this game teaches the factory, not a game patch: target is templates/<name>, docs/benchmarks/<genre>.yaml, docs/market/market.yaml or bar (#295); ref is the issue or PR that makes the change.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["target", "change", "ref"],
+        "properties": {
+          "target": { "type": "string" },
+          "change": { "type": "string", "minLength": 10 },
+          "ref": { "type": "string", "x-luaPattern": "^#%d+$" }
+        }
+      }
+    }
+  }
+}

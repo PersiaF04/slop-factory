@@ -5,7 +5,9 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Grow.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Goals = require(ReplicatedStorage.Grow.Goals)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Grow.Rules)
@@ -16,6 +18,11 @@ local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "GrowUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+
+-- Accessibility settings panel on the shared remotes (#340).
+remotes:WaitForChild("SetAccessibility")
+remotes:WaitForChild("AccessibilitySync")
+AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
@@ -85,6 +92,45 @@ local dailyButton = button({
 }, function()
 	remotes.ClaimDaily:FireServer()
 end)
+-- Crop index: one line per seed, missing variants as silhouettes, opened from a button.
+local indexPanel = Instance.new("ScrollingFrame")
+indexPanel.Size, indexPanel.Position = UDim2.fromScale(0.5, 0.4), UDim2.fromScale(0.25, 0.24)
+indexPanel.AutomaticCanvasSize, indexPanel.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
+indexPanel.Visible, indexPanel.Parent = false, gui
+local indexList = Instance.new("UIListLayout")
+indexList.Padding, indexList.Parent = UDim.new(0, 4), indexPanel
+local indexButton = button({
+	Size = UDim2.fromScale(0.17, 0.07),
+	Position = UDim2.fromScale(0.02, 0.04),
+}, function()
+	indexPanel.Visible = not indexPanel.Visible
+end)
+-- Visits: hop to the next player's garden, or back home.
+local visiting: number? = nil
+local function hosts(): { number }
+	local ids = {}
+	for _, other in Players:GetPlayers() do
+		table.insert(ids, other.UserId)
+	end
+	return ids
+end
+local visitButton = button({
+	Size = UDim2.fromScale(0.17, 0.07),
+	Position = UDim2.fromScale(0.81, 0.04),
+}, function()
+	visiting = Rules.nextHost(hosts(), player.UserId, visiting)
+	if visiting then
+		remotes.Visit:FireServer(visiting)
+	end
+end)
+button({
+	Text = Goals.TEXT.home,
+	Size = UDim2.fromScale(0.17, 0.07),
+	Position = UDim2.fromScale(0.81, 0.12),
+}, function()
+	visiting = nil
+	remotes.Visit:FireServer(player.UserId)
+end)
 local store = table.clone(Config.monetization.passes)
 for _, product in Config.monetization.products do
 	table.insert(store, product)
@@ -118,11 +164,24 @@ local function render()
 		local mark = if seed.id == picked then "> " else ""
 		shopButtons[seed.id].Text = `{mark}{seed.name} {seed.cost} ({stock} left, have {owned})`
 	end
+	local host = Players:GetPlayerByUserId(Rules.nextHost(hosts(), player.UserId, visiting) or 0)
+	visitButton.Text = if host then Goals.TEXT.visit:format(host.DisplayName) else Goals.TEXT.alone
 	local streak = view.daily
 	dailyButton.Text = (if streak.ready then Goals.TEXT.daily else Goals.TEXT.tomorrow):format(
 		streak.day,
 		streak.reward
 	)
+	local found, total = Rules.indexProgress(Config, view)
+	indexButton.Text = Goals.TEXT.indexButton:format(found, total, found * 100 // total)
+	for _, child in indexPanel:GetChildren() do
+		if child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+	for order, line in Goals.index(Config, view.index) do
+		local row = label({ Text = line, Parent = indexPanel, LayoutOrder = order })
+		row.Size = UDim2.new(1, 0, 0, 36)
+	end
 	expand.Text = if view.expansionCost then `Expand ({view.expansionCost})` else "Fully expanded"
 	for _, child in grid:GetChildren() do
 		if child:IsA("TextButton") then
@@ -130,16 +189,39 @@ local function render()
 		end
 	end
 	for bed = 1, view.slots do
-		local text, ready = Rules.label(Config, view.beds[tostring(bed)], now)
+		local text = Rules.label(Config, view.beds[tostring(bed)], now)
 		button({ Text = text, Parent = grid, LayoutOrder = bed }, function()
-			if ready then
-				remotes.Harvest:FireServer(bed)
-			elseif not view.beds[tostring(bed)] then
+			if view.beds[tostring(bed)] then
+				remotes.Harvest:FireServer(bed) -- too early: the server answers with a funny fail
+			else
 				remotes.Plant:FireServer(bed, picked)
 			end
 		end)
 	end
 end
+
+-- Game feel (#295): the server confirms each action; other players' rare mutations toast.
+local toast = label({
+	Visible = false,
+	Size = UDim2.fromScale(0.5, 0.06),
+	Position = UDim2.fromScale(0.25, 0.6),
+})
+remotes:WaitForChild("GrowFeel").OnClientEvent:Connect(function(action: string, n: number, ...)
+	if action == "Plant" then
+		Feedback.play(gui, "Plant", "tap", { target = grid })
+	elseif action == "Harvest" or action == "Sell" then
+		Feedback.play(gui, action, "reward", { amount = n, target = coins })
+	elseif action == "Wow" then
+		Feedback.play(gui, "Harvest", "wow", { amount = n, target = coins })
+	elseif action == "Fail" then
+		Feedback.play(gui, "Fail", "fail", { target = grid })
+	elseif action == "Rare" then
+		toast.Text, toast.Visible = Goals.TEXT.rare:format(...), true
+		task.delay(4, function()
+			toast.Visible = false
+		end)
+	end
+end)
 
 remotes:WaitForChild("GardenSync").OnClientEvent:Connect(function(next)
 	view = next

@@ -3,6 +3,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
+local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Collector.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
@@ -11,6 +14,7 @@ local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Style = require(ReplicatedStorage.Framework.Style)
 local View = require(ReplicatedStorage.Collector.View)
+local Visits = require(ReplicatedStorage.Framework.Visits)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local collection = Collectibles.new(Config.collection)
@@ -18,6 +22,15 @@ local collection = Collectibles.new(Config.collection)
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "CollectorUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+
+-- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
+-- which Feedback plays honour (#340).
+remotes:WaitForChild("SetAccessibility")
+local settings = Accessibility.defaults()
+remotes:WaitForChild("AccessibilitySync").OnClientEvent:Connect(function(next)
+	settings = next
+end)
+AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
 local function make(className: string, props: { [string]: any }, parent: Instance): any
 	local instance = Instance.new(className)
@@ -303,18 +316,61 @@ end)
 remotes.Fx.OnClientEvent:Connect(function(action: string, id: string?)
 	local kind = View.fx(collection, action, id) :: any
 	if action == "Grab" then
-		Feedback.play(gui, "Grab", kind, { target = grabList })
+		Feedback.play(gui, "Grab", kind, { target = grabList, settings = settings })
 	elseif action == "Deliver" then
-		Feedback.play(gui, "Deliver", kind, { target = mineList })
+		Feedback.play(gui, "Deliver", kind, { target = mineList, settings = settings })
 	elseif action == "Steal" then
-		Feedback.play(gui, "Steal", kind, { target = mineList })
+		Feedback.play(gui, "Steal", kind, { target = mineList, settings = settings })
 	elseif action == "Buy" then
-		Feedback.play(gui, "Buy", kind, { target = mineList })
+		Feedback.play(gui, "Buy", kind, { target = mineList, settings = settings })
 	elseif action == "Tag" or action == "Tagged" then
-		Feedback.play(gui, "Tag", kind, { target = bar })
+		Feedback.play(gui, "Tag", kind, { target = bar, settings = settings })
 	elseif action == "Rebirth" then
-		Feedback.play(gui, "Rebirth", kind, { target = cash })
+		Feedback.play(gui, "Rebirth", kind, { target = cash, settings = settings })
 	end
+end)
+
+-- Visits: hop to the next base whose host lets you in; choose who may visit yours.
+local visitBar = make("Frame", {
+	Size = UDim2.fromScale(0.4, 0.07),
+	Position = UDim2.fromScale(0.5, 0.86),
+	AnchorPoint = Vector2.new(0.5, 1),
+	BackgroundTransparency = 1,
+}, gui)
+make(
+	"UIGridLayout",
+	{ CellSize = UDim2.new(0.5, -8, 1, 0), CellPadding = UDim2.fromOffset(8, 0) },
+	visitBar
+)
+local lastHost: number? = nil
+local function visit()
+	local userIds = {}
+	for _, other in Players:GetPlayers() do
+		table.insert(userIds, other.UserId)
+	end
+	lastHost = Visits.nextHost(userIds, player.UserId, lastHost)
+	if lastHost then
+		remotes.Visit:FireServer(lastHost) -- the server checks the host's setting
+	end
+end
+button(View.VISIT.visit, visitBar, visit)
+Actions.bind(game:GetService("ContextActionService"), "Visit", {
+	title = View.VISIT.visit,
+	keyboard = { Enum.KeyCode.V },
+	gamepad = { Enum.KeyCode.ButtonY },
+}, function(state)
+	if state == Enum.UserInputState.Begin then
+		visit()
+	end
+end)
+local function visitSetting(): string
+	return player:GetAttribute("Visits") or "friends"
+end
+local settingButton = button(View.VISIT.setting[visitSetting()], visitBar, function()
+	remotes.VisitSetting:FireServer(Visits.nextSetting(visitSetting()))
+end)
+player:GetAttributeChangedSignal("Visits"):Connect(function()
+	settingButton.Text = View.VISIT.setting[visitSetting()]
 end)
 
 OnboardingHint.mount(gui, player, 0.6) -- first-minute hints, below the lists

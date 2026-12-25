@@ -3,7 +3,9 @@ local serde = require("@lune/serde")
 local Harness = require("./playtest/Harness")
 
 local FRAMEWORK = {}
-for _, name in { "Collectibles", "Economy", "Inventory", "Multipliers", "Odds", "Playtest" } do
+for _, name in
+	{ "Collectibles", "Economy", "Inventory", "Multipliers", "Odds", "Playtest", "Rebirth" }
+do
 	FRAMEWORK[name] = require(`../packages/framework/src/{name}`)
 end
 
@@ -67,5 +69,45 @@ return function(t)
 		t.expect(uid and player.data.inventory[uid].equipped, "hatched and equipped")
 		t.expect(events[2] == "wow", "a rare hatch is a wow")
 		t.expect(player:goals().long == "Windy Cliffs")
+	end)
+
+	t.test("the obby bot climbs at a first-timer's pace and laps through the real rules", function()
+		local obby = template("obby")
+		local player = obby.Bot.new(obby.Config, obby.Bot.deps(FRAMEWORK, obby))
+		local events = {}
+		for now = 1, 8 do
+			events = player:step(now)
+		end
+		t.expect(events[1] == "reward" and player.data.stage == 2, "stage 1 in 8 s")
+		t.expect(
+			player:goals().next == 8 and player:goals().long == "Unlock Ember Trail at checkpoint 3"
+		)
+		for now = 9, 16 do
+			events = player:step(now)
+		end
+		t.expect(events[2] == "wow" and player.data.trail == "ember", "first trail at 16 s")
+		for now = 17, 600 do
+			player:step(now)
+		end
+		t.expect(player.data.bestTime > 0 and player.data.deaths > 0, "laps timed, falls counted")
+	end)
+
+	t.test("the tycoon bot builds, collects and upgrades through the real rules", function()
+		local tycoon = template("tycoon")
+		local player = tycoon.Bot.new(tycoon.Config, tycoon.Bot.deps(FRAMEWORK, tycoon))
+		t.expect(player:step(1)[1] == "reward" and player.data.built.dropper1, "free starter")
+		local events = {}
+		for now = 2, 10 do
+			events = player:step(now)
+		end
+		t.expect(events[1] == "reward" and player.data.currencies.Cash == 9, "9 s of drops at 10 s")
+		t.expect(player:goals().next == 31 and string.find(player:goals().long, "^Rebirth 1"))
+		local wow = nil
+		for now = 11, 180 do
+			if table.find(player:step(now), "wow") and not wow then
+				wow = now
+			end
+		end
+		t.expect(wow == 150 and player.data.built.dropper2, `Moss Press triples income at {wow} s`)
 	end)
 end

@@ -8,12 +8,14 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Raise.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local FriendBonus = require(Framework.FriendBonus)
 local Monetization = require(Framework.Monetization)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
@@ -27,7 +29,11 @@ local saves = Saves.new({
 	storeName = Config.name,
 	schema = SaveSchema.new({
 		version = Config.saveVersion,
-		defaults = Rules.defaults(Config),
+		defaults = (function()
+			local defaults = Rules.defaults(Config)
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
 		migrations = Rules.migrations,
 	}),
 })
@@ -76,6 +82,13 @@ local passes = Monetization.start({
 
 local remotes = Instance.new("Folder")
 remotes.Name, remotes.Parent = "RaiseRemotes", ReplicatedStorage
+
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
+Accessibility.serve(saves, function(name)
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, remotes
+	return event
+end)
 -- Server -> client: the player's own creature (stats, form, growth).
 local sync = Instance.new("RemoteEvent")
 sync.Name, sync.Parent = "CreatureSync", remotes
@@ -83,8 +96,14 @@ sync.Name, sync.Parent = "CreatureSync", remotes
 -- The creature: a placeholder Part welded beside its owner, sized by its form.
 local creatures: { [Player]: Part } = {}
 local daily = Rules.daily(Config)
+local lastView: { [Player]: any } = {}
 local function refresh(player: Player, data: any)
 	local view = Rules.view(Config, data)
+	local kind = Rules.promoMoment(Rules.moments(Config, lastView[player], view), data)
+	lastView[player] = view
+	if kind then
+		moments.mark(kind, view.form)
+	end
 	view.streak = data.daily.streak
 	-- Percents for the HUD: friends in the server and the weekend event.
 	view.friends = math.floor(friends.bonus(player) * 100 + 0.5)
@@ -251,6 +270,7 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 Players.PlayerRemoving:Connect(function(player)
+	lastView[player] = nil
 	analytics.left(player)
 	onboarding.left(player)
 	friends.leave(player)

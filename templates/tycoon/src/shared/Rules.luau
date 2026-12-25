@@ -155,7 +155,8 @@ function Rules.perks(config: any, owns: (passId: number) -> boolean): (number, b
 end
 
 -- Cash multiplier, the same stack as Multipliers.total: rebirth, cash-pass, event and friend
--- sources multiply.
+-- sources multiply. The rebirth bonus compounds (x1.1 a rebirth at 0.1) so it keeps pace with the
+-- rebirth cost's growth over days of play instead of falling behind it.
 function Rules.multiplier(
 	config: any,
 	data: any,
@@ -163,7 +164,7 @@ function Rules.multiplier(
 	eventBoost: number?,
 	friendBonus: number?
 ): number
-	local rebirth = 1 + config.rebirth.bonusPerRebirth * (data.rebirths or 0)
+	local rebirth = (1 + config.rebirth.bonusPerRebirth) ^ (data.rebirths or 0)
 	return rebirth * (1 + passBonus) * (1 + (eventBoost or 0)) * (1 + (friendBonus or 0))
 end
 
@@ -248,6 +249,51 @@ function Rules.goals(
 	local bonus = `+{math.floor(config.rebirth.bonusPerRebirth * 100)}% {config.cash}`
 	return if best then goal(`Build {best.name}`, best.cost) else rebirth, `{rebirth} for {bonus}`
 end
+
+-- Global board rows for the HUD: the top `entries` ({ rank, name, score }), then the viewer's
+-- own row with how many more rebirths pass the next rank above them.
+function Rules.boardRows(entries: { any }, userId: number, score: number): { string }
+	local rows, listed, above = {}, false, nil
+	for _, entry in entries do
+		listed = listed or entry.userId == userId
+		above = if entry.score > score then entry else above
+		table.insert(rows, `#{entry.rank} {entry.name} {Rules.abbreviate(entry.score)}`)
+	end
+	if not listed then
+		local you = `You {Rules.abbreviate(score)}`
+		table.insert(
+			rows,
+			if above then `{you}  +{above.score - score + 1} to #{above.rank}` else you
+		)
+	end
+	return rows
+end
+
+-- Game feel: a pad the owner can't afford jams (a funny fail), at most once every JAM_SECONDS
+-- per player so standing on it doesn't spam.
+Rules.JAM_SECONDS = 3
+function Rules.jams(lastJam: number?, now: number): boolean
+	return lastJam == nil or now - lastJam >= Rules.JAM_SECONDS
+end
+
+-- Visits (social.visits): the host's own choice, else the spec's default, else friends.
+function Rules.visitSetting(config: any, data: any): string
+	return data.visits or (config.social and config.social.visits) or "friends"
+end
+
+-- Build pads and the collector answer only their plot's owner, so a visitor just looks.
+function Rules.ownerTouch(hitModel: any, ownerCharacter: any): boolean
+	return ownerCharacter ~= nil and hitModel == ownerCharacter
+end
+
+Rules.VISIT = {
+	visit = "Visit a plot",
+	setting = {
+		everyone = "Visitors: everyone",
+		friends = "Visitors: friends",
+		nobody = "Visitors: nobody",
+	},
+}
 
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }

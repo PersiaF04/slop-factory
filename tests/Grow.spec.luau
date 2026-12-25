@@ -147,7 +147,7 @@ return function(t)
 		end
 		table.sort(keys)
 		t.expect(
-			table.concat(keys, ",") == "beds,crops,expansionCost,seeds,shop,slots,weather",
+			table.concat(keys, ",") == "beds,crops,expansionCost,index,seeds,shop,slots,weather",
 			"only the owner's garden; balances go via leaderstats"
 		)
 		t.expect(view.expansionCost == 500)
@@ -172,5 +172,35 @@ return function(t)
 		t.expect(
 			Rules.label(Config, { seed = "gone", plantedAt = 0, growSeconds = 1 }, 0) == "gone 0%"
 		)
+	end)
+	t.test("every bed fits on its plot, clear of the stand and its neighbours", function()
+		local maxBeds = Config.slots + Config.expansion.slots * Config.expansion.max + 6
+		local seen = {}
+		for bed = 1, maxBeds do
+			local x, z = Rules.bedOffset(bed)
+			t.expect(
+				math.abs(x) + 4 <= 40 and z + 4 <= 40 and z - 4 > -32,
+				`bed {bed} off the plot`
+			)
+			for other, at in seen do
+				local apart = math.max(math.abs(at[1] - x), math.abs(at[2] - z))
+				t.expect(apart >= 9, `beds {other} and {bed} overlap`)
+			end
+			seen[bed] = { x, z }
+		end
+		t.expect(Rules.plantHeight(0) == 0.5 and Rules.plantHeight(1) == 4)
+		t.expect(Rules.plantHeight(0.5) > Rules.plantHeight(0.4) and Rules.plantHeight(2) == 4)
+	end)
+	t.test("visits cycle through the other gardens in the server and wrap", function()
+		t.expect(Rules.nextHost({ 7 }, 7) == nil, "alone")
+		local hosts = { 30, 7, 12 }
+		t.expect(Rules.nextHost(hosts, 7) == 12)
+		t.expect(Rules.nextHost(hosts, 7, 12) == 30)
+		t.expect(Rules.nextHost(hosts, 7, 30) == 12, "wraps, never home")
+		t.expect(Rules.nextHost(hosts, 12, 7) == 30 and Rules.nextHost({ 7, 12 }, 7, 99) == 12)
+	end)
+	t.test("only a 1%-or-rarer mutation is announced to the server", function()
+		t.expect(Rules.announces(Config, "Shimmering") and not Rules.announces(Config, "Giant"))
+		t.expect(not Rules.announces(Config, nil) and not Rules.announces(Config, "Gone"))
 	end)
 end

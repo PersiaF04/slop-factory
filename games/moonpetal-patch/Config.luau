@@ -16,6 +16,7 @@ return {
 		rewards = { 20, 40, 60, 100, 150, 250, 500 },
 	},
 	expansion = { cost = 500, max = 4, slots = 3 },
+	index = { setBonus = 0.5 },
 	liveops = {
 		events = {},
 		streak = {
@@ -52,7 +53,7 @@ return {
 	name = "Moonpetal Patch",
 	plots = 6,
 	restockSeconds = 300,
-	saveVersion = 1,
+	saveVersion = 2,
 	seeds = {
 		{
 			cost = 10,
@@ -81,6 +82,7 @@ return {
 	},
 	slots = 6,
 	slug = "moonpetal-patch",
+	social = { visits = "everyone" },
 	template = "grow",
 	theme = { accent = "#63e6be", primary = "#5f3dc4" },
 	uniqueMechanic = "Grow moonpetal seeds on real time while weather events roll rare mutations",

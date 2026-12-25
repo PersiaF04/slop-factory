@@ -19,7 +19,7 @@ promo:
   moments:
     - { kind: harvest, text: a mutated moonpetal sells for a fortune }
     - { kind: milestone, text: the full garden glowing under the moon }
-saveVersion: 1
+saveVersion: 2
 theme: { primary: "#5f3dc4", accent: "#63e6be" }
 currencies: [Coins]
 coins: Coins
@@ -43,6 +43,10 @@ mutations:
   - { id: Giant, chance: 0.05, mult: 3 }
 # Daily login streak: escalating coins for each day in a row (day 8 starts the list again).
 daily: { rewards: [20, 40, 60, 100, 150, 250, 500] }
+# Crop index: harvest a seed plain and with every mutation to sell it for 50% more.
+index: { setBonus: 0.5 }
+# Anyone may hop to a garden to watch it grow (visitors only look).
+social: { visits: everyone }
 monetization:
   # Placeholder ids until the products exist on Roblox.
   products:

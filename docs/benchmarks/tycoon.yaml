@@ -10,5 +10,5 @@ mechanics:
   - { id: daily-streak, uses: [Rules.daily] }
   - { id: timed-event, uses: [Rules.eventBoost] }
   - { id: rebirth, uses: [Rebirth] }
-  - { id: visit-friends-bases, gap: 7 }
-  - { id: leaderboard, gap: 7 }
+  - { id: visit-friends-bases, uses: [Rules.visitSetting] }
+  - { id: leaderboard, uses: [Rules.boardRows] }

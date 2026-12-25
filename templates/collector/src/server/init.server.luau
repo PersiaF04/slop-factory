@@ -7,6 +7,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Collector.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
@@ -18,6 +19,7 @@ local MapKit = require(Framework.MapKit)
 local Inventory = require(Framework.Inventory)
 local LiveEvents = require(Framework.LiveEvents)
 local Monetization = require(Framework.Monetization)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Rebirth = require(Framework.Rebirth)
@@ -28,14 +30,20 @@ local SaveSchema = require(Framework.SaveSchema)
 local StealShield = require(Framework.StealShield)
 local Trades = require(Framework.Trades)
 local Saves = require(Framework.Saves)
+local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
+local Visits = require(Framework.Visits)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
 	schema = SaveSchema.new({
 		version = Config.saveVersion,
-		defaults = Rules.defaults(Config),
+		defaults = (function()
+			local defaults = Rules.defaults(Config)
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
 		migrations = Rules.migrations,
 	}),
 })
@@ -73,6 +81,9 @@ local belt = { offers = {}, next = 0 }
 local plotOf: { [Player]: number } = {}
 local rng = Random.new()
 local analytics = Analytics.new()
+-- The spec's social block: friends in the server add income, invites pay once per save.
+local social =
+	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 -- First minute: buy off the belt, place it, then hunt a rarer one. The guarantee pays for
 -- the cheapest priced character.
 local cheapest = math.huge
@@ -137,6 +148,9 @@ local function showOff(player: Player, id: string)
 		rarity = character.rarity,
 	})
 end
+
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
+Accessibility.serve(saves, event)
 
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
@@ -212,9 +226,40 @@ remote("Deliver", {}, function(player, data)
 			fx:FireClient(player, "Deliver", steal.id)
 			fx:FireClient(steal.victim, "Steal", steal.id)
 			showOff(player, steal.id)
+			moments.mark("steal", steal.id)
+			if collection.byId[steal.id].rarity ~= Config.collection.rarities[1].name then
+				moments.mark("rare-pull", steal.id) -- a Rare or rarer goofball made it home
+			end
 		end
 		inventorySync:FireClient(steal.victim, victimData.inventory)
 	end
+end)
+
+-- Visits: the host's setting decides who may come and look. Every base intent above acts only
+-- on the sender's own base and save, so a visitor can't act on the host's base.
+local visits = Visits.new({
+	settingOf = function(host)
+		local data = saves.get(host)
+		return if data then Rules.visitSetting(Config, data) :: any else "nobody"
+	end,
+	isFriends = function(a, b)
+		local ok, friends = pcall(a.IsFriendsWith, a, b.UserId)
+		return ok and friends
+	end,
+	spawnOf = function(host)
+		return plotOf[host] and basePosition(plotOf[host])
+	end,
+})
+remote("Visit", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	local host = Players:GetPlayerByUserId(userId)
+	local spawn = host and visits.request(player, host)
+	if spawn and player.Character then
+		player.Character:PivotTo(CFrame.new(spawn + Vector3.new(0, 4, 0)))
+	end
+end)
+remote("VisitSetting", { Validate.oneOf(Visits.SETTINGS) }, function(player, data, setting)
+	data.visits = setting
+	player:SetAttribute("Visits", setting)
 end)
 
 -- Defend: the owner tags a thief within reach and the character goes straight back.
@@ -355,7 +400,7 @@ task.spawn(function()
 					return passes.owns(player, passId)
 				end
 				local carried = Heist.carried(heist, player)
-				local bonus = Rules.bonus(Config, data, owns, boost)
+				local bonus = Rules.bonus(Config, data, owns, boost) + social.bonus(player)
 				local amount = Rules.income(collection, data, carried, bonus)
 				-- The daily streak pays itself on the first tick of each day (once: DailyStreak checks).
 				if DailyStreak.next(daily, data, os.time()) > 0 then
@@ -434,8 +479,11 @@ Players.PlayerAdded:Connect(function(player)
 		awaySync:FireClient(player, away)
 	end
 	player:SetAttribute("Rebirths", data.rebirths or 0)
+	player:SetAttribute("Visits", Rules.visitSetting(Config, data))
 	analytics.joined(player)
-	onboarding.start(player, next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0)
+	local returning = next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0
+	onboarding.start(player, returning)
+	social.join(player, data, returning)
 	local plot = Rules.freePlot(plotOf)
 	plotOf[player] = plot
 	local pad = Instance.new("Part")
@@ -467,5 +515,6 @@ Players.PlayerRemoving:Connect(function(player)
 		pad:Destroy()
 	end
 	plotOf[player] = nil
+	social.leave(player)
 	saves.release(player)
 end)

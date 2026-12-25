@@ -130,6 +130,29 @@ function Rules.event(config: any, now: number): (number, number)
 	return 0, period - into
 end
 
+-- Ascension (prestige): at `total * (1 + growth * ascensions)` stats a fighter may reset every
+-- stat to 0 for a lasting `bonus` on training per ascension. Coins, gear and earned tiers stay.
+-- The need grows as the bonus does (linearly), so a late prestige loop never stalls (tools/sim).
+function Rules.ascendNeed(config: any, data: any): number
+	local ascension = config.ascension
+	return math.floor(ascension.total * (1 + ascension.growth * (data.ascensions or 0)))
+end
+
+function Rules.ascendMultiplier(config: any, data: any): number
+	return 1 + config.ascension.bonus * (data.ascensions or 0)
+end
+
+function Rules.ascend(config: any, data: any): (boolean, string?)
+	if Rules.total(config, data) < Rules.ascendNeed(config, data) then
+		return false, "not enough stats"
+	end
+	for _, stat in config.stats do
+		data.stats[stat] = 0
+	end
+	data.ascensions = (data.ascensions or 0) + 1
+	return true
+end
+
 -- The transformation still to earn by total: the one form, or the first tier not yet unlocked
 -- (nil while that tier waits on a raid milestone rather than stats).
 local function formGoal(config: any, data: any, total: number): any?
@@ -153,7 +176,8 @@ end
 
 -- The HUD's two goals (#295): `next` is the nearest unmet milestone (a technique by its stat,
 -- the next rank by total, or the next gear by coins), `long` the further of the next rank and
--- the transformation (the rank after when that is `next`). Each is { name, have, need, stat? }; nil once all are met.
+-- the transformation (the rank after when that is `next`), or the next ascension when nearer;
+-- an ascension already in reach is `next`. Each is { name, have, need, stat? }; nil once all are met.
 function Rules.goals(config: any, data: any): { next: any?, long: any? }
 	local total = Rules.total(config, data)
 	local ranks = {}
@@ -183,6 +207,11 @@ function Rules.goals(config: any, data: any): { next: any?, long: any? }
 			{ name = piece.name, have = math.min(coins, piece.cost), need = piece.cost }
 		)
 	end
+	local need = Rules.ascendNeed(config, data)
+	local ascend = { name = config.ascension.name, have = math.min(total, need), need = need }
+	if total >= need then
+		table.insert(candidates, ascend) -- ready now: the nearest goal there is
+	end
 	for _, goal in candidates do
 		if not nearest or goal.need - goal.have < nearest.need - nearest.have then
 			nearest = goal
@@ -195,20 +224,24 @@ function Rules.goals(config: any, data: any): { next: any?, long: any? }
 	if long == nearest then
 		long = ranks[2]
 	end
+	if nearest ~= ascend and (not long or need < long.need) then
+		long = ascend -- the next ascension is the session goal once it is the nearer one
+	end
 	return { next = nearest, long = long }
 end
 
 -- Game-feel moments between two HUD views (nil before the first): stat points gained, coins
--- spent on gear, a rank up or a technique unlocked (both a "wow").
+-- spent on gear, a rank up, a technique unlocked or an ascension (each a "wow").
 function Rules.moments(prev: any?, now: any): { [string]: any }
 	if not prev then
 		return {}
 	end
 	return {
-		trained = if now.total > prev.total then now.total - prev.total else nil,
+		trained = if now.total > prev.total then now.total - prev.total else nil, -- ascend: nil
 		gear = now.gear > prev.gear,
 		rankUp = now.rank ~= prev.rank,
 		unlocked = #now.techniques > #prev.techniques,
+		ascended = now.ascensions > prev.ascensions,
 	}
 end
 
@@ -261,6 +294,7 @@ function Rules.view(config: any, data: any): { [string]: any }
 		transformedAt = data.transformedAt or 0,
 		tier = data.transform and data.transform.tier, -- the tier started last
 		gear = data.gear or 0,
+		ascensions = data.ascensions or 0,
 		streak = data.daily and data.daily.streak or 0,
 		goals = Rules.goals(config, data),
 	}
