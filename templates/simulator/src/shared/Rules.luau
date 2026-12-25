@@ -130,16 +130,61 @@ function Rules.rollSources(config: any): { any }
 	return { { name = config.egg.name, rarities = config.collection.rarities, paid = paid } }
 end
 
--- Multipliers stack for this player: rebirths, equipped pets and an optional pass bonus.
+-- Pet index sets: one per rarity, in the spec's order. Holding every pet of a set adds
+-- SET_BONUS to the pet multiplier (the set-bonus preview reads SET_TEXT).
+Rules.SET_BONUS = 0.25
+Rules.SET_TEXT = "+%d%% %s"
+
+function Rules.sets(config: any): { any }
+	local sets = {}
+	for _, rarity in config.collection.rarities do
+		local items = {}
+		for _, pet in config.collection.collectibles do
+			if pet.rarity == rarity.name then
+				table.insert(items, { id = pet.id, name = pet.name, rarity = pet.rarity })
+			end
+		end
+		local bonus = string.format(Rules.SET_TEXT, Rules.SET_BONUS * 100, config.train.currency)
+		table.insert(sets, { name = rarity.name, items = items, bonus = bonus })
+	end
+	return sets
+end
+
+-- Pet ids the player holds now ({ [id] = true }).
+function Rules.owned(inventory: { [string]: any }?): { [string]: boolean }
+	local owned, held: { [string]: any } = {}, inventory or {}
+	for _, item in held do
+		owned[item.id] = true
+	end
+	return owned
+end
+
+-- The pet-source bonus from complete sets.
+function Rules.setBonus(config: any, data: any): number
+	local owned, bonus = Rules.owned(data.inventory), 0
+	for _, set in Rules.sets(config) do
+		local full = #set.items > 0
+		for _, item in set.items do
+			full = full and owned[item.id] == true
+		end
+		bonus += if full then Rules.SET_BONUS else 0
+	end
+	return bonus
+end
+
+-- Multipliers stack for this player: rebirths, equipped pets plus complete index sets,
+-- upgrades and an optional pass bonus.
 function Rules.stack(
 	config: any,
 	data: any,
 	petBonuses: { number },
 	passBonus: number
 ): { [string]: { number } }
+	local pet = table.clone(petBonuses)
+	table.insert(pet, Rules.setBonus(config, data))
 	return {
 		rebirth = { config.rebirth.bonusPerRebirth * (data.rebirths or 0) },
-		pet = petBonuses,
+		pet = pet,
 		pass = { passBonus },
 		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
 	}
