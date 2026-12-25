@@ -187,6 +187,10 @@ local function refreshLobby()
 	for _, odds in Odds.rows(Odds.weights(Config.collection.rarities, 1)) do
 		row("TextLabel", odds.text)
 	end
+	local pity = Meta.pityText(Config, profile.dry or 0)
+	if pity then
+		row("TextLabel", pity)
+	end
 	if player:GetAttribute("SummonRestricted") ~= true then
 		row("TextButton", "Summon", function()
 			remotes.Summon:FireServer()
