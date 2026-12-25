@@ -19,6 +19,7 @@ local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Economy = require(Framework.Economy)
 local Leaderboards = require(Framework.Leaderboards)
+local MapKit = require(Framework.MapKit)
 local LiveOps = require(Framework.LiveOps)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
@@ -31,6 +32,7 @@ local Rules = require(ReplicatedStorage.Rng.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Validate = require(Framework.Validate)
+local World = require(script.World)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -66,6 +68,12 @@ for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
 	event.Name, event.Parent = name, remotes
 end
 Leaderboards.serve(remotes, {})
+
+-- The world from the spec (#734): spawn plaza, the roll shrine, a crystal per rarity.
+local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
+rbx.Enum, rbx.UDim2 = Enum, UDim2
+World.build(Config, MapKit, rbx, workspace)
+World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 -- Badges award on marked moments; boards serve on request through guarded remotes (#327).
 local badgeIds: { [string]: number } = {}
 -- The spec's badges, if any (games add them; the template ships none).
