@@ -161,4 +161,13 @@ return function(t)
 		t.expect(long == "Roll every wisp x4: 0/6", long)
 		t.expect(Rules.goalLines(Config, {}, 0) == "Roll your first wisp\nIndex 0/6: find them all")
 	end)
+
+	t.test("every roll has game feel: Epic or rarer is a wow, a long dry Common a sigh", function()
+		local byId = POOLS.all.byId
+		t.expect(Rules.feel(Config, byId.ember_crown, 59) == "wow")
+		t.expect(Rules.feel(Config, byId.void_halo, 0) == "wow")
+		t.expect(Rules.feel(Config, byId.tide_lantern, 40) == "reward", "only the commonest sighs")
+		t.expect(Rules.feel(Config, byId.dust_mote, 29) == "reward")
+		t.expect(Rules.feel(Config, byId.dust_mote, 30) == "fail", "half way to pity")
+	end)
 end

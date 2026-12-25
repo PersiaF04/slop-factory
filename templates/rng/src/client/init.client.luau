@@ -12,6 +12,7 @@ local Config = require(ReplicatedStorage.Rng.Config)
 local Actions = require(Framework.device.Actions)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
+local Feedback = require(Framework.Feedback)
 local Odds = require(Framework.Odds)
 local Rules = require(ReplicatedStorage.Rng.Rules)
 local Style = require(Framework.Style)
@@ -185,6 +186,12 @@ remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(id, next)
 	for _, item in Config.collection.collectibles do
 		if item.id == id then
 			banner.Text = Rules.rolled(item)
+			Feedback.play(
+				gui,
+				"Roll",
+				Rules.feel(Config, item, player:GetAttribute("Dry") or 0),
+				{ target = banner }
+			)
 			if Style.showsTitleCard(style, Rules.chance(weights, item.rarity)) then
 				card.Text, card.Visible = Rules.rolled(item), true
 				task.delay(style.titleCard.seconds, function()

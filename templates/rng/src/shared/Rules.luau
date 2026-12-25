@@ -134,6 +134,17 @@ function Rules.glow(config: any, rarity: string): { number }
 	return Rules.GLOW[math.min(#Rules.GLOW, Rules.rank(config, rarity))]
 end
 
+-- Game feel per roll (Feedback kinds), so every roll answers: the pity rarity or rarer is a
+-- "wow" (big burst and screen punch); the commonest rarity deep in a dry streak (`dry`, at
+-- least half of pity.after) is the comedy "fail" wobble, the wisp sighing; else "reward".
+function Rules.feel(config: any, item: any, dry: number): string
+	local rank = Rules.rank(config, item.rarity)
+	if rank >= Rules.rank(config, config.pity.rarity) then
+		return "wow"
+	end
+	return if rank == 1 and dry * 2 >= config.pity.after then "fail" else "reward"
+end
+
 -- HUD string table (English source text; Roblox translation matches it).
 Rules.TEXT = { prompt = "Roll for a wisp!", roll = "Roll", on = "Auto: on", off = "Auto: off" }
 function Rules.rolled(item: any): string

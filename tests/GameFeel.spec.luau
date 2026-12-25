@@ -7,7 +7,6 @@ local PENDING = {
 	simulator = true,
 	tycoon = true,
 	grow = true,
-	rng = true,
 	defense = true,
 	rpg = true,
 }
