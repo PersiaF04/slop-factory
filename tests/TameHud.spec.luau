@@ -46,6 +46,15 @@ return function(t)
 		end
 	end)
 
+	t.test("one menu button per menu panel, under the panel and the Stop button", function()
+		local Rules = require("../templates/tame/src/shared/Rules")
+		t.expect(Slots.menu.count == #Rules.MENU, `{Slots.menu.count} menu slots`)
+		for _, id in Rules.MENU do
+			t.expect(type(Rules.TEXT[id]) == "string", `no menu text for {id}`)
+		end
+		t.expect(Slots.menu.tap and Slots.menu.pos[2] == 1, "the menu row sits at the bottom")
+	end)
+
 	t.test("Stop is the big tap target under the meter", function()
 		t.expect(Slots.stop.tap and Slots.stop.size[2] >= 0.1, "Stop is a big tap target")
 		t.expect(Slots.stop.pos[2] - Slots.stop.size[2] >= Slots.meter.pos[2] + Slots.meter.size[2])
