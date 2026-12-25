@@ -86,4 +86,32 @@ function Clips.build(spec: any): { Clip }
 	return clips
 end
 
+-- Three openings of one clip for A/B tests, ids `<clip-id>-a`, `-b` and `-c` so results map
+-- back: a is the clip as planned; b opens on the next promo hook with the theme colours
+-- swapped; c opens on the hook after that over the payoff's capture, 2 s in (a different first
+-- frame).
+function Clips.variants(spec: any, clip: Clip, n: number): { Clip }
+	local hooks = spec.promo.hooks
+	local function variant(letter: string, hook: string?, swap: boolean, payoffFrame: boolean): Clip
+		local copy = table.clone(clip.plan)
+		copy.shots = table.clone(copy.shots)
+		local first = table.clone(copy.shots[1])
+		first.text = hook or first.text
+		if payoffFrame then
+			first.clip = copy.shots[math.max(1, #copy.shots - 1)].clip
+			first.start = 2
+		end
+		copy.shots[1] = first
+		if swap then
+			copy.colors = { primary = copy.colors.accent, accent = copy.colors.primary }
+		end
+		return { id = `{clip.id}-{letter}`, format = clip.format, plan = copy }
+	end
+	return {
+		variant("a", nil, false, false),
+		variant("b", hooks[n % #hooks + 1], true, false),
+		variant("c", hooks[(n + 1) % #hooks + 1], false, true),
+	}
+end
+
 return Clips
