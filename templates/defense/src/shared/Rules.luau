@@ -97,4 +97,85 @@ function Rules.target(enemies: { any }, x: number, z: number, range: number, mod
 	return best
 end
 
+Rules.MODES = { "first", "strongest", "closest" }
+
+-- A fresh match: each player's in-match cash, shared lives, no towers yet.
+function Rules.newMatch(config: any, difficultyId: string, players: { any }): any
+	local cash = {}
+	for _, player in players do
+		cash[player] = config.match.cash
+	end
+	return { cash = cash, lives = Rules.lives(config, difficultyId), towers = {}, nextUid = 0 }
+end
+
+-- Places a unit from the player's loadout on a free build spot, paid from their match cash.
+function Rules.place(
+	config: any,
+	match: any,
+	owner: any,
+	loadout: { string },
+	unitId: string,
+	spot: number
+): (string?, string?)
+	local unit = Rules.byId(config.collection.collectibles, unitId)
+	if not unit or not table.find(loadout, unitId) then
+		return nil, "not in loadout"
+	elseif not config.map.spots[spot] then
+		return nil, "no such spot"
+	end
+	for _, tower in match.towers do
+		if tower.spot == spot then
+			return nil, "spot taken"
+		end
+	end
+	if (match.cash[owner] or 0) < unit.cost then
+		return nil, "not enough cash"
+	end
+	match.cash[owner] -= unit.cost
+	match.nextUid += 1
+	local uid = `t{match.nextUid}`
+	match.towers[uid] = { owner = owner, unit = unitId, spot = spot, level = 0, mode = "first" }
+	return uid, nil
+end
+
+-- Buys the tower's next upgrade; only its owner can.
+function Rules.upgrade(config: any, match: any, owner: any, uid: string): (boolean, string?)
+	local tower = match.towers[uid]
+	local unit = tower and Rules.byId(config.collection.collectibles, tower.unit)
+	local nextUpgrade = unit and unit.upgrades[tower.level + 1]
+	if not tower or tower.owner ~= owner or not nextUpgrade then
+		return false, "can't upgrade"
+	elseif (match.cash[owner] or 0) < nextUpgrade.cost then
+		return false, "not enough cash"
+	end
+	match.cash[owner] -= nextUpgrade.cost
+	tower.level += 1
+	return true, nil
+end
+
+function Rules.setMode(match: any, owner: any, uid: string, mode: string): boolean
+	local tower = match.towers[uid]
+	if tower and tower.owner == owner and table.find(Rules.MODES, mode) then
+		tower.mode = mode
+		return true
+	end
+	return false
+end
+
+-- A tower's range, damage and fire rate: the unit's base stats plus its bought upgrades;
+-- damage is then scaled by `damageBonus` (unit levels from the meta game).
+function Rules.stats(config: any, tower: any, damageBonus: number): any
+	local unit = Rules.byId(config.collection.collectibles, tower.unit)
+	local stats = { range = unit.range, damage = unit.damage, fireRate = unit.fireRate }
+	for level = 1, tower.level do
+		for key, add in unit.upgrades[level] do
+			if key ~= "cost" then
+				stats[key] += add
+			end
+		end
+	end
+	stats.damage *= 1 + damageBonus
+	return stats
+end
+
 return Rules
