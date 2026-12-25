@@ -8,6 +8,7 @@ local Audience = require("./audience")
 local AvatarFx = require("../../packages/framework/src/AvatarFx")
 local Catalogue = require("../../packages/framework/src/Catalogue")
 local Collectibles = require("../../packages/framework/src/Collectibles")
+local Ladder = require("./ladder")
 local LiveEvents = require("../../packages/framework/src/LiveEvents")
 local Localization = require("./localization")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
@@ -540,6 +541,9 @@ function Spec.parse(text: string, template: string): (any, { string })
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then
 		table.insert(errors, `monetization: {catalogueError}`)
+	end
+	for _, message in Ladder.errors(spec.monetization) do
+		table.insert(errors, message)
 	end
 	return if #errors == 0 then spec else nil, errors
 end
