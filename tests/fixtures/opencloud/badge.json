@@ -1,0 +1,10 @@
+{
+  "id": 2147483901,
+  "name": "Born Again",
+  "description": "Rebirth for the first time",
+  "displayName": "Born Again",
+  "displayDescription": "Rebirth for the first time",
+  "enabled": true,
+  "iconImageId": 18912345,
+  "awardingUniverse": { "id": 1, "name": "Demo", "rootPlaceId": 2 }
+}
