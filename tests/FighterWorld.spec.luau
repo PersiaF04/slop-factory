@@ -1,0 +1,60 @@
+-- The fighter world (#730): every committed fighter game builds its dojo, arena and ring.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
+local MapKit = require("../packages/framework/src/MapKit")
+local World = require("../templates/fighter/src/server/World")
+
+local function fighterGames(): { { slug: string, config: any } }
+	local found = {}
+	for _, slug in fs.readDir("games") do
+		local spec = `games/{slug}/spec.yaml`
+		if fs.isFile(spec) and serde.decode("yaml", fs.readFile(spec)).template == "fighter" then
+			local source = fs.readFile(`games/{slug}/Config.luau`)
+			table.insert(found, { slug = slug, config = luau.load(source)() })
+		end
+	end
+	return found
+end
+
+return function(t)
+	local games = fighterGames()
+	t.test("there is at least one committed fighter game", function()
+		t.expect(#games > 0)
+	end)
+
+	for _, entry in games do
+		t.test(`{entry.slug}: the world has its named anchors, anchored, under budget`, function()
+			local game = roblox.Instance.new("DataModel")
+			local workspace = game:GetService("Workspace")
+			local world = World.build(entry.config, MapKit, roblox, workspace)
+			local root = workspace:FindFirstChild("World")
+			t.expect(root == world.root, "World is in the workspace")
+			t.expect(root.Dojo.Spawn:IsA("SpawnLocation"), "Spawn is a SpawnLocation")
+			t.expect(root.Dojo:FindFirstChild("GearRack") ~= nil, "missing GearRack")
+			for _, stat in entry.config.stats do
+				local station = root.Dojo:FindFirstChild(`Train_{stat}`)
+				t.expect(station and world.stations[stat].Parent == station, `missing {stat}`)
+				local sign = station.Dummy:FindFirstChildOfClass("BillboardGui")
+				t.expect(sign and sign.TextLabel.Text == stat, `{stat} station is labelled`)
+			end
+			local pedestal = root.RaidArena:FindFirstChild("BossPedestal")
+			t.expect(pedestal == world.pedestal, "missing BossPedestal")
+			t.expect(pedestal.CFrame.Y > root.Dojo.Floor.CFrame.Y, "the arena is raised")
+			local corners = 0
+			for _, part in root.DuelRing:GetChildren() do
+				corners += if part.Name == "Corner" then 1 else 0
+			end
+			t.expect(root.DuelRing.Ring == world.ring and corners == 4, "ring with four posts")
+			local parts = 0
+			for _, item in root:GetDescendants() do
+				if item:IsA("BasePart") then
+					parts += 1
+					t.expect(item.Anchored, `{item:GetFullName()} is anchored`)
+				end
+			end
+			t.expect(parts > 0 and parts < 5000, `{parts} parts`)
+		end)
+	end
+end

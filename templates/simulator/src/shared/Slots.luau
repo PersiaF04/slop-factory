@@ -13,15 +13,21 @@ local function tap(w: number, h: number, x: number, y: number): any
 	return s
 end
 
+-- A measured line (#722): Fit fails it when its 40 characters clip or it overlaps.
+local function line(y: number): any
+	local s = slot(0.9, 0.06, 0.5, y, 0.5, 0)
+	s.text = { 40 }
+	return s
+end
+
 local goals = slot(0.4, 0.045, 0.5, 0.1, 0.5, 0)
 goals.step, goals.count = { 0, 0.05 }, 3 -- GoalRail.MAX_SLOTS
 
 return {
 	bar = slot(0.6, 0.07, 0.5, 0.02, 0.5, 0),
 	goals = goals,
-	banner = slot(0.3, 0.04, 0.5, 0.26, 0.5, 0),
-	toast = slot(0.5, 0.1, 0.5, 0.3, 0.5, 0),
-	card = slot(0.3, 0.12, 0.5, 0.42, 0.5, 0.5),
+	hint = line(0.28), -- OnboardingHint
+	notice = line(0.35), -- one at a time: reveal, rare pulls, spin, away, daily, Gust Hour
 	session = slot(0.4, 0.2, 0.5, 0.45, 0.5, 0.5),
 	combo = slot(0.24, 0.05, 0.5, 0.82, 0.5, 1),
 	pets = slot(0.28, 0.5, 0.01, 0.12, 0, 0),
