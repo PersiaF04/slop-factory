@@ -45,11 +45,27 @@ return function(t)
 		t.expect(doc.game == "test-isle" and doc.template == "nope")
 		t.expect(
 			table.concat(anchors, ",")
-				== "Enemy:crab mesh,Pet:moth mesh,Spawn procedural,Zone:1 scene,Zone:2 scene"
+				== "Collectible:moth mesh,Enemy:crab mesh,Spawn procedural,Zone:1 scene,Zone:2 scene"
 		)
 		local reef = doc.pieces[5].prompt
 		t.expect(string.find(reef, "Reef area of Test Isle, area 2 of 2", 1, true) ~= nil, reef)
 		t.expect(string.find(reef, "#123456", 1, true) and string.find(reef, "#abcdef", 1, true))
+	end)
+
+	t.test("collectibles that are not creatures get a neutral prompt", function()
+		local text = fs.readFile("games/sash-spirit-rng/spec.yaml")
+		local doc = Prompts.build("rng", Spec.parse(text, "rng"))
+		local found = 0
+		for _, piece in doc.pieces do
+			if piece.anchor == "Collectible:rope_belt" then
+				found += 1
+				t.expect(
+					string.find(piece.prompt, "A collectible called Rope Belt", 1, true) ~= nil
+				)
+				t.expect(string.find(piece.prompt, "creature", 1, true) == nil, piece.prompt)
+			end
+		end
+		t.expect(found == 1, "Rope Belt is listed once")
 	end)
 
 	t.test("the franchise blocklist catches a borrowed name", function()
