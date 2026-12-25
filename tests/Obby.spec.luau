@@ -108,4 +108,27 @@ return function(t)
 			"kept at the finish"
 		)
 	end)
+
+	t.test("laps: only clean, faster laps set the record; goals then chase it", function()
+		t.expect(
+			Rules.clock(65.34) == "1:05.3" and Rules.clock(9.96) == "0:10.0",
+			Rules.clock(65.34)
+		)
+		local data = Rules.defaults()
+		t.expect(
+			not Rules.finish(data, 50, false) and data.bestTime == 0,
+			"a skipped lap never counts"
+		)
+		t.expect(Rules.finish(data, 312.44, true) and data.bestTime == 312.4)
+		t.expect(
+			not Rules.finish(data, 400, true) and data.bestTime == 312.4,
+			"slower keeps the best"
+		)
+		t.expect(Rules.finish(data, 290, true) and data.bestTime == 290)
+		data.stage, data.best = 13, 13
+		Rules.lap(data)
+		t.expect(data.stage == 1 and data.best == 13, "a new lap keeps best and trails")
+		local goals = Rules.goals(Config, data)
+		t.expect(goals.long == "Beat your best lap: 4:50.0", goals.long)
+	end)
 end
