@@ -219,9 +219,11 @@ local function renderPity()
 	local pity = math.min(player:GetAttribute("Pity") or 0, every)
 	pityText.Text = string.format(Hud.TEXT.pity, pity, every)
 	pityFill.Size = UDim2.fromScale(pity / every, 1)
-	pityBack.Visible = (player:GetAttribute("Class") or "") ~= ""
+	-- The meter and the combo share a slot: the combo shows while a chain runs.
+	pityBack.Visible = (player:GetAttribute("Class") or "") ~= "" and not comboLabel.Visible
 end
 player:GetAttributeChangedSignal("Pity"):Connect(renderPity)
+player:GetAttributeChangedSignal("Combo"):Connect(renderPity)
 player:GetAttributeChangedSignal("Class"):Connect(renderPity)
 renderPity()
 
@@ -599,6 +601,10 @@ remotes:WaitForChild("RewardToast").OnClientEvent:Connect(function(pull)
 end)
 -- Return hooks as toasts, never a blocking panel: rested XP banked while away on join, and
 -- the daily claim's result (XP paid, or tomorrow's reward once claimed).
+-- The banner and toasts share a slot: a toast hides the banner while it shows.
+toast:GetPropertyChangedSignal("Visible"):Connect(function()
+	banner.Visible = not toast.Visible
+end)
 local function notice(text: string)
 	toast.Text, toast.TextColor3, toast.Visible = text, Color3.new(1, 1, 1), true
 	task.delay(4, function()
