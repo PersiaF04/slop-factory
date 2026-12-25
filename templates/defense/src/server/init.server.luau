@@ -13,6 +13,7 @@ local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local DailyStreak = require(Framework.DailyStreak)
+local LiveEvents = require(Framework.LiveEvents)
 local Economy = require(Framework.Economy)
 local Kit = require(ReplicatedStorage.Defense.Kit)
 local MapKit = require(Framework.MapKit)
@@ -299,7 +300,9 @@ RunService.Heartbeat:Connect(function(dt)
 		matchSync:FireAllClients(Sim.snapshot(match, userId))
 	end
 	if match.result then
-		local coins, gems = Meta.reward(Config, match), Meta.summonReward(Config, match)
+		local boost = Meta.eventBoost(Config, LiveEvents, os.time())
+		local coins = math.floor(Meta.reward(Config, match) * (1 + boost))
+		local gems = Meta.summonReward(Config, match)
 		for _, player in match.players do
 			local data = saves.get(player)
 			if data then
@@ -383,6 +386,8 @@ end)
 task.spawn(function()
 	while true do
 		task.wait(1)
+		-- The live weekend boost, for every client's HUD (the server pays it at match end).
+		ReplicatedStorage:SetAttribute("EventBoost", Meta.eventBoost(Config, LiveEvents, os.time()))
 		for _, player in Players:GetPlayers() do
 			local data = saves.get(player)
 			if data and DailyStreak.next(daily, data, os.time()) > 0 then

@@ -100,6 +100,7 @@ return {
 	name = "Lantern Pass Defence",
 	returns = {
 		daily = { 50, 75, 100, 150, 200, 250, 500 },
+		weekend = 1,
 	},
 	rewards = { currency = "Coins", perWave = 12, summonWin = 20, win = 140 },
 	saveVersion = 2,
