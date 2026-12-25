@@ -90,6 +90,21 @@ function Rules.grantPotion(config: any, data: any, now: number, restricted: bool
 	return true
 end
 
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield. `now` is the server clock; `restricted`
+-- answers whether a player is barred from paid random items (RandomPolicy, cached).
+function Rules.actions(
+	config: any,
+	now: () -> number,
+	restricted: (player: any) -> boolean?
+): { [string]: (any, any, any) -> boolean }
+	return {
+		potion = function(player, data)
+			return Rules.grantPotion(config, data, now(), restricted(player))
+		end,
+	}
+end
+
 -- One roll. `pools` = { all, pity } Collections (Collectibles.new of the collection and of
 -- Rules.pitySpec); `draw(pool)` rolls one with server RNG and luck (Odds.roll). The roll
 -- that would make data.dry reach pity.after draws from the pity pool; any result at or
@@ -166,6 +181,61 @@ function Rules.announces(config: any, rarity: string): boolean
 end
 function Rules.announce(who: string, item: any): string
 	return `{who} rolled {item.name} ({item.rarity})!`
+end
+
+-- HUD goals: always a next goal reachable in about 2 minutes, plus a longer one.
+-- Short: the first roll, then the likeliest unrolled wisp when it is due within
+-- GOAL_SECONDS of rolling, else the pity guarantee (at most pity.after rolls away).
+-- Long: complete the index, then roll every wisp `n` times (n doubles each lap).
+Rules.GOAL_SECONDS = 120
+Rules.GOALS = {
+	first = "Roll your first wisp",
+	find = "Next: find %s (1 in %d)",
+	pity = "%s or rarer in %d rolls",
+	index = "Index %d/%d: find them all",
+	lap = "Roll every wisp x%d: %d/%d",
+}
+function Rules.goals(config: any, index: { [string]: number }, dry: number): (string, string)
+	local items = config.collection.collectibles
+	if next(index) == nil then
+		return Rules.GOALS.first, string.format(Rules.GOALS.index, 0, #items)
+	end
+	local rows = {}
+	for _, row in Rules.oneIn(config.collection.rarities) do
+		rows[row.name] = row.n
+	end
+	local best, found = nil, 0
+	for _, item in items do
+		if index[item.id] then
+			found += 1
+		elseif not best or rows[item.rarity] < rows[best.rarity] then
+			best = item
+		end
+	end
+	local short = string.format(Rules.GOALS.pity, config.pity.rarity, config.pity.after - dry)
+	if best and rows[best.rarity] * config.roll.seconds <= Rules.GOAL_SECONDS then
+		short = string.format(Rules.GOALS.find, best.name, rows[best.rarity])
+	end
+	if found < #items then
+		return short, string.format(Rules.GOALS.index, found, #items)
+	end
+	local lap = math.huge
+	for _, item in items do
+		lap = math.min(lap, index[item.id])
+	end
+	local n, done = 2, 0
+	while n <= lap do
+		n *= 2
+	end
+	for _, item in items do
+		done += if index[item.id] >= n then 1 else 0
+	end
+	return short, string.format(Rules.GOALS.lap, n, done, #items)
+end
+
+function Rules.goalLines(config: any, index: { [string]: number }, dry: number): string
+	local short, long = Rules.goals(config, index, dry)
+	return `{short}\n{long}`
 end
 
 -- Rolls are free, but a Robux luck potion changes the odds, which makes the roll a paid random

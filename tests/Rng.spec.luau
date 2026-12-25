@@ -110,6 +110,16 @@ return function(t)
 		t.expect(#data.potions == 0 and Rules.luck(Config, data, 1, never) == 1)
 		t.expect(Rules.grantPotion(Config, data, 0, policy.restricted({ restricted = false })))
 		t.expect(#data.potions == 1, "unrestricted players still get it")
+		local actions = Rules.actions(Config, function()
+			return 0
+		end, function(player)
+			return player.restricted
+		end)
+		t.expect(
+			not actions.potion({ restricted = true }, data) and #data.potions == 1,
+			"receipt path"
+		)
+		t.expect(actions.potion({ restricted = false }, data) and #data.potions == 2)
 		local server = fs.readFile("templates/rng/src/server/init.server.luau")
 		t.expect(string.find(server, "policy.restricted(player)", 1, true) ~= nil)
 		local client = fs.readFile("templates/rng/src/client/init.client.luau")
@@ -176,5 +186,25 @@ return function(t)
 		t.expect(not Rules.announces(Config, "Common"))
 		local halo = POOLS.all.byId.void_halo
 		t.expect(Rules.announce("Nova", halo) == "Nova rolled Void Halo (Mythic)!")
+	end)
+
+	t.test("the HUD always shows a next goal under 2 minutes and a longer one", function()
+		local short, long = Rules.goals(Config, {}, 0)
+		t.expect(short == "Roll your first wisp" and long == "Index 0/6: find them all")
+		short, long = Rules.goals(Config, { dust_mote = 1 }, 1)
+		t.expect(short == "Next: find Dew Spark (1 in 2)" and long == "Index 1/6: find them all")
+		local index = { dust_mote = 3, dew_spark = 1, moth_glow = 2, tide_lantern = 1 }
+		index.ember_crown = 1
+		short, long = Rules.goals(Config, index, 12)
+		t.expect(short == "Epic or rarer in 48 rolls", "Mythic is 1 in 200: pity is nearer")
+		index.void_halo = 1
+		short, long = Rules.goals(Config, index, 0)
+		t.expect(long == "Roll every wisp x2: 2/6", long)
+		for id in index do
+			index[id] = 2
+		end
+		short, long = Rules.goals(Config, index, 0)
+		t.expect(long == "Roll every wisp x4: 0/6", long)
+		t.expect(Rules.goalLines(Config, {}, 0) == "Roll your first wisp\nIndex 0/6: find them all")
 	end)
 end

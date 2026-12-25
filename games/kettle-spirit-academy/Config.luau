@@ -2,6 +2,15 @@
 
 return {
 	attack = { cooldown = 0.5 },
+	badges = {
+		{
+			count = 1,
+			description = "Reach your first training milestone",
+			id = "firstWhistle",
+			name = "First Whistle",
+			on = "milestone",
+		},
+	},
 	coins = "Coins",
 	currencies = { "Coins" },
 	duel = { dailyWins = 5, health = 180, inviteSeconds = 30, reward = 45 },
@@ -52,6 +61,7 @@ return {
 	},
 	returns = {
 		daily = { 25, 35, 50, 70, 90, 120, 350 },
+		event = { boost = 1, every = 3, lasts = 20, name = "Steam Hour" },
 		offline = { maxHours = 12, perHour = 30 },
 	},
 	saveVersion = 1,

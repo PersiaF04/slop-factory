@@ -54,6 +54,8 @@ end
 local banner = label({ Size = UDim2.fromScale(0.5, 0.07), Position = UDim2.fromScale(0.25, 0.02) })
 local status = label({ Size = UDim2.fromScale(0.4, 0.04), Position = UDim2.fromScale(0.3, 0.1) })
 banner.Text = Rules.TEXT.prompt
+-- The next goal (about 2 minutes away) over the longer one, always on screen.
+local goals = label({ Size = UDim2.fromScale(0.4, 0.07), Position = UDim2.fromScale(0.3, 0.21) })
 
 local function roll()
 	remotes.Roll:FireServer()
@@ -151,7 +153,9 @@ end
 
 local function render()
 	local luck = player:GetAttribute("Luck") or 1
-	status.Text = Rules.status(Config, luck, player:GetAttribute("Dry") or 0)
+	local dry = player:GetAttribute("Dry") or 0
+	status.Text = Rules.status(Config, luck, dry)
+	goals.Text = Rules.goalLines(Config, index, dry)
 	clear(board)
 	for order, row in Odds.rows(Odds.weights(Config.collection.rarities, luck)) do
 		label({

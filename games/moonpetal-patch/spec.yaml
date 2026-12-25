@@ -41,6 +41,8 @@ weather:
 mutations:
   - { id: Shimmering, chance: 0.01, mult: 10 }
   - { id: Giant, chance: 0.05, mult: 3 }
+# Daily login streak: escalating coins for each day in a row (day 8 starts the list again).
+daily: { rewards: [20, 40, 60, 100, 150, 250, 500] }
 monetization:
   # Placeholder ids until the products exist on Roblox.
   products:
@@ -48,3 +50,5 @@ monetization:
   passes:
     - { id: 32, name: Big Garden, perk: { slots: 6 } }
     - { id: 33, name: Quick Grow, perk: { growth: 0.5 } }
+badges:
+  - { id: firstHarvest, name: Green Thumb, description: Harvest your first crop, on: harvest }

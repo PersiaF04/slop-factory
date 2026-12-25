@@ -132,13 +132,37 @@ return function(t)
 		end
 	end
 
-	-- Templates whose action products live in a pure `actions` table, and the shared module
-	-- that has it (the rest follow in #316).
-	local WIRED = { fighter = "Raid", grow = "Rules", obby = "Rules", raise = "Rules" }
+	-- Templates with action products, and the shared module with their pure `actions` table.
+	local WIRED = {
+		fighter = "Raid",
+		grow = "Rules",
+		obby = "Rules",
+		raise = "Rules",
+		rng = "Rules",
+		rpg = "Rules",
+		tame = "Rules",
+	}
+
+	t.test("no template server builds its action handlers inline", function()
+		for _, template in fs.readDir("templates") do
+			local path = `templates/{template}/src/server/init.server.luau`
+			local server = if fs.isFile(path) then fs.readFile(path) else ""
+			t.expect(not string.find(server, "actions = {", 1, true), `{path}: inline actions`)
+			local config = require(`../templates/{template}/src/shared/Config`)
+			for _, product in config.monetization.products or {} do
+				t.expect(
+					not product.grant.action or WIRED[template],
+					`{template} sells action {product.grant.action} without a pure actions table`
+				)
+			end
+		end
+	end)
 
 	t.test("every game's action products apply once, through the template's Rules", function()
 		local checked = 0
-		for slug, config in configs() do
+		local all = configs()
+		all["rpg template"] = require("../templates/rpg/src/shared/Config") -- no rpg sample yet
+		for slug, config in all do
 			local kit = WIRED[config.template]
 			if not kit then
 				continue
@@ -153,6 +177,8 @@ return function(t)
 					t.expect(Kit.actions, `{config.template} has no {kit}.actions`)
 					local actions = Kit.actions(config, function()
 						return 1000
+					end, function()
+						return false -- an unrestricted player (rng potions check RandomPolicy)
 					end)
 					t.expect(actions[action], `{label}: no handler`)
 					actions[action] = noYield(actions[action])
@@ -169,7 +195,7 @@ return function(t)
 				end
 			end
 		end
-		t.expect(checked >= 4, `only {checked} action products found in games/`)
+		t.expect(checked >= 9, `only {checked} action products found`)
 	end)
 
 	t.test(
