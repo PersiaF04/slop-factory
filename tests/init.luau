@@ -1,4 +1,5 @@
 -- Minimal Lune test runner: `lune run tests`. Add new spec modules to SPECS.
+local fs = require("@lune/fs")
 local process = require("@lune/process")
 
 local SPECS = {
@@ -23,6 +24,7 @@ local SPECS = {
 	TrailerPreviews = require("./TrailerPreviews.spec"),
 	Guard = require("./Guard.spec"),
 	Remote = require("./Remote.spec"),
+	Movement = require("./Movement.spec"),
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
 	SaveSchema = require("./SaveSchema.spec"),
@@ -71,7 +73,6 @@ local SPECS = {
 	TameFeel = require("./TameFeel.spec"),
 	TameRelease = require("./TameRelease.spec"),
 	SimTame = require("./SimTame.spec"),
-	SimGrow = require("./SimGrow.spec"),
 	Raise = require("./Raise.spec"),
 	Audience = require("./Audience.spec"),
 	AnalyticsTiers = require("./AnalyticsTiers.spec"),
@@ -81,7 +82,6 @@ local SPECS = {
 	TextGate = require("./TextGate.spec"),
 	Rng = require("./Rng.spec"),
 	RngFeel = require("./RngFeel.spec"),
-	RngOffline = require("./RngOffline.spec"),
 	Rpg = require("./Rpg.spec"),
 	RpgCombat = require("./RpgCombat.spec"),
 	RpgGear = require("./RpgGear.spec"),
@@ -110,6 +110,7 @@ local SPECS = {
 	LiveOpsWired = require("./LiveOpsWired.spec"),
 	StreakPanel = require("./StreakPanel.spec"),
 	Cleanup = require("./Cleanup.spec"),
+	Stories = require("./Stories.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),
@@ -162,7 +163,6 @@ local SPECS = {
 	Accessibility = require("./Accessibility.spec"),
 	RewardFx = require("./RewardFx.spec"),
 	Cues = require("./Cues.spec"),
-	Hotbar = require("./Hotbar.spec"),
 	SessionHooks = require("./SessionHooks.spec"),
 	Sounds = require("./Sounds.spec"),
 	Milestones = require("./Milestones.spec"),
@@ -178,6 +178,8 @@ local SPECS = {
 	GoalRail = require("./GoalRail.spec"),
 	StatusScreens = require("./StatusScreens.spec"),
 	UiGate = require("./UiGate.spec"),
+	LeaderboardPanel = require("./LeaderboardPanel.spec"),
+	TrailerRenderSeries = require("./TrailerRenderSeries.spec"),
 }
 
 local passed, failed = 0, 0
@@ -199,6 +201,15 @@ for suite, spec in SPECS do
 			end
 		end,
 	})
+end
+
+-- Every spec file runs: a merge that drops a SPECS line must not silently skip its tests.
+for _, file in fs.readDir("tests") do
+	local name = string.match(file, "^(.+)%.spec%.luau$")
+	if name and not SPECS[name] then
+		failed += 1
+		print(`FAIL runner: tests/{file} is not listed in SPECS (tests/init.luau)`)
+	end
 end
 
 print(`{passed} passed, {failed} failed`)
