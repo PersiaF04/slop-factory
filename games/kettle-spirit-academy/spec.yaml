@@ -40,7 +40,14 @@ techniques:
   - { id: whistle_dash, name: Whistle Dash, stat: speed, requires: 20, damage: 9 }
   - { id: steam_burst, name: Steam Burst, stat: focus, requires: 80, damage: 25 }
   - { id: boiling_point, name: Boiling Point, stat: power, requires: 500, damage: 90 }
-transformation: { name: Full Boil, total: 2500, multiplier: 2.5, seconds: 25, cooldown: 150 }
+# Avatar transformation tiers: charge up for `charge` seconds, then the tier's multiplier.
+transformation:
+  name: Full Boil
+  charge: 2
+  tiers:
+    - { id: simmer, name: Simmer, multiplier: 2, seconds: 25, cooldown: 120, aura: ember, palette: { aura: "#ff8787", hair: "#c92a2a", eyes: "#ffe3e3" }, unlock: { total: 2500 } }
+    - { id: rolling_boil, name: Rolling Boil, multiplier: 2.5, seconds: 25, cooldown: 150, aura: storm, palette: { aura: "#74c0fc", hair: "#1864ab", eyes: "#e7f5ff" }, unlock: { total: 2500, milestone: rust_golem } }
+    - { id: full_boil, name: Full Boil, multiplier: 3.5, seconds: 20, cooldown: 180, aura: halo, palette: { aura: "#f783ac", hair: "#a61e4d", eyes: "#fff0f6" }, unlock: { total: 9000, milestone: frost_toaster } }
 attack: { cooldown: 0.5 }
 # Shared raid bosses; everyone who hit one is paid once when it falls.
 raids:
