@@ -477,13 +477,19 @@ end)
 
 -- Menus (#730): every panel starts closed and opens from its top-bar icon (TopbarPlus,
 -- vendored, MPL-2.0; gamepad-selectable), and opening one closes the rest. A waiting daily
--- claim is a dot on the Daily icon, never a panel that opens by itself.
-local host = { gui = gui, cas = ContextActionService, menu = true }
+-- claim is a dot on the Daily icon, never a panel that opens by itself. No `cas`: the panels'
+-- own shortcuts (Y, L1, X) would take buttons from training and the Hotbar.
+local host = { gui = gui, menu = true }
 remotes:WaitForChild("StreakSync")
-local roots = {
-	board = board,
-	settings = AccessibilityPanel.mount(remotes, nil, host).root,
-	daily = StreakPanel.mount(remotes, nil, host).root,
+local panels = {
+	board = {
+		root = board,
+		toggle = function()
+			board.Visible = not board.Visible
+		end,
+	},
+	settings = AccessibilityPanel.mount(remotes, nil, host),
+	daily = StreakPanel.mount(remotes, nil, host),
 }
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
 if #boardDefs > 0 then
@@ -491,21 +497,21 @@ if #boardDefs > 0 then
 	for _, def in boardDefs do
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
-	roots.ranks = LeaderboardPanel.mount(remotes, { boards = boards }, host).root
+	panels.ranks = LeaderboardPanel.mount(remotes, { boards = boards }, host)
+end
+local roots = {}
+for id, panel in panels do
+	roots[id] = panel.root
 end
 Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)
 local menus = {}
 for _, id in { "board", "daily", "settings", "ranks" } do
-	if roots[id] then
-		table.insert(menus, {
-			id = `menu:{id}`,
-			label = Rules.MENU_TEXT[id],
-			open = function()
-				Panels.toggle(roots, id)
-			end,
-		})
+	if panels[id] then
+		-- The panel's own toggle (Ranks fetches its scores); opening closes the others.
+		local open = panels[id].toggle
+		table.insert(menus, { id = `menu:{id}`, label = Rules.MENU_TEXT[id], open = open })
 	end
 end
 local cueState, cues = Cues.new(), {}
