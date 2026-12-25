@@ -55,4 +55,4 @@ relations:
   - [dashboard, roblox, reads analytics exports]
   - [factory, elevenlabs, generates SFX]
   - [factory, roblox, uploads assets]
-  - [framework, roblox, sends analytics, saves (ProfileStore) and purchases]
+  - [framework, roblox, sends analytics, saves (ProfileStore), purchases and text filtering]
