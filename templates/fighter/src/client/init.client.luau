@@ -12,6 +12,7 @@ local Config = require(ReplicatedStorage.Fighter.Config)
 local forms = require(ReplicatedStorage.Fighter.Raid).forms(Config) -- the tiers, pure data
 local Actions = require(Framework.device.Actions)
 local Accessibility = require(Framework.Accessibility)
+local AccessibilityPanel = require(Framework.AccessibilityPanel)
 local AvatarFx = require(Framework.AvatarFx)
 local Device = require(Framework.device.Device)
 local Feedback = require(Framework.Feedback)
@@ -28,6 +29,16 @@ local font = (Enum.Font :: any)[style.font]
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "FighterUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
+
+-- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
+-- which Feedback, StyleFx and AvatarFx honour (#342).
+remotes:WaitForChild("SetAccessibility")
+local settings = Accessibility.defaults()
+local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
+accessibilitySync.OnClientEvent:Connect(function(next)
+	settings = next
+end)
+AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
@@ -132,13 +143,19 @@ for i = 1, 4 do
 		function()
 			if slot.id then
 				remotes.Hit:FireServer(slot.id)
-				StyleFx.impact(gui, style)
+				if not settings.reducedMotion then
+					StyleFx.impact(gui, style)
+				end
 				local damage = 0 -- the technique's base damage pops; the server applies multipliers
 				for _, technique in Config.techniques do
 					damage = if technique.id == slot.id then technique.damage else damage
 				end
-				local feel =
-					{ target = slot.button, amount = damage, lowEnd = Device.read().lowEnd }
+				local feel = {
+					target = slot.button,
+					amount = damage,
+					lowEnd = Device.read().lowEnd,
+					settings = settings,
+				}
 				Feedback.play(gui, "Hit", "reward", feel)
 			end
 		end
@@ -242,16 +259,36 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 	local moments, lowEnd = Rules.moments(lastView, view), Device.read().lowEnd
 	lastView = view
 	if moments.trained then
-		Feedback.play(gui, "Train", "tap", { amount = moments.trained, lowEnd = lowEnd })
+		Feedback.play(
+			gui,
+			"Train",
+			"tap",
+			{ amount = moments.trained, lowEnd = lowEnd, settings = settings }
+		)
 	end
 	if moments.gear then
-		Feedback.play(gui, "Gear", "reward", { target = gearButton, lowEnd = lowEnd })
+		Feedback.play(
+			gui,
+			"Gear",
+			"reward",
+			{ target = gearButton, lowEnd = lowEnd, settings = settings }
+		)
 	end
 	if moments.ascended then
-		Feedback.play(gui, "Ascend", "wow", { target = header, lowEnd = lowEnd })
+		Feedback.play(
+			gui,
+			"Ascend",
+			"wow",
+			{ target = header, lowEnd = lowEnd, settings = settings }
+		)
 	end
 	if (moments.rankUp or moments.unlocked) and not moments.ascended then
-		Feedback.play(gui, "RankUp", "wow", { target = header, lowEnd = lowEnd })
+		Feedback.play(
+			gui,
+			"RankUp",
+			"wow",
+			{ target = header, lowEnd = lowEnd, settings = settings }
+		)
 	end
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.coins)
@@ -291,12 +328,21 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 			tier = if each.id == view.tier then each else tier
 		end
 		card.Text = tier.name
-		StyleFx.transition(gui, style)
-		Feedback.play(gui, "Transform", "wow", { target = card, lowEnd = Device.read().lowEnd })
+		if not settings.reducedMotion then
+			StyleFx.transition(gui, style)
+		end
+		Feedback.play(
+			gui,
+			"Transform",
+			"wow",
+			{ target = card, lowEnd = Device.read().lowEnd, settings = settings }
+		)
 		-- On our own avatar (a local effect): charge up, then burst into the tier's form with an
 		-- impact flash and its title card. A single-form spec shows the style's strongest aura.
 		local function burst()
-			StyleFx.impact(gui, style)
+			if not settings.reducedMotion then
+				StyleFx.impact(gui, style)
+			end
 			card.Visible = true
 			task.delay(style.titleCard.seconds, function()
 				card.Visible = false
@@ -305,16 +351,16 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		-- Default motion settings until this template reads the player's own (Accessibility).
-		local shake = if Device.read().lowEnd
-			then 0
-			else Accessibility.shake(Accessibility.defaults(), 0.3)
+		local shake = if Device.read().lowEnd then 0 else Accessibility.shake(settings, 0.3)
 		if character and tier.palette then
 			AvatarFx.charge(character, tier.palette, tier.aura, forms.charge, shake, function()
 				burst()
 				AvatarFx.form(character, tier.palette, tier.aura, tier.seconds)
 			end)
 		elseif root and root:IsA("BasePart") then
-			StyleFx.aura(root, style, #style.auras)
+			if not settings.reducedMotion then
+				StyleFx.aura(root, style, #style.auras)
+			end
 			task.delay(forms.charge + tier.seconds, StyleFx.aura, root, style, 0)
 			burst()
 		end
@@ -357,15 +403,25 @@ remotes:WaitForChild("DuelSync").OnClientEvent:Connect(function(duel)
 	duelLine.Visible = true
 	if duel.invite then
 		duelLine.Text = `⚔ {duel.invite} ?`
-		Feedback.play(gui, "DuelInvite", "tap", { target = duelButton })
+		Feedback.play(gui, "DuelInvite", "tap", { target = duelButton, settings = settings })
 	elseif duel.opponent then
 		duelLine.Text = `❤ {duel.health}  ⚔  {duel.opponent} ❤ {duel.theirs}`
 	elseif duel.won then
 		duelLine.Text = `🏆 +{duel.won} {Config.coins}`
-		Feedback.play(gui, "DuelWin", "wow", { target = duelLine, amount = duel.won })
+		Feedback.play(
+			gui,
+			"DuelWin",
+			"wow",
+			{ target = duelLine, amount = duel.won, settings = settings }
+		)
 	else
 		duelLine.Text = if duel.forfeit then "🏆" else "💫"
-		Feedback.play(gui, "DuelEnd", if duel.lost then "fail" else "reward", { target = duelLine })
+		Feedback.play(
+			gui,
+			"DuelEnd",
+			if duel.lost then "fail" else "reward",
+			{ target = duelLine, settings = settings }
+		)
 	end
 	if not duel.opponent then
 		task.delay(if duel.invite then Config.duel.inviteSeconds else 4, function()

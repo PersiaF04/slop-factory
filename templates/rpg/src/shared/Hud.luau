@@ -21,6 +21,7 @@ Hud.TEXT = {
 	streak = "Daily XP streak",
 	cell = "Day %d\n%d%%",
 	claim = "Claim",
+	pity = "Lucky drop %d/%d",
 	session = "Session",
 	index = "Index",
 	indexSet = "%s %s (%d%%)", -- slot, count, completion

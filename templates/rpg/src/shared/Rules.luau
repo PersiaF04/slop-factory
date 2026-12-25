@@ -187,6 +187,11 @@ Rules.migrations = {
 		data.rested, data.lastSeen = data.rested or 0, data.lastSeen or 0
 		return data
 	end,
+	-- v2 -> v3 added the drop pity counter (Gear.drop).
+	[2] = function(data: any): any
+		data.pity = data.pity or 0
+		return data
+	end,
 }
 
 -- Defaults for a new save.
@@ -219,6 +224,7 @@ function Rules.defaults(): { [string]: any }
 		nextUid = 0,
 		rested = 0, -- bonus XP banked offline (Rules.rest)
 		lastSeen = 0, -- os.time() the player left; 0 while playing
+		pity = 0, -- kills since the last gear drop (Gear.drop)
 	}
 end
 
