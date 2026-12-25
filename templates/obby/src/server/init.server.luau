@@ -15,10 +15,13 @@ local Rules = require(ReplicatedStorage.Obby.Rules)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
 local Movement = require(Framework.Movement)
 local Onboarding = require(Framework.Onboarding)
+local RateLimit = require(Framework.RateLimit)
+local Remote = require(Framework.Remote)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 
@@ -206,19 +209,43 @@ for _, prop in scenery.props do
 end
 course.Parent = workspace
 
+-- Free skip tokens (daily streak) live in data.currencies; the HUD reads the Skips attribute.
+local economy = Economy.new({ "skips" }, function(player, _, balance)
+	player:SetAttribute("Skips", balance)
+end)
+local daily = Rules.daily(Config)
+
+local function skipped(player: Player, data: any)
+	setStage(player, data.stage)
+	unlockAt(player, data, data.stage)
+	spawnAt(player, data.stage)
+end
+
+-- Spend-a-token intent: no arguments; the server checks the token and the stage.
+local useSkip = Instance.new("RemoteEvent")
+useSkip.Name, useSkip.Parent = "UseSkip", ReplicatedStorage
+useSkip.OnServerEvent:Connect(Remote.guard({
+	checks = {},
+	limiter = RateLimit.new(2, 1),
+	handler = function(player)
+		local data = saves.get(player)
+		if data and Rules.useToken(economy, player, data, TOTAL) then
+			skipped(player, data)
+		end
+	end,
+}))
+
 local passes = Monetization.start({
 	saves = saves,
-	economy = Economy.new({}),
+	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, {}),
 	actions = {
 		skipStage = function(player, data)
-			local skipped = Rules.skip(data, TOTAL)
-			if skipped and player then
-				setStage(player, data.stage)
-				unlockAt(player, data, data.stage)
-				spawnAt(player, data.stage)
+			local ok = Rules.skip(data, TOTAL)
+			if ok and player then
+				skipped(player, data)
 			end
-			return skipped
+			return ok
 		end,
 	},
 })
@@ -250,6 +277,7 @@ Players.PlayerAdded:Connect(function(player)
 	stage.Name, stage.Value, stage.Parent = "Stage", data.stage, stats
 	stats.Parent = player
 	setStage(player, data.stage)
+	player:SetAttribute("Skips", data.currencies.skips)
 	analytics.joined(player)
 	onboarding.start(player, (data.best or 1) > 1)
 	player.CharacterAdded:Connect(function(character)
@@ -260,11 +288,17 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
--- Once a second: the onboarding guarantee and hints.
+-- Once a second: the daily streak, the onboarding guarantee and hints.
 task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
+			-- The daily streak pays itself on the first tick of each day (once: DailyStreak checks).
+			local data = saves.get(player)
+			if data and DailyStreak.next(daily, data, os.time()) > 0 then
+				DailyStreak.claim(daily, economy, player, data, os.time())
+				analytics.custom(player, "DailyStreak", data.daily.streak)
+			end
 			onboarding.tick(player)
 			onboarding.publish(player)
 		end

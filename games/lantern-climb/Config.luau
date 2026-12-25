@@ -23,7 +23,10 @@ return {
 		},
 	},
 	name = "Lantern Climb",
-	saveVersion = 2,
+	returns = {
+		daily = { 1, 1, 1, 1, 1, 1, 2 },
+	},
+	saveVersion = 3,
 	slug = "lantern-climb",
 	stages = {
 		"steps",
