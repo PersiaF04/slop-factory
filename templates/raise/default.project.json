@@ -1,0 +1,24 @@
+{
+  "name": "raise",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": { "$path": "../../packages/framework/src" },
+      "Raise": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "RaiseServer": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "RaiseClient": { "$path": "src/client" }
+      }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" }
+      }
+    }
+  }
+}

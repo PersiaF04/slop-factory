@@ -2,7 +2,9 @@ local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local CollectorConfig = require("../templates/collector/src/shared/Config")
 local GrowConfig = require("../templates/grow/src/shared/Config")
+local RaiseConfig = require("../templates/raise/src/shared/Config")
 local Spec = require("../tools/factory/spec")
+local TameConfig = require("../templates/tame/src/shared/Config")
 local TycoonConfig = require("../templates/tycoon/src/shared/Config")
 
 local SAMPLE = fs.readFile("games/kite-rush/spec.yaml")
@@ -210,6 +212,99 @@ return function(t)
 			}
 		do
 			local found = broken(change)
+			t.expect(string.find(found, expected, 1, true), `{expected} -> {found}`)
+		end
+	end)
+
+	t.test("tame specs: template sample valid, broken zones and windows named", function()
+		local yaml = serde.encode("yaml", TameConfig)
+		local spec, errors = Spec.parse(yaml, "tame")
+		t.expect(spec ~= nil and #spec.zones == 2, table.concat(errors, "\n"))
+		for _, case in
+			{
+				{
+					"collectibles[1].zone: unknown zone moon",
+					function(c)
+						c.collection.collectibles[1].zone = "moon"
+					end,
+				},
+				{
+					"zones[1]: no creature lives in pond",
+					function(c)
+						c.collection.collectibles[1].zone = "ridge"
+						c.collection.collectibles[2].zone = "ridge"
+					end,
+				},
+				{
+					"zones[1].bond: the first zone must be open",
+					function(c)
+						c.zones[1].bond = 5
+					end,
+				},
+				{
+					"taming.windows.Rare: must be in (0, 1]",
+					function(c)
+						c.taming.windows.Rare = 2
+					end,
+				},
+				{
+					"grant.action: must be lure",
+					function(c)
+						c.monetization.products[1].grant.action = "gems"
+					end,
+				},
+				{
+					"roster.follow: must be <= 6",
+					function(c)
+						c.roster.follow = 9
+					end,
+				},
+			}
+		do
+			local copy = serde.decode("yaml", yaml)
+			case[2](copy)
+			local found =
+				table.concat(select(2, Spec.parse(serde.encode("yaml", copy), "tame")), "\n")
+			t.expect(string.find(found, case[1], 1, true), `{case[1]} -> {found}`)
+		end
+	end)
+
+	t.test("raise specs: template sample valid, broken stages and care named", function()
+		local yaml = serde.encode("yaml", RaiseConfig)
+		local spec, errors = Spec.parse(yaml, "raise")
+		t.expect(spec ~= nil and #spec.stages == 3, table.concat(errors, "\n"))
+		for expected, breakIt in
+			{
+				["coins: unknown currency Gems"] = function(c)
+					c.coins = "Gems"
+				end,
+				["items[2].id: duplicate sunberry"] = function(c)
+					c.items[2].id = "sunberry"
+				end,
+				["items[1].stat: must be one of"] = function(c)
+					c.items[1].stat = "thirst"
+				end,
+				["stages[1].growth: the first stage must start at 0"] = function(c)
+					c.stages[1].growth = 5
+				end,
+				["stages[3].growth: must be above the stage before"] = function(c)
+					c.stages[3].growth = 100
+				end,
+				["evolutions.growth: must be above the last stage"] = function(c)
+					c.evolutions.growth = 400
+				end,
+				["care: offline.floor and growth.threshold"] = function(c)
+					c.care.offline.floor = 100
+				end,
+				["grant.action: must be stageUp"] = function(c)
+					c.monetization.products[1].grant.action = "gems"
+				end,
+			}
+		do
+			local copy = serde.decode("yaml", yaml)
+			breakIt(copy)
+			local found =
+				table.concat(select(2, Spec.parse(serde.encode("yaml", copy), "raise")), "\n")
 			t.expect(string.find(found, expected, 1, true), `{expected} -> {found}`)
 		end
 	end)

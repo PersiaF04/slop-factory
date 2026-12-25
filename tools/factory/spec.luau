@@ -113,6 +113,77 @@ local CHECKS = {
 			end
 		end
 	end,
+	tame = function(spec: any, errors: { string })
+		local ok, err = pcall(Collectibles.new, spec.collection)
+		if not ok then
+			table.insert(errors, `collection: {err}`)
+			return
+		end
+		local zones = {}
+		for index, zone in spec.zones do
+			zones[zone.id] = index
+		end
+		local homes = {}
+		for index, creature in spec.collection.collectibles do
+			if not zones[creature.zone] then
+				local path = `collection.collectibles[{index}].zone`
+				table.insert(errors, `{path}: unknown zone {creature.zone}`)
+			end
+			homes[creature.zone] = true
+		end
+		for index, zone in spec.zones do
+			if not homes[zone.id] then
+				table.insert(errors, `zones[{index}]: no creature lives in {zone.id}`)
+			end
+		end
+		if spec.zones[1].bond ~= 0 then
+			table.insert(errors, "zones[1].bond: the first zone must be open")
+		end
+		for _, rarity in spec.collection.rarities do
+			local window = spec.taming.windows[rarity.name]
+			if type(window) ~= "number" or window <= 0 or window > 1 then
+				table.insert(errors, `taming.windows.{rarity.name}: must be in (0, 1]`)
+			end
+		end
+		for index, product in spec.monetization.products do
+			if product.grant.action ~= "lure" then
+				table.insert(errors, `monetization.products[{index}].grant.action: must be lure`)
+			end
+		end
+	end,
+	raise = function(spec: any, errors: { string })
+		if not table.find(spec.currencies, spec.coins) then
+			table.insert(errors, `coins: unknown currency {spec.coins}`)
+		end
+		for _, list in { "items", "evolutions.branches" } do
+			local seen = {}
+			for index, entry in if list == "items" then spec.items else spec.evolutions.branches do
+				if seen[entry.id] then
+					table.insert(errors, `{list}[{index}].id: duplicate {entry.id}`)
+				end
+				seen[entry.id] = true
+			end
+		end
+		if spec.stages[1].growth ~= 0 then
+			table.insert(errors, "stages[1].growth: the first stage must start at 0")
+		end
+		for index = 2, #spec.stages do
+			if spec.stages[index].growth <= spec.stages[index - 1].growth then
+				table.insert(errors, `stages[{index}].growth: must be above the stage before`)
+			end
+		end
+		if spec.evolutions.growth <= spec.stages[#spec.stages].growth then
+			table.insert(errors, "evolutions.growth: must be above the last stage")
+		end
+		if spec.care.offline.floor >= spec.care.max or spec.growth.threshold > spec.care.max then
+			table.insert(errors, "care: offline.floor and growth.threshold must fit under care.max")
+		end
+		for index, product in spec.monetization.products do
+			if product.grant.action ~= "stageUp" then
+				table.insert(errors, `monetization.products[{index}].grant.action: must be stageUp`)
+			end
+		end
+	end,
 }
 
 function Spec.parse(text: string, template: string): (any, { string })

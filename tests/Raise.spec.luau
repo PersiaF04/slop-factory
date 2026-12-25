@@ -1,0 +1,136 @@
+local Economy = require("../packages/framework/src/Economy")
+local Config = require("../templates/raise/src/shared/Config")
+local Rules = require("../templates/raise/src/shared/Rules")
+
+local function full()
+	return { hunger = 100, mood = 100, energy = 100 }
+end
+
+return function(t)
+	t.test("stats decay per minute online, down to zero", function()
+		local stats = full()
+		Rules.decay(Config, stats, 600, false)
+		t.expect(stats.hunger == 80 and stats.mood == 85 and stats.energy == 90)
+		Rules.decay(Config, stats, 24 * 3600, false)
+		t.expect(stats.hunger == 0 and stats.mood == 0 and stats.energy == 0)
+		local fresh = {}
+		Rules.decay(Config, fresh, -60, false)
+		t.expect(fresh.hunger == 100, "missing stats start full; a backwards clock decays nothing")
+	end)
+
+	t.test("offline decay is capped in time and floored", function()
+		local stats = full()
+		Rules.decay(Config, stats, 3600, true)
+		t.expect(stats.hunger == 20 and stats.mood == 20 and stats.energy == 40)
+		local week = { hunger = 100, mood = 100, energy = 100 }
+		Rules.decay(Config, week, 7 * 24 * 3600, true)
+		t.expect(week.energy == 20, "a week offline costs no more than the cap")
+		local low = { hunger = 5, mood = 50, energy = 100 }
+		Rules.decay(Config, low, 600, true)
+		t.expect(low.hunger == 5 and low.mood == 35, "a stat below the floor stays put")
+		local capped = { hunger = 100, mood = 100, energy = 100 }
+		Rules.decay(Config, capped, 9 * 3600, true)
+		t.expect(capped.energy == 20 and Config.care.offline.seconds == 8 * 3600)
+	end)
+
+	t.test("stages follow growth thresholds", function()
+		t.expect(Rules.stage(Config, 0).id == "baby" and Rules.stage(Config, 99).id == "baby")
+		t.expect(Rules.stage(Config, 100).id == "teen" and Rules.stage(Config, 399).id == "teen")
+		t.expect(Rules.stage(Config, 400).id == "adult" and Rules.stage(Config, 5000).id == "adult")
+	end)
+
+	t.test("evolution branches on the most-cared stat, once", function()
+		local data = { growth = 999, cared = { hunger = 3, mood = 9, energy = 9 } }
+		t.expect(Rules.evolve(Config, data) == nil and Rules.form(Config, data).id == "adult")
+		data.growth = 1000
+		t.expect(Rules.evolve(Config, data).id == "jolly_puff", "a mood/energy tie goes to mood")
+		data.cared.energy = 50
+		t.expect(Rules.evolve(Config, data) == nil and Rules.form(Config, data).id == "jolly_puff")
+		t.expect(Rules.branch(Config, {}).id == "glutton_puff", "no care at all: first branch")
+		t.expect(Rules.branch(Config, { energy = 1 }).id == "storm_puff")
+	end)
+	t.test("shop items cost coins, restore a stat and count as care", function()
+		local economy = Economy.new(Config.currencies)
+		local data = { currencies = { Coins = 25 }, stats = { hunger = 90 }, cared = {} }
+		t.expect(Rules.care(Config, economy, nil, data, "sunberry"))
+		t.expect(
+			data.stats.hunger == 100 and data.cared.hunger == 1 and data.currencies.Coins == 15
+		)
+		local ok, reason = Rules.care(Config, economy, nil, data, "cloud_pillow")
+		t.expect(not ok and reason == "not enough Coins" and data.cared.energy == nil)
+		t.expect(not Rules.care(Config, economy, nil, data, "golden_apple"), "unknown item")
+	end)
+
+	t.test("growth needs every stat above the threshold; the pass speeds it", function()
+		local data = { growth = 0, stats = full(), cared = { energy = 1 } }
+		Rules.grow(Config, data, 60, 1)
+		t.expect(data.growth == 5)
+		Rules.grow(Config, data, 60, 2)
+		t.expect(data.growth == 15)
+		data.stats.mood = 49
+		Rules.grow(Config, data, 600, 1)
+		t.expect(data.growth == 15, "a neglected stat stops growth")
+		data.stats.mood, data.growth = 100, 990
+		t.expect(Rules.grow(Config, data, 120, 1).id == "storm_puff" and data.evolution)
+	end)
+
+	t.test("auto care tops up for free without steering evolution", function()
+		local data = { stats = { hunger = 10, mood = 80 }, cared = {} }
+		Rules.autoCare(Config, data, 60)
+		t.expect(data.stats.hunger == 60 and data.stats.mood == 80 and data.stats.energy == 100)
+		t.expect(next(data.cared) == nil)
+		local level, speed = Rules.perks(Config, function(id)
+			return id == 42
+		end)
+		t.expect(level == 60 and speed == 1)
+		level, speed = Rules.perks(Config, function()
+			return true
+		end)
+		t.expect(level == 60 and speed == 2)
+	end)
+
+	t.test("stage-up jumps one stage, then evolves, then refills", function()
+		local data = { growth = 30, stats = { hunger = 5 }, cared = { mood = 2 } }
+		t.expect(Rules.stageUp(Config, data) and data.growth == 100)
+		Rules.stageUp(Config, data)
+		t.expect(Rules.form(Config, data).id == "adult")
+		Rules.stageUp(Config, data)
+		t.expect(data.evolution == "jolly_puff" and Rules.nextGrowth(Config, data) == nil)
+		t.expect(Rules.stageUp(Config, data) and data.growth == 1000 and data.stats.hunger == 100)
+	end)
+	t.test("a tick decays, auto-cares, grows and pays by form", function()
+		local data = Rules.defaults(Config)
+		t.expect(data.stats.mood == 100 and data.currencies.Coins == 0 and data.evolution == nil)
+		t.expect(Rules.tick(Config, data, 1000, false, 0, 1) == 0 and data.growth == 0)
+		t.expect(data.updatedAt == 1000, "a fresh save only starts its clock")
+		t.expect(Rules.tick(Config, data, 1090, false, 0, 1) == 3, "baby: 2 coins a minute")
+		t.expect(data.stats.hunger == 97 and data.growth == 7.5 and data.income == 0)
+		t.expect(Rules.tick(Config, data, 1100, false, 0, 1) == 0 and data.income > 0.33)
+		local grown = data.growth
+		Rules.tick(Config, data, 1100 + 7200, true, 0, 1)
+		t.expect(data.stats.hunger == 20 and data.growth == grown, "offline: decay only, no growth")
+		t.expect(Rules.tick(Config, data, 1100 + 7260, false, 60, 1) == 2)
+		t.expect(data.stats.hunger == 60 and data.growth == grown + 5, "auto care keeps it growing")
+		t.expect(Rules.tick(Config, data, 1, false, 0, 1) == 0 and data.updatedAt == 1)
+		data.growth, data.cared = 999, { hunger = 1 }
+		local coins, evolved = Rules.tick(Config, data, 61, false, 60, 1)
+		t.expect(evolved.id == "glutton_puff" and coins == 12)
+		local view = Rules.view(Config, data)
+		t.expect(view.formName == "Plump Puff" and view.growth == 1004 and view.nextGrowth == nil)
+	end)
+	t.test("the creature grows in size with each stage and its evolution", function()
+		t.expect(
+			Rules.scale(Config, { growth = 0 }) == 1
+				and Rules.scale(Config, { growth = 100 }) == 1.5
+		)
+		t.expect(Rules.scale(Config, { growth = 400 }) == 2)
+		t.expect(Rules.scale(Config, { growth = 1000, evolution = "storm_puff" }) == 2.5)
+	end)
+	t.test("the HUD growth line counts to the next stage, then says fully grown", function()
+		local view = Rules.view(Config, { stats = {}, growth = 150.7, cared = {} })
+		t.expect(Rules.growthLabel(view) == "Growth 150 / 400" and view.formName == "Teen")
+		view =
+			Rules.view(Config, { stats = {}, growth = 1000, cared = {}, evolution = "jolly_puff" })
+		t.expect(Rules.growthLabel(view) == "Fully grown")
+	end)
+end

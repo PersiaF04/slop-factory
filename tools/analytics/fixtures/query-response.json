@@ -1,0 +1,11 @@
+{
+  "universeId": "4100000001",
+  "date": "2026-12-24",
+  "metrics": [
+    { "name": "D1Retention", "cohortSize": 1240, "value": 0.142 },
+    { "name": "D7Retention", "cohortSize": 1180, "value": 0.034 },
+    { "name": "D30Retention", "cohortSize": 900, "value": 0.011 },
+    { "name": "ARPDAU", "value": 2.15 },
+    { "name": "ARPPU", "value": 96.4 }
+  ]
+}

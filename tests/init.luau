@@ -35,13 +35,22 @@ local SPECS = {
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
 	Tame = require("./Tame.spec"),
+	Raise = require("./Raise.spec"),
+	Text = require("./Text.spec"),
 	Defense = require("./Defense.spec"),
 	DefenseSim = require("./DefenseSim.spec"),
 	DefenseMeta = require("./DefenseMeta.spec"),
+	FriendBonus = require("./FriendBonus.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),
+	LuauExec = require("./LuauExec.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
+	Device = require("./Device.spec"),
+	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
+	DailyStreak = require("./DailyStreak.spec"),
+	AnalyticsQuery = require("./AnalyticsQuery.spec"),
+	AnalyticsJob = require("./AnalyticsJob.spec"),
 }
 
 local passed, failed = 0, 0

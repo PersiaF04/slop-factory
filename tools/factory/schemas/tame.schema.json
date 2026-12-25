@@ -1,0 +1,53 @@
+{
+  "$comment": "Spec for templates/tame. Validated by tools/factory/schema.luau (JSON Schema subset).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["template", "name", "slug", "theme", "collection", "zones", "taming", "roster", "bond", "monetization"],
+  "properties": {
+    "template": { "enum": ["tame"] },
+    "name": { "type": "string", "minLength": 1 },
+    "slug": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9%-]*$" },
+    "saveVersion": { "type": "integer", "minimum": 1 },
+    "theme": {
+      "type": "object", "additionalProperties": false, "required": ["primary", "accent"],
+      "properties": {
+        "primary": { "type": "string", "x-luaPattern": "^#%x%x%x%x%x%x$" },
+        "accent": { "type": "string", "x-luaPattern": "^#%x%x%x%x%x%x$" }
+      }
+    },
+    "collection": { "type": "object", "required": ["rarities", "collectibles"] },
+    "zones": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name", "bond", "wild"],
+        "properties": {
+          "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+          "name": { "type": "string", "minLength": 1 },
+          "bond": { "type": "integer", "minimum": 0 },
+          "wild": { "type": "integer", "minimum": 1, "maximum": 12 }
+        }
+      }
+    },
+    "taming": {
+      "type": "object", "additionalProperties": false, "required": ["period", "cooldown", "windows"],
+      "properties": {
+        "period": { "type": "number", "minimum": 0.5, "maximum": 10 },
+        "cooldown": { "type": "integer", "minimum": 1 },
+        "windows": { "type": "object" }
+      }
+    },
+    "roster": {
+      "type": "object", "additionalProperties": false, "required": ["slots", "follow"],
+      "properties": { "slots": { "type": "integer", "minimum": 1 }, "follow": { "type": "integer", "minimum": 1, "maximum": 6 } }
+    },
+    "bond": {
+      "type": "object", "additionalProperties": false, "required": ["perSecond", "perLevel", "maxLevel"],
+      "properties": {
+        "perSecond": { "type": "number", "exclusiveMinimum": 0 },
+        "perLevel": { "type": "integer", "minimum": 1 },
+        "maxLevel": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "monetization": { "type": "object", "required": ["products", "passes"] }
+  }
+}

@@ -1,0 +1,53 @@
+-- Sample game spec for the raise template ("Raise a Puffling", an original theme).
+-- The factory CLI generates this file from games/<slug>/spec.yaml.
+-- Product and pass ids are placeholders until the game's products exist on Roblox.
+
+return {
+	template = "raise",
+	name = "Raise a Puffling",
+	slug = "raise-a-puffling",
+	saveVersion = 1,
+	theme = { primary = "#e8590c", accent = "#74c0fc" },
+	currencies = { "Coins" },
+	coins = "Coins",
+	creature = { id = "puffling", name = "Puffling" },
+	-- Care stats run 0..`max` and lose `decay[stat]` points a minute, also while offline.
+	-- Offline decay counts at most `offline.seconds` and never pulls a stat below `offline.floor`.
+	care = {
+		max = 100,
+		decay = { hunger = 2, mood = 1.5, energy = 1 },
+		offline = { seconds = 8 * 3600, floor = 20 },
+	},
+	-- Shop items, bought with coins: each restores `amount` of one care stat (capped at max).
+	items = {
+		{ id = "sunberry", name = "Sunberry", stat = "hunger", amount = 30, cost = 10 },
+		{ id = "bounce_ball", name = "Bounce Ball", stat = "mood", amount = 25, cost = 15 },
+		{ id = "cloud_pillow", name = "Cloud Pillow", stat = "energy", amount = 40, cost = 20 },
+	},
+	-- While online and every stat is at least `threshold`, it gains `perMinute` growth points.
+	growth = { perMinute = 5, threshold = 50 },
+	-- Growth points needed to reach each stage, in order, and the coins a minute it earns online.
+	stages = {
+		{ id = "baby", name = "Baby", growth = 0, coins = 2 },
+		{ id = "teen", name = "Teen", growth = 100, coins = 4 },
+		{ id = "adult", name = "Adult", growth = 400, coins = 8 },
+	},
+	-- At `growth` an adult evolves into the branch whose `stat` it was cared for most
+	-- (care actions counted per stat); a tie goes to the branch listed first.
+	evolutions = {
+		growth = 1000,
+		coins = 12,
+		branches = {
+			{ id = "glutton_puff", name = "Plump Puff", stat = "hunger" },
+			{ id = "jolly_puff", name = "Jolly Puff", stat = "mood" },
+			{ id = "storm_puff", name = "Storm Puff", stat = "energy" },
+		},
+	},
+	monetization = {
+		products = { { id = 41, name = "Instant Stage-Up", grant = { action = "stageUp" } } },
+		passes = {
+			{ id = 42, name = "Auto Care", perk = { autoCare = 60 } },
+			{ id = 43, name = "Growth Boost", perk = { growth = 2 } },
+		},
+	},
+}

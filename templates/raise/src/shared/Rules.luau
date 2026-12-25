@@ -1,0 +1,230 @@
+--!strict
+-- Pure raise rules: care stat decay (with the offline cap), growth stages and evolution.
+-- data.stats[stat] is 0..care.max; data.growth counts growth points; data.cared[stat] counts
+-- care actions per stat; data.evolution is the chosen branch id once evolved.
+
+local Rules = {}
+
+-- Applies `seconds` of decay to every care stat. Offline decay counts at most
+-- care.offline.seconds and stops at care.offline.floor (a stat already lower stays put).
+-- A clock that went backwards decays nothing.
+function Rules.decay(config: any, stats: any, seconds: number, offline: boolean)
+	local care = config.care
+	seconds = math.max(0, seconds)
+	if offline then
+		seconds = math.min(seconds, care.offline.seconds)
+	end
+	for stat, perMinute in care.decay do
+		local value = stats[stat] or care.max
+		local floor = if offline then math.min(value, care.offline.floor) else 0
+		stats[stat] = math.max(floor, value - perMinute * seconds / 60)
+	end
+end
+
+-- The growth stage reached with `growth` points: the last one whose threshold is met.
+function Rules.stage(config: any, growth: number): any
+	local reached = config.stages[1]
+	for _, stage in config.stages do
+		if growth >= stage.growth then
+			reached = stage
+		end
+	end
+	return reached
+end
+
+-- The evolution branch whose stat got the most care actions; ties go to the first listed.
+function Rules.branch(config: any, cared: any): any
+	local best, most = nil, -1
+	for _, branch in config.evolutions.branches do
+		local count = cared[branch.stat] or 0
+		if count > most then
+			best, most = branch, count
+		end
+	end
+	return best
+end
+
+-- Locks in the evolution once growth reaches it; returns the branch when it happens now.
+-- An evolved creature never changes branch.
+function Rules.evolve(config: any, data: any): any
+	if data.evolution or data.growth < config.evolutions.growth then
+		return nil
+	end
+	local branch = Rules.branch(config, data.cared)
+	data.evolution = branch.id
+	return branch
+end
+
+-- What the creature looks like now: its evolution branch, else its stage.
+function Rules.form(config: any, data: any): any
+	for _, branch in config.evolutions.branches do
+		if branch.id == data.evolution then
+			return branch
+		end
+	end
+	return Rules.stage(config, data.growth)
+end
+
+-- Buys one shop item with coins and uses it: its stat goes up (capped) and counts as care.
+function Rules.care(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	id: string
+): (boolean, string?)
+	local item
+	for _, candidate in config.items do
+		if candidate.id == id then
+			item = candidate
+		end
+	end
+	if not item then
+		return false, "unknown item"
+	end
+	local ok, reason = economy:apply(
+		owner,
+		data,
+		{ currency = config.coins, amount = -item.cost, reason = "Care" }
+	)
+	if ok then
+		local value = data.stats[item.stat] or config.care.max
+		data.stats[item.stat] = math.min(config.care.max, value + item.amount)
+		data.cared[item.stat] = (data.cared[item.stat] or 0) + 1
+	end
+	return ok, reason
+end
+
+-- `seconds` of online growth, scaled by `speed` (the growth pass), only while every stat is
+-- at least growth.threshold. Returns the evolution branch if this growth evolved it.
+function Rules.grow(config: any, data: any, seconds: number, speed: number): any
+	for stat in config.care.decay do
+		if (data.stats[stat] or config.care.max) < config.growth.threshold then
+			return nil
+		end
+	end
+	data.growth += config.growth.perMinute * math.max(0, seconds) / 60 * speed
+	return Rules.evolve(config, data)
+end
+
+-- The auto-care pass: tops every stat below `level` up to it. Free, and not counted as care,
+-- so it never steers the evolution.
+function Rules.autoCare(config: any, data: any, level: number)
+	for stat in config.care.decay do
+		data.stats[stat] = math.max(data.stats[stat] or config.care.max, level)
+	end
+end
+
+-- Pass perks from `owns(passId)`: the auto-care level (highest wins) and the growth speed.
+function Rules.perks(config: any, owns: (number) -> boolean): (number, number)
+	local level, speed = 0, 1
+	for _, pass in config.monetization.passes do
+		if owns(pass.id) then
+			level = math.max(level, pass.perk.autoCare or 0)
+			speed *= pass.perk.growth or 1
+		end
+	end
+	return level, speed
+end
+
+-- The growth needed for the next stage or the evolution, or nil once evolved.
+function Rules.nextGrowth(config: any, data: any): number?
+	if data.evolution then
+		return nil
+	end
+	for _, stage in config.stages do
+		if stage.growth > data.growth then
+			return stage.growth
+		end
+	end
+	return config.evolutions.growth
+end
+
+-- The stage-up product: jumps to the next stage (or evolves). Granted once per receipt by the
+-- caller; an already evolved creature gets full stats instead, so a purchase is never wasted.
+function Rules.stageUp(config: any, data: any): boolean
+	local target = Rules.nextGrowth(config, data)
+	if target then
+		data.growth = math.max(data.growth, target)
+		Rules.evolve(config, data)
+	else
+		Rules.autoCare(config, data, config.care.max)
+	end
+	return true
+end
+
+-- Advances the save to `now`. Offline (on join) only the capped decay runs; online the
+-- stats decay, auto care tops them up to `level`, the creature grows at `speed` and earns
+-- coins by its form. A fresh save (updatedAt 0) only starts its clock. Returns whole coins earned (fractions carry over) and any evolution.
+function Rules.tick(
+	config: any,
+	data: any,
+	now: number,
+	offline: boolean,
+	level: number,
+	speed: number
+): (number, any)
+	local seconds = if data.updatedAt > 0 then math.max(0, now - data.updatedAt) else 0
+	data.updatedAt = now
+	Rules.decay(config, data.stats, seconds, offline)
+	if offline then
+		return 0, nil
+	end
+	if level > 0 then
+		Rules.autoCare(config, data, level)
+	end
+	local evolved = Rules.grow(config, data, seconds, speed)
+	local perMinute = if data.evolution
+		then config.evolutions.coins
+		else Rules.stage(config, data.growth).coins
+	data.income += perMinute * seconds / 60
+	local whole = math.floor(data.income)
+	data.income -= whole
+	return whole, evolved
+end
+
+-- The creature's size factor: 1 as a baby, half again per later stage, and once more evolved.
+function Rules.scale(config: any, data: any): number
+	local index = table.find(config.stages, Rules.stage(config, data.growth)) or 1
+	return 1 + 0.5 * (index - 1 + (if data.evolution then 1 else 0))
+end
+
+-- What the owner's HUD shows: their own creature's stats, form and progress.
+function Rules.view(config: any, data: any): { [string]: any }
+	local form = Rules.form(config, data)
+	return {
+		stats = data.stats,
+		growth = math.floor(data.growth),
+		nextGrowth = Rules.nextGrowth(config, data),
+		form = form.id,
+		formName = form.name,
+	}
+end
+
+-- The HUD's growth line, e.g. "Growth 150 / 400", or "Fully grown" once evolved.
+function Rules.growthLabel(view: any): string
+	if not view.nextGrowth then
+		return "Fully grown"
+	end
+	return `Growth {view.growth} / {view.nextGrowth}`
+end
+
+function Rules.defaults(config: any): { [string]: any }
+	local currencies, stats = {}, {}
+	for _, currency in config.currencies do
+		currencies[currency] = 0
+	end
+	for stat in config.care.decay do
+		stats[stat] = config.care.max
+	end
+	return {
+		currencies = currencies,
+		stats = stats,
+		cared = {},
+		growth = 0,
+		income = 0,
+		updatedAt = 0,
+	}
+end
+
+return Rules
