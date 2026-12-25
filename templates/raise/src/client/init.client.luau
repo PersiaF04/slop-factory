@@ -52,6 +52,13 @@ local growth = make("TextLabel", gui, {
 	Position = UDim2.fromScale(0.25, 0.09),
 })
 
+-- The two goals (#295): the next care action and the next form or the release.
+local goals = make("TextLabel", gui, {
+	TextScaled = true,
+	Size = UDim2.fromScale(0.5, 0.04),
+	Position = UDim2.fromScale(0.25, 0.14),
+})
+
 -- One bar per care stat, stacked on the left.
 local bars = {}
 local index = 0
@@ -121,6 +128,7 @@ local function render()
 		return
 	end
 	growth.Text = Rules.growthLabel(view)
+	goals.Text = `{view.goal} · {view.longGoal}`
 	releaseButton.Visible = view.canRelease
 	for stat, bar in bars do
 		local value = view.stats[stat] or 0

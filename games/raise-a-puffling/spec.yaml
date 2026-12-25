@@ -35,7 +35,7 @@ items:
   - { id: bounce_ball, name: Bounce Ball, stat: mood, amount: 25, cost: 15 }
   - { id: cloud_pillow, name: Cloud Pillow, stat: energy, amount: 40, cost: 20 }
 # Online growth while every stat is at least the threshold.
-growth: { perMinute: 5, threshold: 50 }
+growth: { perMinute: 40, threshold: 50 }
 stages:
   - { id: baby, name: Baby, growth: 0, coins: 2 }
   - { id: teen, name: Teen, growth: 100, coins: 4 }
