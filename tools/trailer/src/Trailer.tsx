@@ -1,4 +1,4 @@
-import { AbsoluteFill, interpolate, OffthreadVideo, Sequence, spring, staticFile } from "remotion";
+import { AbsoluteFill, Audio, interpolate, OffthreadVideo, Sequence, spring, staticFile } from "remotion";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 
 export type Shot = { kind: string; from: number; frames: number; text: string; clip?: string };
@@ -12,6 +12,8 @@ export type Plan = {
   shots: Shot[];
   // Captured gameplay per clip slot, as files under public/ (e.g. { "hook-1": "hook-1.mp4" }).
   clips?: Record<string, string>;
+  // ElevenLabs voice-over and transition SFX under public/, written by `lune run tools/trailer`.
+  audio?: { voice: string; whoosh: string };
 };
 
 const Card = ({ shot, plan }: { shot: Shot; plan: Plan }) => {
@@ -60,7 +62,9 @@ export const Trailer = (plan: Plan) => (
     {plan.shots.map((shot) => (
       <Sequence key={shot.from} from={shot.from} durationInFrames={shot.frames}>
         <Card shot={shot} plan={plan} />
+        {plan.audio ? <Audio src={staticFile(plan.audio.whoosh)} volume={0.6} /> : null}
       </Sequence>
     ))}
+    {plan.audio ? <Audio src={staticFile(plan.audio.voice)} /> : null}
   </AbsoluteFill>
 );
