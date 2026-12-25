@@ -1,6 +1,6 @@
 --!strict
 -- Game-feel kit (#295): every core action answers with a sound, a particle burst, a screen
--- punch or tween, and a number pop. plan() is pure so Lune can test it; play() (next part) builds
+-- punch or tween, and a number pop. plan() is pure so Lune can test it; play() builds the
 -- Instances on the client. Sounds are engine-bundled defaults (rbxasset://), overridable.
 
 local Accessibility = require("./Accessibility")
@@ -89,6 +89,55 @@ function Feedback.plan(
 		tween = Accessibility.tween(prefs, 0.12 + preset.punch * 0.2),
 		pop = pop,
 	}
+end
+
+-- Plays `kind` for the core action `action` (the name the game-feel lint looks for).
+-- opts.at is where particles burst (default: the local character), opts.target a GuiObject
+-- to bounce.
+function Feedback.play(gui: Instance, action: string, kind: Kind, opts: { [string]: any }?)
+	local o: { [string]: any } = opts or {}
+	local plan = Feedback.plan(kind, o.amount, o.settings, o.lowEnd)
+	local Players, Tween = game:GetService("Players"), game:GetService("TweenService")
+	local sound = Instance.new("Sound")
+	sound.Name, sound.SoundId, sound.PlaybackSpeed = action, o.sound or plan.sound, plan.speed
+	sound.Parent = gui -- under a PlayerGui ScreenGui, only this player hears it
+	sound:Play()
+	task.delay(3, sound.Destroy, sound)
+	local character = Players.LocalPlayer and Players.LocalPlayer.Character
+	local at = o.at or (character and character:FindFirstChild("HumanoidRootPart"))
+	if at then
+		local burst = Instance.new("ParticleEmitter")
+		burst.Rate, burst.Speed, burst.Lifetime =
+			0, NumberRange.new(6, 12), NumberRange.new(0.3, 0.6)
+		burst.Parent = at
+		burst:Emit(plan.particles)
+		task.delay(1, burst.Destroy, burst)
+	end
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and plan.punch > 0 then
+		local offset = Vector3.new(plan.punch * (math.random() - 0.5), plan.punch * 0.5, 0)
+		humanoid.CameraOffset = offset
+		Tween:Create(humanoid, TweenInfo.new(0.2), { CameraOffset = Vector3.zero }):Play()
+	end
+	if o.target and plan.tween > 0 then
+		local scale = o.target:FindFirstChild("FeedbackScale") or Instance.new("UIScale")
+		scale.Name, scale.Scale, scale.Parent = "FeedbackScale", 1.15, o.target
+		Tween:Create(scale, TweenInfo.new(plan.tween, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	end
+	if plan.pop then
+		local label = Instance.new("TextLabel")
+		label.AnchorPoint, label.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.42)
+		label.Size = UDim2.fromScale(0.25 * plan.pop.scale, 0.06 * plan.pop.scale)
+		label.BackgroundTransparency, label.TextScaled, label.Text = 1, true, plan.pop.text
+		Instance.new("UITextSizeConstraint", label).MinTextSize = 14
+		label.Parent = gui
+		Tween:Create(
+			label,
+			TweenInfo.new(0.8),
+			{ Position = UDim2.fromScale(0.5, 0.32), TextTransparency = 1 }
+		):Play()
+		task.delay(0.8, label.Destroy, label)
+	end
 end
 
 return Feedback

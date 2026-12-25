@@ -7,5 +7,10 @@ mechanics:
   - { id: growth-stages, uses: [Rules.stageUp, Rules.nextGrowth] }
   - { id: branching-evolution, uses: [Rules.branch, Rules.evolve] }
   - { id: auto-care, uses: [Rules.autoCare] }
-  - { id: dress-up-accessories, gap: 11 }
-  - { id: show-off-to-friends, gap: 11 }
+  - { id: prestige-lineage, uses: [Rules.release, Rules.legacy] }
+  - { id: daily-streak, uses: [DailyStreak.claim] }
+  - { id: offline-earnings, uses: [config.returns.overnight] }
+  - { id: weekend-event, uses: [Rules.event] }
+  - { id: co-play-bonus, uses: [FriendBonus] }
+  - { id: dress-up-accessories, uses: [Rules.dress] }
+  - { id: show-off-to-friends, uses: [Rules.worn] }

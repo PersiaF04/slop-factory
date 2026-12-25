@@ -224,7 +224,7 @@ end
 
 remote("TradeAsk", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
 	local other = Players:GetPlayerByUserId(userId)
-	if other and saves.get(other) and Rules.ask(asked, player, other) then
+	if other and saves.get(other) and Trades.ask(asked, player, other) then
 		local trade = trades.open(player, other)
 		if trade then
 			syncTrade(trade, true)
@@ -232,12 +232,16 @@ remote("TradeAsk", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
 	end
 end)
 
-remote("TradeOffer", { Rules.uidList(Config.trade.size) }, function(player, _, uids)
-	local trade = tradeOf[player]
-	if trade and trades.offer(trade, player, uids) then
-		syncTrade(trade, true)
+remote(
+	"TradeOffer",
+	{ Validate.list(Validate.string(16), Config.trade.size) },
+	function(player, _, uids)
+		local trade = tradeOf[player]
+		if trade and trades.offer(trade, player, uids) then
+			syncTrade(trade, true)
+		end
 	end
-end)
+)
 
 remote("TradeConfirm", {}, function(player)
 	local trade = tradeOf[player]
