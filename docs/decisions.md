@@ -30,6 +30,10 @@ Any player-typed text shown to others goes through the framework `Text` module (
 
 Most players don't read English. `factory new` writes each game's `Localization.csv`, which Rojo mounts as a LocalizationTable in `LocalizationService`. It has one row per player-facing `name` in the spec, keyed by its English source text, which is what Roblox automatic translation matches. A spec may add hand-written overrides under `translations` (source text -> locale -> text), and a typo in a source text or a malformed locale fails validation. Open Cloud has no API to switch on automatic translation, so the owner turns it on once per experience in the Creator Dashboard (Localization -> Automatic translation).
 
+## Save fixtures gate schema changes (2026-12-25)
+
+Every template that saves keeps one real-shaped old save per `saveVersion` in `tests/fixtures/saves/<template>/v<N>.json`. Fixtures are append-only. `SaveFixtures.spec` migrates each to the current version and fails on a missing, stale or wrong-typed field, and requires the newest fixture to match today's defaults. So a defaults change needs a `saveVersion` bump, a migration in the template's `Rules.migrations`, passed to `SaveSchema.new` in its server, and a new fixture (#155).
+
 ## Trailers render with Remotion, without a lockfile (2026-12-25)
 
 Issue #15 asks for Remotion, so the trailer kit is the repo's one Node project: Lune plans the trailer from the spec (`tools/trailer/plan.luau`), Remotion renders it. Its direct dependencies are pinned to exact versions in `tools/trailer/package.json` (a test enforces it) and no `package-lock.json` is committed: a lockfile is thousands of generated lines, over the PR size limit.

@@ -1,0 +1,5 @@
+{
+  "currencies": { "Cash": 1840 },
+  "inventory": { "1": { "id": "toastronaut", "equipped": true }, "2": { "id": "bagelphant", "equipped": false } },
+  "nextUid": 2
+}
