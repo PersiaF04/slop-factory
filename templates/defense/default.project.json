@@ -1,0 +1,14 @@
+{
+  "name": "defense",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": {
+        "$path": "../../packages/framework/src"
+      },
+      "Defense": {
+        "$path": "src/shared"
+      }
+    }
+  }
+}
