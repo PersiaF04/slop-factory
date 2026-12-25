@@ -23,4 +23,4 @@ Rules:
 
 | Our file | Adapted from | Licence | Copyright | What we took |
 | --- | --- | --- | --- | --- |
-| _none yet_ | | | | |
+| `packages/framework/src/Trades.luau` (trade journal) | [paradoxum-games/lyra](https://github.com/paradoxum-games/lyra) | MIT | Copyright (c) 2024 Paradoxum Games | The idea of journalling a multi-profile transaction so a crash can be finished from the record; our own code |

@@ -1,4 +1,5 @@
 local Collectibles = require("../packages/framework/src/Collectibles")
+local FakeProfileStore = require("./FakeProfileStore")
 local Inventory = require("../packages/framework/src/Inventory")
 local Trades = require("../packages/framework/src/Trades")
 
@@ -33,7 +34,72 @@ local function ids(data)
 	return table.concat(list, ",")
 end
 
+-- Two profiles on a fake ProfileStore and a trade of a's pup for b's owl that "crashes" at
+-- `step`: 0 before the journal is saved, 1 after it, 2 after the swap with only a saved.
+-- Returns what a fresh server loads and recovers, and the inventory used.
+local function crashAt(step: number)
+	local saved, never = {}, function()
+		return false
+	end
+	local store = FakeProfileStore(saved, {}).New("Players", {})
+	local inventory = Inventory.new({ collection = collection, capacity = 3, slots = 1 })
+	local profiles = {}
+	for _, key in { "a", "b" } do
+		profiles[key] = store:StartSessionAsync(key, { Cancel = never })
+	end
+	local pup = inventory:add(profiles.a.Data, "pebble_pup")
+	local owl = inventory:add(profiles.b.Data, "nova_owl")
+	profiles.a:Save()
+	profiles.b:Save()
+	local trades = Trades.new({
+		inventory = inventory,
+		getData = function(player)
+			return profiles[player].Data
+		end,
+		persist = function(a, b)
+			assert(step > 0, "crash before the journal is saved")
+			profiles[a]:Save()
+			profiles[b]:Save()
+			assert(step > 1, "crash after the journal is saved")
+		end,
+	})
+	local trade = trades.open("a", "b")
+	trades.offer(trade, "a", { pup })
+	trades.offer(trade, "b", { owl })
+	trades.confirm(trade, "a")
+	pcall(trades.confirm, trade, "b")
+	if step == 2 then
+		profiles.a:Save() -- the server dies before b saves again
+	end
+	for _, key in { "a", "b" } do
+		Trades.recover(inventory, saved[key])
+	end
+	return saved, inventory
+end
+
 return function(t)
+	t.test("journal: a crash at any step leaves each item owned exactly once", function()
+		for step, want in
+			{ [0] = "pebble_pup|nova_owl", "nova_owl|pebble_pup", "nova_owl|pebble_pup" }
+		do
+			local saved = crashAt(step)
+			local got = `{ids(saved.a)}|{ids(saved.b)}`
+			t.expect(got == want, `crash at step {step}: {got}`)
+			t.expect(
+				next(saved.a.pendingTrades or {}) == nil
+					and next(saved.b.pendingTrades or {}) == nil
+			)
+		end
+	end)
+
+	t.test("journal: recovery runs a pending trade once, however often it is called", function()
+		local saved, inventory = crashAt(1)
+		t.expect(Trades.recover(inventory, saved.b) == 0 and ids(saved.b) == "pebble_pup")
+		local data = { pendingTrades = { x = { give = {}, get = { "nova_owl" } } } }
+		t.expect(Trades.recover(inventory, data) == 1 and Trades.recover(inventory, data) == 0)
+		t.expect(ids(data) == "nova_owl", ids(data))
+	end)
+
 	t.test("both confirm, items swap, any change clears confirmations", function()
 		local trades, inventory, saves = setup()
 		local pup, owl = inventory:add(saves.a, "pebble_pup"), inventory:add(saves.b, "nova_owl")
