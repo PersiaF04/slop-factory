@@ -37,12 +37,15 @@ return function(t)
 		t.expect(Goals.long(Config, profile) == "Loadout to Lv 5: 0/2 units")
 	end)
 
-	t.test("past the milestones: every owned unit maxed, then the hardest difficulty", function()
+	t.test("without ascension: every owned unit maxed, then the hardest difficulty", function()
+		local config = table.clone(Config)
+		config.levels = table.clone(Config.levels)
+		config.levels.ascend = nil
 		local profile =
 			{ units = { pebble_flinger = 10, frost_fern = 4 }, loadout = { "pebble_flinger" } }
-		t.expect(Goals.long(Config, profile) == "Every unit to Lv 10: 1/2")
+		t.expect(Goals.long(config, profile) == "Every unit to Lv 10: 1/2")
 		profile.units.frost_fern = 10
-		t.expect(Goals.long(Config, profile) == "Win on Hard with a maxed loadout")
+		t.expect(Goals.long(config, profile) == "Win on Hard with a maxed loadout")
 	end)
 
 	t.test("a running daily streak previews tomorrow's reward", function()
@@ -51,6 +54,11 @@ return function(t)
 		profile.streak, profile.tomorrow = 2, 100
 		local text = Goals.hud(Config, profile, 0, LOBBY)
 		t.expect(text:find("Day 2 streak: %+100 Coins tomorrow") ~= nil, text)
+	end)
+
+	t.test("a maxed loadout always has the ascension to aim for", function()
+		local profile = { units = { pebble_flinger = 10 }, loadout = { "pebble_flinger" } }
+		t.expect(Goals.long(Config, profile) == "Ascend a Lv 10 unit: +25% Coins for good")
 	end)
 
 	t.test("a running weekend event shows its boost", function()
