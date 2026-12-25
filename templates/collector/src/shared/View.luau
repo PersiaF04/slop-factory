@@ -130,6 +130,27 @@ function View.away(amount: number, cash: string): string
 	return `While you were away your base earned {amount} {cash}`
 end
 
+-- The goal rail's queue (framework GoalRail) from Rules.goals: the next buy, then the
+-- rebirth, each with the share of its cost in hand; with the base maxed, the rebirth and then
+-- the index. Ids change when a goal does, so a reached goal celebrates and the next slides in.
+function View.rail(goals: any, cash: string): { { id: string, text: string, progress: number } }
+	local short, long = View.goals(goals, cash)
+	local function share(goal: any): number
+		return if goal.cost <= 0 then 1 else math.min(1, goals.cash / goal.cost)
+	end
+	local rebirth = share(goals.rebirth)
+	local index = goals.found / goals.total
+	return if goals.next
+		then {
+			{ id = `next:{goals.next.name}`, text = short, progress = share(goals.next) },
+			{ id = `rebirth:{goals.rebirth.cost}`, text = long, progress = rebirth },
+		}
+		else {
+			{ id = `rebirth:{goals.rebirth.cost}`, text = short, progress = rebirth },
+			{ id = `index:{goals.found}`, text = long, progress = index },
+		}
+end
+
 -- The rebirth button's label for the next rebirth's cost.
 function View.rebirth(cost: number, currency: string): string
 	return `Rebirth ({cost} {currency})`

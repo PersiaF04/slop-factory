@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Config = require(ReplicatedStorage.Tycoon.Config)
+local Cues = require(ReplicatedStorage.Framework.Cues)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
@@ -240,5 +241,35 @@ task.spawn(function()
 	refresh()
 end)
 refresh()
+-- Attention cues (#295 part 19): at most three marks; the nudge waits for 20 s with no build or
+-- collect (server-confirmed, so it never reads raw input).
+local cueState, marks, seen = Cues.new(), {}, { pending = 0, goal = nil }
+local frames = { rebirth = rebirth, collector = pending, goal = goal }
+task.spawn(function()
+	while true do
+		local stats = player:FindFirstChild("leaderstats")
+		local balance = stats and stats:FindFirstChild(Config.cash) :: any
+		local held, goalId = player:GetAttribute("Pending") or 0, player:GetAttribute("GoalId")
+		Cues.step(cueState, 0.5, held < seen.pending or goalId ~= seen.goal)
+		seen.pending, seen.goal = held, goalId
+		for _, mark in marks do
+			mark:Destroy()
+		end
+		table.clear(marks)
+		for _, cue in
+			Rules.cues(Cues, cueState, {
+				cash = if balance then balance.Value else 0,
+				pending = held,
+				rebirthCost = Rebirth.cost(Config.rebirth, player:GetAttribute("Rebirths") or 0),
+				goalId = goalId or "",
+				goalProgress = player:GetAttribute("GoalProgress") or 0,
+			})
+		do
+			table.insert(marks, Cues.mark(frames[cue.on], cue))
+		end
+		task.wait(0.5)
+	end
+end)
+
 OnboardingHint.mount(gui, player) -- server-driven first-minute hints
 gui.Parent = player:WaitForChild("PlayerGui")
