@@ -3,6 +3,7 @@
 -- limit, the cover frame, title, caption and hashtags, and the AI-generated-content flag each
 -- platform asks for (our voice-overs are synthetic). Nothing here posts anything.
 local Clips = require("./clips")
+local Tier = require("./tier")
 
 export type Post = {
 	file: string,
@@ -11,6 +12,7 @@ export type Post = {
 	caption: string,
 	hashtags: { string },
 	aiGenerated: boolean,
+	audience: any, -- the tier's platform setting (tools/trailer/tier.luau)
 }
 
 -- Upper length limits in seconds, title limits in characters, and each platform's own tag.
@@ -31,6 +33,8 @@ end
 -- only of the clip ids in `keep` (the laugh test's survivors) when given.
 function Export.manifests(spec: any, keep: { string }?): { [string]: { Post } }
 	local out = {}
+	local _, tier = Tier.of(spec)
+	local extra = if tier.caption then `\n{tier.caption}` else ""
 	for platform, rules in PLATFORMS do
 		local posts = {}
 		for n, clip in Clips.build(spec) do
@@ -50,9 +54,10 @@ function Export.manifests(spec: any, keep: { string }?): { [string]: { Post } }
 						-- The payoff's first beat, 15 frames in, is the most telling still.
 						cover = plan.shots[math.max(1, #plan.shots - 1)].from + 15,
 						title = string.sub(`{hook} | {spec.name}`, 1, rules.titleChars),
-						caption = `{hook}\n{plan.search}\n{table.concat(hashtags, " ")}`,
+						caption = `{hook}\n{plan.search}{extra}\n{table.concat(hashtags, " ")}`,
 						hashtags = hashtags,
 						aiGenerated = true,
+						audience = Tier.settings(spec, platform),
 					})
 				end
 			end
