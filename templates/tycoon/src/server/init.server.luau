@@ -11,7 +11,9 @@ local Config = require(ReplicatedStorage.Tycoon.Config)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
+local LiveEvents = require(Framework.LiveEvents)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
@@ -75,8 +77,10 @@ local function perks(player: Player): (number, boolean)
 	end)
 end
 
+local daily = Rules.daily(Config)
 local function multiplier(player: Player, data: any): number
-	return Rules.multiplier(Config, data, (perks(player)))
+	local boost = Rules.eventBoost(Config, LiveEvents, os.time())
+	return Rules.multiplier(Config, data, (perks(player)), boost)
 end
 
 local function part(
@@ -139,6 +143,10 @@ local function pending(player: Player, data: any)
 	local goal, long = Rules.goals(Config, data, cost, balance, rate)
 	player:SetAttribute("Goal", goal)
 	player:SetAttribute("LongGoal", long)
+	local streak, event =
+		Rules.returns(Config, data, Rules.eventBoost(Config, LiveEvents, os.time()))
+	player:SetAttribute("Streak", streak)
+	player:SetAttribute("Event", event)
 end
 
 local function buildPlot(player: Player, index: number, data: any)
@@ -182,9 +190,21 @@ task.spawn(function()
 			onboarding.publish(player)
 			local data = saves.get(player)
 			if data then
-				local bonus, autoCollect = perks(player)
-				local scale = Rules.multiplier(Config, data, bonus)
-				Rules.tick(Config, economy, player, data, elapsed, scale, autoCollect)
+				local _, autoCollect = perks(player)
+				Rules.tick(
+					Config,
+					economy,
+					player,
+					data,
+					elapsed,
+					multiplier(player, data),
+					autoCollect
+				)
+				-- The daily streak pays itself on the first tick of each day (once: DailyStreak checks).
+				if DailyStreak.next(daily, data, os.time()) > 0 then
+					DailyStreak.claim(daily, economy, player, data, os.time())
+					analytics.custom(player, "DailyStreak", data.daily.streak)
+				end
 				data.lastSeen = os.time()
 				pending(player, data)
 			end
