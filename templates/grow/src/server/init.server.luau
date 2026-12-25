@@ -86,7 +86,7 @@ sync.Name, sync.Parent = "GardenSync", remotes
 local daily = {
 	currency = Config.coins,
 	rewards = Config.daily.rewards,
-	resetHourUtc = Config.daily.resetHourUtc,
+	resetHourUtc = (Config.daily :: any).resetHourUtc, -- optional in the spec
 }
 
 local function push(player: Player, data: any)
