@@ -34,6 +34,9 @@ return function(t)
 		local only = run(clips, out, "--only=x-1-b")
 		t.expect(only.ok and fs.isFile(`{out}/x-1-b.mp4`), only.stdout .. only.stderr)
 		t.expect(not string.find(only.stdout, "x-1-a", 1, true), only.stdout)
+		-- --force re-renders clips whose video is already up to date (#600).
+		local forced = run(clips, out, "--force")
+		t.expect(forced.ok and string.find(forced.stdout, "render x-1-a", 1, true), forced.stdout)
 		fs.removeDir(dir)
 	end)
 end
