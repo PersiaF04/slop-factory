@@ -12,6 +12,13 @@ Audio.WHOOSH =
 Audio.SCRATCH =
 	"A short comedic vinyl record scratch, like a joke stopping mid-sentence. No music, no voice."
 
+-- Anime-styled games (#208): an original power-up stinger for the slow-mo beat, and the
+-- narrator read as an over-the-top tournament announcer by exaggerated voice settings on the
+-- same stock voice (never a clone or an imitation of a real voice actor).
+Audio.STINGER = "Original short anime-style power-up music stinger: a rising synth swell into one "
+	.. "bright brass hit. No voice, and no melody from any existing song or show."
+Audio.ANNOUNCER = { stability = 0.25, similarity_boost = 0.7, style = 1 }
+
 export type Result = { files: { [string]: string }, audio: { voice: string, whoosh: string } }
 
 -- The voice-over reads every shot's text in order, e.g. "Kite Rush. Tap to train. ...".
@@ -46,9 +53,10 @@ end
 function Audio.series(
 	clips: { { id: string, plan: any } },
 	env: { [string]: string? },
-	request: (any) -> any
+	request: (any) -> any,
+	style: string?
 ): ({ [string]: string }?, {
-	[string]: { voice: string, whoosh: string, scratch: string },
+	[string]: { voice: string, whoosh: string, scratch: string, stinger: string? },
 }?)
 	local key = env.ELEVENLABS_API_KEY
 	if not key or key == "" then
@@ -59,12 +67,24 @@ function Audio.series(
 		["whoosh.mp3"] = client.generate(Audio.WHOOSH, 1),
 		["scratch.mp3"] = client.generate(Audio.SCRATCH, 1),
 	}
+	local anime = style == "anime"
+	if anime then
+		files["stinger.mp3"] = client.generate(Audio.STINGER, 2)
+	end
 	local audio = {}
 	for _, clip in clips do
 		local voice = `{clip.id}.mp3`
-		files[voice] =
-			client.speak(Audio.script(clip.plan), env.ELEVENLABS_VOICE_ID or Audio.DEFAULT_VOICE)
-		audio[clip.id] = { voice = voice, whoosh = "whoosh.mp3", scratch = "scratch.mp3" }
+		files[voice] = client.speak(
+			Audio.script(clip.plan),
+			env.ELEVENLABS_VOICE_ID or Audio.DEFAULT_VOICE,
+			if anime then Audio.ANNOUNCER else nil
+		)
+		audio[clip.id] = {
+			voice = voice,
+			whoosh = "whoosh.mp3",
+			scratch = "scratch.mp3",
+			stinger = if anime then "stinger.mp3" else nil,
+		}
 	end
 	return files, audio
 end

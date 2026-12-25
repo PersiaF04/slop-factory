@@ -6,6 +6,7 @@ local SPECS = {
 	FactoryCli = require("./FactoryCli.spec"),
 	Architecture = require("./Architecture.spec"),
 	TrailerPlan = require("./TrailerPlan.spec"),
+	Moments = require("./Moments.spec"),
 	Laugh = require("./Laugh.spec"),
 	VoicePack = require("./VoicePack.spec"),
 	TrailerClips = require("./TrailerClips.spec"),
