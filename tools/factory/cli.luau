@@ -8,6 +8,7 @@ Cli.USAGE = "usage: lune run tools/factory <new|validate|assets|art> <template> 
 	.. "\n       lune run tools/factory promo plan <spec.yaml>"
 	.. "\n       lune run tools/factory market [market.yaml]"
 	.. "\n       lune run tools/factory distinct"
+	.. "\n       lune run tools/factory standout <slug>"
 	.. "\n       lune run tools/factory init <template> <slug>"
 	.. "\n       lune run tools/factory approve <draft-slug>"
 	.. "\n       lune run tools/factory retro <slug> [-- --dry-run]"
@@ -60,6 +61,17 @@ function Cli.parse(args: { string }): (Command?, string?)
 			return nil, Cli.USAGE
 		end
 		return { name = name, template = "", spec = template, dryRun = dry }, nil
+	end
+	-- `standout` prints a Standout Games nomination draft for games/<slug> (a scale verdict).
+	if name == "standout" then
+		if
+			template == nil
+			or spec ~= nil
+			or not string.match(template, "^[a-z0-9]+[a-z0-9%-]*$")
+		then
+			return nil, Cli.USAGE
+		end
+		return { name = name, template = "", spec = template }, nil
 	end
 	-- `distinct` prints every pair of games' similarity and fails on a near-duplicate.
 	if name == "distinct" then
