@@ -1,5 +1,6 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
 local Config = require("../templates/tycoon/src/shared/Config")
+local Cues = require("../packages/framework/src/Cues")
 local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
 local LiveEvents = require("../packages/framework/src/LiveEvents")
@@ -251,6 +252,22 @@ return function(t)
 		end
 		id, progress = Rules.progress(Config, data, 9000, 18000)
 		t.expect(id == "rebirth1" and progress == 1, "capped at full")
+	end)
+
+	t.test("cues: rebirth pulse, a full collector's dot, and the idle nudge", function()
+		local state = Cues.new()
+		local view =
+			{ cash = 50, pending = 60, rebirthCost = 9000, goalId = "dropper2", goalProgress = 1 }
+		local shown = Rules.cues(Cues, state, view)
+		t.expect(#shown == 1 and shown[1].on == "collector" and shown[1].kind == "dot")
+		view.pending = 0
+		t.expect(#Rules.cues(Cues, state, view) == 0, "collecting clears it")
+		view.cash = 9000
+		Cues.step(state, 20, false)
+		shown = Rules.cues(Cues, state, view)
+		t.expect(#shown == 2 and shown[1].on == "rebirth" and shown[2].kind == "nudge")
+		Cues.step(state, 0.5, true)
+		t.expect(#Rules.cues(Cues, state, view) == 1, "acting clears the nudge")
 	end)
 
 	t.test("HUD numbers abbreviate for small screens", function()
