@@ -7,6 +7,10 @@
     },
     "ReplicatedStorage": {
       "Framework": { "$path": "../../packages/framework/src" },
+      "Vendor": {
+        "$className": "Folder",
+        "TopbarPlus": { "$path": "../../vendor/TopbarPlus" }
+      },
       "Rpg": { "$path": "src/shared" }
     },
     "StarterPlayer": {
