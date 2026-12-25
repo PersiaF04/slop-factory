@@ -142,10 +142,15 @@ end
 -- Prestige: releasing a max-level creature back to the wild is a permanent blessing, every
 -- follower bonds BLESSING faster for each one, and it pays a lure for the next tame. So the
 -- loop never ends: tame, bond to max, release, tame rarer.
+-- Capped at MAX_BLESSINGS (+200%): uncapped, faster bond means faster releases and the rate
+-- compounds without end (the economy sim measured x28 in a day). Past the cap a release still
+-- pays its lure.
 Rules.BLESSING = 0.1
+Rules.MAX_BLESSINGS = 20
 
 function Rules.bondRate(config: any, data: any): number
-	return config.bond.perSecond * (1 + Rules.BLESSING * (data.blessings or 0))
+	local blessings = math.min(data.blessings or 0, Rules.MAX_BLESSINGS)
+	return config.bond.perSecond * (1 + Rules.BLESSING * blessings)
 end
 
 function Rules.release(config: any, data: any, uid: string): boolean

@@ -1,6 +1,6 @@
 -- Tycoon server: plots, build buttons, droppers, the collector, idle income, passes and rebirth.
 -- Server authority lives here: buttons and the collector are server-side touches by the
--- plot's owner, and the only client intent (Rebirth) carries no arguments.
+-- plot's owner. Client intents: Rebirth (no arguments) and visits (another plot, or who may visit).
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +9,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Tycoon.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
@@ -25,12 +26,29 @@ local Rules = require(ReplicatedStorage.Tycoon.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
+local Validate = require(Framework.Validate)
+local Visits = require(Framework.Visits)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = (function()
+			local defaults = Rules.defaults(Config)
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
+	}),
 })
+
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
+Accessibility.serve(saves, function(name)
+	local event = Instance.new("RemoteEvent")
+	event.Name = name
+	event.Parent = ReplicatedStorage
+	return event
+end)
 
 -- Balances replicate one way, through leaderstats values the client can read.
 local economy = Economy.new(Config.currencies, function(player, currency, balance)
@@ -72,6 +90,10 @@ local passes = Monetization.start({
 })
 
 local plots = table.create(Config.plots, false)
+-- Game feel (#295): one event per confirmed action tells the owner's client what to play.
+local feel = Instance.new("RemoteEvent")
+feel.Name, feel.Parent = "Feel", ReplicatedStorage
+local lastJam: { [Player]: number } = {}
 local plotOf: { [Player]: Model } = {}
 
 local function perks(player: Player): (number, boolean)
@@ -108,7 +130,7 @@ end
 local function onOwnerTouch(pad: Part, owner: Player, handler: (any) -> ())
 	pad.Touched:Connect(function(hit)
 		local data = saves.get(owner)
-		if data and hit.Parent == owner.Character then
+		if data and Rules.ownerTouch(hit.Parent, owner.Character) then
 			handler(data)
 		end
 	end)
@@ -130,10 +152,15 @@ local function render(player: Player, data: any)
 			local p = part(model.Buttons, `Buy {button.id}`, { 6, 1, 6 }, pad, origin)
 			p:SetAttribute("Label", `{button.name}: {button.cost}`)
 			onOwnerTouch(p, player, function(live)
-				if Rules.buy(Config, economy, player, live, button.id) then
+				local bought, reason = Rules.buy(Config, economy, player, live, button.id)
+				if bought then
+					feel:FireClient(player, "Buy", -button.cost)
 					moments.mark("milestone", button.id)
 					onboarding.did(player, "Buy")
 					render(player, live)
+				elseif reason ~= "not available" and Rules.jams(lastJam[player], os.clock()) then
+					lastJam[player] = os.clock()
+					feel:FireClient(player, "Jam", 0)
 				end
 			end)
 		end
@@ -174,7 +201,9 @@ local function buildPlot(player: Player, index: number, data: any)
 	buttons.Name, buttons.Parent = "Buttons", model
 	local collector = part(model, "Collector", { 10, 1, 10 }, { 0, 1, -40 }, floor.Position)
 	onOwnerTouch(collector, player, function(live)
-		if Rules.collect(Config, economy, player, live) > 0 then
+		local collected = Rules.collect(Config, economy, player, live)
+		if collected > 0 then
+			feel:FireClient(player, "Collect", collected)
 			analytics.onboarding(player, "FirstCollect")
 			onboarding.rewarded(player)
 			onboarding.did(player, "Collect")
@@ -265,6 +294,7 @@ rebirth.OnServerEvent:Connect(Remote.guard({
 		local data = saves.get(player)
 		if data and Rebirth.perform(Config.rebirth, economy, player, data) then
 			moments.mark("rebirth")
+			feel:FireClient(player, "Rebirth", data.rebirths)
 			task.spawn(board.submit, player.UserId, data.rebirths)
 			Rules.teardown(data)
 			render(player, data)
@@ -273,6 +303,46 @@ rebirth.OnServerEvent:Connect(Remote.guard({
 		end
 	end,
 }))
+
+-- Visits: the host's setting decides who may come and look at their plot.
+local visits = Visits.new({
+	settingOf = function(host)
+		local data = saves.get(host)
+		return if data then Rules.visitSetting(Config, data) :: any else "nobody"
+	end,
+	isFriends = function(a, b)
+		local ok, isFriend = pcall(a.IsFriendsWith, a, b.UserId)
+		return ok and isFriend
+	end,
+	spawnOf = function(host)
+		return plotOf[host] and plotOf[host]:GetPivot().Position
+	end,
+})
+local function intent(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, ReplicatedStorage
+	event.OnServerEvent:Connect(Remote.guard({
+		checks = checks,
+		limiter = RateLimit.new(2, 1),
+		handler = function(player, ...)
+			local data = saves.get(player)
+			if data then
+				handler(player, data, ...)
+			end
+		end,
+	}))
+end
+intent("Visit", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	local host = Players:GetPlayerByUserId(userId)
+	local spawn = host and visits.request(player, host)
+	if spawn and player.Character then
+		player.Character:PivotTo(CFrame.new(spawn + Vector3.new(0, 5, 0)))
+	end
+end)
+intent("VisitSetting", { Validate.oneOf(Visits.SETTINGS) }, function(player, data, setting)
+	data.visits = setting
+	player:SetAttribute("Visits", setting)
+end)
 
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
@@ -297,6 +367,7 @@ local function onPlayerAdded(player: Player)
 	local rebirths = Instance.new("IntValue")
 	rebirths.Name, rebirths.Value, rebirths.Parent = "Rebirths", data.rebirths, stats
 	stats.Parent = player
+	player:SetAttribute("Visits", Rules.visitSetting(Config, data))
 	social.join(player, data, returning)
 	Rules.offline(Config, data, os.time(), multiplier(player, data))
 	buildPlot(player, index, data)
@@ -311,6 +382,7 @@ Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
 	social.leave(player)
+	lastJam[player] = nil
 	local data = saves.get(player)
 	if data and data.rebirths > 0 then
 		task.spawn(board.submit, player.UserId, data.rebirths)

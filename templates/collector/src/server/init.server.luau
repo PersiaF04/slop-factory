@@ -7,6 +7,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Collector.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
@@ -28,13 +29,18 @@ local Trades = require(Framework.Trades)
 local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
+local Visits = require(Framework.Visits)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
 	schema = SaveSchema.new({
 		version = Config.saveVersion,
-		defaults = Rules.defaults(Config),
+		defaults = (function()
+			local defaults = Rules.defaults(Config)
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
 		migrations = Rules.migrations,
 	}),
 })
@@ -129,6 +135,9 @@ local awaySync = event("AwaySync") -- offline earnings paid on join
 -- Fx: (action, character id?) for a confirmed moment, so the client can play its feedback.
 local fx = event("Fx")
 
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
+Accessibility.serve(saves, event)
+
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
 		checks = checks,
@@ -208,6 +217,33 @@ remote("Deliver", {}, function(player, data)
 		end
 		inventorySync:FireClient(steal.victim, victimData.inventory)
 	end
+end)
+
+-- Visits: the host's setting decides who may come and look. Every base intent above acts only
+-- on the sender's own base and save, so a visitor can't act on the host's base.
+local visits = Visits.new({
+	settingOf = function(host)
+		local data = saves.get(host)
+		return if data then Rules.visitSetting(Config, data) :: any else "nobody"
+	end,
+	isFriends = function(a, b)
+		local ok, friends = pcall(a.IsFriendsWith, a, b.UserId)
+		return ok and friends
+	end,
+	spawnOf = function(host)
+		return plotOf[host] and basePosition(plotOf[host])
+	end,
+})
+remote("Visit", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	local host = Players:GetPlayerByUserId(userId)
+	local spawn = host and visits.request(player, host)
+	if spawn and player.Character then
+		player.Character:PivotTo(CFrame.new(spawn + Vector3.new(0, 4, 0)))
+	end
+end)
+remote("VisitSetting", { Validate.oneOf(Visits.SETTINGS) }, function(player, data, setting)
+	data.visits = setting
+	player:SetAttribute("Visits", setting)
 end)
 
 -- Defend: the owner tags a thief within reach and the character goes straight back.
@@ -419,6 +455,7 @@ Players.PlayerAdded:Connect(function(player)
 		awaySync:FireClient(player, away)
 	end
 	player:SetAttribute("Rebirths", data.rebirths or 0)
+	player:SetAttribute("Visits", Rules.visitSetting(Config, data))
 	analytics.joined(player)
 	local returning = next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0
 	onboarding.start(player, returning)
