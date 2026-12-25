@@ -59,6 +59,8 @@ return function(t)
 		other.upgrade = { name = "Longer Snorkel", cost = 60, growth = 1.5, bonus = 0.5 }
 		other.inventory = { capacity = 30, slots = 4 }
 		other.monetization = { products = {}, passes = {} }
+		other.badges =
+			{ { id = "deepDiver", name = "Deep Diver", description = "Dive deep", on = "finish" } }
 		other.social = nil -- its own game, not kite-rush's social numbers
 		t.expect(Distinct.score(other, load("kite-rush")) < Distinct.LIMIT / 2)
 	end)
