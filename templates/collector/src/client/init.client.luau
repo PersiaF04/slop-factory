@@ -3,6 +3,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Collector.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
@@ -17,6 +19,15 @@ local collection = Collectibles.new(Config.collection)
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "CollectorUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+
+-- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
+-- which Feedback plays honour (#340).
+remotes:WaitForChild("SetAccessibility")
+local settings = Accessibility.defaults()
+remotes:WaitForChild("AccessibilitySync").OnClientEvent:Connect(function(next)
+	settings = next
+end)
+AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
 local function make(className: string, props: { [string]: any }, parent: Instance): any
 	local instance = Instance.new(className)
@@ -262,17 +273,17 @@ end)
 remotes.Fx.OnClientEvent:Connect(function(action: string, id: string?)
 	local kind = View.fx(collection, action, id) :: any
 	if action == "Grab" then
-		Feedback.play(gui, "Grab", kind, { target = grabList })
+		Feedback.play(gui, "Grab", kind, { target = grabList, settings = settings })
 	elseif action == "Deliver" then
-		Feedback.play(gui, "Deliver", kind, { target = mineList })
+		Feedback.play(gui, "Deliver", kind, { target = mineList, settings = settings })
 	elseif action == "Steal" then
-		Feedback.play(gui, "Steal", kind, { target = mineList })
+		Feedback.play(gui, "Steal", kind, { target = mineList, settings = settings })
 	elseif action == "Buy" then
-		Feedback.play(gui, "Buy", kind, { target = mineList })
+		Feedback.play(gui, "Buy", kind, { target = mineList, settings = settings })
 	elseif action == "Tag" or action == "Tagged" then
-		Feedback.play(gui, "Tag", kind, { target = bar })
+		Feedback.play(gui, "Tag", kind, { target = bar, settings = settings })
 	elseif action == "Rebirth" then
-		Feedback.play(gui, "Rebirth", kind, { target = cash })
+		Feedback.play(gui, "Rebirth", kind, { target = cash, settings = settings })
 	end
 end)
 
