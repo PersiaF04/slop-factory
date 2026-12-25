@@ -81,4 +81,28 @@ return function(t)
 			end
 		end
 	end)
+
+	t.test("a join through a promo deep link logs ClipJoin with its platform and clip", function()
+		local events = {}
+		local analytics = Analytics.new(function(player, event)
+			table.insert(events, { player = player, event = event })
+		end)
+		local function player(launchData: any)
+			return {
+				GetJoinData = function()
+					return { LaunchData = launchData }
+				end,
+			}
+		end
+		local fan = player("clip:tiktok:kite-rush-1-hook-payoff-a")
+		analytics.joined(fan)
+		local clip = events[2]
+		t.expect(#events == 2 and clip.player == fan and clip.event.name == "ClipJoin")
+		t.expect(clip.event.fields.platform == "tiktok", clip.event.fields.platform)
+		t.expect(clip.event.fields.clip == "kite-rush-1-hook-payoff-a" and clip.event.value == 1)
+		for _, other in { player("invite:abc"), player(nil), player(7), "no join data" } do
+			analytics.joined(other)
+			t.expect(events[#events].event.name == "Joined", "only Joined without a clip code")
+		end
+	end)
 end

@@ -2,10 +2,11 @@
 -- Template scorecard (#295): pass or fail per bar item per template. An item with no
 -- measuring tool yet fails and names the tool it waits on: unmeasured is never a pass.
 local fs = require("@lune/fs")
+local Benchmarks = require("../../tests/Benchmarks")
 
 export type Result = { ok: boolean, note: string }
 export type Row = { name: string, results: { [string]: Result } }
-type Check = (name: string, source: string) -> Result
+type Check = (name: string) -> Result
 
 local Score = {}
 
@@ -35,11 +36,17 @@ Score.ITEMS = {
 		key = "benchmark",
 		title = "Genre benchmark",
 		check = function(name)
-			local path = `docs/benchmarks/{name}.yaml`
-			local ok = fs.isFile(path)
+			if not fs.isFile(`docs/benchmarks/{name}.yaml`) then
+				return { ok = false, note = `no docs/benchmarks/{name}.yaml (#295 part 4)` }
+			end
+			local cover = Benchmarks.coverage(name)
+			local open = table.clone(cover.gaps)
+			table.move(cover.missing, 1, #cover.missing, #open + 1, open)
+			local total = #cover.covered + #open
+			local note = `{#cover.covered}/{total} mechanics`
 			return {
-				ok = ok,
-				note = if ok then `{path}, coverage tested in CI` else `no {path} (#295 part 4)`,
+				ok = #open == 0,
+				note = if #open == 0 then note else `{note}; lacks {table.concat(open, ", ")}`,
 			}
 		end,
 	},
@@ -50,28 +57,13 @@ Score.ITEMS = {
 	},
 } :: { { key: string, title: string, check: Check } }
 
--- All Luau source under a template folder, files in sorted order.
-function Score.source(dir: string): string
-	local names, parts = fs.readDir(dir), {}
-	table.sort(names)
-	for _, name in names do
-		local path = `{dir}/{name}`
-		if fs.isDir(path) then
-			table.insert(parts, Score.source(path))
-		elseif string.match(name, "%.luau$") then
-			table.insert(parts, fs.readFile(path))
-		end
-	end
-	return table.concat(parts, "\n")
-end
-
 function Score.all(root: string): { Row }
 	local names, rows = fs.readDir(root), {}
 	table.sort(names)
 	for _, name in names do
-		local source, results = Score.source(`{root}/{name}`), {}
+		local results = {}
 		for _, item in Score.ITEMS do
-			results[item.key] = item.check(name, source)
+			results[item.key] = item.check(name)
 		end
 		table.insert(rows, { name = name, results = results })
 	end

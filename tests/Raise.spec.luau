@@ -64,12 +64,12 @@ return function(t)
 	t.test("growth needs every stat above the threshold; the pass speeds it", function()
 		local data = { growth = 0, stats = full(), cared = { energy = 1 } }
 		Rules.grow(Config, data, 60, 1)
-		t.expect(data.growth == 5)
+		t.expect(data.growth == 40)
 		Rules.grow(Config, data, 60, 2)
-		t.expect(data.growth == 15)
+		t.expect(data.growth == 120)
 		data.stats.mood = 49
 		Rules.grow(Config, data, 600, 1)
-		t.expect(data.growth == 15, "a neglected stat stops growth")
+		t.expect(data.growth == 120, "a neglected stat stops growth")
 		data.stats.mood, data.growth = 100, 990
 		t.expect(Rules.grow(Config, data, 120, 1).id == "storm_puff" and data.evolution)
 	end)
@@ -104,19 +104,22 @@ return function(t)
 		t.expect(Rules.tick(Config, data, 1000, false, 0, 1) == 0 and data.growth == 0)
 		t.expect(data.updatedAt == 1000, "a fresh save only starts its clock")
 		t.expect(Rules.tick(Config, data, 1090, false, 0, 1) == 3, "baby: 2 coins a minute")
-		t.expect(data.stats.hunger == 97 and data.growth == 7.5 and data.income == 0)
+		t.expect(data.stats.hunger == 97 and data.growth == 60 and data.income == 0)
 		t.expect(Rules.tick(Config, data, 1100, false, 0, 1) == 0 and data.income > 0.33)
 		local grown = data.growth
 		Rules.tick(Config, data, 1100 + 7200, true, 0, 1)
 		t.expect(data.stats.hunger == 20 and data.growth == grown, "offline: decay only, no growth")
-		t.expect(Rules.tick(Config, data, 1100 + 7260, false, 60, 1) == 2)
-		t.expect(data.stats.hunger == 60 and data.growth == grown + 5, "auto care keeps it growing")
+		t.expect(Rules.tick(Config, data, 1100 + 7260, false, 60, 1) == 4, "now a teen")
+		t.expect(
+			data.stats.hunger == 60 and data.growth == grown + 40,
+			"auto care keeps it growing"
+		)
 		t.expect(Rules.tick(Config, data, 1, false, 0, 1) == 0 and data.updatedAt == 1)
 		data.growth, data.cared = 999, { hunger = 1 }
 		local coins, evolved = Rules.tick(Config, data, 61, false, 60, 1)
 		t.expect(evolved.id == "glutton_puff" and coins == 12)
 		local view = Rules.view(Config, data)
-		t.expect(view.formName == "Plump Puff" and view.growth == 1004 and view.nextGrowth == nil)
+		t.expect(view.formName == "Plump Puff" and view.growth == 1039 and view.nextGrowth == nil)
 	end)
 	t.test("the creature grows in size with each stage and its evolution", function()
 		t.expect(
@@ -127,10 +130,55 @@ return function(t)
 		t.expect(Rules.scale(Config, { growth = 1000, evolution = "storm_puff" }) == 2.5)
 	end)
 	t.test("the HUD growth line counts to the next stage, then says fully grown", function()
-		local view = Rules.view(Config, { stats = {}, growth = 150.7, cared = {} })
+		local view = Rules.view(Config, { stats = {}, growth = 150.7, cared = {}, sanctuary = {} })
 		t.expect(Rules.growthLabel(view) == "Growth 150 / 400" and view.formName == "Teen")
-		view =
-			Rules.view(Config, { stats = {}, growth = 1000, cared = {}, evolution = "jolly_puff" })
+		view = Rules.view(
+			Config,
+			{ stats = {}, growth = 1000, cared = {}, sanctuary = {}, evolution = "jolly_puff" }
+		)
 		t.expect(Rules.growthLabel(view) == "Fully grown")
+	end)
+
+	t.test("releasing an evolved creature hatches a baby with a lasting bonus", function()
+		local data = Rules.defaults(Config)
+		local ok, reason = Rules.release(Config, data)
+		t.expect(not ok and reason == "not evolved yet" and #data.sanctuary == 0)
+		data.growth, data.evolution, data.cared = 1200, "storm_puff", { energy = 4 }
+		data.stats.mood, data.currencies.Coins = 10, 300
+		t.expect(Rules.view(Config, data).canRelease and Rules.legacy(Config, data) == 1)
+		t.expect(Rules.release(Config, data) and data.sanctuary[1] == "storm_puff")
+		t.expect(data.growth == 0 and data.evolution == nil and next(data.cared) == nil)
+		t.expect(data.stats.mood == 100 and data.currencies.Coins == 300, "coins are kept")
+		local view = Rules.view(Config, data)
+		t.expect(view.form == "baby" and view.lineage == 1 and view.bonus == 1.25)
+		t.expect(not view.canRelease and not Rules.release(Config, data), "only once per evolution")
+		data.updatedAt = 1000
+		t.expect(Rules.tick(Config, data, 1060, false, 0, 1) == 2 and data.income == 0.5)
+		t.expect(data.growth == 50, "coins and growth x1.25")
+	end)
+
+	-- The #295 bar on the sample: first coin within 30 s, first stage-up (the first wow) within
+	-- 3 minutes, the evolution and its release within one 30-minute session, care affordable.
+	t.test("the sample paces to the template strength bar", function()
+		local perMinute = Config.growth.perMinute
+		t.expect(60 / Config.stages[1].coins <= 30, "first coin within 30 s")
+		t.expect(Config.stages[2].growth / perMinute <= 3, "first stage-up within 3 minutes")
+		t.expect(Config.evolutions.growth / perMinute <= 30, "evolve and release in one session")
+		local upkeep = 0
+		for _, item in Config.items do
+			upkeep += Config.care.decay[item.stat] / item.amount * item.cost
+		end
+		t.expect(upkeep <= Config.stages[2].coins, "a teen earns more than its care costs")
+	end)
+
+	t.test("the HUD always shows a short and a long goal", function()
+		local data = Rules.defaults(Config)
+		data.stats.mood, data.growth, data.cared = 30, 70, { energy = 2 }
+		local view = Rules.view(Config, data)
+		t.expect(view.goal == "Bounce Ball -> mood 30" and view.longGoal == "Teen: 1 min")
+		data.growth = 500
+		t.expect(select(2, Rules.goals(Config, data)) == "Storm Puff: 13 min", "the steered form")
+		data.evolution = "storm_puff"
+		t.expect(select(2, Rules.goals(Config, data)) == Config.lineage.name)
 	end)
 end

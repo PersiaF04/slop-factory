@@ -19,7 +19,7 @@ promo:
   moments:
     - { kind: evolution, text: the puffling evolves into its final form }
     - { kind: milestone, text: a perfect care day fills every stat }
-saveVersion: 1
+saveVersion: 2
 theme: { primary: "#e8590c", accent: "#74c0fc" }
 currencies: [Coins]
 coins: Coins
@@ -35,7 +35,7 @@ items:
   - { id: bounce_ball, name: Bounce Ball, stat: mood, amount: 25, cost: 15 }
   - { id: cloud_pillow, name: Cloud Pillow, stat: energy, amount: 40, cost: 20 }
 # Online growth while every stat is at least the threshold.
-growth: { perMinute: 5, threshold: 50 }
+growth: { perMinute: 40, threshold: 50 }
 stages:
   - { id: baby, name: Baby, growth: 0, coins: 2 }
   - { id: teen, name: Teen, growth: 100, coins: 4 }
@@ -48,6 +48,9 @@ evolutions:
     - { id: glutton_puff, name: Plump Puff, stat: hunger }
     - { id: jolly_puff, name: Jolly Puff, stat: mood }
     - { id: storm_puff, name: Storm Puff, stat: energy }
+# Releasing an evolved puffling to the sanctuary hatches a new baby; each one released adds
+# `bonus` (a fraction) to coins and growth for good.
+lineage: { name: Release to the Puff Sanctuary, bonus: 0.25 }
 monetization:
   products:
     - { id: 41, name: Instant Stage-Up, grant: { action: stageUp } }

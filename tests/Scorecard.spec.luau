@@ -1,6 +1,7 @@
 -- Template scorecard (#295 part 5): every bar item scored for every template, unmeasured
 -- items fail, and docs/scorecard.md stays current and linked from the README.
 local fs = require("@lune/fs")
+local Benchmarks = require("./Benchmarks")
 local Score = require("../tools/scorecard/score")
 
 return function(t)
@@ -25,10 +26,21 @@ return function(t)
 		end
 	end)
 
-	t.test("genre benchmark passes only with a benchmark file", function()
+	t.test("genre benchmark passes only with every mechanic covered, no gaps", function()
 		for _, row in rows do
-			local has = fs.isFile(`docs/benchmarks/{row.name}.yaml`)
-			t.expect(row.results.benchmark.ok == has, `{row.name} benchmark result`)
+			local file = fs.isFile(`docs/benchmarks/{row.name}.yaml`)
+			local cover = file and Benchmarks.coverage(row.name)
+			local full = cover and #cover.gaps == 0 and #cover.missing == 0
+			t.expect(
+				row.results.benchmark.ok == (full == true),
+				`{row.name}: {row.results.benchmark.note}`
+			)
+			for _, gap in cover and cover.gaps or {} do
+				t.expect(
+					string.find(row.results.benchmark.note, gap, 1, true),
+					`{row.name} hides gap {gap}`
+				)
+			end
 		end
 	end)
 

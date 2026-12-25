@@ -1,7 +1,8 @@
 --!strict
 -- Pure raise rules: care stat decay (with the offline cap), growth stages and evolution.
 -- data.stats[stat] is 0..care.max; data.growth counts growth points; data.cared[stat] counts
--- care actions per stat; data.evolution is the chosen branch id once evolved.
+-- care actions per stat; data.evolution is the chosen branch id once evolved; data.sanctuary
+-- lists the evolved forms released so far (the lineage, a permanent bonus).
 
 local Rules = {}
 
@@ -153,6 +154,23 @@ function Rules.stageUp(config: any, data: any): boolean
 	return true
 end
 
+-- The lineage multiplier on coins and growth: 1 plus lineage.bonus per released creature.
+function Rules.legacy(config: any, data: any): number
+	return 1 + config.lineage.bonus * #data.sanctuary
+end
+
+-- Releases an evolved creature to the sanctuary (the prestige): its form joins the lineage and
+-- a fresh baby hatches with full stats. Coins are kept, so the next one grows up faster.
+function Rules.release(config: any, data: any): (boolean, string?)
+	if not data.evolution then
+		return false, "not evolved yet"
+	end
+	table.insert(data.sanctuary, data.evolution)
+	data.evolution, data.growth, data.cared = nil, 0, {}
+	Rules.autoCare(config, data, config.care.max)
+	return true
+end
+
 -- Advances the save to `now`. Offline (on join) only the capped decay runs; online the
 -- stats decay, auto care tops them up to `level`, the creature grows at `speed` and earns
 -- coins by its form. A fresh save (updatedAt 0) only starts its clock. Returns whole coins earned (fractions carry over) and any evolution.
@@ -173,11 +191,12 @@ function Rules.tick(
 	if level > 0 then
 		Rules.autoCare(config, data, level)
 	end
-	local evolved = Rules.grow(config, data, seconds, speed)
+	local legacy = Rules.legacy(config, data)
+	local evolved = Rules.grow(config, data, seconds, speed * legacy)
 	local perMinute = if data.evolution
 		then config.evolutions.coins
 		else Rules.stage(config, data.growth).coins
-	data.income += perMinute * seconds / 60
+	data.income += perMinute * legacy * seconds / 60
 	local whole = math.floor(data.income)
 	data.income -= whole
 	return whole, evolved
@@ -192,13 +211,50 @@ end
 -- What the owner's HUD shows: their own creature's stats, form and progress.
 function Rules.view(config: any, data: any): { [string]: any }
 	local form = Rules.form(config, data)
+	local goal, longGoal = Rules.goals(config, data)
 	return {
 		stats = data.stats,
 		growth = math.floor(data.growth),
 		nextGrowth = Rules.nextGrowth(config, data),
 		form = form.id,
 		formName = form.name,
+		lineage = #data.sanctuary,
+		bonus = Rules.legacy(config, data),
+		canRelease = data.evolution ~= nil,
+		goal = goal,
+		longGoal = longGoal,
 	}
+end
+
+-- The HUD's two goals (#295): a short one, care for the lowest stat with its item, and a long
+-- one, the next form and the minutes to it at the lineage pace, or the release once evolved.
+function Rules.goals(config: any, data: any): (string, string)
+	local low, value = nil, math.huge
+	for stat in config.care.decay do
+		local level = data.stats[stat] or config.care.max
+		if level < value or (level == value and stat < low) then
+			low, value = stat, level
+		end
+	end
+	local short = `{low} {math.floor(value)}`
+	for _, item in config.items do
+		if item.stat == low then
+			short = `{item.name} -> {short}`
+			break
+		end
+	end
+	if data.evolution then
+		return short, config.lineage.name
+	end
+	local target = Rules.nextGrowth(config, data) :: number
+	local name = Rules.branch(config, data.cared).name -- the form its care is steering to
+	for _, stage in config.stages do
+		if stage.growth == target then
+			name = stage.name
+		end
+	end
+	local pace = config.growth.perMinute * Rules.legacy(config, data)
+	return short, `{name}: {math.ceil((target - data.growth) / pace)} min`
 end
 
 -- The HUD's growth line, e.g. "Growth 150 / 400", or "Fully grown" once evolved.
@@ -221,10 +277,19 @@ function Rules.defaults(config: any): { [string]: any }
 		currencies = currencies,
 		stats = stats,
 		cared = {},
+		sanctuary = {},
 		growth = 0,
 		income = 0,
 		updatedAt = 0,
 	}
 end
+
+-- Save migrations: v2 added the sanctuary (the lineage), empty for an existing creature.
+Rules.migrations = {
+	[1] = function(data: any): any
+		data.sanctuary = data.sanctuary or {}
+		return data
+	end,
+}
 
 return Rules
