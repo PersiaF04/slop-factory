@@ -3,13 +3,17 @@
 -- and effect reads, so one template can ship as a classic or an anime-styled game. The anime
 -- preset uses genre conventions only (bold outlines, speed lines, impact frames, auras, title
 -- cards) and original glyph accents, never real kanji or any series' look.
+-- Spacing, corners, strokes and text sizes derive from one base `unit` per preset (#589; the
+-- base-unit idea adapted from loneka/onyx-ui, MIT, Copyright (c) 2024 Avafe; no code taken).
 
 local Contrast = require("./Contrast")
+local Layout = require("./device/Layout")
 
 export type Aura = { color: string, size: number, rate: number } -- studs, particles per second
 
 export type Preset = {
 	font: string, -- Enum.Font name
+	unit: number, -- base spacing in px at UIScale 1; every size token is a multiple of it
 	outline: number, -- UIStroke thickness, px
 	transition: { kind: "fade" | "speedLines", seconds: number },
 	impactFrame: number, -- seconds of freeze-flash on a big hit; 0 for none
@@ -23,6 +27,7 @@ local Style = {}
 Style.PRESETS = {
 	classic = {
 		font = "FredokaOne",
+		unit = 8,
 		outline = 2,
 		transition = { kind = "fade", seconds = 0.25 },
 		impactFrame = 0,
@@ -32,6 +37,7 @@ Style.PRESETS = {
 	},
 	anime = {
 		font = "Bangers",
+		unit = 10, -- chunkier panels to match the bold outlines
 		outline = 4,
 		transition = { kind = "speedLines", seconds = 0.35 },
 		impactFrame = 0.08,
@@ -79,6 +85,29 @@ function Style.forAudience(name: string?, audience: string?): Preset
 			else aura
 	end
 	return toned
+end
+
+-- Size tokens, in px. `scale` is Layout.scale for the viewport (default 1: a panel under a
+-- UIScale already gets it from Roblox). Text sizes are multiples of the unit per level and
+-- never drop below the phone floor (Layout.MIN_TEXT).
+Style.TEXT_STEPS = { small = 1.75, body = 2.25, title = 3 }
+
+function Style.space(preset: Preset, n: number, scale: number?): number
+	return preset.unit * n * (scale or 1)
+end
+
+function Style.corner(preset: Preset, scale: number?): number
+	return preset.unit * (scale or 1)
+end
+
+function Style.stroke(preset: Preset, scale: number?): number
+	return preset.unit / 4 * (scale or 1)
+end
+
+function Style.text(preset: Preset, level: "small" | "body" | "title", scale: number?): number
+	local step = Style.TEXT_STEPS[level]
+	assert(step, `unknown text level {level}`)
+	return math.max(Layout.MIN_TEXT, math.floor(preset.unit * step * (scale or 1) + 0.5))
 end
 
 -- Whether rolling something this rare (chance 0-1) gets a full-screen title-card reveal.
