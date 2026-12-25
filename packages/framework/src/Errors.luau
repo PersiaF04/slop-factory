@@ -14,6 +14,8 @@ export type Options = {
 	perWindow: number?,
 }
 
+local Remote = require("./Remote")
+
 local Errors = {}
 
 -- Groups reports of the same bug: keeps the script path and line ("Script:12:") and
@@ -62,6 +64,57 @@ function Errors.new(options: Options)
 	end
 
 	return self
+end
+
+-- Live wiring: ScriptContext.Error and every guarded remote feed one reporter that sends to
+-- AnalyticsService custom events. Those need a player, so reports are logged against one
+-- player on the server and dropped on an empty one. Services are passed in for tests.
+function Errors.start(live: {
+	scriptContext: any,
+	analytics: any,
+	players: any,
+	fieldKeys: { any },
+	clock: () -> number,
+	version: string,
+	place: number,
+})
+	local reporter = Errors.new({
+		clock = live.clock,
+		version = live.version,
+		place = live.place,
+		send = function(event)
+			local player = live.players:GetPlayers()[1]
+			if player then
+				local f, keys = event.fields, live.fieldKeys
+				local custom = {
+					[keys[1]] = f.signature or "",
+					[keys[2]] = f.version,
+					[keys[3]] = tostring(f.place),
+				}
+				live.analytics:LogCustomEvent(player, event.name, event.value, custom)
+			end
+		end,
+	})
+	live.scriptContext.Error:Connect(function(message: string, trace: string)
+		reporter.report(message, trace)
+	end)
+	Remote.onError = reporter.report
+	return reporter
+end
+
+-- Errors.start on a live server, reading the services, PlaceVersion and PlaceId from `game`.
+function Errors.startLive()
+	local g = game :: any
+	local keys = (Enum :: any).AnalyticsCustomFieldKeys
+	return Errors.start({
+		scriptContext = g:GetService("ScriptContext"),
+		analytics = g:GetService("AnalyticsService"),
+		players = g:GetService("Players"),
+		fieldKeys = { keys.CustomField01, keys.CustomField02, keys.CustomField03 },
+		clock = os.time,
+		version = tostring(g.PlaceVersion),
+		place = g.PlaceId,
+	})
 end
 
 return Errors

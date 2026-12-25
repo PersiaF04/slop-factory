@@ -15,6 +15,10 @@ export type Options = {
 
 local Remote = {}
 
+-- Set by Errors.start: handler errors are caught and reported (with a traceback) instead of
+-- ending the call silently, so every guarded remote is a wrapped remote.
+Remote.onError = nil :: ((message: string, trace: string) -> ())?
+
 function Remote.guard(options: Options): (player: any, ...any) -> ()
 	local function reject(player: any, reason: string)
 		if options.onReject then
@@ -30,7 +34,17 @@ function Remote.guard(options: Options): (player: any, ...any) -> ()
 		if not ok then
 			return reject(player, reason :: string)
 		end
-		options.handler(player, ...)
+		local report = Remote.onError
+		if report then
+			local args = table.pack(...)
+			xpcall(function()
+				options.handler(player, table.unpack(args, 1, args.n))
+			end, function(message)
+				report(tostring(message), debug.traceback(nil, 2))
+			end)
+		else
+			options.handler(player, ...)
+		end
 	end
 end
 
