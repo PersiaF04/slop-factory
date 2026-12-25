@@ -37,6 +37,7 @@ local SPECS = {
 	Tame = require("./Tame.spec"),
 	Raise = require("./Raise.spec"),
 	Text = require("./Text.spec"),
+	TextGate = require("./TextGate.spec"),
 	Defense = require("./Defense.spec"),
 	DefenseSim = require("./DefenseSim.spec"),
 	DefenseMeta = require("./DefenseMeta.spec"),
