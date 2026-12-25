@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Framework = ReplicatedStorage.Framework
+local AccessibilityPanel = require(Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Rng.Config)
 local Actions = require(Framework.device.Actions)
 local Layout = require(Framework.device.Layout)
@@ -18,6 +19,11 @@ local Style = require(Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local style = Style.forAudience(Config.style, Config.audience)
+
+-- Accessibility settings panel on the shared remotes (#342).
+remotes:WaitForChild("SetAccessibility")
+remotes:WaitForChild("AccessibilitySync")
+AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "RngUI", false
