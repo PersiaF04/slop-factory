@@ -46,6 +46,8 @@ local SPECS = {
 	Text = require("./Text.spec"),
 	TextGate = require("./TextGate.spec"),
 	Rng = require("./Rng.spec"),
+	Rpg = require("./Rpg.spec"),
+	RpgCombat = require("./RpgCombat.spec"),
 	Defense = require("./Defense.spec"),
 	DefenseSim = require("./DefenseSim.spec"),
 	DefenseMeta = require("./DefenseMeta.spec"),
@@ -62,6 +64,7 @@ local SPECS = {
 	HardcodedUi = require("./HardcodedUi.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
 	Distinct = require("./Distinct.spec"),
+	IpGuard = require("./IpGuard.spec"),
 	Device = require("./Device.spec"),
 	Actions = require("./Actions.spec"),
 	Onboarding = require("./Onboarding.spec"),
@@ -82,6 +85,7 @@ local SPECS = {
 	Accessibility = require("./Accessibility.spec"),
 	Models = require("./Models.spec"),
 	MapKit = require("./MapKit.spec"),
+	Leaderboards = require("./Leaderboards.spec"),
 }
 
 local passed, failed = 0, 0

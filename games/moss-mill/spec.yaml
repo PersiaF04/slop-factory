@@ -4,6 +4,14 @@ template: tycoon
 name: Moss Mill
 slug: moss-mill
 uniqueMechanic: Build a moss mill one press at a time, each button unlocking the next machine
+# Short-form clip brief (#205); not shipped in the game.
+promo:
+  tone: hype
+  hooks:
+    ["From one dropper to a moss empire", "My mill makes money while I sleep", "Rate my moss factory"]
+  moments:
+    - { kind: milestone, text: the Lichen Kiln switches on }
+    - { kind: rebirth, text: rebirthing for a quarter more cash }
 saveVersion: 1
 theme: { primary: "#2f9e44", accent: "#fab005" }
 currencies: [Cash]

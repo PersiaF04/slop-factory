@@ -11,6 +11,7 @@ export type Trailer = {
 	durationInFrames: number,
 	title: string,
 	colors: { primary: string, accent: string },
+	search: string,
 	shots: { Shot },
 }
 
@@ -40,6 +41,12 @@ local function cast(spec: any): { string }
 	return names
 end
 
+-- Burned into every shot: links in Shorts descriptions don't click, so viewers search the
+-- exact title. Quoted so the name reads as one search term.
+function Plan.search(name: string): string
+	return `Search "{name}" on Roblox`
+end
+
 function Plan.build(spec: any): Trailer
 	local shots: { Shot } = {}
 	local function add(kind: string, text: string, clip: string?)
@@ -48,7 +55,8 @@ function Plan.build(spec: any): Trailer
 			{ kind = kind, from = #shots * SHOT, frames = SHOT, text = text, clip = clip }
 		)
 	end
-	add("title", spec.name)
+	-- Open on the peak moment: the "peak" capture plays behind the title from frame 0.
+	add("title", spec.name, "peak")
 	for i, hook in HOOKS[spec.template] or FALLBACK do
 		add("hook", hook, `hook-{i}`)
 	end
@@ -64,6 +72,7 @@ function Plan.build(spec: any): Trailer
 		height = 1920,
 		durationInFrames = #shots * SHOT,
 		title = spec.name,
+		search = Plan.search(spec.name),
 		colors = { primary = theme.primary or "#4dabf7", accent = theme.accent or "#ffd43b" },
 		shots = shots,
 	}
