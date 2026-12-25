@@ -50,6 +50,7 @@ local SPECS = {
 	Sim = require("./Sim.spec"),
 	EngagementRules = require("./EngagementRules.spec"),
 	Guardrails = require("./Guardrails.spec"),
+	Standout = require("./Standout.spec"),
 	Dashboard = require("./Dashboard.spec"),
 	FactorySchema = require("./FactorySchema.spec"),
 	FactorySpec = require("./FactorySpec.spec"),
