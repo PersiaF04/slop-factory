@@ -58,7 +58,7 @@ return {
 			},
 		},
 	},
-	social = { stealShield = 120 }, -- a robbed base is shielded for 2 minutes
+	social = { stealShield = 120, visits = "everyone" }, -- shield 2 minutes; open to visitors
 	monetization = {
 		products = { { id = 1, name = "Cash Crate", grant = { currency = "Cash", amount = 5000 } } },
 		passes = {

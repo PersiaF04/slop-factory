@@ -2,6 +2,7 @@ local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/collector/src/shared/Config")
 local Rules = require("../templates/collector/src/shared/Rules")
 local View = require("../templates/collector/src/shared/View")
+local Visits = require("../packages/framework/src/Visits")
 
 local collection = Collectibles.new(Config.collection)
 
@@ -100,5 +101,50 @@ return function(t)
 		t.expect(short == "Next: Bagelphant (ready)" and string.find(long, "Rebirth: 45s", 1, true))
 		goals.next = nil
 		t.expect(View.goals(goals, "Cash") == "Base maxed: rebirth")
+	end)
+
+	t.test("visit hops to the next other base in user-id order, wrapping round", function()
+		local ids = { 30, 10, 20 }
+		t.expect(View.nextHost(ids, 10, nil) == 20 and View.nextHost(ids, 10, 20) == 30)
+		t.expect(View.nextHost(ids, 10, 30) == 20, "wraps past the last host")
+		t.expect(View.nextHost({ 10 }, 10, nil) == nil, "alone: nowhere to visit")
+	end)
+
+	t.test("the visit setting cycles everyone, friends, nobody and each has a label", function()
+		t.expect(
+			View.nextSetting("everyone") == "friends" and View.nextSetting("friends") == "nobody"
+		)
+		t.expect(View.nextSetting("nobody") == "everyone")
+		for _, setting in Visits.SETTINGS do
+			t.expect(type(View.VISIT.setting[setting]) == "string", setting)
+		end
+	end)
+
+	-- The server's Visits uses Rules.visitSetting: the host's choice, then the spec, then friends.
+	t.test("the host's visit setting decides who may come and look", function()
+		local saves = { host = {}, stranger = {}, friend = {} }
+		local visits = Visits.new({
+			settingOf = function(host)
+				return Rules.visitSetting(Config, saves[host]) :: any
+			end,
+			isFriends = function(a, b)
+				return a == "friend" and b == "host"
+			end,
+			spawnOf = function()
+				return "base"
+			end,
+		})
+		local default = (Config.social and Config.social.visits) or "friends"
+		t.expect(Rules.visitSetting(Config, saves.host) == default)
+		saves.host.visits = "friends"
+		t.expect(
+			visits.request("friend", "host") == "base" and not visits.request("stranger", "host")
+		)
+		saves.host.visits = "nobody"
+		t.expect(not visits.request("friend", "host"), "closed to everyone")
+		saves.host.visits = "everyone"
+		t.expect(
+			visits.request("stranger", "host") == "base" and not visits.request("host", "host")
+		)
 	end)
 end
