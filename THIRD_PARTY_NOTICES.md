@@ -25,3 +25,4 @@ Rules:
 | --- | --- | --- | --- | --- |
 | `packages/framework/src/Cleanup.luau` | [Sleitnick/RbxUtil](https://github.com/Sleitnick/RbxUtil) `Trove`; [howmanysmall/Janitor](https://github.com/howmanysmall/Janitor) | MIT | Copyright (c) 2026 Stephen Leitnick | The cleanup-bag shape: add connections, Instances, functions and threads, release newest-first |
 | `packages/framework/src/Style.luau` (size tokens) | [loneka/onyx-ui](https://github.com/loneka/onyx-ui) | MIT | Copyright (c) 2024 Avafe | The idea that spacing, corner radius, stroke and text sizes all derive from one base unit; no code |
+| `packages/framework/src/Zones.luau` | [LDGerrits/QuickZone](https://github.com/LDGerrits/QuickZone) | MIT | Copyright (c) 2026 Loek Gerrits | Physics-free zones: box/ball containment tests and a polled enter/exit diff instead of `.Touched`; no code |
