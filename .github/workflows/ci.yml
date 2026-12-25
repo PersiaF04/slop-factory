@@ -75,13 +75,17 @@ jobs:
         env:
           # Voice-over and SFX only on pushes to main, so pull requests spend no ElevenLabs credits.
           ELEVENLABS_API_KEY: ${{ github.event_name == 'push' && secrets.ELEVENLABS_API_KEY || '' }}
-        run: mkdir -p build && lune run tools/trailer games/goofball-heist/spec.yaml build/trailer.json
+        run: |
+          mkdir -p build
+          lune run tools/trailer games/goofball-heist/spec.yaml build/trailer.json
+          lune run tools/trailer/thumbs games/goofball-heist/spec.yaml tests/fixtures/captures build/thumbs
       - name: Render
         working-directory: tools/trailer
         run: |
           npm install --no-package-lock --no-audit --no-fund
           npm run typecheck
           npm run render -- ../../build/trailer.mp4 --props=../../build/trailer.json
+          for props in ../../build/thumbs/*.json; do npm run still -- "${props%.json}.png" --props="$props"; done
       - name: Clip series
         run: |
           lune run tools/trailer/series games/goofball-heist/spec.yaml build/clips
@@ -91,6 +95,7 @@ jobs:
           name: trailer
           path: |
             build/trailer.mp4
+            build/thumbs/*.png
             build/clip.mp4
             build/clips/*.json
 
@@ -107,9 +112,8 @@ jobs:
       ROBLOX_TEST_PLACE_ID: ${{ vars.ROBLOX_TEST_PLACE_ID }}
     steps:
       - uses: actions/checkout@v4
-      - uses: CompeyDev/setup-rokit@v0.1.2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Toolchain
+        run: tools/ci-tools.sh
       - uses: actions/download-artifact@v4
         with:
           name: build
@@ -128,9 +132,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: CompeyDev/setup-rokit@v0.1.2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Toolchain
+        run: tools/ci-tools.sh
       - uses: actions/download-artifact@v4
         with:
           name: build

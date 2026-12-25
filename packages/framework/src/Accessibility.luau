@@ -5,6 +5,10 @@
 
 export type Settings = { textScale: number, reducedMotion: boolean, cameraShake: boolean }
 
+local RateLimit = require("./RateLimit")
+local Remote = require("./Remote")
+local Validate = require("./Validate")
+
 local Accessibility = {}
 
 Accessibility.TEXT_SCALES = { 1, 1.25, 1.5 }
@@ -53,6 +57,35 @@ end
 -- Text size in points at the player's scale, never under the 14 pt readable minimum.
 function Accessibility.textSize(settings: Settings, base: number): number
 	return math.max(14, math.floor(base * settings.textScale + 0.5))
+end
+
+-- Server wiring: a guarded SetAccessibility(key, value) intent saves a setting, and
+-- AccessibilitySync sends the player's settings back after each change and on `push`.
+-- `event(name)` makes a RemoteEvent (a fake in specs); `saves` is the template's Saves.
+function Accessibility.serve(saves: any, event: (name: string) -> any)
+	local sync = event("AccessibilitySync")
+	local function push(player: any)
+		local data = saves.get(player)
+		if data then
+			sync:FireClient(player, Accessibility.get(data))
+		end
+	end
+	event("SetAccessibility").OnServerEvent:Connect(Remote.guard({
+		checks = {
+			Validate.oneOf(Accessibility.KEYS),
+			function(value: any)
+				return type(value) == "number" or type(value) == "boolean"
+			end,
+		},
+		limiter = RateLimit.new(5, 1),
+		handler = function(player, key, value)
+			local data = saves.get(player)
+			if data and Accessibility.set(data, key, value) then
+				push(player)
+			end
+		end,
+	}))
+	return { push = push }
 end
 
 return Accessibility
