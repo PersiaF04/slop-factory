@@ -243,7 +243,7 @@ return function(t)
 		t.expect(Rules.luck(Config, data, 16 * day + 60, never) == 6, "capped at luck.max")
 		t.expect(data.daily.streak == 7 and #data.potions == 5, "day 7 is the big one")
 		clock = 19 * day
-		t.expect(live.claim(nil) and data.daily.streak == 1, "a missed day restarts")
+		t.expect(live.claim(nil) and data.daily.streak == 8, "a missed day pauses")
 		t.expect(Rules.streak(7, 5) == "Day 7 streak: 5 free Luck Potions!")
 		t.expect(Rules.streak(1, 1) == "Day 1 streak: 1 free Luck Potion!")
 	end)
