@@ -10,6 +10,7 @@ local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Style = require(ReplicatedStorage.Framework.Style)
 local View = require(ReplicatedStorage.Collector.View)
+local Visits = require(ReplicatedStorage.Framework.Visits)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local collection = Collectibles.new(Config.collection)
@@ -260,7 +261,7 @@ local function visit()
 	for _, other in Players:GetPlayers() do
 		table.insert(userIds, other.UserId)
 	end
-	lastHost = View.nextHost(userIds, player.UserId, lastHost)
+	lastHost = Visits.nextHost(userIds, player.UserId, lastHost)
 	if lastHost then
 		remotes.Visit:FireServer(lastHost) -- the server checks the host's setting
 	end
@@ -279,7 +280,7 @@ local function visitSetting(): string
 	return player:GetAttribute("Visits") or "friends"
 end
 local settingButton = button(View.VISIT.setting[visitSetting()], visitBar, function()
-	remotes.VisitSetting:FireServer(View.nextSetting(visitSetting()))
+	remotes.VisitSetting:FireServer(Visits.nextSetting(visitSetting()))
 end)
 player:GetAttributeChangedSignal("Visits"):Connect(function()
 	settingButton.Text = View.VISIT.setting[visitSetting()]

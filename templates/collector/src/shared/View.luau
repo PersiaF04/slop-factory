@@ -147,7 +147,7 @@ function View.inReach(others: { any }, range: number): { number }
 	return ids
 end
 
--- Visits (social.visits): button text, the host's next setting, and the next base to visit.
+-- Visits (social.visits): button text for the visit bar.
 View.VISIT = {
 	visit = "Visit a base",
 	setting = {
@@ -156,27 +156,5 @@ View.VISIT = {
 		nobody = "Visitors: nobody",
 	},
 }
-local SETTINGS = { "everyone", "friends", "nobody" }
-
-function View.nextSetting(current: string): string
-	return SETTINGS[(table.find(SETTINGS, current) or 0) % #SETTINGS + 1]
-end
-
--- The next other player after `last` in user-id order, wrapping round; nil when alone.
-function View.nextHost(userIds: { number }, me: number, last: number?): number?
-	local others = {}
-	for _, userId in userIds do
-		if userId ~= me then
-			table.insert(others, userId)
-		end
-	end
-	table.sort(others)
-	for _, userId in others do
-		if last == nil or userId > last then
-			return userId
-		end
-	end
-	return others[1]
-end
 
 return View

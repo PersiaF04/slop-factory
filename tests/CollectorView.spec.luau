@@ -103,18 +103,7 @@ return function(t)
 		t.expect(View.goals(goals, "Cash") == "Base maxed: rebirth")
 	end)
 
-	t.test("visit hops to the next other base in user-id order, wrapping round", function()
-		local ids = { 30, 10, 20 }
-		t.expect(View.nextHost(ids, 10, nil) == 20 and View.nextHost(ids, 10, 20) == 30)
-		t.expect(View.nextHost(ids, 10, 30) == 20, "wraps past the last host")
-		t.expect(View.nextHost({ 10 }, 10, nil) == nil, "alone: nowhere to visit")
-	end)
-
-	t.test("the visit setting cycles everyone, friends, nobody and each has a label", function()
-		t.expect(
-			View.nextSetting("everyone") == "friends" and View.nextSetting("friends") == "nobody"
-		)
-		t.expect(View.nextSetting("nobody") == "everyone")
+	t.test("every visit setting has a label", function()
 		for _, setting in Visits.SETTINGS do
 			t.expect(type(View.VISIT.setting[setting]) == "string", setting)
 		end
