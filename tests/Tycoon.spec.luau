@@ -121,4 +121,9 @@ return function(t)
 		Rules.tick(Config, economy, "p", data, 3, 1, true)
 		t.expect(data.pending == 0 and data.currencies.Cash == 14, "auto collected")
 	end)
+
+	t.test("HUD numbers abbreviate for small screens", function()
+		t.expect(Rules.abbreviate(999) == "999" and Rules.abbreviate(1250) == "1.2K")
+		t.expect(Rules.abbreviate(3_460_000) == "3.4M" and Rules.abbreviate(7.8e12) == "7.8T")
+	end)
 end
