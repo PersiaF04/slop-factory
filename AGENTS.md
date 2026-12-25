@@ -16,6 +16,7 @@ Applies to every human and agent working in this repo.
 
 - Original games only. Genres and mechanics are fine; never a specific game's name, characters, art, sounds or look.
 - R15 avatars by default. Robux-only monetization.
+- Player-facing text comes from the spec (its `name` fields feed `Localization.csv`) or a string table, never a `Text = "..."` literal in a client: `tests/HardcodedUi.spec.luau` fails on new ones.
 - No secrets in the repo. The Open Cloud key is the `ROBLOX_OPEN_CLOUD_KEY` CI secret.
 
 ## Server authority
