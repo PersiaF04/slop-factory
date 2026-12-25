@@ -13,8 +13,8 @@ export type Config = {
 	currency: string,
 	rewards: { number }, -- rewards[k] for streak day k; past the end the list repeats
 	resetHourUtc: number?, -- hour (0-23, UTC) the day turns over; default 0
-	reset: boolean?, -- true: a missed day past the freezes restarts at day 1; default pauses
-	freezes: number?, -- free freezes per save when `reset` is on; default 2
+	-- Read untyped: `reset` (true: a missed day past the freezes restarts at day 1) and
+	-- `freezes` (free freezes per save when `reset` is on; default 2).
 }
 
 local DailyStreak = {}
@@ -35,13 +35,13 @@ end
 -- Free freezes a save has left (only spent when `reset` is on).
 function DailyStreak.freezesLeft(config: Config, data: any): number
 	local used = data.daily and data.daily.frozen or 0
-	return math.max(0, (config.freezes or DailyStreak.FREEZES) - used)
+	return math.max(0, ((config :: any).freezes or DailyStreak.FREEZES) - used)
 end
 
 -- Days a claim at `now` would spend from the freezes (0 when none are needed).
 local function freezesNeeded(config: Config, saved: any, today: number): number
 	local missed = today - saved.day - 1
-	return if config.reset and missed > 0 then missed else 0
+	return if (config :: any).reset and missed > 0 then missed else 0
 end
 
 function DailyStreak.next(config: Config, data: any, now: number): number
