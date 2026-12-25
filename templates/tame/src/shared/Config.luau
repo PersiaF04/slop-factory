@@ -49,6 +49,8 @@ return {
 	-- Up to `follow` creatures follow the player; followers gain `bond.perSecond` bond.
 	roster = { slots = 6, follow = 3 },
 	bond = { perSecond = 1, perLevel = 50, maxLevel = 10 },
+	-- Live config events (`lune run tools/liveops`); the streak pays Hooks.DAILY's lures.
+	liveops = { events = {} },
 	monetization = {
 		products = { { id = 31, name = "Taming Lure", grant = { action = "lure" } } },
 		passes = {
