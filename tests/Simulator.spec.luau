@@ -5,6 +5,7 @@ local Economy = require("../packages/framework/src/Economy")
 local Inventory = require("../packages/framework/src/Inventory")
 local Multipliers = require("../packages/framework/src/Multipliers")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local RewardFx = require("../packages/framework/src/RewardFx")
 local roblox = require("@lune/roblox")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 local Trades = require("../packages/framework/src/Trades")
@@ -280,5 +281,35 @@ return function(t)
 	t.test("every fifth upgrade level is a milestone wow", function()
 		t.expect(not Rules.isMilestone(0) and not Rules.isMilestone(4))
 		t.expect(Rules.isMilestone(5) and Rules.isMilestone(10) and not Rules.isMilestone(11))
+	end)
+
+	t.test("rare hatches toast the whole server; common ones stay quiet", function()
+		local fired = {}
+		local remote = {
+			FireAllClients = function(_, event)
+				table.insert(fired, event)
+			end,
+		}
+		local rarities = Config.collection.rarities
+		t.expect(RewardFx.toast(remote, rarities, Rules.hatchToast(Config, "Ava", "thunder_ray")))
+		t.expect(fired[1].item == "Thunder Ray" and fired[1].rarity == "Legendary")
+		t.expect(
+			not RewardFx.toast(remote, rarities, Rules.hatchToast(Config, "Ava", "puff_sprite"))
+		)
+		t.expect(#fired == 1 and RewardFx.revealSeconds(rarities, "Legendary") > 0)
+	end)
+
+	t.test("pet index: one set per rarity, and a full set boosts the pet multiplier", function()
+		local sets = Rules.sets(Config)
+		t.expect(#sets == 3 and sets[1].name == "Common" and #sets[1].items == 2)
+		t.expect(sets[3].bonus == "+25% Breeze", sets[3].bonus)
+		local data = Rules.defaults(Config)
+		data.inventory = { a = { id = "puff_sprite" } }
+		t.expect(Rules.setBonus(Config, data) == 0, "half a set")
+		data.inventory.b = { id = "leaf_glider" }
+		data.inventory.c = { id = "thunder_ray" }
+		t.expect(Rules.setBonus(Config, data) == 0.5, "Common and Legendary complete")
+		local total = Multipliers.total(Rules.stack(Config, data, {}, 0))
+		t.expect(math.abs(total - 1.5) < 1e-9, `sets ride the pet source, got {total}`)
 	end)
 end

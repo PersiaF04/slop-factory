@@ -150,9 +150,10 @@ return function(t)
 		t.expect(#granted == 1 and granted[1][1] == 7 and granted[1][2] == 11)
 		t.expect(data.badges.firstSteal == true and stored["7"] == 42)
 		glue.forget(player)
+		data.cash = 99.2 -- the clock stays at 0, so only a reset throttle writes the new score
 		moments.mark("steal", nil, player)
 		t.expect(#granted == 1, "the save still holds the badge")
-		t.expect(stored["7"] == 42, "the write throttle restarts after forget")
+		t.expect(stored["7"] == 99, "the write throttle restarts after forget")
 	end)
 
 	-- Templates whose save defaults hold earned badges (#324 part 2; #327 carries the rest).

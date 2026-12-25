@@ -41,6 +41,7 @@ local saves = Saves.new({
 			defaults.badges = {} -- Badges.award records earned ids here (#324)
 			return defaults
 		end)(),
+		migrations = Rules.migrations,
 	}),
 })
 
@@ -179,6 +180,10 @@ local function pending(player: Player, data: any)
 	local goal, long = Rules.goals(Config, data, cost, balance, rate)
 	player:SetAttribute("Goal", goal)
 	player:SetAttribute("LongGoal", long)
+	local id, progress, longProgress = Rules.progress(Config, data, cost, balance)
+	player:SetAttribute("GoalId", id)
+	player:SetAttribute("GoalProgress", progress)
+	player:SetAttribute("LongProgress", longProgress)
 	local now = os.time()
 	local boost, endsAt = Rules.eventBoost(Config, LiveEvents, now)
 	local left = if endsAt then SessionHooks.countdown(endsAt, now) else nil
