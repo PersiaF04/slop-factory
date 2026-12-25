@@ -9,6 +9,7 @@
       "Raise": {
         "$className": "Folder",
         "Rules": { "$path": "../../templates/raise/src/shared/Rules.luau" },
+        "Slots": { "$path": "../../templates/raise/src/shared/Slots.luau" },
         "Config": { "$path": "Config.luau" }
       }
     },
