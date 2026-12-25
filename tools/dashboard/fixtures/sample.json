@@ -14,7 +14,13 @@
         { "date": "2026-12-06", "size": 900, "d1": 297, "d7": 99 },
         { "date": "2026-12-07", "size": 1100, "d1": 341, "d7": 110 }
       ],
-      "sessions": { "count": 5200, "seconds": 3744000 }
+      "sessions": { "count": 5200, "seconds": 3744000 },
+      "clips": [
+        { "platform": "tiktok", "clip": "kite-rush-1-hook-payoff-a", "plays": 310 },
+        { "platform": "shorts", "clip": "kite-rush-2-reveal-b", "plays": 95 },
+        { "platform": "tiktok", "clip": "kite-rush-1-hook-payoff-a", "plays": 40 },
+        { "platform": "reels", "clip": "kite-rush-1-hook-payoff-a", "plays": 95 }
+      ]
     },
     {
       "slug": "pebble-tycoon",

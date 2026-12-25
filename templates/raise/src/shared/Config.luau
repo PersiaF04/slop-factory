@@ -7,7 +7,7 @@ return {
 	name = "Raise a Puffling",
 	uniqueMechanic = "Feed, wash and play with one puffling so its care stats decide which form it evolves into",
 	slug = "raise-a-puffling",
-	saveVersion = 1,
+	saveVersion = 3,
 	theme = { primary = "#e8590c", accent = "#74c0fc" },
 	currencies = { "Coins" },
 	coins = "Coins",
@@ -26,7 +26,7 @@ return {
 		{ id = "cloud_pillow", name = "Cloud Pillow", stat = "energy", amount = 40, cost = 20 },
 	},
 	-- While online and every stat is at least `threshold`, it gains `perMinute` growth points.
-	growth = { perMinute = 5, threshold = 50 },
+	growth = { perMinute = 40, threshold = 50 },
 	-- Growth points needed to reach each stage, in order, and the coins a minute it earns online.
 	stages = {
 		{ id = "baby", name = "Baby", growth = 0, coins = 2 },
@@ -44,6 +44,12 @@ return {
 			{ id = "storm_puff", name = "Storm Puff", stat = "energy" },
 		},
 	},
+	-- Releasing an evolved creature (the prestige) hatches a new baby; each one released adds
+	-- `bonus` to its coins and growth multiplier for good.
+	lineage = { name = "Release to the Puff Sanctuary", bonus = 0.25 },
+	-- Reasons to come back: a daily login streak (coins for streak day k, then the list repeats)
+	-- and an `overnight` share of the creature's coins for the capped time away.
+	returns = { daily = { 20, 30, 40, 60, 80, 100, 200 }, overnight = 0.1 },
 	monetization = {
 		products = { { id = 41, name = "Instant Stage-Up", grant = { action = "stageUp" } } },
 		passes = {
