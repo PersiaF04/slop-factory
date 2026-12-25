@@ -16,7 +16,9 @@ end
 return function(t)
 	for _, template in fs.readDir("templates") do
 		local root = `templates/{template}/src`
-		local server = fs.readFile(`{root}/server/init.server.luau`)
+		local serverPath = `{root}/server/init.server.luau`
+		-- A template without a server yet (early in its stack) cannot roll.
+		local server = if fs.isFile(serverPath) then fs.readFile(serverPath) else ""
 		local rolls = string.find(server, "Collectibles.roll", 1, true)
 			or string.find(server, "Odds.roll", 1, true)
 		local Rules = require(`../{root}/shared/Rules`)
