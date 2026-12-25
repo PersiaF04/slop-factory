@@ -23,7 +23,7 @@ local style = Style.forAudience(Config.style, Config.audience) -- fonts and outl
 -- which Feedback plays honour (#340).
 ReplicatedStorage:WaitForChild("SetAccessibility")
 local settings = Accessibility.defaults()
-ReplicatedStorage:WaitForChild("AccessibilitySync").OnClientEvent:Connect(function(next)
+(ReplicatedStorage:WaitForChild("AccessibilitySync") :: RemoteEvent).OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })

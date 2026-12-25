@@ -34,7 +34,7 @@ gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and th
 -- which Feedback, StyleFx and AvatarFx honour (#342).
 remotes:WaitForChild("SetAccessibility")
 local settings = Accessibility.defaults()
-remotes:WaitForChild("AccessibilitySync").OnClientEvent:Connect(function(next)
+(remotes:WaitForChild("AccessibilitySync") :: RemoteEvent).OnClientEvent:Connect(function(next)
 	settings = next
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
