@@ -348,6 +348,15 @@ function Rules.moments(config: any, prev: any, now: any): { [string]: any }
 	return moments
 end
 
+-- The promo moment (#205) for a HUD change: "evolution" when it just evolved, "milestone" on a
+-- new stage; nothing on a release (a fresh baby) or any other change.
+function Rules.promoMoment(moments: { [string]: any }, data: any): string?
+	if not moments.evolve then
+		return nil
+	end
+	return if data.evolution then "evolution" else "milestone"
+end
+
 -- The HUD's growth line, e.g. "Growth 150 / 400", or "Fully grown" once evolved.
 function Rules.growthLabel(view: any): string
 	if not view.nextGrowth then

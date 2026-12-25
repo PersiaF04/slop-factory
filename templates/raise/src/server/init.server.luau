@@ -14,6 +14,7 @@ local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local FriendBonus = require(Framework.FriendBonus)
 local Monetization = require(Framework.Monetization)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
@@ -87,8 +88,14 @@ sync.Name, sync.Parent = "CreatureSync", remotes
 -- The creature: a placeholder Part welded beside its owner, sized by its form.
 local creatures: { [Player]: Part } = {}
 local daily = Rules.daily(Config)
+local lastView: { [Player]: any } = {}
 local function refresh(player: Player, data: any)
 	local view = Rules.view(Config, data)
+	local kind = Rules.promoMoment(Rules.moments(Config, lastView[player], view), data)
+	lastView[player] = view
+	if kind then
+		moments.mark(kind, view.form)
+	end
 	view.streak = data.daily.streak
 	-- Percents for the HUD: friends in the server and the weekend event.
 	view.friends = math.floor(friends.bonus(player) * 100 + 0.5)
@@ -255,6 +262,7 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 Players.PlayerRemoving:Connect(function(player)
+	lastView[player] = nil
 	analytics.left(player)
 	onboarding.left(player)
 	friends.leave(player)

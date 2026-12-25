@@ -16,6 +16,7 @@ local Kit = require(ReplicatedStorage.Collector.Kit)
 local MapKit = require(Framework.MapKit)
 local Inventory = require(Framework.Inventory)
 local Monetization = require(Framework.Monetization)
+local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Rebirth = require(Framework.Rebirth)
@@ -170,7 +171,13 @@ remote("Deliver", {}, function(player, data)
 	local victimData = steal and saves.get(steal.victim)
 	if victimData and plotOf[player] then
 		local home = distance(player, basePosition(plotOf[player]))
-		Heist.deliver(Config, heist, inventory, player, data, victimData, home, os.clock())
+		local id = steal.id -- deliver clears the steal; a uid back means it landed
+		if Heist.deliver(Config, heist, inventory, player, data, victimData, home, os.clock()) then
+			moments.mark("steal", id)
+			if collection.byId[id].rarity ~= Config.collection.rarities[1].name then
+				moments.mark("rare-pull", id) -- a Rare or rarer goofball made it home
+			end
+		end
 		inventorySync:FireClient(steal.victim, victimData.inventory)
 	end
 end)
