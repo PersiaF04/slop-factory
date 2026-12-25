@@ -4,6 +4,7 @@ local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Catalogue = require("../../packages/framework/src/Catalogue")
 local Collectibles = require("../../packages/framework/src/Collectibles")
+local Localization = require("./localization")
 local Schema = require("./schema")
 
 local Spec = {}
@@ -195,11 +196,24 @@ function Spec.parse(text: string, template: string): (any, { string })
 	if not schema then
 		return nil, { `template: unknown template {template}` }
 	end
+	-- Every template accepts hand-written translation overrides; Localization checks them.
+	local translations = type(spec) == "table" and spec.translations
+	if translations then
+		spec.translations = nil
+	end
 	local errors = Schema.validate(schema, spec)
 	if #errors > 0 then
 		return nil, errors
 	end
+	spec.translations = translations or nil
 	CHECKS[template](spec, errors)
+	if type(translations) ~= "table" and translations ~= nil then
+		table.insert(errors, "translations: must be a map of source text to locales")
+	else
+		for _, message in select(2, Localization.csv(spec)) do
+			table.insert(errors, message)
+		end
+	end
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then
