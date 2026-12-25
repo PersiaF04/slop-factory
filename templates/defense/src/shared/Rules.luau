@@ -187,4 +187,35 @@ function Rules.stats(config: any, tower: any, damageBonus: number): any
 	return stats
 end
 
+-- HUD status line from a match snapshot (Sim.snapshot) for the player with id `me`.
+function Rules.status(snapshot: any, me: string): string
+	if snapshot.result then
+		return if snapshot.result == "won" then "Victory!" else "Defeat"
+	end
+	return `Wave {snapshot.wave}  Lives {snapshot.lives}  ${snapshot.cash[me] or 0}`
+end
+
+-- What tapping a build spot does: place the selected unit on a free spot, upgrade your own
+-- tower, or nothing. The label shows the price; the server re-checks everything.
+function Rules.spotAction(
+	config: any,
+	snapshot: any,
+	me: string,
+	spot: number,
+	selected: string
+): any
+	for uid, tower in snapshot.towers do
+		if tower.spot == spot then
+			local unit = Rules.byId(config.collection.collectibles, tower.unit)
+			local nextUpgrade = unit.upgrades[tower.level + 1]
+			if tower.owner ~= me or not nextUpgrade then
+				return { kind = "none", label = `{unit.name} L{tower.level}` }
+			end
+			return { kind = "upgrade", uid = uid, label = `Upgrade {unit.name} ${nextUpgrade.cost}` }
+		end
+	end
+	local unit = Rules.byId(config.collection.collectibles, selected)
+	return { kind = "place", label = `Place {unit.name} ${unit.cost}` }
+end
+
 return Rules
