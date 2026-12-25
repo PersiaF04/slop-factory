@@ -60,6 +60,7 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 		`  "name": "{spec.slug}",`,
 		'  "tree": {',
 		'    "$className": "DataModel",',
+		'    "Workspace": { "$properties": { "StreamingEnabled": true } },',
 		'    "ReplicatedStorage": {',
 		'      "Framework": { "$path": "../../packages/framework/src" },',
 		`      "{template:sub(1, 1):upper()}{template:sub(2)}": \{`,

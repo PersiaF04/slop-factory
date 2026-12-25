@@ -1,0 +1,34 @@
+name: Save backups
+
+# Nightly snapshot of every published game's save DataStore through Open Cloud (#155).
+# Snapshots are kept as a private workflow artifact for 90 days.
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: tools/ci-tools.sh
+      - name: Snapshot saves
+        env:
+          ROBLOX_OPEN_CLOUD_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_KEY }}
+        run: |
+          mkdir -p build/backups
+          for spec in games/*/spec.yaml; do
+            slug="$(basename "$(dirname "$spec")")"
+            lune run tools/backup "$slug" "build/backups/$slug.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: save-backups-${{ github.run_id }}
+          path: build/backups
+          if-no-files-found: ignore
+          retention-days: 90

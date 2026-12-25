@@ -14,6 +14,10 @@ Short records, newest last. Change a decision by adding a new entry that superse
 
 Hosted Actions minutes for this private repo are billed, and the account hit its limit, so CI runs on the free ARM64 runner on the harmony server. `tools/ci-tools.sh` installs the `rokit.toml` versions for the runner's CPU. Rojo moved to 7.8.1, the first pinned line with an ARM64 build. Selene publishes no ARM64 build, and the luau-lsp 1.32.0 "arm64" release holds an x86_64 binary, so the runner host provides selene 0.27.1 and luau-lsp 1.32.0 compiled from source.
 
+## Trailers render with Remotion, without a lockfile (2026-12-25)
+
+Issue #15 asks for Remotion, so the trailer kit is the repo's one Node project: Lune plans the trailer from the spec (`tools/trailer/plan.luau`), Remotion renders it. Its direct dependencies are pinned to exact versions in `tools/trailer/package.json` (a test enforces it) and no `package-lock.json` is committed: a lockfile is thousands of generated lines, over the PR size limit.
+
 ## Nightly keep / watch / kill rule (2026-12-25)
 
 Large Roblox games median D1 10.3% and D7 1.6%. A game is **keep** at D1 ≥ 13% and D7 ≥ 3%, **kill** below D1 7% or D7 1%, and **watch** otherwise or while its cohort is under 500 players. The numbers live in `tools/analytics/thresholds.json` so they can be tuned without code changes (#94).
@@ -37,3 +41,7 @@ Every template that saves keeps one real-shaped old save per `saveVersion` in `t
 ## Every game names its unique mechanic (2026-12-25)
 
 Roblox bans repeatedly uploading identical or nearly identical experiences and gives non-unique games less discovery, and one strike hits the whole account. So every spec, whatever its template, must carry `uniqueMechanic`: one sentence (20+ characters) on what this game does that our other games don't. `tools/factory/spec.luau` adds the field to every template's schema, so a new template cannot leave it out. A game that cannot name one should ship as a mode of an existing game instead.
+
+## Distinctness gate: 50% similarity fails (2026-12-25)
+
+`tests/Distinct.spec.luau` scores every pair of games in `games/` with `tools/factory/distinct.luau` and fails CI at **50%** or more. The score is the mean of two Jaccard similarities over the spec (name, slug, saves, publish and asset ids left out): the *loop* (template plus every number and flag, by field path) and the *words* (every string, plus its words, including `uniqueMechanic`). A renamed copy scores about 94%, a reskin that renames everything but keeps the numbers about 73%, a same-template game with its own loop about 13%, and games on different templates under 6%. A game that fails should ship as a mode of the game it copies.

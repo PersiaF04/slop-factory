@@ -1,3 +1,5 @@
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 local Device = require("../packages/framework/src/device/Device")
 local Layout = require("../packages/framework/src/device/Layout")
 
@@ -68,5 +70,19 @@ return function(t)
 		t.expect(rect.width == 750 and rect.height == 333, `got {rect.width}x{rect.height}`)
 		local tiny = Layout.safeArea({ X = 10, Y = 10 }, { X = 20, Y = 20 }, { X = 0, Y = 0 })
 		t.expect(tiny.width == 0 and tiny.height == 0, "never negative")
+	end)
+
+	t.test("every template and game streams its world for low-end phones", function()
+		for _, root in { "templates", "games" } do
+			for _, name in fs.readDir(root) do
+				local path = `{root}/{name}/default.project.json`
+				if fs.isFile(path) then
+					local world = serde.decode("json", fs.readFile(path)).tree.Workspace
+					local props = world and world["$properties"]
+					local on = props and props.StreamingEnabled
+					t.expect(on == true, `{path} must set Workspace.StreamingEnabled`)
+				end
+			end
+		end
 	end)
 end
