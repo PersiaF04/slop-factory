@@ -51,6 +51,8 @@ return function(t)
 			t.expect(type(Rules.MENU_TEXT[id]) == "string", `no label for {id}`)
 		end
 		t.expect(string.find(client, 'Cues.dot(`daily:{today}`, "menu:daily")', 1, true))
+		-- TopbarPlus highlights its icons on DPadUp, so no HUD action may bind it.
+		t.expect(not string.find(client, "KeyCode.DPadUp", 1, true), "DPadUp is the menu's")
 	end)
 
 	t.test("HUD slots fit every screen with no overlap, clipping or small tap targets", function()

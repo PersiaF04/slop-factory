@@ -176,7 +176,7 @@ action(
 		BackgroundColor3 = Color3.fromHex(Config.theme.primary),
 	},
 	Enum.KeyCode.T,
-	Enum.KeyCode.DPadUp,
+	Enum.KeyCode.ButtonR2, -- not DPadUp: TopbarPlus takes it to reach the menu icons
 	function()
 		remotes.Transform:FireServer()
 	end
