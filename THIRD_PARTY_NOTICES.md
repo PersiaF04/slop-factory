@@ -24,4 +24,6 @@ Rules:
 | Our file | Adapted from | Licence | Copyright | What we took |
 | --- | --- | --- | --- | --- |
 | `packages/framework/src/Cleanup.luau` | [Sleitnick/RbxUtil](https://github.com/Sleitnick/RbxUtil) `Trove`; [howmanysmall/Janitor](https://github.com/howmanysmall/Janitor) | MIT | Copyright (c) 2026 Stephen Leitnick | The cleanup-bag shape: add connections, Instances, functions and threads, release newest-first |
+| `packages/framework/src/Movement.luau` | [luaupawed/roblox-movement-system](https://github.com/luaupawed/roblox-movement-system) | MIT | Copyright (c) 2026 luaupawed | Named speed multipliers and a stamina-backed sprint state; no IK (R6-only there, R15 here) |
 | `packages/framework/src/Style.luau` (size tokens) | [loneka/onyx-ui](https://github.com/loneka/onyx-ui) | MIT | Copyright (c) 2024 Avafe | The idea that spacing, corner radius, stroke and text sizes all derive from one base unit; no code |
+| `packages/framework/src/Trades.luau` (trade journal) | [paradoxum-games/lyra](https://github.com/paradoxum-games/lyra) | MIT | Copyright (c) 2024 Paradoxum Games | The idea of journalling a multi-profile transaction so a crash can be finished from the record; our own code |
