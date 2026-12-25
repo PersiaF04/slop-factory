@@ -190,6 +190,23 @@ function Rules.stack(
 	}
 end
 
+-- Free daily spin (#295 come-back hooks, framework DailySpin): SPIN.need seconds of active play
+-- (a Train tap in the last SPIN.active seconds) earn one spin a server day. A prize is a number
+-- of Train taps at the player's current gain, so it stays worth having at every stage.
+Rules.SPIN = {
+	need = 300,
+	active = 30,
+	prizes = {
+		{ name = "Nice", weight = 70, amount = 100 },
+		{ name = "Great", weight = 25, amount = 300 },
+		{ name = "Jackpot", weight = 5, amount = 1000 },
+	},
+}
+Rules.SPIN_TEXT = { ready = "Free spin!", wait = "Spin in %s", won = "%s: +%s %s" }
+function Rules.spinActive(lastTrain: number?, now: number): boolean
+	return lastTrain ~= nil and now - lastTrain <= Rules.SPIN.active
+end
+
 -- Session summary (#295 part 20): what this session earned, then how close the next zone (or,
 -- with every zone open, the next rebirth) is; one tap away whenever the player pauses.
 Rules.SESSION =
