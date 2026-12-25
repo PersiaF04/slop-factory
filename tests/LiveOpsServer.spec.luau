@@ -4,7 +4,7 @@ local LiveOps = require("../packages/framework/src/LiveOps")
 
 local DAY = 86400
 
-local function setup(entry: any, pause: boolean?)
+local function setup(entry: any, reset: boolean?)
 	local clock = { now = 100 * DAY + 3600 }
 	local store = { entry = entry }
 	function store.GetAsync(self: any, key: string)
@@ -19,7 +19,13 @@ local function setup(entry: any, pause: boolean?)
 	local multipliers: any = {}
 	local live = LiveOps.new({
 		config = {
-			streak = { currency = "Coins", rewards = { 10, 20 }, resetHour = 0, pause = pause },
+			streak = {
+				currency = "Coins",
+				rewards = { 10, 20 },
+				resetHour = 0,
+				reset = reset,
+				freezes = 1,
+			},
 			events = {},
 		},
 		saves = {
@@ -53,12 +59,12 @@ return function(t)
 		t.expect(#events == 2 and events[2][1] == "DailyStreak" and events[2][2] == 2)
 	end)
 
-	t.test("a missed day restarts the streak unless the spec pauses it", function()
-		for _, pause in { false, true } do
-			local live, data, clock = setup(nil, pause)
+	t.test("a missed day pauses the streak unless the spec resets past its freezes", function()
+		for _, reset in { false, true } do
+			local live, data, clock = setup(nil, reset)
 			live.claim("p")
-			clock.now += 3 * DAY
-			t.expect(live.claim("p") and data.daily.streak == (if pause then 2 else 1), `{pause}`)
+			clock.now += 3 * DAY -- two missed days, one freeze
+			t.expect(live.claim("p") and data.daily.streak == (if reset then 1 else 2), `{reset}`)
 		end
 	end)
 
