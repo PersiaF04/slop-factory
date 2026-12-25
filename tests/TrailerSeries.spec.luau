@@ -20,7 +20,17 @@ return function(t)
 			local plan = serde.decode("json", fs.readFile(`{dir}/{entry.id}.json`))
 			t.expect(plan.width == 1080 and plan.search == 'Search "Kite Rush" on Roblox', entry.id)
 		end
+		fs.writeFile(`{dir}/timeline.json`, serde.encode("json", { { t = 7, kind = "hatch" } }))
+		local cued = process.spawn("lune", {
+			"run",
+			"tools/trailer/series",
+			"games/kite-rush/spec.yaml",
+			dir,
+			`{dir}/timeline.json`,
+		})
+		local reveal = serde.decode("json", fs.readFile(`{dir}/kite-rush-3-reveal-a.json`))
 		fs.removeDir(dir)
+		t.expect(cued.ok and reveal.shots[2].start == 6, cued.stdout .. cued.stderr)
 	end)
 
 	t.test("the series CLI refuses a spec without a promo brief", function()

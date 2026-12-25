@@ -163,4 +163,28 @@ return function(t)
 			)
 		end
 	end)
+
+	t.test("a capture timeline starts each moment shot 1 s before its real moment", function()
+		local spec = {
+			slug = "k",
+			name = "K",
+			promo = {
+				hooks = { "Hook one", "Hook two", "Hook three" },
+				moments = {
+					{ kind = "hatch", text = "a hatch" },
+					{ kind = "milestone", text = "a milestone" },
+				},
+			},
+		}
+		local clips = Clips.build(spec)
+		local timeline = { { t = 0.5, kind = "hatch" }, { t = 12, kind = "hatch" } }
+		local cued = Clips.cue(clips[1], timeline)
+		t.expect(
+			cued.plan.shots[2].cue == "hatch" and cued.plan.shots[2].start == 0,
+			"clamped at 0"
+		)
+		t.expect(Clips.cue(clips[3], { { t = 12, kind = "hatch" } }).plan.shots[2].start == 11)
+		t.expect(Clips.cue(clips[2], timeline).plan.shots[2].start == nil, "no milestone captured")
+		t.expect(clips[1].plan.shots[2].start == nil, "base clip untouched")
+	end)
 end

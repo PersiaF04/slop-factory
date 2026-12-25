@@ -1,6 +1,6 @@
--- lune run tools/trailer/series <spec.yaml> <dir>: validates the spec, then writes one
+-- lune run tools/trailer/series <spec.yaml> <dir> [timeline.json]: validates the spec, then writes one
 -- Remotion props file per clip variant of its promo series (<dir>/<id>-a.json, -b, -c) and
--- <dir>/index.json.
+-- <dir>/index.json. With a capture timeline (Moments), moment shots start at the real moment.
 -- With ELEVENLABS_API_KEY set, each clip also gets its own voice-over in tools/trailer/public/.
 local fs = require("@lune/fs")
 local net = require("@lune/net")
@@ -10,9 +10,9 @@ local Audio = require("../audio")
 local Clips = require("../clips")
 local Spec = require("../../factory/spec")
 
-local input, dir = process.args[1], process.args[2]
+local input, dir, capture = process.args[1], process.args[2], process.args[3]
 if not input or not dir then
-	print("usage: lune run tools/trailer/series <spec.yaml> <dir>")
+	print("usage: lune run tools/trailer/series <spec.yaml> <dir> [timeline.json]")
 	process.exit(2)
 end
 local text = fs.readFile(input)
@@ -22,10 +22,12 @@ if not spec then
 	process.exit(1)
 end
 fs.writeDir(dir)
+local timeline = if capture then serde.decode("json", fs.readFile(capture)) else nil
 local clips = {}
 for n, clip in Clips.build(spec) do
 	for _, variant in Clips.variants(spec, clip, n) do
-		table.insert(clips, variant)
+		-- A capture run's timeline (Moments) lines each moment shot up with the real footage.
+		table.insert(clips, if timeline then Clips.cue(variant, timeline) else variant)
 	end
 end
 local files, audio = Audio.series(clips, process.env, net.request, spec.style)

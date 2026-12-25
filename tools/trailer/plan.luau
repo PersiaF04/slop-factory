@@ -10,6 +10,8 @@ export type Shot = {
 	text: string,
 	clip: string?,
 	beat: string?,
+	cue: string?,
+	start: number?,
 }
 export type Trailer = {
 	fps: number,
