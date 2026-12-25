@@ -215,7 +215,6 @@ Score.ITEMS = {
 -- lane removes it; nothing is ever added. A missing Slots.luau stays a hard fail.
 Score.HUD_ALLOW = {
 	collector = "#728",
-	defense = "#729",
 	fighter = "#730",
 	simulator = "#722",
 	tame = "#736",
