@@ -181,4 +181,14 @@ function Rules.skip(data: any, total: number): boolean
 	return Rules.reach(data, (data.stage or 1) + 1, total)
 end
 
+-- Action product handlers for Monetization (#3): Receipts runs them with the save it records
+-- the purchase in, so they are pure and never yield.
+function Rules.actions(config: any): { [string]: (any, any, any) -> boolean }
+	return {
+		skipStage = function(_, data)
+			return Rules.skip(data, #config.stages)
+		end,
+	}
+end
+
 return Rules
