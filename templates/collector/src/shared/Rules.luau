@@ -96,6 +96,11 @@ function Rules.buy(
 	return inventory:add(data, offer.id)
 end
 
+-- Centre (x, z) of a plot's base: bases sit in a row, 70 studs apart.
+function Rules.baseCenter(plot: number): (number, number)
+	return (plot - 1) * 70, 60
+end
+
 -- Lowest plot number not in `plotOf` (player -> plot), so bases fill gaps left by leavers.
 function Rules.freePlot(plotOf: { [any]: number }): number
 	local taken = {}
@@ -123,6 +128,35 @@ function Rules.baseView(
 		end
 	end
 	return { plot = plot, placed = placed, carried = carried, locked = locked }
+end
+
+-- Trade handshake: records that `a` asked `b`; true once both have asked each other.
+function Rules.ask(asked: { [any]: any }, a: any, b: any): boolean
+	if a == b then
+		return false
+	elseif asked[b] == a then
+		asked[a], asked[b] = nil, nil
+		return true
+	end
+	asked[a] = b
+	return false
+end
+
+-- Remote check for a trade offer: a list of at most `max` uid strings.
+function Rules.uidList(max: number): (value: any) -> boolean
+	return function(value)
+		if type(value) ~= "table" or #value > max then
+			return false
+		end
+		local count = 0
+		for key, uid in value do
+			count += 1
+			if type(key) ~= "number" or type(uid) ~= "string" or #uid > 16 then
+				return false
+			end
+		end
+		return count == #value
+	end
 end
 
 return Rules
