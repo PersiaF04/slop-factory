@@ -81,6 +81,7 @@ local SPECS = {
 	Palette = require("./Palette.spec"),
 	Models = require("./Models.spec"),
 	MapKit = require("./MapKit.spec"),
+	DefenseKit = require("./DefenseKit.spec"),
 }
 
 local passed, failed = 0, 0
