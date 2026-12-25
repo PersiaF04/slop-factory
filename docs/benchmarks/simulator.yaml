@@ -9,5 +9,5 @@ mechanics:
   - { id: rebirth, uses: [Rebirth] }
   - { id: big-number-format, uses: [Rules.abbreviate] }
   - { id: luck-boosts, uses: [Rules.luck] }
-  - { id: pet-trading, gap: 6 }
+  - { id: pet-trading, uses: [Trades, Rules.tradeView] }
   - { id: leaderboard, uses: [Leaderboards, Rules.boardRows] }

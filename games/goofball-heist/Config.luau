@@ -2,7 +2,7 @@
 
 return {
 	base = { slots = 4, storage = 20 },
-	belt = { every = 4, lifetime = 20, size = 5 },
+	belt = { every = 3, lifetime = 20, size = 5 },
 	cash = "Cash",
 	collection = {
 		collectibles = {
@@ -72,6 +72,13 @@ return {
 		},
 	},
 	name = "Goofball Heist",
+	rebirth = {
+		baseCost = 30000,
+		bonusPerRebirth = 0.5,
+		currency = "Cash",
+		growth = 1.5,
+		reset = { "Cash" },
+	},
 	saveVersion = 1,
 	slug = "goofball-heist",
 	steal = { range = 30, seconds = 20, tagRange = 8 },

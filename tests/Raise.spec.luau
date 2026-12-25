@@ -229,4 +229,41 @@ return function(t)
 		t.expect(Rules.event(Config, saturday + 2 * 86400 - 1) == 0.5, "all of Sunday")
 		t.expect(Rules.event(Config, saturday + 2 * 86400) == 0, "over on Monday")
 	end)
+
+	t.test("dress-up: an accessory is bought once, then worn for free", function()
+		local data, economy = Rules.defaults(Config), Economy.new(Config.currencies)
+		data.currencies.Coins = 100
+		local ok, reason = Rules.dress(Config, economy, nil, data, "raincloud_hat")
+		t.expect(not ok and reason == "not enough Coins" and not data.wardrobe.raincloud_hat)
+		t.expect(
+			Rules.dress(Config, economy, nil, data, "petal_cape") and data.currencies.Coins == 40
+		)
+		t.expect(Rules.worn(Config, data).name == "Petal Cape" and data.wardrobe.petal_cape)
+		data.wearing = ""
+		t.expect(Rules.worn(Config, data) == nil)
+		t.expect(
+			Rules.dress(Config, economy, nil, data, "petal_cape") and data.currencies.Coins == 40
+		)
+		t.expect(Rules.view(Config, data).wearing == "petal_cape", "wearing again is free")
+		t.expect(not Rules.dress(Config, economy, nil, data, "crown"), "unknown accessory")
+	end)
+
+	t.test("game-feel moments come from the change between two views", function()
+		local data = Rules.defaults(Config)
+		local before = Rules.view(Config, data)
+		t.expect(next(Rules.moments(Config, nil, before)) == nil, "nothing on the first view")
+		data.stats.hunger, data.stats.mood = 55, 48
+		local after = Rules.view(Config, table.clone(data))
+		local moments = Rules.moments(Config, Rules.view(Config, Rules.defaults(Config)), after)
+		t.expect(moments.neglect and not moments.care and not moments.evolve)
+		data.stats = { hunger = 85, mood = 48.5, energy = 100 }
+		moments = Rules.moments(Config, after, Rules.view(Config, data))
+		t.expect(moments.care == 30 and not moments.neglect, "a Sunberry pops +30")
+		data.growth, data.wearing = 120, "petal_cape"
+		moments = Rules.moments(Config, after, Rules.view(Config, data))
+		t.expect(moments.evolve and moments.dress and not moments.release)
+		data.sanctuary = { "jolly_puff" }
+		moments = Rules.moments(Config, after, Rules.view(Config, data))
+		t.expect(moments.release and not moments.evolve and moments.care == nil)
+	end)
 end

@@ -60,6 +60,7 @@ local SPECS = {
 	Tame = require("./Tame.spec"),
 	TameGoals = require("./TameGoals.spec"),
 	TameHooks = require("./TameHooks.spec"),
+	TameTrade = require("./TameTrade.spec"),
 	Raise = require("./Raise.spec"),
 	Audience = require("./Audience.spec"),
 	AnalyticsTiers = require("./AnalyticsTiers.spec"),
@@ -130,6 +131,7 @@ local SPECS = {
 	Palette = require("./Palette.spec"),
 	Accessibility = require("./Accessibility.spec"),
 	RewardFx = require("./RewardFx.spec"),
+	Cues = require("./Cues.spec"),
 	Models = require("./Models.spec"),
 	MapKit = require("./MapKit.spec"),
 	DefenseKit = require("./DefenseKit.spec"),
@@ -138,7 +140,7 @@ local SPECS = {
 	Leaderboards = require("./Leaderboards.spec"),
 	EngineShard = require("./EngineShard.spec"),
 	Benchmarks = require("./Benchmarks.spec"),
-	TameTrade = require("./TameTrade.spec"),
+	MarketTrace = require("./MarketTrace.spec"),
 	GoalRail = require("./GoalRail.spec"),
 }
 
