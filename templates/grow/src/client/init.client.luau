@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Grow.Config)
+local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Goals = require(ReplicatedStorage.Grow.Goals)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Grow.Rules)
@@ -188,16 +189,39 @@ local function render()
 		end
 	end
 	for bed = 1, view.slots do
-		local text, ready = Rules.label(Config, view.beds[tostring(bed)], now)
+		local text = Rules.label(Config, view.beds[tostring(bed)], now)
 		button({ Text = text, Parent = grid, LayoutOrder = bed }, function()
-			if ready then
-				remotes.Harvest:FireServer(bed)
-			elseif not view.beds[tostring(bed)] then
+			if view.beds[tostring(bed)] then
+				remotes.Harvest:FireServer(bed) -- too early: the server answers with a funny fail
+			else
 				remotes.Plant:FireServer(bed, picked)
 			end
 		end)
 	end
 end
+
+-- Game feel (#295): the server confirms each action; other players' rare mutations toast.
+local toast = label({
+	Visible = false,
+	Size = UDim2.fromScale(0.5, 0.06),
+	Position = UDim2.fromScale(0.25, 0.6),
+})
+remotes:WaitForChild("GrowFeel").OnClientEvent:Connect(function(action: string, n: number, ...)
+	if action == "Plant" then
+		Feedback.play(gui, "Plant", "tap", { target = grid })
+	elseif action == "Harvest" or action == "Sell" then
+		Feedback.play(gui, action, "reward", { amount = n, target = coins })
+	elseif action == "Wow" then
+		Feedback.play(gui, "Harvest", "wow", { amount = n, target = coins })
+	elseif action == "Fail" then
+		Feedback.play(gui, "Fail", "fail", { target = grid })
+	elseif action == "Rare" then
+		toast.Text, toast.Visible = Goals.TEXT.rare:format(...), true
+		task.delay(4, function()
+			toast.Visible = false
+		end)
+	end
+end)
 
 remotes:WaitForChild("GardenSync").OnClientEvent:Connect(function(next)
 	view = next
