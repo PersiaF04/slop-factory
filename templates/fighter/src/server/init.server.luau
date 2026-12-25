@@ -16,6 +16,7 @@ local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local Raid = require(ReplicatedStorage.Fighter.Raid)
+Raid.use(require(Framework.Transform))
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Fighter.Rules)
@@ -104,6 +105,13 @@ local function guarded(
 	}))
 end
 
+-- Transformation tiers earned by a rank or raid boss milestone (or the total) are saved once.
+local function earned(player: Player, data: any, milestone: string)
+	for _, id in Raid.earn(Config, data, milestone) do
+		analytics.custom(player, `TierUnlocked_{id}`)
+	end
+end
+
 guarded("Train", { Validate.oneOf(Config.stats) }, 4, function(player, data, stat)
 	local now = workspace:GetServerTimeNow()
 	local boost = Rules.perks(Config, function(passId)
@@ -114,6 +122,7 @@ guarded("Train", { Validate.oneOf(Config.stats) }, 4, function(player, data, sta
 		* Rules.gearMultiplier(Config, data)
 	if Rules.train(Config, data, stat, now, multiplier) then
 		onboarding.did(player, "Train")
+		earned(player, data, Rules.rank(Config, Rules.total(Config, data)).id)
 	end
 end)
 
@@ -166,6 +175,7 @@ guarded("Hit", { Validate.oneOf(techniqueIds) }, 4, function(player, data, id)
 				owner,
 				{ currency = Config.coins, amount = owed.amount, reason = "Raid" }
 			)
+			earned(owed.player, owner, raid.boss.id)
 			analytics.onboarding(owed.player, "FirstCollect")
 			onboarding.rewarded(owed.player)
 		end
