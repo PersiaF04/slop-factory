@@ -1,4 +1,6 @@
 local Milestones = require("../packages/framework/src/Milestones")
+local Badges = require("../packages/framework/src/Badges")
+local Leaderboards = require("../packages/framework/src/Leaderboards")
 local Moments = require("../packages/framework/src/Moments")
 
 local function rig(config)
@@ -106,5 +108,47 @@ return function(t)
 		t.expect(Milestones.stat(player, { cash = 500 }, "cash") == 900)
 		t.expect(Milestones.stat({ UserId = 7 }, { cash = 500 }, "cash") == 500)
 		t.expect(Milestones.stat({ UserId = 7 }, nil, "cash") == 0)
+	end)
+
+	t.test("real Badges and Leaderboards work through the glue with fake services", function()
+		local granted, stored = {}, {}
+		local badges = Badges.new({ firstSteal = 11 }, {
+			userHasBadge = function()
+				return false
+			end,
+			awardBadge = function(userId, badgeId)
+				table.insert(granted, { userId, badgeId })
+				return true
+			end,
+		})
+		local board = Leaderboards.new({
+			SetAsync = function(_, key, value)
+				stored[key] = value
+			end,
+		}, { pageSize = 10, maxPages = 1, ttl = 60, now = os.clock })
+		local data = { cash = 42.7 }
+		local player = { UserId = 7 }
+		local moments = Moments.new()
+		local glue = Milestones.start({
+			config = CONFIG,
+			saves = {
+				get = function()
+					return data
+				end,
+			},
+			badges = badges,
+			leaderboards = { topCash = board },
+			moments = moments,
+			now = function()
+				return 0
+			end,
+		})
+		moments.mark("steal", nil, player)
+		t.expect(#granted == 1 and granted[1][1] == 7 and granted[1][2] == 11)
+		t.expect(data.badges.firstSteal == true and stored["7"] == 42)
+		glue.forget(player)
+		moments.mark("steal", nil, player)
+		t.expect(#granted == 1, "the save still holds the badge")
+		t.expect(stored["7"] == 42, "the write throttle restarts after forget")
 	end)
 end
