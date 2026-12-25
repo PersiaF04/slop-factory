@@ -26,6 +26,7 @@ local SPECS = {
 	FactoryGolden = require("./FactoryGolden.spec"),
 	Obby = require("./Obby.spec"),
 	Collector = require("./Collector.spec"),
+	Tycoon = require("./Tycoon.spec"),
 }
 
 local passed, failed = 0, 0
