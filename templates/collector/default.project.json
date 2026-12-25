@@ -1,0 +1,14 @@
+{
+  "name": "collector",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": {
+        "$path": "../../packages/framework/src"
+      },
+      "Collector": {
+        "$path": "src/shared"
+      }
+    }
+  }
+}
