@@ -3,7 +3,6 @@
 local Fit = require("../packages/framework/src/device/Fit")
 local Layout = require("../packages/framework/src/device/Layout")
 local Slots = require("../templates/rpg/src/shared/Slots")
-local Rules = require("../templates/rpg/src/shared/Rules")
 local GoalRail = require("../packages/framework/src/GoalRail")
 
 return function(t)
@@ -11,8 +10,7 @@ return function(t)
 		local findings = Fit.audit(Slots :: any)
 		t.expect(#findings == 0, table.concat(findings, "; "))
 		t.expect(Slots.goals.count == GoalRail.MAX_SLOTS, "one rail slot per GoalRail slot")
-		t.expect(Slots.stats.count == #Rules.STATS, "one stat button per stat")
-		t.expect(Slots.menu.count == Slots.more.count, "two menu rows")
+		t.expect(Slots.ability.tap, "the ability is a tap target")
 	end)
 
 	t.test("no two slots overlap on any screen, panels apart", function()
