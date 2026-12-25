@@ -40,6 +40,8 @@ return {
 		weekend = { id = "moonlit", name = "Moonlit Weekend Trail", color = "#9775fa" },
 		overnightHours = 8,
 	},
+	-- Live config events (`lune run tools/liveops`); the streak itself pays `returns.daily`.
+	liveops = { events = {} },
 	monetization = {
 		products = { { id = 11, name = "Skip Stage", grant = { action = "skipStage" } } },
 		passes = {

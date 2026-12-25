@@ -16,9 +16,9 @@ local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
-local DailyStreak = require(Framework.DailyStreak)
 local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
+local LiveOps = require(Framework.LiveOps)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
 local Movement = require(Framework.Movement)
@@ -269,7 +269,17 @@ course.Parent = workspace
 local economy = Economy.new({ "skips" }, function(player, _, balance)
 	player:SetAttribute("Skips", balance)
 end)
-local daily = Rules.daily(Config)
+-- Live ops: the daily streak pays skip tokens on a ClaimStreak tap (StreakSync out) and
+-- LiveConfig events show on the panel. Obby has no multiplier stack, so event boosts go
+-- unused (see Rules.liveops).
+local live = LiveOps.start({
+	config = Rules.liveops(Config.liveops, Config.returns),
+	saves = saves,
+	economy = economy,
+	multipliers = {},
+	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	analytics = analytics,
+}, ReplicatedStorage)
 
 local function skipped(player: Player, data: any)
 	startRun(player, false) -- a skipped lap still climbs but never sets a time
@@ -357,6 +367,7 @@ Players.PlayerAdded:Connect(function(player)
 	end
 	data.lastSeen = os.time() -- stamped now too, so a crash before leaving never pays it twice
 	player:SetAttribute("Skips", data.currencies.skips)
+	live.push(player)
 	startRun(player, data.stage == 1)
 	nextLap(player, data)
 	task.spawn(function() -- the first friends page, for the social goal
@@ -381,17 +392,11 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
--- Once a second: the daily streak, the onboarding guarantee and hints.
+-- Once a second: the onboarding guarantee and hints.
 task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
-			-- The daily streak pays itself on the first tick of each day (once: DailyStreak checks).
-			local data = saves.get(player)
-			if data and DailyStreak.next(daily, data, os.time()) > 0 then
-				DailyStreak.claim(daily, economy, player, data, os.time())
-				analytics.custom(player, "DailyStreak", data.daily.streak)
-			end
 			onboarding.tick(player)
 			onboarding.publish(player)
 		end
