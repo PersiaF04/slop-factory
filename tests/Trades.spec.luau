@@ -79,9 +79,9 @@ end
 
 return function(t)
 	t.test("journal: a crash at any step leaves each item owned exactly once", function()
-		for step, want in
-			{ [0] = "pebble_pup|nova_owl", "nova_owl|pebble_pup", "nova_owl|pebble_pup" }
-		do
+		local wants = { "pebble_pup|nova_owl", "nova_owl|pebble_pup", "nova_owl|pebble_pup" }
+		for index, want in wants do
+			local step = index - 1
 			local saved = crashAt(step)
 			local got = `{ids(saved.a)}|{ids(saved.b)}`
 			t.expect(got == want, `crash at step {step}: {got}`)
