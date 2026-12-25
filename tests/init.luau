@@ -4,6 +4,7 @@ local process = require("@lune/process")
 local SPECS = {
 	Version = require("./Version.spec"),
 	FactoryCli = require("./FactoryCli.spec"),
+	Budget = require("./Budget.spec"),
 	Architecture = require("./Architecture.spec"),
 	TrailerPlan = require("./TrailerPlan.spec"),
 	Moments = require("./Moments.spec"),
