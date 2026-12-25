@@ -30,6 +30,14 @@ return {
 		{ amount = 40, cost = 20, id = "cloud_pillow", name = "Cloud Pillow", stat = "energy" },
 	},
 	lineage = { bonus = 0.25, name = "Release to the Puff Sanctuary" },
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Coins",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
+	},
 	monetization = {
 		passes = {
 			{

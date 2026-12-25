@@ -21,7 +21,7 @@
     }
   },
   "liveops": {
-    "$comment": "Daily streak and scheduled events (#332). tools/liveops checks live config events against `events` here too.",
+    "$comment": "Daily streak and scheduled events (#332). Absent: the first currency, 7 rising rewards, 0 UTC, no events. tools/liveops checks live config events against `events` here too.",
     "type": "object", "additionalProperties": false,
     "properties": {
       "streak": {

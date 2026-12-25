@@ -11,6 +11,7 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Fighter.Config)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Monetization = require(Framework.Monetization)
@@ -81,6 +82,7 @@ local function remote(name: string): RemoteEvent
 end
 local sync, raidSync = remote("FighterSync"), remote("RaidSync") -- server -> client views
 
+local daily = Rules.daily(Config)
 local raidIndex = 1
 local raid = Raid.start(Config.raids[raidIndex])
 local function syncRaid()
@@ -108,8 +110,13 @@ end
 
 -- Transformation tiers earned by a rank or raid boss milestone (or the total) are saved once.
 local function earned(player: Player, data: any, milestone: string)
+	local tiers = Raid.forms(Config).tiers
 	for _, id in Raid.earn(Config, data, milestone) do
-		analytics.custom(player, `TierUnlocked_{id}`)
+		for index, tier in tiers do
+			if tier.id == id then
+				analytics.custom(player, "TierUnlocked", index)
+			end
+		end
 	end
 end
 
@@ -118,16 +125,40 @@ guarded("Train", { Validate.oneOf(Config.stats) }, 4, function(player, data, sta
 	local boost = Rules.perks(Config, function(passId)
 		return passes.owns(player, passId)
 	end)
-	if Rules.train(Config, data, stat, now, boost * Raid.multiplier(Config, data, now)) then
+	local multiplier = boost
+		* Raid.multiplier(Config, data, now)
+		* Rules.gearMultiplier(Config, data)
+	if Rules.train(Config, data, stat, now, multiplier) then
 		onboarding.did(player, "Train")
 		earned(player, data, Rules.rank(Config, Rules.total(Config, data)).id)
+	end
+end)
+
+local gearIds = {}
+for _, piece in Config.gear do
+	table.insert(gearIds, piece.id)
+end
+-- The intent names the piece it means, so a repeated tap cannot buy the one after.
+guarded("BuyGear", { Validate.oneOf(gearIds) }, 2, function(player, data, id)
+	if Rules.buyGear(Config, economy, player, data, id) then
+		analytics.onboarding(player, "FirstUpgrade")
+		local cost = Config.gear[data.gear].cost
+		analytics.economy(
+			player,
+			"Sink",
+			Config.coins,
+			cost,
+			economy:balance(data, Config.coins),
+			"Shop",
+			id
+		)
 	end
 end)
 
 guarded("Transform", {}, 1, function(player, data)
 	if Raid.transform(Config, data, workspace:GetServerTimeNow()) then
 		moments.mark("transform", data.transform.tier)
-		analytics.custom(player, "Transformed")
+		analytics.custom(player, "Transformed", 1)
 	end
 end)
 
@@ -159,7 +190,7 @@ guarded("Hit", { Validate.oneOf(techniqueIds) }, 4, function(player, data, id)
 		end
 	end
 	moments.mark("boss-kill", raid.boss.id)
-	analytics.custom(player, `RaidCleared_{raid.boss.id}`)
+	analytics.custom(player, "RaidCleared", raidIndex)
 	task.delay(10, function()
 		raidIndex = raidIndex % #Config.raids + 1
 		raid = Raid.start(Config.raids[raidIndex])
@@ -178,6 +209,15 @@ local function onPlayerAdded(player: Player)
 		trained = trained or value > 0
 	end
 	onboarding.start(player, trained or economy:balance(data, Config.coins) > 0)
+	-- Return hooks: coins for the time away, then today's streak (DailyStreak pays it once).
+	local now = os.time()
+	local away = Rules.offline(Config, data, now)
+	if away > 0 then
+		economy:apply(player, data, { currency = Config.coins, amount = away, reason = "Offline" })
+	end
+	if DailyStreak.claim(daily, economy, player, data, now) then
+		analytics.custom(player, "DailyStreak", data.daily.streak)
+	end
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -193,11 +233,15 @@ Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
--- Once a second: the onboarding guarantee and hints.
+-- Once a second: the offline clock, the onboarding guarantee and hints.
 task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			if data then
+				data.seenAt = os.time() -- the offline clock, kept fresh in case the server stops
+			end
 			onboarding.tick(player)
 			onboarding.publish(player)
 		end

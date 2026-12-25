@@ -76,6 +76,7 @@ relations:
   - [templates, framework, builds on]
   - [tests, framework, verifies]
   - [tests, templates, checks device rules]
+  - [tests, templates, playtests a new-player bot through the real rules]
   - [tests, sim, gates golden games' economy curves]
   - [sim, templates, runs each template's economy rules for 7 virtual days]
   - [github, framework, builds and checks]

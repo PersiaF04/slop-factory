@@ -44,6 +44,40 @@ return function(t)
 		end
 	end)
 
+	local function score(key: string, source: string)
+		for _, item in Score.ITEMS do
+			if item.key == key then
+				return item.check("demo", source)
+			end
+		end
+		error(`no bar item {key}`)
+	end
+
+	t.test("return hooks need a daily streak, a timed event and an offline reward", function()
+		local all = "Framework.DailyStreak\nFramework.LiveEvents\nlocal offlineCoins = 1"
+		t.expect(score("hooks", all).ok, score("hooks", all).note)
+		local r = score("hooks", "Framework.DailyStreak")
+		t.expect(not r.ok and r.note == "lacks LiveEvents, offline", r.note)
+		t.expect(
+			not score("hooks", "Framework.DailyStreakish\nFramework.LiveEvents\noffline").ok,
+			"whole names only"
+		)
+	end)
+
+	t.test("social pull needs trading, visits, a leaderboard or co-op", function()
+		t.expect(score("social", "require(Framework.Visits)").ok)
+		t.expect(score("social", "require(ReplicatedStorage.Rpg.Party)").note == "Party")
+		t.expect(not score("social", "require(Framework.Economy)").ok)
+	end)
+
+	t.test("monetisation reports its wiring but cannot pass before the price ladder", function()
+		local r = score("money", "Framework.Monetization Framework.Catalogue")
+		t.expect(not r.ok and string.find(r.note, "^wired; price ladder not measured"), r.note)
+		t.expect(
+			string.find(score("money", "Framework.Monetization").note, "lacks Catalogue", 1, true)
+		)
+	end)
+
 	-- Same columns and a row per template; cell results move with every template lift, so
 	-- exact content is not gated (parallel lifts would turn main red).
 	t.test("docs/scorecard.md has every bar item and template, linked from the README", function()
