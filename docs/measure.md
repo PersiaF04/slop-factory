@@ -4,7 +4,7 @@ Back to the [README](../README.md).
 
 ## Measure
 
-The winners dashboard (`lune run tools/dashboard <export.json> build/dashboard.html [analytics.json]`; the nightly job in step 7 writes the export and renders `build/dashboard.html` into its `analytics` artifact) shows retention, session length, Robux per DAU and script errors per 1k DAU per game (flagging an error spike after the latest release) with a keep/iterate/kill hint, plus the plays each promo clip brought per platform (from the `ClipJoin` events its deep link's `launchData` logs), and beside each verdict the market heat a drafted game was made against (its spec's `market` trace).
+The winners dashboard (`lune run tools/dashboard <export.json> build/dashboard.html [analytics.json]`; the nightly job in step 7 writes the export and renders `build/dashboard.html` into its `analytics` artifact) shows D1, D7 and D30 retention (D30 is the 28-day signal the verdict judges on), session length, Robux per DAU and script errors per 1k DAU per game (flagging an error spike after the latest release) with a keep/iterate/kill hint, plus the plays each promo clip brought per platform (from the `ClipJoin` events its deep link's `launchData` logs), and beside each verdict the market heat a drafted game was made against (its spec's `market` trace).
 
 ## Decide
 
