@@ -73,6 +73,43 @@ return function(t)
 		t.expect(installs == jobs, `{installs} toolchain steps for {jobs} jobs`)
 	end)
 
+	t.test("badges are created only after the place is published", function()
+		local spec = {
+			slug = "demo",
+			publish = SPEC.publish,
+			badges = { { id = "b", name = "B", description = "d" } },
+		}
+		local calls = {}
+		local function all(replies: { any })
+			table.clear(calls)
+			local opts = {
+				spec = spec,
+				target = "dev",
+				key = "k",
+				dryRun = false,
+				read = function()
+					return "rbxl"
+				end,
+				http = function(request)
+					table.insert(calls, request)
+					return replies[#calls]
+				end,
+				sleep = function() end,
+			}
+			return Publish.all(opts :: any, function()
+				return "PNG"
+			end)
+		end
+		local results = all({ reply({}), reply({ id = 9 }) })
+		t.expect(
+			#results == 2
+				and results[2].created.b == 9
+				and string.find(calls[2].url, "/badges", 1, true)
+		)
+		results = all({ { ok = false, status = 500 } })
+		t.expect(#results == 1 and results[1].status == "failed" and #calls == 1)
+	end)
+
 	t.test("CI publishes only on pushes to main or release tags, never pull requests", function()
 		local ci = fs.readFile(".github/workflows/ci.yml")
 		t.expect(string.find(ci, "if: github.event_name == 'push' && (", 1, true) ~= nil)
