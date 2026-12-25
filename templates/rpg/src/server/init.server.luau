@@ -78,14 +78,7 @@ local passes = Monetization.start({
 	saves = saves,
 	economy = Economy.new({}),
 	catalogue = Catalogue.new(Config.monetization, {}),
-	actions = {
-		revive = function(_, data)
-			return Dungeon.grantRevive(data)
-		end,
-		key = function(_, data)
-			return Dungeon.grantKey(data)
-		end,
-	},
+	actions = Rules.actions(Config),
 })
 local policy = RandomPolicy.new(function(player)
 	return PolicyService:GetPolicyInfoForPlayerAsync(player)

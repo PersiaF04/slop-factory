@@ -358,6 +358,25 @@ remotes:WaitForChild("DuelSync").OnClientEvent:Connect(function(duel)
 	end
 end)
 
+-- The timed event banner: on, with its boost and time left, or the countdown to the next one.
+-- Pure maths on the server clock (Rules.event), so it needs no remote.
+local eventLine = label({
+	BackgroundTransparency = 0.4,
+	Size = UDim2.fromScale(0.3, 0.035),
+	Position = UDim2.fromScale(0.35, 0.225),
+})
+task.spawn(function()
+	while true do
+		local boost, left = Rules.event(Config, math.floor(workspace:GetServerTimeNow()))
+		local clock = string.format("%d:%02d:%02d", left // 3600, left % 3600 // 60, left % 60)
+		local name = Config.returns.event.name
+		eventLine.Text = if boost > 0
+			then `⚡ {name} x{1 + boost} {clock}`
+			else `⏳ {name} {clock}`
+		task.wait(1)
+	end
+end)
+
 -- Power board: the top three and our own row with the gap to pass the next fighter, always on
 -- screen under the store (no toggle, so it costs no input binding).
 local boardRows = {}
@@ -375,5 +394,5 @@ remotes:WaitForChild("BoardSync").OnClientEvent:Connect(function(rows: { string 
 	end
 end)
 
-OnboardingHint.mount(gui, player, 0.24) -- first-minute hints, under the boss bar
+OnboardingHint.mount(gui, player, 0.265) -- first-minute hints, under the boss bar
 gui.Parent = player:WaitForChild("PlayerGui")

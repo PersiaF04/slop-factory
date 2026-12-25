@@ -68,6 +68,7 @@ return {
 			inviterReward = 100,
 			maxInviterRewards = 20,
 		},
+		stealShield = 120, -- a robbed base is shielded for 2 minutes
 	},
 	monetization = {
 		products = { { id = 1, name = "Cash Crate", grant = { currency = "Cash", amount = 5000 } } },

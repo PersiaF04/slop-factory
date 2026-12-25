@@ -66,6 +66,8 @@ return {
 			maxInviterRewards = 20,
 		},
 	},
+	-- Daily login streak: escalating coins for each day in a row (day 8 starts the list again).
+	daily = { rewards = { 20, 40, 60, 100, 150, 250, 500 } },
 	monetization = {
 		products = { { id = 31, name = "Restock Now", grant = { action = "restock" } } },
 		passes = {
