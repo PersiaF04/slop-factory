@@ -78,6 +78,7 @@ local SPECS = {
 	Text = require("./Text.spec"),
 	TextGate = require("./TextGate.spec"),
 	Rng = require("./Rng.spec"),
+	RngFeel = require("./RngFeel.spec"),
 	Rpg = require("./Rpg.spec"),
 	RpgCombat = require("./RpgCombat.spec"),
 	RpgGear = require("./RpgGear.spec"),
