@@ -25,6 +25,11 @@ Analytics.CUSTOM = {
 	"DuelWon",
 	"TierUnlocked",
 	"DailyStreak",
+	"Evolved",
+	"Released",
+	"Tamed",
+	"Traded",
+	"OfflineBond",
 }
 -- The tutorial ends at this onboarding step; leaving before it logs TutorialDropOff.
 Analytics.TUTORIAL_END = "FirstUpgrade"

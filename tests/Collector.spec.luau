@@ -1,7 +1,9 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
 local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/collector/src/shared/Config")
+local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
+local LiveEvents = require("../packages/framework/src/LiveEvents")
 local Inventory = require("../packages/framework/src/Inventory")
 local Rebirth = require("../packages/framework/src/Rebirth")
 local Rules = require("../templates/collector/src/shared/Rules")
@@ -213,4 +215,17 @@ return function(t)
 			t.expect(Rules.migrations[2]({}).lastSeen == 0, "v2 saves start the clock on join")
 		end
 	)
+
+	t.test("return hooks: a daily Cash streak and +50% Cash on weekends", function()
+		local economy, data = Economy.new(Config.currencies), Rules.defaults(Config)
+		local saturday, monday = 1798848000, 1799020800 -- 2027-01-02 and 2027-01-04, 00:00 UTC
+		t.expect(Rules.eventBoost(Config, LiveEvents, saturday + 3600) == 0.5)
+		t.expect(Rules.eventBoost(Config, LiveEvents, monday + 3600) == 0)
+		t.expect(Rules.bonus(Config, data, owns({ 3 }), 0.5) == 1.5, "Double Cash + weekend")
+		t.expect(DailyStreak.claim(Rules.daily(Config), economy, "p", data, monday))
+		t.expect(data.currencies.Cash == 100 and data.daily.streak == 1)
+		local streak, event = Rules.returns(Config, data, 0.5)
+		t.expect(streak == "Streak day 1: 250 Cash tomorrow" and event == "Weekend: +50% Cash")
+		t.expect(select(2, Rules.returns(Config, data, 0)) == "", "no event on weekdays")
+	end)
 end
