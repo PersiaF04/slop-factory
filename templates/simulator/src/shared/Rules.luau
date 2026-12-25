@@ -190,6 +190,35 @@ function Rules.stack(
 	}
 end
 
+-- Session summary (#295 part 20): what this session earned, then how close the next zone (or,
+-- with every zone open, the next rebirth) is; one tap away whenever the player pauses.
+Rules.SESSION =
+	{ button = "Session", hatched = "pets hatched", rebirths = "rebirths", rebirth = "Rebirth" }
+function Rules.session(): { earned: number, hatched: number, rebirths: number }
+	return { earned = 0, hatched = 0, rebirths = 0 }
+end
+
+function Rules.sessionGains(config: any, session: any): { [string]: number }
+	return {
+		[config.train.currency] = session.earned,
+		[Rules.SESSION.hatched] = session.hatched,
+		[Rules.SESSION.rebirths] = session.rebirths,
+	}
+end
+
+-- `seen`: the goal rail's view (balance, unlocked zones, rebirths).
+function Rules.sessionMilestone(config: any, seen: any): any
+	local balance = math.floor(seen.balance)
+	for _, zone in config.zones do
+		if zone.cost > 0 and not seen.unlocked[zone.id] then
+			return { name = zone.name, progress = balance, needed = zone.cost }
+		end
+	end
+	local rebirth = config.rebirth
+	local cost = math.floor(rebirth.baseCost * rebirth.growth ^ seen.rebirths)
+	return { name = Rules.SESSION.rebirth, progress = balance, needed = cost }
+end
+
 -- Momentum (#295 compulsion loop): Train taps in a row build a combo, +COMBO.step a level up to
 -- COMBO.max (+50%); a gap longer than COMBO.window seconds drops it back to 1. Auto Train never
 -- builds it: the combo rewards hands-on play. Server-side only; the client just shows it.

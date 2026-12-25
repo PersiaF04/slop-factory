@@ -20,6 +20,7 @@ local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
+local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
 local Style = require(ReplicatedStorage.Framework.Style)
 local Topbar = require(ReplicatedStorage.Framework.Topbar)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -106,6 +107,7 @@ end)
 button(">", UDim2.fromScale(0.9, 0.97), UDim2.fromScale(0.12, 0.1), function()
 	goToZone(1)
 end)
+local session = Rules.session() -- this session's confirmed gains, for the summary panel
 -- Momentum: the server's Train combo over the button; every 5th level pops, the cap is a wow.
 local comboLabel = make("TextLabel", {
 	Size = UDim2.fromScale(0.24, 0.05),
@@ -136,6 +138,7 @@ task.spawn(function()
 		local last = value.Value
 		value.Changed:Connect(function(now)
 			if value.Name == Config.train.currency and now > last then
+				session.earned += now - last
 				Feedback.play(
 					gui,
 					"Train",
@@ -153,6 +156,7 @@ local rebirths = player:GetAttribute("Rebirths")
 player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 	local now = player:GetAttribute("Rebirths")
 	if rebirths ~= nil and now > rebirths then
+		session.rebirths += 1
 		Feedback.play(gui, "Rebirth", "wow", { target = bar, settings = settings })
 	end
 	rebirths = now
@@ -288,6 +292,7 @@ end)
 remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	-- The first sync is the saved inventory, not new pets.
 	local fresh: { any } = if seenSync then Rules.hatchFeel(Config, items, synced or {}) else {}
+	session.hatched += #fresh
 	for _, hatched in fresh do
 		Feedback.play(gui, "HatchEgg", hatched.kind, { target = egg, settings = settings })
 		reveal((synced or {})[hatched.uid])
@@ -351,6 +356,33 @@ task.spawn(function()
 		task.wait(0.1)
 	end
 end)
+-- Session summary (#295 part 20): what this session earned and the gap to the next zone or
+-- rebirth, one tap away whenever the player pauses; tap again to close.
+local sessionPanel = make("TextLabel", {
+	Size = UDim2.fromScale(0.4, 0.2),
+	Position = UDim2.fromScale(0.5, 0.45),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	TextScaled = true,
+	Visible = false,
+	ZIndex = 5,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, sessionPanel)
+button(Rules.SESSION.button, UDim2.fromScale(0.74, 0.97), UDim2.fromScale(0.16, 0.09), function()
+	local stats = player:FindFirstChild("leaderstats")
+	local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
+	local seen = { balance = if balance then balance.Value else 0, unlocked = {} }
+	seen.rebirths = player:GetAttribute("Rebirths") or 0
+	for _, zone in Config.zones do
+		seen.unlocked[zone.id] = player:GetAttribute(`Zone_{zone.id}`) == true
+	end
+	local lines = SessionHooks.summary(
+		Rules.sessionGains(Config, session),
+		Rules.sessionMilestone(Config, seen)
+	)
+	sessionPanel.Text = table.concat(lines, "\n")
+	sessionPanel.Visible = not sessionPanel.Visible
+end)
+
 -- DEV-only tuning overlay (#587): Studio or the DEV place; read-only, so nothing reaches the server.
 local rate = DevOverlay.rate()
 DevOverlay.mount(
