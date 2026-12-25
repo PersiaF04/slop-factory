@@ -1,6 +1,7 @@
 -- Rng server: rolls with server RNG and the luck the odds board shows, pity, Auto Roll and
 -- the Luck Potion product, and the equipped wisp around the avatar. A client only asks to roll; the server paces and picks.
 local BadgeService = game:GetService("BadgeService")
+local DataStoreService = game:GetService("DataStoreService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
@@ -16,9 +17,9 @@ local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
-local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Leaderboards = require(Framework.Leaderboards)
+local LiveOps = require(Framework.LiveOps)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Odds = require(Framework.Odds)
@@ -110,10 +111,38 @@ local passes = Monetization.start({
 	end),
 })
 
+-- Live ops: the daily streak pays free potions on a ClaimStreak tap (StreakSync out) and
+-- tells the claimer through the Streak and StreakGift attributes; a running LiveConfig
+-- event's boost (the `event` source) raises luck by that share, still capped at luck.max.
+local multipliers: { [string]: { number } } = {}
+local potions = Rules.potionWallet(Config, os.time)
+local live = LiveOps.start({
+	config = Rules.liveops(Config.liveops, Config.returns),
+	saves = saves,
+	economy = {
+		apply = function(self, player: Player, data: any, grant: any): (boolean, string?)
+			local ok, reason = potions.apply(self, player, data, grant)
+			task.defer(function() -- once the claim has recorded the streak day
+				player:SetAttribute("Streak", data.daily.streak)
+				player:SetAttribute("StreakGift", grant.amount)
+			end)
+			return ok, reason
+		end,
+	},
+	multipliers = multipliers,
+	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	analytics = analytics,
+}, remotes)
+
 local function luck(player: Player, data: any): number
-	return Rules.luck(Config, data, os.time(), function(passId)
+	local boost = 0
+	for _, bonus in multipliers.event or {} do
+		boost += bonus
+	end
+	local base = Rules.luck(Config, data, os.time(), function(passId)
 		return passes.owns(player, passId)
 	end)
+	return math.min(Config.luck.max, base * (1 + boost))
 end
 
 -- The equipped wisp: one glowing part per player, welded beside the head and coloured by
@@ -264,13 +293,7 @@ local function onPlayerAdded(player: Player)
 		onboarding.start(player, next(data.index) ~= nil)
 		player:SetAttribute("Dry", data.dry)
 		player:SetAttribute("Equipped", data.equipped)
-		-- Return hook: today's streak potions, once per day on the server clock.
-		local gift = Rules.claimDaily(Config, data, os.time(), DailyStreak)
-		if gift > 0 then
-			analytics.custom(player, "DailyStreak", data.daily.streak)
-		end
-		player:SetAttribute("Streak", data.daily and data.daily.streak or 0)
-		player:SetAttribute("StreakGift", gift)
+		live.push(player) -- the streak panel opens itself when today's potions are ready
 		player.CharacterAdded:Connect(function(character)
 			character:WaitForChild("Head")
 			wear(player, data)

@@ -17,6 +17,7 @@ local OnboardingHint = require(Framework.OnboardingHint)
 local Odds = require(Framework.Odds)
 local Rules = require(ReplicatedStorage.Rng.Rules)
 local Style = require(Framework.Style)
+local StreakPanel = require(Framework.StreakPanel)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local style = Style.forAudience(Config.style, Config.audience)
@@ -29,6 +30,9 @@ gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and th
 remotes:WaitForChild("SetAccessibility")
 remotes:WaitForChild("AccessibilitySync")
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
+-- Daily free-potion streak and live events: StreakSync in, ClaimStreak out (#336).
+remotes:WaitForChild("StreakSync")
+StreakPanel.mount(remotes, nil, { gui = gui })
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
@@ -246,7 +250,7 @@ remotes:WaitForChild("RareRoll").OnClientEvent:Connect(function(who, id)
 		end
 	end
 end)
--- Today's streak gift, once per join (the server granted it before the client loaded).
+-- Today's streak gift, shown when a ClaimStreak tap pays it.
 local function gift()
 	local potions = player:GetAttribute("StreakGift") or 0
 	if potions > 0 then
