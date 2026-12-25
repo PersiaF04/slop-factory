@@ -73,6 +73,13 @@ local expand = button({
 }, function()
 	remotes.Expand:FireServer()
 end)
+-- Daily streak: claim today's coins, or preview tomorrow's day and reward.
+local dailyButton = button({
+	Size = UDim2.fromScale(0.17, 0.07),
+	Position = UDim2.fromScale(0.02, 0.12),
+}, function()
+	remotes.ClaimDaily:FireServer()
+end)
 local store = table.clone(Config.monetization.passes)
 for _, product in Config.monetization.products do
 	table.insert(store, product)
@@ -106,6 +113,11 @@ local function render()
 		local mark = if seed.id == picked then "> " else ""
 		shopButtons[seed.id].Text = `{mark}{seed.name} {seed.cost} ({stock} left, have {owned})`
 	end
+	local streak = view.daily
+	dailyButton.Text = (if streak.ready then Goals.TEXT.daily else Goals.TEXT.tomorrow):format(
+		streak.day,
+		streak.reward
+	)
 	expand.Text = if view.expansionCost then `Expand ({view.expansionCost})` else "Fully expanded"
 	for _, child in grid:GetChildren() do
 		if child:IsA("TextButton") then

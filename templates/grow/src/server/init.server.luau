@@ -11,6 +11,7 @@ local Config = require(ReplicatedStorage.Grow.Config)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
+local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
@@ -81,8 +82,18 @@ remotes.Name, remotes.Parent = "GrowRemotes", ReplicatedStorage
 local sync = Instance.new("RemoteEvent")
 sync.Name, sync.Parent = "GardenSync", remotes
 
+-- The daily login streak pays coins; its claim takes no arguments and the day is server time.
+local daily = {
+	currency = Config.coins,
+	rewards = Config.daily.rewards,
+	resetHourUtc = Config.daily.resetHourUtc,
+}
+
 local function push(player: Player, data: any)
-	sync:FireClient(player, Rules.view(Config, data, (perks(player)), os.time()))
+	local now = os.time()
+	local view = Rules.view(Config, data, (perks(player)), now)
+	view.daily = Rules.daily(Config, data, DailyStreak.next(daily, data, now))
+	sync:FireClient(player, view)
 end
 
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
@@ -130,6 +141,9 @@ remote("Harvest", { bedCheck }, function(player, data, bed)
 		moments.mark("harvest")
 		onboarding.did(player, "Harvest")
 	end
+end)
+remote("ClaimDaily", {}, function(player, data)
+	DailyStreak.claim(daily, economy, player, data, os.time())
 end)
 remote("Expand", {}, function(player, data)
 	Rules.expand(Config, economy, player, data)

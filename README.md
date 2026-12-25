@@ -42,7 +42,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth |
 | `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb |
 | `collector` | collect off a belt into a base, lock it, steal and trade |
-| `grow` | plant seeds in plots, weather mutations, restocks, always a next and a longer goal on the HUD |
+| `grow` | plant seeds in plots, weather mutations, restocks, a daily login streak, always a next and a longer goal on the HUD |
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
 | `tame` | tame wild creatures with a meter, build a roster and bond, always a next and a longer goal on the HUD |
 | `rng` | roll for rarities with published odds, luck and pity |
@@ -60,7 +60,7 @@ Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), `comedy
 - `tycoon`: `currencies`, `cash`, `plots`, `buttons`, `idle`, `rebirth`
 - `obby`: `stages`, `trails`, `assets`, `publish`
 - `collector`: `currencies`, `cash`, `base`, `belt`, `collection`, `lock`, `steal`, `trade`
-- `grow`: `currencies`, `coins`, `plots`, `seeds`, `slots`, `mutations`, `weather`, `expansion`, `restockSeconds`
+- `grow`: `currencies`, `coins`, `plots`, `seeds`, `slots`, `mutations`, `weather`, `expansion`, `restockSeconds`, `daily` (escalating login-streak coins, tomorrow previewed on the HUD)
 - `raise`: `currencies`, `coins`, `creature`, `care`, `growth`, `stages`, `evolutions`, `items`, `lineage` (release an evolved creature to hatch a new baby with a lasting coin and growth bonus), `returns` (a daily login streak and an overnight share of coins)
 - `tame`: `zones`, `roster`, `taming`, `bond`, `collection`
 - `rng`: `roll`, `luck`, `pity`, `collection`
