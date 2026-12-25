@@ -60,23 +60,24 @@ Sounds.KIT_EVENTS = {
 	funnyFail = "funnyFail",
 } :: { [string]: string }
 
-Sounds.VOLUME = { master = 1, ui = 0.8, world = 0.9, duck = 0.3 }
+Sounds.VOLUME = { master = 1, ui = 0.8, world = 0.9, duck = 0.3 } :: { [string]: number }
 
 -- The volume a bus plays at; the SFX slider's zero is a true mute.
 function Sounds.level(bus: string, slider: number): number
-	local base = (Sounds.VOLUME :: any)[bus] or Sounds.VOLUME.master
+	local base = Sounds.VOLUME[bus] or Sounds.VOLUME.master
 	return base * math.clamp(slider, 0, 1)
 end
 
--- The slot an event plays, or nil for a silent event.
-function Sounds.eventSlot(event: string): string?
-	return Sounds.KIT_EVENTS[event]
-end
-
--- Errors on a registry: every SLOTS entry filled, ids and provenance present.
+-- Errors on a registry: every SLOTS and MEME entry filled, ids and provenance present.
+-- Anything but the three known sources is an error — registries come from spec data at
+-- runtime, so a typo or an "uploaded" recording must not slip through as creator store.
 function Sounds.validate(registry: Registry): { string }
 	local errors = {}
-	for _, name in Sounds.SLOTS do
+	local required = table.clone(Sounds.SLOTS)
+	for _, name in Sounds.MEME do
+		table.insert(required, name)
+	end
+	for _, name in required do
 		local slot = registry[name]
 		if slot == nil then
 			table.insert(errors, `{name}: missing slot`)
@@ -84,7 +85,7 @@ function Sounds.validate(registry: Registry): { string }
 			if type(slot.prompt) ~= "string" or slot.prompt == "" then
 				table.insert(errors, `{name}: original needs its generation prompt`)
 			end
-		else
+		elseif slot.source == "creator-store-roblox" or slot.source == "creator-store-public" then
 			if type(slot.assetId) ~= "string" or slot.assetId == "" then
 				table.insert(errors, `{name}: creator store slot needs an assetId`)
 			end
@@ -94,6 +95,8 @@ function Sounds.validate(registry: Registry): { string }
 			then
 				table.insert(errors, `{name}: public creator store slot names its creator`)
 			end
+		else
+			table.insert(errors, `{name}: unknown source {slot.source}`)
 		end
 	end
 	return errors
@@ -110,7 +113,8 @@ function Sounds.forExport(registry: Registry): Registry
 	return out
 end
 
--- Monthly check: creator store ids Roblox removed fall back to the slot's original.
+-- Monthly check: creator store ids Roblox removed are flagged so the caller swaps in
+-- the slot's original.
 function Sounds.flagRemoved(registry: Registry, removedIds: { [string]: boolean }): { string }
 	local flagged = {}
 	for name, slot in registry do
