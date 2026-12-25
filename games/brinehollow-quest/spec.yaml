@@ -1,0 +1,90 @@
+# Brinehollow Quest: an original seaside rpg. Generate with:
+#   lune run tools/factory new rpg games/brinehollow-quest/spec.yaml
+template: rpg
+name: Brinehollow Quest
+slug: brinehollow-quest
+uniqueMechanic: "Nap in your shore hammock: every offline hour banks rested XP, so your next round of crab-bonking pays double"
+style: classic
+audience: all-ages
+comedy:
+  premise: "A fishing village where the crabs run the harbour and the heroes are mostly on lunch break."
+  cast:
+    - { who: "Harbourmaster Pell", flaw: "files every quest in triplicate before he lets you leave" }
+    - { who: "Sir Barnacle", flaw: "is a rock that everyone agreed to call a knight" }
+  gags: ["the quest board is a soggy menu with the specials crossed out", "gulls steal the loot sparkle before you do", "the boss monologue is drowned out by a foghorn", "level-up fanfare is played on a kazoo by a seal", "every chest opens with a tiny sea shanty"]
+  fails: ["a wave knocks you flat mid-swing and the crab waves back", "a missed volley lands in a lobster pot and the lobster files a complaint"]
+# Short-form clip brief (#205); not shipped in the game.
+promo:
+  tone: silly
+  hooks: ["Our party vs the Rust Leviathan", "Level 10 in one tide", "Rate my Kelp Crown fit"]
+  moments:
+    - { kind: boss-kill, text: the Rust Leviathan sinks and the whole party is showered in shells }
+    - { kind: milestone, text: a full party levels up together on the same crab bonk }
+saveVersion: 1
+theme: { primary: "#0e7490", accent: "#fbbf24" }
+xp: { base: 40, exponent: 1.6, maxLevel: 25 }
+statPointsPerLevel: 3
+rested: { perHour: 0.3, cap: 2 }
+# stats = { strength, defence, speed, mana } at level 1.
+classes:
+  - { id: harpooner, name: Harpooner, style: melee, stats: [5, 4, 2, 1] }
+  - { id: gullcaller, name: Gullcaller, style: ranged, stats: [3, 2, 6, 1] }
+  - { id: tidewitch, name: Tidewitch, style: magic, stats: [1, 3, 2, 6] }
+scaling:
+  health: { base: 110, perLevel: 9, perDefence: 7 }
+  power: 0.06
+  armour: 35
+  walkSpeed: { base: 16, perSpeed: 0.3, max: 25 }
+  mana: { base: 24, perMana: 5, regen: 4 }
+abilities:
+  - { id: harpoon_jab, name: Harpoon Jab, class: harpooner, power: 17, cooldown: 1, mana: 0, range: 9 }
+  - { id: gull_dive, name: Gull Dive, class: gullcaller, power: 13, cooldown: 1, mana: 0, range: 42 }
+  - { id: riptide, name: Riptide, class: tidewitch, power: 24, cooldown: 2, mana: 9, range: 34 }
+enemyReach: 6
+enemies:
+  - { id: bog_nibbler, name: Bog Nibbler, health: 35, damage: 5, xp: 10, drop: 0.25 }
+  - { id: barnacle_brute, name: Barnacle Brute, health: 100, damage: 12, xp: 32, drop: 0.4 }
+  - { id: rust_leviathan, name: Rust Leviathan, health: 1000, damage: 22, xp: 450, drop: 1 }
+zones:
+  - { id: kelp_shallows, name: Kelp Shallows, level: 1, enemies: [bog_nibbler, barnacle_brute], origin: [0, 3, 60], spawns: 7 }
+gear:
+  capacity: 20
+  rarities:
+    - { name: Driftwood, weight: 68 }
+    - { name: Pearl, weight: 27 }
+    - { name: Abyssal, weight: 5 }
+  collectibles:
+    - { id: oar_club, name: Oar Club, rarity: Driftwood, value: 4, slot: weapon, stats: [2, 0, 0, 0] }
+    - { id: net_vest, name: Net Vest, rarity: Driftwood, value: 4, slot: armour, stats: [0, 2, 0, 0] }
+    - { id: coral_wand, name: Coral Wand, rarity: Pearl, value: 18, slot: weapon, stats: [0, 0, 0, 4] }
+    - { id: gull_feather, name: Gull Feather, rarity: Pearl, value: 18, slot: charm, stats: [0, 0, 3, 0] }
+    - { id: kelp_crown, name: Kelp Crown, rarity: Abyssal, value: 90, slot: armour, stats: [1, 5, 1, 1] }
+board: { name: Harbour Notices, origin: [0, 3, 20] }
+pickups: [{ id: lost_buoy, name: Lost Buoy, origin: [28, 2, 72] }]
+npcs: [{ id: harbourmaster_pell, name: Harbourmaster Pell, origin: [-28, 3, 38] }]
+quests:
+  - { id: nibbler_patrol, name: Nibbler Patrol, kind: kill, target: bog_nibbler, count: 6, xp: 55, level: 1 }
+  - { id: buoy_round_up, name: Buoy Round-up, kind: collect, target: lost_buoy, count: 3, xp: 75, level: 2 }
+  - { id: soggy_paperwork, name: Soggy Paperwork, kind: deliver, target: harbourmaster_pell, count: 1, xp: 35, level: 1 }
+party: { size: 4, bonus: 0.3, range: 110 }
+# One free run per cooldown (seconds); a Tide Key (paid random item, #93) skips the wait.
+dungeons:
+  - id: sunken_foundry
+    name: Sunken Foundry
+    zone: kelp_shallows
+    level: 3
+    boss: rust_leviathan
+    cooldown: 900
+    chest: { rolls: 2, rarity: Pearl, guaranteed: gull_feather }
+    origin: [40, 3, 20]
+    arena: [0, 3, 420]
+monetization:
+  # Placeholder ids until the products exist on Roblox.
+  products:
+    - { id: 81, name: Second Wind, grant: { action: revive } }
+    - { id: 82, name: Tide Key, grant: { action: key } }
+  passes:
+    - { id: 83, name: Deep Pockets, perk: { capacity: 20 } }
+    - { id: 84, name: Double XP, perk: { xp: 2 } }
+badges:
+  - { id: firstLeviathan, name: Rust Buster, description: Sink the Rust Leviathan in the Sunken Foundry, on: boss-kill }
