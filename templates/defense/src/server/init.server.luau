@@ -25,6 +25,7 @@ local Onboarding = require(Framework.Onboarding)
 local RandomPolicy = require(Framework.RandomPolicy)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
+local RewardFx = require(Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Defense.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
@@ -144,6 +145,8 @@ local function lobby(name: string, checks: { any }, handler: (Player, any, ...an
 		sync(player, data)
 	end)
 end
+-- Show-off (#295 social fuel): a Rare-or-better summon is toasted to the whole server.
+local toasts = event("RewardToast") -- ({ player, item, rarity }) to everyone
 lobby("Summon", {}, function(player, data)
 	if not (summonPaid and policy.restricted(player)) then -- the lookup may yield: before spending
 		local unit, dry = Meta.pityRoll(Config, pools, data.dry, function(pool)
@@ -153,6 +156,8 @@ lobby("Summon", {}, function(player, data)
 		end)
 		if Meta.summon(Config, economy, player, data, unit.id) then
 			data.dry = dry
+			local pull = { player = player.DisplayName, item = unit.name, rarity = unit.rarity }
+			RewardFx.toast(toasts, Config.collection.rarities, pull)
 		end
 	end
 end)

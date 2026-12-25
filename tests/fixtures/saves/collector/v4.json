@@ -1,0 +1,10 @@
+{
+  "_version": 4,
+  "currencies": { "Cash": 3100 },
+  "inventory": { "4": { "id": "bagelphant", "equipped": true }, "6": { "id": "toastronaut", "equipped": true } },
+  "nextUid": 6,
+  "found": { "toastronaut": true, "bagelphant": true, "wobblesock": true },
+  "rebirths": 1,
+  "lastSeen": 1798200000,
+  "daily": { "day": 20811, "streak": 1 }
+}
