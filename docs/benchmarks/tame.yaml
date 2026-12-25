@@ -9,4 +9,4 @@ mechanics:
   - { id: bond-levels, uses: [Rules.bondTick, Rules.level] }
   - { id: gated-zones, uses: [Rules.canEnter] }
   - { id: lures, uses: [Rules.grantLure] }
-  - { id: trading, gap: 12 }
+  - { id: trading, uses: [Trade.inventory, trades.confirm] }
