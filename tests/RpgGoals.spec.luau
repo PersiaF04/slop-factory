@@ -60,6 +60,21 @@ return function(t)
 			data.quests.done[quest.id] = true
 		end
 		local goals = Rules.goals(Config, data)
-		t.expect(goals.long == nil and Hud.goal(Config, goals.next) == "Run Hollow Keep")
+		t.expect(Hud.goal(Config, goals.next) == "Run Hollow Keep")
+		t.expect(
+			Hud.goal(Config, goals.long) == "Renown 1: 0/8215 XP",
+			Hud.goal(Config, goals.long)
+		)
+	end)
+
+	t.test("renown ranks past max level raise power and roll the long goal on", function()
+		local data = hero()
+		data.level = Config.xp.maxLevel
+		local before = Rules.derived(Config, data).power
+		Rules.addXp(Config, data, 2 * 8215 + 15)
+		t.expect(select(1, Rules.renown(Config, data)) == 2, "two ranks")
+		t.expect(math.abs(Rules.derived(Config, data).power / before - 1.04) < 1e-9, "+2% a rank")
+		local rail = Hud.rail(Config, Rules.goals(Config, data))
+		t.expect(rail[#rail].id == "renown:rank 3" and rail[#rail].text == "Renown 3: 15/8215 XP")
 	end)
 end
