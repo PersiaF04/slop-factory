@@ -8,9 +8,12 @@ local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
+local Cues = require(ReplicatedStorage.Framework.Cues)
+local DevOverlay = require(ReplicatedStorage.Framework.DevOverlay)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
+local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
@@ -18,6 +21,7 @@ local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
+local Topbar = require(ReplicatedStorage.Framework.Topbar)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 
@@ -277,7 +281,7 @@ refreshPets() -- hides the trade controls until a trade opens
 
 -- Goal rail (#295 part 17): next egg, next zone, next rebirth, then the index; bars ease
 -- toward live progress, glow past 80% and flash on completion as the next goal slides in.
-local rail, slots = GoalRail.new(), {}
+local rail, slots, railShown = GoalRail.new(), {}, {}
 local glow, flashUntil = Color3.fromRGB(255, 205, 70), {}
 for i = 1, GoalRail.MAX_SLOTS do
 	local frame = make("Frame", {
@@ -308,6 +312,7 @@ task.spawn(function()
 		end
 		seen.full = seen.hatched >= Config.inventory.capacity
 		local shown = GoalRail.step(rail, Rules.goals(Config, seen), 0.1)
+		railShown = shown
 		for i, slot in slots do
 			local goal = shown[i]
 			slot.frame.Visible = goal ~= nil
@@ -324,6 +329,35 @@ task.spawn(function()
 		task.wait(0.1)
 	end
 end)
+-- DEV-only tuning overlay (#587): Studio or the DEV place; read-only, so nothing reaches the server.
+local rate = DevOverlay.rate()
+DevOverlay.mount(
+	-- Config has no DEV place id until the factory emits one from spec.publish, so Studio only.
+	DevOverlay.enabled(game.PlaceId, nil, game:GetService("RunService"):IsStudio()),
+	ReplicatedStorage:FindFirstChild("DevVendor")
+		and ReplicatedStorage.DevVendor:FindFirstChild("Iris"),
+	"Dev overlay",
+	function()
+		local stats = player:FindFirstChild("leaderstats")
+		local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
+		local perMinute = DevOverlay.sample(rate, os.clock(), if balance then balance.Value else 0)
+		local boosts = Rules.eventBonuses(LiveEvents, os.time())
+		local rows = {
+			`{Config.train.currency}/min: {Rules.abbreviate(perMinute)}`,
+			`rebirths {player:GetAttribute("Rebirths") or 0}, upgrade {player:GetAttribute(
+				"Upgrade"
+			) or 0}, luck x{player:GetAttribute("Luck") or 1}`,
+			`event boosts: {if #boosts > 0 then table.concat(boosts, " + ") else "none"} ({Rules.gustBanner(
+				Config,
+				os.time()
+			)})`,
+		}
+		for _, goal in railShown do
+			table.insert(rows, `{goal.horizon}: {goal.text} {math.floor(goal.fill * 100)}%`)
+		end
+		return rows
+	end
+)
 -- Trade asks the nearest other player; the trade opens once they tap Trade too.
 button("Trade", UDim2.fromScale(0.1, 0.1), UDim2.fromScale(0.12, 0.07), function()
 	local others = {}
@@ -391,7 +425,7 @@ end
 -- (silhouettes, completion and set bonus). Boards live in the leaderboard panel now.
 local board = list(UDim2.fromScale(0.36, 0.12))
 board.Visible = false
-button("Top", UDim2.fromScale(0.9, 0.1), UDim2.fromScale(0.12, 0.07), function()
+local topButton = button("Top", UDim2.fromScale(0.9, 0.1), UDim2.fromScale(0.12, 0.07), function()
 	board.Visible = not board.Visible
 end)
 local held = {}
@@ -472,6 +506,67 @@ remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, strea
 		table.remove(toasts, 1)
 		toast.Text, toast.Visible = table.concat(toasts, "\n"), #toasts > 0
 	end)
+end)
+
+-- Top-bar menus (#585): the pet index and the daily streak, each icon counting what is new
+-- (Cues dots); opening one clears its count. TopbarPlus (vendored, MPL-2.0) draws the icons,
+-- gamepad-selectable. Pets owned at join count as seen.
+local cueState, cues, known = Cues.new(), {}, {}
+local lastDaily = ""
+local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
+local topbar = Topbar.mount(
+	TopbarPlus,
+	{
+		{
+			id = "menu:index",
+			label = Rules.MENU_TEXT.index,
+			open = function()
+				board.Visible = true
+			end,
+		},
+		{
+			id = "menu:daily",
+			label = Rules.MENU_TEXT.daily,
+			open = function()
+				toast.Text, toast.Visible = lastDaily, lastDaily ~= ""
+				task.delay(6, function()
+					toast.Text, toast.Visible = table.concat(toasts, "\n"), #toasts > 0
+				end)
+			end,
+		},
+	},
+	cueState,
+	function()
+		return cues
+	end
+)
+local joined = false
+remotes.InventorySync.OnClientEvent:Connect(function(synced)
+	for id in Rules.owned(synced) do
+		if not known[id] then
+			known[id] = true
+			local cue = Cues.dot(`index:{id}`, "menu:index")
+			table.insert(cues, cue)
+			if not joined then
+				Cues.act(cueState, cue.id)
+			end
+		end
+	end
+	joined = true
+	topbar.sync()
+end)
+topButton.Activated:Connect(function()
+	Topbar.opened(cueState, cues, "menu:index")
+	topbar.sync()
+end)
+remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, streak: number?)
+	if kind == "daily" then
+		local currency = Config.egg.currency
+		lastDaily =
+			string.format(Rules.HOOK_TEXT.daily, streak or 1, Rules.abbreviate(amount), currency)
+		table.insert(cues, Cues.dot(`daily:{streak or 1}`, "menu:daily"))
+		topbar.sync()
+	end
 end)
 
 OnboardingHint.mount(gui, player) -- server-driven first-minute hints

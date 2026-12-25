@@ -1,1 +1,1 @@
-{ "_version": 4, "currencies": { "Coins": 920, "Gems": 4 }, "units": { "pebble_flinger": 2 }, "loadout": ["pebble_flinger"], "dry": 7, "seenAt": 1798200000, "ascended": { "pebble_flinger": 1 } }
+{ "_version": 4, "currencies": { "Coins": 920, "Gems": 4 }, "units": { "pebble_flinger": 2 }, "loadout": ["pebble_flinger"], "dry": 7, "seenAt": 1798200000, "ascended": { "pebble_flinger": 1 }, "daily": { "day": -1, "streak": 0 } }

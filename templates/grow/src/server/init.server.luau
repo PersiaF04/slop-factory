@@ -72,7 +72,7 @@ local onboarding = Onboarding.new({
 	grant = function(player)
 		local data = saves.get(player)
 		if data then
-			local amount = Config.seeds[1].cost
+			local amount = Config.seeds[1].cost * Config.slots -- a first seed for every bed
 			economy:apply(player, data, { currency = coins, amount = amount, reason = "Gameplay" })
 		end
 	end,
