@@ -1,6 +1,6 @@
 --!strict
 -- Distinctness gate (docs/decisions.md): Roblox penalises near-identical experiences, so a pair
--- of games scoring LIMIT or more fails; ship the newer one as a mode of the older instead.
+-- of games scoring LIMIT or more fails; ship one of them as a mode of the other instead.
 local Distinct = {}
 Distinct.LIMIT = 0.5
 
