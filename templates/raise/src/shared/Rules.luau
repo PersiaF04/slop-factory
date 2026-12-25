@@ -201,6 +201,14 @@ function Rules.view(config: any, data: any): { [string]: any }
 	}
 end
 
+-- The HUD's growth line, e.g. "Growth 150 / 400", or "Fully grown" once evolved.
+function Rules.growthLabel(view: any): string
+	if not view.nextGrowth then
+		return "Fully grown"
+	end
+	return `Growth {view.growth} / {view.nextGrowth}`
+end
+
 function Rules.defaults(config: any): { [string]: any }
 	local currencies, stats = {}, {}
 	for _, currency in config.currencies do

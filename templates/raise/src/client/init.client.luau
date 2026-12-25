@@ -1,0 +1,134 @@
+-- Raise client: mobile-first HUD. Coins, the creature's form and growth, a bar per care
+-- stat, shop item buttons and pass/product buttons. Every item also has a key (1, 2, 3)
+-- and a gamepad button (X, Y, B). Display only: the server owns stats, growth and coins.
+local ContextActionService = game:GetService("ContextActionService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Raise.Config)
+local Rules = require(ReplicatedStorage.Raise.Rules)
+local remotes = ReplicatedStorage:WaitForChild("RaiseRemotes")
+local player = Players.LocalPlayer
+local accent = Color3.fromHex(Config.theme.accent)
+local primary = Color3.fromHex(Config.theme.primary)
+
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn = "RaiseUI", false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
+
+local function make(class: string, parent: Instance, props: { [string]: any }): any
+	local o = Instance.new(class)
+	for key, value in props do
+		(o :: any)[key] = value
+	end
+	o.Parent = parent
+	return o
+end
+
+local function button(text: string, position: UDim2, onTap: () -> ()): TextButton
+	local b = make("TextButton", gui, {
+		Text = text,
+		TextScaled = true,
+		BackgroundColor3 = accent,
+		Size = UDim2.fromScale(0.2, 0.08),
+		Position = position,
+	})
+	make("UICorner", b, {})
+	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
+	b.Activated:Connect(onTap)
+	return b
+end
+
+local header = make("TextLabel", gui, {
+	TextScaled = true,
+	Size = UDim2.fromScale(0.5, 0.06),
+	Position = UDim2.fromScale(0.25, 0.02),
+})
+local growth = make("TextLabel", gui, {
+	TextScaled = true,
+	Size = UDim2.fromScale(0.5, 0.04),
+	Position = UDim2.fromScale(0.25, 0.09),
+})
+
+-- One bar per care stat, stacked on the left.
+local bars = {}
+local index = 0
+for stat in Config.care.decay do
+	local back = make("Frame", gui, {
+		Size = UDim2.fromScale(0.25, 0.045),
+		Position = UDim2.fromScale(0.02, 0.2 + index * 0.06),
+	})
+	local fill = make("Frame", back, { BackgroundColor3 = primary, Size = UDim2.fromScale(1, 1) })
+	local text = make("TextLabel", back, {
+		Text = stat,
+		TextScaled = true,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+	})
+	bars[stat] = { fill = fill, text = text }
+	index += 1
+end
+
+-- Shop items along the bottom, each with a key and gamepad shortcut.
+local keys = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three }
+local pads = { Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonB }
+for i, item in Config.items do
+	local function buy()
+		remotes.Care:FireServer(item.id)
+	end
+	button(
+		`{item.name} {item.cost} (+{item.amount} {item.stat}) [{i}]`,
+		UDim2.fromScale(0.02 + (i - 1) * 0.22, 0.88),
+		buy
+	)
+	ContextActionService:BindAction(`Raise{item.id}`, function(_, state)
+		if state == Enum.UserInputState.Begin then
+			buy()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, keys[i], pads[i])
+end
+
+local store = table.clone(Config.monetization.passes)
+for _, product in Config.monetization.products do
+	table.insert(store, product)
+end
+for i, item in store do
+	button(item.name, UDim2.fromScale(0.78, 0.2 + (i - 1) * 0.1), function()
+		if item.perk then
+			MarketplaceService:PromptGamePassPurchase(player, item.id)
+		else
+			MarketplaceService:PromptProductPurchase(player, item.id)
+		end
+	end)
+end
+
+local view: any = nil
+local function render()
+	local stats = player:FindFirstChild("leaderstats")
+	local balance = stats and stats:FindFirstChild(Config.coins)
+	local coins = `{Config.coins}: {balance and balance.Value or 0}`
+	header.Text = if view then `{view.formName} · {coins}` else coins
+	if not view then
+		return
+	end
+	growth.Text = Rules.growthLabel(view)
+	for stat, bar in bars do
+		local value = view.stats[stat] or 0
+		bar.fill.Size = UDim2.fromScale(value / Config.care.max, 1)
+		bar.text.Text = `{stat} {math.floor(value)}`
+	end
+end
+
+remotes:WaitForChild("CreatureSync").OnClientEvent:Connect(function(next)
+	view = next
+	render()
+end)
+task.spawn(function()
+	while true do
+		task.wait(1)
+		render()
+	end
+end)
+gui.Parent = player:WaitForChild("PlayerGui")
