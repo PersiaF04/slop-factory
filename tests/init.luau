@@ -61,6 +61,7 @@ local SPECS = {
 	Distinct = require("./Distinct.spec"),
 	Device = require("./Device.spec"),
 	Actions = require("./Actions.spec"),
+	Onboarding = require("./Onboarding.spec"),
 	DeviceRules = require("./DeviceRules.spec"),
 	DeviceCheck = require("./DeviceCheck.spec"),
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
