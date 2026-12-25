@@ -1,0 +1,10 @@
+{
+  "name": "tycoon",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": { "$path": "../../packages/framework/src" },
+      "Tycoon": { "$path": "src/shared" }
+    }
+  }
+}
