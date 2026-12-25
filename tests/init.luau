@@ -27,6 +27,7 @@ local SPECS = {
 	Obby = require("./Obby.spec"),
 	Collector = require("./Collector.spec"),
 	Heist = require("./Heist.spec"),
+	CollectorView = require("./CollectorView.spec"),
 }
 
 local passed, failed = 0, 0
