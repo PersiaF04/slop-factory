@@ -28,6 +28,7 @@ Moments.KINDS = {
 function Moments.new(clock: (() -> number)?)
 	local now = clock or os.clock
 	local events: { Moment } = {}
+	local listeners: { (player: any, kind: string, detail: string?) -> () } = {}
 	local started: number? = nil
 	local self = {}
 
@@ -36,10 +37,19 @@ function Moments.new(clock: (() -> number)?)
 		started = now()
 	end
 
-	function self.mark(kind: string, detail: string?)
+	-- Listeners run on every mark, recording or not (Milestones awards badges from them).
+	-- `player` is who caused the moment when the caller knows it.
+	function self.onMark(listener: (player: any, kind: string, detail: string?) -> ())
+		table.insert(listeners, listener)
+	end
+
+	function self.mark(kind: string, detail: string?, player: any?)
 		assert(table.find(Moments.KINDS, kind), `unknown moment kind {kind}`)
 		if started then
 			table.insert(events, { t = now() - started, kind = kind, detail = detail })
+		end
+		for _, listener in listeners do
+			listener(player, kind, detail)
 		end
 	end
 

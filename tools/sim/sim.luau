@@ -8,6 +8,7 @@ local Sim = {}
 
 Sim.MODELS = {
 	simulator = require("./models/simulator"),
+	defense = require("./models/defense"),
 }
 
 Sim.RULES = serde.decode("json", fs.readFile("tools/sim/rules.json"))
