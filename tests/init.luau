@@ -12,6 +12,7 @@ local SPECS = {
 	Analytics = require("./Analytics.spec"),
 	SaveSchema = require("./SaveSchema.spec"),
 	SaveFixtures = require("./SaveFixtures.spec"),
+	Backup = require("./Backup.spec"),
 	Saves = require("./Saves.spec"),
 	Vendor = require("./Vendor.spec"),
 	Economy = require("./Economy.spec"),
@@ -48,6 +49,7 @@ local SPECS = {
 	FactoryDefense = require("./FactoryDefense.spec"),
 	FriendBonus = require("./FriendBonus.spec"),
 	Invites = require("./Invites.spec"),
+	Visits = require("./Visits.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),
@@ -65,6 +67,7 @@ local SPECS = {
 	AnalyticsQuery = require("./AnalyticsQuery.spec"),
 	AnalyticsJob = require("./AnalyticsJob.spec"),
 	Errors = require("./Errors.spec"),
+	Badges = require("./Badges.spec"),
 }
 
 local passed, failed = 0, 0
