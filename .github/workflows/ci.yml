@@ -15,6 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Node 22 strips types, so the render:series spec runs tools/trailer/render-series.ts directly.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Toolchain
         run: tools/ci-tools.sh
       - name: Format
