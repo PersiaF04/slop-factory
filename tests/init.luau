@@ -25,6 +25,7 @@ local SPECS = {
 	FactorySpec = require("./FactorySpec.spec"),
 	FactoryGolden = require("./FactoryGolden.spec"),
 	Obby = require("./Obby.spec"),
+	Collector = require("./Collector.spec"),
 	AssetsPng = require("./AssetsPng.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
