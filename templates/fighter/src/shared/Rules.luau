@@ -4,6 +4,9 @@
 
 local Rules = {}
 
+-- Top-bar menu labels (#730): each opens one panel, and only one panel is open at a time.
+Rules.MENU_TEXT = { board = "Board", daily = "Daily", settings = "Settings", ranks = "Ranks" }
+
 -- Trains one stat. The server passes its own clock and multiplier (passes, events); a train
 -- inside the cooldown, or of an unknown stat, does nothing.
 function Rules.train(
