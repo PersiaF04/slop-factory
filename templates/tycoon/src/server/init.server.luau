@@ -1,6 +1,7 @@
 -- Tycoon server: plots, build buttons, droppers, the collector, idle income, passes and rebirth.
 -- Server authority lives here: buttons and the collector are server-side touches by the
 -- plot's owner. Client intents: Rebirth (no arguments) and visits (another plot, or who may visit).
+local BadgeService = game:GetService("BadgeService")
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,12 +12,14 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Tycoon.Config)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
+local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
 local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
+local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
@@ -158,7 +161,7 @@ local function render(player: Player, data: any)
 				local bought, reason = Rules.buy(Config, economy, player, live, button.id)
 				if bought then
 					feel:FireClient(player, "Buy", -button.cost)
-					moments.mark("milestone", button.id)
+					moments.mark("milestone", button.id, player)
 					onboarding.did(player, "Buy")
 					render(player, live)
 				elseif reason ~= "not available" and Rules.jams(lastJam[player], os.clock()) then
@@ -264,34 +267,40 @@ task.spawn(function()
 	end
 end)
 
--- Global rebirth board (show-off goal): the server writes scores on rebirth and on leave; every
--- minute each player gets the top 10 plus their own row and gap to the next rank.
+-- Global rebirth board (show-off goal): scores write on rebirth, on leave and through
+-- Milestones when a moment marks; the client panel pulls pages through the guarded
+-- LeaderboardRequest remote (#324).
 local board = Leaderboards.new(
 	DataStoreService:GetOrderedDataStore(`{Config.name}_Rebirths`),
 	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
 )
-local boardSync = Instance.new("RemoteEvent")
-boardSync.Name, boardSync.Parent = "BoardSync", ReplicatedStorage
-local names: { [number]: string } = {}
-task.spawn(function()
-	while true do
-		local entries = board.top(1)
-		for _, entry in entries do
-			if not names[entry.userId] then
-				local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, entry.userId)
-				names[entry.userId] = if ok then name else tostring(entry.userId)
-			end
-			entry.name = names[entry.userId]
-		end
-		for player in plotOf do
-			local data = saves.get(player)
-			if data then
-				boardSync:FireClient(player, Rules.boardRows(entries, player.UserId, data.rebirths))
-			end
-		end
-		task.wait(60)
-	end
-end)
+for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
+	local event = Instance.new("RemoteEvent")
+	event.Name = name
+	event.Parent = ReplicatedStorage
+end
+Leaderboards.serve(ReplicatedStorage, { topRebirths = board })
+
+-- Badges award on marked moments (#324); badgeId is a placeholder until publish creates it.
+local badgeIds: { [string]: number } = {}
+local badgeDefs: { any } = Config.badges or {}
+for _, badge in badgeDefs do
+	badgeIds[badge.id] = badge.badgeId or 0
+end
+local badges = Badges.new(badgeIds, {
+	userHasBadge = function(userId, badgeId)
+		return BadgeService:UserHasBadgeAsync(userId, badgeId)
+	end,
+	awardBadge = function(userId, badgeId)
+		return BadgeService:AwardBadgeAsync(userId, badgeId)
+	end,
+})
+local milestones = Milestones.start({
+	config = Config,
+	saves = saves,
+	badges = badges,
+	leaderboards = { topRebirths = board },
+})
 
 local rebirth = Instance.new("RemoteEvent")
 rebirth.Name = "Rebirth"
@@ -302,7 +311,7 @@ rebirth.OnServerEvent:Connect(Remote.guard({
 	handler = function(player)
 		local data = saves.get(player)
 		if data and Rebirth.perform(Config.rebirth, economy, player, data) then
-			moments.mark("rebirth")
+			moments.mark("rebirth", nil, player)
 			feel:FireClient(player, "Rebirth", data.rebirths)
 			task.spawn(board.submit, player.UserId, data.rebirths)
 			Rules.teardown(data)
@@ -392,6 +401,8 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
+	milestones.forget(player)
+	badges.forget(player)
 	social.leave(player)
 	lastJam[player] = nil
 	local data = saves.get(player)
