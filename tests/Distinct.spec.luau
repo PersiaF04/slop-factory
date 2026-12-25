@@ -58,6 +58,7 @@ return function(t)
 		other.egg = { name = "Clam", currency = "Pearls", cost = 120 }
 		other.inventory = { capacity = 30, slots = 4 }
 		other.monetization = { products = {}, passes = {} }
+		other.social = nil -- its own game, not kite-rush's social numbers
 		t.expect(Distinct.score(other, load("kite-rush")) < Distinct.LIMIT / 2)
 	end)
 end
