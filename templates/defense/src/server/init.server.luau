@@ -27,6 +27,8 @@ local Rules = require(ReplicatedStorage.Defense.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Sim = require(ReplicatedStorage.Defense.Sim)
+local Trade = require(ReplicatedStorage.Defense.Trade)
+local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 
 local saves = Saves.new({
@@ -164,6 +166,64 @@ lobby("LevelUp", { Validate.oneOf(unitIds) }, function(player, data, unitId)
 end)
 lobby("SetLoadout", { Meta.idList(8) }, function(player, data, ids)
 	Meta.setLoadout(data, ids, Meta.loadoutSlots(Config, owns(player)))
+end)
+
+-- Unit trading (Trade): two players tap Trade on each other, offer up to Trade.SIZE units,
+-- then both confirm. When summons are paid, units are paid items (#93): a trade needs
+-- PolicyService's IsPaidItemTradingAllowed for both players (a failed lookup means no).
+local asked: { [Player]: Player } = {}
+local tradeOf: { [Player]: any } = {}
+local paidTrading: { [Player]: boolean } = {}
+local function tradingAllowed(player: Player): boolean
+	if not summonPaid then
+		return true
+	elseif paidTrading[player] == nil then
+		local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+		if not ok then
+			return false
+		end
+		paidTrading[player] = info.IsPaidItemTradingAllowed == true
+	end
+	return paidTrading[player]
+end
+local tradeSync = event("TradeSync")
+local function syncTrade(trade: any, open: boolean)
+	for index, player in trade.players do
+		local other = trade.players[3 - index]
+		tradeOf[player] = if open then trade else nil
+		tradeSync:FireClient(player, if open then Trade.view(Config, trade, player, other) else nil)
+		local data = saves.get(player)
+		if data then
+			sync(player, data)
+		end
+	end
+end
+remote("TradeAsk", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	local other = Players:GetPlayerByUserId(userId)
+	if not (other and saves.get(other) and tradingAllowed(player) and tradingAllowed(other)) then
+		return -- the policy lookups may yield: busy checks come after
+	end
+	if not tradeOf[player] and not tradeOf[other] and Trades.ask(asked, player, other) then
+		syncTrade(Trade.new(player, other), true)
+	end
+end)
+remote("TradeOffer", { Validate.list(Validate.string(32), Trade.SIZE) }, function(player, data, ids)
+	local trade = tradeOf[player]
+	if trade and Trade.offer(trade, player, data, ids) then
+		syncTrade(trade, true)
+	end
+end)
+remote("TradeConfirm", {}, function(player)
+	local trade = tradeOf[player]
+	if trade then
+		syncTrade(trade, Trade.confirm(Config, trade, player, saves.get) == "waiting")
+	end
+end)
+remote("TradeCancel", {}, function(player)
+	local trade = tradeOf[player]
+	if trade then
+		syncTrade(trade, false)
+	end
 end)
 
 remote("StartMatch", { Validate.oneOf(difficultyIds) }, function(starter, _, difficultyId)
@@ -336,6 +396,16 @@ task.spawn(function()
 end)
 
 Players.PlayerRemoving:Connect(function(player)
+	local trade = tradeOf[player]
+	if trade then
+		syncTrade(trade, false)
+	end
+	paidTrading[player] = nil
+	for asker, target in asked do
+		if asker == player or target == player then
+			asked[asker] = nil
+		end
+	end
 	analytics.left(player)
 	onboarding.left(player)
 	policy.forget(player)
