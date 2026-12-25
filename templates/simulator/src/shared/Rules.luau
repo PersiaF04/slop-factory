@@ -193,13 +193,18 @@ function Rules.nearest(origin: Vector3, others: { any }, range: number): any
 	return best
 end
 
-function Rules.petName(config: any, id: string): string
+function Rules.pet(config: any, id: string): any
 	for _, pet in config.collection.collectibles do
 		if pet.id == id then
-			return pet.name
+			return pet
 		end
 	end
-	return id
+	return nil
+end
+
+function Rules.petName(config: any, id: string): string
+	local pet = Rules.pet(config, id)
+	return if pet then pet.name else id
 end
 
 -- One side's view of an open trade: its own offered uids, the other side's pet names, and
@@ -345,6 +350,22 @@ Rules.migrations = {
 		return data
 	end,
 }
+
+-- Game feel for an inventory sync: each pet in `after` but not `before` with its feedback
+-- kind, "wow" for the rarest rarity (the slow, loud reveal) and "reward" for the rest.
+function Rules.hatchFeel(config: any, before: { [string]: any }, after: { [string]: any }): { any }
+	local rarities = config.collection.rarities
+	local rarest = rarities[#rarities].name
+	local feel = {}
+	for uid, item in after do
+		if not before[uid] then
+			local pet = Rules.pet(config, item.id)
+			local kind = if pet and pet.rarity == rarest then "wow" else "reward"
+			table.insert(feel, { uid = uid, name = Rules.petName(config, item.id), kind = kind })
+		end
+	end
+	return feel
+end
 
 -- Defaults for a new save, derived from the config.
 function Rules.defaults(config: any): { [string]: any }
