@@ -40,6 +40,7 @@ local SPECS = {
 	DefenseSim = require("./DefenseSim.spec"),
 	DefenseMeta = require("./DefenseMeta.spec"),
 	FriendBonus = require("./FriendBonus.spec"),
+	Invites = require("./Invites.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),
