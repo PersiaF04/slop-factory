@@ -405,6 +405,31 @@ function Rules.gust(now: number): (boolean, number)
 	return false, Rules.GUST.every - into
 end
 
+-- The live event schedule around `now` in framework LiveEvents form: this hour's and the next
+-- hour's Gust Hour, plus a +50% weekend breeze (Saturday and Sunday, UTC) as a D7 reason to
+-- come back. `LiveEvents` is the framework module (passed in so Rules stays require-free).
+Rules.WEEKEND_BOOST = 0.5
+function Rules.schedule(LiveEvents: any, now: number): { any }
+	local every, lasts = Rules.GUST.every, Rules.GUST.lasts
+	local hour = now - now % every
+	local events = LiveEvents.weekends(now - 7 * 86400, 2, Rules.WEEKEND_BOOST)
+	for _, start in { hour, hour + every } do
+		local event = {
+			id = `gust{start}`,
+			startsAt = start,
+			endsAt = start + lasts,
+			boost = Rules.GUST.boost,
+		}
+		table.insert(events, event)
+	end
+	return events
+end
+
+-- The "event" source bonuses for training at `now`, through LiveEvents.
+function Rules.eventBonuses(LiveEvents: any, now: number): { number }
+	return LiveEvents.boosts(Rules.schedule(LiveEvents, now), now)
+end
+
 -- The "event" source bonus for training at `now`.
 function Rules.gustBonus(now: number): number
 	return if Rules.gust(now) then Rules.GUST.boost else 0
