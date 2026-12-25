@@ -85,6 +85,7 @@ local SPECS = {
 	Accessibility = require("./Accessibility.spec"),
 	Models = require("./Models.spec"),
 	MapKit = require("./MapKit.spec"),
+	DefenseKit = require("./DefenseKit.spec"),
 	Leaderboards = require("./Leaderboards.spec"),
 }
 
