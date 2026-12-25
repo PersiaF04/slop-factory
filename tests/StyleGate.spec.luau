@@ -2,7 +2,7 @@
 -- pack at the spec's audience tier, and their sample config names both fields.
 local fs = require("@lune/fs")
 
-local ANIME_READY = { "defense", "fighter", "rng" }
+local ANIME_READY = { "defense", "fighter", "rng", "rpg" }
 
 return function(t)
 	for _, template in ANIME_READY do

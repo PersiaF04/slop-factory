@@ -7,6 +7,8 @@ return {
 	slug = "emberwild-saga",
 	uniqueMechanic = "A party shares one growing XP pool: every extra member adds a quarter more XP per kill",
 	saveVersion = 1,
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	theme = { primary = "#c2410c", accent = "#facc15" },
 	-- XP from level L to L+1 is floor(base * L ^ exponent); no XP past maxLevel.
 	xp = { base = 50, exponent = 1.5, maxLevel = 30 },
