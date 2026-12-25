@@ -3,9 +3,7 @@
 local fs = require("@lune/fs")
 local GameFeel = require("./GameFeel")
 
-local PENDING = {
-	rng = true,
-}
+local PENDING: { [string]: boolean } = {}
 
 return function(t)
 	t.test("finds core actions without a Feedback.play call", function()
