@@ -50,6 +50,7 @@ local SPECS = {
 	Publish = require("./Publish.spec"),
 	LuauExec = require("./LuauExec.spec"),
 	Localization = require("./Localization.spec"),
+	HardcodedUi = require("./HardcodedUi.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
 	Device = require("./Device.spec"),
 	Actions = require("./Actions.spec"),
