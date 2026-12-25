@@ -59,4 +59,35 @@ return function(t)
 		local hostile = { games = { { slug = "kite-rush", verdict = '"><script>' } } }
 		t.expect(not string.find(Render.html(fixture, hostile), "<script", 1, true))
 	end)
+
+	t.test("error rate per 1k DAU and a spike flag after the latest release", function()
+		local kite = Metrics.summarize(fixture.games[1])
+		t.expect(near(kite.errorRate, 59 / 4050 * 1000) and kite.spikeAfter == "v1.3.0")
+		local pebble = Metrics.summarize(fixture.games[2])
+		t.expect(pebble.errorRate == nil and pebble.spikeAfter == nil, "no error data")
+		local calm = {
+			days = {
+				{ date = "2026-12-01", dau = 1000, errors = 10 },
+				{ date = "2026-12-02", dau = 1000, errors = 19 },
+			},
+			releases = {
+				{ date = "2026-11-01", version = "v1" },
+				{ date = "2026-12-02", version = "v2" },
+			},
+		}
+		t.expect(select(2, Metrics.errors(calm)) == nil, "1.9x is not a spike")
+		calm.days[2].errors = 21
+		t.expect(select(2, Metrics.errors(calm)) == "v2", "latest release, over 2x")
+		calm.days[1].errors = nil
+		t.expect(select(2, Metrics.errors(calm)) == nil, "no baseline, no flag")
+		local html = Render.html(fixture)
+		t.expect(
+			string.find(
+				html,
+				'<dd>14.6 <span class="hint kill">spike after v1.3.0</span></dd>',
+				1,
+				true
+			)
+		)
+	end)
 end

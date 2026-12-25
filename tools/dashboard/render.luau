@@ -46,6 +46,10 @@ local function nightly(row: any?): string
 		.. `<dt>ARPDAU</dt><dd>{number(row.arpdau, "%.2f")}</dd>`
 end
 
+local function spike(version: string?): string
+	return if version then ` <span class="hint kill">spike after {escape(version)}</span>` else ""
+end
+
 function Render.html(fixture: any, verdicts: any?): string
 	local bySlug = {}
 	for _, row in if verdicts then verdicts.games else {} do
@@ -65,6 +69,7 @@ function Render.html(fixture: any, verdicts: any?): string
 					"%.1f min"
 				)}</dd>`
 				.. `<dt>Robux per DAU</dt><dd>{number(s.robuxPerDau, "%.2f")}</dd>`
+				.. `<dt>Errors per 1k DAU</dt><dd>{number(s.errorRate, "%.1f")}{spike(s.spikeAfter)}</dd>`
 				.. `{nightly(bySlug[s.slug])}</dl></article>`
 		)
 	end
