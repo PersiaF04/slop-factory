@@ -86,9 +86,9 @@ return function(t)
 		local data = Rules.defaults(Config)
 		t.expect(Rules.multiplier(Config, data, 0) == 1)
 		data.rebirths = 2
-		local stack =
-			Multipliers.total({ rebirth = { Rebirth.bonus(Config.rebirth, 2) }, pass = { 1 } })
-		t.expect(Rules.multiplier(Config, data, bonus) == 4 and stack == 4, "x2 rebirth, x2 pass")
+		local stack = Multipliers.total({ rebirth = { 1.1 ^ 2 - 1 }, pass = { 1 } })
+		t.expect(Rules.multiplier(Config, data, bonus) == stack, "x1.1 x1.1 rebirths, x2 pass")
+		t.expect(math.abs(stack - 2.42) < 1e-9)
 	end)
 
 	t.test("rebirth charges the formula and tears the base down", function()
@@ -100,7 +100,7 @@ return function(t)
 		t.expect(Rebirth.perform(Config.rebirth, economy, "p", data) and data.currencies.Cash == 0)
 		Rules.teardown(data)
 		t.expect(data.rebirths == 1 and next(data.built) == nil and data.pending == 0)
-		t.expect(Rebirth.cost(Config.rebirth, data.rebirths) == 13500)
+		t.expect(Rebirth.cost(Config.rebirth, data.rebirths) == 9990)
 	end)
 
 	t.test("plots and button slots never overlap", function()
@@ -174,7 +174,7 @@ return function(t)
 		data.built = { dropper1 = true, conveyor = true }
 		local goal, long = Rules.goals(Config, data, 9000, 10, 3)
 		t.expect(goal == "Build Moss Press: 100 (30s)", goal)
-		t.expect(long == "Rebirth 1: 9.0K (50m) for +50% Cash", long)
+		t.expect(long == "Rebirth 1: 9.0K (50m) for +10% Cash", long)
 		for _, button in Config.buttons do
 			data.built[button.id] = true
 		end
