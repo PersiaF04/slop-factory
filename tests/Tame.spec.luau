@@ -103,4 +103,15 @@ return function(t)
 		)
 		t.expect(Rules.REACH > 0 and Rules.REACH < 30)
 	end)
+
+	t.test("followers walk behind the player in distinct spots", function()
+		local seen = {}
+		for n = 1, 6 do
+			local o = Rules.followOffset(n)
+			local key = `{o[1]},{o[3]}`
+			t.expect(o[3] > 0 and not seen[key], `follower {n} at {key}`)
+			seen[key] = true
+		end
+		t.expect(Rules.SYNC_EVERY >= 1)
+	end)
 end
