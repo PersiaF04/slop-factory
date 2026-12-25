@@ -82,7 +82,8 @@ return function(t)
 		)
 		data.stage, data.best = 13, 13
 		goals = Rules.goals(Config, data)
-		t.expect(goals.next == "Finished! Show off a trail" and goals.long == nil)
+		t.expect(goals.next == "Finished! Show off a trail")
+		t.expect(goals.long == "Next lap: climb it without skips for a time", "never an empty rail")
 	end)
 
 	t.test("first trail lands within a few stages of the start", function()
