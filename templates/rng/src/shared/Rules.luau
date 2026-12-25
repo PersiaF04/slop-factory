@@ -86,11 +86,17 @@ function Rules.grantPotion(config: any, data: any, now: number): boolean
 end
 
 -- Action product handlers for Monetization (#3): Receipts runs them with the save it records
--- the purchase in, so they are pure and never yield. `now` is the server clock.
-function Rules.actions(config: any, now: () -> number): { [string]: (any, any, any) -> boolean }
+-- the purchase in, so they are pure and never yield. `now` is the server clock. `allowed`
+-- (player) says, without yielding, whether the player may buy a paid random item (#320); a
+-- refused potion stays NotProcessedYet, and Roblox refunds it if it is never granted.
+function Rules.actions(
+	config: any,
+	now: () -> number,
+	allowed: ((player: any) -> boolean)?
+): { [string]: (any, any, any) -> boolean }
 	return {
-		potion = function(_, data)
-			return Rules.grantPotion(config, data, now())
+		potion = function(player, data)
+			return (not allowed or allowed(player)) and Rules.grantPotion(config, data, now())
 		end,
 	}
 end
@@ -228,9 +234,38 @@ function Rules.goalLines(config: any, index: { [string]: number }, dry: number):
 	return `{short}\n{long}`
 end
 
--- Rolls are free (no currency), so the roll source is not a paid random item.
-function Rules.rollSources(config: any): { any }
-	return { { name = config.name, rarities = config.collection.rarities, paid = false } }
+-- Odds board rows: "Rare 1 in 50 (2.00%)" from Odds.rows (exactly 100%) and Rules.oneIn.
+function Rules.board(rows: { any }, oneIn: { any }): { string }
+	local texts = {}
+	for index, row in rows do
+		local pct = string.format("%d.%02d%%", row.hundredths // 100, row.hundredths % 100)
+		table.insert(texts, `{oneIn[index].text} ({pct})`)
+	end
+	return texts
+end
+
+-- The Robux product with the potion action, if the game sells one.
+function Rules.potionProduct(config: any): any?
+	for _, product in config.monetization.products do
+		if product.grant.action == "potion" then
+			return product
+		end
+	end
+	return nil
+end
+
+-- Rolls are free, but a Robux Luck Potion changes their odds, so while one is active the
+-- roll is a paid random item (#320, docs/decisions.md). Without a save (the static odds gate)
+-- it counts as paid whenever the game sells a potion.
+function Rules.rollSources(config: any, data: any?, now: number?): { any }
+	local paid = Rules.potionProduct(config) ~= nil
+	if paid and data then
+		paid = false
+		for _, expiry in data.potions do
+			paid = paid or expiry > (now :: number)
+		end
+	end
+	return { { name = config.name, rarities = config.collection.rarities, paid = paid } }
 end
 
 -- A player may roll again once roll.seconds have passed since `last` (server clock).

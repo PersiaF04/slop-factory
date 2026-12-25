@@ -20,6 +20,11 @@ Goals.TEXT = {
 	expand = "Save %d/%d to expand your plot",
 	weather = "%s in %ds: mutations x%d",
 	storm = "%s now: mutations x%d for %ds",
+	index = "Crop index %d/%d: finish a set for +%d%% sell",
+	unknown = "???",
+	indexButton = "Index %d/%d (%d%%)",
+	setDone = "%s set +%d%%: %s",
+	setOpen = "%s %d/%d: %s",
 }
 
 local function emptyBed(view: any): boolean
@@ -79,6 +84,11 @@ function Goals.long(config: any, view: any, coins: number, now: number): string
 			view.expansionCost
 		)
 	end
+	local found, total = Rules.indexProgress(config, view)
+	if found < total then
+		local bonus = math.floor(config.index.setBonus * 100)
+		return string.format(Goals.TEXT.index, found, total, bonus)
+	end
 	local weather, every = config.weather, config.weather.every
 	local current = Rules.weather(config, now)
 	if current then
@@ -88,6 +98,27 @@ function Goals.long(config: any, view: any, coins: number, now: number): string
 	local nextAt = (now // every + 1) * every
 	local event = Rules.weather(config, nextAt)
 	return string.format(Goals.TEXT.weather, event.id, math.ceil(nextAt - now), event.boost)
+end
+
+-- One index line per seed: found variants by name, missing ones as silhouettes (???).
+function Goals.index(config: any, index: any): { string }
+	local lines = {}
+	for _, seed in config.seeds do
+		local names, found = {}, 0
+		for _, variant in Rules.variants(config, seed.id) do
+			local seen = index[variant.key]
+			found += if seen then 1 else 0
+			table.insert(names, if seen then variant.mutation or seed.name else Goals.TEXT.unknown)
+		end
+		local list = table.concat(names, ", ")
+		table.insert(
+			lines,
+			if found == #names
+				then string.format(Goals.TEXT.setDone, seed.name, config.index.setBonus * 100, list)
+				else string.format(Goals.TEXT.setOpen, seed.name, found, #names, list)
+		)
+	end
+	return lines
 end
 
 -- Both goals on two lines, for the HUD label.

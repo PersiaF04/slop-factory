@@ -85,6 +85,19 @@ local dailyButton = button({
 }, function()
 	remotes.ClaimDaily:FireServer()
 end)
+-- Crop index: one line per seed, missing variants as silhouettes, opened from a button.
+local indexPanel = Instance.new("ScrollingFrame")
+indexPanel.Size, indexPanel.Position = UDim2.fromScale(0.5, 0.4), UDim2.fromScale(0.25, 0.24)
+indexPanel.AutomaticCanvasSize, indexPanel.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
+indexPanel.Visible, indexPanel.Parent = false, gui
+local indexList = Instance.new("UIListLayout")
+indexList.Padding, indexList.Parent = UDim.new(0, 4), indexPanel
+local indexButton = button({
+	Size = UDim2.fromScale(0.17, 0.07),
+	Position = UDim2.fromScale(0.02, 0.04),
+}, function()
+	indexPanel.Visible = not indexPanel.Visible
+end)
 local store = table.clone(Config.monetization.passes)
 for _, product in Config.monetization.products do
 	table.insert(store, product)
@@ -123,6 +136,17 @@ local function render()
 		streak.day,
 		streak.reward
 	)
+	local found, total = Rules.indexProgress(Config, view)
+	indexButton.Text = Goals.TEXT.indexButton:format(found, total, found * 100 // total)
+	for _, child in indexPanel:GetChildren() do
+		if child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+	for order, line in Goals.index(Config, view.index) do
+		local row = label({ Text = line, Parent = indexPanel, LayoutOrder = order })
+		row.Size = UDim2.new(1, 0, 0, 36)
+	end
 	expand.Text = if view.expansionCost then `Expand ({view.expansionCost})` else "Fully expanded"
 	for _, child in grid:GetChildren() do
 		if child:IsA("TextButton") then
