@@ -10,6 +10,23 @@ local Captures = {}
 Captures.ROOT = "games"
 Captures.PUBLIC = "tools/trailer/public"
 
+-- The one file git keeps in a captures folder (.gitignore drops the footage itself).
+Captures.README = "# Gameplay footage\n\n"
+	.. "Save Studio recordings here as `<slot>.mp4` (`peak`, `hook-1`, `moment-1`, ...): see docs/capture.md.\n"
+	.. "Git ignores every file in this folder except this README, so footage never lands in the repo.\n"
+
+-- Writes `games/<slug>/captures/README.md` under `root` unless it is already there.
+function Captures.ensure(slug: string, root: string?): string
+	local folder = `{root or Captures.ROOT}/{slug}/captures`
+	if not fs.isDir(folder) then
+		fs.writeDir(folder)
+	end
+	if not fs.isFile(`{folder}/README.md`) then
+		fs.writeFile(`{folder}/README.md`, Captures.README)
+	end
+	return folder
+end
+
 function Captures.path(slug: string, slot: string, root: string?): string
 	return `{root or Captures.ROOT}/{slug}/captures/{slot}.mp4`
 end
