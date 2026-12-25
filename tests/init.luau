@@ -188,6 +188,7 @@ local SPECS = {
 	Errors = require("./Errors.spec"),
 	Badges = require("./Badges.spec"),
 	ArtManifest = require("./ArtManifest.spec"),
+	ArtPrompts = require("./ArtPrompts.spec"),
 	ArtImport = require("./ArtImport.spec"),
 	Palette = require("./Palette.spec"),
 	Accessibility = require("./Accessibility.spec"),
