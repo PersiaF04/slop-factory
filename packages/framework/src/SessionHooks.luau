@@ -32,7 +32,10 @@ function SessionHooks.calendar(config: DailyStreak.Config, data: any, now: numbe
 		elseif k == (if streak > 0 then 1 else 0) then
 			state = "next"
 		end
-		table.insert(cells, { streak = day, reward = DailyStreak.reward(config, day), state = state })
+		table.insert(
+			cells,
+			{ streak = day, reward = DailyStreak.reward(config, day), state = state }
+		)
 	end
 	return cells
 end
@@ -76,7 +79,10 @@ function SessionHooks.summary(gains: { [string]: number }, milestone: Milestone?
 	end
 	if milestone then
 		local gap = math.max(0, milestone.needed - milestone.progress)
-		table.insert(lines, if gap > 0 then `{gap} to {milestone.name}` else `{milestone.name} reached`)
+		table.insert(
+			lines,
+			if gap > 0 then `{gap} to {milestone.name}` else `{milestone.name} reached`
+		)
 	end
 	return lines
 end
