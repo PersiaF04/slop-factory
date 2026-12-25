@@ -5,6 +5,7 @@
 -- per post (attribution.luau). Nothing here posts anything.
 local Attribution = require("./attribution")
 local Clips = require("./clips")
+local Tier = require("./tier")
 
 export type Post = {
 	file: string,
@@ -13,6 +14,7 @@ export type Post = {
 	caption: string,
 	hashtags: { string },
 	aiGenerated: boolean,
+	audience: any, -- the tier's platform setting (tools/trailer/tier.luau)
 	code: string,
 	link: string?,
 }
@@ -35,6 +37,7 @@ end
 -- only of the clip ids in `keep` (the laugh test's survivors) when given.
 function Export.manifests(spec: any, keep: { string }?): { [string]: { Post } }
 	local out = {}
+	local _, tier = Tier.of(spec)
 	for platform, rules in PLATFORMS do
 		local posts = {}
 		for n, clip in Clips.build(spec) do
@@ -53,6 +56,9 @@ function Export.manifests(spec: any, keep: { string }?): { [string]: { Post } }
 					local link = Attribution.link(spec, code)
 					-- The search line stays: links in captions are not clickable everywhere.
 					local lines = { hook, plan.search }
+					if tier.caption then
+						table.insert(lines, tier.caption)
+					end
 					if link then
 						table.insert(lines, link)
 					end
@@ -65,6 +71,7 @@ function Export.manifests(spec: any, keep: { string }?): { [string]: { Post } }
 						caption = table.concat(lines, "\n"),
 						hashtags = hashtags,
 						aiGenerated = true,
+						audience = Tier.settings(spec, platform),
 						code = code,
 						link = link,
 					})
