@@ -45,7 +45,7 @@ local accessibility = AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = g
 
 -- Daily Cash streak and live events: StreakSync in, ClaimStreak out (#335).
 ReplicatedStorage:WaitForChild("StreakSync")
-local streak = StreakPanel.mount(ReplicatedStorage, nil, { gui = gui, menu = true })
+local daily = StreakPanel.mount(ReplicatedStorage, nil, { gui = gui, menu = true })
 
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function label(props: { [string]: any }, slot: Fit.Slot?, i: number?): any
@@ -265,7 +265,7 @@ button(Rules.SESSION.button, Slots.sessionButton, nil, function()
 	sessionPanel.Text = table.concat(lines, "\n")
 	Panels.toggle(roots, "session")
 end)
-roots.daily, roots.settings = streak.root, accessibility.root
+roots.daily, roots.settings = daily.root, accessibility.root
 if boards then
 	roots.boards = boards.root
 end
