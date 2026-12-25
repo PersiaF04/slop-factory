@@ -3,6 +3,7 @@
 template: simulator
 name: Kite Rush
 slug: kite-rush
+uniqueMechanic: Train wind power to fly kites up three storm zones and hatch sky critters from eggs
 saveVersion: 1
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
 currencies: [Breeze, Gems]

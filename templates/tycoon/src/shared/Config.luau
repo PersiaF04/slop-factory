@@ -5,6 +5,7 @@
 return {
 	template = "tycoon",
 	name = "Moss Mill",
+	uniqueMechanic = "Build a moss mill one press at a time, each button unlocking the next machine",
 	slug = "moss-mill",
 	saveVersion = 1,
 	theme = { primary = "#2f9e44", accent = "#fab005" },
