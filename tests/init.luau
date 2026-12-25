@@ -75,6 +75,7 @@ local SPECS = {
 	ArtManifest = require("./ArtManifest.spec"),
 	ArtImport = require("./ArtImport.spec"),
 	Palette = require("./Palette.spec"),
+	Accessibility = require("./Accessibility.spec"),
 }
 
 local passed, failed = 0, 0
