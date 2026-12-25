@@ -3,7 +3,7 @@ local process = require("@lune/process")
 local serde = require("@lune/serde")
 
 return function(t)
-	t.test("the series CLI writes one props file per clip and an index", function()
+	t.test("the series CLI writes three variants per clip and an index", function()
 		local dir = "build/test-series"
 		local result = process.spawn(
 			"lune",
@@ -11,7 +11,11 @@ return function(t)
 		)
 		t.expect(result.ok, result.stdout .. result.stderr)
 		local index = serde.decode("json", fs.readFile(`{dir}/index.json`))
-		t.expect(#index >= 5, `{#index} clips`)
+		t.expect(#index >= 15 and #index % 3 == 0, `{#index} clip variants`)
+		t.expect(
+			string.match(index[1].id, "%-a$") and string.match(index[3].id, "%-c$"),
+			index[1].id
+		)
 		for _, entry in index do
 			local plan = serde.decode("json", fs.readFile(`{dir}/{entry.id}.json`))
 			t.expect(plan.width == 1080 and plan.search == 'Search "Kite Rush" on Roblox', entry.id)

@@ -7,7 +7,7 @@
 ![Luau](https://img.shields.io/badge/language-Luau-00a2ff)
 ![Roblox](https://img.shields.io/badge/platform-Roblox-black)
 
-Game factory: original Roblox simulator, tycoon, obby, collector, grow-a-garden and raise-a-creature games from specs.
+Game factory: original Roblox simulator, tycoon, obby, collector, grow-a-garden, raise-a-creature, tame, rng, tower defense, rpg and fighter games, in a classic or anime style, from specs.
 
 </div>
 
@@ -23,17 +23,47 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 
 ## The factory loop
 
-1. **Spec**: the owner writes `games/<name>/spec.yaml` (genre, theme, currencies, items, prices, and an optional `audience` tier: `all-ages`, `teen` or `mature`) and its `uniqueMechanic`: one sentence on what no other game of ours does. Any spec may add an optional `social` block (friend bonus, invite rewards, base visits, steal shield, paid-item trading) to turn on the framework's social loops. Every spec also carries a `promo` brief for short-form clips (tone, three or more opening hooks, the moments worth filming); it stays out of the generated `Config.luau`.
-2. **Generate**: `lune run tools/factory new <template> games/<name>/spec.yaml` (`simulator`, `obby`, `collector`, `tycoon`, `grow`, `raise`, `defense` or `rng`) validates the spec (errors name the field) and writes the game's `Config.luau`, `Localization.csv` (every player-facing name, plus optional `translations` overrides, for Roblox translation) and Rojo project, reusing the template and framework.
+1. **Spec**: the owner writes `games/<name>/spec.yaml` (genre, theme, currencies, items, prices, and an optional `audience` tier: `all-ages`, `teen` or `mature`, and an optional `style`: `classic` or `anime`) and its `uniqueMechanic`: one sentence on what no other game of ours does. Any spec may add an optional `social` block (friend bonus, invite rewards, base visits, steal shield, paid-item trading) to turn on the framework's social loops. Every spec also carries a `promo` brief for short-form clips (tone, three or more opening hooks, the moments worth filming); it stays out of the generated `Config.luau`.
+2. **Generate**: `lune run tools/factory new <template> games/<name>/spec.yaml` (any template with a schema in `tools/factory/schemas/`; see [Templates](#templates)) validates the spec (errors name the field) and writes the game's `Config.luau`, `Localization.csv` (every player-facing name, plus optional `translations` overrides, for Roblox translation) and Rojo project, reusing the template and framework.
 3. **Check**: CI formats, lints, type-checks, tests and builds the `.rbxl` with Rojo, checks every theme keeps HUD text at WCAG 4.5:1 contrast (`Contrast` palette gate), checks every template against the static device rules (no Offset-only sizes, 44 pt touch targets, no keyboard-only input, a part budget), then runs engine tests in a private test place through Open Cloud Luau Execution (`tools/luau-exec`, its own narrow key).
 4. **Publish**: CI publishes each game with a `publish` block (universe and place ids in its spec) through Roblox Open Cloud: the DEV place on a push to main, the live place on a `v*` tag, never on a pull request. It skips with a notice when the `ROBLOX_OPEN_CLOUD_KEY` secret is absent. Try it with `lune run tools/publish <slug> dev --dry-run`. `lune run tools/factory art <template> games/<name>/spec.yaml` uploads the game's original models (listed in `games/<name>/art/art.yaml`) and writes their ids into the spec; templates fall back to placeholder blocks without them.
 5. **Back up**: a nightly workflow snapshots every published game's save DataStore through Open Cloud (`lune run tools/backup <slug> <out.json>`) and keeps it as a private 90-day artifact. To roll back, download the snapshot and run `lune run tools/backup restore <slug> <snapshot.json> [userId]` to see what it would overwrite, then again with `confirm` (players out of the game, or their live session saves over it). Old-save fixtures in `tests/fixtures/saves/` gate every schema change.
 6. **Measure**: the winners dashboard (`lune run tools/dashboard <export.json> build/dashboard.html`) shows retention, session length, Robux per DAU and script errors per 1k DAU per game (flagging an error spike after the latest release) with a keep/iterate/kill hint.
 7. **Decide**: a nightly workflow (`lune run tools/analytics build/analytics.json`) asks the Analytics Query API for each published game's D1/D7 retention and ARPDAU and marks it keep, watch or kill (thresholds in `tools/analytics/thresholds.json`). It skips with a notice when the key is absent. Pass the report as the dashboard's third argument to show each verdict beside the game.
-8. **Promote**: `lune run tools/trailer games/<name>/spec.yaml build/trailer.json` plans a 15-30 s vertical trailer (opening on the `peak` gameplay capture behind the title, with `Search "<exact title>" on Roblox` burned over every shot; genre hooks, the rarest collectibles, call to action) for the Remotion composition to render (`cd tools/trailer && npm install && npm run render -- out.mp4 --props=<plan.json>`). With `ELEVENLABS_API_KEY` set the plan also gets an original voice-over and transition SFX; `lune run tools/trailer/thumbs <spec.yaml> <captures dir> build/thumbs` plans 3-5 thumbnails from real gameplay captures (only the exact game name on top) for `npm run still`. `lune run tools/trailer/upload <spec.yaml> build/thumbs` uploads the rendered `thumb-N.png` files and sets them as the live place's detail-page thumbnails (needs `ROBLOX_OPEN_CLOUD_KEY` and `ROBLOX_CREATOR_USER_ID` or `_GROUP_ID`). CI renders a sample trailer and thumbnails as the `trailer` artifact. `lune run tools/trailer/series games/<name>/spec.yaml build/clips` writes a 5-10 clip series (hook -> payoff, reveal, before/after, rate-my, challenge) from the spec's `promo` brief, rendered by the same composition with captions kept inside the TikTok, Reels and Shorts safe zones.
+8. **Promote**: `lune run tools/trailer games/<name>/spec.yaml build/trailer.json` plans a 15-30 s vertical trailer (opening on the `peak` gameplay capture behind the title, with `Search "<exact title>" on Roblox` burned over every shot; genre hooks, the rarest collectibles, call to action) for the Remotion composition to render (`cd tools/trailer && npm install && npm run render -- out.mp4 --props=<plan.json>`). With `ELEVENLABS_API_KEY` set the plan also gets an original voice-over and transition SFX; `lune run tools/trailer/thumbs <spec.yaml> <captures dir> build/thumbs` plans 3-5 thumbnails from real gameplay captures (only the exact game name on top) for `npm run still`. `lune run tools/trailer/upload <spec.yaml> build/thumbs` uploads the rendered `thumb-N.png` files and sets them as the live place's detail-page thumbnails (needs `ROBLOX_OPEN_CLOUD_KEY` and `ROBLOX_CREATOR_USER_ID` or `_GROUP_ID`). CI renders a sample trailer and thumbnails as the `trailer` artifact. `lune run tools/trailer/series games/<name>/spec.yaml build/clips` writes a 5-10 clip series (hook -> payoff, reveal, before/after, rate-my, challenge) from the spec's `promo` brief, rendered by the same composition with captions kept inside the TikTok, Reels and Shorts safe zones; with `ELEVENLABS_API_KEY` set each clip also gets its own original voice-over reading its captions.
 9. **Run live ops**: the framework pays daily login streaks and runs scheduled events (boosts, limited items, weekend presets) from a remote config, so prices, odds and events change without republishing. `lune run tools/liveops <slug> <config.json>` validates the config and writes it to the game's `LiveConfig` DataStore; servers keep the last good config if the store is unreachable.
 10. **Draft the next games**: `lune run tools/factory ideas <trends.yaml> [build/analytics.json]` ranks templates by the trend notes (`rising` formats and unique-mechanic hooks) and the latest keep/kill verdicts, then drafts one spec per hook with invented names, its hook as `uniqueMechanic`, and its own numbers. Only drafts that pass the spec schema and the distinctness gate are kept; they go to `games/_drafts/` for the owner to approve. Nothing is published. Sample input: `tests/fixtures/ideas/`.
 
+## Templates
+
+| Template | Loop |
+| --- | --- |
+| `simulator` | train, hatch eggs, unlock zones, rebirth |
+| `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth |
+| `obby` | stages and checkpoints |
+| `collector` | collect off a belt into a base, lock it, steal and trade |
+| `grow` | plant seeds in plots, weather mutations, restocks |
+| `raise` | care for a creature that grows and evolves |
+| `tame` | tame wild creatures with a meter, build a roster and bond |
+| `rng` | roll for rarities with published odds, luck and pity |
+| `defense` | tower defense: place a loadout, survive waves |
+| `rpg` | classes, levels, abilities and gear drops (no factory schema yet) |
+| `fighter` | train stats, climb ranks, unlock original techniques (no factory schema yet) |
+
+## Spec fields
+
+Every spec takes `uniqueMechanic`, `promo` (`tone`, `hooks`, `moments`), optional `audience`, `style` and `social` (`friendBonus`, `invites`, `visits`, `stealShield`, `paidTrading`), plus `template`, `name`, `slug`, `theme`, `saveVersion`, `monetization` and `art`. Per template (schemas in `tools/factory/schemas/`):
+
+- `simulator`: `currencies`, `train`, `zones`, `egg`, `collection`, `inventory`, `rebirth`, `assets`, `publish`
+- `tycoon`: `currencies`, `cash`, `plots`, `buttons`, `idle`, `rebirth`
+- `obby`: `stages`, `assets`, `publish`
+- `collector`: `currencies`, `cash`, `base`, `belt`, `collection`, `lock`, `steal`, `trade`
+- `grow`: `currencies`, `coins`, `plots`, `seeds`, `slots`, `mutations`, `weather`, `expansion`, `restockSeconds`
+- `raise`: `currencies`, `coins`, `creature`, `care`, `growth`, `stages`, `evolutions`, `items`
+- `tame`: `zones`, `roster`, `taming`, `bond`, `collection`
+- `rng`: `roll`, `luck`, `pity`, `collection`
+- `defense`: `currencies`, `map`, `enemies`, `waves`, `levels`, `difficulties`, `loadout`, `summon`, `collection`, `match`, `rewards`
+
 ## Develop
 
-See [AGENTS.md](AGENTS.md) for the working agreement and local checks, and [docs/decisions.md](docs/decisions.md) for why things are the way they are.
+See [AGENTS.md](AGENTS.md) for the working agreement and local checks (`tools/ci-tools.sh` installs the pinned toolchain in CI, `tools/vendor.sh` fetches pinned third-party Luau), and [docs/decisions.md](docs/decisions.md) for why things are the way they are. `tests/Readme.spec.luau` fails when a template, tool or spec field is missing from this README.
