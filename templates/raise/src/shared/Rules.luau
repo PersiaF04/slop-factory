@@ -211,6 +211,7 @@ end
 -- What the owner's HUD shows: their own creature's stats, form and progress.
 function Rules.view(config: any, data: any): { [string]: any }
 	local form = Rules.form(config, data)
+	local goal, longGoal = Rules.goals(config, data)
 	return {
 		stats = data.stats,
 		growth = math.floor(data.growth),
@@ -220,7 +221,40 @@ function Rules.view(config: any, data: any): { [string]: any }
 		lineage = #data.sanctuary,
 		bonus = Rules.legacy(config, data),
 		canRelease = data.evolution ~= nil,
+		goal = goal,
+		longGoal = longGoal,
 	}
+end
+
+-- The HUD's two goals (#295): a short one, care for the lowest stat with its item, and a long
+-- one, the next form and the minutes to it at the lineage pace, or the release once evolved.
+function Rules.goals(config: any, data: any): (string, string)
+	local low, value = nil, math.huge
+	for stat in config.care.decay do
+		local level = data.stats[stat] or config.care.max
+		if level < value or (level == value and stat < low) then
+			low, value = stat, level
+		end
+	end
+	local short = `{low} {math.floor(value)}`
+	for _, item in config.items do
+		if item.stat == low then
+			short = `{item.name} -> {short}`
+			break
+		end
+	end
+	if data.evolution then
+		return short, config.lineage.name
+	end
+	local target = Rules.nextGrowth(config, data) :: number
+	local name = Rules.branch(config, data.cared).name -- the form its care is steering to
+	for _, stage in config.stages do
+		if stage.growth == target then
+			name = stage.name
+		end
+	end
+	local pace = config.growth.perMinute * Rules.legacy(config, data)
+	return short, `{name}: {math.ceil((target - data.growth) / pace)} min`
 end
 
 -- The HUD's growth line, e.g. "Growth 150 / 400", or "Fully grown" once evolved.
