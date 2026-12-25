@@ -42,6 +42,7 @@ local SPECS = {
 	AssetsPlan = require("./AssetsPlan.spec"),
 	Publish = require("./Publish.spec"),
 	AssetsCommand = require("./AssetsCommand.spec"),
+	Distinct = require("./Distinct.spec"),
 }
 
 local passed, failed = 0, 0
