@@ -16,7 +16,9 @@ export type Piece = { anchor: string, tool: string, prompt: string, size: { numb
 Prompts.TOOLS = { "mesh", "procedural", "scene" }
 
 -- Templates with their own list; the rest use the default.
-Prompts.TEMPLATES = {} :: { [string]: { pieces: (spec: any, kit: any) -> { Piece } } }
+Prompts.TEMPLATES = {
+	simulator = require("../../../templates/simulator/art"),
+} :: { [string]: { pieces: (spec: any, kit: any) -> { Piece } } }
 
 -- The shared look every prompt ends with: the spec's theme and the rules for original art.
 function Prompts.style(spec: any): string
