@@ -251,19 +251,32 @@ fumble.Parent = remotes
 local lastFumble: { [Player]: number } = {}
 
 local rng = Random.new()
-local pityPool = if #Config.collection.rarities > 1 -- one rarity: nothing rarer to promise
-	then Collectibles.new(Rules.pityPool(Config))
-	else nil
-local function buy(player: Player, data: any, restricted: boolean, choice: string?)
+-- Per-zone eggs (#793): each egg rolls its own pets, with its own pity pool (none when the egg
+-- has nothing rarer than its commonest pets to promise).
+local eggs = {}
+for _, egg in Rules.eggs(Config) do
+	local pity = Rules.pityPool(Config, egg.id)
+	eggs[egg.id] = {
+		egg = egg,
+		pool = Collectibles.new(Rules.eggPool(Config, egg.id)),
+		pity = if #pity.rarities > 0 then Collectibles.new(pity) else nil,
+	}
+end
+local function buy(player: Player, data: any, restricted: boolean, choice: string?, eggId: string)
+	local hatcher = eggs[eggId]
+	if not hatcher or not Rules.isUnlocked(Config, data, eggId) then
+		return -- an egg sells only in a zone the player owns
+	end
 	local boost = luck(player) -- lookups may yield: finish them before spending
 	local rolled: any = nil -- the egg roll's pet; nil for a chosen pet bought outright
 	local id, cost = RandomPolicy.purchase(
 		restricted,
-		collection,
-		Config.egg.cost,
+		hatcher.pool,
+		hatcher.egg.cost,
 		choice,
 		function()
-			local pool = if pityPool and Rules.pityLeft(data) == 1 then pityPool else collection
+			local pity = hatcher.pity
+			local pool = if pity and Rules.pityLeft(data) == 1 then pity else hatcher.pool
 			rolled = Odds.roll(pool, boost, function()
 				return rng:NextNumber()
 			end)
@@ -314,15 +327,19 @@ remote("Spin", {}, function(player, data)
 	end
 end)
 
-remote("HatchEgg", {}, function(player, data)
-	buy(player, data, eggIsPaid and policy.restricted(player), nil)
+local eggIds = {}
+for id in eggs do
+	table.insert(eggIds, id)
+end
+remote("HatchEgg", { `enum({table.concat(eggIds, "|")})` }, function(player, data, eggId)
+	buy(player, data, eggIsPaid and policy.restricted(player), nil, eggId)
 end)
 local petIds = {}
 for _, pet in Config.collection.collectibles do
 	table.insert(petIds, pet.id)
 end
 remote("BuyPet", { `enum({table.concat(petIds, "|")})` }, function(player, data, choice)
-	buy(player, data, true, choice)
+	buy(player, data, true, choice, Rules.pet(Config, choice).zone or Config.zones[1].id)
 end)
 
 -- Pet trading: two players tap Trade near each other, offer up to Rules.TRADE.size unequipped
