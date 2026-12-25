@@ -44,11 +44,11 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `collector` | collect off a belt into a base, lock it, steal and trade, rebirth for a lasting Cash bonus, an index that outlives rebirths, rebirths and index size on the player list, offline earnings, always a next and a longer goal on the HUD |
 | `grow` | plant seeds in plots, weather mutations, restocks, always a next and a longer goal on the HUD |
 | `raise` | care for a creature that grows and evolves, release it to the sanctuary for a lasting bonus |
-| `tame` | tame wild creatures with a meter, build a roster and bond, always a next and a longer goal on the HUD, daily lure streak, an hourly rare-spawn Surge and overnight follower bond |
+| `tame` | tame wild creatures with a meter, build a roster and bond (trade creatures with both players confirming), always a next and a longer goal on the HUD, daily lure streak, an hourly rare-spawn Surge and overnight follower bond |
 | `rng` | roll for rarities with published odds, luck and pity; 1%-or-rarer rolls are announced server-wide |
 | `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection) with a pity meter, a daily login streak, always a next and a longer goal on the HUD |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons; HUD always shows a next and a longer goal |
-| `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses; the HUD always shows the next and the longer goal |
+| `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses, buy dojo gear with raid coins; the HUD always shows the next and the longer goal |
 
 Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today (every template has one, and a `uniqueMechanic` of its own); `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template. Every game can mount the framework's accessibility settings panel (`AccessibilityPanel.mount`), so players can change text size, reduced motion and camera shake on any device; the server saves the choices per player.
 
