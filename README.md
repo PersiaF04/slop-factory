@@ -48,7 +48,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 | `rng` | roll for rarities with published odds, luck and pity |
 | `defense` | tower defense: place a loadout, survive waves, wins pay summons (no Robux needed for the collection), always a next and a longer goal on the HUD |
 | `rpg` | classes, levels, abilities, gear drops, quests, parties and dungeons |
-| `fighter` | train stats, climb ranks, unlock original techniques, transform, raid bosses |
+| `fighter` | train stats, climb ranks, unlock original techniques, earn avatar transformation tiers (ranks, raid clears), raid bosses |
 
 Each genre's benchmark in [`docs/benchmarks/`](docs/benchmarks/) lists the mechanics players expect from it today (every template has one, and a `uniqueMechanic` of its own); `tests/Benchmarks.spec.luau` fails when a template lacks one, except gaps that name the #295 part lifting that template.
 
