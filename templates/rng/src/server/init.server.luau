@@ -242,6 +242,7 @@ task.spawn(function()
 			onboarding.publish(player)
 			local data = saves.get(player)
 			if data then
+				data.seenAt = os.time() -- the overnight clock, fresh in case the server stops
 				player:SetAttribute("Luck", luck(player, data))
 				player:SetAttribute("PotionRestricted", policy.restricted(player))
 				local owns = function(passId)
@@ -262,6 +263,17 @@ local function onPlayerAdded(player: Player)
 	if data and player.Parent then
 		analytics.joined(player)
 		onboarding.start(player, next(data.index) ~= nil)
+		-- Return hook: the free rolls the wisps made overnight, before the HUD reads the save.
+		local away, best = Rules.offline(Config, pools, data, os.time(), function(pool)
+			return Odds.roll(pool, luck(player, data), function()
+				return rng:NextNumber()
+			end)
+		end)
+		if best and Rules.better(Config, pools.all, data, best) then
+			Rules.equip(data, best.id)
+		end
+		player:SetAttribute("AwayRolls", away)
+		player:SetAttribute("AwayBest", best and best.id)
 		player:SetAttribute("Dry", data.dry)
 		player:SetAttribute("Equipped", data.equipped)
 		-- Return hook: today's streak potions, once per day on the server clock.
