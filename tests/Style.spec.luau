@@ -1,4 +1,5 @@
 local fs = require("@lune/fs")
+local Audience = require("../tools/factory/audience")
 local Contrast = require("../packages/framework/src/Contrast")
 local Spec = require("../tools/factory/spec")
 local Style = require("../packages/framework/src/Style")
@@ -47,5 +48,29 @@ return function(t)
 		t.expect(spec and spec.style == "anime" and #errors == 0, table.concat(errors, "\n"))
 		local _, bad = Spec.parse(sample .. "\nstyle: sparkly\n", "simulator")
 		t.expect(#bad == 1 and string.find(bad[1], "style", 1, true), table.concat(bad, "\n"))
+	end)
+
+	t.test("Style.VIOLENCE agrees with the factory's audience tiers", function()
+		local count = 0
+		for _, tier in Audience.TIERS do
+			t.expect(Style.VIOLENCE[tier.id] == tier.violence, tier.id)
+			count += 1
+		end
+		for _ in Style.VIOLENCE do
+			count -= 1
+		end
+		t.expect(count == 0, "Style.VIOLENCE has a tier the factory lacks")
+	end)
+
+	t.test("anime is toned down for all-ages and full from teen up", function()
+		local kids, teen = Style.forAudience("anime", nil), Style.forAudience("anime", "teen")
+		t.expect(teen == Style.get("anime") and Style.forAudience("anime", "mature") == teen)
+		t.expect(kids.impactFrame <= 0.04 and kids.titleCard.seconds <= 2)
+		for _, aura in kids.auras do
+			t.expect(aura.color ~= "#f03e3e", "no red auras at all-ages")
+		end
+		t.expect(Style.get("anime").auras[3].color == "#f03e3e", "the shared preset is not changed")
+		t.expect(#kids.auras == #teen.auras and kids.font == teen.font)
+		t.expect(not pcall(Style.forAudience, "anime", "toddler"))
 	end)
 end

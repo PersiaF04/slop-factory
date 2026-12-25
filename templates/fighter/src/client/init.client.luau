@@ -15,7 +15,7 @@ local OnboardingHint = require(Framework.OnboardingHint)
 local Style = require(Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("FighterRemotes")
 local player = Players.LocalPlayer
-local style = Style.get(Config.style)
+local style = Style.forAudience(Config.style, Config.audience)
 local font = (Enum.Font :: any)[style.font]
 
 local gui = Instance.new("ScreenGui")
