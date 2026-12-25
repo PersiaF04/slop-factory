@@ -29,7 +29,45 @@ local function reply(body: any)
 	return { ok = true, status = 200, body = body }
 end
 
+local function withIds(products: { number }, passes: { number }): any
+	local function entries(ids)
+		local list = {}
+		for _, id in ids do
+			table.insert(list, { id = id, name = "x" })
+		end
+		return list
+	end
+	return {
+		slug = "demo",
+		publish = SPEC.publish,
+		monetization = { products = entries(products), passes = entries(passes) },
+	}
+end
+
 return function(t)
+	t.test("live refuses placeholder or repeated ids, naming each path, even as a dry run", function()
+		for _, dryRun in { false, true } do
+			local result, calls = run({ spec = withIds({ 1 }, { 2000000, 2000000 }), target = "live", dryRun = dryRun })
+			t.expect(result.status == "failed" and #calls == 0)
+			t.expect(string.find(result.message, "monetization.products[0].id", 1, true) ~= nil)
+			t.expect(string.find(result.message, "monetization.passes[0].id (2000000 is repeated)", 1, true) ~= nil)
+			t.expect(string.find(result.message, "monetization.passes[1].id", 1, true) ~= nil)
+		end
+	end)
+
+	t.test("dev only warns about placeholder ids and still publishes", function()
+		local result, calls = run({ spec = withIds({ 1 }, {}) })
+		t.expect(result.status == "published" and #calls == 1)
+		t.expect(result.warnings ~= nil and string.find(result.warnings[1], "products[0].id", 1, true) ~= nil)
+		t.expect(run({ spec = withIds({ 1 }, {}), dryRun = true }).warnings ~= nil)
+	end)
+
+	t.test("a spec with real distinct ids, or none, is clean", function()
+		local result = run({ spec = withIds({ 1000001 }, { 1000002 }), target = "live" })
+		t.expect(result.status == "published" and result.warnings == nil)
+		t.expect(run({ target = "live" }).warnings == nil)
+	end)
+
 	t.test("dry run reports the plan and makes no request", function()
 		local result, calls = run({ dryRun = true, key = nil })
 		t.expect(result.status == "dry-run" and #calls == 0)

@@ -17,7 +17,31 @@ export type Options = {
 	sleep: (number) -> (),
 }
 
-function Publish.run(opts: Options): { status: string, message: string }
+export type Result = { status: string, message: string, warnings: { string }? }
+
+-- Monetization ids that cannot be real Roblox ids: placeholders below 1000000, or repeated.
+function Publish.placeholderIds(spec: any): { string }
+	local found, seen = {}, {}
+	local monetization = spec.monetization or {}
+	for _, kind in { "products", "passes" } do
+		for _, entry in monetization[kind] or {} do
+			seen[entry.id] = (seen[entry.id] or 0) + 1
+		end
+	end
+	for _, kind in { "products", "passes" } do
+		for i, entry in monetization[kind] or {} do
+			local path = `monetization.{kind}[{i - 1}].id`
+			if type(entry.id) ~= "number" or entry.id < 1000000 then
+				table.insert(found, `{path} ({entry.id} is below 1000000)`)
+			elseif seen[entry.id] > 1 then
+				table.insert(found, `{path} ({entry.id} is repeated)`)
+			end
+		end
+	end
+	return found
+end
+
+function Publish.run(opts: Options): Result
 	local config = opts.spec.publish
 	if not config then
 		return { status = "skipped", message = `{opts.spec.slug} has no publish block` }
@@ -27,6 +51,21 @@ function Publish.run(opts: Options): { status: string, message: string }
 	if not placeId then
 		return { status = "failed", message = `unknown target {opts.target}` }
 	end
+	local bad = Publish.placeholderIds(opts.spec)
+	if #bad > 0 and opts.target == "live" then
+		return {
+			status = "failed",
+			message = `{opts.spec.slug} has placeholder monetization ids; replace {table.concat(bad, ", ")}`,
+		}
+	end
+	local result = Publish.attempt(opts, config, placeId)
+	if #bad > 0 then
+		result.warnings = { `placeholder monetization ids to replace before live: {table.concat(bad, ", ")}` }
+	end
+	return result
+end
+
+function Publish.attempt(opts: Options, config: any, placeId: number): Result
 	local what = `{opts.spec.slug} to {opts.target} place {placeId} (universe {config.universeId})`
 	if opts.dryRun then
 		return { status = "dry-run", message = `would publish {what}` }
@@ -62,8 +101,8 @@ function Publish.run(opts: Options): { status: string, message: string }
 end
 
 -- The place, then (once it is published) any spec badge still missing a badgeId.
-function Publish.all(opts: Options, icon: () -> string): { { status: string, message: string } }
-	local results: { { status: string, message: string } } = { Publish.run(opts) }
+function Publish.all(opts: Options, icon: () -> string): { Result }
+	local results: { Result } = { Publish.run(opts) }
 	if results[1].status == "published" then
 		table.insert(
 			results,

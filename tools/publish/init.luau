@@ -32,6 +32,9 @@ local PREFIX =
 	{ skipped = "::notice::publish skipped: ", failed = "::error::", created = "::warning::" }
 for _, result in results do
 	print((PREFIX[result.status] or "") .. result.message)
+	for _, warning in result.warnings or {} do
+		print(`::warning::{warning}`)
+	end
 end
 -- The maturity label and answers the owner confirms in Creator Hub, in the job summary.
 local summary = process.env.GITHUB_STEP_SUMMARY
