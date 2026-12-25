@@ -195,6 +195,11 @@ for index, parts in Rules.layout(Config) do
 				if data and player and os.clock() - (lastDeath[player] or 0) > 1 then
 					lastDeath[player] = os.clock()
 					Rules.died(data)
+					local deaths = player:FindFirstChild("leaderstats")
+					deaths = deaths and deaths:FindFirstChild("Deaths")
+					if deaths then
+						deaths.Value = data.deaths
+					end
 					spawnAt(player, data.stage)
 				end
 			end)
@@ -308,6 +313,8 @@ Players.PlayerAdded:Connect(function(player)
 	stats.Name = "leaderstats"
 	local stage = Instance.new("IntValue")
 	stage.Name, stage.Value, stage.Parent = "Stage", data.stage, stats
+	local deaths = Instance.new("IntValue") -- the funny-fail counter, shown on the player list
+	deaths.Name, deaths.Value, deaths.Parent = "Deaths", data.deaths, stats
 	stats.Parent = player
 	setStage(player, data.stage)
 	player:SetAttribute("Skips", data.currencies.skips)
