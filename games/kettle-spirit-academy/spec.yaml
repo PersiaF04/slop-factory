@@ -61,8 +61,8 @@ attack: { cooldown: 0.5 }
 raids:
   - { id: rust_golem, name: Rust Golem, health: 3000, reward: 180 }
   - { id: frost_toaster, name: Frost Toaster, health: 25000, reward: 1100 }
-# Ascension: at `total * growth ^ ascensions` stats, reset them for +`bonus` training each.
-ascension: { name: Reboil, total: 2500, growth: 1.6, bonus: 0.5 }
+# Ascension: at `total * (1 + growth * ascensions)` stats, reset them for +`bonus` training.
+ascension: { name: Reboil, total: 1200, growth: 0.6, bonus: 0.5 }
 # PvP duels at base technique damage; a win pays `reward` for the first `dailyWins` a day.
 duel: { health: 180, reward: 45, dailyWins: 5, inviteSeconds: 30 }
 # Return hooks: daily streak coins, coins per hour away (up to maxHours) and a timed event.
