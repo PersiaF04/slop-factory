@@ -11,6 +11,7 @@ local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Rpg.Config)
 local Dungeon = require(ReplicatedStorage.Rpg.Dungeon)
 local Actions = require(Framework.device.Actions)
+local Hooks = require(ReplicatedStorage.Rpg.Hooks)
 local Hud = require(ReplicatedStorage.Rpg.Hud)
 local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
@@ -300,6 +301,28 @@ for index, item in store do
 		end
 	end)
 end
+
+-- Return hooks: the daily XP claim (its result shows on the button) and the Emberfall banner.
+local daily = button({
+	Text = Hooks.TEXT.daily,
+	Size = UDim2.fromScale(0.16, 0.06),
+	Position = UDim2.fromScale(0.02, 0.1),
+}, function()
+	remotes.ClaimDaily:FireServer()
+end)
+remotes:WaitForChild("DailyResult").OnClientEvent:Connect(function(paid: number, streak: number)
+	daily.Text = Hooks.dailyText(paid, streak)
+	task.delay(4, function()
+		daily.Text = Hooks.TEXT.daily
+	end)
+end)
+local banner = label({ Size = UDim2.fromScale(0.4, 0.05), Position = UDim2.fromScale(0.3, 0.84) })
+task.spawn(function()
+	while true do
+		banner.Text = Hooks.eventText(workspace:GetServerTimeNow())
+		task.wait(1)
+	end
+end)
 
 bindAbility(player:GetAttribute("Class") or "")
 render()
