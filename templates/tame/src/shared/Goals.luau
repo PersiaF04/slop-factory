@@ -16,6 +16,7 @@ Goals.TEXT = {
 	zone = "Bond %d/%d to open %s",
 	collect = "Tame every creature: %d/%d",
 	maxed = "Bond every creature to Lv %d: %d/%d",
+	release = "Release %s for +10%% bond forever",
 }
 
 local function totalBond(roster: any): number
@@ -63,6 +64,13 @@ function Goals.short(config: any, roster: any): string
 	end
 	if best then
 		return string.format(Goals.TEXT.tame, best.name, named(config.zones, best.zone).name)
+	end
+	-- A max-level creature: release it (the prestige loop).
+	for _, creature in roster do
+		if Rules.level(config, creature.bond) >= config.bond.maxLevel then
+			local name = named(config.collection.collectibles, creature.id).name
+			return string.format(Goals.TEXT.release, name)
+		end
 	end
 	-- Otherwise the follower closest to its next level.
 	local soonest, wait = nil, math.huge
