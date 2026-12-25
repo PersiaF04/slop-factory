@@ -5,6 +5,13 @@ name: Raise a Puffling
 slug: raise-a-puffling
 uniqueMechanic: Feed, wash and play with one puffling so its care stats decide which form it evolves into
 # Short-form clip brief (#205); not shipped in the game.
+comedy:
+  premise: "One very round puffling with very big feelings about bath time."
+  cast:
+    - { who: "Puffling", flaw: "refuses baths but loves puddles" }
+    - { who: "Storm Puff", flaw: "sulks into a tiny rain cloud" }
+  gags: ["feeding time turns into a crumb explosion", "the Bounce Ball always bonks you back", "the Cloud Pillow is too soft to escape", "each evolution comes with a dramatic spin", "the puffling copies your emote badly"]
+  fails: ["neglected stats make it flop over sighing", "a missed wash ends in a soapy sneeze blast"]
 promo:
   tone: silly
   hooks:

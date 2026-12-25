@@ -37,4 +37,26 @@ return {
 		},
 		{ id = "sizzle_comet", name = "Sizzle Comet", stat = "power", requires = 400, damage = 75 },
 	},
+	-- At `total` stats a fighter may transform for `seconds`: training and damage times
+	-- `multiplier`, then `cooldown` seconds before the next one.
+	transformation = {
+		name = "Breakfast Ascension",
+		total = 2000,
+		multiplier = 2,
+		seconds = 30,
+		cooldown = 120,
+	},
+	-- PvE raid bosses: every fighter who dealt damage gets `reward` coins once when it falls.
+	-- Hits are server-paced by `attack.cooldown`; damage is the technique's times the multiplier.
+	attack = { cooldown = 0.5 },
+	raids = {
+		{ id = "kettle_titan", name = "Kettle Titan", health = 2500, reward = 150 },
+		{ id = "storm_waffle", name = "Storm Waffle", health = 20000, reward = 900 },
+	},
+	-- Product and pass ids are placeholders until the game's products exist on Roblox.
+	-- Instant Transform skips the total and the cooldown; Training Boost multiplies training.
+	monetization = {
+		products = { { id = 51, name = "Instant Transform", grant = { action = "transform" } } },
+		passes = { { id = 52, name = "Training Boost", perk = { train = 2 } } },
+	},
 }

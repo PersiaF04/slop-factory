@@ -65,3 +65,7 @@ Anime games on Roblox are often taken down by copyright claims, so `tests/IpGuar
 ## Jest Roblox is vendored from npm and converted by darklua (2026-12-25)
 
 The Wally registry is not reachable from every agent sandbox, but npm is, and jsdotlua publishes Jest Roblox 3.10.0 there. Its modules require each other by string path (`@pkg/@jsdotlua/...`), which a place can't resolve, so `tools/vendor.sh` runs darklua (pinned in `rokit.toml`) to rewrite them to instance paths and writes the tree to `vendor/Jest`. Ranges in the npm packages float, so one SHA-256 over the whole resolved tree pins it: any changed dependency fails the vendor step until it is reviewed and the hash updated. `tests/Vendor.spec.luau` fails if a live string require survives (#96).
+
+## The engine test place enables loadstring (2026-12-25)
+
+Jest Roblox loads each suite with `loadstring` when `debug.loadmodule` is unavailable, so `tests/engine/default.project.json` sets `ServerScriptService.LoadStringEnabled`. Only that private test place sets it; no game or template project does. `EngineTests` splits the suites across shards round-robin by name and passes Jest a `testPathPattern` for its share, because Jest Roblox has not ported `--shard` (#96).

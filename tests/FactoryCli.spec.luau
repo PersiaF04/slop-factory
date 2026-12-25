@@ -18,6 +18,14 @@ return function(t)
 		t.expect(Cli.parse({ "new", "simulator", "spec.json" }) == nil)
 	end)
 
+	t.test("ideas takes a trends file and an optional report", function()
+		local cmd = Cli.parse({ "ideas", "notes/trends.yaml", "build/analytics.json" })
+		t.expect(
+			cmd ~= nil and cmd.spec == "notes/trends.yaml" and cmd.report == "build/analytics.json"
+		)
+		t.expect(Cli.parse({ "ideas", "trends.yaml" }) ~= nil and Cli.parse({ "ideas" }) == nil)
+	end)
+
 	t.test("Luau literals are deterministic and readable", function()
 		t.expect(
 			Generate.literal({ b = 2.5, a = 'x"y', c = true }, 0)
