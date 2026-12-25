@@ -28,6 +28,7 @@ local Quests = require(ReplicatedStorage.Rpg.Quests)
 local RandomPolicy = require(Framework.RandomPolicy)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
+local RewardFx = require(Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
@@ -122,6 +123,18 @@ local bagSent = event("Bag") -- (inventory) to the player after every change
 local openBoard = event("OpenBoard") -- (quests) to the player at the board
 local invited = event("Invited") -- (host's display name) to an invited player
 local goalsSent = event("Goals") -- (Rules.goals) to the player after every change
+local toasts = event("RewardToast") -- ({ player, item, rarity }) to everyone on a rare drop
+
+-- Adds a drop to the owner's bag; a Rare or better one is toasted server-wide (social proof).
+local function loot(owner: Player, data: any, item: any)
+	if bag(owner):add(data, item.id) then -- a full bag drops it
+		RewardFx.toast(toasts, Config.gear.rarities, {
+			player = owner.DisplayName,
+			item = item.name,
+			rarity = item.rarity,
+		})
+	end
+end
 
 -- Level, XP, points and class as attributes for the HUD; stats onto the humanoid.
 function sync(player: Player, data: any)
@@ -196,7 +209,7 @@ local function openChest(run: any)
 			return Odds.roll(pool, 1, random)
 		end, guaranteed or nil)
 	do
-		bag(owner):add(data, item.id)
+		loot(owner, data, item)
 	end
 	sync(owner, data)
 end
@@ -229,7 +242,7 @@ local function kill(player: Player, data: any, body: BasePart)
 		return Odds.roll(gearPool, 1, random)
 	end)
 	if item then
-		bag(player):add(data, item.id) -- a full bag drops it
+		loot(player, data, item)
 	end
 	sync(player, data)
 	if entry.run then

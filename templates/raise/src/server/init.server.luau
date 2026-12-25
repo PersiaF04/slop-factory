@@ -8,6 +8,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Raise.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
@@ -28,7 +29,11 @@ local saves = Saves.new({
 	storeName = Config.name,
 	schema = SaveSchema.new({
 		version = Config.saveVersion,
-		defaults = Rules.defaults(Config),
+		defaults = (function()
+			local defaults = Rules.defaults(Config)
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
 		migrations = Rules.migrations,
 	}),
 })
@@ -77,6 +82,13 @@ local passes = Monetization.start({
 
 local remotes = Instance.new("Folder")
 remotes.Name, remotes.Parent = "RaiseRemotes", ReplicatedStorage
+
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
+Accessibility.serve(saves, function(name)
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, remotes
+	return event
+end)
 -- Server -> client: the player's own creature (stats, form, growth).
 local sync = Instance.new("RemoteEvent")
 sync.Name, sync.Parent = "CreatureSync", remotes
