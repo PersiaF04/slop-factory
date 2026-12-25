@@ -186,6 +186,20 @@ function Rules.goals(config: any, data: any): { next: any?, long: any? }
 	return { next = nearest, long = long }
 end
 
+-- Game-feel moments between two HUD views (nil before the first): stat points gained, coins
+-- spent on gear, a rank up or a technique unlocked (both a "wow").
+function Rules.moments(prev: any?, now: any): { [string]: any }
+	if not prev then
+		return {}
+	end
+	return {
+		trained = if now.total > prev.total then now.total - prev.total else nil,
+		gear = now.gear > prev.gear,
+		rankUp = now.rank ~= prev.rank,
+		unlocked = #now.techniques > #prev.techniques,
+	}
+end
+
 -- A fresh save: no coins, untrained stats and no timers.
 function Rules.defaults(config: any): { [string]: any }
 	local currencies, stats = {}, {}

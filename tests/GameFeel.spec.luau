@@ -13,7 +13,6 @@ local PENDING = {
 	rng = true,
 	defense = true,
 	rpg = true,
-	fighter = true,
 }
 
 return function(t)

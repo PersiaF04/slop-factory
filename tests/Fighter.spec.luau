@@ -173,4 +173,16 @@ return function(t)
 		)
 		t.expect(string.find(server, "data.seenAt = os.time()", 1, true))
 	end)
+	t.test("game-feel moments: training pops its gain, rank ups and unlocks are a wow", function()
+		local before = Rules.view(Config, { stats = { power = 24, speed = 0, spirit = 0 } })
+		t.expect(next(Rules.moments(nil, before)) == nil, "the first sync plays nothing")
+		local after =
+			Rules.view(Config, { gear = 1, stats = { power = 26, speed = 0, spirit = 0 } })
+		local moments = Rules.moments(before, after)
+		t.expect(moments.trained == 2 and moments.gear and moments.unlocked, "Crash Spoon at 25")
+		t.expect(not moments.rankUp and not Rules.moments(after, after).trained)
+		local ranked =
+			Rules.view(Config, { gear = 1, stats = { power = 100, speed = 0, spirit = 0 } })
+		t.expect(Rules.moments(after, ranked).rankUp)
+	end)
 end
