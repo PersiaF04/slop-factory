@@ -135,6 +135,7 @@ local SPECS = {
 	Scorecard = require("./Scorecard.spec"),
 	Market = require("./Market.spec"),
 	IdeasMarket = require("./IdeasMarket.spec"),
+	Retro = require("./Retro.spec"),
 	LiveEvents = require("./LiveEvents.spec"),
 	RemoteConfig = require("./RemoteConfig.spec"),
 	LiveOps = require("./LiveOps.spec"),
