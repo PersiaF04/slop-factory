@@ -7,6 +7,20 @@ local Style = require("../packages/framework/src/Style")
 local SCHEMAS = "tools/factory/schemas"
 -- Fields tools/factory/spec.luau adds to every template's schema.
 local SHARED_FIELDS = { "uniqueMechanic", "audience", "style", "promo", "social" }
+-- The README and the detail docs it moved its long sections into.
+local DOCS = {
+	"README.md",
+	"docs/owner-guide.md",
+	"docs/spec.md",
+	"docs/factory-cli.md",
+	"docs/checks.md",
+	"docs/publish.md",
+	"docs/measure.md",
+	"docs/promote.md",
+	"docs/liveops.md",
+	"docs/templates.md",
+	"docs/framework.md",
+}
 
 local function sorted(names: { string }): { string }
 	table.sort(names)
@@ -84,7 +98,7 @@ return function(t)
 	-- Commands are read out of backtick spans and standalone lines only, so prose
 	-- words after a command are never mistaken for its arguments.
 	t.test("documented lune commands still exist", function()
-		for _, doc in { "README.md", "docs/owner-guide.md" } do
+		for _, doc in DOCS do
 			local text = fs.readFile(doc)
 			local commands = {}
 			for cmd in string.gmatch(text, "`(lune run tools/[^`\n]+)`") do
@@ -134,6 +148,23 @@ return function(t)
 			end
 		end
 	end)
+
+	t.test("every relative link in the README and its detail docs resolves", function()
+		for _, doc in DOCS do
+			local dir = string.match(doc, "^(.*)/") or "."
+			for target in string.gmatch(fs.readFile(doc), "%]%(([^)%s]+)%)") do
+				local path = string.match(target, "^([^#]*)")
+				if path ~= "" and not string.match(path, "^%a+:") then
+					local full = `{dir}/{path}`
+					t.expect(
+						fs.isFile(full) or fs.isDir(full),
+						`{doc}: link {target} does not resolve`
+					)
+				end
+			end
+		end
+	end)
+
 	t.test("the factory loop numbers each step once, in order", function()
 		-- A union merge that keeps both sides of a step leaves it twice; one line per step.
 		local loop = string.match(readme, "## The factory loop\n(.-)\n## ") or ""
