@@ -12,6 +12,7 @@ local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local Style = require(ReplicatedStorage.Framework.Style)
 local Rules = require(ReplicatedStorage.Defense.Rules)
+local Trade = require(ReplicatedStorage.Defense.Trade)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local me = tostring(player.UserId)
@@ -177,11 +178,30 @@ local function row(className: string, text: string, onClick: (() -> ())?)
 		entry.Activated:Connect(onClick)
 	end
 end
+local trade: any = nil -- the server's view of an open trade (Trade.view), or nil
 local function refreshLobby()
 	for _, child in lobby:GetChildren() do
 		if child:IsA("GuiObject") then
 			child:Destroy()
 		end
+	end
+	if trade then -- an open trade: offer or take back owned units, see theirs, confirm
+		local tick = if trade.confirmed[2] then "✓ " else ""
+		row("TextLabel", `{tick}Their offer: {table.concat(trade.theirs, ", ")}`)
+		for id, level in profile.units do
+			local verb = if table.find(trade.mine, id) then "Take back" else "Offer"
+			row("TextButton", `{verb} {Rules.byId(units, id).name} Lv {level}`, function()
+				remotes.TradeOffer:FireServer(Trade.toggle(trade.mine, id))
+			end)
+		end
+		local confirmText = if trade.confirmed[1] then "Confirmed ✓" else "Confirm trade"
+		row("TextButton", confirmText, function()
+			remotes.TradeConfirm:FireServer()
+		end)
+		row("TextButton", "Cancel trade", function()
+			remotes.TradeCancel:FireServer()
+		end)
+		return
 	end
 	row("TextLabel", `Summon odds ({Config.summon.cost} {Config.summon.currency})`)
 	for _, odds in Odds.rows(Odds.weights(Config.collection.rarities, 1)) do
@@ -228,7 +248,26 @@ remotes.ProfileSync.OnClientEvent:Connect(function(next)
 	refreshLobby()
 	showGoals()
 end)
+remotes.TradeSync.OnClientEvent:Connect(function(view)
+	trade = view
+	refreshLobby()
+end)
 player:GetAttributeChangedSignal("SummonRestricted"):Connect(refreshLobby)
+-- Trade asks the nearest other player (30 studs); it opens once they tap Trade on you too.
+button("Trade", UDim2.fromScale(0.86, 0.86), function()
+	local mine = player.Character and player.Character:GetPivot().Position
+	local best, bestDistance = nil, 30
+	for _, other in Players:GetPlayers() do
+		local pivot = other ~= player and other.Character and other.Character:GetPivot()
+		local distance = mine and pivot and (pivot.Position - mine).Magnitude
+		if distance and distance <= bestDistance then
+			best, bestDistance = other, distance
+		end
+	end
+	if best then
+		remotes.TradeAsk:FireServer(best.UserId)
+	end
+end)
 refreshLobby()
 showGoals()
 
