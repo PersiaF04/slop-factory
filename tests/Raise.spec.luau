@@ -1,5 +1,5 @@
-local DailyStreak = require("../packages/framework/src/DailyStreak")
 local Economy = require("../packages/framework/src/Economy")
+local LiveOps = require("../packages/framework/src/LiveOps")
 local FriendBonus = require("../packages/framework/src/FriendBonus")
 local Config = require("../templates/raise/src/shared/Config")
 local Rules = require("../templates/raise/src/shared/Rules")
@@ -211,14 +211,32 @@ return function(t)
 		data.updatedAt, data.sanctuary = 0, { "jolly_puff" }
 		Rules.tick(Config, data, 1000, true, 0, 1)
 		t.expect(Rules.tick(Config, data, 1000 + 86400, true, 0, 1) == 120, "8 h cap, x1.25")
-		local daily, economy = Rules.daily(Config), Economy.new(Config.currencies)
 		local day = 20447 * 86400
-		t.expect(DailyStreak.next(daily, data, day) == 1, "a fresh save claims day 1")
-		t.expect(DailyStreak.claim(daily, economy, nil, data, day))
-		t.expect(not DailyStreak.claim(daily, economy, nil, data, day + 60), "once a day")
-		t.expect(
-			DailyStreak.claim(daily, economy, nil, data, day + 86400) and data.daily.streak == 2
-		)
+		local clock = day
+		local live = LiveOps.new({
+			config = Config.liveops,
+			saves = {
+				get = function()
+					return data
+				end,
+			},
+			economy = Economy.new(Config.currencies),
+			multipliers = {},
+			store = {
+				GetAsync = function()
+					return nil
+				end,
+			},
+			clock = function()
+				return clock
+			end,
+		})
+		t.expect(live.view(nil).ready and live.view(nil).day == 1, "a fresh save claims day 1")
+		t.expect(live.claim(nil))
+		clock = day + 60
+		t.expect(not live.claim(nil), "once a day")
+		clock = day + 86400
+		t.expect(live.claim(nil) and data.daily.streak == 2)
 		t.expect(data.currencies.Coins == 50, "20 then 30 coins")
 	end)
 
