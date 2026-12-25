@@ -12,6 +12,7 @@ local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Economy = require(Framework.Economy)
 local Monetization = require(Framework.Monetization)
+local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Grow.Rules)
@@ -32,6 +33,26 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 	end
 end)
 local analytics = Analytics.new()
+local coins = Config.currencies[1]
+-- First minute: one full grow loop, then aim to expand. The guarantee pays for a first seed.
+local onboarding = Onboarding.new({
+	steps = {
+		{ id = "BuySeed", hint = `Buy a {Config.seeds[1].name} seed at the shop` },
+		{ id = "Plant", hint = "Plant it in an empty bed" },
+		{ id = "Harvest", hint = "Harvest it when it is ripe" },
+		{ id = "Sell", hint = "Step on the sell stand to sell your crop" },
+	},
+	nextGoal = "Expand your plot for more beds",
+}, {
+	analytics = analytics,
+	grant = function(player)
+		local data = saves.get(player)
+		if data then
+			local amount = Config.seeds[1].cost
+			economy:apply(player, data, { currency = coins, amount = amount, reason = "Gameplay" })
+		end
+	end,
+})
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
@@ -92,15 +113,21 @@ local maxBed = Config.slots
 local bedCheck = Validate.integer(1, maxBed)
 
 remote("BuySeed", { Validate.oneOf(seedIds) }, function(player, data, id)
-	Rules.buySeed(Config, economy, player, data, id, os.time())
+	if Rules.buySeed(Config, economy, player, data, id, os.time()) then
+		onboarding.did(player, "BuySeed")
+	end
 end)
 remote("Plant", { bedCheck, Validate.oneOf(seedIds) }, function(player, data, bed, id)
 	local bonus, growth = perks(player)
-	Rules.plant(Config, data, bed, id, os.time(), growth, bonus)
+	if Rules.plant(Config, data, bed, id, os.time(), growth, bonus) then
+		onboarding.did(player, "Plant")
+	end
 end)
-remote("Harvest", { bedCheck }, function(_, data, bed)
+remote("Harvest", { bedCheck }, function(player, data, bed)
 	local weather = Rules.weather(Config, os.time())
-	Rules.harvest(Config, data, bed, os.time(), roll, weather and weather.boost)
+	if Rules.harvest(Config, data, bed, os.time(), roll, weather and weather.boost) then
+		onboarding.did(player, "Harvest")
+	end
 end)
 remote("Expand", {}, function(player, data)
 	Rules.expand(Config, economy, player, data)
@@ -126,6 +153,9 @@ local function buildPlot(player: Player, index: number)
 			and hit.Parent == player.Character
 			and Rules.sell(Config, economy, player, data) > 0
 		then
+			analytics.onboarding(player, "FirstCollect")
+			onboarding.rewarded(player)
+			onboarding.did(player, "Sell")
 			push(player, data)
 		end
 	end)
@@ -145,6 +175,8 @@ task.spawn(function()
 	while true do
 		task.wait(3)
 		for player in plotOf do
+			onboarding.tick(player)
+			onboarding.publish(player)
 			local data = saves.get(player)
 			if data then
 				Rules.restock(Config, data, os.time())
@@ -165,6 +197,8 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	analytics.joined(player)
+	local grown = next(data.seeds) ~= nil or next(data.beds) ~= nil or next(data.crops) ~= nil
+	onboarding.start(player, grown or data.extraSlots > 0 or economy:balance(data, coins) > 0)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -182,6 +216,7 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
+	onboarding.left(player)
 	Rules.release(plots, player)
 	if plotOf[player] then
 		plotOf[player]:Destroy()
