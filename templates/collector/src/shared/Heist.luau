@@ -3,11 +3,17 @@
 -- the character with its owner. `bases[owner]` holds lock timers; `steals[thief]` holds
 -- what the thief carries. The character stays in the victim's save until delivery, which
 -- moves it in one step after re-checking it, so a steal can never duplicate or lose one.
+-- An optional framework StealShield (the spec's social.stealShield) protects a robbed base.
 
 local Heist = {}
 
-function Heist.new(): any
-	return { bases = {}, steals = {} }
+function Heist.new(shield: any?): any
+	return { bases = {}, steals = {}, shield = shield }
+end
+
+-- Robbed recently: the steal shield keeps everyone out until it runs down.
+function Heist.shielded(heist: any, owner: any, now: number): boolean
+	return heist.shield ~= nil and heist.shield.protected(owner, now)
 end
 
 function Heist.isLocked(heist: any, owner: any, now: number): boolean
@@ -54,6 +60,8 @@ function Heist.grab(
 		return false, "can't steal now"
 	elseif Heist.isLocked(heist, victim, now) then
 		return false, "base locked"
+	elseif Heist.shielded(heist, victim, now) then
+		return false, "base shielded"
 	elseif distance > config.steal.range then
 		return false, "too far"
 	elseif not item or not item.equipped or Heist.carried(heist, victim)[uid] then
@@ -89,6 +97,9 @@ function Heist.deliver(
 		return nil, "storage full"
 	end
 	inventory:remove(victimData, steal.uid)
+	if heist.shield then
+		heist.shield.stolen(steal.victim, now)
+	end
 	return inventory:add(thiefData, steal.id)
 end
 
@@ -111,6 +122,9 @@ end
 -- Call when a player leaves: their lock and steals by or from them are called off.
 function Heist.forget(heist: any, player: any)
 	heist.bases[player] = nil
+	if heist.shield then
+		heist.shield.forget(player)
+	end
 	for thief, steal in heist.steals do
 		if thief == player or steal.victim == player then
 			heist.steals[thief] = nil
