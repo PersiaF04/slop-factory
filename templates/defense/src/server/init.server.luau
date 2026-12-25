@@ -9,6 +9,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Defense.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
@@ -38,7 +39,11 @@ local saves = Saves.new({
 	storeName = Config.name,
 	schema = SaveSchema.new({
 		version = Config.saveVersion,
-		defaults = Meta.defaults(Config),
+		defaults = (function()
+			local defaults = Meta.defaults(Config)
+			defaults.settings = Accessibility.defaults()
+			return defaults
+		end)(),
 		migrations = Meta.migrations,
 	}),
 })
@@ -88,11 +93,15 @@ end
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 remotes.Parent = ReplicatedStorage
+
 local function event(name: string): RemoteEvent
 	local remoteEvent = Instance.new("RemoteEvent")
 	remoteEvent.Name, remoteEvent.Parent = name, remotes
 	return remoteEvent
 end
+
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#342).
+Accessibility.serve(saves, event)
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
 		checks = checks,

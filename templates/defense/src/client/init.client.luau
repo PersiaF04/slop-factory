@@ -3,6 +3,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Defense.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
@@ -23,6 +25,15 @@ local font = (Enum.Font :: any)[style.font]
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "DefenseUI", false
+
+-- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
+-- which Feedback plays honour (#342).
+remotes:WaitForChild("SetAccessibility")
+local settings = Accessibility.defaults()
+remotes:WaitForChild("AccessibilitySync").OnClientEvent:Connect(function(next)
+	settings = next
+end)
+AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
 -- Text takes its font and outline from the spec's style (Style presets, #208).
 local function make(className: string, props: { [string]: any }, parent: Instance): any
@@ -125,7 +136,7 @@ end
 local function feel(before: any, after: any)
 	for _, event in Feel.events(Config, before, after, me) do
 		local opts =
-			{ at = event.spot and pads[event.spot], amount = event.amount, target = status }
+			{ at = event.spot and pads[event.spot], amount = event.amount, target = status, settings = settings }
 		if event.action == "Place" then
 			Feedback.play(gui, "Place", event.kind, opts)
 		elseif event.action == "Upgrade" then
