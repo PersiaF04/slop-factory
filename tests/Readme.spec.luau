@@ -134,4 +134,16 @@ return function(t)
 			end
 		end
 	end)
+	t.test("the factory loop numbers each step once, in order", function()
+		-- A union merge that keeps both sides of a step leaves it twice; one line per step.
+		local loop = string.match(readme, "## The factory loop\n(.-)\n## ") or ""
+		local steps = {}
+		for n in string.gmatch("\n" .. loop, "\n(%d+)%. %*%*") do
+			table.insert(steps, tonumber(n))
+		end
+		t.expect(#steps > 0, "README.md lacks the factory loop steps")
+		for i, n in steps do
+			t.expect(n == i, `factory loop step {i} is numbered {n}: keep the newer copy only`)
+		end
+	end)
 end
