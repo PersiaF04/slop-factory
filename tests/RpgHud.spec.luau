@@ -43,4 +43,37 @@ return function(t)
 		t.expect(gear.id == "bark_mail" and kind == "reward")
 		t.expect(select(2, Hud.drop(Config, {}, { i3 = { id = "sunforged_plate" } })) == "wow")
 	end)
+
+	t.test("reward layer: Rare and Epic drops reveal slower and toast the server", function()
+		local RewardFx = require("../packages/framework/src/RewardFx")
+		local rarities, sent = Config.gear.rarities, {}
+		local remote = {
+			FireAllClients = function(_, pull)
+				table.insert(sent, pull)
+			end,
+		}
+		t.expect(
+			RewardFx.revealSeconds(rarities, "Epic") > RewardFx.revealSeconds(rarities, "Common")
+		)
+		t.expect(
+			not RewardFx.toast(
+				remote,
+				rarities,
+				{ player = "A", item = "Ash Blade", rarity = "Common" }
+			)
+		)
+		t.expect(
+			RewardFx.toast(remote, rarities, { player = "A", item = "Wind Charm", rarity = "Rare" })
+		)
+		t.expect(
+			#sent == 1
+				and string.format(Hud.TEXT.reveal, "Epic", "Sunforged Plate")
+					== "Epic Sunforged Plate!"
+		)
+		local server = require("@lune/fs").readFile("templates/rpg/src/server/init.server.luau")
+		t.expect(
+			select(2, string.gsub(server, "loot%(", "")) == 3,
+			"every drop and chest item goes through loot"
+		)
+	end)
 end
