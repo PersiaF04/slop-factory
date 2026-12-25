@@ -1,3 +1,4 @@
+local Economy = require("../packages/framework/src/Economy")
 local Config = require("../templates/raise/src/shared/Config")
 local Rules = require("../templates/raise/src/shared/Rules")
 
@@ -47,5 +48,54 @@ return function(t)
 		t.expect(Rules.evolve(Config, data) == nil and Rules.form(Config, data).id == "jolly_puff")
 		t.expect(Rules.branch(Config, {}).id == "glutton_puff", "no care at all: first branch")
 		t.expect(Rules.branch(Config, { energy = 1 }).id == "storm_puff")
+	end)
+	t.test("shop items cost coins, restore a stat and count as care", function()
+		local economy = Economy.new(Config.currencies)
+		local data = { currencies = { Coins = 25 }, stats = { hunger = 90 }, cared = {} }
+		t.expect(Rules.care(Config, economy, nil, data, "sunberry"))
+		t.expect(
+			data.stats.hunger == 100 and data.cared.hunger == 1 and data.currencies.Coins == 15
+		)
+		local ok, reason = Rules.care(Config, economy, nil, data, "cloud_pillow")
+		t.expect(not ok and reason == "not enough Coins" and data.cared.energy == nil)
+		t.expect(not Rules.care(Config, economy, nil, data, "golden_apple"), "unknown item")
+	end)
+
+	t.test("growth needs every stat above the threshold; the pass speeds it", function()
+		local data = { growth = 0, stats = full(), cared = { energy = 1 } }
+		Rules.grow(Config, data, 60, 1)
+		t.expect(data.growth == 5)
+		Rules.grow(Config, data, 60, 2)
+		t.expect(data.growth == 15)
+		data.stats.mood = 49
+		Rules.grow(Config, data, 600, 1)
+		t.expect(data.growth == 15, "a neglected stat stops growth")
+		data.stats.mood, data.growth = 100, 990
+		t.expect(Rules.grow(Config, data, 120, 1).id == "storm_puff" and data.evolution)
+	end)
+
+	t.test("auto care tops up for free without steering evolution", function()
+		local data = { stats = { hunger = 10, mood = 80 }, cared = {} }
+		Rules.autoCare(Config, data, 60)
+		t.expect(data.stats.hunger == 60 and data.stats.mood == 80 and data.stats.energy == 100)
+		t.expect(next(data.cared) == nil)
+		local level, speed = Rules.perks(Config, function(id)
+			return id == 42
+		end)
+		t.expect(level == 60 and speed == 1)
+		level, speed = Rules.perks(Config, function()
+			return true
+		end)
+		t.expect(level == 60 and speed == 2)
+	end)
+
+	t.test("stage-up jumps one stage, then evolves, then refills", function()
+		local data = { growth = 30, stats = { hunger = 5 }, cared = { mood = 2 } }
+		t.expect(Rules.stageUp(Config, data) and data.growth == 100)
+		Rules.stageUp(Config, data)
+		t.expect(Rules.form(Config, data).id == "adult")
+		Rules.stageUp(Config, data)
+		t.expect(data.evolution == "jolly_puff" and Rules.nextGrowth(Config, data) == nil)
+		t.expect(Rules.stageUp(Config, data) and data.growth == 1000 and data.stats.hunger == 100)
 	end)
 end
