@@ -1,0 +1,10 @@
+{
+  "player": {
+    "clicksPerSecond": 4,
+    "sessionsPerDay": 2,
+    "sessionMinutes": 30
+  },
+  "deadZoneSeconds": 300,
+  "maxDailyIncomeGrowth": 20,
+  "rebirthPaybackSeconds": 1800
+}

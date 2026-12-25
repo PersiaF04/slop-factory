@@ -37,6 +37,7 @@ local SPECS = {
 	Inventory = require("./Inventory.spec"),
 	Trades = require("./Trades.spec"),
 	Simulator = require("./Simulator.spec"),
+	Sim = require("./Sim.spec"),
 	Dashboard = require("./Dashboard.spec"),
 	FactorySchema = require("./FactorySchema.spec"),
 	FactorySpec = require("./FactorySpec.spec"),
@@ -107,6 +108,7 @@ local SPECS = {
 	AnalyticsVerdict = require("./AnalyticsVerdict.spec"),
 	DailyStreak = require("./DailyStreak.spec"),
 	Readme = require("./Readme.spec"),
+	Market = require("./Market.spec"),
 	LiveEvents = require("./LiveEvents.spec"),
 	RemoteConfig = require("./RemoteConfig.spec"),
 	LiveOps = require("./LiveOps.spec"),
@@ -125,6 +127,7 @@ local SPECS = {
 	ObbyKit = require("./ObbyKit.spec"),
 	Leaderboards = require("./Leaderboards.spec"),
 	EngineShard = require("./EngineShard.spec"),
+	Benchmarks = require("./Benchmarks.spec"),
 }
 
 local passed, failed = 0, 0

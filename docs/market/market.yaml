@@ -1,0 +1,18 @@
+# Roblox market brief (#294), read by `factory ideas`; schema: tools/factory/market.schema.json.
+# Neutral seed (every genre heat 3, no evidence yet): the owner's research run replaces it.
+# Genres and mechanics only: never name a game to copy.
+as_of: "2026-12-25"
+genres:
+  - { genre: collector, heat: 3, evidence_date: "2026-12-25", source: neutral seed }
+  - { genre: defense, heat: 3, evidence_date: "2026-12-25", source: neutral seed }
+  - { genre: fighter, heat: 3, evidence_date: "2026-12-25", source: neutral seed }
+  - { genre: grow, heat: 3, evidence_date: "2026-12-25", source: neutral seed }
+  - { genre: obby, heat: 3, evidence_date: "2026-12-25", source: neutral seed }
+  - { genre: raise, heat: 3, evidence_date: "2026-12-25", source: neutral seed }
+  - { genre: rng, heat: 3, evidence_date: "2026-12-25", source: neutral seed }
+  - { genre: rpg, heat: 3, evidence_date: "2026-12-25", source: neutral seed }
+  - { genre: simulator, heat: 3, evidence_date: "2026-12-25", source: neutral seed }
+  - { genre: tame, heat: 3, evidence_date: "2026-12-25", source: neutral seed }
+  - { genre: tycoon, heat: 3, evidence_date: "2026-12-25", source: neutral seed }
+rising_mechanics: []
+saturated_loops: []

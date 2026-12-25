@@ -24,6 +24,7 @@ return {
 		{ amount = 25, cost = 15, id = "bounce_ball", name = "Bounce Ball", stat = "mood" },
 		{ amount = 40, cost = 20, id = "cloud_pillow", name = "Cloud Pillow", stat = "energy" },
 	},
+	lineage = { bonus = 0.25, name = "Release to the Puff Sanctuary" },
 	monetization = {
 		passes = {
 			{
@@ -46,7 +47,7 @@ return {
 		},
 	},
 	name = "Raise a Puffling",
-	saveVersion = 1,
+	saveVersion = 2,
 	slug = "raise-a-puffling",
 	stages = {
 		{ coins = 2, growth = 0, id = "baby", name = "Baby" },
