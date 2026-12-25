@@ -15,7 +15,10 @@ function Rules.rank(config: any, rarity: string): number
 end
 
 -- The pity roll's pool as a Collectibles spec: the pity rarity and every rarer one.
+-- pity.after must be a whole number of rolls (1 would make every roll a pity roll).
 function Rules.pitySpec(config: any): any
+	local after = config.pity.after
+	assert(type(after) == "number" and after >= 1 and after % 1 == 0, "bad pity.after")
 	local floor = Rules.rank(config, config.pity.rarity)
 	local rarities, items = {}, {}
 	for index, rarity in config.collection.rarities do
