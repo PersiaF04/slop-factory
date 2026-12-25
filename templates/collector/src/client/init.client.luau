@@ -14,6 +14,7 @@ local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
+local Panels = require(ReplicatedStorage.Framework.Panels)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -30,21 +31,8 @@ gui.Name, gui.ResetOnSpawn = "CollectorUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
--- One panel at a time (#728): opening one closes every other, so panels never overlap.
-local panels: { any } = {}
-local function watch(panel: any)
-	table.insert(panels, panel)
-	panel:GetPropertyChangedSignal("Visible"):Connect(function()
-		if not panel.Visible then
-			return
-		end
-		for _, other in panels do
-			if other ~= panel then
-				other.Visible = false
-			end
-		end
-	end)
-end
+-- One panel at a time (#728): `Panels.exclusive` below closes the rest when one opens.
+local roots: { [string]: any } = {}
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
 -- which Feedback plays honour (#340).
@@ -54,7 +42,7 @@ local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEve
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-watch(AccessibilityPanel.mount(remotes, nil, { gui = gui }).root)
+roots.a11y = AccessibilityPanel.mount(remotes, nil, { gui = gui }).root
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
@@ -63,9 +51,8 @@ if #boardDefs > 0 then
 	for _, def in boardDefs do
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
-	watch(
+	roots.boards =
 		LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService }).root
-	)
 end
 
 local function make(className: string, props: { [string]: any }, parent: Instance): any
@@ -190,7 +177,7 @@ end)
 -- Return hooks: the weekend/live event line worded by the server, and the daily streak
 -- panel (StreakSync in, ClaimStreak out) from the framework.
 local streak = StreakPanel.mount(remotes, nil, { gui = gui })
-watch(streak.root)
+roots.streak = streak.root
 -- Daily rewards are a badge on the Daily button, never a blocking panel (#728): the panel's
 -- join auto-open is closed again and the ready claim badges the button instead. A tap on
 -- the button (MouseButton1Down runs before Activated's toggle) is the player's own open.
@@ -228,7 +215,7 @@ local tradePanel = make("Frame", {
 	Visible = false,
 }, gui)
 Fit.apply(tradePanel, Slots.trade)
-watch(tradePanel)
+roots.trade = tradePanel
 make("UIListLayout", { Padding = UDim.new(0, 4) }, tradePanel)
 local theirsLabel =
 	make("TextLabel", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, tradePanel)
@@ -439,4 +426,7 @@ player:GetAttributeChangedSignal("Visits"):Connect(function()
 end)
 
 OnboardingHint.mount(gui, player, 0.6) -- first-minute hints, below the lists
+Panels.exclusive(roots, function(root, fn)
+	root:GetPropertyChangedSignal("Visible"):Connect(fn)
+end)
 gui.Parent = player:WaitForChild("PlayerGui")
