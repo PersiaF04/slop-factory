@@ -130,6 +130,7 @@ local SPECS = {
 	Palette = require("./Palette.spec"),
 	Accessibility = require("./Accessibility.spec"),
 	RewardFx = require("./RewardFx.spec"),
+	Cues = require("./Cues.spec"),
 	Models = require("./Models.spec"),
 	MapKit = require("./MapKit.spec"),
 	DefenseKit = require("./DefenseKit.spec"),
