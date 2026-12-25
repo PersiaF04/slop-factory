@@ -163,6 +163,27 @@ function Rules.announce(who: string, item: any): string
 	return `{who} rolled {item.name} ({item.rarity})!`
 end
 
+-- Daily streak (framework DailyStreak days, server clock): the first visit of each day grants
+-- returns.daily[streak] free potions from `now`. Returns the potions granted (0 if already
+-- claimed today); data.daily = { day, streak } as DailyStreak keeps it. `DailyStreak` is the
+-- framework module, passed in so these rules stay free of Roblox paths.
+function Rules.claimDaily(config: any, data: any, now: number, DailyStreak: any): number
+	local daily = { currency = "", rewards = config.returns.daily }
+	local streak = DailyStreak.next(daily, data, now)
+	if streak == 0 then
+		return 0
+	end
+	local potions = DailyStreak.reward(daily, streak)
+	for _ = 1, potions do
+		Rules.grantPotion(config, data, now)
+	end
+	data.daily = { day = DailyStreak.dayIndex(daily, now), streak = streak }
+	return potions
+end
+function Rules.streak(day: number, potions: number): string
+	return `Day {day} streak: {potions} free Luck Potion{if potions == 1 then "" else "s"}!`
+end
+
 -- Rolls are free (no currency), so the roll source is not a paid random item.
 function Rules.rollSources(config: any): { any }
 	return { { name = config.name, rarities = config.collection.rarities, paid = false } }

@@ -48,6 +48,9 @@ return {
 	},
 	name = "Wisp RNG",
 	pity = { after = 60, rarity = "Epic" },
+	returns = {
+		daily = { 1, 1, 2, 2, 3, 3, 5 },
+	},
 	roll = { seconds = 1 },
 	saveVersion = 1,
 	slug = "wisp-rng",
