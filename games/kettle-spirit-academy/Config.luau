@@ -12,6 +12,14 @@ return {
 		{ cost = 2800, gain = 2, id = "boiler_gauntlets", name = "Boiler Gauntlets" },
 		{ cost = 7000, gain = 3, id = "zenith_kettle", name = "Zenith Kettle" },
 	},
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Coins",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
+	},
 	monetization = {
 		passes = {
 			{
