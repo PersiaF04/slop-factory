@@ -38,5 +38,25 @@ return function(t)
 		t.expect(not has("join.Visible = true"), "the join calendar panel is gone")
 		t.expect(has("notice(Hud.welcome(banked))") and has("notice(Hooks.dailyText("))
 		t.expect(has('Cues.dot(`daily:{today}`, "daily")'), "a waiting claim is a notice")
+		-- Icon notices have ids of their own (#802 review): one per drop, one per level.
+		t.expect(has('Cues.dot(`bag:{session.drops}`, "bag")'), "a notice per drop")
+		t.expect(has('Cues.dot(`stats:{player:GetAttribute("Level")}`, "stats")'))
+		t.expect(not has("{ id = cue.id, kind = cue.kind"), "a mark's id is never an icon's")
+	end)
+
+	-- Devin Review on #803: a lapsed combo must give the meter back, and the framework panels,
+	-- which place themselves over the notice slot, draw above it.
+	t.test("a lapsed combo gives the meter back; framework panels draw over notices", function()
+		local server = fs.readFile("templates/rpg/src/server/init.server.luau")
+		t.expect(
+			string.find(server, 'SetAttribute("ComboUntil"', 1, true),
+			"the server sends the lapse"
+		)
+		t.expect(
+			has('GetAttributeChangedSignal("ComboUntil")') and has("comboLabel.Visible = false")
+		)
+		for _, name in { "settingsPanel", "streakPanel", "ranksPanel" } do
+			t.expect(has(`{name}.root.ZIndex = 5`), `{name} draws above the HUD`)
+		end
 	end)
 end

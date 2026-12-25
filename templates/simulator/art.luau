@@ -43,11 +43,12 @@ function Art.pieces(spec: any, kit: any): { any }
 	local zones = spec.zones
 	for index, zone in zones do
 		local height = if index == 1 then "lowest" elseif index == #zones then "highest" else "next"
+		local mood = if index == 1 then "gentle and welcoming" else "wilder than the last"
 		table.insert(pieces, {
 			anchor = `Zone:{index}`,
 			tool = "scene",
 			size = { World.PAD, World.STEP.y, World.PAD },
-			prompt = `A floating island named {zone.name}, the {height} of {#zones} areas in {name}: a wide flat walkable top with scenery around its edge, wilder than the last, {style}.`,
+			prompt = `A floating island named {zone.name}, the {height} of {#zones} areas in {name}: a wide flat walkable top with scenery around its edge, {mood}, {style}.`,
 		})
 		table.insert(pieces, {
 			anchor = `ZoneGate:{index}`,

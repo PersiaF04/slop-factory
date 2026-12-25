@@ -52,9 +52,11 @@ end)
 -- Framework panels open from the HUD menu (#722): no buttons of their own, and the streak
 -- panel never opens itself on join; a waiting claim is a badge on the Daily button.
 local settingsPanel = AccessibilityPanel.mount(remotes, nil, { gui = gui, menu = true })
+settingsPanel.root.ZIndex = 5 -- these place themselves, so they draw above the HUD's notices
 -- Daily XP streak and live events: StreakSync in, ClaimStreak out (#337).
 remotes:WaitForChild("StreakSync")
 local streakPanel = StreakPanel.mount(remotes, nil, { gui = gui, menu = true })
+streakPanel.root.ZIndex = 5
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
@@ -66,6 +68,7 @@ if #boardDefs > 0 then
 	end
 	local host = { gui = gui, cas = ContextActionService, menu = true }
 	ranksPanel = LeaderboardPanel.mount(remotes, { boards = boards }, host)
+	ranksPanel.root.ZIndex = 5
 end
 
 -- Every HUD element sits at a Slots.luau slot (device/Fit): `slot` and its stack index `i`.
@@ -219,11 +222,26 @@ local function renderPity()
 	local pity = math.min(player:GetAttribute("Pity") or 0, every)
 	pityText.Text = string.format(Hud.TEXT.pity, pity, every)
 	pityFill.Size = UDim2.fromScale(pity / every, 1)
-	pityBack.Visible = (player:GetAttribute("Class") or "") ~= ""
+	-- The meter and the combo share a slot: the combo shows while a chain runs.
+	pityBack.Visible = (player:GetAttribute("Class") or "") ~= "" and not comboLabel.Visible
 end
 player:GetAttributeChangedSignal("Pity"):Connect(renderPity)
+player:GetAttributeChangedSignal("Combo"):Connect(renderPity)
 player:GetAttributeChangedSignal("Class"):Connect(renderPity)
 renderPity()
+-- A chain lapses COMBO.window after its last kill: the combo goes and the meter comes back.
+player:GetAttributeChangedSignal("ComboUntil"):Connect(function()
+	local function lapsed(): boolean
+		return (player:GetAttribute("ComboUntil") or 0) <= workspace:GetServerTimeNow()
+	end
+	local wait = (player:GetAttribute("ComboUntil") or 0) - workspace:GetServerTimeNow()
+	task.delay(math.max(0, wait) + 0.1, function()
+		if lapsed() then
+			comboLabel.Visible = false
+			renderPity()
+		end
+	end)
+end)
 
 local function bindAbility(class: string)
 	local ability = Hud.ability(Config, class)
@@ -599,6 +617,10 @@ remotes:WaitForChild("RewardToast").OnClientEvent:Connect(function(pull)
 end)
 -- Return hooks as toasts, never a blocking panel: rested XP banked while away on join, and
 -- the daily claim's result (XP paid, or tomorrow's reward once claimed).
+-- The banner and toasts share a slot: a toast hides the banner while it shows.
+toast:GetPropertyChangedSignal("Visible"):Connect(function()
+	banner.Visible = not toast.Visible
+end)
 local function notice(text: string)
 	toast.Text, toast.TextColor3, toast.Visible = text, Color3.new(1, 1, 1), true
 	task.delay(4, function()
@@ -625,7 +647,7 @@ for _, stat in Rules.STATS do
 	cueFrames[stat] = stats[stat]
 end
 task.spawn(function()
-	local marks, lastProgress = {}, ""
+	local marks, lastProgress, synced = {}, "", ""
 	while true do
 		local now = `{player:GetAttribute("Xp")}:{player:GetAttribute("Points")}`
 		Cues.step(cueState, 0.5, now ~= lastProgress)
@@ -650,10 +672,23 @@ task.spawn(function()
 			if cueFrames[cue.on] then
 				table.insert(marks, Cues.mark(cueFrames[cue.on], cue))
 			end
-			local on = if table.find(Rules.STATS, cue.on) then "stats" else cue.on
-			table.insert(menuCues, { id = cue.id, kind = cue.kind, on = on })
+			-- Icon notices get their own ids, one per drop or level, so opening Bag or Stats
+			-- dismisses only that notice: never the stat button's mark, never the next one.
+			if cue.on == "bag" then
+				table.insert(menuCues, Cues.dot(`bag:{session.drops}`, "bag"))
+			elseif table.find(Rules.STATS, cue.on) then
+				table.insert(menuCues, Cues.dot(`stats:{player:GetAttribute("Level")}`, "stats"))
+			end
 		end
-		topbar.sync()
+		-- Re-sync only on a change: TopbarPlus keeps a record per notice it ever made.
+		local ids = {}
+		for _, cue in menuCues do
+			table.insert(ids, cue.id)
+		end
+		if table.concat(ids, ",") ~= synced then
+			synced = table.concat(ids, ",")
+			topbar.sync()
+		end
 		task.wait(0.5)
 	end
 end)
