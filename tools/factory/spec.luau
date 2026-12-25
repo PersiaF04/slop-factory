@@ -61,19 +61,29 @@ local function schemaFor(template: string): any
 	return schema
 end
 
--- Checks an optional `liveops` block: the streak's currency and the event schedule.
+-- The daily streak a game pays in its first currency when its spec leaves `liveops` out.
+Spec.STREAK_REWARDS = { 10, 15, 20, 30, 45, 65, 100 }
+
+-- Fills `liveops` defaults (templates with no currency get no default streak), then checks
+-- the streak's currency and the event schedule.
 local function checkLiveOps(spec: any, errors: { string })
-	local liveops = spec.liveops
-	if liveops == nil then
-		return
-	end
+	local liveops = spec.liveops or {}
+	local currency = spec.coins or (spec.currencies or {})[1]
 	local streak = liveops.streak
-	if streak and streak.currency and not table.find(spec.currencies or {}, streak.currency) then
-		table.insert(errors, `liveops.streak.currency: unknown currency {streak.currency}`)
+	if streak == nil and currency then
+		streak = { rewards = table.clone(Spec.STREAK_REWARDS) }
 	end
-	for _, message in LiveEvents.validate(liveops.events or {}) do
+	if streak then
+		streak.currency, streak.resetHour = streak.currency or currency, streak.resetHour or 0
+		if not table.find(spec.currencies or {}, streak.currency) then
+			table.insert(errors, `liveops.streak.currency: unknown currency {streak.currency}`)
+		end
+	end
+	liveops.streak, liveops.events = streak, liveops.events or {}
+	for _, message in LiveEvents.validate(liveops.events) do
 		table.insert(errors, `liveops.{message}`)
 	end
+	spec.liveops = liveops
 end
 
 -- Badge and leaderboard ids name save keys and DataStores, so they must be unique.
