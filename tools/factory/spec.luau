@@ -147,6 +147,32 @@ local CHECKS = {
 			seen[button.id] = true
 		end
 	end,
+	rng = function(spec: any, errors: { string })
+		local ok, err = pcall(Collectibles.new, spec.collection)
+		if not ok then
+			table.insert(errors, `collection: {err}`)
+			return
+		end
+		local rank = nil
+		for index, rarity in spec.collection.rarities do
+			rank = if rarity.name == spec.pity.rarity then index else rank
+		end
+		if not rank or rank == 1 then
+			table.insert(errors, "pity.rarity: must name a rarity rarer than the first")
+		end
+		for index, product in spec.monetization.products do
+			local action = product.grant and product.grant.action
+			if action ~= "potion" then
+				table.insert(errors, `monetization.products[{index}]: unknown action {action}`)
+			end
+		end
+		for index, pass in spec.monetization.passes do
+			local luck = pass.perk and pass.perk.luck
+			if luck ~= nil and not (type(luck) == "number" and luck >= 1) then
+				table.insert(errors, `monetization.passes[{index}].perk.luck: must be >= 1`)
+			end
+		end
+	end,
 	grow = function(spec: any, errors: { string })
 		if not table.find(spec.currencies, spec.coins) then
 			table.insert(errors, `coins: unknown currency {spec.coins}`)

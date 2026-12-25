@@ -1,0 +1,45 @@
+{
+  "$comment": "Spec for templates/rng. Validated by tools/factory/schema.luau (JSON Schema subset).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["template", "name", "slug", "theme", "collection", "roll", "pity", "luck", "monetization"],
+  "properties": {
+    "template": { "enum": ["rng"] },
+    "name": { "type": "string", "minLength": 1 },
+    "slug": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9%-]*$" },
+    "saveVersion": { "type": "integer", "minimum": 1 },
+    "theme": {
+      "type": "object", "additionalProperties": false, "required": ["primary", "accent"],
+      "properties": {
+        "primary": { "type": "string", "x-luaPattern": "^#%x%x%x%x%x%x$" },
+        "accent": { "type": "string", "x-luaPattern": "^#%x%x%x%x%x%x$" }
+      }
+    },
+    "collection": { "type": "object", "required": ["rarities", "collectibles"] },
+    "roll": {
+      "type": "object", "additionalProperties": false, "required": ["seconds"],
+      "properties": { "seconds": { "type": "number", "minimum": 0.5, "maximum": 10 } }
+    },
+    "pity": {
+      "type": "object", "additionalProperties": false, "required": ["rarity", "after"],
+      "properties": {
+        "rarity": { "type": "string", "minLength": 1 },
+        "after": { "type": "integer", "minimum": 2, "maximum": 100000 }
+      }
+    },
+    "luck": {
+      "type": "object", "additionalProperties": false, "required": ["max", "potion"],
+      "properties": {
+        "max": { "type": "number", "minimum": 1, "maximum": 100 },
+        "potion": {
+          "type": "object", "additionalProperties": false, "required": ["bonus", "seconds"],
+          "properties": {
+            "bonus": { "type": "number", "exclusiveMinimum": 0 },
+            "seconds": { "type": "integer", "minimum": 10, "maximum": 86400 }
+          }
+        }
+      }
+    },
+    "monetization": { "type": "object", "required": ["products", "passes"] }
+  }
+}
