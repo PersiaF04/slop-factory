@@ -3,6 +3,7 @@ local process = require("@lune/process")
 local serde = require("@lune/serde")
 local Engine = require("../tools/sim/engine")
 local Sim = require("../tools/sim/sim")
+local Pacing = require("../tools/sim/pacing")
 
 -- A toy model: income `rate` per second, one goal per price in `prices`, then nothing left. Each
 -- buy multiplies income by `growth` (1.01 by default); the `rebirthAt`-th goal halves it.
@@ -101,6 +102,53 @@ return function(t)
 				end
 			end
 		end
+	end)
+
+	-- Engagement pacing ratchet (#679): a golden game breaks exactly the rules listed for it in
+	-- pacingKnown, so a new break fails and a fixed one must come off the list.
+	t.test("golden games break no engagement pacing rule beyond pacingKnown", function()
+		for _, entry in fs.readDir("games") do
+			local path = `games/{entry}/spec.yaml`
+			local template = fs.isFile(path) and serde.decode("yaml", fs.readFile(path)).template
+			if template and Sim.MODELS[template] then
+				local _, _, pacing = Sim.spec(fs.readFile(path), 7)
+				local ids = {}
+				for _, line in pacing do
+					table.insert(ids, (string.match(line, "^([%w_]+):")))
+				end
+				local known = rules.pacingKnown[entry] or {}
+				t.expect(
+					table.concat(ids, ",") == table.concat(known, ","),
+					`{entry}: {table.concat(pacing, "; ")} (pacingKnown: {table.concat(known, ",")})`
+				)
+			end
+		end
+	end)
+
+	t.test("pacing flags slow early unlocks and a first rebirth outside 20-40 min", function()
+		local function report(ats: { number }, rebirth: string?)
+			local unlocks = {}
+			for _, at in ats do
+				table.insert(unlocks, { at = at, goal = "g" })
+			end
+			return { unlocks = unlocks, firstRebirth = rebirth }
+		end
+		local quick = table.create(60, 0)
+		for i = 1, 60 do
+			quick[i] = i * 30
+		end
+		t.expect(#Pacing.check(report(quick, "1500 s"), "simulator") == 0, "every 30 s is fine")
+		local slow = Pacing.check(
+			report({ 30, 150, 230, 310, 390, 470, 550, 620, 900 }, "600 s"),
+			"simulator"
+		)
+		t.expect(slow[1] == "R03_unlock_gap_first10: 120 s gap from 30 s (limit 90 s)", slow[1])
+		t.expect(slow[2] == "R03b_unlock_gap_first30: 280 s gap from 620 s (limit 180 s)", slow[2])
+		t.expect(slow[3] == "R08_first_rebirth_time: first rebirth at 10 min (window 20-40 min)")
+		local obby = Pacing.check(report(quick, nil), "obby")
+		t.expect(#obby == 0, "R08 does not apply to obby: " .. table.concat(obby, "; "))
+		local tycoon = Pacing.check(report(quick, nil), "tycoon")
+		t.expect(tycoon[1] and string.find(tycoon[1], "no rebirth in the run", 1, true))
 	end)
 
 	t.test("the CLI prints the report and exits 1 on a broken curve", function()
