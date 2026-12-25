@@ -77,4 +77,18 @@ return function(t)
 				== "Alex pulled Legendary Toastronaut!"
 		)
 	end)
+
+	t.test(
+		"a roller eases to each new target, retargets from what it shows, snaps at 0 s",
+		function()
+			local roll = RewardFx.roller(0)
+			t.expect(RewardFx.roll(roll, 0, 0, 0.6) == 0, "nothing to roll")
+			t.expect(RewardFx.roll(roll, 100, 1, 0.6) == 0, "starts from the shown value")
+			local mid = RewardFx.roll(roll, 100, 1.3, 0.6)
+			t.expect(mid > 0 and mid < 100, `visibly counting at half time: {mid}`)
+			t.expect(RewardFx.roll(roll, 40, 1.3, 0.6) == mid, "a new target starts where it shows")
+			t.expect(RewardFx.roll(roll, 40, 2, 0.6) == 40, "ends exactly on the target")
+			t.expect(RewardFx.roll(RewardFx.roller(5), 90, 0, 0) == 90, "reduced motion snaps")
+		end
+	)
 end

@@ -4,6 +4,9 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Actions = require(ReplicatedStorage.Framework.device.Actions)
@@ -15,6 +18,7 @@ local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
+local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
 local Visits = require(ReplicatedStorage.Framework.Visits)
@@ -25,8 +29,13 @@ gui.Name, gui.ResetOnSpawn = "TycoonUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 -- Accessibility settings panel on the shared remotes (#340).
+-- Syncs update `settings`, which the rolling cash counter honours (reduced motion snaps it).
 ReplicatedStorage:WaitForChild("SetAccessibility")
-ReplicatedStorage:WaitForChild("AccessibilitySync")
+local settings = Accessibility.defaults()
+local accessibilitySync = ReplicatedStorage:WaitForChild("AccessibilitySync") :: RemoteEvent
+accessibilitySync.OnClientEvent:Connect(function(next)
+	settings = next
+end)
 AccessibilityPanel.mount(ReplicatedStorage, nil, { gui = gui })
 
 -- Daily Cash streak and live events: StreakSync in, ClaimStreak out (#335).
@@ -184,10 +193,29 @@ end
 player:GetAttributeChangedSignal("Away"):Connect(showAway)
 showAway()
 
+-- Reward feedback (#295 part 18): the cash readout rolls to each new balance, never jumps.
+local CASH_ROLL_SECONDS = 0.6
+local cashRoll, cashTarget = RewardFx.roller(0), 0
+local function showCash()
+	local value = RewardFx.roll(
+		cashRoll,
+		cashTarget,
+		os.clock(),
+		Accessibility.tween(settings, CASH_ROLL_SECONDS)
+	)
+	cash.Text = `{Config.cash}: {Rules.abbreviate(value)}`
+end
+RunService.RenderStepped:Connect(function()
+	if cashRoll.shown ~= cashTarget then
+		showCash()
+	end
+end)
+
 local function refresh()
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.cash)
-	cash.Text = `{Config.cash}: {Rules.abbreviate(balance and balance.Value or 0)}`
+	cashTarget = balance and balance.Value or 0
+	showCash()
 	pending.Text = `Collector: {Rules.abbreviate(player:GetAttribute("Pending") or 0)}`
 	local cost = Rebirth.cost(Config.rebirth, player:GetAttribute("Rebirths") or 0)
 	rebirth.Text = `Rebirth ({Rules.abbreviate(cost)})`
