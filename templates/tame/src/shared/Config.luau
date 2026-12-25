@@ -56,4 +56,18 @@ return {
 			{ id = 33, name = "Quick Tamer", perk = { tameBonus = 0.5 } },
 		},
 	},
+	-- Spec badges award on marked moments (#324); badgeId is a publish-time placeholder.
+	badges = {
+		{
+			id = "firstTame",
+			name = "Calm Hands",
+			description = "Tame your first glimmer",
+			badgeId = 34,
+			on = "tame",
+		},
+	},
+	-- Board ids map to OrderedDataStores; `stat` names a leaderstat or save field.
+	leaderboards = {
+		{ id = "topBonds", stat = "blessings" },
+	},
 }

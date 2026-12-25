@@ -85,4 +85,17 @@ return function(t)
 			result.stdout
 		)
 	end)
+
+	t.test("an empty videos folder says so and fails", function()
+		local dir = "build/test-post-empty"
+		fs.writeDir(dir)
+		local result = process.spawn(
+			"lune",
+			{ "run", "tools/trailer/post", "games/kite-rush/spec.yaml", dir },
+			{ env = { YOUTUBE_CLIENT_ID = "" } }
+		)
+		fs.removeDir(dir)
+		t.expect(not result.ok and result.code == 1, tostring(result.code))
+		t.expect(result.stdout == `no rendered videos in {dir}\n`, result.stdout)
+	end)
 end
