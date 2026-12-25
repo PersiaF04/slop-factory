@@ -94,6 +94,50 @@ remote("Place", { Validate.string(16), Validate.boolean() }, function(player, da
 	end
 end)
 
+-- Server-measured distance from a player's character to a point (huge when not spawned).
+local function distance(player: Player, point: Vector3): number
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return if root then ((root :: BasePart).Position - point).Magnitude else math.huge
+end
+
+remote("Lock", {}, function(player)
+	Heist.lock(Config, heist, player, os.clock())
+end)
+
+remote(
+	"Grab",
+	{ Validate.integer(1, 2 ^ 53), Validate.string(16) },
+	function(player, _, userId, uid)
+		local victim = Players:GetPlayerByUserId(userId)
+		local victimData = victim and plotOf[victim] and saves.get(victim)
+		if victimData then
+			local reach = distance(player, basePosition(plotOf[victim]))
+			Heist.grab(Config, heist, player, victim, victimData, uid, reach, os.clock())
+		end
+	end
+)
+
+remote("Deliver", {}, function(player, data)
+	local inventory = inventoryFor(player) -- may yield on a first pass lookup: before the steal
+	local steal = heist.steals[player]
+	local victimData = steal and saves.get(steal.victim)
+	if victimData and plotOf[player] then
+		local home = distance(player, basePosition(plotOf[player]))
+		Heist.deliver(Config, heist, inventory, player, data, victimData, home, os.clock())
+		inventorySync:FireClient(steal.victim, victimData.inventory)
+	end
+end)
+
+-- Defend: the owner tags a thief within reach and the character goes straight back.
+remote("Tag", { Validate.integer(1, 2 ^ 53) }, function(player, _, userId)
+	local thief = Players:GetPlayerByUserId(userId)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if thief and root then
+		local reach = distance(thief, (root :: BasePart).Position)
+		Heist.defend(Config, heist, player, thief, reach)
+	end
+end)
+
 -- Every second: pay income, then send the shared world state to every client.
 task.spawn(function()
 	local sinceOffer = math.huge
@@ -152,6 +196,10 @@ Players.PlayerAdded:Connect(function(player)
 	pad.Parent = workspace
 	player.CharacterAdded:Connect(function(character)
 		character:PivotTo(CFrame.new(basePosition(plot) + Vector3.new(0, 4, 0)))
+		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+		humanoid.Died:Connect(function()
+			Heist.drop(heist, player) -- the carried character goes back to its owner
+		end)
 	end)
 	player:LoadCharacter()
 	inventorySync:FireClient(player, data.inventory)

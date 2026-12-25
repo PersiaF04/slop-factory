@@ -92,10 +92,11 @@ function Heist.deliver(
 	return inventory:add(thiefData, steal.id)
 end
 
--- The owner tags a thief carrying one of their characters: it goes straight back.
-function Heist.defend(heist: any, owner: any, thief: any): boolean
+-- The owner tags a thief carrying one of their characters within `steal.tagRange`
+-- (`distance` between the two, measured by the server): it goes straight back.
+function Heist.defend(config: any, heist: any, owner: any, thief: any, distance: number): boolean
 	local steal = heist.steals[thief]
-	if steal and steal.victim == owner then
+	if steal and steal.victim == owner and distance <= config.steal.tagRange then
 		heist.steals[thief] = nil
 		return true
 	end
