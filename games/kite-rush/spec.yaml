@@ -5,6 +5,13 @@ name: Kite Rush
 slug: kite-rush
 uniqueMechanic: Train wind power to fly kites up three storm zones and hatch sky critters from eggs
 # Short-form clip brief (#205); not shipped in the game.
+comedy:
+  premise: "Kites with big opinions drag their owners up a mountain of wind."
+  cast:
+    - { who: "Puff Sprite", flaw: "sneezes gusts at the worst moment" }
+    - { who: "Thunder Ray", flaw: "is too dramatic to fly in a straight line" }
+  gags: ["every rebirth ends with a kite-shaped sunburn", "Gale Moth narrates the weather wrong", "eggs wobble harder the more you stare", "the Meadow cows judge your training", "Storm Peak has a polite 'no kites' sign"]
+  fails: ["a snapped string sends you tumbling in slow motion", "your kite floats off and comes back with a hat"]
 promo:
   tone: hype
   hooks:
