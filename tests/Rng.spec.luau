@@ -1,4 +1,6 @@
+local Analytics = require("../packages/framework/src/Analytics")
 local Catalogue = require("../packages/framework/src/Catalogue")
+local fs = require("@lune/fs")
 local Collectibles = require("../packages/framework/src/Collectibles")
 local Odds = require("../packages/framework/src/Odds")
 local Config = require("../templates/rng/src/shared/Config")
@@ -81,5 +83,27 @@ return function(t)
 		t.expect(Rules.luck(Config, data, 20, charm) == Config.luck.max, "capped")
 		t.expect(Rules.luck(Config, data, 305, never) == 6 and #data.potions == 6)
 		t.expect(Rules.luck(Config, data, 400, never) == 1 and #data.potions == 0)
+	end)
+
+	t.test("rolls are paced by the server clock and auto-roll needs the pass", function()
+		t.expect(Rules.ready(Config, nil, 0) and not Rules.ready(Config, 10, 10.5))
+		t.expect(Rules.ready(Config, 10, 11))
+		local auto = function(id)
+			return id == 42
+		end
+		t.expect(Rules.autoRolls(Config, true, auto) and not Rules.autoRolls(Config, false, auto))
+		t.expect(not Rules.autoRolls(Config, true, never), "switched on without the pass")
+		local sources = Rules.rollSources(Config)
+		t.expect(#sources == 1 and not sources[1].paid and sources[1].name == "Wisp RNG")
+	end)
+
+	t.test("the server only logs documented analytics events", function()
+		local server = fs.readFile("templates/rng/src/server/init.server.luau")
+		for name in string.gmatch(server, 'analytics%.custom%(%w+, "(%w+)"') do
+			t.expect(table.find(Analytics.CUSTOM, name), `undocumented event {name}`)
+		end
+		for name in string.gmatch(server, 'analytics%.onboarding%(%w+, "(%w+)"') do
+			t.expect(table.find(Analytics.ONBOARDING, name), `unknown onboarding step {name}`)
+		end
 	end)
 end
