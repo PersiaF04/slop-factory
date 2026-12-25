@@ -9,6 +9,7 @@ Cli.USAGE = "usage: lune run tools/factory <new|validate|assets|art> <template> 
 	.. "\n       lune run tools/factory market [market.yaml]"
 	.. "\n       lune run tools/factory init <template> <slug>"
 	.. "\n       lune run tools/factory approve <draft-slug>"
+	.. "\n       lune run tools/factory retro <slug> [-- --dry-run]"
 
 -- For `ideas`, spec is the trends file and report the kill/keep job's output, if any.
 -- For `art`, init asks for a starter art.yaml instead of an upload.
@@ -18,6 +19,7 @@ export type Command = {
 	spec: string,
 	report: string?,
 	init: boolean?,
+	dryRun: boolean?,
 }
 
 function Cli.parse(args: { string }): (Command?, string?)
@@ -45,6 +47,18 @@ function Cli.parse(args: { string }): (Command?, string?)
 			return nil, Cli.USAGE
 		end
 		return { name = name, template = "", spec = template }, nil
+	end
+	-- `retro` writes docs/retros/<slug>.yaml; --dry-run prints it instead.
+	if name == "retro" then
+		local dry = spec == "--dry-run"
+		if
+			template == nil
+			or (spec ~= nil and not dry)
+			or not string.match(template, "^[a-z0-9]+[a-z0-9%-]*$")
+		then
+			return nil, Cli.USAGE
+		end
+		return { name = name, template = "", spec = template, dryRun = dry }, nil
 	end
 	-- `market` checks the brief's staleness; spec is the brief, defaulting to the repo's.
 	if name == "market" then
