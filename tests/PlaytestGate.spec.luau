@@ -9,7 +9,7 @@ local Playtest = require("../packages/framework/src/Playtest")
 -- in PENDING with its #295 lift part; the list only shrinks: a listed template that now passes
 -- fails this spec until it is removed.
 local BOTS = { "simulator" }
-local PENDING = { simulator = "#295 part 6" }
+local PENDING = {}
 
 local function bot(template: string)
 	local config = require(`../templates/{template}/src/shared/Config`)
@@ -48,15 +48,19 @@ return function(t)
 		end)
 	end
 
-	t.test("the simulator bot trains, hatches and equips through the real rules", function()
-		local player = bot("simulator")
-		local events = player:step(0.2)
-		t.expect(events[1] == "reward" and player.data.currencies.Breeze == 1, "one tap")
-		t.expect(math.abs(player:goals().next - 499 / 5) < 1e-9, "egg in 99.8 s at 5/s")
-		player.data.currencies.Breeze = 499
-		player:step(0.4)
-		local uid = next(player.data.inventory)
-		t.expect(uid and player.data.inventory[uid].equipped, "hatched and equipped")
-		t.expect(player:goals().long == "Windy Cliffs")
-	end)
+	t.test(
+		"the simulator bot trains, upgrades, hatches and equips through the real rules",
+		function()
+			local player = bot("simulator")
+			local events = player:step(0.2)
+			t.expect(events[1] == "reward" and player.data.currencies.Breeze == 1, "one tap")
+			t.expect(math.abs(player:goals().next - 24 / 5) < 1e-9, "first upgrade in 4.8 s at 5/s")
+			player.data.currencies.Breeze = 524
+			player:step(0.4)
+			local uid = next(player.data.inventory)
+			t.expect(player.data.upgrade == 1, "bought the upgrade first")
+			t.expect(uid and player.data.inventory[uid].equipped, "then hatched and equipped")
+			t.expect(player:goals().long == "Windy Cliffs")
+		end
+	)
 end

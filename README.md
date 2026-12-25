@@ -38,7 +38,7 @@ Most hit Roblox games share a handful of proven loops: collect, upgrade, rebirth
 
 | Template | Loop |
 | --- | --- |
-| `simulator` | train, buy repeatable training upgrades (reset on rebirth), hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10, fair pet trading, a goal rail (next egg, zone, rebirth, then the full index), a daily streak paid in eggs and up to 8 h of offline earnings, an hourly Gust Hour event that doubles training |
+| `simulator` | train, buy repeatable training upgrades (every 5th level a milestone wow, reset on rebirth), hatch eggs, unlock zones, rebirth, a global rebirth leaderboard with your gap to the top 10, fair pet trading, a goal rail (next egg, zone, rebirth, then the full index), a daily streak paid in eggs and up to 8 h of offline earnings, an hourly Gust Hour event that doubles training |
 | `tycoon` | buy droppers and buttons on a plot, idle cash, rebirth, a daily streak and weekend boost, more cash beside friends, rebirths in the player list; the HUD shows the next build and the next rebirth with their waits |
 | `obby` | stages with lava and spinner hazards, ordered checkpoints, a death counter, trails unlocked on the climb, daily free skips |
 | `collector` | collect off a belt into a base, lock it, steal and trade, rebirth for a lasting Cash bonus, an index that outlives rebirths, rebirths and index size on the player list, offline earnings, always a next and a longer goal on the HUD |

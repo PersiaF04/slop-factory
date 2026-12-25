@@ -121,7 +121,8 @@ local egg = button(
 button("Rebirth", UDim2.fromScale(0.74, 0.82), UDim2.fromScale(0.2, 0.09), function()
 	remotes.Rebirth:FireServer()
 end)
--- Training upgrade (spec name and live price), beside Train; a bought level pops.
+-- Training upgrade (spec name and live price), beside Train; a bought level pops, and every
+-- milestone level is a wow.
 local upgrade = button("", UDim2.fromScale(0.26, 0.97), UDim2.fromScale(0.16, 0.09), function()
 	remotes.Upgrade:FireServer()
 end)
@@ -129,7 +130,8 @@ local level = player:GetAttribute("Upgrade") or 0
 local function refreshUpgrade()
 	local now = player:GetAttribute("Upgrade") or 0
 	if now > level then
-		Feedback.play(gui, "Upgrade", "reward", { target = upgrade })
+		local kind = if Rules.isMilestone(now) then "wow" else "reward"
+		Feedback.play(gui, "Upgrade", kind, { target = upgrade })
 	end
 	level = now
 	local price = Rules.abbreviate(Rules.upgradeCost(Config, now))

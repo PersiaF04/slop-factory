@@ -276,4 +276,9 @@ return function(t)
 		local total = Multipliers.total(Rules.stack(Config, data, {}, 0))
 		t.expect(math.abs(total - 2) < 1e-9, `5 upgrades at +0.2 = x2, got {total}`)
 	end)
+
+	t.test("every fifth upgrade level is a milestone wow", function()
+		t.expect(not Rules.isMilestone(0) and not Rules.isMilestone(4))
+		t.expect(Rules.isMilestone(5) and Rules.isMilestone(10) and not Rules.isMilestone(11))
+	end)
 end

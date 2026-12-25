@@ -50,6 +50,14 @@ function Rules.upgradeCost(config: any, level: number): number
 	return math.floor(config.upgrade.cost * config.upgrade.growth ^ level)
 end
 
+-- Every 5th upgrade level is a milestone, another +100% training at the default bonus: the
+-- client plays it as a wow rather than a plain reward.
+Rules.UPGRADE_MILESTONE = 5
+
+function Rules.isMilestone(level: number): boolean
+	return level > 0 and level % Rules.UPGRADE_MILESTONE == 0
+end
+
 -- Buys the next training upgrade with the train currency; rebirth sets data.upgrade back to 0.
 function Rules.buyUpgrade(config: any, economy: any, owner: any, data: any): (boolean, string?)
 	local cost = Rules.upgradeCost(config, data.upgrade or 0)
