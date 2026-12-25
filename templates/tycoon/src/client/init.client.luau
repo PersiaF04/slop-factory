@@ -30,6 +30,7 @@ local function button(text: string, x: number, y: number, onTap: () -> ()): any
 	local b = label({
 		ClassName = "TextButton",
 		Text = text,
+		BackgroundColor3 = Color3.fromHex(Config.theme.accent),
 		Size = UDim2.fromScale(0.24, 0.08),
 		Position = UDim2.fromScale(x, y),
 	})
