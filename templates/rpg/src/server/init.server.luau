@@ -1,12 +1,17 @@
--- Rpg server: characters, combat and XP. Clients only send intents (pick a class, use an
--- ability); the server picks the target, works out damage and grants XP.
+-- Rpg server: characters, combat, XP and gear. Clients only send intents (pick a class,
+-- spend points, use an ability, equip); the server picks the target, works out damage,
+-- rolls drops and grants XP.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Rpg.Config)
+local Collectibles = require(Framework.Collectibles)
 local Combat = require(ReplicatedStorage.Rpg.Combat)
+local Gear = require(ReplicatedStorage.Rpg.Gear)
+local Inventory = require(Framework.Inventory)
+local Odds = require(Framework.Odds)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
@@ -19,6 +24,16 @@ local saves = Saves.new({
 	storeName = Config.name,
 	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults() }),
 })
+local gearPool = Collectibles.new(Config.gear)
+local inventory = Inventory.new({
+	collection = gearPool,
+	capacity = Config.gear.capacity,
+	slots = Gear.slots(Config),
+})
+local rng = Random.new()
+local function random(): number
+	return rng:NextNumber()
+end
 local live: { [Player]: any } = {} -- Combat.state: mana and cooldowns, not saved
 
 local remotes = Instance.new("Folder")
@@ -33,7 +48,7 @@ local function sync(player: Player, data: any)
 	player:SetAttribute("Points", data.points)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid and data.class ~= "" then
-		local derived = Rules.derived(Config, data)
+		local derived = Rules.derived(Config, data, Gear.bonus(inventory, data))
 		humanoid.MaxHealth, humanoid.WalkSpeed = derived.maxHealth, derived.walkSpeed
 		player:SetAttribute("Reduction", derived.reduction)
 	end
@@ -69,6 +84,12 @@ local function kill(player: Player, data: any, body: BasePart)
 	enemies[body] = nil
 	body:Destroy()
 	Rules.addXp(Config, data, entry.enemy.xp)
+	local item = Gear.drop(entry.enemy, random, function()
+		return Odds.roll(gearPool, 1, random)
+	end)
+	if item then
+		inventory:add(data, item.id) -- a full bag drops it
+	end
 	sync(player, data)
 	task.delay(8, spawnEnemy, entry.zone, entry.enemy.id, entry.position)
 end
@@ -97,7 +118,7 @@ local function useAbility(player: Player, data: any, id: string)
 	if not body then
 		return
 	end
-	local power = Rules.derived(Config, data).power
+	local power = Rules.derived(Config, data, Gear.bonus(inventory, data)).power
 	if Combat.hit(enemies[body].enemy, Combat.damage(ability, power, 0)) then
 		kill(player, data, body)
 	else
@@ -128,6 +149,43 @@ remote("PickClass", { Validate.string(32) }, function(player, data, id)
 	end
 end)
 remote("UseAbility", { Validate.string(32) }, useAbility)
+remote(
+	"Spend",
+	{ Validate.oneOf(Rules.STATS), Validate.integer(1, 300) },
+	function(player, data, stat, points)
+		if Rules.spend(data, stat, points) then
+			sync(player, data)
+		end
+	end
+)
+remote("Equip", { Validate.string(16) }, function(player, data, uid)
+	if Gear.equip(inventory, data, uid) then
+		sync(player, data)
+	end
+end)
+
+-- Each second: mana comes back and enemies hit players beside them (armour applies).
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for _, player in Players:GetPlayers() do
+			local data, state = saves.get(player), live[player]
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if data and state and humanoid and root then
+				local derived = Rules.derived(Config, data, Gear.bonus(inventory, data))
+				Combat.regen(Config, state, derived.maxMana, 1)
+				player:SetAttribute("Mana", state.mana)
+				for body, entry in enemies do
+					if (body.Position - root.Position).Magnitude < Config.enemyReach then
+						humanoid:TakeDamage(entry.enemy.damage * (1 - derived.reduction))
+					end
+				end
+			end
+		end
+	end
+end)
 
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
