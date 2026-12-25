@@ -98,4 +98,68 @@ function IpGuard.check(spec: any, blocklist: { string }): { string }
 	return errors
 end
 
+export type Form = { name: string, hair: string, aura: string }
+
+-- Form recipes from tools/factory/ip-forms.txt.
+function IpGuard.parseForms(text: string): { Form }
+	local forms = {}
+	for line in string.gmatch(text, "[^\n]+") do
+		local name, hair, aura = string.match(line, "^([^#:]+):%s*hair (#%x+),%s*aura (#%x+)")
+		if name and hair and aura then
+			table.insert(forms, { name = name, hair = hair, aura = aura })
+		end
+	end
+	return forms
+end
+
+local function rgb(hex: string): (number, number, number)
+	local value = tonumber(string.sub(hex, 2, 7), 16) or 0
+	return value // 65536, value // 256 % 256, value % 256
+end
+
+-- Colours closer than this (straight-line RGB distance, 0-441) count as the same.
+IpGuard.COLOUR_DISTANCE = 80
+
+local function close(a: string, b: string): boolean
+	local r1, g1, b1 = rgb(a)
+	local r2, g2, b2 = rgb(b)
+	return math.sqrt((r1 - r2) ^ 2 + (g1 - g2) ^ 2 + (b1 - b2) ^ 2) < IpGuard.COLOUR_DISTANCE
+end
+
+local function palettes(value: any, path: string, out: { { path: string, palette: any } })
+	if type(value) ~= "table" then
+		return
+	end
+	local palette = value.palette
+	if
+		type(palette) == "table"
+		and type(palette.hair) == "string"
+		and type(palette.aura) == "string"
+	then
+		table.insert(out, { path = `{path}.palette`, palette = palette })
+	end
+	for key, inner in value do
+		palettes(inner, if path == "" then tostring(key) else `{path}.{key}`, out)
+	end
+end
+
+-- One error per palette (any table with `palette.hair` and `palette.aura`, such as a
+-- transformation tier) whose hair and aura are both near a known form's recipe.
+function IpGuard.forms(spec: any, forms: { Form }): { string }
+	local found, errors = {}, {}
+	palettes(spec, "", found)
+	for _, entry in found do
+		for _, form in forms do
+			if close(entry.palette.hair, form.hair) and close(entry.palette.aura, form.aura) then
+				table.insert(
+					errors,
+					`{entry.path}: hair and aura too close to the {form.name} (IP guard)`
+				)
+			end
+		end
+	end
+	table.sort(errors)
+	return errors
+end
+
 return IpGuard
