@@ -1,0 +1,12 @@
+# Mechanics players expect from a tycoon today (#295 part 4). `uses` names code in
+# templates/tycoon/src that proves the mechanic; `gap` names the #295 part that adds it.
+genre: tycoon
+mechanics:
+  - { id: claim-plot, uses: [Rules.claim, Rules.release] }
+  - { id: buy-buttons, uses: [Rules.button, Rules.available] }
+  - { id: droppers-and-collector, uses: [Rules.drops, Rules.collect] }
+  - { id: passive-income, uses: [Rules.perSecond] }
+  - { id: offline-earnings, uses: [Rules.offline] }
+  - { id: rebirth, uses: [Rebirth] }
+  - { id: visit-friends-bases, gap: 7 }
+  - { id: leaderboard, gap: 7 }

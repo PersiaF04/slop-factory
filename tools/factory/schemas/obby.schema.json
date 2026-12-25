@@ -21,7 +21,7 @@
         "accent": { "type": "string", "x-luaPattern": "^#%x%x%x%x%x%x$" }
       }
     },
-    "stages": { "type": "array", "minItems": 1, "items": { "enum": ["steps", "gap", "beam", "zigzag"] } },
+    "stages": { "type": "array", "minItems": 1, "items": { "enum": ["steps", "gap", "beam", "zigzag", "lava", "spinner"] } },
     "monetization": {
       "type": "object", "additionalProperties": false, "required": ["products", "passes"],
       "properties": {
