@@ -40,7 +40,7 @@ return function(t)
 		local state = Model.start(Config, Sim.RULES.player)
 		state.data.level = 3
 		local function run()
-			return assert(Model.goals(state)[#Model.goals(state)])
+			return assert(Model.goals(state)[#Model.goals(state)], "rpg model has no goals")
 		end
 		local first = run()
 		first.buy(state, 100)
