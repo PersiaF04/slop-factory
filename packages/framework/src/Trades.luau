@@ -5,6 +5,12 @@
 -- Offered items are in escrow until the trade closes: sell/equip code checks `escrowed`.
 -- Paid (Robux-bought) items trade only when both players' PolicyService info has
 -- IsPaidItemTradingAllowed; without `paidTradingAllowed` they never trade.
+-- Trade journal adapted from paradoxum-games/lyra (MIT, Copyright (c) 2024 Paradoxum Games):
+-- the swap first writes a record of what each side gives and gets into both saves'
+-- `pendingTrades`, persists both, then applies it with `Trades.recover`, which a server also
+-- runs on profile load. Each save holds its items and its record together, so after a crash
+-- every side finishes the same trade from its own record: never owned twice, never lost.
+-- Only a crash between the two step-1 saves (one Save call apart) is not covered.
 
 local Inventory = require("./Inventory")
 
@@ -15,9 +21,35 @@ export type Options = {
 	maxValueRatio: number?,
 	-- Cached PolicyService:GetPolicyInfoForPlayerAsync(player).IsPaidItemTradingAllowed.
 	paidTradingAllowed: ((player: any) -> boolean)?,
+	-- Saves both players' profiles once the journal is written. It may yield until both saves
+	-- land (ProfileStore's Save only queues one: wait for OnAfterSave); the trade stays open,
+	-- its items escrowed and its offers locked, until the swap is applied.
+	persist: ((a: any, b: any) -> ())?,
 }
 
 local Trades = {}
+local journalled = 0
+
+-- Finishes every journalled trade in `data`: removes the uids it gives, adds the items it gets,
+-- then drops the record, in one table. Running it again changes nothing. Returns how many ran.
+function Trades.recover(inventory: Inventory.Inventory, data: any): number
+	local ids = {}
+	for id in data.pendingTrades or {} do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	for _, id in ids do
+		local record = data.pendingTrades[id]
+		for _, uid in record.give do
+			inventory:remove(data, uid)
+		end
+		for _, item in record.get do
+			inventory:add(data, item)
+		end
+		data.pendingTrades[id] = nil
+	end
+	return #ids
+end
 
 -- Trade handshake: records that `a` asked `b`; true once both have asked each other.
 function Trades.ask(asked: { [any]: any }, a: any, b: any): boolean
@@ -88,12 +120,21 @@ function Trades.new(options: Options)
 		then
 			return false, "inventory full"
 		end
-		for _, move in { { dataA, dataB, giveA }, { dataB, dataA, giveB } } do
-			for _, uid in move[3] do
-				local item = inventory:remove(move[1], uid) :: Inventory.Item
-				inventory:add(move[2], item.id)
+		journalled += 1
+		local id = `{os.time()}-{journalled}`
+		for _, side in { { dataA, giveA, dataB, giveB }, { dataB, giveB, dataA, giveA } } do
+			local get = {}
+			for _, uid in side[4] do
+				table.insert(get, side[3].inventory[uid].id)
 			end
+			side[1].pendingTrades = side[1].pendingTrades or {}
+			side[1].pendingTrades[id] = { give = table.clone(side[2]), get = get }
 		end
+		if options.persist then
+			options.persist(a, b)
+		end
+		Trades.recover(inventory, dataA)
+		Trades.recover(inventory, dataB)
 		return true, nil
 	end
 
@@ -128,7 +169,7 @@ function Trades.new(options: Options)
 	end
 
 	function self.offer(trade: any, player: any, uids: { string }): (boolean, string?)
-		if busy[player] ~= trade or not valid(player, uids) then
+		if busy[player] ~= trade or trade.committing or not valid(player, uids) then
 			return false, "invalid offer"
 		end
 		if not paidOk(trade, player, uids) then
@@ -140,15 +181,17 @@ function Trades.new(options: Options)
 
 	-- Confirms for `player`; when both have confirmed, swaps and closes the trade.
 	function self.confirm(trade: any, player: any): (boolean, string?)
-		if busy[player] ~= trade then
+		if busy[player] ~= trade or trade.committing then
 			return false, "not in this trade"
 		end
 		trade.confirmed[player] = true
 		if not (trade.confirmed[trade.players[1]] and trade.confirmed[trade.players[2]]) then
 			return true, nil
 		end
+		trade.committing = true
+		local ok, reason = swap(trade)
 		self.close(trade)
-		return swap(trade)
+		return ok, reason
 	end
 
 	return self

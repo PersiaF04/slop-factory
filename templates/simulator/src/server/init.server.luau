@@ -206,6 +206,11 @@ local rewardToast = Instance.new("RemoteEvent")
 rewardToast.Name = "RewardToast"
 rewardToast.Parent = remotes
 
+local fumble = Instance.new("RemoteEvent")
+fumble.Name = "EggFumble"
+fumble.Parent = remotes
+local lastFumble: { [Player]: number } = {}
+
 local rng = Random.new()
 local function buy(player: Player, data: any, restricted: boolean, choice: string?)
 	local boost = luck(player) -- lookups may yield: finish them before spending
@@ -220,12 +225,17 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 			end).id
 		end
 	)
-	local hatched = id
-		and Rules.hatch(Config, economy, inventory, player, data, function()
+	local hatched, why
+	if id then
+		hatched, why = Rules.hatch(Config, economy, inventory, player, data, function()
 			return id
 		end, cost)
+	end
 	inventorySync:FireClient(player, data.inventory)
-	if hatched then
+	if not hatched and Rules.fumbles(why, lastFumble[player], os.clock()) then
+		lastFumble[player] = os.clock()
+		fumble:FireClient(player) -- funny fail: the egg wobbles and bonks, nothing is spent
+	elseif hatched then
 		-- Social proof: every client hears about a pull rarer than the commonest.
 		RewardFx.toast(
 			rewardToast,
@@ -465,6 +475,7 @@ Players.PlayerRemoving:Connect(function(player)
 		syncTrade(trade, false)
 	end
 	paidTrading[player] = nil
+	lastFumble[player] = nil
 	for asker, target in asked do
 		if asker == player or target == player then
 			asked[asker] = nil
