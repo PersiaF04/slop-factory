@@ -103,6 +103,22 @@ remotes.GoalSync.OnClientEvent:Connect(function(goals)
 	goalLines[1].Text, goalLines[2].Text = View.goals(goals, Config.cash)
 end)
 
+-- Offline earnings: a note under the goals for a few seconds after joining.
+local awayNote = make("TextLabel", {
+	Size = UDim2.fromScale(0.5, 0.035),
+	Position = UDim2.fromScale(0.5, 0.165),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextScaled = true,
+	Visible = false,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, awayNote)
+remotes.AwaySync.OnClientEvent:Connect(function(amount)
+	awayNote.Text, awayNote.Visible = View.away(amount, Config.cash), true
+	task.delay(8, function()
+		awayNote.Visible = false
+	end)
+end)
+
 local beltList = list(UDim2.fromScale(0.69, 0.12), UDim2.fromScale(0.3, 0.45))
 local mineList = list(UDim2.fromScale(0.01, 0.12), UDim2.fromScale(0.28, 0.45))
 local grabList = list(UDim2.fromScale(0.36, 0.17), UDim2.fromScale(0.28, 0.3))
