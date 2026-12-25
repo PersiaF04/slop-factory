@@ -79,7 +79,7 @@ return {
 		growth = 1.5,
 		reset = { "Cash" },
 	},
-	saveVersion = 1,
+	saveVersion = 2,
 	slug = "goofball-heist",
 	steal = { range = 30, seconds = 20, tagRange = 8 },
 	template = "collector",
