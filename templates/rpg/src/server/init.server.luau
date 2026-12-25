@@ -13,9 +13,11 @@ local Analytics = require(Framework.Analytics)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
 local Combat = require(ReplicatedStorage.Rpg.Combat)
+local DailyStreak = require(Framework.DailyStreak)
 local Dungeon = require(ReplicatedStorage.Rpg.Dungeon)
 local Economy = require(Framework.Economy)
 local Gear = require(ReplicatedStorage.Rpg.Gear)
+local Hooks = require(ReplicatedStorage.Rpg.Hooks)
 local Inventory = require(Framework.Inventory)
 local Monetization = require(Framework.Monetization)
 local Odds = require(Framework.Odds)
@@ -217,7 +219,7 @@ local function kill(player: Player, data: any, body: BasePart)
 	onboarding.did(player, "Kill")
 	for _, member in sharers do
 		local memberData = saves.get(member)
-		local earned = xp * perks(member).xp
+		local earned = Hooks.killXp(xp * perks(member).xp, os.time()) -- Emberfall boost
 		Rules.addXp(Config, memberData, earned + Rules.restedBonus(memberData, earned))
 		Quests.progress(Config, memberData, "kill", entry.enemy.id)
 		sync(member, memberData)
@@ -290,6 +292,14 @@ remote("PickClass", { Validate.string(32) }, function(player, data, id)
 	end
 end)
 remote("UseAbility", { Validate.string(32) }, useAbility)
+-- Daily streak: XP once per UTC day; the result says how much (0 = already claimed).
+local dailySent = event("DailyResult") -- (xp paid, streak day) to the claimer
+remote("ClaimDaily", {}, function(player, data)
+	local wallet = Hooks.wallet(Config)
+	DailyStreak.claim(Hooks.DAILY, wallet, player, data, os.time())
+	dailySent:FireClient(player, wallet.paid, if data.daily then data.daily.streak else 0)
+	sync(player, data)
+end)
 remote(
 	"Spend",
 	{ Validate.oneOf(Rules.STATS), Validate.integer(1, 300) },
