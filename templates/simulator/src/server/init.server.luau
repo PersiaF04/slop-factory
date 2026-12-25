@@ -442,9 +442,10 @@ local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, World.build(Config, MapKit, rbx, workspace)))
 end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+local petModels = ArtWorld.pets(Config, artDeps, 2) -- art.pets models, as big as the 2-stud balls
 local function showPets(player: Player, data: any)
 	if player.Character then -- equipped pets fly beside their owner
-		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data))
+		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data), petModels)
 	end
 end
 
