@@ -110,6 +110,7 @@ local SPECS = {
 	CollectorKit = require("./CollectorKit.spec"),
 	ObbyKit = require("./ObbyKit.spec"),
 	Leaderboards = require("./Leaderboards.spec"),
+	EngineShard = require("./EngineShard.spec"),
 }
 
 local passed, failed = 0, 0
