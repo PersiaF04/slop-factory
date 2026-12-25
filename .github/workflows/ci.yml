@@ -106,9 +106,8 @@ jobs:
       ROBLOX_TEST_PLACE_ID: ${{ vars.ROBLOX_TEST_PLACE_ID }}
     steps:
       - uses: actions/checkout@v4
-      - uses: CompeyDev/setup-rokit@v0.1.2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Toolchain
+        run: tools/ci-tools.sh
       - uses: actions/download-artifact@v4
         with:
           name: build
@@ -127,9 +126,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: CompeyDev/setup-rokit@v0.1.2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Toolchain
+        run: tools/ci-tools.sh
       - uses: actions/download-artifact@v4
         with:
           name: build
