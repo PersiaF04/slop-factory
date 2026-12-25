@@ -312,4 +312,15 @@ return function(t)
 		local total = Multipliers.total(Rules.stack(Config, data, {}, 0))
 		t.expect(math.abs(total - 1.5) < 1e-9, `sets ride the pet source, got {total}`)
 	end)
+
+	t.test("events run on the LiveEvents schedule: Gust Hour and weekend breeze", function()
+		local LiveEvents = require("../packages/framework/src/LiveEvents")
+		local monday = 1798416000 -- Monday 2026-12-28 00:00 UTC
+		t.expect(#LiveEvents.validate(Rules.schedule(LiveEvents, monday + 90)) == 0)
+		t.expect(table.concat(Rules.eventBonuses(LiveEvents, monday + 90), ",") == "1", "gust")
+		t.expect(#Rules.eventBonuses(LiveEvents, monday + 700) == 0, "a quiet weekday minute")
+		local saturday = monday - 2 * 86400 + 700
+		t.expect(table.concat(Rules.eventBonuses(LiveEvents, saturday), ",") == "0.5", "weekend")
+		t.expect(#Rules.eventBonuses(LiveEvents, saturday - 600) == 2, "both at once on a weekend")
+	end)
 end
