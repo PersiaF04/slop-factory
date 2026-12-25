@@ -63,8 +63,8 @@ function ArtWorld.start(config: any, deps: Deps, players: any, spawn: any, build
 		markers = ArtWorld.world(config, deps, build)
 		players.CharacterAutoLoads = true
 		for _, player in players:GetPlayers() do
-			if not player.Character then
-				player:LoadCharacter()
+			if not player.Character then -- one who left mid-loop raises: skip them, not the rest
+				pcall(player.LoadCharacter, player)
 			end
 		end
 	end)
