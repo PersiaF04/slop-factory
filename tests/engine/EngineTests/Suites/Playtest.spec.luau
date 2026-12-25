@@ -19,6 +19,8 @@ describe("Playtest", function()
 				local ok, report = Harness.play(bot.Name, FRAMEWORK, {
 					Config = require(shared.Config),
 					Rules = require(shared.Rules),
+					Meta = shared:FindFirstChild("Meta") and require(shared.Meta),
+					Sim = shared:FindFirstChild("Sim") and require(shared.Sim),
 					Bot = require(bot),
 				})
 				expect(if ok then "ok" else report).toBe("ok")

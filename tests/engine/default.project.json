@@ -8,7 +8,8 @@
       "Playtest": { "$path": "../playtest" },
       "Templates": {
         "$className": "Folder",
-        "simulator": { "$path": "../../templates/simulator/src/shared" }
+        "simulator": { "$path": "../../templates/simulator/src/shared" },
+        "defense": { "$path": "../../templates/defense/src/shared" }
       }
     },
     "ServerScriptService": {
