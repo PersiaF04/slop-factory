@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Tame.Config)
 local Goals = require(ReplicatedStorage.Tame.Goals)
+local Hooks = require(ReplicatedStorage.Tame.Hooks)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Tame.Rules)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -156,6 +157,28 @@ end)
 lureButton.Position = UDim2.fromScale(0.72, 0.88)
 player:GetAttributeChangedSignal("Lures"):Connect(function()
 	lureButton.Text = `{lure.name} ({player:GetAttribute("Lures") or 0})`
+end)
+
+-- Return hooks: the daily lure claim and the hourly Glimmer Surge banner.
+button(gui, Hooks.TEXT.daily, UDim2.fromScale(0.22, 0.07), function()
+	remotes.ClaimDaily:FireServer()
+end).Position =
+	UDim2.fromScale(0.02, 0.04)
+remotes.DailyResult.OnClientEvent:Connect(function(paid: number, streak: number)
+	status.Text = Hooks.dailyText(paid, streak)
+end)
+local surge = make("TextLabel", gui, {
+	TextScaled = true,
+	BackgroundColor3 = accent,
+	Size = UDim2.fromScale(0.4, 0.05),
+	Position = UDim2.fromScale(0.3, 0.17),
+})
+make("UITextSizeConstraint", surge, { MinTextSize = 14 })
+task.spawn(function()
+	while true do
+		surge.Text = Hooks.surgeText(workspace:GetServerTimeNow())
+		task.wait(1)
+	end
 end)
 
 OnboardingHint.mount(gui, player, 0.6) -- first-minute hints, between the roster and the meter
