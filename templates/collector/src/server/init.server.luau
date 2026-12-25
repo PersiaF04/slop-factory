@@ -38,6 +38,7 @@ local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
 local Visits = require(Framework.Visits)
+local World = require(script.World)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -514,6 +515,13 @@ for _, prop in layout.props do
 end
 scenery.Parent = workspace
 
+-- The world from the spec (#728): a plaza and the conveyor the belt rides on along the
+-- walkway, the sky themed from spec.theme; base pads parent into World.Bases per player.
+local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
+rbx.UDim2, rbx.Enum = UDim2, Enum
+local world = World.build(Config, MapKit, layout, rbx, workspace)
+World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+
 Players.PlayerAdded:Connect(function(player)
 	local data = saves.load(player)
 	if not data then
@@ -548,7 +556,7 @@ Players.PlayerAdded:Connect(function(player)
 	local pad = Instance.new("Part")
 	pad.Name, pad.Anchored, pad.Size = `Base{plot}`, true, Vector3.new(Kit.PAD[1], 1, Kit.PAD[2])
 	pad.Position, pad.Color = basePosition(plot), colour(layout.padColour)
-	pad.Parent = workspace
+	pad.Parent = world.bases
 	player.CharacterAdded:Connect(function(character)
 		character:PivotTo(CFrame.new(basePosition(plot) + Vector3.new(0, 4, 0)))
 		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
@@ -572,7 +580,7 @@ Players.PlayerRemoving:Connect(function(player)
 		trades.close(tradeOf[player])
 		syncTrade(tradeOf[player], false)
 	end
-	local pad = plotOf[player] and workspace:FindFirstChild(`Base{plotOf[player]}`)
+	local pad = plotOf[player] and world.bases:FindFirstChild(`Base{plotOf[player]}`)
 	if pad then
 		pad:Destroy()
 	end
