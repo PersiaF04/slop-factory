@@ -72,6 +72,9 @@ return function(t)
 		local _, jobs = string.gsub(ci, "\n    runs%-on:", "")
 		local _, installs = string.gsub(ci, "run: tools/ci%-tools%.sh", "")
 		t.expect(installs == jobs, `{installs} toolchain steps for {jobs} jobs`)
+		-- No job may hang a runner forever: every job names its timeout (#600).
+		local _, timeouts = string.gsub(ci, "timeout%-minutes:", "")
+		t.expect(timeouts == jobs, `{timeouts} job timeouts for {jobs} jobs`)
 	end)
 
 	t.test("badges are created only after the place is published", function()
