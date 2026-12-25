@@ -60,13 +60,15 @@ Fit.SCREENS = {
 	console = makeScreen(1920, 1080, { X = 96, Y = 54 + 58 }, 54, "console"),
 } :: { [string]: Screen }
 Fit.ORDER = { "phone", "landscape", "tablet", "laptop", "console" }
--- Text at size s: a glyph averages GLYPH * s wide and a line LINE * s tall, plus PAD a side.
-Fit.GLYPH, Fit.LINE, Fit.PAD = 0.6, 1.25, 4
+-- Text at size s: a glyph averages GLYPH * s wide plus PAD left and right (the stroke and
+-- corner inset), and a line is LINE * s tall, its leading included (no vertical padding:
+-- a TextLabel has none). Any shared area over EPSILON px, float noise, is an overlap.
+Fit.GLYPH, Fit.LINE, Fit.PAD, Fit.EPSILON = 0.6, 1.25, 4, 1e-6
 
 local function overlaps(a: Layout.Rect, b: Layout.Rect): boolean
 	local w = math.min(a.x + a.width, b.x + b.width) - math.max(a.x, b.x)
 	local h = math.min(a.y + a.height, b.y + b.height) - math.max(a.y, b.y)
-	return w > 0.5 and h > 0.5
+	return w > Fit.EPSILON and h > Fit.EPSILON
 end
 
 -- The slot's i-th position in Scale (a stack moves by `step` per item).

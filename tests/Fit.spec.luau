@@ -116,4 +116,25 @@ return function(t)
 		local found = table.concat(Fit.check({ go = flat }, "landscape"), "; ")
 		t.expect(string.find(found, "landscape go: touch target 150x24 under 44", 1, true), found)
 	end)
+
+	t.test(
+		"overlap has no pixel tolerance; touching slots and the exact line height pass",
+		function()
+			local area = Fit.SCREENS.phone.viewport.X -- 390 px wide, no side insets
+			local function at(x: number, w: number): any
+				return { size = { w, 0.1 }, pos = { x, 0 }, anchor = { 0, 0 }, text = { 1 } }
+			end
+			local touching = { a = at(0, 0.5), b = at(0.5, 0.5) }
+			t.expect(#Fit.check(touching, "phone") == 0, table.concat(Fit.check(touching, "phone")))
+			local sliver = { a = at(0, 0.5 + 0.4 / area), b = at(0.5, 0.5) }
+			local found = table.concat(Fit.check(sliver, "phone"), "; ")
+			t.expect(string.find(found, "phone a overlaps b", 1, true), "0.4 px is an overlap")
+			local line = Fit.LINE * 14 / 705 -- the phone's safe area is 705 px tall
+			local exact =
+				{ s = { size = { 0.5, line }, pos = { 0, 0.5 }, anchor = { 0, 0 }, text = { 4 } } }
+			t.expect(#Fit.check(exact, "phone") == 0, "a line at 14 needs 17.5 px, no more")
+			exact.s.size[2] = line * 0.99
+			t.expect(#Fit.check(exact, "phone") == 1, "just under it clips")
+		end
+	)
 end
