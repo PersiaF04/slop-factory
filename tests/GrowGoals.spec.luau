@@ -1,4 +1,6 @@
 local Config = require("../templates/grow/src/shared/Config")
+local DailyStreak = require("../packages/framework/src/DailyStreak")
+local Economy = require("../packages/framework/src/Economy")
 local Goals = require("../templates/grow/src/shared/Goals")
 local Rules = require("../templates/grow/src/shared/Rules")
 
@@ -38,6 +40,11 @@ return function(t)
 		t.expect(Goals.long(Config, view(data, 0), 120, 0) == "Save 120/500 to expand your plot")
 		t.expect(Goals.long(Config, view(data, 0), 900, 0) == "Save 500/500 to expand your plot")
 		data.extraSlots = Config.expansion.slots * Config.expansion.max
+		for _, seed in Config.seeds do
+			for _, variant in Rules.variants(Config, seed.id) do
+				data.index[variant.key] = true
+			end
+		end
 		t.expect(
 			Goals.long(Config, view(data, 100), 0, 100) == "Moonrain now: mutations x2 for 80s"
 		)
@@ -52,5 +59,53 @@ return function(t)
 			local hud = Goals.hud(Config, view(data, now), now % 2000, now)
 			t.expect(#hud:split("\n") == 2 and not hud:find("\n$"), hud)
 		end
+	end)
+	t.test("the daily streak leads the goals and previews tomorrow once claimed", function()
+		local daily = { currency = Config.coins, rewards = Config.daily.rewards, pause = true }
+		local data, economy, day = Rules.defaults(Config), Economy.new(Config.currencies), 86400
+		Rules.restock(Config, data, 0)
+		local function hud(now)
+			local v = view(data, now)
+			v.daily = Rules.daily(Config, data, DailyStreak.next(daily, data, now))
+			return v
+		end
+		t.expect(Goals.short(Config, hud(0), 0, 0) == "Claim day 1 reward (+20)")
+		t.expect(DailyStreak.claim(daily, economy, "p", data, 0) and data.currencies.Coins == 20)
+		local v = hud(10)
+		t.expect(not v.daily.ready and v.daily.day == 2 and v.daily.reward == 40)
+		t.expect(Goals.short(Config, v, 20, 10) == "Buy a Glowbean seed (10)")
+		for k = 1, 6 do
+			DailyStreak.claim(daily, economy, "p", data, k * day)
+		end
+		v = hud(7 * day)
+		t.expect(v.daily.ready and v.daily.day == 8 and v.daily.reward == 20, "the list repeats")
+		v = hud(30 * day)
+		t.expect(v.daily.ready and v.daily.day == 8, "a missed week pauses the path")
+	end)
+	t.test("the crop index fills on harvest; a finished set sells for more", function()
+		local data = Rules.defaults(Config)
+		data.extraSlots = Config.expansion.slots * Config.expansion.max
+		t.expect(
+			Goals.long(Config, view(data, 0), 0, 0) == "Crop index 0/9: finish a set for +50% sell"
+		)
+		t.expect(Goals.index(Config, data.index)[1] == "Glowbean 0/3: ???, ???, ???")
+		for _, roll in { 0.9, 0.02, 0.005 } do
+			data.beds["1"] = { seed = "glowbean", plantedAt = 0, growSeconds = 60 }
+			Rules.harvest(Config, data, 1, 60, function()
+				return roll
+			end)
+		end
+		t.expect(Rules.harvest(Config, data, 1, 60, math.random) == nil and #data.crops == 3)
+		t.expect(Rules.setComplete(Config, data, "glowbean"))
+		t.expect(not Rules.setComplete(Config, data, "dewmelon"))
+		t.expect(
+			Goals.index(Config, data.index)[1] == "Glowbean set +50%: Glowbean, Shimmering, Giant"
+		)
+		t.expect(
+			Goals.long(Config, view(data, 0), 0, 0) == "Crop index 3/9: finish a set for +50% sell"
+		)
+		-- 15 plain + 45 Giant + 150 Shimmering, each with the 50% set bonus, floored.
+		t.expect(Rules.sell(Config, Economy.new(Config.currencies), "p", data) == 314)
+		t.expect(Rules.value(Config, { seed = "dewmelon" }, data) == 200, "no bonus off-set")
 	end)
 end

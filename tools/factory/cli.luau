@@ -8,6 +8,7 @@ Cli.USAGE = "usage: lune run tools/factory <new|validate|assets|art> <template> 
 	.. "\n       lune run tools/factory promo plan <spec.yaml>"
 	.. "\n       lune run tools/factory market [market.yaml]"
 	.. "\n       lune run tools/factory init <template> <slug>"
+	.. "\n       lune run tools/factory approve <draft-slug>"
 
 -- For `ideas`, spec is the trends file and report the kill/keep job's output, if any.
 -- For `art`, init asks for a starter art.yaml instead of an upload.
@@ -33,6 +34,17 @@ function Cli.parse(args: { string }): (Command?, string?)
 			return nil, Cli.USAGE
 		end
 		return { name = name, template = template, spec = spec }, nil
+	end
+	-- `approve` moves games/_drafts/<slug> into games/; spec is the draft's slug.
+	if name == "approve" then
+		if
+			template == nil
+			or spec ~= nil
+			or not string.match(template, "^[a-z0-9]+[a-z0-9%-]*$")
+		then
+			return nil, Cli.USAGE
+		end
+		return { name = name, template = "", spec = template }, nil
 	end
 	-- `market` checks the brief's staleness; spec is the brief, defaulting to the repo's.
 	if name == "market" then
