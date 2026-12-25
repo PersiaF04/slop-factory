@@ -8,8 +8,6 @@
   "maxDailyIncomeGrowth": 20,
   "rebirthPaybackSeconds": 1800,
   "pendingLift": {
-    "kite-rush": "#295 part 6 lifts the simulator template",
-    "mossgate-defence": "#295 part 14 lifts the defense template",
-    "lantern-pass-defence": "#295 part 14 lifts the defense template"
+    "kite-rush": "#295 part 6 lifts the simulator template"
   }
 }
