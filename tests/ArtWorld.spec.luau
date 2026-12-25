@@ -131,6 +131,10 @@ return function(t)
 		end, function()
 			error("built")
 		end)
+		player("left during the load")
+		players.list[1].LoadCharacter = function()
+			error("Player has left") -- LoadCharacter raises for a departed player
+		end
 		player("joined during the load")
 		player("respawned", "character")
 		t.expect(markers() == nil and players.CharacterAutoLoads == false, "spawning waits")
