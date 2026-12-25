@@ -12,3 +12,5 @@ mechanics:
   - { id: rebirth, uses: [Rules.rebirth, Rules.bonus] }
   - { id: index-completion, uses: [Rules.discover, Rules.goals] }
   - { id: leaderboard, uses: [Rules.leaderstats] }
+  - { id: daily-streak, uses: [Rules.daily, Rules.returns] }
+  - { id: timed-event, uses: [Rules.eventBoost] }
