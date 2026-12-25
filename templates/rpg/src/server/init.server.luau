@@ -184,7 +184,8 @@ end
 function sync(player: Player, data: any)
 	player:SetAttribute("Class", data.class)
 	player:SetAttribute("Level", data.level)
-	player:SetAttribute("Xp", data.xp)
+	local _, renownXp = Rules.renown(Config, data) -- past max level: XP into the next rank
+	player:SetAttribute("Xp", if data.level >= Config.xp.maxLevel then renownXp else data.xp)
 	player:SetAttribute("XpToNext", Rules.xpToNext(Config, data.level))
 	player:SetAttribute("Points", data.points)
 	player:SetAttribute("Revives", data.revives)
