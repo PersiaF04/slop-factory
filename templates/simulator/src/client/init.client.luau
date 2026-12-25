@@ -8,6 +8,7 @@ local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
+local DailySpin = require(ReplicatedStorage.Framework.DailySpin)
 local Cues = require(ReplicatedStorage.Framework.Cues)
 local DevOverlay = require(ReplicatedStorage.Framework.DevOverlay)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
@@ -382,6 +383,46 @@ button(Rules.SESSION.button, UDim2.fromScale(0.74, 0.97), UDim2.fromScale(0.16, 
 	)
 	sessionPanel.Text = table.concat(lines, "\n")
 	sessionPanel.Visible = not sessionPanel.Visible
+end)
+
+-- Free daily spin (#295 come-back hooks): earned by a few minutes of play each server day, shown
+-- with its odds before the tap; the server rolls and pays, the client only asks and celebrates.
+local spinOdds = make("TextLabel", {
+	Size = UDim2.fromScale(0.16, 0.1),
+	Position = UDim2.fromScale(0.1, 0.74),
+	AnchorPoint = Vector2.new(0.5, 1),
+	BackgroundTransparency = 0.5,
+	TextScaled = true,
+}, gui)
+make("UITextSizeConstraint", { MinTextSize = 14 }, spinOdds)
+spinOdds.Text = table.concat(DailySpin.rows(Rules.SPIN.prizes), "\n")
+local spinButton = button("", UDim2.fromScale(0.1, 0.84), UDim2.fromScale(0.12, 0.09), function()
+	remotes.Spin:FireServer()
+end)
+local function refreshSpin()
+	local left = player:GetAttribute("SpinLeft")
+	local text = Rules.SPIN_TEXT
+	spinButton.Visible = left ~= nil and left >= 0
+	spinOdds.Visible = left == 0
+	spinButton.Text = if left == 0
+		then text.ready
+		else string.format(
+			text.wait,
+			SessionHooks.countdown(os.time() + (left or 0), os.time())
+		)
+end
+player:GetAttributeChangedSignal("SpinLeft"):Connect(refreshSpin)
+refreshSpin()
+remotes:WaitForChild("SpinResult").OnClientEvent:Connect(function(name: string, amount: number)
+	local jackpot = name == Rules.SPIN.prizes[#Rules.SPIN.prizes].name
+	local kind = if jackpot then "wow" else "reward"
+	Feedback.play(gui, "Spin", kind, { amount = amount, target = spinButton, settings = settings })
+	local currency = Config.train.currency
+	RewardFx.pop(
+		gui,
+		settings,
+		string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), currency)
+	)
 end)
 
 -- DEV-only tuning overlay (#587): Studio or the DEV place; read-only, so nothing reaches the server.
