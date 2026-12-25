@@ -215,7 +215,6 @@ Score.ITEMS = {
 -- lane removes it; nothing is ever added. A missing Slots.luau stays a hard fail.
 Score.HUD_ALLOW = {
 	simulator = "#722",
-	tame = "#736",
 }
 
 -- Devices: the device rules (#115) on the client, its ScreenGui in the safe area, every HUD

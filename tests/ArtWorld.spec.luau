@@ -97,6 +97,53 @@ return function(t)
 		t.expect(#partialLog.warnings == 1 and string.find(warning, "missing Shop") ~= nil, warning)
 	end)
 
+	t.test("a Spawn marker that is a disabled or team SpawnLocation gets a neutral one", function()
+		for _, case in { { true, true, 0 }, { false, true, 1 }, { true, false, 1 } } do
+			local parts = complete()
+			parts[1] = instance("SpawnLocation", "Start", { "Spawn" })
+			parts[1].Enabled, parts[1].Neutral = case[1], case[2]
+			local d, log = deps(function()
+				return (asset(parts))
+			end)
+			ArtWorld.load(CONFIG, d)
+			t.expect(#log.made == case[3], `enabled {case[1]} neutral {case[2]}: {#log.made}`)
+		end
+	end)
+
+	t.test("players spawn only once the world stands; EnterZone lands on ZoneSpawn", function()
+		local parts = complete()
+		local d = deps(function()
+			return (asset(parts))
+		end)
+		local loaded, players, later = {}, { CharacterAutoLoads = true, list = {} }, nil
+		function players.GetPlayers(self)
+			return self.list
+		end
+		local function player(name: string, character: any?)
+			local p = { Name = name, Character = character }
+			function p.LoadCharacter(self)
+				table.insert(loaded, self.Name)
+			end
+			table.insert(players.list, p)
+		end
+		local markers = ArtWorld.start(CONFIG, d, players, function(run)
+			later = run -- a slow LoadAsset: the world is not ready yet
+		end, function()
+			error("built")
+		end)
+		player("joined during the load")
+		player("respawned", "character")
+		t.expect(markers() == nil and players.CharacterAutoLoads == false, "spawning waits")
+		t.expect(ArtWorld.landing(markers(), { { id = "a" } }, "a") == nil, "no landing yet")
+		later()
+		t.expect(
+			players.CharacterAutoLoads and #loaded == 1 and loaded[1] == "joined during the load"
+		)
+		local zones = { { id = "meadow" }, { id = "storm" } }
+		t.expect(ArtWorld.landing(markers(), zones, "storm") == "at Isle2", "zone id -> marker")
+		t.expect(ArtWorld.landing(markers(), zones, "ghost") == nil, "unknown zone")
+	end)
+
 	t.test("a spec without world.map never loads anything", function()
 		local d, log = deps(function()
 			error("loaded")
