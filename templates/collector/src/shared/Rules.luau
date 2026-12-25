@@ -11,7 +11,15 @@ function Rules.defaults(config: any): { [string]: any }
 		currencies[currency] = 0
 	end
 	-- found: every character id ever owned (the index); it survives rebirths and trades.
-	return { currencies = currencies, inventory = {}, nextUid = 0, found = {}, rebirths = 0 }
+	-- lastSeen: os.time() of the last server tick for this save (0 for a new one).
+	return {
+		currencies = currencies,
+		inventory = {},
+		nextUid = 0,
+		found = {},
+		rebirths = 0,
+		lastSeen = 0,
+	}
 end
 
 -- Save migrations: v2 added the index (seeded from what the save owns) and the rebirth count.
@@ -21,7 +29,21 @@ Rules.migrations = {
 		Rules.discover(data)
 		return data
 	end,
+	-- v3 added lastSeen for offline earnings; an old save starts its clock on its next join.
+	[2] = function(data: any): any
+		data.lastSeen = 0
+		return data
+	end,
 }
+
+-- Offline earnings on join: `idle.rate` of what the placed characters earn at `bonus`, for
+-- the time away up to `idle.maxOfflineSeconds`. A new save or a clock gone back pays nothing.
+function Rules.offline(config: any, collection: any, data: any, now: number, bonus: number): number
+	local since = if data.lastSeen > 0 then data.lastSeen else now
+	local away = math.clamp(now - since, 0, config.idle.maxOfflineSeconds)
+	data.lastSeen = now
+	return math.floor(Rules.income(collection, data, {}, bonus) * away * config.idle.rate)
+end
 
 -- Base slots for a player: the config's slots plus every owned pass's `slots` perk.
 function Rules.slots(config: any, owns: (passId: number) -> boolean): number
@@ -87,6 +109,19 @@ function Rules.discover(data: any): number
 		found += 1
 	end
 	return found
+end
+
+-- The player-list leaderboard (#295 social pull): Cash, rebirths and index size, in order.
+function Rules.leaderstats(config: any, data: any): { { name: string, value: number } }
+	local found = 0
+	for _ in data.found do
+		found += 1
+	end
+	return {
+		{ name = config.cash, value = data.currencies[config.cash] or 0 },
+		{ name = "Rebirths", value = data.rebirths or 0 },
+		{ name = "Index", value = found },
+	}
 end
 
 -- The HUD's goals (#295): `next`, the cheapest character that beats the weakest placed one

@@ -28,8 +28,12 @@ local results = Publish.all({
 }, function()
 	return Png.themeArt(512, 512, spec.theme.primary, spec.theme.accent)
 end)
-local PREFIX =
-	{ skipped = "::notice::publish skipped: ", failed = "::error::", created = "::warning::" }
+local PREFIX = {
+	skipped = "::notice::publish skipped: ",
+	failed = "::error::",
+	created = "::warning::",
+	warning = "::warning::",
+}
 for _, result in results do
 	print((PREFIX[result.status] or "") .. result.message)
 end

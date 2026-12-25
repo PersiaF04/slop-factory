@@ -1,8 +1,15 @@
 --!strict
 -- Writes a game's live config (prices, odds, events) to the DataStore entry RemoteConfig reads,
 -- through Open Cloud. I/O is injected so specs can fake it; refuses a schedule that fails
--- LiveEvents.validate and never writes without a key.
+-- LiveEvents.validate and never writes without a key. Events are first checked against the
+-- spec's `liveops.events` schema (tools/factory/common.schema.json), the one source of truth.
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 local LiveEvents = require("../../packages/framework/src/LiveEvents")
+local Schema = require("../factory/schema")
+
+local COMMON = serde.decode("json", fs.readFile("tools/factory/common.schema.json"))
+local EVENTS = COMMON.liveops.properties.events
 
 local LiveOps = {}
 
@@ -24,7 +31,14 @@ function LiveOps.run(opts: Options): { status: string, message: string }
 	elseif type(opts.config) ~= "table" then
 		return { status = "failed", message = "config must be a JSON object" }
 	end
-	local errors = LiveEvents.validate(opts.config.events or {})
+	local events = opts.config.events or {}
+	local errors = {}
+	for _, message in Schema.validate(EVENTS, events) do
+		table.insert(errors, "events" .. (string.gsub(message, "^%(root%)", "")))
+	end
+	if #errors == 0 then
+		errors = LiveEvents.validate(events)
+	end
 	if #errors > 0 then
 		return { status = "failed", message = `config rejected: {table.concat(errors, "; ")}` }
 	end
