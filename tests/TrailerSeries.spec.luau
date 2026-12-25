@@ -32,6 +32,10 @@ return function(t)
 		local reveal = serde.decode("json", fs.readFile(`{dir}/kite-rush-3-reveal-a.json`))
 		fs.removeDir(dir)
 		t.expect(cued.ok and reveal.shots[2].start == 6, cued.stdout .. cued.stderr)
+		t.expect(
+			string.find(result.stdout, "no footage for", 1, true) ~= nil,
+			"names missing slots"
+		)
 	end)
 
 	t.test("the series CLI refuses a spec without a promo brief", function()
@@ -61,24 +65,21 @@ return function(t)
 		t.expect(1080 - union.left - union.right >= 800, "safe area too narrow")
 		t.expect(1920 - union.top - union.bottom >= 1100, "safe area too short")
 	end)
-
-	t.test(
-		"footage slots resolve to captures, copied for rendering, missing ones listed",
-		function()
-			local dir, public = "build/test-captures", "build/test-public"
-			fs.writeDir(dir)
-			fs.writeFile(`{dir}/peak.mp4`, "fake video")
-			local plans =
-				{ { shots = { { clip = "peak" }, { clip = "hook-1" }, { text = "cta" } } } }
-			local missing = Captures.attach(plans, dir, public)
-			local copied = fs.isFile(`{public}/peak.mp4`)
-			fs.removeDir(dir)
-			fs.removeDir(public)
-			t.expect(#missing == 1 and missing[1] == "hook-1", table.concat(missing, ","))
-			t.expect(copied and plans[1].clips.peak == "peak.mp4" and not plans[1].clips["hook-1"])
-			t.expect(Captures.dir("kite-rush") == "games/kite-rush/captures")
-		end
-	)
+	t.test("found captures are copied once and mapped into every plan's clips", function()
+		local public = "build/test-captures-public"
+		local plans = {
+			{ shots = { { clip = "peak" }, { clip = "hook-1" }, { kind = "cta" } } },
+			{ shots = { { clip = "peak" } } },
+		}
+		t.expect(Captures.path("kite-rush", "peak") == "games/kite-rush/captures/peak.mp4")
+		local missing = Captures.attach(plans, "kite-rush", "tests/fixtures/captures", public)
+		local copied = fs.isFile(`{public}/kite-rush-peak.mp4`)
+		fs.removeDir(public)
+		t.expect(#missing == 1 and missing[1] == "hook-1", table.concat(missing, ","))
+		t.expect(copied, "peak footage copied into public/")
+		t.expect(plans[1].clips.peak == "kite-rush-peak.mp4" and plans[2].clips.peak ~= nil)
+		t.expect(plans[1].clips["hook-1"] == nil, "a missing slot keeps the gradient")
+	end)
 
 	t.test("the footage CLI lists every slot and fails while any is missing", function()
 		local args = { "run", "tools/trailer/footage", "games/kite-rush/spec.yaml" }

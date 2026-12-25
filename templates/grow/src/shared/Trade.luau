@@ -95,6 +95,9 @@ function Trade.confirm(config: any, trade: any, player: any, datas: any): (strin
 	if not (trade.confirmed[a] and trade.confirmed[b]) then
 		return "waiting", nil
 	end
+	if not datas[a] or not datas[b] then
+		return nil, "a player left"
+	end
 	local offerA, offerB = trade.offers[a], trade.offers[b]
 	local atA, atB = find(datas[a], offerA), find(datas[b], offerB)
 	if not atA or not atB or #offerA > Trade.SIZE or #offerB > Trade.SIZE then
@@ -107,6 +110,16 @@ function Trade.confirm(config: any, trade: any, player: any, datas: any): (strin
 	move(datas[a], datas[b], offerA, atA :: { number })
 	move(datas[b], datas[a], offerB, atB :: { number })
 	return "swapped", nil
+end
+
+-- What `player`'s panel shows of an open trade: both offers and who has confirmed.
+function Trade.view(trade: any, player: any): any
+	local other = if trade.players[1] == player then trade.players[2] else trade.players[1]
+	return {
+		mine = trade.offers[player],
+		theirs = trade.offers[other],
+		confirmed = { trade.confirmed[player] == true, trade.confirmed[other] == true },
+	}
 end
 
 return Trade

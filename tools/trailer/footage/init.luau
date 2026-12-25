@@ -26,10 +26,14 @@ for n, clip in Clips.build(spec) do
 		table.insert(plans, variant.plan)
 	end
 end
-local dir = Captures.dir(spec.slug)
-local found, missing = Captures.check(dir, Captures.slots(plans))
+local missing = {}
 for _, slot in Captures.slots(plans) do
-	print(`{if found[slot] then "found  " else "missing"} {dir}/{slot}.mp4`)
+	local path = Captures.path(spec.slug, slot)
+	local found = fs.isFile(path)
+	if not found then
+		table.insert(missing, slot)
+	end
+	print(`{if found then "found  " else "missing"} {path}`)
 end
 if
 	#missing > 0
