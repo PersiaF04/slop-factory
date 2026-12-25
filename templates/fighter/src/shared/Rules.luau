@@ -96,6 +96,7 @@ function Rules.view(config: any, data: any): { [string]: any }
 		rank = rank.id,
 		rankName = rank.name,
 		techniques = techniques,
+		transformedAt = data.transformedAt or 0,
 	}
 end
 
