@@ -23,6 +23,7 @@ local Rules = require(ReplicatedStorage.Collector.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Trades = require(Framework.Trades)
 local Saves = require(Framework.Saves)
+local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
 
 local saves = Saves.new({
@@ -48,6 +49,9 @@ local belt = { offers = {}, next = 0 }
 local plotOf: { [Player]: number } = {}
 local rng = Random.new()
 local analytics = Analytics.new()
+-- The spec's social block: friends in the server add income, invites pay once per save.
+local social =
+	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 -- First minute: buy off the belt, place it, then hunt a rarer one. The guarantee pays for
 -- the cheapest priced character.
 local cheapest = math.huge
@@ -287,7 +291,7 @@ task.spawn(function()
 					return passes.owns(player, passId)
 				end)
 				local carried = Heist.carried(heist, player)
-				local amount = Rules.income(collection, data, carried, bonus)
+				local amount = Rules.income(collection, data, carried, bonus + social.bonus(player))
 				if amount > 0 then
 					analytics.onboarding(player, "FirstCollect")
 					onboarding.rewarded(player)
@@ -341,7 +345,9 @@ Players.PlayerAdded:Connect(function(player)
 	cash.Parent = stats
 	stats.Parent = player
 	analytics.joined(player)
-	onboarding.start(player, next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0)
+	local returning = next(data.inventory) ~= nil or economy:balance(data, Config.cash) > 0
+	onboarding.start(player, returning)
+	social.join(player, data, returning)
 	local plot = Rules.freePlot(plotOf)
 	plotOf[player] = plot
 	local pad = Instance.new("Part")
@@ -373,5 +379,6 @@ Players.PlayerRemoving:Connect(function(player)
 		pad:Destroy()
 	end
 	plotOf[player] = nil
+	social.leave(player)
 	saves.release(player)
 end)

@@ -19,6 +19,7 @@ local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Grow.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
+local Social = require(Framework.Social)
 local Validate = require(Framework.Validate)
 
 local saves = Saves.new({
@@ -34,6 +35,9 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 	end
 end)
 local analytics = Analytics.new()
+-- The spec's social block: friends in the server speed growth, invites pay once per save.
+local social =
+	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 local coins = Config.currencies[1]
 -- First minute: one full grow loop, then aim to expand. The guarantee pays for a first seed.
 local onboarding = Onboarding.new({
@@ -120,7 +124,8 @@ remote("BuySeed", { Validate.oneOf(seedIds) }, function(player, data, id)
 end)
 remote("Plant", { bedCheck, Validate.oneOf(seedIds) }, function(player, data, bed, id)
 	local bonus, growth = perks(player)
-	if Rules.plant(Config, data, bed, id, os.time(), growth, bonus) then
+	local timer = growth / (1 + social.bonus(player)) -- friends nearby grow crops faster
+	if Rules.plant(Config, data, bed, id, os.time(), timer, bonus) then
 		onboarding.did(player, "Plant")
 	end
 end)
@@ -200,7 +205,8 @@ local function onPlayerAdded(player: Player)
 	end
 	analytics.joined(player)
 	local grown = next(data.seeds) ~= nil or next(data.beds) ~= nil or next(data.crops) ~= nil
-	onboarding.start(player, grown or data.extraSlots > 0 or economy:balance(data, coins) > 0)
+	local returning = grown or data.extraSlots > 0 or economy:balance(data, coins) > 0
+	onboarding.start(player, returning)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -208,6 +214,7 @@ local function onPlayerAdded(player: Player)
 		value.Name, value.Value, value.Parent = currency, economy:balance(data, currency), stats
 	end
 	stats.Parent = player
+	social.join(player, data, returning)
 	buildPlot(player, index)
 	push(player, data)
 end
@@ -224,5 +231,6 @@ Players.PlayerRemoving:Connect(function(player)
 		plotOf[player]:Destroy()
 		plotOf[player] = nil
 	end
+	social.leave(player)
 	saves.release(player)
 end)

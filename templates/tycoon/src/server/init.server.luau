@@ -20,6 +20,7 @@ local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
+local Social = require(Framework.Social)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -37,6 +38,9 @@ local economy = Economy.new(Config.currencies, function(player, currency, balanc
 end)
 
 local analytics = Analytics.new()
+-- The spec's social block: friends in the server add income, invites pay once per save.
+local social =
+	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 -- First minute: build the first piece, bank its cash, then build the next one. The
 -- guarantee pays for that next piece.
 local first, second = Config.buttons[1], Config.buttons[2] or Config.buttons[1]
@@ -76,7 +80,7 @@ local function perks(player: Player): (number, boolean)
 end
 
 local function multiplier(player: Player, data: any): number
-	return Rules.multiplier(Config, data, (perks(player)))
+	return Rules.multiplier(Config, data, (perks(player)) + social.bonus(player))
 end
 
 local function part(
@@ -177,7 +181,7 @@ task.spawn(function()
 			local data = saves.get(player)
 			if data then
 				local bonus, autoCollect = perks(player)
-				local scale = Rules.multiplier(Config, data, bonus)
+				local scale = Rules.multiplier(Config, data, bonus + social.bonus(player))
 				Rules.tick(Config, economy, player, data, elapsed, scale, autoCollect)
 				data.lastSeen = os.time()
 				pending(player, data)
@@ -216,7 +220,8 @@ local function onPlayerAdded(player: Player)
 	end
 	analytics.joined(player)
 	local built = next(data.built) ~= nil or data.rebirths > 0
-	onboarding.start(player, built or economy:balance(data, Config.cash) > 0)
+	local returning = built or economy:balance(data, Config.cash) > 0
+	onboarding.start(player, returning)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -224,6 +229,7 @@ local function onPlayerAdded(player: Player)
 		value.Name, value.Value, value.Parent = currency, economy:balance(data, currency), stats
 	end
 	stats.Parent = player
+	social.join(player, data, returning)
 	Rules.offline(Config, data, os.time(), multiplier(player, data))
 	buildPlot(player, index, data)
 	pending(player, data)
@@ -241,5 +247,6 @@ Players.PlayerRemoving:Connect(function(player)
 		plotOf[player]:Destroy()
 		plotOf[player] = nil
 	end
+	social.leave(player)
 	saves.release(player)
 end)

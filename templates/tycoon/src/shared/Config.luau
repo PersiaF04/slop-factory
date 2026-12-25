@@ -86,6 +86,15 @@ return {
 		reset = { "Cash" },
 	},
 	idle = { maxOfflineSeconds = 7200, rate = 0.5 },
+	social = {
+		friendBonus = { perFriend = 0.1, maxFriends = 3 },
+		invites = {
+			currency = "Cash",
+			inviteeReward = 100,
+			inviterReward = 100,
+			maxInviterRewards = 20,
+		},
+	},
 	monetization = {
 		products = {
 			{ id = 21, name = "Cash Crate", grant = { currency = "Cash", amount = 1000 } },

@@ -47,6 +47,15 @@ return {
 			},
 		},
 	},
+	social = {
+		friendBonus = { perFriend = 0.1, maxFriends = 3 },
+		invites = {
+			currency = "Cash",
+			inviteeReward = 100,
+			inviterReward = 100,
+			maxInviterRewards = 20,
+		},
+	},
 	monetization = {
 		products = { { id = 1, name = "Cash Crate", grant = { currency = "Cash", amount = 5000 } } },
 		passes = {

@@ -55,6 +55,15 @@ return {
 		{ id = "Shimmering", chance = 0.01, mult = 10 },
 		{ id = "Giant", chance = 0.05, mult = 3 },
 	},
+	social = {
+		friendBonus = { perFriend = 0.1, maxFriends = 3 },
+		invites = {
+			currency = "Coins",
+			inviteeReward = 100,
+			inviterReward = 100,
+			maxInviterRewards = 20,
+		},
+	},
 	monetization = {
 		products = { { id = 31, name = "Restock Now", grant = { action = "restock" } } },
 		passes = {
