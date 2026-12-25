@@ -35,6 +35,22 @@ function Rules.passBonus(config: any, owns: (passId: number) -> boolean): number
 	return bonus
 end
 
+-- Income bonus: owned passes' `bonus` perks plus +bonusPerRebirth for every rebirth.
+function Rules.bonus(config: any, data: any, owns: (passId: number) -> boolean): number
+	return Rules.passBonus(config, owns) + config.rebirth.bonusPerRebirth * (data.rebirths or 0)
+end
+
+-- Rebirth intent: refused while `busy` (a trade is open or a steal involves the player's
+-- characters), since those hold uids. `perform` pays (Rebirth.perform), then every
+-- character is given up.
+function Rules.rebirth(data: any, busy: boolean, perform: () -> boolean): boolean
+	if busy or not perform() then
+		return false
+	end
+	data.inventory = {}
+	return true
+end
+
 -- Cash per second from placed characters, skipping uids being carried off by a thief.
 function Rules.income(
 	collection: any,
