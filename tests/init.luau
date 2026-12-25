@@ -24,6 +24,7 @@ local SPECS = {
 	Guard = require("./Guard.spec"),
 	Remote = require("./Remote.spec"),
 	Analytics = require("./Analytics.spec"),
+	AnalyticsEvents = require("./AnalyticsEvents.spec"),
 	SaveSchema = require("./SaveSchema.spec"),
 	SaveFixtures = require("./SaveFixtures.spec"),
 	Backup = require("./Backup.spec"),
