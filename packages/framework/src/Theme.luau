@@ -70,10 +70,11 @@ end
 
 -- Thousands separators never appear in the HUD; counters abbreviate (1.2K, 3.4M, 5.6B).
 function Theme.abbrev(n: number): string
-	for _, u in { { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } } do
-		if n >= u[1] then
-			local v = n / u[1]
-			return (v >= 100 and `{math.floor(v + 0.5)}` or `{math.floor(v * 10 + 0.5) / 10}`) .. u[2]
+	for _, u in { { unit = 1e9, suffix = "B" }, { unit = 1e6, suffix = "M" }, { unit = 1e3, suffix = "K" } } do
+		if n >= u.unit then
+			local v = n / u.unit
+			return (v >= 100 and `{math.floor(v + 0.5)}` or `{math.floor(v * 10 + 0.5) / 10}`)
+				.. u.suffix
 		end
 	end
 	return `{math.floor(n + 0.5)}`

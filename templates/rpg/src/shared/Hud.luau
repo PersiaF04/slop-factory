@@ -10,6 +10,8 @@ Hud.TEXT = {
 	pick = "Choose your class",
 	odds = "Gear drop odds",
 	oddsButton = "Odds",
+	stats = "Stats",
+	shop = "Shop",
 	close = "Close",
 	party = "Party",
 	leave = "Leave party",
@@ -33,7 +35,7 @@ Hud.TEXT = {
 	reveal = "%s %s!", -- a drop's reveal card: rarity, then the gear's name
 	rested = "Rested: +%d XP (kills pay double)",
 	level = "Lv %d: %d/%d XP",
-	takeGoal = "Take %s at the %s",
+	takeGoal = "Take %s", -- the board is labelled in the world, so the rail line stays short
 	run = "Run %s",
 	unlock = "%s opens at Lv %d (Lv %d)",
 	maxLevel = "Max Lv %d (Lv %d)",
@@ -56,7 +58,7 @@ function Hud.quest(quest: any, quests: any, level: number): (string, string?)
 end
 
 -- A goal from Rules.goals as one line; "" for none.
-function Hud.goal(config: any, goal: any?): string
+function Hud.goal(_config: any, goal: any?): string
 	local text = Hud.TEXT
 	if not goal then
 		return ""
@@ -65,7 +67,7 @@ function Hud.goal(config: any, goal: any?): string
 	elseif goal.kind == "turnIn" then
 		return `{text.turnIn}: {goal.name}`
 	elseif goal.kind == "take" then
-		return string.format(text.takeGoal, goal.name, config.board.name)
+		return string.format(text.takeGoal, goal.name)
 	elseif goal.kind == "run" then
 		return string.format(text.run, goal.name)
 	elseif goal.kind == "dungeon" then
