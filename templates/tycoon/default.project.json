@@ -1,0 +1,27 @@
+{
+  "name": "tycoon",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Framework": {
+        "$path": "../../packages/framework/src"
+      },
+      "Tycoon": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "TycoonServer": {
+        "$path": "src/server"
+      }
+    },
+    "ServerStorage": {
+      "Vendor": {
+        "$className": "Folder",
+        "ProfileStore": {
+          "$path": "../../vendor/ProfileStore.luau"
+        }
+      }
+    }
+  }
+}
