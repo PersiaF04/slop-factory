@@ -4,6 +4,14 @@ template: raise
 name: Raise a Puffling
 slug: raise-a-puffling
 uniqueMechanic: Feed, wash and play with one puffling so its care stats decide which form it evolves into
+# Short-form clip brief (#205); not shipped in the game.
+promo:
+  tone: silly
+  hooks:
+    ["My puffling refused its bath", "Rate my puffling's glow-up", "Care stats decide what it becomes"]
+  moments:
+    - { kind: evolution, text: the puffling evolves into its final form }
+    - { kind: milestone, text: a perfect care day fills every stat }
 saveVersion: 1
 theme: { primary: "#e8590c", accent: "#74c0fc" }
 currencies: [Coins]

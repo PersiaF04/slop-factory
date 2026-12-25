@@ -91,6 +91,56 @@ function Rules.roll(config: any, pools: any, data: any, draw: (pool: any) -> any
 	return item
 end
 
+-- Equips a rolled wisp (one in the collection index); false if it was never rolled.
+function Rules.equip(data: any, id: string): boolean
+	if not data.index[id] or data.equipped == id then
+		return false
+	end
+	data.equipped = id
+	return true
+end
+
+-- After a roll, the new wisp is equipped when nothing is or it outranks the equipped one
+-- (rarer, or as rare and worth more), so players always wear their best by default.
+function Rules.better(config: any, collection: any, data: any, item: any): boolean
+	local current = data.equipped and collection.byId[data.equipped]
+	if not current then
+		return true
+	end
+	local a, b = Rules.rank(config, item.rarity), Rules.rank(config, current.rarity)
+	return a > b or (a == b and item.value > current.value)
+end
+
+-- Orbit effect colour per rarity rank, dull to bright (RGB 0-255); past the end, the last.
+Rules.GLOW = {
+	{ 200, 200, 200 },
+	{ 105, 219, 124 },
+	{ 77, 171, 247 },
+	{ 204, 93, 232 },
+	{ 255, 212, 59 },
+}
+function Rules.glow(config: any, rarity: string): { number }
+	return Rules.GLOW[math.min(#Rules.GLOW, Rules.rank(config, rarity))]
+end
+
+-- HUD string table (English source text; Roblox translation matches it).
+Rules.TEXT = { prompt = "Roll for a wisp!", roll = "Roll", on = "Auto: on", off = "Auto: off" }
+function Rules.rolled(item: any): string
+	return `You rolled {item.name} ({item.rarity})!`
+end
+
+-- HUD texts: the luck and pity readout, and a collection index entry (unrolled wisps stay
+-- hidden but show their rarity; "* " marks the equipped one).
+function Rules.status(config: any, luck: number, dry: number): string
+	return `Luck x{luck}  Pity {dry}/{config.pity.after}`
+end
+function Rules.entry(item: any, count: number?, equipped: string?): string
+	if not count then
+		return `??? ({item.rarity})`
+	end
+	return `{if item.id == equipped then "* " else ""}{item.name} x{count}`
+end
+
 -- Rolls are free (no currency), so the roll source is not a paid random item.
 function Rules.rollSources(config: any): { any }
 	return { { name = config.name, rarities = config.collection.rarities, paid = false } }

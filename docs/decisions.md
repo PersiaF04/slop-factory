@@ -57,3 +57,7 @@ Every spec may set `audience` (default `all-ages`); `tools/factory/audience.luau
 | `mature` | Restricted | ID-verified 18+ only | strong violence, strong language, romantic themes; never hateful, sexual or aimed at real people |
 
 Roblox raised Restricted from 17+ to 18+, so `mature` means 18+ even though #206 says 17+. The questionnaire is always answered by the owner; the factory only records the expected answers. Mature games and their clips are never targeted at minors.
+
+## IP guard: anime-inspired, never anime-derived (2026-12-25)
+
+Anime games on Roblox are often taken down by copyright claims, so `tests/IpGuard.spec.luau` checks every string in every spec (names, units, moves, places, voice lines, captions; publish and asset ids left out) with `tools/factory/ipguard.luau` against `tools/factory/ip-blocklist.txt`: well-known titles, characters, clans and signature techniques. Runs of one to four words are compared with case, spaces and punctuation ignored, and entries of 5+ letters allow one typo (9+ allow two), so spaced or misspelt copies still fail. Everyday English words are kept off the list to avoid false hits. Genre conventions (auras, ranked tiers, named moves, transformations) stay allowed.

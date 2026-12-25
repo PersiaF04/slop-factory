@@ -1,8 +1,10 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local CollectorConfig = require("../templates/collector/src/shared/Config")
+local Generate = require("../tools/factory/generate")
 local GrowConfig = require("../templates/grow/src/shared/Config")
 local RaiseConfig = require("../templates/raise/src/shared/Config")
+local SamplePromo = require("./SamplePromo")
 local Spec = require("../tools/factory/spec")
 local TameConfig = require("../templates/tame/src/shared/Config")
 local TycoonConfig = require("../templates/tycoon/src/shared/Config")
@@ -65,6 +67,32 @@ return function(t)
 		end
 	end)
 
+	t.test("every spec carries a promo brief, checked field by field, never shipped", function()
+		for _, slug in fs.readDir("games") do
+			local text = fs.readFile(`games/{slug}/spec.yaml`)
+			local template = string.match(text, "\ntemplate:%s*([%w_]+)") :: string
+			local spec = serde.decode("yaml", text)
+			spec.promo = nil
+			local _, errors = Spec.parse(serde.encode("yaml", spec), template)
+			t.expect(table.find(errors, "promo: is required"), `{slug} -> {errors[1]}`)
+			spec.promo = { tone = "grim", hooks = { "short" }, moments = { { kind = "x" } } }
+			local found =
+				table.concat(select(2, Spec.parse(serde.encode("yaml", spec), template)), "; ")
+			for _, want in
+				{
+					"promo.tone: must be one of",
+					"promo.hooks: needs at least 3",
+					"promo.moments[1].kind",
+				}
+			do
+				t.expect(string.find(found, want, 1, true), `{slug}: {want} -> {found}`)
+			end
+			local config =
+				Generate.files(template, (Spec.parse(text, template)), "spec.yaml")["Config.luau"]
+			t.expect(not string.find(config, "promo", 1, true), `{slug} Config.luau ships promo`)
+		end
+	end)
+
 	t.test("broken YAML is reported, not thrown", function()
 		local spec, errors = Spec.parse("zones: [", "simulator")
 		t.expect(spec == nil and string.find(errors[1], "invalid YAML", 1, true))
@@ -99,7 +127,7 @@ return function(t)
 	end)
 
 	t.test("tycoon specs: template sample valid, broken build orders named", function()
-		local yaml = serde.encode("yaml", TycoonConfig)
+		local yaml = serde.encode("yaml", SamplePromo.with(TycoonConfig))
 		local spec, errors = Spec.parse(yaml, "tycoon")
 		t.expect(spec ~= nil and #spec.buttons == 5, table.concat(errors, "\n"))
 		local function broken(change: (any) -> ()): string
@@ -155,7 +183,7 @@ return function(t)
 	t.test("collector specs: the template sample is valid, bad fields are named", function()
 		-- Parses the collector template's sample config as a spec, with `path` set to `value`.
 		local function parse(path: { any }, value: any)
-			local spec = serde.decode("json", serde.encode("json", CollectorConfig))
+			local spec = SamplePromo.with(CollectorConfig)
 			spec.template, spec.slug = "collector", "goofball-heist"
 			spec.theme = { primary = "#ff922b", accent = "#74c0fc" }
 			local parent = spec
@@ -196,7 +224,7 @@ return function(t)
 	end)
 
 	t.test("grow specs: template sample valid, broken gardens named", function()
-		local yaml = serde.encode("yaml", GrowConfig)
+		local yaml = serde.encode("yaml", SamplePromo.with(GrowConfig))
 		local spec, errors = Spec.parse(yaml, "grow")
 		t.expect(spec ~= nil and #spec.seeds == 3, table.concat(errors, "\n"))
 		local function broken(change: (any) -> ()): string
@@ -232,7 +260,7 @@ return function(t)
 	end)
 
 	t.test("tame specs: template sample valid, broken zones and windows named", function()
-		local yaml = serde.encode("yaml", TameConfig)
+		local yaml = serde.encode("yaml", SamplePromo.with(TameConfig))
 		local spec, errors = Spec.parse(yaml, "tame")
 		t.expect(spec ~= nil and #spec.zones == 2, table.concat(errors, "\n"))
 		for _, case in
@@ -285,7 +313,7 @@ return function(t)
 	end)
 
 	t.test("raise specs: template sample valid, broken stages and care named", function()
-		local yaml = serde.encode("yaml", RaiseConfig)
+		local yaml = serde.encode("yaml", SamplePromo.with(RaiseConfig))
 		local spec, errors = Spec.parse(yaml, "raise")
 		t.expect(spec ~= nil and #spec.stages == 3, table.concat(errors, "\n"))
 		for expected, breakIt in
