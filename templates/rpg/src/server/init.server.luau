@@ -1,6 +1,7 @@
 -- Rpg server: characters, combat, XP, gear, quests, parties, dungeons and Robux. Clients only
 -- send intents (pick a class, spend points, use an ability, equip, take a quest, invite,
 -- revive); the server picks the target, works out damage, rolls drops and grants XP.
+local BadgeService = game:GetService("BadgeService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PolicyService = game:GetService("PolicyService")
@@ -11,6 +12,7 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Rpg.Config)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
+local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local Collectibles = require(Framework.Collectibles)
@@ -21,6 +23,8 @@ local Economy = require(Framework.Economy)
 local Gear = require(ReplicatedStorage.Rpg.Gear)
 local Hooks = require(ReplicatedStorage.Rpg.Hooks)
 local Inventory = require(Framework.Inventory)
+local Leaderboards = require(Framework.Leaderboards)
+local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Odds = require(Framework.Odds)
 local Onboarding = require(Framework.Onboarding)
@@ -133,6 +137,31 @@ local function event(name: string): RemoteEvent
 	remote.Name, remote.Parent = name, remotes
 	return remote
 end
+for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
+	event(name)
+end
+Leaderboards.serve(remotes, {})
+-- Badges award on marked moments; boards serve on request through guarded remotes (#327).
+local badgeIds: { [string]: number } = {}
+-- The spec's badges, if any (games add them; the template ships none).
+local badgeDefs: { any } = (Config :: any).badges or {}
+for _, badge in badgeDefs do
+	badgeIds[badge.id] = badge.badgeId or 0 -- placeholder until publish creates it
+end
+local badges = Badges.new(badgeIds, {
+	userHasBadge = function(userId, badgeId)
+		return BadgeService:UserHasBadgeAsync(userId, badgeId)
+	end,
+	awardBadge = function(userId, badgeId)
+		return BadgeService:AwardBadgeAsync(userId, badgeId)
+	end,
+})
+local milestones = Milestones.start({
+	config = Config :: any,
+	saves = saves,
+	badges = badges,
+	leaderboards = {},
+})
 local bagSent = event("Bag") -- (inventory) to the player after every change
 local openBoard = event("OpenBoard") -- (quests) to the player at the board
 local invited = event("Invited") -- (host's display name) to an invited player
@@ -502,6 +531,8 @@ Players.PlayerRemoving:Connect(function(player)
 	live[player], picked[player] = nil, nil
 	Party.leave(parties, player.UserId)
 	parties.invites[player.UserId] = nil
+	milestones.forget(player)
+	badges.forget(player)
 	local data = saves.get(player)
 	if data then
 		data.lastSeen = os.time() -- rested XP banks from here

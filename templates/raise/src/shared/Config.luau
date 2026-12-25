@@ -68,4 +68,18 @@ return {
 			{ id = 43, name = "Growth Boost", perk = { growth = 2 } },
 		},
 	},
+	-- Spec badges award on marked moments (#327); badgeId is a publish-time placeholder.
+	badges = {
+		{
+			id = "firstEvolution",
+			name = "Proud Keeper",
+			description = "Evolve your puffling for the first time",
+			badgeId = 5,
+			on = "evolution",
+		},
+	},
+	-- Board ids map to OrderedDataStores; `stat` names a leaderstat or save field.
+	leaderboards = {
+		{ id = "topGrowth", stat = "growth" },
+	},
 }
