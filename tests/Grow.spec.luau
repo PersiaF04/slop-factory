@@ -1,7 +1,14 @@
 local Catalogue = require("../packages/framework/src/Catalogue")
 local Config = require("../templates/grow/src/shared/Config")
+local Economy = require("../packages/framework/src/Economy")
 local Rules = require("../templates/grow/src/shared/Rules")
 local serde = require("@lune/serde")
+
+local function always(value)
+	return function()
+		return value
+	end
+end
 
 return function(t)
 	t.test("sample config passes the catalogue; a new save is empty", function()
@@ -36,5 +43,40 @@ return function(t)
 		data = serde.decode("json", serde.encode("json", data))
 		t.expect(Rules.progress(data.beds["2"], 1300) == 1)
 		t.expect(Rules.progress(data.beds["1"], 1600) == 1 and data.beds["1"].seed == "dewmelon")
+	end)
+
+	t.test("a grown bed harvests once into the crop list", function()
+		local data = Rules.defaults(Config)
+		data.seeds.glowbean = 1
+		Rules.plant(Config, data, 3, "glowbean", 0)
+		t.expect(Rules.harvest(Config, data, 3, 59, always(0.9)) == nil, "not grown yet")
+		t.expect(Rules.harvest(Config, data, 3, 60, always(0.9)).seed == "glowbean")
+		t.expect(data.beds["3"] == nil and #data.crops == 1 and data.crops[1].mutation == nil)
+		t.expect(Rules.harvest(Config, data, 3, 60, always(0.9)) == nil, "harvested once")
+		t.expect(Rules.harvest(Config, data, 4, 60, always(0.9)) == nil, "empty bed")
+	end)
+
+	t.test("mutation odds follow the config and weather boosts them", function()
+		t.expect(Rules.mutation(Config, always(0.005)) == "Shimmering")
+		t.expect(Rules.mutation(Config, always(0.03)) == "Giant")
+		t.expect(Rules.mutation(Config, always(0.07)) == nil)
+		t.expect(Rules.mutation(Config, always(0.07), 2) == "Giant", "boost doubles chances")
+		local hits = 0
+		math.randomseed(7)
+		for _ = 1, 20000 do
+			if Rules.mutation(Config, math.random) then
+				hits += 1
+			end
+		end
+		t.expect(hits > 20000 * 0.05 and hits < 20000 * 0.07, `6% expected, got {hits}`)
+	end)
+
+	t.test("selling pays mutation value once through the ledger", function()
+		local economy = Economy.new(Config.currencies)
+		local data = Rules.defaults(Config)
+		data.crops = { { seed = "glowbean" }, { seed = "glowbean", mutation = "Giant" } }
+		t.expect(Rules.sell(Config, economy, "p", data) == 60 and data.currencies.Coins == 60)
+		t.expect(Rules.sell(Config, economy, "p", data) == 0 and data.currencies.Coins == 60)
+		t.expect(Rules.value(Config, { seed = "retired" }) == 0, "seed left the spec")
 	end)
 end
