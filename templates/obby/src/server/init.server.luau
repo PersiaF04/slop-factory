@@ -21,7 +21,7 @@ local TOTAL = #Config.stages
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = { stage = 1, best = 1 } }),
+	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults() }),
 })
 local bestStages = DataStoreService:GetOrderedDataStore(`{Config.name}_BestStage`)
 local lastReach: { [Player]: number } = {}
