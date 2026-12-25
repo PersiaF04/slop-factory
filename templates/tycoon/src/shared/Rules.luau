@@ -26,6 +26,21 @@ function Rules.release(plots: { any }, owner: any): number?
 	return index
 end
 
+Rules.PLOT_SIZE = 100
+Rules.PLOT_GAP = 20
+
+-- Plot `index`'s centre, side by side along X.
+function Rules.plotOrigin(index: number): { number }
+	return { (index - 1) * (Rules.PLOT_SIZE + Rules.PLOT_GAP), 0, 0 }
+end
+
+-- Button `index` of a plot: its pad near the front edge and what it builds behind it,
+-- relative to the plot's centre, one 10-stud lane per button.
+function Rules.slot(index: number): (number, { number }, { number })
+	local x = (index - 1) * 10 - Rules.PLOT_SIZE / 2 + 10
+	return x, { x, 1, Rules.PLOT_SIZE / 2 - 10 }, { x, 4, 0 }
+end
+
 function Rules.button(config: any, id: string): any
 	for _, button in config.buttons do
 		if button.id == id then
