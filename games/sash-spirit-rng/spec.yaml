@@ -50,3 +50,5 @@ monetization:
   passes:
     - { id: 72, name: Endless Spin, perk: { autoRoll: true } }
     - { id: 73, name: Fortune Headband, perk: { luck: 3 } }
+badges:
+  - { id: firstRare, name: Lucky Sash, description: Roll your first rare sash, on: rare-pull }
