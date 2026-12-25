@@ -9,16 +9,26 @@ local Meta = require(ReplicatedStorage.Defense.Meta)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
+local Style = require(ReplicatedStorage.Framework.Style)
 local Rules = require(ReplicatedStorage.Defense.Rules)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local me = tostring(player.UserId)
+local style = Style.forAudience(Config.style, Config.audience)
+local font = (Enum.Font :: any)[style.font]
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "DefenseUI", false
 
+-- Text takes its font and outline from the spec's style (Style presets, #208).
 local function make(className: string, props: { [string]: any }, parent: Instance): any
 	local instance = Instance.new(className)
+	if instance:IsA("TextLabel") or instance:IsA("TextButton") then
+		(instance :: any).Font = font
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+			style.outline, Enum.ApplyStrokeMode.Border, instance
+	end
 	for key, value in props do
 		(instance :: any)[key] = value
 	end
