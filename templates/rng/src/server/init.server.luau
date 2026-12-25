@@ -136,7 +136,8 @@ local live = LiveOps.start({
 
 local function luck(player: Player, data: any): number
 	local boost = 0
-	for _, bonus in multipliers.event or {} do
+	local bonuses: { number } = multipliers.event or {}
+	for _, bonus in bonuses do
 		boost += bonus
 	end
 	local base = Rules.luck(Config, data, os.time(), function(passId)
