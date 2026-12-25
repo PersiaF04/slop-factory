@@ -17,7 +17,7 @@ Hooks.TEXT = {
 	welcome = "Welcome back! Your followers bonded +%d while you were away",
 }
 
-Hooks.DAILY = { currency = "lures", rewards = { 1, 1, 2, 1, 1, 2, 3 } }
+Hooks.DAILY = { currency = "lures", rewards = { 1, 1, 2, 1, 1, 2, 3 }, resetHourUtc = 0 }
 Hooks.SURGE_SECONDS = 600
 Hooks.SURGE_RARE_BOOST = 3 -- weight multiplier for every rarity except the commonest
 Hooks.OFFLINE_RATE = 0.5
@@ -30,7 +30,7 @@ Hooks.WALLET = {
 		data.lures += grant.amount
 		return true, nil
 	end,
-}
+} :: any
 
 -- Whether the Surge runs at `now`, and seconds until its next change (start or end).
 function Hooks.surge(now: number): (boolean, number)

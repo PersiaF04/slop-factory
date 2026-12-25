@@ -18,7 +18,7 @@ return {
 		coins = 12,
 		growth = 1000,
 	},
-	growth = { perMinute = 5, threshold = 50 },
+	growth = { perMinute = 40, threshold = 50 },
 	items = {
 		{ amount = 30, cost = 10, id = "sunberry", name = "Sunberry", stat = "hunger" },
 		{ amount = 25, cost = 15, id = "bounce_ball", name = "Bounce Ball", stat = "mood" },
@@ -47,8 +47,16 @@ return {
 		},
 	},
 	name = "Raise a Puffling",
-	saveVersion = 2,
+	returns = {
+		daily = { 20, 30, 40, 60, 80, 100, 200 },
+		overnight = 0.1,
+		weekend = 0.5,
+	},
+	saveVersion = 3,
 	slug = "raise-a-puffling",
+	social = {
+		friendBonus = { maxFriends = 4, perFriend = 0.15 },
+	},
 	stages = {
 		{ coins = 2, growth = 0, id = "baby", name = "Baby" },
 		{ coins = 4, growth = 100, id = "teen", name = "Teen" },

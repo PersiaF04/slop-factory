@@ -52,6 +52,13 @@ local growth = make("TextLabel", gui, {
 	Position = UDim2.fromScale(0.25, 0.09),
 })
 
+-- The two goals (#295): the next care action and the next form or the release.
+local goals = make("TextLabel", gui, {
+	TextScaled = true,
+	Size = UDim2.fromScale(0.5, 0.04),
+	Position = UDim2.fromScale(0.25, 0.14),
+})
+
 -- One bar per care stat, stacked on the left.
 local bars = {}
 local index = 0
@@ -116,11 +123,18 @@ local function render()
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.coins)
 	local coins = `{Config.coins}: {balance and balance.Value or 0}`
-	header.Text = if view then `{view.formName} · {coins}` else coins
+	header.Text = if view then `{view.formName} · {coins} · Streak {view.streak}` else coins
 	if not view then
 		return
 	end
 	growth.Text = Rules.growthLabel(view)
+	local social = Config.social and Config.social.friendBonus
+	local together = if view.friends > 0
+		then ` · Friends +{view.friends}%`
+		elseif social then ` · Friends +{math.floor(social.perFriend * 100)}% each`
+		else ""
+	local weekend = if view.event > 0 then ` · Weekend +{view.event}%` else ""
+	goals.Text = `{view.goal} · {view.longGoal}{together}{weekend}`
 	releaseButton.Visible = view.canRelease
 	for stat, bar in bars do
 		local value = view.stats[stat] or 0
