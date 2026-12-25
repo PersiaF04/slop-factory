@@ -90,7 +90,10 @@ local daily = {
 	pause = true, -- a missed day pauses the path, never restarts it
 }
 
+local drawGarden: (Player, any) -> () -- defined with the plots below
+
 local function push(player: Player, data: any)
+	drawGarden(player, data)
 	local now = os.time()
 	local view = Rules.view(Config, data, (perks(player)), now)
 	view.daily = Rules.daily(Config, data, DailyStreak.next(daily, data, now))
@@ -153,6 +156,52 @@ end)
 -- One plot per player in a row; standing on the plot's sell stand sells every crop.
 local plots = table.create(Config.plots, false)
 local plotOf: { [Player]: Part } = {}
+local soilOf: { [Player]: { Part } } = {}
+local SOIL, LEAF = Color3.fromRGB(92, 64, 51), Color3.fromRGB(64, 160, 72)
+local RIPE = Color3.fromHex(Config.theme.accent)
+
+-- Each garden is drawn in the world so neighbours see it grow: a soil patch per bed and a
+-- plant that rises with its growth and glows in the theme accent once ripe.
+function drawGarden(player: Player, data: any)
+	local floor = plotOf[player]
+	if not floor then
+		return
+	end
+	local soil = soilOf[player] or {}
+	soilOf[player] = soil
+	local now = os.time()
+	for bed = 1, Rules.slots(Config, data, (perks(player))) do
+		if not soil[bed] then
+			local x, z = Rules.bedOffset(bed)
+			local patch = Instance.new("Part")
+			patch.Name, patch.Anchored, patch.Size = `Bed{bed}`, true, Vector3.new(8, 1, 8)
+			patch.Color, patch.Material = SOIL, Enum.Material.Ground
+			patch.Position, patch.Parent = floor.Position + Vector3.new(x, 1, z), floor
+			soil[bed] = patch
+		end
+		local patch, planting = soil[bed], data.beds[tostring(bed)]
+		local plant = patch:FindFirstChild("Plant") :: Part?
+		if not planting then
+			if plant then
+				plant:Destroy()
+			end
+			continue
+		end
+		if not plant then
+			plant = Instance.new("Part")
+			assert(plant)
+			plant.Name, plant.Anchored, plant.CanCollide = "Plant", true, false
+			plant.Parent = patch
+		end
+		assert(plant)
+		local progress = Rules.progress(planting, now)
+		local height = Rules.plantHeight(progress)
+		plant.Size = Vector3.new(2, height, 2)
+		plant.Position = patch.Position + Vector3.new(0, 0.5 + height / 2, 0)
+		plant.Color = if progress >= 1 then RIPE else LEAF
+		plant.Material = if progress >= 1 then Enum.Material.Neon else Enum.Material.Grass
+	end
+end
 
 local function buildPlot(player: Player, index: number)
 	local floor = Instance.new("Part")
@@ -235,6 +284,7 @@ Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
 	Rules.release(plots, player)
+	soilOf[player] = nil
 	if plotOf[player] then
 		plotOf[player]:Destroy()
 		plotOf[player] = nil
