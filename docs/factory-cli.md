@@ -14,7 +14,7 @@ Each Luau tool runs from the repo root through lune, and the two `.sh` scripts r
 | `tools/args.luau` | Reads bare-word flags such as `dry-run` past lune's own parser | [publish.md](publish.md#publish) |
 | `tools/backup` | Snapshots and restores a game's save DataStore | [publish.md](publish.md#back-up) |
 | `tools/dashboard` | Renders the winners dashboard | [measure.md](measure.md#measure) |
-| `tools/analytics` | Nightly kill, iterate or keep report | [measure.md](measure.md#decide) |
+| `tools/analytics` | Nightly kill, iterate, keep or scale report | [measure.md](measure.md#decide) |
 | `tools/trailer` | Trailers, clip series, thumbnails, export, judge and posting | [promote.md](promote.md) |
 | `tools/liveops` | Validates and writes a game's live config | [liveops.md](liveops.md) |
 | `tools/vendor.sh` | Fetches pinned third-party Luau into `vendor/` | [checks.md](checks.md#local-checks-and-third-party-code) |

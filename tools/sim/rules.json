@@ -10,7 +10,7 @@
   "pendingLift": {},
   "pacingKnown": {
     "goofball-heist": ["R03_unlock_gap_first10", "R08_first_rebirth_time"],
-    "kite-rush": ["R08_first_rebirth_time"],
+    "kite-rush": ["R07_cost_growth", "R08_first_rebirth_time"],
     "lantern-climb": ["R03_unlock_gap_first10", "R03b_unlock_gap_first30"],
     "lantern-pass-defence": ["R03_unlock_gap_first10", "R03b_unlock_gap_first30"],
     "moonpetal-patch": ["R03_unlock_gap_first10", "R03b_unlock_gap_first30", "R08_first_rebirth_time"],

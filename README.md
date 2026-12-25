@@ -34,7 +34,7 @@ The [owner's guide](docs/owner-guide.md) walks one game through every step.
 4. **Publish**: CI publishes the DEV place on merge and the live place on a `v*` tag. `lune run tools/publish <slug> dev dry-run` ([publish](docs/publish.md#publish))
 5. **Back up**: a nightly job snapshots every published game's saves. `lune run tools/backup <slug> <out.json>` ([back up](docs/publish.md#back-up))
 6. **Measure**: a dashboard shows retention, session length and Robux per player for each game. `lune run tools/dashboard <export.json> build/dashboard.html` ([measure](docs/measure.md#measure))
-7. **Decide**: a nightly report marks each game kill, iterate or keep, and each game gets a retro. `lune run tools/analytics build/analytics.json` ([decide](docs/measure.md#decide))
+7. **Decide**: a nightly report marks each game kill, iterate, keep or scale, and each game gets a retro. `lune run tools/analytics build/analytics.json` ([decide](docs/measure.md#decide))
 8. **Promote**: the factory plans trailers and short clips from real gameplay, then exports and posts them. `lune run tools/trailer games/<slug>/spec.yaml build/trailer.json` ([promote](docs/promote.md))
 9. **Run live ops**: daily streaks and timed events change without a republish. `lune run tools/liveops <slug> <config.json>` ([live ops](docs/liveops.md))
 10. **Draft the next games**: the factory ranks ideas by trends and results and drafts new specs for review. `lune run tools/factory ideas <trends.yaml>` ([factory CLI](docs/factory-cli.md#draft-the-next-games))
