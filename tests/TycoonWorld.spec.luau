@@ -41,7 +41,9 @@ return function(t)
 				t.expect(root.Plaza:FindFirstChild(name) ~= nil, `missing {name}`)
 			end
 			t.expect(root.Plaza.Spawn:IsA("SpawnLocation"), "Spawn is a SpawnLocation")
-			for index = 1, entry.config.plots do t.expect(root:FindFirstChild(`Front{index}`) ~= nil, `missing Front{index}`) end
+			for index = 1, entry.config.plots do
+				t.expect(root:FindFirstChild(`Front{index}`) ~= nil, `missing Front{index}`)
+			end
 			local parts = 0
 			for _, item in root:GetDescendants() do
 				if item:IsA("BasePart") then
