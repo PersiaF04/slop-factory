@@ -24,10 +24,16 @@ function Placement.check(source: string): { string }
 		then
 			continue
 		end
-		-- A UDim2 position, or a UDim2 passed as an argument (a helper's position and size).
+		-- A UDim2 position, or a UDim2 passed as an argument (a helper's position and size):
+		-- one not straight after `=`, nor in the value list of a plain multiple assignment.
 		local placed = string.find(line, "Position") and string.find(line, "UDim2%.")
 		for at in string.gmatch(line, "()UDim2%.") do
-			placed = placed or not string.find(string.sub(line, 1, at - 1), "=", 1, true)
+			local before = string.gsub(string.sub(line, 1, at - 1), "%s+$", "")
+			local rhs = string.match(before, "=([^=]*),$")
+			local open = rhs
+				and select(2, string.gsub(rhs, "%(", ""))
+					- select(2, string.gsub(rhs, "%)", ""))
+			placed = placed or not (string.sub(before, -1) == "=" or (rhs and open == 0))
 		end
 		if placed then
 			table.insert(findings, `line {n}: place it through a Slots.luau slot (device/Fit)`)

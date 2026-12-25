@@ -9,6 +9,7 @@
       "Simulator": {
         "$className": "Folder",
         "Rules": { "$path": "../../templates/simulator/src/shared/Rules.luau" },
+        "Slots": { "$path": "../../templates/simulator/src/shared/Slots.luau" },
         "Config": { "$path": "Config.luau" }
       }
     },
