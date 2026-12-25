@@ -41,7 +41,12 @@ return function(t)
 		t.expect(request.url == "https://apis.roblox.com/legacy-badges/v1/universes/1/badges")
 		t.expect(request.headers["x-api-key"] == "k")
 		for _, part in
-			{ 'name="name"\r\n\r\nBorn Again', 'name="expectedCost"\r\n\r\n0', "demo-firstRebirth" }
+			{
+				'name="name"\r\n\r\nBorn Again',
+				'name="expectedCost"\r\n\r\n0',
+				'name="paymentSourceType"\r\n\r\n1',
+				"demo-firstRebirth",
+			}
 		do
 			t.expect(string.find(request.body, part, 1, true) ~= nil, `body has {part}`)
 		end
@@ -71,7 +76,7 @@ return function(t)
 		)
 		t.expect(
 			result.status == "failed"
-				and string.find(result.message, "firstRebirth returned 403", 1, true)
+				and string.find(result.message, "firstRebirth returned 403: insufficient scope", 1, true)
 		)
 	end)
 end
