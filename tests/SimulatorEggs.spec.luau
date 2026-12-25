@@ -4,7 +4,9 @@ local serde = require("@lune/serde")
 local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/simulator/src/shared/Config")
 local Economy = require("../packages/framework/src/Economy")
+local Engine = require("../tools/sim/engine")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local Sim = require("../tools/sim/sim")
 local Spec = require("../tools/factory/spec")
 
 -- The sample config with an egg in its second zone that holds a Mythic, and its third zone gated
@@ -15,8 +17,14 @@ local function zoned(): any
 	config.zones[3].rebirths = 2
 	table.insert(config.collection.rarities, { name = "Mythic", weight = 1 })
 	local items = config.collection.collectibles
-	table.insert(items, { id = "a", name = "A", rarity = "Common", value = 1, zone = "cliffs" })
-	table.insert(items, { id = "m", name = "M", rarity = "Mythic", value = 1, zone = "cliffs" })
+	table.insert(
+		items,
+		{ id = "a", name = "A", rarity = "Common", value = 1, bonus = 0.3, zone = "cliffs" }
+	)
+	table.insert(
+		items,
+		{ id = "m", name = "M", rarity = "Mythic", value = 1, bonus = 5, zone = "cliffs" }
+	)
 	return config
 end
 
@@ -99,6 +107,20 @@ return function(t)
 		data.rebirths = 2
 		t.expect(Rules.unlockZone(config, economy, "p", data, "peak"))
 		t.expect(data.currencies.Breeze == 1e6 - config.zones[3].cost)
+	end)
+
+	t.test("the economy sim hatches each zone's egg once open and waits for gated zones", function()
+		local config = zoned()
+		local report = Engine.run(Sim.MODELS.simulator, config, Sim.RULES, 3)
+		local at = {}
+		for _, unlock in report.unlocks do
+			at[unlock.goal] = at[unlock.goal] or unlock.at
+		end
+		t.expect(at["Cliff Egg"] and at["Cliff Egg"] >= at["zone cliffs"], "hatched once open")
+		t.expect(at["zone peak"] and at["zone peak"] > at["rebirth 2"], "peak waits for rebirth 2")
+		local rows = Sim.zones(report)
+		t.expect(rows[1].zone == "cliffs" and rows[2].zone == "peak" and rows[1].day == 1)
+		t.expect(rows[2].at == at["zone peak"])
 	end)
 
 	t.test("the factory checks every egg hatches and every pet's zone sells one", function()
