@@ -31,5 +31,9 @@
   "nextUid": 1,
   "rested": 120,
   "lastSeen": 1798765200,
-  "pity": 3
+  "pity": 3,
+  "daily": {
+    "day": -1,
+    "streak": 0
+  }
 }
