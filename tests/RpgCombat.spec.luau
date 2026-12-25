@@ -48,4 +48,10 @@ return function(t)
 		Rules.addXp(Config, data, 50 + 141 + 259 + 400)
 		t.expect(data.level == 5 and Combat.zoneOpen(deep, data, "ember_hollow"))
 	end)
+
+	t.test("spawns carry what the server needs", function()
+		local boar = Combat.spawn(Config, "cinder_boar")
+		t.expect(boar.drop == 0.35 and boar.damage == 11 and boar.xp == 30)
+		t.expect(Rules.defaults().class == "", "no class until one is picked")
+	end)
 end
