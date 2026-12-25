@@ -59,7 +59,8 @@ return function(t)
 					5,
 					function(heist)
 						t.expect(
-							not Heist.defend(heist, "u", "t") and Heist.defend(heist, "v", "t")
+							not Heist.defend(Config, heist, "u", "t", 0)
+								and Heist.defend(Config, heist, "v", "t", 8)
 						)
 					end,
 				},
@@ -105,5 +106,15 @@ return function(t)
 			t.expect(next(Heist.carried(heist, "v")) == nil, `{case[1]}: steal is over`)
 			t.expect(case[1] == "traded away" or victim.inventory.i1, `{case[1]}: owner keeps it`)
 		end
+	end)
+
+	t.test("tagging only works on your own thief, in reach", function()
+		local heist, victim = setup()
+		Heist.grab(Config, heist, "t", "v", victim, "i1", 0, 0)
+		t.expect(not Heist.defend(Config, heist, "v", "t", 9), "out of reach")
+		t.expect(not Heist.defend(Config, heist, "u", "t", 0), "not your character")
+		t.expect(not Heist.defend(Config, heist, "v", "v", 0), "nobody to tag")
+		t.expect(Heist.carried(heist, "v").i1, "still being carried")
+		t.expect(Heist.defend(Config, heist, "v", "t", 8) and not Heist.carried(heist, "v").i1)
 	end)
 end
