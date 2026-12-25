@@ -1,0 +1,13 @@
+# Mechanics players expect from a simulator today (#295 part 4). `uses` names code in
+# templates/simulator/src that proves the mechanic; `gap` names the #295 part that adds it.
+genre: simulator
+mechanics:
+  - { id: train-to-earn, uses: [Rules.trainGain] }
+  - { id: gated-zones, uses: [Rules.unlockZone, Rules.isUnlocked] }
+  - { id: egg-hatching, uses: [Rules.hatch] }
+  - { id: pet-multipliers, uses: [Multipliers, Rules.stack] }
+  - { id: rebirth, uses: [Rebirth] }
+  - { id: big-number-format, uses: [Rules.abbreviate] }
+  - { id: luck-boosts, uses: [Rules.luck] }
+  - { id: pet-trading, gap: 6 }
+  - { id: leaderboard, uses: [Leaderboards, Rules.boardRows] }

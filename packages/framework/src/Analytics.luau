@@ -19,11 +19,21 @@ Analytics.CUSTOM = {
 	"OnboardingDone",
 	"OnboardingSkipped",
 	"OnboardingDropOff",
+	"ClipJoin",
 	"Transformed",
 	"RaidCleared",
 }
 -- The tutorial ends at this onboarding step; leaving before it logs TutorialDropOff.
 Analytics.TUTORIAL_END = "FirstUpgrade"
+
+-- The platform and clip variant in a promo post's launchData ("clip:<platform>:<variant>",
+-- written by tools/trailer/attribution.luau), or nil for anything else.
+function Analytics.clipSource(launchData: any): (string?, string?)
+	if type(launchData) ~= "string" then
+		return nil, nil
+	end
+	return string.match(launchData, "^clip:(%w+):([%w%-]+)$")
+end
 
 local function robloxSink(player: any, event: Event)
 	local service = (game :: any):GetService("AnalyticsService")
@@ -34,7 +44,10 @@ local function robloxSink(player: any, event: Event)
 		local flow = (Enum :: any).AnalyticsEconomyFlowType[f.flow]
 		service:LogEconomyEvent(player, flow, f.currency, event.value, f.balance, event.name, f.sku)
 	else
-		service:LogCustomEvent(player, event.name, event.value)
+		local keys = (Enum :: any).AnalyticsCustomFieldKeys
+		local custom = f.platform
+			and { [keys.CustomField01.Name] = f.platform, [keys.CustomField02.Name] = f.clip }
+		service:LogCustomEvent(player, event.name, event.value, custom)
 	end
 end
 
@@ -80,9 +93,19 @@ function Analytics.new(sink: Sink?, clock: (() -> number)?)
 		send(player, { kind = "custom", name = name, value = value })
 	end
 
+	-- Also logs ClipJoin when the player came in through a promo post's deep link.
 	function self.joined(player: any)
 		joinedAt[player] = now()
 		self.onboarding(player, "Joined")
+		local ok, data = pcall(function()
+			return player:GetJoinData()
+		end)
+		local platform, clip =
+			Analytics.clipSource(ok and type(data) == "table" and data.LaunchData)
+		if platform then
+			local fields = { platform = platform, clip = clip }
+			send(player, { kind = "custom", name = "ClipJoin", value = 1, fields = fields })
+		end
 	end
 
 	-- Logs session length in seconds, and the last step reached if the player leaves

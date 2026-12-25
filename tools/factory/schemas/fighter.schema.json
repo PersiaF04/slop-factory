@@ -51,13 +51,46 @@
       }
     },
     "transformation": {
-      "type": "object", "additionalProperties": false, "required": ["name", "total", "multiplier", "seconds", "cooldown"],
+      "type": "object", "additionalProperties": false, "required": ["name"],
+      "$comment": "One form (total, multiplier, seconds, cooldown) or 3+ avatar tiers (charge, tiers)",
       "properties": {
         "name": { "type": "string", "minLength": 1 },
         "total": { "type": "number", "minimum": 0 },
         "multiplier": { "type": "number", "minimum": 1 },
         "seconds": { "type": "number", "exclusiveMinimum": 0 },
-        "cooldown": { "type": "number", "minimum": 0 }
+        "cooldown": { "type": "number", "minimum": 0 },
+        "charge": { "type": "number", "exclusiveMinimum": 0 },
+        "tiers": {
+          "type": "array", "minItems": 3, "maxItems": 6,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "name", "multiplier", "seconds", "cooldown", "aura", "palette", "unlock"],
+            "properties": {
+              "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+              "name": { "type": "string", "minLength": 1 },
+              "multiplier": { "type": "number", "minimum": 1 },
+              "seconds": { "type": "number", "exclusiveMinimum": 0 },
+              "cooldown": { "type": "number", "minimum": 0 },
+              "aura": { "type": "string", "x-luaPattern": "^[a-z]+$" },
+              "palette": {
+                "type": "object", "additionalProperties": false, "required": ["aura", "hair", "eyes"],
+                "properties": {
+                  "aura": { "type": "string", "x-luaPattern": "^#%x%x%x%x%x%x$" },
+                  "hair": { "type": "string", "x-luaPattern": "^#%x%x%x%x%x%x$" },
+                  "eyes": { "type": "string", "x-luaPattern": "^#%x%x%x%x%x%x$" }
+                }
+              },
+              "unlock": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "total": { "type": "number", "minimum": 0 },
+                  "bossLosses": { "type": "integer", "minimum": 0 },
+                  "milestone": { "type": "string", "minLength": 1 }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "gear": {

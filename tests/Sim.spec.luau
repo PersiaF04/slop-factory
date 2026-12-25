@@ -1,0 +1,113 @@
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local serde = require("@lune/serde")
+local Engine = require("../tools/sim/engine")
+local Sim = require("../tools/sim/sim")
+
+-- A toy model: income `rate` per second, one goal per price in `prices`, then nothing left. Each
+-- buy multiplies income by `growth` (1.01 by default); the `rebirthAt`-th goal halves it.
+local function toy(rate: number, prices: { number }, rebirthAt: number?, growth: number?): any
+	return {
+		start = function()
+			return { balance = 0, bought = 0, rate = rate }
+		end,
+		income = function(state)
+			return state.rate
+		end,
+		goals = function(state)
+			local price = prices[state.bought + 1]
+			if not price then
+				return {}
+			end
+			local rebirth = state.bought + 1 == rebirthAt
+			return {
+				{
+					name = `goal {state.bought + 1}`,
+					cost = price,
+					rebirth = rebirth,
+					buy = function(s)
+						s.bought += 1
+						s.rate = if rebirth then s.rate / 2 else s.rate * (growth or 1.01)
+					end,
+				},
+			}
+		end,
+	}
+end
+
+return function(t)
+	local rules = Sim.RULES
+	local day = rules.player.sessionsPerDay * rules.player.sessionMinutes * 60
+
+	t.test("a steady curve has no breaks", function()
+		local prices = table.create(200, 100)
+		local report = Engine.run(toy(1, prices), {}, rules, 1)
+		t.expect(
+			#Engine.breaks(report, rules) == 0,
+			table.concat(Engine.breaks(report, rules), "; ")
+		)
+	end)
+
+	t.test("a long wait for the next goal is a dead zone", function()
+		local wait = rules.deadZoneSeconds + 60
+		local breaks = Engine.breaks(Engine.run(toy(1, { 10, wait }), {}, rules, 1), rules)
+		t.expect(string.find(breaks[1], "dead zone at 10 s: 35%d s for goal 2"), breaks[1])
+		t.expect(
+			string.find(breaks[2], "nothing left", 1, true),
+			"running out of goals is a dead zone"
+		)
+	end)
+
+	t.test("a rebirth that never earns back its income fails", function()
+		local prices = table.create(400, 10)
+		local breaks = Engine.breaks(Engine.run(toy(1, prices, 3, 1), {}, rules, 1), rules)
+		t.expect(table.find(breaks, "rebirth 1 does not pay back within one session"), "payback")
+	end)
+
+	t.test("income that multiplies past the daily cap is inflation", function()
+		local report = {
+			deadZones = {},
+			paybacks = {},
+			dailyIncome = { 10, 10 * rules.maxDailyIncomeGrowth + 1 },
+		}
+		t.expect(string.find(Engine.breaks(report, rules)[1], "inflation on day 2", 1, true))
+	end)
+
+	t.test("the simulator model is deterministic and reaches a first rebirth by day 3", function()
+		local text = fs.readFile("games/kite-rush/spec.yaml")
+		local a, b = Sim.spec(text, 7), Sim.spec(text, 7)
+		t.expect(#a.unlocks == #b.unlocks and a.firstRebirth == b.firstRebirth)
+		local first = tonumber(string.match(a.firstRebirth, "^%d+"))
+		t.expect(first and first > day and first < 3 * day, a.firstRebirth)
+	end)
+
+	-- CI gate: every golden game with an economy model keeps the curve rules, except games waiting
+	-- on their template's #295 lift; those must still fail, so the list cannot go stale.
+	t.test("golden games keep the curve rules", function()
+		for _, entry in fs.readDir("games") do
+			local path = `games/{entry}/spec.yaml`
+			local template = fs.isFile(path) and serde.decode("yaml", fs.readFile(path)).template
+			if template and Sim.MODELS[template] then
+				local _, breaks = Sim.spec(fs.readFile(path), 7)
+				if rules.pendingLift[entry] then
+					t.expect(#breaks > 0, `{entry} now passes: drop it from pendingLift`)
+				else
+					t.expect(#breaks == 0, `{entry}: {table.concat(breaks, "; ")}`)
+				end
+			end
+		end
+	end)
+
+	t.test("the CLI prints the report and exits 1 on a broken curve", function()
+		local spec = "games/kite-rush/spec.yaml"
+		local week = process.spawn("lune", { "run", "tools/sim", "--", spec, "--days", "7" })
+		t.expect(
+			week.code == 1 and string.find(week.stdout, "FAIL dead zone", 1, true),
+			week.stdout
+		)
+		local first = process.spawn("lune", { "run", "tools/sim", "--", spec, "--days", "1" })
+		t.expect(first.code == 0 and string.find(first.stdout, "in 1 days", 1, true), first.stdout)
+		local bad = process.spawn("lune", { "run", "tools/sim", "--", spec, "--days", "x" })
+		t.expect(bad.code == 2, "a bad --days prints usage")
+	end)
+end

@@ -105,8 +105,9 @@ function Rules.buyGear(
 end
 
 -- The HUD's two goals (#295): `next` is the nearest unmet milestone (a technique by its stat,
--- the next rank by total, or the next gear by coins), `long` the further of the next rank and the transformation (the
--- rank after when that is `next`). Each is { name, have, need, stat? }; nil once all are met.
+-- the next rank by total, or the next gear by coins), `long` the further of the next rank and
+-- the transformation (the rank after when that is `next`; a tiered transformation with no
+-- `total` is left to its tiers). Each is { name, have, need, stat? }; nil once all are met.
 function Rules.goals(config: any, data: any): { next: any?, long: any? }
 	local total = Rules.total(config, data)
 	local ranks = {}
@@ -143,7 +144,7 @@ function Rules.goals(config: any, data: any): { next: any?, long: any? }
 	end
 	local form = config.transformation
 	local long = rank
-	if total < form.total and (not long or form.total > long.need) then
+	if form.total and total < form.total and (not long or form.total > long.need) then
 		long = { name = form.name, have = total, need = form.total }
 	end
 	if long == nearest then
