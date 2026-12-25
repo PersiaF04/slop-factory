@@ -46,6 +46,13 @@
     "pickups": { "type": "array" },
     "npcs": { "type": "array" },
     "quests": { "type": "array" },
+    "rested": {
+      "type": "object", "additionalProperties": false, "required": ["perHour", "cap"],
+      "properties": {
+        "perHour": { "type": "number", "minimum": 0, "maximum": 1 },
+        "cap": { "type": "number", "minimum": 0, "maximum": 5 }
+      }
+    },
     "party": {
       "type": "object", "additionalProperties": false, "required": ["size", "bonus", "range"],
       "properties": {

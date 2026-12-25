@@ -13,6 +13,7 @@ local moments = require(Framework.Moments).shared -- promo capture timeline (#20
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
+local FriendBonus = require(Framework.FriendBonus)
 local LiveEvents = require(Framework.LiveEvents)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
@@ -77,10 +78,21 @@ local function perks(player: Player): (number, boolean)
 	end)
 end
 
+-- Co-play: building beside friends pays more Cash (social.friendBonus in the spec).
+local friendSpec = Config.social and Config.social.friendBonus
+local friends = FriendBonus.new({
+	perFriend = if friendSpec then friendSpec.perFriend else 0,
+	maxFriends = if friendSpec then friendSpec.maxFriends else 0,
+	isFriends = function(a, b)
+		local ok, yes = pcall(a.IsFriendsWith, a, b.UserId)
+		return ok and yes
+	end,
+})
+
 local daily = Rules.daily(Config)
 local function multiplier(player: Player, data: any): number
 	local boost = Rules.eventBoost(Config, LiveEvents, os.time())
-	return Rules.multiplier(Config, data, (perks(player)), boost)
+	return Rules.multiplier(Config, data, (perks(player)), boost, friends.bonus(player))
 end
 
 local function part(
@@ -147,6 +159,13 @@ local function pending(player: Player, data: any)
 		Rules.returns(Config, data, Rules.eventBoost(Config, LiveEvents, os.time()))
 	player:SetAttribute("Streak", streak)
 	player:SetAttribute("Event", event)
+	player:SetAttribute("Social", Rules.social(Config, friends.bonus(player)))
+	-- Rebirths sit beside Cash in the player list, a show-off number for the whole server.
+	local shown = player:FindFirstChild("leaderstats")
+	local rebirths = shown and shown:FindFirstChild("Rebirths") :: IntValue?
+	if rebirths then
+		rebirths.Value = data.rebirths
+	end
 end
 
 local function buildPlot(player: Player, index: number, data: any)
@@ -249,7 +268,10 @@ local function onPlayerAdded(player: Player)
 		local value = Instance.new("IntValue")
 		value.Name, value.Value, value.Parent = currency, economy:balance(data, currency), stats
 	end
+	local rebirths = Instance.new("IntValue")
+	rebirths.Name, rebirths.Value, rebirths.Parent = "Rebirths", data.rebirths, stats
 	stats.Parent = player
+	task.spawn(friends.join, player, Players:GetPlayers()) -- friend lookups yield
 	Rules.offline(Config, data, os.time(), multiplier(player, data))
 	buildPlot(player, index, data)
 	pending(player, data)
@@ -262,6 +284,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
+	friends.leave(player)
 	Rules.release(plots, player)
 	if plotOf[player] then
 		plotOf[player]:Destroy()

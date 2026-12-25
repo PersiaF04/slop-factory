@@ -54,6 +54,7 @@ local long = label({ Size = UDim2.fromScale(0.26, 0.04), Position = UDim2.fromSc
 -- Return hooks, also worded by the server: the streak with tomorrow's reward, and a live event.
 local streak = label({ Size = UDim2.fromScale(0.26, 0.05), Position = UDim2.fromScale(0.02, 0.02) })
 local event = label({ Size = UDim2.fromScale(0.26, 0.04), Position = UDim2.fromScale(0.02, 0.08) })
+local social = label({ Size = UDim2.fromScale(0.22, 0.04), Position = UDim2.fromScale(0.02, 0.13) })
 
 local rebirth = button("Rebirth", 0.74, 0.88, function()
 	ReplicatedStorage:WaitForChild("Rebirth"):FireServer()
@@ -81,6 +82,8 @@ local function refresh()
 	streak.Text, event.Text =
 		player:GetAttribute("Streak") or "", player:GetAttribute("Event") or ""
 	event.Visible = event.Text ~= ""
+	social.Text = player:GetAttribute("Social") or ""
+	social.Visible = social.Text ~= ""
 end
 
 -- Price tag over every build pad the server shows (its "Label" attribute).
@@ -105,6 +108,7 @@ player:GetAttributeChangedSignal("Goal"):Connect(refresh)
 player:GetAttributeChangedSignal("LongGoal"):Connect(refresh)
 player:GetAttributeChangedSignal("Streak"):Connect(refresh)
 player:GetAttributeChangedSignal("Event"):Connect(refresh)
+player:GetAttributeChangedSignal("Social"):Connect(refresh)
 task.spawn(function()
 	player:WaitForChild("leaderstats"):WaitForChild(Config.cash).Changed:Connect(refresh)
 	refresh()
