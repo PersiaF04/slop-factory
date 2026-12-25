@@ -29,20 +29,29 @@ local function has(source: string, what: string): boolean
 	return string.find(source, `%.{what}%f[%W]`) ~= nil
 end
 
+-- The template's new-player bot playtest metrics (tests/playtest), or nil with no bot.
+local function botMetrics(name: string): any
+	if not fs.isFile(`tests/playtest/{name}.luau`) then
+		return nil
+	end
+	local shared = `../../templates/{name}/src/shared`
+	return Harness.metrics(FRAMEWORK, {
+		Config = require(`{shared}/Config`),
+		Rules = require(`{shared}/Rules`),
+		Meta = fs.isFile(`templates/{name}/src/shared/Meta.luau`) and require(`{shared}/Meta`),
+		Sim = fs.isFile(`templates/{name}/src/shared/Sim.luau`) and require(`{shared}/Sim`),
+		Bot = require(`../../tests/playtest/{name}`),
+	})
+end
+
 -- The new-player bot's bar failures (tests/playtest) that start with `prefix`.
 local function playtest(prefix: string): Check
 	return function(name)
-		if not fs.isFile(`tests/playtest/{name}.luau`) then
+		local metrics = botMetrics(name)
+		if not metrics then
 			return { ok = false, note = `not measured: no tests/playtest/{name}.luau bot` }
 		end
-		local shared = `../../templates/{name}/src/shared`
-		local failures = Harness.failures(FRAMEWORK, {
-			Config = require(`{shared}/Config`),
-			Rules = require(`{shared}/Rules`),
-			Meta = fs.isFile(`templates/{name}/src/shared/Meta.luau`) and require(`{shared}/Meta`),
-			Sim = fs.isFile(`templates/{name}/src/shared/Sim.luau`) and require(`{shared}/Sim`),
-			Bot = require(`../../tests/playtest/{name}`),
-		})
+		local failures = FRAMEWORK.Playtest.check(metrics)
 		local mine = {}
 		for _, line in failures do
 			if string.sub(line, 1, #prefix) == prefix then
@@ -126,11 +135,20 @@ Score.ITEMS = {
 			if #gaps > 0 then
 				return { ok = false, note = `no feedback for {table.concat(gaps, ", ")}` }
 			end
-			-- The bar also wants the comedy block's funny fails visible in play: the bot measures that.
-			return {
-				ok = false,
-				note = "core actions have feedback; funny fails not measured (#295 part 2)",
-			}
+			-- The comedy block's funny fails must be visible in play: the bot hits one and the
+			-- client plays it with Feedback's "fail" kind.
+			local metrics = botMetrics(name)
+			if not metrics or not metrics.fails then
+				return {
+					ok = false,
+					note = "core actions have feedback; funny fails not measured (#295 part 2)",
+				}
+			elseif metrics.fails == 0 then
+				return { ok = false, note = "core actions have feedback; the bot hit no funny fail" }
+			elseif not string.find(GameFeel.client(name), '"fail"', 1, true) then
+				return { ok = false, note = "funny fails happen but the client never plays them" }
+			end
+			return { ok = true, note = `core actions and {metrics.fails} funny fails have feedback` }
 		end,
 	},
 	{

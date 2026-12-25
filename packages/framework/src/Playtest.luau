@@ -1,7 +1,8 @@
 --!strict
 -- Scripted new-player playtest (#295 part 2): plays a template's bot on a virtual clock and
 -- records time to first reward, time to first "wow" (rare drop, big upgrade) and how long the
--- HUD showed no next goal reachable within the bar. Pure: no engine services, no real time.
+-- HUD showed no next goal reachable within the bar, and how often a funny fail (the comedy
+-- block's fails, a "fail" event) happened in play. Pure: no engine services, no real time.
 local Playtest = {}
 
 -- The #295 bar, in seconds. Never loosen it to make a template pass.
@@ -10,13 +11,13 @@ Playtest.BAR = { firstReward = 30, firstWow = 180, nextGoal = 120 }
 -- `next`: seconds until the next goal is reached at the current pace; `long`: the longer goal.
 export type Goals = { next: number?, long: string? }
 export type Bot = {
-	step: (self: any, now: number) -> { string }, -- one tick of play; events "reward", "wow"
+	step: (self: any, now: number) -> { string }, -- one tick of play; events "reward", "wow", "fail"
 	goals: (self: any) -> Goals,
 }
-export type Metrics = { firstReward: number?, firstWow: number?, blindSeconds: number }
+export type Metrics = { firstReward: number?, firstWow: number?, blindSeconds: number, fails: number }
 
 function Playtest.run(bot: Bot, seconds: number, tick: number): Metrics
-	local metrics: Metrics = { blindSeconds = 0 }
+	local metrics: Metrics = { blindSeconds = 0, fails = 0 }
 	for i = 1, math.floor(seconds / tick + 0.5) do
 		local now = i * tick
 		for _, event in bot:step(now) do
@@ -24,6 +25,8 @@ function Playtest.run(bot: Bot, seconds: number, tick: number): Metrics
 				metrics.firstReward = now
 			elseif event == "wow" and not metrics.firstWow then
 				metrics.firstWow = now
+			elseif event == "fail" then
+				metrics.fails += 1
 			end
 		end
 		local goals = bot:goals()

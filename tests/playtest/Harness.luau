@@ -10,12 +10,12 @@ Harness.PENDING = {} :: { [string]: string }
 Harness.SECONDS = 600
 
 -- `f`: framework modules (Collectibles, Economy, Inventory, Multipliers, Odds, Playtest);
--- `t`: the template's Config, Rules and Bot. Returns the bar failures (Playtest.check), raw.
-function Harness.failures(f: any, t: any): { string }
+-- `t`: the template's Config, Rules and Bot. Returns the playtest's raw metrics (Playtest.run).
+function Harness.metrics(f: any, t: any): any
 	local config = t.Config
 	if t.Bot.deps then -- a bot that builds its own deps and tick (obby); the rest is the simulator's
 		local bot = t.Bot.new(config, t.Bot.deps(f, t))
-		return f.Playtest.check(f.Playtest.run(bot, Harness.SECONDS, t.Bot.TICK))
+		return f.Playtest.run(bot, Harness.SECONDS, t.Bot.TICK)
 	end
 	local collection = f.Collectibles.new(config.collection)
 	local seed = 295 -- an LCG, the same in both runtimes: the playtest is deterministic
@@ -35,7 +35,12 @@ function Harness.failures(f: any, t: any): { string }
 		end,
 		total = f.Multipliers.total,
 	})
-	return f.Playtest.check(f.Playtest.run(bot, Harness.SECONDS, config.train.cooldown))
+	return f.Playtest.run(bot, Harness.SECONDS, config.train.cooldown)
+end
+
+-- The bar failures (Playtest.check) of that playtest.
+function Harness.failures(f: any, t: any): { string }
+	return f.Playtest.check(Harness.metrics(f, t))
 end
 
 -- Returns (meets the verdict, report line), honouring PENDING.

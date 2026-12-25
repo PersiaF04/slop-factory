@@ -109,13 +109,20 @@ return function(t)
 		t.expect(Score.golden("simulator") == "kite-rush" and Score.golden("nope") == nil)
 	end)
 
-	t.test("game feel names actions without feedback and waits on funny fails", function()
+	t.test("game feel names actions without feedback and needs funny fails in play", function()
 		for _, row in rows do
 			local gaps = GameFeel.missing(GameFeel.client(row.name), GameFeel.CORE[row.name])
 			local r = row.results.feel
-			t.expect(not r.ok, `{row.name} game feel passes before funny fails are measured`)
+			local played = string.match(r.note, "and (%d+) funny fails have feedback")
+			t.expect(r.ok == (played ~= nil and #gaps == 0), `{row.name}: {r.note}`)
 			t.expect(#gaps == 0 or string.find(r.note, gaps[1], 1, true), r.note)
 		end
+		-- The tycoon bot jams an unaffordable pad, as the server does, and the client wobbles it.
+		local tycoon
+		for _, row in rows do
+			tycoon = if row.name == "tycoon" then row else tycoon
+		end
+		t.expect(tycoon and tycoon.results.feel.ok, tycoon and tycoon.results.feel.note)
 	end)
 
 	-- Same columns and a row per template; cell results move with every template lift, so

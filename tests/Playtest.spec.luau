@@ -25,6 +25,12 @@ return function(t)
 		t.expect(slow[2] == "first wow never (bar 180 s)", slow[2])
 		t.expect(slow[3] == "no next goal within 120 s for 200 s", slow[3])
 		t.expect(Playtest.run(fake(1, 1, nil), 10, 1).blindSeconds == 10, "no goal is blind")
+		t.expect(m.fails == 0, "no funny fails from a bot that never fails")
+		local clumsy = fake(1, 1, 10)
+		clumsy.step = function(_, now)
+			return if now % 3 == 0 then { "reward", "fail" } else { "reward", "wow" }
+		end
+		t.expect(Playtest.run(clumsy, 9, 1).fails == 3, "every fail event counts")
 	end)
 
 	t.test("a missing longer goal is blind too, and the bar is the #295 bar", function()
