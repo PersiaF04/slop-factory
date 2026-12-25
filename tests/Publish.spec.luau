@@ -1,4 +1,5 @@
 local fs = require("@lune/fs")
+local Args = require("../tools/args")
 local Publish = require("../tools/publish/publish")
 
 local SPEC = { slug = "demo", publish = { universeId = 1, devPlaceId = 2, livePlaceId = 3 } }
@@ -110,6 +111,41 @@ return function(t)
 		t.expect(#results == 1 and results[1].status == "failed" and #calls == 1)
 	end)
 
+	t.test("the README's dry-run command line reaches the arg parser", function()
+		-- `lune run tools/publish kite-rush dev dry-run` — the bare word survives lune's
+		-- own flag parser, and the `--` separator form still works for muscle memory.
+		t.expect(Args.dryRun({ "kite-rush", "dev", "dry-run" }))
+		t.expect(Args.dryRun({ "kite-rush", "dev", "--", "--dry-run" }))
+		t.expect(not Args.dryRun({ "kite-rush", "dev" }))
+	end)
+
+	t.test("a dry-run without a publish block still prints the plan", function()
+		local result = run({
+			spec = {
+				slug = "demo",
+				badges = {
+					{ id = "b1", name = "First Win" },
+					{ id = "b2", name = "Old", badgeId = 5 },
+				},
+			},
+			dryRun = true,
+			key = nil,
+		})
+		t.expect(result.status == "dry-run")
+		t.expect(string.find(result.message, "publish.universeId", 1, true) ~= nil)
+		t.expect(string.find(result.message, "publish.livePlaceId", 1, true) ~= nil)
+		t.expect(string.find(result.message, "would create badge First Win", 1, true) ~= nil)
+		t.expect(
+			string.find(result.message, "badge Old", 1, true) == nil,
+			"owned badges aren't re-created"
+		)
+		t.expect(string.find(result.message, "maturity", 1, true) ~= nil)
+	end)
+
+	t.test("a publish block without dry-run still skips quietly", function()
+		local result = run({ spec = { slug = "demo" }, dryRun = false })
+		t.expect(result.status == "skipped")
+	end)
 	t.test(
 		"live refuses placeholder or repeated ids by path; dev warns; clean specs pass",
 		function()
