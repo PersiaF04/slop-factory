@@ -1,3 +1,5 @@
+local fs = require("@lune/fs")
+local AccessibilityMenu = require("../packages/framework/src/AccessibilityMenu")
 local Accessibility = require("../packages/framework/src/Accessibility")
 local FakeProfileStore = require("./FakeProfileStore")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
@@ -98,5 +100,56 @@ return function(t)
 		t.expect(#fired == 1, "no save loaded, nothing stored")
 		server.push(alice)
 		t.expect(#fired == 2 and fired[2].player == alice)
+	end)
+
+	t.test("menu rows cycle the text size and flip the toggles", function()
+		local rows = AccessibilityMenu.rows(Accessibility.defaults())
+		t.expect(#rows == 3 and rows[1].text == "Text size: 100%" and rows[1].next == 1.25)
+		t.expect(rows[2].text == "Reduced motion: Off" and rows[2].next == true)
+		t.expect(rows[3].text == "Camera shake: On" and rows[3].next == false)
+		local big = { textScale = 1.5, reducedMotion = true, cameraShake = true }
+		t.expect(AccessibilityMenu.rows(big)[1].next == 1, "wraps back to 100%")
+		for _, row in rows do
+			t.expect(Accessibility.set({}, row.key, row.next), "every tap is accepted by the server")
+		end
+	end)
+
+	t.test("serve: RequestAccessibility replies with the saved settings", function()
+		local events, fired = {}, {}
+		local alice = player(1)
+		local saves = {
+			get = function()
+				return { settings = { textScale = 1.5, reducedMotion = true, cameraShake = false } }
+			end,
+		}
+		Accessibility.serve(saves, function(name)
+			events[name] = {
+				FireClient = function(_, p, settings)
+					table.insert(fired, settings)
+				end,
+				OnServerEvent = {
+					Connect = function(self, fn)
+						self.fn = fn
+					end,
+				},
+			}
+			return events[name]
+		end)
+		events.RequestAccessibility.OnServerEvent.fn(alice)
+		t.expect(#fired == 1 and fired[1].textScale == 1.5 and fired[1].reducedMotion)
+	end)
+
+	t.test("the simulator wires the menu, the intent and the save defaults", function()
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		for _, call in
+			{ "Accessibility.serve(", "Accessibility.defaults()", "accessibility.push(" }
+		do
+			t.expect(string.find(server, call, 1, true), `simulator server lacks {call}`)
+		end
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(
+			string.find(client, "AccessibilityMenu.mount(", 1, true),
+			"simulator client lacks the menu"
+		)
 	end)
 end

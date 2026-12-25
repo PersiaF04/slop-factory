@@ -60,7 +60,8 @@ function Accessibility.textSize(settings: Settings, base: number): number
 end
 
 -- Server wiring: a guarded SetAccessibility(key, value) intent saves a setting, and
--- AccessibilitySync sends the player's settings back after each change and on `push`.
+-- AccessibilitySync sends the player's settings back after each change, on `push` and on a
+-- RequestAccessibility from the client.
 -- `event(name)` makes a RemoteEvent (a fake in specs); `saves` is the template's Saves.
 function Accessibility.serve(saves: any, event: (name: string) -> any)
 	local sync = event("AccessibilitySync")
@@ -70,6 +71,12 @@ function Accessibility.serve(saves: any, event: (name: string) -> any)
 			sync:FireClient(player, Accessibility.get(data))
 		end
 	end
+	-- A client asks for its settings once its menu is up (a push on join can arrive too early).
+	event("RequestAccessibility").OnServerEvent:Connect(Remote.guard({
+		checks = {},
+		limiter = RateLimit.new(3, 0.2),
+		handler = push,
+	}))
 	event("SetAccessibility").OnServerEvent:Connect(Remote.guard({
 		checks = {
 			Validate.oneOf(Accessibility.KEYS),

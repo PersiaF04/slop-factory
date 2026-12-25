@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AccessibilityMenu = require(ReplicatedStorage.Framework.AccessibilityMenu)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
 local Odds = require(ReplicatedStorage.Framework.Odds)
@@ -162,4 +163,5 @@ player:GetAttributeChangedSignal("EggRestricted"):Connect(refreshOdds)
 refreshOdds()
 
 OnboardingHint.mount(gui, player) -- server-driven first-minute hints
+AccessibilityMenu.mount(gui, remotes) -- text size, reduced motion, camera shake
 gui.Parent = player:WaitForChild("PlayerGui")

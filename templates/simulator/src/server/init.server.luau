@@ -8,6 +8,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Framework = ReplicatedStorage.Framework
 require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Simulator.Config)
+local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
@@ -27,10 +28,12 @@ local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Validate = require(Framework.Validate)
 
+local defaults = Rules.defaults(Config)
+defaults.settings = Accessibility.defaults()
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) }),
+	schema = SaveSchema.new({ version = Config.saveVersion, defaults = defaults }),
 })
 
 -- Balances replicate one way, through leaderstats values the client can read.
@@ -71,6 +74,13 @@ local onboarding = Onboarding.new({
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 remotes.Parent = ReplicatedStorage
+
+-- Saved text size, reduced motion and camera shake (#158).
+local accessibility = Accessibility.serve(saves, function(name)
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = name, remotes
+	return event
+end)
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
@@ -253,6 +263,7 @@ local function onPlayerAdded(player: Player)
 	end
 	stats.Parent = player
 	inventorySync:FireClient(player, data.inventory)
+	accessibility.push(player)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
