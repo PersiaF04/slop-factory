@@ -22,6 +22,7 @@ local Inventory = require(Framework.Inventory)
 local Leaderboards = require(Framework.Leaderboards)
 local LiveEvents = require(Framework.LiveEvents)
 local LiveOps = require(Framework.LiveOps)
+local MapKit = require(Framework.MapKit)
 local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Multipliers = require(Framework.Multipliers)
@@ -38,6 +39,7 @@ local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
+local World = require(script.World)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -411,19 +413,15 @@ remote("Equip", { "string(0,16)", "boolean" }, function(player, data, uid, equip
 	inventorySync:FireClient(player, data.inventory)
 end)
 
--- One platform per zone, built from the config, side by side along X.
-local zoneIds, pads = {}, {}
-local world = Instance.new("Folder")
-world.Name = "Zones"
-for index, zone in Config.zones do
-	local pad = Instance.new("Part")
-	pad.Name, pad.Anchored, pad.Size = zone.id, true, Vector3.new(80, 2, 80)
-	pad.Position = Vector3.new((index - 1) * 120, 0, 0)
-	pad.Parent = world
+-- The world from the spec (#723): spawn plaza, one gated area per zone climbing upward, sky.
+local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
+rbx.UDim2, rbx.Enum = UDim2, Enum
+local pads = World.build(Config, MapKit, rbx, workspace).pads
+World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+local zoneIds = {}
+for _, zone in Config.zones do
 	table.insert(zoneIds, zone.id)
-	pads[zone.id] = pad
 end
-world.Parent = workspace
 
 remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
 	Rules.unlockZone(Config, economy, player, data, zoneId)

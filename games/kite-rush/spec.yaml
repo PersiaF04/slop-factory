@@ -59,4 +59,4 @@ monetization:
     - { id: 2133253918, name: Auto Train, price: 99, perk: { autoTrain: true } }
     - { id: 2133524961, name: Lucky Kite, price: 199, perk: { luck: 1 } }
 badges:
-  - { id: firstHatch, name: Egg Cracker, description: Hatch your first kite, on: hatch }
+  - { id: firstHatch, badgeId: 3390112025135953, name: First Hatch, description: Hatch your first sky critter, on: hatch }
