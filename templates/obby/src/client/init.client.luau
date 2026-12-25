@@ -117,6 +117,10 @@ top.TextYAlignment, top.TextXAlignment, top.BackgroundTransparency =
 local function refreshBoard()
 	local board = ReplicatedStorage:FindFirstChild("Leaderboard")
 	local lines = { "Top climbers" }
+	local friendGoal = player:GetAttribute("FriendGoal") or ""
+	if friendGoal ~= "" then -- the social goal sits above the global board
+		table.insert(lines, 1, friendGoal)
+	end
 	for _, entry in if board then board:GetChildren() else {} do
 		local rank, name = string.match(entry.Name, "^(%d+):(.+)$")
 		lines[tonumber(rank) :: number + 1] = `{rank}. {name}  stage {entry.Value}`
