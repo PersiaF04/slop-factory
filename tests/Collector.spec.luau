@@ -92,4 +92,22 @@ return function(t)
 		t.expect(view.plot == 2 and view.placed.i1 == "bagelphant" and view.placed.i2 == nil)
 		t.expect(view.carried.i1 and view.locked)
 	end)
+
+	t.test("a trade opens only once both players have asked each other", function()
+		local asked = {}
+		t.expect(not Rules.ask(asked, "a", "a"), "not with yourself")
+		t.expect(not Rules.ask(asked, "a", "b") and asked.a == "b")
+		t.expect(not Rules.ask(asked, "a", "b"), "asking twice is not consent")
+		t.expect(not Rules.ask(asked, "c", "a") and asked.c == "a")
+		t.expect(Rules.ask(asked, "b", "a") and asked.a == nil and asked.b == nil)
+	end)
+
+	t.test("trade offers must be short lists of uid strings", function()
+		local check = Rules.uidList(3)
+		t.expect(check({}) and check({ "i1", "i2", "i3" }))
+		t.expect(not check({ "i1", "i2", "i3", "i4" }) and not check("i1") and not check({ 1 }))
+		local mixed: { [any]: string } = { "i1" }
+		mixed.x = "i2"
+		t.expect(not check(mixed) and not check({ string.rep("i", 17) }))
+	end)
 end
