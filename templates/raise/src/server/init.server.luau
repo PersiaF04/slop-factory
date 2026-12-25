@@ -96,8 +96,18 @@ local function refresh(player: Player, data: any)
 	sync:FireClient(player, view)
 	local body = creatures[player]
 	if body then
+		local worn = Rules.worn(Config, data)
 		body.Size = Vector3.one * 2 * Rules.scale(Config, data)
 		body.Name = Rules.form(Config, data).name
+		-- Show-off: everyone sees the worn accessory's colour and name on the creature.
+		body.Color = Color3.fromHex(if worn then worn.color else Config.theme.accent)
+		body.Material = if worn then Enum.Material.Neon else Enum.Material.Plastic
+		local tag = body:FindFirstChild("Tag")
+		local label = tag and tag:FindFirstChildOfClass("TextLabel")
+		if label then -- the name tag everyone reads: accessory, form and owner
+			label.Text =
+				`{if worn then worn.name .. " " else ""}{body.Name} · {player.DisplayName}`
+		end
 	end
 end
 
@@ -110,6 +120,14 @@ local function attach(player: Player, character: Model)
 	body.Shape, body.CanCollide, body.Massless = Enum.PartType.Ball, false, true
 	body.Color = Color3.fromHex(Config.theme.accent)
 	body.CFrame = root.CFrame * CFrame.new(3, 0, 0)
+	local tag = Instance.new("BillboardGui")
+	tag.Name, tag.Size, tag.StudsOffset = "Tag", UDim2.fromScale(6, 1.2), Vector3.new(0, 3, 0)
+	tag.MaxDistance, tag.Parent = 80, body
+	local label = Instance.new("TextLabel")
+	label.Size, label.BackgroundTransparency, label.TextScaled = UDim2.fromScale(1, 1), 1, true
+	label.TextColor3, label.TextStrokeTransparency = Color3.new(1, 1, 1), 0
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MinTextSize, limit.Parent, label.Parent = 14, label, tag
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0, weld.Part1, weld.Parent = root, body, body
 	body.Parent = character
@@ -148,6 +166,23 @@ release.OnServerEvent:Connect(Remote.guard({
 		local data = saves.get(player)
 		if data and Rules.release(Config, data) then
 			analytics.custom(player, `Released_{#data.sanctuary}`)
+			refresh(player, data)
+		end
+	end,
+}))
+
+local accessoryIds = {}
+for _, accessory in Config.accessories do
+	table.insert(accessoryIds, accessory.id)
+end
+local dress = Instance.new("RemoteEvent")
+dress.Name, dress.Parent = "Dress", remotes
+dress.OnServerEvent:Connect(Remote.guard({
+	checks = { Validate.oneOf(accessoryIds) },
+	limiter = RateLimit.new(4, 2),
+	handler = function(player, id)
+		local data = saves.get(player)
+		if data and Rules.dress(Config, economy, player, data, id) then
 			refresh(player, data)
 		end
 	end,

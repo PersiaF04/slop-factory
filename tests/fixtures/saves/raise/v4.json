@@ -1,0 +1,13 @@
+{
+  "_version": 4,
+  "currencies": { "Coins": 95 },
+  "stats": { "hunger": 82, "mood": 61, "energy": 70 },
+  "cared": { "mood": 5, "hunger": 2 },
+  "sanctuary": ["storm_puff"],
+  "daily": { "day": 20450, "streak": 5 },
+  "wardrobe": { "petal_cape": true },
+  "wearing": "petal_cape",
+  "growth": 260,
+  "income": 0.75,
+  "updatedAt": 1767050000
+}
