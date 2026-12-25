@@ -1,7 +1,7 @@
 --!strict
 -- Scripted new player for the playtest bar (framework Playtest, #295 part 2): taps Train every
--- cooldown, hatches and equips pets, and flies to the next zone once it can buy it, all through
--- the real Rules. Everything comes from the caller (Harness): the template's `rules`, `economy`,
+-- cooldown, buys the training upgrade the goal rail leads with, hatches and equips pets, and
+-- flies to the next zone once it can buy it, all through the real Rules. Everything comes from the caller (Harness): the template's `rules`, `economy`,
 -- `inventory`, `roll` (server RNG, returns a collectible) and `total` (Multipliers.total).
 
 local Bot = {}
@@ -27,6 +27,9 @@ function Bot.new(config: any, deps: any)
 			{ currency = config.train.currency, amount = gain, reason = "Gameplay" }
 		)
 		table.insert(events, "reward")
+		if Rules.buyUpgrade(config, economy, "bot", data) and Rules.isMilestone(data.upgrade) then
+			table.insert(events, "wow")
+		end
 		local nextZone = config.zones[zone + 1]
 		if nextZone and Rules.unlockZone(config, economy, "bot", data, nextZone.id) then
 			zone += 1
@@ -51,6 +54,7 @@ function Bot.new(config: any, deps: any)
 		local balance = economy:balance(data, config.train.currency)
 		local nextZone = config.zones[zone + 1]
 		local costs = { if nextZone then nextZone.cost else config.rebirth.baseCost }
+		table.insert(costs, Rules.upgradeCost(config, data.upgrade))
 		if inventory:count(data) < inventory.capacity then
 			table.insert(costs, config.egg.cost)
 		end

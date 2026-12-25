@@ -23,6 +23,10 @@ local function template(name: string)
 	return {
 		Config = require(`../templates/{name}/src/shared/Config`),
 		Rules = require(`../templates/{name}/src/shared/Rules`),
+		Meta = fs.isFile(`templates/{name}/src/shared/Meta.luau`)
+			and require(`../templates/{name}/src/shared/Meta`),
+		Sim = fs.isFile(`templates/{name}/src/shared/Sim.luau`)
+			and require(`../templates/{name}/src/shared/Sim`),
 		Bot = require(`./playtest/{name}`),
 	}
 end
@@ -47,29 +51,33 @@ return function(t)
 		end
 	end)
 
-	t.test("the simulator bot trains, hatches and equips through the real rules", function()
-		local sim = template("simulator")
-		local f = FRAMEWORK
-		local collection = f.Collectibles.new(sim.Config.collection)
-		local player = sim.Bot.new(sim.Config, {
-			rules = sim.Rules,
-			economy = f.Economy.new(sim.Config.currencies),
-			inventory = f.Inventory.new({ collection = collection, capacity = 5, slots = 1 }),
-			roll = function()
-				return collection.byRarity.Rare[1]
-			end,
-			total = f.Multipliers.total,
-		})
-		local events = player:step(0.2)
-		t.expect(events[1] == "reward" and player.data.currencies.Breeze == 1, "one tap")
-		t.expect(math.abs(player:goals().next - 499 / 5) < 1e-9, "egg in 99.8 s at 5/s")
-		player.data.currencies.Breeze = 499
-		events = player:step(0.4)
-		local uid = next(player.data.inventory)
-		t.expect(uid and player.data.inventory[uid].equipped, "hatched and equipped")
-		t.expect(events[2] == "wow", "a rare hatch is a wow")
-		t.expect(player:goals().long == "Windy Cliffs")
-	end)
+	t.test(
+		"the simulator bot trains, upgrades, hatches and equips through the real rules",
+		function()
+			local sim = template("simulator")
+			local f = FRAMEWORK
+			local collection = f.Collectibles.new(sim.Config.collection)
+			local player = sim.Bot.new(sim.Config, {
+				rules = sim.Rules,
+				economy = f.Economy.new(sim.Config.currencies),
+				inventory = f.Inventory.new({ collection = collection, capacity = 5, slots = 1 }),
+				roll = function()
+					return collection.byRarity.Rare[1]
+				end,
+				total = f.Multipliers.total,
+			})
+			local events = player:step(0.2)
+			t.expect(events[1] == "reward" and player.data.currencies.Breeze == 1, "one tap")
+			t.expect(math.abs(player:goals().next - 24 / 5) < 1e-9, "first upgrade in 4.8 s at 5/s")
+			player.data.currencies.Breeze = 524
+			events = player:step(0.4)
+			local uid = next(player.data.inventory)
+			t.expect(player.data.upgrade == 1, "bought the upgrade first")
+			t.expect(uid and player.data.inventory[uid].equipped, "then hatched and equipped")
+			t.expect(events[2] == "wow", "a rare hatch is a wow")
+			t.expect(player:goals().long == "Windy Cliffs")
+		end
+	)
 
 	t.test("the obby bot climbs at a first-timer's pace and laps through the real rules", function()
 		local obby = template("obby")

@@ -36,6 +36,9 @@ return {
 			requires = 60,
 			damage = 20,
 		},
+		{ id = "whisk_whirl", name = "Whisk Whirl", stat = "speed", requires = 150, damage = 30 },
+		{ id = "steam_halo", name = "Steam Halo", stat = "spirit", requires = 220, damage = 40 },
+		{ id = "butter_burst", name = "Butter Burst", stat = "power", requires = 290, damage = 55 },
 		{ id = "sizzle_comet", name = "Sizzle Comet", stat = "power", requires = 400, damage = 75 },
 	},
 	-- Avatar transformation tiers (#208 part 8): a `charge`-second charge-up, then the tier's

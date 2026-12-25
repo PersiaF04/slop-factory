@@ -39,6 +39,8 @@ local function playtest(prefix: string): Check
 		local failures = Harness.failures(FRAMEWORK, {
 			Config = require(`{shared}/Config`),
 			Rules = require(`{shared}/Rules`),
+			Meta = fs.isFile(`templates/{name}/src/shared/Meta.luau`) and require(`{shared}/Meta`),
+			Sim = fs.isFile(`templates/{name}/src/shared/Sim.luau`) and require(`{shared}/Sim`),
 			Bot = require(`../../tests/playtest/{name}`),
 		})
 		local mine = {}
