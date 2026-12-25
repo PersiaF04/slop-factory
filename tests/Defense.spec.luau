@@ -92,4 +92,41 @@ return function(t)
 		t.expect(#ids == 3 and ids[1] == "easy" and ids[3] == "hard")
 		t.expect(table.find(Rules.ids(Config.collection.collectibles), "spark_totem"))
 	end)
+
+	t.test("the HUD shows wave, lives and your cash, and what tapping a spot does", function()
+		local snapshot = {
+			wave = 3,
+			lives = 17,
+			cash = { ["1"] = 120 },
+			towers = {
+				t1 = { owner = "1", unit = "pebble_flinger", spot = 1, level = 0 },
+				t2 = { owner = "2", unit = "frost_fern", spot = 2, level = 0 },
+				t3 = { owner = "1", unit = "frost_fern", spot = 3, level = 1 },
+			},
+		}
+		t.expect(
+			Rules.status(snapshot, "1") == "Wave 3  Lives 17  $120"
+				and Rules.status(snapshot, "9") == "Wave 3  Lives 17  $0"
+		)
+		local mine = Rules.spotAction(Config, snapshot, "1", 1, "spark_totem")
+		t.expect(
+			mine.kind == "upgrade"
+				and mine.uid == "t1"
+				and mine.label == "Upgrade Pebble Flinger $80"
+		)
+		t.expect(
+			Rules.spotAction(Config, snapshot, "1", 2, "spark_totem").kind == "none",
+			"someone else's"
+		)
+		t.expect(
+			Rules.spotAction(Config, snapshot, "1", 3, "spark_totem").label == "Frost Fern L1",
+			"maxed"
+		)
+		t.expect(
+			Rules.spotAction(Config, snapshot, "1", 4, "spark_totem").label
+				== "Place Spark Totem $400"
+		)
+		snapshot.result = "won"
+		t.expect(Rules.status(snapshot, "1") == "Victory!")
+	end)
 end

@@ -1,6 +1,7 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local CollectorConfig = require("../templates/collector/src/shared/Config")
+local GrowConfig = require("../templates/grow/src/shared/Config")
 local Spec = require("../tools/factory/spec")
 local TycoonConfig = require("../templates/tycoon/src/shared/Config")
 
@@ -174,6 +175,42 @@ return function(t)
 		do
 			local _, found = parse(case[1], case[2])
 			t.expect(string.find(found, case[3], 1, true), `{case[3]} -> {found}`)
+		end
+	end)
+
+	t.test("grow specs: template sample valid, broken gardens named", function()
+		local yaml = serde.encode("yaml", GrowConfig)
+		local spec, errors = Spec.parse(yaml, "grow")
+		t.expect(spec ~= nil and #spec.seeds == 3, table.concat(errors, "\n"))
+		local function broken(change: (any) -> ()): string
+			local copy = serde.decode("yaml", yaml)
+			change(copy)
+			return table.concat(select(2, Spec.parse(serde.encode("yaml", copy), "grow")), "\n")
+		end
+		for expected, change in
+			{
+				["coins: unknown currency Gold"] = function(c)
+					c.coins = "Gold"
+				end,
+				["seeds[2].id: duplicate glowbean"] = function(c)
+					c.seeds[2].id = "glowbean"
+				end,
+				["seeds[1].growSeconds: must be >= 1"] = function(c)
+					c.seeds[1].growSeconds = 0
+				end,
+				["weather.lasts: must be shorter"] = function(c)
+					c.weather.lasts = c.weather.every
+				end,
+				["mutations: chances times the top weather boost"] = function(c)
+					c.mutations[2].chance = 0.2
+				end,
+				["unknown action jackpot"] = function(c)
+					c.monetization.products[1].grant.action = "jackpot"
+				end,
+			}
+		do
+			local found = broken(change)
+			t.expect(string.find(found, expected, 1, true), `{expected} -> {found}`)
 		end
 	end)
 end
