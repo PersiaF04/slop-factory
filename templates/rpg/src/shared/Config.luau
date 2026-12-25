@@ -144,7 +144,7 @@ return {
 	pickups = { { id = "ember_shard", name = "Ember Shard", origin = { 30, 2, 70 } } },
 	npcs = { { id = "glade_keeper", name = "Glade Keeper", origin = { -30, 3, 40 } } },
 	-- Quests from NPC boards. kind: kill (enemy id), collect (pickup id), deliver (NPC id).
-	-- Each is done once; turning it in grants its xp.
+	-- Each is done once (a `repeatable` bounty can be taken again); turning it in grants its xp.
 	quests = {
 		{
 			id = "ash_cull",
@@ -163,6 +163,16 @@ return {
 			count = 3,
 			xp = 80,
 			level = 2,
+		},
+		{
+			id = "boar_bounty", -- repeatable: a short goal at every level once the story quests are done
+			name = "Boar Bounty",
+			kind = "kill",
+			target = "cinder_boar",
+			count = 3,
+			xp = 90,
+			level = 3,
+			repeatable = true,
 		},
 		{
 			id = "warm_letter",

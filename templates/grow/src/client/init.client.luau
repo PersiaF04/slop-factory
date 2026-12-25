@@ -131,6 +131,73 @@ button({
 	visiting = nil
 	remotes.Visit:FireServer(player.UserId)
 end)
+-- Trading: ask the nearest player (40 studs); it opens once they ask you back. The panel lists
+-- your crops to offer (up to Trade.SIZE), their offer, and confirm or cancel.
+local Trade = require(ReplicatedStorage.Grow.Trade)
+local trade: any = nil
+local tradePanel = indexPanel:Clone()
+tradePanel.Parent = gui
+local function tradeRow(text: string, onTap: (() -> ())?)
+	local props = { Text = text, Parent = tradePanel }
+	local row = if onTap then button(props, onTap) else label(props)
+	row.Size = UDim2.new(1, 0, 0, 44)
+end
+local function renderTrade()
+	for _, child in tradePanel:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	tradePanel.Visible = trade ~= nil and view ~= nil
+	if not tradePanel.Visible then
+		return
+	end
+	tradeRow(Goals.TEXT.theirs:format(Goals.offer(Config, trade.theirs)))
+	local held = {}
+	for _, key in view.cropKeys do
+		held[key] = (held[key] or 0) + 1
+	end
+	for key, count in held do
+		tradeRow(Goals.TEXT.offerCrop:format(Goals.crop(Config, key), count), function()
+			local offer = table.clone(trade.mine)
+			if #offer < Trade.SIZE then
+				table.insert(offer, key)
+				remotes.TradeOffer:FireServer(offer)
+			end
+		end)
+	end
+	tradeRow(Goals.TEXT.clearOffer:format(Goals.offer(Config, trade.mine)), function()
+		remotes.TradeOffer:FireServer({})
+	end)
+	tradeRow(if trade.confirmed[1] then Goals.TEXT.confirmed else Goals.TEXT.confirm, function()
+		remotes.TradeConfirm:FireServer()
+	end)
+	tradeRow(Goals.TEXT.cancel, function()
+		remotes.TradeCancel:FireServer()
+	end)
+end
+remotes:WaitForChild("TradeSync").OnClientEvent:Connect(function(next)
+	trade = next
+	renderTrade()
+end)
+button({
+	Text = Goals.TEXT.trade,
+	Size = UDim2.fromScale(0.17, 0.07),
+	Position = UDim2.fromScale(0.82, 0.9),
+}, function()
+	local mine = player.Character and player.Character:GetPivot().Position
+	local best, bestDistance = nil, 40
+	for _, other in Players:GetPlayers() do
+		local pivot = other ~= player and other.Character and other.Character:GetPivot()
+		local distance = mine and pivot and (pivot.Position - mine).Magnitude
+		if distance and distance <= bestDistance then
+			best, bestDistance = other, distance
+		end
+	end
+	if best then
+		remotes.TradeAsk:FireServer(best.UserId)
+	end
+end)
 local store = table.clone(Config.monetization.passes)
 for _, product in Config.monetization.products do
 	table.insert(store, product)
@@ -225,6 +292,7 @@ end)
 
 remotes:WaitForChild("GardenSync").OnClientEvent:Connect(function(next)
 	view = next
+	renderTrade()
 	render()
 end)
 task.spawn(function()

@@ -256,6 +256,15 @@ function Rules.perks(config: any, owns: (number) -> boolean): (number, number)
 	return slots, growth
 end
 
+-- The variant key of every crop waiting to be sold (what the trade panel can offer).
+function Rules.cropKeys(data: any): { string }
+	local keys = {}
+	for _, crop in data.crops do
+		table.insert(keys, Rules.variant(crop.seed, crop.mutation))
+	end
+	return keys
+end
+
 -- What the owner's HUD shows: their own garden, shop and the weather, never other players'.
 function Rules.view(config: any, data: any, bonus: number, now: number): { [string]: any }
 	local weather = Rules.weather(config, now)
@@ -263,6 +272,7 @@ function Rules.view(config: any, data: any, bonus: number, now: number): { [stri
 		seeds = data.seeds,
 		beds = data.beds,
 		crops = #data.crops,
+		cropKeys = Rules.cropKeys(data),
 		shop = data.shop,
 		slots = Rules.slots(config, data, bonus),
 		expansionCost = Rules.expansionCost(config, data),

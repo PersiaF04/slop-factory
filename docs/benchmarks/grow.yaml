@@ -11,4 +11,4 @@ mechanics:
   - { id: plot-expansion, uses: [Rules.expand] }
   - { id: crop-index, uses: [Rules.indexProgress, Rules.setComplete] }
   - { id: visit-gardens, uses: [Rules.nextHost] }
-  - { id: trading, gap: 10 }
+  - { id: trading, uses: [Trade.confirm] }
