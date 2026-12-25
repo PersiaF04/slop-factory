@@ -1,6 +1,8 @@
 -- Grow server: plots, the seed shop, planting, harvest, the sell stand, expansion and passes.
 -- Server authority: clients send intents (a bed number, a seed id) checked by Validate; the
 -- server owns stock, timers, rolls and coins. Restock Now is granted once per receipt.
+local BadgeService = game:GetService("BadgeService")
+local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -10,10 +12,13 @@ require(Framework.Errors).startLive() -- live error reports (docs/analytics.md)
 local Config = require(ReplicatedStorage.Grow.Config)
 local Accessibility = require(Framework.Accessibility)
 local Analytics = require(Framework.Analytics)
+local Badges = require(Framework.Badges)
 local moments = require(Framework.Moments).shared -- promo capture timeline (#205)
 local Catalogue = require(Framework.Catalogue)
 local DailyStreak = require(Framework.DailyStreak)
 local Economy = require(Framework.Economy)
+local Leaderboards = require(Framework.Leaderboards)
+local Milestones = require(Framework.Milestones)
 local Monetization = require(Framework.Monetization)
 local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
@@ -181,7 +186,7 @@ remote("Harvest", { bedCheck }, function(player, data, bed)
 				end
 			end
 		end
-		moments.mark("harvest")
+		moments.mark("harvest", nil, player)
 		onboarding.did(player, "Harvest")
 	elseif data.beds[tostring(bed)] and os.clock() - (lastFail[player] or -math.huge) >= 3 then
 		lastFail[player] = os.clock()
@@ -393,6 +398,38 @@ local function onPlayerAdded(player: Player)
 	push(player, data)
 end
 
+-- Garden-size leaderboard plus spec badges on marked moments (#324): the board serves the
+-- client panel through the guarded LeaderboardRequest remote.
+local board = Leaderboards.new(
+	DataStoreService:GetOrderedDataStore(`{Config.name}_Gardens`),
+	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
+)
+for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
+	local event = Instance.new("RemoteEvent")
+	event.Name = name
+	event.Parent = remotes
+end
+Leaderboards.serve(remotes, { topGardens = board })
+local badgeIds: { [string]: number } = {}
+local badgeDefs: { any } = Config.badges or {}
+for _, badge in badgeDefs do
+	badgeIds[badge.id] = badge.badgeId or 0 -- publish fills the real badge id
+end
+local badges = Badges.new(badgeIds, {
+	userHasBadge = function(userId, badgeId)
+		return BadgeService:UserHasBadgeAsync(userId, badgeId)
+	end,
+	awardBadge = function(userId, badgeId)
+		return BadgeService:AwardBadgeAsync(userId, badgeId)
+	end,
+})
+local milestones = Milestones.start({
+	config = Config,
+	saves = saves,
+	badges = badges,
+	leaderboards = { topGardens = board },
+})
+
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
@@ -400,6 +437,8 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
+	milestones.forget(player)
+	badges.forget(player)
 	Rules.release(plots, player)
 	soilOf[player] = nil
 	lastFail[player] = nil
