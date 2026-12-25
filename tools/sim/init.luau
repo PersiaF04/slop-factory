@@ -18,11 +18,15 @@ if not path or days <= 0 then
 	print("usage: lune run tools/sim -- <spec.yaml> [--days N]")
 	process.exit(2)
 end
-local report, breaks = Sim.spec(fs.readFile(path), days)
+local report, breaks, pacing = Sim.spec(fs.readFile(path), days)
 print(
 	`{#report.unlocks} purchases in {days} days; first rebirth at {report.firstRebirth or "never"}`
 )
 for _, line in breaks do
 	print(`FAIL {line}`)
+end
+-- Engagement pacing (hypothesis-tier rules): printed, gated per game by tests/Sim.spec.luau.
+for _, line in pacing do
+	print(`RULE {line}`)
 end
 process.exit(if #breaks == 0 then 0 else 1)

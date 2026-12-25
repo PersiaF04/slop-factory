@@ -7,5 +7,16 @@
   "deadZoneSeconds": 300,
   "maxDailyIncomeGrowth": 20,
   "rebirthPaybackSeconds": 1800,
-  "pendingLift": {}
+  "pendingLift": {},
+  "pacingKnown": {
+    "goofball-heist": ["R03_unlock_gap_first10", "R08_first_rebirth_time"],
+    "kite-rush": ["R08_first_rebirth_time"],
+    "lantern-climb": ["R03_unlock_gap_first10", "R03b_unlock_gap_first30"],
+    "lantern-pass-defence": ["R03_unlock_gap_first10", "R03b_unlock_gap_first30"],
+    "moonpetal-patch": ["R03_unlock_gap_first10", "R03b_unlock_gap_first30", "R08_first_rebirth_time"],
+    "moss-mill": ["R03_unlock_gap_first10", "R08_first_rebirth_time"],
+    "mossgate-defence": ["R03_unlock_gap_first10", "R03b_unlock_gap_first30"],
+    "sash-spirit-rng": ["R03_unlock_gap_first10", "R08_first_rebirth_time"],
+    "wisp-rng": ["R08_first_rebirth_time"]
+  }
 }

@@ -2,6 +2,7 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Engine = require("./engine")
+local Pacing = require("./pacing")
 local Spec = require("../factory/spec")
 
 local Sim = {}
@@ -21,7 +22,8 @@ Sim.MODELS = {
 
 Sim.RULES = serde.decode("json", fs.readFile("tools/sim/rules.json"))
 
-function Sim.spec(text: string, days: number): (any, { string })
+-- The report, the curve breaks, and the engagement pacing breaks (tools/sim/pacing.luau).
+function Sim.spec(text: string, days: number): (any, { string }, { string })
 	local template = serde.decode("yaml", text).template
 	local model = assert(Sim.MODELS[template], `no economy model for template {template}`)
 	local spec, errors = Spec.parse(text, template)
@@ -33,7 +35,7 @@ function Sim.spec(text: string, days: number): (any, { string })
 			break
 		end
 	end
-	return report, Engine.breaks(report, Sim.RULES)
+	return report, Engine.breaks(report, Sim.RULES), Pacing.check(report, template)
 end
 
 return Sim
