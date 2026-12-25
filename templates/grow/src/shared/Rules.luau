@@ -322,6 +322,7 @@ function Rules.view(config: any, data: any, bonus: number, now: number): { [stri
 		expansionCost = Rules.expansionCost(config, data),
 		compostCost = Rules.compostCost(config, data),
 		compost = data.compost or 0,
+		dry = data.dry or 0,
 		weather = weather and weather.id,
 		index = data.index,
 	}

@@ -224,11 +224,16 @@ local function basePosition(plot: number): Vector3
 	return Vector3.new(x, 0, z)
 end
 
+local lastFumble: { [Player]: number } = {}
 remote("Buy", { Validate.string(16) }, function(player, data, offerUid)
 	local offer = belt.offers[offerUid]
-	if
-		Rules.buy(Config, economy, inventoryFor(player), player, data, belt, offerUid, os.clock())
-	then
+	local now = os.clock()
+	local uid, why =
+		Rules.buy(Config, economy, inventoryFor(player), player, data, belt, offerUid, now)
+	if not uid and offer and Rules.fumbles(why, lastFumble[player], now) then
+		lastFumble[player] = now
+		fx:FireClient(player, "Raspberry", offer.id) -- funny fail: nothing is spent
+	elseif uid then
 		onboarding.did(player, "Buy")
 		fx:FireClient(player, "Buy", offer.id)
 		showOff(player, offer.id)
@@ -558,6 +563,7 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	analytics.left(player)
 	onboarding.left(player)
+	lastFumble[player] = nil
 	Heist.forget(heist, player)
 	milestones.forget(player)
 	badges.forget(player)

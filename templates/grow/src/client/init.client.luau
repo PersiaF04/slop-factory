@@ -106,6 +106,9 @@ local indexButton = button({
 }, function()
 	indexPanel.Visible = not indexPanel.Visible
 end)
+-- Pity meter under the seed shop: plain harvests build toward a sure mutation.
+local pityLabel =
+	label({ Size = UDim2.fromScale(0.17, 0.05), Position = UDim2.fromScale(0.02, 0.6) })
 -- Visits: hop to the next player's garden, or back home.
 local visiting: number? = nil
 local function hosts(): { number }
@@ -239,6 +242,11 @@ local function render()
 		streak.day,
 		streak.reward
 	)
+	local pityLine = Goals.pity(Config, view)
+	pityLabel.Visible = pityLine ~= nil
+	if pityLine then
+		pityLabel.Text = pityLine
+	end
 	local found, total = Rules.indexProgress(Config, view)
 	indexButton.Text = Goals.TEXT.indexButton:format(found, total, found * 100 // total)
 	for _, child in indexPanel:GetChildren() do

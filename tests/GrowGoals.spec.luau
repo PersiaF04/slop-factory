@@ -113,4 +113,14 @@ return function(t)
 		t.expect(Rules.sell(Config, Economy.new(Config.currencies), "p", data) == 314)
 		t.expect(Rules.value(Config, { seed = "dewmelon" }, data) == 200, "no bonus off-set")
 	end)
+
+	t.test("the pity meter counts down to a sure mutation", function()
+		local data = Rules.defaults(Config)
+		t.expect(Goals.pity(Config, view(data, 0)) == "Sure mutation in 5 harvests")
+		data.dry = Config.mutationPity - 1
+		t.expect(Goals.pity(Config, view(data, 0)) == "Next harvest mutates!")
+		local plain = table.clone(Config)
+		plain.mutationPity = nil
+		t.expect(Goals.pity(plain, view(data, 0)) == nil, "no meter without pity")
+	end)
 end
