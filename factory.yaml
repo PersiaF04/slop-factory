@@ -4,3 +4,6 @@
 ads:
   per_game_cap: 50
   monthly_cap: 150
+  # Slugs whose new players come from a paid ad test right now. The nightly verdict
+  # (tools/analytics) reports them apart and never judges an ad cohort as organic.
+  running: []
