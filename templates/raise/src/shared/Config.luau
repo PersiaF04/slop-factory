@@ -4,6 +4,8 @@
 
 return {
 	template = "raise",
+	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack
+	audience = "all-ages",
 	name = "Raise a Puffling",
 	uniqueMechanic = "Feed, wash and play with one puffling so its care stats decide which form it evolves into",
 	slug = "raise-a-puffling",

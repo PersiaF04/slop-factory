@@ -11,6 +11,7 @@ local Goals = require(ReplicatedStorage.Tame.Goals)
 local Hooks = require(ReplicatedStorage.Tame.Hooks)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Tame.Rules)
+local Style = require(ReplicatedStorage.Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local accent = Color3.fromHex(Config.theme.accent)
@@ -21,11 +22,18 @@ end
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "TameUI", false
+local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 local function make(class: string, parent: Instance, props: { [string]: any }): any
 	local o = Instance.new(class)
 	for key, value in props do
 		(o :: any)[key] = value
+	end
+	if o:IsA("TextLabel") or o:IsA("TextButton") then
+		(o :: any).Font = (Enum.Font :: any)[style.font]
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+			style.outline, Enum.ApplyStrokeMode.Border, o
 	end
 	o.Parent = parent
 	return o
