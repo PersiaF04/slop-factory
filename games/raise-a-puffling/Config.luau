@@ -50,9 +50,13 @@ return {
 	returns = {
 		daily = { 20, 30, 40, 60, 80, 100, 200 },
 		overnight = 0.1,
+		weekend = 0.5,
 	},
 	saveVersion = 3,
 	slug = "raise-a-puffling",
+	social = {
+		friendBonus = { maxFriends = 4, perFriend = 0.15 },
+	},
 	stages = {
 		{ coins = 2, growth = 0, id = "baby", name = "Baby" },
 		{ coins = 4, growth = 100, id = "teen", name = "Teen" },

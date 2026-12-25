@@ -14,14 +14,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # release tags date the dashboard's releases
       - name: Toolchain
         run: tools/ci-tools.sh
       - name: Query and decide
         env:
           ROBLOX_OPEN_CLOUD_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_KEY }}
         run: mkdir -p build && lune run tools/analytics build/analytics.json
+      - name: Dashboard
+        if: always() && hashFiles('build/dashboard-export.json') != ''
+        run: lune run tools/dashboard build/dashboard-export.json build/dashboard.html build/analytics.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: analytics
-          path: build/analytics.json
+          path: |
+            build/analytics.json
+            build/dashboard-export.json
+            build/dashboard.html

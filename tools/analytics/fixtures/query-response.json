@@ -6,6 +6,8 @@
     { "name": "D7Retention", "cohortSize": 1180, "value": 0.034 },
     { "name": "D30Retention", "cohortSize": 900, "value": 0.011 },
     { "name": "ARPDAU", "value": 2.15 },
-    { "name": "ARPPU", "value": 96.4 }
+    { "name": "ARPPU", "value": 96.4 },
+    { "name": "DailyActiveUsers", "value": 2400 },
+    { "name": "CustomEvent.ScriptError", "value": 18 }
   ]
 }
