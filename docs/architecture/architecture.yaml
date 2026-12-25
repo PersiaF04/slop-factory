@@ -61,6 +61,10 @@ containers:
     name: Save backups
     tech: Lune, nightly
     path: tools/backup
+  - id: sim
+    name: Economy sim
+    tech: Lune
+    path: tools/sim
   - id: tests
     name: Test suite
     tech: Lune
@@ -72,13 +76,16 @@ relations:
   - [templates, framework, builds on]
   - [tests, framework, verifies]
   - [tests, templates, checks device rules]
+  - [tests, sim, gates golden games' economy curves]
+  - [sim, templates, runs each template's economy rules for 7 virtual days]
   - [github, framework, builds and checks]
   - [github, roblox, publishes places and creates badges via Open Cloud]
   - [github, roblox, runs engine tests via Luau Execution]
   - [player, roblox, plays]
   - [dashboard, roblox, reads analytics exports]
-  - [killkeep, roblox, queries D1/D7 and ARPDAU]
-  - [dashboard, killkeep, shows nightly verdicts]
+  - [killkeep, roblox, queries D1/D7, ARPDAU, DAU and script errors]
+  - [dashboard, killkeep, renders its nightly export and verdicts]
+  - [dashboard, specs, reads market traces]
   - [factory, killkeep, reads verdicts to rank idea drafts]
   - [liveops, roblox, writes live config (prices, odds, events)]
   - [backup, roblox, snapshots save DataStores]

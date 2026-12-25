@@ -83,4 +83,12 @@
 <text x="420" y="547" font-size="20" text-anchor="middle"><tspan x="420" dy="0">Claude API</tspan></text>
 <path d="M220.0 420.0Q285.0 455.0 340.0 500.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
 <text x="300.0" y="476.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">laugh test</text>
+<rect x="600" y="40" width="200" height="80" rx="14" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/><rect x="600.6" y="39.4" width="200" height="80" rx="14" fill="none" stroke="#1e1e1e" stroke-width="1" opacity="0.6"/>
+<text x="700" y="75" font-size="20" text-anchor="middle"><tspan x="700" dy="0">Economy sim</tspan><tspan x="700" dy="24">(Lune)</tspan></text>
+<path d="M640.0 120.0Q644.8 152.4 640.0 180.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
+<text x="570.0" y="152.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">runs rules</text>
+<path d="M880.0 80.0Q840.0 84.8 800.0 80.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
+<text x="840.0" y="66.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">gates</text>
+<path d="M1580.0 264.0L1580.0 296.0L200.0 296.0L200.0 264.0" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#h)"/>
+<text x="640.0" y="316.0" font-size="16" text-anchor="middle" fill="#495057" stroke="#fff" stroke-width="4" paint-order="stroke">reads market traces</text>
 </svg>

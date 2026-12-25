@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Collector.Config)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
+local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
+local Style = require(ReplicatedStorage.Framework.Style)
 local View = require(ReplicatedStorage.Collector.View)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
@@ -13,11 +15,18 @@ local collection = Collectibles.new(Config.collection)
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "CollectorUI", false
+local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 
 local function make(className: string, props: { [string]: any }, parent: Instance): any
 	local instance = Instance.new(className)
 	for key, value in props do
 		(instance :: any)[key] = value
+	end
+	if instance:IsA("TextLabel") or instance:IsA("TextButton") then
+		(instance :: any).Font = (Enum.Font :: any)[style.font]
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+			style.outline, Enum.ApplyStrokeMode.Border, instance
 	end
 	instance.Parent = parent
 	return instance
@@ -78,9 +87,25 @@ local function balance(): number
 	return if value then value.Value else 0
 end
 
+-- The two goals (#295) under the cash: the next buy, then the rebirth and the index.
+local goalLines = {}
+for index = 1, 2 do
+	goalLines[index] = make("TextLabel", {
+		Size = UDim2.fromScale(0.5, 0.035),
+		Position = UDim2.fromScale(0.5, 0.055 + index * 0.035),
+		AnchorPoint = Vector2.new(0.5, 0),
+		TextScaled = true,
+		BackgroundTransparency = 0.6,
+	}, gui)
+	make("UITextSizeConstraint", { MinTextSize = 14 }, goalLines[index])
+end
+remotes.GoalSync.OnClientEvent:Connect(function(goals)
+	goalLines[1].Text, goalLines[2].Text = View.goals(goals, Config.cash)
+end)
+
 local beltList = list(UDim2.fromScale(0.69, 0.12), UDim2.fromScale(0.3, 0.45))
 local mineList = list(UDim2.fromScale(0.01, 0.12), UDim2.fromScale(0.28, 0.45))
-local grabList = list(UDim2.fromScale(0.36, 0.12), UDim2.fromScale(0.28, 0.3))
+local grabList = list(UDim2.fromScale(0.36, 0.17), UDim2.fromScale(0.28, 0.3))
 
 local items, tradeState = {}, nil
 local tradePanel = make("Frame", {
@@ -168,7 +193,7 @@ local bar = make("Frame", {
 }, gui)
 make(
 	"UIGridLayout",
-	{ CellSize = UDim2.new(1 / 3, -8, 1, 0), CellPadding = UDim2.fromOffset(8, 0) },
+	{ CellSize = UDim2.new(1 / 5, -8, 1, 0), CellPadding = UDim2.fromOffset(8, 0) },
 	bar
 )
 button("Lock base", bar, function()
@@ -197,6 +222,17 @@ button("Tag thief", bar, function()
 	for _, userId in nearby(Config.steal.tagRange) do
 		remotes.Tag:FireServer(userId)
 	end
+end)
+-- Rebirth: the server checks the cost and that no trade or steal is under way.
+local function rebirthLabel(): string
+	local cost = Rebirth.cost(Config.rebirth, player:GetAttribute("Rebirths") or 0)
+	return View.rebirth(cost, Config.rebirth.currency)
+end
+local rebirth = button(rebirthLabel(), bar, function()
+	remotes.Rebirth:FireServer()
+end)
+player:GetAttributeChangedSignal("Rebirths"):Connect(function()
+	rebirth.Text = rebirthLabel()
 end)
 button("Trade", bar, function()
 	local userId = nearby(Config.steal.range)[1] -- the other player must ask back

@@ -47,6 +47,35 @@ function Market.load(path: string?): (any, { string })
 	return if #errors == 0 then brief else nil, errors
 end
 
+-- The staleness gate: CI warns when `as_of` is over WARN_DAYS old and fails at FAIL_DAYS.
+Market.WARN_DAYS = 45
+Market.FAIL_DAYS = 90
+
+-- Days since 1970 for an ISO date (noon UTC, so the division never lands on a boundary).
+local function dayNumber(iso: string): number
+	local y, m, d = string.match(iso, "^(%d%d%d%d)-(%d%d)-(%d%d)$")
+	assert(y and m and d, `not an ISO date: {iso}`)
+	local time = os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 })
+	return time // 86400
+end
+
+-- How stale the brief is on `today` (an ISO date): "ok", "warn" or "fail", the age in days
+-- and a line for the CI log (a GitHub Actions annotation when it warns or fails).
+function Market.staleness(brief: any, today: string): (string, number, string)
+	local age = dayNumber(today) - dayNumber(brief.as_of)
+	local text = `market brief as_of {brief.as_of} is {age} days old`
+	if age >= Market.FAIL_DAYS then
+		return "fail",
+			age,
+			`::error file={Market.PATH}::{text} (limit {Market.FAIL_DAYS}): refresh it`
+	elseif age > Market.WARN_DAYS then
+		return "warn",
+			age,
+			`::warning file={Market.PATH}::{text}: refresh it before {Market.FAIL_DAYS}`
+	end
+	return "ok", age, text
+end
+
 -- A genre's heat, or nil when the brief does not rate it.
 function Market.heat(brief: any, genre: string): number?
 	for _, entry in brief.genres do
@@ -55,6 +84,31 @@ function Market.heat(brief: any, genre: string): number?
 		end
 	end
 	return nil
+end
+
+-- The first of `phrases` that `text` contains, ignoring case, or nil.
+local function mentions(text: string, phrases: { string }): string?
+	local lower = string.lower(text)
+	for _, phrase in phrases do
+		if string.find(lower, string.lower(phrase), 1, true) then
+			return phrase
+		end
+	end
+	return nil
+end
+
+-- The rising mechanic a hook builds on, or nil.
+function Market.rising(brief: any, text: string): string?
+	return mentions(text, brief.rising_mechanics)
+end
+
+-- Words that show a uniqueMechanic says what it changes about a saturated loop.
+Market.TWIST = { " but ", " except ", " instead ", " unlike ", " only when ", " only while " }
+
+-- The saturated loop a hook is built on, unless it explains its twist; nil when it is fine.
+function Market.saturated(brief: any, text: string): string?
+	local loop = mentions(text, brief.saturated_loops)
+	return if loop and not mentions(` {text} `, Market.TWIST) then loop else nil
 end
 
 return Market

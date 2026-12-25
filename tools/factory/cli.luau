@@ -3,11 +3,21 @@
 local Cli = {}
 
 Cli.USAGE = "usage: lune run tools/factory <new|validate|assets|art> <template> <spec.yaml>\n"
+	.. "       lune run tools/factory art <template> <spec.yaml> -- --init\n"
 	.. "       lune run tools/factory ideas <trends.yaml> [report.json]"
 	.. "\n       lune run tools/factory promo plan <spec.yaml>"
+	.. "\n       lune run tools/factory market [market.yaml]"
+	.. "\n       lune run tools/factory init <template> <slug>"
 
 -- For `ideas`, spec is the trends file and report the kill/keep job's output, if any.
-export type Command = { name: string, template: string, spec: string, report: string? }
+-- For `art`, init asks for a starter art.yaml instead of an upload.
+export type Command = {
+	name: string,
+	template: string,
+	spec: string,
+	report: string?,
+	init: boolean?,
+}
 
 function Cli.parse(args: { string }): (Command?, string?)
 	local name, template, spec = args[1], args[2], args[3]
@@ -16,6 +26,21 @@ function Cli.parse(args: { string }): (Command?, string?)
 			return nil, Cli.USAGE
 		end
 		return { name = name, template = "", spec = template, report = spec }, nil
+	end
+	-- `init` writes games/<slug>/spec.yaml; slugs are lowercase words joined by dashes.
+	if name == "init" then
+		if template == nil or spec == nil or not string.match(spec, "^[a-z0-9]+[a-z0-9%-]*$") then
+			return nil, Cli.USAGE
+		end
+		return { name = name, template = template, spec = spec }, nil
+	end
+	-- `market` checks the brief's staleness; spec is the brief, defaulting to the repo's.
+	if name == "market" then
+		local brief = template or "docs/market/market.yaml"
+		if not string.match(brief, "%.ya?ml$") then
+			return nil, Cli.USAGE
+		end
+		return { name = name, template = "", spec = brief }, nil
 	end
 	-- `promo plan` reads the template from the spec itself.
 	if name == "promo" then
@@ -27,7 +52,10 @@ function Cli.parse(args: { string }): (Command?, string?)
 	if spec == nil or not string.match(spec, "%.ya?ml$") then
 		return nil, "expected a .yaml spec file\n" .. Cli.USAGE
 	end
-	return { name = name, template = template, spec = spec }, nil
+	if args[4] ~= nil and not (name == "art" and args[4] == "--init") then
+		return nil, Cli.USAGE
+	end
+	return { name = name, template = template, spec = spec, init = args[4] == "--init" }, nil
 end
 
 return Cli

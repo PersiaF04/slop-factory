@@ -1,5 +1,6 @@
 --!strict
--- Analytics Query API (beta) client: one universe's D1/D7/D30, ARPDAU and ARPPU for a day.
+-- Analytics Query API (beta) client: one universe's D1/D7/D30, ARPDAU, ARPPU, DAU and
+-- ScriptError custom-event count (docs/analytics.md) for a day.
 -- `http` is injected so specs replay fixtures/query-response.json. The key only travels as
 -- the x-api-key header. The beta's path and metric names are kept here, in one place, so a
 -- change to the API is a change to this file.
@@ -12,6 +13,8 @@ Query.METRICS = {
 	d30 = "D30Retention",
 	arpdau = "ARPDAU",
 	arppu = "ARPPU",
+	dau = "DailyActiveUsers",
+	errors = "CustomEvent.ScriptError",
 }
 
 export type Result = {
@@ -21,6 +24,8 @@ export type Result = {
 	d30: number?,
 	arpdau: number?,
 	arppu: number?,
+	dau: number?,
+	errors: number?,
 }
 export type Http = (request: any) -> { ok: boolean, status: number, body: any }
 

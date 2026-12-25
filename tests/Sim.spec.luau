@@ -1,4 +1,5 @@
 local fs = require("@lune/fs")
+local process = require("@lune/process")
 local serde = require("@lune/serde")
 local Engine = require("../tools/sim/engine")
 local Sim = require("../tools/sim/sim")
@@ -95,5 +96,18 @@ return function(t)
 				end
 			end
 		end
+	end)
+
+	t.test("the CLI prints the report and exits 1 on a broken curve", function()
+		local spec = "games/kite-rush/spec.yaml"
+		local week = process.spawn("lune", { "run", "tools/sim", "--", spec, "--days", "7" })
+		t.expect(
+			week.code == 1 and string.find(week.stdout, "FAIL dead zone", 1, true),
+			week.stdout
+		)
+		local first = process.spawn("lune", { "run", "tools/sim", "--", spec, "--days", "1" })
+		t.expect(first.code == 0 and string.find(first.stdout, "in 1 days", 1, true), first.stdout)
+		local bad = process.spawn("lune", { "run", "tools/sim", "--", spec, "--days", "x" })
+		t.expect(bad.code == 2, "a bad --days prints usage")
 	end)
 end
