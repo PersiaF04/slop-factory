@@ -23,6 +23,7 @@ local Rebirth = require(Framework.Rebirth)
 local Remote = require(Framework.Remote)
 local Rules = require(ReplicatedStorage.Collector.Rules)
 local SaveSchema = require(Framework.SaveSchema)
+local StealShield = require(Framework.StealShield)
 local Trades = require(Framework.Trades)
 local Saves = require(Framework.Saves)
 local Validate = require(Framework.Validate)
@@ -62,7 +63,9 @@ local passes = Monetization.start({
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
 })
 local collection = Collectibles.new(Config.collection)
-local heist = Heist.new()
+-- social.stealShield: seconds a robbed base can't be robbed again, so no one is farmed.
+local shieldSeconds = Config.social and Config.social.stealShield
+local heist = Heist.new(if shieldSeconds then StealShield.new({ seconds = shieldSeconds }) else nil)
 local belt = { offers = {}, next = 0 }
 local plotOf: { [Player]: number } = {}
 local rng = Random.new()
@@ -358,7 +361,9 @@ task.spawn(function()
 					data,
 					{ currency = Config.cash, amount = amount, reason = "Gameplay" }
 				)
-				local locked = Heist.isLocked(heist, player, os.clock())
+				local now = os.clock()
+				local locked = Heist.isLocked(heist, player, now)
+					or Heist.shielded(heist, player, now)
 				bases[tostring(player.UserId)] = Rules.baseView(data, plot, carried, locked)
 			end
 		end

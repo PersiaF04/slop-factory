@@ -106,6 +106,7 @@ local SPECS = {
 	IpGuard = require("./IpGuard.spec"),
 	Cast = require("./Cast.spec"),
 	Fighter = require("./Fighter.spec"),
+	FighterDuel = require("./FighterDuel.spec"),
 	FighterRaid = require("./FighterRaid.spec"),
 	FighterShop = require("./FighterShop.spec"),
 	FighterSchema = require("./FighterSchema.spec"),

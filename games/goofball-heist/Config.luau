@@ -90,6 +90,7 @@ return {
 	},
 	saveVersion = 3,
 	slug = "goofball-heist",
+	social = { stealShield = 120 },
 	steal = { range = 30, seconds = 20, tagRange = 8 },
 	template = "collector",
 	theme = { accent = "#74c0fc", primary = "#ff922b" },

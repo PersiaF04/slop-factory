@@ -118,6 +118,18 @@ function Rules.offline(config: any, data: any, now: number): number
 	return math.floor(hours * config.returns.offline.perHour)
 end
 
+-- The timed event at `now` (unix seconds): its training boost (0 when off) and the seconds
+-- until it ends, or until the next one starts.
+function Rules.event(config: any, now: number): (number, number)
+	local event = config.returns.event
+	local period, lasts = event.every * 3600, event.lasts * 60
+	local into = now % period
+	if into < lasts then
+		return event.boost, lasts - into
+	end
+	return 0, period - into
+end
+
 -- The transformation still to earn by total: the one form, or the first tier not yet unlocked
 -- (nil while that tier waits on a raid milestone rather than stats).
 local function formGoal(config: any, data: any, total: number): any?
