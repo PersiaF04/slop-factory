@@ -29,7 +29,11 @@ local Validate = require(Framework.Validate)
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
 	storeName = Config.name,
-	schema = SaveSchema.new({ version = Config.saveVersion, defaults = Rules.defaults(Config) }),
+	schema = SaveSchema.new({
+		version = Config.saveVersion,
+		defaults = Rules.defaults(Config),
+		migrations = Rules.migrations,
+	}),
 })
 local economy = Economy.new(Config.currencies, function(player, currency, balance)
 	local stats = player:FindFirstChild("leaderstats")
@@ -97,7 +101,9 @@ local function event(name: string): RemoteEvent
 	return remoteEvent
 end
 -- Server -> client: the player's own inventory, and everyone's bases plus the belt.
+-- GoalSync: the player's HUD goals and index (Rules.goals), once a second.
 local inventorySync, worldSync = event("InventorySync"), event("WorldSync")
+local goalSync = event("GoalSync")
 
 local function remote(name: string, checks: { any }, handler: (Player, any, ...any) -> ())
 	event(name).OnServerEvent:Connect(Remote.guard({
@@ -299,11 +305,14 @@ task.spawn(function()
 		for player, plot in plotOf do
 			local data = saves.get(player)
 			if data then
-				local bonus = Rules.bonus(Config, data, function(passId)
+				local function owns(passId: number): boolean
 					return passes.owns(player, passId)
-				end)
+				end
 				local carried = Heist.carried(heist, player)
-				local amount = Rules.income(collection, data, carried, bonus)
+				local amount =
+					Rules.income(collection, data, carried, Rules.bonus(Config, data, owns))
+				local slots = Rules.slots(Config, owns)
+				goalSync:FireClient(player, Rules.goals(Config, collection, data, amount, slots))
 				if amount > 0 then
 					analytics.onboarding(player, "FirstCollect")
 					onboarding.rewarded(player)
