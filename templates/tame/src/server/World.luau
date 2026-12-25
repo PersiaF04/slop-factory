@@ -2,7 +2,7 @@
 -- The tame world (#736), built from the spec at server start: a camp south of the first zone
 -- with the spawn, the creatures' den, the lure stall and a signpost, then one meadow per zone
 -- on the server's zone origins (Rules.zoneOrigin), joined by bridges, each behind a gate with
--- its name.
+-- its name and ringed by seeded scenery outside the square where wild creatures spawn.
 -- Anchored parts only (no Creator Store models), so it streams with StreamingEnabled. `rbx`
 -- holds the engine types: the globals in game, @lune/roblox in tests.
 
@@ -13,6 +13,8 @@ World.WILD = 30
 World.CAMP = 60
 World.THEME = { primary = "#4c6ef5", accent = "#ffd43b" } -- for a spec without one
 World.MATERIALS = { "Grass", "LeafyGrass", "Sand", "Snow", "Ground" } -- one look per zone
+World.PROPS = { "Tree", "Rock", "Bush" } -- each zone's scenery, cycled
+World.SCENERY = 12 -- props per zone, seeded from the game's name
 
 function World.build(config: any, Rules: any, MapKit: any, rbx: any, parent: any): any
 	local palette = MapKit.palette(config.theme or World.THEME)
@@ -99,9 +101,70 @@ function World.build(config: any, Rules: any, MapKit: any, rbx: any, parent: any
 			local gap = x - half - (Rules.zoneOrigin(index - 1)[1] + half)
 			block(area, "Bridge", v(gap, 1, 10), at(x - half - gap / 2, 0.5, zz), palette.light)
 		end
+		-- Seeded scenery in the ring between the wild square and the meadow's edge.
+		local kind = World.PROPS[(index - 1) % #World.PROPS + 1]
+		local seed = MapKit.seed(`{config.name}/{zone.id}`)
+		local placed = 0
+		for _, prop in MapKit.scatter(seed, { kind }, World.SCENERY * 4, World.PAD - 8, {}, 6) do
+			local outside = math.max(math.abs(prop.x), math.abs(prop.z)) > World.WILD + 3
+			if outside and placed < World.SCENERY then
+				placed += 1
+				local base = at(x + prop.x, 1, zz + prop.z)
+					* rbx.CFrame.Angles(0, math.rad(prop.rotation), 0)
+				local k = prop.scale
+				if kind == "Tree" then
+					block(area, "Trunk", v(1.5, 6, 1.5) * k, base * at(0, 3 * k, 0), palette.ground)
+					block(area, "Crown", v(7, 7, 7) * k, base * at(0, 8 * k, 0), palette.light).Shape =
+						rbx.Enum.PartType.Ball
+				elseif kind == "Rock" then
+					block(area, "Rock", v(5, 3, 4) * k, base * at(0, 1.5 * k, 0), palette.ground).Material =
+						rbx.Enum.Material.Slate
+				else
+					local bush =
+						block(area, "Bush", v(5, 5, 5) * k, base * at(0, 2 * k, 0), palette.light)
+					bush.Shape, bush.Material = rbx.Enum.PartType.Ball, rbx.Enum.Material.LeafyGrass
+				end
+			end
+		end
 	end
 	root.Parent = parent
 	return { root = root, pads = pads, spawn = spawn }
+end
+
+-- Sky and light per theme: a bright day for a light primary colour, a dusk for a dark one, with
+-- the haze tinted from the theme and procedural clouds (no skybox assets to upload or borrow).
+World.SKY = {
+	day = { clock = 14, brightness = 3, density = 0.3, haze = 1, cover = 0.55, stars = 0 },
+	dusk = { clock = 18, brightness = 2, density = 0.4, haze = 2.5, cover = 0.7, stars = 3000 },
+}
+
+function World.preset(theme: { primary: string }): string
+	local hex = theme.primary
+	local function channel(i: number): number
+		return tonumber(string.sub(hex, 2 + i * 2, 3 + i * 2), 16) :: number / 255
+	end
+	local luma = 0.299 * channel(0) + 0.587 * channel(1) + 0.114 * channel(2)
+	return if luma >= 0.45 then "day" else "dusk"
+end
+
+function World.sky(config: any, MapKit: any, rbx: any, lighting: any, terrain: any?)
+	local theme = config.theme or World.THEME
+	local preset, palette = World.SKY[World.preset(theme)], MapKit.palette(theme)
+	local function tint(rgb: { number }, white: number): any
+		return rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3]):Lerp(rbx.Color3.new(1, 1, 1), white)
+	end
+	lighting.ClockTime, lighting.Brightness = preset.clock, preset.brightness
+	lighting.OutdoorAmbient = tint(palette.light, 0.6)
+	local sky = rbx.Instance.new("Sky")
+	sky.StarCount, sky.SunAngularSize, sky.Parent = preset.stars, 14, lighting
+	local atmosphere = rbx.Instance.new("Atmosphere")
+	atmosphere.Density, atmosphere.Haze = preset.density, preset.haze
+	atmosphere.Color, atmosphere.Decay = tint(palette.light, 0.5), tint(palette.primary, 0.2)
+	atmosphere.Parent = lighting
+	if terrain then
+		local clouds = rbx.Instance.new("Clouds")
+		clouds.Cover, clouds.Density, clouds.Parent = preset.cover, 0.7, terrain
+	end
 end
 
 return World

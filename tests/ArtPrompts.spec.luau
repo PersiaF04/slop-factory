@@ -1,6 +1,7 @@
 -- Art prompts (#756): every committed game gets a sorted list of art-kit pieces, one per anchor,
 -- whose prompts never name another game, franchise, character or brand.
 local fs = require("@lune/fs")
+local Cli = require("../tools/factory/cli")
 local IpGuard = require("../tools/factory/ipguard")
 local Prompts = require("../tools/factory/art/prompts")
 local Spec = require("../tools/factory/spec")
@@ -76,6 +77,17 @@ return function(t)
 		t.expect(#IpGuard.check(Prompts.build("nope", spec).pieces, BLOCKLIST) > 0)
 	end)
 
+	t.test("art <slug> asks for prompts; art <template> <spec> still uploads", function()
+		local cmd = Cli.parse({ "art", "kite-rush" })
+		t.expect(cmd ~= nil and cmd.prompts == true and cmd.spec == "kite-rush")
+		local upload = Cli.parse({ "art", "simulator", "games/kite-rush/spec.yaml" })
+		t.expect(upload ~= nil and not upload.prompts and Cli.parse({ "art", "Kite Rush" }) == nil)
+	end)
+
+	t.test("kite-rush has its art.prompts.json committed", function()
+		t.expect(fs.isFile("games/kite-rush/art.prompts.json"))
+	end)
+
 	for _, entry in games() do
 		t.test(`{entry.slug}: art prompts are original, unique per anchor and stable`, function()
 			t.expect(entry.spec ~= nil, "spec parses")
@@ -89,6 +101,12 @@ return function(t)
 			local blocked = IpGuard.check(doc.pieces, BLOCKLIST)
 			t.expect(#blocked == 0, table.concat(blocked, "\n"))
 			t.expect(Prompts.json(doc) == Prompts.json(Prompts.build(entry.template, entry.spec)))
+			-- Golden, like Config.luau: a committed list must equal a fresh one.
+			local path = `games/{entry.slug}/art.prompts.json`
+			t.expect(
+				not fs.isFile(path) or fs.readFile(path) == Prompts.json(doc),
+				`{path} is stale: run 'lune run tools/factory art {entry.slug}'`
+			)
 		end)
 	end
 end
