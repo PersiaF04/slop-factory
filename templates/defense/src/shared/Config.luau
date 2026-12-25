@@ -69,6 +69,18 @@ return {
 			},
 		},
 	},
+	-- Between matches: summon units (Gems, a paid random item with published odds), level them
+	-- with Coins earned in matches, and pick a loadout.
+	summon = { currency = "Gems", cost = 50 },
+	levels = { currency = "Coins", cost = 100, growth = 1.5, bonus = 0.1, max = 10 },
+	loadout = { slots = 3, starter = "pebble_flinger" },
+	monetization = {
+		products = { { id = 1, name = "Summon Pack", grant = { currency = "Gems", amount = 500 } } },
+		passes = {
+			{ id = 2, name = "Extra Loadout Slot", perk = { loadoutSlots = 1 } },
+			{ id = 3, name = "Double Speed", perk = { matchSpeed = 2 } },
+		},
+	},
 	map = {
 		path = { { 0, 0 }, { 60, 0 }, { 60, 40 }, { 120, 40 } },
 		spots = { { 30, 10 }, { 50, 20 }, { 70, 20 }, { 90, 30 }, { 100, 50 }, { 30, -10 } },

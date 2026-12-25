@@ -37,6 +37,7 @@ local SPECS = {
 	Tame = require("./Tame.spec"),
 	Defense = require("./Defense.spec"),
 	DefenseSim = require("./DefenseSim.spec"),
+	DefenseMeta = require("./DefenseMeta.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
 }
