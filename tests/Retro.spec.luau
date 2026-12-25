@@ -40,4 +40,39 @@ return function(t)
 		local errors = Retro.check(example(), "moss-mill")
 		t.expect(string.find(errors[1] or "", "does not match the file name", 1, true) ~= nil)
 	end)
+	t.test("the scoreboard lists every game and the trend per template", function()
+		local records = Retro.loadAll(FIXTURES)
+		local later = example()
+		later.slug, later.launched, later.d7_retention = "kite-rush-2", "2026-12-20", 0.09
+		records[later.slug] = later
+		local board = Retro.board(records)
+		t.expect(
+			string.find(
+				board,
+				"| `kite-rush` | simulator | 2026-12-01 | iterate | 21% | 6% |",
+				1,
+				true
+			) ~= nil,
+			board
+		)
+		local first, second =
+			string.find(board, "`kite-rush`", 1, true), string.find(board, "`kite-rush-2`", 1, true)
+		t.expect(first and second and first < second, "rows in launch order")
+		t.expect(
+			string.find(board, "**simulator**: D7 6% -> 9% over 2 games: getting closer", 1, true)
+				~= nil,
+			board
+		)
+		later.d7_retention = 0.02
+		t.expect(string.find(Retro.board(records), "drifting away", 1, true) ~= nil)
+		records[later.slug] = nil
+		t.expect(string.find(Retro.board(records), "one game, no trend yet", 1, true) ~= nil)
+	end)
+
+	t.test("docs/retros/README.md is current", function()
+		local records = Retro.loadAll()
+		local path = `{Retro.DIR}/README.md`
+		local committed = if fs.isFile(path) then fs.readFile(path) else ""
+		t.expect(committed == Retro.board(records), "rerun lune run tools/factory/retroboard")
+	end)
 end
