@@ -19,6 +19,7 @@ local Onboarding = require(Framework.Onboarding)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local Hooks = require(ReplicatedStorage.Tame.Hooks)
+local LiveEvents = require(Framework.LiveEvents)
 local Rules = require(ReplicatedStorage.Tame.Rules)
 local Trade = require(ReplicatedStorage.Tame.Trade)
 local SaveSchema = require(Framework.SaveSchema)
@@ -119,7 +120,9 @@ local nextWild = 0
 
 local function spawnWild(zoneIndex: number)
 	local zone = Config.zones[zoneIndex]
-	local collection = Collectibles.new(Hooks.surgeSpec(Rules.zoneSpec(Config, zone.id), os.time()))
+	local now = os.time()
+	local surging = #LiveEvents.active(Hooks.surgeEvents(now), now) > 0
+	local collection = Collectibles.new(Hooks.surgeSpec(Rules.zoneSpec(Config, zone.id), surging))
 	local creature = Collectibles.roll(collection, function()
 		return rng:NextNumber()
 	end)
