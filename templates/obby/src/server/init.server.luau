@@ -334,11 +334,18 @@ local function onCharacter(player: Player, character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	for _, pass in Config.monetization.passes do
 		if passes.owns(player, pass.id) then
-			humanoid.WalkSpeed = pass.perk.walkSpeed or humanoid.WalkSpeed
+			if pass.perk.walkSpeed then -- a named multiplier, so the client's sprint stacks on it
+				humanoid:SetAttribute(
+					`SpeedPass{pass.id}`,
+					pass.perk.walkSpeed / Movement.BASE_SPEED
+				)
+			end
 			humanoid.UseJumpPower = true
 			humanoid.JumpPower = pass.perk.jumpPower or humanoid.JumpPower
 		end
 	end
+	humanoid.WalkSpeed =
+		Movement.speed(Movement.BASE_SPEED, Movement.fromAttributes(humanoid:GetAttributes()))
 	local data = saves.get(player)
 	if data then
 		task.defer(spawnAt, player, data.stage)

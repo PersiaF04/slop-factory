@@ -1,14 +1,18 @@
 -- Obby client: mobile-first HUD. Stage counter, a skip button (hidden at the finish) and
 -- pass buttons that open Roblox purchase prompts, and the global top 10. Display only.
+local ContextActionService = game:GetService("ContextActionService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Obby.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
+local Movement = require(ReplicatedStorage.Framework.Movement)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Rules = require(ReplicatedStorage.Obby.Rules)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -183,6 +187,30 @@ task.spawn(function()
 	while true do
 		refreshBoard()
 		task.wait(30)
+	end
+end)
+
+-- Sprint (#590): hold it while the stamina bar lasts. It stacks with the named multipliers the
+-- server set on the Humanoid (pass perks); the server's plausibility check caps the speed.
+local stamina, sprintHeld = Movement.fresh(), false
+local bar = Instance.new("Frame")
+bar.BackgroundColor3, bar.BorderSizePixel = accent, 0
+bar.Position, bar.Size, bar.Parent = UDim2.fromScale(0.4, 0.96), UDim2.fromScale(0.2, 0.012), gui
+Actions.bind(ContextActionService, "Sprint", {
+	title = Rules.TEXT.sprint,
+	keyboard = { Enum.KeyCode.LeftShift },
+	gamepad = { Enum.KeyCode.ButtonL3 },
+}, function(state)
+	sprintHeld = state == Enum.UserInputState.Begin
+end)
+RunService.Heartbeat:Connect(function(dt)
+	stamina = Movement.stamina(stamina, sprintHeld, dt)
+	bar.Size = UDim2.fromScale(0.2 * stamina.value, 0.012)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		local multipliers = Movement.fromAttributes(humanoid:GetAttributes())
+		multipliers.Sprint = if stamina.sprinting then Movement.SPRINT_FACTOR else nil
+		humanoid.WalkSpeed = Movement.speed(Movement.BASE_SPEED, multipliers)
 	end
 end)
 
