@@ -73,6 +73,7 @@ relations:
   - [dashboard, roblox, reads analytics exports]
   - [killkeep, roblox, queries D1/D7 and ARPDAU]
   - [dashboard, killkeep, shows nightly verdicts]
+  - [factory, killkeep, reads verdicts to rank idea drafts]
   - [liveops, roblox, writes live config (prices, odds, events)]
   - [backup, roblox, snapshots save DataStores]
   - [factory, elevenlabs, generates SFX]
