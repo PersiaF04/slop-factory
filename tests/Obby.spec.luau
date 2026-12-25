@@ -66,6 +66,22 @@ return function(t)
 		t.expect(not Rules.equip(Config, data, "moth") and not Rules.equip(Config, data, "nope"))
 	end)
 
+	t.test("goals: always a next checkpoint and a longer climb", function()
+		local data = Rules.defaults()
+		local goals = Rules.goals(Config, data)
+		t.expect(goals.next == "Reach checkpoint 2", goals.next)
+		t.expect(goals.long == "Unlock Ember Trail at checkpoint 3", goals.long)
+		data.stage, data.best = 12, 12
+		goals = Rules.goals(Config, data)
+		t.expect(
+			goals.next == "Reach the finish"
+				and goals.long == "Unlock Top Lantern Trail at checkpoint 13"
+		)
+		data.stage, data.best = 13, 13
+		goals = Rules.goals(Config, data)
+		t.expect(goals.next == "Finished! Show off a trail" and goals.long == nil)
+	end)
+
 	t.test("first trail lands within a few stages of the start", function()
 		t.expect(
 			Config.trails[1].stage <= 4
