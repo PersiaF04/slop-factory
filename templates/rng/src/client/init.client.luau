@@ -11,10 +11,13 @@ local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Rng.Config)
 local Actions = require(Framework.device.Actions)
 local Layout = require(Framework.device.Layout)
+local OnboardingHint = require(Framework.OnboardingHint)
 local Odds = require(Framework.Odds)
 local Rules = require(ReplicatedStorage.Rng.Rules)
+local Style = require(Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
+local style = Style.forAudience(Config.style, Config.audience)
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "RngUI", false
@@ -22,7 +25,7 @@ gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and th
 
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
-	l.TextScaled = true
+	l.TextScaled, l.Font = true, (Enum.Font :: any)[style.font]
 	for key, value in props do
 		if key ~= "ClassName" then
 			(l :: any)[key] = value
@@ -30,6 +33,9 @@ local function label(props: { [string]: any }): any
 	end
 	l.Parent = props.Parent or gui
 	Instance.new("UICorner").Parent = l
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+		style.outline, Enum.ApplyStrokeMode.Border, l
 	local text = Instance.new("UITextSizeConstraint")
 	text.MinTextSize, text.Parent = Layout.MIN_TEXT, l
 	return l
@@ -159,11 +165,28 @@ local function render()
 	end
 end
 
+-- Full-screen title card for rolls rare enough for the style (1% for anime, 0.1% classic).
+local card = label({
+	Visible = false,
+	Size = UDim2.fromScale(1, 0.3),
+	Position = UDim2.fromScale(0, 0.35),
+	ZIndex = 5,
+	BackgroundColor3 = Color3.fromHex(style.titleCard.background),
+	TextColor3 = Color3.fromHex(Style.titleText(style)),
+})
+
 remotes:WaitForChild("RollResult").OnClientEvent:Connect(function(id, next)
 	index = next
+	local weights = Odds.weights(Config.collection.rarities, player:GetAttribute("Luck") or 1)
 	for _, item in Config.collection.collectibles do
 		if item.id == id then
 			banner.Text = Rules.rolled(item)
+			if Style.showsTitleCard(style, Rules.chance(weights, item.rarity)) then
+				card.Text, card.Visible = Rules.rolled(item), true
+				task.delay(style.titleCard.seconds, function()
+					card.Visible = false
+				end)
+			end
 		end
 	end
 	render()
@@ -172,4 +195,5 @@ for _, attribute in { "Luck", "Dry", "Equipped" } do
 	player:GetAttributeChangedSignal(attribute):Connect(render)
 end
 render()
+OnboardingHint.mount(gui, player, 0.5) -- first-minute hints, between the two lists
 gui.Parent = player:WaitForChild("PlayerGui")

@@ -32,6 +32,7 @@ Every game plays on phones, tablets, desktop and console from the first build; m
 - Size UI with Scale, `UIScale` from `device/Layout.scale`, and keep it inside `Layout.safeArea`. Touch targets at least 44x44, text never below 14 on phones (`UITextSizeConstraint`).
 - Keep templates within the part budget, StreamingEnabled on, effects that drop on low frame rates, no per-frame RemoteEvents.
 - `lune run tests` enforces the static rules (`tests/device/Rules.luau`). `-- device-check: ignore` needs a reason in the same comment.
+- Every template runs `Onboarding` on its server (steps from its Config, a guaranteed first reward, a skip for returning saves) and mounts `OnboardingHint` on its client; add it to `WIRED` in `tests/Onboarding.spec.luau`.
 - A template PR that adds or changes UI includes Studio Device Emulator screenshots for an iPhone-size phone, an iPad-size tablet, a 1080p desktop and a console (10-foot) view, plus a gamepad pass.
 
 ## Layout

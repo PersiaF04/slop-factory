@@ -2,8 +2,20 @@ local fs = require("@lune/fs")
 local Onboarding = require("../packages/framework/src/Onboarding")
 local OnboardingHint = require("../packages/framework/src/OnboardingHint")
 
--- Templates wired to Onboarding so far; #151 grows this list until it names every template.
-local WIRED = { "simulator", "grow", "tycoon", "collector", "raise", "defense", "tame", "obby" }
+-- Every playable template (server and client) must be wired to Onboarding (#151).
+local WIRED = {
+	"simulator",
+	"grow",
+	"tycoon",
+	"collector",
+	"raise",
+	"defense",
+	"tame",
+	"obby",
+	"rng",
+	"fighter",
+	"rpg",
+}
 
 local CONFIG = {
 	steps = {
@@ -137,4 +149,15 @@ return function(t)
 			end
 		end
 	)
+
+	t.test("every playable template is wired", function()
+		for _, template in fs.readDir("templates") do
+			local root = `templates/{template}/src`
+			local playable = fs.isDir(`{root}/server`) and fs.isDir(`{root}/client`)
+			t.expect(
+				not playable or table.find(WIRED, template),
+				`{template}: wire Onboarding (AGENTS.md)`
+			)
+		end
+	end)
 end

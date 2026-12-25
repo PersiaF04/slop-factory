@@ -11,10 +11,11 @@ local Framework = ReplicatedStorage.Framework
 local Config = require(ReplicatedStorage.Fighter.Config)
 local Actions = require(Framework.device.Actions)
 local Layout = require(Framework.device.Layout)
+local OnboardingHint = require(Framework.OnboardingHint)
 local Style = require(Framework.Style)
 local remotes = ReplicatedStorage:WaitForChild("FighterRemotes")
 local player = Players.LocalPlayer
-local style = Style.get(Config.style)
+local style = Style.forAudience(Config.style, Config.audience)
 local font = (Enum.Font :: any)[style.font]
 
 local gui = Instance.new("ScreenGui")
@@ -228,4 +229,5 @@ remotes:WaitForChild("RaidSync").OnClientEvent:Connect(function(raid)
 	bossFill.Size = UDim2.fromScale(raid.health / health, 1)
 end)
 
+OnboardingHint.mount(gui, player, 0.21) -- first-minute hints, under the boss bar
 gui.Parent = player:WaitForChild("PlayerGui")

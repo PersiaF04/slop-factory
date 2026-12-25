@@ -69,3 +69,7 @@ The Wally registry is not reachable from every agent sandbox, but npm is, and js
 ## The engine test place enables loadstring (2026-12-25)
 
 Jest Roblox loads each suite with `loadstring` when `debug.loadmodule` is unavailable, so `tests/engine/default.project.json` sets `ServerScriptService.LoadStringEnabled`. Only that private test place sets it; no game or template project does. `EngineTests` splits the suites across shards round-robin by name and passes Jest a `testPathPattern` for its share, because Jest Roblox has not ported `--shard` (#96).
+
+## Anime style by audience tier (2026-12-25)
+
+`style: anime` stays all-ages by default (#208). `Style.forAudience` tones the preset down at Roblox's *Mild* violence label (all-ages): impact frames of 0.04 s at most, title cards of 2 s at most, and no red auras. Teen (*Moderate*) and mature get the full shounen-style effects. The framework keeps its own tier-to-violence table because games run without the factory; `tests/Style.spec.luau` checks it against `tools/factory/audience.luau`.
