@@ -35,6 +35,14 @@ return {
 	currencies = { "Breeze", "Gems" },
 	egg = { cost = 500, currency = "Breeze", name = "Breeze Egg" },
 	inventory = { capacity = 50, slots = 3 },
+	liveops = {
+		events = {},
+		streak = {
+			currency = "Breeze",
+			resetHour = 0,
+			rewards = { 10, 15, 20, 30, 45, 65, 100 },
+		},
+	},
 	monetization = {
 		passes = {
 			{
@@ -69,7 +77,7 @@ return {
 		growth = 1.6,
 		reset = { "Breeze" },
 	},
-	saveVersion = 1,
+	saveVersion = 2,
 	slug = "kite-rush",
 	social = {
 		friendBonus = { maxFriends = 3, perFriend = 0.1 },

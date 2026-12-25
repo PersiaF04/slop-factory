@@ -8,6 +8,9 @@ local Monetization = require("../packages/framework/src/Monetization")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 local Saves = require("../packages/framework/src/Saves")
 local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+
+require("../templates/fighter/src/shared/Raid").use(require("../packages/framework/src/Transform"))
 
 local function signal()
 	return {
@@ -28,12 +31,14 @@ local function configs(): { [string]: any }
 end
 
 -- A fake server running the game's monetization: returns ProcessReceipt, saves, the online
--- player, the saved store and the fake ProfileStore.
-local function world(config: any)
+-- player, the saved store and the fake ProfileStore. `actions` and `defaults` default to stubs.
+local function world(config: any, actions: any?, defaults: any?)
 	local currencies = config.currencies or {}
-	local defaults = { currencies = {} }
-	for _, currency in currencies do
-		defaults.currencies[currency] = 0
+	if not defaults then
+		defaults = { currencies = {} }
+		for _, currency in currencies do
+			defaults.currencies[currency] = 0
+		end
 	end
 	local saved, online = {}, {}
 	local fake = FakeProfileStore(saved, {})
@@ -45,12 +50,13 @@ local function world(config: any)
 			return 1
 		end,
 	})
-	-- Action products are covered by each template's own exactly-once tests; stub them here.
-	local actions = {}
-	for _, product in config.monetization.products or {} do
-		if product.grant.action then
-			actions[product.grant.action] = function()
-				return true
+	if not actions then
+		actions = {}
+		for _, product in config.monetization.products or {} do
+			if product.grant.action then
+				actions[product.grant.action] = function()
+					return true
+				end
 			end
 		end
 	end
@@ -113,6 +119,71 @@ return function(t)
 		end
 		t.expect(checked > 0, "no currency products found in games/")
 	end)
+
+	-- Runs `fn` where a yield errors (inside a metamethod), so a handler that yields fails.
+	local function noYield(fn)
+		return function(...)
+			local args = table.pack(...)
+			return setmetatable({}, {
+				__index = function()
+					return fn(table.unpack(args, 1, args.n))
+				end,
+			}).result
+		end
+	end
+
+	-- Templates whose action products live in a pure `actions` table, and the shared module
+	-- that has it (the rest follow in #316).
+	local WIRED = { fighter = "Raid", grow = "Rules", obby = "Rules", raise = "Rules" }
+
+	t.test("every game's action products apply once, through the template's Rules", function()
+		local checked = 0
+		for slug, config in configs() do
+			local kit = WIRED[config.template]
+			if not kit then
+				continue
+			end
+			local Kit = require(`../templates/{config.template}/src/shared/{kit}`)
+			local Rules = require(`../templates/{config.template}/src/shared/Rules`)
+			for _, product in config.monetization.products or {} do
+				local action = product.grant.action
+				if action then
+					checked += 1
+					local label = `{slug} {action}`
+					t.expect(Kit.actions, `{config.template} has no {kit}.actions`)
+					local actions = Kit.actions(config, function()
+						return 1000
+					end)
+					t.expect(actions[action], `{label}: no handler`)
+					actions[action] = noYield(actions[action])
+					local process, saves, player = world(config, actions, Rules.defaults(config))
+					local before = serde.encode("json", saves.get(player))
+					local receipt =
+						{ PurchaseId = `{slug}-a`, PlayerId = 7, ProductId = product.id }
+					t.expect(process(receipt) == "Granted", `{label}: not granted`)
+					local once = serde.encode("json", saves.get(player))
+					t.expect(once ~= before, `{label}: the save did not change`)
+					t.expect(process(receipt) == "Granted", `{label}: repeat not acknowledged`)
+					local twice = serde.encode("json", saves.get(player))
+					t.expect(twice == once, `{label}: the repeat changed the save again`)
+				end
+			end
+		end
+		t.expect(checked >= 4, `only {checked} action products found in games/`)
+	end)
+
+	t.test(
+		"a refused action (obby skip at the finish) retries and is not marked granted",
+		function()
+			local config = require("../games/lantern-climb/Config")
+			local Rules = require("../templates/obby/src/shared/Rules")
+			local process, saves, player = world(config, Rules.actions(config), Rules.defaults())
+			saves.get(player).stage = #config.stages + 1 -- past the last stage: the finish
+			local receipt = { PurchaseId = "finish", PlayerId = 7, ProductId = 11 }
+			t.expect(process(receipt) == "Retry" and process(receipt) == "Retry")
+			t.expect(not table.find(saves.get(player)._purchases or {}, "finish"))
+		end
+	)
 
 	t.test("every game's product and pass ids are unique within the game", function()
 		for slug, config in configs() do
