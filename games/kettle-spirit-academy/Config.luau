@@ -4,6 +4,7 @@ return {
 	attack = { cooldown = 0.5 },
 	coins = "Coins",
 	currencies = { "Coins" },
+	duel = { dailyWins = 5, health = 180, inviteSeconds = 30, reward = 45 },
 	gear = {
 		{ cost = 60, gain = 0.5, id = "copper_ladle", name = "Copper Ladle" },
 		{ cost = 180, gain = 0.5, id = "steam_goggles", name = "Steam Goggles" },
