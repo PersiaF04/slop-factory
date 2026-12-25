@@ -199,4 +199,8 @@ return function(t)
 		t.expect(Rules.nextHost(hosts, 7, 30) == 12, "wraps, never home")
 		t.expect(Rules.nextHost(hosts, 12, 7) == 30 and Rules.nextHost({ 7, 12 }, 7, 99) == 12)
 	end)
+	t.test("only a 1%-or-rarer mutation is announced to the server", function()
+		t.expect(Rules.announces(Config, "Shimmering") and not Rules.announces(Config, "Giant"))
+		t.expect(not Rules.announces(Config, nil) and not Rules.announces(Config, "Gone"))
+	end)
 end
