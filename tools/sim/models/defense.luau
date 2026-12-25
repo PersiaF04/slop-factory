@@ -25,14 +25,22 @@ end
 function Model.start(config: any, _player: any): any
 	local difficulty = config.difficulties[math.ceil(#config.difficulties / 2)].id
 	local seconds = Model.matchSeconds(config, difficulty)
-	local won = { wave = config.match.waves, result = "won", difficulty = difficulty }
+	local bounty = 0
+	for n = 1, config.match.waves do
+		for _, spawn in Rules.wave(config, n, difficulty) do
+			bounty += spawn.reward
+		end
+	end
+	local won =
+		{ wave = config.match.waves, result = "won", difficulty = difficulty, bounty = bounty }
 	return {
 		config = config,
 		balance = 0,
 		data = Meta.defaults(config),
 		coinsPerSecond = Meta.reward(config, won) / seconds,
 		gemsPerSecond = Meta.summonReward(config, won) / seconds,
-		gems = 0,
+		now = 0, -- seconds played at the last purchase (the engine passes it to buy)
+		gemsSpent = 0,
 	}
 end
 
@@ -40,8 +48,9 @@ function Model.income(state: any): number
 	return state.coinsPerSecond
 end
 
--- Level-ups (Coins) for every owned unit below max; a summon (paid in summon currency earned
--- from wins, converted at the wait it needs) while a unit is still missing.
+-- Level-ups (Coins) for every owned unit below max, and a free (Coins) summon once the summon
+-- currency wins pay alongside has piled up while a unit is still missing; with nothing else to
+-- buy, the summon costs the Coins earned while waiting for it.
 function Model.goals(state: any): { any }
 	local config, data, goals = state.config, state.data, {}
 	for id, level in data.units do
@@ -49,22 +58,23 @@ function Model.goals(state: any): { any }
 			table.insert(goals, {
 				name = `level {id} to {level + 1}`,
 				cost = Meta.levelCost(config, level),
-				buy = function(s)
+				buy = function(s, now)
 					s.data.units[id] += 1
+					s.now = now
 				end,
 			})
 		end
 	end
 	for _, unit in config.collection.collectibles do
-		if not data.units[unit.id] and state.gemsPerSecond > 0 then
-			-- Summon currency is its own balance: cost the summon as the Coins a player earns
-			-- while waiting for it (conservative: those Coins go unspent in the model).
-			local gemWait = config.summon.cost / state.gemsPerSecond
+		local gems = state.gemsPerSecond * state.now - state.gemsSpent
+		local short = config.summon.cost - gems
+		if not data.units[unit.id] and state.gemsPerSecond > 0 and (short <= 0 or #goals == 0) then
 			table.insert(goals, {
 				name = `summon {unit.id}`,
-				cost = gemWait * state.coinsPerSecond,
-				buy = function(s)
-					s.data.units[unit.id] = 1
+				cost = math.max(short, 0) / state.gemsPerSecond * state.coinsPerSecond,
+				buy = function(s, now)
+					s.data.units[unit.id], s.now = 1, now
+					s.gemsSpent += config.summon.cost
 				end,
 			})
 			break
