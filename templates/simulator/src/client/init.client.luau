@@ -88,8 +88,13 @@ if
 then
 	local stats = player:WaitForChild("leaderstats")
 	local spice = stats:WaitForChild((Rules.eventView(Config, "dune") :: any).event.currency)
+	local dune = (Rules.eventView(Config, "dune") :: any).event
 	local hud = require(script.DuneHud).start({
 		rules = Rules,
+		event = dune,
+		now = function()
+			return workspace:GetServerTimeNow()
+		end,
 		slots = Slots,
 		rbx = { Instance = Instance, UDim = UDim, Vector2 = Vector2, Color3 = Color3, Enum = Enum },
 		remotes = remotes,
