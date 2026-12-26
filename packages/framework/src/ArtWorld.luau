@@ -5,6 +5,7 @@
 -- builds its primitive world instead and the server warns once: a game never breaks.
 -- Gameplay reads anchors through the returned Markers API either way (docs/art-worlds.md).
 local Markers = require("./Markers")
+local Models = require("./Models")
 
 export type Deps = {
 	load: (assetId: number) -> any, -- InsertService:LoadAsset in game
@@ -81,6 +82,43 @@ function ArtWorld.landing(markers: any?, zones: { any }, id: string): any?
 		end
 	end
 	return nil
+end
+
+-- Generated pet models (#755): `make(id, at, root, into)` clones `art.pets[id]`'s Model, scales it
+-- (Model:ScaleTo) so its longest side is `size` studs, pivots it to `at`, welds it to `root` so it
+-- follows its owner and parents it to `into`. Returns the part to hang the pet's string from, or
+-- nil when the pet has no art or its model would not load (the template draws its own pet).
+function ArtWorld.pets(config: any, deps: Deps, size: number)
+	local models = Models.new({ art = config.art and config.art.pets }, deps.load)
+	local self = {}
+	function self.make(id: string, at: any, root: any, into: any): any?
+		local model = models.make(id, function()
+			return nil
+		end)
+		if not model then
+			return nil
+		end
+		local extents = model:GetExtentsSize()
+		local longest = math.max(extents.X, extents.Y, extents.Z)
+		if longest > 0 then
+			model:ScaleTo(model:GetScale() * size / longest)
+		end
+		model.Name = id
+		model:PivotTo(at)
+		local hang = model.PrimaryPart
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Anchored, part.CanCollide, part.CanQuery = false, false, false
+				part.CanTouch, part.Massless = false, true
+				local weld = deps.new("WeldConstraint")
+				weld.Part0, weld.Part1, weld.Parent = root, part, part
+				hang = hang or part
+			end
+		end
+		model.Parent = into
+		return hang
+	end
+	return self
 end
 
 return ArtWorld

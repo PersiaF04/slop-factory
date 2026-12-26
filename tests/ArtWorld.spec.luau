@@ -148,6 +148,45 @@ return function(t)
 		t.expect(ArtWorld.landing(markers(), zones, "ghost") == nil, "unknown zone")
 	end)
 
+	t.test("a pet with art is its generated model, scaled, pivoted and welded", function()
+		local body, wing = instance("Part", "Body"), instance("Part", "Wing")
+		local model = instance("Model", "Moth")
+		model.PrimaryPart, model.scale = body, 1
+		function model.GetDescendants()
+			return { body, wing }
+		end
+		function model.GetExtentsSize()
+			return { X = 4, Y = 8, Z = 2 }
+		end
+		function model.GetScale(self)
+			return self.scale
+		end
+		function model.ScaleTo(self, scale)
+			self.scale = scale
+		end
+		function model.PivotTo(self, at)
+			self.pivot = at
+		end
+		function model.Clone()
+			return model
+		end
+		local loads = 0
+		local d, log = deps(function(id)
+			loads += 1
+			return id == 7654321 and model
+		end)
+		local config = { art = { pets = { gale_moth = 7654321 } } }
+		local pets = ArtWorld.pets(config, d, 2)
+		local hang = pets.make("gale_moth", "beside", "Root", "Pets")
+		t.expect(hang == body and model.scale == 0.25 and model.pivot == "beside", "sized")
+		t.expect(model.Name == "gale_moth" and model.Parent == "Pets", "named and parented")
+		t.expect(#log.made == 2 and log.made[2].Part0 == "Root" and log.made[2].Part1 == wing, "")
+		t.expect(wing.Massless and not wing.Anchored and not wing.CanCollide, "follows freely")
+		t.expect(pets.make("puff_sprite", "beside", "Root", "Pets") == nil, "no art: nil")
+		pets.make("gale_moth", "beside", "Root", "Pets")
+		t.expect(loads == 1, "each model loads once")
+	end)
+
 	t.test("a spec without world.map never loads anything", function()
 		local d, log = deps(function()
 			error("loaded")
