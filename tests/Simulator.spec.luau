@@ -303,7 +303,7 @@ return function(t)
 		t.expect(queue[1].text == "Buy Bigger Kite Lv 1", queue[1].text)
 		t.expect(queue[2].id == "egg:0" and queue[2].progress == 0.5, queue[2].id)
 		t.expect(queue[3].text == "Unlock Windy Cliffs" and queue[3].progress == 250 / 5000)
-		t.expect(queue[4].text == "Rebirth at 100.0K Breeze: x1.5", queue[4].text)
+		t.expect(queue[4].text == "Rebirth: x1.5 at 100.0K", queue[4].text)
 		t.expect(queue[5].text == "Find every pet: 0/4" and #queue == 5)
 		seen.unlocked = { cliffs = true }
 		seen.pets, seen.hatched, seen.rebirths, seen.balance = { puff_sprite = true }, 1, 2, 0
@@ -432,14 +432,15 @@ return function(t)
 		-- One goal line, the next thing to do (#778); the rail never shows more than it holds.
 		t.expect(Slots.goals.count >= 1 and Slots.goals.count <= GoalRail.MAX_SLOTS, "goal slots")
 		t.expect(Slots.train.tap and Slots.train.size[2] >= 0.14, "Train is the big button")
-		-- The rail's longest line in the sample game fits what the slot declares.
+		-- The rail's longest line in the sample game fits what the slot declares. The bar shows
+		-- the goal text alone (one goal; the fill is the progress), so that is what must fit.
 		local longest = 0
 		for _, balance in { 0, 999, 1e6, 1e9 } do
 			for rebirths = 0, 3 do
 				local seen = { balance = balance, rebirths = rebirths, unlocked = {}, pets = {} }
 				seen.hatched, seen.upgrade = 0, rebirths * 10
 				for _, goal in Rules.goals(Config, seen) do
-					longest = math.max(longest, #`{GoalRail.TEXT.horizons[3]}: {goal.text}`)
+					longest = math.max(longest, #goal.text)
 				end
 			end
 		end
