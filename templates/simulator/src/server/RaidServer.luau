@@ -29,9 +29,10 @@ function RaidServer.gusting(phase: string, now: number): boolean
 end
 
 -- The deck watch for one player `below` studs under the fortress centre and `away` studs from it
--- across: whether they are now marked as up on the deck, and whether to land them on the nearest
--- island (fell, airborne). Only standing on the deck arms it, so a launcher arc passing the same
--- height elsewhere is never caught; once armed it keeps watching off the footprint.
+-- across (the larger of the x and z offsets, so the square deck's corners count): whether they
+-- are now marked as up on the deck, and whether to land them on the nearest island (fell,
+-- airborne). Only standing on the deck arms it, so a launcher arc passing the same height
+-- elsewhere is never caught; once armed it keeps watching off the footprint.
 function RaidServer.watch(
 	below: number,
 	away: number,
@@ -89,10 +90,10 @@ local function hazards(rbx: any, site: any, centre: any, Players: any, Collectio
 			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 			if part and humanoid then
 				local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
-				local across = (part.Position - centre.Position) * Vector3.new(1, 0, 1)
+				local d = part.Position - centre.Position
 				local on, fell = RaidServer.watch(
 					centre.Position.Y - part.Position.Y,
-					across.Magnitude,
+					math.max(math.abs(d.X), math.abs(d.Z)),
 					marked[player] == true,
 					grounded
 				)
