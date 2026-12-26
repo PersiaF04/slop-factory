@@ -1283,7 +1283,7 @@ renderQuests = function()
 				end,
 				HUE.train
 			)
-			local wrap: any = row.Parent -- order on the wrap, as button() returns the face
+			local wrap = row.Parent :: any -- order on the wrap, as button() returns the face
 			wrap.LayoutOrder = i
 		else
 			local icon = text.icons[pick.kind] or "⭐"
