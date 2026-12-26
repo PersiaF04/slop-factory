@@ -844,8 +844,8 @@ end
 -- Mini-games (#888): the Storm Piñata opens on a shared server clock for `window` seconds each
 -- `every`; its pot splits into `orbs` equal pays. The Sky Obby's chest is a per-player cooldown
 -- per zone. `pot`/`reward` count un-multiplied trains — the server's gain path scales them.
-Rules.PINATA_TEXT = { name = "Storm Piñata", left = "%d hits" }
-Rules.OBBY = { chest = "ObbyChest" }
+Rules.PINATA_TEXT = { name = "Storm Piñata", left = "%d hits", burst = "%s burst!" }
+Rules.OBBY = { chest = "ObbyChest", label = "Obby Chest" }
 -- Kite Race (#888): the lobby opens `lobby` seconds before each `every` boundary and the
 -- round starts on it; the podium pays `prizes` (finishing order) in `currency`.
 Rules.RACE_TEXT = {
@@ -899,6 +899,24 @@ function Rules.obbyLeft(data: any, config: any, zone: string, now: number): numb
 	local cooldown = (Rules.minigames(config).obby or {}).cooldown or 600
 	local last = ((data or {}).obby or {})[zone] or 0
 	return math.max(0, last + cooldown - now)
+end
+-- Gust Catch (#888): `stars` stars rain for `window` seconds each `every`; a caught star pays
+-- `pay` un-multiplied trains through the gain path, and the window total feeds the leaderboard.
+Rules.CATCH_TEXT = { name = "Gust Catch", left = "%ds", caught = "%d stars" }
+-- Whether stars are falling and the seconds until the next window (same clock as the piñata).
+function Rules.gustCatch(config: any, now: number): (boolean, number)
+	local gust = Rules.minigames(config).gust
+	if not gust then
+		return false, 0
+	end
+	local into = now % gust.every
+	return into < gust.window, gust.every - into
+end
+function Rules.starPay(config: any): number
+	return (Rules.minigames(config).gust or {}).pay or 15
+end
+function Rules.starCount(config: any): number
+	return (Rules.minigames(config).gust or {}).stars or 30
 end
 
 -- The live event schedule around `now` in framework LiveEvents form: this hour's and the next
