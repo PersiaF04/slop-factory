@@ -1,4 +1,5 @@
 -- Ui (#778): the shared themed primitives build the promised look.
+local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local Theme = require("../packages/framework/src/Theme")
 local Ui = require("../packages/framework/src/Ui")
@@ -204,5 +205,61 @@ return function(t)
 			not made[2].cancelled and panel.Position == moved,
 			"a landed card stays put on close"
 		)
+	end)
+	t.test("with reduced motion every Ui motion snaps, read live", function()
+		local made = 0
+		local tweens = {
+			Create = function()
+				made += 1
+				return { Play = function() end }
+			end,
+		}
+		local rbx = setmetatable({
+			TweenInfo = {
+				new = function(time: number)
+					return { Time = time }
+				end,
+			},
+		}, { __index = roblox })
+		local reduced = true
+		local calm = {
+			rbx = rbx,
+			theme = env.theme,
+			on = env.on,
+			tweens = tweens,
+			reducedMotion = function()
+				return reduced
+			end,
+		}
+		local _, b = Ui.button(calm, { text = "Train" })
+		fire(b, "InputBegan", { UserInputState = roblox.Enum.UserInputState.Begin })
+		t.expect(math.abs(b:FindFirstChildOfClass("UIScale").Scale - 0.94) < 1e-4, "press snaps")
+		local pill, set = Ui.pill(calm, {})
+		set(1200)
+		t.expect(pill:FindFirstChildOfClass("TextLabel").Text == "1.2K", "the count snaps")
+		local panel = Ui.panel(calm, { title = "Shop" })
+		local place = roblox.UDim2.fromScale(0.5, 0.4)
+		panel.Position, panel.Visible = place, true
+		fire(panel, "Changed", "Visible")
+		t.expect(panel.Position == place, "a panel opens in place")
+		t.expect(made == 0, "no tween at all")
+		reduced = false -- the player turns it off
+		set(5000)
+		t.expect(made == 1, "motion is back at once")
+	end)
+	t.test("templates with Accessibility settings hand Ui the reduced-motion switch", function()
+		for _, template in fs.readDir("templates") do
+			local path = `templates/{template}/src/client/init.client.luau`
+			local client = if fs.isFile(path) then fs.readFile(path) else ""
+			if
+				client:find("Accessibility.defaults()", 1, true)
+				and client:find("local env = {", 1, true)
+			then
+				t.expect(
+					client:find("reducedMotion = function()", 1, true) ~= nil,
+					`{template}: Ui env passes reducedMotion`
+				)
+			end
+		end
 	end)
 end

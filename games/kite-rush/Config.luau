@@ -299,6 +299,7 @@ return {
 		},
 	},
 	minigames = {
+		gust = { every = 600, pay = 15, stars = 30, window = 30 },
 		obby = { cooldown = 600, reward = 40 },
 		pinata = { every = 600, hits = 150, orbs = 10, pot = 60, window = 60 },
 		race = {
@@ -607,6 +608,7 @@ return {
 			egg = { cost = 300000, name = "Jiggle Egg" },
 			id = "canopy",
 			name = "Jelly Canopy",
+			scenery = { "JellyTree" },
 		},
 		{
 			bonus = 14,
@@ -614,6 +616,7 @@ return {
 			egg = { cost = 4000000, name = "Meatball Egg" },
 			id = "reef",
 			name = "Spaghetti Reef",
+			scenery = { "NoodleCoral", "MeatballBoulder" },
 		},
 		{
 			bonus = 35,
@@ -622,6 +625,7 @@ return {
 			id = "aurora",
 			name = "Toaster Galaxy",
 			rebirths = 100,
+			scenery = { "Toaster" },
 		},
 		{
 			bonus = 110,
@@ -630,6 +634,7 @@ return {
 			id = "forge",
 			name = "Grandma's Attic Dimension",
 			rebirths = 140,
+			scenery = { "YarnBall" },
 		},
 		{
 			bonus = 250,
@@ -638,6 +643,7 @@ return {
 			id = "starfall",
 			name = "The Brainrot Core",
 			rebirths = 180,
+			scenery = { "FaceStone" },
 		},
 	},
 }
