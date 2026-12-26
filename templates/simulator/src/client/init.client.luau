@@ -1373,9 +1373,9 @@ if settingsCard then
 	local card = settingsCard :: any
 	card.AnchorPoint, card.Position = Vector2.new(1, 0), UDim2.new(1, -8, 0, 64) -- device-check: ignore (inside a slot-placed card)
 	card.Size, card.AutomaticSize, card.ZIndex = UDim2.fromOffset(300, 0), Enum.AutomaticSize.Y, 10
-	local title = card:FindFirstChild("Title")
-	if title then
-		title.Text = Rules.MENU_TEXT.settings -- one name for the button and its card
+	local cardHeading = card:FindFirstChild("Title")
+	if cardHeading then
+		cardHeading.Text = Rules.MENU_TEXT.settings -- one name for the button and its card
 	end
 	dress(card, HUE.spin, 46)
 	local rows = settingsCard:FindFirstChildOfClass("UIListLayout")
