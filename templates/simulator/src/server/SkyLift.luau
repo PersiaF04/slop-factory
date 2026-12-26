@@ -62,9 +62,9 @@ function SkyLift.run(rbx: any, beside: () -> any?)
 						and keep
 						and now - (rode[player] or -math.huge) >= SkyLift.COOLDOWN
 					then
-						rode[player] = now(character :: Model):PivotTo(
-							SkyLift.landing(rbx, (keep :: Model):GetPivot())
-						)
+						rode[player] = now
+						local rider: Model = character :: Model
+						rider:PivotTo(SkyLift.landing(rbx, (keep :: Model):GetPivot()))
 					end
 				end)
 			end
