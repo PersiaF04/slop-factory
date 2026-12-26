@@ -1337,7 +1337,8 @@ renderQuests = function()
 					{ amount = pick.reward.amount, target = presentButton, settings = settings }
 				)
 			end, HUE.train)
-			(row.Parent :: any).LayoutOrder = i -- order on the wrap, as button() returns the face
+			local wrap: any = row.Parent -- order on the wrap, as button() returns the face
+			wrap.LayoutOrder = i
 		else
 			local icon = text.icons[pick.kind] or "⭐"
 			infoRow(questBody, i, icon, `{goal}   {have}/{pick.goal}`, HUE.goals, have / pick.goal)
