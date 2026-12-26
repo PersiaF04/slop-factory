@@ -853,6 +853,9 @@ Rules.RACE_TEXT = {
 	lobby = "Race in %ds",
 	go = "GO!",
 	podium = { "1st", "2nd", "3rd" },
+	place = "#%d of %d",
+	progress = "%d/%d",
+	win = "%s · +%d %s", -- podium label, prize, currency
 	slow = "Ouch!",
 	boost = "Boost!",
 }

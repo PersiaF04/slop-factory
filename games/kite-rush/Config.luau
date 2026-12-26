@@ -277,6 +277,19 @@ return {
 		window = 300,
 	},
 	inventory = { capacity = 50, slots = 3 },
+	journey = {
+		growth = 1.06,
+		nodes = 50,
+		points = { hatch = 10, playMinutes = 10, rebirth = 150, train = 1, unlockZone = 200 },
+		rewards = {
+			{ amount = 5, currency = "Gems" },
+			{ boost = "breeze", minutes = 10 },
+			{ amount = 8, currency = "Gems" },
+			{ boost = "luck", minutes = 10 },
+			{ amount = 15, currency = "Gems" },
+		},
+		step = 300,
+	},
 	liveops = {
 		events = {},
 		streak = {

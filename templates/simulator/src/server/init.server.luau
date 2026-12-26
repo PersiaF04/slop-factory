@@ -39,6 +39,7 @@ local RewardFx = require(Framework.RewardFx)
 local Text = require(Framework.Text)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
+local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
@@ -216,10 +217,19 @@ questSync.Name = "QuestSync"
 questSync.Parent = remotes
 local questsDirty: { [Player]: boolean } = {}
 
+-- Sky Journey (#852 lane E): the quest kinds also earn journey points; JourneySync sends the
+-- save's { points, claimed } on join and, batched, on the once-a-second tick.
+local journeySync = Instance.new("RemoteEvent")
+journeySync.Name, journeySync.Parent = "JourneySync", remotes
+local journeyDirty: { [Player]: boolean } = {}
+
 local function questProgress(player: Player, data: any, kind: string, amount: number)
 	if data.quests then -- nil until refresh, or when the spec has no quests block
 		Quests.progress(data, kind, amount)
 		questsDirty[player] = true
+	end
+	if Config.journey and SkyJourney.earn(Config.journey, data, kind, amount) > 0 then
+		journeyDirty[player] = true
 	end
 end
 
@@ -341,6 +351,13 @@ task.spawn(function()
 					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
 				end
 				Quests.progress(saved, "playMinutes", 1 / 60)
+				if Config.journey then -- counted every second; synced with the next batch
+					SkyJourney.earn(Config.journey, saved, "playMinutes", 1 / 60)
+				end
+				if journeyDirty[player] then
+					journeyDirty[player] = nil
+					journeySync:FireClient(player, saved.journey)
+				end
 				if questsDirty[player] then
 					questsDirty[player] = nil
 					questSync:FireClient(player, saved.quests)
@@ -944,24 +961,40 @@ remote("Rebirth", {}, function(player, data)
 	end
 end)
 
+-- Pays a quest or journey reward: a currency amount, or a boost's minutes from now.
+local function payReward(player: Player, data: any, reward: any, reason: string)
+	if reward.currency then
+		economy:apply(
+			player,
+			data,
+			{ currency = reward.currency, amount = reward.amount or 0, reason = reason }
+		)
+	elseif reward.boost then
+		data.questBoosts = data.questBoosts or {}
+		data.questBoosts[reward.boost] = os.time() + (reward.minutes or 0) * 60
+	end
+end
+
 -- A finished pick pays its reward exactly once; unfinished or unknown ids pay nothing.
 remote("ClaimQuest", { "string(1,40)" }, function(player, data, id)
 	local reward = data.quests and Quests.claim(data, id)
 	if not reward then
 		return
 	end
-	if reward.currency then
-		economy:apply(
-			player,
-			data,
-			{ currency = reward.currency, amount = reward.amount or 0, reason = "Quest" }
-		)
-	elseif reward.boost then
-		data.questBoosts = data.questBoosts or {}
-		data.questBoosts[reward.boost] = os.time() + (reward.minutes or 0) * 60
-	end
+	payReward(player, data, reward, "Quest")
 	questsDirty[player] = true
 end)
+
+-- The next Sky Journey node pays once it is reached; nodes are claimed in order.
+if Config.journey then
+	remote("ClaimJourney", {}, function(player, data)
+		local node, reward = SkyJourney.claim(Config.journey, data)
+		if node then
+			payReward(player, data, reward, "Journey")
+			journeySync:FireClient(player, data.journey)
+		end
+	end)
+end
 
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
@@ -1011,6 +1044,9 @@ local function onPlayerAdded(player: Player)
 		Quests.refresh(data, Config.quests, player.UserId, os.time())
 		questSync:FireClient(player, data.quests)
 	end
+	if Config.journey then -- an older save has no journey yet: node 1, no points
+		journeySync:FireClient(player, data.journey or { points = 0, claimed = 0 })
+	end
 	live.push(player)
 	social.join(player, data, returning)
 end
@@ -1032,6 +1068,7 @@ Players.PlayerRemoving:Connect(function(player)
 	paidTrading[player] = nil
 	lastFumble[player] = nil
 	questsDirty[player] = nil
+	journeyDirty[player] = nil
 	combos[player] = nil
 	pulls[player] = nil
 	for asker, target in asked do

@@ -541,6 +541,11 @@ function World.race(config: any, MapKit: any, rbx: any, parent: any): any
 		255,
 		255
 	)
+	-- The client predicts from the same track maths: step sizes travel on the model.
+	root:SetAttribute("LaneStep", World.RACE_LANE)
+	root:SetAttribute("AltStep", World.RACE_ALT)
+	root:SetAttribute("Lanes", lanes)
+	root:SetAttribute("Course", course)
 	return {
 		model = root,
 		pad = pad,

@@ -15,6 +15,10 @@ local Ui = {}
 -- Seconds a pill's count takes to roll to a new number: quick enough that a burst of
 -- earnings never lags behind, long enough to read as a count-up.
 Ui.COUNT_SECONDS = 0.4
+-- A panel opening slides up this far into place, over this long, overshooting a little
+-- (Back easing) so it lands with a slight bounce.
+Ui.OPEN_SLIDE = 24
+Ui.OPEN_SECONDS = 0.3
 
 local function on(env: Env, node: any, event: string, fn: any)
 	if env.on then
@@ -247,8 +251,34 @@ function Ui.panel(env: Env, opts: { title: string }): (any, any, any)
 	body.Size = rbx.UDim2.new(1, -16, 1, -(theme.text.title + 32))
 	body.Position = rbx.UDim2.fromOffset(8, theme.text.title + 24)
 	body.Parent = panel
+	-- Each open slides the card up into the place the template laid it out at, with a slight
+	-- bounce (#778). Closing cancels a slide still running and puts the card back there, so
+	-- the next open starts from the real place; a landed card is left where it is. Without TweenService (specs) it just shows.
+	local rest: any, slide: any = nil, nil -- the laid-out Position; the slide tween while open
+	on(env, panel, "Changed", function(prop: string)
+		local tweens: any = env.tweens
+		if prop ~= "Visible" or not tweens then
+			return
+		end
+		if slide and slide.PlaybackState == rbx.Enum.PlaybackState.Playing then
+			slide:Cancel()
+			panel.Position = rest
+		end
+		slide = nil
+		if panel.Visible then
+			rest = panel.Position
+			panel.Position = rest + rbx.UDim2.fromOffset(0, Ui.OPEN_SLIDE)
+			local info = rbx.TweenInfo.new(
+				Ui.OPEN_SECONDS,
+				rbx.Enum.EasingStyle.Back,
+				rbx.Enum.EasingDirection.Out
+			)
+			slide = tweens:Create(panel, info, { Position = rest })
+			slide:Play()
+		end
+	end)
 	return panel, body, close
 end
 
-Ui.face, Ui.ink, Ui.lively = face, ink, lively
+Ui.face, Ui.ink, Ui.lively, Ui.on = face, ink, lively, on
 return Ui

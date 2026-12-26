@@ -184,6 +184,10 @@ return function(t)
 			t.expect(o.dist > 0 and o.dist < 1500 and o.node.Parent == race.model)
 		end
 		t.expect(race.finish.Name == "Finish" and race.finish.Parent == race.model)
+		t.expect(
+			race.model:GetAttribute("LaneStep") == 10 and race.model:GetAttribute("Course") == 1500,
+			"the client reads track steps off the model"
+		)
 		local again = World.race(config, MapKit, roblox, nil)
 		t.expect(
 			again.obstacles[1].dist == race.obstacles[1].dist,
