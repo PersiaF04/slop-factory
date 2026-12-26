@@ -54,4 +54,33 @@ return function(t)
 			t.expect((zone.rebirths or 0) > 0 == (index >= 6), `{zone.id}: zones 6+ need rebirths`)
 		end
 	end)
+
+	-- Quests (#849): every goal is at most half of what the sim's player does in a play day
+	-- (daily) or a week (weekly), so a casual player at half the pace still finishes them.
+	t.test("kite-rush: quest goals are half a sim day's or week's play at most", function()
+		local spec = Spec.parse(TEXT, "simulator")
+		local player = Sim.RULES.player
+		local day = player.sessionsPerDay * player.sessionMinutes * 60
+		local function reach(seconds: number): { [string]: number }
+			local done = { train = player.clicksPerSecond * seconds, playMinutes = seconds / 60 }
+			done.earn, done.hatch, done.rebirth = 0, 0, 0
+			for _, unlock in report.unlocks do
+				if unlock.at < seconds then
+					done.earn += unlock.cost -- spent is at most earned
+					local egg, rebirth =
+						string.find(unlock.goal, "Egg$"), string.find(unlock.goal, "^rebirth")
+					done.hatch += if egg then 1 else 0
+					done.rebirth += if rebirth then 1 else 0
+				end
+			end
+			return done
+		end
+		for span, seconds in { daily = day, weekly = 7 * day } do
+			local done = reach(seconds)
+			for _, quest in spec.quests[span].pool do
+				local limit = (done[quest.kind] or 0) / 2
+				t.expect(quest.goal <= limit, `{quest.id}: {quest.goal} over half of {limit * 2}`)
+			end
+		end
+	end)
 end
