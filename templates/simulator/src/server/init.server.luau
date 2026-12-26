@@ -337,7 +337,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		return -- an egg sells only in a zone the player owns
 	end
 	local boost = luck(player) -- lookups may yield: finish them before spending
-		boost += if boostLeft(data, "luck") > 0 then 1 else 0 -- a claimed quest boost (#849)
+	boost += if boostLeft(data, "luck") > 0 then 1 else 0 -- a claimed quest boost (#849)
 	local rolled: any = nil -- the egg roll's pet; nil for a chosen pet bought outright
 	local id, cost = RandomPolicy.purchase(
 		restricted,
