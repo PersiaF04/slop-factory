@@ -93,16 +93,20 @@ end
 
 -- Plays `kind` for the core action `action` (the name the game-feel lint looks for).
 -- opts.at is where particles burst (default: the local character), opts.target a GuiObject
--- to bounce.
+-- to bounce. opts.quiet skips the sound (a gain that repeats every second must not ping each
+-- time), and so does the player's Sound effects setting being off.
 function Feedback.play(gui: Instance, action: string, kind: Kind, opts: { [string]: any }?)
 	local o: { [string]: any } = opts or {}
 	local plan = Feedback.plan(kind, o.amount, o.settings, o.lowEnd)
 	local Players, Tween = game:GetService("Players"), game:GetService("TweenService")
-	local sound = Instance.new("Sound")
-	sound.Name, sound.SoundId, sound.PlaybackSpeed = action, o.sound or plan.sound, plan.speed
-	sound.Parent = gui -- under a PlayerGui ScreenGui, only this player hears it
-	sound:Play()
-	task.delay(3, sound.Destroy, sound)
+	local muted = o.quiet or (o.settings and o.settings.soundEffects == false)
+	if not muted then
+		local sound = Instance.new("Sound")
+		sound.Name, sound.SoundId, sound.PlaybackSpeed = action, o.sound or plan.sound, plan.speed
+		sound.Parent = gui -- under a PlayerGui ScreenGui, only this player hears it
+		sound:Play()
+		task.delay(3, sound.Destroy, sound)
+	end
 	local character = Players.LocalPlayer and Players.LocalPlayer.Character
 	local at = o.at or (character and character:FindFirstChild("HumanoidRootPart"))
 	if at then

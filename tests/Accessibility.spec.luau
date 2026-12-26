@@ -130,6 +130,7 @@ return function(t)
 		local settings = Accessibility.get({ settings = { reducedMotion = true } })
 		t.expect(settings.reducedMotion and settings.textScale == 1 and settings.cameraShake)
 		t.expect(Accessibility.get({}).cameraShake)
+		t.expect(Accessibility.get({}).soundEffects, "sound is on by default")
 	end)
 
 	t.test("motion, shake and text size follow the settings", function()
@@ -185,10 +186,11 @@ return function(t)
 
 	t.test("panel rows describe the next value a tap sends (#339)", function()
 		local rows = AccessibilityPanel.rows(
-			{ textScale = 1.5, reducedMotion = true, cameraShake = false },
+			{ textScale = 1.5, reducedMotion = true, cameraShake = false, soundEffects = true },
 			AccessibilityPanel.STRINGS
 		)
-		t.expect(#rows == 3 and rows[1].text == "Text size: 150%")
+		t.expect(#rows == 4 and rows[1].text == "Text size: 150%")
+		t.expect(rows[4].text == "Sound effects: On" and rows[4].next == false)
 		t.expect(rows[1].next == 1 and rows[2].next == false and rows[3].next == true)
 		t.expect(rows[2].text == "Reduced motion: On" and rows[3].text == "Camera shake: Off")
 	end)
@@ -217,7 +219,7 @@ return function(t)
 		local gearMin = mounted.gear:FindFirstChildOfClass("UISizeConstraint").MinSize
 		t.expect(gearMin.x == 44 and gearMin.y == 44, "touch floor on the gear")
 		t.expect(
-			#mounted.buttons == 3 and mounted.buttons[1].Text == "Text size: 100%",
+			#mounted.buttons == 4 and mounted.buttons[1].Text == "Text size: 100%",
 			"rows shown from defaults before the first sync"
 		)
 
