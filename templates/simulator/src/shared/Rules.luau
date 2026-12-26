@@ -699,7 +699,7 @@ Rules.RUSH_TEXT = {
 	on = "Breeze Rush! %d:%02d to earn the most %s",
 	soon = "Next Breeze Rush in %d min",
 	won = "%s wins Breeze Rush with %s %s!",
-	you = "You won %s!",
+	you = "You won Breeze Rush! %s for %d min!",
 }
 
 -- The schedule `config.event` overrides; the spec fills it, Config-only callers get defaults.

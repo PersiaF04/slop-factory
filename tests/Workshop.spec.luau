@@ -1,0 +1,75 @@
+-- Kite Workshop (#852 lane F): crafting a kite from one owned part per slot, and validate.
+local Workshop = require("../templates/simulator/src/shared/Workshop")
+
+local RARITIES = { "Common", "Rare" }
+
+local function spec()
+	local parts = {}
+	for _, slot in Workshop.SLOTS do
+		table.insert(
+			parts,
+			{ id = `{slot}_a`, name = slot, slot = slot, rarity = "Common", bonus = 0.1 }
+		)
+	end
+	table.insert(
+		parts,
+		{ id = "sail_b", name = "Storm Sail", slot = "sail", rarity = "Rare", bonus = 0.5 }
+	)
+	return { parts = parts }
+end
+
+local PICK = { sail = "sail_b", frame = "frame_a", tail = "tail_a", charm = "charm_a" }
+
+return function(t)
+	t.test("craft spends one part per slot and saves a kite with the summed bonus", function()
+		local data = { parts = { sail_b = 2, frame_a = 1, tail_a = 1, charm_a = 1 } }
+		local kite = Workshop.craft(spec(), data, PICK)
+		t.expect(kite ~= nil and math.abs(kite.bonus - 0.8) < 1e-9, "0.5 + 3 x 0.1")
+		t.expect(kite.parts.sail == "sail_b" and data.kites[1] == kite, "saved")
+		t.expect(data.parts.sail_b == 1 and data.parts.frame_a == 0, "one of each spent")
+	end)
+
+	t.test("a refused craft names why and spends nothing", function()
+		local function refused(pick: any, parts: any): string
+			local data = { parts = parts }
+			local kite, why = Workshop.craft(spec(), data, pick)
+			t.expect(kite == nil and data.kites == nil, "no kite")
+			t.expect(parts.sail_b == 1, "the sail is kept")
+			return why :: string
+		end
+		local full = { sail_b = 1, frame_a = 1, tail_a = 1, charm_a = 1 }
+		t.expect(refused({ sail = "sail_b" }, full) == "no frame chosen")
+		local wrong = table.clone(PICK)
+		wrong.charm = "tail_a"
+		t.expect(refused(wrong, full) == "tail_a is not a charm")
+		t.expect(refused(PICK, { sail_b = 1, frame_a = 1, tail_a = 1 }) == "no charm_a owned")
+		t.expect(
+			select(2, Workshop.craft(spec(), {}, PICK)) == "no sail_b owned",
+			"a save with no parts"
+		)
+	end)
+
+	t.test(
+		"validate names a duplicate id, unknown slot or rarity, a bad bonus and an empty slot",
+		function()
+			t.expect(#Workshop.validate(spec(), RARITIES) == 0, "the fixture is valid")
+			local bad = spec()
+			bad.parts[2] = { id = "sail_a", slot = "frame", rarity = "Common", bonus = 1 }
+			bad.parts[3].slot = "string"
+			bad.parts[4].rarity = "Mythic"
+			bad.parts[5].bonus = 0
+			local errors = table.concat(Workshop.validate(bad, RARITIES), "; ")
+			for _, needle in
+				{
+					"parts[2].id: duplicate sail_a",
+					"parts[3].slot: unknown string",
+					"parts[4].rarity: unknown Mythic",
+					"parts[5].bonus: needs a positive number",
+					"parts: no frame part",
+				}
+			do
+				t.expect(string.find(errors, needle, 1, true) ~= nil, `{needle} in {errors}`)
+			end
+		end
+	)
+end
