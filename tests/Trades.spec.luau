@@ -170,7 +170,9 @@ return function(t)
 			"upgrades erased by the trade"
 		)
 		local data = {
-			pendingTrades = { x = { give = {}, get = { { id = "nova_owl", form = "golden" } } } },
+			pendingTrades = {
+				x = { give = {}, get = { "nova_owl" }, extras = { { i = 1, form = "golden" } } },
+			},
 		}
 		t.expect(Trades.recover(inventory, data) == 1)
 		local recovered = select(2, next(data.inventory))
