@@ -1,0 +1,12 @@
+{
+  "className": "Model",
+  "children": [
+    {"name": "Body", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [2, 2, 2], "CFrame": {"CFrame": {"position": [0, 0, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.3, 0.75, 0.3]}, "Anchored": true, "CanCollide": false}},
+    {"name": "EyeLeft", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [0.7, 0.7, 0.7], "CFrame": {"CFrame": {"position": [-0.5, 0.95, -0.5], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [1, 1, 1]}, "Anchored": true, "CanCollide": false}},
+    {"name": "EyeRight", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [0.7, 0.7, 0.7], "CFrame": {"CFrame": {"position": [0.5, 0.95, -0.5], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [1, 1, 1]}, "Anchored": true, "CanCollide": false}},
+    {"name": "Pupils", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [1.3, 0.25, 0.15], "CFrame": {"CFrame": {"position": [0, 0.95, -0.85], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.05, 0.05, 0.05]}, "Anchored": true, "CanCollide": false}},
+    {"name": "Cloud", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [1.2, 1.2, 1.2], "CFrame": {"CFrame": {"position": [-0.5, 2.4, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.7, 0.72, 0.8]}, "Anchored": true, "CanCollide": false}},
+    {"name": "CloudTop", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [1.4, 1.4, 1.4], "CFrame": {"CFrame": {"position": [0.4, 2.6, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.78, 0.8, 0.88]}, "Anchored": true, "CanCollide": false}},
+    {"name": "Bolt", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [0.2, 0.8, 0.2], "CFrame": {"CFrame": {"position": [0, 1.75, 0.2], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [1, 0.9, 0.2]}, "Anchored": true, "CanCollide": false, "Material": {"Enum": 288}}}
+  ]
+}

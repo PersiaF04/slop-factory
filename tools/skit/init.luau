@@ -1,10 +1,46 @@
--- lune run tools/skit <skit.yaml>: validate a shot list. Later parts add `voices`
--- (ElevenLabs with-timestamps) and `track` (viseme keyframes) commands.
+-- lune run tools/skit <skit.yaml>: validate a shot list.
+-- lune run tools/skit voices <skit.yaml> [dir]: each shot's mp3 + character timings
+--   into dir (default build/skit/<id>); needs ELEVENLABS_API_KEY, or --fixture for
+--   deterministic timings with no audio.
+local fs = require("@lune/fs")
+local net = require("@lune/net")
 local process = require("@lune/process")
 
 local Shotlist = require("./shotlist")
+local Voices = require("./voices")
 
-local input = process.args[1]
+local command = process.args[1]
+if command == "voices" then
+	local input, dir = process.args[2], process.args[3]
+	if not input then
+		print("usage: lune run tools/skit voices <skit.yaml> [dir]")
+		process.exit(2)
+	end
+	local skit, errors = Shotlist.load(input)
+	if not skit then
+		for _, err in errors do
+			print(`fail {err}`)
+		end
+		process.exit(1)
+	end
+	dir = dir or `build/skit/{skit.id}`
+	fs.writeDir(dir)
+	local client = nil
+	local key = process.env.ELEVENLABS_API_KEY
+	if key and key ~= "" then
+		client = require("../factory/assets/elevenlabs").new(key, net.request)
+	else
+		print("no ELEVENLABS_API_KEY: fixture timings only, no mp3")
+	end
+	local tracks = Voices.render(skit, client, function(path, bytes)
+		fs.writeFile(`{dir}/{path}`, bytes)
+	end)
+	fs.writeFile(`{dir}/tracks.json`, Voices.encode(tracks))
+	print(`ok {skit.id}: {#tracks} tracks in {dir}`)
+	process.exit(0)
+end
+
+local input = command
 if not input then
 	print("usage: lune run tools/skit <skit.yaml>")
 	process.exit(2)

@@ -71,6 +71,7 @@ local Tangle = require(script.Tangle)
 local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Catch = require(script.Catch)
 local Patchwork = require(script.Patchwork)
+local CritterEgg = require(script.CritterEgg)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -849,6 +850,36 @@ local function mapped(tag: string, zone: number?): BasePart?
 		end
 	end
 	return nil
+end
+-- Heroic Critter Egg (#981): sold only while the event runs, for earned event currency.
+if spec.event and EventEgg.spec(spec) then
+	local critterEgg = CritterEgg.new(Config, Rules, EventEgg, {
+		economy = economy,
+		inventory = inventory,
+		on = function()
+			return (Rules.event(Config, os.time(), game.PlaceId))
+		end,
+		random = function()
+			return rng:NextNumber()
+		end,
+		held = function(player, uid)
+			return trades.escrowed(player, uid)
+		end,
+		hatched = function(player, data, id)
+			local toast = Rules.hatchToast(Config, player.DisplayName, id)
+			RewardFx.toast(rewardToast, Config.collection.rarities, toast)
+			questProgress(player, data, "hatch", 1)
+		end,
+		sync = function(player, data)
+			inventorySync:FireClient(player, data.inventory)
+		end,
+	})
+	remote("HatchEventEgg", { "boolean" }, critterEgg.hatch)
+	critterEgg.run(Players, saves.get, function()
+		local own = mapped("HatchStation")
+		local hub = if own then own.CFrame else markers() and markers().cframe("HatchStation")
+		return hub and hub * CFrame.new(12, 0, 0)
+	end)
 end
 local plazaSpawn = world.root.Plaza:FindFirstChild("Spawn")
 if mapped("Spawn") and plazaSpawn then

@@ -10,6 +10,7 @@ Patchwork.TILT = 10 -- degrees at most, about each flat axis
 Patchwork.LIFT = 20 -- studs up or down at most
 Patchwork.SEGMENTS = 12 -- zigzag planks per seam
 Patchwork.ZIG = 18 -- how far each zigzag corner swings off the straight line
+Patchwork.SLOPE = 30 -- degrees: the steepest plank a seam may have, or it isn't laid
 
 export type Point = { x: number, y: number, z: number }
 export type Node = { name: string, at: Point, fixed: boolean? }
@@ -46,8 +47,21 @@ function Patchwork.zigzag(a: Point, b: Point): { Point }
 	return points
 end
 
+-- Whether every plank between consecutive corners is walkable (no steeper than SLOPE).
+function Patchwork.walkable(points: { Point }): boolean
+	local most = math.tan(math.rad(Patchwork.SLOPE))
+	for k = 2, #points do
+		local a, b = points[k - 1], points[k]
+		local run = math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2)
+		if math.abs(b.y - a.y) > run * most then
+			return false
+		end
+	end
+	return true
+end
+
 -- The transformation while the event is on, or nil: no event block, outside the window, or
--- no hand-built islands. Seeded from the event id, so every server builds the same world.
+-- no hand-built island to move. Seeded from the event id, so every server builds the same world.
 function Patchwork.plan(
 	config: any,
 	Rules: any,
@@ -55,7 +69,11 @@ function Patchwork.plan(
 	placeId: number?,
 	nodes: { Node }
 ): any?
-	if not config.event or not (Rules.event(config, now, placeId)) or #nodes == 0 then
+	local moving = false
+	for _, node in nodes do
+		moving = moving or not node.fixed
+	end
+	if not config.event or not (Rules.event(config, now, placeId)) or not moving then
 		return nil
 	end
 	local seed = tostring(config.event.id or config.event.currency)
@@ -79,7 +97,10 @@ function Patchwork.plan(
 		return { x = nodes[i].at.x, y = nodes[i].at.y + lifts[i], z = nodes[i].at.z }
 	end
 	for i = 1, #nodes - 1 do
-		table.insert(seams, Patchwork.zigzag(lifted(i), lifted(i + 1)))
+		local seam = Patchwork.zigzag(lifted(i), lifted(i + 1))
+		if Patchwork.walkable(seam) then -- a pair stacked too steeply gets no seam
+			table.insert(seams, seam)
+		end
 	end
 	return { islands = islands, seams = seams }
 end
