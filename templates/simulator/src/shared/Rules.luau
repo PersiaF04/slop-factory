@@ -410,7 +410,8 @@ end
 function Rules.eggPool(config: any, eggId: string): any
 	local first, items, used, rarities = config.zones[1].id, {}, {}, {}
 	for _, item in config.collection.collectibles do
-		if (item.zone or first) == eggId then
+		-- An `exclusive` critter only comes as a gift (playtime, streak: #888), never from an egg.
+		if (item.zone or first) == eggId and not (item :: any).exclusive then
 			table.insert(items, item)
 			used[item.rarity] = true
 		end
@@ -444,7 +445,7 @@ function Rules.sets(config: any): { any }
 	for _, rarity in config.collection.rarities do
 		local items = {}
 		for _, pet in config.collection.collectibles do
-			if pet.rarity == rarity.name then
+			if pet.rarity == rarity.name and not (pet :: any).exclusive then -- gifts stay extras
 				table.insert(items, { id = pet.id, name = pet.name, rarity = pet.rarity })
 			end
 		end
@@ -1788,6 +1789,32 @@ end
 function Rules.boostLeft(data: any, name: string, now: number): number
 	local untilAt = data.boostUntil and data.boostUntil[name]
 	return if untilAt then math.max(0, untilAt - now) else 0
+end
+
+-- Playtime gifts (#888, spec `playtime`, optional: read untyped): a grid of slots that open at
+-- `at` minutes of this session; each pays its reward once a session. The session's state is
+-- server-only, { started = server seconds, claimed = { [slot] = true } }: GiftSync sends it to
+-- the HUD, which counts down from workspace:GetServerTimeNow(); ClaimGift(slot) is the intent.
+-- A reward is { trains } (Breeze through the gain path), { currency, amount }, { boost,
+-- minutes }, { spin } (extra wheel spins) or { pet } (an `exclusive` critter).
+function Rules.gifts(config: any): { any }
+	return ((config :: any).playtime or {}).gifts or {}
+end
+function Rules.giftSession(now: number): any
+	return { started = now, claimed = {} }
+end
+-- Seconds until `slot` opens (0 = open), nil for no such slot.
+function Rules.giftLeft(config: any, session: any, slot: number, now: number): number?
+	local gift = Rules.gifts(config)[slot]
+	return gift and math.max(0, session.started + gift.at * 60 - now)
+end
+-- Claims an open, unclaimed slot: its reward, else nil.
+function Rules.claimGift(config: any, session: any, slot: number, now: number): any?
+	if session.claimed[slot] or Rules.giftLeft(config, session, slot, now) ~= 0 then
+		return nil
+	end
+	session.claimed[slot] = true
+	return Rules.gifts(config)[slot].reward
 end
 
 -- Spawn perks (#888, spec `spawn`, optional: read untyped). Both grant a timed boost through
