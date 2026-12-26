@@ -129,6 +129,18 @@ local function checkMinigames(spec: any, errors: { string })
 	local obby = games.obby or {}
 	obby.cooldown, obby.reward = obby.cooldown or 600, obby.reward or 40
 	games.obby = obby
+	local race = games.race or {}
+	race.every, race.lobby = race.every or 900, race.lobby or 20
+	if race.lobby >= race.every then
+		table.insert(errors, "minigames.race.lobby: must be shorter than race.every")
+	end
+	race.course, race.lanes, race.speed = race.course or 1500, race.lanes or 3, race.speed or 40
+	race.currency = race.currency or spec.currencies[2] or spec.currencies[1]
+	if not table.find(spec.currencies or {}, race.currency) then
+		table.insert(errors, `minigames.race.currency: {race.currency} is not a spec currency`)
+	end
+	race.prizes = race.prizes or { 25, 15, 10 }
+	games.race = race
 	spec.minigames = games
 end
 

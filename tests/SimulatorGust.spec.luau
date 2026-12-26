@@ -161,6 +161,32 @@ return function(t)
 		has("ribbon.Parent = nil")
 	end)
 
+	t.test(
+		"the wind burst's rim widens with the streak to the cap, off with reduced motion",
+		function()
+			local last = Gust.edge(1, false)
+			t.expect(
+				last ~= nil and math.abs(last.width - 0.02) < 1e-9,
+				"a thin rim at the first Perfect"
+			)
+			for combo = 2, 12 do
+				local edge = Gust.edge(combo, false)
+				t.expect(
+					edge and edge.width >= last.width and edge.seconds >= last.seconds,
+					`{combo}`
+				)
+				last = edge
+			end
+			t.expect(math.abs(last.width - 0.06) < 1e-9, "widest at the cap, and no wider")
+			t.expect(Gust.edge(5, true) == nil, "reduced motion: no rim")
+			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			t.expect(
+				client:find("Gust.edge(combo, settings.reducedMotion)", 1, true) ~= nil,
+				"wired"
+			)
+		end
+	)
+
 	t.test("spec train.gust turns it on; Kite Rush has it, the sample doesn't", function()
 		local text = fs.readFile("games/kite-rush/spec.yaml")
 		local spec, errors = Spec.parse(text, "simulator")
