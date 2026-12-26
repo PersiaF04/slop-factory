@@ -272,6 +272,11 @@
         "quests": { "type": "array" }
       }
     },
+    "streakGift": {
+      "$comment": "A daily-streak gift (#888): reaching streak `day` gives the exclusive collectible `pet`, once a save.",
+      "type": "object", "additionalProperties": false, "required": ["day", "pet"],
+      "properties": { "day": { "type": "integer", "minimum": 1 }, "pet": { "type": "string" } }
+    },
     "playtime": {
       "$comment": "Playtime gifts (#888): up to 12 slots that open at `at` minutes of a session (rising); each pays its reward once a session: trains, currency+amount, boost+minutes, spin, or an exclusive pet.",
       "type": "object", "additionalProperties": false, "required": ["gifts"],

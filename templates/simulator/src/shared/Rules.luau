@@ -1522,6 +1522,17 @@ function Rules.claimGift(config: any, session: any, slot: number, now: number): 
 	return Rules.gifts(config)[slot].reward
 end
 
+-- The streak gift (#888, spec `streakGift`, optional: read untyped): the exclusive pet a save
+-- earns once on reaching streak `day`. Marks the save and returns the pet id, else nil.
+function Rules.streakGift(config: any, data: any, streak: number): string?
+	local gift = (config :: any).streakGift
+	if not gift or streak < gift.day or data.streakGift then
+		return nil
+	end
+	data.streakGift = true
+	return gift.pet
+end
+
 -- Spawn perks (#888, spec `spawn`, optional: read untyped). Both grant a timed boost through
 -- Rules.addBoost, so the gain and hatch paths already count them (+1 while it lasts). The server
 -- publishes two attributes for the HUD: SpawnOrb (seconds until the orb is ready, 0 = ready)

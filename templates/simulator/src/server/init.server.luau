@@ -375,6 +375,19 @@ local live = LiveOps.start({
 		return DataStoreService:GetDataStore(LiveOps.STORE)
 	end),
 	analytics = analytics,
+	-- The streak gift (#888): day 7 adds the gift-only Mythic kite critter, once a save; a full
+	-- inventory unmarks it, so the next claim tries again.
+	claimed = function(player, data, streak)
+		local pet = Rules.streakGift(Config, data, streak)
+		if pet and not inventory:add(data, pet) then
+			data.streakGift = nil
+		elseif pet then -- the remotes are made further down, so look them up by name
+			(remotes:FindFirstChild("InventorySync") :: any):FireClient(player, data.inventory)
+			local toast = Rules.hatchToast(Config, player.DisplayName, pet)
+			local toasts = remotes:FindFirstChild("RewardToast")
+			RewardFx.toast(toasts, Config.collection.rarities, toast)
+		end
+	end,
 }, remotes)
 
 -- One Train tap's gain for this player now, with every multiplier source.
