@@ -75,8 +75,28 @@ function Rules.buyUpgrade(config: any, economy: any, owner: any, data: any): (bo
 	return ok, reason
 end
 
--- Buys one egg: checks for inventory room first, then spends the price (`cost`, the egg's by
--- default), then adds the pet picked by `roll` (server RNG). Returns the new item's uid.
+-- The pet a full inventory lets go for a new hatch (#793): the least valuable unequipped one
+-- the player holds another copy of, never one `held(uid)` says is busy (in an open trade), so
+-- the index and its set bonuses never lose a pet. Nil when there is no such spare.
+function Rules.spare(config: any, data: any, held: ((uid: string) -> boolean)?): string?
+	local copies, best, bestValue = {}, nil, math.huge
+	for _, item in data.inventory or {} do
+		copies[item.id] = (copies[item.id] or 0) + 1
+	end
+	for uid, item in data.inventory or {} do
+		local pet = Rules.pet(config, item.id)
+		local value = if pet then pet.value else 0
+		local free = not item.equipped and copies[item.id] > 1 and not (held and held(uid))
+		if free and (value < bestValue or (value == bestValue and uid < (best :: string))) then
+			best, bestValue = uid, value
+		end
+	end
+	return best
+end
+
+-- Buys one egg: checks for inventory room (or a spare to let go, Rules.spare) first, then
+-- spends the price (`cost`, the egg's by default), then adds the pet picked by `roll` (server
+-- RNG). Returns the new item's uid.
 function Rules.hatch(
 	config: any,
 	economy: any,
@@ -84,16 +104,24 @@ function Rules.hatch(
 	owner: any,
 	data: any,
 	roll: () -> string,
-	cost: number?
+	cost: number?,
+	held: ((uid: string) -> boolean)?
 ): (string?, string?)
+	local spare = nil
 	if inventory:count(data) >= inventory.capacity then
-		return nil, "inventory full"
+		spare = Rules.spare(config, data, held)
+		if not spare then
+			return nil, "inventory full"
+		end
 	end
 	local amount = -(cost or config.egg.cost)
 	local price = { currency = config.egg.currency, amount = amount, reason = "Shop" }
 	local ok, reason = economy:apply(owner, data, price)
 	if not ok then
 		return nil, reason
+	end
+	if spare then
+		inventory:remove(data, spare)
 	end
 	return inventory:add(data, roll())
 end
@@ -477,6 +505,7 @@ Rules.GOAL_TEXT = {
 	upgrade = "Buy %s Lv %d",
 	egg = "Hatch a %s",
 	zone = "Unlock %s",
+	zoneGate = "Unlock %s at %d rebirths",
 	rebirth = "Rebirth at %s %s: x%s", -- short enough for one line on a phone (#722)
 	index = "Find every pet: %d/%d",
 }
@@ -507,10 +536,16 @@ function Rules.goals(config: any, seen: any): { any }
 	end
 	for _, zone in config.zones do
 		if zone.cost > 0 and not seen.unlocked[zone.id] then
+			local need = zone.rebirths or 0 -- a rebirth gate shows in the goal, not as a silent no
+			local gated = seen.rebirths < need
 			local goal = {
 				id = `zone:{zone.id}`,
-				text = string.format(text.zone, zone.name),
-				progress = toward(zone.cost),
+				text = if gated
+					then string.format(text.zoneGate, zone.name, need)
+					else string.format(text.zone, zone.name),
+				progress = if gated
+					then math.min(toward(zone.cost), seen.rebirths / need)
+					else toward(zone.cost),
 			}
 			table.insert(queue, goal)
 			break
