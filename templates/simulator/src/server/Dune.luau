@@ -3,6 +3,7 @@
 -- Dune.start instead of the main world, as the AFK place runs Afk.start: The Endless Dune-Cloud,
 -- the shared save, flat Cinnamon Spice for training in the wind-storms, the way home. `config`
 -- is the dune view (Rules.eventView). Deps are injected so specs run it under Lune.
+local DuneGround = require("./DuneGround")
 local DuneLoot = require("./DuneLoot")
 local DuneWorld = require("./DuneWorld")
 local Wurm = require("./Wurm")
@@ -126,6 +127,32 @@ function Dune.start(deps: Deps): any
 		end
 	end
 
+	-- Tremors and the no-sand glide run. A tremor halves the walk speed it finds, then restores.
+	local walk: { [Player]: number } = {}
+	local glideStep = nil
+	for _, q in event.quests or {} do
+		glideStep = if q.kind == "sandGlide" then q.id else glideStep
+	end
+	local ground = DuneGround.new({
+		event = event,
+		slow = function(player, factor)
+			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if humanoid and factor then
+				walk[player] = humanoid.WalkSpeed
+				humanoid.WalkSpeed *= factor
+			elseif humanoid and walk[player] then
+				humanoid.WalkSpeed = walk[player]
+			end
+		end,
+		notify = function(player, kind)
+			sync:FireClient(player, kind, 0)
+		end,
+		progress = deps.progress or function() end,
+		best = function(_player, data)
+			return ((data.eventQuests or {}).progress or {})[glideStep] or 0
+		end,
+	})
+
 	for i, chest in world.chests do
 		local prompt = rbx.Instance.new("ProximityPrompt")
 		prompt.ObjectText, prompt.ActionText = deps.rules.DUNE_TEXT.mesa, deps.rules.DUNE_TEXT.open
@@ -148,8 +175,14 @@ function Dune.start(deps: Deps): any
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if data and root and humanoid then
-				local airborne = humanoid.FloorMaterial == rbx.Enum.Material.Air
+				local floor = humanoid.FloorMaterial
+				local airborne = floor == rbx.Enum.Material.Air
 				loot.ride(player, data, root.Position, airborne, deps.clock())
+				local under = if airborne
+					then "air"
+					elseif floor == rbx.Enum.Material.Sand then "sand"
+					else "rock"
+				ground.step(player, data, root.Position, under, wurm.live(), deps.clock())
 				if wurm.live() then
 					rings(player, root.Position, airborne, now)
 				end
@@ -164,6 +197,8 @@ function Dune.start(deps: Deps): any
 	deps.players.PlayerRemoving:Connect(function(player)
 		lastTrain[player] = nil
 		loot.forget(player)
+		ground.forget(player)
+		walk[player] = nil
 		deps.saves.release(player)
 	end)
 
@@ -182,7 +217,15 @@ function Dune.start(deps: Deps): any
 		end
 	end)
 
-	return { world = world, pay = pay, loot = loot, poll = poll, wurm = wurm, rings = rings }
+	return {
+		world = world,
+		pay = pay,
+		loot = loot,
+		poll = poll,
+		wurm = wurm,
+		rings = rings,
+		ground = ground,
+	}
 end
 
 return Dune

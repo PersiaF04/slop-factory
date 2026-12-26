@@ -1602,6 +1602,7 @@ Rules.DUNE_TEXT = {
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
+	tremor = "Wurm-Tremor! Off the sand!",
 	defeated = "The Mega-Wurm is beaten! +%d Spice",
 	burrowed = "The Mega-Wurm burrowed. +%d Spice",
 	open = "Open",
