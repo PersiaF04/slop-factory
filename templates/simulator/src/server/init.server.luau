@@ -452,6 +452,16 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 	return
 end
 
+-- Cosmic Static (#981): flat, never Breeze-scaled, and only while the event runs; the economy
+-- wrapper above adds Double Static and feeds the questline's earnEvent steps.
+local function payStatic(player: Player, data: any, kind: string, times: number)
+	local amount = Rules.eventStatic(Config, kind, os.time(), game.PlaceId) * times
+	if amount > 0 then
+		local currency = (Config :: any).event.currency
+		economy:apply(player, data, { currency = currency, amount = amount, reason = "Gameplay" })
+	end
+end
+
 function train(player: Player, data: any, combo: number?, taps: number?)
 	local gain = gainOf(player, data, combo) * (taps or 1)
 	economy:apply(
@@ -460,6 +470,7 @@ function train(player: Player, data: any, combo: number?, taps: number?)
 		{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
 	)
 	rush.earned(player, gain, os.time())
+	payStatic(player, data, "perTap", taps or 1)
 	questProgress(player, data, "train", 1)
 	questProgress(player, data, "earn", gain)
 	analytics.onboarding(player, "FirstCollect")
@@ -1313,8 +1324,17 @@ if Rules.minigames(Config).pinata then
 			end
 		end,
 	})
-	remote("PinataClick", {}, function(player)
-		pinata.click(player, os.time())
+	remote("PinataClick", {}, function(player, data)
+		local hit, burst = pinata.click(player, os.time())
+		if hit then
+			payStatic(player, data, "pinataHit", 1)
+		end
+		for _, hitter in if burst then pinata.hitters() else {} do
+			local saved = saves.get(hitter)
+			if saved then
+				payStatic(hitter, saved, "pinataBreak", 1)
+			end
+		end
 	end)
 	task.spawn(function()
 		while true do
