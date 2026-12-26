@@ -1,5 +1,8 @@
 -- Sky Journey (#852 lane E): node thresholds, earning points, claiming nodes in order, validate.
+local fs = require("@lune/fs")
+local KiteRush = require("../games/kite-rush/Config")
 local Quests = require("../packages/framework/src/Quests")
+local SimConfig = require("../templates/simulator/src/shared/Config")
 local SkyJourney = require("../templates/simulator/src/shared/SkyJourney")
 
 local function spec(): SkyJourney.Spec
@@ -81,4 +84,39 @@ return function(t)
 			t.expect(string.find(got, want, 1, true) ~= nil, got)
 		end
 	end)
+
+	t.test(
+		"Kite Rush's track: 50 nodes, the first 300 taps away, about 87k points in all",
+		function()
+			local journey = KiteRush.journey
+			t.expect(journey.nodes == 50 and SkyJourney.threshold(journey, 1) == 300)
+			local total = SkyJourney.threshold(journey, journey.nodes)
+			t.expect(total > 80000 and total < 95000, total)
+			for _, config in { KiteRush, SimConfig } do
+				local function rewardOk(reward)
+					return Quests.rewardOk(reward, config.currencies)
+				end
+				local errors = SkyJourney.validate(config.journey, Quests.KINDS, rewardOk)
+				t.expect(#errors == 0, table.concat(errors, "; "))
+			end
+		end
+	)
+
+	t.test(
+		"the simulator server earns journey points where quests progress and serves claims",
+		function()
+			local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+			for _, needle in
+				{
+					"SkyJourney.earn(Config.journey, data, kind, amount)",
+					'SkyJourney.earn(Config.journey, saved, "playMinutes"',
+					'journeySync.Name, journeySync.Parent = "JourneySync"',
+					'remote("ClaimJourney"',
+					'payReward(player, data, reward, "Journey")',
+				}
+			do
+				t.expect(string.find(server, needle, 1, true) ~= nil, `server lacks {needle}`)
+			end
+		end
+	)
 end
