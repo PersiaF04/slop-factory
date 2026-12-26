@@ -76,14 +76,12 @@ function Rules.buyUpgrade(config: any, economy: any, owner: any, data: any): (bo
 end
 
 -- The pet a full inventory lets go for a new hatch (#793): the least valuable unequipped one
--- the player keeps another copy of, never one `held(uid)` says is busy (in an open trade), and
--- a copy on its way out in a trade never counts as the one kept, so the index and its set
--- bonuses never lose a pet. Nil when there is no such spare.
+-- the player holds another copy of, never one `held(uid)` says is busy (in an open trade), so
+-- the index and its set bonuses never lose a pet. Nil when there is no such spare.
 function Rules.spare(config: any, data: any, held: ((uid: string) -> boolean)?): string?
 	local copies, best, bestValue = {}, nil, math.huge
-	for uid, item in data.inventory or {} do
-		local kept = not (held and held(uid))
-		copies[item.id] = (copies[item.id] or 0) + (if kept then 1 else 0)
+	for _, item in data.inventory or {} do
+		copies[item.id] = (copies[item.id] or 0) + 1
 	end
 	for uid, item in data.inventory or {} do
 		local pet = Rules.pet(config, item.id)
@@ -109,9 +107,6 @@ function Rules.hatch(
 	cost: number?,
 	held: ((uid: string) -> boolean)?
 ): (string?, string?)
-	if next(data.pendingTrades or {}) ~= nil then
-		return nil, "trade in progress" -- a journalled swap still needs its uids and its room
-	end
 	local spare = nil
 	if inventory:count(data) >= inventory.capacity then
 		spare = Rules.spare(config, data, held)
