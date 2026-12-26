@@ -73,4 +73,51 @@ return function(t)
 		t.expect(#eggs == 6 and eggs[1].Anchored and not eggs[1].CanCollide, "six eggs")
 		t.expect(math.abs(eggs[1].CFrame.Position.Y - 130) < 1e-6, "at the lift height")
 	end)
+
+	t.test("storm eggs sink toward the pad over the storm", function()
+		local spawn = roblox.CFrame.new(0, 10, 0)
+		local eggs = Hurricane.eggs(roblox, roblox.Instance.new("Folder"), spawn, 3, 120)
+		Hurricane.drift(roblox, eggs, spawn, 120, 45, 45)
+		t.expect(math.abs(eggs[1].CFrame.Position.Y - 13) < 1e-6, "within reach at the end")
+	end)
+
+	t.test("an egg goes only once a reward lands; policy picks Breeze or a hatch", function()
+		local folder = roblox.Instance.new("Folder")
+		local egg = Hurricane.eggs(roblox, folder, roblox.CFrame.new(), 1, 0)[1]
+		local log, restricted, room, near = {}, false, false, true
+		local deps = {
+			restricted = function()
+				return restricted
+			end,
+			breeze = function()
+				table.insert(log, "breeze")
+				return true
+			end,
+			hatch = function()
+				table.insert(log, "hatch")
+				return room
+			end,
+			near = function()
+				return near
+			end,
+		}
+		local held = {}
+		t.expect(not Hurricane.collect(egg, "p1", {}, deps, held), "a full inventory takes nothing")
+		t.expect(egg.Parent == folder and held[egg] == nil, "the egg stays for someone else")
+		near = false
+		t.expect(
+			not Hurricane.collect(egg, "p2", {}, deps, held) and #log == 1,
+			"too far: no reward"
+		)
+		near, restricted = true, true
+		t.expect(
+			Hurricane.collect(egg, "p3", {}, deps, held) and log[2] == "breeze",
+			"restricted: Breeze"
+		)
+		t.expect(#folder:GetChildren() == 0 and held[egg], "taken once")
+		t.expect(not Hurricane.collect(egg, "p4", {}, deps, held) and #log == 2, "never twice")
+		local other = Hurricane.eggs(roblox, folder, roblox.CFrame.new(), 1, 0)[1]
+		restricted, room = false, true
+		t.expect(Hurricane.collect(other, "p5", {}, deps, {}) and log[3] == "hatch", "else a hatch")
+	end)
 end

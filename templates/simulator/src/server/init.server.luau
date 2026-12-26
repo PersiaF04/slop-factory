@@ -730,10 +730,10 @@ local function buy(
 	choice: string?,
 	eggId: string,
 	storm: number?
-)
+): boolean
 	local hatcher = eggs[eggId]
 	if not hatcher or not Rules.isUnlocked(Config, data, eggId) then
-		return -- an egg sells only in a zone the player owns
+		return false -- an egg sells only in a zone the player owns
 	end
 	local boost = luck(player) -- lookups may yield: finish them before spending
 	boost += if boostLeft(data, "luck") > 0 then 1 else 0 -- a claimed quest boost (#849)
@@ -795,6 +795,7 @@ local function buy(
 		questProgress(player, data, "hatch", 1)
 		onboarding.did(player, "HatchEgg")
 	end
+	return hatched ~= nil
 end
 
 -- Free daily spin: spent once a day on the server (DailySpin marks it used before paying).
@@ -1627,21 +1628,33 @@ local hurricane: any = Rules.hurricane(Config)
 if hurricane then
 	local folder = Instance.new("Folder")
 	folder.Name, folder.Parent = "Hurricane", world.root
-	local function stormEgg(player: Player, data: any)
-		if policy.restricted(player) then
+	local over: CFrame = spawnAt or CFrame.new()
+	local floating, held = {}, {}
+	local eggDeps = {
+		restricted = function(player)
+			return policy.restricted(player)
+		end,
+		breeze = function(player, data)
 			local gain = gainOf(player, data) * Rules.STORM_EGG_TRAINS
-			economy:apply(
-				player,
-				data,
-				{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
-			)
-			return
-		end
-		local egg = Rules.eggFor(Config, Rules.bestZone(Config, data), function(zoneId)
-			return Rules.isUnlocked(Config, data, zoneId)
-		end)
-		buy(player, data, false, nil, egg.id, hurricane.luck)
-	end
+			local grant = { currency = Config.train.currency, amount = gain, reason = "Gameplay" }
+			if not economy:apply(player, data, grant) then
+				return false
+			end
+			rush.earned(player, gain, os.time())
+			questProgress(player, data, "earn", gain)
+			return true
+		end,
+		hatch = function(player, data)
+			local egg = Rules.eggFor(Config, Rules.bestZone(Config, data), function(zoneId)
+				return Rules.isUnlocked(Config, data, zoneId)
+			end)
+			return buy(player, data, false, nil, egg.id, hurricane.luck)
+		end,
+		near = function(player, egg) -- the server's own check, never the touch alone
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			return root ~= nil and (root.Position - egg.Position).Magnitude <= 12
+		end,
+	}
 	storm = Hurricane.new(Config, Rules, {
 		roll = function()
 			return rng:NextNumber()
@@ -1657,25 +1670,35 @@ if hurricane then
 					character:PivotTo(character:GetPivot() + Vector3.new(0, hurricane.lift, 0))
 				end
 			end
-			local over = if spawnPad then spawnPad.CFrame else CFrame.new()
-			for _, egg in Hurricane.eggs(rbx, folder, over, hurricane.eggs, hurricane.lift) do
+			floating, held = Hurricane.eggs(rbx, folder, over, hurricane.eggs, hurricane.lift), {}
+			for _, egg in floating do
 				egg.Touched:Connect(function(hit)
 					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
 					local data = player and saves.get(player)
-					if data and egg.Parent then
-						egg:Destroy()
-						stormEgg(player, data)
+					if data then
+						Hurricane.collect(egg, player, data, eggDeps, held)
 					end
 				end)
 			end
 		end,
 		finish = function()
 			folder:ClearAllChildren()
+			floating = {}
 		end,
 	}, os.time())
 	task.spawn(function()
 		while true do
 			storm.tick(os.time())
+			if storm.on then -- the eggs sink toward the pad over the storm
+				Hurricane.drift(
+					rbx,
+					floating,
+					over,
+					hurricane.lift,
+					hurricane.lasts,
+					os.time() - storm.at()
+				)
+			end
 			task.wait(1)
 		end
 	end)

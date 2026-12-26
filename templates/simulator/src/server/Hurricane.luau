@@ -76,4 +76,56 @@ function Hurricane.eggs(rbx: any, parent: any, centre: any, count: number, lift:
 	return eggs
 end
 
+-- Lowers the storm eggs from the lift height to just over the pad as the storm runs
+-- (`elapsed` of `lasts` seconds), so a player on foot can still reach one late in the storm.
+function Hurricane.drift(
+	rbx: any,
+	eggs: { any },
+	centre: any,
+	lift: number,
+	lasts: number,
+	elapsed: number
+)
+	local height = 3 + lift * math.max(0, 1 - elapsed / lasts)
+	for _, egg in eggs do
+		if egg.Parent then
+			local at = egg.CFrame.Position
+			egg.CFrame = rbx.CFrame.new(at.X, centre.Position.Y + height, at.Z)
+		end
+	end
+end
+
+-- One storm egg's reward (`deps`: restricted(player), breeze(player, data), hatch(player,
+-- data), each true once it landed). A Robux product can start the storm, so its egg is a paid
+-- random item: a player PolicyService restricts gets Breeze, everyone else a free hatch.
+function Hurricane.reward(deps: any, player: any, data: any): boolean
+	if deps.restricted(player) then
+		return deps.breeze(player, data)
+	end
+	return deps.hatch(player, data)
+end
+
+-- A touch on `egg` (`deps` also has near(player, egg), the server's own distance check). The
+-- egg is held while its reward runs (lookups yield) and goes only once a reward lands; one
+-- that can't (a full inventory, a trade in progress) leaves the egg for someone else.
+function Hurricane.collect(
+	egg: any,
+	player: any,
+	data: any,
+	deps: any,
+	held: { [any]: boolean }
+): boolean
+	if held[egg] or not egg.Parent or not deps.near(player, egg) then
+		return false
+	end
+	held[egg] = true
+	local landed = Hurricane.reward(deps, player, data)
+	if landed then
+		egg:Destroy()
+	else
+		held[egg] = nil
+	end
+	return landed
+end
+
 return Hurricane
