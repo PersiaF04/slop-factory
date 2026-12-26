@@ -48,6 +48,20 @@
         }
       }
     },
+    "workshop": {
+      "type": "object", "additionalProperties": false, "required": ["parts"],
+      "$comment": "Kite Workshop (#852 lane F): parts a kite is crafted from, one per slot (simulator Workshop).",
+      "properties": { "parts": { "type": "array", "minItems": 4, "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name", "slot", "rarity", "bonus"],
+        "properties": {
+          "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+          "name": { "type": "string", "minLength": 1 },
+          "slot": { "enum": ["sail", "frame", "tail", "charm"] },
+          "rarity": { "type": "string" },
+          "bonus": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      } } }
+    },
     "quests": {
       "type": "object", "additionalProperties": false, "required": ["daily", "weekly"],
       "$comment": "Daily challenges and weekly quests (#849): picks per UTC day and ISO week from each pool (framework Quests).",
