@@ -60,4 +60,72 @@ return function(t)
 		t.expect(Rules.AFK_TEXT.banner:find("%%s") ~= nil, "banner takes the banked amount")
 		t.expect(Rules.AFK_TEXT.paid:find("%%s") ~= nil, "paid takes the amount")
 	end)
+
+	t.test("the island pays the cloud's trickle, capped per session (#972)", function()
+		local s = Rules.afkIsland()
+		-- At gain 10 each second banks a whole train; at gain 1 it carries a tenth.
+		for _ = 1, 10 do
+			t.expect(Rules.afkIslandSecond(s, 10) == 1, "a train a second at gain 10")
+		end
+		t.expect(s.elapsed == 10 and s.paid == 10, "the session clock ticks")
+		local low, total = Rules.afkIsland(), 0
+		for _ = 1, 20 do
+			total += Rules.afkIslandSecond(low, 1)
+		end
+		t.expect(total == 2, `20s at gain 1 pays 2 trains, got {total}`)
+		-- The cap stops the trickle but the clock (and the chest ladder) keeps running.
+		local capped = Rules.afkIsland()
+		capped.paid = Rules.AFK_ISLAND.cap
+		t.expect(Rules.afkIslandSecond(capped, 10) == 0, "capped sessions stop paying")
+		t.expect(capped.elapsed == 1, "elapsed still ticks past the cap")
+	end)
+
+	t.test("the island's spin clock spends and restarts (#972)", function()
+		local s = Rules.afkIsland()
+		s.spinIn = 2
+		t.expect(not Rules.afkIslandSpinTake(s), "two seconds early")
+		Rules.afkIslandSecond(s, 0)
+		t.expect(not Rules.afkIslandSpinTake(s), "one second early")
+		Rules.afkIslandSecond(s, 0)
+		t.expect(Rules.afkIslandSpinTake(s), "the spin lands")
+		t.expect(s.spinIn == Rules.AFK_ISLAND.spinEvery, "the clock restarts")
+		t.expect(not Rules.afkIslandSpinTake(s), "one per interval")
+	end)
+
+	t.test("the chest ladder unlocks on the clock and pays once (#972)", function()
+		local s = Rules.afkIsland()
+		t.expect(Rules.afkIslandChest(s) == nil, "no chest before 5 minutes")
+		s.elapsed = Rules.AFK_ISLAND.chests[1].at
+		t.expect(Rules.afkIslandChest(s) == 1, "the first chest unlocks")
+		t.expect(Rules.afkIslandChestTake(s, 2) == nil, "a later chest refuses early")
+		t.expect(
+			Rules.afkIslandChestTake(s, 1) == Rules.AFK_ISLAND.chests[1].trains,
+			"the first chest pays"
+		)
+		t.expect(Rules.afkIslandChestTake(s, 1) == nil, "a claimed chest refuses again")
+		s.elapsed = Rules.AFK_ISLAND.chests[2].at
+		t.expect(Rules.afkIslandChest(s) == 2, "the next chest is next")
+		t.expect(Rules.AFK_ISLAND.chests[1].at == 300, "5 minutes")
+		t.expect(Rules.AFK_ISLAND.chests[2].at == 900, "15 minutes")
+		t.expect(Rules.AFK_ISLAND.chests[3].at == 1800, "30 minutes")
+		t.expect(Rules.AFK_ISLAND.chests[4].at == 3600, "60 minutes")
+	end)
+
+	t.test("the stay nudge flags near the idle kick, not before (#972)", function()
+		local s = Rules.afkIsland()
+		t.expect(not Rules.afkIslandStay(s), "fresh visits don't nag")
+		s.elapsed = Rules.AFK_ISLAND.stay
+		t.expect(Rules.afkIslandStay(s), "the nudge shows near the kick")
+		t.expect(
+			Rules.AFK_ISLAND.stay < 20 * 60
+				and Rules.AFK_ISLAND.chests[2].at < Rules.AFK_ISLAND.stay,
+			"the 15-minute chest lands before the kick"
+		)
+	end)
+
+	t.test("the island HUD has the strings it needs (#972)", function()
+		for _, key in { "chest", "spin", "spinReady", "stay", "back" } do
+			t.expect(Rules.AFK_ISLAND_TEXT[key] ~= nil, `missing {key}`)
+		end
+	end)
 end

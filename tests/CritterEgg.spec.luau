@@ -2,6 +2,7 @@
 local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../games/kite-rush/Config")
 local CritterEgg = require("../templates/simulator/src/server/CritterEgg")
+local fs = require("@lune/fs")
 local Economy = require("../packages/framework/src/Economy")
 local EventEgg = require("../templates/simulator/src/shared/EventEgg")
 local Inventory = require("../packages/framework/src/Inventory")
@@ -65,5 +66,14 @@ return function(t)
 		t.expect(egg.hatch("p", data, false)[1] == "storm_frog" and data.eventPity == 0, "pity")
 		local item = data.inventory.i2
 		t.expect(math.abs(item.power - 1.3 * best) < 1e-9, `power {item.power}`)
+	end)
+
+	t.test("the server wires the egg behind spec.event and sells it for no Robux", function()
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local egg = fs.readFile("templates/simulator/src/server/CritterEgg.luau")
+		t.expect(string.find(server, "if spec.event and EventEgg.spec(spec) then", 1, true), "gate")
+		t.expect(string.find(server, 'remote("HatchEventEgg"', 1, true), "the HUD's remote")
+		t.expect(string.find(egg, '"PatchworkChunk"', 1, true), "stands on a chunk")
+		t.expect(not string.find(egg, "MarketplaceService"), "no Robux purchase")
 	end)
 end
