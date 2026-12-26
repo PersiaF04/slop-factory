@@ -115,4 +115,51 @@ function PaperUi.bowTail(env: Ui.Env, opts: { count: number }): (any, (number) -
 		end
 end
 
+PaperUi.TUG = 4 -- px a pressed kite is pulled down its string
+
+-- A paper kite button named `name` (its seed): a diamond sail behind the label, with a bow
+-- tail below. Press tugs the kite down its string (and Ui.lively shrinks it); release lets it
+-- fly back. Returns the wrapper, the TextButton and `flutter(t, wind)` to swing it.
+function PaperUi.kiteButton(
+	env: Ui.Env,
+	opts: { name: string, text: string, onTap: (() -> ())? }
+): (any, any, (number, number) -> ())
+	local rbx, theme = env.rbx, env.theme
+	local wrap = rbx.Instance.new("Frame")
+	wrap.Name, wrap.BackgroundTransparency = opts.name, 1
+	local kite = rbx.Instance.new("Frame")
+	kite.Name = "Kite"
+	Ui.face(env, kite, theme.primary, 2)
+	kite.AnchorPoint, kite.Rotation = rbx.Vector2.new(0.5, 0.5), 45
+	-- A square at 0.7 of the button turned 45 degrees spans its full width corner to corner.
+	kite.Position, kite.Size = rbx.UDim2.fromScale(0.5, 0.5), rbx.UDim2.fromScale(0.7, 0.7)
+	local square = rbx.Instance.new("UIAspectRatioConstraint")
+	square.Parent, kite.Parent = kite, wrap
+	local bow = strip(env, wrap, theme.accent, 0, 0, 8, 8)
+	bow.Name, bow.AnchorPoint = "Bow", rbx.Vector2.new(0.5, 0)
+	bow.Position = rbx.UDim2.fromScale(0.5, 1)
+	local b = rbx.Instance.new("TextButton")
+	b.BackgroundTransparency, b.Text = 1, opts.text
+	b.Size = rbx.UDim2.fromScale(1, 1)
+	Ui.ink(env, b, "body")
+	if opts.onTap then
+		Ui.on(env, b, "Activated", opts.onTap)
+	end
+	Ui.on(env, b, "InputBegan", function(input: any)
+		if input.UserInputState == rbx.Enum.UserInputState.Begin then
+			kite.Position = rbx.UDim2.new(0.5, 0, 0.5, PaperUi.TUG)
+		end
+	end)
+	Ui.on(env, b, "InputEnded", function()
+		kite.Position = rbx.UDim2.fromScale(0.5, 0.5)
+	end)
+	Ui.lively(env, b)
+	b.Parent = wrap
+	return wrap,
+		b,
+		function(t: number, wind: number)
+			kite.Rotation = 45 + PaperCraft.sway(opts.name, t, wind)
+		end
+end
+
 return PaperUi
