@@ -19,5 +19,7 @@ return function(t)
 			string.find(root, 'id="Trailer"', 1, true),
 			"Root.tsx lacks the Trailer composition"
 		)
+		-- `lune run tools/skit edit` renders the "In this town" Shorts with this one (#982).
+		t.expect(string.find(root, 'id="Skit"', 1, true), "Root.tsx lacks the Skit composition")
 	end)
 end
