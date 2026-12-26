@@ -724,7 +724,15 @@ for _, egg in Rules.eggs(Config) do
 		pity = if #pity.rarities > 0 then Collectibles.new(pity) else nil,
 	}
 end
-local function buy(player: Player, data: any, restricted: boolean, choice: string?, eggId: string)
+-- `storm` (#888): a free storm-egg hatch with that much extra luck.
+local function buy(
+	player: Player,
+	data: any,
+	restricted: boolean,
+	choice: string?,
+	eggId: string,
+	storm: number?
+)
 	local hatcher = eggs[eggId]
 	if not hatcher or not Rules.isUnlocked(Config, data, eggId) then
 		return -- an egg sells only in a zone the player owns
@@ -732,12 +740,16 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 	local boost = luck(player) -- lookups may yield: finish them before spending
 	boost += if boostLeft(data, "luck") > 0 then 1 else 0 -- a claimed quest boost (#849)
 	boost += if Rules.boostLeft(data, "luck", os.time()) > 0 then 1 else 0 -- 2× Luck 15m
+	boost += storm or 0
 	local rolled: any = nil -- the egg roll's pet; nil for a chosen pet bought outright
 	local id, cost = RandomPolicy.purchase(
 		restricted,
 		hatcher.pool,
 		-- A chosen pet's direct price stays on the egg's full cost; only a roll is ever cheap.
-		if choice then hatcher.egg.cost else Rules.eggCost(Config, hatcher.egg, data),
+		if storm
+			then 0
+			elseif choice then hatcher.egg.cost
+			else Rules.eggCost(Config, hatcher.egg, data),
 		choice,
 		function()
 			local pity = hatcher.pity
@@ -820,7 +832,7 @@ local function hatchTap(player: Player, data: any, eggId: string, triple: boolea
 		return
 	end
 	lastHatch[player] = now
-	for _ = 1, Rules.hatchCount(triple, fast) do
+	for _ = 1, Rules.hatchCount(triple, fast, perkOf(player, "tripleHatch") > 0) do
 		buy(player, data, eggIsPaid and policy.restricted(player), nil, eggId)
 	end
 end
@@ -1589,10 +1601,29 @@ for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
 end
 Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
 
--- MEGA HURRICANE (#888): the storm clock publishes HurricaneAt/HurricaneEnds, and while a
--- storm runs gainOf adds its boost (x5 Breeze).
+-- MEGA HURRICANE (#888): the storm clock publishes HurricaneAt/HurricaneEnds; a storm lifts
+-- everyone, adds its boost in gainOf and floats storm eggs over the spawn pad. A storm egg is
+-- a free hatch of the player's best open egg at extra luck; a Robux product can start the
+-- storm, so it is a paid random item: a restricted player gets Breeze instead.
 local hurricane: any = Rules.hurricane(Config)
 if hurricane then
+	local folder = Instance.new("Folder")
+	folder.Name, folder.Parent = "Hurricane", world.root
+	local function stormEgg(player: Player, data: any)
+		if policy.restricted(player) then
+			local gain = gainOf(player, data) * Rules.STORM_EGG_TRAINS
+			economy:apply(
+				player,
+				data,
+				{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
+			)
+			return
+		end
+		local egg = Rules.eggFor(Config, Rules.bestZone(Config, data), function(zoneId)
+			return Rules.isUnlocked(Config, data, zoneId)
+		end)
+		buy(player, data, false, nil, egg.id, hurricane.luck)
+	end
 	storm = Hurricane.new(Config, Rules, {
 		roll = function()
 			return rng:NextNumber()
@@ -1601,8 +1632,28 @@ if hurricane then
 			workspace:SetAttribute("HurricaneAt", at)
 			workspace:SetAttribute("HurricaneEnds", ends)
 		end,
-		start = function() end,
-		finish = function() end,
+		start = function()
+			for _, player in Players:GetPlayers() do
+				local character = player.Character
+				if character and character:FindFirstChild("HumanoidRootPart") then
+					character:PivotTo(character:GetPivot() + Vector3.new(0, hurricane.lift, 0))
+				end
+			end
+			local over = if spawnPad then spawnPad.CFrame else CFrame.new()
+			for _, egg in Hurricane.eggs(rbx, folder, over, hurricane.eggs, hurricane.lift) do
+				egg.Touched:Connect(function(hit)
+					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+					local data = player and saves.get(player)
+					if data and egg.Parent then
+						egg:Destroy()
+						stormEgg(player, data)
+					end
+				end)
+			end
+		end,
+		finish = function()
+			folder:ClearAllChildren()
+		end,
 	}, os.time())
 	task.spawn(function()
 		while true do

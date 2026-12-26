@@ -192,6 +192,7 @@ end
 -- source), lifts everyone and rains storm eggs. The server publishes workspace attributes
 -- HurricaneAt (the next or current storm's start, unix seconds) and HurricaneEnds; the HUD's
 -- countdown reads them. "Skip the wait" (product action skipHurricane) moves HurricaneAt to now.
+Rules.STORM_EGG_TRAINS = 40 -- a storm egg's Breeze (in trains) for a player who can't roll one
 Rules.HURRICANE_TEXT = { warn = "%s in %ds!", on = "%s! x%d %s — %ds left" }
 function Rules.hurricane(config: any): any?
 	return (config :: any).hurricane

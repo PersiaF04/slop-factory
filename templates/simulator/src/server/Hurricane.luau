@@ -7,8 +7,8 @@ local Hurricane = {}
 export type Deps = {
 	roll: () -> number, -- server RNG in [0, 1)
 	publish: (at: number, ends: number) -> (), -- workspace HurricaneAt / HurricaneEnds
-	start: () -> (), -- a storm begins (the world lifts everyone, floats storm eggs)
-	finish: () -> (), -- a storm ends
+	start: () -> (), -- lift everyone, float the storm eggs
+	finish: () -> (), -- sweep the eggs that survived
 }
 
 function Hurricane.new(config: any, rules: any, deps: Deps, now: number)
@@ -48,6 +48,23 @@ function Hurricane.new(config: any, rules: any, deps: Deps, now: number)
 	end
 
 	return self
+end
+
+-- The storm eggs: neon eggs floating in a ring at the lifted players' height over `centre`
+-- (a CFrame), so a lifted player can grab one on the way down.
+function Hurricane.eggs(rbx: any, parent: any, centre: any, count: number, lift: number): { any }
+	local eggs = {}
+	for i = 1, count do
+		local egg = rbx.Instance.new("Part")
+		egg.Name, egg.Shape = `StormEgg{i}`, rbx.Enum.PartType.Ball
+		egg.Size, egg.Anchored, egg.CanCollide = rbx.Vector3.new(3, 4, 3), true, false
+		local turn = i / count * math.pi * 2
+		egg.CFrame = centre * rbx.CFrame.new(math.cos(turn) * 18, lift, math.sin(turn) * 18)
+		egg.Color, egg.Material = rbx.Color3.fromRGB(150, 110, 255), rbx.Enum.Material.Neon
+		egg.Parent = parent
+		table.insert(eggs, egg)
+	end
+	return eggs
 end
 
 return Hurricane

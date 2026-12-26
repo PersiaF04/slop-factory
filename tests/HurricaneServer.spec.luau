@@ -2,6 +2,7 @@
 -- storm rolled after the last ends, and Skip the Wait starting one now or right after.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
 local Hurricane = require("../templates/simulator/src/server/Hurricane")
 local Rules = require("../templates/simulator/src/shared/Rules")
 
@@ -49,5 +50,12 @@ return function(t)
 		t.expect(storm.at() == 1055, "queued straight after")
 		storm.tick(1055)
 		t.expect(storm.on and log.starts == 2, "and it starts")
+	end)
+
+	t.test("storm eggs float in a ring at the lifted height", function()
+		local spawn = roblox.CFrame.new(0, 10, 0)
+		local eggs = Hurricane.eggs(roblox, roblox.Instance.new("Folder"), spawn, 6, 120)
+		t.expect(#eggs == 6 and eggs[1].Anchored and not eggs[1].CanCollide, "six eggs")
+		t.expect(math.abs(eggs[1].CFrame.Position.Y - 130) < 1e-6, "at the lift height")
 	end)
 end
