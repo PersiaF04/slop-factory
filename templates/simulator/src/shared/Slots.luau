@@ -46,15 +46,17 @@ panel.overlay, panel.group = true, "front"
 local unlock = slot(0.6, 0.15, 0.5, 0.3, 0.5, 0.5, 20) -- "Windy Cliffs x2"
 unlock.overlay, unlock.group = true, "front"
 -- Breeze Rush (#846): the live top-3 + own-rank card while a round runs, and the winner
--- pop-up at its end; both draw over the HUD in the same front group.
+-- pop-up at its end; both draw over the HUD in the same front group. The winner pop-up
+-- is a slim toast under the notice line, never a mid-screen card (#973).
 local rushBoard = slot(0.56, 0.24, 0.5, 0.44, 0.5, 0, 24) -- "3. Playername12345678 999.9K"
 rushBoard.text[2], rushBoard.overlay, rushBoard.group = 4, true, "front"
-local rushWon = slot(0.9, 0.14, 0.5, 0.3, 0.5, 0.5, 40) -- wraps to two lines
+local rushWon = slot(0.6, 0.12, 0.5, 0.23, 0.5, 0, 26) -- wraps to two lines
 rushWon.text[2], rushWon.overlay, rushWon.group = 2, true, "front"
 -- Kite Race (#888): a live place + progress pill while a round runs, and the podium pop-up
--- at the finish; the pill sits under the AFK banner's line, the card joins the front group.
+-- at the finish; the pill sits under the AFK banner's line, the podium is the same slim
+-- toast under the notice line (#973).
 local raceLine = slot(0.56, 0.06, 0.5, 0.7, 0.5, 0, 24) -- "#2 of 5 · 640/1500"
-local raceWon = slot(0.9, 0.14, 0.5, 0.62, 0.5, 0.5, 40)
+local raceWon = slot(0.6, 0.12, 0.5, 0.23, 0.5, 0, 26)
 -- Tangle duels (#852 G): the swinging-marker bar both tangled players tap, over the HUD.
 local tangleBar = slot(0.6, 0.12, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap when it's centred!"
 tangleBar.overlay, tangleBar.group = true, "front"
