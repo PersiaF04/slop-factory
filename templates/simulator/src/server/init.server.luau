@@ -541,6 +541,7 @@ if inDune then
 		saves = saves,
 		economy = economy,
 		eventKites = EventKites,
+		eventQuests = EventQuests,
 		remote = remote,
 		event = function(name)
 			local event = Instance.new("RemoteEvent")

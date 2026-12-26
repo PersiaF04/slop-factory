@@ -5,6 +5,7 @@
 -- is the dune view (Rules.eventView). Deps are injected so specs run it under Lune.
 local DuneGround = require("./DuneGround")
 local DuneLoot = require("./DuneLoot")
+local DuneQuests = require("./DuneQuests")
 local DuneWorld = require("./DuneWorld")
 local Wurm = require("./Wurm")
 
@@ -28,14 +29,23 @@ export type Deps = {
 	placeId: number?,
 	wurmPath: any, -- the shared WurmPath module
 	income: (player: Player, data: any) -> number, -- the player's own Breeze per second
-	earned: ((player: Player, data: any, amount: number) -> ())?, -- earned Spice, for quests
-	progress: ((player: Player, data: any, kind: string, amount: number) -> ())?, -- quest kinds
+	eventQuests: any, -- the EventQuests module, run on the dune view by DuneQuests
 }
 
 function Dune.start(deps: Deps): any
 	local config, rbx = deps.config, deps.rbx
 	local event = config.event
 	local world = DuneWorld.build(rbx, deps.workspace, deps.lighting)
+	local quests = DuneQuests.start({
+		config = config,
+		eventQuests = deps.eventQuests,
+		economy = deps.economy,
+		remote = deps.remote,
+		event = deps.event,
+		income = deps.income,
+		now = os.time,
+	})
+	local progress = quests.progress
 	local lastTrain: { [Player]: number } = {}
 
 	-- Earned Spice: one economy grant, then the earnEvent hook (quests count earnings only).
@@ -44,9 +54,7 @@ function Dune.start(deps: Deps): any
 		if amount <= 0 or not deps.economy:apply(player, data, grant) then
 			return false
 		end
-		if deps.earned then
-			deps.earned(player, data, amount)
-		end
+		progress(player, data, "earnEvent", amount)
 		return true
 	end
 
@@ -70,6 +78,7 @@ function Dune.start(deps: Deps): any
 		player:SetAttribute("EventKites", deps.eventKites.owned(config, data))
 		player:SetAttribute("EventTitle", data.eventTitle)
 		player:SetAttribute("EventHat", data.eventHat)
+		quests.joined(player, data)
 	end
 	-- Thermals and mesa chests: DuneSync tells the HUD what paid ("thermal"/"chest", amount).
 	local sync = deps.event("DuneSync")
@@ -79,7 +88,7 @@ function Dune.start(deps: Deps): any
 		thermals = DuneWorld.THERMALS,
 		radius = DuneWorld.THERMAL_RADIUS,
 		pay = pay,
-		progress = deps.progress or function() end,
+		progress = progress,
 		notify = function(player, kind, amount)
 			sync:FireClient(player, kind, amount)
 		end,
@@ -107,8 +116,8 @@ function Dune.start(deps: Deps): any
 		placeId = deps.placeId,
 		progress = function(player, kind, amount)
 			local data = deps.saves.get(player)
-			if data and deps.progress then
-				deps.progress(player, data, kind, amount)
+			if data then
+				progress(player, data, kind, amount)
 			end
 		end,
 		publish = function(player, state)
@@ -147,7 +156,7 @@ function Dune.start(deps: Deps): any
 		notify = function(player, kind)
 			sync:FireClient(player, kind, 0)
 		end,
-		progress = deps.progress or function() end,
+		progress = progress,
 		best = function(_player, data)
 			return ((data.eventQuests or {}).progress or {})[glideStep] or 0
 		end,
