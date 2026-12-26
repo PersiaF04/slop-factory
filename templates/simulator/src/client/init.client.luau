@@ -2254,11 +2254,15 @@ if settingsCard then
 end
 -- Kite Workshop card (#852 lane F): the parts and kites the server sends on WorkshopSync. Craft
 -- sends CraftKite with the best owned part per slot (Workshop.best), in Workshop.SLOTS order;
--- each crafted kite has a Fly button (FlyKite). The top bar's Workshop icon opens it.
+-- each crafted kite has a Fly button (FlyKite). A Workshop button at the top of the Shop opens
+-- it, since the top bar keeps to four menus (#722).
 if Config.workshop then
 	local text = Rules.WORKSHOP_TEXT
 	local card, body = list(text.title, HUE.shop)
 	roots.workshop = card
+	button(text.title, section(shop, 0), function()
+		Panels.toggle(roots, "workshop")
+	end, HUE.goals)
 	local craftRemote = remotes:WaitForChild("CraftKite") :: RemoteEvent
 	local flyRemote = remotes:WaitForChild("FlyKite") :: RemoteEvent
 	local pick: { [string]: string }? = nil
@@ -2317,16 +2321,6 @@ Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
-local workshopMenu = nil
-if Config.workshop then
-	workshopMenu = {
-		id = "menu:workshop",
-		label = Rules.WORKSHOP_TEXT.title,
-		open = function()
-			Panels.toggle(roots, "workshop")
-		end,
-	}
-end
 local topbar = Topbar.mount(
 	TopbarPlus,
 	{
@@ -2358,7 +2352,6 @@ local topbar = Topbar.mount(
 				Panels.toggle(roots, "settings")
 			end,
 		},
-		workshopMenu, -- last: nil (the list ends) for a game without a Kite Workshop
 	},
 	cueState,
 	function()

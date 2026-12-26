@@ -228,7 +228,7 @@ return function(t)
 		t.expect(string.format(text.need, missing) == "Find a charm part to craft", text.need)
 	end)
 
-	t.test("the simulator's Workshop card crafts, flies and opens from the top bar", function()
+	t.test("the simulator's Workshop card crafts, flies and opens from the Shop", function()
 		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
 		for _, needle in
 			{
@@ -236,8 +236,7 @@ return function(t)
 				"craftRemote:FireServer(table.unpack(ids))",
 				"flyRemote:FireServer(i)",
 				'remotes:WaitForChild("WorkshopSync")',
-				'id = "menu:workshop"',
-				"workshopMenu, --",
+				'Panels.toggle(roots, "workshop")',
 			}
 		do
 			t.expect(string.find(client, needle, 1, true) ~= nil, needle)
