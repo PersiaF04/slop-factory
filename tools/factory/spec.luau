@@ -11,6 +11,7 @@ local Collectibles = require("../../packages/framework/src/Collectibles")
 local Ladder = require("./ladder")
 local LiveEvents = require("../../packages/framework/src/LiveEvents")
 local Localization = require("./localization")
+local Quests = require("../../packages/framework/src/Quests")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
 local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
@@ -181,6 +182,12 @@ local CHECKS = {
 			if item.zone ~= nil and not eggs[item.zone] then
 				local path = `collection.collectibles[{index}].zone`
 				table.insert(errors, `{path}: {item.zone} is not a zone with an egg`)
+			end
+		end
+		-- Daily challenges and weekly quests (#849): the checks the schema can't express.
+		if spec.quests then
+			for _, message in Quests.validate(spec.quests, spec.currencies) do
+				table.insert(errors, `quests.{message}`)
 			end
 		end
 		-- Redeem codes (#843): a reward pays a known currency amount or a known pet, once.

@@ -48,6 +48,51 @@
         }
       }
     },
+    "quests": {
+      "type": "object", "additionalProperties": false, "required": ["daily", "weekly"],
+      "$comment": "Daily challenges and weekly quests (#849): picks per UTC day and ISO week from each pool (framework Quests).",
+      "properties": { "daily": {
+        "type": "object", "additionalProperties": false, "required": ["picks", "pool"],
+        "properties": {
+          "picks": { "type": "integer", "minimum": 1 },
+          "pool": { "type": "array", "minItems": 1, "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "kind", "goal", "reward"],
+            "properties": {
+              "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+              "kind": { "enum": ["train", "earn", "hatch", "unlockZone", "rebirth", "playMinutes"] },
+              "goal": { "type": "number", "exclusiveMinimum": 0 },
+              "reward": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "currency": { "type": "string" }, "amount": { "type": "number", "exclusiveMinimum": 0 },
+                  "boost": { "type": "string", "$comment": "a timed boost, e.g. luck or breeze" }, "minutes": { "type": "number", "exclusiveMinimum": 0 }
+                }
+              }
+            }
+          } }
+        }
+      }, "weekly": {
+        "type": "object", "additionalProperties": false, "required": ["picks", "pool"],
+        "properties": {
+          "picks": { "type": "integer", "minimum": 1 },
+          "pool": { "type": "array", "minItems": 1, "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "kind", "goal", "reward"],
+            "properties": {
+              "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+              "kind": { "enum": ["train", "earn", "hatch", "unlockZone", "rebirth", "playMinutes"] },
+              "goal": { "type": "number", "exclusiveMinimum": 0 },
+              "reward": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "currency": { "type": "string" }, "amount": { "type": "number", "exclusiveMinimum": 0 },
+                  "boost": { "type": "string", "$comment": "a timed boost, e.g. luck or breeze" }, "minutes": { "type": "number", "exclusiveMinimum": 0 }
+                }
+              }
+            }
+          } }
+        }
+      } }
+    },
     "zones": {
       "type": "array", "minItems": 1,
       "items": {
