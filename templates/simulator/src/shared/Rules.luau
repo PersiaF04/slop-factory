@@ -175,9 +175,15 @@ function Rules.luck(config: any, owns: (passId: number) -> boolean): number
 	return 1 + Rules.passPerk(config, owns, "luck")
 end
 
--- Equip slots: the spec's base, the rebirth critterSlot perks and the +3 Pet Slots pass.
-function Rules.equipSlots(config: any, rebirthSlots: number, passSlots: number): number
-	return config.inventory.slots + rebirthSlots + passSlots
+-- Equip slots: the spec's base, the rebirth critterSlot perks, the +3 Pet Slots pass and
+-- any Index milestone slots (#888).
+function Rules.equipSlots(
+	config: any,
+	rebirthSlots: number,
+	passSlots: number,
+	indexSlots: number?
+): number
+	return config.inventory.slots + rebirthSlots + passSlots + (indexSlots or 0)
 end
 
 -- Rebirth Rocket (`rebirthGain`): a rebirth counts 1 + gain. The count stays whole (zone gates,
@@ -335,6 +341,51 @@ function Rules.owned(inventory: { [string]: any }?): { [string]: boolean }
 	return owned
 end
 
+-- Index milestones (#888): the player's Index is the distinct collectibles they own; each
+-- `collection.milestones` entry hit pays `breeze` to the stack and `slots` to equipSlots.
+function Rules.indexCount(config: any, data: any): number
+	local owned, count = Rules.owned(data.inventory), 0
+	for _, pet in config.collection.collectibles do
+		if owned[pet.id] then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Every milestone with a `hit` flag, in spec order; the Index card shows them all.
+function Rules.indexMilestones(config: any, data: any): { any }
+	local count = data and Rules.indexCount(config, data) or 0
+	local out = {}
+	for _, m in config.collection.milestones or {} do
+		table.insert(
+			out,
+			{ at = m.at, breeze = m.breeze or 0, slots = m.slots or 0, hit = count >= m.at }
+		)
+	end
+	return out
+end
+
+function Rules.indexBreeze(config: any, data: any): number
+	local total = 0
+	for _, m in Rules.indexMilestones(config, data) do
+		if m.hit then
+			total += m.breeze
+		end
+	end
+	return total
+end
+
+function Rules.indexSlots(config: any, data: any): number
+	local total = 0
+	for _, m in Rules.indexMilestones(config, data) do
+		if m.hit then
+			total += m.slots
+		end
+	end
+	return total
+end
+
 -- The pet-source bonus from complete sets.
 function Rules.setBonus(config: any, data: any): number
 	local owned, bonus = Rules.owned(data.inventory), 0
@@ -366,6 +417,7 @@ function Rules.stack(
 		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
 		kite = { Workshop.flown(data) }, -- the flown Kite Workshop kite (#852)
 		eventKite = { EventKites.bonus(config, data) },
+		index = { Rules.indexBreeze(config, data) }, -- Index milestone buffs (#888)
 	}
 end
 

@@ -204,7 +204,23 @@
         }
       }
     },
-    "collection": { "type": "object", "required": ["rarities", "collectibles"] },
+    "collection": {
+      "type": "object", "required": ["rarities", "collectibles"],
+      "properties": {
+        "milestones": {
+          "$comment": "Index milestone buffs (#888): indexing `at` distinct collectibles pays `breeze` (a stack multiplier) and `slots` (extra equip slots).",
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["at"],
+            "properties": {
+              "at": { "type": "integer", "minimum": 1 },
+              "breeze": { "type": "number", "minimum": 0 },
+              "slots": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
     "egg": {
       "type": "object", "additionalProperties": false, "required": ["name", "currency", "cost"],
       "properties": {
