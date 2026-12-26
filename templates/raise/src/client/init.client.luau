@@ -24,8 +24,6 @@ local Ui = require(ReplicatedStorage.Framework.Ui)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local remotes = ReplicatedStorage:WaitForChild("RaiseRemotes")
 local player = Players.LocalPlayer
-local accent = Color3.fromHex(Config.theme.accent)
-local primary = Color3.fromHex(Config.theme.primary)
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "RaiseUI", false
