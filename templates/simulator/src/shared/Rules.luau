@@ -311,7 +311,12 @@ Rules.SPIN = {
 }
 -- Gust Riding's Train button (#852): hold to pull, and the cue while a gust is in its window.
 Rules.PULL_TEXT = { hold = "Hold to pull", release = "Release!", perfect = "Perfect Pull x%d!" }
-Rules.SPIN_TEXT = { ready = "Free spin!", wait = "Spin in %s", won = "%s: +%s %s" }
+Rules.SPIN_TEXT = {
+	ready = "Free spin!",
+	wait = "Spin in %s",
+	won = "%s: +%s %s",
+	extra = "Extra spin R$%s",
+}
 function Rules.spinActive(lastTrain: number?, now: number): boolean
 	return lastTrain ~= nil and now - lastTrain <= Rules.SPIN.active
 end
@@ -522,8 +527,8 @@ Rules.GOAL_TEXT = {
 	upgrade = "Buy %s Lv %d",
 	egg = "Hatch a %s",
 	zone = "Unlock %s",
-	zoneGate = "Unlock %s at %d rebirths",
-	rebirth = "Rebirth at %s %s: x%s", -- short enough for one line on a phone (#722)
+	zoneGate = "%s: %d rebirths",
+	rebirth = "Rebirth: x%s at %s", -- one line in the phone goal bar (#722)
 	index = "Find every pet: %d/%d",
 }
 
@@ -571,8 +576,7 @@ function Rules.goals(config: any, seen: any): { any }
 	local rebirth = config.rebirth
 	local cost = math.floor(rebirth.baseCost * rebirth.growth ^ seen.rebirths)
 	local multiplier = tostring(1 + rebirth.bonusPerRebirth * (seen.rebirths + 1))
-	local currency = rebirth.currency
-	local label = string.format(text.rebirth, Rules.abbreviate(cost), currency, multiplier)
+	local label = string.format(text.rebirth, multiplier, Rules.abbreviate(cost))
 	table.insert(queue, { id = `rebirth:{seen.rebirths}`, text = label, progress = toward(cost) })
 	local found, total = 0, #config.collection.collectibles
 	for _, pet in config.collection.collectibles do
@@ -642,6 +646,7 @@ function Rules.questReward(reward: any): string
 end
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
+	quests = "🎁 Quests", -- the present button: weeklies and challenges
 	need = "Need %s",
 	owned = "Owned",
 	go = "Go",
@@ -841,6 +846,28 @@ end
 -- per zone. `pot`/`reward` count un-multiplied trains — the server's gain path scales them.
 Rules.PINATA_TEXT = { name = "Storm Piñata", left = "%d hits" }
 Rules.OBBY = { chest = "ObbyChest" }
+-- Kite Race (#888): the lobby opens `lobby` seconds before each `every` boundary and the
+-- round starts on it; the podium pays `prizes` (finishing order) in `currency`.
+Rules.RACE_TEXT = {
+	title = "Kite Race",
+	lobby = "Race in %ds",
+	go = "GO!",
+	podium = { "1st", "2nd", "3rd" },
+	slow = "Ouch!",
+	boost = "Boost!",
+}
+function Rules.race(config: any, now: number): (boolean, number)
+	local race = Rules.minigames(config).race
+	if not race then
+		return false, 0
+	end
+	local into = now % race.every
+	return into >= race.every - race.lobby, race.every - into
+end
+function Rules.racePrizes(config: any): { any }
+	local race = Rules.minigames(config).race or {}
+	return { prizes = race.prizes or { 25, 15, 10 }, currency = race.currency }
+end
 function Rules.minigames(config: any): any
 	return config.minigames or {}
 end
@@ -1021,6 +1048,32 @@ function Rules.defaults(config: any): { [string]: any }
 		redeemed = {},
 		parts = {},
 		kites = {},
+	}
+end
+
+-- Action product handlers for Monetization (#3, #888): Receipts runs them with the save it
+-- records the purchase in, so they are pure and never yield. `spinDay` is the server's UTC
+-- day index; the live side-effects (attributes) are wrapped on the server side.
+function Rules.actions(
+	_config: any,
+	spinDay: (() -> number)?
+): { [string]: (any, any, any) -> boolean }
+	local day = if spinDay then spinDay() else 0
+	return {
+		-- Extra Spin: a bought spin banks on the save (data.spin.extra) and survives the
+		-- day rollover — the same shape DailySpin.grant writes.
+		extraSpin = function(_, data)
+			local spin = data.spin
+			if spin == nil or spin.day ~= day then
+				spin = { day = day, played = 0, used = 0, extra = spin and spin.extra or 0 }
+				data.spin = spin
+			end
+			if spin.used == true then -- pre-multi-spin saves marked the one spin used
+				spin.used = 1
+			end
+			spin.extra = (spin.extra or 0) + 1
+			return true
+		end,
 	}
 end
 

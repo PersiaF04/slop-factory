@@ -16,6 +16,7 @@ local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
 local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
 local SkyJourney = require("../../templates/simulator/src/shared/SkyJourney")
+local SkyRings = require("../../templates/simulator/src/shared/SkyRings")
 local Workshop = require("../../templates/simulator/src/shared/Workshop")
 local Style = require("../../packages/framework/src/Style")
 local Transform = require("../../packages/framework/src/Transform")
@@ -130,6 +131,18 @@ local function checkMinigames(spec: any, errors: { string })
 	local obby = games.obby or {}
 	obby.cooldown, obby.reward = obby.cooldown or 600, obby.reward or 40
 	games.obby = obby
+	local race = games.race or {}
+	race.every, race.lobby = race.every or 900, race.lobby or 20
+	if race.lobby >= race.every then
+		table.insert(errors, "minigames.race.lobby: must be shorter than race.every")
+	end
+	race.course, race.lanes, race.speed = race.course or 1500, race.lanes or 3, race.speed or 40
+	race.currency = race.currency or spec.currencies[2] or spec.currencies[1]
+	if not table.find(spec.currencies or {}, race.currency) then
+		table.insert(errors, `minigames.race.currency: {race.currency} is not a spec currency`)
+	end
+	race.prizes = race.prizes or { 25, 15, 10 }
+	games.race = race
 	spec.minigames = games
 end
 
@@ -217,6 +230,10 @@ local CHECKS = {
 			for _, message in Workshop.validate(spec.workshop, rarities) do
 				table.insert(errors, `workshop.{message}`)
 			end
+		end
+		-- Sky Rings (#852 lane D): trails never overlap.
+		for _, message in if spec.rings then SkyRings.validate(spec.rings) else {} do
+			table.insert(errors, `rings.{message}`)
 		end
 		-- Redeem codes (#843): a reward pays a known currency amount or a known pet, once.
 		local pets = collection.byId

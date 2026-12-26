@@ -57,7 +57,7 @@ The factory only records and recommends. The owner approves every spec, release,
 | `rpg` | RPG | Picks a class, levels up, quests and runs dungeons | Bot and economy sim pass |
 | `fighter` | Fighter | Trains stats, learns techniques, transforms and raids bosses | Bot and economy sim pass |
 
-Every template's full loop is in [docs/templates.md](docs/templates.md). Its score against the strength bar is in [the scorecard](docs/scorecard.md).
+Every template's full loop is in [docs/templates.md](docs/templates.md). The paper-craft sky look coming to Kite Rush's HUD (torn-paper sails on swaying string, a bow-tail level bar) starts in the framework's [paper-craft sky kit](docs/framework.md#paper-craft-sky-kit). Its score against the strength bar is in [the scorecard](docs/scorecard.md).
 
 ## Quick start
 
