@@ -10,7 +10,12 @@ local Rush = {}
 function Rush.new(
 	config: any,
 	Rules: any,
-	deps: { save: (any) -> any?, players: () -> { any }, publish: (any, { any }) -> () }
+	deps: {
+		save: (any) -> any?,
+		players: () -> { any },
+		publish: (any, { any }) -> (),
+		aura: ((any, number) -> ())?,
+	}
 )
 	local event = Rules.rushEvent(config)
 	local scores, running, lastPush = {}, false, 0
