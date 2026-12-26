@@ -1770,14 +1770,14 @@ if settingsCard then
 		BackgroundTransparency = 1,
 		LayoutOrder = 0,
 	}, settingsCard)
-	button(Rules.MENU_TEXT.codes, codesRow, function()
+	local codesButton = button(Rules.MENU_TEXT.codes, codesRow, function()
 		Panels.toggle(roots, "perks")
 		task.defer(function()
 			perksList.CanvasPosition = Vector2.new(0, perksList.AbsoluteCanvasSize.Y)
 			codeBox:CaptureFocus()
 		end)
-	end, HUE.perks).Parent.Size =
-		UDim2.fromScale(1, 1) -- device-check: ignore (inside a slot-placed card)
+	end, HUE.perks);
+	(codesButton.Parent :: any).Size = UDim2.fromScale(1, 1) -- device-check: ignore (inside a slot-placed card)
 end
 Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
