@@ -2,10 +2,11 @@
 -- Owned collectibles in the player's save: data.inventory[uid] = { id, equipped, power? }.
 -- `power`, when set, is that item's own bonus (an event critter's, #981) over its collectible's.
 -- Uids are server-issued strings ("i1", "i2", ...) so saves stay string-keyed.
+-- Fuse (#888): `form` is a fused finish ("golden", "storm_charged"); it leaves `id` alone.
 
 local Collectibles = require("./Collectibles")
 
-export type Item = { id: string, equipped: boolean, power: number? }
+export type Item = { id: string, equipped: boolean, power: number?, form: string? }
 export type Options = {
 	collection: Collectibles.Collection,
 	capacity: number,

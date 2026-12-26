@@ -12,6 +12,7 @@ local Ladder = require("./ladder")
 local LiveEvents = require("../../packages/framework/src/LiveEvents")
 local Localization = require("./localization")
 local Quests = require("../../packages/framework/src/Quests")
+local Fuse = require("../../templates/simulator/src/shared/Fuse")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
 local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
@@ -238,6 +239,10 @@ local CHECKS = {
 			for _, message in Workshop.validate(spec.workshop, rarities) do
 				table.insert(errors, `workshop.{message}`)
 			end
+		end
+		-- Fuse machine (#888): forms by id, shards pay the Enchant altar's sink.
+		for _, message in if spec.fuse then Fuse.validate(spec.fuse) else {} do
+			table.insert(errors, `fuse.{message}`)
 		end
 		-- Sky Rings (#852 lane D): trails never overlap.
 		for _, message in if spec.rings then SkyRings.validate(spec.rings) else {} do
