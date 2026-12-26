@@ -86,6 +86,7 @@ return {
 	},
 	-- Kite Workshop (#852): one part per slot crafts a kite; its bonus is the parts' sum.
 	workshop = {
+		dropChance = 0.1, -- a Perfect Pull's chance of a part
 		parts = {
 			{
 				id = "patch_sail",

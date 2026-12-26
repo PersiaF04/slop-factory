@@ -19,7 +19,7 @@ local function spec()
 		parts,
 		{ id = "sail_b", name = "Storm Sail", slot = "sail", rarity = "Rare", bonus = 0.5 }
 	)
-	return { parts = parts }
+	return { dropChance = 0.25, parts = parts }
 end
 
 local PICK = { sail = "sail_b", frame = "frame_a", tail = "tail_a", charm = "charm_a" }
@@ -62,6 +62,7 @@ return function(t)
 			bad.parts[3].slot = "string"
 			bad.parts[4].rarity = "Mythic"
 			bad.parts[5].bonus = 0
+			bad.dropChance = 2
 			local errors = table.concat(Workshop.validate(bad, RARITIES), "; ")
 			for _, needle in
 				{
@@ -70,6 +71,7 @@ return function(t)
 					"parts[4].rarity: unknown Mythic",
 					"parts[5].bonus: needs a positive number",
 					"parts: no frame part",
+					"dropChance: needs a number above 0",
 				}
 			do
 				t.expect(string.find(errors, needle, 1, true) ~= nil, `{needle} in {errors}`)
@@ -94,4 +96,12 @@ return function(t)
 			)
 		end
 	)
+
+	t.test("a Perfect Pull drops a part under the drop chance, weighted by rarity", function()
+		local weights = { Common = 3, Rare = 1 } -- four Commons (12) then sail_b (1) of 13
+		t.expect(Workshop.drop(spec(), weights, 0.25, 0) == nil, "chance at dropChance: no part")
+		t.expect(Workshop.drop(spec(), weights, 0.2, 0).id == "sail_a", "the first part")
+		t.expect(Workshop.drop(spec(), weights, 0.2, 11.9 / 13).id == "charm_a", "the last Common")
+		t.expect(Workshop.drop(spec(), weights, 0.2, 12.5 / 13).id == "sail_b", "the Rare")
+	end)
 end
