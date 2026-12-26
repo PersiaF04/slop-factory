@@ -1,6 +1,8 @@
 --!strict
 -- Pure simulator rules shared by server and client (the client only uses them for display).
 
+local Workshop = require("./Workshop")
+
 local Rules = {}
 
 -- Breeze earned by one training click.
@@ -76,14 +78,15 @@ function Rules.buyUpgrade(config: any, economy: any, owner: any, data: any): (bo
 end
 
 -- The pet a full inventory lets go for a new hatch (#793): the least valuable unequipped one
--- the player keeps another copy of, never one `held(uid)` says is busy (in an open trade), and
--- a copy on its way out in a trade never counts as the one kept, so the index and its set
--- bonuses never lose a pet. Nil when there is no such spare.
+-- the player holds another copy of, never one `held(uid)` says is busy (in an open trade), so
+-- the index and its set bonuses never lose a pet. Nil when there is no such spare.
 function Rules.spare(config: any, data: any, held: ((uid: string) -> boolean)?): string?
 	local copies, best, bestValue = {}, nil, math.huge
 	for uid, item in data.inventory or {} do
-		local kept = not (held and held(uid))
-		copies[item.id] = (copies[item.id] or 0) + (if kept then 1 else 0)
+		-- A copy leaving in an open trade keeps nothing: only unheld copies count as kept.
+		if not (held and held(uid)) then
+			copies[item.id] = (copies[item.id] or 0) + 1
+		end
 	end
 	for uid, item in data.inventory or {} do
 		local pet = Rules.pet(config, item.id)
@@ -109,8 +112,8 @@ function Rules.hatch(
 	cost: number?,
 	held: ((uid: string) -> boolean)?
 ): (string?, string?)
-	if next(data.pendingTrades or {}) ~= nil then
-		return nil, "trade in progress" -- a journalled swap still needs its uids and its room
+	if next(data.pendingTrades or {}) then
+		return nil, "trade in progress" -- a hatch mid-trade could drop a copy the swap promised
 	end
 	local spare = nil
 	if inventory:count(data) >= inventory.capacity then
@@ -284,6 +287,7 @@ function Rules.stack(
 		pet = pet,
 		pass = { passBonus },
 		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
+		kite = { Workshop.flown(data) }, -- the flown Kite Workshop kite (#852)
 	}
 end
 
@@ -299,6 +303,8 @@ Rules.SPIN = {
 		{ name = "Jackpot", weight = 5, amount = 1000 },
 	},
 }
+-- Gust Riding's Train button (#852): hold to pull, and the cue while a gust is in its window.
+Rules.PULL_TEXT = { hold = "Hold to pull", release = "Release!", perfect = "Perfect Pull x%d!" }
 Rules.SPIN_TEXT = { ready = "Free spin!", wait = "Spin in %s", won = "%s: +%s %s" }
 function Rules.spinActive(lastTrain: number?, now: number): boolean
 	return lastTrain ~= nil and now - lastTrain <= Rules.SPIN.active
@@ -639,6 +645,11 @@ Rules.HUD_TEXT = {
 	rebirth = "Rebirth",
 	zoneUnlocked = "Zone unlocked!",
 	zoneName = "%s  x%s",
+	redeem = "Redeem",
+	codeBox = "Enter a code",
+	codeHint = "Type a code, then Redeem",
+	codeWait = "Checking...",
+	codeOops = "Try again in a moment",
 }
 -- Keyboard and gamepad shortcuts for the menus (device/Actions; KeyCode names). Daily (F3,
 -- ButtonL1), Settings (F4, ButtonY) and Leaderboards (L, ButtonX) bind in their panels.
@@ -694,7 +705,7 @@ Rules.RUSH_TEXT = {
 	on = "Breeze Rush! %d:%02d to earn the most %s",
 	soon = "Next Breeze Rush in %d min",
 	won = "%s wins Breeze Rush with %s %s!",
-	you = "You won %s!",
+	you = "You won Breeze Rush! %s for %d min!",
 }
 
 -- The schedule `config.event` overrides; the spec fills it, Config-only callers get defaults.
@@ -847,7 +858,8 @@ function Rules.redeem(config: any, data: any, input: any, now: number): { [strin
 end
 
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
--- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed.
+-- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed; v5 the
+-- Kite Workshop's parts and crafted kites (#852).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -860,6 +872,10 @@ Rules.migrations = {
 	end,
 	[3] = function(data: any): any -- v4: redeem codes, none used yet
 		data.redeemed = data.redeemed or {}
+		return data
+	end,
+	[4] = function(data: any): any -- v5: Kite Workshop, no parts or kites yet
+		data.parts, data.kites = data.parts or {}, data.kites or {}
 		return data
 	end,
 }
@@ -906,6 +922,8 @@ function Rules.defaults(config: any): { [string]: any }
 		lastSeen = 0,
 		upgrade = 0,
 		redeemed = {},
+		parts = {},
+		kites = {},
 	}
 end
 

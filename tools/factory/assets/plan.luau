@@ -11,6 +11,10 @@ local SOUNDS: { [string]: { { string } } } = {
 		{ "train", "a quick airy whoosh, light and satisfying, for tapping to train" },
 		{ "hatch", "an egg cracking open followed by a sparkly reveal chime" },
 		{ "rebirth", "a rising magical chime that resolves on a bright chord" },
+		{
+			"rushTap",
+			"a goofy rubbery squeak-boing, light and silly, for a ridiculous winner aura",
+		},
 	},
 	obby = {
 		{ "checkpoint", "a bright two-note ding for reaching a checkpoint" },
