@@ -129,7 +129,8 @@ liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 150
 # Sky Rings (#852): a 5-ring trail every minute for 20 s; each ring pays 20 Trains, x2 for all five.
 rings: { every: 60, open: 20, count: 5, radius: 8, pay: 20, full: 2, rare: 0.05 }
 # Launch codes typed into the HUD's Codes row (#843); each redeems once per save.
-# Kite Workshop (#852): a Perfect Pull may drop a part (rarity-weighted); one per slot crafts a kite.
+# Kite Workshop (#852): a Perfect Pull or a Sky Rings run may drop a part (rarity-weighted); one per
+# slot crafts a kite.
 workshop:
   dropChance: 0.1
   # One Rare or Legendary drop in 20 comes shiny, at 1.5 times its bonus in a kite.

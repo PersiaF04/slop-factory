@@ -171,6 +171,20 @@ return function(t)
 		)
 	end)
 
+	t.test(
+		"a Perfect Pull and a finished Sky Rings run both drop parts through dropPart",
+		function()
+			local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+			local function count(pattern: string): number
+				return select(2, string.gsub(server, pattern, ""))
+			end
+			t.expect(count("Workshop%.drop%(") == 1, "one Workshop.drop call, inside dropPart")
+			t.expect(count("if pull%.perfect then%s+dropPart%(player, data%)") == 1, "Perfect Pull")
+			local ring = "inventorySync:FireClient%(player, data%.inventory%)%s+end%s+dropPart%("
+			t.expect(count(ring) == 1, "the Sky Rings pay drops after its rare critter")
+		end
+	)
+
 	t.test("Kite Rush's shiny block is valid and the server rolls it on each drop", function()
 		local kite = require("../games/kite-rush/Config")
 		local rarities = {}

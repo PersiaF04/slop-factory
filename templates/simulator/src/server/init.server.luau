@@ -52,6 +52,7 @@ local Pinata = require(script.Pinata)
 local Rings = require(script.Rings)
 local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Race = require(script.Race)
+local Catch = require(script.Catch)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -303,6 +304,18 @@ for _, rarity in Config.collection.rarities do
 	partWeights[rarity.name] = rarity.weight
 end
 
+-- A Perfect Pull or a finished Sky Rings run may drop a Workshop part (spec workshop.dropChance).
+local function dropPart(player: Player, data: any)
+	local part = Config.workshop
+		and Workshop.drop(Config.workshop, partWeights, math.random(), math.random())
+	if part then -- a rare one may come shiny, counted apart as its id plus Workshop.SHINY
+		local shiny = Workshop.isShiny(Config.workshop, part, math.random())
+		local id = if shiny then part.id .. Workshop.SHINY else part.id
+		data.parts[id] = (data.parts[id] or 0) + 1
+		workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
+	end
+end
+
 -- Gust Riding (#852, spec train.gust): hold to pull the string, release as a gust passes. The
 -- seed is published so clients draw the same gusts; pulls are judged on the server's clock.
 local pulls: { [Player]: Gust.State } = {}
@@ -320,14 +333,8 @@ if Config.train.gust then
 			player:SetAttribute("GustMult", pull.mult) -- the client's Perfect burst reads this
 			tapTrain(player, data, pull.mult)
 		end
-		if pull.perfect and Config.workshop then -- a Perfect Pull may drop a Workshop part
-			local part = Workshop.drop(Config.workshop, partWeights, math.random(), math.random())
-			if part then -- a rare one may come shiny, counted apart as its id plus Workshop.SHINY
-				local shiny = Workshop.isShiny(Config.workshop, part, math.random())
-				local id = if shiny then part.id .. Workshop.SHINY else part.id
-				data.parts[id] = (data.parts[id] or 0) + 1
-				workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
-			end
+		if pull.perfect then
+			dropPart(player, data)
 		end
 	end)
 end
@@ -786,6 +793,7 @@ if Config.rings then
 				inventory:add(data, critter)
 				inventorySync:FireClient(player, data.inventory)
 			end
+			dropPart(player, data) -- a finished run may drop a Workshop part too
 		end,
 		roll = math.random,
 	})
@@ -916,6 +924,76 @@ if Rules.minigames(Config).race then
 	end)
 end
 
+-- Gust Catch (#888): each shared-clock window rains falling stars over the plaza; a touched
+-- star pays through gainOf (every multiplier stacks) and the window totals feed the
+-- topGustStars leaderboard — the server owns counts, payout and the board.
+local gustBoard
+if Rules.minigames(Config).gust then
+	local catchSync = Instance.new("RemoteEvent")
+	catchSync.Name, catchSync.Parent = "CatchSync", remotes
+	local games = world.root:FindFirstChild("Minigames")
+	if not games then
+		games = Instance.new("Model")
+		games.Name, games.Parent = "Minigames", world.root
+	end
+	local field = Instance.new("Folder")
+	field.Name, field.Parent = "GustCatch", games
+	gustBoard = Leaderboards.new(
+		DataStoreService:GetOrderedDataStore(`{Config.name}_GustStars`),
+		{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
+	)
+	local catch -- forward-declared: the open handler below collects through it
+	catch = Catch.new(Config, Rules, {
+		open = function(stars)
+			for _, star in World.stars(Config, MapKit, rbx, field, stars, os.time()) do
+				star.Touched:Connect(function(hit)
+					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+					if player and catch.collect(player, star, os.time()) then
+						star:Destroy()
+					end
+				end)
+			end
+		end,
+		sweep = function()
+			field:ClearAllChildren()
+		end,
+		pay = function(player)
+			local data = saves.get(player)
+			if data then
+				local gain = gainOf(player, data) * Rules.starPay(Config)
+				economy:apply(
+					player,
+					data,
+					{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
+				)
+				rush.earned(player, gain, os.time())
+				questProgress(player, data, "earn", gain)
+			end
+		end,
+		finish = function(caught)
+			for player, count in caught do
+				local data = saves.get(player)
+				if data and count > 0 then
+					data.gustStars = (data.gustStars or 0) + count
+					gustBoard.submit(player.UserId, data.gustStars)
+				end
+			end
+		end,
+		publish = function(player, state)
+			catchSync:FireClient(player, state)
+		end,
+	})
+	Players.PlayerRemoving:Connect(function(player)
+		catch.leave(player)
+	end)
+	task.spawn(function()
+		while true do
+			catch.tick(os.time())
+			task.wait(1)
+		end
+	end)
+end
+
 -- Global rebirth leaderboard (show-off goal): scores are written by the server on rebirth,
 -- on leave and through Milestones when a moment marks; the client panel pulls pages
 -- through the guarded LeaderboardRequest remote (#324).
@@ -928,7 +1006,7 @@ for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
 	event.Name = name
 	event.Parent = remotes
 end
-Leaderboards.serve(remotes, { topRebirths = board })
+Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
 
 -- Badges award on marked moments (#324); badgeId is a placeholder until publish creates it.
 local badgeIds: { [string]: number } = {}
