@@ -24,7 +24,7 @@ return {
 	},
 	-- The Tempest weekend event (#981), trimmed to what the rules read: `publish` for the
 	-- Dev-place override, plus the window, currency and raid clock the HUD counts down.
-	publish = { devPlaceId = 99340643718722 },
+	publish = { universeId = 10794713879, devPlaceId = 99340643718722, livePlaceId = 92205887522294 },
 	event = {
 		id = "patchwork-1",
 		name = "Kite-World: The Iron Sovereign's Tempest",
