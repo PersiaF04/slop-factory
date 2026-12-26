@@ -15,11 +15,11 @@ local function zoned(): any
 	local config = serde.decode("json", serde.encode("json", Config))
 	config.zones[2].egg = { name = "Cliff Egg", cost = 4000 }
 	config.zones[3].rebirths = 2
-	table.insert(config.collection.rarities, { name = "Mythic", weight = 1 })
+	table.insert(config.collection.rarities, { name = "Mythic", weight = 0.5 })
 	local items = config.collection.collectibles
 	table.insert(
 		items,
-		{ id = "a", name = "A", rarity = "Common", value = 1, bonus = 0.3, zone = "cliffs" }
+		{ id = "a", name = "A", rarity = "Common", value = 1, bonus = 2.5, zone = "cliffs" }
 	)
 	table.insert(
 		items,
@@ -139,6 +139,11 @@ return function(t)
 			at[unlock.goal] = at[unlock.goal] or unlock.at
 		end
 		t.expect(at["Cliff Egg"] and at["Cliff Egg"] >= at["zone cliffs"], "hatched once open")
+		local hatches = 0
+		for _, unlock in report.unlocks do
+			hatches += if unlock.goal == "Cliff Egg" then 1 else 0
+		end
+		t.expect(hatches < 50, `a 1-in-151 Mythic is no reason to hatch forever: {hatches}`)
 		t.expect(at["zone peak"] and at["zone peak"] > at["rebirth 2"], "peak waits for rebirth 2")
 		local rows = Sim.zones(report)
 		t.expect(rows[1].zone == "cliffs" and rows[2].zone == "peak" and rows[1].day == 1)
