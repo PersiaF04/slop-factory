@@ -68,6 +68,7 @@ local SPECS = {
 	KiteRushSaves = require("./KiteRushSaves.spec"),
 	KiteRushPasses = require("./KiteRushPasses.spec"),
 	KiteRushProducts = require("./KiteRushProducts.spec"),
+	KiteRushShop = require("./KiteRushShop.spec"),
 	CollectorWorld = require("./CollectorWorld.spec"),
 	GrowWorld = require("./GrowWorld.spec"),
 	SimulatorWorld = require("./SimulatorWorld.spec"),

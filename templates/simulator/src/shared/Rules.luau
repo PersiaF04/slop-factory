@@ -736,6 +736,88 @@ Rules.HUD_TEXT = {
 	codeWait = "Checking...",
 	codeOops = "Try again in a moment",
 }
+-- Perks card lines, one per pass perk or product grant (2026-12-26 passes and products).
+Rules.PERK_TEXT = {
+	bonus = "x%s %s forever",
+	autoTrain = "Trains for you, forever",
+	luck = "Luckier hatches, forever",
+	slots = "+%d critter slots, forever",
+	fastHatch = "2x faster hatches, hatch 3",
+	autoHatch = "Hatches for you, anywhere",
+	rebirthGain = "Each rebirth counts x%s",
+	warp = "Warp to any zone you own",
+	eventCurrency = "x%d event currency",
+	cosmetic = "Rainbow kite trail + tag",
+	forever = "Yours forever",
+	currency = "+%s %s",
+	boost = "x2 %s for %d min",
+	crate = "%d min of your income",
+	raidRevive = "Back on the deck mid-raid",
+	soon = "Soon",
+	timer = "%s %d:%02d",
+	timers = "x2 %s",
+	names = { breeze = "Breeze", luck = "Luck" },
+}
+
+-- A Perks row's line for a pass or product, from Rules.PERK_TEXT.
+function Rules.shopLine(config: any, item: any): string
+	local text, perk, grant = Rules.PERK_TEXT, item.perk or {}, item.grant
+	if grant and grant.currency then
+		return string.format(text.currency, Rules.abbreviate(grant.amount), grant.currency)
+	elseif grant and grant.action == "boost" then
+		return string.format(
+			text.boost,
+			text.names[grant.boost] or grant.boost,
+			grant.seconds // 60
+		)
+	elseif grant and grant.action == "crate" then
+		return string.format(text.crate, grant.seconds // 60)
+	elseif grant and text[grant.action] then
+		return text[grant.action]
+	elseif perk.bonus then
+		return string.format(text.bonus, tostring(1 + perk.bonus), config.train.currency)
+	elseif perk.slots then
+		return string.format(text.slots, perk.slots)
+	elseif perk.eventCurrency then
+		return string.format(text.eventCurrency, 1 + perk.eventCurrency)
+	elseif perk.rebirthGain then
+		return string.format(text.rebirthGain, tostring(1 + perk.rebirthGain))
+	end
+	for _, key in { "autoTrain", "luck", "fastHatch", "autoHatch", "warp", "cosmetic" } do
+		if perk[key] then
+			return text[key]
+		end
+	end
+	return text.forever
+end
+
+-- Whether the Perks card shows an item now: Static Pack (the event currency) only while the
+-- event runs, Raid Revive only during a raid, Extra Spin never (it sells on the wheel card).
+function Rules.shopShows(config: any, item: any, eventOn: boolean, raidOn: boolean): boolean
+	local grant, event = item.grant or {}, config.event or {}
+	if grant.action == "raidRevive" then
+		return raidOn
+	elseif grant.currency ~= nil and grant.currency == event.currency then
+		return eventOn
+	end
+	return grant.action ~= "extraSpin"
+end
+
+-- The HUD notice for running paid boosts (2x Breeze / 2x Luck), nil when none runs.
+function Rules.boostBanner(left: { [string]: number }): string?
+	local parts = {}
+	for _, name in { "breeze", "luck" } do
+		local s = left[name] or 0
+		if s > 0 then
+			local shown = Rules.PERK_TEXT.names[name]
+			table.insert(parts, string.format(Rules.PERK_TEXT.timer, shown, s // 60, s % 60))
+		end
+	end
+	return if #parts > 0
+		then string.format(Rules.PERK_TEXT.timers, table.concat(parts, " "))
+		else nil
+end
+
 -- Kite Workshop card text (#852 lane F), one table so it can be translated (#156).
 Rules.WORKSHOP_TEXT = {
 	title = "Workshop",
