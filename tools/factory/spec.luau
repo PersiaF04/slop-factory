@@ -241,7 +241,7 @@ local CHECKS = {
 			end
 		end
 		-- Fuse machine (#888): forms by id, shards pay the Enchant altar's sink.
-		for _, message in if spec.fuse then Fuse.validate(spec.fuse) else {} do
+		for _, message in if spec.fuse then Fuse.validate(spec.fuse, spec) else {} do
 			table.insert(errors, `fuse.{message}`)
 		end
 		-- Sky Rings (#852 lane D): trails never overlap.
