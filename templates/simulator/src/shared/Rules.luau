@@ -1546,6 +1546,8 @@ Rules.DUNE_TEXT = {
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
+	defeated = "The Mega-Wurm is beaten! +%d Spice",
+	burrowed = "The Mega-Wurm burrowed. +%d Spice",
 	open = "Open",
 }
 -- Spice-Wind thermals: gliding inside a column (within `radius` of its centre, below its top

@@ -65,10 +65,12 @@ local function rig()
 		remote = function(name, _schema, handler)
 			r.handlers[name] = handler
 		end,
-		event = function()
+		event = function(name)
 			return {
 				FireClient = function(_, _who, kind, amount)
-					table.insert(r.synced, `{kind}:{amount}`)
+					if name == "DuneSync" then
+						table.insert(r.synced, `{kind}:{amount}`)
+					end
 				end,
 			}
 		end,
@@ -78,11 +80,19 @@ local function rig()
 		clock = function()
 			return r.now
 		end,
+		serverNow = function()
+			return r.now
+		end,
+		placeId = Config.publish.devPlaceId,
+		wurmPath = require("../templates/simulator/src/shared/WurmPath"),
+		income = function()
+			return 2 -- Breeze a second
+		end,
 		earned = function(_player, _data, amount)
 			r.earned += amount
 		end,
 	})
-	r.who = roblox.Instance.new("Model")
+	r.who = roblox.Instance.new("Player")
 	table.insert(r.players.list, r.who)
 	r.players.PlayerAdded.fire(r.who)
 	return r
@@ -129,5 +139,24 @@ return function(t)
 		local above = { X = th[1], Y = th[3] + 13, Z = th[2] }
 		t.expect(not r.dune.loot.ride(r.who, r.data, above, true, 99), "over its top")
 		t.expect(r.economy:balance(r.data, "Spice") == 350 and r.synced[2] == "thermal:50")
+	end)
+	t.test("a glide through a head ring hits the Wurm; its end pays Spice and income", function()
+		local r = rig()
+		local WurmPath = require("../templates/simulator/src/shared/WurmPath")
+		local wurm = Config.events[1].wurm
+		r.now = wurm.every * 50 + wurm.warn + 0.5 -- just after it surfaces
+		r.dune.poll()
+		t.expect(r.dune.wurm.live() and r.dune.wurm.state(r.now).hp == 28, "20 + 8 for one")
+		local seed = math.floor(r.now) // wurm.every
+		local ring = WurmPath.ring(seed, r.now, 2)
+		r.dune.rings(r.who, { X = ring.X + 3, Y = ring.Y, Z = ring.Z }, false, r.now)
+		t.expect(r.dune.wurm.state(r.now).hp == 28, "standing, not gliding")
+		r.dune.rings(r.who, { X = ring.X + 3, Y = ring.Y, Z = ring.Z }, true, r.now)
+		t.expect(r.dune.wurm.state(r.now).hp == 27, "gliding 3 studs from its centre")
+		r.now += wurm.length
+		r.dune.poll() -- time runs out: it burrows, the hitter gets half
+		t.expect(r.economy:balance(r.data, "Spice") == 1300, `{r.economy:balance(r.data, "Spice")}`)
+		t.expect(r.economy:balance(r.data, "Breeze") == 2 * 60 * 5, "5 min of own income")
+		t.expect(r.synced[#r.synced] == "burrowed:1300")
 	end)
 end

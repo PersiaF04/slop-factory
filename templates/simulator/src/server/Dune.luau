@@ -5,6 +5,7 @@
 -- is the dune view (Rules.eventView). Deps are injected so specs run it under Lune.
 local DuneLoot = require("./DuneLoot")
 local DuneWorld = require("./DuneWorld")
+local Wurm = require("./Wurm")
 
 local Dune = {}
 
@@ -22,6 +23,10 @@ export type Deps = {
 	event: (name: string) -> any, -- a server -> client RemoteEvent under Remotes
 	teleport: (placeId: number, player: Player) -> (),
 	clock: () -> number,
+	serverNow: () -> number, -- workspace:GetServerTimeNow(): the Wurm path's shared clock
+	placeId: number?,
+	wurmPath: any, -- the shared WurmPath module
+	income: (player: Player, data: any) -> number, -- the player's own Breeze per second
 	earned: ((player: Player, data: any, amount: number) -> ())?, -- earned Spice, for quests
 	progress: ((player: Player, data: any, kind: string, amount: number) -> ())?, -- quest kinds
 }
@@ -78,6 +83,49 @@ function Dune.start(deps: Deps): any
 			sync:FireClient(player, kind, amount)
 		end,
 	})
+	-- The Mega-Wurm: WurmSync pushes its state; its pay lands as Spice plus own-income Breeze.
+	local wurmSync = deps.event("WurmSync")
+	local wurm
+	wurm = Wurm.new(config, deps.rules, {
+		players = function()
+			return deps.players:GetPlayers()
+		end,
+		pay = function(player, spice, minutes)
+			local data = deps.saves.get(player)
+			if data then
+				pay(player, data, spice, "Gameplay")
+				local breeze = math.floor(deps.income(player, data) * 60 * minutes)
+				local grant =
+					{ currency = config.train.currency, amount = breeze, reason = "Event" }
+				if breeze > 0 then
+					deps.economy:apply(player, data, grant)
+				end
+				sync:FireClient(player, wurm.state(deps.serverNow()).outcome, spice)
+			end
+		end,
+		placeId = deps.placeId,
+		progress = function(player, kind, amount)
+			local data = deps.saves.get(player)
+			if data and deps.progress then
+				deps.progress(player, data, kind, amount)
+			end
+		end,
+		publish = function(player, state)
+			wurmSync:FireClient(player, state)
+		end,
+	})
+	local reach, every = event.wurm.reach or 8, event.wurm.every
+	-- A ring pass: the server's own ring centres at this instant, airborne players only.
+	local function rings(player: Player, at: any, airborne: boolean, now: number)
+		for i = 1, event.wurm.rings or 4 do
+			local centre = deps.wurmPath.ring(math.floor(now) // every, now, i)
+			local gap = deps.wurmPath.distance(at, centre)
+			if gap <= reach then
+				wurm.hit(player, i, airborne, gap, math.floor(now))
+			end
+		end
+	end
+
 	for i, chest in world.chests do
 		local prompt = rbx.Instance.new("ProximityPrompt")
 		prompt.ObjectText, prompt.ActionText = deps.rules.DUNE_TEXT.mesa, deps.rules.DUNE_TEXT.open
@@ -93,6 +141,8 @@ function Dune.start(deps: Deps): any
 	end
 	-- One poll of every player (init.server runs it each DuneLoot.POLL s; specs by hand).
 	local function poll()
+		local now = deps.serverNow()
+		wurm.tick(math.floor(now))
 		for _, player in deps.players:GetPlayers() do
 			local data, character = deps.saves.get(player), player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -100,6 +150,9 @@ function Dune.start(deps: Deps): any
 			if data and root and humanoid then
 				local airborne = humanoid.FloorMaterial == rbx.Enum.Material.Air
 				loot.ride(player, data, root.Position, airborne, deps.clock())
+				if wurm.live() then
+					rings(player, root.Position, airborne, now)
+				end
 			end
 		end
 	end
@@ -129,7 +182,7 @@ function Dune.start(deps: Deps): any
 		end
 	end)
 
-	return { world = world, pay = pay, loot = loot, poll = poll }
+	return { world = world, pay = pay, loot = loot, poll = poll, wurm = wurm, rings = rings }
 end
 
 return Dune

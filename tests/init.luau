@@ -88,6 +88,7 @@ local SPECS = {
 	DunePlace = require("./DunePlace.spec"),
 	DuneHud = require("./DuneHud.spec"),
 	Wurm = require("./Wurm.spec"),
+	WurmPath = require("./WurmPath.spec"),
 	EventEgg = require("./EventEgg.spec"),
 	Raid = require("./Raid.spec"),
 	RaidWorld = require("./RaidWorld.spec"),

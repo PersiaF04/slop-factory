@@ -6,7 +6,7 @@
 -- `open` are pure over per-player state so specs drive them; `start` polls and wires prompts.
 local DuneLoot = {}
 
-DuneLoot.POLL = 0.25
+DuneLoot.POLL = 0.1
 
 export type Deps = {
 	config: any, -- the dune view
