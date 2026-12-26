@@ -106,6 +106,8 @@ return {
 			{ id = "bell_charm", name = "Tin Bell", slot = "charm", rarity = "Rare", bonus = 0.1 },
 		},
 	},
+	-- Sky Rings (#852): a 5-ring trail every minute for 20 s; each ring pays 20 Trains, x2 for all.
+	rings = { every = 60, open = 20, count = 5, radius = 8, pay = 20, full = 2, rare = 0.05 },
 	collection = {
 		rarities = {
 			{ name = "Common", weight = 75 },
@@ -150,6 +152,21 @@ return {
 			inviteeReward = 25,
 			inviterReward = 25,
 			maxInviterRewards = 20,
+		},
+	},
+	-- Mini-games (#888): piñata/obby/race clocks and pays — the factory regenerates this
+	-- block from spec.yaml; it lives here so the sample game typechecks the shared code.
+	minigames = {
+		obby = { cooldown = 600, reward = 40 },
+		pinata = { every = 600, hits = 150, orbs = 10, pot = 60, window = 60 },
+		race = {
+			course = 1500,
+			currency = "Gems",
+			every = 900,
+			lanes = 3,
+			lobby = 20,
+			prizes = { 25, 15, 10 },
+			speed = 40,
 		},
 	},
 	monetization = {
