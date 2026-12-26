@@ -48,6 +48,7 @@ local SPECS = {
 	Simulator = require("./Simulator.spec"),
 	SimulatorEggs = require("./SimulatorEggs.spec"),
 	SimulatorCodes = require("./SimulatorCodes.spec"),
+	SimulatorGust = require("./SimulatorGust.spec"),
 	KiteRushPacing = require("./KiteRushPacing.spec"),
 	CollectorWorld = require("./CollectorWorld.spec"),
 	GrowWorld = require("./GrowWorld.spec"),
