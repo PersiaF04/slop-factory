@@ -542,6 +542,14 @@ if inDune then
 		economy = economy,
 		eventKites = EventKites,
 		eventQuests = EventQuests,
+		critterEgg = CritterEgg,
+		eventEgg = EventEgg,
+		inventory = inventory,
+		random = math.random,
+		-- Spice is never sold, so this stays open; the gate is kept for a paid currency.
+		restricted = function(player)
+			return Rules.isPaid(Config, duneConfig.event.currency) and policy.restricted(player)
+		end,
 		remote = remote,
 		event = function(name)
 			local event = Instance.new("RemoteEvent")
@@ -568,6 +576,9 @@ if inDune then
 			task.wait(0.1) -- ring passes need a quick look; thermals ride along
 			dune.poll()
 		end
+	end)
+	dune.egg.run(Players, saves.get, function() -- the egg stands across the spawn from the NPC
+		return CFrame.new(-14, 0, 14)
 	end)
 	return
 end

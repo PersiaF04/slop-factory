@@ -2,7 +2,10 @@
 -- client's attributes, training pays flat Spice on the cooldown, and the way home teleports.
 local roblox = require("@lune/roblox")
 local Config = require("../games/kite-rush/Config")
+local Collectibles = require("../packages/framework/src/Collectibles")
 local Dune = require("../templates/simulator/src/server/Dune")
+local EventEgg = require("../templates/simulator/src/shared/EventEgg")
+local Inventory = require("../packages/framework/src/Inventory")
 local EventKites = require("../templates/simulator/src/shared/EventKites")
 local Rules = require("../templates/simulator/src/shared/Rules")
 
@@ -89,6 +92,19 @@ local function rig()
 			return 2 -- Breeze a second
 		end,
 		eventQuests = require("../templates/simulator/src/shared/EventQuests"),
+		critterEgg = require("../templates/simulator/src/server/CritterEgg"),
+		eventEgg = EventEgg,
+		inventory = Inventory.new({
+			collection = Collectibles.new(EventEgg.collection(Config)),
+			capacity = 50,
+			slots = 3,
+		}),
+		random = function()
+			return 0.999 -- the rarest roll: a Baby Mega-Wurm
+		end,
+		restricted = function()
+			return false
+		end,
 	})
 	r.who = roblox.Instance.new("Player")
 	table.insert(r.players.list, r.who)
@@ -157,5 +173,24 @@ return function(t)
 		t.expect(r.economy:balance(r.data, "Spice") == 1300, `{r.economy:balance(r.data, "Spice")}`)
 		t.expect(r.economy:balance(r.data, "Breeze") == 2 * 60 * 5, "5 min of own income")
 		t.expect(r.synced[#r.synced] == "burrowed:1300")
+	end)
+	t.test("the Dune Egg hatches for Spice and the dune kites sell for Spice, here", function()
+		local r = rig()
+		r.data.nextUid = 1
+		r.data.currencies.Spice = 1499
+		t.expect(#r.handlers.HatchEventEgg(r.who, r.data, false) == 0, "1,499 Spice: short")
+		r.data.currencies.Spice = 1500
+		local got = r.handlers.HatchEventEgg(r.who, r.data, false)
+		t.expect(got[1] == "baby_wurm" and r.data.currencies.Spice == 0, table.concat(got, ","))
+		t.expect(r.synced[#r.synced] == "hatch:Baby Mega-Wurm")
+		r.data.currencies.Spice = 5000
+		r.handlers.BuyEventKite(r.who, r.data, "frisbee") -- a Tempest kite: not sold here
+		r.handlers.BuyEventKite(r.who, r.data, "thopter")
+		t.expect(
+			r.who:GetAttribute("EventKites") == "thopter,frisbee",
+			"owned: thopter (+ frisbee)"
+		)
+		r.handlers.EquipEventKite(r.who, r.data, "thopter")
+		t.expect(r.who:GetAttribute("EventKite") == "thopter" and r.data.currencies.Spice == 0)
 	end)
 end
