@@ -114,27 +114,42 @@ function ArtWorld.pets(config: any, deps: Deps, size: number, spawn: any)
 		if not model then
 			return nil
 		end
-		local extents = model:GetExtentsSize()
-		local longest = math.max(extents.X, extents.Y, extents.Z)
-		if longest > 0 then
-			model:ScaleTo(model:GetScale() * size / longest)
-		end
-		model.Name = id
-		model:PivotTo(at)
-		local hang = model.PrimaryPart
-		for _, part in model:GetDescendants() do
-			if part:IsA("BasePart") then
-				part.Anchored, part.CanCollide, part.CanQuery = false, false, false
-				part.CanTouch, part.Massless = false, true
-				local weld = deps.new("WeldConstraint")
-				weld.Part0, weld.Part1, weld.Parent = root, part, part
-				hang = hang or part
-			end
-		end
-		model.Parent = into
-		return hang
+		return ArtWorld.place(model, id, size, at, root, into, deps)
 	end
 	return self
+end
+
+-- Sizes `model` to `size` studs on its longest side, pivots it to `at`, welds every part to
+-- `root` (unanchored, massless, no collisions) and parents it to `into`; returns the part
+-- the pet's string hangs from.
+function ArtWorld.place(
+	model: any,
+	id: string,
+	size: number,
+	at: any,
+	root: any,
+	into: any,
+	deps: any
+): any
+	local extents = model:GetExtentsSize()
+	local longest = math.max(extents.X, extents.Y, extents.Z)
+	if longest > 0 then
+		model:ScaleTo(model:GetScale() * size / longest)
+	end
+	model.Name = id
+	model:PivotTo(at)
+	local hang = model.PrimaryPart
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored, part.CanCollide, part.CanQuery = false, false, false
+			part.CanTouch, part.Massless = false, true
+			local weld = deps.new("WeldConstraint")
+			weld.Part0, weld.Part1, weld.Parent = root, part, part
+			hang = hang or part
+		end
+	end
+	model.Parent = into
+	return hang
 end
 
 return ArtWorld
