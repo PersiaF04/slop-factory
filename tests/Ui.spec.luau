@@ -95,6 +95,45 @@ return function(t)
 		t.expect(plus:FindFirstChildOfClass("UIAspectRatioConstraint") ~= nil, "and square")
 	end)
 
+	t.test("a pill's count rolls to a new number, once per new number", function()
+		local made: { { target: any, info: any, goal: any } } = {}
+		local tweens = {
+			Create = function(_, target: any, info: any, goal: any)
+				table.insert(made, { target = target, info = info, goal = goal })
+				return { Play = function() end }
+			end,
+		}
+		-- Lune's roblox library has no TweenInfo; a stand-in keeps the time to check.
+		local rbx = setmetatable({
+			TweenInfo = {
+				new = function(time: number)
+					return { Time = time }
+				end,
+			},
+		}, { __index = roblox })
+		local pill, set = Ui.pill(
+			{ rbx = rbx, theme = env.theme, on = env.on, tweens = tweens },
+			{}
+		)
+		local number = pill:FindFirstChildOfClass("TextLabel")
+		local shown = pill:FindFirstChild("Shown")
+		set(1500)
+		t.expect(#made == 1 and made[1].target == shown, "one tween on the shown count")
+		t.expect(made[1].goal.Value == 1500, "heading for the new number")
+		t.expect(made[1].info.Time == Ui.COUNT_SECONDS, "over the count time")
+		t.expect(number.Text == "0", "the text waits for the count")
+		shown.Value = 750 -- the tween part way
+		fire(shown, "Changed")
+		t.expect(number.Text == "750", "and redraws as it rolls")
+		set(1500)
+		t.expect(#made == 1, "setting the same number every frame starts no new tween")
+		set(2500000)
+		t.expect(#made == 2 and made[2].goal.Value == 2500000, "a new number rolls again")
+		shown.Value = 2500000
+		fire(shown, "Changed")
+		t.expect(number.Text == "2.5M", "landing abbreviated")
+	end)
+
 	t.test("panels are cards: header strip, title, close X, body", function()
 		local panel, body, close = Ui.panel(env, { title = "Shop" })
 		t.expect(panel:FindFirstChildOfClass("UIGradient") ~= nil, "card gradient")
