@@ -37,7 +37,7 @@ local function menu(i: number): any
 end
 
 -- The goal line: one goal, the next thing to do (GoalRail shows the first of its slots).
-local goals = slot(0.9, 0.06, 0.5, 0.28, 0.5, 0, 40) -- "Session: Rebirth at 132.2K Breeze: x2.5"
+local goals = slot(0.9, 0.06, 0.5, 0.284, 0.5, 0, 40) -- "Session: Rebirth at 132.2K Breeze: x2.5"
 goals.step, goals.count = { 0, 0.065 }, 1
 
 -- The open menu card and the zone pop-up draw over the HUD and share the front.
@@ -50,8 +50,8 @@ return {
 	bar = slot(0.45, 0.06, 0.02, 0.09, 0, 0, 18), -- "1.2K Breeze 12 Gems"
 	journey = slot(0.4, 0.06, 0.78, 0.02, 0.5, 0, 17), -- "Windy Cliffs 72%"
 	level = slot(0.45, 0.06, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": on top, as wide as the bar
-	notice = line(0.15), -- one at a time: reveal, rare pulls, spin, away, daily, Gust Hour
-	hint = line(0.215), -- OnboardingHint
+	notice = line(0.16), -- one at a time: reveal, rare pulls, spin, away, daily, Gust Hour
+	hint = line(0.222), -- OnboardingHint
 	goals = goals,
 	shopButton = menu(1),
 	petsButton = menu(2),
