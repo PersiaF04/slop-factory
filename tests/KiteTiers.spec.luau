@@ -39,4 +39,37 @@ return function(t)
 			last = g
 		end
 	end)
+
+	t.test("event kite perks: bounce chain, glide speed and sink (#981)", function()
+		local Config = require("../games/kite-rush/Config")
+		local frisbee = KiteTiers.eventKite(Config, "frisbee")
+		local hammer, cloak =
+			KiteTiers.eventKite(Config, "hammer"), KiteTiers.eventKite(Config, "cloak")
+		t.expect(frisbee and hammer and cloak and not KiteTiers.eventKite(Config, nil), "by id")
+		local up, chain = KiteTiers.bounce(frisbee, 50, 0, 3)
+		t.expect(up == nil and chain == 0, "a short hop does not bounce")
+		local ups = {}
+		chain = 0
+		for _ = 1, 4 do
+			up, chain = KiteTiers.bounce(frisbee, 50, chain, 20)
+			table.insert(ups, up or 0)
+		end
+		t.expect(ups[1] == 90 and ups[2] == 90 and ups[3] == 90, "1.8x the jump velocity, 3x")
+		t.expect(ups[4] == 0 and chain == 0, "the fourth landing ends the chain")
+		t.expect(KiteTiers.bounce(hammer, 50, 0, 20) == nil, "only the frisbee bounces")
+		local base = KiteTiers.glideFor(3)
+		local fast, slow = KiteTiers.eventGlide(base, hammer), KiteTiers.eventGlide(base, cloak)
+		t.expect(math.abs(fast.speed - base.speed * 1.6) < 1e-9 and fast.sink == base.sink, "x1.6")
+		t.expect(math.abs(slow.sink - base.sink * 0.4) < 1e-9 and slow.speed == base.speed, "x0.4")
+		t.expect(KiteTiers.eventGlide(base, nil).speed == base.speed, "no event kite")
+		t.expect(KiteTiers.canDive(hammer, 0.1) and not KiteTiers.canDive(hammer, 1), "dive window")
+		t.expect(not KiteTiers.canDive(cloak, 0), "only the hammer dives")
+	end)
+
+	t.test("PlayerKites reads EventKite and fires the raid's dive tap", function()
+		local kites = fs.readFile("games/kite-rush/client/PlayerKites.client.luau")
+		t.expect(string.find(kites, 'GetAttribute("EventKite")', 1, true), "reads the attribute")
+		t.expect(string.find(kites, 'FindFirstChild("RaidTap")', 1, true), "the raid's remote")
+		t.expect(string.find(kites, "raidTap:FireServer(true)", 1, true), "a dive, not a tap")
+	end)
 end

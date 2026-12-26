@@ -175,6 +175,46 @@ function KiteTiers.glideFor(index: number): { speed: number, sink: number }
 	return { speed = speed, sink = sink }
 end
 
+-- Event kites (#981): while the EventKite attribute names one of the spec's `event.kites`, the
+-- player flies that kite's look and its perk folds on top of the tier's. Keyed on `id`.
+function KiteTiers.eventKite(config: any, id: any): any?
+	for _, kite in config.event and config.event.kites or {} do
+		if kite.id == id then
+			return kite
+		end
+	end
+	return nil
+end
+
+-- The tier glide with an event kite's `glideSpeed` and `sink` multipliers (Hammer, Cloak).
+function KiteTiers.eventGlide(glide: { speed: number, sink: number }, kite: any?)
+	return {
+		speed = glide.speed * (kite and kite.glideSpeed or 1),
+		sink = glide.sink * (kite and kite.sink or 1),
+	}
+end
+
+-- The Frisbee's landing bounce: a fall of more than BOUNCE_DROP studs (or any landing mid-chain)
+-- bounces up at `bounce` x the jump velocity, up to `bounces` times. Returns the upward speed
+-- (nil for no bounce) and the chain count after this landing; a landing that does not bounce
+-- ends the chain.
+KiteTiers.BOUNCE_DROP = 8
+function KiteTiers.bounce(kite: any?, jumpVelocity: number, chain: number, drop: number)
+	if not (kite and kite.bounce) or chain >= (kite.bounces or 0) then
+		return nil, 0
+	end
+	if chain == 0 and drop <= KiteTiers.BOUNCE_DROP then
+		return nil, 0
+	end
+	return jumpVelocity * kite.bounce, chain + 1
+end
+
+-- The Hammer's dive: pressing jump again within DIVE_WINDOW s of gliding drops at DIVE studs/s.
+KiteTiers.DIVE, KiteTiers.DIVE_WINDOW = 140, 0.4
+function KiteTiers.canDive(kite: any?, sinceGlide: number): boolean
+	return kite ~= nil and kite.dive == true and sinceGlide <= KiteTiers.DIVE_WINDOW
+end
+
 -- A tier's folded abilities as the card shows them ("speed x1.4 · jumps 3 · glide").
 function KiteTiers.abilityText(index: number): string
 	local p = KiteTiers.perksFor(index)
