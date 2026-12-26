@@ -162,6 +162,21 @@ return {
 			maxInviterRewards = 20,
 		},
 	},
+	-- Mini-games (#888): piñata/obby/race clocks and pays — the factory regenerates this
+	-- block from spec.yaml; it lives here so the sample game typechecks the shared code.
+	minigames = {
+		obby = { cooldown = 600, reward = 40 },
+		pinata = { every = 600, hits = 150, orbs = 10, pot = 60, window = 60 },
+		race = {
+			course = 1500,
+			currency = "Gems",
+			every = 900,
+			lanes = 3,
+			lobby = 20,
+			prizes = { 25, 15, 10 },
+			speed = 40,
+		},
+	},
 	monetization = {
 		products = { { id = 1, name = "Gem Pack", grant = { currency = "Gems", amount = 100 } } },
 		passes = {
