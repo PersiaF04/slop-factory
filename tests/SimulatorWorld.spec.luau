@@ -84,6 +84,18 @@ return function(t)
 		t.expect(character.Pets:FindFirstChild(pets[2].id) ~= nil, "no art: the ball")
 	end)
 
+	t.test("the storm piñata cloud sits in the map tree and bursts scatter orbs (#888)", function()
+		local config = games[1].config
+		local world = World.build(config, MapKit, roblox, nil)
+		local cloud = World.pinata(config, MapKit, roblox, world.root)
+		t.expect(world.root.Minigames.StormPinata == cloud, "the cloud is under Minigames")
+		t.expect(cloud.PrimaryPart.Name == "Pinata", "the piñata hangs under the lumps")
+		local orbs = World.orbs(config, MapKit, roblox, cloud, 10, 1)
+		t.expect(#orbs == 10 and orbs[1].Parent == world.root.Minigames, "a burst scatters 10")
+		local again = World.orbs(config, MapKit, roblox, cloud, 10, 2)
+		t.expect(again[1].CFrame.Position ~= orbs[1].CFrame.Position, "each round reseeds")
+	end)
+
 	for _, entry in games do
 		t.test(
 			`{entry.slug}: the world has its anchors, one area per zone, under budget`,
