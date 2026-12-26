@@ -5,7 +5,11 @@
 local Collectibles = require("./Collectibles")
 
 export type Item = { id: string, equipped: boolean }
-export type Options = { collection: Collectibles.Collection, capacity: number, slots: number }
+export type Options = {
+	collection: Collectibles.Collection,
+	capacity: number,
+	slots: number | (data: any) -> number,
+}
 
 local Inventory = {}
 Inventory.__index = Inventory
@@ -68,7 +72,8 @@ function Inventory.setEquipped(
 	if not item then
 		return false, "not owned"
 	end
-	if equipped and not item.equipped and #self:equipped(data) >= self.slots then
+	local slots = if type(self.slots) == "function" then self.slots(data) else self.slots
+	if equipped and not item.equipped and #self:equipped(data) >= slots then
 		return false, "no free slot"
 	end
 	item.equipped = equipped

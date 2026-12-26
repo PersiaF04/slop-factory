@@ -51,6 +51,7 @@ local Remote = require(Framework.Remote)
 local RewardFx = require(Framework.RewardFx)
 local Text = require(Framework.Text)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
+local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SaveSchema = require(Framework.SaveSchema)
@@ -99,12 +100,27 @@ local analytics = Analytics.new()
 local social =
 	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 local collection = Collectibles.new(Config.collection)
+-- Rebirth milestone perks (#976): the effects a save's rebirth count holds, spec-driven.
+local function perksOfData(data: any): any
+	return RebirthPerks.forRebirths(Config, (data and data.rebirths) or 0)
+end
+-- The dailySpin perk adds free spins at the last play threshold, one more spin a day.
+local function spinNeeds(data: any): { number }
+	local needs = table.clone(Rules.SPIN.needs)
+	for _ = 1, perksOfData(data).spins do
+		table.insert(needs, needs[#needs])
+	end
+	return needs
+end
 local inventory = Inventory.new({
 	collection = collection,
 	capacity = Config.inventory.capacity,
-	slots = Config.inventory.slots,
+	slots = function(data)
+		return Config.inventory.slots + perksOfData(data).slots
+	end,
 })
 local zoneOf: { [Player]: string } = {}
+local autoCarry: { [Player]: number } = {}
 local train: (Player, any, number?, number?) -> ()
 -- First minute: train, hatch, then aim for the next zone. Training is the guaranteed reward.
 local onboarding = Onboarding.new({
@@ -206,7 +222,7 @@ local grantSpin = spinActions.extraSpin
 spinActions.extraSpin = function(player: Player?, data: any, _product: any)
 	local ok = grantSpin(player, data, _product)
 	if ok and player then
-		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), Rules.SPIN.needs) or -1)
+		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
 	end
 	return ok
 end
@@ -233,7 +249,7 @@ local eggIsPaid = Rules.isPaid(Config, Config.egg.currency)
 local function luck(player: Player): number
 	return Rules.luck(Config, function(passId)
 		return passes.owns(player, passId)
-	end)
+	end) + perksOfData(saves.get(player)).eggLuck
 end
 
 -- Live ops: the egg-sized daily streak pays on a ClaimStreak tap (StreakSync out) and
@@ -406,7 +422,21 @@ task.spawn(function()
 				if Rules.spinActive(last and last.at, os.clock()) then
 					DailySpin.play(saved, day, 1)
 				end
-				player:SetAttribute("SpinLeft", DailySpin.left(saved, day, Rules.SPIN.needs) or -1)
+				player:SetAttribute("SpinLeft", DailySpin.left(saved, day, spinNeeds(saved)) or -1)
+				-- Milestone perks (#976): auto-train taps at half speed; the rest are
+				-- attributes the HUD cards read.
+				local held = perksOfData(saved)
+				player:SetAttribute(
+					"KiteTrail",
+					held.kiteTrail and 1 + (saved.rebirths or 0) // 10 or 0
+				)
+				player:SetAttribute("RebirthTitle", RebirthPerks.title(saved.rebirths) or "")
+				player:SetAttribute("CosmicRebirth", held.cosmic)
+				autoCarry[player] = (autoCarry[player] or 0) + (held.autoTrain and 0.5 or 0)
+				while autoCarry[player] >= 1 do
+					autoCarry[player] -= 1
+					train(player, saved)
+				end
 				-- AFK Cloud (#888): standing on the pad banks the pot and ticks the gift
 				-- clock; leaving drains the pot to the wallet. No input is faked, so the
 				-- idle kick still stands (the pot then waits in the save for join).
@@ -548,7 +578,7 @@ end
 local spinResult = Instance.new("RemoteEvent")
 spinResult.Name, spinResult.Parent = "SpinResult", remotes
 remote("Spin", {}, function(player, data)
-	local prize = DailySpin.spin(data, spinDay(), Rules.SPIN.needs, Rules.SPIN.prizes, function()
+	local prize = DailySpin.spin(data, spinDay(), spinNeeds(data), Rules.SPIN.prizes, function()
 		return rng:NextNumber()
 	end)
 	if prize then
@@ -558,7 +588,7 @@ remote("Spin", {}, function(player, data)
 			data,
 			{ currency = Config.train.currency, amount = amount, reason = "Gameplay" }
 		)
-		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), Rules.SPIN.needs) or -1)
+		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
 		rush.earned(player, amount, os.time())
 		spinResult:FireClient(player, prize.name, amount)
 	end
@@ -920,8 +950,11 @@ if Config.rings then
 			if not data then
 				return
 			end
-			local shower =
-				{ currency = Config.train.currency, amount = breeze, reason = "Gameplay" }
+			local shower = {
+				currency = Config.train.currency,
+				amount = breeze * (perksOfData(data).goldenBreeze and 2 or 1), -- #976 Golden Breeze
+				reason = "Gameplay",
+			}
 			economy:apply(player, data, shower)
 			local zone = zoneOf[player] or Config.zones[1].id
 			local critter = rare and SkyRings.critter(Config, zone, math.random())
@@ -1005,7 +1038,9 @@ if Rules.minigames(Config).pinata then
 					local data = player and saves.get(player)
 					if data and orb.Parent then
 						orb:Destroy()
-						local gain = gainOf(player, data) * Rules.pinataOrb(Config)
+						local gain = gainOf(player, data)
+							* Rules.pinataOrb(Config)
+							* (perksOfData(data).goldenBreeze and 2 or 1) -- #976 Golden Breeze
 						economy:apply(
 							player,
 							data,
@@ -1027,6 +1062,21 @@ if Rules.minigames(Config).pinata then
 			task.wait(1)
 		end
 	end)
+end
+
+-- The Sovereign's Sky-Fortress raid (#981): RaidServer builds it, runs it and syncs RaidSync.
+if spec.event and spec.event.raid then
+	require(script.RaidServer).start({
+		Config = Config,
+		Rules = Rules,
+		rbx = rbx,
+		remotes = remotes,
+		remote = remote,
+		saves = saves,
+		economy = economy,
+		gainOf = gainOf,
+		progress = questProgress,
+	})
 end
 
 -- Sky Obby (#888): each zone's course ends at a chest on a per-player cooldown (server
@@ -1335,6 +1385,7 @@ Players.PlayerRemoving:Connect(function(player)
 	journeyDirty[player] = nil
 	combos[player] = nil
 	pulls[player] = nil
+	autoCarry[player] = nil
 	for asker, target in asked do
 		if asker == player or target == player then
 			asked[asker] = nil

@@ -1,0 +1,86 @@
+-- The Sovereign raid (#981): shields from the player count, dive weighting, one payout each.
+local Rules = require("../templates/simulator/src/shared/Rules")
+local Raid = require("../templates/simulator/src/server/Raid")
+
+local ana, bo = { Name = "ana" }, { Name = "bo" }
+local RAID: any = { every = 1000, length = 100, warn = 50, shields = 1, perPlayer = 0 }
+RAID.taps, RAID.dive, RAID.join, RAID.perShield, RAID.win, RAID.winMinutes = 4, 3, 10, 5, 100, 2
+local EVENT = { starts = 0, ends = 99999, currency = "Static", raid = RAID }
+local CONFIG = { train = { currency = "Breeze" }, event = EVENT }
+
+local function make(shields: number?)
+	RAID.shields = shields or 1
+	local paid, log = {}, {}
+	local raid = Raid.new(CONFIG, Rules, {
+		players = function()
+			return { ana, bo }
+		end,
+		pay = function(p, currency, amount)
+			paid[`{p.Name}:{currency}`] = (paid[`{p.Name}:{currency}`] or 0) + amount
+		end,
+		income = function()
+			return 3
+		end,
+		canDive = function(p)
+			return p == ana
+		end,
+		spawn = function(n)
+			table.insert(log, `spawn {n}`)
+		end,
+		ended = function(won, joined)
+			table.insert(log, `{if won then "won" else "lost"} {#joined}`)
+		end,
+		publish = function(_, state)
+			log.state = state
+		end,
+	})
+	return raid, paid, log
+end
+
+return function(t)
+	t.test("the raid opens on its clock with shields for the server", function()
+		local raid, _, log = make()
+		raid.tick(1950) -- warn
+		t.expect(log.state.phase == "warn" and #log == 0, "no shields before the raid")
+		t.expect(not raid.tap(ana, 1, false, 1960), "nothing to tap in the warning")
+		raid.tick(2010)
+		t.expect(log[1] == "spawn 1" and log.state.phase == "on" and log.state.left == 90)
+		t.expect(log.state.shields == 1, "one shield left")
+	end)
+	t.test("taps break a shield; a Hammer dive counts as several, a fake one as one", function()
+		local raid, paid = make(2)
+		t.expect(raid.tap(bo, 1, true, 10) and raid.tap(bo, 1, true, 11), "bo has no Hammer")
+		t.expect(raid.tap(ana, 1, true, 12), "ana's dive: 3 taps, shield 1 down")
+		t.expect(not raid.tap(ana, 1, false, 13), "a broken shield takes no taps")
+		t.expect(raid.state(13).shields == 1, "one of two left")
+		t.expect(paid["ana:Static"] == 15 and paid["bo:Static"] == 15, "join + perShield each")
+	end)
+	t.test("breaking every shield in time wins, paying once with Breeze income", function()
+		local raid, paid, log = make()
+		for i = 1, 4 do
+			raid.tap(bo, 1, false, 10 + i)
+		end
+		t.expect(log[2] == "won 1", tostring(log[2]))
+		t.expect(paid["bo:Static"] == 10 + 5 + 100, "join, shield, win")
+		t.expect(paid["bo:Breeze"] == 3 * 60 * 2, "two minutes of bo's own income")
+		raid.tick(50)
+		raid.tick(150)
+		t.expect(#log == 2 and paid["bo:Static"] == 115, "no second payout or end")
+	end)
+	t.test("running out of time loses; the next hour starts fresh", function()
+		local raid, paid, log = make()
+		raid.tap(ana, 1, false, 10)
+		raid.tick(120)
+		t.expect(log[2] == "lost 1" and paid["ana:Static"] == 10, "join only")
+		raid.tick(130)
+		t.expect(#log == 2, "lost once")
+		t.expect(raid.tap(ana, 1, false, 1010) and paid["ana:Static"] == 20, "rejoin next raid")
+	end)
+	t.test("off outside the event", function()
+		local raid, _, log = make()
+		EVENT.ends = 5
+		raid.tick(10)
+		t.expect(#log == 0 and not raid.tap(ana, 1, false, 11), "no raid after the event")
+		EVENT.ends = 99999
+	end)
+end

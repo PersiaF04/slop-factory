@@ -22,6 +22,22 @@ return {
 		bonusPerRebirth = 0.5,
 		reset = { "Breeze" },
 	},
+	-- The Tempest weekend event (#981), trimmed to what the rules read: `publish` for the
+	-- Dev-place override, plus the window, currency and raid clock the HUD counts down.
+	publish = {
+		universeId = 10794713879,
+		devPlaceId = 99340643718722,
+		livePlaceId = 92205887522294,
+	},
+	event = {
+		id = "patchwork-1",
+		name = "Kite-World: The Iron Sovereign's Tempest",
+		currency = "Static",
+		starts = 1799431200, -- Fri 2027-01-08 18:00 UTC
+		ends = 1799690400, -- Mon 2027-01-11 18:00 UTC
+		devAlways = true,
+		raid = { every = 3600, length = 180, warn = 300, shields = 3, perPlayer = 2, taps = 40 },
+	},
 	-- Daily challenges and weekly quests (#849): `picks` per UTC day / ISO week from the pool;
 	-- a boost names what it speeds up ("breeze" train gain, "luck" hatch odds).
 	quests = {

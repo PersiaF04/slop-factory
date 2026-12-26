@@ -16,6 +16,7 @@ Each Luau tool runs from the repo root through lune, and the two `.sh` scripts r
 | `tools/dashboard` | Renders the winners dashboard | [measure.md](measure.md#measure) |
 | `tools/analytics` | Nightly kill, iterate or keep report | [measure.md](measure.md#decide) |
 | `tools/trailer` | Trailers, clip series, thumbnails, export, judge and posting | [promote.md](promote.md) |
+| `tools/skit` | Skit shot lists: validates `games/<slug>/skits/<id>.yaml` | [promote.md](promote.md) |
 | `tools/liveops` | Validates and writes a game's live config | [liveops.md](liveops.md) |
 | `tools/vendor.sh` | Fetches pinned third-party Luau into `vendor/` | [checks.md](checks.md#local-checks-and-third-party-code) |
 | `tools/ci-tools.sh` | Installs the pinned toolchain in CI | [checks.md](checks.md#local-checks-and-third-party-code) |
