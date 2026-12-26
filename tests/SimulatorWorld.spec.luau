@@ -133,6 +133,21 @@ return function(t)
 		t.expect(again[1].CFrame.Position ~= orbs[1].CFrame.Position, "each round reseeds")
 	end)
 
+	t.test("a gust window rains falling stars over the plaza (#888)", function()
+		local config = games[1].config
+		local field = roblox.Instance.new("Folder")
+		local stars = World.stars(config, MapKit, roblox, field, 12, 3)
+		t.expect(#stars == 12 and stars[1].Parent == field, "the window spawns its stars")
+		t.expect(
+			not stars[1].Anchored and stars[1].AssemblyLinearVelocity.Y < 0,
+			"stars sink through the catchable band"
+		)
+		t.expect(
+			stars[1].CFrame.Position.Y >= 60 and stars[1].CFrame.Position.Y <= 180,
+			"stars spawn in the flying band"
+		)
+	end)
+
 	t.test("each zone builds its own seeded sky course ending at a chest (#888)", function()
 		local config = games[1].config
 		local world = World.build(config, Rules, MapKit, roblox, nil)

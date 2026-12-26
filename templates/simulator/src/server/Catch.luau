@@ -5,7 +5,6 @@
 local Catch = {}
 
 export type Deps = {
-	players: () -> { Player },
 	open: (stars: number) -> (), -- spawns the window's falling stars
 	sweep: () -> (), -- removes whatever stars survive the window
 	pay: (player: Player) -> (), -- pays one caught star through gainOf

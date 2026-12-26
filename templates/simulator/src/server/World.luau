@@ -385,6 +385,33 @@ function World.orbs(
 	return orbs
 end
 
+-- Gust Catch (#888): each window the server rains `stars` neon stars over the plaza — unanchored
+-- (CanQuery off, no collision) so they sink through the catchable band while the kite flies.
+function World.stars(
+	config: any,
+	MapKit: any,
+	rbx: any,
+	parent: any,
+	count: number,
+	round: number
+): { any }
+	local v = rbx.Vector3.new
+	local seed = MapKit.seed(`{config.slug or config.name}/gust-stars-{round}`)
+	local stars = {}
+	for i, prop in MapKit.scatter(seed, { "Star" }, count, 110, {}, 5) do
+		local star = rbx.Instance.new("Part")
+		star.Name, star.Shape, star.Anchored = `Star{i}`, rbx.Enum.PartType.Ball, false
+		star.Size = v(2.5, 2.5, 2.5)
+		star.CFrame = rbx.CFrame.new(prop.x, 60 + (i % 8) * 17, prop.z)
+		star.Color, star.Material = rbx.Color3.fromRGB(255, 214, 90), rbx.Enum.Material.Neon
+		star.CanCollide, star.CanQuery = false, false
+		star.AssemblyLinearVelocity = v(0, -5, 0)
+		star.Parent = parent
+		table.insert(stars, star)
+	end
+	return stars
+end
+
 -- Kite Race (#888): a join pad floats off the plaza's west edge and the course runs `course`
 -- studs of open sky from it, seeded with lane hazards and boost rings. The returned obstacle
 -- and ring tables carry each set-piece's (dist, lane, alt) track position — the server owns
