@@ -98,6 +98,15 @@ function Quests.claim(data: any, id: string): Reward?
 	return nil
 end
 
+-- Whether a reward pays a known currency a positive amount, or a boost positive minutes. Sky
+-- Journey nodes (#852) pay the same rewards.
+function Quests.rewardOk(r: Reward, currencies: { string }): boolean
+	local paid = r.currency ~= nil
+		and table.find(currencies, r.currency) ~= nil
+		and (r.amount or 0) > 0
+	return paid or (r.boost ~= nil and (r.minutes or 0) > 0)
+end
+
 -- What is wrong with a `quests:` spec block (empty when it is fine). Ids are unique across both
 -- pools, since a claim names one; a reward pays a known currency amount or boost minutes.
 function Quests.validate(spec: any, currencies: { string }): { string }
@@ -112,13 +121,12 @@ function Quests.validate(spec: any, currencies: { string }): { string }
 			table.insert(errors, `{span}.picks: must be 1 to {#def.pool}`)
 		end
 		for index, q in def.pool do
-			local path, r = `{span}.pool[{index}]`, q.reward or {}
-			local paid = r.currency and table.find(currencies, r.currency) and (r.amount or 0) > 0
+			local path = `{span}.pool[{index}]`
 			if ids[q.id] then
 				table.insert(errors, `{path}.id: duplicate {q.id}`)
 			elseif not table.find(Quests.KINDS, q.kind) then
 				table.insert(errors, `{path}.kind: unknown {q.kind}`)
-			elseif not paid and not (r.boost and (r.minutes or 0) > 0) then
+			elseif not Quests.rewardOk(q.reward or {}, currencies) then
 				table.insert(errors, `{path}.reward: a known currency amount or boost minutes`)
 			end
 			ids[q.id] = true

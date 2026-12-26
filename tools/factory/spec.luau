@@ -15,6 +15,7 @@ local Quests = require("../../packages/framework/src/Quests")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
 local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
+local SkyJourney = require("../../templates/simulator/src/shared/SkyJourney")
 local Workshop = require("../../templates/simulator/src/shared/Workshop")
 local Style = require("../../packages/framework/src/Style")
 local Transform = require("../../packages/framework/src/Transform")
@@ -196,6 +197,15 @@ local CHECKS = {
 		if spec.quests then
 			for _, message in Quests.validate(spec.quests, spec.currencies) do
 				table.insert(errors, `quests.{message}`)
+			end
+		end
+		-- Sky Journey (#852 lane E): quest kinds earn points; rewards pay like quest rewards.
+		if spec.journey then
+			local function rewardOk(reward)
+				return Quests.rewardOk(reward, spec.currencies)
+			end
+			for _, message in SkyJourney.validate(spec.journey, Quests.KINDS, rewardOk) do
+				table.insert(errors, `journey.{message}`)
 			end
 		end
 		-- Kite Workshop parts (#852 lane F): known rarities and every slot craftable.
