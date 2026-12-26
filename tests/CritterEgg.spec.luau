@@ -1,0 +1,69 @@
+-- Heroic Critter Egg on the server (#981): event-only, Static prices, triple, pity and power.
+local Collectibles = require("../packages/framework/src/Collectibles")
+local Config = require("../games/kite-rush/Config")
+local CritterEgg = require("../templates/simulator/src/server/CritterEgg")
+local Economy = require("../packages/framework/src/Economy")
+local EventEgg = require("../templates/simulator/src/shared/EventEgg")
+local Inventory = require("../packages/framework/src/Inventory")
+local Rules = require("../templates/simulator/src/shared/Rules")
+
+local function setup(on: boolean)
+	local inventory = Inventory.new({
+		collection = Collectibles.new(EventEgg.collection(Config)),
+		capacity = 50,
+		slots = 3,
+	})
+	local log = { hatched = 0, synced = 0 }
+	local egg = CritterEgg.new(Config, Rules, EventEgg, {
+		economy = Economy.new(Config.currencies),
+		inventory = inventory,
+		on = function()
+			return on
+		end,
+		random = function()
+			return 0 -- always a Caped Crow, unless pity steps in
+		end,
+		held = function()
+			return false
+		end,
+		hatched = function()
+			log.hatched += 1
+		end,
+		sync = function()
+			log.synced += 1
+		end,
+	})
+	local data = Rules.defaults(Config)
+	data.inventory.i1 = { id = Config.collection.collectibles[1].id, equipped = true }
+	data.nextUid = 1
+	return egg, data, log
+end
+
+return function(t)
+	t.test("the egg sells only during the event", function()
+		local egg, data = setup(false)
+		data.currencies.Static = 99999
+		t.expect(#egg.hatch("p", data, false) == 0 and data.currencies.Static == 99999, "off")
+	end)
+
+	t.test("one hatch costs 1500 Static, three cost 4200, all or nothing", function()
+		local egg, data, log = setup(true)
+		data.currencies.Static, data.currencies.Breeze = 5000, 1e9
+		t.expect(#egg.hatch("p", data, false) == 1 and data.currencies.Static == 3500, "one")
+		t.expect(#egg.hatch("p", data, true) == 0 and data.currencies.Static == 3500, "short")
+		data.currencies.Static = 4200
+		t.expect(#egg.hatch("p", data, true) == 3 and data.currencies.Static == 0, "three")
+		t.expect(data.currencies.Breeze == 1e9, "Breeze is never spent")
+		t.expect(log.hatched == 4 and log.synced == 2, `{log.hatched} {log.synced}`)
+		t.expect(data.eventPity == 4, `pity {data.eventPity}`)
+	end)
+
+	t.test("the pity hatch is saved and each critter stores its relative power", function()
+		local egg, data = setup(true)
+		data.currencies.Static, data.eventPity = 1500, 24
+		local best = EventEgg.best(Config, data)
+		t.expect(egg.hatch("p", data, false)[1] == "storm_frog" and data.eventPity == 0, "pity")
+		local item = data.inventory.i2
+		t.expect(math.abs(item.power - 1.3 * best) < 1e-9, `power {item.power}`)
+	end)
+end
