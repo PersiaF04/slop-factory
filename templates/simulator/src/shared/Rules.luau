@@ -870,6 +870,14 @@ Rules.PINATA_TEXT = { name = "Storm Piñata", left = "%d hits", burst = "%s burs
 Rules.OBBY = { chest = "ObbyChest", label = "Obby Chest" }
 -- Kite Race (#888): the lobby opens `lobby` seconds before each `every` boundary and the
 -- round starts on it; the podium pays `prizes` (finishing order) in `currency`.
+-- Tangle duel text (#852 G), one table so it can be translated (#156).
+Rules.TANGLE_TEXT = {
+	start = "Tangled with %s!",
+	tap = "Tap when it's centred!",
+	won = "You won the tangle! +%d",
+	lost = "%s won the tangle",
+	tie = "Untangled: a draw",
+}
 Rules.RACE_TEXT = {
 	title = "Kite Race",
 	lobby = "Race in %ds",

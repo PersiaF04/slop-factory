@@ -55,6 +55,9 @@ rushWon.text[2], rushWon.overlay, rushWon.group = 2, true, "front"
 -- at the finish; the pill sits under the AFK banner's line, the card joins the front group.
 local raceLine = slot(0.56, 0.06, 0.5, 0.7, 0.5, 0, 24) -- "#2 of 5 · 640/1500"
 local raceWon = slot(0.9, 0.14, 0.5, 0.62, 0.5, 0.5, 40)
+-- Tangle duels (#852 G): the swinging-marker bar both tangled players tap, over the HUD.
+local tangleBar = slot(0.6, 0.12, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap when it's centred!"
+tangleBar.overlay, tangleBar.group = true, "front"
 raceWon.text[2], raceWon.overlay, raceWon.group = 2, true, "front"
 
 return {
@@ -84,6 +87,7 @@ return {
 	rushWon = rushWon,
 	raceLine = raceLine,
 	raceWon = raceWon,
+	tangleBar = tangleBar,
 	train = tap(0.26, 0.16, 0.5, 1, 5),
 	combo = slot(0.28, 0.08, 0.84, 1, 0.5, 1, 9), -- "Combo x25", beside Train
 }
