@@ -62,7 +62,18 @@ function Import.writeBack(text: string, ids: { [string]: number }): string
 	table.sort(keys)
 	local lines = { "art:" }
 	for _, id in keys do
-		table.insert(lines, `  {id}: {string.format("%d", ids[id])}`)
+		local value = ids[id] :: any
+		if type(value) == "table" then -- a nested map such as art.pets (#755), kept sorted
+			table.insert(lines, `  {id}:`)
+			local inner = {}
+			for key, assetId in value do
+				table.insert(inner, `    {key}: {string.format("%d", assetId)}`)
+			end
+			table.sort(inner)
+			table.move(inner, 1, #inner, #lines + 1, lines)
+		else
+			table.insert(lines, `  {id}: {string.format("%d", value)}`)
+		end
 	end
 	local kept = {}
 	local inArt = false

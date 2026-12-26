@@ -146,6 +146,7 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 			title = ui.open,
 			keyboard = { StreakPanel.ui.key("F3") },
 			gamepad = { StreakPanel.ui.key("ButtonL1") },
+			menu = host.menu,
 		}, function(state)
 			if state == StreakPanel.ui.began() then
 				toggle()
