@@ -525,39 +525,35 @@ local roots: { [string]: any } = { shop = shopCard, pets = petsCard } -- one ope
 -- prompt; the server grants them (Monetization). Owned passes say so.
 local perksCard, perksList = list("Perks", HUE.perks)
 roots.perks = perksCard
-local function perkText(item: any): string
-	local perk, grant = item.perk or {}, item.grant
-	if grant then
-		return `+{Rules.abbreviate(grant.amount)} {grant.currency}`
-	elseif perk.bonus then
-		return `x{1 + perk.bonus} {Config.train.currency} forever`
-	elseif perk.autoTrain then
-		return "Trains for you, forever"
-	elseif perk.luck then
-		return "Luckier hatches, forever"
-	end
-	return "Yours forever"
-end
+-- Rows key by their spot in the list: pending items share id 0 and show "Soon", never a prompt.
 local perkRows = {}
 local order = 0
 for _, group in { Config.monetization.passes or {}, Config.monetization.products or {} } do
 	for _, item in group do
 		order += 1
-		if item.grant and item.grant.action == "extraSpin" then
-			order -= 1 -- Extra Spin sells on the wheel card, not here (#888)
-			continue
-		end
-		local isPass = item.perk ~= nil
+		local isPass, live = item.perk ~= nil, item.id ~= 0
 		local row = itemRow(perksList, order, if isPass then HUE.perks else HUE.pets, function()
-			if isPass then
+			if not live then
+				return
+			elseif isPass then
 				MarketplaceService:PromptGamePassPurchase(player, item.id)
 			else
 				MarketplaceService:PromptProductPurchase(player, item.id)
 			end
 		end)
-		row.name.Text, row.what.Text = item.name, perkText(item)
-		row.buy.Text = if item.price then `R$ {item.price}` else "Buy"
-		perkRows[item.id] = { row = row, pass = isPass }
+		row.name.Text, row.what.Text = item.name, Rules.shopLine(Config, item)
+		row.buy.Text = if not live
+			then Rules.PERK_TEXT.soon
+			elseif item.price then `R$ {item.price}`
+			else "Buy"
+		row.row.Visible = Rules.shopShows(Config, item, false, false)
+		perkRows[order] = { row = row, pass = isPass and live, id = item.id, item = item }
+	end
+end
+-- Event-only and raid-only products follow the window (called from the 1 s event loop).
+local function refreshPerkRows(eventOn: boolean, raidOn: boolean)
+	for _, entry in perkRows do
+		entry.row.row.Visible = Rules.shopShows(Config, entry.item, eventOn, raidOn)
 	end
 end
 
@@ -621,13 +617,13 @@ end, HUE.perks)
 redeemBtn.Parent.Size = UDim2.fromScale(1, 1)
 
 local function refreshOwned()
-	for id, entry in perkRows do
+	for _, entry in perkRows do
 		if entry.pass then
 			local ok, owns = pcall(
 				MarketplaceService.UserOwnsGamePassAsync,
 				MarketplaceService,
 				player.UserId,
-				id
+				entry.id
 			)
 			if ok and owns then
 				entry.row.buy.Text = Rules.HUD_TEXT.owned
@@ -1511,6 +1507,7 @@ local NOTICES, notes =
 		"catch",
 		"pinata",
 		"raid",
+		"boost", -- the paid 2x Breeze / 2x Luck timers
 		"event", -- ambient countdowns sit last: any live notice preempts them
 	}, {}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
@@ -2564,6 +2561,15 @@ task.spawn(function()
 		if not eventOn then
 			phase = "off" -- raids only run inside the event window
 		end
+		refreshPerkRows(eventOn, phase == "on")
+		note(
+			"boost",
+			Rules.boostBanner({
+				breeze = player:GetAttribute("BoostBreeze") or 0,
+				luck = player:GetAttribute("BoostLuck") or 0,
+			}),
+			"#8be28b"
+		)
 		note(
 			"raid",
 			if phase == "warn"
