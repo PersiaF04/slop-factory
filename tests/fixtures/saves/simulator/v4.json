@@ -1,0 +1,25 @@
+{
+  "_version": 4,
+  "currencies": {
+    "Breeze": 61000,
+    "Gems": 15
+  },
+  "zones": {
+    "cliffs": true
+  },
+  "rebirths": 2,
+  "inventory": {
+    "1": {
+      "id": "gale_moth",
+      "equipped": true
+    }
+  },
+  "nextUid": 1,
+  "daily": {
+    "day": 20811,
+    "streak": 3
+  },
+  "lastSeen": 1798200000,
+  "upgrade": 7,
+  "redeemed": {}
+}
