@@ -622,8 +622,52 @@ function Rules.gustBanner(config: any, now: number): string
 	return string.format(Rules.EVENT_TEXT.soon, math.ceil(left / 60))
 end
 
+-- Codes (#843): `config.codes` entries `{ code, reward, expires? }` redeem once per
+-- save; the Codes row's RemoteFunction rate-limits attempts at CODE_ATTEMPTS a window.
+Rules.CODE_ATTEMPTS = 5
+Rules.CODE_WINDOW = 60
+
+-- A typed code, normalized for matching: trimmed and case-insensitive.
+local function canon(input: any): string?
+	if type(input) ~= "string" then
+		return nil
+	end
+	local code = string.upper((string.gsub(input, "^%s*(.-)%s*$", "%1")))
+	return if code == "" then nil else code
+end
+
+-- The config entry matching a typed code (or nil — the server's reply stays generic).
+function Rules.code(config: any, input: any): any?
+	local want = canon(input)
+	for _, entry in config.codes or {} do
+		if canon(entry.code) == want then
+			return entry
+		end
+	end
+	return nil
+end
+
+-- Redeem `input` for `data` at UTC `now`: the reward on success, a message for the
+-- Codes row either way. Marks `data.redeemed` before returning so retries refuse.
+function Rules.redeem(config: any, data: any, input: any, now: number): { [string]: any }
+	local entry = Rules.code(config, input)
+	if not entry then
+		return { ok = false, message = "That code doesn't work here." }
+	end
+	local id = canon(entry.code) :: string
+	if entry.expires and now >= entry.expires then
+		return { ok = false, message = "That code has expired." }
+	end
+	if (data.redeemed or {})[id] then
+		return { ok = false, message = "You already used that code." }
+	end
+	data.redeemed = data.redeemed or {}
+	data.redeemed[id] = true
+	return { ok = true, message = "Code accepted!", reward = entry.reward }
+end
+
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
--- offline earnings on the first v2 join); v3 the training upgrade level.
+-- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed.
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -632,6 +676,10 @@ Rules.migrations = {
 	end,
 	[2] = function(data: any): any -- v3: training upgrades, none bought yet
 		data.upgrade = data.upgrade or 0
+		return data
+	end,
+	[3] = function(data: any): any -- v4: redeem codes, none used yet
+		data.redeemed = data.redeemed or {}
 		return data
 	end,
 }
@@ -677,6 +725,7 @@ function Rules.defaults(config: any): { [string]: any }
 		daily = { day = -2, streak = 0 },
 		lastSeen = 0,
 		upgrade = 0,
+		redeemed = {},
 	}
 end
 
