@@ -27,6 +27,10 @@ return function(t)
 			"30s of falling stars every 10 minutes"
 		)
 		t.expect(
+			Rules.CATCH_TEXT.left == "%ds" and Rules.CATCH_TEXT.caught == "%d stars",
+			"the catch HUD strings ship too"
+		)
+		t.expect(
 			Rules.PINATA_TEXT.burst:find("%%s") ~= nil and Rules.OBBY.label == "Obby Chest",
 			"the HUD strings ship with the tables"
 		)
