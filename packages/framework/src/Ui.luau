@@ -270,7 +270,7 @@ function Ui.panel(env: Env, opts: { title: string }): (any, any, any)
 	-- bounce (#778). Closing cancels a slide still running and puts the card back there, so
 	-- the next open starts from the real place; a landed card is left where it is. Without
 	-- TweenService (specs) or with reduced motion it just shows.
-	local rest, slide = nil, nil
+	local rest: any, slide: any = nil, nil -- the laid-out Position; the slide tween while open
 	on(env, panel, "Changed", function(prop: string)
 		if prop ~= "Visible" then
 			return

@@ -106,6 +106,8 @@ return {
 			{ id = "bell_charm", name = "Tin Bell", slot = "charm", rarity = "Rare", bonus = 0.1 },
 		},
 	},
+	-- Sky Rings (#852): a 5-ring trail every minute for 20 s; each ring pays 20 Trains, x2 for all.
+	rings = { every = 60, open = 20, count = 5, radius = 8, pay = 20, full = 2, rare = 0.05 },
 	collection = {
 		rarities = {
 			{ name = "Common", weight = 75 },
