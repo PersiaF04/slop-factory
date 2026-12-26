@@ -26,7 +26,7 @@ local function fakeRbx()
 		Vector3 = { new = any },
 		CFrame = { new = any, Angles = any },
 		Color3 = { fromRGB = any },
-		Enum = { Material = {}, PartType = {} },
+		Enum = { Material = {}, PartType = {}, ModelStreamingMode = {} },
 	}
 	return rbx, made
 end
