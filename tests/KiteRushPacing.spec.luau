@@ -1,7 +1,7 @@
 -- Kite Rush's long progression (#793), checked by the economy sim over two weeks of regular play
 -- (tools/sim/rules.json: two 30-minute sessions a day). A new player reaches Storm Peak (zone 3)
--- in about an hour, Sunset Reef (zone 5) within the first three play days, and Starfall Summit
--- (zone 8) in about two weeks, with no dead zone (no 5-minute wait with nothing to buy) on the way.
+-- in about an hour, Spaghetti Reef (zone 5) within the first three play days, and The Brainrot
+-- Core (zone 8) in about two weeks, with no dead zone (no 5-minute wait with nothing to buy) on the way.
 local fs = require("@lune/fs")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Sim = require("../tools/sim/sim")
