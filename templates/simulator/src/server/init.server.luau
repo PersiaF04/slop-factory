@@ -585,7 +585,7 @@ end
 -- Workshop.SLOTS order; Workshop.craft checks ownership and spends the parts, then the save's
 -- copy is sent back.
 if Config.workshop then
-	local ids, shiny = {}, Config.workshop.shiny
+	local ids, shiny = {}, (Config.workshop :: any).shiny -- optional: the template default has none
 	for _, part in Config.workshop.parts do
 		table.insert(ids, part.id)
 		if shiny and table.find(shiny.rarities, part.rarity) then
