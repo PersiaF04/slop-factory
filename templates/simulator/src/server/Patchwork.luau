@@ -149,4 +149,113 @@ function Patchwork.plan(
 	return out
 end
 
+-- Builders (Roblox or Lune instances). Every part is anchored; `rgb` is 0-255.
+local function part(
+	rbx: any,
+	parent: any,
+	name: string,
+	size: any,
+	cf: any,
+	rgb: { number },
+	mat: string
+)
+	local p = rbx.Instance.new("Part")
+	p.Name, p.Anchored, p.Size, p.CFrame = name, true, size, cf
+	p.Color, p.Material = rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3]), rbx.Enum.Material[mat]
+	p.TopSurface, p.BottomSurface = rbx.Enum.SurfaceType.Smooth, rbx.Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+local function disc(rbx: any, parent: any, name: string, d: number, h: number, cf: any, rgb, mat)
+	local p = part(
+		rbx,
+		parent,
+		name,
+		rbx.Vector3.new(h, d, d),
+		cf * rbx.CFrame.Angles(0, 0, math.pi / 2),
+		rgb,
+		mat
+	)
+	p.Shape = rbx.Enum.PartType.Cylinder
+	return p
+end
+
+-- The Iron Sovereign's fortress island: a DiamondPlate deck (its top is the pivot the raid
+-- uses), a CorrodedMetal underside and battlements, and a saucepan-shaped tower.
+function Patchwork.fortress(rbx: any, parent: any, cf: any): any
+	local at, v = rbx.CFrame.new, rbx.Vector3.new
+	local model = rbx.Instance.new("Model")
+	model.Name = "SovereignFortress"
+	local plate, rust, steel = { 130, 135, 145 }, { 96, 84, 78 }, { 165, 170, 180 }
+	disc(rbx, model, "Deck", 170, 4, cf * at(0, -2, 0), plate, "DiamondPlate")
+	for i, d in { 150, 110, 60 } do -- the underside narrows to a rusty point
+		disc(rbx, model, "Underside", d, 12, cf * at(0, -4 - i * 11, 0), rust, "CorrodedMetal")
+	end
+	for i = 1, 12 do
+		local a = 2 * math.pi * i / 12
+		local spot = cf * at(math.cos(a) * 82, 3, math.sin(a) * 82) * rbx.CFrame.Angles(0, -a, 0)
+		part(rbx, model, "Battlement", v(4, 6, 12), spot, rust, "CorrodedMetal")
+	end
+	local pan = cf * at(0, 0, -62) -- the saucepan tower, its handle sticking out over the edge
+	disc(rbx, model, "Saucepan", 30, 40, pan * at(0, 20, 0), steel, "DiamondPlate")
+	disc(rbx, model, "PanRim", 33, 2, pan * at(0, 40, 0), steel, "Metal")
+	disc(rbx, model, "PanInside", 27, 1, pan * at(0, 40.6, 0), { 40, 40, 48 }, "Metal")
+	part(
+		rbx,
+		model,
+		"PanHandle",
+		v(6, 4, 40),
+		pan * at(0, 34, -34),
+		{ 50, 45, 45 },
+		"CorrodedMetal"
+	)
+	model.WorldPivot = cf
+	model:AddTag("SovereignFortress")
+	model.Parent = parent
+	return model
+end
+
+-- One floating chunk of mismatched world (its top at `cf`) with a Neon `Beacon` on it.
+function Patchwork.chunk(rbx: any, parent: any, kind: string, cf: any): any
+	local at, v = rbx.CFrame.new, rbx.Vector3.new
+	local model = rbx.Instance.new("Model")
+	model.Name = `Chunk_{kind}`
+	if kind == "checker" then
+		for i = 0, 15 do
+			local x, z = i % 4, i // 4
+			local rgb = if (x + z) % 2 == 0 then { 20, 20, 24 } else { 240, 240, 240 }
+			part(
+				rbx,
+				model,
+				"Tile",
+				v(10, 8, 10),
+				cf * at(x * 10 - 15, -4, z * 10 - 15),
+				rgb,
+				"SmoothPlastic"
+			)
+		end
+	elseif kind == "candy" or kind == "quilt" then
+		local colours = if kind == "candy"
+			then { { 255, 120, 190 }, { 255, 250, 250 } }
+			else { { 70, 90, 160 }, { 200, 80, 60 }, { 230, 190, 70 }, { 90, 150, 90 } }
+		for i = 0, 3 do
+			local rgb, mat =
+				colours[i % #colours + 1], if kind == "candy" then "SmoothPlastic" else "Fabric"
+			part(rbx, model, "Patch", v(10, 8, 40), cf * at(i * 10 - 15, -4, 0), rgb, mat)
+		end
+	else
+		local lava = kind == "lava"
+		local rgb, mat =
+			if lava then { 255, 110, 30 } else { 170, 220, 255 },
+			if lava then "CrackedLava" else "Ice"
+		part(rbx, model, "Slab", v(40, 8, 40), cf * at(0, -4, 0), rgb, mat)
+	end
+	local beacon =
+		part(rbx, model, "Beacon", v(2, 14, 2), cf * at(0, 7, 0), { 120, 255, 140 }, "Neon")
+	beacon.CanCollide = false
+	model:AddTag("PatchworkChunk")
+	model.Parent = parent
+	return model
+end
+
 return Patchwork
