@@ -844,8 +844,8 @@ end
 -- Mini-games (#888): the Storm Piñata opens on a shared server clock for `window` seconds each
 -- `every`; its pot splits into `orbs` equal pays. The Sky Obby's chest is a per-player cooldown
 -- per zone. `pot`/`reward` count un-multiplied trains — the server's gain path scales them.
-Rules.PINATA_TEXT = { name = "Storm Piñata", left = "%d hits" }
-Rules.OBBY = { chest = "ObbyChest" }
+Rules.PINATA_TEXT = { name = "Storm Piñata", left = "%d hits", burst = "%s burst!" }
+Rules.OBBY = { chest = "ObbyChest", label = "Obby Chest" }
 -- Kite Race (#888): the lobby opens `lobby` seconds before each `every` boundary and the
 -- round starts on it; the podium pays `prizes` (finishing order) in `currency`.
 Rules.RACE_TEXT = {
@@ -853,6 +853,9 @@ Rules.RACE_TEXT = {
 	lobby = "Race in %ds",
 	go = "GO!",
 	podium = { "1st", "2nd", "3rd" },
+	place = "#%d of %d",
+	progress = "%d/%d",
+	win = "%s · +%d %s", -- podium label, prize, currency
 	slow = "Ouch!",
 	boost = "Boost!",
 }

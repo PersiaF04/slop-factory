@@ -21,6 +21,10 @@ return function(t)
 		t.expect(pinata.hits == 150 and pinata.orbs == 10 and pinata.pot == 60, "the default pot")
 		local obby = config.minigames.obby
 		t.expect(obby.cooldown == 600 and obby.reward == 40, "a 10-minute chest cooldown")
+		t.expect(
+			Rules.PINATA_TEXT.burst:find("%%s") ~= nil and Rules.OBBY.label == "Obby Chest",
+			"the HUD strings ship with the tables"
+		)
 		local race = config.minigames.race
 		t.expect(
 			race.every == 900 and race.lobby == 20 and race.course == 1500,

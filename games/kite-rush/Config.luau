@@ -277,6 +277,19 @@ return {
 		window = 300,
 	},
 	inventory = { capacity = 50, slots = 3 },
+	journey = {
+		growth = 1.06,
+		nodes = 50,
+		points = { hatch = 10, playMinutes = 10, rebirth = 150, train = 1, unlockZone = 200 },
+		rewards = {
+			{ amount = 5, currency = "Gems" },
+			{ boost = "breeze", minutes = 10 },
+			{ amount = 8, currency = "Gems" },
+			{ boost = "luck", minutes = 10 },
+			{ amount = 15, currency = "Gems" },
+		},
+		step = 300,
+	},
 	liveops = {
 		events = {},
 		streak = {
@@ -594,6 +607,7 @@ return {
 			egg = { cost = 300000, name = "Jiggle Egg" },
 			id = "canopy",
 			name = "Jelly Canopy",
+			scenery = { "JellyTree" },
 		},
 		{
 			bonus = 14,
@@ -601,6 +615,7 @@ return {
 			egg = { cost = 4000000, name = "Meatball Egg" },
 			id = "reef",
 			name = "Spaghetti Reef",
+			scenery = { "NoodleCoral", "MeatballBoulder" },
 		},
 		{
 			bonus = 35,
@@ -609,6 +624,7 @@ return {
 			id = "aurora",
 			name = "Toaster Galaxy",
 			rebirths = 100,
+			scenery = { "Toaster" },
 		},
 		{
 			bonus = 110,
@@ -617,6 +633,7 @@ return {
 			id = "forge",
 			name = "Grandma's Attic Dimension",
 			rebirths = 140,
+			scenery = { "YarnBall" },
 		},
 		{
 			bonus = 250,
@@ -625,6 +642,7 @@ return {
 			id = "starfall",
 			name = "The Brainrot Core",
 			rebirths = 180,
+			scenery = { "FaceStone" },
 		},
 	},
 }

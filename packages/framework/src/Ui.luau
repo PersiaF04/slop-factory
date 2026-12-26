@@ -296,5 +296,5 @@ function Ui.panel(env: Env, opts: { title: string }): (any, any, any)
 	return panel, body, close
 end
 
-Ui.face, Ui.ink, Ui.lively = face, ink, lively
+Ui.face, Ui.ink, Ui.lively, Ui.on = face, ink, lively, on
 return Ui
