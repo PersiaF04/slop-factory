@@ -23,9 +23,14 @@ function CritterEgg.new(config: any, Rules: any, EventEgg: any, deps: Deps)
 	local self = {}
 
 	-- One hatch, or three (each charged its share of `triple`) when the player can afford the
-	-- whole buy. Returns the hatched critter ids; none outside the event.
+	-- whole buy. A single hatch spends a banked questline hatch (data.eventHatches) before any
+	-- currency. Returns the hatched critter ids; none outside the event.
 	function self.hatch(player: any, data: any, triple: boolean): { string }
+		local banked = not triple and (data.eventHatches or 0) > 0
 		local count, total = if triple then 3 else 1, if triple then egg.triple else egg.cost
+		if banked then
+			total = 0
+		end
 		local got = {}
 		if not deps.on() or not deps.economy:canAfford(data, currency, total) then
 			return got
@@ -54,6 +59,9 @@ function CritterEgg.new(config: any, Rules: any, EventEgg: any, deps: Deps)
 				break
 			end
 			data.eventPity, data.inventory[uid].power = pity, power
+			if banked then
+				data.eventHatches -= 1
+			end
 			table.insert(got, critter.id)
 			deps.hatched(player, data, critter.id)
 		end
