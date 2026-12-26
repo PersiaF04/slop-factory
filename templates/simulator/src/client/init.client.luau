@@ -51,6 +51,8 @@ local palette: Theme.Palette = {
 	primary = (Config :: any).theme and (Config :: any).theme.primary or "#4dabf7",
 	accent = (Config :: any).theme and (Config :: any).theme.accent or "#ffd43b",
 }
+-- The player's Accessibility settings (synced below); Ui reads reducedMotion live (#778).
+local settings = Accessibility.defaults()
 local env = {
 	rbx = {
 		Instance = Instance,
@@ -65,6 +67,9 @@ local env = {
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
+	reducedMotion = function()
+		return settings.reducedMotion
+	end,
 }
 local HUE = {
 	train = palette.accent,
@@ -97,7 +102,6 @@ end
 -- which Feedback plays honour (#340). Every Feedback.play here is quiet: its stock
 -- electronic-ping preset was the beep players hated; the game's own cues carry the sound.
 remotes:WaitForChild("SetAccessibility")
-local settings = Accessibility.defaults()
 local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
 -- Sound cues from the game's sfx_ ids, muted by the Sound effects setting.
 local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), function()
