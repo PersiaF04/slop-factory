@@ -44,8 +44,14 @@ return function(t)
 			)
 			local config = table.clone(games[1].config)
 			config.zones = table.clone(config.zones)
-			local parts =
-				{ JellyTree = "Jelly", NoodleCoral = "Noodle", MeatballBoulder = "Meatball" }
+			local parts = {
+				JellyTree = "Jelly",
+				NoodleCoral = "Noodle",
+				MeatballBoulder = "Meatball",
+				Toaster = "Toast",
+				YarnBall = "Yarn",
+				FaceStone = "Eye",
+			}
 			for kind, part in parts do
 				config.zones[1] = table.clone(config.zones[1])
 				config.zones[1].scenery = { kind }
@@ -65,6 +71,25 @@ return function(t)
 			local bad = string.gsub(text, "bonus: 7,", "bonus: 7, scenery: [Castle],", 1)
 			local _, errors = require("../tools/factory/spec").parse(bad, "simulator")
 			t.expect(bad ~= text and errors and #errors > 0, "an unknown scenery kind is refused")
+		end
+	)
+
+	t.test(
+		"Kite Rush's first three zones stay plain; zones 4 to 8 are dressed (#852 H3)",
+		function()
+			local config = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
+			for index, zone in config.zones do
+				t.expect((zone.scenery ~= nil) == (index > 3), `{zone.id}`)
+			end
+			local zones = World.build(config, Rules, MapKit, roblox, nil).root.Zones
+			t.expect(
+				zones.reef:FindFirstChild("Noodle") or zones.reef:FindFirstChild("Meatball"),
+				"reef"
+			)
+			t.expect(
+				zones.starfall:FindFirstChild("FaceStone") ~= nil,
+				"the Brainrot Core has faces"
+			)
 		end
 	)
 
@@ -141,6 +166,10 @@ return function(t)
 			t.expect(course ~= nil and #course:GetChildren() == 8, `{zone.id}: 7 steps + chest`)
 			local chest = world.chests[zone.id]
 			t.expect(chest.Name == "ObbyChest" and chest:GetAttribute("Zone") == zone.id)
+			t.expect(
+				chest:FindFirstChildOfClass("BillboardGui") ~= nil,
+				`{zone.id}: the chest carries its Obby Chest label`
+			)
 		end
 		local a = world.chests[config.zones[1].id].CFrame.Position
 		local b = world.chests[config.zones[2].id].CFrame.Position
@@ -197,12 +226,30 @@ return function(t)
 						area and area:GetAttribute("Zone") == zone.id,
 						`missing zone {zone.id}`
 					)
-					local kind = World.PROPS[(index - 1) % #World.PROPS + 1]
+					-- Each prop's root part, and how many it has (a noodle coral is five strands).
+					local roots = {
+						Tree = { "Trunk", 1 },
+						Rock = { "Rock", 1 },
+						Crystal = { "Crystal", 1 },
+						JellyTree = { "JellyStalk", 1 },
+						NoodleCoral = { "Noodle", 5 },
+						MeatballBoulder = { "Meatball", 1 },
+						Toaster = { "Toaster", 1 },
+						YarnBall = { "Yarn", 1 },
+						FaceStone = { "FaceStone", 1 },
+					}
+					local kinds = zone.scenery or { World.PROPS[(index - 1) % #World.PROPS + 1] }
 					local props = 0
 					for _, part in area:GetChildren() do
-						props += if part.Name == kind or part.Name == "Trunk" then 1 else 0
+						for _, kind in kinds do
+							props += if part.Name == roots[kind][1] then 1 / roots[kind][2] else 0
+						end
 					end
-					t.expect(props == World.SCENERY, `{zone.id} has {props} {kind} props`)
+					local named = table.concat(kinds, "/")
+					t.expect(
+						math.abs(props - World.SCENERY) < 1e-9,
+						`{zone.id} has {props} {named} props`
+					)
 					local y = world.pads[zone.id].CFrame.Position.Y
 					t.expect(y > lastY, `zone {index} climbs above the one before`)
 					lastY = y
