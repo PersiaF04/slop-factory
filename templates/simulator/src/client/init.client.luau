@@ -2530,6 +2530,19 @@ local function refreshPanel()
 			child:Destroy()
 		end
 	end
+	-- Index milestone buffs (#888): one row per milestone above the sets, its bar filling
+	-- with the player's distinct critter count.
+	local indexCount = Rules.indexCount(Config, { inventory = held })
+	for i, m in Rules.indexMilestones(Config, { inventory = held }) do
+		infoRow(
+			board,
+			i,
+			if m.hit then "✓" else "🎯",
+			Rules.indexMilestoneLine(Config, m, indexCount),
+			HUE.pets,
+			math.min(1, indexCount / m.at)
+		)
+	end
 	for n, set in StatusScreens.index(Rules.sets(Config), Rules.owned(held)) do
 		infoRow(
 			board,
