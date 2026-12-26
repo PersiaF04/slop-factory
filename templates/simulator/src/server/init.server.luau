@@ -1153,7 +1153,13 @@ end
 -- Patchwork Sky (#981): while the event is on, the map's islands tilt and get stitched.
 if spec.event then
 	local floor = hasArcade and world.root.Plaza.Floor
-	Patchwork.start(Config, Rules, rbx, world.root, floor and floor.Position + Vector3.yAxis)
+	local at = floor and floor.Position + Vector3.yAxis
+	Patchwork.start(Config, Rules, rbx, world.root, at, function(player, kind)
+		local data = saves.get(player)
+		if data then
+			questProgress(player, data, kind, 1)
+		end
+	end)
 end
 
 local function enterZone(player: Player, data: any, zoneId: string)

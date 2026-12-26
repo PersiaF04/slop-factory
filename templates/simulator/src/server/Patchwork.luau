@@ -3,6 +3,8 @@
 -- loose and stitches them into a war-world, then puts every part back. `plan` is pure (Lune
 -- specs); `nodes` are the islands in zone order with the point each tilts about (`fixed` ones,
 -- like the arcade plaza, are stitched in but never moved).
+local PatchworkFlight = require("./PatchworkFlight")
+
 local Patchwork = {}
 
 Patchwork.CHECK = 30 -- seconds between event checks
@@ -393,8 +395,16 @@ function Patchwork.apply(
 	return undo
 end
 
--- Server wiring: re-checks the event every CHECK seconds against this place's id.
-function Patchwork.start(config: any, Rules: any, rbx: any, skip: any?, arcade: any?)
+-- Server wiring: re-checks the event every CHECK seconds against this place's id. `progress`
+-- (player, kind) feeds the questline's glideChunk and beacons steps (PatchworkFlight).
+function Patchwork.start(
+	config: any,
+	Rules: any,
+	rbx: any,
+	skip: any?,
+	arcade: any?,
+	progress: ((Player, string) -> ())?
+)
 	local models = {}
 	local watch = Patchwork.watch(config, Rules, game.PlaceId, {
 		nodes = function()
@@ -406,6 +416,11 @@ function Patchwork.start(config: any, Rules: any, rbx: any, skip: any?, arcade: 
 			return Patchwork.apply(plan, models, rbx, game:GetService("Lighting"), workspace)
 		end,
 	})
+	if progress then
+		PatchworkFlight.wire(watch, function()
+			return models
+		end, progress)
+	end
 	task.spawn(function()
 		while true do
 			xpcall(watch.tick, function(err)
