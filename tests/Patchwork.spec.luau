@@ -14,6 +14,10 @@ local NODES = {
 	{ name = "3_Peak", at = { x = 2168, y = 235, z = 72 } },
 }
 
+local function near(a: number, b: number): boolean -- engine floats are single precision
+	return math.abs(a - b) < 1e-5
+end
+
 return function(t)
 	t.test("no event, no window or no islands: nothing changes", function()
 		t.expect(Patchwork.plan({}, Rules, 1500, 8, NODES) == nil, "no event block")
@@ -147,6 +151,8 @@ return function(t)
 		local world, lighting = roblox.Instance.new("Folder"), roblox.Instance.new("Lighting")
 		lighting.ClockTime, lighting.Brightness = 14, 3
 		local undo = Patchwork.apply(plan, models, roblox, lighting, world)
+		local air = lighting:FindFirstChildWhichIsA("Atmosphere")
+		t.expect(air and air.Haze == 3 and near(air.Density, 0.45), "air made")
 		local hub, spawn = plan.islands["1_Hub"], root.Zones["1_Hub"].Spawn
 		local reach = (spawn.CFrame.Position - roblox.Vector3.new(0, 100 + hub.lift, 300)).Magnitude
 		t.expect(math.abs(reach - 10.0125) < 1e-3, "the hub turned about its anchor")
@@ -161,23 +167,50 @@ return function(t)
 			t.expect(part.CFrame == before[i], `{part.Name} back exactly`)
 		end
 		t.expect(world:FindFirstChild("PatchworkSky") == nil, "the stitches are gone")
-		t.expect(lighting.ClockTime == 14 and #lighting:GetChildren() == 0, "the day is back")
+		t.expect(lighting.ClockTime == 14 and #lighting:GetChildren() == 0, "the made air is gone")
 	end)
 
 	t.test("the storm swaps the sky's own Atmosphere and grade, then restores them", function()
-		local plan = { islands = {}, seams = {} }
+		local c, plan = roblox.Color3, { islands = {}, seams = {} }
 		local lighting, air = roblox.Instance.new("Lighting"), roblox.Instance.new("Atmosphere")
 		lighting.ClockTime, lighting.Brightness, air.Density, air.Haze, air.Glare =
 			14, 3, 0.25, 1, 0
-		air.Color, air.Decay, air.Parent =
-			roblox.Color3.new(1, 1, 1), roblox.Color3.new(0, 0, 1), lighting
+		air.Color, air.Decay, air.Parent = c.new(1, 1, 1), c.new(0, 0, 1), lighting
 		local undo = Patchwork.apply(plan, {}, roblox, lighting, roblox.Instance.new("Folder"))
-		t.expect(lighting.ClockTime == 19.5 and air.Haze == 3, "dusk with a heavy haze")
-		t.expect(air.Decay == roblox.Color3.fromRGB(80, 210, 120), "a green horizon")
-		t.expect(lighting:FindFirstChild("PatchworkGrade") ~= nil, "graded")
+		local grade = lighting:FindFirstChild("PatchworkGrade")
+		t.expect(lighting.ClockTime == 19.5 and near(lighting.Brightness, 1.6), "dusk")
+		t.expect(near(air.Density, 0.45) and air.Haze == 3 and near(air.Glare, 0.4), "haze")
+		t.expect(air.Color == c.fromRGB(150, 90, 205) and air.Decay == c.fromRGB(80, 210, 120))
+		t.expect(grade and grade.TintColor == c.fromRGB(225, 205, 255), "graded violet")
+		t.expect(near(grade.Contrast, 0.2) and near(grade.Saturation, 0.25), "contrast")
 		undo()
-		t.expect(lighting.Brightness == 3 and air.Density == 0.25 and air.Haze == 1, "restored")
-		t.expect(air.Decay == roblox.Color3.new(0, 0, 1) and air.Parent == lighting, "its own air")
+		t.expect(lighting.ClockTime == 14 and lighting.Brightness == 3, "the day is back")
+		t.expect(air.Density == 0.25 and air.Haze == 1 and air.Glare == 0, "its own air is back")
+		t.expect(
+			air.Color == c.new(1, 1, 1) and air.Decay == c.new(0, 0, 1) and air.Parent == lighting
+		)
 		t.expect(lighting:FindFirstChild("PatchworkGrade") == nil, "the grade is gone")
+	end)
+
+	t.test("a build that fails partway puts the islands back", function()
+		local root, tags = map()
+		local nodes, models = Patchwork.find(tags, roblox, nil, nil)
+		local spawn = root.Zones["1_Hub"].Spawn
+		local before = spawn.CFrame
+		local plan = Patchwork.plan(CONFIG, Rules, 1500, 8, nodes)
+		plan.seams = { { { x = 0, y = 0, z = 0 }, false :: any } }
+		local lighting = roblox.Instance.new("Lighting")
+		lighting.ClockTime, lighting.Brightness = 14, 3
+		t.expect(
+			not pcall(
+				Patchwork.apply,
+				plan,
+				models,
+				roblox,
+				lighting,
+				roblox.Instance.new("Folder")
+			)
+		)
+		t.expect(spawn.CFrame == before, "nothing left moved")
 	end)
 end
