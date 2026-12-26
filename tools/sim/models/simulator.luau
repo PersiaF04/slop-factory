@@ -116,7 +116,8 @@ function Model.goals(state: any): { any }
 		if room and Rules.isUnlocked(config, owned, egg.id) then
 			table.insert(goals, {
 				name = egg.name,
-				cost = egg.cost,
+				-- A new save's first hatch is cheap (Rules.eggCost, #888); no pet yet means none.
+				cost = Rules.eggCost(config, egg, { hatched = #state.pets }),
 				buy = function(s)
 					table.insert(s.pets, s.rolls[egg.id]())
 					table.sort(s.pets, function(a, b)

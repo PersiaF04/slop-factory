@@ -488,7 +488,7 @@ return {
 		},
 	},
 	currencies = { "Breeze", "Gems", "Static", "Shards" },
-	egg = { cost = 500, currency = "Breeze", name = "Breeze Egg" },
+	egg = { cost = 500, currency = "Breeze", first = 40, name = "Breeze Egg" },
 	event = {
 		currency = "Static",
 		devAlways = true,

@@ -66,17 +66,29 @@ return function(t)
 		t.expect(not string.find(server, "EventKites.buy(Config, economy, player, data, id, true)"))
 	end)
 
-	t.test("the Shop lists the event kites only during the event, Buy then Equip", function()
+	t.test("the Shop lists the event kites (owned ones after it), Buy then Equip", function()
 		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
 		t.expect(string.find(client, "itemRow(eventKites, i, HUE.egg", 1, true), "itemRow rows")
 		t.expect(string.find(client, "remotes.BuyEventKite:FireServer(kite.id)", 1, true), "buy")
 		t.expect(string.find(client, "EquipEventKite:FireServer(if flying then nil", 1, true))
-		t.expect(string.find(client, "eventKites.Visible = next(eventKiteItems) ~= nil", 1, true))
+		t.expect(string.find(client, "EventKites.shown(Config, owned, on)", 1, true), "shown rows")
+		t.expect(string.find(client, "eventKites.Visible = next(shown) ~= nil", 1, true))
+		t.expect(string.find(client, "row.item.row.Visible = shown[id] == true", 1, true))
 		t.expect(string.find(client, "price(row.item, row.kite.cost", 1, true), "price helper")
 		t.expect(string.find(client, "MinTextSize = 14", 1, true), "phone-legible rows")
 		local text = Rules.TEMPEST_TEXT
 		t.expect(
 			text.equip and text.flying and string.format(text.kite, "Hammer", 2) == "Hammer ×2"
 		)
+	end)
+
+	t.test("the Shop shows every kite during the event and only owned ones after", function()
+		local config = { event = { kites = { { id = "frisbee" }, { id = "hammer" } } } }
+		local during = EventKites.shown(config, {}, true)
+		t.expect(during.frisbee and during.hammer, "all rows while the event runs")
+		local after = EventKites.shown(config, { "hammer" }, false)
+		t.expect(after.hammer and not after.frisbee, "after: the owned hammer only")
+		t.expect(next(EventKites.shown(config, { "" }, false)) == nil, "owning none: no section")
+		t.expect(next(EventKites.shown({}, {}, true)) == nil, "no event kites: nothing")
 	end)
 end

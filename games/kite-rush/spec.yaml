@@ -178,7 +178,9 @@ collection:
     - { id: line_winder, name: Line Winder, rarity: Rare, value: 80000, bonus: 3800, zone: final }
     - { id: cosmos_drake, name: Cosmos Kite Drake, rarity: Legendary, value: 800000, bonus: 12000, zone: final }
     - { id: the_string, name: The String Itself, rarity: Mythic, value: 5000000, bonus: 32000, zone: final }
-egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
+# The first hatch of a new save costs `first` (#888: first upgrade and first hatch inside 45 s;
+# the sim prints both, tests/KiteRushPacing.spec.luau holds them).
+egg: { name: Breeze Egg, currency: Breeze, cost: 500, first: 40 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
 liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
 # Sky Rings (#852): a 5-ring trail every minute for 20 s; each ring pays 20 Trains, x2 for all five.

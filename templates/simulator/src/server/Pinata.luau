@@ -13,11 +13,12 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 	local pi = Rules.minigames(config).pinata
 	local self = {}
 	local hits, window = 0, -1 -- hits reset each new window; a window bursts once
+	local hitters: { Player } = {} -- who clicked this round, for the event's break pay
 
 	local function round(at: number)
 		local w = at // pi.every
 		if w ~= window then
-			window, hits = w, 0
+			window, hits, hitters = w, 0, {}
 		end
 	end
 
@@ -26,17 +27,21 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 		return { on = on, hits = hits, left = math.max(0, pi.hits - hits), nextIn = nextIn }
 	end
 
-	-- One server-wide click; false outside the window or once the round is spent.
-	function self.click(_player: Player, at: number): boolean
+	-- One server-wide click; false outside the window or once the round is spent. The second
+	-- result is true on the click that bursts it.
+	function self.click(player: Player, at: number): (boolean, boolean)
 		local on = Rules.pinata(config, at)
 		if not on then
-			return false
+			return false, false
 		end
 		round(at)
 		if hits >= pi.hits then
-			return false
+			return false, false
 		end
 		hits += 1
+		if not table.find(hitters, player) then
+			table.insert(hitters, player)
+		end
 		if deps.publish then
 			local state = self.state(at)
 			for _, p in deps.players() do
@@ -46,7 +51,12 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 		if hits >= pi.hits then
 			deps.burst(pi.orbs)
 		end
-		return true
+		return true, hits >= pi.hits
+	end
+
+	-- Everyone who clicked this round, once each.
+	function self.hitters(): { Player }
+		return table.clone(hitters)
 	end
 
 	-- A 1-second server tick: republishes only when the clock flips the round, so the
