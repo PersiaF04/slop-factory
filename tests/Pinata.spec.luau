@@ -1,0 +1,59 @@
+-- Storm Piñata (#888): the server-owned click count, one burst per window, reset on flip.
+local Rules = require("../templates/simulator/src/shared/Rules")
+local Pinata = require("../templates/simulator/src/server/Pinata")
+
+local function make(hits: number?)
+	local bursts, sent = {}, {}
+	local pinata = Pinata.new(
+		{
+			minigames = {
+				pinata = { every = 100, window = 50, hits = hits or 3, orbs = 4, pot = 60 },
+			},
+		},
+		Rules,
+		{
+			players = function()
+				return { { Name = "ana" } }
+			end,
+			burst = function(orbs)
+				table.insert(bursts, orbs)
+			end,
+			publish = function(_, state)
+				sent.last = state
+			end,
+		}
+	)
+	return pinata, bursts, sent
+end
+
+return function(t)
+	t.test("clicks only count inside the window and a full bar bursts once", function()
+		local pinata, bursts = make()
+		local ana = { Name = "ana" }
+		t.expect(not pinata.click(ana, 60), "outside the window the click does nothing")
+		t.expect(pinata.click(ana, 10) and pinata.click(ana, 11))
+		t.expect(#bursts == 0, "two of three clicks: still holding")
+		pinata.click(ana, 12)
+		t.expect(#bursts == 1 and bursts[1] == 4, "the third click bursts into 4 orbs")
+		t.expect(not pinata.click(ana, 13), "a spent round takes no more")
+		t.expect(#bursts == 1, "still one burst")
+	end)
+
+	t.test("the next window reopens with a fresh count", function()
+		local pinata, bursts, sent = make(1)
+		local ana = { Name = "ana" }
+		pinata.click(ana, 10)
+		t.expect(#bursts == 1)
+		pinata.tick(210) -- the clock flipped into the next window while idle
+		t.expect(sent.last.hits == 0 and sent.last.on, "the reset publishes a fresh count")
+		t.expect(pinata.click(ana, 220) and #bursts == 2, "a new window bursts again")
+	end)
+
+	t.test("a window nobody clicks still resets on the tick", function()
+		local pinata, _, sent = make()
+		pinata.click({ Name = "ana" }, 10)
+		pinata.tick(160) -- past the window, mid-idle
+		t.expect(sent.last.hits == 0 and not sent.last.on, "stale hits cleared on the flip")
+		t.expect(sent.last.nextIn == 40, "the countdown points at the next window")
+	end)
+end

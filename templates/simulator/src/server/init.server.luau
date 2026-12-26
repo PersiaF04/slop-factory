@@ -47,6 +47,7 @@ local Validate = require(Framework.Validate)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local World = require(script.World)
 local Rush = require(script.Rush)
+local Pinata = require(script.Pinata)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -327,7 +328,7 @@ task.spawn(function()
 				if Rules.spinActive(last and last.at, os.clock()) then
 					DailySpin.play(saved, day, 1)
 				end
-				player:SetAttribute("SpinLeft", DailySpin.left(saved, day, Rules.SPIN.need) or -1)
+				player:SetAttribute("SpinLeft", DailySpin.left(saved, day, Rules.SPIN.needs) or -1)
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
@@ -441,7 +442,7 @@ end
 local spinResult = Instance.new("RemoteEvent")
 spinResult.Name, spinResult.Parent = "SpinResult", remotes
 remote("Spin", {}, function(player, data)
-	local prize = DailySpin.spin(data, spinDay(), Rules.SPIN.need, Rules.SPIN.prizes, function()
+	local prize = DailySpin.spin(data, spinDay(), Rules.SPIN.needs, Rules.SPIN.prizes, function()
 		return rng:NextNumber()
 	end)
 	if prize then
@@ -451,7 +452,7 @@ remote("Spin", {}, function(player, data)
 			data,
 			{ currency = Config.train.currency, amount = amount, reason = "Gameplay" }
 		)
-		player:SetAttribute("SpinLeft", -1)
+		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), Rules.SPIN.needs) or -1)
 		rush.earned(player, amount, os.time())
 		spinResult:FireClient(player, prize.name, amount)
 	end
@@ -626,8 +627,9 @@ local artDeps = {
 	new = Instance.new,
 	warn = warn,
 }
+local world = World.build(Config, MapKit, rbx, workspace)
 local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
-	return Markers.anchors(World.anchors(Config, World.build(Config, MapKit, rbx, workspace)))
+	return Markers.anchors(World.anchors(Config, world))
 end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 local petModels = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
@@ -663,6 +665,51 @@ remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, d
 		character:PivotTo(landing + Vector3.new(0, 5, 0))
 	end
 end)
+
+-- Storm Piñata (#888): the whole server clicks one cloud each window; on burst it rains
+-- Breeze orbs that touch-pay through gainOf, so every multiplier stacks. The client shows
+-- the countdown itself from the shared clock; PinataSync pushes hits and the burst.
+if Rules.minigames(Config).pinata then
+	local pinataSync = Instance.new("RemoteEvent")
+	pinataSync.Name, pinataSync.Parent = "PinataSync", remotes
+	local cloud = World.pinata(Config, MapKit, rbx, world)
+	local pinata = Pinata.new(Config, Rules, {
+		players = function()
+			return Players:GetPlayers()
+		end,
+		publish = function(player, state)
+			pinataSync:FireClient(player, state)
+		end,
+		burst = function(orbs)
+			for _, orb in World.orbs(Config, MapKit, rbx, cloud, orbs, os.time()) do
+				orb.Touched:Connect(function(hit)
+					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+					local data = player and saves.get(player)
+					if data and orb.Parent then
+						orb:Destroy()
+						local gain = gainOf(player, data) * Rules.pinataOrb(Config)
+						economy:apply(
+							player,
+							data,
+							{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
+						)
+						rush.earned(player, gain, os.time())
+						questProgress(player, data, "earn", gain)
+					end
+				end)
+			end
+		end,
+	})
+	remote("PinataClick", {}, function(player)
+		pinata.click(player, os.time())
+	end)
+	task.spawn(function()
+		while true do
+			pinata.tick(os.time())
+			task.wait(1)
+		end
+	end)
+end
 
 -- Global rebirth leaderboard (show-off goal): scores are written by the server on rebirth,
 -- on leave and through Milestones when a moment marks; the client panel pulls pages

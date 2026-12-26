@@ -1,0 +1,60 @@
+-- Mini-games (#888): the Storm Piñata / Sky Obby rules and the spec's `minigames` block.
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local Rules = require("../templates/simulator/src/shared/Rules")
+local Spec = require("../tools/factory/spec")
+
+-- A spec body good enough to parse: kite-rush's own spec, maybe with a minigames block.
+local function loadSpec(minigames: any?): (any, { string }?)
+	local spec = serde.decode("yaml", fs.readFile("games/kite-rush/spec.yaml"))
+	if minigames ~= nil then
+		spec.minigames = minigames
+	end
+	return Spec.parse(serde.encode("yaml", spec), "simulator")
+end
+
+return function(t)
+	t.test("the spec block defaults a 10-minute piñata and obby", function()
+		local config = loadSpec(nil)
+		local pinata = config.minigames.pinata
+		t.expect(pinata.every == 600 and pinata.window == 60, "a 60s burst every 10 minutes")
+		t.expect(pinata.hits == 150 and pinata.orbs == 10 and pinata.pot == 60, "the default pot")
+		local obby = config.minigames.obby
+		t.expect(obby.cooldown == 600 and obby.reward == 40, "a 10-minute chest cooldown")
+	end)
+
+	t.test("a window at least as long as the interval is a spec error", function()
+		local _, errors = loadSpec({ pinata = { every = 100, window = 100 } })
+		t.expect(
+			errors and table.concat(errors, ","):find("pinata.window", 1, true) ~= nil,
+			"window >= every is flagged"
+		)
+	end)
+
+	t.test("the piñata clock opens its window, then waits for the next", function()
+		local config = { minigames = { pinata = { every = 600, window = 60 } } }
+		local on, left = Rules.pinata(config, 600 * 3 + 10)
+		t.expect(on and left == 590, "10s into a round it runs, 590s to the next")
+		on, left = Rules.pinata(config, 600 * 3 + 65)
+		t.expect(not on and left == 535, "65s in it waits out the interval")
+		t.expect(select(1, Rules.pinata({}, 0)) == false, "no block: never on")
+	end)
+
+	t.test("the pot splits into equal orbs of at least one train", function()
+		local config =
+			{ minigames = { pinata = { hits = 150, orbs = 10, pot = 60, every = 1, window = 1 } } }
+		t.expect(Rules.pinataHits(config) == 150, "hits come from the block")
+		t.expect(Rules.pinataOrb(config) == 6, "60 over 10 orbs is 6 each")
+		config.minigames.pinata.pot, config.minigames.pinata.orbs = 7, 10
+		t.expect(Rules.pinataOrb(config) == 1, "a thin pot still pays one train an orb")
+	end)
+
+	t.test("the obby chest is a per-zone, per-player cooldown", function()
+		local config = { minigames = { obby = { cooldown = 600, reward = 40 } } }
+		t.expect(Rules.obbyReward(config) == 40, "reward comes from the block")
+		local data = { obby = { meadow = 1000 } }
+		t.expect(Rules.obbyLeft(data, config, "meadow", 1300) == 300, "300s left on meadow")
+		t.expect(Rules.obbyLeft(data, config, "cliffs", 1300) == 0, "a new zone is ready")
+		t.expect(Rules.obbyLeft({}, config, "meadow", 1300) == 0, "no claims yet: ready")
+	end)
+end

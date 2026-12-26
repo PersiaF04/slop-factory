@@ -291,16 +291,22 @@ function Rules.stack(
 	}
 end
 
--- Free daily spin (#295 come-back hooks, framework DailySpin): SPIN.need seconds of active play
--- (a Train tap in the last SPIN.active seconds) earn one spin a server day. A prize is a number
+-- Free daily spins (#295 come-back hooks, framework DailySpin; #888's second at 15 minutes):
+-- SPIN.needs[i] seconds of active play (a Train tap in the last SPIN.active seconds) earn the
+-- i-th free spin a server day. A prize is a number
 -- of Train taps at the player's current gain, so it stays worth having at every stage.
 Rules.SPIN = {
-	need = 300,
+	needs = { 300, 900 }, -- a free spin at 5 and 15 minutes of play (#888)
 	active = 30,
 	prizes = {
-		{ name = "Nice", weight = 70, amount = 100 },
-		{ name = "Great", weight = 25, amount = 300 },
-		{ name = "Jackpot", weight = 5, amount = 1000 },
+		{ name = "Nice", weight = 30, amount = 100 },
+		{ name = "Great", weight = 20, amount = 200 },
+		{ name = "Bigger", weight = 15, amount = 300 },
+		{ name = "Huge", weight = 12, amount = 500 },
+		{ name = "Lucky", weight = 10, amount = 800 },
+		{ name = "Jackpot", weight = 8, amount = 1200 },
+		{ name = "Mega", weight = 4, amount = 2500 },
+		{ name = "Legendary", weight = 1, amount = 6000 },
 	},
 }
 -- Gust Riding's Train button (#852): hold to pull, and the cue while a gust is in its window.
@@ -823,6 +829,41 @@ function Rules.rushBanner(config: any, now: number): string
 		return string.format(Rules.RUSH_TEXT.on, left // 60, left % 60, config.train.currency)
 	end
 	return string.format(Rules.RUSH_TEXT.soon, math.ceil(left / 60))
+end
+
+-- Mini-games (#888): the Storm Piñata opens on a shared server clock for `window` seconds each
+-- `every`; its pot splits into `orbs` equal pays. The Sky Obby's chest is a per-player cooldown
+-- per zone. `pot`/`reward` count un-multiplied trains — the server's gain path scales them.
+Rules.PINATA_TEXT = { name = "Storm Piñata", left = "%d hits" }
+Rules.OBBY = { chest = "ObbyChest" }
+function Rules.minigames(config: any): any
+	return config.minigames or {}
+end
+-- Whether the piñata is up and the seconds until the next round (like Rules.rush's clock).
+function Rules.pinata(config: any, now: number): (boolean, number)
+	local pinata = Rules.minigames(config).pinata
+	if not pinata then
+		return false, 0
+	end
+	local into = now % pinata.every
+	return into < pinata.window, pinata.every - into
+end
+-- The hits a burst takes, and each orb's share of the pot (at least one train).
+function Rules.pinataHits(config: any): number
+	return (Rules.minigames(config).pinata or {}).hits or 150
+end
+function Rules.pinataOrb(config: any): number
+	local pinata = Rules.minigames(config).pinata or {}
+	return math.max(1, math.floor((pinata.pot or 60) / (pinata.orbs or 10)))
+end
+-- The obby chest's pay and the seconds a player still waits on this zone's chest (0 = ready).
+function Rules.obbyReward(config: any): number
+	return (Rules.minigames(config).obby or {}).reward or 40
+end
+function Rules.obbyLeft(data: any, config: any, zone: string, now: number): number
+	local cooldown = (Rules.minigames(config).obby or {}).cooldown or 600
+	local last = ((data or {}).obby or {})[zone] or 0
+	return math.max(0, last + cooldown - now)
 end
 
 -- The live event schedule around `now` in framework LiveEvents form: this hour's and the next
