@@ -202,7 +202,7 @@ end
 -- An egg is a paid random item when its currency can be bought with Robux (a product grants it).
 function Rules.isPaid(config: any, currency: string): boolean
 	for _, product in config.monetization.products do
-		if product.grant.currency == currency then
+		if product.id ~= 0 and product.grant.currency == currency then -- id 0: not sold yet
 			return true
 		end
 	end

@@ -183,6 +183,14 @@ function RaidServer.start(ctx: any)
 		end
 	end)
 
+	-- Raid Revive (a product): onto a shield pad on the deck, and back in the raid.
+	function raid.revive(player: Player)
+		local part, pad = RaidServer.root(player), pads[1]
+		if part and pad and raid.rejoin(player) then
+			part.CFrame = CFrame.new(pad.Position + Vector3.new(0, 5, 0))
+		end
+	end
+
 	local hazard = hazards(rbx, site, centre, Players, CollectionService)
 	task.spawn(function()
 		while true do
