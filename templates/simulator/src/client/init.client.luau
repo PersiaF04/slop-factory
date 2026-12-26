@@ -118,6 +118,25 @@ then
 			hud.tick()
 		end
 	end)
+	-- The Wurm moves locally every frame along the server's own path, only while it erupts.
+	local wurm = require(script.WurmView).new({
+		rbx = {
+			Instance = Instance,
+			Vector3 = Vector3,
+			CFrame = CFrame,
+			Color3 = Color3,
+			Enum = Enum,
+		},
+		path = require(ReplicatedStorage.Simulator.WurmPath),
+		into = workspace,
+		every = dune.wurm.every,
+		rings = dune.wurm.rings or 4,
+		reach = dune.wurm.reach or 8,
+	})
+	game:GetService("RunService").RenderStepped:Connect(function()
+		local now = workspace:GetServerTimeNow()
+		wurm.step(now, Rules.wurm(dune, now) == "erupt" and not hud.beaten())
+	end)
 	return
 end
 
