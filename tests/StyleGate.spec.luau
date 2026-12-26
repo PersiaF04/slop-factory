@@ -22,7 +22,13 @@ return function(t)
 				local client = fs.readFile(`templates/{template}/src/client/init.client.luau`)
 				-- Raw style wiring, or the #778 Theme+Ui path (Ui.ink does font and outline).
 				local styled = string.find(client, "(Enum.Font :: any)[style.font]", 1, true) ~= nil
-					and string.find(client, "style.outline, Enum.ApplyStrokeMode.Border", 1, true) ~= nil
+					and string.find(
+							client,
+							"style.outline, Enum.ApplyStrokeMode.Border",
+							1,
+							true
+						)
+						~= nil
 				local themed = string.find(client, "Theme.fromSpec", 1, true) ~= nil
 					and string.find(client, "Ui.ink(env", 1, true) ~= nil
 				t.expect(
