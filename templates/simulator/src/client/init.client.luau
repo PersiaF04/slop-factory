@@ -14,6 +14,7 @@ local Config = require(ReplicatedStorage.Simulator.Config)
 local DailySpin = require(ReplicatedStorage.Framework.DailySpin)
 local Cues = require(ReplicatedStorage.Framework.Cues)
 local DevOverlay = require(ReplicatedStorage.Framework.DevOverlay)
+local Device = require(ReplicatedStorage.Framework.device.Device)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
@@ -663,6 +664,32 @@ if Config.train.gust then
 					else Rules.PULL_TEXT.hold
 			end
 			task.wait(0.05)
+		end
+	end)
+	-- Gust ribbons (#852 lane B): each gust is a streak of wind sweeping across the sky above the
+	-- player, right overhead as it passes (Gust.ribbon), so the Perfect moment shows on the sky.
+	-- Drawn locally each frame, never sent; it drops out while the frame rate is low-end.
+	local ribbon = Instance.new("Part")
+	ribbon.Name, ribbon.Anchored, ribbon.CanCollide, ribbon.CanQuery =
+		"GustRibbon", true, false, false
+	ribbon.Color, ribbon.CastShadow, ribbon.Material, ribbon.Size =
+		Color3.new(1, 1, 1), false, Enum.Material.Neon, Vector3.new(0.4, 0.4, 36)
+	local fps = 60
+	game:GetService("RunService").RenderStepped:Connect(function(dt)
+		fps += (1 / math.max(dt, 1e-3) - fps) * 0.05
+		local seed, camera = workspace:GetAttribute("GustSeed"), workspace.CurrentCamera
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local phase = if seed and not Device.read(fps).lowEnd
+			then Gust.ribbon(workspace:GetServerTimeNow(), seed)
+			else nil
+		if phase and root and camera then
+			local right = camera.CFrame.RightVector
+			local at = (root :: BasePart).Position + Vector3.new(0, 16, 0) + right * phase * 60
+			ribbon.CFrame = CFrame.lookAt(at, at + right)
+			ribbon.Transparency = 0.15 + 0.85 * phase * phase -- fades in, brightest overhead, out
+			ribbon.Parent = workspace
+		else
+			ribbon.Parent = nil
 		end
 	end)
 end
