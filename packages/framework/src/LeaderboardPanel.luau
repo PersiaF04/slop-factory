@@ -189,11 +189,17 @@ function LeaderboardPanel.mount(remotes: any, config: Config, host: Host)
 		gear.Activated:Connect(toggle)
 	end
 	if host.cas then
+		local began = ui.enum("UserInputState", "Begin")
 		Actions.bind(host.cas, "LeaderboardsMenu", {
 			title = strings.open,
 			keyboard = { ui.enum("KeyCode", config.openKey or "L") },
 			gamepad = { ui.enum("KeyCode", config.openPad or "ButtonX") },
-		}, toggle)
+			menu = host.menu,
+		}, function(state) -- on the press only: the release would close it again
+			if state == began then
+				toggle()
+			end
+		end)
 	end
 
 	return { root = panel, gear = gear, tabs = tabButtons, list = list, toggle = toggle }

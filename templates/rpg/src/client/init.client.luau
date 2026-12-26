@@ -29,6 +29,7 @@ local Panels = require(Framework.Panels)
 local RewardFx = require(Framework.RewardFx)
 local SessionHooks = require(Framework.SessionHooks)
 local StatusScreens = require(Framework.StatusScreens)
+local Topbar = require(Framework.Topbar)
 local Rules = require(ReplicatedStorage.Rpg.Rules)
 local Slots = require(ReplicatedStorage.Rpg.Slots)
 local Style = require(Framework.Style)
@@ -51,9 +52,11 @@ end)
 -- Framework panels open from the HUD menu (#722): no buttons of their own, and the streak
 -- panel never opens itself on join; a waiting claim is a badge on the Daily button.
 local settingsPanel = AccessibilityPanel.mount(remotes, nil, { gui = gui, menu = true })
+settingsPanel.root.ZIndex = 5 -- these place themselves, so they draw above the HUD's notices
 -- Daily XP streak and live events: StreakSync in, ClaimStreak out (#337).
 remotes:WaitForChild("StreakSync")
 local streakPanel = StreakPanel.mount(remotes, nil, { gui = gui, menu = true })
+streakPanel.root.ZIndex = 5
 
 -- Leaderboard panel (#327): one tab per configured board; opens by touch or binding.
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
@@ -65,6 +68,7 @@ if #boardDefs > 0 then
 	end
 	local host = { gui = gui, cas = ContextActionService, menu = true }
 	ranksPanel = LeaderboardPanel.mount(remotes, { boards = boards }, host)
+	ranksPanel.root.ZIndex = 5
 end
 
 -- Every HUD element sits at a Slots.luau slot (device/Fit): `slot` and its stack index `i`.
@@ -144,16 +148,17 @@ task.spawn(function()
 end)
 
 -- Class picker: one big button per class until the server has a class saved.
-local picker = Fit.apply(Instance.new("Frame"), Slots.picker)
+-- It scrolls, so every 44 pt choice fits a landscape phone too.
+local picker = Fit.apply(Instance.new("ScrollingFrame"), Slots.picker)
+picker.AutomaticCanvasSize, picker.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
 picker.BackgroundTransparency, picker.Parent = 0.3, gui
 local column = Instance.new("UIListLayout")
-column.Padding, column.SortOrder, column.Parent =
-	UDim.new(0.02, 0), Enum.SortOrder.LayoutOrder, picker
-label({ Text = Hud.TEXT.pick, Size = UDim2.fromScale(1, 0.2), Parent = picker })
+column.Padding, column.SortOrder, column.Parent = UDim.new(0, 4), Enum.SortOrder.LayoutOrder, picker
+label({ Text = Hud.TEXT.pick, Size = UDim2.new(1, 0, 0, 32), Parent = picker })
 for index, class in Config.classes do
 	button({
 		Text = class.name,
-		Size = UDim2.fromScale(1, 0.76 / #Config.classes),
+		Size = UDim2.new(1, 0, 0, 44),
 		LayoutOrder = index,
 		Parent = picker,
 	}, function()
@@ -217,11 +222,26 @@ local function renderPity()
 	local pity = math.min(player:GetAttribute("Pity") or 0, every)
 	pityText.Text = string.format(Hud.TEXT.pity, pity, every)
 	pityFill.Size = UDim2.fromScale(pity / every, 1)
-	pityBack.Visible = (player:GetAttribute("Class") or "") ~= ""
+	-- The meter and the combo share a slot: the combo shows while a chain runs.
+	pityBack.Visible = (player:GetAttribute("Class") or "") ~= "" and not comboLabel.Visible
 end
 player:GetAttributeChangedSignal("Pity"):Connect(renderPity)
+player:GetAttributeChangedSignal("Combo"):Connect(renderPity)
 player:GetAttributeChangedSignal("Class"):Connect(renderPity)
 renderPity()
+-- A chain lapses COMBO.window after its last kill: the combo goes and the meter comes back.
+player:GetAttributeChangedSignal("ComboUntil"):Connect(function()
+	local function lapsed(): boolean
+		return (player:GetAttribute("ComboUntil") or 0) <= workspace:GetServerTimeNow()
+	end
+	local wait = (player:GetAttribute("ComboUntil") or 0) - workspace:GetServerTimeNow()
+	task.delay(math.max(0, wait) + 0.1, function()
+		if lapsed() then
+			comboLabel.Visible = false
+			renderPity()
+		end
+	end)
+end)
 
 local function bindAbility(class: string)
 	local ability = Hud.ability(Config, class)
@@ -241,16 +261,11 @@ local function bindAbility(class: string)
 	end)
 end
 
--- Stat buttons spend one point each; the odds board shows the published gear drop odds.
-local stats = {}
-for index, stat in Rules.STATS do
-	stats[stat] = button({ slot = Slots.stats, i = index }, function()
-		remotes.Spend:FireServer(stat, 1)
-	end)
-end
-local pointsLabel = label({ slot = Slots.points })
--- Rested XP banked while away (#295 offline reward), above the stat points.
+-- Rested XP banked while away (#295 offline reward), beside the panels; the stat buttons and
+-- points are in the Stats panel, made below with the others. The odds board shows the
+-- published gear drop odds.
 local restedLabel = label({ slot = Slots.rested })
+local stats: { [string]: any }, pointsLabel: any = {}, nil
 
 local odds = Fit.apply(Instance.new("ScrollingFrame"), Slots.panel)
 odds.AutomaticCanvasSize, odds.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
@@ -483,6 +498,34 @@ local function openIndex()
 	end
 	fill(indexPanel, rows)
 end
+local function row(order: number, parent: Instance): { [string]: any }
+	return { Size = UDim2.new(1, 0, 0, 44), LayoutOrder = order, Parent = parent }
+end
+-- Stats: the points to spend, then a button per stat that spends one.
+local statsPanel = panel()
+pointsLabel = label(row(0, statsPanel))
+for index, stat in Rules.STATS do
+	stats[stat] = button(row(index, statsPanel), function()
+		remotes.Spend:FireServer(stat, 1)
+	end)
+end
+-- Shop: passes and products. A bought Revive is spent from the same button once down.
+local shopPanel = panel()
+local store = table.clone(Config.monetization.passes)
+table.move(Config.monetization.products, 1, #Config.monetization.products, #store + 1, store)
+for index, item in store do
+	button(row(index, shopPanel), function()
+		if item.perk then
+			MarketplaceService:PromptGamePassPurchase(player, item.id)
+		elseif item.grant.action == "revive" and (player:GetAttribute("Revives") or 0) > 0 then
+			remotes.Revive:FireServer()
+		else
+			MarketplaceService:PromptProductPurchase(player, item.id)
+		end
+	end).Text =
+		item.name
+end
+
 -- The menu: one button per panel. Every panel starts closed and at most one is open (#722).
 local roots: { [string]: any } = {
 	board = boardPanel,
@@ -490,6 +533,8 @@ local roots: { [string]: any } = {
 	bag = bagPanel,
 	session = sessionPanel,
 	index = indexPanel,
+	stats = statsPanel,
+	shop = shopPanel,
 	odds = odds,
 	daily = streakPanel.root,
 	settings = settingsPanel.root,
@@ -498,63 +543,56 @@ local roots: { [string]: any } = {
 Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)
+local function show(frame: GuiObject): () -> ()
+	return function()
+		frame.Visible = true
+	end
+end
 local menu = {
 	{ "party", Hud.TEXT.party, openParty },
 	{ "bag", Hud.TEXT.bag, openBag },
 	{ "index", Hud.TEXT.index, openIndex },
 	{ "session", Hud.TEXT.session, openSession },
-	{
-		"odds",
-		Hud.TEXT.oddsButton,
-		function()
-			odds.Visible = true
-		end,
-	},
+	{ "stats", Hud.TEXT.stats, show(statsPanel) },
+	{ "shop", Hud.TEXT.shop, show(shopPanel) },
+	{ "odds", Hud.TEXT.oddsButton, show(odds) },
 	{ "daily", StreakPanel.STRINGS.open, streakPanel.toggle },
 	{ "settings", AccessibilityPanel.STRINGS.open, settingsPanel.toggle },
 }
 if ranksPanel then
 	table.insert(menu, { "ranks", LeaderboardPanel.STRINGS.open, ranksPanel.toggle })
 end
-local cueFrames: { [string]: GuiObject } = { goal = slots[1].frame }
-for index, entry in menu do
+-- The menu: a top-bar icon per panel (Topbar over the vendored TopbarPlus, MPL-2.0), clear of
+-- the HUD and gamepad-selectable; a second tap closes the open panel. Cues on a menu (new
+-- gear, stat points, a waiting daily claim) are notices on its icon, never a panel opening.
+local cueState, menuCues = Cues.new(), {}
+local menus = {}
+for _, entry in menu do
 	local name, open = entry[1], entry[3]
-	cueFrames[name] = button({
-		Text = entry[2],
-		slot = if index > Slots.menu.count then Slots.more else Slots.menu,
-		i = (index - 1) % Slots.menu.count + 1,
-	}, function()
-		if roots[name].Visible then
-			roots[name].Visible = false -- a second tap closes it
-		else
-			open()
-		end
-	end)
+	table.insert(menus, {
+		id = name,
+		label = entry[2],
+		open = function()
+			if roots[name].Visible then
+				roots[name].Visible = false
+			else
+				open()
+			end
+		end,
+	})
 end
--- A waiting daily claim is a badge on the Daily button, never a panel over the HUD.
-local dailyBadge = Cues.mark(cueFrames.daily, Cues.dot("daily", "daily"))
+local topbar = Topbar.mount(
+	require(ReplicatedStorage.Vendor.TopbarPlus),
+	menus,
+	cueState,
+	function()
+		return menuCues
+	end
+)
+local dailyReady = false
 remotes.StreakSync.OnClientEvent:Connect(function(view)
-	dailyBadge.Visible = view.ready == true
+	dailyReady = view.ready == true
 end)
-
--- Store: passes and products. A bought Revive is spent from the same button once down.
-local store = table.clone(Config.monetization.passes)
-table.move(Config.monetization.products, 1, #Config.monetization.products, #store + 1, store)
-for index, item in store do
-	button({
-		Text = item.name,
-		slot = Slots.store,
-		i = index,
-	}, function()
-		if item.perk then
-			MarketplaceService:PromptGamePassPurchase(player, item.id)
-		elseif item.grant.action == "revive" and (player:GetAttribute("Revives") or 0) > 0 then
-			remotes.Revive:FireServer()
-		else
-			MarketplaceService:PromptProductPurchase(player, item.id)
-		end
-	end)
-end
 
 local banner = label({ slot = Slots.banner })
 task.spawn(function()
@@ -579,6 +617,10 @@ remotes:WaitForChild("RewardToast").OnClientEvent:Connect(function(pull)
 end)
 -- Return hooks as toasts, never a blocking panel: rested XP banked while away on join, and
 -- the daily claim's result (XP paid, or tomorrow's reward once claimed).
+-- The banner and toasts share a slot: a toast hides the banner while it shows.
+toast:GetPropertyChangedSignal("Visible"):Connect(function()
+	banner.Visible = not toast.Visible
+end)
 local function notice(text: string)
 	toast.Text, toast.TextColor3, toast.Visible = text, Color3.new(1, 1, 1), true
 	task.delay(4, function()
@@ -593,6 +635,7 @@ remotes:WaitForChild("Welcome").OnClientEvent:Connect(function(banked: number)
 	end
 end)
 remotes:WaitForChild("DailyResult").OnClientEvent:Connect(function(paid: number, streak: number)
+	streakPanel.root.Visible = false -- the claim is done: close Daily so its result shows
 	notice(Hooks.dailyText(paid, streak))
 end)
 
@@ -600,11 +643,12 @@ bindAbility(player:GetAttribute("Class") or "")
 render()
 -- Attention cues: at most three marks; the nudge waits for 20 s with no XP or points change
 -- (server-confirmed, so it never reads raw input).
+local cueFrames: { [string]: GuiObject } = { goal = slots[1].frame }
 for _, stat in Rules.STATS do
 	cueFrames[stat] = stats[stat]
 end
 task.spawn(function()
-	local cueState, marks, lastProgress = Cues.new(), {}, ""
+	local marks, lastProgress, synced = {}, "", ""
 	while true do
 		local now = `{player:GetAttribute("Xp")}:{player:GetAttribute("Points")}`
 		Cues.step(cueState, 0.5, now ~= lastProgress)
@@ -613,6 +657,11 @@ task.spawn(function()
 			mark:Destroy()
 		end
 		table.clear(marks)
+		table.clear(menuCues)
+		if dailyReady then
+			local today = workspace:GetServerTimeNow() // 86400
+			table.insert(menuCues, Cues.dot(`daily:{today}`, "daily"))
+		end
 		for _, cue in
 			Hud.cues(Config, Cues, cueState, {
 				class = player:GetAttribute("Class") or "",
@@ -621,7 +670,25 @@ task.spawn(function()
 				goal = goals.next,
 			})
 		do
-			table.insert(marks, Cues.mark(cueFrames[cue.on], cue))
+			if cueFrames[cue.on] then
+				table.insert(marks, Cues.mark(cueFrames[cue.on], cue))
+			end
+			-- Icon notices get their own ids, one per drop or level, so opening Bag or Stats
+			-- dismisses only that notice: never the stat button's mark, never the next one.
+			if cue.on == "bag" then
+				table.insert(menuCues, Cues.dot(`bag:{session.drops}`, "bag"))
+			elseif table.find(Rules.STATS, cue.on) then
+				table.insert(menuCues, Cues.dot(`stats:{player:GetAttribute("Level")}`, "stats"))
+			end
+		end
+		-- Re-sync only on a change: TopbarPlus keeps a record per notice it ever made.
+		local ids = {}
+		for _, cue in menuCues do
+			table.insert(ids, cue.id)
+		end
+		if table.concat(ids, ",") ~= synced then
+			synced = table.concat(ids, ",")
+			topbar.sync()
 		end
 		task.wait(0.5)
 	end

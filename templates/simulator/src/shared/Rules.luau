@@ -18,6 +18,10 @@ function Rules.zone(config: any, zoneId: string): any
 	return nil
 end
 
+-- Rebirth-gated zones (#793): a zone's optional `rebirths` must be reached before it can be
+-- bought, so progression climbs on two axes (Breeze and rebirths).
+Rules.ZONE_TEXT = { rebirths = "Needs %d rebirths" }
+
 -- Free zones are always open; paid zones once bought (data.zones[id] = true).
 function Rules.isUnlocked(config: any, data: any, zoneId: string): boolean
 	local zone = Rules.zone(config, zoneId)
@@ -35,6 +39,8 @@ function Rules.unlockZone(
 	local zone = Rules.zone(config, zoneId)
 	if not zone or Rules.isUnlocked(config, data, zoneId) then
 		return false, "nothing to unlock"
+	elseif (data.rebirths or 0) < (zone.rebirths or 0) then
+		return false, string.format(Rules.ZONE_TEXT.rebirths, zone.rebirths)
 	end
 	local delta = { currency = config.train.currency, amount = -zone.cost, reason = "Shop" }
 	local ok, reason = economy:apply(owner, data, delta)
@@ -124,10 +130,68 @@ function Rules.isPaid(config: any, currency: string): boolean
 	return false
 end
 
--- Roll sources and their odds tables, for the paid-random-items gate (tests/OddsGate.spec).
+-- Per-zone eggs (#793): a zone's optional `egg` ({ name, cost }) is sold there; the top-level
+-- `egg` is the first zone's unless that zone names its own. Every egg costs egg.currency. An
+-- egg's id is its zone's id.
+function Rules.eggs(config: any): { any }
+	local eggs = {}
+	for index, zone in config.zones do
+		local egg = zone.egg or (if index == 1 then config.egg else nil)
+		if egg then
+			local currency = config.egg.currency
+			table.insert(
+				eggs,
+				{ id = zone.id, name = egg.name, cost = egg.cost, currency = currency }
+			)
+		end
+	end
+	return eggs
+end
+
+-- The egg sold in `zoneId`, else the nearest one in a zone before it; with `open`, only in zones
+-- it says are open (the first zone always is).
+function Rules.eggFor(config: any, zoneId: string?, open: ((zoneId: string) -> boolean)?): any
+	local eggs, found = Rules.eggs(config), nil
+	for index, zone in config.zones do
+		for _, egg in eggs do
+			local sold = egg.id == zone.id and (index == 1 or not open or open(zone.id))
+			found = if sold then egg else found
+		end
+		if zone.id == zoneId then
+			break
+		end
+	end
+	return found
+end
+
+-- What one egg hatches, in the shape Collectibles.new takes: the collectibles whose `zone` is
+-- the egg's (the first zone's by default) and only the rarities they use, in the spec's order,
+-- so a rarer tier (a Mythic) shows in the odds only of the eggs that hold one.
+function Rules.eggPool(config: any, eggId: string): any
+	local first, items, used, rarities = config.zones[1].id, {}, {}, {}
+	for _, item in config.collection.collectibles do
+		if (item.zone or first) == eggId then
+			table.insert(items, item)
+			used[item.rarity] = true
+		end
+	end
+	for _, rarity in config.collection.rarities do
+		if used[rarity.name] then
+			table.insert(rarities, rarity)
+		end
+	end
+	return { rarities = rarities, collectibles = items }
+end
+
+-- Roll sources and their odds tables, one per egg, for the paid-random-items gate
+-- (tests/OddsGate.spec).
 function Rules.rollSources(config: any): { any }
-	local paid = Rules.isPaid(config, config.egg.currency)
-	return { { name = config.egg.name, rarities = config.collection.rarities, paid = paid } }
+	local paid, sources = Rules.isPaid(config, config.egg.currency), {}
+	for _, egg in Rules.eggs(config) do
+		local rarities = Rules.eggPool(config, egg.id).rarities
+		table.insert(sources, { name = egg.name, rarities = rarities, paid = paid })
+	end
+	return sources
 end
 
 -- Pet index sets: one per rarity, in the spec's order. Holding every pet of a set adds
@@ -252,20 +316,35 @@ function Rules.comboBonus(level: number?): number
 	return ((level or 1) - 1) * Rules.COMBO.step
 end
 
--- Egg pity (#295 compulsion loop): bad luck still counts. data.eggDry is the run of rolled
--- hatches of the commonest rarity (nil on older saves); the PITY_AFTER-th is rarer for sure,
--- from the pool of every rarer pet. The odds list shows the meter, so the odds stay disclosed.
+-- Egg pity (#295 compulsion loop): bad luck still counts. Each egg keeps its own run of rolled
+-- hatches of its commonest rarity: data.eggDry for the first zone's egg (nil on older saves),
+-- data.eggsDry[eggId] for the others (#793). The PITY_AFTER-th is rarer for sure, from the pool
+-- of the egg's rarer pets. The odds list shows the meter, so the odds stay disclosed.
 Rules.PITY_AFTER = 10
 Rules.PITY_TEXT = "%s or rarer for sure in %d"
-function Rules.pityLeft(data: any): number
-	return math.max(1, Rules.PITY_AFTER - (data.eggDry or 0))
+local function dry(config: any?, data: any, eggId: string?): number
+	if not config or not eggId or eggId == config.zones[1].id then
+		return data.eggDry or 0
+	end
+	return (data.eggsDry or {})[eggId] or 0
 end
 
-function Rules.pityPool(config: any): any
-	local commonest = config.collection.rarities[1].name
-	local rarities, items = table.clone(config.collection.rarities), {}
-	table.remove(rarities, 1)
-	for _, item in config.collection.collectibles do
+function Rules.pityLeft(data: any, config: any?, eggId: string?): number
+	return math.max(1, Rules.PITY_AFTER - dry(config, data, eggId))
+end
+
+-- The pity pool of one egg (the first zone's by default): its pool without its own commonest
+-- rarity (the first one it holds), so a single-rarity egg promises nothing.
+function Rules.pityPool(config: any, eggId: string?): any
+	local pool = Rules.eggPool(config, eggId or config.zones[1].id)
+	local commonest = pool.rarities[1] and pool.rarities[1].name
+	local rarities, items = {}, {}
+	for _, rarity in pool.rarities do
+		if rarity.name ~= commonest then
+			table.insert(rarities, rarity)
+		end
+	end
+	for _, item in pool.collectibles do
 		if item.rarity ~= commonest then
 			table.insert(items, item)
 		end
@@ -273,9 +352,16 @@ function Rules.pityPool(config: any): any
 	return { rarities = rarities, collectibles = items }
 end
 
-function Rules.afterRoll(config: any, data: any, rarity: string)
-	local common = rarity == config.collection.rarities[1].name
-	data.eggDry = if common then (data.eggDry or 0) + 1 else 0
+function Rules.afterRoll(config: any, data: any, rarity: string, eggId: string?)
+	local egg = eggId or config.zones[1].id
+	local rarities = Rules.eggPool(config, egg).rarities
+	local run = if rarities[1] and rarity == rarities[1].name then dry(config, data, egg) + 1 else 0
+	if egg == config.zones[1].id then
+		data.eggDry = run
+	else
+		data.eggsDry = data.eggsDry or {}
+		data.eggsDry[egg] = run
+	end
 end
 
 -- Game feel: tapping an egg you can't afford yet makes it wobble and bonk you (the comedy
@@ -397,7 +483,7 @@ Rules.GOAL_TEXT = {
 
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:
 -- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
--- hatched (pets held), full, upgrade (level) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
+-- hatched (pets held), full, upgrade (level), egg (the egg in reach, Config.egg by default) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
 function Rules.goals(config: any, seen: any): { any }
 	local text, balance = Rules.GOAL_TEXT, seen.balance
 	local function toward(cost: number): number
@@ -412,7 +498,7 @@ function Rules.goals(config: any, seen: any): { any }
 		},
 	}
 	if not seen.full then
-		local egg = config.egg
+		local egg = seen.egg or config.egg
 		table.insert(queue, {
 			id = `egg:{seen.hatched}`,
 			text = string.format(text.egg, egg.name),
@@ -456,6 +542,9 @@ end
 Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
 -- Top-bar menu labels (#585).
 Rules.MENU_TEXT = { shop = "Shop", index = "Index", daily = "Daily", settings = "Settings" }
+-- Keyboard and gamepad shortcuts for the menus (device/Actions; KeyCode names). Daily (F3,
+-- ButtonL1), Settings (F4, ButtonY) and Leaderboards (L, ButtonX) bind in their panels.
+Rules.MENU_KEYS = { shop = { "F1", "ButtonR1" }, index = { "F2", "ButtonR2" } }
 Rules.HOOK_TEXT = { away = "While you were away: +%s %s" }
 
 -- The highest-bonus zone the player owns (where offline training happens).
@@ -548,14 +637,14 @@ Rules.migrations = {
 }
 
 -- Game feel for an inventory sync: each pet in `after` but not `before` with its feedback
--- kind, "wow" for the rarest rarity (the slow, loud reveal) and "reward" for the rest.
+-- kind, "wow" for the rarest rarity of its egg (the slow, loud reveal) and "reward" for the rest.
 function Rules.hatchFeel(config: any, before: { [string]: any }, after: { [string]: any }): { any }
-	local rarities = config.collection.rarities
-	local rarest = rarities[#rarities].name
 	local feel = {}
 	for uid, item in after do
 		if not before[uid] then
 			local pet = Rules.pet(config, item.id)
+			local rarities = pet and Rules.eggPool(config, pet.zone or config.zones[1].id).rarities
+			local rarest = rarities and rarities[#rarities].name
 			local kind = if pet and pet.rarity == rarest then "wow" else "reward"
 			table.insert(feel, { uid = uid, name = Rules.petName(config, item.id), kind = kind })
 		end
