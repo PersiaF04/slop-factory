@@ -1019,6 +1019,8 @@ local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, world))
 end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+-- The next-buy teaser island floats above spawn (#888, first 60 seconds).
+World.nextIsland(Config, MapKit, rbx, world.root)
 -- "Go AFK" (#972): when the spec names the island place, the cloud's pad offers the hop.
 -- publish.afkPlaceId is optional, so read it untyped (the CI sample Config lacks it).
 local afkPlaceId = Config.publish and (Config.publish :: any).afkPlaceId
