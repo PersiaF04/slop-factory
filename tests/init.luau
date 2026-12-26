@@ -93,6 +93,7 @@ local SPECS = {
 	Panels = require("./Panels.spec"),
 	Theme = require("./Theme.spec"),
 	PaperCraft = require("./PaperCraft.spec"),
+	PaperUi = require("./PaperUi.spec"),
 	Ui = require("./Ui.spec"),
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
