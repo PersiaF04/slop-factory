@@ -20,16 +20,21 @@ local function owning(...: string): (any, (number) -> boolean)
 end
 
 return function(t)
-	t.test("pending passes (id 0) are validated, never indexed nor looked up", function()
-		local catalogue = Catalogue.new(Config.monetization, Config.currencies)
+	t.test("a pending pass (id 0) is never indexed nor looked up", function()
+		-- Kite Rush's passes all have real ids now (#1034), so a synthetic pending entry
+		-- keeps the id 0 guard covered.
+		local config = table.clone(Config)
+		config.monetization =
+			{ passes = { { id = 0, name = "Later", perk = { slots = 3 } } }, products = {} }
+		local catalogue = Catalogue.new(config.monetization, config.currencies)
 		t.expect(catalogue.passes[0] == nil and catalogue.products[0] == nil)
 		local asked = 0
-		Rules.passPerk(Config, function(id)
+		Rules.passPerk(config, function(id)
 			asked += 1
 			t.expect(id ~= 0, "looked up id 0")
 			return true
 		end, "slots")
-		t.expect(asked == 0, "no live pass has slots yet")
+		t.expect(asked == 0, "a pending pass is never looked up")
 	end)
 
 	t.test("+3 Pet Slots adds to the base and the rebirth perk slots", function()
@@ -45,6 +50,21 @@ return function(t)
 		t.expect(Rules.passPerk(config, owns, "autoHatch") == 1)
 		t.expect(Rules.passPerk(config, owns, "warp") == 1)
 		t.expect(Rules.passPerk(config, owns, "fastHatch") == 0)
+	end)
+
+	t.test("Auto Hatch: unlocked, affordable eggs every cooldown, anywhere", function()
+		local data = Rules.defaults(Config)
+		local meadow, cliffs = Config.zones[1].id, Config.zones[2].id
+		local cost = Rules.eggs(Config)[1].cost
+		local cool = Rules.hatchCooldown(false)
+		data.currencies[Config.egg.currency] = cost
+		t.expect(Rules.autoHatch(Config, data, meadow, true, cool, false) == "hatch")
+		t.expect(Rules.autoHatch(Config, data, meadow, true, cool / 2, false) == "wait")
+		t.expect(Rules.autoHatch(Config, data, meadow, true, cool / 2, true) == "hatch", "fast")
+		t.expect(Rules.autoHatch(Config, data, meadow, false, cool, false) == "stop", "no pass")
+		t.expect(Rules.autoHatch(Config, data, cliffs, true, cool, false) == "stop", "locked zone")
+		data.currencies[Config.egg.currency] = cost - 1
+		t.expect(Rules.autoHatch(Config, data, meadow, true, cool, false) == "stop", "can't pay")
 	end)
 
 	t.test("Rebirth Rocket: 1.5 rebirths each, a whole count with the fraction carried", function()

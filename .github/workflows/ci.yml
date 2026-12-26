@@ -158,4 +158,8 @@ jobs:
         run: |
           for spec in games/*/spec.yaml; do
             lune run tools/publish "$(basename "$(dirname "$spec")")" "$TARGET"
+            # A game with an AFK island place (#972) ships the same build there too.
+            if grep -q "afkPlaceId:" "$spec"; then
+              lune run tools/publish "$(basename "$(dirname "$spec")")" afk
+            fi
           done

@@ -21,7 +21,7 @@ promo:
     - { kind: rebirth, text: the first rebirth boosts every gust by a quarter }
 saveVersion: 5
 # PKStudios experience. Main publishes to the Dev place; a v* tag publishes to Live (the start place players join).
-publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294 }
+publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294, afkPlaceId: 87626095413100 }
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
 currencies: [Breeze, Gems, Static]
 # The side games stand beside the hand-built map's hub (games/kite-rush/map), on its open
@@ -220,16 +220,11 @@ monetization:
     # Extra Spin (#888): created 2026-12-26; R$19 is Persia's impulse price.
     - { id: 3752812049, name: Extra Spin, price: 19, priceReason: "Persia's impulse buy (#888)", grant: { action: extraSpin } }
     # Approved by Persia 2026-12-26; every grant is fixed, none random.
-    # id filled once created on Roblox
-    - { id: 0, name: Static Pack, price: 49, grant: { currency: Static, amount: 2500 } }
-    # id filled once created on Roblox
-    - { id: 0, name: 2x Breeze 15m, price: 29, priceReason: "Persia's approved price (2026-12-26)", grant: { action: boost, boost: breeze, seconds: 900 } }
-    # id filled once created on Roblox
-    - { id: 0, name: 2x Luck 15m, price: 29, priceReason: "Persia's approved price (2026-12-26)", grant: { action: boost, boost: luck, seconds: 900 } }
-    # id filled once created on Roblox
-    - { id: 0, name: Breeze Crate, price: 49, grant: { action: crate, seconds: 600 } }
-    # id filled once created on Roblox
-    - { id: 0, name: Raid Revive, price: 25, grant: { action: raidRevive } }
+    - { id: 3753046614, name: Static Pack, price: 49, grant: { currency: Static, amount: 2500 } }
+    - { id: 3753046748, name: 2x Breeze 15m, price: 29, priceReason: "Persia's approved price (2026-12-26)", grant: { action: boost, boost: breeze, seconds: 900 } }
+    - { id: 3753046757, name: 2x Luck 15m, price: 29, priceReason: "Persia's approved price (2026-12-26)", grant: { action: boost, boost: luck, seconds: 900 } }
+    - { id: 3753046768, name: Breeze Crate, price: 49, grant: { action: crate, seconds: 600 } }
+    - { id: 3753046772, name: Raid Revive, price: 25, grant: { action: raidRevive } }
   passes:
     - { id: 2133435754, name: Double Breeze, price: 199, perk: { bonus: 1 } }
     - { id: 2133253918, name: Auto Train, price: 99, perk: { autoTrain: true } }
@@ -240,20 +235,13 @@ monetization:
     - { id: 2133756720, name: Super Lucky, price: 349, priceReason: "Persia's premium tier (2026-12-26)", perk: { luck: 2 } }
     - { id: 2133398240, name: VIP, price: 299, priceReason: "Persia's premium tier (2026-12-26)", perk: { bonus: 0.5, luck: 0.5 } }
     # Approved by Persia 2026-12-26.
-    # id filled once created on Roblox
-    - { id: 0, name: +3 Pet Slots, price: 149, priceReason: "Persia's approved price (2026-12-26)", perk: { slots: 3 } }
-    # id filled once created on Roblox
-    - { id: 0, name: Fast Hatch, price: 99, perk: { fastHatch: true } }
-    # id filled once created on Roblox
-    - { id: 0, name: Auto Hatch, price: 249, priceReason: "Persia's approved price (2026-12-26)", perk: { autoHatch: true } }
-    # id filled once created on Roblox
-    - { id: 0, name: Rebirth Rocket, price: 299, priceReason: "Persia's approved price (2026-12-26)", perk: { rebirthGain: 0.5 } }
-    # id filled once created on Roblox
-    - { id: 0, name: Zone Warp, price: 99, perk: { warp: true } }
-    # id filled once created on Roblox
-    - { id: 0, name: Double Static, price: 199, perk: { eventCurrency: 1 } }
-    # id filled once created on Roblox
-    - { id: 0, name: Rainbow Trail, price: 79, priceReason: "Persia's approved price (2026-12-26)", perk: { cosmetic: rainbowTrail } }
+    - { id: 2133902571, name: +3 Pet Slots, price: 149, priceReason: "Persia's approved price (2026-12-26)", perk: { slots: 3 } }
+    - { id: 2133755109, name: Fast Hatch, price: 99, perk: { fastHatch: true } }
+    - { id: 2133577304, name: Auto Hatch, price: 249, priceReason: "Persia's approved price (2026-12-26)", perk: { autoHatch: true } }
+    - { id: 2133633139, name: Rebirth Rocket, price: 299, priceReason: "Persia's approved price (2026-12-26)", perk: { rebirthGain: 0.5 } }
+    - { id: 2134198377, name: Zone Warp, price: 99, perk: { warp: true } }
+    - { id: 2134102583, name: Double Static, price: 199, perk: { eventCurrency: 1 } }
+    - { id: 2133641293, name: Rainbow Trail, price: 79, priceReason: "Persia's approved price (2026-12-26)", perk: { cosmetic: rainbowTrail } }
 badges:
   - { id: firstHatch, badgeId: 3390112025135953, name: First Hatch, description: Hatch your first sky critter, on: hatch }
 

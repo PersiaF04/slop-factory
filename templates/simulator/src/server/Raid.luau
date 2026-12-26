@@ -73,6 +73,15 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 		end
 	end
 
+	-- Raid Revive: counts the player in this live raid again (the win pays them); false when
+	-- no raid is live. The server moves them back onto the deck.
+	function self.rejoin(player: Player): boolean
+		if live then
+			joined[player] = true
+		end
+		return live
+	end
+
 	-- One tap on shield `index` from a player on its pad; a Hammer dive counts as
 	-- `raid.dive` taps. False when no raid is live or that shield is already down.
 	function self.tap(player: Player, index: number, dive: boolean?, at: number): boolean

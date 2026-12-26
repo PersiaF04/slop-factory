@@ -8,7 +8,7 @@ local EventEgg = require("../templates/simulator/src/shared/EventEgg")
 local Inventory = require("../packages/framework/src/Inventory")
 local Rules = require("../templates/simulator/src/shared/Rules")
 
-local function setup(on: boolean)
+local function setup(on: boolean, restricted: boolean?)
 	local inventory = Inventory.new({
 		collection = Collectibles.new(EventEgg.collection(Config)),
 		capacity = 50,
@@ -33,6 +33,9 @@ local function setup(on: boolean)
 		sync = function()
 			log.synced += 1
 		end,
+		restricted = function()
+			return restricted == true
+		end,
 	})
 	local data = Rules.defaults(Config)
 	data.inventory.i1 = { id = Config.collection.collectibles[1].id, equipped = true }
@@ -45,6 +48,12 @@ return function(t)
 		local egg, data = setup(false)
 		data.currencies.Static = 99999
 		t.expect(#egg.hatch("p", data, false) == 0 and data.currencies.Static == 99999, "off")
+	end)
+
+	t.test("players barred from paid random items can't hatch it (Static Pack)", function()
+		local egg, data = setup(true, true)
+		data.currencies.Static = 99999
+		t.expect(#egg.hatch("p", data, true) == 0 and data.currencies.Static == 99999)
 	end)
 
 	t.test("one hatch costs 1500 Static, three cost 4200, all or nothing", function()

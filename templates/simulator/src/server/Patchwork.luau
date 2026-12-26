@@ -3,6 +3,8 @@
 -- loose and stitches them into a war-world, then puts every part back. `plan` is pure (Lune
 -- specs); `nodes` are the islands in zone order with the point each tilts about (`fixed` ones,
 -- like the arcade plaza, are stitched in but never moved).
+local PatchworkFlight = require("./PatchworkFlight")
+
 local Patchwork = {}
 
 Patchwork.CHECK = 30 -- seconds between event checks
@@ -11,6 +13,26 @@ Patchwork.LIFT = 20 -- studs up or down at most
 Patchwork.SEGMENTS = 12 -- zigzag planks per seam
 Patchwork.ZIG = 18 -- how far each zigzag corner swings off the straight line
 Patchwork.SLOPE = 30 -- degrees: the steepest plank a seam may have, or it isn't laid
+-- The Iron Sovereign's keep over the hub; the raid (RaidWorld) centres on its deck at y + 2.
+Patchwork.FORTRESS = { x = 0, y = 260, z = 300 }
+-- Floating chunks of mismatched worlds, each a 3x3 quilt of two-tone patches with a Beacon,
+-- in a chain stepping down off the fortress's front (+Z): a glide from one to the next.
+Patchwork.CHUNKS = {
+	{
+		kind = "Checker",
+		material = "SmoothPlastic",
+		colours = { { 245, 245, 245 }, { 30, 30, 35 } },
+	},
+	{ kind = "Lava", material = "CrackedLava", colours = { { 255, 110, 30 }, { 120, 30, 20 } } },
+	{ kind = "Ice", material = "Ice", colours = { { 190, 230, 255 }, { 240, 250, 255 } } },
+	{
+		kind = "Candy",
+		material = "SmoothPlastic",
+		colours = { { 255, 120, 190 }, { 255, 250, 250 } },
+	},
+	{ kind = "Quilt", material = "Fabric", colours = { { 60, 170, 160 }, { 230, 180, 60 } } },
+}
+Patchwork.CHAIN = { first = 100, step = 60, drop = 14 } -- studs out from the keep, apart, down
 
 export type Point = { x: number, y: number, z: number }
 export type Node = { name: string, at: Point, fixed: boolean? }
@@ -102,7 +124,13 @@ function Patchwork.plan(
 			table.insert(seams, seam)
 		end
 	end
-	return { islands = islands, seams = seams }
+	local f, chain, chunks = Patchwork.FORTRESS, Patchwork.CHAIN, {}
+	for c, look in Patchwork.CHUNKS do
+		local at =
+			{ x = f.x, y = f.y + 2 - chain.drop * c, z = f.z + chain.first + chain.step * (c - 1) }
+		table.insert(chunks, { look = look, at = at })
+	end
+	return { islands = islands, seams = seams, chunks = chunks, fortress = f }
 end
 
 -- Re-checks the event every CHECK seconds (the caller's loop) and flips the world: `apply`
@@ -149,7 +177,7 @@ Patchwork.SKY = {
 	atmosphere = { Density = 0.45, Haze = 3, Glare = 0.4 },
 	haze = { 150, 90, 205 },
 	horizon = { 80, 210, 120 },
-	tint = { 225, 205, 255 },
+	grade = { tint = { 225, 205, 255 }, Contrast = 0.2, Saturation = 0.25 },
 }
 Patchwork.SEAM = { { 120, 255, 140 }, { 190, 90, 255 } } -- neon stitches, alternating
 
@@ -226,83 +254,157 @@ function Patchwork.apply(
 	lighting: any,
 	parent: any
 ): () -> ()
-	local v, undos = rbx.Vector3.new, {}
+	local v, undos, sky = rbx.Vector3.new, {}, rbx.Instance.new("Folder")
+	local grade = rbx.Instance.new("ColorCorrectionEffect")
+	sky.Name, grade.Name = "PatchworkSky", "PatchworkGrade"
+	local M, cf = rbx.Enum.Material, rbx.CFrame.new
 	local function rgb(c: { number }): any
 		return rbx.Color3.fromRGB(c[1], c[2], c[3])
 	end
-	for name, move in plan.islands do
-		local parts = {}
-		for _, root in models[name] do
-			local all = root:GetDescendants()
-			table.insert(all, root)
-			for _, part in all do
-				if part:IsA("BasePart") then
-					table.insert(parts, part)
-				end
-			end
-		end
-		table.insert(undos, Patchwork.save(parts, { "CFrame" }))
-		local at = v(move.at.x, move.at.y, move.at.z)
-		local turn = rbx.CFrame.new(at + v(0, move.lift, 0))
-			* rbx.CFrame.Angles(math.rad(move.tilt.x), 0, math.rad(move.tilt.z))
-			* rbx.CFrame.new(-at)
-		for _, part in parts do
-			part.CFrame = turn * part.CFrame
-		end
+	local function block(into: any, name: string, size: any, at: any, c: { number }, m: any): any
+		local part = rbx.Instance.new("Part")
+		part.Name, part.Anchored, part.Size, part.CFrame = name, true, size, at
+		part.Color, part.Material, part.Parent = rgb(c), m, into
+		return part
 	end
-	local sky = rbx.Instance.new("Folder")
-	sky.Name = "PatchworkSky"
-	for _, seam in plan.seams do
-		for k = 2, #seam do
-			local a, b =
-				v(seam[k - 1].x, seam[k - 1].y, seam[k - 1].z), v(seam[k].x, seam[k].y, seam[k].z)
-			local plank = rbx.Instance.new("Part")
-			plank.Name, plank.Anchored, plank.Material = "Seam", true, rbx.Enum.Material.Neon
-			plank.Size = v(8, 1, (b - a).Magnitude + 6) -- overlapping, so corners have no gaps
-			plank.CFrame = rbx.CFrame.lookAt((a + b) / 2, b) * rbx.CFrame.new(0, -0.5, 0)
-			plank.Color, plank.Parent = rgb(Patchwork.SEAM[k % 2 + 1]), sky
-		end
+	local function model(name: string, into: any): any
+		local m = rbx.Instance.new("Model")
+		m.Name, m.Parent = name, into
+		m:AddTag(name)
+		return m
 	end
-	sky.Parent = parent
-	-- The storm: the Lighting's own Atmosphere (or one made for the event) and a grade.
-	local atmosphere = lighting:FindFirstChildWhichIsA("Atmosphere")
-	if not atmosphere then
-		atmosphere = rbx.Instance.new("Atmosphere")
-		atmosphere.Parent = sky -- moved into Lighting below, and gone with the folder
-	end
-	local grade = rbx.Instance.new("ColorCorrectionEffect")
-	grade.Name, grade.TintColor, grade.Contrast, grade.Saturation =
-		"PatchworkGrade", rgb(Patchwork.SKY.tint), 0.2, 0.25
-	local storm = table.clone(Patchwork.SKY.atmosphere) :: { [string]: any }
-	storm.Color, storm.Decay = rgb(Patchwork.SKY.haze), rgb(Patchwork.SKY.horizon)
-	storm.Parent = lighting
-	for _, look in
-		{
-			{ lighting, Patchwork.SKY.lighting },
-			{ atmosphere, storm },
-			{ grade, { Parent = lighting } },
-		}
-	do
-		local props = {}
-		for prop in look[2] do
-			table.insert(props, prop)
-		end
-		table.insert(undos, Patchwork.save({ look[1] }, props))
-		for prop, value in look[2] do
-			look[1][prop] = value
-		end
-	end
-	return function()
+	local function undo()
 		for i = #undos, 1, -1 do
 			undos[i]()
 		end
 		grade:Destroy()
 		sky:Destroy()
 	end
+	local function build()
+		for name, move in plan.islands do
+			local parts = {}
+			for _, root in models[name] do
+				local all = root:GetDescendants()
+				table.insert(all, root)
+				for _, part in all do
+					if part:IsA("BasePart") then
+						table.insert(parts, part)
+					end
+				end
+			end
+			table.insert(undos, Patchwork.save(parts, { "CFrame" }))
+			local at = v(move.at.x, move.at.y, move.at.z)
+			local turn = rbx.CFrame.new(at + v(0, move.lift, 0))
+				* rbx.CFrame.Angles(math.rad(move.tilt.x), 0, math.rad(move.tilt.z))
+				* rbx.CFrame.new(-at)
+			for _, part in parts do
+				part.CFrame = turn * part.CFrame
+			end
+		end
+		for _, seam in plan.seams do
+			for k = 2, #seam do
+				local a, b =
+					v(seam[k - 1].x, seam[k - 1].y, seam[k - 1].z),
+					v(seam[k].x, seam[k].y, seam[k].z)
+				local plank = rbx.Instance.new("Part")
+				plank.Name, plank.Anchored, plank.Material = "Seam", true, rbx.Enum.Material.Neon
+				plank.Size = v(8, 1, (b - a).Magnitude + 6) -- overlapping, so corners have no gaps
+				plank.CFrame = rbx.CFrame.lookAt((a + b) / 2, b) * rbx.CFrame.new(0, -0.5, 0)
+				plank.Color, plank.Parent = rgb(Patchwork.SEAM[k % 2 + 1]), sky
+			end
+		end
+		for _, chunk in plan.chunks do
+			local into, look = model("PatchworkChunk", sky), chunk.look
+			into:SetAttribute("kind", look.kind)
+			local at = cf(chunk.at.x, chunk.at.y - 3, chunk.at.z) -- `at` is the patches' top
+			for gx = -1, 1 do
+				for gz = -1, 1 do
+					local c, there = look.colours[(gx + gz) % 2 + 1], at * cf(gx * 12, 0, gz * 12)
+					block(into, "Patch", v(12, 6, 12), there, c, M[look.material])
+				end
+			end
+			block(into, "Rock", v(28, 10, 28), at * cf(0, -8, 0), { 110, 90, 120 }, M.Slate)
+			block(into, "Beacon", v(2, 18, 2), at * cf(0, 12, 0), Patchwork.SEAM[1], M.Neon).CanCollide =
+				false
+		end
+		-- The Iron Sovereign's fortress: a riveted deck (its top at y + 2, clear for the raid) on
+		-- a rusted keel, walls and turrets, and behind it a keep crowned by a saucepan.
+		local keep, f = model("SovereignFortress", sky), plan.fortress
+		local at, plate, iron, rust =
+			cf(f.x, f.y - 2, f.z), { 150, 155, 165 }, { 75, 78, 88 }, { 120, 95, 80 }
+		block(keep, "Deck", v(110, 8, 110), at, plate, M.DiamondPlate)
+		block(keep, "Keel", v(80, 20, 80), at * cf(0, -14, 0), rust, M.CorrodedMetal)
+		block(keep, "Keel", v(44, 18, 44), at * cf(0, -32, 0), rust, M.CorrodedMetal)
+		for side = 0, 3 do
+			local turn = at * rbx.CFrame.Angles(0, side * math.pi / 2, 0)
+			block(keep, "Wall", v(110, 14, 3), turn * cf(0, 11, 53.5), iron, M.CorrodedMetal)
+			block(keep, "Turret", v(12, 30, 12), turn * cf(52, 19, 52), plate, M.DiamondPlate)
+		end
+		local back = at * cf(0, 0, -75) -- the keep's own annex, off the raid's deck
+		block(keep, "Annex", v(40, 8, 40), back, plate, M.DiamondPlate)
+		local up = rbx.CFrame.Angles(0, 0, math.pi / 2) -- a cylinder lies along X: stand it up
+		local pieces: { { any } } = {
+			{ "Keep", v(44, 24, 24), 26, iron, M.CorrodedMetal },
+			{ "Band", v(3, 26, 26), 44, { 120, 50, 190 }, M.Neon },
+			{ "Saucepan", v(14, 40, 40), 55, plate, M.DiamondPlate },
+			{ "Rim", v(2, 43, 43), 62, plate, M.DiamondPlate },
+		}
+		for _, piece in pieces do
+			local there = back * cf(0, piece[3], 0) * up
+			block(keep, piece[1], piece[2], there, piece[4], piece[5]).Shape =
+				rbx.Enum.PartType.Cylinder
+		end
+		block(keep, "Handle", v(36, 3, 6), back * cf(38, 58, 0), iron, M.CorrodedMetal)
+		block(keep, "HandleEnd", v(6, 6, 6), back * cf(56, 58, 0), iron, M.CorrodedMetal).Shape =
+			rbx.Enum.PartType.Ball
+		keep.WorldPivot = at * cf(0, 4, 0) -- the deck's top: RaidWorld.site centres the raid here
+		sky.Parent = parent
+		-- The storm: the Lighting's own Atmosphere (or one made for the event) and a grade.
+		local atmosphere = lighting:FindFirstChildWhichIsA("Atmosphere")
+		if not atmosphere then
+			atmosphere = rbx.Instance.new("Atmosphere")
+			atmosphere.Parent = sky -- moved into Lighting below, and gone with the folder
+		end
+		local look = Patchwork.SKY
+		grade.TintColor, grade.Contrast, grade.Saturation =
+			rgb(look.grade.tint), look.grade.Contrast, look.grade.Saturation
+		local storm = table.clone(look.atmosphere) :: { [string]: any }
+		storm.Color, storm.Decay, storm.Parent = rgb(look.haze), rgb(look.horizon), lighting
+		for _, swap in
+			{ { lighting, look.lighting }, { atmosphere, storm }, { grade, { Parent = lighting } } }
+		do
+			local props = {}
+			for prop in swap[2] do
+				table.insert(props, prop)
+			end
+			table.insert(undos, Patchwork.save({ swap[1] }, props))
+			for prop, value in swap[2] do
+				swap[1][prop] = value
+			end
+		end
+	end
+	-- A build that fails partway puts back what it moved, so the next check starts clean.
+	local failure = nil
+	xpcall(build, function(err)
+		failure = err
+	end)
+	if failure then
+		undo()
+		error(failure, 0)
+	end
+	return undo
 end
 
--- Server wiring: re-checks the event every CHECK seconds against this place's id.
-function Patchwork.start(config: any, Rules: any, rbx: any, skip: any?, arcade: any?)
+-- Server wiring: re-checks the event every CHECK seconds against this place's id. `progress`
+-- (player, kind) feeds the questline's glideChunk and beacons steps (PatchworkFlight).
+function Patchwork.start(
+	config: any,
+	Rules: any,
+	rbx: any,
+	skip: any?,
+	arcade: any?,
+	progress: ((Player, string) -> ())?
+)
 	local models = {}
 	local watch = Patchwork.watch(config, Rules, game.PlaceId, {
 		nodes = function()
@@ -314,6 +416,11 @@ function Patchwork.start(config: any, Rules: any, rbx: any, skip: any?, arcade: 
 			return Patchwork.apply(plan, models, rbx, game:GetService("Lighting"), workspace)
 		end,
 	})
+	if progress then
+		PatchworkFlight.wire(watch, function()
+			return models
+		end, progress)
+	end
 	task.spawn(function()
 		while true do
 			xpcall(watch.tick, function(err)
