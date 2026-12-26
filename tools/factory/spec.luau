@@ -116,6 +116,25 @@ local function checkEvent(spec: any, errors: { string })
 	spec.event = event
 end
 
+-- The optional `playtime` block (#888): gift slots open in rising order, and a pet gift names
+-- an `exclusive` collectible (one no egg hatches), so the gift stays a gift.
+local function checkPlaytime(spec: any, errors: { string })
+	local pets, last = {}, 0
+	for _, item in (spec.collection or {}).collectibles or {} do
+		pets[item.id] = item
+	end
+	for index, gift in (spec.playtime or {}).gifts or {} do
+		if gift.at <= last then
+			table.insert(errors, `playtime.gifts[{index}].at: must open after the slot before`)
+		end
+		last = gift.at
+		local pet = gift.reward.pet and pets[gift.reward.pet]
+		if gift.reward.pet and not (pet and pet.exclusive) then
+			table.insert(errors, `playtime.gifts[{index}].reward.pet: not an exclusive collectible`)
+		end
+	end
+end
+
 -- The optional `spawn` block (#888, simulator only): a 2x Breeze orb on the spawn pad (5
 -- minutes, every 15) and a 2x Luck potion stand (5 minutes, free once, then a Gems refill).
 -- Missing fields default; a refill must be in a spec currency.
@@ -718,6 +737,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	checkEvent(spec, errors)
 	checkMinigames(spec, errors)
 	checkSpawn(spec, errors)
+	checkPlaytime(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then

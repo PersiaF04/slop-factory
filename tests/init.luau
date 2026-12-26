@@ -77,6 +77,7 @@ local SPECS = {
 	SimulatorSpace = require("./SimulatorSpace.spec"),
 	Rush = require("./Rush.spec"),
 	MiniGames = require("./MiniGames.spec"),
+	Playtime = require("./Playtime.spec"),
 	SpawnPerks = require("./SpawnPerks.spec"),
 	SpawnPerksWorld = require("./SpawnPerksWorld.spec"),
 	Pinata = require("./Pinata.spec"),
