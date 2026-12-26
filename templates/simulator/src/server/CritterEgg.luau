@@ -16,6 +16,7 @@ export type Deps = {
 	held: (player: any, uid: string) -> boolean, -- a pet in an open trade
 	hatched: (player: any, data: any, id: string) -> (), -- toasts and quests, per critter
 	sync: (player: any, data: any) -> (), -- the inventory copy, once per buy
+	restricted: ((player: any) -> boolean)?, -- paid random items barred (the currency sells)
 }
 
 function CritterEgg.new(config: any, Rules: any, EventEgg: any, deps: Deps)
@@ -32,7 +33,8 @@ function CritterEgg.new(config: any, Rules: any, EventEgg: any, deps: Deps)
 			total = 0
 		end
 		local got = {}
-		if not deps.on() or not deps.economy:canAfford(data, currency, total) then
+		local barred = deps.restricted and deps.restricted(player)
+		if barred or not deps.on() or not deps.economy:canAfford(data, currency, total) then
 			return got
 		end
 		local share = total // count

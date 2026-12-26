@@ -31,6 +31,11 @@ return function(t)
 	t.test("Static Pack grants 2500 event currency; Shop-only while the event is on", function()
 		local grant = product("Static Pack").grant
 		t.expect(grant.currency == Config.event.currency and grant.amount == 2500)
+		-- Once sold, Static is Robux-bought, so the event egg turns a paid random item.
+		t.expect(not Rules.isPaid(Config, "Static"), "not while the pack is id 0")
+		local sold = table.clone(Config)
+		sold.monetization = { products = { { id = 5, grant = grant } }, passes = {} }
+		t.expect(Rules.isPaid(sold, "Static"))
 	end)
 
 	t.test("2× Breeze / 2× Luck: 900 s of +1, buying more adds time", function()

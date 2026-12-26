@@ -238,6 +238,14 @@ local spinActions = Rules.actions(Config, spinDay, {
 		return (economy:apply(player, data, delta))
 	end,
 })
+local grantRevive = spinActions.raidRevive
+spinActions.raidRevive = function(player: Player?, data: any, product: any)
+	local ok = grantRevive(player, data, product)
+	if ok and player and raidLive and raidLive.state(os.time()).phase == "on" then
+		task.defer(raidLive.revive, player) -- back on the deck, counted in the raid again
+	end
+	return ok
+end
 -- The shared handler stays pure; the live SpinLeft attribute push is layered on here.
 local grantSpin = spinActions.extraSpin
 spinActions.extraSpin = function(player: Player?, data: any, _product: any)
@@ -1037,6 +1045,10 @@ if spec.event and EventEgg.spec(spec) then
 		sync = function(player, data)
 			inventorySync:FireClient(player, data.inventory)
 		end,
+		-- Static Pack sells the event currency for Robux, so the egg is a paid random item.
+		restricted = function(player)
+			return Rules.isPaid(Config, Config.event.currency) and policy.restricted(player)
+		end,
 	})
 	remote("HatchEventEgg", { "boolean" }, critterEgg.hatch)
 	critterEgg.run(Players, saves.get, function()
@@ -1269,7 +1281,7 @@ end
 
 -- The Sovereign's Sky-Fortress raid (#981): RaidServer builds it, runs it and syncs RaidSync.
 if spec.event and spec.event.raid then
-	require(script.RaidServer).start({
+	raidLive = require(script.RaidServer).start({
 		Config = Config,
 		Rules = Rules,
 		rbx = rbx,
