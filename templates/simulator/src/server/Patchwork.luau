@@ -165,9 +165,11 @@ function Patchwork.find(
 		end
 		return found
 	end
-	local nodes, models = {}, {}
+	local nodes, models = {}, {} :: { [string]: { any } }
 	local function add(name: string, at: any, moves: { any }?) -- nothing moves: fixed
-		models[name] = moves
+		if moves then
+			models[name] = moves
+		end
 		table.insert(
 			nodes,
 			{ name = name, at = { x = at.X, y = at.Y, z = at.Z }, fixed = not moves }
