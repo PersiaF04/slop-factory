@@ -72,6 +72,7 @@ local Tangle = require(script.Tangle)
 local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Catch = require(script.Catch)
 local CritterEgg = require(script.CritterEgg)
+local Patchwork = require(script.Patchwork)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -293,11 +294,18 @@ local function questProgress(player: Player, data: any, kind: string, amount: nu
 	end
 end
 
--- Static earned through the economy also feeds the questline's earnEvent steps.
+-- Static earned through the economy also feeds the questline's earnEvent steps —
+-- earned currency only: questline, daily and journey payouts don't re-count as earnings.
+local EARN_EVENT_PAYOUT = { Event = true, Quest = true, Journey = true }
 local applyEconomy = economy.apply
 economy.apply = function(self, player, data, grant)
 	local currency = Config.event and Config.event.currency
-	if grant and grant.currency == currency and (grant.amount or 0) > 0 then
+	if
+		grant
+		and grant.currency == currency
+		and (grant.amount or 0) > 0
+		and not EARN_EVENT_PAYOUT[grant.reason]
+	then
 		if EventQuests.progress(Config, data, "earnEvent", grant.amount) > 0 then
 			eventQuestsDirty[player] = true
 		end
@@ -967,6 +975,12 @@ if hasArcade and mapped("Spawn") then
 			break
 		end
 	end
+end
+
+-- Patchwork Sky (#981): while the event is on, the map's islands tilt and get stitched.
+if spec.event then
+	local floor = hasArcade and world.root.Plaza.Floor
+	Patchwork.start(Config, Rules, rbx, world.root, floor and floor.Position + Vector3.yAxis)
 end
 
 remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)

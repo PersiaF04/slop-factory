@@ -45,6 +45,37 @@ local Ui = require(ReplicatedStorage.Framework.Ui)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 
+-- Kite Rush AFK (#972): when spec publish.afkPlaceId names this place the client runs the
+-- island HUD and returns — the main game's panels, remotes and loops stay off.
+if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
+	require(script.AfkHud).start({
+		config = Config,
+		rules = Rules,
+		slots = Slots,
+		rbx = {
+			Instance = Instance,
+			UDim2 = UDim2,
+			UDim = UDim,
+			Vector2 = Vector2,
+			Color3 = Color3,
+			Enum = Enum,
+		},
+		player = player,
+		remotes = remotes,
+		into = player:WaitForChild("PlayerGui"),
+		onAttr = function(who, attr, fn)
+			who:GetAttributeChangedSignal(attr):Connect(fn)
+		end,
+		bind = function(b, fn)
+			b.Activated:Connect(fn)
+		end,
+		fit = function(node, at, i)
+			Fit.apply(node, at, i)
+		end,
+	})
+	return
+end
+
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
@@ -1733,15 +1764,20 @@ local questBody = section(questList, 2)
 local questTab = "daily"
 local questSlates: any = nil
 -- The Tempest questline (#981) rides the card as a third tab while the event runs;
--- EventQuestSync pushes the slate, ClaimEventQuest pays a finished step once. The server
--- makes ClaimEventQuest only for an event spec, so a game without one never waits on it.
-local eventQuestSync: RemoteEvent? = if Config.event
+-- EventQuestSync pushes the slate, ClaimEventQuest pays a finished step once. Both remotes
+-- exist only when the spec has an event — gate the lookups or the card stalls other games.
+local eventQuestSync = if Config.event
 	then remotes:WaitForChild("EventQuestSync") :: RemoteEvent
 	else nil
-local claimEventRemote: RemoteEvent? = if Config.event
+local claimEventRemote = if Config.event
 	then remotes:WaitForChild("ClaimEventQuest") :: RemoteEvent
 	else nil
 local eventSlate: { any } = {}
+local function claimEventQuest(id: string)
+	if claimEventRemote then
+		claimEventRemote:FireServer(id)
+	end
+end
 
 -- The tab row picks which slate fills the card; the reset countdown heads its rows.
 local tabRow = make("Frame", {
@@ -1851,9 +1887,7 @@ renderQuests = function()
 					`{text.claim}: {Rules.eventReward(q.reward)}`,
 					questBody,
 					function()
-						if claimEventRemote then
-							claimEventRemote:FireServer(q.id)
-						end
+						claimEventQuest(q.id)
 						sfx.play("buy")
 						Feedback.play(gui, "Quest", "reward", {
 							amount = q.reward.amount or 0,

@@ -22,7 +22,7 @@ local function setup(on: boolean)
 			return on
 		end,
 		random = function()
-			return 0 -- always a Caped Crow, unless pity steps in
+			return 0 -- always a Captain Caw, unless pity steps in
 		end,
 		held = function()
 			return false
