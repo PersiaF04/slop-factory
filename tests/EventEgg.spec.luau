@@ -106,4 +106,19 @@ return function(t)
 		t.expect(string.find(client, "placeCurrency[event.currency] = event.place ~= nil", 1, true))
 		t.expect(string.find(client, "if placeCurrency[currency] then\n\t\tcontinue", 1, true))
 	end)
+	t.test("every event critter, Tempest and Dune, has its own code-built look (#1017)", function()
+		local fs = require("@lune/fs")
+		local serde = require("@lune/serde")
+		for _, event in Rules.events(Config) do
+			for _, critter in event.egg.critters do
+				local path = `games/kite-rush/assets/PetMeshes/{critter.id}.model.json`
+				t.expect(fs.isFile(path), `{critter.id} has no look`)
+				local model = serde.decode("json", fs.readFile(path))
+				t.expect(model.className == "Model" and #model.children >= 5, critter.id)
+				for _, part in model.children do
+					t.expect(part.properties.Anchored and not part.properties.CanCollide, part.name)
+				end
+			end
+		end
+	end)
 end
