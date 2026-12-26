@@ -2,6 +2,8 @@
 -- and the gift-only `exclusive` critter that no egg, ring or set holds.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
+local Collectibles = require("../packages/framework/src/Collectibles")
+local Inventory = require("../packages/framework/src/Inventory")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local SkyRings = require("../templates/simulator/src/shared/SkyRings")
 local Spec = require("../tools/factory/spec")
@@ -52,6 +54,26 @@ return function(t)
 		end
 	end)
 
+	t.test("each gift pays one complete reward in a spec currency", function()
+		for _, bad in
+			{
+				{},
+				{ currency = "Gems" },
+				{ boost = "luck" },
+				{ trains = 5, spin = 1 },
+				{ currency = "Bananas", amount = 3 },
+			}
+		do
+			local _, errors = loadSpec(function(spec)
+				spec.playtime.gifts[1].reward = bad
+			end)
+			t.expect(
+				table.concat(errors or {}, ","):find("gifts[1].reward", 1, true) ~= nil,
+				serde.encode("json", bad)
+			)
+		end
+	end)
+
 	t.test("streak day 7 gives the Mythic kite once a save (#888)", function()
 		local config, data = loadSpec(), {}
 		t.expect(config.streakGift.day == 7, "on day 7")
@@ -70,6 +92,23 @@ return function(t)
 			table.concat(errors or {}, ","):find("streakGift.pet", 1, true) ~= nil,
 			"exclusive"
 		)
+	end)
+
+	t.test("the day-7 grant lands in the inventory, or waits for room", function()
+		local config = loadSpec()
+		local inventory = Inventory.new({
+			collection = Collectibles.new(config.collection),
+			capacity = 1,
+			slots = 1,
+		})
+		local data = Rules.defaults(config)
+		inventory:add(data, "puff_sprite")
+		t.expect(Rules.grantStreakGift(config, inventory, data, 7) == nil, "full: nothing lands")
+		t.expect(data.streakGift == nil, "unmarked for the next claim")
+		data.inventory = {}
+		t.expect(Rules.grantStreakGift(config, inventory, data, 8) == "sunday_sunkite", "lands")
+		t.expect(inventory:count(data) == 1 and data.streakGift, "held and marked")
+		t.expect(Rules.grantStreakGift(config, inventory, data, 9) == nil, "once a save")
 	end)
 
 	t.test("slots must rise and a pet gift must be exclusive", function()

@@ -43,6 +43,18 @@ return function(t)
 		t.expect(Rules.hurricanePhase(config, at, 1000) == "on")
 		t.expect(Rules.hurricaneBanner(config, at, 1040) == "MEGA HURRICANE! x5 Breeze — 5s left")
 		t.expect(Rules.hurricanePhase(config, at, 1045) == "over")
+		local half = table.clone(config)
+		half.hurricane = table.clone(config.hurricane)
+		half.hurricane.boost = 0.5
+		t.expect(Rules.hurricaneBanner(half, at, 1040) == "MEGA HURRICANE! x1.5 Breeze — 5s left")
+	end)
+
+	t.test("the default storm name can be translated", function()
+		local config = loadSpec(function(spec)
+			spec.hurricane = {}
+			spec.translations = { ["MEGA HURRICANE"] = { es = "MEGA HURACÁN" } }
+		end)
+		t.expect(config ~= nil and Rules.hurricane(config).name == "MEGA HURRICANE")
 	end)
 
 	t.test("Skip the Wait and Triple Egg Open stay pending at id 0", function()

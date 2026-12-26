@@ -192,7 +192,7 @@ end
 -- source), lifts everyone and rains storm eggs. The server publishes workspace attributes
 -- HurricaneAt (the next or current storm's start, unix seconds) and HurricaneEnds; the HUD's
 -- countdown reads them. "Skip the wait" (product action skipHurricane) moves HurricaneAt to now.
-Rules.HURRICANE_TEXT = { warn = "%s in %ds!", on = "%s! x%d %s — %ds left" }
+Rules.HURRICANE_TEXT = { warn = "%s in %ds!", on = "%s! x%s %s — %ds left" }
 function Rules.hurricane(config: any): any?
 	return (config :: any).hurricane
 end
@@ -215,13 +215,8 @@ function Rules.hurricaneBanner(config: any, at: number, now: number): string?
 		return string.format(Rules.HURRICANE_TEXT.warn, h.name, at - now)
 	elseif phase == "on" then
 		local left = at + h.lasts - now
-		return string.format(
-			Rules.HURRICANE_TEXT.on,
-			h.name,
-			h.boost + 1,
-			config.train.currency,
-			left
-		)
+		local mult = string.format("%.2f", h.boost + 1):gsub("%.?0+$", "") -- x5, x1.5: exact
+		return string.format(Rules.HURRICANE_TEXT.on, h.name, mult, config.train.currency, left)
 	end
 	return nil
 end
@@ -1599,8 +1594,9 @@ end
 
 -- Playtime gifts (#888, spec `playtime`, optional: read untyped): a grid of slots that open at
 -- `at` minutes of this session; each pays its reward once a session. The session's state is
--- server-only, { started = server seconds, claimed = { [slot] = true } }: GiftSync sends it to
--- the HUD, which counts down from workspace:GetServerTimeNow(); ClaimGift(slot) is the intent.
+-- server-only, { started = server seconds, claimed = { [slot] = true } }: GiftSync sends the
+-- HUD { started, claimed = { slot, ... } } (Gifts.view, also the GiftsStarted / GiftsClaimed
+-- attributes), counted down from workspace:GetServerTimeNow(); ClaimGift(slot) is the intent.
 -- A reward is { trains } (Breeze through the gain path), { currency, amount }, { boost,
 -- minutes }, { spin } (extra wheel spins) or { pet } (an `exclusive` critter).
 function Rules.gifts(config: any): { any }
@@ -1630,7 +1626,7 @@ end
 -- ProximityPrompt named NotifyMe to the board: the client answers its PromptTriggered with
 -- SocialService:PromptRSVPToEventAsync(NextUpdateEvent), which only a client may call.
 Rules.BOARD_TEXT = {
-	friend = "+%d%% %s for each friend in this server (up to %d)",
+	friend = "+%s%% %s for each friend in this server (up to %d)",
 	update = "Next update: %s",
 	out = "Out now!",
 	notify = "Notify Me",
@@ -1654,7 +1650,8 @@ function Rules.friendSign(config: any): string?
 	if not bonus then
 		return nil
 	end
-	local each = math.floor(bonus.perFriend * 100 + 0.5)
+	-- The exact percentage: 0.1 reads "10", 0.005 reads "0.5" (never rounded to a whole one).
+	local each = string.format("%.4f", bonus.perFriend * 100):gsub("%.?0+$", "")
 	return string.format(Rules.BOARD_TEXT.friend, each, config.train.currency, bonus.maxFriends)
 end
 -- The podium: the board's first three entries by rank, for the three statues.
@@ -1678,12 +1675,28 @@ function Rules.streakGift(config: any, data: any, streak: number): string?
 	data.streakGift = true
 	return gift.pet
 end
+-- Grants the streak gift into `inventory`: the pet id once it lands, else nil. A full
+-- inventory unmarks the save, so the next day's claim tries again.
+function Rules.grantStreakGift(config: any, inventory: any, data: any, streak: number): string?
+	local pet = Rules.streakGift(config, data, streak)
+	if pet and not inventory:add(data, pet) then
+		data.streakGift = nil
+		return nil
+	end
+	return pet
+end
 
 -- Spawn perks (#888, spec `spawn`, optional: read untyped). Both grant a timed boost through
 -- Rules.addBoost, so the gain and hatch paths already count them (+1 while it lasts). The server
 -- publishes two attributes for the HUD: SpawnOrb (seconds until the orb is ready, 0 = ready)
 -- and PotionPrice (0 = the free pour; else the refill amount in spawn.potion.refill.currency).
-Rules.SPAWN_TEXT = { grab = "Grab", drink = "Drink", free = "Free", ready = "Ready in %ds" }
+Rules.SPAWN_TEXT = {
+	grab = "Grab",
+	drink = "Drink",
+	free = "Free",
+	ready = "Ready in %ds",
+	price = "%s (first free, then %d %s)", -- the stand's prompt states the refill price
+}
 function Rules.spawnPerks(config: any): any?
 	return (config :: any).spawn
 end

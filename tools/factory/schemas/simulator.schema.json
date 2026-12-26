@@ -341,7 +341,7 @@
       "properties": {
         "name": { "type": "string", "minLength": 1 },
         "at": { "type": "integer", "minimum": 0 },
-        "eventId": { "type": "string", "pattern": "^[0-9]+$" }
+        "eventId": { "type": "string", "x-luaPattern": "^%d+$" }
       }
     },
     "streakGift": {
