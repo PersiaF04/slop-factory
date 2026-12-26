@@ -56,20 +56,24 @@ return function(t)
 		local ana, bob = { Name = "ana" }, { Name = "bob" }
 		local saves = { [ana] = {}, [bob] = {} }
 		local sent = {}
-		local rush = Rush.new({
-			train = { currency = "Breeze" },
-			event = { every = 100, window = 50, perk = { name = "P", boost = 1, lasts = 60 } },
-		}, Rules, {
-			save = function(p)
-				return saves[p]
-			end,
-			players = function()
-				return { ana, bob }
-			end,
-			publish = function(p, payload)
-				sent[p] = payload
-			end,
-		})
+		local rush = Rush.new(
+			{
+				train = { currency = "Breeze" },
+				event = { every = 100, window = 50, perk = { name = "P", boost = 1, lasts = 60 } },
+			},
+			Rules,
+			{
+				save = function(p)
+					return saves[p]
+				end,
+				players = function()
+					return { ana, bob }
+				end,
+				publish = function(p, payload)
+					sent[p] = payload
+				end,
+			}
+		)
 		rush.tick(0) -- into 0: the window opens
 		rush.earned(ana, 10, 5)
 		rush.earned(bob, 20, 10)
