@@ -81,4 +81,17 @@ function SkyRings.settle(spec: Spec, state: State, gain: number, roll: number): 
 	return breeze, whole and roll < spec.rare
 end
 
+-- The rare critter a full trail hatches: one of zone `zoneId`'s collectibles above the commonest
+-- rarity, chosen by `pick` (0-1), or nil when the zone has none.
+function SkyRings.critter(config: any, zoneId: string, pick: number): string?
+	local rarities, ids = config.collection.rarities, {}
+	for _, critter in config.collection.collectibles do
+		local zone = critter.zone or config.zones[1].id
+		if zone == zoneId and critter.rarity ~= rarities[1].name then
+			table.insert(ids, critter.id)
+		end
+	end
+	return ids[math.floor(pick * #ids) + 1]
+end
+
 return SkyRings
