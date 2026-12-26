@@ -123,7 +123,7 @@ function CritterEgg.new(config: any, Rules: any, EventEgg: any, deps: Deps)
 		return model
 	end
 
-	-- Every 2 s: the station stands on the first PatchworkChunk part (the Patchwork Sky lane's),
+	-- Every 2 s: the station stands on the first PatchworkChunk (the Patchwork Sky lane's),
 	-- else at `beside()` (next to the hub's HatchStation), only while the event runs; players
 	-- get an EventPity attribute (hatches left until the pity one) for the HUD.
 	function self.run(players: Players, getData: (Player) -> any, beside: () -> CFrame?)
@@ -131,11 +131,9 @@ function CritterEgg.new(config: any, Rules: any, EventEgg: any, deps: Deps)
 		task.spawn(function()
 			local station: Model?, on: BasePart? = nil, nil
 			while true do
-				local chunk = CollectionService:GetTagged("PatchworkChunk")[1]
-				chunk = if chunk
-						and chunk:IsA("BasePart")
-						and chunk:IsDescendantOf(workspace)
-					then chunk
+				local first = CollectionService:GetTagged("PatchworkChunk")[1]
+				local chunk = if first and first:IsDescendantOf(workspace)
+					then CritterEgg.spot(first)
 					else nil
 				local moved = (on and not on:IsDescendantOf(workspace)) or (chunk and not on)
 				if station and (not deps.on() or moved) then
@@ -161,6 +159,13 @@ function CritterEgg.new(config: any, Rules: any, EventEgg: any, deps: Deps)
 	end
 
 	return self
+end
+
+-- The part a PatchworkChunk Model's station stands on: its first Patch, a corner of the 3x3
+-- quilt, clear of the Beacon in the middle. A tagged BasePart is its own spot.
+function CritterEgg.spot(chunk: Instance): BasePart?
+	local patch = if chunk:IsA("BasePart") then chunk else chunk:FindFirstChild("Patch")
+	return if patch and patch:IsA("BasePart") then patch else nil
 end
 
 return CritterEgg

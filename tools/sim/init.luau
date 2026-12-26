@@ -22,6 +22,12 @@ local report, breaks, pacing = Sim.spec(fs.readFile(path), days)
 print(
 	`{#report.unlocks} purchases in {days} days; first rebirth at {report.firstRebirth or "never"}`
 )
+if report.firstUpgrade or report.firstHatch then
+	local function at(seconds: number?): string
+		return if seconds then `{math.floor(seconds)} s` else "never"
+	end
+	print(`first upgrade at {at(report.firstUpgrade)}; first hatch at {at(report.firstHatch)}`)
+end
 for _, row in Sim.zones(report) do
 	local at = if row.at < 3600
 		then `{math.floor(row.at / 60)} min`
