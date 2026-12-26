@@ -83,12 +83,15 @@ function Inventory.setEquipped(
 	return true, nil
 end
 
--- Equipped collectibles' bonuses, for the "pet" source of a Multipliers stack.
+-- Equipped collectibles' bonuses, for the "pet" source of a Multipliers stack. A save shared
+-- with an older build (dev and live share one store) may hold a collectible this build does
+-- not know yet: it counts nothing here instead of failing the whole stack (#888).
 function Inventory.bonuses(self: Inventory, data: any): { number }
 	local list = {}
 	for _, item in items(data) do
-		if item.equipped then
-			table.insert(list, item.power or self.collection.byId[item.id].bonus or 0)
+		local known = self.collection.byId[item.id]
+		if item.equipped and (item.power or known) then
+			table.insert(list, item.power or known.bonus or 0)
 		end
 	end
 	return list

@@ -49,7 +49,10 @@ function SpawnPerks.build(config: any, rules: any, rbx: any, parent: any, spawn:
 	)
 	bottle.CanCollide = false
 	local prompt = rbx.Instance.new("ProximityPrompt")
-	prompt.ObjectText, prompt.ActionText = perks.potion.name, rules.SPAWN_TEXT.drink
+	local refill = perks.potion.refill -- one prompt serves everyone, so it names both prices
+	prompt.ObjectText =
+		string.format(rules.SPAWN_TEXT.price, perks.potion.name, refill.amount, refill.currency)
+	prompt.ActionText = rules.SPAWN_TEXT.drink
 	prompt.RequiresLineOfSight, prompt.MaxActivationDistance = false, 12
 	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = rbx.Enum.KeyCode.E, rbx.Enum.KeyCode.ButtonX
 	prompt.Parent = stand

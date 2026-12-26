@@ -384,10 +384,8 @@ local live = LiveOps.start({
 	-- The streak gift (#888): day 7 adds the gift-only Mythic kite critter, once a save; a full
 	-- inventory unmarks it, so the next claim tries again.
 	claimed = function(player, data, streak)
-		local pet = Rules.streakGift(Config, data, streak)
-		if pet and not inventory:add(data, pet) then
-			data.streakGift = nil
-		elseif pet then -- the remotes are made further down, so look them up by name
+		local pet = Rules.grantStreakGift(Config, inventory, data, streak)
+		if pet then -- the remotes are made further down, so look them up by name
 			(remotes:FindFirstChild("InventorySync") :: any):FireClient(player, data.inventory)
 			local toast = Rules.hatchToast(Config, player.DisplayName, pet)
 			local toasts = remotes:FindFirstChild("RewardToast")
@@ -1144,9 +1142,29 @@ if mapped("Spawn") and plazaSpawn then
 	plazaSpawn.Enabled = false
 end
 -- Spawn perks (#888): the 2x Breeze orb and the 2x Luck potion stand at the live spawn pad.
+-- A map may tag many Spawn pads (Kite Rush's hub has 16): the perks stand at their centre,
+-- facing like the first. On a map they join the pad's island model, so the Patchwork Sky's
+-- tilt (which moves every part of an island and restores it) carries them along.
 local spawnPad: any = mapped("Spawn") or plazaSpawn
-if Rules.spawnPerks(Config) and spawnPad then
-	local perks = SpawnPerks.build(Config, Rules, rbx, world.root, spawnPad.CFrame)
+local spawnAt: CFrame? = spawnPad and spawnPad.CFrame
+if mapped("Spawn") then
+	local sum, count = Vector3.zero, 0
+	for _, item in CollectionService:GetTagged("Spawn") do
+		if
+			item:IsA("BasePart")
+			and item:IsDescendantOf(workspace)
+			and not item:IsDescendantOf(world.root)
+		then
+			sum, count = sum + item.Position, count + 1
+		end
+	end
+	spawnAt = spawnPad.CFrame.Rotation + sum / count
+end
+local spawnHome: any = if mapped("Spawn") and spawnPad.Parent:IsA("Model")
+	then spawnPad.Parent
+	else world.root
+if Rules.spawnPerks(Config) and spawnAt then
+	local perks = SpawnPerks.build(Config, Rules, rbx, spawnHome, spawnAt)
 	SpawnPerks.wire(Config, Rules, perks, {
 		rbx = rbx,
 		data = saves.get,
@@ -1577,9 +1595,9 @@ end
 Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
 
 -- Spawn boards (#888): the friend sign, the next-update countdown and the rebirth board's
--- top-3 statues around the live spawn pad. The countdown ticks each second, statues each minute.
-if spawnPad then
-	local boards = SpawnBoards.build(Config, Rules, rbx, world.root, spawnPad.CFrame)
+-- top-3 statues around the spawn centre. The countdown ticks each second, statues each minute.
+if spawnAt then
+	local boards = SpawnBoards.build(Config, Rules, rbx, spawnHome, spawnAt)
 	local update = Rules.nextUpdate(Config)
 	workspace:SetAttribute("NextUpdateAt", update and update.at)
 	workspace:SetAttribute("NextUpdateEvent", update and update.eventId)
@@ -1588,23 +1606,38 @@ if spawnPad then
 		pivot = function(model, at)
 			model:PivotTo(at)
 		end,
-		avatar = function(userId)
-			local ok, model = pcall(Players.CreateHumanoidModelFromUserId, Players, userId)
+		avatar = function(userId) -- always R15 (AGENTS.md), whatever rig the user picked
+			local ok, model = pcall(function()
+				local look = Players:GetHumanoidDescriptionFromUserId(userId)
+				return Players:CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+			end)
 			return if ok then model else nil
 		end,
 		name = function(userId)
 			local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, userId)
-			return if ok then name else "?"
+			return if ok then name else nil
+		end,
+		feet = function(model)
+			local humanoid = model:FindFirstChildOfClass("Humanoid")
+			local root = model:FindFirstChild("HumanoidRootPart")
+			return if humanoid and root
+				then humanoid.HipHeight + root.Size.Y / 2
+				else model:GetExtentsSize().Y / 2
 		end,
 	}
+	local refreshing = false -- one refresh at a time: a slow lookup never races the next
 	task.spawn(function()
 		local seconds = 0
 		while true do
 			SpawnBoards.tick(Config, Rules, boards, os.time())
 			if seconds % 60 == 0 then
-				task.spawn(function() -- the board read and avatar loads yield
-					SpawnBoards.statues(Rules, boards, board.top(1), statueDeps)
-				end)
+				if not refreshing then
+					refreshing = true
+					task.spawn(function() -- the board read and avatar loads yield
+						pcall(SpawnBoards.statues, Rules, boards, board.top(1), statueDeps)
+						refreshing = false
+					end)
+				end
 			end
 			seconds += 1
 			task.wait(1)
@@ -1742,43 +1775,41 @@ if #EventKites.list(Config) > 0 then
 end
 
 -- Playtime gifts (#888): ClaimGift(slot) pays an open slot of this session's grid once;
--- GiftSync sends { started, claimed } on join and after each claim (the HUD counts down).
+-- GiftSync sends Gifts.view on join and after each claim, mirrored to the GiftsStarted and
+-- GiftsClaimed attributes for a client that starts listening late (the HUD counts down).
 local gifts: any = nil
 if #Rules.gifts(Config) > 0 then
 	local giftSync = Instance.new("RemoteEvent")
 	giftSync.Name, giftSync.Parent = "GiftSync", remotes
+	local giftPay = {
+		economy = economy,
+		inventory = inventory,
+		currency = Config.train.currency,
+		now = os.time,
+		gain = function(player, data)
+			return gainOf(player, data)
+		end,
+		progress = questProgress,
+		spin = function(player, data) -- today's day, not the day this server started
+			Rules.actions(Config, spinDay).extraSpin(player, data, nil)
+			player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
+		end,
+		synced = function(player, data)
+			inventorySync:FireClient(player, data.inventory)
+		end,
+	}
 	gifts = Gifts.new(Config, Rules, {
 		now = function()
 			return workspace:GetServerTimeNow()
 		end,
-		publish = function(player, state)
-			giftSync:FireClient(player, state)
+		publish = function(player, view)
+			giftSync:FireClient(player, view)
+			player:SetAttribute("GiftsStarted", view.started)
+			player:SetAttribute("GiftsClaimed", table.concat(view.claimed, ","))
 		end,
 		pay = function(player, reward)
 			local data = saves.get(player)
-			if not data then
-				return false
-			end
-			if reward.trains then
-				local gain = gainOf(player, data) * reward.trains
-				economy:apply(
-					player,
-					data,
-					{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
-				)
-				questProgress(player, data, "earn", gain)
-			elseif reward.spin then
-				for _ = 1, reward.spin do
-					spinActions.extraSpin(player, data, nil)
-				end
-			elseif reward.pet then -- a full inventory keeps the slot open until there's room
-				local added = inventory:add(data, reward.pet)
-				inventorySync:FireClient(player, data.inventory)
-				return added ~= nil
-			else
-				payReward(player, data, reward, "Gameplay")
-			end
-			return true
+			return data ~= nil and Gifts.pay(giftPay, player, data, reward)
 		end,
 	})
 	remote("ClaimGift", { `integer(1,{#Rules.gifts(Config)})` }, function(player, _, slot)
