@@ -395,7 +395,8 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 		ScrollBarImageColor3 = Color3.new(1, 1, 1),
 	}, body)
 	make("UIPadding", {
-		PaddingTop = UDim.new(0, 6),
+		-- On a sail the title lives in the same body the list covers: rows start below it.
+		PaddingTop = UDim.new(0, if kiteModule then env.theme.text.title + 14 else 6),
 		PaddingBottom = UDim.new(0, 10),
 		PaddingLeft = UDim.new(0, 10),
 		PaddingRight = UDim.new(0, 16), -- room for the scroll bar, so rows sit centred
@@ -938,14 +939,31 @@ local journey = make("Frame", {
 }, gui, Slots.journey)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, journey)
 make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, journey)
-local journeyFill = make("Frame", {
-	Size = UDim2.fromScale(0, 1),
-	BackgroundColor3 = Color3.fromHex(HUE.zone),
-	BorderSizePixel = 0,
+local setJourneyFill: (number) -> ()
+if kiteModule then
+	-- The zone bar as a kite tail, like the level bar's: bows on the strip under the text.
+	local tail
+	tail, setJourneyFill = PaperUi.bowTail(env, { count = 6 })
+	tail.Position = UDim2.new(0, 4, 0.62, 0) -- device-check: ignore (inside a slot)
+	tail.Size = UDim2.new(1, -8, 0.3, 0)
+	tail.Parent = journey
+else
+	local journeyFill = make("Frame", {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Color3.fromHex(HUE.zone),
+		BorderSizePixel = 0,
+	}, journey)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, journeyFill)
+	setJourneyFill = function(progress: number)
+		journeyFill.Size = UDim2.fromScale(progress, 1)
+	end
+end
+local journeyTextH = if kiteModule then 0.55 else 1
+local journeyText = make("TextLabel", {
+	Size = UDim2.new(1, 0, journeyTextH, 0),
+	TextScaled = true,
+	ZIndex = 3,
 }, journey)
-make("UICorner", { CornerRadius = UDim.new(1, 0) }, journeyFill)
-local journeyText =
-	make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true, ZIndex = 3 }, journey)
 make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
 -- Level: the kite's level in a gold disc, and a bar filling toward the next level's price.
 local level = make(
@@ -962,8 +980,8 @@ if kiteModule then
 	-- line, never behind it (#962 lesson: fills live on their own layer).
 	local tail
 	tail, setLevelFill = PaperUi.bowTail(env, { count = 8 })
-	tail.Position = UDim2.new(0, 26, 0.62, 0) -- device-check: ignore (inside a slot)
-	tail.Size = UDim2.new(1, -30, 0.3, 0)
+	tail.Position = UDim2.new(0, 26, 0.6, 0) -- device-check: ignore (inside a slot)
+	tail.Size = UDim2.new(1, -30, 0.34, 0)
 	tail.Parent = level
 else
 	local levelFill = make("Frame", {
@@ -1427,12 +1445,13 @@ refreshPrices = function()
 		end
 	end
 	if nextZone then
-		journeyFill.Size = UDim2.fromScale(math.clamp(balance / nextZone.cost, 0.03, 1), 1)
+		setJourneyFill(math.clamp(balance / nextZone.cost, 0.03, 1))
 		-- short enough for a phone (Slots.journey declares 17 characters)
 		local pct = math.floor(math.min(balance / nextZone.cost, 1) * 100)
 		journeyText.Text = `{nextZone.name} {pct}%`
 	else
-		journeyFill.Size, journeyText.Text = UDim2.fromScale(1, 1), "All zones open"
+		setJourneyFill(1)
+		journeyText.Text = Rules.HUD_TEXT.allZones
 	end
 	if balance >= Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0) then
 		affordable += 1
@@ -2220,13 +2239,39 @@ if Config.journey then
 	local journeyCard, journeyList = list(text.title, HUE.zone)
 	roots.journey = journeyCard
 	heading(journeyList, 1, text.how)
-	local claim = button(text.claim, section(journeyList, 3), function()
-		claimRemote:FireServer()
-	end, HUE.goals)
-	local rows = section(journeyList, 4)
+	-- #852 C follow-up: under the paper look the list is a winding string of nodes with a
+	-- kite Claim; otherwise the plain rows below carry the same sync → ClaimJourney loop.
+	local pathSet: ((number?, boolean, number, number, string?) -> ())?
+	if kiteModule then
+		local path
+		path, pathSet = PaperUi.journeyPath(env, {
+			name = "Journey",
+			size = 12,
+			claimText = text.claim,
+			onClaim = function()
+				claimRemote:FireServer()
+			end,
+		})
+		path.Size, path.LayoutOrder = UDim2.new(1, 0, 0, 140), 2
+		path.Parent = journeyList
+	end
+	local claim = if kiteModule
+		then nil
+		else button(text.claim, section(journeyList, 3), function()
+			claimRemote:FireServer()
+		end, HUE.goals)
+	local rows = if kiteModule then nil else section(journeyList, 4)
 	local journeyState: any = { points = 0, claimed = 0 }
 	local nextRow: Instance? = nil
 	local renderJourney = function()
+		local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
+		if pathSet then
+			local prize = if node
+				then Rules.questReward(SkyJourney.reward(spec, node))
+				else text.done
+			pathSet(node, reached, progress, spec.nodes, prize)
+			return
+		end
 		if nextRow then
 			nextRow:Destroy()
 		end
@@ -2235,7 +2280,6 @@ if Config.journey then
 				child:Destroy()
 			end
 		end
-		local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
 		if not node then
 			nextRow = infoRow(journeyList, 2, "🏁", text.done, HUE.zone)
 			claim.Visible = false

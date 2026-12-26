@@ -626,4 +626,25 @@ return function(t)
 			"no CAS buttons"
 		)
 	end)
+
+	t.test("the paper look's journey follows the bow-tail kit (#852 C)", function()
+		local fs = require("@lune/fs")
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(
+			string.find(client, "tail, setJourneyFill = PaperUi.bowTail", 1, true),
+			"the journey bar ties bows"
+		)
+		t.expect(
+			string.find(client, "path, pathSet = PaperUi.journeyPath", 1, true),
+			"the journey card is a winding string"
+		)
+		t.expect(
+			string.find(client, "claimRemote:FireServer()", 1, true),
+			"the kite Claim fires ClaimJourney"
+		)
+		t.expect(
+			string.find(client, "Rules.HUD_TEXT.allZones", 1, true),
+			"the done line comes from the string table"
+		)
+	end)
 end
