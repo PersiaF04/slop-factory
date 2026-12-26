@@ -51,6 +51,7 @@ local Remote = require(Framework.Remote)
 local RewardFx = require(Framework.RewardFx)
 local Text = require(Framework.Text)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
+local EventQuests = require(ReplicatedStorage.Simulator.EventQuests)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
 local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
@@ -271,6 +272,14 @@ local journeySync = Instance.new("RemoteEvent")
 journeySync.Name, journeySync.Parent = "JourneySync", remotes
 local journeyDirty: { [Player]: boolean } = {}
 
+-- The Tempest questline (#981): the spec's event.quests steps count the same confirmed
+-- progress hooks (any kind works — raid shields/raidWin already route here, world lanes
+-- call ctx.progress for glideChunk/beacons). EventQuestSync sends the slate on join and,
+-- batched, on the once-a-second tick.
+local eventQuestSync = Instance.new("RemoteEvent")
+eventQuestSync.Name, eventQuestSync.Parent = "EventQuestSync", remotes
+local eventQuestsDirty: { [Player]: boolean } = {}
+
 local function questProgress(player: Player, data: any, kind: string, amount: number)
 	if data.quests then -- nil until refresh, or when the spec has no quests block
 		Quests.progress(data, kind, amount)
@@ -279,6 +288,28 @@ local function questProgress(player: Player, data: any, kind: string, amount: nu
 	if Config.journey and SkyJourney.earn(Config.journey, data, kind, amount) > 0 then
 		journeyDirty[player] = true
 	end
+	if EventQuests.progress(Config, data, kind, amount) > 0 then
+		eventQuestsDirty[player] = true
+	end
+end
+
+-- Static earned through the economy also feeds the questline's earnEvent steps —
+-- earned currency only: questline, daily and journey payouts don't re-count as earnings.
+local EARN_EVENT_PAYOUT = { Event = true, Quest = true, Journey = true }
+local applyEconomy = economy.apply
+economy.apply = function(self, player, data, grant)
+	local currency = Config.event and Config.event.currency
+	if
+		grant
+		and grant.currency == currency
+		and (grant.amount or 0) > 0
+		and not EARN_EVENT_PAYOUT[grant.reason]
+	then
+		if EventQuests.progress(Config, data, "earnEvent", grant.amount) > 0 then
+			eventQuestsDirty[player] = true
+		end
+	end
+	return applyEconomy(self, player, data, grant)
 end
 
 -- A claimed boost's seconds left; the spec names what it speeds up ("breeze" train gain,
@@ -419,6 +450,10 @@ task.spawn(function()
 				if questsDirty[player] then
 					questsDirty[player] = nil
 					questSync:FireClient(player, saved.quests)
+				end
+				if eventQuestsDirty[player] then
+					eventQuestsDirty[player] = nil
+					eventQuestSync:FireClient(player, EventQuests.state(Config, saved))
 				end
 				local day, last = spinDay(), combos[player]
 				if Rules.spinActive(last and last.at, os.clock()) then
@@ -1342,6 +1377,44 @@ if Config.journey then
 	end)
 end
 
+-- A Tempest step's spec reward lands once: currency, a banked Heroic hatch (data.eventHatches,
+-- spent by the event egg's hatch remote), a saved title/hat mirrored to attributes, or a
+-- {mult, minutes} boost on the claimed-boost breeze stack (+mult-1 while it lasts).
+local function payEventReward(player: Player, data: any, reward: any)
+	if reward.currency then
+		economy:apply(
+			player,
+			data,
+			{ currency = reward.currency, amount = reward.amount or 0, reason = "Event" }
+		)
+	end
+	if reward.hatch then
+		data.eventHatches = (data.eventHatches or 0) + reward.hatch
+	end
+	if reward.title then
+		data.eventTitle = reward.title
+		player:SetAttribute("EventTitle", reward.title)
+	end
+	if reward.hat then
+		data.eventHat = reward.hat
+		player:SetAttribute("EventHat", reward.hat)
+	end
+	if reward.boost then
+		data.questBoosts = data.questBoosts or {}
+		data.questBoosts.breeze = os.time() + (reward.boost.minutes or 0) * 60
+	end
+end
+
+if Config.event then
+	remote("ClaimEventQuest", { "string(1,40)" }, function(player, data, id)
+		local reward = EventQuests.claim(Config, data, id)
+		if reward then
+			payEventReward(player, data, reward)
+			eventQuestSync:FireClient(player, EventQuests.state(Config, data))
+		end
+	end)
+end
+
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if not data then
@@ -1393,6 +1466,11 @@ local function onPlayerAdded(player: Player)
 	if Config.journey then -- an older save has no journey yet: node 1, no points
 		journeySync:FireClient(player, data.journey or { points = 0, claimed = 0 })
 	end
+	if Config.event then
+		eventQuestSync:FireClient(player, EventQuests.state(Config, data))
+		player:SetAttribute("EventTitle", data.eventTitle) -- nil clears stale attributes
+		player:SetAttribute("EventHat", data.eventHat)
+	end
 	live.push(player)
 	social.join(player, data, returning)
 end
@@ -1415,6 +1493,7 @@ Players.PlayerRemoving:Connect(function(player)
 	lastFumble[player] = nil
 	questsDirty[player] = nil
 	journeyDirty[player] = nil
+	eventQuestsDirty[player] = nil
 	combos[player] = nil
 	pulls[player] = nil
 	autoCarry[player] = nil
