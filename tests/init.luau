@@ -153,6 +153,7 @@ local SPECS = {
 	DevOverlay = require("./DevOverlay.spec"),
 	DailySpin = require("./DailySpin.spec"),
 	Quests = require("./Quests.spec"),
+	KiteTiers = require("./KiteTiers.spec"),
 	Stories = require("./Stories.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
