@@ -98,6 +98,7 @@ local SPECS = {
 	DuneGround = require("./DuneGround.spec"),
 	DuneQuests = require("./DuneQuests.spec"),
 	DuneCards = require("./DuneCards.spec"),
+	DuneStore = require("./DuneStore.spec"),
 	EventEgg = require("./EventEgg.spec"),
 	Raid = require("./Raid.spec"),
 	RaidWorld = require("./RaidWorld.spec"),
