@@ -69,6 +69,23 @@
         }
       } } }
     },
+    "fuse": {
+      "type": "object", "additionalProperties": false, "required": ["count", "forms"],
+      "$comment": "Fuse machine (#888): `count` duplicates fuse into a rarer form and pay `shards` Wind Shards (simulator Fuse).",
+      "properties": {
+        "count": { "type": "integer", "minimum": 2 },
+        "shards": { "type": "integer", "minimum": 0 },
+        "forms": { "type": "array", "minItems": 1, "items": {
+          "type": "object", "additionalProperties": false, "required": ["id", "name", "chance", "power"],
+          "properties": {
+            "id": { "enum": ["golden", "storm_charged"] },
+            "name": { "type": "string", "minLength": 1 },
+            "chance": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+            "power": { "type": "number", "exclusiveMinimum": 1 }
+          }
+        } }
+      }
+    },
     "journey": {
       "type": "object", "additionalProperties": false, "required": ["nodes", "step", "growth", "points", "rewards"],
       "$comment": "Sky Journey (#852 lane E): a free reward track of nodes the quest kinds earn points toward (simulator SkyJourney).",
@@ -204,13 +221,30 @@
         }
       }
     },
-    "collection": { "type": "object", "required": ["rarities", "collectibles"] },
+    "collection": {
+      "type": "object", "required": ["rarities", "collectibles"],
+      "properties": {
+        "milestones": {
+          "$comment": "Index milestone buffs (#888): indexing `at` distinct collectibles pays `breeze` (a stack multiplier) and `slots` (extra equip slots).",
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["at"],
+            "properties": {
+              "at": { "type": "integer", "minimum": 1 },
+              "breeze": { "type": "number", "minimum": 0 },
+              "slots": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
     "egg": {
       "type": "object", "additionalProperties": false, "required": ["name", "currency", "cost"],
       "properties": {
         "name": { "type": "string", "minLength": 1 },
         "currency": { "type": "string" },
-        "cost": { "type": "integer", "minimum": 1 }
+        "cost": { "type": "integer", "minimum": 1 },
+        "first": { "type": "integer", "minimum": 1, "$comment": "Price of a new save's first hatch (#888: first hatch inside 45 s); cost after that." }
       }
     },
     "upgrade": {

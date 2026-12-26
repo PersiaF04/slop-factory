@@ -23,7 +23,7 @@ saveVersion: 5
 # PKStudios experience. Main publishes to the Dev place; a v* tag publishes to Live (the start place players join).
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294, afkPlaceId: 87626095413100 }
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
-currencies: [Breeze, Gems, Static]
+currencies: [Breeze, Gems, Static, Shards]
 # The side games stand beside the hand-built map's hub (games/kite-rush/map), on its open
 # eastern side, linked by a bridge (#966 follow-up).
 world: { arcade: { x: 500, y: 100, z: 500 } }
@@ -178,7 +178,15 @@ collection:
     - { id: line_winder, name: Line Winder, rarity: Rare, value: 80000, bonus: 3800, zone: final }
     - { id: cosmos_drake, name: Cosmos Kite Drake, rarity: Legendary, value: 800000, bonus: 12000, zone: final }
     - { id: the_string, name: The String Itself, rarity: Mythic, value: 5000000, bonus: 32000, zone: final }
-egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
+  # Index milestones (#888): indexing `at` distinct critters pays the milestone's breeze
+  # multiplier and extra critter slots; the Index card shows all three with progress.
+  milestones:
+    - { at: 25, breeze: 0.1, slots: 1 }
+    - { at: 50, breeze: 0.1, slots: 1 }
+    - { at: 100, breeze: 0.1, slots: 1 }
+# The first hatch of a new save costs `first` (#888: first upgrade and first hatch inside 45 s;
+# the sim prints both, tests/KiteRushPacing.spec.luau holds them).
+egg: { name: Breeze Egg, currency: Breeze, cost: 500, first: 40 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
 liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
 # Sky Rings (#852): a 5-ring trail every minute for 20 s; each ring pays 20 Trains, x2 for all five.
@@ -203,6 +211,15 @@ workshop:
     - { id: bell_charm, name: Tin Bell, slot: charm, rarity: Common, bonus: 0.05 }
     - { id: acorn_charm, name: Lucky Acorn, slot: charm, rarity: Rare, bonus: 0.15 }
     - { id: pebble_charm, name: Thunder Pebble, slot: charm, rarity: Legendary, bonus: 0.4 }
+# Fuse machine (#888): five duplicates of one critter fuse into a rarer form and pay
+# Wind Shards (the Enchant altar's sink, next part). Shards come from fusing only, for
+# now — obby or piñata drops are an open question on #888.
+fuse:
+  count: 5
+  shards: 5 # a fuse's shard payout; placeholder — tune with the economy
+  forms:
+    - { id: golden, name: Golden, chance: 0.8, power: 1.5 }
+    - { id: storm_charged, name: Storm-Charged, chance: 0.2, power: 2.5 }
 codes:
   - { code: LIFTOFF, reward: { currency: Breeze, amount: 250 } }
   - { code: TAILWIND, reward: { pet: gale_moth } }

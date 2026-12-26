@@ -128,6 +128,18 @@ local env = {
 		return settings.reducedMotion
 	end,
 }
+-- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
+-- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
+-- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,
+-- and the level bar is a bow tail under its text line. On when the game ships KiteTiers.
+local kiteModule = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers")
+local sways: { (number, number) -> () } = {}
+local KITE_SLOTS = {}
+if kiteModule then
+	for _, s in { Slots.shopButton, Slots.petsButton, Slots.sessionButton, Slots.perksButton } do
+		KITE_SLOTS[s] = true
+	end
+end
 local HUE = {
 	train = palette.accent,
 	shop = "#51e06b",
@@ -173,6 +185,20 @@ end)
 local access =
 	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 
+-- A light breeze flutters the menu kites on their strings; a rising GustCombo stiffens it.
+-- Only decorative pieces register — cards never sway. Reduced motion freezes them still.
+if kiteModule then
+	game:GetService("RunService").RenderStepped:Connect(function()
+		if settings.reducedMotion then
+			return
+		end
+		local wind = math.clamp(0.35 + (player:GetAttribute("GustCombo") or 0) / 24, 0, 1)
+		for _, sway in sways do
+			sway(os.clock(), wind)
+		end
+	end)
+end
+
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function make(
 	className: string,
@@ -208,15 +234,24 @@ local function button(
 ): TextButton
 	local slot = if typeof(at) == "Instance" then nil else at
 	local parent = if typeof(at) == "Instance" then at else gui
-	local wrap, b = Ui.button(env, {
-		text = text,
-		onTap = function()
-			if not silent then
-				sfx.play("click")
-			end
-			onClick()
-		end,
-	})
+	local tap = function()
+		if not silent then
+			sfx.play("click")
+		end
+		onClick()
+	end
+	-- Menu-column slots fly as kite diamonds with the label below (#962: no label on a
+	-- diamond it spills off); every other button stays a Ui pill.
+	local wrap, b, kite
+	if slot and KITE_SLOTS[slot] then
+		local flutter
+		wrap, b, flutter =
+			PaperUi.kiteButton(env, { name = text, text = text, onTap = tap, under = true })
+		table.insert(sways, flutter)
+		kite = wrap:FindFirstChild("Kite")
+	else
+		wrap, b = Ui.button(env, { text = text, onTap = tap })
+	end
 	b.TextScaled = true
 	make("UITextSizeConstraint", { MaxTextSize = 28, MinTextSize = 14 }, b)
 	if slot then
@@ -231,7 +266,11 @@ local function button(
 		elseif silent then Vector2.new(280, 76)
 		else Vector2.new(170, 50)
 	make("UISizeConstraint", { MinSize = Vector2.new(56, 44), MaxSize = max }, wrap)
-	paint(b, hue or HUE.zone)
+	if kite then
+		kite.BackgroundColor3 = Color3.fromHex(Theme.lift(hue or HUE.zone, 0.1))
+	else
+		paint(b, hue or HUE.zone)
+	end
 	wrap.Parent = parent
 	return b
 end
@@ -306,16 +345,35 @@ local function stack(frame: Instance)
 	}, frame)
 end
 local function list(title: string, hue: string): (Frame, ScrollingFrame)
-	local card, body, close = Ui.panel(env, { title = title })
+	local card, body, close
+	if kiteModule then -- a torn-paper sail, hung straight; the menu button still toggles it
+		card, body = PaperUi.sail(env, { name = title, title = title })
+		card.Rotation = 0 -- #962 lesson: a text-bearing card never tilts or sways
+		local wrap
+		wrap, close = Ui.button(env, { text = "×" })
+		wrap.Size = UDim2.fromOffset(44, 44) -- device-check: ignore (inside a slot-placed card)
+		wrap.Position = UDim2.new(1, -52, 0, 8) -- device-check: ignore (inside a slot-placed card)
+		wrap.Parent = card
+	else
+		card, body, close = Ui.panel(env, { title = title })
+	end
 	card.Visible, card.ZIndex = false, 10 -- an open card sits above the goal and combo
 	card.BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.25)) -- tinted per menu, bright
 	local dark = card:FindFirstChildOfClass("UIGradient") -- Ui.panel's dark overlay hides the tint
 	if dark then
 		dark:Destroy()
 	end
+	local tear = card:FindFirstChild("Tear") -- the sail's hem notches take the menu tint too
+	if tear then
+		for _, notch in tear:GetChildren() do
+			notch.BackgroundColor3 = card.BackgroundColor3
+		end
+	end
 	Fit.apply(card, Slots.panel)
 	make("UISizeConstraint", { MaxSize = Vector2.new(620, 720) }, card)
-	local header = body.Parent and body.Parent:FindFirstChildOfClass("Frame")
+	local header = if kiteModule
+		then nil
+		else body.Parent and body.Parent:FindFirstChildOfClass("Frame")
 	if header and header ~= body then
 		header.BackgroundColor3 = Color3.fromHex(hue)
 		local g = header:FindFirstChildOfClass("UIGradient")
@@ -337,7 +395,8 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 		ScrollBarImageColor3 = Color3.new(1, 1, 1),
 	}, body)
 	make("UIPadding", {
-		PaddingTop = UDim.new(0, 6),
+		-- On a sail the title lives in the same body the list covers: rows start below it.
+		PaddingTop = UDim.new(0, if kiteModule then env.theme.text.title + 14 else 6),
 		PaddingBottom = UDim.new(0, 10),
 		PaddingLeft = UDim.new(0, 10),
 		PaddingRight = UDim.new(0, 16), -- room for the scroll bar, so rows sit centred
@@ -880,14 +939,31 @@ local journey = make("Frame", {
 }, gui, Slots.journey)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, journey)
 make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, journey)
-local journeyFill = make("Frame", {
-	Size = UDim2.fromScale(0, 1),
-	BackgroundColor3 = Color3.fromHex(HUE.zone),
-	BorderSizePixel = 0,
+local setJourneyFill: (number) -> ()
+if kiteModule then
+	-- The zone bar as a kite tail, like the level bar's: bows on the strip under the text.
+	local tail
+	tail, setJourneyFill = PaperUi.bowTail(env, { count = 6 })
+	tail.Position = UDim2.new(0, 4, 0.62, 0) -- device-check: ignore (inside a slot)
+	tail.Size = UDim2.new(1, -8, 0.3, 0)
+	tail.Parent = journey
+else
+	local journeyFill = make("Frame", {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Color3.fromHex(HUE.zone),
+		BorderSizePixel = 0,
+	}, journey)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, journeyFill)
+	setJourneyFill = function(progress: number)
+		journeyFill.Size = UDim2.fromScale(progress, 1)
+	end
+end
+local journeyTextH = if kiteModule then 0.55 else 1
+local journeyText = make("TextLabel", {
+	Size = UDim2.new(1, 0, journeyTextH, 0),
+	TextScaled = true,
+	ZIndex = 3,
 }, journey)
-make("UICorner", { CornerRadius = UDim.new(1, 0) }, journeyFill)
-local journeyText =
-	make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true, ZIndex = 3 }, journey)
 make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
 -- Level: the kite's level in a gold disc, and a bar filling toward the next level's price.
 local level = make(
@@ -898,12 +974,26 @@ local level = make(
 )
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, level)
 make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, level)
-local levelFill = make("Frame", {
-	Size = UDim2.fromScale(0, 1),
-	BackgroundColor3 = Color3.fromHex(HUE.goals),
-	BorderSizePixel = 0,
-}, level)
-make("UICorner", { CornerRadius = UDim.new(1, 0) }, levelFill)
+local setLevelFill: (number) -> ()
+if kiteModule then
+	-- The level bar as a kite tail: bows fill one by one — on the strip UNDER the text
+	-- line, never behind it (#962 lesson: fills live on their own layer).
+	local tail
+	tail, setLevelFill = PaperUi.bowTail(env, { count = 8 })
+	tail.Position = UDim2.new(0, 26, 0.6, 0) -- device-check: ignore (inside a slot)
+	tail.Size = UDim2.new(1, -30, 0.34, 0)
+	tail.Parent = level
+else
+	local levelFill = make("Frame", {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Color3.fromHex(HUE.goals),
+		BorderSizePixel = 0,
+	}, level)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, levelFill)
+	setLevelFill = function(progress: number)
+		levelFill.Size = UDim2.fromScale(progress, 1)
+	end
+end
 local levelDisc = make("TextLabel", {
 	Size = UDim2.fromScale(1, 1.5),
 	SizeConstraint = Enum.SizeConstraint.RelativeYY,
@@ -920,8 +1010,10 @@ make("UIStroke", {
 	Color = Color3.fromHex(env.theme.outline),
 	Thickness = 3,
 }, levelDisc)
+-- With a bow tail under the bar the label keeps the top line and the tail takes the strip.
+local levelTextH = if kiteModule then 0.55 else 1
 local levelText = make("TextLabel", {
-	Size = UDim2.new(1, -24, 1, 0),
+	Size = UDim2.new(1, -24, levelTextH, 0),
 	Position = UDim2.fromOffset(24, 0), -- device-check: ignore (inside a slot-placed card)
 	TextScaled = true,
 	ZIndex = 3,
@@ -930,7 +1022,6 @@ make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, levelText)
 -- Kite Road (#852): the level bar opens a scrollable card of every kite tier — its level,
 -- name, perk and folded abilities, and a 3D preview from KiteMeshes (an icon when a tier has
 -- none). Owned rows are lit, the next tier is highlighted, later ones dim but stay readable.
-local kiteModule = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers")
 if kiteModule then
 	-- A game's own shared module (games/<slug>/shared), so the template's checker sees `any`.
 	local KiteTiers: any = require(kiteModule :: any)
@@ -1216,7 +1307,8 @@ for _, zone in Config.zones do
 end
 refreshPassRows()
 -- Event kites (#981): a small Shop section while the event runs, a row per spec kite: Buy for
--- event currency, then Equip, or Flying (tap to land it). Rows key on `id`; the server checks.
+-- event currency, then Equip, or Flying (tap to land it). After the event only owned kites'
+-- rows stay, to switch or land them. Rows key on `id`; the server checks.
 local eventKites, eventSpec: any = section(shopActions, 20), Config -- kites are optional
 local eventKiteItems = {}
 for i, kite in EventKites.list(Config) do
@@ -1239,10 +1331,12 @@ for i, kite in EventKites.list(Config) do
 	eventKiteItems[kite.id] = { item = item, kite = kite }
 end
 local function refreshEventKites()
-	eventKites.Visible = next(eventKiteItems) ~= nil
-		and (Rules.event(Config, math.floor(workspace:GetServerTimeNow()), game.PlaceId))
+	local on = Rules.event(Config, math.floor(workspace:GetServerTimeNow()), game.PlaceId)
 	local owned = string.split(player:GetAttribute("EventKites") or "", ",")
+	local shown = EventKites.shown(Config, owned, on)
+	eventKites.Visible = next(shown) ~= nil
 	for id, row in eventKiteItems do
+		row.item.row.Visible = shown[id] == true
 		if table.find(owned, id) then
 			local flying = player:GetAttribute("EventKite") == id
 			row.item.buy.Text = if flying
@@ -1354,12 +1448,13 @@ refreshPrices = function()
 		end
 	end
 	if nextZone then
-		journeyFill.Size = UDim2.fromScale(math.clamp(balance / nextZone.cost, 0.03, 1), 1)
+		setJourneyFill(math.clamp(balance / nextZone.cost, 0.03, 1))
 		-- short enough for a phone (Slots.journey declares 17 characters)
 		local pct = math.floor(math.min(balance / nextZone.cost, 1) * 100)
 		journeyText.Text = `{nextZone.name} {pct}%`
 	else
-		journeyFill.Size, journeyText.Text = UDim2.fromScale(1, 1), "All zones open"
+		setJourneyFill(1)
+		journeyText.Text = Rules.HUD_TEXT.allZones
 	end
 	if balance >= Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0) then
 		affordable += 1
@@ -1373,7 +1468,7 @@ refreshPrices = function()
 	local stars = player:GetAttribute("Rebirths") or 0
 	local nextCost = Rules.upgradeCost(Config, lv)
 	levelDisc.Text = tostring(lv + 1)
-	levelFill.Size = UDim2.fromScale(math.clamp(balance / nextCost, 0.04, 1), 1)
+	setLevelFill(math.clamp(balance / nextCost, 0.04, 1))
 	levelText.Text = if balance >= nextCost -- 12 characters at most (Slots.level)
 		then "Level up!"
 		else `Lv {lv + 1}{if stars > 0 then ` ★{stars}` else ""} {math.floor(
@@ -2147,13 +2242,39 @@ if Config.journey then
 	local journeyCard, journeyList = list(text.title, HUE.zone)
 	roots.journey = journeyCard
 	heading(journeyList, 1, text.how)
-	local claim = button(text.claim, section(journeyList, 3), function()
-		claimRemote:FireServer()
-	end, HUE.goals)
-	local rows = section(journeyList, 4)
+	-- #852 C follow-up: under the paper look the list is a winding string of nodes with a
+	-- kite Claim; otherwise the plain rows below carry the same sync → ClaimJourney loop.
+	local pathSet: ((number?, boolean, number, number, string?) -> ())?
+	if kiteModule then
+		local path
+		path, pathSet = PaperUi.journeyPath(env, {
+			name = "Journey",
+			size = 12,
+			claimText = text.claim,
+			onClaim = function()
+				claimRemote:FireServer()
+			end,
+		})
+		path.Size, path.LayoutOrder = UDim2.new(1, 0, 0, 140), 2
+		path.Parent = journeyList
+	end
+	local claim = if kiteModule
+		then nil
+		else button(text.claim, section(journeyList, 3), function()
+			claimRemote:FireServer()
+		end, HUE.goals)
+	local rows = if kiteModule then nil else section(journeyList, 4)
 	local journeyState: any = { points = 0, claimed = 0 }
 	local nextRow: Instance? = nil
 	local renderJourney = function()
+		local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
+		if pathSet then
+			local prize = if node
+				then Rules.questReward(SkyJourney.reward(spec, node))
+				else text.done
+			pathSet(node, reached, progress, spec.nodes, prize)
+			return
+		end
 		if nextRow then
 			nextRow:Destroy()
 		end
@@ -2162,7 +2283,6 @@ if Config.journey then
 				child:Destroy()
 			end
 		end
-		local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
 		if not node then
 			nextRow = infoRow(journeyList, 2, "🏁", text.done, HUE.zone)
 			claim.Visible = false

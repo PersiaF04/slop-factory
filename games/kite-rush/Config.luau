@@ -480,6 +480,11 @@ return {
 				zone = "final",
 			},
 		},
+		milestones = {
+			{ at = 25, breeze = 0.1, slots = 1 },
+			{ at = 50, breeze = 0.1, slots = 1 },
+			{ at = 100, breeze = 0.1, slots = 1 },
+		},
 		rarities = {
 			{ name = "Common", weight = 75 },
 			{ name = "Rare", weight = 22 },
@@ -487,8 +492,8 @@ return {
 			{ name = "Mythic", weight = 0.1 },
 		},
 	},
-	currencies = { "Breeze", "Gems", "Static" },
-	egg = { cost = 500, currency = "Breeze", name = "Breeze Egg" },
+	currencies = { "Breeze", "Gems", "Static", "Shards" },
+	egg = { cost = 500, currency = "Breeze", first = 40, name = "Breeze Egg" },
 	event = {
 		currency = "Static",
 		devAlways = true,
@@ -603,6 +608,14 @@ return {
 		},
 		starts = 1799431200,
 		window = 300,
+	},
+	fuse = {
+		count = 5,
+		forms = {
+			{ chance = 0.8, id = "golden", name = "Golden", power = 1.5 },
+			{ chance = 0.2, id = "storm_charged", name = "Storm-Charged", power = 2.5 },
+		},
+		shards = 5,
 	},
 	inventory = { capacity = 50, slots = 3 },
 	journey = {
