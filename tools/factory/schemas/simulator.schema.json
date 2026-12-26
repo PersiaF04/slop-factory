@@ -208,6 +208,22 @@
             "cooldown": { "type": "integer", "exclusiveMinimum": 0 },
             "reward": { "type": "integer", "exclusiveMinimum": 0 }
           }
+        },
+        "race": {
+          "$comment": "Kite Race: racers wait on the lobby pad for `lobby` seconds before each `every`-second round, fly `course` studs, and the podium pays `prizes` in `currency`.",
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "every": { "type": "integer", "exclusiveMinimum": 0 },
+            "lobby": { "type": "integer", "exclusiveMinimum": 0 },
+            "course": { "type": "integer", "exclusiveMinimum": 0 },
+            "lanes": { "type": "integer", "exclusiveMinimum": 0 },
+            "speed": { "type": "number", "exclusiveMinimum": 0 },
+            "currency": { "type": "string" },
+            "prizes": {
+              "type": "array",
+              "items": { "type": "integer", "exclusiveMinimum": 0 }
+            }
+          }
         }
       }
     }
