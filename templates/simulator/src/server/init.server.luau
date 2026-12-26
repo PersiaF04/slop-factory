@@ -51,6 +51,7 @@ local Remote = require(Framework.Remote)
 local RewardFx = require(Framework.RewardFx)
 local Text = require(Framework.Text)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
+local EventKites = require(ReplicatedStorage.Simulator.EventKites)
 local EventQuests = require(ReplicatedStorage.Simulator.EventQuests)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
 local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
@@ -1480,6 +1481,22 @@ if Config.event then
 	end)
 end
 
+-- Event kites (#981): BuyEventKite(id) spends earned event currency only while the event runs;
+-- EquipEventKite(id or nil) flies an owned one, kept after the event, mirrored to EventKite.
+if #EventKites.list(Config) > 0 then
+	remote("BuyEventKite", { "string(1,40)" }, function(player, data, id)
+		local on = Rules.event(Config, os.time(), game.PlaceId)
+		if EventKites.buy(Config, economy, player, data, id, on) then
+			player:SetAttribute("EventKites", EventKites.owned(Config, data))
+		end
+	end)
+	remote("EquipEventKite", { "string(1,40)?" }, function(player, data, id)
+		if EventKites.equip(Config, data, id) then
+			player:SetAttribute("EventKite", data.eventKite)
+		end
+	end)
+end
+
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if not data then
@@ -1535,6 +1552,8 @@ local function onPlayerAdded(player: Player)
 		eventQuestSync:FireClient(player, EventQuests.state(Config, data))
 		player:SetAttribute("EventTitle", data.eventTitle) -- nil clears stale attributes
 		player:SetAttribute("EventHat", data.eventHat)
+		player:SetAttribute("EventKite", data.eventKite)
+		player:SetAttribute("EventKites", EventKites.owned(Config, data))
 	end
 	live.push(player)
 	social.join(player, data, returning)
