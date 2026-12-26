@@ -1289,8 +1289,7 @@ local NOTICES, notes =
 		"rush",
 		"gust",
 		"pinata",
-	},
-	{}
+	}, {}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
 	if text and seconds then
