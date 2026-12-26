@@ -92,7 +92,7 @@ return function(t)
 		for slug, config in configs() do
 			for _, product in config.monetization.products or {} do
 				local grant = product.grant
-				if grant.currency then
+				if grant.currency and product.id ~= 0 then -- id 0: not on Roblox yet
 					checked += 1
 					local label = `{slug} product {product.id}`
 					local receipt =
@@ -172,7 +172,7 @@ return function(t)
 			local Rules = require(`../templates/{config.template}/src/shared/Rules`)
 			for _, product in config.monetization.products or {} do
 				local action = product.grant.action
-				if action then
+				if action and product.id ~= 0 then -- id 0: not on Roblox yet
 					checked += 1
 					local label = `{slug} {action}`
 					t.expect(Kit.actions, `{config.template} has no {kit}.actions`)
@@ -210,12 +210,16 @@ return function(t)
 		end
 	)
 
+	-- id 0 marks an entry not created on Roblox yet (Catalogue leaves it out); it may repeat.
 	t.test("every game's product and pass ids are unique within the game", function()
 		for slug, config in configs() do
 			local seen = {}
 			for _, kind in { "products", "passes" } do
 				for _, entry in config.monetization[kind] or {} do
-					t.expect(not seen[entry.id], `{slug}: {kind} id {entry.id} is used twice`)
+					t.expect(
+						entry.id == 0 or not seen[entry.id],
+						`{slug}: {kind} id {entry.id} is used twice`
+					)
 					seen[entry.id] = true
 				end
 			end
