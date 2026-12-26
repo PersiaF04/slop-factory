@@ -97,6 +97,24 @@ return function(t)
 		end
 	)
 
+	t.test("a game's map/*.rbxm joins Workspace in the generated project", function()
+		local project = Generate.files(
+			"simulator",
+			{ slug = "kite-rush", name = "Kite Rush" },
+			"games/kite-rush/spec.yaml"
+		)["default.project.json"]
+		t.expect(
+			string.find(project, '"KiteRushMap": { "$path": "map/KiteRushMap.rbxm" }', 1, true),
+			project
+		)
+		local bare =
+			Generate.files("simulator", { slug = "demo", name = "Demo" }, "games/demo/spec.yaml")
+		t.expect(
+			not string.find(bare["default.project.json"], ".rbxm", 1, true),
+			"no map folder, no map"
+		)
+	end)
+
 	t.test("init takes a template and a lowercase slug", function()
 		local cmd = Cli.parse({ "init", "grow", "moss-patch" })
 		t.expect(cmd ~= nil and cmd.template == "grow" and cmd.spec == "moss-patch")
