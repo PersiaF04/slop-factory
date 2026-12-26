@@ -15,7 +15,7 @@ World.MATERIALS = { "Grass", "Slate", "Basalt", "Sand", "Glacier" } -- one look 
 World.PROPS = { "Tree", "Rock", "Crystal" } -- each zone's scenery, cycled
 World.SCENERY = 10 -- props per zone, seeded from the slug so every game's map is its own
 
-function World.build(config: any, MapKit: any, rbx: any, parent: any): any
+function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any): any
 	local palette = MapKit.palette(config.theme or World.THEME)
 	local function colour(rgb: { number }): any
 		return rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
@@ -69,6 +69,38 @@ function World.build(config: any, MapKit: any, rbx: any, parent: any): any
 		block(shop, "Post", v(1, 8, 1), at(18 + side * 4.5, 4, 14), palette.ground)
 	end
 	label(block(shop, "Roof", v(12, 1, 6), at(18, 8.5, 13), palette.accent), config.name)
+
+	-- The AFK Cloud (#888): a floating island off the plaza's back edge, climbed by a ramp,
+	-- where standing still banks a slow trickle (rules.AFK). Persistent like the plaza.
+	local afk = rules.AFK
+	local cloud = model("AfkCloud", root)
+	cloud.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent
+	local pad =
+		block(cloud, "Pad", v(afk.size, 2, afk.size), at(afk.x, afk.y - 1, afk.z), palette.light)
+	pad.Material = rbx.Enum.Material.Glacier
+	label(pad, afk.name)
+	for _, puff in
+		{ { -afk.size / 2, -4 }, { afk.size / 2, 6 }, { 2, -afk.size / 2 } } -- puffs on the rim
+	do
+		local b = block(
+			cloud,
+			"Puff",
+			v(6, 6, 6),
+			at(afk.x + puff[1], afk.y - 1, afk.z + puff[2]),
+			palette.light
+		)
+		b.Shape = rbx.Enum.PartType.Ball
+	end
+	-- The gap between the plaza's back edge and the cloud's near edge, and the pad's height.
+	local run, rise = -(afk.z + afk.size / 2) - World.PLAZA / 2, afk.y
+	block(
+		cloud,
+		"Ramp",
+		v(10, 1, math.sqrt(run * run + rise * rise) + 2),
+		at(afk.x, rise / 2, -(World.PLAZA / 2 + run / 2))
+			* rbx.CFrame.Angles(math.atan(rise / run), 0, 0),
+		palette.light
+	)
 
 	local zones = model("Zones", root)
 	local pads: { [string]: any } = {}
@@ -152,7 +184,7 @@ function World.build(config: any, MapKit: any, rbx: any, parent: any): any
 		end
 	end
 	root.Parent = parent
-	return { root = root, pads = pads, chests = chests }
+	return { root = root, pads = pads, afk = pad, chests = chests }
 end
 
 -- The built world's anchors for Markers.anchors (#755): the same names an art-first map tags.

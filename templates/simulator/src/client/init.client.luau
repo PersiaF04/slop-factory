@@ -485,6 +485,64 @@ for _, group in { Config.monetization.passes or {}, Config.monetization.products
 		perkRows[item.id] = { row = row, pass = isPass }
 	end
 end
+
+-- Codes (#843): a box and a Redeem button at the bottom of the Perks card; the server's
+-- RedeemCode RemoteFunction decides, and the row shows its reply.
+order += 1
+local codeRow = make("Frame", {
+	Size = UDim2.new(1, 0, 0, 84),
+	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.15)),
+	LayoutOrder = order,
+}, perksList)
+make("UICorner", { CornerRadius = UDim.new(0, 12) }, codeRow)
+make("UIStroke", { Color = Color3.fromHex(Theme.lift(HUE.perks, 0.3)), Thickness = 2 }, codeRow)
+local codeMsg = make("TextLabel", {
+	Size = UDim2.new(1, -32, 0.3, 0),
+	Position = UDim2.new(0, 16, 0.64, 0), -- device-check: ignore (inside a slot-placed card)
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextScaled = true,
+	TextTransparency = 0.1,
+	Text = Rules.HUD_TEXT.codeHint,
+}, codeRow)
+make("UITextSizeConstraint", { MaxTextSize = 18 }, codeMsg)
+local codeBox = make("TextBox", {
+	Size = UDim2.new(0.6, -16, 0.52, 0),
+	Position = UDim2.fromOffset(16, 8), -- device-check: ignore (inside a slot-placed card)
+	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.4)),
+	PlaceholderText = Rules.HUD_TEXT.codeBox,
+	Text = "",
+	ClearTextOnFocus = false,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextScaled = true,
+}, codeRow)
+Ui.ink(env, codeBox, "body")
+make("UICorner", { CornerRadius = UDim.new(0, 10) }, codeBox)
+make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 14 }, codeBox)
+local redeemRemote = remotes:WaitForChild("RedeemCode") :: RemoteFunction
+local holder = make("Frame", {
+	Size = UDim2.new(0.36, -12, 0.52, 0),
+	Position = UDim2.new(0.64, 0, 0, 8), -- device-check: ignore (inside a slot-placed card)
+	BackgroundTransparency = 1,
+}, codeRow)
+local redeemBtn = button(Rules.HUD_TEXT.redeem, holder, function()
+	local typed = string.gsub(codeBox.Text, "^%s*(.-)%s*$", "%1")
+	codeMsg.Text = if typed == "" then Rules.HUD_TEXT.codeHint else Rules.HUD_TEXT.codeWait
+	if typed ~= "" then
+		task.spawn(function()
+			local reply = redeemRemote:InvokeServer(typed)
+			if type(reply) == "table" then
+				codeMsg.Text = reply.message or Rules.HUD_TEXT.codeOops
+				if reply.ok then
+					codeBox.Text = ""
+				end
+			else
+				codeMsg.Text = Rules.HUD_TEXT.codeOops
+			end
+		end)
+	end
+end, HUE.perks)
+redeemBtn.Parent.Size = UDim2.fromScale(1, 1)
+
 local function refreshOwned()
 	for id, entry in perkRows do
 		if entry.pass then
@@ -1163,7 +1221,8 @@ local notice = make("TextLabel", { TextScaled = true, Visible = false }, gui, Sl
 notice.BackgroundTransparency = 0
 make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
-local NOTICES, notes = { "reveal", "pull", "perfect", "spin", "away", "daily", "rush", "gust" }, {}
+local NOTICES, notes =
+	{ "reveal", "pull", "perfect", "spin", "away", "afk", "gift", "daily", "rush", "gust" }, {}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
 	if text and seconds then
@@ -1184,6 +1243,31 @@ local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	end
 	notice.Visible = false
 end
+-- The AFK Cloud banner (#888): while the server flags OnAfk, a pill under the goal line
+-- counts down to the next gift and shows the banked pot, refreshing each heartbeat tick.
+local afkBanner = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.afkBanner)
+afkBanner.BackgroundTransparency = 0
+afkBanner.BackgroundColor3 = shade
+afkBanner.TextColor3 = Color3.new(1, 1, 1)
+make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, afkBanner)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, afkBanner)
+local function refreshAfk()
+	local on = player:GetAttribute("OnAfk") == true
+	afkBanner.Visible = on
+	if on then
+		local left = player:GetAttribute("AfkGift") or 0
+		afkBanner.Text = string.format(
+			Rules.AFK_TEXT.banner,
+			Rules.abbreviate(player:GetAttribute("AfkPot") or 0),
+			math.floor(left / 60),
+			left % 60
+		)
+	end
+end
+for _, attr in { "OnAfk", "AfkGift", "AfkPot" } do
+	player:GetAttributeChangedSignal(attr):Connect(refreshAfk)
+end
+refreshAfk()
 -- Reveal for this player's hatch: rarity-coloured, and the rarer the pet the longer the
 -- slow-mo hold before its name flips in (instant for the commonest, and with reduced motion).
 local rarities = Config.collection.rarities
@@ -1326,11 +1410,92 @@ remotes:WaitForChild("StreakSync")
 local streakPanel =
 	StreakPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 local spinRows = section(streakPanel.root, 100)
+local spinning = false
 local spinButton = button("", spinRows, function()
-	remotes.Spin:FireServer()
+	if not spinning then
+		remotes.Spin:FireServer()
+	end
 end, HUE.spin)
-for _, row in DailySpin.rows(Rules.SPIN.prizes) do
-	make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row }, spinRows)
+-- The wheel (#888): one paddle per prize fanned from the dial's centre, labelled with its
+-- name and odds; the needle spins out with ticks to wherever the server's pick sits.
+local dial = make("Frame", {
+	Size = UDim2.new(1, -16, 0, 210),
+	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.spin, 0.18)),
+}, spinRows)
+make("UICorner", { CornerRadius = UDim.new(0, 12) }, dial)
+-- Square, so the paddles, needle and hub below size by Scale and keep the wheel round.
+make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, dial)
+local prizes = Rules.SPIN.prizes
+local wheelOdds = DailySpin.rows(prizes)
+local segHues = { HUE.spin, HUE.pets, HUE.train, HUE.goals, HUE.egg, HUE.zone, HUE.perks, HUE.shop }
+for i = 1, #prizes do
+	local angle = (i - 1) * (360 / #prizes)
+	local arm = make("Frame", {
+		Size = UDim2.fromScale(0.105, 0.38),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
+		Rotation = angle,
+		BackgroundColor3 = Color3.fromHex(segHues[((i - 1) % #segHues) + 1]),
+		BorderSizePixel = 0,
+	}, dial)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, arm)
+	local rad = math.rad(angle)
+	local label = make("TextLabel", {
+		Size = UDim2.fromScale(0.29, 0.125),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5 + math.sin(rad) * 0.42, 0, 0.5 - math.cos(rad) * 0.42, 0), -- device-check: ignore (inside a slot-placed card)
+		TextScaled = true,
+		Text = wheelOdds[i],
+	}, dial)
+	make("UITextSizeConstraint", { MaxTextSize = 12 }, label)
+end
+local needle = make("Frame", {
+	Size = UDim2.fromScale(0.04, 0.9),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
+	BackgroundTransparency = 1,
+}, dial)
+make("Frame", {
+	Size = UDim2.new(1, 0, 0.5, 0),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	BorderSizePixel = 0,
+}, needle)
+make("Frame", {
+	Size = UDim2.new(1, 0, 0.5, 0),
+	Position = UDim2.fromScale(0, 0.5), -- device-check: ignore (inside a slot-placed card)
+	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.spin, 0.5)),
+	BorderSizePixel = 0,
+}, needle)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, needle)
+local hub = make("Frame", {
+	Size = UDim2.fromScale(0.115, 0.115),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
+	BackgroundColor3 = Color3.fromHex(env.theme.outline),
+	BorderSizePixel = 0,
+}, dial)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, hub)
+local function spinWheel(index: number, done: () -> ())
+	spinning = true
+	local runService = game:GetService("RunService")
+	local from = needle.Rotation
+	local target = from + 4 * 360 + (((index - 1) * (360 / #prizes) - from) % 360)
+	local start, tick = os.clock(), math.floor(from / 45)
+	local conn: RBXScriptConnection? = nil
+	conn = runService.RenderStepped:Connect(function()
+		local t = math.min(1, (os.clock() - start) / 3.5)
+		needle.Rotation = from + (target - from) * (1 - (1 - t) ^ 4)
+		local step = math.floor(needle.Rotation / 45)
+		if step ~= tick then
+			tick = step
+			sfx.play("tick")
+		end
+		if t >= 1 then
+			(conn :: RBXScriptConnection):Disconnect()
+			spinning = false
+			done()
+		end
+	end)
 end
 local function refreshSpin()
 	local left = player:GetAttribute("SpinLeft")
@@ -1346,11 +1511,31 @@ end
 player:GetAttributeChangedSignal("SpinLeft"):Connect(refreshSpin)
 refreshSpin()
 remotes:WaitForChild("SpinResult").OnClientEvent:Connect(function(name: string, amount: number)
-	local jackpot = name == Rules.SPIN.prizes[#Rules.SPIN.prizes].name
-	local kind = if jackpot then "wow" else "reward"
-	Feedback.play(gui, "Spin", kind, { amount = amount, target = spinButton, settings = settings })
-	local paid = Config.train.currency
-	note("spin", string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), paid), nil, 4)
+	local index = #prizes
+	for i, prize in prizes do
+		if prize.name == name then
+			index = i
+			break
+		end
+	end
+	spinWheel(index, function()
+		local jackpot = name == prizes[#prizes].name
+		local kind = if jackpot then "wow" else "reward"
+		sfx.play("buy")
+		Feedback.play(
+			gui,
+			"Spin",
+			kind,
+			{ amount = amount, target = spinButton, settings = settings }
+		)
+		local paid = Config.train.currency
+		note(
+			"spin",
+			string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), paid),
+			nil,
+			4
+		)
+	end)
 end)
 
 -- Daily Challenges and the weekly board (#849): a 🎁 button opens a card the server keeps
@@ -1780,11 +1965,15 @@ task.spawn(function()
 	end
 end)
 
--- Join notice for the return hooks (server-granted): offline earnings.
-remotes.Hooks.OnClientEvent:Connect(function(_kind: string, amount: number)
-	local text =
-		string.format(Rules.HOOK_TEXT.away, Rules.abbreviate(amount), Config.train.currency)
-	note("away", text, nil, 6)
+-- Join notice for the return hooks (server-granted): offline earnings (and a banked AFK
+-- pot joins them), then live AFK Cloud notices — a gift landing, the pot paying out.
+remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number)
+	local fmt = if kind == "afk"
+		then Rules.AFK_TEXT.paid
+		elseif kind == "gift" then Rules.AFK_TEXT.gift
+		else Rules.HOOK_TEXT.away
+	local text = string.format(fmt, Rules.abbreviate(amount), Config.train.currency)
+	note(kind, text, nil, 6)
 end)
 
 -- Top-bar menus (#585, #722): the shop, the pet index and the daily streak, each icon counting
@@ -1822,6 +2011,20 @@ if settingsCard then
 		(title :: any).LayoutOrder = -1
 	end
 	roots.settings = settingsCard
+	-- Codes: the code box lives at the foot of the Perks card; this row jumps straight to it.
+	local codesRow = make("Frame", {
+		Size = UDim2.new(1, 0, 0, 48),
+		BackgroundTransparency = 1,
+		LayoutOrder = 0,
+	}, settingsCard)
+	local codesButton = button(Rules.MENU_TEXT.codes, codesRow, function()
+		Panels.toggle(roots, "perks")
+		task.defer(function()
+			perksList.CanvasPosition = Vector2.new(0, perksList.AbsoluteCanvasSize.Y)
+			codeBox:CaptureFocus()
+		end)
+	end, HUE.perks);
+	(codesButton.Parent :: any).Size = UDim2.fromScale(1, 1) -- device-check: ignore (inside a slot-placed card)
 end
 Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
