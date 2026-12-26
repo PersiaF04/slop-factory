@@ -26,7 +26,7 @@ local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Quests = require(ReplicatedStorage.Framework.Quests)
 local Panels = require(ReplicatedStorage.Framework.Panels)
-local PaperUi = require(ReplicatedStorage.Framework.PaperUi)
+local PaperUi = require(ReplicatedStorage.Framework.PaperUi) -- Sky Journey's path (#852 E)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
@@ -76,11 +76,6 @@ local env = {
 		return settings.reducedMotion
 	end,
 }
--- Kite Rush's paper-craft skin (#852 C): kite buttons, menu cards as sails on string and a
--- bow-tail level bar, on when the game ships KiteTiers; other sims keep the #778 look. Each
--- sway(t, wind) registered here swings its piece on a per-frame loop a little below.
-local kiteModule = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers")
-local sways: { (number, number) -> () } = {}
 local HUE = {
 	train = palette.accent,
 	shop = "#51e06b",
@@ -126,20 +121,6 @@ end)
 local access =
 	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 
--- A light breeze swings every registered paper piece on its string; a rising GustCombo
--- stiffens it. Reduced motion freezes them at their lean (no loop churn either).
-if kiteModule then
-	game:GetService("RunService").RenderStepped:Connect(function()
-		if settings.reducedMotion then
-			return
-		end
-		local wind = math.clamp(0.35 + (player:GetAttribute("GustCombo") or 0) / 24, 0, 1)
-		for _, sway in sways do
-			sway(os.clock(), wind)
-		end
-	end)
-end
-
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function make(
 	className: string,
@@ -175,22 +156,15 @@ local function button(
 ): TextButton
 	local slot = if typeof(at) == "Instance" then nil else at
 	local parent = if typeof(at) == "Instance" then at else gui
-	local tap = function()
-		if not silent then
-			sfx.play("click")
-		end
-		onClick()
-	end
-	-- HUD (slot) buttons fly as paper kites on Kite Rush; in-card buys stay Ui buttons.
-	local wrap, b, kite
-	if slot and kiteModule then
-		local flutter
-		wrap, b, flutter = PaperUi.kiteButton(env, { name = text, text = text, onTap = tap })
-		table.insert(sways, flutter)
-		kite = wrap:FindFirstChild("Kite")
-	else
-		wrap, b = Ui.button(env, { text = text, onTap = tap })
-	end
+	local wrap, b = Ui.button(env, {
+		text = text,
+		onTap = function()
+			if not silent then
+				sfx.play("click")
+			end
+			onClick()
+		end,
+	})
 	b.TextScaled = true
 	make("UITextSizeConstraint", { MaxTextSize = 28, MinTextSize = 14 }, b)
 	if slot then
@@ -199,11 +173,7 @@ local function button(
 		wrap.Size = UDim2.new(1, 0, 0, 48)
 	end
 	make("UISizeConstraint", { MinSize = Vector2.new(56, 44) }, wrap) -- touch-target minimum
-	if kite then
-		kite.BackgroundColor3 = Color3.fromHex(Theme.lift(hue or HUE.zone, 0.1))
-	else
-		paint(b, hue or HUE.zone)
-	end
+	paint(b, hue or HUE.zone)
 	wrap.Parent = parent
 	return b
 end
@@ -262,36 +232,16 @@ local function stack(frame: Instance)
 	}, frame)
 end
 local function list(title: string, hue: string): (Frame, ScrollingFrame)
-	local card, body, close
-	if kiteModule then -- a torn-paper sail on string; the menu button still toggles it
-		local sway
-		card, body, sway = PaperUi.sail(env, { name = title, title = title })
-		table.insert(sways, sway)
-		local wrap
-		wrap, close = Ui.button(env, { text = "×" })
-		wrap.Size = UDim2.fromOffset(44, 44) -- device-check: ignore (inside a slot-placed card)
-		wrap.Position = UDim2.new(1, -52, 0, 8) -- device-check: ignore (inside a slot-placed card)
-		wrap.Parent = card
-	else
-		card, body, close = Ui.panel(env, { title = title })
-		local dark = card:FindFirstChildOfClass("UIGradient") -- panel's dark overlay hides the tint
-		if dark then
-			dark:Destroy()
-		end
-	end
+	local card, body, close = Ui.panel(env, { title = title })
 	card.Visible, card.ZIndex = false, 10 -- an open card sits above the goal and combo
 	card.BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.25)) -- tinted per menu, bright
-	local tear = card:FindFirstChild("Tear") -- the sail's hem notches take the menu tint too
-	if tear then
-		for _, notch in tear:GetChildren() do
-			notch.BackgroundColor3 = card.BackgroundColor3
-		end
+	local dark = card:FindFirstChildOfClass("UIGradient") -- Ui.panel's dark overlay hides the tint
+	if dark then
+		dark:Destroy()
 	end
 	Fit.apply(card, Slots.panel)
 	make("UISizeConstraint", { MaxSize = Vector2.new(620, 720) }, card)
-	local header = if kiteModule
-		then nil
-		else body.Parent and body.Parent:FindFirstChildOfClass("Frame")
+	local header = body.Parent and body.Parent:FindFirstChildOfClass("Frame")
 	if header and header ~= body then
 		header.BackgroundColor3 = Color3.fromHex(hue)
 		local g = header:FindFirstChildOfClass("UIGradient")
@@ -869,24 +819,12 @@ local level = make(
 )
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, level)
 make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, level)
-local setLevelFill: (number) -> ()
-if kiteModule then -- the level bar as a kite tail: bows fill one by one toward next level
-	local tail
-	tail, setLevelFill = PaperUi.bowTail(env, { count = 8 })
-	tail.Position = UDim2.new(0, 26, 0, 5) -- device-check: ignore (inside a slot-placed card)
-	tail.Size = UDim2.new(1, -30, 1, -10)
-	tail.Parent = level
-else
-	local levelFill = make("Frame", {
-		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Color3.fromHex(HUE.goals),
-		BorderSizePixel = 0,
-	}, level)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, levelFill)
-	setLevelFill = function(progress: number)
-		levelFill.Size = UDim2.fromScale(progress, 1)
-	end
-end
+local levelFill = make("Frame", {
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = Color3.fromHex(HUE.goals),
+	BorderSizePixel = 0,
+}, level)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, levelFill)
 local levelDisc = make("TextLabel", {
 	Size = UDim2.fromScale(1, 1.5),
 	SizeConstraint = Enum.SizeConstraint.RelativeYY,
@@ -913,6 +851,7 @@ make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, levelText)
 -- Kite Road (#852): the level bar opens a scrollable card of every kite tier — its level,
 -- name, perk and folded abilities, and a 3D preview from KiteMeshes (an icon when a tier has
 -- none). Owned rows are lit, the next tier is highlighted, later ones dim but stay readable.
+local kiteModule = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers")
 if kiteModule then
 	-- A game's own shared module (games/<slug>/shared), so the template's checker sees `any`.
 	local KiteTiers: any = require(kiteModule :: any)
@@ -1236,7 +1175,7 @@ refreshPrices = function()
 	local stars = player:GetAttribute("Rebirths") or 0
 	local nextCost = Rules.upgradeCost(Config, lv)
 	levelDisc.Text = tostring(lv + 1)
-	setLevelFill(math.clamp(balance / nextCost, 0.04, 1))
+	levelFill.Size = UDim2.fromScale(math.clamp(balance / nextCost, 0.04, 1), 1)
 	levelText.Text = if balance >= nextCost -- 12 characters at most (Slots.level)
 		then "Level up!"
 		else `Lv {lv + 1}{if stars > 0 then ` ★{stars}` else ""} {math.floor(
@@ -2763,7 +2702,7 @@ dress(hint, HUE.train)
 -- The Goal hints setting hides the goal rail and hint line; unparenting keeps their own
 -- updates from showing them again.
 applyHints = function()
-	local home = if settings.goalHints == false then nil else gui
+	local home = if settings.goalHints == true then gui else nil
 	hint.Parent = home
 	for _, slot in slots do
 		slot.frame.Parent = home

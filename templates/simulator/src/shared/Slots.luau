@@ -64,7 +64,9 @@ return {
 	bar = slot(0.45, 0.06, 0.02, 0.09, 0, 0, 18), -- "1.2K Breeze 12 Gems"
 	journey = slot(0.4, 0.06, 0.78, 0.02, 0.5, 0, 17), -- "Windy Cliffs 72%"
 	level = slot(0.45, 0.06, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": on top, as wide as the bar
-	notice = line(0.16), -- one at a time: reveal, rare pulls, spin, away, daily, Gust Hour
+	-- One at a time: reveal, rare pulls, spin, away, daily, Gust Hour. A short pill, not a
+	-- full-width bar, so it leaves the middle of the screen to the character.
+	notice = slot(0.6, 0.06, 0.5, 0.16, 0.5, 0, 26),
 	hint = line(0.222), -- OnboardingHint
 	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill under the
 	-- goal line counts down to the next gift and shows the banked pot — narrower than a
