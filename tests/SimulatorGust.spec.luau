@@ -171,4 +171,26 @@ return function(t)
 			has("(release :: RemoteEvent):FireServer()")
 		end
 	)
+
+	t.test("a Perfect burst names the mult the server pays and is a wow at the cap", function()
+		local state = Gust.new()
+		for n = 1, 12 do
+			local at = Gust.at(n, seed)
+			Gust.hold(state, at - 1)
+			local paid = Gust.release(state, at, seed)
+			local burst = Gust.burst(paid.combo)
+			t.expect(burst.mult == paid.mult, `combo {paid.combo}: x{burst.mult} vs x{paid.mult}`)
+			t.expect((burst.kind == "wow") == (paid.mult == Gust.TUNING.maxMult), `kind at {n}`)
+		end
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		for _, text in
+			{
+				'player:GetAttributeChangedSignal("GustCombo"):Connect(function()',
+				"if combo > perfects then",
+				'Feedback.play(gui, "Perfect", burst.kind, { target = trainButton',
+			}
+		do
+			t.expect(client:find(text, 1, true) ~= nil, text)
+		end
+	end)
 end

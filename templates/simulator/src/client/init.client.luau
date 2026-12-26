@@ -1040,13 +1040,14 @@ local function refreshPets()
 	end
 end
 -- Notices share one line under the rail, the most urgent first: this player's hatch reveal,
--- other players' rare pulls, spin wins, offline earnings, the daily claim, Gust Hour (#722).
+-- other players' rare pulls, a Perfect Pull, spin wins, offline earnings, the daily claim, Gust
+-- Hour (#722).
 local shade = Color3.fromRGB(30, 34, 60)
 local notice = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.notice)
 notice.BackgroundTransparency = 0
 make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
-local NOTICES, notes = { "reveal", "pull", "spin", "away", "daily", "rush", "gust" }, {}
+local NOTICES, notes = { "reveal", "pull", "perfect", "spin", "away", "daily", "rush", "gust" }, {}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
 	if text and seconds then
@@ -1638,6 +1639,18 @@ for _, other in Players:GetPlayers() do
 	watchAura(other)
 end
 
+-- Gust Riding's Perfect burst (#852 lane B): each Perfect Pull in a row raises the server's
+-- GustCombo (a miss drops it to 0), so every rise is a burst on Train and a short notice.
+local perfects = player:GetAttribute("GustCombo") or 0
+player:GetAttributeChangedSignal("GustCombo"):Connect(function()
+	local combo = player:GetAttribute("GustCombo") or 0
+	if combo > perfects then
+		local burst = Gust.burst(combo)
+		note("perfect", string.format(Rules.PULL_TEXT.perfect, burst.mult), HUE.train, 1.5)
+		Feedback.play(gui, "Perfect", burst.kind, { target = trainButton, settings = settings })
+	end
+	perfects = combo
+end)
 -- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
 task.spawn(function()
 	while true do
