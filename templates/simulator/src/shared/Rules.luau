@@ -80,8 +80,11 @@ end
 -- the index and its set bonuses never lose a pet. Nil when there is no such spare.
 function Rules.spare(config: any, data: any, held: ((uid: string) -> boolean)?): string?
 	local copies, best, bestValue = {}, nil, math.huge
-	for _, item in data.inventory or {} do
-		copies[item.id] = (copies[item.id] or 0) + 1
+	for uid, item in data.inventory or {} do
+		-- A copy leaving in an open trade keeps nothing: only unheld copies count as kept.
+		if not (held and held(uid)) then
+			copies[item.id] = (copies[item.id] or 0) + 1
+		end
 	end
 	for uid, item in data.inventory or {} do
 		local pet = Rules.pet(config, item.id)
@@ -107,6 +110,9 @@ function Rules.hatch(
 	cost: number?,
 	held: ((uid: string) -> boolean)?
 ): (string?, string?)
+	if next(data.pendingTrades or {}) then
+		return nil, "trade in progress" -- a hatch mid-trade could drop a copy the swap promised
+	end
 	local spare = nil
 	if inventory:count(data) >= inventory.capacity then
 		spare = Rules.spare(config, data, held)
