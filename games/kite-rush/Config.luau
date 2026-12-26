@@ -487,6 +487,14 @@ return {
 				rarity = "Legendary",
 				value = 500,
 			},
+			{
+				bonus = 25,
+				exclusive = true,
+				id = "sunday_sunkite",
+				name = "Seventh Sky Sunkite",
+				rarity = "Mythic",
+				value = 20000,
+			},
 		},
 		milestones = {
 			{ at = 25, breeze = 0.1, slots = 1 },
@@ -1041,6 +1049,7 @@ return {
 			seconds = 300,
 		},
 	},
+	streakGift = { day = 7, pet = "sunday_sunkite" },
 	tangle = { bonus = 5, cooldown = 30, period = 1.2, reach = 6, window = 3 },
 	template = "simulator",
 	theme = { accent = "#ffd43b", primary = "#4dabf7" },

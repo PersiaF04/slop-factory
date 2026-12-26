@@ -502,6 +502,16 @@
       "tool": "mesh"
     },
     {
+      "anchor": "Pet:sunday_sunkite",
+      "prompt": "A small mythic companion creature called Seventh Sky Sunkite that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
       "anchor": "Pet:the_string",
       "prompt": "A small mythic companion creature called The String Itself that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
       "size": [
