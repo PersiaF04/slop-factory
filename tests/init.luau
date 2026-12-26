@@ -61,6 +61,7 @@ local SPECS = {
 	Rush = require("./Rush.spec"),
 	MiniGames = require("./MiniGames.spec"),
 	Pinata = require("./Pinata.spec"),
+	Race = require("./Race.spec"),
 	Playtest = require("./Playtest.spec"),
 	PlaytestGate = require("./PlaytestGate.spec"),
 	Sim = require("./Sim.spec"),
