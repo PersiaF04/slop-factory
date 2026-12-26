@@ -350,4 +350,140 @@ function World.orbs(
 	return orbs
 end
 
+-- Kite Race (#888): a join pad floats off the plaza's west edge and the course runs `course`
+-- studs of open sky from it, seeded with lane hazards and boost rings. The returned obstacle
+-- and ring tables carry each set-piece's (dist, lane, alt) track position — the server owns
+-- hits analytically, the parts are the dressed set (no collision).
+World.RACE_KINDS = { "Cloud", "Windmill", "Goose", "Toaster", "Laundry" }
+World.RACE_LANE = 10 -- studs between lanes
+World.RACE_ALT = 12 -- studs between height steps
+function World.race(config: any, MapKit: any, rbx: any, parent: any): any
+	local v, at = rbx.Vector3.new, rbx.CFrame.new
+	local race = (config.minigames or {}).race or {}
+	local lanes, course = race.lanes or 3, race.course or 1500
+	local random = MapKit.random(MapKit.seed(`{config.slug or config.name}/race`))
+	local root = rbx.Instance.new("Model")
+	root.Name, root.Parent = "Race", parent
+	local pad = rbx.Instance.new("Part")
+	pad.Name, pad.Anchored, pad.Size = "RacePad", true, v(14, 1, 14)
+	pad.CFrame = at(-World.PLAZA / 2 - 12, 0.5, 0)
+	pad.Color, pad.Material = rbx.Color3.fromRGB(255, 214, 90), rbx.Enum.Material.Neon
+	pad.Parent = root
+	-- The course origin: one lane-spacing's breadth per lane, three height steps, +X onward.
+	local origin = pad.CFrame * at(40, 60, 0)
+	local function spot(dist: number, lane: number, alt: number): any
+		return origin * at(dist, alt * World.RACE_ALT, (lane - (lanes + 1) / 2) * World.RACE_LANE)
+	end
+	local function piece(
+		into: any,
+		name: string,
+		size: any,
+		cf: any,
+		r: number,
+		g: number,
+		b: number
+	)
+		local p = rbx.Instance.new("Part")
+		p.Name, p.Anchored, p.Size, p.CFrame = name, true, size, cf
+		p.Color, p.CanCollide, p.CanTouch = rbx.Color3.fromRGB(r, g, b), false, false
+		p.Parent = into
+		return p
+	end
+	-- Each hazard is a small original model dressed from primitives around its track spot.
+	local function hazard(kind: string, cf: any): any
+		local m = rbx.Instance.new("Model")
+		m.Name, m.Parent = kind, root
+		if kind == "Cloud" then
+			for i = 1, 3 do
+				local lump = piece(
+					m,
+					`Puff{i}`,
+					v(7, 5, 7),
+					cf * at((i - 2) * 5, (i % 2) * 2, 0),
+					90,
+					90,
+					120
+				)
+				lump.Shape = rbx.Enum.PartType.Ball
+			end
+		elseif kind == "Windmill" then
+			piece(m, "Pole", v(2, 14, 2), cf * at(0, -7, 0), 150, 120, 90)
+			piece(
+				m,
+				"Blades",
+				v(1, 12, 12),
+				cf * rbx.CFrame.Angles(0, 0, math.rad(45)),
+				235,
+				225,
+				200
+			)
+		elseif kind == "Goose" then
+			local body = piece(m, "Body", v(5, 4, 4), cf, 245, 245, 240)
+			body.Shape = rbx.Enum.PartType.Ball
+			piece(m, "Beak", v(2, 1, 1), cf * at(3, 1, 0), 255, 160, 40)
+		elseif kind == "Toaster" then
+			piece(m, "Body", v(6, 5, 4), cf, 180, 180, 190)
+			piece(m, "Slot", v(4, 0.5, 3), cf * at(0, 2.6, 0), 40, 40, 45)
+		else -- Laundry: a hanging line with two shirts
+			piece(m, "Line", v(1, 1, 14), cf, 220, 220, 220)
+			piece(m, "Shirt1", v(0.5, 3, 3), cf * at(0, -2, -3), 120, 170, 255)
+			piece(m, "Shirt2", v(0.5, 3, 3), cf * at(0, -2, 3), 255, 130, 140)
+		end
+		return m
+	end
+	local obstacles = {}
+	local dist = 120
+	while dist < course - 80 do
+		local count = if random() < 0.3 and lanes > 1 then 2 else 1
+		local used = {}
+		for _ = 1, count do
+			local lane = 1 + math.floor(random() * lanes)
+			if not used[lane] then
+				used[lane] = true
+				local alt = math.floor(random() * 3)
+				local kind = World.RACE_KINDS[1 + math.floor(random() * #World.RACE_KINDS)]
+				table.insert(
+					obstacles,
+					{
+						dist = dist,
+						lane = lane,
+						alt = alt,
+						kind = kind,
+						node = hazard(kind, spot(dist, lane, alt)),
+					}
+				)
+			end
+		end
+		dist += 80 + random() * 50
+	end
+	local rings = {}
+	for dist2 = 100, course - 100, 200 do
+		local lane = 1 + math.floor(random() * lanes)
+		local alt = math.floor(random() * 3)
+		local ring =
+			piece(root, `BoostRing{dist2}`, v(1, 8, 8), spot(dist2, lane, alt), 140, 255, 170)
+		ring.Material, ring.Shape = rbx.Enum.Material.Neon, rbx.Enum.PartType.Cylinder
+		table.insert(rings, { dist = dist2, lane = lane, alt = alt, node = ring })
+	end
+	local finish = piece(
+		root,
+		"Finish",
+		v(4, 30, lanes * World.RACE_LANE + 10),
+		origin * at(course, 15, 0),
+		255,
+		255,
+		255
+	)
+	return {
+		model = root,
+		pad = pad,
+		origin = origin,
+		laneStep = World.RACE_LANE,
+		altStep = World.RACE_ALT,
+		obstacles = obstacles,
+		rings = rings,
+		finish = finish,
+	}
+end
+
 return World
