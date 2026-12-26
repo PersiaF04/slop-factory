@@ -4,6 +4,7 @@
 
 local config = {
 	name = "Mossgate Defence",
+	theme = { primary = "#2f9e44", accent = "#fab005" },
 	uniqueMechanic = "Hold the mossgate by placing summoned defenders on a shared path and upgrading them between waves",
 	saveVersion = 4, -- v2: summon pity meter; v3: last seen, for the overnight cache; v4: ascensions
 	style = "classic", -- or "anime" (#208): fonts and outlines from the style pack

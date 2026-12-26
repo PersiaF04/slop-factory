@@ -19,6 +19,8 @@ local Panels = require(ReplicatedStorage.Framework.Panels)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local Style = require(ReplicatedStorage.Framework.Style)
+local Theme = require(ReplicatedStorage.Framework.Theme)
+local Ui = require(ReplicatedStorage.Framework.Ui)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local Rules = require(ReplicatedStorage.Defense.Rules)
@@ -28,7 +30,24 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 local me = tostring(player.UserId)
 local style = Style.forAudience(Config.style, Config.audience)
-local font = (Enum.Font :: any)[style.font]
+-- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+-- A fresh Palette literal (secondary optional): the strict checker rejects Config's sealed
+-- two-field table where a Palette is expected.
+local palette: Theme.Palette = { primary = Config.theme.primary, accent = Config.theme.accent }
+local env = {
+	rbx = {
+		Instance = Instance,
+		UDim2 = UDim2,
+		UDim = UDim,
+		Color3 = Color3,
+		Enum = Enum,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	},
+	theme = Theme.fromSpec(palette, style),
+	tweens = game:GetService("TweenService"),
+}
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "DefenseUI", false
@@ -66,10 +85,7 @@ end
 local function make(className: string, props: { [string]: any }, parent: Instance): any
 	local instance = Instance.new(className)
 	if instance:IsA("TextLabel") or instance:IsA("TextButton") then
-		(instance :: any).Font = font
-		local stroke = Instance.new("UIStroke")
-		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
-			style.outline, Enum.ApplyStrokeMode.Border, instance
+		Ui.ink(env, instance, "body")
 	end
 	for key, value in props do
 		(instance :: any)[key] = value
@@ -78,13 +94,12 @@ local function make(className: string, props: { [string]: any }, parent: Instanc
 	return instance
 end
 
--- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function button(text: string, slot: any, onClick: () -> (), i: number?): TextButton
-	local b = make("TextButton", { Text = text, TextScaled = true }, gui)
-	Fit.apply(b, slot, i)
-	make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, b)
-	make("UISizeConstraint", { MinSize = Vector2.new(56, 44) }, b) -- touch-target minimum
-	b.Activated:Connect(onClick)
+	local wrap, b = Ui.button(env, { text = text, onTap = onClick })
+	Fit.apply(wrap, slot, i)
+	wrap.Parent = gui
+	b.TextScaled = true
+	make("UISizeConstraint", { MinSize = Vector2.new(56, 44) }, wrap) -- touch-target minimum
 	return b
 end
 
