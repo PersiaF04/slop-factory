@@ -47,6 +47,21 @@ return function(t)
 		t.expect(Rules.passPerk(config, owns, "fastHatch") == 0)
 	end)
 
+	t.test("Auto Hatch: unlocked, affordable eggs every cooldown, anywhere", function()
+		local data = Rules.defaults(Config)
+		local meadow, cliffs = Config.zones[1].id, Config.zones[2].id
+		local cost = Rules.eggs(Config)[1].cost
+		local cool = Rules.hatchCooldown(false)
+		data.currencies[Config.egg.currency] = cost
+		t.expect(Rules.autoHatch(Config, data, meadow, true, cool, false) == "hatch")
+		t.expect(Rules.autoHatch(Config, data, meadow, true, cool / 2, false) == "wait")
+		t.expect(Rules.autoHatch(Config, data, meadow, true, cool / 2, true) == "hatch", "fast")
+		t.expect(Rules.autoHatch(Config, data, meadow, false, cool, false) == "stop", "no pass")
+		t.expect(Rules.autoHatch(Config, data, cliffs, true, cool, false) == "stop", "locked zone")
+		data.currencies[Config.egg.currency] = cost - 1
+		t.expect(Rules.autoHatch(Config, data, meadow, true, cool, false) == "stop", "can't pay")
+	end)
+
 	t.test("Rebirth Rocket: 1.5 rebirths each, a whole count with the fraction carried", function()
 		local config, owns = owning("Rebirth Rocket")
 		local gain = Rules.passPerk(config, owns, "rebirthGain")

@@ -187,6 +187,30 @@ function Rules.eventEarn(amount: number, perk: number): number
 	return math.floor(amount * (1 + perk))
 end
 
+-- Auto Hatch (`autoHatch`): what the server does for a player hatching `eggId` on their own:
+-- "hatch" once a cooldown has passed, "wait" before, "stop" when they lost the pass, the egg's
+-- zone is not theirs or they can't pay for one. It works anywhere, so no station check.
+function Rules.autoHatch(
+	config: any,
+	data: any,
+	eggId: string,
+	owned: boolean,
+	since: number,
+	fast: boolean
+): string
+	local cost = math.huge
+	for _, egg in Rules.eggs(config) do
+		cost = if egg.id == eggId then egg.cost else cost
+	end
+	local currency = config.egg.currency
+	if not owned or not Rules.isUnlocked(config, data, eggId) then
+		return "stop"
+	elseif (data.currencies[currency] or 0) < cost then
+		return "stop"
+	end
+	return if since >= Rules.hatchCooldown(fast) then "hatch" else "wait"
+end
+
 -- Fast Hatch (`fastHatch`): half the hatch cooldown and reveal, and three eggs a tap.
 Rules.HATCH = { cooldown = 1, fast = 0.5, triple = 3 }
 function Rules.hatchCooldown(fast: boolean): number
@@ -756,6 +780,10 @@ Rules.PERK_TEXT = {
 	soon = "Soon",
 	timer = "%s %d:%02d",
 	timers = "x2 %s",
+	hatch3 = "Hatch 3 random critters",
+	warpGo = "Warp",
+	on = "On",
+	off = "Off",
 	names = { breeze = "Breeze", luck = "Luck" },
 }
 

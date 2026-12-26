@@ -584,6 +584,8 @@ task.spawn(function()
 					Rules.equipSlots(Config, held.slots, passSlots[saved])
 				)
 				player:SetAttribute("FastHatch", perkOf(player, "fastHatch") > 0)
+				player:SetAttribute("ZoneWarp", perkOf(player, "warp") > 0)
+				player:SetAttribute("AutoHatch", perkOf(player, "autoHatch") > 0)
 				player:SetAttribute("RainbowTrail", perkOf(player, "cosmetic", "rainbowTrail") > 0)
 				autoCarry[player] = (autoCarry[player] or 0) + (held.autoTrain and 0.5 or 0)
 				while autoCarry[player] >= 1 do
@@ -755,7 +757,7 @@ end
 -- Hatches wait Rules.hatchCooldown; Fast Hatch halves it and lets a tap hatch three.
 local lastHatch: { [Player]: number } = {}
 local eggEnum = `enum({table.concat(eggIds, "|")})`
-remote("HatchEgg", { eggEnum, "boolean?" }, function(player, data, eggId, triple)
+local function hatchTap(player: Player, data: any, eggId: string, triple: boolean?)
 	local fast, now = perkOf(player, "fastHatch") > 0, os.clock()
 	if now - (lastHatch[player] or -math.huge) < Rules.hatchCooldown(fast) then
 		return
@@ -763,6 +765,36 @@ remote("HatchEgg", { eggEnum, "boolean?" }, function(player, data, eggId, triple
 	lastHatch[player] = now
 	for _ = 1, Rules.hatchCount(triple, fast) do
 		buy(player, data, eggIsPaid and policy.restricted(player), nil, eggId)
+	end
+end
+remote("HatchEgg", { eggEnum, "boolean?" }, hatchTap)
+-- Auto Hatch pass: AutoHatch(true, egg) keeps hatching that egg every hatch cooldown, from
+-- anywhere, while it is in an unlocked zone and affordable (Rules.autoHatch); hatchTap keeps
+-- each player to their own cooldown, and the loop never runs faster than the shortest one.
+local autoEgg: { [Player]: string } = {}
+remote("AutoHatch", { "boolean", `{eggEnum}?` }, function(player, data, on, eggId)
+	local owned = perkOf(player, "autoHatch") > 0
+	local ok = on and eggId and owned and Rules.isUnlocked(Config, data, eggId)
+	autoEgg[player] = if ok then eggId else nil
+	player:SetAttribute("AutoHatching", autoEgg[player] ~= nil)
+end)
+task.spawn(function()
+	while true do
+		task.wait(Rules.hatchCooldown(true))
+		for player, eggId in autoEgg do
+			local data = saves.get(player)
+			local owned, fast = perkOf(player, "autoHatch") > 0, perkOf(player, "fastHatch") > 0
+			local since = os.clock() - (lastHatch[player] or -math.huge)
+			local verdict = if data
+				then Rules.autoHatch(Config, data, eggId, owned, since, fast)
+				else "stop"
+			if verdict == "hatch" and data then
+				hatchTap(player, data, eggId)
+			elseif verdict == "stop" then
+				autoEgg[player] = nil
+				player:SetAttribute("AutoHatching", false)
+			end
+		end
 	end
 end)
 local petIds = {}
@@ -1124,7 +1156,7 @@ if spec.event then
 	Patchwork.start(Config, Rules, rbx, world.root, floor and floor.Position + Vector3.yAxis)
 end
 
-remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+local function enterZone(player: Player, data: any, zoneId: string)
 	local index = table.find(zoneIds, zoneId)
 	local own = index and (if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index))
 	local character = player.Character
@@ -1132,6 +1164,13 @@ remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, d
 	if Rules.isUnlocked(Config, data, zoneId) and character and landing then
 		zoneOf[player] = zoneId
 		character:PivotTo(landing + Vector3.new(0, 5, 0))
+	end
+end
+remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, enterZone)
+-- Zone Warp pass: the Warp list's intent; enterZone checks the zone is unlocked.
+remote("Warp", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+	if perkOf(player, "warp") > 0 then
+		enterZone(player, data, zoneId)
 	end
 end)
 
@@ -1660,6 +1699,7 @@ Players.PlayerRemoving:Connect(function(player)
 	lastFumble[player] = nil
 	lastHatch[player] = nil
 	incomeOf[player] = nil
+	autoEgg[player] = nil
 	questsDirty[player] = nil
 	journeyDirty[player] = nil
 	eventQuestsDirty[player] = nil
