@@ -1,10 +1,11 @@
 --!strict
--- Owned collectibles in the player's save: data.inventory[uid] = { id, equipped }.
+-- Owned collectibles in the player's save: data.inventory[uid] = { id, equipped, power? }.
+-- `power`, when set, is that item's own bonus (an event critter's, #981) over its collectible's.
 -- Uids are server-issued strings ("i1", "i2", ...) so saves stay string-keyed.
 
 local Collectibles = require("./Collectibles")
 
-export type Item = { id: string, equipped: boolean }
+export type Item = { id: string, equipped: boolean, power: number? }
 export type Options = {
 	collection: Collectibles.Collection,
 	capacity: number,
@@ -83,8 +84,10 @@ end
 -- Equipped collectibles' bonuses, for the "pet" source of a Multipliers stack.
 function Inventory.bonuses(self: Inventory, data: any): { number }
 	local list = {}
-	for _, collectible in self:equipped(data) do
-		table.insert(list, collectible.bonus or 0)
+	for _, item in items(data) do
+		if item.equipped then
+			table.insert(list, item.power or self.collection.byId[item.id].bonus or 0)
+		end
 	end
 	return list
 end
