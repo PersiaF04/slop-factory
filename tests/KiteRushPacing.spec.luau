@@ -70,6 +70,28 @@ return function(t)
 		end
 	)
 
+	-- #975: from the Reef on each zone multiplies the last (x3, x4 in space) at about x359 the
+	-- cost, so The Final Kite costs 1e30+ and its x1M+ reads abbreviated; rebirths compound.
+	t.test("kite-rush: a geometric zone curve to 1e30, rebirths compound", function()
+		local spec = Spec.parse(TEXT, "simulator")
+		for index = 6, #spec.zones do
+			local zone, prev = spec.zones[index], spec.zones[index - 1]
+			local ratio = (1 + zone.bonus) / (1 + prev.bonus)
+			t.expect(ratio >= 2.9, `{zone.id}: x{ratio} the last zone's multiplier`)
+			t.expect(zone.cost / prev.cost >= 250, `{zone.id}: x{zone.cost / prev.cost} the cost`)
+			t.expect(zone.egg.cost >= zone.cost, `{zone.id}: its egg costs at least the zone`)
+		end
+		local final = spec.zones[#spec.zones]
+		t.expect(final.cost >= 1e30 and final.bonus >= 1e6, "The Final Kite: 1e30 for x1M+")
+		-- The Go card's zone rows and the unlock banner abbreviate it.
+		t.expect(Rules.times(1 + final.bonus) == "1.6M", Rules.times(1 + final.bonus))
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(string.find(client, "HUD_TEXT.perTap, Rules.times(1 + zone.bonus)", 1, true))
+		t.expect(string.find(client, "zone.name, Rules.times(1 + (zone.bonus or 0))", 1, true))
+		local ten = Rules.rebirthMultiplier(spec, 10)
+		t.expect(math.abs(Rules.rebirthMultiplier(spec, 20) - ten * ten) < 1e-6, "compounds")
+	end)
+
 	-- Quests (#849): every goal is at most half of what the sim's player does in a play day
 	-- (daily) or a week (weekly), so a casual player at half the pace still finishes them.
 	t.test("kite-rush: quest goals are half a sim day's or week's play at most", function()

@@ -82,7 +82,7 @@ return function(t)
 		t.expect(plain.rebirths == 1 and plain.rebirthCarry == nil, "no pass: 1 each")
 		-- The rebirth multiplier reads the whole count, as Rules.stack always has.
 		local stack = Rules.stack(Config, data, {}, 0)
-		t.expect(stack.rebirth[1] == Config.rebirth.bonusPerRebirth * 6)
+		t.expect(stack.rebirth[1] == (1 + Config.rebirth.bonusPerRebirth) ^ 6 - 1, "6 compound")
 	end)
 
 	t.test("Fast Hatch halves cooldown and reveal and unlocks triple", function()

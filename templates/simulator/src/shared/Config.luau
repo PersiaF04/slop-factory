@@ -19,7 +19,7 @@ return {
 		currency = "Breeze",
 		baseCost = 100000,
 		growth = 1.15,
-		bonusPerRebirth = 0.5,
+		bonusPerRebirth = 0.1, -- compounds (#975): x1.1 training a rebirth
 		reset = { "Breeze" },
 		perks = { { at = 1, perk = "critterSlot" } },
 	},

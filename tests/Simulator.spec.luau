@@ -53,8 +53,28 @@ return function(t)
 		t.expect(Multipliers.total(Rules.stack(Config, data, {}, 0)) == 1, "fresh player")
 		data.rebirths = 2
 		local total = Multipliers.total(Rules.stack(Config, data, { 0.5, 0.5 }, 1))
-		t.expect(total == 2 * 2 * 2, `rebirth x2, pets x2, pass x2, got {total}`)
-		t.expect(Rules.trainGain(Config, "cliffs", total) == 16)
+		local rebirth = (1 + Config.rebirth.bonusPerRebirth) ^ 2
+		t.expect(math.abs(total - rebirth * 2 * 2) < 1e-9, `rebirth x{rebirth}, got {total}`)
+		t.expect(Rules.trainGain(Config, "cliffs", total) == math.floor(2 * rebirth * 4))
+	end)
+
+	-- #975: each rebirth multiplies the last (x1.1 then x1.21 at 0.1), never a flat step.
+	t.test("rebirths compound", function()
+		local per = 1 + Config.rebirth.bonusPerRebirth
+		for _, n in { 0, 1, 2, 10, 300 } do
+			local got = Rules.rebirthMultiplier(Config, n)
+			t.expect(math.abs(got / per ^ n - 1) < 1e-9, `{n} rebirths: x{got}`)
+		end
+		local ten = Rules.rebirthMultiplier(Config, 10)
+		t.expect(Rules.rebirthMultiplier(Config, 20) / ten > ten * 0.999, "the next 10 double up")
+	end)
+
+	t.test("multipliers read short: one decimal, then the abbreviate suffixes", function()
+		t.expect(Rules.times(1) == "1" and Rules.times(1.0425) == "1.04")
+		t.expect(Rules.times(1.5) == "1.5" and Rules.times(10) == "10" and Rules.times(15) == "15")
+		t.expect(Rules.times(999.95) == "999.9")
+		t.expect(Rules.times(1250) == "1.2K" and Rules.times(3.46e6) == "3.4M")
+		t.expect(Rules.times(1.6e6) == "1.6M" and Rules.times(2e33) == "2.0Dc")
 	end)
 
 	t.test("buying a zone spends its cost once", function()
@@ -314,7 +334,7 @@ return function(t)
 		t.expect(queue[1].text == "Buy Bigger Kite Lv 1", queue[1].text)
 		t.expect(queue[2].id == "egg:0" and queue[2].progress == 0.5, queue[2].id)
 		t.expect(queue[3].text == "Unlock Windy Cliffs" and queue[3].progress == 250 / 5000)
-		t.expect(queue[4].text == "Rebirth: x1.5 at 100.0K", queue[4].text)
+		t.expect(queue[4].text == "Rebirth: x1.1 at 100.0K", queue[4].text)
 		t.expect(queue[5].text == "Find every pet: 0/4" and #queue == 5)
 		seen.unlocked = { cliffs = true }
 		seen.pets, seen.hatched, seen.rebirths, seen.balance = { puff_sprite = true }, 1, 2, 0
@@ -323,7 +343,7 @@ return function(t)
 		t.expect(queue[1].id == "upgrade:3" and queue[1].text == "Buy Bigger Kite Lv 4")
 		t.expect(queue[2].id == "egg:1", "each egg is a fresh goal, so each one celebrates")
 		t.expect(queue[3].text == "Unlock Storm Peak" and queue[4].id == "rebirth:2")
-		t.expect(string.find(queue[4].text, "x2.5", 1, true) and queue[5].progress == 0.25)
+		t.expect(string.find(queue[4].text, "x1.33 ", 1, true) and queue[5].progress == 0.25)
 		seen.full, seen.unlocked.peak = true, true
 		seen.pets = { puff_sprite = true, leaf_glider = true, gale_moth = true, thunder_ray = true }
 		queue = Rules.goals(Config, seen)

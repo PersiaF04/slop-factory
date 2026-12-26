@@ -339,6 +339,13 @@ function Rules.setBonus(config: any, data: any): number
 	return bonus
 end
 
+-- The rebirth multiplier after `rebirths` (#975): each rebirth multiplies training by
+-- 1 + bonusPerRebirth, so it compounds (x1.1^n at 0.1) and keeps pace with the rebirth cost's
+-- growth instead of adding a flat step.
+function Rules.rebirthMultiplier(config: any, rebirths: number): number
+	return (1 + config.rebirth.bonusPerRebirth) ^ rebirths
+end
+
 -- Multipliers stack for this player: rebirths, equipped pets plus complete index sets,
 -- upgrades, an optional pass bonus and the flown event kite (its own group, so it multiplies
 -- everything, #981).
@@ -351,7 +358,7 @@ function Rules.stack(
 	local pet = table.clone(petBonuses)
 	table.insert(pet, Rules.setBonus(config, data))
 	return {
-		rebirth = { config.rebirth.bonusPerRebirth * (data.rebirths or 0) },
+		rebirth = { Rules.rebirthMultiplier(config, data.rebirths or 0) - 1 },
 		pet = pet,
 		pass = { passBonus },
 		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
@@ -517,6 +524,17 @@ function Rules.abbreviate(n: number): string
 	return tostring(math.floor(n))
 end
 
+-- A multiplier for display (#975), rounded down: x1.04 and x2.5 under 10, x15.5 under 1000,
+-- then the abbreviate suffixes (x1.2K, x3.4M), so a deep zone's x1.2Dc still fits a phone row.
+function Rules.times(n: number): string
+	if n >= 1e3 then
+		return Rules.abbreviate(n)
+	end
+	local places = if n < 10 then 2 else 1
+	local text = string.format(`%.{places}f`, math.floor(n * 10 ^ places + 1e-6) / 10 ^ places)
+	return (string.gsub(string.gsub(text, "0+$", ""), "%.$", ""))
+end
+
 -- Leaderboard rows for the HUD: the top `entries` ({ rank, name, score }), then the viewer's
 -- own row with how many more rebirths pass the next rank above them, a "just one more" goal.
 function Rules.boardRows(entries: { any }, userId: number, score: number): { string }
@@ -658,7 +676,7 @@ function Rules.goals(config: any, seen: any): { any }
 	end
 	local rebirth = config.rebirth
 	local cost = math.floor(rebirth.baseCost * rebirth.growth ^ seen.rebirths)
-	local multiplier = tostring(1 + rebirth.bonusPerRebirth * (seen.rebirths + 1))
+	local multiplier = Rules.times(Rules.rebirthMultiplier(config, seen.rebirths + 1))
 	local label = string.format(text.rebirth, multiplier, Rules.abbreviate(cost))
 	table.insert(queue, { id = `rebirth:{seen.rebirths}`, text = label, progress = toward(cost) })
 	local found, total = 0, #config.collection.collectibles
