@@ -111,6 +111,27 @@ local function checkEvent(spec: any, errors: { string })
 	spec.event = event
 end
 
+-- The optional `minigames` block (#888, simulator only): a Storm Piñata the server clicks to
+-- burst every 10 minutes (60-second window), and a Sky Obby chest every 10 minutes per player.
+-- `pot`/`reward` count un-multiplied trains: the server's gain path applies every multiplier.
+local function checkMinigames(spec: any, errors: { string })
+	if spec.template ~= "simulator" then
+		return
+	end
+	local games = spec.minigames or {}
+	local pinata = games.pinata or {}
+	pinata.every, pinata.window = pinata.every or 600, pinata.window or 60
+	if pinata.window >= pinata.every then
+		table.insert(errors, "minigames.pinata.window: must be shorter than pinata.every")
+	end
+	pinata.hits, pinata.orbs, pinata.pot = pinata.hits or 150, pinata.orbs or 10, pinata.pot or 60
+	games.pinata = pinata
+	local obby = games.obby or {}
+	obby.cooldown, obby.reward = obby.cooldown or 600, obby.reward or 40
+	games.obby = obby
+	spec.minigames = games
+end
+
 -- Badge and leaderboard ids name save keys and DataStores, so they must be unique.
 local function checkCommon(spec: any, errors: { string })
 	for _, field in { "badges", "leaderboards" } do
@@ -622,6 +643,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	checkCommon(spec, errors)
 	checkLiveOps(spec, errors)
 	checkEvent(spec, errors)
+	checkMinigames(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then
