@@ -2573,6 +2573,97 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 end)
 refreshPanel()
 
+-- Enchant altar (#888): the panel opens from the altar's "EnchantAltar" prompt (the world
+-- part places it). Top tiles pick the enchant, critter tiles below apply it through
+-- EnchantCritter — one enchant per critter, a second replaces it; paid in Wind Shards.
+if Config.enchant then
+	local Enchant = require(ReplicatedStorage.Simulator.Enchant)
+	local enchantRemote = remotes:WaitForChild("EnchantCritter") :: RemoteEvent
+	local altarCard, altarList = list(Enchant.TEXT.title, HUE.spin)
+	roots.enchant = altarCard
+	local enchantHue = { breeze = HUE.train, luck = HUE.goals, giant = HUE.rebirth }
+	local enchantName = {}
+	for _, enchant in Config.enchant.enchants do
+		enchantName[enchant.id] = enchant.name
+	end
+	local picked = Config.enchant.enchants[1] and Config.enchant.enchants[1].id
+	local pickBody = section(altarList, 1)
+	grid(pickBody)
+	local altarBody = section(altarList, 2)
+	grid(altarBody)
+	local function refreshAltar()
+		for _, body in { pickBody, altarBody } do
+			for _, child in body:GetChildren() do
+				if child:IsA("GuiObject") then
+					child:Destroy()
+				end
+			end
+		end
+		for i, enchant in Config.enchant.enchants do
+			tile(
+				pickBody,
+				i,
+				enchant.name,
+				Enchant.TEXT.cost:format(enchant.cost),
+				enchantHue[enchant.id] or HUE.spin,
+				picked == enchant.id,
+				function()
+					picked = enchant.id
+					refreshAltar()
+				end
+			)
+		end
+		local uids = {}
+		for uid in held do
+			table.insert(uids, uid)
+		end
+		table.sort(uids, function(a, b)
+			local ia, ib = held[a], held[b]
+			if ia.id ~= ib.id then
+				return ia.id < ib.id
+			end
+			return a < b
+		end)
+		for i, uid in uids do
+			local item = held[uid]
+			local pet = Rules.pet(Config, item.id)
+			tile(
+				altarBody,
+				i,
+				Rules.petName(Config, item.id),
+				enchantName[item.enchant] or "",
+				if pet
+					then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
+					else HUE.locked,
+				picked ~= nil,
+				picked ~= nil
+						and function()
+							enchantRemote:FireServer({ uid = uid, enchant = picked })
+						end
+					or nil
+			)
+		end
+	end
+	remotes.InventorySync.OnClientEvent:Connect(refreshAltar)
+	refreshAltar()
+	-- #1104 ships the prompt Enabled=false (a dead prompt until a client owns it);
+	-- enable ours wherever it streams in.
+	local function altarPromptOn(inst)
+		if inst:IsA("ProximityPrompt") and inst.Name == "EnchantAltar" then
+			inst.Enabled = true
+		end
+	end
+	for _, inst in workspace:GetDescendants() do
+		altarPromptOn(inst)
+	end
+	workspace.DescendantAdded:Connect(altarPromptOn)
+	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
+		if prompt.Name == "EnchantAltar" then
+			Panels.toggle(roots, "enchant")
+		end
+	end)
+end
+
 -- Breeze Rush (#846): the round's scores show in Roblox's player list (a Rush column the
 -- server adds), and RushSync brings a pop-up for everyone when it ends (bigger for the
 -- winner). The countdown runs on the notice line below.
