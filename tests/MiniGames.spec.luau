@@ -21,6 +21,39 @@ return function(t)
 		t.expect(pinata.hits == 150 and pinata.orbs == 10 and pinata.pot == 60, "the default pot")
 		local obby = config.minigames.obby
 		t.expect(obby.cooldown == 600 and obby.reward == 40, "a 10-minute chest cooldown")
+		local race = config.minigames.race
+		t.expect(
+			race.every == 900 and race.lobby == 20 and race.course == 1500,
+			"a 20s lobby every 15 minutes, 1500-stud course"
+		)
+		t.expect(race.lanes == 3 and race.speed == 40, "3 lanes at 40 studs/s")
+		t.expect(race.currency == "Gems" and race.prizes[1] == 25, "Gems podium prizes")
+	end)
+
+	t.test("a lobby at least as long as the interval is a spec error", function()
+		local _, errors = loadSpec({ race = { every = 20, lobby = 20 } })
+		t.expect(
+			errors and table.concat(errors, ","):find("race.lobby", 1, true) ~= nil,
+			"lobby >= every is flagged"
+		)
+		_, errors = loadSpec({ race = { currency = "Wind" } })
+		t.expect(
+			errors and table.concat(errors, ","):find("race.currency", 1, true) ~= nil,
+			"a prize outside spec.currencies is flagged"
+		)
+	end)
+
+	t.test("the lobby opens before each boundary and pays in finishing order", function()
+		local config = { minigames = { race = { every = 900, lobby = 20 } } }
+		local open, left = Rules.race(config, 900 * 4 - 10)
+		t.expect(open and left == 10, "10s before the boundary the lobby is open")
+		open, left = Rules.race(config, 900 * 4 - 30)
+		t.expect(not open and left == 30, "30s out it waits for the lobby")
+		t.expect(select(1, Rules.race({}, 0)) == false, "no block: never open")
+		local prizes =
+			Rules.racePrizes({ minigames = { race = { prizes = { 9, 4 }, currency = "Gems" } } })
+		t.expect(prizes.prizes[1] == 9 and prizes.prizes[2] == 4, "podium order")
+		t.expect(prizes.currency == "Gems", "the prize currency")
 	end)
 
 	t.test("a window at least as long as the interval is a spec error", function()

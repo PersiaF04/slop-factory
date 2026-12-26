@@ -69,6 +69,16 @@ function Gust.cue(now: number, seed: number, tuning: Tuning?): Cue
 	return { next = next, progress = progress, perfect = offset >= -t.early and offset <= t.late }
 end
 
+-- Where a gust's ribbon is on its sweep across the sky (#852 lane B): -1 as it comes in, 0 right
+-- overhead as the gust passes (the Perfect moment), 1 as it leaves, or nil with no gust near.
+-- Each side lasts half the shortest gap between two gusts, so two ribbons never overlap.
+function Gust.ribbon(now: number, seed: number, tuning: Tuning?): number?
+	local t = tuning or Gust.TUNING
+	local half = t.period * (1 - t.spread) / 2
+	local phase = (now - Gust.nearest(now, seed, t)) / half
+	return if math.abs(phase) <= 1 then phase else nil
+end
+
 -- The Perfect burst for the `combo`-th Perfect in a row (#852 lane B): its multiplier, as the
 -- server pays it, a Feedback kind that grows to a wow at the cap, and a pitch that rises from
 -- the preset's (1) at the first Perfect evenly to half an octave (about 1.41) at the cap.
@@ -78,6 +88,23 @@ function Gust.burst(combo: number, tuning: Tuning?): { mult: number, kind: strin
 	local climb = (mult - t.perfect) / math.max(t.maxMult - t.perfect, 1)
 	local kind = if mult >= t.maxMult then "wow" else "reward"
 	return { mult = mult, kind = kind, pitch = 2 ^ (climb / 2) }
+end
+
+-- The screen-edge wind burst for the `combo`-th Perfect in a row (#852 lane B): a white rim around
+-- the screen, as thick as `width` of the short side, fading out over `seconds`. It widens with
+-- the multiplier, from a thin rim at the first Perfect to its widest at the cap, and is off
+-- (nil) when the player has reduced motion.
+function Gust.edge(
+	combo: number,
+	reducedMotion: boolean,
+	tuning: Tuning?
+): { width: number, seconds: number }?
+	if reducedMotion then
+		return nil
+	end
+	local t = tuning or Gust.TUNING
+	local climb = (Gust.burst(combo, t).mult - t.perfect) / math.max(t.maxMult - t.perfect, 1)
+	return { width = 0.02 + 0.04 * climb, seconds = 0.35 + 0.25 * climb }
 end
 
 function Gust.new(): State

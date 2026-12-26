@@ -124,6 +124,69 @@ return function(t)
 		end
 	end)
 
+	t.test(
+		"a gust's ribbon sweeps in, is overhead as it passes, and never overlaps (#852 B)",
+		function()
+			local half = T.period * (1 - T.spread) / 2
+			for n = 3, 60 do
+				local at = Gust.at(n, seed)
+				t.expect(Gust.ribbon(at, seed) == 0, `gust {n}: overhead on the gust`)
+				t.expect(Gust.ribbon(at - half / 2, seed) == -0.5, `gust {n}: coming in`)
+				t.expect(Gust.ribbon(at + half / 2, seed) == 0.5, `gust {n}: leaving`)
+				t.expect(Gust.ribbon(at + half, seed) == 1, `gust {n}: the late edge`)
+				-- Between two gusts the sky is clear, or shows one ribbon on its way: never both.
+				local gap, nextAt = Gust.at(n + 1, seed) - at, Gust.at(n + 1, seed)
+				t.expect(gap >= 2 * half, `gust {n}: the next one is at least two half-sweeps away`)
+				for step = 0, 20 do
+					local now = at + gap * step / 20
+					local phase = Gust.ribbon(now, seed)
+					local near = if now - at <= nextAt - now then at else nextAt
+					t.expect(
+						phase == nil or math.abs(phase * half - (now - near)) < 1e-9,
+						`{n}.{step}`
+					)
+				end
+			end
+		end
+	)
+
+	t.test("the client draws the ribbon locally and drops it on a low-end frame rate", function()
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local function has(text: string)
+			t.expect(client:find(text, 1, true) ~= nil, text)
+		end
+		has('local ribbon = Instance.new("Part")')
+		has("Gust.ribbon(workspace:GetServerTimeNow(), seed)") -- the server clock, like the judge
+		has("not Device.read(fps).lowEnd")
+		has("ribbon.Parent = nil")
+	end)
+
+	t.test(
+		"the wind burst's rim widens with the streak to the cap, off with reduced motion",
+		function()
+			local last = Gust.edge(1, false)
+			t.expect(
+				last ~= nil and math.abs(last.width - 0.02) < 1e-9,
+				"a thin rim at the first Perfect"
+			)
+			for combo = 2, 12 do
+				local edge = Gust.edge(combo, false)
+				t.expect(
+					edge and edge.width >= last.width and edge.seconds >= last.seconds,
+					`{combo}`
+				)
+				last = edge
+			end
+			t.expect(math.abs(last.width - 0.06) < 1e-9, "widest at the cap, and no wider")
+			t.expect(Gust.edge(5, true) == nil, "reduced motion: no rim")
+			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			t.expect(
+				client:find("Gust.edge(combo, settings.reducedMotion)", 1, true) ~= nil,
+				"wired"
+			)
+		end
+	)
+
 	t.test("spec train.gust turns it on; Kite Rush has it, the sample doesn't", function()
 		local text = fs.readFile("games/kite-rush/spec.yaml")
 		local spec, errors = Spec.parse(text, "simulator")
