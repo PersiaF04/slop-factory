@@ -1,0 +1,22 @@
+# Skit 1 of the Tempest Shorts (#982): calm "In this town" until the Iron Sovereign
+# hijacks it halfway — per the issue's structure (calm -> hijack -> chaos -> stare -> card).
+id: walk-kite
+title: "In this town, we don't walk. We kite."
+aspect: "9:16"
+actors:
+  - { id: narrator, voice: "pNInz6obpgDQGcFmaJgB", look: "cardigan, clipboard, dead eyes" }
+  - { id: gerald, voice: "MF3mGyEYCl7XYWbV9V6O", look: "sneakers, no kite, too happy" }
+  - { id: sovereign, voice: "ErXwobaYiN019PkySvjV", look: "saucepan helmet, foil cape" }
+shots:
+  - { actor: narrator, line: "In this town, we don't walk. We kite.", emotion: deadpan, camera: close, duration: 3.0, beat: calm }
+  - { actor: narrator, line: "Every morning, the whole town takes to the sky.", emotion: deadpan, camera: medium, duration: 2.5, beat: calm, gesture: glide }
+  - { actor: narrator, line: "The grocer kites to work. The mayor kites to city hall.", emotion: deadpan, camera: wide, duration: 2.5, beat: calm }
+  - { actor: narrator, line: "And then there's Gerald. Gerald walks.", emotion: deadpan, camera: close, duration: 2.0, beat: calm, gesture: point }
+  - { actor: gerald, line: "The ground is nice! It's right there!", emotion: cheerful, camera: close, duration: 1.5, beat: calm, gesture: walk }
+  - { actor: sovereign, line: "This broadcast is now property of the Iron Sovereign!", emotion: menacing, camera: wide, duration: 2.5, beat: hijack }
+  - { actor: sovereign, line: "In MY town, the sky does what I say!", emotion: menacing, camera: aerial, duration: 2.5, beat: chaos }
+  - { actor: narrator, line: "Um. The weather appears to be... irregular?", emotion: panic, camera: medium, duration: 2.0, beat: chaos, gesture: panic }
+  - { actor: sovereign, line: "Behold! The Patchwork Sky!", emotion: smug, camera: close, duration: 2.0, beat: chaos, gesture: swirl }
+  - { actor: narrator, line: "Gerald is still walking. Gerald! RUN!", emotion: panic, camera: wide, duration: 2.0, beat: chaos }
+  - { actor: sovereign, line: "In this town... it's MY town. This weekend.", emotion: menacing, camera: close, duration: 2.5, beat: stare, gesture: point }
+  - { actor: narrator, line: "Kite Rush. The Tempest event. This weekend.", emotion: deadpan, camera: wide, duration: 1.5, beat: card }
