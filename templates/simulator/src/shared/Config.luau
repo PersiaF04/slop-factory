@@ -84,6 +84,14 @@ return {
 			},
 		},
 	},
+	-- Sky Journey (#852): quest kinds earn points toward a free track of nodes claimed in order.
+	journey = {
+		nodes = 20,
+		step = 100,
+		growth = 1.1,
+		points = { train = 1, hatch = 10, rebirth = 100 },
+		rewards = { { currency = "Gems", amount = 10 }, { boost = "breeze", minutes = 10 } },
+	},
 	-- Kite Workshop (#852): one part per slot crafts a kite; its bonus is the parts' sum.
 	workshop = {
 		dropChance = 0.1, -- a Perfect Pull's chance of a part
