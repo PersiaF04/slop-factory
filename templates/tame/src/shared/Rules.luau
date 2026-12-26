@@ -245,6 +245,9 @@ Rules.TEXT = {
 	zones = "Travel",
 	shop = "Shop",
 	people = "Trade",
+	settings = "Settings",
+	daily = "Daily",
+	board = "Top",
 }
 -- The HUD's bottom row, left to right: each button opens its panel and closes the others,
 -- except Stop in the middle, which shows while the taming meter runs.
