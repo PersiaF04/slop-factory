@@ -159,7 +159,7 @@ monetization:
   products:
     - { id: 3752387749, name: Gem Pack, price: 49, grant: { currency: Gems, amount: 100 } }
     # Extra Spin (#888): pending a real product id on the experience; R$19 is Persia's impulse price.
-    - { id: 1, name: Extra Spin, price: 19, priceReason: "Persia's impulse buy (#888)", grant: { action: extraSpin } }
+    - { id: 1, name: Extra Spin, price: 19, priceReason: "Persia's impulse buy (#888)", grant: { action: extraSpin }, pending: true }
   passes:
     - { id: 2133435754, name: Double Breeze, price: 199, perk: { bonus: 1 } }
     - { id: 2133253918, name: Auto Train, price: 99, perk: { autoTrain: true } }
