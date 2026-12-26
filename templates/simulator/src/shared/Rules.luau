@@ -1386,4 +1386,27 @@ function Rules.actions(
 	}
 end
 
+-- The Rebirth card's ladder labels (#976): one line per spec `rebirth.perks` rung.
+function Rules.perkLine(rung: any): string
+	local amount = rung.amount or 1
+	if rung.perk == "critterSlot" then
+		return `+{amount} critter slot{if amount == 1 then "" else "s"}`
+	elseif rung.perk == "autoTrain" then
+		return "Auto-train"
+	elseif rung.perk == "eggLuck" then
+		return `+{math.floor(amount * 100)}% hatch luck`
+	elseif rung.perk == "kiteTrail" then
+		return "Kite trail"
+	elseif rung.perk == "dailySpin" then
+		return `+{amount} daily spin{if amount == 1 then "" else "s"}`
+	elseif rung.perk == "goldenBreeze" then
+		return "Golden Breeze"
+	elseif rung.perk == "cosmicRebirth" then
+		return "Cosmic Rebirth"
+	elseif rung.perk == "title" then
+		return "A new title"
+	end
+	return tostring(rung.perk)
+end
+
 return Rules
