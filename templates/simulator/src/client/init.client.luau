@@ -686,7 +686,8 @@ make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, levelText)
 -- none). Owned rows are lit, the next tier is highlighted, later ones dim but stay readable.
 local kiteModule = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers")
 if kiteModule then
-	local KiteTiers = require(kiteModule)
+	-- A game's own shared module (games/<slug>/shared), so the template's checker sees `any`.
+	local KiteTiers: any = require(kiteModule :: any)
 	local kiteStore = ReplicatedStorage:FindFirstChild("KiteMeshes")
 	local kiteCard, kiteList = list(KiteTiers.TEXT.title, HUE.zone)
 	roots.kites = kiteCard
@@ -696,23 +697,25 @@ if kiteModule then
 	-- no mesh yet, so the row still previews.
 	local function kitePreview(parent: Instance, tier: any): Frame
 		local holder = make("Frame", {
-			Size = UDim2.new(0, 72, 0, 72),
-			Position = UDim2.new(0, 8, 0.5, -36), -- device-check: ignore (inside a slot-placed card)
+			Size = UDim2.new(0, 72, 0.86, 0), -- 72 px in the 84 px row
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 8, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
 			BackgroundTransparency = 1,
 		}, parent)
 		local source = tier.mesh and kiteStore and kiteStore:FindFirstChild(tier.mesh)
 		if source then
-			local view =
-				make("ViewportFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, holder)
+			local view = make(
+				"ViewportFrame",
+				{ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 },
+				holder
+			)
 			local world = make("WorldModel", {}, view)
 			source:Clone().Parent = world
 			local pivot, size = source:GetBoundingBox()
 			local away = math.max(size.X, size.Y, size.Z)
 			local cam = Instance.new("Camera")
-			cam.CFrame = CFrame.lookAt(
-				pivot.Position + Vector3.new(away, away * 0.6, away),
-				pivot.Position
-			)
+			cam.CFrame =
+				CFrame.lookAt(pivot.Position + Vector3.new(away, away * 0.6, away), pivot.Position)
 			cam.Parent = view
 			view.CurrentCamera = cam
 		else
@@ -739,7 +742,9 @@ if kiteModule then
 		}, kiteBody)
 		make("UICorner", { CornerRadius = UDim.new(0, 14) }, row)
 		make("UIStroke", {
-			Color = Color3.fromHex(if state == "next" then env.theme.accent else Theme.lift(hue, 0.3)),
+			Color = Color3.fromHex(
+				if state == "next" then env.theme.accent else Theme.lift(hue, 0.3)
+			),
 			Thickness = if state == "next" then 4 else 2,
 		}, row)
 		if state == "later" then
@@ -770,7 +775,7 @@ if kiteModule then
 		end
 		if state == "next" then
 			local tag = make("TextLabel", {
-				Size = UDim2.new(0, 48, 0, 22),
+				Size = UDim2.new(0, 48, 0.26, 0), -- 22 px in the 84 px row
 				Position = UDim2.new(1, -56, 0, 8), -- device-check: ignore (inside a slot-placed card)
 				BackgroundColor3 = Color3.fromHex(env.theme.accent),
 				Text = KiteTiers.TEXT.next,
@@ -797,7 +802,10 @@ if kiteModule then
 			end
 		end
 		for i, tier in KiteTiers.TIERS do
-			local state = if i < nextIndex then "owned" elseif i == nextIndex then "next" else "later"
+			local state = if i < nextIndex
+				then "owned"
+				elseif i == nextIndex then "next"
+				else "later"
 			kiteRow(i, tier, i, state)
 		end
 	end
