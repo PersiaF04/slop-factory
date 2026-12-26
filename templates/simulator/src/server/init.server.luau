@@ -43,6 +43,7 @@ local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 local World = require(script.World)
 local Rush = require(script.Rush)
+local Gusts = require(script.Gusts)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -80,7 +81,7 @@ local inventory = Inventory.new({
 	slots = Config.inventory.slots,
 })
 local zoneOf: { [Player]: string } = {}
-local train: (Player, any, number?) -> ()
+local train: (Player, any, number?, number?) -> ()
 -- First minute: train, hatch, then aim for the next zone. Training is the guaranteed reward.
 local onboarding = Onboarding.new({
 	steps = {
@@ -135,13 +136,18 @@ end)
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
 -- `schema` declares each argument (Remote.schema): a type string or a Validate check.
-local function remote(name: string, schema: { any }, handler: (Player, any, ...any) -> ())
+local function remote(
+	name: string,
+	schema: { any },
+	handler: (Player, any, ...any) -> (),
+	limiter: RateLimit.RateLimit?
+)
 	local event = Instance.new("RemoteEvent")
 	event.Name = name
 	event.Parent = remotes
 	event.OnServerEvent:Connect(Remote.guard({
 		checks = Remote.schema(schema),
-		limiter = RateLimit.new(5, 1 / Config.train.cooldown),
+		limiter = limiter or RateLimit.new(5, 1 / Config.train.cooldown),
 		handler = function(player, ...)
 			local data = saves.get(player)
 			if data then
@@ -191,10 +197,11 @@ local live = LiveOps.start({
 	analytics = analytics,
 }, remotes)
 
--- One Train tap's gain for this player now, with every multiplier source.
-local function gainOf(player: Player, data: any, combo: number?): number
+-- One Train tap's gain for this player now, with every multiplier source. A Gust Riding pull
+-- (#852) puts its x`pull` in the combo source in place of the tap streak.
+local function gainOf(player: Player, data: any, combo: number?, pull: number?): number
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
-	stack.combo = { Rules.comboBonus(combo) }
+	stack.combo = { if pull then pull - 1 else Rules.comboBonus(combo) }
 	stack.event = Rules.eventBonuses(LiveEvents, os.time()) -- Gust Hour x2, weekends +50%
 	local liveBonuses: { number } = multipliers.event or {}
 	table.move(liveBonuses, 1, #liveBonuses, #stack.event + 1, stack.event)
@@ -205,8 +212,8 @@ local function gainOf(player: Player, data: any, combo: number?): number
 	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
 end
 
-function train(player: Player, data: any, combo: number?)
-	local gain = gainOf(player, data, combo)
+function train(player: Player, data: any, combo: number?, pull: number?)
+	local gain = gainOf(player, data, combo, pull)
 	economy:apply(
 		player,
 		data,
@@ -228,6 +235,31 @@ remote("Train", {}, function(player, data)
 	player:SetAttribute("Combo", level)
 	train(player, data, level)
 	onboarding.did(player, "Train")
+end)
+
+-- Gust Riding (#852): Pull(holdSeconds) on the server's clock, never the client's. The seed
+-- and next gust ride on the Remotes folder's GustSeed and GustNext attributes (server time,
+-- workspace:GetServerTimeNow) so the client can draw the same gusts.
+local gusts = Gusts.new(Config, Rules, {
+	seed = Random.new():NextInteger(1, 2 ^ 31 - 2),
+	now = function()
+		return workspace:GetServerTimeNow()
+	end,
+	pay = function(player, data, multiplier)
+		train(player, data, nil, multiplier)
+	end,
+})
+remotes:SetAttribute("GustSeed", gusts.sync().seed)
+remote("Pull", { "number(0, 60)" }, function(player, data, holdSeconds)
+	if gusts.pull(player, data, holdSeconds) then
+		onboarding.did(player, "Train")
+	end
+end, RateLimit.new(2, 1 / Rules.PULL.gap))
+task.spawn(function()
+	while true do
+		remotes:SetAttribute("GustNext", gusts.sync().next)
+		task.wait(1)
+	end
 end)
 
 -- Auto Train pass: the server trains for owners once per second.
@@ -661,6 +693,7 @@ Players.PlayerRemoving:Connect(function(player)
 	paidTrading[player] = nil
 	lastFumble[player] = nil
 	combos[player] = nil
+	gusts.forget(player)
 	for asker, target in asked do
 		if asker == player or target == player then
 			asked[asker] = nil

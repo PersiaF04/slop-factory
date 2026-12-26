@@ -55,6 +55,7 @@ local SPECS = {
 	SimulatorWorld = require("./SimulatorWorld.spec"),
 	Rush = require("./Rush.spec"),
 	GustRiding = require("./GustRiding.spec"),
+	GustsServer = require("./GustsServer.spec"),
 	Playtest = require("./Playtest.spec"),
 	PlaytestGate = require("./PlaytestGate.spec"),
 	Sim = require("./Sim.spec"),
