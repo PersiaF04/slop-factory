@@ -575,6 +575,43 @@ local function colours(player)
 	return list[player.UserId % #list + 1], list[(player.UserId + 2) % #list + 1]
 end
 
+-- Rainbow Trail pass (cosmetic only): a full-spectrum trail on the kite and a tag over the
+-- owner's name. The server sets the RainbowTrail attribute from pass ownership.
+local TEXT = { rainbow = "🌈 Rainbow" }
+local function rainbow(core, player)
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	local old = head and head:FindFirstChild("RainbowTag")
+	if old then
+		old:Destroy()
+	end
+	if player:GetAttribute("RainbowTrail") ~= true then
+		return
+	end
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Position, a1.Position = Vector3.new(0, -1, 0), Vector3.new(0, 1, 0)
+	a0.Parent, a1.Parent = core, core
+	local keys = {}
+	for i = 0, 6 do
+		table.insert(keys, ColorSequenceKeypoint.new(i / 6, Color3.fromHSV(i / 7, 0.9, 1)))
+	end
+	local trail = Instance.new("Trail")
+	trail.Name, trail.Attachment0, trail.Attachment1 = "RainbowTrail", a0, a1
+	trail.Color, trail.Lifetime, trail.LightEmission = ColorSequence.new(keys), 1.2, 0.5
+	trail.Transparency = NumberSequence.new(0.1, 1)
+	trail.Parent = core
+	if head then
+		local tag = Instance.new("BillboardGui")
+		tag.Name, tag.Size, tag.StudsOffset =
+			"RainbowTag", UDim2.fromOffset(120, 28), Vector3.new(0, 3.2, 0)
+		local label = Instance.new("TextLabel")
+		label.Size, label.BackgroundTransparency, label.TextScaled = UDim2.fromScale(1, 1), 1, true
+		label.Text, label.TextColor3, label.Font = TEXT.rainbow, C.white, Enum.Font.GothamBold
+		local fit = Instance.new("UITextSizeConstraint")
+		fit.MinTextSize, fit.MaxTextSize, fit.Parent = 14, 24, label
+		label.Parent, tag.Parent = tag, head
+	end
+end
+
 local function dress(kite, player, tier)
 	if kite.model then
 		kite.model:Destroy()
@@ -633,6 +670,7 @@ local function dress(kite, player, tier)
 			trail.Parent = core
 		end
 	end
+	rainbow(kite.parts[1], player)
 	model.Parent = workspace
 	kite.model, kite.tier, kite.dragon = model, tier, tier.name == "Sky Dragon"
 end
@@ -816,6 +854,12 @@ local function track(player)
 		task.spawn(onCharacter, player.Character)
 	end
 	player.CharacterAdded:Connect(onCharacter)
+	player:GetAttributeChangedSignal("RainbowTrail"):Connect(function()
+		local kite = kites[player]
+		if kite then
+			dress(kite, player, kite.tier)
+		end
+	end)
 	player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 		local kite = kites[player]
 		if kite then
