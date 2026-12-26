@@ -116,6 +116,29 @@ local function checkEvent(spec: any, errors: { string })
 	spec.event = event
 end
 
+-- The optional `spawn` block (#888, simulator only): a 2x Breeze orb on the spawn pad (5
+-- minutes, every 15) and a 2x Luck potion stand (5 minutes, free once, then a Gems refill).
+-- Missing fields default; a refill must be in a spec currency.
+local function checkSpawn(spec: any, errors: { string })
+	if spec.template ~= "simulator" or spec.spawn == nil then
+		return
+	end
+	local orb = spec.spawn.orb or {}
+	orb.name, orb.boost = orb.name or "2x Breeze Orb", orb.boost or "breeze"
+	orb.seconds, orb.cooldown = orb.seconds or 300, orb.cooldown or 900
+	local potion = spec.spawn.potion or {}
+	potion.name, potion.boost = potion.name or "2x Luck Potion", potion.boost or "luck"
+	potion.seconds = potion.seconds or 300
+	potion.refill = potion.refill or { currency = (spec.currencies or {})[2], amount = 5 }
+	if not table.find(spec.currencies or {}, potion.refill.currency) then
+		table.insert(
+			errors,
+			`spawn.potion.refill.currency: {potion.refill.currency} is not a spec currency`
+		)
+	end
+	spec.spawn = { orb = orb, potion = potion }
+end
+
 -- The optional `minigames` block (#888, simulator only): a Storm Piñata the server clicks to
 -- burst every 10 minutes (60-second window), and a Sky Obby chest every 10 minutes per player.
 -- `pot`/`reward` count un-multiplied trains: the server's gain path applies every multiplier.
@@ -694,6 +717,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	checkLiveOps(spec, errors)
 	checkEvent(spec, errors)
 	checkMinigames(spec, errors)
+	checkSpawn(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then

@@ -321,6 +321,33 @@
         "quests": { "type": "array" }
       }
     },
+    "spawn": {
+      "$comment": "Spawn perks (#888): a glowing `orb` on the spawn pad grants `boost` for `seconds`, again after `cooldown`; a `potion` stand grants its boost free once, then each refill costs `refill`.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "orb": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "boost": { "enum": ["breeze", "luck"] },
+            "seconds": { "type": "integer", "exclusiveMinimum": 0 },
+            "cooldown": { "type": "integer", "exclusiveMinimum": 0 }
+          }
+        },
+        "potion": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "boost": { "enum": ["breeze", "luck"] },
+            "seconds": { "type": "integer", "exclusiveMinimum": 0 },
+            "refill": {
+              "type": "object", "additionalProperties": false, "required": ["currency", "amount"],
+              "properties": { "currency": { "type": "string" }, "amount": { "type": "integer", "minimum": 1 } }
+            }
+          }
+        }
+      }
+    },
     "minigames": {
       "$comment": "Mini-games (#888): a Storm Pinata the whole server clicks to burst, and a per-zone Sky Obby chest. Payouts are in un-multiplied trains; the gain path scales them.",
       "type": "object", "additionalProperties": false,

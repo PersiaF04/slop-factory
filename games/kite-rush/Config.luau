@@ -972,6 +972,15 @@ return {
 			maxInviterRewards = 20,
 		},
 	},
+	spawn = {
+		orb = { boost = "breeze", cooldown = 900, name = "2x Breeze Orb", seconds = 300 },
+		potion = {
+			boost = "luck",
+			name = "2x Luck Potion",
+			refill = { amount = 5, currency = "Gems" },
+			seconds = 300,
+		},
+	},
 	tangle = { bonus = 5, cooldown = 30, period = 1.2, reach = 6, window = 3 },
 	template = "simulator",
 	theme = { accent = "#ffd43b", primary = "#4dabf7" },
