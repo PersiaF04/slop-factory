@@ -52,6 +52,23 @@ return function(t)
 		end
 	end)
 
+	t.test("giftReward words every reward shape", function()
+		local config = loadSpec()
+		t.expect(Rules.giftReward(config, { trains = 100 }) == "100 Breeze", "trains")
+		t.expect(Rules.giftReward(config, { currency = "Gems", amount = 3 }) == "3 Gems", "gems")
+		t.expect(Rules.giftReward(config, { spin = 1 }) == "+1 Spin", "one spin")
+		t.expect(Rules.giftReward(config, { spin = 2 }) == "+2 Spins", "spins")
+		t.expect(
+			Rules.giftReward(config, { pet = "giftwrap_gecko" }) == "Giftwrap Gecko",
+			"the gift critter's name"
+		)
+		local boost = Rules.giftReward(config, { boost = "breeze", minutes = 5 })
+		t.expect(
+			boost:find("5", 1, true) ~= nil and boost:find("breeze", 1, true) ~= nil,
+			"a boost reads like a quest's"
+		)
+	end)
+
 	t.test("slots must rise and a pet gift must be exclusive", function()
 		local _, errors = loadSpec(function(spec)
 			spec.playtime.gifts[2].at = 1

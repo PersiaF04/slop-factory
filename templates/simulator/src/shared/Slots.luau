@@ -90,6 +90,9 @@ return {
 	sessionButton = menu(3),
 	perksButton = menu(4),
 	rebirthButton = tap(0.2, 0.145, 0.89, 0.49, 8),
+	-- The Playtime grid's opener (#888): tops Rebirth's column; a nudge right keeps it
+	-- clear of the notice pill, which reaches x=0.8 while a note runs.
+	giftButton = tap(0.2, 0.145, 0.9, 0.227, 8), -- "🎁 12:34"
 	-- The quests card's opener: Rebirth's column keeps the left column at four (#849).
 	presentButton = tap(0.2, 0.145, 0.89, 0.65, 8), -- "🎁 Quests"
 	-- The Sky Journey card's opener (#852 lane E): third in Rebirth's column, still clear of

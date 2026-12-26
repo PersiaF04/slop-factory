@@ -500,10 +500,11 @@ return function(t)
 		end
 		-- #778: Train, the four menus in the left column and Rebirth; #849 adds the quests
 		-- card's present button on the right; #852 lane E adds the journey card's kite
-		-- button under it; Fit holds each to 44 pt.
+		-- button under it; #888 adds the Playtime grid's gift button at the column's top;
+		-- Fit holds each to 44 pt.
 		table.sort(taps)
 		local want =
-			"journeyButton,perksButton,petsButton,presentButton,rebirthButton,sessionButton,shopButton,train"
+			"giftButton,journeyButton,perksButton,petsButton,presentButton,rebirthButton,sessionButton,shopButton,train"
 		t.expect(table.concat(taps, ",") == want, table.concat(taps, ","))
 		local _, menus = string.gsub(client, 'id = "menu:%a+"', "")
 		t.expect(menus == 4, `at most 4 menu buttons, got {menus}`)

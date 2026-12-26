@@ -1521,6 +1521,35 @@ function Rules.claimGift(config: any, session: any, slot: number, now: number): 
 	session.claimed[slot] = true
 	return Rules.gifts(config)[slot].reward
 end
+-- The grid card's strings, one table so they translate (#156): the column button counts
+-- down to the next open slot, and each tile carries the reward and its state.
+Rules.GIFT_TEXT = {
+	title = "Playtime Gifts",
+	icon = "🎁",
+	button = "🎁 Gifts",
+	next = "🎁 %d:%02d", -- the button while a slot counts down
+	claim = "🎁 Claim!", -- the button while an open slot waits
+	minute = "%d min", -- a locked tile's opens-at tag
+	open = "Tap to claim!",
+	claimed = "✓ Claimed",
+	every = "New gifts keep opening while you play!",
+	trains = "%s %s",
+	spin = "+%d Spin",
+	spins = "+%d Spins",
+}
+function Rules.giftReward(config: any, reward: any): string
+	local text = Rules.GIFT_TEXT
+	if reward.spin then
+		return string.format(if reward.spin == 1 then text.spin else text.spins, reward.spin)
+	end
+	if reward.pet then
+		return Rules.petName(config, reward.pet)
+	end
+	if reward.trains then
+		return string.format(text.trains, Rules.abbreviate(reward.trains), config.train.currency)
+	end
+	return Rules.questReward(reward) -- currency and boost rows read like a quest's
+end
 
 -- Spawn perks (#888, spec `spawn`, optional: read untyped). Both grant a timed boost through
 -- Rules.addBoost, so the gain and hatch paths already count them (+1 while it lasts). The server

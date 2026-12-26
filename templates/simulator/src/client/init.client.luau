@@ -2179,6 +2179,110 @@ if Config.journey then
 	renderJourney()
 end
 
+-- Playtime gifts (#888): a tile per spec slot, three a row, opening on the session clock.
+-- GiftSync pushes { started, claimed } in server seconds and the tick counts down on the
+-- same clock; an open tile lights and claims on tap via ClaimGift, and the button's face
+-- counts to the next slot or says Claim! — that's the retention hook. A spec without
+-- `playtime` mounts no card and no remotes, so everything stays inside the gate (#1015).
+local refreshGifts: any = nil
+if #Rules.gifts(Config) > 0 then
+	local giftSpec = Rules.gifts(Config)
+	local text = Rules.GIFT_TEXT
+	local giftSync = remotes:WaitForChild("GiftSync") :: RemoteEvent
+	local claimGiftRemote = remotes:WaitForChild("ClaimGift") :: RemoteEvent
+	local giftCard, giftFrame = list(text.title, HUE.goals)
+	roots.gifts = giftCard
+	local tiles = section(giftFrame, 1)
+	grid(tiles)
+	local giftState: any = nil -- { started = server seconds, claimed = { [slot] = true } }
+	local cells: { any } = {}
+	for i, gift in giftSpec do
+		local cell = make("TextButton", {
+			Text = "",
+			BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.goals, 0.15)),
+			LayoutOrder = i,
+		}, tiles)
+		cell.BackgroundTransparency = 0
+		make("UICorner", { CornerRadius = UDim.new(0, 16) }, cell)
+		local stroke = make("UIStroke", {
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = Color3.fromHex(env.theme.outline),
+			Thickness = 3,
+		}, cell)
+		local glyph = make("TextLabel", {
+			Size = UDim2.new(1, 0, 0.4, 0),
+			Position = UDim2.new(0, 0, 0.06, 0), -- device-check: ignore (grid cell in a card)
+			Text = text.icon,
+			TextScaled = true,
+		}, cell)
+		make("UITextSizeConstraint", { MaxTextSize = 36 }, glyph)
+		local name = make("TextLabel", {
+			Size = UDim2.new(1, -8, 0.24, 0),
+			Position = UDim2.new(0, 4, 0.5, 0), -- device-check: ignore (grid cell in a card)
+			Text = Rules.giftReward(Config, gift.reward),
+			TextScaled = true,
+		}, cell)
+		make("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 11 }, name)
+		local tag = make("TextLabel", {
+			Size = UDim2.new(1, -8, 0.18, 0),
+			Position = UDim2.new(0, 4, 0.78, 0), -- device-check: ignore (grid cell in a card)
+			TextScaled = true,
+		}, cell)
+		make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 11 }, tag)
+		cells[i] = { tag = tag, glyph = glyph, name = name, stroke = stroke, open = false }
+		cell.Activated:Connect(function()
+			if cells[i].open then
+				sfx.play("buy")
+				claimGiftRemote:FireServer(i)
+			end
+		end)
+	end
+	local giftFace = button(text.button, Slots.giftButton, function()
+		Panels.toggle(roots, "gifts")
+		refreshGifts(workspace:GetServerTimeNow())
+	end, HUE.goals)
+	refreshGifts = function(now: number)
+		local nextLeft: number?, claimable = nil, 0
+		for i, cell in cells do
+			local left = if giftState then Rules.giftLeft(Config, giftState, i, now) else nil
+			local claimed = giftState ~= nil and giftState.claimed[i] == true
+			if claimed then
+				cell.tag.Text, cell.open = text.claimed, false
+				cell.stroke.Color, cell.stroke.Thickness = Color3.fromHex(env.theme.outline), 3
+				cell.glyph.TextTransparency, cell.name.TextTransparency = 0.5, 0.5
+			elseif not giftState or (left or 0) > 0 then
+				-- Locked: the opens-at minute until the first sync, then minutes left.
+				cell.tag.Text = string.format(
+					text.minute,
+					if giftState then math.ceil((left or 0) / 60) else giftSpec[i].at
+				)
+				cell.open = false
+				cell.stroke.Color, cell.stroke.Thickness = Color3.fromHex(env.theme.outline), 3
+				cell.glyph.TextTransparency, cell.name.TextTransparency = 0.3, 0.3
+				if left and left > 0 then
+					nextLeft = math.min(nextLeft or left, left)
+				end
+			else
+				cell.tag.Text, cell.open = text.open, true
+				claimable += 1
+				cell.stroke.Color, cell.stroke.Thickness = Color3.fromHex(env.theme.accent), 5
+				cell.glyph.TextTransparency, cell.name.TextTransparency = 0, 0
+			end
+		end
+		giftFace.Text = if claimable > 0
+			then text.claim
+			elseif nextLeft then string.format(text.next, nextLeft // 60, nextLeft % 60)
+			else text.button
+	end
+	giftSync.OnClientEvent:Connect(function(state: any)
+		if type(state) == "table" then
+			giftState = state
+		end
+		refreshGifts(workspace:GetServerTimeNow())
+	end)
+	refreshGifts(workspace:GetServerTimeNow())
+end
+
 -- DEV-only tuning overlay (#587): Studio or the DEV place; read-only, so nothing reaches the server.
 local rate = DevOverlay.rate()
 DevOverlay.mount(
@@ -2630,6 +2734,9 @@ task.spawn(function()
 				else nil,
 			"#ff7a5c"
 		)
+		if refreshGifts then -- the gift grid counts down on the same server clock
+			refreshGifts(now)
+		end
 		task.wait(1)
 	end
 end)
