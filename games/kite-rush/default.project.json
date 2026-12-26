@@ -8,6 +8,7 @@
       "Vendor": { "$className": "Folder", "TopbarPlus": { "$path": "../../vendor/TopbarPlus" } },
       "Simulator": {
         "$className": "Folder",
+        "EventEgg": { "$path": "../../templates/simulator/src/shared/EventEgg.luau" },
         "Gust": { "$path": "../../templates/simulator/src/shared/Gust.luau" },
         "RebirthPerks": { "$path": "../../templates/simulator/src/shared/RebirthPerks.luau" },
         "Rules": { "$path": "../../templates/simulator/src/shared/Rules.luau" },
