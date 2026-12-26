@@ -1541,15 +1541,36 @@ end
 Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
 
 -- Spawn boards (#888): the friend sign, the next-update countdown and the rebirth board's
--- top-3 podium around the live spawn pad. The countdown ticks each second.
+-- top-3 statues around the live spawn pad. The countdown ticks each second, statues each minute.
 if spawnPad then
 	local boards = SpawnBoards.build(Config, Rules, rbx, world.root, spawnPad.CFrame)
 	local update = Rules.nextUpdate(Config)
 	workspace:SetAttribute("NextUpdateAt", update and update.at)
 	workspace:SetAttribute("NextUpdateEvent", update and update.eventId)
+	local statueDeps = {
+		rbx = rbx,
+		pivot = function(model, at)
+			model:PivotTo(at)
+		end,
+		avatar = function(userId)
+			local ok, model = pcall(Players.CreateHumanoidModelFromUserId, Players, userId)
+			return if ok then model else nil
+		end,
+		name = function(userId)
+			local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, userId)
+			return if ok then name else "?"
+		end,
+	}
 	task.spawn(function()
+		local seconds = 0
 		while true do
 			SpawnBoards.tick(Config, Rules, boards, os.time())
+			if seconds % 60 == 0 then
+				task.spawn(function() -- the board read and avatar loads yield
+					SpawnBoards.statues(Rules, boards, board.top(1), statueDeps)
+				end)
+			end
+			seconds += 1
 			task.wait(1)
 		end
 	end)

@@ -66,4 +66,38 @@ function SpawnBoards.tick(config: any, rules: any, built: any, now: number)
 	end
 end
 
+-- Puts each podium entry's avatar statue (`deps.avatar(userId)`, a Model, may yield) on its
+-- pedestal (`deps.pivot(model, cframe)`, Model:PivotTo in game); a rank whose holder is unchanged is left alone, an emptied rank is cleared.
+function SpawnBoards.statues(rules: any, built: any, entries: { any }, deps: any)
+	local top = rules.podium(entries)
+	for rank, pedestal in built.pedestals do
+		local entry, shown = top[rank], built.shown[rank]
+		if not (shown and entry and shown.userId == entry.userId) then
+			if shown then
+				shown.model:Destroy()
+			end
+			built.shown[rank] = nil
+			local statue = entry and deps.avatar(entry.userId)
+			if statue then
+				for _, part in statue:GetDescendants() do
+					if part:IsA("BasePart") then
+						part.Anchored = true
+					end
+				end
+				deps.pivot(
+					statue,
+					pedestal.CFrame * deps.rbx.CFrame.new(0, pedestal.Size.Y / 2 + 3, 0)
+				)
+				local plate = string.format(rules.BOARD_TEXT.statue, rank, deps.name(entry.userId))
+				local humanoid = statue:FindFirstChildOfClass("Humanoid") -- its name shows overhead
+				if humanoid then
+					humanoid.DisplayName = plate
+				end
+				statue.Name, statue.Parent = plate, built.model
+				built.shown[rank] = { userId = entry.userId, model = statue }
+			end
+		end
+	end
+end
+
 return SpawnBoards
