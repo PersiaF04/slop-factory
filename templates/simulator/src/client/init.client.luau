@@ -76,11 +76,9 @@ local HUE = {
 }
 -- Repaint a Ui button (and its drop shadow) in one colour family.
 local function paint(b: GuiButton, hex: string)
-	b.BackgroundColor3 = Color3.fromHex(hex)
-	local grad = b:FindFirstChildOfClass("UIGradient")
-	if grad then
-		grad.Color = ColorSequence.new(Color3.fromHex(Theme.lift(hex, 0.25)), Color3.fromHex(hex))
-	end
+	-- Ui.face's white-to-grey gradient gives the lighter top; a coloured gradient would tint
+	-- the white text too, so only the fill changes.
+	b.BackgroundColor3 = Color3.fromHex(Theme.lift(hex, 0.12))
 	local shadow = b.Parent and b.Parent:FindFirstChildOfClass("Frame")
 	if shadow and shadow ~= b then
 		shadow.BackgroundColor3 = Color3.fromHex(Theme.shade(hex, 0.45))

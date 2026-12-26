@@ -350,6 +350,31 @@ remote("BuyPet", { `enum({table.concat(petIds, "|")})` }, function(player, data,
 	buy(player, data, true, choice, Rules.pet(Config, choice).zone or Config.zones[1].id)
 end)
 
+-- Redeem codes (#843): the Codes row invokes this RemoteFunction; attempts are
+-- rate-limited even when they fail, Rules.redeem decides, the server grants.
+local redeemCode = Instance.new("RemoteFunction")
+redeemCode.Name, redeemCode.Parent = "RedeemCode", remotes
+local codeLimit = RateLimit.new(Rules.CODE_ATTEMPTS, 1 / Rules.CODE_WINDOW)
+redeemCode.OnServerInvoke = function(player, input)
+	local data = saves.get(player)
+	if not data or not codeLimit:allow(player) then
+		return { ok = false, message = "Slow down — try again soon." }
+	end
+	local result = Rules.redeem(Config, data, input, os.time())
+	local reward = result.reward
+	if result.ok and reward.currency then
+		economy:apply(
+			player,
+			data,
+			{ currency = reward.currency, amount = reward.amount, reason = "Code" }
+		)
+	elseif result.ok then
+		inventory:add(data, reward.pet)
+		inventorySync:FireClient(player, data.inventory)
+	end
+	return { ok = result.ok, message = result.message }
+end
+
 -- Pet trading: two players tap Trade near each other, offer up to Rules.TRADE.size unequipped
 -- pets, then both confirm. Trades re-checks ownership and fairness at the swap (no dupes).
 local trades = Trades.new({
