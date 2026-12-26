@@ -2,6 +2,7 @@ local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local CollectorConfig = require("../templates/collector/src/shared/Config")
 local Generate = require("../tools/factory/generate")
+local Quests = require("../packages/framework/src/Quests")
 local GrowConfig = require("../templates/grow/src/shared/Config")
 local RaiseConfig = require("../templates/raise/src/shared/Config")
 local RngConfig = require("../templates/rng/src/shared/Config")
@@ -24,6 +25,33 @@ return function(t)
 		local spec, errors = Spec.parse(SAMPLE, "simulator")
 		t.expect(spec ~= nil and #errors == 0, table.concat(errors, "\n"))
 		t.expect(spec.slug == "kite-rush" and #spec.zones == 8 and spec.train.cooldown == 0.2)
+		local quests = spec.quests -- #849: at least 12 daily and 8 weekly templates
+		t.expect(#quests.daily.pool >= 12 and #quests.weekly.pool >= 8, "Kite Rush quest pools")
+	end)
+
+	t.test("a quests: block parses, and its schema kinds are Quests.KINDS (#849)", function()
+		local schema =
+			serde.decode("json", fs.readFile("tools/factory/schemas/simulator.schema.json"))
+		local item = schema.properties.quests.properties.daily.properties.pool.items
+		t.expect(table.concat(item.properties.kind.enum, ",") == table.concat(Quests.KINDS, ","))
+		local function quest(id: string, kind: string, currency: string): any
+			return { id = id, kind = kind, goal = 5, reward = { currency = currency, amount = 10 } }
+		end
+		local function parse(kind: string, currency: string): string
+			local spec = serde.decode("yaml", SAMPLE)
+			spec.quests = {
+				daily = { picks = 1, pool = { quest("d1", kind, currency) } },
+				weekly = { picks = 1, pool = { quest("w1", "rebirth", "Breeze") } },
+			}
+			return table.concat(
+				select(2, Spec.parse(serde.encode("yaml", spec), "simulator")),
+				"; "
+			)
+		end
+		t.expect(parse("train", "Breeze") == "", parse("train", "Breeze"))
+		t.expect(string.find(parse("fly", "Breeze"), "quests.daily.pool[1].kind", 1, true) ~= nil)
+		local unknown = parse("train", "Coins")
+		t.expect(string.find(unknown, "quests.daily.pool[1].reward", 1, true) ~= nil, unknown)
 	end)
 
 	t.test("invalid specs fail with the field name", function()

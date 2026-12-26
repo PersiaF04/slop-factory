@@ -24,7 +24,7 @@ saveVersion: 4
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294 }
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
 currencies: [Breeze, Gems]
-train: { currency: Breeze, base: 1, cooldown: 0.2 }
+train: { currency: Breeze, base: 1, cooldown: 0.2, gust: true }
 # Eight zones (#793; ids and names match the map). Each sells its own egg in Breeze; zones 6+
 # also need rebirths, so progress climbs on two axes. Tuned with `lune run tools/sim -- <spec>
 # --days 14`: Storm Peak in about an hour of play, Sunset Reef on day 3, Starfall Summit on day 13
@@ -38,6 +38,37 @@ zones:
   - { id: aurora, name: Aurora Drift, cost: 150000000, bonus: 35, rebirths: 100, egg: { name: Aurora Egg, cost: 60000000 } }
   - { id: forge, name: Thunder Forge, cost: 2000000000, bonus: 110, rebirths: 140, egg: { name: Forge Egg, cost: 800000000 } }
   - { id: starfall, name: Starfall Summit, cost: 25000000000, bonus: 250, rebirths: 180, egg: { name: Starfall Egg, cost: 10000000000 } }
+# Daily challenges (3 a UTC day) and weekly quests (5 a week from Monday) (#849). Each goal is at
+# most half what the economy sim's player does in a play day or week (tests/KiteRushPacing.spec.luau).
+# Boosts last `minutes`: breeze doubles training gains, luck raises hatch odds. No zone unlocks:
+# a player with every zone could never finish one.
+quests:
+  daily:
+    picks: 3
+    pool:
+      - { id: d_tap_1500, kind: train, goal: 1500, reward: { currency: Gems, amount: 5 } }
+      - { id: d_tap_3000, kind: train, goal: 3000, reward: { currency: Gems, amount: 8 } }
+      - { id: d_tap_6000, kind: train, goal: 6000, reward: { boost: breeze, minutes: 10 } }
+      - { id: d_earn_40k, kind: earn, goal: 40000, reward: { currency: Gems, amount: 5 } }
+      - { id: d_earn_150k, kind: earn, goal: 150000, reward: { currency: Gems, amount: 10 } }
+      - { id: d_hatch_10, kind: hatch, goal: 10, reward: { currency: Gems, amount: 5 } }
+      - { id: d_hatch_25, kind: hatch, goal: 25, reward: { boost: luck, minutes: 10 } }
+      - { id: d_hatch_60, kind: hatch, goal: 60, reward: { currency: Gems, amount: 12 } }
+      - { id: d_play_10, kind: playMinutes, goal: 10, reward: { currency: Gems, amount: 4 } }
+      - { id: d_play_25, kind: playMinutes, goal: 25, reward: { currency: Gems, amount: 8 } }
+      - { id: d_rebirth_1, kind: rebirth, goal: 1, reward: { currency: Gems, amount: 6 } }
+      - { id: d_rebirth_3, kind: rebirth, goal: 3, reward: { boost: breeze, minutes: 15 } }
+  weekly:
+    picks: 5
+    pool:
+      - { id: w_tap_20k, kind: train, goal: 20000, reward: { currency: Gems, amount: 30 } }
+      - { id: w_tap_45k, kind: train, goal: 45000, reward: { currency: Gems, amount: 60 } }
+      - { id: w_earn_2m, kind: earn, goal: 2000000, reward: { currency: Gems, amount: 30 } }
+      - { id: w_earn_25m, kind: earn, goal: 25000000, reward: { boost: luck, minutes: 30 } }
+      - { id: w_hatch_100, kind: hatch, goal: 100, reward: { currency: Gems, amount: 40 } }
+      - { id: w_hatch_250, kind: hatch, goal: 250, reward: { currency: Gems, amount: 75 } }
+      - { id: w_play_120, kind: playMinutes, goal: 120, reward: { currency: Gems, amount: 40 } }
+      - { id: w_rebirth_10, kind: rebirth, goal: 10, reward: { boost: breeze, minutes: 30 } }
 rebirth: { currency: Breeze, baseCost: 20000, growth: 1.07, bonusPerRebirth: 0.25, reset: [Breeze] }
 # Zones 5+ eggs hold a Mythic at 1 in 1001; a pet's `zone` is the egg that hatches it.
 collection:
