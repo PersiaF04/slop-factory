@@ -28,6 +28,7 @@ local C = {
 -- The tier table and its helpers are shared with the HUD's Kite Road card (#852).
 local KiteTiers = require(ReplicatedStorage.Simulator.KiteTiers)
 local TIERS, tierFor, perksFor = KiteTiers.TIERS, KiteTiers.tierFor, KiteTiers.perksFor
+local glideFor = KiteTiers.glideFor
 
 local function part(model, shape, size, colour, offset, props)
 	local p = Instance.new("Part")
@@ -700,6 +701,8 @@ end
 
 -- Abilities for the local player.
 local perks = perksFor(1)
+local glide = glideFor(1)
+local gliding = false -- this player's kite is carrying them (#968)
 local baseSpeed, baseJump
 local jumpsLeft = 1
 local function applyPerks(humanoid)
@@ -758,7 +761,7 @@ local function track(player)
 		end
 		kites[player] = kite
 		if player == me then
-			perks = perksFor(index)
+			perks, glide = perksFor(index), glideFor(index)
 			baseSpeed, baseJump = nil, nil
 			applyPerks(humanoid)
 			humanoid.StateChanged:Connect(function(_, new)
@@ -792,7 +795,7 @@ local function track(player)
 			kite.index = index
 			dress(kite, player, tier)
 			if player == me then
-				perks = perksFor(index)
+				perks, glide = perksFor(index), glideFor(index)
 				local humanoid = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
 				if humanoid then
 					applyPerks(humanoid)
@@ -849,14 +852,6 @@ Players.PlayerAdded:Connect(track)
 
 RunService.RenderStepped:Connect(function(dt)
 	local t = os.clock()
-	-- Glide: holding jump while falling slows the fall to a float.
-	if perks.glide and UserInputService:IsKeyDown(Enum.KeyCode.Space) then
-		local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-		if root and root.AssemblyLinearVelocity.Y < -8 then
-			local v = root.AssemblyLinearVelocity
-			root.AssemblyLinearVelocity = Vector3.new(v.X, -8, v.Z)
-		end
-	end
 	for player, kite in kites do
 		local root = kite.root
 		if not (root and root.Parent and kite.model and kite.model.Parent) then
@@ -871,10 +866,15 @@ RunService.RenderStepped:Connect(function(dt)
 		ahead = Vector3.new(ahead.X, 0, ahead.Z)
 		ahead = if ahead.Magnitude > 0.01 then ahead.Unit else Vector3.new(0, 0, -1)
 		local right = ahead:Cross(Vector3.yAxis)
-		local goal = root.Position
-			+ ahead * (18 + scale * 5)
-			+ right * (7 + math.sin(t * 0.7 + seed) * 3)
-			+ Vector3.new(0, 2 + scale * 1.5 + kite.lift * 0.5 + math.sin(t * 1.3 + seed) * 1.5, 0)
+		local goal = if player == me and gliding
+			then root.Position + ahead * 4 + Vector3.new(0, 9 + scale * 2, 0) -- overhead, carrying you
+			else root.Position + ahead * (18 + scale * 5) + right * (7 + math.sin(
+				t * 0.7 + seed
+			) * 3) + Vector3.new(
+				0,
+				2 + scale * 1.5 + kite.lift * 0.5 + math.sin(t * 1.3 + seed) * 1.5,
+				0
+			)
 		kite.pos = if kite.pos then kite.pos:Lerp(goal, math.min(dt * 3, 1)) else goal
 		if player == me then
 			me:SetAttribute("KiteAt", kite.pos) -- local only: Sky Rings checks it against each ring
@@ -907,4 +907,51 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 	end
+end)
+
+-- Kite gliding (#968): hold jump in the air and your kite carries you. The default controls
+-- write Humanoid.Jump from the jump key, the gamepad's A and the phone's jump button each
+-- frame at Input priority, so reading it just after covers every device. A LinearVelocity on
+-- the root flies you where you steer at the kite's glide speed and caps the fall at its sink
+-- rate (KiteTiers.glideFor); the Humanoid's own air control would hold you to walking pace.
+local function carrier(root: BasePart): LinearVelocity
+	local pull = root:FindFirstChild("KiteGlide") :: LinearVelocity?
+	if pull then
+		return pull
+	end
+	local hold = Instance.new("Attachment")
+	hold.Name, hold.Parent = "KiteGlideAttachment", root
+	local made = Instance.new("LinearVelocity")
+	made.Name, made.Attachment0, made.Enabled = "KiteGlide", hold, false
+	made.RelativeTo = Enum.ActuatorRelativeTo.World
+	made.MaxForce = 1e6
+	made.Parent = root
+	return made
+end
+RunService:BindToRenderStep("KiteGlide", Enum.RenderPriority.Input.Value + 1, function()
+	local character = me.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not humanoid or not root then
+		gliding = false
+		return
+	end
+	local v = root.AssemblyLinearVelocity
+	local falling = humanoid:GetState() == Enum.HumanoidStateType.Freefall
+	gliding = falling and humanoid.Jump and (gliding or v.Y < 0)
+	local pull = carrier(root)
+	pull.Enabled = gliding
+	if not gliding then
+		return
+	end
+	local steer = humanoid.MoveDirection
+	local flat = Vector3.new(v.X, 0, v.Z)
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	local heading = if steer.Magnitude > 0.1
+		then steer.Unit
+		elseif flat.Magnitude > 1 then flat.Unit
+		else look.Unit
+	-- ease toward glide speed so a turn banks instead of snapping
+	local next = flat:Lerp(heading * glide.speed, 0.08)
+	pull.VectorVelocity = Vector3.new(next.X, -glide.sink, next.Z)
 end)

@@ -89,8 +89,20 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 			end
 		end
 	end
+	-- A game's hand-built map: each `map/<Name>.rbxm` joins Workspace as <Name>, so every
+	-- build, the Dev publish included, carries it.
+	local maps = {}
+	if fs.isDir(`{folder}/map`) then
+		for _, file in fs.readDir(`{folder}/map`) do
+			local name = string.match(file, "^(.+)%.rbxm$")
+			if name then
+				table.insert(maps, `, "{name}": \{ "$path": "map/{file}" }`)
+			end
+		end
+	end
 	table.sort(assets)
 	table.sort(clients)
+	table.sort(maps)
 	-- The game's uploaded sound ids (spec assets.sfx) become SoundService `sfx_<cue>`
 	-- attributes, which framework Sfx and the game's own scripts read; no ids, no node.
 	local sounds = ""
@@ -116,7 +128,7 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 		`  "name": "{spec.slug}",`,
 		'  "tree": {',
 		'    "$className": "DataModel",',
-		'    "Workspace": { "$properties": { "StreamingEnabled": true } },',
+		`    "Workspace": \{ "$properties": \{ "StreamingEnabled": true }{table.concat(maps)} },`,
 		'    "ReplicatedStorage": {',
 		'      "Framework": { "$path": "../../packages/framework/src" },',
 		'      "Vendor": { "$className": "Folder", "TopbarPlus": { "$path": "../../vendor/TopbarPlus" } },',

@@ -187,8 +187,14 @@ return function(t)
 		end
 	)
 
-	t.test("spec train.gust turns it on; Kite Rush has it, the sample doesn't", function()
-		local text = fs.readFile("games/kite-rush/spec.yaml")
+	-- Kite Rush turned Gust Riding off on 2026-12-26 (Persia: hold-to-pull read as a chore),
+	-- so the spec check turns it on in a copy of Kite Rush's spec instead.
+	t.test("spec train.gust is a boolean switch; the sample has it off", function()
+		local text = string.gsub(
+			fs.readFile("games/kite-rush/spec.yaml"),
+			"train: { currency: Breeze, base: 1, cooldown: 0.2 }",
+			"train: { currency: Breeze, base: 1, cooldown: 0.2, gust: true }"
+		)
 		local spec, errors = Spec.parse(text, "simulator")
 		t.expect(spec and spec.train.gust == true, table.concat(errors or {}, "\n"))
 		local bad = string.gsub(text, "gust: true", "gust: often")

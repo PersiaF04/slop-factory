@@ -310,7 +310,8 @@ Rules.SPIN = {
 	},
 }
 -- Gust Riding's Train button (#852): hold to pull, and the cue while a gust is in its window.
-Rules.PULL_TEXT = { hold = "Hold to pull", release = "Release!", perfect = "Perfect Pull x%d!" }
+Rules.PULL_TEXT =
+	{ hold = "Hold to train", release = "Release now!", perfect = "Perfect Pull x%d!" }
 Rules.SPIN_TEXT = {
 	ready = "Free spin!",
 	wait = "Spin in %s",
@@ -425,7 +426,15 @@ end
 
 -- Short number for small screens: 999, 1.2K, 3.4M, 5.6B, 7.8T.
 function Rules.abbreviate(n: number): string
+	-- Up to decillions (1e33): simulator numbers climb far past trillions.
 	local units = {
+		{ size = 1e33, suffix = "Dc" },
+		{ size = 1e30, suffix = "No" },
+		{ size = 1e27, suffix = "Oc" },
+		{ size = 1e24, suffix = "Sp" },
+		{ size = 1e21, suffix = "Sx" },
+		{ size = 1e18, suffix = "Qi" },
+		{ size = 1e15, suffix = "Qa" },
 		{ size = 1e12, suffix = "T" },
 		{ size = 1e9, suffix = "B" },
 		{ size = 1e6, suffix = "M" },
@@ -596,9 +605,9 @@ end
 -- pays the egg's currency in egg-sized steps; offline earnings pay a fifth of a train a
 -- second at the player's best zone and multiplier, for at most 8 hours away.
 Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
--- Top-bar menu labels (#585).
+-- Top-bar menu labels (#585). The daily card leads with its prize wheel, so it reads "Spin".
 Rules.MENU_TEXT =
-	{ shop = "Shop", index = "Index", daily = "Daily", codes = "Codes", settings = "Settings" }
+	{ shop = "Shop", index = "Index", daily = "Spin", codes = "Codes", settings = "Settings" }
 
 -- Quest card text (#849), one table so it can be translated (#156).
 Rules.QUEST_TEXT = {
@@ -647,8 +656,14 @@ end
 -- Sky Journey card text (#852 lane E), one table so it can be translated (#156).
 Rules.JOURNEY_TEXT = {
 	title = "Sky Journey",
-	claim = "Claim",
-	done = "Journey complete",
+	how = "Train, hatch and unlock zones to earn points",
+	step = "Step %d of %d: %s",
+	points = "%s / %s pts",
+	claim = "Claim prize",
+	locked = "Keep playing to claim",
+	upcoming = "Coming up",
+	later = "Step %d: %s",
+	done = "Journey complete!",
 }
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
@@ -866,7 +881,8 @@ end
 -- Mini-games (#888): the Storm Piñata opens on a shared server clock for `window` seconds each
 -- `every`; its pot splits into `orbs` equal pays. The Sky Obby's chest is a per-player cooldown
 -- per zone. `pot`/`reward` count un-multiplied trains — the server's gain path scales them.
-Rules.PINATA_TEXT = { name = "Storm Piñata", left = "%d hits", burst = "%s burst!" }
+Rules.PINATA_TEXT =
+	{ name = "Storm Piñata", left = "Storm Piñata: hit it %d more times", burst = "%s burst!" }
 Rules.OBBY = { chest = "ObbyChest", label = "Obby Chest" }
 -- Kite Race (#888): the lobby opens `lobby` seconds before each `every` boundary and the
 -- round starts on it; the podium pays `prizes` (finishing order) in `currency`.

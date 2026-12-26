@@ -563,7 +563,7 @@ return {
 	tangle = { bonus = 5, cooldown = 30, period = 1.2, reach = 6, window = 3 },
 	template = "simulator",
 	theme = { accent = "#ffd43b", primary = "#4dabf7" },
-	train = { base = 1, cooldown = 0.2, currency = "Breeze", gust = true },
+	train = { base = 1, cooldown = 0.2, currency = "Breeze" },
 	uniqueMechanic = "Train wind power to fly kites up eight sky zones, each with its own egg of sky critters",
 	upgrade = { bonus = 0.2, cost = 25, growth = 1.2, name = "Bigger Kite" },
 	workshop = {
@@ -645,6 +645,9 @@ return {
 			mult = 1.5,
 			rarities = { "Rare", "Legendary" },
 		},
+	},
+	world = {
+		arcade = { x = 500, y = 100, z = 500 },
 	},
 	zones = {
 		{ bonus = 0, cost = 0, id = "meadow", name = "Meadow" },

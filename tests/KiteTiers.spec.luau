@@ -24,8 +24,19 @@ return function(t)
 		t.expect(tier.name == "Flying Whale" and index == 5, "level 20 flies the whale")
 		local p = KiteTiers.perksFor(index)
 		t.expect(
-			p.speed == 1.25 and p.jumps == 2 and p.glide and p.jump == 1.6,
+			p.speed == 1.25 and p.jumps == 2 and p.glide == 1.3 and p.jump == 1.6,
 			"earlier perks kept"
 		)
+	end)
+
+	t.test("every kite glides, and bigger kites glide further (#968)", function()
+		local last = KiteTiers.glideFor(1)
+		t.expect(last.speed > 0 and last.sink > 0, "the first kite glides")
+		for i = 2, #KiteTiers.TIERS do
+			local g = KiteTiers.glideFor(i)
+			-- distance per stud of drop never shrinks as kites get bigger
+			t.expect(g.speed / g.sink >= last.speed / last.sink - 0.01, `tier {i} glides no worse`)
+			last = g
+		end
 	end)
 end

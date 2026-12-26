@@ -27,7 +27,7 @@ function Accessibility.defaults(): Settings
 		reducedMotion = false,
 		cameraShake = true,
 		soundEffects = true,
-		goalHints = true,
+		goalHints = false, -- off until a player asks for them: the bars sat over the character
 	}
 end
 

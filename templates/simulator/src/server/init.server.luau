@@ -141,6 +141,20 @@ local rush = Rush.new(Config, Rules, {
 	end,
 	publish = function(player, payload)
 		rushSync:FireClient(player, payload)
+		-- The round's score is a Rush column in the player list while it runs (Persia,
+		-- 2026-12-26: the standard leaderboard, not a card over the character).
+		local stats = player:FindFirstChild("leaderstats")
+		local column = stats and stats:FindFirstChild("Rush")
+		if stats and payload.on and not column then
+			column = Instance.new("IntValue")
+			column.Name, column.Parent = "Rush", stats
+		elseif column and not payload.on then
+			column:Destroy()
+			column = nil
+		end
+		if column then
+			column.Value = if payload.mine then payload.mine.total else 0
+		end
 	end,
 	aura = function(winner, expires)
 		winner:SetAttribute("RushAura", expires) -- every client sees the crown (#846)
@@ -731,6 +745,20 @@ local world = World.build(Config, Rules, MapKit, rbx, workspace, function(name, 
 	return source and ArtWorld.place(source:Clone(), name, 5, at, root, into, artDeps)
 end)
 afkPad = world.afk
+-- Beside a hand-built map the side-game area moves to spec world.arcade; the zone gates go,
+-- since the map's own islands are the zones (Go lands there).
+local arcade = World.shift(Config, rbx)
+local spec: any = Config -- world is optional, so the sample game's Config type lacks it
+local hasArcade = spec.world ~= nil and spec.world.arcade ~= nil
+if hasArcade then
+	world.root:PivotTo(arcade * world.root:GetPivot())
+	for _, area in world.root.Zones:GetChildren() do
+		local gate = area:FindFirstChild("Gate")
+		if gate then
+			gate:Destroy()
+		end
+	end
+end
 local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, world))
 end)
@@ -773,8 +801,68 @@ remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, 
 	end
 end)
 
+-- A hand-built map in Workspace (games/<slug>/map/*.rbxm) tags its own Spawn and ZoneSpawn
+-- parts (`zone` attribute): Go lands on its islands, not the primitive pads, and players
+-- spawn on its hub, so the template's plaza spawn steps aside.
+local CollectionService = game:GetService("CollectionService")
+local function mapped(tag: string, zone: number?): BasePart?
+	for _, item in CollectionService:GetTagged(tag) do
+		if
+			item:IsA("BasePart")
+			and item:IsDescendantOf(workspace)
+			and not item:IsDescendantOf(world.root)
+			and (zone == nil or item:GetAttribute("zone") == zone)
+		then
+			return item
+		end
+	end
+	return nil
+end
+local plazaSpawn = world.root.Plaza:FindFirstChild("Spawn")
+if mapped("Spawn") and plazaSpawn then
+	plazaSpawn.Enabled = false
+end
+-- A bridge from the arcade plaza to the map's hub: head for the hub's spawns and stop at the
+-- first walkable ground the map has under that line (level with the plaza, not a lower rim),
+-- so it meets the hub whatever the map's shape.
+if hasArcade and mapped("Spawn") then
+	local sum, count = Vector3.zero, 0
+	for _, item in CollectionService:GetTagged("Spawn") do
+		if item:IsA("BasePart") and not item:IsDescendantOf(world.root) then
+			sum, count = sum + item.Position, count + 1
+		end
+	end
+	local plaza = world.root.Plaza.Floor
+	local from = plaza.Position + Vector3.new(0, plaza.Size.Y / 2, 0)
+	local toward = Vector3.new(sum.X / count - from.X, 0, sum.Z / count - from.Z).Unit
+	local look = RaycastParams.new()
+	look.FilterType, look.FilterDescendantsInstances =
+		Enum.RaycastFilterType.Exclude, { world.root }
+	for step = World.PLAZA / 2, 800, 4 do
+		local hit = workspace:Raycast(
+			from + toward * step + Vector3.new(0, 60, 0),
+			Vector3.new(0, -120, 0),
+			look
+		)
+		if hit and hit.Position.Y > from.Y - 3 then
+			local start, finish = from + toward * (World.PLAZA / 2 - 2), from + toward * (step + 6)
+			local bridge = Instance.new("Part")
+			bridge.Name, bridge.Anchored, bridge.Material =
+				"ArcadeBridge", true, Enum.Material.WoodPlanks
+			bridge.Size = Vector3.new(12, 1, (finish - start).Magnitude)
+			bridge.CFrame = CFrame.lookAt((start + finish) / 2, finish) * CFrame.new(0, -0.5, 0)
+			bridge.Color = Color3.fromRGB(196, 150, 96)
+			bridge.Parent = world.root
+			break
+		end
+	end
+end
+
 remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
-	local character, landing = player.Character, ArtWorld.landing(markers(), Config.zones, zoneId)
+	local index = table.find(zoneIds, zoneId)
+	local own = index and (if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index))
+	local character = player.Character
+	local landing = if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneId)
 	if Rules.isUnlocked(Config, data, zoneId) and character and landing then
 		zoneOf[player] = zoneId
 		character:PivotTo(landing + Vector3.new(0, 5, 0))
@@ -881,6 +969,7 @@ if Rules.minigames(Config).pinata then
 	local pinataSync = Instance.new("RemoteEvent")
 	pinataSync.Name, pinataSync.Parent = "PinataSync", remotes
 	local cloud = World.pinata(Config, MapKit, rbx, world.root)
+	cloud:PivotTo(arcade * cloud:GetPivot())
 	local pinata = Pinata.new(Config, Rules, {
 		players = function()
 			return Players:GetPlayers()
@@ -952,6 +1041,8 @@ if Rules.minigames(Config).race then
 		games.Name, games.Parent = "Minigames", world.root
 	end
 	local course = World.race(Config, MapKit, rbx, games)
+	course.model:PivotTo(arcade * course.model:GetPivot())
+	course.origin = arcade * course.origin
 	local prizes = Rules.racePrizes(Config)
 	local race = Race.new(Config, Rules, course, {
 		publish = function(player, state)

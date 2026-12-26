@@ -277,6 +277,13 @@ function World.build(
 	return { root = root, pads = pads, afk = pad, chests = chests }
 end
 
+-- The side-game area's offset (spec world.arcade): the template builds at the origin and the
+-- server shifts it here, beside a hand-built map; identity without one.
+function World.shift(config: any, rbx: any): any
+	local arcade = config.world and config.world.arcade
+	return if arcade then rbx.CFrame.new(arcade.x, arcade.y, arcade.z) else rbx.CFrame.new()
+end
+
 -- The EggMeshes model an egg's name maps to ("Jiggle Egg" -> JiggleEgg), or nil: callers
 -- then keep the ball. `store` is ReplicatedStorage.EggMeshes, absent outside Kite Rush.
 function World.eggModel(store: any?, name: string): any?
@@ -437,7 +444,8 @@ function World.orbs(
 		local orb = rbx.Instance.new("Part")
 		orb.Name, orb.Shape, orb.Anchored = `BreezeOrb{i}`, rbx.Enum.PartType.Ball, true
 		orb.Size = v(3, 3, 3)
-		orb.CFrame = rbx.CFrame.new(centre.X + prop.x, 4 + (i % 3) * 2, centre.Z + prop.z)
+		local ground = World.shift(config, rbx).Y -- the plaza floor, wherever it was shifted
+		orb.CFrame = rbx.CFrame.new(centre.X + prop.x, ground + 4 + (i % 3) * 2, centre.Z + prop.z)
 		orb.Color, orb.Material = rbx.Color3.fromRGB(140, 220, 255), rbx.Enum.Material.Neon
 		orb.CanCollide, orb.CanQuery = false, false
 		orb.Parent = cloud.Parent
@@ -463,7 +471,7 @@ function World.stars(
 		local star = rbx.Instance.new("Part")
 		star.Name, star.Shape, star.Anchored = `Star{i}`, rbx.Enum.PartType.Ball, false
 		star.Size = v(2.5, 2.5, 2.5)
-		star.CFrame = rbx.CFrame.new(prop.x, 60 + (i % 8) * 17, prop.z)
+		star.CFrame = World.shift(config, rbx) * rbx.CFrame.new(prop.x, 60 + (i % 8) * 17, prop.z)
 		star.Color, star.Material = rbx.Color3.fromRGB(255, 214, 90), rbx.Enum.Material.Neon
 		star.CanCollide, star.CanQuery = false, false
 		star.AssemblyLinearVelocity = v(0, -5, 0)

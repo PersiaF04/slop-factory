@@ -26,7 +26,6 @@ local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Quests = require(ReplicatedStorage.Framework.Quests)
 local Panels = require(ReplicatedStorage.Framework.Panels)
-local PaperUi = require(ReplicatedStorage.Framework.PaperUi)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
@@ -76,11 +75,6 @@ local env = {
 		return settings.reducedMotion
 	end,
 }
--- Kite Rush's paper-craft skin (#852 C): kite buttons, menu cards as sails on string and a
--- bow-tail level bar, on when the game ships KiteTiers; other sims keep the #778 look. Each
--- sway(t, wind) registered here swings its piece on a per-frame loop a little below.
-local kiteModule = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers")
-local sways: { (number, number) -> () } = {}
 local HUE = {
 	train = palette.accent,
 	shop = "#51e06b",
@@ -126,20 +120,6 @@ end)
 local access =
 	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 
--- A light breeze swings every registered paper piece on its string; a rising GustCombo
--- stiffens it. Reduced motion freezes them at their lean (no loop churn either).
-if kiteModule then
-	game:GetService("RunService").RenderStepped:Connect(function()
-		if settings.reducedMotion then
-			return
-		end
-		local wind = math.clamp(0.35 + (player:GetAttribute("GustCombo") or 0) / 24, 0, 1)
-		for _, sway in sways do
-			sway(os.clock(), wind)
-		end
-	end)
-end
-
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function make(
 	className: string,
@@ -175,22 +155,15 @@ local function button(
 ): TextButton
 	local slot = if typeof(at) == "Instance" then nil else at
 	local parent = if typeof(at) == "Instance" then at else gui
-	local tap = function()
-		if not silent then
-			sfx.play("click")
-		end
-		onClick()
-	end
-	-- HUD (slot) buttons fly as paper kites on Kite Rush; in-card buys stay Ui buttons.
-	local wrap, b, kite
-	if slot and kiteModule then
-		local flutter
-		wrap, b, flutter = PaperUi.kiteButton(env, { name = text, text = text, onTap = tap })
-		table.insert(sways, flutter)
-		kite = wrap:FindFirstChild("Kite")
-	else
-		wrap, b = Ui.button(env, { text = text, onTap = tap })
-	end
+	local wrap, b = Ui.button(env, {
+		text = text,
+		onTap = function()
+			if not silent then
+				sfx.play("click")
+			end
+			onClick()
+		end,
+	})
 	b.TextScaled = true
 	make("UITextSizeConstraint", { MaxTextSize = 28, MinTextSize = 14 }, b)
 	if slot then
@@ -198,12 +171,14 @@ local function button(
 	else
 		wrap.Size = UDim2.new(1, 0, 0, 48)
 	end
-	make("UISizeConstraint", { MinSize = Vector2.new(56, 44) }, wrap) -- touch-target minimum
-	if kite then
-		kite.BackgroundColor3 = Color3.fromHex(Theme.lift(hue or HUE.zone, 0.1))
-	else
-		paint(b, hue or HUE.zone)
-	end
+	-- Touch-target minimum; on a big screen a slot button stops growing at a menu-button size
+	-- (Train a bit bigger), so the Scale slots that fit a phone don't turn chunky on a laptop.
+	local max = if not slot
+		then Vector2.new(math.huge, math.huge)
+		elseif silent then Vector2.new(280, 76)
+		else Vector2.new(170, 50)
+	make("UISizeConstraint", { MinSize = Vector2.new(56, 44), MaxSize = max }, wrap)
+	paint(b, hue or HUE.zone)
 	wrap.Parent = parent
 	return b
 end
@@ -262,36 +237,16 @@ local function stack(frame: Instance)
 	}, frame)
 end
 local function list(title: string, hue: string): (Frame, ScrollingFrame)
-	local card, body, close
-	if kiteModule then -- a torn-paper sail on string; the menu button still toggles it
-		local sway
-		card, body, sway = PaperUi.sail(env, { name = title, title = title })
-		table.insert(sways, sway)
-		local wrap
-		wrap, close = Ui.button(env, { text = "×" })
-		wrap.Size = UDim2.fromOffset(44, 44) -- device-check: ignore (inside a slot-placed card)
-		wrap.Position = UDim2.new(1, -52, 0, 8) -- device-check: ignore (inside a slot-placed card)
-		wrap.Parent = card
-	else
-		card, body, close = Ui.panel(env, { title = title })
-		local dark = card:FindFirstChildOfClass("UIGradient") -- panel's dark overlay hides the tint
-		if dark then
-			dark:Destroy()
-		end
-	end
+	local card, body, close = Ui.panel(env, { title = title })
 	card.Visible, card.ZIndex = false, 10 -- an open card sits above the goal and combo
 	card.BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.25)) -- tinted per menu, bright
-	local tear = card:FindFirstChild("Tear") -- the sail's hem notches take the menu tint too
-	if tear then
-		for _, notch in tear:GetChildren() do
-			notch.BackgroundColor3 = card.BackgroundColor3
-		end
+	local dark = card:FindFirstChildOfClass("UIGradient") -- Ui.panel's dark overlay hides the tint
+	if dark then
+		dark:Destroy()
 	end
 	Fit.apply(card, Slots.panel)
 	make("UISizeConstraint", { MaxSize = Vector2.new(620, 720) }, card)
-	local header = if kiteModule
-		then nil
-		else body.Parent and body.Parent:FindFirstChildOfClass("Frame")
+	local header = body.Parent and body.Parent:FindFirstChildOfClass("Frame")
 	if header and header ~= body then
 		header.BackgroundColor3 = Color3.fromHex(hue)
 		local g = header:FindFirstChildOfClass("UIGradient")
@@ -557,16 +512,17 @@ end
 -- Codes (#843): a box and a Redeem button at the bottom of the Perks card; the server's
 -- RedeemCode RemoteFunction decides, and the row shows its reply.
 order += 1
+-- Hint on top, the box under it, Redeem centred on the right: nothing touches the box's edge.
 local codeRow = make("Frame", {
-	Size = UDim2.new(1, 0, 0, 84),
+	Size = UDim2.new(1, 0, 0, 96),
 	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.15)),
 	LayoutOrder = order,
 }, perksList)
 make("UICorner", { CornerRadius = UDim.new(0, 12) }, codeRow)
 make("UIStroke", { Color = Color3.fromHex(Theme.lift(HUE.perks, 0.3)), Thickness = 2 }, codeRow)
 local codeMsg = make("TextLabel", {
-	Size = UDim2.new(1, -32, 0.3, 0),
-	Position = UDim2.new(0, 16, 0.64, 0), -- device-check: ignore (inside a slot-placed card)
+	Size = UDim2.new(0.6, -16, 0, 22),
+	Position = UDim2.fromOffset(16, 10), -- device-check: ignore (inside a slot-placed card)
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextScaled = true,
 	TextTransparency = 0.1,
@@ -574,8 +530,8 @@ local codeMsg = make("TextLabel", {
 }, codeRow)
 make("UITextSizeConstraint", { MaxTextSize = 18 }, codeMsg)
 local codeBox = make("TextBox", {
-	Size = UDim2.new(0.6, -16, 0.52, 0),
-	Position = UDim2.fromOffset(16, 8), -- device-check: ignore (inside a slot-placed card)
+	Size = UDim2.new(0.6, -16, 0, 48),
+	Position = UDim2.fromOffset(16, 38), -- device-check: ignore (inside a slot-placed card)
 	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.4)),
 	PlaceholderText = Rules.HUD_TEXT.codeBox,
 	Text = "",
@@ -588,8 +544,9 @@ make("UICorner", { CornerRadius = UDim.new(0, 10) }, codeBox)
 make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 14 }, codeBox)
 local redeemRemote = remotes:WaitForChild("RedeemCode") :: RemoteFunction
 local holder = make("Frame", {
-	Size = UDim2.new(0.36, -12, 0.52, 0),
-	Position = UDim2.new(0.64, 0, 0, 8), -- device-check: ignore (inside a slot-placed card)
+	Size = UDim2.new(0.36, -12, 0, 52),
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0.64, 0, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
 	BackgroundTransparency = 1,
 }, codeRow)
 local redeemBtn = button(Rules.HUD_TEXT.redeem, holder, function()
@@ -869,24 +826,12 @@ local level = make(
 )
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, level)
 make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, level)
-local setLevelFill: (number) -> ()
-if kiteModule then -- the level bar as a kite tail: bows fill one by one toward next level
-	local tail
-	tail, setLevelFill = PaperUi.bowTail(env, { count = 8 })
-	tail.Position = UDim2.new(0, 26, 0, 5) -- device-check: ignore (inside a slot-placed card)
-	tail.Size = UDim2.new(1, -30, 1, -10)
-	tail.Parent = level
-else
-	local levelFill = make("Frame", {
-		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Color3.fromHex(HUE.goals),
-		BorderSizePixel = 0,
-	}, level)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, levelFill)
-	setLevelFill = function(progress: number)
-		levelFill.Size = UDim2.fromScale(progress, 1)
-	end
-end
+local levelFill = make("Frame", {
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = Color3.fromHex(HUE.goals),
+	BorderSizePixel = 0,
+}, level)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, levelFill)
 local levelDisc = make("TextLabel", {
 	Size = UDim2.fromScale(1, 1.5),
 	SizeConstraint = Enum.SizeConstraint.RelativeYY,
@@ -913,6 +858,7 @@ make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, levelText)
 -- Kite Road (#852): the level bar opens a scrollable card of every kite tier — its level,
 -- name, perk and folded abilities, and a 3D preview from KiteMeshes (an icon when a tier has
 -- none). Owned rows are lit, the next tier is highlighted, later ones dim but stay readable.
+local kiteModule = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers")
 if kiteModule then
 	-- A game's own shared module (games/<slug>/shared), so the template's checker sees `any`.
 	local KiteTiers: any = require(kiteModule :: any)
@@ -935,7 +881,7 @@ if kiteModule then
 			local view = make(
 				"ViewportFrame",
 				{ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 },
-				holder
+				frame -- its own row (it was the codes row's Redeem holder, which piled up kites)
 			)
 			local world = make("WorldModel", {}, view)
 			source:Clone().Parent = world
@@ -1041,6 +987,7 @@ if kiteModule then
 
 	-- The level bar itself is the opener: an invisible tap target over the disc and fill.
 	local levelTap = make("TextButton", {
+		Text = "", -- the stock "Button" text showed through the level bar
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		ZIndex = 10,
@@ -1236,7 +1183,7 @@ refreshPrices = function()
 	local stars = player:GetAttribute("Rebirths") or 0
 	local nextCost = Rules.upgradeCost(Config, lv)
 	levelDisc.Text = tostring(lv + 1)
-	setLevelFill(math.clamp(balance / nextCost, 0.04, 1))
+	levelFill.Size = UDim2.fromScale(math.clamp(balance / nextCost, 0.04, 1), 1)
 	levelText.Text = if balance >= nextCost -- 12 characters at most (Slots.level)
 		then "Level up!"
 		else `Lv {lv + 1}{if stars > 0 then ` ★{stars}` else ""} {math.floor(
@@ -1882,33 +1829,56 @@ questSync.OnClientEvent:Connect(function(slates)
 	renderQuests()
 end)
 
--- Sky Journey card (#852 lane E): a kite button on Rebirth's column opens the winding path
--- PaperUi.journeyPath draws. JourneySync pushes the save's {points, claimed}; the card's
--- claim kite fires ClaimJourney, and the answering sync repaints the track. No journey
--- block in the spec means no opener and no remotes, so the whole card is skipped.
+-- Sky Journey card (#852 lane E): a plain list a player reads at a glance — what earns
+-- points, the next step with its prize, a points bar and a Claim button, then the next few
+-- steps' prizes. JourneySync pushes the save's {points, claimed}; Claim fires ClaimJourney
+-- and the answering sync repaints. No journey block in the spec skips the whole card.
 if Config.journey then
+	local spec = Config.journey
+	local text = Rules.JOURNEY_TEXT
 	local journeySync = remotes:WaitForChild("JourneySync") :: RemoteEvent
-	remotes:WaitForChild("ClaimJourney")
-	local journeyCard, journeyList = list(Rules.JOURNEY_TEXT.title, HUE.zone)
+	local claimRemote = remotes:WaitForChild("ClaimJourney") :: RemoteEvent
+	local journeyCard, journeyList = list(text.title, HUE.zone)
 	roots.journey = journeyCard
-	local journeyBody = section(journeyList, 1)
-	local path, setJourney = PaperUi.journeyPath(env, {
-		name = "SkyJourney",
-		size = 10, -- nodes in view; journeyStart slides the window to the next one
-		claimText = Rules.JOURNEY_TEXT.claim,
-		onClaim = function()
-			remotes.ClaimJourney:FireServer()
-		end,
-	})
-	path.Size = UDim2.new(1, 0, 0, 240) -- device-check: ignore (inside a slot-placed card)
-	path.Parent = journeyBody
+	heading(journeyList, 1, text.how)
+	local claim = button(text.claim, section(journeyList, 3), function()
+		claimRemote:FireServer()
+	end, HUE.goals)
+	local rows = section(journeyList, 4)
 	local journeyState: any = { points = 0, claimed = 0 }
+	local nextRow: Instance? = nil
 	local renderJourney = function()
-		local node, reached, progress = SkyJourney.next(Config.journey, { journey = journeyState })
-		local prize = if node
-			then Rules.questReward(SkyJourney.reward(Config.journey, node))
-			else Rules.JOURNEY_TEXT.done
-		setJourney(node, reached, progress, Config.journey.nodes, prize)
+		if nextRow then
+			nextRow:Destroy()
+		end
+		for _, child in rows:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
+		if not node then
+			nextRow = infoRow(journeyList, 2, "🏁", text.done, HUE.zone)
+			claim.Visible = false
+			return
+		end
+		local prize = Rules.questReward(SkyJourney.reward(spec, node))
+		local need = SkyJourney.threshold(spec, node)
+		local line = string.format(text.step, node, spec.nodes, prize)
+			.. "  "
+			.. string.format(
+				text.points,
+				Rules.abbreviate(math.min(journeyState.points, need)),
+				Rules.abbreviate(need)
+			)
+		nextRow = infoRow(journeyList, 2, "🪁", line, HUE.zone, progress)
+		claim.Text = if reached then text.claim else text.locked
+		paint(claim, if reached then HUE.goals else HUE.locked)
+		heading(rows, 1, text.upcoming)
+		for k = node + 1, math.min(spec.nodes, node + 4) do
+			local reward = Rules.questReward(SkyJourney.reward(spec, k))
+			infoRow(rows, k, "🎁", string.format(text.later, k, reward), HUE.zone)
+		end
 	end
 	journeySync.OnClientEvent:Connect(function(state: any)
 		if type(state) == "table" then
@@ -1920,6 +1890,7 @@ if Config.journey then
 		Panels.toggle(roots, "journey")
 		renderJourney()
 	end, HUE.zone)
+	renderJourney()
 end
 
 -- DEV-only tuning overlay (#587): Studio or the DEV place; read-only, so nothing reaches the server.
@@ -2076,24 +2047,9 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 end)
 refreshPanel()
 
--- Breeze Rush (#846): RushSync feeds the round — a live top-3 card with own rank while it
--- runs, and a pop-up for everyone when it ends (bigger for the winner). The countdown runs
--- on the notice line below.
-local rushBoard = make("TextLabel", {
-	TextScaled = true,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	Visible = false,
-}, gui, Slots.rushBoard)
-rushBoard.BackgroundTransparency = 0.25
-make("UITextSizeConstraint", { MinTextSize = 14 }, rushBoard)
-make("UICorner", { CornerRadius = UDim.new(0, 12) }, rushBoard)
-make("UIPadding", {
-	PaddingLeft = UDim.new(0, 10),
-	PaddingRight = UDim.new(0, 10),
-	PaddingTop = UDim.new(0, 6),
-	PaddingBottom = UDim.new(0, 6),
-}, rushBoard)
-
+-- Breeze Rush (#846): the round's scores show in Roblox's player list (a Rush column the
+-- server adds), and RushSync brings a pop-up for everyone when it ends (bigger for the
+-- winner). The countdown runs on the notice line below.
 local rushWon = make("TextLabel", {
 	TextScaled = true,
 	TextWrapped = true,
@@ -2106,15 +2062,6 @@ make("UICorner", { CornerRadius = UDim.new(0, 20) }, rushWon)
 make("UIStroke", { Thickness = 4 }, rushWon)
 
 local function refreshRush(payload: any)
-	local rows = {}
-	for i, row in payload.board or {} do
-		rows[i] = `{i}. {row.name} — {Rules.abbreviate(row.total)}`
-	end
-	local mine = payload.mine
-	if mine then
-		table.insert(rows, `You: #{mine.rank} — {Rules.abbreviate(mine.total)}`)
-	end
-	rushBoard.Text = table.concat(rows, "\n")
 	local won = payload.won
 	if won then
 		local event = Rules.rushEvent(Config)
@@ -2269,7 +2216,6 @@ task.spawn(function()
 		local now = math.floor(workspace:GetServerTimeNow())
 		note("gust", if Rules.gust(now) then Rules.gustBanner(Config, now) else nil, "#ffcd46")
 		local on = Rules.rush(Config, now)
-		rushBoard.Visible = on
 		note("rush", if on then Rules.rushBanner(Config, now) else nil, "#9ecbff")
 		note(
 			"catch",
@@ -2281,10 +2227,17 @@ task.spawn(function()
 				else nil,
 			"#ffd65a"
 		)
+		-- Only while the round is open on the shared clock: the server pushes no update when
+		-- a round closes unhit, so the last count used to stay up for good.
+		local pinataOpen = Rules.pinata(Config, now)
 		note(
 			"pinata",
-			if pinataLeft and pinataLeft > 0
-				then string.format(Rules.PINATA_TEXT.left, pinataLeft)
+			if not pinataOpen
+				then nil
+				elseif pinataLeft and pinataLeft > 0 then string.format(
+					Rules.PINATA_TEXT.left,
+					pinataLeft
+				)
 				elseif pinataLeft == 0 then string.format(
 					Rules.PINATA_TEXT.burst,
 					Rules.PINATA_TEXT.name
@@ -2705,16 +2658,36 @@ if Config.tangle then
 	local marker = make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1) }, duelBar)
 	marker.AnchorPoint, marker.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.03, 1.1) -- device-check: ignore
 	local started: number?, tapped = nil, false
-	local function close()
-		started, duelBar.Visible = nil, false
-		note("tangle", nil)
-	end
-	duelBar.Activated:Connect(function()
+	local function tap()
 		if started and not tapped then
 			tapped = true
 			tapRemote:FireServer()
 		end
-	end)
+	end
+	-- Bound only while a duel is open, like the race steering keys, so F and ButtonR2 stay free
+	-- the rest of the time. The bar itself is the touch target.
+	local function tapKeys(on: boolean)
+		if not on then
+			Actions.unbind(ContextActionService, "TangleTap")
+			return
+		end
+		Actions.bind(ContextActionService, "TangleTap", {
+			title = text.tap,
+			keyboard = { Enum.KeyCode.F },
+			gamepad = { Enum.KeyCode.ButtonR2 },
+			menu = true,
+		}, function(state)
+			if state == Enum.UserInputState.Begin then
+				tap()
+			end
+		end)
+	end
+	local function close()
+		started, duelBar.Visible = nil, false
+		tapKeys(false)
+		note("tangle", nil)
+	end
+	duelBar.Activated:Connect(tap)
 	game:GetService("RunService").RenderStepped:Connect(function()
 		if started and not tapped then
 			local t = workspace:GetServerTimeNow() - started
@@ -2729,6 +2702,7 @@ if Config.tangle then
 		if state.state == "start" then
 			local rival = Players:GetPlayerByUserId(state.with)
 			started, tapped, duelBar.Visible = state.start, false, true
+			tapKeys(true)
 			note(
 				"tangle",
 				string.format(text.start, if rival then rival.DisplayName else "?")
@@ -2755,7 +2729,7 @@ dress(hint, HUE.train)
 -- The Goal hints setting hides the goal rail and hint line; unparenting keeps their own
 -- updates from showing them again.
 applyHints = function()
-	local home = if settings.goalHints == false then nil else gui
+	local home = if settings.goalHints == true then gui else nil
 	hint.Parent = home
 	for _, slot in slots do
 		slot.frame.Parent = home
