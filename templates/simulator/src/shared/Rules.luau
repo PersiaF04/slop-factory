@@ -1,6 +1,7 @@
 --!strict
 -- Pure simulator rules shared by server and client (the client only uses them for display).
 
+local EventEgg = require("./EventEgg")
 local Workshop = require("./Workshop")
 
 local Rules = {}
@@ -100,8 +101,8 @@ function Rules.spare(config: any, data: any, held: ((uid: string) -> boolean)?):
 end
 
 -- Buys one egg: checks for inventory room (or a spare to let go, Rules.spare) first, then
--- spends the price (`cost`, the egg's by default), then adds the pet picked by `roll` (server
--- RNG). Returns the new item's uid.
+-- spends the price (`cost`, the egg's by default, in `currency`, egg.currency by default), then
+-- adds the pet picked by `roll` (server RNG). Returns the new item's uid.
 function Rules.hatch(
 	config: any,
 	economy: any,
@@ -110,7 +111,8 @@ function Rules.hatch(
 	data: any,
 	roll: () -> string,
 	cost: number?,
-	held: ((uid: string) -> boolean)?
+	held: ((uid: string) -> boolean)?,
+	currency: string?
 ): (string?, string?)
 	if next(data.pendingTrades or {}) then
 		return nil, "trade in progress" -- a hatch mid-trade could drop a copy the swap promised
@@ -123,7 +125,7 @@ function Rules.hatch(
 		end
 	end
 	local amount = -(cost or config.egg.cost)
-	local price = { currency = config.egg.currency, amount = amount, reason = "Shop" }
+	local price = { currency = currency or config.egg.currency, amount = amount, reason = "Shop" }
 	local ok, reason = economy:apply(owner, data, price)
 	if not ok then
 		return nil, reason
@@ -511,6 +513,11 @@ function Rules.pet(config: any, id: string): any
 			return pet
 		end
 	end
+	for _, critter in EventEgg.collectibles(config) do -- the event egg's critters (#981)
+		if critter.id == id then
+			return critter
+		end
+	end
 	return nil
 end
 
@@ -795,6 +802,7 @@ Rules.TEMPEST_TEXT = {
 	warn = "Sovereign raid in %d:%02d",
 	raid = "Raid on: %d:%02d",
 	shields = " · %d shields",
+	pity = "Every %dth hatch: %s or rarer",
 }
 
 -- Whether Gust Hour runs at `now`, and the seconds until it starts or ends.
