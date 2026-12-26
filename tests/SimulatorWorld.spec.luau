@@ -93,6 +93,32 @@ return function(t)
 		end
 	)
 
+	t.test("egg stations use EggMeshes models when named, else the ball (#888)", function()
+		local store = roblox.Instance.new("Folder")
+		local mesh = roblox.Instance.new("Model")
+		mesh.Name, mesh.Parent = "JiggleEgg", store
+		t.expect(World.eggModel(store, "Jiggle Egg") == mesh, "spaces stripped")
+		t.expect(World.eggModel(store, "Breeze Egg") == nil, "no match falls back")
+		t.expect(World.eggModel(nil, "Jiggle Egg") == nil, "no store falls back")
+
+		local config = table.clone(games[1].config)
+		config.zones = table.clone(config.zones)
+		config.zones[1] = table.clone(config.zones[1])
+		config.zones[1].egg = { name = "Jiggle Egg", cost = 1 }
+		local world = World.build(config, Rules, MapKit, roblox, nil, function()
+			return true
+		end)
+		t.expect(world.root.Plaza.Egg.Transparency == 1, "placed model hides the ball")
+		t.expect(
+			world.root.Zones[config.zones[1].id].Egg.Transparency == 1,
+			"a zone egg gets a station"
+		)
+		world = World.build(config, Rules, MapKit, roblox, nil, function()
+			return nil
+		end)
+		t.expect(world.root.Plaza.Egg.Transparency == 0, "fallback keeps the ball")
+	end)
+
 	t.test("each game seeds its own scenery", function()
 		local config = table.clone(games[1].config)
 		local function first(slug: string): any

@@ -708,7 +708,13 @@ local artDeps = {
 	new = Instance.new,
 	warn = warn,
 }
-local world = World.build(Config, Rules, MapKit, rbx, workspace)
+-- A game's egg models (games/<slug>/assets/EggMeshes/<EggName>) stand at each hatch
+-- station when one matches the egg's name with spaces stripped; else the ball (#888).
+local eggStore = game:GetService("ReplicatedStorage"):FindFirstChild("EggMeshes")
+local world = World.build(Config, Rules, MapKit, rbx, workspace, function(name, at, root, into)
+	local source = World.eggModel(eggStore, name)
+	return source and ArtWorld.place(source:Clone(), name, 5, at, root, into, artDeps)
+end)
 afkPad = world.afk
 local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, world))

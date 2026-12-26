@@ -27,7 +27,14 @@ World.SCENERY_KINDS = {
 }
 World.SCENERY = 10 -- props per zone, seeded from the slug so every game's map is its own
 
-function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any): any
+function World.build(
+	config: any,
+	rules: any,
+	MapKit: any,
+	rbx: any,
+	parent: any,
+	eggMaker: ((name: string, at: any, root: any, into: any) -> any?)?
+): any
 	local palette = MapKit.palette(config.theme or World.THEME)
 	local function colour(rgb: { number }): any
 		return rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
@@ -71,10 +78,18 @@ function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any
 	local trainSpot = block(plaza, "TrainSpot", v(12, 1, 12), at(-18, 0.5, 0), palette.primary)
 	trainSpot.Material = rbx.Enum.Material.Neon
 	label(trainSpot, config.train.currency)
-	block(plaza, "EggPedestal", v(6, 4, 6), at(18, 2, -12), palette.ground)
-	local egg = block(plaza, "Egg", v(4, 5, 4), at(18, 6.5, -12), palette.accent)
-	egg.Shape = rbx.Enum.PartType.Ball
-	label(egg, `{config.egg.name}: {config.egg.cost} {config.egg.currency}`)
+	-- A hatch station: a pedestal, the egg (an EggMeshes model at about 5 studs when
+	-- `eggMaker` places one, else the ball — the pet-model fallback pattern) and its label.
+	local function stand(into: any, eggCfg: { name: string, cost: number }, cf: any)
+		block(into, "EggPedestal", v(6, 4, 6), cf, palette.ground)
+		local shell = block(into, "Egg", v(4, 5, 4), cf * at(0, 4.5, 0), palette.accent)
+		shell.Shape = rbx.Enum.PartType.Ball
+		if eggMaker and eggMaker(eggCfg.name, shell.CFrame, shell, into) then
+			shell.Transparency = 1
+		end
+		label(shell, `{eggCfg.name}: {eggCfg.cost} {config.egg.currency}`)
+	end
+	stand(plaza, config.egg, at(18, 2, -12))
 	local shop = model("ShopStand", plaza)
 	block(shop, "Counter", v(10, 3, 4), at(18, 1.5, 12), palette.ground)
 	for side = -1, 1, 2 do
@@ -206,6 +221,10 @@ function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any
 		ground.Material = rbx.Enum.Material[World.MATERIALS[(index - 1) % #World.MATERIALS + 1]]
 		pads[zone.id] = ground
 		-- The spec's own scenery for the zone, or the template's cycle of plain props.
+		-- Zones that sell their own egg get a hatch station on the pad's far corner.
+		if zone.egg then
+			stand(area, zone.egg, at(x + half - 7, y + 2, half - 7))
+		end
 		local kinds = zone.scenery or { World.PROPS[(index - 1) % #World.PROPS + 1] }
 		local seed = MapKit.seed(`{config.slug or config.name}/{zone.id}`)
 		local clear = { { 0, 0 }, { -half, 0 } } -- the landing spot and the gate stay open
@@ -256,6 +275,12 @@ function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any
 	end
 	root.Parent = parent
 	return { root = root, pads = pads, afk = pad, chests = chests }
+end
+
+-- The EggMeshes model an egg's name maps to ("Jiggle Egg" -> JiggleEgg), or nil: callers
+-- then keep the ball. `store` is ReplicatedStorage.EggMeshes, absent outside Kite Rush.
+function World.eggModel(store: any?, name: string): any?
+	return store and store:FindFirstChild((name:gsub("%s+", "")))
 end
 
 -- The built world's anchors for Markers.anchors (#755): the same names an art-first map tags.
