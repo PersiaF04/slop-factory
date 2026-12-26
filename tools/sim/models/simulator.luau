@@ -24,7 +24,7 @@ local function roller(pool: any): () -> number
 		return seed // 65536 -- the LCG's low bits repeat quickly
 	end
 	return function()
-		local pick, chosen = draw() % total, nil
+		local pick, chosen = draw() / 32768 * total, nil -- a unit draw scaled by the weights
 		for _, rarity in pool.rarities do
 			pick -= rarity.weight
 			if pick < 0 then
