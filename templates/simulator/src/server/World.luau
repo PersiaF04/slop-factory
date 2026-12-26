@@ -442,16 +442,13 @@ function World.race(config: any, MapKit: any, rbx: any, parent: any): any
 				used[lane] = true
 				local alt = math.floor(random() * 3)
 				local kind = World.RACE_KINDS[1 + math.floor(random() * #World.RACE_KINDS)]
-				table.insert(
-					obstacles,
-					{
-						dist = dist,
-						lane = lane,
-						alt = alt,
-						kind = kind,
-						node = hazard(kind, spot(dist, lane, alt)),
-					}
-				)
+				table.insert(obstacles, {
+					dist = dist,
+					lane = lane,
+					alt = alt,
+					kind = kind,
+					node = hazard(kind, spot(dist, lane, alt)),
+				})
 			end
 		end
 		dist += 80 + random() * 50
