@@ -37,6 +37,14 @@ A spec's `monetization.products` grants in two shapes:
   game's action products through a fake world and checks the grant applies exactly once
   across repeats and retries.
 
+A product or pass with `id: 0` is not created on Roblox yet. `Catalogue` validates it but
+leaves it out of its index, so no receipt, prompt or ownership lookup reaches it; the Perks
+card shows it as "Soon". Paste the real id into the spec and regenerate to sell it.
+
+An action that can't apply when the receipt lands is refunded in kind rather than retried
+forever. Kite Rush's Raid Revive, bought as a raid ends, grants a Breeze Crate's 600 s of
+income instead (`Rules.REVIVE_REFUND`).
+
 ## What CI checks
 
 `tests/GameReceipts.spec.luau` pushes every game's real currency products through the

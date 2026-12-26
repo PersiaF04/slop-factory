@@ -1130,7 +1130,7 @@ local upgradeItem = itemRow(shopActions, 1, HUE.shop, function()
 end)
 local upgrade = upgradeItem.buy
 local eggItem = itemRow(shopActions, 2, HUE.egg, function()
-	remotes.HatchEgg:FireServer(currentEgg().id)
+	remotes.HatchEgg:FireServer(currentEgg().id, player:GetAttribute("FastHatch") == true)
 end)
 local egg = eggItem.buy
 eggItem.name.Text = Config.egg.name
@@ -1149,6 +1149,52 @@ for i, zone in Config.zones do
 		zoneItems[zone.id] = { item = item, zone = zone }
 	end
 end
+-- Pass rows (2026-12-26): Zone Warp lists every unlocked zone to warp to; Auto Hatch toggles
+-- the server hatching the shown egg. Owners only; the server checks the pass and the zone.
+local function passName(key: string): string
+	for _, pass in Config.monetization.passes do
+		if pass.perk[key] then
+			return pass.name
+		end
+	end
+	return key
+end
+local passRows = section(shopActions, 19)
+local autoItem = itemRow(passRows, 0, HUE.egg, function()
+	local on = player:GetAttribute("AutoHatching") ~= true
+	remotes.AutoHatch:FireServer(on, if on then currentEgg().id else nil)
+end)
+autoItem.name.Text = passName("autoHatch")
+local warpItems = {}
+for i, zone in Config.zones do
+	local item = itemRow(passRows, i, HUE.zone, function()
+		zoneIndex = i
+		remotes.Warp:FireServer(zone.id)
+		refreshEgg()
+	end)
+	item.name.Text, item.what.Text = passName("warp"), zone.name
+	item.buy.Text = Rules.PERK_TEXT.warpGo
+	warpItems[zone.id] = item
+end
+local function refreshPassRows()
+	local fast = player:GetAttribute("FastHatch") == true -- Fast Hatch hatches three a tap
+	eggItem.what.Text = if fast then Rules.PERK_TEXT.hatch3 else Rules.HUD_TEXT.hatch
+	local auto = player:GetAttribute("AutoHatching") == true
+	autoItem.row.Visible = player:GetAttribute("AutoHatch") == true
+	autoItem.what.Text, autoItem.buy.Text =
+		currentEgg().name, if auto then Rules.PERK_TEXT.on else Rules.PERK_TEXT.off
+	for id, item in warpItems do
+		item.row.Visible = player:GetAttribute("ZoneWarp") == true
+			and player:GetAttribute(`Zone_{id}`) == true
+	end
+end
+for _, attr in { "FastHatch", "AutoHatch", "AutoHatching", "ZoneWarp" } do
+	player:GetAttributeChangedSignal(attr):Connect(refreshPassRows)
+end
+for _, zone in Config.zones do
+	player:GetAttributeChangedSignal(`Zone_{zone.id}`):Connect(refreshPassRows)
+end
+refreshPassRows()
 -- Event kites (#981): a small Shop section while the event runs, a row per spec kite: Buy for
 -- event currency, then Equip, or Flying (tap to land it). Rows key on `id`; the server checks.
 local eventKites, eventSpec: any = section(shopActions, 20), Config -- kites are optional
