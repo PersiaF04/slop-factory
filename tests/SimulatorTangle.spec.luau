@@ -83,4 +83,40 @@ return function(t)
 			end
 		end
 	)
+
+	t.test(
+		"the duel tap is an action on keyboard and pad, bound only while a duel is open",
+		function()
+			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			local block = string.match(client, "if Config%.tangle then(.-)\nlocal hint =")
+			t.expect(block ~= nil, "the tangle block")
+			local bind = string.match(
+				block :: string,
+				'Actions%.bind%(ContextActionService, "TangleTap", (%b{})'
+			)
+			t.expect(bind ~= nil, "TangleTap goes through device/Actions")
+			t.expect(
+				string.find(bind :: string, "Enum.KeyCode.F }", 1, true) ~= nil,
+				"F on keyboard"
+			)
+			t.expect(
+				string.find(bind :: string, "Enum.KeyCode.ButtonR2 }", 1, true) ~= nil,
+				"R2 on a pad"
+			)
+			local close = string.match(block :: string, "local function close%(%)(.-)\n\tend")
+			t.expect(
+				close ~= nil and string.find(close, "tapKeys(false)", 1, true) ~= nil,
+				"close unbinds"
+			)
+			local start = string.match(block :: string, 'state%.state == "start" then(.-)elseif')
+			t.expect(
+				start ~= nil and string.find(start, "tapKeys(true)", 1, true) ~= nil,
+				"start binds"
+			)
+			-- No other action in the client takes the duel's keys.
+			local _, f = string.gsub(client, "Enum%.KeyCode%.F[^%w]", "")
+			local _, r2 = string.gsub(client, "Enum%.KeyCode%.ButtonR2", "")
+			t.expect(f == 1 and r2 == 1, "F and ButtonR2 are the duel's alone")
+		end
+	)
 end

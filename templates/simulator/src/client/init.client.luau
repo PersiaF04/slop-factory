@@ -2652,16 +2652,36 @@ if Config.tangle then
 	local marker = make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1) }, duelBar)
 	marker.AnchorPoint, marker.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.03, 1.1) -- device-check: ignore
 	local started: number?, tapped = nil, false
-	local function close()
-		started, duelBar.Visible = nil, false
-		note("tangle", nil)
-	end
-	duelBar.Activated:Connect(function()
+	local function tap()
 		if started and not tapped then
 			tapped = true
 			tapRemote:FireServer()
 		end
-	end)
+	end
+	-- Bound only while a duel is open, like the race steering keys, so F and ButtonR2 stay free
+	-- the rest of the time. The bar itself is the touch target.
+	local function tapKeys(on: boolean)
+		if not on then
+			Actions.unbind(ContextActionService, "TangleTap")
+			return
+		end
+		Actions.bind(ContextActionService, "TangleTap", {
+			title = text.tap,
+			keyboard = { Enum.KeyCode.F },
+			gamepad = { Enum.KeyCode.ButtonR2 },
+			menu = true,
+		}, function(state)
+			if state == Enum.UserInputState.Begin then
+				tap()
+			end
+		end)
+	end
+	local function close()
+		started, duelBar.Visible = nil, false
+		tapKeys(false)
+		note("tangle", nil)
+	end
+	duelBar.Activated:Connect(tap)
 	game:GetService("RunService").RenderStepped:Connect(function()
 		if started and not tapped then
 			local t = workspace:GetServerTimeNow() - started
@@ -2676,6 +2696,7 @@ if Config.tangle then
 		if state.state == "start" then
 			local rival = Players:GetPlayerByUserId(state.with)
 			started, tapped, duelBar.Visible = state.start, false, true
+			tapKeys(true)
 			note(
 				"tangle",
 				string.format(text.start, if rival then rival.DisplayName else "?")
