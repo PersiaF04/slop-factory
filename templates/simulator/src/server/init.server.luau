@@ -382,7 +382,8 @@ local live = LiveOps.start({
 
 -- One Train tap's gain for this player now, with every multiplier source.
 local function gainOf(player: Player, data: any, combo: number?): number
-	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+	local stack =
+		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
 	stack.combo = { Rules.comboBonus(combo) }
 	stack.event = Rules.eventBonuses(LiveEvents, os.time()) -- Gust Hour x2, weekends +50%
 	local liveBonuses: { number } = multipliers.event or {}
@@ -425,7 +426,12 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 		-- The trickle's "best zone and multiplier": the stack without combo/friend boosts,
 		-- which read live session state the island doesn't have.
 		gain = function(player, data)
-			local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+			local stack = Rules.stack(
+				Config,
+				data,
+				Rules.petBonuses(Config, inventory, data),
+				passBonus(player)
+			)
 			stack.event = Rules.eventBonuses(LiveEvents, os.time())
 			return Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
 		end,
@@ -1062,6 +1068,49 @@ remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, 
 	end
 end)
 
+-- Fuse machine + Enchant altar (#888): `count` same-critter uids fuse into a form and pay
+-- Shards; one enchant per critter spends them. Rules check, the server moves the save.
+if Config.fuse then
+	local fuseSync = Instance.new("RemoteEvent")
+	fuseSync.Name, fuseSync.Parent = "FuseSync", remotes
+	local uids = table.create(Config.fuse.count, "string(0,16)")
+	remote("FuseCritter", uids, function(player, data, ...)
+		local ok, form = Rules.fuseCritter(
+			Config,
+			economy,
+			inventory,
+			player,
+			data,
+			{ ... },
+			function()
+				return rng:NextNumber()
+			end
+		)
+		if ok then
+			inventorySync:FireClient(player, data.inventory)
+			fuseSync:FireClient(player, { form = form, shards = Config.fuse.shards or 0 })
+		end
+	end)
+end
+if Config.enchant then
+	local enchantSync = Instance.new("RemoteEvent")
+	enchantSync.Name, enchantSync.Parent = "EnchantSync", remotes
+	local enchantIds = {}
+	for _, enchant in Config.enchant.enchants do
+		table.insert(enchantIds, enchant.id)
+	end
+	remote(
+		"EnchantCritter",
+		{ "string(0,16)", `enum({table.concat(enchantIds, "|")})` },
+		function(player, data, uid, enchantId)
+			if Rules.enchantCritter(Config, economy, player, data, uid, enchantId) then
+				inventorySync:FireClient(player, data.inventory)
+				enchantSync:FireClient(player, { enchant = enchantId })
+			end
+		end
+	)
+end
+
 -- A hand-built map in Workspace (games/<slug>/map/*.rbxm) tags its own Spawn and ZoneSpawn
 -- parts (`zone` attribute): Go lands on its islands, not the primitive pads, and players
 -- spawn on its hub, so the template's plaza spawn steps aside.
@@ -1694,7 +1743,8 @@ local function onPlayerAdded(player: Player)
 	showPets(player, data)
 	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
 	local now, currency = os.time(), Config.train.currency
-	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+	local stack =
+		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
 	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
 	-- An AFK Cloud pot banked when the idle kick (or a crash) cut the session joins the
 	-- away payout: "While you were away: +X Breeze" covers both (#888).

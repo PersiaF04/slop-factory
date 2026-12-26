@@ -1,8 +1,10 @@
 --!strict
 -- Pure simulator rules shared by server and client (the client only uses them for display).
 
+local Enchant = require("./Enchant")
 local EventEgg = require("./EventEgg")
 local EventKites = require("./EventKites")
+local Fuse = require("./Fuse")
 local Workshop = require("./Workshop")
 
 local Rules = {}
@@ -144,6 +146,97 @@ function Rules.hatch(
 		inventory:remove(data, spare)
 	end
 	return inventory:add(data, roll())
+end
+
+-- Equipped critters' effective power for a Multipliers stack: the item's own or its
+-- collectible's bonus, times a fused `form`'s power, plus an `enchant`'s bonus (#888).
+function Rules.petBonuses(config: any, inventory: any, data: any): { number }
+	local list = {}
+	for _, item in data.inventory or {} do
+		if item.equipped then
+			local bonus = item.power or (inventory.collection.byId[item.id] or {}).bonus or 0
+			if item.form and config.fuse then
+				bonus = Fuse.power(config.fuse, item.form, bonus)
+			end
+			if item.enchant and config.enchant then
+				bonus += Enchant.bonus(config.enchant, item.enchant)
+			end
+			table.insert(list, bonus)
+		end
+	end
+	return list
+end
+
+-- Fuse machine (#888): `uids` must be `fuse.count` distinct uids the player owns, all one
+-- critter id; the first keeps its slot with the rolled `form`, the rest are consumed and the
+-- fuse pays `fuse.shards` Wind Shards. `random` is the server's die.
+function Rules.fuseCritter(
+	config: any,
+	economy: any,
+	inventory: any,
+	owner: any,
+	data: any,
+	uids: { string },
+	random: () -> number
+): (boolean, string?)
+	if not config.fuse then
+		return false, "no fuse machine"
+	end
+	if #uids ~= config.fuse.count then
+		return false, `needs {config.fuse.count} of a kind`
+	end
+	local id, seen = nil, {}
+	for _, uid in uids do
+		local item = data.inventory and data.inventory[uid]
+		if not item or seen[uid] then
+			return false, "not owned"
+		end
+		seen[uid] = true
+		if id and item.id ~= id then
+			return false, "not all one critter"
+		end
+		id = item.id
+	end
+	data.inventory[uids[1]].form = Fuse.form(config.fuse, random)
+	for i = 2, #uids do
+		inventory:remove(data, uids[i])
+	end
+	economy:apply(
+		owner,
+		data,
+		{ currency = "Shards", amount = config.fuse.shards or 0, reason = "Gameplay" }
+	)
+	return true, data.inventory[uids[1]].form
+end
+
+-- Enchant altar (#888): charges the enchant's `cost` of `enchant.currency` and stamps
+-- `enchant` on the item — one per critter, a second replaces the first.
+function Rules.enchantCritter(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	uid: string,
+	enchantId: string
+): (boolean, string?)
+	local cost = config.enchant and Enchant.cost(config.enchant, enchantId)
+	if not cost then
+		return false, "unknown enchant"
+	end
+	local item = data.inventory and data.inventory[uid]
+	if not item then
+		return false, "not owned"
+	end
+	local ok, reason = economy:apply(
+		owner,
+		data,
+		{ currency = config.enchant.currency, amount = -cost, reason = "Shop" }
+	)
+	if not ok then
+		return false, reason
+	end
+	item.enchant = enchantId
+	return true, nil
 end
 
 -- One perk summed over the passes the player owns (`owns(passId)`): a number adds itself and
