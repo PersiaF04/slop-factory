@@ -59,7 +59,9 @@ return function(t)
 	t.test(
 		"each zone gets an island the size of its ground and a gate the size of its arch",
 		function()
-			t.expect(pieces.Plaza.size[1] == box(plaza:FindFirstChild("Floor"))[1])
+			-- A cylinder floor's part.X is its thickness: the plaza's span is the Z diameter.
+			local floor = box(plaza:FindFirstChild("Floor"))
+			t.expect(pieces.Plaza.size[1] == math.max(floor[1], floor[3]))
 			for index, zone in spec.zones do
 				local area = zones:FindFirstChild(zone.id)
 				local island, gate = pieces[`Zone:{index}`], pieces[`ZoneGate:{index}`]
