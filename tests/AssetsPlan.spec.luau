@@ -5,7 +5,9 @@ local serde = require("@lune/serde")
 return function(t)
 	t.test("plans sounds per template and an icon and thumbnail for every game", function()
 		local plan = Plan.build({ template = "simulator", name = "Kite Rush" })
-		t.expect(#plan.sounds == 3 and plan.sounds[1].key == "train")
+		t.expect(
+			#plan.sounds == 4 and plan.sounds[1].key == "train" and plan.sounds[4].key == "rushTap"
+		)
 		t.expect(string.find(plan.sounds[1].prompt, '"Kite Rush"', 1, true))
 		t.expect(#Plan.build({ template = "obby", name = "Lantern Climb" }).sounds == 3)
 		t.expect(plan.images[1].key == "icon" and plan.images[2].width == 960)
