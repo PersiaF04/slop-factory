@@ -1193,7 +1193,7 @@ local function refreshRebirth(balance: number)
 		rowOrder += 1
 		infoRow(rebirthInfo, rowOrder, "★", title, HUE.goals)
 	end
-	for _, rung in Config.rebirth.perks or {} do
+	for _, rung in (Config.rebirth.perks :: any) or {} do
 		rowOrder += 1
 		local isNext = nextRung ~= nil and rung.at == nextRung.at
 		infoRow(
