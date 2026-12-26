@@ -128,4 +128,36 @@ return function(t)
 			t.expect(Rules.AFK_ISLAND_TEXT[key] ~= nil, `missing {key}`)
 		end
 	end)
+
+	t.test("the cloud pad's Go AFK prompt teleports to the island place (#972)", function()
+		local GoAfk = require("../templates/simulator/src/server/GoAfk")
+		local triggered, calls
+		local prompt = {
+			Triggered = {
+				Connect = function(_, fn)
+					triggered = fn
+				end,
+			},
+		}
+		local rbx = {
+			Instance = {
+				new = function(_class)
+					return prompt
+				end,
+			},
+			Enum = { KeyCode = { E = 0, ButtonX = 0 } },
+		}
+		calls = {}
+		local made = GoAfk.offer({
+			rbx = rbx,
+			teleport = function(placeId, who)
+				table.insert(calls, { placeId = placeId, who = who })
+			end,
+		}, { Name = "Pad" }, 42, Rules.AFK.name, Rules.AFK_TEXT.go)
+		t.expect(made == prompt and made.Parent ~= nil, "the prompt lands on the pad")
+		t.expect(made.ObjectText == Rules.AFK.name and made.ActionText == "Go AFK")
+		t.expect(made.GamepadKeyCode ~= nil, "gamepad-reachable like every action")
+		triggered({ Name = "Player" })
+		t.expect(#calls == 1 and calls[1].placeId == 42, "the hop goes to the island place")
+	end)
 end

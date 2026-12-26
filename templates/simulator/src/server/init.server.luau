@@ -795,6 +795,15 @@ local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, world))
 end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+-- "Go AFK" (#972): when the spec names the island place, the cloud's pad offers the hop.
+if Config.publish and Config.publish.afkPlaceId and world.afk then
+	require(script.GoAfk).offer({
+		rbx = rbx,
+		teleport = function(placeId, player)
+			game:GetService("TeleportService"):TeleportAsync(placeId, player)
+		end,
+	}, world.afk, Config.publish.afkPlaceId, Rules.AFK.name, Rules.AFK_TEXT.go)
+end
 local artPets = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
 -- A game's own pet models (games/<slug>/assets/PetMeshes/<petId>) come first, at 3 studs:
 -- detailed generated critters read better a little bigger than the 2-stud balls.
