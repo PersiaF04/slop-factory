@@ -136,6 +136,21 @@ function World.build(config: any, MapKit: any, rbx: any, parent: any): any
 	return { root = root, pads = pads }
 end
 
+-- The built world's anchors for Markers.anchors (#755): the same names an art-first map tags.
+function World.anchors(config: any, built: any): { [string]: any }
+	local plaza, pads = built.root.Plaza, {}
+	for index, zone in config.zones do
+		pads[index] = built.pads[zone.id]
+	end
+	return {
+		Spawn = plaza.Spawn,
+		TrainPad = plaza.TrainSpot,
+		HatchStation = plaza.EggPedestal,
+		Shop = plaza.ShopStand.Counter,
+		ZoneSpawn = pads,
+	}
+end
+
 -- Sky and light per theme: a bright day for a light primary colour, a dusk for a dark one, with
 -- the haze tinted from the theme and procedural clouds (no skybox assets to upload or borrow).
 World.SKY = {
@@ -177,7 +192,15 @@ end
 -- equip change and respawn; coloured by rarity (commonest primary, rarest accent).
 World.PET_COLOURS = { "primary", "light", "accent" }
 
-function World.pets(config: any, MapKit: any, rbx: any, character: any, equipped: { any }): any?
+-- `models` (ArtWorld.pets) draws a pet from its generated model when the spec has one (#755).
+function World.pets(
+	config: any,
+	MapKit: any,
+	rbx: any,
+	character: any,
+	equipped: { any },
+	models: any?
+): any?
 	local old = character:FindFirstChild("Pets")
 	if old then
 		old:Destroy()
@@ -195,20 +218,24 @@ function World.pets(config: any, MapKit: any, rbx: any, character: any, equipped
 	local pets = rbx.Instance.new("Model")
 	pets.Name = "Pets"
 	for slot, pet in equipped do
-		local part = rbx.Instance.new("Part")
-		part.Name, part.Shape, part.Size = pet.id, rbx.Enum.PartType.Ball, rbx.Vector3.new(2, 2, 2)
-		part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
-		local rgb = palette[World.PET_COLOURS[ranks[pet.rarity] or 1]]
-		part.Color = rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
-		part.CFrame = root.CFrame * rbx.CFrame.new((slot - (#equipped + 1) / 2) * 4, 7, 5)
-		local weld = rbx.Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1, weld.Parent = root, part, part
+		local at = root.CFrame * rbx.CFrame.new((slot - (#equipped + 1) / 2) * 4, 7, 5)
+		local art = models and models.make(pet.id, at, root, pets)
+		local part = art or rbx.Instance.new("Part")
+		if not art then
+			part.Name, part.Shape = pet.id, rbx.Enum.PartType.Ball
+			part.Size, part.CFrame = rbx.Vector3.new(2, 2, 2), at
+			part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
+			local rgb = palette[World.PET_COLOURS[ranks[pet.rarity] or 1]]
+			part.Color = rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+			local weld = rbx.Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1, weld.Parent = root, part, part
+			part.Parent = pets
+		end
 		local tail = rbx.Instance.new("Attachment")
 		tail.Parent = part
 		local rope = rbx.Instance.new("RopeConstraint")
 		rope.Attachment0, rope.Attachment1, rope.Visible, rope.Length = hold, tail, true, 12
 		rope.Parent = part
-		part.Parent = pets
 	end
 	pets.Parent = character
 	return pets

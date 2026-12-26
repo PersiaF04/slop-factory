@@ -23,7 +23,7 @@ return function(t)
 	t.test("the sample spec is valid", function()
 		local spec, errors = Spec.parse(SAMPLE, "simulator")
 		t.expect(spec ~= nil and #errors == 0, table.concat(errors, "\n"))
-		t.expect(spec.slug == "kite-rush" and #spec.zones == 3 and spec.train.cooldown == 0.2)
+		t.expect(spec.slug == "kite-rush" and #spec.zones == 8 and spec.train.cooldown == 0.2)
 	end)
 
 	t.test("invalid specs fail with the field name", function()
