@@ -75,6 +75,7 @@ local SPECS = {
 	RaidWorld = require("./RaidWorld.spec"),
 	RaidServer = require("./RaidServer.spec"),
 	CritterEgg = require("./CritterEgg.spec"),
+	Patchwork = require("./Patchwork.spec"),
 	Race = require("./Race.spec"),
 	Catch = require("./Catch.spec"),
 	Playtest = require("./Playtest.spec"),
