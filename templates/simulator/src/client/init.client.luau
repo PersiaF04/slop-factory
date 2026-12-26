@@ -726,7 +726,7 @@ if Config.rings then
 		end
 		hoops[i] = hoop
 	end
-	local function paint(n: number)
+	local function paintHoops(n: number)
 		for i, hoop in hoops do
 			hoop.Parent = if run.trail == n and i < run.next then nil else workspace
 			local colour = if i == run.next
@@ -759,7 +759,7 @@ if Config.rings then
 					part.Position = Vector3.new(spot.x, spot.y, spot.z) + ring * spec.radius
 				end
 			end
-			paint(n)
+			paintHoops(n)
 		end
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local kite = player:GetAttribute("KiteAt") or (root and (root :: BasePart).Position)
@@ -767,7 +767,7 @@ if Config.rings then
 			and SkyRings.flyBy(spec, run, n, { x = kite.X, y = kite.Y, z = kite.Z }, anchor, seed)
 		if through then
 			passRing:FireServer(through)
-			paint(n)
+			paintHoops(n)
 		end
 	end)
 end
