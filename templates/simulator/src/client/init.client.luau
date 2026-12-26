@@ -45,6 +45,37 @@ local Ui = require(ReplicatedStorage.Framework.Ui)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 
+-- Kite Rush AFK (#972): when spec publish.afkPlaceId names this place the client runs the
+-- island HUD and returns — the main game's panels, remotes and loops stay off.
+if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
+	require(script.AfkHud).start({
+		config = Config,
+		rules = Rules,
+		slots = Slots,
+		rbx = {
+			Instance = Instance,
+			UDim2 = UDim2,
+			UDim = UDim,
+			Vector2 = Vector2,
+			Color3 = Color3,
+			Enum = Enum,
+		},
+		player = player,
+		remotes = remotes,
+		into = player:WaitForChild("PlayerGui"),
+		onAttr = function(who, attr, fn)
+			who:GetAttributeChangedSignal(attr):Connect(fn)
+		end,
+		bind = function(b, fn)
+			b.Activated:Connect(fn)
+		end,
+		fit = function(node, at, i)
+			Fit.apply(node, at, i)
+		end,
+	})
+	return
+end
+
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar

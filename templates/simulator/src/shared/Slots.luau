@@ -59,6 +59,18 @@ toast.text[2], toast.overlay, toast.group = 2, true, "front"
 -- Tangle duels (#852 G): the swinging-marker bar both tangled players tap, over the HUD.
 local tangleBar = slot(0.6, 0.12, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap when it's centred!"
 tangleBar.overlay, tangleBar.group = true, "front"
+-- The AFK island's own HUD (#972): only ever drawn in the AFK place, so every element is a
+-- front overlay — it may share rows the main HUD's slots measure against.
+local afkNotice = slot(0.92, 0.06, 0.5, 0.08, 0.5, 0, 34) -- "While you were away: +14.4K Breeze"
+local afkClock = slot(0.4, 0.06, 0.5, 0.15, 0.5, 0, 16) -- "AFK Island 59:59"
+local afkChest = tap(0.2, 0.15, 0.185, 0.4, 7) -- "Chest 4\n+1.2K" — a stepped row of four
+local afkSpin = tap(0.34, 0.15, 0.5, 0.78, 13) -- "Spin in 59:59"
+local afkStay = tap(0.3, 0.15, 0.5, 0.57, 12) -- "Tap to stay!"
+local afkBack = tap(0.42, 0.15, 0.5, 0.95, 17) -- "Back to Kite Rush"
+afkChest.text[2], afkChest.step, afkChest.count = 2, { 0.21, 0 }, 4
+for _, s in { afkNotice, afkClock, afkChest, afkSpin, afkStay, afkBack } do
+	s.overlay, s.group, s.afk = true, "front", true
+end
 
 return {
 	bar = slot(0.45, 0.06, 0.02, 0.09, 0, 0, 18), -- "1.2K Breeze 12 Gems"
@@ -91,4 +103,10 @@ return {
 	tangleBar = tangleBar,
 	train = tap(0.26, 0.16, 0.5, 1, 5),
 	combo = slot(0.28, 0.08, 0.84, 1, 0.5, 1, 9), -- "Combo x25", beside Train
+	afkNotice = afkNotice,
+	afkClock = afkClock,
+	afkChest = afkChest,
+	afkSpin = afkSpin,
+	afkStay = afkStay,
+	afkBack = afkBack,
 }
