@@ -1,939 +1,294 @@
 {
-	"$comment": "Spec for templates/simulator. Validated by tools/factory/schema.luau (JSON Schema subset).",
-	"type": "object",
-	"additionalProperties": false,
-	"required": [
-		"template",
-		"name",
-		"slug",
-		"theme",
-		"currencies",
-		"train",
-		"zones",
-		"rebirth",
-		"collection",
-		"egg",
-		"upgrade",
-		"inventory",
-		"monetization"
-	],
-	"properties": {
-		"template": {
-			"enum": [
-				"simulator"
-			]
-		},
-		"name": {
-			"type": "string",
-			"minLength": 1
-		},
-		"slug": {
-			"type": "string",
-			"x-luaPattern": "^[a-z][a-z0-9%-]*$"
-		},
-		"publish": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"universeId",
-				"devPlaceId",
-				"livePlaceId"
-			],
-			"properties": {
-				"universeId": {
-					"type": "integer",
-					"minimum": 1
-				},
-				"devPlaceId": {
-					"type": "integer",
-					"minimum": 1
-				},
-				"livePlaceId": {
-					"type": "integer",
-					"minimum": 1
-				}
-			}
-		},
-		"saveVersion": {
-			"type": "integer",
-			"minimum": 1
-		},
-		"art": {
-			"type": "object",
-			"$comment": "Model asset ids by collectible or enemy id, written by factory art"
-		},
-		"assets": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"icon",
-				"thumbnail",
-				"sfx"
-			],
-			"properties": {
-				"icon": {
-					"type": "integer",
-					"minimum": 0
-				},
-				"thumbnail": {
-					"type": "integer",
-					"minimum": 0
-				},
-				"sfx": {
-					"type": "object"
-				}
-			}
-		},
-		"theme": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"primary",
-				"accent"
-			],
-			"properties": {
-				"primary": {
-					"type": "string",
-					"x-luaPattern": "^#%x%x%x%x%x%x$"
-				},
-				"accent": {
-					"type": "string",
-					"x-luaPattern": "^#%x%x%x%x%x%x$"
-				}
-			}
-		},
-		"currencies": {
-			"type": "array",
-			"minItems": 1,
-			"items": {
-				"type": "string",
-				"x-luaPattern": "^%u%a*$"
-			}
-		},
-		"train": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"currency",
-				"base",
-				"cooldown"
-			],
-			"properties": {
-				"currency": {
-					"type": "string"
-				},
-				"base": {
-					"type": "integer",
-					"minimum": 1
-				},
-				"cooldown": {
-					"type": "number",
-					"exclusiveMinimum": 0
-				},
-				"gust": {
-					"type": "boolean",
-					"$comment": "Gust Riding (#852): Train also takes hold-and-release pulls, x3 to x10 on a wind gust"
-				}
-			}
-		},
-		"codes": {
-			"type": "array",
-			"$comment": "Redeem codes (#843): typed in the HUD's Codes row, granted once per save by the server's RedeemCode RemoteFunction.",
-			"items": {
-				"type": "object",
-				"additionalProperties": false,
-				"required": [
-					"code",
-					"reward"
-				],
-				"properties": {
-					"code": {
-						"type": "string",
-						"minLength": 1
-					},
-					"expires": {
-						"type": "integer",
-						"minimum": 0,
-						"$comment": "UTC seconds after which the code refuses"
-					},
-					"reward": {
-						"type": "object",
-						"additionalProperties": false,
-						"properties": {
-							"currency": {
-								"type": "string"
-							},
-							"amount": {
-								"type": "number",
-								"exclusiveMinimum": 0
-							},
-							"pet": {
-								"type": "string",
-								"$comment": "A collection.collectibles id"
-							}
-						}
-					}
-				}
-			}
-		},
-		"workshop": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"parts",
-				"dropChance"
-			],
-			"$comment": "Kite Workshop (#852 lane F): parts a kite is crafted from, one per slot (simulator Workshop).",
-			"properties": {
-				"dropChance": {
-					"type": "number",
-					"exclusiveMinimum": 0,
-					"maximum": 1
-				},
-				"shiny": {
-					"type": "object",
-					"additionalProperties": false,
-					"required": [
-						"chance",
-						"mult",
-						"rarities"
-					],
-					"$comment": "a dropped part of one of these rarities comes shiny at this chance; a shiny part's bonus is times mult",
-					"properties": {
-						"chance": {
-							"type": "number",
-							"exclusiveMinimum": 0,
-							"maximum": 1
-						},
-						"mult": {
-							"type": "number",
-							"exclusiveMinimum": 1
-						},
-						"rarities": {
-							"type": "array",
-							"minItems": 1,
-							"items": {
-								"type": "string"
-							}
-						}
-					}
-				},
-				"parts": {
-					"type": "array",
-					"minItems": 4,
-					"items": {
-						"type": "object",
-						"additionalProperties": false,
-						"required": [
-							"id",
-							"name",
-							"slot",
-							"rarity",
-							"bonus"
-						],
-						"properties": {
-							"id": {
-								"type": "string",
-								"x-luaPattern": "^[a-z][a-z0-9_]*$"
-							},
-							"name": {
-								"type": "string",
-								"minLength": 1
-							},
-							"slot": {
-								"enum": [
-									"sail",
-									"frame",
-									"tail",
-									"charm"
-								]
-							},
-							"rarity": {
-								"type": "string"
-							},
-							"bonus": {
-								"type": "number",
-								"exclusiveMinimum": 0
-							}
-						}
-					}
-				}
-			}
-		},
-		"journey": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"nodes",
-				"step",
-				"growth",
-				"points",
-				"rewards"
-			],
-			"$comment": "Sky Journey (#852 lane E): a free reward track of nodes the quest kinds earn points toward (simulator SkyJourney).",
-			"properties": {
-				"nodes": {
-					"type": "integer",
-					"minimum": 1
-				},
-				"step": {
-					"type": "number",
-					"exclusiveMinimum": 0,
-					"$comment": "points to the first node"
-				},
-				"growth": {
-					"type": "number",
-					"minimum": 1,
-					"$comment": "each gap is this times the last"
-				},
-				"points": {
-					"type": "object",
-					"additionalProperties": false,
-					"$comment": "points per unit of a quest kind (Quests.KINDS)",
-					"properties": {
-						"train": {
-							"type": "number",
-							"minimum": 0
-						},
-						"earn": {
-							"type": "number",
-							"minimum": 0
-						},
-						"hatch": {
-							"type": "number",
-							"minimum": 0
-						},
-						"unlockZone": {
-							"type": "number",
-							"minimum": 0
-						},
-						"rebirth": {
-							"type": "number",
-							"minimum": 0
-						},
-						"playMinutes": {
-							"type": "number",
-							"minimum": 0
-						}
-					}
-				},
-				"rewards": {
-					"type": "array",
-					"minItems": 1,
-					"items": {
-						"type": "object",
-						"additionalProperties": false,
-						"properties": {
-							"currency": {
-								"type": "string"
-							},
-							"amount": {
-								"type": "number",
-								"exclusiveMinimum": 0
-							},
-							"boost": {
-								"type": "string"
-							},
-							"minutes": {
-								"type": "number",
-								"exclusiveMinimum": 0
-							}
-						}
-					}
-				}
-			}
-		},
-		"rings": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"every",
-				"open",
-				"count",
-				"radius",
-				"pay",
-				"full",
-				"rare"
-			],
-			"$comment": "Sky Rings (#852 lane D): a ring trail opens on a schedule; steering through it pays a Breeze shower (simulator SkyRings).",
-			"properties": {
-				"every": {
-					"type": "number",
-					"exclusiveMinimum": 0
-				},
-				"open": {
-					"type": "number",
-					"exclusiveMinimum": 0
-				},
-				"count": {
-					"type": "integer",
-					"minimum": 1
-				},
-				"radius": {
-					"type": "number",
-					"exclusiveMinimum": 0
-				},
-				"pay": {
-					"type": "number",
-					"exclusiveMinimum": 0
-				},
-				"full": {
-					"type": "number",
-					"minimum": 1
-				},
-				"rare": {
-					"type": "number",
-					"minimum": 0,
-					"maximum": 1
-				}
-			}
-		},
-		"tangle": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"reach",
-				"period",
-				"window",
-				"cooldown",
-				"bonus"
-			],
-			"$comment": "Tangle duels (#852 lane G): kites that fly close tangle into a short timing game; the winner gets a small Breeze bonus (simulator TangleDuel).",
-			"properties": {
-				"reach": {
-					"type": "number",
-					"exclusiveMinimum": 0
-				},
-				"period": {
-					"type": "number",
-					"exclusiveMinimum": 0
-				},
-				"window": {
-					"type": "number",
-					"exclusiveMinimum": 0
-				},
-				"cooldown": {
-					"type": "number",
-					"exclusiveMinimum": 0
-				},
-				"bonus": {
-					"type": "number",
-					"exclusiveMinimum": 0
-				}
-			}
-		},
-		"quests": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"daily",
-				"weekly"
-			],
-			"$comment": "Daily challenges and weekly quests (#849): picks per UTC day and ISO week from each pool (framework Quests).",
-			"properties": {
-				"daily": {
-					"type": "object",
-					"additionalProperties": false,
-					"required": [
-						"picks",
-						"pool"
-					],
-					"properties": {
-						"picks": {
-							"type": "integer",
-							"minimum": 1
-						},
-						"pool": {
-							"type": "array",
-							"minItems": 1,
-							"items": {
-								"type": "object",
-								"additionalProperties": false,
-								"required": [
-									"id",
-									"kind",
-									"goal",
-									"reward"
-								],
-								"properties": {
-									"id": {
-										"type": "string",
-										"x-luaPattern": "^[a-z][a-z0-9_]*$"
-									},
-									"kind": {
-										"enum": [
-											"train",
-											"earn",
-											"hatch",
-											"unlockZone",
-											"rebirth",
-											"playMinutes"
-										]
-									},
-									"goal": {
-										"type": "number",
-										"exclusiveMinimum": 0
-									},
-									"reward": {
-										"type": "object",
-										"additionalProperties": false,
-										"properties": {
-											"currency": {
-												"type": "string"
-											},
-											"amount": {
-												"type": "number",
-												"exclusiveMinimum": 0
-											},
-											"boost": {
-												"type": "string",
-												"$comment": "a timed boost, e.g. luck or breeze"
-											},
-											"minutes": {
-												"type": "number",
-												"exclusiveMinimum": 0
-											}
-										}
-									}
-								}
-							}
-						}
-					}
-				},
-				"weekly": {
-					"type": "object",
-					"additionalProperties": false,
-					"required": [
-						"picks",
-						"pool"
-					],
-					"properties": {
-						"picks": {
-							"type": "integer",
-							"minimum": 1
-						},
-						"pool": {
-							"type": "array",
-							"minItems": 1,
-							"items": {
-								"type": "object",
-								"additionalProperties": false,
-								"required": [
-									"id",
-									"kind",
-									"goal",
-									"reward"
-								],
-								"properties": {
-									"id": {
-										"type": "string",
-										"x-luaPattern": "^[a-z][a-z0-9_]*$"
-									},
-									"kind": {
-										"enum": [
-											"train",
-											"earn",
-											"hatch",
-											"unlockZone",
-											"rebirth",
-											"playMinutes"
-										]
-									},
-									"goal": {
-										"type": "number",
-										"exclusiveMinimum": 0
-									},
-									"reward": {
-										"type": "object",
-										"additionalProperties": false,
-										"properties": {
-											"currency": {
-												"type": "string"
-											},
-											"amount": {
-												"type": "number",
-												"exclusiveMinimum": 0
-											},
-											"boost": {
-												"type": "string",
-												"$comment": "a timed boost, e.g. luck or breeze"
-											},
-											"minutes": {
-												"type": "number",
-												"exclusiveMinimum": 0
-											}
-										}
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		},
-		"zones": {
-			"type": "array",
-			"minItems": 1,
-			"items": {
-				"type": "object",
-				"additionalProperties": false,
-				"required": [
-					"id",
-					"name",
-					"cost",
-					"bonus"
-				],
-				"properties": {
-					"id": {
-						"type": "string",
-						"x-luaPattern": "^[a-z][a-z0-9_]*$"
-					},
-					"name": {
-						"type": "string",
-						"minLength": 1
-					},
-					"cost": {
-						"type": "integer",
-						"minimum": 0
-					},
-					"bonus": {
-						"type": "number",
-						"minimum": 0
-					},
-					"rebirths": {
-						"type": "integer",
-						"minimum": 0,
-						"$comment": "Rebirths needed before the zone can be bought"
-					},
-					"scenery": {
-						"type": "array",
-						"minItems": 1,
-						"$comment": "Props scattered over the zone (#852 H3); the enum is World.SCENERY_KINDS",
-						"items": {
-							"enum": [
-								"Tree",
-								"Rock",
-								"Crystal",
-								"JellyTree",
-								"NoodleCoral",
-								"MeatballBoulder",
-								"Toaster",
-								"YarnBall",
-								"FaceStone"
-							]
-						}
-					},
-					"egg": {
-						"type": "object",
-						"additionalProperties": false,
-						"required": [
-							"name",
-							"cost"
-						],
-						"$comment": "The egg sold in this zone, paid in egg.currency; collectibles name it by their `zone`",
-						"properties": {
-							"name": {
-								"type": "string",
-								"minLength": 1
-							},
-							"cost": {
-								"type": "integer",
-								"minimum": 1
-							}
-						}
-					}
-				}
-			}
-		},
-		"rebirth": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"currency",
-				"baseCost",
-				"growth",
-				"bonusPerRebirth",
-				"reset"
-			],
-			"properties": {
-				"currency": {
-					"type": "string"
-				},
-				"baseCost": {
-					"type": "integer",
-					"minimum": 1
-				},
-				"growth": {
-					"type": "number",
-					"minimum": 1
-				},
-				"bonusPerRebirth": {
-					"type": "number",
-					"minimum": 0
-				},
-				"reset": {
-					"type": "array",
-					"items": {
-						"type": "string"
-					}
-				},
-				"perks": {
-					"type": "array",
-					"$comment": "Milestone perks (#976): {at, perk, amount?}, stacked; titles every 50 past 100 are generated, not listed",
-					"items": {
-						"type": "object",
-						"additionalProperties": false,
-						"required": [
-							"at",
-							"perk"
-						],
-						"properties": {
-							"at": {
-								"type": "integer",
-								"minimum": 1
-							},
-							"perk": {
-								"enum": [
-									"critterSlot",
-									"autoTrain",
-									"eggLuck",
-									"kiteTrail",
-									"dailySpin",
-									"goldenBreeze",
-									"cosmicRebirth"
-								]
-							},
-							"amount": {
-								"type": "number",
-								"exclusiveMinimum": 0
-							}
-						}
-					}
-				}
-			}
-		},
-		"collection": {
-			"type": "object",
-			"required": [
-				"rarities",
-				"collectibles"
-			]
-		},
-		"egg": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"name",
-				"currency",
-				"cost"
-			],
-			"properties": {
-				"name": {
-					"type": "string",
-					"minLength": 1
-				},
-				"currency": {
-					"type": "string"
-				},
-				"cost": {
-					"type": "integer",
-					"minimum": 1
-				}
-			}
-		},
-		"upgrade": {
-			"$comment": "Repeatable training upgrade: level n costs floor(cost * growth^n) and adds bonus to the upgrade multiplier; rebirth resets it.",
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"name",
-				"cost",
-				"growth",
-				"bonus"
-			],
-			"properties": {
-				"name": {
-					"type": "string",
-					"minLength": 1
-				},
-				"cost": {
-					"type": "integer",
-					"minimum": 1
-				},
-				"growth": {
-					"type": "number",
-					"exclusiveMinimum": 1
-				},
-				"bonus": {
-					"type": "number",
-					"exclusiveMinimum": 0
-				}
-			}
-		},
-		"inventory": {
-			"type": "object",
-			"additionalProperties": false,
-			"required": [
-				"capacity",
-				"slots"
-			],
-			"properties": {
-				"capacity": {
-					"type": "integer",
-					"minimum": 1
-				},
-				"slots": {
-					"type": "integer",
-					"minimum": 1
-				}
-			}
-		},
-		"monetization": {
-			"type": "object",
-			"required": [
-				"products",
-				"passes"
-			]
-		},
-		"event": {
-			"$comment": "Breeze Rush (#846): a timed race for the most server-confirmed train-currency gains; defaults fill when the block is missing.",
-			"type": "object",
-			"additionalProperties": false,
-			"properties": {
-				"every": {
-					"type": "integer",
-					"exclusiveMinimum": 0
-				},
-				"window": {
-					"type": "integer",
-					"exclusiveMinimum": 0
-				},
-				"perk": {
-					"type": "object",
-					"additionalProperties": false,
-					"properties": {
-						"name": {
-							"type": "string",
-							"minLength": 1
-						},
-						"boost": {
-							"type": "number",
-							"minimum": 0
-						},
-						"lasts": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						}
-					}
-				}
-			}
-		},
-		"minigames": {
-			"$comment": "Mini-games (#888): a Storm Pinata the whole server clicks to burst, and a per-zone Sky Obby chest. Payouts are in un-multiplied trains; the gain path scales them.",
-			"type": "object",
-			"additionalProperties": false,
-			"properties": {
-				"pinata": {
-					"type": "object",
-					"additionalProperties": false,
-					"properties": {
-						"every": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						},
-						"window": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						},
-						"hits": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						},
-						"orbs": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						},
-						"pot": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						}
-					}
-				},
-				"obby": {
-					"type": "object",
-					"additionalProperties": false,
-					"properties": {
-						"cooldown": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						},
-						"reward": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						}
-					}
-				},
-				"gust": {
-					"$comment": "Gust Catch: `stars` falling stars rain for `window` seconds every `every`; each catch pays `pay` un-multiplied trains.",
-					"type": "object",
-					"additionalProperties": false,
-					"properties": {
-						"every": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						},
-						"window": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						},
-						"stars": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						},
-						"pay": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						}
-					}
-				},
-				"race": {
-					"$comment": "Kite Race: racers wait on the lobby pad for `lobby` seconds before each `every`-second round, fly `course` studs, and the podium pays `prizes` in `currency`.",
-					"type": "object",
-					"additionalProperties": false,
-					"properties": {
-						"every": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						},
-						"lobby": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						},
-						"course": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						},
-						"lanes": {
-							"type": "integer",
-							"exclusiveMinimum": 0
-						},
-						"speed": {
-							"type": "number",
-							"exclusiveMinimum": 0
-						},
-						"currency": {
-							"type": "string"
-						},
-						"prizes": {
-							"type": "array",
-							"items": {
-								"type": "integer",
-								"exclusiveMinimum": 0
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+  "$comment": "Spec for templates/simulator. Validated by tools/factory/schema.luau (JSON Schema subset).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["template", "name", "slug", "theme", "currencies", "train", "zones", "rebirth", "collection", "egg", "upgrade", "inventory", "monetization"],
+  "properties": {
+    "template": { "enum": ["simulator"] },
+    "name": { "type": "string", "minLength": 1 },
+    "slug": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9%-]*$" },
+    "publish": {
+      "type": "object", "additionalProperties": false, "required": ["universeId", "devPlaceId", "livePlaceId"],
+      "properties": { "universeId": { "type": "integer", "minimum": 1 }, "devPlaceId": { "type": "integer", "minimum": 1 }, "livePlaceId": { "type": "integer", "minimum": 1 } }
+    },
+    "saveVersion": { "type": "integer", "minimum": 1 },
+    "art": { "type": "object", "$comment": "Model asset ids by collectible or enemy id, written by factory art" },
+    "assets": {"type": "object", "additionalProperties": false, "required": ["icon", "thumbnail", "sfx"], "properties": {"icon": {"type": "integer", "minimum": 0}, "thumbnail": {"type": "integer", "minimum": 0}, "sfx": {"type": "object"}}},
+    "theme": {
+      "type": "object", "additionalProperties": false, "required": ["primary", "accent"],
+      "properties": {
+        "primary": { "type": "string", "x-luaPattern": "^#%x%x%x%x%x%x$" },
+        "accent": { "type": "string", "x-luaPattern": "^#%x%x%x%x%x%x$" }
+      }
+    },
+    "currencies": { "type": "array", "minItems": 1, "items": { "type": "string", "x-luaPattern": "^%u%a*$" } },
+    "train": {
+      "type": "object", "additionalProperties": false, "required": ["currency", "base", "cooldown"],
+      "properties": {
+        "currency": { "type": "string" },
+        "base": { "type": "integer", "minimum": 1 },
+        "cooldown": { "type": "number", "exclusiveMinimum": 0 },
+        "gust": { "type": "boolean", "$comment": "Gust Riding (#852): Train also takes hold-and-release pulls, x3 to x10 on a wind gust" }
+      }
+    },
+    "codes": {
+      "type": "array", "$comment": "Redeem codes (#843): typed in the HUD's Codes row, granted once per save by the server's RedeemCode RemoteFunction.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["code", "reward"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1 },
+          "expires": { "type": "integer", "minimum": 0, "$comment": "UTC seconds after which the code refuses" },
+          "reward": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "currency": { "type": "string" },
+              "amount": { "type": "number", "exclusiveMinimum": 0 },
+              "pet": { "type": "string", "$comment": "A collection.collectibles id" }
+            }
+          }
+        }
+      }
+    },
+    "workshop": {
+      "type": "object", "additionalProperties": false, "required": ["parts", "dropChance"],
+      "$comment": "Kite Workshop (#852 lane F): parts a kite is crafted from, one per slot (simulator Workshop).",
+      "properties": { "dropChance": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "shiny": { "type": "object", "additionalProperties": false, "required": ["chance", "mult", "rarities"],
+          "$comment": "a dropped part of one of these rarities comes shiny at this chance; a shiny part's bonus is times mult",
+          "properties": { "chance": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "mult": { "type": "number", "exclusiveMinimum": 1 },
+            "rarities": { "type": "array", "minItems": 1, "items": { "type": "string" } } } },
+        "parts": { "type": "array", "minItems": 4, "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name", "slot", "rarity", "bonus"],
+        "properties": {
+          "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+          "name": { "type": "string", "minLength": 1 },
+          "slot": { "enum": ["sail", "frame", "tail", "charm"] },
+          "rarity": { "type": "string" },
+          "bonus": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      } } }
+    },
+    "journey": {
+      "type": "object", "additionalProperties": false, "required": ["nodes", "step", "growth", "points", "rewards"],
+      "$comment": "Sky Journey (#852 lane E): a free reward track of nodes the quest kinds earn points toward (simulator SkyJourney).",
+      "properties": {
+        "nodes": { "type": "integer", "minimum": 1 },
+        "step": { "type": "number", "exclusiveMinimum": 0, "$comment": "points to the first node" },
+        "growth": { "type": "number", "minimum": 1, "$comment": "each gap is this times the last" },
+        "points": { "type": "object", "additionalProperties": false, "$comment": "points per unit of a quest kind (Quests.KINDS)", "properties": {
+          "train": { "type": "number", "minimum": 0 }, "earn": { "type": "number", "minimum": 0 }, "hatch": { "type": "number", "minimum": 0 },
+          "unlockZone": { "type": "number", "minimum": 0 }, "rebirth": { "type": "number", "minimum": 0 }, "playMinutes": { "type": "number", "minimum": 0 }
+        } },
+        "rewards": { "type": "array", "minItems": 1, "items": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "currency": { "type": "string" }, "amount": { "type": "number", "exclusiveMinimum": 0 },
+            "boost": { "type": "string" }, "minutes": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        } }
+      }
+    },
+    "rings": {
+      "type": "object", "additionalProperties": false, "required": ["every", "open", "count", "radius", "pay", "full", "rare"],
+      "$comment": "Sky Rings (#852 lane D): a ring trail opens on a schedule; steering through it pays a Breeze shower (simulator SkyRings).",
+      "properties": {
+        "every": { "type": "number", "exclusiveMinimum": 0 },
+        "open": { "type": "number", "exclusiveMinimum": 0 },
+        "count": { "type": "integer", "minimum": 1 },
+        "radius": { "type": "number", "exclusiveMinimum": 0 },
+        "pay": { "type": "number", "exclusiveMinimum": 0 },
+        "full": { "type": "number", "minimum": 1 },
+        "rare": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "tangle": {
+      "type": "object", "additionalProperties": false, "required": ["reach", "period", "window", "cooldown", "bonus"],
+      "$comment": "Tangle duels (#852 lane G): kites that fly close tangle into a short timing game; the winner gets a small Breeze bonus (simulator TangleDuel).",
+      "properties": {
+        "reach": { "type": "number", "exclusiveMinimum": 0 },
+        "period": { "type": "number", "exclusiveMinimum": 0 },
+        "window": { "type": "number", "exclusiveMinimum": 0 },
+        "cooldown": { "type": "number", "exclusiveMinimum": 0 },
+        "bonus": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "quests": {
+      "type": "object", "additionalProperties": false, "required": ["daily", "weekly"],
+      "$comment": "Daily challenges and weekly quests (#849): picks per UTC day and ISO week from each pool (framework Quests).",
+      "properties": { "daily": {
+        "type": "object", "additionalProperties": false, "required": ["picks", "pool"],
+        "properties": {
+          "picks": { "type": "integer", "minimum": 1 },
+          "pool": { "type": "array", "minItems": 1, "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "kind", "goal", "reward"],
+            "properties": {
+              "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+              "kind": { "enum": ["train", "earn", "hatch", "unlockZone", "rebirth", "playMinutes"] },
+              "goal": { "type": "number", "exclusiveMinimum": 0 },
+              "reward": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "currency": { "type": "string" }, "amount": { "type": "number", "exclusiveMinimum": 0 },
+                  "boost": { "type": "string", "$comment": "a timed boost, e.g. luck or breeze" }, "minutes": { "type": "number", "exclusiveMinimum": 0 }
+                }
+              }
+            }
+          } }
+        }
+      }, "weekly": {
+        "type": "object", "additionalProperties": false, "required": ["picks", "pool"],
+        "properties": {
+          "picks": { "type": "integer", "minimum": 1 },
+          "pool": { "type": "array", "minItems": 1, "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "kind", "goal", "reward"],
+            "properties": {
+              "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+              "kind": { "enum": ["train", "earn", "hatch", "unlockZone", "rebirth", "playMinutes"] },
+              "goal": { "type": "number", "exclusiveMinimum": 0 },
+              "reward": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "currency": { "type": "string" }, "amount": { "type": "number", "exclusiveMinimum": 0 },
+                  "boost": { "type": "string", "$comment": "a timed boost, e.g. luck or breeze" }, "minutes": { "type": "number", "exclusiveMinimum": 0 }
+                }
+              }
+            }
+          } }
+        }
+      } }
+    },
+    "zones": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name", "cost", "bonus"],
+        "properties": {
+          "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+          "name": { "type": "string", "minLength": 1 },
+          "cost": { "type": "integer", "minimum": 0 },
+          "bonus": { "type": "number", "minimum": 0 },
+          "rebirths": { "type": "integer", "minimum": 0, "$comment": "Rebirths needed before the zone can be bought" },
+          "scenery": {
+            "type": "array", "minItems": 1, "$comment": "Props scattered over the zone (#852 H3); the enum is World.SCENERY_KINDS",
+            "items": { "enum": ["Tree", "Rock", "Crystal", "JellyTree", "NoodleCoral", "MeatballBoulder", "Toaster", "YarnBall", "FaceStone"] }
+          },
+          "egg": {
+            "type": "object", "additionalProperties": false, "required": ["name", "cost"], "$comment": "The egg sold in this zone, paid in egg.currency; collectibles name it by their `zone`",
+            "properties": { "name": { "type": "string", "minLength": 1 }, "cost": { "type": "integer", "minimum": 1 } }
+          }
+        }
+      }
+    },
+    "rebirth": {
+      "type": "object", "additionalProperties": false, "required": ["currency", "baseCost", "growth", "bonusPerRebirth", "reset"],
+      "properties": {
+        "currency": { "type": "string" },
+        "baseCost": { "type": "integer", "minimum": 1 },
+        "growth": { "type": "number", "minimum": 1 },
+        "bonusPerRebirth": { "type": "number", "minimum": 0 },
+        "reset": { "type": "array", "items": { "type": "string" } },
+        "perks": {
+          "type": "array",
+          "$comment": "Milestone perks (#976): { at, perk, amount? }, stacked; titles every 50 past 100 are generated",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["at", "perk"],
+            "properties": {
+              "at": { "type": "integer", "minimum": 1 },
+              "perk": { "enum": ["critterSlot", "autoTrain", "eggLuck", "kiteTrail", "dailySpin", "goldenBreeze", "cosmicRebirth"] },
+              "amount": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "collection": { "type": "object", "required": ["rarities", "collectibles"] },
+    "egg": {
+      "type": "object", "additionalProperties": false, "required": ["name", "currency", "cost"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "currency": { "type": "string" },
+        "cost": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "upgrade": {
+      "$comment": "Repeatable training upgrade: level n costs floor(cost * growth^n) and adds bonus to the upgrade multiplier; rebirth resets it.",
+      "type": "object", "additionalProperties": false, "required": ["name", "cost", "growth", "bonus"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "cost": { "type": "integer", "minimum": 1 },
+        "growth": { "type": "number", "exclusiveMinimum": 1 },
+        "bonus": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "inventory": {
+      "type": "object", "additionalProperties": false, "required": ["capacity", "slots"],
+      "properties": { "capacity": { "type": "integer", "minimum": 1 }, "slots": { "type": "integer", "minimum": 1 } }
+    },
+    "monetization": { "type": "object", "required": ["products", "passes"] },
+    "event": {
+      "$comment": "Breeze Rush (#846): a timed race for the most server-confirmed train-currency gains; defaults fill when the block is missing.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "every": { "type": "integer", "exclusiveMinimum": 0 },
+        "window": { "type": "integer", "exclusiveMinimum": 0 },
+        "perk": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "boost": { "type": "number", "minimum": 0 },
+            "lasts": { "type": "integer", "exclusiveMinimum": 0 }
+          }
+        }
+      }
+    },
+    "minigames": {
+      "$comment": "Mini-games (#888): a Storm Pinata the whole server clicks to burst, and a per-zone Sky Obby chest. Payouts are in un-multiplied trains; the gain path scales them.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "pinata": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "every": { "type": "integer", "exclusiveMinimum": 0 },
+            "window": { "type": "integer", "exclusiveMinimum": 0 },
+            "hits": { "type": "integer", "exclusiveMinimum": 0 },
+            "orbs": { "type": "integer", "exclusiveMinimum": 0 },
+            "pot": { "type": "integer", "exclusiveMinimum": 0 }
+          }
+        },
+        "obby": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "cooldown": { "type": "integer", "exclusiveMinimum": 0 },
+            "reward": { "type": "integer", "exclusiveMinimum": 0 }
+          }
+        },
+        "gust": {
+          "$comment": "Gust Catch: `stars` falling stars rain for `window` seconds every `every`; each catch pays `pay` un-multiplied trains.",
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "every": { "type": "integer", "exclusiveMinimum": 0 },
+            "window": { "type": "integer", "exclusiveMinimum": 0 },
+            "stars": { "type": "integer", "exclusiveMinimum": 0 },
+            "pay": { "type": "integer", "exclusiveMinimum": 0 }
+          }
+        },
+        "race": {
+          "$comment": "Kite Race: racers wait on the lobby pad for `lobby` seconds before each `every`-second round, fly `course` studs, and the podium pays `prizes` in `currency`.",
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "every": { "type": "integer", "exclusiveMinimum": 0 },
+            "lobby": { "type": "integer", "exclusiveMinimum": 0 },
+            "course": { "type": "integer", "exclusiveMinimum": 0 },
+            "lanes": { "type": "integer", "exclusiveMinimum": 0 },
+            "speed": { "type": "number", "exclusiveMinimum": 0 },
+            "currency": { "type": "string" },
+            "prizes": {
+              "type": "array",
+              "items": { "type": "integer", "exclusiveMinimum": 0 }
+            }
+          }
+        }
+      }
+    }
+  }
 }
