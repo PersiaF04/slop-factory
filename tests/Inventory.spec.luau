@@ -41,6 +41,8 @@ return function(t)
 			inventory:setEquipped(data, c, true) and #inventory:equipped(data) == 2,
 			"slot freed"
 		)
+		data.inventory[c].power = 2 -- an item's own power (an event critter, #981) wins
+		t.expect(table.find(inventory:bonuses(data), 2) ~= nil, "stored power")
 	end)
 
 	t.test("slots may be a function of the save, for rebirth perk slots (#976)", function()
