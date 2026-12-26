@@ -9,7 +9,7 @@ Applies to every human and agent working in this repo.
 - **Tests with every change.** New behaviour ships with a Lune spec in `tests/`. Never weaken lint, types or tests to get green.
 - **Honest validation.** Say what you ran and what you didn't. Never claim green you have not seen.
 - **Conventional Commits** (`feat(framework): ...`, `fix: ...`, `chore: ...`, `ci: ...`, `docs: ...`).
-- **Small PRs.** 50-150 changed lines, never over 200 including tests. Bigger work is a stacked series; each part green on its own. PR bodies start `Closes #N` (stack: `Part k/n of #N`).
+- **Small PRs.** 50-150 changed lines, never over 200 including tests. Bigger work is a stacked series; each part green on its own. Generated outputs the specs regenerate and golden-test (`games/*/Config.luau`, `Localization.csv`, `art.prompts.json`, `default.project.json`) and lockfiles do not count toward the cap. PR bodies start `Closes #N` (stack: `Part k/n of #N`).
 - **Docs move with code.** A new box or arrow updates `docs/architecture/` and the README in the same PR.
 
 ## Content rules
