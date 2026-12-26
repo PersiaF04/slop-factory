@@ -2,6 +2,19 @@
 -- clients only send intents through guarded remotes.
 local BadgeService = game:GetService("BadgeService")
 local DataStoreService = game:GetService("DataStoreService")
+-- An unpublished place file has no DataStores, and GetDataStore throws there, which stopped
+-- the server before it built the world. Every store use is pcalled, so a stand-in whose calls
+-- fail keeps live ops and leaderboards quiet and the game playable.
+local function store(get: () -> any): any
+	local ok, found = pcall(get)
+	if ok then
+		return found
+	end
+	local function unavailable()
+		error("DataStores unavailable in an unpublished place", 2)
+	end
+	return { GetAsync = unavailable, SetAsync = unavailable, GetSortedAsync = unavailable }
+end
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -248,7 +261,9 @@ local live = LiveOps.start({
 	saves = saves,
 	economy = economy,
 	multipliers = multipliers,
-	store = DataStoreService:GetDataStore(LiveOps.STORE),
+	store = store(function()
+		return DataStoreService:GetDataStore(LiveOps.STORE)
+	end),
 	analytics = analytics,
 }, remotes)
 
@@ -988,7 +1003,9 @@ if Rules.minigames(Config).gust then
 	local field = Instance.new("Folder")
 	field.Name, field.Parent = "GustCatch", games
 	gustBoard = Leaderboards.new(
-		DataStoreService:GetOrderedDataStore(`{Config.name}_GustStars`),
+		store(function()
+			return DataStoreService:GetOrderedDataStore(`{Config.name}_GustStars`)
+		end),
 		{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
 	)
 	local catch -- forward-declared: the open handler below collects through it
@@ -1047,7 +1064,9 @@ end
 -- on leave and through Milestones when a moment marks; the client panel pulls pages
 -- through the guarded LeaderboardRequest remote (#324).
 local board = Leaderboards.new(
-	DataStoreService:GetOrderedDataStore(`{Config.name}_Rebirths`),
+	store(function()
+		return DataStoreService:GetOrderedDataStore(`{Config.name}_Rebirths`)
+	end),
 	{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
 )
 for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
