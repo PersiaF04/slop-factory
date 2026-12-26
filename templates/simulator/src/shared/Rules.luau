@@ -803,6 +803,7 @@ Rules.JOURNEY_TEXT = {
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
 	quests = "🎁 Quests", -- the present button: weeklies and challenges
+	friends = "+%d%% (%d)", -- friend-multiplier chip: live bonus and friend count (#888)
 	journey = "🪁 Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",

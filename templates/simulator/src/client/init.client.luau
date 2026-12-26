@@ -729,6 +729,7 @@ make("UIListLayout", {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, bar)
 local pills = {}
+local pillFrames = {}
 local staticPill: any = nil -- the event currency's pill (#981): visible only while it runs
 for i, currency in Config.currencies do
 	local hue = if i == 1 then palette.primary else HUE.pets
@@ -750,10 +751,29 @@ for i, currency in Config.currencies do
 	}, pill)
 	make("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 14 }, label)
 	pills[currency] = label
+	pillFrames[currency] = pill
 	if Config.event and currency == Config.event.currency then
 		staticPill = pill
 	end
 end
+-- Pills split the bar evenly among the visible currencies — the event pill only counts
+-- while its event runs (#888: a fourth currency used to overflow the bar's right edge).
+local function sizePills()
+	local n = 0
+	for _, pill in pillFrames do
+		if pill.Visible then
+			n += 1
+		end
+	end
+	if n == 0 then
+		return
+	end
+	local share = UDim2.new(1 / n, -math.ceil(8 * (n - 1) / n), 1, 0)
+	for _, pill in pillFrames do
+		pill.Size = share
+	end
+end
+sizePills()
 local function have(currency: string): number
 	local stats = player:FindFirstChild("leaderstats")
 	local value = stats and stats:FindFirstChild(currency) :: any
@@ -1716,6 +1736,40 @@ for _, attr in { "OnAfk", "AfkGift", "AfkPot" } do
 	player:GetAttributeChangedSignal(attr):Connect(refreshAfk)
 end
 refreshAfk()
+-- Friend-multiplier chip (#888): +perFriend% <currency> per friend in the server (the
+-- spawn sign spells the rule); the server still owns the bonus it actually pays.
+if Config.social and Config.social.friendBonus then
+	local bonus = Config.social.friendBonus
+	local friendChip = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.friend)
+	friendChip.BackgroundTransparency = 0
+	friendChip.BackgroundColor3 = shade
+	friendChip.TextColor3 = Color3.new(1, 1, 1)
+	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, friendChip)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, friendChip)
+	local function refreshFriends(leaving: Player?)
+		local n = 0
+		for _, other in Players:GetPlayers() do
+			-- PlayerRemoving can fire before the roster drops: skip the leaver by name too.
+			if other ~= player and other ~= leaving then
+				local ok, isFriend = pcall(player.IsFriendsWith, player, other.UserId)
+				if ok and isFriend then
+					n += 1
+				end
+			end
+		end
+		n = math.min(n, bonus.maxFriends)
+		friendChip.Text =
+			string.format(Rules.HUD_TEXT.friends, math.floor(n * bonus.perFriend * 100 + 0.5), n)
+		friendChip.Visible = true
+	end
+	task.spawn(refreshFriends) -- IsFriendsWith can yield: keep it off the join path
+	Players.PlayerAdded:Connect(function()
+		task.spawn(refreshFriends)
+	end)
+	Players.PlayerRemoving:Connect(function(leaving)
+		task.spawn(refreshFriends, leaving)
+	end)
+end
 -- Reveal for this player's hatch: rarity-coloured, and the rarer the pet the longer the
 -- slow-mo hold before its name flips in (instant for the commonest, and with reduced motion).
 local rarities = Config.collection.rarities
@@ -2720,6 +2774,7 @@ task.spawn(function()
 		local eventOn, left = Rules.event(Config, now, game.PlaceId)
 		if staticPill then
 			staticPill.Visible = eventOn
+			sizePills() -- the row's shares change as the event pill folds in and out
 		end
 		if eventOn ~= lastEventOn then -- the egg-odds panel and the quest tab follow the window
 			lastEventOn = eventOn
