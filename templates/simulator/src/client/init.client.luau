@@ -484,6 +484,64 @@ for _, group in { Config.monetization.passes or {}, Config.monetization.products
 		perkRows[item.id] = { row = row, pass = isPass }
 	end
 end
+
+-- Codes (#843): a box and a Redeem button at the bottom of the Perks card; the server's
+-- RedeemCode RemoteFunction decides, and the row shows its reply.
+order += 1
+local codeRow = make("Frame", {
+	Size = UDim2.new(1, 0, 0, 84),
+	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.15)),
+	LayoutOrder = order,
+}, perksList)
+make("UICorner", { CornerRadius = UDim.new(0, 12) }, codeRow)
+make("UIStroke", { Color = Color3.fromHex(Theme.lift(HUE.perks, 0.3)), Thickness = 2 }, codeRow)
+local codeMsg = make("TextLabel", {
+	Size = UDim2.new(1, -32, 0.3, 0),
+	Position = UDim2.new(0, 16, 0.64, 0), -- device-check: ignore (inside a slot-placed card)
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextScaled = true,
+	TextTransparency = 0.1,
+	Text = Rules.HUD_TEXT.codeHint,
+}, codeRow)
+make("UITextSizeConstraint", { MaxTextSize = 18 }, codeMsg)
+local codeBox = make("TextBox", {
+	Size = UDim2.new(0.6, -16, 0.52, 0),
+	Position = UDim2.fromOffset(16, 8), -- device-check: ignore (inside a slot-placed card)
+	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.4)),
+	PlaceholderText = Rules.HUD_TEXT.codeBox,
+	Text = "",
+	ClearTextOnFocus = false,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextScaled = true,
+}, codeRow)
+Ui.ink(env, codeBox, "body")
+make("UICorner", { CornerRadius = UDim.new(0, 10) }, codeBox)
+make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 14 }, codeBox)
+local redeemRemote = remotes:WaitForChild("RedeemCode") :: RemoteFunction
+local holder = make("Frame", {
+	Size = UDim2.new(0.36, -12, 0.52, 0),
+	Position = UDim2.new(0.64, 0, 0, 8), -- device-check: ignore (inside a slot-placed card)
+	BackgroundTransparency = 1,
+}, codeRow)
+local redeemBtn = button(Rules.HUD_TEXT.redeem, holder, function()
+	local typed = string.gsub(codeBox.Text, "^%s*(.-)%s*$", "%1")
+	codeMsg.Text = if typed == "" then Rules.HUD_TEXT.codeHint else Rules.HUD_TEXT.codeWait
+	if typed ~= "" then
+		task.spawn(function()
+			local reply = redeemRemote:InvokeServer(typed)
+			if type(reply) == "table" then
+				codeMsg.Text = reply.message or Rules.HUD_TEXT.codeOops
+				if reply.ok then
+					codeBox.Text = ""
+				end
+			else
+				codeMsg.Text = Rules.HUD_TEXT.codeOops
+			end
+		end)
+	end
+end, HUE.perks)
+redeemBtn.Parent.Size = UDim2.fromScale(1, 1)
+
 local function refreshOwned()
 	for id, entry in perkRows do
 		if entry.pass then
