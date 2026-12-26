@@ -65,6 +65,21 @@ return function(t)
 		t.expect(stack.rebirth[1] == Config.rebirth.bonusPerRebirth * 6)
 	end)
 
+	t.test("Fast Hatch halves cooldown and reveal and unlocks triple", function()
+		local config, owns = owning("Fast Hatch")
+		local fast = Rules.passPerk(config, owns, "fastHatch") > 0
+		t.expect(fast and Rules.hatchCooldown(fast) == Rules.hatchCooldown(false) / 2)
+		t.expect(Rules.hatchReveal(3, fast) == 1.5 and Rules.hatchReveal(3, false) == 3)
+		t.expect(Rules.hatchCount(true, fast) == 3 and Rules.hatchCount(true, false) == 1)
+		t.expect(Rules.hatchCount(nil, fast) == 1, "triple only when asked")
+	end)
+
+	t.test("Double Static doubles every event-currency earn", function()
+		local config, owns = owning("Double Static")
+		local perk = Rules.passPerk(config, owns, "eventCurrency")
+		t.expect(Rules.eventEarn(25, perk) == 50 and Rules.eventEarn(25, 0) == 25)
+	end)
+
 	t.test("Rainbow Trail is a cosmetic matched by name", function()
 		local config, owns = owning("Rainbow Trail")
 		t.expect(Rules.passPerk(config, owns, "cosmetic", "rainbowTrail") == 1)
