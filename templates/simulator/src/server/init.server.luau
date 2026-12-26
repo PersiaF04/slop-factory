@@ -522,6 +522,12 @@ if Config.workshop then
 			workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
 		end
 	end)
+	-- FlyKite flies one crafted kite; its bonus joins the gain stack as the `kite` source.
+	remote("FlyKite", { "integer(1,1000)" }, function(player, data, index)
+		if Workshop.fly(data, index) then
+			workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
+		end
+	end)
 end
 
 -- Pet trading: two players tap Trade near each other, offer up to Rules.TRADE.size unequipped

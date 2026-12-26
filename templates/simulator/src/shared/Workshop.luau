@@ -7,7 +7,7 @@ local Workshop = {}
 Workshop.SLOTS = { "sail", "frame", "tail", "charm" }
 
 export type Part = { id: string, name: string, slot: string, rarity: string, bonus: number }
-export type Kite = { parts: { [string]: string }, bonus: number }
+export type Kite = { parts: { [string]: string }, bonus: number, flown: boolean? }
 
 -- What is wrong with a `workshop:` spec block (empty when it is fine): ids unique, each part in a
 -- known slot and rarity with a positive bonus, every slot with a valid part, and a drop chance.
@@ -92,6 +92,28 @@ function Workshop.craft(spec: any, data: any, pick: { [string]: string }): (Kite
 	data.parts, data.kites = owned, data.kites or {}
 	table.insert(data.kites, kite)
 	return kite, nil
+end
+
+-- Flies the save's kite number `index` (only one at a time); false when there is no such kite.
+function Workshop.fly(data: any, index: number): boolean
+	local kites = data.kites or {}
+	if not kites[index] then
+		return false
+	end
+	for i, kite in kites do
+		kite.flown = if i == index then true else nil
+	end
+	return true
+end
+
+-- The flown kite's bonus, the `kite` source of the train gain stack (0 with none flown).
+function Workshop.flown(data: any): number
+	for _, kite in data.kites or {} do
+		if kite.flown then
+			return kite.bonus
+		end
+	end
+	return 0
 end
 
 return Workshop
