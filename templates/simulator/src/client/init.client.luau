@@ -1306,7 +1306,8 @@ for _, zone in Config.zones do
 end
 refreshPassRows()
 -- Event kites (#981): a small Shop section while the event runs, a row per spec kite: Buy for
--- event currency, then Equip, or Flying (tap to land it). Rows key on `id`; the server checks.
+-- event currency, then Equip, or Flying (tap to land it). After the event only owned kites'
+-- rows stay, to switch or land them. Rows key on `id`; the server checks.
 local eventKites, eventSpec: any = section(shopActions, 20), Config -- kites are optional
 local eventKiteItems = {}
 for i, kite in EventKites.list(Config) do
@@ -1329,10 +1330,12 @@ for i, kite in EventKites.list(Config) do
 	eventKiteItems[kite.id] = { item = item, kite = kite }
 end
 local function refreshEventKites()
-	eventKites.Visible = next(eventKiteItems) ~= nil
-		and (Rules.event(Config, math.floor(workspace:GetServerTimeNow()), game.PlaceId))
+	local on = Rules.event(Config, math.floor(workspace:GetServerTimeNow()), game.PlaceId)
 	local owned = string.split(player:GetAttribute("EventKites") or "", ",")
+	local shown = EventKites.shown(Config, owned, on)
+	eventKites.Visible = next(shown) ~= nil
 	for id, row in eventKiteItems do
+		row.item.row.Visible = shown[id] == true
 		if table.find(owned, id) then
 			local flying = player:GetAttribute("EventKite") == id
 			row.item.buy.Text = if flying
