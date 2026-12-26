@@ -1,4 +1,5 @@
 import { Composition, Still } from "remotion";
+import { Skit, type SkitPlan } from "./Skit";
 import { Thumbnail, type Thumb } from "./Thumbnail";
 import { Trailer, type Plan } from "./Trailer";
 
@@ -14,6 +15,14 @@ const fallback: Plan = {
   shots: [{ kind: "title", from: 0, frames: 90, text: "Trailer" }],
 };
 
+// A one-shot stand-in; `lune run tools/skit edit` passes the real plan with --props.
+const skit: SkitPlan = {
+  ...fallback,
+  captions: { color: "#ffffff", background: "#101418" },
+  card: { title: "Skit" },
+  shots: [{ from: 0, frames: 90, clip: "gameplay.mp4", beat: "card", captions: [] }],
+};
+
 const thumb: Thumb = {
   file: "thumb-1.png",
   capture: "capture-1.png",
@@ -27,6 +36,17 @@ export const Root = () => (
       id="Trailer"
       component={Trailer}
       defaultProps={fallback}
+      calculateMetadata={({ props }) => ({
+        fps: props.fps,
+        width: props.width,
+        height: props.height,
+        durationInFrames: props.durationInFrames,
+      })}
+    />
+    <Composition
+      id="Skit"
+      component={Skit}
+      defaultProps={skit}
       calculateMetadata={({ props }) => ({
         fps: props.fps,
         width: props.width,
