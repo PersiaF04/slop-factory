@@ -103,19 +103,20 @@ return function(t)
 	end)
 
 	t.test("the simulator server refreshes, counts every kind and serves ClaimQuest", function()
-		local server =
-			fs.readFile("templates/simulator/src/server/init.server.luau")
-		for _, needle in {
-			"Quests.refresh(data, Config.quests",
-			'questSync.Name = "QuestSync"',
-			'remote("ClaimQuest"',
-			'questProgress(player, data, "train"',
-			'questProgress(player, data, "earn"',
-			'questProgress(player, data, "hatch"',
-			'questProgress(player, data, "unlockZone"',
-			'questProgress(player, data, "rebirth"',
-			'Quests.progress(saved, "playMinutes"',
-		} do
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		for _, needle in
+			{
+				"Quests.refresh(data, Config.quests",
+				'questSync.Name = "QuestSync"',
+				'remote("ClaimQuest"',
+				'questProgress(player, data, "train"',
+				'questProgress(player, data, "earn"',
+				'questProgress(player, data, "hatch"',
+				'questProgress(player, data, "unlockZone"',
+				'questProgress(player, data, "rebirth"',
+				'Quests.progress(saved, "playMinutes"',
+			}
+		do
 			t.expect(string.find(server, needle, 1, true) ~= nil, `server lacks {needle}`)
 		end
 	end)
