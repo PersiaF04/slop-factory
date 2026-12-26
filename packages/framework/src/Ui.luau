@@ -63,19 +63,22 @@ local function lively(env: Env, node: any)
 			scale.Scale = size
 		end
 	end
-	node.InputBegan:Connect(function(input: any)
-		if input.UserInputState == rbx.Enum.UserInputState.Begin then
-			to(0.94)
-		end
-	end)
-	node.InputEnded:Connect(function()
-		to(1)
-	end)
-	node.MouseEnter:Connect(function()
-		to(1.05)
-	end)
-	node.MouseLeave:Connect(function()
-		to(1)
+	-- Lune's GuiObjects expose no input signals; on Roblox these wire press/hover.
+	pcall(function()
+		node.InputBegan:Connect(function(input: any)
+			if input.UserInputState == rbx.Enum.UserInputState.Begin then
+				to(0.94)
+			end
+		end)
+		node.InputEnded:Connect(function()
+			to(1)
+		end)
+		node.MouseEnter:Connect(function()
+			to(1.05)
+		end)
+		node.MouseLeave:Connect(function()
+			to(1)
+		end)
 	end)
 end
 
