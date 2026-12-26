@@ -25,19 +25,20 @@ publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 922
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
 currencies: [Breeze, Gems]
 train: { currency: Breeze, base: 1, cooldown: 0.2, gust: true }
-# Eight zones (#793; ids and names match the map). Each sells its own egg in Breeze; zones 6+
-# also need rebirths, so progress climbs on two axes. Tuned with `lune run tools/sim -- <spec>
-# --days 14`: Storm Peak in about an hour of play, Sunset Reef on day 3, Starfall Summit on day 13
-# (tests/KiteRushPacing.spec.luau).
+# Eight zones (#793; ids match the map). Each sells its own egg in Breeze; zones 6+ also need
+# rebirths, so progress climbs on two axes. Zones 4 to 8 get sillier as you climb (#852 lane H);
+# their ids never change, so old saves keep their zones and critters (tests/KiteRushSaves.spec.luau).
+# Tuned with `lune run tools/sim -- <spec> --days 14`: Storm Peak in about an hour of play,
+# Spaghetti Reef on day 3, The Brainrot Core on day 13 (tests/KiteRushPacing.spec.luau).
 zones:
   - { id: meadow, name: Meadow, cost: 0, bonus: 0 }
   - { id: cliffs, name: Windy Cliffs, cost: 5000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
   - { id: peak, name: Storm Peak, cost: 50000, bonus: 4, egg: { name: Storm Egg, cost: 20000 } }
-  - { id: canopy, name: Crystal Canopy, cost: 750000, bonus: 7, egg: { name: Crystal Egg, cost: 300000 } }
-  - { id: reef, name: Sunset Reef, cost: 10000000, bonus: 14, egg: { name: Sunset Egg, cost: 4000000 } }
-  - { id: aurora, name: Aurora Drift, cost: 150000000, bonus: 35, rebirths: 100, egg: { name: Aurora Egg, cost: 60000000 } }
-  - { id: forge, name: Thunder Forge, cost: 2000000000, bonus: 110, rebirths: 140, egg: { name: Forge Egg, cost: 800000000 } }
-  - { id: starfall, name: Starfall Summit, cost: 25000000000, bonus: 250, rebirths: 180, egg: { name: Starfall Egg, cost: 10000000000 } }
+  - { id: canopy, name: Jelly Canopy, cost: 750000, bonus: 7, egg: { name: Jiggle Egg, cost: 300000 } }
+  - { id: reef, name: Spaghetti Reef, cost: 10000000, bonus: 14, egg: { name: Meatball Egg, cost: 4000000 } }
+  - { id: aurora, name: Toaster Galaxy, cost: 150000000, bonus: 35, rebirths: 100, egg: { name: Toast Egg, cost: 60000000 } }
+  - { id: forge, name: Grandma's Attic Dimension, cost: 2000000000, bonus: 110, rebirths: 140, egg: { name: Doily Egg, cost: 800000000 } }
+  - { id: starfall, name: The Brainrot Core, cost: 25000000000, bonus: 250, rebirths: 180, egg: { name: Unhinged Egg, cost: 10000000000 } }
 # Daily challenges (3 a UTC day) and weekly quests (5 a week from Monday) (#849). Each goal is at
 # most half what the economy sim's player does in a play day or week (tests/KiteRushPacing.spec.luau).
 # Boosts last `minutes`: breeze doubles training gains, luck raises hatch odds. No zone unlocks:
