@@ -605,9 +605,9 @@ end
 -- pays the egg's currency in egg-sized steps; offline earnings pay a fifth of a train a
 -- second at the player's best zone and multiplier, for at most 8 hours away.
 Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
--- Top-bar menu labels (#585).
+-- Top-bar menu labels (#585). The daily card leads with its prize wheel, so it reads "Spin".
 Rules.MENU_TEXT =
-	{ shop = "Shop", index = "Index", daily = "Daily", codes = "Codes", settings = "Settings" }
+	{ shop = "Shop", index = "Index", daily = "Spin", codes = "Codes", settings = "Settings" }
 
 -- Quest card text (#849), one table so it can be translated (#156).
 Rules.QUEST_TEXT = {

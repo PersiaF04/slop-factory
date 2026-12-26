@@ -2,8 +2,15 @@
   "$comment": "Optional spec fields shared by every template; merged into each template schema by tools/factory/spec.luau.",
   "world": {
     "$comment": "Art-first world (#755): a whole-map Model asset with tagged marker parts (docs/art-worlds.md). Absent: the template builds its primitive world.",
-    "type": "object", "additionalProperties": false, "required": ["map"],
-    "properties": { "map": { "type": "integer", "minimum": 1000000 } }
+    "type": "object", "additionalProperties": false,
+    "properties": {
+      "map": { "type": "integer", "minimum": 1000000 },
+      "arcade": {
+        "$comment": "Where the template's side-game area (plaza, piñata, race, obby, AFK cloud) stands beside a hand-built map in games/<slug>/map: its plaza centre in studs.",
+        "type": "object", "additionalProperties": false, "required": ["x", "y", "z"],
+        "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "z": { "type": "number" } }
+      }
+    }
   },
   "badges": {
     "type": "array",

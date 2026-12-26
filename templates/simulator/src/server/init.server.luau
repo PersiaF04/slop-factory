@@ -745,6 +745,18 @@ local world = World.build(Config, Rules, MapKit, rbx, workspace, function(name, 
 	return source and ArtWorld.place(source:Clone(), name, 5, at, root, into, artDeps)
 end)
 afkPad = world.afk
+-- Beside a hand-built map the side-game area moves to spec world.arcade; the zone gates go,
+-- since the map's own islands are the zones (Go lands there).
+local arcade = World.shift(Config, rbx)
+if Config.world and Config.world.arcade then
+	world.root:PivotTo(arcade * world.root:GetPivot())
+	for _, area in world.root.Zones:GetChildren() do
+		local gate = area:FindFirstChild("Gate")
+		if gate then
+			gate:Destroy()
+		end
+	end
+end
 local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, world))
 end)
@@ -807,6 +819,41 @@ end
 local plazaSpawn = world.root.Plaza:FindFirstChild("Spawn")
 if mapped("Spawn") and plazaSpawn then
 	plazaSpawn.Enabled = false
+end
+-- A bridge from the arcade plaza to the map's hub: head for the hub's spawns and stop at the
+-- first walkable ground the map has under that line (level with the plaza, not a lower rim),
+-- so it meets the hub whatever the map's shape.
+if Config.world and Config.world.arcade and mapped("Spawn") then
+	local sum, count = Vector3.zero, 0
+	for _, item in CollectionService:GetTagged("Spawn") do
+		if item:IsA("BasePart") and not item:IsDescendantOf(world.root) then
+			sum, count = sum + item.Position, count + 1
+		end
+	end
+	local plaza = world.root.Plaza.Floor
+	local from = plaza.Position + Vector3.new(0, plaza.Size.Y / 2, 0)
+	local toward = Vector3.new(sum.X / count - from.X, 0, sum.Z / count - from.Z).Unit
+	local look = RaycastParams.new()
+	look.FilterType, look.FilterDescendantsInstances =
+		Enum.RaycastFilterType.Exclude, { world.root }
+	for step = World.PLAZA / 2, 800, 4 do
+		local hit = workspace:Raycast(
+			from + toward * step + Vector3.new(0, 60, 0),
+			Vector3.new(0, -120, 0),
+			look
+		)
+		if hit and hit.Position.Y > from.Y - 3 then
+			local start, finish = from + toward * (World.PLAZA / 2 - 2), from + toward * (step + 6)
+			local bridge = Instance.new("Part")
+			bridge.Name, bridge.Anchored, bridge.Material =
+				"ArcadeBridge", true, Enum.Material.WoodPlanks
+			bridge.Size = Vector3.new(12, 1, (finish - start).Magnitude)
+			bridge.CFrame = CFrame.lookAt((start + finish) / 2, finish) * CFrame.new(0, -0.5, 0)
+			bridge.Color = Color3.fromRGB(196, 150, 96)
+			bridge.Parent = world.root
+			break
+		end
+	end
 end
 
 remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
@@ -920,6 +967,7 @@ if Rules.minigames(Config).pinata then
 	local pinataSync = Instance.new("RemoteEvent")
 	pinataSync.Name, pinataSync.Parent = "PinataSync", remotes
 	local cloud = World.pinata(Config, MapKit, rbx, world.root)
+	cloud:PivotTo(arcade * cloud:GetPivot())
 	local pinata = Pinata.new(Config, Rules, {
 		players = function()
 			return Players:GetPlayers()
@@ -991,6 +1039,8 @@ if Rules.minigames(Config).race then
 		games.Name, games.Parent = "Minigames", world.root
 	end
 	local course = World.race(Config, MapKit, rbx, games)
+	course.model:PivotTo(arcade * course.model:GetPivot())
+	course.origin = arcade * course.origin
 	local prizes = Rules.racePrizes(Config)
 	local race = Race.new(Config, Rules, course, {
 		publish = function(player, state)
