@@ -101,6 +101,15 @@ function Rules.spare(config: any, data: any, held: ((uid: string) -> boolean)?):
 	return best
 end
 
+-- What `egg` costs `data` now: the spec's `egg.first` for a new save's first hatch of the
+-- first zone's egg (no hatch counted and no pet held, so emptying the inventory never repeats
+-- it), else its price (#888). egg.first is optional: read untyped.
+function Rules.eggCost(config: any, egg: any, data: any): number
+	local first = (config.egg :: any).first
+	local fresh = (data.hatched or 0) == 0 and next(data.inventory or {}) == nil
+	return if first and fresh and egg.id == config.zones[1].id then first else egg.cost
+end
+
 -- Buys one egg: checks for inventory room (or a spare to let go, Rules.spare) first, then
 -- spends the price (`cost`, the egg's by default, in `currency`, egg.currency by default), then
 -- adds the pet picked by `roll` (server RNG). Returns the new item's uid.
@@ -166,9 +175,15 @@ function Rules.luck(config: any, owns: (passId: number) -> boolean): number
 	return 1 + Rules.passPerk(config, owns, "luck")
 end
 
--- Equip slots: the spec's base, the rebirth critterSlot perks and the +3 Pet Slots pass.
-function Rules.equipSlots(config: any, rebirthSlots: number, passSlots: number): number
-	return config.inventory.slots + rebirthSlots + passSlots
+-- Equip slots: the spec's base, the rebirth critterSlot perks, the +3 Pet Slots pass and
+-- any Index milestone slots (#888).
+function Rules.equipSlots(
+	config: any,
+	rebirthSlots: number,
+	passSlots: number,
+	indexSlots: number?
+): number
+	return config.inventory.slots + rebirthSlots + passSlots + (indexSlots or 0)
 end
 
 -- Rebirth Rocket (`rebirthGain`): a rebirth counts 1 + gain. The count stays whole (zone gates,
@@ -326,6 +341,51 @@ function Rules.owned(inventory: { [string]: any }?): { [string]: boolean }
 	return owned
 end
 
+-- Index milestones (#888): the player's Index is the distinct collectibles they own; each
+-- `collection.milestones` entry hit pays `breeze` to the stack and `slots` to equipSlots.
+function Rules.indexCount(config: any, data: any): number
+	local owned, count = Rules.owned(data.inventory), 0
+	for _, pet in config.collection.collectibles do
+		if owned[pet.id] then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Every milestone with a `hit` flag, in spec order; the Index card shows them all.
+function Rules.indexMilestones(config: any, data: any): { any }
+	local count = data and Rules.indexCount(config, data) or 0
+	local out = {}
+	for _, m in config.collection.milestones or {} do
+		table.insert(
+			out,
+			{ at = m.at, breeze = m.breeze or 0, slots = m.slots or 0, hit = count >= m.at }
+		)
+	end
+	return out
+end
+
+function Rules.indexBreeze(config: any, data: any): number
+	local total = 0
+	for _, m in Rules.indexMilestones(config, data) do
+		if m.hit then
+			total += m.breeze
+		end
+	end
+	return total
+end
+
+function Rules.indexSlots(config: any, data: any): number
+	local total = 0
+	for _, m in Rules.indexMilestones(config, data) do
+		if m.hit then
+			total += m.slots
+		end
+	end
+	return total
+end
+
 -- The pet-source bonus from complete sets.
 function Rules.setBonus(config: any, data: any): number
 	local owned, bonus = Rules.owned(data.inventory), 0
@@ -357,6 +417,7 @@ function Rules.stack(
 		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
 		kite = { Workshop.flown(data) }, -- the flown Kite Workshop kite (#852)
 		eventKite = { EventKites.bonus(config, data) },
+		index = { Rules.indexBreeze(config, data) }, -- Index milestone buffs (#888)
 	}
 end
 
@@ -747,6 +808,7 @@ Rules.HUD_TEXT = {
 	owned = "Owned",
 	equipped = "Your critters - %d/%d equipped, tap to equip",
 	go = "Go",
+	allZones = "All zones open",
 	hatch = "Hatch a random critter",
 	perTap = "x%s %s per tap",
 	upgradeLevel = "%s Lv %d",
@@ -1281,6 +1343,12 @@ function Rules.event(config: any, now: number, placeId: number?): (boolean, numb
 		return false, event.starts - now
 	end
 	return now < event.ends, math.max(0, event.ends - now)
+end
+-- The flat event currency one gameplay beat earns while the event runs (#981): the spec's
+-- event.earn `perTap` per Train tap, `pinataHit` per piñata click, `pinataBreak` per burst.
+function Rules.eventStatic(config: any, kind: string, now: number, placeId: number?): number
+	local earn = (config.event or {}).earn or {}
+	return if Rules.event(config, now, placeId) then earn[kind] or 0 else 0
 end
 -- The event's boss raid clock: "warn" for `warn` seconds before each raid, "on" for `length`,
 -- otherwise "off"; with the seconds until the phase changes.

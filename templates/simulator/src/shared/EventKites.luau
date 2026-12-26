@@ -34,6 +34,18 @@ function EventKites.owned(config: any, data: any): string
 	return table.concat(ids, ",")
 end
 
+-- Which Shop rows show (`owned` as the EventKites attribute's ids): every kite while the event
+-- runs; after it, only owned ones, so an owner can still switch or land theirs.
+function EventKites.shown(config: any, owned: { string }, on: boolean): { [string]: boolean }
+	local shown = {}
+	for _, kite in EventKites.list(config) do
+		if on or table.find(owned, kite.id) then
+			shown[kite.id] = true
+		end
+	end
+	return shown
+end
+
 -- One buy: false outside the event, for an unknown or owned kite, or when short of the
 -- event currency (nothing is spent then).
 function EventKites.buy(config: any, economy: any, owner: any, data: any, id: any, on: boolean)

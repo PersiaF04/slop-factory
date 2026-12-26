@@ -123,7 +123,12 @@ local inventory = Inventory.new({
 	collection = collection,
 	capacity = Config.inventory.capacity,
 	slots = function(data)
-		return Rules.equipSlots(Config, perksOfData(data).slots, passSlots[data] or 0)
+		return Rules.equipSlots(
+			Config,
+			perksOfData(data).slots,
+			passSlots[data] or 0,
+			Rules.indexSlots(Config, data)
+		)
 	end,
 })
 local zoneOf: { [Player]: string } = {}
@@ -133,6 +138,7 @@ local train: (Player, any, number?, number?) -> ()
 local onboarding = Onboarding.new({
 	steps = {
 		{ id = "Train", hint = `Tap Train to earn {Config.train.currency}` },
+		{ id = "Upgrade", hint = `Buy a {Config.upgrade.name} to train faster` }, -- #888: by 45 s
 		{ id = "HatchEgg", hint = "Hatch an egg for your first pet" },
 	},
 	nextGoal = `Unlock {(Config.zones[2] or Config.zones[1]).name}`,
@@ -452,6 +458,16 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 	return
 end
 
+-- Cosmic Static (#981): flat, never Breeze-scaled, and only while the event runs; the economy
+-- wrapper above adds Double Static and feeds the questline's earnEvent steps.
+local function payStatic(player: Player, data: any, kind: string, times: number)
+	local amount = Rules.eventStatic(Config, kind, os.time(), game.PlaceId) * times
+	if amount > 0 then
+		local currency = (Config :: any).event.currency
+		economy:apply(player, data, { currency = currency, amount = amount, reason = "Gameplay" })
+	end
+end
+
 function train(player: Player, data: any, combo: number?, taps: number?)
 	local gain = gainOf(player, data, combo) * (taps or 1)
 	economy:apply(
@@ -460,6 +476,7 @@ function train(player: Player, data: any, combo: number?, taps: number?)
 		{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
 	)
 	rush.earned(player, gain, os.time())
+	payStatic(player, data, "perTap", taps or 1)
 	questProgress(player, data, "train", 1)
 	questProgress(player, data, "earn", gain)
 	analytics.onboarding(player, "FirstCollect")
@@ -581,7 +598,12 @@ task.spawn(function()
 				player:SetAttribute("BoostLuck", Rules.boostLeft(saved, "luck", os.time()))
 				player:SetAttribute(
 					"EquipSlots",
-					Rules.equipSlots(Config, held.slots, passSlots[saved])
+					Rules.equipSlots(
+						Config,
+						held.slots,
+						passSlots[saved],
+						Rules.indexSlots(Config, saved)
+					)
 				)
 				player:SetAttribute("FastHatch", perkOf(player, "fastHatch") > 0)
 				player:SetAttribute("ZoneWarp", perkOf(player, "warp") > 0)
@@ -681,7 +703,8 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 	local id, cost = RandomPolicy.purchase(
 		restricted,
 		hatcher.pool,
-		hatcher.egg.cost,
+		-- A chosen pet's direct price stays on the egg's full cost; only a roll is ever cheap.
+		if choice then hatcher.egg.cost else Rules.eggCost(Config, hatcher.egg, data),
 		choice,
 		function()
 			local pity = hatcher.pity
@@ -715,6 +738,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		lastFumble[player] = os.clock()
 		fumble:FireClient(player) -- funny fail: the egg wobbles and bonks, nothing is spent
 	elseif hatched then
+		data.hatched = (data.hatched or 0) + 1 -- ends the first-hatch price (Rules.eggCost)
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
 			Rules.afterRoll(Config, data, rolled.rarity, eggId)
 		end
@@ -1055,6 +1079,16 @@ local function mapped(tag: string, zone: number?): BasePart?
 	end
 	return nil
 end
+-- Beside the hub's HatchStation: the Heroic egg's fallback spot and the Sky Lift's pad (#981).
+local function besideHatch(): CFrame?
+	local own = mapped("HatchStation")
+	local hub = if own then own.CFrame else markers() and markers().cframe("HatchStation")
+	return hub and hub * CFrame.new(12, 0, 0)
+end
+-- The Sky Lift (#981): while the fortress is up, its pad carries players onto the deck.
+if spec.event then
+	require(script.SkyLift).run(rbx, besideHatch)
+end
 -- Heroic Critter Egg (#981): sold only while the event runs, for earned event currency.
 if spec.event and EventEgg.spec(spec) then
 	local critterEgg = CritterEgg.new(Config, Rules, EventEgg, {
@@ -1083,11 +1117,7 @@ if spec.event and EventEgg.spec(spec) then
 		end,
 	})
 	remote("HatchEventEgg", { "boolean" }, critterEgg.hatch)
-	critterEgg.run(Players, saves.get, function()
-		local own = mapped("HatchStation")
-		local hub = if own then own.CFrame else markers() and markers().cframe("HatchStation")
-		return hub and hub * CFrame.new(12, 0, 0)
-	end)
+	critterEgg.run(Players, saves.get, besideHatch)
 end
 local plazaSpawn = world.root.Plaza:FindFirstChild("Spawn")
 if mapped("Spawn") and plazaSpawn then
@@ -1313,8 +1343,17 @@ if Rules.minigames(Config).pinata then
 			end
 		end,
 	})
-	remote("PinataClick", {}, function(player)
-		pinata.click(player, os.time())
+	remote("PinataClick", {}, function(player, data)
+		local hit, burst = pinata.click(player, os.time())
+		if hit then
+			payStatic(player, data, "pinataHit", 1)
+		end
+		for _, hitter in if burst then pinata.hitters() else {} do
+			local saved = saves.get(hitter)
+			if saved then
+				payStatic(hitter, saved, "pinataBreak", 1)
+			end
+		end
 	end)
 	task.spawn(function()
 		while true do
@@ -1520,7 +1559,9 @@ local milestones = Milestones.start({
 })
 
 remote("Upgrade", {}, function(player, data)
-	Rules.buyUpgrade(Config, economy, player, data)
+	if Rules.buyUpgrade(Config, economy, player, data) then
+		onboarding.did(player, "Upgrade")
+	end
 end)
 
 remote("Rebirth", {}, function(player, data)
