@@ -5,8 +5,6 @@
 -- models from the Creator Store), so it streams with StreamingEnabled. `rbx` holds the engine
 -- types: the globals in game, @lune/roblox in tests.
 
-local Space = require("../shared/Space")
-
 local World = {}
 
 World.STEP = { x = 150, y = 30 } -- each zone sits this much further out and higher
@@ -256,112 +254,55 @@ function World.build(
 		end,
 	}
 
-	-- A floating space island (#977): a neon halo ring under the pad's edge, a stepped
-	-- rock cone hanging below and free-floating shards, seeded so every build matches
-	-- the Space.islands plan the client predicts.
-	local function islandDress(area: any, x: number, y: number, z: number, seed: string)
-		local function ring(diam: number, h: number, dy: number, rgb: { number }, mat: any)
-			local p = block(
-				area,
-				"Ring",
-				v(h, diam, diam),
-				at(x, y + dy, z) * rbx.CFrame.Angles(0, 0, math.rad(90)),
-				rgb
-			)
-			p.Shape, p.Material = rbx.Enum.PartType.Cylinder, mat
-			return p
-		end
-		ring(World.PAD * 1.4, 2, -4, palette.accent, rbx.Enum.Material.Neon)
-		for n, size in { 0.8, 0.5, 0.28 } do
-			ring(World.PAD * size, 5, -5 - n * 8, palette.ground, rbx.Enum.Material.Slate).Name =
-				`Rock{n}`
-		end
-		local spin = MapKit.random(MapKit.seed(`{seed}/island`))
-		for n = 1, 4 do
-			local angle, r = spin() * math.pi * 2, World.PAD * (0.75 + spin() * 0.5)
-			local shard = block(
-				area,
-				`Shard{n}`,
-				v(3, 4 + spin() * 6, 3),
-				at(x + math.cos(angle) * r, y - 12 + spin() * 36, z + math.sin(angle) * r)
-					* rbx.CFrame.Angles(spin() * 0.6, spin() * 3, 0),
-				palette.primary
-			)
-			shard.Material = rbx.Enum.Material.Slate
-		end
-	end
-
 	local zones = model("Zones", root)
 	local pads: { [string]: any } = {}
 	local chests: { [string]: any } = {} -- zone id -> its Sky Obby chest (#888)
 	local shades = { palette.primary, palette.ground, palette.light }
 	local half = World.PAD / 2
 	local previous = v(World.PLAZA / 2, 0, 0) -- where the last walkway left off
-	local spaceIslands = {} -- zone id -> its Space.islands row (#977)
-	for _, island in Space.islands(config) do
-		spaceIslands[island.zone.id] = island
-	end
 	for index, zone in config.zones do
 		local area = model(zone.id, zones)
 		area:SetAttribute("Zone", zone.id)
-		local island = spaceIslands[zone.id]
-		-- Space zones leave the ground grid for the island ring; the rest step out and
-		-- up from the plaza as before.
-		local x, y, z =
-			World.PLAZA / 2 + 40 + half + (index - 1) * World.STEP.x, (index - 1) * World.STEP.y, 0
-		if island then
-			x, y, z = island.x, island.y, island.z
-		end
+		local x, y =
+			World.PLAZA / 2 + 40 + half + (index - 1) * World.STEP.x, (index - 1) * World.STEP.y
 		local ground = block(
 			area,
 			"Ground",
 			v(World.PAD, 2, World.PAD),
-			at(x, y - 1, z),
+			at(x, y - 1, 0),
 			shades[(index - 1) % 3 + 1]
 		)
 		ground.Material = rbx.Enum.Material[World.MATERIALS[(index - 1) % #World.MATERIALS + 1]]
 		pads[zone.id] = ground
-		if island then
-			islandDress(area, x, y, z, `{config.slug or config.name}/{zone.id}`)
-		end
 		-- The spec's own scenery for the zone, or the template's cycle of plain props.
 		-- Zones that sell their own egg get a hatch station on the pad's far corner.
 		if zone.egg then
-			stand(area, zone.egg, at(x + half - 7, y + 2, z + half - 7))
+			stand(area, zone.egg, at(x + half - 7, y + 2, half - 7))
 		end
-		if not island then -- islands wear shards instead of the prop scatter
-			local kinds = zone.scenery or { World.PROPS[(index - 1) % #World.PROPS + 1] }
-			local seed = MapKit.seed(`{config.slug or config.name}/{zone.id}`)
-			local clear = { { 0, 0 }, { -half, 0 } } -- the landing spot and the gate stay open
-			for _, prop in MapKit.scatter(seed, kinds, World.SCENERY, World.PAD - 12, clear, 10) do
-				local base = at(x + prop.x, y, z + prop.z)
-					* rbx.CFrame.Angles(0, math.rad(prop.rotation), 0)
-				dress[prop.prop](area, base, prop.scale)
-			end
-			-- A walkway up from the plaza or the last zone; islands are reached by the
-			-- zone's Go button, not on foot.
-			local edge = v(x - half, y, 0)
-			local length = (edge - previous).Magnitude
-			block(
-				area,
-				"Walkway",
-				v(8, 1, length),
-				rbx.CFrame.lookAt((edge + previous) / 2, edge) * at(0, -0.5, 0),
-				palette.light
-			)
-			previous = v(x + half, y, 0)
+		local kinds = zone.scenery or { World.PROPS[(index - 1) % #World.PROPS + 1] }
+		local seed = MapKit.seed(`{config.slug or config.name}/{zone.id}`)
+		local clear = { { 0, 0 }, { -half, 0 } } -- the landing spot and the gate stay open
+		for _, prop in MapKit.scatter(seed, kinds, World.SCENERY, World.PAD - 12, clear, 10) do
+			local base = at(x + prop.x, y, prop.z)
+				* rbx.CFrame.Angles(0, math.rad(prop.rotation), 0)
+			dress[prop.prop](area, base, prop.scale)
 		end
+		-- A walkway up from the plaza or the last zone, then the gate at this zone's edge.
+		local edge = v(x - half, y, 0)
+		local length = (edge - previous).Magnitude
+		block(
+			area,
+			"Walkway",
+			v(8, 1, length),
+			rbx.CFrame.lookAt((edge + previous) / 2, edge) * at(0, -0.5, 0),
+			palette.light
+		)
+		previous = v(x + half, y, 0)
 		local gate = model("Gate", area)
 		for side = -1, 1, 2 do
-			block(
-				gate,
-				"Pillar",
-				v(2, 14, 2),
-				at(x - half + 1, y + 7, z + side * 6),
-				palette.ground
-			)
+			block(gate, "Pillar", v(2, 14, 2), at(x - half + 1, y + 7, side * 6), palette.ground)
 		end
-		local arch = block(gate, "Arch", v(2, 2, 14), at(x - half + 1, y + 15, z), palette.accent)
+		local arch = block(gate, "Arch", v(2, 2, 14), at(x - half + 1, y + 15, 0), palette.accent)
 		label(
 			arch,
 			if zone.cost > 0 then `{zone.name}: {zone.cost} {config.train.currency}` else zone.name
@@ -371,7 +312,7 @@ function World.build(
 			-- the top step's chest pays on a per-player, per-zone cooldown.
 			local spin = MapKit.random(MapKit.seed(`{config.slug or config.name}/{zone.id}/obby`))
 			local course = model("SkyObby", area)
-			local px, py, pz = x + half - 6, y + 8, z + (spin() - 0.5) * 20
+			local px, py, pz = x + half - 6, y + 8, (spin() - 0.5) * 20
 			local pastels =
 				{ { 255, 182, 193 }, { 176, 224, 230 }, { 255, 218, 185 }, { 221, 255, 196 } }
 			for step = 1, 7 do

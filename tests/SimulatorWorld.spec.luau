@@ -288,13 +288,10 @@ return function(t)
 						end
 					end
 					local named = table.concat(kinds, "/")
-					-- space zones (#977) wear shards, not the prop scatter (SimulatorSpace)
-					if not zone.space then
-						t.expect(
-							math.abs(props - World.SCENERY) < 1e-9,
-							`{zone.id} has {props} {named} props`
-						)
-					end
+					t.expect(
+						math.abs(props - World.SCENERY) < 1e-9,
+						`{zone.id} has {props} {named} props`
+					)
 					local y = world.pads[zone.id].CFrame.Position.Y
 					t.expect(y > lastY, `zone {index} climbs above the one before`)
 					lastY = y
