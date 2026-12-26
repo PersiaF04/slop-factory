@@ -101,6 +101,15 @@ function Rules.spare(config: any, data: any, held: ((uid: string) -> boolean)?):
 	return best
 end
 
+-- What `egg` costs `data` now: the spec's `egg.first` for a new save's first hatch of the
+-- first zone's egg (no hatch counted and no pet held, so emptying the inventory never repeats
+-- it), else its price (#888). egg.first is optional: read untyped.
+function Rules.eggCost(config: any, egg: any, data: any): number
+	local first = (config.egg :: any).first
+	local fresh = (data.hatched or 0) == 0 and next(data.inventory or {}) == nil
+	return if first and fresh and egg.id == config.zones[1].id then first else egg.cost
+end
+
 -- Buys one egg: checks for inventory room (or a spare to let go, Rules.spare) first, then
 -- spends the price (`cost`, the egg's by default, in `currency`, egg.currency by default), then
 -- adds the pet picked by `roll` (server RNG). Returns the new item's uid.
