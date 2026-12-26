@@ -11,6 +11,16 @@ return {
 			on = "hatch",
 		},
 	},
+	codes = {
+		{
+			code = "LIFTOFF",
+			reward = { amount = 250, currency = "Breeze" },
+		},
+		{
+			code = "TAILWIND",
+			reward = { pet = "gale_moth" },
+		},
+	},
 	collection = {
 		collectibles = {
 			{
@@ -261,6 +271,11 @@ return {
 	},
 	currencies = { "Breeze", "Gems" },
 	egg = { cost = 500, currency = "Breeze", name = "Breeze Egg" },
+	event = {
+		every = 1800,
+		perk = { boost = 1, lasts = 600, name = "Gale-Head Aura" },
+		window = 300,
+	},
 	inventory = { capacity = 50, slots = 3 },
 	liveops = {
 		events = {},
@@ -313,7 +328,7 @@ return {
 		growth = 1.07,
 		reset = { "Breeze" },
 	},
-	saveVersion = 3,
+	saveVersion = 4,
 	slug = "kite-rush",
 	social = {
 		friendBonus = { maxFriends = 3, perFriend = 0.1 },
