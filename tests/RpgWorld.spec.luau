@@ -104,6 +104,8 @@ return function(t)
 				has("CFrame.new(vector(dungeon.origin) - Vector3.new(0, 0, 6))"),
 				"back to the gate"
 			)
+			-- Devin Review on #811: a win must not eject a player whose own run is still going.
+			t.expect(has("if inside and not running(member) then"), "other runs stay in the arena")
 			local _, retires = string.gsub(server, "retire%(player%)", "")
 			t.expect(retires == 4, `re-entry, leaving the party or game, respawning: {retires}`)
 			t.expect(has("if not reviving[player] then"), "a Revive keeps the run")
