@@ -632,7 +632,8 @@ local function canon(input: any): string?
 	if type(input) ~= "string" then
 		return nil
 	end
-	local code = string.upper(string.gsub(input, "^%s*(.-)%s*$", "%1"))
+	local trimmed = string.gsub(input, "^%s*(.-)%s*$", "%1")
+	local code = string.upper(trimmed)
 	return if code == "" then nil else code
 end
 
