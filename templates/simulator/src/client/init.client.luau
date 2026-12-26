@@ -1105,7 +1105,7 @@ for i, zone in Config.zones do
 end
 -- Event kites (#981): a small Shop section while the event runs, a row per spec kite: Buy for
 -- event currency, then Equip, or Flying (tap to land it). Rows key on `id`; the server checks.
-local eventKites, spec: any = section(shopActions, 20), Config -- kites are optional
+local eventKites, eventSpec: any = section(shopActions, 20), Config -- kites are optional
 local eventKiteItems = {}
 for i, kite in EventKites.list(Config) do
 	local item = itemRow(eventKites, i, HUE.egg, function()
@@ -1138,7 +1138,7 @@ local function refreshEventKites()
 				else Rules.TEMPEST_TEXT.equip
 			paint(row.item.buy, if flying then HUE.locked else row.item.hue)
 		else
-			price(row.item, row.kite.cost, have(spec.event.currency))
+			price(row.item, row.kite.cost, have(eventSpec.event.currency))
 		end
 	end
 end
