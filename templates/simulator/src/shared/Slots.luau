@@ -32,7 +32,7 @@ goals.step, goals.count = { 0, -0.05 }, 1
 
 -- The left menu column, top to bottom.
 local function menu(i: number): any
-	return tap(0.15, 0.08, 0.095, 0.34 + i * 0.115)
+	return tap(0.15, 0.085, 0.095, 0.3 + i * 0.13) -- a clear gap between buttons
 end
 
 return {

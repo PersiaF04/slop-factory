@@ -36,6 +36,7 @@ local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- a raised card keeps its rows on top of it
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 -- The #778 look: Ui primitives on the spec palette's theme, white text on a dark stroke, and a
 -- colour per job so the HUD reads at a glance (Train yellow, Shop green, Critters pink...).
@@ -164,7 +165,9 @@ local function dress(root: GuiObject, hue: string, row: number?)
 			Ui.ink(env, node, "body")
 		end
 		if row and node.Parent == root and (node:IsA("TextLabel") or node:IsA("TextButton")) then
-			(node :: any).Size = UDim2.new(1, 0, 0, row)
+			local text = node :: any
+			text.AutomaticSize, text.TextScaled = Enum.AutomaticSize.None, false
+			text.Size, text.TextSize = UDim2.new(1, 0, 0, row), env.theme.text.body
 		end
 	end
 	if root:IsA("Frame") then
@@ -853,7 +856,14 @@ if settingsButton then
 end
 local settingsCard = gui:FindFirstChild("AccessibilityPanel")
 if settingsCard then
-	dress(settingsCard :: any, HUE.spin, 46)
+	local card = settingsCard :: any
+	card.AnchorPoint, card.Position = Vector2.new(1, 0), UDim2.new(1, -8, 0, 64)
+	card.Size, card.AutomaticSize, card.ZIndex = UDim2.fromOffset(300, 0), Enum.AutomaticSize.Y, 10
+	local heading = card:FindFirstChild("Title")
+	if heading then
+		heading.Text = "Settings" -- one name for the button and its card
+	end
+	dress(card, HUE.spin, 46)
 	local order = settingsCard:FindFirstChildOfClass("UIListLayout")
 	if order then
 		order.SortOrder = Enum.SortOrder.LayoutOrder -- title first, then the rows
