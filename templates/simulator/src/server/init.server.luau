@@ -75,6 +75,7 @@ local Catch = require(script.Catch)
 local CritterEgg = require(script.CritterEgg)
 local Patchwork = require(script.Patchwork)
 local SpawnPerks = require(script.SpawnPerks)
+local Gifts = require(script.Gifts)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -1710,6 +1711,51 @@ if #EventKites.list(Config) > 0 then
 	end)
 end
 
+-- Playtime gifts (#888): ClaimGift(slot) pays an open slot of this session's grid once;
+-- GiftSync sends { started, claimed } on join and after each claim (the HUD counts down).
+local gifts: any = nil
+if #Rules.gifts(Config) > 0 then
+	local giftSync = Instance.new("RemoteEvent")
+	giftSync.Name, giftSync.Parent = "GiftSync", remotes
+	gifts = Gifts.new(Config, Rules, {
+		now = function()
+			return workspace:GetServerTimeNow()
+		end,
+		publish = function(player, state)
+			giftSync:FireClient(player, state)
+		end,
+		pay = function(player, reward)
+			local data = saves.get(player)
+			if not data then
+				return false
+			end
+			if reward.trains then
+				local gain = gainOf(player, data) * reward.trains
+				economy:apply(
+					player,
+					data,
+					{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
+				)
+				questProgress(player, data, "earn", gain)
+			elseif reward.spin then
+				for _ = 1, reward.spin do
+					spinActions.extraSpin(player, data, nil)
+				end
+			elseif reward.pet then -- a full inventory keeps the slot open until there's room
+				local added = inventory:add(data, reward.pet)
+				inventorySync:FireClient(player, data.inventory)
+				return added ~= nil
+			else
+				payReward(player, data, reward, "Gameplay")
+			end
+			return true
+		end,
+	})
+	remote("ClaimGift", { `integer(1,{#Rules.gifts(Config)})` }, function(player, _, slot)
+		gifts.claim(player, slot)
+	end)
+end
+
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if not data then
@@ -1770,6 +1816,9 @@ local function onPlayerAdded(player: Player)
 	end
 	live.push(player)
 	social.join(player, data, returning)
+	if gifts then
+		gifts.join(player)
+	end
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -1812,5 +1861,8 @@ Players.PlayerRemoving:Connect(function(player)
 		rings.leave(player)
 	end
 	social.leave(player)
+	if gifts then
+		gifts.leave(player)
+	end
 	saves.release(player)
 end)
