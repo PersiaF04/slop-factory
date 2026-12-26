@@ -1,6 +1,7 @@
 -- Heroic Critter Egg (#981): seeded odds, exact pity and power relative to the best critter.
 local Config = require("../games/kite-rush/Config")
 local EventEgg = require("../templates/simulator/src/shared/EventEgg")
+local Rules = require("../templates/simulator/src/shared/Rules")
 
 local spec: any = Config
 local EGG = spec.event.egg
@@ -84,5 +85,8 @@ return function(t)
 		end
 		t.expect(rarity.caped_crow == "Common" and rarity.mini_sovereign == "Mythic", "")
 		t.expect(#EventEgg.collectibles({ collection = Config.collection }) == 0, "no event")
+		local pool = EventEgg.collection(Config).collectibles
+		t.expect(#pool == #Config.collection.collectibles + 5, "the inventory holds both")
+		t.expect(Rules.pet(Config, "laser_pug").name == "Laser Pug", "Rules.pet finds critters")
 	end)
 end
