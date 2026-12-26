@@ -667,7 +667,19 @@ local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, world))
 end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
-local petModels = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
+local artPets = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
+-- A game's own pet models (games/<slug>/assets/PetMeshes/<petId>) come first, at 3 studs:
+-- detailed generated critters read better a little bigger than the 2-stud balls.
+local petStore = game:GetService("ReplicatedStorage"):FindFirstChild("PetMeshes")
+local petModels = {
+	make = function(id: string, at: any, root: any, into: any): any?
+		local source = petStore and petStore:FindFirstChild(id)
+		if not source then
+			return artPets.make(id, at, root, into)
+		end
+		return ArtWorld.place(source:Clone(), id, 3, at, root, into, artDeps)
+	end,
+}
 local function showPets(player: Player, data: any)
 	if player.Character then -- equipped pets fly beside their owner
 		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data), petModels)
@@ -742,6 +754,27 @@ if Rules.minigames(Config).pinata then
 		while true do
 			pinata.tick(os.time())
 			task.wait(1)
+		end
+	end)
+end
+
+-- Sky Obby (#888): each zone's course ends at a chest on a per-player cooldown (server
+-- clock, kept on the save); the pay runs through gainOf so every multiplier stacks.
+for zoneId, chest in world.chests do
+	chest.Touched:Connect(function(hit)
+		local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+		local data = player and saves.get(player)
+		if data and Rules.obbyLeft(data, Config, zoneId, os.time()) <= 0 then
+			data.obby = data.obby or {}
+			data.obby[zoneId] = os.time()
+			local gain = gainOf(player, data) * Rules.obbyReward(Config)
+			economy:apply(
+				player,
+				data,
+				{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
+			)
+			rush.earned(player, gain, os.time())
+			questProgress(player, data, "earn", gain)
 		end
 	end)
 end
