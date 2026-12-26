@@ -87,6 +87,37 @@ return function(t)
 		end)
 	end
 
+	-- The arena is walled (Devin Review on #781): the server must let players out and must not
+	-- leave a finished run's boss behind for the next one.
+	t.test(
+		"the server returns arena survivors to the gate and retires ended runs' bosses",
+		function()
+			local server = fs.readFile("templates/rpg/src/server/init.server.luau")
+			local function has(text: string): boolean
+				return string.find(server, text, 1, true) ~= nil
+			end
+			t.expect(
+				has("near(player, vector(each.arena), World.ARENA)"),
+				"a way out after the boss"
+			)
+			t.expect(
+				has("CFrame.new(vector(each.origin) - Vector3.new(0, 0, 6))"),
+				"back to the gate"
+			)
+			-- Devin Review on #811: a win must not eject a player whose own run is still going.
+			t.expect(has("if not running(member) then"), "other runs stay in the arena")
+			-- Devin Review on #833: leaving a run must never strand its owner in the arena.
+			t.expect(has("string.format(Hud.TEXT.leaveArena, dungeon.name)"), "a door out")
+			t.expect(has("toGate(player)"), "leaving the party mid-run leaves the arena too")
+			local _, retires = string.gsub(server, "retire%(player%)", "")
+			t.expect(
+				retires == 5,
+				`re-entry, the door, leaving the party or game, respawning: {retires}`
+			)
+			t.expect(has("if not reviving[player] then"), "a Revive keeps the run")
+		end
+	)
+
 	t.test("a light theme gets an afternoon, a dark one a dusk", function()
 		t.expect(World.preset({ primary = "#facc15" }) == "day")
 		t.expect(World.preset({ primary = "#0e7490" }) == "dusk")

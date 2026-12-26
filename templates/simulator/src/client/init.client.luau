@@ -6,6 +6,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Sfx = require(ReplicatedStorage.Framework.Sfx)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
@@ -103,7 +104,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 	sfx.sync()
 end)
-AccessibilityPanel.mount(remotes, nil, { gui = gui })
+AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function make(
@@ -693,11 +694,18 @@ local upgradeItem = itemRow(shopActions, 1, HUE.shop, function()
 	remotes.Upgrade:FireServer()
 end)
 local upgrade = upgradeItem.buy
+-- Per-zone eggs (#793): the egg of the zone last entered, else the nearest open one below it.
+local zoneShown, refreshEgg = Config.zones[1].id, nil :: (() -> ())?
+local function currentEgg(): any
+	return Rules.eggFor(Config, zoneShown, function(zoneId)
+		return player:GetAttribute(`Zone_{zoneId}`) == true
+	end)
+end
 local eggItem = itemRow(shopActions, 2, HUE.egg, function()
-	remotes.HatchEgg:FireServer()
+	remotes.HatchEgg:FireServer(currentEgg().id)
 end)
 local egg = eggItem.buy
-eggItem.name.Text = Config.egg.name
+eggItem.name.Text = currentEgg().name
 eggItem.what.Text = "Hatch a random critter"
 local zoneItems = {}
 for i, zone in Config.zones do
@@ -705,6 +713,10 @@ for i, zone in Config.zones do
 		local item = itemRow(shopActions, 2 + i, HUE.zone, function()
 			remotes.UnlockZone:FireServer(zone.id)
 			remotes.EnterZone:FireServer(zone.id)
+			zoneShown = zone.id
+			if refreshEgg then
+				refreshEgg()
+			end
 		end)
 		item.name.Text = zone.name
 		item.what.Text = `x{1 + zone.bonus} {currency} per tap`
@@ -791,7 +803,8 @@ refreshPrices = function()
 	if balance >= Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0) then
 		affordable += 1
 	end
-	if have(Config.egg.currency) >= Config.egg.cost then
+	local shownEgg = currentEgg()
+	if have(shownEgg.currency) >= shownEgg.cost then
 		affordable += 1
 	end
 	badge.Visible, badge.Text = affordable > 0, tostring(affordable)
@@ -806,7 +819,7 @@ refreshPrices = function()
 			math.min(balance / nextCost, 1) * 100
 		)}%`
 	price(upgradeItem, Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0), balance)
-	price(eggItem, Config.egg.cost, have(Config.egg.currency))
+	price(eggItem, shownEgg.cost, have(shownEgg.currency))
 	for _, z in zoneItems do
 		if player:GetAttribute(`Zone_{z.zone.id}`) == true then
 			z.item.buy.Text = "Go"
@@ -1075,7 +1088,7 @@ task.spawn(function()
 		for _, item in items do
 			seen.pets[item.id], seen.hatched = true, seen.hatched + 1
 		end
-		seen.full = seen.hatched >= Config.inventory.capacity
+		seen.full, seen.egg = seen.hatched >= Config.inventory.capacity, currentEgg()
 		local shown = GoalRail.step(rail, Rules.goals(Config, seen), 0.1)
 		railShown = shown
 		for i, slot in slots do
@@ -1213,9 +1226,12 @@ end)
 
 -- Odds UI (#93): the egg's odds with this player's luck, updated live. Restricted players
 -- (EggRestricted) can't hatch a paid egg: they buy a chosen pet directly instead.
-local collection = Collectibles.new(Config.collection)
 local odds = section(shop, 2)
 local function refreshOdds()
+	local shown = currentEgg()
+	local pool = Rules.eggPool(Config, shown.id)
+	local collection = Collectibles.new(pool)
+	eggItem.name.Text = shown.name
 	for _, child in odds:GetChildren() do
 		if child:IsA("GuiObject") then
 			child:Destroy()
@@ -1224,23 +1240,24 @@ local function refreshOdds()
 	local luck = player:GetAttribute("Luck") or 1
 	make(
 		"TextLabel",
-		{ Size = UDim2.new(1, 0, 0, 44), TextScaled = true, Text = `{Config.egg.name} odds` },
+		{ Size = UDim2.new(1, 0, 0, 44), TextScaled = true, Text = `{shown.name} odds` },
 		odds
 	)
-	for _, row in Odds.rows(Odds.weights(Config.collection.rarities, luck)) do
+	for _, row in Odds.rows(Odds.weights(pool.rarities, luck)) do
 		make(
 			"TextLabel",
 			{ Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row.text },
 			odds
 		)
 	end
-	local rarer, left = Config.collection.rarities[2], player:GetAttribute("EggPity")
+	local rarer = Rules.pityPool(Config, shown.id).rarities[1] -- the egg's next rarity up
+	local left = player:GetAttribute(`EggPity_{shown.id}`)
 	if rarer and left then -- the pity meter: bad luck still moves this toward a rarer pet
 		local meter = make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true }, odds)
 		meter.Text = string.format(Rules.PITY_TEXT, rarer.name, left)
 	end
-	for _, pet in Config.collection.collectibles do
-		local price = RandomPolicy.directPrice(collection, pet.id, Config.egg.cost) :: number
+	for _, pet in pool.collectibles do
+		local price = RandomPolicy.directPrice(collection, pet.id, shown.cost) :: number
 		button(`Buy {pet.name} {Rules.abbreviate(price)}`, odds, function()
 			remotes.BuyPet:FireServer(pet.id)
 		end, HUE.pets)
@@ -1249,7 +1266,14 @@ local function refreshOdds()
 end
 player:GetAttributeChangedSignal("Luck"):Connect(refreshOdds)
 player:GetAttributeChangedSignal("EggRestricted"):Connect(refreshOdds)
-player:GetAttributeChangedSignal("EggPity"):Connect(refreshOdds)
+for _, zone in Config.zones do -- a newly bought zone may sell a new egg, with its own meter
+	player:GetAttributeChangedSignal(`Zone_{zone.id}`):Connect(refreshOdds)
+	player:GetAttributeChangedSignal(`EggPity_{zone.id}`):Connect(refreshOdds)
+end
+refreshEgg = function()
+	refreshOdds()
+	refreshPrices()
+end
 refreshOdds()
 
 -- Leaderboard panel (#324): one tab per configured board, served by the server's
@@ -1324,16 +1348,13 @@ local cueState, cues, known = Cues.new(), {}, {}
 -- Daily streak and live events: StreakSync in, ClaimStreak out (#335); the Daily icon opens it.
 remotes:WaitForChild("StreakSync")
 -- menu = true: the top-bar Daily opens it, and a waiting claim is a badge, never a pop-up (#722).
-local streakPanel = StreakPanel.mount(remotes, nil, { gui = gui, menu = true } :: any)
+local streakPanel =
+	StreakPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 Fit.apply(streakPanel.root, Slots.panel)
 make("UISizeConstraint", { MaxSize = Vector2.new(480, 560) }, streakPanel.root)
 dress(streakPanel.root, HUE.shop, 34)
 streakPanel.root.ZIndex = 10
 roots.daily = streakPanel.root
-local settingsButton = gui:FindFirstChild("AccessibilityButton")
-if settingsButton then
-	dress(settingsButton :: any, HUE.spin)
-end
 local settingsCard = gui:FindFirstChild("AccessibilityPanel")
 if settingsCard then
 	local card = settingsCard :: any
@@ -1379,7 +1400,14 @@ local topbar = Topbar.mount(
 			id = "menu:daily",
 			label = Rules.MENU_TEXT.daily,
 			open = function()
-				streakPanel.root.Visible = true
+				Panels.toggle(roots, "daily") -- a second tap closes it
+			end,
+		},
+		{
+			id = "menu:settings",
+			label = Rules.MENU_TEXT.settings,
+			open = function()
+				Panels.toggle(roots, "settings")
 			end,
 		},
 	},
@@ -1388,6 +1416,21 @@ local topbar = Topbar.mount(
 		return cues
 	end
 )
+-- Shop and Index by key and pad too (the press only); their buttons are the touch targets, so
+-- CAS draws none (#722). Daily (F3/ButtonL1) and Settings (F4/ButtonY) bind in their panels.
+for menu, root in { shop = "shop", index = "pets" } do
+	local key, pad = table.unpack(Rules.MENU_KEYS[menu])
+	Actions.bind(ContextActionService, `Menu_{menu}`, {
+		title = Rules.MENU_TEXT[menu],
+		keyboard = { (Enum.KeyCode :: any)[key] },
+		gamepad = { (Enum.KeyCode :: any)[pad] },
+		menu = true,
+	}, function(state)
+		if state == Enum.UserInputState.Begin then
+			Panels.toggle(roots, root)
+		end
+	end)
+end
 local joined = false
 remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	for id in Rules.owned(synced) do
@@ -1403,11 +1446,14 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	joined = true
 	topbar.sync()
 end)
--- A claim waiting on the panel dots the Daily icon until opened.
+-- A waiting claim is a badge on the Daily icon until opened, plus a short notice; never a
+-- panel over play.
 remotes.StreakSync.OnClientEvent:Connect(function(view)
 	if view.ready then
 		table.insert(cues, Cues.dot(`daily:{view.day}`, "menu:daily"))
 		topbar.sync()
+		local claim = StreakPanel.lines(view, StreakPanel.STRINGS).claim
+		note("daily", `{Rules.MENU_TEXT.daily}: {claim}`, nil, 6)
 	end
 end)
 
