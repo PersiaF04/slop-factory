@@ -1,5 +1,6 @@
 -- Kite Workshop (#852 lane F): crafting a kite from one owned part per slot, validate, and the
 -- v5 save fields.
+local fs = require("@lune/fs")
 local Config = require("../templates/simulator/src/shared/Config")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Multipliers = require("../packages/framework/src/Multipliers")
@@ -115,4 +116,18 @@ return function(t)
 		local stack = Rules.stack(Config, data, {}, 0)
 		t.expect(stack.kite[1] == 0.5 and Multipliers.total(stack) == 1.5, "x1.5 from the kite")
 	end)
+
+	t.test(
+		"a Perfect Pull and a finished Sky Rings run both drop parts through dropPart",
+		function()
+			local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+			local function count(pattern: string): number
+				return select(2, string.gsub(server, pattern, ""))
+			end
+			t.expect(count("Workshop%.drop%(") == 1, "one Workshop.drop call, inside dropPart")
+			t.expect(count("if pull%.perfect then%s+dropPart%(player, data%)") == 1, "Perfect Pull")
+			local ring = "inventorySync:FireClient%(player, data%.inventory%)%s+end%s+dropPart%("
+			t.expect(count(ring) == 1, "the Sky Rings pay drops after its rare critter")
+		end
+	)
 end
