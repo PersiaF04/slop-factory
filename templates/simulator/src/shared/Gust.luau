@@ -90,6 +90,23 @@ function Gust.burst(combo: number, tuning: Tuning?): { mult: number, kind: strin
 	return { mult = mult, kind = kind, pitch = 2 ^ (climb / 2) }
 end
 
+-- The screen-edge wind burst for the `combo`-th Perfect in a row (#852 lane B): a white rim around
+-- the screen, as thick as `width` of the short side, fading out over `seconds`. It widens with
+-- the multiplier, from a thin rim at the first Perfect to its widest at the cap, and is off
+-- (nil) when the player has reduced motion.
+function Gust.edge(
+	combo: number,
+	reducedMotion: boolean,
+	tuning: Tuning?
+): { width: number, seconds: number }?
+	if reducedMotion then
+		return nil
+	end
+	local t = tuning or Gust.TUNING
+	local climb = (Gust.burst(combo, t).mult - t.perfect) / math.max(t.maxMult - t.perfect, 1)
+	return { width = 0.02 + 0.04 * climb, seconds = 0.35 + 0.25 * climb }
+end
+
 function Gust.new(): State
 	return { holdAt = nil, combo = 0, paid = nil }
 end
