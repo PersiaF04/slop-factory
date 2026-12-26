@@ -61,6 +61,95 @@ function CritterEgg.new(config: any, Rules: any, EventEgg: any, deps: Deps)
 		return got
 	end
 
+	-- The station: a pedestal and a striped egg with a hatch prompt and a hatch-3 prompt.
+	local function build(at: CFrame, getData: (Player) -> any): Model
+		local model = Instance.new("Model")
+		model.Name = "HeroicCritterEgg"
+		local function block(name: string, size: Vector3, offset: CFrame, colour: Color3): Part
+			local piece = Instance.new("Part")
+			piece.Name, piece.Size, piece.CFrame = name, size, at * offset
+			piece.Anchored, piece.Color, piece.Parent = true, colour, model
+			return piece
+		end
+		local base = block(
+			"Pedestal",
+			Vector3.new(1.5, 8, 8),
+			CFrame.Angles(0, 0, math.pi / 2),
+			Color3.fromRGB(70, 50, 110)
+		)
+		base.Shape = Enum.PartType.Cylinder
+		local shell =
+			block("Egg", Vector3.new(5, 6.5, 5), CFrame.new(0, 4, 0), Color3.fromRGB(40, 90, 200))
+		Instance.new("SpecialMesh", shell).MeshType = Enum.MeshType.Sphere
+		local band = block(
+			"Band",
+			Vector3.new(0.8, 5.2, 5.2),
+			CFrame.new(0, 4, 0) * CFrame.Angles(0, 0, math.pi / 2),
+			Color3.fromRGB(255, 200, 40)
+		)
+		band.Shape, band.Material = Enum.PartType.Cylinder, Enum.Material.Neon
+		for index, triple in { false, true } do
+			local prompt = Instance.new("ProximityPrompt")
+			local price = Rules.abbreviate(if triple then egg.triple else egg.cost)
+			prompt.ObjectText = egg.name
+			prompt.ActionText = string.format(
+				if triple then CritterEgg.TEXT.three else CritterEgg.TEXT.one,
+				price,
+				currency
+			)
+			prompt.RequiresLineOfSight, prompt.MaxActivationDistance = false, 14
+			if triple then
+				prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.R, Enum.KeyCode.ButtonY
+			end
+			prompt.Parent = if index == 1 then shell else base
+			prompt.Triggered:Connect(function(player)
+				local data = getData(player)
+				if data then
+					self.hatch(player, data, triple)
+				end
+			end)
+		end
+		model.Parent = workspace
+		return model
+	end
+
+	-- Every 2 s: the station stands on the first PatchworkChunk part (the Patchwork Sky lane's),
+	-- else at `beside()` (next to the hub's HatchStation), only while the event runs; players
+	-- get an EventPity attribute (hatches left until the pity one) for the HUD.
+	function self.run(players: Players, getData: (Player) -> any, beside: () -> CFrame?)
+		local CollectionService = game:GetService("CollectionService")
+		task.spawn(function()
+			local station: Model?, on: BasePart? = nil, nil
+			while true do
+				local chunk = CollectionService:GetTagged("PatchworkChunk")[1]
+				chunk = if chunk
+						and chunk:IsA("BasePart")
+						and chunk:IsDescendantOf(workspace)
+					then chunk
+					else nil
+				local moved = (on and not on:IsDescendantOf(workspace)) or (chunk and not on)
+				if station and (not deps.on() or moved) then
+					station:Destroy()
+					station = nil
+				end
+				local at = if chunk
+					then chunk.CFrame * CFrame.new(0, chunk.Size.Y / 2 + 0.75, 0)
+					else beside()
+				if deps.on() and not station and at then
+					station, on = build(at, getData), chunk
+				end
+				for _, player in players:GetPlayers() do
+					local data = getData(player)
+					player:SetAttribute(
+						"EventPity",
+						data and EventEgg.pityLeft(egg, data.eventPity or 0)
+					)
+				end
+				task.wait(2)
+			end
+		end)
+	end
+
 	return self
 end
 
