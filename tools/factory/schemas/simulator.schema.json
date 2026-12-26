@@ -233,6 +233,16 @@
             "reward": { "type": "integer", "exclusiveMinimum": 0 }
           }
         },
+        "gust": {
+          "$comment": "Gust Catch: `stars` falling stars rain for `window` seconds every `every`; each catch pays `pay` un-multiplied trains.",
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "every": { "type": "integer", "exclusiveMinimum": 0 },
+            "window": { "type": "integer", "exclusiveMinimum": 0 },
+            "stars": { "type": "integer", "exclusiveMinimum": 0 },
+            "pay": { "type": "integer", "exclusiveMinimum": 0 }
+          }
+        },
         "race": {
           "$comment": "Kite Race: racers wait on the lobby pad for `lobby` seconds before each `every`-second round, fly `course` studs, and the podium pays `prizes` in `currency`.",
           "type": "object", "additionalProperties": false,

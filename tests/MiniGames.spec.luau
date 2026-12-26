@@ -21,6 +21,11 @@ return function(t)
 		t.expect(pinata.hits == 150 and pinata.orbs == 10 and pinata.pot == 60, "the default pot")
 		local obby = config.minigames.obby
 		t.expect(obby.cooldown == 600 and obby.reward == 40, "a 10-minute chest cooldown")
+		local gust = config.minigames.gust
+		t.expect(
+			gust.every == 600 and gust.window == 30 and gust.stars == 30 and gust.pay == 15,
+			"30s of falling stars every 10 minutes"
+		)
 		local race = config.minigames.race
 		t.expect(
 			race.every == 900 and race.lobby == 20 and race.course == 1500,
@@ -61,6 +66,11 @@ return function(t)
 		t.expect(
 			errors and table.concat(errors, ","):find("pinata.window", 1, true) ~= nil,
 			"window >= every is flagged"
+		)
+		_, errors = loadSpec({ gust = { every = 30, window = 30 } })
+		t.expect(
+			errors and table.concat(errors, ","):find("gust.window", 1, true) ~= nil,
+			"gust window >= every is flagged"
 		)
 	end)
 

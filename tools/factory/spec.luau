@@ -131,6 +131,13 @@ local function checkMinigames(spec: any, errors: { string })
 	local obby = games.obby or {}
 	obby.cooldown, obby.reward = obby.cooldown or 600, obby.reward or 40
 	games.obby = obby
+	local gust = games.gust or {}
+	gust.every, gust.window = gust.every or 600, gust.window or 30
+	if gust.window >= gust.every then
+		table.insert(errors, "minigames.gust.window: must be shorter than gust.every")
+	end
+	gust.stars, gust.pay = gust.stars or 30, gust.pay or 15
+	games.gust = gust
 	local race = games.race or {}
 	race.every, race.lobby = race.every or 900, race.lobby or 20
 	if race.lobby >= race.every then
