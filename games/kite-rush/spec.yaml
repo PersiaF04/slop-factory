@@ -88,7 +88,25 @@ journey:
     - { currency: Gems, amount: 8 }
     - { boost: luck, minutes: 10 }
     - { currency: Gems, amount: 15 }
-rebirth: { currency: Breeze, baseCost: 20000, growth: 1.07, bonusPerRebirth: 0.25, reset: [Breeze] }
+# Rebirth multiplies Breeze per rebirth; perks are milestone unlocks that stack (#976):
+# extra equip slots, slow auto-train, egg luck, a kite trail, a free daily spin, Golden
+# Breeze (x2 rings/pinata), and titles — Cosmic Rebirth at 100 opens the last zones' gate.
+rebirth:
+  currency: Breeze
+  baseCost: 20000
+  growth: 1.07
+  bonusPerRebirth: 0.25
+  reset: [Breeze]
+  perks:
+    - { at: 1, slot: 1 }
+    - { at: 3, autoTrain: 0.5 }
+    - { at: 5, luck: 0.1 }
+    - { at: 10, trail: true }
+    - { at: 15, slot: 1 }
+    - { at: 25, spin: 1 }
+    - { at: 50, golden: 2 }
+    - { at: 100, title: Cosmic Rebirth }
+    - { every: 50, after: 100, titles: [Breeze Lord, Wind Emperor, "Supreme Leader of Weather", "The Draught Itself"] }
 # Zones 5+ eggs hold a Mythic at 1 in 1001; a pet's `zone` is the egg that hatches it.
 collection:
   rarities:

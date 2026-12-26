@@ -14,6 +14,7 @@ local Localization = require("./localization")
 local Quests = require("../../packages/framework/src/Quests")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
+local RebirthPerks = require("../../templates/simulator/src/shared/RebirthPerks")
 local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
 local SkyJourney = require("../../templates/simulator/src/shared/SkyJourney")
 local SkyRings = require("../../templates/simulator/src/shared/SkyRings")
@@ -218,6 +219,12 @@ local CHECKS = {
 		if spec.quests then
 			for _, message in Quests.validate(spec.quests, spec.currencies) do
 				table.insert(errors, `quests.{message}`)
+			end
+		end
+		-- Rebirth perks ladder (#976): milestone entries carry known effects.
+		if spec.rebirth and spec.rebirth.perks then
+			for _, message in RebirthPerks.validate(spec.rebirth.perks) do
+				table.insert(errors, `rebirth.{message}`)
 			end
 		end
 		-- Sky Journey (#852 lane E): quest kinds earn points; rewards pay like quest rewards.
