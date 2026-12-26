@@ -11,6 +11,16 @@ return {
 			on = "hatch",
 		},
 	},
+	codes = {
+		{
+			code = "LIFTOFF",
+			reward = { amount = 250, currency = "Breeze" },
+		},
+		{
+			code = "TAILWIND",
+			reward = { pet = "gale_moth" },
+		},
+	},
 	collection = {
 		collectibles = {
 			{

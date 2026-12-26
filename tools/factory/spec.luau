@@ -132,9 +132,9 @@ local CHECKS = {
 		if spec.zones[1].cost ~= 0 then
 			table.insert(errors, "zones[1].cost: the first zone must be free")
 		end
-		local ok, err = pcall(Collectibles.new, spec.collection)
+		local ok, collection = pcall(Collectibles.new, spec.collection)
 		if not ok then
-			table.insert(errors, `collection: {err}`)
+			table.insert(errors, `collection: {collection}`)
 			return -- the egg checks below need well-formed pets
 		end
 		-- Per-zone eggs (#793): each collectible's `zone` sells an egg, and every egg hatches.
@@ -149,6 +149,21 @@ local CHECKS = {
 			if item.zone ~= nil and not eggs[item.zone] then
 				local path = `collection.collectibles[{index}].zone`
 				table.insert(errors, `{path}: {item.zone} is not a zone with an egg`)
+			end
+		end
+		-- Redeem codes (#843): a reward pays a known currency amount or a known pet, once.
+		local pets = collection.byId
+		for index, entry in spec.codes or {} do
+			local path, reward = `codes[{index}]`, entry.reward or {}
+			local currency, pet = reward.currency ~= nil, reward.pet ~= nil
+			if currency == pet then
+				table.insert(errors, `{path}.reward: needs exactly one of currency or pet`)
+			elseif currency and not table.find(spec.currencies, reward.currency) then
+				table.insert(errors, `{path}.reward.currency: unknown {reward.currency}`)
+			elseif currency and (type(reward.amount) ~= "number" or reward.amount <= 0) then
+				table.insert(errors, `{path}.reward.amount: needs a positive number`)
+			elseif pet and not pets[reward.pet] then
+				table.insert(errors, `{path}.reward.pet: unknown collectible {reward.pet}`)
 			end
 		end
 	end,
