@@ -17,6 +17,7 @@ local DevOverlay = require(ReplicatedStorage.Framework.DevOverlay)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
+local Gust = require(ReplicatedStorage.Simulator.Gust)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
 local Odds = require(ReplicatedStorage.Framework.Odds)
@@ -611,8 +612,57 @@ local function refreshBar()
 end
 -- Big train button in the thumb zone; everything else waits in the menus.
 local trainButton = button("Train", Slots.train, function()
-	remotes.Train:FireServer()
+	if not Config.train.gust then -- Gust Riding pulls instead (below)
+		remotes.Train:FireServer()
+	end
 end, HUE.train, true) -- silent: players tap Train nonstop
+-- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
+-- PullStart and a release PullRelease; the server judges the timing on its own clock. While a
+-- gust is in its Perfect window the button says so (Gust.cue, display only). Touch holds the
+-- button; E and ButtonL2 hold the pull on keyboard and pad.
+if Config.train.gust then
+	local start, release = remotes:WaitForChild("PullStart"), remotes:WaitForChild("PullRelease")
+	local pulling = false
+	local function pull(down: boolean)
+		if down ~= pulling then
+			pulling = down
+			if down then
+				(start :: RemoteEvent):FireServer()
+			else
+				(release :: RemoteEvent):FireServer()
+			end
+		end
+	end
+	trainButton.MouseButton1Down:Connect(function()
+		pull(true)
+	end)
+	trainButton.MouseButton1Up:Connect(function()
+		pull(false)
+	end)
+	trainButton.MouseLeave:Connect(function() -- a thumb sliding off lets go
+		pull(false)
+	end)
+	Actions.bind(ContextActionService, "GustPull", {
+		title = Rules.PULL_TEXT.hold,
+		keyboard = { Enum.KeyCode.E },
+		gamepad = { Enum.KeyCode.ButtonL2 },
+		menu = true, -- the Train button is the touch target
+	}, function(state)
+		pull(state == Enum.UserInputState.Begin)
+	end)
+	task.spawn(function()
+		while true do
+			local seed = workspace:GetAttribute("GustSeed")
+			if seed then
+				local cue = Gust.cue(workspace:GetServerTimeNow(), seed)
+				trainButton.Text = if cue.perfect
+					then Rules.PULL_TEXT.release
+					else Rules.PULL_TEXT.hold
+			end
+			task.wait(0.05)
+		end
+	end)
+end
 local trainSize = trainButton:FindFirstChildOfClass("UITextSizeConstraint")
 if trainSize then
 	trainSize.MaxTextSize = 44

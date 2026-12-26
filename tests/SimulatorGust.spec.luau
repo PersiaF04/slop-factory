@@ -103,6 +103,27 @@ return function(t)
 		t.expect(pull(state, nextG - 1, nextG).mult == 3, "the next gust pays a Perfect")
 	end)
 
+	t.test("cue counts down to the next gust and lights the Perfect window (#852 B)", function()
+		local seed, tune = 4242, Gust.TUNING
+		for n = 3, 40 do
+			local at = Gust.at(n, seed)
+			local before = Gust.cue(at - 0.6, seed)
+			t.expect(before.next == at and not before.perfect, `gust {n}: not yet`)
+			t.expect(before.progress > 0 and before.progress < 1, `gust {n}: on the way`)
+			t.expect(Gust.cue(at - tune.early + 1e-9, seed).perfect, `gust {n}: early edge`)
+			t.expect(Gust.cue(at + tune.late - 1e-9, seed).perfect, `gust {n}: late edge`)
+			local after = Gust.cue(at + 0.01, seed)
+			t.expect(after.next == Gust.at(n + 1, seed), `gust {n}: then the next one`)
+			-- The cue and the server's judge agree on every release time.
+			for _, dt in { -0.3, -0.2, 0, 0.3, 0.5 } do
+				local state = Gust.new()
+				Gust.hold(state, at + dt - 1)
+				local pull = Gust.release(state, at + dt, seed)
+				t.expect(pull.perfect == Gust.cue(at + dt, seed).perfect, `gust {n} at {dt}`)
+			end
+		end
+	end)
+
 	t.test("spec train.gust turns it on; Kite Rush has it, the sample doesn't", function()
 		local text = fs.readFile("games/kite-rush/spec.yaml")
 		local spec, errors = Spec.parse(text, "simulator")
@@ -132,4 +153,22 @@ return function(t)
 		has("local gain = gainOf(player, data, combo) * (taps or 1)")
 		has("pulls[player] = nil")
 	end)
+
+	t.test(
+		"the client holds to pull: PullStart on press, PullRelease on let-go (#852 B)",
+		function()
+			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			local function has(text: string)
+				t.expect(client:find(text, 1, true) ~= nil, text)
+			end
+			has("if not Config.train.gust then -- Gust Riding pulls instead (below)")
+			has("trainButton.MouseButton1Down:Connect(function()\n\t\tpull(true)")
+			has("trainButton.MouseButton1Up:Connect(function()\n\t\tpull(false)")
+			has("trainButton.MouseLeave:Connect(") -- a thumb sliding off still lets go
+			has("pull(state == Enum.UserInputState.Begin)") -- E and ButtonL2 hold on desktop and pad
+			has("Gust.cue(workspace:GetServerTimeNow(), seed)") -- the server's clock, as it judges
+			has("(start :: RemoteEvent):FireServer()") -- intents only: no time, no result
+			has("(release :: RemoteEvent):FireServer()")
+		end
+	)
 end
