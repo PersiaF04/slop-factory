@@ -1558,7 +1558,10 @@ local function wearAura(target: Player)
 		end
 		crown.Parent = head
 		local base, t = head.Size, 0
-		while head.Parent and (target:GetAttribute("RushAura") or 0) > workspace:GetServerTimeNow() do
+		while
+			head.Parent
+			and (target:GetAttribute("RushAura") or 0) > workspace:GetServerTimeNow()
+		do
 			t += 0.05
 			head.Size = base * (1.5 + 0.25 * math.sin(t * 9)) -- oversized, wobbling
 			task.wait(0.05)
