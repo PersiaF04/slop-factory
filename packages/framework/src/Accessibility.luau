@@ -1,9 +1,14 @@
 --!strict
 -- Player accessibility settings, saved with the player's data (data.settings) so they follow
--- them to every server: text size, reduced motion and camera shake. The server validates
+-- them to every server: text size, reduced motion, camera shake and sound effects. The server validates
 -- and stores them; clients read them to scale text and tone down motion.
 
-export type Settings = { textScale: number, reducedMotion: boolean, cameraShake: boolean }
+export type Settings = {
+	textScale: number,
+	reducedMotion: boolean,
+	cameraShake: boolean,
+	soundEffects: boolean,
+}
 
 local RateLimit = require("./RateLimit")
 local Remote = require("./Remote")
@@ -12,15 +17,15 @@ local Validate = require("./Validate")
 local Accessibility = {}
 
 Accessibility.TEXT_SCALES = { 1, 1.25, 1.5 }
-Accessibility.KEYS = { "textScale", "reducedMotion", "cameraShake" }
+Accessibility.KEYS = { "textScale", "reducedMotion", "cameraShake", "soundEffects" }
 
 -- Save-schema defaults: add `settings = Accessibility.defaults()` to a template's defaults.
 function Accessibility.defaults(): Settings
-	return { textScale = 1, reducedMotion = false, cameraShake = true }
+	return { textScale = 1, reducedMotion = false, cameraShake = true, soundEffects = true }
 end
 
 -- The server-side handler for a settings change. Unknown keys and bad values are refused,
--- so a client can never store anything but the three settings.
+-- so a client can never store anything but these settings.
 function Accessibility.set(data: any, key: string, value: any): boolean
 	local ok = if key == "textScale"
 		then table.find(Accessibility.TEXT_SCALES, value) ~= nil

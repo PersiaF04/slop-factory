@@ -429,7 +429,8 @@ return function(t)
 		for name, slot in Slots do
 			t.expect(slot.text ~= nil, `{name} is measured, so Fit sees overlap and clipping`)
 		end
-		t.expect(Slots.goals.count == GoalRail.MAX_SLOTS, "goal rail slots")
+		-- One goal line, the next thing to do (#778); the rail never shows more than it holds.
+		t.expect(Slots.goals.count >= 1 and Slots.goals.count <= GoalRail.MAX_SLOTS, "goal slots")
 		t.expect(Slots.train.tap and Slots.train.size[2] >= 0.14, "Train is the big button")
 		-- The rail's longest line in the sample game fits what the slot declares.
 		local longest = 0
@@ -484,7 +485,10 @@ return function(t)
 				table.insert(taps, name)
 			end
 		end
-		t.expect(table.concat(taps, ",") == "train", "Train is the only HUD button")
+		-- #778: Train, the four menus in the left column and Rebirth; Fit holds each to 44 pt.
+		table.sort(taps)
+		local want = "perksButton,petsButton,rebirthButton,sessionButton,shopButton,train"
+		t.expect(table.concat(taps, ",") == want, table.concat(taps, ","))
 		local _, menus = string.gsub(client, 'id = "menu:%a+"', "")
 		t.expect(menus == 4, `at most 4 menu buttons, got {menus}`)
 		for _, mount in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do

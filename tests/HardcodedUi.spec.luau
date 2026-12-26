@@ -10,7 +10,7 @@ local BASELINE = {
 	defense = 1,
 	grow = 2,
 	obby = 1,
-	simulator = 2,
+	simulator = 1,
 	tame = 1,
 	tycoon = 2,
 }
