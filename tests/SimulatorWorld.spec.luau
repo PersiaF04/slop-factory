@@ -166,6 +166,10 @@ return function(t)
 			t.expect(course ~= nil and #course:GetChildren() == 8, `{zone.id}: 7 steps + chest`)
 			local chest = world.chests[zone.id]
 			t.expect(chest.Name == "ObbyChest" and chest:GetAttribute("Zone") == zone.id)
+			t.expect(
+				chest:FindFirstChildOfClass("BillboardGui") ~= nil,
+				`{zone.id}: the chest carries its Obby Chest label`
+			)
 		end
 		local a = world.chests[config.zones[1].id].CFrame.Position
 		local b = world.chests[config.zones[2].id].CFrame.Position
