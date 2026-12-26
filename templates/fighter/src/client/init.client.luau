@@ -28,11 +28,30 @@ local Slots = require(ReplicatedStorage.Fighter.Slots)
 local Style = require(Framework.Style)
 local StreakPanel = require(Framework.StreakPanel)
 local StyleFx = require(Framework.StyleFx)
+local Theme = require(Framework.Theme)
 local Topbar = require(Framework.Topbar)
+local Ui = require(Framework.Ui)
 local remotes = ReplicatedStorage:WaitForChild("FighterRemotes")
 local player = Players.LocalPlayer
 local style = Style.forAudience(Config.style, Config.audience)
-local font = (Enum.Font :: any)[style.font]
+-- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+-- A fresh Palette literal (secondary optional): the strict checker rejects Config's sealed
+-- two-field table where a Palette is expected.
+local palette: Theme.Palette = { primary = Config.theme.primary, accent = Config.theme.accent }
+local env = {
+	rbx = {
+		Instance = Instance,
+		UDim2 = UDim2,
+		UDim = UDim,
+		Color3 = Color3,
+		Enum = Enum,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	},
+	theme = Theme.fromSpec(palette, style),
+	tweens = game:GetService("TweenService"),
+}
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "FighterUI", false
@@ -50,7 +69,7 @@ end)
 -- Each element sits at its Slots.luau `Slot` (stack `Index`) via Fit; one font, the style's.
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
-	l.TextScaled, l.Font = true, font
+	l.TextScaled = true
 	for key, value in props do
 		if key ~= "ClassName" and key ~= "Slot" and key ~= "Index" then
 			(l :: any)[key] = value
@@ -60,10 +79,14 @@ local function label(props: { [string]: any }): any
 		Fit.apply(l, props.Slot, props.Index)
 	end
 	l.Parent = props.Parent or gui
-	Instance.new("UICorner").Parent = l
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
-		style.outline, Enum.ApplyStrokeMode.Border, l
+	if l:IsA("TextLabel") or l:IsA("TextButton") then
+		-- The audience tier's font and border outline (#208), then the theme's ink and text stroke.
+		(l :: any).Font = (Enum.Font :: any)[style.font]
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+			style.outline, Enum.ApplyStrokeMode.Border, l
+		Ui.ink(env, l, "body")
+	end
 	local text = Instance.new("UITextSizeConstraint")
 	text.MinTextSize, text.Parent = Layout.MIN_TEXT, l
 	return l
@@ -76,12 +99,16 @@ local function action(
 	gamepad: any,
 	onTap: () -> ()
 )
-	props.ClassName = "TextButton"
-	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromHex(Config.theme.accent)
-	local b = label(props)
+	local wrap, b = Ui.button(env, { text = props.Text or "", onTap = onTap })
+	for key, value in props do
+		if key ~= "Text" and key ~= "ClassName" and key ~= "Parent" then
+			(wrap :: any)[key] = value -- position and size land on the shadow wrap
+		end
+	end
+	b.TextScaled = true
+	wrap.Parent = props.Parent or gui
 	local size = Instance.new("UISizeConstraint")
-	size.MinSize, size.Parent = Vector2.new(44, 44), b -- touch target (Layout.MIN_TOUCH)
-	b.Activated:Connect(onTap)
+	size.MinSize, size.Parent = Vector2.new(56, 44), wrap -- touch target (Layout.MIN_TOUCH)
 	Actions.bind(
 		ContextActionService,
 		name,
