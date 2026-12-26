@@ -70,6 +70,19 @@ quests:
       - { id: w_hatch_250, kind: hatch, goal: 250, reward: { currency: Gems, amount: 75 } }
       - { id: w_play_120, kind: playMinutes, goal: 120, reward: { currency: Gems, amount: 40 } }
       - { id: w_rebirth_10, kind: rebirth, goal: 10, reward: { boost: breeze, minutes: 30 } }
+# Sky Journey (#852 E): one free 50-node track. The first node is about 300 taps away; each gap
+# is 6% longer, about 87k points in all, so a daily player finishes it in a week or two.
+journey:
+  nodes: 50
+  step: 300
+  growth: 1.06
+  points: { train: 1, hatch: 10, unlockZone: 200, rebirth: 150, playMinutes: 10 }
+  rewards:
+    - { currency: Gems, amount: 5 }
+    - { boost: breeze, minutes: 10 }
+    - { currency: Gems, amount: 8 }
+    - { boost: luck, minutes: 10 }
+    - { currency: Gems, amount: 15 }
 rebirth: { currency: Breeze, baseCost: 20000, growth: 1.07, bonusPerRebirth: 0.25, reset: [Breeze] }
 # Zones 5+ eggs hold a Mythic at 1 in 1001; a pet's `zone` is the egg that hatches it.
 collection:
