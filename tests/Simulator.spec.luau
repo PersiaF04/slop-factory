@@ -453,6 +453,18 @@ return function(t)
 			Rules.indexBreeze(none, data) == 0 and Rules.indexSlots(none, data) == 0,
 			"no milestones, no buffs"
 		)
+		local line = Rules.indexMilestoneLine(Config, { at = 25, breeze = 0.1, slots = 1 }, 12)
+		t.expect(line == "Index 12/25: +10% Breeze · +1 critter slot", line)
+		t.expect(
+			Rules.indexMilestoneLine(Config, { at = 25, breeze = 0.1, slots = 1 }, 30)
+				== "Index 25/25: +10% Breeze · +1 critter slot",
+			"progress caps at the milestone"
+		)
+		t.expect(
+			Rules.indexMilestoneLine(Config, { at = 50, slots = 2 }, 0)
+				== "Index 0/50: +2 critter slots",
+			"a slots-only milestone drops the breeze part"
+		)
 	end)
 
 	t.test("events run on the LiveEvents schedule: Gust Hour and weekend breeze", function()
