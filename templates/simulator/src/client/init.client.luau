@@ -172,7 +172,13 @@ local function button(
 	else
 		wrap.Size = UDim2.new(1, 0, 0, 48)
 	end
-	make("UISizeConstraint", { MinSize = Vector2.new(56, 44) }, wrap) -- touch-target minimum
+	-- Touch-target minimum; on a big screen a slot button stops growing at a menu-button size
+	-- (Train a bit bigger), so the Scale slots that fit a phone don't turn chunky on a laptop.
+	local max = if not slot
+		then Vector2.new(math.huge, math.huge)
+		elseif silent then Vector2.new(280, 76)
+		else Vector2.new(170, 50)
+	make("UISizeConstraint", { MinSize = Vector2.new(56, 44), MaxSize = max }, wrap)
 	paint(b, hue or HUE.zone)
 	wrap.Parent = parent
 	return b
@@ -980,6 +986,7 @@ if kiteModule then
 
 	-- The level bar itself is the opener: an invisible tap target over the disc and fill.
 	local levelTap = make("TextButton", {
+		Text = "", -- the stock "Button" text showed through the level bar
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		ZIndex = 10,
