@@ -3,10 +3,27 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 
+local Collectibles = require("../packages/framework/src/Collectibles")
+local Config = require("../games/kite-rush/Config")
+local Economy = require("../packages/framework/src/Economy")
 local Enchant = require("../templates/simulator/src/shared/Enchant")
 local Fuse = require("../templates/simulator/src/shared/Fuse")
+local Inventory = require("../packages/framework/src/Inventory")
+local Rules = require("../templates/simulator/src/shared/Rules")
 
 local spec = serde.decode("yaml", fs.readFile("games/kite-rush/spec.yaml"))
+
+local function rig(): (any, any, any)
+	local economy = Economy.new(Config.currencies)
+	local collection = Collectibles.new(Config.collection)
+	local inventory = Inventory.new({
+		collection = collection,
+		capacity = Config.inventory.capacity,
+		slots = Config.inventory.slots,
+	})
+	local data = Rules.defaults(Config)
+	return economy, inventory, data
+end
 
 return function(t)
 	t.test("the kite-rush block validates clean", function()
@@ -87,5 +104,77 @@ return function(t)
 		t.expect(Enchant.cost(spec.enchant, "nope") == nil, "unknown enchant")
 		t.expect(Enchant.bonus(spec.enchant, "luck") == 1, "luck adds its bonus")
 		t.expect(Enchant.bonus(spec.enchant, "giant") == 0, "giant is a finish, no power")
+	end)
+
+	t.test("fuseCritter keeps one uid with a form and pays the shards", function()
+		local economy, inventory, data = rig()
+		data.inventory = {}
+		for i = 1, 5 do
+			data.inventory[`i{i}`] = { id = "gale_moth", equipped = false }
+		end
+		local ok, form = Rules.fuseCritter(
+			Config,
+			economy,
+			inventory,
+			"p",
+			data,
+			{ "i1", "i2", "i3", "i4", "i5" },
+			function()
+				return 0.5 -- lands golden
+			end
+		)
+		t.expect(ok and form == "golden", "the fuse rolled a form")
+		t.expect(data.inventory.i1.form == "golden", "the kept uid wears it")
+		t.expect(
+			data.inventory.i2 == nil and #Rules.petBonuses(Config, inventory, data) == 0,
+			"the rest went"
+		)
+		t.expect(data.currencies.Shards == Config.fuse.shards, "the fuse paid its shards")
+		local again, why = Rules.fuseCritter(
+			Config,
+			economy,
+			inventory,
+			"p",
+			data,
+			{ "i1", "i1", "i1", "i1", "i1" },
+			math.random
+		)
+		t.expect(not again and why == "not owned", "one uid twice is not five dupes")
+	end)
+
+	t.test("fuseCritter wants one kind, all owned", function()
+		local economy, inventory, data = rig()
+		data.inventory = {
+			i1 = { id = "gale_moth", equipped = false },
+			i2 = { id = "gale_moth", equipped = false },
+			i3 = { id = "gale_moth", equipped = false },
+			i4 = { id = "gale_moth", equipped = false },
+			i5 = { id = "puff_sprite", equipped = false },
+		}
+		local ok, why = Rules.fuseCritter(
+			Config,
+			economy,
+			inventory,
+			"p",
+			data,
+			{ "i1", "i2", "i3", "i4", "i5" },
+			math.random
+		)
+		t.expect(not ok and why == "not all one critter", "a stranger breaks the fuse")
+		t.expect(data.inventory.i1 and data.currencies.Shards == 0, "a refused fuse moves nothing")
+	end)
+
+	t.test("petBonuses folds a fused form and an enchant into equipped power", function()
+		local _, inventory, data = rig()
+		data.inventory = {
+			i1 = { id = "gale_moth", equipped = true, form = "golden", enchant = "luck" },
+			i2 = { id = "gale_moth", equipped = false },
+		}
+		local bonuses = Rules.petBonuses(Config, inventory, data)
+		local base = inventory.collection.byId.gale_moth.bonus
+		t.expect(
+			#bonuses == 1 and bonuses[1] == base * 1.5 + 1,
+			"golden x1.5 then luck +1, only equipped"
+		)
 	end)
 end
