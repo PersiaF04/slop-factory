@@ -192,6 +192,9 @@ collection:
 egg: { name: Breeze Egg, currency: Breeze, cost: 500, first: 40 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
 liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
+# The countdown board at spawn (#888): the Tempest weekend is the next update. Add the Roblox
+# Experience Event's `eventId` once it exists, and the board offers its Notify Me prompt.
+nextUpdate: { name: "The Iron Sovereign's Tempest", at: 1799431200 }
 # Day 7 of the streak also gives the gift-only Mythic kite critter, once a save (#888).
 streakGift: { day: 7, pet: sunday_sunkite }
 # Sky Rings (#852): a 5-ring trail every minute for 20 s; each ring pays 20 Trains, x2 for all five.

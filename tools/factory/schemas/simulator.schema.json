@@ -321,6 +321,15 @@
         "quests": { "type": "array" }
       }
     },
+    "nextUpdate": {
+      "$comment": "The next-update countdown board at spawn (#888): `name` of the update, its unix second `at`, and an optional Roblox Experience Event `eventId` whose Notify Me (RSVP) prompt the board offers.",
+      "type": "object", "additionalProperties": false, "required": ["name", "at"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "at": { "type": "integer", "minimum": 0 },
+        "eventId": { "type": "string", "pattern": "^[0-9]+$" }
+      }
+    },
     "streakGift": {
       "$comment": "A daily-streak gift (#888): reaching streak `day` gives the exclusive collectible `pet`, once a save.",
       "type": "object", "additionalProperties": false, "required": ["day", "pet"],
