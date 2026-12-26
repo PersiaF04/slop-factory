@@ -2211,7 +2211,7 @@ end)
 -- speed (soft-corrected by each RaceSync, hard-snapped past 30 studs), mounts the anchored
 -- character on the course, and steers lanes/heights with Actions binds or a swipe on phones
 -- — the server still owns hits, places and the podium.
-local raceSpec = (Config.minigames or {}).race
+local raceSpec = Rules.minigames(Config).race
 if raceSpec then
 	local raceSync = remotes:WaitForChild("RaceSync") :: RemoteEvent
 	local steerRemote = remotes:WaitForChild("RaceSteer") :: RemoteEvent
