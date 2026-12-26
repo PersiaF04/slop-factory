@@ -79,8 +79,9 @@ jobs:
         run: tools/ci-tools.sh
       - name: Plan
         env:
-          # Voice-over and SFX only on pushes to main, so pull requests spend no ElevenLabs credits.
-          ELEVENLABS_API_KEY: ${{ github.event_name == 'push' && secrets.ELEVENLABS_API_KEY || '' }}
+          # Voice-over and SFX only on a v* release tag. Voicing this sample trailer on every main
+          # push spent ~113K characters in one day (2026-12-26); without a key it renders silent.
+          ELEVENLABS_API_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.ELEVENLABS_API_KEY || '' }}
         run: |
           mkdir -p build
           lune run tools/trailer games/goofball-heist/spec.yaml build/trailer.json
@@ -94,7 +95,7 @@ jobs:
           for props in ../../build/thumbs/*.json; do npm run still -- "${props%.json}.png" --props="$props"; done
       - name: Clip series
         env:
-          ELEVENLABS_API_KEY: ${{ github.event_name == 'push' && secrets.ELEVENLABS_API_KEY || '' }}
+          ELEVENLABS_API_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.ELEVENLABS_API_KEY || '' }}
         run: |
           lune run tools/trailer/series games/goofball-heist/spec.yaml build/clips
           (cd tools/trailer && npm run render:series -- ../../build/clips ../../build/videos --only=goofball-heist-3-reveal-b)
