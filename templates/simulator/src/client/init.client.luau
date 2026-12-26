@@ -1372,7 +1372,7 @@ local function spinWheel(index: number, done: () -> ())
 		local step = math.floor(needle.Rotation / 45)
 		if step ~= tick then
 			tick = step
-			sfx.play("tick")
+			sfx.play("wheelTick")
 		end
 		if t >= 1 then
 			(conn :: RBXScriptConnection):Disconnect()
@@ -1405,7 +1405,7 @@ remotes:WaitForChild("SpinResult").OnClientEvent:Connect(function(name: string, 
 	spinWheel(index, function()
 		local jackpot = name == prizes[#prizes].name
 		local kind = if jackpot then "wow" else "reward"
-		sfx.play("buy")
+		sfx.play("wheelWin")
 		Feedback.play(
 			gui,
 			"Spin",
