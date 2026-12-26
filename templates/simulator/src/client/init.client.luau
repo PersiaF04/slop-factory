@@ -1278,7 +1278,20 @@ notice.BackgroundTransparency = 0
 make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
 local NOTICES, notes =
-	{ "reveal", "pull", "perfect", "spin", "away", "afk", "gift", "daily", "rush", "gust", "race", "pinata" },
+	{
+		"reveal",
+		"pull",
+		"perfect",
+		"spin",
+		"away",
+		"afk",
+		"gift",
+		"daily",
+		"rush",
+		"gust",
+		"race",
+		"pinata",
+	},
 	{}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
