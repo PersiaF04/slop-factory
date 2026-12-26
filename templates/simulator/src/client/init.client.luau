@@ -14,6 +14,7 @@ local Config = require(ReplicatedStorage.Simulator.Config)
 local DailySpin = require(ReplicatedStorage.Framework.DailySpin)
 local Cues = require(ReplicatedStorage.Framework.Cues)
 local DevOverlay = require(ReplicatedStorage.Framework.DevOverlay)
+local Device = require(ReplicatedStorage.Framework.device.Device)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
@@ -92,7 +93,8 @@ local function paint(b: GuiButton, hex: string)
 end
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
--- which Feedback plays honour (#340).
+-- which Feedback plays honour (#340). Every Feedback.play here is quiet: its stock
+-- electronic-ping preset was the beep players hated; the game's own cues carry the sound.
 remotes:WaitForChild("SetAccessibility")
 local settings = Accessibility.defaults()
 local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
@@ -100,9 +102,11 @@ local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEve
 local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), function()
 	return settings
 end)
+local applyHints = function() end -- set once the goal rail and hint exist
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 	sfx.sync()
+	applyHints()
 end)
 local access =
 	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
@@ -665,6 +669,32 @@ if Config.train.gust then
 			task.wait(0.05)
 		end
 	end)
+	-- Gust ribbons (#852 lane B): each gust is a streak of wind sweeping across the sky above the
+	-- player, right overhead as it passes (Gust.ribbon), so the Perfect moment shows on the sky.
+	-- Drawn locally each frame, never sent; it drops out while the frame rate is low-end.
+	local ribbon = Instance.new("Part")
+	ribbon.Name, ribbon.Anchored, ribbon.CanCollide, ribbon.CanQuery =
+		"GustRibbon", true, false, false
+	ribbon.Color, ribbon.CastShadow, ribbon.Material, ribbon.Size =
+		Color3.new(1, 1, 1), false, Enum.Material.Neon, Vector3.new(0.4, 0.4, 36)
+	local fps = 60
+	game:GetService("RunService").RenderStepped:Connect(function(dt)
+		fps += (1 / math.max(dt, 1e-3) - fps) * 0.05
+		local seed, camera = workspace:GetAttribute("GustSeed"), workspace.CurrentCamera
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local phase = if seed and not Device.read(fps).lowEnd
+			then Gust.ribbon(workspace:GetServerTimeNow(), seed)
+			else nil
+		if phase and root and camera then
+			local right = camera.CFrame.RightVector
+			local at = (root :: BasePart).Position + Vector3.new(0, 16, 0) + right * phase * 60
+			ribbon.CFrame = CFrame.lookAt(at, at + right)
+			ribbon.Transparency = 0.15 + 0.85 * phase * phase -- fades in, brightest overhead, out
+			ribbon.Parent = workspace
+		else
+			ribbon.Parent = nil
+		end
+	end)
 end
 local trainSize = trainButton:FindFirstChildOfClass("UITextSizeConstraint")
 if trainSize then
@@ -760,7 +790,12 @@ player:GetAttributeChangedSignal("Combo"):Connect(function()
 	comboLevel = combo
 	if rose and (combo == Rules.COMBO.max or combo % 5 == 0) then
 		local kind = if combo == Rules.COMBO.max then "wow" else "reward"
-		Feedback.play(gui, "Combo", kind, { target = comboLabel, settings = settings })
+		Feedback.play(
+			gui,
+			"Combo",
+			kind,
+			{ target = comboLabel, settings = settings, quiet = true }
+		)
 	end
 end)
 -- Game feel (#295): every server-confirmed gain answers with Feedback. Breeze in is the
@@ -794,12 +829,7 @@ player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 	local now = player:GetAttribute("Rebirths")
 	if rebirths ~= nil and now > rebirths then
 		session.rebirths += 1
-		Feedback.play(
-			gui,
-			"Rebirth",
-			"wow",
-			{ target = bar, settings = settings, quiet = sfx.has("rebirth") }
-		)
+		Feedback.play(gui, "Rebirth", "wow", { target = bar, settings = settings, quiet = true })
 		sfx.play("rebirth")
 	end
 	rebirths = now
@@ -883,12 +913,7 @@ local function refreshUpgrade()
 	local now = player:GetAttribute("Upgrade") or 0
 	if now > seenLevel then
 		local kind = if Rules.isMilestone(now) then "wow" else "reward"
-		Feedback.play(
-			gui,
-			"Upgrade",
-			kind,
-			{ target = upgrade, settings = settings, quiet = sfx.has("levelUp") }
-		)
+		Feedback.play(gui, "Upgrade", kind, { target = upgrade, settings = settings, quiet = true })
 		sfx.play("levelUp")
 	end
 	seenLevel = now
@@ -1034,7 +1059,7 @@ end)
 refreshUpgrade()
 -- Funny fail (#295 game feel): the server says an egg tapped too early wobbled and bonked.
 remotes:WaitForChild("EggFumble").OnClientEvent:Connect(function()
-	Feedback.play(gui, "EggFumble", "fail", { target = egg, settings = settings })
+	Feedback.play(gui, "EggFumble", "fail", { target = egg, settings = settings, quiet = true })
 end)
 
 -- Index panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
@@ -1186,7 +1211,7 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 			gui,
 			"HatchEgg",
 			hatched.kind,
-			{ target = egg, settings = settings, quiet = sfx.has("hatch") }
+			{ target = egg, settings = settings, quiet = true }
 		)
 		reveal((synced or {})[hatched.uid])
 	end
@@ -1245,7 +1270,7 @@ task.spawn(function()
 					then os.clock() + 0.6
 					else flashUntil[i]
 				local lit = goal.effect == "pulse" or os.clock() < (flashUntil[i] or 0)
-				slot.label.Text = `{goal.horizon}: {goal.text}  {math.floor(goal.fill * 100)}%`
+				slot.label.Text = goal.text -- one goal at a time, and the fill shows how close (#722)
 				slot.fill.Size = UDim2.fromScale(goal.fill, 1)
 				slot.frame.BackgroundColor3 = if lit then glow else slot.idle
 			end
@@ -1372,7 +1397,7 @@ local function spinWheel(index: number, done: () -> ())
 		local step = math.floor(needle.Rotation / 45)
 		if step ~= tick then
 			tick = step
-			sfx.play("tick")
+			sfx.play("wheelTick")
 		end
 		if t >= 1 then
 			(conn :: RBXScriptConnection):Disconnect()
@@ -1405,12 +1430,12 @@ remotes:WaitForChild("SpinResult").OnClientEvent:Connect(function(name: string, 
 	spinWheel(index, function()
 		local jackpot = name == prizes[#prizes].name
 		local kind = if jackpot then "wow" else "reward"
-		sfx.play("buy")
+		sfx.play("wheelWin")
 		Feedback.play(
 			gui,
 			"Spin",
 			kind,
-			{ amount = amount, target = spinButton, settings = settings }
+			{ amount = amount, target = spinButton, settings = settings, quiet = true }
 		)
 		local paid = Config.train.currency
 		note(
@@ -1455,7 +1480,7 @@ for i, span in Quests.SPANS do
 end
 
 -- Red count on the present button: picks a tap can claim right now, over both slates.
-local presentButton = button("🎁", Slots.presentButton, function()
+local presentButton = button(Rules.HUD_TEXT.quests, Slots.presentButton, function()
 	Panels.toggle(roots, "quests")
 	renderQuests()
 end, HUE.goals)
@@ -1513,12 +1538,12 @@ renderQuests = function()
 				function()
 					remotes.ClaimQuest:FireServer(pick.id)
 					sfx.play("buy")
-					Feedback.play(
-						gui,
-						"Quest",
-						"reward",
-						{ amount = pick.reward.amount, target = presentButton, settings = settings }
-					)
+					Feedback.play(gui, "Quest", "reward", {
+						amount = pick.reward.amount,
+						target = presentButton,
+						settings = settings,
+						quiet = true,
+					})
 				end,
 				HUE.train
 			)
@@ -1832,8 +1857,29 @@ player:GetAttributeChangedSignal("GustCombo"):Connect(function()
 	if combo > perfects then
 		local burst = Gust.burst(combo)
 		note("perfect", string.format(Rules.PULL_TEXT.perfect, burst.mult), HUE.train, 1.5)
-		local opts = { target = trainButton, settings = settings, pitch = burst.pitch }
+		local opts =
+			{ target = trainButton, settings = settings, pitch = burst.pitch, quiet = true }
 		Feedback.play(gui, "Perfect", burst.kind, opts)
+		-- The screen-edge wind burst: a white rim that widens as the streak climbs, then fades.
+		local edge = Gust.edge(combo, settings.reducedMotion)
+		local camera = workspace.CurrentCamera
+		if edge and camera then
+			local view = camera.ViewportSize
+			local rim = make("Frame", {
+				Name = "WindBurst",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 20,
+			}, gui)
+			local stroke = make("UIStroke", {
+				Color = Color3.new(1, 1, 1),
+				Thickness = edge.width * math.min(view.X, view.Y),
+				Transparency = 0.2,
+			}, rim)
+			local fade = TweenInfo.new(edge.seconds)
+			game:GetService("TweenService"):Create(stroke, fade, { Transparency = 1 }):Play()
+			task.delay(edge.seconds, rim.Destroy, rim)
+		end
 	end
 	perfects = combo
 end)
@@ -1992,4 +2038,14 @@ end)
 
 local hint = Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- first-minute hints
 dress(hint, HUE.train)
+-- The Goal hints setting hides the goal rail and hint line; unparenting keeps their own
+-- updates from showing them again.
+applyHints = function()
+	local home = if settings.goalHints == false then nil else gui
+	hint.Parent = home
+	for _, slot in slots do
+		slot.frame.Parent = home
+	end
+end
+applyHints()
 gui.Parent = player:WaitForChild("PlayerGui")
