@@ -2,7 +2,8 @@
   "_version": 5,
   "currencies": {
     "Breeze": 61000,
-    "Gems": 15
+    "Gems": 15,
+    "Shards": 0
   },
   "zones": {
     "cliffs": true

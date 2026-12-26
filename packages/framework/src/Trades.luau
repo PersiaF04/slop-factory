@@ -43,8 +43,20 @@ function Trades.recover(inventory: Inventory.Inventory, data: any): number
 		for _, uid in record.give do
 			inventory:remove(data, uid)
 		end
-		for _, item in record.get do
-			inventory:add(data, item)
+		-- `get` stays plain ids so an older build still grants the pet; upgrades sit in
+		-- `extras`, a list of {i, form, enchant, power} keyed into `get` by position.
+		-- (Journals the table-entry interim wrote read their extras from the entry itself.)
+		local extraByIndex = {}
+		for _, extra in record.extras or {} do
+			extraByIndex[extra.i] = extra
+		end
+		for i, item in record.get do
+			local uid = inventory:add(data, if type(item) == "table" then item.id else item)
+			local extra = extraByIndex[i] or (type(item) == "table" and item)
+			local got = uid and data.inventory and data.inventory[uid]
+			if got and extra then
+				got.form, got.enchant, got.power = extra.form, extra.enchant, extra.power
+			end
 		end
 		data.pendingTrades[id] = nil
 	end
@@ -123,12 +135,22 @@ function Trades.new(options: Options)
 		journalled += 1
 		local id = `{os.time()}-{journalled}`
 		for _, side in { { dataA, giveA, dataB, giveB }, { dataB, giveB, dataA, giveA } } do
-			local get = {}
-			for _, uid in side[4] do
-				table.insert(get, side[3].inventory[uid].id)
+			-- `get` stays plain ids so an older build's recovery still grants the pet; the
+			-- item's upgrades ride in `extras`, a list keyed to `get` by position (#888).
+			local get, extras = {}, nil
+			for i, uid in side[4] do
+				local item = side[3].inventory[uid]
+				table.insert(get, item.id)
+				if item.form or item.enchant or item.power then
+					extras = extras or {}
+					table.insert(
+						extras,
+						{ i = i, form = item.form, enchant = item.enchant, power = item.power }
+					)
+				end
 			end
 			side[1].pendingTrades = side[1].pendingTrades or {}
-			side[1].pendingTrades[id] = { give = table.clone(side[2]), get = get }
+			side[1].pendingTrades[id] = { give = table.clone(side[2]), get = get, extras = extras }
 		end
 		if options.persist then
 			options.persist(a, b)

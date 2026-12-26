@@ -283,6 +283,53 @@ return function(t)
 		)
 	end)
 
+	t.test("the teaser island gates the first paid zone above spawn (#888)", function()
+		local config = table.clone(games[1].config)
+		local island = World.nextIsland(config, MapKit, roblox, nil)
+		t.expect(island.Name == "NextIsland", "the island model")
+		local zone = config.zones[2]
+		t.expect(island:GetAttribute("Zone") == zone.id, "the first paid zone's id")
+		local sign = island.GateSign:FindFirstChildOfClass("BillboardGui").TextLabel.Text
+		t.expect(
+			string.find(sign, tostring(zone.cost), 1, true) ~= nil
+				and string.find(sign, zone.name, 1, true) ~= nil,
+			sign
+		)
+		t.expect(
+			island.Lintel.Transparency > 0 and island.Lintel.Transparency < 1,
+			"see-through gate"
+		)
+		local y = island.Ground.CFrame.Position.Y
+		t.expect(y >= 100, `the island floats ({y})`)
+		local again = World.nextIsland(config, MapKit, roblox, nil)
+		t.expect(
+			again.Ground.CFrame == island.Ground.CFrame,
+			"the seed makes the same island every build"
+		)
+		config.zones = { { id = "free", name = "Free", cost = 0, bonus = 0 } }
+		t.expect(World.nextIsland(config, MapKit, roblox, nil) == nil, "nothing left to tease")
+	end)
+
+	t.test("the fuse machine and enchant altar carry the panels' prompts (#888)", function()
+		local config = table.clone(games[1].config)
+		local machines = World.machines(config, roblox, nil, Rules.MACHINE_TEXT)
+		t.expect(machines ~= nil, "the spec has both blocks")
+		local fuse = machines.Drum:FindFirstChildOfClass("ProximityPrompt")
+		local altar = machines.Shard:FindFirstChildOfClass("ProximityPrompt")
+		t.expect(
+			fuse.Name == "FuseMachine" and altar.Name == "EnchantAltar",
+			"the panels trigger by prompt name"
+		)
+		local empty = World.machines({}, roblox, nil, Rules.MACHINE_TEXT)
+		t.expect(empty == nil, "no spec blocks, no machines")
+		config.enchant = nil
+		local fuseOnly = World.machines(config, roblox, nil, Rules.MACHINE_TEXT)
+		t.expect(
+			fuseOnly:FindFirstChild("Shard") == nil and fuseOnly.Drum ~= nil,
+			"a missing block builds only its side"
+		)
+	end)
+
 	for _, entry in games do
 		t.test(
 			`{entry.slug}: the world has its anchors, one area per zone, under budget`,
