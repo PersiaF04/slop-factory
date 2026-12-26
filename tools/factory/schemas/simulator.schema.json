@@ -133,7 +133,7 @@
           "rebirths": { "type": "integer", "minimum": 0, "$comment": "Rebirths needed before the zone can be bought" },
           "scenery": {
             "type": "array", "minItems": 1, "$comment": "Props scattered over the zone (#852 H3); the enum is World.SCENERY_KINDS",
-            "items": { "enum": ["Tree", "Rock", "Crystal", "JellyTree", "NoodleCoral", "MeatballBoulder"] }
+            "items": { "enum": ["Tree", "Rock", "Crystal", "JellyTree", "NoodleCoral", "MeatballBoulder", "Toaster", "YarnBall", "FaceStone"] }
           },
           "egg": {
             "type": "object", "additionalProperties": false, "required": ["name", "cost"], "$comment": "The egg sold in this zone, paid in egg.currency; collectibles name it by their `zone`",

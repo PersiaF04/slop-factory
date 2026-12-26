@@ -594,6 +594,7 @@ return {
 			egg = { cost = 300000, name = "Jiggle Egg" },
 			id = "canopy",
 			name = "Jelly Canopy",
+			scenery = { "JellyTree" },
 		},
 		{
 			bonus = 14,
@@ -601,6 +602,7 @@ return {
 			egg = { cost = 4000000, name = "Meatball Egg" },
 			id = "reef",
 			name = "Spaghetti Reef",
+			scenery = { "NoodleCoral", "MeatballBoulder" },
 		},
 		{
 			bonus = 35,
@@ -609,6 +611,7 @@ return {
 			id = "aurora",
 			name = "Toaster Galaxy",
 			rebirths = 100,
+			scenery = { "Toaster" },
 		},
 		{
 			bonus = 110,
@@ -617,6 +620,7 @@ return {
 			id = "forge",
 			name = "Grandma's Attic Dimension",
 			rebirths = 140,
+			scenery = { "YarnBall" },
 		},
 		{
 			bonus = 250,
@@ -625,6 +629,7 @@ return {
 			id = "starfall",
 			name = "The Brainrot Core",
 			rebirths = 180,
+			scenery = { "FaceStone" },
 		},
 	},
 }

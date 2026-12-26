@@ -34,11 +34,11 @@ zones:
   - { id: meadow, name: Meadow, cost: 0, bonus: 0 }
   - { id: cliffs, name: Windy Cliffs, cost: 5000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
   - { id: peak, name: Storm Peak, cost: 50000, bonus: 4, egg: { name: Storm Egg, cost: 20000 } }
-  - { id: canopy, name: Jelly Canopy, cost: 750000, bonus: 7, egg: { name: Jiggle Egg, cost: 300000 } }
-  - { id: reef, name: Spaghetti Reef, cost: 10000000, bonus: 14, egg: { name: Meatball Egg, cost: 4000000 } }
-  - { id: aurora, name: Toaster Galaxy, cost: 150000000, bonus: 35, rebirths: 100, egg: { name: Toast Egg, cost: 60000000 } }
-  - { id: forge, name: Grandma's Attic Dimension, cost: 2000000000, bonus: 110, rebirths: 140, egg: { name: Doily Egg, cost: 800000000 } }
-  - { id: starfall, name: The Brainrot Core, cost: 25000000000, bonus: 250, rebirths: 180, egg: { name: Unhinged Egg, cost: 10000000000 } }
+  - { id: canopy, name: Jelly Canopy, cost: 750000, bonus: 7, scenery: [JellyTree], egg: { name: Jiggle Egg, cost: 300000 } }
+  - { id: reef, name: Spaghetti Reef, cost: 10000000, bonus: 14, scenery: [NoodleCoral, MeatballBoulder], egg: { name: Meatball Egg, cost: 4000000 } }
+  - { id: aurora, name: Toaster Galaxy, cost: 150000000, bonus: 35, scenery: [Toaster], rebirths: 100, egg: { name: Toast Egg, cost: 60000000 } }
+  - { id: forge, name: Grandma's Attic Dimension, cost: 2000000000, bonus: 110, scenery: [YarnBall], rebirths: 140, egg: { name: Doily Egg, cost: 800000000 } }
+  - { id: starfall, name: The Brainrot Core, cost: 25000000000, bonus: 250, scenery: [FaceStone], rebirths: 180, egg: { name: Unhinged Egg, cost: 10000000000 } }
 # Daily challenges (3 a UTC day) and weekly quests (5 a week from Monday) (#849). Each goal is at
 # most half what the economy sim's player does in a play day or week (tests/KiteRushPacing.spec.luau).
 # Boosts last `minutes`: breeze doubles training gains, luck raises hatch odds. No zone unlocks:
