@@ -755,6 +755,7 @@ Rules.AFK_TEXT = {
 	banner = "AFK +%s · gift %d:%02d", -- terse: the slot fits 22 characters on a phone
 	paid = "AFK Cloud paid +%s %s",
 	gift = "AFK Gift: +%s %s banked",
+	go = "Go AFK", -- the cloud pad's hop to the AFK island place (#972)
 }
 
 -- Whether `pos` (a HumanoidRootPart.Position) is on the pad: its footprint plus a small
