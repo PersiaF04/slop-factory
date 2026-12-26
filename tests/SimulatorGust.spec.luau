@@ -104,7 +104,7 @@ return function(t)
 	end)
 
 	t.test("cue counts down to the next gust and lights the Perfect window (#852 B)", function()
-		local seed, tune = 4242, Gust.TUNING
+		local tune = Gust.TUNING
 		for n = 3, 40 do
 			local at = Gust.at(n, seed)
 			local before = Gust.cue(at - 0.6, seed)
@@ -118,8 +118,8 @@ return function(t)
 			for _, dt in { -0.3, -0.2, 0, 0.3, 0.5 } do
 				local state = Gust.new()
 				Gust.hold(state, at + dt - 1)
-				local pull = Gust.release(state, at + dt, seed)
-				t.expect(pull.perfect == Gust.cue(at + dt, seed).perfect, `gust {n} at {dt}`)
+				local judged = Gust.release(state, at + dt, seed)
+				t.expect(judged.perfect == Gust.cue(at + dt, seed).perfect, `gust {n} at {dt}`)
 			end
 		end
 	end)
