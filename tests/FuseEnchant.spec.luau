@@ -164,6 +164,40 @@ return function(t)
 		t.expect(data.inventory.i1 and data.currencies.Shards == 0, "a refused fuse moves nothing")
 	end)
 
+	t.test("fuseCritter refuses a uid held in a trade or a swap still applying", function()
+		local economy, inventory, data = rig()
+		data.inventory = {}
+		for i = 1, 5 do
+			data.inventory[`i{i}`] = { id = "gale_moth", equipped = false }
+		end
+		local uids = { "i1", "i2", "i3", "i4", "i5" }
+		local held = function(uid)
+			return uid == "i3"
+		end
+		local ok, why =
+			Rules.fuseCritter(Config, economy, inventory, "p", data, uids, math.random, held)
+		t.expect(not ok and why == "in a trade", "an offered pet can't be consumed")
+		data.pendingTrades = { t1 = { give = {}, get = {} } }
+		local again, why2 =
+			Rules.fuseCritter(Config, economy, inventory, "p", data, uids, math.random)
+		t.expect(not again and why2 == "trade in progress", "a journaled swap still applies")
+	end)
+
+	t.test("a full inventory's let-go never picks a finished critter", function()
+		local _, _, data = rig()
+		data.inventory = {
+			i1 = { id = "gale_moth", equipped = false, form = "golden" },
+			i2 = { id = "gale_moth", equipped = false },
+			i3 = { id = "puff_sprite", equipped = false, enchant = "breeze" },
+			i4 = { id = "puff_sprite", equipped = false },
+		}
+		local pick = Rules.spare(Config, data)
+		t.expect(
+			pick == "i2" or pick == "i4",
+			`the let-go is a plain copy, never a finished one (got {pick})`
+		)
+	end)
+
 	t.test("petBonuses folds a fused form and an enchant into equipped power", function()
 		local _, inventory, data = rig()
 		data.inventory = {

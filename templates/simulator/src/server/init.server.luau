@@ -1086,6 +1086,9 @@ if fuseSpec then
 			{ ... },
 			function()
 				return rng:NextNumber()
+			end,
+			function(uid)
+				return trades.escrowed(player, uid) -- an offered pet can't be consumed
 			end
 		)
 		if ok then

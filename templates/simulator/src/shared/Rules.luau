@@ -95,7 +95,12 @@ function Rules.spare(config: any, data: any, held: ((uid: string) -> boolean)?):
 	for uid, item in data.inventory or {} do
 		local pet = Rules.pet(config, item.id)
 		local value = if pet then pet.value else 0
-		local free = not item.equipped and copies[item.id] > 1 and not (held and held(uid))
+		-- A finished critter (a fused form, an enchant, its own power) is never the let-go.
+		local upgraded = item.form ~= nil or item.enchant ~= nil or item.power ~= nil
+		local free = not item.equipped
+			and copies[item.id] > 1
+			and not upgraded
+			and not (held and held(uid))
 		if free and (value < bestValue or (value == bestValue and uid < (best :: string))) then
 			best, bestValue = uid, value
 		end
@@ -168,8 +173,9 @@ function Rules.petBonuses(config: any, inventory: any, data: any): { number }
 end
 
 -- Fuse machine (#888): `uids` must be `fuse.count` distinct uids the player owns, all one
--- critter id; the first keeps its slot with the rolled `form`, the rest are consumed and the
--- fuse pays `fuse.shards` Wind Shards. `random` is the server's die.
+-- critter id and none `held` (in an open trade — a consumed escrowed pet would void it);
+-- the first keeps its slot with the rolled `form`, the rest are consumed and the fuse pays
+-- `fuse.shards` Wind Shards. `random` is the server's die.
 function Rules.fuseCritter(
 	config: any,
 	economy: any,
@@ -177,10 +183,14 @@ function Rules.fuseCritter(
 	owner: any,
 	data: any,
 	uids: { string },
-	random: () -> number
+	random: () -> number,
+	held: ((uid: string) -> boolean)?
 ): (boolean, string?)
 	if not config.fuse then
 		return false, "no fuse machine"
+	end
+	if next(data.pendingTrades or {}) then
+		return false, "trade in progress" -- a journaled swap may still be applying
 	end
 	if #uids ~= config.fuse.count then
 		return false, `needs {config.fuse.count} of a kind`
@@ -190,6 +200,9 @@ function Rules.fuseCritter(
 		local item = data.inventory and data.inventory[uid]
 		if not item or seen[uid] then
 			return false, "not owned"
+		end
+		if held and held(uid) then
+			return false, "in a trade"
 		end
 		seen[uid] = true
 		if id and item.id ~= id then
