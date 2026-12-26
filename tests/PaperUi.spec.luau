@@ -107,4 +107,42 @@ return function(t)
 		flutter(0.7, 0)
 		t.expect(math.abs(kite.Rotation - 45) < 1e-4, "still in calm air")
 	end)
+
+	t.test("the journey path fills claimed nodes, the next by its progress, and claims", function()
+		local claims = 0
+		local path, set = PaperUi.journeyPath(env, {
+			name = "Journey",
+			size = 5,
+			claimText = "Claim",
+			onClaim = function()
+				claims += 1
+			end,
+		})
+		local function node(i: number): any
+			return path:FindFirstChild("Track"):FindFirstChild(`Node{i}`)
+		end
+		local function fill(i: number): number
+			return node(i):FindFirstChild("Fill").Size.X.Scale
+		end
+		local claim = path:FindFirstChild("Claim")
+		t.expect(claim.Size.Y.Offset >= 44, "a touch-size Claim kite")
+		t.expect(not claim.Visible, "hidden before the first set")
+		set(10, false, 0.25, 50, "+5 Gems")
+		t.expect(node(1):FindFirstChild("Number").Text == "9", "the claimed node 9 behind")
+		t.expect(fill(1) == 1, "claimed is filled")
+		t.expect(math.abs(fill(2) - 0.25) < 1e-4, "the next fills by its progress")
+		t.expect(fill(3) == 0 and fill(5) == 0, "later nodes wait")
+		t.expect(path:FindFirstChild("Prize").Text == "+5 Gems", "the next prize in view")
+		t.expect(not claim.Visible, "no Claim before the node is reached")
+		set(10, true, 1, 50, "+5 Gems")
+		t.expect(claim.Visible, "Claim shows once reached")
+		local button = claim:FindFirstChildOfClass("TextButton")
+		t.expect(button.Text == "Claim", "the caller's text")
+		fire(button, "Activated")
+		t.expect(claims == 1, "tap claims")
+		set(nil, false, 1, 50, nil)
+		t.expect(node(5):FindFirstChild("Number").Text == "50" and fill(5) == 1, "all claimed")
+		set(2, false, 0, 3, nil)
+		t.expect(not node(4).Visible and not node(5).Visible, "no nodes past a short track")
+	end)
 end
