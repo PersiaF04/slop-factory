@@ -91,6 +91,22 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 	end
 	table.sort(assets)
 	table.sort(clients)
+	-- The game's uploaded sound ids (spec assets.sfx) become SoundService `sfx_<cue>`
+	-- attributes, which framework Sfx and the game's own scripts read; no ids, no node.
+	local sounds = ""
+	local sfx = spec.assets and spec.assets.sfx
+	if type(sfx) == "table" and next(sfx) then
+		local keys = {}
+		for key in sfx do
+			table.insert(keys, key)
+		end
+		table.sort(keys)
+		local attrs = {}
+		for _, key in keys do
+			table.insert(attrs, `"sfx_{key}": {string.format("%d", sfx[key])}`)
+		end
+		sounds = `\n    "SoundService": \{ "$attributes": \{ {table.concat(attrs, ", ")} } },`
+	end
 	local players = `\{ "Client": \{ "$path": "{root}/client" } }`
 	if #clients > 0 then
 		players = `\{\n      "Client": \{ "$path": "{root}/client" }{table.concat(clients)}\n    }`
@@ -112,7 +128,7 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 		"    },",
 		`    "ServerScriptService": \{ "Server": \{ "$path": "{root}/server" } },`,
 		`    "StarterPlayer": \{ "StarterPlayerScripts": {players} },`,
-		'    "LocalizationService": { "Game": { "$path": "Localization.csv" } },',
+		'    "LocalizationService": { "Game": { "$path": "Localization.csv" } },' .. sounds,
 		'    "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }',
 		"  }",
 		"}",

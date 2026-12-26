@@ -29,6 +29,7 @@ return function(t)
 		local all = games()
 		local copy = load("kite-rush")
 		copy.name, copy.slug, copy.theme.primary = "Sky Dash", "sky-dash", "#000000"
+		copy.assets = nil -- its own uploads, so only the loop copy is reported
 		copy.uniqueMechanic = "Train sky power to fly kites up storm zones and hatch critters"
 		all["sky-dash"] = copy
 		local errors = Distinct.check(all)
