@@ -677,6 +677,57 @@ function Rules.offline(data: any, rate: number, now: number): number
 	return math.floor(away * Rules.OFFLINE.trainsPerSecond * rate)
 end
 
+-- The AFK Cloud (#888): a floating island off the plaza where standing still banks trains
+-- of the train currency at a tenth of a tap a second — a real pause, not a fake input, so
+-- the idle kick stays fair — plus an `AFK Gift` every `giftEvery` seconds. `data.afk` is
+-- { pot (unclaimed trains), giftIn (seconds to the next gift) } and lazy-inits, so old
+-- saves need no migration. Paying a fraction of a tap keeps it below active play.
+Rules.AFK = {
+	name = "AFK Cloud",
+	rate = 0.1,
+	giftEvery = 900,
+	gift = 120, -- trains a gift drops into the pot
+	x = 0,
+	y = 8, -- the pad's top surface; a ramp from the plaza climbs to it
+	z = -52,
+	size = 24,
+}
+Rules.AFK_TEXT = { banner = "AFK Cloud: gift %d:%02d, +%s %s", paid = "AFK Cloud paid +%s %s" }
+
+-- Whether `pos` (a HumanoidRootPart.Position) is on the pad: its footprint plus a small
+-- ledge, and a y band that forgives the root's offset and a hop.
+function Rules.onAfk(pos: any, pad: any): boolean
+	local centre, top = pad.Position, pad.Position.Y + pad.Size.Y / 2
+	return math.abs(pos.X - centre.X) <= pad.Size.X / 2 + 2
+		and math.abs(pos.Z - centre.Z) <= pad.Size.Z / 2 + 2
+		and pos.Y > top - 6
+		and pos.Y < top + 16
+end
+
+-- One second stood on the cloud: trickle a tenth of a train into the pot, tick the gift
+-- clock and report whether a gift just landed.
+function Rules.afkSecond(data: any): boolean
+	local afk = data.afk or { pot = 0, giftIn = Rules.AFK.giftEvery }
+	data.afk = afk
+	afk.pot += Rules.AFK.rate
+	afk.giftIn -= 1
+	local gift = afk.giftIn <= 0
+	if gift then
+		afk.giftIn = Rules.AFK.giftEvery
+		afk.pot += Rules.AFK.gift
+	end
+	return gift
+end
+
+-- The trains banked in the pot, draining it (on leaving the cloud or on join).
+function Rules.afkClaim(data: any): number
+	local pot = if data.afk then data.afk.pot else 0
+	if data.afk then
+		data.afk.pot = 0
+	end
+	return pot
+end
+
 -- Gust Hour, the timed event: the first `lasts` seconds of every UTC hour add `boost` to the
 -- "event" multiplier for training. The banner counts down to its end or its next start
 -- (events only; nothing on a purchase ever counts down).
