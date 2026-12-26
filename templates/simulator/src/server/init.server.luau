@@ -42,6 +42,7 @@ local Social = require(Framework.Social)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 local World = require(script.World)
+local Rush = require(script.Rush)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -100,6 +101,29 @@ local onboarding = Onboarding.new({
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 remotes.Parent = ReplicatedStorage
+
+-- Breeze Rush (#846): scores the round's server-confirmed gains, crowns the winner, pushes
+-- the board over RushSync; the client renders the countdown, board and winner card.
+local rushSync = Instance.new("RemoteEvent")
+rushSync.Name, rushSync.Parent = "RushSync", remotes
+local rushPerkBoost = Rules.rushEvent(Config).perk.boost
+local rush = Rush.new(Config, Rules, {
+	save = function(player)
+		return saves.get(player)
+	end,
+	players = function()
+		return Players:GetPlayers()
+	end,
+	publish = function(player, payload)
+		rushSync:FireClient(player, payload)
+	end,
+})
+task.spawn(function()
+	while true do
+		rush.tick(os.time())
+		task.wait(1)
+	end
+end)
 
 -- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
 Accessibility.serve(saves, function(name)
@@ -174,6 +198,9 @@ local function gainOf(player: Player, data: any, combo: number?): number
 	stack.event = Rules.eventBonuses(LiveEvents, os.time()) -- Gust Hour x2, weekends +50%
 	local liveBonuses: { number } = multipliers.event or {}
 	table.move(liveBonuses, 1, #liveBonuses, #stack.event + 1, stack.event)
+	if Rules.rushPerk(data, os.time()) then
+		table.insert(stack.event, rushPerkBoost) -- the Breeze Rush winner's aura (#846)
+	end
 	stack.friend = { social.bonus(player) }
 	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
 end
@@ -185,6 +212,7 @@ function train(player: Player, data: any, combo: number?)
 		data,
 		{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
 	)
+	rush.earned(player, gain, os.time())
 	analytics.onboarding(player, "FirstCollect")
 	onboarding.rewarded(player)
 end
@@ -326,6 +354,7 @@ remote("Spin", {}, function(player, data)
 			{ currency = Config.train.currency, amount = amount, reason = "Gameplay" }
 		)
 		player:SetAttribute("SpinLeft", -1)
+		rush.earned(player, amount, os.time())
 		spinResult:FireClient(player, prize.name, amount)
 	end
 end)
