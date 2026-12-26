@@ -485,64 +485,6 @@ for _, group in { Config.monetization.passes or {}, Config.monetization.products
 		perkRows[item.id] = { row = row, pass = isPass }
 	end
 end
-
--- Codes (#843): a box and a Redeem button at the bottom of the Perks card; the server's
--- RedeemCode RemoteFunction decides, and the row shows its reply.
-order += 1
-local codeRow = make("Frame", {
-	Size = UDim2.new(1, 0, 0, 84),
-	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.15)),
-	LayoutOrder = order,
-}, perksList)
-make("UICorner", { CornerRadius = UDim.new(0, 12) }, codeRow)
-make("UIStroke", { Color = Color3.fromHex(Theme.lift(HUE.perks, 0.3)), Thickness = 2 }, codeRow)
-local codeMsg = make("TextLabel", {
-	Size = UDim2.new(1, -32, 0.3, 0),
-	Position = UDim2.new(0, 16, 0.64, 0), -- device-check: ignore (inside a slot-placed card)
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextScaled = true,
-	TextTransparency = 0.1,
-	Text = Rules.HUD_TEXT.codeHint,
-}, codeRow)
-make("UITextSizeConstraint", { MaxTextSize = 18 }, codeMsg)
-local codeBox = make("TextBox", {
-	Size = UDim2.new(0.6, -16, 0.52, 0),
-	Position = UDim2.fromOffset(16, 8), -- device-check: ignore (inside a slot-placed card)
-	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.4)),
-	PlaceholderText = Rules.HUD_TEXT.codeBox,
-	Text = "",
-	ClearTextOnFocus = false,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextScaled = true,
-}, codeRow)
-Ui.ink(env, codeBox, "body")
-make("UICorner", { CornerRadius = UDim.new(0, 10) }, codeBox)
-make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 14 }, codeBox)
-local redeemRemote = remotes:WaitForChild("RedeemCode") :: RemoteFunction
-local holder = make("Frame", {
-	Size = UDim2.new(0.36, -12, 0.52, 0),
-	Position = UDim2.new(0.64, 0, 0, 8), -- device-check: ignore (inside a slot-placed card)
-	BackgroundTransparency = 1,
-}, codeRow)
-local redeemBtn = button(Rules.HUD_TEXT.redeem, holder, function()
-	local typed = string.gsub(codeBox.Text, "^%s*(.-)%s*$", "%1")
-	codeMsg.Text = if typed == "" then Rules.HUD_TEXT.codeHint else Rules.HUD_TEXT.codeWait
-	if typed ~= "" then
-		task.spawn(function()
-			local reply = redeemRemote:InvokeServer(typed)
-			if type(reply) == "table" then
-				codeMsg.Text = reply.message or Rules.HUD_TEXT.codeOops
-				if reply.ok then
-					codeBox.Text = ""
-				end
-			else
-				codeMsg.Text = Rules.HUD_TEXT.codeOops
-			end
-		end)
-	end
-end, HUE.perks)
-redeemBtn.Parent.Size = UDim2.fromScale(1, 1)
-
 local function refreshOwned()
 	for id, entry in perkRows do
 		if entry.pass then
@@ -614,6 +556,9 @@ end
 local trainButton = button("Train", Slots.train, function()
 	if not Config.train.gust then -- Gust Riding pulls instead (below)
 		remotes.Train:FireServer()
+	end
+	if (player:GetAttribute("RushAura") or 0) > workspace:GetServerTimeNow() then
+		sfx.play("rushTap") -- the rush winner's goofy tap (#846)
 	end
 end, HUE.train, true) -- silent: players tap Train nonstop
 -- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
@@ -1622,6 +1567,76 @@ local function refreshRush(payload: any)
 	end
 end
 remotes:WaitForChild("RushSync").OnClientEvent:Connect(refreshRush)
+
+-- The winner's aura (#846): while a player's RushAura attribute holds, a goofy gold crown
+-- floats over their head and it wobbles oversized. Every client sees the attribute, so the
+-- look follows rejoins and respawns; the x2 Breeze itself runs server-side on the save.
+local auraWear = {}
+local function wearAura(target: Player)
+	if auraWear[target] then
+		return
+	end
+	if (target:GetAttribute("RushAura") or 0) <= workspace:GetServerTimeNow() then
+		return
+	end
+	auraWear[target] = true
+	task.spawn(function()
+		local character = target.Character or target.CharacterAdded:Wait()
+		local head = character and character:WaitForChild("Head", 10)
+		if not head then
+			auraWear[target] = nil
+			return
+		end
+		local gold = Color3.fromHex(env.theme.accent)
+		local crown = Instance.new("BillboardGui")
+		crown.Name, crown.AlwaysOnTop = "RushAura", true
+		crown.Size, crown.StudsOffset = UDim2.new(2, 0, 1, 0), Vector3.new(0, 2.6, 0)
+		crown.Adornee = head
+		local band = Instance.new("Frame")
+		band.Size, band.AnchorPoint = UDim2.new(0.8, 0, 0.3, 0), Vector2.new(0.5, 1)
+		band.Position = UDim2.new(0.5, 0, 0.85, 0) -- device-check: ignore (inside a BillboardGui crown)
+		band.BackgroundColor3, band.BorderSizePixel, band.Parent = gold, 0, crown
+		for i = 1, 3 do
+			local tip = Instance.new("Frame")
+			tip.Size, tip.AnchorPoint = UDim2.new(0.2, 0, 0.42, 0), Vector2.new(0.5, 1)
+			tip.Position = UDim2.new(0.14 + (i - 1) * 0.36, 0, 0.58, 0) -- device-check: ignore (inside a BillboardGui crown)
+			tip.Rotation = (i - 2) * 16
+			tip.BackgroundColor3, tip.BorderSizePixel = gold, 0
+			local round = Instance.new("UICorner")
+			round.CornerRadius, round.Parent = UDim.new(1, 0), tip
+			tip.Parent = crown
+		end
+		crown.Parent = head
+		local base, t = head.Size, 0
+		while
+			head.Parent
+			and (target:GetAttribute("RushAura") or 0) > workspace:GetServerTimeNow()
+		do
+			t += 0.05
+			head.Size = base * (1.5 + 0.25 * math.sin(t * 9)) -- oversized, wobbling
+			task.wait(0.05)
+		end
+		if head.Parent then
+			head.Size = base
+		end
+		crown:Destroy()
+		auraWear[target] = nil
+	end)
+end
+local function watchAura(target: Player)
+	target:GetAttributeChangedSignal("RushAura"):Connect(function()
+		wearAura(target)
+	end)
+	target.CharacterAdded:Connect(function()
+		auraWear[target] = nil -- the old head's crown died with the character
+		wearAura(target)
+	end)
+	wearAura(target) -- a rejoin lands mid-aura: the attribute is already set
+end
+Players.PlayerAdded:Connect(watchAura)
+for _, other in Players:GetPlayers() do
+	watchAura(other)
+end
 
 -- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
 task.spawn(function()

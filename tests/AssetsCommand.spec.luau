@@ -39,9 +39,11 @@ return function(t)
 				and ids.thumbnail == 102
 				and ids.sfx.train == 103
 				and ids.sfx.rebirth == 105
+				and ids.sfx.rushTap == 106
 		)
 		t.expect(
-			table.concat(uploads, ",") == "icon.png,thumbnail.png,train.mp3,hatch.mp3,rebirth.mp3"
+			table.concat(uploads, ",")
+				== "icon.png,thumbnail.png,train.mp3,hatch.mp3,rebirth.mp3,rushTap.mp3"
 		)
 	end)
 

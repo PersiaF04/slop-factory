@@ -76,14 +76,15 @@ function Rules.buyUpgrade(config: any, economy: any, owner: any, data: any): (bo
 end
 
 -- The pet a full inventory lets go for a new hatch (#793): the least valuable unequipped one
--- the player keeps another copy of, never one `held(uid)` says is busy (in an open trade), and
--- a copy on its way out in a trade never counts as the one kept, so the index and its set
--- bonuses never lose a pet. Nil when there is no such spare.
+-- the player holds another copy of, never one `held(uid)` says is busy (in an open trade), so
+-- the index and its set bonuses never lose a pet. Nil when there is no such spare.
 function Rules.spare(config: any, data: any, held: ((uid: string) -> boolean)?): string?
 	local copies, best, bestValue = {}, nil, math.huge
 	for uid, item in data.inventory or {} do
-		local kept = not (held and held(uid))
-		copies[item.id] = (copies[item.id] or 0) + (if kept then 1 else 0)
+		-- A copy leaving in an open trade keeps nothing: only unheld copies count as kept.
+		if not (held and held(uid)) then
+			copies[item.id] = (copies[item.id] or 0) + 1
+		end
 	end
 	for uid, item in data.inventory or {} do
 		local pet = Rules.pet(config, item.id)
@@ -109,8 +110,8 @@ function Rules.hatch(
 	cost: number?,
 	held: ((uid: string) -> boolean)?
 ): (string?, string?)
-	if next(data.pendingTrades or {}) ~= nil then
-		return nil, "trade in progress" -- a journalled swap still needs its uids and its room
+	if next(data.pendingTrades or {}) then
+		return nil, "trade in progress" -- a hatch mid-trade could drop a copy the swap promised
 	end
 	local spare = nil
 	if inventory:count(data) >= inventory.capacity then
@@ -854,7 +855,8 @@ function Rules.redeem(config: any, data: any, input: any, now: number): { [strin
 end
 
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
--- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed.
+-- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed; v5 the
+-- Kite Workshop's parts and crafted kites (#852).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -867,6 +869,10 @@ Rules.migrations = {
 	end,
 	[3] = function(data: any): any -- v4: redeem codes, none used yet
 		data.redeemed = data.redeemed or {}
+		return data
+	end,
+	[4] = function(data: any): any -- v5: Kite Workshop, no parts or kites yet
+		data.parts, data.kites = data.parts or {}, data.kites or {}
 		return data
 	end,
 }
@@ -913,6 +919,8 @@ function Rules.defaults(config: any): { [string]: any }
 		lastSeen = 0,
 		upgrade = 0,
 		redeemed = {},
+		parts = {},
+		kites = {},
 	}
 end
 
