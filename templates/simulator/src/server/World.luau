@@ -13,6 +13,8 @@ World.PLAZA = 60
 World.THEME = { primary = "#4dabf7", accent = "#ffd43b" } -- for a spec without one
 World.MATERIALS = { "Grass", "Slate", "Basalt", "Sand", "Glacier" } -- one look per zone, cycled
 World.PROPS = { "Tree", "Rock", "Crystal" } -- each zone's scenery, cycled
+-- Every prop a spec zone's `scenery` may name (#852 H3); the schema's enum is this list.
+World.SCENERY_KINDS = { "Tree", "Rock", "Crystal", "JellyTree", "NoodleCoral", "MeatballBoulder" }
 World.SCENERY = 10 -- props per zone, seeded from the slug so every game's map is its own
 
 function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any): any
@@ -102,6 +104,52 @@ function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any
 		palette.light
 	)
 
+	-- One builder per scenery kind (World.SCENERY_KINDS): a new prop is a new entry here.
+	local function ball(into: any, name: string, size: number, cf: any, rgb: { number }): any
+		local part = block(into, name, v(size, size, size), cf, rgb)
+		part.Shape = rbx.Enum.PartType.Ball
+		return part
+	end
+	local dress: { [string]: (any, any, number) -> () } = {
+		Tree = function(area, base, k)
+			block(area, "Trunk", v(1.5, 6, 1.5) * k, base * at(0, 3 * k, 0), palette.ground)
+			ball(area, "Crown", 7 * k, base * at(0, 8 * k, 0), palette.primary)
+		end,
+		Rock = function(area, base, k)
+			local rock =
+				block(area, "Rock", v(5, 3, 4) * k, base * at(0, 1.5 * k, 0), palette.ground)
+			rock.Material = rbx.Enum.Material.Slate
+		end,
+		Crystal = function(area, base, k)
+			local tilt = base * rbx.CFrame.Angles(math.rad(15), 0, 0) * at(0, 3 * k, 0)
+			block(area, "Crystal", v(2, 6, 2) * k, tilt, palette.accent).Material =
+				rbx.Enum.Material.Neon
+		end,
+		-- A wobbly see-through jelly tree: a bendy stalk under a stack of shrinking blobs.
+		JellyTree = function(area, base, k)
+			local stalk = base * rbx.CFrame.Angles(0, 0, math.rad(8)) * at(0, 4 * k, 0)
+			block(area, "JellyStalk", v(1.2, 8, 1.2) * k, stalk, palette.accent).Transparency = 0.3
+			for n, size in { 8, 6, 4 } do
+				local blob =
+					ball(area, "Jelly", size * k, base * at(0, (7 + n * 3) * k, 0), palette.primary)
+				blob.Material, blob.Transparency = rbx.Enum.Material.Glass, 0.35
+			end
+		end,
+		-- Coral of noodles: thin curling strands fanning up from one root.
+		NoodleCoral = function(area, base, k)
+			for n = 1, 5 do
+				local fan = base * rbx.CFrame.Angles(0, math.rad(n * 72), math.rad(20 + n * 4))
+				block(area, "Noodle", v(0.6, 7, 0.6) * k, fan * at(0, 3.5 * k, 0), palette.accent)
+			end
+		end,
+		-- A meatball boulder: a big rough ball with a splash of sauce on top.
+		MeatballBoulder = function(area, base, k)
+			local meat = ball(area, "Meatball", 6 * k, base * at(0, 3 * k, 0), palette.ground)
+			meat.Material = rbx.Enum.Material.Pebble
+			block(area, "Sauce", v(4, 0.6, 4) * k, base * at(0, 6 * k, 0), palette.primary)
+		end,
+	}
+
 	local zones = model("Zones", root)
 	local pads: { [string]: any } = {}
 	local chests: { [string]: any } = {} -- zone id -> its Sky Obby chest (#888)
@@ -122,27 +170,14 @@ function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any
 		)
 		ground.Material = rbx.Enum.Material[World.MATERIALS[(index - 1) % #World.MATERIALS + 1]]
 		pads[zone.id] = ground
-		local kind = World.PROPS[(index - 1) % #World.PROPS + 1]
+		-- The spec's own scenery for the zone, or the template's cycle of plain props.
+		local kinds = zone.scenery or { World.PROPS[(index - 1) % #World.PROPS + 1] }
 		local seed = MapKit.seed(`{config.slug or config.name}/{zone.id}`)
 		local clear = { { 0, 0 }, { -half, 0 } } -- the landing spot and the gate stay open
-		for _, prop in MapKit.scatter(seed, { kind }, World.SCENERY, World.PAD - 12, clear, 10) do
+		for _, prop in MapKit.scatter(seed, kinds, World.SCENERY, World.PAD - 12, clear, 10) do
 			local base = at(x + prop.x, y, prop.z)
 				* rbx.CFrame.Angles(0, math.rad(prop.rotation), 0)
-			local k = prop.scale
-			if kind == "Tree" then
-				block(area, "Trunk", v(1.5, 6, 1.5) * k, base * at(0, 3 * k, 0), palette.ground)
-				local crown =
-					block(area, "Crown", v(7, 7, 7) * k, base * at(0, 8 * k, 0), palette.primary)
-				crown.Shape = rbx.Enum.PartType.Ball
-			elseif kind == "Rock" then
-				local rock =
-					block(area, "Rock", v(5, 3, 4) * k, base * at(0, 1.5 * k, 0), palette.ground)
-				rock.Material = rbx.Enum.Material.Slate
-			else
-				local tilt = base * rbx.CFrame.Angles(math.rad(15), 0, 0) * at(0, 3 * k, 0)
-				block(area, "Crystal", v(2, 6, 2) * k, tilt, palette.accent).Material =
-					rbx.Enum.Material.Neon
-			end
+			dress[prop.prop](area, base, prop.scale)
 		end
 		-- A walkway up from the plaza or the last zone, then the gate at this zone's edge.
 		local edge = v(x - half, y, 0)
@@ -472,6 +507,11 @@ function World.race(config: any, MapKit: any, rbx: any, parent: any): any
 		255,
 		255
 	)
+	-- The client predicts from the same track maths: step sizes travel on the model.
+	root:SetAttribute("LaneStep", World.RACE_LANE)
+	root:SetAttribute("AltStep", World.RACE_ALT)
+	root:SetAttribute("Lanes", lanes)
+	root:SetAttribute("Course", course)
 	return {
 		model = root,
 		pad = pad,
