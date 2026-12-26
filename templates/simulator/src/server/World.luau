@@ -825,4 +825,88 @@ function World.nextIsland(config: any, MapKit: any, rbx: any, parent: any): any?
 	return root
 end
 
+-- Fuse machine + Enchant altar (#888): a plaza prop per spec block, each carrying a
+-- ProximityPrompt named for the client panels — "FuseMachine" opens the fuse grid,
+-- "EnchantAltar" the altar; the panels trigger the prompt by name, no remote wires it.
+-- `text` is Rules.MACHINE_TEXT; absent blocks build nothing.
+function World.machines(config: any, rbx: any, parent: any, text: any): any?
+	local fuse, enchant = (config :: any).fuse, (config :: any).enchant
+	if not fuse and not enchant then
+		return nil
+	end
+	local v, at = rbx.Vector3.new, rbx.CFrame.new
+	local base = World.shift(config, rbx)
+	local root = rbx.Instance.new("Model")
+	root.Name, root.Parent = "Machines", parent
+	local function block(name: string, size: any, cf: any, rgb: { number }, mat: any): any
+		local p = rbx.Instance.new("Part")
+		p.Name, p.Anchored, p.Size, p.CFrame = name, true, size, cf
+		p.Color, p.Material = rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3]), mat
+		p.TopSurface, p.BottomSurface = rbx.Enum.SurfaceType.Smooth, rbx.Enum.SurfaceType.Smooth
+		p.Parent = root
+		return p
+	end
+	local function prompt(on: any, name: string, object: string, action: string)
+		local p = rbx.Instance.new("ProximityPrompt")
+		p.Name, p.ObjectText, p.ActionText = name, object, action
+		p.RequiresLineOfSight, p.MaxActivationDistance = false, 14
+		p.KeyboardKeyCode, p.GamepadKeyCode = rbx.Enum.KeyCode.E, rbx.Enum.KeyCode.ButtonX
+		p.Parent = on
+	end
+	-- The machine sits by the egg stand; the altar by the shop. Both face the plaza's heart.
+	if fuse then
+		local m = at(-18, 0, -12)
+		block(
+			"Base",
+			v(7, 3, 7),
+			base * m * at(0, 1.5, 0),
+			{ 96, 106, 128 },
+			rbx.Enum.Material.Metal
+		)
+		local drum = block(
+			"Drum",
+			v(5, 4, 5),
+			base * m * at(0, 5, 0) * rbx.CFrame.Angles(0, 0, math.rad(90)),
+			{ 140, 220, 255 },
+			rbx.Enum.Material.Neon
+		)
+		drum.Shape = rbx.Enum.PartType.Cylinder
+		block(
+			"Hopper",
+			v(3, 4, 3),
+			base * m * at(0, 7.5, -2),
+			{ 72, 82, 104 },
+			rbx.Enum.Material.Metal
+		)
+		prompt(drum, "FuseMachine", text.fuse, text.fuseGo)
+	end
+	if enchant then
+		local m = at(-18, 0, 12)
+		block(
+			"Dais",
+			v(8, 1, 8),
+			base * m * at(0, 0.5, 0),
+			{ 122, 106, 96 },
+			rbx.Enum.Material.Slate
+		)
+		block(
+			"Pillar",
+			v(2, 5, 2),
+			base * m * at(0, 3.5, 0),
+			{ 88, 96, 116 },
+			rbx.Enum.Material.Marble
+		)
+		local shard = block(
+			"Shard",
+			v(3, 5, 3),
+			base * m * at(0, 8, 0) * rbx.CFrame.Angles(0, math.rad(45), 0),
+			{ 170, 140, 255 },
+			rbx.Enum.Material.Neon
+		)
+		shard.Shape = rbx.Enum.PartType.Ball
+		prompt(shard, "EnchantAltar", text.enchant, text.enchantGo)
+	end
+	return root
+end
+
 return World

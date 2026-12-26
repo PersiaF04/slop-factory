@@ -1261,6 +1261,15 @@ Rules.AFK_TEXT = {
 	go = "Go AFK", -- the cloud pad's hop to the AFK island place (#972)
 }
 
+-- The plaza machine prompts (#888): the panels open off the prompt's Name, this is the
+-- player's text on it.
+Rules.MACHINE_TEXT = {
+	fuse = "Fuse Machine",
+	fuseGo = "Fuse",
+	enchant = "Enchant Altar",
+	enchantGo = "Enchant",
+}
+
 -- Whether `pos` (a HumanoidRootPart.Position) is on the pad: its footprint plus a small
 -- ledge, and a y band that forgives the root's offset and a hop.
 function Rules.onAfk(pos: any, pad: any): boolean
