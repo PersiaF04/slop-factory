@@ -20,14 +20,20 @@ Fuse.TEXT = {
 }
 
 -- What is wrong with a `fuse:` spec block (empty when it is fine): at least two in, a shard
--- payout, unique forms in known ids each with a chance and a power above 1.
-function Fuse.validate(spec: any): { string }
+-- payout, unique forms in known ids whose chances total 1, each with a power above 1.
+-- `context` is the whole spec: `shards` pays `Shards`, so that currency must exist, and
+-- `count` duplicates must fit in `inventory.capacity`.
+function Fuse.validate(spec: any, context: any): { string }
 	local errors = {}
 	if type(spec.count) ~= "number" or spec.count < 2 then
-		table.insert(errors, "in: needs a number of at least 2")
+		table.insert(errors, "count: needs a number of at least 2")
+	elseif context and context.inventory and spec.count > context.inventory.capacity then
+		table.insert(errors, "count: more than inventory capacity")
 	end
 	if type(spec.shards) ~= "number" or spec.shards < 0 then
 		table.insert(errors, "shards: needs a number at least 0")
+	elseif spec.shards > 0 and context and not table.find(context.currencies or {}, "Shards") then
+		table.insert(errors, "shards: pays Shards, which is not in currencies")
 	end
 	local ids, chances = {}, 0
 	for index, form in spec.forms or {} do
@@ -50,8 +56,8 @@ function Fuse.validate(spec: any): { string }
 			table.insert(errors, `{path}.name: needs text`)
 		end
 	end
-	if #errors == 0 and chances > 1 then
-		table.insert(errors, "forms: chances add past 1")
+	if #errors == 0 and math.abs(chances - 1) > 1e-6 then
+		table.insert(errors, "forms: chances must add to 1")
 	end
 	return errors
 end
