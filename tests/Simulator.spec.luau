@@ -420,6 +420,41 @@ return function(t)
 		t.expect(math.abs(total - 1.5) < 1e-9, `sets ride the pet source, got {total}`)
 	end)
 
+	t.test("index milestones: distinct critters pay breeze and slots at each threshold", function()
+		local config = table.clone(Config)
+		config.collection = table.clone(Config.collection)
+		config.collection.milestones =
+			{ { at = 1, breeze = 0.1, slots = 1 }, { at = 3, breeze = 0.2, slots = 1 } }
+		local data = Rules.defaults(Config)
+		data.inventory = { a = { id = "puff_sprite" }, dup = { id = "puff_sprite" } }
+		t.expect(Rules.indexCount(config, data) == 1, "a duplicate id counts once")
+		local ms = Rules.indexMilestones(config, data)
+		t.expect(ms[1].hit and not ms[2].hit, "only the first milestone hit")
+		t.expect(Rules.indexBreeze(config, data) == 0.1 and Rules.indexSlots(config, data) == 1)
+		data.inventory.b = { id = "leaf_glider" }
+		data.inventory.c = { id = "gale_moth" }
+		t.expect(
+			math.abs(Rules.indexBreeze(config, data) - 0.3) < 1e-9
+				and Rules.indexSlots(config, data) == 2
+		)
+		t.expect(
+			Rules.equipSlots(config, 0, 0, Rules.indexSlots(config, data))
+				== Config.inventory.slots + 2
+		)
+		local stack = Rules.stack(config, data, {}, 0)
+		t.expect(
+			math.abs(stack.index[1] - 0.3) < 1e-9,
+			`milestones are their own group, got {stack.index[1]}`
+		)
+		local none = table.clone(config)
+		none.collection = table.clone(config.collection)
+		none.collection.milestones = nil
+		t.expect(
+			Rules.indexBreeze(none, data) == 0 and Rules.indexSlots(none, data) == 0,
+			"no milestones, no buffs"
+		)
+	end)
+
 	t.test("events run on the LiveEvents schedule: Gust Hour and weekend breeze", function()
 		local LiveEvents = require("../packages/framework/src/LiveEvents")
 		local monday = 1798416000 -- Monday 2026-12-28 00:00 UTC

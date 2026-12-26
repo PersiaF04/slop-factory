@@ -123,7 +123,12 @@ local inventory = Inventory.new({
 	collection = collection,
 	capacity = Config.inventory.capacity,
 	slots = function(data)
-		return Rules.equipSlots(Config, perksOfData(data).slots, passSlots[data] or 0)
+		return Rules.equipSlots(
+			Config,
+			perksOfData(data).slots,
+			passSlots[data] or 0,
+			Rules.indexSlots(Config, data)
+		)
 	end,
 })
 local zoneOf: { [Player]: string } = {}
@@ -593,7 +598,12 @@ task.spawn(function()
 				player:SetAttribute("BoostLuck", Rules.boostLeft(saved, "luck", os.time()))
 				player:SetAttribute(
 					"EquipSlots",
-					Rules.equipSlots(Config, held.slots, passSlots[saved])
+					Rules.equipSlots(
+						Config,
+						held.slots,
+						passSlots[saved],
+						Rules.indexSlots(Config, saved)
+					)
 				)
 				player:SetAttribute("FastHatch", perkOf(player, "fastHatch") > 0)
 				player:SetAttribute("ZoneWarp", perkOf(player, "warp") > 0)
