@@ -37,6 +37,9 @@ function Enchant.validate(spec: any, currencies: { string }): { string }
 		if type(enchant.cost) ~= "number" or enchant.cost <= 0 then
 			table.insert(errors, `{path}.cost: needs a positive number`)
 		end
+		if enchant.id == "giant" and enchant.bonus ~= nil then
+			table.insert(errors, `{path}.bonus: giant is a finish, no power bonus`)
+		end
 		if type(enchant.name) ~= "string" or #enchant.name == 0 then
 			table.insert(errors, `{path}.name: needs text`)
 		end

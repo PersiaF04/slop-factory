@@ -46,6 +46,8 @@ function Fuse.validate(spec: any, context: any): { string }
 		ids[form.id] = true
 		if type(form.chance) ~= "number" or form.chance <= 0 or form.chance > 1 then
 			table.insert(errors, `{path}.chance: needs a number above 0 and at most 1`)
+		elseif chances >= 1 then
+			table.insert(errors, `{path}.chance: unreachable — earlier chances already total 1`)
 		else
 			chances += form.chance
 		end

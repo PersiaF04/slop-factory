@@ -56,6 +56,23 @@ return function(t)
 				) > 0,
 			"a recipe bigger than the inventory"
 		)
+		local unreachable = {
+			count = 5,
+			shards = 0,
+			forms = {
+				{ id = "golden", name = "Golden", chance = 1, power = 1.5 },
+				{ id = "storm_charged", name = "Storm", chance = 1e-7, power = 2.5 },
+			},
+		}
+		t.expect(#Fuse.validate(unreachable, spec) > 0, "a form after a 100% roll can't happen")
+		local poweredGiant = {
+			currency = "Shards",
+			enchants = { { id = "giant", name = "Giant", cost = 20, bonus = 1 } },
+		}
+		t.expect(
+			#Enchant.validate(poweredGiant, spec.currencies) > 0,
+			"giant is a finish — a bonus is a lie"
+		)
 	end)
 
 	t.test("fuseable counts full duplicate sets over the save's inventory", function()
