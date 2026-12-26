@@ -55,7 +55,7 @@ return function(t)
 	t.test("the server tracks a round, crowns the winner and pushes state", function()
 		local ana, bob = { Name = "ana" }, { Name = "bob" }
 		local saves = { [ana] = {}, [bob] = {} }
-		local sent = {}
+		local sent, aura = {}, {}
 		local rush = Rush.new(
 			{
 				train = { currency = "Breeze" },
@@ -72,6 +72,9 @@ return function(t)
 				publish = function(p, payload)
 					sent[p] = payload
 				end,
+				aura = function(winner, expires)
+					aura[winner] = expires
+				end,
 			}
 		)
 		rush.tick(0) -- into 0: the window opens
@@ -82,6 +85,7 @@ return function(t)
 		t.expect(sent[bob].won.name == "bob" and sent[bob].won.total == 20)
 		t.expect(sent[ana].won.name == "bob" and sent[ana].mine.rank == 2)
 		t.expect(sent[bob].perk.name == "P", "the crowned perk reaches its holder's payload")
+		t.expect(aura[bob] == 120, "the aura marker lands with the perk expiry")
 		rush.earned(ana, 5, 70) -- outside the window: ignored
 		rush.tick(100)
 		t.expect(sent[ana].board[1] == nil, "a fresh round starts empty")

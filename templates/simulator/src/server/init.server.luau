@@ -120,6 +120,9 @@ local rush = Rush.new(Config, Rules, {
 	publish = function(player, payload)
 		rushSync:FireClient(player, payload)
 	end,
+	aura = function(winner, expires)
+		winner:SetAttribute("RushAura", expires) -- every client sees the crown (#846)
+	end,
 })
 task.spawn(function()
 	while true do
