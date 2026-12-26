@@ -175,15 +175,22 @@ return function(t)
 			loads += 1
 			return id == 7654321 and model
 		end)
-		local config = { art = { pets = { gale_moth = 7654321 } } }
-		local pets = ArtWorld.pets(config, d, 2)
+		-- gale_moth from art.pets, leaf_glider from the flat ids `factory art` writes
+		local config = { art = { leaf_glider = 7654321, pets = { gale_moth = 7654321 } } }
+		local preload
+		local pets = ArtWorld.pets(config, d, 2, function(run)
+			preload = run -- a slow LoadAsset: renders before it finish without yielding
+		end)
+		t.expect(pets.make("gale_moth", "beside", "Root", "Pets") == nil and loads == 0, "")
+		preload()
+		t.expect(loads == 1, "both ids share one asset, loaded once")
 		local hang = pets.make("gale_moth", "beside", "Root", "Pets")
 		t.expect(hang == body and model.scale == 0.25 and model.pivot == "beside", "sized")
 		t.expect(model.Name == "gale_moth" and model.Parent == "Pets", "named and parented")
 		t.expect(#log.made == 2 and log.made[2].Part0 == "Root" and log.made[2].Part1 == wing, "")
 		t.expect(wing.Massless and not wing.Anchored and not wing.CanCollide, "follows freely")
 		t.expect(pets.make("puff_sprite", "beside", "Root", "Pets") == nil, "no art: nil")
-		pets.make("gale_moth", "beside", "Root", "Pets")
+		t.expect(pets.make("leaf_glider", "beside", "Root", "Pets") == body, "flat art id")
 		t.expect(loads == 1, "each model loads once")
 	end)
 
