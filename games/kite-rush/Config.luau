@@ -326,6 +326,13 @@ return {
 				name = "Gem Pack",
 				price = 49,
 			},
+			{
+				grant = { action = "extraSpin" },
+				id = 1,
+				name = "Extra Spin",
+				price = 19,
+				priceReason = "Persia's impulse buy (#888)",
+			},
 		},
 	},
 	name = "Kite Rush",
@@ -473,6 +480,7 @@ return {
 		growth = 1.07,
 		reset = { "Breeze" },
 	},
+	rings = { count = 5, every = 60, full = 2, open = 20, pay = 20, radius = 8, rare = 0.05 },
 	saveVersion = 5,
 	slug = "kite-rush",
 	social = {

@@ -15,6 +15,7 @@ local Quests = require("../../packages/framework/src/Quests")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
 local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
+local SkyRings = require("../../templates/simulator/src/shared/SkyRings")
 local Workshop = require("../../templates/simulator/src/shared/Workshop")
 local Style = require("../../packages/framework/src/Style")
 local Transform = require("../../packages/framework/src/Transform")
@@ -219,6 +220,10 @@ local CHECKS = {
 			for _, message in Workshop.validate(spec.workshop, rarities) do
 				table.insert(errors, `workshop.{message}`)
 			end
+		end
+		-- Sky Rings (#852 lane D): trails never overlap.
+		for _, message in if spec.rings then SkyRings.validate(spec.rings) else {} do
+			table.insert(errors, `rings.{message}`)
 		end
 		-- Redeem codes (#843): a reward pays a known currency amount or a known pet, once.
 		local pets = collection.byId

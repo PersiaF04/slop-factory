@@ -163,10 +163,25 @@ local function remote(name: string, schema: { any }, handler: (Player, any, ...a
 	}))
 end
 
+local function spinDay(): number -- the server's UTC day, never the client's clock
+	return os.time() // 86400
+end
+
+local spinActions = Rules.actions(Config, spinDay)
+-- The shared handler stays pure; the live SpinLeft attribute push is layered on here.
+local grantSpin = spinActions.extraSpin
+spinActions.extraSpin = function(player: Player?, data: any, _product: any)
+	local ok = grantSpin(player, data, _product)
+	if ok and player then
+		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), Rules.SPIN.needs) or -1)
+	end
+	return ok
+end
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
+	actions = spinActions,
 })
 
 local function passBonus(player: Player): number
@@ -254,9 +269,6 @@ function train(player: Player, data: any, combo: number?, taps: number?)
 end
 
 local combos: { [Player]: { level: number, at: number } } = {}
-local function spinDay(): number -- the server's UTC day, never the client's clock
-	return os.time() // 86400
-end
 -- A hands-on Train: a tap, or a Gust Riding pull worth `taps` of them.
 local function tapTrain(player: Player, data: any, taps: number?)
 	local now, last = os.clock(), combos[player]
