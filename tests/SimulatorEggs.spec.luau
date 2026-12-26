@@ -188,7 +188,7 @@ return function(t)
 		local seen = { balance = 1e9, rebirths = 1, unlocked = { cliffs = true }, pets = {} }
 		seen.hatched = 0
 		local goal = Rules.goals(config, seen)[3]
-		t.expect(goal.text == "Unlock Storm Peak at 2 rebirths" and goal.progress == 0.5, goal.text)
+		t.expect(goal.text == "Storm Peak: 2 rebirths" and goal.progress == 0.5, goal.text)
 		seen.rebirths = 2
 		t.expect(Rules.goals(config, seen)[3].text == "Unlock Storm Peak")
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
