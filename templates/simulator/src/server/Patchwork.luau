@@ -122,6 +122,14 @@ function Patchwork.save(items: { any }, props: { string }): () -> ()
 	end
 end
 
+-- The storm while the event is on: dusk light, a purple haze with a green horizon, a grade.
+Patchwork.SKY = {
+	lighting = { ClockTime = 19.5, Brightness = 1.6 },
+	atmosphere = { Density = 0.45, Haze = 3, Glare = 0.4 },
+	haze = { 150, 90, 205 },
+	horizon = { 80, 210, 120 },
+	tint = { 225, 205, 255 },
+}
 Patchwork.SEAM = { { 120, 255, 140 }, { 190, 90, 255 } } -- neon stitches, alternating
 
 -- The hand-built map's islands as plan nodes, from its tags: the hub is the Model holding the
@@ -180,7 +188,13 @@ end
 
 -- Builds a plan into the world and returns its exact undo. Island parts are anchored, so each
 -- one turns about its island's anchor. `rbx` holds the engine types (@lune/roblox in specs).
-function Patchwork.apply(plan: any, models: { [string]: any }, rbx: any, parent: any): () -> ()
+function Patchwork.apply(
+	plan: any,
+	models: { [string]: any },
+	rbx: any,
+	lighting: any,
+	parent: any
+): () -> ()
 	local v, undos = rbx.Vector3.new, {}
 	local function rgb(c: { number }): any
 		return rbx.Color3.fromRGB(c[1], c[2], c[3])
@@ -215,10 +229,39 @@ function Patchwork.apply(plan: any, models: { [string]: any }, rbx: any, parent:
 		end
 	end
 	sky.Parent = parent
+	-- The storm: the Lighting's own Atmosphere (or one made for the event) and a grade.
+	local atmosphere = lighting:FindFirstChildWhichIsA("Atmosphere")
+	if not atmosphere then
+		atmosphere = rbx.Instance.new("Atmosphere")
+		atmosphere.Parent = sky -- moved into Lighting below, and gone with the folder
+	end
+	local grade = rbx.Instance.new("ColorCorrectionEffect")
+	grade.Name, grade.TintColor, grade.Contrast, grade.Saturation =
+		"PatchworkGrade", rgb(Patchwork.SKY.tint), 0.2, 0.25
+	local storm = table.clone(Patchwork.SKY.atmosphere) :: { [string]: any }
+	storm.Color, storm.Decay = rgb(Patchwork.SKY.haze), rgb(Patchwork.SKY.horizon)
+	storm.Parent = lighting
+	for _, look in
+		{
+			{ lighting, Patchwork.SKY.lighting },
+			{ atmosphere, storm },
+			{ grade, { Parent = lighting } },
+		}
+	do
+		local props = {}
+		for prop in look[2] do
+			table.insert(props, prop)
+		end
+		table.insert(undos, Patchwork.save({ look[1] }, props))
+		for prop, value in look[2] do
+			look[1][prop] = value
+		end
+	end
 	return function()
 		for i = #undos, 1, -1 do
 			undos[i]()
 		end
+		grade:Destroy()
 		sky:Destroy()
 	end
 end
@@ -233,7 +276,7 @@ function Patchwork.start(config: any, Rules: any, rbx: any, skip: any?, arcade: 
 			return nodes
 		end,
 		apply = function(plan)
-			return Patchwork.apply(plan, models, rbx, workspace)
+			return Patchwork.apply(plan, models, rbx, game:GetService("Lighting"), workspace)
 		end,
 	})
 	task.spawn(function()
