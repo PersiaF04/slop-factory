@@ -65,4 +65,22 @@ return function(t)
 		t.expect(not Rules.wurmRingHit(DUNE, true, 1, 8, 10), "2 s after a hit on that ring")
 		t.expect(Rules.wurmRingHit(DUNE, true, 1, 7, 10), "3 s after: again")
 	end)
+	t.test(
+		"quest rewards read in the dune's words: its own hatch, income minutes, the hat",
+		function()
+			local words = Rules.DUNE_TEXT.reward
+			t.expect(Rules.eventReward({ hatch = 1 }, words) == "1 Dune hatch")
+			local two = Rules.eventReward({ currency = "Spice", amount = 1500, income = 5 }, words)
+			t.expect(two == "1.5K Spice + 5 min of Breeze income", two)
+			local five = Rules.eventReward(
+				{ hat = "desert_mask", boost = { mult = 2, minutes = 30 } },
+				words
+			)
+			t.expect(five == "the desert mask hat + ×2 Breeze 30 min", five)
+			t.expect(
+				Rules.eventReward({ hatch = 1 }) == "1 Heroic hatch",
+				"the Tempest's words by default"
+			)
+		end
+	)
 end
