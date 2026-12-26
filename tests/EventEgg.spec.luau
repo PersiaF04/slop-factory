@@ -36,7 +36,7 @@ return function(t)
 		t.expect(EventEgg.roll(EGG, again).id == EventEgg.roll(EGG, seeded(42)).id, "seeded")
 	end)
 
-	t.test("pity fires on exactly every 25th hatch without a Storm Frog or better", function()
+	t.test("pity fires on exactly every 25th hatch without a Thunder Frog or better", function()
 		local function low()
 			return 0 -- always the commonest critter unless pity narrows the pool
 		end
@@ -52,13 +52,13 @@ return function(t)
 		t.expect(EventEgg.pityLeft(EGG, 24) == 1, "the next hatch is the pity one")
 	end)
 
-	t.test("a natural Storm Frog or better resets the pity count", function()
+	t.test("a natural Thunder Frog or better resets the pity count", function()
 		local critter, pity = EventEgg.hatch(EGG, 10, function()
-			return 0.9 -- past 50 + 30: a Storm Frog
+			return 0.9 -- past 50 + 30: a Thunder Frog
 		end)
 		t.expect(critter.id == "storm_frog" and pity == 0, `{critter.id} {pity}`)
 		critter, pity = EventEgg.hatch(EGG, 10, function()
-			return 0.6 -- a Laser Pug: below the floor, so the count goes on
+			return 0.6 -- a Iron Pug: below the floor, so the count goes on
 		end)
 		t.expect(critter.id == "laser_pug" and pity == 11, `{critter.id} {pity}`)
 	end)
@@ -87,6 +87,6 @@ return function(t)
 		t.expect(#EventEgg.collectibles({ collection = Config.collection }) == 0, "no event")
 		local pool = EventEgg.collection(Config).collectibles
 		t.expect(#pool == #Config.collection.collectibles + 5, "the inventory holds both")
-		t.expect(Rules.pet(Config, "laser_pug").name == "Laser Pug", "Rules.pet finds critters")
+		t.expect(Rules.pet(Config, "laser_pug").name == "Iron Pug", "Rules.pet finds critters")
 	end)
 end
