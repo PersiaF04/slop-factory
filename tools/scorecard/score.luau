@@ -213,9 +213,7 @@ Score.ITEMS = {
 -- #746 HUD gate: templates not yet up to it, with the lane issue that lifts them. MAY
 -- ONLY SHRINK: tests/HudGate.spec fails when a listed template starts passing, so its
 -- lane removes it; nothing is ever added. A missing Slots.luau stays a hard fail.
-Score.HUD_ALLOW = {
-	simulator = "#722",
-}
+Score.HUD_ALLOW = {}
 
 -- Devices: the device rules (#115) on the client, its ScreenGui in the safe area, every HUD
 -- element placed through a src/shared/Slots.luau slot, and those slots laid out by device/Fit
