@@ -1070,10 +1070,12 @@ end)
 
 -- Fuse machine (#888): `count` same-critter uids fuse into a form and pay Shards.
 -- Rules check, the server moves the save; the panel animates off FuseSync.
-if Config.fuse then
+-- `fuse` is optional in the spec, so read it untyped (the CI sample Config lacks it).
+local fuseSpec = (Config :: any).fuse
+if fuseSpec then
 	local fuseSync = Instance.new("RemoteEvent")
 	fuseSync.Name, fuseSync.Parent = "FuseSync", remotes
-	local uids = table.create(Config.fuse.count, "string(0,16)")
+	local uids = table.create(fuseSpec.count, "string(0,16)")
 	remote("FuseCritter", uids, function(player, data, ...)
 		local ok, form = Rules.fuseCritter(
 			Config,
@@ -1088,7 +1090,7 @@ if Config.fuse then
 		)
 		if ok then
 			inventorySync:FireClient(player, data.inventory)
-			fuseSync:FireClient(player, { form = form, shards = Config.fuse.shards or 0 })
+			fuseSync:FireClient(player, { form = form, shards = fuseSpec.shards or 0 })
 		end
 	end)
 end
