@@ -81,6 +81,10 @@ collection:
 egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
 liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
+# Launch codes typed into the HUD's Codes row (#843); each redeems once per save.
+codes:
+  - { code: LIFTOFF, reward: { currency: Breeze, amount: 250 } }
+  - { code: TAILWIND, reward: { pet: gale_moth } }
 # Each Bigger Kite adds +20% training; prices climb 20% a level and reset on rebirth.
 upgrade: { name: Bigger Kite, cost: 25, growth: 1.2, bonus: 0.2 }
 inventory: { capacity: 50, slots: 3 }
