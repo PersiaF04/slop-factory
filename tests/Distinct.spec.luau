@@ -63,6 +63,7 @@ return function(t)
 		other.badges =
 			{ { id = "deepDiver", name = "Deep Diver", description = "Dive deep", on = "finish" } }
 		other.social = nil -- its own game, not kite-rush's social numbers
+		other.quests = nil -- nor its quest pools
 		t.expect(Distinct.score(other, load("kite-rush")) < Distinct.LIMIT / 2)
 	end)
 

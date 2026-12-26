@@ -321,6 +321,138 @@ return {
 		livePlaceId = 92205887522294,
 		universeId = 10794713879,
 	},
+	quests = {
+		daily = {
+			picks = 3,
+			pool = {
+				{
+					goal = 1500,
+					id = "d_tap_1500",
+					kind = "train",
+					reward = { amount = 5, currency = "Gems" },
+				},
+				{
+					goal = 3000,
+					id = "d_tap_3000",
+					kind = "train",
+					reward = { amount = 8, currency = "Gems" },
+				},
+				{
+					goal = 6000,
+					id = "d_tap_6000",
+					kind = "train",
+					reward = { boost = "breeze", minutes = 10 },
+				},
+				{
+					goal = 40000,
+					id = "d_earn_40k",
+					kind = "earn",
+					reward = { amount = 5, currency = "Gems" },
+				},
+				{
+					goal = 150000,
+					id = "d_earn_150k",
+					kind = "earn",
+					reward = { amount = 10, currency = "Gems" },
+				},
+				{
+					goal = 10,
+					id = "d_hatch_10",
+					kind = "hatch",
+					reward = { amount = 5, currency = "Gems" },
+				},
+				{
+					goal = 25,
+					id = "d_hatch_25",
+					kind = "hatch",
+					reward = { boost = "luck", minutes = 10 },
+				},
+				{
+					goal = 60,
+					id = "d_hatch_60",
+					kind = "hatch",
+					reward = { amount = 12, currency = "Gems" },
+				},
+				{
+					goal = 10,
+					id = "d_play_10",
+					kind = "playMinutes",
+					reward = { amount = 4, currency = "Gems" },
+				},
+				{
+					goal = 25,
+					id = "d_play_25",
+					kind = "playMinutes",
+					reward = { amount = 8, currency = "Gems" },
+				},
+				{
+					goal = 1,
+					id = "d_rebirth_1",
+					kind = "rebirth",
+					reward = { amount = 6, currency = "Gems" },
+				},
+				{
+					goal = 3,
+					id = "d_rebirth_3",
+					kind = "rebirth",
+					reward = { boost = "breeze", minutes = 15 },
+				},
+			},
+		},
+		weekly = {
+			picks = 5,
+			pool = {
+				{
+					goal = 20000,
+					id = "w_tap_20k",
+					kind = "train",
+					reward = { amount = 30, currency = "Gems" },
+				},
+				{
+					goal = 45000,
+					id = "w_tap_45k",
+					kind = "train",
+					reward = { amount = 60, currency = "Gems" },
+				},
+				{
+					goal = 2000000,
+					id = "w_earn_2m",
+					kind = "earn",
+					reward = { amount = 30, currency = "Gems" },
+				},
+				{
+					goal = 25000000,
+					id = "w_earn_25m",
+					kind = "earn",
+					reward = { boost = "luck", minutes = 30 },
+				},
+				{
+					goal = 100,
+					id = "w_hatch_100",
+					kind = "hatch",
+					reward = { amount = 40, currency = "Gems" },
+				},
+				{
+					goal = 250,
+					id = "w_hatch_250",
+					kind = "hatch",
+					reward = { amount = 75, currency = "Gems" },
+				},
+				{
+					goal = 120,
+					id = "w_play_120",
+					kind = "playMinutes",
+					reward = { amount = 40, currency = "Gems" },
+				},
+				{
+					goal = 10,
+					id = "w_rebirth_10",
+					kind = "rebirth",
+					reward = { boost = "breeze", minutes = 30 },
+				},
+			},
+		},
+	},
 	rebirth = {
 		baseCost = 20000,
 		bonusPerRebirth = 0.25,
