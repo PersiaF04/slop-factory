@@ -28,6 +28,7 @@ local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Quests = require(ReplicatedStorage.Framework.Quests)
 local Panels = require(ReplicatedStorage.Framework.Panels)
+local PaperUi = require(ReplicatedStorage.Framework.PaperUi)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
@@ -127,6 +128,18 @@ local env = {
 		return settings.reducedMotion
 	end,
 }
+-- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
+-- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
+-- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,
+-- and the level bar is a bow tail under its text line. On when the game ships KiteTiers.
+local kiteModule = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers")
+local sways: { (number, number) -> () } = {}
+local KITE_SLOTS = {}
+if kiteModule then
+	for _, s in { Slots.shopButton, Slots.petsButton, Slots.sessionButton, Slots.perksButton } do
+		KITE_SLOTS[s] = true
+	end
+end
 local HUE = {
 	train = palette.accent,
 	shop = "#51e06b",
@@ -172,6 +185,20 @@ end)
 local access =
 	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 
+-- A light breeze flutters the menu kites on their strings; a rising GustCombo stiffens it.
+-- Only decorative pieces register — cards never sway. Reduced motion freezes them still.
+if kiteModule then
+	game:GetService("RunService").RenderStepped:Connect(function()
+		if settings.reducedMotion then
+			return
+		end
+		local wind = math.clamp(0.35 + (player:GetAttribute("GustCombo") or 0) / 24, 0, 1)
+		for _, sway in sways do
+			sway(os.clock(), wind)
+		end
+	end)
+end
+
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function make(
 	className: string,
@@ -207,15 +234,24 @@ local function button(
 ): TextButton
 	local slot = if typeof(at) == "Instance" then nil else at
 	local parent = if typeof(at) == "Instance" then at else gui
-	local wrap, b = Ui.button(env, {
-		text = text,
-		onTap = function()
-			if not silent then
-				sfx.play("click")
-			end
-			onClick()
-		end,
-	})
+	local tap = function()
+		if not silent then
+			sfx.play("click")
+		end
+		onClick()
+	end
+	-- Menu-column slots fly as kite diamonds with the label below (#962: no label on a
+	-- diamond it spills off); every other button stays a Ui pill.
+	local wrap, b, kite
+	if slot and KITE_SLOTS[slot] then
+		local flutter
+		wrap, b, flutter =
+			PaperUi.kiteButton(env, { name = text, text = text, onTap = tap, under = true })
+		table.insert(sways, flutter)
+		kite = wrap:FindFirstChild("Kite")
+	else
+		wrap, b = Ui.button(env, { text = text, onTap = tap })
+	end
 	b.TextScaled = true
 	make("UITextSizeConstraint", { MaxTextSize = 28, MinTextSize = 14 }, b)
 	if slot then
@@ -230,7 +266,11 @@ local function button(
 		elseif silent then Vector2.new(280, 76)
 		else Vector2.new(170, 50)
 	make("UISizeConstraint", { MinSize = Vector2.new(56, 44), MaxSize = max }, wrap)
-	paint(b, hue or HUE.zone)
+	if kite then
+		kite.BackgroundColor3 = Color3.fromHex(Theme.lift(hue or HUE.zone, 0.1))
+	else
+		paint(b, hue or HUE.zone)
+	end
 	wrap.Parent = parent
 	return b
 end
@@ -280,7 +320,23 @@ local function dress(root: GuiObject, hue: string, row: number?)
 end
 
 -- Menu panels are Ui cards at Slots.panel, start closed and open one at a time (#722);
--- `section` keeps a refreshed group of rows apart inside one.
+-- `section` keeps a refreshed group of rows apart inside one. #852 C dresses each card as
+-- a hanging paper sail — decoration only, so the card and its text never tilt or shift.
+local paperLook = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers") ~= nil
+local cords = {} -- sailDress sway callbacks, one per dressed card
+-- One loop swings every sail cord on the wind — pull streaks (GustCombo) stir the HUD and
+-- reduced motion stills it live. Cords only: a card's text never moves (#852 C, post-#962).
+local windClock = 0
+game:GetService("RunService").Heartbeat:Connect(function(dt)
+	if settings.reducedMotion or #cords == 0 then
+		return
+	end
+	windClock += dt
+	local wind = 0.35 + (player:GetAttribute("GustCombo") or 0) / 24
+	for _, sway in cords do
+		sway(windClock, wind)
+	end
+end)
 local function stack(frame: Instance)
 	make("UIListLayout", {
 		Padding = UDim.new(0, 8),
@@ -289,16 +345,35 @@ local function stack(frame: Instance)
 	}, frame)
 end
 local function list(title: string, hue: string): (Frame, ScrollingFrame)
-	local card, body, close = Ui.panel(env, { title = title })
+	local card, body, close
+	if kiteModule then -- a torn-paper sail, hung straight; the menu button still toggles it
+		card, body = PaperUi.sail(env, { name = title, title = title })
+		card.Rotation = 0 -- #962 lesson: a text-bearing card never tilts or sways
+		local wrap
+		wrap, close = Ui.button(env, { text = "×" })
+		wrap.Size = UDim2.fromOffset(44, 44) -- device-check: ignore (inside a slot-placed card)
+		wrap.Position = UDim2.new(1, -52, 0, 8) -- device-check: ignore (inside a slot-placed card)
+		wrap.Parent = card
+	else
+		card, body, close = Ui.panel(env, { title = title })
+	end
 	card.Visible, card.ZIndex = false, 10 -- an open card sits above the goal and combo
 	card.BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.25)) -- tinted per menu, bright
 	local dark = card:FindFirstChildOfClass("UIGradient") -- Ui.panel's dark overlay hides the tint
 	if dark then
 		dark:Destroy()
 	end
+	local tear = card:FindFirstChild("Tear") -- the sail's hem notches take the menu tint too
+	if tear then
+		for _, notch in tear:GetChildren() do
+			notch.BackgroundColor3 = card.BackgroundColor3
+		end
+	end
 	Fit.apply(card, Slots.panel)
 	make("UISizeConstraint", { MaxSize = Vector2.new(620, 720) }, card)
-	local header = body.Parent and body.Parent:FindFirstChildOfClass("Frame")
+	local header = if kiteModule
+		then nil
+		else body.Parent and body.Parent:FindFirstChildOfClass("Frame")
 	if header and header ~= body then
 		header.BackgroundColor3 = Color3.fromHex(hue)
 		local g = header:FindFirstChildOfClass("UIGradient")
@@ -320,12 +395,16 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 		ScrollBarImageColor3 = Color3.new(1, 1, 1),
 	}, body)
 	make("UIPadding", {
-		PaddingTop = UDim.new(0, 6),
+		-- On a sail the title lives in the same body the list covers: rows start below it.
+		PaddingTop = UDim.new(0, if kiteModule then env.theme.text.title + 14 else 6),
 		PaddingBottom = UDim.new(0, 10),
 		PaddingLeft = UDim.new(0, 10),
 		PaddingRight = UDim.new(0, 16), -- room for the scroll bar, so rows sit centred
 	}, frame)
 	stack(frame)
+	if paperLook then
+		table.insert(cords, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
+	end
 	card.Parent = gui
 	return card, frame
 end
@@ -650,6 +729,7 @@ make("UIListLayout", {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, bar)
 local pills = {}
+local pillFrames = {}
 local staticPill: any = nil -- the event currency's pill (#981): visible only while it runs
 for i, currency in Config.currencies do
 	local hue = if i == 1 then palette.primary else HUE.pets
@@ -671,10 +751,29 @@ for i, currency in Config.currencies do
 	}, pill)
 	make("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 14 }, label)
 	pills[currency] = label
+	pillFrames[currency] = pill
 	if Config.event and currency == Config.event.currency then
 		staticPill = pill
 	end
 end
+-- Pills split the bar evenly among the visible currencies — the event pill only counts
+-- while its event runs (#888: a fourth currency used to overflow the bar's right edge).
+local function sizePills()
+	local n = 0
+	for _, pill in pillFrames do
+		if pill.Visible then
+			n += 1
+		end
+	end
+	if n == 0 then
+		return
+	end
+	local share = UDim2.new(1 / n, -math.ceil(8 * (n - 1) / n), 1, 0)
+	for _, pill in pillFrames do
+		pill.Size = share
+	end
+end
+sizePills()
 local function have(currency: string): number
 	local stats = player:FindFirstChild("leaderstats")
 	local value = stats and stats:FindFirstChild(currency) :: any
@@ -860,14 +959,31 @@ local journey = make("Frame", {
 }, gui, Slots.journey)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, journey)
 make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, journey)
-local journeyFill = make("Frame", {
-	Size = UDim2.fromScale(0, 1),
-	BackgroundColor3 = Color3.fromHex(HUE.zone),
-	BorderSizePixel = 0,
+local setJourneyFill: (number) -> ()
+if kiteModule then
+	-- The zone bar as a kite tail, like the level bar's: bows on the strip under the text.
+	local tail
+	tail, setJourneyFill = PaperUi.bowTail(env, { count = 6 })
+	tail.Position = UDim2.new(0, 4, 0.62, 0) -- device-check: ignore (inside a slot)
+	tail.Size = UDim2.new(1, -8, 0.3, 0)
+	tail.Parent = journey
+else
+	local journeyFill = make("Frame", {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Color3.fromHex(HUE.zone),
+		BorderSizePixel = 0,
+	}, journey)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, journeyFill)
+	setJourneyFill = function(progress: number)
+		journeyFill.Size = UDim2.fromScale(progress, 1)
+	end
+end
+local journeyTextH = if kiteModule then 0.55 else 1
+local journeyText = make("TextLabel", {
+	Size = UDim2.new(1, 0, journeyTextH, 0),
+	TextScaled = true,
+	ZIndex = 3,
 }, journey)
-make("UICorner", { CornerRadius = UDim.new(1, 0) }, journeyFill)
-local journeyText =
-	make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true, ZIndex = 3 }, journey)
 make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
 -- Level: the kite's level in a gold disc, and a bar filling toward the next level's price.
 local level = make(
@@ -878,12 +994,26 @@ local level = make(
 )
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, level)
 make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, level)
-local levelFill = make("Frame", {
-	Size = UDim2.fromScale(0, 1),
-	BackgroundColor3 = Color3.fromHex(HUE.goals),
-	BorderSizePixel = 0,
-}, level)
-make("UICorner", { CornerRadius = UDim.new(1, 0) }, levelFill)
+local setLevelFill: (number) -> ()
+if kiteModule then
+	-- The level bar as a kite tail: bows fill one by one — on the strip UNDER the text
+	-- line, never behind it (#962 lesson: fills live on their own layer).
+	local tail
+	tail, setLevelFill = PaperUi.bowTail(env, { count = 8 })
+	tail.Position = UDim2.new(0, 26, 0.6, 0) -- device-check: ignore (inside a slot)
+	tail.Size = UDim2.new(1, -30, 0.34, 0)
+	tail.Parent = level
+else
+	local levelFill = make("Frame", {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Color3.fromHex(HUE.goals),
+		BorderSizePixel = 0,
+	}, level)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, levelFill)
+	setLevelFill = function(progress: number)
+		levelFill.Size = UDim2.fromScale(progress, 1)
+	end
+end
 local levelDisc = make("TextLabel", {
 	Size = UDim2.fromScale(1, 1.5),
 	SizeConstraint = Enum.SizeConstraint.RelativeYY,
@@ -900,8 +1030,10 @@ make("UIStroke", {
 	Color = Color3.fromHex(env.theme.outline),
 	Thickness = 3,
 }, levelDisc)
+-- With a bow tail under the bar the label keeps the top line and the tail takes the strip.
+local levelTextH = if kiteModule then 0.55 else 1
 local levelText = make("TextLabel", {
-	Size = UDim2.new(1, -24, 1, 0),
+	Size = UDim2.new(1, -24, levelTextH, 0),
 	Position = UDim2.fromOffset(24, 0), -- device-check: ignore (inside a slot-placed card)
 	TextScaled = true,
 	ZIndex = 3,
@@ -910,7 +1042,6 @@ make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, levelText)
 -- Kite Road (#852): the level bar opens a scrollable card of every kite tier — its level,
 -- name, perk and folded abilities, and a 3D preview from KiteMeshes (an icon when a tier has
 -- none). Owned rows are lit, the next tier is highlighted, later ones dim but stay readable.
-local kiteModule = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers")
 if kiteModule then
 	-- A game's own shared module (games/<slug>/shared), so the template's checker sees `any`.
 	local KiteTiers: any = require(kiteModule :: any)
@@ -1197,7 +1328,8 @@ for _, zone in Config.zones do
 end
 refreshPassRows()
 -- Event kites (#981): a small Shop section while the event runs, a row per spec kite: Buy for
--- event currency, then Equip, or Flying (tap to land it). Rows key on `id`; the server checks.
+-- event currency, then Equip, or Flying (tap to land it). After the event only owned kites'
+-- rows stay, to switch or land them. Rows key on `id`; the server checks.
 local eventKites, eventSpec: any = section(shopActions, 20), Config -- kites are optional
 local eventKiteItems = {}
 for i, kite in EventKites.list(Config) do
@@ -1220,10 +1352,12 @@ for i, kite in EventKites.list(Config) do
 	eventKiteItems[kite.id] = { item = item, kite = kite }
 end
 local function refreshEventKites()
-	eventKites.Visible = next(eventKiteItems) ~= nil
-		and (Rules.event(Config, math.floor(workspace:GetServerTimeNow()), game.PlaceId))
+	local on = Rules.event(Config, math.floor(workspace:GetServerTimeNow()), game.PlaceId)
 	local owned = string.split(player:GetAttribute("EventKites") or "", ",")
+	local shown = EventKites.shown(Config, owned, on)
+	eventKites.Visible = next(shown) ~= nil
 	for id, row in eventKiteItems do
+		row.item.row.Visible = shown[id] == true
 		if table.find(owned, id) then
 			local flying = player:GetAttribute("EventKite") == id
 			row.item.buy.Text = if flying
@@ -1335,12 +1469,13 @@ refreshPrices = function()
 		end
 	end
 	if nextZone then
-		journeyFill.Size = UDim2.fromScale(math.clamp(balance / nextZone.cost, 0.03, 1), 1)
+		setJourneyFill(math.clamp(balance / nextZone.cost, 0.03, 1))
 		-- short enough for a phone (Slots.journey declares 17 characters)
 		local pct = math.floor(math.min(balance / nextZone.cost, 1) * 100)
 		journeyText.Text = `{nextZone.name} {pct}%`
 	else
-		journeyFill.Size, journeyText.Text = UDim2.fromScale(1, 1), "All zones open"
+		setJourneyFill(1)
+		journeyText.Text = Rules.HUD_TEXT.allZones
 	end
 	if balance >= Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0) then
 		affordable += 1
@@ -1354,7 +1489,7 @@ refreshPrices = function()
 	local stars = player:GetAttribute("Rebirths") or 0
 	local nextCost = Rules.upgradeCost(Config, lv)
 	levelDisc.Text = tostring(lv + 1)
-	levelFill.Size = UDim2.fromScale(math.clamp(balance / nextCost, 0.04, 1), 1)
+	setLevelFill(math.clamp(balance / nextCost, 0.04, 1))
 	levelText.Text = if balance >= nextCost -- 12 characters at most (Slots.level)
 		then "Level up!"
 		else `Lv {lv + 1}{if stars > 0 then ` ★{stars}` else ""} {math.floor(
@@ -1602,6 +1737,40 @@ for _, attr in { "OnAfk", "AfkGift", "AfkPot" } do
 	player:GetAttributeChangedSignal(attr):Connect(refreshAfk)
 end
 refreshAfk()
+-- Friend-multiplier chip (#888): +perFriend% <currency> per friend in the server (the
+-- spawn sign spells the rule); the server still owns the bonus it actually pays.
+if Config.social and Config.social.friendBonus then
+	local bonus = Config.social.friendBonus
+	local friendChip = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.friend)
+	friendChip.BackgroundTransparency = 0
+	friendChip.BackgroundColor3 = shade
+	friendChip.TextColor3 = Color3.new(1, 1, 1)
+	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, friendChip)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, friendChip)
+	local function refreshFriends(leaving: Player?)
+		local n = 0
+		for _, other in Players:GetPlayers() do
+			-- PlayerRemoving can fire before the roster drops: skip the leaver by name too.
+			if other ~= player and other ~= leaving then
+				local ok, isFriend = pcall(player.IsFriendsWith, player, other.UserId)
+				if ok and isFriend then
+					n += 1
+				end
+			end
+		end
+		n = math.min(n, bonus.maxFriends)
+		friendChip.Text =
+			string.format(Rules.HUD_TEXT.friends, math.floor(n * bonus.perFriend * 100 + 0.5), n)
+		friendChip.Visible = true
+	end
+	task.spawn(refreshFriends) -- IsFriendsWith can yield: keep it off the join path
+	Players.PlayerAdded:Connect(function()
+		task.spawn(refreshFriends)
+	end)
+	Players.PlayerRemoving:Connect(function(leaving)
+		task.spawn(refreshFriends, leaving)
+	end)
+end
 -- Reveal for this player's hatch: rarity-coloured, and the rarer the pet the longer the
 -- slow-mo hold before its name flips in (instant for the commonest, and with reduced motion).
 local rarities = Config.collection.rarities
@@ -2128,13 +2297,39 @@ if Config.journey then
 	local journeyCard, journeyList = list(text.title, HUE.zone)
 	roots.journey = journeyCard
 	heading(journeyList, 1, text.how)
-	local claim = button(text.claim, section(journeyList, 3), function()
-		claimRemote:FireServer()
-	end, HUE.goals)
-	local rows = section(journeyList, 4)
+	-- #852 C follow-up: under the paper look the list is a winding string of nodes with a
+	-- kite Claim; otherwise the plain rows below carry the same sync → ClaimJourney loop.
+	local pathSet: ((number?, boolean, number, number, string?) -> ())?
+	if kiteModule then
+		local path
+		path, pathSet = PaperUi.journeyPath(env, {
+			name = "Journey",
+			size = 12,
+			claimText = text.claim,
+			onClaim = function()
+				claimRemote:FireServer()
+			end,
+		})
+		path.Size, path.LayoutOrder = UDim2.new(1, 0, 0, 140), 2
+		path.Parent = journeyList
+	end
+	local claim = if kiteModule
+		then nil
+		else button(text.claim, section(journeyList, 3), function()
+			claimRemote:FireServer()
+		end, HUE.goals)
+	local rows = if kiteModule then nil else section(journeyList, 4)
 	local journeyState: any = { points = 0, claimed = 0 }
 	local nextRow: Instance? = nil
 	local renderJourney = function()
+		local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
+		if pathSet then
+			local prize = if node
+				then Rules.questReward(SkyJourney.reward(spec, node))
+				else text.done
+			pathSet(node, reached, progress, spec.nodes, prize)
+			return
+		end
 		if nextRow then
 			nextRow:Destroy()
 		end
@@ -2143,7 +2338,6 @@ if Config.journey then
 				child:Destroy()
 			end
 		end
-		local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
 		if not node then
 			nextRow = infoRow(journeyList, 2, "🏁", text.done, HUE.zone)
 			claim.Visible = false
@@ -2337,6 +2531,19 @@ local function refreshPanel()
 			child:Destroy()
 		end
 	end
+	-- Index milestone buffs (#888): one row per milestone above the sets, its bar filling
+	-- with the player's distinct critter count.
+	local indexCount = Rules.indexCount(Config, { inventory = held })
+	for i, m in Rules.indexMilestones(Config, { inventory = held }) do
+		infoRow(
+			board,
+			i,
+			if m.hit then "✓" else "🎯",
+			Rules.indexMilestoneLine(Config, m, indexCount),
+			HUE.pets,
+			math.min(1, indexCount / m.at)
+		)
+	end
 	for n, set in StatusScreens.index(Rules.sets(Config), Rules.owned(held)) do
 		infoRow(
 			board,
@@ -2366,6 +2573,195 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	refreshPanel()
 end)
 refreshPanel()
+
+-- Enchant altar (#888): the panel opens from the altar's "EnchantAltar" prompt (the world
+-- part places it). Top tiles pick the enchant, critter tiles below apply it through
+-- EnchantCritter — one enchant per critter, a second replaces it; paid in Wind Shards.
+if Config.enchant then
+	local Enchant = require(ReplicatedStorage.Simulator.Enchant)
+	local enchantRemote = remotes:WaitForChild("EnchantCritter") :: RemoteEvent
+	local altarCard, altarList = list(Enchant.TEXT.title, HUE.spin)
+	roots.enchant = altarCard
+	local enchantHue = { breeze = HUE.train, luck = HUE.goals, giant = HUE.rebirth }
+	local enchantName = {}
+	for _, enchant in Config.enchant.enchants do
+		enchantName[enchant.id] = enchant.name
+	end
+	local picked = Config.enchant.enchants[1] and Config.enchant.enchants[1].id
+	local pickBody = section(altarList, 1)
+	grid(pickBody)
+	local altarBody = section(altarList, 2)
+	grid(altarBody)
+	local function refreshAltar()
+		for _, body in { pickBody, altarBody } do
+			for _, child in body:GetChildren() do
+				if child:IsA("GuiObject") then
+					child:Destroy()
+				end
+			end
+		end
+		for i, enchant in Config.enchant.enchants do
+			tile(
+				pickBody,
+				i,
+				enchant.name,
+				Enchant.TEXT.cost:format(enchant.cost),
+				enchantHue[enchant.id] or HUE.spin,
+				picked == enchant.id,
+				function()
+					picked = enchant.id
+					refreshAltar()
+				end
+			)
+		end
+		local uids = {}
+		for uid in held do
+			table.insert(uids, uid)
+		end
+		table.sort(uids, function(a, b)
+			local ia, ib = held[a], held[b]
+			if ia.id ~= ib.id then
+				return ia.id < ib.id
+			end
+			return a < b
+		end)
+		for i, uid in uids do
+			local item = held[uid]
+			local pet = Rules.pet(Config, item.id)
+			tile(
+				altarBody,
+				i,
+				Rules.petName(Config, item.id),
+				enchantName[item.enchant] or "",
+				if pet
+					then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
+					else HUE.locked,
+				picked ~= nil,
+				picked ~= nil
+						and function()
+							enchantRemote:FireServer({ uid = uid, enchant = picked })
+						end
+					or nil
+			)
+		end
+	end
+	remotes.InventorySync.OnClientEvent:Connect(refreshAltar)
+	refreshAltar()
+	-- #1104 ships the prompt Enabled=false (a dead prompt until a client owns it);
+	-- enable ours wherever it streams in.
+	local function altarPromptOn(inst)
+		if inst:IsA("ProximityPrompt") and inst.Name == "EnchantAltar" then
+			inst.Enabled = true
+		end
+	end
+	for _, inst in workspace:GetDescendants() do
+		altarPromptOn(inst)
+	end
+	workspace.DescendantAdded:Connect(altarPromptOn)
+	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
+		if prompt.Name == "EnchantAltar" then
+			Panels.toggle(roots, "enchant")
+		end
+	end)
+end
+
+-- Fuse machine (#888): the panel opens from the machine's "FuseMachine" prompt (the world
+-- part places it). Tiles cover each owned critter's dupes toward a fuse set; a lit tile
+-- sends `fuse.count` uids on FuseCritter, and the server turns them into a form + shards.
+if Config.fuse then
+	local Fuse = require(ReplicatedStorage.Simulator.Fuse)
+	local fuseRemote = remotes:WaitForChild("FuseCritter") :: RemoteEvent
+	local fuseCard, fuseList = list(Fuse.TEXT.title, HUE.egg)
+	roots.fuse = fuseCard
+	local formOdds = {}
+	for _, form in Config.fuse.forms do
+		table.insert(formOdds, `{form.name} {math.floor(form.chance * 100)}%`)
+	end
+	infoRow(
+		fuseList,
+		0,
+		"⚙",
+		`{table.concat(formOdds, " · ")}  {Fuse.TEXT.shards:format(Config.fuse.shards)}`,
+		HUE.egg
+	)
+	infoRow(fuseList, 1, "🥚", Fuse.TEXT.need:format(Config.fuse.count), HUE.egg)
+	local fuseBody = section(fuseList, 2)
+	grid(fuseBody)
+	local function refreshFuse()
+		for _, child in fuseBody:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local sets = Fuse.fuseable(Config.fuse, { inventory = held })
+		local counts = {}
+		for _, item in held do
+			counts[item.id] = (counts[item.id] or 0) + 1
+		end
+		local ids = {}
+		for id in counts do
+			table.insert(ids, id)
+		end
+		table.sort(ids, function(a, b)
+			local na, nb = sets[a] or 0, sets[b] or 0
+			if na ~= nb then
+				return na > nb
+			end
+			if counts[a] ~= counts[b] then
+				return counts[a] > counts[b]
+			end
+			return a < b
+		end)
+		for i, id in ids do
+			local pet = Rules.pet(Config, id)
+			local can = (sets[id] or 0) > 0
+			tile(
+				fuseBody,
+				i,
+				Rules.petName(Config, id),
+				if can
+					then `x{sets[id]} ready`
+					else `{counts[id] % Config.fuse.count}/{Config.fuse.count}`,
+				if pet
+					then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
+					else HUE.locked,
+				can,
+				can
+						and function()
+							local uids = {}
+							for uid, item in held do
+								if item.id == id then
+									table.insert(uids, uid)
+									if #uids >= Config.fuse.count then
+										break
+									end
+								end
+							end
+							fuseRemote:FireServer(uids)
+						end
+					or nil
+			)
+		end
+	end
+	remotes.InventorySync.OnClientEvent:Connect(refreshFuse)
+	refreshFuse()
+	-- #1104 ships the prompt Enabled=false (a dead prompt until a client owns it);
+	-- enable ours wherever it streams in.
+	local function fusePromptOn(inst)
+		if inst:IsA("ProximityPrompt") and inst.Name == "FuseMachine" then
+			inst.Enabled = true
+		end
+	end
+	for _, inst in workspace:GetDescendants() do
+		fusePromptOn(inst)
+	end
+	workspace.DescendantAdded:Connect(fusePromptOn)
+	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
+		if prompt.Name == "FuseMachine" then
+			Panels.toggle(roots, "fuse")
+		end
+	end)
+end
 
 -- Breeze Rush (#846): the round's scores show in Roblox's player list (a Rush column the
 -- server adds), and RushSync brings a pop-up for everyone when it ends (bigger for the
@@ -2581,6 +2977,7 @@ task.spawn(function()
 		local eventOn, left = Rules.event(Config, now, game.PlaceId)
 		if staticPill then
 			staticPill.Visible = eventOn
+			sizePills() -- the row's shares change as the event pill folds in and out
 		end
 		if eventOn ~= lastEventOn then -- the egg-odds panel and the quest tab follow the window
 			lastEventOn = eventOn

@@ -10,8 +10,20 @@ function EventKites.list(config: any): { any }
 	return config.event and config.event.kites or {}
 end
 
+-- Every event's kites (#1017): this event's, then those of the spec's other `events`. A kite
+-- bought in any event keeps flying and paying its bonus everywhere after it.
+function EventKites.all(config: any): { any }
+	local list = table.clone(EventKites.list(config))
+	for _, event in config.events or {} do
+		if event ~= config.event then
+			table.move(event.kites or {}, 1, #(event.kites or {}), #list + 1, list)
+		end
+	end
+	return list
+end
+
 function EventKites.find(config: any, id: any): any?
-	for _, kite in EventKites.list(config) do
+	for _, kite in EventKites.all(config) do
 		if kite.id == id then
 			return kite
 		end
@@ -26,7 +38,7 @@ end
 -- Owned ids in spec order, comma-joined: the EventKites attribute the shop's rows read.
 function EventKites.owned(config: any, data: any): string
 	local ids = {}
-	for _, kite in EventKites.list(config) do
+	for _, kite in EventKites.all(config) do
 		if EventKites.owns(data, kite.id) then
 			table.insert(ids, kite.id)
 		end
@@ -34,10 +46,25 @@ function EventKites.owned(config: any, data: any): string
 	return table.concat(ids, ",")
 end
 
+-- Which Shop rows show (`owned` as the EventKites attribute's ids): every kite while the event
+-- runs; after it, only owned ones, so an owner can still switch or land theirs.
+function EventKites.shown(config: any, owned: { string }, on: boolean): { [string]: boolean }
+	local shown = {}
+	for _, kite in EventKites.list(config) do
+		if on or table.find(owned, kite.id) then
+			shown[kite.id] = true
+		end
+	end
+	return shown
+end
+
 -- One buy: false outside the event, for an unknown or owned kite, or when short of the
 -- event currency (nothing is spent then).
 function EventKites.buy(config: any, economy: any, owner: any, data: any, id: any, on: boolean)
-	local kite = EventKites.find(config, id)
+	local kite = nil -- only this event's own kites are for sale here
+	for _, listed in EventKites.list(config) do
+		kite = if listed.id == id then listed else kite
+	end
 	if not on or not kite or EventKites.owns(data, kite.id) then
 		return false
 	end

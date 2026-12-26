@@ -27,15 +27,38 @@ function RaidWorld.site(rbx: any, parent: any, fortress: any?): any
 	return rbx.CFrame.new(s.x, s.y + 2, s.z)
 end
 
--- `count` pads in a ring around the centre, each under a green or purple energy dome.
+-- Shield rings stay on the fortress's 110-stud deck: the outer ring's pads end inside its walls,
+-- a pad needs `gap` studs of arc, and each further ring sits `step` studs in.
+RaidWorld.RING = { least = 30, outer = 44, step = 16, gap = 14, inner = 20 }
+
+-- The rings for `count` shields, outermost first: { radius, n }. One ring at 3 studs a shield
+-- (30 at least) while it fits; past that the outer ring fills and the rest move inward.
+function RaidWorld.rings(count: number): { { radius: number, n: number } }
+	local ring, rings, left = RaidWorld.RING, {}, count
+	local radius = math.clamp(count * 3, ring.least, ring.outer)
+	while left > 0 do
+		local last = radius - ring.step < ring.inner -- the innermost ring takes what is left
+		local n = if last then left else math.min(left, math.floor(2 * math.pi * radius / ring.gap))
+		table.insert(rings, { radius = radius, n = n })
+		left, radius = left - n, radius - ring.step
+	end
+	return rings
+end
+
+-- `count` pads in rings around the centre, each under a green or purple energy dome.
 function RaidWorld.shields(rbx: any, parent: any, centre: any, count: number): { any }
 	local v, at = rbx.Vector3.new, rbx.CFrame.new
 	local root = rbx.Instance.new("Model")
 	root.Name, root.Parent = "RaidShields", parent
-	local radius, pads = math.max(30, count * 3), {}
-	for i = 1, count do
-		local a = 2 * math.pi * i / count
-		local cf = centre * at(math.cos(a) * radius, 0, math.sin(a) * radius)
+	local spots, pads = {}, {}
+	for _, ring in RaidWorld.rings(count) do
+		for k = 1, ring.n do
+			local a = 2 * math.pi * k / ring.n
+			table.insert(spots, { math.cos(a) * ring.radius, math.sin(a) * ring.radius })
+		end
+	end
+	for i, spot in spots do
+		local cf = centre * at(spot[1], 0, spot[2])
 		local pad = part(rbx, root, `ShieldPad{i}`, v(12, 1, 12), cf, { 70, 70, 80 })
 		local rgb = if i % 2 == 0 then { 170, 80, 255 } else { 60, 230, 120 }
 		local dome = part(rbx, pad, "Dome", v(10, 10, 10), cf, rgb)

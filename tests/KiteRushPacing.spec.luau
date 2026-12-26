@@ -28,6 +28,30 @@ return function(t)
 		t.expect(#breaks == 0, table.concat(breaks, "; "))
 	end)
 
+	-- #888: the first 60 seconds hold a kite upgrade and a hatch, both inside 45 s.
+	t.test("kite-rush: first upgrade and first hatch inside 45 s", function()
+		local upgrade, hatch = report.firstUpgrade, report.firstHatch
+		t.expect(upgrade and upgrade <= 45, `first upgrade at {upgrade or "never"} s`)
+		t.expect(hatch and hatch <= 45, `first hatch at {hatch or "never"} s`)
+	end)
+
+	t.test(
+		"kite-rush: the first hatch price holds for one roll, never for an emptied inventory",
+		function()
+			local spec = Spec.parse(TEXT, "simulator")
+			local egg = Rules.eggs(spec)[1]
+			t.expect(Rules.eggCost(spec, egg, { inventory = {} }) == spec.egg.first, "a new save")
+			t.expect(
+				Rules.eggCost(spec, egg, { hatched = 1, inventory = {} }) == egg.cost,
+				"hatched"
+			)
+			local held = { inventory = { u1 = { id = "puff_sprite" } } }
+			t.expect(Rules.eggCost(spec, egg, held) == egg.cost, "an older save with pets")
+			local cliffs = Rules.eggs(spec)[2]
+			t.expect(Rules.eggCost(spec, cliffs, { inventory = {} }) == cliffs.cost, "only egg one")
+		end
+	)
+
 	t.test("kite-rush: zones 3, 5 and 8 open on the pacing targets", function()
 		for zone, window in WINDOWS do
 			local at = opened[zone]

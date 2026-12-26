@@ -12,6 +12,8 @@ local Ladder = require("./ladder")
 local LiveEvents = require("../../packages/framework/src/LiveEvents")
 local Localization = require("./localization")
 local Quests = require("../../packages/framework/src/Quests")
+local Enchant = require("../../templates/simulator/src/shared/Enchant")
+local Fuse = require("../../templates/simulator/src/shared/Fuse")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
 local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
@@ -112,6 +114,57 @@ local function checkEvent(spec: any, errors: { string })
 	perk.boost, perk.lasts = perk.boost or 1, perk.lasts or 600
 	event.perk = perk
 	spec.event = event
+end
+
+-- The optional `spawn` block (#888, simulator only): a 2x Breeze orb on the spawn pad (5
+-- minutes, every 15) and a 2x Luck potion stand (5 minutes, free once, then a Gems refill).
+-- Missing fields default; a refill must be in a spec currency.
+-- The block with its defaults filled (also used by tests for a one-currency game).
+function Spec.spawnDefaults(spawn: any, currencies: { string }): any
+	local orb = spawn.orb or {}
+	orb.name, orb.boost = orb.name or "2x Breeze Orb", orb.boost or "breeze"
+	orb.seconds, orb.cooldown = orb.seconds or 300, orb.cooldown or 900
+	local potion = spawn.potion or {}
+	potion.name, potion.boost = potion.name or "2x Luck Potion", potion.boost or "luck"
+	potion.seconds = potion.seconds or 300
+	-- A refill defaults to the second currency (a game's premium one), else the only one.
+	potion.refill = potion.refill or { currency = currencies[2] or currencies[1], amount = 5 }
+	return { orb = orb, potion = potion }
+end
+local function checkSpawn(spec: any, errors: { string })
+	if spec.template ~= "simulator" or spec.spawn == nil then
+		return
+	end
+	spec.spawn = Spec.spawnDefaults(spec.spawn, spec.currencies or {})
+	local refill = spec.spawn.potion.refill
+	if not table.find(spec.currencies or {}, refill.currency) then
+		table.insert(
+			errors,
+			`spawn.potion.refill.currency: {refill.currency} is not a spec currency`
+		)
+	end
+end
+
+-- Further events (#1017): each pays a known currency, and every publish.eventPlaceIds key names
+-- one event's `place` with a whole place id (0 = not created yet: the portal shows, never hops).
+local function checkEvents(spec: any, errors: { string })
+	local places = {}
+	for index, event in spec.events or {} do
+		places[event.place] = true
+		if not table.find(spec.currencies or {}, event.currency) then
+			table.insert(errors, `events[{index}].currency: unknown currency {event.currency}`)
+		end
+	end
+	for key, id in (spec.publish or {}).eventPlaceIds or {} do
+		if not places[key] then
+			table.insert(errors, `publish.eventPlaceIds.{key}: no event has place {key}`)
+		elseif type(id) ~= "number" or id < 0 or id % 1 ~= 0 then
+			table.insert(
+				errors,
+				`publish.eventPlaceIds.{key}: needs a whole place id (0 = none yet)`
+			)
+		end
+	end
 end
 
 -- The optional `minigames` block (#888, simulator only): a Storm Piñata the server clicks to
@@ -238,6 +291,15 @@ local CHECKS = {
 			for _, message in Workshop.validate(spec.workshop, rarities) do
 				table.insert(errors, `workshop.{message}`)
 			end
+		end
+		-- Fuse machine + Enchant altar (#888): forms and enchants by id, shards a currency.
+		for _, message in if spec.fuse then Fuse.validate(spec.fuse, spec) else {} do
+			table.insert(errors, `fuse.{message}`)
+		end
+		for _, message in
+			if spec.enchant then Enchant.validate(spec.enchant, spec.currencies) else {}
+		do
+			table.insert(errors, `enchant.{message}`)
 		end
 		-- Sky Rings (#852 lane D): trails never overlap.
 		for _, message in if spec.rings then SkyRings.validate(spec.rings) else {} do
@@ -672,6 +734,8 @@ function Spec.parse(text: string, template: string): (any, { string })
 	end
 	spec.translations = translations or nil
 	CHECKS[template](spec, errors)
+	-- Fills default names before the translation check, so an override for one is accepted.
+	checkSpawn(spec, errors)
 	if type(translations) ~= "table" and translations ~= nil then
 		table.insert(errors, "translations: must be a map of source text to locales")
 	else
@@ -682,6 +746,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	checkCommon(spec, errors)
 	checkLiveOps(spec, errors)
 	checkEvent(spec, errors)
+	checkEvents(spec, errors)
 	checkMinigames(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})

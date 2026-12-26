@@ -26,6 +26,9 @@ function Publish.run(opts: Options): { status: string, message: string }
 		return { status = "skipped", message = `{opts.spec.slug} has no publish block` }
 	end
 	local places = { dev = config.devPlaceId, live = config.livePlaceId, afk = config.afkPlaceId }
+	for key, id in config.eventPlaceIds or {} do -- event places (#1017); 0 = not created yet
+		places[key] = places[key] or (if id > 0 then id else nil)
+	end
 	local placeId = places[opts.target]
 	if not placeId then
 		return { status = "failed", message = `unknown target {opts.target}` }

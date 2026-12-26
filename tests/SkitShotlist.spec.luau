@@ -1,5 +1,6 @@
 -- The skit shot-list contract (#982): schema accept/reject cases, cross-field checks
 -- (unique actor ids, shots name a real actor), and every games/*/skits/*.yaml validates.
+-- The four Kite Rush Shorts each run the hijack arc in 20-30 s of shots.
 local fs = require("@lune/fs")
 local Shotlist = require("../tools/skit/shotlist")
 
@@ -63,6 +64,26 @@ return function(t)
 					end
 				end
 			end
+		end
+	end)
+
+	t.test("the four Kite Rush Shorts run the hijack arc in 20-30 s", function()
+		for _, id in { "walk-kite", "weather-boss", "hatch-heroes", "map-broke" } do
+			local short = Shotlist.load(`games/kite-rush/skits/{id}.yaml`)
+			t.expect(short ~= nil, id)
+			local seconds, beats = 0, {}
+			for _, shot in short.shots do
+				seconds += shot.duration
+				table.insert(beats, shot.beat or "")
+			end
+			t.expect(seconds >= 20 and seconds <= 30, `{id}: {seconds} s`)
+			local arc = table.concat(beats, " ")
+			t.expect(string.find(arc, "^calm .*hijack .*chaos .*stare card$") ~= nil, `{id}: {arc}`)
+			t.expect(
+				string.find(short.shots[1].line, "^In this town") ~= nil,
+				`{id} opens on the rule`
+			)
+			t.expect(string.find(short.shots[#short.shots].line, "Kite Rush", 1, true) ~= nil, id)
 		end
 	end)
 end

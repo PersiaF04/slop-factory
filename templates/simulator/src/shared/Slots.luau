@@ -27,8 +27,8 @@ local function tap(w: number, h: number, x: number, y: number, chars: number): a
 end
 
 -- A full-width measured line (#722): Fit fails it when its 40 characters clip or overlap.
-local function line(y: number): any
-	return slot(0.9, 0.06, 0.5, y, 0.5, 0, 40)
+local function line(y: number, h: number?): any
+	return slot(0.9, h or 0.06, 0.5, y, 0.5, 0, 40)
 end
 
 -- The left menu column, top to bottom: 44 pt tall even on a landscape phone.
@@ -37,7 +37,7 @@ local function menu(i: number): any
 end
 
 -- The goal line: one goal, the next thing to do (GoalRail shows the first of its slots).
-local goals = slot(0.6, 0.06, 0.5, 0.284, 0.5, 0, 26) -- "Buy Bigger Kite Lv 16"; the fill shows progress
+local goals = slot(0.6, 0.058, 0.5, 0.286, 0.5, 0, 26) -- "Buy Bigger Kite Lv 16"; the fill shows progress
 goals.step, goals.count = { 0, 0.065 }, 1
 
 -- The open menu card and the zone pop-up draw over the HUD and share the front.
@@ -73,13 +73,15 @@ for _, s in { afkNotice, afkClock, afkChest, afkSpin, afkStay, afkBack } do
 end
 
 return {
-	bar = slot(0.45, 0.06, 0.02, 0.09, 0, 0, 18), -- "1.2K Breeze 12 Gems"
+	bar = slot(0.64, 0.058, 0.02, 0.107, 0, 0, 27), -- "1.2K Breeze 12 Gems 3 Shards"
 	journey = slot(0.4, 0.06, 0.78, 0.02, 0.5, 0, 17), -- "Windy Cliffs 72%"
-	level = slot(0.45, 0.06, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": on top, as wide as the bar
+	-- Friend-multiplier chip (#888): over Combo beside Train — both are the multipliers.
+	friend = slot(0.28, 0.07, 0.84, 0.9, 0.5, 1, 9), -- "+20% (2)"
+	level = slot(0.45, 0.085, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": top, wide; taller for the bow tail under the text (#852)
 	-- One at a time: reveal, rare pulls, spin, away, daily, Gust Hour. A short pill, not a
 	-- full-width bar, so it leaves the middle of the screen to the character.
-	notice = slot(0.6, 0.06, 0.5, 0.16, 0.5, 0, 26),
-	hint = line(0.222), -- OnboardingHint
+	notice = slot(0.6, 0.058, 0.5, 0.167, 0.5, 0, 26),
+	hint = line(0.227, 0.058), -- OnboardingHint
 	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill under the
 	-- goal line counts down to the next gift and shows the banked pot — narrower than a
 	-- line, so it clears the side button columns.

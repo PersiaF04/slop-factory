@@ -50,6 +50,15 @@ function Sim.spec(text: string, days: number): (any, { string }, { string })
 			break
 		end
 	end
+	-- The first minute (#888): when the run bought its first upgrade and hatched its first egg.
+	local firstEgg = (spec :: any).egg
+	for _, unlock in report.unlocks do
+		if spec.upgrade and unlock.goal == `{spec.upgrade.name} 1` then
+			report.firstUpgrade = report.firstUpgrade or unlock.at
+		elseif firstEgg and unlock.goal == firstEgg.name then
+			report.firstHatch = report.firstHatch or unlock.at
+		end
+	end
 	return report, Engine.breaks(report, Sim.RULES), Pacing.check(report, template, spec)
 end
 
