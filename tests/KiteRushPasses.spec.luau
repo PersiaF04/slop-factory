@@ -54,6 +54,7 @@ return function(t)
 
 	t.test("Auto Hatch: unlocked, affordable eggs every cooldown, anywhere", function()
 		local data = Rules.defaults(Config)
+		data.hatched = 1 -- past the first-hatch price (#888; tests/FirstHatch.spec.luau has it)
 		local meadow, cliffs = Config.zones[1].id, Config.zones[2].id
 		local cost = Rules.eggs(Config)[1].cost
 		local cool = Rules.hatchCooldown(false)
