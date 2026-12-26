@@ -126,6 +126,7 @@ return function(t)
 		end
 		local claim = path:FindFirstChild("Claim")
 		t.expect(claim.Size.Y.Offset >= 44, "a touch-size Claim kite")
+		t.expect(not claim.Visible, "hidden before the first set")
 		set(10, false, 0.25, 50, "+5 Gems")
 		t.expect(node(1):FindFirstChild("Number").Text == "9", "the claimed node 9 behind")
 		t.expect(fill(1) == 1, "claimed is filled")

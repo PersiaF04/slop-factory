@@ -162,7 +162,7 @@ function PaperUi.kiteButton(
 		end
 end
 
-PaperUi.NODE = 20 -- px across a journey node at UIScale 1
+PaperUi.NODE = 24 -- px across a journey node at UIScale 1: room for "50" at the 14 px floor
 
 -- The Sky Journey HUD path (#852 E): `size` nodes on a winding string, the next prize's text
 -- and a kite Claim button (shown only once the next node is reached). The caller passes
@@ -214,6 +214,7 @@ function PaperUi.journeyPath(
 		PaperUi.kiteButton(env, { name = "Claim", text = opts.claimText, onTap = opts.onClaim })
 	claim.AnchorPoint, claim.Position = rbx.Vector2.new(1, 0.5), rbx.UDim2.fromScale(1, 0.5)
 	claim.Size = rbx.UDim2.fromOffset(88, 44) -- the 44 px touch target
+	claim.Visible, button.Active = false, false -- until `set` says the node is reached
 	claim.Parent = path
 	return path,
 		function(node: number?, reached: boolean, progress: number, total: number, text: string?)
