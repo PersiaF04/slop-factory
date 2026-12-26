@@ -66,7 +66,7 @@ return function(t)
 				local part = { id = slot, name = slot, slot = slot, rarity = rarity, bonus = 0.1 }
 				table.insert(parts, part)
 			end
-			spec.workshop = { parts = parts }
+			spec.workshop = { dropChance = 0.1, parts = parts }
 			return table.concat(
 				select(2, Spec.parse(serde.encode("yaml", spec), "simulator")),
 				"; "

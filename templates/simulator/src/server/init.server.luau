@@ -268,6 +268,15 @@ remote("Train", {}, function(player, data)
 	tapTrain(player, data)
 end)
 
+-- Server -> client copy of the Kite Workshop's parts and crafted kites (#852).
+local workshopSync = Instance.new("RemoteEvent")
+workshopSync.Name, workshopSync.Parent = "WorkshopSync", remotes
+
+local partWeights = {} -- a Workshop part drops as often as its rarity hatches
+for _, rarity in Config.collection.rarities do
+	partWeights[rarity.name] = rarity.weight
+end
+
 -- Gust Riding (#852, spec train.gust): hold to pull the string, release as a gust passes. The
 -- seed is published so clients draw the same gusts; pulls are judged on the server's clock.
 local pulls: { [Player]: Gust.State } = {}
@@ -284,6 +293,13 @@ if Config.train.gust then
 			player:SetAttribute("GustCombo", pull.combo)
 			player:SetAttribute("GustMult", pull.mult) -- the client's Perfect burst reads this
 			tapTrain(player, data, pull.mult)
+		end
+		if pull.perfect and Config.workshop then -- a Perfect Pull may drop a Workshop part
+			local part = Workshop.drop(Config.workshop, partWeights, math.random(), math.random())
+			if part then
+				data.parts[part.id] = (data.parts[part.id] or 0) + 1
+				workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
+			end
 		end
 	end)
 end
@@ -338,10 +354,6 @@ end)
 local inventorySync = Instance.new("RemoteEvent")
 inventorySync.Name = "InventorySync"
 inventorySync.Parent = remotes
-
--- Server -> client copy of the Kite Workshop's parts and crafted kites (#852).
-local workshopSync = Instance.new("RemoteEvent")
-workshopSync.Name, workshopSync.Parent = "WorkshopSync", remotes
 
 local rewardToast = Instance.new("RemoteEvent")
 rewardToast.Name = "RewardToast"
