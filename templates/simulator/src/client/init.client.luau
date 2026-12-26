@@ -1716,6 +1716,38 @@ for _, attr in { "OnAfk", "AfkGift", "AfkPot" } do
 	player:GetAttributeChangedSignal(attr):Connect(refreshAfk)
 end
 refreshAfk()
+-- Friend-multiplier chip (#888): +perFriend% <currency> per friend in the server (the
+-- spawn sign spells the rule); the server still owns the bonus it actually pays.
+if Config.social and Config.social.friendBonus then
+	local bonus = Config.social.friendBonus
+	local friendChip = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.friend)
+	friendChip.BackgroundTransparency = 0
+	friendChip.BackgroundColor3 = shade
+	friendChip.TextColor3 = Color3.new(1, 1, 1)
+	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, friendChip)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, friendChip)
+	local function refreshFriends()
+		local n = 0
+		for _, other in Players:GetPlayers() do
+			if other ~= player then
+				local ok, isFriend = pcall(player.IsFriendsWith, player, other.UserId)
+				if ok and isFriend then
+					n += 1
+				end
+			end
+		end
+		n = math.min(n, bonus.maxFriends)
+		friendChip.Text = string.format(Rules.HUD_TEXT.friends, math.floor(n * bonus.perFriend * 100 + 0.5), n)
+		friendChip.Visible = true
+	end
+	task.spawn(refreshFriends) -- IsFriendsWith can yield: keep it off the join path
+	Players.PlayerAdded:Connect(function()
+		task.spawn(refreshFriends)
+	end)
+	Players.PlayerRemoving:Connect(function()
+		task.spawn(refreshFriends)
+	end)
+end
 -- Reveal for this player's hatch: rarity-coloured, and the rarer the pet the longer the
 -- slow-mo hold before its name flips in (instant for the commonest, and with reduced motion).
 local rarities = Config.collection.rarities
