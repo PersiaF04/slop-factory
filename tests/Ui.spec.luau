@@ -85,14 +85,6 @@ return function(t)
 	end)
 
 	t.test("pills abbreviate, update and fit their children", function()
-		-- Lune's roblox library has no TweenInfo; a stand-in keeps the time to check.
-		local rbx = setmetatable({
-			TweenInfo = {
-				new = function(time: number)
-					return { Time = time }
-				end,
-			},
-		}, { __index = roblox })
 		local pill, set = Ui.pill(env, { onPlus = function() end })
 		local number = pill:FindFirstChildOfClass("TextLabel")
 		set(3400000)

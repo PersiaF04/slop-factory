@@ -48,6 +48,7 @@ local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local World = require(script.World)
 local Rush = require(script.Rush)
 local Pinata = require(script.Pinata)
+local Race = require(script.Race)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -162,10 +163,25 @@ local function remote(name: string, schema: { any }, handler: (Player, any, ...a
 	}))
 end
 
+local function spinDay(): number -- the server's UTC day, never the client's clock
+	return os.time() // 86400
+end
+
+local spinActions = Rules.actions(Config, spinDay)
+-- The shared handler stays pure; the live SpinLeft attribute push is layered on here.
+local grantSpin = spinActions.extraSpin
+spinActions.extraSpin = function(player: Player?, data: any, _product: any)
+	local ok = grantSpin(player, data, _product)
+	if ok and player then
+		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), Rules.SPIN.needs) or -1)
+	end
+	return ok
+end
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
+	actions = spinActions,
 })
 
 local function passBonus(player: Player): number
@@ -253,9 +269,6 @@ function train(player: Player, data: any, combo: number?, taps: number?)
 end
 
 local combos: { [Player]: { level: number, at: number } } = {}
-local function spinDay(): number -- the server's UTC day, never the client's clock
-	return os.time() // 86400
-end
 -- A hands-on Train: a tap, or a Gust Riding pull worth `taps` of them.
 local function tapTrain(player: Player, data: any, taps: number?)
 	local now, last = os.clock(), combos[player]
@@ -719,7 +732,7 @@ end)
 if Rules.minigames(Config).pinata then
 	local pinataSync = Instance.new("RemoteEvent")
 	pinataSync.Name, pinataSync.Parent = "PinataSync", remotes
-	local cloud = World.pinata(Config, MapKit, rbx, world)
+	local cloud = World.pinata(Config, MapKit, rbx, world.root)
 	local pinata = Pinata.new(Config, Rules, {
 		players = function()
 			return Players:GetPlayers()
@@ -775,6 +788,54 @@ for zoneId, chest in world.chests do
 			)
 			rush.earned(player, gain, os.time())
 			questProgress(player, data, "earn", gain)
+		end
+	end)
+end
+
+-- Kite Race (#888): stand on the neon pad while the lobby is open to join the next round;
+-- steering intents are clamped by Race, and progress, hits and the Gems podium stay
+-- server-owned. RaceSync pushes phase, countdown, your run and the board for the HUD.
+if Rules.minigames(Config).race then
+	local raceSync = Instance.new("RemoteEvent")
+	raceSync.Name, raceSync.Parent = "RaceSync", remotes
+	local games = world.root:FindFirstChild("Minigames")
+	if not games then
+		games = Instance.new("Model")
+		games.Name, games.Parent = "Minigames", world.root
+	end
+	local course = World.race(Config, MapKit, rbx, games)
+	local prizes = Rules.racePrizes(Config)
+	local race = Race.new(Config, Rules, course, {
+		publish = function(player, state)
+			raceSync:FireClient(player, state)
+		end,
+		pay = function(player, place)
+			local data = saves.get(player)
+			if data then
+				economy:apply(player, data, {
+					currency = prizes.currency,
+					amount = prizes.prizes[place],
+					reason = "Gameplay",
+				})
+			end
+		end,
+	})
+	course.pad.Touched:Connect(function(hit)
+		local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+		if player then
+			race.join(player, os.time())
+		end
+	end)
+	remote("RaceSteer", { "integer(1,8)", "integer(0,4)" }, function(player, _, lane, alt)
+		race.steer(player, lane, alt, os.time())
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		race.leave(player)
+	end)
+	task.spawn(function()
+		while true do
+			race.tick(os.time(), Players:GetPlayers())
+			task.wait(1)
 		end
 	end)
 end

@@ -189,7 +189,7 @@ return function(t)
 			{ textScale = 1.5, reducedMotion = true, cameraShake = false, soundEffects = true },
 			AccessibilityPanel.STRINGS
 		)
-		t.expect(#rows == 4 and rows[1].text == "Text size: 150%")
+		t.expect(#rows == 5 and rows[1].text == "Text size: 150%") -- + Goal hints
 		t.expect(rows[4].text == "Sound effects: On" and rows[4].next == false)
 		t.expect(rows[1].next == 1 and rows[2].next == false and rows[3].next == true)
 		t.expect(rows[2].text == "Reduced motion: On" and rows[3].text == "Camera shake: Off")
@@ -219,7 +219,7 @@ return function(t)
 		local gearMin = mounted.gear:FindFirstChildOfClass("UISizeConstraint").MinSize
 		t.expect(gearMin.x == 44 and gearMin.y == 44, "touch floor on the gear")
 		t.expect(
-			#mounted.buttons == 4 and mounted.buttons[1].Text == "Text size: 100%",
+			#mounted.buttons == 5 and mounted.buttons[1].Text == "Text size: 100%",
 			"rows shown from defaults before the first sync"
 		)
 
