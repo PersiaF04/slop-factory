@@ -26,7 +26,6 @@ local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Quests = require(ReplicatedStorage.Framework.Quests)
 local Panels = require(ReplicatedStorage.Framework.Panels)
-local PaperUi = require(ReplicatedStorage.Framework.PaperUi) -- Sky Journey's path (#852 E)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
@@ -513,16 +512,17 @@ end
 -- Codes (#843): a box and a Redeem button at the bottom of the Perks card; the server's
 -- RedeemCode RemoteFunction decides, and the row shows its reply.
 order += 1
+-- Hint on top, the box under it, Redeem centred on the right: nothing touches the box's edge.
 local codeRow = make("Frame", {
-	Size = UDim2.new(1, 0, 0, 84),
+	Size = UDim2.new(1, 0, 0, 96),
 	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.15)),
 	LayoutOrder = order,
 }, perksList)
 make("UICorner", { CornerRadius = UDim.new(0, 12) }, codeRow)
 make("UIStroke", { Color = Color3.fromHex(Theme.lift(HUE.perks, 0.3)), Thickness = 2 }, codeRow)
 local codeMsg = make("TextLabel", {
-	Size = UDim2.new(1, -32, 0.3, 0),
-	Position = UDim2.new(0, 16, 0.64, 0), -- device-check: ignore (inside a slot-placed card)
+	Size = UDim2.new(0.6, -16, 0, 22),
+	Position = UDim2.fromOffset(16, 10), -- device-check: ignore (inside a slot-placed card)
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextScaled = true,
 	TextTransparency = 0.1,
@@ -530,8 +530,8 @@ local codeMsg = make("TextLabel", {
 }, codeRow)
 make("UITextSizeConstraint", { MaxTextSize = 18 }, codeMsg)
 local codeBox = make("TextBox", {
-	Size = UDim2.new(0.6, -16, 0.52, 0),
-	Position = UDim2.fromOffset(16, 8), -- device-check: ignore (inside a slot-placed card)
+	Size = UDim2.new(0.6, -16, 0, 48),
+	Position = UDim2.fromOffset(16, 38), -- device-check: ignore (inside a slot-placed card)
 	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.4)),
 	PlaceholderText = Rules.HUD_TEXT.codeBox,
 	Text = "",
@@ -544,8 +544,9 @@ make("UICorner", { CornerRadius = UDim.new(0, 10) }, codeBox)
 make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 14 }, codeBox)
 local redeemRemote = remotes:WaitForChild("RedeemCode") :: RemoteFunction
 local holder = make("Frame", {
-	Size = UDim2.new(0.36, -12, 0.52, 0),
-	Position = UDim2.new(0.64, 0, 0, 8), -- device-check: ignore (inside a slot-placed card)
+	Size = UDim2.new(0.36, -12, 0, 52),
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0.64, 0, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
 	BackgroundTransparency = 1,
 }, codeRow)
 local redeemBtn = button(Rules.HUD_TEXT.redeem, holder, function()
@@ -880,7 +881,7 @@ if kiteModule then
 			local view = make(
 				"ViewportFrame",
 				{ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 },
-				holder
+				frame -- its own row (it was the codes row's Redeem holder, which piled up kites)
 			)
 			local world = make("WorldModel", {}, view)
 			source:Clone().Parent = world
@@ -1828,33 +1829,56 @@ questSync.OnClientEvent:Connect(function(slates)
 	renderQuests()
 end)
 
--- Sky Journey card (#852 lane E): a kite button on Rebirth's column opens the winding path
--- PaperUi.journeyPath draws. JourneySync pushes the save's {points, claimed}; the card's
--- claim kite fires ClaimJourney, and the answering sync repaints the track. No journey
--- block in the spec means no opener and no remotes, so the whole card is skipped.
+-- Sky Journey card (#852 lane E): a plain list a player reads at a glance — what earns
+-- points, the next step with its prize, a points bar and a Claim button, then the next few
+-- steps' prizes. JourneySync pushes the save's {points, claimed}; Claim fires ClaimJourney
+-- and the answering sync repaints. No journey block in the spec skips the whole card.
 if Config.journey then
+	local spec = Config.journey
+	local text = Rules.JOURNEY_TEXT
 	local journeySync = remotes:WaitForChild("JourneySync") :: RemoteEvent
-	remotes:WaitForChild("ClaimJourney")
-	local journeyCard, journeyList = list(Rules.JOURNEY_TEXT.title, HUE.zone)
+	local claimRemote = remotes:WaitForChild("ClaimJourney") :: RemoteEvent
+	local journeyCard, journeyList = list(text.title, HUE.zone)
 	roots.journey = journeyCard
-	local journeyBody = section(journeyList, 1)
-	local path, setJourney = PaperUi.journeyPath(env, {
-		name = "SkyJourney",
-		size = 10, -- nodes in view; journeyStart slides the window to the next one
-		claimText = Rules.JOURNEY_TEXT.claim,
-		onClaim = function()
-			remotes.ClaimJourney:FireServer()
-		end,
-	})
-	path.Size = UDim2.new(1, 0, 0, 240) -- device-check: ignore (inside a slot-placed card)
-	path.Parent = journeyBody
+	heading(journeyList, 1, text.how)
+	local claim = button(text.claim, section(journeyList, 3), function()
+		claimRemote:FireServer()
+	end, HUE.goals)
+	local rows = section(journeyList, 4)
 	local journeyState: any = { points = 0, claimed = 0 }
+	local nextRow: Instance? = nil
 	local renderJourney = function()
-		local node, reached, progress = SkyJourney.next(Config.journey, { journey = journeyState })
-		local prize = if node
-			then Rules.questReward(SkyJourney.reward(Config.journey, node))
-			else Rules.JOURNEY_TEXT.done
-		setJourney(node, reached, progress, Config.journey.nodes, prize)
+		if nextRow then
+			nextRow:Destroy()
+		end
+		for _, child in rows:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
+		if not node then
+			nextRow = infoRow(journeyList, 2, "🏁", text.done, HUE.zone)
+			claim.Visible = false
+			return
+		end
+		local prize = Rules.questReward(SkyJourney.reward(spec, node))
+		local need = SkyJourney.threshold(spec, node)
+		local line = string.format(text.step, node, spec.nodes, prize)
+			.. "  "
+			.. string.format(
+				text.points,
+				Rules.abbreviate(math.min(journeyState.points, need)),
+				Rules.abbreviate(need)
+			)
+		nextRow = infoRow(journeyList, 2, "🪁", line, HUE.zone, progress)
+		claim.Text = if reached then text.claim else text.locked
+		paint(claim, if reached then HUE.goals else HUE.locked)
+		heading(rows, 1, text.upcoming)
+		for k = node + 1, math.min(spec.nodes, node + 4) do
+			local reward = Rules.questReward(SkyJourney.reward(spec, k))
+			infoRow(rows, k, "🎁", string.format(text.later, k, reward), HUE.zone)
+		end
 	end
 	journeySync.OnClientEvent:Connect(function(state: any)
 		if type(state) == "table" then
@@ -1866,6 +1890,7 @@ if Config.journey then
 		Panels.toggle(roots, "journey")
 		renderJourney()
 	end, HUE.zone)
+	renderJourney()
 end
 
 -- DEV-only tuning overlay (#587): Studio or the DEV place; read-only, so nothing reaches the server.
@@ -2227,10 +2252,17 @@ task.spawn(function()
 				else nil,
 			"#ffd65a"
 		)
+		-- Only while the round is open on the shared clock: the server pushes no update when
+		-- a round closes unhit, so the last count used to stay up for good.
+		local pinataOpen = Rules.pinata(Config, now)
 		note(
 			"pinata",
-			if pinataLeft and pinataLeft > 0
-				then string.format(Rules.PINATA_TEXT.left, pinataLeft)
+			if not pinataOpen
+				then nil
+				elseif pinataLeft and pinataLeft > 0 then string.format(
+					Rules.PINATA_TEXT.left,
+					pinataLeft
+				)
 				elseif pinataLeft == 0 then string.format(
 					Rules.PINATA_TEXT.burst,
 					Rules.PINATA_TEXT.name

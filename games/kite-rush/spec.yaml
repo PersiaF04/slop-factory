@@ -24,7 +24,9 @@ saveVersion: 5
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294 }
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
 currencies: [Breeze, Gems]
-train: { currency: Breeze, base: 1, cooldown: 0.2, gust: true }
+# Tap to train (Persia 2026-12-26: hold-to-pull read as a chore); Gust Riding stays in the
+# template for games that want it.
+train: { currency: Breeze, base: 1, cooldown: 0.2 }
 # Eight zones (#793; ids match the map). Each sells its own egg in Breeze; zones 6+ also need
 # rebirths, so progress climbs on two axes. Zones 4 to 8 get sillier as you climb (#852 lane H);
 # their ids never change, so old saves keep their zones and critters (tests/KiteRushSaves.spec.luau).
