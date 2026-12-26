@@ -101,6 +101,17 @@
         "rare": { "type": "number", "minimum": 0, "maximum": 1 }
       }
     },
+    "tangle": {
+      "type": "object", "additionalProperties": false, "required": ["reach", "period", "window", "cooldown", "bonus"],
+      "$comment": "Tangle duels (#852 lane G): kites that fly close tangle into a short timing game; the winner gets a small Breeze bonus (simulator TangleDuel).",
+      "properties": {
+        "reach": { "type": "number", "exclusiveMinimum": 0 },
+        "period": { "type": "number", "exclusiveMinimum": 0 },
+        "window": { "type": "number", "exclusiveMinimum": 0 },
+        "cooldown": { "type": "number", "exclusiveMinimum": 0 },
+        "bonus": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
     "quests": {
       "type": "object", "additionalProperties": false, "required": ["daily", "weekly"],
       "$comment": "Daily challenges and weekly quests (#849): picks per UTC day and ISO week from each pool (framework Quests).",
