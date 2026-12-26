@@ -7,6 +7,7 @@ export type Spec = {
 	title: string, -- label on the touch button
 	keyboard: { any }, -- Enum.KeyCode / Enum.UserInputType values for keyboard and mouse
 	gamepad: { any }, -- Enum.KeyCode gamepad buttons
+	menu: boolean?, -- its touch button is the host's menu icon, so CAS draws none (#722)
 }
 
 -- The slice of ContextActionService we use, so Lune specs can pass a fake.
@@ -45,7 +46,7 @@ function Actions.bind(cas: Service, name: string, spec: Spec, handler: (any, any
 	cas:BindAction(name, function(_, state, input)
 		handler(state, input)
 		return nil
-	end, true, table.unpack(Actions.inputs(spec)))
+	end, not spec.menu, table.unpack(Actions.inputs(spec)))
 	cas:SetTitle(name, spec.title)
 end
 

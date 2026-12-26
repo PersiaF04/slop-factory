@@ -9,17 +9,22 @@ local Rules = require("../../../templates/simulator/src/shared/Rules")
 
 local Model = {}
 
--- Seeded roll over one egg's rarity weights, then a collectible of that rarity: same run, same
--- report. `pool` is Rules.eggPool's { rarities, collectibles }.
+-- The rarest odds of one pet a greedy player still hatches for (1%).
+Model.CHASE = 0.01
+
+-- Seeded roll over one egg's rarity weights, then (a second draw, as Collectibles.roll) a
+-- collectible of that rarity: same run, same report. `pool` is Rules.eggPool's shape.
 local function roller(pool: any): () -> number
 	local seed, total = 7, 0
 	for _, rarity in pool.rarities do
 		total += rarity.weight
 	end
-	return function()
+	local function draw(): number
 		seed = (seed * 1103515245 + 12345) % 2147483648
-		local high = seed // 65536 -- the LCG's low bits repeat quickly
-		local pick, chosen = high % total, nil
+		return seed // 65536 -- the LCG's low bits repeat quickly
+	end
+	return function()
+		local pick, chosen = draw() % total, nil
 		for _, rarity in pool.rarities do
 			pick -= rarity.weight
 			if pick < 0 then
@@ -33,7 +38,7 @@ local function roller(pool: any): () -> number
 				table.insert(bonuses, item.bonus or 0)
 			end
 		end
-		return if #bonuses > 0 then bonuses[high % #bonuses + 1] else 0
+		return if #bonuses > 0 then bonuses[draw() % #bonuses + 1] else 0
 	end
 end
 
@@ -89,10 +94,23 @@ function Model.goals(state: any): { any }
 		end
 	end
 	-- Each egg in an owned zone, while one of its pets could still beat the worst one equipped.
+	-- A pet whose own odds are under Model.CHASE (a Mythic) is a lottery, not a step the curve
+	-- waits on.
 	for _, egg in Rules.eggs(config) do
-		local top = 0
-		for _, item in Rules.eggPool(config, egg.id).collectibles do
-			top = math.max(top, item.bonus or 0)
+		local pool, top, total, count = Rules.eggPool(config, egg.id), 0, 0, {}
+		for _, rarity in pool.rarities do
+			total += rarity.weight
+		end
+		for _, item in pool.collectibles do
+			count[item.rarity] = (count[item.rarity] or 0) + 1
+		end
+		for _, item in pool.collectibles do
+			for _, rarity in pool.rarities do
+				local odds = rarity.weight / total / count[item.rarity]
+				if rarity.name == item.rarity and odds >= Model.CHASE then
+					top = math.max(top, item.bonus or 0)
+				end
+			end
 		end
 		local room = #state.pets < config.inventory.slots or state.pets[#state.pets] < top
 		if room and Rules.isUnlocked(config, owned, egg.id) then

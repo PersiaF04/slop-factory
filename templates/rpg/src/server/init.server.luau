@@ -24,6 +24,7 @@ local Dungeon = require(ReplicatedStorage.Rpg.Dungeon)
 local Economy = require(Framework.Economy)
 local Gear = require(ReplicatedStorage.Rpg.Gear)
 local Hooks = require(ReplicatedStorage.Rpg.Hooks)
+local Hud = require(ReplicatedStorage.Rpg.Hud)
 local Inventory = require(Framework.Inventory)
 local Leaderboards = require(Framework.Leaderboards)
 local Milestones = require(Framework.Milestones)
@@ -272,6 +273,17 @@ local function near(player: Player, position: Vector3, range: number): boolean
 	return root ~= nil and ((root :: BasePart).Position - position).Magnitude <= range
 end
 
+-- The arenas are walled: a player inside one goes back in front of its dungeon's gate.
+local function toGate(player: Player, dungeon: any?)
+	for _, each in Config.dungeons do
+		local character = player.Character
+		local inside = character ~= nil and near(player, vector(each.arena), World.ARENA)
+		if character and inside and (dungeon == nil or dungeon == each) then
+			character:PivotTo(CFrame.new(vector(each.origin) - Vector3.new(0, 0, 6)))
+		end
+	end
+end
+
 -- The boss chest goes to the player who started the run.
 local function openChest(run: any)
 	local owner, pool = run.owner, chests[run.dungeon.id]
@@ -336,11 +348,8 @@ local function kill(player: Player, data: any, body: BasePart)
 		local dungeon = entry.run.dungeon
 		task.delay(3, function()
 			for _, member in Players:GetPlayers() do
-				local inside = member.Character and near(member, vector(dungeon.arena), World.ARENA)
-				if inside and not running(member) then
-					member.Character:PivotTo(
-						CFrame.new(vector(dungeon.origin) - Vector3.new(0, 0, 6))
-					)
+				if not running(member) then
+					toGate(member, dungeon)
 				end
 			end
 		end)
@@ -461,7 +470,10 @@ remote("AcceptInvite", {}, function(player)
 end)
 remote("LeaveParty", {}, function(player)
 	Party.leave(parties, player.UserId)
-	retire(player) -- their boss leaves with them
+	if running(player) then
+		retire(player) -- their boss leaves with them, and so do they
+		toGate(player)
+	end
 end)
 
 -- Quests are taken and turned in at the board; pickups and NPCs move quests on.
@@ -538,6 +550,16 @@ for _, dungeon in Config.dungeons do
 			sync(player, data)
 		end
 	end)
+	-- A door out of the arena at any time: it ends the player's own run there.
+	local exit = vector(dungeon.arena) - Vector3.new(0, 0, 24)
+	prompt(
+		string.format(Hud.TEXT.leaveArena, dungeon.name),
+		{ exit.X, exit.Y, exit.Z },
+		function(player)
+			retire(player)
+			toGate(player, dungeon)
+		end
+	)
 end
 local reviving: { [Player]: boolean } = {}
 remote("Revive", {}, function(player, data)

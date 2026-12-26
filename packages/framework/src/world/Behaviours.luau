@@ -31,11 +31,13 @@ end
 type Options = {
 	tags: any, -- getTagged(tag) -> { Instance }
 	players: any,
+	rbx: any?, -- Instance factory, for NoCollisionConstraint links
 	data: ((player: any) -> { [string]: any }?)?, -- saves.get
 	economy: any?,
 	badges: any?,
 	chestDelta: ((chest: any) -> { [string]: number })?,
 	toast: ((player: any, text: string) -> ())?,
+	unlocked: ((player: any, zone: number) -> boolean)?,
 	now: (() -> number)?,
 	delay: ((seconds: number, fn: () -> ()) -> ())?,
 }
@@ -127,6 +129,35 @@ function Behaviours.start(options: Options)
 		end
 	end
 
+	local opened: { [any]: { [any]: boolean } } = {}
+
+	-- ZoneGate pass-through: each gate whose zone `unlocked(player, zone)` accepts gets a
+	-- NoCollisionConstraint per character part and `Open<UserId>` for the client fade.
+	function self.pass(player: any): { number }
+		local zones = {}
+		local unlocked: any = options.unlocked
+		local character = unlocked and player.Character
+		if not unlocked or not character then
+			return zones
+		end
+		for _, gate in options.tags.getTagged("ZoneGate") do
+			local zone = tonumber(gate:GetAttribute("zone"))
+			opened[player] = opened[player] or {}
+			if zone and not opened[player][gate] and unlocked(player, zone) then
+				opened[player][gate] = true
+				for _, piece in character:GetDescendants() do
+					if piece:IsA("BasePart") then
+						local link = options.rbx.Instance.new("NoCollisionConstraint")
+						link.Part0, link.Part1, link.Parent = gate, piece, piece
+					end
+				end
+				gate:SetAttribute(`Open{player.UserId}`, true)
+				table.insert(zones, zone)
+			end
+		end
+		return zones
+	end
+
 	local bag = Cleanup.new()
 
 	-- Wire every tagged part's Touched; unmount drops the connections. The map is fully
@@ -147,6 +178,7 @@ function Behaviours.start(options: Options)
 		onTouch("WindLauncher", self.launch)
 		onTouch("SecretChest", self.open)
 		onTouch("Lookout", self.reach)
+		onTouch("ZoneGate", self.pass)
 		return self
 	end
 	function self.unmount()
