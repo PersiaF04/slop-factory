@@ -23,6 +23,7 @@ local Topbar = require(ReplicatedStorage.Framework.Topbar)
 local Ui = require(ReplicatedStorage.Framework.Ui)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local remotes = ReplicatedStorage:WaitForChild("RaiseRemotes")
+local primary = Color3.fromHex(Config.theme.primary)
 local player = Players.LocalPlayer
 
 local gui = Instance.new("ScreenGui")
