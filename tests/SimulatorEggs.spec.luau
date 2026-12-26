@@ -150,6 +150,43 @@ return function(t)
 		t.expect(rows[2].at == at["zone peak"])
 	end)
 
+	t.test("the sim draws rarity and pet apart, so every pet in a tier can drop", function()
+		local config = zoned()
+		config.collection.rarities =
+			{ { name = "Common", weight = 99 }, { name = "Mythic", weight = 1 } }
+		local items = { { id = "c", name = "C", rarity = "Common", value = 1, bonus = 0.1 } }
+		for _, bonus in { 4, 5 } do
+			table.insert(
+				items,
+				{ id = `m{bonus}`, name = "M", rarity = "Mythic", value = 1, bonus = bonus }
+			)
+		end
+		config.collection.collectibles, config.zones[2].egg = items, nil
+		local roll, seen = Sim.MODELS.simulator.start(config, Sim.RULES.player).rolls.meadow, {}
+		for _ = 1, 3000 do
+			seen[roll()] = true
+		end
+		t.expect(seen[4] and seen[5], "a shared draw always gave the same Mythic")
+	end)
+
+	t.test("a pet under 1% odds of its own is no hatch goal, even in a shared tier", function()
+		local config = zoned()
+		config.collection.rarities =
+			{ { name = "Common", weight = 197 }, { name = "Rare", weight = 3 } }
+		config.collection.collectibles = {
+			{ id = "c", name = "C", rarity = "Common", value = 1, bonus = 0.1 },
+			{ id = "r1", name = "R1", rarity = "Rare", value = 1, bonus = 1 },
+			{ id = "r2", name = "R2", rarity = "Rare", value = 1, bonus = 2 },
+		}
+		config.zones[2].egg = nil
+		local model = Sim.MODELS.simulator
+		local state = model.start(config, Sim.RULES.player)
+		state.pets = { 0.5, 0.5, 0.5 } -- a full team only a Rare beats (0.75% each)
+		for _, goal in model.goals(state) do
+			t.expect(goal.name ~= config.egg.name, "the egg is a lottery here")
+		end
+	end)
+
 	t.test("the factory checks every egg hatches and every pet's zone sells one", function()
 		local text = fs.readFile("games/kite-rush/spec.yaml")
 		local function errors(change: (any) -> ()): string
