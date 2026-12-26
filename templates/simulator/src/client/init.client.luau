@@ -20,6 +20,7 @@ local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
+local EventKites = require(ReplicatedStorage.Simulator.EventKites)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
@@ -1102,6 +1103,47 @@ for i, zone in Config.zones do
 		zoneItems[zone.id] = { item = item, zone = zone }
 	end
 end
+-- Event kites (#981): a small Shop section while the event runs, a row per spec kite: Buy for
+-- event currency, then Equip, or Flying (tap to land it). Rows key on `id`; the server checks.
+local eventKites, spec: any = section(shopActions, 20), Config -- kites are optional
+local eventKiteItems = {}
+for i, kite in EventKites.list(Config) do
+	local item = itemRow(eventKites, i, HUE.egg, function()
+		local owned = string.split(player:GetAttribute("EventKites") or "", ",")
+		local flying = player:GetAttribute("EventKite") == kite.id
+		if not table.find(owned, kite.id) then
+			remotes.BuyEventKite:FireServer(kite.id)
+		else
+			remotes.EquipEventKite:FireServer(if flying then nil else kite.id)
+		end
+	end)
+	item.name.Text = string.format(Rules.TEMPEST_TEXT.kite, kite.name, kite.bonus)
+	item.what.Text, item.what.TextWrapped = kite.perk, true
+	-- taller rows: the spec's perk line wraps to two lines at 14 on a 390 px phone
+	item.row.Size = UDim2.new(1, 0, 0, 110)
+	for _, label in { item.name, item.what } do
+		label:FindFirstChildOfClass("UITextSizeConstraint").MinTextSize = 14
+	end
+	eventKiteItems[kite.id] = { item = item, kite = kite }
+end
+local function refreshEventKites()
+	eventKites.Visible = next(eventKiteItems) ~= nil
+		and (Rules.event(Config, math.floor(workspace:GetServerTimeNow()), game.PlaceId))
+	local owned = string.split(player:GetAttribute("EventKites") or "", ",")
+	for id, row in eventKiteItems do
+		if table.find(owned, id) then
+			local flying = player:GetAttribute("EventKite") == id
+			row.item.buy.Text = if flying
+				then Rules.TEMPEST_TEXT.flying
+				else Rules.TEMPEST_TEXT.equip
+			paint(row.item.buy, if flying then HUE.locked else row.item.hue)
+		else
+			price(row.item, row.kite.cost, have(spec.event.currency))
+		end
+	end
+end
+player:GetAttributeChangedSignal("EventKites"):Connect(refreshEventKites)
+player:GetAttributeChangedSignal("EventKite"):Connect(refreshEventKites)
 -- Rebirth (prestige) has its own card: what you have, what the next one gives, what resets.
 local rebirthCard, rebirthList = list("Rebirth", HUE.rebirth)
 roots.rebirth = rebirthCard
@@ -1209,6 +1251,7 @@ refreshPrices = function()
 	local cost = Config.rebirth.baseCost * Config.rebirth.growth ^ reborn
 	price(rebirthItem, math.floor(cost), have(Config.rebirth.currency))
 	refreshRebirth(have(Config.rebirth.currency))
+	refreshEventKites()
 end
 player:GetAttributeChangedSignal("Upgrade"):Connect(refreshUpgrade)
 -- Zone unlocked: a pop-up that bounces in, names the zone and its bonus, then fades.
@@ -2404,6 +2447,7 @@ task.spawn(function()
 		if eventOn ~= lastEventOn then -- the egg-odds panel and the quest tab follow the window
 			lastEventOn = eventOn
 			refreshOdds()
+			refreshPrices() -- and the Shop's event kites
 			renderQuests()
 		end
 		local days = function(s: number)
