@@ -722,14 +722,14 @@ for _, egg in Rules.eggs(Config) do
 		pity = if #pity.rarities > 0 then Collectibles.new(pity) else nil,
 	}
 end
--- `storm` (#888): a free storm-egg hatch with that much extra luck.
+-- `stormLuck` (#888): a free storm-egg hatch with that much extra luck.
 local function buy(
 	player: Player,
 	data: any,
 	restricted: boolean,
 	choice: string?,
 	eggId: string,
-	storm: number?
+	stormLuck: number?
 )
 	local hatcher = eggs[eggId]
 	if not hatcher or not Rules.isUnlocked(Config, data, eggId) then
@@ -738,13 +738,13 @@ local function buy(
 	local boost = luck(player) -- lookups may yield: finish them before spending
 	boost += if boostLeft(data, "luck") > 0 then 1 else 0 -- a claimed quest boost (#849)
 	boost += if Rules.boostLeft(data, "luck", os.time()) > 0 then 1 else 0 -- 2× Luck 15m
-	boost += storm or 0
+	boost += stormLuck or 0
 	local rolled: any = nil -- the egg roll's pet; nil for a chosen pet bought outright
 	local id, cost = RandomPolicy.purchase(
 		restricted,
 		hatcher.pool,
 		-- A chosen pet's direct price stays on the egg's full cost; only a roll is ever cheap.
-		if storm
+		if stormLuck
 			then 0
 			elseif choice then hatcher.egg.cost
 			else Rules.eggCost(Config, hatcher.egg, data),
