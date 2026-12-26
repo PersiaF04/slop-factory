@@ -630,7 +630,19 @@ local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, World.build(Config, MapKit, rbx, workspace)))
 end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
-local petModels = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
+local artPets = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
+-- A game's own pet models (games/<slug>/assets/PetMeshes/<petId>) come first, at 3 studs:
+-- detailed generated critters read better a little bigger than the 2-stud balls.
+local petStore = game:GetService("ReplicatedStorage"):FindFirstChild("PetMeshes")
+local petModels = {
+	make = function(id: string, at: any, root: any, into: any): any?
+		local source = petStore and petStore:FindFirstChild(id)
+		if not source then
+			return artPets.make(id, at, root, into)
+		end
+		return ArtWorld.place(source:Clone(), id, 3, at, root, into, artDeps)
+	end,
+}
 local function showPets(player: Player, data: any)
 	if player.Character then -- equipped pets fly beside their owner
 		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data), petModels)
