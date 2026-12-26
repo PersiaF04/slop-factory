@@ -395,7 +395,8 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 		ScrollBarImageColor3 = Color3.new(1, 1, 1),
 	}, body)
 	make("UIPadding", {
-		PaddingTop = UDim.new(0, 6),
+		-- On a sail the title lives in the same body the list covers: rows start below it.
+		PaddingTop = UDim.new(0, if kiteModule then env.theme.text.title + 14 else 6),
 		PaddingBottom = UDim.new(0, 10),
 		PaddingLeft = UDim.new(0, 10),
 		PaddingRight = UDim.new(0, 16), -- room for the scroll bar, so rows sit centred
@@ -979,8 +980,8 @@ if kiteModule then
 	-- line, never behind it (#962 lesson: fills live on their own layer).
 	local tail
 	tail, setLevelFill = PaperUi.bowTail(env, { count = 8 })
-	tail.Position = UDim2.new(0, 26, 0.62, 0) -- device-check: ignore (inside a slot)
-	tail.Size = UDim2.new(1, -30, 0.3, 0)
+	tail.Position = UDim2.new(0, 26, 0.6, 0) -- device-check: ignore (inside a slot)
+	tail.Size = UDim2.new(1, -30, 0.34, 0)
 	tail.Parent = level
 else
 	local levelFill = make("Frame", {
