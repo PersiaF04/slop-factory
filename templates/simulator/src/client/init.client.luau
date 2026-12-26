@@ -784,7 +784,7 @@ if kiteModule then
 	-- The tier's model in a ViewportFrame, framed to fill it; the kite glyph when a tier has
 	-- no mesh yet, so the row still previews.
 	local function kitePreview(parent: Instance, tier: any): Frame
-		local holder = make("Frame", {
+		local frame = make("Frame", {
 			Size = UDim2.new(0, 72, 0.86, 0), -- 72 px in the 84 px row
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 8, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
@@ -811,14 +811,14 @@ if kiteModule then
 				Size = UDim2.fromScale(1, 1),
 				Text = KiteTiers.TEXT.icon,
 				TextScaled = true,
-			}, holder)
+			}, frame)
 			make("UITextSizeConstraint", { MaxTextSize = 44 }, icon)
 		end
-		return holder
+		return frame
 	end
 
 	local renderKites: () -> () = function() end
-	local function kiteRow(order: number, tier: any, index: number, state: string)
+	local function kiteRow(at: number, tier: any, index: number, state: string)
 		local hue = if state == "next"
 			then HUE.goals
 			elseif state == "owned" then HUE.zone
@@ -826,7 +826,7 @@ if kiteModule then
 		local row = make("Frame", {
 			Size = UDim2.new(1, 0, 0, 84),
 			BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.15)),
-			LayoutOrder = order,
+			LayoutOrder = at,
 		}, kiteBody)
 		make("UICorner", { CornerRadius = UDim.new(0, 14) }, row)
 		make("UIStroke", {
@@ -842,14 +842,14 @@ if kiteModule then
 		if state == "later" then
 			preview.BackgroundTransparency = 0.4
 		end
-		local level = make("TextLabel", {
+		local levelLine = make("TextLabel", {
 			Size = UDim2.new(1, -96, 0, 26),
 			Position = UDim2.new(0, 92, 0, 10), -- device-check: ignore (inside a slot-placed card)
 			Text = string.format(KiteTiers.TEXT.level, tier.at) .. "  " .. tier.name,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextScaled = true,
 		}, row)
-		make("UITextSizeConstraint", { MaxTextSize = 22 }, level)
+		make("UITextSizeConstraint", { MaxTextSize = 22 }, levelLine)
 		local what = make("TextLabel", {
 			Size = UDim2.new(1, -96, 0, 34),
 			Position = UDim2.new(0, 92, 0, 40), -- device-check: ignore (inside a slot-placed card)
@@ -859,7 +859,7 @@ if kiteModule then
 		}, row)
 		make("UITextSizeConstraint", { MaxTextSize = 16 }, what)
 		if state == "later" then
-			level.TextTransparency, what.TextTransparency = 0.45, 0.45
+			levelLine.TextTransparency, what.TextTransparency = 0.45, 0.45
 		end
 		if state == "next" then
 			local tag = make("TextLabel", {
@@ -881,10 +881,10 @@ if kiteModule then
 				child:Destroy()
 			end
 		end
-		local level = player:GetAttribute("Upgrade") or 0
+		local kiteLevel = player:GetAttribute("Upgrade") or 0
 		local nextIndex = #KiteTiers.TIERS + 1
 		for i, tier in KiteTiers.TIERS do
-			if level < tier.at then
+			if kiteLevel < tier.at then
 				nextIndex = i
 				break
 			end
