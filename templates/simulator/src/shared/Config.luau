@@ -110,6 +110,15 @@ return {
 			{ id = "giant", name = "Giant Size", cost = 20 },
 		},
 	},
+	-- Fuse machine (#888): `count` duplicates fuse into a rarer form and pay `shards` Shards.
+	fuse = {
+		count = 5,
+		shards = 5,
+		forms = {
+			{ id = "golden", name = "Golden", chance = 0.8, power = 1.5 },
+			{ id = "storm_charged", name = "Storm-Charged", chance = 0.2, power = 2.5 },
+		},
+	},
 	-- Sky Journey (#852): quest kinds earn points toward a free track of nodes claimed in order.
 	journey = {
 		nodes = 20,
