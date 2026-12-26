@@ -52,6 +52,8 @@ local Pinata = require(script.Pinata)
 local Rings = require(script.Rings)
 local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Race = require(script.Race)
+local Tangle = require(script.Tangle)
+local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Catch = require(script.Catch)
 
 local saves = Saves.new({
@@ -758,6 +760,17 @@ remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, d
 	end
 end)
 
+-- A player's character root and one Train at their current gain, for Sky Rings and tangle duels.
+local function rootAt(player: Player): { x: number, y: number, z: number }?
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local at = root and (root :: BasePart).Position
+	return at and { x = at.X, y = at.Y, z = at.Z }
+end
+local function trainNow(player: Player): number
+	local data = saves.get(player)
+	return if data then gainOf(player, data) else 0
+end
+
 -- Sky Rings (#852 lane D, spec rings): a ring trail opens above the train pad on the shared
 -- clock. The seed and anchor are published so clients draw the same rings; a pass is judged here.
 local rings: any = nil
@@ -770,15 +783,8 @@ if Config.rings then
 	end
 	rings = Rings.new(Config.rings, seed, SkyRings, {
 		anchor = anchor,
-		at = function(player)
-			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-			local at = root and (root :: BasePart).Position
-			return at and { x = at.X, y = at.Y, z = at.Z }
-		end,
-		gain = function(player)
-			local data = saves.get(player)
-			return if data then gainOf(player, data) else 0
-		end,
+		at = rootAt,
+		gain = trainNow,
 		pay = function(player, breeze, rare)
 			local data = saves.get(player)
 			if not data then
@@ -806,6 +812,43 @@ if Config.rings then
 			rings.tick(workspace:GetServerTimeNow())
 			local at = anchor()
 			workspace:SetAttribute("RingAnchor", at and Vector3.new(at.x, at.y, at.z))
+		end
+	end)
+end
+
+-- Tangle duels (#852 lane G, spec tangle): players whose kites fly close tangle into a short
+-- timing game; TangleSync tells both clients when it starts and who won, judged here.
+if Config.tangle then
+	local tangleSync = Instance.new("RemoteEvent")
+	tangleSync.Name, tangleSync.Parent = "TangleSync", remotes
+	local tangle = Tangle.new(Config.tangle, TangleDuel, {
+		players = function()
+			return Players:GetPlayers()
+		end,
+		at = rootAt,
+		gain = trainNow,
+		pay = function(player, breeze)
+			local data = saves.get(player)
+			if data then
+				economy:apply(
+					player,
+					data,
+					{ currency = Config.train.currency, amount = breeze, reason = "Gameplay" }
+				)
+			end
+		end,
+		publish = function(player, state)
+			tangleSync:FireClient(player, state)
+		end,
+	})
+	remote("TangleTap", {}, function(player)
+		tangle.tap(player, workspace:GetServerTimeNow())
+	end)
+	Players.PlayerRemoving:Connect(tangle.leave)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			tangle.tick(workspace:GetServerTimeNow())
 		end
 	end)
 end

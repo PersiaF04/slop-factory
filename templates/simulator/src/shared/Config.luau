@@ -116,6 +116,8 @@ return {
 	},
 	-- Sky Rings (#852): a 5-ring trail every minute for 20 s; each ring pays 20 Trains, x2 for all.
 	rings = { every = 60, open = 20, count = 5, radius = 8, pay = 20, full = 2, rare = 0.05 },
+	-- Tangle duels (#852): kites within 6 studs tangle; the tap nearest the centre wins 5 Trains.
+	tangle = { bonus = 5, cooldown = 30, period = 1.2, reach = 6, window = 3 },
 	collection = {
 		rarities = {
 			{ name = "Common", weight = 75 },
