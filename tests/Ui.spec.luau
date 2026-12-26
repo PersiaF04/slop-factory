@@ -59,14 +59,17 @@ return function(t)
 		t.expect(tapped == 1, "tap runs onTap")
 	end)
 
-	t.test("icons sit left of a label, centred when alone, with a hover tip", function()
+	t.test("a labelled icon sits in the padding left of the text", function()
 		local _, b = Ui.button(env, { text = "Shop", icon = "rbxassetid://1" })
 		local icon = b:FindFirstChildOfClass("ImageLabel")
-		t.expect(icon.Position.X.Scale == 0 and icon.AnchorPoint.Y == 0.5, "left, mid-height")
-		t.expect(
-			b:FindFirstChildOfClass("UIPadding").PaddingLeft.Offset > icon.Size.X.Offset,
-			"no overlap"
-		)
+		local pad = b:FindFirstChildOfClass("UIPadding").PaddingLeft.Offset
+		-- Children are inset by the padding, so the icon's edges are pad + its offset.
+		t.expect(pad + icon.Position.X.Offset == 8, "8 px from the button's left edge")
+		t.expect(pad + icon.Position.X.Offset + icon.Size.X.Offset < pad, "clear of the text")
+		t.expect(icon.AnchorPoint.Y == 0.5 and icon.Position.Y.Scale == 0.5, "mid-height")
+	end)
+
+	t.test("an icon alone is centred, with a hover tip", function()
 		local wrap = Ui.iconButton(env, { icon = "rbxassetid://1", tip = "Shop" })
 		local inner = wrap:FindFirstChildOfClass("TextButton")
 		local alone = inner:FindFirstChildOfClass("ImageLabel")

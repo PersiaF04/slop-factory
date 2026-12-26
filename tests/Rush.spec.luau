@@ -2,6 +2,7 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local Rush = require("../templates/simulator/src/server/Rush")
 local Spec = require("../tools/factory/spec")
 
 -- A spec body good enough to parse: kite-rush's own spec, maybe with an event block.
@@ -49,6 +50,65 @@ return function(t)
 		t.expect(Rules.rushPerk(save, 999).name == "Gale-Head Aura")
 		t.expect(Rules.rushPerk(save, 1000) == nil, "expired at its boundary")
 		t.expect(Rules.rushPerk({}, 0) == nil and Rules.rushPerk(nil, 0) == nil)
+	end)
+
+	t.test("the server tracks a round, crowns the winner and pushes state", function()
+		local ana, bob = { Name = "ana" }, { Name = "bob" }
+		local saves = { [ana] = {}, [bob] = {} }
+		local sent = {}
+		local rush = Rush.new(
+			{
+				train = { currency = "Breeze" },
+				event = { every = 100, window = 50, perk = { name = "P", boost = 1, lasts = 60 } },
+			},
+			Rules,
+			{
+				save = function(p)
+					return saves[p]
+				end,
+				players = function()
+					return { ana, bob }
+				end,
+				publish = function(p, payload)
+					sent[p] = payload
+				end,
+			}
+		)
+		rush.tick(0) -- into 0: the window opens
+		rush.earned(ana, 10, 5)
+		rush.earned(bob, 20, 10)
+		rush.tick(60) -- window shut: bob wins and the state broadcasts
+		t.expect(saves[bob].rushPerk.name == "P" and saves[bob].rushPerk.expires == 120)
+		t.expect(sent[bob].won.name == "bob" and sent[bob].won.total == 20)
+		t.expect(sent[ana].won.name == "bob" and sent[ana].mine.rank == 2)
+		t.expect(sent[bob].perk.name == "P", "the crowned perk reaches its holder's payload")
+		rush.earned(ana, 5, 70) -- outside the window: ignored
+		rush.tick(100)
+		t.expect(sent[ana].board[1] == nil, "a fresh round starts empty")
+	end)
+
+	t.test("a winner who already left still announces, granting nothing", function()
+		local ana = { Name = "ana" }
+		local sent = {}
+		local rush = Rush.new(
+			{ train = { currency = "B" }, event = { every = 100, window = 50 } },
+			Rules,
+			{
+				save = function()
+					return nil
+				end,
+				players = function()
+					return { ana }
+				end,
+				publish = function(_, payload)
+					sent.last = payload
+				end,
+			}
+		)
+		rush.tick(0)
+		rush.earned(ana, 10, 5)
+		rush.tick(60)
+		t.expect(sent.last.won.name == "ana" and sent.last.perk == nil)
 	end)
 
 	t.test("a spec without event gets the defaults; a bad one errors", function()
