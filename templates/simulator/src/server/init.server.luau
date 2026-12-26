@@ -549,10 +549,22 @@ if inDune then
 		end,
 		teleport = teleport,
 		clock = os.clock,
+		serverNow = function()
+			return workspace:GetServerTimeNow()
+		end,
+		placeId = game.PlaceId,
+		wurmPath = require(ReplicatedStorage.Simulator.WurmPath),
+		-- Own Breeze income: the AFK island's best-zone stack at the offline trickle rate.
+		income = function(player, data)
+			local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+			local gain =
+				Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
+			return gain * Rules.OFFLINE.trainsPerSecond
+		end,
 	})
 	task.spawn(function()
 		while true do
-			task.wait(0.25) -- DuneLoot.POLL
+			task.wait(0.1) -- ring passes need a quick look; thermals ride along
 			dune.poll()
 		end
 	end)
