@@ -25,6 +25,8 @@ local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
 local Rules = require(ReplicatedStorage.Tycoon.Rules)
 local Slots = require(ReplicatedStorage.Tycoon.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
+local Theme = require(ReplicatedStorage.Framework.Theme)
+local Ui = require(ReplicatedStorage.Framework.Ui)
 local Visits = require(ReplicatedStorage.Framework.Visits)
 local player = Players.LocalPlayer
 
@@ -32,6 +34,24 @@ local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "TycoonUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+-- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+-- A fresh Palette literal (secondary optional): the strict checker rejects Config's sealed
+-- two-field table where a Palette is expected.
+local palette: Theme.Palette = { primary = Config.theme.primary, accent = Config.theme.accent }
+local env = {
+	rbx = {
+		Instance = Instance,
+		UDim2 = UDim2,
+		UDim = UDim,
+		Color3 = Color3,
+		Enum = Enum,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	},
+	theme = Theme.fromSpec(palette, style),
+	tweens = game:GetService("TweenService"),
+}
 
 -- Accessibility settings panel on the shared remotes (#340).
 -- Syncs update `settings`, which the rolling cash counter honours (reduced motion snaps it).
@@ -50,7 +70,8 @@ local daily = StreakPanel.mount(ReplicatedStorage, nil, { gui = gui, menu = true
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function label(props: { [string]: any }, slot: Fit.Slot?, i: number?): any
 	local l = Instance.new(props.ClassName or "TextLabel")
-	l.TextScaled, l.Font = true, (Enum.Font :: any)[style.font]
+	l.TextScaled = true
+	Ui.ink(env, l, "body")
 	for key, value in props do
 		if key ~= "ClassName" then
 			(l :: any)[key] = value
@@ -68,14 +89,12 @@ local function label(props: { [string]: any }, slot: Fit.Slot?, i: number?): any
 end
 
 local function button(text: string, slot: Fit.Slot, i: number?, onTap: () -> ()): any
-	local b = label({
-		ClassName = "TextButton",
-		Text = text,
-		BackgroundColor3 = Color3.fromHex(Config.theme.accent),
-	}, slot, i)
+	local wrap, b = Ui.button(env, { text = text, onTap = onTap })
+	b.TextScaled = true
+	Fit.apply(wrap, slot, i)
+	wrap.Parent = gui
 	local size = Instance.new("UISizeConstraint")
 	size.MinSize, size.Parent = Vector2.new(56, 44), b -- touch target
-	b.Activated:Connect(onTap)
 	return b
 end
 
