@@ -305,6 +305,12 @@ if Config.train.gust then
 	end)
 end
 
+local hooks = Instance.new("RemoteEvent") -- join toast: offline earnings, AFK claims
+hooks.Name = "Hooks"
+hooks.Parent = remotes
+
+local afkPad: any = nil -- the AFK Cloud's pad, once the procedural world builds it (#888)
+
 -- Auto Train pass: the server trains for owners once per second.
 task.spawn(function()
 	while true do
@@ -329,6 +335,34 @@ task.spawn(function()
 					DailySpin.play(saved, day, 1)
 				end
 				player:SetAttribute("SpinLeft", DailySpin.left(saved, day, Rules.SPIN.needs) or -1)
+				-- AFK Cloud (#888): standing on the pad banks the pot and ticks the gift
+				-- clock; leaving drains the pot to the wallet. No input is faked, so the
+				-- idle kick still stands (the pot then waits in the save for join).
+				local char = player.Character
+				local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+				if afkPad and rootPart and Rules.onAfk((rootPart :: any).Position, afkPad) then
+					if Rules.afkSecond(saved) then
+						local gift = math.floor(Rules.AFK.gift * gainOf(player, saved))
+						hooks:FireClient(player, "gift", gift)
+					end
+					player:SetAttribute("OnAfk", true)
+					player:SetAttribute("AfkGift", math.ceil(saved.afk.giftIn))
+					player:SetAttribute("AfkPot", math.floor(saved.afk.pot * gainOf(player, saved)))
+				elseif player:GetAttribute("OnAfk") then
+					player:SetAttribute("OnAfk", false)
+					local paid = math.floor(Rules.afkClaim(saved) * gainOf(player, saved))
+					if
+						paid > 0
+						and economy:apply(
+							player,
+							saved,
+							{ currency = Config.train.currency, amount = paid, reason = "Afk" }
+						)
+					then
+						questProgress(player, saved, "earn", paid)
+						hooks:FireClient(player, "afk", paid)
+					end
+				end
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
@@ -627,7 +661,8 @@ local artDeps = {
 	new = Instance.new,
 	warn = warn,
 }
-local world = World.build(Config, MapKit, rbx, workspace)
+local world = World.build(Config, Rules, MapKit, rbx, workspace)
+afkPad = world.afk
 local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, world))
 end)
@@ -814,10 +849,6 @@ remote("ClaimQuest", { "string(1,40)" }, function(player, data, id)
 	questsDirty[player] = true
 end)
 
-local hooks = Instance.new("RemoteEvent") -- join toast: offline earnings
-hooks.Name = "Hooks"
-hooks.Parent = remotes
-
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if not data then
@@ -848,7 +879,9 @@ local function onPlayerAdded(player: Player)
 	local now, currency = os.time(), Config.train.currency
 	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
 	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
-	local away = Rules.offline(data, rate, now)
+	-- An AFK Cloud pot banked when the idle kick (or a crash) cut the session joins the
+	-- away payout: "While you were away: +X Breeze" covers both (#888).
+	local away = Rules.offline(data, rate, now) + math.floor(Rules.afkClaim(data) * rate)
 	data.lastSeen = now
 	if
 		away > 0
