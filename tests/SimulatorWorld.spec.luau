@@ -283,6 +283,33 @@ return function(t)
 		)
 	end)
 
+	t.test("the teaser island gates the first paid zone above spawn (#888)", function()
+		local config = table.clone(games[1].config)
+		local island = World.nextIsland(config, MapKit, roblox, nil)
+		t.expect(island.Name == "NextIsland", "the island model")
+		local zone = config.zones[2]
+		t.expect(island:GetAttribute("Zone") == zone.id, "the first paid zone's id")
+		local sign = island.GateSign:FindFirstChildOfClass("BillboardGui").TextLabel.Text
+		t.expect(
+			string.find(sign, tostring(zone.cost), 1, true) ~= nil
+				and string.find(sign, zone.name, 1, true) ~= nil,
+			sign
+		)
+		t.expect(
+			island.Lintel.Transparency > 0 and island.Lintel.Transparency < 1,
+			"see-through gate"
+		)
+		local y = island.Ground.CFrame.Position.Y
+		t.expect(y >= 100, `the island floats ({y})`)
+		local again = World.nextIsland(config, MapKit, roblox, nil)
+		t.expect(
+			again.Ground.CFrame == island.Ground.CFrame,
+			"the seed makes the same island every build"
+		)
+		config.zones = { { id = "free", name = "Free", cost = 0, bonus = 0 } }
+		t.expect(World.nextIsland(config, MapKit, roblox, nil) == nil, "nothing left to tease")
+	end)
+
 	for _, entry in games do
 		t.test(
 			`{entry.slug}: the world has its anchors, one area per zone, under budget`,
