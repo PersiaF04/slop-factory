@@ -5,7 +5,13 @@
 local KiteTiers = {}
 
 KiteTiers.TIERS = {
-	{ at = 0, name = "Paper Diamond", perk = "Your first kite", size = 1, mesh = "PaperDiamond" },
+	{
+		at = 0,
+		name = "Paper Diamond",
+		perk = "Hold jump in the air to glide",
+		size = 1,
+		mesh = "PaperDiamond",
+	},
 	{ at = 5, name = "Box Kite", perk = "Run faster", size = 1.4, speed = 1.25, mesh = "BoxKite" },
 	{
 		at = 10,
@@ -18,9 +24,9 @@ KiteTiers.TIERS = {
 	{
 		at = 15,
 		name = "Giant Rubber Duck",
-		perk = "Hold jump to glide",
+		perk = "Long glide",
 		size = 2.4,
-		glide = true,
+		glide = 1.3,
 		mesh = "GiantRubberDuck",
 	},
 	{
@@ -145,15 +151,28 @@ end
 
 -- The abilities a tier gives, with every earlier tier's folded in.
 function KiteTiers.perksFor(index: number): any
-	local p = { speed = 1, jumps = 1, glide = false, jump = 1 }
+	local p = { speed = 1, jumps = 1, glide = 1, jump = 1 }
 	for i = 1, index do
 		local t = KiteTiers.TIERS[i]
 		p.speed = math.max(p.speed, t.speed or 1)
 		p.jumps = math.max(p.jumps, t.jumps or 1)
 		p.jump = math.max(p.jump, t.jump or 1)
-		p.glide = p.glide or t.glide == true
+		p.glide = math.max(p.glide, t.glide or 1)
 	end
 	return p
+end
+
+-- Every kite glides (#968): hold jump in the air to float down and fly where you steer.
+-- Bigger kites fly faster and sink slower, and a glide perk multiplies both, so buying
+-- kites changes how far you can travel. Studs per second: forward speed and fall cap.
+function KiteTiers.glideFor(index: number): { speed: number, sink: number }
+	local perks, size = KiteTiers.perksFor(index), 0
+	for i = 1, index do -- the biggest kite so far: a smaller later kite never glides worse
+		size = math.max(size, KiteTiers.TIERS[i].size)
+	end
+	local speed = (30 + size * 6) * perks.glide
+	local sink = math.max(2.5, (9 - size * 0.6) / perks.glide)
+	return { speed = speed, sink = sink }
 end
 
 -- A tier's folded abilities as the card shows them ("speed x1.4 · jumps 3 · glide").
@@ -169,8 +188,8 @@ function KiteTiers.abilityText(index: number): string
 	if p.jump > 1 then
 		table.insert(parts, `jump x{p.jump}`)
 	end
-	if p.glide then
-		table.insert(parts, "glide")
+	if p.glide > 1 then
+		table.insert(parts, `glide x{p.glide}`)
 	end
 	return if #parts > 0 then table.concat(parts, " · ") else KiteTiers.TEXT.first
 end
