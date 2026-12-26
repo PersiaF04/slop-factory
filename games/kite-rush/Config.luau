@@ -507,6 +507,7 @@ return {
 			maxInviterRewards = 20,
 		},
 	},
+	tangle = { bonus = 5, cooldown = 30, period = 1.2, reach = 6, window = 3 },
 	template = "simulator",
 	theme = { accent = "#ffd43b", primary = "#4dabf7" },
 	train = { base = 1, cooldown = 0.2, currency = "Breeze", gust = true },

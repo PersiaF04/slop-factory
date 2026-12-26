@@ -17,6 +17,7 @@ local Schema = require("./schema")
 local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
 local SkyJourney = require("../../templates/simulator/src/shared/SkyJourney")
 local SkyRings = require("../../templates/simulator/src/shared/SkyRings")
+local TangleDuel = require("../../templates/simulator/src/shared/TangleDuel")
 local Workshop = require("../../templates/simulator/src/shared/Workshop")
 local Style = require("../../packages/framework/src/Style")
 local Transform = require("../../packages/framework/src/Transform")
@@ -241,6 +242,10 @@ local CHECKS = {
 		-- Sky Rings (#852 lane D): trails never overlap.
 		for _, message in if spec.rings then SkyRings.validate(spec.rings) else {} do
 			table.insert(errors, `rings.{message}`)
+		end
+		-- Tangle duels (#852 lane G): a full swing per duel, one duel per player at a time.
+		for _, message in if spec.tangle then TangleDuel.validate(spec.tangle) else {} do
+			table.insert(errors, `tangle.{message}`)
 		end
 		-- Redeem codes (#843): a reward pays a known currency amount or a known pet, once.
 		local pets = collection.byId
