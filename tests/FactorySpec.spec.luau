@@ -26,6 +26,8 @@ return function(t)
 		local spec, errors = Spec.parse(SAMPLE, "simulator")
 		t.expect(spec ~= nil and #errors == 0, table.concat(errors, "\n"))
 		t.expect(spec.slug == "kite-rush" and #spec.zones == 8 and spec.train.cooldown == 0.2)
+		local quests = spec.quests -- #849: at least 12 daily and 8 weekly templates
+		t.expect(#quests.daily.pool >= 12 and #quests.weekly.pool >= 8, "Kite Rush quest pools")
 	end)
 
 	t.test("a quests: block parses, and its schema kinds are Quests.KINDS (#849)", function()

@@ -1,4 +1,6 @@
 -- Quests (#849): seeded daily and weekly picks, server-only progress, claim pays once.
+local fs = require("@lune/fs")
+
 local Quests = require("../packages/framework/src/Quests")
 
 local function pool(prefix: string, n: number): { any }
@@ -98,5 +100,24 @@ return function(t)
 			string.find(errs[1] or "", ".reward: a known currency", 1, true) ~= nil,
 			"Gems unknown"
 		)
+	end)
+
+	t.test("the simulator server refreshes, counts every kind and serves ClaimQuest", function()
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		for _, needle in
+			{
+				"Quests.refresh(data, Config.quests",
+				'questSync.Name = "QuestSync"',
+				'remote("ClaimQuest"',
+				'questProgress(player, data, "train"',
+				'questProgress(player, data, "earn"',
+				'questProgress(player, data, "hatch"',
+				'questProgress(player, data, "unlockZone"',
+				'questProgress(player, data, "rebirth"',
+				'Quests.progress(saved, "playMinutes"',
+			}
+		do
+			t.expect(string.find(server, needle, 1, true) ~= nil, `server lacks {needle}`)
+		end
 	end)
 end

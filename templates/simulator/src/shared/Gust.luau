@@ -1,0 +1,83 @@
+--!strict
+-- Gust Riding (#852 lane A): Train becomes hold-to-pull the kite string. Wind gusts pass on a
+-- schedule both sides compute from the server clock and a per-server seed, so the client draws
+-- the ribbons without any per-frame remote. Releasing as a gust passes is a Perfect Pull: x3,
+-- and each Perfect in a row adds x1 up to x10. Any other release still pays x1, so nobody fails.
+-- The server judges a release by its own receive time, never a time the client sends.
+
+local Gust = {}
+
+export type Tuning = {
+	period: number, -- seconds between gust slots
+	spread: number, -- 0..1: how far into its slot a gust may drift, so the rhythm isn't a metronome
+	early: number, -- seconds before a gust that a release still counts as Perfect
+	late: number, -- seconds after it; wider than early to absorb the client-to-server trip
+	minHold: number, -- a shorter pull is a twitch, not a pull: it pays nothing
+	perfect: number, -- the first Perfect Pull's multiplier
+	maxMult: number, -- the Perfect combo's cap
+}
+
+export type State = { holdAt: number?, combo: number }
+
+export type Pull = { pays: boolean, perfect: boolean, mult: number, combo: number }
+
+Gust.TUNING = {
+	period = 4,
+	spread = 0.5,
+	early = 0.25,
+	late = 0.45,
+	minHold = 0.25,
+	perfect = 3,
+	maxMult = 10,
+} :: Tuning
+
+-- When gust `n` passes: the start of its slot plus a drift that is the same on every machine.
+function Gust.at(n: number, seed: number, tuning: Tuning?): number
+	local t = tuning or Gust.TUNING
+	local drift = ((n * 7919 + seed * 104729) % 997) / 997
+	return (n + drift * t.spread) * t.period
+end
+
+-- The pass time of the gust nearest `now`.
+function Gust.nearest(now: number, seed: number, tuning: Tuning?): number
+	local t = tuning or Gust.TUNING
+	local slot = math.floor(now / t.period)
+	local best = Gust.at(slot, seed, t)
+	for _, n in { slot - 1, slot + 1 } do
+		local at = Gust.at(n, seed, t)
+		if math.abs(at - now) < math.abs(best - now) then
+			best = at
+		end
+	end
+	return best
+end
+
+function Gust.new(): State
+	return { holdAt = nil, combo = 0 }
+end
+
+-- The player starts pulling. A second hold before a release restarts the pull.
+function Gust.hold(state: State, now: number)
+	state.holdAt = now
+end
+
+-- The player lets go: judge it against the nearest gust. A release without a hold, or after a
+-- too-short hold, pays nothing (so mashing release can't farm Train taps) and keeps the combo.
+function Gust.release(state: State, now: number, seed: number, tuning: Tuning?): Pull
+	local t = tuning or Gust.TUNING
+	local holdAt = state.holdAt
+	state.holdAt = nil
+	if holdAt == nil or now - holdAt < t.minHold then
+		return { pays = false, perfect = false, mult = 0, combo = state.combo }
+	end
+	local offset = now - Gust.nearest(now, seed, t)
+	if offset >= -t.early and offset <= t.late then
+		state.combo += 1
+		local mult = math.min(t.perfect + state.combo - 1, t.maxMult)
+		return { pays = true, perfect = true, mult = mult, combo = state.combo }
+	end
+	state.combo = 0
+	return { pays = true, perfect = false, mult = 1, combo = 0 }
+end
+
+return Gust
