@@ -1,4 +1,6 @@
 -- Patchwork Sky (#981): the event's world plan is seeded, bounded, walkable and undoable.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Patchwork = require("../templates/simulator/src/server/Patchwork")
@@ -13,6 +15,17 @@ local NODES = {
 	{ name = "2_Cliffs", at = { x = 833, y = 150, z = -231 } },
 	{ name = "3_Peak", at = { x = 2168, y = 235, z = 72 } },
 }
+
+-- A part's world box as { min, max } Vector3s, rotation and all.
+local function box(part: any): (any, any)
+	local cf, half = part.CFrame, part.Size / 2
+	local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+	local function extent(axis: string): number
+		return math.abs(r[axis]) * half.X + math.abs(u[axis]) * half.Y + math.abs(l[axis]) * half.Z
+	end
+	local reach = roblox.Vector3.new(extent("X"), extent("Y"), extent("Z"))
+	return cf.Position - reach, cf.Position + reach
+end
 
 local function near(a: number, b: number): boolean -- engine floats are single precision
 	return math.abs(a - b) < 1e-5
@@ -159,7 +172,12 @@ return function(t)
 		local top = (root.Bridges:GetChildren()[2].CFrame * roblox.CFrame.new(0, 0.5, 0)).Position
 		t.expect(math.abs(top.Y - 150 - plan.islands["2_Cliffs"].lift) < 1e-3, "Go lands on top")
 		t.expect(root.Arcade.Spawn.CFrame.Position.Y == 0, "the template's world stays put")
-		local planks = world.PatchworkSky:GetChildren()
+		local planks = {}
+		for _, part in world.PatchworkSky:GetChildren() do
+			if part.Name == "Seam" then
+				table.insert(planks, part)
+			end
+		end
 		t.expect(#planks == #plan.seams * Patchwork.SEGMENTS, `{#planks} seam planks`)
 		t.expect(planks[1].Anchored and planks[1].CanCollide, "seams are walkable")
 		undo()
@@ -171,7 +189,8 @@ return function(t)
 	end)
 
 	t.test("the storm swaps the sky's own Atmosphere and grade, then restores them", function()
-		local c, plan = roblox.Color3, { islands = {}, seams = {} }
+		local c, plan =
+			roblox.Color3, { islands = {}, seams = {}, chunks = {}, fortress = Patchwork.FORTRESS }
 		local lighting, air = roblox.Instance.new("Lighting"), roblox.Instance.new("Atmosphere")
 		lighting.ClockTime, lighting.Brightness, air.Density, air.Haze, air.Glare =
 			14, 3, 0.25, 1, 0
@@ -212,5 +231,85 @@ return function(t)
 			)
 		)
 		t.expect(spawn.CFrame == before, "nothing left moved")
+	end)
+
+	t.test("the Sovereign's fortress floats over the hub, its deck clear for the raid", function()
+		local plan = { islands = {}, seams = {}, chunks = {}, fortress = Patchwork.FORTRESS }
+		local world, lighting = roblox.Instance.new("Folder"), roblox.Instance.new("Lighting")
+		lighting.ClockTime, lighting.Brightness = 14, 3
+		Patchwork.apply(plan, {}, roblox, lighting, world)
+		local keep = world.PatchworkSky.SovereignFortress
+		t.expect(keep:HasTag("SovereignFortress") and keep.Saucepan.Material.Name == "DiamondPlate")
+		t.expect(keep.Keel.Material.Name == "CorrodedMetal", "rusted metal")
+		local centre = keep.WorldPivot.Position
+		t.expect(centre == roblox.Vector3.new(0, 262, 300), "the raid centres on the deck's top")
+		for _, part in keep:GetChildren() do
+			local low, high = box(part)
+			local dx = math.max(low.X - centre.X, centre.X - high.X, 0)
+			local dz = math.max(low.Z - centre.Z, centre.Z - high.Z, 0)
+			local clear = high.Y <= centre.Y + 1e-3 or math.sqrt(dx * dx + dz * dz) > 36
+			t.expect(clear, `{part.Name} leaves 36 studs round the raid's boss and shields`)
+		end
+	end)
+
+	t.test("on the Kite Rush map, the chunks step down off the keep clear of every part", function()
+		local config = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
+		local file = fs.readFile("games/kite-rush/map/KiteRushMap.rbxm")
+		local shipped = roblox.deserializeModel(file)[1]
+		for _, island in shipped.Zones:GetChildren() do
+			island.WorldPivot = island.WorldPivotData -- Lune reads the saved pivot by this name
+		end
+		local tags = {
+			GetTagged = function(_, tag: string)
+				local found = {}
+				for _, item in shipped:GetDescendants() do
+					if item:HasTag(tag) then
+						table.insert(found, item)
+					end
+				end
+				return found
+			end,
+		}
+		local nodes, models = Patchwork.find(tags, roblox, nil, roblox.Vector3.new(500, 101, 500))
+		t.expect(#nodes == 9, `the arcade and the 8 islands: {#nodes}`)
+		local plan = Patchwork.plan(config, Rules, 0, config.publish.devPlaceId, nodes)
+		local world, lighting = roblox.Instance.new("Folder"), roblox.Instance.new("Lighting")
+		lighting.ClockTime, lighting.Brightness = 14, 3
+		Patchwork.apply(plan, models, roblox, lighting, world)
+		local solid = {}
+		for _, part in shipped:GetDescendants() do
+			if part:IsA("BasePart") then
+				table.insert(solid, { box(part) })
+			end
+		end
+		for _, part in world.PatchworkSky.SovereignFortress:GetChildren() do
+			table.insert(solid, { box(part) })
+		end
+		for c, chunk in plan.chunks do
+			local at = chunk.at
+			t.expect(c == 1 or plan.chunks[c - 1].at.y > at.y, "each a step down")
+			-- the chunk itself, and 10 studs of headroom to land in
+			local low, high =
+				roblox.Vector3.new(at.x - 18, at.y - 19, at.z - 18),
+				roblox.Vector3.new(at.x + 18, at.y + 10, at.z + 18)
+			for _, other in solid do
+				local apart = other[2].X <= low.X or other[1].X >= high.X or other[2].Y <= low.Y
+				apart = apart or other[1].Y >= high.Y or other[2].Z <= low.Z or other[1].Z >= high.Z
+				t.expect(apart, `{chunk.look.kind} chunk is clear of the map`)
+			end
+		end
+		local kinds, materials = {}, {}
+		for _, chunk in world.PatchworkSky:GetChildren() do
+			if chunk:HasTag("PatchworkChunk") then
+				t.expect(chunk:FindFirstChild("Beacon") ~= nil, "every chunk has a Beacon")
+				kinds[chunk:GetAttribute("kind")] = true
+				materials[chunk.Patch.Material.Name] = true
+			end
+		end
+		t.expect(
+			kinds.Checker and kinds.Lava and kinds.Ice and kinds.Candy and kinds.Quilt,
+			"5 worlds"
+		)
+		t.expect(materials.CrackedLava and materials.Ice and materials.Fabric, "mismatched")
 	end)
 end
