@@ -26,6 +26,23 @@ return function(t)
 		t.expect(a.G > a.R and b.B > b.G, "green then purple")
 		t.expect(pads[1].Dome.Material == roblox.Enum.Material.ForceField, "energy dome")
 	end)
+	t.test("shield rings stay on the deck however full the server is", function()
+		local one = RaidWorld.rings(5)
+		t.expect(
+			#one == 1 and one[1].radius == 30 and one[1].n == 5,
+			"a small raid: one ring at 30"
+		)
+		local full = RaidWorld.rings(23) -- 10 players
+		t.expect(#full == 2 and full[1].radius == 44 and full[2].radius == 28, "outer, then inner")
+		t.expect(full[1].n + full[2].n == 23, "every shield placed")
+		local pads =
+			RaidWorld.shields(roblox, roblox.Instance.new("Model"), roblox.CFrame.new(), 23)
+		for _, pad in pads do
+			local p = pad.CFrame.Position
+			t.expect(math.max(math.abs(p.X), math.abs(p.Z)) + 6 <= 52, "inside the deck's walls")
+		end
+		t.expect(#pads == 23)
+	end)
 	t.test("the Iron Sovereign wears a dented saucepan and a tiny purple cape", function()
 		local model = RaidWorld.sovereign(roblox, roblox.Instance.new("Model"), roblox.CFrame.new())
 		for _, name in { "Saucepan", "Handle", "Dent", "Cape", "Body" } do

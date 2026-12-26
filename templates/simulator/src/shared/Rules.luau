@@ -757,6 +757,7 @@ Rules.HUD_TEXT = {
 	owned = "Owned",
 	equipped = "Your critters - %d/%d equipped, tap to equip",
 	go = "Go",
+	allZones = "All zones open",
 	hatch = "Hatch a random critter",
 	perTap = "x%s %s per tap",
 	upgradeLevel = "%s Lv %d",
@@ -1291,6 +1292,12 @@ function Rules.event(config: any, now: number, placeId: number?): (boolean, numb
 		return false, event.starts - now
 	end
 	return now < event.ends, math.max(0, event.ends - now)
+end
+-- The flat event currency one gameplay beat earns while the event runs (#981): the spec's
+-- event.earn `perTap` per Train tap, `pinataHit` per piñata click, `pinataBreak` per burst.
+function Rules.eventStatic(config: any, kind: string, now: number, placeId: number?): number
+	local earn = (config.event or {}).earn or {}
+	return if Rules.event(config, now, placeId) then earn[kind] or 0 else 0
 end
 -- The event's boss raid clock: "warn" for `warn` seconds before each raid, "on" for `length`,
 -- otherwise "off"; with the seconds until the phase changes.
