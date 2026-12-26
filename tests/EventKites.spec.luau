@@ -65,4 +65,18 @@ return function(t)
 		t.expect(string.find(server, 'SetAttribute("EventKite", data.eventKite)', 1, true))
 		t.expect(not string.find(server, "EventKites.buy(Config, economy, player, data, id, true)"))
 	end)
+
+	t.test("the Shop lists the event kites only during the event, Buy then Equip", function()
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(string.find(client, "itemRow(eventKites, i, HUE.egg", 1, true), "itemRow rows")
+		t.expect(string.find(client, "remotes.BuyEventKite:FireServer(kite.id)", 1, true), "buy")
+		t.expect(string.find(client, "EquipEventKite:FireServer(if flying then nil", 1, true))
+		t.expect(string.find(client, "eventKites.Visible = next(eventKiteItems) ~= nil", 1, true))
+		t.expect(string.find(client, "price(row.item, row.kite.cost", 1, true), "price helper")
+		t.expect(string.find(client, "MinTextSize = 14", 1, true), "phone-legible rows")
+		local text = Rules.TEMPEST_TEXT
+		t.expect(
+			text.equip and text.flying and string.format(text.kite, "Hammer", 2) == "Hammer ×2"
+		)
+	end)
 end

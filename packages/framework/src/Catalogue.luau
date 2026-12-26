@@ -4,6 +4,8 @@
 --   (an action product, e.g. skip a stage, is granted by a game-supplied handler)
 --   passes:   { { id, name, perk } }   -- perk is read by the template (e.g. a multiplier)
 --   either may carry `price`, its Robux price, which the scorecard checks against the ladder
+--   `id = 0` marks an entry not created on Roblox yet: it is checked but left out of the
+--   index, so no receipt or ownership lookup ever reaches it
 
 export type Catalogue = { products: { [number]: any }, passes: { [number]: any } }
 
@@ -20,16 +22,20 @@ local function index(
 ): { [number]: any }
 	local byId = {}
 	for i, entry in (entries or {}) :: { any } do
-		assert(positiveInteger(entry.id), `{kind} {i}: id must be a positive integer`)
+		local pending = entry.id == 0
+		assert(pending or positiveInteger(entry.id), `{kind} {i}: id must be a positive integer`)
 		assert(type(entry.name) == "string" and entry.name ~= "", `{kind} {entry.id}: missing name`)
-		assert(byId[entry.id] == nil, `{kind} {entry.id}: duplicate id`)
+		assert(pending or byId[entry.id] == nil, `{kind} {entry.id}: duplicate id`)
 		local price = entry.price
 		assert(
 			price == nil or positiveInteger(price),
 			`{kind} {entry.id}: price must be whole Robux`
 		)
 		assert(not names[entry.name], `{kind} {entry.id}: duplicate name {entry.name}`)
-		byId[entry.id], names[entry.name] = entry, true
+		names[entry.name] = true
+		if not pending then
+			byId[entry.id] = entry
+		end
 	end
 	return byId
 end
@@ -37,8 +43,8 @@ end
 function Catalogue.new(spec: any, currencies: { string }): Catalogue
 	local names = {}
 	local products = index(spec.products, "product", names)
-	for id, product in products do
-		local grant = product.grant
+	for _, product in spec.products or {} do -- pending products are checked too
+		local id, grant = product.id, product.grant
 		assert(type(grant) == "table", `product {id}: missing grant`)
 		if grant.action ~= nil then
 			assert(

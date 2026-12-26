@@ -72,4 +72,18 @@ return function(t)
 		t.expect(string.find(kites, 'FindFirstChild("RaidTap")', 1, true), "the raid's remote")
 		t.expect(string.find(kites, "raidTap:FireServer(true)", 1, true), "a dive, not a tap")
 	end)
+
+	t.test("event kites fly original code-built looks and the Cloak's foil trail", function()
+		local kites = fs.readFile("games/kite-rush/client/PlayerKites.client.luau")
+		local Config = require("../games/kite-rush/Config")
+		for _, kite in Config.event.kites do
+			t.expect(string.find(kites, `\n\t{kite.id} = function(m)`, 1, true), `{kite.id} look`)
+		end
+		t.expect(string.find(kites, 'trail.Name = "FoilTrail"', 1, true), "the foil trail")
+		t.expect(string.find(kites, "foilTrail(kite.root, event and event.trail)", 1, true))
+		local lower = string.lower(kites)
+		for _, word in { "marvel", "thor", "mjolnir", "loki", "vibranium", "avenger" } do
+			t.expect(not string.find(lower, "%f[%a]" .. word .. "%f[%A]"), `no {word}`)
+		end
+	end)
 end

@@ -23,10 +23,26 @@ return function(t)
 		t.expect(Catalogue.new(priced, CURRENCIES).passes[21].price == 199, "a Robux price is kept")
 	end)
 
+	t.test("id 0 entries are pending: validated, never indexed", function()
+		local s = spec()
+		table.insert(
+			s.products,
+			{ id = 0, name = "Soon", grant = { currency = "Gems", amount = 1 } }
+		)
+		table.insert(s.passes, { id = 0, name = "Later", perk = { warp = true } })
+		table.insert(s.passes, { id = 0, name = "Later Still", perk = { slots = 3 } })
+		local catalogue = Catalogue.new(s, CURRENCIES)
+		t.expect(catalogue.products[0] == nil and catalogue.passes[0] == nil, "no id 0 entry")
+		t.expect(catalogue.products[11] ~= nil and catalogue.passes[21] ~= nil)
+	end)
+
 	t.test("rejects invalid specs", function()
 		local cases = {
 			function(s)
-				s.products[1].id = 0
+				s.products[1].id = -1
+			end,
+			function(s) -- a pending product's grant is still checked
+				table.insert(s.products, { id = 0, name = "Soon", grant = { currency = "Robux" } })
 			end,
 			function(s)
 				s.products[1].grant.currency = "Robux"

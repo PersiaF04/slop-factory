@@ -21,6 +21,7 @@ return {
 		growth = 1.15,
 		bonusPerRebirth = 0.5,
 		reset = { "Breeze" },
+		perks = { { at = 1, perk = "critterSlot" } },
 	},
 	-- The Tempest weekend event (#981), trimmed to what the rules read: `publish` for the
 	-- Dev-place override, plus the window, currency and raid clock the HUD counts down.

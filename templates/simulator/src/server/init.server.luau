@@ -117,11 +117,13 @@ local function spinNeeds(data: any): { number }
 	end
 	return needs
 end
+-- +3 Pet Slots: the pass's slots per save, refreshed each second (ownership needs the player).
+local passSlots: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any
 local inventory = Inventory.new({
 	collection = collection,
 	capacity = Config.inventory.capacity,
 	slots = function(data)
-		return Config.inventory.slots + perksOfData(data).slots
+		return Rules.equipSlots(Config, perksOfData(data).slots, passSlots[data] or 0)
 	end,
 })
 local zoneOf: { [Player]: string } = {}
@@ -238,6 +240,13 @@ local passes = Monetization.start({
 	actions = spinActions,
 })
 
+-- One pass perk the player owns, summed (Rules.passPerk; pending id 0 passes never count).
+local function perkOf(player: Player, key: string, value: any?): number
+	return Rules.passPerk(Config, function(passId)
+		return passes.owns(player, passId)
+	end, key, value)
+end
+
 local function passBonus(player: Player): number
 	return Rules.passBonus(Config, function(passId)
 		return passes.owns(player, passId)
@@ -301,6 +310,17 @@ local EARN_EVENT_PAYOUT = { Event = true, Quest = true, Journey = true }
 local applyEconomy = economy.apply
 economy.apply = function(self, player, data, grant)
 	local currency = Config.event and Config.event.currency
+	-- Double Static (`eventCurrency`): every earned event-currency grant, never a purchase.
+	if
+		grant
+		and typeof(player) == "Instance"
+		and grant.currency == currency
+		and (grant.amount or 0) > 0
+		and grant.reason ~= "IAP"
+	then
+		grant = table.clone(grant)
+		grant.amount = Rules.eventEarn(grant.amount, perkOf(player :: any, "eventCurrency"))
+	end
 	if
 		grant
 		and grant.currency == currency
@@ -529,6 +549,14 @@ task.spawn(function()
 				)
 				player:SetAttribute("RebirthTitle", RebirthPerks.title(saved.rebirths) or "")
 				player:SetAttribute("CosmicRebirth", held.cosmic)
+				-- 2026-12-26 passes: the HUD's equip total, Fast Hatch reveal, Rainbow Trail.
+				passSlots[saved] = perkOf(player, "slots")
+				player:SetAttribute(
+					"EquipSlots",
+					Rules.equipSlots(Config, held.slots, passSlots[saved])
+				)
+				player:SetAttribute("FastHatch", perkOf(player, "fastHatch") > 0)
+				player:SetAttribute("RainbowTrail", perkOf(player, "cosmetic", "rainbowTrail") > 0)
 				autoCarry[player] = (autoCarry[player] or 0) + (held.autoTrain and 0.5 or 0)
 				while autoCarry[player] >= 1 do
 					autoCarry[player] -= 1
@@ -574,7 +602,7 @@ task.spawn(function()
 			-- owned passes stack.
 			for _, pass in Config.monetization.passes do
 				local taps = pass.perk.autoTrain
-				if data and taps and passes.owns(player, pass.id) then
+				if data and taps and pass.id ~= 0 and passes.owns(player, pass.id) then
 					for _ = 1, if taps == true then 1 else math.floor(taps) do
 						train(player, data)
 					end
@@ -695,8 +723,18 @@ local eggIds = {}
 for id in eggs do
 	table.insert(eggIds, id)
 end
-remote("HatchEgg", { `enum({table.concat(eggIds, "|")})` }, function(player, data, eggId)
-	buy(player, data, eggIsPaid and policy.restricted(player), nil, eggId)
+-- Hatches wait Rules.hatchCooldown; Fast Hatch halves it and lets a tap hatch three.
+local lastHatch: { [Player]: number } = {}
+local eggEnum = `enum({table.concat(eggIds, "|")})`
+remote("HatchEgg", { eggEnum, "boolean?" }, function(player, data, eggId, triple)
+	local fast, now = perkOf(player, "fastHatch") > 0, os.clock()
+	if now - (lastHatch[player] or -math.huge) < Rules.hatchCooldown(fast) then
+		return
+	end
+	lastHatch[player] = now
+	for _ = 1, Rules.hatchCount(triple, fast) do
+		buy(player, data, eggIsPaid and policy.restricted(player), nil, eggId)
+	end
 end)
 local petIds = {}
 for _, pet in Config.collection.collectibles do
@@ -890,6 +928,17 @@ local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, world))
 end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+-- "Go AFK" (#972): when the spec names the island place, the cloud's pad offers the hop.
+-- publish.afkPlaceId is optional, so read it untyped (the CI sample Config lacks it).
+local afkPlaceId = Config.publish and (Config.publish :: any).afkPlaceId
+if afkPlaceId and world.afk then
+	require(script.GoAfk).offer({
+		rbx = rbx,
+		teleport = function(placeId, player)
+			game:GetService("TeleportService"):TeleportAsync(placeId, player)
+		end,
+	}, world.afk, afkPlaceId, Rules.AFK.name, Rules.AFK_TEXT.go)
+end
 local artPets = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
 -- A game's own pet models (games/<slug>/assets/PetMeshes/<petId>) come first, at 3 studs:
 -- detailed generated critters read better a little bigger than the 2-stud balls.
@@ -1398,6 +1447,7 @@ end)
 
 remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
+		data.rebirths += Rules.rebirthExtra(data, perkOf(player, "rebirthGain")) -- Rebirth Rocket
 		questProgress(player, data, "rebirth", 1)
 		data.upgrade = 0 -- upgrades restart each rebirth; the rebirth bonus stays
 		task.spawn(board.submit, player.UserId, data.rebirths)
@@ -1575,6 +1625,7 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	paidTrading[player] = nil
 	lastFumble[player] = nil
+	lastHatch[player] = nil
 	questsDirty[player] = nil
 	journeyDirty[player] = nil
 	eventQuestsDirty[player] = nil

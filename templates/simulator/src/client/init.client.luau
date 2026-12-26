@@ -20,6 +20,7 @@ local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
+local EventKites = require(ReplicatedStorage.Simulator.EventKites)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
@@ -28,12 +29,14 @@ local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Quests = require(ReplicatedStorage.Framework.Quests)
 local Panels = require(ReplicatedStorage.Framework.Panels)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
+local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
+local Space = require(ReplicatedStorage.Simulator.Space)
 local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
@@ -74,6 +77,23 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 		end,
 	})
 	return
+end
+
+-- Space islands (#977): while the root is at island height the sky goes starry, and on a
+-- `lowGravity` island (Moon Bounce House) gravity drops — per player, client-side.
+if Space.islands(Config)[1] then
+	require(script.SpaceSky).start({
+		config = Config,
+		space = Space,
+		lighting = game:GetService("Lighting"),
+		skyParent = game:GetService("Lighting"),
+		workspace = workspace,
+		player = player,
+		rbx = { Instance = Instance, Color3 = Color3 },
+		onStep = function(fn)
+			game:GetService("RunService").Heartbeat:Connect(fn)
+		end,
+	})
 end
 
 local gui = Instance.new("ScreenGui")
@@ -1133,6 +1153,47 @@ for i, zone in Config.zones do
 		zoneItems[zone.id] = { item = item, zone = zone }
 	end
 end
+-- Event kites (#981): a small Shop section while the event runs, a row per spec kite: Buy for
+-- event currency, then Equip, or Flying (tap to land it). Rows key on `id`; the server checks.
+local eventKites, eventSpec: any = section(shopActions, 20), Config -- kites are optional
+local eventKiteItems = {}
+for i, kite in EventKites.list(Config) do
+	local item = itemRow(eventKites, i, HUE.egg, function()
+		local owned = string.split(player:GetAttribute("EventKites") or "", ",")
+		local flying = player:GetAttribute("EventKite") == kite.id
+		if not table.find(owned, kite.id) then
+			remotes.BuyEventKite:FireServer(kite.id)
+		else
+			remotes.EquipEventKite:FireServer(if flying then nil else kite.id)
+		end
+	end)
+	item.name.Text = string.format(Rules.TEMPEST_TEXT.kite, kite.name, kite.bonus)
+	item.what.Text, item.what.TextWrapped = kite.perk, true
+	-- taller rows: the spec's perk line wraps to two lines at 14 on a 390 px phone
+	item.row.Size = UDim2.new(1, 0, 0, 110)
+	for _, label in { item.name, item.what } do
+		label:FindFirstChildOfClass("UITextSizeConstraint").MinTextSize = 14
+	end
+	eventKiteItems[kite.id] = { item = item, kite = kite }
+end
+local function refreshEventKites()
+	eventKites.Visible = next(eventKiteItems) ~= nil
+		and (Rules.event(Config, math.floor(workspace:GetServerTimeNow()), game.PlaceId))
+	local owned = string.split(player:GetAttribute("EventKites") or "", ",")
+	for id, row in eventKiteItems do
+		if table.find(owned, id) then
+			local flying = player:GetAttribute("EventKite") == id
+			row.item.buy.Text = if flying
+				then Rules.TEMPEST_TEXT.flying
+				else Rules.TEMPEST_TEXT.equip
+			paint(row.item.buy, if flying then HUE.locked else row.item.hue)
+		else
+			price(row.item, row.kite.cost, have(eventSpec.event.currency))
+		end
+	end
+end
+player:GetAttributeChangedSignal("EventKites"):Connect(refreshEventKites)
+player:GetAttributeChangedSignal("EventKite"):Connect(refreshEventKites)
 -- Rebirth (prestige) has its own card: what you have, what the next one gives, what resets.
 local rebirthCard, rebirthList = list("Rebirth", HUE.rebirth)
 roots.rebirth = rebirthCard
@@ -1166,6 +1227,37 @@ local function refreshRebirth(balance: number)
 		`Resets {table.concat(Config.rebirth.reset, ", ")}. Keeps critters and zones.`,
 		HUE.locked
 	)
+	-- The milestone ladder (#976): every spec rung ticked off, the next one lit with a
+	-- progress bar; once the listed rungs are climbed the generated titles take over.
+	local rowOrder, nextRung = 4, RebirthPerks.next(Config, n)
+	local title = player:GetAttribute("RebirthTitle")
+	if title and title ~= "" then
+		rowOrder += 1
+		infoRow(rebirthInfo, rowOrder, "★", title, HUE.goals)
+	end
+	for _, rung in (Config.rebirth.perks :: any) or {} do
+		rowOrder += 1
+		local isNext = nextRung ~= nil and rung.at == nextRung.at
+		infoRow(
+			rebirthInfo,
+			order,
+			if rung.at <= n then "✓" elseif isNext then "→" else "·",
+			`{rung.at}: {Rules.perkLine(rung)}`,
+			if rung.at <= n then HUE.rebirth elseif isNext then HUE.goals else HUE.locked,
+			if isNext then math.clamp(n / rung.at, 0, 1) else nil
+		)
+	end
+	if nextRung and nextRung.perk == "title" then
+		rowOrder += 1
+		infoRow(
+			rebirthInfo,
+			order,
+			"→",
+			`{nextRung.at}: {Rules.perkLine(nextRung)}`,
+			HUE.goals,
+			math.clamp(n / nextRung.at, 0, 1)
+		)
+	end
 end
 local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function()
 	remotes.Rebirth:FireServer()
@@ -1240,6 +1332,7 @@ refreshPrices = function()
 	local cost = Config.rebirth.baseCost * Config.rebirth.growth ^ reborn
 	price(rebirthItem, math.floor(cost), have(Config.rebirth.currency))
 	refreshRebirth(have(Config.rebirth.currency))
+	refreshEventKites()
 end
 player:GetAttributeChangedSignal("Upgrade"):Connect(refreshUpgrade)
 -- Zone unlocked: a pop-up that bounces in, names the zone and its bonus, then fades.
@@ -1328,7 +1421,7 @@ remotes:WaitForChild("EggFumble").OnClientEvent:Connect(function()
 end)
 
 -- Index panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
-heading(petsPanel, 0, "Your critters - tap to equip")
+local petsHeading = heading(petsPanel, 0, "Your critters - tap to equip")
 local pets = section(petsPanel, 1)
 grid(pets)
 local items, trade, seenSync = {}, nil, false
@@ -1351,6 +1444,12 @@ local function refreshPets()
 			child:Destroy()
 		end
 	end
+	-- The real equip total (base + rebirth perks + Pet Slots pass), from the server (#989).
+	local worn, total = 0, player:GetAttribute("EquipSlots") or Config.inventory.slots
+	for _, item in items do
+		worn += if item.equipped then 1 else 0
+	end
+	petsHeading.Text = string.format(Rules.HUD_TEXT.equipped, worn, total)
 	for uid, item in items do
 		local offered = trade and table.find(trade.mine, uid)
 		local name = Rules.petName(Config, item.id)
@@ -1470,7 +1569,13 @@ local function reveal(item: any)
 	local hex = RewardFx.rarityColour(rarities, pet.rarity)
 	note("reveal", "?", hex)
 	task.delay(
-		Accessibility.tween(settings, RewardFx.revealSeconds(rarities, pet.rarity)),
+		Accessibility.tween(
+			settings,
+			Rules.hatchReveal( -- Fast Hatch halves the reveal
+				RewardFx.revealSeconds(rarities, pet.rarity),
+				player:GetAttribute("FastHatch") == true
+			)
+		),
 		function()
 			note("reveal", `{pet.rarity}: {pet.name}`, hex, 2)
 		end
@@ -1500,6 +1605,7 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	seenSync, items = true, synced or {}
 	refreshPets()
 end)
+player:GetAttributeChangedSignal("EquipSlots"):Connect(refreshPets)
 remotes.TradeSync.OnClientEvent:Connect(function(view)
 	if view and not trade and not petsCard.Visible then
 		Panels.toggle(roots, "pets") -- a trade opened: show what is on offer
@@ -2435,6 +2541,7 @@ task.spawn(function()
 		if eventOn ~= lastEventOn then -- the egg-odds panel and the quest tab follow the window
 			lastEventOn = eventOn
 			refreshOdds()
+			refreshPrices() -- and the Shop's event kites
 			renderQuests()
 		end
 		local days = function(s: number)
