@@ -276,6 +276,7 @@ return {
 		perk = { boost = 1, lasts = 600, name = "Gale-Head Aura" },
 		window = 300,
 	},
+	gust = { every = 30, jitter = 5, window = 1.2 },
 	inventory = { capacity = 50, slots = 3 },
 	liveops = {
 		events = {},

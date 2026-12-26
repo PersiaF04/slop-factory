@@ -99,6 +99,15 @@
       "properties": { "capacity": { "type": "integer", "minimum": 1 }, "slots": { "type": "integer", "minimum": 1 } }
     },
     "monetization": { "type": "object", "required": ["products", "passes"] },
+    "gust": {
+      "$comment": "Gust Riding (#852): a gust every `every` seconds, shifted up to `jitter` either way by the server's seed, lasting `window`; releasing a pull inside one is a Perfect Pull. Defaults fill when the block is missing.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "every": { "type": "number", "exclusiveMinimum": 0 },
+        "jitter": { "type": "number", "minimum": 0 },
+        "window": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
     "event": {
       "$comment": "Breeze Rush (#846): a timed race for the most server-confirmed train-currency gains; defaults fill when the block is missing.",
       "type": "object", "additionalProperties": false,

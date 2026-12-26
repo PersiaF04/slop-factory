@@ -109,6 +109,20 @@ local function checkEvent(spec: any, errors: { string })
 	spec.event = event
 end
 
+-- The optional `gust` block (#852, simulator only): the Gust Riding schedule. A gust every
+-- `every` seconds, shifted up to `jitter` either way, lasting `window`; gusts never overlap.
+local function checkGust(spec: any, errors: { string })
+	if spec.template ~= "simulator" then
+		return
+	end
+	local gust = spec.gust or {}
+	gust.every, gust.jitter, gust.window = gust.every or 30, gust.jitter or 5, gust.window or 1.2
+	if gust.window + 2 * gust.jitter >= gust.every then
+		table.insert(errors, "gust.every: must exceed gust.window + 2 * gust.jitter")
+	end
+	spec.gust = gust
+end
+
 -- Badge and leaderboard ids name save keys and DataStores, so they must be unique.
 local function checkCommon(spec: any, errors: { string })
 	for _, field in { "badges", "leaderboards" } do
@@ -604,6 +618,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	checkCommon(spec, errors)
 	checkLiveOps(spec, errors)
 	checkEvent(spec, errors)
+	checkGust(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then

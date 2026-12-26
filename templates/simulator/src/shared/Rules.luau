@@ -713,6 +713,79 @@ function Rules.rushBanner(config: any, now: number): string
 	return string.format(Rules.RUSH_TEXT.soon, math.ceil(left / 60))
 end
 
+-- Gust Riding (#852): hold to pull the kite string, release while a gust passes for a Perfect
+-- Pull. Gust k starts near k * every, shifted by up to `jitter` seconds from a hash of the
+-- server's seed, and lasts `window`. `config.gust` overrides the schedule (the spec fills it).
+Rules.GUSTS = { every = 30, jitter = 5, window = 1.2 }
+-- A perfect pays x`perfect`, +`step` per consecutive perfect up to x`max`; a miss pays x1 and
+-- resets the combo. Anti-macro: a hold within [minHold, maxHold], pulls at least `gap` apart.
+Rules.PULL = { perfect = 3, step = 1, max = 10, minHold = 0.3, maxHold = 5, gap = 1.5 }
+
+function Rules.gustSpec(config: any): any
+	local gust = (config :: any).gust or {}
+	return {
+		every = gust.every or Rules.GUSTS.every,
+		jitter = gust.jitter or Rules.GUSTS.jitter,
+		window = gust.window or Rules.GUSTS.window,
+	}
+end
+
+-- Gust k's start: deterministic in (seed, k), so the server and every client agree.
+local HASH_MOD = 2147483647
+local function gustStart(spec: any, seed: number, k: number): number
+	local h = (seed % HASH_MOD + k * 7919) % HASH_MOD
+	h = (h * 48271) % HASH_MOD
+	h = (h * 48271) % HASH_MOD
+	return k * spec.every + (h % 1000 / 999 * 2 - 1) * spec.jitter
+end
+
+-- The gust passing at `t` as { index, start, ends }, or nil between gusts.
+function Rules.gustAt(config: any, seed: number, t: number): any
+	local spec = Rules.gustSpec(config)
+	local k = math.floor(t / spec.every)
+	for index = k - 1, k + 1 do
+		local start = gustStart(spec, seed, index)
+		if t >= start and t < start + spec.window then
+			return { index = index, start = start, ends = start + spec.window }
+		end
+	end
+	return nil
+end
+
+-- When the next gust after `t` starts (GustSync, for the client to draw it coming).
+function Rules.nextGust(config: any, seed: number, t: number): number
+	local spec = Rules.gustSpec(config)
+	local k = math.floor(t / spec.every) - 1
+	while gustStart(spec, seed, k) <= t do
+		k += 1
+	end
+	return gustStart(spec, seed, k)
+end
+
+-- One release at server time `releasedAt` after holding `holdSeconds`. `state` is the
+-- player's { seed, combo, last }; an accepted pull updates its combo and last. Returns
+-- { perfect, multiplier, combo }, or nil and why ("short", "long", "fast") for a rejected one.
+function Rules.pull(
+	config: any,
+	state: any,
+	holdSeconds: number,
+	releasedAt: number
+): (any, string?)
+	local p = Rules.PULL
+	if holdSeconds < p.minHold then
+		return nil, "short"
+	elseif holdSeconds > p.maxHold then
+		return nil, "long"
+	elseif state.last and releasedAt - state.last < p.gap then
+		return nil, "fast"
+	end
+	local perfect = Rules.gustAt(config, state.seed, releasedAt) ~= nil
+	local combo = if perfect then (state.combo or 0) + 1 else 0
+	local multiplier = if perfect then math.min(p.max, p.perfect + (combo - 1) * p.step) else 1
+	state.combo, state.last = combo, releasedAt
+	return { perfect = perfect, multiplier = multiplier, combo = combo }
+end
+
 -- The live event schedule around `now` in framework LiveEvents form: this hour's and the next
 -- hour's Gust Hour, plus a +50% weekend breeze (Saturday and Sunday, UTC) as a D7 reason to
 -- come back. `LiveEvents` is the framework module (passed in so Rules stays require-free).

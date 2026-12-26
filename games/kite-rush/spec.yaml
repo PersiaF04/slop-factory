@@ -25,6 +25,10 @@ publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 922
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
 currencies: [Breeze, Gems]
 train: { currency: Breeze, base: 1, cooldown: 0.2 }
+# Gust Riding (#852): hold to pull the string, release in a gust for a Perfect Pull (x3, up to
+# x10 on a streak). A gust about every 30 s, up to 5 s early or late, lasting 1.2 s. Paced with
+# the sim at its worst case (every gust caught at x10 on top of training): Starfall stays on day 12.
+gust: { every: 30, jitter: 5, window: 1.2 }
 # Eight zones (#793; ids and names match the map). Each sells its own egg in Breeze; zones 6+
 # also need rebirths, so progress climbs on two axes. Tuned with `lune run tools/sim -- <spec>
 # --days 14`: Storm Peak in about an hour of play, Sunset Reef on day 3, Starfall Summit on day 13

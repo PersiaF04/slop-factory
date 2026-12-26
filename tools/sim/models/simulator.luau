@@ -75,7 +75,9 @@ end
 function Model.income(state: any): number
 	local data = { rebirths = state.rebirths, upgrade = state.upgrade }
 	local stack = Rules.stack(state.config, data, state.pets, 0)
-	return Rules.trainGain(state.config, bestZone(state), Multipliers.total(stack)) * state.clicks
+	local gain = Rules.trainGain(state.config, bestZone(state), Multipliers.total(stack))
+	-- Gust Riding's worst case for pacing (#852): every gust caught at x10, on top of training.
+	return gain * (state.clicks + Rules.PULL.max / Rules.gustSpec(state.config).every)
 end
 
 function Model.goals(state: any): { any }
