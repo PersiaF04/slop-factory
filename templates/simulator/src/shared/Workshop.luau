@@ -6,6 +6,10 @@ local Workshop = {}
 
 Workshop.SLOTS = { "sail", "frame", "tail", "charm" }
 
+-- A shiny part's save id is its part id plus this mark, which a part id can never hold, so a
+-- shiny counts apart from its plain twin in `parts` and names itself in a kite's `parts`.
+Workshop.SHINY = "*"
+
 export type Part = { id: string, name: string, slot: string, rarity: string, bonus: number }
 export type Kite = { parts: { [string]: string }, bonus: number, flown: boolean? }
 
@@ -30,6 +34,23 @@ function Workshop.validate(spec: any, rarities: { string }): { string }
 	end
 	if type(spec.dropChance) ~= "number" or spec.dropChance <= 0 or spec.dropChance > 1 then
 		table.insert(errors, "dropChance: needs a number above 0 and at most 1")
+	end
+	local shiny = spec.shiny
+	if shiny then
+		if type(shiny.chance) ~= "number" or shiny.chance <= 0 or shiny.chance > 1 then
+			table.insert(errors, "shiny.chance: needs a number above 0 and at most 1")
+		end
+		if type(shiny.mult) ~= "number" or shiny.mult <= 1 then
+			table.insert(errors, "shiny.mult: needs a number above 1")
+		end
+		if #(shiny.rarities or {}) == 0 then
+			table.insert(errors, "shiny.rarities: needs at least one rarity")
+		end
+		for _, rarity in shiny.rarities or {} do
+			if not table.find(rarities, rarity) then
+				table.insert(errors, `shiny.rarities: unknown {rarity}`)
+			end
+		end
 	end
 	for _, slot in Workshop.SLOTS do
 		if not filled[slot] then
@@ -64,23 +85,36 @@ function Workshop.drop(
 	return nil
 end
 
+-- Whether a dropped `part` comes shiny: its rarity is one of the spec's `shiny.rarities` and
+-- `roll` (0-1) lands under `shiny.chance`. Never without a `shiny:` block.
+function Workshop.isShiny(spec: any, part: Part, roll: number): boolean
+	local shiny = spec.shiny
+	return shiny ~= nil and table.find(shiny.rarities, part.rarity) ~= nil and roll < shiny.chance
+end
+
 -- Crafts a kite from `pick` (slot -> part id) when each slot names an owned part that fits it.
--- A refused craft spends nothing. The kite's bonus is its parts' sum. Returns it, or nil and why.
+-- A refused craft spends nothing. The kite's bonus is its parts' sum, a shiny part's (an id
+-- ending in Workshop.SHINY) times `shiny.mult`. Returns it, or nil and why.
 function Workshop.craft(spec: any, data: any, pick: { [string]: string }): (Kite?, string?)
 	local owned, bonus, byId: { [string]: Part } = data.parts or {}, 0, {}
 	for _, part in spec.parts do
 		byId[part.id] = part
 	end
 	for _, slot in Workshop.SLOTS do
-		local part: Part? = byId[pick[slot] or ""]
+		local id = pick[slot] or ""
+		local plain = string.gsub(id, "%" .. Workshop.SHINY .. "$", "")
+		local shiny = plain ~= id
+		local part: Part? = byId[plain]
 		if not part then
 			return nil, `no {slot} chosen`
 		elseif part.slot ~= slot then
 			return nil, `{part.id} is not a {slot}`
-		elseif (owned[part.id] or 0) < 1 then
-			return nil, `no {part.id} owned`
+		elseif shiny and not (spec.shiny and table.find(spec.shiny.rarities, part.rarity)) then
+			return nil, `{part.id} has no shiny`
+		elseif (owned[id] or 0) < 1 then
+			return nil, `no {id} owned`
 		else
-			bonus += part.bonus
+			bonus += if shiny then part.bonus * spec.shiny.mult else part.bonus
 		end
 	end
 	local parts = {}
