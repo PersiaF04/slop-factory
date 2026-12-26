@@ -2701,7 +2701,7 @@ dress(hint, HUE.train)
 -- The Goal hints setting hides the goal rail and hint line; unparenting keeps their own
 -- updates from showing them again.
 applyHints = function()
-	local home = if settings.goalHints == false then nil else gui
+	local home = if settings.goalHints == true then gui else nil
 	hint.Parent = home
 	for _, slot in slots do
 		slot.frame.Parent = home
