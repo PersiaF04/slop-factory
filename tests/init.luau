@@ -38,6 +38,7 @@ local SPECS = {
 	ThirdPartyNotices = require("./ThirdPartyNotices.spec"),
 	Economy = require("./Economy.spec"),
 	Rebirth = require("./Rebirth.spec"),
+	RebirthPerks = require("./RebirthPerks.spec"),
 	Receipts = require("./Receipts.spec"),
 	Catalogue = require("./Catalogue.spec"),
 	Monetization = require("./Monetization.spec"),

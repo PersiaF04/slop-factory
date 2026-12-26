@@ -9,6 +9,7 @@
       "Simulator": {
         "$className": "Folder",
         "Gust": { "$path": "../../templates/simulator/src/shared/Gust.luau" },
+        "RebirthPerks": { "$path": "../../templates/simulator/src/shared/RebirthPerks.luau" },
         "Rules": { "$path": "../../templates/simulator/src/shared/Rules.luau" },
         "Skin": { "$path": "../../templates/simulator/src/shared/Skin.luau" },
         "SkyJourney": { "$path": "../../templates/simulator/src/shared/SkyJourney.luau" },
