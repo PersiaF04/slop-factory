@@ -59,6 +59,12 @@ return function(t)
 		local spawn = roblox.CFrame.new(0, 10, 0)
 		local built = SpawnBoards.build(config, Rules, roblox, roblox.Instance.new("Folder"), spawn)
 		t.expect(built.friend.Text == Rules.friendSign(config), "the friend sign")
+		for _, label in { built.friend, built.update } do
+			local gui, part = label.Parent, label.Parent.Parent
+			local toPad = (spawn.Position - part.CFrame.Position).Unit
+			t.expect(gui.Face == roblox.Enum.NormalId.Front, "text on the front face")
+			t.expect(part.CFrame.LookVector:Dot(toPad) > 0, `{part.Name} faces the pad`)
+		end
 		t.expect(#built.pedestals == 3 and built.prompt == nil, "three pedestals, no prompt yet")
 		SpawnBoards.tick(config, Rules, built, config.nextUpdate.at - 61)
 		t.expect(built.update.Text:find("00:01:01", 1, true) ~= nil, built.update.Text)

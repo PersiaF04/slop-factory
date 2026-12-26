@@ -1596,8 +1596,8 @@ Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
 
 -- Spawn boards (#888): the friend sign, the next-update countdown and the rebirth board's
 -- top-3 podium around the live spawn pad. The countdown ticks each second.
-if spawnPad then
-	local boards = SpawnBoards.build(Config, Rules, rbx, world.root, spawnPad.CFrame)
+if spawnAt then
+	local boards = SpawnBoards.build(Config, Rules, rbx, spawnHome, spawnAt)
 	local update = Rules.nextUpdate(Config)
 	workspace:SetAttribute("NextUpdateAt", update and update.at)
 	workspace:SetAttribute("NextUpdateEvent", update and update.eventId)
