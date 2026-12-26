@@ -49,16 +49,16 @@ unlock.overlay, unlock.group = true, "front"
 -- pop-up at its end; both draw over the HUD in the same front group.
 local rushBoard = slot(0.56, 0.24, 0.5, 0.44, 0.5, 0, 24) -- "3. Playername12345678 999.9K"
 rushBoard.text[2], rushBoard.overlay, rushBoard.group = 4, true, "front"
-local rushWon = slot(0.9, 0.14, 0.5, 0.3, 0.5, 0.5, 40) -- wraps to two lines
-rushWon.text[2], rushWon.overlay, rushWon.group = 2, true, "front"
--- Kite Race (#888): a live place + progress pill while a round runs, and the podium pop-up
--- at the finish; the pill sits under the AFK banner's line, the card joins the front group.
+-- Kite Race (#888): a live place + progress pill while a round runs, under the AFK banner.
 local raceLine = slot(0.56, 0.06, 0.5, 0.7, 0.5, 0, 24) -- "#2 of 5 · 640/1500"
-local raceWon = slot(0.9, 0.14, 0.5, 0.62, 0.5, 0.5, 40)
+-- Win pop-ups (#973): Rush's winner and Race's podium share one slim toast under the
+-- notice line — never mid-screen, hidden after 4 s. A front overlay, so it may sit over
+-- the measured lines beneath it.
+local toast = slot(0.6, 0.12, 0.5, 0.21, 0.5, 0, 26)
+toast.text[2], toast.overlay, toast.group = 2, true, "front"
 -- Tangle duels (#852 G): the swinging-marker bar both tangled players tap, over the HUD.
 local tangleBar = slot(0.6, 0.12, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap when it's centred!"
 tangleBar.overlay, tangleBar.group = true, "front"
-raceWon.text[2], raceWon.overlay, raceWon.group = 2, true, "front"
 
 return {
 	bar = slot(0.45, 0.06, 0.02, 0.09, 0, 0, 18), -- "1.2K Breeze 12 Gems"
@@ -86,9 +86,8 @@ return {
 	panel = panel,
 	unlock = unlock,
 	rushBoard = rushBoard,
-	rushWon = rushWon,
 	raceLine = raceLine,
-	raceWon = raceWon,
+	toast = toast,
 	tangleBar = tangleBar,
 	train = tap(0.26, 0.16, 0.5, 1, 5),
 	combo = slot(0.28, 0.08, 0.84, 1, 0.5, 1, 9), -- "Combo x25", beside Train
