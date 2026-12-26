@@ -210,7 +210,8 @@
       "properties": {
         "name": { "type": "string", "minLength": 1 },
         "currency": { "type": "string" },
-        "cost": { "type": "integer", "minimum": 1 }
+        "cost": { "type": "integer", "minimum": 1 },
+        "first": { "type": "integer", "minimum": 1, "$comment": "Price of a new save's first hatch (#888: first hatch inside 45 s); cost after that." }
       }
     },
     "upgrade": {
