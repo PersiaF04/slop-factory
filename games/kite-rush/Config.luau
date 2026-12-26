@@ -496,10 +496,10 @@ return {
 		egg = {
 			cost = 1500,
 			critters = {
-				{ id = "caped_crow", name = "Caped Crow", odds = 50, power = 0.8 },
-				{ id = "laser_pug", name = "Laser Pug", odds = 30, power = 1 },
-				{ id = "storm_frog", name = "Storm Frog", odds = 14, power = 1.3 },
-				{ id = "sticky_spider", name = "Sticky Spider", odds = 5.9, power = 1.8 },
+				{ id = "caped_crow", name = "Captain Caw", odds = 50, power = 0.8 },
+				{ id = "laser_pug", name = "Iron Pug", odds = 30, power = 1 },
+				{ id = "storm_frog", name = "Thunder Frog", odds = 14, power = 1.3 },
+				{ id = "sticky_spider", name = "Web Spider", odds = 5.9, power = 1.8 },
 				{
 					id = "mini_sovereign",
 					name = "Mini-Sovereign",
@@ -522,7 +522,7 @@ return {
 				bounces = 3,
 				cost = 5000,
 				id = "frisbee",
-				name = "Unbreakium Frisbee",
+				name = "Voidsteel Frisbee",
 				perk = "Super-bounce: landings bounce 1.8x, up to 3 times",
 			},
 			{
@@ -538,7 +538,7 @@ return {
 				bonus = 3,
 				cost = 35000,
 				id = "cloak",
-				name = "Sovereign's Foil Cloak",
+				name = "Sovereign's Tin Cloak",
 				perk = "Glide 2.5x longer, crinkly foil trail",
 				sink = 0.4,
 				trail = true,

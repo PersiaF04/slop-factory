@@ -269,19 +269,19 @@ event:
   earn: { perTap: 1, pinataHit: 25, pinataBreak: 500 }
   raid: { every: 3600, length: 180, warn: 300, shields: 3, perPlayer: 2, taps: 40, dive: 10, join: 1000, perShield: 150, win: 2500, winMinutes: 10 }
   kites:
-    - { id: frisbee, name: Unbreakium Frisbee, cost: 5000, bonus: 1.5, perk: "Super-bounce: landings bounce 1.8x, up to 3 times", bounce: 1.8, bounces: 3 }
+    - { id: frisbee, name: Voidsteel Frisbee, cost: 5000, bonus: 1.5, perk: "Super-bounce: landings bounce 1.8x, up to 3 times", bounce: 1.8, bounces: 3 }
     - { id: hammer, name: Lightning Hammer, cost: 20000, bonus: 2, perk: "Glide x1.6 speed; jump mid-glide to dive", glideSpeed: 1.6, dive: true }
-    - { id: cloak, name: "Sovereign's Foil Cloak", cost: 35000, bonus: 3, perk: "Glide 2.5x longer, crinkly foil trail", sink: 0.4, trail: true }
+    - { id: cloak, name: "Sovereign's Tin Cloak", cost: 35000, bonus: 3, perk: "Glide 2.5x longer, crinkly foil trail", sink: 0.4, trail: true }
   egg:
     name: Heroic Critter Egg
     cost: 1500
     triple: 4200
     pity: { every: 25, atLeast: storm_frog }
     critters:
-      - { id: caped_crow, name: Caped Crow, odds: 50, power: 0.8 }
-      - { id: laser_pug, name: Laser Pug, odds: 30, power: 1.0 }
-      - { id: storm_frog, name: Storm Frog, odds: 14, power: 1.3 }
-      - { id: sticky_spider, name: Sticky Spider, odds: 5.9, power: 1.8 }
+      - { id: caped_crow, name: Captain Caw, odds: 50, power: 0.8 }
+      - { id: laser_pug, name: Iron Pug, odds: 30, power: 1.0 }
+      - { id: storm_frog, name: Thunder Frog, odds: 14, power: 1.3 }
+      - { id: sticky_spider, name: Web Spider, odds: 5.9, power: 1.8 }
       - { id: mini_sovereign, name: Mini-Sovereign, odds: 0.1, power: 5, secret: true }
   quests:
     - { id: stitched, text: "Something's Stitched: glide from the first chunk to the second", kind: glideChunk, target: 1, reward: { currency: Static, amount: 500 } }

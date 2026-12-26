@@ -493,7 +493,8 @@ return function(t)
 		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
 		local taps = {}
 		for name, slot in Slots do
-			if slot.tap then
+			-- afk slots belong to the AFK place's own HUD (#972), never the main game's.
+			if slot.tap and not slot.afk then
 				table.insert(taps, name)
 			end
 		end

@@ -122,4 +122,128 @@ function Patchwork.save(items: { any }, props: { string }): () -> ()
 	end
 end
 
+Patchwork.SEAM = { { 120, 255, 140 }, { 190, 90, 255 } } -- neon stitches, alternating
+
+-- The hand-built map's islands as plan nodes, from its tags: the hub is the Model holding the
+-- Spawn parts, anchored at their middle; zone k is the hub's sibling Model nearest its
+-- ZoneSpawn (`zone` attribute k), anchored where that bridge lands. Parts under `skip` (the
+-- template's own world) don't count; `arcade` (the plaza's top) is stitched in first.
+function Patchwork.find(tags: any, skip: any?, arcade: any?): ({ Node }, { [string]: any })
+	local function tagged(tag: string): { any }
+		local found = {}
+		for _, item in tags:GetTagged(tag) do
+			if item:IsA("BasePart") and not (skip and item:IsDescendantOf(skip)) then
+				table.insert(found, item)
+			end
+		end
+		return found
+	end
+	local nodes, models = {}, {}
+	local function add(name: string, at: any, model: any?) -- no model: fixed
+		models[name] = model
+		table.insert(
+			nodes,
+			{ name = name, at = { x = at.X, y = at.Y, z = at.Z }, fixed = not model }
+		)
+	end
+	local spawns = tagged("Spawn")
+	local hub = spawns[1] and spawns[1]:FindFirstAncestorWhichIsA("Model")
+	if not hub or not hub.Parent then
+		return {}, {}
+	end
+	if arcade then
+		add("Arcade", arcade)
+	end
+	local sum = Vector3.zero
+	for _, spawn in spawns do
+		sum += spawn.Position + spawn.Size * Vector3.yAxis / 2
+	end
+	add(hub.Name, sum / #spawns, hub)
+	local pads = tagged("ZoneSpawn")
+	table.sort(pads, function(a, b)
+		return (a:GetAttribute("zone") or 0) < (b:GetAttribute("zone") or 0)
+	end)
+	for _, pad in pads do
+		local best, far = nil, math.huge
+		for _, island in hub.Parent:GetChildren() do
+			local d = island:IsA("Model") and (island:GetPivot().Position - pad.Position).Magnitude
+			if d and d < far and not models[island.Name] then
+				best, far = island, d
+			end
+		end
+		if best then
+			add(best.Name, pad.Position + pad.Size * Vector3.yAxis / 2, best)
+		end
+	end
+	return nodes, models
+end
+
+-- Builds a plan into the world and returns its exact undo. Island parts are anchored, so each
+-- one turns about its island's anchor. `rbx` holds the engine types (@lune/roblox in specs).
+function Patchwork.apply(plan: any, models: { [string]: any }, rbx: any, parent: any): () -> ()
+	local v, undos = rbx.Vector3.new, {}
+	local function rgb(c: { number }): any
+		return rbx.Color3.fromRGB(c[1], c[2], c[3])
+	end
+	for name, move in plan.islands do
+		local parts = {}
+		for _, part in models[name]:GetDescendants() do
+			if part:IsA("BasePart") then
+				table.insert(parts, part)
+			end
+		end
+		table.insert(undos, Patchwork.save(parts, { "CFrame" }))
+		local at = v(move.at.x, move.at.y, move.at.z)
+		local turn = rbx.CFrame.new(at + v(0, move.lift, 0))
+			* rbx.CFrame.Angles(math.rad(move.tilt.x), 0, math.rad(move.tilt.z))
+			* rbx.CFrame.new(-at)
+		for _, part in parts do
+			part.CFrame = turn * part.CFrame
+		end
+	end
+	local sky = rbx.Instance.new("Folder")
+	sky.Name = "PatchworkSky"
+	for _, seam in plan.seams do
+		for k = 2, #seam do
+			local a, b =
+				v(seam[k - 1].x, seam[k - 1].y, seam[k - 1].z), v(seam[k].x, seam[k].y, seam[k].z)
+			local plank = rbx.Instance.new("Part")
+			plank.Name, plank.Anchored, plank.Material = "Seam", true, rbx.Enum.Material.Neon
+			plank.Size = v(8, 1, (b - a).Magnitude + 6) -- overlapping, so corners have no gaps
+			plank.CFrame = rbx.CFrame.lookAt((a + b) / 2, b) * rbx.CFrame.new(0, -0.5, 0)
+			plank.Color, plank.Parent = rgb(Patchwork.SEAM[k % 2 + 1]), sky
+		end
+	end
+	sky.Parent = parent
+	return function()
+		for i = #undos, 1, -1 do
+			undos[i]()
+		end
+		sky:Destroy()
+	end
+end
+
+-- Server wiring: re-checks the event every CHECK seconds against this place's id.
+function Patchwork.start(config: any, Rules: any, rbx: any, skip: any?, arcade: any?)
+	local models = {}
+	local watch = Patchwork.watch(config, Rules, game.PlaceId, {
+		nodes = function()
+			local nodes
+			nodes, models = Patchwork.find(game:GetService("CollectionService"), skip, arcade)
+			return nodes
+		end,
+		apply = function(plan)
+			return Patchwork.apply(plan, models, rbx, workspace)
+		end,
+	})
+	task.spawn(function()
+		while true do
+			xpcall(watch.tick, function(err)
+				warn("Patchwork Sky:", err)
+			end, os.time())
+			task.wait(Patchwork.CHECK)
+		end
+	end)
+end
+
 return Patchwork
