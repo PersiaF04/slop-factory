@@ -31,6 +31,7 @@ local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
+local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
@@ -1878,6 +1879,46 @@ questSync.OnClientEvent:Connect(function(slates)
 	questSlates = slates
 	renderQuests()
 end)
+
+-- Sky Journey card (#852 lane E): a kite button on Rebirth's column opens the winding path
+-- PaperUi.journeyPath draws. JourneySync pushes the save's {points, claimed}; the card's
+-- claim kite fires ClaimJourney, and the answering sync repaints the track. No journey
+-- block in the spec means no opener and no remotes, so the whole card is skipped.
+if Config.journey then
+	local journeySync = remotes:WaitForChild("JourneySync") :: RemoteEvent
+	remotes:WaitForChild("ClaimJourney")
+	local journeyCard, journeyList = list(Rules.JOURNEY_TEXT.title, HUE.zone)
+	roots.journey = journeyCard
+	local journeyBody = section(journeyList, 1)
+	local path, setJourney = PaperUi.journeyPath(env, {
+		name = "SkyJourney",
+		size = 10, -- nodes in view; journeyStart slides the window to the next one
+		claimText = Rules.JOURNEY_TEXT.claim,
+		onClaim = function()
+			remotes.ClaimJourney:FireServer()
+		end,
+	})
+	path.Size = UDim2.new(1, 0, 0, 240) -- device-check: ignore (inside a slot-placed card)
+	path.Parent = journeyBody
+	local journeyState: any = { points = 0, claimed = 0 }
+	local renderJourney = function()
+		local node, reached, progress = SkyJourney.next(Config.journey, { journey = journeyState })
+		local prize = if node
+			then Rules.questReward(SkyJourney.reward(Config.journey, node))
+			else Rules.JOURNEY_TEXT.done
+		setJourney(node, reached, progress, Config.journey.nodes, prize)
+	end
+	journeySync.OnClientEvent:Connect(function(state: any)
+		if type(state) == "table" then
+			journeyState = state
+		end
+		renderJourney()
+	end)
+	button(Rules.HUD_TEXT.journey, Slots.journeyButton, function()
+		Panels.toggle(roots, "journey")
+		renderJourney()
+	end, HUE.zone)
+end
 
 -- DEV-only tuning overlay (#587): Studio or the DEV place; read-only, so nothing reaches the server.
 local rate = DevOverlay.rate()
