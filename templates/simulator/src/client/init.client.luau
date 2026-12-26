@@ -1206,9 +1206,7 @@ make("UIListLayout", {
 }, tabRow)
 local renderQuests: () -> () = function() end
 for i, span in Quests.SPANS do
-	local label = if span == "daily"
-		then Rules.QUEST_TEXT.challenges
-		else Rules.QUEST_TEXT.weekly
+	local label = if span == "daily" then Rules.QUEST_TEXT.challenges else Rules.QUEST_TEXT.weekly
 	local tab = button(label, tabRow, function()
 		questTab = span
 		renderQuests()
@@ -1265,21 +1263,28 @@ renderQuests = function()
 	local slate = questSlates and questSlates[questTab]
 	for i, pick in (slate and slate.picks) or {} do
 		local have = math.floor(slate.progress[pick.id] or 0)
-		local goal = `{Rules.questText(pick, Config.train.currency)} → {Rules.questReward(pick.reward)}`
+		local goal =
+			`{Rules.questText(pick, Config.train.currency)} → {Rules.questReward(pick.reward)}`
 		if slate.claimed[pick.id] then
 			infoRow(questBody, i, text.icons.done, `{goal} — {text.claimed}`, HUE.locked)
 		elseif have >= pick.goal then
-			local row = button(`{text.claim}: {Rules.questReward(pick.reward)}`, questBody, function()
-				remotes.ClaimQuest:FireServer(pick.id)
-				sfx.play("buy")
-				Feedback.play(
-					gui,
-					"Quest",
-					"reward",
-					{ amount = pick.reward.amount, target = presentButton, settings = settings }
-				)
-			end, HUE.train)
-			(row.Parent :: any).LayoutOrder = i -- order on the wrap, as button() returns the face
+			local row = button(
+				`{text.claim}: {Rules.questReward(pick.reward)}`,
+				questBody,
+				function()
+					remotes.ClaimQuest:FireServer(pick.id)
+					sfx.play("buy")
+					Feedback.play(
+						gui,
+						"Quest",
+						"reward",
+						{ amount = pick.reward.amount, target = presentButton, settings = settings }
+					)
+				end,
+				HUE.train
+			)
+			local wrap: any = row.Parent -- order on the wrap, as button() returns the face
+			wrap.LayoutOrder = i
 		else
 			local icon = text.icons[pick.kind] or "⭐"
 			infoRow(questBody, i, icon, `{goal}   {have}/{pick.goal}`, HUE.goals, have / pick.goal)
