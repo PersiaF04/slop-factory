@@ -16,7 +16,8 @@
         "Config": { "$path": "Config.luau" }
       },
       "EggMeshes": { "$path": "assets/EggMeshes" },
-      "KiteMeshes": { "$path": "assets/KiteMeshes" }
+      "KiteMeshes": { "$path": "assets/KiteMeshes" },
+      "PetMeshes": { "$path": "assets/PetMeshes" }
     },
     "ServerScriptService": { "Server": { "$path": "../../templates/simulator/src/server" } },
     "StarterPlayer": { "StarterPlayerScripts": {
