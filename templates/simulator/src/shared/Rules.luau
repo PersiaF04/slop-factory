@@ -949,6 +949,44 @@ end
 -- Gust Catch (#888): `stars` stars rain for `window` seconds each `every`; a caught star pays
 -- `pay` un-multiplied trains through the gain path, and the window total feeds the leaderboard.
 Rules.CATCH_TEXT = { name = "Gust Catch", left = "%ds", caught = "%d stars" }
+-- Limited-time event (#981): whether it runs now and the seconds left (or until it starts).
+-- `devAlways` keeps it on in the Dev place so it can be played before the real window.
+function Rules.event(config: any, now: number, placeId: number?): (boolean, number)
+	local event = config.event
+	if not event then
+		return false, 0
+	end
+	local dev = config.publish and placeId == config.publish.devPlaceId
+	if event.devAlways and dev then
+		return true, math.max(0, event.ends - now)
+	end
+	if now < event.starts then
+		return false, event.starts - now
+	end
+	return now < event.ends, math.max(0, event.ends - now)
+end
+-- The event's boss raid clock: "warn" for `warn` seconds before each raid, "on" for `length`,
+-- otherwise "off"; with the seconds until the phase changes.
+function Rules.raid(config: any, now: number): (string, number)
+	local raid = (config.event or {}).raid
+	if not raid then
+		return "off", 0
+	end
+	local into = now % raid.every
+	if into < raid.length then
+		return "on", raid.length - into
+	end
+	local untilNext = raid.every - into
+	if untilNext <= (raid.warn or 0) then
+		return "warn", untilNext
+	end
+	return "off", untilNext - (raid.warn or 0)
+end
+-- Shields a raid starts with: `shields` plus `perPlayer` for each player in the server.
+function Rules.raidShields(config: any, players: number): number
+	local raid = (config.event or {}).raid or {}
+	return (raid.shields or 3) + (raid.perPlayer or 2) * players
+end
 -- Whether stars are falling and the seconds until the next window (same clock as the piñata).
 function Rules.gustCatch(config: any, now: number): (boolean, number)
 	local gust = Rules.minigames(config).gust
