@@ -18,16 +18,35 @@ local Panels = require(ReplicatedStorage.Framework.Panels)
 local Rules = require(ReplicatedStorage.Raise.Rules)
 local Slots = require(ReplicatedStorage.Raise.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
+local Theme = require(ReplicatedStorage.Framework.Theme)
 local Topbar = require(ReplicatedStorage.Framework.Topbar)
+local Ui = require(ReplicatedStorage.Framework.Ui)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local remotes = ReplicatedStorage:WaitForChild("RaiseRemotes")
-local player = Players.LocalPlayer
-local accent = Color3.fromHex(Config.theme.accent)
 local primary = Color3.fromHex(Config.theme.primary)
+local player = Players.LocalPlayer
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "RaiseUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+-- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+-- A fresh Palette literal (secondary optional): the strict checker rejects Config's sealed
+-- two-field table where a Palette is expected.
+local palette: Theme.Palette = { primary = Config.theme.primary, accent = Config.theme.accent }
+local env = {
+	rbx = {
+		Instance = Instance,
+		UDim2 = UDim2,
+		UDim = UDim,
+		Color3 = Color3,
+		Enum = Enum,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	},
+	theme = Theme.fromSpec(palette, style),
+	tweens = game:GetService("TweenService"),
+}
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
 -- which Feedback plays honour (#340).
@@ -72,10 +91,7 @@ local function make(
 		(o :: any)[key] = value
 	end
 	if o:IsA("TextLabel") or o:IsA("TextButton") then
-		(o :: any).Font = (Enum.Font :: any)[style.font]
-		local stroke = Instance.new("UIStroke")
-		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
-			style.outline, Enum.ApplyStrokeMode.Border, o
+		Ui.ink(env, o, "body")
 		local limit = Instance.new("UITextSizeConstraint")
 		limit.MinTextSize, limit.Parent = 14, o -- readable on phones
 	end
@@ -84,7 +100,6 @@ local function make(
 end
 
 local function wire(b: TextButton, onTap: () -> ()): TextButton
-	make("UICorner", b, {})
 	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
 	b.Activated:Connect(function()
 		Feedback.play(gui, "Tap", "tap", { target = b, settings = settings })
@@ -93,8 +108,11 @@ local function wire(b: TextButton, onTap: () -> ()): TextButton
 	return b
 end
 local function button(text: string, slot: Fit.Slot, i: number, onTap: () -> ()): TextButton
-	local props = { Text = text, TextScaled = true, BackgroundColor3 = accent }
-	return wire(make("TextButton", gui, props, slot, i), onTap)
+	local wrap, b = Ui.button(env, { text = text })
+	Fit.apply(wrap, slot, i)
+	wrap.Parent = gui
+	b.TextScaled = true
+	return wire(b, onTap)
 end
 
 -- The shop and the wardrobe share the panel slot, one row per entry.
@@ -116,9 +134,10 @@ local function panel(name: string): Frame
 end
 local function row(frame: Frame, i: number, text: string, onTap: () -> ()): TextButton
 	local height = 1 / Slots.panel.rows - 0.02
-	local props = { Text = text, TextScaled = true, BackgroundColor3 = accent, LayoutOrder = i }
-	props.Size = UDim2.fromScale(1, height)
-	return wire(make("TextButton", frame, props), onTap)
+	local _, b = Ui.button(env, { text = text })
+	b.TextScaled, b.LayoutOrder, b.Size = true, i, UDim2.fromScale(1, height)
+	b.Parent = frame
+	return wire(b, onTap)
 end
 
 local header = make("TextLabel", gui, { TextScaled = true }, Slots.header)
