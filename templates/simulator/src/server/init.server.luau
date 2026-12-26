@@ -793,6 +793,11 @@ local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, world))
 end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+-- The Patchwork Sky (#981): while the event is on, the map's islands are torn up and stitched
+-- (before the raid, which stands on the fortress it builds).
+if spec.event then
+	require(script.Patchwork).start(Config, Rules, rbx, world.root)
+end
 local artPets = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
 -- A game's own pet models (games/<slug>/assets/PetMeshes/<petId>) come first, at 3 studs:
 -- detailed generated critters read better a little bigger than the 2-stud balls.

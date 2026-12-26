@@ -74,6 +74,7 @@ local SPECS = {
 	Patchwork = require("./Patchwork.spec"),
 	PatchworkBuild = require("./PatchworkBuild.spec"),
 	PatchworkApply = require("./PatchworkApply.spec"),
+	PatchworkGather = require("./PatchworkGather.spec"),
 	RaidServer = require("./RaidServer.spec"),
 	Race = require("./Race.spec"),
 	Catch = require("./Catch.spec"),

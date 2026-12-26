@@ -368,4 +368,117 @@ function Patchwork.apply(rbx: any, plan: any, found: any, lighting: any, parent:
 	end
 end
 
+-- The island model a landing part belongs to: its ancestor named "<zone>_...", else the one
+-- of that name anywhere in its map (a route's pad sits beside its island, not in it).
+function Patchwork.islandOf(part: any, zone: number): any?
+	local top, at = nil, part.Parent
+	while at and at.Parent do
+		if at:IsA("Model") then
+			if at.Name:match("^(%d+)_") == tostring(zone) then
+				return at
+			end
+			top = at
+		end
+		at = at.Parent
+	end
+	for _, model in if top then top:GetDescendants() else {} do
+		if model:IsA("Model") and model.Name:match("^(%d+)_") == tostring(zone) then
+			return model
+		end
+	end
+	return nil
+end
+
+-- The map's islands, their landing pads and the bridge ends, from the Spawn and ZoneSpawn
+-- tags (`zone` attribute; the hub is zone 1). A pad's "Route_<a>_<b>" folder is its bridge:
+-- the pad is its end on b, its deck part nearest a's anchor the end on a.
+function Patchwork.gather(tagged: (string) -> { any }, skip: any): (any, any, any)
+	local found, islands, ends, anchors = { models = {}, landings = {} }, {}, {}, {}
+	local function add(zone: number, part: any, anchor: any)
+		local model = Patchwork.islandOf(part, zone)
+		if model and not found.models[zone] then
+			local box, size = model:GetBoundingBox()
+			found.models[zone], anchors[zone] = model, anchor
+			local centre, radius = Vector3.new(box.X, anchor.Y, box.Z), math.max(size.X, size.Z) / 2
+			local entry = { id = zone, pivot = model:GetPivot(), centre = centre, radius = radius }
+			entry.anchor = anchor
+			table.insert(islands, entry)
+		end
+	end
+	local function mapped(tag: string): { any }
+		local out = {}
+		for _, part in tagged(tag) do
+			if part:IsA("BasePart") and not part:IsDescendantOf(skip) then
+				table.insert(out, part)
+			end
+		end
+		return out
+	end
+	local spawns, sum = mapped("Spawn"), Vector3.zero
+	for _, part in spawns do
+		sum += part.Position
+	end
+	if spawns[1] then
+		add(1, spawns[1], sum / #spawns)
+	end
+	local pads = mapped("ZoneSpawn")
+	for _, pad in pads do
+		local zone = pad:GetAttribute("zone")
+		if type(zone) == "number" then
+			add(zone, pad, pad.Position)
+			table.insert(found.landings, { zone = zone, part = pad })
+		end
+	end
+	local function top(part: any): any
+		return part.Position + Vector3.new(0, part.Size.Y / 2, 0)
+	end
+	for _, pad in pads do
+		local a, b = pad.Parent.Name:match("^Route_(%d+)_(%d+)$")
+		local from = anchors[tonumber(a) or 0]
+		local best, bestD = nil, math.huge
+		for _, deck in if from then pad.Parent:GetDescendants() else {} do
+			local d = deck:IsA("BasePart")
+				and deck.Size.X * deck.Size.Z >= 16
+				and (deck.Position - from).Magnitude
+			if d and d < bestD then
+				best, bestD = deck, d
+			end
+		end
+		local flat = best and (top(pad) - top(best)) * Vector3.new(1, 0, 1)
+		if flat and flat.Magnitude > 1 then
+			table.insert(ends, { island = tonumber(b), at = top(pad), toward = flat.Unit })
+			table.insert(ends, { island = tonumber(a), at = top(best), toward = -flat.Unit })
+		end
+	end
+	return islands, ends, found
+end
+
+-- While the event is on the world is the Patchwork Sky; re-checked every 30 s, it transforms
+-- or restores when that flips. `skip` is the template's own world (not the map's islands).
+function Patchwork.start(Config: any, Rules: any, rbx: any, skip: any)
+	local CollectionService = game:GetService("CollectionService")
+	local islands, ends, found = Patchwork.gather(function(tag)
+		return CollectionService:GetTagged(tag)
+	end, skip)
+	local restore: (() -> ())? = nil
+	local function check()
+		local on = Rules.event(Config, os.time(), game.PlaceId)
+		if on and not restore then
+			local plan = Patchwork.plan(rbx, Config, on, islands, ends)
+			restore = plan
+				and Patchwork.apply(rbx, plan, found, game:GetService("Lighting"), workspace)
+		elseif not on and restore then
+			restore()
+			restore = nil
+		end
+	end
+	check()
+	task.spawn(function()
+		while true do
+			task.wait(30)
+			check()
+		end
+	end)
+end
+
 return Patchwork
