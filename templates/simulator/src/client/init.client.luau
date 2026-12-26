@@ -72,7 +72,8 @@ local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEve
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-local access = AccessibilityPanel.mount(remotes, nil, { gui = gui, menu = true })
+local access =
+	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function make(
@@ -183,11 +184,19 @@ local trainButton = button("Train", Slots.train, function()
 	remotes.Train:FireServer()
 end)
 local zoneIndex = 1
+local refreshEgg: () -> ()
+-- Per-zone eggs (#793): the egg of the zone in view, else the nearest open one below it.
+local function currentEgg(): any
+	return Rules.eggFor(Config, Config.zones[zoneIndex].id, function(zoneId)
+		return player:GetAttribute(`Zone_{zoneId}`) == true
+	end)
+end
 local function goToZone(step: number)
 	zoneIndex = math.clamp(zoneIndex + step, 1, #Config.zones)
 	local zone = Config.zones[zoneIndex]
 	remotes.UnlockZone:FireServer(zone.id)
 	remotes.EnterZone:FireServer(zone.id)
+	refreshEgg()
 end
 local shopActions = section(shop, 1)
 button("<", shopActions, function()
@@ -248,7 +257,7 @@ player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 	rebirths = now
 end)
 local egg = button(`{Config.egg.name} {Rules.abbreviate(Config.egg.cost)}`, shopActions, function()
-	remotes.HatchEgg:FireServer()
+	remotes.HatchEgg:FireServer(currentEgg().id)
 end)
 button("Rebirth", shopActions, function()
 	remotes.Rebirth:FireServer()
@@ -415,7 +424,7 @@ task.spawn(function()
 		for _, item in items do
 			seen.pets[item.id], seen.hatched = true, seen.hatched + 1
 		end
-		seen.full = seen.hatched >= Config.inventory.capacity
+		seen.full, seen.egg = seen.hatched >= Config.inventory.capacity, currentEgg()
 		local shown = GoalRail.step(rail, Rules.goals(Config, seen), 0.1)
 		railShown = shown
 		for i, slot in slots do
@@ -464,7 +473,8 @@ end)
 -- with its odds before the tap; the server rolls and pays, the client only asks and celebrates.
 -- Both sit in the Daily menu, under the streak (the streak panel never opens by itself).
 remotes:WaitForChild("StreakSync")
-local streakPanel = StreakPanel.mount(remotes, nil, { gui = gui, menu = true })
+local streakPanel =
+	StreakPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 local spinRows = section(streakPanel.root, 100)
 local spinButton = button("", spinRows, function()
 	remotes.Spin:FireServer()
@@ -545,9 +555,12 @@ end)
 
 -- Odds UI (#93): the egg's odds with this player's luck, updated live. Restricted players
 -- (EggRestricted) can't hatch a paid egg: they buy a chosen pet directly instead.
-local collection = Collectibles.new(Config.collection)
 local odds = section(shop, 2)
 local function refreshOdds()
+	local shown = currentEgg()
+	local pool = Rules.eggPool(Config, shown.id)
+	local collection = Collectibles.new(pool)
+	egg.Text = `{shown.name} {Rules.abbreviate(shown.cost)}`
 	for _, child in odds:GetChildren() do
 		if child:IsA("GuiObject") then
 			child:Destroy()
@@ -556,23 +569,24 @@ local function refreshOdds()
 	local luck = player:GetAttribute("Luck") or 1
 	make(
 		"TextLabel",
-		{ Size = UDim2.new(1, 0, 0, 44), TextScaled = true, Text = `{Config.egg.name} odds` },
+		{ Size = UDim2.new(1, 0, 0, 44), TextScaled = true, Text = `{shown.name} odds` },
 		odds
 	)
-	for _, row in Odds.rows(Odds.weights(Config.collection.rarities, luck)) do
+	for _, row in Odds.rows(Odds.weights(pool.rarities, luck)) do
 		make(
 			"TextLabel",
 			{ Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row.text },
 			odds
 		)
 	end
-	local rarer, left = Config.collection.rarities[2], player:GetAttribute("EggPity")
+	local rarer = Rules.pityPool(Config, shown.id).rarities[1] -- the egg's next rarity up
+	local left = player:GetAttribute(`EggPity_{shown.id}`)
 	if rarer and left then -- the pity meter: bad luck still moves this toward a rarer pet
 		local meter = make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true }, odds)
 		meter.Text = string.format(Rules.PITY_TEXT, rarer.name, left)
 	end
-	for _, pet in Config.collection.collectibles do
-		local price = RandomPolicy.directPrice(collection, pet.id, Config.egg.cost) :: number
+	for _, pet in pool.collectibles do
+		local price = RandomPolicy.directPrice(collection, pet.id, shown.cost) :: number
 		local entry = make("TextButton", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, odds)
 		entry.Text = `Buy {pet.name} {Rules.abbreviate(price)}`
 		entry.Activated:Connect(function()
@@ -583,7 +597,11 @@ local function refreshOdds()
 end
 player:GetAttributeChangedSignal("Luck"):Connect(refreshOdds)
 player:GetAttributeChangedSignal("EggRestricted"):Connect(refreshOdds)
-player:GetAttributeChangedSignal("EggPity"):Connect(refreshOdds)
+for _, zone in Config.zones do -- a newly bought zone may sell a new egg, with its own meter
+	player:GetAttributeChangedSignal(`Zone_{zone.id}`):Connect(refreshOdds)
+	player:GetAttributeChangedSignal(`EggPity_{zone.id}`):Connect(refreshOdds)
+end
+refreshEgg = refreshOdds
 refreshOdds()
 
 -- Leaderboard panel (#324): one tab per configured board, served by the server's

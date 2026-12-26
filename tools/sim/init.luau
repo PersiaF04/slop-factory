@@ -22,6 +22,12 @@ local report, breaks, pacing = Sim.spec(fs.readFile(path), days)
 print(
 	`{#report.unlocks} purchases in {days} days; first rebirth at {report.firstRebirth or "never"}`
 )
+for _, row in Sim.zones(report) do
+	local at = if row.at < 3600
+		then `{math.floor(row.at / 60)} min`
+		else string.format("%.1f h", row.at / 3600)
+	print(`ZONE {row.zone} at {at} of play (day {row.day})`)
+end
 for _, line in breaks do
 	print(`FAIL {line}`)
 end

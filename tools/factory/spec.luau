@@ -13,6 +13,7 @@ local LiveEvents = require("../../packages/framework/src/LiveEvents")
 local Localization = require("./localization")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
+local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
 local Style = require("../../packages/framework/src/Style")
 local Transform = require("../../packages/framework/src/Transform")
 
@@ -101,6 +102,23 @@ local function checkCommon(spec: any, errors: { string })
 			seen[entry.id] = true
 		end
 	end
+	-- Generated pet models (#755): art.pets maps a collectible id to a Model asset id.
+	local pets = spec.art and spec.art.pets
+	if pets ~= nil and type(pets) ~= "table" then
+		table.insert(errors, "art.pets: must be a map of pet id to Model asset id")
+	end
+	local known = {}
+	for _, pet in (spec.collection or {}).collectibles or {} do
+		known[pet.id] = true
+	end
+	for id, assetId in if type(pets) == "table" then pets else {} do
+		if not known[id] then
+			table.insert(errors, `art.pets.{id}: unknown collectible`)
+		end
+		if type(assetId) ~= "number" or assetId % 1 ~= 0 or assetId < 1000000 then
+			table.insert(errors, `art.pets.{id}: must be a Model asset id >= 1000000`)
+		end
+	end
 end
 
 -- Checks the schema can't express, per template.
@@ -117,6 +135,21 @@ local CHECKS = {
 		local ok, err = pcall(Collectibles.new, spec.collection)
 		if not ok then
 			table.insert(errors, `collection: {err}`)
+			return -- the egg checks below need well-formed pets
+		end
+		-- Per-zone eggs (#793): each collectible's `zone` sells an egg, and every egg hatches.
+		local eggs = {}
+		for _, egg in SimulatorRules.eggs(spec) do
+			eggs[egg.id] = true
+			if #SimulatorRules.eggPool(spec, egg.id).collectibles == 0 then
+				table.insert(errors, `zones.{egg.id}.egg: no collectible has zone {egg.id}`)
+			end
+		end
+		for index, item in spec.collection.collectibles or {} do
+			if item.zone ~= nil and not eggs[item.zone] then
+				local path = `collection.collectibles[{index}].zone`
+				table.insert(errors, `{path}: {item.zone} is not a zone with an egg`)
+			end
 		end
 	end,
 	collector = function(spec: any, errors: { string })
