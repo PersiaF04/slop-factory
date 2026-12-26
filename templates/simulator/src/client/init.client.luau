@@ -641,13 +641,13 @@ local comboLabel = make("TextLabel", {
 make("UITextSizeConstraint", { MinTextSize = 14 }, comboLabel)
 local comboLevel = 1
 player:GetAttributeChangedSignal("Combo"):Connect(function()
-	local level = player:GetAttribute("Combo") or 1
-	comboLabel.Visible = level > 1
-	comboLabel.Text = string.format(Rules.COMBO_TEXT, level)
-	local rose = level > comboLevel
-	comboLevel = level
-	if rose and (level == Rules.COMBO.max or level % 5 == 0) then
-		local kind = if level == Rules.COMBO.max then "wow" else "reward"
+	local combo = player:GetAttribute("Combo") or 1
+	comboLabel.Visible = combo > 1
+	comboLabel.Text = string.format(Rules.COMBO_TEXT, combo)
+	local rose = combo > comboLevel
+	comboLevel = combo
+	if rose and (combo == Rules.COMBO.max or combo % 5 == 0) then
+		local kind = if combo == Rules.COMBO.max then "wow" else "reward"
 		Feedback.play(gui, "Combo", kind, { target = comboLabel, settings = settings })
 	end
 end)
@@ -766,10 +766,10 @@ end)
 rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
 rebirthItem.what.Text =
 	`Start over with +{math.floor(Config.rebirth.bonusPerRebirth * 100)}% {currency}`
-local level = player:GetAttribute("Upgrade") or 0
+local seenLevel = player:GetAttribute("Upgrade") or 0
 local function refreshUpgrade()
 	local now = player:GetAttribute("Upgrade") or 0
-	if now > level then
+	if now > seenLevel then
 		local kind = if Rules.isMilestone(now) then "wow" else "reward"
 		Feedback.play(
 			gui,
@@ -779,7 +779,7 @@ local function refreshUpgrade()
 		)
 		sfx.play("levelUp")
 	end
-	level = now
+	seenLevel = now
 	upgradeItem.name.Text = string.format(Rules.HUD_TEXT.upgradeLevel, Config.upgrade.name, now + 1)
 	upgradeItem.what.Text =
 		string.format(Rules.HUD_TEXT.upgradeWhat, math.floor(Config.upgrade.bonus * 100), currency)
@@ -1178,13 +1178,8 @@ remotes:WaitForChild("SpinResult").OnClientEvent:Connect(function(name: string, 
 	local jackpot = name == Rules.SPIN.prizes[#Rules.SPIN.prizes].name
 	local kind = if jackpot then "wow" else "reward"
 	Feedback.play(gui, "Spin", kind, { amount = amount, target = spinButton, settings = settings })
-	local currency = Config.train.currency
-	note(
-		"spin",
-		string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), currency),
-		nil,
-		4
-	)
+	local paid = Config.train.paid
+	note("spin", string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), paid), nil, 4)
 end)
 
 -- DEV-only tuning overlay (#587): Studio or the DEV place; read-only, so nothing reaches the server.
@@ -1266,8 +1261,8 @@ local function refreshOdds()
 		meter.Text = string.format(Rules.PITY_TEXT, rarer.name, left)
 	end
 	for _, pet in pool.collectibles do
-		local price = RandomPolicy.directPrice(collection, pet.id, shown.cost) :: number
-		button(`Buy {pet.name} {Rules.abbreviate(price)}`, odds, function()
+		local petPrice = RandomPolicy.directPrice(collection, pet.id, shown.cost) :: number
+		button(`Buy {pet.name} {Rules.abbreviate(petPrice)}`, odds, function()
 			remotes.BuyPet:FireServer(pet.id)
 		end, HUE.pets)
 	end
@@ -1378,14 +1373,14 @@ if settingsCard then
 	local card = settingsCard :: any
 	card.AnchorPoint, card.Position = Vector2.new(1, 0), UDim2.new(1, -8, 0, 64) -- device-check: ignore (inside a slot-placed card)
 	card.Size, card.AutomaticSize, card.ZIndex = UDim2.fromOffset(300, 0), Enum.AutomaticSize.Y, 10
-	local heading = card:FindFirstChild("Title")
-	if heading then
-		heading.Text = Rules.MENU_TEXT.settings -- one name for the button and its card
+	local title = card:FindFirstChild("Title")
+	if title then
+		title.Text = Rules.MENU_TEXT.settings -- one name for the button and its card
 	end
 	dress(card, HUE.spin, 46)
-	local order = settingsCard:FindFirstChildOfClass("UIListLayout")
-	if order then
-		order.SortOrder = Enum.SortOrder.LayoutOrder -- title first, then the rows
+	local rows = settingsCard:FindFirstChildOfClass("UIListLayout")
+	if rows then
+		rows.SortOrder = Enum.SortOrder.LayoutOrder -- title first, then the rows
 	end
 	local title = settingsCard:FindFirstChild("Title")
 	if title then
