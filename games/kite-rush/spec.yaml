@@ -162,11 +162,16 @@ monetization:
   # Real ids on the PKStudios experience (created 2026-12-25).
   products:
     - { id: 3752387749, name: Gem Pack, price: 49, grant: { currency: Gems, amount: 100 } }
-    # Extra Spin (#888): pending a real product id on the experience; R$19 is Persia's impulse price.
-    - { id: 1, name: Extra Spin, price: 19, priceReason: "Persia's impulse buy (#888)", grant: { action: extraSpin }, pending: true }
+    # Extra Spin (#888): created 2026-12-26; R$19 is Persia's impulse price.
+    - { id: 3752812049, name: Extra Spin, price: 19, priceReason: "Persia's impulse buy (#888)", grant: { action: extraSpin } }
   passes:
     - { id: 2133435754, name: Double Breeze, price: 199, perk: { bonus: 1 } }
     - { id: 2133253918, name: Auto Train, price: 99, perk: { autoTrain: true } }
     - { id: 2133524961, name: Lucky Kite, price: 199, perk: { luck: 1 } }
+    # Created 2026-12-26 at Persia's prices: the premium tier above the first three.
+    - { id: 2133483676, name: Turbo Clicker, price: 249, priceReason: "Persia's premium tier (2026-12-26)", perk: { autoTrain: 5 } }
+    - { id: 2133864360, name: Triple Breeze, price: 449, priceReason: "Persia's premium tier (2026-12-26)", perk: { bonus: 2 } }
+    - { id: 2133756720, name: Super Lucky, price: 349, priceReason: "Persia's premium tier (2026-12-26)", perk: { luck: 2 } }
+    - { id: 2133398240, name: VIP, price: 299, priceReason: "Persia's premium tier (2026-12-26)", perk: { bonus: 0.5, luck: 0.5 } }
 badges:
   - { id: firstHatch, badgeId: 3390112025135953, name: First Hatch, description: Hatch your first sky critter, on: hatch }
