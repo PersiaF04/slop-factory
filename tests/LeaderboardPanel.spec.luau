@@ -64,8 +64,10 @@ return function(t)
 		})
 		t.expect(mounted.list._children[2].Text == "You #4  1", "own row under empty row")
 
-		bound.LeaderboardsMenu("LeaderboardsMenu", "Begin")
+		bound.LeaderboardsMenu("LeaderboardsMenu", "UserInputState.Begin")
 		t.expect(mounted.root.Visible == false, "action toggles closed")
+		bound.LeaderboardsMenu("LeaderboardsMenu", "UserInputState.End")
+		t.expect(mounted.root.Visible == false, "the release leaves it as the press did")
 	end)
 
 	t.test("a menu-hosted panel draws no gear and asks when toggled open (#722)", function()
@@ -79,15 +81,20 @@ return function(t)
 			},
 			LeaderboardSync = { OnClientEvent = FakeClient.signal() },
 		}
+		local touch, cas = nil, FakeClient.cas({})
+		function cas.BindAction(_, _, _, button)
+			touch = button
+		end
 		local savedUi = LeaderboardPanel.ui
 		LeaderboardPanel.ui = FakeClient.ui
 		local mounted = LeaderboardPanel.mount(
 			remotes,
 			{ boards = { { id = "cash", title = "Cash" } } },
-			{ gui = gui, menu = true }
+			{ gui = gui, menu = true, cas = cas }
 		)
 		LeaderboardPanel.ui = savedUi
 		t.expect(mounted.gear == nil and mounted.root.Visible == false, "no gear, closed")
+		t.expect(touch == false, "the menu icon is its touch button, so CAS draws none")
 		mounted.toggle()
 		t.expect(mounted.root.Visible == true and asks[1] == "cash", "the menu opens it")
 	end)

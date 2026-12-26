@@ -3,7 +3,9 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
+local ArtWorld = require("../packages/framework/src/ArtWorld")
 local MapKit = require("../packages/framework/src/MapKit")
+local Markers = require("../packages/framework/src/Markers")
 local World = require("../templates/simulator/src/server/World")
 
 local function simulatorGames(): { { slug: string, config: any } }
@@ -40,6 +42,18 @@ return function(t)
 		t.expect(first("a-game") == first("a-game") and first("a-game") ~= first("b-game"))
 	end)
 
+	t.test("without a map, EnterZone lands on each zone's built ground (#755)", function()
+		local config = games[1].config
+		local built = World.build(config, MapKit, roblox, nil)
+		local markers = Markers.anchors(World.anchors(config, built))
+		t.expect(markers.get("Spawn") == built.root.Plaza.Spawn, "Spawn anchor")
+		t.expect(markers.get("TrainPad") == built.root.Plaza.TrainSpot, "TrainPad anchor")
+		for _, zone in config.zones do
+			local landing = ArtWorld.landing(markers, config.zones, zone.id)
+			t.expect(landing == built.pads[zone.id].CFrame, `{zone.id} lands on its ground`)
+		end
+	end)
+
 	t.test("equipped pets fly on strings beside their owner and follow equip changes", function()
 		local config = games[1].config
 		local character = roblox.Instance.new("Model")
@@ -56,6 +70,18 @@ return function(t)
 		t.expect(#character:GetChildren() == 2 and #character.Pets:GetChildren() == 1)
 		World.pets(config, MapKit, roblox, character, {})
 		t.expect(character:FindFirstChild("Pets") == nil, "unequipping all clears them")
+		local models = { -- ArtWorld.pets: the first pet has a generated model
+			make = function(id, _, _, into)
+				local art = if id == pets[1].id then roblox.Instance.new("Part") else nil
+				if art then
+					art.Name, art.Parent = "Model", into
+				end
+				return art
+			end,
+		}
+		World.pets(config, MapKit, roblox, character, { pets[1], pets[2] }, models)
+		t.expect(character.Pets:FindFirstChild("Model").RopeConstraint.Visible, "art on a string")
+		t.expect(character.Pets:FindFirstChild(pets[2].id) ~= nil, "no art: the ball")
 	end)
 
 	for _, entry in games do
