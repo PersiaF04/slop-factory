@@ -253,6 +253,7 @@ fumble.Parent = remotes
 local lastFumble: { [Player]: number } = {}
 
 local rng = Random.new()
+local trades: any -- pet trading (below); a hatch never lets go of a pet in an open trade
 -- Per-zone eggs (#793): each egg rolls its own pets, with its own pity pool (none when the egg
 -- has nothing rarer than its commonest pets to promise).
 local eggs = {}
@@ -288,9 +289,20 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 	)
 	local hatched, why
 	if id then
-		hatched, why = Rules.hatch(Config, economy, inventory, player, data, function()
-			return id
-		end, cost)
+		hatched, why = Rules.hatch(
+			Config,
+			economy,
+			inventory,
+			player,
+			data,
+			function()
+				return id
+			end,
+			cost,
+			function(uid)
+				return trades.escrowed(player, uid) -- a pet in an open trade is never let go
+			end
+		)
 	end
 	inventorySync:FireClient(player, data.inventory)
 	if not hatched and Rules.fumbles(why, lastFumble[player], os.clock()) then
@@ -372,7 +384,7 @@ end
 
 -- Pet trading: two players tap Trade near each other, offer up to Rules.TRADE.size unequipped
 -- pets, then both confirm. Trades re-checks ownership and fairness at the swap (no dupes).
-local trades = Trades.new({
+trades = Trades.new({
 	inventory = inventory,
 	getData = saves.get,
 	-- Trade journal (#583): the swap waits until both saves hold its record.
@@ -545,7 +557,7 @@ remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
 		data.upgrade = 0 -- upgrades restart each rebirth; the rebirth bonus stays
 		task.spawn(board.submit, player.UserId, data.rebirths)
-		zoneOf[player] = nil
+		-- zones stay bought, so the player keeps training in the zone they stand in (#793)
 		moments.mark("rebirth", nil, player)
 		analytics.custom(player, "Rebirth", data.rebirths)
 		analytics.onboarding(player, "FirstRebirth")
