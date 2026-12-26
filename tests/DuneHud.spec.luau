@@ -10,6 +10,7 @@ local Slots = require("../templates/simulator/src/shared/Slots")
 
 local function rig()
 	local r = { fired = {}, taps = {}, spice = 1234, into = roblox.Instance.new("Folder") }
+	r.syncs, r.now = {}, 0
 	local remotes = {
 		WaitForChild = function(_, name)
 			return {
@@ -18,7 +19,7 @@ local function rig()
 				end,
 				OnClientEvent = {
 					Connect = function(_, fn)
-						r.sync = fn
+						r.syncs[name] = fn
 					end,
 				},
 			}
@@ -32,6 +33,10 @@ local function rig()
 		into = r.into,
 		balance = function()
 			return r.spice
+		end,
+		event = Rules.eventView(require("../games/kite-rush/Config"), "dune").event,
+		now = function()
+			return r.now
 		end,
 		onBalance = function(fn)
 			r.changed = fn
@@ -59,11 +64,26 @@ return function(t)
 	end)
 	t.test("DuneSync lands thermal and chest pay on the notice line", function()
 		local r = rig()
-		r.sync("thermal", 50)
+		r.syncs.DuneSync("thermal", 50)
 		t.expect(r.into.DuneUI.Notice.Text == string.format(Rules.DUNE_TEXT.thermal, 50))
-		r.sync("chest", 250)
+		r.syncs.DuneSync("chest", 250)
 		t.expect(r.into.DuneUI.Notice.Text == "Mesa chest! +250 Spice")
-		r.sync("back", 1) -- a key whose line takes no number never errors
+		r.syncs.DuneSync("back", 1) -- a key whose line takes no number never errors
+	end)
+	t.test("the Wurm banner counts down, shows HP, then the win", function()
+		local r = rig()
+		local boss = r.into.DuneUI.Boss
+		r.now = 1800 * 10 + 70 -- a Wurm surfaced 10 s ago
+		r.syncs.WurmSync({ phase = "erupt", hp = 30, max = 36 })
+		t.expect(boss.Text == "Mega-Wurm! 30/36 HP · 2:50", boss.Text)
+		r.syncs.WurmSync({ phase = "defeated", hp = 0, max = 36 })
+		t.expect(boss.Text == Rules.DUNE_TEXT.beaten and r.hud.beaten())
+		r.now = 1800 * 10 + 30
+		r.hud.tick()
+		t.expect(boss.Text == "The sand rumbles… 0:30", boss.Text)
+		r.now = 1800 * 10 + 300
+		r.hud.tick()
+		t.expect(boss.Text == "Mega-Wurm in 25:00", boss.Text)
 	end)
 	t.test("the notice line steps out after a few seconds", function()
 		local r = rig()
@@ -78,7 +98,7 @@ return function(t)
 	t.test("every dune slot fits every screen, a 390-wide phone first", function()
 		local findings = Fit.audit(Slots)
 		t.expect(#findings == 0, table.concat(findings, "; "))
-		for _, name in { "duneBar", "duneNotice", "duneBack", "duneTrain" } do
+		for _, name in { "duneBar", "duneNotice", "duneBoss", "duneBack", "duneTrain" } do
 			t.expect(Slots[name] and Slots[name].dune, name)
 		end
 	end)

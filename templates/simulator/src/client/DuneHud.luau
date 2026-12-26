@@ -13,6 +13,8 @@ export type Deps = {
 	remotes: any, -- the Remotes folder (or a fake with WaitForChild)
 	into: any, -- the PlayerGui (or a spec container)
 	balance: () -> number, -- the player's Spice, from leaderstats
+	event: any, -- the dune event: the Wurm's shared clock
+	now: () -> number, -- workspace:GetServerTimeNow()
 	onBalance: (fn: () -> ()) -> (),
 	bind: (button: any, fn: () -> ()) -> (), -- Activated in play, captured in specs
 	fit: (node: any, slot: any, i: number?) -> (), -- Fit.apply in play
@@ -67,10 +69,27 @@ function DuneHud.start(deps: Deps): any
 	local function say(line: string)
 		notice.Text, notice.Visible, shown = line, true, 0
 	end
+	-- The Mega-Wurm banner: its countdown from the shared clock, HP and outcome from WurmSync.
+	local boss, wurm: any = label("Boss", slots.duneBoss), { phase = "idle", hp = 0, max = 0 }
+	local function banner()
+		local phase, left = rules.wurm(deps.event, deps.now())
+		local m, s = left // 60, math.floor(left % 60)
+		boss.Text = if phase == "erupt" and wurm.phase == "defeated"
+			then text.beaten
+			elseif phase == "erupt" then string.format(text.erupt, wurm.hp, wurm.max, m, s)
+			elseif phase == "rumble" then string.format(text.rumble, m, s)
+			else string.format(text.idle, m, s)
+	end
+	deps.remotes:WaitForChild("WurmSync").OnClientEvent:Connect(function(state: any)
+		wurm = state
+		banner()
+	end)
+	banner()
 	-- The notice line breathes for ~4 s; init.client ticks this once a second.
 	local function tick()
 		shown += 1
 		notice.Visible = notice.Visible and shown < 4
+		banner()
 	end
 
 	local train = pill("Train", slots.duneTrain, "#e8590c")
@@ -90,7 +109,10 @@ function DuneHud.start(deps: Deps): any
 			say(string.format(line, amount))
 		end
 	end)
-	return { gui = gui, say = say, tick = tick, pill = pill, label = label }
+	local function beaten(): boolean
+		return wurm.phase == "defeated"
+	end
+	return { gui = gui, say = say, tick = tick, pill = pill, label = label, beaten = beaten }
 end
 
 return DuneHud
