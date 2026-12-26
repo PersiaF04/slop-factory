@@ -1379,9 +1379,20 @@ local function refreshRush(payload: any)
 	if won then
 		local event = Rules.rushEvent(Config)
 		rushWon.Text = if won.name == player.Name
-			then string.format(Rules.RUSH_TEXT.you, event.perk.name, math.ceil(event.perk.lasts / 60))
-			else string.format(Rules.RUSH_TEXT.won, won.name, Rules.abbreviate(won.total), Config.train.currency)
-		rushWon.BackgroundColor3 = if won.name == player.Name then Color3.fromHex(env.theme.accent) else shade
+			then string.format(
+				Rules.RUSH_TEXT.you,
+				event.perk.name,
+				math.ceil(event.perk.lasts / 60)
+			)
+			else string.format(
+				Rules.RUSH_TEXT.won,
+				won.name,
+				Rules.abbreviate(won.total),
+				Config.train.currency
+			)
+		rushWon.BackgroundColor3 = if won.name == player.Name
+			then Color3.fromHex(env.theme.accent)
+			else shade
 		rushWon.Visible = true
 		task.delay(8, function()
 			rushWon.Visible = false
