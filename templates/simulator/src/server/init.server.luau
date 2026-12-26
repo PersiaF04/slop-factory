@@ -773,8 +773,33 @@ remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, 
 	end
 end)
 
+-- A hand-built map in Workspace (games/<slug>/map/*.rbxm) tags its own Spawn and ZoneSpawn
+-- parts (`zone` attribute): Go lands on its islands, not the primitive pads, and players
+-- spawn on its hub, so the template's plaza spawn steps aside.
+local CollectionService = game:GetService("CollectionService")
+local function mapped(tag: string, zone: number?): BasePart?
+	for _, item in CollectionService:GetTagged(tag) do
+		if
+			item:IsA("BasePart")
+			and item:IsDescendantOf(workspace)
+			and not item:IsDescendantOf(world.root)
+			and (zone == nil or item:GetAttribute("zone") == zone)
+		then
+			return item
+		end
+	end
+	return nil
+end
+local plazaSpawn = world.root.Plaza:FindFirstChild("Spawn")
+if mapped("Spawn") and plazaSpawn then
+	plazaSpawn.Enabled = false
+end
+
 remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
-	local character, landing = player.Character, ArtWorld.landing(markers(), Config.zones, zoneId)
+	local index = table.find(zoneIds, zoneId)
+	local own = index and (if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index))
+	local character = player.Character
+	local landing = if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneId)
 	if Rules.isUnlocked(Config, data, zoneId) and character and landing then
 		zoneOf[player] = zoneId
 		character:PivotTo(landing + Vector3.new(0, 5, 0))

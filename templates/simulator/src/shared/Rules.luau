@@ -310,7 +310,8 @@ Rules.SPIN = {
 	},
 }
 -- Gust Riding's Train button (#852): hold to pull, and the cue while a gust is in its window.
-Rules.PULL_TEXT = { hold = "Hold to pull", release = "Release!", perfect = "Perfect Pull x%d!" }
+Rules.PULL_TEXT =
+	{ hold = "Hold to train", release = "Release now!", perfect = "Perfect Pull x%d!" }
 Rules.SPIN_TEXT = {
 	ready = "Free spin!",
 	wait = "Spin in %s",
@@ -655,8 +656,14 @@ end
 -- Sky Journey card text (#852 lane E), one table so it can be translated (#156).
 Rules.JOURNEY_TEXT = {
 	title = "Sky Journey",
-	claim = "Claim",
-	done = "Journey complete",
+	how = "Train, hatch and unlock zones to earn points",
+	step = "Step %d of %d: %s",
+	points = "%s / %s pts",
+	claim = "Claim prize",
+	locked = "Keep playing to claim",
+	upcoming = "Coming up",
+	later = "Step %d: %s",
+	done = "Journey complete!",
 }
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
@@ -874,7 +881,8 @@ end
 -- Mini-games (#888): the Storm Piñata opens on a shared server clock for `window` seconds each
 -- `every`; its pot splits into `orbs` equal pays. The Sky Obby's chest is a per-player cooldown
 -- per zone. `pot`/`reward` count un-multiplied trains — the server's gain path scales them.
-Rules.PINATA_TEXT = { name = "Storm Piñata", left = "%d hits", burst = "%s burst!" }
+Rules.PINATA_TEXT =
+	{ name = "Storm Piñata", left = "Storm Piñata: hit it %d more times", burst = "%s burst!" }
 Rules.OBBY = { chest = "ObbyChest", label = "Obby Chest" }
 -- Kite Race (#888): the lobby opens `lobby` seconds before each `every` boundary and the
 -- round starts on it; the podium pays `prizes` (finishing order) in `currency`.
