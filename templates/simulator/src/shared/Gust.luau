@@ -70,11 +70,14 @@ function Gust.cue(now: number, seed: number, tuning: Tuning?): Cue
 end
 
 -- The Perfect burst for the `combo`-th Perfect in a row (#852 lane B): its multiplier, as the
--- server pays it, and a Feedback kind that grows to a wow at the cap.
-function Gust.burst(combo: number, tuning: Tuning?): { mult: number, kind: string }
+-- server pays it, a Feedback kind that grows to a wow at the cap, and a pitch that rises from
+-- the preset's (1) at the first Perfect evenly to half an octave (about 1.41) at the cap.
+function Gust.burst(combo: number, tuning: Tuning?): { mult: number, kind: string, pitch: number }
 	local t = tuning or Gust.TUNING
 	local mult = math.min(t.perfect + combo - 1, t.maxMult)
-	return { mult = mult, kind = if mult >= t.maxMult then "wow" else "reward" }
+	local climb = (mult - t.perfect) / math.max(t.maxMult - t.perfect, 1)
+	local kind = if mult >= t.maxMult then "wow" else "reward"
+	return { mult = mult, kind = kind, pitch = 2 ^ (climb / 2) }
 end
 
 function Gust.new(): State

@@ -1647,7 +1647,8 @@ player:GetAttributeChangedSignal("GustCombo"):Connect(function()
 	if combo > perfects then
 		local burst = Gust.burst(combo)
 		note("perfect", string.format(Rules.PULL_TEXT.perfect, burst.mult), HUE.train, 1.5)
-		Feedback.play(gui, "Perfect", burst.kind, { target = trainButton, settings = settings })
+		local opts = { target = trainButton, settings = settings, pitch = burst.pitch }
+		Feedback.play(gui, "Perfect", burst.kind, opts)
 	end
 	perfects = combo
 end)
