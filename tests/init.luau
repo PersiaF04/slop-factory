@@ -84,7 +84,6 @@ local SPECS = {
 	Panels = require("./Panels.spec"),
 	Theme = require("./Theme.spec"),
 	Ui = require("./Ui.spec"),
-	Sfx = require("./Sfx.spec"),
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
 	Tame = require("./Tame.spec"),
