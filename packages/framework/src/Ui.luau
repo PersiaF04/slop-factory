@@ -179,5 +179,32 @@ function Ui.pill(env: Env, opts: { icon: string?, onPlus: (() -> ())? }): (any, 
 	end
 end
 
+-- Card panel: rounded body, a coloured header strip with the title and a close X.
+function Ui.panel(env: Env, opts: { title: string }): (any, any, any)
+	local rbx, theme = env.rbx, env.theme
+	local panel = rbx.Instance.new("Frame")
+	face(env, panel, theme.shade, theme.corner)
+	local header = rbx.Instance.new("Frame")
+	face(env, header, theme.primary, theme.corner)
+	header.Size = rbx.UDim2.new(1, 0, 0, theme.text.title + 16)
+	header.Parent = panel
+	local title = rbx.Instance.new("TextLabel")
+	title.BackgroundTransparency, title.Text = 1, opts.title
+	ink(env, title, "title")
+	title.Size = rbx.UDim2.new(1, -48, 1, 0)
+	title.Position = rbx.UDim2.fromOffset(12, 0)
+	title.Parent = header
+	local wrap, close = Ui.button(env, { text = "X" })
+	wrap.Size = rbx.UDim2.fromOffset(theme.text.title + 16, theme.text.title + 8)
+	wrap.Position = rbx.UDim2.new(1, -(theme.text.title + 22), 0, 4)
+	wrap.Parent = header
+	local body = rbx.Instance.new("Frame")
+	body.BackgroundTransparency = 1
+	body.Size = rbx.UDim2.new(1, -16, 1, -(theme.text.title + 32))
+	body.Position = rbx.UDim2.fromOffset(8, theme.text.title + 24)
+	body.Parent = panel
+	return panel, body, close
+end
+
 Ui.face, Ui.ink, Ui.lively = face, ink, lively
 return Ui
