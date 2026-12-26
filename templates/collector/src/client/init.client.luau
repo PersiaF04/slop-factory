@@ -84,6 +84,12 @@ local function make(className: string, props: { [string]: any }, parent: Instanc
 		(instance :: any)[key] = value
 	end
 	if instance:IsA("TextLabel") or instance:IsA("TextButton") then
+		-- The audience tier's font and border outline (#208), then the theme's ink and text stroke
+		-- (the theme's font is the same preset font).
+		(instance :: any).Font = (Enum.Font :: any)[style.font]
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+			style.outline, Enum.ApplyStrokeMode.Border, instance
 		Ui.ink(env, instance, "body")
 	end
 	instance.Parent = parent
