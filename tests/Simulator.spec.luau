@@ -441,8 +441,11 @@ return function(t)
 			Rules.equipSlots(config, 0, 0, Rules.indexSlots(config, data))
 				== Config.inventory.slots + 2
 		)
-		local total = Multipliers.total(Rules.stack(config, data, {}, 0))
-		t.expect(math.abs(total - 1.3) < 1e-9, `milestones are their own group, got {total}`)
+		local stack = Rules.stack(config, data, {}, 0)
+		t.expect(
+			math.abs(stack.index[1] - 0.3) < 1e-9,
+			`milestones are their own group, got {stack.index[1]}`
+		)
 		local none = table.clone(config)
 		none.collection = table.clone(config.collection)
 		none.collection.milestones = nil
