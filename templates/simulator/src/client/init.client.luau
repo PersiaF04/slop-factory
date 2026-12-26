@@ -28,6 +28,7 @@ local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Quests = require(ReplicatedStorage.Framework.Quests)
 local Panels = require(ReplicatedStorage.Framework.Panels)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
+local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
@@ -1166,6 +1167,37 @@ local function refreshRebirth(balance: number)
 		`Resets {table.concat(Config.rebirth.reset, ", ")}. Keeps critters and zones.`,
 		HUE.locked
 	)
+	-- The milestone ladder (#976): every spec rung ticked off, the next one lit with a
+	-- progress bar; once the listed rungs are climbed the generated titles take over.
+	local rowOrder, nextRung = 4, RebirthPerks.next(Config, n)
+	local title = player:GetAttribute("RebirthTitle")
+	if title and title ~= "" then
+		rowOrder += 1
+		infoRow(rebirthInfo, rowOrder, "★", title, HUE.goals)
+	end
+	for _, rung in Config.rebirth.perks or {} do
+		rowOrder += 1
+		local isNext = nextRung ~= nil and rung.at == nextRung.at
+		infoRow(
+			rebirthInfo,
+			order,
+			if rung.at <= n then "✓" elseif isNext then "→" else "·",
+			`{rung.at}: {Rules.perkLine(rung)}`,
+			if rung.at <= n then HUE.rebirth elseif isNext then HUE.goals else HUE.locked,
+			if isNext then math.clamp(n / rung.at, 0, 1) else nil
+		)
+	end
+	if nextRung and nextRung.perk == "title" then
+		rowOrder += 1
+		infoRow(
+			rebirthInfo,
+			order,
+			"→",
+			`{nextRung.at}: {Rules.perkLine(nextRung)}`,
+			HUE.goals,
+			math.clamp(n / nextRung.at, 0, 1)
+		)
+	end
 end
 local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function()
 	remotes.Rebirth:FireServer()
