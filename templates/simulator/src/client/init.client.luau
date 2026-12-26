@@ -11,7 +11,6 @@ local Sfx = require(ReplicatedStorage.Framework.Sfx)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
-local DailySpin = require(ReplicatedStorage.Framework.DailySpin)
 local Cues = require(ReplicatedStorage.Framework.Cues)
 local DevOverlay = require(ReplicatedStorage.Framework.DevOverlay)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
@@ -1210,11 +1209,93 @@ remotes:WaitForChild("StreakSync")
 local streakPanel =
 	StreakPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 local spinRows = section(streakPanel.root, 100)
+local spinning = false
 local spinButton = button("", spinRows, function()
-	remotes.Spin:FireServer()
+	if not spinning then
+		remotes.Spin:FireServer()
+	end
 end, HUE.spin)
-for _, row in DailySpin.rows(Rules.SPIN.prizes) do
-	make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row }, spinRows)
+-- The wheel (#888): one paddle per prize fanned from the dial's centre, labelled with its
+-- name and odds; the needle spins out with ticks to wherever the server's pick sits.
+local dial = make("Frame", {
+	Size = UDim2.new(1, -16, 0, 210),
+	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.spin, 0.18)),
+}, spinRows)
+make("UICorner", { CornerRadius = UDim.new(0, 12) }, dial)
+local prizes = Rules.SPIN.prizes
+local total = 0
+for _, prize in prizes do
+	total += prize.weight
+end
+local segHues = { HUE.spin, HUE.pets, HUE.train, HUE.goals, HUE.egg, HUE.zone, HUE.perks, HUE.shop }
+for i, prize in prizes do
+	local angle = (i - 1) * (360 / #prizes)
+	local arm = make("Frame", {
+		Size = UDim2.fromOffset(22, 80),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
+		Rotation = angle,
+		BackgroundColor3 = Color3.fromHex(segHues[((i - 1) % #segHues) + 1]),
+		BorderSizePixel = 0,
+	}, dial)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, arm)
+	local rad = math.rad(angle)
+	local label = make("TextLabel", {
+		Size = UDim2.fromOffset(60, 26),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5 + math.sin(rad) * 0.42, 0, 0.5 - math.cos(rad) * 0.42, 0), -- device-check: ignore (inside a slot-placed card)
+		TextScaled = true,
+		Text = `{prize.name}\n{math.floor(prize.weight / total * 1000 + 0.5) / 10}%`,
+	}, dial)
+	make("UITextSizeConstraint", { MaxTextSize = 12 }, label)
+end
+local needle = make("Frame", {
+	Size = UDim2.fromOffset(8, 190),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
+	BackgroundTransparency = 1,
+}, dial)
+make("Frame", {
+	Size = UDim2.new(1, 0, 0.5, 0),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	BorderSizePixel = 0,
+}, needle)
+make("Frame", {
+	Size = UDim2.new(1, 0, 0.5, 0),
+	Position = UDim2.fromScale(0, 0.5), -- device-check: ignore (inside a slot-placed card)
+	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.spin, 0.5)),
+	BorderSizePixel = 0,
+}, needle)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, needle)
+local hub = make("Frame", {
+	Size = UDim2.fromOffset(24, 24),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
+	BackgroundColor3 = Color3.fromHex(env.theme.outline),
+	BorderSizePixel = 0,
+}, dial)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, hub)
+local function spinWheel(index: number, done: () -> ())
+	spinning = true
+	local runService = game:GetService("RunService")
+	local from = needle.Rotation
+	local target = from + 4 * 360 + (((index - 1) * (360 / #prizes) - from) % 360)
+	local start, tick = os.clock(), math.floor(from / 45)
+	local conn: RBXScriptConnection? = nil
+	conn = runService.RenderStepped:Connect(function()
+		local t = math.min(1, (os.clock() - start) / 3.5)
+		needle.Rotation = from + (target - from) * (1 - (1 - t) ^ 4)
+		local step = math.floor(needle.Rotation / 45)
+		if step ~= tick then
+			tick = step
+			sfx.play("tick")
+		end
+		if t >= 1 then
+			(conn :: RBXScriptConnection):Disconnect()
+			spinning = false
+			done()
+		end
+	end)
 end
 local function refreshSpin()
 	local left = player:GetAttribute("SpinLeft")
@@ -1230,11 +1311,31 @@ end
 player:GetAttributeChangedSignal("SpinLeft"):Connect(refreshSpin)
 refreshSpin()
 remotes:WaitForChild("SpinResult").OnClientEvent:Connect(function(name: string, amount: number)
-	local jackpot = name == Rules.SPIN.prizes[#Rules.SPIN.prizes].name
-	local kind = if jackpot then "wow" else "reward"
-	Feedback.play(gui, "Spin", kind, { amount = amount, target = spinButton, settings = settings })
-	local paid = Config.train.currency
-	note("spin", string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), paid), nil, 4)
+	local index = #prizes
+	for i, prize in prizes do
+		if prize.name == name then
+			index = i
+			break
+		end
+	end
+	spinWheel(index, function()
+		local jackpot = name == prizes[#prizes].name
+		local kind = if jackpot then "wow" else "reward"
+		sfx.play("buy")
+		Feedback.play(
+			gui,
+			"Spin",
+			kind,
+			{ amount = amount, target = spinButton, settings = settings }
+		)
+		local paid = Config.train.currency
+		note(
+			"spin",
+			string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), paid),
+			nil,
+			4
+		)
+	end)
 end)
 
 -- Daily Challenges and the weekly board (#849): a 🎁 button opens a card the server keeps
