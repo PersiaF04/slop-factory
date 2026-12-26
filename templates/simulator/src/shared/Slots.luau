@@ -45,6 +45,12 @@ local panel = slot(0.92, 0.8, 0.5, 0.52, 0.5, 0.5, 30)
 panel.overlay, panel.group = true, "front"
 local unlock = slot(0.6, 0.15, 0.5, 0.3, 0.5, 0.5, 20) -- "Windy Cliffs x2"
 unlock.overlay, unlock.group = true, "front"
+-- Breeze Rush (#846): the live top-3 + own-rank card while a round runs, and the winner
+-- pop-up at its end; both draw over the HUD in the same front group.
+local rushBoard = slot(0.56, 0.24, 0.5, 0.44, 0.5, 0, 24) -- "3. Playername12345678 999.9K"
+rushBoard.text[2], rushBoard.overlay, rushBoard.group = 4, true, "front"
+local rushWon = slot(0.9, 0.14, 0.5, 0.3, 0.5, 0.5, 40) -- wraps to two lines
+rushWon.text[2], rushWon.overlay, rushWon.group = 2, true, "front"
 
 return {
 	bar = slot(0.45, 0.06, 0.02, 0.09, 0, 0, 18), -- "1.2K Breeze 12 Gems"
@@ -62,6 +68,8 @@ return {
 	presentButton = tap(0.2, 0.145, 0.89, 0.65, 6), -- "🎁 12"
 	panel = panel,
 	unlock = unlock,
+	rushBoard = rushBoard,
+	rushWon = rushWon,
 	train = tap(0.36, 0.16, 0.5, 1, 5),
 	combo = slot(0.28, 0.08, 0.84, 1, 0.5, 1, 9), -- "Combo x25", beside Train
 }

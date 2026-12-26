@@ -11,6 +11,7 @@ local SamplePromo = require("./SamplePromo")
 local Spec = require("../tools/factory/spec")
 local TameConfig = require("../templates/tame/src/shared/Config")
 local TycoonConfig = require("../templates/tycoon/src/shared/Config")
+local Workshop = require("../templates/simulator/src/shared/Workshop")
 
 local SAMPLE = fs.readFile("games/kite-rush/spec.yaml")
 
@@ -52,6 +53,28 @@ return function(t)
 		t.expect(string.find(parse("fly", "Breeze"), "quests.daily.pool[1].kind", 1, true) ~= nil)
 		local unknown = parse("train", "Coins")
 		t.expect(string.find(unknown, "quests.daily.pool[1].reward", 1, true) ~= nil, unknown)
+	end)
+
+	t.test("a workshop: block parses, and its schema slots are Workshop.SLOTS (#852)", function()
+		local schema =
+			serde.decode("json", fs.readFile("tools/factory/schemas/simulator.schema.json"))
+		local item = schema.properties.workshop.properties.parts.items
+		t.expect(table.concat(item.properties.slot.enum, ",") == table.concat(Workshop.SLOTS, ","))
+		local function parse(rarity: string): string
+			local spec, parts = serde.decode("yaml", SAMPLE), {}
+			for _, slot in Workshop.SLOTS do
+				local part = { id = slot, name = slot, slot = slot, rarity = rarity, bonus = 0.1 }
+				table.insert(parts, part)
+			end
+			spec.workshop = { parts = parts }
+			return table.concat(
+				select(2, Spec.parse(serde.encode("yaml", spec), "simulator")),
+				"; "
+			)
+		end
+		t.expect(parse("Rare") == "", parse("Rare"))
+		local unknown = parse("Shiny")
+		t.expect(string.find(unknown, "workshop.parts[1].rarity", 1, true) ~= nil, unknown)
 	end)
 
 	t.test("invalid specs fail with the field name", function()

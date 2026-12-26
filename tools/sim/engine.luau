@@ -39,7 +39,7 @@ function Engine.run(model: any, config: any, rules: any, days: number): any
 			pending = { at = t, income = rate }
 		end
 		best.buy(state, t)
-		table.insert(report.unlocks, { at = t, goal = best.name })
+		table.insert(report.unlocks, { at = t, goal = best.name, cost = best.cost })
 	end
 	if pending and total - pending.at > rules.rebirthPaybackSeconds then
 		table.insert(report.paybacks, math.huge)
