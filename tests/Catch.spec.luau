@@ -8,9 +8,6 @@ local function make()
 		{ minigames = { gust = { every = 100, window = 30, stars = 4, pay = 15 } } },
 		Rules,
 		{
-			players = function()
-				return { { Name = "ana" }, { Name = "bob" } }
-			end,
 			open = function(stars)
 				table.insert(opened, stars)
 			end,
