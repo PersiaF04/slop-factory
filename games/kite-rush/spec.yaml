@@ -44,6 +44,14 @@ zones:
   - { id: aurora, name: Toaster Galaxy, cost: 150000000, bonus: 35, scenery: [Toaster], rebirths: 100, egg: { name: Toast Egg, cost: 60000000 } }
   - { id: forge, name: Grandma's Attic Dimension, cost: 2000000000, bonus: 110, scenery: [YarnBall], rebirths: 140, egg: { name: Doily Egg, cost: 800000000 } }
   - { id: starfall, name: The Brainrot Core, cost: 25000000000, bonus: 250, scenery: [FaceStone], rebirths: 180, egg: { name: Unhinged Egg, cost: 10000000000 } }
+  # Intergalactic zones (#977): floating space islands at y>=2000, rebirth-gated. Costs and
+  # bonuses continue the curve past the Core — placeholder numbers, tuned in #975.
+  - { id: moon, name: Moon Bounce House, cost: 400000000000, bonus: 400, space: true, lowGravity: true, rebirths: 220, egg: { name: Moon Rock Egg, cost: 150000000000 } }
+  - { id: ringroad, name: Saturn's Ring Road, cost: 5000000000000, bonus: 650, space: true, rebirths: 260, egg: { name: Ring Dust Egg, cost: 2000000000000 } }
+  - { id: nebula, name: The Microwave Nebula, cost: 70000000000000, bonus: 1000, space: true, rebirths: 300, egg: { name: Hot Pocket Egg, cost: 30000000000000 } }
+  - { id: blackhole, name: Black Hole Bouncy Castle, cost: 900000000000000, bonus: 1600, space: true, rebirths: 340, egg: { name: Void Egg, cost: 400000000000000 } }
+  - { id: grandma, name: Planet Grandma, cost: 12000000000000000, bonus: 2500, space: true, rebirths: 380, egg: { name: Cookie Dough Egg, cost: 5000000000000000 } }
+  - { id: final, name: The Final Kite, cost: 200000000000000000, bonus: 4000, space: true, rebirths: 420, egg: { name: Cosmic String Egg, cost: 80000000000000000 } }
 # Daily challenges (3 a UTC day) and weekly quests (5 a week from Monday) (#849). Each goal is at
 # most half what the economy sim's player does in a play day or week (tests/KiteRushPacing.spec.luau).
 # Boosts last `minutes`: breeze doubles training gains, luck raises hatch odds. No zone unlocks:
@@ -144,6 +152,32 @@ collection:
     - { id: meteor_wombat, name: Shouting Potato, rarity: Rare, value: 1280, bonus: 64, zone: starfall }
     - { id: constellation_crane, name: Sky Face, rarity: Legendary, value: 12800, bonus: 192, zone: starfall }
     - { id: zenith_phoenix, name: Goose King, rarity: Mythic, value: 80000, bonus: 480, zone: starfall }
+    # Space critters (#977): one egg per intergalactic zone; values/bonuses continue the
+    # curve — placeholder numbers, tuned in #975.
+    - { id: crater_bunny, name: Crater Bunny, rarity: Common, value: 480, bonus: 48, zone: moon }
+    - { id: cheese_mite, name: Moon Cheese Mite, rarity: Rare, value: 2500, bonus: 120, zone: moon }
+    - { id: bounce_toad, name: Bounce Rock Toad, rarity: Legendary, value: 25000, bonus: 380, zone: moon }
+    - { id: cheese_drake, name: Big Cheese Drake, rarity: Mythic, value: 150000, bonus: 1000, zone: moon }
+    - { id: ring_snail, name: Ring Racer Snail, rarity: Common, value: 960, bonus: 95, zone: ringroad }
+    - { id: dust_speeder, name: Dust Speeder, rarity: Rare, value: 5000, bonus: 240, zone: ringroad }
+    - { id: skate_ray, name: Saturn Skate Ray, rarity: Legendary, value: 50000, bonus: 750, zone: ringroad }
+    - { id: comet_champ, name: Comet Champion, rarity: Mythic, value: 300000, bonus: 2000, zone: ringroad }
+    - { id: popcorn_sprite, name: Popcorn Sprite, rarity: Common, value: 1900, bonus: 190, zone: nebula }
+    - { id: ding_bat, name: Ding Bat, rarity: Rare, value: 10000, bonus: 480, zone: nebula }
+    - { id: plasma_potato, name: Plasma Potato, rarity: Legendary, value: 100000, bonus: 1500, zone: nebula }
+    - { id: reheat_revenant, name: Reheat Revenant, rarity: Mythic, value: 600000, bonus: 4000, zone: nebula }
+    - { id: horizon_hamster, name: Horizon Hamster, rarity: Common, value: 3800, bonus: 380, zone: blackhole }
+    - { id: stretch_star, name: Stretch Star, rarity: Rare, value: 20000, bonus: 950, zone: blackhole }
+    - { id: singularity_snail, name: Singularity Snail, rarity: Legendary, value: 200000, bonus: 3000, zone: blackhole }
+    - { id: void_cat, name: Void Bounce Cat, rarity: Mythic, value: 1200000, bonus: 8000, zone: blackhole }
+    - { id: yarn_comet, name: Yarn Comet, rarity: Common, value: 7500, bonus: 750, zone: grandma }
+    - { id: cookie_asteroid, name: Cookie Asteroid, rarity: Rare, value: 40000, bonus: 1900, zone: grandma }
+    - { id: knit_moth, name: Knit Moon Moth, rarity: Legendary, value: 400000, bonus: 6000, zone: grandma }
+    - { id: granny_whale, name: Granny Star Whale, rarity: Mythic, value: 2400000, bonus: 16000, zone: grandma }
+    - { id: string_sprite, name: String Sprite, rarity: Common, value: 15000, bonus: 1500, zone: final }
+    - { id: line_winder, name: Line Winder, rarity: Rare, value: 80000, bonus: 3800, zone: final }
+    - { id: cosmos_drake, name: Cosmos Kite Drake, rarity: Legendary, value: 800000, bonus: 12000, zone: final }
+    - { id: the_string, name: The String Itself, rarity: Mythic, value: 5000000, bonus: 32000, zone: final }
 egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
 liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
@@ -185,6 +219,17 @@ monetization:
     - { id: 3752387749, name: Gem Pack, price: 49, grant: { currency: Gems, amount: 100 } }
     # Extra Spin (#888): created 2026-12-26; R$19 is Persia's impulse price.
     - { id: 3752812049, name: Extra Spin, price: 19, priceReason: "Persia's impulse buy (#888)", grant: { action: extraSpin } }
+    # Approved by Persia 2026-12-26; every grant is fixed, none random.
+    # id filled once created on Roblox
+    - { id: 0, name: Static Pack, price: 49, grant: { currency: Static, amount: 2500 } }
+    # id filled once created on Roblox
+    - { id: 0, name: 2x Breeze 15m, price: 29, priceReason: "Persia's approved price (2026-12-26)", grant: { action: boost, boost: breeze, seconds: 900 } }
+    # id filled once created on Roblox
+    - { id: 0, name: 2x Luck 15m, price: 29, priceReason: "Persia's approved price (2026-12-26)", grant: { action: boost, boost: luck, seconds: 900 } }
+    # id filled once created on Roblox
+    - { id: 0, name: Breeze Crate, price: 49, grant: { action: crate, seconds: 600 } }
+    # id filled once created on Roblox
+    - { id: 0, name: Raid Revive, price: 25, grant: { action: raidRevive } }
   passes:
     - { id: 2133435754, name: Double Breeze, price: 199, perk: { bonus: 1 } }
     - { id: 2133253918, name: Auto Train, price: 99, perk: { autoTrain: true } }
@@ -194,6 +239,21 @@ monetization:
     - { id: 2133864360, name: Triple Breeze, price: 449, priceReason: "Persia's premium tier (2026-12-26)", perk: { bonus: 2 } }
     - { id: 2133756720, name: Super Lucky, price: 349, priceReason: "Persia's premium tier (2026-12-26)", perk: { luck: 2 } }
     - { id: 2133398240, name: VIP, price: 299, priceReason: "Persia's premium tier (2026-12-26)", perk: { bonus: 0.5, luck: 0.5 } }
+    # Approved by Persia 2026-12-26.
+    # id filled once created on Roblox
+    - { id: 0, name: +3 Pet Slots, price: 149, priceReason: "Persia's approved price (2026-12-26)", perk: { slots: 3 } }
+    # id filled once created on Roblox
+    - { id: 0, name: Fast Hatch, price: 99, perk: { fastHatch: true } }
+    # id filled once created on Roblox
+    - { id: 0, name: Auto Hatch, price: 249, priceReason: "Persia's approved price (2026-12-26)", perk: { autoHatch: true } }
+    # id filled once created on Roblox
+    - { id: 0, name: Rebirth Rocket, price: 299, priceReason: "Persia's approved price (2026-12-26)", perk: { rebirthGain: 0.5 } }
+    # id filled once created on Roblox
+    - { id: 0, name: Zone Warp, price: 99, perk: { warp: true } }
+    # id filled once created on Roblox
+    - { id: 0, name: Double Static, price: 199, perk: { eventCurrency: 1 } }
+    # id filled once created on Roblox
+    - { id: 0, name: Rainbow Trail, price: 79, priceReason: "Persia's approved price (2026-12-26)", perk: { cosmetic: rainbowTrail } }
 badges:
   - { id: firstHatch, badgeId: 3390112025135953, name: First Hatch, description: Hatch your first sky critter, on: hatch }
 
@@ -235,19 +295,19 @@ event:
   earn: { perTap: 1, pinataHit: 25, pinataBreak: 500 }
   raid: { every: 3600, length: 180, warn: 300, shields: 3, perPlayer: 2, taps: 40, dive: 10, join: 1000, perShield: 150, win: 2500, winMinutes: 10 }
   kites:
-    - { id: frisbee, name: Unbreakium Frisbee, cost: 5000, bonus: 1.5, perk: "Super-bounce: landings bounce 1.8x, up to 3 times", bounce: 1.8, bounces: 3 }
+    - { id: frisbee, name: Voidsteel Frisbee, cost: 5000, bonus: 1.5, perk: "Super-bounce: landings bounce 1.8x, up to 3 times", bounce: 1.8, bounces: 3 }
     - { id: hammer, name: Lightning Hammer, cost: 20000, bonus: 2, perk: "Glide x1.6 speed; jump mid-glide to dive", glideSpeed: 1.6, dive: true }
-    - { id: cloak, name: "Sovereign's Foil Cloak", cost: 35000, bonus: 3, perk: "Glide 2.5x longer, crinkly foil trail", sink: 0.4, trail: true }
+    - { id: cloak, name: "Sovereign's Tin Cloak", cost: 35000, bonus: 3, perk: "Glide 2.5x longer, crinkly foil trail", sink: 0.4, trail: true }
   egg:
     name: Heroic Critter Egg
     cost: 1500
     triple: 4200
     pity: { every: 25, atLeast: storm_frog }
     critters:
-      - { id: caped_crow, name: Caped Crow, odds: 50, power: 0.8 }
-      - { id: laser_pug, name: Laser Pug, odds: 30, power: 1.0 }
-      - { id: storm_frog, name: Storm Frog, odds: 14, power: 1.3 }
-      - { id: sticky_spider, name: Sticky Spider, odds: 5.9, power: 1.8 }
+      - { id: caped_crow, name: Captain Caw, odds: 50, power: 0.8 }
+      - { id: laser_pug, name: Iron Pug, odds: 30, power: 1.0 }
+      - { id: storm_frog, name: Thunder Frog, odds: 14, power: 1.3 }
+      - { id: sticky_spider, name: Web Spider, odds: 5.9, power: 1.8 }
       - { id: mini_sovereign, name: Mini-Sovereign, odds: 0.1, power: 5, secret: true }
   quests:
     - { id: stitched, text: "Something's Stitched: glide from the first chunk to the second", kind: glideChunk, target: 1, reward: { currency: Static, amount: 500 } }

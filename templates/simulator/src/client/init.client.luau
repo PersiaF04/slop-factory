@@ -35,6 +35,7 @@ local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
+local Space = require(ReplicatedStorage.Simulator.Space)
 local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
@@ -45,6 +46,54 @@ local Topbar = require(ReplicatedStorage.Framework.Topbar)
 local Ui = require(ReplicatedStorage.Framework.Ui)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
+
+-- Kite Rush AFK (#972): when spec publish.afkPlaceId names this place the client runs the
+-- island HUD and returns — the main game's panels, remotes and loops stay off.
+if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
+	require(script.AfkHud).start({
+		config = Config,
+		rules = Rules,
+		slots = Slots,
+		rbx = {
+			Instance = Instance,
+			UDim2 = UDim2,
+			UDim = UDim,
+			Vector2 = Vector2,
+			Color3 = Color3,
+			Enum = Enum,
+		},
+		player = player,
+		remotes = remotes,
+		into = player:WaitForChild("PlayerGui"),
+		onAttr = function(who, attr, fn)
+			who:GetAttributeChangedSignal(attr):Connect(fn)
+		end,
+		bind = function(b, fn)
+			b.Activated:Connect(fn)
+		end,
+		fit = function(node, at, i)
+			Fit.apply(node, at, i)
+		end,
+	})
+	return
+end
+
+-- Space islands (#977): while the root is at island height the sky goes starry, and on a
+-- `lowGravity` island (Moon Bounce House) gravity drops — per player, client-side.
+if Space.islands(Config)[1] then
+	require(script.SpaceSky).start({
+		config = Config,
+		space = Space,
+		lighting = game:GetService("Lighting"),
+		skyParent = game:GetService("Lighting"),
+		workspace = workspace,
+		player = player,
+		rbx = { Instance = Instance, Color3 = Color3 },
+		onStep = function(fn)
+			game:GetService("RunService").Heartbeat:Connect(fn)
+		end,
+	})
+end
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "SimulatorUI", false

@@ -22,7 +22,7 @@ local function setup(on: boolean)
 			return on
 		end,
 		random = function()
-			return 0 -- always a Caped Crow, unless pity steps in
+			return 0 -- always a Captain Caw, unless pity steps in
 		end,
 		held = function()
 			return false
@@ -57,6 +57,17 @@ return function(t)
 		t.expect(data.currencies.Breeze == 1e9, "Breeze is never spent")
 		t.expect(log.hatched == 4 and log.synced == 2, `{log.hatched} {log.synced}`)
 		t.expect(data.eventPity == 4, `pity {data.eventPity}`)
+	end)
+
+	t.test("a single hatch spends a banked questline hatch before Static", function()
+		local egg, data = setup(true)
+		data.currencies.Static, data.eventHatches = 0, 1
+		t.expect(#egg.hatch("p", data, true) == 0 and data.eventHatches == 1, "triple keeps it")
+		t.expect(#egg.hatch("p", data, false) == 1 and data.eventHatches == 0, "banked")
+		t.expect(data.currencies.Static == 0, "free")
+		t.expect(#egg.hatch("p", data, false) == 0, "then Static again")
+		data.currencies.Static = 1500
+		t.expect(#egg.hatch("p", data, false) == 1 and data.currencies.Static == 0, "paid")
 	end)
 
 	t.test("the pity hatch is saved and each critter stores its relative power", function()
