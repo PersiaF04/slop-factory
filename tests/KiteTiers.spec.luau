@@ -118,4 +118,21 @@ return function(t)
 		t.expect(not Rules.inThermal({ X = 3, Y = 50, Z = 4.1 }, 0, 0, 60, 5), "just outside")
 		t.expect(not Rules.inThermal({ X = 0, Y = 73, Z = 0 }, 0, 0, 60, 5), "past top + 12")
 	end)
+	t.test("every event's questline hat has a look, and titles float over heads (#1017)", function()
+		local wear = fs.readFile("games/kite-rush/client/EventWear.client.luau")
+		local Config = require("../games/kite-rush/Config")
+		local Rules = require("../templates/simulator/src/shared/Rules")
+		for _, event in Rules.events(Config) do
+			for _, q in event.quests do
+				if q.reward.hat then
+					t.expect(
+						string.find(wear, `\n\t{q.reward.hat} = function(head)`, 1, true),
+						q.reward.hat
+					)
+				end
+			end
+		end
+		t.expect(string.find(wear, 'player:GetAttribute("EventTitle")', 1, true), "the title tag")
+		t.expect(string.find(wear, "fit.MinTextSize, fit.MaxTextSize, fit.Parent = 14", 1, true))
+	end)
 end
