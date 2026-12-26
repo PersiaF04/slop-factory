@@ -326,6 +326,13 @@ return {
 				name = "Gem Pack",
 				price = 49,
 			},
+			{
+				grant = { action = "extraSpin" },
+				id = 1,
+				name = "Extra Spin",
+				price = 19,
+				priceReason = "Persia's impulse buy (#888)",
+			},
 		},
 	},
 	name = "Kite Rush",
