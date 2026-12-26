@@ -595,12 +595,24 @@ Rules.QUEST_TEXT = {
 		rebirth = "Rebirth %s times",
 		playMinutes = "Play %s minutes",
 	},
-	icons = { train = "⚡", earn = "💨", hatch = "🥚", unlockZone = "🗺️", rebirth = "⭐", playMinutes = "⏱️", done = "✓" },
+	icons = {
+		train = "⚡",
+		earn = "💨",
+		hatch = "🥚",
+		unlockZone = "🗺️",
+		rebirth = "⭐",
+		playMinutes = "⏱️",
+		done = "✓",
+	},
 }
 
 -- A pick's goal line for the card ("Earn 2K Breeze"); extra format args are ignored.
 function Rules.questText(pick: any, currency: string): string
-	return string.format(Rules.QUEST_TEXT.kind[pick.kind] or "%s", Rules.abbreviate(pick.goal), currency)
+	return string.format(
+		Rules.QUEST_TEXT.kind[pick.kind] or "%s",
+		Rules.abbreviate(pick.goal),
+		currency
+	)
 end
 
 -- What a finished pick pays, for its Claim button.
