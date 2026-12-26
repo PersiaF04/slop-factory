@@ -19,6 +19,8 @@ local Panels = require(ReplicatedStorage.Framework.Panels)
 local Rules = require(ReplicatedStorage.Obby.Rules)
 local Slots = require(ReplicatedStorage.Obby.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
+local Theme = require(ReplicatedStorage.Framework.Theme)
+local Ui = require(ReplicatedStorage.Framework.Ui)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local player = Players.LocalPlayer
 local total = #Config.stages
@@ -28,6 +30,22 @@ local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "ObbyUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+-- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+local env = {
+	rbx = {
+		Instance = Instance,
+		UDim2 = UDim2,
+		UDim = UDim,
+		Color3 = Color3,
+		Enum = Enum,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	},
+	-- A fresh literal: the sealed Config table lacks Palette's optional `secondary`.
+	theme = Theme.fromSpec({ primary = Config.theme.primary, accent = Config.theme.accent }, style),
+	tweens = game:GetService("TweenService"),
+}
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
 -- which Feedback plays honour (#340).
@@ -73,10 +91,17 @@ local function label(props: { [string]: any }, slot: any?, i: number?): any
 		Fit.apply(l, slot, i)
 	end
 	l.Parent = gui
-	Instance.new("UICorner").Parent = l
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
-		style.outline, Enum.ApplyStrokeMode.Border, l
+	if l:IsA("TextButton") then
+		Ui.face(env, l, env.theme.primary, env.theme.corner)
+		Ui.ink(env, l, "body")
+		Ui.lively(env, l)
+	elseif l:IsA("TextLabel") then
+		-- The audience tier's border outline (#208); buttons get the theme's from Ui.face.
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+			style.outline, Enum.ApplyStrokeMode.Border, l
+		Ui.ink(env, l, "body")
+	end
 	return l
 end
 
@@ -112,12 +137,13 @@ local skip = label({
 Instance.new("UISizeConstraint", skip).MinSize = Vector2.new(56, 44) -- touch target
 local skipProduct = Config.monetization.products[1]
 -- Free skip tokens from the daily streak go first; with none left the button sells a skip.
-local tokens = label({
-	BackgroundColor3 = Color3.fromHex(Config.theme.primary),
-}, Slots.tokens)
+local tokens, setTokens = Ui.pill(env, {})
+tokens.Parent = gui
+Fit.apply(tokens, Slots.tokens)
 local function showTokens()
 	local count = player:GetAttribute("Skips") or 0
-	tokens.Text, tokens.Visible = tostring(count), count > 0 and skip.Visible
+	setTokens(count)
+	tokens.Visible = count > 0 and skip.Visible
 end
 player:GetAttributeChangedSignal("Skips"):Connect(showTokens)
 skip:GetPropertyChangedSignal("Visible"):Connect(showTokens)
