@@ -475,6 +475,33 @@ function Rules.indexCount(config: any, data: any): number
 	return count
 end
 
+-- The Index card's milestone rows (HardcodedUi wants player-facing strings in a table, #156).
+Rules.INDEX_TEXT = {
+	milestone = "Index %d/%d: %s",
+	slot = "+%d critter slot",
+	slots = "+%d critter slots",
+}
+
+-- One card line for a milestone: progress and what it pays.
+function Rules.indexMilestoneLine(config: any, m: any, count: number): string
+	local parts = {}
+	if (m.breeze or 0) > 0 then
+		table.insert(parts, string.format(Rules.SET_TEXT, m.breeze * 100, config.train.currency))
+	end
+	if (m.slots or 0) > 0 then
+		table.insert(
+			parts,
+			string.format(m.slots == 1 and Rules.INDEX_TEXT.slot or Rules.INDEX_TEXT.slots, m.slots)
+		)
+	end
+	return string.format(
+		Rules.INDEX_TEXT.milestone,
+		math.min(count, m.at),
+		m.at,
+		table.concat(parts, " · ")
+	)
+end
+
 -- Every milestone with a `hit` flag, in spec order; the Index card shows them all.
 function Rules.indexMilestones(config: any, data: any): { any }
 	local count = data and Rules.indexCount(config, data) or 0
@@ -1092,6 +1119,15 @@ Rules.AFK_TEXT = {
 	paid = "AFK Cloud paid +%s %s",
 	gift = "AFK Gift: +%s %s banked",
 	go = "Go AFK", -- the cloud pad's hop to the AFK island place (#972)
+}
+
+-- The plaza machine prompts (#888): the panels open off the prompt's Name, this is the
+-- player's text on it.
+Rules.MACHINE_TEXT = {
+	fuse = "Fuse Machine",
+	fuseGo = "Fuse",
+	enchant = "Enchant Altar",
+	enchantGo = "Enchant",
 }
 
 -- Whether `pos` (a HumanoidRootPart.Position) is on the pad: its footprint plus a small
@@ -1748,6 +1784,51 @@ end
 function Rules.boostLeft(data: any, name: string, now: number): number
 	local untilAt = data.boostUntil and data.boostUntil[name]
 	return if untilAt then math.max(0, untilAt - now) else 0
+end
+
+-- Spawn perks (#888, spec `spawn`, optional: read untyped). Both grant a timed boost through
+-- Rules.addBoost, so the gain and hatch paths already count them (+1 while it lasts). The server
+-- publishes two attributes for the HUD: SpawnOrb (seconds until the orb is ready, 0 = ready)
+-- and PotionPrice (0 = the free pour; else the refill amount in spawn.potion.refill.currency).
+Rules.SPAWN_TEXT = { grab = "Grab", drink = "Drink", free = "Free", ready = "Ready in %ds" }
+function Rules.spawnPerks(config: any): any?
+	return (config :: any).spawn
+end
+-- Seconds until `data` may take the orb again (0 = ready); data.spawnOrb is when it last did.
+function Rules.orbLeft(config: any, data: any, now: number): number
+	local orb = (Rules.spawnPerks(config) or {}).orb
+	local last = data.spawnOrb
+	return if orb and last then math.max(0, last + orb.cooldown - now) else 0
+end
+function Rules.takeOrb(config: any, data: any, now: number): boolean
+	local orb = (Rules.spawnPerks(config) or {}).orb
+	if not orb or Rules.orbLeft(config, data, now) > 0 then
+		return false
+	end
+	data.spawnOrb = now
+	Rules.addBoost(data, orb.boost, orb.seconds, now)
+	return true
+end
+-- The next pour's price: 0 for a save's first (data.potions counts pours), else the refill.
+function Rules.potionPrice(config: any, data: any): number
+	local potion = (Rules.spawnPerks(config) or {}).potion
+	return if potion and (data.potions or 0) > 0 then potion.refill.amount else 0
+end
+function Rules.drinkPotion(config: any, economy: any, owner: any, data: any, now: number): boolean
+	local potion = (Rules.spawnPerks(config) or {}).potion
+	if not potion then
+		return false
+	end
+	local price = Rules.potionPrice(config, data)
+	if price > 0 then
+		local delta = { currency = potion.refill.currency, amount = -price, reason = "Shop" }
+		if not economy:apply(owner, data, delta) then
+			return false
+		end
+	end
+	data.potions = (data.potions or 0) + 1
+	Rules.addBoost(data, potion.boost, potion.seconds, now)
+	return true
 end
 
 -- Breeze Crate: `seconds` of the player's per-second income (the offline/raid income rule).

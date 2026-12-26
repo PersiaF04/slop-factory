@@ -310,6 +310,26 @@ return function(t)
 		t.expect(World.nextIsland(config, MapKit, roblox, nil) == nil, "nothing left to tease")
 	end)
 
+	t.test("the fuse machine and enchant altar carry the panels' prompts (#888)", function()
+		local config = table.clone(games[1].config)
+		local machines = World.machines(config, roblox, nil, Rules.MACHINE_TEXT)
+		t.expect(machines ~= nil, "the spec has both blocks")
+		local fuse = machines.Drum:FindFirstChildOfClass("ProximityPrompt")
+		local altar = machines.Shard:FindFirstChildOfClass("ProximityPrompt")
+		t.expect(
+			fuse.Name == "FuseMachine" and altar.Name == "EnchantAltar",
+			"the panels trigger by prompt name"
+		)
+		local empty = World.machines({}, roblox, nil, Rules.MACHINE_TEXT)
+		t.expect(empty == nil, "no spec blocks, no machines")
+		config.enchant = nil
+		local fuseOnly = World.machines(config, roblox, nil, Rules.MACHINE_TEXT)
+		t.expect(
+			fuseOnly:FindFirstChild("Shard") == nil and fuseOnly.Drum ~= nil,
+			"a missing block builds only its side"
+		)
+	end)
+
 	for _, entry in games do
 		t.test(
 			`{entry.slug}: the world has its anchors, one area per zone, under budget`,
