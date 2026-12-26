@@ -1848,17 +1848,12 @@ renderQuests = function()
 					function()
 						claimEventRemote:FireServer(q.id)
 						sfx.play("buy")
-						Feedback.play(
-							gui,
-							"Quest",
-							"reward",
-							{
-								amount = q.reward.amount or 0,
-								target = presentButton,
-								settings = settings,
-								quiet = true,
-							}
-						)
+						Feedback.play(gui, "Quest", "reward", {
+							amount = q.reward.amount or 0,
+							target = presentButton,
+							settings = settings,
+							quiet = true,
+						})
 					end,
 					HUE.train
 				)
