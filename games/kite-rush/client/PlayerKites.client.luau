@@ -29,6 +29,10 @@ local C = {
 local KiteTiers = require(ReplicatedStorage.Simulator.KiteTiers)
 local TIERS, tierFor, perksFor = KiteTiers.TIERS, KiteTiers.tierFor, KiteTiers.perksFor
 local glideFor = KiteTiers.glideFor
+local Config = require(ReplicatedStorage.Simulator.Config)
+local function eventOf(player) -- the spec event kite this player flies (#981), keyed on id
+	return KiteTiers.eventKite(Config, player:GetAttribute("EventKite"))
+end
 
 local function part(model, shape, size, colour, offset, props)
 	local p = Instance.new("Part")
@@ -705,6 +709,37 @@ local glide = glideFor(1)
 local gliding = false -- this player's kite is carrying them (#968)
 local baseSpeed, baseJump
 local jumpsLeft = 1
+local myKite = nil -- the event kite this player flies, if any (#981)
+local bounces, airPeak, jumpHeld, diving = 0, nil, false, false
+local glidedAt, divedAt = -math.huge, -math.huge
+local function setAbilities(index)
+	myKite = eventOf(me)
+	perks, glide = perksFor(index), KiteTiers.eventGlide(glideFor(index), myKite)
+end
+-- A landing: the Frisbee bounces a fall back up (a chain of `bounces`), and a Hammer dive
+-- that lands fires the raid's dive tap (the server counts it only on a shield pad).
+local function landed(humanoid, root)
+	local drop = (airPeak or root.Position.Y) - root.Position.Y
+	airPeak = nil
+	if os.clock() - divedAt < 0.3 then -- whichever of this and the glide step runs first
+		divedAt = -math.huge
+		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+		local raidTap = remotes and remotes:FindFirstChild("RaidTap") -- the raid's dive weighting
+		if raidTap then
+			raidTap:FireServer(true)
+		end
+	end
+	local jumpV = if humanoid.UseJumpPower
+		then humanoid.JumpPower
+		else math.sqrt(2 * workspace.Gravity * humanoid.JumpHeight)
+	local up
+	up, bounces = KiteTiers.bounce(myKite, jumpV, bounces, drop)
+	if up then
+		humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+		local v = root.AssemblyLinearVelocity
+		root.AssemblyLinearVelocity = Vector3.new(v.X, up, v.Z)
+	end
+end
 local function applyPerks(humanoid)
 	baseSpeed = baseSpeed or humanoid.WalkSpeed
 	baseJump = baseJump
@@ -761,10 +796,13 @@ local function track(player)
 		end
 		kites[player] = kite
 		if player == me then
-			perks, glide = perksFor(index), glideFor(index)
+			setAbilities(index)
 			baseSpeed, baseJump = nil, nil
 			applyPerks(humanoid)
 			humanoid.StateChanged:Connect(function(_, new)
+				if new == Enum.HumanoidStateType.Landed then
+					landed(humanoid, root)
+				end
 				if
 					new == Enum.HumanoidStateType.Landed
 					or new == Enum.HumanoidStateType.Running
@@ -784,6 +822,12 @@ local function track(player)
 			dress(kite, player, kite.tier)
 		end
 	end)
+	player:GetAttributeChangedSignal("EventKite"):Connect(function()
+		local kite = kites[player]
+		if kite and player == me then
+			setAbilities(kite.index)
+		end
+	end)
 	player:GetAttributeChangedSignal("Upgrade"):Connect(function()
 		local kite = kites[player]
 		if not kite then
@@ -795,7 +839,7 @@ local function track(player)
 			kite.index = index
 			dress(kite, player, tier)
 			if player == me then
-				perks, glide = perksFor(index), glideFor(index)
+				setAbilities(index)
 				local humanoid = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
 				if humanoid then
 					applyPerks(humanoid)
@@ -812,8 +856,8 @@ end
 UserInputService.JumpRequest:Connect(function()
 	local character = me.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid or perks.jumps <= 1 then
-		return
+	if not humanoid or perks.jumps <= 1 or KiteTiers.canDive(myKite, os.clock() - glidedAt) then
+		return -- a Hammer press right after a glide dives instead
 	end
 	local state = humanoid:GetState()
 	if
@@ -937,11 +981,24 @@ RunService:BindToRenderStep("KiteGlide", Enum.RenderPriority.Input.Value + 1, fu
 		return
 	end
 	local v = root.AssemblyLinearVelocity
-	local falling = humanoid:GetState() == Enum.HumanoidStateType.Freefall
-	gliding = falling and humanoid.Jump and (gliding or v.Y < 0)
+	local state = humanoid:GetState()
+	local falling = state == Enum.HumanoidStateType.Freefall
+	if falling or state == Enum.HumanoidStateType.Jumping then
+		airPeak = math.max(airPeak or root.Position.Y, root.Position.Y)
+	end
+	-- The Hammer (#981): pressing jump again just after a glide dives straight down.
+	local pressed = humanoid.Jump and not jumpHeld
+	jumpHeld = humanoid.Jump
+	diving = falling and (diving or pressed and KiteTiers.canDive(myKite, os.clock() - glidedAt))
+	gliding = not diving and falling and humanoid.Jump and (gliding or v.Y < 0)
+	glidedAt = if gliding then os.clock() else glidedAt
 	local pull = carrier(root)
-	pull.Enabled = gliding
-	if not gliding then
+	pull.Enabled = gliding or diving
+	if diving then
+		divedAt = os.clock()
+		pull.VectorVelocity = Vector3.new(0, -KiteTiers.DIVE, 0)
+		return
+	elseif not gliding then
 		return
 	end
 	local steer = humanoid.MoveDirection

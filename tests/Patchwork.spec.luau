@@ -86,8 +86,9 @@ return function(t)
 				table.insert(before, part.CFrame)
 			end
 		end
-		local world = roblox.Instance.new("Folder")
-		local undo = Patchwork.apply(plan, models, roblox, world)
+		local world, lighting = roblox.Instance.new("Folder"), roblox.Instance.new("Lighting")
+		lighting.ClockTime, lighting.Brightness = 14, 3
+		local undo = Patchwork.apply(plan, models, roblox, lighting, world)
 		local hub, moved = plan.islands["1_Hub"], parts[1].CFrame
 		t.expect(moved ~= before[1], "the hub's part moved")
 		local reach = (moved.Position - roblox.Vector3.new(0, 100 + hub.lift, 300)).Magnitude
@@ -100,5 +101,23 @@ return function(t)
 			t.expect(part.CFrame == before[i], `part {i} back exactly`)
 		end
 		t.expect(world:FindFirstChild("PatchworkSky") == nil, "the stitches are gone")
+		t.expect(lighting.ClockTime == 14 and #lighting:GetChildren() == 0, "the day is back")
+	end)
+
+	t.test("the storm swaps the sky's own Atmosphere and grade, then restores them", function()
+		local plan = { islands = {}, seams = {} }
+		local lighting, air = roblox.Instance.new("Lighting"), roblox.Instance.new("Atmosphere")
+		lighting.ClockTime, lighting.Brightness, air.Density, air.Haze, air.Glare =
+			14, 3, 0.25, 1, 0
+		air.Color, air.Decay, air.Parent =
+			roblox.Color3.new(1, 1, 1), roblox.Color3.new(0, 0, 1), lighting
+		local undo = Patchwork.apply(plan, {}, roblox, lighting, roblox.Instance.new("Folder"))
+		t.expect(lighting.ClockTime == 19.5 and air.Haze == 3, "dusk with a heavy haze")
+		t.expect(air.Decay == roblox.Color3.fromRGB(80, 210, 120), "a green horizon")
+		t.expect(lighting:FindFirstChild("PatchworkGrade") ~= nil, "graded")
+		undo()
+		t.expect(lighting.Brightness == 3 and air.Density == 0.25 and air.Haze == 1, "restored")
+		t.expect(air.Decay == roblox.Color3.new(0, 0, 1) and air.Parent == lighting, "its own air")
+		t.expect(lighting:FindFirstChild("PatchworkGrade") == nil, "the grade is gone")
 	end)
 end
