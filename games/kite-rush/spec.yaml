@@ -230,6 +230,11 @@ enchant:
 codes:
   - { code: LIFTOFF, reward: { currency: Breeze, amount: 250 } }
   - { code: TAILWIND, reward: { pet: gale_moth } }
+# Spawn perks (#888): touch the glowing orb on the spawn pad for 5 minutes of 2x Breeze (again
+# every 15); the potion stand pours a free 5-minute 2x Luck, then refills for 5 Gems.
+spawn:
+  orb: { name: 2x Breeze Orb, boost: breeze, seconds: 300, cooldown: 900 }
+  potion: { name: 2x Luck Potion, boost: luck, seconds: 300, refill: { currency: Gems, amount: 5 } }
 # Each Bigger Kite adds +20% training; prices climb 20% a level and reset on rebirth.
 upgrade: { name: Bigger Kite, cost: 25, growth: 1.2, bonus: 0.2 }
 inventory: { capacity: 50, slots: 3 }
