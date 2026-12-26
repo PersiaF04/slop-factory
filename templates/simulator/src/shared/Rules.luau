@@ -527,8 +527,8 @@ Rules.GOAL_TEXT = {
 	upgrade = "Buy %s Lv %d",
 	egg = "Hatch a %s",
 	zone = "Unlock %s",
-	zoneGate = "Unlock %s at %d rebirths",
-	rebirth = "Rebirth at %s %s: x%s", -- short enough for one line on a phone (#722)
+	zoneGate = "%s: %d rebirths",
+	rebirth = "Rebirth: x%s at %s", -- one line in the phone goal bar (#722)
 	index = "Find every pet: %d/%d",
 }
 
@@ -576,8 +576,7 @@ function Rules.goals(config: any, seen: any): { any }
 	local rebirth = config.rebirth
 	local cost = math.floor(rebirth.baseCost * rebirth.growth ^ seen.rebirths)
 	local multiplier = tostring(1 + rebirth.bonusPerRebirth * (seen.rebirths + 1))
-	local currency = rebirth.currency
-	local label = string.format(text.rebirth, Rules.abbreviate(cost), currency, multiplier)
+	local label = string.format(text.rebirth, multiplier, Rules.abbreviate(cost))
 	table.insert(queue, { id = `rebirth:{seen.rebirths}`, text = label, progress = toward(cost) })
 	local found, total = 0, #config.collection.collectibles
 	for _, pet in config.collection.collectibles do
@@ -647,6 +646,7 @@ function Rules.questReward(reward: any): string
 end
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
+	quests = "🎁 Quests", -- the present button: weeklies and challenges
 	need = "Need %s",
 	owned = "Owned",
 	go = "Go",
