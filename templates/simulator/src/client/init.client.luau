@@ -2185,13 +2185,39 @@ if Config.journey then
 	local journeyCard, journeyList = list(text.title, HUE.zone)
 	roots.journey = journeyCard
 	heading(journeyList, 1, text.how)
-	local claim = button(text.claim, section(journeyList, 3), function()
-		claimRemote:FireServer()
-	end, HUE.goals)
-	local rows = section(journeyList, 4)
+	-- #852 C: under the paper look the list is a winding string of nodes with a kite Claim;
+	-- otherwise the plain rows below carry the same JourneySync → ClaimJourney loop.
+	local pathSet: ((number?, boolean, number, number, string?) -> ())?
+	if paperLook then
+		local path
+		path, pathSet = PaperUi.journeyPath(env, {
+			name = "Journey",
+			size = 12,
+			claimText = text.claim,
+			onClaim = function()
+				claimRemote:FireServer()
+			end,
+		})
+		path.Size, path.LayoutOrder = UDim2.new(1, 0, 0, 140), 2
+		path.Parent = journeyList
+	end
+	local claim = if paperLook
+		then nil
+		else button(text.claim, section(journeyList, 3), function()
+			claimRemote:FireServer()
+		end, HUE.goals)
+	local rows = if paperLook then nil else section(journeyList, 4)
 	local journeyState: any = { points = 0, claimed = 0 }
 	local nextRow: Instance? = nil
 	local renderJourney = function()
+		local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
+		if pathSet then
+			local prize = if node
+				then Rules.questReward(SkyJourney.reward(spec, node))
+				else text.done
+			pathSet(node, reached, progress, spec.nodes, prize)
+			return
+		end
 		if nextRow then
 			nextRow:Destroy()
 		end
@@ -2200,7 +2226,6 @@ if Config.journey then
 				child:Destroy()
 			end
 		end
-		local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
 		if not node then
 			nextRow = infoRow(journeyList, 2, "🏁", text.done, HUE.zone)
 			claim.Visible = false

@@ -650,6 +650,14 @@ return function(t)
 			string.find(client, "tail, setJourney = PaperUi.bowTail", 1, true),
 			"the journey bar ties bows"
 		)
+		t.expect(
+			string.find(client, "path, pathSet = PaperUi.journeyPath", 1, true),
+			"the journey card is a winding string"
+		)
+		t.expect(
+			string.find(client, "claimRemote:FireServer()", 1, true),
+			"the kite Claim still fires ClaimJourney"
+		)
 		t.expect(string.find(client, "Heartbeat:Connect", 1, true), "one sway loop")
 		t.expect(
 			string.find(client, "if settings.reducedMotion", 1, true),
