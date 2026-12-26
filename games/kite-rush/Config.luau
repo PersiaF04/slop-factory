@@ -480,6 +480,11 @@ return {
 				zone = "final",
 			},
 		},
+		milestones = {
+			{ at = 25, breeze = 0.1, slots = 1 },
+			{ at = 50, breeze = 0.1, slots = 1 },
+			{ at = 100, breeze = 0.1, slots = 1 },
+		},
 		rarities = {
 			{ name = "Common", weight = 75 },
 			{ name = "Rare", weight = 22 },

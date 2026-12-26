@@ -178,6 +178,12 @@ collection:
     - { id: line_winder, name: Line Winder, rarity: Rare, value: 80000, bonus: 3800, zone: final }
     - { id: cosmos_drake, name: Cosmos Kite Drake, rarity: Legendary, value: 800000, bonus: 12000, zone: final }
     - { id: the_string, name: The String Itself, rarity: Mythic, value: 5000000, bonus: 32000, zone: final }
+  # Index milestones (#888): indexing `at` distinct critters pays the milestone's breeze
+  # multiplier and extra critter slots; the Index card shows all three with progress.
+  milestones:
+    - { at: 25, breeze: 0.1, slots: 1 }
+    - { at: 50, breeze: 0.1, slots: 1 }
+    - { at: 100, breeze: 0.1, slots: 1 }
 # The first hatch of a new save costs `first` (#888: first upgrade and first hatch inside 45 s;
 # the sim prints both, tests/KiteRushPacing.spec.luau holds them).
 egg: { name: Breeze Egg, currency: Breeze, cost: 500, first: 40 }
