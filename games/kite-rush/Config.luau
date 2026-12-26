@@ -646,6 +646,9 @@ return {
 			rarities = { "Rare", "Legendary" },
 		},
 	},
+	world = {
+		arcade = { x = 500, y = 100, z = 500 },
+	},
 	zones = {
 		{ bonus = 0, cost = 0, id = "meadow", name = "Meadow" },
 		{
