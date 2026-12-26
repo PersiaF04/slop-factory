@@ -3,7 +3,8 @@
 -- schedule both sides compute from the server clock and a per-server seed, so the client draws
 -- the ribbons without any per-frame remote. Releasing as a gust passes is a Perfect Pull: x3,
 -- and each Perfect in a row adds x1 up to x10. Any other release still pays x1, so nobody fails.
--- The server judges a release by its own receive time, never a time the client sends.
+-- The server judges a release by its own receive time, never a time the client sends. Each gust
+-- pays one pull, the first judged against it, so mashing short pulls can't out-earn timing.
 
 local Gust = {}
 
@@ -17,7 +18,7 @@ export type Tuning = {
 	maxMult: number, -- the Perfect combo's cap
 }
 
-export type State = { holdAt: number?, combo: number }
+export type State = { holdAt: number?, combo: number, paid: number? } -- paid: the last gust that paid
 
 export type Pull = { pays: boolean, perfect: boolean, mult: number, combo: number }
 
@@ -53,7 +54,7 @@ function Gust.nearest(now: number, seed: number, tuning: Tuning?): number
 end
 
 function Gust.new(): State
-	return { holdAt = nil, combo = 0 }
+	return { holdAt = nil, combo = 0, paid = nil }
 end
 
 -- The player starts pulling. A second hold before a release restarts the pull.
@@ -62,7 +63,8 @@ function Gust.hold(state: State, now: number)
 end
 
 -- The player lets go: judge it against the nearest gust. A release without a hold, or after a
--- too-short hold, pays nothing (so mashing release can't farm Train taps) and keeps the combo.
+-- too-short hold, or a second pull against a gust that already paid, pays nothing (so mashing
+-- can't farm Train taps) and keeps the combo.
 function Gust.release(state: State, now: number, seed: number, tuning: Tuning?): Pull
 	local t = tuning or Gust.TUNING
 	local holdAt = state.holdAt
@@ -70,7 +72,12 @@ function Gust.release(state: State, now: number, seed: number, tuning: Tuning?):
 	if holdAt == nil or now - holdAt < t.minHold then
 		return { pays = false, perfect = false, mult = 0, combo = state.combo }
 	end
-	local offset = now - Gust.nearest(now, seed, t)
+	local gust = Gust.nearest(now, seed, t)
+	if state.paid == gust then
+		return { pays = false, perfect = false, mult = 0, combo = state.combo }
+	end
+	state.paid = gust
+	local offset = now - gust
 	if offset >= -t.early and offset <= t.late then
 		state.combo += 1
 		local mult = math.min(t.perfect + state.combo - 1, t.maxMult)
