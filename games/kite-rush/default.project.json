@@ -14,6 +14,7 @@
         "SkyJourney": { "$path": "../../templates/simulator/src/shared/SkyJourney.luau" },
         "SkyRings": { "$path": "../../templates/simulator/src/shared/SkyRings.luau" },
         "Slots": { "$path": "../../templates/simulator/src/shared/Slots.luau" },
+        "TangleDuel": { "$path": "../../templates/simulator/src/shared/TangleDuel.luau" },
         "Workshop": { "$path": "../../templates/simulator/src/shared/Workshop.luau" },
         "KiteTiers": { "$path": "shared/KiteTiers.luau" },
         "Config": { "$path": "Config.luau" }
