@@ -992,7 +992,7 @@ local notice = make("TextLabel", { TextScaled = true, Visible = false }, gui, Sl
 notice.BackgroundTransparency = 0
 make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
-local NOTICES, notes = { "reveal", "pull", "spin", "away", "daily", "gust" }, {}
+local NOTICES, notes = { "reveal", "pull", "spin", "away", "daily", "rush", "gust" }, {}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
 	if text and seconds then
@@ -1336,11 +1336,68 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 end)
 refreshPanel()
 
+-- Breeze Rush (#846): RushSync feeds the round — a live top-3 card with own rank while it
+-- runs, and a pop-up for everyone when it ends (bigger for the winner). The countdown runs
+-- on the notice line below.
+local rushBoard = make("TextLabel", {
+	TextScaled = true,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Visible = false,
+}, gui, Slots.rushBoard)
+rushBoard.BackgroundTransparency = 0.25
+make("UITextSizeConstraint", { MinTextSize = 14 }, rushBoard)
+make("UICorner", { CornerRadius = UDim.new(0, 12) }, rushBoard)
+make("UIPadding", {
+	PaddingLeft = UDim.new(0, 10),
+	PaddingRight = UDim.new(0, 10),
+	PaddingTop = UDim.new(0, 6),
+	PaddingBottom = UDim.new(0, 6),
+}, rushBoard)
+
+local rushWon = make("TextLabel", {
+	TextScaled = true,
+	TextWrapped = true,
+	Visible = false,
+}, gui, Slots.rushWon)
+rushWon.BackgroundTransparency = 0
+rushWon.TextColor3 = Color3.new(1, 1, 1)
+make("UITextSizeConstraint", { MinTextSize = 14 }, rushWon)
+make("UICorner", { CornerRadius = UDim.new(0, 20) }, rushWon)
+make("UIStroke", { Thickness = 4 }, rushWon)
+
+local function refreshRush(payload: any)
+	local rows = {}
+	for i, row in payload.board or {} do
+		rows[i] = `{i}. {row.name} — {Rules.abbreviate(row.total)}`
+	end
+	local mine = payload.mine
+	if mine then
+		table.insert(rows, `You: #{mine.rank} — {Rules.abbreviate(mine.total)}`)
+	end
+	rushBoard.Text = table.concat(rows, "\n")
+	local won = payload.won
+	if won then
+		local event = Rules.rushEvent(Config)
+		rushWon.Text = if won.name == player.Name
+			then string.format(Rules.RUSH_TEXT.you, event.perk.name, math.ceil(event.perk.lasts / 60))
+			else string.format(Rules.RUSH_TEXT.won, won.name, Rules.abbreviate(won.total), Config.train.currency)
+		rushWon.BackgroundColor3 = if won.name == player.Name then Color3.fromHex(env.theme.accent) else shade
+		rushWon.Visible = true
+		task.delay(8, function()
+			rushWon.Visible = false
+		end)
+	end
+end
+remotes:WaitForChild("RushSync").OnClientEvent:Connect(refreshRush)
+
 -- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
 task.spawn(function()
 	while true do
 		local now = math.floor(workspace:GetServerTimeNow())
 		note("gust", if Rules.gust(now) then Rules.gustBanner(Config, now) else nil, "#ffcd46")
+		local on = Rules.rush(Config, now)
+		rushBoard.Visible = on
+		note("rush", if on then Rules.rushBanner(Config, now) else nil, "#9ecbff")
 		task.wait(1)
 	end
 end)
