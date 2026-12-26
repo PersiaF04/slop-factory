@@ -4,7 +4,7 @@ local LiveOps = require("../packages/framework/src/LiveOps")
 
 local DAY = 86400
 
-local function setup(entry: any, reset: boolean?)
+local function setup(entry: any, reset: boolean?, claimed: any?)
 	local clock = { now = 100 * DAY + 3600 }
 	local store = { entry = entry }
 	function store.GetAsync(self: any, key: string)
@@ -44,11 +44,28 @@ local function setup(entry: any, reset: boolean?)
 		clock = function()
 			return clock.now
 		end,
+		claimed = claimed,
 	})
 	return live, data, clock, store, multipliers, events
 end
 
 return function(t)
+	t.test(
+		"a paid claim tells the game its new streak day; a refused one doesn't (#888)",
+		function()
+			local heard = {}
+			local live, _, clock = setup(nil, nil, function(player, data, streak)
+				table.insert(heard, { player, data.daily.streak, streak })
+			end)
+			live.claim("p")
+			live.claim("p")
+			clock.now += DAY
+			live.claim("p")
+			t.expect(#heard == 2 and heard[1][1] == "p" and heard[1][3] == 1, "day 1 heard once")
+			t.expect(heard[2][2] == 2 and heard[2][3] == 2, "then day 2")
+		end
+	)
+
 	t.test("a double claim the same day pays once; the next day pays day 2", function()
 		local live, data, clock, _, _, events = setup(nil)
 		t.expect(live.claim("p") and data.currencies.Coins == 10)

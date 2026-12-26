@@ -52,6 +52,26 @@ return function(t)
 		end
 	end)
 
+	t.test("streak day 7 gives the Mythic kite once a save (#888)", function()
+		local config, data = loadSpec(), {}
+		t.expect(config.streakGift.day == 7, "on day 7")
+		t.expect(Rules.pet(config, config.streakGift.pet).rarity == "Mythic", "a Mythic")
+		t.expect(Rules.streakGift(config, data, 6) == nil, "not before")
+		t.expect(Rules.streakGift(config, data, 7) == "sunday_sunkite", "day 7")
+		t.expect(Rules.streakGift(config, data, 8) == nil, "once a save")
+		t.expect(
+			Rules.streakGift(config, {}, 9) == "sunday_sunkite",
+			"a late streak still earns it"
+		)
+		local _, errors = loadSpec(function(spec)
+			spec.streakGift.pet = "thunder_ray"
+		end)
+		t.expect(
+			table.concat(errors or {}, ","):find("streakGift.pet", 1, true) ~= nil,
+			"exclusive"
+		)
+	end)
+
 	t.test("slots must rise and a pet gift must be exclusive", function()
 		local _, errors = loadSpec(function(spec)
 			spec.playtime.gifts[2].at = 1

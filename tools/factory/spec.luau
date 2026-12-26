@@ -133,6 +133,10 @@ local function checkPlaytime(spec: any, errors: { string })
 			table.insert(errors, `playtime.gifts[{index}].reward.pet: not an exclusive collectible`)
 		end
 	end
+	local streak = spec.streakGift and pets[spec.streakGift.pet]
+	if spec.streakGift and not (streak and streak.exclusive) then
+		table.insert(errors, "streakGift.pet: not an exclusive collectible")
+	end
 end
 
 -- The optional `spawn` block (#888, simulator only): a 2x Breeze orb on the spawn pad (5

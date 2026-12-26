@@ -23,6 +23,8 @@ export type Options = {
 	analytics: any?, -- Analytics: custom(player, name, value)
 	clock: (() -> number)?, -- server unix seconds; default workspace:GetServerTimeNow()
 	send: ((player: any, view: { [string]: any }) -> ())?, -- set by start: fires StreakSync
+	-- After a paid claim: the save and its new streak day (a game's own day-N gift, #888).
+	claimed: ((player: any, data: any, streak: number) -> ())?,
 }
 
 -- The fresh-save fields live ops uses: the last claimed streak day (-1 = never) and count.
@@ -71,6 +73,9 @@ function LiveOps.new(options: Options)
 		local ok, reason = DailyStreak.claim(daily, options.economy, player, data, now())
 		if ok and options.analytics then
 			options.analytics.custom(player, "DailyStreak", data.daily.streak)
+		end
+		if ok and options.claimed then
+			options.claimed(player, data, data.daily.streak)
 		end
 		return ok, reason
 	end
