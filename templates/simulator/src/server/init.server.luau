@@ -68,6 +68,7 @@ local Race = require(script.Race)
 local Tangle = require(script.Tangle)
 local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Catch = require(script.Catch)
+local Patchwork = require(script.Patchwork)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -877,6 +878,12 @@ if hasArcade and mapped("Spawn") then
 			break
 		end
 	end
+end
+
+-- Patchwork Sky (#981): while the event is on, the map's islands tilt and get stitched.
+if spec.event then
+	local floor = hasArcade and world.root.Plaza.Floor
+	Patchwork.start(Config, Rules, rbx, world.root, floor and floor.Position + Vector3.yAxis)
 end
 
 remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
