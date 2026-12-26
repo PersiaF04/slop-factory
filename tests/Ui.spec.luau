@@ -150,18 +150,21 @@ return function(t)
 		t.expect(body.Parent == panel and close.Text == "X", "body and close X")
 		t.expect(find(header, "TextButton") == close, "X in the header")
 	end)
+
 	t.test("an opening panel slides up into its place with a bounce", function()
-		local made: { { target: any, info: any, goal: any, cancelled: boolean } } = {}
+		local made: { any } = {}
 		local tweens = {
 			Create = function(_, target: any, info: any, goal: any)
-				local tween = { target = target, info = info, goal = goal, cancelled = false }
-				table.insert(made, tween)
-				return {
+				local tween: any = { target = target, info = info, goal = goal, cancelled = false }
+				tween.handle = {
+					PlaybackState = roblox.Enum.PlaybackState.Playing,
 					Play = function() end,
 					Cancel = function()
 						tween.cancelled = true
 					end,
 				}
+				table.insert(made, tween)
+				return tween.handle
 			end,
 		}
 		local rbx = setmetatable({
@@ -199,6 +202,15 @@ return function(t)
 		t.expect(
 			#made == 2 and made[2].goal.Position == place,
 			"the next open heads for the same place"
+		)
+		made[2].handle.PlaybackState = roblox.Enum.PlaybackState.Completed
+		local moved = roblox.UDim2.fromScale(0.5, 0.3)
+		panel.Position = moved -- landed, then the template moved the open card
+		panel.Visible = false
+		fire(panel, "Changed", "Visible")
+		t.expect(
+			not made[2].cancelled and panel.Position == moved,
+			"a landed card stays put on close"
 		)
 	end)
 end

@@ -253,17 +253,17 @@ function Ui.panel(env: Env, opts: { title: string }): (any, any, any)
 	body.Parent = panel
 	-- Each open slides the card up into the place the template laid it out at, with a slight
 	-- bounce (#778). Closing cancels a slide still running and puts the card back there, so
-	-- the next open starts from the real place. Without TweenService (specs) it just shows.
+	-- the next open starts from the real place; a landed card is left where it is. Without TweenService (specs) it just shows.
 	local rest, slide = nil, nil
 	on(env, panel, "Changed", function(prop: string)
 		if prop ~= "Visible" or not env.tweens then
 			return
 		end
-		if slide then
+		if slide and slide.PlaybackState == rbx.Enum.PlaybackState.Playing then
 			slide:Cancel()
-			slide = nil
 			panel.Position = rest
 		end
+		slide = nil
 		if panel.Visible then
 			rest = panel.Position
 			panel.Position = rest + rbx.UDim2.fromOffset(0, Ui.OPEN_SLIDE)
