@@ -44,6 +44,16 @@ zones:
   - { id: aurora, name: Toaster Galaxy, cost: 150000000, bonus: 35, scenery: [Toaster], rebirths: 100, egg: { name: Toast Egg, cost: 60000000 } }
   - { id: forge, name: Grandma's Attic Dimension, cost: 2000000000, bonus: 110, scenery: [YarnBall], rebirths: 140, egg: { name: Doily Egg, cost: 800000000 } }
   - { id: starfall, name: The Brainrot Core, cost: 25000000000, bonus: 250, scenery: [FaceStone], rebirths: 180, egg: { name: Unhinged Egg, cost: 10000000000 } }
+# Intergalactic zones (#977): past the Core the string snaps — floating space islands at y
+# 2000+, reached by their ZoneSpawn, each deeper into the absurd. Costs/bonuses continue the
+# curve upward; every number is a placeholder (# tuned in #975). Gates climb past the
+# two-week sim's plateau (~180 rebirths) so these are stretch goals, not dead zones.
+  - { id: moonbounce, name: Moon Bounce House, cost: 200000000000, bonus: 400, rebirths: 250, island: { y: 2050, gravity: 0.25 }, egg: { name: Crater Egg, cost: 80000000000 } } # tuned in #975
+  - { id: ringroad, name: Saturn's Ring Road, cost: 1500000000000, bonus: 650, rebirths: 300, island: { y: 2150 }, egg: { name: Ring Egg, cost: 600000000000 } } # tuned in #975
+  - { id: nebula, name: The Microwave Nebula, cost: 12000000000000, bonus: 1050, rebirths: 350, island: { y: 2250 }, egg: { name: Ding Egg, cost: 5000000000000 } } # tuned in #975
+  - { id: bouncecastle, name: Black Hole Bouncy Castle, cost: 80000000000000, bonus: 1700, rebirths: 400, island: { y: 2350 }, egg: { name: Event Horizon Egg, cost: 30000000000000 } } # tuned in #975
+  - { id: grandma, name: Planet Grandma, cost: 600000000000000, bonus: 2700, rebirths: 450, island: { y: 2450 }, egg: { name: Wool Egg, cost: 250000000000000 } } # tuned in #975
+  - { id: finalkite, name: The Final Kite, cost: 4000000000000000, bonus: 4300, rebirths: 500, island: { y: 2600 }, egg: { name: Cosmic Egg, cost: 1500000000000000 } } # tuned in #975
 # Daily challenges (3 a UTC day) and weekly quests (5 a week from Monday) (#849). Each goal is at
 # most half what the economy sim's player does in a play day or week (tests/KiteRushPacing.spec.luau).
 # Boosts last `minutes`: breeze doubles training gains, luck raises hatch odds. No zone unlocks:
@@ -144,6 +154,31 @@ collection:
     - { id: meteor_wombat, name: Shouting Potato, rarity: Rare, value: 1280, bonus: 64, zone: starfall }
     - { id: constellation_crane, name: Sky Face, rarity: Legendary, value: 12800, bonus: 192, zone: starfall }
     - { id: zenith_phoenix, name: Goose King, rarity: Mythic, value: 80000, bonus: 480, zone: starfall }
+    # Space critters for the intergalactic islands (#977); numbers are placeholders (# tuned in #975).
+    - { id: bounce_moth, name: Bounce Moth, rarity: Common, value: 1000, bonus: 96, zone: moonbounce }
+    - { id: crater_cricket, name: Crater Cricket, rarity: Rare, value: 5000, bonus: 256, zone: moonbounce }
+    - { id: moonboot_moose, name: Moonboot Moose, rarity: Legendary, value: 50000, bonus: 768, zone: moonbounce }
+    - { id: zerog_zebra, name: Zero-G Zebra, rarity: Mythic, value: 320000, bonus: 1920, zone: moonbounce }
+    - { id: ring_runner, name: Ring Runner, rarity: Common, value: 2400, bonus: 192, zone: ringroad }
+    - { id: dust_derby, name: Dust Derby, rarity: Rare, value: 12000, bonus: 512, zone: ringroad }
+    - { id: orbit_ostrich, name: Orbit Ostrich, rarity: Legendary, value: 120000, bonus: 1536, zone: ringroad }
+    - { id: saturn_salamander, name: Saturn Salamander, rarity: Mythic, value: 760000, bonus: 3840, zone: ringroad }
+    - { id: ding_duckling, name: Ding Duckling, rarity: Common, value: 5600, bonus: 384, zone: nebula }
+    - { id: spinach_comet, name: Spinach Comet, rarity: Rare, value: 28000, bonus: 1024, zone: nebula }
+    - { id: micro_mole, name: Micro-Mole, rarity: Legendary, value: 280000, bonus: 3072, zone: nebula }
+    - { id: beep_behemoth, name: Beep Behemoth, rarity: Mythic, value: 1800000, bonus: 7680, zone: nebula }
+    - { id: void_vole, name: Void Vole, rarity: Common, value: 13000, bonus: 768, zone: bouncecastle }
+    - { id: warp_waffle, name: Warp Waffle, rarity: Rare, value: 65000, bonus: 2048, zone: bouncecastle }
+    - { id: event_eel, name: Event Eel, rarity: Legendary, value: 650000, bonus: 6144, zone: bouncecastle }
+    - { id: singularity_snail, name: Singularity Snail, rarity: Mythic, value: 4200000, bonus: 15360, zone: bouncecastle }
+    - { id: yarn_yeti, name: Yarn Yeti, rarity: Common, value: 30000, bonus: 1536, zone: grandma }
+    - { id: knitted_newt, name: Knitted Newt, rarity: Rare, value: 150000, bonus: 4096, zone: grandma }
+    - { id: comet_doily, name: Comet Doily, rarity: Legendary, value: 1500000, bonus: 12288, zone: grandma }
+    - { id: granny_nova, name: Granny Nova, rarity: Mythic, value: 9500000, bonus: 30720, zone: grandma }
+    - { id: string_sprite, name: String Sprite, rarity: Common, value: 70000, bonus: 3072, zone: finalkite }
+    - { id: tail_tadpole, name: Tail Tadpole, rarity: Rare, value: 350000, bonus: 8192, zone: finalkite }
+    - { id: cosmic_kite, name: Cosmic Kite, rarity: Legendary, value: 3500000, bonus: 24576, zone: finalkite }
+    - { id: last_wind, name: The Last Wind, rarity: Mythic, value: 22000000, bonus: 61440, zone: finalkite }
 egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
 liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }

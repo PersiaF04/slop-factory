@@ -79,7 +79,8 @@ return function(t)
 		function()
 			local config = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
 			for index, zone in config.zones do
-				t.expect((zone.scenery ~= nil) == (index > 3), `{zone.id}`)
+				-- The space islands (#977) skip scenery kinds — their dressing is the island.
+				t.expect((zone.scenery ~= nil) == (index > 3 and index <= 8), `{zone.id}`)
 			end
 			local zones = World.build(config, Rules, MapKit, roblox, nil).root.Zones
 			t.expect(

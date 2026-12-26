@@ -41,6 +41,30 @@ local PETS = {
 	{ "meteor_wombat", "Rare", "starfall" },
 	{ "constellation_crane", "Legendary", "starfall" },
 	{ "zenith_phoenix", "Mythic", "starfall" },
+	{ "bounce_moth", "Common", "moonbounce" },
+	{ "crater_cricket", "Rare", "moonbounce" },
+	{ "moonboot_moose", "Legendary", "moonbounce" },
+	{ "zerog_zebra", "Mythic", "moonbounce" },
+	{ "ring_runner", "Common", "ringroad" },
+	{ "dust_derby", "Rare", "ringroad" },
+	{ "orbit_ostrich", "Legendary", "ringroad" },
+	{ "saturn_salamander", "Mythic", "ringroad" },
+	{ "ding_duckling", "Common", "nebula" },
+	{ "spinach_comet", "Rare", "nebula" },
+	{ "micro_mole", "Legendary", "nebula" },
+	{ "beep_behemoth", "Mythic", "nebula" },
+	{ "void_vole", "Common", "bouncecastle" },
+	{ "warp_waffle", "Rare", "bouncecastle" },
+	{ "event_eel", "Legendary", "bouncecastle" },
+	{ "singularity_snail", "Mythic", "bouncecastle" },
+	{ "yarn_yeti", "Common", "grandma" },
+	{ "knitted_newt", "Rare", "grandma" },
+	{ "comet_doily", "Legendary", "grandma" },
+	{ "granny_nova", "Mythic", "grandma" },
+	{ "string_sprite", "Common", "finalkite" },
+	{ "tail_tadpole", "Rare", "finalkite" },
+	{ "cosmic_kite", "Legendary", "finalkite" },
+	{ "last_wind", "Mythic", "finalkite" },
 }
 
 return function(t)
@@ -56,7 +80,9 @@ return function(t)
 		for _, id in ZONES do
 			save.zones[id] = true
 		end
-		t.expect(#spec.zones == #ZONES, `{#spec.zones} zones`)
+		-- ZONES lists the ground zones; the six space islands (#977) come after them and gate
+		-- on rebirths an old save has not reached, so they rightly stay shut here.
+		t.expect(#spec.zones == #ZONES + 6, `{#spec.zones} zones`)
 		for index, id in ZONES do
 			t.expect(spec.zones[index].id == id, `zone {index} is {spec.zones[index].id}, not {id}`)
 			t.expect(Rules.isUnlocked(spec, save, id), `{id} opens from the old save`)

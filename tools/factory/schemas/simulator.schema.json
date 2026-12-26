@@ -168,6 +168,14 @@
           "cost": { "type": "integer", "minimum": 0 },
           "bonus": { "type": "number", "minimum": 0 },
           "rebirths": { "type": "integer", "minimum": 0, "$comment": "Rebirths needed before the zone can be bought" },
+          "island": {
+            "type": "object", "additionalProperties": false, "required": ["y"],
+            "$comment": "Floating space island (#977): built at this y (2000+), reached through its ZoneSpawn, no walkway",
+            "properties": {
+              "y": { "type": "integer", "minimum": 2000 },
+              "gravity": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "$comment": "Fraction of normal gravity while on the island" }
+            }
+          },
           "scenery": {
             "type": "array", "minItems": 1, "$comment": "Props scattered over the zone (#852 H3); the enum is World.SCENERY_KINDS",
             "items": { "enum": ["Tree", "Rock", "Crystal", "JellyTree", "NoodleCoral", "MeatballBoulder", "Toaster", "YarnBall", "FaceStone"] }
