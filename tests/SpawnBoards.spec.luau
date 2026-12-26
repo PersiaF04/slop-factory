@@ -53,4 +53,50 @@ return function(t)
 		t.expect(with.prompt and with.prompt.Name == "NotifyMe", "a NotifyMe prompt")
 		t.expect(with.prompt.Parent.Name == "UpdateBoard", "on the board")
 	end)
+
+	t.test("statues follow the podium and keep unchanged ranks", function()
+		local built = SpawnBoards.build(
+			config,
+			Rules,
+			roblox,
+			roblox.Instance.new("Folder"),
+			roblox.CFrame.new()
+		)
+		local made = 0
+		local deps = {
+			rbx = roblox,
+			pivot = function(model, at)
+				model.PrimaryPart.CFrame = at
+			end,
+			avatar = function(userId)
+				made += 1
+				local model = roblox.Instance.new("Model")
+				local part = roblox.Instance.new("Part")
+				part.Parent, model.PrimaryPart = model, part
+				roblox.Instance.new("Humanoid").Parent = model
+				return if userId == 99 then nil else model
+			end,
+			name = function(userId)
+				return `P{userId}`
+			end,
+		}
+		local entries = {
+			{ userId = 1, score = 9, rank = 1 },
+			{ userId = 2, score = 8, rank = 2 },
+			{ userId = 3, score = 7, rank = 3 },
+		}
+		SpawnBoards.statues(Rules, built, entries, deps)
+		t.expect(made == 3 and built.shown[1].model.Name == "#1 P1", "three statues")
+		t.expect(built.shown[1].model:FindFirstChildOfClass("Humanoid").DisplayName == "#1 P1")
+		local part = built.shown[1].model.PrimaryPart
+		t.expect(part.Anchored and part.CFrame.Position.Y > built.pedestals[1].CFrame.Position.Y)
+		entries[3] = { userId = 99, score = 7, rank = 3 }
+		SpawnBoards.statues(Rules, built, { entries[1], entries[2], entries[3] }, deps)
+		t.expect(
+			made == 4 and built.shown[3] == nil,
+			"only the changed rank reloads; a failed load clears it"
+		)
+		SpawnBoards.statues(Rules, built, {}, deps)
+		t.expect(built.shown[1] == nil and #built.model:GetChildren() == 5, "an empty board clears")
+	end)
 end
