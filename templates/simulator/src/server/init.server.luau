@@ -1194,9 +1194,29 @@ if mapped("Spawn") and plazaSpawn then
 	plazaSpawn.Enabled = false
 end
 -- Spawn perks (#888): the 2x Breeze orb and the 2x Luck potion stand at the live spawn pad.
+-- A map may tag many Spawn pads (Kite Rush's hub has 16): the perks stand at their centre,
+-- facing like the first. On a map they join the pad's island model, so the Patchwork Sky's
+-- tilt (which moves every part of an island and restores it) carries them along.
 local spawnPad: any = mapped("Spawn") or plazaSpawn
-if Rules.spawnPerks(Config) and spawnPad then
-	local perks = SpawnPerks.build(Config, Rules, rbx, world.root, spawnPad.CFrame)
+local spawnAt: CFrame? = spawnPad and spawnPad.CFrame
+if mapped("Spawn") then
+	local sum, count = Vector3.zero, 0
+	for _, item in CollectionService:GetTagged("Spawn") do
+		if
+			item:IsA("BasePart")
+			and item:IsDescendantOf(workspace)
+			and not item:IsDescendantOf(world.root)
+		then
+			sum, count = sum + item.Position, count + 1
+		end
+	end
+	spawnAt = spawnPad.CFrame.Rotation + sum / count
+end
+local spawnHome: any = if mapped("Spawn") and spawnPad.Parent:IsA("Model")
+	then spawnPad.Parent
+	else world.root
+if Rules.spawnPerks(Config) and spawnAt then
+	local perks = SpawnPerks.build(Config, Rules, rbx, spawnHome, spawnAt)
 	SpawnPerks.wire(Config, Rules, perks, {
 		rbx = rbx,
 		data = saves.get,
