@@ -19,6 +19,7 @@ local Device = require(ReplicatedStorage.Framework.device.Device)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
+local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
@@ -1983,6 +1984,39 @@ local function refreshOdds()
 			remotes.BuyPet:FireServer(pet.id)
 		end, HUE.pets)
 	end
+	-- The Heroic Critter Egg's odds (#981): Roblox wants the paid-random table shown;
+	-- listed while the event runs — the buy button lands with the egg lane's later part.
+	local eventEgg = EventEgg.spec(Config)
+	if
+		eventEgg and (Rules.event(Config, math.floor(workspace:GetServerTimeNow()), game.PlaceId))
+	then
+		make("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 44),
+			TextScaled = true,
+			Text = `{eventEgg.name} — {Rules.abbreviate(eventEgg.cost)} {Config.event.currency}`,
+		}, odds)
+		for _, critter in eventEgg.critters do
+			make("TextLabel", {
+				Size = UDim2.new(1, 0, 0, 32),
+				TextScaled = true,
+				Text = `{critter.name} {critter.odds}%`,
+			}, odds)
+		end
+		local pityFloor = eventEgg.pity and eventEgg.pity.atLeast
+		for _, critter in eventEgg.critters do
+			if critter.id == pityFloor then
+				make("TextLabel", {
+					Size = UDim2.new(1, 0, 0, 32),
+					TextScaled = true,
+					Text = string.format(
+						Rules.TEMPEST_TEXT.pity,
+						eventEgg.pity.every,
+						critter.name
+					),
+				}, odds)
+			end
+		end
+	end
 	eggItem.row.Visible = player:GetAttribute("EggRestricted") ~= true
 end
 player:GetAttributeChangedSignal("Luck"):Connect(refreshOdds)
@@ -2219,6 +2253,7 @@ end
 -- The raid lane pushes {phase, left, shields, total} on RaidSync (#990); until it does the
 -- banner rides the shared clock and just skips the shields count.
 local raidState: any = nil
+local lastEventOn: boolean? = nil
 local raidSync = remotes:FindFirstChild("RaidSync")
 if raidSync then
 	(raidSync :: RemoteEvent).OnClientEvent:Connect(function(state)
@@ -2266,6 +2301,10 @@ task.spawn(function()
 		local eventOn, left = Rules.event(Config, now, game.PlaceId)
 		if staticPill then
 			staticPill.Visible = eventOn
+		end
+		if eventOn ~= lastEventOn then -- an open Shop card's egg-odds panel follows the window
+			lastEventOn = eventOn
+			refreshOdds()
 		end
 		local days = function(s: number)
 			return s // 86400, (s % 86400) // 3600, (s % 3600) // 60
