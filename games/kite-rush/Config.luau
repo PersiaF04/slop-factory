@@ -285,6 +285,10 @@ return {
 			rewards = { 500, 500, 1000, 1000, 1500, 1500, 2500 },
 		},
 	},
+	minigames = {
+		obby = { cooldown = 600, reward = 40 },
+		pinata = { every = 600, hits = 150, orbs = 10, pot = 60, window = 60 },
+	},
 	monetization = {
 		passes = {
 			{
