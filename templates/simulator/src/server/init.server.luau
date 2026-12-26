@@ -746,6 +746,27 @@ if Rules.minigames(Config).pinata then
 	end)
 end
 
+-- Sky Obby (#888): each zone's course ends at a chest on a per-player cooldown (server
+-- clock, kept on the save); the pay runs through gainOf so every multiplier stacks.
+for zoneId, chest in world.chests do
+	chest.Touched:Connect(function(hit)
+		local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+		local data = player and saves.get(player)
+		if data and Rules.obbyLeft(data, Config, zoneId, os.time()) <= 0 then
+			data.obby = data.obby or {}
+			data.obby[zoneId] = os.time()
+			local gain = gainOf(player, data) * Rules.obbyReward(Config)
+			economy:apply(
+				player,
+				data,
+				{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
+			)
+			rush.earned(player, gain, os.time())
+			questProgress(player, data, "earn", gain)
+		end
+	end)
+end
+
 -- Global rebirth leaderboard (show-off goal): scores are written by the server on rebirth,
 -- on leave and through Milestones when a moment marks; the client panel pulls pages
 -- through the guarded LeaderboardRequest remote (#324).

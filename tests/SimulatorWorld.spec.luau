@@ -87,7 +87,7 @@ return function(t)
 
 	t.test("the storm piñata cloud sits in the map tree and bursts scatter orbs (#888)", function()
 		local config = games[1].config
-		local world = World.build(config, MapKit, roblox, nil)
+		local world = World.build(config, Rules, MapKit, roblox, nil)
 		local cloud = World.pinata(config, MapKit, roblox, world.root)
 		t.expect(world.root.Minigames.StormPinata == cloud, "the cloud is under Minigames")
 		t.expect(cloud.PrimaryPart.Name == "Pinata", "the piñata hangs under the lumps")
@@ -95,6 +95,20 @@ return function(t)
 		t.expect(#orbs == 10 and orbs[1].Parent == world.root.Minigames, "a burst scatters 10")
 		local again = World.orbs(config, MapKit, roblox, cloud, 10, 2)
 		t.expect(again[1].CFrame.Position ~= orbs[1].CFrame.Position, "each round reseeds")
+	end)
+
+	t.test("each zone builds its own seeded sky course ending at a chest (#888)", function()
+		local config = games[1].config
+		local world = World.build(config, Rules, MapKit, roblox, nil)
+		for _, zone in config.zones do
+			local course = world.root.Zones[zone.id].SkyObby
+			t.expect(course ~= nil and #course:GetChildren() == 8, `{zone.id}: 7 steps + chest`)
+			local chest = world.chests[zone.id]
+			t.expect(chest.Name == "ObbyChest" and chest:GetAttribute("Zone") == zone.id)
+		end
+		local a = world.chests[config.zones[1].id].CFrame.Position
+		local b = world.chests[config.zones[2].id].CFrame.Position
+		t.expect(a ~= b, "each zone's chest lands somewhere different")
 	end)
 
 	for _, entry in games do

@@ -104,6 +104,7 @@ function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any
 
 	local zones = model("Zones", root)
 	local pads: { [string]: any } = {}
+	local chests: { [string]: any } = {} -- zone id -> its Sky Obby chest (#888)
 	local shades = { palette.primary, palette.ground, palette.light }
 	local half = World.PAD / 2
 	local previous = v(World.PLAZA / 2, 0, 0) -- where the last walkway left off
@@ -163,9 +164,27 @@ function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any
 			arch,
 			if zone.cost > 0 then `{zone.name}: {zone.cost} {config.train.currency}` else zone.name
 		)
+		if (config.minigames or {}).obby then
+			-- Sky Obby (#888): a floating course per zone, irregular from the map's seed;
+			-- the top step's chest pays on a per-player, per-zone cooldown.
+			local spin = MapKit.random(MapKit.seed(`{config.slug or config.name}/{zone.id}/obby`))
+			local course = model("SkyObby", area)
+			local px, py, pz = x + half - 6, y + 8, (spin() - 0.5) * 20
+			for step = 1, 7 do
+				px += (spin() - 0.3) * 14
+				py += 5 + spin() * 7
+				pz += (spin() - 0.5) * 36
+				local size = 5 + spin() * 5
+				block(course, `Step{step}`, v(size, 1.5, size), at(px, py, pz), palette.accent)
+			end
+			local chest =
+				block(course, "ObbyChest", v(4, 3, 3), at(px, py + 2.5, pz), palette.accent)
+			chest:SetAttribute("Zone", zone.id)
+			chests[zone.id] = chest
+		end
 	end
 	root.Parent = parent
-	return { root = root, pads = pads, afk = pad }
+	return { root = root, pads = pads, afk = pad, chests = chests }
 end
 
 -- The built world's anchors for Markers.anchors (#755): the same names an art-first map tags.
