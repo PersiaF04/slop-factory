@@ -853,6 +853,27 @@ if hasArcade and mapped("Spawn") then
 			bridge.CFrame = CFrame.lookAt((start + finish) / 2, finish) * CFrame.new(0, -0.5, 0)
 			bridge.Color = Color3.fromRGB(196, 150, 96)
 			bridge.Parent = world.root
+			-- (#974) rope rails and wooden posts along both edges, like the map's walkways.
+			local right, len = bridge.CFrame.RightVector, bridge.Size.Z
+			for side = -1, 1, 2 do
+				local rail = Instance.new("Part")
+				rail.Name, rail.Anchored = "RopeRail", true
+				rail.Size = Vector3.new(0.35, 0.35, len)
+				rail.CFrame = bridge.CFrame * CFrame.new(side * 5.4, 3.6, 0)
+				rail.Color, rail.Material = Color3.fromRGB(180, 150, 110), Enum.Material.Fabric
+				rail.Parent = world.root
+			end
+			for d = 4, len - 2, 12 do
+				for side = -1, 1, 2 do
+					local post = Instance.new("Part")
+					post.Name, post.Anchored, post.Material = "RailPost", true, Enum.Material.Wood
+					post.Size = Vector3.new(0.8, 4, 0.8)
+					post.CFrame =
+						CFrame.new(start + toward * d + right * (side * 5.4) + Vector3.new(0, 2, 0))
+					post.Color = Color3.fromRGB(122, 84, 50)
+					post.Parent = world.root
+				end
+			end
 			break
 		end
 	end

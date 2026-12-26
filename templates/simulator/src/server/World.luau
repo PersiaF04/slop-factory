@@ -65,13 +65,52 @@ function World.build(
 		m.Name, m.Parent = name, into
 		return m
 	end
+	-- Painted-on text for a sign board's front face (BillboardGuis float above a part;
+	-- a map-style sign has the words on the board).
+	local function faceText(on: any, text: string)
+		local gui = rbx.Instance.new("SurfaceGui")
+		gui.Face, gui.CanvasSize = rbx.Enum.NormalId.Front, rbx.Vector2.new(700, 250)
+		local t = rbx.Instance.new("TextLabel")
+		t.Size, t.BackgroundTransparency, t.TextScaled = rbx.UDim2.fromScale(1, 1), 1, true
+		t.Font, t.TextColor3, t.Text = rbx.Enum.Font.FredokaOne, rbx.Color3.new(1, 1, 1), text
+		t.Parent, gui.Parent = gui, on
+	end
 	local v, at = rbx.Vector3.new, rbx.CFrame.new
 
 	local root = model("World", nil)
 	-- The plaza stays streamed in: the HUD's first steps point at its stations.
 	local plaza = model("Plaza", root)
 	plaza.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent
-	block(plaza, "Floor", v(World.PLAZA, 2, World.PLAZA), at(0, -1, 0), palette.light)
+	local arcade = config.world and config.world.arcade
+	-- A cylinder part lies on its X axis; quarter-turn it so the disc stands flat.
+	local function disc(
+		name: string,
+		diam: number,
+		h: number,
+		y: number,
+		rgb: { number },
+		mat: any
+	): any
+		local p = block(
+			plaza,
+			name,
+			v(h, diam, diam),
+			at(0, y, 0) * rbx.CFrame.Angles(0, 0, math.rad(90)),
+			rgb
+		)
+		p.Material = mat
+		return p
+	end
+	if arcade then
+		-- (#974) beside a hand-built map the plaza is a round cloud island like the hub:
+		-- grass disc, a wider grass rim stepping down, a sand skirt, a rock underside.
+		disc("Floor", World.PLAZA, 2, -1, { 96, 172, 84 }, rbx.Enum.Material.Grass)
+		disc("GrassRim", World.PLAZA + 10, 1, -1.6, { 72, 148, 66 }, rbx.Enum.Material.Grass)
+		disc("Sand", World.PLAZA + 6, 2, -3, { 226, 202, 152 }, rbx.Enum.Material.Sand)
+		disc("Rock", World.PLAZA - 4, 3, -5, { 122, 106, 96 }, rbx.Enum.Material.Slate)
+	else
+		block(plaza, "Floor", v(World.PLAZA, 2, World.PLAZA), at(0, -1, 0), palette.light)
+	end
 	local spawn = rbx.Instance.new("SpawnLocation")
 	spawn.Name, spawn.Anchored, spawn.Size, spawn.CFrame = "Spawn", true, v(8, 1, 8), at(0, 0.5, 0)
 	spawn.Color, spawn.Neutral, spawn.Parent = colour(palette.accent), true, plaza
@@ -96,6 +135,21 @@ function World.build(
 		block(shop, "Post", v(1, 8, 1), at(18 + side * 4.5, 4, 14), palette.ground)
 	end
 	label(block(shop, "Roof", v(12, 1, 6), at(18, 8.5, 13), palette.accent), config.name)
+
+	-- Signposts (#974): beside a hand-built map, a wooden post and painted board per side
+	-- game lines the plaza's back rim, pointing players at the arcade's games.
+	local function signpost(text: string, x: number)
+		local post = block(plaza, "SignPost", v(1, 6, 1), at(x, 3, -22), { 122, 84, 50 })
+		post.Material = rbx.Enum.Material.Wood
+		local board = block(plaza, "Board", v(7, 2.5, 0.6), at(x, 6.75, -22), palette.accent)
+		board.Material = rbx.Enum.Material.Wood
+		faceText(board, text)
+	end
+	if arcade then
+		for i, text in { "Kite Race", "Storm Piñata", "Sky Obby", "AFK Cloud" } do
+			signpost(text, -18 + (i - 1) * 12)
+		end
+	end
 
 	-- The AFK Cloud (#888): a floating island off the plaza's back edge, climbed by a ramp,
 	-- where standing still banks a slow trickle (rules.AFK). Persistent like the plaza.
@@ -259,12 +313,26 @@ function World.build(
 			local spin = MapKit.random(MapKit.seed(`{config.slug or config.name}/{zone.id}/obby`))
 			local course = model("SkyObby", area)
 			local px, py, pz = x + half - 6, y + 8, (spin() - 0.5) * 20
+			local pastels =
+				{ { 255, 182, 193 }, { 176, 224, 230 }, { 255, 218, 185 }, { 221, 255, 196 } }
 			for step = 1, 7 do
 				px += (spin() - 0.3) * 14
 				py += 5 + spin() * 7
 				pz += (spin() - 0.5) * 36
 				local size = 5 + spin() * 5
-				block(course, `Step{step}`, v(size, 1.5, size), at(px, py, pz), palette.accent)
+				if arcade then
+					-- (#974) cloud-puff steps, pastel; the puff's top stays where the pad's was.
+					local puff = block(
+						course,
+						`Step{step}`,
+						v(size, size, size),
+						at(px, py + 0.75 - size / 2, pz),
+						pastels[(step - 1) % #pastels + 1]
+					)
+					puff.Shape = rbx.Enum.PartType.Ball
+				else
+					block(course, `Step{step}`, v(size, 1.5, size), at(px, py, pz), palette.accent)
+				end
 			end
 			local chest =
 				block(course, "ObbyChest", v(4, 3, 3), at(px, py + 2.5, pz), palette.accent)
