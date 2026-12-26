@@ -118,6 +118,22 @@ end
 
 -- The optional `playtime` block (#888): gift slots open in rising order, and a pet gift names
 -- an `exclusive` collectible (one no egg hatches), so the gift stays a gift.
+-- A gift pays exactly one of these, each with all its fields and nothing else.
+local GIFT_SHAPES =
+	{ { "trains" }, { "amount", "currency" }, { "boost", "minutes" }, { "spin" }, { "pet" } }
+local function giftShape(reward: any): boolean
+	local keys = {}
+	for key in reward do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	for _, shape in GIFT_SHAPES do
+		if table.concat(shape, ",") == table.concat(keys, ",") then
+			return true
+		end
+	end
+	return false
+end
 local function checkPlaytime(spec: any, errors: { string })
 	local pets, last = {}, 0
 	for _, item in (spec.collection or {}).collectibles or {} do
@@ -128,6 +144,17 @@ local function checkPlaytime(spec: any, errors: { string })
 			table.insert(errors, `playtime.gifts[{index}].at: must open after the slot before`)
 		end
 		last = gift.at
+		local path = `playtime.gifts[{index}].reward`
+		if not giftShape(gift.reward) then
+			table.insert(
+				errors,
+				`{path}: one of trains, currency+amount, boost+minutes, spin or pet`
+			)
+		elseif
+			gift.reward.currency and not table.find(spec.currencies or {}, gift.reward.currency)
+		then
+			table.insert(errors, `{path}.currency: {gift.reward.currency} is not a spec currency`)
+		end
 		local pet = gift.reward.pet and pets[gift.reward.pet]
 		if gift.reward.pet and not (pet and pet.exclusive) then
 			table.insert(errors, `playtime.gifts[{index}].reward.pet: not an exclusive collectible`)

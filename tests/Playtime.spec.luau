@@ -52,6 +52,26 @@ return function(t)
 		end
 	end)
 
+	t.test("each gift pays one complete reward in a spec currency", function()
+		for _, bad in
+			{
+				{},
+				{ currency = "Gems" },
+				{ boost = "luck" },
+				{ trains = 5, spin = 1 },
+				{ currency = "Bananas", amount = 3 },
+			}
+		do
+			local _, errors = loadSpec(function(spec)
+				spec.playtime.gifts[1].reward = bad
+			end)
+			t.expect(
+				table.concat(errors or {}, ","):find("gifts[1].reward", 1, true) ~= nil,
+				serde.encode("json", bad)
+			)
+		end
+	end)
+
 	t.test("slots must rise and a pet gift must be exclusive", function()
 		local _, errors = loadSpec(function(spec)
 			spec.playtime.gifts[2].at = 1
