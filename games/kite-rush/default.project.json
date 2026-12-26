@@ -14,14 +14,14 @@
         "Slots": { "$path": "../../templates/simulator/src/shared/Slots.luau" },
         "Config": { "$path": "Config.luau" }
       },
-      "KiteMeshes": { "$path": "kites/meshes" },
-      "EggMeshes": { "$path": "kites/eggs" }
+      "EggMeshes": { "$path": "assets/EggMeshes" },
+      "KiteMeshes": { "$path": "assets/KiteMeshes" }
     },
     "ServerScriptService": { "Server": { "$path": "../../templates/simulator/src/server" } },
     "StarterPlayer": { "StarterPlayerScripts": {
-        "Client": { "$path": "../../templates/simulator/src/client" },
-        "PlayerKites": { "$path": "client/PlayerKites.client.luau" }
-      } },
+      "Client": { "$path": "../../templates/simulator/src/client" },
+      "PlayerKites": { "$path": "client/PlayerKites.client.luau" }
+    } },
     "LocalizationService": { "Game": { "$path": "Localization.csv" } },
     "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }
   }
