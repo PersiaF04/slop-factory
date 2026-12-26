@@ -73,7 +73,7 @@ for _, s in { afkNotice, afkClock, afkChest, afkSpin, afkStay, afkBack } do
 end
 
 return {
-	bar = slot(0.45, 0.058, 0.02, 0.107, 0, 0, 18), -- "1.2K Breeze 12 Gems"
+	bar = slot(0.64, 0.058, 0.02, 0.107, 0, 0, 27), -- "1.2K Breeze 12 Gems 3 Shards"
 	journey = slot(0.4, 0.06, 0.78, 0.02, 0.5, 0, 17), -- "Windy Cliffs 72%"
 	level = slot(0.45, 0.085, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": top, wide; taller for the bow tail under the text (#852)
 	-- One at a time: reveal, rare pulls, spin, away, daily, Gust Hour. A short pill, not a
