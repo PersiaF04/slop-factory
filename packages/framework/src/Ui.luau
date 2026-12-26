@@ -95,6 +95,11 @@ function Ui.button(env: Env, opts: { text: string, icon: string?, onTap: (() -> 
 	local b = rbx.Instance.new("TextButton")
 	face(env, b, theme.primary, theme.corner)
 	b.Size = rbx.UDim2.new(1, 0, 1, -theme.shadow)
+	-- Centred, so the press (lively's UIScale) shrinks it toward its middle, not its corner.
+	if rbx.Vector2 then
+		b.AnchorPoint = rbx.Vector2.new(0.5, 0.5)
+		b.Position = rbx.UDim2.new(0.5, 0, 0.5, -theme.shadow / 2)
+	end
 	b.Text = opts.text
 	ink(env, b, "body")
 	if opts.icon then

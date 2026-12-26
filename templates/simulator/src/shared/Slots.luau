@@ -23,7 +23,7 @@ local function line(w: number, y: number): any
 end
 
 -- The open menu card, centred; the client caps its width so it never spans a wide screen.
-local panel = slot(0.9, 0.62, 0.5, 0.52, 0.5, 0.5)
+local panel = slot(0.92, 0.8, 0.5, 0.5, 0.5, 0.5)
 panel.text = { 30 }
 
 -- One goal, right above Train: the next thing to do, nothing more.
@@ -32,7 +32,7 @@ goals.step, goals.count = { 0, -0.05 }, 1
 
 -- The left menu column, top to bottom.
 local function menu(i: number): any
-	return tap(0.15, 0.085, 0.095, 0.3 + i * 0.13) -- a clear gap between buttons
+	return tap(0.15, 0.08, 0.095, 0.27 + i * 0.12) -- a clear gap between buttons
 end
 
 return {
@@ -47,6 +47,8 @@ return {
 	session = slot(0.9, 0.4, 0.5, 0.5, 0.5, 0.5),
 	combo = slot(0.24, 0.04, 0.5, 0.735, 0.5, 1),
 	shopButton = menu(1),
+	perksButton = menu(5),
+	rebirthButton = tap(0.15, 0.08, 0.905, 0.33), -- right side, under Settings
 	petsButton = menu(2),
 	sessionButton = menu(3),
 	spin = menu(4),
