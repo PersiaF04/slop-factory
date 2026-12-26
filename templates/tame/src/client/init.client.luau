@@ -20,7 +20,9 @@ local Panels = require(ReplicatedStorage.Framework.Panels)
 local Rules = require(ReplicatedStorage.Tame.Rules)
 local Slots = require(ReplicatedStorage.Tame.Slots)
 local Style = require(ReplicatedStorage.Framework.Style)
+local Theme = require(ReplicatedStorage.Framework.Theme)
 local Topbar = require(ReplicatedStorage.Framework.Topbar)
+local Ui = require(ReplicatedStorage.Framework.Ui)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local Trade = require(ReplicatedStorage.Tame.Trade)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -35,6 +37,24 @@ local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "TameUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+-- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+-- A fresh Palette literal (secondary optional): the strict checker rejects Config's sealed
+-- two-field table where a Palette is expected.
+local palette: Theme.Palette = { primary = Config.theme.primary, accent = Config.theme.accent }
+local env = {
+	rbx = {
+		Instance = Instance,
+		UDim2 = UDim2,
+		UDim = UDim,
+		Color3 = Color3,
+		Enum = Enum,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	},
+	theme = Theme.fromSpec(palette, style),
+	tweens = game:GetService("TweenService"),
+}
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
 -- which Feedback plays honour (#342).
@@ -72,10 +92,7 @@ local function make(
 		(o :: any)[key] = value
 	end
 	if o:IsA("TextLabel") or o:IsA("TextButton") then
-		(o :: any).Font = (Enum.Font :: any)[style.font]
-		local stroke = Instance.new("UIStroke")
-		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
-			style.outline, Enum.ApplyStrokeMode.Border, o
+		Ui.ink(env, o, "body")
 	end
 	o.Parent = parent
 	return o
@@ -88,15 +105,19 @@ local function button(
 	onTap: () -> (),
 	slot: any?,
 	i: number?
-): TextButton
-	local b = make("TextButton", parent, { Text = text, TextScaled = true }, slot, i)
-	b.BackgroundColor3 = accent
-	make("UISizeConstraint", b, { MinSize = Vector2.new(56, 44) }) -- touch target
+): (any, TextButton)
+	local wrap, b = Ui.button(env, { text = text })
+	b.TextScaled = true
+	if slot then
+		Fit.apply(wrap, slot, i)
+	end
+	wrap.Parent = parent
+	make("UISizeConstraint", wrap, { MinSize = Vector2.new(56, 44) }) -- touch target
 	b.Activated:Connect(function()
 		Feedback.play(gui, "Tap", "tap", { target = b, settings = settings })
 		onTap()
 	end)
-	return b
+	return wrap, b
 end
 
 local status = make("TextLabel", gui, { TextScaled = true }, Slots.status)
@@ -114,10 +135,12 @@ showGoals({})
 local meter = make("Frame", gui, { Visible = false }, Slots.meter)
 local fill = make("Frame", meter, { BackgroundColor3 = accent, Size = UDim2.fromScale(0, 1) })
 local startedAt = 0
-local stop = button(gui, Rules.TEXT.stop, function()
-	meter.Visible = false
-	remotes.StopTame:FireServer()
-end, Slots.row, table.find(Rules.MENU, "stop"))
+local stop = (
+	button(gui, Rules.TEXT.stop, function()
+		meter.Visible = false
+		remotes.StopTame:FireServer()
+	end, Slots.row, table.find(Rules.MENU, "stop"))
+)
 stop.Visible = false
 meter:GetPropertyChangedSignal("Visible"):Connect(function()
 	stop.Visible = meter.Visible -- Stop shows only while the meter runs
@@ -178,8 +201,8 @@ for index, id in Rules.MENU do
 end
 -- A full-width 44 pt row in a menu panel.
 local function row(parent: Instance, text: string, onTap: () -> ()): TextButton
-	local b = button(parent, text, onTap)
-	b.Size = UDim2.new(1, 0, 0, 44)
+	local wrap, b = button(parent, text, onTap)
+	wrap.Size = UDim2.new(1, 0, 0, 44)
 	return b
 end
 
@@ -336,14 +359,16 @@ local choices = make("Frame", panel, {
 	Size = UDim2.new(1, 0, 0, TRADE_ROW),
 })
 make("UIListLayout", choices, { FillDirection = Enum.FillDirection.Horizontal })
-local confirm = button(choices, "", function()
+local confirmWrap, confirm = button(choices, "", function()
 	remotes.TradeConfirm:FireServer()
 end)
-confirm.Size = UDim2.fromScale(0.5, 1)
-local cancel = button(choices, Trade.TEXT.cancel, function()
-	remotes.TradeCancel:FireServer()
-end)
-cancel.Size = UDim2.fromScale(0.5, 1)
+confirmWrap.Size = UDim2.fromScale(0.5, 1)
+local cancelWrap = (
+	button(choices, Trade.TEXT.cancel, function()
+		remotes.TradeCancel:FireServer()
+	end)
+)
+cancelWrap.Size = UDim2.fromScale(0.5, 1)
 remotes.TradeAsked.OnClientEvent:Connect(function(name: string)
 	status.Text = Trade.label("asked", name, name)
 end)
