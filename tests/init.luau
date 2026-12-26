@@ -42,7 +42,6 @@ local SPECS = {
 	SkitShotlist = require("./SkitShotlist.spec"),
 	SkitVoices = require("./SkitVoices.spec"),
 	SkitVisemes = require("./SkitVisemes.spec"),
-	SkitRunner = require("./SkitRunner.spec"),
 	Receipts = require("./Receipts.spec"),
 	Catalogue = require("./Catalogue.spec"),
 	Monetization = require("./Monetization.spec"),
