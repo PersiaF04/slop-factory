@@ -255,14 +255,14 @@ return function(t)
 	t.test("on the Kite Rush map, the chunks step down off the keep clear of every part", function()
 		local config = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
 		local file = fs.readFile("games/kite-rush/map/KiteRushMap.rbxm")
-		local map = roblox.deserializeModel(file)[1]
-		for _, island in map.Zones:GetChildren() do
+		local shipped = roblox.deserializeModel(file)[1]
+		for _, island in shipped.Zones:GetChildren() do
 			island.WorldPivot = island.WorldPivotData -- Lune reads the saved pivot by this name
 		end
 		local tags = {
 			GetTagged = function(_, tag: string)
 				local found = {}
-				for _, item in map:GetDescendants() do
+				for _, item in shipped:GetDescendants() do
 					if item:HasTag(tag) then
 						table.insert(found, item)
 					end
@@ -277,7 +277,7 @@ return function(t)
 		lighting.ClockTime, lighting.Brightness = 14, 3
 		Patchwork.apply(plan, models, roblox, lighting, world)
 		local solid = {}
-		for _, part in map:GetDescendants() do
+		for _, part in shipped:GetDescendants() do
 			if part:IsA("BasePart") then
 				table.insert(solid, { box(part) })
 			end
