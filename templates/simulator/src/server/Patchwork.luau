@@ -258,4 +258,114 @@ function Patchwork.chunk(rbx: any, parent: any, kind: string, cf: any): any
 	return model
 end
 
+-- The stormy purple and green sky; `apply` saves what it replaces and puts it back.
+Patchwork.SKY = {
+	Atmosphere = {
+		Density = 0.45,
+		Offset = 0.2,
+		Haze = 2.6,
+		Glare = 0.4,
+		Color = { 120, 70, 170 },
+		Decay = { 70, 200, 120 },
+	},
+	ColorCorrectionEffect = {
+		TintColor = { 215, 190, 255 },
+		Saturation = 0.3,
+		Contrast = 0.15,
+		Brightness = -0.04,
+	},
+	Lighting = { ClockTime = 17.4, Brightness = 1.6, OutdoorAmbient = { 110, 80, 150 } },
+}
+
+local function set(rbx: any, into: any, props: { [string]: any }): { [string]: any }
+	local was = {}
+	for key, value in props do
+		was[key] = into[key]
+		into[key] = if type(value) == "table"
+			then rbx.Color3.fromRGB(value[1], value[2], value[3])
+			else value
+	end
+	return was
+end
+
+-- Builds `plan` into the world; returns the restore, which puts every island, landing and
+-- Lighting value back and removes all it built. found: { models = { [id]: Model }, landings =
+-- { { zone, part } } }.
+function Patchwork.apply(rbx: any, plan: any, found: any, lighting: any, parent: any): () -> ()
+	local root, moves = rbx.Instance.new("Folder"), {}
+	root.Name = "PatchworkSky"
+	for _, island in plan.islands do
+		moves[island.id] = island.move
+		found.models[island.id]:PivotTo(island.to)
+	end
+	local landed = {}
+	for _, landing in found.landings do
+		local cf, move = landing.part.CFrame, moves[landing.zone]
+		if move then
+			landed[landing.part] = cf
+			landing.part.CFrame = rbx.CFrame.new(move * cf.Position) * cf.Rotation
+		end
+	end
+	for _, piece in plan.ramps do
+		part(
+			rbx,
+			root,
+			"SeamRamp",
+			rbx.Vector3.new(10, 1, piece.length),
+			piece.cf,
+			{ 90, 255, 150 },
+			"Neon"
+		)
+	end
+	for i, piece in plan.stitches do
+		local rgb = if i % 2 == 0 then { 170, 80, 255 } else { 90, 255, 150 }
+		local p =
+			part(rbx, root, "Seam", rbx.Vector3.new(1.2, 1.2, piece.length), piece.cf, rgb, "Neon")
+		p.CanCollide, p.CanTouch, p.CastShadow = false, false, false
+	end
+	Patchwork.fortress(rbx, root, plan.fortress)
+	local ladder = rbx.Instance.new("TrussPart") -- climb from the hub to the fortress deck
+	ladder.Name, ladder.Anchored, ladder.Size = "StitchLadder", true, rbx.Vector3.new(2, 190, 2)
+	ladder.CFrame, ladder.Parent = plan.fortress * rbx.CFrame.new(0, -94, 88), root
+	for _, chunk in plan.chunks do
+		Patchwork.chunk(rbx, root, chunk.kind, chunk.cf)
+	end
+	local stashed, made = {}, {}
+	for _, child in lighting:GetChildren() do
+		if child:IsA("Atmosphere") or child:IsA("ColorCorrectionEffect") then
+			table.insert(stashed, child)
+			child.Parent = nil
+		end
+	end
+	for class, props in Patchwork.SKY do
+		if class ~= "Lighting" then
+			local effect = rbx.Instance.new(class)
+			effect.Name = `Patchwork{class}`
+			set(rbx, effect, props)
+			effect.Parent = lighting
+			table.insert(made, effect)
+		end
+	end
+	local light = set(rbx, lighting, Patchwork.SKY.Lighting)
+	root.Parent = parent
+	return function()
+		for _, island in plan.islands do
+			found.models[island.id]:PivotTo(island.from)
+		end
+		for landing, cf in landed do
+			landing.CFrame = cf
+		end
+		for _, effect in made do
+			effect:Destroy()
+		end
+		for _, child in stashed do
+			child.Parent = lighting
+		end
+		for key, value in light do
+			lighting[key] = value
+		end
+		root:Destroy()
+	end
+end
+
 return Patchwork
