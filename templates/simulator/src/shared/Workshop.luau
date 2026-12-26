@@ -150,4 +150,49 @@ function Workshop.flown(data: any): number
 	return 0
 end
 
+export type Owned = { id: string, part: Part, count: number, shiny: boolean }
+
+-- The Workshop card's parts list (#852): each owned save id with its part, count and whether
+-- it is shiny (only for the spec's `shiny.rarities`), in spec order, a shiny after its twin.
+function Workshop.owned(spec: any, owned: { [string]: number }): { Owned }
+	local rows: { Owned }, shiny = {}, spec.shiny
+	for _, part in spec.parts do
+		local ids = { part.id }
+		if shiny and table.find(shiny.rarities, part.rarity) then
+			table.insert(ids, part.id .. Workshop.SHINY)
+		end
+		for _, id in ids do
+			local count = owned[id] or 0
+			if count > 0 then
+				table.insert(rows, { id = id, part = part, count = count, shiny = id ~= part.id })
+			end
+		end
+	end
+	return rows
+end
+
+-- The card's craft: per slot, the owned part worth the most in a kite (a shiny one's bonus
+-- times `shiny.mult`). Returns the pick (slot -> save id, as Workshop.craft takes it) and its
+-- bonus, or nil, 0 and the first slot with no part owned.
+function Workshop.best(
+	spec: any,
+	owned: { [string]: number }
+): ({ [string]: string }?, number, string?)
+	local pick: { [string]: string }, value: { [string]: number } = {}, {}
+	for _, row in Workshop.owned(spec, owned) do
+		local bonus = if row.shiny then row.part.bonus * spec.shiny.mult else row.part.bonus
+		if bonus > (value[row.part.slot] or 0) then
+			pick[row.part.slot], value[row.part.slot] = row.id, bonus
+		end
+	end
+	local total = 0
+	for _, slot in Workshop.SLOTS do
+		if not pick[slot] then
+			return nil, 0, slot
+		end
+		total += value[slot]
+	end
+	return pick, total, nil
+end
+
 return Workshop

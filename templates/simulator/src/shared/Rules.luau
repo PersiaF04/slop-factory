@@ -663,6 +663,21 @@ Rules.HUD_TEXT = {
 	codeWait = "Checking...",
 	codeOops = "Try again in a moment",
 }
+-- Kite Workshop card text (#852 lane F), one table so it can be translated (#156).
+Rules.WORKSHOP_TEXT = {
+	title = "Workshop",
+	craft = "Craft best kite +%d%%",
+	need = "Find a %s part to craft",
+	kites = "Your kites",
+	kite = "Kite %d: +%d%% training",
+	fly = "Fly kite %d",
+	flying = "Flying kite %d",
+	parts = "Your parts",
+	part = "%s (%s) x%d",
+	shiny = "Shiny %s (%s) x%d",
+	empty = "Perfect Pulls and Sky Rings drop kite parts",
+	icons = { kite = "🪁", part = "🧩", shiny = "✨" },
+}
 -- Keyboard and gamepad shortcuts for the menus (device/Actions; KeyCode names). Daily (F3,
 -- ButtonL1), Settings (F4, ButtonY) and Leaderboards (L, ButtonX) bind in their panels.
 Rules.MENU_KEYS = { shop = { "F1", "ButtonR1" }, index = { "F2", "ButtonR2" } }
