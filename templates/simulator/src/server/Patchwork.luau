@@ -7,6 +7,11 @@ Patchwork.TILT = 10 -- degrees at most...
 Patchwork.EDGE = 40 -- ...and never so much that an island's rim moves more than this
 Patchwork.LIFT = 20 -- studs up or down
 Patchwork.SLOPE = math.rad(25) -- seam ramps stay walkable
+Patchwork.STITCH = { height = 45, step = 90, zig = 14 } -- sky stitches above the routes
+Patchwork.FORTRESS = { x = 0, y = 260, z = 300 } -- the deck's top, over the hub
+-- Floating chunks spiral down from the fortress toward the hub, an easy glide (4:1) apart.
+Patchwork.CHUNKS = { "checker", "lava", "ice", "candy", "quilt" }
+Patchwork.SPIRAL = { radius = 150, out = 30, turn = 0.35, drop = 30 }
 
 -- island: { id, pivot (CFrame), centre (Vector3), radius, anchor (Vector3: its landing) }
 -- bridge end: { island, at (Vector3 on the bridge), toward (flat unit vector into the island) }
@@ -71,6 +76,35 @@ function Patchwork.ramp(rbx: any, move: any, at: any, toward: any): { cf: any, l
 	return strip(rbx, at, q + run)
 end
 
+-- Neon zigzag stitches high above the line from island anchor `a` to `b`.
+function Patchwork.stitches(rbx: any, a: any, b: any): { { cf: any, length: number } }
+	local s, out = Patchwork.STITCH, {}
+	local up = rbx.Vector3.new(0, s.height, 0)
+	a, b = a + up, b + up
+	local n = math.max(2, math.floor((b - a).Magnitude / s.step))
+	local side = (b - a):Cross(rbx.Vector3.new(0, 1, 0)).Unit * s.zig
+	local last = a
+	for k = 1, n do
+		local p = a + (b - a) * (k / n)
+		p = if k == n then p elseif k % 2 == 1 then p + side else p - side
+		table.insert(out, strip(rbx, last, p))
+		last = p
+	end
+	return out
+end
+
+-- The fortress pivot and the chunks' CFrames, spiralling down from it on a seeded heading.
+function Patchwork.sky(rbx: any, seed: number): (any, { { kind: string, cf: any } })
+	local f, s = Patchwork.FORTRESS, Patchwork.SPIRAL
+	local start, chunks = roll(seed, 0, 4) * math.pi, {}
+	for k, kind in Patchwork.CHUNKS do
+		local a, r = start + k * s.turn, s.radius + k * s.out
+		local at = rbx.Vector3.new(f.x + math.cos(a) * r, f.y - k * s.drop, f.z + math.sin(a) * r)
+		table.insert(chunks, { kind = kind, cf = rbx.CFrame.new(at) })
+	end
+	return rbx.CFrame.new(f.x, f.y, f.z), chunks
+end
+
 -- Everything to build while the event is `on`, or nil (nothing changes) when it is off or
 -- the spec has no event. Each island keeps its `from` pivot so the restore puts it back exactly.
 function Patchwork.plan(
@@ -89,12 +123,19 @@ function Patchwork.plan(
 	table.sort(ordered, function(a, b)
 		return a.id < b.id
 	end)
-	local ramps = {}
-	for _, island in ordered do
+	local stitches, ramps = {}, {}
+	for i, island in ordered do
 		local move = Patchwork.move(rbx, seed, island)
 		local entry = { id = island.id, move = move, from = island.pivot, to = move * island.pivot }
 		table.insert(moved, entry)
 		byId[island.id] = entry
+		local prev = ordered[i - 1]
+		if prev then -- neighbours by id: the routes run 1-2, 2-3, ...
+			local a = byId[prev.id].move * prev.anchor
+			for _, piece in Patchwork.stitches(rbx, a, move * island.anchor) do
+				table.insert(stitches, piece)
+			end
+		end
 	end
 	for _, e in ends do
 		local ramp = byId[e.island] and Patchwork.ramp(rbx, byId[e.island].move, e.at, e.toward)
@@ -102,7 +143,10 @@ function Patchwork.plan(
 			table.insert(ramps, ramp)
 		end
 	end
-	return { islands = moved, ramps = ramps }
+	local fortress, chunks = Patchwork.sky(rbx, seed)
+	local out = { islands = moved, ramps = ramps, stitches = stitches }
+	out.fortress, out.chunks = fortress, chunks
+	return out
 end
 
 return Patchwork

@@ -72,4 +72,31 @@ return function(t)
 		local up = Patchwork.ramp(roblox, cf(0, 10, 0), v(0, 0, 0), v(1, 0, 0)) :: any
 		t.expect(up and up.cf.LookVector.Y > 0 and up.cf.Position.X < 0, "rises from the bridge")
 	end)
+	t.test("neon stitches zigzag high between neighbouring islands", function()
+		local p = plan(Config, true)
+		t.expect(#p.stitches >= 4, "stitches along 1-2 and 2-3")
+		for _, s in p.stitches do
+			t.expect(
+				s.length > 0 and s.cf.Position.Y > 100 + Patchwork.STITCH.height - 30,
+				"high up"
+			)
+		end
+		local zig = Patchwork.stitches(roblox, v(0, 0, 0), v(400, 0, 0))
+		local function tip(k: number): number -- each stitch's far end, off the line
+			return zig[k].cf.Position.Z + zig[k].cf.LookVector.Z * zig[k].length / 2
+		end
+		t.expect(#zig == 4 and math.abs(tip(1)) > 10, "zigzags off the line")
+		t.expect(tip(1) * tip(2) < 0 and math.abs(tip(4)) < 1e-3, "back across it, then home")
+	end)
+	t.test("the fortress hovers over the hub and 5 chunks spiral down from it", function()
+		local p = plan(Config, true)
+		t.expect(p.fortress.Position == v(0, 260, 300), "at (0, 260, 300)")
+		t.expect(#p.chunks == 5 and p.chunks[1].kind ~= p.chunks[2].kind, "five mismatched chunks")
+		local s = Patchwork.SPIRAL
+		for k = 2, 5 do
+			local a, b = p.chunks[k - 1].cf.Position, p.chunks[k].cf.Position
+			local flat = ((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2) ^ 0.5
+			t.expect(math.abs(a.Y - b.Y - s.drop) < 1e-6 and flat <= 4 * s.drop, "a glide down")
+		end
+	end)
 end
