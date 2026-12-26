@@ -20,6 +20,8 @@ local Rebirth = require(ReplicatedStorage.Framework.Rebirth)
 local Style = require(ReplicatedStorage.Framework.Style)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
 local Slots = require(ReplicatedStorage.Collector.Slots)
+local Theme = require(ReplicatedStorage.Framework.Theme)
+local Ui = require(ReplicatedStorage.Framework.Ui)
 local View = require(ReplicatedStorage.Collector.View)
 local Visits = require(ReplicatedStorage.Framework.Visits)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -30,6 +32,24 @@ local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "CollectorUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+-- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+-- A fresh Palette literal (secondary optional): the strict checker rejects Config's sealed
+-- two-field table where a Palette is expected.
+local palette: Theme.Palette = { primary = Config.theme.primary, accent = Config.theme.accent }
+local env = {
+	rbx = {
+		Instance = Instance,
+		UDim2 = UDim2,
+		UDim = UDim,
+		Color3 = Color3,
+		Enum = Enum,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	},
+	theme = Theme.fromSpec(palette, style),
+	tweens = game:GetService("TweenService"),
+}
 
 -- One panel at a time (#728): `Panels.exclusive` below closes the rest when one opens.
 local roots: { [string]: any } = {}
@@ -64,23 +84,21 @@ local function make(className: string, props: { [string]: any }, parent: Instanc
 		(instance :: any)[key] = value
 	end
 	if instance:IsA("TextLabel") or instance:IsA("TextButton") then
+		-- The audience tier's font and border outline (#208), then the theme's ink and text stroke
+		-- (the theme's font is the same preset font).
 		(instance :: any).Font = (Enum.Font :: any)[style.font]
 		local stroke = Instance.new("UIStroke")
 		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
 			style.outline, Enum.ApplyStrokeMode.Border, instance
+		Ui.ink(env, instance, "body")
 	end
 	instance.Parent = parent
 	return instance
 end
 
 local function button(text: string, parent: Instance, onClick: () -> ()): TextButton
-	local b = make(
-		"TextButton",
-		{ Text = text, Size = UDim2.new(1, 0, 0, 44), TextScaled = true },
-		parent
-	)
-	make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, b)
-	b.Activated:Connect(onClick)
+	local _, b = Ui.button(env, { text = text, onTap = onClick })
+	b.Size, b.TextScaled, b.Parent = UDim2.new(1, 0, 0, 44), true, parent
 	return b
 end
 
@@ -114,10 +132,8 @@ local function fill(
 	end
 end
 
-local cash = make("TextLabel", {
-	TextScaled = true,
-	BackgroundTransparency = 0.4,
-}, gui)
+local cash, setCash = Ui.pill(env, {})
+cash.Parent = gui
 Fit.apply(cash, Slots.cash)
 local function balance(): number
 	local stats = player:FindFirstChild("leaderstats")
@@ -214,24 +230,26 @@ local mineList = list(Slots.mine) -- below StreakButton
 local grabList = list(Slots.grab)
 
 local items, tradeState = {}, nil
-local tradePanel = make("Frame", {
-	Visible = false,
-}, gui)
+local tradePanel, tradeBody, tradeClose = Ui.panel(env, { title = "Trade" })
+tradePanel.Visible, tradePanel.Parent = false, gui
 Fit.apply(tradePanel, Slots.trade)
 roots.trade = tradePanel
-make("UIListLayout", { Padding = UDim.new(0, 4) }, tradePanel)
+tradeClose.Activated:Connect(function()
+	tradePanel.Visible = false
+end)
+make("UIListLayout", { Padding = UDim.new(0, 4) }, tradeBody)
 local theirsLabel =
-	make("TextLabel", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, tradePanel)
+	make("TextLabel", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, tradeBody)
 local offerList = make("ScrollingFrame", {
 	Size = UDim2.fromScale(1, 0.5),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	CanvasSize = UDim2.new(),
-}, tradePanel)
+}, tradeBody)
 make("UIListLayout", { Padding = UDim.new(0, 4) }, offerList)
-local confirm = button("Confirm", tradePanel, function()
+local confirm = button("Confirm", tradeBody, function()
 	remotes.TradeConfirm:FireServer()
 end)
-button("Cancel", tradePanel, function()
+button("Cancel", tradeBody, function()
 	remotes.TradeCancel:FireServer()
 end)
 
@@ -266,7 +284,7 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 end)
 
 remotes.WorldSync.OnClientEvent:Connect(function(world)
-	cash.Text = `{Config.cash} {balance()}`
+	setCash(balance())
 	local rows =
 		View.belt(collection, world.belt, world.now, balance(), player:GetAttribute("Rebirths"))
 	fill(beltList, rows, function(row)
