@@ -2054,7 +2054,7 @@ local rushWon = make("TextLabel", {
 	TextScaled = true,
 	TextWrapped = true,
 	Visible = false,
-}, gui, Slots.rushWon)
+}, gui, Slots.toast)
 rushWon.BackgroundTransparency = 0
 rushWon.TextColor3 = Color3.new(1, 1, 1)
 make("UITextSizeConstraint", { MinTextSize = 14 }, rushWon)
@@ -2081,7 +2081,7 @@ local function refreshRush(payload: any)
 			then Color3.fromHex(env.theme.accent)
 			else shade
 		rushWon.Visible = true
-		task.delay(8, function()
+		task.delay(4, function()
 			rushWon.Visible = false
 		end)
 	end
@@ -2486,7 +2486,7 @@ if raceSpec then
 		TextScaled = true,
 		TextWrapped = true,
 		Visible = false,
-	}, gui, Slots.raceWon)
+	}, gui, Slots.toast)
 	raceWon.BackgroundTransparency = 0
 	raceWon.TextColor3 = Color3.new(1, 1, 1)
 	make("UITextSizeConstraint", { MinTextSize = 14 }, raceWon)
@@ -2533,23 +2533,15 @@ if raceSpec then
 					shownPlace = state.you.place
 					local pot = Rules.racePrizes(Config)
 					local label = Rules.RACE_TEXT.podium[state.you.place] or `{state.you.place}th`
-					local top = {}
-					for i = 1, math.min(3, #(state.board or {})) do
-						top[i] = `{Rules.RACE_TEXT.podium[i]} {state.board[i].player.Name}`
-					end
 					local prize = pot.prizes[state.you.place]
-					raceWon.Text = (
-						if prize
-							then string.format(Rules.RACE_TEXT.win, label, prize, pot.currency)
-							else label
-					)
-						.. "\n"
-						.. table.concat(top, " · ")
+					raceWon.Text = if prize
+						then string.format(Rules.RACE_TEXT.win, label, prize, pot.currency)
+						else label
 					raceWon.BackgroundColor3 = if state.you.place <= #pot.prizes
 						then Color3.fromHex(env.theme.accent)
 						else shade
 					raceWon.Visible = true
-					task.delay(8, function()
+					task.delay(4, function()
 						raceWon.Visible = false
 					end)
 				end
