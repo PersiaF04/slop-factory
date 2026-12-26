@@ -136,26 +136,49 @@ function Rules.hatch(
 	return inventory:add(data, roll())
 end
 
--- Summed bonus of the passes the player owns (`owns(passId)`), for the "pass" source.
-function Rules.passBonus(config: any, owns: (passId: number) -> boolean): number
-	local bonus = 0
+-- One perk summed over the passes the player owns (`owns(passId)`): a number adds itself and
+-- `true` counts 1; with `value`, a pass counts 1 when its perk equals it (a cosmetic's name).
+-- A pass with `id = 0` is not on Roblox yet, so it is never owned and never looked up.
+function Rules.passPerk(
+	config: any,
+	owns: (passId: number) -> boolean,
+	key: string,
+	value: any?
+): number
+	local total = 0
 	for _, pass in config.monetization.passes do
-		if pass.perk.bonus and owns(pass.id) then
-			bonus += pass.perk.bonus
+		local perk = pass.perk[key]
+		if perk ~= nil and pass.id ~= 0 and (value == nil or perk == value) and owns(pass.id) then
+			total += if type(perk) == "number" and value == nil then perk else 1
 		end
 	end
-	return bonus
+	return total
+end
+
+-- Summed bonus of the passes the player owns, for the "pass" source.
+function Rules.passBonus(config: any, owns: (passId: number) -> boolean): number
+	return Rules.passPerk(config, owns, "bonus")
 end
 
 -- Egg luck (see framework Odds): 1 plus every owned pass's `luck` perk.
 function Rules.luck(config: any, owns: (passId: number) -> boolean): number
-	local luck = 1
-	for _, pass in config.monetization.passes do
-		if pass.perk.luck and owns(pass.id) then
-			luck += pass.perk.luck
-		end
-	end
-	return luck
+	return 1 + Rules.passPerk(config, owns, "luck")
+end
+
+-- Equip slots: the spec's base, the rebirth critterSlot perks and the +3 Pet Slots pass.
+function Rules.equipSlots(config: any, rebirthSlots: number, passSlots: number): number
+	return config.inventory.slots + rebirthSlots + passSlots
+end
+
+-- Rebirth Rocket (`rebirthGain`): a rebirth counts 1 + gain. The count stays whole (zone gates,
+-- milestone perks and the OrderedDataStore board need it) and the fraction carries over in
+-- data.rebirthCarry, so 0.5 adds 1 then 2. Returns the rebirths to add beyond the framework's 1.
+function Rules.rebirthExtra(data: any, gain: number): number
+	local total = gain + (data.rebirthCarry or 0)
+	local extra = math.floor(total + 1e-9)
+	local carry = total - extra
+	data.rebirthCarry = if carry > 1e-9 then carry else nil
+	return extra
 end
 
 -- An egg is a paid random item when its currency can be bought with Robux (a product grants it).
