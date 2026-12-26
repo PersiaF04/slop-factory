@@ -79,7 +79,8 @@ return function(t)
 		function()
 			local config = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
 			for index, zone in config.zones do
-				t.expect((zone.scenery ~= nil) == (index > 3), `{zone.id}`)
+				-- space zones (#977) build floating islands in part 2, not scenery fields
+				t.expect((zone.scenery ~= nil) == (index > 3 and index <= 8), `{zone.id}`)
 			end
 			local zones = World.build(config, Rules, MapKit, roblox, nil).root.Zones
 			t.expect(
