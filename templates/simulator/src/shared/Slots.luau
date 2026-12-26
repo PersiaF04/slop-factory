@@ -58,6 +58,8 @@ return {
 	sessionButton = menu(3),
 	perksButton = menu(4),
 	rebirthButton = tap(0.2, 0.145, 0.89, 0.49, 8),
+	-- The quests card's opener: Rebirth's column keeps the left column at four (#849).
+	presentButton = tap(0.2, 0.145, 0.89, 0.65, 6), -- "🎁 12"
 	panel = panel,
 	unlock = unlock,
 	train = tap(0.36, 0.16, 0.5, 1, 5),
