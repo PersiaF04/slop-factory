@@ -48,6 +48,7 @@ local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local World = require(script.World)
 local Rush = require(script.Rush)
 local Pinata = require(script.Pinata)
+local Race = require(script.Race)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -719,7 +720,7 @@ end)
 if Rules.minigames(Config).pinata then
 	local pinataSync = Instance.new("RemoteEvent")
 	pinataSync.Name, pinataSync.Parent = "PinataSync", remotes
-	local cloud = World.pinata(Config, MapKit, rbx, world)
+	local cloud = World.pinata(Config, MapKit, rbx, world.root)
 	local pinata = Pinata.new(Config, Rules, {
 		players = function()
 			return Players:GetPlayers()
@@ -775,6 +776,54 @@ for zoneId, chest in world.chests do
 			)
 			rush.earned(player, gain, os.time())
 			questProgress(player, data, "earn", gain)
+		end
+	end)
+end
+
+-- Kite Race (#888): stand on the neon pad while the lobby is open to join the next round;
+-- steering intents are clamped by Race, and progress, hits and the Gems podium stay
+-- server-owned. RaceSync pushes phase, countdown, your run and the board for the HUD.
+if Rules.minigames(Config).race then
+	local raceSync = Instance.new("RemoteEvent")
+	raceSync.Name, raceSync.Parent = "RaceSync", remotes
+	local games = world.root:FindFirstChild("Minigames")
+	if not games then
+		games = Instance.new("Model")
+		games.Name, games.Parent = "Minigames", world.root
+	end
+	local course = World.race(Config, MapKit, rbx, games)
+	local prizes = Rules.racePrizes(Config)
+	local race = Race.new(Config, Rules, course, {
+		publish = function(player, state)
+			raceSync:FireClient(player, state)
+		end,
+		pay = function(player, place)
+			local data = saves.get(player)
+			if data then
+				economy:apply(player, data, {
+					currency = prizes.currency,
+					amount = prizes.prizes[place],
+					reason = "Gameplay",
+				})
+			end
+		end,
+	})
+	course.pad.Touched:Connect(function(hit)
+		local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+		if player then
+			race.join(player, os.time())
+		end
+	end)
+	remote("RaceSteer", { "integer(1,8)", "integer(0,4)" }, function(player, _, lane, alt)
+		race.steer(player, lane, alt, os.time())
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		race.leave(player)
+	end)
+	task.spawn(function()
+		while true do
+			race.tick(os.time(), Players:GetPlayers())
+			task.wait(1)
 		end
 	end)
 end

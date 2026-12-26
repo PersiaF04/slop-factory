@@ -1,4 +1,5 @@
 -- Kite Race (#888): server-owned phases, integrated progress, slowdowns, boosts, podium.
+local fs = require("@lune/fs")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Race = require("../templates/simulator/src/server/Race")
 
@@ -56,5 +57,15 @@ return function(t)
 		end
 		t.expect(#paid == 2 and paid[1][1] == "bob" and paid[1][2] == 1, "bob first, then ana")
 		t.expect(sent.ana.phase == "idle", "everyone home: back to idle")
+	end)
+
+	t.test("the server wires the pad, the steer remote and the world root", function()
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		-- World builders take an Instance parent: `world` is the built table, `world.root` the Model.
+		t.expect(server:find("World.pinata(Config, MapKit, rbx, world.root)", 1, true) ~= nil)
+		t.expect(server:find("World.race(Config, MapKit, rbx, games)", 1, true) ~= nil)
+		t.expect(
+			server:find('"RaceSync"', 1, true) ~= nil and server:find('"RaceSteer"', 1, true) ~= nil
+		)
 	end)
 end
