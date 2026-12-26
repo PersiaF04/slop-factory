@@ -30,6 +30,7 @@ local Monetization = require(Framework.Monetization)
 local Multipliers = require(Framework.Multipliers)
 local Odds = require(Framework.Odds)
 local Onboarding = require(Framework.Onboarding)
+local Quests = require(Framework.Quests)
 local RandomPolicy = require(Framework.RandomPolicy)
 local Rebirth = require(Framework.Rebirth)
 local RateLimit = require(Framework.RateLimit)
@@ -182,6 +183,28 @@ end
 -- Live ops: the egg-sized daily streak pays on a ClaimStreak tap (StreakSync out) and
 -- LiveConfig events join Gust Hour and the weekend in the `event` source.
 local multipliers: { [string]: { number } } = {}
+
+-- Daily challenges and weekly quests (#849): the server refreshes picks per period, owns
+-- every progress number, and pays a claim once; the client only shows and asks.
+local questSync = Instance.new("RemoteEvent")
+questSync.Name = "QuestSync"
+questSync.Parent = remotes
+local questsDirty: { [Player]: boolean } = {}
+
+local function questProgress(player: Player, data: any, kind: string, amount: number)
+	if data.quests then -- nil until refresh, or when the spec has no quests block
+		Quests.progress(data, kind, amount)
+		questsDirty[player] = true
+	end
+end
+
+-- A claimed boost's seconds left; the spec names what it speeds up ("breeze" train gain,
+-- "luck" hatch odds), worth the template's standard event +1 while it lasts.
+local function boostLeft(data: any, name: string): number
+	local at = data.questBoosts and data.questBoosts[name]
+	return if at then math.max(0, at - os.time()) else 0
+end
+
 local live = LiveOps.start({
 	config = Config.liveops,
 	saves = saves,
@@ -201,6 +224,9 @@ local function gainOf(player: Player, data: any, combo: number?): number
 	if Rules.rushPerk(data, os.time()) then
 		table.insert(stack.event, rushPerkBoost) -- the Breeze Rush winner's aura (#846)
 	end
+	if boostLeft(data, "breeze") > 0 then
+		table.insert(stack.event, 1) -- a claimed quest boost (#849)
+	end
 	stack.friend = { social.bonus(player) }
 	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
 end
@@ -213,6 +239,8 @@ function train(player: Player, data: any, combo: number?)
 		{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
 	)
 	rush.earned(player, gain, os.time())
+	questProgress(player, data, "train", 1)
+	questProgress(player, data, "earn", gain)
 	analytics.onboarding(player, "FirstCollect")
 	onboarding.rewarded(player)
 end
@@ -243,6 +271,11 @@ task.spawn(function()
 				player:SetAttribute("Upgrade", saved.upgrade)
 				for _, egg in Rules.eggs(Config) do -- each egg's own pity meter
 					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
+				end
+				Quests.progress(saved, "playMinutes", 1 / 60)
+				if questsDirty[player] then
+					questsDirty[player] = nil
+					questSync:FireClient(player, saved.quests)
 				end
 				local day, last = spinDay(), combos[player]
 				if Rules.spinActive(last and last.at, os.clock()) then
@@ -304,6 +337,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		return -- an egg sells only in a zone the player owns
 	end
 	local boost = luck(player) -- lookups may yield: finish them before spending
+		boost += if boostLeft(data, "luck") > 0 then 1 else 0 -- a claimed quest boost (#849)
 	local rolled: any = nil -- the egg roll's pet; nil for a chosen pet bought outright
 	local id, cost = RandomPolicy.purchase(
 		restricted,
@@ -352,6 +386,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 			Rules.hatchToast(Config, player.DisplayName, id)
 		)
 		moments.mark("hatch", id, player)
+		questProgress(player, data, "hatch", 1)
 		onboarding.did(player, "HatchEgg")
 	end
 end
@@ -537,7 +572,9 @@ for _, zone in Config.zones do
 end
 
 remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
-	Rules.unlockZone(Config, economy, player, data, zoneId)
+	if Rules.unlockZone(Config, economy, player, data, zoneId) then
+		questProgress(player, data, "unlockZone", 1)
+	end
 end)
 
 remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
@@ -589,6 +626,7 @@ end)
 
 remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
+		questProgress(player, data, "rebirth", 1)
 		data.upgrade = 0 -- upgrades restart each rebirth; the rebirth bonus stays
 		task.spawn(board.submit, player.UserId, data.rebirths)
 		-- zones stay bought, so the player keeps training in the zone they stand in (#793)
@@ -596,6 +634,25 @@ remote("Rebirth", {}, function(player, data)
 		analytics.custom(player, "Rebirth", data.rebirths)
 		analytics.onboarding(player, "FirstRebirth")
 	end
+end)
+
+-- A finished pick pays its reward exactly once; unfinished or unknown ids pay nothing.
+remote("ClaimQuest", { "string(1,40)" }, function(player, data, id)
+	local reward = data.quests and Quests.claim(data, id)
+	if not reward then
+		return
+	end
+	if reward.currency then
+		economy:apply(
+			player,
+			data,
+			{ currency = reward.currency, amount = reward.amount or 0, reason = "Quest" }
+		)
+	elseif reward.boost then
+		data.questBoosts = data.questBoosts or {}
+		data.questBoosts[reward.boost] = os.time() + (reward.minutes or 0) * 60
+	end
+	questsDirty[player] = true
 end)
 
 local hooks = Instance.new("RemoteEvent") -- join toast: offline earnings
@@ -638,7 +695,12 @@ local function onPlayerAdded(player: Player)
 		away > 0
 		and economy:apply(player, data, { currency = currency, amount = away, reason = "Offline" })
 	then
+		questProgress(player, data, "earn", away)
 		hooks:FireClient(player, "away", away)
+	end
+	if Config.quests then
+		Quests.refresh(data, Config.quests, player.UserId, os.time())
+		questSync:FireClient(player, data.quests)
 	end
 	live.push(player)
 	social.join(player, data, returning)
@@ -660,6 +722,7 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	paidTrading[player] = nil
 	lastFumble[player] = nil
+	questsDirty[player] = nil
 	combos[player] = nil
 	for asker, target in asked do
 		if asker == player or target == player then
