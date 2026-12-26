@@ -288,6 +288,15 @@ return {
 	minigames = {
 		obby = { cooldown = 600, reward = 40 },
 		pinata = { every = 600, hits = 150, orbs = 10, pot = 60, window = 60 },
+		race = {
+			course = 1500,
+			currency = "Gems",
+			every = 900,
+			lanes = 3,
+			lobby = 20,
+			prizes = { 25, 15, 10 },
+			speed = 40,
+		},
 	},
 	monetization = {
 		passes = {
