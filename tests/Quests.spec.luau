@@ -70,4 +70,33 @@ return function(t)
 		Quests.refresh(data, SPEC, 7, MON + 86400)
 		t.expect(next(data.quests.daily.claimed) == nil, "a new day starts unclaimed")
 	end)
+
+	t.test("validate names a bad pick count, duplicate id, kind or reward", function()
+		t.expect(#Quests.validate(SPEC, { "Gems" }) == 0, "the fixture is valid")
+		local bad = {
+			daily = {
+				picks = 3,
+				pool = {
+					{
+						id = "a",
+						kind = "fly",
+						goal = 1,
+						reward = { currency = "Gems", amount = 1 },
+					},
+					{ id = "a", kind = "train", goal = 1, reward = {} },
+				},
+			},
+			weekly = { picks = 1 },
+		}
+		local errors = table.concat(Quests.validate(bad, { "Gems" }), "; ")
+		t.expect(string.find(errors, "daily.picks: must be 1 to 2", 1, true) ~= nil, errors)
+		t.expect(string.find(errors, "daily.pool[1].kind: unknown fly", 1, true) ~= nil, errors)
+		t.expect(string.find(errors, "daily.pool[2].id: duplicate a", 1, true) ~= nil, errors)
+		t.expect(string.find(errors, "weekly: needs a pool", 1, true) ~= nil, errors)
+		local errs = Quests.validate(SPEC, { "Breeze" })
+		t.expect(
+			string.find(errs[1] or "", ".reward: a known currency", 1, true) ~= nil,
+			"Gems unknown"
+		)
+	end)
 end
