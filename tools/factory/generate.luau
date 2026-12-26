@@ -56,6 +56,31 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 		end
 	end
 	table.sort(shared)
+	-- A game's own pieces beside its spec: each `assets/<Name>` folder (models, meshes) goes
+	-- to ReplicatedStorage.<Name>, and each `client/<Name>.client.luau` runs on players.
+	local folder = string.match(specPath, "^(.*)/[^/]+$") or "."
+	local assets, clients = {}, {}
+	if fs.isDir(`{folder}/assets`) then
+		for _, name in fs.readDir(`{folder}/assets`) do
+			if fs.isDir(`{folder}/assets/{name}`) then
+				table.insert(assets, `,\n      "{name}": \{ "$path": "assets/{name}" }`)
+			end
+		end
+	end
+	if fs.isDir(`{folder}/client`) then
+		for _, file in fs.readDir(`{folder}/client`) do
+			local name = string.match(file, "^(.+)%.client%.luau$")
+			if name then
+				table.insert(clients, `,\n      "{name}": \{ "$path": "client/{file}" }`)
+			end
+		end
+	end
+	table.sort(assets)
+	table.sort(clients)
+	local players = `\{ "Client": \{ "$path": "{root}/client" } }`
+	if #clients > 0 then
+		players = `\{\n      "Client": \{ "$path": "{root}/client" }{table.concat(clients)}\n    }`
+	end
 	local project = table.concat({
 		"{",
 		`  "name": "{spec.slug}",`,
@@ -69,10 +94,10 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 		'        "$className": "Folder",',
 		table.concat(shared, "\n"),
 		'        "Config": { "$path": "Config.luau" }',
-		"      }",
+		`      }{table.concat(assets)}`,
 		"    },",
 		`    "ServerScriptService": \{ "Server": \{ "$path": "{root}/server" } },`,
-		`    "StarterPlayer": \{ "StarterPlayerScripts": \{ "Client": \{ "$path": "{root}/client" } } },`,
+		`    "StarterPlayer": \{ "StarterPlayerScripts": {players} },`,
 		'    "LocalizationService": { "Game": { "$path": "Localization.csv" } },',
 		'    "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }',
 		"  }",
