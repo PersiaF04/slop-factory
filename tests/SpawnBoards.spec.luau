@@ -2,7 +2,9 @@
 -- podium the statues show.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local SpawnBoards = require("../templates/simulator/src/server/SpawnBoards")
 local Spec = require("../tools/factory/spec")
 local serde = require("@lune/serde")
 
@@ -51,5 +53,20 @@ return function(t)
 		local top = Rules.podium(entries)
 		t.expect(#top == 3 and top[1].userId == 11 and top[3].userId == 33, "three statues")
 		t.expect(#Rules.podium({ entries[2] }) == 0 and Rules.podium({ entries[2] })[2], "gaps")
+	end)
+
+	t.test("the boards stand at spawn; the countdown ticks; NotifyMe needs an event id", function()
+		local spawn = roblox.CFrame.new(0, 10, 0)
+		local built = SpawnBoards.build(config, Rules, roblox, roblox.Instance.new("Folder"), spawn)
+		t.expect(built.friend.Text == Rules.friendSign(config), "the friend sign")
+		t.expect(#built.pedestals == 3 and built.prompt == nil, "three pedestals, no prompt yet")
+		SpawnBoards.tick(config, Rules, built, config.nextUpdate.at - 61)
+		t.expect(built.update.Text:find("00:01:01", 1, true) ~= nil, built.update.Text)
+		local evented = table.clone(config)
+		evented.nextUpdate = { name = "Soon", at = 0, eventId = "123" }
+		local folder = roblox.Instance.new("Folder")
+		local with = SpawnBoards.build(evented, Rules, roblox, folder, spawn)
+		t.expect(with.prompt and with.prompt.Name == "NotifyMe", "a NotifyMe prompt")
+		t.expect(with.prompt.Parent.Name == "UpdateBoard", "on the board")
 	end)
 end
