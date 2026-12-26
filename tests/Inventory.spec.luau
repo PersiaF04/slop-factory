@@ -42,4 +42,20 @@ return function(t)
 			"slot freed"
 		)
 	end)
+
+	t.test("slots may be a per-save count (#976's +1 critter slot perk)", function()
+		local inventory = Inventory.new({
+			collection = collection,
+			capacity = 10,
+			slots = function(data)
+				return 1 + (data.bonusSlots or 0)
+			end,
+		})
+		local data = {}
+		local a, b = inventory:add(data, "pebble_pup"), inventory:add(data, "moss_mole")
+		t.expect(inventory:setEquipped(data, a, true))
+		t.expect(not inventory:setEquipped(data, b, true), "one slot until the perk lands")
+		data.bonusSlots = 1
+		t.expect(inventory:setEquipped(data, b, true), "the perk's slot frees up live")
+	end)
 end

@@ -58,4 +58,21 @@ return function(t)
 		end
 		t.expect(Perks.title(50 * (#titles + 3)) == titles[1], "the list cycles")
 	end)
+
+	t.test("the simulator server applies every held perk and publishes the title", function()
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		for _, needle in
+			{
+				"RebirthPerks.forRebirths(Config, data.rebirths)",
+				"Config.inventory.slots + perksOf(data).slots",
+				"perksOf(data).autoTrain",
+				"perksOf(data).eggLuck",
+				"spinNeeds(data)",
+				"perksOf(data).goldenBreeze",
+				'SetAttribute("Title", RebirthPerks.title(',
+			}
+		do
+			t.expect(string.find(server, needle, 1, true) ~= nil, `server lacks {needle}`)
+		end
+	end)
 end

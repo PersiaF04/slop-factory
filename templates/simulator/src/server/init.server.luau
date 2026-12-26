@@ -51,6 +51,7 @@ local Remote = require(Framework.Remote)
 local RewardFx = require(Framework.RewardFx)
 local Text = require(Framework.Text)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
+local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SaveSchema = require(Framework.SaveSchema)
@@ -99,10 +100,25 @@ local analytics = Analytics.new()
 local social =
 	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
 local collection = Collectibles.new(Config.collection)
+-- Rebirth perks (#976): everything a save's rebirth count holds, stacked from
+-- spec rebirth.perks. Recomputed per call — the ladder is small and rebirths change it.
+local function perksOf(data: any): any
+	return RebirthPerks.forRebirths(Config, data.rebirths)
+end
+-- The dailySpin perk adds one free spin per rung, earned at the last rung's play time.
+local function spinNeeds(data: any): { number }
+	local needs = table.clone(Rules.SPIN.needs)
+	for _ = 1, perksOf(data).spins do
+		table.insert(needs, needs[#needs])
+	end
+	return needs
+end
 local inventory = Inventory.new({
 	collection = collection,
 	capacity = Config.inventory.capacity,
-	slots = Config.inventory.slots,
+	slots = function(data)
+		return Config.inventory.slots + perksOf(data).slots
+	end,
 })
 local zoneOf: { [Player]: string } = {}
 local train: (Player, any, number?, number?) -> ()
@@ -206,7 +222,7 @@ local grantSpin = spinActions.extraSpin
 spinActions.extraSpin = function(player: Player?, data: any, _product: any)
 	local ok = grantSpin(player, data, _product)
 	if ok and player then
-		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), Rules.SPIN.needs) or -1)
+		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
 	end
 	return ok
 end
@@ -381,12 +397,13 @@ task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
-			player:SetAttribute("Luck", luck(player))
 			local saved = saves.get(player)
+			player:SetAttribute("Luck", luck(player) + if saved then perksOf(saved).eggLuck else 0)
 			if saved then -- lastSeen for offline earnings; the rest for the goal rail (display)
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
+				player:SetAttribute("Title", RebirthPerks.title(saved.rebirths) or "") -- #976
 				for _, egg in Rules.eggs(Config) do -- each egg's own pity meter
 					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
 				end
@@ -406,7 +423,7 @@ task.spawn(function()
 				if Rules.spinActive(last and last.at, os.clock()) then
 					DailySpin.play(saved, day, 1)
 				end
-				player:SetAttribute("SpinLeft", DailySpin.left(saved, day, Rules.SPIN.needs) or -1)
+				player:SetAttribute("SpinLeft", DailySpin.left(saved, day, spinNeeds(saved)) or -1)
 				-- AFK Cloud (#888): standing on the pad banks the pot and ticks the gift
 				-- clock; leaving drains the pot to the wallet. No input is faked, so the
 				-- idle kick still stands (the pot then waits in the save for join).
@@ -453,6 +470,9 @@ task.spawn(function()
 					end
 				end
 			end
+			if data and perksOf(data).autoTrain then -- rebirth perk (#976): a tap a second too
+				train(player, data)
+			end
 		end
 	end
 end)
@@ -491,6 +511,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 	end
 	local boost = luck(player) -- lookups may yield: finish them before spending
 	boost += if boostLeft(data, "luck") > 0 then 1 else 0 -- a claimed quest boost (#849)
+	boost += perksOf(data).eggLuck -- the rebirth egg-luck perk (#976)
 	local rolled: any = nil -- the egg roll's pet; nil for a chosen pet bought outright
 	local id, cost = RandomPolicy.purchase(
 		restricted,
@@ -548,7 +569,7 @@ end
 local spinResult = Instance.new("RemoteEvent")
 spinResult.Name, spinResult.Parent = "SpinResult", remotes
 remote("Spin", {}, function(player, data)
-	local prize = DailySpin.spin(data, spinDay(), Rules.SPIN.needs, Rules.SPIN.prizes, function()
+	local prize = DailySpin.spin(data, spinDay(), spinNeeds(data), Rules.SPIN.prizes, function()
 		return rng:NextNumber()
 	end)
 	if prize then
@@ -558,7 +579,7 @@ remote("Spin", {}, function(player, data)
 			data,
 			{ currency = Config.train.currency, amount = amount, reason = "Gameplay" }
 		)
-		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), Rules.SPIN.needs) or -1)
+		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
 		rush.earned(player, amount, os.time())
 		spinResult:FireClient(player, prize.name, amount)
 	end
@@ -920,6 +941,9 @@ if Config.rings then
 			if not data then
 				return
 			end
+			if perksOf(data).goldenBreeze then -- #976: x2 Breeze at 50 rebirths
+				breeze *= 2
+			end
 			local shower =
 				{ currency = Config.train.currency, amount = breeze, reason = "Gameplay" }
 			economy:apply(player, data, shower)
@@ -1005,7 +1029,9 @@ if Rules.minigames(Config).pinata then
 					local data = player and saves.get(player)
 					if data and orb.Parent then
 						orb:Destroy()
-						local gain = gainOf(player, data) * Rules.pinataOrb(Config)
+						local gain = gainOf(player, data)
+							* Rules.pinataOrb(Config)
+							* (if perksOf(data).goldenBreeze then 2 else 1) -- #976
 						economy:apply(
 							player,
 							data,
