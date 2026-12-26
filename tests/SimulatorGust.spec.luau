@@ -172,25 +172,39 @@ return function(t)
 		end
 	)
 
-	t.test("a Perfect burst names the mult the server pays and is a wow at the cap", function()
-		local state = Gust.new()
-		for n = 1, 12 do
-			local at = Gust.at(n, seed)
-			Gust.hold(state, at - 1)
-			local paid = Gust.release(state, at, seed)
-			local burst = Gust.burst(paid.combo)
-			t.expect(burst.mult == paid.mult, `combo {paid.combo}: x{burst.mult} vs x{paid.mult}`)
-			t.expect((burst.kind == "wow") == (paid.mult == Gust.TUNING.maxMult), `kind at {n}`)
+	t.test(
+		"a Perfect burst names the mult the server pays and climbs in pitch to the cap",
+		function()
+			local state, pitch = Gust.new(), 0
+			for n = 1, 12 do
+				local at = Gust.at(n, seed)
+				Gust.hold(state, at - 1)
+				local paid = Gust.release(state, at, seed)
+				local burst = Gust.burst(paid.combo)
+				t.expect(
+					burst.mult == paid.mult,
+					`combo {paid.combo}: x{burst.mult} vs x{paid.mult}`
+				)
+				t.expect((burst.kind == "wow") == (paid.mult == Gust.TUNING.maxMult), `kind at {n}`)
+				local capped = paid.mult == Gust.TUNING.maxMult and burst.pitch == pitch
+				t.expect(burst.pitch > pitch or capped, `pitch rises until the cap ({n})`)
+				pitch = burst.pitch
+			end
+			t.expect(Gust.burst(1).pitch == 1, "the first Perfect plays the preset's pitch")
+			t.expect(math.abs(pitch - 2 ^ 0.5) < 1e-9, "half an octave up at the cap")
+			local feedback = fs.readFile("packages/framework/src/Feedback.luau")
+			t.expect(feedback:find("plan.speed * (o.pitch or 1)", 1, true) ~= nil, "Feedback pitch")
+			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			for _, text in
+				{
+					'player:GetAttributeChangedSignal("GustCombo"):Connect(function()',
+					"if combo > perfects then",
+					"pitch = burst.pitch",
+					'Feedback.play(gui, "Perfect", burst.kind, opts)',
+				}
+			do
+				t.expect(client:find(text, 1, true) ~= nil, text)
+			end
 		end
-		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
-		for _, text in
-			{
-				'player:GetAttributeChangedSignal("GustCombo"):Connect(function()',
-				"if combo > perfects then",
-				'Feedback.play(gui, "Perfect", burst.kind, { target = trainButton',
-			}
-		do
-			t.expect(client:find(text, 1, true) ~= nil, text)
-		end
-	end)
+	)
 end
