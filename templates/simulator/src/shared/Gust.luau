@@ -69,6 +69,16 @@ function Gust.cue(now: number, seed: number, tuning: Tuning?): Cue
 	return { next = next, progress = progress, perfect = offset >= -t.early and offset <= t.late }
 end
 
+-- Where a gust's ribbon is on its sweep across the sky (#852 lane B): -1 as it comes in, 0 right
+-- overhead as the gust passes (the Perfect moment), 1 as it leaves, or nil with no gust near.
+-- Each side lasts half the shortest gap between two gusts, so two ribbons never overlap.
+function Gust.ribbon(now: number, seed: number, tuning: Tuning?): number?
+	local t = tuning or Gust.TUNING
+	local half = t.period * (1 - t.spread) / 2
+	local phase = (now - Gust.nearest(now, seed, t)) / half
+	return if math.abs(phase) <= 1 then phase else nil
+end
+
 -- The Perfect burst for the `combo`-th Perfect in a row (#852 lane B): its multiplier, as the
 -- server pays it, a Feedback kind that grows to a wow at the cap, and a pitch that rises from
 -- the preset's (1) at the first Perfect evenly to half an octave (about 1.41) at the cap.

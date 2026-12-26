@@ -522,8 +522,8 @@ Rules.GOAL_TEXT = {
 	upgrade = "Buy %s Lv %d",
 	egg = "Hatch a %s",
 	zone = "Unlock %s",
-	zoneGate = "Unlock %s at %d rebirths",
-	rebirth = "Rebirth at %s %s: x%s", -- short enough for one line on a phone (#722)
+	zoneGate = "%s: %d rebirths",
+	rebirth = "Rebirth: x%s at %s", -- one line in the phone goal bar (#722)
 	index = "Find every pet: %d/%d",
 }
 
@@ -571,8 +571,7 @@ function Rules.goals(config: any, seen: any): { any }
 	local rebirth = config.rebirth
 	local cost = math.floor(rebirth.baseCost * rebirth.growth ^ seen.rebirths)
 	local multiplier = tostring(1 + rebirth.bonusPerRebirth * (seen.rebirths + 1))
-	local currency = rebirth.currency
-	local label = string.format(text.rebirth, Rules.abbreviate(cost), currency, multiplier)
+	local label = string.format(text.rebirth, multiplier, Rules.abbreviate(cost))
 	table.insert(queue, { id = `rebirth:{seen.rebirths}`, text = label, progress = toward(cost) })
 	local found, total = 0, #config.collection.collectibles
 	for _, pet in config.collection.collectibles do
@@ -593,7 +592,8 @@ end
 -- second at the player's best zone and multiplier, for at most 8 hours away.
 Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
 -- Top-bar menu labels (#585).
-Rules.MENU_TEXT = { shop = "Shop", index = "Index", daily = "Daily", settings = "Settings" }
+Rules.MENU_TEXT =
+	{ shop = "Shop", index = "Index", daily = "Daily", codes = "Codes", settings = "Settings" }
 
 -- Quest card text (#849), one table so it can be translated (#156).
 Rules.QUEST_TEXT = {
@@ -641,6 +641,7 @@ function Rules.questReward(reward: any): string
 end
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
+	quests = "🎁 Quests", -- the present button: weeklies and challenges
 	need = "Need %s",
 	owned = "Owned",
 	go = "Go",
@@ -698,7 +699,11 @@ Rules.AFK = {
 	z = -52,
 	size = 24,
 }
-Rules.AFK_TEXT = { banner = "AFK Cloud: gift %d:%02d, +%s %s", paid = "AFK Cloud paid +%s %s" }
+Rules.AFK_TEXT = {
+	banner = "AFK +%s · gift %d:%02d", -- terse: the slot fits 22 characters on a phone
+	paid = "AFK Cloud paid +%s %s",
+	gift = "AFK Gift: +%s %s banked",
+}
 
 -- Whether `pos` (a HumanoidRootPart.Position) is on the pad: its footprint plus a small
 -- ledge, and a y band that forgives the root's offset and a hop.

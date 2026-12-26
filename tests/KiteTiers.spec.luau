@@ -23,6 +23,9 @@ return function(t)
 		local tier, index = KiteTiers.tierFor(20)
 		t.expect(tier.name == "Flying Whale" and index == 5, "level 20 flies the whale")
 		local p = KiteTiers.perksFor(index)
-		t.expect(p.speed == 1.25 and p.jumps == 2 and p.glide and p.jump == 1.6, "earlier perks kept")
+		t.expect(
+			p.speed == 1.25 and p.jumps == 2 and p.glide and p.jump == 1.6,
+			"earlier perks kept"
+		)
 	end)
 end
