@@ -76,6 +76,7 @@ local CritterEgg = require(script.CritterEgg)
 local Patchwork = require(script.Patchwork)
 local SpawnPerks = require(script.SpawnPerks)
 local Gifts = require(script.Gifts)
+local SpawnBoards = require(script.SpawnBoards)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -1574,6 +1575,21 @@ for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
 	event.Parent = remotes
 end
 Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
+
+-- Spawn boards (#888): the friend sign, the next-update countdown and the rebirth board's
+-- top-3 podium around the live spawn pad. The countdown ticks each second.
+if spawnPad then
+	local boards = SpawnBoards.build(Config, Rules, rbx, world.root, spawnPad.CFrame)
+	local update = Rules.nextUpdate(Config)
+	workspace:SetAttribute("NextUpdateAt", update and update.at)
+	workspace:SetAttribute("NextUpdateEvent", update and update.eventId)
+	task.spawn(function()
+		while true do
+			SpawnBoards.tick(Config, Rules, boards, os.time())
+			task.wait(1)
+		end
+	end)
+end
 
 -- Badges award on marked moments (#324); badgeId is a placeholder until publish creates it.
 local badgeIds: { [string]: number } = {}
