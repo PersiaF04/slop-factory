@@ -1,0 +1,118 @@
+-- Gust Riding rules (#852 lane A): the gust schedule and how the server judges a pull.
+local fs = require("@lune/fs")
+local Gust = require("../templates/simulator/src/shared/Gust")
+local Spec = require("../tools/factory/spec")
+
+return function(t)
+	local seed = 42
+	local T = Gust.TUNING
+
+	t.test("every machine computes the same gusts, one per slot, drifting inside it", function()
+		local last = -math.huge
+		for n = 0, 200 do
+			local at = Gust.at(n, seed)
+			t.expect(at == Gust.at(n, seed), "deterministic")
+			t.expect(at >= n * T.period and at < (n + T.spread) * T.period, "inside its slot")
+			t.expect(at > last, "in order")
+			last = at
+		end
+		t.expect(Gust.at(5, seed) ~= Gust.at(5, seed + 1), "another server, another rhythm")
+		local drifts, distinct = {}, 0
+		for n = 0, 20 do
+			local drift = Gust.at(n, seed) - n * T.period
+			if not drifts[drift] then
+				drifts[drift], distinct = true, distinct + 1
+			end
+		end
+		t.expect(distinct > 5, "not a metronome")
+	end)
+
+	t.test("nearest finds the closest gust either side of a slot boundary", function()
+		local g = Gust.at(10, seed)
+		t.expect(Gust.nearest(g, seed) == g, "on the gust")
+		t.expect(Gust.nearest(g + 0.1, seed) == g and Gust.nearest(g - 0.1, seed) == g, "near it")
+		local nextG = Gust.at(11, seed)
+		t.expect(Gust.nearest(nextG - 0.05, seed) == nextG, "the next slot's gust when closer")
+	end)
+
+	local function pull(state: any, holdAt: number, releaseAt: number): any
+		Gust.hold(state, holdAt)
+		return Gust.release(state, releaseAt, seed)
+	end
+
+	t.test("releasing on a gust is a Perfect Pull: x3, building by one to x10", function()
+		local state = Gust.new()
+		local mults = {}
+		for n = 1, 10 do
+			local g = Gust.at(n * 3, seed)
+			local p = pull(state, g - 1, g + 0.1)
+			t.expect(p.pays and p.perfect, `perfect {n}`)
+			table.insert(mults, p.mult)
+		end
+		t.expect(table.concat(mults, ",") == "3,4,5,6,7,8,9,10,10,10", table.concat(mults, ","))
+	end)
+
+	t.test("the window is the tuning's, later than it is early", function()
+		local g = Gust.at(50, seed)
+		t.expect(pull(Gust.new(), g - 1, g - T.early).perfect, "early edge")
+		t.expect(pull(Gust.new(), g - 1, g + T.late).perfect, "late edge")
+		t.expect(not pull(Gust.new(), g - 1, g - T.early - 0.05).perfect, "too early")
+		t.expect(not pull(Gust.new(), g - 1, g + T.late + 0.05).perfect, "too late")
+	end)
+
+	t.test("a missed timing still pays x1 and drops the combo", function()
+		local state = Gust.new()
+		local g = Gust.at(20, seed)
+		pull(state, g - 1, g)
+		pull(state, g + 2, Gust.at(21, seed))
+		t.expect(state.combo == 2, "two Perfects")
+		local miss = pull(state, g + 4, Gust.at(22, seed) + 1)
+		t.expect(miss.pays and not miss.perfect and miss.mult == 1, "x1, never a fail")
+		t.expect(miss.combo == 0 and state.combo == 0, "combo dropped")
+	end)
+
+	t.test(
+		"a release without a hold, or after a twitch, pays nothing and keeps the combo",
+		function()
+			local state = Gust.new()
+			local g = Gust.at(30, seed)
+			pull(state, g - 1, g)
+			local bare = Gust.release(state, Gust.at(31, seed), seed)
+			t.expect(not bare.pays and bare.mult == 0, "no hold, no pay")
+			local again = Gust.release(state, Gust.at(31, seed), seed)
+			t.expect(not again.pays, "one release per hold")
+			local twitch = pull(state, Gust.at(32, seed) - T.minHold / 2, Gust.at(32, seed))
+			t.expect(not twitch.pays and state.combo == 1, "too short; the combo stands")
+		end
+	)
+
+	t.test("spec train.gust turns it on; Kite Rush has it, the sample doesn't", function()
+		local text = fs.readFile("games/kite-rush/spec.yaml")
+		local spec, errors = Spec.parse(text, "simulator")
+		t.expect(spec and spec.train.gust == true, table.concat(errors or {}, "\n"))
+		local bad = string.gsub(text, "gust: true", "gust: often")
+		local _, badErrors = Spec.parse(bad, "simulator")
+		t.expect(badErrors and #badErrors > 0, "train.gust must be a boolean")
+		t.expect(
+			require("../templates/simulator/src/shared/Config").train.gust == false,
+			"sample off"
+		)
+	end)
+
+	t.test("the server judges pulls on its own clock and pays mult Train taps", function()
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local function has(text: string)
+			t.expect(server:find(text, 1, true) ~= nil, text)
+		end
+		has("if Config.train.gust then")
+		has('workspace:SetAttribute("GustSeed", seed)')
+		-- No arguments in either schema: the client sends intents, never a time or a result.
+		has('remote("PullStart", {}, function(player)')
+		has('remote("PullRelease", {}, function(player, data)')
+		has("Gust.hold(pulls[player], workspace:GetServerTimeNow())")
+		has("Gust.release(pulls[player] or Gust.new(), workspace:GetServerTimeNow(), seed)")
+		has("tapTrain(player, data, pull.mult)")
+		has("local gain = gainOf(player, data, combo) * (taps or 1)")
+		has("pulls[player] = nil")
+	end)
+end

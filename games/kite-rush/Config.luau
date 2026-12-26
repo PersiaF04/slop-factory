@@ -473,7 +473,7 @@ return {
 	},
 	template = "simulator",
 	theme = { accent = "#ffd43b", primary = "#4dabf7" },
-	train = { base = 1, cooldown = 0.2, currency = "Breeze" },
+	train = { base = 1, cooldown = 0.2, currency = "Breeze", gust = true },
 	uniqueMechanic = "Train wind power to fly kites up eight sky zones, each with its own egg of sky critters",
 	upgrade = { bonus = 0.2, cost = 25, growth = 1.2, name = "Bigger Kite" },
 	zones = {

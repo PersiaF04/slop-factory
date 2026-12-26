@@ -36,6 +36,7 @@ local Rebirth = require(Framework.Rebirth)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local RewardFx = require(Framework.RewardFx)
+local Gust = require(ReplicatedStorage.Simulator.Gust)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
@@ -81,7 +82,7 @@ local inventory = Inventory.new({
 	slots = Config.inventory.slots,
 })
 local zoneOf: { [Player]: string } = {}
-local train: (Player, any, number?) -> ()
+local train: (Player, any, number?, number?) -> ()
 -- First minute: train, hatch, then aim for the next zone. Training is the guaranteed reward.
 local onboarding = Onboarding.new({
 	steps = {
@@ -231,8 +232,8 @@ local function gainOf(player: Player, data: any, combo: number?): number
 	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
 end
 
-function train(player: Player, data: any, combo: number?)
-	local gain = gainOf(player, data, combo)
+function train(player: Player, data: any, combo: number?, taps: number?)
+	local gain = gainOf(player, data, combo) * (taps or 1)
 	economy:apply(
 		player,
 		data,
@@ -249,14 +250,38 @@ local combos: { [Player]: { level: number, at: number } } = {}
 local function spinDay(): number -- the server's UTC day, never the client's clock
 	return os.time() // 86400
 end
-remote("Train", {}, function(player, data)
+-- A hands-on Train: a tap, or a Gust Riding pull worth `taps` of them.
+local function tapTrain(player: Player, data: any, taps: number?)
 	local now, last = os.clock(), combos[player]
 	local level = Rules.combo(last and last.level, last and last.at, now)
 	combos[player] = { level = level, at = now }
 	player:SetAttribute("Combo", level)
-	train(player, data, level)
+	train(player, data, level, taps)
 	onboarding.did(player, "Train")
+end
+remote("Train", {}, function(player, data)
+	tapTrain(player, data)
 end)
+
+-- Gust Riding (#852, spec train.gust): hold to pull the string, release as a gust passes. The
+-- seed is published so clients draw the same gusts; pulls are judged on the server's clock.
+local pulls: { [Player]: Gust.State } = {}
+if Config.train.gust then
+	local seed = Random.new():NextInteger(1, 1000000)
+	workspace:SetAttribute("GustSeed", seed)
+	remote("PullStart", {}, function(player)
+		pulls[player] = pulls[player] or Gust.new()
+		Gust.hold(pulls[player], workspace:GetServerTimeNow())
+	end)
+	remote("PullRelease", {}, function(player, data)
+		local pull = Gust.release(pulls[player] or Gust.new(), workspace:GetServerTimeNow(), seed)
+		if pull.pays then
+			player:SetAttribute("GustCombo", pull.combo)
+			player:SetAttribute("GustMult", pull.mult) -- the client's Perfect burst reads this
+			tapTrain(player, data, pull.mult)
+		end
+	end)
+end
 
 -- Auto Train pass: the server trains for owners once per second.
 task.spawn(function()
@@ -337,7 +362,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		return -- an egg sells only in a zone the player owns
 	end
 	local boost = luck(player) -- lookups may yield: finish them before spending
-		boost += if boostLeft(data, "luck") > 0 then 1 else 0 -- a claimed quest boost (#849)
+	boost += if boostLeft(data, "luck") > 0 then 1 else 0 -- a claimed quest boost (#849)
 	local rolled: any = nil -- the egg roll's pet; nil for a chosen pet bought outright
 	local id, cost = RandomPolicy.purchase(
 		restricted,
@@ -724,6 +749,7 @@ Players.PlayerRemoving:Connect(function(player)
 	lastFumble[player] = nil
 	questsDirty[player] = nil
 	combos[player] = nil
+	pulls[player] = nil
 	for asker, target in asked do
 		if asker == player or target == player then
 			asked[asker] = nil
