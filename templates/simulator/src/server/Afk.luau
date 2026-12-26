@@ -74,6 +74,51 @@ function Afk.start(deps: Deps): any
 
 	local afkSync = deps.event("AfkSync")
 
+	-- Breeze Pop, the island's one small game: a neon orb bobs up on the pad each minute
+	-- of a visit, a tap pockets its trains, and untapped it drifts off — the orb lives
+	-- in `orbs`, server-side only, and resets the session's popIn clock either way.
+	local orbs: { [Player]: { part: any, at: number } } = {}
+	-- A tapped orb: pays its pocketful, despawns, restarts the clock. The prompt calls
+	-- this; specs call it by hand like `tick`.
+	local function onPop(player: Player)
+		local data, live = deps.saves.get(player), orbs[player]
+		local session = sessions[player]
+		if live and data and session then
+			orbs[player] = nil
+			session.popIn = rules.AFK_ISLAND.popEvery
+			live.part:Destroy()
+			local amount = math.floor(rules.AFK_ISLAND.popTrains * deps.gain(player, data))
+			deps.economy:apply(
+				player,
+				data,
+				{ currency = config.train.currency, amount = amount, reason = "Gameplay" }
+			)
+			afkSync:FireClient(player, "pop", amount)
+		end
+	end
+	local function breezePop(player: Player, session: any)
+		local drift = (deps.random() - 0.5) * 60
+		local orb = block(
+			island,
+			"BreezePop",
+			v(6, 6, 6),
+			at(drift, 4, (deps.random() - 0.5) * 60),
+			palette.accent
+		)
+		orb.Shape, orb.Material = rbx.Enum.PartType.Ball, rbx.Enum.Material.Neon
+		local prompt = rbx.Instance.new("ProximityPrompt")
+		prompt.ObjectText, prompt.ActionText = rules.AFK.name, rules.AFK_ISLAND_TEXT.pop
+		prompt.RequiresLineOfSight, prompt.MaxActivationDistance = false, 14
+		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = rbx.Enum.KeyCode.E, rbx.Enum.KeyCode.ButtonX
+		prompt.Triggered:Connect(function(who: Player)
+			if who == player then
+				onPop(player)
+			end
+		end)
+		prompt.Parent = orb
+		orbs[player] = { part = orb, at = session.elapsed }
+	end
+
 	-- A visit's per-second tick: trickle pay, the clocks, the attributes the island
 	-- HUD reads (elapsed for the chests, spinIn, the next claimable chest, the nudge).
 	-- init.server runs it once a second; specs call it by hand.
@@ -89,6 +134,15 @@ function Afk.start(deps: Deps): any
 						amount = pay,
 						reason = "Afk",
 					})
+				end
+				-- Breeze Pop: the clocked orb rises, and fades if nobody taps it.
+				local orb = orbs[player]
+				if session.popIn <= 0 and not orb then
+					breezePop(player, session)
+				elseif orb and session.elapsed - orb.at >= rules.AFK_ISLAND.popFor then
+					orb.part:Destroy()
+					orbs[player] = nil
+					session.popIn = rules.AFK_ISLAND.popEvery
 				end
 				player:SetAttribute("AfkElapsed", session.elapsed)
 				player:SetAttribute("AfkSpinIn", session.spinIn)
@@ -132,6 +186,10 @@ function Afk.start(deps: Deps): any
 		task.spawn(onPlayerAdded, player)
 	end
 	deps.players.PlayerRemoving:Connect(function(player)
+		if orbs[player] then
+			orbs[player].part:Destroy()
+		end
+		orbs[player] = nil
 		sessions[player] = nil
 		deps.saves.release(player)
 	end)
@@ -179,7 +237,7 @@ function Afk.start(deps: Deps): any
 	end)
 	deps.remote("AfkStay", {}, function(_player, _data) end)
 
-	return { sessions = sessions, tick = tick }
+	return { sessions = sessions, orbs = orbs, pop = onPop, tick = tick }
 end
 
 return Afk
