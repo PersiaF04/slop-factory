@@ -223,7 +223,21 @@ local function spinDay(): number -- the server's UTC day, never the client's clo
 	return os.time() // 86400
 end
 
-local spinActions = Rules.actions(Config, spinDay)
+-- Product hooks that never yield: income is cached each second, the raid is set once built.
+local incomeOf: { [Player]: number } = {}
+local raidLive: any = nil
+local spinActions = Rules.actions(Config, spinDay, {
+	income = function(player)
+		return incomeOf[player] or Rules.OFFLINE.trainsPerSecond
+	end,
+	raidOn = function()
+		return raidLive ~= nil and raidLive.state(os.time()).phase == "on"
+	end,
+	pay = function(player, data, currency, amount)
+		local delta = { currency = currency, amount = amount, reason = "IAP" }
+		return (economy:apply(player, data, delta))
+	end,
+})
 -- The shared handler stays pure; the live SpinLeft attribute push is layered on here.
 local grantSpin = spinActions.extraSpin
 spinActions.extraSpin = function(player: Player?, data: any, _product: any)
@@ -306,7 +320,7 @@ end
 
 -- Static earned through the economy also feeds the questline's earnEvent steps —
 -- earned currency only: questline, daily and journey payouts don't re-count as earnings.
-local EARN_EVENT_PAYOUT = { Event = true, Quest = true, Journey = true }
+local EARN_EVENT_PAYOUT = { Event = true, Quest = true, Journey = true, IAP = true }
 local applyEconomy = economy.apply
 economy.apply = function(self, player, data, grant)
 	local currency = Config.event and Config.event.currency
@@ -364,6 +378,9 @@ local function gainOf(player: Player, data: any, combo: number?): number
 	end
 	if boostLeft(data, "breeze") > 0 then
 		table.insert(stack.event, 1) -- a claimed quest boost (#849)
+	end
+	if Rules.boostLeft(data, "breeze", os.time()) > 0 then
+		table.insert(stack.event, 1) -- the 2× Breeze 15m product
 	end
 	stack.friend = { social.bonus(player) }
 	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
@@ -551,6 +568,9 @@ task.spawn(function()
 				player:SetAttribute("CosmicRebirth", held.cosmic)
 				-- 2026-12-26 passes: the HUD's equip total, Fast Hatch reveal, Rainbow Trail.
 				passSlots[saved] = perkOf(player, "slots")
+				incomeOf[player] = gainOf(player, saved) * Rules.OFFLINE.trainsPerSecond
+				player:SetAttribute("BoostBreeze", Rules.boostLeft(saved, "breeze", os.time()))
+				player:SetAttribute("BoostLuck", Rules.boostLeft(saved, "luck", os.time()))
 				player:SetAttribute(
 					"EquipSlots",
 					Rules.equipSlots(Config, held.slots, passSlots[saved])
@@ -646,6 +666,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 	end
 	local boost = luck(player) -- lookups may yield: finish them before spending
 	boost += if boostLeft(data, "luck") > 0 then 1 else 0 -- a claimed quest boost (#849)
+	boost += if Rules.boostLeft(data, "luck", os.time()) > 0 then 1 else 0 -- 2× Luck 15m
 	local rolled: any = nil -- the egg roll's pet; nil for a chosen pet bought outright
 	local id, cost = RandomPolicy.purchase(
 		restricted,
@@ -1626,6 +1647,7 @@ Players.PlayerRemoving:Connect(function(player)
 	paidTrading[player] = nil
 	lastFumble[player] = nil
 	lastHatch[player] = nil
+	incomeOf[player] = nil
 	questsDirty[player] = nil
 	journeyDirty[player] = nil
 	eventQuestsDirty[player] = nil
