@@ -8,6 +8,7 @@
       "Vendor": { "$className": "Folder", "TopbarPlus": { "$path": "../../vendor/TopbarPlus" } },
       "Simulator": {
         "$className": "Folder",
+        "Gust": { "$path": "../../templates/simulator/src/shared/Gust.luau" },
         "Rules": { "$path": "../../templates/simulator/src/shared/Rules.luau" },
         "Skin": { "$path": "../../templates/simulator/src/shared/Skin.luau" },
         "Slots": { "$path": "../../templates/simulator/src/shared/Slots.luau" },
