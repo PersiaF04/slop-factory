@@ -542,6 +542,9 @@ end
 Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
 -- Top-bar menu labels (#585).
 Rules.MENU_TEXT = { shop = "Shop", index = "Index", daily = "Daily", settings = "Settings" }
+-- Keyboard and gamepad shortcuts for the menus (device/Actions; KeyCode names). Daily (F3,
+-- ButtonL1), Settings (F4, ButtonY) and Leaderboards (L, ButtonX) bind in their panels.
+Rules.MENU_KEYS = { shop = { "F1", "ButtonR1" }, index = { "F2", "ButtonR2" } }
 Rules.HOOK_TEXT = { away = "While you were away: +%s %s" }
 
 -- The highest-bonus zone the player owns (where offline training happens).
