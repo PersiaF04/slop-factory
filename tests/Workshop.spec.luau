@@ -1,5 +1,5 @@
--- Kite Workshop (#852 lane F): crafting a kite from one owned part per slot, validate, and the
--- v5 save fields.
+-- Kite Workshop (#852 lane F): crafting a kite from one owned part per slot, validate, shiny
+-- parts, and the v5 save fields.
 local Config = require("../templates/simulator/src/shared/Config")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Multipliers = require("../packages/framework/src/Multipliers")
@@ -114,5 +114,59 @@ return function(t)
 		t.expect(Workshop.fly(data, 1) and data.kites[2].flown == nil, "one at a time")
 		local stack = Rules.stack(Config, data, {}, 0)
 		t.expect(stack.kite[1] == 0.5 and Multipliers.total(stack) == 1.5, "x1.5 from the kite")
+	end)
+
+	t.test("a shiny: block makes its rarities' drops shiny under its chance", function()
+		local s = spec()
+		local rare, common = s.parts[5], s.parts[1]
+		t.expect(not Workshop.isShiny(s, rare, 0), "no shiny: block, no shiny")
+		s.shiny = { chance = 0.1, mult = 2, rarities = { "Rare" } }
+		t.expect(Workshop.isShiny(s, rare, 0.05), "a Rare under the chance")
+		t.expect(not Workshop.isShiny(s, rare, 0.1), "at the chance: plain")
+		t.expect(not Workshop.isShiny(s, common, 0), "a Common never")
+		t.expect(#Workshop.validate(s, RARITIES) == 0, "the shiny fixture is valid")
+		s.shiny = { chance = 0, mult = 1, rarities = { "Mythic" } }
+		local errors = table.concat(Workshop.validate(s, RARITIES), "; ")
+		for _, needle in
+			{
+				"shiny.chance: needs a number above 0",
+				"shiny.mult: needs a number above 1",
+				"shiny.rarities: unknown Mythic",
+			}
+		do
+			t.expect(string.find(errors, needle, 1, true) ~= nil, `{needle} in {errors}`)
+		end
+		s.shiny.rarities = {}
+		errors = table.concat(Workshop.validate(s, RARITIES), "; ")
+		t.expect(string.find(errors, "shiny.rarities: needs at least one", 1, true) ~= nil, errors)
+	end)
+
+	t.test("a shiny part crafts apart from its plain twin, its bonus times the mult", function()
+		local s = spec()
+		s.shiny = { chance = 0.1, mult = 2, rarities = { "Rare" } }
+		local shinySail = "sail_b" .. Workshop.SHINY
+		local data =
+			{ parts = { sail_b = 1, [shinySail] = 1, frame_a = 1, tail_a = 1, charm_a = 1 } }
+		local pick = table.clone(PICK)
+		pick.sail = shinySail
+		local kite = Workshop.craft(s, data, pick)
+		t.expect(kite ~= nil and math.abs(kite.bonus - 1.3) < 1e-9, "0.5 x 2 + 3 x 0.1")
+		t.expect(kite.parts.sail == shinySail, "the kite names its shiny sail")
+		t.expect(
+			data.parts[shinySail] == 0 and data.parts.sail_b == 1,
+			"the shiny is spent, not the plain"
+		)
+		local again = { parts = { sail_b = 1, frame_a = 1, tail_a = 1, charm_a = 1 } }
+		t.expect(
+			select(2, Workshop.craft(s, again, pick)) == `no {shinySail} owned`,
+			"a plain is no shiny"
+		)
+		local plain = table.clone(pick)
+		plain.frame = "frame_a" .. Workshop.SHINY
+		again.parts[shinySail], again.parts["frame_a" .. Workshop.SHINY] = 1, 1
+		t.expect(
+			select(2, Workshop.craft(s, again, plain)) == "frame_a has no shiny",
+			"a Common has none"
+		)
 	end)
 end

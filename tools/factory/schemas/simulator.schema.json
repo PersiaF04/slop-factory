@@ -52,7 +52,12 @@
     "workshop": {
       "type": "object", "additionalProperties": false, "required": ["parts", "dropChance"],
       "$comment": "Kite Workshop (#852 lane F): parts a kite is crafted from, one per slot (simulator Workshop).",
-      "properties": { "dropChance": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "parts": { "type": "array", "minItems": 4, "items": {
+      "properties": { "dropChance": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "shiny": { "type": "object", "additionalProperties": false, "required": ["chance", "mult", "rarities"],
+          "$comment": "a dropped part of one of these rarities comes shiny at this chance; a shiny part's bonus is times mult",
+          "properties": { "chance": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "mult": { "type": "number", "exclusiveMinimum": 1 },
+            "rarities": { "type": "array", "minItems": 1, "items": { "type": "string" } } } },
+        "parts": { "type": "array", "minItems": 4, "items": {
         "type": "object", "additionalProperties": false, "required": ["id", "name", "slot", "rarity", "bonus"],
         "properties": {
           "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
