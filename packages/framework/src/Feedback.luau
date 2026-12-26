@@ -131,17 +131,27 @@ function Feedback.play(gui: Instance, action: string, kind: Kind, opts: { [strin
 		Tween:Create(scale, TweenInfo.new(plan.tween, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
 	if plan.pop then
+		-- The gain rises from the button that earned it (o.target), not the middle of the
+		-- screen where it covered the character; a small white number with an ink outline.
 		local label = Instance.new("TextLabel")
-		label.AnchorPoint, label.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.42)
-		label.Size = UDim2.fromScale(0.25 * plan.pop.scale, 0.06 * plan.pop.scale)
+		local target = o.target
+		local from, to
+		if target and target:IsA("GuiObject") and target.AbsoluteSize.X > 0 then
+			local top = target.AbsolutePosition + Vector2.new(target.AbsoluteSize.X / 2, 0)
+			from, to = UDim2.fromOffset(top.X, top.Y - 8), UDim2.fromOffset(top.X, top.Y - 56)
+		else
+			from, to = UDim2.fromScale(0.5, 0.42), UDim2.fromScale(0.5, 0.32)
+		end
+		label.AnchorPoint, label.Position = Vector2.new(0.5, 1), from
+		label.Size = UDim2.fromOffset(150 * plan.pop.scale, 32 * plan.pop.scale)
 		label.BackgroundTransparency, label.TextScaled, label.Text = 1, true, plan.pop.text
+		label.TextColor3, label.ZIndex = Color3.new(1, 1, 1), 5
 		Instance.new("UITextSizeConstraint", label).MinTextSize = 14
+		local ink = Instance.new("UIStroke")
+		ink.Thickness, ink.Parent = 2, label
 		label.Parent = gui
-		Tween:Create(
-			label,
-			TweenInfo.new(0.8),
-			{ Position = UDim2.fromScale(0.5, 0.32), TextTransparency = 1 }
-		):Play()
+		Tween:Create(label, TweenInfo.new(0.8), { Position = to, TextTransparency = 1 }):Play()
+		Tween:Create(ink, TweenInfo.new(0.8), { Transparency = 1 }):Play()
 		task.delay(0.8, label.Destroy, label)
 	end
 end
