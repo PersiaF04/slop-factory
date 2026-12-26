@@ -51,6 +51,7 @@ local Remote = require(Framework.Remote)
 local RewardFx = require(Framework.RewardFx)
 local Text = require(Framework.Text)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
+local EventKites = require(ReplicatedStorage.Simulator.EventKites)
 local EventQuests = require(ReplicatedStorage.Simulator.EventQuests)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
 local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
@@ -346,6 +347,64 @@ local function gainOf(player: Player, data: any, combo: number?): number
 	end
 	stack.friend = { social.bonus(player) }
 	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
+end
+
+-- Kite Rush AFK (#972): when spec publish.afkPlaceId names this place, it runs the calm
+-- island instead — the main game's remotes, world and tick loop all stay off.
+if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
+	local afk = require(script.Afk).start({
+		config = Config,
+		rules = Rules,
+		mapKit = MapKit,
+		rbx = {
+			Instance = Instance,
+			Vector3 = Vector3,
+			CFrame = CFrame,
+			UDim2 = UDim2,
+			Color3 = Color3,
+			Enum = Enum,
+		},
+		workspace = workspace,
+		players = Players,
+		saves = saves,
+		economy = economy,
+		dailySpin = DailySpin,
+		spinDay = spinDay,
+		random = math.random,
+		-- The trickle's "best zone and multiplier": the stack without combo/friend boosts,
+		-- which read live session state the island doesn't have.
+		gain = function(player, data)
+			local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+			stack.event = Rules.eventBonuses(LiveEvents, os.time())
+			return Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
+		end,
+		remote = remote,
+		event = function(name)
+			local event = Instance.new("RemoteEvent")
+			event.Name, event.Parent = name, remotes
+			return event
+		end,
+		teleport = function(placeId, player)
+			game:GetService("TeleportService"):TeleportAsync(placeId, player)
+		end,
+		sky = function()
+			World.sky(Config, MapKit, {
+				Instance = Instance,
+				Vector3 = Vector3,
+				CFrame = CFrame,
+				UDim2 = UDim2,
+				Color3 = Color3,
+				Enum = Enum,
+			}, game:GetService("Lighting"), workspace.Terrain)
+		end,
+	})
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			afk.tick()
+		end
+	end)
+	return
 end
 
 function train(player: Player, data: any, combo: number?, taps: number?)
@@ -1422,6 +1481,22 @@ if Config.event then
 	end)
 end
 
+-- Event kites (#981): BuyEventKite(id) spends earned event currency only while the event runs;
+-- EquipEventKite(id or nil) flies an owned one, kept after the event, mirrored to EventKite.
+if #EventKites.list(Config) > 0 then
+	remote("BuyEventKite", { "string(1,40)" }, function(player, data, id)
+		local on = Rules.event(Config, os.time(), game.PlaceId)
+		if EventKites.buy(Config, economy, player, data, id, on) then
+			player:SetAttribute("EventKites", EventKites.owned(Config, data))
+		end
+	end)
+	remote("EquipEventKite", { "string(1,40)?" }, function(player, data, id)
+		if EventKites.equip(Config, data, id) then
+			player:SetAttribute("EventKite", data.eventKite)
+		end
+	end)
+end
+
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if not data then
@@ -1477,6 +1552,8 @@ local function onPlayerAdded(player: Player)
 		eventQuestSync:FireClient(player, EventQuests.state(Config, data))
 		player:SetAttribute("EventTitle", data.eventTitle) -- nil clears stale attributes
 		player:SetAttribute("EventHat", data.eventHat)
+		player:SetAttribute("EventKite", data.eventKite)
+		player:SetAttribute("EventKites", EventKites.owned(Config, data))
 	end
 	live.push(player)
 	social.join(player, data, returning)
