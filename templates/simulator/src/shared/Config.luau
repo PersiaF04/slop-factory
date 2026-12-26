@@ -7,7 +7,7 @@ return {
 	audience = "all-ages",
 	name = "Kite Rush",
 	uniqueMechanic = "Train wind power to fly kites up three storm zones and hatch sky critters from eggs",
-	saveVersion = 4,
+	saveVersion = 5,
 	currencies = { "Breeze", "Gems" },
 	train = { currency = "Breeze", base = 1, cooldown = 0.2, gust = false },
 	zones = {
@@ -82,6 +82,28 @@ return {
 					reward = { currency = "Gems", amount = 100 },
 				},
 			},
+		},
+	},
+	-- Kite Workshop (#852): one part per slot crafts a kite; its bonus is the parts' sum.
+	workshop = {
+		dropChance = 0.1, -- a Perfect Pull's chance of a part
+		parts = {
+			{
+				id = "patch_sail",
+				name = "Patchwork Sail",
+				slot = "sail",
+				rarity = "Common",
+				bonus = 0.05,
+			},
+			{
+				id = "reed_frame",
+				name = "Reed Frame",
+				slot = "frame",
+				rarity = "Common",
+				bonus = 0.05,
+			},
+			{ id = "bow_tail", name = "Bow Tail", slot = "tail", rarity = "Common", bonus = 0.05 },
+			{ id = "bell_charm", name = "Tin Bell", slot = "charm", rarity = "Rare", bonus = 0.1 },
 		},
 	},
 	collection = {

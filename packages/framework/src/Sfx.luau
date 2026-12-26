@@ -7,7 +7,17 @@
 
 local Sfx = {}
 
-Sfx.CUES = { "click", "buy", "levelUp", "zoneUnlock", "newKite", "rebirth", "hatch", "needMore" }
+Sfx.CUES = {
+	"click",
+	"buy",
+	"levelUp",
+	"zoneUnlock",
+	"newKite",
+	"rebirth",
+	"hatch",
+	"needMore",
+	"rushTap",
+}
 
 -- The asset a cue plays, from an attribute reader (`attr(name)`); nil when the game has none.
 function Sfx.id(attr: (string) -> any, cue: string): string?

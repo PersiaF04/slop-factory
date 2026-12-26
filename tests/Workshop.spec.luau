@@ -1,0 +1,118 @@
+-- Kite Workshop (#852 lane F): crafting a kite from one owned part per slot, validate, and the
+-- v5 save fields.
+local Config = require("../templates/simulator/src/shared/Config")
+local Rules = require("../templates/simulator/src/shared/Rules")
+local Multipliers = require("../packages/framework/src/Multipliers")
+local SaveSchema = require("../packages/framework/src/SaveSchema")
+local Workshop = require("../templates/simulator/src/shared/Workshop")
+
+local RARITIES = { "Common", "Rare" }
+
+local function spec()
+	local parts = {}
+	for _, slot in Workshop.SLOTS do
+		table.insert(
+			parts,
+			{ id = `{slot}_a`, name = slot, slot = slot, rarity = "Common", bonus = 0.1 }
+		)
+	end
+	table.insert(
+		parts,
+		{ id = "sail_b", name = "Storm Sail", slot = "sail", rarity = "Rare", bonus = 0.5 }
+	)
+	return { dropChance = 0.25, parts = parts }
+end
+
+local PICK = { sail = "sail_b", frame = "frame_a", tail = "tail_a", charm = "charm_a" }
+
+return function(t)
+	t.test("craft spends one part per slot and saves a kite with the summed bonus", function()
+		local data = { parts = { sail_b = 2, frame_a = 1, tail_a = 1, charm_a = 1 } }
+		local kite = Workshop.craft(spec(), data, PICK)
+		t.expect(kite ~= nil and math.abs(kite.bonus - 0.8) < 1e-9, "0.5 + 3 x 0.1")
+		t.expect(kite.parts.sail == "sail_b" and data.kites[1] == kite, "saved")
+		t.expect(data.parts.sail_b == 1 and data.parts.frame_a == 0, "one of each spent")
+	end)
+
+	t.test("a refused craft names why and spends nothing", function()
+		local function refused(pick: any, parts: any): string
+			local data = { parts = parts }
+			local kite, why = Workshop.craft(spec(), data, pick)
+			t.expect(kite == nil and data.kites == nil, "no kite")
+			t.expect(parts.sail_b == 1, "the sail is kept")
+			return why :: string
+		end
+		local full = { sail_b = 1, frame_a = 1, tail_a = 1, charm_a = 1 }
+		t.expect(refused({ sail = "sail_b" }, full) == "no frame chosen")
+		local wrong = table.clone(PICK)
+		wrong.charm = "tail_a"
+		t.expect(refused(wrong, full) == "tail_a is not a charm")
+		t.expect(refused(PICK, { sail_b = 1, frame_a = 1, tail_a = 1 }) == "no charm_a owned")
+		t.expect(
+			select(2, Workshop.craft(spec(), {}, PICK)) == "no sail_b owned",
+			"a save with no parts"
+		)
+	end)
+
+	t.test(
+		"validate names a duplicate id, unknown slot or rarity, a bad bonus and an empty slot",
+		function()
+			t.expect(#Workshop.validate(spec(), RARITIES) == 0, "the fixture is valid")
+			local bad = spec()
+			bad.parts[2] = { id = "sail_a", slot = "frame", rarity = "Common", bonus = 1 }
+			bad.parts[3].slot = "string"
+			bad.parts[4].rarity = "Mythic"
+			bad.parts[5].bonus = 0
+			bad.dropChance = 2
+			local errors = table.concat(Workshop.validate(bad, RARITIES), "; ")
+			for _, needle in
+				{
+					"parts[2].id: duplicate sail_a",
+					"parts[3].slot: unknown string",
+					"parts[4].rarity: unknown Mythic",
+					"parts[5].bonus: needs a positive number",
+					"parts: no frame part",
+					"dropChance: needs a number above 0",
+				}
+			do
+				t.expect(string.find(errors, needle, 1, true) ~= nil, `{needle} in {errors}`)
+			end
+		end
+	)
+
+	t.test(
+		"a v4 save migrates to v5 with no parts or kites, and a craft can then save one",
+		function()
+			local schema = SaveSchema.new({
+				version = 5,
+				defaults = Rules.defaults(Config),
+				migrations = Rules.migrations,
+			})
+			local d = schema:load({ _version = 4, currencies = {}, zones = {}, redeemed = {} })
+			t.expect(d ~= nil and next(d.parts) == nil and #d.kites == 0, "empty workshop")
+			d.parts = { sail_b = 1, frame_a = 1, tail_a = 1, charm_a = 1 }
+			t.expect(
+				Workshop.craft(spec(), d, PICK) ~= nil and #d.kites == 1,
+				"crafted on a v5 save"
+			)
+		end
+	)
+
+	t.test("a Perfect Pull drops a part under the drop chance, weighted by rarity", function()
+		local weights = { Common = 3, Rare = 1 } -- four Commons (12) then sail_b (1) of 13
+		t.expect(Workshop.drop(spec(), weights, 0.25, 0) == nil, "chance at dropChance: no part")
+		t.expect(Workshop.drop(spec(), weights, 0.2, 0).id == "sail_a", "the first part")
+		t.expect(Workshop.drop(spec(), weights, 0.2, 11.9 / 13).id == "charm_a", "the last Common")
+		t.expect(Workshop.drop(spec(), weights, 0.2, 12.5 / 13).id == "sail_b", "the Rare")
+	end)
+
+	t.test("one flown kite's bonus is the gain stack's kite source", function()
+		local data = Rules.defaults(Config)
+		t.expect(not Workshop.fly(data, 1) and Workshop.flown(data) == 0, "no kite to fly")
+		data.kites = { { parts = {}, bonus = 0.5 }, { parts = {}, bonus = 1 } }
+		t.expect(Workshop.fly(data, 2) and Workshop.flown(data) == 1, "the second kite")
+		t.expect(Workshop.fly(data, 1) and data.kites[2].flown == nil, "one at a time")
+		local stack = Rules.stack(Config, data, {}, 0)
+		t.expect(stack.kite[1] == 0.5 and Multipliers.total(stack) == 1.5, "x1.5 from the kite")
+	end)
+end

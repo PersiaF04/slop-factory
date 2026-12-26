@@ -49,6 +49,20 @@
         }
       }
     },
+    "workshop": {
+      "type": "object", "additionalProperties": false, "required": ["parts", "dropChance"],
+      "$comment": "Kite Workshop (#852 lane F): parts a kite is crafted from, one per slot (simulator Workshop).",
+      "properties": { "dropChance": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "parts": { "type": "array", "minItems": 4, "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name", "slot", "rarity", "bonus"],
+        "properties": {
+          "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
+          "name": { "type": "string", "minLength": 1 },
+          "slot": { "enum": ["sail", "frame", "tail", "charm"] },
+          "rarity": { "type": "string" },
+          "bonus": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      } } }
+    },
     "quests": {
       "type": "object", "additionalProperties": false, "required": ["daily", "weekly"],
       "$comment": "Daily challenges and weekly quests (#849): picks per UTC day and ISO week from each pool (framework Quests).",
@@ -157,6 +171,29 @@
             "name": { "type": "string", "minLength": 1 },
             "boost": { "type": "number", "minimum": 0 },
             "lasts": { "type": "integer", "exclusiveMinimum": 0 }
+          }
+        }
+      }
+    },
+    "minigames": {
+      "$comment": "Mini-games (#888): a Storm Pinata the whole server clicks to burst, and a per-zone Sky Obby chest. Payouts are in un-multiplied trains; the gain path scales them.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "pinata": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "every": { "type": "integer", "exclusiveMinimum": 0 },
+            "window": { "type": "integer", "exclusiveMinimum": 0 },
+            "hits": { "type": "integer", "exclusiveMinimum": 0 },
+            "orbs": { "type": "integer", "exclusiveMinimum": 0 },
+            "pot": { "type": "integer", "exclusiveMinimum": 0 }
+          }
+        },
+        "obby": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "cooldown": { "type": "integer", "exclusiveMinimum": 0 },
+            "reward": { "type": "integer", "exclusiveMinimum": 0 }
           }
         }
       }

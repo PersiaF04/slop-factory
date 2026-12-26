@@ -1,6 +1,8 @@
 --!strict
 -- Pure simulator rules shared by server and client (the client only uses them for display).
 
+local Workshop = require("./Workshop")
+
 local Rules = {}
 
 -- Breeze earned by one training click.
@@ -76,14 +78,15 @@ function Rules.buyUpgrade(config: any, economy: any, owner: any, data: any): (bo
 end
 
 -- The pet a full inventory lets go for a new hatch (#793): the least valuable unequipped one
--- the player keeps another copy of, never one `held(uid)` says is busy (in an open trade), and
--- a copy on its way out in a trade never counts as the one kept, so the index and its set
--- bonuses never lose a pet. Nil when there is no such spare.
+-- the player holds another copy of, never one `held(uid)` says is busy (in an open trade), so
+-- the index and its set bonuses never lose a pet. Nil when there is no such spare.
 function Rules.spare(config: any, data: any, held: ((uid: string) -> boolean)?): string?
 	local copies, best, bestValue = {}, nil, math.huge
 	for uid, item in data.inventory or {} do
-		local kept = not (held and held(uid))
-		copies[item.id] = (copies[item.id] or 0) + (if kept then 1 else 0)
+		-- A copy leaving in an open trade keeps nothing: only unheld copies count as kept.
+		if not (held and held(uid)) then
+			copies[item.id] = (copies[item.id] or 0) + 1
+		end
 	end
 	for uid, item in data.inventory or {} do
 		local pet = Rules.pet(config, item.id)
@@ -109,8 +112,8 @@ function Rules.hatch(
 	cost: number?,
 	held: ((uid: string) -> boolean)?
 ): (string?, string?)
-	if next(data.pendingTrades or {}) ~= nil then
-		return nil, "trade in progress" -- a journalled swap still needs its uids and its room
+	if next(data.pendingTrades or {}) then
+		return nil, "trade in progress" -- a hatch mid-trade could drop a copy the swap promised
 	end
 	local spare = nil
 	if inventory:count(data) >= inventory.capacity then
@@ -284,21 +287,30 @@ function Rules.stack(
 		pet = pet,
 		pass = { passBonus },
 		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
+		kite = { Workshop.flown(data) }, -- the flown Kite Workshop kite (#852)
 	}
 end
 
--- Free daily spin (#295 come-back hooks, framework DailySpin): SPIN.need seconds of active play
--- (a Train tap in the last SPIN.active seconds) earn one spin a server day. A prize is a number
+-- Free daily spins (#295 come-back hooks, framework DailySpin; #888's second at 15 minutes):
+-- SPIN.needs[i] seconds of active play (a Train tap in the last SPIN.active seconds) earn the
+-- i-th free spin a server day. A prize is a number
 -- of Train taps at the player's current gain, so it stays worth having at every stage.
 Rules.SPIN = {
-	need = 300,
+	needs = { 300, 900 }, -- a free spin at 5 and 15 minutes of play (#888)
 	active = 30,
 	prizes = {
-		{ name = "Nice", weight = 70, amount = 100 },
-		{ name = "Great", weight = 25, amount = 300 },
-		{ name = "Jackpot", weight = 5, amount = 1000 },
+		{ name = "Nice", weight = 30, amount = 100 },
+		{ name = "Great", weight = 20, amount = 200 },
+		{ name = "Bigger", weight = 15, amount = 300 },
+		{ name = "Huge", weight = 12, amount = 500 },
+		{ name = "Lucky", weight = 10, amount = 800 },
+		{ name = "Jackpot", weight = 8, amount = 1200 },
+		{ name = "Mega", weight = 4, amount = 2500 },
+		{ name = "Legendary", weight = 1, amount = 6000 },
 	},
 }
+-- Gust Riding's Train button (#852): hold to pull, and the cue while a gust is in its window.
+Rules.PULL_TEXT = { hold = "Hold to pull", release = "Release!", perfect = "Perfect Pull x%d!" }
 Rules.SPIN_TEXT = { ready = "Free spin!", wait = "Spin in %s", won = "%s: +%s %s" }
 function Rules.spinActive(lastTrain: number?, now: number): boolean
 	return lastTrain ~= nil and now - lastTrain <= Rules.SPIN.active
@@ -639,6 +651,11 @@ Rules.HUD_TEXT = {
 	rebirth = "Rebirth",
 	zoneUnlocked = "Zone unlocked!",
 	zoneName = "%s  x%s",
+	redeem = "Redeem",
+	codeBox = "Enter a code",
+	codeHint = "Type a code, then Redeem",
+	codeWait = "Checking...",
+	codeOops = "Try again in a moment",
 }
 -- Keyboard and gamepad shortcuts for the menus (device/Actions; KeyCode names). Daily (F3,
 -- ButtonL1), Settings (F4, ButtonY) and Leaderboards (L, ButtonX) bind in their panels.
@@ -694,7 +711,7 @@ Rules.RUSH_TEXT = {
 	on = "Breeze Rush! %d:%02d to earn the most %s",
 	soon = "Next Breeze Rush in %d min",
 	won = "%s wins Breeze Rush with %s %s!",
-	you = "You won %s!",
+	you = "You won Breeze Rush! %s for %d min!",
 }
 
 -- The schedule `config.event` overrides; the spec fills it, Config-only callers get defaults.
@@ -761,6 +778,41 @@ function Rules.rushBanner(config: any, now: number): string
 		return string.format(Rules.RUSH_TEXT.on, left // 60, left % 60, config.train.currency)
 	end
 	return string.format(Rules.RUSH_TEXT.soon, math.ceil(left / 60))
+end
+
+-- Mini-games (#888): the Storm Piñata opens on a shared server clock for `window` seconds each
+-- `every`; its pot splits into `orbs` equal pays. The Sky Obby's chest is a per-player cooldown
+-- per zone. `pot`/`reward` count un-multiplied trains — the server's gain path scales them.
+Rules.PINATA_TEXT = { name = "Storm Piñata", left = "%d hits" }
+Rules.OBBY = { chest = "ObbyChest" }
+function Rules.minigames(config: any): any
+	return config.minigames or {}
+end
+-- Whether the piñata is up and the seconds until the next round (like Rules.rush's clock).
+function Rules.pinata(config: any, now: number): (boolean, number)
+	local pinata = Rules.minigames(config).pinata
+	if not pinata then
+		return false, 0
+	end
+	local into = now % pinata.every
+	return into < pinata.window, pinata.every - into
+end
+-- The hits a burst takes, and each orb's share of the pot (at least one train).
+function Rules.pinataHits(config: any): number
+	return (Rules.minigames(config).pinata or {}).hits or 150
+end
+function Rules.pinataOrb(config: any): number
+	local pinata = Rules.minigames(config).pinata or {}
+	return math.max(1, math.floor((pinata.pot or 60) / (pinata.orbs or 10)))
+end
+-- The obby chest's pay and the seconds a player still waits on this zone's chest (0 = ready).
+function Rules.obbyReward(config: any): number
+	return (Rules.minigames(config).obby or {}).reward or 40
+end
+function Rules.obbyLeft(data: any, config: any, zone: string, now: number): number
+	local cooldown = (Rules.minigames(config).obby or {}).cooldown or 600
+	local last = ((data or {}).obby or {})[zone] or 0
+	return math.max(0, last + cooldown - now)
 end
 
 -- The live event schedule around `now` in framework LiveEvents form: this hour's and the next
@@ -847,7 +899,8 @@ function Rules.redeem(config: any, data: any, input: any, now: number): { [strin
 end
 
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
--- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed.
+-- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed; v5 the
+-- Kite Workshop's parts and crafted kites (#852).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -860,6 +913,10 @@ Rules.migrations = {
 	end,
 	[3] = function(data: any): any -- v4: redeem codes, none used yet
 		data.redeemed = data.redeemed or {}
+		return data
+	end,
+	[4] = function(data: any): any -- v5: Kite Workshop, no parts or kites yet
+		data.parts, data.kites = data.parts or {}, data.kites or {}
 		return data
 	end,
 }
@@ -906,6 +963,8 @@ function Rules.defaults(config: any): { [string]: any }
 		lastSeen = 0,
 		upgrade = 0,
 		redeemed = {},
+		parts = {},
+		kites = {},
 	}
 end
 

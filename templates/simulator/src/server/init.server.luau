@@ -36,6 +36,7 @@ local Rebirth = require(Framework.Rebirth)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local RewardFx = require(Framework.RewardFx)
+local Text = require(Framework.Text)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SaveSchema = require(Framework.SaveSchema)
@@ -43,8 +44,10 @@ local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
+local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local World = require(script.World)
 local Rush = require(script.Rush)
+local Pinata = require(script.Pinata)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -118,6 +121,9 @@ local rush = Rush.new(Config, Rules, {
 	end,
 	publish = function(player, payload)
 		rushSync:FireClient(player, payload)
+	end,
+	aura = function(winner, expires)
+		winner:SetAttribute("RushAura", expires) -- every client sees the crown (#846)
 	end,
 })
 task.spawn(function()
@@ -263,6 +269,15 @@ remote("Train", {}, function(player, data)
 	tapTrain(player, data)
 end)
 
+-- Server -> client copy of the Kite Workshop's parts and crafted kites (#852).
+local workshopSync = Instance.new("RemoteEvent")
+workshopSync.Name, workshopSync.Parent = "WorkshopSync", remotes
+
+local partWeights = {} -- a Workshop part drops as often as its rarity hatches
+for _, rarity in Config.collection.rarities do
+	partWeights[rarity.name] = rarity.weight
+end
+
 -- Gust Riding (#852, spec train.gust): hold to pull the string, release as a gust passes. The
 -- seed is published so clients draw the same gusts; pulls are judged on the server's clock.
 local pulls: { [Player]: Gust.State } = {}
@@ -279,6 +294,13 @@ if Config.train.gust then
 			player:SetAttribute("GustCombo", pull.combo)
 			player:SetAttribute("GustMult", pull.mult) -- the client's Perfect burst reads this
 			tapTrain(player, data, pull.mult)
+		end
+		if pull.perfect and Config.workshop then -- a Perfect Pull may drop a Workshop part
+			local part = Workshop.drop(Config.workshop, partWeights, math.random(), math.random())
+			if part then
+				data.parts[part.id] = (data.parts[part.id] or 0) + 1
+				workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
+			end
 		end
 	end)
 end
@@ -306,7 +328,7 @@ task.spawn(function()
 				if Rules.spinActive(last and last.at, os.clock()) then
 					DailySpin.play(saved, day, 1)
 				end
-				player:SetAttribute("SpinLeft", DailySpin.left(saved, day, Rules.SPIN.need) or -1)
+				player:SetAttribute("SpinLeft", DailySpin.left(saved, day, Rules.SPIN.needs) or -1)
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
@@ -420,7 +442,7 @@ end
 local spinResult = Instance.new("RemoteEvent")
 spinResult.Name, spinResult.Parent = "SpinResult", remotes
 remote("Spin", {}, function(player, data)
-	local prize = DailySpin.spin(data, spinDay(), Rules.SPIN.need, Rules.SPIN.prizes, function()
+	local prize = DailySpin.spin(data, spinDay(), Rules.SPIN.needs, Rules.SPIN.prizes, function()
 		return rng:NextNumber()
 	end)
 	if prize then
@@ -430,7 +452,7 @@ remote("Spin", {}, function(player, data)
 			data,
 			{ currency = Config.train.currency, amount = amount, reason = "Gameplay" }
 		)
-		player:SetAttribute("SpinLeft", -1)
+		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), Rules.SPIN.needs) or -1)
 		rush.earned(player, amount, os.time())
 		spinResult:FireClient(player, prize.name, amount)
 	end
@@ -456,6 +478,7 @@ end)
 local redeemCode = Instance.new("RemoteFunction")
 redeemCode.Name, redeemCode.Parent = "RedeemCode", remotes
 local codeLimit = RateLimit.new(Rules.CODE_ATTEMPTS, 1 / Rules.CODE_WINDOW)
+local codeText = Text.new()
 redeemCode.OnServerInvoke = function(player, input)
 	local data = saves.get(player)
 	if not data or not codeLimit:allow(player) then
@@ -473,7 +496,39 @@ redeemCode.OnServerInvoke = function(player, input)
 		inventory:add(data, reward.pet)
 		inventorySync:FireClient(player, data.inventory)
 	end
+	if result.ok then
+		-- The reply echoes the typed code back to its typist, so it is filtered for them.
+		local shown, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
+		if filtered and shown ~= "" then
+			result.message = `{shown} accepted!`
+		end
+	end
 	return { ok = result.ok, message = result.message }
+end
+
+-- Kite Workshop (#852): CraftKite names one part id per slot, in Workshop.SLOTS order;
+-- Workshop.craft checks ownership and spends the parts, then the save's copy is sent back.
+if Config.workshop then
+	local ids = {}
+	for _, part in Config.workshop.parts do
+		table.insert(ids, part.id)
+	end
+	local part = `enum({table.concat(ids, "|")})`
+	remote("CraftKite", { part, part, part, part }, function(player, data, ...)
+		local pick = {}
+		for index, slot in Workshop.SLOTS do
+			pick[slot] = select(index, ...)
+		end
+		if Workshop.craft(Config.workshop, data, pick) then
+			workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
+		end
+	end)
+	-- FlyKite flies one crafted kite; its bonus joins the gain stack as the `kite` source.
+	remote("FlyKite", { "integer(1,1000)" }, function(player, data, index)
+		if Workshop.fly(data, index) then
+			workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
+		end
+	end)
 end
 
 -- Pet trading: two players tap Trade near each other, offer up to Rules.TRADE.size unequipped
@@ -572,8 +627,9 @@ local artDeps = {
 	new = Instance.new,
 	warn = warn,
 }
+local world = World.build(Config, MapKit, rbx, workspace)
 local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
-	return Markers.anchors(World.anchors(Config, World.build(Config, MapKit, rbx, workspace)))
+	return Markers.anchors(World.anchors(Config, world))
 end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 local petModels = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
@@ -609,6 +665,51 @@ remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, d
 		character:PivotTo(landing + Vector3.new(0, 5, 0))
 	end
 end)
+
+-- Storm Piñata (#888): the whole server clicks one cloud each window; on burst it rains
+-- Breeze orbs that touch-pay through gainOf, so every multiplier stacks. The client shows
+-- the countdown itself from the shared clock; PinataSync pushes hits and the burst.
+if Rules.minigames(Config).pinata then
+	local pinataSync = Instance.new("RemoteEvent")
+	pinataSync.Name, pinataSync.Parent = "PinataSync", remotes
+	local cloud = World.pinata(Config, MapKit, rbx, world)
+	local pinata = Pinata.new(Config, Rules, {
+		players = function()
+			return Players:GetPlayers()
+		end,
+		publish = function(player, state)
+			pinataSync:FireClient(player, state)
+		end,
+		burst = function(orbs)
+			for _, orb in World.orbs(Config, MapKit, rbx, cloud, orbs, os.time()) do
+				orb.Touched:Connect(function(hit)
+					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+					local data = player and saves.get(player)
+					if data and orb.Parent then
+						orb:Destroy()
+						local gain = gainOf(player, data) * Rules.pinataOrb(Config)
+						economy:apply(
+							player,
+							data,
+							{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
+						)
+						rush.earned(player, gain, os.time())
+						questProgress(player, data, "earn", gain)
+					end
+				end)
+			end
+		end,
+	})
+	remote("PinataClick", {}, function(player)
+		pinata.click(player, os.time())
+	end)
+	task.spawn(function()
+		while true do
+			pinata.tick(os.time())
+			task.wait(1)
+		end
+	end)
+end
 
 -- Global rebirth leaderboard (show-off goal): scores are written by the server on rebirth,
 -- on leave and through Milestones when a moment marks; the client panel pulls pages
@@ -722,6 +823,9 @@ local function onPlayerAdded(player: Player)
 	then
 		questProgress(player, data, "earn", away)
 		hooks:FireClient(player, "away", away)
+	end
+	if Config.workshop then
+		workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
 	end
 	if Config.quests then
 		Quests.refresh(data, Config.quests, player.UserId, os.time())

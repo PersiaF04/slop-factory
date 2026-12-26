@@ -10,7 +10,12 @@ local Rush = {}
 function Rush.new(
 	config: any,
 	Rules: any,
-	deps: { save: (any) -> any?, players: () -> { any }, publish: (any, { any }) -> () }
+	deps: {
+		save: (any) -> any?,
+		players: () -> { any },
+		publish: (any, { any }) -> (),
+		aura: ((any, number) -> ())?,
+	}
 )
 	local event = Rules.rushEvent(config)
 	local scores, running, lastPush = {}, false, 0
@@ -67,6 +72,9 @@ function Rush.new(
 				local save = deps.save(winner)
 				if save then
 					save.rushPerk = { name = event.perk.name, expires = now + event.perk.lasts }
+					if deps.aura then
+						deps.aura(winner, save.rushPerk.expires)
+					end
 				end
 				won = { name = winner.Name, total = scores[winner].total }
 			end

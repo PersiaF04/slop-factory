@@ -241,4 +241,62 @@ function World.pets(
 	return pets
 end
 
+-- Storm Piñata (#888): one storm cloud hangs high over the plaza, seeded off-centre so every
+-- game's map hangs it somewhere different. Lives in the map tree under `Minigames`.
+function World.pinata(config: any, MapKit: any, rbx: any, parent: any): any
+	local v, at = rbx.Vector3.new, rbx.CFrame.new
+	local random = MapKit.random(MapKit.seed(`{config.slug or config.name}/pinata`))
+	local root = rbx.Instance.new("Model")
+	root.Name, root.Parent = "Minigames", parent
+	local cloud = rbx.Instance.new("Model")
+	cloud.Name, cloud.Parent = "StormPinata", root
+	local cx, cy, cz =
+		(random() - 0.5) * World.PLAZA, 60 + random() * 20, (random() - 0.5) * World.PLAZA
+	for i = 1, 5 do
+		local lump = rbx.Instance.new("Part")
+		lump.Name, lump.Shape, lump.Anchored = `Lump{i}`, rbx.Enum.PartType.Ball, true
+		lump.Size = v(8, 5, 8) * (0.8 + random() * 0.7)
+		lump.CFrame =
+			at(cx + (random() - 0.5) * 16, cy + (random() - 0.5) * 3, cz + (random() - 0.5) * 16)
+		lump.Color, lump.Material = rbx.Color3.fromRGB(80, 80, 110), rbx.Enum.Material.SmoothPlastic
+		lump.CanCollide, lump.CanQuery, lump.CanTouch = false, true, false
+		lump.Parent = cloud
+	end
+	local drop = rbx.Instance.new("Part") -- the piñata itself, hung under the lumps
+	drop.Name, drop.Shape, drop.Anchored = "Pinata", rbx.Enum.PartType.Ball, true
+	drop.Size, drop.CFrame = v(6, 6, 6), at(cx, cy - 8, cz)
+	drop.Color, drop.Material = rbx.Color3.fromRGB(250, 190, 60), rbx.Enum.Material.Neon
+	drop.CanCollide, drop.CanQuery, drop.CanTouch = false, true, false
+	drop.Parent = cloud
+	cloud.PrimaryPart = drop
+	return cloud
+end
+
+-- One burst's orbs: an irregular seeded scatter rained around the cloud, at reach height.
+-- The server wires each orb's Touched and pays through the gain path; `round` reseeds.
+function World.orbs(
+	config: any,
+	MapKit: any,
+	rbx: any,
+	cloud: any,
+	count: number,
+	round: number
+): { any }
+	local v = rbx.Vector3.new
+	local centre = cloud.PrimaryPart.CFrame
+	local seed = MapKit.seed(`{config.slug or config.name}/pinata-orbs-{round}`)
+	local orbs = {}
+	for i, prop in MapKit.scatter(seed, { "Orb" }, count, 60, {}, 4) do
+		local orb = rbx.Instance.new("Part")
+		orb.Name, orb.Shape, orb.Anchored = `BreezeOrb{i}`, rbx.Enum.PartType.Ball, true
+		orb.Size = v(3, 3, 3)
+		orb.CFrame = rbx.CFrame.new(centre.X + prop.x, 4 + (i % 3) * 2, centre.Z + prop.z)
+		orb.Color, orb.Material = rbx.Color3.fromRGB(140, 220, 255), rbx.Enum.Material.Neon
+		orb.CanCollide, orb.CanQuery = false, false
+		orb.Parent = cloud.Parent
+		table.insert(orbs, orb)
+	end
+	return orbs
+end
+
 return World

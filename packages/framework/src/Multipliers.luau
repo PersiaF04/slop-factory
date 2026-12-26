@@ -7,7 +7,7 @@ export type Stack = { [string]: { number } }
 
 local Multipliers = {}
 
-Multipliers.SOURCES = { "pass", "rebirth", "pet", "event", "friend", "upgrade", "combo" }
+Multipliers.SOURCES = { "pass", "rebirth", "pet", "event", "friend", "upgrade", "combo", "kite" }
 
 function Multipliers.total(stack: Stack): number
 	local total = 1

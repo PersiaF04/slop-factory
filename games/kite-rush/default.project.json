@@ -12,6 +12,7 @@
         "Rules": { "$path": "../../templates/simulator/src/shared/Rules.luau" },
         "Skin": { "$path": "../../templates/simulator/src/shared/Skin.luau" },
         "Slots": { "$path": "../../templates/simulator/src/shared/Slots.luau" },
+        "Workshop": { "$path": "../../templates/simulator/src/shared/Workshop.luau" },
         "Config": { "$path": "Config.luau" }
       },
       "EggMeshes": { "$path": "assets/EggMeshes" },

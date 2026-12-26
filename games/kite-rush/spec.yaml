@@ -19,25 +19,26 @@ promo:
   moments:
     - { kind: hatch, text: a Thunder Ray bursts out of a Breeze Egg }
     - { kind: rebirth, text: the first rebirth boosts every gust by a quarter }
-saveVersion: 4
+saveVersion: 5
 # PKStudios experience. Main publishes to the Dev place; a v* tag publishes to Live (the start place players join).
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294 }
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
 currencies: [Breeze, Gems]
 train: { currency: Breeze, base: 1, cooldown: 0.2, gust: true }
-# Eight zones (#793; ids and names match the map). Each sells its own egg in Breeze; zones 6+
-# also need rebirths, so progress climbs on two axes. Tuned with `lune run tools/sim -- <spec>
-# --days 14`: Storm Peak in about an hour of play, Sunset Reef on day 3, Starfall Summit on day 13
-# (tests/KiteRushPacing.spec.luau).
+# Eight zones (#793; ids match the map). Each sells its own egg in Breeze; zones 6+ also need
+# rebirths, so progress climbs on two axes. Zones 4 to 8 get sillier as you climb (#852 lane H);
+# their ids never change, so old saves keep their zones and critters (tests/KiteRushSaves.spec.luau).
+# Tuned with `lune run tools/sim -- <spec> --days 14`: Storm Peak in about an hour of play,
+# Spaghetti Reef on day 3, The Brainrot Core on day 13 (tests/KiteRushPacing.spec.luau).
 zones:
   - { id: meadow, name: Meadow, cost: 0, bonus: 0 }
   - { id: cliffs, name: Windy Cliffs, cost: 5000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
   - { id: peak, name: Storm Peak, cost: 50000, bonus: 4, egg: { name: Storm Egg, cost: 20000 } }
-  - { id: canopy, name: Crystal Canopy, cost: 750000, bonus: 7, egg: { name: Crystal Egg, cost: 300000 } }
-  - { id: reef, name: Sunset Reef, cost: 10000000, bonus: 14, egg: { name: Sunset Egg, cost: 4000000 } }
-  - { id: aurora, name: Aurora Drift, cost: 150000000, bonus: 35, rebirths: 100, egg: { name: Aurora Egg, cost: 60000000 } }
-  - { id: forge, name: Thunder Forge, cost: 2000000000, bonus: 110, rebirths: 140, egg: { name: Forge Egg, cost: 800000000 } }
-  - { id: starfall, name: Starfall Summit, cost: 25000000000, bonus: 250, rebirths: 180, egg: { name: Starfall Egg, cost: 10000000000 } }
+  - { id: canopy, name: Jelly Canopy, cost: 750000, bonus: 7, egg: { name: Jiggle Egg, cost: 300000 } }
+  - { id: reef, name: Spaghetti Reef, cost: 10000000, bonus: 14, egg: { name: Meatball Egg, cost: 4000000 } }
+  - { id: aurora, name: Toaster Galaxy, cost: 150000000, bonus: 35, rebirths: 100, egg: { name: Toast Egg, cost: 60000000 } }
+  - { id: forge, name: Grandma's Attic Dimension, cost: 2000000000, bonus: 110, rebirths: 140, egg: { name: Doily Egg, cost: 800000000 } }
+  - { id: starfall, name: The Brainrot Core, cost: 25000000000, bonus: 250, rebirths: 180, egg: { name: Unhinged Egg, cost: 10000000000 } }
 # Daily challenges (3 a UTC day) and weekly quests (5 a week from Monday) (#849). Each goal is at
 # most half what the economy sim's player does in a play day or week (tests/KiteRushPacing.spec.luau).
 # Boosts last `minutes`: breeze doubles training gains, luck raises hatch odds. No zone unlocks:
@@ -89,30 +90,44 @@ collection:
     - { id: drizzle_newt, name: Drizzle Newt, rarity: Common, value: 8, bonus: 0.8, zone: peak }
     - { id: static_ferret, name: Static Ferret, rarity: Rare, value: 40, bonus: 2, zone: peak }
     - { id: cloudburst_yak, name: Cloudburst Yak, rarity: Legendary, value: 400, bonus: 6, zone: peak }
-    - { id: prism_beetle, name: Prism Beetle, rarity: Common, value: 15, bonus: 1.5, zone: canopy }
-    - { id: quartz_sloth, name: Quartz Sloth, rarity: Common, value: 18, bonus: 1.8, zone: canopy }
-    - { id: glimmerwing_moth, name: Glimmerwing Moth, rarity: Rare, value: 80, bonus: 4, zone: canopy }
-    - { id: geode_owl, name: Geode Owl, rarity: Legendary, value: 800, bonus: 12, zone: canopy }
-    - { id: coral_sprat, name: Coral Sprat, rarity: Common, value: 30, bonus: 3, zone: reef }
-    - { id: dusk_seahorse, name: Dusk Seahorse, rarity: Rare, value: 160, bonus: 8, zone: reef }
-    - { id: ember_manta, name: Ember Manta, rarity: Legendary, value: 1600, bonus: 24, zone: reef }
-    - { id: tidebloom_whale, name: Tidebloom Whale, rarity: Mythic, value: 10000, bonus: 60, zone: reef }
-    - { id: shimmer_hare, name: Shimmer Hare, rarity: Common, value: 60, bonus: 6, zone: aurora }
-    - { id: frostwhisk_fox, name: Frostwhisk Fox, rarity: Rare, value: 320, bonus: 16, zone: aurora }
-    - { id: veil_stag, name: Veil Stag, rarity: Legendary, value: 3200, bonus: 48, zone: aurora }
-    - { id: borealis_drake, name: Borealis Drake, rarity: Mythic, value: 20000, bonus: 120, zone: aurora }
-    - { id: sparkbit, name: Sparkbit, rarity: Common, value: 120, bonus: 12, zone: forge }
-    - { id: anvil_crab, name: Anvil Crab, rarity: Rare, value: 640, bonus: 32, zone: forge }
-    - { id: coil_hound, name: Coil Hound, rarity: Legendary, value: 6400, bonus: 96, zone: forge }
-    - { id: dynamo_golem, name: Dynamo Golem, rarity: Mythic, value: 40000, bonus: 240, zone: forge }
-    - { id: stardust_mouse, name: Stardust Mouse, rarity: Common, value: 240, bonus: 24, zone: starfall }
-    - { id: meteor_wombat, name: Meteor Wombat, rarity: Rare, value: 1280, bonus: 64, zone: starfall }
-    - { id: constellation_crane, name: Constellation Crane, rarity: Legendary, value: 12800, bonus: 192, zone: starfall }
-    - { id: zenith_phoenix, name: Zenith Phoenix, rarity: Mythic, value: 80000, bonus: 480, zone: starfall }
+    - { id: prism_beetle, name: Jelly Bat, rarity: Common, value: 15, bonus: 1.5, zone: canopy }
+    - { id: quartz_sloth, name: Gummy Sloth, rarity: Common, value: 18, bonus: 1.8, zone: canopy }
+    - { id: glimmerwing_moth, name: Wobblewing Moth, rarity: Rare, value: 80, bonus: 4, zone: canopy }
+    - { id: geode_owl, name: Jam Jar Owl, rarity: Legendary, value: 800, bonus: 12, zone: canopy }
+    - { id: coral_sprat, name: Noodle Eel, rarity: Common, value: 30, bonus: 3, zone: reef }
+    - { id: dusk_seahorse, name: Parmesan Crab, rarity: Rare, value: 160, bonus: 8, zone: reef }
+    - { id: ember_manta, name: Meatball Manta, rarity: Legendary, value: 1600, bonus: 24, zone: reef }
+    - { id: tidebloom_whale, name: Lasagna Whale, rarity: Mythic, value: 10000, bonus: 60, zone: reef }
+    - { id: shimmer_hare, name: Crumb Alien, rarity: Common, value: 60, bonus: 6, zone: aurora }
+    - { id: frostwhisk_fox, name: Butter Comet, rarity: Rare, value: 320, bonus: 16, zone: aurora }
+    - { id: veil_stag, name: Bagel Stag, rarity: Legendary, value: 3200, bonus: 48, zone: aurora }
+    - { id: borealis_drake, name: Toastmaster Drake, rarity: Mythic, value: 20000, bonus: 120, zone: aurora }
+    - { id: sparkbit, name: Slipper Hound, rarity: Common, value: 120, bonus: 12, zone: forge }
+    - { id: anvil_crab, name: Thimble Crab, rarity: Rare, value: 640, bonus: 32, zone: forge }
+    - { id: coil_hound, name: Yarn Dragon, rarity: Legendary, value: 6400, bonus: 96, zone: forge }
+    - { id: dynamo_golem, name: Colossal Tabby, rarity: Mythic, value: 40000, bonus: 240, zone: forge }
+    - { id: stardust_mouse, name: Humming Pebble, rarity: Common, value: 240, bonus: 24, zone: starfall }
+    - { id: meteor_wombat, name: Shouting Potato, rarity: Rare, value: 1280, bonus: 64, zone: starfall }
+    - { id: constellation_crane, name: Sky Face, rarity: Legendary, value: 12800, bonus: 192, zone: starfall }
+    - { id: zenith_phoenix, name: Goose King, rarity: Mythic, value: 80000, bonus: 480, zone: starfall }
 egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
 liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
 # Launch codes typed into the HUD's Codes row (#843); each redeems once per save.
+# Kite Workshop (#852): a Perfect Pull may drop a part (rarity-weighted); one per slot crafts a kite.
+workshop:
+  dropChance: 0.1
+  parts:
+    - { id: patch_sail, name: Patchwork Sail, slot: sail, rarity: Common, bonus: 0.05 }
+    - { id: storm_silk_sail, name: Storm Silk Sail, slot: sail, rarity: Rare, bonus: 0.15 }
+    - { id: sunset_sail, name: Sunset Sail, slot: sail, rarity: Legendary, bonus: 0.4 }
+    - { id: reed_frame, name: Reed Frame, slot: frame, rarity: Common, bonus: 0.05 }
+    - { id: bamboo_frame, name: Bamboo Frame, slot: frame, rarity: Rare, bonus: 0.15 }
+    - { id: bow_tail, name: Bow Tail, slot: tail, rarity: Common, bonus: 0.05 }
+    - { id: comet_tail, name: Ribbon Comet Tail, slot: tail, rarity: Rare, bonus: 0.15 }
+    - { id: bell_charm, name: Tin Bell, slot: charm, rarity: Common, bonus: 0.05 }
+    - { id: acorn_charm, name: Lucky Acorn, slot: charm, rarity: Rare, bonus: 0.15 }
+    - { id: pebble_charm, name: Thunder Pebble, slot: charm, rarity: Legendary, bonus: 0.4 }
 codes:
   - { code: LIFTOFF, reward: { currency: Breeze, amount: 250 } }
   - { code: TAILWIND, reward: { pet: gale_moth } }

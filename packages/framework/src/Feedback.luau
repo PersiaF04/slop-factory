@@ -94,7 +94,8 @@ end
 -- Plays `kind` for the core action `action` (the name the game-feel lint looks for).
 -- opts.at is where particles burst (default: the local character), opts.target a GuiObject
 -- to bounce. opts.quiet skips the sound (a gain that repeats every second must not ping each
--- time), and so does the player's Sound effects setting being off.
+-- time), and so does the player's Sound effects setting being off. opts.pitch scales the
+-- preset's playback speed, for a cue that climbs as a streak builds (1 = the preset).
 function Feedback.play(gui: Instance, action: string, kind: Kind, opts: { [string]: any }?)
 	local o: { [string]: any } = opts or {}
 	local plan = Feedback.plan(kind, o.amount, o.settings, o.lowEnd)
@@ -102,7 +103,8 @@ function Feedback.play(gui: Instance, action: string, kind: Kind, opts: { [strin
 	local muted = o.quiet or (o.settings and o.settings.soundEffects == false)
 	if not muted then
 		local sound = Instance.new("Sound")
-		sound.Name, sound.SoundId, sound.PlaybackSpeed = action, o.sound or plan.sound, plan.speed
+		sound.Name, sound.SoundId, sound.PlaybackSpeed =
+			action, o.sound or plan.sound, plan.speed * (o.pitch or 1)
 		sound.Parent = gui -- under a PlayerGui ScreenGui, only this player hears it
 		sound:Play()
 		task.delay(3, sound.Destroy, sound)
