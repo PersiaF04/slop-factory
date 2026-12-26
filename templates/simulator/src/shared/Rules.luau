@@ -76,12 +76,14 @@ function Rules.buyUpgrade(config: any, economy: any, owner: any, data: any): (bo
 end
 
 -- The pet a full inventory lets go for a new hatch (#793): the least valuable unequipped one
--- the player holds another copy of, never one `held(uid)` says is busy (in an open trade), so
--- the index and its set bonuses never lose a pet. Nil when there is no such spare.
+-- the player keeps another copy of, never one `held(uid)` says is busy (in an open trade), and
+-- a copy on its way out in a trade never counts as the one kept, so the index and its set
+-- bonuses never lose a pet. Nil when there is no such spare.
 function Rules.spare(config: any, data: any, held: ((uid: string) -> boolean)?): string?
 	local copies, best, bestValue = {}, nil, math.huge
-	for _, item in data.inventory or {} do
-		copies[item.id] = (copies[item.id] or 0) + 1
+	for uid, item in data.inventory or {} do
+		local kept = not (held and held(uid))
+		copies[item.id] = (copies[item.id] or 0) + (if kept then 1 else 0)
 	end
 	for uid, item in data.inventory or {} do
 		local pet = Rules.pet(config, item.id)
@@ -107,6 +109,9 @@ function Rules.hatch(
 	cost: number?,
 	held: ((uid: string) -> boolean)?
 ): (string?, string?)
+	if next(data.pendingTrades or {}) ~= nil then
+		return nil, "trade in progress" -- a journalled swap still needs its uids and its room
+	end
 	local spare = nil
 	if inventory:count(data) >= inventory.capacity then
 		spare = Rules.spare(config, data, held)
@@ -577,6 +582,51 @@ end
 Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
 -- Top-bar menu labels (#585).
 Rules.MENU_TEXT = { shop = "Shop", index = "Index", daily = "Daily", settings = "Settings" }
+
+-- Quest card text (#849), one table so it can be translated (#156).
+Rules.QUEST_TEXT = {
+	title = "Quests",
+	challenges = "Challenges",
+	weekly = "Weekly",
+	claim = "Claim",
+	claimed = "Done",
+	resets = "Resets in %s",
+	boost = "%s min %s boost",
+	kind = {
+		train = "Train %s taps",
+		earn = "Earn %s %s",
+		hatch = "Hatch %s critters",
+		unlockZone = "Unlock %s zones",
+		rebirth = "Rebirth %s times",
+		playMinutes = "Play %s minutes",
+	},
+	icons = {
+		train = "⚡",
+		earn = "💨",
+		hatch = "🥚",
+		unlockZone = "🗺️",
+		rebirth = "⭐",
+		playMinutes = "⏱️",
+		done = "✓",
+	},
+}
+
+-- A pick's goal line for the card ("Earn 2K Breeze"); extra format args are ignored.
+function Rules.questText(pick: any, currency: string): string
+	return string.format(
+		Rules.QUEST_TEXT.kind[pick.kind] or "%s",
+		Rules.abbreviate(pick.goal),
+		currency
+	)
+end
+
+-- What a finished pick pays, for its Claim button.
+function Rules.questReward(reward: any): string
+	if reward.currency then
+		return `{Rules.abbreviate(reward.amount or 0)} {reward.currency}`
+	end
+	return string.format(Rules.QUEST_TEXT.boost, reward.minutes or 0, reward.boost or "?")
+end
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
 	need = "Need %s",

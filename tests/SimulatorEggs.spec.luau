@@ -136,13 +136,16 @@ return function(t)
 		local function busy(uid: string): boolean
 			return uid == "i3" -- offered in an open trade
 		end
-		t.expect(Rules.spare(Config, data, busy) == "i4", "the cheap duplicate not in a trade")
+		-- i3 is leaving in a trade, so i4 is the Puff Sprite kept; the gale moth i2 is the spare
+		t.expect(Rules.spare(Config, data, busy) == "i2", "the spare copy not needed after a trade")
 		local uid = Rules.hatch(Config, economy, inventory, "p", data, function()
 			return "thunder_ray"
 		end, nil, busy)
-		t.expect(uid and data.inventory.i4 == nil and data.inventory.i3, "i4 made room")
+		t.expect(
+			uid and data.inventory.i2 == nil and data.inventory.i3 and data.inventory.i4,
+			"i2 went"
+		)
 		data.inventory.i3 = nil -- now one of each pet: nothing spare
-		data.inventory.i2 = { id = "puff_sprite", equipped = false }
 		data.inventory.i9 = { id = "leaf_glider", equipped = false }
 		local before = data.currencies.Breeze
 		local none, why = Rules.hatch(Config, economy, inventory, "p", data, function()
@@ -150,6 +153,35 @@ return function(t)
 		end)
 		t.expect(not none and why == "inventory full" and data.currencies.Breeze == before, why)
 	end)
+
+	t.test(
+		"a hatch never undoes a trade: offered copies don't count, pending swaps wait",
+		function()
+			local economy = Economy.new(Config.currencies)
+			local collection = Collectibles.new(Config.collection)
+			local inventory = Inventory.new({ collection = collection, capacity = 3, slots = 1 })
+			local data = Rules.defaults(Config)
+			data.currencies.Breeze, data.nextUid = 10000, 3
+			data.inventory = {
+				i1 = { id = "puff_sprite", equipped = false },
+				i2 = { id = "puff_sprite", equipped = false },
+				i3 = { id = "gale_moth", equipped = true },
+			}
+			local function offered(uid: string): boolean
+				return uid == "i1"
+			end
+			t.expect(Rules.spare(Config, data, offered) == nil, "i2 is the copy kept once i1 goes")
+			data.pendingTrades = { t1 = { give = { "i1" }, get = { "leaf_glider" } } }
+			local uid, why = Rules.hatch(Config, economy, inventory, "p", data, function()
+				return "thunder_ray"
+			end)
+			t.expect(
+				not uid and why == "trade in progress" and data.currencies.Breeze == 10000,
+				why
+			)
+			t.expect(data.inventory.i1 and data.inventory.i2, "both copies still there")
+		end
+	)
 
 	t.test("a rebirth gate shows on the goal rail and rebirth keeps the zone", function()
 		local config = zoned()
