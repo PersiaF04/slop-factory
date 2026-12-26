@@ -7,10 +7,10 @@ local Workshop = {}
 Workshop.SLOTS = { "sail", "frame", "tail", "charm" }
 
 export type Part = { id: string, name: string, slot: string, rarity: string, bonus: number }
-export type Kite = { parts: { [string]: string }, bonus: number }
+export type Kite = { parts: { [string]: string }, bonus: number, flown: boolean? }
 
 -- What is wrong with a `workshop:` spec block (empty when it is fine): ids unique, each part in a
--- known slot and rarity with a positive bonus, and every slot with at least one valid part.
+-- known slot and rarity with a positive bonus, every slot with a valid part, and a drop chance.
 function Workshop.validate(spec: any, rarities: { string }): { string }
 	local errors, ids, filled = {}, {}, {}
 	for index, part in spec.parts or {} do
@@ -28,12 +28,40 @@ function Workshop.validate(spec: any, rarities: { string }): { string }
 		end
 		ids[part.id] = true
 	end
+	if type(spec.dropChance) ~= "number" or spec.dropChance <= 0 or spec.dropChance > 1 then
+		table.insert(errors, "dropChance: needs a number above 0 and at most 1")
+	end
 	for _, slot in Workshop.SLOTS do
 		if not filled[slot] then
 			table.insert(errors, `parts: no {slot} part`)
 		end
 	end
 	return errors
+end
+
+-- The part a Perfect Pull drops (#852), or nil: `chance` (0-1) is rolled against the spec's
+-- `dropChance`, then `pick` (0-1) chooses a part weighted by its rarity's collection weight.
+function Workshop.drop(
+	spec: any,
+	weights: { [string]: number },
+	chance: number,
+	pick: number
+): Part?
+	if chance >= spec.dropChance then
+		return nil
+	end
+	local total = 0
+	for _, part in spec.parts do
+		total += weights[part.rarity] or 0
+	end
+	local at = pick * total
+	for _, part in spec.parts do
+		at -= weights[part.rarity] or 0
+		if at < 0 then
+			return part
+		end
+	end
+	return nil
 end
 
 -- Crafts a kite from `pick` (slot -> part id) when each slot names an owned part that fits it.
@@ -64,6 +92,28 @@ function Workshop.craft(spec: any, data: any, pick: { [string]: string }): (Kite
 	data.parts, data.kites = owned, data.kites or {}
 	table.insert(data.kites, kite)
 	return kite, nil
+end
+
+-- Flies the save's kite number `index` (only one at a time); false when there is no such kite.
+function Workshop.fly(data: any, index: number): boolean
+	local kites = data.kites or {}
+	if not kites[index] then
+		return false
+	end
+	for i, kite in kites do
+		kite.flown = if i == index then true else nil
+	end
+	return true
+end
+
+-- The flown kite's bonus, the `kite` source of the train gain stack (0 with none flown).
+function Workshop.flown(data: any): number
+	for _, kite in data.kites or {} do
+		if kite.flown then
+			return kite.bonus
+		end
+	end
+	return 0
 end
 
 return Workshop

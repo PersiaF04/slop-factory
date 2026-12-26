@@ -1,6 +1,8 @@
 --!strict
 -- Pure simulator rules shared by server and client (the client only uses them for display).
 
+local Workshop = require("./Workshop")
+
 local Rules = {}
 
 -- Breeze earned by one training click.
@@ -285,6 +287,7 @@ function Rules.stack(
 		pet = pet,
 		pass = { passBonus },
 		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
+		kite = { Workshop.flown(data) }, -- the flown Kite Workshop kite (#852)
 	}
 end
 
@@ -300,6 +303,8 @@ Rules.SPIN = {
 		{ name = "Jackpot", weight = 5, amount = 1000 },
 	},
 }
+-- Gust Riding's Train button (#852): hold to pull, and the cue while a gust is in its window.
+Rules.PULL_TEXT = { hold = "Hold to pull", release = "Release!", perfect = "Perfect Pull x%d!" }
 Rules.SPIN_TEXT = { ready = "Free spin!", wait = "Spin in %s", won = "%s: +%s %s" }
 function Rules.spinActive(lastTrain: number?, now: number): boolean
 	return lastTrain ~= nil and now - lastTrain <= Rules.SPIN.active
@@ -888,7 +893,8 @@ function Rules.redeem(config: any, data: any, input: any, now: number): { [strin
 end
 
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
--- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed.
+-- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed; v5 the
+-- Kite Workshop's parts and crafted kites (#852).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -901,6 +907,10 @@ Rules.migrations = {
 	end,
 	[3] = function(data: any): any -- v4: redeem codes, none used yet
 		data.redeemed = data.redeemed or {}
+		return data
+	end,
+	[4] = function(data: any): any -- v5: Kite Workshop, no parts or kites yet
+		data.parts, data.kites = data.parts or {}, data.kites or {}
 		return data
 	end,
 }
@@ -947,6 +957,8 @@ function Rules.defaults(config: any): { [string]: any }
 		lastSeen = 0,
 		upgrade = 0,
 		redeemed = {},
+		parts = {},
+		kites = {},
 	}
 end
 

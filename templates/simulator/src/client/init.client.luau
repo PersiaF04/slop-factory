@@ -17,6 +17,7 @@ local DevOverlay = require(ReplicatedStorage.Framework.DevOverlay)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
 local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
+local Gust = require(ReplicatedStorage.Simulator.Gust)
 local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
 local Odds = require(ReplicatedStorage.Framework.Odds)
@@ -553,11 +554,60 @@ local function refreshBar()
 end
 -- Big train button in the thumb zone; everything else waits in the menus.
 local trainButton = button("Train", Slots.train, function()
-	remotes.Train:FireServer()
+	if not Config.train.gust then -- Gust Riding pulls instead (below)
+		remotes.Train:FireServer()
+	end
 	if (player:GetAttribute("RushAura") or 0) > workspace:GetServerTimeNow() then
 		sfx.play("rushTap") -- the rush winner's goofy tap (#846)
 	end
 end, HUE.train, true) -- silent: players tap Train nonstop
+-- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
+-- PullStart and a release PullRelease; the server judges the timing on its own clock. While a
+-- gust is in its Perfect window the button says so (Gust.cue, display only). Touch holds the
+-- button; E and ButtonL2 hold the pull on keyboard and pad.
+if Config.train.gust then
+	local start, release = remotes:WaitForChild("PullStart"), remotes:WaitForChild("PullRelease")
+	local pulling = false
+	local function pull(down: boolean)
+		if down ~= pulling then
+			pulling = down
+			if down then
+				(start :: RemoteEvent):FireServer()
+			else
+				(release :: RemoteEvent):FireServer()
+			end
+		end
+	end
+	trainButton.MouseButton1Down:Connect(function()
+		pull(true)
+	end)
+	trainButton.MouseButton1Up:Connect(function()
+		pull(false)
+	end)
+	trainButton.MouseLeave:Connect(function() -- a thumb sliding off lets go
+		pull(false)
+	end)
+	Actions.bind(ContextActionService, "GustPull", {
+		title = Rules.PULL_TEXT.hold,
+		keyboard = { Enum.KeyCode.E },
+		gamepad = { Enum.KeyCode.ButtonL2 },
+		menu = true, -- the Train button is the touch target
+	}, function(state)
+		pull(state == Enum.UserInputState.Begin)
+	end)
+	task.spawn(function()
+		while true do
+			local seed = workspace:GetAttribute("GustSeed")
+			if seed then
+				local cue = Gust.cue(workspace:GetServerTimeNow(), seed)
+				trainButton.Text = if cue.perfect
+					then Rules.PULL_TEXT.release
+					else Rules.PULL_TEXT.hold
+			end
+			task.wait(0.05)
+		end
+	end)
+end
 local trainSize = trainButton:FindFirstChildOfClass("UITextSizeConstraint")
 if trainSize then
 	trainSize.MaxTextSize = 44
@@ -990,13 +1040,14 @@ local function refreshPets()
 	end
 end
 -- Notices share one line under the rail, the most urgent first: this player's hatch reveal,
--- other players' rare pulls, spin wins, offline earnings, the daily claim, Gust Hour (#722).
+-- other players' rare pulls, a Perfect Pull, spin wins, offline earnings, the daily claim, Gust
+-- Hour (#722).
 local shade = Color3.fromRGB(30, 34, 60)
 local notice = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.notice)
 notice.BackgroundTransparency = 0
 make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
-local NOTICES, notes = { "reveal", "pull", "spin", "away", "daily", "rush", "gust" }, {}
+local NOTICES, notes = { "reveal", "pull", "perfect", "spin", "away", "daily", "rush", "gust" }, {}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
 	if text and seconds then
@@ -1588,6 +1639,19 @@ for _, other in Players:GetPlayers() do
 	watchAura(other)
 end
 
+-- Gust Riding's Perfect burst (#852 lane B): each Perfect Pull in a row raises the server's
+-- GustCombo (a miss drops it to 0), so every rise is a burst on Train and a short notice.
+local perfects = player:GetAttribute("GustCombo") or 0
+player:GetAttributeChangedSignal("GustCombo"):Connect(function()
+	local combo = player:GetAttribute("GustCombo") or 0
+	if combo > perfects then
+		local burst = Gust.burst(combo)
+		note("perfect", string.format(Rules.PULL_TEXT.perfect, burst.mult), HUE.train, 1.5)
+		local opts = { target = trainButton, settings = settings, pitch = burst.pitch }
+		Feedback.play(gui, "Perfect", burst.kind, opts)
+	end
+	perfects = combo
+end)
 -- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
 task.spawn(function()
 	while true do

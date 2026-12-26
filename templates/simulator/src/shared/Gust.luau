@@ -53,6 +53,33 @@ function Gust.nearest(now: number, seed: number, tuning: Tuning?): number
 	return best
 end
 
+-- What the client shows (#852 lane B): the next gust's pass time, how far the wait for it has
+-- run (0 just after a gust, 1 as it arrives), and whether a release now lands in its Perfect
+-- window. Display only: the server still judges every release on its own clock.
+export type Cue = { next: number, progress: number, perfect: boolean }
+function Gust.cue(now: number, seed: number, tuning: Tuning?): Cue
+	local t = tuning or Gust.TUNING
+	local slot = math.floor(now / t.period)
+	local prev, next = Gust.at(slot - 1, seed, t), Gust.at(slot, seed, t)
+	if next <= now then -- this slot's gust has passed: wait for the following one
+		prev, next = next, Gust.at(slot + 1, seed, t)
+	end
+	local offset = now - Gust.nearest(now, seed, t)
+	local progress = math.clamp((now - prev) / (next - prev), 0, 1)
+	return { next = next, progress = progress, perfect = offset >= -t.early and offset <= t.late }
+end
+
+-- The Perfect burst for the `combo`-th Perfect in a row (#852 lane B): its multiplier, as the
+-- server pays it, a Feedback kind that grows to a wow at the cap, and a pitch that rises from
+-- the preset's (1) at the first Perfect evenly to half an octave (about 1.41) at the cap.
+function Gust.burst(combo: number, tuning: Tuning?): { mult: number, kind: string, pitch: number }
+	local t = tuning or Gust.TUNING
+	local mult = math.min(t.perfect + combo - 1, t.maxMult)
+	local climb = (mult - t.perfect) / math.max(t.maxMult - t.perfect, 1)
+	local kind = if mult >= t.maxMult then "wow" else "reward"
+	return { mult = mult, kind = kind, pitch = 2 ^ (climb / 2) }
+end
+
 function Gust.new(): State
 	return { holdAt = nil, combo = 0, paid = nil }
 end
@@ -80,7 +107,7 @@ function Gust.release(state: State, now: number, seed: number, tuning: Tuning?):
 	local offset = now - gust
 	if offset >= -t.early and offset <= t.late then
 		state.combo += 1
-		local mult = math.min(t.perfect + state.combo - 1, t.maxMult)
+		local mult = Gust.burst(state.combo, t).mult
 		return { pays = true, perfect = true, mult = mult, combo = state.combo }
 	end
 	state.combo = 0
