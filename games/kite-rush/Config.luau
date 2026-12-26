@@ -332,6 +332,34 @@ return {
 				perk = { luck = 1 },
 				price = 199,
 			},
+			{
+				id = 2133483676,
+				name = "Turbo Clicker",
+				perk = { autoTrain = 5 },
+				price = 249,
+				priceReason = "Persia's premium tier (2026-12-26)",
+			},
+			{
+				id = 2133864360,
+				name = "Triple Breeze",
+				perk = { bonus = 2 },
+				price = 449,
+				priceReason = "Persia's premium tier (2026-12-26)",
+			},
+			{
+				id = 2133756720,
+				name = "Super Lucky",
+				perk = { luck = 2 },
+				price = 349,
+				priceReason = "Persia's premium tier (2026-12-26)",
+			},
+			{
+				id = 2133398240,
+				name = "VIP",
+				perk = { bonus = 0.5, luck = 0.5 },
+				price = 299,
+				priceReason = "Persia's premium tier (2026-12-26)",
+			},
 		},
 		products = {
 			{
@@ -342,9 +370,8 @@ return {
 			},
 			{
 				grant = { action = "extraSpin" },
-				id = 1,
+				id = 3752812049,
 				name = "Extra Spin",
-				pending = true,
 				price = 19,
 				priceReason = "Persia's impulse buy (#888)",
 			},
