@@ -94,4 +94,13 @@ return function(t)
 		t.expect(plus.Size == roblox.UDim2.fromScale(1, 1), "the + is pill-high")
 		t.expect(plus:FindFirstChildOfClass("UIAspectRatioConstraint") ~= nil, "and square")
 	end)
+
+	t.test("panels are cards: header strip, title, close X, body", function()
+		local panel, body, close = Ui.panel(env, { title = "Shop" })
+		t.expect(panel:FindFirstChildOfClass("UIGradient") ~= nil, "card gradient")
+		local header = panel:FindFirstChildOfClass("Frame")
+		t.expect(header ~= nil, "coloured header strip")
+		t.expect(body.Parent == panel and close.Text == "X", "body and close X")
+		t.expect(find(header, "TextButton") == close, "X in the header")
+	end)
 end
