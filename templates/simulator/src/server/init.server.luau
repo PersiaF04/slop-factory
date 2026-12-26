@@ -501,6 +501,7 @@ if duneConfig and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune") then
 		saves = saves,
 		economy = economy,
 		eventKites = EventKites,
+		eventQuests = EventQuests,
 		remote = remote,
 		event = function(name)
 			local event = Instance.new("RemoteEvent")

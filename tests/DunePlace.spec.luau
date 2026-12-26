@@ -88,9 +88,7 @@ local function rig()
 		income = function()
 			return 2 -- Breeze a second
 		end,
-		earned = function(_player, _data, amount)
-			r.earned += amount
-		end,
+		eventQuests = require("../templates/simulator/src/shared/EventQuests"),
 	})
 	r.who = roblox.Instance.new("Player")
 	table.insert(r.players.list, r.who)
@@ -113,7 +111,8 @@ return function(t)
 		local r = rig()
 		r.handlers.DuneTrain(r.who, r.data)
 		r.handlers.DuneTrain(r.who, r.data) -- the same instant: refused
-		t.expect(r.economy:balance(r.data, "Spice") == 1 and r.earned == 1)
+		t.expect(r.economy:balance(r.data, "Spice") == 1)
+		t.expect(r.data.eventQuests.progress.hoarder == 1, "earned Spice moves Spice Hoarder")
 		r.now += Config.train.cooldown
 		r.handlers.DuneTrain(r.who, r.data)
 		t.expect(r.economy:balance(r.data, "Spice") == 2, "never Breeze-scaled")
