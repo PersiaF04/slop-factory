@@ -21,6 +21,7 @@ local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
+local Quests = require(ReplicatedStorage.Framework.Quests)
 local Panels = require(ReplicatedStorage.Framework.Panels)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
@@ -1238,6 +1239,114 @@ remotes:WaitForChild("SpinResult").OnClientEvent:Connect(function(name: string, 
 	Feedback.play(gui, "Spin", kind, { amount = amount, target = spinButton, settings = settings })
 	local paid = Config.train.currency
 	note("spin", string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), paid), nil, 4)
+end)
+
+-- Daily Challenges and the weekly board (#849): a 🎁 button opens a card the server keeps
+-- current through QuestSync; ClaimQuest asks for a finished pick, which pays exactly once.
+local questSync = remotes:WaitForChild("QuestSync") :: RemoteEvent
+remotes:WaitForChild("ClaimQuest")
+local questCard, questList = list(Rules.QUEST_TEXT.title, HUE.goals)
+roots.quests = questCard
+local questBody = section(questList, 2)
+local questTab = "daily"
+local questSlates: any = nil
+
+-- The tab row picks which slate fills the card; the reset countdown heads its rows.
+local tabRow = make("Frame", {
+	Size = UDim2.new(1, 0, 0, 52),
+	BackgroundTransparency = 1,
+	LayoutOrder = 1,
+}, questList)
+make("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	Padding = UDim.new(0, 8),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, tabRow)
+local renderQuests: () -> () = function() end
+for i, span in Quests.SPANS do
+	local label = if span == "daily"
+		then Rules.QUEST_TEXT.challenges
+		else Rules.QUEST_TEXT.weekly
+	local tab = button(label, tabRow, function()
+		questTab = span
+		renderQuests()
+	end, if span == "daily" then HUE.goals else HUE.zone)
+	local wrap = tab.Parent :: any -- two half-width tabs in the row
+	wrap.Size, wrap.LayoutOrder = UDim2.new(0.5, -4, 1, 0), i
+end
+
+-- Red count on the present button: picks a tap can claim right now, over both slates.
+local presentButton = button("🎁", Slots.presentButton, function()
+	Panels.toggle(roots, "quests")
+	renderQuests()
+end, HUE.goals)
+local questBadge = make("TextLabel", {
+	Size = UDim2.fromScale(0.5, 0.5),
+	SizeConstraint = Enum.SizeConstraint.RelativeYY,
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(1, -4, 0, 4), -- device-check: ignore (inside a slot-placed card)
+	BackgroundColor3 = Color3.fromHex(HUE.rebirth),
+	Visible = false,
+	ZIndex = 5,
+}, presentButton)
+questBadge.BackgroundTransparency = 0
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, questBadge)
+make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 12 }, questBadge)
+make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, questBadge)
+
+renderQuests = function()
+	local claimable = 0
+	for _, span in Quests.SPANS do
+		local slate = questSlates and questSlates[span]
+		for _, pick in (slate and slate.picks) or {} do
+			if not slate.claimed[pick.id] and (slate.progress[pick.id] or 0) >= pick.goal then
+				claimable += 1
+			end
+		end
+	end
+	questBadge.Visible = claimable > 0
+	questBadge.Text = `{claimable}`
+	for _, child in questBody:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local text = Rules.QUEST_TEXT
+	heading(
+		questBody,
+		0,
+		string.format(
+			text.resets,
+			SessionHooks.countdown(os.time() + Quests.resetsIn(questTab, os.time()), os.time())
+		)
+	)
+	local slate = questSlates and questSlates[questTab]
+	for i, pick in (slate and slate.picks) or {} do
+		local have = math.floor(slate.progress[pick.id] or 0)
+		local goal = `{Rules.questText(pick, Config.train.currency)} → {Rules.questReward(pick.reward)}`
+		if slate.claimed[pick.id] then
+			infoRow(questBody, i, text.icons.done, `{goal} — {text.claimed}`, HUE.locked)
+		elseif have >= pick.goal then
+			local row = button(`{text.claim}: {Rules.questReward(pick.reward)}`, questBody, function()
+				remotes.ClaimQuest:FireServer(pick.id)
+				sfx.play("buy")
+				Feedback.play(
+					gui,
+					"Quest",
+					"reward",
+					{ amount = pick.reward.amount, target = presentButton, settings = settings }
+				)
+			end, HUE.train)
+			(row.Parent :: any).LayoutOrder = i -- order on the wrap, as button() returns the face
+		else
+			local icon = text.icons[pick.kind] or "⭐"
+			infoRow(questBody, i, icon, `{goal}   {have}/{pick.goal}`, HUE.goals, have / pick.goal)
+		end
+	end
+end
+questSync.OnClientEvent:Connect(function(slates)
+	questSlates = slates
+	renderQuests()
 end)
 
 -- DEV-only tuning overlay (#587): Studio or the DEV place; read-only, so nothing reaches the server.
