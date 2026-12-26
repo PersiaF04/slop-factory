@@ -76,6 +76,16 @@ return function(t)
 		t.expect(#log == 2, "lost once")
 		t.expect(raid.tap(ana, 1, false, 1010) and paid["ana:Static"] == 20, "rejoin next raid")
 	end)
+	t.test("Raid Revive's rejoin counts a player in a live raid only", function()
+		local raid, paid, log = make()
+		t.expect(not raid.rejoin(ana), "no raid yet")
+		raid.tap(bo, 1, false, 10)
+		t.expect(raid.rejoin(ana) and paid["ana:Static"] == nil, "in again, no second join pay")
+		for i = 2, 4 do
+			raid.tap(bo, 1, false, 10 + i)
+		end
+		t.expect(log[2] == "won 2" and paid["ana:Static"] == 100, "the win pays the revived")
+	end)
 	t.test("off outside the event", function()
 		local raid, _, log = make()
 		EVENT.ends = 5

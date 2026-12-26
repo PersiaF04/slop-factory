@@ -187,6 +187,30 @@ function Rules.eventEarn(amount: number, perk: number): number
 	return math.floor(amount * (1 + perk))
 end
 
+-- Auto Hatch (`autoHatch`): what the server does for a player hatching `eggId` on their own:
+-- "hatch" once a cooldown has passed, "wait" before, "stop" when they lost the pass, the egg's
+-- zone is not theirs or they can't pay for one. It works anywhere, so no station check.
+function Rules.autoHatch(
+	config: any,
+	data: any,
+	eggId: string,
+	owned: boolean,
+	since: number,
+	fast: boolean
+): string
+	local cost = math.huge
+	for _, egg in Rules.eggs(config) do
+		cost = if egg.id == eggId then egg.cost else cost
+	end
+	local currency = config.egg.currency
+	if not owned or not Rules.isUnlocked(config, data, eggId) then
+		return "stop"
+	elseif (data.currencies[currency] or 0) < cost then
+		return "stop"
+	end
+	return if since >= Rules.hatchCooldown(fast) then "hatch" else "wait"
+end
+
 -- Fast Hatch (`fastHatch`): half the hatch cooldown and reveal, and three eggs a tap.
 Rules.HATCH = { cooldown = 1, fast = 0.5, triple = 3 }
 function Rules.hatchCooldown(fast: boolean): number
@@ -202,7 +226,7 @@ end
 -- An egg is a paid random item when its currency can be bought with Robux (a product grants it).
 function Rules.isPaid(config: any, currency: string): boolean
 	for _, product in config.monetization.products do
-		if product.grant.currency == currency then
+		if product.id ~= 0 and product.grant.currency == currency then -- id 0: not sold yet
 			return true
 		end
 	end
@@ -736,6 +760,92 @@ Rules.HUD_TEXT = {
 	codeWait = "Checking...",
 	codeOops = "Try again in a moment",
 }
+-- Perks card lines, one per pass perk or product grant (2026-12-26 passes and products).
+Rules.PERK_TEXT = {
+	bonus = "x%s %s forever",
+	autoTrain = "Trains for you, forever",
+	luck = "Luckier hatches, forever",
+	slots = "+%d critter slots, forever",
+	fastHatch = "2x faster hatches, hatch 3",
+	autoHatch = "Hatches for you, anywhere",
+	rebirthGain = "Each rebirth counts x%s",
+	warp = "Warp to any zone you own",
+	eventCurrency = "x%d event currency",
+	cosmetic = "Rainbow kite trail + tag",
+	forever = "Yours forever",
+	currency = "+%s %s",
+	boost = "x2 %s for %d min",
+	crate = "%d min of your income",
+	raidRevive = "Back on the deck mid-raid",
+	soon = "Soon",
+	timer = "%s %d:%02d",
+	timers = "x2 %s",
+	hatch3 = "Hatch 3 random critters",
+	warpGo = "Warp",
+	on = "On",
+	off = "Off",
+	names = { breeze = "Breeze", luck = "Luck" },
+}
+
+-- A Perks row's line for a pass or product, from Rules.PERK_TEXT.
+function Rules.shopLine(config: any, item: any): string
+	local text, perk, grant = Rules.PERK_TEXT, item.perk or {}, item.grant
+	if grant and grant.currency then
+		return string.format(text.currency, Rules.abbreviate(grant.amount), grant.currency)
+	elseif grant and grant.action == "boost" then
+		return string.format(
+			text.boost,
+			text.names[grant.boost] or grant.boost,
+			grant.seconds // 60
+		)
+	elseif grant and grant.action == "crate" then
+		return string.format(text.crate, grant.seconds // 60)
+	elseif grant and text[grant.action] then
+		return text[grant.action]
+	elseif perk.bonus then
+		return string.format(text.bonus, tostring(1 + perk.bonus), config.train.currency)
+	elseif perk.slots then
+		return string.format(text.slots, perk.slots)
+	elseif perk.eventCurrency then
+		return string.format(text.eventCurrency, 1 + perk.eventCurrency)
+	elseif perk.rebirthGain then
+		return string.format(text.rebirthGain, tostring(1 + perk.rebirthGain))
+	end
+	for _, key in { "autoTrain", "luck", "fastHatch", "autoHatch", "warp", "cosmetic" } do
+		if perk[key] then
+			return text[key]
+		end
+	end
+	return text.forever
+end
+
+-- Whether the Perks card shows an item now: Static Pack (the event currency) only while the
+-- event runs, Raid Revive only during a raid, Extra Spin never (it sells on the wheel card).
+function Rules.shopShows(config: any, item: any, eventOn: boolean, raidOn: boolean): boolean
+	local grant, event = item.grant or {}, config.event or {}
+	if grant.action == "raidRevive" then
+		return raidOn
+	elseif grant.currency ~= nil and grant.currency == event.currency then
+		return eventOn
+	end
+	return grant.action ~= "extraSpin"
+end
+
+-- The HUD notice for running paid boosts (2x Breeze / 2x Luck), nil when none runs.
+function Rules.boostBanner(left: { [string]: number }): string?
+	local parts = {}
+	for _, name in { "breeze", "luck" } do
+		local s = left[name] or 0
+		if s > 0 then
+			local shown = Rules.PERK_TEXT.names[name]
+			table.insert(parts, string.format(Rules.PERK_TEXT.timer, shown, s // 60, s % 60))
+		end
+	end
+	return if #parts > 0
+		then string.format(Rules.PERK_TEXT.timers, table.concat(parts, " "))
+		else nil
+end
+
 -- Kite Workshop card text (#852 lane F), one table so it can be translated (#156).
 Rules.WORKSHOP_TEXT = {
 	title = "Workshop",
@@ -1363,15 +1473,73 @@ function Rules.defaults(config: any): { [string]: any }
 	}
 end
 
+Rules.REVIVE_REFUND = 600 -- seconds of income: the Breeze Crate's grant
+
+-- Paid timed boosts (2× Breeze 15m, 2× Luck 15m): data.boostUntil[name] is the unix second the
+-- boost ends; buying more while one runs adds its seconds on top. Worth +1 while it lasts.
+function Rules.addBoost(data: any, name: string, seconds: number, now: number)
+	data.boostUntil = data.boostUntil or {}
+	data.boostUntil[name] = math.max(now, data.boostUntil[name] or 0) + seconds
+end
+function Rules.boostLeft(data: any, name: string, now: number): number
+	local untilAt = data.boostUntil and data.boostUntil[name]
+	return if untilAt then math.max(0, untilAt - now) else 0
+end
+
+-- Breeze Crate: `seconds` of the player's per-second income (the offline/raid income rule).
+function Rules.crate(seconds: number, perSecond: number): number
+	return math.floor(seconds * perSecond)
+end
+
 -- Action product handlers for Monetization (#3, #888): Receipts runs them with the save it
 -- records the purchase in, so they are pure and never yield. `spinDay` is the server's UTC
--- day index; the live side-effects (attributes) are wrapped on the server side.
+-- day index; the live side-effects (attributes) are wrapped on the server side. `live` holds
+-- the server's non-yielding hooks: `now`, `income(player)` (train currency a second, cached),
+-- `raidOn()` and `pay(player, data, currency, amount)`; each has a plain default for specs.
 function Rules.actions(
-	_config: any,
-	spinDay: (() -> number)?
+	config: any,
+	spinDay: (() -> number)?,
+	live: any?
 ): { [string]: (any, any, any) -> boolean }
 	local day = if spinDay then spinDay() else 0
+	local hooks: any = live or {}
+	local function now(): number
+		return if hooks.now then hooks.now() else os.time()
+	end
+	local function pay(player: any, data: any, currency: string, amount: number): boolean
+		if hooks.pay then
+			return hooks.pay(player, data, currency, amount)
+		end
+		data.currencies[currency] = (data.currencies[currency] or 0) + amount
+		return true
+	end
+	local function crate(player: any, data: any, seconds: number): boolean
+		local perSecond = if hooks.income
+			then hooks.income(player)
+			else Rules.OFFLINE.trainsPerSecond
+		return pay(
+			player,
+			data,
+			config.train.currency,
+			math.max(1, Rules.crate(seconds, perSecond))
+		)
+	end
 	return {
+		boost = function(_, data, product)
+			Rules.addBoost(data, product.grant.boost, product.grant.seconds, now())
+			return true
+		end,
+		crate = function(player, data, product)
+			return crate(player, data, product.grant.seconds)
+		end,
+		-- Raid Revive is sold only during a raid; one bought outside one (the raid ended while
+		-- the prompt was open) is refunded as a Breeze Crate's 600 s, never lost or retried.
+		raidRevive = function(player, data)
+			if hooks.raidOn and hooks.raidOn() then
+				return true -- the server puts the player back on the deck (RaidServer.revive)
+			end
+			return crate(player, data, Rules.REVIVE_REFUND)
+		end,
 		-- Extra Spin: a bought spin banks on the save (data.spin.extra) and survives the
 		-- day rollover — the same shape DailySpin.grant writes.
 		extraSpin = function(_, data)
