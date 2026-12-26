@@ -42,6 +42,7 @@ local Social = require(Framework.Social)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 local World = require(script.World)
+local Rush = require(script.Rush)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -100,6 +101,29 @@ local onboarding = Onboarding.new({
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 remotes.Parent = ReplicatedStorage
+
+-- Breeze Rush (#846): scores the round's server-confirmed gains, crowns the winner, pushes
+-- the board over RushSync; the client renders the countdown, board and winner card.
+local rushSync = Instance.new("RemoteEvent")
+rushSync.Name, rushSync.Parent = "RushSync", remotes
+local rushPerkBoost = Rules.rushEvent(Config).perk.boost
+local rush = Rush.new(Config, Rules, {
+	save = function(player)
+		return saves.get(player)
+	end,
+	players = function()
+		return Players:GetPlayers()
+	end,
+	publish = function(player, payload)
+		rushSync:FireClient(player, payload)
+	end,
+})
+task.spawn(function()
+	while true do
+		rush.tick(os.time())
+		task.wait(1)
+	end
+end)
 
 -- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
 Accessibility.serve(saves, function(name)
@@ -174,6 +198,9 @@ local function gainOf(player: Player, data: any, combo: number?): number
 	stack.event = Rules.eventBonuses(LiveEvents, os.time()) -- Gust Hour x2, weekends +50%
 	local liveBonuses: { number } = multipliers.event or {}
 	table.move(liveBonuses, 1, #liveBonuses, #stack.event + 1, stack.event)
+	if Rules.rushPerk(data, os.time()) then
+		table.insert(stack.event, rushPerkBoost) -- the Breeze Rush winner's aura (#846)
+	end
 	stack.friend = { social.bonus(player) }
 	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
 end
@@ -185,6 +212,7 @@ function train(player: Player, data: any, combo: number?)
 		data,
 		{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
 	)
+	rush.earned(player, gain, os.time())
 	analytics.onboarding(player, "FirstCollect")
 	onboarding.rewarded(player)
 end
@@ -258,6 +286,7 @@ fumble.Parent = remotes
 local lastFumble: { [Player]: number } = {}
 
 local rng = Random.new()
+local trades: any -- pet trading (below); a hatch never lets go of a pet in an open trade
 -- Per-zone eggs (#793): each egg rolls its own pets, with its own pity pool (none when the egg
 -- has nothing rarer than its commonest pets to promise).
 local eggs = {}
@@ -293,9 +322,20 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 	)
 	local hatched, why
 	if id then
-		hatched, why = Rules.hatch(Config, economy, inventory, player, data, function()
-			return id
-		end, cost)
+		hatched, why = Rules.hatch(
+			Config,
+			economy,
+			inventory,
+			player,
+			data,
+			function()
+				return id
+			end,
+			cost,
+			function(uid)
+				return trades.escrowed(player, uid) -- a pet in an open trade is never let go
+			end
+		)
 	end
 	inventorySync:FireClient(player, data.inventory)
 	if not hatched and Rules.fumbles(why, lastFumble[player], os.clock()) then
@@ -331,6 +371,7 @@ remote("Spin", {}, function(player, data)
 			{ currency = Config.train.currency, amount = amount, reason = "Gameplay" }
 		)
 		player:SetAttribute("SpinLeft", -1)
+		rush.earned(player, amount, os.time())
 		spinResult:FireClient(player, prize.name, amount)
 	end
 end)
@@ -377,7 +418,7 @@ end
 
 -- Pet trading: two players tap Trade near each other, offer up to Rules.TRADE.size unequipped
 -- pets, then both confirm. Trades re-checks ownership and fairness at the swap (no dupes).
-local trades = Trades.new({
+trades = Trades.new({
 	inventory = inventory,
 	getData = saves.get,
 	-- Trade journal (#583): the swap waits until both saves hold its record.
@@ -550,7 +591,7 @@ remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
 		data.upgrade = 0 -- upgrades restart each rebirth; the rebirth bonus stays
 		task.spawn(board.submit, player.UserId, data.rebirths)
-		zoneOf[player] = nil
+		-- zones stay bought, so the player keeps training in the zone they stand in (#793)
 		moments.mark("rebirth", nil, player)
 		analytics.custom(player, "Rebirth", data.rebirths)
 		analytics.onboarding(player, "FirstRebirth")
