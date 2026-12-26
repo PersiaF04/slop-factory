@@ -67,6 +67,36 @@ return function(t)
 		)
 	end)
 
+	t.test(
+		"spec sound ids become SoundService sfx_ attributes, sorted, as whole numbers",
+		function()
+			local spec = {
+				slug = "demo",
+				name = "Demo",
+				assets = { sfx = { hatch = 84513335022141, buy = 7 } },
+			}
+			local project =
+				Generate.files("simulator", spec, "games/demo/spec.yaml")["default.project.json"]
+			t.expect(
+				string.find(
+					project,
+					'"SoundService": { "$attributes": { "sfx_buy": 7, "sfx_hatch": 84513335022141 } },',
+					1,
+					true
+				)
+			)
+			local bare = Generate.files(
+				"simulator",
+				{ slug = "demo", name = "Demo" },
+				"games/demo/spec.yaml"
+			)
+			t.expect(
+				not string.find(bare["default.project.json"], "SoundService", 1, true),
+				"no ids, no node"
+			)
+		end
+	)
+
 	t.test("init takes a template and a lowercase slug", function()
 		local cmd = Cli.parse({ "init", "grow", "moss-patch" })
 		t.expect(cmd ~= nil and cmd.template == "grow" and cmd.spec == "moss-patch")
