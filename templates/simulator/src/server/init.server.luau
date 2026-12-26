@@ -141,6 +141,20 @@ local rush = Rush.new(Config, Rules, {
 	end,
 	publish = function(player, payload)
 		rushSync:FireClient(player, payload)
+		-- The round's score is a Rush column in the player list while it runs (Persia,
+		-- 2026-12-26: the standard leaderboard, not a card over the character).
+		local stats = player:FindFirstChild("leaderstats")
+		local column = stats and stats:FindFirstChild("Rush")
+		if stats and payload.on and not column then
+			column = Instance.new("IntValue")
+			column.Name, column.Parent = "Rush", stats
+		elseif column and not payload.on then
+			column:Destroy()
+			column = nil
+		end
+		if column then
+			column.Value = if payload.mine then payload.mine.total else 0
+		end
 	end,
 	aura = function(winner, expires)
 		winner:SetAttribute("RushAura", expires) -- every client sees the crown (#846)
