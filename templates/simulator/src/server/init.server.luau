@@ -1712,43 +1712,41 @@ if #EventKites.list(Config) > 0 then
 end
 
 -- Playtime gifts (#888): ClaimGift(slot) pays an open slot of this session's grid once;
--- GiftSync sends { started, claimed } on join and after each claim (the HUD counts down).
+-- GiftSync sends Gifts.view on join and after each claim, mirrored to the GiftsStarted and
+-- GiftsClaimed attributes for a client that starts listening late (the HUD counts down).
 local gifts: any = nil
 if #Rules.gifts(Config) > 0 then
 	local giftSync = Instance.new("RemoteEvent")
 	giftSync.Name, giftSync.Parent = "GiftSync", remotes
+	local giftPay = {
+		economy = economy,
+		inventory = inventory,
+		currency = Config.train.currency,
+		now = os.time,
+		gain = function(player, data)
+			return gainOf(player, data)
+		end,
+		progress = questProgress,
+		spin = function(player, data) -- today's day, not the day this server started
+			Rules.actions(Config, spinDay).extraSpin(player, data, nil)
+			player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
+		end,
+		synced = function(player, data)
+			inventorySync:FireClient(player, data.inventory)
+		end,
+	}
 	gifts = Gifts.new(Config, Rules, {
 		now = function()
 			return workspace:GetServerTimeNow()
 		end,
-		publish = function(player, state)
-			giftSync:FireClient(player, state)
+		publish = function(player, view)
+			giftSync:FireClient(player, view)
+			player:SetAttribute("GiftsStarted", view.started)
+			player:SetAttribute("GiftsClaimed", table.concat(view.claimed, ","))
 		end,
 		pay = function(player, reward)
 			local data = saves.get(player)
-			if not data then
-				return false
-			end
-			if reward.trains then
-				local gain = gainOf(player, data) * reward.trains
-				economy:apply(
-					player,
-					data,
-					{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
-				)
-				questProgress(player, data, "earn", gain)
-			elseif reward.spin then
-				for _ = 1, reward.spin do
-					spinActions.extraSpin(player, data, nil)
-				end
-			elseif reward.pet then -- a full inventory keeps the slot open until there's room
-				local added = inventory:add(data, reward.pet)
-				inventorySync:FireClient(player, data.inventory)
-				return added ~= nil
-			else
-				payReward(player, data, reward, "Gameplay")
-			end
-			return true
+			return data ~= nil and Gifts.pay(giftPay, player, data, reward)
 		end,
 	})
 	remote("ClaimGift", { `integer(1,{#Rules.gifts(Config)})` }, function(player, _, slot)

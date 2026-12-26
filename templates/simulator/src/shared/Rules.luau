@@ -1558,8 +1558,9 @@ end
 
 -- Playtime gifts (#888, spec `playtime`, optional: read untyped): a grid of slots that open at
 -- `at` minutes of this session; each pays its reward once a session. The session's state is
--- server-only, { started = server seconds, claimed = { [slot] = true } }: GiftSync sends it to
--- the HUD, which counts down from workspace:GetServerTimeNow(); ClaimGift(slot) is the intent.
+-- server-only, { started = server seconds, claimed = { [slot] = true } }: GiftSync sends the
+-- HUD { started, claimed = { slot, ... } } (Gifts.view, also the GiftsStarted / GiftsClaimed
+-- attributes), counted down from workspace:GetServerTimeNow(); ClaimGift(slot) is the intent.
 -- A reward is { trains } (Breeze through the gain path), { currency, amount }, { boost,
 -- minutes }, { spin } (extra wheel spins) or { pet } (an `exclusive` critter).
 function Rules.gifts(config: any): { any }
