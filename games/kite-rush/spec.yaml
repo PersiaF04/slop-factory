@@ -133,6 +133,8 @@ rings: { every: 60, open: 20, count: 5, radius: 8, pay: 20, full: 2, rare: 0.05 
 # slot crafts a kite.
 workshop:
   dropChance: 0.1
+  # One Rare or Legendary drop in 20 comes shiny, at 1.5 times its bonus in a kite.
+  shiny: { chance: 0.05, mult: 1.5, rarities: [Rare, Legendary] }
   parts:
     - { id: patch_sail, name: Patchwork Sail, slot: sail, rarity: Common, bonus: 0.05 }
     - { id: storm_silk_sail, name: Storm Silk Sail, slot: sail, rarity: Rare, bonus: 0.15 }

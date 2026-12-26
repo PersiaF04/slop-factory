@@ -586,6 +586,11 @@ return {
 				slot = "charm",
 			},
 		},
+		shiny = {
+			chance = 0.05,
+			mult = 1.5,
+			rarities = { "Rare", "Legendary" },
+		},
 	},
 	zones = {
 		{ bonus = 0, cost = 0, id = "meadow", name = "Meadow" },

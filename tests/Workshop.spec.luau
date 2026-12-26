@@ -184,4 +184,24 @@ return function(t)
 			t.expect(count(ring) == 1, "the Sky Rings pay drops after its rare critter")
 		end
 	)
+
+	t.test("Kite Rush's shiny block is valid and the server rolls it on each drop", function()
+		local kite = require("../games/kite-rush/Config")
+		local rarities = {}
+		for _, rarity in kite.collection.rarities do
+			table.insert(rarities, rarity.name)
+		end
+		local errors = Workshop.validate(kite.workshop, rarities)
+		t.expect(kite.workshop.shiny ~= nil and #errors == 0, table.concat(errors, "; "))
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		t.expect(
+			string.find(server, "Workshop.isShiny(Config.workshop, part, math.random())", 1, true)
+				~= nil,
+			"a dropped part rolls shiny"
+		)
+		t.expect(
+			string.find(server, "table.insert(ids, part.id .. Workshop.SHINY)", 1, true) ~= nil,
+			"CraftKite takes the shiny ids"
+		)
+	end)
 end
