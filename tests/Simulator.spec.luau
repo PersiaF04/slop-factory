@@ -207,6 +207,8 @@ return function(t)
 		t.expect(Rules.abbreviate(999) == "999" and Rules.abbreviate(1250) == "1.2K")
 		t.expect(Rules.abbreviate(3_460_000) == "3.4M" and Rules.abbreviate(5.6e9) == "5.6B")
 		t.expect(Rules.abbreviate(7.8e12) == "7.8T" and Rules.abbreviate(0) == "0")
+		t.expect(Rules.abbreviate(4.2e15) == "4.2Qa" and Rules.abbreviate(2.5e21) == "2.5Sx")
+		t.expect(Rules.abbreviate(3.3e33) == "3.3Dc" and Rules.abbreviate(9.9e35) == "990.0Dc")
 	end)
 
 	t.test("eggs: luck from passes, paid only when Robux buys the currency, direct buys", function()
