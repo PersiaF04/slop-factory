@@ -28,19 +28,59 @@ return {
 		daily = {
 			picks = 3,
 			pool = {
-				{ id = "train50", kind = "train", goal = 50, reward = { currency = "Breeze", amount = 500 } },
-				{ id = "earn2000", kind = "earn", goal = 2000, reward = { currency = "Gems", amount = 10 } },
-				{ id = "hatch1", kind = "hatch", goal = 1, reward = { currency = "Breeze", amount = 1000 } },
-				{ id = "play10", kind = "playMinutes", goal = 10, reward = { boost = "breeze", minutes = 15 } },
+				{
+					id = "train50",
+					kind = "train",
+					goal = 50,
+					reward = { currency = "Breeze", amount = 500 },
+				},
+				{
+					id = "earn2000",
+					kind = "earn",
+					goal = 2000,
+					reward = { currency = "Gems", amount = 10 },
+				},
+				{
+					id = "hatch1",
+					kind = "hatch",
+					goal = 1,
+					reward = { currency = "Breeze", amount = 1000 },
+				},
+				{
+					id = "play10",
+					kind = "playMinutes",
+					goal = 10,
+					reward = { boost = "breeze", minutes = 15 },
+				},
 			},
 		},
 		weekly = {
 			picks = 3,
 			pool = {
-				{ id = "train2k", kind = "train", goal = 2000, reward = { currency = "Breeze", amount = 25000 } },
-				{ id = "hatch10", kind = "hatch", goal = 10, reward = { boost = "luck", minutes = 30 } },
-				{ id = "zone1", kind = "unlockZone", goal = 1, reward = { currency = "Gems", amount = 50 } },
-				{ id = "rebirth1", kind = "rebirth", goal = 1, reward = { currency = "Gems", amount = 100 } },
+				{
+					id = "train2k",
+					kind = "train",
+					goal = 2000,
+					reward = { currency = "Breeze", amount = 25000 },
+				},
+				{
+					id = "hatch10",
+					kind = "hatch",
+					goal = 10,
+					reward = { boost = "luck", minutes = 30 },
+				},
+				{
+					id = "zone1",
+					kind = "unlockZone",
+					goal = 1,
+					reward = { currency = "Gems", amount = 50 },
+				},
+				{
+					id = "rebirth1",
+					kind = "rebirth",
+					goal = 1,
+					reward = { currency = "Gems", amount = 100 },
+				},
 			},
 		},
 	},
