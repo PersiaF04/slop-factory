@@ -3,6 +3,7 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local Perks = require("../templates/simulator/src/shared/RebirthPerks")
+local Rules = require("../templates/simulator/src/shared/Rules")
 
 return function(t)
 	local kite = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
@@ -57,5 +58,17 @@ return function(t)
 			t.expect(Perks.title(50 * (i + 2)) == expected, `rebirth {50 * (i + 2)} is {expected}`)
 		end
 		t.expect(Perks.title(50 * (#titles + 3)) == titles[1], "the list cycles")
+	end)
+
+	t.test("perkLine labels every spec rung for the card ladder", function()
+		for _, rung in kite.rebirth.perks do
+			local line = Rules.perkLine(rung)
+			t.expect(#line > 0 and line ~= rung.perk, `{rung.perk} has a real label`)
+		end
+		t.expect(Rules.perkLine({ perk = "critterSlot", at = 1 }) == "+1 critter slot")
+		t.expect(Rules.perkLine({ perk = "critterSlot", at = 9, amount = 2 }) == "+2 critter slots")
+		t.expect(Rules.perkLine({ perk = "eggLuck", at = 5, amount = 0.1 }) == "+10% hatch luck")
+		t.expect(Rules.perkLine({ perk = "title", at = 150 }) == "A new title")
+		t.expect(Rules.perkLine({ perk = "unknown", at = 1 }) == "unknown", "fallback is the id")
 	end)
 end

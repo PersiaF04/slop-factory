@@ -41,11 +41,25 @@ local function rig(data: any)
 		PlayerRemoving = left,
 	}
 	local handlers = {}
+	-- @lune/roblox's ProximityPrompt has no Triggered signal; the spec fakes just that class.
+	local rbx = table.clone(roblox)
+	rbx.Instance = {
+		new = function(class, parent)
+			if class == "ProximityPrompt" then
+				return {
+					Triggered = {
+						Connect = function(_, _fn) end,
+					},
+				}
+			end
+			return roblox.Instance.new(class, parent)
+		end,
+	}
 	local afk = Afk.start({
 		config = CONFIG,
 		rules = Rules,
 		mapKit = MapKit,
-		rbx = roblox,
+		rbx = rbx,
 		workspace = workspace,
 		players = players,
 		saves = {
@@ -171,6 +185,28 @@ return function(t)
 			saw = saw or (f.name == "AfkSync" and f.args[2] == "spin" and f.args[3] == "Nice")
 		end
 		t.expect(saw, "the spin's prize reaches the HUD")
+	end)
+
+	t.test("Breeze Pop pays a tapped orb once and fades an untapped one", function()
+		local r = rig({ lastSeen = os.time() })
+		local who = r.join()
+		r.afk.sessions[who].popIn = 0
+		r.afk.tick()
+		local orb = r.afk.orbs[who]
+		t.expect(orb ~= nil, "the clocked orb rises")
+		t.expect(orb.part.Name == "BreezePop", "a breeze orb on the pad")
+		r.afk.pop(who)
+		-- 6 trains x gain 10; the pop is spent and the clock restarts.
+		t.expect(r.paid() > 0 and r.afk.orbs[who] == nil, "the tap pockets the orb")
+		t.expect(r.afk.sessions[who].popIn == Rules.AFK_ISLAND.popEvery, "the clock restarts")
+		r.afk.sessions[who].popIn = 0
+		r.afk.tick()
+		local faded = r.afk.orbs[who]
+		t.expect(faded ~= nil, "the next orb rises")
+		r.afk.sessions[who].elapsed = faded.at + Rules.AFK_ISLAND.popFor
+		r.afk.tick()
+		t.expect(r.afk.orbs[who] == nil, "an untapped orb drifts off")
+		t.expect(r.afk.sessions[who].popIn == Rules.AFK_ISLAND.popEvery, "and the clock restarts")
 	end)
 
 	t.test("AfkBack teleports to the start place; leaving releases the visit", function()

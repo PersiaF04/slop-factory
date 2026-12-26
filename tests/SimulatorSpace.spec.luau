@@ -49,4 +49,51 @@ return function(t)
 		)
 		t.expect(Space.isHigh(Space.BASE_Y) and not Space.isHigh(300))
 	end)
+
+	-- The client swap (#977): starry sky + Moon gravity while up there, all restored below.
+	t.test("SpaceSky swaps the sky at height and gravity on the Moon", function()
+		local SpaceSky = require("../templates/simulator/src/client/SpaceSky")
+		local v3, c3 = roblox.Vector3.new, roblox.Color3.new
+		local islands = Space.islands(config)
+		local moon = islands[1] -- kite-rush's first space zone is the lowGravity Moon
+		local other = islands[2]
+		local character = roblox.Instance.new("Model")
+		local root = roblox.Instance.new("Part")
+		root.Name, root.Parent = "HumanoidRootPart", character
+		local lighting =
+			{ ClockTime = 14, FogEnd = 1000, FogColor = c3(1, 1, 1), Ambient = c3(0.5, 0.5, 0.5) }
+		local skyParent = roblox.Instance.new("Folder")
+		local ws = { Gravity = 196.2 }
+		local step
+		local st = SpaceSky.start({
+			config = config,
+			space = Space,
+			lighting = lighting,
+			skyParent = skyParent,
+			workspace = ws,
+			player = { Character = character },
+			rbx = roblox,
+			onStep = function(fn)
+				step = fn
+			end,
+		})
+		root.Position = v3(0, 5, 0)
+		step()
+		t.expect(st.space == false and st.sky == nil, "day sky on the ground")
+		root.Position = v3(moon.x, moon.y + 10, moon.z)
+		step()
+		t.expect(st.space == true, "in space on the Moon")
+		t.expect(st.sky ~= nil and st.sky.StarCount == SpaceSky.STARS, "starry Sky mounted")
+		t.expect(st.sky.Parent == skyParent, "Sky under Lighting")
+		t.expect(lighting.ClockTime == 0, "midnight")
+		t.expect(ws.Gravity == SpaceSky.LOW_GRAVITY, "Moon gravity")
+		root.Position = v3(other.x, other.y + 10, other.z)
+		step()
+		t.expect(ws.Gravity == 196.2, "normal gravity off the Moon")
+		t.expect(st.sky ~= nil, "still starry on another island")
+		root.Position = v3(0, 5, 0)
+		step()
+		t.expect(st.sky == nil and lighting.ClockTime == 14, "day restored below")
+		t.expect(ws.Gravity == 196.2, "gravity restored")
+	end)
 end

@@ -568,11 +568,111 @@ local function buildMesh(m, meshName)
 	return 4
 end
 
+-- Event kites (#981), original and code-built: a disc frisbee, a cartoon hammer with lightning
+-- bolts and a tin cape. Each returns its tail length, like BUILD.
+local EVENT_BUILD = {
+	frisbee = function(m)
+		local flat = CFrame.Angles(0, math.rad(90), 0) -- the disc faces the player
+		part(m, CYL, Vector3.new(0.5, 5, 5), Color3.fromRGB(60, 70, 95), flat)
+		local rim = { Material = Enum.Material.Neon }
+		part(m, CYL, Vector3.new(0.4, 5.5, 5.5), C.purple, CFrame.new(0, 0, 0.1) * flat, rim)
+		part(m, CYL, Vector3.new(0.6, 1.6, 1.6), C.steel, CFrame.new(0, 0, -0.1) * flat)
+		return 0
+	end,
+	hammer = function(m)
+		part(m, BLOCK, Vector3.new(4, 2.4, 2.4), C.steel, CFrame.new(0, 1.4, 0))
+		part(m, BLOCK, Vector3.new(0.6, 4, 0.6), C.bread, CFrame.new(0, -1.4, 0))
+		local bolt = { Material = Enum.Material.Neon }
+		for _, x in { -1, 1 } do
+			for i, y in { 2.6, 1.6, 0.6 } do
+				local tilt = CFrame.Angles(0, 0, math.rad(x * (if i % 2 == 0 then -35 else 35)))
+				local at = CFrame.new(x * (2.6 + i * 0.3), y, 0) * tilt
+				part(m, BLOCK, Vector3.new(0.3, 1.2, 0.2), C.yellow, at, bolt)
+			end
+		end
+		return 3
+	end,
+	cloak = function(m)
+		local foil = { Material = Enum.Material.Foil }
+		part(m, BLOCK, Vector3.new(4.4, 5, 0.15), C.steel, CFrame.new(0, -0.4, 0), foil)
+		part(m, BLOCK, Vector3.new(3, 0.5, 0.3), C.purple, CFrame.new(0, 2.2, -0.1))
+		for _, x in { -1.6, 1.6 } do
+			part(m, BALL, Vector3.one * 0.9, C.steel, CFrame.new(x, 2.2, -0.1), foil)
+		end
+		return 4
+	end,
+}
+
+-- The Cloak's crinkly silver foil trail, on the character's root (every client draws it).
+local function foilTrail(root, on)
+	for _, name in { "FoilTrail", "FoilTop", "FoilBottom" } do
+		local old = root:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	if not on then
+		return
+	end
+	local trail = Instance.new("Trail")
+	trail.Name = "FoilTrail"
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Name, a1.Name = "FoilTop", "FoilBottom"
+	a0.Position, a1.Position = Vector3.new(0, 1.5, 0.6), Vector3.new(0, -1.5, 0.6)
+	trail.Attachment0, trail.Attachment1 = a0, a1
+	trail.Lifetime, trail.LightEmission, trail.MinLength = 0.7, 0.5, 0.2
+	trail.Color = ColorSequence.new(C.white, C.steel)
+	local crinkle = {} -- jagged width: the foil crumples along its length
+	for i = 0, 8 do
+		table.insert(crinkle, NumberSequenceKeypoint.new(i / 8, 0.1 + (i % 2) * 0.35))
+	end
+	trail.Transparency, trail.WidthScale = NumberSequence.new(0.1, 1), NumberSequence.new(crinkle)
+	trail.Parent = root
+	a0.Parent, a1.Parent = root, root
+end
+
 local kites = {}
 
 local function colours(player)
 	local list = { C.red, C.yellow, C.blue, C.green, C.pink, C.purple }
 	return list[player.UserId % #list + 1], list[(player.UserId + 2) % #list + 1]
+end
+
+-- Rainbow Trail pass (cosmetic only): a full-spectrum trail on the kite and a tag over the
+-- owner's name. The server sets the RainbowTrail attribute from pass ownership.
+local TEXT = { rainbow = "🌈 Rainbow" }
+local function rainbow(core, player)
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	local old = head and head:FindFirstChild("RainbowTag")
+	if old then
+		old:Destroy()
+	end
+	if player:GetAttribute("RainbowTrail") ~= true then
+		return
+	end
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Position, a1.Position = Vector3.new(0, -1, 0), Vector3.new(0, 1, 0)
+	a0.Parent, a1.Parent = core, core
+	local keys = {}
+	for i = 0, 6 do
+		table.insert(keys, ColorSequenceKeypoint.new(i / 6, Color3.fromHSV(i / 7, 0.9, 1)))
+	end
+	local trail = Instance.new("Trail")
+	trail.Name, trail.Attachment0, trail.Attachment1 = "RainbowTrail", a0, a1
+	trail.Color, trail.Lifetime, trail.LightEmission = ColorSequence.new(keys), 1.2, 0.5
+	trail.Transparency = NumberSequence.new(0.1, 1)
+	trail.Parent = core
+	if head then
+		local tag = Instance.new("BillboardGui")
+		tag.Name, tag.Size, tag.StudsOffset =
+			"RainbowTag", UDim2.fromOffset(120, 28), Vector3.new(0, 3.2, 0)
+		local label = Instance.new("TextLabel")
+		label.Size, label.BackgroundTransparency, label.TextScaled = UDim2.fromScale(1, 1), 1, true
+		label.Text, label.TextColor3, label.Font = TEXT.rainbow, C.white, Enum.Font.GothamBold
+		local fit = Instance.new("UITextSizeConstraint")
+		fit.MinTextSize, fit.MaxTextSize, fit.Parent = 14, 24, label
+		label.Parent, tag.Parent = tag, head
+	end
 end
 
 local function dress(kite, player, tier)
@@ -582,12 +682,18 @@ local function dress(kite, player, tier)
 	local a, b = colours(player)
 	local model = Instance.new("Model")
 	model.Name = "Kite_" .. player.Name
-	local tailCount = tier.mesh and buildMesh(model, tier.mesh) or BUILD[tier.name](model, a, b)
+	local event = eventOf(player)
+	event = event and EVENT_BUILD[event.id] and event
+	local name = if event then event.id else tier.name
+	local tailCount = if event
+		then EVENT_BUILD[event.id](model)
+		else tier.mesh and buildMesh(model, tier.mesh) or BUILD[tier.name](model, a, b)
+	foilTrail(kite.root, event and event.trail)
 	kite.parts = model:GetChildren()
 	kite.tail = {}
 	for i = 1, tailCount do
-		local dragon = tier.name == "Sky Dragon"
-		local bubble = tier.name == "Spin-Cycle Washer"
+		local dragon = name == "Sky Dragon"
+		local bubble = name == "Spin-Cycle Washer"
 		local bow = part(
 			model,
 			if dragon or bubble then BALL else BLOCK,
@@ -633,8 +739,9 @@ local function dress(kite, player, tier)
 			trail.Parent = core
 		end
 	end
+	rainbow(kite.parts[1], player)
 	model.Parent = workspace
-	kite.model, kite.tier, kite.dragon = model, tier, tier.name == "Sky Dragon"
+	kite.model, kite.tier, kite.dragon = model, tier, name == "Sky Dragon"
 end
 
 -- A pop-up when the local player's kite changes: its name and what it lets them do.
@@ -816,6 +923,12 @@ local function track(player)
 		task.spawn(onCharacter, player.Character)
 	end
 	player.CharacterAdded:Connect(onCharacter)
+	player:GetAttributeChangedSignal("RainbowTrail"):Connect(function()
+		local kite = kites[player]
+		if kite then
+			dress(kite, player, kite.tier)
+		end
+	end)
 	player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 		local kite = kites[player]
 		if kite then
@@ -824,8 +937,11 @@ local function track(player)
 	end)
 	player:GetAttributeChangedSignal("EventKite"):Connect(function()
 		local kite = kites[player]
-		if kite and player == me then
-			setAbilities(kite.index)
+		if kite then
+			dress(kite, player, kite.tier) -- every client flies the event kite's look
+			if player == me then
+				setAbilities(kite.index)
+			end
 		end
 	end)
 	player:GetAttributeChangedSignal("Upgrade"):Connect(function()

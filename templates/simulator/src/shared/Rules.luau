@@ -137,26 +137,66 @@ function Rules.hatch(
 	return inventory:add(data, roll())
 end
 
--- Summed bonus of the passes the player owns (`owns(passId)`), for the "pass" source.
-function Rules.passBonus(config: any, owns: (passId: number) -> boolean): number
-	local bonus = 0
+-- One perk summed over the passes the player owns (`owns(passId)`): a number adds itself and
+-- `true` counts 1; with `value`, a pass counts 1 when its perk equals it (a cosmetic's name).
+-- A pass with `id = 0` is not on Roblox yet, so it is never owned and never looked up.
+function Rules.passPerk(
+	config: any,
+	owns: (passId: number) -> boolean,
+	key: string,
+	value: any?
+): number
+	local total = 0
 	for _, pass in config.monetization.passes do
-		if pass.perk.bonus and owns(pass.id) then
-			bonus += pass.perk.bonus
+		local perk = pass.perk[key]
+		if perk ~= nil and pass.id ~= 0 and (value == nil or perk == value) and owns(pass.id) then
+			total += if type(perk) == "number" and value == nil then perk else 1
 		end
 	end
-	return bonus
+	return total
+end
+
+-- Summed bonus of the passes the player owns, for the "pass" source.
+function Rules.passBonus(config: any, owns: (passId: number) -> boolean): number
+	return Rules.passPerk(config, owns, "bonus")
 end
 
 -- Egg luck (see framework Odds): 1 plus every owned pass's `luck` perk.
 function Rules.luck(config: any, owns: (passId: number) -> boolean): number
-	local luck = 1
-	for _, pass in config.monetization.passes do
-		if pass.perk.luck and owns(pass.id) then
-			luck += pass.perk.luck
-		end
-	end
-	return luck
+	return 1 + Rules.passPerk(config, owns, "luck")
+end
+
+-- Equip slots: the spec's base, the rebirth critterSlot perks and the +3 Pet Slots pass.
+function Rules.equipSlots(config: any, rebirthSlots: number, passSlots: number): number
+	return config.inventory.slots + rebirthSlots + passSlots
+end
+
+-- Rebirth Rocket (`rebirthGain`): a rebirth counts 1 + gain. The count stays whole (zone gates,
+-- milestone perks and the OrderedDataStore board need it) and the fraction carries over in
+-- data.rebirthCarry, so 0.5 adds 1 then 2. Returns the rebirths to add beyond the framework's 1.
+function Rules.rebirthExtra(data: any, gain: number): number
+	local total = gain + (data.rebirthCarry or 0)
+	local extra = math.floor(total + 1e-9)
+	local carry = total - extra
+	data.rebirthCarry = if carry > 1e-9 then carry else nil
+	return extra
+end
+
+-- Double Static (`eventCurrency`): every event-currency earn times 1 + the owned perk.
+function Rules.eventEarn(amount: number, perk: number): number
+	return math.floor(amount * (1 + perk))
+end
+
+-- Fast Hatch (`fastHatch`): half the hatch cooldown and reveal, and three eggs a tap.
+Rules.HATCH = { cooldown = 1, fast = 0.5, triple = 3 }
+function Rules.hatchCooldown(fast: boolean): number
+	return Rules.HATCH.cooldown * (if fast then Rules.HATCH.fast else 1)
+end
+function Rules.hatchReveal(seconds: number, fast: boolean): number
+	return seconds * (if fast then Rules.HATCH.fast else 1)
+end
+function Rules.hatchCount(triple: boolean?, fast: boolean): number
+	return if triple and fast then Rules.HATCH.triple else 1
 end
 
 -- An egg is a paid random item when its currency can be bought with Robux (a product grants it).
@@ -681,6 +721,7 @@ Rules.HUD_TEXT = {
 	journey = "🪁 Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",
+	equipped = "Your critters - %d/%d equipped, tap to equip",
 	go = "Go",
 	hatch = "Hatch a random critter",
 	perTap = "x%s %s per tap",
@@ -755,6 +796,7 @@ Rules.AFK_TEXT = {
 	banner = "AFK +%s · gift %d:%02d", -- terse: the slot fits 22 characters on a phone
 	paid = "AFK Cloud paid +%s %s",
 	gift = "AFK Gift: +%s %s banked",
+	go = "Go AFK", -- the cloud pad's hop to the AFK island place (#972)
 }
 
 -- Whether `pos` (a HumanoidRootPart.Position) is on the pad: its footprint plus a small
@@ -800,6 +842,9 @@ Rules.AFK_ISLAND = {
 	spinEvery = 600, -- a free wheel spin every 10 minutes on the island
 	cap = 3600, -- trickle seconds paid per session, through the last chest's minute
 	stay = 1080, -- the nudge shows this far into a visit, ahead of the kick
+	popEvery = 60, -- a breeze orb pops up each minute of a visit
+	popFor = 10, -- ...and drifts off after this many seconds untapped
+	popTrains = 6, -- its pocketful of trains, scaled by the player's gain
 	chests = {
 		{ at = 300, trains = 30 },
 		{ at = 900, trains = 120 },
@@ -811,6 +856,7 @@ Rules.AFK_ISLAND_TEXT = {
 	clock = "AFK Island %d:%02d",
 	chest = "Chest %d",
 	paid = "+%s %s",
+	pop = "Pop!",
 	prize = "%s +%s %s",
 	spin = "Spin in %d:%02d",
 	spinReady = "Free spin!",
@@ -827,6 +873,7 @@ function Rules.afkIsland(): any
 		paid = 0,
 		chests = {},
 		spinIn = Rules.AFK_ISLAND.spinEvery,
+		popIn = Rules.AFK_ISLAND.popEvery,
 	}
 end
 
@@ -844,6 +891,9 @@ function Rules.afkIslandSecond(session: any, gain: number): number
 	end
 	if session.spinIn > 0 then
 		session.spinIn -= 1
+	end
+	if session.popIn > 0 then
+		session.popIn -= 1
 	end
 	return pay
 end
@@ -903,6 +953,9 @@ Rules.TEMPEST_TEXT = {
 	title = '"%s" title',
 	hat = "the %s hat",
 	boost = "×%d Breeze %d min",
+	kite = "%s ×%s", -- an event kite's Shop row: its name and bonus
+	equip = "Equip",
+	flying = "Flying",
 	icons = {
 		glideChunk = "🧩",
 		earnEvent = "⚡",
@@ -1334,6 +1387,29 @@ function Rules.actions(
 			return true
 		end,
 	}
+end
+
+-- The Rebirth card's ladder labels (#976): one line per spec `rebirth.perks` rung.
+function Rules.perkLine(rung: any): string
+	local amount = rung.amount or 1
+	if rung.perk == "critterSlot" then
+		return `+{amount} critter slot{if amount == 1 then "" else "s"}`
+	elseif rung.perk == "autoTrain" then
+		return "Auto-train"
+	elseif rung.perk == "eggLuck" then
+		return `+{math.floor(amount * 100)}% hatch luck`
+	elseif rung.perk == "kiteTrail" then
+		return "Kite trail"
+	elseif rung.perk == "dailySpin" then
+		return `+{amount} daily spin{if amount == 1 then "" else "s"}`
+	elseif rung.perk == "goldenBreeze" then
+		return "Golden Breeze"
+	elseif rung.perk == "cosmicRebirth" then
+		return "Cosmic Rebirth"
+	elseif rung.perk == "title" then
+		return "A new title"
+	end
+	return tostring(rung.perk)
 end
 
 return Rules
