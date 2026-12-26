@@ -97,6 +97,16 @@ if Space.islands(Config)[1] then
 	})
 end
 
+-- Next-update board (#888): the spawn board's "NotifyMe" prompt RSVPs to the Roblox
+-- Experience Event — the server sets NextUpdateEvent on workspace; only a client may call
+-- PromptRSVPToEventAsync, so the answer lives here (devin-3's #1071 pattern).
+game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
+	local eventId = workspace:GetAttribute("NextUpdateEvent")
+	if prompt.Name == "NotifyMe" and eventId then
+		game:GetService("SocialService"):PromptRsvpToEventAsync(eventId)
+	end
+end)
+
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
