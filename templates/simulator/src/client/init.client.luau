@@ -1554,6 +1554,7 @@ local NOTICES, notes =
 		"pinata",
 		"raid",
 		"boost", -- the paid 2x Breeze / 2x Luck timers
+		"hurricane", -- MEGA HURRICANE warn/countdown (#888)
 		"event", -- ambient countdowns sit last: any live notice preempts them
 	}, {}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
@@ -2629,6 +2630,16 @@ task.spawn(function()
 					else ""
 				else nil,
 			"#ff7a5c"
+		)
+		-- MEGA HURRICANE (#888): the server publishes HurricaneAt for the next (or live)
+		-- storm; the banner shows inside the warn window and while it blows.
+		local hurricaneAt = workspace:GetAttribute("HurricaneAt")
+		note(
+			"hurricane",
+			if Rules.hurricane(Config) and hurricaneAt
+				then Rules.hurricaneBanner(Config, hurricaneAt, now)
+				else nil,
+			"#8be2ff"
 		)
 		task.wait(1)
 	end
