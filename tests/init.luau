@@ -80,6 +80,7 @@ local SPECS = {
 	Odds = require("./Odds.spec"),
 	Panels = require("./Panels.spec"),
 	Theme = require("./Theme.spec"),
+	Ui = require("./Ui.spec"),
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
 	Tame = require("./Tame.spec"),
