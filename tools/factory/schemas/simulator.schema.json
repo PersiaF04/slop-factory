@@ -185,7 +185,20 @@
         "baseCost": { "type": "integer", "minimum": 1 },
         "growth": { "type": "number", "minimum": 1 },
         "bonusPerRebirth": { "type": "number", "minimum": 0 },
-        "reset": { "type": "array", "items": { "type": "string" } }
+        "reset": { "type": "array", "items": { "type": "string" } },
+        "perks": {
+          "type": "array",
+          "$comment": "Milestone perks (#976): { at, perk, amount? }, stacked; titles every 50 past 100 are generated",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["at", "perk"],
+            "properties": {
+              "at": { "type": "integer", "minimum": 1 },
+              "perk": { "enum": ["critterSlot", "autoTrain", "eggLuck", "kiteTrail", "dailySpin", "goldenBreeze", "cosmicRebirth"] },
+              "amount": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          }
+        }
       }
     },
     "collection": { "type": "object", "required": ["rarities", "collectibles"] },
