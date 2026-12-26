@@ -1,0 +1,20 @@
+# Skit 4 of the Tempest Shorts (#982): before and after — the neat islands tear into the
+# Patchwork Sky behind the actors (calm -> hijack -> chaos -> stare -> card).
+id: map-broke
+title: "In this town, the map broke."
+aspect: "9:16"
+actors:
+  - { id: narrator, voice: "pNInz6obpgDQGcFmaJgB", look: "cardigan, clipboard, dead eyes" }
+  - { id: gerald, voice: "MF3mGyEYCl7XYWbV9V6O", look: "sneakers, no kite, too happy" }
+  - { id: sovereign, voice: "ErXwobaYiN019PkySvjV", look: "saucepan helmet, foil cape" }
+shots:
+  - { actor: narrator, line: "In this town, the map is normal.", emotion: deadpan, camera: close, duration: 2.5, beat: calm }
+  - { actor: narrator, line: "Eight islands. Nothing weird.", emotion: deadpan, camera: aerial, duration: 2.5, beat: calm, gesture: glide }
+  - { actor: gerald, line: "I love normal islands!", emotion: cheerful, camera: medium, duration: 2.0, beat: calm, gesture: laugh }
+  - { actor: sovereign, line: "Normal is cancelled!", emotion: menacing, camera: aerial, duration: 2.0, beat: hijack, fx: glitch }
+  - { actor: narrator, line: "The islands are... tearing.", emotion: panic, camera: wide, duration: 2.5, beat: chaos, fx: shake }
+  - { actor: sovereign, line: "Behold! The Patchwork Sky!", emotion: smug, camera: aerial, duration: 2.5, beat: chaos, gesture: swirl, fx: clang }
+  - { actor: narrator, line: "Critters fly past. Screaming.", emotion: deadpan, camera: wide, duration: 2.5, beat: chaos, fx: shake }
+  - { actor: gerald, line: "My house is upside down!", emotion: panic, camera: close, duration: 2.0, beat: chaos, gesture: panic, fx: punch }
+  - { actor: sovereign, line: "In this town... it's MY town. This weekend.", emotion: menacing, camera: close, duration: 3.0, beat: stare, fx: punch }
+  - { actor: narrator, line: "Kite Rush. The Patchwork Sky. This weekend.", emotion: deadpan, camera: wide, duration: 2.5, beat: card }

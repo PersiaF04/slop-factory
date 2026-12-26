@@ -220,6 +220,13 @@ fuse:
   forms:
     - { id: golden, name: Golden, chance: 0.8, power: 1.5 }
     - { id: storm_charged, name: Storm-Charged, chance: 0.2, power: 2.5 }
+# Enchant altar (#888): one enchant per critter, paid in the shards fusing pays.
+enchant:
+  currency: Shards
+  enchants:
+    - { id: breeze, name: Breeze III, cost: 10, bonus: 0.3 }
+    - { id: luck, name: Luck II, cost: 15, bonus: 1 }
+    - { id: giant, name: Giant Size, cost: 20 }
 codes:
   - { code: LIFTOFF, reward: { currency: Breeze, amount: 250 } }
   - { code: TAILWIND, reward: { pet: gale_moth } }
