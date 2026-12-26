@@ -2228,6 +2228,22 @@ if raceSpec then
 	local function rootPart(): BasePart?
 		return player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart
 	end
+	-- The live place pill under the goal line, and the podium pop-up on your finish.
+	local raceLine = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.raceLine)
+	raceLine.BackgroundTransparency = 0
+	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, raceLine)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, raceLine)
+	local raceWon = make("TextLabel", {
+		TextScaled = true,
+		TextWrapped = true,
+		Visible = false,
+	}, gui, Slots.raceWon)
+	raceWon.BackgroundTransparency = 0
+	raceWon.TextColor3 = Color3.new(1, 1, 1)
+	make("UITextSizeConstraint", { MinTextSize = 14 }, raceWon)
+	make("UICorner", { CornerRadius = UDim.new(0, 20) }, raceWon)
+	make("UIStroke", { Thickness = 4 }, raceWon)
+	local shownPlace = 0 -- the podium card flashes once per round
 	raceSync.OnClientEvent:Connect(function(state)
 		if state.phase == "lobby" then
 			note("race", string.format(Rules.RACE_TEXT.lobby, math.ceil(state.left)))
@@ -2249,9 +2265,48 @@ if raceSpec then
 				dist += if math.abs(gap) > 30 then gap else gap * 0.4
 				lane, alt = state.you.lane, state.you.alt
 				slow, boost = state.you.slow, state.you.boost
+				local rank = 1
+				for i, row in state.board or {} do
+					if row.player == player then
+						rank = i
+					end
+				end
+				raceLine.Text = string.format(Rules.RACE_TEXT.place, rank, #(state.board or {}))
+					.. " "
+					.. string.format(Rules.RACE_TEXT.progress, math.floor(dist), raceSpec.course)
+				raceLine.BackgroundColor3 = if state.you.slow
+					then Color3.fromHex("#b02a37")
+					elseif state.you.boost then Color3.fromHex("#2a8c4a")
+					else shade
+				raceLine.Visible = true
+				if state.you.place and state.you.place ~= shownPlace then
+					shownPlace = state.you.place
+					local pot = Rules.racePrizes(Config)
+					local label = Rules.RACE_TEXT.podium[state.you.place] or `{state.you.place}th`
+					local top = {}
+					for i = 1, math.min(3, #(state.board or {})) do
+						top[i] = `{Rules.RACE_TEXT.podium[i]} {state.board[i].player.Name}`
+					end
+					local prize = pot.prizes[state.you.place]
+					raceWon.Text = (
+						if prize
+							then string.format(Rules.RACE_TEXT.win, label, prize, pot.currency)
+							else label
+					)
+						.. "\n"
+						.. table.concat(top, " · ")
+					raceWon.BackgroundColor3 = if state.you.place <= #pot.prizes
+						then Color3.fromHex(env.theme.accent)
+						else shade
+					raceWon.Visible = true
+					task.delay(8, function()
+						raceWon.Visible = false
+					end)
+				end
 			end
 		elseif racing then
 			racing = false
+			raceLine.Visible, shownPlace = false, 0
 			local root = rootPart()
 			if root then
 				root.Anchored = false -- back on the pad when the round ends
