@@ -130,7 +130,8 @@ function SkyRings.critter(config: any, zoneId: string, pick: number): string?
 	local rarities, ids = config.collection.rarities, {}
 	for _, critter in config.collection.collectibles do
 		local zone = critter.zone or config.zones[1].id
-		if zone == zoneId and critter.rarity ~= rarities[1].name then
+		local gift = (critter :: any).exclusive -- a gift-only critter never drops here (#888)
+		if zone == zoneId and critter.rarity ~= rarities[1].name and not gift then
 			table.insert(ids, critter.id)
 		end
 	end
