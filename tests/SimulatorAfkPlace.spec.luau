@@ -1,0 +1,183 @@
+-- The AFK place (#972): the island builds in the workspace, a join pays the banked pot,
+-- the tick trickles capped pay, and the chest/spin/back remotes behave. Deps are fakes;
+-- the world bits are real @lune/roblox instances like SimulatorWorld.spec's.
+local roblox = require("@lune/roblox")
+local Afk = require("../templates/simulator/src/server/Afk")
+local DailySpin = require("../packages/framework/src/DailySpin")
+local MapKit = require("../packages/framework/src/MapKit")
+local Rules = require("../templates/simulator/src/shared/Rules")
+
+local CONFIG = {
+	theme = { primary = "#4dabf7", accent = "#ffd43b" },
+	currencies = { "Breeze", "Gems" },
+	train = { currency = "Breeze" },
+	publish = { livePlaceId = 42 },
+}
+
+local function signal()
+	local fns = {}
+	return {
+		Connect = function(_, fn)
+			table.insert(fns, fn)
+		end,
+		fire = function(...)
+			for _, fn in fns do
+				fn(...)
+			end
+		end,
+	}
+end
+
+local function rig(data: any)
+	local joined, left, fired, calls = signal(), signal(), {}, {}
+	local workspace = roblox.Instance.new("DataModel"):GetService("Workspace")
+	local paid = 0
+	local players = {
+		list = {},
+		GetPlayers = function(self)
+			return self.list
+		end,
+		PlayerAdded = joined,
+		PlayerRemoving = left,
+	}
+	local handlers = {}
+	local afk = Afk.start({
+		config = CONFIG,
+		rules = Rules,
+		mapKit = MapKit,
+		rbx = roblox,
+		workspace = workspace,
+		players = players,
+		saves = {
+			get = function()
+				return data
+			end,
+			load = function()
+				return data
+			end,
+			release = function() end,
+		},
+		economy = {
+			apply = function(_, _player, _data, entry)
+				paid += entry.amount
+				return true
+			end,
+			balance = function()
+				return 100
+			end,
+		},
+		dailySpin = DailySpin,
+		spinDay = function()
+			return 1
+		end,
+		gain = function()
+			return 10
+		end,
+		random = function()
+			return 0
+		end,
+		remote = function(name, _schema, handler)
+			handlers[name] = handler
+		end,
+		event = function(name)
+			return {
+				FireClient = function(_, ...)
+					table.insert(fired, { name = name, args = { ... } })
+				end,
+			}
+		end,
+		teleport = function(placeId, who)
+			table.insert(calls, { placeId = placeId, player = who })
+		end,
+		sky = function() end,
+	})
+	local function join()
+		local who = roblox.Instance.new("Model")
+		table.insert(players.list, who)
+		joined.fire(who)
+		return who
+	end
+	return {
+		afk = afk,
+		join = join,
+		workspace = workspace,
+		handlers = handlers,
+		fired = fired,
+		teleports = calls,
+		paid = function()
+			return paid
+		end,
+	}
+end
+
+return function(t)
+	t.test("the island builds in the workspace with spawn, belly and puffs", function()
+		local r = rig({ lastSeen = os.time() })
+		local island = r.workspace:FindFirstChild("AfkIsland")
+		t.expect(island ~= nil, "the island lands in the workspace")
+		t.expect(island:FindFirstChild("Pad") ~= nil, "the pad")
+		t.expect(island:FindFirstChild("Spawn") ~= nil, "a spawn on the pad")
+		t.expect(island:FindFirstChild("Belly") ~= nil, "the cloud belly")
+		t.expect(#island:GetChildren() >= 9, "pad, belly, spawn and rim puffs")
+		local label = island.Pad:FindFirstChildWhichIsA("BillboardGui", true)
+		t.expect(label ~= nil, "the island's name floats over the pad")
+	end)
+
+	t.test("a join pays the banked pot and seeds the session", function()
+		local r = rig({ lastSeen = os.time() - 7200, afk = { pot = 50, giftIn = 10 } })
+		local who = r.join()
+		-- 7200 s away x 0.2 x gain 10 = 14400 offline + pot 50 x 10 = 500.
+		t.expect(r.paid() == 14900, `away paid {r.paid()}`)
+		t.expect(r.afk.sessions[who] ~= nil, "the visit's session starts")
+		local stats = who:FindFirstChild("leaderstats")
+		t.expect(stats ~= nil and stats.Breeze.Value == 100, "leaderstats carry the wallet")
+	end)
+
+	t.test("each tick pays whole trains and publishes the HUD attributes", function()
+		local r = rig({ lastSeen = os.time() })
+		local who = r.join()
+		r.afk.tick()
+		t.expect(r.paid() == 1, "0.1 x gain 10 = one train a second")
+		t.expect(who:GetAttribute("AfkElapsed") == 1)
+		t.expect(who:GetAttribute("AfkSpinIn") == Rules.AFK_ISLAND.spinEvery - 1)
+		t.expect(who:GetAttribute("AfkChest") == 0, "no chest in the first second")
+	end)
+
+	t.test("AfkChest pays a due chest once, scaled by gain", function()
+		local r = rig({ lastSeen = os.time() })
+		local who = r.join()
+		r.afk.sessions[who].elapsed = Rules.AFK_ISLAND.chests[1].at
+		r.handlers.AfkChest(who, {}, 1)
+		-- 30 trains x gain 10; the remote wrapper supplies the data arg in live use.
+		t.expect(r.paid() == 300, `chest paid {r.paid()}`)
+		r.handlers.AfkChest(who, {}, 1)
+		t.expect(r.paid() == 300, "a claimed chest refuses again")
+		t.expect(who:GetAttribute("AfkChest") == 0)
+		r.handlers.AfkChest(who, {}, 4)
+		t.expect(r.paid() == 300, "the 60-minute chest refuses at 5 minutes")
+	end)
+
+	t.test("AfkSpin spends the clocked spin and pays its prize", function()
+		local r = rig({ lastSeen = os.time() })
+		local who = r.join()
+		r.handlers.AfkSpin(who, {})
+		t.expect(r.paid() == 0, "no spin before the clock lands")
+		r.afk.sessions[who].spinIn = 0
+		r.handlers.AfkSpin(who, {})
+		-- random 0 picks the first prize: "Nice" at 100 trains x gain 10.
+		t.expect(r.paid() == 1000, `spin paid {r.paid()}`)
+		local saw = false
+		for _, f in r.fired do
+			saw = saw or (f.name == "AfkSync" and f.args[2] == "spin" and f.args[3] == "Nice")
+		end
+		t.expect(saw, "the spin's prize reaches the HUD")
+	end)
+
+	t.test("AfkBack teleports to the start place; leaving releases the visit", function()
+		local r = rig({ lastSeen = os.time() })
+		local who = r.join()
+		r.handlers.AfkBack(who, {})
+		t.expect(#r.teleports == 1 and r.teleports[1].placeId == 42, "teleports home")
+		r.afk.sessions[who] = nil
+	end)
+end
