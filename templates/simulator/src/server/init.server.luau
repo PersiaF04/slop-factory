@@ -1093,6 +1093,26 @@ if Config.fuse then
 	end)
 end
 
+-- Enchant altar (#888): one enchant per critter, charged in the fuse's Shards.
+if Config.enchant then
+	local enchantSync = Instance.new("RemoteEvent")
+	enchantSync.Name, enchantSync.Parent = "EnchantSync", remotes
+	local enchantIds = {}
+	for _, enchant in Config.enchant.enchants do
+		table.insert(enchantIds, enchant.id)
+	end
+	remote(
+		"EnchantCritter",
+		{ "string(0,16)", `enum({table.concat(enchantIds, "|")})` },
+		function(player, data, uid, enchantId)
+			if Rules.enchantCritter(Config, economy, player, data, uid, enchantId) then
+				inventorySync:FireClient(player, data.inventory)
+				enchantSync:FireClient(player, { enchant = enchantId })
+			end
+		end
+	)
+end
+
 -- A hand-built map in Workspace (games/<slug>/map/*.rbxm) tags its own Spawn and ZoneSpawn
 -- parts (`zone` attribute): Go lands on its islands, not the primitive pads, and players
 -- spawn on its hub, so the template's plaza spawn steps aside.

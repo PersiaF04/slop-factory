@@ -209,6 +209,36 @@ function Rules.fuseCritter(
 	return true, data.inventory[uids[1]].form
 end
 
+-- Enchant altar (#888): charges the enchant's `cost` of `enchant.currency` and stamps
+-- `enchant` on the item — one per critter, a second replaces the first.
+function Rules.enchantCritter(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	uid: string,
+	enchantId: string
+): (boolean, string?)
+	local cost = config.enchant and Enchant.cost(config.enchant, enchantId)
+	if not cost then
+		return false, "unknown enchant"
+	end
+	local item = data.inventory and data.inventory[uid]
+	if not item then
+		return false, "not owned"
+	end
+	local ok, reason = economy:apply(
+		owner,
+		data,
+		{ currency = config.enchant.currency, amount = -cost, reason = "Shop" }
+	)
+	if not ok then
+		return false, reason
+	end
+	item.enchant = enchantId
+	return true, nil
+end
+
 -- One perk summed over the passes the player owns (`owns(passId)`): a number adds itself and
 -- `true` counts 1; with `value`, a pass counts 1 when its perk equals it (a cosmetic's name).
 -- A pass with `id = 0` is not on Roblox yet, so it is never owned and never looked up.
