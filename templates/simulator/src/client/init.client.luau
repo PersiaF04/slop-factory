@@ -2664,6 +2664,104 @@ if Config.enchant then
 	end)
 end
 
+-- Fuse machine (#888): the panel opens from the machine's "FuseMachine" prompt (the world
+-- part places it). Tiles cover each owned critter's dupes toward a fuse set; a lit tile
+-- sends `fuse.count` uids on FuseCritter, and the server turns them into a form + shards.
+if Config.fuse then
+	local Fuse = require(ReplicatedStorage.Simulator.Fuse)
+	local fuseRemote = remotes:WaitForChild("FuseCritter") :: RemoteEvent
+	local fuseCard, fuseList = list(Fuse.TEXT.title, HUE.egg)
+	roots.fuse = fuseCard
+	local formOdds = {}
+	for _, form in Config.fuse.forms do
+		table.insert(formOdds, `{form.name} {math.floor(form.chance * 100)}%`)
+	end
+	infoRow(
+		fuseList,
+		0,
+		"⚙",
+		`{table.concat(formOdds, " · ")}  {Fuse.TEXT.shards:format(Config.fuse.shards)}`,
+		HUE.egg
+	)
+	infoRow(fuseList, 1, "🥚", Fuse.TEXT.need:format(Config.fuse.count), HUE.egg)
+	local fuseBody = section(fuseList, 2)
+	grid(fuseBody)
+	local function refreshFuse()
+		for _, child in fuseBody:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local sets = Fuse.fuseable(Config.fuse, { inventory = held })
+		local counts = {}
+		for _, item in held do
+			counts[item.id] = (counts[item.id] or 0) + 1
+		end
+		local ids = {}
+		for id in counts do
+			table.insert(ids, id)
+		end
+		table.sort(ids, function(a, b)
+			local na, nb = sets[a] or 0, sets[b] or 0
+			if na ~= nb then
+				return na > nb
+			end
+			if counts[a] ~= counts[b] then
+				return counts[a] > counts[b]
+			end
+			return a < b
+		end)
+		for i, id in ids do
+			local pet = Rules.pet(Config, id)
+			local can = (sets[id] or 0) > 0
+			tile(
+				fuseBody,
+				i,
+				Rules.petName(Config, id),
+				if can
+					then `x{sets[id]} ready`
+					else `{counts[id] % Config.fuse.count}/{Config.fuse.count}`,
+				if pet
+					then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
+					else HUE.locked,
+				can,
+				can
+						and function()
+							local uids = {}
+							for uid, item in held do
+								if item.id == id then
+									table.insert(uids, uid)
+									if #uids >= Config.fuse.count then
+										break
+									end
+								end
+							end
+							fuseRemote:FireServer(uids)
+						end
+					or nil
+			)
+		end
+	end
+	remotes.InventorySync.OnClientEvent:Connect(refreshFuse)
+	refreshFuse()
+	-- #1104 ships the prompt Enabled=false (a dead prompt until a client owns it);
+	-- enable ours wherever it streams in.
+	local function fusePromptOn(inst)
+		if inst:IsA("ProximityPrompt") and inst.Name == "FuseMachine" then
+			inst.Enabled = true
+		end
+	end
+	for _, inst in workspace:GetDescendants() do
+		fusePromptOn(inst)
+	end
+	workspace.DescendantAdded:Connect(fusePromptOn)
+	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
+		if prompt.Name == "FuseMachine" then
+			Panels.toggle(roots, "fuse")
+		end
+	end)
+end
+
 -- Breeze Rush (#846): the round's scores show in Roblox's player list (a Rush column the
 -- server adds), and RushSync brings a pop-up for everyone when it ends (bigger for the
 -- winner). The countdown runs on the notice line below.
