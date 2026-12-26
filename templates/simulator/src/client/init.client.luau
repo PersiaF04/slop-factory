@@ -1595,23 +1595,15 @@ for _, item in products do
 end
 local extraButton = extraProduct
 	and button("", spinRows, function()
-<<<<<<< HEAD
 		if extraProduct.id > 0 and not extraProduct.pending then -- id 1 is a placeholder (#888)
-=======
-		if extraProduct.id > 0 then -- pending a real product id (#888)
->>>>>>> origin/main
 			MarketplaceService:PromptProductPurchase(player, extraProduct.id)
 		end
 	end, HUE.spin)
 refreshExtra = function(left: number?)
 	if extraButton then
-<<<<<<< HEAD
 		extraButton.Parent.Visible = left == nil
 			and extraProduct.id > 0
 			and not extraProduct.pending -- hidden until the real product id lands (#888)
-=======
-		extraButton.Parent.Visible = left == nil and extraProduct.id > 0
->>>>>>> origin/main
 		extraButton.Text = string.format(Rules.SPIN_TEXT.extra, extraProduct.price or 0)
 	end
 end
