@@ -1021,6 +1021,8 @@ end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 -- The next-buy teaser island floats above spawn (#888, first 60 seconds).
 World.nextIsland(Config, MapKit, rbx, world.root)
+-- The fuse machine and enchant altar props carry the prompts the client panels open on.
+World.machines(Config, rbx, world.root, Rules.MACHINE_TEXT)
 -- "Go AFK" (#972): when the spec names the island place, the cloud's pad offers the hop.
 -- publish.afkPlaceId is optional, so read it untyped (the CI sample Config lacks it).
 local afkPlaceId = Config.publish and (Config.publish :: any).afkPlaceId
