@@ -60,6 +60,31 @@ return function(t)
 		t.expect(math.abs(sail.Rotation - tilt) < 1e-6, "calm air leaves the lean alone")
 	end)
 
+	t.test("sailDress hangs a hem, stitch and cord on a panel without tilting it", function()
+		local card = roblox.Instance.new("Frame")
+		card.BackgroundColor3 = roblox.Color3.fromHex("#1b3654")
+		card.Rotation = 7
+		local sway = PaperUi.sailDress(env, card, "Shop", "#1b3654")
+		local hem = card:FindFirstChild("Tear")
+		t.expect(#hem:GetChildren() == #PaperCraft.tear("Shop", PaperUi.WIDTH), "torn hem")
+		for _, notch in hem:GetChildren() do
+			t.expect(notch.BackgroundColor3 == card.BackgroundColor3, "hem keeps the card colour")
+		end
+		t.expect(#card:FindFirstChild("Stitch"):GetChildren() > 0, "stitched line")
+		local cord = card:FindFirstChild("String")
+		t.expect(cord.Size.Y.Offset == PaperUi.STRING, "the cord")
+		t.expect(card.Rotation == 7, "the card itself is untouched")
+		local moved = false
+		for step = 1, 20 do
+			sway(step / 10, 1)
+			t.expect(math.abs(cord.Rotation) <= PaperCraft.SWAY + 1e-6, "within the swing")
+			moved = moved or math.abs(cord.Rotation) > 0.1
+		end
+		t.expect(moved, "wind swings only the cord")
+		sway(3, 0)
+		t.expect(cord.Rotation == 0, "calm air stills the cord")
+	end)
+
 	t.test("the bow tail fills bow by bow", function()
 		local tail, set = PaperUi.bowTail(env, { count = 5 })
 		local function fill(i: number): number
@@ -106,6 +131,27 @@ return function(t)
 		t.expect(math.abs(kite.Rotation - 45) <= PaperCraft.SWAY + 1e-4, "flutters within the sway")
 		flutter(0.7, 0)
 		t.expect(math.abs(kite.Rotation - 45) < 1e-4, "still in calm air")
+	end)
+
+	t.test("under: the kite sits in the top square, the label in the strip below (#962)", function()
+		local wrap, b = PaperUi.kiteButton(env, { name = "Shop", text = "Shop", under = true })
+		local kite = wrap:FindFirstChild("Kite")
+		t.expect(math.abs(kite.Position.Y.Scale - 0.34) < 1e-6, "kite rides the upper square")
+		t.expect(math.abs(kite.Size.X.Scale - 0.55) < 1e-6, "and leaves the strip clear")
+		t.expect(b.TextYAlignment == roblox.Enum.TextYAlignment.Bottom, "the label sits under it")
+		t.expect(
+			math.abs(wrap:FindFirstChild("Bow").Position.Y.Scale - 0.72) < 1e-6,
+			"bow between kite and text"
+		)
+		fire(b, "InputBegan", { UserInputState = roblox.Enum.UserInputState.Begin })
+		t.expect(
+			math.abs(kite.Position.Y.Scale - 0.34) < 1e-6 and kite.Position.Y.Offset == PaperUi.TUG
+		)
+		fire(b, "InputEnded")
+		t.expect(
+			math.abs(kite.Position.Y.Scale - 0.34) < 1e-6 and kite.Position.Y.Offset == 0,
+			"release returns to the under centre, not the default"
+		)
 	end)
 
 	t.test("the journey path fills claimed nodes, the next by its progress, and claims", function()

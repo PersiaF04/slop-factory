@@ -96,4 +96,15 @@ return function(t)
 		t.expect(string.find(egg, '"PatchworkChunk"', 1, true), "stands on a chunk")
 		t.expect(not string.find(egg, "MarketplaceService"), "no Robux purchase")
 	end)
+	t.test("on a PatchworkChunk Model the station stands on its first Patch", function()
+		local roblox = require("@lune/roblox")
+		local chunk = roblox.Instance.new("Model")
+		local rock = roblox.Instance.new("Part")
+		rock.Name, rock.Parent = "Rock", chunk
+		t.expect(CritterEgg.spot(chunk) == nil, "no Patch yet: no spot")
+		local patch = roblox.Instance.new("Part")
+		patch.Name, patch.Parent = "Patch", chunk
+		t.expect(CritterEgg.spot(chunk) == patch, "the chunk's Patch")
+		t.expect(CritterEgg.spot(rock) == rock, "a tagged part is its own spot")
+	end)
 end
