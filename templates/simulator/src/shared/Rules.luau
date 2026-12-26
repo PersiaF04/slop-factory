@@ -1051,4 +1051,30 @@ function Rules.defaults(config: any): { [string]: any }
 	}
 end
 
+-- Action product handlers for Monetization (#3, #888): Receipts runs them with the save it
+-- records the purchase in, so they are pure and never yield. `spinDay` is the server's UTC
+-- day index; the live side-effects (attributes) are wrapped on the server side.
+function Rules.actions(
+	_config: any,
+	spinDay: (() -> number)?
+): { [string]: (any, any, any) -> boolean }
+	local day = if spinDay then spinDay() else 0
+	return {
+		-- Extra Spin: a bought spin banks on the save (data.spin.extra) and survives the
+		-- day rollover — the same shape DailySpin.grant writes.
+		extraSpin = function(_, data)
+			local spin = data.spin
+			if spin == nil or spin.day ~= day then
+				spin = { day = day, played = 0, used = 0, extra = spin and spin.extra or 0 }
+				data.spin = spin
+			end
+			if spin.used == true then -- pre-multi-spin saves marked the one spin used
+				spin.used = 1
+			end
+			spin.extra = (spin.extra or 0) + 1
+			return true
+		end,
+	}
+end
+
 return Rules

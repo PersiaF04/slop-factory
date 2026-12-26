@@ -166,23 +166,21 @@ local function spinDay(): number -- the server's UTC day, never the client's clo
 	return os.time() // 86400
 end
 
+local spinActions = Rules.actions(Config, spinDay)
+-- The shared handler stays pure; the live SpinLeft attribute push is layered on here.
+local grantSpin = spinActions.extraSpin
+spinActions.extraSpin = function(player: Player?, data: any, _product: any)
+	local ok = grantSpin(player, data, _product)
+	if ok and player then
+		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), Rules.SPIN.needs) or -1)
+	end
+	return ok
+end
 local passes = Monetization.start({
 	saves = saves,
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
-	actions = {
-		-- Extra Spin (#888): a bought spin waits on the save until spent (DailySpin.extra).
-		extraSpin = function(player, data)
-			DailySpin.grant(data, spinDay(), 1)
-			if player then
-				player:SetAttribute(
-					"SpinLeft",
-					DailySpin.left(data, spinDay(), Rules.SPIN.needs) or -1
-				)
-			end
-			return true
-		end,
-	},
+	actions = spinActions,
 })
 
 local function passBonus(player: Player): number
