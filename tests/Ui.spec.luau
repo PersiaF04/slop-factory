@@ -150,4 +150,55 @@ return function(t)
 		t.expect(body.Parent == panel and close.Text == "X", "body and close X")
 		t.expect(find(header, "TextButton") == close, "X in the header")
 	end)
+	t.test("an opening panel slides up into its place with a bounce", function()
+		local made: { { target: any, info: any, goal: any, cancelled: boolean } } = {}
+		local tweens = {
+			Create = function(_, target: any, info: any, goal: any)
+				local tween = { target = target, info = info, goal = goal, cancelled = false }
+				table.insert(made, tween)
+				return {
+					Play = function() end,
+					Cancel = function()
+						tween.cancelled = true
+					end,
+				}
+			end,
+		}
+		local rbx = setmetatable({
+			TweenInfo = {
+				new = function(time: number, style: any)
+					return { Time = time, EasingStyle = style }
+				end,
+			},
+		}, { __index = roblox })
+		local panel = Ui.panel(
+			{ rbx = rbx, theme = env.theme, on = env.on, tweens = tweens },
+			{ title = "Shop" }
+		)
+		local place = roblox.UDim2.fromScale(0.5, 0.4)
+		panel.Visible, panel.Position = false, place
+		fire(panel, "Changed", "Visible")
+		t.expect(#made == 0, "closing never slides")
+		panel.Visible = true
+		fire(panel, "Changed", "Visible")
+		t.expect(
+			panel.Position == place + roblox.UDim2.fromOffset(0, Ui.OPEN_SLIDE),
+			"starts below its place"
+		)
+		t.expect(#made == 1 and made[1].target == panel, "one slide")
+		t.expect(made[1].goal.Position == place, "up to the place the template laid out")
+		t.expect(made[1].info.Time == Ui.OPEN_SECONDS, "over the open time")
+		t.expect(made[1].info.EasingStyle == roblox.Enum.EasingStyle.Back, "overshooting a little")
+		fire(panel, "Changed", "Position")
+		t.expect(#made == 1, "other properties start nothing")
+		panel.Visible = false -- closed mid-slide
+		fire(panel, "Changed", "Visible")
+		t.expect(made[1].cancelled and panel.Position == place, "closing cancels and puts it back")
+		panel.Visible = true
+		fire(panel, "Changed", "Visible")
+		t.expect(
+			#made == 2 and made[2].goal.Position == place,
+			"the next open heads for the same place"
+		)
+	end)
 end
