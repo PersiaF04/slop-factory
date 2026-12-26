@@ -64,6 +64,15 @@ return function(t)
 		t.expect(next(cas.bound) == nil, "nothing bound")
 	end)
 
+	t.test("a menu action leaves its touch button to the host's menu icon (#722)", function()
+		local cas = fakeCas()
+		local spec = table.clone(JUMP)
+		spec.menu = true
+		Actions.bind(cas, "menu", spec, function() end)
+		t.expect(not cas:fire("menu", "touch"), "no CAS touch button over the HUD")
+		t.expect(cas:fire("menu", "Space") and cas:fire("menu", "ButtonA"), "keys and pad still")
+	end)
+
 	t.test("unbind removes every input", function()
 		local cas = fakeCas()
 		Actions.bind(cas, "jump", JUMP, function() end)
