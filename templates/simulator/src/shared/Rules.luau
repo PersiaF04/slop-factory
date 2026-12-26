@@ -353,6 +353,33 @@ function Rules.indexCount(config: any, data: any): number
 	return count
 end
 
+-- The Index card's milestone rows (HardcodedUi wants player-facing strings in a table, #156).
+Rules.INDEX_TEXT = {
+	milestone = "Index %d/%d: %s",
+	slot = "+%d critter slot",
+	slots = "+%d critter slots",
+}
+
+-- One card line for a milestone: progress and what it pays.
+function Rules.indexMilestoneLine(config: any, m: any, count: number): string
+	local parts = {}
+	if (m.breeze or 0) > 0 then
+		table.insert(parts, string.format(Rules.SET_TEXT, m.breeze * 100, config.train.currency))
+	end
+	if (m.slots or 0) > 0 then
+		table.insert(
+			parts,
+			string.format(m.slots == 1 and Rules.INDEX_TEXT.slot or Rules.INDEX_TEXT.slots, m.slots)
+		)
+	end
+	return string.format(
+		Rules.INDEX_TEXT.milestone,
+		math.min(count, m.at),
+		m.at,
+		table.concat(parts, " · ")
+	)
+end
+
 -- Every milestone with a `hit` flag, in spec order; the Index card shows them all.
 function Rules.indexMilestones(config: any, data: any): { any }
 	local count = data and Rules.indexCount(config, data) or 0
