@@ -133,6 +133,7 @@ local train: (Player, any, number?, number?) -> ()
 local onboarding = Onboarding.new({
 	steps = {
 		{ id = "Train", hint = `Tap Train to earn {Config.train.currency}` },
+		{ id = "Upgrade", hint = `Buy a {Config.upgrade.name} to train faster` }, -- #888: by 45 s
 		{ id = "HatchEgg", hint = "Hatch an egg for your first pet" },
 	},
 	nextGoal = `Unlock {(Config.zones[2] or Config.zones[1]).name}`,
@@ -681,7 +682,8 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 	local id, cost = RandomPolicy.purchase(
 		restricted,
 		hatcher.pool,
-		hatcher.egg.cost,
+		-- A chosen pet's direct price stays on the egg's full cost; only a roll is ever cheap.
+		if choice then hatcher.egg.cost else Rules.eggCost(Config, hatcher.egg, data),
 		choice,
 		function()
 			local pity = hatcher.pity
@@ -715,6 +717,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		lastFumble[player] = os.clock()
 		fumble:FireClient(player) -- funny fail: the egg wobbles and bonks, nothing is spent
 	elseif hatched then
+		data.hatched = (data.hatched or 0) + 1 -- ends the first-hatch price (Rules.eggCost)
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
 			Rules.afterRoll(Config, data, rolled.rarity, eggId)
 		end
@@ -1520,7 +1523,9 @@ local milestones = Milestones.start({
 })
 
 remote("Upgrade", {}, function(player, data)
-	Rules.buyUpgrade(Config, economy, player, data)
+	if Rules.buyUpgrade(Config, economy, player, data) then
+		onboarding.did(player, "Upgrade")
+	end
 end)
 
 remote("Rebirth", {}, function(player, data)
