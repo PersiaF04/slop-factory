@@ -67,6 +67,7 @@ local SPECS = {
 	SimulatorRings = require("./SimulatorRings.spec"),
 	SimulatorGust = require("./SimulatorGust.spec"),
 	KiteRushPacing = require("./KiteRushPacing.spec"),
+	FirstHatch = require("./FirstHatch.spec"),
 	KiteRushSaves = require("./KiteRushSaves.spec"),
 	KiteRushPasses = require("./KiteRushPasses.spec"),
 	KiteRushProducts = require("./KiteRushProducts.spec"),
