@@ -1593,6 +1593,16 @@ function Rules.streakGift(config: any, data: any, streak: number): string?
 	data.streakGift = true
 	return gift.pet
 end
+-- Grants the streak gift into `inventory`: the pet id once it lands, else nil. A full
+-- inventory unmarks the save, so the next day's claim tries again.
+function Rules.grantStreakGift(config: any, inventory: any, data: any, streak: number): string?
+	local pet = Rules.streakGift(config, data, streak)
+	if pet and not inventory:add(data, pet) then
+		data.streakGift = nil
+		return nil
+	end
+	return pet
+end
 
 -- Spawn perks (#888, spec `spawn`, optional: read untyped). Both grant a timed boost through
 -- Rules.addBoost, so the gain and hatch paths already count them (+1 while it lasts). The server
