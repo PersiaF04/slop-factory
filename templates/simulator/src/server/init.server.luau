@@ -1498,6 +1498,34 @@ for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
 end
 Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
 
+-- Top-3 statues at spawn (#888): the rebirth board's podium, refreshed on the minute.
+local statues = require(script.Statues).start({
+	rbx = rbx,
+	rules = Rules,
+	palette = MapKit.palette(Config.theme or World.THEME),
+	nameOf = function(userId)
+		local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, userId)
+		return ok and name
+	end,
+	describe = function(userId)
+		local ok, desc = pcall(Players.GetHumanoidDescriptionFromUserId, Players, userId)
+		return ok and desc
+	end,
+	modelOf = function(desc)
+		return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+	end,
+	place = function(model, cf)
+		model:PivotTo(cf)
+	end,
+})
+statues.root.Parent = world.root
+task.spawn(function()
+	while true do
+		statues.refresh(board.top(1))
+		task.wait(60)
+	end
+end)
+
 -- Badges award on marked moments (#324); badgeId is a placeholder until publish creates it.
 local badgeIds: { [string]: number } = {}
 local badgeDefs: { any } = Config.badges or {}
