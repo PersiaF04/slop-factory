@@ -44,6 +44,8 @@ return function(t)
 		t.expect(seam[1].x == 0 and seam[1].y == 100 + hub.lift, "starts on the hub")
 		t.expect(seam[#seam].y == 150 + cliffs.lift, "ends on the cliffs")
 		t.expect(plan.seams[1][1].y == 100, "the arcade end stays put")
+		t.expect(#plan.chunks == 5 and plan.chunks[1].at == seam[3], "chunks on the hub's seam")
+		t.expect(plan.fortress.y == 260 and plan.fortress.z == 300, "the keep floats over the hub")
 		for k = 2, #seam do
 			local dy = seam[k].y - seam[k - 1].y
 			t.expect(math.abs(dy) < 10, "every plank is a gentle slope")
@@ -94,8 +96,31 @@ return function(t)
 		local reach = (moved.Position - roblox.Vector3.new(0, 100 + hub.lift, 300)).Magnitude
 		t.expect(math.abs(reach - 30) < 1e-3, "it turned about the hub's anchor")
 		local planks = world.PatchworkSky:GetChildren()
-		t.expect(#planks == #plan.seams * Patchwork.SEGMENTS, `{#planks} seam planks`)
-		t.expect(planks[1].Anchored and planks[1].CanCollide, "seams are walkable")
+		local seams = {}
+		for _, plank in planks do
+			if plank.Name == "Seam" then
+				table.insert(seams, plank)
+			end
+		end
+		t.expect(#seams == #plan.seams * Patchwork.SEGMENTS, `{#seams} seam planks`)
+		t.expect(seams[1].Anchored and seams[1].CanCollide, "seams are walkable")
+		local fortress = world.PatchworkSky.SovereignFortress
+		t.expect(fortress:HasTag("SovereignFortress") and fortress:FindFirstChild("Saucepan"))
+		t.expect(fortress.Deck.Material == roblox.Enum.Material.DiamondPlate, "riveted plate")
+		t.expect(
+			fortress.WorldPivot.Position == roblox.Vector3.new(0, 264, 300),
+			"raid on the deck"
+		)
+		local kinds, materials = {}, {}
+		for _, chunk in world.PatchworkSky:GetChildren() do
+			if chunk:HasTag("PatchworkChunk") then
+				t.expect(chunk:FindFirstChild("Beacon") ~= nil, "every chunk has a Beacon")
+				kinds[chunk:GetAttribute("kind")] = true
+				materials[chunk:FindFirstChild("Patch").Material.Name] = true
+			end
+		end
+		t.expect(kinds.Checker and kinds.Lava and kinds.Ice and kinds.Candy and kinds.Quilt)
+		t.expect(materials.CrackedLava and materials.Ice and materials.Fabric, "mismatched")
 		undo()
 		for i, part in parts do
 			t.expect(part.CFrame == before[i], `part {i} back exactly`)
@@ -105,7 +130,7 @@ return function(t)
 	end)
 
 	t.test("the storm swaps the sky's own Atmosphere and grade, then restores them", function()
-		local plan = { islands = {}, seams = {} }
+		local plan = { islands = {}, seams = {}, chunks = {}, fortress = Patchwork.FORTRESS }
 		local lighting, air = roblox.Instance.new("Lighting"), roblox.Instance.new("Atmosphere")
 		lighting.ClockTime, lighting.Brightness, air.Density, air.Haze, air.Glare =
 			14, 3, 0.25, 1, 0
