@@ -28,10 +28,17 @@ function RaidServer.gusting(phase: string, now: number): boolean
 	return phase == "on" and now % RaidWorld.GUST.every == 0
 end
 
--- The deck watch for one player `below` studs under the fortress centre: whether they are now
--- marked as up on the deck, and whether to land them on the nearest island (fell, airborne).
-function RaidServer.watch(below: number, marked: boolean, grounded: boolean): (boolean, boolean)
-	if below < 4 and below > -20 then
+-- The deck watch for one player `below` studs under the fortress centre and `away` studs from it
+-- across: whether they are now marked as up on the deck, and whether to land them on the nearest
+-- island (fell, airborne). Only standing on the deck arms it, so a launcher arc passing the same
+-- height elsewhere is never caught; once armed it keeps watching off the footprint.
+function RaidServer.watch(
+	below: number,
+	away: number,
+	marked: boolean,
+	grounded: boolean
+): (boolean, boolean)
+	if grounded and away <= RaidWorld.SITE.size / 2 and below < 4 and below > -20 then
 		return true, false
 	elseif marked and below > 60 then
 		return false, not grounded -- a glide that landed on its own stays put
@@ -82,8 +89,10 @@ local function hazards(rbx: any, site: any, centre: any, Players: any, Collectio
 			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 			if part and humanoid then
 				local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
+				local across = (part.Position - centre.Position) * Vector3.new(1, 0, 1)
 				local on, fell = RaidServer.watch(
 					centre.Position.Y - part.Position.Y,
+					across.Magnitude,
 					marked[player] == true,
 					grounded
 				)

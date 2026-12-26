@@ -788,6 +788,94 @@ function Rules.afkClaim(data: any): number
 	return pot
 end
 
+-- The AFK place (#972): a third place in the experience running a calm cloud island. A
+-- `session` is the server's per-visit table — never the save — so the chest ladder and
+-- the trickle cap reset each visit; that is what caps AFK pay per session like offline
+-- earnings cap the away time. The ~20-minute idle kick stands (no workaround): `stay`
+-- flags when the "tap to stay" nudge shows, and the chests pay out around it.
+Rules.AFK_ISLAND = {
+	spinEvery = 600, -- a free wheel spin every 10 minutes on the island
+	cap = 3600, -- trickle seconds paid per session, through the last chest's minute
+	stay = 1080, -- the nudge shows this far into a visit, ahead of the kick
+	chests = {
+		{ at = 300, trains = 30 },
+		{ at = 900, trains = 120 },
+		{ at = 1800, trains = 360 },
+		{ at = 3600, trains = 1200 },
+	},
+}
+Rules.AFK_ISLAND_TEXT = {
+	chest = "Chest %d",
+	spin = "Spin in %d:%02d",
+	spinReady = "Free spin!",
+	stay = "Tap to stay!",
+	back = "Back to Kite Rush",
+}
+
+-- A fresh AFK-island session: whole-train carry, paid trickle seconds, elapsed seconds,
+-- claimed chest indices, and the free-spin clock.
+function Rules.afkIsland(): any
+	return {
+		elapsed = 0,
+		carry = 0,
+		paid = 0,
+		chests = {},
+		spinIn = Rules.AFK_ISLAND.spinEvery,
+	}
+end
+
+-- One second on the island: banks the cloud's trickle (scaled by `gain`, the player's
+-- multiplier at their best zone) until `cap` paid seconds, and ticks the spin clock.
+-- Returns the whole trains payable this second.
+function Rules.afkIslandSecond(session: any, gain: number): number
+	session.elapsed += 1
+	local pay = 0
+	if session.paid < Rules.AFK_ISLAND.cap then
+		session.paid += 1
+		session.carry += Rules.AFK.rate * gain
+		pay = math.floor(session.carry + 1e-9) -- the epsilon forgives 0.1's float drift
+		session.carry -= pay
+	end
+	if session.spinIn > 0 then
+		session.spinIn -= 1
+	end
+	return pay
+end
+
+-- The index of the first unclaimed chest whose minute came, else nil.
+function Rules.afkIslandChest(session: any): number?
+	for i, chest in Rules.AFK_ISLAND.chests do
+		if not session.chests[i] and session.elapsed >= chest.at then
+			return i
+		end
+	end
+	return nil
+end
+
+-- Claim chest `i`: the trains it pays, or nil when it isn't claimable yet (or again).
+function Rules.afkIslandChestTake(session: any, i: number): number?
+	local chest = Rules.AFK_ISLAND.chests[i]
+	if not chest or session.chests[i] or session.elapsed < chest.at then
+		return nil
+	end
+	session.chests[i] = true
+	return chest.trains
+end
+
+-- Spend the ready free spin: true and the clock resets, false while it still runs.
+function Rules.afkIslandSpinTake(session: any): boolean
+	if session.spinIn > 0 then
+		return false
+	end
+	session.spinIn = Rules.AFK_ISLAND.spinEvery
+	return true
+end
+
+-- The "tap to stay" nudge: the visit reached `stay` seconds, near the idle kick.
+function Rules.afkIslandStay(session: any): boolean
+	return session.elapsed >= Rules.AFK_ISLAND.stay
+end
+
 -- Gust Hour, the timed event: the first `lasts` seconds of every UTC hour add `boost` to the
 -- "event" multiplier for training. The banner counts down to its end or its next start
 -- (events only; nothing on a purchase ever counts down).
