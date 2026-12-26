@@ -1,0 +1,74 @@
+-- Patchwork Sky (#981): the event's world plan is seeded, bounded, walkable and undoable.
+local Rules = require("../templates/simulator/src/shared/Rules")
+local Patchwork = require("../templates/simulator/src/server/Patchwork")
+
+local CONFIG = {
+	publish = { devPlaceId = 7, livePlaceId = 8 },
+	event = { id = "tempest", currency = "Static", starts = 1000, ends = 2000, devAlways = true },
+}
+local NODES = {
+	{ name = "Arcade", at = { x = 500, y = 100, z = 500 }, fixed = true },
+	{ name = "1_Hub", at = { x = 0, y = 100, z = 300 } },
+	{ name = "2_Cliffs", at = { x = 833, y = 150, z = -231 } },
+	{ name = "3_Peak", at = { x = 2168, y = 235, z = 72 } },
+}
+
+return function(t)
+	t.test("no event, no window or no islands: nothing changes", function()
+		t.expect(Patchwork.plan({}, Rules, 1500, 8, NODES) == nil, "no event block")
+		t.expect(Patchwork.plan(CONFIG, Rules, 500, 8, NODES) == nil, "before the window")
+		t.expect(Patchwork.plan(CONFIG, Rules, 1500, 8, {}) == nil, "no hand-built islands")
+		t.expect(Patchwork.plan(CONFIG, Rules, 99999, 7, NODES) ~= nil, "always on in Dev")
+	end)
+
+	t.test("the plan is deterministic and stays inside its bounds", function()
+		local a = Patchwork.plan(CONFIG, Rules, 1500, 8, NODES)
+		local b = Patchwork.plan(CONFIG, Rules, 1600, 8, NODES)
+		t.expect(a.islands.Arcade == nil, "a fixed node never moves")
+		for name, move in a.islands do
+			local other = b.islands[name]
+			t.expect(move.lift == other.lift and move.tilt.x == other.tilt.x, `{name} is seeded`)
+			t.expect(math.abs(move.lift) <= 20, `{name} lift {move.lift}`)
+			t.expect(math.abs(move.tilt.x) <= 10 and math.abs(move.tilt.z) <= 10, `{name} tilt`)
+		end
+		t.expect(a.islands["1_Hub"].lift ~= a.islands["2_Cliffs"].lift, "each its own lift")
+	end)
+
+	t.test("seams zigzag between neighbours and meet each island's moved anchor", function()
+		local plan = Patchwork.plan(CONFIG, Rules, 1500, 8, NODES)
+		t.expect(#plan.seams == 3, "one seam per neighbouring pair")
+		local seam = plan.seams[2]
+		local hub, cliffs = plan.islands["1_Hub"], plan.islands["2_Cliffs"]
+		t.expect(#seam == Patchwork.SEGMENTS + 1, "a corner per plank end")
+		t.expect(seam[1].x == 0 and seam[1].y == 100 + hub.lift, "starts on the hub")
+		t.expect(seam[#seam].y == 150 + cliffs.lift, "ends on the cliffs")
+		t.expect(plan.seams[1][1].y == 100, "the arcade end stays put")
+		for k = 2, #seam do
+			local dy = seam[k].y - seam[k - 1].y
+			t.expect(math.abs(dy) < 10, "every plank is a gentle slope")
+		end
+	end)
+
+	t.test("the watcher transforms once, then restores exactly when the event ends", function()
+		local parts = { { CFrame = 1 }, { CFrame = 2 } }
+		local built = 0
+		local watch = Patchwork.watch(CONFIG, Rules, 8, {
+			nodes = function()
+				return NODES
+			end,
+			apply = function(_plan)
+				built += 1
+				local undo = Patchwork.save(parts, { "CFrame" })
+				parts[1].CFrame, parts[2].CFrame = 10, 20
+				return undo
+			end,
+		})
+		watch.tick(500)
+		t.expect(built == 0 and not watch.on(), "waits for the window")
+		watch.tick(1500)
+		watch.tick(1530)
+		t.expect(built == 1 and watch.on() and parts[1].CFrame == 10, "transforms once")
+		watch.tick(2000)
+		t.expect(not watch.on() and parts[1].CFrame == 1 and parts[2].CFrame == 2, "restored")
+	end)
+end
