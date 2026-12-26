@@ -228,6 +228,33 @@
         }
       }
     },
+    "event": {
+      "$comment": "A limited-time event (#981): its window in unix seconds, its own currency (one of currencies), the hourly boss raid, event kites, egg and questline. devAlways keeps it on in the Dev place for testing.",
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "starts", "ends", "currency"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "starts": { "type": "integer", "minimum": 0 },
+        "ends": { "type": "integer", "minimum": 0 },
+        "currency": { "type": "string" },
+        "devAlways": { "type": "boolean" },
+        "earn": { "type": "object" },
+        "raid": {
+          "type": "object", "additionalProperties": false, "required": ["every", "length"],
+          "properties": {
+            "every": { "type": "integer", "exclusiveMinimum": 0 }, "length": { "type": "integer", "exclusiveMinimum": 0 },
+            "warn": { "type": "integer", "minimum": 0 }, "shields": { "type": "integer", "minimum": 1 },
+            "perPlayer": { "type": "integer", "minimum": 0 }, "taps": { "type": "integer", "minimum": 1 },
+            "dive": { "type": "integer", "minimum": 0 }, "join": { "type": "integer", "minimum": 0 },
+            "perShield": { "type": "integer", "minimum": 0 }, "win": { "type": "integer", "minimum": 0 },
+            "winMinutes": { "type": "number", "minimum": 0 }
+          }
+        },
+        "kites": { "type": "array" },
+        "egg": { "type": "object" },
+        "quests": { "type": "array" }
+      }
+    },
     "minigames": {
       "$comment": "Mini-games (#888): a Storm Pinata the whole server clicks to burst, and a per-zone Sky Obby chest. Payouts are in un-multiplied trains; the gain path scales them.",
       "type": "object", "additionalProperties": false,

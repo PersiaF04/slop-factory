@@ -65,6 +65,7 @@ return function(t)
 			{ { id = "deepDiver", name = "Deep Diver", description = "Dive deep", on = "finish" } }
 		other.social = nil -- its own game, not kite-rush's social numbers
 		other.quests = nil -- nor its quest pools
+		other.event = nil -- nor its weekend event
 		t.expect(Distinct.score(other, load("kite-rush")) < Distinct.LIMIT / 2)
 	end)
 
