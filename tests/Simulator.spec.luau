@@ -626,4 +626,34 @@ return function(t)
 			"no CAS buttons"
 		)
 	end)
+
+	t.test("the paper look dresses the HUD without moving its contents (#852 C)", function()
+		local fs = require("@lune/fs")
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(
+			string.find(client, 'FindFirstChild("KiteTiers") ~= nil', 1, true),
+			"paper look is Kite Rush only"
+		)
+		t.expect(
+			string.find(client, "PaperUi.sailDress(env, card, title", 1, true),
+			"menu cards hang on cords"
+		)
+		t.expect(
+			string.find(client, "PaperUi.kiteButton(env, { name = text", 1, true),
+			"slot buttons fly as kites"
+		)
+		t.expect(
+			string.find(client, "tail, setLevel = PaperUi.bowTail", 1, true),
+			"the level bar ties bows"
+		)
+		t.expect(
+			string.find(client, "tail, setJourney = PaperUi.bowTail", 1, true),
+			"the journey bar ties bows"
+		)
+		t.expect(string.find(client, "Heartbeat:Connect", 1, true), "one sway loop")
+		t.expect(
+			string.find(client, "if settings.reducedMotion", 1, true),
+			"reduced motion stills it"
+		)
+	end)
 end

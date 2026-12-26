@@ -110,6 +110,23 @@ local palette: Theme.Palette = {
 }
 -- The player's Accessibility settings (synced below); Ui reads reducedMotion live (#778).
 local settings = Accessibility.defaults()
+-- The paper-craft HUD look is Kite Rush's (#852 C): menu cards hang on cords, progress
+-- bars tie off as bow tails, slot buttons fly as kites. Every sway rides one loop — pull
+-- streaks (GustCombo) stir the HUD, reduced motion stills it live, and cords/kites only
+-- ever rotate: a card's text never moves (post-#962).
+local paperLook = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers") ~= nil
+local sways = {} -- (t, wind) callbacks from sailDress and kiteButton, one per dressed piece
+local windClock = 0
+game:GetService("RunService").Heartbeat:Connect(function(dt)
+	if settings.reducedMotion or #sways == 0 then
+		return
+	end
+	windClock += dt
+	local wind = 0.35 + (player:GetAttribute("GustCombo") or 0) / 24
+	for _, sway in sways do
+		sway(windClock, wind)
+	end
+end)
 local env = {
 	rbx = {
 		Instance = Instance,
@@ -208,15 +225,22 @@ local function button(
 ): TextButton
 	local slot = if typeof(at) == "Instance" then nil else at
 	local parent = if typeof(at) == "Instance" then at else gui
-	local wrap, b = Ui.button(env, {
-		text = text,
-		onTap = function()
-			if not silent then
-				sfx.play("click")
-			end
-			onClick()
-		end,
-	})
+	local onTap = function()
+		if not silent then
+			sfx.play("click")
+		end
+		onClick()
+	end
+	-- #852 C: a slotted menu button flies as a paper kite that tugs on press and swings on
+	-- the wind; a list row stays a plain Ui row (rows move with the list, no cords).
+	local wrap, b
+	if paperLook and slot then
+		local flutter
+		wrap, b, flutter = PaperUi.kiteButton(env, { name = text, text = text, onTap = onTap })
+		table.insert(sways, flutter)
+	else
+		wrap, b = Ui.button(env, { text = text, onTap = onTap })
+	end
 	b.TextScaled = true
 	make("UITextSizeConstraint", { MaxTextSize = 28, MinTextSize = 14 }, b)
 	if slot then
@@ -231,7 +255,14 @@ local function button(
 		elseif silent then Vector2.new(280, 76)
 		else Vector2.new(170, 50)
 	make("UISizeConstraint", { MinSize = Vector2.new(56, 44), MaxSize = max }, wrap)
-	paint(b, hue or HUE.zone)
+	if paperLook and slot then -- the kite carries the colour; the button itself is clear
+		local kite = wrap:FindFirstChild("Kite")
+		if kite then
+			kite.BackgroundColor3 = Color3.fromHex(Theme.lift(hue or HUE.zone, 0.12))
+		end
+	else
+		paint(b, hue or HUE.zone)
+	end
 	wrap.Parent = parent
 	return b
 end
@@ -283,21 +314,6 @@ end
 -- Menu panels are Ui cards at Slots.panel, start closed and open one at a time (#722);
 -- `section` keeps a refreshed group of rows apart inside one. #852 C dresses each card as
 -- a hanging paper sail — decoration only, so the card and its text never tilt or shift.
-local paperLook = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers") ~= nil
-local cords = {} -- sailDress sway callbacks, one per dressed card
--- One loop swings every sail cord on the wind — pull streaks (GustCombo) stir the HUD and
--- reduced motion stills it live. Cords only: a card's text never moves (#852 C, post-#962).
-local windClock = 0
-game:GetService("RunService").Heartbeat:Connect(function(dt)
-	if settings.reducedMotion or #cords == 0 then
-		return
-	end
-	windClock += dt
-	local wind = 0.35 + (player:GetAttribute("GustCombo") or 0) / 24
-	for _, sway in cords do
-		sway(windClock, wind)
-	end
-end)
 local function stack(frame: Instance)
 	make("UIListLayout", {
 		Padding = UDim.new(0, 8),
@@ -344,7 +360,7 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 	}, frame)
 	stack(frame)
 	if paperLook then
-		table.insert(cords, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
+		table.insert(sways, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
 	end
 	card.Parent = gui
 	return card, frame
@@ -893,6 +909,16 @@ make("UICorner", { CornerRadius = UDim.new(1, 0) }, journeyFill)
 local journeyText =
 	make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true, ZIndex = 3 }, journey)
 make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
+local setJourney = function(progress: number)
+	journeyFill.Size = UDim2.fromScale(progress, 1)
+end
+if paperLook then
+	journeyFill.Visible = false
+	local tail
+	tail, setJourney = PaperUi.bowTail(env, { count = 6 })
+	tail.Size, tail.Position = UDim2.new(1, -8, 1, -8), UDim2.fromOffset(4, 4) -- device-check: ignore (inside a slot-placed card)
+	tail.Parent = journey
+end
 -- Level: the kite's level in a gold disc, and a bar filling toward the next level's price.
 local level = make(
 	"Frame",
@@ -931,6 +957,17 @@ local levelText = make("TextLabel", {
 	ZIndex = 3,
 }, level)
 make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, levelText)
+-- #852 C: under the paper look the bar ties off as a tail of bows instead of a fill strip.
+local setLevel = function(progress: number)
+	levelFill.Size = UDim2.fromScale(progress, 1)
+end
+if paperLook then
+	levelFill.Visible = false
+	local tail
+	tail, setLevel = PaperUi.bowTail(env, { count = 7 })
+	tail.Size, tail.Position = UDim2.new(1, -8, 1, -8), UDim2.fromOffset(4, 4) -- device-check: ignore (inside a slot-placed card)
+	tail.Parent = level
+end
 -- Kite Road (#852): the level bar opens a scrollable card of every kite tier — its level,
 -- name, perk and folded abilities, and a 3D preview from KiteMeshes (an icon when a tier has
 -- none). Owned rows are lit, the next tier is highlighted, later ones dim but stay readable.
@@ -1312,12 +1349,13 @@ refreshPrices = function()
 		end
 	end
 	if nextZone then
-		journeyFill.Size = UDim2.fromScale(math.clamp(balance / nextZone.cost, 0.03, 1), 1)
+		setJourney(math.clamp(balance / nextZone.cost, 0.03, 1))
 		-- short enough for a phone (Slots.journey declares 17 characters)
 		local pct = math.floor(math.min(balance / nextZone.cost, 1) * 100)
 		journeyText.Text = `{nextZone.name} {pct}%`
 	else
-		journeyFill.Size, journeyText.Text = UDim2.fromScale(1, 1), "All zones open"
+		setJourney(1)
+		journeyText.Text = Rules.HUD_TEXT.allZones
 	end
 	if balance >= Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0) then
 		affordable += 1
@@ -1331,7 +1369,7 @@ refreshPrices = function()
 	local stars = player:GetAttribute("Rebirths") or 0
 	local nextCost = Rules.upgradeCost(Config, lv)
 	levelDisc.Text = tostring(lv + 1)
-	levelFill.Size = UDim2.fromScale(math.clamp(balance / nextCost, 0.04, 1), 1)
+	setLevel(math.clamp(balance / nextCost, 0.04, 1))
 	levelText.Text = if balance >= nextCost -- 12 characters at most (Slots.level)
 		then "Level up!"
 		else `Lv {lv + 1}{if stars > 0 then ` ★{stars}` else ""} {math.floor(
