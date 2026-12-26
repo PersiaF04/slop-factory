@@ -1068,8 +1068,8 @@ remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, 
 	end
 end)
 
--- Fuse machine + Enchant altar (#888): `count` same-critter uids fuse into a form and pay
--- Shards; one enchant per critter spends them. Rules check, the server moves the save.
+-- Fuse machine (#888): `count` same-critter uids fuse into a form and pay Shards.
+-- Rules check, the server moves the save; the panel animates off FuseSync.
 if Config.fuse then
 	local fuseSync = Instance.new("RemoteEvent")
 	fuseSync.Name, fuseSync.Parent = "FuseSync", remotes
@@ -1091,24 +1091,6 @@ if Config.fuse then
 			fuseSync:FireClient(player, { form = form, shards = Config.fuse.shards or 0 })
 		end
 	end)
-end
-if Config.enchant then
-	local enchantSync = Instance.new("RemoteEvent")
-	enchantSync.Name, enchantSync.Parent = "EnchantSync", remotes
-	local enchantIds = {}
-	for _, enchant in Config.enchant.enchants do
-		table.insert(enchantIds, enchant.id)
-	end
-	remote(
-		"EnchantCritter",
-		{ "string(0,16)", `enum({table.concat(enchantIds, "|")})` },
-		function(player, data, uid, enchantId)
-			if Rules.enchantCritter(Config, economy, player, data, uid, enchantId) then
-				inventorySync:FireClient(player, data.inventory)
-				enchantSync:FireClient(player, { enchant = enchantId })
-			end
-		end
-	)
 end
 
 -- A hand-built map in Workspace (games/<slug>/map/*.rbxm) tags its own Spawn and ZoneSpawn
