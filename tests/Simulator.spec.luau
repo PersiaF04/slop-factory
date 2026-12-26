@@ -577,4 +577,33 @@ return function(t)
 			t.expect(ratio >= 4.5, `white on {surface} is {ratio}:1`)
 		end
 	end)
+
+	t.test("every menu opens by key and pad as well as its icon (#722)", function()
+		local fs = require("@lune/fs")
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local taken =
+			{ F3 = true, ButtonL1 = true, F4 = true, ButtonY = true, L = true, ButtonX = true }
+		for _, menu in { "shop", "index" } do
+			local keys = Rules.MENU_KEYS[menu]
+			t.expect(keys and #keys == 2 and Rules.MENU_TEXT[menu], `{menu} has a key and a pad`)
+			for _, key in keys do
+				t.expect(not taken[key], `{key} is bound once`)
+				taken[key] = true
+			end
+		end
+		for _, mount in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do
+			local call = string.match(client, `{mount}%.mount%(([^\n]+)`) or ""
+			local host = string.match(client, "local host = ([^\n]+)") or ""
+			local passed = if string.find(call, ", host)", 1, true) then host else call
+			t.expect(
+				string.find(passed, "cas = ContextActionService", 1, true),
+				`{mount} binds keys`
+			)
+		end
+		t.expect(string.find(client, "Rules.MENU_KEYS[menu]", 1, true), "Shop and Index bind")
+		t.expect(
+			string.find(client, "\t\tmenu = true,\n\t}, function(state)", 1, true),
+			"no CAS buttons"
+		)
+	end)
 end

@@ -87,14 +87,30 @@ end
 -- Generated pet models (#755): `make(id, at, root, into)` clones `art.pets[id]`'s Model, scales it
 -- (Model:ScaleTo) so its longest side is `size` studs, pivots it to `at`, welds it to `root` so it
 -- follows its owner and parents it to `into`. Returns the part to hang the pet's string from, or
--- nil when the pet has no art or its model would not load (the template draws its own pet).
-function ArtWorld.pets(config: any, deps: Deps, size: number)
-	local models = Models.new({ art = config.art and config.art.pets }, deps.load)
+-- nil when the pet has no art or its model has not loaded (the template draws its own pet).
+-- Ids come from `art.pets` or the flat `art` ids `factory art` writes. Models preload through
+-- `spawn` (task.spawn), so `make` never yields mid-render: until a model is in, it returns nil.
+function ArtWorld.pets(config: any, deps: Deps, size: number, spawn: any)
+	local ids = {}
+	for id, assetId in config.art or {} do
+		ids[id] = if type(assetId) == "number" then assetId else nil
+	end
+	for id, assetId in (config.art or {}).pets or {} do
+		ids[id] = assetId
+	end
+	local models, ready = Models.new({ art = ids }, deps.load), {}
+	local function none(): any
+		return nil
+	end
+	spawn(function()
+		for id in ids do
+			models.make(id, none)
+			ready[id] = true
+		end
+	end)
 	local self = {}
 	function self.make(id: string, at: any, root: any, into: any): any?
-		local model = models.make(id, function()
-			return nil
-		end)
+		local model = ready[id] and models.make(id, none)
 		if not model then
 			return nil
 		end
