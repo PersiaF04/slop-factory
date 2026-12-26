@@ -110,7 +110,7 @@ function Afk.start(deps: Deps): any
 		prompt.ObjectText, prompt.ActionText = rules.AFK.name, rules.AFK_ISLAND_TEXT.pop
 		prompt.RequiresLineOfSight, prompt.MaxActivationDistance = false, 14
 		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = rbx.Enum.KeyCode.E, rbx.Enum.KeyCode.ButtonX
-		prompt.Triggered:Connect(function(who)
+		prompt.Triggered:Connect(function(who: Player)
 			if who == player then
 				onPop(player)
 			end
