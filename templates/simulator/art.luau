@@ -48,14 +48,28 @@ function Art.pieces(spec: any, kit: any): { any }
 			anchor = `Zone:{index}`,
 			tool = "scene",
 			size = { World.PAD, World.STEP.y, World.PAD },
-			prompt = `A floating island named {zone.name}, the {height} of {#zones} areas in {name}: a wide flat walkable top with scenery around its edge, {mood}, {style}.`,
+			prompt = `A floating island named {zone.name}, the {height} of {#zones} areas in {name}: a wide flat walkable top with scenery around its edge, {mood}, {if zone.island
+				then "floating in a starry sky"
+				else ""} {style}.`,
 		})
-		table.insert(pieces, {
-			anchor = `ZoneGate:{index}`,
-			tool = "mesh",
-			size = { 2, 16, 14 },
-			prompt = `An archway gate into {zone.name}: two tall pillars and a crossbeam wide enough to walk through, {style}.`,
-		})
+		-- Space islands (#977) have no walkway arch: their gate slot is the glowing beacon
+		-- the world builds at the landing edge, same size as the built part.
+		table.insert(
+			pieces,
+			if zone.island
+				then {
+					anchor = `ZoneGate:{index}`,
+					tool = "mesh",
+					size = { 2, 6, 2 },
+					prompt = `A glowing beacon post marking the landing spot on {zone.name}: a short pillar that hums with light, {style}.`,
+				}
+				else {
+					anchor = `ZoneGate:{index}`,
+					tool = "mesh",
+					size = { 2, 16, 14 },
+					prompt = `An archway gate into {zone.name}: two tall pillars and a crossbeam wide enough to walk through, {style}.`,
+				}
+		)
 	end
 	for _, pet in spec.collection.collectibles do
 		table.insert(pieces, {

@@ -260,59 +260,117 @@ function World.build(
 	local shades = { palette.primary, palette.ground, palette.light }
 	local half = World.PAD / 2
 	local previous = v(World.PLAZA / 2, 0, 0) -- where the last walkway left off
+	local islands = rules.islands(config) -- space islands float off the walkway line (#977)
 	for index, zone in config.zones do
 		local area = model(zone.id, zones)
 		area:SetAttribute("Zone", zone.id)
-		local x, y =
-			World.PLAZA / 2 + 40 + half + (index - 1) * World.STEP.x, (index - 1) * World.STEP.y
-		local ground = block(
-			area,
-			"Ground",
-			v(World.PAD, 2, World.PAD),
-			at(x, y - 1, 0),
-			shades[(index - 1) % 3 + 1]
-		)
+		local island = islands[zone.id]
+		local x, y, z =
+			if island then island.x else World.PLAZA / 2 + 40 + half + (index - 1) * World.STEP.x,
+			if island then island.y else (index - 1) * World.STEP.y,
+			if island then island.z else 0
+		local ground
+		if island then
+			-- A floating disc like the arcade plaza's cloud island, high above the map.
+			ground = block(
+				area,
+				"Ground",
+				v(2, World.PAD, World.PAD),
+				at(x, y - 1, z) * rbx.CFrame.Angles(0, 0, math.rad(90)),
+				palette.ground
+			)
+			ground.Shape = rbx.Enum.PartType.Cylinder
+		else
+			ground = block(
+				area,
+				"Ground",
+				v(World.PAD, 2, World.PAD),
+				at(x, y - 1, z),
+				shades[(index - 1) % 3 + 1]
+			)
+		end
 		ground.Material = rbx.Enum.Material[World.MATERIALS[(index - 1) % #World.MATERIALS + 1]]
 		pads[zone.id] = ground
 		-- The spec's own scenery for the zone, or the template's cycle of plain props.
 		-- Zones that sell their own egg get a hatch station on the pad's far corner.
 		if zone.egg then
-			stand(area, zone.egg, at(x + half - 7, y + 2, half - 7))
+			stand(area, zone.egg, at(x + half - 7, y + 2, z + half - 7))
 		end
 		local kinds = zone.scenery or { World.PROPS[(index - 1) % #World.PROPS + 1] }
 		local seed = MapKit.seed(`{config.slug or config.name}/{zone.id}`)
 		local clear = { { 0, 0 }, { -half, 0 } } -- the landing spot and the gate stay open
 		for _, prop in MapKit.scatter(seed, kinds, World.SCENERY, World.PAD - 12, clear, 10) do
-			local base = at(x + prop.x, y, prop.z)
+			local base = at(x + prop.x, y, z + prop.z)
 				* rbx.CFrame.Angles(0, math.rad(prop.rotation), 0)
 			dress[prop.prop](area, base, prop.scale)
 		end
-		-- A walkway up from the plaza or the last zone, then the gate at this zone's edge.
-		local edge = v(x - half, y, 0)
-		local length = (edge - previous).Magnitude
-		block(
-			area,
-			"Walkway",
-			v(8, 1, length),
-			rbx.CFrame.lookAt((edge + previous) / 2, edge) * at(0, -0.5, 0),
-			palette.light
-		)
-		previous = v(x + half, y, 0)
-		local gate = model("Gate", area)
-		for side = -1, 1, 2 do
-			block(gate, "Pillar", v(2, 14, 2), at(x - half + 1, y + 7, side * 6), palette.ground)
+		if island then
+			-- Nothing walks up: a glowing rim, a rocky underside and the name on a beacon.
+			local rim = block(
+				area,
+				"Rim",
+				v(1.5, World.PAD + 4, World.PAD + 4),
+				at(x, y - 1, z) * rbx.CFrame.Angles(0, 0, math.rad(90)),
+				palette.accent
+			)
+			rim.Shape = rbx.Enum.PartType.Cylinder
+			for j, wide in { 64, 40 } do
+				local under = block(
+					area,
+					`Under{j}`,
+					v(14, wide, wide),
+					at(x, y - 8 - j * 13, z) * rbx.CFrame.Angles(0, 0, math.rad(90)),
+					palette.ground
+				)
+				under.Shape, under.Material = rbx.Enum.PartType.Cylinder, rbx.Enum.Material.Basalt
+			end
+			-- The beacon stands where a gate's arch would — ZoneGate pieces and the
+			-- area.Gate.Arch label checks read it just like a walkway gate.
+			local gate = model("Gate", area)
+			local arch = block(gate, "Arch", v(2, 6, 2), at(x - half + 4, y + 3, z), palette.accent)
+			label(
+				arch,
+				if zone.cost > 0
+					then `{zone.name}: {zone.cost} {config.train.currency}`
+					else zone.name
+			)
+		else
+			-- A walkway up from the plaza or the last zone, then the gate at this zone's edge.
+			local edge = v(x - half, y, z)
+			local length = (edge - previous).Magnitude
+			block(
+				area,
+				"Walkway",
+				v(8, 1, length),
+				rbx.CFrame.lookAt((edge + previous) / 2, edge) * at(0, -0.5, 0),
+				palette.light
+			)
+			previous = v(x + half, y, z)
+			local gate = model("Gate", area)
+			for side = -1, 1, 2 do
+				block(
+					gate,
+					"Pillar",
+					v(2, 14, 2),
+					at(x - half + 1, y + 7, z + side * 6),
+					palette.ground
+				)
+			end
+			local arch =
+				block(gate, "Arch", v(2, 2, 14), at(x - half + 1, y + 15, z), palette.accent)
+			label(
+				arch,
+				if zone.cost > 0
+					then `{zone.name}: {zone.cost} {config.train.currency}`
+					else zone.name
+			)
 		end
-		local arch = block(gate, "Arch", v(2, 2, 14), at(x - half + 1, y + 15, 0), palette.accent)
-		label(
-			arch,
-			if zone.cost > 0 then `{zone.name}: {zone.cost} {config.train.currency}` else zone.name
-		)
 		if (config.minigames or {}).obby then
 			-- Sky Obby (#888): a floating course per zone, irregular from the map's seed;
 			-- the top step's chest pays on a per-player, per-zone cooldown.
 			local spin = MapKit.random(MapKit.seed(`{config.slug or config.name}/{zone.id}/obby`))
 			local course = model("SkyObby", area)
-			local px, py, pz = x + half - 6, y + 8, (spin() - 0.5) * 20
+			local px, py, pz = x + half - 6, y + 8, z + (spin() - 0.5) * 20
 			local pastels =
 				{ { 255, 182, 193 }, { 176, 224, 230 }, { 255, 218, 185 }, { 221, 255, 196 } }
 			for step = 1, 7 do

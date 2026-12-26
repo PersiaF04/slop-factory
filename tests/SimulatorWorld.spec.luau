@@ -143,6 +143,31 @@ return function(t)
 		end
 	end)
 
+	t.test("space islands float at their spec heights, deterministic, no walkway (#977)", function()
+		local config = games[1].config
+		local a, b = Rules.islands(config), Rules.islands(config)
+		local count = 0
+		for id, spot in a do
+			count += 1
+			t.expect(
+				b[id].x == spot.x and b[id].y == spot.y and b[id].z == spot.z,
+				`{id} plans the same spot twice`
+			)
+			t.expect(spot.y >= 2000, `{id} at y 2000+`)
+		end
+		t.expect(count == 6, "six space islands")
+		t.expect(a.moonbounce.gravity == 0.25, "Moon Bounce House is low gravity")
+		local built = World.build(config, Rules, MapKit, roblox, nil)
+		local zone = built.root.Zones.moonbounce
+		t.expect(zone.Ground.Shape == roblox.Enum.PartType.Cylinder, "the island is a disc")
+		t.expect(
+			math.abs(zone.Ground.CFrame.Position.Y - (a.moonbounce.y - 1)) < 0.01,
+			"pad at the island's height"
+		)
+		t.expect(zone:FindFirstChild("Walkway") == nil, "nothing walks up to an island")
+		t.expect(built.pads.moonbounce == zone.Ground, "the island pad is the ZoneSpawn landing")
+	end)
+
 	t.test("equipped pets fly on strings beside their owner and follow equip changes", function()
 		local config = games[1].config
 		local character = roblox.Instance.new("Model")

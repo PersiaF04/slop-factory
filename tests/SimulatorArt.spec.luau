@@ -65,7 +65,9 @@ return function(t)
 			for index, zone in spec.zones do
 				local area = zones:FindFirstChild(zone.id)
 				local island, gate = pieces[`Zone:{index}`], pieces[`ZoneGate:{index}`]
-				t.expect(island.size[1] == box(area:FindFirstChild("Ground"))[1], zone.id)
+				-- A cylinder floor's part.X is its thickness: the span is the Z diameter.
+				local ground = box(area:FindFirstChild("Ground"))
+				t.expect(island.size[1] == math.max(ground[1], ground[3]), zone.id)
 				t.expect(
 					table.concat(gate.size, "x")
 						== table.concat(box(area:FindFirstChild("Gate")), "x")

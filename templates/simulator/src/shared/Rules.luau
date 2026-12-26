@@ -54,6 +54,26 @@ function Rules.unlockZone(
 	return ok, reason
 end
 
+-- Where each spec zone's space island floats (#977): a zigzag line behind the map, from a
+-- fixed formula so the server build and the client's sky/gravity checks see the same spots.
+Rules.ISLAND = { x0 = -600, dx = 400, z = -500, dz = 200, pad = 80, below = 150 }
+function Rules.islands(config: any): { [string]: any }
+	local spots = {}
+	local i = 0
+	for _, zone in config.zones or {} do
+		if zone.island then
+			spots[zone.id] = {
+				x = Rules.ISLAND.x0 + i * Rules.ISLAND.dx,
+				y = zone.island.y,
+				z = Rules.ISLAND.z - (i % 2) * Rules.ISLAND.dz,
+				gravity = zone.island.gravity or 1,
+			}
+			i += 1
+		end
+	end
+	return spots
+end
+
 -- Price of the next training upgrade for a player at `level`.
 function Rules.upgradeCost(config: any, level: number): number
 	return math.floor(config.upgrade.cost * config.upgrade.growth ^ level)
