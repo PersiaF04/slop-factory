@@ -802,6 +802,7 @@ Rules.TEMPEST_TEXT = {
 	warn = "Sovereign raid in %d:%02d",
 	raid = "Raid on: %d:%02d",
 	shields = " · %d shields",
+	pity = "Every %dth hatch: %s or rarer",
 }
 
 -- Whether Gust Hour runs at `now`, and the seconds until it starts or ends.
