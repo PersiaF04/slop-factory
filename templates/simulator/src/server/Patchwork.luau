@@ -10,6 +10,7 @@ Patchwork.TILT = 10 -- degrees at most, about each flat axis
 Patchwork.LIFT = 20 -- studs up or down at most
 Patchwork.SEGMENTS = 12 -- zigzag planks per seam
 Patchwork.ZIG = 18 -- how far each zigzag corner swings off the straight line
+Patchwork.SLOPE = 30 -- degrees: the steepest plank a seam may have, or it isn't laid
 
 export type Point = { x: number, y: number, z: number }
 export type Node = { name: string, at: Point, fixed: boolean? }
@@ -46,8 +47,21 @@ function Patchwork.zigzag(a: Point, b: Point): { Point }
 	return points
 end
 
+-- Whether every plank between consecutive corners is walkable (no steeper than SLOPE).
+function Patchwork.walkable(points: { Point }): boolean
+	local most = math.tan(math.rad(Patchwork.SLOPE))
+	for k = 2, #points do
+		local a, b = points[k - 1], points[k]
+		local run = math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2)
+		if math.abs(b.y - a.y) > run * most then
+			return false
+		end
+	end
+	return true
+end
+
 -- The transformation while the event is on, or nil: no event block, outside the window, or
--- no hand-built islands. Seeded from the event id, so every server builds the same world.
+-- no hand-built island to move. Seeded from the event id, so every server builds the same world.
 function Patchwork.plan(
 	config: any,
 	Rules: any,
@@ -55,7 +69,11 @@ function Patchwork.plan(
 	placeId: number?,
 	nodes: { Node }
 ): any?
-	if not config.event or not (Rules.event(config, now, placeId)) or #nodes == 0 then
+	local moving = false
+	for _, node in nodes do
+		moving = moving or not node.fixed
+	end
+	if not config.event or not (Rules.event(config, now, placeId)) or not moving then
 		return nil
 	end
 	local seed = tostring(config.event.id or config.event.currency)
@@ -79,7 +97,10 @@ function Patchwork.plan(
 		return { x = nodes[i].at.x, y = nodes[i].at.y + lifts[i], z = nodes[i].at.z }
 	end
 	for i = 1, #nodes - 1 do
-		table.insert(seams, Patchwork.zigzag(lifted(i), lifted(i + 1)))
+		local seam = Patchwork.zigzag(lifted(i), lifted(i + 1))
+		if Patchwork.walkable(seam) then -- a pair stacked too steeply gets no seam
+			table.insert(seams, seam)
+		end
 	end
 	return { islands = islands, seams = seams }
 end
@@ -134,9 +155,15 @@ Patchwork.SEAM = { { 120, 255, 140 }, { 190, 90, 255 } } -- neon stitches, alter
 
 -- The hand-built map's islands as plan nodes, from its tags: the hub is the Model holding the
 -- Spawn parts, anchored at their middle; zone k is the hub's sibling Model nearest its
--- ZoneSpawn (`zone` attribute k), anchored where that bridge lands. Parts under `skip` (the
--- template's own world) don't count; `arcade` (the plaza's top) is stitched in first.
-function Patchwork.find(tags: any, skip: any?, arcade: any?): ({ Node }, { [string]: any })
+-- ZoneSpawn (`zone` attribute k), anchored where that bridge lands; the ZoneSpawn moves with
+-- it, so Go still lands on the ground. Parts under `skip` (the template's own world) don't
+-- count; `arcade` (the plaza's top) is stitched in first. `models` maps a name to what moves.
+function Patchwork.find(
+	tags: any,
+	rbx: any,
+	skip: any?,
+	arcade: any?
+): ({ Node }, { [string]: { any } })
 	local function tagged(tag: string): { any }
 		local found = {}
 		for _, item in tags:GetTagged(tag) do
@@ -146,12 +173,14 @@ function Patchwork.find(tags: any, skip: any?, arcade: any?): ({ Node }, { [stri
 		end
 		return found
 	end
-	local nodes, models = {}, {}
-	local function add(name: string, at: any, model: any?) -- no model: fixed
-		models[name] = model
+	local nodes, models = {}, {} :: { [string]: { any } }
+	local function add(name: string, at: any, moves: { any }?) -- nothing moves: fixed
+		if moves then
+			models[name] = moves
+		end
 		table.insert(
 			nodes,
-			{ name = name, at = { x = at.X, y = at.Y, z = at.Z }, fixed = not model }
+			{ name = name, at = { x = at.X, y = at.Y, z = at.Z }, fixed = not moves }
 		)
 	end
 	local spawns = tagged("Spawn")
@@ -162,11 +191,11 @@ function Patchwork.find(tags: any, skip: any?, arcade: any?): ({ Node }, { [stri
 	if arcade then
 		add("Arcade", arcade)
 	end
-	local sum = Vector3.zero
+	local sum, up = rbx.Vector3.zero, rbx.Vector3.yAxis
 	for _, spawn in spawns do
-		sum += spawn.Position + spawn.Size * Vector3.yAxis / 2
+		sum += spawn.CFrame.Position + spawn.Size * up / 2
 	end
-	add(hub.Name, sum / #spawns, hub)
+	add(hub.Name, sum / #spawns, { hub })
 	local pads = tagged("ZoneSpawn")
 	table.sort(pads, function(a, b)
 		return (a:GetAttribute("zone") or 0) < (b:GetAttribute("zone") or 0)
@@ -174,13 +203,15 @@ function Patchwork.find(tags: any, skip: any?, arcade: any?): ({ Node }, { [stri
 	for _, pad in pads do
 		local best, far = nil, math.huge
 		for _, island in hub.Parent:GetChildren() do
-			local d = island:IsA("Model") and (island:GetPivot().Position - pad.Position).Magnitude
+			local d = island:IsA("Model")
+				and (island.WorldPivot.Position - pad.CFrame.Position).Magnitude
 			if d and d < far and not models[island.Name] then
 				best, far = island, d
 			end
 		end
 		if best then
-			add(best.Name, pad.Position + pad.Size * Vector3.yAxis / 2, best)
+			local moves = if pad:IsDescendantOf(best) then { best } else { best, pad }
+			add(best.Name, pad.CFrame.Position + pad.Size * up / 2, moves)
 		end
 	end
 	return nodes, models
@@ -190,7 +221,7 @@ end
 -- one turns about its island's anchor. `rbx` holds the engine types (@lune/roblox in specs).
 function Patchwork.apply(
 	plan: any,
-	models: { [string]: any },
+	models: { [string]: { any } },
 	rbx: any,
 	lighting: any,
 	parent: any
@@ -201,9 +232,13 @@ function Patchwork.apply(
 	end
 	for name, move in plan.islands do
 		local parts = {}
-		for _, part in models[name]:GetDescendants() do
-			if part:IsA("BasePart") then
-				table.insert(parts, part)
+		for _, root in models[name] do
+			local all = root:GetDescendants()
+			table.insert(all, root)
+			for _, part in all do
+				if part:IsA("BasePart") then
+					table.insert(parts, part)
+				end
 			end
 		end
 		table.insert(undos, Patchwork.save(parts, { "CFrame" }))
@@ -272,7 +307,7 @@ function Patchwork.start(config: any, Rules: any, rbx: any, skip: any?, arcade: 
 	local watch = Patchwork.watch(config, Rules, game.PlaceId, {
 		nodes = function()
 			local nodes
-			nodes, models = Patchwork.find(game:GetService("CollectionService"), skip, arcade)
+			nodes, models = Patchwork.find(game:GetService("CollectionService"), rbx, skip, arcade)
 			return nodes
 		end,
 		apply = function(plan)
