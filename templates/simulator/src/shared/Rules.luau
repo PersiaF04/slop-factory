@@ -900,6 +900,24 @@ function Rules.obbyLeft(data: any, config: any, zone: string, now: number): numb
 	local last = ((data or {}).obby or {})[zone] or 0
 	return math.max(0, last + cooldown - now)
 end
+-- Gust Catch (#888): `stars` stars rain for `window` seconds each `every`; a caught star pays
+-- `pay` un-multiplied trains through the gain path, and the window total feeds the leaderboard.
+Rules.CATCH_TEXT = { name = "Gust Catch", left = "%ds", caught = "%d stars" }
+-- Whether stars are falling and the seconds until the next window (same clock as the piñata).
+function Rules.gustCatch(config: any, now: number): (boolean, number)
+	local gust = Rules.minigames(config).gust
+	if not gust then
+		return false, 0
+	end
+	local into = now % gust.every
+	return into < gust.window, gust.every - into
+end
+function Rules.starPay(config: any): number
+	return (Rules.minigames(config).gust or {}).pay or 15
+end
+function Rules.starCount(config: any): number
+	return (Rules.minigames(config).gust or {}).stars or 30
+end
 
 -- The live event schedule around `now` in framework LiveEvents form: this hour's and the next
 -- hour's Gust Hour, plus a +50% weekend breeze (Saturday and Sunday, UTC) as a D7 reason to
