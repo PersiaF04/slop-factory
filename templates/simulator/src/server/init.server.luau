@@ -485,7 +485,7 @@ if duneConfig and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune") then
 			child:Destroy()
 		end
 	end
-	require(script.Dune).start({
+	local dune = require(script.Dune).start({
 		config = duneConfig,
 		rules = Rules,
 		rbx = {
@@ -502,11 +502,22 @@ if duneConfig and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune") then
 		economy = economy,
 		eventKites = EventKites,
 		remote = remote,
+		event = function(name)
+			local event = Instance.new("RemoteEvent")
+			event.Name, event.Parent = name, remotes
+			return event
+		end,
 		teleport = function(placeId, player)
 			game:GetService("TeleportService"):TeleportAsync(placeId, player)
 		end,
 		clock = os.clock,
 	})
+	task.spawn(function()
+		while true do
+			task.wait(0.25) -- DuneLoot.POLL
+			dune.poll()
+		end
+	end)
 	return
 end
 

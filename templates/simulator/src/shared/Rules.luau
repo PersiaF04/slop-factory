@@ -1543,7 +1543,18 @@ Rules.DUNE_TEXT = {
 	spice = "🌶️ %s Spice",
 	train = "🌪️ Train",
 	back = "Back to Kite Rush",
+	thermal = "Spice-Wind! +%d Spice",
+	chest = "Mesa chest! +%d Spice",
+	mesa = "Mesa chest",
+	open = "Open",
 }
+-- Spice-Wind thermals: gliding inside a column (within `radius` of its centre, below its top
+-- plus `over`) lifts at `lift` studs/s; the server pays a ride once per `gap` s per column.
+Rules.THERMAL = { lift = 45, over = 12, gap = 8 }
+function Rules.inThermal(pos: any, x: number, z: number, top: number, radius: number): boolean
+	local dx, dz = pos.X - x, pos.Z - z
+	return dx * dx + dz * dz <= radius * radius and pos.Y <= top + Rules.THERMAL.over
+end
 -- Every event the spec lists: the main `event` block first, then `events` in order.
 function Rules.events(config: any): { any }
 	local list = table.clone(config.events or {})

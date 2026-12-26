@@ -30,16 +30,32 @@ local function rig()
 		return self.list
 	end
 	r.economy = require("../packages/framework/src/Economy").new(Config.currencies)
+	r.prompts, r.synced = {}, {}
+	-- @lune/roblox's ProximityPrompt has no Triggered signal; the spec fakes just that class.
+	local rbx = table.clone(roblox)
+	rbx.Instance = {
+		new = function(class)
+			if class == "ProximityPrompt" then
+				local prompt = { Triggered = signal() }
+				table.insert(r.prompts, prompt)
+				return prompt
+			end
+			return roblox.Instance.new(class)
+		end,
+	}
 	r.workspace = game:GetService("Workspace")
 	r.dune = Dune.start({
 		config = Rules.eventView(Config, "dune"),
 		rules = Rules,
-		rbx = roblox,
+		rbx = rbx,
 		workspace = r.workspace,
 		lighting = game:GetService("Lighting"),
 		players = r.players,
 		saves = {
 			load = function()
+				return data
+			end,
+			get = function()
 				return data
 			end,
 			release = function() end,
@@ -48,6 +64,13 @@ local function rig()
 		eventKites = EventKites,
 		remote = function(name, _schema, handler)
 			r.handlers[name] = handler
+		end,
+		event = function()
+			return {
+				FireClient = function(_, _who, kind, amount)
+					table.insert(r.synced, `{kind}:{amount}`)
+				end,
+			}
 		end,
 		teleport = function(placeId, who)
 			table.insert(r.teleports, { placeId = placeId, player = who })
@@ -90,5 +113,21 @@ return function(t)
 		local r = rig()
 		r.handlers.DuneBack(r.who, r.data)
 		t.expect(#r.teleports == 1 and r.teleports[1].placeId == Config.publish.livePlaceId)
+	end)
+	t.test("a mesa chest's prompt pays once a visit; a thermal glide pays once a gap", function()
+		local r = rig()
+		t.expect(#r.prompts == 4 and r.prompts[1].ActionText == Rules.DUNE_TEXT.open)
+		r.prompts[2].Triggered.fire(r.who)
+		r.prompts[2].Triggered.fire(r.who)
+		t.expect(r.economy:balance(r.data, "Spice") == 250 and r.synced[1] == "chest:250")
+		local th = require("../templates/simulator/src/server/DuneWorld").THERMALS[1]
+		local inside = { X = th[1] + 3, Y = th[3] - 20, Z = th[2] }
+		t.expect(not r.dune.loot.ride(r.who, r.data, inside, false, 0), "walking at its foot")
+		t.expect(r.dune.loot.ride(r.who, r.data, inside, true, 0), "gliding in it")
+		t.expect(not r.dune.loot.ride(r.who, r.data, inside, true, 7), "the same column, 7 s on")
+		t.expect(r.dune.loot.ride(r.who, r.data, inside, true, 8), "8 s on")
+		local above = { X = th[1], Y = th[3] + 13, Z = th[2] }
+		t.expect(not r.dune.loot.ride(r.who, r.data, above, true, 99), "over its top")
+		t.expect(r.economy:balance(r.data, "Spice") == 350 and r.synced[2] == "thermal:50")
 	end)
 end
