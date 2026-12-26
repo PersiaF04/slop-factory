@@ -5,6 +5,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Config = require(ReplicatedStorage.Grow.Config)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
@@ -30,6 +31,8 @@ local style = Style.forAudience(Config.style, Config.audience) -- fonts and outl
 -- A fresh Palette literal (secondary optional): the strict checker rejects Config's sealed
 -- two-field table where a Palette is expected.
 local palette: Theme.Palette = { primary = Config.theme.primary, accent = Config.theme.accent }
+-- The player's Accessibility settings (synced below); Ui reads reducedMotion live (#778).
+local settings = Accessibility.defaults()
 local env = {
 	rbx = {
 		Instance = Instance,
@@ -43,6 +46,9 @@ local env = {
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
+	reducedMotion = function()
+		return settings.reducedMotion
+	end,
 }
 
 -- One panel at a time (#731): `Panels.exclusive` below closes the rest when one opens.
@@ -50,7 +56,10 @@ local roots: { [string]: any } = {}
 
 -- Accessibility settings panel on the shared remotes (#340).
 remotes:WaitForChild("SetAccessibility")
-remotes:WaitForChild("AccessibilitySync")
+local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
+accessibilitySync.OnClientEvent:Connect(function(next)
+	settings = next
+end)
 roots.a11y = AccessibilityPanel.mount(remotes, nil, { gui = gui }).root
 -- Daily coin streak and live events: StreakSync in, ClaimStreak out (#335).
 remotes:WaitForChild("StreakSync")
