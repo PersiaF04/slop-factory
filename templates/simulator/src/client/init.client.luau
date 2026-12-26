@@ -2047,24 +2047,9 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 end)
 refreshPanel()
 
--- Breeze Rush (#846): RushSync feeds the round — a live top-3 card with own rank while it
--- runs, and a pop-up for everyone when it ends (bigger for the winner). The countdown runs
--- on the notice line below.
-local rushBoard = make("TextLabel", {
-	TextScaled = true,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	Visible = false,
-}, gui, Slots.rushBoard)
-rushBoard.BackgroundTransparency = 0.25
-make("UITextSizeConstraint", { MinTextSize = 14 }, rushBoard)
-make("UICorner", { CornerRadius = UDim.new(0, 12) }, rushBoard)
-make("UIPadding", {
-	PaddingLeft = UDim.new(0, 10),
-	PaddingRight = UDim.new(0, 10),
-	PaddingTop = UDim.new(0, 6),
-	PaddingBottom = UDim.new(0, 6),
-}, rushBoard)
-
+-- Breeze Rush (#846): the round's scores show in Roblox's player list (a Rush column the
+-- server adds), and RushSync brings a pop-up for everyone when it ends (bigger for the
+-- winner). The countdown runs on the notice line below.
 local rushWon = make("TextLabel", {
 	TextScaled = true,
 	TextWrapped = true,
@@ -2077,15 +2062,6 @@ make("UICorner", { CornerRadius = UDim.new(0, 20) }, rushWon)
 make("UIStroke", { Thickness = 4 }, rushWon)
 
 local function refreshRush(payload: any)
-	local rows = {}
-	for i, row in payload.board or {} do
-		rows[i] = `{i}. {row.name} — {Rules.abbreviate(row.total)}`
-	end
-	local mine = payload.mine
-	if mine then
-		table.insert(rows, `You: #{mine.rank} — {Rules.abbreviate(mine.total)}`)
-	end
-	rushBoard.Text = table.concat(rows, "\n")
 	local won = payload.won
 	if won then
 		local event = Rules.rushEvent(Config)
@@ -2240,7 +2216,6 @@ task.spawn(function()
 		local now = math.floor(workspace:GetServerTimeNow())
 		note("gust", if Rules.gust(now) then Rules.gustBanner(Config, now) else nil, "#ffcd46")
 		local on = Rules.rush(Config, now)
-		rushBoard.Visible = on
 		note("rush", if on then Rules.rushBanner(Config, now) else nil, "#9ecbff")
 		note(
 			"catch",
