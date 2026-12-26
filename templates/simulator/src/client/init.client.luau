@@ -2517,6 +2517,7 @@ if raceSpec then
 	local altStep = course:GetAttribute("AltStep") :: number
 	local runService = game:GetService("RunService")
 	local racing, dist = false, 0
+	local steerKeys: (boolean) -> () -- set below: binds WASD and arrows only during a race
 	local lane, alt = (raceSpec.lanes + 1) // 2, 1 -- the server's start grid
 	local laneShown, altShown, slow, boost = lane, alt, false, false
 
@@ -2550,6 +2551,7 @@ if raceSpec then
 		if state.phase == "racing" then
 			if not racing then
 				racing, dist = true, 0
+				steerKeys(true)
 				local root = rootPart()
 				if root then
 					root.Anchored = true -- the kite carries you; physics off for the run
@@ -2601,6 +2603,7 @@ if raceSpec then
 			end
 		elseif racing then
 			racing = false
+			steerKeys(false)
 			raceLine.Visible, shownPlace = false, 0
 			local root = rootPart()
 			if root then
@@ -2630,10 +2633,33 @@ if raceSpec then
 			end
 		end)
 	end
-	bind("RaceLaneLeft", { Enum.KeyCode.A, Enum.KeyCode.Left }, { Enum.KeyCode.DPadLeft }, -1, 0)
-	bind("RaceLaneRight", { Enum.KeyCode.D, Enum.KeyCode.Right }, { Enum.KeyCode.DPadRight }, 1, 0)
-	bind("RaceAltUp", { Enum.KeyCode.W, Enum.KeyCode.Up }, { Enum.KeyCode.DPadUp }, 0, 1)
-	bind("RaceAltDown", { Enum.KeyCode.S, Enum.KeyCode.Down }, { Enum.KeyCode.DPadDown }, 0, -1)
+	-- Bound only while racing: a bound action sinks its keys, so binding these for good took
+	-- WASD and the arrows from walking everywhere else.
+	local STEER = { "RaceLaneLeft", "RaceLaneRight", "RaceAltUp", "RaceAltDown" }
+	steerKeys = function(on: boolean)
+		if not on then
+			for _, name in STEER do
+				Actions.unbind(ContextActionService, name)
+			end
+			return
+		end
+		bind(
+			"RaceLaneLeft",
+			{ Enum.KeyCode.A, Enum.KeyCode.Left },
+			{ Enum.KeyCode.DPadLeft },
+			-1,
+			0
+		)
+		bind(
+			"RaceLaneRight",
+			{ Enum.KeyCode.D, Enum.KeyCode.Right },
+			{ Enum.KeyCode.DPadRight },
+			1,
+			0
+		)
+		bind("RaceAltUp", { Enum.KeyCode.W, Enum.KeyCode.Up }, { Enum.KeyCode.DPadUp }, 0, 1)
+		bind("RaceAltDown", { Enum.KeyCode.S, Enum.KeyCode.Down }, { Enum.KeyCode.DPadDown }, 0, -1)
+	end
 	UserInputService.TouchSwipe:Connect(function(direction)
 		if direction == Enum.SwipeDirection.Left then
 			steer(-1, 0)
