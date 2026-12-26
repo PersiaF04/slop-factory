@@ -15,6 +15,7 @@ local Quests = require("../../packages/framework/src/Quests")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
 local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
+local Workshop = require("../../templates/simulator/src/shared/Workshop")
 local Style = require("../../packages/framework/src/Style")
 local Transform = require("../../packages/framework/src/Transform")
 
@@ -174,6 +175,16 @@ local CHECKS = {
 		if spec.quests then
 			for _, message in Quests.validate(spec.quests, spec.currencies) do
 				table.insert(errors, `quests.{message}`)
+			end
+		end
+		-- Kite Workshop parts (#852 lane F): known rarities and every slot craftable.
+		if spec.workshop then
+			local rarities = {}
+			for _, rarity in spec.collection.rarities do
+				table.insert(rarities, rarity.name)
+			end
+			for _, message in Workshop.validate(spec.workshop, rarities) do
+				table.insert(errors, `workshop.{message}`)
 			end
 		end
 		-- Redeem codes (#843): a reward pays a known currency amount or a known pet, once.
