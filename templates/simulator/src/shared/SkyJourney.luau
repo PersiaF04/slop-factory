@@ -76,4 +76,31 @@ function SkyJourney.claim(spec: Spec, data: any): (number?, Reward | string)
 	return k, SkyJourney.reward(spec, k)
 end
 
+-- What is wrong with a `journey:` spec block (empty when it is fine): a known kind earns
+-- points and every reward passes `rewardOk`. The factory passes Quests.KINDS and
+-- Quests.rewardOk, so this module stays require-free.
+function SkyJourney.validate(
+	spec: any,
+	kinds: { string },
+	rewardOk: (Reward) -> boolean
+): { string }
+	local errors, earns = {}, false
+	for kind, per in spec.points or {} do
+		if not table.find(kinds, kind) then
+			table.insert(errors, `points.{kind}: unknown kind`)
+		elseif type(per) == "number" and per > 0 then
+			earns = true
+		end
+	end
+	if not earns then
+		table.insert(errors, "points: no kind earns points")
+	end
+	for index, reward in spec.rewards or {} do
+		if not rewardOk(reward) then
+			table.insert(errors, `rewards[{index}]: a known currency amount or boost minutes`)
+		end
+	end
+	return errors
+end
+
 return SkyJourney
