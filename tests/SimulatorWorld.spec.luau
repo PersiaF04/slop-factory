@@ -320,6 +320,10 @@ return function(t)
 			fuse.Name == "FuseMachine" and altar.Name == "EnchantAltar",
 			"the panels trigger by prompt name"
 		)
+		t.expect(
+			fuse.Enabled == false and altar.Enabled == false,
+			"off until the client panels ship"
+		)
 		local empty = World.machines({}, roblox, nil, Rules.MACHINE_TEXT)
 		t.expect(empty == nil, "no spec blocks, no machines")
 		config.enchant = nil
