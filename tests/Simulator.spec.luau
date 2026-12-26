@@ -528,23 +528,88 @@ return function(t)
 	end)
 
 	t.test("one font, one type scale and one corner radius on every node (#722)", function()
+		local Skin = require("../templates/simulator/src/shared/Skin")
+		local Style = require("../packages/framework/src/Style")
+		local Theme = require("../packages/framework/src/Theme")
+		local function node(class: string, props: any, parent: any?): any
+			local n = { _class = class, _kids = {}, BackgroundTransparency = 0 }
+			n.BackgroundColor3, n.TextColor3 = Skin.DEFAULT_FILL, Skin.DEFAULT_INK
+			for k, v in props do
+				n[k] = v
+			end
+			function n:IsA(c)
+				return self._class == c or (c == "GuiButton" and self._class == "TextButton")
+			end
+			function n:FindFirstChildOfClass(c)
+				for _, kid in self._kids do
+					if kid._class == c then
+						return kid
+					end
+				end
+				return nil
+			end
+			if parent then
+				table.insert(parent._kids, n)
+			end
+			return n
+		end
+		local ui = {
+			text = function(n)
+				return n._class == "TextLabel" or n._class == "TextButton"
+			end,
+			hex = function(c)
+				return c
+			end,
+			color = function(hex)
+				return hex
+			end,
+			font = function(name)
+				return name
+			end,
+			corner = function(px)
+				return px
+			end,
+			make = function(class, parent)
+				return node(class, { MinTextSize = 0, MaxTextSize = 100 }, parent)
+			end,
+		}
+		local corners = {}
+		for _, preset in { "classic", "anime" } do
+			for _, palette in { Config.theme or { primary = "#ff922b", accent = "#74c0fc" } } do
+				local theme = Skin.tokens(Theme, palette, Style.get(preset))
+				t.expect(Skin.contrast(theme.button, theme.ink) >= 4.5, `{preset} button ink reads`)
+				local button = node("TextButton", {})
+				local corner = node("UICorner", { CornerRadius = 8 }, button) -- a panel's own
+				local status =
+					node("TextLabel", { BackgroundColor3 = "#ffcd46", TextColor3 = "#000000" })
+				local clear = node("TextLabel", { BackgroundTransparency = 1 })
+				Skin.apply(corner, theme, ui)
+				for _, n in { button, status, clear, node("ScrollingFrame", {}) } do
+					Skin.apply(n, theme, ui)
+					t.expect(
+						n.BackgroundColor3 ~= Skin.DEFAULT_FILL,
+						`{n._class} is never default grey`
+					)
+				end
+				t.expect(button.BackgroundColor3 == theme.button and button.TextColor3 == theme.ink)
+				t.expect(button.Font == Style.get(preset).font, "one font")
+				local fit = button:FindFirstChildOfClass("UITextSizeConstraint")
+				t.expect(
+					fit.MinTextSize == 14 and fit.MaxTextSize == theme.text.title,
+					"type scale"
+				)
+				t.expect(corner.CornerRadius == theme.corner, "an existing corner takes the radius")
+				t.expect(status.BackgroundColor3 == "#ffcd46" and status.TextColor3 == "#000000")
+				t.expect(clear:FindFirstChildOfClass("UICorner") == nil, "transparent: no corner")
+				table.insert(corners, theme.corner)
+			end
+		end
+		t.expect(corners[1] == corners[2], "one corner radius across presets")
 		local fs = require("@lune/fs")
 		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
-		t.expect(
-			string.find(client, "gui.DescendantAdded:Connect(", 1, true),
-			"framework nodes too"
-		)
-		for _, needle in
-			{
-				"(Enum.Font :: any)[style.font]",
-				'fit.MaxTextSize = Style.text(style, "title")',
-				"UDim.new(0, Style.corner(style))",
-			}
-		do
-			t.expect(string.find(client, needle, 1, true), `skin lacks {needle}`)
-		end
-		local _, fonts = string.gsub(client, "%.Font%s*[,=]", "")
-		local _, corners = string.gsub(client, "CornerRadius", "")
-		t.expect(fonts == 1 and corners == 1, `one font and corner rule, got {fonts}, {corners}`)
+		t.expect(string.find(client, "task.defer(Skin.apply, node, theme, skinUi)", 1, true))
+		local _, fonts = string.gsub(client, "%.Font%s*=", "")
+		local _, radii = string.gsub(client, "CornerRadius", "")
+		t.expect(fonts == 0 and radii == 0, `Skin is the one font and corner rule`)
 	end)
 end
