@@ -31,7 +31,14 @@ KiteTiers.TIERS = {
 		jump = 1.6,
 		mesh = "FlyingWhale",
 	},
-	{ at = 25, name = "Hot Dog Zeppelin", perk = "Even faster", size = 4, speed = 1.4 },
+	{
+		at = 25,
+		name = "Hot Dog Zeppelin",
+		perk = "Even faster",
+		size = 4,
+		speed = 1.4,
+		mesh = "HotDogZeppelin",
+	},
 	{
 		at = 30,
 		name = "Toaster of Destiny",
@@ -41,7 +48,14 @@ KiteTiers.TIERS = {
 		jumps = 3,
 		mesh = "ToasterOfDestiny",
 	},
-	{ at = 35, name = "Spin-Cycle Washer", perk = "Mega jump", size = 4.8, jump = 2 },
+	{
+		at = 35,
+		name = "Spin-Cycle Washer",
+		perk = "Mega jump",
+		size = 4.8,
+		jump = 2,
+		mesh = "SpinCycleWasher",
+	},
 	{
 		at = 40,
 		name = "Shark in Sunglasses",
