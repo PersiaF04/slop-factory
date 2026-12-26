@@ -11,6 +11,7 @@ local Sfx = require(ReplicatedStorage.Framework.Sfx)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
+local DailySpin = require(ReplicatedStorage.Framework.DailySpin)
 local Cues = require(ReplicatedStorage.Framework.Cues)
 local DevOverlay = require(ReplicatedStorage.Framework.DevOverlay)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
@@ -1222,16 +1223,15 @@ local dial = make("Frame", {
 	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.spin, 0.18)),
 }, spinRows)
 make("UICorner", { CornerRadius = UDim.new(0, 12) }, dial)
+-- Square, so the paddles, needle and hub below size by Scale and keep the wheel round.
+make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, dial)
 local prizes = Rules.SPIN.prizes
-local total = 0
-for _, prize in prizes do
-	total += prize.weight
-end
+local odds = DailySpin.rows(prizes)
 local segHues = { HUE.spin, HUE.pets, HUE.train, HUE.goals, HUE.egg, HUE.zone, HUE.perks, HUE.shop }
 for i, prize in prizes do
 	local angle = (i - 1) * (360 / #prizes)
 	local arm = make("Frame", {
-		Size = UDim2.fromOffset(22, 80),
+		Size = UDim2.fromScale(0.105, 0.38),
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
 		Rotation = angle,
@@ -1241,16 +1241,16 @@ for i, prize in prizes do
 	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, arm)
 	local rad = math.rad(angle)
 	local label = make("TextLabel", {
-		Size = UDim2.fromOffset(60, 26),
+		Size = UDim2.fromScale(0.29, 0.125),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5 + math.sin(rad) * 0.42, 0, 0.5 - math.cos(rad) * 0.42, 0), -- device-check: ignore (inside a slot-placed card)
 		TextScaled = true,
-		Text = `{prize.name}\n{math.floor(prize.weight / total * 1000 + 0.5) / 10}%`,
+		Text = odds[i],
 	}, dial)
 	make("UITextSizeConstraint", { MaxTextSize = 12 }, label)
 end
 local needle = make("Frame", {
-	Size = UDim2.fromOffset(8, 190),
+	Size = UDim2.fromScale(0.04, 0.9),
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
 	BackgroundTransparency = 1,
@@ -1268,7 +1268,7 @@ make("Frame", {
 }, needle)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, needle)
 local hub = make("Frame", {
-	Size = UDim2.fromOffset(24, 24),
+	Size = UDim2.fromScale(0.115, 0.115),
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
 	BackgroundColor3 = Color3.fromHex(env.theme.outline),
