@@ -34,11 +34,11 @@ zones:
   - { id: meadow, name: Meadow, cost: 0, bonus: 0 }
   - { id: cliffs, name: Windy Cliffs, cost: 5000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
   - { id: peak, name: Storm Peak, cost: 50000, bonus: 4, egg: { name: Storm Egg, cost: 20000 } }
-  - { id: canopy, name: Jelly Canopy, cost: 750000, bonus: 7, egg: { name: Jiggle Egg, cost: 300000 } }
-  - { id: reef, name: Spaghetti Reef, cost: 10000000, bonus: 14, egg: { name: Meatball Egg, cost: 4000000 } }
-  - { id: aurora, name: Toaster Galaxy, cost: 150000000, bonus: 35, rebirths: 100, egg: { name: Toast Egg, cost: 60000000 } }
-  - { id: forge, name: Grandma's Attic Dimension, cost: 2000000000, bonus: 110, rebirths: 140, egg: { name: Doily Egg, cost: 800000000 } }
-  - { id: starfall, name: The Brainrot Core, cost: 25000000000, bonus: 250, rebirths: 180, egg: { name: Unhinged Egg, cost: 10000000000 } }
+  - { id: canopy, name: Jelly Canopy, cost: 750000, bonus: 7, scenery: [JellyTree], egg: { name: Jiggle Egg, cost: 300000 } }
+  - { id: reef, name: Spaghetti Reef, cost: 10000000, bonus: 14, scenery: [NoodleCoral, MeatballBoulder], egg: { name: Meatball Egg, cost: 4000000 } }
+  - { id: aurora, name: Toaster Galaxy, cost: 150000000, bonus: 35, scenery: [Toaster], rebirths: 100, egg: { name: Toast Egg, cost: 60000000 } }
+  - { id: forge, name: Grandma's Attic Dimension, cost: 2000000000, bonus: 110, scenery: [YarnBall], rebirths: 140, egg: { name: Doily Egg, cost: 800000000 } }
+  - { id: starfall, name: The Brainrot Core, cost: 25000000000, bonus: 250, scenery: [FaceStone], rebirths: 180, egg: { name: Unhinged Egg, cost: 10000000000 } }
 # Daily challenges (3 a UTC day) and weekly quests (5 a week from Monday) (#849). Each goal is at
 # most half what the economy sim's player does in a play day or week (tests/KiteRushPacing.spec.luau).
 # Boosts last `minutes`: breeze doubles training gains, luck raises hatch odds. No zone unlocks:
@@ -70,6 +70,19 @@ quests:
       - { id: w_hatch_250, kind: hatch, goal: 250, reward: { currency: Gems, amount: 75 } }
       - { id: w_play_120, kind: playMinutes, goal: 120, reward: { currency: Gems, amount: 40 } }
       - { id: w_rebirth_10, kind: rebirth, goal: 10, reward: { boost: breeze, minutes: 30 } }
+# Sky Journey (#852 E): one free 50-node track. The first node is about 300 taps away; each gap
+# is 6% longer, about 87k points in all, so a daily player finishes it in a week or two.
+journey:
+  nodes: 50
+  step: 300
+  growth: 1.06
+  points: { train: 1, hatch: 10, unlockZone: 200, rebirth: 150, playMinutes: 10 }
+  rewards:
+    - { currency: Gems, amount: 5 }
+    - { boost: breeze, minutes: 10 }
+    - { currency: Gems, amount: 8 }
+    - { boost: luck, minutes: 10 }
+    - { currency: Gems, amount: 15 }
 rebirth: { currency: Breeze, baseCost: 20000, growth: 1.07, bonusPerRebirth: 0.25, reset: [Breeze] }
 # Zones 5+ eggs hold a Mythic at 1 in 1001; a pet's `zone` is the egg that hatches it.
 collection:
@@ -113,8 +126,11 @@ collection:
 egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
 liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
+# Sky Rings (#852): a 5-ring trail every minute for 20 s; each ring pays 20 Trains, x2 for all five.
+rings: { every: 60, open: 20, count: 5, radius: 8, pay: 20, full: 2, rare: 0.05 }
 # Launch codes typed into the HUD's Codes row (#843); each redeems once per save.
-# Kite Workshop (#852): a Perfect Pull may drop a part (rarity-weighted); one per slot crafts a kite.
+# Kite Workshop (#852): a Perfect Pull or a Sky Rings run may drop a part (rarity-weighted); one per
+# slot crafts a kite.
 workshop:
   dropChance: 0.1
   parts:

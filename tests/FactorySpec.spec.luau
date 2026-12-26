@@ -77,6 +77,41 @@ return function(t)
 		t.expect(string.find(unknown, "workshop.parts[1].rarity", 1, true) ~= nil, unknown)
 	end)
 
+	t.test(
+		"a journey: block parses, and a reward in an unknown currency is named (#852)",
+		function()
+			local function parse(currency: string): string
+				local spec = serde.decode("yaml", SAMPLE)
+				spec.journey = {
+					nodes = 50,
+					step = 20,
+					growth = 1.05,
+					points = { train = 1, hatch = 10 },
+					rewards = {
+						{ currency = currency, amount = 500 },
+						{ boost = "luck", minutes = 5 },
+					},
+				}
+				return table.concat(
+					select(2, Spec.parse(serde.encode("yaml", spec), "simulator")),
+					"; "
+				)
+			end
+			t.expect(parse("Breeze") == "", parse("Breeze"))
+			local unknown = parse("Gold")
+			t.expect(string.find(unknown, "journey.rewards[1]", 1, true) ~= nil, unknown)
+		end
+	)
+
+	t.test("a rings: block whose trails would overlap fails with the field (#852)", function()
+		local spec = serde.decode("yaml", SAMPLE)
+		t.expect(#select(2, Spec.parse(serde.encode("yaml", spec), "simulator")) == 0, "as shipped")
+		spec.rings.open = spec.rings.every
+		local errors =
+			table.concat(select(2, Spec.parse(serde.encode("yaml", spec), "simulator")), "; ")
+		t.expect(string.find(errors, "rings.open: must be under every", 1, true) ~= nil, errors)
+	end)
+
 	t.test("invalid specs fail with the field name", function()
 		for _, case in
 			{

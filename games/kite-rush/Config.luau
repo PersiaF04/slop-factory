@@ -277,6 +277,19 @@ return {
 		window = 300,
 	},
 	inventory = { capacity = 50, slots = 3 },
+	journey = {
+		growth = 1.06,
+		nodes = 50,
+		points = { hatch = 10, playMinutes = 10, rebirth = 150, train = 1, unlockZone = 200 },
+		rewards = {
+			{ amount = 5, currency = "Gems" },
+			{ boost = "breeze", minutes = 10 },
+			{ amount = 8, currency = "Gems" },
+			{ boost = "luck", minutes = 10 },
+			{ amount = 15, currency = "Gems" },
+		},
+		step = 300,
+	},
 	liveops = {
 		events = {},
 		streak = {
@@ -286,6 +299,7 @@ return {
 		},
 	},
 	minigames = {
+		gust = { every = 600, pay = 15, stars = 30, window = 30 },
 		obby = { cooldown = 600, reward = 40 },
 		pinata = { every = 600, hits = 150, orbs = 10, pot = 60, window = 60 },
 		race = {
@@ -481,6 +495,7 @@ return {
 		growth = 1.07,
 		reset = { "Breeze" },
 	},
+	rings = { count = 5, every = 60, full = 2, open = 20, pay = 20, radius = 8, rare = 0.05 },
 	saveVersion = 5,
 	slug = "kite-rush",
 	social = {
@@ -594,6 +609,7 @@ return {
 			egg = { cost = 300000, name = "Jiggle Egg" },
 			id = "canopy",
 			name = "Jelly Canopy",
+			scenery = { "JellyTree" },
 		},
 		{
 			bonus = 14,
@@ -601,6 +617,7 @@ return {
 			egg = { cost = 4000000, name = "Meatball Egg" },
 			id = "reef",
 			name = "Spaghetti Reef",
+			scenery = { "NoodleCoral", "MeatballBoulder" },
 		},
 		{
 			bonus = 35,
@@ -609,6 +626,7 @@ return {
 			id = "aurora",
 			name = "Toaster Galaxy",
 			rebirths = 100,
+			scenery = { "Toaster" },
 		},
 		{
 			bonus = 110,
@@ -617,6 +635,7 @@ return {
 			id = "forge",
 			name = "Grandma's Attic Dimension",
 			rebirths = 140,
+			scenery = { "YarnBall" },
 		},
 		{
 			bonus = 250,
@@ -625,6 +644,7 @@ return {
 			id = "starfall",
 			name = "The Brainrot Core",
 			rebirths = 180,
+			scenery = { "FaceStone" },
 		},
 	},
 }

@@ -51,6 +51,11 @@ local rushBoard = slot(0.56, 0.24, 0.5, 0.44, 0.5, 0, 24) -- "3. Playername12345
 rushBoard.text[2], rushBoard.overlay, rushBoard.group = 4, true, "front"
 local rushWon = slot(0.9, 0.14, 0.5, 0.3, 0.5, 0.5, 40) -- wraps to two lines
 rushWon.text[2], rushWon.overlay, rushWon.group = 2, true, "front"
+-- Kite Race (#888): a live place + progress pill while a round runs, and the podium pop-up
+-- at the finish; the pill sits under the AFK banner's line, the card joins the front group.
+local raceLine = slot(0.56, 0.06, 0.5, 0.7, 0.5, 0, 24) -- "#2 of 5 · 640/1500"
+local raceWon = slot(0.9, 0.14, 0.5, 0.62, 0.5, 0.5, 40)
+raceWon.text[2], raceWon.overlay, raceWon.group = 2, true, "front"
 
 return {
 	bar = slot(0.45, 0.06, 0.02, 0.09, 0, 0, 18), -- "1.2K Breeze 12 Gems"
@@ -74,6 +79,8 @@ return {
 	unlock = unlock,
 	rushBoard = rushBoard,
 	rushWon = rushWon,
+	raceLine = raceLine,
+	raceWon = raceWon,
 	train = tap(0.26, 0.16, 0.5, 1, 5),
 	combo = slot(0.28, 0.08, 0.84, 1, 0.5, 1, 9), -- "Combo x25", beside Train
 }

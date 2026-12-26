@@ -1,4 +1,8 @@
--- Sky Journey (#852 lane E): node thresholds, earning points and claiming nodes in order.
+-- Sky Journey (#852 lane E): node thresholds, earning points, claiming nodes in order, validate.
+local fs = require("@lune/fs")
+local KiteRush = require("../games/kite-rush/Config")
+local Quests = require("../packages/framework/src/Quests")
+local SimConfig = require("../templates/simulator/src/shared/Config")
 local SkyJourney = require("../templates/simulator/src/shared/SkyJourney")
 
 local function spec(): SkyJourney.Spec
@@ -9,6 +13,13 @@ local function spec(): SkyJourney.Spec
 		points = { train = 1, hatch = 5 },
 		rewards = { { currency = "Breeze", amount = 100 }, { boost = "luck", minutes = 5 } },
 	}
+end
+
+local function problems(journey: any): string
+	local function rewardOk(reward)
+		return Quests.rewardOk(reward, { "Breeze" })
+	end
+	return table.concat(SkyJourney.validate(journey, Quests.KINDS, rewardOk), "; ")
 end
 
 return function(t)
@@ -55,4 +66,57 @@ return function(t)
 		local data = {}
 		t.expect(SkyJourney.claim(spec(), data) == nil and data.journey.points == 0)
 	end)
+
+	t.test("validate needs a kind that earns and rewards that pay", function()
+		t.expect(problems(spec()) == "", problems(spec()))
+		local bad = spec()
+		bad.points = { train = 0, jump = 2 }
+		bad.rewards = { { currency = "Gold", amount = 5 }, { boost = "luck" } }
+		local got = problems(bad)
+		for _, want in
+			{
+				"points.jump: unknown kind",
+				"points: no kind earns points",
+				"rewards[1]:",
+				"rewards[2]:",
+			}
+		do
+			t.expect(string.find(got, want, 1, true) ~= nil, got)
+		end
+	end)
+
+	t.test(
+		"Kite Rush's track: 50 nodes, the first 300 taps away, about 87k points in all",
+		function()
+			local journey = KiteRush.journey
+			t.expect(journey.nodes == 50 and SkyJourney.threshold(journey, 1) == 300)
+			local total = SkyJourney.threshold(journey, journey.nodes)
+			t.expect(total > 80000 and total < 95000, total)
+			for _, config in { KiteRush, SimConfig } do
+				local function rewardOk(reward)
+					return Quests.rewardOk(reward, config.currencies)
+				end
+				local errors = SkyJourney.validate(config.journey, Quests.KINDS, rewardOk)
+				t.expect(#errors == 0, table.concat(errors, "; "))
+			end
+		end
+	)
+
+	t.test(
+		"the simulator server earns journey points where quests progress and serves claims",
+		function()
+			local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+			for _, needle in
+				{
+					"SkyJourney.earn(Config.journey, data, kind, amount)",
+					'SkyJourney.earn(Config.journey, saved, "playMinutes"',
+					'journeySync.Name, journeySync.Parent = "JourneySync"',
+					'remote("ClaimJourney"',
+					'payReward(player, data, reward, "Journey")',
+				}
+			do
+				t.expect(string.find(server, needle, 1, true) ~= nil, `server lacks {needle}`)
+			end
+		end
+	)
 end

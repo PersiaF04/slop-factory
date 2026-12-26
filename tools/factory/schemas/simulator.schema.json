@@ -52,7 +52,12 @@
     "workshop": {
       "type": "object", "additionalProperties": false, "required": ["parts", "dropChance"],
       "$comment": "Kite Workshop (#852 lane F): parts a kite is crafted from, one per slot (simulator Workshop).",
-      "properties": { "dropChance": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "parts": { "type": "array", "minItems": 4, "items": {
+      "properties": { "dropChance": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "shiny": { "type": "object", "additionalProperties": false, "required": ["chance", "mult", "rarities"],
+          "$comment": "a dropped part of one of these rarities comes shiny at this chance; a shiny part's bonus is times mult",
+          "properties": { "chance": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "mult": { "type": "number", "exclusiveMinimum": 1 },
+            "rarities": { "type": "array", "minItems": 1, "items": { "type": "string" } } } },
+        "parts": { "type": "array", "minItems": 4, "items": {
         "type": "object", "additionalProperties": false, "required": ["id", "name", "slot", "rarity", "bonus"],
         "properties": {
           "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
@@ -62,6 +67,39 @@
           "bonus": { "type": "number", "exclusiveMinimum": 0 }
         }
       } } }
+    },
+    "journey": {
+      "type": "object", "additionalProperties": false, "required": ["nodes", "step", "growth", "points", "rewards"],
+      "$comment": "Sky Journey (#852 lane E): a free reward track of nodes the quest kinds earn points toward (simulator SkyJourney).",
+      "properties": {
+        "nodes": { "type": "integer", "minimum": 1 },
+        "step": { "type": "number", "exclusiveMinimum": 0, "$comment": "points to the first node" },
+        "growth": { "type": "number", "minimum": 1, "$comment": "each gap is this times the last" },
+        "points": { "type": "object", "additionalProperties": false, "$comment": "points per unit of a quest kind (Quests.KINDS)", "properties": {
+          "train": { "type": "number", "minimum": 0 }, "earn": { "type": "number", "minimum": 0 }, "hatch": { "type": "number", "minimum": 0 },
+          "unlockZone": { "type": "number", "minimum": 0 }, "rebirth": { "type": "number", "minimum": 0 }, "playMinutes": { "type": "number", "minimum": 0 }
+        } },
+        "rewards": { "type": "array", "minItems": 1, "items": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "currency": { "type": "string" }, "amount": { "type": "number", "exclusiveMinimum": 0 },
+            "boost": { "type": "string" }, "minutes": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        } }
+      }
+    },
+    "rings": {
+      "type": "object", "additionalProperties": false, "required": ["every", "open", "count", "radius", "pay", "full", "rare"],
+      "$comment": "Sky Rings (#852 lane D): a ring trail opens on a schedule; steering through it pays a Breeze shower (simulator SkyRings).",
+      "properties": {
+        "every": { "type": "number", "exclusiveMinimum": 0 },
+        "open": { "type": "number", "exclusiveMinimum": 0 },
+        "count": { "type": "integer", "minimum": 1 },
+        "radius": { "type": "number", "exclusiveMinimum": 0 },
+        "pay": { "type": "number", "exclusiveMinimum": 0 },
+        "full": { "type": "number", "minimum": 1 },
+        "rare": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
     },
     "quests": {
       "type": "object", "additionalProperties": false, "required": ["daily", "weekly"],
@@ -118,6 +156,10 @@
           "cost": { "type": "integer", "minimum": 0 },
           "bonus": { "type": "number", "minimum": 0 },
           "rebirths": { "type": "integer", "minimum": 0, "$comment": "Rebirths needed before the zone can be bought" },
+          "scenery": {
+            "type": "array", "minItems": 1, "$comment": "Props scattered over the zone (#852 H3); the enum is World.SCENERY_KINDS",
+            "items": { "enum": ["Tree", "Rock", "Crystal", "JellyTree", "NoodleCoral", "MeatballBoulder", "Toaster", "YarnBall", "FaceStone"] }
+          },
           "egg": {
             "type": "object", "additionalProperties": false, "required": ["name", "cost"], "$comment": "The egg sold in this zone, paid in egg.currency; collectibles name it by their `zone`",
             "properties": { "name": { "type": "string", "minLength": 1 }, "cost": { "type": "integer", "minimum": 1 } }
@@ -194,6 +236,16 @@
           "properties": {
             "cooldown": { "type": "integer", "exclusiveMinimum": 0 },
             "reward": { "type": "integer", "exclusiveMinimum": 0 }
+          }
+        },
+        "gust": {
+          "$comment": "Gust Catch: `stars` falling stars rain for `window` seconds every `every`; each catch pays `pay` un-multiplied trains.",
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "every": { "type": "integer", "exclusiveMinimum": 0 },
+            "window": { "type": "integer", "exclusiveMinimum": 0 },
+            "stars": { "type": "integer", "exclusiveMinimum": 0 },
+            "pay": { "type": "integer", "exclusiveMinimum": 0 }
           }
         },
         "race": {

@@ -39,6 +39,7 @@ local RewardFx = require(Framework.RewardFx)
 local Text = require(Framework.Text)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
+local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SaveSchema = require(Framework.SaveSchema)
 local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
@@ -48,6 +49,10 @@ local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local World = require(script.World)
 local Rush = require(script.Rush)
 local Pinata = require(script.Pinata)
+local Rings = require(script.Rings)
+local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
+local Race = require(script.Race)
+local Catch = require(script.Catch)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -213,10 +218,19 @@ questSync.Name = "QuestSync"
 questSync.Parent = remotes
 local questsDirty: { [Player]: boolean } = {}
 
+-- Sky Journey (#852 lane E): the quest kinds also earn journey points; JourneySync sends the
+-- save's { points, claimed } on join and, batched, on the once-a-second tick.
+local journeySync = Instance.new("RemoteEvent")
+journeySync.Name, journeySync.Parent = "JourneySync", remotes
+local journeyDirty: { [Player]: boolean } = {}
+
 local function questProgress(player: Player, data: any, kind: string, amount: number)
 	if data.quests then -- nil until refresh, or when the spec has no quests block
 		Quests.progress(data, kind, amount)
 		questsDirty[player] = true
+	end
+	if Config.journey and SkyJourney.earn(Config.journey, data, kind, amount) > 0 then
+		journeyDirty[player] = true
 	end
 end
 
@@ -290,6 +304,16 @@ for _, rarity in Config.collection.rarities do
 	partWeights[rarity.name] = rarity.weight
 end
 
+-- A Perfect Pull or a finished Sky Rings run may drop a Workshop part (spec workshop.dropChance).
+local function dropPart(player: Player, data: any)
+	local part = Config.workshop
+		and Workshop.drop(Config.workshop, partWeights, math.random(), math.random())
+	if part then
+		data.parts[part.id] = (data.parts[part.id] or 0) + 1
+		workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
+	end
+end
+
 -- Gust Riding (#852, spec train.gust): hold to pull the string, release as a gust passes. The
 -- seed is published so clients draw the same gusts; pulls are judged on the server's clock.
 local pulls: { [Player]: Gust.State } = {}
@@ -307,12 +331,8 @@ if Config.train.gust then
 			player:SetAttribute("GustMult", pull.mult) -- the client's Perfect burst reads this
 			tapTrain(player, data, pull.mult)
 		end
-		if pull.perfect and Config.workshop then -- a Perfect Pull may drop a Workshop part
-			local part = Workshop.drop(Config.workshop, partWeights, math.random(), math.random())
-			if part then
-				data.parts[part.id] = (data.parts[part.id] or 0) + 1
-				workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
-			end
+		if pull.perfect then
+			dropPart(player, data)
 		end
 	end)
 end
@@ -338,6 +358,13 @@ task.spawn(function()
 					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
 				end
 				Quests.progress(saved, "playMinutes", 1 / 60)
+				if Config.journey then -- counted every second; synced with the next batch
+					SkyJourney.earn(Config.journey, saved, "playMinutes", 1 / 60)
+				end
+				if journeyDirty[player] then
+					journeyDirty[player] = nil
+					journeySync:FireClient(player, saved.journey)
+				end
 				if questsDirty[player] then
 					questsDirty[player] = nil
 					questSync:FireClient(player, saved.quests)
@@ -725,13 +752,65 @@ remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, d
 	end
 end)
 
+-- Sky Rings (#852 lane D, spec rings): a ring trail opens above the train pad on the shared
+-- clock. The seed and anchor are published so clients draw the same rings; a pass is judged here.
+local rings: any = nil
+if Config.rings then
+	local seed = Random.new():NextInteger(1, 1000000)
+	workspace:SetAttribute("RingSeed", seed)
+	local function anchor(): any
+		local pad = markers() and markers().cframe("TrainPad")
+		return pad and { x = pad.Position.X, y = pad.Position.Y, z = pad.Position.Z }
+	end
+	rings = Rings.new(Config.rings, seed, SkyRings, {
+		anchor = anchor,
+		at = function(player)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			local at = root and (root :: BasePart).Position
+			return at and { x = at.X, y = at.Y, z = at.Z }
+		end,
+		gain = function(player)
+			local data = saves.get(player)
+			return if data then gainOf(player, data) else 0
+		end,
+		pay = function(player, breeze, rare)
+			local data = saves.get(player)
+			if not data then
+				return
+			end
+			local shower =
+				{ currency = Config.train.currency, amount = breeze, reason = "Gameplay" }
+			economy:apply(player, data, shower)
+			local zone = zoneOf[player] or Config.zones[1].id
+			local critter = rare and SkyRings.critter(Config, zone, math.random())
+			if critter then
+				inventory:add(data, critter)
+				inventorySync:FireClient(player, data.inventory)
+			end
+			dropPart(player, data) -- a finished run may drop a Workshop part too
+		end,
+		roll = math.random,
+	})
+	remote("PassRing", { `integer(1,{Config.rings.count})` }, function(player, _data, i)
+		rings.pass(player, workspace:GetServerTimeNow(), i)
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			rings.tick(workspace:GetServerTimeNow())
+			local at = anchor()
+			workspace:SetAttribute("RingAnchor", at and Vector3.new(at.x, at.y, at.z))
+		end
+	end)
+end
+
 -- Storm Piñata (#888): the whole server clicks one cloud each window; on burst it rains
 -- Breeze orbs that touch-pay through gainOf, so every multiplier stacks. The client shows
 -- the countdown itself from the shared clock; PinataSync pushes hits and the burst.
 if Rules.minigames(Config).pinata then
 	local pinataSync = Instance.new("RemoteEvent")
 	pinataSync.Name, pinataSync.Parent = "PinataSync", remotes
-	local cloud = World.pinata(Config, MapKit, rbx, world)
+	local cloud = World.pinata(Config, MapKit, rbx, world.root)
 	local pinata = Pinata.new(Config, Rules, {
 		players = function()
 			return Players:GetPlayers()
@@ -791,6 +870,124 @@ for zoneId, chest in world.chests do
 	end)
 end
 
+-- Kite Race (#888): stand on the neon pad while the lobby is open to join the next round;
+-- steering intents are clamped by Race, and progress, hits and the Gems podium stay
+-- server-owned. RaceSync pushes phase, countdown, your run and the board for the HUD.
+if Rules.minigames(Config).race then
+	local raceSync = Instance.new("RemoteEvent")
+	raceSync.Name, raceSync.Parent = "RaceSync", remotes
+	local games = world.root:FindFirstChild("Minigames")
+	if not games then
+		games = Instance.new("Model")
+		games.Name, games.Parent = "Minigames", world.root
+	end
+	local course = World.race(Config, MapKit, rbx, games)
+	local prizes = Rules.racePrizes(Config)
+	local race = Race.new(Config, Rules, course, {
+		publish = function(player, state)
+			raceSync:FireClient(player, state)
+		end,
+		pay = function(player, place)
+			local data = saves.get(player)
+			if data then
+				economy:apply(player, data, {
+					currency = prizes.currency,
+					amount = prizes.prizes[place],
+					reason = "Gameplay",
+				})
+			end
+		end,
+	})
+	course.pad.Touched:Connect(function(hit)
+		local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+		if player then
+			race.join(player, os.time())
+		end
+	end)
+	remote("RaceSteer", { "integer(1,8)", "integer(0,4)" }, function(player, _, lane, alt)
+		race.steer(player, lane, alt, os.time())
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		race.leave(player)
+	end)
+	task.spawn(function()
+		while true do
+			race.tick(os.time(), Players:GetPlayers())
+			task.wait(1)
+		end
+	end)
+end
+
+-- Gust Catch (#888): each shared-clock window rains falling stars over the plaza; a touched
+-- star pays through gainOf (every multiplier stacks) and the window totals feed the
+-- topGustStars leaderboard — the server owns counts, payout and the board.
+local gustBoard
+if Rules.minigames(Config).gust then
+	local catchSync = Instance.new("RemoteEvent")
+	catchSync.Name, catchSync.Parent = "CatchSync", remotes
+	local games = world.root:FindFirstChild("Minigames")
+	if not games then
+		games = Instance.new("Model")
+		games.Name, games.Parent = "Minigames", world.root
+	end
+	local field = Instance.new("Folder")
+	field.Name, field.Parent = "GustCatch", games
+	gustBoard = Leaderboards.new(
+		DataStoreService:GetOrderedDataStore(`{Config.name}_GustStars`),
+		{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
+	)
+	local catch -- forward-declared: the open handler below collects through it
+	catch = Catch.new(Config, Rules, {
+		open = function(stars)
+			for _, star in World.stars(Config, MapKit, rbx, field, stars, os.time()) do
+				star.Touched:Connect(function(hit)
+					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+					if player and catch.collect(player, star, os.time()) then
+						star:Destroy()
+					end
+				end)
+			end
+		end,
+		sweep = function()
+			field:ClearAllChildren()
+		end,
+		pay = function(player)
+			local data = saves.get(player)
+			if data then
+				local gain = gainOf(player, data) * Rules.starPay(Config)
+				economy:apply(
+					player,
+					data,
+					{ currency = Config.train.currency, amount = gain, reason = "Gameplay" }
+				)
+				rush.earned(player, gain, os.time())
+				questProgress(player, data, "earn", gain)
+			end
+		end,
+		finish = function(caught)
+			for player, count in caught do
+				local data = saves.get(player)
+				if data and count > 0 then
+					data.gustStars = (data.gustStars or 0) + count
+					gustBoard.submit(player.UserId, data.gustStars)
+				end
+			end
+		end,
+		publish = function(player, state)
+			catchSync:FireClient(player, state)
+		end,
+	})
+	Players.PlayerRemoving:Connect(function(player)
+		catch.leave(player)
+	end)
+	task.spawn(function()
+		while true do
+			catch.tick(os.time())
+			task.wait(1)
+		end
+	end)
+end
+
 -- Global rebirth leaderboard (show-off goal): scores are written by the server on rebirth,
 -- on leave and through Milestones when a moment marks; the client panel pulls pages
 -- through the guarded LeaderboardRequest remote (#324).
@@ -803,7 +1000,7 @@ for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
 	event.Name = name
 	event.Parent = remotes
 end
-Leaderboards.serve(remotes, { topRebirths = board })
+Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
 
 -- Badges award on marked moments (#324); badgeId is a placeholder until publish creates it.
 local badgeIds: { [string]: number } = {}
@@ -842,24 +1039,40 @@ remote("Rebirth", {}, function(player, data)
 	end
 end)
 
+-- Pays a quest or journey reward: a currency amount, or a boost's minutes from now.
+local function payReward(player: Player, data: any, reward: any, reason: string)
+	if reward.currency then
+		economy:apply(
+			player,
+			data,
+			{ currency = reward.currency, amount = reward.amount or 0, reason = reason }
+		)
+	elseif reward.boost then
+		data.questBoosts = data.questBoosts or {}
+		data.questBoosts[reward.boost] = os.time() + (reward.minutes or 0) * 60
+	end
+end
+
 -- A finished pick pays its reward exactly once; unfinished or unknown ids pay nothing.
 remote("ClaimQuest", { "string(1,40)" }, function(player, data, id)
 	local reward = data.quests and Quests.claim(data, id)
 	if not reward then
 		return
 	end
-	if reward.currency then
-		economy:apply(
-			player,
-			data,
-			{ currency = reward.currency, amount = reward.amount or 0, reason = "Quest" }
-		)
-	elseif reward.boost then
-		data.questBoosts = data.questBoosts or {}
-		data.questBoosts[reward.boost] = os.time() + (reward.minutes or 0) * 60
-	end
+	payReward(player, data, reward, "Quest")
 	questsDirty[player] = true
 end)
+
+-- The next Sky Journey node pays once it is reached; nodes are claimed in order.
+if Config.journey then
+	remote("ClaimJourney", {}, function(player, data)
+		local node, reward = SkyJourney.claim(Config.journey, data)
+		if node then
+			payReward(player, data, reward, "Journey")
+			journeySync:FireClient(player, data.journey)
+		end
+	end)
+end
 
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
@@ -909,6 +1122,9 @@ local function onPlayerAdded(player: Player)
 		Quests.refresh(data, Config.quests, player.UserId, os.time())
 		questSync:FireClient(player, data.quests)
 	end
+	if Config.journey then -- an older save has no journey yet: node 1, no points
+		journeySync:FireClient(player, data.journey or { points = 0, claimed = 0 })
+	end
 	live.push(player)
 	social.join(player, data, returning)
 end
@@ -930,6 +1146,7 @@ Players.PlayerRemoving:Connect(function(player)
 	paidTrading[player] = nil
 	lastFumble[player] = nil
 	questsDirty[player] = nil
+	journeyDirty[player] = nil
 	combos[player] = nil
 	pulls[player] = nil
 	for asker, target in asked do
@@ -943,6 +1160,9 @@ Players.PlayerRemoving:Connect(function(player)
 	milestones.forget(player)
 	badges.forget(player)
 	zoneOf[player] = nil
+	if rings then
+		rings.leave(player)
+	end
 	social.leave(player)
 	saves.release(player)
 end)

@@ -15,6 +15,8 @@ local Quests = require("../../packages/framework/src/Quests")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
 local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
+local SkyJourney = require("../../templates/simulator/src/shared/SkyJourney")
+local SkyRings = require("../../templates/simulator/src/shared/SkyRings")
 local Workshop = require("../../templates/simulator/src/shared/Workshop")
 local Style = require("../../packages/framework/src/Style")
 local Transform = require("../../packages/framework/src/Transform")
@@ -129,6 +131,13 @@ local function checkMinigames(spec: any, errors: { string })
 	local obby = games.obby or {}
 	obby.cooldown, obby.reward = obby.cooldown or 600, obby.reward or 40
 	games.obby = obby
+	local gust = games.gust or {}
+	gust.every, gust.window = gust.every or 600, gust.window or 30
+	if gust.window >= gust.every then
+		table.insert(errors, "minigames.gust.window: must be shorter than gust.every")
+	end
+	gust.stars, gust.pay = gust.stars or 30, gust.pay or 15
+	games.gust = gust
 	local race = games.race or {}
 	race.every, race.lobby = race.every or 900, race.lobby or 20
 	if race.lobby >= race.every then
@@ -210,6 +219,15 @@ local CHECKS = {
 				table.insert(errors, `quests.{message}`)
 			end
 		end
+		-- Sky Journey (#852 lane E): quest kinds earn points; rewards pay like quest rewards.
+		if spec.journey then
+			local function rewardOk(reward)
+				return Quests.rewardOk(reward, spec.currencies)
+			end
+			for _, message in SkyJourney.validate(spec.journey, Quests.KINDS, rewardOk) do
+				table.insert(errors, `journey.{message}`)
+			end
+		end
 		-- Kite Workshop parts (#852 lane F): known rarities and every slot craftable.
 		if spec.workshop then
 			local rarities = {}
@@ -219,6 +237,10 @@ local CHECKS = {
 			for _, message in Workshop.validate(spec.workshop, rarities) do
 				table.insert(errors, `workshop.{message}`)
 			end
+		end
+		-- Sky Rings (#852 lane D): trails never overlap.
+		for _, message in if spec.rings then SkyRings.validate(spec.rings) else {} do
+			table.insert(errors, `rings.{message}`)
 		end
 		-- Redeem codes (#843): a reward pays a known currency amount or a known pet, once.
 		local pets = collection.byId

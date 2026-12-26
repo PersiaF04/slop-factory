@@ -3,14 +3,29 @@
 -- instead of hand-rolled Frames, so the whole factory shares one look — chunky rounded
 -- gradient buttons with a dark stroke and drop shadow, pill counters, card panels.
 -- `env` carries { rbx = the roblox stdlib, theme = Theme.fromSpec(...), tweens = TweenService
--- or nil in specs, on = (node, event, fn) or nil to Connect the real signal }. Lune has no
+-- or nil in specs, on = (node, event, fn) or nil to Connect the real signal, reducedMotion =
+-- () -> the player's Accessibility setting, or nil }. Lune has no
 -- GUI events, so specs pass `on` to record and fire them. Press 0.94 + spring back, hover grow.
 
 local Theme = require("./Theme")
 
-export type Env = { rbx: any, theme: Theme.Theme, tweens: any?, on: ((any, string, any) -> ())? }
+export type Env = {
+	rbx: any,
+	theme: Theme.Theme,
+	tweens: any?,
+	on: ((any, string, any) -> ())?,
+	reducedMotion: (() -> boolean)?,
+}
 
 local Ui = {}
+
+-- Seconds a pill's count takes to roll to a new number: quick enough that a burst of
+-- earnings never lags behind, long enough to read as a count-up.
+Ui.COUNT_SECONDS = 0.4
+-- A panel opening slides up this far into place, over this long, overshooting a little
+-- (Back easing) so it lands with a slight bounce.
+Ui.OPEN_SLIDE = 24
+Ui.OPEN_SECONDS = 0.3
 
 local function on(env: Env, node: any, event: string, fn: any)
 	if env.on then
@@ -18,6 +33,12 @@ local function on(env: Env, node: any, event: string, fn: any)
 	else
 		node[event]:Connect(fn)
 	end
+end
+
+-- Motion plays only with TweenService and while the player's Accessibility `reducedMotion`
+-- is off (read at each animation, so the setting applies the moment it syncs); else snap.
+local function animates(env: Env): boolean
+	return env.tweens ~= nil and not (env.reducedMotion and env.reducedMotion())
 end
 
 local function color(env: Env, hex: string): any
@@ -74,8 +95,9 @@ local function lively(env: Env, node: any)
 	local scale = rbx.Instance.new("UIScale")
 	scale.Parent = node
 	local function to(size: number)
-		if env.tweens then
-			env.tweens
+		if animates(env) then
+			local tweens: any = env.tweens
+			tweens
 				:Create(scale, rbx.TweenInfo.new(0.25, rbx.Enum.EasingStyle.Back), { Scale = size })
 				:Play()
 		else
@@ -189,9 +211,35 @@ function Ui.pill(env: Env, opts: { icon: string?, onPlus: (() -> ())? }): (any, 
 		square.Parent = wrap
 		wrap.Parent = pill
 	end
-	return pill, function(n: number)
-		number.Text = Theme.abbrev(n)
-	end
+	-- The count rolls from the old number to the new one (#778: "numbers tween when they
+	-- change"): a NumberValue tweens and its Changed redraws the text. Without TweenService
+	-- (specs) it snaps.
+	local shown = rbx.Instance.new("NumberValue")
+	shown.Name = "Shown"
+	shown.Parent = pill
+	local target = 0 -- where the count is heading; a repeat set of it (every frame) is a no-op
+	on(env, shown, "Changed", function()
+		number.Text = Theme.abbrev(shown.Value)
+	end)
+	return pill,
+		function(n: number)
+			if n == target then
+				return
+			end
+			target = n
+			if animates(env) then
+				local tweens: any = env.tweens
+				local ease = rbx.TweenInfo.new(
+					Ui.COUNT_SECONDS,
+					rbx.Enum.EasingStyle.Quad,
+					rbx.Enum.EasingDirection.Out
+				)
+				tweens:Create(shown, ease, { Value = n }):Play()
+			else
+				shown.Value = n
+				number.Text = Theme.abbrev(n)
+			end
+		end
 end
 
 -- Card panel: rounded body, a coloured header strip with the title and a close X.
@@ -218,8 +266,35 @@ function Ui.panel(env: Env, opts: { title: string }): (any, any, any)
 	body.Size = rbx.UDim2.new(1, -16, 1, -(theme.text.title + 32))
 	body.Position = rbx.UDim2.fromOffset(8, theme.text.title + 24)
 	body.Parent = panel
+	-- Each open slides the card up into the place the template laid it out at, with a slight
+	-- bounce (#778). Closing cancels a slide still running and puts the card back there, so
+	-- the next open starts from the real place; a landed card is left where it is. Without
+	-- TweenService (specs) or with reduced motion it just shows.
+	local rest: any, slide: any = nil, nil -- the laid-out Position; the slide tween while open
+	on(env, panel, "Changed", function(prop: string)
+		if prop ~= "Visible" then
+			return
+		end
+		if slide and slide.PlaybackState == rbx.Enum.PlaybackState.Playing then
+			slide:Cancel()
+			panel.Position = rest
+		end
+		slide = nil
+		if panel.Visible and animates(env) then
+			rest = panel.Position
+			panel.Position = rest + rbx.UDim2.fromOffset(0, Ui.OPEN_SLIDE)
+			local info = rbx.TweenInfo.new(
+				Ui.OPEN_SECONDS,
+				rbx.Enum.EasingStyle.Back,
+				rbx.Enum.EasingDirection.Out
+			)
+			local tweens: any = env.tweens
+			slide = tweens:Create(panel, info, { Position = rest })
+			slide:Play()
+		end
+	end)
 	return panel, body, close
 end
 
-Ui.face, Ui.ink, Ui.lively = face, ink, lively
+Ui.face, Ui.ink, Ui.lively, Ui.on = face, ink, lively, on
 return Ui

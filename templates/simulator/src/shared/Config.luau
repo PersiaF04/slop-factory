@@ -84,6 +84,14 @@ return {
 			},
 		},
 	},
+	-- Sky Journey (#852): quest kinds earn points toward a free track of nodes claimed in order.
+	journey = {
+		nodes = 20,
+		step = 100,
+		growth = 1.1,
+		points = { train = 1, hatch = 10, rebirth = 100 },
+		rewards = { { currency = "Gems", amount = 10 }, { boost = "breeze", minutes = 10 } },
+	},
 	-- Kite Workshop (#852): one part per slot crafts a kite; its bonus is the parts' sum.
 	workshop = {
 		dropChance = 0.1, -- a Perfect Pull's chance of a part
@@ -106,6 +114,8 @@ return {
 			{ id = "bell_charm", name = "Tin Bell", slot = "charm", rarity = "Rare", bonus = 0.1 },
 		},
 	},
+	-- Sky Rings (#852): a 5-ring trail every minute for 20 s; each ring pays 20 Trains, x2 for all.
+	rings = { every = 60, open = 20, count = 5, radius = 8, pay = 20, full = 2, rare = 0.05 },
 	collection = {
 		rarities = {
 			{ name = "Common", weight = 75 },
@@ -152,6 +162,21 @@ return {
 			maxInviterRewards = 20,
 		},
 	},
+	-- Mini-games (#888): piñata/obby/race clocks and pays — the factory regenerates this
+	-- block from spec.yaml; it lives here so the sample game typechecks the shared code.
+	minigames = {
+		obby = { cooldown = 600, reward = 40 },
+		pinata = { every = 600, hits = 150, orbs = 10, pot = 60, window = 60 },
+		race = {
+			course = 1500,
+			currency = "Gems",
+			every = 900,
+			lanes = 3,
+			lobby = 20,
+			prizes = { 25, 15, 10 },
+			speed = 40,
+		},
+	},
 	monetization = {
 		products = { { id = 1, name = "Gem Pack", grant = { currency = "Gems", amount = 100 } } },
 		passes = {
@@ -173,5 +198,6 @@ return {
 	-- Board ids map to OrderedDataStores; `stat` names a leaderstat or save field.
 	leaderboards = {
 		{ id = "topRebirths", stat = "rebirths" },
+		{ id = "topGustStars", stat = "gustStars" },
 	},
 }

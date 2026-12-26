@@ -4,6 +4,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local Actions = require(ReplicatedStorage.Framework.device.Actions)
@@ -50,6 +51,8 @@ local palette: Theme.Palette = {
 	primary = (Config :: any).theme and (Config :: any).theme.primary or "#4dabf7",
 	accent = (Config :: any).theme and (Config :: any).theme.accent or "#ffd43b",
 }
+-- The player's Accessibility settings (synced below); Ui reads reducedMotion live (#778).
+local settings = Accessibility.defaults()
 local env = {
 	rbx = {
 		Instance = Instance,
@@ -64,6 +67,9 @@ local env = {
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
+	reducedMotion = function()
+		return settings.reducedMotion
+	end,
 }
 local HUE = {
 	train = palette.accent,
@@ -96,7 +102,6 @@ end
 -- which Feedback plays honour (#340). Every Feedback.play here is quiet: its stock
 -- electronic-ping preset was the beep players hated; the game's own cues carry the sound.
 remotes:WaitForChild("SetAccessibility")
-local settings = Accessibility.defaults()
 local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
 -- Sound cues from the game's sfx_ ids, muted by the Sound effects setting.
 local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), function()
@@ -1277,7 +1282,21 @@ notice.BackgroundTransparency = 0
 make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
 local NOTICES, notes =
-	{ "reveal", "pull", "perfect", "spin", "away", "afk", "gift", "daily", "rush", "gust" }, {}
+	{
+		"reveal",
+		"pull",
+		"perfect",
+		"spin",
+		"away",
+		"afk",
+		"gift",
+		"daily",
+		"rush",
+		"gust",
+		"race",
+		"catch",
+		"pinata",
+	}, {}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
 	if text and seconds then
@@ -1576,15 +1595,23 @@ for _, item in products do
 end
 local extraButton = extraProduct
 	and button("", spinRows, function()
+<<<<<<< HEAD
 		if extraProduct.id > 0 and not extraProduct.pending then -- id 1 is a placeholder (#888)
+=======
+		if extraProduct.id > 0 then -- pending a real product id (#888)
+>>>>>>> origin/main
 			MarketplaceService:PromptProductPurchase(player, extraProduct.id)
 		end
 	end, HUE.spin)
 refreshExtra = function(left: number?)
 	if extraButton then
+<<<<<<< HEAD
 		extraButton.Parent.Visible = left == nil
 			and extraProduct.id > 0
 			and not extraProduct.pending -- hidden until the real product id lands (#888)
+=======
+		extraButton.Parent.Visible = left == nil and extraProduct.id > 0
+>>>>>>> origin/main
 		extraButton.Text = string.format(Rules.SPIN_TEXT.extra, extraProduct.price or 0)
 	end
 end
@@ -2054,6 +2081,24 @@ player:GetAttributeChangedSignal("GustCombo"):Connect(function()
 	end
 	perfects = combo
 end)
+-- Gust Catch (#888): CatchSync carries your star count; the notice pill shows the window
+-- countdown and your haul while stars rain.
+local catchState: any = nil
+if Rules.minigames(Config).gust then
+	remotes:WaitForChild("CatchSync").OnClientEvent:Connect(function(state: any)
+		catchState = state
+	end)
+end
+
+-- Storm Piñata (#888): the shared click count rides the notice pill — hits left while
+-- the window is open, then the burst line while the orbs rain down.
+local pinataLeft: number? = nil
+if Rules.minigames(Config).pinata then
+	remotes:WaitForChild("PinataSync").OnClientEvent:Connect(function(state: any)
+		pinataLeft = state and state.left
+	end)
+end
+
 -- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
 task.spawn(function()
 	while true do
@@ -2062,6 +2107,27 @@ task.spawn(function()
 		local on = Rules.rush(Config, now)
 		rushBoard.Visible = on
 		note("rush", if on then Rules.rushBanner(Config, now) else nil, "#9ecbff")
+		note(
+			"catch",
+			if catchState and catchState.on
+				then `{Rules.CATCH_TEXT.name} {string.format(Rules.CATCH_TEXT.left, catchState.left)} · {string.format(
+					Rules.CATCH_TEXT.caught,
+					catchState.count
+				)}`
+				else nil,
+			"#ffd65a"
+		)
+		note(
+			"pinata",
+			if pinataLeft and pinataLeft > 0
+				then string.format(Rules.PINATA_TEXT.left, pinataLeft)
+				elseif pinataLeft == 0 then string.format(
+					Rules.PINATA_TEXT.burst,
+					Rules.PINATA_TEXT.name
+				)
+				else nil,
+			"#a8bcf0"
+		)
 		task.wait(1)
 	end
 end)
@@ -2206,6 +2272,169 @@ remotes.StreakSync.OnClientEvent:Connect(function(view)
 		note("daily", `{Rules.MENU_TEXT.daily}: {claim}`, nil, 6)
 	end
 end)
+
+-- Kite Race (#888): the pad joins you; while racing the client predicts its own run at spec
+-- speed (soft-corrected by each RaceSync, hard-snapped past 30 studs), mounts the anchored
+-- character on the course, and steers lanes/heights with Actions binds or a swipe on phones
+-- — the server still owns hits, places and the podium.
+local raceSpec = Rules.minigames(Config).race
+if raceSpec then
+	local raceSync = remotes:WaitForChild("RaceSync") :: RemoteEvent
+	local steerRemote = remotes:WaitForChild("RaceSteer") :: RemoteEvent
+	local course = workspace:WaitForChild("World"):WaitForChild("Minigames"):WaitForChild("Race")
+	local pad = course:WaitForChild("RacePad") :: BasePart
+	local origin = pad.CFrame * CFrame.new(40, 60, 0) -- World.race's start offset
+	local laneStep = course:GetAttribute("LaneStep") :: number
+	local altStep = course:GetAttribute("AltStep") :: number
+	local runService = game:GetService("RunService")
+	local racing, dist = false, 0
+	local lane, alt = (raceSpec.lanes + 1) // 2, 1 -- the server's start grid
+	local laneShown, altShown, slow, boost = lane, alt, false, false
+
+	local function rootPart(): BasePart?
+		return player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart
+	end
+	-- The live place pill under the goal line, and the podium pop-up on your finish.
+	local raceLine = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.raceLine)
+	raceLine.BackgroundTransparency = 0
+	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, raceLine)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, raceLine)
+	local raceWon = make("TextLabel", {
+		TextScaled = true,
+		TextWrapped = true,
+		Visible = false,
+	}, gui, Slots.raceWon)
+	raceWon.BackgroundTransparency = 0
+	raceWon.TextColor3 = Color3.new(1, 1, 1)
+	make("UITextSizeConstraint", { MinTextSize = 14 }, raceWon)
+	make("UICorner", { CornerRadius = UDim.new(0, 20) }, raceWon)
+	make("UIStroke", { Thickness = 4 }, raceWon)
+	local shownPlace = 0 -- the podium card flashes once per round
+	raceSync.OnClientEvent:Connect(function(state)
+		if state.phase == "lobby" then
+			note("race", string.format(Rules.RACE_TEXT.lobby, math.ceil(state.left)))
+		elseif state.phase == "racing" and not racing then
+			note("race", Rules.RACE_TEXT.go, nil, 3) -- the flag drops once
+		elseif state.phase ~= "racing" then
+			note("race", nil)
+		end
+		if state.phase == "racing" then
+			if not racing then
+				racing, dist = true, 0
+				local root = rootPart()
+				if root then
+					root.Anchored = true -- the kite carries you; physics off for the run
+				end
+			end
+			if state.you then
+				local gap = state.you.dist - dist
+				dist += if math.abs(gap) > 30 then gap else gap * 0.4
+				lane, alt = state.you.lane, state.you.alt
+				slow, boost = state.you.slow, state.you.boost
+				local rank = 1
+				for i, row in state.board or {} do
+					if row.player == player then
+						rank = i
+					end
+				end
+				raceLine.Text = string.format(Rules.RACE_TEXT.place, rank, #(state.board or {}))
+					.. " "
+					.. string.format(Rules.RACE_TEXT.progress, math.floor(dist), raceSpec.course)
+				raceLine.BackgroundColor3 = if state.you.slow
+					then Color3.fromHex("#b02a37")
+					elseif state.you.boost then Color3.fromHex("#2a8c4a")
+					else shade
+				raceLine.Visible = true
+				if state.you.place and state.you.place ~= shownPlace then
+					shownPlace = state.you.place
+					local pot = Rules.racePrizes(Config)
+					local label = Rules.RACE_TEXT.podium[state.you.place] or `{state.you.place}th`
+					local top = {}
+					for i = 1, math.min(3, #(state.board or {})) do
+						top[i] = `{Rules.RACE_TEXT.podium[i]} {state.board[i].player.Name}`
+					end
+					local prize = pot.prizes[state.you.place]
+					raceWon.Text = (
+						if prize
+							then string.format(Rules.RACE_TEXT.win, label, prize, pot.currency)
+							else label
+					)
+						.. "\n"
+						.. table.concat(top, " · ")
+					raceWon.BackgroundColor3 = if state.you.place <= #pot.prizes
+						then Color3.fromHex(env.theme.accent)
+						else shade
+					raceWon.Visible = true
+					task.delay(8, function()
+						raceWon.Visible = false
+					end)
+				end
+			end
+		elseif racing then
+			racing = false
+			raceLine.Visible, shownPlace = false, 0
+			local root = rootPart()
+			if root then
+				root.Anchored = false -- back on the pad when the round ends
+				player.Character:PivotTo(pad.CFrame + Vector3.new(0, 4, 0))
+			end
+		end
+	end)
+
+	-- Steering intents: absolute lane/height; the server clamps the same bounds.
+	local function steer(dl: number, da: number)
+		if racing then
+			lane = math.clamp(lane + dl, 1, raceSpec.lanes)
+			alt = math.clamp(alt + da, 0, 2)
+			steerRemote:FireServer(lane, alt)
+		end
+	end
+	local function bind(name: string, keys: { any }, pad_: { any }, dl: number, da: number)
+		Actions.bind(ContextActionService, name, {
+			title = Rules.RACE_TEXT.title, -- the touch button is suppressed (swipe steers)
+			keyboard = keys,
+			gamepad = pad_,
+			menu = true,
+		}, function(state)
+			if state == Enum.UserInputState.Begin then
+				steer(dl, da)
+			end
+		end)
+	end
+	bind("RaceLaneLeft", { Enum.KeyCode.A, Enum.KeyCode.Left }, { Enum.KeyCode.DPadLeft }, -1, 0)
+	bind("RaceLaneRight", { Enum.KeyCode.D, Enum.KeyCode.Right }, { Enum.KeyCode.DPadRight }, 1, 0)
+	bind("RaceAltUp", { Enum.KeyCode.W, Enum.KeyCode.Up }, { Enum.KeyCode.DPadUp }, 0, 1)
+	bind("RaceAltDown", { Enum.KeyCode.S, Enum.KeyCode.Down }, { Enum.KeyCode.DPadDown }, 0, -1)
+	UserInputService.TouchSwipe:Connect(function(direction)
+		if direction == Enum.SwipeDirection.Left then
+			steer(-1, 0)
+		elseif direction == Enum.SwipeDirection.Right then
+			steer(1, 0)
+		elseif direction == Enum.SwipeDirection.Up then
+			steer(0, 1)
+		else
+			steer(0, -1)
+		end
+	end)
+
+	runService.RenderStepped:Connect(function(dt)
+		if not (racing and rootPart()) then
+			return
+		end
+		local pace = raceSpec.speed * (slow and 0.5 or boost and 1.5 or 1)
+		dist = math.min(raceSpec.course, dist + pace * dt)
+		laneShown += (lane - laneShown) * math.min(1, dt * 6)
+		altShown += (alt - altShown) * math.min(1, dt * 6)
+		player.Character:PivotTo(
+			origin
+				* CFrame.new(
+					dist,
+					altShown * altStep + 3,
+					(laneShown - (raceSpec.lanes + 1) / 2) * laneStep
+				)
+		)
+	end)
+end
 
 local hint = Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- first-minute hints
 dress(hint, HUE.train)

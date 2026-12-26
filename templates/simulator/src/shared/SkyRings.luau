@@ -1,0 +1,97 @@
+--!strict
+-- Sky Rings (#852 lane D): every `every` seconds a trail of `count` rings opens in the sky for
+-- `open` seconds. Steering the kite through them in order pays a Breeze shower, and a full trail
+-- may also hatch a rare critter. Both sides compute the schedule and ring spots from the server
+-- clock and a per-server seed, like Gust, so no per-frame remote is needed. The server judges a
+-- pass by its own clock and the kite's distance to the ring; the client only says which ring.
+
+local SkyRings = {}
+
+export type Spec = {
+	every: number, -- seconds between trails
+	open: number, -- seconds a trail stays up; under `every`, so trails never overlap
+	count: number, -- rings in a trail
+	radius: number, -- studs from a ring's centre that still counts as through it
+	pay: number, -- Breeze per ring, in Trains at the player's current gain
+	full: number, -- multiplier on the shower for passing every ring
+	rare: number, -- 0..1: the chance a full trail also hatches a rare critter
+}
+export type State = { trail: number, passed: number, paid: number? }
+export type Ring = { x: number, y: number, z: number }
+
+-- What is wrong with a `rings:` block the schema can't see (empty when it is fine).
+function SkyRings.validate(spec: Spec): { string }
+	if spec.open >= spec.every then
+		return { "open: must be under every, so two trails never overlap" }
+	end
+	return {}
+end
+
+-- The trail open at `now`, or nil between trails.
+function SkyRings.trail(spec: Spec, now: number): number?
+	local n = math.floor(now / spec.every)
+	return if now - n * spec.every < spec.open then n else nil
+end
+
+-- Where ring `i` of trail `n` sits, each axis in -1..1, the same on every machine. x runs along
+-- the trail in order; y and z wander so each trail is a new path. Callers scale it to the sky.
+function SkyRings.ring(spec: Spec, n: number, i: number, seed: number): Ring
+	local function wander(salt: number): number
+		return ((n * 7919 + i * 104729 + seed * salt) % 997) / 498 - 1
+	end
+	local along = if spec.count > 1 then (i - 1) / (spec.count - 1) * 2 - 1 else 0
+	return { x = along, y = wander(31), z = wander(53) }
+end
+
+-- Judges a pass through ring `i` at the server's `now`, `distance` studs from its centre. Rings
+-- go in order and each counts once; a new trail starts the count again. Returns ok and why not.
+function SkyRings.pass(
+	spec: Spec,
+	state: State,
+	now: number,
+	i: number,
+	distance: number
+): (boolean, string?)
+	local n = SkyRings.trail(spec, now)
+	if n == nil then
+		return false, "no trail is open"
+	elseif n ~= state.trail then
+		state.trail, state.passed, state.paid = n, 0, nil
+	end
+	if state.paid == n then
+		return false, "this trail has paid"
+	elseif i ~= state.passed + 1 then
+		return false, `ring {state.passed + 1} is next`
+	elseif distance > spec.radius then
+		return false, "missed the ring"
+	end
+	state.passed = i
+	return true, nil
+end
+
+-- The trail's shower, paid once: `gain` Breeze (one Train) per ring passed, times `full` when
+-- every ring was, and a rare critter when `roll` (0-1) lands under `rare` on a full trail.
+function SkyRings.settle(spec: Spec, state: State, gain: number, roll: number): (number, boolean)
+	if state.paid == state.trail or state.passed == 0 then
+		return 0, false
+	end
+	state.paid = state.trail
+	local whole = state.passed >= spec.count
+	local breeze = state.passed * spec.pay * gain * (if whole then spec.full else 1)
+	return breeze, whole and roll < spec.rare
+end
+
+-- The rare critter a full trail hatches: one of zone `zoneId`'s collectibles above the commonest
+-- rarity, chosen by `pick` (0-1), or nil when the zone has none.
+function SkyRings.critter(config: any, zoneId: string, pick: number): string?
+	local rarities, ids = config.collection.rarities, {}
+	for _, critter in config.collection.collectibles do
+		local zone = critter.zone or config.zones[1].id
+		if zone == zoneId and critter.rarity ~= rarities[1].name then
+			table.insert(ids, critter.id)
+		end
+	end
+	return ids[math.floor(pick * #ids) + 1]
+end
+
+return SkyRings

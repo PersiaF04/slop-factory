@@ -13,6 +13,18 @@ World.PLAZA = 60
 World.THEME = { primary = "#4dabf7", accent = "#ffd43b" } -- for a spec without one
 World.MATERIALS = { "Grass", "Slate", "Basalt", "Sand", "Glacier" } -- one look per zone, cycled
 World.PROPS = { "Tree", "Rock", "Crystal" } -- each zone's scenery, cycled
+-- Every prop a spec zone's `scenery` may name (#852 H3); the schema's enum is this list.
+World.SCENERY_KINDS = {
+	"Tree",
+	"Rock",
+	"Crystal",
+	"JellyTree",
+	"NoodleCoral",
+	"MeatballBoulder",
+	"Toaster",
+	"YarnBall",
+	"FaceStone",
+}
 World.SCENERY = 10 -- props per zone, seeded from the slug so every game's map is its own
 
 function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any): any
@@ -102,6 +114,77 @@ function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any
 		palette.light
 	)
 
+	-- One builder per scenery kind (World.SCENERY_KINDS): a new prop is a new entry here.
+	local function ball(into: any, name: string, size: number, cf: any, rgb: { number }): any
+		local part = block(into, name, v(size, size, size), cf, rgb)
+		part.Shape = rbx.Enum.PartType.Ball
+		return part
+	end
+	local dress: { [string]: (any, any, number) -> () } = {
+		Tree = function(area, base, k)
+			block(area, "Trunk", v(1.5, 6, 1.5) * k, base * at(0, 3 * k, 0), palette.ground)
+			ball(area, "Crown", 7 * k, base * at(0, 8 * k, 0), palette.primary)
+		end,
+		Rock = function(area, base, k)
+			local rock =
+				block(area, "Rock", v(5, 3, 4) * k, base * at(0, 1.5 * k, 0), palette.ground)
+			rock.Material = rbx.Enum.Material.Slate
+		end,
+		Crystal = function(area, base, k)
+			local tilt = base * rbx.CFrame.Angles(math.rad(15), 0, 0) * at(0, 3 * k, 0)
+			block(area, "Crystal", v(2, 6, 2) * k, tilt, palette.accent).Material =
+				rbx.Enum.Material.Neon
+		end,
+		-- A wobbly see-through jelly tree: a bendy stalk under a stack of shrinking blobs.
+		JellyTree = function(area, base, k)
+			local stalk = base * rbx.CFrame.Angles(0, 0, math.rad(8)) * at(0, 4 * k, 0)
+			block(area, "JellyStalk", v(1.2, 8, 1.2) * k, stalk, palette.accent).Transparency = 0.3
+			for n, size in { 8, 6, 4 } do
+				local blob =
+					ball(area, "Jelly", size * k, base * at(0, (7 + n * 3) * k, 0), palette.primary)
+				blob.Material, blob.Transparency = rbx.Enum.Material.Glass, 0.35
+			end
+		end,
+		-- Coral of noodles: thin curling strands fanning up from one root.
+		NoodleCoral = function(area, base, k)
+			for n = 1, 5 do
+				local fan = base * rbx.CFrame.Angles(0, math.rad(n * 72), math.rad(20 + n * 4))
+				block(area, "Noodle", v(0.6, 7, 0.6) * k, fan * at(0, 3.5 * k, 0), palette.accent)
+			end
+		end,
+		-- A meatball boulder: a big rough ball with a splash of sauce on top.
+		MeatballBoulder = function(area, base, k)
+			local meat = ball(area, "Meatball", 6 * k, base * at(0, 3 * k, 0), palette.ground)
+			meat.Material = rbx.Enum.Material.Pebble
+			block(area, "Sauce", v(4, 0.6, 4) * k, base * at(0, 6 * k, 0), palette.primary)
+		end,
+		-- A toaster floating off the ground, a slice of toast popping out of its slot.
+		Toaster = function(area, base, k)
+			block(area, "Toaster", v(6, 4, 4) * k, base * at(0, 9 * k, 0), palette.light)
+			local toast = base * rbx.CFrame.Angles(0, 0, math.rad(10)) * at(0, 12 * k, 0)
+			block(area, "Toast", v(4, 3, 0.6) * k, toast, palette.accent)
+		end,
+		-- A yarn ball the size of a shed, two knitting needles stuck through it.
+		YarnBall = function(area, base, k)
+			local yarn = ball(area, "Yarn", 8 * k, base * at(0, 4 * k, 0), palette.primary)
+			yarn.Material = rbx.Enum.Material.Fabric
+			for _, lean in { -25, 25 } do
+				local needle = base * rbx.CFrame.Angles(math.rad(lean), 0, 0) * at(0, 6 * k, 0)
+				block(area, "Needle", v(0.4, 12, 0.4) * k, needle, palette.light)
+			end
+		end,
+		-- A humming standing stone with a face: two glowing eyes and a wide mouth.
+		FaceStone = function(area, base, k)
+			block(area, "FaceStone", v(4, 9, 2) * k, base * at(0, 4.5 * k, 0), palette.ground)
+			for _, side in { -1, 1 } do
+				local eye = base * at(side * k, 6.5 * k, -1.1 * k)
+				block(area, "Eye", v(0.8, 0.8, 0.3) * k, eye, palette.accent).Material =
+					rbx.Enum.Material.Neon
+			end
+			block(area, "Mouth", v(2.6, 0.5, 0.3) * k, base * at(0, 4 * k, -1.1 * k), palette.light)
+		end,
+	}
+
 	local zones = model("Zones", root)
 	local pads: { [string]: any } = {}
 	local chests: { [string]: any } = {} -- zone id -> its Sky Obby chest (#888)
@@ -122,27 +205,14 @@ function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any
 		)
 		ground.Material = rbx.Enum.Material[World.MATERIALS[(index - 1) % #World.MATERIALS + 1]]
 		pads[zone.id] = ground
-		local kind = World.PROPS[(index - 1) % #World.PROPS + 1]
+		-- The spec's own scenery for the zone, or the template's cycle of plain props.
+		local kinds = zone.scenery or { World.PROPS[(index - 1) % #World.PROPS + 1] }
 		local seed = MapKit.seed(`{config.slug or config.name}/{zone.id}`)
 		local clear = { { 0, 0 }, { -half, 0 } } -- the landing spot and the gate stay open
-		for _, prop in MapKit.scatter(seed, { kind }, World.SCENERY, World.PAD - 12, clear, 10) do
+		for _, prop in MapKit.scatter(seed, kinds, World.SCENERY, World.PAD - 12, clear, 10) do
 			local base = at(x + prop.x, y, prop.z)
 				* rbx.CFrame.Angles(0, math.rad(prop.rotation), 0)
-			local k = prop.scale
-			if kind == "Tree" then
-				block(area, "Trunk", v(1.5, 6, 1.5) * k, base * at(0, 3 * k, 0), palette.ground)
-				local crown =
-					block(area, "Crown", v(7, 7, 7) * k, base * at(0, 8 * k, 0), palette.primary)
-				crown.Shape = rbx.Enum.PartType.Ball
-			elseif kind == "Rock" then
-				local rock =
-					block(area, "Rock", v(5, 3, 4) * k, base * at(0, 1.5 * k, 0), palette.ground)
-				rock.Material = rbx.Enum.Material.Slate
-			else
-				local tilt = base * rbx.CFrame.Angles(math.rad(15), 0, 0) * at(0, 3 * k, 0)
-				block(area, "Crystal", v(2, 6, 2) * k, tilt, palette.accent).Material =
-					rbx.Enum.Material.Neon
-			end
+			dress[prop.prop](area, base, prop.scale)
 		end
 		-- A walkway up from the plaza or the last zone, then the gate at this zone's edge.
 		local edge = v(x - half, y, 0)
@@ -180,6 +250,7 @@ function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any
 			local chest =
 				block(course, "ObbyChest", v(4, 3, 3), at(px, py + 2.5, pz), palette.accent)
 			chest:SetAttribute("Zone", zone.id)
+			label(chest, rules.OBBY.label)
 			chests[zone.id] = chest
 		end
 	end
@@ -348,6 +419,171 @@ function World.orbs(
 		table.insert(orbs, orb)
 	end
 	return orbs
+end
+
+-- Gust Catch (#888): each window the server rains `stars` neon stars over the plaza — unanchored
+-- (CanQuery off, no collision) so they sink through the catchable band while the kite flies.
+function World.stars(
+	config: any,
+	MapKit: any,
+	rbx: any,
+	parent: any,
+	count: number,
+	round: number
+): { any }
+	local v = rbx.Vector3.new
+	local seed = MapKit.seed(`{config.slug or config.name}/gust-stars-{round}`)
+	local stars = {}
+	for i, prop in MapKit.scatter(seed, { "Star" }, count, 110, {}, 5) do
+		local star = rbx.Instance.new("Part")
+		star.Name, star.Shape, star.Anchored = `Star{i}`, rbx.Enum.PartType.Ball, false
+		star.Size = v(2.5, 2.5, 2.5)
+		star.CFrame = rbx.CFrame.new(prop.x, 60 + (i % 8) * 17, prop.z)
+		star.Color, star.Material = rbx.Color3.fromRGB(255, 214, 90), rbx.Enum.Material.Neon
+		star.CanCollide, star.CanQuery = false, false
+		star.AssemblyLinearVelocity = v(0, -5, 0)
+		star.Parent = parent
+		table.insert(stars, star)
+	end
+	return stars
+end
+
+-- Kite Race (#888): a join pad floats off the plaza's west edge and the course runs `course`
+-- studs of open sky from it, seeded with lane hazards and boost rings. The returned obstacle
+-- and ring tables carry each set-piece's (dist, lane, alt) track position — the server owns
+-- hits analytically, the parts are the dressed set (no collision).
+World.RACE_KINDS = { "Cloud", "Windmill", "Goose", "Toaster", "Laundry" }
+World.RACE_LANE = 10 -- studs between lanes
+World.RACE_ALT = 12 -- studs between height steps
+function World.race(config: any, MapKit: any, rbx: any, parent: any): any
+	local v, at = rbx.Vector3.new, rbx.CFrame.new
+	local race = (config.minigames or {}).race or {}
+	local lanes, course = race.lanes or 3, race.course or 1500
+	local random = MapKit.random(MapKit.seed(`{config.slug or config.name}/race`))
+	local root = rbx.Instance.new("Model")
+	root.Name, root.Parent = "Race", parent
+	local pad = rbx.Instance.new("Part")
+	pad.Name, pad.Anchored, pad.Size = "RacePad", true, v(14, 1, 14)
+	pad.CFrame = at(-World.PLAZA / 2 - 12, 0.5, 0)
+	pad.Color, pad.Material = rbx.Color3.fromRGB(255, 214, 90), rbx.Enum.Material.Neon
+	pad.Parent = root
+	-- The course origin: one lane-spacing's breadth per lane, three height steps, +X onward.
+	local origin = pad.CFrame * at(40, 60, 0)
+	local function spot(dist: number, lane: number, alt: number): any
+		return origin * at(dist, alt * World.RACE_ALT, (lane - (lanes + 1) / 2) * World.RACE_LANE)
+	end
+	local function piece(
+		into: any,
+		name: string,
+		size: any,
+		cf: any,
+		r: number,
+		g: number,
+		b: number
+	)
+		local p = rbx.Instance.new("Part")
+		p.Name, p.Anchored, p.Size, p.CFrame = name, true, size, cf
+		p.Color, p.CanCollide, p.CanTouch = rbx.Color3.fromRGB(r, g, b), false, false
+		p.Parent = into
+		return p
+	end
+	-- Each hazard is a small original model dressed from primitives around its track spot.
+	local function hazard(kind: string, cf: any): any
+		local m = rbx.Instance.new("Model")
+		m.Name, m.Parent = kind, root
+		if kind == "Cloud" then
+			for i = 1, 3 do
+				local lump = piece(
+					m,
+					`Puff{i}`,
+					v(7, 5, 7),
+					cf * at((i - 2) * 5, (i % 2) * 2, 0),
+					90,
+					90,
+					120
+				)
+				lump.Shape = rbx.Enum.PartType.Ball
+			end
+		elseif kind == "Windmill" then
+			piece(m, "Pole", v(2, 14, 2), cf * at(0, -7, 0), 150, 120, 90)
+			piece(
+				m,
+				"Blades",
+				v(1, 12, 12),
+				cf * rbx.CFrame.Angles(0, 0, math.rad(45)),
+				235,
+				225,
+				200
+			)
+		elseif kind == "Goose" then
+			local body = piece(m, "Body", v(5, 4, 4), cf, 245, 245, 240)
+			body.Shape = rbx.Enum.PartType.Ball
+			piece(m, "Beak", v(2, 1, 1), cf * at(3, 1, 0), 255, 160, 40)
+		elseif kind == "Toaster" then
+			piece(m, "Body", v(6, 5, 4), cf, 180, 180, 190)
+			piece(m, "Slot", v(4, 0.5, 3), cf * at(0, 2.6, 0), 40, 40, 45)
+		else -- Laundry: a hanging line with two shirts
+			piece(m, "Line", v(1, 1, 14), cf, 220, 220, 220)
+			piece(m, "Shirt1", v(0.5, 3, 3), cf * at(0, -2, -3), 120, 170, 255)
+			piece(m, "Shirt2", v(0.5, 3, 3), cf * at(0, -2, 3), 255, 130, 140)
+		end
+		return m
+	end
+	local obstacles = {}
+	local dist = 120
+	while dist < course - 80 do
+		local count = if random() < 0.3 and lanes > 1 then 2 else 1
+		local used = {}
+		for _ = 1, count do
+			local lane = 1 + math.floor(random() * lanes)
+			if not used[lane] then
+				used[lane] = true
+				local alt = math.floor(random() * 3)
+				local kind = World.RACE_KINDS[1 + math.floor(random() * #World.RACE_KINDS)]
+				table.insert(obstacles, {
+					dist = dist,
+					lane = lane,
+					alt = alt,
+					kind = kind,
+					node = hazard(kind, spot(dist, lane, alt)),
+				})
+			end
+		end
+		dist += 80 + random() * 50
+	end
+	local rings = {}
+	for dist2 = 100, course - 100, 200 do
+		local lane = 1 + math.floor(random() * lanes)
+		local alt = math.floor(random() * 3)
+		local ring =
+			piece(root, `BoostRing{dist2}`, v(1, 8, 8), spot(dist2, lane, alt), 140, 255, 170)
+		ring.Material, ring.Shape = rbx.Enum.Material.Neon, rbx.Enum.PartType.Cylinder
+		table.insert(rings, { dist = dist2, lane = lane, alt = alt, node = ring })
+	end
+	local finish = piece(
+		root,
+		"Finish",
+		v(4, 30, lanes * World.RACE_LANE + 10),
+		origin * at(course, 15, 0),
+		255,
+		255,
+		255
+	)
+	-- The client predicts from the same track maths: step sizes travel on the model.
+	root:SetAttribute("LaneStep", World.RACE_LANE)
+	root:SetAttribute("AltStep", World.RACE_ALT)
+	root:SetAttribute("Lanes", lanes)
+	root:SetAttribute("Course", course)
+	return {
+		model = root,
+		pad = pad,
+		origin = origin,
+		laneStep = World.RACE_LANE,
+		altStep = World.RACE_ALT,
+		obstacles = obstacles,
+		rings = rings,
+		finish = finish,
+	}
 end
 
 return World

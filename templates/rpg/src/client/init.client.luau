@@ -42,6 +42,8 @@ local style = Style.forAudience(Config.style, Config.audience) -- fonts and outl
 -- A fresh Palette literal (secondary optional): the strict checker rejects Config's sealed
 -- two-field table where a Palette is expected.
 local palette: Theme.Palette = { primary = Config.theme.primary, accent = Config.theme.accent }
+-- The player's Accessibility settings (synced below); Ui reads reducedMotion live (#778).
+local motion = Accessibility.defaults()
 local env = {
 	rbx = {
 		Instance = Instance,
@@ -55,6 +57,9 @@ local env = {
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
+	reducedMotion = function()
+		return motion.reducedMotion
+	end,
 }
 
 local gui = Instance.new("ScreenGui")
@@ -63,7 +68,6 @@ gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and th
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `motion`,
 -- which Feedback and RewardFx plays honour (#342).
-local motion = Accessibility.defaults()
 remotes:WaitForChild("SetAccessibility")
 local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
 accessibilitySync.OnClientEvent:Connect(function(next)

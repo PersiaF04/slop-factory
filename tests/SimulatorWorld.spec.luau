@@ -32,6 +32,67 @@ return function(t)
 		t.expect(World.preset({ primary = "#1b1e3c" }) == "dusk")
 	end)
 
+	t.test(
+		"a zone's spec scenery picks its props; without one the plain cycle stays (#852 H3)",
+		function()
+			local schema =
+				serde.decode("json", fs.readFile("tools/factory/schemas/simulator.schema.json"))
+			local enum = schema.properties.zones.items.properties.scenery.items.enum
+			t.expect(
+				table.concat(enum, ",") == table.concat(World.SCENERY_KINDS, ","),
+				"schema = World"
+			)
+			local config = table.clone(games[1].config)
+			config.zones = table.clone(config.zones)
+			local parts = {
+				JellyTree = "Jelly",
+				NoodleCoral = "Noodle",
+				MeatballBoulder = "Meatball",
+				Toaster = "Toast",
+				YarnBall = "Yarn",
+				FaceStone = "Eye",
+			}
+			for kind, part in parts do
+				config.zones[1] = table.clone(config.zones[1])
+				config.zones[1].scenery = { kind }
+				local zone =
+					World.build(config, Rules, MapKit, roblox, nil).root.Zones[config.zones[1].id]
+				t.expect(zone:FindFirstChild(part) ~= nil, `{kind} builds a {part}`)
+				t.expect(
+					zone:FindFirstChild("Crown") == nil and zone:FindFirstChild("Rock") == nil,
+					kind
+				)
+			end
+			config.zones[1].scenery = nil
+			local plain =
+				World.build(config, Rules, MapKit, roblox, nil).root.Zones[config.zones[1].id]
+			t.expect(plain:FindFirstChild("Crown") ~= nil, "the first zone keeps its trees")
+			local text = fs.readFile("games/kite-rush/spec.yaml")
+			local bad = string.gsub(text, "bonus: 7,", "bonus: 7, scenery: [Castle],", 1)
+			local _, errors = require("../tools/factory/spec").parse(bad, "simulator")
+			t.expect(bad ~= text and errors and #errors > 0, "an unknown scenery kind is refused")
+		end
+	)
+
+	t.test(
+		"Kite Rush's first three zones stay plain; zones 4 to 8 are dressed (#852 H3)",
+		function()
+			local config = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
+			for index, zone in config.zones do
+				t.expect((zone.scenery ~= nil) == (index > 3), `{zone.id}`)
+			end
+			local zones = World.build(config, Rules, MapKit, roblox, nil).root.Zones
+			t.expect(
+				zones.reef:FindFirstChild("Noodle") or zones.reef:FindFirstChild("Meatball"),
+				"reef"
+			)
+			t.expect(
+				zones.starfall:FindFirstChild("FaceStone") ~= nil,
+				"the Brainrot Core has faces"
+			)
+		end
+	)
+
 	t.test("each game seeds its own scenery", function()
 		local config = table.clone(games[1].config)
 		local function first(slug: string): any
@@ -97,6 +158,21 @@ return function(t)
 		t.expect(again[1].CFrame.Position ~= orbs[1].CFrame.Position, "each round reseeds")
 	end)
 
+	t.test("a gust window rains falling stars over the plaza (#888)", function()
+		local config = games[1].config
+		local field = roblox.Instance.new("Folder")
+		local stars = World.stars(config, MapKit, roblox, field, 12, 3)
+		t.expect(#stars == 12 and stars[1].Parent == field, "the window spawns its stars")
+		t.expect(
+			not stars[1].Anchored and stars[1].AssemblyLinearVelocity.Y < 0,
+			"stars sink through the catchable band"
+		)
+		t.expect(
+			stars[1].CFrame.Position.Y >= 60 and stars[1].CFrame.Position.Y <= 180,
+			"stars spawn in the flying band"
+		)
+	end)
+
 	t.test("each zone builds its own seeded sky course ending at a chest (#888)", function()
 		local config = games[1].config
 		local world = World.build(config, Rules, MapKit, roblox, nil)
@@ -105,10 +181,37 @@ return function(t)
 			t.expect(course ~= nil and #course:GetChildren() == 8, `{zone.id}: 7 steps + chest`)
 			local chest = world.chests[zone.id]
 			t.expect(chest.Name == "ObbyChest" and chest:GetAttribute("Zone") == zone.id)
+			t.expect(
+				chest:FindFirstChildOfClass("BillboardGui") ~= nil,
+				`{zone.id}: the chest carries its Obby Chest label`
+			)
 		end
 		local a = world.chests[config.zones[1].id].CFrame.Position
 		local b = world.chests[config.zones[2].id].CFrame.Position
 		t.expect(a ~= b, "each zone's chest lands somewhere different")
+	end)
+
+	t.test("the race course seeds lane hazards, boost rings and a finish (#888)", function()
+		local config = games[1].config
+		local world = World.build(config, Rules, MapKit, roblox, nil)
+		local race = World.race(config, MapKit, roblox, world.root)
+		t.expect(world.root.Race == race.model, "the course sits in the map tree")
+		t.expect(race.pad.Name == "RacePad", "the lobby pad floats off the plaza")
+		t.expect(#race.obstacles > 5 and #race.rings > 3, "hazards and rings down the course")
+		for _, o in race.obstacles do
+			t.expect(o.lane >= 1 and o.lane <= 3 and o.alt >= 0 and o.alt <= 2)
+			t.expect(o.dist > 0 and o.dist < 1500 and o.node.Parent == race.model)
+		end
+		t.expect(race.finish.Name == "Finish" and race.finish.Parent == race.model)
+		t.expect(
+			race.model:GetAttribute("LaneStep") == 10 and race.model:GetAttribute("Course") == 1500,
+			"the client reads track steps off the model"
+		)
+		local again = World.race(config, MapKit, roblox, nil)
+		t.expect(
+			again.obstacles[1].dist == race.obstacles[1].dist,
+			"the seed makes the same course every build"
+		)
 	end)
 
 	for _, entry in games do
@@ -138,12 +241,30 @@ return function(t)
 						area and area:GetAttribute("Zone") == zone.id,
 						`missing zone {zone.id}`
 					)
-					local kind = World.PROPS[(index - 1) % #World.PROPS + 1]
+					-- Each prop's root part, and how many it has (a noodle coral is five strands).
+					local roots = {
+						Tree = { "Trunk", 1 },
+						Rock = { "Rock", 1 },
+						Crystal = { "Crystal", 1 },
+						JellyTree = { "JellyStalk", 1 },
+						NoodleCoral = { "Noodle", 5 },
+						MeatballBoulder = { "Meatball", 1 },
+						Toaster = { "Toaster", 1 },
+						YarnBall = { "Yarn", 1 },
+						FaceStone = { "FaceStone", 1 },
+					}
+					local kinds = zone.scenery or { World.PROPS[(index - 1) % #World.PROPS + 1] }
 					local props = 0
 					for _, part in area:GetChildren() do
-						props += if part.Name == kind or part.Name == "Trunk" then 1 else 0
+						for _, kind in kinds do
+							props += if part.Name == roots[kind][1] then 1 / roots[kind][2] else 0
+						end
 					end
-					t.expect(props == World.SCENERY, `{zone.id} has {props} {kind} props`)
+					local named = table.concat(kinds, "/")
+					t.expect(
+						math.abs(props - World.SCENERY) < 1e-9,
+						`{zone.id} has {props} {named} props`
+					)
 					local y = world.pads[zone.id].CFrame.Position.Y
 					t.expect(y > lastY, `zone {index} climbs above the one before`)
 					lastY = y
