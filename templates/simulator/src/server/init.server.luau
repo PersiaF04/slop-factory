@@ -44,6 +44,7 @@ local Saves = require(Framework.Saves)
 local Social = require(Framework.Social)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
+local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local World = require(script.World)
 local Rush = require(script.Rush)
 
@@ -338,6 +339,10 @@ local inventorySync = Instance.new("RemoteEvent")
 inventorySync.Name = "InventorySync"
 inventorySync.Parent = remotes
 
+-- Server -> client copy of the Kite Workshop's parts and crafted kites (#852).
+local workshopSync = Instance.new("RemoteEvent")
+workshopSync.Name, workshopSync.Parent = "WorkshopSync", remotes
+
 local rewardToast = Instance.new("RemoteEvent")
 rewardToast.Name = "RewardToast"
 rewardToast.Parent = remotes
@@ -486,6 +491,25 @@ redeemCode.OnServerInvoke = function(player, input)
 		end
 	end
 	return { ok = result.ok, message = result.message }
+end
+
+-- Kite Workshop (#852): CraftKite names one part id per slot, in Workshop.SLOTS order;
+-- Workshop.craft checks ownership and spends the parts, then the save's copy is sent back.
+if Config.workshop then
+	local ids = {}
+	for _, part in Config.workshop.parts do
+		table.insert(ids, part.id)
+	end
+	local part = `enum({table.concat(ids, "|")})`
+	remote("CraftKite", { part, part, part, part }, function(player, data, ...)
+		local pick = {}
+		for index, slot in Workshop.SLOTS do
+			pick[slot] = select(index, ...)
+		end
+		if Workshop.craft(Config.workshop, data, pick) then
+			workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
+		end
+	end)
 end
 
 -- Pet trading: two players tap Trade near each other, offer up to Rules.TRADE.size unequipped
@@ -734,6 +758,9 @@ local function onPlayerAdded(player: Player)
 	then
 		questProgress(player, data, "earn", away)
 		hooks:FireClient(player, "away", away)
+	end
+	if Config.workshop then
+		workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
 	end
 	if Config.quests then
 		Quests.refresh(data, Config.quests, player.UserId, os.time())

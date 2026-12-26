@@ -19,7 +19,7 @@ promo:
   moments:
     - { kind: hatch, text: a Thunder Ray bursts out of a Breeze Egg }
     - { kind: rebirth, text: the first rebirth boosts every gust by a quarter }
-saveVersion: 4
+saveVersion: 5
 # PKStudios experience. Main publishes to the Dev place; a v* tag publishes to Live (the start place players join).
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294 }
 theme: { primary: "#4dabf7", accent: "#ffd43b" }

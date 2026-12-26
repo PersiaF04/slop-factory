@@ -1,4 +1,8 @@
--- Kite Workshop (#852 lane F): crafting a kite from one owned part per slot, and validate.
+-- Kite Workshop (#852 lane F): crafting a kite from one owned part per slot, validate, and the
+-- v5 save fields.
+local Config = require("../templates/simulator/src/shared/Config")
+local Rules = require("../templates/simulator/src/shared/Rules")
+local SaveSchema = require("../packages/framework/src/SaveSchema")
 local Workshop = require("../templates/simulator/src/shared/Workshop")
 
 local RARITIES = { "Common", "Rare" }
@@ -70,6 +74,24 @@ return function(t)
 			do
 				t.expect(string.find(errors, needle, 1, true) ~= nil, `{needle} in {errors}`)
 			end
+		end
+	)
+
+	t.test(
+		"a v4 save migrates to v5 with no parts or kites, and a craft can then save one",
+		function()
+			local schema = SaveSchema.new({
+				version = 5,
+				defaults = Rules.defaults(Config),
+				migrations = Rules.migrations,
+			})
+			local d = schema:load({ _version = 4, currencies = {}, zones = {}, redeemed = {} })
+			t.expect(d ~= nil and next(d.parts) == nil and #d.kites == 0, "empty workshop")
+			d.parts = { sail_b = 1, frame_a = 1, tail_a = 1, charm_a = 1 }
+			t.expect(
+				Workshop.craft(spec(), d, PICK) ~= nil and #d.kites == 1,
+				"crafted on a v5 save"
+			)
 		end
 	)
 end
