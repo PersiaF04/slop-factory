@@ -304,6 +304,16 @@ for _, rarity in Config.collection.rarities do
 	partWeights[rarity.name] = rarity.weight
 end
 
+-- A Perfect Pull or a finished Sky Rings run may drop a Workshop part (spec workshop.dropChance).
+local function dropPart(player: Player, data: any)
+	local part = Config.workshop
+		and Workshop.drop(Config.workshop, partWeights, math.random(), math.random())
+	if part then
+		data.parts[part.id] = (data.parts[part.id] or 0) + 1
+		workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
+	end
+end
+
 -- Gust Riding (#852, spec train.gust): hold to pull the string, release as a gust passes. The
 -- seed is published so clients draw the same gusts; pulls are judged on the server's clock.
 local pulls: { [Player]: Gust.State } = {}
@@ -321,12 +331,8 @@ if Config.train.gust then
 			player:SetAttribute("GustMult", pull.mult) -- the client's Perfect burst reads this
 			tapTrain(player, data, pull.mult)
 		end
-		if pull.perfect and Config.workshop then -- a Perfect Pull may drop a Workshop part
-			local part = Workshop.drop(Config.workshop, partWeights, math.random(), math.random())
-			if part then
-				data.parts[part.id] = (data.parts[part.id] or 0) + 1
-				workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
-			end
+		if pull.perfect then
+			dropPart(player, data)
 		end
 	end)
 end
@@ -781,6 +787,7 @@ if Config.rings then
 				inventory:add(data, critter)
 				inventorySync:FireClient(player, data.inventory)
 			end
+			dropPart(player, data) -- a finished run may drop a Workshop part too
 		end,
 		roll = math.random,
 	})
@@ -929,7 +936,8 @@ if Rules.minigames(Config).gust then
 		DataStoreService:GetOrderedDataStore(`{Config.name}_GustStars`),
 		{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
 	)
-	local catch = Catch.new(Config, Rules, {
+	local catch -- forward-declared: the open handler below collects through it
+	catch = Catch.new(Config, Rules, {
 		open = function(stars)
 			for _, star in World.stars(Config, MapKit, rbx, field, stars, os.time()) do
 				star.Touched:Connect(function(hit)
