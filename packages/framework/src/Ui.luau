@@ -123,5 +123,59 @@ function Ui.button(env: Env, opts: { text: string, icon: string?, onTap: (() -> 
 	return wrap, b
 end
 
+-- Icon-only square for the side column; a tip label above it names the action while the
+-- button is hovered or gamepad-selected (GuiButtons have no tooltip property).
+function Ui.iconButton(env: Env, opts: { icon: string, tip: string, onTap: (() -> ())? }): any
+	local rbx, theme = env.rbx, env.theme
+	local wrap, b = Ui.button(env, { text = "", icon = opts.icon, onTap = opts.onTap })
+	local tip = rbx.Instance.new("TextLabel")
+	tip.Name, tip.Text, tip.Visible, tip.BackgroundTransparency = "Tip", opts.tip, false, 1
+	ink(env, tip, "small")
+	tip.AnchorPoint, tip.Position = rbx.Vector2.new(0.5, 1), rbx.UDim2.new(0.5, 0, 0, -4)
+	tip.Size = rbx.UDim2.new(3, 0, 0, theme.text.small + 4)
+	tip.Parent = wrap
+	local shows: { [string]: boolean } =
+		{ MouseEnter = true, MouseLeave = false, SelectionGained = true, SelectionLost = false }
+	for event, shown in shows do
+		on(env, b, event, function()
+			tip.Visible = shown
+		end)
+	end
+	return wrap
+end
+
+-- Pill currency counter: icon, big abbreviated number, '+' opening the shop.
+function Ui.pill(env: Env, opts: { icon: string?, onPlus: (() -> ())? }): (any, any)
+	local rbx, theme = env.rbx, env.theme
+	local pill = rbx.Instance.new("Frame")
+	face(env, pill, theme.shade, theme.corner)
+	local list = rbx.Instance.new("UIListLayout")
+	list.FillDirection = rbx.Enum.FillDirection.Horizontal
+	list.VerticalAlignment = rbx.Enum.VerticalAlignment.Center
+	list.Padding = rbx.UDim.new(0, 6)
+	list.Parent = pill
+	if opts.icon then
+		local icon = rbx.Instance.new("ImageLabel")
+		icon.Image, icon.BackgroundTransparency = opts.icon, 1
+		icon.Size = rbx.UDim2.fromOffset(theme.text.title, theme.text.title)
+		icon.Parent = pill
+	end
+	local number = rbx.Instance.new("TextLabel")
+	number.BackgroundTransparency, number.Text = 1, "0"
+	number.Size, number.AutomaticSize = rbx.UDim2.new(0, 0, 1, 0), rbx.Enum.AutomaticSize.X
+	ink(env, number, "title")
+	number.Parent = pill
+	if opts.onPlus then
+		local wrap = Ui.button(env, { text = "+", onTap = opts.onPlus })
+		wrap.Size = rbx.UDim2.fromScale(1, 1) -- the pill's height, kept square
+		local square = rbx.Instance.new("UIAspectRatioConstraint")
+		square.Parent = wrap
+		wrap.Parent = pill
+	end
+	return pill, function(n: number)
+		number.Text = Theme.abbrev(n)
+	end
+end
+
 Ui.face, Ui.ink, Ui.lively = face, ink, lively
 return Ui

@@ -75,8 +75,28 @@ function Rules.buyUpgrade(config: any, economy: any, owner: any, data: any): (bo
 	return ok, reason
 end
 
--- Buys one egg: checks for inventory room first, then spends the price (`cost`, the egg's by
--- default), then adds the pet picked by `roll` (server RNG). Returns the new item's uid.
+-- The pet a full inventory lets go for a new hatch (#793): the least valuable unequipped one
+-- the player holds another copy of, never one `held(uid)` says is busy (in an open trade), so
+-- the index and its set bonuses never lose a pet. Nil when there is no such spare.
+function Rules.spare(config: any, data: any, held: ((uid: string) -> boolean)?): string?
+	local copies, best, bestValue = {}, nil, math.huge
+	for _, item in data.inventory or {} do
+		copies[item.id] = (copies[item.id] or 0) + 1
+	end
+	for uid, item in data.inventory or {} do
+		local pet = Rules.pet(config, item.id)
+		local value = if pet then pet.value else 0
+		local free = not item.equipped and copies[item.id] > 1 and not (held and held(uid))
+		if free and (value < bestValue or (value == bestValue and uid < (best :: string))) then
+			best, bestValue = uid, value
+		end
+	end
+	return best
+end
+
+-- Buys one egg: checks for inventory room (or a spare to let go, Rules.spare) first, then
+-- spends the price (`cost`, the egg's by default), then adds the pet picked by `roll` (server
+-- RNG). Returns the new item's uid.
 function Rules.hatch(
 	config: any,
 	economy: any,
@@ -84,16 +104,24 @@ function Rules.hatch(
 	owner: any,
 	data: any,
 	roll: () -> string,
-	cost: number?
+	cost: number?,
+	held: ((uid: string) -> boolean)?
 ): (string?, string?)
+	local spare = nil
 	if inventory:count(data) >= inventory.capacity then
-		return nil, "inventory full"
+		spare = Rules.spare(config, data, held)
+		if not spare then
+			return nil, "inventory full"
+		end
 	end
 	local amount = -(cost or config.egg.cost)
 	local price = { currency = config.egg.currency, amount = amount, reason = "Shop" }
 	local ok, reason = economy:apply(owner, data, price)
 	if not ok then
 		return nil, reason
+	end
+	if spare then
+		inventory:remove(data, spare)
 	end
 	return inventory:add(data, roll())
 end
@@ -477,6 +505,7 @@ Rules.GOAL_TEXT = {
 	upgrade = "Buy %s Lv %d",
 	egg = "Hatch a %s",
 	zone = "Unlock %s",
+	zoneGate = "Unlock %s at %d rebirths",
 	rebirth = "Rebirth at %s %s: x%s", -- short enough for one line on a phone (#722)
 	index = "Find every pet: %d/%d",
 }
@@ -507,10 +536,16 @@ function Rules.goals(config: any, seen: any): { any }
 	end
 	for _, zone in config.zones do
 		if zone.cost > 0 and not seen.unlocked[zone.id] then
+			local need = zone.rebirths or 0 -- a rebirth gate shows in the goal, not as a silent no
+			local gated = seen.rebirths < need
 			local goal = {
 				id = `zone:{zone.id}`,
-				text = string.format(text.zone, zone.name),
-				progress = toward(zone.cost),
+				text = if gated
+					then string.format(text.zoneGate, zone.name, need)
+					else string.format(text.zone, zone.name),
+				progress = if gated
+					then math.min(toward(zone.cost), seen.rebirths / need)
+					else toward(zone.cost),
 			}
 			table.insert(queue, goal)
 			break
@@ -581,6 +616,88 @@ function Rules.gust(now: number): (boolean, number)
 		return true, Rules.GUST.lasts - into
 	end
 	return false, Rules.GUST.every - into
+end
+
+-- Breeze Rush (#846): a timed race for the most server-confirmed train-currency gains. A
+-- round's scores live only for its window: { [player] = { total, at } }, where `at` is when
+-- that total was last increased, so a tie goes to whoever reached it first. Offline
+-- earnings never count (they grant under the "Offline" reason, not through a gain site).
+Rules.RUSH = {
+	every = 1800, -- a 5-minute round every 30 minutes, like Gust Hour's spot on the clock
+	window = 300,
+	perk = { name = "Gale-Head Aura", boost = 1, lasts = 600 }, -- an original absurd x2 crown
+}
+Rules.RUSH_TEXT = {
+	on = "Breeze Rush! %d:%02d to earn the most %s",
+	soon = "Next Breeze Rush in %d min",
+	won = "%s wins Breeze Rush with %s %s!",
+	you = "You won %s!",
+}
+
+-- The schedule `config.event` overrides; the spec fills it, Config-only callers get defaults.
+function Rules.rushEvent(config: any): any
+	local event = (config :: any).event or {}
+	return {
+		every = event.every or Rules.RUSH.every,
+		window = event.window or Rules.RUSH.window,
+		perk = event.perk or Rules.RUSH.perk,
+	}
+end
+
+-- Whether a round runs at `now`, and the seconds until it ends or the next starts.
+function Rules.rush(config: any, now: number): (boolean, number)
+	local event = Rules.rushEvent(config)
+	local into = now % event.every
+	if into < event.window then
+		return true, event.window - into
+	end
+	return false, event.every - into
+end
+
+-- One confirmed gain during a round: the total grows and `at` moves to the last increase.
+function Rules.rushEarned(scores: { [any]: any }, player: any, amount: number, at: number)
+	local row = scores[player] or { total = 0, at = 0 }
+	row.total, row.at = row.total + amount, at
+	scores[player] = row
+end
+
+-- The standings best-first: total descending, then earliest `at` (the tie-break).
+function Rules.rushBoard(scores: { [any]: any }): { any }
+	local board = {}
+	for player, row in scores do
+		table.insert(board, { player = player, total = row.total, at = row.at })
+	end
+	table.sort(board, function(a, b)
+		if a.total ~= b.total then
+			return a.total > b.total
+		end
+		return a.at < b.at
+	end)
+	return board
+end
+
+-- The round winner: the board's head, or nil when nobody scored.
+function Rules.rushWinner(scores: { [any]: any }): any
+	local board = Rules.rushBoard(scores)
+	return board[1] and board[1].player
+end
+
+-- The winner's perk while it holds: `save.rushPerk = { name, expires }` survives a rejoin.
+function Rules.rushPerk(save: any, now: number): any
+	local perk = save and save.rushPerk
+	if type(perk) == "table" and (perk.expires or 0) > now then
+		return perk
+	end
+	return nil
+end
+
+-- The countdown banner for the notice line (RUSH_TEXT): running, else next start.
+function Rules.rushBanner(config: any, now: number): string
+	local on, left = Rules.rush(config, now)
+	if on then
+		return string.format(Rules.RUSH_TEXT.on, left // 60, left % 60, config.train.currency)
+	end
+	return string.format(Rules.RUSH_TEXT.soon, math.ceil(left / 60))
 end
 
 -- The live event schedule around `now` in framework LiveEvents form: this hour's and the next
