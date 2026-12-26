@@ -16,6 +16,7 @@ local AccessibilityPanel = require(Framework.AccessibilityPanel)
 local AvatarFx = require(Framework.AvatarFx)
 local Device = require(Framework.device.Device)
 local Feedback = require(Framework.Feedback)
+local Fit = require(Framework.device.Fit)
 local Cues = require(Framework.Cues)
 local Hotbar = require(Framework.Hotbar)
 local LeaderboardPanel = require(Framework.LeaderboardPanel)
@@ -23,6 +24,7 @@ local Layout = require(Framework.device.Layout)
 local OnboardingHint = require(Framework.OnboardingHint)
 local Panels = require(Framework.Panels)
 local Rules = require(ReplicatedStorage.Fighter.Rules)
+local Slots = require(ReplicatedStorage.Fighter.Slots)
 local Style = require(Framework.Style)
 local StreakPanel = require(Framework.StreakPanel)
 local StyleFx = require(Framework.StyleFx)
@@ -45,13 +47,17 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
 
+-- Each element sits at its Slots.luau `Slot` (stack `Index`) via Fit; one font, the style's.
 local function label(props: { [string]: any }): any
 	local l = Instance.new(props.ClassName or "TextLabel")
 	l.TextScaled, l.Font = true, font
 	for key, value in props do
-		if key ~= "ClassName" then
+		if key ~= "ClassName" and key ~= "Slot" and key ~= "Index" then
 			(l :: any)[key] = value
 		end
+	end
+	if props.Slot then
+		Fit.apply(l, props.Slot, props.Index)
 	end
 	l.Parent = props.Parent or gui
 	Instance.new("UICorner").Parent = l
@@ -74,7 +80,7 @@ local function action(
 	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromHex(Config.theme.accent)
 	local b = label(props)
 	local size = Instance.new("UISizeConstraint")
-	size.MinSize, size.Parent = Vector2.new(56, 44), b -- touch target (Layout.MIN_TOUCH)
+	size.MinSize, size.Parent = Vector2.new(44, 44), b -- touch target (Layout.MIN_TOUCH)
 	b.Activated:Connect(onTap)
 	Actions.bind(
 		ContextActionService,
@@ -89,23 +95,21 @@ local function action(
 	return b
 end
 
-local header = label({ Size = UDim2.fromScale(0.5, 0.06), Position = UDim2.fromScale(0.25, 0.02) })
-local statsLine =
-	label({ Size = UDim2.fromScale(0.5, 0.04), Position = UDim2.fromScale(0.25, 0.09) })
--- The next goal (▶, nearest milestone) and the longer one (★), under the stats line.
-local goalLine =
-	label({ Size = UDim2.fromScale(0.5, 0.035), Position = UDim2.fromScale(0.25, 0.135) })
+local header = label({ Slot = Slots.header })
+local statsLine = label({ Slot = Slots.stats })
+-- The next goal (▶, nearest milestone) over the longer one (★), under the stats line.
+local goalLine = label({ Slot = Slots.goals })
 local function goalText(icon: string, goal: any?): string
 	if not goal then
 		return ""
 	end
 	local stat = if goal.stat then `{goal.stat} ` else ""
-	return `{icon} {goal.name} {stat}{math.floor(goal.have)}/{goal.need}   `
+	return `{icon} {goal.name} {stat}{math.floor(goal.have)}/{goal.need}`
 end
-local bossBack = label({ Size = UDim2.fromScale(0.4, 0.04), Position = UDim2.fromScale(0.3, 0.18) })
+local bossBack = label({ Slot = Slots.boss })
 local bossFill = Instance.new("Frame")
-bossFill.BackgroundColor3, bossFill.Size, bossFill.Parent =
-	Color3.fromHex(Config.theme.primary), UDim2.fromScale(1, 1), bossBack
+bossFill.BackgroundColor3, bossFill.Parent = Color3.fromHex(Config.theme.primary), bossBack
+bossFill.Size = UDim2.fromScale(1, 1)
 local bossText = label({ Parent = bossBack, BackgroundTransparency = 1, ZIndex = 2 })
 bossText.Size = UDim2.fromScale(1, 1) -- over the fill, so the name stays readable
 -- Up to four stats (the spec's cap), so DPadRight is free for Ascend. Keys 1-6 are the Hotbar's.
@@ -117,8 +121,8 @@ for i, stat in Config.stats do
 		`Train{stat}`,
 		{
 			Text = stat,
-			Size = UDim2.fromScale(0.14, 0.08),
-			Position = UDim2.fromScale(0.84, 0.5 + (i - 1) * 0.1),
+			Slot = Slots.train,
+			Index = i,
 		},
 		trainKeys[i],
 		trainPads[i],
@@ -157,17 +161,22 @@ hotbar = Hotbar.mount(bar, {
 		Feedback.play(gui, "Hit", "reward", feel)
 	end,
 })
+-- Two rows of three (names at 14 pt on a phone); a 44 pt floor, as a 64 one overlaps rows.
+for i, button in hotbar.buttons do
+	button.Parent = gui
+	button:FindFirstChildOfClass("UISizeConstraint").MinSize = Vector2.new(44, 44)
+	Fit.apply(button, if i <= 3 then Slots.hotbarLow else Slots.hotbar, (i - 1) % 3 + 1)
+end
 
 action(
 	"Transform",
 	{
 		Text = Config.transformation.name,
-		Size = UDim2.fromScale(0.2, 0.08),
-		Position = UDim2.fromScale(0.4, 0.78),
+		Slot = Slots.transform,
 		BackgroundColor3 = Color3.fromHex(Config.theme.primary),
 	},
 	Enum.KeyCode.T,
-	Enum.KeyCode.DPadUp,
+	Enum.KeyCode.ButtonR2, -- not DPadUp: TopbarPlus takes it to reach the menu icons
 	function()
 		remotes.Transform:FireServer()
 	end
@@ -187,8 +196,8 @@ for i, item in store do
 		`Store{i}`,
 		{
 			Text = item.name,
-			Size = UDim2.fromScale(0.14, 0.06),
-			Position = UDim2.fromScale(0.02, 0.2 + (i - 1) * 0.08),
+			Slot = Slots.store,
+			Index = i,
 		},
 		storeKeys[i],
 		storePads[i],
@@ -208,8 +217,7 @@ local gearButton = action(
 	"BuyGear",
 	{
 		Text = Config.gear[1].name,
-		Size = UDim2.fromScale(0.2, 0.07),
-		Position = UDim2.fromScale(0.4, 0.69),
+		Slot = Slots.gear,
 	},
 	Enum.KeyCode.K,
 	Enum.KeyCode.ButtonSelect,
@@ -224,8 +232,7 @@ local gearButton = action(
 local card = label({
 	Text = Config.transformation.name,
 	Visible = false,
-	Size = UDim2.fromScale(1, 0.3),
-	Position = UDim2.fromScale(0, 0.35),
+	Slot = Slots.card,
 	BackgroundColor3 = Color3.fromHex(style.titleCard.background),
 	TextColor3 = Color3.fromHex(Style.titleText(style)),
 })
@@ -236,8 +243,7 @@ local ascendButton = action(
 	{
 		Text = Config.ascension.name,
 		Visible = false,
-		Size = UDim2.fromScale(0.2, 0.07),
-		Position = UDim2.fromScale(0.4, 0.545),
+		Slot = Slots.ascend,
 		BackgroundColor3 = Color3.fromHex(Config.theme.primary),
 	},
 	Enum.KeyCode.Z,
@@ -295,12 +301,12 @@ remotes:WaitForChild("FighterSync").OnClientEvent:Connect(function(view)
 	end
 	statsLine.Text = table.concat(parts, "  ")
 	-- With every milestone met the raid boss's bar is the goal left on screen.
-	goalLine.Text = goalText("▶", view.goals.next) .. goalText("★", view.goals.long)
-	goalLine.Visible = goalLine.Text ~= ""
+	goalLine.Text = goalText("▶", view.goals.next) .. "\n" .. goalText("★", view.goals.long)
+	goalLine.Visible = goalLine.Text ~= "\n"
 	ascendButton.Visible = view.goals.next.name == Config.ascension.name
 	nextGear = Config.gear[view.gear + 1]
 	gearButton.Visible = nextGear ~= nil
-	gearButton.Text = if nextGear then `{nextGear.name} · {nextGear.cost} {Config.coins}` else ""
+	gearButton.Text = if nextGear then `{nextGear.name}\n{nextGear.cost} {Config.coins}` else ""
 	local unlocked = {}
 	for _, technique in Config.techniques do
 		if table.find(view.techniques, technique.id) then
@@ -387,17 +393,12 @@ end)
 
 -- Duels: one button challenges the nearest player or accepts an invite; the line above it
 -- shows the invite, both health bars as numbers, then the result.
-local duelLine = label({
-	Visible = false,
-	Size = UDim2.fromScale(0.3, 0.045),
-	Position = UDim2.fromScale(0.35, 0.63),
-})
+local duelLine = label({ Visible = false, Slot = Slots.duelLine }) -- over the event banner
 local duelButton = action(
 	"Duel",
 	{
 		Text = "⚔",
-		Size = UDim2.fromScale(0.08, 0.07),
-		Position = UDim2.fromScale(0.62, 0.69),
+		Slot = Slots.duel,
 	},
 	Enum.KeyCode.Y,
 	Enum.KeyCode.ButtonR3,
@@ -441,11 +442,7 @@ end)
 
 -- The timed event banner: on, with its boost and time left, or the countdown to the next one.
 -- Pure maths on the server clock (Rules.event), so it needs no remote.
-local eventLine = label({
-	BackgroundTransparency = 0.4,
-	Size = UDim2.fromScale(0.3, 0.035),
-	Position = UDim2.fromScale(0.35, 0.225),
-})
+local eventLine = label({ BackgroundTransparency = 0.4, Slot = Slots.event })
 task.spawn(function()
 	while true do
 		local boost, left = Rules.event(Config, math.floor(workspace:GetServerTimeNow()))
@@ -454,6 +451,7 @@ task.spawn(function()
 		eventLine.Text = if boost > 0
 			then `⚡ {name} x{1 + boost} {clock}`
 			else `⏳ {name} {clock}`
+		eventLine.Visible = not duelLine.Visible -- they share the banner slot
 		task.wait(1)
 	end
 end)
@@ -461,7 +459,7 @@ end)
 -- Power board: the top three and our own row with the gap to pass the next fighter.
 local board = Instance.new("Frame")
 board.Name, board.BackgroundTransparency = "PowerBoard", 1
-board.Size, board.Position = UDim2.fromScale(0.3, 0.2), UDim2.fromScale(0.35, 0.3)
+Fit.apply(board, Slots.board)
 Instance.new("UIListLayout").Parent = board
 board.Parent = gui
 local boardRows = {}
@@ -489,7 +487,7 @@ local panels = {
 		end,
 	},
 	settings = AccessibilityPanel.mount(remotes, nil, host),
-	daily = StreakPanel.mount(remotes, nil, host),
+	daily = StreakPanel.mount(remotes, nil, { gui = gui, menu = true }), -- spelled out for #746
 }
 local boardDefs: { any } = (Config :: any).leaderboards or {} -- games add boards; templates ship none
 if #boardDefs > 0 then
@@ -529,5 +527,5 @@ remotes.StreakSync.OnClientEvent:Connect(function(view)
 	topbar.sync()
 end)
 
-OnboardingHint.mount(gui, player, 0.265) -- first-minute hints, under the boss bar
+Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- first-minute hints, then the goal
 gui.Parent = player:WaitForChild("PlayerGui")

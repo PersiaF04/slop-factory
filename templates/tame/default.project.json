@@ -11,6 +11,12 @@
       },
       "Tame": {
         "$path": "src/shared"
+      },
+      "Vendor": {
+        "$className": "Folder",
+        "TopbarPlus": {
+          "$path": "../../vendor/TopbarPlus"
+        }
       }
     },
     "ServerScriptService": {
