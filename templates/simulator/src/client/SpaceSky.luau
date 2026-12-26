@@ -25,7 +25,7 @@ function SpaceSky.start(deps: Deps): any
 		deps.space, deps.lighting, deps.workspace, deps.player, deps.rbx
 	local normal = workspace.Gravity
 	local day = {}
-	local st = { space = false, sky = nil }
+	local st: { space: boolean, sky: any } = { space = false, sky = nil }
 
 	local function apply()
 		day.clockTime, day.fogEnd, day.fogColor, day.ambient =
