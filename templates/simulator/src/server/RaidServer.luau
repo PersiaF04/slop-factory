@@ -1,5 +1,5 @@
 -- The Sovereign raid's server wiring (#981): builds the Sky-Fortress, runs Raid on a 1 s tick,
--- takes RaidTap intents from players on a shield pad and publishes RaidSync
+-- takes RaidTap intents from players on a shield pad, rolls gust rings and publishes RaidSync
 -- ({ phase, left, shields, total }) for the HUD. Kept out of init.server.luau, which every
 -- lane touches; init only calls `start` when the spec has an event raid.
 local Raid = require("./Raid")
@@ -21,6 +21,79 @@ end
 
 function RaidServer.root(player: Player): BasePart?
 	return player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+-- Whether a gust ring rolls this second: every GUST.every seconds while a raid is on.
+function RaidServer.gusting(phase: string, now: number): boolean
+	return phase == "on" and now % RaidWorld.GUST.every == 0
+end
+
+-- The deck watch for one player `below` studs under the fortress centre: whether they are now
+-- marked as up on the deck, and whether to land them on the nearest island (fell, airborne).
+function RaidServer.watch(below: number, marked: boolean, grounded: boolean): (boolean, boolean)
+	if below < 4 and below > -20 then
+		return true, false
+	elseif marked and below > 60 then
+		return false, not grounded -- a glide that landed on its own stays put
+	end
+	return marked, false
+end
+
+-- Gust rings and the fall rescue around the fortress; returns the 1 s hazard tick.
+local function hazards(rbx: any, site: any, centre: any, Players: any, CollectionService: any)
+	local g, marked = RaidWorld.GUST, {}
+	local function gust()
+		local ring = RaidWorld.gust(rbx, site, centre)
+		for radius = 1, g.reach, g.grow do
+			ring.Size = Vector3.new(0.4, radius * 2, radius * 2)
+			for _, player in Players:GetPlayers() do
+				local part = RaidServer.root(player)
+				local push = part and RaidWorld.push(rbx, centre.Position, radius, part.Position)
+				if part and push then
+					part.AssemblyLinearVelocity = push
+				end
+			end
+			task.wait(0.1)
+		end
+		ring:Destroy()
+	end
+	local function rescue(part: BasePart)
+		local spots = {}
+		for _, tag in { "ZoneSpawn", "Spawn" } do
+			for _, spot in CollectionService:GetTagged(tag) do
+				if spot:IsA("BasePart") then
+					table.insert(spots, spot.Position)
+				end
+			end
+		end
+		if #spots > 0 then
+			part.CFrame = CFrame.new(RaidWorld.nearest(spots, part.Position) + Vector3.new(0, 5, 0))
+		end
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		marked[player] = nil
+	end)
+	return function(phase: string, now: number)
+		if RaidServer.gusting(phase, now) then
+			task.spawn(gust)
+		end
+		for _, player in Players:GetPlayers() do
+			local part = RaidServer.root(player)
+			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if part and humanoid then
+				local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
+				local on, fell = RaidServer.watch(
+					centre.Position.Y - part.Position.Y,
+					marked[player] == true,
+					grounded
+				)
+				marked[player] = on or nil
+				if fell then
+					rescue(part)
+				end
+			end
+		end
+	end
 end
 
 -- ctx: Config, Rules, rbx, remotes, remote (the guarded remote helper), saves, economy,
@@ -98,9 +171,12 @@ function RaidServer.start(ctx: any)
 		end
 	end)
 
+	local hazard = hazards(rbx, site, centre, Players, CollectionService)
 	task.spawn(function()
 		while true do
-			raid.tick(os.time())
+			local now = os.time()
+			raid.tick(now)
+			hazard(raid.state(now).phase, now)
 			task.wait(1)
 		end
 	end)
