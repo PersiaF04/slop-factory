@@ -276,9 +276,10 @@ end
 -- The arenas are walled: a player inside one goes back in front of its dungeon's gate.
 local function toGate(player: Player, dungeon: any?)
 	for _, each in Config.dungeons do
-		local inside = near(player, vector(each.arena), World.ARENA)
-		if inside and (dungeon == nil or dungeon == each) then
-			player.Character:PivotTo(CFrame.new(vector(each.origin) - Vector3.new(0, 0, 6)))
+		local character = player.Character
+		local inside = character ~= nil and near(player, vector(each.arena), World.ARENA)
+		if character and inside and (dungeon == nil or dungeon == each) then
+			character:PivotTo(CFrame.new(vector(each.origin) - Vector3.new(0, 0, 6)))
 		end
 	end
 end
