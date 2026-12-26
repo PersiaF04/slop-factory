@@ -86,6 +86,23 @@ return function(t)
 		end
 	)
 
+	t.test("each gust pays one pull, so mashing can't beat timing", function()
+		local state, g = Gust.new(), Gust.at(40, seed)
+		local paid = 0
+		for i = 0, 7 do -- eight quick pulls released just before the gust's Perfect window
+			local at = g - 0.9 + i * 0.08
+			t.expect(Gust.nearest(at, seed) == g and at < g - T.early, "judged against g, a miss")
+			paid += pull(state, at - T.minHold, at).mult
+		end
+		t.expect(paid == 1, `mashing one gust pays x1 once, got {paid}`)
+		t.expect(
+			not pull(state, g - 0.5, g).pays,
+			"a Perfect after a miss on the same gust: nothing"
+		)
+		local nextG = Gust.at(41, seed)
+		t.expect(pull(state, nextG - 1, nextG).mult == 3, "the next gust pays a Perfect")
+	end)
+
 	t.test("spec train.gust turns it on; Kite Rush has it, the sample doesn't", function()
 		local text = fs.readFile("games/kite-rush/spec.yaml")
 		local spec, errors = Spec.parse(text, "simulator")

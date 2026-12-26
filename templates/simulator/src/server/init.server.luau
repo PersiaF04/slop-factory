@@ -36,6 +36,7 @@ local Rebirth = require(Framework.Rebirth)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local RewardFx = require(Framework.RewardFx)
+local Text = require(Framework.Text)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SaveSchema = require(Framework.SaveSchema)
@@ -459,6 +460,7 @@ end)
 local redeemCode = Instance.new("RemoteFunction")
 redeemCode.Name, redeemCode.Parent = "RedeemCode", remotes
 local codeLimit = RateLimit.new(Rules.CODE_ATTEMPTS, 1 / Rules.CODE_WINDOW)
+local codeText = Text.new()
 redeemCode.OnServerInvoke = function(player, input)
 	local data = saves.get(player)
 	if not data or not codeLimit:allow(player) then
@@ -475,6 +477,13 @@ redeemCode.OnServerInvoke = function(player, input)
 	elseif result.ok then
 		inventory:add(data, reward.pet)
 		inventorySync:FireClient(player, data.inventory)
+	end
+	if result.ok then
+		-- The reply echoes the typed code back to its typist, so it is filtered for them.
+		local shown, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
+		if filtered and shown ~= "" then
+			result.message = `{shown} accepted!`
+		end
 	end
 	return { ok = result.ok, message = result.message }
 end

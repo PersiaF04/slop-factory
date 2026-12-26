@@ -639,6 +639,11 @@ Rules.HUD_TEXT = {
 	rebirth = "Rebirth",
 	zoneUnlocked = "Zone unlocked!",
 	zoneName = "%s  x%s",
+	redeem = "Redeem",
+	codeBox = "Enter a code",
+	codeHint = "Type a code, then Redeem",
+	codeWait = "Checking...",
+	codeOops = "Try again in a moment",
 }
 -- Keyboard and gamepad shortcuts for the menus (device/Actions; KeyCode names). Daily (F3,
 -- ButtonL1), Settings (F4, ButtonY) and Leaderboards (L, ButtonX) bind in their panels.

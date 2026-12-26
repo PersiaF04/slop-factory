@@ -1,0 +1,69 @@
+--!strict
+-- Kite Workshop (#852 lane F): a kite is crafted from one part per slot. Pure rules over the
+-- save's `parts` (part id -> count owned) and `kites` (crafted kites); the server calls them.
+
+local Workshop = {}
+
+Workshop.SLOTS = { "sail", "frame", "tail", "charm" }
+
+export type Part = { id: string, name: string, slot: string, rarity: string, bonus: number }
+export type Kite = { parts: { [string]: string }, bonus: number }
+
+-- What is wrong with a `workshop:` spec block (empty when it is fine): ids unique, each part in a
+-- known slot and rarity with a positive bonus, and every slot with at least one valid part.
+function Workshop.validate(spec: any, rarities: { string }): { string }
+	local errors, ids, filled = {}, {}, {}
+	for index, part in spec.parts or {} do
+		local path = `parts[{index}]`
+		if ids[part.id] then
+			table.insert(errors, `{path}.id: duplicate {part.id}`)
+		elseif not table.find(Workshop.SLOTS, part.slot) then
+			table.insert(errors, `{path}.slot: unknown {part.slot}`)
+		elseif not table.find(rarities, part.rarity) then
+			table.insert(errors, `{path}.rarity: unknown {part.rarity}`)
+		elseif type(part.bonus) ~= "number" or part.bonus <= 0 then
+			table.insert(errors, `{path}.bonus: needs a positive number`)
+		else
+			filled[part.slot] = true
+		end
+		ids[part.id] = true
+	end
+	for _, slot in Workshop.SLOTS do
+		if not filled[slot] then
+			table.insert(errors, `parts: no {slot} part`)
+		end
+	end
+	return errors
+end
+
+-- Crafts a kite from `pick` (slot -> part id) when each slot names an owned part that fits it.
+-- A refused craft spends nothing. The kite's bonus is its parts' sum. Returns it, or nil and why.
+function Workshop.craft(spec: any, data: any, pick: { [string]: string }): (Kite?, string?)
+	local owned, bonus, byId: { [string]: Part } = data.parts or {}, 0, {}
+	for _, part in spec.parts do
+		byId[part.id] = part
+	end
+	for _, slot in Workshop.SLOTS do
+		local part: Part? = byId[pick[slot] or ""]
+		if not part then
+			return nil, `no {slot} chosen`
+		elseif part.slot ~= slot then
+			return nil, `{part.id} is not a {slot}`
+		elseif (owned[part.id] or 0) < 1 then
+			return nil, `no {part.id} owned`
+		else
+			bonus += part.bonus
+		end
+	end
+	local parts = {}
+	for _, slot in Workshop.SLOTS do
+		owned[pick[slot]] -= 1
+		parts[slot] = pick[slot]
+	end
+	local kite = { parts = parts, bonus = bonus }
+	data.parts, data.kites = owned, data.kites or {}
+	table.insert(data.kites, kite)
+	return kite, nil
+end
+
+return Workshop

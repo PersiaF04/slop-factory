@@ -52,6 +52,12 @@ return function(t)
 		t.expect(limit:allow("p"), "one token back after a minute")
 	end)
 
+	t.test("the HUD has the strings the Codes row needs", function()
+		for _, key in { "redeem", "codeBox", "codeHint", "codeWait", "codeOops" } do
+			t.expect(Rules.HUD_TEXT[key] ~= nil, `HUD_TEXT.{key}`)
+		end
+	end)
+
 	t.test("a v3 save migrates to v4 with an empty redeemed set", function()
 		local schema = SaveSchema.new({
 			version = 4,
