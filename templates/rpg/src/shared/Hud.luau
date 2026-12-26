@@ -12,6 +12,7 @@ Hud.TEXT = {
 	oddsButton = "Odds",
 	stats = "Stats",
 	shop = "Shop",
+	leaveArena = "Leave %s", -- the door out of a dungeon arena
 	close = "Close",
 	party = "Party",
 	leave = "Leave party",

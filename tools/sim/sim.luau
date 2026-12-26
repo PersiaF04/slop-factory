@@ -22,6 +22,21 @@ Sim.MODELS = {
 
 Sim.RULES = serde.decode("json", fs.readFile("tools/sim/rules.json"))
 
+-- The pacing table (#793): when each zone the run bought opened, as { zone, at (seconds of play),
+-- day (play day, rules.player sessions a day) } in purchase order. Models name zone goals
+-- `zone <id>`.
+function Sim.zones(report: any): { any }
+	local player, rows = Sim.RULES.player, {}
+	local day = player.sessionsPerDay * player.sessionMinutes * 60
+	for _, unlock in report.unlocks do
+		local zone = string.match(unlock.goal, "^zone (.+)$")
+		if zone then
+			table.insert(rows, { zone = zone, at = unlock.at, day = unlock.at // day + 1 })
+		end
+	end
+	return rows
+end
+
 -- The report, the curve breaks, and the engagement pacing breaks (tools/sim/pacing.luau).
 function Sim.spec(text: string, days: number): (any, { string }, { string })
 	local template = serde.decode("yaml", text).template
