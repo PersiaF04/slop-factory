@@ -873,6 +873,9 @@ RunService.RenderStepped:Connect(function(dt)
 			+ right * (7 + math.sin(t * 0.7 + seed) * 3)
 			+ Vector3.new(0, 2 + scale * 1.5 + kite.lift * 0.5 + math.sin(t * 1.3 + seed) * 1.5, 0)
 		kite.pos = if kite.pos then kite.pos:Lerp(goal, math.min(dt * 3, 1)) else goal
+		if player == me then
+			me:SetAttribute("KiteAt", kite.pos) -- local only: Sky Rings checks it against each ring
+		end
 		local facing = CFrame.lookAt(kite.pos, root.Position + Vector3.new(0, 4, 0))
 		local body = facing * CFrame.Angles(math.rad(-20), 0, math.rad(math.sin(t * 2 + seed) * 10))
 		for _, p in kite.parts do
