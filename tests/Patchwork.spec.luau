@@ -18,6 +18,7 @@ return function(t)
 		t.expect(Patchwork.plan({}, Rules, 1500, 8, NODES) == nil, "no event block")
 		t.expect(Patchwork.plan(CONFIG, Rules, 500, 8, NODES) == nil, "before the window")
 		t.expect(Patchwork.plan(CONFIG, Rules, 1500, 8, {}) == nil, "no hand-built islands")
+		t.expect(Patchwork.plan(CONFIG, Rules, 1500, 8, { NODES[1] }) == nil, "only fixed nodes")
 		t.expect(Patchwork.plan(CONFIG, Rules, 99999, 7, NODES) ~= nil, "always on in Dev")
 	end)
 
@@ -43,10 +44,13 @@ return function(t)
 		t.expect(seam[1].x == 0 and seam[1].y == 100 + hub.lift, "starts on the hub")
 		t.expect(seam[#seam].y == 150 + cliffs.lift, "ends on the cliffs")
 		t.expect(plan.seams[1][1].y == 100, "the arcade end stays put")
-		for k = 2, #seam do
-			local dy = seam[k].y - seam[k - 1].y
-			t.expect(math.abs(dy) < 10, "every plank is a gentle slope")
+		for _, each in plan.seams do
+			t.expect(Patchwork.walkable(each), "every plank is a walkable slope")
 		end
+		local stacked = { NODES[2], { name = "Above", at = { x = 0, y = 400, z = 300 } } }
+		t.expect(#Patchwork.plan(CONFIG, Rules, 1500, 8, stacked).seams == 0, "no wall of a seam")
+		local steep = { { x = 0, y = 0, z = 0 }, { x = 10, y = 20, z = 0 } }
+		t.expect(not Patchwork.walkable(steep) and Patchwork.walkable({ steep[1] }), "SLOPE")
 	end)
 
 	t.test("the watcher transforms once, then restores exactly when the event ends", function()
