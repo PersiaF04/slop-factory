@@ -37,6 +37,26 @@ return function(t)
 		t.expect(EventQuests.state(kite, data)[4].got == 10, "claimed stays at target")
 	end)
 
+	t.test("the client waits on the event remotes only for an event spec", function()
+		-- The server makes ClaimEventQuest only `if Config.event`: an unguarded WaitForChild
+		-- hangs every other game's HUD.
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		for _, name in { "ClaimEventQuest", "EventQuestSync" } do
+			local at, count = 1, 0
+			while true do
+				local hit = string.find(client, `WaitForChild("{name}")`, at, true)
+				if not hit then
+					break
+				end
+				count += 1
+				local before = string.sub(client, math.max(1, hit - 60), hit)
+				t.expect(string.find(before, "if Config.event", 1, true) ~= nil, `{name} gated`)
+				at = hit + 1
+			end
+			t.expect(count > 0, `{name} looked up`)
+		end
+	end)
+
 	t.test("older saves without the slate lazy-init", function()
 		local data = { quests = {} } -- a veteran save predating eventQuests
 		EventQuests.progress(kite, data, "beacons", 2)
