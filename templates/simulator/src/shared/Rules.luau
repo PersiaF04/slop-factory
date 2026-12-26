@@ -1794,7 +1794,13 @@ end
 -- Rules.addBoost, so the gain and hatch paths already count them (+1 while it lasts). The server
 -- publishes two attributes for the HUD: SpawnOrb (seconds until the orb is ready, 0 = ready)
 -- and PotionPrice (0 = the free pour; else the refill amount in spawn.potion.refill.currency).
-Rules.SPAWN_TEXT = { grab = "Grab", drink = "Drink", free = "Free", ready = "Ready in %ds" }
+Rules.SPAWN_TEXT = {
+	grab = "Grab",
+	drink = "Drink",
+	free = "Free",
+	ready = "Ready in %ds",
+	price = "%s (first free, then %d %s)", -- the stand's prompt states the refill price
+}
 function Rules.spawnPerks(config: any): any?
 	return (config :: any).spawn
 end
