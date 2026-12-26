@@ -108,8 +108,9 @@ function World.build(config: any, MapKit: any, rbx: any, parent: any): any
 	end
 	for side = -1, 1, 2 do
 		block(ring, "Rope", v(r.size, 0.4, 0.4), at(r.x, 5, side * edge), palette.light)
-		block(ring, "Rope", v(0.4, 0.4, r.size), at(r.x + side * edge, 5, 0), palette.light)
 	end
+	-- The west side, where the walkway arrives, stays open.
+	block(ring, "Rope", v(0.4, 0.4, r.size), at(r.x + edge, 5, 0), palette.light)
 
 	-- Lanterns and rocks round the courtyard, seeded by the slug: stable per game, never shared.
 	local reserved = { { 0, 35 }, { -40, 30 }, { 0, -half }, { half, 0 } }

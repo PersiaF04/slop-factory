@@ -70,6 +70,18 @@ return function(t)
 		t.expect(#character:GetChildren() == 2 and #character.Pets:GetChildren() == 1)
 		World.pets(config, MapKit, roblox, character, {})
 		t.expect(character:FindFirstChild("Pets") == nil, "unequipping all clears them")
+		local models = { -- ArtWorld.pets: the first pet has a generated model
+			make = function(id, _, _, into)
+				local art = if id == pets[1].id then roblox.Instance.new("Part") else nil
+				if art then
+					art.Name, art.Parent = "Model", into
+				end
+				return art
+			end,
+		}
+		World.pets(config, MapKit, roblox, character, { pets[1], pets[2] }, models)
+		t.expect(character.Pets:FindFirstChild("Model").RopeConstraint.Visible, "art on a string")
+		t.expect(character.Pets:FindFirstChild(pets[2].id) ~= nil, "no art: the ball")
 	end)
 
 	for _, entry in games do

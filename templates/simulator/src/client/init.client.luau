@@ -1,5 +1,7 @@
--- Simulator client: mobile-first UI. Scale-based layout, thumb-reachable buttons along the
--- bottom, text that scales. Shows server state and sends intents only.
+-- Simulator client: mobile-first UI. Scale-based layout, text that scales, and on join only the
+-- core loop (#722): the balance bar, the goal rail and the big Train button, with four top-bar
+-- menus (Shop, Index, Daily, Settings) whose panels start closed and open one at a time.
+-- Shows server state and sends intents only.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,7 +46,8 @@ local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEve
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 end)
-AccessibilityPanel.mount(remotes, nil, { gui = gui })
+local access =
+	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 
 -- Every HUD element sits at a Slots.luau slot (device/Fit), so the layout check sees it.
 local function make(
@@ -111,6 +114,28 @@ local function section(parent: Instance, order: number): Frame
 		LayoutOrder = order,
 	}, parent)
 	stack(frame)
+	return frame
+end
+-- A framework panel moves into a scrolling panel of ours; either one showing shows both.
+local function hosted(root: any): ScrollingFrame
+	local frame = list()
+	root.Parent, root.Size, root.AutomaticSize = frame, UDim2.new(1, 0, 0, 0), Enum.AutomaticSize.Y
+	root.BackgroundTransparency = 1
+	local function row(node: any) -- Scale-high rows of an auto-sized panel become 44 pt rows
+		if (node:IsA("TextLabel") or node:IsA("TextButton")) and node.Size.Y.Scale > 0 then
+			node.Size = UDim2.new(1, 0, 0, 44)
+		end
+	end
+	for _, node in root:GetDescendants() do
+		row(node)
+	end
+	root.DescendantAdded:Connect(row)
+	root:GetPropertyChangedSignal("Visible"):Connect(function()
+		frame.Visible = root.Visible
+	end)
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		root.Visible = frame.Visible
+	end)
 	return frame
 end
 local shop, petsPanel = list(), list()
@@ -400,10 +425,11 @@ end)
 local sessionPanel = make("TextLabel", {
 	TextScaled = true,
 	Visible = false,
-	ZIndex = 5,
-}, gui, Slots.session)
+}, gui, Slots.panel)
 make("UITextSizeConstraint", { MinTextSize = 14 }, sessionPanel)
-button(Rules.SESSION.button, Slots.sessionButton, function()
+roots.session = sessionPanel
+local settingsRows = section(access.root, 100) -- under the accessibility rows
+button(Rules.SESSION.button, settingsRows, function()
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
 	local seen = { balance = if balance then balance.Value else 0, unlocked = {} }
@@ -417,25 +443,23 @@ button(Rules.SESSION.button, Slots.sessionButton, function()
 		Rules.OFFLINE.cap
 	)
 	sessionPanel.Text = table.concat(lines, "\n")
-	sessionPanel.Visible = not sessionPanel.Visible
+	Panels.toggle(roots, "session")
 end)
 
 -- Free daily spin (#295 come-back hooks): earned by a few minutes of play each server day, shown
 -- with its odds before the tap; the server rolls and pays, the client only asks and celebrates.
-local spinOdds = make("TextLabel", {
-	BackgroundTransparency = 0.5,
-	TextScaled = true,
-}, gui, Slots.spinOdds)
-make("UITextSizeConstraint", { MinTextSize = 14 }, spinOdds)
-spinOdds.Text = table.concat(DailySpin.rows(Rules.SPIN.prizes), "\n")
-local spinButton = button("", Slots.spin, function()
+-- Both sit in the Daily menu, under the streak (the streak panel never opens by itself).
+remotes:WaitForChild("StreakSync")
+local streakPanel =
+	StreakPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
+local spinRows = section(streakPanel.root, 100)
+local spinButton = button("", spinRows, function()
 	remotes.Spin:FireServer()
 end)
 local function refreshSpin()
 	local left = player:GetAttribute("SpinLeft")
 	local text = Rules.SPIN_TEXT
 	spinButton.Visible = left ~= nil and left >= 0
-	spinOdds.Visible = left == 0
 	spinButton.Text = if left == 0
 		then text.ready
 		else string.format(
@@ -445,6 +469,9 @@ local function refreshSpin()
 end
 player:GetAttributeChangedSignal("SpinLeft"):Connect(refreshSpin)
 refreshSpin()
+for _, row in DailySpin.rows(Rules.SPIN.prizes) do
+	make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row }, spinRows)
+end
 remotes:WaitForChild("SpinResult").OnClientEvent:Connect(function(name: string, amount: number)
 	local jackpot = name == Rules.SPIN.prizes[#Rules.SPIN.prizes].name
 	local kind = if jackpot then "wow" else "reward"
@@ -529,8 +556,9 @@ local function refreshOdds()
 			odds
 		)
 	end
-	local rarer, left = Config.collection.rarities[2], player:GetAttribute("EggPity")
-	if rarer and left and #Rules.pityPool(Config, shown.id).collectibles > 0 then -- the pity meter: bad luck still moves this toward a rarer pet
+	local rarer = Rules.pityPool(Config, shown.id).rarities[1] -- the egg's next rarity up
+	local left = player:GetAttribute(`EggPity_{shown.id}`)
+	if rarer and left then -- the pity meter: bad luck still moves this toward a rarer pet
 		local meter = make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true }, odds)
 		meter.Text = string.format(Rules.PITY_TEXT, rarer.name, left)
 	end
@@ -546,9 +574,9 @@ local function refreshOdds()
 end
 player:GetAttributeChangedSignal("Luck"):Connect(refreshOdds)
 player:GetAttributeChangedSignal("EggRestricted"):Connect(refreshOdds)
-player:GetAttributeChangedSignal("EggPity"):Connect(refreshOdds)
-for _, zone in Config.zones do -- a newly bought zone may sell a new egg
+for _, zone in Config.zones do -- a newly bought zone may sell a new egg, with its own meter
 	player:GetAttributeChangedSignal(`Zone_{zone.id}`):Connect(refreshOdds)
+	player:GetAttributeChangedSignal(`EggPity_{zone.id}`):Connect(refreshOdds)
 end
 refreshEgg = refreshOdds
 refreshOdds()
@@ -560,7 +588,10 @@ if Config.leaderboards and #Config.leaderboards > 0 then
 	for _, def in Config.leaderboards do
 		table.insert(boards, { id = def.id, title = def.stat })
 	end
-	LeaderboardPanel.mount(remotes, { boards = boards }, { gui = gui, cas = ContextActionService })
+	local host = { gui = gui, cas = ContextActionService, menu = true }
+	local leaders = LeaderboardPanel.mount(remotes, { boards = boards }, host)
+	roots.board = hosted(leaders.root)
+	button(LeaderboardPanel.STRINGS.open, settingsRows, leaders.toggle)
 end
 
 -- The pet index under the pets (silhouettes, completion and set bonus).
@@ -611,13 +642,12 @@ remotes.Hooks.OnClientEvent:Connect(function(_kind: string, amount: number)
 	note("away", text, nil, 6)
 end)
 
--- Top-bar menus (#585, #722): the shop, the pet index and the daily streak, each icon counting
--- what is new (Cues dots); opening one clears its count and closes any other panel. TopbarPlus
--- (vendored, MPL-2.0) draws the icons, gamepad-selectable. Pets owned at join count as seen.
+-- Top-bar menus (#585, #722): the only menu buttons, each icon counting what is new (Cues
+-- dots); opening one clears its count and closes any other panel. TopbarPlus (vendored,
+-- MPL-2.0) draws the icons, gamepad-selectable. Pets owned at join count as seen.
 local cueState, cues, known = Cues.new(), {}, {}
 -- Daily streak and live events: StreakSync in, ClaimStreak out (#335); the Daily icon opens it.
-remotes:WaitForChild("StreakSync")
-local streakPanel = StreakPanel.mount(remotes, nil, { gui = gui })
+roots.daily, roots.settings = hosted(streakPanel.root), hosted(access.root)
 Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)
@@ -643,7 +673,14 @@ local topbar = Topbar.mount(
 			id = "menu:daily",
 			label = Rules.MENU_TEXT.daily,
 			open = function()
-				streakPanel.root.Visible = true
+				Panels.toggle(roots, "daily")
+			end,
+		},
+		{
+			id = "menu:settings",
+			label = Rules.MENU_TEXT.settings,
+			open = function()
+				Panels.toggle(roots, "settings")
 			end,
 		},
 	},
@@ -667,11 +704,14 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	joined = true
 	topbar.sync()
 end)
--- A claim waiting on the panel dots the Daily icon until opened.
+-- A waiting claim is a badge on the Daily icon until opened, plus a short notice; never a
+-- panel over play.
 remotes.StreakSync.OnClientEvent:Connect(function(view)
 	if view.ready then
 		table.insert(cues, Cues.dot(`daily:{view.day}`, "menu:daily"))
 		topbar.sync()
+		local claim = StreakPanel.lines(view, StreakPanel.STRINGS).claim
+		note("daily", `{Rules.MENU_TEXT.daily}: {claim}`, nil, 6)
 	end
 end)
 
