@@ -132,6 +132,8 @@ function AfkHud.start(deps: Deps): any
 				say(string.format(rules.HOOK_TEXT.away, rules.abbreviate(a), currency))
 			elseif kind == "chest" then
 				say(string.format(text.paid, rules.abbreviate(b), currency))
+			elseif kind == "pop" then
+				say(string.format(text.paid, rules.abbreviate(a), currency))
 			elseif kind == "spin" then
 				say(string.format(text.prize, a, rules.abbreviate(b), currency))
 			end
