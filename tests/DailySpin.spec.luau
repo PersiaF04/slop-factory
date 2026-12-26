@@ -38,6 +38,38 @@ return function(t)
 		t.expect(draw(0.95) == "Huge" and draw(0.99999) == "Huge")
 	end)
 
+	t.test("a needs list pays one spin per threshold, extras after", function()
+		local data = {}
+		local needs = { 100, 300 }
+		DailySpin.play(data, 5, 150)
+		t.expect(DailySpin.spin(data, 5, needs, PRIZES, math.random) ~= nil, "first spin pays")
+		t.expect(DailySpin.left(data, 5, needs) == 150, "second needs its own seconds")
+		t.expect(DailySpin.spin(data, 5, needs, PRIZES, math.random) == nil, "second unearned")
+		DailySpin.play(data, 5, 150)
+		t.expect(DailySpin.left(data, 5, needs) == 0, "second ready")
+		t.expect(DailySpin.spin(data, 5, needs, PRIZES, math.random) ~= nil, "second pays")
+		t.expect(DailySpin.left(data, 5, needs) == nil, "the day's free spins are spent")
+	end)
+
+	t.test("a bought extra spin needs no play and survives tomorrow", function()
+		local data = {}
+		DailySpin.grant(data, 1, 2)
+		t.expect(DailySpin.extra(data, 1) == 2, "two extras held")
+		t.expect(DailySpin.left(data, 1, { 100 }) == 0, "an extra is ready with no play")
+		t.expect(DailySpin.spin(data, 1, { 100 }, PRIZES, math.random) ~= nil, "extra pays")
+		t.expect(DailySpin.extra(data, 1) == 1, "one extra spent")
+		DailySpin.play(data, 1, 100)
+		DailySpin.spin(data, 1, { 100 }, PRIZES, math.random)
+		t.expect(DailySpin.extra(data, 1) == 1, "a ready free spin goes before an extra")
+		t.expect(DailySpin.extra(data, 2) == 1, "the unspent extra carries to tomorrow")
+		t.expect(DailySpin.spin(data, 2, { 100 }, PRIZES, math.random) ~= nil, "extra pays then")
+	end)
+
+	t.test("a save whose old boolean used is true counts one spin spent", function()
+		local data = { spin = { day = 7, played = 400, used = true } }
+		t.expect(DailySpin.left(data, 7, { 100, 300 }) == 0, "the second spin is next")
+	end)
+
 	t.test("odds rows give every slice's chance", function()
 		local rows = table.concat(DailySpin.rows(PRIZES), "|")
 		t.expect(rows == "Small 75%|Big 20%|Huge 5%", rows)

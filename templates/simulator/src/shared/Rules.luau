@@ -291,16 +291,22 @@ function Rules.stack(
 	}
 end
 
--- Free daily spin (#295 come-back hooks, framework DailySpin): SPIN.need seconds of active play
--- (a Train tap in the last SPIN.active seconds) earn one spin a server day. A prize is a number
+-- Free daily spins (#295 come-back hooks, framework DailySpin; #888's second at 15 minutes):
+-- SPIN.needs[i] seconds of active play (a Train tap in the last SPIN.active seconds) earn the
+-- i-th free spin a server day. A prize is a number
 -- of Train taps at the player's current gain, so it stays worth having at every stage.
 Rules.SPIN = {
-	need = 300,
+	needs = { 300, 900 }, -- a free spin at 5 and 15 minutes of play (#888)
 	active = 30,
 	prizes = {
-		{ name = "Nice", weight = 70, amount = 100 },
-		{ name = "Great", weight = 25, amount = 300 },
-		{ name = "Jackpot", weight = 5, amount = 1000 },
+		{ name = "Nice", weight = 30, amount = 100 },
+		{ name = "Great", weight = 20, amount = 200 },
+		{ name = "Bigger", weight = 15, amount = 300 },
+		{ name = "Huge", weight = 12, amount = 500 },
+		{ name = "Lucky", weight = 10, amount = 800 },
+		{ name = "Jackpot", weight = 8, amount = 1200 },
+		{ name = "Mega", weight = 4, amount = 2500 },
+		{ name = "Legendary", weight = 1, amount = 6000 },
 	},
 }
 -- Gust Riding's Train button (#852): hold to pull, and the cue while a gust is in its window.

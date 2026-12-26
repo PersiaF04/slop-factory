@@ -328,7 +328,7 @@ task.spawn(function()
 				if Rules.spinActive(last and last.at, os.clock()) then
 					DailySpin.play(saved, day, 1)
 				end
-				player:SetAttribute("SpinLeft", DailySpin.left(saved, day, Rules.SPIN.need) or -1)
+				player:SetAttribute("SpinLeft", DailySpin.left(saved, day, Rules.SPIN.needs) or -1)
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
@@ -442,7 +442,7 @@ end
 local spinResult = Instance.new("RemoteEvent")
 spinResult.Name, spinResult.Parent = "SpinResult", remotes
 remote("Spin", {}, function(player, data)
-	local prize = DailySpin.spin(data, spinDay(), Rules.SPIN.need, Rules.SPIN.prizes, function()
+	local prize = DailySpin.spin(data, spinDay(), Rules.SPIN.needs, Rules.SPIN.prizes, function()
 		return rng:NextNumber()
 	end)
 	if prize then
@@ -452,7 +452,7 @@ remote("Spin", {}, function(player, data)
 			data,
 			{ currency = Config.train.currency, amount = amount, reason = "Gameplay" }
 		)
-		player:SetAttribute("SpinLeft", -1)
+		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), Rules.SPIN.needs) or -1)
 		rush.earned(player, amount, os.time())
 		spinResult:FireClient(player, prize.name, amount)
 	end
