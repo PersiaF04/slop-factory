@@ -135,14 +135,15 @@ function Behaviours.start(options: Options)
 	-- NoCollisionConstraint per character part and `Open<UserId>` for the client fade.
 	function self.pass(player: any): { number }
 		local zones = {}
-		local character = options.unlocked and player.Character
-		if not character then
+		local unlocked = options.unlocked
+		local character = unlocked and player.Character
+		if not unlocked or not character then
 			return zones
 		end
 		for _, gate in options.tags.getTagged("ZoneGate") do
 			local zone = tonumber(gate:GetAttribute("zone"))
 			opened[player] = opened[player] or {}
-			if zone and not opened[player][gate] and options.unlocked(player, zone) then
+			if zone and not opened[player][gate] and unlocked(player, zone) then
 				opened[player][gate] = true
 				for _, piece in character:GetDescendants() do
 					if piece:IsA("BasePart") then
