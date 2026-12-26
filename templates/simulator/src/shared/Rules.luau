@@ -841,6 +841,28 @@ end
 -- per zone. `pot`/`reward` count un-multiplied trains — the server's gain path scales them.
 Rules.PINATA_TEXT = { name = "Storm Piñata", left = "%d hits" }
 Rules.OBBY = { chest = "ObbyChest" }
+-- Kite Race (#888): the lobby opens `lobby` seconds before each `every` boundary and the
+-- round starts on it; the podium pays `prizes` (finishing order) in `currency`.
+Rules.RACE_TEXT = {
+	title = "Kite Race",
+	lobby = "Race in %ds",
+	go = "GO!",
+	podium = { "1st", "2nd", "3rd" },
+	slow = "Ouch!",
+	boost = "Boost!",
+}
+function Rules.race(config: any, now: number): (boolean, number)
+	local race = Rules.minigames(config).race
+	if not race then
+		return false, 0
+	end
+	local into = now % race.every
+	return into >= race.every - race.lobby, race.every - into
+end
+function Rules.racePrizes(config: any): { any }
+	local race = Rules.minigames(config).race or {}
+	return { prizes = race.prizes or { 25, 15, 10 }, currency = race.currency }
+end
 function Rules.minigames(config: any): any
 	return config.minigames or {}
 end
