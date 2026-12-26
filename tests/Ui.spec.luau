@@ -1,4 +1,5 @@
 -- Ui (#778): the shared themed primitives build the promised look.
+local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local Theme = require("../packages/framework/src/Theme")
 local Ui = require("../packages/framework/src/Ui")
@@ -253,5 +254,20 @@ return function(t)
 		reduced = false -- the player turns it off
 		set(5000)
 		t.expect(made == 1, "motion is back at once")
+	end)
+	t.test("templates with Accessibility settings hand Ui the reduced-motion switch", function()
+		for _, template in fs.readDir("templates") do
+			local path = `templates/{template}/src/client/init.client.luau`
+			local client = if fs.isFile(path) then fs.readFile(path) else ""
+			if
+				client:find("Accessibility.defaults()", 1, true)
+				and client:find("local env = {", 1, true)
+			then
+				t.expect(
+					client:find("reducedMotion = function()", 1, true) ~= nil,
+					`{template}: Ui env passes reducedMotion`
+				)
+			end
+		end
 	end)
 end
