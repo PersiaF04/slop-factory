@@ -45,8 +45,8 @@ end
 
 -- The sky the trails fly in, shared so the client draws rings where the server judges them.
 SkyRings.SKY = {
-	lift = 40, -- studs above the anchor (the train pad) the trail flies at
-	span = { x = 60, y = 12, z = 30 }, -- half-size of the box the rings wander in
+	lift = 9, -- studs above the anchor (the train pad): kite height (PlayerKites flies 2-10 up)
+	span = { x = 60, y = 3, z = 30 }, -- half-size of the box the rings wander in
 	reach = 30, -- how far a kite flies from its player (PlayerKites: up to about 28)
 }
 

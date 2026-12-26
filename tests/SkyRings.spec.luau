@@ -103,6 +103,9 @@ return function(t)
 			t.expect(client:find(needle, 1, true) ~= nil, needle)
 		end
 		t.expect(server:find("SkyRings.spot(spec, anchor, n, i, seed)", 1, true) ~= nil, "server")
+		-- PlayerKites flies a kite about 2-10 studs above its player: every ring must be in reach.
+		local sky = SkyRings.SKY
+		t.expect(sky.lift + sky.span.y <= 12 and sky.lift - sky.span.y >= 4, "rings at kite height")
 		local kites = fs.readFile("games/kite-rush/client/PlayerKites.client.luau")
 		t.expect(kites:find('me:SetAttribute("KiteAt", kite.pos)', 1, true) ~= nil, "Kite Rush")
 	end)
