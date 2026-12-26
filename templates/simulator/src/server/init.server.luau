@@ -382,7 +382,8 @@ local live = LiveOps.start({
 
 -- One Train tap's gain for this player now, with every multiplier source.
 local function gainOf(player: Player, data: any, combo: number?): number
-	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+	local stack =
+		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
 	stack.combo = { Rules.comboBonus(combo) }
 	stack.event = Rules.eventBonuses(LiveEvents, os.time()) -- Gust Hour x2, weekends +50%
 	local liveBonuses: { number } = multipliers.event or {}
@@ -425,7 +426,12 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 		-- The trickle's "best zone and multiplier": the stack without combo/friend boosts,
 		-- which read live session state the island doesn't have.
 		gain = function(player, data)
-			local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+			local stack = Rules.stack(
+				Config,
+				data,
+				Rules.petBonuses(Config, inventory, data),
+				passBonus(player)
+			)
 			stack.event = Rules.eventBonuses(LiveEvents, os.time())
 			return Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
 		end,
@@ -560,6 +566,8 @@ task.spawn(function()
 				player:SetAttribute("Upgrade", saved.upgrade)
 				for _, egg in Rules.eggs(Config) do -- each egg's own pity meter
 					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
+					-- What a tap pays now: the shop card's price and affordability (#888)
+					player:SetAttribute(`EggCost_{egg.id}`, Rules.eggCost(Config, egg, saved))
 				end
 				Quests.progress(saved, "playMinutes", 1 / 60)
 				if Config.journey then -- counted every second; synced with the next batch
@@ -703,8 +711,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 	local id, cost = RandomPolicy.purchase(
 		restricted,
 		hatcher.pool,
-		-- A chosen pet's direct price stays on the egg's full cost; only a roll is ever cheap.
-		if choice then hatcher.egg.cost else Rules.eggCost(Config, hatcher.egg, data),
+		Rules.rollCost(Config, hatcher.egg, data, choice),
 		choice,
 		function()
 			local pity = hatcher.pity
@@ -738,7 +745,6 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		lastFumble[player] = os.clock()
 		fumble:FireClient(player) -- funny fail: the egg wobbles and bonks, nothing is spent
 	elseif hatched then
-		data.hatched = (data.hatched or 0) + 1 -- ends the first-hatch price (Rules.eggCost)
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
 			Rules.afterRoll(Config, data, rolled.rarity, eggId)
 		end
@@ -1013,6 +1019,8 @@ local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, world))
 end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+-- The next-buy teaser island floats above spawn (#888, first 60 seconds).
+World.nextIsland(Config, MapKit, rbx, world.root)
 -- "Go AFK" (#972): when the spec names the island place, the cloud's pad offers the hop.
 -- publish.afkPlaceId is optional, so read it untyped (the CI sample Config lacks it).
 local afkPlaceId = Config.publish and (Config.publish :: any).afkPlaceId
@@ -1062,6 +1070,61 @@ remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, 
 	end
 end)
 
+-- Fuse machine (#888): `count` same-critter uids fuse into a form and pay Shards.
+-- Rules check, the server moves the save; the panel animates off FuseSync.
+-- `fuse` is optional in the spec, so read it untyped (the CI sample Config lacks it).
+local fuseSpec = (Config :: any).fuse
+if fuseSpec then
+	local fuseSync = Instance.new("RemoteEvent")
+	fuseSync.Name, fuseSync.Parent = "FuseSync", remotes
+	local uids = table.create(fuseSpec.count, "string(0,16)")
+	remote("FuseCritter", uids, function(player, data, ...)
+		local ok, form = Rules.fuseCritter(
+			Config,
+			economy,
+			inventory,
+			player,
+			data,
+			{ ... },
+			function()
+				return rng:NextNumber()
+			end,
+			function(uid)
+				return trades.escrowed(player, uid) -- an offered pet can't be consumed
+			end
+		)
+		if ok then
+			inventorySync:FireClient(player, data.inventory)
+			fuseSync:FireClient(player, { form = form, shards = fuseSpec.shards or 0 })
+		end
+	end)
+end
+
+-- Enchant altar (#888): one enchant per critter, charged in the fuse's Shards.
+local enchantSpec = (Config :: any).enchant
+if enchantSpec then
+	local enchantSync = Instance.new("RemoteEvent")
+	enchantSync.Name, enchantSync.Parent = "EnchantSync", remotes
+	local enchantIds = {}
+	for _, enchant in enchantSpec.enchants do
+		table.insert(enchantIds, enchant.id)
+	end
+	remote(
+		"EnchantCritter",
+		{ "string(0,16)", `enum({table.concat(enchantIds, "|")})` },
+		function(player, data, uid, enchantId)
+			if
+				Rules.enchantCritter(Config, economy, player, data, uid, enchantId, function(u)
+					return trades.escrowed(player, u) -- an offered pet can't be stamped
+				end)
+			then
+				inventorySync:FireClient(player, data.inventory)
+				enchantSync:FireClient(player, { enchant = enchantId })
+			end
+		end
+	)
+end
+
 -- A hand-built map in Workspace (games/<slug>/map/*.rbxm) tags its own Spawn and ZoneSpawn
 -- parts (`zone` attribute): Go lands on its islands, not the primitive pads, and players
 -- spawn on its hub, so the template's plaza spawn steps aside.
@@ -1078,6 +1141,16 @@ local function mapped(tag: string, zone: number?): BasePart?
 		end
 	end
 	return nil
+end
+-- Beside the hub's HatchStation: the Heroic egg's fallback spot and the Sky Lift's pad (#981).
+local function besideHatch(): CFrame?
+	local own = mapped("HatchStation")
+	local hub = if own then own.CFrame else markers() and markers().cframe("HatchStation")
+	return hub and hub * CFrame.new(12, 0, 0)
+end
+-- The Sky Lift (#981): while the fortress is up, its pad carries players onto the deck.
+if spec.event then
+	require(script.SkyLift).run(rbx, besideHatch)
 end
 -- Heroic Critter Egg (#981): sold only while the event runs, for earned event currency.
 if spec.event and EventEgg.spec(spec) then
@@ -1107,11 +1180,7 @@ if spec.event and EventEgg.spec(spec) then
 		end,
 	})
 	remote("HatchEventEgg", { "boolean" }, critterEgg.hatch)
-	critterEgg.run(Players, saves.get, function()
-		local own = mapped("HatchStation")
-		local hub = if own then own.CFrame else markers() and markers().cframe("HatchStation")
-		return hub and hub * CFrame.new(12, 0, 0)
-	end)
+	critterEgg.run(Players, saves.get, besideHatch)
 end
 local plazaSpawn = world.root.Plaza:FindFirstChild("Spawn")
 if mapped("Spawn") and plazaSpawn then
@@ -1555,6 +1624,9 @@ local milestones = Milestones.start({
 remote("Upgrade", {}, function(player, data)
 	if Rules.buyUpgrade(Config, economy, player, data) then
 		onboarding.did(player, "Upgrade")
+		if (data.hatched or 0) > 0 then -- hatched before upgrading: never ask for it again
+			onboarding.did(player, "HatchEgg")
+		end
 	end
 end)
 
@@ -1688,7 +1760,8 @@ local function onPlayerAdded(player: Player)
 	showPets(player, data)
 	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
 	local now, currency = os.time(), Config.train.currency
-	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+	local stack =
+		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
 	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
 	-- An AFK Cloud pot banked when the idle kick (or a crash) cut the session joins the
 	-- away payout: "While you were away: +X Breeze" covers both (#888).

@@ -23,7 +23,7 @@ saveVersion: 5
 # PKStudios experience. Main publishes to the Dev place; a v* tag publishes to Live (the start place players join).
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294, afkPlaceId: 87626095413100 }
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
-currencies: [Breeze, Gems, Static]
+currencies: [Breeze, Gems, Static, Shards, Spice]
 # The side games stand beside the hand-built map's hub (games/kite-rush/map), on its open
 # eastern side, linked by a bridge (#966 follow-up).
 world: { arcade: { x: 500, y: 100, z: 500 } }
@@ -211,6 +211,22 @@ workshop:
     - { id: bell_charm, name: Tin Bell, slot: charm, rarity: Common, bonus: 0.05 }
     - { id: acorn_charm, name: Lucky Acorn, slot: charm, rarity: Rare, bonus: 0.15 }
     - { id: pebble_charm, name: Thunder Pebble, slot: charm, rarity: Legendary, bonus: 0.4 }
+# Fuse machine (#888): five duplicates of one critter fuse into a rarer form and pay
+# Wind Shards (the Enchant altar's sink, next part). Shards come from fusing only, for
+# now — obby or piñata drops are an open question on #888.
+fuse:
+  count: 5
+  shards: 5 # a fuse's shard payout; placeholder — tune with the economy
+  forms:
+    - { id: golden, name: Golden, chance: 0.8, power: 1.5 }
+    - { id: storm_charged, name: Storm-Charged, chance: 0.2, power: 2.5 }
+# Enchant altar (#888): one enchant per critter, paid in the shards fusing pays.
+enchant:
+  currency: Shards
+  enchants:
+    - { id: breeze, name: Breeze III, cost: 10, bonus: 0.3 }
+    - { id: luck, name: Luck II, cost: 15, bonus: 1 }
+    - { id: giant, name: Giant Size, cost: 20 }
 codes:
   - { code: LIFTOFF, reward: { currency: Breeze, amount: 250 } }
   - { code: TAILWIND, reward: { pet: gale_moth } }
@@ -311,3 +327,40 @@ event:
     - { id: hopper, text: "Island Hopper: touch 4 beacons without landing", kind: beacons, target: 4, reward: { currency: Static, amount: 2000, title: Sky Stitcher } }
     - { id: shields, text: "Shield Breaker: break 10 Sovereign shields", kind: shields, target: 10, reward: { currency: Static, amount: 3000 } }
     - { id: unmask, text: "Unmask the Sovereign: win a raid", kind: raidWin, target: 1, reward: { currency: Static, amount: 5000, hat: saucepan, boost: { mult: 2, minutes: 30 } } }
+# The Spice-Breeze Awakening (#1017): the next event, played in its own place, The Endless
+# Dune-Cloud. The hub's Sand-Portal shows while the window runs (always in Dev) and teleports
+# once publish.eventPlaceIds.dune names the place — Persia creates it and posts the id. The
+# window is a placeholder two weeks after the Tempest, for Persia to confirm. Spice is earned
+# only, never sold, so the Dune Egg is no paid random item.
+events:
+  - id: dune-1
+    place: dune
+    name: The Spice-Breeze Awakening
+    starts: 1800640800 # Fri 2027-01-22 18:00 UTC
+    ends: 1800900000 # Mon 2027-01-25 18:00 UTC
+    currency: Spice
+    devAlways: true
+    earn: { perTap: 1, thermal: 50, chest: 250 }
+    tremor: { slow: 0.5, seconds: 2 }
+    wurm: { every: 1800, warn: 60, length: 180, hp: 20, perPlayer: 8, rings: 4, reach: 8, cooldown: 3, win: 2500, winMinutes: 10, perHit: 100, hitCap: 20, survive: 500 }
+    kites:
+      - { id: thopter, name: Thopter-Wing, cost: 5000, bonus: 1.5, perk: "Glide 1.8x faster sideways", glideSpeed: 1.8 }
+      - { id: skiff, name: Sand-Skiff, cost: 20000, bonus: 2, perk: "4 jumps", jumps: 4 }
+      - { id: wurm_rider, name: Golden Wurm-Rider, cost: 35000, bonus: 3, perk: "Glide sink x0.35, spice-dust trail", sink: 0.35, trail: spice }
+    egg:
+      name: Dune Critter Egg
+      cost: 1500
+      triple: 4200
+      pity: { every: 25, atLeast: nomad_hawk }
+      critters:
+        - { id: spice_mouse, name: Spice-Mouse, odds: 50, power: 0.8 }
+        - { id: sand_beetle, name: Sand-Beetle, odds: 30, power: 1.0 }
+        - { id: nomad_hawk, name: Nomad-Hawk, odds: 14, power: 1.3 }
+        - { id: mini_thopter, name: Mini-Thopter, odds: 5.9, power: 1.8 }
+        - { id: baby_wurm, name: Baby Mega-Wurm, odds: 0.1, power: 5, secret: true }
+    quests:
+      - { id: sand_shoes, text: "Sand in Your Shoes: ride 3 thermals", kind: thermals, target: 3, reward: { currency: Spice, amount: 500 } }
+      - { id: no_floor, text: "Don't Touch the Floor: glide 1,000 studs without touching sand", kind: sandGlide, target: 1000, reward: { currency: Spice, amount: 1500, income: 5 } }
+      - { id: mesa_raider, text: "Mesa Raider: open 3 mesa chests", kind: mesaChests, target: 3, reward: { hatch: 1 } }
+      - { id: hoarder, text: "Spice Hoarder: collect 5,000 Cinnamon Spice", kind: earnEvent, target: 5000, reward: { currency: Spice, amount: 2000, title: Dune Drifter } }
+      - { id: whisperer, text: "Wurm Whisperer: hit the Mega-Wurm 5 times, then survive the eruption", kind: wurmHits, target: 5, reward: { currency: Spice, amount: 5000, hat: desert_mask, boost: { mult: 2, minutes: 30 } } }

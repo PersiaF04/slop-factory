@@ -1,8 +1,10 @@
 --!strict
 -- Pure simulator rules shared by server and client (the client only uses them for display).
 
+local Enchant = require("./Enchant")
 local EventEgg = require("./EventEgg")
 local EventKites = require("./EventKites")
+local Fuse = require("./Fuse")
 local Workshop = require("./Workshop")
 
 local Rules = {}
@@ -93,7 +95,12 @@ function Rules.spare(config: any, data: any, held: ((uid: string) -> boolean)?):
 	for uid, item in data.inventory or {} do
 		local pet = Rules.pet(config, item.id)
 		local value = if pet then pet.value else 0
-		local free = not item.equipped and copies[item.id] > 1 and not (held and held(uid))
+		-- A finished critter (a fused form, an enchant, its own power) is never the let-go.
+		local upgraded = item.form ~= nil or item.enchant ~= nil or item.power ~= nil
+		local free = not item.equipped
+			and copies[item.id] > 1
+			and not upgraded
+			and not (held and held(uid))
 		if free and (value < bestValue or (value == bestValue and uid < (best :: string))) then
 			best, bestValue = uid, value
 		end
@@ -108,6 +115,11 @@ function Rules.eggCost(config: any, egg: any, data: any): number
 	local first = (config.egg :: any).first
 	local fresh = (data.hatched or 0) == 0 and next(data.inventory or {}) == nil
 	return if first and fresh and egg.id == config.zones[1].id then first else egg.cost
+end
+-- What a buy charges: a roll pays Rules.eggCost; a chosen pet bought outright (the paid
+-- random item path) is priced from the egg's full cost, so it is never cheap.
+function Rules.rollCost(config: any, egg: any, data: any, choice: string?): number
+	return if choice then egg.cost else Rules.eggCost(config, egg, data)
 end
 
 -- Buys one egg: checks for inventory room (or a spare to let go, Rules.spare) first, then
@@ -143,7 +155,284 @@ function Rules.hatch(
 	if spare then
 		inventory:remove(data, spare)
 	end
-	return inventory:add(data, roll())
+	local uid, why = inventory:add(data, roll())
+	if uid then
+		data.hatched = (data.hatched or 0) + 1 -- ends the first-hatch price (Rules.eggCost)
+	end
+	return uid, why
+end
+
+-- Equipped critters' effective power for a Multipliers stack: the item's own or its
+-- collectible's bonus, times a fused `form`'s power, plus an `enchant`'s bonus (#888).
+function Rules.petBonuses(config: any, inventory: any, data: any): { number }
+	local list = {}
+	for _, item in data.inventory or {} do
+		if item.equipped then
+			local bonus = item.power or (inventory.collection.byId[item.id] or {}).bonus or 0
+			if item.form and config.fuse then
+				bonus = Fuse.power(config.fuse, item.form, bonus)
+			end
+			if item.enchant and config.enchant then
+				bonus += Enchant.bonus(config.enchant, item.enchant)
+			end
+			table.insert(list, bonus)
+		end
+	end
+	return list
+end
+
+-- Fuse machine (#888): `uids` must be `fuse.count` distinct uids the player owns, all one
+-- critter id; the first keeps its slot with the rolled `form`, the rest are consumed and the
+-- fuse pays `fuse.shards` Wind Shards. `random` is the server's die.
+function Rules.fuseCritter(
+	config: any,
+	economy: any,
+	inventory: any,
+	owner: any,
+	data: any,
+	uids: { string },
+	random: () -> number
+): (boolean, string?)
+	if not config.fuse then
+		return false, "no fuse machine"
+	end
+	if #uids ~= config.fuse.count then
+		return false, `needs {config.fuse.count} of a kind`
+	end
+	local id, seen = nil, {}
+	for _, uid in uids do
+		local item = data.inventory and data.inventory[uid]
+		if not item or seen[uid] then
+			return false, "not owned"
+		end
+		seen[uid] = true
+		if id and item.id ~= id then
+			return false, "not all one critter"
+		end
+		id = item.id
+	end
+	data.inventory[uids[1]].form = Fuse.form(config.fuse, random)
+	for i = 2, #uids do
+		inventory:remove(data, uids[i])
+	end
+	economy:apply(
+		owner,
+		data,
+		{ currency = "Shards", amount = config.fuse.shards or 0, reason = "Gameplay" }
+	)
+	return true, data.inventory[uids[1]].form
+end
+
+-- Equipped critters' effective power for a Multipliers stack: the item's own or its
+-- collectible's bonus, times a fused `form`'s power, plus an `enchant`'s bonus (#888).
+function Rules.petBonuses(config: any, inventory: any, data: any): { number }
+	local list = {}
+	for _, item in data.inventory or {} do
+		if item.equipped then
+			local bonus = item.power or (inventory.collection.byId[item.id] or {}).bonus or 0
+			if item.form and config.fuse then
+				bonus = Fuse.power(config.fuse, item.form, bonus)
+			end
+			if item.enchant and config.enchant then
+				bonus += Enchant.bonus(config.enchant, item.enchant)
+			end
+			table.insert(list, bonus)
+		end
+	end
+	return list
+end
+
+-- Fuse machine (#888): `uids` must be `fuse.count` distinct uids the player owns, all one
+-- critter id and none `held` (in an open trade — a consumed escrowed pet would void it);
+-- the first keeps its slot with the rolled `form`, the rest are consumed and the fuse pays
+-- `fuse.shards` Wind Shards. `random` is the server's die.
+function Rules.fuseCritter(
+	config: any,
+	economy: any,
+	inventory: any,
+	owner: any,
+	data: any,
+	uids: { string },
+	random: () -> number,
+	held: ((uid: string) -> boolean)?
+): (boolean, string?)
+	if not config.fuse then
+		return false, "no fuse machine"
+	end
+	if next(data.pendingTrades or {}) then
+		return false, "trade in progress" -- a journaled swap may still be applying
+	end
+	if #uids ~= config.fuse.count then
+		return false, `needs {config.fuse.count} of a kind`
+	end
+	local id, seen = nil, {}
+	for _, uid in uids do
+		local item = data.inventory and data.inventory[uid]
+		if not item or seen[uid] then
+			return false, "not owned"
+		end
+		if held and held(uid) then
+			return false, "in a trade"
+		end
+		seen[uid] = true
+		if id and item.id ~= id then
+			return false, "not all one critter"
+		end
+		id = item.id
+	end
+	data.inventory[uids[1]].form = Fuse.form(config.fuse, random)
+	for i = 2, #uids do
+		inventory:remove(data, uids[i])
+	end
+	economy:apply(
+		owner,
+		data,
+		{ currency = "Shards", amount = config.fuse.shards or 0, reason = "Gameplay" }
+	)
+	return true, data.inventory[uids[1]].form
+end
+
+-- Enchant altar (#888): charges the enchant's `cost` of `enchant.currency` and stamps
+-- `enchant` on the item — one per critter, a second replaces the first.
+function Rules.enchantCritter(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	uid: string,
+	enchantId: string,
+	held: ((uid: string) -> boolean)?
+): (boolean, string?)
+	local cost = config.enchant and Enchant.cost(config.enchant, enchantId)
+	if not cost then
+		return false, "unknown enchant"
+	end
+	if next(data.pendingTrades or {}) then
+		return false, "trade in progress" -- a journaled swap may still be applying
+	end
+	local item = data.inventory and data.inventory[uid]
+	if not item then
+		return false, "not owned"
+	end
+	if held and held(uid) then
+		return false, "in a trade"
+	end
+	local ok, reason = economy:apply(
+		owner,
+		data,
+		{ currency = config.enchant.currency, amount = -cost, reason = "Shop" }
+	)
+	if not ok then
+		return false, reason
+	end
+	item.enchant = enchantId
+	return true, nil
+end
+
+-- Equipped critters' effective power for a Multipliers stack: the item's own or its
+-- collectible's bonus, times a fused `form`'s power, plus an `enchant`'s bonus (#888).
+function Rules.petBonuses(config: any, inventory: any, data: any): { number }
+	local list = {}
+	for _, item in data.inventory or {} do
+		if item.equipped then
+			local bonus = item.power or (inventory.collection.byId[item.id] or {}).bonus or 0
+			if item.form and config.fuse then
+				bonus = Fuse.power(config.fuse, item.form, bonus)
+			end
+			if item.enchant and config.enchant then
+				bonus += Enchant.bonus(config.enchant, item.enchant)
+			end
+			table.insert(list, bonus)
+		end
+	end
+	return list
+end
+
+-- Fuse machine (#888): `uids` must be `fuse.count` distinct uids the player owns, all one
+-- critter id and none `held` (in an open trade — a consumed escrowed pet would void it);
+-- the first keeps its slot with the rolled `form`, the rest are consumed and the fuse pays
+-- `fuse.shards` Wind Shards. `random` is the server's die.
+function Rules.fuseCritter(
+	config: any,
+	economy: any,
+	inventory: any,
+	owner: any,
+	data: any,
+	uids: { string },
+	random: () -> number,
+	held: ((uid: string) -> boolean)?
+): (boolean, string?)
+	if not config.fuse then
+		return false, "no fuse machine"
+	end
+	if next(data.pendingTrades or {}) then
+		return false, "trade in progress" -- a journaled swap may still be applying
+	end
+	if #uids ~= config.fuse.count then
+		return false, `needs {config.fuse.count} of a kind`
+	end
+	local id, seen = nil, {}
+	for _, uid in uids do
+		local item = data.inventory and data.inventory[uid]
+		if not item or seen[uid] then
+			return false, "not owned"
+		end
+		if held and held(uid) then
+			return false, "in a trade"
+		end
+		seen[uid] = true
+		if id and item.id ~= id then
+			return false, "not all one critter"
+		end
+		id = item.id
+	end
+	data.inventory[uids[1]].form = Fuse.form(config.fuse, random)
+	for i = 2, #uids do
+		inventory:remove(data, uids[i])
+	end
+	economy:apply(
+		owner,
+		data,
+		{ currency = "Shards", amount = config.fuse.shards or 0, reason = "Gameplay" }
+	)
+	return true, data.inventory[uids[1]].form
+end
+
+-- Enchant altar (#888): charges the enchant's `cost` of `enchant.currency` and stamps
+-- `enchant` on the item — one per critter, a second replaces the first.
+function Rules.enchantCritter(
+	config: any,
+	economy: any,
+	owner: any,
+	data: any,
+	uid: string,
+	enchantId: string,
+	held: ((uid: string) -> boolean)?
+): (boolean, string?)
+	local cost = config.enchant and Enchant.cost(config.enchant, enchantId)
+	if not cost then
+		return false, "unknown enchant"
+	end
+	if next(data.pendingTrades or {}) then
+		return false, "trade in progress" -- a journaled swap may still be applying
+	end
+	local item = data.inventory and data.inventory[uid]
+	if not item then
+		return false, "not owned"
+	end
+	if held and held(uid) then
+		return false, "in a trade"
+	end
+	local ok, reason = economy:apply(
+		owner,
+		data,
+		{ currency = config.enchant.currency, amount = -cost, reason = "Shop" }
+	)
+	if not ok then
+		return false, reason
+	end
+	item.enchant = enchantId
+	return true, nil
 end
 
 -- One perk summed over the passes the player owns (`owns(passId)`): a number adds itself and
@@ -214,8 +503,8 @@ function Rules.autoHatch(
 	fast: boolean
 ): string
 	local cost = math.huge
-	for _, egg in Rules.eggs(config) do
-		cost = if egg.id == eggId then egg.cost else cost
+	for _, egg in Rules.eggs(config) do -- the price a tap would pay now, first hatch included
+		cost = if egg.id == eggId then Rules.eggCost(config, egg, data) else cost
 	end
 	local currency = config.egg.currency
 	if not owned or not Rules.isUnlocked(config, data, eggId) then
@@ -830,6 +1119,7 @@ Rules.JOURNEY_TEXT = {
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
 	quests = "🎁 Quests", -- the present button: weeklies and challenges
+	friends = "+%d%% (%d)", -- friend-multiplier chip: live bonus and friend count (#888)
 	journey = "🪁 Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",
@@ -1363,7 +1653,9 @@ function Rules.event(config: any, now: number, placeId: number?): (boolean, numb
 		return false, 0
 	end
 	local dev = config.publish and placeId == config.publish.devPlaceId
-	if event.devAlways and dev then
+	-- An event's own place (#1017) runs it whenever it is open: only its portal lets players in.
+	local own = event.place and placeId and placeId == Rules.eventPlaceId(config, event.place)
+	if (event.devAlways and dev) or own then
 		return true, math.max(0, event.ends - now)
 	end
 	if now < event.starts then
@@ -1399,6 +1691,77 @@ function Rules.raidShields(config: any, players: number): number
 	local raid = (config.event or {}).raid or {}
 	return (raid.shields or 3) + (raid.perPlayer or 2) * players
 end
+-- The Spice-Breeze Awakening (#1017): further events in the spec's `events` list, each played in
+-- its own place. A view swaps one in as `config.event`, so the event modules (EventQuests,
+-- EventKites, EventEgg, CritterEgg) run it unchanged.
+-- Every event the spec lists: the main `event` block first, then `events` in order.
+function Rules.events(config: any): { any }
+	local list = table.clone(config.events or {})
+	if config.event and config.event.id then
+		table.insert(list, 1, config.event)
+	end
+	return list
+end
+-- The config as seen from the event whose `place` is `place`, or nil when no event has it.
+function Rules.eventView(config: any, place: string): any?
+	for _, event in config.events or {} do
+		if event.place == place then
+			return setmetatable({ event = event }, { __index = config })
+		end
+	end
+	return nil
+end
+-- The place id `publish.eventPlaceIds[place]` names, or nil while it is left out or 0.
+function Rules.eventPlaceId(config: any, place: string): number?
+	local id = ((config.publish or {}).eventPlaceIds or {})[place]
+	return if type(id) == "number" and id > 0 then id else nil
+end
+-- The Mega-Wurm's shared clock: "rumble" for `warn` s at the top of every `every`, then "erupt"
+-- for `length`, otherwise "idle"; with the seconds until the phase changes.
+function Rules.wurm(event: any, now: number): (string, number)
+	local wurm = event and event.wurm
+	if not wurm then
+		return "idle", 0
+	end
+	local into = now % wurm.every
+	if into < wurm.warn then
+		return "rumble", wurm.warn - into
+	elseif into < wurm.warn + wurm.length then
+		return "erupt", wurm.warn + wurm.length - into
+	end
+	return "idle", wurm.every - into
+end
+-- The Wurm's HP for an eruption: `hp` plus `perPlayer` for each player in the server.
+function Rules.wurmHp(event: any, players: number): number
+	return (event.wurm.hp or 20) + (event.wurm.perPlayer or 8) * players
+end
+-- One player's eruption pay: (Spice, minutes of their own Breeze income). A beaten Wurm pays
+-- hitters `win` + `perHit` per hit (up to `hitCap`) and `winMinutes`, and the rest `survive`;
+-- a burrowed one pays hitters half and the rest nothing.
+function Rules.wurmReward(event: any, hits: number, won: boolean): (number, number)
+	local wurm = event.wurm
+	if hits <= 0 then
+		return if won then wurm.survive or 0 else 0, 0
+	end
+	local spice = (wurm.win or 0) + (wurm.perHit or 0) * math.min(hits, wurm.hitCap or hits)
+	local minutes = wurm.winMinutes or 0
+	return if won then spice else spice // 2, if won then minutes else minutes / 2
+end
+-- A ring pass counts while gliding, within `reach` studs of the ring's centre, and once per
+-- `cooldown` seconds per ring per player (`last` is that ring's previous hit, nil for none).
+function Rules.wurmRingHit(
+	event: any,
+	gliding: boolean,
+	distance: number,
+	last: number?,
+	now: number
+)
+	local wurm = event.wurm
+	return gliding
+		and distance <= (wurm.reach or 8)
+		and (last == nil or now - last >= (wurm.cooldown or 3))
+end
+
 -- Whether stars are falling and the seconds until the next window (same clock as the piñata).
 function Rules.gustCatch(config: any, now: number): (boolean, number)
 	local gust = Rules.minigames(config).gust

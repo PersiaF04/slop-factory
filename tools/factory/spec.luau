@@ -12,6 +12,8 @@ local Ladder = require("./ladder")
 local LiveEvents = require("../../packages/framework/src/LiveEvents")
 local Localization = require("./localization")
 local Quests = require("../../packages/framework/src/Quests")
+local Enchant = require("../../templates/simulator/src/shared/Enchant")
+local Fuse = require("../../templates/simulator/src/shared/Fuse")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
 local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
@@ -112,6 +114,28 @@ local function checkEvent(spec: any, errors: { string })
 	perk.boost, perk.lasts = perk.boost or 1, perk.lasts or 600
 	event.perk = perk
 	spec.event = event
+end
+
+-- Further events (#1017): each pays a known currency, and every publish.eventPlaceIds key names
+-- one event's `place` with a whole place id (0 = not created yet: the portal shows, never hops).
+local function checkEvents(spec: any, errors: { string })
+	local places = {}
+	for index, event in spec.events or {} do
+		places[event.place] = true
+		if not table.find(spec.currencies or {}, event.currency) then
+			table.insert(errors, `events[{index}].currency: unknown currency {event.currency}`)
+		end
+	end
+	for key, id in (spec.publish or {}).eventPlaceIds or {} do
+		if not places[key] then
+			table.insert(errors, `publish.eventPlaceIds.{key}: no event has place {key}`)
+		elseif type(id) ~= "number" or id < 0 or id % 1 ~= 0 then
+			table.insert(
+				errors,
+				`publish.eventPlaceIds.{key}: needs a whole place id (0 = none yet)`
+			)
+		end
+	end
 end
 
 -- The optional `minigames` block (#888, simulator only): a Storm Piñata the server clicks to
@@ -238,6 +262,15 @@ local CHECKS = {
 			for _, message in Workshop.validate(spec.workshop, rarities) do
 				table.insert(errors, `workshop.{message}`)
 			end
+		end
+		-- Fuse machine + Enchant altar (#888): forms and enchants by id, shards a currency.
+		for _, message in if spec.fuse then Fuse.validate(spec.fuse, spec) else {} do
+			table.insert(errors, `fuse.{message}`)
+		end
+		for _, message in
+			if spec.enchant then Enchant.validate(spec.enchant, spec.currencies) else {}
+		do
+			table.insert(errors, `enchant.{message}`)
 		end
 		-- Sky Rings (#852 lane D): trails never overlap.
 		for _, message in if spec.rings then SkyRings.validate(spec.rings) else {} do
@@ -682,6 +715,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	checkCommon(spec, errors)
 	checkLiveOps(spec, errors)
 	checkEvent(spec, errors)
+	checkEvents(spec, errors)
 	checkMinigames(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})

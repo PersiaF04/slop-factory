@@ -1,0 +1,20 @@
+# Skit 3 of the Tempest Shorts (#982): a wholesome hatch day until the Sovereign's own
+# egg hatches a 0.1% Mini-Sovereign (calm -> hijack -> chaos -> stare -> card).
+id: hatch-heroes
+title: "In this town, we hatch our heroes."
+aspect: "9:16"
+actors:
+  - { id: narrator, voice: "pNInz6obpgDQGcFmaJgB", look: "cardigan, clipboard, dead eyes" }
+  - { id: juno, voice: "jBpfuIE2acCO8z3wKNLl", look: "goggles, egg-shaped backpack" }
+  - { id: sovereign, voice: "ErXwobaYiN019PkySvjV", look: "saucepan helmet, foil cape" }
+shots:
+  - { actor: narrator, line: "In this town, we hatch our heroes.", emotion: deadpan, camera: close, duration: 2.5, beat: calm }
+  - { actor: narrator, line: "One egg. One brave critter.", emotion: deadpan, camera: medium, duration: 2.5, beat: calm, gesture: point }
+  - { actor: juno, line: "An Iron Pug! Tiny laser!", emotion: awe, camera: close, duration: 2.0, beat: calm, fx: punch }
+  - { actor: juno, line: "A Thunder Frog! It crackles!", emotion: awe, camera: medium, duration: 2.0, beat: calm, fx: shake }
+  - { actor: sovereign, line: "Heroes? Hatch THIS egg.", emotion: smug, camera: wide, duration: 2.0, beat: hijack, fx: glitch }
+  - { actor: narrator, line: "The egg is wearing a saucepan.", emotion: panic, camera: medium, duration: 2.5, beat: chaos, fx: clang }
+  - { actor: juno, line: "A Mini-Sovereign! Zero point one percent!", emotion: panic, camera: close, duration: 3.0, beat: chaos, gesture: panic, fx: shake }
+  - { actor: narrator, line: "It is already plotting.", emotion: deadpan, camera: close, duration: 2.0, beat: chaos }
+  - { actor: sovereign, line: "In this town... it's MY town. This weekend.", emotion: menacing, camera: close, duration: 3.0, beat: stare, gesture: point, fx: punch }
+  - { actor: narrator, line: "Kite Rush. Hatch heroes this weekend.", emotion: deadpan, camera: wide, duration: 2.5, beat: card }
