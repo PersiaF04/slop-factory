@@ -102,6 +102,18 @@ return function(t)
 			t.expect(string.find(phone, "phone tall: clips 4x2 text at 14", 1, true), phone)
 			local console = table.concat(Fit.check(hud, "console"), "; ")
 			t.expect(string.find(console, "clips 13x1 text at 22", 1, true), "console reads at 22")
+			-- An overlay (an open card) may cover HUD slots, but two overlays may not overlap,
+			-- and an overlay still clips like any slot.
+			local over = {
+				hud = { size = { 0.9, 0.1 }, pos = { 0.05, 0.4 }, anchor = { 0, 0 }, text = { 8 } },
+				card = { size = { 0.9, 0.5 }, pos = { 0.05, 0.3 }, anchor = { 0, 0 }, text = { 8 } },
+				pop = { size = { 0.5, 0.2 }, pos = { 0.25, 0.35 }, anchor = { 0, 0 }, text = { 8 } },
+			}
+			over.card.overlay, over.pop.overlay = true, true
+			local found = table.concat(Fit.check(over, "phone"), "; ")
+			t.expect(not string.find(found, "overlaps hud", 1, true), found)
+			t.expect(not string.find(found, "hud overlaps", 1, true), found)
+			t.expect(string.find(found, "card overlaps pop", 1, true), "overlays do not stack")
 		end
 	)
 

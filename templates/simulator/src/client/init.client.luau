@@ -1,13 +1,13 @@
--- Simulator client: mobile-first UI. Scale-based layout, text that scales, and on join only the
--- core loop (#722): the balance bar, the goal rail and the big Train button, with four top-bar
--- menus (Shop, Index, Daily, Settings) whose panels start closed and open one at a time.
--- Shows server state and sends intents only.
+-- Simulator client: mobile-first UI. Scale-based layout, thumb-reachable buttons along the
+-- bottom, text that scales. Shows server state and sends intents only.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
+local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local Actions = require(ReplicatedStorage.Framework.device.Actions)
+local Sfx = require(ReplicatedStorage.Framework.Sfx)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
@@ -26,51 +26,81 @@ local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
-local Skin = require(ReplicatedStorage.Simulator.Skin)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
 local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
 local Style = require(ReplicatedStorage.Framework.Style)
 local StreakPanel = require(ReplicatedStorage.Framework.StreakPanel)
+local Theme = require(ReplicatedStorage.Framework.Theme)
 local Topbar = require(ReplicatedStorage.Framework.Topbar)
+local Ui = require(ReplicatedStorage.Framework.Ui)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- a raised card keeps its rows on top of it
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
--- One look for every node, the framework panels' too (#722): see Skin.luau.
-local look = {
-	font = (Enum.Font :: any)[style.font],
-	corner = UDim.new(0, Style.corner(style)),
-	title = Style.text(style, "title"),
+-- The #778 look: Ui primitives on the spec palette's theme, white text on a dark stroke, and a
+-- colour per job so the HUD reads at a glance (Train yellow, Shop green, Critters pink...).
+local palette: Theme.Palette = {
+	primary = (Config :: any).theme and (Config :: any).theme.primary or "#4dabf7",
+	accent = (Config :: any).theme and (Config :: any).theme.accent or "#ffd43b",
 }
-local skinEnv = {
-	new = function(className: string, parent: any): any
-		local made = Instance.new(className :: any)
-		made.Parent = parent
-		return made
-	end,
-	color = Color3.fromHex,
-	hex = function(value: Color3): string
-		return value:ToHex()
-	end,
+local env = {
+	rbx = {
+		Instance = Instance,
+		Vector2 = Vector2,
+		UDim2 = UDim2,
+		UDim = UDim,
+		Color3 = Color3,
+		Enum = Enum,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	},
+	theme = Theme.fromSpec(palette, style),
+	tweens = game:GetService("TweenService"),
 }
-local function skin(node: Instance)
-	Skin.apply(node, look, skinEnv)
+local HUE = {
+	train = palette.accent,
+	shop = "#51e06b",
+	pets = "#ff6fae",
+	goals = "#ff9a2e",
+	spin = "#9b7bff",
+	rebirth = "#ff5c5c",
+	egg = "#2fd4ee",
+	zone = "#5cbcff",
+	locked = "#a3acb5",
+	perks = "#12b886",
+}
+-- Repaint a Ui button (and its drop shadow) in one colour family.
+local function paint(b: GuiButton, hex: string)
+	-- Ui.face's white-to-grey gradient gives the lighter top; a coloured gradient would tint
+	-- the white text too, so only the fill changes.
+	b.BackgroundColor3 = Color3.fromHex(Theme.lift(hex, 0.12))
+	local shadow = b.Parent and b.Parent:FindFirstChildOfClass("Frame")
+	if shadow and shadow ~= b then
+		shadow.BackgroundColor3 = Color3.fromHex(Theme.shade(hex, 0.45))
+		local sg = shadow:FindFirstChildOfClass("UIGradient")
+		if sg then
+			sg.Enabled = false
+		end
+	end
 end
-local shade = Color3.fromHex(Skin.PANEL)
-gui.DescendantAdded:Connect(function(node)
-	task.defer(skin, node) -- once its own constraints are in
-end)
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
 -- which Feedback plays honour (#340).
 remotes:WaitForChild("SetAccessibility")
 local settings = Accessibility.defaults()
 local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
+-- Sound cues from the game's sfx_ ids, muted by the Sound effects setting.
+local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), function()
+	return settings
+end)
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
+	sfx.sync()
 end)
 local access =
 	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
@@ -91,44 +121,190 @@ local function make(
 		(instance :: any)[key] = value
 	end
 	if instance:IsA("TextLabel") or instance:IsA("TextButton") then
-		local stroke = Instance.new("UIStroke")
-		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
-			style.outline, Enum.ApplyStrokeMode.Border, instance
+		if instance:IsA("TextLabel") then
+			(instance :: any).BackgroundTransparency = 1
+		end
+		Ui.ink(env, instance, "body")
 	end
 	instance.Parent = parent
 	return instance
 end
 
--- A button at a slot, or a 44 pt row in a panel's list.
-local function button(text: string, at: Fit.Slot | Instance, onClick: () -> ()): TextButton
+-- A coloured Ui button at a slot, or a 44 pt row in a panel's list.
+local function button(
+	text: string,
+	at: Fit.Slot | Instance,
+	onClick: () -> (),
+	hue: string?,
+	silent: boolean? -- no click sound: for a button pressed many times a second (Train)
+): TextButton
 	local slot = if typeof(at) == "Instance" then nil else at
 	local parent = if typeof(at) == "Instance" then at else gui
-	local b = make("TextButton", { Text = text, TextScaled = true }, parent, slot)
-	if not slot then
-		b.Size = UDim2.new(1, 0, 0, 44)
+	local wrap, b = Ui.button(env, {
+		text = text,
+		onTap = function()
+			if not silent then
+				sfx.play("click")
+			end
+			onClick()
+		end,
+	})
+	b.TextScaled = true
+	make("UITextSizeConstraint", { MaxTextSize = 28, MinTextSize = 14 }, b)
+	if slot then
+		Fit.apply(wrap, slot)
+	else
+		wrap.Size = UDim2.new(1, 0, 0, 48)
 	end
-	make("UISizeConstraint", { MinSize = Vector2.new(56, 44) }, b) -- touch-target minimum
-	b.Activated:Connect(onClick)
+	make("UISizeConstraint", { MinSize = Vector2.new(56, 44) }, wrap) -- touch-target minimum
+	paint(b, hue or HUE.zone)
+	wrap.Parent = parent
 	return b
 end
 
--- Menu panels share Slots.panel, start closed and open one at a time (#722); `section` keeps
--- a refreshed group of rows apart inside one.
-local function stack(frame: Instance)
-	make(
-		"UIListLayout",
-		{ Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder },
-		frame
-	)
+-- Framework widgets (daily streak, settings, hints) mount plain; dress them once in the
+-- same look: a dark card, solid coloured buttons, white text, fixed-height rows.
+local function dress(root: GuiObject, hue: string, row: number?)
+	local function one(node: Instance)
+		if node:IsA("TextButton") then
+			node.BackgroundColor3, node.BackgroundTransparency = Color3.fromHex(hue), 0
+			node.AutoButtonColor, node.BorderSizePixel = true, 0
+			Ui.ink(env, node, "body")
+			if not node:FindFirstChildOfClass("UICorner") then
+				make("UICorner", { CornerRadius = UDim.new(0, 12) }, node)
+			end
+			make("UIStroke", {
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				Color = Color3.fromHex(env.theme.outline),
+				Thickness = 3,
+			}, node)
+		elseif node:IsA("TextLabel") then
+			node.BackgroundTransparency = 1
+			Ui.ink(env, node, "body")
+		end
+		if row and node.Parent == root and (node:IsA("TextLabel") or node:IsA("TextButton")) then
+			local text = node :: any
+			text.AutomaticSize, text.TextScaled = Enum.AutomaticSize.None, false
+			text.Size, text.TextSize = UDim2.new(1, 0, 0, row), env.theme.text.body
+		end
+	end
+	if root:IsA("Frame") then
+		root.BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.22))
+		root.BackgroundTransparency, root.BorderSizePixel = 0.05, 0
+		make("UIStroke", { Color = Color3.fromHex(hue), Thickness = 3 }, root)
+		make("UIPadding", {
+			PaddingTop = UDim.new(0, 10),
+			PaddingBottom = UDim.new(0, 10),
+			PaddingLeft = UDim.new(0, 10),
+			PaddingRight = UDim.new(0, 10),
+		}, root)
+	end
+	one(root)
+	for _, node in root:GetDescendants() do
+		one(node)
+	end
+	root.DescendantAdded:Connect(one)
 end
-local function list(): ScrollingFrame
+
+-- Menu panels are Ui cards at Slots.panel, start closed and open one at a time (#722);
+-- `section` keeps a refreshed group of rows apart inside one.
+local function stack(frame: Instance)
+	make("UIListLayout", {
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	}, frame)
+end
+local function list(title: string, hue: string): (Frame, ScrollingFrame)
+	local card, body, close = Ui.panel(env, { title = title })
+	card.Visible, card.ZIndex = false, 10 -- an open card sits above the goal and combo
+	card.BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.25)) -- tinted per menu, bright
+	local dark = card:FindFirstChildOfClass("UIGradient") -- Ui.panel's dark overlay hides the tint
+	if dark then
+		dark:Destroy()
+	end
+	Fit.apply(card, Slots.panel)
+	make("UISizeConstraint", { MaxSize = Vector2.new(620, 720) }, card)
+	local header = body.Parent and body.Parent:FindFirstChildOfClass("Frame")
+	if header and header ~= body then
+		header.BackgroundColor3 = Color3.fromHex(hue)
+		local g = header:FindFirstChildOfClass("UIGradient")
+		if g then
+			g.Color = ColorSequence.new(Color3.fromHex(Theme.lift(hue, 0.25)), Color3.fromHex(hue))
+		end
+	end
+	paint(close, HUE.rebirth)
+	close.Activated:Connect(function()
+		card.Visible = false
+	end)
 	local frame = make("ScrollingFrame", {
+		Size = UDim2.fromScale(1, 1),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
-		BackgroundTransparency = 0.15,
-	}, gui, Slots.panel)
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = Color3.new(1, 1, 1),
+	}, body)
+	make("UIPadding", {
+		PaddingTop = UDim.new(0, 6),
+		PaddingBottom = UDim.new(0, 10),
+		PaddingLeft = UDim.new(0, 10),
+		PaddingRight = UDim.new(0, 16), -- room for the scroll bar, so rows sit centred
+	}, frame)
 	stack(frame)
-	return frame
+	card.Parent = gui
+	return card, frame
+end
+-- A shop card: what it is, what it does, and a buy button that says when you can't afford it.
+local function itemRow(parent: Instance, order: number, hue: string, onBuy: () -> ()): any
+	local row = make("Frame", {
+		Size = UDim2.new(1, 0, 0, 84),
+		BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.15)),
+		LayoutOrder = order,
+	}, parent)
+	make("UICorner", { CornerRadius = UDim.new(0, 12) }, row)
+	make("UIStroke", { Color = Color3.fromHex(Theme.lift(hue, 0.3)), Thickness = 2 }, row)
+	local name = make("TextLabel", {
+		Size = UDim2.new(0.6, -16, 0.5, -8),
+		Position = UDim2.fromOffset(16, 10), -- device-check: ignore (inside a slot-placed card)
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = true,
+	}, row)
+	make("UITextSizeConstraint", { MaxTextSize = 30 }, name)
+	local what = make("TextLabel", {
+		Size = UDim2.new(0.6, -16, 0.32, 0),
+		Position = UDim2.new(0, 16, 0.56, 0), -- device-check: ignore (inside a slot-placed card)
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = true,
+		TextTransparency = 0.1,
+	}, row)
+	make("UITextSizeConstraint", { MaxTextSize = 20 }, what)
+	local holder = make("Frame", {
+		Size = UDim2.new(0.36, -12, 1, -20),
+		Position = UDim2.new(0.64, 0, 0, 10), -- device-check: ignore (inside a slot-placed card)
+		BackgroundTransparency = 1,
+	}, row)
+	local buy
+	buy = button("", holder, function()
+		if buy.Text:sub(1, 5) == "Need " then
+			sfx.play("needMore")
+			return
+		end
+		onBuy()
+	end, hue)
+	buy.Parent.Size = UDim2.fromScale(1, 1)
+	return { row = row, name = name, what = what, buy = buy, hue = hue }
+end
+-- Price on the button, or how much more is needed (greyed) when the balance is short.
+local function price(item: any, cost: number, have: number, verb: string?)
+	if have >= cost then
+		item.buy.Text = `{verb or ""}{Rules.abbreviate(cost)}`
+		paint(item.buy, item.hue)
+	else
+		item.buy.Text = string.format(Rules.HUD_TEXT.need, Rules.abbreviate(cost - have))
+		paint(item.buy, HUE.locked)
+	end
 end
 local function section(parent: Instance, order: number): Frame
 	local frame = make("Frame", {
@@ -140,71 +316,321 @@ local function section(parent: Instance, order: number): Frame
 	stack(frame)
 	return frame
 end
--- A framework panel moves into a scrolling panel of ours; either one showing shows both.
-local function hosted(root: any): ScrollingFrame
-	local frame = list()
-	root.Parent, root.Size, root.AutomaticSize = frame, UDim2.new(1, 0, 0, 0), Enum.AutomaticSize.Y
-	root.BackgroundTransparency = 1
-	local function row(node: any) -- Scale-high rows of an auto-sized panel become 44 pt rows
-		if (node:IsA("TextLabel") or node:IsA("TextButton")) and node.Size.Y.Scale > 0 then
-			node.Size = UDim2.new(1, 0, 0, 44)
+-- A row with a picture: a coloured disc with an icon, a line of text, and an optional bar.
+local function infoRow(
+	parent: Instance,
+	order: number,
+	icon: string,
+	text: string,
+	hue: string,
+	fill: number?
+)
+	local row = make("Frame", {
+		Size = UDim2.new(1, 0, 0, if fill then 76 else 64),
+		BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.1)),
+		LayoutOrder = order,
+	}, parent)
+	make("UICorner", { CornerRadius = UDim.new(0, 14) }, row)
+	make("UIStroke", { Color = Color3.fromHex(Theme.lift(hue, 0.3)), Thickness = 2 }, row)
+	local disc = make("TextLabel", {
+		Size = UDim2.fromScale(0.66, 0.66), -- a square two thirds of the row's height
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 10, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
+		BackgroundColor3 = Color3.fromHex(Theme.lift(hue, 0.45)),
+		Text = icon,
+		TextScaled = true,
+	}, row)
+	disc.BackgroundTransparency = 0
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, disc)
+	make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 2 }, disc)
+	local label = make("TextLabel", {
+		Size = UDim2.new(1, -84, 0, if fill then 30 else 44),
+		Position = UDim2.fromOffset(70, if fill then 8 else 10), -- device-check: ignore (inside a slot-placed card)
+		Text = text,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, row)
+	make("UITextSizeConstraint", { MaxTextSize = 24 }, label)
+	if fill then
+		local track = make("Frame", {
+			Size = UDim2.new(1, -86, 0, 18),
+			Position = UDim2.fromOffset(70, 46), -- device-check: ignore (inside a slot-placed card)
+			BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.45)),
+		}, row)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, track)
+		local bar = make("Frame", {
+			Size = UDim2.fromScale(math.clamp(fill, 0.04, 1), 1),
+			BackgroundColor3 = Color3.fromHex(Theme.lift(hue, 0.2)),
+			BorderSizePixel = 0,
+		}, track)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, bar)
+	end
+	return row
+end
+local function heading(parent: Instance, order: number, text: string)
+	local h = make("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 30),
+		Text = text,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = order,
+	}, parent)
+	make("UITextSizeConstraint", { MaxTextSize = 24 }, h)
+	return h
+end
+-- A square collection tile: a big picture letter on the rarity colour, the name, a tag.
+local function tile(
+	parent: Instance,
+	order: number,
+	name: string,
+	tag: string,
+	hex: string,
+	lit: boolean,
+	onTap: (() -> ())?
+)
+	local b = make("TextButton", {
+		Text = "",
+		BackgroundColor3 = Color3.fromHex(hex),
+		AutoButtonColor = onTap ~= nil,
+		LayoutOrder = order,
+	}, parent)
+	b.BackgroundTransparency = 0
+	make("UICorner", { CornerRadius = UDim.new(0, 16) }, b)
+	make("UIStroke", {
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = if lit then Color3.fromHex(env.theme.accent) else Color3.fromHex(env.theme.outline),
+		Thickness = if lit then 5 else 3,
+	}, b)
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 190, 205)),
+	}, b)
+	local glyph = make("TextLabel", {
+		Size = UDim2.new(1, 0, 0.5, 0),
+		Position = UDim2.fromScale(0, 0.05), -- device-check: ignore (inside a slot-placed card)
+		Text = if name == StatusScreens.TEXT.hidden then "?" else name:sub(1, 1),
+		TextScaled = true,
+	}, b)
+	make("UITextSizeConstraint", { MaxTextSize = 56 }, glyph)
+	local title = make("TextLabel", {
+		Size = UDim2.new(1, -8, 0.22, 0),
+		Position = UDim2.new(0, 4, 0.56, 0), -- device-check: ignore (inside a slot-placed card)
+		Text = name,
+		TextScaled = true,
+	}, b)
+	make("UITextSizeConstraint", { MaxTextSize = 18 }, title)
+	local small = make("TextLabel", {
+		Size = UDim2.new(1, -8, 0.16, 0),
+		Position = UDim2.new(0, 4, 0.79, 0), -- device-check: ignore (inside a slot-placed card)
+		Text = tag,
+		TextScaled = true,
+	}, b)
+	make("UITextSizeConstraint", { MaxTextSize = 14 }, small)
+	if onTap then
+		b.Activated:Connect(onTap)
+	end
+	return b
+end
+local function grid(frame: Instance)
+	local old = frame:FindFirstChildOfClass("UIListLayout")
+	if old then
+		old:Destroy()
+	end
+	make("UIGridLayout", {
+		CellSize = UDim2.new(0.3, 0, 0, 120), -- three tiles a row
+		CellPadding = UDim2.fromOffset(10, 10),
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, frame)
+end
+local shopCard, shop = list(Rules.MENU_TEXT.shop, HUE.shop)
+local petsCard, petsPanel = list(Rules.MENU_TEXT.index, HUE.pets)
+local roots: { [string]: any } = { shop = shopCard, pets = petsCard } -- one open at a time
+
+-- Perks: the game's passes (kept forever) and products, bought with Robux through Roblox's own
+-- prompt; the server grants them (Monetization). Owned passes say so.
+local perksCard, perksList = list("Perks", HUE.perks)
+roots.perks = perksCard
+local function perkText(item: any): string
+	local perk, grant = item.perk or {}, item.grant
+	if grant then
+		return `+{Rules.abbreviate(grant.amount)} {grant.currency}`
+	elseif perk.bonus then
+		return `x{1 + perk.bonus} {Config.train.currency} forever`
+	elseif perk.autoTrain then
+		return "Trains for you, forever"
+	elseif perk.luck then
+		return "Luckier hatches, forever"
+	end
+	return "Yours forever"
+end
+local perkRows = {}
+local order = 0
+for _, group in { Config.monetization.passes or {}, Config.monetization.products or {} } do
+	for _, item in group do
+		order += 1
+		local isPass = item.perk ~= nil
+		local row = itemRow(perksList, order, if isPass then HUE.perks else HUE.pets, function()
+			if isPass then
+				MarketplaceService:PromptGamePassPurchase(player, item.id)
+			else
+				MarketplaceService:PromptProductPurchase(player, item.id)
+			end
+		end)
+		row.name.Text, row.what.Text = item.name, perkText(item)
+		row.buy.Text = if item.price then `R$ {item.price}` else "Buy"
+		perkRows[item.id] = { row = row, pass = isPass }
+	end
+end
+local function refreshOwned()
+	for id, entry in perkRows do
+		if entry.pass then
+			local ok, owns = pcall(
+				MarketplaceService.UserOwnsGamePassAsync,
+				MarketplaceService,
+				player.UserId,
+				id
+			)
+			if ok and owns then
+				entry.row.buy.Text = Rules.HUD_TEXT.owned
+				paint(entry.row.buy, HUE.shop)
+			end
 		end
 	end
-	for _, node in root:GetDescendants() do
-		row(node)
-	end
-	root.DescendantAdded:Connect(row)
-	root:GetPropertyChangedSignal("Visible"):Connect(function()
-		frame.Visible = root.Visible
-	end)
-	frame:GetPropertyChangedSignal("Visible"):Connect(function()
-		root.Visible = frame.Visible
-	end)
-	return frame
 end
-local shop, petsPanel = list(), list()
-local roots: { [string]: any } = { shop = shop, pets = petsPanel } -- one open at a time
-
--- Balances along the top, from leaderstats.
-local bar = make("TextLabel", {
-	TextScaled = true,
-	BackgroundTransparency = 0.4,
-}, gui, Slots.bar)
-local function refreshBar()
-	local stats = player:FindFirstChild("leaderstats")
-	local parts = {}
-	for _, currency in Config.currencies do
-		local value = stats and stats:FindFirstChild(currency)
-		table.insert(parts, `{currency} {Rules.abbreviate(value and value.Value or 0)}`)
+task.spawn(refreshOwned)
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(who, _, bought)
+	if who == player and bought then
+		refreshOwned()
 	end
-	bar.Text = table.concat(parts, "   ")
+end)
+button("Perks", Slots.perksButton, function()
+	Panels.toggle(roots, "perks")
+end, HUE.perks)
+
+-- Balances top-left: one coloured pill per currency, from leaderstats.
+local bar = make("Frame", { BackgroundTransparency = 1 }, gui, Slots.bar)
+make("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	Padding = UDim.new(0, 8),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, bar)
+local pills = {}
+for i, currency in Config.currencies do
+	local hue = if i == 1 then palette.primary else HUE.pets
+	local pill = make("Frame", {
+		Size = UDim2.new(0.5, -4, 1, 0),
+		BackgroundColor3 = Color3.fromHex(hue),
+		LayoutOrder = i,
+	}, bar)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, pill)
+	make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, pill)
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.fromHex(Theme.lift(hue, 0.25)), Color3.fromHex(hue)),
+	}, pill)
+	local label = make("TextLabel", {
+		Size = UDim2.new(1, -16, 1, -6),
+		Position = UDim2.fromOffset(8, 3), -- device-check: ignore (inside a slot-placed card)
+		TextScaled = true,
+	}, pill)
+	make("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 14 }, label)
+	pills[currency] = label
+end
+local function have(currency: string): number
+	local stats = player:FindFirstChild("leaderstats")
+	local value = stats and stats:FindFirstChild(currency) :: any
+	return if value then value.Value else 0
+end
+local refreshPrices: () -> () = function() end
+local function refreshBar()
+	for currency, label in pills do
+		label.Text = `{Rules.abbreviate(have(currency))} {currency}`
+	end
+	refreshPrices()
 end
 -- Big train button in the thumb zone; everything else waits in the menus.
 local trainButton = button("Train", Slots.train, function()
 	remotes.Train:FireServer()
-end)
-local zoneIndex = 1
-local refreshEgg: () -> ()
--- Per-zone eggs (#793): the egg of the zone in view, else the nearest open one below it.
-local function currentEgg(): any
-	return Rules.eggFor(Config, Config.zones[zoneIndex].id, function(zoneId)
-		return player:GetAttribute(`Zone_{zoneId}`) == true
-	end)
+end, HUE.train, true) -- silent: players tap Train nonstop
+local trainSize = trainButton:FindFirstChildOfClass("UITextSizeConstraint")
+if trainSize then
+	trainSize.MaxTextSize = 44
 end
-local function goToZone(step: number)
-	zoneIndex = math.clamp(zoneIndex + step, 1, #Config.zones)
-	local zone = Config.zones[zoneIndex]
-	remotes.UnlockZone:FireServer(zone.id)
-	remotes.EnterZone:FireServer(zone.id)
-	refreshEgg()
-end
+-- Left menu column: the same menus as the top bar, big and coloured, by the thumb.
+local shopButton = button(Rules.MENU_TEXT.shop, Slots.shopButton, function()
+	Panels.toggle(roots, "shop")
+end, HUE.shop)
+-- A red count on Shop: how many things this player can buy right now.
+local badge = make("TextLabel", {
+	Size = UDim2.fromScale(0.5, 0.5), -- half the button's height, square
+	SizeConstraint = Enum.SizeConstraint.RelativeYY,
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(1, -4, 0, 4), -- device-check: ignore (inside a slot-placed card)
+	BackgroundColor3 = Color3.fromHex(HUE.rebirth),
+	Visible = false,
+	ZIndex = 5,
+}, shopButton)
+badge.BackgroundTransparency = 0
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, badge)
+-- Journey: progress to the next zone, top centre-right, filling as Breeze comes in.
+local journey = make("Frame", {
+	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.zone, 0.3)),
+}, gui, Slots.journey)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, journey)
+make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, journey)
+local journeyFill = make("Frame", {
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = Color3.fromHex(HUE.zone),
+	BorderSizePixel = 0,
+}, journey)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, journeyFill)
+local journeyText =
+	make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true, ZIndex = 3 }, journey)
+make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
+-- Level: the kite's level in a gold disc, and a bar filling toward the next level's price.
+local level = make(
+	"Frame",
+	{ BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.goals, 0.3)) },
+	gui,
+	Slots.level
+)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, level)
+make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, level)
+local levelFill = make("Frame", {
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = Color3.fromHex(HUE.goals),
+	BorderSizePixel = 0,
+}, level)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, levelFill)
+local levelDisc = make("TextLabel", {
+	Size = UDim2.fromScale(1, 1.5),
+	SizeConstraint = Enum.SizeConstraint.RelativeYY,
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0, 0.5), -- device-check: ignore (inside a slot-placed card)
+	BackgroundColor3 = Color3.fromHex(env.theme.accent),
+	TextScaled = true,
+	ZIndex = 4,
+}, level)
+levelDisc.BackgroundTransparency = 0
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, levelDisc)
+make("UIStroke", {
+	ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	Color = Color3.fromHex(env.theme.outline),
+	Thickness = 3,
+}, levelDisc)
+local levelText = make("TextLabel", {
+	Size = UDim2.new(1, -24, 1, 0),
+	Position = UDim2.fromOffset(24, 0), -- device-check: ignore (inside a slot-placed card)
+	TextScaled = true,
+	ZIndex = 3,
+}, level)
+make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, levelText)
+button("Critters", Slots.petsButton, function()
+	Panels.toggle(roots, "pets")
+end, HUE.pets)
 local shopActions = section(shop, 1)
-button("<", shopActions, function()
-	goToZone(-1)
-end)
-button(">", shopActions, function()
-	goToZone(1)
-end)
 local session = Rules.session() -- this session's confirmed gains, for the summary panel
 -- Momentum: the server's Train combo over the button; every 5th level pops, the cap is a wow.
 local comboLabel = make("TextLabel", {
@@ -215,13 +641,13 @@ local comboLabel = make("TextLabel", {
 make("UITextSizeConstraint", { MinTextSize = 14 }, comboLabel)
 local comboLevel = 1
 player:GetAttributeChangedSignal("Combo"):Connect(function()
-	local level = player:GetAttribute("Combo") or 1
-	comboLabel.Visible = level > 1
-	comboLabel.Text = string.format(Rules.COMBO_TEXT, level)
-	local rose = level > comboLevel
-	comboLevel = level
-	if rose and (level == Rules.COMBO.max or level % 5 == 0) then
-		local kind = if level == Rules.COMBO.max then "wow" else "reward"
+	local combo = player:GetAttribute("Combo") or 1
+	comboLabel.Visible = combo > 1
+	comboLabel.Text = string.format(Rules.COMBO_TEXT, combo)
+	local rose = combo > comboLevel
+	comboLevel = combo
+	if rose and (combo == Rules.COMBO.max or combo % 5 == 0) then
+		local kind = if combo == Rules.COMBO.max then "wow" else "reward"
 		Feedback.play(gui, "Combo", kind, { target = comboLabel, settings = settings })
 	end
 end)
@@ -232,13 +658,17 @@ task.spawn(function()
 	for _, value in stats:GetChildren() do
 		local last = value.Value
 		value.Changed:Connect(function(now)
+			if now < last then
+				sfx.play("buy") -- a balance only drops when something is bought
+			end
 			if value.Name == Config.train.currency and now > last then
 				session.earned += now - last
 				Feedback.play(
 					gui,
 					"Train",
 					"reward",
-					{ amount = now - last, target = trainButton, settings = settings }
+					-- quiet: Breeze comes in every tap (and every second with Auto Train)
+					{ amount = now - last, target = trainButton, settings = settings, quiet = true }
 				)
 			end
 			last = now
@@ -252,34 +682,243 @@ player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 	local now = player:GetAttribute("Rebirths")
 	if rebirths ~= nil and now > rebirths then
 		session.rebirths += 1
-		Feedback.play(gui, "Rebirth", "wow", { target = bar, settings = settings })
+		Feedback.play(
+			gui,
+			"Rebirth",
+			"wow",
+			{ target = bar, settings = settings, quiet = sfx.has("rebirth") }
+		)
+		sfx.play("rebirth")
 	end
 	rebirths = now
 end)
-local egg = button(`{Config.egg.name} {Rules.abbreviate(Config.egg.cost)}`, shopActions, function()
-	remotes.HatchEgg:FireServer(currentEgg().id)
-end)
-button("Rebirth", shopActions, function()
-	remotes.Rebirth:FireServer()
-end)
--- Training upgrade (spec name and live price), in the Shop; a bought level pops, and every
--- milestone level is a wow.
-local upgrade = button("", shopActions, function()
+-- Per-zone eggs (#793): the egg of the zone in view, else the nearest open one below it.
+local zoneIndex = 1
+local refreshEgg: () -> () = function() end
+local function currentEgg(): any
+	return Rules.eggFor(Config, Config.zones[zoneIndex].id, function(zoneId)
+		return player:GetAttribute(`Zone_{zoneId}`) == true
+	end)
+end
+-- Shop cards, cheapest first: the training upgrade, the egg, the zones, then rebirth.
+local currency = Config.train.currency
+local upgradeItem = itemRow(shopActions, 1, HUE.shop, function()
 	remotes.Upgrade:FireServer()
 end)
-local level = player:GetAttribute("Upgrade") or 0
+local upgrade = upgradeItem.buy
+local eggItem = itemRow(shopActions, 2, HUE.egg, function()
+	remotes.HatchEgg:FireServer(currentEgg().id)
+end)
+local egg = eggItem.buy
+eggItem.name.Text = Config.egg.name
+eggItem.what.Text = Rules.HUD_TEXT.hatch
+local zoneItems = {}
+for i, zone in Config.zones do
+	if zone.cost > 0 then
+		local item = itemRow(shopActions, 2 + i, HUE.zone, function()
+			zoneIndex = i -- the shop's egg follows the zone you go to
+			remotes.UnlockZone:FireServer(zone.id)
+			remotes.EnterZone:FireServer(zone.id)
+			refreshEgg()
+		end)
+		item.name.Text = zone.name
+		item.what.Text = string.format(Rules.HUD_TEXT.perTap, tostring(1 + zone.bonus), currency)
+		zoneItems[zone.id] = { item = item, zone = zone }
+	end
+end
+-- Rebirth (prestige) has its own card: what you have, what the next one gives, what resets.
+local rebirthCard, rebirthList = list("Rebirth", HUE.rebirth)
+roots.rebirth = rebirthCard
+local rebirthInfo = section(rebirthList, 1)
+button("Rebirth", Slots.rebirthButton, function()
+	Panels.toggle(roots, "rebirth")
+end, HUE.rebirth)
+local function refreshRebirth(balance: number)
+	for _, child in rebirthInfo:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local n = player:GetAttribute("Rebirths") or 0
+	local per = Config.rebirth.bonusPerRebirth
+	local cost = math.floor(Config.rebirth.baseCost * Config.rebirth.growth ^ n)
+	infoRow(rebirthInfo, 1, "★", `{n} rebirths: x{1 + per * n} {currency}`, HUE.rebirth)
+	infoRow(rebirthInfo, 2, "🚀", `Next: x{1 + per * (n + 1)} {currency}`, HUE.goals)
+	infoRow(
+		rebirthInfo,
+		3,
+		"💨",
+		`{Rules.abbreviate(math.min(balance, cost))} / {Rules.abbreviate(cost)} {Config.rebirth.currency}`,
+		HUE.zone,
+		balance / cost
+	)
+	infoRow(
+		rebirthInfo,
+		4,
+		"↺",
+		`Resets {table.concat(Config.rebirth.reset, ", ")}. Keeps critters and zones.`,
+		HUE.locked
+	)
+end
+local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function()
+	remotes.Rebirth:FireServer()
+end)
+rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
+rebirthItem.what.Text =
+	`Start over with +{math.floor(Config.rebirth.bonusPerRebirth * 100)}% {currency}`
+local seenLevel = player:GetAttribute("Upgrade") or 0
 local function refreshUpgrade()
 	local now = player:GetAttribute("Upgrade") or 0
-	if now > level then
+	if now > seenLevel then
 		local kind = if Rules.isMilestone(now) then "wow" else "reward"
-		Feedback.play(gui, "Upgrade", kind, { target = upgrade })
+		Feedback.play(
+			gui,
+			"Upgrade",
+			kind,
+			{ target = upgrade, settings = settings, quiet = sfx.has("levelUp") }
+		)
+		sfx.play("levelUp")
 	end
-	level = now
-	local price = Rules.abbreviate(Rules.upgradeCost(Config, now))
-	local label = `{Config.upgrade.name} {price}` -- spec name and number only
-	upgrade.Text = label
+	seenLevel = now
+	upgradeItem.name.Text = string.format(Rules.HUD_TEXT.upgradeLevel, Config.upgrade.name, now + 1)
+	upgradeItem.what.Text =
+		string.format(Rules.HUD_TEXT.upgradeWhat, math.floor(Config.upgrade.bonus * 100), currency)
+	refreshPrices()
+end
+refreshPrices = function()
+	local balance = have(currency)
+	local affordable = 0
+	local nextZone
+	for _, zone in Config.zones do
+		if zone.cost > 0 and player:GetAttribute(`Zone_{zone.id}`) ~= true then
+			nextZone = nextZone or zone
+			if balance >= zone.cost then
+				affordable += 1
+			end
+		end
+	end
+	if nextZone then
+		journeyFill.Size = UDim2.fromScale(math.clamp(balance / nextZone.cost, 0.03, 1), 1)
+		-- short enough for a phone (Slots.journey declares 17 characters)
+		local pct = math.floor(math.min(balance / nextZone.cost, 1) * 100)
+		journeyText.Text = `{nextZone.name} {pct}%`
+	else
+		journeyFill.Size, journeyText.Text = UDim2.fromScale(1, 1), "All zones open"
+	end
+	if balance >= Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0) then
+		affordable += 1
+	end
+	local nextEgg = currentEgg()
+	if have(nextEgg.currency or Config.egg.currency) >= nextEgg.cost then
+		affordable += 1
+	end
+	badge.Visible, badge.Text = affordable > 0, tostring(affordable)
+	local lv = player:GetAttribute("Upgrade") or 0
+	local stars = player:GetAttribute("Rebirths") or 0
+	local nextCost = Rules.upgradeCost(Config, lv)
+	levelDisc.Text = tostring(lv + 1)
+	levelFill.Size = UDim2.fromScale(math.clamp(balance / nextCost, 0.04, 1), 1)
+	levelText.Text = if balance >= nextCost -- 12 characters at most (Slots.level)
+		then "Level up!"
+		else `Lv {lv + 1}{if stars > 0 then ` ★{stars}` else ""} {math.floor(
+			math.min(balance / nextCost, 1) * 100
+		)}%`
+	price(upgradeItem, Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0), balance)
+	local shownEgg = currentEgg()
+	price(eggItem, shownEgg.cost, have(shownEgg.currency or Config.egg.currency))
+	for _, z in zoneItems do
+		if player:GetAttribute(`Zone_{z.zone.id}`) == true then
+			z.item.buy.Text = Rules.HUD_TEXT.go
+			paint(z.item.buy, z.item.hue)
+		else
+			price(z.item, z.zone.cost, balance)
+		end
+	end
+	local reborn = player:GetAttribute("Rebirths") or 0
+	local cost = Config.rebirth.baseCost * Config.rebirth.growth ^ reborn
+	price(rebirthItem, math.floor(cost), have(Config.rebirth.currency))
+	refreshRebirth(have(Config.rebirth.currency))
 end
 player:GetAttributeChangedSignal("Upgrade"):Connect(refreshUpgrade)
+-- Zone unlocked: a pop-up that bounces in, names the zone and its bonus, then fades.
+local unlock = make("Frame", {
+	BackgroundColor3 = Color3.fromHex(HUE.zone),
+	Visible = false,
+	ZIndex = 20,
+}, gui, Slots.unlock)
+unlock.BackgroundTransparency = 0
+make("UISizeConstraint", { MaxSize = Vector2.new(520, 140) }, unlock)
+make("UICorner", { CornerRadius = UDim.new(0, 20) }, unlock)
+make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 4 }, unlock)
+make("UIGradient", {
+	Rotation = 90,
+	Color = ColorSequence.new(Color3.fromHex(Theme.lift(HUE.zone, 0.35)), Color3.fromHex(HUE.zone)),
+}, unlock)
+local unlockScale = make("UIScale", { Scale = 0 }, unlock)
+local unlockTop = make("TextLabel", {
+	Size = UDim2.fromScale(1, 0.38),
+	Text = Rules.HUD_TEXT.zoneUnlocked,
+	TextScaled = true,
+	ZIndex = 21,
+}, unlock)
+local unlockName = make("TextLabel", {
+	Size = UDim2.fromScale(1, 0.55),
+	Position = UDim2.fromScale(0, 0.4), -- device-check: ignore (inside a slot-placed card)
+	TextScaled = true,
+	ZIndex = 21,
+}, unlock)
+unlockTop.TextColor3 = Color3.fromHex(env.theme.accent)
+local unlockSeq = 0
+local function showUnlock(zone: any)
+	unlockSeq += 1
+	local seq = unlockSeq
+	unlockName.Text =
+		string.format(Rules.HUD_TEXT.zoneName, zone.name, tostring(1 + (zone.bonus or 0)))
+	unlock.Visible, unlockScale.Scale = true, 0
+	env.tweens
+		:Create(
+			unlockScale,
+			TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		)
+		:Play()
+	task.delay(2.8, function()
+		if seq ~= unlockSeq then
+			return
+		end
+		local out = env.tweens:Create(unlockScale, TweenInfo.new(0.25), { Scale = 0 })
+		out:Play()
+		out.Completed:Wait()
+		if seq == unlockSeq then
+			unlock.Visible = false
+		end
+	end)
+end
+-- Zones already open when the player joins load in silently; only new unlocks pop.
+local opened: { [string]: boolean } = {}
+for _, zone in Config.zones do
+	opened[zone.id] = player:GetAttribute(`Zone_{zone.id}`) == true
+end
+local loaded = false
+task.delay(5, function()
+	loaded = true
+end)
+player.AttributeChanged:Connect(function(name)
+	if name:sub(1, 5) == "Zone_" or name == "Rebirths" then
+		refreshPrices()
+	end
+	if name:sub(1, 5) == "Zone_" and player:GetAttribute(name) == true then
+		local id = name:sub(6)
+		if loaded and not opened[id] then
+			local zone = Rules.zone(Config, id)
+			if zone then
+				showUnlock(zone)
+				sfx.play("zoneUnlock")
+			end
+		end
+		opened[id] = true
+	end
+end)
 refreshUpgrade()
 -- Funny fail (#295 game feel): the server says an egg tapped too early wobbled and bonked.
 remotes:WaitForChild("EggFumble").OnClientEvent:Connect(function()
@@ -287,7 +926,9 @@ remotes:WaitForChild("EggFumble").OnClientEvent:Connect(function()
 end)
 
 -- Index panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
+heading(petsPanel, 0, "Your critters - tap to equip")
 local pets = section(petsPanel, 1)
+grid(pets)
 local items, trade, seenSync = {}, nil, false
 local trading = section(petsPanel, 2)
 local theirs = make("TextLabel", {
@@ -297,31 +938,46 @@ local theirs = make("TextLabel", {
 }, trading)
 local confirm = button("Confirm", trading, function()
 	remotes.TradeConfirm:FireServer()
-end)
-local idle = Color3.fromHex(Skin.BUTTON)
+end, HUE.shop)
+local idle = confirm.BackgroundColor3
 local cancel = button("Cancel", trading, function()
 	remotes.TradeCancel:FireServer()
-end)
+end, HUE.rebirth)
 local function refreshPets()
 	for _, child in pets:GetChildren() do
-		if child:IsA("TextButton") then
+		if child:IsA("GuiObject") then
 			child:Destroy()
 		end
 	end
 	for uid, item in items do
 		local offered = trade and table.find(trade.mine, uid)
 		local name = Rules.petName(Config, item.id)
-		local entry = make("TextButton", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, pets)
-		entry.Text = if offered then `[>] {name}` elseif item.equipped then `[x] {name}` else name
-		entry.Activated:Connect(function()
-			if not trade then
-				remotes.Equip:FireServer(uid, not item.equipped)
-				return
+		local pet = Rules.pet(Config, item.id)
+		local hex = if pet
+			then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
+			else HUE.pets
+		local tag = if offered
+			then "Offered"
+			elseif item.equipped then "Equipped"
+			else (pet and pet.rarity or "")
+		tile(
+			pets,
+			if item.equipped then 0 else 1,
+			name,
+			tag,
+			hex,
+			item.equipped or offered ~= nil,
+			function()
+				if not trade then
+					remotes.Equip:FireServer(uid, not item.equipped)
+					return
+				end
+				remotes.TradeOffer:FireServer(Rules.toggleOffer(trade.mine, uid))
 			end
-			remotes.TradeOffer:FireServer(Rules.toggleOffer(trade.mine, uid))
-		end)
+		)
 	end
-	theirs.Visible, confirm.Visible, cancel.Visible = trade ~= nil, trade ~= nil, trade ~= nil
+	theirs.Visible, confirm.Parent.Visible, cancel.Parent.Visible =
+		trade ~= nil, trade ~= nil, trade ~= nil
 	if trade then
 		local mark = if trade.confirmed[2] then "✓ " else ""
 		theirs.Text = mark
@@ -331,8 +987,11 @@ local function refreshPets()
 end
 -- Notices share one line under the rail, the most urgent first: this player's hatch reveal,
 -- other players' rare pulls, spin wins, offline earnings, the daily claim, Gust Hour (#722).
+local shade = Color3.fromRGB(30, 34, 60)
 local notice = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.notice)
-make("UITextSizeConstraint", { MinTextSize = 14 }, notice)
+notice.BackgroundTransparency = 0
+make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
 local NOTICES, notes = { "reveal", "pull", "spin", "away", "daily", "gust" }, {}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
@@ -348,7 +1007,7 @@ local function note(kind: string, text: string?, hex: string?, seconds: number?)
 		if shown then
 			notice.Text, notice.Visible = shown.text, true
 			notice.BackgroundColor3 = if shown.colour then Color3.fromHex(shown.colour) else shade
-			notice.TextColor3 = if shown.colour then Color3.new(0, 0, 0) else Color3.new(1, 1, 1)
+			notice.TextColor3 = Color3.new(1, 1, 1) -- white on colour, the ink stroke keeps it readable
 			return
 		end
 	end
@@ -380,15 +1039,23 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	-- The first sync is the saved inventory, not new pets.
 	local fresh: { any } = if seenSync then Rules.hatchFeel(Config, items, synced or {}) else {}
 	session.hatched += #fresh
+	if #fresh > 0 then
+		sfx.play("hatch")
+	end
 	for _, hatched in fresh do
-		Feedback.play(gui, "HatchEgg", hatched.kind, { target = egg, settings = settings })
+		Feedback.play(
+			gui,
+			"HatchEgg",
+			hatched.kind,
+			{ target = egg, settings = settings, quiet = sfx.has("hatch") }
+		)
 		reveal((synced or {})[hatched.uid])
 	end
 	seenSync, items = true, synced or {}
 	refreshPets()
 end)
 remotes.TradeSync.OnClientEvent:Connect(function(view)
-	if view and not trade and not petsPanel.Visible then
+	if view and not trade and not petsCard.Visible then
 		Panels.toggle(roots, "pets") -- a trade opened: show what is on offer
 	end
 	trade = view
@@ -400,12 +1067,16 @@ refreshPets() -- hides the trade controls until a trade opens
 -- toward live progress, glow past 80% and flash on completion as the next goal slides in.
 local rail, slots, railShown = GoalRail.new(), {}, {}
 local glow, flashUntil = Color3.fromRGB(255, 205, 70), {}
-for i = 1, GoalRail.MAX_SLOTS do
+for i = 1, math.min(GoalRail.MAX_SLOTS, Slots.goals.count or GoalRail.MAX_SLOTS) do
 	local frame = make("Frame", {
-		BackgroundTransparency = 0.5,
+		BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.goals, 0.35)),
+		BackgroundTransparency = 0.05,
 	}, gui, Slots.goals, i)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, frame)
+	make("UIStroke", { Color = Color3.fromHex(HUE.goals), Thickness = 3 }, frame)
 	local fill = make("Frame", { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, frame)
-	fill.BackgroundColor3 = Color3.fromRGB(90, 200, 120)
+	fill.BackgroundColor3 = Color3.fromHex(HUE.goals)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, fill)
 	local label = make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true }, frame)
 	label.BackgroundTransparency = 1
 	make("UITextSizeConstraint", { MinTextSize = 14 }, label)
@@ -435,7 +1106,7 @@ task.spawn(function()
 					then os.clock() + 0.6
 					else flashUntil[i]
 				local lit = goal.effect == "pulse" or os.clock() < (flashUntil[i] or 0)
-				slot.label.Text = `{goal.horizon}: {goal.text}`
+				slot.label.Text = `{goal.horizon}: {goal.text}  {math.floor(goal.fill * 100)}%`
 				slot.fill.Size = UDim2.fromScale(goal.fill, 1)
 				slot.frame.BackgroundColor3 = if lit then glow else slot.idle
 			end
@@ -445,14 +1116,10 @@ task.spawn(function()
 end)
 -- Session summary (#295 part 20): what this session earned and the gap to the next zone or
 -- rebirth, one tap away whenever the player pauses; tap again to close.
-local sessionPanel = make("TextLabel", {
-	TextScaled = true,
-	Visible = false,
-}, gui, Slots.panel)
-make("UITextSizeConstraint", { MinTextSize = 14 }, sessionPanel)
-roots.session = sessionPanel
-local settingsRows = section(access.root, 100) -- under the accessibility rows
-button(Rules.SESSION.button, settingsRows, function()
+local goalsCard, goalsList = list(Rules.SESSION.button, HUE.goals)
+roots.goals = goalsCard
+local SESSION_ICONS = { "⚡", "🎯", "🌙" }
+button(Rules.SESSION.button, Slots.sessionButton, function()
 	local stats = player:FindFirstChild("leaderstats")
 	local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
 	local seen = { balance = if balance then balance.Value else 0, unlocked = {} }
@@ -465,24 +1132,39 @@ button(Rules.SESSION.button, settingsRows, function()
 		Rules.sessionMilestone(Config, seen),
 		Rules.OFFLINE.cap
 	)
-	sessionPanel.Text = table.concat(lines, "\n")
-	Panels.toggle(roots, "session")
-end)
+	for _, child in goalsList:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	heading(goalsList, 1, "Next up")
+	for i, goal in railShown do
+		infoRow(goalsList, 1 + i, "🏁", `{goal.horizon}: {goal.text}`, HUE.zone, goal.fill)
+	end
+	heading(goalsList, 20, "This session")
+	for i, line in lines do
+		infoRow(goalsList, 20 + i, SESSION_ICONS[i] or "⭐", line, HUE.goals)
+	end
+	Panels.toggle(roots, "goals")
+end, HUE.goals)
 
 -- Free daily spin (#295 come-back hooks): earned by a few minutes of play each server day, shown
 -- with its odds before the tap; the server rolls and pays, the client only asks and celebrates.
--- Both sit in the Daily menu, under the streak (the streak panel never opens by itself).
+-- Both sit in the Daily card, under the streak (the streak panel never opens by itself).
 remotes:WaitForChild("StreakSync")
 local streakPanel =
 	StreakPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
 local spinRows = section(streakPanel.root, 100)
 local spinButton = button("", spinRows, function()
 	remotes.Spin:FireServer()
-end)
+end, HUE.spin)
+for _, row in DailySpin.rows(Rules.SPIN.prizes) do
+	make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row }, spinRows)
+end
 local function refreshSpin()
 	local left = player:GetAttribute("SpinLeft")
 	local text = Rules.SPIN_TEXT
-	spinButton.Visible = left ~= nil and left >= 0
+	spinButton.Parent.Visible = left ~= nil and left >= 0
 	spinButton.Text = if left == 0
 		then text.ready
 		else string.format(
@@ -492,20 +1174,12 @@ local function refreshSpin()
 end
 player:GetAttributeChangedSignal("SpinLeft"):Connect(refreshSpin)
 refreshSpin()
-for _, row in DailySpin.rows(Rules.SPIN.prizes) do
-	make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row }, spinRows)
-end
 remotes:WaitForChild("SpinResult").OnClientEvent:Connect(function(name: string, amount: number)
 	local jackpot = name == Rules.SPIN.prizes[#Rules.SPIN.prizes].name
 	local kind = if jackpot then "wow" else "reward"
 	Feedback.play(gui, "Spin", kind, { amount = amount, target = spinButton, settings = settings })
-	local currency = Config.train.currency
-	note(
-		"spin",
-		string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), currency),
-		nil,
-		4
-	)
+	local paid = Config.train.currency
+	note("spin", string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), paid), nil, 4)
 end)
 
 -- DEV-only tuning overlay (#587): Studio or the DEV place; read-only, so nothing reaches the server.
@@ -560,7 +1234,8 @@ local function refreshOdds()
 	local shown = currentEgg()
 	local pool = Rules.eggPool(Config, shown.id)
 	local collection = Collectibles.new(pool)
-	egg.Text = `{shown.name} {Rules.abbreviate(shown.cost)}`
+	eggItem.name.Text = shown.name
+	refreshPrices()
 	for _, child in odds:GetChildren() do
 		if child:IsA("GuiObject") then
 			child:Destroy()
@@ -586,14 +1261,12 @@ local function refreshOdds()
 		meter.Text = string.format(Rules.PITY_TEXT, rarer.name, left)
 	end
 	for _, pet in pool.collectibles do
-		local price = RandomPolicy.directPrice(collection, pet.id, shown.cost) :: number
-		local entry = make("TextButton", { Size = UDim2.new(1, 0, 0, 44), TextScaled = true }, odds)
-		entry.Text = `Buy {pet.name} {Rules.abbreviate(price)}`
-		entry.Activated:Connect(function()
+		local petPrice = RandomPolicy.directPrice(collection, pet.id, shown.cost) :: number
+		button(`Buy {pet.name} {Rules.abbreviate(petPrice)}`, odds, function()
 			remotes.BuyPet:FireServer(pet.id)
-		end)
+		end, HUE.pets)
 	end
-	egg.Visible = player:GetAttribute("EggRestricted") ~= true
+	eggItem.row.Visible = player:GetAttribute("EggRestricted") ~= true
 end
 player:GetAttributeChangedSignal("Luck"):Connect(refreshOdds)
 player:GetAttributeChangedSignal("EggRestricted"):Connect(refreshOdds)
@@ -606,6 +1279,7 @@ refreshOdds()
 
 -- Leaderboard panel (#324): one tab per configured board, served by the server's
 -- guarded LeaderboardRequest remote; opens by touch or the device action binding.
+local settingsRows = section(access.root, 100) -- under the settings rows
 if Config.leaderboards and #Config.leaderboards > 0 then
 	local boards = {}
 	for _, def in Config.leaderboards do
@@ -613,8 +1287,14 @@ if Config.leaderboards and #Config.leaderboards > 0 then
 	end
 	local host = { gui = gui, cas = ContextActionService, menu = true }
 	local leaders = LeaderboardPanel.mount(remotes, { boards = boards }, host)
-	roots.board = hosted(leaders.root)
-	button(LeaderboardPanel.STRINGS.open, settingsRows, leaders.toggle)
+	local boardCard, boardList = list(LeaderboardPanel.STRINGS.open, HUE.zone)
+	leaders.root.Parent, leaders.root.Size = boardList, UDim2.new(1, 0, 0, 0)
+	leaders.root.AutomaticSize, leaders.root.Visible = Enum.AutomaticSize.Y, true
+	leaders.root.BackgroundTransparency = 1
+	roots.board = boardCard
+	button(LeaderboardPanel.STRINGS.open, settingsRows, function()
+		Panels.toggle(roots, "board")
+	end, HUE.zone)
 end
 
 -- The pet index under the pets (silhouettes, completion and set bonus).
@@ -626,21 +1306,28 @@ local function refreshPanel()
 			child:Destroy()
 		end
 	end
-	for _, set in StatusScreens.index(Rules.sets(Config), Rules.owned(held)) do
-		local names = {}
-		for _, entry in set.entries do
-			table.insert(names, entry.text)
-		end
-		make("TextLabel", {
-			Size = UDim2.new(1, 0, 0, 32),
-			TextScaled = true,
-			Text = `{set.name} {set.count} ({set.percent}%) {set.bonus}`,
-		}, board)
-		make(
-			"TextLabel",
-			{ Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = table.concat(names, ", ") },
-			board
+	for n, set in StatusScreens.index(Rules.sets(Config), Rules.owned(held)) do
+		infoRow(
+			board,
+			n * 10,
+			"★",
+			`{set.name} set {set.count}  ·  {set.bonus}`,
+			HUE.pets,
+			set.percent / 100
 		)
+		local tiles = make("Frame", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = n * 10 + 1,
+		}, board)
+		grid(tiles)
+		for i, entry in set.entries do
+			local hex = if entry.silhouette
+				then HUE.locked
+				else RewardFx.rarityColour(Config.collection.rarities, entry.rarity)
+			tile(tiles, i, entry.text, entry.rarity, hex, false)
+		end
 	end
 end
 remotes.InventorySync.OnClientEvent:Connect(function(synced)
@@ -665,12 +1352,42 @@ remotes.Hooks.OnClientEvent:Connect(function(_kind: string, amount: number)
 	note("away", text, nil, 6)
 end)
 
--- Top-bar menus (#585, #722): the only menu buttons, each icon counting what is new (Cues
--- dots); opening one clears its count and closes any other panel. TopbarPlus (vendored,
--- MPL-2.0) draws the icons, gamepad-selectable. Pets owned at join count as seen.
+-- Top-bar menus (#585, #722): the shop, the pet index and the daily streak, each icon counting
+-- what is new (Cues dots); opening one clears its count and closes any other panel. TopbarPlus
+-- (vendored, MPL-2.0) draws the icons, gamepad-selectable. Pets owned at join count as seen.
 local cueState, cues, known = Cues.new(), {}, {}
 -- Daily streak and live events: StreakSync in, ClaimStreak out (#335); the Daily icon opens it.
-roots.daily, roots.settings = hosted(streakPanel.root), hosted(access.root)
+-- The Daily card (mounted with the spin above): the top-bar Daily opens it, and a waiting
+-- claim is a badge, never a pop-up (#722).
+Fit.apply(streakPanel.root, Slots.panel)
+make("UISizeConstraint", { MaxSize = Vector2.new(480, 560) }, streakPanel.root)
+dress(streakPanel.root, HUE.shop, 34)
+streakPanel.root.ZIndex = 10
+roots.daily = streakPanel.root
+local settingsButton = gui:FindFirstChild("AccessibilityButton")
+if settingsButton then
+	dress(settingsButton :: any, HUE.spin)
+end
+local settingsCard = access.root
+if settingsCard then
+	local card = settingsCard :: any
+	card.AnchorPoint, card.Position = Vector2.new(1, 0), UDim2.new(1, -8, 0, 64) -- device-check: ignore (inside a slot-placed card)
+	card.Size, card.AutomaticSize, card.ZIndex = UDim2.fromOffset(300, 0), Enum.AutomaticSize.Y, 10
+	local cardHeading = card:FindFirstChild("Title")
+	if cardHeading then
+		cardHeading.Text = Rules.MENU_TEXT.settings -- one name for the button and its card
+	end
+	dress(card, HUE.spin, 46)
+	local rows = settingsCard:FindFirstChildOfClass("UIListLayout")
+	if rows then
+		rows.SortOrder = Enum.SortOrder.LayoutOrder -- title first, then the rows
+	end
+	local title = settingsCard:FindFirstChild("Title")
+	if title then
+		(title :: any).LayoutOrder = -1
+	end
+	roots.settings = settingsCard
+end
 Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)
@@ -712,7 +1429,7 @@ local topbar = Topbar.mount(
 		return cues
 	end
 )
--- Shop and Index by key and pad too (the press only); their icons are the touch buttons.
+-- Shop and Index by key and pad too (the press only).
 for menu, root in { shop = "shop", index = "pets" } do
 	local key, pad = table.unpack(Rules.MENU_KEYS[menu])
 	Actions.bind(ContextActionService, `Menu_{menu}`, {
@@ -741,8 +1458,7 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	joined = true
 	topbar.sync()
 end)
--- A waiting claim is a badge on the Daily icon until opened, plus a short notice; never a
--- panel over play.
+-- A claim waiting on the panel dots the Daily icon until opened.
 remotes.StreakSync.OnClientEvent:Connect(function(view)
 	if view.ready then
 		table.insert(cues, Cues.dot(`daily:{view.day}`, "menu:daily"))
@@ -752,5 +1468,6 @@ remotes.StreakSync.OnClientEvent:Connect(function(view)
 	end
 end)
 
-Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- server-driven first-minute hints
+local hint = Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- first-minute hints
+dress(hint, HUE.train)
 gui.Parent = player:WaitForChild("PlayerGui")

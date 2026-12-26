@@ -18,6 +18,7 @@ AccessibilityPanel.STRINGS = {
 	textScale = "Text size",
 	reducedMotion = "Reduced motion",
 	cameraShake = "Camera shake",
+	soundEffects = "Sound effects",
 	on = "On",
 	off = "Off",
 }
@@ -73,7 +74,7 @@ function AccessibilityPanel.rows(
 			next = scales[index % #scales + 1],
 		},
 	}
-	for _, key in { "reducedMotion", "cameraShake" } do
+	for _, key in { "reducedMotion", "cameraShake", "soundEffects" } do
 		local value: boolean = (settings :: any)[key]
 		table.insert(rows, {
 			key = key,

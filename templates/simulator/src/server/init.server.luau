@@ -257,9 +257,14 @@ task.spawn(function()
 			onboarding.tick(player)
 			onboarding.publish(player)
 			local data = saves.get(player)
+			-- autoTrain: true taps once a second; a number taps that many times (Turbo Clicker);
+			-- owned passes stack.
 			for _, pass in Config.monetization.passes do
-				if data and pass.perk.autoTrain and passes.owns(player, pass.id) then
-					train(player, data)
+				local taps = pass.perk.autoTrain
+				if data and taps and passes.owns(player, pass.id) then
+					for _ = 1, if taps == true then 1 else math.floor(taps) do
+						train(player, data)
+					end
 				end
 			end
 		end
