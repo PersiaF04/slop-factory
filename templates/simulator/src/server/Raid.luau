@@ -8,7 +8,7 @@ export type Deps = {
 	pay: (player: Player, currency: string, amount: number) -> (), -- through the economy
 	income: (player: Player) -> number, -- the player's own Breeze per second
 	placeId: number?, -- the Dev place keeps the event always on
-	canDive: ((player: Player) -> boolean)?, -- owns the Hammer; default false
+	canDive: ((player: Player) -> boolean)?, -- flies the owned Hammer; default false
 	spawn: ((count: number) -> ())?, -- builds the raid's shields
 	broke: ((index: number, helpers: { Player }) -> ())?,
 	ended: ((won: boolean, joined: { Player }) -> ())?,
