@@ -9,6 +9,7 @@
       "Simulator": {
         "$className": "Folder",
         "Gust": { "$path": "../../templates/simulator/src/shared/Gust.luau" },
+        "KiteTiers": { "$path": "../../templates/simulator/src/shared/KiteTiers.luau" },
         "Rules": { "$path": "../../templates/simulator/src/shared/Rules.luau" },
         "Skin": { "$path": "../../templates/simulator/src/shared/Skin.luau" },
         "Slots": { "$path": "../../templates/simulator/src/shared/Slots.luau" },
