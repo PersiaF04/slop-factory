@@ -9,6 +9,7 @@
       "Simulator": {
         "$className": "Folder",
         "EventEgg": { "$path": "../../templates/simulator/src/shared/EventEgg.luau" },
+        "EventKites": { "$path": "../../templates/simulator/src/shared/EventKites.luau" },
         "EventQuests": { "$path": "../../templates/simulator/src/shared/EventQuests.luau" },
         "Gust": { "$path": "../../templates/simulator/src/shared/Gust.luau" },
         "RebirthPerks": { "$path": "../../templates/simulator/src/shared/RebirthPerks.luau" },
