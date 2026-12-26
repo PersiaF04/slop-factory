@@ -76,6 +76,7 @@ local SPECS = {
 	Rush = require("./Rush.spec"),
 	MiniGames = require("./MiniGames.spec"),
 	SpawnPerks = require("./SpawnPerks.spec"),
+	SpawnPerksWorld = require("./SpawnPerksWorld.spec"),
 	Pinata = require("./Pinata.spec"),
 	Event = require("./Event.spec"),
 	EventEgg = require("./EventEgg.spec"),

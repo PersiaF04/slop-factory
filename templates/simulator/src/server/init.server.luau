@@ -74,6 +74,7 @@ local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Catch = require(script.Catch)
 local CritterEgg = require(script.CritterEgg)
 local Patchwork = require(script.Patchwork)
+local SpawnPerks = require(script.SpawnPerks)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -580,6 +581,10 @@ task.spawn(function()
 				incomeOf[player] = gainOf(player, saved) * Rules.OFFLINE.trainsPerSecond
 				player:SetAttribute("BoostBreeze", Rules.boostLeft(saved, "breeze", os.time()))
 				player:SetAttribute("BoostLuck", Rules.boostLeft(saved, "luck", os.time()))
+				if Rules.spawnPerks(Config) then -- spawn perks (#888): the HUD's orb and potion
+					player:SetAttribute("SpawnOrb", Rules.orbLeft(Config, saved, os.time()))
+					player:SetAttribute("PotionPrice", Rules.potionPrice(Config, saved))
+				end
 				player:SetAttribute(
 					"EquipSlots",
 					Rules.equipSlots(Config, held.slots, passSlots[saved])
@@ -1095,6 +1100,25 @@ end
 local plazaSpawn = world.root.Plaza:FindFirstChild("Spawn")
 if mapped("Spawn") and plazaSpawn then
 	plazaSpawn.Enabled = false
+end
+-- Spawn perks (#888): the 2x Breeze orb and the 2x Luck potion stand at the live spawn pad.
+local spawnPad: any = mapped("Spawn") or plazaSpawn
+if Rules.spawnPerks(Config) and spawnPad then
+	local perks = SpawnPerks.build(Config, Rules, rbx, world.root, spawnPad.CFrame)
+	SpawnPerks.wire(Config, Rules, perks, {
+		rbx = rbx,
+		data = saves.get,
+		economy = economy,
+		player = function(hit)
+			return hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+		end,
+		now = os.time,
+		taken = function(player) -- the HUD sees the new cooldown and price at once
+			local data = saves.get(player)
+			player:SetAttribute("SpawnOrb", Rules.orbLeft(Config, data, os.time()))
+			player:SetAttribute("PotionPrice", Rules.potionPrice(Config, data))
+		end,
+	})
 end
 -- A bridge from the arcade plaza to the map's hub: head for the hub's spawns and stop at the
 -- first walkable ground the map has under that line (level with the plaza, not a lower rim),
