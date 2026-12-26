@@ -1733,10 +1733,20 @@ local questBody = section(questList, 2)
 local questTab = "daily"
 local questSlates: any = nil
 -- The Tempest questline (#981) rides the card as a third tab while the event runs;
--- EventQuestSync pushes the slate, ClaimEventQuest pays a finished step once.
-local eventQuestSync = remotes:WaitForChild("EventQuestSync") :: RemoteEvent
-local claimEventRemote = remotes:WaitForChild("ClaimEventQuest") :: RemoteEvent
+-- EventQuestSync pushes the slate, ClaimEventQuest pays a finished step once. Both remotes
+-- exist only when the spec has an event — gate the lookups or the card stalls other games.
+local eventQuestSync = if Config.event
+	then remotes:WaitForChild("EventQuestSync") :: RemoteEvent
+	else nil
+local claimEventRemote = if Config.event
+	then remotes:WaitForChild("ClaimEventQuest") :: RemoteEvent
+	else nil
 local eventSlate: { any } = {}
+local function claimEventQuest(id: string)
+	if claimEventRemote then
+		claimEventRemote:FireServer(id)
+	end
+end
 
 -- The tab row picks which slate fills the card; the reset countdown heads its rows.
 local tabRow = make("Frame", {
@@ -1846,7 +1856,7 @@ renderQuests = function()
 					`{text.claim}: {Rules.eventReward(q.reward)}`,
 					questBody,
 					function()
-						claimEventRemote:FireServer(q.id)
+						claimEventQuest(q.id)
 						sfx.play("buy")
 						Feedback.play(gui, "Quest", "reward", {
 							amount = q.reward.amount or 0,
@@ -1916,12 +1926,14 @@ questSync.OnClientEvent:Connect(function(slates)
 	questSlates = slates
 	renderQuests()
 end)
-eventQuestSync.OnClientEvent:Connect(function(rows)
-	if type(rows) == "table" then
-		eventSlate = rows
-	end
-	renderQuests()
-end)
+if eventQuestSync then
+	eventQuestSync.OnClientEvent:Connect(function(rows)
+		if type(rows) == "table" then
+			eventSlate = rows
+		end
+		renderQuests()
+	end)
+end
 
 -- Sky Journey card (#852 lane E): a plain list a player reads at a glance — what earns
 -- points, the next step with its prize, a points bar and a Claim button, then the next few
