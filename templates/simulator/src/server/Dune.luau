@@ -30,6 +30,11 @@ export type Deps = {
 	wurmPath: any, -- the shared WurmPath module
 	income: (player: Player, data: any) -> number, -- the player's own Breeze per second
 	eventQuests: any, -- the EventQuests module, run on the dune view by DuneQuests
+	critterEgg: any, -- the CritterEgg module and its EventEgg rules, run on the dune view
+	eventEgg: any,
+	inventory: any,
+	random: () -> number,
+	restricted: (player: Player) -> boolean, -- the paid-random-item gate
 }
 
 function Dune.start(deps: Deps): any
@@ -175,6 +180,37 @@ function Dune.start(deps: Deps): any
 		end)
 		prompt.Parent = chest
 	end
+	-- The Dune Critter Egg (pity every 25) and the three kites, for earned Spice only, while the
+	-- event runs here. A hatch lands on the notice line by name; no trades run in this place.
+	local function on(): boolean
+		return (deps.rules.event(config, os.time(), deps.placeId))
+	end
+	local egg = deps.critterEgg.new(config, deps.rules, deps.eventEgg, {
+		economy = deps.economy,
+		inventory = deps.inventory,
+		on = on,
+		random = deps.random,
+		held = function()
+			return false
+		end,
+		hatched = function(player, _data, id)
+			sync:FireClient(player, "hatch", (deps.rules.pet(config, id) or {}).name or id)
+		end,
+		sync = function() end,
+		restricted = deps.restricted,
+	})
+	deps.remote("HatchEventEgg", { "boolean" }, egg.hatch)
+	deps.remote("BuyEventKite", { "string(1,40)" }, function(player, data, id)
+		if deps.eventKites.buy(config, deps.economy, player, data, id, on()) then
+			player:SetAttribute("EventKites", deps.eventKites.owned(config, data))
+		end
+	end)
+	deps.remote("EquipEventKite", { "string(1,40)?" }, function(player, data, id)
+		if deps.eventKites.equip(config, data, id) then
+			player:SetAttribute("EventKite", data.eventKite)
+		end
+	end)
+
 	-- One poll of every player (init.server runs it each DuneLoot.POLL s; specs by hand).
 	local function poll()
 		local now = deps.serverNow()
@@ -234,6 +270,7 @@ function Dune.start(deps: Deps): any
 		wurm = wurm,
 		rings = rings,
 		ground = ground,
+		egg = egg,
 	}
 end
 
