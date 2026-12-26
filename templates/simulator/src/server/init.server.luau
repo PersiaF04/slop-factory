@@ -50,6 +50,7 @@ local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
 local RewardFx = require(Framework.RewardFx)
 local Text = require(Framework.Text)
+local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
 local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
@@ -99,7 +100,7 @@ local analytics = Analytics.new()
 -- The spec's social block: friends in the server boost training, invites pay once per save.
 local social =
 	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
-local collection = Collectibles.new(Config.collection)
+local collection = Collectibles.new(EventEgg.collection(Config)) -- with event critters (#981)
 -- Rebirth milestone perks (#976): the effects a save's rebirth count holds, spec-driven.
 local function perksOfData(data: any): any
 	return RebirthPerks.forRebirths(Config, (data and data.rebirths) or 0)
