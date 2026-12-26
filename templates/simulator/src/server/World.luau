@@ -180,6 +180,7 @@ function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any
 			local chest =
 				block(course, "ObbyChest", v(4, 3, 3), at(px, py + 2.5, pz), palette.accent)
 			chest:SetAttribute("Zone", zone.id)
+			label(chest, rules.OBBY.label)
 			chests[zone.id] = chest
 		end
 	end

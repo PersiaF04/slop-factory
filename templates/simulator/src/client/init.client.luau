@@ -1277,7 +1277,20 @@ notice.BackgroundTransparency = 0
 make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
 local NOTICES, notes =
-	{ "reveal", "pull", "perfect", "spin", "away", "afk", "gift", "daily", "rush", "gust" }, {}
+	{
+		"reveal",
+		"pull",
+		"perfect",
+		"spin",
+		"away",
+		"afk",
+		"gift",
+		"daily",
+		"rush",
+		"gust",
+		"pinata",
+	},
+	{}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
 	if text and seconds then
@@ -2052,6 +2065,15 @@ player:GetAttributeChangedSignal("GustCombo"):Connect(function()
 	end
 	perfects = combo
 end)
+-- Storm Piñata (#888): the shared click count rides the notice pill — hits left while
+-- the window is open, then the burst line while the orbs rain down.
+local pinataLeft: number? = nil
+if Rules.minigames(Config).pinata then
+	remotes:WaitForChild("PinataSync").OnClientEvent:Connect(function(state: any)
+		pinataLeft = state and state.left
+	end)
+end
+
 -- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
 task.spawn(function()
 	while true do
@@ -2060,6 +2082,17 @@ task.spawn(function()
 		local on = Rules.rush(Config, now)
 		rushBoard.Visible = on
 		note("rush", if on then Rules.rushBanner(Config, now) else nil, "#9ecbff")
+		note(
+			"pinata",
+			if pinataLeft and pinataLeft > 0
+				then string.format(Rules.PINATA_TEXT.left, pinataLeft)
+				elseif pinataLeft == 0 then string.format(
+					Rules.PINATA_TEXT.burst,
+					Rules.PINATA_TEXT.name
+				)
+				else nil,
+			"#a8bcf0"
+		)
 		task.wait(1)
 	end
 end)
