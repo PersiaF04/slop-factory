@@ -162,4 +162,73 @@ function PaperUi.kiteButton(
 		end
 end
 
+PaperUi.NODE = 24 -- px across a journey node at UIScale 1: room for "50" at the 14 px floor
+
+-- The Sky Journey HUD path (#852 E): `size` nodes on a winding string, the next prize's text
+-- and a kite Claim button (shown only once the next node is reached). The caller passes
+-- player-facing text from its spec or string table. Returns the path and
+-- `set(node?, reached, progress, total, prize?)`, fed straight from the template's
+-- `SkyJourney.next`: claimed nodes are filled, the next fills by its progress, later ones wait.
+function PaperUi.journeyPath(
+	env: Ui.Env,
+	opts: {
+		name: string,
+		size: number,
+		claimText: string,
+		onClaim: (() -> ())?,
+	}
+): (any, (number?, boolean, number, number, string?) -> ())
+	local rbx, theme = env.rbx, env.theme
+	local path = rbx.Instance.new("Frame")
+	path.Name, path.BackgroundTransparency = opts.name, 1
+	local track = rbx.Instance.new("Frame")
+	track.Name, track.BackgroundTransparency = "Track", 1
+	track.Size = rbx.UDim2.new(1, -96, 1, 0) -- the Claim kite sits to the right
+	track.Parent = path
+	local nodes = {}
+	for i, at in PaperCraft.winding(opts.size) do
+		local node = rbx.Instance.new("Frame")
+		node.Name, node.AnchorPoint = `Node{i}`, rbx.Vector2.new(0.5, 0.5)
+		Ui.face(env, node, theme.shade, PaperUi.NODE // 2)
+		node.Position = rbx.UDim2.fromScale(at[1], at[2])
+		node.Size = rbx.UDim2.fromOffset(PaperUi.NODE, PaperUi.NODE)
+		local fill = strip(env, node, theme.accent, 0, 0, 0, 0)
+		fill.Name, fill.Size = "Fill", rbx.UDim2.fromScale(0, 1)
+		local round = rbx.Instance.new("UICorner") -- the fill stays inside the round node
+		round.CornerRadius, round.Parent = rbx.UDim.new(0, PaperUi.NODE // 2), fill
+		local number = rbx.Instance.new("TextLabel")
+		number.Name, number.BackgroundTransparency = "Number", 1
+		number.Size = rbx.UDim2.fromScale(1, 1)
+		Ui.ink(env, number, "small")
+		number.Parent = node
+		node.Parent = track
+		nodes[i] = node
+	end
+	local prize = rbx.Instance.new("TextLabel")
+	prize.Name, prize.BackgroundTransparency = "Prize", 1
+	prize.AnchorPoint, prize.Position = rbx.Vector2.new(1, 1), rbx.UDim2.fromScale(1, 0)
+	prize.Size = rbx.UDim2.fromOffset(96, theme.text.small + 4)
+	Ui.ink(env, prize, "small")
+	prize.Parent = path
+	local claim, button =
+		PaperUi.kiteButton(env, { name = "Claim", text = opts.claimText, onTap = opts.onClaim })
+	claim.AnchorPoint, claim.Position = rbx.Vector2.new(1, 0.5), rbx.UDim2.fromScale(1, 0.5)
+	claim.Size = rbx.UDim2.fromOffset(88, 44) -- the 44 px touch target
+	claim.Visible, button.Active = false, false -- until `set` says the node is reached
+	claim.Parent = path
+	return path,
+		function(node: number?, reached: boolean, progress: number, total: number, text: string?)
+			local first = PaperCraft.journeyStart(node, total, opts.size)
+			for i, dot in nodes do
+				local k = first + i - 1
+				dot.Visible = k <= total
+				dot:FindFirstChild("Number").Text = tostring(k)
+				local x = if node == nil or k < node then 1 elseif k == node then progress else 0
+				dot:FindFirstChild("Fill").Size = rbx.UDim2.fromScale(math.clamp(x, 0, 1), 1)
+			end
+			prize.Text = text or ""
+			claim.Visible, button.Active = reached, reached
+		end
+end
+
 return PaperUi

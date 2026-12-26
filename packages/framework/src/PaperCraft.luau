@@ -77,4 +77,26 @@ function PaperCraft.bows(progress: number, count: number): { full: number, part:
 	return { full = full, part = if full >= count then 0 else filled - full }
 end
 
+PaperCraft.WIND = 0.3 -- how far a journey path winds above and below its centre line (of height)
+
+-- Where `count` nodes sit on a winding journey path: { x, y } as fractions of its box. x steps
+-- evenly from 0 to 1; y swings one and a half waves around the middle, so the path snakes
+-- across the HUD like a kite tail rather than running in a straight bar.
+function PaperCraft.winding(count: number): { { number } }
+	local out = {}
+	for i = 1, count do
+		local f = if count > 1 then (i - 1) / (count - 1) else 0.5
+		table.insert(out, { f, 0.5 - PaperCraft.WIND * math.sin(3 * math.pi * f) })
+	end
+	return out
+end
+
+-- The first of `size` nodes a journey path shows, out of `total`, for the next node to claim
+-- (nil once all are claimed): one claimed node stays in view behind the next, and the window
+-- never runs past the end of the track.
+function PaperCraft.journeyStart(nextNode: number?, total: number, size: number): number
+	local last = math.max(1, total - size + 1)
+	return if nextNode then math.clamp(nextNode - 1, 1, last) else last
+end
+
 return PaperCraft

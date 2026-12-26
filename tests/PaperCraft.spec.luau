@@ -75,4 +75,27 @@ return function(t)
 		t.expect(PaperCraft.bows(3, 5).full == 5, "past 1 clamps to full")
 		t.expect(PaperCraft.bows(0.6, 5).full == 3, "exact bow boundaries count as full")
 	end)
+
+	t.test("a journey path winds evenly left to right inside its box", function()
+		local at = PaperCraft.winding(7)
+		t.expect(#at == 7 and at[1][1] == 0 and at[7][1] == 1, "spans the box")
+		local up, down = false, false
+		for i, p in at do
+			t.expect(p[2] >= 0.5 - PaperCraft.WIND - 1e-9 and p[2] <= 0.5 + PaperCraft.WIND + 1e-9)
+			if i > 1 then
+				t.expect(math.abs(p[1] - at[i - 1][1] - 1 / 6) < 1e-9, "even steps")
+			end
+			up, down = up or p[2] < 0.4, down or p[2] > 0.6
+		end
+		t.expect(up and down, "it winds both ways")
+		t.expect(PaperCraft.winding(1)[1][1] == 0.5, "one node sits in the middle")
+	end)
+
+	t.test("the journey window keeps one claimed node behind the next", function()
+		t.expect(PaperCraft.journeyStart(1, 50, 5) == 1, "the start of the track")
+		t.expect(PaperCraft.journeyStart(10, 50, 5) == 9, "node 9 behind node 10")
+		t.expect(PaperCraft.journeyStart(49, 50, 5) == 46, "never past the end")
+		t.expect(PaperCraft.journeyStart(nil, 50, 5) == 46, "a finished track shows its end")
+		t.expect(PaperCraft.journeyStart(2, 3, 5) == 1, "a track shorter than the window")
+	end)
 end
