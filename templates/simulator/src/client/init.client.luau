@@ -26,6 +26,7 @@ local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
+local Skin = require(ReplicatedStorage.Simulator.Skin)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
 local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -38,6 +39,30 @@ local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
+-- One look for every node, the framework panels' too (#722): see Skin.luau.
+local look = {
+	font = (Enum.Font :: any)[style.font],
+	corner = UDim.new(0, Style.corner(style)),
+	title = Style.text(style, "title"),
+}
+local skinEnv = {
+	new = function(className: string, parent: any): any
+		local made = Instance.new(className :: any)
+		made.Parent = parent
+		return made
+	end,
+	color = Color3.fromHex,
+	hex = function(value: Color3): string
+		return value:ToHex()
+	end,
+}
+local function skin(node: Instance)
+	Skin.apply(node, look, skinEnv)
+end
+local shade = Color3.fromHex(Skin.PANEL)
+gui.DescendantAdded:Connect(function(node)
+	task.defer(skin, node) -- once its own constraints are in
+end)
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
 -- which Feedback plays honour (#340).
@@ -66,7 +91,6 @@ local function make(
 		(instance :: any)[key] = value
 	end
 	if instance:IsA("TextLabel") or instance:IsA("TextButton") then
-		(instance :: any).Font = (Enum.Font :: any)[style.font]
 		local stroke = Instance.new("UIStroke")
 		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
 			style.outline, Enum.ApplyStrokeMode.Border, instance
@@ -80,7 +104,6 @@ local function button(text: string, at: Fit.Slot | Instance, onClick: () -> ()):
 	local slot = if typeof(at) == "Instance" then nil else at
 	local parent = if typeof(at) == "Instance" then at else gui
 	local b = make("TextButton", { Text = text, TextScaled = true }, parent, slot)
-	make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, b)
 	if not slot then
 		b.Size = UDim2.new(1, 0, 0, 44)
 	end
@@ -275,7 +298,7 @@ local theirs = make("TextLabel", {
 local confirm = button("Confirm", trading, function()
 	remotes.TradeConfirm:FireServer()
 end)
-local idle = confirm.BackgroundColor3
+local idle = Color3.fromHex(Skin.BUTTON)
 local cancel = button("Cancel", trading, function()
 	remotes.TradeCancel:FireServer()
 end)
@@ -308,7 +331,6 @@ local function refreshPets()
 end
 -- Notices share one line under the rail, the most urgent first: this player's hatch reveal,
 -- other players' rare pulls, spin wins, offline earnings, the daily claim, Gust Hour (#722).
-local shade = Color3.fromRGB(30, 34, 60)
 local notice = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.notice)
 make("UITextSizeConstraint", { MinTextSize = 14 }, notice)
 local NOTICES, notes = { "reveal", "pull", "spin", "away", "daily", "gust" }, {}
