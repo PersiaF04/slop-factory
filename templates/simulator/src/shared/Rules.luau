@@ -176,8 +176,40 @@ function Rules.luck(config: any, owns: (passId: number) -> boolean): number
 end
 
 -- Equip slots: the spec's base, the rebirth critterSlot perks and the +3 Pet Slots pass.
-function Rules.equipSlots(config: any, rebirthSlots: number, passSlots: number): number
-	return config.inventory.slots + rebirthSlots + passSlots
+function Rules.equipSlots(config: any, rebirthSlots: number, passSlots: number, data: any?): number
+	local index = if data then Rules.indexBuff(config, data).slots else 0 -- #888 milestones
+	return config.inventory.slots + rebirthSlots + passSlots + index
+end
+
+-- Index milestones (#888, spec `index.milestones`, optional: read untyped): holding `at`
+-- different critters (the Index's own count, Rules.owned) adds `breeze` to training (its own
+-- `index` multiplier source) and `slots` to the equip slots. Every milestone reached stacks.
+function Rules.indexCount(data: any): number
+	local count = 0
+	for _ in Rules.owned(data.inventory) do
+		count += 1
+	end
+	return count
+end
+function Rules.indexBuff(config: any, data: any): { breeze: number, slots: number }
+	local buff, count = { breeze = 0, slots = 0 }, Rules.indexCount(data)
+	for _, milestone in ((config :: any).index or {}).milestones or {} do
+		if count >= milestone.at then
+			buff.breeze += milestone.breeze or 0
+			buff.slots += milestone.slots or 0
+		end
+	end
+	return buff
+end
+-- The next milestone above the save's count (for the Index card's "12 / 25"), nil past the last.
+function Rules.indexNext(config: any, data: any): any?
+	local count = Rules.indexCount(data)
+	for _, milestone in ((config :: any).index or {}).milestones or {} do
+		if count < milestone.at then
+			return milestone
+		end
+	end
+	return nil
 end
 
 -- Rebirth Rocket (`rebirthGain`): a rebirth counts 1 + gain. The count stays whole (zone gates,
@@ -367,6 +399,7 @@ function Rules.stack(
 		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
 		kite = { Workshop.flown(data) }, -- the flown Kite Workshop kite (#852)
 		eventKite = { EventKites.bonus(config, data) },
+		index = { Rules.indexBuff(config, data).breeze }, -- Index milestones (#888)
 	}
 end
 

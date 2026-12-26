@@ -620,6 +620,13 @@ return {
 		starts = 1799431200,
 		window = 300,
 	},
+	index = {
+		milestones = {
+			{ at = 25, breeze = 0.1 },
+			{ at = 50, slots = 1 },
+			{ at = 100, breeze = 0.1, slots = 1 },
+		},
+	},
 	inventory = { capacity = 50, slots = 3 },
 	journey = {
 		growth = 1.06,

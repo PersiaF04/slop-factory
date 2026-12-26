@@ -272,6 +272,23 @@
         "quests": { "type": "array" }
       }
     },
+    "index": {
+      "$comment": "Index milestones (#888): holding `at` different critters adds `breeze` to training and `slots` equip slots; every milestone reached stacks.",
+      "type": "object", "additionalProperties": false, "required": ["milestones"],
+      "properties": {
+        "milestones": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["at"], "minProperties": 2,
+            "properties": {
+              "at": { "type": "integer", "minimum": 1 },
+              "breeze": { "type": "number", "exclusiveMinimum": 0 },
+              "slots": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    },
     "nextUpdate": {
       "$comment": "The next-update countdown board at spawn (#888): `name` of the update, its unix second `at`, and an optional Roblox Experience Event `eventId` whose Notify Me (RSVP) prompt the board offers.",
       "type": "object", "additionalProperties": false, "required": ["name", "at"],

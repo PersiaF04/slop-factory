@@ -240,6 +240,13 @@ spawn:
 # Each Bigger Kite adds +20% training; prices climb 20% a level and reset on rebirth.
 upgrade: { name: Bigger Kite, cost: 25, growth: 1.2, bonus: 0.2 }
 inventory: { capacity: 50, slots: 3 }
+# Index milestones (#888): different critters held. 25 adds +10% Breeze, 50 a critter slot,
+# 100 both again (past today's 58 critters: it waits for fused variants).
+index:
+  milestones:
+    - { at: 25, breeze: 0.1 }
+    - { at: 50, slots: 1 }
+    - { at: 100, breeze: 0.1, slots: 1 }
 # Friends in the server boost training 10% each (up to 3); an invite pays both players Gems once.
 social:
   friendBonus: { perFriend: 0.1, maxFriends: 3 }
