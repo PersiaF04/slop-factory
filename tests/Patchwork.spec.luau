@@ -77,32 +77,99 @@ return function(t)
 		t.expect(not watch.on() and parts[1].CFrame == 1 and parts[2].CFrame == 2, "restored")
 	end)
 
+	-- A small hand-built map: a hub of spawns, two islands, their ZoneSpawns out on the bridges
+	-- (listed out of order), and the template's own tagged Spawn, which must not count.
+	local function map(): (any, any)
+		local new, v = roblox.Instance.new, roblox.Vector3.new
+		local root, zones, bridges = new("Folder"), new("Folder"), new("Folder")
+		zones.Name, bridges.Name, zones.Parent, bridges.Parent = "Zones", "Bridges", root, root
+		local tagged = {}
+		local function part(name: string, at: any, into: any, tag: string?): any
+			local p = new("Part")
+			p.Name, p.Size, p.CFrame, p.Parent = name, v(12, 1, 12), roblox.CFrame.new(at), into
+			table.insert(tagged, { p, tag })
+			return p
+		end
+		for i, node in NODES do
+			local island = new("Model")
+			island.Name, island.WorldPivot = node.name, roblox.CFrame.new(node.at.x, 0, node.at.z)
+			island.Parent = if node.fixed then root else zones
+			if i == 2 then
+				part("Spawn", v(-10, 99.5, 300), island, "Spawn")
+				part("Spawn", v(10, 99.5, 300), island, "Spawn")
+			elseif i > 2 then
+				part("Ground", v(node.at.x + 30, node.at.y, node.at.z), island)
+			end
+		end
+		part("ZoneSpawn", v(2168, 234.5, 72), bridges, "ZoneSpawn"):SetAttribute("zone", 3)
+		part("ZoneSpawn", v(833, 149.5, -231), bridges, "ZoneSpawn"):SetAttribute("zone", 2)
+		part("Spawn", v(0, 0, 0), root.Arcade, "Spawn")
+		return root,
+			{
+				GetTagged = function(_, tag: string)
+					local found = {}
+					for _, each in tagged do
+						if each[2] == tag then
+							table.insert(found, each[1])
+						end
+					end
+					return found
+				end,
+			}
+	end
+
+	t.test("find reads the islands, in zone order, from the map's tags", function()
+		local root, tags = map()
+		local nodes, models =
+			Patchwork.find(tags, roblox, root.Arcade, roblox.Vector3.new(500, 100, 500))
+		t.expect(
+			#nodes == 4 and nodes[1].name == "Arcade" and nodes[1].fixed,
+			"arcade first, fixed"
+		)
+		t.expect(nodes[2].name == "1_Hub" and nodes[2].at.y == 100 and nodes[2].at.x == 0, "hub")
+		t.expect(nodes[3].name == "2_Cliffs" and nodes[4].name == "3_Peak", "zone order")
+		t.expect(nodes[3].at.x == 833 and nodes[3].at.y == 150, "anchored on its ZoneSpawn top")
+		t.expect(#models["2_Cliffs"] == 2 and models.Arcade == nil, "its ZoneSpawn moves with it")
+	end)
+
 	t.test("apply tilts each island about its anchor, stitches it, and undoes exactly", function()
-		local plan = Patchwork.plan(CONFIG, Rules, 1500, 8, NODES)
-		local models, parts, before = {}, {}, {}
-		for _, node in NODES do
-			if not node.fixed then
-				local model = roblox.Instance.new("Model")
-				local part = roblox.Instance.new("Part")
-				part.CFrame = roblox.CFrame.new(node.at.x + 30, node.at.y, node.at.z)
-				part.Parent, models[node.name] = model, model
+		local root, tags = map()
+		local nodes, models =
+			Patchwork.find(tags, roblox, root.Arcade, roblox.Vector3.new(500, 100, 500))
+		local plan = Patchwork.plan(CONFIG, Rules, 1500, 8, nodes)
+		local parts, before = {}, {}
+		for _, part in root:GetDescendants() do
+			if part:IsA("BasePart") then
 				table.insert(parts, part)
 				table.insert(before, part.CFrame)
 			end
 		end
 		local world = roblox.Instance.new("Folder")
 		local undo = Patchwork.apply(plan, models, roblox, world)
-		local hub, moved = plan.islands["1_Hub"], parts[1].CFrame
-		t.expect(moved ~= before[1], "the hub's part moved")
-		local reach = (moved.Position - roblox.Vector3.new(0, 100 + hub.lift, 300)).Magnitude
-		t.expect(math.abs(reach - 30) < 1e-3, "it turned about the hub's anchor")
+		local hub, spawn = plan.islands["1_Hub"], root.Zones["1_Hub"].Spawn
+		local reach = (spawn.CFrame.Position - roblox.Vector3.new(0, 100 + hub.lift, 300)).Magnitude
+		t.expect(math.abs(reach - 10.0125) < 1e-3, "the hub turned about its anchor")
+		local top = (root.Bridges:GetChildren()[2].CFrame * roblox.CFrame.new(0, 0.5, 0)).Position
+		t.expect(math.abs(top.Y - 150 - plan.islands["2_Cliffs"].lift) < 1e-3, "Go lands on top")
+		t.expect(root.Arcade.Spawn.CFrame.Position.Y == 0, "the template's world stays put")
 		local planks = world.PatchworkSky:GetChildren()
 		t.expect(#planks == #plan.seams * Patchwork.SEGMENTS, `{#planks} seam planks`)
 		t.expect(planks[1].Anchored and planks[1].CanCollide, "seams are walkable")
 		undo()
 		for i, part in parts do
-			t.expect(part.CFrame == before[i], `part {i} back exactly`)
+			t.expect(part.CFrame == before[i], `{part.Name} back exactly`)
 		end
 		t.expect(world:FindFirstChild("PatchworkSky") == nil, "the stitches are gone")
+	end)
+
+	t.test("a build that fails partway puts the islands back", function()
+		local root, tags = map()
+		local nodes, models = Patchwork.find(tags, roblox, nil, nil)
+		local spawn = root.Zones["1_Hub"].Spawn
+		local before = spawn.CFrame
+		local plan = Patchwork.plan(CONFIG, Rules, 1500, 8, nodes)
+		plan.seams = { { { x = 0, y = 0, z = 0 }, false :: any } }
+		t.expect(not pcall(Patchwork.apply, plan, models, roblox, roblox.Instance.new("Folder")))
+		t.expect(spawn.CFrame == before, "nothing left moved")
 	end)
 end
