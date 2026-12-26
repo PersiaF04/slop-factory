@@ -50,9 +50,9 @@
       }
     },
     "workshop": {
-      "type": "object", "additionalProperties": false, "required": ["parts"],
+      "type": "object", "additionalProperties": false, "required": ["parts", "dropChance"],
       "$comment": "Kite Workshop (#852 lane F): parts a kite is crafted from, one per slot (simulator Workshop).",
-      "properties": { "parts": { "type": "array", "minItems": 4, "items": {
+      "properties": { "dropChance": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "parts": { "type": "array", "minItems": 4, "items": {
         "type": "object", "additionalProperties": false, "required": ["id", "name", "slot", "rarity", "bonus"],
         "properties": {
           "id": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9_]*$" },
