@@ -69,6 +69,14 @@ function Gust.cue(now: number, seed: number, tuning: Tuning?): Cue
 	return { next = next, progress = progress, perfect = offset >= -t.early and offset <= t.late }
 end
 
+-- The Perfect burst for the `combo`-th Perfect in a row (#852 lane B): its multiplier, as the
+-- server pays it, and a Feedback kind that grows to a wow at the cap.
+function Gust.burst(combo: number, tuning: Tuning?): { mult: number, kind: string }
+	local t = tuning or Gust.TUNING
+	local mult = math.min(t.perfect + combo - 1, t.maxMult)
+	return { mult = mult, kind = if mult >= t.maxMult then "wow" else "reward" }
+end
+
 function Gust.new(): State
 	return { holdAt = nil, combo = 0, paid = nil }
 end
@@ -96,7 +104,7 @@ function Gust.release(state: State, now: number, seed: number, tuning: Tuning?):
 	local offset = now - gust
 	if offset >= -t.early and offset <= t.late then
 		state.combo += 1
-		local mult = math.min(t.perfect + state.combo - 1, t.maxMult)
+		local mult = Gust.burst(state.combo, t).mult
 		return { pays = true, perfect = true, mult = mult, combo = state.combo }
 	end
 	state.combo = 0

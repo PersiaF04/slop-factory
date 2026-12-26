@@ -301,7 +301,7 @@ Rules.SPIN = {
 	},
 }
 -- Gust Riding's Train button (#852): hold to pull, and the cue while a gust is in its window.
-Rules.PULL_TEXT = { hold = "Hold to pull", release = "Release!" }
+Rules.PULL_TEXT = { hold = "Hold to pull", release = "Release!", perfect = "Perfect Pull x%d!" }
 Rules.SPIN_TEXT = { ready = "Free spin!", wait = "Spin in %s", won = "%s: +%s %s" }
 function Rules.spinActive(lastTrain: number?, now: number): boolean
 	return lastTrain ~= nil and now - lastTrain <= Rules.SPIN.active
