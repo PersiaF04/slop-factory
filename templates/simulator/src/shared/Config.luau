@@ -9,7 +9,7 @@ return {
 	uniqueMechanic = "Train wind power to fly kites up three storm zones and hatch sky critters from eggs",
 	saveVersion = 4,
 	currencies = { "Breeze", "Gems" },
-	train = { currency = "Breeze", base = 1, cooldown = 0.2 },
+	train = { currency = "Breeze", base = 1, cooldown = 0.2, gust = false },
 	zones = {
 		{ id = "meadow", name = "Meadow", cost = 0, bonus = 0 },
 		{ id = "cliffs", name = "Windy Cliffs", cost = 5000, bonus = 1 },

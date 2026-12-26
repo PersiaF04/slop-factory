@@ -27,7 +27,8 @@
       "properties": {
         "currency": { "type": "string" },
         "base": { "type": "integer", "minimum": 1 },
-        "cooldown": { "type": "number", "exclusiveMinimum": 0 }
+        "cooldown": { "type": "number", "exclusiveMinimum": 0 },
+        "gust": { "type": "boolean", "$comment": "Gust Riding (#852): Train also takes hold-and-release pulls, x3 to x10 on a wind gust" }
       }
     },
     "codes": {
