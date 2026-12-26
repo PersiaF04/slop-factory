@@ -50,4 +50,23 @@ return function(t)
 		t.expect(select(2, SkyRings.settle(SPEC, { trail = 3, passed = 3 }, 5, 0.25)) == false)
 		t.expect(SkyRings.settle(SPEC, { trail = 4, passed = 0 }, 5, 0) == 0, "no rings, no pay")
 	end)
+
+	t.test("a full trail's rare critter is one of the zone's above the commonest rarity", function()
+		local config = {
+			zones = { { id = "meadow" }, { id = "cliffs" } },
+			collection = {
+				rarities = { { name = "Common" }, { name = "Rare" } },
+				collectibles = {
+					{ id = "puff", rarity = "Common" },
+					{ id = "moth", rarity = "Rare" },
+					{ id = "hawk", rarity = "Rare", zone = "cliffs" },
+					{ id = "lynx", rarity = "Rare", zone = "cliffs" },
+				},
+			},
+		}
+		t.expect(SkyRings.critter(config, "meadow", 0.99) == "moth", "no zone means the first")
+		t.expect(SkyRings.critter(config, "cliffs", 0) == "hawk")
+		t.expect(SkyRings.critter(config, "cliffs", 0.99) == "lynx")
+		t.expect(SkyRings.critter(config, "peak", 0.5) == nil, "a zone with none")
+	end)
 end

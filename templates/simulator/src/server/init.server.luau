@@ -49,6 +49,8 @@ local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local World = require(script.World)
 local Rush = require(script.Rush)
 local Pinata = require(script.Pinata)
+local Rings = require(script.Rings)
+local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Race = require(script.Race)
 
 local saves = Saves.new({
@@ -743,6 +745,57 @@ remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, d
 	end
 end)
 
+-- Sky Rings (#852 lane D, spec rings): a ring trail opens above the train pad on the shared
+-- clock. The seed and anchor are published so clients draw the same rings; a pass is judged here.
+local rings: any = nil
+if Config.rings then
+	local seed = Random.new():NextInteger(1, 1000000)
+	workspace:SetAttribute("RingSeed", seed)
+	local function anchor(): any
+		local pad = markers() and markers().cframe("TrainPad")
+		return pad and { x = pad.Position.X, y = pad.Position.Y, z = pad.Position.Z }
+	end
+	rings = Rings.new(Config.rings, seed, SkyRings, {
+		anchor = anchor,
+		at = function(player)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			local at = root and (root :: BasePart).Position
+			return at and { x = at.X, y = at.Y, z = at.Z }
+		end,
+		gain = function(player)
+			local data = saves.get(player)
+			return if data then gainOf(player, data) else 0
+		end,
+		pay = function(player, breeze, rare)
+			local data = saves.get(player)
+			if not data then
+				return
+			end
+			local shower =
+				{ currency = Config.train.currency, amount = breeze, reason = "Gameplay" }
+			economy:apply(player, data, shower)
+			local zone = zoneOf[player] or Config.zones[1].id
+			local critter = rare and SkyRings.critter(Config, zone, math.random())
+			if critter then
+				inventory:add(data, critter)
+				inventorySync:FireClient(player, data.inventory)
+			end
+		end,
+		roll = math.random,
+	})
+	remote("PassRing", { `integer(1,{Config.rings.count})` }, function(player, _data, i)
+		rings.pass(player, workspace:GetServerTimeNow(), i)
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			rings.tick(workspace:GetServerTimeNow())
+			local at = anchor()
+			workspace:SetAttribute("RingAnchor", at and Vector3.new(at.x, at.y, at.z))
+		end
+	end)
+end
+
 -- Storm Piñata (#888): the whole server clicks one cloud each window; on burst it rains
 -- Breeze orbs that touch-pay through gainOf, so every multiplier stacks. The client shows
 -- the countdown itself from the shared clock; PinataSync pushes hits and the burst.
@@ -1029,6 +1082,9 @@ Players.PlayerRemoving:Connect(function(player)
 	milestones.forget(player)
 	badges.forget(player)
 	zoneOf[player] = nil
+	if rings then
+		rings.leave(player)
+	end
 	social.leave(player)
 	saves.release(player)
 end)
