@@ -1278,7 +1278,20 @@ notice.BackgroundTransparency = 0
 make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
 local NOTICES, notes =
-	{ "reveal", "pull", "perfect", "spin", "away", "afk", "gift", "daily", "rush", "gust", "race" },
+	{
+		"reveal",
+		"pull",
+		"perfect",
+		"spin",
+		"away",
+		"afk",
+		"gift",
+		"daily",
+		"rush",
+		"gust",
+		"race",
+		"catch",
+	},
 	{}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
@@ -2054,6 +2067,15 @@ player:GetAttributeChangedSignal("GustCombo"):Connect(function()
 	end
 	perfects = combo
 end)
+-- Gust Catch (#888): CatchSync carries your star count; the notice pill shows the window
+-- countdown and your haul while stars rain.
+local catchState: any = nil
+if Rules.minigames(Config).gust then
+	remotes:WaitForChild("CatchSync").OnClientEvent:Connect(function(state: any)
+		catchState = state
+	end)
+end
+
 -- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
 task.spawn(function()
 	while true do
@@ -2062,6 +2084,16 @@ task.spawn(function()
 		local on = Rules.rush(Config, now)
 		rushBoard.Visible = on
 		note("rush", if on then Rules.rushBanner(Config, now) else nil, "#9ecbff")
+		note(
+			"catch",
+			if catchState and catchState.on
+				then `{Rules.CATCH_TEXT.name} {string.format(Rules.CATCH_TEXT.left, catchState.left)} · {string.format(
+					Rules.CATCH_TEXT.caught,
+					catchState.count
+				)}`
+				else nil,
+			"#ffd65a"
+		)
 		task.wait(1)
 	end
 end)

@@ -26,6 +26,10 @@ return function(t)
 			gust.every == 600 and gust.window == 30 and gust.stars == 30 and gust.pay == 15,
 			"30s of falling stars every 10 minutes"
 		)
+		t.expect(
+			Rules.CATCH_TEXT.left == "%ds" and Rules.CATCH_TEXT.caught == "%d stars",
+			"the catch HUD strings ship too"
+		)
 		local race = config.minigames.race
 		t.expect(
 			race.every == 900 and race.lobby == 20 and race.course == 1500,
