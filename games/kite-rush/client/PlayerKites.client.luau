@@ -601,7 +601,8 @@ local function dress(kite, player, tier)
 	knot.Name = "Knot"
 	knot.Parent = kite.parts[1]
 	kite.beam.Attachment1 = knot
-	-- Rebirths show on the kite: sparkles, and from the second a rainbow trail, both growing.
+	-- Rebirths show on the kite: sparkles, and from the second a trail whose colour turns
+	-- every ten rebirths (#976's kiteTrail rung), both growing.
 	local stars = player:GetAttribute("Rebirths") or 0
 	if stars > 0 then
 		local core = kite.parts[1]
@@ -619,12 +620,11 @@ local function dress(kite, player, tier)
 			local trail = Instance.new("Trail")
 			trail.Attachment0, trail.Attachment1 = a0, a1
 			trail.Lifetime, trail.LightEmission = math.min(0.4 + stars * 0.1, 1.5), 0.6
-			trail.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, C.red),
-				ColorSequenceKeypoint.new(0.33, C.yellow),
-				ColorSequenceKeypoint.new(0.66, C.green),
-				ColorSequenceKeypoint.new(1, C.purple),
-			})
+			local decade = (stars // 10) % 6 / 6 -- a new colour every 10 rebirths (#976)
+			trail.Color = ColorSequence.new(
+				Color3.fromHSV(decade, 0.85, 1),
+				Color3.fromHSV((decade + 1 / 6) % 1, 0.85, 1)
+			)
 			trail.Transparency = NumberSequence.new(0.2, 1)
 			trail.Parent = core
 		end
