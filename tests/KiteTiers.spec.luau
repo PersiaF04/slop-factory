@@ -76,9 +76,13 @@ return function(t)
 	t.test("event kites fly original code-built looks and the Cloak's foil trail", function()
 		local kites = fs.readFile("games/kite-rush/client/PlayerKites.client.luau")
 		local Config = require("../games/kite-rush/Config")
-		for _, kite in Config.event.kites do
+		local all = table.clone(Config.event.kites)
+		table.move(Config.events[1].kites, 1, 3, #all + 1, all) -- the dune kites (#1017)
+		for _, kite in all do
 			t.expect(string.find(kites, `\n\t{kite.id} = function(m)`, 1, true), `{kite.id} look`)
 		end
+		t.expect(string.find(kites, 'local spice = on == "spice"', 1, true), "spice-dust trail")
+		t.expect(string.find(kites, 'p:GetAttribute("Flap")', 1, true), "flapping wings")
 		t.expect(string.find(kites, 'trail.Name = "FoilTrail"', 1, true), "the foil trail")
 		t.expect(string.find(kites, "foilTrail(kite.root, event and event.trail)", 1, true))
 		local lower = string.lower(kites)
