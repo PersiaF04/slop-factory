@@ -167,6 +167,16 @@ function Dune.start(deps: Deps): any
 		end,
 	})
 
+	-- The Desert Chosen: a prompt that opens the questline card (DuneSync "quests").
+	local talk = rbx.Instance.new("ProximityPrompt")
+	talk.ObjectText, talk.ActionText = deps.rules.DUNE_TEXT.npc, deps.rules.DUNE_TEXT.talk
+	talk.RequiresLineOfSight, talk.MaxActivationDistance = false, 12
+	talk.KeyboardKeyCode, talk.GamepadKeyCode = rbx.Enum.KeyCode.E, rbx.Enum.KeyCode.ButtonX
+	talk.Triggered:Connect(function(player)
+		sync:FireClient(player, "quests", 0)
+	end)
+	talk.Parent = world.npc
+
 	for i, chest in world.chests do
 		local prompt = rbx.Instance.new("ProximityPrompt")
 		prompt.ObjectText, prompt.ActionText = deps.rules.DUNE_TEXT.mesa, deps.rules.DUNE_TEXT.open

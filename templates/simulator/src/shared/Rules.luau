@@ -1297,29 +1297,30 @@ Rules.TEMPEST_TEXT = {
 }
 
 -- An event.quests step can pay several of currency, hatch, title, hat and a {mult, minutes}
--- boost at once; the card lists them all ("2,000 Static + \"Sky Stitcher\" title").
-function Rules.eventReward(reward: any): string
+-- boost at once; the card lists them all ("2,000 Static + \"Sky Stitcher\" title"). `words`
+-- names them for another event (#1017: its own hatch, and `income` minutes); Tempest's default.
+function Rules.eventReward(reward: any, words: any?): string
+	local text = words or Rules.TEMPEST_TEXT
 	local parts = {}
 	if reward.currency then
 		table.insert(parts, `{Rules.abbreviate(reward.amount or 0)} {reward.currency}`)
 	end
+	if reward.income then
+		table.insert(parts, string.format(text.income, reward.income))
+	end
 	if reward.hatch then
-		table.insert(parts, string.format(Rules.TEMPEST_TEXT.hatch, reward.hatch))
+		table.insert(parts, string.format(text.hatch, reward.hatch))
 	end
 	if reward.title then
-		table.insert(parts, string.format(Rules.TEMPEST_TEXT.title, reward.title))
+		table.insert(parts, string.format(text.title, reward.title))
 	end
 	if reward.hat then
-		table.insert(parts, string.format(Rules.TEMPEST_TEXT.hat, reward.hat))
+		table.insert(parts, string.format(text.hat, (string.gsub(reward.hat, "_", " "))))
 	end
 	if reward.boost then
 		table.insert(
 			parts,
-			string.format(
-				Rules.TEMPEST_TEXT.boost,
-				reward.boost.mult or 0,
-				reward.boost.minutes or 0
-			)
+			string.format(text.boost, reward.boost.mult or 0, reward.boost.minutes or 0)
 		)
 	end
 	return table.concat(parts, " + ")
@@ -1552,6 +1553,25 @@ Rules.DUNE_TEXT = {
 	rumble = "The sand rumbles… %d:%02d",
 	erupt = "Mega-Wurm! %d/%d HP · %d:%02d",
 	beaten = "The Mega-Wurm is beaten!",
+	npc = "The Desert Chosen",
+	talk = "Quests",
+	quests = "📜 Quests",
+	claim = "Claim",
+	claimed = "✓",
+	reward = {
+		hatch = "%d Dune hatch",
+		income = "%d min of Breeze income",
+		title = '"%s" title',
+		hat = "the %s hat",
+		boost = "×%d Breeze %d min",
+	},
+	icons = {
+		thermals = "🌪️",
+		sandGlide = "🪁",
+		mesaChests = "🧰",
+		earnEvent = "🌶️",
+		wurmHits = "🪱",
+	},
 	defeated = "The Mega-Wurm is beaten! +%d Spice",
 	burrowed = "The Mega-Wurm burrowed. +%d Spice",
 	open = "Open",
