@@ -88,4 +88,20 @@ return function(t)
 		portal.refresh()
 		t.expect(portal.model.Parent == "hub", "the window opens: it appears")
 	end)
+	t.test("it stands on the plaza beside the bridge's line, ring and all", function()
+		for _, heading in { { X = 1, Z = 0 }, { X = 0.6, Z = -0.8 }, { X = 0, Z = -1 } } do
+			local spot = SandPortal.spot({ X = 500, Y = 100, Z = 500 }, heading, 30)
+			local dx, dz = spot.X - 500, spot.Z - 500
+			t.expect(math.sqrt(dx * dx + dz * dz) + 9 <= 30, "its 9-stud ring stays over the floor")
+			local off = math.abs(dx * heading.Z - dz * heading.X) -- distance from the bridge's line
+			t.expect(off >= 6 + 8, "clear of the 12-stud bridge, ring and all")
+		end
+	end)
+	t.test("the hub hops with a player list and survives a failed teleport", function()
+		local fs = require("@lune/fs")
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		t.expect(string.find(server, "TeleportAsync(placeId, { player })", 1, true), "a list")
+		t.expect(not string.find(server, "TeleportAsync(placeId, player)", 1, true), "never one")
+		t.expect(string.find(server, "local ok, err = pcall(function()", 1, true), "pcall'd")
+	end)
 end
