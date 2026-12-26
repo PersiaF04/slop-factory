@@ -68,6 +68,7 @@ local SPECS = {
 	MiniGames = require("./MiniGames.spec"),
 	Pinata = require("./Pinata.spec"),
 	Event = require("./Event.spec"),
+	EventEgg = require("./EventEgg.spec"),
 	Raid = require("./Raid.spec"),
 	RaidWorld = require("./RaidWorld.spec"),
 	RaidServer = require("./RaidServer.spec"),
