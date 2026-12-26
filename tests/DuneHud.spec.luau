@@ -1,10 +1,67 @@
--- The dune place's HUD (#1017): every slot fits every screen, a 390-wide phone first, and the
--- dune place's server takes over only where publish.eventPlaceIds.dune names it.
+-- The dune place's HUD (#1017): every slot fits every screen, a 390-wide phone first, the
+-- balance mirrors leaderstats, Train and Back only send intents, the notice steps out, and
+-- the dune place takes over only where publish.eventPlaceIds.dune names it.
 local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+local DuneHud = require("../templates/simulator/src/client/DuneHud")
 local Fit = require("../packages/framework/src/device/Fit")
+local Rules = require("../templates/simulator/src/shared/Rules")
 local Slots = require("../templates/simulator/src/shared/Slots")
 
+local function rig()
+	local r = { fired = {}, taps = {}, spice = 1234, into = roblox.Instance.new("Folder") }
+	local remotes = {
+		WaitForChild = function(_, name)
+			return {
+				FireServer = function()
+					table.insert(r.fired, name)
+				end,
+			}
+		end,
+	}
+	r.hud = DuneHud.start({
+		rules = Rules,
+		slots = Slots,
+		rbx = roblox,
+		remotes = remotes,
+		into = r.into,
+		balance = function()
+			return r.spice
+		end,
+		onBalance = function(fn)
+			r.changed = fn
+		end,
+		bind = function(b, fn)
+			r.taps[b.Name] = fn
+		end,
+		fit = function() end,
+	})
+	return r
+end
+
 return function(t)
+	t.test("the balance mirrors leaderstats and the buttons send intents", function()
+		local r = rig()
+		local gui = r.into:FindFirstChild("DuneUI")
+		t.expect(gui.Spice.Text == string.format(Rules.DUNE_TEXT.spice, "1.2K"), gui.Spice.Text)
+		r.spice = 50000
+		r.changed()
+		t.expect(gui.Spice.Text == string.format(Rules.DUNE_TEXT.spice, "50.0K"), gui.Spice.Text)
+		t.expect(gui.Train.Text == Rules.DUNE_TEXT.train and gui.Back.Text == Rules.DUNE_TEXT.back)
+		r.taps.Train()
+		r.taps.Back()
+		t.expect(table.concat(r.fired, ",") == "DuneTrain,DuneBack")
+	end)
+	t.test("the notice line steps out after a few seconds", function()
+		local r = rig()
+		r.hud.say("hi")
+		local notice = r.into.DuneUI.Notice
+		t.expect(notice.Visible and notice.Text == "hi")
+		for _ = 1, 4 do
+			r.hud.tick()
+		end
+		t.expect(not notice.Visible)
+	end)
 	t.test("every dune slot fits every screen, a 390-wide phone first", function()
 		local findings = Fit.audit(Slots)
 		t.expect(#findings == 0, table.concat(findings, "; "))
@@ -29,5 +86,13 @@ return function(t)
 			string.find(server, "teleport = teleport,\n\t\tclock = os.clock", 1, true),
 			"the shared hop"
 		)
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		at = string.find(
+			client,
+			'game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")',
+			1,
+			true
+		)
+		t.expect(at and string.find(client, "require(script.DuneHud).start({", at, true), "client")
 	end)
 end

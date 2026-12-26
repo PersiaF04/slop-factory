@@ -80,6 +80,42 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 	return
 end
 
+-- The Spice-Breeze Awakening (#1017): when publish.eventPlaceIds.dune names this place (read
+-- untyped: the CI stub Config lacks it) the client runs the dune HUD and returns.
+if
+	Rules.eventView(Config, "dune")
+	and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")
+then
+	local stats = player:WaitForChild("leaderstats")
+	local spice = stats:WaitForChild((Rules.eventView(Config, "dune") :: any).event.currency)
+	local hud = require(script.DuneHud).start({
+		rules = Rules,
+		slots = Slots,
+		rbx = { Instance = Instance, UDim = UDim, Vector2 = Vector2, Color3 = Color3, Enum = Enum },
+		remotes = remotes,
+		into = player:WaitForChild("PlayerGui"),
+		balance = function()
+			return spice.Value
+		end,
+		onBalance = function(fn)
+			spice.Changed:Connect(fn)
+		end,
+		bind = function(b, fn)
+			b.Activated:Connect(fn)
+		end,
+		fit = function(node, at, i)
+			Fit.apply(node, at, i)
+		end,
+	})
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			hud.tick()
+		end
+	end)
+	return
+end
+
 -- Space islands (#977): while the root is at island height the sky goes starry, and on a
 -- `lowGravity` island (Moon Bounce House) gravity drops — per player, client-side.
 if Space.islands(Config)[1] then
