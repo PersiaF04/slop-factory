@@ -91,4 +91,31 @@ return function(t)
 		t.expect(next(EventKites.shown(config, { "" }, false)) == nil, "owning none: no section")
 		t.expect(next(EventKites.shown({}, {}, true)) == nil, "no event kites: nothing")
 	end)
+
+	t.test(
+		"dune kites are kept: they fly and pay everywhere, sold only in their view (#1017)",
+		function()
+			local economy, data = setup()
+			local dune = Rules.eventView(Config, "dune")
+			data.currencies.Spice = 6000
+			t.expect(
+				not EventKites.buy(Config, economy, nil, data, "thopter", true),
+				"not the hub's"
+			)
+			t.expect(EventKites.buy(dune, economy, nil, data, "thopter", true), "the dune place's")
+			t.expect(
+				not EventKites.buy(dune, economy, nil, data, "frisbee", true),
+				"not the dune's"
+			)
+			t.expect(EventKites.equip(Config, data, "thopter"), "fly it back in the hub")
+			t.expect(EventKites.bonus(Config, data) == 0.5 and EventKites.bonus(dune, data) == 0.5)
+			data.currencies.Static = 5000
+			t.expect(EventKites.buy(Config, economy, nil, data, "frisbee", true))
+			t.expect(EventKites.equip(dune, data, "frisbee"), "a Tempest kite flies in the dune")
+			t.expect(
+				EventKites.owned(dune, data) == "thopter,frisbee",
+				EventKites.owned(dune, data)
+			)
+		end
+	)
 end
