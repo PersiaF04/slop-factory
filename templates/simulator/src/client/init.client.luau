@@ -1746,10 +1746,11 @@ if Config.social and Config.social.friendBonus then
 	friendChip.TextColor3 = Color3.new(1, 1, 1)
 	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, friendChip)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, friendChip)
-	local function refreshFriends()
+	local function refreshFriends(leaving: Player?)
 		local n = 0
 		for _, other in Players:GetPlayers() do
-			if other ~= player then
+			-- PlayerRemoving can fire before the roster drops: skip the leaver by name too.
+			if other ~= player and other ~= leaving then
 				local ok, isFriend = pcall(player.IsFriendsWith, player, other.UserId)
 				if ok and isFriend then
 					n += 1
@@ -1765,8 +1766,8 @@ if Config.social and Config.social.friendBonus then
 	Players.PlayerAdded:Connect(function()
 		task.spawn(refreshFriends)
 	end)
-	Players.PlayerRemoving:Connect(function()
-		task.spawn(refreshFriends)
+	Players.PlayerRemoving:Connect(function(leaving)
+		task.spawn(refreshFriends, leaving)
 	end)
 end
 -- Reveal for this player's hatch: rarity-coloured, and the rarer the pet the longer the
