@@ -146,6 +146,7 @@ local SPECS = {
 	Cleanup = require("./Cleanup.spec"),
 	DevOverlay = require("./DevOverlay.spec"),
 	DailySpin = require("./DailySpin.spec"),
+	Quests = require("./Quests.spec"),
 	Stories = require("./Stories.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
