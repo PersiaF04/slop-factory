@@ -12,6 +12,10 @@ export type Env = { rbx: any, theme: Theme.Theme, tweens: any?, on: ((any, strin
 
 local Ui = {}
 
+-- Seconds a pill's count takes to roll to a new number: quick enough that a burst of
+-- earnings never lags behind, long enough to read as a count-up.
+Ui.COUNT_SECONDS = 0.4
+
 local function on(env: Env, node: any, event: string, fn: any)
 	if env.on then
 		env.on(node, event, fn)
@@ -189,9 +193,34 @@ function Ui.pill(env: Env, opts: { icon: string?, onPlus: (() -> ())? }): (any, 
 		square.Parent = wrap
 		wrap.Parent = pill
 	end
-	return pill, function(n: number)
-		number.Text = Theme.abbrev(n)
-	end
+	-- The count rolls from the old number to the new one (#778: "numbers tween when they
+	-- change"): a NumberValue tweens and its Changed redraws the text. Without TweenService
+	-- (specs) it snaps.
+	local shown = rbx.Instance.new("NumberValue")
+	shown.Name = "Shown"
+	shown.Parent = pill
+	local target = 0 -- where the count is heading; a repeat set of it (every frame) is a no-op
+	on(env, shown, "Changed", function()
+		number.Text = Theme.abbrev(shown.Value)
+	end)
+	return pill,
+		function(n: number)
+			if n == target then
+				return
+			end
+			target = n
+			if env.tweens then
+				local info = rbx.TweenInfo.new(
+					Ui.COUNT_SECONDS,
+					rbx.Enum.EasingStyle.Quad,
+					rbx.Enum.EasingDirection.Out
+				)
+				env.tweens:Create(shown, info, { Value = n }):Play()
+			else
+				shown.Value = n
+				number.Text = Theme.abbrev(n)
+			end
+		end
 end
 
 -- Card panel: rounded body, a coloured header strip with the title and a close X.
