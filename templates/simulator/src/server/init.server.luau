@@ -350,7 +350,7 @@ end
 
 -- Kite Rush AFK (#972): when spec publish.afkPlaceId names this place, it runs the calm
 -- island instead — the main game's remotes, world and tick loop all stay off.
-if Config.publish and Config.publish.afkPlaceId == game.PlaceId then
+if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 	local afk = require(script.Afk).start({
 		config = Config,
 		rules = Rules,
