@@ -186,6 +186,46 @@ function Rules.equipSlots(
 	return config.inventory.slots + rebirthSlots + passSlots + (indexSlots or 0)
 end
 
+-- MEGA HURRICANE (#888, spec `hurricane`, optional: read untyped): a storm starts `gap`
+-- seconds (a server roll between gap[1] and gap[2]) after the last one ends, is announced
+-- `warn` seconds ahead and lasts `lasts`. While on it adds `boost` to Breeze (the `event`
+-- source), lifts everyone and rains storm eggs. The server publishes workspace attributes
+-- HurricaneAt (the next or current storm's start, unix seconds) and HurricaneEnds; the HUD's
+-- countdown reads them. "Skip the wait" (product action skipHurricane) moves HurricaneAt to now.
+Rules.HURRICANE_TEXT = { warn = "%s in %ds!", on = "%s! x%d %s — %ds left" }
+function Rules.hurricane(config: any): any?
+	return (config :: any).hurricane
+end
+function Rules.hurricaneGap(config: any, roll: number): number
+	local gap = (Rules.hurricane(config) :: any).gap
+	return math.floor(gap[1] + roll * (gap[2] - gap[1]))
+end
+-- "calm", "warn" (inside the announcement), "on" or "over" for a storm starting at `at`.
+function Rules.hurricanePhase(config: any, at: number, now: number): string
+	local h: any = Rules.hurricane(config)
+	if now >= at + h.lasts then
+		return "over"
+	end
+	return if now >= at then "on" elseif now >= at - h.warn then "warn" else "calm"
+end
+-- The banner the HUD shows, nil while calm or over.
+function Rules.hurricaneBanner(config: any, at: number, now: number): string?
+	local h: any, phase = Rules.hurricane(config), Rules.hurricanePhase(config, at, now)
+	if phase == "warn" then
+		return string.format(Rules.HURRICANE_TEXT.warn, h.name, at - now)
+	elseif phase == "on" then
+		local left = at + h.lasts - now
+		return string.format(
+			Rules.HURRICANE_TEXT.on,
+			h.name,
+			h.boost + 1,
+			config.train.currency,
+			left
+		)
+	end
+	return nil
+end
+
 -- Rebirth Rocket (`rebirthGain`): a rebirth counts 1 + gain. The count stays whole (zone gates,
 -- milestone perks and the OrderedDataStore board need it) and the fraction carries over in
 -- data.rebirthCarry, so 0.5 adds 1 then 2. Returns the rebirths to add beyond the framework's 1.
@@ -234,8 +274,9 @@ end
 function Rules.hatchReveal(seconds: number, fast: boolean): number
 	return seconds * (if fast then Rules.HATCH.fast else 1)
 end
-function Rules.hatchCount(triple: boolean?, fast: boolean): number
-	return if triple and fast then Rules.HATCH.triple else 1
+-- Fast Hatch owners may ask for three; a Triple Egg Open owner (#888, `trio`) gets three a tap.
+function Rules.hatchCount(triple: boolean?, fast: boolean, trio: boolean?): number
+	return if (triple and fast) or trio then Rules.HATCH.triple else 1
 end
 
 -- An egg is a paid random item when its currency can be bought with Robux (a product grants it).
@@ -1734,6 +1775,16 @@ function Rules.actions(
 		raidRevive = function(player, data)
 			if hooks.raidOn and hooks.raidOn() then
 				return true -- the server puts the player back on the deck (RaidServer.revive)
+			end
+			return crate(player, data, Rules.REVIVE_REFUND)
+		end,
+		-- Skip the Wait (#888): the whole server's next MEGA HURRICANE starts now (`live`
+		-- hook skipHurricane, which never yields); bought mid-storm it queues the next one at
+		-- once. Without a running server (specs) it is a Breeze Crate's refund, never lost.
+		skipHurricane = function(player, data)
+			if hooks.skipHurricane then
+				hooks.skipHurricane()
+				return true
 			end
 			return crate(player, data, Rules.REVIVE_REFUND)
 		end,

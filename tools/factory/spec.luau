@@ -116,6 +116,21 @@ local function checkEvent(spec: any, errors: { string })
 	spec.event = event
 end
 
+-- The optional `hurricane` block (#888): MEGA HURRICANE every 5 to 10 minutes for 45 s, x5
+-- Breeze, announced 15 s ahead. The calm between storms must outlast the warning.
+local function checkHurricane(spec: any, errors: { string })
+	if spec.template ~= "simulator" or spec.hurricane == nil then
+		return
+	end
+	local h = spec.hurricane
+	h.name, h.gap, h.warn, h.lasts =
+		h.name or "MEGA HURRICANE", h.gap or { 300, 600 }, h.warn or 15, h.lasts or 45
+	h.boost, h.lift, h.eggs, h.luck = h.boost or 4, h.lift or 120, h.eggs or 6, h.luck or 2
+	if h.gap[1] > h.gap[2] or h.gap[1] <= h.warn then
+		table.insert(errors, "hurricane.gap: [shortest, longest] calm, the shortest over `warn`")
+	end
+end
+
 -- The optional `playtime` block (#888): gift slots open in rising order, and a pet gift names
 -- an `exclusive` collectible (one no egg hatches), so the gift stays a gift.
 local function checkPlaytime(spec: any, errors: { string })
@@ -742,6 +757,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	checkMinigames(spec, errors)
 	checkSpawn(spec, errors)
 	checkPlaytime(spec, errors)
+	checkHurricane(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then
