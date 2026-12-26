@@ -785,6 +785,7 @@ return {
 	},
 	name = "Kite Rush",
 	publish = {
+		afkPlaceId = 87626095413100,
 		devPlaceId = 99340643718722,
 		livePlaceId = 92205887522294,
 		universeId = 10794713879,
