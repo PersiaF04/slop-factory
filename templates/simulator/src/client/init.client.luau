@@ -34,6 +34,7 @@ local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
+local Space = require(ReplicatedStorage.Simulator.Space)
 local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
@@ -74,6 +75,23 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 		end,
 	})
 	return
+end
+
+-- Space islands (#977): while the root is at island height the sky goes starry, and on a
+-- `lowGravity` island (Moon Bounce House) gravity drops — per player, client-side.
+if Space.islands(Config)[1] then
+	require(script.SpaceSky).start({
+		config = Config,
+		space = Space,
+		lighting = game:GetService("Lighting"),
+		skyParent = game:GetService("Lighting"),
+		workspace = workspace,
+		player = player,
+		rbx = { Instance = Instance, Color3 = Color3 },
+		onStep = function(fn)
+			game:GetService("RunService").Heartbeat:Connect(fn)
+		end,
+	})
 end
 
 local gui = Instance.new("ScreenGui")
