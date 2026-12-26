@@ -9,6 +9,9 @@ local Rules = require("../../../templates/simulator/src/shared/Rules")
 
 local Model = {}
 
+-- The rarest odds a greedy player still hatches for (1%).
+Model.CHASE = 0.01
+
 -- Seeded roll over one egg's rarity weights, then a collectible of that rarity: same run, same
 -- report. `pool` is Rules.eggPool's { rarities, collectibles }.
 local function roller(pool: any): () -> number
@@ -89,10 +92,18 @@ function Model.goals(state: any): { any }
 		end
 	end
 	-- Each egg in an owned zone, while one of its pets could still beat the worst one equipped.
+	-- Pets rarer than Model.CHASE odds (a Mythic) are a lottery, not a step the curve waits on.
 	for _, egg in Rules.eggs(config) do
-		local top = 0
-		for _, item in Rules.eggPool(config, egg.id).collectibles do
-			top = math.max(top, item.bonus or 0)
+		local pool, top, total = Rules.eggPool(config, egg.id), 0, 0
+		for _, rarity in pool.rarities do
+			total += rarity.weight
+		end
+		for _, item in pool.collectibles do
+			for _, rarity in pool.rarities do
+				if rarity.name == item.rarity and rarity.weight / total >= Model.CHASE then
+					top = math.max(top, item.bonus or 0)
+				end
+			end
 		end
 		local room = #state.pets < config.inventory.slots or state.pets[#state.pets] < top
 		if room and Rules.isUnlocked(config, owned, egg.id) then
