@@ -143,4 +143,68 @@ function Patchwork.save(items: { any }, props: { string }): () -> ()
 	end
 end
 
+-- The hand-built map's islands as plan nodes, from its tags: the hub is the Model holding the
+-- Spawn parts, anchored at their middle; zone k is the hub's sibling Model nearest its
+-- ZoneSpawn (`zone` attribute k), anchored where that bridge lands; the ZoneSpawn moves with
+-- it, so Go still lands on the ground. Parts under `skip` (the template's own world) don't
+-- count; `arcade` (the plaza's top) is stitched in first. `models` maps a name to what moves.
+function Patchwork.find(
+	tags: any,
+	rbx: any,
+	skip: any?,
+	arcade: any?
+): ({ Node }, { [string]: { any } })
+	local function tagged(tag: string): { any }
+		local found = {}
+		for _, item in tags:GetTagged(tag) do
+			if item:IsA("BasePart") and not (skip and item:IsDescendantOf(skip)) then
+				table.insert(found, item)
+			end
+		end
+		return found
+	end
+	local nodes, models = {}, {} :: { [string]: { any } }
+	local function add(name: string, at: any, moves: { any }?) -- nothing moves: fixed
+		if moves then
+			models[name] = moves
+		end
+		table.insert(
+			nodes,
+			{ name = name, at = { x = at.X, y = at.Y, z = at.Z }, fixed = not moves }
+		)
+	end
+	local spawns = tagged("Spawn")
+	local hub = spawns[1] and spawns[1]:FindFirstAncestorWhichIsA("Model")
+	if not hub or not hub.Parent then
+		return {}, {}
+	end
+	if arcade then
+		add("Arcade", arcade)
+	end
+	local sum, up = rbx.Vector3.zero, rbx.Vector3.yAxis
+	for _, spawn in spawns do
+		sum += spawn.CFrame.Position + spawn.Size * up / 2
+	end
+	add(hub.Name, sum / #spawns, { hub })
+	local pads = tagged("ZoneSpawn")
+	table.sort(pads, function(a, b)
+		return (a:GetAttribute("zone") or 0) < (b:GetAttribute("zone") or 0)
+	end)
+	for _, pad in pads do
+		local best, far = nil, math.huge
+		for _, island in hub.Parent:GetChildren() do
+			local d = island:IsA("Model")
+				and (island.WorldPivot.Position - pad.CFrame.Position).Magnitude
+			if d and d < far and not models[island.Name] then
+				best, far = island, d
+			end
+		end
+		if best then
+			local moves = if pad:IsDescendantOf(best) then { best } else { best, pad }
+			add(best.Name, pad.CFrame.Position + pad.Size * up / 2, moves)
+		end
+	end
+	return nodes, models
+end
+
 return Patchwork

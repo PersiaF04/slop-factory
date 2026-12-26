@@ -1,4 +1,5 @@
 -- Patchwork Sky (#981): the event's world plan is seeded, bounded, walkable and undoable.
+local roblox = require("@lune/roblox")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Patchwork = require("../templates/simulator/src/server/Patchwork")
 
@@ -74,5 +75,60 @@ return function(t)
 		t.expect(built == 1 and watch.on() and parts[1].CFrame == 10, "transforms once")
 		watch.tick(2000)
 		t.expect(not watch.on() and parts[1].CFrame == 1 and parts[2].CFrame == 2, "restored")
+	end)
+
+	-- A small hand-built map: a hub of spawns, two islands, their ZoneSpawns out on the bridges
+	-- (listed out of order), and the template's own tagged Spawn, which must not count.
+	local function map(): (any, any)
+		local new, v = roblox.Instance.new, roblox.Vector3.new
+		local root, zones, bridges = new("Folder"), new("Folder"), new("Folder")
+		zones.Name, bridges.Name, zones.Parent, bridges.Parent = "Zones", "Bridges", root, root
+		local tagged = {}
+		local function part(name: string, at: any, into: any, tag: string?): any
+			local p = new("Part")
+			p.Name, p.Size, p.CFrame, p.Parent = name, v(12, 1, 12), roblox.CFrame.new(at), into
+			table.insert(tagged, { p, tag })
+			return p
+		end
+		for i, node in NODES do
+			local island = new("Model")
+			island.Name, island.WorldPivot = node.name, roblox.CFrame.new(node.at.x, 0, node.at.z)
+			island.Parent = if node.fixed then root else zones
+			if i == 2 then
+				part("Spawn", v(-10, 99.5, 300), island, "Spawn")
+				part("Spawn", v(10, 99.5, 300), island, "Spawn")
+			elseif i > 2 then
+				part("Ground", v(node.at.x + 30, node.at.y, node.at.z), island)
+			end
+		end
+		part("ZoneSpawn", v(2168, 234.5, 72), bridges, "ZoneSpawn"):SetAttribute("zone", 3)
+		part("ZoneSpawn", v(833, 149.5, -231), bridges, "ZoneSpawn"):SetAttribute("zone", 2)
+		part("Spawn", v(0, 0, 0), root.Arcade, "Spawn")
+		return root,
+			{
+				GetTagged = function(_, tag: string)
+					local found = {}
+					for _, each in tagged do
+						if each[2] == tag then
+							table.insert(found, each[1])
+						end
+					end
+					return found
+				end,
+			}
+	end
+
+	t.test("find reads the islands, in zone order, from the map's tags", function()
+		local root, tags = map()
+		local nodes, models =
+			Patchwork.find(tags, roblox, root.Arcade, roblox.Vector3.new(500, 100, 500))
+		t.expect(
+			#nodes == 4 and nodes[1].name == "Arcade" and nodes[1].fixed,
+			"arcade first, fixed"
+		)
+		t.expect(nodes[2].name == "1_Hub" and nodes[2].at.y == 100 and nodes[2].at.x == 0, "hub")
+		t.expect(nodes[3].name == "2_Cliffs" and nodes[4].name == "3_Peak", "zone order")
+		t.expect(nodes[3].at.x == 833 and nodes[3].at.y == 150, "anchored on its ZoneSpawn top")
+		t.expect(#models["2_Cliffs"] == 2 and models.Arcade == nil, "its ZoneSpawn moves with it")
 	end)
 end
