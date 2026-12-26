@@ -176,14 +176,28 @@ function KiteTiers.glideFor(index: number): { speed: number, sink: number }
 end
 
 -- Event kites (#981): while the EventKite attribute names one of the spec's `event.kites`, the
--- player flies that kite's look and its perk folds on top of the tier's. Keyed on `id`.
+-- player flies that kite's look and its perk folds on top of the tier's. Keyed on `id`. Kites
+-- of the spec's other `events` (#1017) count too: every event kite is kept after its event.
 function KiteTiers.eventKite(config: any, id: any): any?
-	for _, kite in config.event and config.event.kites or {} do
-		if kite.id == id then
-			return kite
+	local lists = { config.event and config.event.kites or {} }
+	for _, event in config.events or {} do
+		table.insert(lists, event.kites or {})
+	end
+	for _, kites in lists do
+		for _, kite in kites do
+			if kite.id == id then
+				return kite
+			end
 		end
 	end
 	return nil
+end
+
+-- The tier's perks with an event kite's `jumps` folded in (the Sand-Skiff's 4 jumps, #1017).
+function KiteTiers.eventPerks(perks: any, kite: any?): any
+	local out = table.clone(perks)
+	out.jumps = math.max(out.jumps, kite and kite.jumps or 1)
+	return out
 end
 
 -- The tier glide with an event kite's `glideSpeed` and `sink` multipliers (Hammer, Cloak).
