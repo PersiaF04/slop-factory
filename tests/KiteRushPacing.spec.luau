@@ -36,34 +36,40 @@ return function(t)
 		end
 	end)
 
-	t.test("kite-rush: 14 zones, each with its own egg of 3-4 pets and every egg hatched", function()
-		local spec = Spec.parse(TEXT, "simulator")
-		t.expect(#spec.zones == 14, "14 zones")
-		local hatched = {}
-		for _, unlock in report.unlocks do
-			hatched[unlock.goal] = true
+	t.test(
+		"kite-rush: 14 zones, each with its own egg of 3-4 pets and every egg hatched",
+		function()
+			local spec = Spec.parse(TEXT, "simulator")
+			t.expect(#spec.zones == 14, "14 zones")
+			local hatched = {}
+			for _, unlock in report.unlocks do
+				hatched[unlock.goal] = true
+			end
+			for index, zone in spec.zones do
+				-- Space islands (#977) gate past the two-week sim's rebirth plateau: stretch goals,
+				-- so they may stay shut in the run without becoming dead zones.
+				local stretch = (zone.rebirths or 0) >= 250
+				t.expect(opened[zone.id] or stretch or index == 1, `{zone.id} opens in the run`)
+				local egg = Rules.eggFor(spec, zone.id)
+				t.expect(
+					egg.id == zone.id and (hatched[egg.name] or stretch),
+					`{zone.id} sells a hatched egg`
+				)
+				local pool = Rules.eggPool(spec, zone.id)
+				t.expect(#pool.collectibles >= 3 and #pool.collectibles <= 4, `{zone.id}: 3-4 pets`)
+				local mythic = pool.rarities[#pool.rarities].name == "Mythic"
+				t.expect(mythic == (index >= 5), `{zone.id}: a Mythic from zone 5 up`)
+				t.expect(
+					(zone.rebirths or 0) > 0 == (index >= 6),
+					`{zone.id}: zones 6+ need rebirths`
+				)
+				t.expect(
+					(zone.island ~= nil and zone.island.y >= 2000) == (index >= 9),
+					`{zone.id}: zones 9+ are space islands at y 2000+`
+				)
+			end
 		end
-		for index, zone in spec.zones do
-			-- Space islands (#977) gate past the two-week sim's rebirth plateau: stretch goals,
-			-- so they may stay shut in the run without becoming dead zones.
-			local stretch = (zone.rebirths or 0) >= 250
-			t.expect(opened[zone.id] or stretch or index == 1, `{zone.id} opens in the run`)
-			local egg = Rules.eggFor(spec, zone.id)
-			t.expect(
-				egg.id == zone.id and (hatched[egg.name] or stretch),
-				`{zone.id} sells a hatched egg`
-			)
-			local pool = Rules.eggPool(spec, zone.id)
-			t.expect(#pool.collectibles >= 3 and #pool.collectibles <= 4, `{zone.id}: 3-4 pets`)
-			local mythic = pool.rarities[#pool.rarities].name == "Mythic"
-			t.expect(mythic == (index >= 5), `{zone.id}: a Mythic from zone 5 up`)
-			t.expect((zone.rebirths or 0) > 0 == (index >= 6), `{zone.id}: zones 6+ need rebirths`)
-			t.expect(
-				(zone.island ~= nil and zone.island.y >= 2000) == (index >= 9),
-				`{zone.id}: zones 9+ are space islands at y 2000+`
-			)
-		end
-	end)
+	)
 
 	-- Quests (#849): every goal is at most half of what the sim's player does in a play day
 	-- (daily) or a week (weekly), so a casual player at half the pace still finishes them.
