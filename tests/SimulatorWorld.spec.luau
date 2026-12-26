@@ -96,6 +96,20 @@ return function(t)
 		t.expect(again[1].CFrame.Position ~= orbs[1].CFrame.Position, "each round reseeds")
 	end)
 
+	t.test("each zone builds its own seeded sky course ending at a chest (#888)", function()
+		local config = games[1].config
+		local world = World.build(config, MapKit, roblox, nil)
+		for _, zone in config.zones do
+			local course = world.root.Zones[zone.id].SkyObby
+			t.expect(course ~= nil and #course:GetChildren() == 8, `{zone.id}: 7 steps + chest`)
+			local chest = world.chests[zone.id]
+			t.expect(chest.Name == "ObbyChest" and chest:GetAttribute("Zone") == zone.id)
+		end
+		local a = world.chests[config.zones[1].id].CFrame.Position
+		local b = world.chests[config.zones[2].id].CFrame.Position
+		t.expect(a ~= b, "each zone's chest lands somewhere different")
+	end)
+
 	for _, entry in games do
 		t.test(
 			`{entry.slug}: the world has its anchors, one area per zone, under budget`,
