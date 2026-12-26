@@ -489,6 +489,14 @@ return {
 	},
 	currencies = { "Breeze", "Gems", "Static", "Shards" },
 	egg = { cost = 500, currency = "Breeze", name = "Breeze Egg" },
+	enchant = {
+		currency = "Shards",
+		enchants = {
+			{ bonus = 0.3, cost = 10, id = "breeze", name = "Breeze III" },
+			{ bonus = 1, cost = 15, id = "luck", name = "Luck II" },
+			{ cost = 20, id = "giant", name = "Giant Size" },
+		},
+	},
 	event = {
 		currency = "Static",
 		devAlways = true,
