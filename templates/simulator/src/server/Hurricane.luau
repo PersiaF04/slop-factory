@@ -15,32 +15,41 @@ function Hurricane.new(config: any, rules: any, deps: Deps, now: number)
 	local h = rules.hurricane(config)
 	local self = { on = false }
 	local at = now + rules.hurricaneGap(config, deps.roll())
-	local queued = false
+	local queued = 0 -- Skip the Wait purchases still owed a storm
 	deps.publish(at, at + h.lasts)
 
-	function self.tick(t: number)
-		local phase = rules.hurricanePhase(config, at, t)
-		if phase == "on" and not self.on then
+	local function begin(t: number)
+		if not self.on and rules.hurricanePhase(config, at, t) == "on" then
 			self.on = true
 			deps.start()
-		elseif phase == "over" then
-			self.on = false
-			deps.finish()
-			local calm = if queued then 0 else rules.hurricaneGap(config, deps.roll())
-			at, queued = at + h.lasts + calm, false
-			deps.publish(at, at + h.lasts)
 		end
 	end
 
-	-- Starts the next storm now (no warning: someone paid to skip it), or queues one right
-	-- after the storm that is running.
+	function self.tick(t: number)
+		if rules.hurricanePhase(config, at, t) == "over" then
+			self.on = false
+			deps.finish()
+			local calm = if queued > 0 then 0 else rules.hurricaneGap(config, deps.roll())
+			at, queued = at + h.lasts + calm, math.max(0, queued - 1)
+			deps.publish(at, at + h.lasts)
+		end
+		begin(t) -- a queued storm starts in the same tick the last one ends
+	end
+
+	-- Starts the next storm now (no warning: someone paid to skip it), or queues one more
+	-- right after the storm that is running; every purchase gets its own storm.
 	function self.skip(t: number)
 		if self.on then
-			queued = true
+			queued += 1
 		else
 			at = t
 			deps.publish(at, at + h.lasts)
 		end
+	end
+
+	-- The Breeze bonus the gain path adds (the `event` source): the storm's boost while on.
+	function self.bonus(): number
+		return if self.on then h.boost else 0
 	end
 
 	function self.at(): number

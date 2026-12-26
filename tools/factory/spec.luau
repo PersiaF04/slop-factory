@@ -133,6 +133,22 @@ end
 
 -- The optional `playtime` block (#888): gift slots open in rising order, and a pet gift names
 -- an `exclusive` collectible (one no egg hatches), so the gift stays a gift.
+-- A gift pays exactly one of these, each with all its fields and nothing else.
+local GIFT_SHAPES =
+	{ { "trains" }, { "amount", "currency" }, { "boost", "minutes" }, { "spin" }, { "pet" } }
+local function giftShape(reward: any): boolean
+	local keys = {}
+	for key in reward do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	for _, shape in GIFT_SHAPES do
+		if table.concat(shape, ",") == table.concat(keys, ",") then
+			return true
+		end
+	end
+	return false
+end
 local function checkPlaytime(spec: any, errors: { string })
 	local pets, last = {}, 0
 	for _, item in (spec.collection or {}).collectibles or {} do
@@ -143,6 +159,17 @@ local function checkPlaytime(spec: any, errors: { string })
 			table.insert(errors, `playtime.gifts[{index}].at: must open after the slot before`)
 		end
 		last = gift.at
+		local path = `playtime.gifts[{index}].reward`
+		if not giftShape(gift.reward) then
+			table.insert(
+				errors,
+				`{path}: one of trains, currency+amount, boost+minutes, spin or pet`
+			)
+		elseif
+			gift.reward.currency and not table.find(spec.currencies or {}, gift.reward.currency)
+		then
+			table.insert(errors, `{path}.currency: {gift.reward.currency} is not a spec currency`)
+		end
 		local pet = gift.reward.pet and pets[gift.reward.pet]
 		if gift.reward.pet and not (pet and pet.exclusive) then
 			table.insert(errors, `playtime.gifts[{index}].reward.pet: not an exclusive collectible`)
@@ -157,24 +184,30 @@ end
 -- The optional `spawn` block (#888, simulator only): a 2x Breeze orb on the spawn pad (5
 -- minutes, every 15) and a 2x Luck potion stand (5 minutes, free once, then a Gems refill).
 -- Missing fields default; a refill must be in a spec currency.
+-- The block with its defaults filled (also used by tests for a one-currency game).
+function Spec.spawnDefaults(spawn: any, currencies: { string }): any
+	local orb = spawn.orb or {}
+	orb.name, orb.boost = orb.name or "2x Breeze Orb", orb.boost or "breeze"
+	orb.seconds, orb.cooldown = orb.seconds or 300, orb.cooldown or 900
+	local potion = spawn.potion or {}
+	potion.name, potion.boost = potion.name or "2x Luck Potion", potion.boost or "luck"
+	potion.seconds = potion.seconds or 300
+	-- A refill defaults to the second currency (a game's premium one), else the only one.
+	potion.refill = potion.refill or { currency = currencies[2] or currencies[1], amount = 5 }
+	return { orb = orb, potion = potion }
+end
 local function checkSpawn(spec: any, errors: { string })
 	if spec.template ~= "simulator" or spec.spawn == nil then
 		return
 	end
-	local orb = spec.spawn.orb or {}
-	orb.name, orb.boost = orb.name or "2x Breeze Orb", orb.boost or "breeze"
-	orb.seconds, orb.cooldown = orb.seconds or 300, orb.cooldown or 900
-	local potion = spec.spawn.potion or {}
-	potion.name, potion.boost = potion.name or "2x Luck Potion", potion.boost or "luck"
-	potion.seconds = potion.seconds or 300
-	potion.refill = potion.refill or { currency = (spec.currencies or {})[2], amount = 5 }
-	if not table.find(spec.currencies or {}, potion.refill.currency) then
+	spec.spawn = Spec.spawnDefaults(spec.spawn, spec.currencies or {})
+	local refill = spec.spawn.potion.refill
+	if not table.find(spec.currencies or {}, refill.currency) then
 		table.insert(
 			errors,
-			`spawn.potion.refill.currency: {potion.refill.currency} is not a spec currency`
+			`spawn.potion.refill.currency: {refill.currency} is not a spec currency`
 		)
 	end
-	spec.spawn = { orb = orb, potion = potion }
 end
 
 -- The optional `minigames` block (#888, simulator only): a Storm Piñata the server clicks to
@@ -744,6 +777,9 @@ function Spec.parse(text: string, template: string): (any, { string })
 	end
 	spec.translations = translations or nil
 	CHECKS[template](spec, errors)
+	-- Fills default names before the translation check, so an override for one is accepted.
+	checkSpawn(spec, errors)
+	checkHurricane(spec, errors)
 	if type(translations) ~= "table" and translations ~= nil then
 		table.insert(errors, "translations: must be a map of source text to locales")
 	else
@@ -755,9 +791,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	checkLiveOps(spec, errors)
 	checkEvent(spec, errors)
 	checkMinigames(spec, errors)
-	checkSpawn(spec, errors)
 	checkPlaytime(spec, errors)
-	checkHurricane(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then
