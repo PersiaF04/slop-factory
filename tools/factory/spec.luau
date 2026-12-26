@@ -91,6 +91,24 @@ local function checkLiveOps(spec: any, errors: { string })
 	spec.liveops = liveops
 end
 
+-- The optional `event` block (#846, simulator only): a timed earn-race. Missing pieces fall
+-- back to a 5-minute round every 30 minutes whose winner keeps a x2 perk for 10 minutes.
+local function checkEvent(spec: any, errors: { string })
+	if spec.template ~= "simulator" then
+		return
+	end
+	local event = spec.event or {}
+	event.every, event.window = event.every or 1800, event.window or 300
+	if event.window >= event.every then
+		table.insert(errors, "event.window: must be shorter than event.every")
+	end
+	local perk = event.perk or {}
+	perk.name = perk.name or "Gale-Head Aura"
+	perk.boost, perk.lasts = perk.boost or 1, perk.lasts or 600
+	event.perk = perk
+	spec.event = event
+end
+
 -- Badge and leaderboard ids name save keys and DataStores, so they must be unique.
 local function checkCommon(spec: any, errors: { string })
 	for _, field in { "badges", "leaderboards" } do
@@ -132,9 +150,9 @@ local CHECKS = {
 		if spec.zones[1].cost ~= 0 then
 			table.insert(errors, "zones[1].cost: the first zone must be free")
 		end
-		local ok, err = pcall(Collectibles.new, spec.collection)
+		local ok, collection = pcall(Collectibles.new, spec.collection)
 		if not ok then
-			table.insert(errors, `collection: {err}`)
+			table.insert(errors, `collection: {collection}`)
 			return -- the egg checks below need well-formed pets
 		end
 		-- Per-zone eggs (#793): each collectible's `zone` sells an egg, and every egg hatches.
@@ -149,6 +167,21 @@ local CHECKS = {
 			if item.zone ~= nil and not eggs[item.zone] then
 				local path = `collection.collectibles[{index}].zone`
 				table.insert(errors, `{path}: {item.zone} is not a zone with an egg`)
+			end
+		end
+		-- Redeem codes (#843): a reward pays a known currency amount or a known pet, once.
+		local pets = collection.byId
+		for index, entry in spec.codes or {} do
+			local path, reward = `codes[{index}]`, entry.reward or {}
+			local currency, pet = reward.currency ~= nil, reward.pet ~= nil
+			if currency == pet then
+				table.insert(errors, `{path}.reward: needs exactly one of currency or pet`)
+			elseif currency and not table.find(spec.currencies, reward.currency) then
+				table.insert(errors, `{path}.reward.currency: unknown {reward.currency}`)
+			elseif currency and (type(reward.amount) ~= "number" or reward.amount <= 0) then
+				table.insert(errors, `{path}.reward.amount: needs a positive number`)
+			elseif pet and not pets[reward.pet] then
+				table.insert(errors, `{path}.reward.pet: unknown collectible {reward.pet}`)
 			end
 		end
 	end,
@@ -570,6 +603,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	end
 	checkCommon(spec, errors)
 	checkLiveOps(spec, errors)
+	checkEvent(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then

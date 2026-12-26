@@ -583,6 +583,88 @@ function Rules.gust(now: number): (boolean, number)
 	return false, Rules.GUST.every - into
 end
 
+-- Breeze Rush (#846): a timed race for the most server-confirmed train-currency gains. A
+-- round's scores live only for its window: { [player] = { total, at } }, where `at` is when
+-- that total was last increased, so a tie goes to whoever reached it first. Offline
+-- earnings never count (they grant under the "Offline" reason, not through a gain site).
+Rules.RUSH = {
+	every = 1800, -- a 5-minute round every 30 minutes, like Gust Hour's spot on the clock
+	window = 300,
+	perk = { name = "Gale-Head Aura", boost = 1, lasts = 600 }, -- an original absurd x2 crown
+}
+Rules.RUSH_TEXT = {
+	on = "Breeze Rush! %d:%02d to earn the most %s",
+	soon = "Next Breeze Rush in %d min",
+	won = "%s wins Breeze Rush with %s %s!",
+	you = "You won %s!",
+}
+
+-- The schedule `config.event` overrides; the spec fills it, Config-only callers get defaults.
+function Rules.rushEvent(config: any): any
+	local event = (config :: any).event or {}
+	return {
+		every = event.every or Rules.RUSH.every,
+		window = event.window or Rules.RUSH.window,
+		perk = event.perk or Rules.RUSH.perk,
+	}
+end
+
+-- Whether a round runs at `now`, and the seconds until it ends or the next starts.
+function Rules.rush(config: any, now: number): (boolean, number)
+	local event = Rules.rushEvent(config)
+	local into = now % event.every
+	if into < event.window then
+		return true, event.window - into
+	end
+	return false, event.every - into
+end
+
+-- One confirmed gain during a round: the total grows and `at` moves to the last increase.
+function Rules.rushEarned(scores: { [any]: any }, player: any, amount: number, at: number)
+	local row = scores[player] or { total = 0, at = 0 }
+	row.total, row.at = row.total + amount, at
+	scores[player] = row
+end
+
+-- The standings best-first: total descending, then earliest `at` (the tie-break).
+function Rules.rushBoard(scores: { [any]: any }): { any }
+	local board = {}
+	for player, row in scores do
+		table.insert(board, { player = player, total = row.total, at = row.at })
+	end
+	table.sort(board, function(a, b)
+		if a.total ~= b.total then
+			return a.total > b.total
+		end
+		return a.at < b.at
+	end)
+	return board
+end
+
+-- The round winner: the board's head, or nil when nobody scored.
+function Rules.rushWinner(scores: { [any]: any }): any
+	local board = Rules.rushBoard(scores)
+	return board[1] and board[1].player
+end
+
+-- The winner's perk while it holds: `save.rushPerk = { name, expires }` survives a rejoin.
+function Rules.rushPerk(save: any, now: number): any
+	local perk = save and save.rushPerk
+	if type(perk) == "table" and (perk.expires or 0) > now then
+		return perk
+	end
+	return nil
+end
+
+-- The countdown banner for the notice line (RUSH_TEXT): running, else next start.
+function Rules.rushBanner(config: any, now: number): string
+	local on, left = Rules.rush(config, now)
+	if on then
+		return string.format(Rules.RUSH_TEXT.on, left // 60, left % 60, config.train.currency)
+	end
+	return string.format(Rules.RUSH_TEXT.soon, math.ceil(left / 60))
+end
+
 -- The live event schedule around `now` in framework LiveEvents form: this hour's and the next
 -- hour's Gust Hour, plus a +50% weekend breeze (Saturday and Sunday, UTC) as a D7 reason to
 -- come back. `LiveEvents` is the framework module (passed in so Rules stays require-free).
@@ -622,8 +704,52 @@ function Rules.gustBanner(config: any, now: number): string
 	return string.format(Rules.EVENT_TEXT.soon, math.ceil(left / 60))
 end
 
+-- Codes (#843): `config.codes` entries `{ code, reward, expires? }` redeem once per
+-- save; the Codes row's RemoteFunction rate-limits attempts at CODE_ATTEMPTS a window.
+Rules.CODE_ATTEMPTS = 5
+Rules.CODE_WINDOW = 60
+
+-- A typed code, normalized for matching: trimmed and case-insensitive.
+local function canon(input: any): string?
+	if type(input) ~= "string" then
+		return nil
+	end
+	local code = string.upper((string.gsub(input, "^%s*(.-)%s*$", "%1")))
+	return if code == "" then nil else code
+end
+
+-- The config entry matching a typed code (or nil — the server's reply stays generic).
+function Rules.code(config: any, input: any): any?
+	local want = canon(input)
+	for _, entry in config.codes or {} do
+		if canon(entry.code) == want then
+			return entry
+		end
+	end
+	return nil
+end
+
+-- Redeem `input` for `data` at UTC `now`: the reward on success, a message for the
+-- Codes row either way. Marks `data.redeemed` before returning so retries refuse.
+function Rules.redeem(config: any, data: any, input: any, now: number): { [string]: any }
+	local entry = Rules.code(config, input)
+	if not entry then
+		return { ok = false, message = "That code doesn't work here." }
+	end
+	local id = canon(entry.code) :: string
+	if entry.expires and now >= entry.expires then
+		return { ok = false, message = "That code has expired." }
+	end
+	if (data.redeemed or {})[id] then
+		return { ok = false, message = "You already used that code." }
+	end
+	data.redeemed = data.redeemed or {}
+	data.redeemed[id] = true
+	return { ok = true, message = "Code accepted!", reward = entry.reward }
+end
+
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
--- offline earnings on the first v2 join); v3 the training upgrade level.
+-- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed.
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -632,6 +758,10 @@ Rules.migrations = {
 	end,
 	[2] = function(data: any): any -- v3: training upgrades, none bought yet
 		data.upgrade = data.upgrade or 0
+		return data
+	end,
+	[3] = function(data: any): any -- v4: redeem codes, none used yet
+		data.redeemed = data.redeemed or {}
 		return data
 	end,
 }
@@ -677,6 +807,7 @@ function Rules.defaults(config: any): { [string]: any }
 		daily = { day = -2, streak = 0 },
 		lastSeen = 0,
 		upgrade = 0,
+		redeemed = {},
 	}
 end
 
