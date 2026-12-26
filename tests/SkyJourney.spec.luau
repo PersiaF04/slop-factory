@@ -1,0 +1,58 @@
+-- Sky Journey (#852 lane E): node thresholds, earning points and claiming nodes in order.
+local SkyJourney = require("../templates/simulator/src/shared/SkyJourney")
+
+local function spec(): SkyJourney.Spec
+	return {
+		nodes = 3,
+		step = 10,
+		growth = 1.5,
+		points = { train = 1, hatch = 5 },
+		rewards = { { currency = "Breeze", amount = 100 }, { boost = "luck", minutes = 5 } },
+	}
+end
+
+return function(t)
+	t.test("each gap is growth times the last, so thresholds are 0, 10, 25, 48", function()
+		local got = {}
+		for k = 0, 3 do
+			table.insert(got, SkyJourney.threshold(spec(), k))
+		end
+		t.expect(table.concat(got, ",") == "0,10,25,48", table.concat(got, ","))
+	end)
+
+	t.test("counted kinds earn points; other kinds and non-positive amounts earn none", function()
+		local data = {}
+		t.expect(SkyJourney.earn(spec(), data, "hatch", 2) == 10)
+		t.expect(SkyJourney.earn(spec(), data, "rebirth", 1) == 0)
+		t.expect(SkyJourney.earn(spec(), data, "train", -3) == 0)
+		t.expect(data.journey.points == 10 and data.journey.claimed == 0)
+	end)
+
+	t.test("next shows the node to claim, whether it is reached, and the progress to it", function()
+		local data = { journey = { points = 16, claimed = 1 } }
+		local k, reached, progress = SkyJourney.next(spec(), data)
+		t.expect(k == 2 and not reached and math.abs(progress - 0.4) < 1e-9, progress)
+		t.expect(
+			select(3, SkyJourney.next(spec(), { journey = { points = 99, claimed = 0 } })) == 1
+		)
+	end)
+
+	t.test("claim pays reached nodes once, in order, with the rewards repeating", function()
+		local data = { journey = { points = 30, claimed = 0 } }
+		local first, reward = SkyJourney.claim(spec(), data)
+		t.expect(first == 1 and (reward :: any).currency == "Breeze")
+		local second, boost = SkyJourney.claim(spec(), data)
+		t.expect(second == 2 and (boost :: any).boost == "luck")
+		local none, why = SkyJourney.claim(spec(), data)
+		t.expect(none == nil and why == "node 3 not reached" and data.journey.claimed == 2, why)
+		data.journey.points = 48
+		local third, again = SkyJourney.claim(spec(), data)
+		t.expect(third == 3 and (again :: any).currency == "Breeze")
+		t.expect(select(2, SkyJourney.claim(spec(), data)) == "journey complete")
+	end)
+
+	t.test("a save without a journey starts at node 1 with nothing to claim", function()
+		local data = {}
+		t.expect(SkyJourney.claim(spec(), data) == nil and data.journey.points == 0)
+	end)
+end
