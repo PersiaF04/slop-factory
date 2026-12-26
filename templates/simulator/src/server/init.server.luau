@@ -929,7 +929,8 @@ if Rules.minigames(Config).gust then
 		DataStoreService:GetOrderedDataStore(`{Config.name}_GustStars`),
 		{ pageSize = 10, maxPages = 1, ttl = 60, now = os.clock }
 	)
-	local catch = Catch.new(Config, Rules, {
+	local catch -- forward-declared: the open handler below collects through it
+	catch = Catch.new(Config, Rules, {
 		open = function(stars)
 			for _, star in World.stars(Config, MapKit, rbx, field, stars, os.time()) do
 				star.Touched:Connect(function(hit)
