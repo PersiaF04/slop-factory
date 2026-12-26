@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
@@ -688,6 +689,20 @@ local topbar = Topbar.mount(
 		return cues
 	end
 )
+-- Shop and Index by key and pad too (the press only); their icons are the touch buttons.
+for menu, root in { shop = "shop", index = "pets" } do
+	local key, pad = table.unpack(Rules.MENU_KEYS[menu])
+	Actions.bind(ContextActionService, `Menu_{menu}`, {
+		title = Rules.MENU_TEXT[menu],
+		keyboard = { (Enum.KeyCode :: any)[key] },
+		gamepad = { (Enum.KeyCode :: any)[pad] },
+		menu = true,
+	}, function(state)
+		if state == Enum.UserInputState.Begin then
+			Panels.toggle(roots, root)
+		end
+	end)
+end
 local joined = false
 remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	for id in Rules.owned(synced) do
