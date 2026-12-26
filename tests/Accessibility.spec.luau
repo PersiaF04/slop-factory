@@ -86,6 +86,9 @@ local fakeUi = {
 	key = function(name)
 		return name
 	end,
+	began = function()
+		return "Begin"
+	end,
 	make = fakeMake,
 }
 
@@ -216,7 +219,7 @@ return function(t)
 		local gearMin = mounted.gear:FindFirstChildOfClass("UISizeConstraint").MinSize
 		t.expect(gearMin.x == 44 and gearMin.y == 44, "touch floor on the gear")
 		t.expect(
-			#mounted.buttons == 3 and mounted.buttons[1].Text == "Text size: 100%",
+			#mounted.buttons == 4 and mounted.buttons[1].Text == "Text size: 100%",
 			"rows shown from defaults before the first sync"
 		)
 
@@ -225,6 +228,8 @@ return function(t)
 		t.expect(mounted.root.Visible == true, "gear opens")
 		bound.AccessibilityMenu("AccessibilityMenu", "Begin")
 		t.expect(mounted.root.Visible == false, "action toggles")
+		bound.AccessibilityMenu("AccessibilityMenu", "End")
+		t.expect(mounted.root.Visible == false, "the release leaves it as the press did")
 
 		mounted.buttons[2].Activated:Fire()
 		t.expect(

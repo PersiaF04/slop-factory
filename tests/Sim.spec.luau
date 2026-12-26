@@ -173,7 +173,7 @@ return function(t)
 		-- Kite Rush with the old steep rebirth price (x1.6 a rebirth) breaks the curve.
 		local text = fs.readFile("games/kite-rush/spec.yaml")
 		local steep =
-			string.gsub(text, "baseCost: 100000, growth: 1.15", "baseCost: 100000, growth: 1.6")
+			string.gsub(text, "baseCost: 20000, growth: 1.07", "baseCost: 20000, growth: 1.6")
 		t.expect(steep ~= text, "kite-rush rebirth line changed: update this test")
 		fs.writeDir("build")
 		local spec = "build/sim-steep.yaml"
