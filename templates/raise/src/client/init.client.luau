@@ -30,6 +30,9 @@ local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "RaiseUI", false
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 -- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+-- A fresh Palette literal (secondary optional): the strict checker rejects Config's sealed
+-- two-field table where a Palette is expected.
+local palette: Theme.Palette = { primary = Config.theme.primary, accent = Config.theme.accent }
 local env = {
 	rbx = {
 		Instance = Instance,
@@ -41,7 +44,7 @@ local env = {
 		ColorSequence = ColorSequence,
 		ColorSequenceKeypoint = ColorSequenceKeypoint,
 	},
-	theme = Theme.fromSpec(Config.theme, style),
+	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
 }
 
