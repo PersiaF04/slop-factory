@@ -1737,7 +1737,8 @@ if Config.social and Config.social.friendBonus then
 			end
 		end
 		n = math.min(n, bonus.maxFriends)
-		friendChip.Text = string.format(Rules.HUD_TEXT.friends, math.floor(n * bonus.perFriend * 100 + 0.5), n)
+		friendChip.Text =
+			string.format(Rules.HUD_TEXT.friends, math.floor(n * bonus.perFriend * 100 + 0.5), n)
 		friendChip.Visible = true
 	end
 	task.spawn(refreshFriends) -- IsFriendsWith can yield: keep it off the join path
