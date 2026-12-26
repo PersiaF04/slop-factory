@@ -805,7 +805,10 @@ Rules.AFK_ISLAND = {
 	},
 }
 Rules.AFK_ISLAND_TEXT = {
+	clock = "AFK Island %d:%02d",
 	chest = "Chest %d",
+	paid = "+%s %s",
+	prize = "%s +%s %s",
 	spin = "Spin in %d:%02d",
 	spinReady = "Free spin!",
 	stay = "Tap to stay!",
