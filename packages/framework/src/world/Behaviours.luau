@@ -135,7 +135,7 @@ function Behaviours.start(options: Options)
 	-- NoCollisionConstraint per character part and `Open<UserId>` for the client fade.
 	function self.pass(player: any): { number }
 		local zones = {}
-		local unlocked = options.unlocked
+		local unlocked: any = options.unlocked
 		local character = unlocked and player.Character
 		if not unlocked or not character then
 			return zones
