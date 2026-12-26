@@ -13,7 +13,9 @@ local function literal(value: any, depth: number, lead: number?): string
 	if type(value) == "string" then
 		return string.format("%q", value)
 	elseif type(value) == "number" then
-		return if value % 1 == 0 then string.format("%d", value) else tostring(value)
+		-- %d overflows past 2^63 (#975's 1e30 zones); tostring round-trips any double.
+		local whole = value % 1 == 0 and math.abs(value) < 2 ^ 53
+		return if whole then string.format("%d", value) else tostring(value)
 	elseif type(value) ~= "table" then
 		return tostring(value)
 	end
