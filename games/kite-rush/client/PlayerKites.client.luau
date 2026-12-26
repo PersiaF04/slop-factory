@@ -638,8 +638,12 @@ local toastGui = Instance.new("ScreenGui")
 toastGui.Name, toastGui.ResetOnSpawn, toastGui.DisplayOrder = "KiteToast", false, 20
 toastGui.Parent = me:WaitForChild("PlayerGui")
 local toast = Instance.new("Frame")
+-- A slim strip under the HUD's notice line (#973): <=0.6 of the width (380 px cap on
+-- desktop), off the character, gone after 4 s.
 toast.AnchorPoint, toast.Position, toast.Size =
-	Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.42), UDim2.fromOffset(440, 120)
+	Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.23), UDim2.new(0.6, 0, 0, 64)
+local cap = Instance.new("UISizeConstraint")
+cap.MaxSize, cap.Parent = Vector2.new(380, 64), toast
 toast.BackgroundColor3, toast.Visible = Color3.fromRGB(255, 150, 40), false
 toast.Parent = toastGui
 Instance.new("UICorner", toast).CornerRadius = UDim.new(0, 20)
@@ -657,12 +661,12 @@ local function line(y, h, size)
 	t.Parent = toast
 	return t
 end
-local toastTop, toastName, toastPerk = line(8, 26, 24), line(34, 46, 44), line(82, 30, 26)
+local toastTop, toastPerk = line(4, 24, 20), line(30, 30, 24)
 local toastSeq = 0
 local function showToast(tier)
 	toastSeq += 1
 	local seq = toastSeq
-	toastTop.Text, toastName.Text, toastPerk.Text = "New kite!", tier.name, tier.perk
+	toastTop.Text, toastPerk.Text = `New kite! {tier.name}`, tier.perk
 	toast.Visible, toastScale.Scale = true, 0
 	-- The game's new-kite sound, unless the player turned sound effects off.
 	local SoundService = game:GetService("SoundService")
@@ -685,7 +689,7 @@ local function showToast(tier)
 		TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 		{ Scale = 1 }
 	):Play()
-	task.delay(3, function()
+	task.delay(4, function()
 		if seq == toastSeq then
 			TweenService:Create(toastScale, TweenInfo.new(0.25), { Scale = 0 }):Play()
 			task.wait(0.3)

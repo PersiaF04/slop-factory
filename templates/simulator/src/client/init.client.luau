@@ -2081,7 +2081,7 @@ local function refreshRush(payload: any)
 			then Color3.fromHex(env.theme.accent)
 			else shade
 		rushWon.Visible = true
-		task.delay(8, function()
+		task.delay(4, function()
 			rushWon.Visible = false
 		end)
 	end
@@ -2549,7 +2549,7 @@ if raceSpec then
 						then Color3.fromHex(env.theme.accent)
 						else shade
 					raceWon.Visible = true
-					task.delay(8, function()
+					task.delay(4, function()
 						raceWon.Visible = false
 					end)
 				end
