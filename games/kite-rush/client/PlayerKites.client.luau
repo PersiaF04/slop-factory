@@ -821,7 +821,8 @@ local bounces, airPeak, jumpHeld, diving = 0, nil, false, false
 local glidedAt, divedAt = -math.huge, -math.huge
 local function setAbilities(index)
 	myKite = eventOf(me)
-	perks, glide = perksFor(index), KiteTiers.eventGlide(glideFor(index), myKite)
+	perks = KiteTiers.eventPerks(perksFor(index), myKite)
+	glide = KiteTiers.eventGlide(glideFor(index), myKite)
 end
 -- A landing: the Frisbee bounces a fall back up (a chain of `bounces`), and a Hammer dive
 -- that lands fires the raid's dive tap (the server counts it only on a shield pad).

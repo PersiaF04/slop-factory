@@ -1385,11 +1385,14 @@ function Rules.events(config: any): { any }
 	end
 	return list
 end
--- The config as seen from the event whose `place` is `place`, or nil when no event has it.
+-- The config as seen from the event whose `place` is `place`, or nil when no event has it. Its
+-- `events` are all the others, the main block included, so Rules.events still lists them all.
 function Rules.eventView(config: any, place: string): any?
 	for _, event in config.events or {} do
 		if event.place == place then
-			return setmetatable({ event = event }, { __index = config })
+			local others = Rules.events(config)
+			table.remove(others, table.find(others, event))
+			return setmetatable({ event = event, events = others }, { __index = config })
 		end
 	end
 	return nil
