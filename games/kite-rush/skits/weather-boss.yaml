@@ -1,0 +1,20 @@
+# Skit 2 of the Tempest Shorts (#982): a lovely kite day until the Iron Sovereign makes
+# himself the weather (calm -> hijack -> chaos -> stare -> card).
+id: weather-boss
+title: "In this town, the weather has a boss."
+aspect: "9:16"
+actors:
+  - { id: narrator, voice: "pNInz6obpgDQGcFmaJgB", look: "cardigan, clipboard, dead eyes" }
+  - { id: pip, voice: "jBpfuIE2acCO8z3wKNLl", look: "tiny, huge kite, bucket hat" }
+  - { id: sovereign, voice: "ErXwobaYiN019PkySvjV", look: "saucepan helmet, foil cape" }
+shots:
+  - { actor: narrator, line: "In this town, the weather is lovely.", emotion: deadpan, camera: close, duration: 2.5, beat: calm }
+  - { actor: narrator, line: "Sunny skies. Gentle breeze.", emotion: deadpan, camera: wide, duration: 2.5, beat: calm, gesture: glide }
+  - { actor: pip, line: "Best. Day. Ever!", emotion: cheerful, camera: close, duration: 1.5, beat: calm, gesture: laugh }
+  - { actor: sovereign, line: "Lovely? Not anymore!", emotion: menacing, camera: wide, duration: 2.0, beat: hijack, fx: glitch }
+  - { actor: sovereign, line: "I am the weather now!", emotion: menacing, camera: aerial, duration: 2.5, beat: chaos, gesture: swirl, fx: shake }
+  - { actor: narrator, line: "Please panic in slow motion.", emotion: panic, camera: medium, duration: 2.5, beat: chaos, gesture: panic, fx: punch }
+  - { actor: pip, line: "My kite caught lightning!", emotion: panic, camera: wide, duration: 2.0, beat: chaos, gesture: panic, fx: shake }
+  - { actor: narrator, line: "One man is still gliding. Calmly.", emotion: deadpan, camera: medium, duration: 2.5, beat: chaos, gesture: glide }
+  - { actor: sovereign, line: "In this town... it's MY town. This weekend.", emotion: menacing, camera: close, duration: 3.0, beat: stare, fx: punch }
+  - { actor: narrator, line: "Kite Rush. The Tempest. This weekend.", emotion: deadpan, camera: wide, duration: 2.5, beat: card }

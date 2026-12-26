@@ -1,5 +1,5 @@
 {
-	"$comment": "Skit shot list (#982): games/<slug>/skits/<id>.yaml. One shot per line of the skit; `beat` tracks the hijack structure (calm open, hijack, chaos, stare, card).",
+	"$comment": "Skit shot list (#982): games/<slug>/skits/<id>.yaml. One shot per line of the skit; `beat` tracks the hijack structure (calm open, hijack, chaos, stare, card); `fx` is the edit's hit on that shot (punch zoom, shake, glitch static, saucepan clang).",
 	"type": "object",
 	"additionalProperties": false,
 	"required": ["id", "title", "aspect", "actors", "shots"],
@@ -35,7 +35,8 @@
 					"camera": { "enum": ["close", "medium", "wide", "aerial"] },
 					"duration": { "type": "number", "minimum": 0.5, "maximum": 15 },
 					"beat": { "enum": ["calm", "hijack", "chaos", "stare", "card"] },
-					"gesture": { "enum": ["idle", "point", "walk", "glide", "panic", "swirl", "laugh"] }
+					"gesture": { "enum": ["idle", "point", "walk", "glide", "panic", "swirl", "laugh"] },
+					"fx": { "enum": ["punch", "shake", "glitch", "clang"] }
 				}
 			}
 		}

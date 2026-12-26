@@ -1,25 +1,61 @@
--- Fuse machine (#888): the spec contract — validation, the dupe count a fuse needs, the
--- weighted form pick, the shard payout and the save's `form` item field.
+-- Fuse machine + Enchant altar (#888): the spec contract — validation, the dupe count a
+-- fuse needs, the weighted form pick, shard costs and the save's item fields.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 
+local Enchant = require("../templates/simulator/src/shared/Enchant")
 local Fuse = require("../templates/simulator/src/shared/Fuse")
 
 local spec = serde.decode("yaml", fs.readFile("games/kite-rush/spec.yaml"))
 
 return function(t)
 	t.test("the kite-rush block validates clean", function()
-		t.expect(#Fuse.validate(spec.fuse) == 0, "fuse")
+		t.expect(#Fuse.validate(spec.fuse, spec) == 0, "fuse")
+		t.expect(#Enchant.validate(spec.enchant, spec.currencies) == 0, "enchant")
 		t.expect(table.find(spec.currencies, "Shards") ~= nil, "Shards is a currency")
 	end)
 
 	t.test("validate rejects the shape breaks", function()
-		t.expect(#Fuse.validate({ count = 1, shards = 0, forms = spec.fuse.forms }) > 0, "one in")
+		t.expect(
+			#Fuse.validate({ count = 1, shards = 0, forms = spec.fuse.forms }, spec) > 0,
+			"one in"
+		)
 		t.expect(#Fuse.validate({
 			count = 5,
 			shards = 5,
 			forms = { spec.fuse.forms[1], spec.fuse.forms[1] },
-		}) > 0, "duplicate form")
+		}, spec) > 0, "duplicate form")
+		t.expect(
+			#Enchant.validate(
+					{ currency = "Nope", enchants = spec.enchant.enchants },
+					spec.currencies
+				) > 0,
+			"unknown currency"
+		)
+		t.expect(#Enchant.validate(spec.enchant, { "Breeze" }) > 0, "Shards missing")
+	end)
+
+	t.test("validate rejects the contract breaks", function()
+		local shortfall = {
+			count = 5,
+			shards = 0,
+			forms = {
+				{ id = "golden", name = "Golden", chance = 0.5, power = 1.5 },
+				{ id = "storm_charged", name = "Storm", chance = 0.2, power = 2.5 },
+			},
+		}
+		t.expect(#Fuse.validate(shortfall, spec) > 0, "chances must total 1")
+		t.expect(
+			#Fuse.validate(spec.fuse, { currencies = { "Breeze" }, inventory = spec.inventory }) > 0,
+			"a shard payout without the Shards currency"
+		)
+		t.expect(
+			#Fuse.validate(
+					spec.fuse,
+					{ currencies = spec.currencies, inventory = { capacity = 3, slots = 3 } }
+				) > 0,
+			"a recipe bigger than the inventory"
+		)
 	end)
 
 	t.test("fuseable counts full duplicate sets over the save's inventory", function()
@@ -43,5 +79,13 @@ return function(t)
 			return 0.95
 		end) == "storm_charged", "rare roll")
 		t.expect(Fuse.power(spec.fuse, "storm_charged", 10) == 25, "the form's power applies")
+	end)
+
+	t.test("enchants price and bonus by id", function()
+		t.expect(Enchant.cost(spec.enchant, "breeze") == 10, "breeze costs its shards")
+		t.expect(Enchant.cost(spec.enchant, "giant") == 20, "giant costs its shards")
+		t.expect(Enchant.cost(spec.enchant, "nope") == nil, "unknown enchant")
+		t.expect(Enchant.bonus(spec.enchant, "luck") == 1, "luck adds its bonus")
+		t.expect(Enchant.bonus(spec.enchant, "giant") == 0, "giant is a finish, no power")
 	end)
 end
