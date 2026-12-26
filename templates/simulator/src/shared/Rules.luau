@@ -1363,15 +1363,73 @@ function Rules.defaults(config: any): { [string]: any }
 	}
 end
 
+Rules.REVIVE_REFUND = 600 -- seconds of income: the Breeze Crate's grant
+
+-- Paid timed boosts (2× Breeze 15m, 2× Luck 15m): data.boostUntil[name] is the unix second the
+-- boost ends; buying more while one runs adds its seconds on top. Worth +1 while it lasts.
+function Rules.addBoost(data: any, name: string, seconds: number, now: number)
+	data.boostUntil = data.boostUntil or {}
+	data.boostUntil[name] = math.max(now, data.boostUntil[name] or 0) + seconds
+end
+function Rules.boostLeft(data: any, name: string, now: number): number
+	local untilAt = data.boostUntil and data.boostUntil[name]
+	return if untilAt then math.max(0, untilAt - now) else 0
+end
+
+-- Breeze Crate: `seconds` of the player's per-second income (the offline/raid income rule).
+function Rules.crate(seconds: number, perSecond: number): number
+	return math.floor(seconds * perSecond)
+end
+
 -- Action product handlers for Monetization (#3, #888): Receipts runs them with the save it
 -- records the purchase in, so they are pure and never yield. `spinDay` is the server's UTC
--- day index; the live side-effects (attributes) are wrapped on the server side.
+-- day index; the live side-effects (attributes) are wrapped on the server side. `live` holds
+-- the server's non-yielding hooks: `now`, `income(player)` (train currency a second, cached),
+-- `raidOn()` and `pay(player, data, currency, amount)`; each has a plain default for specs.
 function Rules.actions(
-	_config: any,
-	spinDay: (() -> number)?
+	config: any,
+	spinDay: (() -> number)?,
+	live: any?
 ): { [string]: (any, any, any) -> boolean }
 	local day = if spinDay then spinDay() else 0
+	local hooks: any = live or {}
+	local function now(): number
+		return if hooks.now then hooks.now() else os.time()
+	end
+	local function pay(player: any, data: any, currency: string, amount: number): boolean
+		if hooks.pay then
+			return hooks.pay(player, data, currency, amount)
+		end
+		data.currencies[currency] = (data.currencies[currency] or 0) + amount
+		return true
+	end
+	local function crate(player: any, data: any, seconds: number): boolean
+		local perSecond = if hooks.income
+			then hooks.income(player)
+			else Rules.OFFLINE.trainsPerSecond
+		return pay(
+			player,
+			data,
+			config.train.currency,
+			math.max(1, Rules.crate(seconds, perSecond))
+		)
+	end
 	return {
+		boost = function(_, data, product)
+			Rules.addBoost(data, product.grant.boost, product.grant.seconds, now())
+			return true
+		end,
+		crate = function(player, data, product)
+			return crate(player, data, product.grant.seconds)
+		end,
+		-- Raid Revive is sold only during a raid; one bought outside one (the raid ended while
+		-- the prompt was open) is refunded as a Breeze Crate's 600 s, never lost or retried.
+		raidRevive = function(player, data)
+			if hooks.raidOn and hooks.raidOn() then
+				return true -- the server puts the player back on the deck (RaidServer.revive)
+			end
+			return crate(player, data, Rules.REVIVE_REFUND)
+		end,
 		-- Extra Spin: a bought spin banks on the save (data.spin.extra) and survives the
 		-- day rollover — the same shape DailySpin.grant writes.
 		extraSpin = function(_, data)
