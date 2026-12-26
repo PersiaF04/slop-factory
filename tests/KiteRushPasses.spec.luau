@@ -20,16 +20,21 @@ local function owning(...: string): (any, (number) -> boolean)
 end
 
 return function(t)
-	t.test("pending passes (id 0) are validated, never indexed nor looked up", function()
-		local catalogue = Catalogue.new(Config.monetization, Config.currencies)
+	t.test("a pending pass (id 0) is never indexed nor looked up", function()
+		-- Kite Rush's passes all have real ids now (#1034), so a synthetic pending entry
+		-- keeps the id 0 guard covered.
+		local config = table.clone(Config)
+		config.monetization =
+			{ passes = { { id = 0, name = "Later", perk = { slots = 3 } } }, products = {} }
+		local catalogue = Catalogue.new(config.monetization, config.currencies)
 		t.expect(catalogue.passes[0] == nil and catalogue.products[0] == nil)
 		local asked = 0
-		Rules.passPerk(Config, function(id)
+		Rules.passPerk(config, function(id)
 			asked += 1
 			t.expect(id ~= 0, "looked up id 0")
 			return true
 		end, "slots")
-		t.expect(asked == 0, "no live pass has slots yet")
+		t.expect(asked == 0, "a pending pass is never looked up")
 	end)
 
 	t.test("+3 Pet Slots adds to the base and the rebirth perk slots", function()
