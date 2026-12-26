@@ -851,6 +851,8 @@ function World.machines(config: any, rbx: any, parent: any, text: any): any?
 		p.Name, p.ObjectText, p.ActionText = name, object, action
 		p.RequiresLineOfSight, p.MaxActivationDistance = false, 14
 		p.KeyboardKeyCode, p.GamepadKeyCode = rbx.Enum.KeyCode.E, rbx.Enum.KeyCode.ButtonX
+		-- Off until the client panel ships; the panel's mount flips Enabled on its prompt.
+		p.Enabled = false
 		p.Parent = on
 	end
 	-- The machine sits by the egg stand; the altar by the shop. Both face the plaza's heart.
