@@ -357,15 +357,13 @@ redeemCode.OnServerInvoke = function(player, input)
 	end
 	local result = Rules.redeem(Config, data, input, os.time())
 	local reward = result.reward
-	if not result.ok then
-		-- fall through to the reply
-	elseif reward.currency then
+	if result.ok and reward.currency then
 		economy:apply(
 			player,
 			data,
 			{ currency = reward.currency, amount = reward.amount, reason = "Code" }
 		)
-	else
+	elseif result.ok then
 		inventory:add(data, reward.pet)
 		inventorySync:FireClient(player, data.inventory)
 	end
