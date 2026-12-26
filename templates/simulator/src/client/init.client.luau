@@ -476,6 +476,10 @@ local order = 0
 for _, group in { Config.monetization.passes or {}, Config.monetization.products or {} } do
 	for _, item in group do
 		order += 1
+		if item.grant and item.grant.action == "extraSpin" then
+			order -= 1 -- Extra Spin sells on the wheel card, not here (#888)
+			continue
+		end
 		local isPass = item.perk ~= nil
 		local row = itemRow(perksList, order, if isPass then HUE.perks else HUE.pets, function()
 			if isPass then
@@ -769,6 +773,148 @@ local levelText = make("TextLabel", {
 	ZIndex = 3,
 }, level)
 make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, levelText)
+-- Kite Road (#852): the level bar opens a scrollable card of every kite tier — its level,
+-- name, perk and folded abilities, and a 3D preview from KiteMeshes (an icon when a tier has
+-- none). Owned rows are lit, the next tier is highlighted, later ones dim but stay readable.
+local kiteModule = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers")
+if kiteModule then
+	-- A game's own shared module (games/<slug>/shared), so the template's checker sees `any`.
+	local KiteTiers: any = require(kiteModule :: any)
+	local kiteStore = ReplicatedStorage:FindFirstChild("KiteMeshes")
+	local kiteCard, kiteList = list(KiteTiers.TEXT.title, HUE.zone)
+	roots.kites = kiteCard
+	local kiteBody = section(kiteList, 1)
+
+	-- The tier's model in a ViewportFrame, framed to fill it; the kite glyph when a tier has
+	-- no mesh yet, so the row still previews.
+	local function kitePreview(parent: Instance, tier: any): Frame
+		local frame = make("Frame", {
+			Size = UDim2.new(0, 72, 0.86, 0), -- 72 px in the 84 px row
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 8, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
+			BackgroundTransparency = 1,
+		}, parent)
+		local source = tier.mesh and kiteStore and kiteStore:FindFirstChild(tier.mesh)
+		if source then
+			local view = make(
+				"ViewportFrame",
+				{ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 },
+				holder
+			)
+			local world = make("WorldModel", {}, view)
+			source:Clone().Parent = world
+			local pivot, size = source:GetBoundingBox()
+			local away = math.max(size.X, size.Y, size.Z)
+			local cam = Instance.new("Camera")
+			cam.CFrame =
+				CFrame.lookAt(pivot.Position + Vector3.new(away, away * 0.6, away), pivot.Position)
+			cam.Parent = view
+			view.CurrentCamera = cam
+		else
+			local icon = make("TextLabel", {
+				Size = UDim2.fromScale(1, 1),
+				Text = KiteTiers.TEXT.icon,
+				TextScaled = true,
+			}, frame)
+			make("UITextSizeConstraint", { MaxTextSize = 44 }, icon)
+		end
+		return frame
+	end
+
+	local renderKites: () -> () = function() end
+	local function kiteRow(at: number, tier: any, index: number, state: string)
+		local hue = if state == "next"
+			then HUE.goals
+			elseif state == "owned" then HUE.zone
+			else HUE.locked
+		local row = make("Frame", {
+			Size = UDim2.new(1, 0, 0, 84),
+			BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.15)),
+			LayoutOrder = at,
+		}, kiteBody)
+		make("UICorner", { CornerRadius = UDim.new(0, 14) }, row)
+		make("UIStroke", {
+			Color = Color3.fromHex(
+				if state == "next" then env.theme.accent else Theme.lift(hue, 0.3)
+			),
+			Thickness = if state == "next" then 4 else 2,
+		}, row)
+		if state == "later" then
+			row.BackgroundTransparency = 0.55
+		end
+		local preview = kitePreview(row, tier)
+		if state == "later" then
+			preview.BackgroundTransparency = 0.4
+		end
+		local levelLine = make("TextLabel", {
+			Size = UDim2.new(1, -96, 0, 26),
+			Position = UDim2.new(0, 92, 0, 10), -- device-check: ignore (inside a slot-placed card)
+			Text = string.format(KiteTiers.TEXT.level, tier.at) .. "  " .. tier.name,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextScaled = true,
+		}, row)
+		make("UITextSizeConstraint", { MaxTextSize = 22 }, levelLine)
+		local what = make("TextLabel", {
+			Size = UDim2.new(1, -96, 0, 34),
+			Position = UDim2.new(0, 92, 0, 40), -- device-check: ignore (inside a slot-placed card)
+			Text = `{tier.perk} — {KiteTiers.abilityText(index)}`,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextScaled = true,
+		}, row)
+		make("UITextSizeConstraint", { MaxTextSize = 16 }, what)
+		if state == "later" then
+			levelLine.TextTransparency, what.TextTransparency = 0.45, 0.45
+		end
+		if state == "next" then
+			local tag = make("TextLabel", {
+				Size = UDim2.new(0, 48, 0.26, 0), -- 22 px in the 84 px row
+				Position = UDim2.new(1, -56, 0, 8), -- device-check: ignore (inside a slot-placed card)
+				BackgroundColor3 = Color3.fromHex(env.theme.accent),
+				Text = KiteTiers.TEXT.next,
+				TextScaled = true,
+			}, row)
+			tag.BackgroundTransparency = 0
+			make("UICorner", { CornerRadius = UDim.new(1, 0) }, tag)
+			make("UITextSizeConstraint", { MaxTextSize = 14 }, tag)
+		end
+	end
+
+	renderKites = function()
+		for _, child in kiteBody:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local kiteLevel = player:GetAttribute("Upgrade") or 0
+		local nextIndex = #KiteTiers.TIERS + 1
+		for i, tier in KiteTiers.TIERS do
+			if kiteLevel < tier.at then
+				nextIndex = i
+				break
+			end
+		end
+		for i, tier in KiteTiers.TIERS do
+			local state = if i < nextIndex
+				then "owned"
+				elseif i == nextIndex then "next"
+				else "later"
+			kiteRow(i, tier, i, state)
+		end
+	end
+	player:GetAttributeChangedSignal("Upgrade"):Connect(renderKites)
+
+	-- The level bar itself is the opener: an invisible tap target over the disc and fill.
+	local levelTap = make("TextButton", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 10,
+	}, level)
+	levelTap.Activated:Connect(function()
+		sfx.play("click")
+		renderKites()
+		Panels.toggle(roots, "kites")
+	end)
+end
 button("Critters", Slots.petsButton, function()
 	Panels.toggle(roots, "pets")
 end, HUE.pets)
@@ -1406,6 +1552,7 @@ local function spinWheel(index: number, done: () -> ())
 		end
 	end)
 end
+local refreshExtra: (number?) -> ()
 local function refreshSpin()
 	local left = player:GetAttribute("SpinLeft")
 	local text = Rules.SPIN_TEXT
@@ -1416,6 +1563,28 @@ local function refreshSpin()
 			text.wait,
 			SessionHooks.countdown(os.time() + (left or 0), os.time())
 		)
+	refreshExtra(left)
+end
+-- Extra Spin (#888): when every free spin is spent, the wheel card sells one more; the
+-- server grants it through the receipt's extraSpin action, and SpinLeft flips to 0.
+local extraProduct
+local products: any = Config.monetization.products or {}
+for _, item in products do
+	if item.grant and item.grant.action == "extraSpin" then
+		extraProduct = item
+	end
+end
+local extraButton = extraProduct
+	and button("", spinRows, function()
+		if extraProduct.id > 0 then -- pending a real product id (#888)
+			MarketplaceService:PromptProductPurchase(player, extraProduct.id)
+		end
+	end, HUE.spin)
+refreshExtra = function(left: number?)
+	if extraButton then
+		extraButton.Parent.Visible = left == nil and extraProduct.id > 0
+		extraButton.Text = string.format(Rules.SPIN_TEXT.extra, extraProduct.price or 0)
+	end
 end
 player:GetAttributeChangedSignal("SpinLeft"):Connect(refreshSpin)
 refreshSpin()
@@ -1860,6 +2029,26 @@ player:GetAttributeChangedSignal("GustCombo"):Connect(function()
 		local opts =
 			{ target = trainButton, settings = settings, pitch = burst.pitch, quiet = true }
 		Feedback.play(gui, "Perfect", burst.kind, opts)
+		-- The screen-edge wind burst: a white rim that widens as the streak climbs, then fades.
+		local edge = Gust.edge(combo, settings.reducedMotion)
+		local camera = workspace.CurrentCamera
+		if edge and camera then
+			local view = camera.ViewportSize
+			local rim = make("Frame", {
+				Name = "WindBurst",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 20,
+			}, gui)
+			local stroke = make("UIStroke", {
+				Color = Color3.new(1, 1, 1),
+				Thickness = edge.width * math.min(view.X, view.Y),
+				Transparency = 0.2,
+			}, rim)
+			local fade = TweenInfo.new(edge.seconds)
+			game:GetService("TweenService"):Create(stroke, fade, { Transparency = 1 }):Play()
+			task.delay(edge.seconds, rim.Destroy, rim)
+		end
 	end
 	perfects = combo
 end)

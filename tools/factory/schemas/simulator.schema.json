@@ -63,6 +63,19 @@
         }
       } } }
     },
+    "rings": {
+      "type": "object", "additionalProperties": false, "required": ["every", "open", "count", "radius", "pay", "full", "rare"],
+      "$comment": "Sky Rings (#852 lane D): a ring trail opens on a schedule; steering through it pays a Breeze shower (simulator SkyRings).",
+      "properties": {
+        "every": { "type": "number", "exclusiveMinimum": 0 },
+        "open": { "type": "number", "exclusiveMinimum": 0 },
+        "count": { "type": "integer", "minimum": 1 },
+        "radius": { "type": "number", "exclusiveMinimum": 0 },
+        "pay": { "type": "number", "exclusiveMinimum": 0 },
+        "full": { "type": "number", "minimum": 1 },
+        "rare": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
     "quests": {
       "type": "object", "additionalProperties": false, "required": ["daily", "weekly"],
       "$comment": "Daily challenges and weekly quests (#849): picks per UTC day and ISO week from each pool (framework Quests).",
@@ -194,6 +207,22 @@
           "properties": {
             "cooldown": { "type": "integer", "exclusiveMinimum": 0 },
             "reward": { "type": "integer", "exclusiveMinimum": 0 }
+          }
+        },
+        "race": {
+          "$comment": "Kite Race: racers wait on the lobby pad for `lobby` seconds before each `every`-second round, fly `course` studs, and the podium pays `prizes` in `currency`.",
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "every": { "type": "integer", "exclusiveMinimum": 0 },
+            "lobby": { "type": "integer", "exclusiveMinimum": 0 },
+            "course": { "type": "integer", "exclusiveMinimum": 0 },
+            "lanes": { "type": "integer", "exclusiveMinimum": 0 },
+            "speed": { "type": "number", "exclusiveMinimum": 0 },
+            "currency": { "type": "string" },
+            "prizes": {
+              "type": "array",
+              "items": { "type": "integer", "exclusiveMinimum": 0 }
+            }
           }
         }
       }
