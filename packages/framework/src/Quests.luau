@@ -98,4 +98,33 @@ function Quests.claim(data: any, id: string): Reward?
 	return nil
 end
 
+-- What is wrong with a `quests:` spec block (empty when it is fine). Ids are unique across both
+-- pools, since a claim names one; a reward pays a known currency amount or boost minutes.
+function Quests.validate(spec: any, currencies: { string }): { string }
+	local errors, ids = {}, {}
+	for _, span in Quests.SPANS do
+		local def = spec[span]
+		if type(def) ~= "table" or type(def.pool) ~= "table" then
+			table.insert(errors, `{span}: needs a pool`)
+			continue
+		end
+		if type(def.picks) ~= "number" or def.picks < 1 or def.picks > #def.pool then
+			table.insert(errors, `{span}.picks: must be 1 to {#def.pool}`)
+		end
+		for index, q in def.pool do
+			local path, r = `{span}.pool[{index}]`, q.reward or {}
+			local paid = r.currency and table.find(currencies, r.currency) and (r.amount or 0) > 0
+			if ids[q.id] then
+				table.insert(errors, `{path}.id: duplicate {q.id}`)
+			elseif not table.find(Quests.KINDS, q.kind) then
+				table.insert(errors, `{path}.kind: unknown {q.kind}`)
+			elseif not paid and not (r.boost and (r.minutes or 0) > 0) then
+				table.insert(errors, `{path}.reward: a known currency amount or boost minutes`)
+			end
+			ids[q.id] = true
+		end
+	end
+	return errors
+end
+
 return Quests
