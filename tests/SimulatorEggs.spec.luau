@@ -5,6 +5,7 @@ local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/simulator/src/shared/Config")
 local Economy = require("../packages/framework/src/Economy")
 local Engine = require("../tools/sim/engine")
+local Inventory = require("../packages/framework/src/Inventory")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Sim = require("../tools/sim/sim")
 local Spec = require("../tools/factory/spec")
@@ -118,6 +119,49 @@ return function(t)
 		Rules.afterRoll(config, data, "Legendary", "cliffs")
 		t.expect(Rules.pityLeft(data, config, "cliffs") == Rules.PITY_AFTER, "a rarer pet resets")
 		t.expect(data.eggDry == 9 and Rules.pityLeft(data) == 1, "the first egg keeps eggDry")
+	end)
+
+	t.test("a full inventory lets go of its cheapest spare duplicate, never a last copy", function()
+		local economy = Economy.new(Config.currencies)
+		local collection = Collectibles.new(Config.collection)
+		local inventory = Inventory.new({ collection = collection, capacity = 4, slots = 1 })
+		local data = Rules.defaults(Config)
+		data.currencies.Breeze, data.nextUid = 10000, 4
+		data.inventory = {
+			i1 = { id = "gale_moth", equipped = true },
+			i2 = { id = "gale_moth", equipped = false },
+			i3 = { id = "puff_sprite", equipped = false },
+			i4 = { id = "puff_sprite", equipped = false },
+		}
+		local function busy(uid: string): boolean
+			return uid == "i3" -- offered in an open trade
+		end
+		t.expect(Rules.spare(Config, data, busy) == "i4", "the cheap duplicate not in a trade")
+		local uid = Rules.hatch(Config, economy, inventory, "p", data, function()
+			return "thunder_ray"
+		end, nil, busy)
+		t.expect(uid and data.inventory.i4 == nil and data.inventory.i3, "i4 made room")
+		data.inventory.i3 = nil -- now one of each pet: nothing spare
+		data.inventory.i2 = { id = "puff_sprite", equipped = false }
+		data.inventory.i9 = { id = "leaf_glider", equipped = false }
+		local before = data.currencies.Breeze
+		local none, why = Rules.hatch(Config, economy, inventory, "p", data, function()
+			return "puff_sprite"
+		end)
+		t.expect(not none and why == "inventory full" and data.currencies.Breeze == before, why)
+	end)
+
+	t.test("a rebirth gate shows on the goal rail and rebirth keeps the zone", function()
+		local config = zoned()
+		local seen = { balance = 1e9, rebirths = 1, unlocked = { cliffs = true }, pets = {} }
+		seen.hatched = 0
+		local goal = Rules.goals(config, seen)[3]
+		t.expect(goal.text == "Unlock Storm Peak at 2 rebirths" and goal.progress == 0.5, goal.text)
+		seen.rebirths = 2
+		t.expect(Rules.goals(config, seen)[3].text == "Unlock Storm Peak")
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local rebirth = string.match(server, 'remote%("Rebirth".-\nend%)')
+		t.expect(rebirth and not string.find(rebirth, "zoneOf", 1, true), "rebirth keeps the zone")
 	end)
 
 	t.test("a rebirth-gated zone waits for its rebirths, then spends once", function()
