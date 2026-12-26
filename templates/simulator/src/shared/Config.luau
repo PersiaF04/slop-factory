@@ -198,5 +198,6 @@ return {
 	-- Board ids map to OrderedDataStores; `stat` names a leaderstat or save field.
 	leaderboards = {
 		{ id = "topRebirths", stat = "rebirths" },
+		{ id = "topGustStars", stat = "gustStars" },
 	},
 }

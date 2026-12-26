@@ -1360,6 +1360,7 @@ local NOTICES, notes =
 		"rush",
 		"gust",
 		"race",
+		"catch",
 		"pinata",
 	}, {}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
@@ -2136,6 +2137,15 @@ player:GetAttributeChangedSignal("GustCombo"):Connect(function()
 	end
 	perfects = combo
 end)
+-- Gust Catch (#888): CatchSync carries your star count; the notice pill shows the window
+-- countdown and your haul while stars rain.
+local catchState: any = nil
+if Rules.minigames(Config).gust then
+	remotes:WaitForChild("CatchSync").OnClientEvent:Connect(function(state: any)
+		catchState = state
+	end)
+end
+
 -- Storm Piñata (#888): the shared click count rides the notice pill — hits left while
 -- the window is open, then the burst line while the orbs rain down.
 local pinataLeft: number? = nil
@@ -2153,6 +2163,16 @@ task.spawn(function()
 		local on = Rules.rush(Config, now)
 		rushBoard.Visible = on
 		note("rush", if on then Rules.rushBanner(Config, now) else nil, "#9ecbff")
+		note(
+			"catch",
+			if catchState and catchState.on
+				then `{Rules.CATCH_TEXT.name} {string.format(Rules.CATCH_TEXT.left, catchState.left)} · {string.format(
+					Rules.CATCH_TEXT.caught,
+					catchState.count
+				)}`
+				else nil,
+			"#ffd65a"
+		)
 		note(
 			"pinata",
 			if pinataLeft and pinataLeft > 0

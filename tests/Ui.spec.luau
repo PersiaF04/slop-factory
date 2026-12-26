@@ -247,19 +247,26 @@ return function(t)
 		set(5000)
 		t.expect(made == 1, "motion is back at once")
 	end)
-	t.test("templates with Accessibility settings hand Ui the reduced-motion switch", function()
-		for _, template in fs.readDir("templates") do
-			local path = `templates/{template}/src/client/init.client.luau`
-			local client = if fs.isFile(path) then fs.readFile(path) else ""
-			if
-				client:find("Accessibility.defaults()", 1, true)
-				and client:find("local env = {", 1, true)
-			then
-				t.expect(
-					client:find("reducedMotion = function()", 1, true) ~= nil,
-					`{template}: Ui env passes reducedMotion`
-				)
+	t.test(
+		"templates with the Accessibility panel hand Ui the synced reduced-motion switch",
+		function()
+			for _, template in fs.readDir("templates") do
+				local path = `templates/{template}/src/client/init.client.luau`
+				local client = if fs.isFile(path) then fs.readFile(path) else ""
+				if
+					client:find("AccessibilityPanel.mount(", 1, true)
+					and client:find("local env = {", 1, true)
+				then
+					t.expect(
+						client:find("reducedMotion = function()", 1, true) ~= nil,
+						`{template}: Ui env passes reducedMotion`
+					)
+					t.expect(
+						client:find("accessibilitySync.OnClientEvent:Connect", 1, true) ~= nil,
+						`{template}: reducedMotion follows AccessibilitySync`
+					)
+				end
 			end
 		end
-	end)
+	)
 end
