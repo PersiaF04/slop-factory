@@ -7,6 +7,7 @@ local MapKit = require("../packages/framework/src/MapKit")
 local Markers = require("../packages/framework/src/Markers")
 local Prompts = require("../tools/factory/art/prompts")
 local Spec = require("../tools/factory/spec")
+local Rules = require("../templates/simulator/src/shared/Rules")
 local World = require("../templates/simulator/src/server/World")
 
 -- The axis-aligned box (x, y, z studs) around a part or every part inside a model.
@@ -29,7 +30,7 @@ return function(t)
 	local text = fs.readFile("games/kite-rush/spec.yaml")
 	local spec = Spec.parse(text, "simulator")
 	local config = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
-	local world = World.build(config, MapKit, roblox, nil).root
+	local world = World.build(config, Rules, MapKit, roblox, nil).root
 	local pieces = {}
 	for _, piece in Prompts.build("simulator", spec).pieces do
 		pieces[piece.anchor] = piece
