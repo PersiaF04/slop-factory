@@ -1,5 +1,7 @@
 -- Gust Riding rules (#852 lane A): the gust schedule and how the server judges a pull.
+local fs = require("@lune/fs")
 local Gust = require("../templates/simulator/src/shared/Gust")
+local Spec = require("../tools/factory/spec")
 
 return function(t)
 	local seed = 42
@@ -83,4 +85,34 @@ return function(t)
 			t.expect(not twitch.pays and state.combo == 1, "too short; the combo stands")
 		end
 	)
+
+	t.test("spec train.gust turns it on; Kite Rush has it, the sample doesn't", function()
+		local text = fs.readFile("games/kite-rush/spec.yaml")
+		local spec, errors = Spec.parse(text, "simulator")
+		t.expect(spec and spec.train.gust == true, table.concat(errors or {}, "\n"))
+		local bad = string.gsub(text, "gust: true", "gust: often")
+		local _, badErrors = Spec.parse(bad, "simulator")
+		t.expect(badErrors and #badErrors > 0, "train.gust must be a boolean")
+		t.expect(
+			require("../templates/simulator/src/shared/Config").train.gust == false,
+			"sample off"
+		)
+	end)
+
+	t.test("the server judges pulls on its own clock and pays mult Train taps", function()
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local function has(text: string)
+			t.expect(server:find(text, 1, true) ~= nil, text)
+		end
+		has("if Config.train.gust then")
+		has('workspace:SetAttribute("GustSeed", seed)')
+		-- No arguments in either schema: the client sends intents, never a time or a result.
+		has('remote("PullStart", {}, function(player)')
+		has('remote("PullRelease", {}, function(player, data)')
+		has("Gust.hold(pulls[player], workspace:GetServerTimeNow())")
+		has("Gust.release(pulls[player] or Gust.new(), workspace:GetServerTimeNow(), seed)")
+		has("tapTrain(player, data, pull.mult)")
+		has("local gain = gainOf(player, data, combo) * (taps or 1)")
+		has("pulls[player] = nil")
+	end)
 end
