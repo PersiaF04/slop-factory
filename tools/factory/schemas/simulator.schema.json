@@ -9,7 +9,8 @@
     "slug": { "type": "string", "x-luaPattern": "^[a-z][a-z0-9%-]*$" },
     "publish": {
       "type": "object", "additionalProperties": false, "required": ["universeId", "devPlaceId", "livePlaceId"],
-      "properties": { "universeId": { "type": "integer", "minimum": 1 }, "devPlaceId": { "type": "integer", "minimum": 1 }, "livePlaceId": { "type": "integer", "minimum": 1 } }
+      "properties": { "universeId": { "type": "integer", "minimum": 1 }, "devPlaceId": { "type": "integer", "minimum": 1 }, "livePlaceId": { "type": "integer", "minimum": 1 },
+        "afkPlaceId": { "type": "integer", "minimum": 1, "$comment": "Kite Rush AFK (#972): a third place in the experience; absent = AFK mode off and the game unchanged" } }
     },
     "saveVersion": { "type": "integer", "minimum": 1 },
     "art": { "type": "object", "$comment": "Model asset ids by collectible or enemy id, written by factory art" },

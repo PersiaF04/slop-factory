@@ -55,6 +55,19 @@ return function(t)
 		t.expect(string.find(unknown, "quests.daily.pool[1].reward", 1, true) ~= nil, unknown)
 	end)
 
+	t.test("publish.afkPlaceId is optional but typed (#972)", function()
+		local schema =
+			serde.decode("json", fs.readFile("tools/factory/schemas/simulator.schema.json"))
+		local publish = schema.properties.publish
+		t.expect(publish.properties.afkPlaceId.type == "integer")
+		t.expect(not table.find(publish.required, "afkPlaceId"), "absent means AFK mode off")
+		-- The shipped spec carries none, and a spec that adds one still validates.
+		local spec = serde.decode("yaml", SAMPLE)
+		spec.publish.afkPlaceId = 123456789
+		local _, errors = Spec.parse(serde.encode("yaml", spec), "simulator")
+		t.expect(#errors == 0, table.concat(errors, "; "))
+	end)
+
 	t.test("a workshop: block parses, and its schema slots are Workshop.SLOTS (#852)", function()
 		local schema =
 			serde.decode("json", fs.readFile("tools/factory/schemas/simulator.schema.json"))
