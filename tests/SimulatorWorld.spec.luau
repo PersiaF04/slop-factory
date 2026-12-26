@@ -32,6 +32,42 @@ return function(t)
 		t.expect(World.preset({ primary = "#1b1e3c" }) == "dusk")
 	end)
 
+	t.test(
+		"a zone's spec scenery picks its props; without one the plain cycle stays (#852 H3)",
+		function()
+			local schema =
+				serde.decode("json", fs.readFile("tools/factory/schemas/simulator.schema.json"))
+			local enum = schema.properties.zones.items.properties.scenery.items.enum
+			t.expect(
+				table.concat(enum, ",") == table.concat(World.SCENERY_KINDS, ","),
+				"schema = World"
+			)
+			local config = table.clone(games[1].config)
+			config.zones = table.clone(config.zones)
+			local parts =
+				{ JellyTree = "Jelly", NoodleCoral = "Noodle", MeatballBoulder = "Meatball" }
+			for kind, part in parts do
+				config.zones[1] = table.clone(config.zones[1])
+				config.zones[1].scenery = { kind }
+				local zone =
+					World.build(config, Rules, MapKit, roblox, nil).root.Zones[config.zones[1].id]
+				t.expect(zone:FindFirstChild(part) ~= nil, `{kind} builds a {part}`)
+				t.expect(
+					zone:FindFirstChild("Crown") == nil and zone:FindFirstChild("Rock") == nil,
+					kind
+				)
+			end
+			config.zones[1].scenery = nil
+			local plain =
+				World.build(config, Rules, MapKit, roblox, nil).root.Zones[config.zones[1].id]
+			t.expect(plain:FindFirstChild("Crown") ~= nil, "the first zone keeps its trees")
+			local text = fs.readFile("games/kite-rush/spec.yaml")
+			local bad = string.gsub(text, "bonus: 7,", "bonus: 7, scenery: [Castle],", 1)
+			local _, errors = require("../tools/factory/spec").parse(bad, "simulator")
+			t.expect(bad ~= text and errors and #errors > 0, "an unknown scenery kind is refused")
+		end
+	)
+
 	t.test("each game seeds its own scenery", function()
 		local config = table.clone(games[1].config)
 		local function first(slug: string): any
@@ -123,6 +159,10 @@ return function(t)
 			t.expect(o.dist > 0 and o.dist < 1500 and o.node.Parent == race.model)
 		end
 		t.expect(race.finish.Name == "Finish" and race.finish.Parent == race.model)
+		t.expect(
+			race.model:GetAttribute("LaneStep") == 10 and race.model:GetAttribute("Course") == 1500,
+			"the client reads track steps off the model"
+		)
 		local again = World.race(config, MapKit, roblox, nil)
 		t.expect(
 			again.obstacles[1].dist == race.obstacles[1].dist,

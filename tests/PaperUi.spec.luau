@@ -4,11 +4,23 @@ local PaperCraft = require("../packages/framework/src/PaperCraft")
 local PaperUi = require("../packages/framework/src/PaperUi")
 local Theme = require("../packages/framework/src/Theme")
 
+-- Lune has no GUI events: record what PaperUi connects so a spec can fire it.
+local wired: { { node: any, event: string, fn: (...any) -> () } } = {}
+local function fire(node: any, event: string, ...: any)
+	for _, w in wired do
+		if w.node == node and w.event == event then
+			w.fn(...)
+		end
+	end
+end
+
 return function(t)
 	local env = {
 		rbx = roblox,
 		theme = Theme.fromSpec({ primary = "#4dabf7", accent = "#ffd43b" }),
-		on = function() end,
+		on = function(node: any, event: string, fn: any)
+			table.insert(wired, { node = node, event = event, fn = fn })
+		end,
 	}
 
 	t.test("a sail leans, tears, is stitched and hangs on a string", function()
@@ -62,5 +74,37 @@ return function(t)
 		t.expect(fill(5) == 1, "a full bar ties every bow")
 		set(0)
 		t.expect(fill(1) == 0, "a new level empties it")
+	end)
+
+	t.test("a kite button is a diamond sail that tugs down its string when pressed", function()
+		local tapped = 0
+		local wrap, b, flutter = PaperUi.kiteButton(env, {
+			name = "Train",
+			text = "Train",
+			onTap = function()
+				tapped += 1
+			end,
+		})
+		local kite = wrap:FindFirstChild("Kite")
+		t.expect(
+			kite.Rotation == 45 and kite:FindFirstChildOfClass("UIStroke"),
+			"an outlined diamond"
+		)
+		t.expect(wrap:FindFirstChild("Bow").Position.Y.Scale == 1, "a bow hangs below")
+		t.expect(
+			b.Text == "Train" and b.BackgroundTransparency == 1,
+			"the label floats on the kite"
+		)
+		fire(b, "InputBegan", { UserInputState = roblox.Enum.UserInputState.Begin })
+		t.expect(kite.Position.Y.Offset == PaperUi.TUG, "press tugs the kite down")
+		t.expect(math.abs(b:FindFirstChildOfClass("UIScale").Scale - 0.94) < 1e-4, "and shrinks it")
+		fire(b, "InputEnded")
+		t.expect(kite.Position.Y.Offset == 0, "release lets it fly back")
+		fire(b, "Activated")
+		t.expect(tapped == 1, "tap runs onTap")
+		flutter(0.7, 1)
+		t.expect(math.abs(kite.Rotation - 45) <= PaperCraft.SWAY + 1e-4, "flutters within the sway")
+		flutter(0.7, 0)
+		t.expect(math.abs(kite.Rotation - 45) < 1e-4, "still in calm air")
 	end)
 end
