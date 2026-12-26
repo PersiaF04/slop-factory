@@ -33,6 +33,9 @@ local remotes = ReplicatedStorage:WaitForChild("FighterRemotes")
 local player = Players.LocalPlayer
 local style = Style.forAudience(Config.style, Config.audience)
 -- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+-- A fresh Palette literal (secondary optional): the strict checker rejects Config's sealed
+-- two-field table where a Palette is expected.
+local palette: Theme.Palette = { primary = Config.theme.primary, accent = Config.theme.accent }
 local env = {
 	rbx = {
 		Instance = Instance,
@@ -44,7 +47,7 @@ local env = {
 		ColorSequence = ColorSequence,
 		ColorSequenceKeypoint = ColorSequenceKeypoint,
 	},
-	theme = Theme.fromSpec(Config.theme, style),
+	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
 }
 
@@ -71,6 +74,11 @@ local function label(props: { [string]: any }): any
 	end
 	l.Parent = props.Parent or gui
 	if l:IsA("TextLabel") or l:IsA("TextButton") then
+		-- The audience tier's font and border outline (#208), then the theme's ink and text stroke.
+		(l :: any).Font = (Enum.Font :: any)[style.font]
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+			style.outline, Enum.ApplyStrokeMode.Border, l
 		Ui.ink(env, l, "body")
 	end
 	local text = Instance.new("UITextSizeConstraint")
