@@ -1226,9 +1226,9 @@ make("UICorner", { CornerRadius = UDim.new(0, 12) }, dial)
 -- Square, so the paddles, needle and hub below size by Scale and keep the wheel round.
 make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, dial)
 local prizes = Rules.SPIN.prizes
-local odds = DailySpin.rows(prizes)
+local wheelOdds = DailySpin.rows(prizes)
 local segHues = { HUE.spin, HUE.pets, HUE.train, HUE.goals, HUE.egg, HUE.zone, HUE.perks, HUE.shop }
-for i, prize in prizes do
+for i = 1, #prizes do
 	local angle = (i - 1) * (360 / #prizes)
 	local arm = make("Frame", {
 		Size = UDim2.fromScale(0.105, 0.38),
@@ -1245,7 +1245,7 @@ for i, prize in prizes do
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5 + math.sin(rad) * 0.42, 0, 0.5 - math.cos(rad) * 0.42, 0), -- device-check: ignore (inside a slot-placed card)
 		TextScaled = true,
-		Text = odds[i],
+		Text = wheelOdds[i],
 	}, dial)
 	make("UITextSizeConstraint", { MaxTextSize = 12 }, label)
 end
