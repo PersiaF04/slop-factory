@@ -479,6 +479,14 @@ return {
 				value = 5000000,
 				zone = "final",
 			},
+			{
+				bonus = 3,
+				exclusive = true,
+				id = "giftwrap_gecko",
+				name = "Giftwrap Gecko",
+				rarity = "Legendary",
+				value = 500,
+			},
 		},
 		rarities = {
 			{ name = "Common", weight = 75 },
@@ -784,6 +792,58 @@ return {
 		},
 	},
 	name = "Kite Rush",
+	playtime = {
+		gifts = {
+			{
+				at = 2,
+				reward = { trains = 100 },
+			},
+			{
+				at = 4,
+				reward = { amount = 3, currency = "Gems" },
+			},
+			{
+				at = 5,
+				reward = { boost = "breeze", minutes = 5 },
+			},
+			{
+				at = 7,
+				reward = { trains = 250 },
+			},
+			{
+				at = 10,
+				reward = { spin = 1 },
+			},
+			{
+				at = 12,
+				reward = { amount = 5, currency = "Gems" },
+			},
+			{
+				at = 15,
+				reward = { boost = "luck", minutes = 10 },
+			},
+			{
+				at = 17,
+				reward = { trains = 500 },
+			},
+			{
+				at = 20,
+				reward = { spin = 1 },
+			},
+			{
+				at = 23,
+				reward = { amount = 10, currency = "Gems" },
+			},
+			{
+				at = 26,
+				reward = { boost = "breeze", minutes = 15 },
+			},
+			{
+				at = 30,
+				reward = { pet = "giftwrap_gecko" },
+			},
+		},
+	},
 	publish = {
 		afkPlaceId = 87626095413100,
 		devPlaceId = 99340643718722,

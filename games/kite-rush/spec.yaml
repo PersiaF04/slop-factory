@@ -178,6 +178,8 @@ collection:
     - { id: line_winder, name: Line Winder, rarity: Rare, value: 80000, bonus: 3800, zone: final }
     - { id: cosmos_drake, name: Cosmos Kite Drake, rarity: Legendary, value: 800000, bonus: 12000, zone: final }
     - { id: the_string, name: The String Itself, rarity: Mythic, value: 5000000, bonus: 32000, zone: final }
+    # Gift-only critters (#888): `exclusive` keeps them out of every egg, Sky Rings and the sets.
+    - { id: giftwrap_gecko, name: Giftwrap Gecko, rarity: Legendary, value: 500, bonus: 3, exclusive: true }
 # The first hatch of a new save costs `first` (#888: first upgrade and first hatch inside 45 s;
 # the sim prints both, tests/KiteRushPacing.spec.luau holds them).
 egg: { name: Breeze Egg, currency: Breeze, cost: 500, first: 40 }
@@ -208,6 +210,22 @@ workshop:
 codes:
   - { code: LIFTOFF, reward: { currency: Breeze, amount: 250 } }
   - { code: TAILWIND, reward: { pet: gale_moth } }
+# Playtime gifts (#888): 12 slots over a 30-minute session, each claimed once a session; the
+# last is the gift-only Giftwrap Gecko. `trains` pay Breeze through the gain path.
+playtime:
+  gifts:
+    - { at: 2, reward: { trains: 100 } }
+    - { at: 4, reward: { currency: Gems, amount: 3 } }
+    - { at: 5, reward: { boost: breeze, minutes: 5 } }
+    - { at: 7, reward: { trains: 250 } }
+    - { at: 10, reward: { spin: 1 } }
+    - { at: 12, reward: { currency: Gems, amount: 5 } }
+    - { at: 15, reward: { boost: luck, minutes: 10 } }
+    - { at: 17, reward: { trains: 500 } }
+    - { at: 20, reward: { spin: 1 } }
+    - { at: 23, reward: { currency: Gems, amount: 10 } }
+    - { at: 26, reward: { boost: breeze, minutes: 15 } }
+    - { at: 30, reward: { pet: giftwrap_gecko } }
 # Spawn perks (#888): touch the glowing orb on the spawn pad for 5 minutes of 2x Breeze (again
 # every 15); the potion stand pours a free 5-minute 2x Luck, then refills for 5 Gems.
 spawn:

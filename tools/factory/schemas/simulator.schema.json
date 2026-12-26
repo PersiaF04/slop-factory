@@ -272,6 +272,33 @@
         "quests": { "type": "array" }
       }
     },
+    "playtime": {
+      "$comment": "Playtime gifts (#888): up to 12 slots that open at `at` minutes of a session (rising); each pays its reward once a session: trains, currency+amount, boost+minutes, spin, or an exclusive pet.",
+      "type": "object", "additionalProperties": false, "required": ["gifts"],
+      "properties": {
+        "gifts": {
+          "type": "array", "minItems": 1, "maxItems": 12,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["at", "reward"],
+            "properties": {
+              "at": { "type": "number", "exclusiveMinimum": 0 },
+              "reward": {
+                "type": "object", "additionalProperties": false, "minProperties": 1,
+                "properties": {
+                  "trains": { "type": "integer", "minimum": 1 },
+                  "currency": { "type": "string" },
+                  "amount": { "type": "integer", "minimum": 1 },
+                  "boost": { "enum": ["breeze", "luck"] },
+                  "minutes": { "type": "number", "exclusiveMinimum": 0 },
+                  "spin": { "type": "integer", "minimum": 1 },
+                  "pet": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "spawn": {
       "$comment": "Spawn perks (#888): a glowing `orb` on the spawn pad grants `boost` for `seconds`, again after `cooldown`; a `potion` stand grants its boost free once, then each refill costs `refill`.",
       "type": "object", "additionalProperties": false,
