@@ -472,6 +472,10 @@ local order = 0
 for _, group in { Config.monetization.passes or {}, Config.monetization.products or {} } do
 	for _, item in group do
 		order += 1
+		if item.grant and item.grant.action == "extraSpin" then
+			order -= 1 -- Extra Spin sells on the wheel card, not here (#888)
+			continue
+		end
 		local isPass = item.perk ~= nil
 		local row = itemRow(perksList, order, if isPass then HUE.perks else HUE.pets, function()
 			if isPass then
@@ -1297,6 +1301,7 @@ local function spinWheel(index: number, done: () -> ())
 		end
 	end)
 end
+local refreshExtra: (number?) -> ()
 local function refreshSpin()
 	local left = player:GetAttribute("SpinLeft")
 	local text = Rules.SPIN_TEXT
@@ -1307,6 +1312,28 @@ local function refreshSpin()
 			text.wait,
 			SessionHooks.countdown(os.time() + (left or 0), os.time())
 		)
+	refreshExtra(left)
+end
+-- Extra Spin (#888): when every free spin is spent, the wheel card sells one more; the
+-- server grants it through the receipt's extraSpin action, and SpinLeft flips to 0.
+local extraProduct
+local products: any = Config.monetization.products or {}
+for _, item in products do
+	if item.grant and item.grant.action == "extraSpin" then
+		extraProduct = item
+	end
+end
+local extraButton = extraProduct
+	and button("", spinRows, function()
+		if extraProduct.id > 0 then -- pending a real product id (#888)
+			MarketplaceService:PromptProductPurchase(player, extraProduct.id)
+		end
+	end, HUE.spin)
+refreshExtra = function(left: number?)
+	if extraButton then
+		extraButton.Parent.Visible = left == nil and extraProduct.id > 0
+		extraButton.Text = string.format(Rules.SPIN_TEXT.extra, extraProduct.price or 0)
+	end
 end
 player:GetAttributeChangedSignal("SpinLeft"):Connect(refreshSpin)
 refreshSpin()
