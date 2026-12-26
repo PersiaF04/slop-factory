@@ -5,6 +5,8 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local SpawnBoards = require("../templates/simulator/src/server/SpawnBoards")
+local Spec = require("../tools/factory/spec")
+local serde = require("@lune/serde")
 
 local config = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
 
@@ -13,6 +15,15 @@ return function(t)
 		local update = Rules.nextUpdate(config)
 		t.expect(update and update.at == config.event.starts and update.name ~= "", "the update")
 		t.expect(update.eventId == nil, "no Experience Event id yet: no Notify Me prompt")
+	end)
+
+	t.test("an Experience Event id must be digits", function()
+		for id, ok in { ["123456"] = true, ["not-an-id"] = false, [""] = false } do
+			local spec = serde.decode("yaml", fs.readFile("games/kite-rush/spec.yaml"))
+			spec.nextUpdate.eventId = id
+			local parsed = Spec.parse(serde.encode("yaml", spec), "simulator")
+			t.expect((parsed ~= nil) == ok, `eventId "{id}"`)
+		end
 	end)
 
 	t.test("the countdown reads days, then a clock, then out now", function()
@@ -27,6 +38,11 @@ return function(t)
 		local plain = table.clone(config)
 		plain.social = nil
 		t.expect(Rules.friendSign(plain) == nil, "no friend bonus, no sign")
+		local half = table.clone(config)
+		half.social = { friendBonus = { perFriend = 0.005, maxFriends = 2 } }
+		t.expect(Rules.friendSign(half) == "+0.5% Breeze for each friend in this server (up to 2)")
+		half.social.friendBonus.perFriend = 1
+		t.expect(Rules.friendSign(half):find("^%+100%% ") ~= nil, Rules.friendSign(half))
 	end)
 
 	t.test("the podium keeps ranks 1 to 3", function()
@@ -43,6 +59,12 @@ return function(t)
 		local spawn = roblox.CFrame.new(0, 10, 0)
 		local built = SpawnBoards.build(config, Rules, roblox, roblox.Instance.new("Folder"), spawn)
 		t.expect(built.friend.Text == Rules.friendSign(config), "the friend sign")
+		for _, label in { built.friend, built.update } do
+			local gui, part = label.Parent, label.Parent.Parent
+			local toPad = (spawn.Position - part.CFrame.Position).Unit
+			t.expect(gui.Face == roblox.Enum.NormalId.Front, "text on the front face")
+			t.expect(part.CFrame.LookVector:Dot(toPad) > 0, `{part.Name} faces the pad`)
+		end
 		t.expect(#built.pedestals == 3 and built.prompt == nil, "three pedestals, no prompt yet")
 		SpawnBoards.tick(config, Rules, built, config.nextUpdate.at - 61)
 		t.expect(built.update.Text:find("00:01:01", 1, true) ~= nil, built.update.Text)

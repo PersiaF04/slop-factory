@@ -11,7 +11,8 @@ local function board(rbx: any, parent: any, name: string, at: any, text: string)
 	part.Name, part.Anchored, part.Size, part.CFrame = name, true, rbx.Vector3.new(10, 6, 1), at
 	part.Color, part.Material = rbx.Color3.fromRGB(40, 60, 110), rbx.Enum.Material.SmoothPlastic
 	local gui = rbx.Instance.new("SurfaceGui")
-	gui.Face, gui.Parent = rbx.Enum.NormalId.Back, part -- faces the spawn pad
+	-- The boards stand on the pad's +Z side and the Front face looks along -Z: at the pad.
+	gui.Face, gui.Parent = rbx.Enum.NormalId.Front, part
 	local label = rbx.Instance.new("TextLabel")
 	label.Name, label.Size, label.BackgroundTransparency = "Text", rbx.UDim2.fromScale(1, 1), 1
 	label.TextScaled, label.Text = true, text
