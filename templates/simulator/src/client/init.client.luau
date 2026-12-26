@@ -1860,6 +1860,26 @@ player:GetAttributeChangedSignal("GustCombo"):Connect(function()
 		local opts =
 			{ target = trainButton, settings = settings, pitch = burst.pitch, quiet = true }
 		Feedback.play(gui, "Perfect", burst.kind, opts)
+		-- The screen-edge wind burst: a white rim that widens as the streak climbs, then fades.
+		local edge = Gust.edge(combo, settings.reducedMotion)
+		local camera = workspace.CurrentCamera
+		if edge and camera then
+			local view = camera.ViewportSize
+			local rim = make("Frame", {
+				Name = "WindBurst",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 20,
+			}, gui)
+			local stroke = make("UIStroke", {
+				Color = Color3.new(1, 1, 1),
+				Thickness = edge.width * math.min(view.X, view.Y),
+				Transparency = 0.2,
+			}, rim)
+			local fade = TweenInfo.new(edge.seconds)
+			game:GetService("TweenService"):Create(stroke, fade, { Transparency = 1 }):Play()
+			task.delay(edge.seconds, rim.Destroy, rim)
+		end
 	end
 	perfects = combo
 end)
