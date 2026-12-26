@@ -8,7 +8,22 @@ local Spec = require("../tools/factory/spec")
 
 local SAVE_VERSION = 5
 -- Every zone and critter id Kite Rush shipped with, as a save stores them: { id, rarity, zone }.
-local ZONES = { "meadow", "cliffs", "peak", "canopy", "reef", "aurora", "forge", "starfall" }
+local ZONES = {
+	"meadow",
+	"cliffs",
+	"peak",
+	"canopy",
+	"reef",
+	"aurora",
+	"forge",
+	"starfall",
+	"moon",
+	"ringroad",
+	"nebula",
+	"blackhole",
+	"grandma",
+	"final",
+}
 local PETS = {
 	{ "puff_sprite", "Common" },
 	{ "leaf_glider", "Common" },
@@ -41,6 +56,30 @@ local PETS = {
 	{ "meteor_wombat", "Rare", "starfall" },
 	{ "constellation_crane", "Legendary", "starfall" },
 	{ "zenith_phoenix", "Mythic", "starfall" },
+	{ "crater_bunny", "Common", "moon" },
+	{ "cheese_mite", "Rare", "moon" },
+	{ "bounce_toad", "Legendary", "moon" },
+	{ "cheese_drake", "Mythic", "moon" },
+	{ "ring_snail", "Common", "ringroad" },
+	{ "dust_speeder", "Rare", "ringroad" },
+	{ "skate_ray", "Legendary", "ringroad" },
+	{ "comet_champ", "Mythic", "ringroad" },
+	{ "popcorn_sprite", "Common", "nebula" },
+	{ "ding_bat", "Rare", "nebula" },
+	{ "plasma_potato", "Legendary", "nebula" },
+	{ "reheat_revenant", "Mythic", "nebula" },
+	{ "horizon_hamster", "Common", "blackhole" },
+	{ "stretch_star", "Rare", "blackhole" },
+	{ "singularity_snail", "Legendary", "blackhole" },
+	{ "void_cat", "Mythic", "blackhole" },
+	{ "yarn_comet", "Common", "grandma" },
+	{ "cookie_asteroid", "Rare", "grandma" },
+	{ "knit_moth", "Legendary", "grandma" },
+	{ "granny_whale", "Mythic", "grandma" },
+	{ "string_sprite", "Common", "final" },
+	{ "line_winder", "Rare", "final" },
+	{ "cosmos_drake", "Legendary", "final" },
+	{ "the_string", "Mythic", "final" },
 }
 
 return function(t)
