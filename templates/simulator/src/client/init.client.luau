@@ -34,6 +34,7 @@ local Rules = require(ReplicatedStorage.Simulator.Rules)
 local SkyJourney = require(ReplicatedStorage.Simulator.SkyJourney)
 local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
+local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
 local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -1424,6 +1425,7 @@ local NOTICES, notes =
 		"rush",
 		"gust",
 		"race",
+		"tangle",
 		"catch",
 		"pinata",
 	}, {}
@@ -2660,6 +2662,73 @@ if raceSpec then
 					(laneShown - (raceSpec.lanes + 1) / 2) * laneStep
 				)
 		)
+	end)
+end
+
+-- Tangle duel duelBar (#852 G): on TangleSync "start" a marker swings across a bar on the
+-- server clock (TangleDuel.marker, the server's own maths); one tap sends TangleTap and
+-- freezes the marker where you tapped; "over" names the winner. The server judges the tap.
+if Config.tangle then
+	local tangleSync = remotes:WaitForChild("TangleSync") :: RemoteEvent
+	local tapRemote = remotes:WaitForChild("TangleTap") :: RemoteEvent
+	local text = Rules.TANGLE_TEXT
+	local duelBar = make(
+		"TextButton",
+		{ Text = "", AutoButtonColor = false, Visible = false },
+		gui,
+		Slots.tangleBar
+	)
+	duelBar.BackgroundColor3 = shade
+	make("UICorner", { CornerRadius = UDim.new(0, 16) }, duelBar)
+	make("UIStroke", { Thickness = 4 }, duelBar)
+	local centre = make("Frame", { BackgroundColor3 = Color3.fromHex(env.theme.accent) }, duelBar)
+	centre.AnchorPoint, centre.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5) -- device-check: ignore (inside the bar)
+	centre.Size = UDim2.fromScale(0.16, 0.8) -- device-check: ignore (inside a slot-placed bar)
+	local marker = make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1) }, duelBar)
+	marker.AnchorPoint, marker.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.03, 1.1) -- device-check: ignore
+	local started: number?, tapped = nil, false
+	local function close()
+		started, duelBar.Visible = nil, false
+		note("tangle", nil)
+	end
+	duelBar.Activated:Connect(function()
+		if started and not tapped then
+			tapped = true
+			tapRemote:FireServer()
+		end
+	end)
+	game:GetService("RunService").RenderStepped:Connect(function()
+		if started and not tapped then
+			local t = workspace:GetServerTimeNow() - started
+			if t > Config.tangle.window then
+				close()
+				return
+			end
+			marker.Position = UDim2.fromScale(TangleDuel.marker(Config.tangle, t), 0.5) -- device-check: ignore (inside the bar)
+		end
+	end)
+	tangleSync.OnClientEvent:Connect(function(state)
+		if state.state == "start" then
+			local rival = Players:GetPlayerByUserId(state.with)
+			started, tapped, duelBar.Visible = state.start, false, true
+			note(
+				"tangle",
+				string.format(text.start, if rival then rival.DisplayName else "?")
+					.. " "
+					.. text.tap
+			)
+		elseif state.state == "over" then
+			close()
+			local winner = state.winner and Players:GetPlayerByUserId(state.winner)
+			local line = if state.winner == player.UserId
+				then string.format(text.won, math.floor(state.breeze or 0))
+				elseif state.winner then string.format(
+					text.lost,
+					if winner then winner.DisplayName else "?"
+				)
+				else text.tie
+			note("tangle", line, nil, 4)
+		end
 	end)
 end
 

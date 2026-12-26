@@ -2,6 +2,7 @@
 -- judged by the server's clock, and only the winner is paid.
 local Tangle = require("../templates/simulator/src/server/Tangle")
 local TangleDuel = require("../templates/simulator/src/shared/TangleDuel")
+local fs = require("@lune/fs")
 
 local SPEC = { reach = 6, period = 1, window = 3, cooldown = 30, bonus = 5 }
 
@@ -64,4 +65,22 @@ return function(t)
 		t.expect(sent[#sent].player == b and sent[#sent].state.state == "over", "b is told")
 		t.expect(select(2, tangle.tap(b, 40.25)) == "not tangled", "b is free again")
 	end)
+
+	t.test(
+		"the client's duel bar draws the server's marker, taps once and names the winner",
+		function()
+			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			for _, needle in
+				{
+					'remotes:WaitForChild("TangleSync")',
+					"TangleDuel.marker(Config.tangle, t)",
+					"tapRemote:FireServer()",
+					"if started and not tapped then",
+					"state.winner == player.UserId",
+				}
+			do
+				t.expect(string.find(client, needle, 1, true) ~= nil, needle)
+			end
+		end
+	)
 end
