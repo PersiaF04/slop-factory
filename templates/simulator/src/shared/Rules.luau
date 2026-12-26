@@ -1583,6 +1583,51 @@ function Rules.claimGift(config: any, session: any, slot: number, now: number): 
 	return Rules.gifts(config)[slot].reward
 end
 
+-- Spawn boards (#888): the friend-multiplier sign, the top-3 statues (the rebirth board's
+-- podium) and the next-update countdown (spec `nextUpdate`, optional: read untyped). The
+-- server writes the board text; it also sets workspace attributes NextUpdateAt (unix second)
+-- and NextUpdateEvent (the Experience Event id, when the spec names one) and parents a
+-- ProximityPrompt named NotifyMe to the board: the client answers its PromptTriggered with
+-- SocialService:PromptRSVPToEventAsync(NextUpdateEvent), which only a client may call.
+Rules.BOARD_TEXT = {
+	friend = "+%d%% %s for each friend in this server (up to %d)",
+	update = "Next update: %s",
+	out = "Out now!",
+	notify = "Notify Me",
+	statue = "#%d %s",
+}
+function Rules.nextUpdate(config: any): any?
+	return (config :: any).nextUpdate
+end
+-- Time left to `at`: "2d 03:04:05", "03:04:05", or Rules.BOARD_TEXT.out once it has passed.
+function Rules.countdown(at: number, now: number): string
+	local left = math.floor(at - now)
+	if left <= 0 then
+		return Rules.BOARD_TEXT.out
+	end
+	local clock = string.format("%02d:%02d:%02d", left // 3600 % 24, left // 60 % 60, left % 60)
+	return if left >= 86400 then `{left // 86400}d {clock}` else clock
+end
+-- The friend sign's text, nil when the spec has no friend bonus.
+function Rules.friendSign(config: any): string?
+	local bonus = config.social and config.social.friendBonus
+	if not bonus then
+		return nil
+	end
+	local each = math.floor(bonus.perFriend * 100 + 0.5)
+	return string.format(Rules.BOARD_TEXT.friend, each, config.train.currency, bonus.maxFriends)
+end
+-- The podium: the board's first three entries by rank, for the three statues.
+function Rules.podium(entries: { any }): { any }
+	local top = {}
+	for _, entry in entries do
+		if entry.rank >= 1 and entry.rank <= 3 then
+			top[entry.rank] = entry
+		end
+	end
+	return top
+end
+
 -- The streak gift (#888, spec `streakGift`, optional: read untyped): the exclusive pet a save
 -- earns once on reaching streak `day`. Marks the save and returns the pet id, else nil.
 function Rules.streakGift(config: any, data: any, streak: number): string?
