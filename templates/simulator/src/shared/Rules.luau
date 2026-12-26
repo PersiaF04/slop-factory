@@ -426,7 +426,15 @@ end
 
 -- Short number for small screens: 999, 1.2K, 3.4M, 5.6B, 7.8T.
 function Rules.abbreviate(n: number): string
+	-- Up to decillions (1e33): simulator numbers climb far past trillions.
 	local units = {
+		{ size = 1e33, suffix = "Dc" },
+		{ size = 1e30, suffix = "No" },
+		{ size = 1e27, suffix = "Oc" },
+		{ size = 1e24, suffix = "Sp" },
+		{ size = 1e21, suffix = "Sx" },
+		{ size = 1e18, suffix = "Qi" },
+		{ size = 1e15, suffix = "Qa" },
 		{ size = 1e12, suffix = "T" },
 		{ size = 1e9, suffix = "B" },
 		{ size = 1e6, suffix = "M" },
