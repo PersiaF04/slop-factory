@@ -1,6 +1,8 @@
 --!strict
 -- Pure simulator rules shared by server and client (the client only uses them for display).
 
+local Workshop = require("./Workshop")
+
 local Rules = {}
 
 -- Breeze earned by one training click.
@@ -285,6 +287,7 @@ function Rules.stack(
 		pet = pet,
 		pass = { passBonus },
 		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
+		kite = { Workshop.flown(data) }, -- the flown Kite Workshop kite (#852)
 	}
 end
 

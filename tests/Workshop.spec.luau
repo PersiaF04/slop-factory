@@ -2,6 +2,7 @@
 -- v5 save fields.
 local Config = require("../templates/simulator/src/shared/Config")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local Multipliers = require("../packages/framework/src/Multipliers")
 local SaveSchema = require("../packages/framework/src/SaveSchema")
 local Workshop = require("../templates/simulator/src/shared/Workshop")
 
@@ -103,5 +104,15 @@ return function(t)
 		t.expect(Workshop.drop(spec(), weights, 0.2, 0).id == "sail_a", "the first part")
 		t.expect(Workshop.drop(spec(), weights, 0.2, 11.9 / 13).id == "charm_a", "the last Common")
 		t.expect(Workshop.drop(spec(), weights, 0.2, 12.5 / 13).id == "sail_b", "the Rare")
+	end)
+
+	t.test("one flown kite's bonus is the gain stack's kite source", function()
+		local data = Rules.defaults(Config)
+		t.expect(not Workshop.fly(data, 1) and Workshop.flown(data) == 0, "no kite to fly")
+		data.kites = { { parts = {}, bonus = 0.5 }, { parts = {}, bonus = 1 } }
+		t.expect(Workshop.fly(data, 2) and Workshop.flown(data) == 1, "the second kite")
+		t.expect(Workshop.fly(data, 1) and data.kites[2].flown == nil, "one at a time")
+		local stack = Rules.stack(Config, data, {}, 0)
+		t.expect(stack.kite[1] == 0.5 and Multipliers.total(stack) == 1.5, "x1.5 from the kite")
 	end)
 end
