@@ -18,6 +18,9 @@ export type Slot = {
 	count: number?,
 	text: { number }?, -- { longest line in characters, lines }
 	group: string?,
+	-- An open menu card or a pop-up: drawn over the HUD while it shows, so it may cover HUD
+	-- slots; it still has to fit the safe area and its text, and overlays may not cover each other.
+	overlay: boolean?,
 }
 export type Screen = {
 	viewport: Layout.Vec,
@@ -136,7 +139,8 @@ function Fit.check(slots: { [string]: Slot }, screenName: string): { string }
 				end
 				for _, other in measured do
 					local shared = slot.group and slot.group == other.slot.group
-					if not shared and overlaps(r, other.rect) then
+					local covers = (slot.overlay == true) ~= (other.slot.overlay == true)
+					if not shared and not covers and overlaps(r, other.rect) then
 						table.insert(findings, `{screenName} {other.label} overlaps {label}`)
 					end
 				end

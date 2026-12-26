@@ -302,7 +302,7 @@ end
 -- Session summary (#295 part 20): what this session earned, then how close the next zone (or,
 -- with every zone open, the next rebirth) is; one tap away whenever the player pauses.
 Rules.SESSION =
-	{ button = "Session", hatched = "pets hatched", rebirths = "rebirths", rebirth = "Rebirth" }
+	{ button = "Goals", hatched = "pets hatched", rebirths = "rebirths", rebirth = "Rebirth" }
 function Rules.session(): { earned: number, hatched: number, rebirths: number }
 	return { earned = 0, hatched = 0, rebirths = 0 }
 end
@@ -577,6 +577,19 @@ end
 Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
 -- Top-bar menu labels (#585).
 Rules.MENU_TEXT = { shop = "Shop", index = "Index", daily = "Daily", settings = "Settings" }
+-- HUD card text (#839), one table so it can be translated (#156).
+Rules.HUD_TEXT = {
+	need = "Need %s",
+	owned = "Owned",
+	go = "Go",
+	hatch = "Hatch a random critter",
+	perTap = "x%s %s per tap",
+	upgradeLevel = "%s Lv %d",
+	upgradeWhat = "+%d%% %s per tap",
+	rebirth = "Rebirth",
+	zoneUnlocked = "Zone unlocked!",
+	zoneName = "%s  x%s",
+}
 -- Keyboard and gamepad shortcuts for the menus (device/Actions; KeyCode names). Daily (F3,
 -- ButtonL1), Settings (F4, ButtonY) and Leaderboards (L, ButtonX) bind in their panels.
 Rules.MENU_KEYS = { shop = { "F1", "ButtonR1" }, index = { "F2", "ButtonR2" } }
