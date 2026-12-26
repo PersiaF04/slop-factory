@@ -602,6 +602,7 @@ make("UIListLayout", {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, bar)
 local pills = {}
+local staticPill: any = nil -- the event currency's pill (#981): visible only while it runs
 for i, currency in Config.currencies do
 	local hue = if i == 1 then palette.primary else HUE.pets
 	local pill = make("Frame", {
@@ -622,6 +623,9 @@ for i, currency in Config.currencies do
 	}, pill)
 	make("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 14 }, label)
 	pills[currency] = label
+	if Config.event and currency == Config.event.currency then
+		staticPill = pill
+	end
 end
 local function have(currency: string): number
 	local stats = player:FindFirstChild("leaderstats")
@@ -1375,6 +1379,8 @@ local NOTICES, notes =
 		"tangle",
 		"catch",
 		"pinata",
+		"raid",
+		"event", -- ambient countdowns sit last: any live notice preempts them
 	}, {}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
@@ -2210,6 +2216,16 @@ if Rules.minigames(Config).pinata then
 	end)
 end
 
+-- The raid lane pushes {phase, left, shields, total} on RaidSync (#990); until it does the
+-- banner rides the shared clock and just skips the shields count.
+local raidState: any = nil
+local raidSync = remotes:FindFirstChild("RaidSync")
+if raidSync then
+	(raidSync :: RemoteEvent).OnClientEvent:Connect(function(state)
+		raidState = state
+	end)
+end
+
 -- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
 task.spawn(function()
 	while true do
@@ -2244,6 +2260,46 @@ task.spawn(function()
 				)
 				else nil,
 			"#a8bcf0"
+		)
+		-- The Tempest event (#981): the Static pill and a countdown banner only while it
+		-- runs; the raid warns and counts down on the notice line, never mid-screen.
+		local eventOn, left = Rules.event(Config, now, game.PlaceId)
+		if staticPill then
+			staticPill.Visible = eventOn
+		end
+		local days = function(s: number)
+			return s // 86400, (s % 86400) // 3600, (s % 3600) // 60
+		end
+		local coming = Config.event ~= nil and now < Config.event.starts
+		note(
+			"event",
+			if eventOn
+				then string.format(Rules.TEMPEST_TEXT.on, Rules.TEMPEST_TEXT.short, days(left))
+				elseif coming then string.format(
+					Rules.TEMPEST_TEXT.soon,
+					Rules.TEMPEST_TEXT.short,
+					days(left)
+				)
+				else nil,
+			"#7adfff"
+		)
+		local phase, raidLeft = Rules.raid(Config, now)
+		if not eventOn then
+			phase = "off" -- raids only run inside the event window
+		end
+		note(
+			"raid",
+			if phase == "warn"
+				then string.format(Rules.TEMPEST_TEXT.warn, raidLeft // 60, raidLeft % 60)
+				elseif phase == "on" then string.format(
+					Rules.TEMPEST_TEXT.raid,
+					raidLeft // 60,
+					raidLeft % 60
+				) .. if raidState and raidState.shields
+					then string.format(Rules.TEMPEST_TEXT.shields, raidState.shields)
+					else ""
+				else nil,
+			"#ff7a5c"
 		)
 		task.wait(1)
 	end
