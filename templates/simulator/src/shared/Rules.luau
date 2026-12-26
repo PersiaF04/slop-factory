@@ -756,6 +756,7 @@ Rules.HUD_TEXT = {
 	owned = "Owned",
 	equipped = "Your critters - %d/%d equipped, tap to equip",
 	go = "Go",
+	allZones = "All zones open",
 	hatch = "Hatch a random critter",
 	perTap = "x%s %s per tap",
 	upgradeLevel = "%s Lv %d",
