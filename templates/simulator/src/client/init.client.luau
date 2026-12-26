@@ -28,6 +28,7 @@ local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Quests = require(ReplicatedStorage.Framework.Quests)
 local Panels = require(ReplicatedStorage.Framework.Panels)
+local PaperUi = require(ReplicatedStorage.Framework.PaperUi)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RebirthPerks = require(ReplicatedStorage.Simulator.RebirthPerks)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
@@ -280,7 +281,23 @@ local function dress(root: GuiObject, hue: string, row: number?)
 end
 
 -- Menu panels are Ui cards at Slots.panel, start closed and open one at a time (#722);
--- `section` keeps a refreshed group of rows apart inside one.
+-- `section` keeps a refreshed group of rows apart inside one. #852 C dresses each card as
+-- a hanging paper sail — decoration only, so the card and its text never tilt or shift.
+local paperLook = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers") ~= nil
+local cords = {} -- sailDress sway callbacks, one per dressed card
+-- One loop swings every sail cord on the wind — pull streaks (GustCombo) stir the HUD and
+-- reduced motion stills it live. Cords only: a card's text never moves (#852 C, post-#962).
+local windClock = 0
+game:GetService("RunService").Heartbeat:Connect(function(dt)
+	if settings.reducedMotion or #cords == 0 then
+		return
+	end
+	windClock += dt
+	local wind = 0.35 + (player:GetAttribute("GustCombo") or 0) / 24
+	for _, sway in cords do
+		sway(windClock, wind)
+	end
+end)
 local function stack(frame: Instance)
 	make("UIListLayout", {
 		Padding = UDim.new(0, 8),
@@ -326,6 +343,9 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 		PaddingRight = UDim.new(0, 16), -- room for the scroll bar, so rows sit centred
 	}, frame)
 	stack(frame)
+	if paperLook then
+		table.insert(cords, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
+	end
 	card.Parent = gui
 	return card, frame
 end

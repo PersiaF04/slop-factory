@@ -60,6 +60,31 @@ return function(t)
 		t.expect(math.abs(sail.Rotation - tilt) < 1e-6, "calm air leaves the lean alone")
 	end)
 
+	t.test("sailDress hangs a hem, stitch and cord on a panel without tilting it", function()
+		local card = roblox.Instance.new("Frame")
+		card.BackgroundColor3 = roblox.Color3.fromHex("#1b3654")
+		card.Rotation = 7
+		local sway = PaperUi.sailDress(env, card, "Shop", "#1b3654")
+		local hem = card:FindFirstChild("Tear")
+		t.expect(#hem:GetChildren() == #PaperCraft.tear("Shop", PaperUi.WIDTH), "torn hem")
+		for _, notch in hem:GetChildren() do
+			t.expect(notch.BackgroundColor3 == card.BackgroundColor3, "hem keeps the card colour")
+		end
+		t.expect(#card:FindFirstChild("Stitch"):GetChildren() > 0, "stitched line")
+		local cord = card:FindFirstChild("String")
+		t.expect(cord.Size.Y.Offset == PaperUi.STRING, "the cord")
+		t.expect(card.Rotation == 7, "the card itself is untouched")
+		local moved = false
+		for step = 1, 20 do
+			sway(step / 10, 1)
+			t.expect(math.abs(cord.Rotation) <= PaperCraft.SWAY + 1e-6, "within the swing")
+			moved = moved or math.abs(cord.Rotation) > 0.1
+		end
+		t.expect(moved, "wind swings only the cord")
+		sway(3, 0)
+		t.expect(cord.Rotation == 0, "calm air stills the cord")
+	end)
+
 	t.test("the bow tail fills bow by bow", function()
 		local tail, set = PaperUi.bowTail(env, { count = 5 })
 		local function fill(i: number): number
