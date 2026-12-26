@@ -116,6 +116,7 @@ KiteTiers.TEXT = {
 	next = "next",
 	first = "Your starter kite",
 	missing = "Kite coming soon",
+	icon = "🪁", -- a tier with no mesh previews as this glyph
 }
 
 function KiteTiers.tierFor(level: number): (any, number)

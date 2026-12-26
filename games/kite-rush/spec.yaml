@@ -126,6 +126,8 @@ collection:
 egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
 liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
+# Sky Rings (#852): a 5-ring trail every minute for 20 s; each ring pays 20 Trains, x2 for all five.
+rings: { every: 60, open: 20, count: 5, radius: 8, pay: 20, full: 2, rare: 0.05 }
 # Launch codes typed into the HUD's Codes row (#843); each redeems once per save.
 # Kite Workshop (#852): a Perfect Pull may drop a part (rarity-weighted); one per slot crafts a kite.
 workshop:
@@ -155,6 +157,8 @@ monetization:
   # Real ids on the PKStudios experience (created 2026-12-25).
   products:
     - { id: 3752387749, name: Gem Pack, price: 49, grant: { currency: Gems, amount: 100 } }
+    # Extra Spin (#888): pending a real product id on the experience; R$19 is Persia's impulse price.
+    - { id: 1, name: Extra Spin, price: 19, priceReason: "Persia's impulse buy (#888)", grant: { action: extraSpin } }
   passes:
     - { id: 2133435754, name: Double Breeze, price: 199, perk: { bonus: 1 } }
     - { id: 2133253918, name: Auto Train, price: 99, perk: { autoTrain: true } }

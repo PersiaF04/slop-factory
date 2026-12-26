@@ -301,6 +301,15 @@ return {
 	minigames = {
 		obby = { cooldown = 600, reward = 40 },
 		pinata = { every = 600, hits = 150, orbs = 10, pot = 60, window = 60 },
+		race = {
+			course = 1500,
+			currency = "Gems",
+			every = 900,
+			lanes = 3,
+			lobby = 20,
+			prizes = { 25, 15, 10 },
+			speed = 40,
+		},
 	},
 	monetization = {
 		passes = {
@@ -329,6 +338,13 @@ return {
 				id = 3752387749,
 				name = "Gem Pack",
 				price = 49,
+			},
+			{
+				grant = { action = "extraSpin" },
+				id = 1,
+				name = "Extra Spin",
+				price = 19,
+				priceReason = "Persia's impulse buy (#888)",
 			},
 		},
 	},
@@ -477,6 +493,7 @@ return {
 		growth = 1.07,
 		reset = { "Breeze" },
 	},
+	rings = { count = 5, every = 60, full = 2, open = 20, pay = 20, radius = 8, rare = 0.05 },
 	saveVersion = 5,
 	slug = "kite-rush",
 	social = {
