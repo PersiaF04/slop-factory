@@ -60,14 +60,14 @@ local env = {
 }
 local HUE = {
 	train = palette.accent,
-	shop = "#40c057",
-	pets = "#f06595",
-	goals = "#fd7e14",
-	spin = "#845ef7",
-	rebirth = "#fa5252",
-	egg = "#22b8cf",
-	zone = "#4dabf7",
-	locked = "#868e96",
+	shop = "#51e06b",
+	pets = "#ff6fae",
+	goals = "#ff9a2e",
+	spin = "#9b7bff",
+	rebirth = "#ff5c5c",
+	egg = "#2fd4ee",
+	zone = "#5cbcff",
+	locked = "#a3acb5",
 }
 -- Repaint a Ui button (and its drop shadow) in one colour family.
 local function paint(b: GuiButton, hex: string)
@@ -171,7 +171,7 @@ local function dress(root: GuiObject, hue: string, row: number?)
 		end
 	end
 	if root:IsA("Frame") then
-		root.BackgroundColor3 = Color3.fromHex(env.theme.shade)
+		root.BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.22))
 		root.BackgroundTransparency, root.BorderSizePixel = 0.05, 0
 		make("UIStroke", { Color = Color3.fromHex(hue), Thickness = 3 }, root)
 		make("UIPadding", {
@@ -200,6 +200,7 @@ end
 local function list(title: string, hue: string): (Frame, ScrollingFrame)
 	local card, body, close = Ui.panel(env, { title = title })
 	card.Visible, card.ZIndex = false, 10 -- an open card sits above the goal and combo
+	card.BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.25)) -- tinted per menu, bright
 	Fit.apply(card, Slots.panel)
 	make("UISizeConstraint", { MaxSize = Vector2.new(560, 640) }, card)
 	local header = body.Parent and body.Parent:FindFirstChildOfClass("Frame")
@@ -230,7 +231,7 @@ end
 local function itemRow(parent: Instance, order: number, hue: string, onBuy: () -> ()): any
 	local row = make("Frame", {
 		Size = UDim2.new(1, -8, 0, 64),
-		BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.35)),
+		BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.15)),
 		LayoutOrder = order,
 	}, parent)
 	make("UICorner", { CornerRadius = UDim.new(0, 12) }, row)
@@ -331,9 +332,35 @@ if trainSize then
 	trainSize.MaxTextSize = 44
 end
 -- Left menu column: the same menus as the top bar, big and coloured, by the thumb.
-button(Rules.MENU_TEXT.shop, Slots.shopButton, function()
+local shopButton = button(Rules.MENU_TEXT.shop, Slots.shopButton, function()
 	Panels.toggle(roots, "shop")
 end, HUE.shop)
+-- A red count on Shop: how many things this player can buy right now.
+local badge = make("TextLabel", {
+	Size = UDim2.fromOffset(30, 30),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(1, -4, 0, 4),
+	BackgroundColor3 = Color3.fromHex(HUE.rebirth),
+	Visible = false,
+	ZIndex = 5,
+}, shopButton)
+badge.BackgroundTransparency = 0
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, badge)
+-- Journey: progress to the next zone, top centre-right, filling as Breeze comes in.
+local journey = make("Frame", {
+	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.zone, 0.3)),
+}, gui, Slots.journey)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, journey)
+make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, journey)
+local journeyFill = make("Frame", {
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = Color3.fromHex(HUE.zone),
+	BorderSizePixel = 0,
+}, journey)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, journeyFill)
+local journeyText =
+	make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true, ZIndex = 3 }, journey)
+make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
 button("Critters", Slots.petsButton, function()
 	Panels.toggle(roots, "pets")
 end, HUE.pets)
@@ -433,6 +460,30 @@ local function refreshUpgrade()
 end
 refreshPrices = function()
 	local balance = have(currency)
+	local affordable = 0
+	local nextZone
+	for _, zone in Config.zones do
+		if zone.cost > 0 and player:GetAttribute(`Zone_{zone.id}`) ~= true then
+			nextZone = nextZone or zone
+			if balance >= zone.cost then
+				affordable += 1
+			end
+		end
+	end
+	if nextZone then
+		journeyFill.Size = UDim2.fromScale(math.clamp(balance / nextZone.cost, 0.03, 1), 1)
+		journeyText.Text =
+			`{nextZone.name}  {Rules.abbreviate(balance)} / {Rules.abbreviate(nextZone.cost)}`
+	else
+		journeyFill.Size, journeyText.Text = UDim2.fromScale(1, 1), "Every zone unlocked"
+	end
+	if balance >= Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0) then
+		affordable += 1
+	end
+	if have(Config.egg.currency) >= Config.egg.cost then
+		affordable += 1
+	end
+	badge.Visible, badge.Text = affordable > 0, tostring(affordable)
 	price(upgradeItem, Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0), balance)
 	price(eggItem, Config.egg.cost, have(Config.egg.currency))
 	for _, z in zoneItems do
@@ -581,8 +632,8 @@ local rail, slots, railShown = GoalRail.new(), {}, {}
 local glow, flashUntil = Color3.fromRGB(255, 205, 70), {}
 for i = 1, math.min(GoalRail.MAX_SLOTS, Slots.goals.count or GoalRail.MAX_SLOTS) do
 	local frame = make("Frame", {
-		BackgroundColor3 = Color3.fromHex(env.theme.shade),
-		BackgroundTransparency = 0.1,
+		BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.goals, 0.35)),
+		BackgroundTransparency = 0.05,
 	}, gui, Slots.goals, i)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, frame)
 	make("UIStroke", { Color = Color3.fromHex(HUE.goals), Thickness = 3 }, frame)
@@ -618,7 +669,7 @@ task.spawn(function()
 					then os.clock() + 0.6
 					else flashUntil[i]
 				local lit = goal.effect == "pulse" or os.clock() < (flashUntil[i] or 0)
-				slot.label.Text = `{goal.horizon}: {goal.text}`
+				slot.label.Text = `{goal.horizon}: {goal.text}  {math.floor(goal.fill * 100)}%`
 				slot.fill.Size = UDim2.fromScale(goal.fill, 1)
 				slot.frame.BackgroundColor3 = if lit then glow else slot.idle
 			end
@@ -634,7 +685,7 @@ local sessionPanel = make("TextLabel", {
 	ZIndex = 5,
 }, gui, Slots.session)
 sessionPanel.BackgroundTransparency = 0.05
-sessionPanel.BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.goals, 0.4))
+sessionPanel.BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.goals, 0.2))
 make("UICorner", { CornerRadius = UDim.new(0, 16) }, sessionPanel)
 make("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16) }, sessionPanel)
 make("UITextSizeConstraint", { MinTextSize = 14 }, sessionPanel)
