@@ -39,6 +39,7 @@ function EventQuests.state(config: any, data: any): { any }
 		local got = held.progress[q.id] or 0
 		table.insert(rows, {
 			id = q.id,
+			kind = q.kind,
 			text = q.text,
 			goal = q.target,
 			got = got,
