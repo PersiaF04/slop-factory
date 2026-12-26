@@ -57,9 +57,23 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 	end
 	table.sort(shared)
 	-- A game's own pieces beside its spec: each `assets/<Name>` folder (models, meshes) goes
-	-- to ReplicatedStorage.<Name>, and each `client/<Name>.client.luau` runs on players.
+	-- to ReplicatedStorage.<Name>, each `client/<Name>.client.luau` runs on players, and each
+	-- `shared/<Name>.luau` joins the template's shared modules in the same folder.
 	local folder = string.match(specPath, "^(.*)/[^/]+$") or "."
 	local assets, clients = {}, {}
+	if fs.isDir(`{folder}/shared`) then
+		local gameShared = {}
+		for _, file in fs.readDir(`{folder}/shared`) do
+			local name = string.match(file, "^(.+)%.luau$")
+			if name then
+				table.insert(gameShared, `        "{name}": \{ "$path": "shared/{file}" },`)
+			end
+		end
+		table.sort(gameShared)
+		for _, entry in gameShared do
+			table.insert(shared, entry)
+		end
+	end
 	if fs.isDir(`{folder}/assets`) then
 		for _, name in fs.readDir(`{folder}/assets`) do
 			if fs.isDir(`{folder}/assets/{name}`) then
