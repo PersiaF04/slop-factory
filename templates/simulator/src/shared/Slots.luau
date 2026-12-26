@@ -38,6 +38,8 @@ end
 return {
 	bar = slot(0.4, 0.06, 0.02, 0.02, 0, 0), -- balance pills, top-left
 	journey = slot(0.3, 0.05, 0.7, 0.03, 0.5, 0), -- progress to the next zone
+	level = slot(0.22, 0.045, 0.02, 0.1, 0, 0), -- kite level and progress to the next one
+	unlock = slot(0.5, 0.15, 0.5, 0.3, 0.5, 0.5), -- the zone-unlocked pop-up
 	notice = line(0.5, 0.1), -- one at a time: reveal, rare pulls, spin, away, daily, Gust Hour
 	hint = line(0.6, 0.17), -- OnboardingHint
 	goals = goals,

@@ -201,6 +201,10 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 	local card, body, close = Ui.panel(env, { title = title })
 	card.Visible, card.ZIndex = false, 10 -- an open card sits above the goal and combo
 	card.BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.25)) -- tinted per menu, bright
+	local dark = card:FindFirstChildOfClass("UIGradient") -- Ui.panel's dark overlay hides the tint
+	if dark then
+		dark:Destroy()
+	end
 	Fit.apply(card, Slots.panel)
 	make("UISizeConstraint", { MaxSize = Vector2.new(560, 640) }, card)
 	local header = body.Parent and body.Parent:FindFirstChildOfClass("Frame")
@@ -361,6 +365,44 @@ make("UICorner", { CornerRadius = UDim.new(1, 0) }, journeyFill)
 local journeyText =
 	make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true, ZIndex = 3 }, journey)
 make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
+-- Level: the kite's level in a gold disc, and a bar filling toward the next level's price.
+local level = make(
+	"Frame",
+	{ BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.goals, 0.3)) },
+	gui,
+	Slots.level
+)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, level)
+make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, level)
+local levelFill = make("Frame", {
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = Color3.fromHex(HUE.goals),
+	BorderSizePixel = 0,
+}, level)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, levelFill)
+local levelDisc = make("TextLabel", {
+	Size = UDim2.fromScale(1, 1.5),
+	SizeConstraint = Enum.SizeConstraint.RelativeYY,
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0, 0.5),
+	BackgroundColor3 = Color3.fromHex(env.theme.accent),
+	TextScaled = true,
+	ZIndex = 4,
+}, level)
+levelDisc.BackgroundTransparency = 0
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, levelDisc)
+make("UIStroke", {
+	ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	Color = Color3.fromHex(env.theme.outline),
+	Thickness = 3,
+}, levelDisc)
+local levelText = make("TextLabel", {
+	Size = UDim2.new(1, -24, 1, 0),
+	Position = UDim2.fromOffset(24, 0),
+	TextScaled = true,
+	ZIndex = 3,
+}, level)
+make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, levelText)
 button("Critters", Slots.petsButton, function()
 	Panels.toggle(roots, "pets")
 end, HUE.pets)
@@ -484,6 +526,16 @@ refreshPrices = function()
 		affordable += 1
 	end
 	badge.Visible, badge.Text = affordable > 0, tostring(affordable)
+	local lv = player:GetAttribute("Upgrade") or 0
+	local stars = player:GetAttribute("Rebirths") or 0
+	local nextCost = Rules.upgradeCost(Config, lv)
+	levelDisc.Text = tostring(lv + 1)
+	levelFill.Size = UDim2.fromScale(math.clamp(balance / nextCost, 0.04, 1), 1)
+	levelText.Text = if balance >= nextCost
+		then "Level up ready!"
+		else `Lv {lv + 1}{if stars > 0 then `  ★{stars}` else ""}  {math.floor(
+			math.min(balance / nextCost, 1) * 100
+		)}%`
 	price(upgradeItem, Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0), balance)
 	price(eggItem, Config.egg.cost, have(Config.egg.currency))
 	for _, z in zoneItems do
@@ -499,9 +551,81 @@ refreshPrices = function()
 	price(rebirthItem, math.floor(cost), have(Config.rebirth.currency))
 end
 player:GetAttributeChangedSignal("Upgrade"):Connect(refreshUpgrade)
+-- Zone unlocked: a pop-up that bounces in, names the zone and its bonus, then fades.
+local unlock = make("Frame", {
+	BackgroundColor3 = Color3.fromHex(HUE.zone),
+	Visible = false,
+	ZIndex = 20,
+}, gui, Slots.unlock)
+unlock.BackgroundTransparency = 0
+make("UISizeConstraint", { MaxSize = Vector2.new(520, 140) }, unlock)
+make("UICorner", { CornerRadius = UDim.new(0, 20) }, unlock)
+make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 4 }, unlock)
+make("UIGradient", {
+	Rotation = 90,
+	Color = ColorSequence.new(Color3.fromHex(Theme.lift(HUE.zone, 0.35)), Color3.fromHex(HUE.zone)),
+}, unlock)
+local unlockScale = make("UIScale", { Scale = 0 }, unlock)
+local unlockTop = make("TextLabel", {
+	Size = UDim2.fromScale(1, 0.38),
+	Text = "Zone unlocked!",
+	TextScaled = true,
+	ZIndex = 21,
+}, unlock)
+local unlockName = make("TextLabel", {
+	Size = UDim2.fromScale(1, 0.55),
+	Position = UDim2.fromScale(0, 0.4),
+	TextScaled = true,
+	ZIndex = 21,
+}, unlock)
+unlockTop.TextColor3 = Color3.fromHex(env.theme.accent)
+local unlockSeq = 0
+local function showUnlock(zone: any)
+	unlockSeq += 1
+	local seq = unlockSeq
+	unlockName.Text = `{zone.name}  x{1 + (zone.bonus or 0)}`
+	unlock.Visible, unlockScale.Scale = true, 0
+	env.tweens
+		:Create(
+			unlockScale,
+			TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		)
+		:Play()
+	task.delay(2.8, function()
+		if seq ~= unlockSeq then
+			return
+		end
+		local out = env.tweens:Create(unlockScale, TweenInfo.new(0.25), { Scale = 0 })
+		out:Play()
+		out.Completed:Wait()
+		if seq == unlockSeq then
+			unlock.Visible = false
+		end
+	end)
+end
+-- Zones already open when the player joins load in silently; only new unlocks pop.
+local opened: { [string]: boolean } = {}
+for _, zone in Config.zones do
+	opened[zone.id] = player:GetAttribute(`Zone_{zone.id}`) == true
+end
+local loaded = false
+task.delay(5, function()
+	loaded = true
+end)
 player.AttributeChanged:Connect(function(name)
 	if name:sub(1, 5) == "Zone_" or name == "Rebirths" then
 		refreshPrices()
+	end
+	if name:sub(1, 5) == "Zone_" and player:GetAttribute(name) == true then
+		local id = name:sub(6)
+		if loaded and not opened[id] then
+			local zone = Rules.zone(Config, id)
+			if zone then
+				showUnlock(zone)
+			end
+		end
+		opened[id] = true
 	end
 end)
 refreshUpgrade()
