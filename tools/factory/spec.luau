@@ -242,7 +242,7 @@ local CHECKS = {
 			end
 		end
 		-- Fuse machine + Enchant altar (#888): forms and enchants by id, shards a currency.
-		for _, message in if spec.fuse then Fuse.validate(spec.fuse) else {} do
+		for _, message in if spec.fuse then Fuse.validate(spec.fuse, spec) else {} do
 			table.insert(errors, `fuse.{message}`)
 		end
 		for _, message in
