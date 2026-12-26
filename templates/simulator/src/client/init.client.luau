@@ -739,6 +739,122 @@ local levelText = make("TextLabel", {
 	ZIndex = 3,
 }, level)
 make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, levelText)
+
+-- Kite Road (#852): tapping the level bar opens the tier card — each row's level, name,
+-- perk and folded ability, with a 3D preview of the tier's model (an icon if it has none);
+-- owned tiers lit, the next highlighted, later ones dimmed but visible.
+local KiteTiers = require(ReplicatedStorage.Simulator.KiteTiers)
+local kiteRoadCard, kiteRoadList = list(Rules.KITE_ROAD.title, HUE.goals)
+roots.kiteRoad = kiteRoadCard
+local kiteMeshes = ReplicatedStorage:FindFirstChild("KiteMeshes")
+local kiteRoadRows = {}
+for i, tier in KiteTiers.list do
+	local row = make("Frame", { Size = UDim2.new(1, 0, 0, 96), LayoutOrder = i }, kiteRoadList)
+	make("UICorner", { CornerRadius = UDim.new(0, 12) }, row)
+	local stroke = make("UIStroke", {
+		Color = Color3.fromHex(Theme.lift(HUE.goals, 0.3)),
+		Thickness = 2,
+	}, row)
+	local view = make("ViewportFrame", {
+		Size = UDim2.new(0.14, 0, 0.75, 0),
+		Position = UDim2.new(0, 12, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.goals, 0.2)),
+	}, row)
+	make("UICorner", { CornerRadius = UDim.new(0, 12) }, view)
+	local mesh = tier.mesh and kiteMeshes and kiteMeshes:FindFirstChild(tier.mesh)
+	if mesh then
+		local model = mesh:Clone()
+		model.Parent = view
+		local box, size = model:GetBoundingBox()
+		local camera = make("Camera", {}, view)
+		camera.CFrame =
+			CFrame.lookAt(box.Position + Vector3.new(1, 0.7, 1).Unit * size.Magnitude, box.Position)
+		view.CurrentCamera = camera
+	else
+		make("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			TextScaled = true,
+			Text = Rules.KITE_ROAD.icon,
+		}, view)
+	end
+	local chip = make("TextLabel", {
+		Size = UDim2.new(0.11, 0, 0.28, 0),
+		Position = UDim2.new(1, -12, 0, 10), -- device-check: ignore (inside a slot-placed card)
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundColor3 = Color3.fromHex(env.theme.accent),
+		TextScaled = true,
+		Text = string.format(Rules.KITE_ROAD.level, tier.at),
+	}, row)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, chip)
+	make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, chip)
+	local name = make("TextLabel", {
+		Size = UDim2.new(1, -176, 0.4, 0),
+		Position = UDim2.new(0, 96, 0.08, 0), -- device-check: ignore (inside a slot-placed card)
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = true,
+		Text = tier.name,
+	}, row)
+	make("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 14 }, name)
+	local perk = make("TextLabel", {
+		Size = UDim2.new(1, -176, 0.24, 0),
+		Position = UDim2.new(0, 96, 0.46, 0), -- device-check: ignore (inside a slot-placed card)
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = true,
+		Text = tier.perk,
+	}, row)
+	make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, perk)
+	local folded = KiteTiers.perksFor(i)
+	local bits = {
+		string.format(Rules.KITE_ROAD.speed, folded.speed),
+		string.format(Rules.KITE_ROAD.jumps, folded.jumps),
+	}
+	if folded.jump > 1 then
+		table.insert(bits, string.format(Rules.KITE_ROAD.jump, folded.jump))
+	end
+	if folded.glide then
+		table.insert(bits, Rules.KITE_ROAD.glide)
+	end
+	local ability = make("TextLabel", {
+		Size = UDim2.new(1, -176, 0.24, 0),
+		Position = UDim2.new(0, 96, 0.7, 0), -- device-check: ignore (inside a slot-placed card)
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = true,
+		TextTransparency = 0.25,
+		Text = table.concat(bits, " · "),
+	}, row)
+	make("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 10 }, ability)
+	kiteRoadRows[i] =
+		{ row = row, stroke = stroke, chip = chip, name = name, perk = perk, ability = ability }
+end
+local function renderKiteRoad()
+	local _, owned = KiteTiers.tierFor(player:GetAttribute("Upgrade") or 0)
+	for i, slot in kiteRoadRows do
+		local isOwned, isNext = i <= owned, i == owned + 1
+		slot.row.BackgroundColor3 = Color3.fromHex(
+			Theme.shade(HUE.goals, if isOwned then 0.2 elseif isNext then 0.32 else 0.08)
+		)
+		slot.stroke.Color =
+			Color3.fromHex(if isNext then env.theme.accent else Theme.lift(HUE.goals, 0.3))
+		slot.stroke.Thickness = if isNext then 3 else 2
+		local dim = if isOwned or isNext then 0 else 0.5
+		slot.name.TextTransparency, slot.chip.TextTransparency = dim, dim
+		slot.perk.TextTransparency, slot.ability.TextTransparency = dim + 0.1, dim + 0.25
+	end
+end
+local levelTap = make("TextButton", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	ZIndex = 6,
+}, level)
+levelTap.Activated:Connect(function()
+	sfx.play("click")
+	Panels.toggle(roots, "kiteRoad")
+	renderKiteRoad()
+end)
+player:GetAttributeChangedSignal("Upgrade"):Connect(renderKiteRoad)
+renderKiteRoad()
+
 button("Critters", Slots.petsButton, function()
 	Panels.toggle(roots, "pets")
 end, HUE.pets)
