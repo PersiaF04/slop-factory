@@ -127,14 +127,6 @@ local function make(
 			(instance :: any).BackgroundTransparency = 1
 		end
 		Ui.ink(env, instance, "body")
-		-- The audience's style (#208): its font, and its outline round every button's box.
-		local text: any = instance
-		text.Font = (Enum.Font :: any)[style.font]
-		if instance:IsA("TextButton") then
-			local stroke = Instance.new("UIStroke")
-			stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
-				style.outline, Enum.ApplyStrokeMode.Border, instance
-		end
 	end
 	instance.Parent = parent
 	return instance
