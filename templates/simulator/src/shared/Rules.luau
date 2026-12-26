@@ -793,6 +793,17 @@ end
 -- (events only; nothing on a purchase ever counts down).
 Rules.GUST = { every = 3600, lasts = 600, boost = 1 }
 Rules.EVENT_TEXT = { on = "Gust Hour! x%d %s for %d:%02d", soon = "Next Gust Hour in %d min" }
+-- The Tempest weekend event's HUD strings (#981): a short name for the notice line (the
+-- spec's full name is card-sized), countdown formats, and the raid's warn/on lines.
+Rules.TEMPEST_TEXT = {
+	short = "Iron Tempest",
+	on = "⚡ %s %dd %02d:%02d", -- "⚡ Iron Tempest 2d 18:22" — 23 chars, fits the notice slot
+	soon = "%s in %dd %02d:%02d",
+	warn = "Sovereign raid in %d:%02d",
+	raid = "Raid on: %d:%02d",
+	shields = " · %d shields",
+	pity = "Every %dth hatch: %s or rarer",
+}
 
 -- Whether Gust Hour runs at `now`, and the seconds until it starts or ends.
 function Rules.gust(now: number): (boolean, number)
