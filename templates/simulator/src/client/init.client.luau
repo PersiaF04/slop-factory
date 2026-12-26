@@ -4,6 +4,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local Actions = require(ReplicatedStorage.Framework.device.Actions)
@@ -1273,7 +1274,8 @@ notice.BackgroundTransparency = 0
 make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
 local NOTICES, notes =
-	{ "reveal", "pull", "perfect", "spin", "away", "afk", "gift", "daily", "rush", "gust" }, {}
+	{ "reveal", "pull", "perfect", "spin", "away", "afk", "gift", "daily", "rush", "gust", "race" },
+	{}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
 	if text and seconds then
@@ -2177,6 +2179,114 @@ remotes.StreakSync.OnClientEvent:Connect(function(view)
 		note("daily", `{Rules.MENU_TEXT.daily}: {claim}`, nil, 6)
 	end
 end)
+
+-- Kite Race (#888): the pad joins you; while racing the client predicts its own run at spec
+-- speed (soft-corrected by each RaceSync, hard-snapped past 30 studs), mounts the anchored
+-- character on the course, and steers lanes/heights with Actions binds or a swipe on phones
+-- — the server still owns hits, places and the podium.
+local raceSpec = (Config.minigames or {}).race
+if raceSpec then
+	local raceSync = remotes:WaitForChild("RaceSync") :: RemoteEvent
+	local steerRemote = remotes:WaitForChild("RaceSteer") :: RemoteEvent
+	local course = workspace:WaitForChild("World"):WaitForChild("Minigames"):WaitForChild("Race")
+	local pad = course:WaitForChild("RacePad") :: BasePart
+	local origin = pad.CFrame * CFrame.new(40, 60, 0) -- World.race's start offset
+	local laneStep = course:GetAttribute("LaneStep") :: number
+	local altStep = course:GetAttribute("AltStep") :: number
+	local runService = game:GetService("RunService")
+	local racing, dist = false, 0
+	local lane, alt = (raceSpec.lanes + 1) // 2, 1 -- the server's start grid
+	local laneShown, altShown, slow, boost = lane, alt, false, false
+
+	local function rootPart(): BasePart?
+		return player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart
+	end
+	raceSync.OnClientEvent:Connect(function(state)
+		if state.phase == "lobby" then
+			note("race", string.format(Rules.RACE_TEXT.lobby, math.ceil(state.left)))
+		elseif state.phase == "racing" and not racing then
+			note("race", Rules.RACE_TEXT.go, nil, 3) -- the flag drops once
+		elseif state.phase ~= "racing" then
+			note("race", nil)
+		end
+		if state.phase == "racing" then
+			if not racing then
+				racing, dist = true, 0
+				local root = rootPart()
+				if root then
+					root.Anchored = true -- the kite carries you; physics off for the run
+				end
+			end
+			if state.you then
+				local gap = state.you.dist - dist
+				dist += if math.abs(gap) > 30 then gap else gap * 0.4
+				lane, alt = state.you.lane, state.you.alt
+				slow, boost = state.you.slow, state.you.boost
+			end
+		elseif racing then
+			racing = false
+			local root = rootPart()
+			if root then
+				root.Anchored = false -- back on the pad when the round ends
+				player.Character:PivotTo(pad.CFrame + Vector3.new(0, 4, 0))
+			end
+		end
+	end)
+
+	-- Steering intents: absolute lane/height; the server clamps the same bounds.
+	local function steer(dl: number, da: number)
+		if racing then
+			lane = math.clamp(lane + dl, 1, raceSpec.lanes)
+			alt = math.clamp(alt + da, 0, 2)
+			steerRemote:FireServer(lane, alt)
+		end
+	end
+	local function bind(name: string, keys: { any }, pad_: { any }, dl: number, da: number)
+		Actions.bind(ContextActionService, name, {
+			title = Rules.RACE_TEXT.title, -- the touch button is suppressed (swipe steers)
+			keyboard = keys,
+			gamepad = pad_,
+			menu = true,
+		}, function(state)
+			if state == Enum.UserInputState.Begin then
+				steer(dl, da)
+			end
+		end)
+	end
+	bind("RaceLaneLeft", { Enum.KeyCode.A, Enum.KeyCode.Left }, { Enum.KeyCode.DPadLeft }, -1, 0)
+	bind("RaceLaneRight", { Enum.KeyCode.D, Enum.KeyCode.Right }, { Enum.KeyCode.DPadRight }, 1, 0)
+	bind("RaceAltUp", { Enum.KeyCode.W, Enum.KeyCode.Up }, { Enum.KeyCode.DPadUp }, 0, 1)
+	bind("RaceAltDown", { Enum.KeyCode.S, Enum.KeyCode.Down }, { Enum.KeyCode.DPadDown }, 0, -1)
+	UserInputService.TouchSwipe:Connect(function(direction)
+		if direction == Enum.SwipeDirection.Left then
+			steer(-1, 0)
+		elseif direction == Enum.SwipeDirection.Right then
+			steer(1, 0)
+		elseif direction == Enum.SwipeDirection.Up then
+			steer(0, 1)
+		else
+			steer(0, -1)
+		end
+	end)
+
+	runService.RenderStepped:Connect(function(dt)
+		if not (racing and rootPart()) then
+			return
+		end
+		local pace = raceSpec.speed * (slow and 0.5 or boost and 1.5 or 1)
+		dist = math.min(raceSpec.course, dist + pace * dt)
+		laneShown += (lane - laneShown) * math.min(1, dt * 6)
+		altShown += (alt - altShown) * math.min(1, dt * 6)
+		player.Character:PivotTo(
+			origin
+				* CFrame.new(
+					dist,
+					altShown * altStep + 3,
+					(laneShown - (raceSpec.lanes + 1) / 2) * laneStep
+				)
+		)
+	end)
+end
 
 local hint = Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- first-minute hints
 dress(hint, HUE.train)
