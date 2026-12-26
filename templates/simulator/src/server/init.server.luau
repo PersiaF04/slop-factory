@@ -1064,6 +1064,21 @@ if Rules.minigames(Config).pinata then
 	end)
 end
 
+-- The Sovereign's Sky-Fortress raid (#981): RaidServer builds it, runs it and syncs RaidSync.
+if spec.event and spec.event.raid then
+	require(script.RaidServer).start({
+		Config = Config,
+		Rules = Rules,
+		rbx = rbx,
+		remotes = remotes,
+		remote = remote,
+		saves = saves,
+		economy = economy,
+		gainOf = gainOf,
+		progress = questProgress,
+	})
+end
+
 -- Sky Obby (#888): each zone's course ends at a chest on a per-player cooldown (server
 -- clock, kept on the save); the pay runs through gainOf so every multiplier stacks.
 for zoneId, chest in world.chests do
