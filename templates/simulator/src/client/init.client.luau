@@ -1178,7 +1178,7 @@ remotes:WaitForChild("SpinResult").OnClientEvent:Connect(function(name: string, 
 	local jackpot = name == Rules.SPIN.prizes[#Rules.SPIN.prizes].name
 	local kind = if jackpot then "wow" else "reward"
 	Feedback.play(gui, "Spin", kind, { amount = amount, target = spinButton, settings = settings })
-	local paid = Config.train.paid
+	local paid = Config.train.currency
 	note("spin", string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), paid), nil, 4)
 end)
 
