@@ -114,6 +114,20 @@ egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
 liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
 # Launch codes typed into the HUD's Codes row (#843); each redeems once per save.
+# Kite Workshop (#852): a Perfect Pull may drop a part (rarity-weighted); one per slot crafts a kite.
+workshop:
+  dropChance: 0.1
+  parts:
+    - { id: patch_sail, name: Patchwork Sail, slot: sail, rarity: Common, bonus: 0.05 }
+    - { id: storm_silk_sail, name: Storm Silk Sail, slot: sail, rarity: Rare, bonus: 0.15 }
+    - { id: sunset_sail, name: Sunset Sail, slot: sail, rarity: Legendary, bonus: 0.4 }
+    - { id: reed_frame, name: Reed Frame, slot: frame, rarity: Common, bonus: 0.05 }
+    - { id: bamboo_frame, name: Bamboo Frame, slot: frame, rarity: Rare, bonus: 0.15 }
+    - { id: bow_tail, name: Bow Tail, slot: tail, rarity: Common, bonus: 0.05 }
+    - { id: comet_tail, name: Ribbon Comet Tail, slot: tail, rarity: Rare, bonus: 0.15 }
+    - { id: bell_charm, name: Tin Bell, slot: charm, rarity: Common, bonus: 0.05 }
+    - { id: acorn_charm, name: Lucky Acorn, slot: charm, rarity: Rare, bonus: 0.15 }
+    - { id: pebble_charm, name: Thunder Pebble, slot: charm, rarity: Legendary, bonus: 0.4 }
 codes:
   - { code: LIFTOFF, reward: { currency: Breeze, amount: 250 } }
   - { code: TAILWIND, reward: { pet: gale_moth } }

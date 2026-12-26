@@ -53,6 +53,22 @@ function Gust.nearest(now: number, seed: number, tuning: Tuning?): number
 	return best
 end
 
+-- What the client shows (#852 lane B): the next gust's pass time, how far the wait for it has
+-- run (0 just after a gust, 1 as it arrives), and whether a release now lands in its Perfect
+-- window. Display only: the server still judges every release on its own clock.
+export type Cue = { next: number, progress: number, perfect: boolean }
+function Gust.cue(now: number, seed: number, tuning: Tuning?): Cue
+	local t = tuning or Gust.TUNING
+	local slot = math.floor(now / t.period)
+	local prev, next = Gust.at(slot - 1, seed, t), Gust.at(slot, seed, t)
+	if next <= now then -- this slot's gust has passed: wait for the following one
+		prev, next = next, Gust.at(slot + 1, seed, t)
+	end
+	local offset = now - Gust.nearest(now, seed, t)
+	local progress = math.clamp((now - prev) / (next - prev), 0, 1)
+	return { next = next, progress = progress, perfect = offset >= -t.early and offset <= t.late }
+end
+
 function Gust.new(): State
 	return { holdAt = nil, combo = 0, paid = nil }
 end
