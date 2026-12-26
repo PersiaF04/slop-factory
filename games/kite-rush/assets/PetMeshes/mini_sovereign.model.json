@@ -1,0 +1,11 @@
+{
+  "className": "Model",
+  "children": [
+    {"name": "Body", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [1.2, 1.6, 0.8], "CFrame": {"CFrame": {"position": [0, 0, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.75, 0.77, 0.8]}, "Anchored": true, "CanCollide": false, "Material": {"Enum": 1040}}},
+    {"name": "Head", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [1, 1, 1], "CFrame": {"CFrame": {"position": [0, 1.3, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [1, 0.8, 0.65]}, "Anchored": true, "CanCollide": false}},
+    {"name": "Saucepan", "className": "Part", "properties": {"Shape": {"Enum": 2}, "Size": [0.6, 1.15, 1.15], "CFrame": {"CFrame": {"position": [0, 1.8, 0], "orientation": [[0, -1, 0], [1, 0, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.6, 0.62, 0.66]}, "Anchored": true, "CanCollide": false, "Material": {"Enum": 1088}}},
+    {"name": "Handle", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [1.1, 0.15, 0.15], "CFrame": {"CFrame": {"position": [1.05, 1.8, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.2, 0.2, 0.22]}, "Anchored": true, "CanCollide": false}},
+    {"name": "Cape", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [1.5, 1.9, 0.12], "CFrame": {"CFrame": {"position": [0, -0.1, 0.5], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.5, 0.2, 0.75]}, "Anchored": true, "CanCollide": false}},
+    {"name": "Legs", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [0.9, 0.6, 0.6], "CFrame": {"CFrame": {"position": [0, -1.1, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.4, 0.42, 0.46]}, "Anchored": true, "CanCollide": false, "Material": {"Enum": 1040}}}
+  ]
+}
