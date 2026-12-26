@@ -80,6 +80,7 @@ local PETS = {
 	{ "line_winder", "Rare", "final" },
 	{ "cosmos_drake", "Legendary", "final" },
 	{ "the_string", "Mythic", "final" },
+	{ "giftwrap_gecko", "Legendary" }, -- the 30-minute playtime gift (#888), in no egg
 }
 
 return function(t)
