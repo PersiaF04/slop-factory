@@ -3,6 +3,8 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local Spec = require("../tools/factory/spec")
+local serde = require("@lune/serde")
 
 local config = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
 
@@ -11,6 +13,15 @@ return function(t)
 		local update = Rules.nextUpdate(config)
 		t.expect(update and update.at == config.event.starts and update.name ~= "", "the update")
 		t.expect(update.eventId == nil, "no Experience Event id yet: no Notify Me prompt")
+	end)
+
+	t.test("an Experience Event id must be digits", function()
+		for id, ok in { ["123456"] = true, ["not-an-id"] = false, [""] = false } do
+			local spec = serde.decode("yaml", fs.readFile("games/kite-rush/spec.yaml"))
+			spec.nextUpdate.eventId = id
+			local parsed = Spec.parse(serde.encode("yaml", spec), "simulator")
+			t.expect((parsed ~= nil) == ok, `eventId "{id}"`)
+		end
 	end)
 
 	t.test("the countdown reads days, then a clock, then out now", function()
@@ -25,6 +36,11 @@ return function(t)
 		local plain = table.clone(config)
 		plain.social = nil
 		t.expect(Rules.friendSign(plain) == nil, "no friend bonus, no sign")
+		local half = table.clone(config)
+		half.social = { friendBonus = { perFriend = 0.005, maxFriends = 2 } }
+		t.expect(Rules.friendSign(half) == "+0.5% Breeze for each friend in this server (up to 2)")
+		half.social.friendBonus.perFriend = 1
+		t.expect(Rules.friendSign(half):find("^%+100%% ") ~= nil, Rules.friendSign(half))
 	end)
 
 	t.test("the podium keeps ranks 1 to 3", function()

@@ -1590,7 +1590,7 @@ end
 -- ProximityPrompt named NotifyMe to the board: the client answers its PromptTriggered with
 -- SocialService:PromptRSVPToEventAsync(NextUpdateEvent), which only a client may call.
 Rules.BOARD_TEXT = {
-	friend = "+%d%% %s for each friend in this server (up to %d)",
+	friend = "+%s%% %s for each friend in this server (up to %d)",
 	update = "Next update: %s",
 	out = "Out now!",
 	notify = "Notify Me",
@@ -1614,7 +1614,8 @@ function Rules.friendSign(config: any): string?
 	if not bonus then
 		return nil
 	end
-	local each = math.floor(bonus.perFriend * 100 + 0.5)
+	-- The exact percentage: 0.1 reads "10", 0.005 reads "0.5" (never rounded to a whole one).
+	local each = string.format("%.4f", bonus.perFriend * 100):gsub("%.?0+$", "")
 	return string.format(Rules.BOARD_TEXT.friend, each, config.train.currency, bonus.maxFriends)
 end
 -- The podium: the board's first three entries by rank, for the three statues.
