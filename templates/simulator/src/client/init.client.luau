@@ -1320,12 +1320,12 @@ renderQuests = function()
 	)
 	local slate = questSlates and questSlates[questTab]
 	for i, pick in (slate and slate.picks) or {} do
-		local have = math.floor(slate.progress[pick.id] or 0)
+		local done = math.floor(slate.progress[pick.id] or 0)
 		local goal =
 			`{Rules.questText(pick, Config.train.currency)} → {Rules.questReward(pick.reward)}`
 		if slate.claimed[pick.id] then
 			infoRow(questBody, i, text.icons.done, `{goal} — {text.claimed}`, HUE.locked)
-		elseif have >= pick.goal then
+		elseif done >= pick.goal then
 			local row = button(
 				`{text.claim}: {Rules.questReward(pick.reward)}`,
 				questBody,
@@ -1345,7 +1345,7 @@ renderQuests = function()
 			wrap.LayoutOrder = i
 		else
 			local icon = text.icons[pick.kind] or "⭐"
-			infoRow(questBody, i, icon, `{goal}   {have}/{pick.goal}`, HUE.goals, have / pick.goal)
+			infoRow(questBody, i, icon, `{goal}   {done}/{pick.goal}`, HUE.goals, done / pick.goal)
 		end
 	end
 end
