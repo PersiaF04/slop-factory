@@ -824,6 +824,9 @@ Rules.AFK_ISLAND = {
 	spinEvery = 600, -- a free wheel spin every 10 minutes on the island
 	cap = 3600, -- trickle seconds paid per session, through the last chest's minute
 	stay = 1080, -- the nudge shows this far into a visit, ahead of the kick
+	popEvery = 60, -- a breeze orb pops up each minute of a visit
+	popFor = 10, -- ...and drifts off after this many seconds untapped
+	popTrains = 6, -- its pocketful of trains, scaled by the player's gain
 	chests = {
 		{ at = 300, trains = 30 },
 		{ at = 900, trains = 120 },
@@ -835,6 +838,7 @@ Rules.AFK_ISLAND_TEXT = {
 	clock = "AFK Island %d:%02d",
 	chest = "Chest %d",
 	paid = "+%s %s",
+	pop = "Pop!",
 	prize = "%s +%s %s",
 	spin = "Spin in %d:%02d",
 	spinReady = "Free spin!",
@@ -851,6 +855,7 @@ function Rules.afkIsland(): any
 		paid = 0,
 		chests = {},
 		spinIn = Rules.AFK_ISLAND.spinEvery,
+		popIn = Rules.AFK_ISLAND.popEvery,
 	}
 end
 
@@ -868,6 +873,9 @@ function Rules.afkIslandSecond(session: any, gain: number): number
 	end
 	if session.spinIn > 0 then
 		session.spinIn -= 1
+	end
+	if session.popIn > 0 then
+		session.popIn -= 1
 	end
 	return pay
 end
