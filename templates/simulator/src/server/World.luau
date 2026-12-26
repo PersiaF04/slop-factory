@@ -321,15 +321,15 @@ function World.build(
 				pz += (spin() - 0.5) * 36
 				local size = 5 + spin() * 5
 				if arcade then
-					-- (#974) cloud-puff steps, pastel; the puff's top stays where the pad's was.
+					-- (#974) pastel cloud discs; flat tops at the old pad height — ball tops slid.
 					local puff = block(
 						course,
 						`Step{step}`,
-						v(size, size, size),
-						at(px, py + 0.75 - size / 2, pz),
+						v(1.5, size, size),
+						at(px, py, pz) * rbx.CFrame.Angles(0, 0, math.rad(90)),
 						pastels[(step - 1) % #pastels + 1]
 					)
-					puff.Shape = rbx.Enum.PartType.Ball
+					puff.Shape = rbx.Enum.PartType.Cylinder
 				else
 					block(course, `Step{step}`, v(size, 1.5, size), at(px, py, pz), palette.accent)
 				end
