@@ -107,4 +107,13 @@ function EventEgg.collectibles(config: any): { any }
 	return list
 end
 
+-- The inventory's collection: the spec's pets plus the event critters.
+function EventEgg.collection(config: any): any
+	local items = table.clone(config.collection.collectibles)
+	for _, critter in EventEgg.collectibles(config) do
+		table.insert(items, critter)
+	end
+	return { rarities = config.collection.rarities, collectibles = items }
+end
+
 return EventEgg
