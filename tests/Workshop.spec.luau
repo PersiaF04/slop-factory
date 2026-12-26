@@ -204,4 +204,27 @@ return function(t)
 			"CraftKite takes the shiny ids"
 		)
 	end)
+
+	t.test("the card's best craft takes the top owned part per slot, a shiny at mult", function()
+		local s = spec()
+		s.shiny = { chance = 0.1, mult = 2, rarities = { "Rare" } }
+		local shinySail = "sail_b" .. Workshop.SHINY
+		local owned = { sail_a = 3, sail_b = 1, frame_a = 1, tail_a = 1 }
+		local pick, bonus, missing = Workshop.best(s, owned)
+		t.expect(pick == nil and bonus == 0 and missing == "charm", "names the empty slot")
+		owned.charm_a, owned[shinySail], owned["frame_a" .. Workshop.SHINY] = 1, 1, 1
+		pick, bonus = Workshop.best(s, owned)
+		t.expect(pick ~= nil and pick.sail == shinySail, "the shiny Rare sail beats the plain")
+		t.expect(pick.frame == "frame_a", "a Common's shiny mark is no part")
+		t.expect(math.abs(bonus - 1.3) < 1e-9, "0.5 x 2 + 3 x 0.1")
+		local data = { parts = owned }
+		local kite = Workshop.craft(s, data, pick)
+		t.expect(kite ~= nil and math.abs(kite.bonus - bonus) < 1e-9, "the server crafts it")
+		local rows = Workshop.owned(s, { sail_b = 0, [shinySail] = 2, sail_a = 1 })
+		t.expect(#rows == 2 and rows[1].id == "sail_a", "owned only, in spec order")
+		t.expect(rows[2].shiny and rows[2].count == 2 and rows[2].part.id == "sail_b", "shiny")
+		local text = Rules.WORKSHOP_TEXT
+		t.expect(string.format(text.craft, 130) == "Craft best kite +130%", "string table")
+		t.expect(string.format(text.need, missing) == "Find a charm part to craft", text.need)
+	end)
 end
