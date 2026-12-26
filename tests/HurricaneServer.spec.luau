@@ -45,9 +45,24 @@ return function(t)
 		storm.tick(1010)
 		t.expect(storm.on and storm.at() == 1010 and log.published[2][1] == 1010, "now")
 		storm.skip(1020)
+		storm.skip(1030) -- a second purchase in the same storm
 		storm.tick(1055)
-		t.expect(storm.at() == 1055, "queued straight after")
-		storm.tick(1055)
-		t.expect(storm.on and log.starts == 2, "and it starts")
+		t.expect(storm.at() == 1055 and storm.on and log.starts == 2, "starts in the same tick")
+		for second = 1056, 1100 do
+			storm.tick(second)
+			t.expect(storm.on, `still on at {second}`)
+		end
+		t.expect(storm.at() == 1100 and log.starts == 3, "the second purchase gets its own storm")
+		storm.tick(1145)
+		t.expect(not storm.on and storm.at() > 1145, "then a rolled calm again")
+	end)
+
+	t.test("the gain bonus is the storm's boost while on, nothing after", function()
+		local storm = clock(0)
+		t.expect(storm.bonus() == 0, "calm")
+		storm.tick(1300)
+		t.expect(storm.bonus() == 4, "x5 Breeze while on")
+		storm.tick(1345)
+		t.expect(storm.bonus() == 0, "over")
 	end)
 end

@@ -11,7 +11,8 @@ local function board(rbx: any, parent: any, name: string, at: any, text: string)
 	part.Name, part.Anchored, part.Size, part.CFrame = name, true, rbx.Vector3.new(10, 6, 1), at
 	part.Color, part.Material = rbx.Color3.fromRGB(40, 60, 110), rbx.Enum.Material.SmoothPlastic
 	local gui = rbx.Instance.new("SurfaceGui")
-	gui.Face, gui.Parent = rbx.Enum.NormalId.Back, part -- faces the spawn pad
+	-- The boards stand on the pad's +Z side and the Front face looks along -Z: at the pad.
+	gui.Face, gui.Parent = rbx.Enum.NormalId.Front, part
 	local label = rbx.Instance.new("TextLabel")
 	label.Name, label.Size, label.BackgroundTransparency = "Text", rbx.UDim2.fromScale(1, 1), 1
 	label.TextScaled, label.Text = true, text
@@ -66,36 +67,49 @@ function SpawnBoards.tick(config: any, rules: any, built: any, now: number)
 	end
 end
 
--- Puts each podium entry's avatar statue (`deps.avatar(userId)`, a Model, may yield) on its
--- pedestal (`deps.pivot(model, cframe)`, Model:PivotTo in game); a rank whose holder is unchanged is left alone, an emptied rank is cleared.
+-- Names a statue "#rank Name" (overhead, through its Humanoid); nil `name` (a failed lookup)
+-- leaves it "#rank" and the next refresh asks again.
+local function plate(rules: any, shown: any, rank: number, name: string?)
+	local text = if name then string.format(rules.BOARD_TEXT.statue, rank, name) else `#{rank}`
+	local humanoid = shown.model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.DisplayName = text
+	end
+	shown.model.Name, shown.named = text, name ~= nil
+end
+
+-- Puts each podium entry's avatar statue on its pedestal. `deps`: avatar(userId) -> Model?
+-- (R15, may yield), name(userId) -> string? (nil on failure, may yield), feet(model) -> studs
+-- from its pivot down to its feet, pivot(model, cframe) (Model:PivotTo in game). A rank whose
+-- holder is unchanged is left alone (a missing name is retried), an emptied rank is cleared.
+-- Lookups yield, so a holder that changed meanwhile drops the stale result; the server never
+-- runs two refreshes at once.
 function SpawnBoards.statues(rules: any, built: any, entries: { any }, deps: any)
 	local top = rules.podium(entries)
 	for rank, pedestal in built.pedestals do
 		local entry, shown = top[rank], built.shown[rank]
-		if not (shown and entry and shown.userId == entry.userId) then
-			if shown then
-				shown.model:Destroy()
+		if shown and entry and shown.userId == entry.userId then
+			if not shown.named then
+				plate(rules, shown, rank, deps.name(entry.userId))
 			end
-			built.shown[rank] = nil
-			local statue = entry and deps.avatar(entry.userId)
-			if statue then
-				for _, part in statue:GetDescendants() do
-					if part:IsA("BasePart") then
-						part.Anchored = true
-					end
+			continue
+		end
+		if shown then
+			shown.model:Destroy()
+		end
+		built.shown[rank] = nil
+		local statue = entry and deps.avatar(entry.userId)
+		if statue then
+			for _, part in statue:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Anchored = true
 				end
-				deps.pivot(
-					statue,
-					pedestal.CFrame * deps.rbx.CFrame.new(0, pedestal.Size.Y / 2 + 3, 0)
-				)
-				local plate = string.format(rules.BOARD_TEXT.statue, rank, deps.name(entry.userId))
-				local humanoid = statue:FindFirstChildOfClass("Humanoid") -- its name shows overhead
-				if humanoid then
-					humanoid.DisplayName = plate
-				end
-				statue.Name, statue.Parent = plate, built.model
-				built.shown[rank] = { userId = entry.userId, model = statue }
 			end
+			local lift = pedestal.Size.Y / 2 + deps.feet(statue) -- feet on the pedestal's top
+			deps.pivot(statue, pedestal.CFrame * deps.rbx.CFrame.new(0, lift, 0))
+			statue.Parent = built.model
+			built.shown[rank] = { userId = entry.userId, model = statue, named = false }
+			plate(rules, built.shown[rank], rank, deps.name(entry.userId))
 		end
 	end
 end

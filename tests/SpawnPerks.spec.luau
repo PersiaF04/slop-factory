@@ -30,6 +30,16 @@ return function(t)
 		t.expect(errors and table.concat(errors, ","):find("spawn.potion.refill", 1, true) ~= nil)
 	end)
 
+	t.test("a one-currency game refills in its only currency; default names translate", function()
+		local spawn = Spec.spawnDefaults({}, { "Coins" })
+		t.expect(spawn.potion.refill.currency == "Coins", "the only currency")
+		local spec = serde.decode("yaml", fs.readFile("games/kite-rush/spec.yaml"))
+		spec.spawn = {}
+		spec.translations = { ["2x Luck Potion"] = { es = "Poción de suerte x2" } }
+		local translated, errors = Spec.parse(serde.encode("yaml", spec), "simulator")
+		t.expect(translated ~= nil, table.concat(errors or {}, "; "))
+	end)
+
 	t.test("the orb boosts once per cooldown", function()
 		local config, data = loadSpec({}), {}
 		t.expect(Rules.orbLeft(config, data, 1000) == 0, "ready on a new save")
