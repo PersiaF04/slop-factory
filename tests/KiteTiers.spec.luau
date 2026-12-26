@@ -86,4 +86,20 @@ return function(t)
 			t.expect(not string.find(lower, "%f[%a]" .. word .. "%f[%A]"), `no {word}`)
 		end
 	end)
+
+	t.test("dune kites fold in everywhere: the Skiff's 4 jumps, Thopter speed (#1017)", function()
+		local Config = require("../games/kite-rush/Config")
+		local skiff, thopter =
+			KiteTiers.eventKite(Config, "skiff"), KiteTiers.eventKite(Config, "thopter")
+		t.expect(skiff and skiff.jumps == 4 and thopter and thopter.glideSpeed == 1.8)
+		t.expect(KiteTiers.eventPerks(KiteTiers.perksFor(1), skiff).jumps == 4)
+		local last = KiteTiers.perksFor(#KiteTiers.TIERS)
+		t.expect(KiteTiers.eventPerks(last, skiff).jumps == math.max(4, last.jumps), "never fewer")
+		t.expect(KiteTiers.eventPerks(last, nil).jumps == last.jumps, "no event kite: the tier's")
+		local glide = KiteTiers.eventGlide(
+			{ speed = 10, sink = 4 },
+			KiteTiers.eventKite(Config, "wurm_rider")
+		)
+		t.expect(glide.speed == 10 and math.abs(glide.sink - 1.4) < 1e-9, "Wurm-Rider sink x0.35")
+	end)
 end

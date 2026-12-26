@@ -68,6 +68,26 @@ return function(t)
 		t.expect(#errors == 0, table.concat(errors, "; "))
 	end)
 
+	t.test("publish.eventPlaceIds keys name an events place, 0 for none yet (#1017)", function()
+		local kite = serde.decode("yaml", fs.readFile("games/kite-rush/spec.yaml"))
+		local function errorsWith(ids: any): string
+			kite.publish.eventPlaceIds = ids
+			return table.concat(
+				select(2, Spec.parse(serde.encode("yaml", kite), "simulator")),
+				"; "
+			)
+		end
+		t.expect(errorsWith(nil) == "", errorsWith(nil)) -- the shipped spec: dune left out
+		t.expect(errorsWith({ dune = 0 }) == "", "0 = the place is not created yet")
+		t.expect(errorsWith({ dune = 123456789 }) == "")
+		t.expect(string.find(errorsWith({ moon = 1 }), "eventPlaceIds.moon", 1, true) ~= nil)
+		t.expect(string.find(errorsWith({ dune = 1.5 }), "whole place id", 1, true) ~= nil)
+		kite.publish.eventPlaceIds = nil
+		kite.events[1].currency = "Sand"
+		local _, errors = Spec.parse(serde.encode("yaml", kite), "simulator")
+		t.expect(string.find(table.concat(errors, ";"), "events[1].currency", 1, true) ~= nil)
+	end)
+
 	t.test("a workshop: block parses, and its schema slots are Workshop.SLOTS (#852)", function()
 		local schema =
 			serde.decode("json", fs.readFile("tools/factory/schemas/simulator.schema.json"))

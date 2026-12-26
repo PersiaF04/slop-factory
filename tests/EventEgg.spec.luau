@@ -86,7 +86,13 @@ return function(t)
 		t.expect(rarity.caped_crow == "Common" and rarity.mini_sovereign == "Mythic", "")
 		t.expect(#EventEgg.collectibles({ collection = Config.collection }) == 0, "no event")
 		local pool = EventEgg.collection(Config).collectibles
-		t.expect(#pool == #Config.collection.collectibles + 5, "the inventory holds both")
+		t.expect(#pool == #Config.collection.collectibles + 10, "pets, Tempest and Dune critters")
 		t.expect(Rules.pet(Config, "laser_pug").name == "Iron Pug", "Rules.pet finds critters")
+		-- Dune critters (#1017) stay known pets in the hub, and the dune view knows the Tempest's.
+		t.expect(Rules.pet(Config, "baby_wurm").name == "Baby Mega-Wurm", "kept after the event")
+		t.expect(rarity.baby_wurm == "Mythic" and rarity.spice_mouse == "Common")
+		local dune = Rules.eventView(Config, "dune")
+		t.expect(EventEgg.spec(dune).name == "Dune Critter Egg", "the view hatches its own egg")
+		t.expect(#EventEgg.collection(dune).collectibles == #pool, "the same pets in both places")
 	end)
 end
