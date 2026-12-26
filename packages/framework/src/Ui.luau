@@ -108,11 +108,13 @@ function Ui.button(env: Env, opts: { text: string, icon: string?, onTap: (() -> 
 		icon.Image, icon.BackgroundTransparency = opts.icon, 1
 		icon.Size = rbx.UDim2.fromOffset(theme.text.title, theme.text.title)
 		local alone = opts.text == ""
+		-- UIPadding insets children too, so a labelled icon sits back out in the padding.
+		local inset = alone and 0 or theme.text.title + 12
 		icon.AnchorPoint = rbx.Vector2.new(alone and 0.5 or 0, 0.5)
-		icon.Position = rbx.UDim2.new(alone and 0.5 or 0, alone and 0 or 8, 0.5, 0)
+		icon.Position = rbx.UDim2.new(alone and 0.5 or 0, alone and 0 or 8 - inset, 0.5, 0)
 		icon.Parent = b
 		local pad = rbx.Instance.new("UIPadding") -- the label centres in the space right of the icon
-		pad.PaddingLeft = rbx.UDim.new(0, alone and 0 or theme.text.title + 12)
+		pad.PaddingLeft = rbx.UDim.new(0, inset)
 		pad.Parent = b
 	end
 	if opts.onTap then
