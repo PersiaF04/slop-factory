@@ -115,6 +115,46 @@ function PaperUi.bowTail(env: Ui.Env, opts: { count: number }): (any, (number) -
 		end
 end
 
+-- Dress an existing panel as a hanging sail without touching its contents: a torn hem
+-- below the bottom edge, a stitched line under the top edge and a cord hanging up from
+-- the top centre — all decoration, so a card full of text never tilts or shifts (#852 C,
+-- calmer after the #962 playtest). `fill` is the card's own hex, so the hem reads as one
+-- cut piece. Returns `sway(t, wind)` swinging just the cord on its top anchor.
+function PaperUi.sailDress(
+	env: Ui.Env,
+	card: any,
+	seed: string,
+	fill: string
+): (number, number) -> ()
+	local rbx = env.rbx
+	local hem = rbx.Instance.new("Frame")
+	hem.Name, hem.BackgroundTransparency = "Tear", 1
+	hem.Position, hem.Size = rbx.UDim2.fromScale(0, 1), rbx.UDim2.new(1, 0, 0, PaperCraft.NOTCH.max)
+	hem.Parent = card
+	local depths = PaperCraft.tear(seed, PaperUi.WIDTH)
+	for i, depth in depths do
+		local notch = strip(env, hem, fill, 0, 0, 0, depth)
+		notch.Position = rbx.UDim2.fromScale((i - 1) / #depths, 0)
+		notch.Size = rbx.UDim2.new(1 / #depths, 0, 0, depth)
+	end
+	local stitch = rbx.Instance.new("Frame")
+	stitch.Name, stitch.BackgroundTransparency = "Stitch", 1
+	stitch.Position, stitch.Size = rbx.UDim2.fromOffset(0, 5), rbx.UDim2.new(1, 0, 0, 2)
+	stitch.Parent = card
+	local thread = Theme.lift(fill, 0.55)
+	for _, dash in PaperCraft.stitches(PaperUi.WIDTH, 6, 4) do
+		local d = strip(env, stitch, thread, 0, 0, 0, 2)
+		d.Position = rbx.UDim2.fromScale(dash[1] / PaperUi.WIDTH, 0)
+		d.Size = rbx.UDim2.new((dash[2] - dash[1]) / PaperUi.WIDTH, 0, 0, 2)
+	end
+	local cord = strip(env, card, env.theme.outline, 0, 0, 2, PaperUi.STRING)
+	cord.Name, cord.AnchorPoint = "String", rbx.Vector2.new(0.5, 1)
+	cord.Position = rbx.UDim2.fromScale(0.5, 0)
+	return function(t: number, wind: number)
+		cord.Rotation = PaperCraft.sway(seed, t, wind)
+	end
+end
+
 PaperUi.TUG = 4 -- px a pressed kite is pulled down its string
 
 -- A paper kite button named `name` (its seed): a diamond sail behind the label, with a bow
