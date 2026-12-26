@@ -42,4 +42,20 @@ return function(t)
 			"slot freed"
 		)
 	end)
+
+	t.test("slots may be a function of the save, for rebirth perk slots (#976)", function()
+		local inventory = Inventory.new({
+			collection = collection,
+			capacity = 10,
+			slots = function(data)
+				return 1 + (data.bonus or 0)
+			end,
+		})
+		local data = {}
+		local a, b = inventory:add(data, "pebble_pup"), inventory:add(data, "moss_mole")
+		t.expect(inventory:setEquipped(data, a, true))
+		t.expect(not inventory:setEquipped(data, b, true), "one base slot")
+		data.bonus = 1
+		t.expect(inventory:setEquipped(data, b, true), "a perk slot opened")
+	end)
 end
