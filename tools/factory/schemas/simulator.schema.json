@@ -253,6 +253,7 @@
         "starts": { "type": "integer", "minimum": 0 },
         "ends": { "type": "integer", "minimum": 0 },
         "currency": { "type": "string" },
+        "notifyId": { "type": "string", "minLength": 1 },
         "devAlways": { "type": "boolean" },
         "earn": { "type": "object" },
         "raid": {

@@ -1359,6 +1359,31 @@ function Rules.gustBanner(config: any, now: number): string
 	return string.format(Rules.EVENT_TEXT.soon, math.ceil(left / 60))
 end
 
+-- The next-update board at spawn (#888): counts down to the spec event's `starts`, shows it
+-- live through `ends`, and falls back to a teaser between events. `event.notifyId` gates the
+-- Notify Me prompt (a Roblox event Persia creates), never the board.
+Rules.UPDATE_TEXT = { idle = "New update soon", live = "%s — LIVE", title = "NEXT UPDATE" }
+function Rules.updateBanner(config: any, now: number): string
+	local e = config.event
+	if not e then
+		return Rules.UPDATE_TEXT.idle
+	end
+	if now < e.starts then
+		local left = e.starts - now
+		return string.format(
+			Rules.TEMPEST_TEXT.soon,
+			e.name,
+			left // 86400,
+			(left % 86400) // 3600,
+			(left % 3600) // 60
+		)
+	end
+	if now < e.ends then
+		return string.format(Rules.UPDATE_TEXT.live, e.name)
+	end
+	return Rules.UPDATE_TEXT.idle
+end
+
 -- Codes (#843): `config.codes` entries `{ code, reward, expires? }` redeem once per
 -- save; the Codes row's RemoteFunction rate-limits attempts at CODE_ATTEMPTS a window.
 Rules.CODE_ATTEMPTS = 5

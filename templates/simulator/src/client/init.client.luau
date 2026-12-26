@@ -97,6 +97,17 @@ if Space.islands(Config)[1] then
 	})
 end
 
+-- Next-update board (#888): the spawn sign's "Notify Me" prompt RSVPs the player to the
+-- Roblox event named by spec event.notifyId — prompt lives on the server sign, no remote.
+if Config.event and (Config.event :: any).notifyId then
+	local SocialService = game:GetService("SocialService")
+	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
+		if prompt.Name == "UpdateRsvp" then
+			SocialService:PromptRsvpToEventAsync((Config.event :: any).notifyId)
+		end
+	end)
+end
+
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar

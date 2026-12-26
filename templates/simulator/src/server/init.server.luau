@@ -1498,6 +1498,22 @@ for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
 end
 Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
 
+-- Next-update board (#888): the spawn sign counts to event.starts; its Notify Me prompt is
+-- enabled once spec event.notifyId names the Roblox event (the client RSVPs, no remote).
+local updateBoard = require(script.UpdateBoard).start({
+	rbx = rbx,
+	rules = Rules,
+	config = Config,
+	palette = MapKit.palette(Config.theme or World.THEME),
+})
+updateBoard.root.Parent = world.root
+task.spawn(function()
+	while true do
+		updateBoard.refresh(os.time())
+		task.wait(30)
+	end
+end)
+
 -- Badges award on marked moments (#324); badgeId is a placeholder until publish creates it.
 local badgeIds: { [string]: number } = {}
 local badgeDefs: { any } = Config.badges or {}
