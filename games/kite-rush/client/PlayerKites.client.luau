@@ -637,13 +637,16 @@ local toastGui = Instance.new("ScreenGui")
 toastGui.Name, toastGui.ResetOnSpawn, toastGui.DisplayOrder = "KiteToast", false, 20
 toastGui.Parent = me:WaitForChild("PlayerGui")
 local toast = Instance.new("Frame")
+-- #973: a slim toast under the notice line instead of a big card over the character.
 toast.AnchorPoint, toast.Position, toast.Size =
-	Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.42), UDim2.fromOffset(440, 120)
+	Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.24), UDim2.new(0.6, 0, 0, 74)
 toast.BackgroundColor3, toast.Visible = Color3.fromRGB(255, 150, 40), false
 toast.Parent = toastGui
 Instance.new("UICorner", toast).CornerRadius = UDim.new(0, 20)
 local stroke = Instance.new("UIStroke", toast)
 stroke.Thickness, stroke.Color = 4, Color3.fromRGB(40, 30, 60)
+local wide = Instance.new("UISizeConstraint")
+wide.MaxSize, wide.Parent = Vector2.new(480, math.huge), toast
 local toastScale = Instance.new("UIScale", toast)
 local function line(y, h, size)
 	local t = Instance.new("TextLabel")
@@ -656,12 +659,12 @@ local function line(y, h, size)
 	t.Parent = toast
 	return t
 end
-local toastTop, toastName, toastPerk = line(8, 26, 24), line(34, 46, 44), line(82, 30, 26)
+local toastName, toastPerk = line(8, 30, 22), line(40, 26, 18)
 local toastSeq = 0
 local function showToast(tier)
 	toastSeq += 1
 	local seq = toastSeq
-	toastTop.Text, toastName.Text, toastPerk.Text = "New kite!", tier.name, tier.perk
+	toastName.Text, toastPerk.Text = `New kite! {tier.name}`, tier.perk
 	toast.Visible, toastScale.Scale = true, 0
 	-- The game's new-kite sound, unless the player turned sound effects off.
 	local SoundService = game:GetService("SoundService")
