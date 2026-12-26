@@ -112,6 +112,19 @@ then
 			Fit.apply(node, at, i)
 		end,
 	})
+	require(script.DuneCards).start({
+		hud = hud,
+		rbx = { Instance = Instance, UDim = UDim, UDim2 = UDim2, Color3 = Color3, Enum = Enum },
+		rules = Rules,
+		slots = Slots,
+		remotes = remotes,
+		fit = function(node, at, i)
+			Fit.apply(node, at, i)
+		end,
+		bind = function(b, fn)
+			b.Activated:Connect(fn)
+		end,
+	})
 	task.spawn(function()
 		while true do
 			task.wait(1)
