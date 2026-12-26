@@ -213,7 +213,9 @@ task.spawn(function()
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
-				player:SetAttribute("EggPity", Rules.pityLeft(saved))
+				for _, egg in Rules.eggs(Config) do -- each egg's own pity meter
+					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
+				end
 				local day, last = spinDay(), combos[player]
 				if Rules.spinActive(last and last.at, os.clock()) then
 					DailySpin.play(saved, day, 1)
@@ -251,19 +253,33 @@ fumble.Parent = remotes
 local lastFumble: { [Player]: number } = {}
 
 local rng = Random.new()
-local pityPool = if #Config.collection.rarities > 1 -- one rarity: nothing rarer to promise
-	then Collectibles.new(Rules.pityPool(Config))
-	else nil
-local function buy(player: Player, data: any, restricted: boolean, choice: string?)
+-- Per-zone eggs (#793): each egg rolls its own pets, with its own pity pool (none when the egg
+-- has nothing rarer than its commonest pets to promise).
+local eggs = {}
+for _, egg in Rules.eggs(Config) do
+	local pity = Rules.pityPool(Config, egg.id)
+	eggs[egg.id] = {
+		egg = egg,
+		pool = Collectibles.new(Rules.eggPool(Config, egg.id)),
+		pity = if #pity.rarities > 0 then Collectibles.new(pity) else nil,
+	}
+end
+local function buy(player: Player, data: any, restricted: boolean, choice: string?, eggId: string)
+	local hatcher = eggs[eggId]
+	if not hatcher or not Rules.isUnlocked(Config, data, eggId) then
+		return -- an egg sells only in a zone the player owns
+	end
 	local boost = luck(player) -- lookups may yield: finish them before spending
 	local rolled: any = nil -- the egg roll's pet; nil for a chosen pet bought outright
 	local id, cost = RandomPolicy.purchase(
 		restricted,
-		collection,
-		Config.egg.cost,
+		hatcher.pool,
+		hatcher.egg.cost,
 		choice,
 		function()
-			local pool = if pityPool and Rules.pityLeft(data) == 1 then pityPool else collection
+			local pity = hatcher.pity
+			local due = Rules.pityLeft(data, Config, eggId) == 1
+			local pool = if pity and due then pity else hatcher.pool
 			rolled = Odds.roll(pool, boost, function()
 				return rng:NextNumber()
 			end)
@@ -282,7 +298,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		fumble:FireClient(player) -- funny fail: the egg wobbles and bonks, nothing is spent
 	elseif hatched then
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
-			Rules.afterRoll(Config, data, rolled.rarity)
+			Rules.afterRoll(Config, data, rolled.rarity, eggId)
 		end
 		-- Social proof: every client hears about a pull rarer than the commonest.
 		RewardFx.toast(
@@ -314,15 +330,19 @@ remote("Spin", {}, function(player, data)
 	end
 end)
 
-remote("HatchEgg", {}, function(player, data)
-	buy(player, data, eggIsPaid and policy.restricted(player), nil)
+local eggIds = {}
+for id in eggs do
+	table.insert(eggIds, id)
+end
+remote("HatchEgg", { `enum({table.concat(eggIds, "|")})` }, function(player, data, eggId)
+	buy(player, data, eggIsPaid and policy.restricted(player), nil, eggId)
 end)
 local petIds = {}
 for _, pet in Config.collection.collectibles do
 	table.insert(petIds, pet.id)
 end
 remote("BuyPet", { `enum({table.concat(petIds, "|")})` }, function(player, data, choice)
-	buy(player, data, true, choice)
+	buy(player, data, true, choice, Rules.pet(Config, choice).zone or Config.zones[1].id)
 end)
 
 -- Pet trading: two players tap Trade near each other, offer up to Rules.TRADE.size unequipped
@@ -413,31 +433,22 @@ end)
 local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
 local InsertService = game:GetService("InsertService")
-local markers = ArtWorld.world(Config, {
+local artDeps = {
 	load = function(assetId)
 		return InsertService:LoadAsset(assetId)
 	end,
 	parent = workspace,
 	new = Instance.new,
 	warn = warn,
-}, function()
-	local built = World.build(Config, MapKit, rbx, workspace)
-	local plaza, pads = built.root.Plaza, {}
-	for index, zone in Config.zones do
-		pads[index] = built.pads[zone.id]
-	end
-	return Markers.anchors({
-		Spawn = plaza.Spawn,
-		TrainPad = plaza.TrainSpot,
-		HatchStation = plaza.EggPedestal,
-		Shop = plaza.ShopStand.Counter,
-		ZoneSpawn = pads,
-	})
+}
+local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
+	return Markers.anchors(World.anchors(Config, World.build(Config, MapKit, rbx, workspace)))
 end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+local petModels = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
 local function showPets(player: Player, data: any)
 	if player.Character then -- equipped pets fly beside their owner
-		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data))
+		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data), petModels)
 	end
 end
 
@@ -459,12 +470,10 @@ remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, 
 end)
 
 remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
-	local character = player.Character
-	if Rules.isUnlocked(Config, data, zoneId) and character then
+	local character, landing = player.Character, ArtWorld.landing(markers(), Config.zones, zoneId)
+	if Rules.isUnlocked(Config, data, zoneId) and character and landing then
 		zoneOf[player] = zoneId
-		character:PivotTo(
-			markers.cframe("ZoneSpawn", table.find(zoneIds, zoneId)) + Vector3.new(0, 5, 0)
-		)
+		character:PivotTo(landing + Vector3.new(0, 5, 0))
 	end
 end)
 

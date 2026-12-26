@@ -12,8 +12,148 @@
       "tool": "mesh"
     },
     {
+      "anchor": "Pet:anvil_crab",
+      "prompt": "A small rare companion creature called Anvil Crab that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:borealis_drake",
+      "prompt": "A small mythic companion creature called Borealis Drake that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:cloudburst_yak",
+      "prompt": "A small legendary companion creature called Cloudburst Yak that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:coil_hound",
+      "prompt": "A small legendary companion creature called Coil Hound that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:constellation_crane",
+      "prompt": "A small legendary companion creature called Constellation Crane that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:coral_sprat",
+      "prompt": "A small common companion creature called Coral Sprat that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:draft_gecko",
+      "prompt": "A small common companion creature called Draft Gecko that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:drizzle_newt",
+      "prompt": "A small common companion creature called Drizzle Newt that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:dusk_seahorse",
+      "prompt": "A small rare companion creature called Dusk Seahorse that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:dynamo_golem",
+      "prompt": "A small mythic companion creature called Dynamo Golem that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:ember_manta",
+      "prompt": "A small legendary companion creature called Ember Manta that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:frostwhisk_fox",
+      "prompt": "A small rare companion creature called Frostwhisk Fox that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
       "anchor": "Pet:gale_moth",
       "prompt": "A small rare companion creature called Gale Moth that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:geode_owl",
+      "prompt": "A small legendary companion creature called Geode Owl that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:glimmerwing_moth",
+      "prompt": "A small rare companion creature called Glimmerwing Moth that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
       "size": [
         2,
         2,
@@ -32,6 +172,36 @@
       "tool": "mesh"
     },
     {
+      "anchor": "Pet:meteor_wombat",
+      "prompt": "A small rare companion creature called Meteor Wombat that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:pebble_puffin",
+      "prompt": "A small common companion creature called Pebble Puffin that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:prism_beetle",
+      "prompt": "A small common companion creature called Prism Beetle that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
       "anchor": "Pet:puff_sprite",
       "prompt": "A small common companion creature called Puff Sprite that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
       "size": [
@@ -42,8 +212,108 @@
       "tool": "mesh"
     },
     {
+      "anchor": "Pet:quartz_sloth",
+      "prompt": "A small common companion creature called Quartz Sloth that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:ridge_hawklet",
+      "prompt": "A small rare companion creature called Ridge Hawklet that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:shimmer_hare",
+      "prompt": "A small common companion creature called Shimmer Hare that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:sparkbit",
+      "prompt": "A small common companion creature called Sparkbit that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:squall_lynx",
+      "prompt": "A small legendary companion creature called Squall Lynx that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:stardust_mouse",
+      "prompt": "A small common companion creature called Stardust Mouse that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:static_ferret",
+      "prompt": "A small rare companion creature called Static Ferret that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
       "anchor": "Pet:thunder_ray",
       "prompt": "A small legendary companion creature called Thunder Ray that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:tidebloom_whale",
+      "prompt": "A small mythic companion creature called Tidebloom Whale that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:veil_stag",
+      "prompt": "A small legendary companion creature called Veil Stag that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "Pet:zenith_phoenix",
+      "prompt": "A small mythic companion creature called Zenith Phoenix that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
       "size": [
         2,
         2,
@@ -93,7 +363,7 @@
     },
     {
       "anchor": "Zone:1",
-      "prompt": "A floating island named Meadow, the lowest of 3 areas in Kite Rush: a wide flat walkable top with scenery around its edge, gentle and welcoming, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "prompt": "A floating island named Meadow, the lowest of 8 areas in Kite Rush: a wide flat walkable top with scenery around its edge, gentle and welcoming, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
       "size": [
         80,
         30,
@@ -103,7 +373,7 @@
     },
     {
       "anchor": "Zone:2",
-      "prompt": "A floating island named Windy Cliffs, the next of 3 areas in Kite Rush: a wide flat walkable top with scenery around its edge, wilder than the last, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "prompt": "A floating island named Windy Cliffs, the next of 8 areas in Kite Rush: a wide flat walkable top with scenery around its edge, wilder than the last, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
       "size": [
         80,
         30,
@@ -113,7 +383,57 @@
     },
     {
       "anchor": "Zone:3",
-      "prompt": "A floating island named Storm Peak, the highest of 3 areas in Kite Rush: a wide flat walkable top with scenery around its edge, wilder than the last, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "prompt": "A floating island named Storm Peak, the next of 8 areas in Kite Rush: a wide flat walkable top with scenery around its edge, wilder than the last, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        80,
+        30,
+        80
+      ],
+      "tool": "scene"
+    },
+    {
+      "anchor": "Zone:4",
+      "prompt": "A floating island named Crystal Canopy, the next of 8 areas in Kite Rush: a wide flat walkable top with scenery around its edge, wilder than the last, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        80,
+        30,
+        80
+      ],
+      "tool": "scene"
+    },
+    {
+      "anchor": "Zone:5",
+      "prompt": "A floating island named Sunset Reef, the next of 8 areas in Kite Rush: a wide flat walkable top with scenery around its edge, wilder than the last, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        80,
+        30,
+        80
+      ],
+      "tool": "scene"
+    },
+    {
+      "anchor": "Zone:6",
+      "prompt": "A floating island named Aurora Drift, the next of 8 areas in Kite Rush: a wide flat walkable top with scenery around its edge, wilder than the last, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        80,
+        30,
+        80
+      ],
+      "tool": "scene"
+    },
+    {
+      "anchor": "Zone:7",
+      "prompt": "A floating island named Thunder Forge, the next of 8 areas in Kite Rush: a wide flat walkable top with scenery around its edge, wilder than the last, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        80,
+        30,
+        80
+      ],
+      "tool": "scene"
+    },
+    {
+      "anchor": "Zone:8",
+      "prompt": "A floating island named Starfall Summit, the highest of 8 areas in Kite Rush: a wide flat walkable top with scenery around its edge, wilder than the last, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
       "size": [
         80,
         30,
@@ -144,6 +464,56 @@
     {
       "anchor": "ZoneGate:3",
       "prompt": "An archway gate into Storm Peak: two tall pillars and a crossbeam wide enough to walk through, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        16,
+        14
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "ZoneGate:4",
+      "prompt": "An archway gate into Crystal Canopy: two tall pillars and a crossbeam wide enough to walk through, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        16,
+        14
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "ZoneGate:5",
+      "prompt": "An archway gate into Sunset Reef: two tall pillars and a crossbeam wide enough to walk through, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        16,
+        14
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "ZoneGate:6",
+      "prompt": "An archway gate into Aurora Drift: two tall pillars and a crossbeam wide enough to walk through, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        16,
+        14
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "ZoneGate:7",
+      "prompt": "An archway gate into Thunder Forge: two tall pillars and a crossbeam wide enough to walk through, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        16,
+        14
+      ],
+      "tool": "mesh"
+    },
+    {
+      "anchor": "ZoneGate:8",
+      "prompt": "An archway gate into Starfall Summit: two tall pillars and a crossbeam wide enough to walk through, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
       "size": [
         2,
         16,
