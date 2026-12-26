@@ -40,6 +40,7 @@ local SPECS = {
 	Rebirth = require("./Rebirth.spec"),
 	RebirthPerks = require("./RebirthPerks.spec"),
 	SkitShotlist = require("./SkitShotlist.spec"),
+	SkitVoices = require("./SkitVoices.spec"),
 	Receipts = require("./Receipts.spec"),
 	Catalogue = require("./Catalogue.spec"),
 	Monetization = require("./Monetization.spec"),
