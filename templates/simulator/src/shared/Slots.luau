@@ -72,6 +72,15 @@ for _, s in { afkNotice, afkClock, afkChest, afkSpin, afkStay, afkBack } do
 	s.overlay, s.group, s.afk = true, "front", true
 end
 
+-- The dune place's own HUD (#1017): only drawn there, so front overlays like the AFK island's.
+local duneBar = slot(0.6, 0.06, 0.5, 0.02, 0.5, 0, 16) -- "🌶️ 123.4K Spice"
+local duneNotice = slot(0.92, 0.06, 0.5, 0.1, 0.5, 0, 34) -- "The Mega-Wurm is beaten! +4.5K Spice"
+local duneBack = tap(0.42, 0.15, 0.5, 0.8, 17) -- "Back to Kite Rush"
+local duneTrain = tap(0.3, 0.16, 0.5, 0.98, 8) -- "🌪️ Train"
+for _, s in { duneBar, duneNotice, duneBack, duneTrain } do
+	s.overlay, s.group, s.dune = true, "front", true
+end
+
 return {
 	bar = slot(0.64, 0.058, 0.02, 0.107, 0, 0, 27), -- "1.2K Breeze 12 Gems 3 Shards"
 	journey = slot(0.4, 0.06, 0.78, 0.02, 0.5, 0, 17), -- "Windy Cliffs 72%"
@@ -111,4 +120,8 @@ return {
 	afkSpin = afkSpin,
 	afkStay = afkStay,
 	afkBack = afkBack,
+	duneBar = duneBar,
+	duneNotice = duneNotice,
+	duneBack = duneBack,
+	duneTrain = duneTrain,
 }

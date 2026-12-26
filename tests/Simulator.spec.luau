@@ -560,8 +560,9 @@ return function(t)
 		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
 		local taps = {}
 		for name, slot in Slots do
-			-- afk slots belong to the AFK place's own HUD (#972), never the main game's.
-			if slot.tap and not slot.afk then
+			-- afk slots belong to the AFK place's own HUD (#972), dune slots to the dune
+			-- place's (#1017), never the main game's.
+			if slot.tap and not slot.afk and not slot.dune then
 				table.insert(taps, name)
 			end
 		end

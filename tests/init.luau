@@ -91,6 +91,7 @@ local SPECS = {
 	SandPortal = require("./SandPortal.spec"),
 	DuneWorld = require("./DuneWorld.spec"),
 	DunePlace = require("./DunePlace.spec"),
+	DuneHud = require("./DuneHud.spec"),
 	EventEgg = require("./EventEgg.spec"),
 	Raid = require("./Raid.spec"),
 	RaidWorld = require("./RaidWorld.spec"),

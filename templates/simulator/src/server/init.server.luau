@@ -510,6 +510,41 @@ local function payStatic(player: Player, data: any, kind: string, times: number)
 	end
 end
 
+-- The Spice-Breeze Awakening (#1017): when publish.eventPlaceIds.dune names this place (read
+-- untyped: the CI stub Config lacks it), it runs The Endless Dune-Cloud instead. The hub's map
+-- is dropped; the main game's remotes, world and tick loop stay off.
+local duneConfig = Rules.eventView(Config, "dune")
+if duneConfig and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune") then
+	for _, child in workspace:GetChildren() do
+		if child:IsA("Model") and string.find(child.Name, "Map$") then
+			child:Destroy()
+		end
+	end
+	require(script.Dune).start({
+		config = duneConfig,
+		rules = Rules,
+		rbx = {
+			Instance = Instance,
+			Vector3 = Vector3,
+			CFrame = CFrame,
+			Color3 = Color3,
+			Enum = Enum,
+		},
+		workspace = workspace,
+		lighting = game:GetService("Lighting"),
+		players = Players,
+		saves = saves,
+		economy = economy,
+		eventKites = EventKites,
+		remote = remote,
+		teleport = function(placeId, player)
+			game:GetService("TeleportService"):TeleportAsync(placeId, player)
+		end,
+		clock = os.clock,
+	})
+	return
+end
+
 function train(player: Player, data: any, combo: number?, taps: number?)
 	local gain = gainOf(player, data, combo) * (taps or 1)
 	economy:apply(
