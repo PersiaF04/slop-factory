@@ -748,7 +748,9 @@ afkPad = world.afk
 -- Beside a hand-built map the side-game area moves to spec world.arcade; the zone gates go,
 -- since the map's own islands are the zones (Go lands there).
 local arcade = World.shift(Config, rbx)
-if Config.world and Config.world.arcade then
+local spec: any = Config -- world is optional, so the sample game's Config type lacks it
+local hasArcade = spec.world ~= nil and spec.world.arcade ~= nil
+if hasArcade then
 	world.root:PivotTo(arcade * world.root:GetPivot())
 	for _, area in world.root.Zones:GetChildren() do
 		local gate = area:FindFirstChild("Gate")
@@ -823,7 +825,7 @@ end
 -- A bridge from the arcade plaza to the map's hub: head for the hub's spawns and stop at the
 -- first walkable ground the map has under that line (level with the plaza, not a lower rim),
 -- so it meets the hub whatever the map's shape.
-if Config.world and Config.world.arcade and mapped("Spawn") then
+if hasArcade and mapped("Spawn") then
 	local sum, count = Vector3.zero, 0
 	for _, item in CollectionService:GetTagged("Spawn") do
 		if item:IsA("BasePart") and not item:IsDescendantOf(world.root) then
