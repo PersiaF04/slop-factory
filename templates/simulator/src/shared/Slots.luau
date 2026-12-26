@@ -75,6 +75,9 @@ return {
 	rebirthButton = tap(0.2, 0.145, 0.89, 0.49, 8),
 	-- The quests card's opener: Rebirth's column keeps the left column at four (#849).
 	presentButton = tap(0.2, 0.145, 0.89, 0.65, 8), -- "🎁 Quests"
+	-- The Sky Journey card's opener (#852 lane E): third in Rebirth's column, still clear of
+	-- the combo pill beside Train.
+	journeyButton = tap(0.2, 0.145, 0.89, 0.81, 8), -- "🪁 Journey"
 	panel = panel,
 	unlock = unlock,
 	rushBoard = rushBoard,

@@ -644,9 +644,16 @@ function Rules.questReward(reward: any): string
 	end
 	return string.format(Rules.QUEST_TEXT.boost, reward.minutes or 0, reward.boost or "?")
 end
+-- Sky Journey card text (#852 lane E), one table so it can be translated (#156).
+Rules.JOURNEY_TEXT = {
+	title = "Sky Journey",
+	claim = "Claim",
+	done = "Journey complete",
+}
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
 	quests = "🎁 Quests", -- the present button: weeklies and challenges
+	journey = "🪁 Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",
 	go = "Go",
