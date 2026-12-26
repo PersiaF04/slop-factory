@@ -182,6 +182,23 @@ function Rules.rebirthExtra(data: any, gain: number): number
 	return extra
 end
 
+-- Double Static (`eventCurrency`): every event-currency earn times 1 + the owned perk.
+function Rules.eventEarn(amount: number, perk: number): number
+	return math.floor(amount * (1 + perk))
+end
+
+-- Fast Hatch (`fastHatch`): half the hatch cooldown and reveal, and three eggs a tap.
+Rules.HATCH = { cooldown = 1, fast = 0.5, triple = 3 }
+function Rules.hatchCooldown(fast: boolean): number
+	return Rules.HATCH.cooldown * (if fast then Rules.HATCH.fast else 1)
+end
+function Rules.hatchReveal(seconds: number, fast: boolean): number
+	return seconds * (if fast then Rules.HATCH.fast else 1)
+end
+function Rules.hatchCount(triple: boolean?, fast: boolean): number
+	return if triple and fast then Rules.HATCH.triple else 1
+end
+
 -- An egg is a paid random item when its currency can be bought with Robux (a product grants it).
 function Rules.isPaid(config: any, currency: string): boolean
 	for _, product in config.monetization.products do
@@ -704,6 +721,7 @@ Rules.HUD_TEXT = {
 	journey = "🪁 Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",
+	equipped = "Your critters - %d/%d equipped, tap to equip",
 	go = "Go",
 	hatch = "Hatch a random critter",
 	perTap = "x%s %s per tap",
