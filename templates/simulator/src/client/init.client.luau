@@ -1047,7 +1047,8 @@ local notice = make("TextLabel", { TextScaled = true, Visible = false }, gui, Sl
 notice.BackgroundTransparency = 0
 make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
-local NOTICES, notes = { "reveal", "pull", "perfect", "spin", "away", "daily", "rush", "gust" }, {}
+local NOTICES, notes =
+	{ "reveal", "pull", "perfect", "spin", "away", "afk", "gift", "daily", "rush", "gust" }, {}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
 	if text and seconds then
@@ -1068,6 +1069,31 @@ local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	end
 	notice.Visible = false
 end
+-- The AFK Cloud banner (#888): while the server flags OnAfk, a pill under the goal line
+-- counts down to the next gift and shows the banked pot, refreshing each heartbeat tick.
+local afkBanner = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.afkBanner)
+afkBanner.BackgroundTransparency = 0
+afkBanner.BackgroundColor3 = shade
+afkBanner.TextColor3 = Color3.new(1, 1, 1)
+make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, afkBanner)
+make("UICorner", { CornerRadius = UDim.new(1, 0) }, afkBanner)
+local function refreshAfk()
+	local on = player:GetAttribute("OnAfk") == true
+	afkBanner.Visible = on
+	if on then
+		local left = player:GetAttribute("AfkGift") or 0
+		afkBanner.Text = string.format(
+			Rules.AFK_TEXT.banner,
+			Rules.abbreviate(player:GetAttribute("AfkPot") or 0),
+			math.floor(left / 60),
+			left % 60
+		)
+	end
+end
+for _, attr in { "OnAfk", "AfkGift", "AfkPot" } do
+	player:GetAttributeChangedSignal(attr):Connect(refreshAfk)
+end
+refreshAfk()
 -- Reveal for this player's hatch: rarity-coloured, and the rarer the pet the longer the
 -- slow-mo hold before its name flips in (instant for the commonest, and with reduced motion).
 local rarities = Config.collection.rarities
@@ -1664,11 +1690,15 @@ task.spawn(function()
 	end
 end)
 
--- Join notice for the return hooks (server-granted): offline earnings.
-remotes.Hooks.OnClientEvent:Connect(function(_kind: string, amount: number)
-	local text =
-		string.format(Rules.HOOK_TEXT.away, Rules.abbreviate(amount), Config.train.currency)
-	note("away", text, nil, 6)
+-- Join notice for the return hooks (server-granted): offline earnings (and a banked AFK
+-- pot joins them), then live AFK Cloud notices — a gift landing, the pot paying out.
+remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number)
+	local fmt = if kind == "afk"
+		then Rules.AFK_TEXT.paid
+		elseif kind == "gift" then Rules.AFK_TEXT.gift
+		else Rules.HOOK_TEXT.away
+	local text = string.format(fmt, Rules.abbreviate(amount), Config.train.currency)
+	note(kind, text, nil, 6)
 end)
 
 -- Top-bar menus (#585, #722): the shop, the pet index and the daily streak, each icon counting

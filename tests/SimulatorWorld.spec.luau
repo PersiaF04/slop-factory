@@ -87,7 +87,7 @@ return function(t)
 
 	t.test("the storm piñata cloud sits in the map tree and bursts scatter orbs (#888)", function()
 		local config = games[1].config
-		local world = World.build(config, MapKit, roblox, nil)
+		local world = World.build(config, Rules, MapKit, roblox, nil)
 		local cloud = World.pinata(config, MapKit, roblox, world.root)
 		t.expect(world.root.Minigames.StormPinata == cloud, "the cloud is under Minigames")
 		t.expect(cloud.PrimaryPart.Name == "Pinata", "the piñata hangs under the lumps")

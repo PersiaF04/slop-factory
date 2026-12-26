@@ -698,7 +698,11 @@ Rules.AFK = {
 	z = -52,
 	size = 24,
 }
-Rules.AFK_TEXT = { banner = "AFK Cloud: gift %d:%02d, +%s %s", paid = "AFK Cloud paid +%s %s" }
+Rules.AFK_TEXT = {
+	banner = "AFK +%s · gift %d:%02d", -- terse: the slot fits 22 characters on a phone
+	paid = "AFK Cloud paid +%s %s",
+	gift = "AFK Gift: +%s %s banked",
+}
 
 -- Whether `pos` (a HumanoidRootPart.Position) is on the pad: its footprint plus a small
 -- ledge, and a y band that forgives the root's offset and a hop.
