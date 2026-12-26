@@ -30,6 +30,24 @@
         "cooldown": { "type": "number", "exclusiveMinimum": 0 }
       }
     },
+    "codes": {
+      "type": "array", "$comment": "Redeem codes (#843): typed in the HUD's Codes row, granted once per save by the server's RedeemCode RemoteFunction.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["code", "reward"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1 },
+          "expires": { "type": "integer", "minimum": 0, "$comment": "UTC seconds after which the code refuses" },
+          "reward": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "currency": { "type": "string" },
+              "amount": { "type": "number", "exclusiveMinimum": 0 },
+              "pet": { "type": "string", "$comment": "A collection.collectibles id" }
+            }
+          }
+        }
+      }
+    },
     "zones": {
       "type": "array", "minItems": 1,
       "items": {

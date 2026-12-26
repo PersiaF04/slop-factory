@@ -497,4 +497,113 @@ return function(t)
 		end
 		t.expect(string.find(client, "Panels.exclusive(roots,", 1, true), "one panel at a time")
 	end)
+
+	t.test("the skin gives every node one font, scale and corner, white on dark (#722)", function()
+		local Skin = require("../templates/simulator/src/shared/Skin")
+		local Style = require("../packages/framework/src/Style")
+		local function node(class: string, props: { [string]: any }?): any
+			local n: any =
+				{ _class = class, ClassName = class, _kids = {}, BackgroundColor3 = Skin.GREY }
+			for k, v in props or {} do
+				n[k] = v
+			end
+			function n:IsA(c: string)
+				return self._class == c or (c == "GuiButton" and self._class == "TextButton")
+			end
+			function n:FindFirstChildOfClass(c: string)
+				for _, kid in self._kids do
+					if kid._class == c then
+						return kid
+					end
+				end
+				return nil
+			end
+			return n
+		end
+		local env = {
+			new = function(class: string, parent: any)
+				local kid = node(class, { MinTextSize = 1 })
+				table.insert(parent._kids, kid)
+				return kid
+			end,
+			color = function(hex: string)
+				return hex
+			end,
+			hex = function(v: string)
+				return v
+			end,
+		}
+		for _, name in { "classic", "anime" } do
+			local style = Style.get(name)
+			local look = {
+				font = style.font,
+				corner = Style.corner(style),
+				title = Style.text(style, "title"),
+			}
+			local button, label, frame = node("TextButton"), node("TextLabel"), node("Frame")
+			local status = node("TextLabel", { BackgroundColor3 = "ffd23c" })
+			local panelCorner = node("UICorner", { CornerRadius = 8 })
+			table.insert(frame._kids, panelCorner) -- a framework panel's own corner
+			for _, n in { button, label, frame, status } do
+				Skin.apply(n, look, env)
+				t.expect(n:FindFirstChildOfClass("UICorner").CornerRadius == look.corner, name)
+			end
+			t.expect(panelCorner.CornerRadius == look.corner, `{name}: existing corners follow`)
+			t.expect(
+				button.BackgroundColor3 == Skin.BUTTON and label.BackgroundColor3 == Skin.PANEL
+			)
+			t.expect(frame.BackgroundColor3 == Skin.PANEL, "no default grey frames")
+			t.expect(status.BackgroundColor3 == "ffd23c", "status colours stay")
+			local fit = label:FindFirstChildOfClass("UITextSizeConstraint")
+			t.expect(
+				label.Font == style.font and fit.MinTextSize == 14 and fit.MaxTextSize == look.title
+			)
+		end
+	end)
+
+	t.test("skin text contrasts at least 4.5:1 with its surfaces (#722)", function()
+		local Skin = require("../templates/simulator/src/shared/Skin")
+		local function luminance(hex: string): number
+			local sum = 0
+			for i, w in { 0.2126, 0.7152, 0.0722 } do
+				local c = (tonumber(hex:sub(2 * i - 1, 2 * i), 16) :: number) / 255
+				c = if c <= 0.03928 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
+				sum += w * c
+			end
+			return sum
+		end
+		for _, surface in { Skin.BUTTON, Skin.PANEL } do
+			local ratio = (luminance(Skin.INK) + 0.05) / (luminance(surface) + 0.05)
+			t.expect(ratio >= 4.5, `white on {surface} is {ratio}:1`)
+		end
+	end)
+
+	t.test("every menu opens by key and pad as well as its icon (#722)", function()
+		local fs = require("@lune/fs")
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local taken =
+			{ F3 = true, ButtonL1 = true, F4 = true, ButtonY = true, L = true, ButtonX = true }
+		for _, menu in { "shop", "index" } do
+			local keys = Rules.MENU_KEYS[menu]
+			t.expect(keys and #keys == 2 and Rules.MENU_TEXT[menu], `{menu} has a key and a pad`)
+			for _, key in keys do
+				t.expect(not taken[key], `{key} is bound once`)
+				taken[key] = true
+			end
+		end
+		for _, mount in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do
+			local call = string.match(client, `{mount}%.mount%(([^\n]+)`) or ""
+			local host = string.match(client, "local host = ([^\n]+)") or ""
+			local passed = if string.find(call, ", host)", 1, true) then host else call
+			t.expect(
+				string.find(passed, "cas = ContextActionService", 1, true),
+				`{mount} binds keys`
+			)
+		end
+		t.expect(string.find(client, "Rules.MENU_KEYS[menu]", 1, true), "Shop and Index bind")
+		t.expect(
+			string.find(client, "\t\tmenu = true,\n\t}, function(state)", 1, true),
+			"no CAS buttons"
+		)
+	end)
 end

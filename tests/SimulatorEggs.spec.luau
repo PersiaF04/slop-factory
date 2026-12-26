@@ -15,11 +15,11 @@ local function zoned(): any
 	local config = serde.decode("json", serde.encode("json", Config))
 	config.zones[2].egg = { name = "Cliff Egg", cost = 4000 }
 	config.zones[3].rebirths = 2
-	table.insert(config.collection.rarities, { name = "Mythic", weight = 1 })
+	table.insert(config.collection.rarities, { name = "Mythic", weight = 0.5 })
 	local items = config.collection.collectibles
 	table.insert(
 		items,
-		{ id = "a", name = "A", rarity = "Common", value = 1, bonus = 0.3, zone = "cliffs" }
+		{ id = "a", name = "A", rarity = "Common", value = 1, bonus = 2.5, zone = "cliffs" }
 	)
 	table.insert(
 		items,
@@ -139,10 +139,52 @@ return function(t)
 			at[unlock.goal] = at[unlock.goal] or unlock.at
 		end
 		t.expect(at["Cliff Egg"] and at["Cliff Egg"] >= at["zone cliffs"], "hatched once open")
+		local hatches = 0
+		for _, unlock in report.unlocks do
+			hatches += if unlock.goal == "Cliff Egg" then 1 else 0
+		end
+		t.expect(hatches < 50, `a 1-in-151 Mythic is no reason to hatch forever: {hatches}`)
 		t.expect(at["zone peak"] and at["zone peak"] > at["rebirth 2"], "peak waits for rebirth 2")
 		local rows = Sim.zones(report)
 		t.expect(rows[1].zone == "cliffs" and rows[2].zone == "peak" and rows[1].day == 1)
 		t.expect(rows[2].at == at["zone peak"])
+	end)
+
+	t.test("the sim draws rarity and pet apart, so every pet in a tier can drop", function()
+		local config = zoned()
+		config.collection.rarities =
+			{ { name = "Common", weight = 99 }, { name = "Mythic", weight = 1 } }
+		local items = { { id = "c", name = "C", rarity = "Common", value = 1, bonus = 0.1 } }
+		for _, bonus in { 4, 5 } do
+			table.insert(
+				items,
+				{ id = `m{bonus}`, name = "M", rarity = "Mythic", value = 1, bonus = bonus }
+			)
+		end
+		config.collection.collectibles, config.zones[2].egg = items, nil
+		local roll, seen = Sim.MODELS.simulator.start(config, Sim.RULES.player).rolls.meadow, {}
+		for _ = 1, 3000 do
+			seen[roll()] = true
+		end
+		t.expect(seen[4] and seen[5], "a shared draw always gave the same Mythic")
+	end)
+
+	t.test("a pet under 1% odds of its own is no hatch goal, even in a shared tier", function()
+		local config = zoned()
+		config.collection.rarities =
+			{ { name = "Common", weight = 197 }, { name = "Rare", weight = 3 } }
+		config.collection.collectibles = {
+			{ id = "c", name = "C", rarity = "Common", value = 1, bonus = 0.1 },
+			{ id = "r1", name = "R1", rarity = "Rare", value = 1, bonus = 1 },
+			{ id = "r2", name = "R2", rarity = "Rare", value = 1, bonus = 2 },
+		}
+		config.zones[2].egg = nil
+		local model = Sim.MODELS.simulator
+		local state = model.start(config, Sim.RULES.player)
+		state.pets = { 0.5, 0.5, 0.5 } -- a full team only a Rare beats (0.75% each)
+		for _, goal in model.goals(state) do
+			t.expect(goal.name ~= config.egg.name, "the egg is a lottery here")
+		end
 	end)
 
 	t.test("the factory checks every egg hatches and every pet's zone sells one", function()
@@ -158,15 +200,22 @@ return function(t)
 		t.expect(errors(function() end) == "", "kite-rush is valid")
 		local empty = errors(function(spec)
 			spec.zones[2].egg = { name = "Cliff Egg", cost = 4000 }
+			local kept = {}
+			for _, item in spec.collection.collectibles do
+				if item.zone ~= "cliffs" then
+					table.insert(kept, item)
+				end
+			end
+			spec.collection.collectibles = kept
 		end)
 		t.expect(
 			string.find(empty, "zones.cliffs.egg: no collectible has zone cliffs", 1, true),
 			empty
 		)
 		local stray = errors(function(spec)
-			spec.collection.collectibles[1].zone = "cliffs"
+			spec.collection.collectibles[1].zone = "nowhere"
 		end)
-		local want = "collection.collectibles[1].zone: cliffs is not a zone with an egg"
+		local want = "collection.collectibles[1].zone: nowhere is not a zone with an egg"
 		t.expect(string.find(stray, want, 1, true), stray)
 		local broken = errors(function(spec)
 			spec.collection.collectibles[1].rarity = nil

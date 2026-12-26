@@ -3,7 +3,7 @@
 template: simulator
 name: Kite Rush
 slug: kite-rush
-uniqueMechanic: Train wind power to fly kites up three storm zones and hatch sky critters from eggs
+uniqueMechanic: Train wind power to fly kites up eight sky zones, each with its own egg of sky critters
 # Short-form clip brief (#205); not shipped in the game.
 comedy:
   premise: "Kites with big opinions drag their owners up a mountain of wind."
@@ -18,31 +18,73 @@ promo:
     ["1 in 33 hatch: Thunder Ray", "From Meadow to Storm Peak in one session", "My kite is stronger than the storm"]
   moments:
     - { kind: hatch, text: a Thunder Ray bursts out of a Breeze Egg }
-    - { kind: rebirth, text: the first rebirth boosts every gust by half }
+    - { kind: rebirth, text: the first rebirth boosts every gust by a quarter }
 saveVersion: 3
 # PKStudios experience. Main publishes to the Dev place; a v* tag publishes to Live (the start place players join).
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294 }
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
 currencies: [Breeze, Gems]
 train: { currency: Breeze, base: 1, cooldown: 0.2 }
+# Eight zones (#793; ids and names match the map). Each sells its own egg in Breeze; zones 6+
+# also need rebirths, so progress climbs on two axes. Tuned with `lune run tools/sim -- <spec>
+# --days 14`: Storm Peak in about an hour of play, Sunset Reef on day 3, Starfall Summit on day 13
+# (tests/KiteRushPacing.spec.luau).
 zones:
   - { id: meadow, name: Meadow, cost: 0, bonus: 0 }
-  - { id: cliffs, name: Windy Cliffs, cost: 5000, bonus: 1 }
-  - { id: peak, name: Storm Peak, cost: 250000, bonus: 4 }
-rebirth: { currency: Breeze, baseCost: 100000, growth: 1.15, bonusPerRebirth: 0.5, reset: [Breeze] }
+  - { id: cliffs, name: Windy Cliffs, cost: 5000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
+  - { id: peak, name: Storm Peak, cost: 50000, bonus: 4, egg: { name: Storm Egg, cost: 20000 } }
+  - { id: canopy, name: Crystal Canopy, cost: 750000, bonus: 7, egg: { name: Crystal Egg, cost: 300000 } }
+  - { id: reef, name: Sunset Reef, cost: 10000000, bonus: 14, egg: { name: Sunset Egg, cost: 4000000 } }
+  - { id: aurora, name: Aurora Drift, cost: 150000000, bonus: 35, rebirths: 100, egg: { name: Aurora Egg, cost: 60000000 } }
+  - { id: forge, name: Thunder Forge, cost: 2000000000, bonus: 110, rebirths: 140, egg: { name: Forge Egg, cost: 800000000 } }
+  - { id: starfall, name: Starfall Summit, cost: 25000000000, bonus: 250, rebirths: 180, egg: { name: Starfall Egg, cost: 10000000000 } }
+rebirth: { currency: Breeze, baseCost: 20000, growth: 1.07, bonusPerRebirth: 0.25, reset: [Breeze] }
+# Zones 5+ eggs hold a Mythic at 1 in 1001; a pet's `zone` is the egg that hatches it.
 collection:
   rarities:
     - { name: Common, weight: 75 }
     - { name: Rare, weight: 22 }
     - { name: Legendary, weight: 3 }
+    - { name: Mythic, weight: 0.1 }
   collectibles:
     - { id: puff_sprite, name: Puff Sprite, rarity: Common, value: 1, bonus: 0.1 }
     - { id: leaf_glider, name: Leaf Glider, rarity: Common, value: 2, bonus: 0.15 }
     - { id: gale_moth, name: Gale Moth, rarity: Rare, value: 10, bonus: 0.5 }
     - { id: thunder_ray, name: Thunder Ray, rarity: Legendary, value: 100, bonus: 2 }
+    - { id: pebble_puffin, name: Pebble Puffin, rarity: Common, value: 3, bonus: 0.3, zone: cliffs }
+    - { id: draft_gecko, name: Draft Gecko, rarity: Common, value: 4, bonus: 0.4, zone: cliffs }
+    - { id: ridge_hawklet, name: Ridge Hawklet, rarity: Rare, value: 20, bonus: 1, zone: cliffs }
+    - { id: squall_lynx, name: Squall Lynx, rarity: Legendary, value: 200, bonus: 3, zone: cliffs }
+    - { id: drizzle_newt, name: Drizzle Newt, rarity: Common, value: 8, bonus: 0.8, zone: peak }
+    - { id: static_ferret, name: Static Ferret, rarity: Rare, value: 40, bonus: 2, zone: peak }
+    - { id: cloudburst_yak, name: Cloudburst Yak, rarity: Legendary, value: 400, bonus: 6, zone: peak }
+    - { id: prism_beetle, name: Prism Beetle, rarity: Common, value: 15, bonus: 1.5, zone: canopy }
+    - { id: quartz_sloth, name: Quartz Sloth, rarity: Common, value: 18, bonus: 1.8, zone: canopy }
+    - { id: glimmerwing_moth, name: Glimmerwing Moth, rarity: Rare, value: 80, bonus: 4, zone: canopy }
+    - { id: geode_owl, name: Geode Owl, rarity: Legendary, value: 800, bonus: 12, zone: canopy }
+    - { id: coral_sprat, name: Coral Sprat, rarity: Common, value: 30, bonus: 3, zone: reef }
+    - { id: dusk_seahorse, name: Dusk Seahorse, rarity: Rare, value: 160, bonus: 8, zone: reef }
+    - { id: ember_manta, name: Ember Manta, rarity: Legendary, value: 1600, bonus: 24, zone: reef }
+    - { id: tidebloom_whale, name: Tidebloom Whale, rarity: Mythic, value: 10000, bonus: 60, zone: reef }
+    - { id: shimmer_hare, name: Shimmer Hare, rarity: Common, value: 60, bonus: 6, zone: aurora }
+    - { id: frostwhisk_fox, name: Frostwhisk Fox, rarity: Rare, value: 320, bonus: 16, zone: aurora }
+    - { id: veil_stag, name: Veil Stag, rarity: Legendary, value: 3200, bonus: 48, zone: aurora }
+    - { id: borealis_drake, name: Borealis Drake, rarity: Mythic, value: 20000, bonus: 120, zone: aurora }
+    - { id: sparkbit, name: Sparkbit, rarity: Common, value: 120, bonus: 12, zone: forge }
+    - { id: anvil_crab, name: Anvil Crab, rarity: Rare, value: 640, bonus: 32, zone: forge }
+    - { id: coil_hound, name: Coil Hound, rarity: Legendary, value: 6400, bonus: 96, zone: forge }
+    - { id: dynamo_golem, name: Dynamo Golem, rarity: Mythic, value: 40000, bonus: 240, zone: forge }
+    - { id: stardust_mouse, name: Stardust Mouse, rarity: Common, value: 240, bonus: 24, zone: starfall }
+    - { id: meteor_wombat, name: Meteor Wombat, rarity: Rare, value: 1280, bonus: 64, zone: starfall }
+    - { id: constellation_crane, name: Constellation Crane, rarity: Legendary, value: 12800, bonus: 192, zone: starfall }
+    - { id: zenith_phoenix, name: Zenith Phoenix, rarity: Mythic, value: 80000, bonus: 480, zone: starfall }
 egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
 liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
+# Launch codes typed into the HUD's Codes row (#843); each redeems once per save.
+codes:
+  - { code: LIFTOFF, reward: { currency: Breeze, amount: 250 } }
+  - { code: TAILWIND, reward: { pet: gale_moth } }
 # Each Bigger Kite adds +20% training; prices climb 20% a level and reset on rebirth.
 upgrade: { name: Bigger Kite, cost: 25, growth: 1.2, bonus: 0.2 }
 inventory: { capacity: 50, slots: 3 }
