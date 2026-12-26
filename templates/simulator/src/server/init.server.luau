@@ -1215,6 +1215,7 @@ end
 -- A bridge from the arcade plaza to the map's hub: head for the hub's spawns and stop at the
 -- first walkable ground the map has under that line (level with the plaza, not a lower rim),
 -- so it meets the hub whatever the map's shape.
+local bridgeFoot: CFrame? = nil -- the bridge's plaza end, facing the hub (the Sand-Portal's spot)
 if hasArcade and mapped("Spawn") then
 	local sum, count = Vector3.zero, 0
 	for _, item in CollectionService:GetTagged("Spawn") do
@@ -1236,6 +1237,7 @@ if hasArcade and mapped("Spawn") then
 		)
 		if hit and hit.Position.Y > from.Y - 3 then
 			local start, finish = from + toward * (World.PLAZA / 2 - 2), from + toward * (step + 6)
+			bridgeFoot = CFrame.lookAt(start, start + toward)
 			local bridge = Instance.new("Part")
 			bridge.Name, bridge.Anchored, bridge.Material =
 				"ArcadeBridge", true, Enum.Material.WoodPlanks
@@ -1267,6 +1269,34 @@ if hasArcade and mapped("Spawn") then
 			break
 		end
 	end
+end
+
+-- The Swirling Sand-Portal (#1017): beside the bridge foot while the dune event runs; it hops to
+-- the event place once publish.eventPlaceIds.dune is set (read untyped: the CI stub lacks it).
+local duneView = Rules.eventView(Config, "dune")
+local portalFloor = hasArcade and world.root.Plaza.Floor
+local portalAt = bridgeFoot
+	or (portalFloor and CFrame.new(portalFloor.Position + Vector3.yAxis * portalFloor.Size.Y / 2))
+if duneView and portalAt then
+	local portal = require(script.SandPortal).start({
+		rbx = rbx,
+		on = function()
+			return (Rules.event(duneView, os.time(), game.PlaceId))
+		end,
+		placeId = Rules.eventPlaceId(Config :: any, "dune"),
+		teleport = function(placeId, player)
+			game:GetService("TeleportService"):TeleportAsync(placeId, player)
+		end,
+		playerOf = function(hit)
+			return Players:GetPlayerFromCharacter(hit.Parent)
+		end,
+	}, portalAt * CFrame.new(16, 0, -10), world.root, Rules.DUNE_TEXT, os.clock)
+	task.spawn(function()
+		while true do
+			task.wait(5)
+			portal.refresh()
+		end
+	end)
 end
 
 -- Patchwork Sky (#981): while the event is on, the map's islands tilt and get stitched.
