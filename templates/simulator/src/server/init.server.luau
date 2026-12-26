@@ -73,6 +73,7 @@ local Tangle = require(script.Tangle)
 local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Catch = require(script.Catch)
 local CritterEgg = require(script.CritterEgg)
+local Patchwork = require(script.Patchwork)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -346,6 +347,64 @@ local function gainOf(player: Player, data: any, combo: number?): number
 	end
 	stack.friend = { social.bonus(player) }
 	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
+end
+
+-- Kite Rush AFK (#972): when spec publish.afkPlaceId names this place, it runs the calm
+-- island instead — the main game's remotes, world and tick loop all stay off.
+if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
+	local afk = require(script.Afk).start({
+		config = Config,
+		rules = Rules,
+		mapKit = MapKit,
+		rbx = {
+			Instance = Instance,
+			Vector3 = Vector3,
+			CFrame = CFrame,
+			UDim2 = UDim2,
+			Color3 = Color3,
+			Enum = Enum,
+		},
+		workspace = workspace,
+		players = Players,
+		saves = saves,
+		economy = economy,
+		dailySpin = DailySpin,
+		spinDay = spinDay,
+		random = math.random,
+		-- The trickle's "best zone and multiplier": the stack without combo/friend boosts,
+		-- which read live session state the island doesn't have.
+		gain = function(player, data)
+			local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+			stack.event = Rules.eventBonuses(LiveEvents, os.time())
+			return Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
+		end,
+		remote = remote,
+		event = function(name)
+			local event = Instance.new("RemoteEvent")
+			event.Name, event.Parent = name, remotes
+			return event
+		end,
+		teleport = function(placeId, player)
+			game:GetService("TeleportService"):TeleportAsync(placeId, player)
+		end,
+		sky = function()
+			World.sky(Config, MapKit, {
+				Instance = Instance,
+				Vector3 = Vector3,
+				CFrame = CFrame,
+				UDim2 = UDim2,
+				Color3 = Color3,
+				Enum = Enum,
+			}, game:GetService("Lighting"), workspace.Terrain)
+		end,
+	})
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			afk.tick()
+		end
+	end)
+	return
 end
 
 function train(player: Player, data: any, combo: number?, taps: number?)
@@ -831,6 +890,17 @@ local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, world))
 end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+-- "Go AFK" (#972): when the spec names the island place, the cloud's pad offers the hop.
+-- publish.afkPlaceId is optional, so read it untyped (the CI sample Config lacks it).
+local afkPlaceId = Config.publish and (Config.publish :: any).afkPlaceId
+if afkPlaceId and world.afk then
+	require(script.GoAfk).offer({
+		rbx = rbx,
+		teleport = function(placeId, player)
+			game:GetService("TeleportService"):TeleportAsync(placeId, player)
+		end,
+	}, world.afk, afkPlaceId, Rules.AFK.name, Rules.AFK_TEXT.go)
+end
 local artPets = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
 -- A game's own pet models (games/<slug>/assets/PetMeshes/<petId>) come first, at 3 studs:
 -- detailed generated critters read better a little bigger than the 2-stud balls.
@@ -975,6 +1045,12 @@ if hasArcade and mapped("Spawn") then
 			break
 		end
 	end
+end
+
+-- Patchwork Sky (#981): while the event is on, the map's islands tilt and get stitched.
+if spec.event then
+	local floor = hasArcade and world.root.Plaza.Floor
+	Patchwork.start(Config, Rules, rbx, world.root, floor and floor.Position + Vector3.yAxis)
 end
 
 remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)

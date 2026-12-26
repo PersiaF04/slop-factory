@@ -7,6 +7,7 @@ local ArtWorld = require("../packages/framework/src/ArtWorld")
 local MapKit = require("../packages/framework/src/MapKit")
 local Markers = require("../packages/framework/src/Markers")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local Space = require("../templates/simulator/src/shared/Space")
 local World = require("../templates/simulator/src/server/World")
 
 local function simulatorGames(): { { slug: string, config: any } }
@@ -79,7 +80,8 @@ return function(t)
 		function()
 			local config = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
 			for index, zone in config.zones do
-				t.expect((zone.scenery ~= nil) == (index > 3), `{zone.id}`)
+				-- space zones (#977) build floating islands in part 2, not scenery fields
+				t.expect((zone.scenery ~= nil) == (index > 3 and index <= 8), `{zone.id}`)
 			end
 			local zones = World.build(config, Rules, MapKit, roblox, nil).root.Zones
 			t.expect(
@@ -92,6 +94,47 @@ return function(t)
 			)
 		end
 	)
+
+	-- Space islands (#977): each `space` zone's pad sits on the Space.islands plan, wears a
+	-- halo ring, a rock cone and shards, and has no walkway — the Go button is the way up.
+	t.test("space zones build as floating islands on the plan", function()
+		local config = luau.load(fs.readFile("games/kite-rush/Config.luau"))()
+		local islands = Space.islands(config)
+		t.expect(#islands > 0, "space zones in the spec")
+		local built = World.build(config, Rules, MapKit, roblox, nil)
+		local zones = built.root.Zones
+		for _, island in islands do
+			local area = zones:FindFirstChild(island.zone.id)
+			t.expect(area ~= nil, island.zone.id)
+			local ground = area and area:FindFirstChild("Ground")
+			t.expect(ground ~= nil, `{island.zone.id} pad`)
+			if ground then
+				local p = ground.CFrame.Position
+				t.expect(
+					math.abs(p.X - island.x) < 0.01
+						and math.abs(p.Y - (island.y - 1)) < 0.01
+						and math.abs(p.Z - island.z) < 0.01,
+					`{island.zone.id} pad on the plan`
+				)
+				-- the pad doubles as the ZoneSpawn landing CFrame: keep it axis-aligned
+				-- so PivotTo doesn't tilt the character
+				local _, _, _, r00 = ground.CFrame:GetComponents()
+				t.expect(r00 == 1, `{island.zone.id} pad unrotated`)
+			end
+			t.expect(area:FindFirstChild("Walkway") == nil, `{island.zone.id}: no walkway`)
+			t.expect(area:FindFirstChild("Rock1") ~= nil, `{island.zone.id}: rock underside`)
+			t.expect(area:FindFirstChild("Ring") ~= nil, `{island.zone.id}: halo ring`)
+			t.expect(area:FindFirstChild("Shard1") ~= nil, `{island.zone.id}: shards`)
+			t.expect(built.pads[island.zone.id] == ground, `{island.zone.id}: ZoneSpawn pad`)
+		end
+		local walkways = 0
+		for _, area in zones:GetChildren() do
+			if area:FindFirstChild("Walkway") then
+				walkways += 1
+			end
+		end
+		t.expect(walkways == #config.zones - #islands, "walkways only between ground zones")
+	end)
 
 	t.test("egg stations use EggMeshes models when named, else the ball (#888)", function()
 		local store = roblox.Instance.new("Folder")
@@ -287,10 +330,13 @@ return function(t)
 						end
 					end
 					local named = table.concat(kinds, "/")
-					t.expect(
-						math.abs(props - World.SCENERY) < 1e-9,
-						`{zone.id} has {props} {named} props`
-					)
+					-- space zones (#977) wear shards, not the prop scatter (SimulatorSpace)
+					if not zone.space then
+						t.expect(
+							math.abs(props - World.SCENERY) < 1e-9,
+							`{zone.id} has {props} {named} props`
+						)
+					end
 					local y = world.pads[zone.id].CFrame.Position.Y
 					t.expect(y > lastY, `zone {index} climbs above the one before`)
 					lastY = y
