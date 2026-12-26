@@ -81,6 +81,7 @@ local SPECS = {
 	SpawnPerksWorld = require("./SpawnPerksWorld.spec"),
 	SpawnBoards = require("./SpawnBoards.spec"),
 	IndexMilestones = require("./IndexMilestones.spec"),
+	Hurricane = require("./Hurricane.spec"),
 	Pinata = require("./Pinata.spec"),
 	Event = require("./Event.spec"),
 	EventEgg = require("./EventEgg.spec"),

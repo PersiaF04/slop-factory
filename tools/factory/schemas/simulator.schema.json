@@ -272,6 +272,20 @@
         "quests": { "type": "array" }
       }
     },
+    "hurricane": {
+      "$comment": "MEGA HURRICANE (#888): a server event every gap[1]-gap[2] seconds (random), announced `warn` seconds ahead, lasting `lasts`: it lifts everyone `lift` studs, adds `boost` to Breeze, rains `eggs` storm eggs (a free hatch with +`luck`).",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "gap": { "type": "array", "items": { "type": "integer", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2 },
+        "warn": { "type": "integer", "minimum": 0 },
+        "lasts": { "type": "integer", "exclusiveMinimum": 0 },
+        "boost": { "type": "number", "exclusiveMinimum": 0 },
+        "lift": { "type": "number", "minimum": 0 },
+        "eggs": { "type": "integer", "minimum": 0 },
+        "luck": { "type": "number", "minimum": 0 }
+      }
+    },
     "index": {
       "$comment": "Index milestones (#888): holding `at` different critters adds `breeze` to training and `slots` equip slots; every milestone reached stacks.",
       "type": "object", "additionalProperties": false, "required": ["milestones"],

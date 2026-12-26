@@ -620,6 +620,16 @@ return {
 		starts = 1799431200,
 		window = 300,
 	},
+	hurricane = {
+		boost = 4,
+		eggs = 6,
+		gap = { 300, 600 },
+		lasts = 45,
+		lift = 120,
+		luck = 2,
+		name = "MEGA HURRICANE",
+		warn = 15,
+	},
 	index = {
 		milestones = {
 			{ at = 25, breeze = 0.1 },
@@ -757,6 +767,12 @@ return {
 				price = 79,
 				priceReason = "Persia's approved price (2026-12-26)",
 			},
+			{
+				id = 0,
+				name = "Triple Egg Open",
+				perk = { tripleHatch = true },
+				price = 199,
+			},
 		},
 		products = {
 			{
@@ -803,6 +819,13 @@ return {
 				id = 3753046772,
 				name = "Raid Revive",
 				price = 25,
+			},
+			{
+				grant = { action = "skipHurricane" },
+				id = 0,
+				name = "Skip the Wait",
+				price = 29,
+				priceReason = "Persia's #888 plan (R$29)",
 			},
 		},
 	},
