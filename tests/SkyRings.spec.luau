@@ -1,5 +1,6 @@
 -- Sky Rings rules (#852 lane D): the trail schedule, ring spots, server-judged passes and the
 -- once-per-trail shower.
+local fs = require("@lune/fs")
 local SkyRings = require("../templates/simulator/src/shared/SkyRings")
 
 local SPEC = { every = 60, open = 20, count = 3, radius = 8, pay = 10, full = 2, rare = 0.25 }
@@ -68,5 +69,41 @@ return function(t)
 		t.expect(SkyRings.critter(config, "cliffs", 0) == "hawk")
 		t.expect(SkyRings.critter(config, "cliffs", 0.99) == "lynx")
 		t.expect(SkyRings.critter(config, "peak", 0.5) == nil, "a zone with none")
+	end)
+
+	t.test("flyBy sends each ring once, in order, when the kite is within its radius", function()
+		local anchor, run = { x = 0, y = 0, z = 0 }, { trail = -1, next = 1 }
+		local function at(i: number, off: number): any
+			local spot = SkyRings.spot(SPEC, anchor, 1, i, 42)
+			return { x = spot.x + off, y = spot.y, z = spot.z }
+		end
+		t.expect(SkyRings.flyBy(SPEC, run, 1, at(2, 0), anchor, 42) == nil, "ring 1 comes first")
+		t.expect(
+			SkyRings.flyBy(SPEC, run, 1, at(1, SPEC.radius + 0.5), anchor, 42) == nil,
+			"too far"
+		)
+		t.expect(SkyRings.flyBy(SPEC, run, 1, at(1, SPEC.radius), anchor, 42) == 1, "on the edge")
+		t.expect(SkyRings.flyBy(SPEC, run, 1, at(1, 0), anchor, 42) == nil, "sent once")
+		t.expect(SkyRings.flyBy(SPEC, run, 1, at(2, 0), anchor, 42) == 2)
+		t.expect(SkyRings.flyBy(SPEC, run, 1, at(3, 0), anchor, 42) == 3)
+		t.expect(SkyRings.flyBy(SPEC, run, 1, at(3, 0), anchor, 42) == nil, "the trail is done")
+		local first = SkyRings.spot(SPEC, anchor, 2, 1, 42)
+		t.expect(
+			SkyRings.flyBy(SPEC, run, 2, first, anchor, 42) == 1,
+			"a new trail starts at ring 1"
+		)
+	end)
+
+	t.test("the client draws rings where the server judges them and sends PassRing", function()
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local server = fs.readFile("templates/simulator/src/server/Rings.luau")
+		for _, needle in
+			{ "SkyRings.spot(spec, anchor, n, i, seed)", "passRing:FireServer(through)" }
+		do
+			t.expect(client:find(needle, 1, true) ~= nil, needle)
+		end
+		t.expect(server:find("SkyRings.spot(spec, anchor, n, i, seed)", 1, true) ~= nil, "server")
+		local kites = fs.readFile("games/kite-rush/client/PlayerKites.client.luau")
+		t.expect(kites:find('me:SetAttribute("KiteAt", kite.pos)', 1, true) ~= nil, "Kite Rush")
 	end)
 end

@@ -30,6 +30,7 @@ local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
 local RewardFx = require(ReplicatedStorage.Framework.RewardFx)
 local StatusScreens = require(ReplicatedStorage.Framework.StatusScreens)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
+local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
 local SessionHooks = require(ReplicatedStorage.Framework.SessionHooks)
 local Style = require(ReplicatedStorage.Framework.Style)
@@ -702,6 +703,71 @@ if Config.train.gust then
 			ribbon.Parent = workspace
 		else
 			ribbon.Parent = nil
+		end
+	end)
+end
+-- Sky Rings (#852 lane D, spec rings): the open trail's rings, drawn locally above the train pad
+-- from the shared clock, seed and anchor (SkyRings.spot, where the server judges them). Flying the
+-- kite (a game's `KiteAt` attribute, else the character) through the next ring sends PassRing
+-- once; the server checks it and pays the shower. The next ring glows in the accent colour.
+if Config.rings then
+	local spec, beads = Config.rings, 12
+	local passRing = remotes:WaitForChild("PassRing") :: RemoteEvent
+	local hoops, run, shown = {}, { trail = -1, next = 1 }, nil :: number?
+	for i = 1, spec.count do
+		local hoop = Instance.new("Model")
+		hoop.Name = `SkyRing{i}`
+		for _ = 1, beads do
+			local bead = Instance.new("Part")
+			bead.Shape, bead.Anchored, bead.CanCollide, bead.CanQuery =
+				Enum.PartType.Ball, true, false, false
+			bead.CastShadow, bead.Material, bead.Size = false, Enum.Material.Neon, Vector3.one * 1.2
+			bead.Parent = hoop
+		end
+		hoops[i] = hoop
+	end
+	local function paint(n: number)
+		for i, hoop in hoops do
+			hoop.Parent = if run.trail == n and i < run.next then nil else workspace
+			local colour = if i == run.next
+				then Color3.fromHex(palette.accent)
+				else Color3.new(1, 1, 1)
+			for _, bead in hoop:GetChildren() do
+				local part = bead :: BasePart
+				part.Color = colour
+			end
+		end
+	end
+	game:GetService("RunService").RenderStepped:Connect(function()
+		local seed, at = workspace:GetAttribute("RingSeed"), workspace:GetAttribute("RingAnchor")
+		local n = SkyRings.trail(spec, workspace:GetServerTimeNow())
+		if not (seed and at and n) then
+			for _, hoop in hoops do
+				hoop.Parent = nil
+			end
+			shown = nil
+			return
+		end
+		local anchor = { x = at.X, y = at.Y, z = at.Z }
+		if shown ~= n then -- a new trail: place its rings once, each facing along the trail
+			shown, run.trail, run.next = n, n, 1
+			for i, hoop in hoops do
+				local spot = SkyRings.spot(spec, anchor, n, i, seed)
+				for b, bead in hoop:GetChildren() do
+					local a = b / beads * 2 * math.pi
+					local part, ring = bead :: BasePart, Vector3.new(0, math.cos(a), math.sin(a))
+					part.Position = Vector3.new(spot.x, spot.y, spot.z) + ring * spec.radius
+				end
+			end
+			paint(n)
+		end
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local kite = player:GetAttribute("KiteAt") or (root and (root :: BasePart).Position)
+		local through = kite
+			and SkyRings.flyBy(spec, run, n, { x = kite.X, y = kite.Y, z = kite.Z }, anchor, seed)
+		if through then
+			passRing:FireServer(through)
+			paint(n)
 		end
 	end)
 end

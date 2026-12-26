@@ -5,12 +5,6 @@
 -- injected so specs run under Lune.
 local Rings = {}
 
-Rings.SKY = {
-	lift = 40, -- studs above the anchor the trail flies at
-	span = { x = 60, y = 12, z = 30 }, -- half-size of the box the rings wander in
-	reach = 30, -- how far a kite flies from its player (PlayerKites: up to about 28)
-}
-
 export type Deps = {
 	anchor: () -> { x: number, y: number, z: number }?, -- the train pad, once the map is up
 	at: (player: Player) -> { x: number, y: number, z: number }?, -- the character's root
@@ -18,12 +12,6 @@ export type Deps = {
 	pay: (player: Player, breeze: number, rare: boolean) -> (),
 	roll: () -> number,
 }
-
--- Ring `i` of trail `n` in world studs.
-function Rings.spot(SkyRings: any, spec: any, anchor: any, n: number, i: number, seed: number): any
-	local r, s, a = SkyRings.ring(spec, n, i, seed), Rings.SKY.span, anchor
-	return { x = a.x + r.x * s.x, y = a.y + Rings.SKY.lift + r.y * s.y, z = a.z + r.z * s.z }
-end
 
 function Rings.new(spec: any, seed: number, SkyRings: any, deps: Deps)
 	local self, runs = {}, {} :: { [Player]: any }
@@ -43,9 +31,9 @@ function Rings.new(spec: any, seed: number, SkyRings: any, deps: Deps)
 		elseif not n then
 			return false, "no trail is open"
 		end
-		local spot = Rings.spot(SkyRings, spec, anchor, n, i, seed)
+		local spot = SkyRings.spot(spec, anchor, n, i, seed)
 		local dx, dy, dz = root.x - spot.x, root.y - spot.y, root.z - spot.z
-		local away = math.max(math.sqrt(dx * dx + dy * dy + dz * dz) - Rings.SKY.reach, 0)
+		local away = math.max(math.sqrt(dx * dx + dy * dy + dz * dz) - SkyRings.SKY.reach, 0)
 		runs[player] = runs[player] or { trail = -1, passed = 0 }
 		local ok, why = SkyRings.pass(spec, runs[player], now, i, away)
 		if ok and i == spec.count then

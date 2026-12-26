@@ -27,17 +27,17 @@ local function make()
 	})
 	-- Stands `player` right under ring `i` of trail `n`, `off` studs past kite reach.
 	local function under(player: any, n: number, i: number, off: number)
-		local spot = Rings.spot(SkyRings, SPEC, ANCHOR, n, i, 7)
-		where[player] = { x = spot.x, y = spot.y - Rings.SKY.reach - off, z = spot.z }
+		local spot = SkyRings.spot(SPEC, ANCHOR, n, i, 7)
+		where[player] = { x = spot.x, y = spot.y - SkyRings.SKY.reach - off, z = spot.z }
 	end
 	return rings, paid, under
 end
 
 return function(t)
 	t.test("rings sit above the anchor inside the sky box", function()
-		local s, lift = Rings.SKY.span, Rings.SKY.lift
+		local s, lift = SkyRings.SKY.span, SkyRings.SKY.lift
 		for i = 1, SPEC.count do
-			local spot = Rings.spot(SkyRings, SPEC, ANCHOR, 3, i, 7)
+			local spot = SkyRings.spot(SPEC, ANCHOR, 3, i, 7)
 			t.expect(math.abs(spot.x - ANCHOR.x) <= s.x and math.abs(spot.z - ANCHOR.z) <= s.z)
 			t.expect(math.abs(spot.y - lift) <= s.y, "around the lift height")
 		end

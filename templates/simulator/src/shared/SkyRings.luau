@@ -43,6 +43,23 @@ function SkyRings.ring(spec: Spec, n: number, i: number, seed: number): Ring
 	return { x = along, y = wander(31), z = wander(53) }
 end
 
+-- The sky the trails fly in, shared so the client draws rings where the server judges them.
+SkyRings.SKY = {
+	lift = 40, -- studs above the anchor (the train pad) the trail flies at
+	span = { x = 60, y = 12, z = 30 }, -- half-size of the box the rings wander in
+	reach = 30, -- how far a kite flies from its player (PlayerKites: up to about 28)
+}
+
+-- Ring `i` of trail `n` in world studs above `anchor`.
+function SkyRings.spot(spec: Spec, anchor: Ring, n: number, i: number, seed: number): Ring
+	local r, s = SkyRings.ring(spec, n, i, seed), SkyRings.SKY.span
+	return {
+		x = anchor.x + r.x * s.x,
+		y = anchor.y + SkyRings.SKY.lift + r.y * s.y,
+		z = anchor.z + r.z * s.z,
+	}
+end
+
 -- Judges a pass through ring `i` at the server's `now`, `distance` studs from its centre. Rings
 -- go in order and each counts once; a new trail starts the count again. Returns ok and why not.
 function SkyRings.pass(
@@ -67,6 +84,32 @@ function SkyRings.pass(
 	end
 	state.passed = i
 	return true, nil
+end
+
+-- The client's side of a run: the ring the kite at `kite` just flew through, to send as PassRing,
+-- or nil. `run` remembers the trail and the next ring, so each ring is sent once, in order.
+export type Run = { trail: number, next: number }
+function SkyRings.flyBy(
+	spec: Spec,
+	run: Run,
+	n: number,
+	kite: Ring,
+	anchor: Ring,
+	seed: number
+): number?
+	if run.trail ~= n then
+		run.trail, run.next = n, 1
+	end
+	if run.next > spec.count then
+		return nil
+	end
+	local spot = SkyRings.spot(spec, anchor, n, run.next, seed)
+	local dx, dy, dz = kite.x - spot.x, kite.y - spot.y, kite.z - spot.z
+	if dx * dx + dy * dy + dz * dz > spec.radius * spec.radius then
+		return nil
+	end
+	run.next += 1
+	return run.next - 1
 end
 
 -- The trail's shower, paid once: `gain` Breeze (one Train) per ring passed, times `full` when
