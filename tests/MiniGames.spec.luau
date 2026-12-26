@@ -30,6 +30,10 @@ return function(t)
 			Rules.CATCH_TEXT.left == "%ds" and Rules.CATCH_TEXT.caught == "%d stars",
 			"the catch HUD strings ship too"
 		)
+		t.expect(
+			Rules.PINATA_TEXT.burst:find("%%s") ~= nil and Rules.OBBY.label == "Obby Chest",
+			"the HUD strings ship with the tables"
+		)
 		local race = config.minigames.race
 		t.expect(
 			race.every == 900 and race.lobby == 20 and race.course == 1500,

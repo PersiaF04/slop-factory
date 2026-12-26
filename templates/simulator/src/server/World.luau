@@ -14,7 +14,17 @@ World.THEME = { primary = "#4dabf7", accent = "#ffd43b" } -- for a spec without 
 World.MATERIALS = { "Grass", "Slate", "Basalt", "Sand", "Glacier" } -- one look per zone, cycled
 World.PROPS = { "Tree", "Rock", "Crystal" } -- each zone's scenery, cycled
 -- Every prop a spec zone's `scenery` may name (#852 H3); the schema's enum is this list.
-World.SCENERY_KINDS = { "Tree", "Rock", "Crystal", "JellyTree", "NoodleCoral", "MeatballBoulder" }
+World.SCENERY_KINDS = {
+	"Tree",
+	"Rock",
+	"Crystal",
+	"JellyTree",
+	"NoodleCoral",
+	"MeatballBoulder",
+	"Toaster",
+	"YarnBall",
+	"FaceStone",
+}
 World.SCENERY = 10 -- props per zone, seeded from the slug so every game's map is its own
 
 function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any): any
@@ -148,6 +158,31 @@ function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any
 			meat.Material = rbx.Enum.Material.Pebble
 			block(area, "Sauce", v(4, 0.6, 4) * k, base * at(0, 6 * k, 0), palette.primary)
 		end,
+		-- A toaster floating off the ground, a slice of toast popping out of its slot.
+		Toaster = function(area, base, k)
+			block(area, "Toaster", v(6, 4, 4) * k, base * at(0, 9 * k, 0), palette.light)
+			local toast = base * rbx.CFrame.Angles(0, 0, math.rad(10)) * at(0, 12 * k, 0)
+			block(area, "Toast", v(4, 3, 0.6) * k, toast, palette.accent)
+		end,
+		-- A yarn ball the size of a shed, two knitting needles stuck through it.
+		YarnBall = function(area, base, k)
+			local yarn = ball(area, "Yarn", 8 * k, base * at(0, 4 * k, 0), palette.primary)
+			yarn.Material = rbx.Enum.Material.Fabric
+			for _, lean in { -25, 25 } do
+				local needle = base * rbx.CFrame.Angles(math.rad(lean), 0, 0) * at(0, 6 * k, 0)
+				block(area, "Needle", v(0.4, 12, 0.4) * k, needle, palette.light)
+			end
+		end,
+		-- A humming standing stone with a face: two glowing eyes and a wide mouth.
+		FaceStone = function(area, base, k)
+			block(area, "FaceStone", v(4, 9, 2) * k, base * at(0, 4.5 * k, 0), palette.ground)
+			for _, side in { -1, 1 } do
+				local eye = base * at(side * k, 6.5 * k, -1.1 * k)
+				block(area, "Eye", v(0.8, 0.8, 0.3) * k, eye, palette.accent).Material =
+					rbx.Enum.Material.Neon
+			end
+			block(area, "Mouth", v(2.6, 0.5, 0.3) * k, base * at(0, 4 * k, -1.1 * k), palette.light)
+		end,
 	}
 
 	local zones = model("Zones", root)
@@ -215,6 +250,7 @@ function World.build(config: any, rules: any, MapKit: any, rbx: any, parent: any
 			local chest =
 				block(course, "ObbyChest", v(4, 3, 3), at(px, py + 2.5, pz), palette.accent)
 			chest:SetAttribute("Zone", zone.id)
+			label(chest, rules.OBBY.label)
 			chests[zone.id] = chest
 		end
 	end

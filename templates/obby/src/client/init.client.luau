@@ -31,6 +31,8 @@ gui.Name, gui.ResetOnSpawn = "ObbyUI", false
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 -- The #778 look: every HUD node is built from the spec palette's theme via Ui primitives.
+-- The player's Accessibility settings (synced below); Ui reads reducedMotion live (#778).
+local settings = Accessibility.defaults()
 local env = {
 	rbx = {
 		Instance = Instance,
@@ -45,12 +47,14 @@ local env = {
 	-- A fresh literal: the sealed Config table lacks Palette's optional `secondary`.
 	theme = Theme.fromSpec({ primary = Config.theme.primary, accent = Config.theme.accent }, style),
 	tweens = game:GetService("TweenService"),
+	reducedMotion = function()
+		return settings.reducedMotion
+	end,
 }
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
 -- which Feedback plays honour (#340).
 ReplicatedStorage:WaitForChild("SetAccessibility")
-local settings = Accessibility.defaults()
 local accessibilitySync = ReplicatedStorage:WaitForChild("AccessibilitySync") :: RemoteEvent
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next

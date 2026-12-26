@@ -51,6 +51,8 @@ local palette: Theme.Palette = {
 	primary = (Config :: any).theme and (Config :: any).theme.primary or "#4dabf7",
 	accent = (Config :: any).theme and (Config :: any).theme.accent or "#ffd43b",
 }
+-- The player's Accessibility settings (synced below); Ui reads reducedMotion live (#778).
+local settings = Accessibility.defaults()
 local env = {
 	rbx = {
 		Instance = Instance,
@@ -65,6 +67,9 @@ local env = {
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
+	reducedMotion = function()
+		return settings.reducedMotion
+	end,
 }
 local HUE = {
 	train = palette.accent,
@@ -97,7 +102,6 @@ end
 -- which Feedback plays honour (#340). Every Feedback.play here is quiet: its stock
 -- electronic-ping preset was the beep players hated; the game's own cues carry the sound.
 remotes:WaitForChild("SetAccessibility")
-local settings = Accessibility.defaults()
 local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
 -- Sound cues from the game's sfx_ ids, muted by the Sound effects setting.
 local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), function()
@@ -1291,6 +1295,7 @@ local NOTICES, notes =
 		"gust",
 		"race",
 		"catch",
+		"pinata",
 	}, {}
 local function note(kind: string, text: string?, hex: string?, seconds: number?)
 	notes[kind] = if text then { text = text, colour = hex } else nil
@@ -2075,6 +2080,15 @@ if Rules.minigames(Config).gust then
 	end)
 end
 
+-- Storm Piñata (#888): the shared click count rides the notice pill — hits left while
+-- the window is open, then the burst line while the orbs rain down.
+local pinataLeft: number? = nil
+if Rules.minigames(Config).pinata then
+	remotes:WaitForChild("PinataSync").OnClientEvent:Connect(function(state: any)
+		pinataLeft = state and state.left
+	end)
+end
+
 -- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
 task.spawn(function()
 	while true do
@@ -2092,6 +2106,17 @@ task.spawn(function()
 				)}`
 				else nil,
 			"#ffd65a"
+		)
+		note(
+			"pinata",
+			if pinataLeft and pinataLeft > 0
+				then string.format(Rules.PINATA_TEXT.left, pinataLeft)
+				elseif pinataLeft == 0 then string.format(
+					Rules.PINATA_TEXT.burst,
+					Rules.PINATA_TEXT.name
+				)
+				else nil,
+			"#a8bcf0"
 		)
 		task.wait(1)
 	end
