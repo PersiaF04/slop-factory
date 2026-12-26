@@ -522,8 +522,8 @@ Rules.GOAL_TEXT = {
 	upgrade = "Buy %s Lv %d",
 	egg = "Hatch a %s",
 	zone = "Unlock %s",
-	zoneGate = "Unlock %s at %d rebirths",
-	rebirth = "Rebirth at %s %s: x%s", -- short enough for one line on a phone (#722)
+	zoneGate = "%s: %d rebirths",
+	rebirth = "Rebirth: x%s at %s", -- one line in the phone goal bar (#722)
 	index = "Find every pet: %d/%d",
 }
 
@@ -571,8 +571,7 @@ function Rules.goals(config: any, seen: any): { any }
 	local rebirth = config.rebirth
 	local cost = math.floor(rebirth.baseCost * rebirth.growth ^ seen.rebirths)
 	local multiplier = tostring(1 + rebirth.bonusPerRebirth * (seen.rebirths + 1))
-	local currency = rebirth.currency
-	local label = string.format(text.rebirth, Rules.abbreviate(cost), currency, multiplier)
+	local label = string.format(text.rebirth, multiplier, Rules.abbreviate(cost))
 	table.insert(queue, { id = `rebirth:{seen.rebirths}`, text = label, progress = toward(cost) })
 	local found, total = 0, #config.collection.collectibles
 	for _, pet in config.collection.collectibles do
@@ -642,6 +641,7 @@ function Rules.questReward(reward: any): string
 end
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
+	quests = "🎁 Quests", -- the present button: weeklies and challenges
 	need = "Need %s",
 	owned = "Owned",
 	go = "Go",
@@ -841,6 +841,28 @@ end
 -- per zone. `pot`/`reward` count un-multiplied trains — the server's gain path scales them.
 Rules.PINATA_TEXT = { name = "Storm Piñata", left = "%d hits" }
 Rules.OBBY = { chest = "ObbyChest" }
+-- Kite Race (#888): the lobby opens `lobby` seconds before each `every` boundary and the
+-- round starts on it; the podium pays `prizes` (finishing order) in `currency`.
+Rules.RACE_TEXT = {
+	title = "Kite Race",
+	lobby = "Race in %ds",
+	go = "GO!",
+	podium = { "1st", "2nd", "3rd" },
+	slow = "Ouch!",
+	boost = "Boost!",
+}
+function Rules.race(config: any, now: number): (boolean, number)
+	local race = Rules.minigames(config).race
+	if not race then
+		return false, 0
+	end
+	local into = now % race.every
+	return into >= race.every - race.lobby, race.every - into
+end
+function Rules.racePrizes(config: any): { any }
+	local race = Rules.minigames(config).race or {}
+	return { prizes = race.prizes or { 25, 15, 10 }, currency = race.currency }
+end
 function Rules.minigames(config: any): any
 	return config.minigames or {}
 end
