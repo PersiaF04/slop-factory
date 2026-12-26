@@ -43,9 +43,30 @@ function Flight.beacon(s: State, beacon: any, grounded: boolean): boolean
 	return true
 end
 
--- Server wiring while the sky is on. `models()` gives the island models; `progress(player,
+-- The chunk or island `part` is on: its PatchworkChunk model, or the list of roots that one
+-- island moves as (Patchwork.find's `models`), or nil on a seam or other ground.
+function Flight.place(part: Instance, models: { [string]: { any } }): any?
+	local chunk = part:FindFirstAncestorWhichIsA("Model")
+	if chunk and chunk:HasTag("PatchworkChunk") then
+		return chunk
+	end
+	for _, roots in models do
+		for _, root in roots do
+			if part:IsDescendantOf(root) then
+				return roots
+			end
+		end
+	end
+	return nil
+end
+
+-- Server wiring while the sky is on. `models()` gives each island's moving roots; `progress(player,
 -- kind)` feeds the quest hook.
-function Flight.wire(watch: any, models: () -> { [string]: any }, progress: (Player, string) -> ())
+function Flight.wire(
+	watch: any,
+	models: () -> { [string]: { any } },
+	progress: (Player, string) -> ()
+)
 	local Players = game:GetService("Players")
 	local states: { [Player]: State } = {}
 	local wired: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
@@ -56,18 +77,6 @@ function Flight.wire(watch: any, models: () -> { [string]: any }, progress: (Pla
 	local function grounded(player: Player): boolean
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		return humanoid ~= nil and humanoid.FloorMaterial ~= Enum.Material.Air
-	end
-	local function placeOf(part: Instance): any?
-		local chunk = part:FindFirstAncestorWhichIsA("Model")
-		if chunk and chunk:HasTag("PatchworkChunk") then
-			return chunk
-		end
-		for _, island in models() do
-			if part:IsDescendantOf(island) then
-				return island
-			end
-		end
-		return nil
 	end
 	local function hook(sky: Instance)
 		for _, beacon in sky:GetDescendants() do
@@ -100,7 +109,7 @@ function Flight.wire(watch: any, models: () -> { [string]: any }, progress: (Pla
 						params.FilterDescendantsInstances = { player.Character :: Instance }
 						local hit = on
 							and workspace:Raycast(root.Position, Vector3.new(0, -8, 0), params)
-						local place = hit and placeOf(hit.Instance)
+						local place = hit and Flight.place(hit.Instance, models())
 						if Flight.step(state(player), on, place, os.clock()) then
 							progress(player, "glideChunk")
 						end

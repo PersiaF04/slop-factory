@@ -1,4 +1,5 @@
 -- Patchwork Sky quest hooks (#981): glides between chunks and beacon chains, per player.
+local roblox = require("@lune/roblox")
 local Flight = require("../templates/simulator/src/server/PatchworkFlight")
 
 return function(t)
@@ -43,5 +44,25 @@ return function(t)
 		t.expect(not Flight.beacon(s, "b2", true), "grounded touch after landing")
 		Flight.step(s, false, nil, 3)
 		t.expect(Flight.beacon(s, "b1", false) and s.chain == 1, "a new chain")
+	end)
+
+	t.test("the ground underfoot is its chunk, or the island whose roots hold it", function()
+		local function part(parent: any): any
+			local p = roblox.Instance.new("Part")
+			p.Parent = parent
+			return p
+		end
+		local chunk = roblox.Instance.new("Model")
+		chunk:AddTag("PatchworkChunk")
+		local spawn, cliff, ground =
+			roblox.Instance.new("Model"), roblox.Instance.new("Model"), part(nil)
+		local models = { ["1_Hub"] = { spawn, cliff } }
+		t.expect(Flight.place(part(chunk), models) == chunk, "a chunk's patch")
+		t.expect(Flight.place(part(cliff), models) == models["1_Hub"], "any of the hub's roots")
+		t.expect(
+			Flight.place(part(spawn), models) == Flight.place(part(cliff), models),
+			"one island"
+		)
+		t.expect(Flight.place(ground, models) == nil, "elsewhere is no place")
 	end)
 end
