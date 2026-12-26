@@ -1,0 +1,47 @@
+-- Fuse machine (#888): the spec contract — validation, the dupe count a fuse needs, the
+-- weighted form pick, the shard payout and the save's `form` item field.
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+
+local Fuse = require("../templates/simulator/src/shared/Fuse")
+
+local spec = serde.decode("yaml", fs.readFile("games/kite-rush/spec.yaml"))
+
+return function(t)
+	t.test("the kite-rush block validates clean", function()
+		t.expect(#Fuse.validate(spec.fuse) == 0, "fuse")
+		t.expect(table.find(spec.currencies, "Shards") ~= nil, "Shards is a currency")
+	end)
+
+	t.test("validate rejects the shape breaks", function()
+		t.expect(#Fuse.validate({ count = 1, shards = 0, forms = spec.fuse.forms }) > 0, "one in")
+		t.expect(#Fuse.validate({
+			count = 5,
+			shards = 5,
+			forms = { spec.fuse.forms[1], spec.fuse.forms[1] },
+		}) > 0, "duplicate form")
+	end)
+
+	t.test("fuseable counts full duplicate sets over the save's inventory", function()
+		local data = { inventory = {} }
+		for i = 1, 5 do
+			data.inventory[`i{i}`] = { id = "storm_frog", equipped = false }
+		end
+		data.inventory.i6 = { id = "gale_moth", equipped = false }
+		local sets = Fuse.fuseable(spec.fuse, data)
+		t.expect(sets.storm_frog == 1, "five of a kind fuses once")
+		t.expect(sets.gale_moth == nil, "a single doesn't")
+		data.inventory.i7 = { id = "storm_frog", equipped = false }
+		t.expect(Fuse.fuseable(spec.fuse, data).storm_frog == 1, "six is still one set")
+	end)
+
+	t.test("the form pick rides the injected die", function()
+		t.expect(Fuse.form(spec.fuse, function()
+			return 0.5
+		end) == "golden", "common roll")
+		t.expect(Fuse.form(spec.fuse, function()
+			return 0.95
+		end) == "storm_charged", "rare roll")
+		t.expect(Fuse.power(spec.fuse, "storm_charged", 10) == 25, "the form's power applies")
+	end)
+end

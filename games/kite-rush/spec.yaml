@@ -23,7 +23,7 @@ saveVersion: 5
 # PKStudios experience. Main publishes to the Dev place; a v* tag publishes to Live (the start place players join).
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294, afkPlaceId: 87626095413100 }
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
-currencies: [Breeze, Gems, Static]
+currencies: [Breeze, Gems, Static, Shards]
 # The side games stand beside the hand-built map's hub (games/kite-rush/map), on its open
 # eastern side, linked by a bridge (#966 follow-up).
 world: { arcade: { x: 500, y: 100, z: 500 } }
@@ -211,6 +211,15 @@ workshop:
     - { id: bell_charm, name: Tin Bell, slot: charm, rarity: Common, bonus: 0.05 }
     - { id: acorn_charm, name: Lucky Acorn, slot: charm, rarity: Rare, bonus: 0.15 }
     - { id: pebble_charm, name: Thunder Pebble, slot: charm, rarity: Legendary, bonus: 0.4 }
+# Fuse machine (#888): five duplicates of one critter fuse into a rarer form and pay
+# Wind Shards (the Enchant altar's sink, next part). Shards come from fusing only, for
+# now — obby or piñata drops are an open question on #888.
+fuse:
+  count: 5
+  shards: 5 # a fuse's shard payout; placeholder — tune with the economy
+  forms:
+    - { id: golden, name: Golden, chance: 0.8, power: 1.5 }
+    - { id: storm_charged, name: Storm-Charged, chance: 0.2, power: 2.5 }
 codes:
   - { code: LIFTOFF, reward: { currency: Breeze, amount: 250 } }
   - { code: TAILWIND, reward: { pet: gale_moth } }
