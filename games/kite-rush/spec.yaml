@@ -24,7 +24,7 @@ saveVersion: 4
 publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294 }
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
 currencies: [Breeze, Gems]
-train: { currency: Breeze, base: 1, cooldown: 0.2 }
+train: { currency: Breeze, base: 1, cooldown: 0.2, gust: true }
 # Eight zones (#793; ids and names match the map). Each sells its own egg in Breeze; zones 6+
 # also need rebirths, so progress climbs on two axes. Tuned with `lune run tools/sim -- <spec>
 # --days 14`: Storm Peak in about an hour of play, Sunset Reef on day 3, Starfall Summit on day 13
