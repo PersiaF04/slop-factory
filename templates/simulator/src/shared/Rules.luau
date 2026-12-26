@@ -795,7 +795,49 @@ Rules.TEMPEST_TEXT = {
 	warn = "Sovereign raid in %d:%02d",
 	raid = "Raid on: %d:%02d",
 	shields = " · %d shields",
+	tab = "⚡ Tempest",
+	left = "Ends in %dd %02d:%02d",
+	hatch = "%d Heroic hatch",
+	title = '"%s" title',
+	hat = "the %s hat",
+	boost = "×%d Breeze %d min",
+	icons = {
+		glideChunk = "🧩",
+		earnEvent = "⚡",
+		beacons = "🗼",
+		shields = "🛡️",
+		raidWin = "👑",
+	},
 }
+
+-- An event.quests step can pay several of currency, hatch, title, hat and a {mult, minutes}
+-- boost at once; the card lists them all ("2,000 Static + \"Sky Stitcher\" title").
+function Rules.eventReward(reward: any): string
+	local parts = {}
+	if reward.currency then
+		table.insert(parts, `{Rules.abbreviate(reward.amount or 0)} {reward.currency}`)
+	end
+	if reward.hatch then
+		table.insert(parts, string.format(Rules.TEMPEST_TEXT.hatch, reward.hatch))
+	end
+	if reward.title then
+		table.insert(parts, string.format(Rules.TEMPEST_TEXT.title, reward.title))
+	end
+	if reward.hat then
+		table.insert(parts, string.format(Rules.TEMPEST_TEXT.hat, reward.hat))
+	end
+	if reward.boost then
+		table.insert(
+			parts,
+			string.format(
+				Rules.TEMPEST_TEXT.boost,
+				reward.boost.mult or 0,
+				reward.boost.minutes or 0
+			)
+		)
+	end
+	return table.concat(parts, " + ")
+end
 
 -- Whether Gust Hour runs at `now`, and the seconds until it starts or ends.
 function Rules.gust(now: number): (boolean, number)

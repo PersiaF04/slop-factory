@@ -1731,6 +1731,11 @@ roots.quests = questCard
 local questBody = section(questList, 2)
 local questTab = "daily"
 local questSlates: any = nil
+-- The Tempest questline (#981) rides the card as a third tab while the event runs;
+-- EventQuestSync pushes the slate, ClaimEventQuest pays a finished step once.
+local eventQuestSync = remotes:WaitForChild("EventQuestSync") :: RemoteEvent
+local claimEventRemote = remotes:WaitForChild("ClaimEventQuest") :: RemoteEvent
+local eventSlate: { any } = {}
 
 -- The tab row picks which slate fills the card; the reset countdown heads its rows.
 local tabRow = make("Frame", {
@@ -1744,14 +1749,26 @@ make("UIListLayout", {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, tabRow)
 local renderQuests: () -> () = function() end
-for i, span in Quests.SPANS do
-	local label = if span == "daily" then Rules.QUEST_TEXT.challenges else Rules.QUEST_TEXT.weekly
-	local tab = button(label, tabRow, function()
+local questTabs = { "daily", "weekly" }
+if Config.event then
+	table.insert(questTabs, "tempest")
+end
+local tabLabels = {
+	daily = Rules.QUEST_TEXT.challenges,
+	weekly = Rules.QUEST_TEXT.weekly,
+	tempest = Rules.TEMPEST_TEXT.tab,
+}
+local tempestTab: any = nil
+for i, span in questTabs do
+	local tab = button(tabLabels[span], tabRow, function()
 		questTab = span
 		renderQuests()
-	end, if span == "daily" then HUE.goals else HUE.zone)
-	local wrap = tab.Parent :: any -- two half-width tabs in the row
-	wrap.Size, wrap.LayoutOrder = UDim2.new(0.5, -4, 1, 0), i
+	end, if span == "tempest" then HUE.rebirth elseif span == "daily" then HUE.goals else HUE.zone)
+	local wrap = tab.Parent :: any -- the wrap orders and sizes the tab
+	wrap.Size, wrap.LayoutOrder = UDim2.new(1 / #questTabs, -8, 1, 0), i
+	if span == "tempest" then
+		tempestTab = wrap
+	end
 end
 
 -- Red count on the present button: picks a tap can claim right now, over both slates.
@@ -1783,6 +1800,23 @@ renderQuests = function()
 			end
 		end
 	end
+	local eventOn, eventLeft = false, 0
+	if Config.event then
+		eventOn, eventLeft = Rules.event(Config, os.time(), game.PlaceId)
+	end
+	if tempestTab then
+		tempestTab.Visible = eventOn -- the tab folds away between event windows
+	end
+	if questTab == "tempest" and not eventOn then
+		questTab = "daily"
+	end
+	if eventOn then
+		for _, q in eventSlate do
+			if q.done and not q.claimed then
+				claimable += 1
+			end
+		end
+	end
 	questBadge.Visible = claimable > 0
 	questBadge.Text = `{claimable}`
 	for _, child in questBody:GetChildren() do
@@ -1791,6 +1825,58 @@ renderQuests = function()
 		end
 	end
 	local text = Rules.QUEST_TEXT
+	if questTab == "tempest" then
+		heading(
+			questBody,
+			0,
+			string.format(
+				Rules.TEMPEST_TEXT.left,
+				eventLeft // 86400,
+				(eventLeft % 86400) // 3600,
+				(eventLeft % 3600) // 60
+			)
+		)
+		for i, q in eventSlate do
+			local goal = `{q.text} → {Rules.eventReward(q.reward)}`
+			if q.claimed then
+				infoRow(questBody, i, text.icons.done, `{goal} — {text.claimed}`, HUE.locked)
+			elseif q.done then
+				local row = button(
+					`{text.claim}: {Rules.eventReward(q.reward)}`,
+					questBody,
+					function()
+						claimEventRemote:FireServer(q.id)
+						sfx.play("buy")
+						Feedback.play(
+							gui,
+							"Quest",
+							"reward",
+							{
+								amount = q.reward.amount or 0,
+								target = presentButton,
+								settings = settings,
+								quiet = true,
+							}
+						)
+					end,
+					HUE.train
+				)
+				local wrap = row.Parent :: any -- order sits on the wrap, as button() returns the face
+				wrap.LayoutOrder = i
+			else
+				local icon = Rules.TEMPEST_TEXT.icons[q.kind] or "⭐"
+				infoRow(
+					questBody,
+					i,
+					icon,
+					`{goal}   {math.floor(q.got)}/{q.goal}`,
+					HUE.goals,
+					q.got / q.goal
+				)
+			end
+		end
+		return
+	end
 	heading(
 		questBody,
 		0,
@@ -1832,6 +1918,12 @@ renderQuests = function()
 end
 questSync.OnClientEvent:Connect(function(slates)
 	questSlates = slates
+	renderQuests()
+end)
+eventQuestSync.OnClientEvent:Connect(function(rows)
+	if type(rows) == "table" then
+		eventSlate = rows
+	end
 	renderQuests()
 end)
 
@@ -2219,6 +2311,7 @@ end
 -- The raid lane pushes {phase, left, shields, total} on RaidSync (#990); until it does the
 -- banner rides the shared clock and just skips the shields count.
 local raidState: any = nil
+local lastEventOn = false -- a window flip repaints the quest card's Tempest tab
 local raidSync = remotes:FindFirstChild("RaidSync")
 if raidSync then
 	(raidSync :: RemoteEvent).OnClientEvent:Connect(function(state)
@@ -2266,6 +2359,10 @@ task.spawn(function()
 		local eventOn, left = Rules.event(Config, now, game.PlaceId)
 		if staticPill then
 			staticPill.Visible = eventOn
+		end
+		if eventOn ~= lastEventOn then
+			lastEventOn = eventOn
+			renderQuests()
 		end
 		local days = function(s: number)
 			return s // 86400, (s % 86400) // 3600, (s % 3600) // 60
