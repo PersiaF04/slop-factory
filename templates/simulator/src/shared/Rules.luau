@@ -109,6 +109,11 @@ function Rules.eggCost(config: any, egg: any, data: any): number
 	local fresh = (data.hatched or 0) == 0 and next(data.inventory or {}) == nil
 	return if first and fresh and egg.id == config.zones[1].id then first else egg.cost
 end
+-- What a buy charges: a roll pays Rules.eggCost; a chosen pet bought outright (the paid
+-- random item path) is priced from the egg's full cost, so it is never cheap.
+function Rules.rollCost(config: any, egg: any, data: any, choice: string?): number
+	return if choice then egg.cost else Rules.eggCost(config, egg, data)
+end
 
 -- Buys one egg: checks for inventory room (or a spare to let go, Rules.spare) first, then
 -- spends the price (`cost`, the egg's by default, in `currency`, egg.currency by default), then
@@ -143,7 +148,11 @@ function Rules.hatch(
 	if spare then
 		inventory:remove(data, spare)
 	end
-	return inventory:add(data, roll())
+	local uid, why = inventory:add(data, roll())
+	if uid then
+		data.hatched = (data.hatched or 0) + 1 -- ends the first-hatch price (Rules.eggCost)
+	end
+	return uid, why
 end
 
 -- One perk summed over the passes the player owns (`owns(passId)`): a number adds itself and
@@ -214,8 +223,8 @@ function Rules.autoHatch(
 	fast: boolean
 ): string
 	local cost = math.huge
-	for _, egg in Rules.eggs(config) do
-		cost = if egg.id == eggId then egg.cost else cost
+	for _, egg in Rules.eggs(config) do -- the price a tap would pay now, first hatch included
+		cost = if egg.id == eggId then Rules.eggCost(config, egg, data) else cost
 	end
 	local currency = config.egg.currency
 	if not owned or not Rules.isUnlocked(config, data, eggId) then
