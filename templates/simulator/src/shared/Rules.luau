@@ -847,7 +847,8 @@ function Rules.redeem(config: any, data: any, input: any, now: number): { [strin
 end
 
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
--- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed.
+-- offline earnings on the first v2 join); v3 the training upgrade level; v4 redeemed; v5 the
+-- Kite Workshop's parts and crafted kites (#852).
 Rules.migrations = {
 	[1] = function(data: any): any
 		data.daily = data.daily or { day = -2, streak = 0 }
@@ -860,6 +861,10 @@ Rules.migrations = {
 	end,
 	[3] = function(data: any): any -- v4: redeem codes, none used yet
 		data.redeemed = data.redeemed or {}
+		return data
+	end,
+	[4] = function(data: any): any -- v5: Kite Workshop, no parts or kites yet
+		data.parts, data.kites = data.parts or {}, data.kites or {}
 		return data
 	end,
 }
@@ -906,6 +911,8 @@ function Rules.defaults(config: any): { [string]: any }
 		lastSeen = 0,
 		upgrade = 0,
 		redeemed = {},
+		parts = {},
+		kites = {},
 	}
 end
 
