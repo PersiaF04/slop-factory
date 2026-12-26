@@ -23,13 +23,17 @@ local function face(env: Env, node: any, fill: string, radius: number)
 	local corner = rbx.Instance.new("UICorner")
 	corner.CornerRadius = rbx.UDim.new(0, radius)
 	corner.Parent = node
-	local grad = rbx.Instance.new("UIGradient")
-	grad.Rotation = 90
-	grad.Color = rbx.ColorSequence.new({
-		rbx.ColorSequenceKeypoint.new(0, color(env, Theme.lift(fill, 0.22))),
-		rbx.ColorSequenceKeypoint.new(1, color(env, fill)),
-	})
-	grad.Parent = node
+	-- A UIGradient also tints a node's text, so labels and buttons keep a solid fill (white
+	-- text stays white) and only plain frames get the lighter top.
+	if node.ClassName ~= "TextButton" and node.ClassName ~= "TextLabel" then
+		local grad = rbx.Instance.new("UIGradient")
+		grad.Rotation = 90
+		grad.Color = rbx.ColorSequence.new({
+			rbx.ColorSequenceKeypoint.new(0, color(env, Theme.lift(fill, 0.22))),
+			rbx.ColorSequenceKeypoint.new(1, color(env, fill)),
+		})
+		grad.Parent = node
+	end
 	local stroke = rbx.Instance.new("UIStroke")
 	stroke.Thickness, stroke.Color = theme.stroke, color(env, theme.outline)
 	stroke.ApplyStrokeMode = rbx.Enum.ApplyStrokeMode.Border

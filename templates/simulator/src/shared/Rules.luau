@@ -210,7 +210,7 @@ end
 -- Session summary (#295 part 20): what this session earned, then how close the next zone (or,
 -- with every zone open, the next rebirth) is; one tap away whenever the player pauses.
 Rules.SESSION =
-	{ button = "Session", hatched = "pets hatched", rebirths = "rebirths", rebirth = "Rebirth" }
+	{ button = "Goals", hatched = "pets hatched", rebirths = "rebirths", rebirth = "Rebirth" }
 function Rules.session(): { earned: number, hatched: number, rebirths: number }
 	return { earned = 0, hatched = 0, rebirths = 0 }
 end

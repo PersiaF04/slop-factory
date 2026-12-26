@@ -2,6 +2,8 @@
 -- Simulator HUD slots (device/Fit): the Scale size, position and anchor of every on-screen
 -- element. The client places each through Fit.apply, and the scorecard's Devices item
 -- (#295) lays them out at phone, tablet and console. Buttons are 44+ pt tap targets.
+-- The middle of the screen stays clear for the character: balances sit top-left, menus in a
+-- left column, the one goal and the big Train button along the bottom (#778).
 
 local function slot(w: number, h: number, x: number, y: number, ax: number, ay: number): any
 	return { size = { w, h }, pos = { x, y }, anchor = { ax, ay } }
@@ -14,28 +16,37 @@ local function tap(w: number, h: number, x: number, y: number): any
 end
 
 -- A measured line (#722): Fit fails it when its 40 characters clip or it overlaps.
-local function line(y: number): any
-	local s = slot(0.9, 0.06, 0.5, y, 0.5, 0)
+local function line(w: number, y: number): any
+	local s = slot(w, 0.05, 0.5, y, 0.5, 0)
 	s.text = { 40 }
 	return s
 end
 
-local panel = slot(0.9, 0.4, 0.5, 0.42, 0.5, 0)
+-- The open menu card, centred; the client caps its width so it never spans a wide screen.
+local panel = slot(0.9, 0.62, 0.5, 0.52, 0.5, 0.5)
 panel.text = { 30 }
 
-local goals = slot(0.4, 0.045, 0.5, 0.1, 0.5, 0)
-goals.step, goals.count = { 0, 0.05 }, 3 -- GoalRail.MAX_SLOTS
+-- One goal, right above Train: the next thing to do, nothing more.
+local goals = slot(0.4, 0.045, 0.5, 0.8, 0.5, 1)
+goals.step, goals.count = { 0, -0.05 }, 1
+
+-- The left menu column, top to bottom.
+local function menu(i: number): any
+	return tap(0.15, 0.08, 0.095, 0.34 + i * 0.115)
+end
 
 return {
-	bar = slot(0.6, 0.07, 0.5, 0.02, 0.5, 0),
+	bar = slot(0.4, 0.06, 0.02, 0.02, 0, 0), -- balance pills, top-left
+	notice = line(0.5, 0.1), -- one at a time: reveal, rare pulls, spin, away, daily, Gust Hour
+	hint = line(0.6, 0.17), -- OnboardingHint
 	goals = goals,
-	hint = line(0.28), -- OnboardingHint
-	notice = line(0.35), -- one at a time: reveal, rare pulls, spin, away, daily, Gust Hour
-	panel = panel, -- the open menu panel; its rows are 44 pt
-	session = slot(0.4, 0.2, 0.5, 0.45, 0.5, 0.5),
-	combo = slot(0.24, 0.05, 0.5, 0.82, 0.5, 1),
-	spinOdds = slot(0.16, 0.1, 0.1, 0.74, 0.5, 1),
-	train = tap(0.3, 0.14, 0.5, 0.97),
-	sessionButton = tap(0.16, 0.09, 0.74, 0.97),
-	spin = tap(0.12, 0.09, 0.1, 0.84),
+	panel = panel, -- the open menu card; its rows are 44 pt
+	session = slot(0.9, 0.4, 0.5, 0.5, 0.5, 0.5),
+	combo = slot(0.24, 0.04, 0.5, 0.735, 0.5, 1),
+	shopButton = menu(1),
+	petsButton = menu(2),
+	sessionButton = menu(3),
+	spin = menu(4),
+	spinOdds = slot(0.2, 0.12, 0.17, 0.72, 0, 1),
+	train = tap(0.3, 0.13, 0.5, 0.97),
 }
