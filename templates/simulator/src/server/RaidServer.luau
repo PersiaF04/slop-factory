@@ -145,9 +145,11 @@ function RaidServer.start(ctx: any)
 			local data = ctx.saves.get(player)
 			return if data then ctx.gainOf(player, data) * Rules.OFFLINE.trainsPerSecond else 0
 		end,
-		canDive = function(player) -- the event kites lane records owned kites by id
+		canDive = function(player) -- only while the owned Hammer is the flown event kite
 			local data = ctx.saves.get(player)
-			return data ~= nil and data.eventKites ~= nil and data.eventKites.hammer ~= nil
+			return data ~= nil
+				and data.eventKite == "hammer"
+				and (data.eventKites or {}).hammer == true
 		end,
 		spawn = function(count)
 			if shieldModel then

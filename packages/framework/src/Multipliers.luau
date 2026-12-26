@@ -1,13 +1,15 @@
 --!strict
 -- Multiplier stack. Bonuses within one source add up (+0.5 and +0.25 pets = x1.75);
 -- sources multiply together (pass x2 * rebirth x1.5 * pets x1.75 * event x1 * friends x1.2 *
--- upgrades x1.6, a template's own buyable track * combo x1.25, a hands-on momentum streak).
+-- upgrades x1.6, a template's own buyable track * combo x1.25, a hands-on momentum streak
+-- * eventKite x2, a flown event kite).
 
 export type Stack = { [string]: { number } }
 
 local Multipliers = {}
 
-Multipliers.SOURCES = { "pass", "rebirth", "pet", "event", "friend", "upgrade", "combo", "kite" }
+Multipliers.SOURCES =
+	{ "pass", "rebirth", "pet", "event", "friend", "upgrade", "combo", "kite", "eventKite" }
 
 function Multipliers.total(stack: Stack): number
 	local total = 1
