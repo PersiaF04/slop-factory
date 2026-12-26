@@ -1346,7 +1346,7 @@ remotes:WaitForChild("EggFumble").OnClientEvent:Connect(function()
 end)
 
 -- Index panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
-heading(petsPanel, 0, "Your critters - tap to equip")
+local petsHeading = heading(petsPanel, 0, "Your critters - tap to equip")
 local pets = section(petsPanel, 1)
 grid(pets)
 local items, trade, seenSync = {}, nil, false
@@ -1369,6 +1369,12 @@ local function refreshPets()
 			child:Destroy()
 		end
 	end
+	-- The real equip total (base + rebirth perks + Pet Slots pass), from the server (#989).
+	local worn, total = 0, player:GetAttribute("EquipSlots") or Config.inventory.slots
+	for _, item in items do
+		worn += if item.equipped then 1 else 0
+	end
+	petsHeading.Text = string.format(Rules.HUD_TEXT.equipped, worn, total)
 	for uid, item in items do
 		local offered = trade and table.find(trade.mine, uid)
 		local name = Rules.petName(Config, item.id)
@@ -1488,7 +1494,13 @@ local function reveal(item: any)
 	local hex = RewardFx.rarityColour(rarities, pet.rarity)
 	note("reveal", "?", hex)
 	task.delay(
-		Accessibility.tween(settings, RewardFx.revealSeconds(rarities, pet.rarity)),
+		Accessibility.tween(
+			settings,
+			Rules.hatchReveal( -- Fast Hatch halves the reveal
+				RewardFx.revealSeconds(rarities, pet.rarity),
+				player:GetAttribute("FastHatch") == true
+			)
+		),
 		function()
 			note("reveal", `{pet.rarity}: {pet.name}`, hex, 2)
 		end
@@ -1518,6 +1530,7 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	seenSync, items = true, synced or {}
 	refreshPets()
 end)
+player:GetAttributeChangedSignal("EquipSlots"):Connect(refreshPets)
 remotes.TradeSync.OnClientEvent:Connect(function(view)
 	if view and not trade and not petsCard.Visible then
 		Panels.toggle(roots, "pets") -- a trade opened: show what is on offer
