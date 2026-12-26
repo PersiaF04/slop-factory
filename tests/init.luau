@@ -68,6 +68,7 @@ local SPECS = {
 	CollectorWorld = require("./CollectorWorld.spec"),
 	GrowWorld = require("./GrowWorld.spec"),
 	SimulatorWorld = require("./SimulatorWorld.spec"),
+	SimulatorSpace = require("./SimulatorSpace.spec"),
 	Rush = require("./Rush.spec"),
 	MiniGames = require("./MiniGames.spec"),
 	Pinata = require("./Pinata.spec"),
