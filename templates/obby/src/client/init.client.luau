@@ -42,7 +42,8 @@ local env = {
 		ColorSequence = ColorSequence,
 		ColorSequenceKeypoint = ColorSequenceKeypoint,
 	},
-	theme = Theme.fromSpec(Config.theme, style),
+	-- A fresh literal: the sealed Config table lacks Palette's optional `secondary`.
+	theme = Theme.fromSpec({ primary = Config.theme.primary, accent = Config.theme.accent }, style),
 	tweens = game:GetService("TweenService"),
 }
 
@@ -95,6 +96,10 @@ local function label(props: { [string]: any }, slot: any?, i: number?): any
 		Ui.ink(env, l, "body")
 		Ui.lively(env, l)
 	elseif l:IsA("TextLabel") then
+		-- The audience tier's border outline (#208); buttons get the theme's from Ui.face.
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness, stroke.ApplyStrokeMode, stroke.Parent =
+			style.outline, Enum.ApplyStrokeMode.Border, l
 		Ui.ink(env, l, "body")
 	end
 	return l
