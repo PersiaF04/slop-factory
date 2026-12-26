@@ -77,6 +77,7 @@ local Patchwork = require(script.Patchwork)
 local SpawnPerks = require(script.SpawnPerks)
 local Gifts = require(script.Gifts)
 local SpawnBoards = require(script.SpawnBoards)
+local Hurricane = require(script.Hurricane)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -235,6 +236,7 @@ end
 -- Product hooks that never yield: income is cached each second, the raid is set once built.
 local incomeOf: { [Player]: number } = {}
 local raidLive: any = nil
+local storm: any = nil -- MEGA HURRICANE (#888), once built
 local spinActions = Rules.actions(Config, spinDay, {
 	income = function(player)
 		return incomeOf[player] or Rules.OFFLINE.trainsPerSecond
@@ -242,6 +244,14 @@ local spinActions = Rules.actions(Config, spinDay, {
 	raidOn = function()
 		return raidLive ~= nil and raidLive.state(os.time()).phase == "on"
 	end,
+	-- Skip the Wait (#888): only a game with a storm takes it; others refund it.
+	skipHurricane = if Rules.hurricane(Config)
+		then function()
+			if storm then
+				storm.skip(os.time())
+			end
+		end
+		else nil,
 	pay = function(player, data, currency, amount)
 		local delta = { currency = currency, amount = amount, reason = "IAP" }
 		return (economy:apply(player, data, delta))
@@ -413,6 +423,9 @@ local function gainOf(player: Player, data: any, combo: number?): number
 		table.insert(stack.event, 1) -- the 2× Breeze 15m product
 	end
 	stack.friend = { social.bonus(player) }
+	if storm and storm.on then
+		table.insert(stack.event, (Rules.hurricane(Config) :: any).boost) -- x5 Breeze (#888)
+	end
 	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
 end
 
@@ -1575,6 +1588,29 @@ for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
 	event.Parent = remotes
 end
 Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
+
+-- MEGA HURRICANE (#888): the storm clock publishes HurricaneAt/HurricaneEnds, and while a
+-- storm runs gainOf adds its boost (x5 Breeze).
+local hurricane: any = Rules.hurricane(Config)
+if hurricane then
+	storm = Hurricane.new(Config, Rules, {
+		roll = function()
+			return rng:NextNumber()
+		end,
+		publish = function(at, ends)
+			workspace:SetAttribute("HurricaneAt", at)
+			workspace:SetAttribute("HurricaneEnds", ends)
+		end,
+		start = function() end,
+		finish = function() end,
+	}, os.time())
+	task.spawn(function()
+		while true do
+			storm.tick(os.time())
+			task.wait(1)
+		end
+	end)
+end
 
 -- Spawn boards (#888): the friend sign, the next-update countdown and the rebirth board's
 -- top-3 statues around the live spawn pad. The countdown ticks each second, statues each minute.
