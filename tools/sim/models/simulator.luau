@@ -1,5 +1,6 @@
--- Simulator genre model for the economy simulator: train in the best open zone, buy zones, hatch
--- eggs while a hatch can still improve the equipped pets, buy training upgrades (reset on rebirth),
+-- Simulator genre model for the economy simulator: train in the best open zone, buy zones (once
+-- their rebirths are reached), hatch any owned zone's egg while a hatch can still improve the
+-- equipped pets, buy training upgrades (reset on rebirth),
 -- rebirth for a lasting multiplier.
 -- Uses the template's own Rules so the sim and the game cannot drift apart.
 local Multipliers = require("../../../packages/framework/src/Multipliers")
@@ -8,34 +9,42 @@ local Rules = require("../../../templates/simulator/src/shared/Rules")
 
 local Model = {}
 
--- Seeded roll over the rarity weights, then a collectible of that rarity: same run, same report.
-local function roller(config: any): () -> number
+-- The rarest odds a greedy player still hatches for (1%).
+Model.CHASE = 0.01
+
+-- Seeded roll over one egg's rarity weights, then a collectible of that rarity: same run, same
+-- report. `pool` is Rules.eggPool's { rarities, collectibles }.
+local function roller(pool: any): () -> number
 	local seed, total = 7, 0
-	for _, rarity in config.collection.rarities do
+	for _, rarity in pool.rarities do
 		total += rarity.weight
 	end
 	return function()
 		seed = (seed * 1103515245 + 12345) % 2147483648
 		local high = seed // 65536 -- the LCG's low bits repeat quickly
 		local pick, chosen = high % total, nil
-		for _, rarity in config.collection.rarities do
+		for _, rarity in pool.rarities do
 			pick -= rarity.weight
 			if pick < 0 then
 				chosen = rarity.name
 				break
 			end
 		end
-		local pool = {}
-		for _, item in config.collection.collectibles do
+		local bonuses = {}
+		for _, item in pool.collectibles do
 			if item.rarity == chosen then
-				table.insert(pool, item.bonus or 0)
+				table.insert(bonuses, item.bonus or 0)
 			end
 		end
-		return if #pool > 0 then pool[high % #pool + 1] else 0
+		return if #bonuses > 0 then bonuses[high % #bonuses + 1] else 0
 	end
 end
 
 function Model.start(config: any, player: any): any
+	local rolls = {}
+	for _, egg in Rules.eggs(config) do
+		rolls[egg.id] = roller(Rules.eggPool(config, egg.id))
+	end
 	return {
 		config = config,
 		balance = 0,
@@ -44,7 +53,7 @@ function Model.start(config: any, player: any): any
 		zones = {},
 		pets = {}, -- equipped bonuses, best first (players drop the rest, so capacity is ignored)
 		clicks = math.min(player.clicksPerSecond, 1 / config.train.cooldown),
-		roll = roller(config),
+		rolls = rolls, -- one seeded roll per egg
 	}
 end
 
@@ -69,8 +78,10 @@ end
 
 function Model.goals(state: any): { any }
 	local config, goals = state.config, {}
+	local owned = { zones = state.zones }
 	for _, zone in config.zones do
-		if not Rules.isUnlocked(config, { zones = state.zones }, zone.id) then
+		local gated = state.rebirths < (zone.rebirths or 0) -- not for sale yet: no goal
+		if not gated and not Rules.isUnlocked(config, owned, zone.id) then
 			table.insert(goals, {
 				name = `zone {zone.id}`,
 				cost = zone.cost,
@@ -80,22 +91,34 @@ function Model.goals(state: any): { any }
 			})
 		end
 	end
-	local top = 0
-	for _, item in config.collection.collectibles do
-		top = math.max(top, item.bonus or 0)
-	end
-	if #state.pets < config.inventory.slots or state.pets[#state.pets] < top then
-		table.insert(goals, {
-			name = config.egg.name,
-			cost = config.egg.cost,
-			buy = function(s)
-				table.insert(s.pets, s.roll())
-				table.sort(s.pets, function(a, b)
-					return a > b
-				end)
-				s.pets[config.inventory.slots + 1] = nil
-			end,
-		})
+	-- Each egg in an owned zone, while one of its pets could still beat the worst one equipped.
+	-- Pets rarer than Model.CHASE odds (a Mythic) are a lottery, not a step the curve waits on.
+	for _, egg in Rules.eggs(config) do
+		local pool, top, total = Rules.eggPool(config, egg.id), 0, 0
+		for _, rarity in pool.rarities do
+			total += rarity.weight
+		end
+		for _, item in pool.collectibles do
+			for _, rarity in pool.rarities do
+				if rarity.name == item.rarity and rarity.weight / total >= Model.CHASE then
+					top = math.max(top, item.bonus or 0)
+				end
+			end
+		end
+		local room = #state.pets < config.inventory.slots or state.pets[#state.pets] < top
+		if room and Rules.isUnlocked(config, owned, egg.id) then
+			table.insert(goals, {
+				name = egg.name,
+				cost = egg.cost,
+				buy = function(s)
+					table.insert(s.pets, s.rolls[egg.id]())
+					table.sort(s.pets, function(a, b)
+						return a > b
+					end)
+					s.pets[config.inventory.slots + 1] = nil
+				end,
+			})
+		end
 	end
 	table.insert(goals, {
 		name = `{config.upgrade.name} {state.upgrade + 1}`,
