@@ -194,6 +194,7 @@ function LeaderboardPanel.mount(remotes: any, config: Config, host: Host)
 			title = strings.open,
 			keyboard = { ui.enum("KeyCode", config.openKey or "L") },
 			gamepad = { ui.enum("KeyCode", config.openPad or "ButtonX") },
+			menu = host.menu,
 		}, function(state) -- on the press only: the release would close it again
 			if state == began then
 				toggle()

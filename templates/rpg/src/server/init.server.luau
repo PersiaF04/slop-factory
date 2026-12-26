@@ -253,6 +253,16 @@ local function retire(owner: Player)
 	end
 end
 
+-- Whether `owner` still has a run going: a boss of theirs is alive.
+local function running(owner: Player): boolean
+	for _, entry in enemies do
+		if entry.run and entry.run.owner == owner then
+			return true
+		end
+	end
+	return false
+end
+
 local function vector(origin: { number }): Vector3
 	return Vector3.new(origin[1], origin[2], origin[3])
 end
@@ -321,11 +331,13 @@ local function kill(player: Player, data: any, body: BasePart)
 	if entry.run then
 		moments.mark("boss-kill", entry.enemy.id, player) -- the dungeon boss fell
 		openChest(entry.run)
-		-- The walled arena has no way out: after the chest, everyone in it goes back to the gate.
+		-- The walled arena has no way out: after the chest, everyone in it goes back to the gate,
+		-- except players whose own run there is still going (runs share the arena).
 		local dungeon = entry.run.dungeon
 		task.delay(3, function()
 			for _, member in Players:GetPlayers() do
-				if member.Character and near(member, vector(dungeon.arena), World.ARENA) then
+				local inside = member.Character and near(member, vector(dungeon.arena), World.ARENA)
+				if inside and not running(member) then
 					member.Character:PivotTo(
 						CFrame.new(vector(dungeon.origin) - Vector3.new(0, 0, 6))
 					)

@@ -171,6 +171,7 @@ function AccessibilityPanel.mount(remotes: any, strings: Strings?, style: Host)
 			title = ui.open,
 			keyboard = { AccessibilityPanel.ui.key("F4") },
 			gamepad = { AccessibilityPanel.ui.key("ButtonY") },
+			menu = host.menu,
 		}, function(state) -- on the press only: the release would close it again
 			if state == began then
 				toggle()
