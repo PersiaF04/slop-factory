@@ -1,5 +1,6 @@
--- World rewards (#777): a SecretChest pays its delta once per save and the last chest
--- awards "explorer"; a Lookout awards "lookout".
+-- World rewards and gates (#777): a SecretChest pays its delta once per save and the
+-- last chest awards "explorer"; a Lookout awards "lookout"; a ZoneGate opens only for
+-- players whose `unlocked` accepts the zone, per character part.
 local Behaviours = require("../packages/framework/src/world/Behaviours")
 
 local function part(attrs: { [string]: any })
@@ -12,6 +13,19 @@ local function part(attrs: { [string]: any })
 	return attrs
 end
 
+local PIECE = {
+	IsA = function(_, class)
+		return class == "BasePart"
+	end,
+}
+local function player(uid: number, pieces: { any })
+	return { UserId = uid, Character = {
+		GetDescendants = function()
+			return pieces
+		end,
+	} }
+end
+
 -- A rig with a save table, recording fakes, and a tagged-part list per tag.
 local function rig(tagged: { [string]: { any } })
 	local log = {}
@@ -22,6 +36,15 @@ local function rig(tagged: { [string]: { any } })
 			end,
 		},
 		players = {},
+		rbx = {
+			Instance = {
+				new = function(class)
+					local link = { class = class }
+					table.insert(log, link)
+					return link
+				end,
+			},
+		},
 		data = function()
 			return log.data
 		end,
@@ -40,6 +63,9 @@ local function rig(tagged: { [string]: { any } })
 		end,
 		toast = function(_, text)
 			table.insert(log, text)
+		end,
+		unlocked = function(_, zone)
+			return zone == 2
 		end,
 		now = os.clock,
 		delay = function() end,
@@ -67,5 +93,17 @@ return function(t)
 		log.data = {}
 		b.reach({})
 		t.expect(log[#log] == "lookout", "lookout badge awarded")
+	end)
+
+	t.test("an unlocked ZoneGate links each character part once", function()
+		local gate = part({ zone = 2 })
+		local b, log = rig({ ZoneGate = { gate, part({ zone = 3 }) } })
+		local who = player(9, { PIECE, PIECE })
+		local zones = b.pass(who)
+		t.expect(#zones == 1 and zones[1] == 2, "only the unlocked zone opens")
+		t.expect(#log == 2, "one constraint per character part")
+		t.expect(log[1].class == "NoCollisionConstraint" and log[1].Part0 == gate, "gate linked")
+		t.expect(gate["Open9"] == true, "gate marked for the client fade")
+		t.expect(#b.pass(who) == 0, "the gate does not reopen")
 	end)
 end
