@@ -77,6 +77,15 @@ return function(t)
 		t.expect(string.find(unknown, "workshop.parts[1].rarity", 1, true) ~= nil, unknown)
 	end)
 
+	t.test("a rings: block whose trails would overlap fails with the field (#852)", function()
+		local spec = serde.decode("yaml", SAMPLE)
+		t.expect(#select(2, Spec.parse(serde.encode("yaml", spec), "simulator")) == 0, "as shipped")
+		spec.rings.open = spec.rings.every
+		local errors =
+			table.concat(select(2, Spec.parse(serde.encode("yaml", spec), "simulator")), "; ")
+		t.expect(string.find(errors, "rings.open: must be under every", 1, true) ~= nil, errors)
+	end)
+
 	t.test("invalid specs fail with the field name", function()
 		for _, case in
 			{
