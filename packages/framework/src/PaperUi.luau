@@ -122,7 +122,7 @@ PaperUi.TUG = 4 -- px a pressed kite is pulled down its string
 -- fly back. Returns the wrapper, the TextButton and `flutter(t, wind)` to swing it.
 function PaperUi.kiteButton(
 	env: Ui.Env,
-	opts: { name: string, text: string, onTap: (() -> ())? }
+	opts: { name: string, text: string, onTap: (() -> ())?, under: boolean? }
 ): (any, any, (number, number) -> ())
 	local rbx, theme = env.rbx, env.theme
 	local wrap = rbx.Instance.new("Frame")
@@ -132,26 +132,36 @@ function PaperUi.kiteButton(
 	Ui.face(env, kite, theme.primary, 2)
 	kite.AnchorPoint, kite.Rotation = rbx.Vector2.new(0.5, 0.5), 45
 	-- A square at 0.7 of the button turned 45 degrees spans its full width corner to corner.
-	kite.Position, kite.Size = rbx.UDim2.fromScale(0.5, 0.5), rbx.UDim2.fromScale(0.7, 0.7)
+	-- `under` shrinks the kite into the top square and bottom-aligns the label in the strip
+	-- below it — for menu slots too wide for a full diamond (#962 lesson: labels never spill).
+	if opts.under then
+		kite.Position, kite.Size = rbx.UDim2.fromScale(0.5, 0.34), rbx.UDim2.fromScale(0.55, 0.55)
+	else
+		kite.Position, kite.Size = rbx.UDim2.fromScale(0.5, 0.5), rbx.UDim2.fromScale(0.7, 0.7)
+	end
 	local square = rbx.Instance.new("UIAspectRatioConstraint")
 	square.Parent, kite.Parent = kite, wrap
 	local bow = strip(env, wrap, theme.accent, 0, 0, 8, 8)
 	bow.Name, bow.AnchorPoint = "Bow", rbx.Vector2.new(0.5, 0)
-	bow.Position = rbx.UDim2.fromScale(0.5, 1)
+	bow.Position = rbx.UDim2.fromScale(0.5, if opts.under then 0.72 else 1)
 	local b = rbx.Instance.new("TextButton")
 	b.BackgroundTransparency, b.Text = 1, opts.text
 	b.Size = rbx.UDim2.fromScale(1, 1)
+	if opts.under then
+		b.TextYAlignment = rbx.Enum.TextYAlignment.Bottom
+	end
 	Ui.ink(env, b, "body")
 	if opts.onTap then
 		Ui.on(env, b, "Activated", opts.onTap)
 	end
+	local centre = kite.Position
 	Ui.on(env, b, "InputBegan", function(input: any)
 		if input.UserInputState == rbx.Enum.UserInputState.Begin then
-			kite.Position = rbx.UDim2.new(0.5, 0, 0.5, PaperUi.TUG)
+			kite.Position = centre + rbx.UDim2.fromOffset(0, PaperUi.TUG)
 		end
 	end)
 	Ui.on(env, b, "InputEnded", function()
-		kite.Position = rbx.UDim2.fromScale(0.5, 0.5)
+		kite.Position = centre
 	end)
 	Ui.lively(env, b)
 	b.Parent = wrap

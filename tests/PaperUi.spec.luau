@@ -108,6 +108,27 @@ return function(t)
 		t.expect(math.abs(kite.Rotation - 45) < 1e-4, "still in calm air")
 	end)
 
+	t.test("under: the kite sits in the top square, the label in the strip below (#962)", function()
+		local wrap, b = PaperUi.kiteButton(env, { name = "Shop", text = "Shop", under = true })
+		local kite = wrap:FindFirstChild("Kite")
+		t.expect(math.abs(kite.Position.Y.Scale - 0.34) < 1e-6, "kite rides the upper square")
+		t.expect(math.abs(kite.Size.X.Scale - 0.55) < 1e-6, "and leaves the strip clear")
+		t.expect(b.TextYAlignment == roblox.Enum.TextYAlignment.Bottom, "the label sits under it")
+		t.expect(
+			math.abs(wrap:FindFirstChild("Bow").Position.Y.Scale - 0.72) < 1e-6,
+			"bow between kite and text"
+		)
+		fire(b, "InputBegan", { UserInputState = roblox.Enum.UserInputState.Begin })
+		t.expect(
+			math.abs(kite.Position.Y.Scale - 0.34) < 1e-6 and kite.Position.Y.Offset == PaperUi.TUG
+		)
+		fire(b, "InputEnded")
+		t.expect(
+			math.abs(kite.Position.Y.Scale - 0.34) < 1e-6 and kite.Position.Y.Offset == 0,
+			"release returns to the under centre, not the default"
+		)
+	end)
+
 	t.test("the journey path fills claimed nodes, the next by its progress, and claims", function()
 		local claims = 0
 		local path, set = PaperUi.journeyPath(env, {
