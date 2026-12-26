@@ -1096,11 +1096,12 @@ if fuseSpec then
 end
 
 -- Enchant altar (#888): one enchant per critter, charged in the fuse's Shards.
-if Config.enchant then
+local enchantSpec = (Config :: any).enchant
+if enchantSpec then
 	local enchantSync = Instance.new("RemoteEvent")
 	enchantSync.Name, enchantSync.Parent = "EnchantSync", remotes
 	local enchantIds = {}
-	for _, enchant in Config.enchant.enchants do
+	for _, enchant in enchantSpec.enchants do
 		table.insert(enchantIds, enchant.id)
 	end
 	remote(
