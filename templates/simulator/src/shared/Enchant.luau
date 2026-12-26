@@ -34,8 +34,12 @@ function Enchant.validate(spec: any, currencies: { string }): { string }
 			table.insert(errors, `{path}.id: unknown {enchant.id}`)
 		end
 		ids[enchant.id] = true
-		if type(enchant.cost) ~= "number" or enchant.cost <= 0 then
-			table.insert(errors, `{path}.cost: needs a positive number`)
+		if
+			type(enchant.cost) ~= "number"
+			or enchant.cost <= 0
+			or enchant.cost % 1 ~= 0 -- Economy only moves whole units
+		then
+			table.insert(errors, `{path}.cost: needs a positive whole number`)
 		end
 		if type(enchant.name) ~= "string" or #enchant.name == 0 then
 			table.insert(errors, `{path}.name: needs text`)

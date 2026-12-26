@@ -8,7 +8,7 @@ return {
 	name = "Kite Rush",
 	uniqueMechanic = "Train wind power to fly kites up three storm zones and hatch sky critters from eggs",
 	saveVersion = 5,
-	currencies = { "Breeze", "Gems" },
+	currencies = { "Breeze", "Gems", "Shards" },
 	train = { currency = "Breeze", base = 1, cooldown = 0.2, gust = false },
 	zones = {
 		{ id = "meadow", name = "Meadow", cost = 0, bonus = 0 },
@@ -99,6 +99,24 @@ return {
 					reward = { currency = "Gems", amount = 100 },
 				},
 			},
+		},
+	},
+	-- Enchant altar (#888): one enchant per critter, paid in `currency` (Wind Shards).
+	enchant = {
+		currency = "Shards",
+		enchants = {
+			{ id = "breeze", name = "Breeze III", cost = 10, bonus = 0.3 },
+			{ id = "luck", name = "Luck II", cost = 15, bonus = 1 },
+			{ id = "giant", name = "Giant Size", cost = 20 },
+		},
+	},
+	-- Fuse machine (#888): `count` duplicates fuse into a rarer form and pay `shards` Shards.
+	fuse = {
+		count = 5,
+		shards = 5,
+		forms = {
+			{ id = "golden", name = "Golden", chance = 0.8, power = 1.5 },
+			{ id = "storm_charged", name = "Storm-Charged", chance = 0.2, power = 2.5 },
 		},
 	},
 	-- Sky Journey (#852): quest kinds earn points toward a free track of nodes claimed in order.

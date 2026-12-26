@@ -79,15 +79,28 @@ function EventEgg.power(critter: any, best: number): number
 	return critter.power * best
 end
 
+-- Every event's critters (#1017): this event's egg first, then the spec's other `events`, so a
+-- critter hatched in any event stays a known pet everywhere after it.
+local function allCritters(config: any): { any }
+	local egg, list = EventEgg.spec(config), {}
+	table.move(egg and egg.critters or {}, 1, egg and #egg.critters or 0, 1, list)
+	for _, event in config.events or {} do
+		if event ~= config.event and event.egg then
+			table.move(event.egg.critters, 1, #event.egg.critters, #list + 1, list)
+		end
+	end
+	return list
+end
+
 -- Event critters as collectibles (for Collectibles.new and Rules.pet): the rarity is the spec
 -- rarity whose weight is nearest the critter's odds (log scale); the value is the top pet's, so
 -- a full inventory lets ordinary pets go first; bonus 0, since each item stores its own power.
 function EventEgg.collectibles(config: any): { any }
-	local egg, list, top = EventEgg.spec(config), {}, 0
+	local list, top = {}, 0
 	for _, pet in config.collection.collectibles do
 		top = math.max(top, pet.value)
 	end
-	for _, critter in if egg then egg.critters else {} do
+	for _, critter in allCritters(config) do
 		local rarity, gap = nil, math.huge
 		for _, tier in config.collection.rarities do
 			local off = math.abs(math.log(tier.weight / critter.odds))
