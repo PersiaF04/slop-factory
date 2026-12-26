@@ -16,6 +16,11 @@ local function rig()
 				FireServer = function()
 					table.insert(r.fired, name)
 				end,
+				OnClientEvent = {
+					Connect = function(_, fn)
+						r.sync = fn
+					end,
+				},
 			}
 		end,
 	}
@@ -51,6 +56,14 @@ return function(t)
 		r.taps.Train()
 		r.taps.Back()
 		t.expect(table.concat(r.fired, ",") == "DuneTrain,DuneBack")
+	end)
+	t.test("DuneSync lands thermal and chest pay on the notice line", function()
+		local r = rig()
+		r.sync("thermal", 50)
+		t.expect(r.into.DuneUI.Notice.Text == string.format(Rules.DUNE_TEXT.thermal, 50))
+		r.sync("chest", 250)
+		t.expect(r.into.DuneUI.Notice.Text == "Mesa chest! +250 Spice")
+		r.sync("back", 1) -- a key whose line takes no number never errors
 	end)
 	t.test("the notice line steps out after a few seconds", function()
 		local r = rig()

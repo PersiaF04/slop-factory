@@ -83,6 +83,13 @@ function DuneHud.start(deps: Deps): any
 	deps.bind(back, function()
 		deps.remotes:WaitForChild("DuneBack"):FireServer()
 	end)
+	-- DuneSync: what the server just paid ("thermal"/"chest", amount) on the notice line.
+	deps.remotes:WaitForChild("DuneSync").OnClientEvent:Connect(function(kind: string, amount: any)
+		local line = text[kind]
+		if type(line) == "string" then
+			say(string.format(line, amount))
+		end
+	end)
 	return { gui = gui, say = say, tick = tick, pill = pill, label = label }
 end
 
