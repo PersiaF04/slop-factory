@@ -729,6 +729,7 @@ make("UIListLayout", {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, bar)
 local pills = {}
+local pillFrames = {}
 local staticPill: any = nil -- the event currency's pill (#981): visible only while it runs
 for i, currency in Config.currencies do
 	local hue = if i == 1 then palette.primary else HUE.pets
@@ -750,10 +751,29 @@ for i, currency in Config.currencies do
 	}, pill)
 	make("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 14 }, label)
 	pills[currency] = label
+	pillFrames[currency] = pill
 	if Config.event and currency == Config.event.currency then
 		staticPill = pill
 	end
 end
+-- Pills split the bar evenly among the visible currencies — the event pill only counts
+-- while its event runs (#888: a fourth currency used to overflow the bar's right edge).
+local function sizePills()
+	local n = 0
+	for _, pill in pillFrames do
+		if pill.Visible then
+			n += 1
+		end
+	end
+	if n == 0 then
+		return
+	end
+	local share = UDim2.new(1 / n, -math.ceil(8 * (n - 1) / n), 1, 0)
+	for _, pill in pillFrames do
+		pill.Size = share
+	end
+end
+sizePills()
 local function have(currency: string): number
 	local stats = player:FindFirstChild("leaderstats")
 	local value = stats and stats:FindFirstChild(currency) :: any
@@ -2753,6 +2773,7 @@ task.spawn(function()
 		local eventOn, left = Rules.event(Config, now, game.PlaceId)
 		if staticPill then
 			staticPill.Visible = eventOn
+			sizePills() -- the row's shares change as the event pill folds in and out
 		end
 		if eventOn ~= lastEventOn then -- the egg-odds panel and the quest tab follow the window
 			lastEventOn = eventOn
