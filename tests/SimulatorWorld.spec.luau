@@ -6,6 +6,7 @@ local serde = require("@lune/serde")
 local ArtWorld = require("../packages/framework/src/ArtWorld")
 local MapKit = require("../packages/framework/src/MapKit")
 local Markers = require("../packages/framework/src/Markers")
+local Rules = require("../templates/simulator/src/shared/Rules")
 local World = require("../templates/simulator/src/server/World")
 
 local function simulatorGames(): { { slug: string, config: any } }
@@ -35,7 +36,7 @@ return function(t)
 		local config = table.clone(games[1].config)
 		local function first(slug: string): any
 			config.slug = slug
-			local world = World.build(config, MapKit, roblox, nil)
+			local world = World.build(config, Rules, MapKit, roblox, nil)
 			local zone = world.root.Zones:FindFirstChild(config.zones[1].id)
 			return zone:FindFirstChild("Trunk").CFrame.Position
 		end
@@ -44,7 +45,7 @@ return function(t)
 
 	t.test("without a map, EnterZone lands on each zone's built ground (#755)", function()
 		local config = games[1].config
-		local built = World.build(config, MapKit, roblox, nil)
+		local built = World.build(config, Rules, MapKit, roblox, nil)
 		local markers = Markers.anchors(World.anchors(config, built))
 		t.expect(markers.get("Spawn") == built.root.Plaza.Spawn, "Spawn anchor")
 		t.expect(markers.get("TrainPad") == built.root.Plaza.TrainSpot, "TrainPad anchor")
@@ -102,7 +103,7 @@ return function(t)
 			function()
 				local game = roblox.Instance.new("DataModel")
 				local workspace = game:GetService("Workspace")
-				local world = World.build(entry.config, MapKit, roblox, workspace)
+				local world = World.build(entry.config, Rules, MapKit, roblox, workspace)
 				local root = workspace:FindFirstChild("World")
 				t.expect(root == world.root, "World is in the workspace")
 				for _, name in { "Spawn", "TrainSpot", "EggPedestal", "ShopStand" } do
