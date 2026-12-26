@@ -213,6 +213,22 @@ return function(t)
 		t.expect(seen[4] and seen[5], "a shared draw always gave the same Mythic")
 	end)
 
+	t.test("scaling every weight up keeps the sim's odds (no draw-range modulo)", function()
+		local config = zoned()
+		config.collection.rarities =
+			{ { name = "Common", weight = 32762 }, { name = "Rare", weight = 400 } }
+		config.collection.collectibles = {
+			{ id = "c", name = "C", rarity = "Common", value = 1, bonus = 0.1 },
+			{ id = "r", name = "R", rarity = "Rare", value = 1, bonus = 1 },
+		}
+		config.zones[2].egg = nil
+		local roll, rares = Sim.MODELS.simulator.start(config, Sim.RULES.player).rolls.meadow, 0
+		for _ = 1, 5000 do
+			rares += if roll() == 1 then 1 else 0
+		end
+		t.expect(rares > 25 and rares < 100, `a 1.2% Rare dropped {rares} times in 5000`)
+	end)
+
 	t.test("a pet under 1% odds of its own is no hatch goal, even in a shared tier", function()
 		local config = zoned()
 		config.collection.rarities =
