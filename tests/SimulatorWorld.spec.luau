@@ -111,6 +111,25 @@ return function(t)
 		t.expect(a ~= b, "each zone's chest lands somewhere different")
 	end)
 
+	t.test("the race course seeds lane hazards, boost rings and a finish (#888)", function()
+		local config = games[1].config
+		local world = World.build(config, Rules, MapKit, roblox, nil)
+		local race = World.race(config, MapKit, roblox, world.root)
+		t.expect(world.root.Race == race.model, "the course sits in the map tree")
+		t.expect(race.pad.Name == "RacePad", "the lobby pad floats off the plaza")
+		t.expect(#race.obstacles > 5 and #race.rings > 3, "hazards and rings down the course")
+		for _, o in race.obstacles do
+			t.expect(o.lane >= 1 and o.lane <= 3 and o.alt >= 0 and o.alt <= 2)
+			t.expect(o.dist > 0 and o.dist < 1500 and o.node.Parent == race.model)
+		end
+		t.expect(race.finish.Name == "Finish" and race.finish.Parent == race.model)
+		local again = World.race(config, MapKit, roblox, nil)
+		t.expect(
+			again.obstacles[1].dist == race.obstacles[1].dist,
+			"the seed makes the same course every build"
+		)
+	end)
+
 	for _, entry in games do
 		t.test(
 			`{entry.slug}: the world has its anchors, one area per zone, under budget`,
