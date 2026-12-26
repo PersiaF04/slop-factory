@@ -52,6 +52,17 @@ return function(t)
 		t.expect(run({ target = "prod" }).status == "failed")
 	end)
 
+	t.test("the afk target uploads to publish.afkPlaceId (#972)", function()
+		local spec = {
+			slug = "demo",
+			publish = { universeId = 1, devPlaceId = 2, livePlaceId = 3, afkPlaceId = 4 },
+		}
+		local _, afk = run({ spec = spec, target = "afk" })
+		t.expect(string.find(afk[1].url, "/places/4/", 1, true) ~= nil)
+		-- Absent afkPlaceId refuses like any unknown target: the place can't be guessed.
+		t.expect(run({ target = "afk" }).status == "failed")
+	end)
+
 	t.test("polls the operation until done and fails on errors or timeout", function()
 		local started = reply({ path = "ops/1" })
 		local done, calls = run({}, { started, reply({ done = false }), reply({ done = true }) })
