@@ -14,6 +14,16 @@ local function fire(node: any, event: string, ...: any)
 	end
 end
 
+-- First descendant of a class (Ui nests buttons in a shadow wrapper).
+local function find(root: any, class: string): any
+	for _, node in root:GetDescendants() do
+		if node.ClassName == class then
+			return node
+		end
+	end
+	return nil
+end
+
 return function(t)
 	local env = {
 		rbx = roblox,
@@ -47,5 +57,38 @@ return function(t)
 		t.expect(scale.Scale == 1, "and springs back")
 		fire(b, "Activated")
 		t.expect(tapped == 1, "tap runs onTap")
+	end)
+
+	t.test("icons sit left of a label, centred when alone, with a hover tip", function()
+		local _, b = Ui.button(env, { text = "Shop", icon = "rbxassetid://1" })
+		local icon = b:FindFirstChildOfClass("ImageLabel")
+		t.expect(icon.Position.X.Scale == 0 and icon.AnchorPoint.Y == 0.5, "left, mid-height")
+		t.expect(
+			b:FindFirstChildOfClass("UIPadding").PaddingLeft.Offset > icon.Size.X.Offset,
+			"no overlap"
+		)
+		local wrap = Ui.iconButton(env, { icon = "rbxassetid://1", tip = "Shop" })
+		local inner = wrap:FindFirstChildOfClass("TextButton")
+		local alone = inner:FindFirstChildOfClass("ImageLabel")
+		t.expect(alone.AnchorPoint == roblox.Vector2.new(0.5, 0.5), "centred anchor")
+		t.expect(alone.Position == roblox.UDim2.fromScale(0.5, 0.5), "centred in the square")
+		local tip = wrap:FindFirstChild("Tip")
+		t.expect(tip.Text == "Shop" and not tip.Visible, "a hidden tip")
+		fire(inner, "MouseEnter")
+		t.expect(tip.Visible, "hover shows it")
+		fire(inner, "SelectionLost")
+		t.expect(not tip.Visible, "leaving hides it")
+	end)
+
+	t.test("pills abbreviate, update and fit their children", function()
+		local pill, set = Ui.pill(env, { onPlus = function() end })
+		local number = pill:FindFirstChildOfClass("TextLabel")
+		set(3400000)
+		t.expect(number.Text == "3.4M", "abbreviated")
+		t.expect(number.Size == roblox.UDim2.new(0, 0, 1, 0), "pill-high, width from the text")
+		t.expect(number.AutomaticSize == roblox.Enum.AutomaticSize.X, "grows with the number")
+		local plus = find(pill, "TextButton").Parent
+		t.expect(plus.Size == roblox.UDim2.fromScale(1, 1), "the + is pill-high")
+		t.expect(plus:FindFirstChildOfClass("UIAspectRatioConstraint") ~= nil, "and square")
 	end)
 end

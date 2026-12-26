@@ -618,6 +618,88 @@ function Rules.gust(now: number): (boolean, number)
 	return false, Rules.GUST.every - into
 end
 
+-- Breeze Rush (#846): a timed race for the most server-confirmed train-currency gains. A
+-- round's scores live only for its window: { [player] = { total, at } }, where `at` is when
+-- that total was last increased, so a tie goes to whoever reached it first. Offline
+-- earnings never count (they grant under the "Offline" reason, not through a gain site).
+Rules.RUSH = {
+	every = 1800, -- a 5-minute round every 30 minutes, like Gust Hour's spot on the clock
+	window = 300,
+	perk = { name = "Gale-Head Aura", boost = 1, lasts = 600 }, -- an original absurd x2 crown
+}
+Rules.RUSH_TEXT = {
+	on = "Breeze Rush! %d:%02d to earn the most %s",
+	soon = "Next Breeze Rush in %d min",
+	won = "%s wins Breeze Rush with %s %s!",
+	you = "You won %s!",
+}
+
+-- The schedule `config.event` overrides; the spec fills it, Config-only callers get defaults.
+function Rules.rushEvent(config: any): any
+	local event = (config :: any).event or {}
+	return {
+		every = event.every or Rules.RUSH.every,
+		window = event.window or Rules.RUSH.window,
+		perk = event.perk or Rules.RUSH.perk,
+	}
+end
+
+-- Whether a round runs at `now`, and the seconds until it ends or the next starts.
+function Rules.rush(config: any, now: number): (boolean, number)
+	local event = Rules.rushEvent(config)
+	local into = now % event.every
+	if into < event.window then
+		return true, event.window - into
+	end
+	return false, event.every - into
+end
+
+-- One confirmed gain during a round: the total grows and `at` moves to the last increase.
+function Rules.rushEarned(scores: { [any]: any }, player: any, amount: number, at: number)
+	local row = scores[player] or { total = 0, at = 0 }
+	row.total, row.at = row.total + amount, at
+	scores[player] = row
+end
+
+-- The standings best-first: total descending, then earliest `at` (the tie-break).
+function Rules.rushBoard(scores: { [any]: any }): { any }
+	local board = {}
+	for player, row in scores do
+		table.insert(board, { player = player, total = row.total, at = row.at })
+	end
+	table.sort(board, function(a, b)
+		if a.total ~= b.total then
+			return a.total > b.total
+		end
+		return a.at < b.at
+	end)
+	return board
+end
+
+-- The round winner: the board's head, or nil when nobody scored.
+function Rules.rushWinner(scores: { [any]: any }): any
+	local board = Rules.rushBoard(scores)
+	return board[1] and board[1].player
+end
+
+-- The winner's perk while it holds: `save.rushPerk = { name, expires }` survives a rejoin.
+function Rules.rushPerk(save: any, now: number): any
+	local perk = save and save.rushPerk
+	if type(perk) == "table" and (perk.expires or 0) > now then
+		return perk
+	end
+	return nil
+end
+
+-- The countdown banner for the notice line (RUSH_TEXT): running, else next start.
+function Rules.rushBanner(config: any, now: number): string
+	local on, left = Rules.rush(config, now)
+	if on then
+		return string.format(Rules.RUSH_TEXT.on, left // 60, left % 60, config.train.currency)
+	end
+	return string.format(Rules.RUSH_TEXT.soon, math.ceil(left / 60))
+end
+
 -- The live event schedule around `now` in framework LiveEvents form: this hour's and the next
 -- hour's Gust Hour, plus a +50% weekend breeze (Saturday and Sunday, UTC) as a D7 reason to
 -- come back. `LiveEvents` is the framework module (passed in so Rules stays require-free).
