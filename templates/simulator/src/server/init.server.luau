@@ -566,6 +566,8 @@ task.spawn(function()
 				player:SetAttribute("Upgrade", saved.upgrade)
 				for _, egg in Rules.eggs(Config) do -- each egg's own pity meter
 					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
+					-- What a tap pays now: the shop card's price and affordability (#888)
+					player:SetAttribute(`EggCost_{egg.id}`, Rules.eggCost(Config, egg, saved))
 				end
 				Quests.progress(saved, "playMinutes", 1 / 60)
 				if Config.journey then -- counted every second; synced with the next batch
@@ -709,8 +711,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 	local id, cost = RandomPolicy.purchase(
 		restricted,
 		hatcher.pool,
-		-- A chosen pet's direct price stays on the egg's full cost; only a roll is ever cheap.
-		if choice then hatcher.egg.cost else Rules.eggCost(Config, hatcher.egg, data),
+		Rules.rollCost(Config, hatcher.egg, data, choice),
 		choice,
 		function()
 			local pity = hatcher.pity
@@ -744,7 +745,6 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		lastFumble[player] = os.clock()
 		fumble:FireClient(player) -- funny fail: the egg wobbles and bonks, nothing is spent
 	elseif hatched then
-		data.hatched = (data.hatched or 0) + 1 -- ends the first-hatch price (Rules.eggCost)
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
 			Rules.afterRoll(Config, data, rolled.rarity, eggId)
 		end
@@ -1594,6 +1594,9 @@ local milestones = Milestones.start({
 remote("Upgrade", {}, function(player, data)
 	if Rules.buyUpgrade(Config, economy, player, data) then
 		onboarding.did(player, "Upgrade")
+		if (data.hatched or 0) > 0 then -- hatched before upgrading: never ask for it again
+			onboarding.did(player, "HatchEgg")
+		end
 	end
 end)
 
