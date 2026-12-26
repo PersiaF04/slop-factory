@@ -2,6 +2,7 @@
 -- Pure simulator rules shared by server and client (the client only uses them for display).
 
 local EventEgg = require("./EventEgg")
+local EventKites = require("./EventKites")
 local Workshop = require("./Workshop")
 
 local Rules = {}
@@ -298,7 +299,8 @@ function Rules.setBonus(config: any, data: any): number
 end
 
 -- Multipliers stack for this player: rebirths, equipped pets plus complete index sets,
--- upgrades and an optional pass bonus.
+-- upgrades, an optional pass bonus and the flown event kite (its own group, so it multiplies
+-- everything, #981).
 function Rules.stack(
 	config: any,
 	data: any,
@@ -313,6 +315,7 @@ function Rules.stack(
 		pass = { passBonus },
 		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
 		kite = { Workshop.flown(data) }, -- the flown Kite Workshop kite (#852)
+		eventKite = { EventKites.bonus(config, data) },
 	}
 end
 
