@@ -1377,6 +1377,7 @@ end
 -- The Spice-Breeze Awakening (#1017): further events in the spec's `events` list, each played in
 -- its own place. A view swaps one in as `config.event`, so the event modules (EventQuests,
 -- EventKites, EventEgg, CritterEgg) run it unchanged.
+Rules.DUNE_TEXT = { portal = "Swirling Sand-Portal", go = "Ride the sand", soon = "Opens soon" }
 -- Every event the spec lists: the main `event` block first, then `events` in order.
 function Rules.events(config: any): { any }
 	local list = table.clone(config.events or {})
