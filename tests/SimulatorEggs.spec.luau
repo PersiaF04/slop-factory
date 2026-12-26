@@ -200,15 +200,22 @@ return function(t)
 		t.expect(errors(function() end) == "", "kite-rush is valid")
 		local empty = errors(function(spec)
 			spec.zones[2].egg = { name = "Cliff Egg", cost = 4000 }
+			local kept = {}
+			for _, item in spec.collection.collectibles do
+				if item.zone ~= "cliffs" then
+					table.insert(kept, item)
+				end
+			end
+			spec.collection.collectibles = kept
 		end)
 		t.expect(
 			string.find(empty, "zones.cliffs.egg: no collectible has zone cliffs", 1, true),
 			empty
 		)
 		local stray = errors(function(spec)
-			spec.collection.collectibles[1].zone = "cliffs"
+			spec.collection.collectibles[1].zone = "nowhere"
 		end)
-		local want = "collection.collectibles[1].zone: cliffs is not a zone with an egg"
+		local want = "collection.collectibles[1].zone: nowhere is not a zone with an egg"
 		t.expect(string.find(stray, want, 1, true), stray)
 		local broken = errors(function(spec)
 			spec.collection.collectibles[1].rarity = nil
