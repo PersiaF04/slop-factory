@@ -149,6 +149,34 @@ return function(t)
 		t.expect(ids(saves.a) == "nova_owl" and ids(saves.b) == "pebble_pup")
 	end)
 
+	t.test("upgrades ride along: a traded critter keeps form, enchant and power", function()
+		local trades, inventory, saves = setup()
+		local pup, owl = inventory:add(saves.a, "pebble_pup"), inventory:add(saves.b, "nova_owl")
+		local good = saves.a.inventory[pup]
+		good.form, good.enchant, good.power = "golden", "breeze", 9
+		local trade = trades.open("a", "b")
+		trades.offer(trade, "a", { pup })
+		trades.offer(trade, "b", { owl })
+		trades.confirm(trade, "a")
+		t.expect(trades.confirm(trade, "b"))
+		local got
+		for _, item in saves.b.inventory do
+			if item.id == "pebble_pup" then
+				got = item
+			end
+		end
+		t.expect(
+			got and got.form == "golden" and got.enchant == "breeze" and got.power == 9,
+			"upgrades erased by the trade"
+		)
+		local data = {
+			pendingTrades = { x = { give = {}, get = { { id = "nova_owl", form = "golden" } } } },
+		}
+		t.expect(Trades.recover(inventory, data) == 1)
+		local recovered = select(2, next(data.inventory))
+		t.expect(recovered.form == "golden", "crash recovery keeps the upgrades")
+	end)
+
 	t.test("no dupes: one trade per player, bad offers, items changed before commit", function()
 		local trades, inventory, saves = setup()
 		local owl = inventory:add(saves.a, "nova_owl")

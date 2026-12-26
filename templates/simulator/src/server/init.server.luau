@@ -1086,6 +1086,9 @@ if fuseSpec then
 			{ ... },
 			function()
 				return rng:NextNumber()
+			end,
+			function(uid)
+				return trades.escrowed(player, uid) -- an offered pet can't be consumed
 			end
 		)
 		if ok then
@@ -1093,6 +1096,31 @@ if fuseSpec then
 			fuseSync:FireClient(player, { form = form, shards = fuseSpec.shards or 0 })
 		end
 	end)
+end
+
+-- Enchant altar (#888): one enchant per critter, charged in the fuse's Shards.
+local enchantSpec = (Config :: any).enchant
+if enchantSpec then
+	local enchantSync = Instance.new("RemoteEvent")
+	enchantSync.Name, enchantSync.Parent = "EnchantSync", remotes
+	local enchantIds = {}
+	for _, enchant in enchantSpec.enchants do
+		table.insert(enchantIds, enchant.id)
+	end
+	remote(
+		"EnchantCritter",
+		{ "string(0,16)", `enum({table.concat(enchantIds, "|")})` },
+		function(player, data, uid, enchantId)
+			if
+				Rules.enchantCritter(Config, economy, player, data, uid, enchantId, function(u)
+					return trades.escrowed(player, u) -- an offered pet can't be stamped
+				end)
+			then
+				inventorySync:FireClient(player, data.inventory)
+				enchantSync:FireClient(player, { enchant = enchantId })
+			end
+		end
+	)
 end
 
 -- A hand-built map in Workspace (games/<slug>/map/*.rbxm) tags its own Spawn and ZoneSpawn
