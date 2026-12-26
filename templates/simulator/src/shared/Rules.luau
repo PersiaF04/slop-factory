@@ -836,6 +836,16 @@ end
 -- per zone. `pot`/`reward` count un-multiplied trains — the server's gain path scales them.
 Rules.PINATA_TEXT = { name = "Storm Piñata", left = "%d hits" }
 Rules.OBBY = { chest = "ObbyChest" }
+-- Kite Road card text (#852), one table so it can be translated (#156).
+Rules.KITE_ROAD = {
+	title = "Kite Road",
+	level = "Lv %d",
+	speed = "%g× speed",
+	jumps = "%d jumps",
+	jump = "%g× jump",
+	glide = "glide",
+	icon = "🪁",
+}
 function Rules.minigames(config: any): any
 	return config.minigames or {}
 end
