@@ -31,6 +31,6 @@ world: { map: 123456789 }
 art: { pets: { gale_moth: 123456790 } } # optional: generated pet models by collectible id
 ```
 
-Ids must be at least 1000000. Pets in `art.pets` are drawn from their model: it is cloned, scaled with `Model:ScaleTo` to the pet's size (2 studs for the simulator), pivoted beside the owner and welded on. A pet without an id keeps its placeholder ball.
+Ids must be at least 1000000. Pets with an id in `art.pets` (or a flat `art` id from `factory art`) are drawn from their model, preloaded in the background so equipping never waits on it (a ball shows until it is in): it is cloned, scaled with `Model:ScaleTo` to the pet's size (2 studs for the simulator), pivoted beside the owner and welded on. A pet without an id keeps its placeholder ball.
 
 **When something is wrong:** if the map fails to load (moderation pending, not owned by the game's group) or lacks a required marker, the server warns once with the reason and builds the template's primitive world instead: a game never breaks. A pet model that fails to load falls back to its ball.
