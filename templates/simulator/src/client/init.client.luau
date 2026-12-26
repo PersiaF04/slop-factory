@@ -2633,6 +2633,17 @@ if Config.enchant then
 	end
 	remotes.InventorySync.OnClientEvent:Connect(refreshAltar)
 	refreshAltar()
+	-- #1104 ships the prompt Enabled=false (a dead prompt until a client owns it);
+	-- enable ours wherever it streams in.
+	local function altarPromptOn(inst)
+		if inst:IsA("ProximityPrompt") and inst.Name == "EnchantAltar" then
+			inst.Enabled = true
+		end
+	end
+	for _, inst in workspace:GetDescendants() do
+		altarPromptOn(inst)
+	end
+	workspace.DescendantAdded:Connect(altarPromptOn)
 	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
 		if prompt.Name == "EnchantAltar" then
 			Panels.toggle(roots, "enchant")
