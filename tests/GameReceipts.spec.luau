@@ -140,6 +140,7 @@ return function(t)
 		raise = "Rules",
 		rng = "Rules",
 		rpg = "Rules",
+		simulator = "Rules",
 		tame = "Rules",
 	}
 
