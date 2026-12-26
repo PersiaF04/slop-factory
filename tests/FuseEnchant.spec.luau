@@ -50,6 +50,10 @@ return function(t)
 			"unknown currency"
 		)
 		t.expect(#Enchant.validate(spec.enchant, { "Breeze" }) > 0, "Shards missing")
+		t.expect(#Enchant.validate({
+			currency = "Shards",
+			enchants = { { id = "breeze", name = "Breeze", cost = 0.5 } },
+		}, spec.currencies) > 0, "a fractional cost can never be charged")
 	end)
 
 	t.test("validate rejects the contract breaks", function()
@@ -175,6 +179,19 @@ return function(t)
 		)
 		local broke = Rules.enchantCritter(Config, economy, "p", data, "i1", "giant")
 		t.expect(not broke, "giant costs 20, 15 left")
+		t.expect(
+			data.inventory.i1.enchant == "breeze" and data.currencies.Shards == 15,
+			"a failed charge keeps the enchant and the shards"
+		)
+		data.currencies.Shards = 30
+		t.expect(
+			Rules.enchantCritter(Config, economy, "p", data, "i1", "luck"),
+			"a second enchant replaces"
+		)
+		t.expect(
+			data.inventory.i1.enchant == "luck" and data.currencies.Shards == 15,
+			"the replacement charged 15"
+		)
 		local _, why = Rules.enchantCritter(Config, economy, "p", data, "i9", "luck")
 		t.expect(why == "not owned", "a missing uid")
 		local escrowed = function(u)
