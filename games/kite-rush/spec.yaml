@@ -90,26 +90,26 @@ collection:
     - { id: drizzle_newt, name: Drizzle Newt, rarity: Common, value: 8, bonus: 0.8, zone: peak }
     - { id: static_ferret, name: Static Ferret, rarity: Rare, value: 40, bonus: 2, zone: peak }
     - { id: cloudburst_yak, name: Cloudburst Yak, rarity: Legendary, value: 400, bonus: 6, zone: peak }
-    - { id: prism_beetle, name: Prism Beetle, rarity: Common, value: 15, bonus: 1.5, zone: canopy }
-    - { id: quartz_sloth, name: Quartz Sloth, rarity: Common, value: 18, bonus: 1.8, zone: canopy }
-    - { id: glimmerwing_moth, name: Glimmerwing Moth, rarity: Rare, value: 80, bonus: 4, zone: canopy }
-    - { id: geode_owl, name: Geode Owl, rarity: Legendary, value: 800, bonus: 12, zone: canopy }
-    - { id: coral_sprat, name: Coral Sprat, rarity: Common, value: 30, bonus: 3, zone: reef }
-    - { id: dusk_seahorse, name: Dusk Seahorse, rarity: Rare, value: 160, bonus: 8, zone: reef }
-    - { id: ember_manta, name: Ember Manta, rarity: Legendary, value: 1600, bonus: 24, zone: reef }
-    - { id: tidebloom_whale, name: Tidebloom Whale, rarity: Mythic, value: 10000, bonus: 60, zone: reef }
-    - { id: shimmer_hare, name: Shimmer Hare, rarity: Common, value: 60, bonus: 6, zone: aurora }
-    - { id: frostwhisk_fox, name: Frostwhisk Fox, rarity: Rare, value: 320, bonus: 16, zone: aurora }
-    - { id: veil_stag, name: Veil Stag, rarity: Legendary, value: 3200, bonus: 48, zone: aurora }
-    - { id: borealis_drake, name: Borealis Drake, rarity: Mythic, value: 20000, bonus: 120, zone: aurora }
-    - { id: sparkbit, name: Sparkbit, rarity: Common, value: 120, bonus: 12, zone: forge }
-    - { id: anvil_crab, name: Anvil Crab, rarity: Rare, value: 640, bonus: 32, zone: forge }
-    - { id: coil_hound, name: Coil Hound, rarity: Legendary, value: 6400, bonus: 96, zone: forge }
-    - { id: dynamo_golem, name: Dynamo Golem, rarity: Mythic, value: 40000, bonus: 240, zone: forge }
-    - { id: stardust_mouse, name: Stardust Mouse, rarity: Common, value: 240, bonus: 24, zone: starfall }
-    - { id: meteor_wombat, name: Meteor Wombat, rarity: Rare, value: 1280, bonus: 64, zone: starfall }
-    - { id: constellation_crane, name: Constellation Crane, rarity: Legendary, value: 12800, bonus: 192, zone: starfall }
-    - { id: zenith_phoenix, name: Zenith Phoenix, rarity: Mythic, value: 80000, bonus: 480, zone: starfall }
+    - { id: prism_beetle, name: Jelly Bat, rarity: Common, value: 15, bonus: 1.5, zone: canopy }
+    - { id: quartz_sloth, name: Gummy Sloth, rarity: Common, value: 18, bonus: 1.8, zone: canopy }
+    - { id: glimmerwing_moth, name: Wobblewing Moth, rarity: Rare, value: 80, bonus: 4, zone: canopy }
+    - { id: geode_owl, name: Jam Jar Owl, rarity: Legendary, value: 800, bonus: 12, zone: canopy }
+    - { id: coral_sprat, name: Noodle Eel, rarity: Common, value: 30, bonus: 3, zone: reef }
+    - { id: dusk_seahorse, name: Parmesan Crab, rarity: Rare, value: 160, bonus: 8, zone: reef }
+    - { id: ember_manta, name: Meatball Manta, rarity: Legendary, value: 1600, bonus: 24, zone: reef }
+    - { id: tidebloom_whale, name: Lasagna Whale, rarity: Mythic, value: 10000, bonus: 60, zone: reef }
+    - { id: shimmer_hare, name: Crumb Alien, rarity: Common, value: 60, bonus: 6, zone: aurora }
+    - { id: frostwhisk_fox, name: Butter Comet, rarity: Rare, value: 320, bonus: 16, zone: aurora }
+    - { id: veil_stag, name: Bagel Stag, rarity: Legendary, value: 3200, bonus: 48, zone: aurora }
+    - { id: borealis_drake, name: Toastmaster Drake, rarity: Mythic, value: 20000, bonus: 120, zone: aurora }
+    - { id: sparkbit, name: Slipper Hound, rarity: Common, value: 120, bonus: 12, zone: forge }
+    - { id: anvil_crab, name: Thimble Crab, rarity: Rare, value: 640, bonus: 32, zone: forge }
+    - { id: coil_hound, name: Yarn Dragon, rarity: Legendary, value: 6400, bonus: 96, zone: forge }
+    - { id: dynamo_golem, name: Colossal Tabby, rarity: Mythic, value: 40000, bonus: 240, zone: forge }
+    - { id: stardust_mouse, name: Humming Pebble, rarity: Common, value: 240, bonus: 24, zone: starfall }
+    - { id: meteor_wombat, name: Shouting Potato, rarity: Rare, value: 1280, bonus: 64, zone: starfall }
+    - { id: constellation_crane, name: Sky Face, rarity: Legendary, value: 12800, bonus: 192, zone: starfall }
+    - { id: zenith_phoenix, name: Goose King, rarity: Mythic, value: 80000, bonus: 480, zone: starfall }
 egg: { name: Breeze Egg, currency: Breeze, cost: 500 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
 liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }

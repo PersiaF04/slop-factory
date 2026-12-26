@@ -104,7 +104,7 @@ return {
 			{
 				bonus = 1.5,
 				id = "prism_beetle",
-				name = "Prism Beetle",
+				name = "Jelly Bat",
 				rarity = "Common",
 				value = 15,
 				zone = "canopy",
@@ -112,7 +112,7 @@ return {
 			{
 				bonus = 1.8,
 				id = "quartz_sloth",
-				name = "Quartz Sloth",
+				name = "Gummy Sloth",
 				rarity = "Common",
 				value = 18,
 				zone = "canopy",
@@ -120,7 +120,7 @@ return {
 			{
 				bonus = 4,
 				id = "glimmerwing_moth",
-				name = "Glimmerwing Moth",
+				name = "Wobblewing Moth",
 				rarity = "Rare",
 				value = 80,
 				zone = "canopy",
@@ -128,7 +128,7 @@ return {
 			{
 				bonus = 12,
 				id = "geode_owl",
-				name = "Geode Owl",
+				name = "Jam Jar Owl",
 				rarity = "Legendary",
 				value = 800,
 				zone = "canopy",
@@ -136,7 +136,7 @@ return {
 			{
 				bonus = 3,
 				id = "coral_sprat",
-				name = "Coral Sprat",
+				name = "Noodle Eel",
 				rarity = "Common",
 				value = 30,
 				zone = "reef",
@@ -144,7 +144,7 @@ return {
 			{
 				bonus = 8,
 				id = "dusk_seahorse",
-				name = "Dusk Seahorse",
+				name = "Parmesan Crab",
 				rarity = "Rare",
 				value = 160,
 				zone = "reef",
@@ -152,7 +152,7 @@ return {
 			{
 				bonus = 24,
 				id = "ember_manta",
-				name = "Ember Manta",
+				name = "Meatball Manta",
 				rarity = "Legendary",
 				value = 1600,
 				zone = "reef",
@@ -160,7 +160,7 @@ return {
 			{
 				bonus = 60,
 				id = "tidebloom_whale",
-				name = "Tidebloom Whale",
+				name = "Lasagna Whale",
 				rarity = "Mythic",
 				value = 10000,
 				zone = "reef",
@@ -168,7 +168,7 @@ return {
 			{
 				bonus = 6,
 				id = "shimmer_hare",
-				name = "Shimmer Hare",
+				name = "Crumb Alien",
 				rarity = "Common",
 				value = 60,
 				zone = "aurora",
@@ -176,7 +176,7 @@ return {
 			{
 				bonus = 16,
 				id = "frostwhisk_fox",
-				name = "Frostwhisk Fox",
+				name = "Butter Comet",
 				rarity = "Rare",
 				value = 320,
 				zone = "aurora",
@@ -184,7 +184,7 @@ return {
 			{
 				bonus = 48,
 				id = "veil_stag",
-				name = "Veil Stag",
+				name = "Bagel Stag",
 				rarity = "Legendary",
 				value = 3200,
 				zone = "aurora",
@@ -192,7 +192,7 @@ return {
 			{
 				bonus = 120,
 				id = "borealis_drake",
-				name = "Borealis Drake",
+				name = "Toastmaster Drake",
 				rarity = "Mythic",
 				value = 20000,
 				zone = "aurora",
@@ -200,7 +200,7 @@ return {
 			{
 				bonus = 12,
 				id = "sparkbit",
-				name = "Sparkbit",
+				name = "Slipper Hound",
 				rarity = "Common",
 				value = 120,
 				zone = "forge",
@@ -208,7 +208,7 @@ return {
 			{
 				bonus = 32,
 				id = "anvil_crab",
-				name = "Anvil Crab",
+				name = "Thimble Crab",
 				rarity = "Rare",
 				value = 640,
 				zone = "forge",
@@ -216,7 +216,7 @@ return {
 			{
 				bonus = 96,
 				id = "coil_hound",
-				name = "Coil Hound",
+				name = "Yarn Dragon",
 				rarity = "Legendary",
 				value = 6400,
 				zone = "forge",
@@ -224,7 +224,7 @@ return {
 			{
 				bonus = 240,
 				id = "dynamo_golem",
-				name = "Dynamo Golem",
+				name = "Colossal Tabby",
 				rarity = "Mythic",
 				value = 40000,
 				zone = "forge",
@@ -232,7 +232,7 @@ return {
 			{
 				bonus = 24,
 				id = "stardust_mouse",
-				name = "Stardust Mouse",
+				name = "Humming Pebble",
 				rarity = "Common",
 				value = 240,
 				zone = "starfall",
@@ -240,7 +240,7 @@ return {
 			{
 				bonus = 64,
 				id = "meteor_wombat",
-				name = "Meteor Wombat",
+				name = "Shouting Potato",
 				rarity = "Rare",
 				value = 1280,
 				zone = "starfall",
@@ -248,7 +248,7 @@ return {
 			{
 				bonus = 192,
 				id = "constellation_crane",
-				name = "Constellation Crane",
+				name = "Sky Face",
 				rarity = "Legendary",
 				value = 12800,
 				zone = "starfall",
@@ -256,7 +256,7 @@ return {
 			{
 				bonus = 480,
 				id = "zenith_phoenix",
-				name = "Zenith Phoenix",
+				name = "Goose King",
 				rarity = "Mythic",
 				value = 80000,
 				zone = "starfall",
