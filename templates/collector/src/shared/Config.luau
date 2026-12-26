@@ -8,6 +8,7 @@ local config = {
 	name = "Goofball Heist",
 	uniqueMechanic = "Grab goofballs off a shared conveyor and sneak them out of rival bases before the tag",
 	saveVersion = 4,
+	theme = { primary = "#ff922b", accent = "#74c0fc" },
 	currencies = { "Cash" },
 	cash = "Cash",
 	base = { slots = 4, storage = 20 },

@@ -32,12 +32,22 @@ local function face(env: Env, node: any, fill: string, radius: number)
 	local corner = rbx.Instance.new("UICorner")
 	corner.CornerRadius = rbx.UDim.new(0, radius)
 	corner.Parent = node
+	-- The lighter top. A UIGradient also tints a node's text, so on labels and buttons it runs
+	-- white to light grey over a lifted fill: white text stays near white.
 	local grad = rbx.Instance.new("UIGradient")
 	grad.Rotation = 90
-	grad.Color = rbx.ColorSequence.new({
-		rbx.ColorSequenceKeypoint.new(0, color(env, Theme.lift(fill, 0.22))),
-		rbx.ColorSequenceKeypoint.new(1, color(env, fill)),
-	})
+	if node.ClassName == "TextButton" or node.ClassName == "TextLabel" then
+		node.BackgroundColor3 = color(env, Theme.lift(fill, 0.12))
+		grad.Color = rbx.ColorSequence.new({
+			rbx.ColorSequenceKeypoint.new(0, rbx.Color3.new(1, 1, 1)),
+			rbx.ColorSequenceKeypoint.new(1, rbx.Color3.new(0.86, 0.86, 0.86)),
+		})
+	else
+		grad.Color = rbx.ColorSequence.new({
+			rbx.ColorSequenceKeypoint.new(0, color(env, Theme.lift(fill, 0.22))),
+			rbx.ColorSequenceKeypoint.new(1, color(env, fill)),
+		})
+	end
 	grad.Parent = node
 	local stroke = rbx.Instance.new("UIStroke")
 	stroke.Thickness, stroke.Color = theme.stroke, color(env, theme.outline)
@@ -101,6 +111,11 @@ function Ui.button(env: Env, opts: { text: string, icon: string?, onTap: (() -> 
 	local b = rbx.Instance.new("TextButton")
 	face(env, b, theme.primary, theme.corner)
 	b.Size = rbx.UDim2.new(1, 0, 1, -theme.shadow)
+	-- Centred, so the press (lively's UIScale) shrinks it toward its middle, not its corner.
+	if rbx.Vector2 then
+		b.AnchorPoint = rbx.Vector2.new(0.5, 0.5)
+		b.Position = rbx.UDim2.new(0.5, 0, 0.5, -theme.shadow / 2)
+	end
 	b.Text = opts.text
 	ink(env, b, "body")
 	if opts.icon then
