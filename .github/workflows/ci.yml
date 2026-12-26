@@ -163,4 +163,8 @@ jobs:
             if grep -q "afkPlaceId:" "$spec"; then
               lune run tools/publish "$(basename "$(dirname "$spec")")" afk
             fi
+            # Each event place (#1017) named in publish.eventPlaceIds ships the same build.
+            for place in $(grep -oE 'eventPlaceIds: \{[^}]*\}' "$spec" | grep -oE '[a-z]+: [1-9][0-9]*' | cut -d: -f1); do
+              lune run tools/publish "$(basename "$(dirname "$spec")")" "$place"
+            done
           done

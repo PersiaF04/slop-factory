@@ -21,7 +21,7 @@ promo:
     - { kind: rebirth, text: the first rebirth boosts every gust by a quarter }
 saveVersion: 5
 # PKStudios experience. Main publishes to the Dev place; a v* tag publishes to Live (the start place players join).
-publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294, afkPlaceId: 87626095413100 }
+publish: { universeId: 10794713879, devPlaceId: 99340643718722, livePlaceId: 92205887522294, afkPlaceId: 87626095413100, eventPlaceIds: { dune: 105559051958137 } }
 theme: { primary: "#4dabf7", accent: "#ffd43b" }
 currencies: [Breeze, Gems, Static, Shards, Spice]
 # The side games stand beside the hand-built map's hub (games/kite-rush/map), on its open
@@ -273,32 +273,6 @@ monetization:
     - { id: 2133641293, name: Rainbow Trail, price: 79, priceReason: "Persia's approved price (2026-12-26)", perk: { cosmetic: rainbowTrail } }
 badges:
   - { id: firstHatch, badgeId: 3390112025135953, name: First Hatch, description: Hatch your first sky critter, on: hatch }
-
-# Asset ids written by `factory assets`; regenerate instead of editing.
-assets:
-  icon: 0
-  thumbnail: 0
-  sfx:
-    bassBoom: 133065053171701
-    buy: 117697217018803
-    click: 110625188831412
-    croissantCrunch: 93740598873825
-    discoWobble: 131331098399370
-    gooseHonk: 104644686183551
-    hatch: 84513335022141
-    honkBoing: 78959662255677
-    kazooFanfare: 133172266892916
-    levelUp: 133830462124139
-    moonChoir: 94364498866509
-    needMore: 90062873612038
-    newKite: 139816453659188
-    pickleCrunch: 139363418624827
-    rebirth: 125875755927831
-    slideWhistle: 120508361802859
-    sofaRocket: 117241090980685
-    wheelTick: 80925479174897
-    wheelWin: 97095809852188
-    zoneUnlock: 81766390788221
 # Weekend event (#981): the Iron Sovereign stitches the islands into the Patchwork Sky.
 # Cosmic Static (Static) is flat, not Breeze-scaled, so new and veteran players earn alike.
 # Kite bonuses multiply everything; critter power is a share of the player's best critter.
@@ -369,3 +343,29 @@ events:
       - { id: mesa_raider, text: "Mesa Raider: open 3 mesa chests", kind: mesaChests, target: 3, reward: { hatch: 1 } }
       - { id: hoarder, text: "Spice Hoarder: collect 5,000 Cinnamon Spice", kind: earnEvent, target: 5000, reward: { currency: Spice, amount: 2000, title: Dune Drifter } }
       - { id: whisperer, text: "Wurm Whisperer: hit the Mega-Wurm 5 times, then survive the eruption", kind: wurmHits, target: 5, reward: { currency: Spice, amount: 5000, hat: desert_mask, boost: { mult: 2, minutes: 30 } } }
+
+# Asset ids written by `factory assets`; regenerate instead of editing.
+assets:
+  icon: 0
+  thumbnail: 0
+  sfx:
+    bassBoom: 133065053171701
+    buy: 117697217018803
+    click: 110625188831412
+    croissantCrunch: 93740598873825
+    discoWobble: 131331098399370
+    gooseHonk: 104644686183551
+    hatch: 84513335022141
+    honkBoing: 78959662255677
+    kazooFanfare: 133172266892916
+    levelUp: 133830462124139
+    moonChoir: 94364498866509
+    needMore: 90062873612038
+    newKite: 139816453659188
+    pickleCrunch: 139363418624827
+    rebirth: 125875755927831
+    slideWhistle: 120508361802859
+    sofaRocket: 117241090980685
+    wheelTick: 80925479174897
+    wheelWin: 97095809852188
+    zoneUnlock: 81766390788221
