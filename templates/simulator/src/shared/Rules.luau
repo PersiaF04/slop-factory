@@ -1336,7 +1336,9 @@ function Rules.event(config: any, now: number, placeId: number?): (boolean, numb
 		return false, 0
 	end
 	local dev = config.publish and placeId == config.publish.devPlaceId
-	if event.devAlways and dev then
+	-- An event's own place (#1017) runs it whenever it is open: only its portal lets players in.
+	local own = event.place and placeId and placeId == Rules.eventPlaceId(config, event.place)
+	if (event.devAlways and dev) or own then
 		return true, math.max(0, event.ends - now)
 	end
 	if now < event.starts then
@@ -1372,6 +1374,77 @@ function Rules.raidShields(config: any, players: number): number
 	local raid = (config.event or {}).raid or {}
 	return (raid.shields or 3) + (raid.perPlayer or 2) * players
 end
+-- The Spice-Breeze Awakening (#1017): further events in the spec's `events` list, each played in
+-- its own place. A view swaps one in as `config.event`, so the event modules (EventQuests,
+-- EventKites, EventEgg, CritterEgg) run it unchanged.
+-- Every event the spec lists: the main `event` block first, then `events` in order.
+function Rules.events(config: any): { any }
+	local list = table.clone(config.events or {})
+	if config.event and config.event.id then
+		table.insert(list, 1, config.event)
+	end
+	return list
+end
+-- The config as seen from the event whose `place` is `place`, or nil when no event has it.
+function Rules.eventView(config: any, place: string): any?
+	for _, event in config.events or {} do
+		if event.place == place then
+			return setmetatable({ event = event }, { __index = config })
+		end
+	end
+	return nil
+end
+-- The place id `publish.eventPlaceIds[place]` names, or nil while it is left out or 0.
+function Rules.eventPlaceId(config: any, place: string): number?
+	local id = ((config.publish or {}).eventPlaceIds or {})[place]
+	return if type(id) == "number" and id > 0 then id else nil
+end
+-- The Mega-Wurm's shared clock: "rumble" for `warn` s at the top of every `every`, then "erupt"
+-- for `length`, otherwise "idle"; with the seconds until the phase changes.
+function Rules.wurm(event: any, now: number): (string, number)
+	local wurm = event and event.wurm
+	if not wurm then
+		return "idle", 0
+	end
+	local into = now % wurm.every
+	if into < wurm.warn then
+		return "rumble", wurm.warn - into
+	elseif into < wurm.warn + wurm.length then
+		return "erupt", wurm.warn + wurm.length - into
+	end
+	return "idle", wurm.every - into
+end
+-- The Wurm's HP for an eruption: `hp` plus `perPlayer` for each player in the server.
+function Rules.wurmHp(event: any, players: number): number
+	return (event.wurm.hp or 20) + (event.wurm.perPlayer or 8) * players
+end
+-- One player's eruption pay: (Spice, minutes of their own Breeze income). A beaten Wurm pays
+-- hitters `win` + `perHit` per hit (up to `hitCap`) and `winMinutes`, and the rest `survive`;
+-- a burrowed one pays hitters half and the rest nothing.
+function Rules.wurmReward(event: any, hits: number, won: boolean): (number, number)
+	local wurm = event.wurm
+	if hits <= 0 then
+		return if won then wurm.survive or 0 else 0, 0
+	end
+	local spice = (wurm.win or 0) + (wurm.perHit or 0) * math.min(hits, wurm.hitCap or hits)
+	local minutes = wurm.winMinutes or 0
+	return if won then spice else spice // 2, if won then minutes else minutes / 2
+end
+-- A ring pass counts while gliding, within `reach` studs of the ring's centre, and once per
+-- `cooldown` seconds per ring per player (`last` is that ring's previous hit, nil for none).
+function Rules.wurmRingHit(
+	event: any,
+	gliding: boolean,
+	distance: number,
+	last: number?,
+	now: number
+)
+	local wurm = event.wurm
+	return gliding
+		and distance <= (wurm.reach or 8)
+		and (last == nil or now - last >= (wurm.cooldown or 3))
+end
+
 -- Whether stars are falling and the seconds until the next window (same clock as the piñata).
 function Rules.gustCatch(config: any, now: number): (boolean, number)
 	local gust = Rules.minigames(config).gust
