@@ -47,6 +47,10 @@ return function(t)
 		local decoded = serde.decode("yaml", text)
 		t.expect(decoded.art.frost_fern == 18452070321 and decoded.art.old == nil and decoded.theme)
 		t.expect(Import.writeBack("name: X\n\n", { a = 1 }) == "name: X\nart:\n  a: 1\n")
+		local pets =
+			Import.writeBack("name: X\n", { a = 1, pets = { b = 1234568, a = 1234567 } } :: any)
+		t.expect(serde.decode("yaml", pets).art.pets.b == 1234568, "art.pets survives (#755)")
+		t.expect(string.find(pets, "pets:\n    a: 1234567\n    b: 1234568", 1, true) ~= nil, pets)
 	end)
 
 	t.test("specs with an art map still validate", function()

@@ -213,7 +213,9 @@ task.spawn(function()
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
-				player:SetAttribute("EggPity", Rules.pityLeft(saved))
+				for _, egg in Rules.eggs(Config) do -- each egg's own pity meter
+					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
+				end
 				local day, last = spinDay(), combos[player]
 				if Rules.spinActive(last and last.at, os.clock()) then
 					DailySpin.play(saved, day, 1)
@@ -276,7 +278,8 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		choice,
 		function()
 			local pity = hatcher.pity
-			local pool = if pity and Rules.pityLeft(data) == 1 then pity else hatcher.pool
+			local due = Rules.pityLeft(data, Config, eggId) == 1
+			local pool = if pity and due then pity else hatcher.pool
 			rolled = Odds.roll(pool, boost, function()
 				return rng:NextNumber()
 			end)
@@ -295,7 +298,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		fumble:FireClient(player) -- funny fail: the egg wobbles and bonks, nothing is spent
 	elseif hatched then
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
-			Rules.afterRoll(Config, data, rolled.rarity)
+			Rules.afterRoll(Config, data, rolled.rarity, eggId)
 		end
 		-- Social proof: every client hears about a pull rarer than the commonest.
 		RewardFx.toast(
@@ -430,26 +433,22 @@ end)
 local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
 local InsertService = game:GetService("InsertService")
-local markers = ArtWorld.start(
-	Config,
-	{
-		load = function(assetId)
-			return InsertService:LoadAsset(assetId)
-		end,
-		parent = workspace,
-		new = Instance.new,
-		warn = warn,
-	},
-	Players,
-	task.spawn,
-	function()
-		return Markers.anchors(World.anchors(Config, World.build(Config, MapKit, rbx, workspace)))
-	end
-)
+local artDeps = {
+	load = function(assetId)
+		return InsertService:LoadAsset(assetId)
+	end,
+	parent = workspace,
+	new = Instance.new,
+	warn = warn,
+}
+local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
+	return Markers.anchors(World.anchors(Config, World.build(Config, MapKit, rbx, workspace)))
+end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+local petModels = ArtWorld.pets(Config, artDeps, 2) -- art.pets models, as big as the 2-stud balls
 local function showPets(player: Player, data: any)
 	if player.Character then -- equipped pets fly beside their owner
-		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data))
+		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data), petModels)
 	end
 end
 

@@ -635,6 +635,7 @@ remotes:WaitForChild("Welcome").OnClientEvent:Connect(function(banked: number)
 	end
 end)
 remotes:WaitForChild("DailyResult").OnClientEvent:Connect(function(paid: number, streak: number)
+	streakPanel.root.Visible = false -- the claim is done: close Daily so its result shows
 	notice(Hooks.dailyText(paid, streak))
 end)
 

@@ -316,19 +316,28 @@ function Rules.comboBonus(level: number?): number
 	return ((level or 1) - 1) * Rules.COMBO.step
 end
 
--- Egg pity (#295 compulsion loop): bad luck still counts. data.eggDry is the run of rolled
--- hatches of the commonest rarity (nil on older saves); the PITY_AFTER-th is rarer for sure,
--- from the pool of every rarer pet. The odds list shows the meter, so the odds stay disclosed.
+-- Egg pity (#295 compulsion loop): bad luck still counts. Each egg keeps its own run of rolled
+-- hatches of its commonest rarity: data.eggDry for the first zone's egg (nil on older saves),
+-- data.eggsDry[eggId] for the others (#793). The PITY_AFTER-th is rarer for sure, from the pool
+-- of the egg's rarer pets. The odds list shows the meter, so the odds stay disclosed.
 Rules.PITY_AFTER = 10
 Rules.PITY_TEXT = "%s or rarer for sure in %d"
-function Rules.pityLeft(data: any): number
-	return math.max(1, Rules.PITY_AFTER - (data.eggDry or 0))
+local function dry(config: any?, data: any, eggId: string?): number
+	if not config or not eggId or eggId == config.zones[1].id then
+		return data.eggDry or 0
+	end
+	return (data.eggsDry or {})[eggId] or 0
 end
 
--- The pity pool of one egg (the first zone's by default): its pool without its commonest rarity.
+function Rules.pityLeft(data: any, config: any?, eggId: string?): number
+	return math.max(1, Rules.PITY_AFTER - dry(config, data, eggId))
+end
+
+-- The pity pool of one egg (the first zone's by default): its pool without its own commonest
+-- rarity (the first one it holds), so a single-rarity egg promises nothing.
 function Rules.pityPool(config: any, eggId: string?): any
 	local pool = Rules.eggPool(config, eggId or config.zones[1].id)
-	local commonest = config.collection.rarities[1].name
+	local commonest = pool.rarities[1] and pool.rarities[1].name
 	local rarities, items = {}, {}
 	for _, rarity in pool.rarities do
 		if rarity.name ~= commonest then
@@ -343,9 +352,16 @@ function Rules.pityPool(config: any, eggId: string?): any
 	return { rarities = rarities, collectibles = items }
 end
 
-function Rules.afterRoll(config: any, data: any, rarity: string)
-	local common = rarity == config.collection.rarities[1].name
-	data.eggDry = if common then (data.eggDry or 0) + 1 else 0
+function Rules.afterRoll(config: any, data: any, rarity: string, eggId: string?)
+	local egg = eggId or config.zones[1].id
+	local rarities = Rules.eggPool(config, egg).rarities
+	local run = if rarities[1] and rarity == rarities[1].name then dry(config, data, egg) + 1 else 0
+	if egg == config.zones[1].id then
+		data.eggDry = run
+	else
+		data.eggsDry = data.eggsDry or {}
+		data.eggsDry[egg] = run
+	end
 end
 
 -- Game feel: tapping an egg you can't afford yet makes it wobble and bonk you (the comedy

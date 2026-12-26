@@ -242,6 +242,17 @@ for _, zone in Config.zones do
 	end
 end
 
+-- A run ends when its boss falls, or its owner starts another, leaves the party or the game,
+-- or respawns without a Revive: the boss goes with it, so runs never stack in the arena.
+local function retire(owner: Player)
+	for body, entry in enemies do
+		if entry.run and entry.run.owner == owner then
+			enemies[body] = nil
+			body:Destroy()
+		end
+	end
+end
+
 local function vector(origin: { number }): Vector3
 	return Vector3.new(origin[1], origin[2], origin[3])
 end
@@ -310,6 +321,17 @@ local function kill(player: Player, data: any, body: BasePart)
 	if entry.run then
 		moments.mark("boss-kill", entry.enemy.id, player) -- the dungeon boss fell
 		openChest(entry.run)
+		-- The walled arena has no way out: after the chest, everyone in it goes back to the gate.
+		local dungeon = entry.run.dungeon
+		task.delay(3, function()
+			for _, member in Players:GetPlayers() do
+				if member.Character and near(member, vector(dungeon.arena), World.ARENA) then
+					member.Character:PivotTo(
+						CFrame.new(vector(dungeon.origin) - Vector3.new(0, 0, 6))
+					)
+				end
+			end
+		end)
 	else
 		task.delay(8, spawnEnemy, entry.zone, entry.enemy.id, entry.position)
 	end
@@ -427,12 +449,7 @@ remote("AcceptInvite", {}, function(player)
 end)
 remote("LeaveParty", {}, function(player)
 	Party.leave(parties, player.UserId)
-	for body, entry in enemies do
-		if entry.run and entry.run.owner == player then
-			enemies[body] = nil -- their boss leaves with them
-			body:Destroy()
-		end
-	end
+	retire(player) -- their boss leaves with them
 end)
 
 -- Quests are taken and turned in at the board; pickups and NPCs move quests on.
@@ -501,6 +518,7 @@ for _, dungeon in Config.dungeons do
 			ok, how = Dungeon.enter(Config, data, dungeon.id, os.time())
 		end
 		if ok then
+			retire(player)
 			local arena = vector(dungeon.arena)
 			player.Character:PivotTo(CFrame.new(arena))
 			local boss = spawnEnemy(zone, dungeon.boss, arena + Vector3.new(0, 0, 24))
@@ -509,11 +527,14 @@ for _, dungeon in Config.dungeons do
 		end
 	end)
 end
+local reviving: { [Player]: boolean } = {}
 remote("Revive", {}, function(player, data)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	local where = player.Character and player.Character:GetPivot()
 	if humanoid and humanoid.Health <= 0 and Dungeon.useRevive(data) then
+		reviving[player] = true -- a revive keeps the run going
 		player:LoadCharacter()
+		reviving[player] = nil
 		player.Character:PivotTo(where)
 	end
 end)
@@ -554,6 +575,9 @@ local function onPlayerAdded(player: Player)
 		onboarding.start(player, data.class ~= "" or data.level > 1)
 		combat[player] = if data.class ~= "" then Combat.state(Config, data) else nil
 		player.CharacterAdded:Connect(function(character)
+			if not reviving[player] then
+				retire(player) -- respawned without a Revive: the run is over
+			end
 			character:WaitForChild("Humanoid")
 			sync(player, data)
 		end)
@@ -571,6 +595,7 @@ Players.PlayerRemoving:Connect(function(player)
 	onboarding.left(player)
 	combat[player], picked[player], lastWhiff[player] = nil, nil, nil
 	Party.leave(parties, player.UserId)
+	retire(player)
 	parties.invites[player.UserId] = nil
 	milestones.forget(player)
 	badges.forget(player)

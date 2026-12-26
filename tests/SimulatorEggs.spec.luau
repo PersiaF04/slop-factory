@@ -4,7 +4,9 @@ local serde = require("@lune/serde")
 local Collectibles = require("../packages/framework/src/Collectibles")
 local Config = require("../templates/simulator/src/shared/Config")
 local Economy = require("../packages/framework/src/Economy")
+local Engine = require("../tools/sim/engine")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local Sim = require("../tools/sim/sim")
 local Spec = require("../tools/factory/spec")
 
 -- The sample config with an egg in its second zone that holds a Mythic, and its third zone gated
@@ -15,8 +17,14 @@ local function zoned(): any
 	config.zones[3].rebirths = 2
 	table.insert(config.collection.rarities, { name = "Mythic", weight = 1 })
 	local items = config.collection.collectibles
-	table.insert(items, { id = "a", name = "A", rarity = "Common", value = 1, zone = "cliffs" })
-	table.insert(items, { id = "m", name = "M", rarity = "Mythic", value = 1, zone = "cliffs" })
+	table.insert(
+		items,
+		{ id = "a", name = "A", rarity = "Common", value = 1, bonus = 0.3, zone = "cliffs" }
+	)
+	table.insert(
+		items,
+		{ id = "m", name = "M", rarity = "Mythic", value = 1, bonus = 5, zone = "cliffs" }
+	)
 	return config
 end
 
@@ -87,7 +95,29 @@ return function(t)
 		t.expect(#meadow.rarities == 0 and #meadow.collectibles == 0, "no pity pool to roll")
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
 		t.expect(string.find(server, "if #pity.rarities > 0 then", 1, true), "server skips it")
-		t.expect(#Rules.pityPool(config, "cliffs").collectibles == 2)
+		t.expect(#Rules.pityPool(config, "cliffs").collectibles == 1, "Legendary above its Rare")
+	end)
+
+	t.test("each egg keeps its own pity run, counted against its own commonest rarity", function()
+		local config = serde.decode("json", serde.encode("json", Config))
+		config.zones[2].egg = { name = "Cliff Egg", cost = 4000 }
+		for _, item in config.collection.collectibles do
+			item.zone = if item.rarity == "Common" then nil else "cliffs"
+		end
+		local data = Rules.defaults(config)
+		for _ = 1, 9 do
+			Rules.afterRoll(config, data, "Common", "meadow")
+		end
+		t.expect(Rules.pityLeft(data, config, "meadow") == 1, "meadow pity is due")
+		t.expect(Rules.pityLeft(data, config, "cliffs") == Rules.PITY_AFTER, "cliffs has its own")
+		Rules.afterRoll(config, data, "Rare", "cliffs") -- Rare is the cliff egg's commonest
+		t.expect(Rules.pityLeft(data, config, "cliffs") == Rules.PITY_AFTER - 1, "a miss there")
+		t.expect(Rules.pityLeft(data, config, "meadow") == 1, "and meadow keeps its run")
+		local pity = Rules.pityPool(config, "cliffs")
+		t.expect(#pity.rarities == 1 and pity.rarities[1].name == "Legendary", "Rare is no pity")
+		Rules.afterRoll(config, data, "Legendary", "cliffs")
+		t.expect(Rules.pityLeft(data, config, "cliffs") == Rules.PITY_AFTER, "a rarer pet resets")
+		t.expect(data.eggDry == 9 and Rules.pityLeft(data) == 1, "the first egg keeps eggDry")
 	end)
 
 	t.test("a rebirth-gated zone waits for its rebirths, then spends once", function()
@@ -99,6 +129,20 @@ return function(t)
 		data.rebirths = 2
 		t.expect(Rules.unlockZone(config, economy, "p", data, "peak"))
 		t.expect(data.currencies.Breeze == 1e6 - config.zones[3].cost)
+	end)
+
+	t.test("the economy sim hatches each zone's egg once open and waits for gated zones", function()
+		local config = zoned()
+		local report = Engine.run(Sim.MODELS.simulator, config, Sim.RULES, 3)
+		local at = {}
+		for _, unlock in report.unlocks do
+			at[unlock.goal] = at[unlock.goal] or unlock.at
+		end
+		t.expect(at["Cliff Egg"] and at["Cliff Egg"] >= at["zone cliffs"], "hatched once open")
+		t.expect(at["zone peak"] and at["zone peak"] > at["rebirth 2"], "peak waits for rebirth 2")
+		local rows = Sim.zones(report)
+		t.expect(rows[1].zone == "cliffs" and rows[2].zone == "peak" and rows[1].day == 1)
+		t.expect(rows[2].at == at["zone peak"])
 	end)
 
 	t.test("the factory checks every egg hatches and every pet's zone sells one", function()

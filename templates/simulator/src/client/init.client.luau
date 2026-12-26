@@ -557,8 +557,9 @@ local function refreshOdds()
 			odds
 		)
 	end
-	local rarer, left = Config.collection.rarities[2], player:GetAttribute("EggPity")
-	if rarer and left and #Rules.pityPool(Config, shown.id).collectibles > 0 then -- the pity meter: bad luck still moves this toward a rarer pet
+	local rarer = Rules.pityPool(Config, shown.id).rarities[1] -- the egg's next rarity up
+	local left = player:GetAttribute(`EggPity_{shown.id}`)
+	if rarer and left then -- the pity meter: bad luck still moves this toward a rarer pet
 		local meter = make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true }, odds)
 		meter.Text = string.format(Rules.PITY_TEXT, rarer.name, left)
 	end
@@ -574,9 +575,9 @@ local function refreshOdds()
 end
 player:GetAttributeChangedSignal("Luck"):Connect(refreshOdds)
 player:GetAttributeChangedSignal("EggRestricted"):Connect(refreshOdds)
-player:GetAttributeChangedSignal("EggPity"):Connect(refreshOdds)
-for _, zone in Config.zones do -- a newly bought zone may sell a new egg
+for _, zone in Config.zones do -- a newly bought zone may sell a new egg, with its own meter
 	player:GetAttributeChangedSignal(`Zone_{zone.id}`):Connect(refreshOdds)
+	player:GetAttributeChangedSignal(`EggPity_{zone.id}`):Connect(refreshOdds)
 end
 refreshEgg = refreshOdds
 refreshOdds()
