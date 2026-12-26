@@ -271,6 +271,11 @@ return {
 	},
 	currencies = { "Breeze", "Gems" },
 	egg = { cost = 500, currency = "Breeze", name = "Breeze Egg" },
+	event = {
+		every = 1800,
+		perk = { boost = 1, lasts = 600, name = "Gale-Head Aura" },
+		window = 300,
+	},
 	inventory = { capacity = 50, slots = 3 },
 	liveops = {
 		events = {},

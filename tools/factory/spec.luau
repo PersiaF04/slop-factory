@@ -91,6 +91,24 @@ local function checkLiveOps(spec: any, errors: { string })
 	spec.liveops = liveops
 end
 
+-- The optional `event` block (#846, simulator only): a timed earn-race. Missing pieces fall
+-- back to a 5-minute round every 30 minutes whose winner keeps a x2 perk for 10 minutes.
+local function checkEvent(spec: any, errors: { string })
+	if spec.template ~= "simulator" then
+		return
+	end
+	local event = spec.event or {}
+	event.every, event.window = event.every or 1800, event.window or 300
+	if event.window >= event.every then
+		table.insert(errors, "event.window: must be shorter than event.every")
+	end
+	local perk = event.perk or {}
+	perk.name = perk.name or "Gale-Head Aura"
+	perk.boost, perk.lasts = perk.boost or 1, perk.lasts or 600
+	event.perk = perk
+	spec.event = event
+end
+
 -- Badge and leaderboard ids name save keys and DataStores, so they must be unique.
 local function checkCommon(spec: any, errors: { string })
 	for _, field in { "badges", "leaderboards" } do
@@ -585,6 +603,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	end
 	checkCommon(spec, errors)
 	checkLiveOps(spec, errors)
+	checkEvent(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then
