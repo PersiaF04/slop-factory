@@ -6,6 +6,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
+local Sfx = require(ReplicatedStorage.Framework.Sfx)
 local AccessibilityPanel = require(ReplicatedStorage.Framework.AccessibilityPanel)
 local Collectibles = require(ReplicatedStorage.Framework.Collectibles)
 local Config = require(ReplicatedStorage.Simulator.Config)
@@ -94,8 +95,13 @@ end
 remotes:WaitForChild("SetAccessibility")
 local settings = Accessibility.defaults()
 local accessibilitySync = remotes:WaitForChild("AccessibilitySync") :: RemoteEvent
+-- Sound cues from the game's sfx_ ids, muted by the Sound effects setting.
+local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), function()
+	return settings
+end)
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
+	sfx.sync()
 end)
 AccessibilityPanel.mount(remotes, nil, { gui = gui })
 
@@ -133,7 +139,13 @@ local function button(
 ): TextButton
 	local slot = if typeof(at) == "Instance" then nil else at
 	local parent = if typeof(at) == "Instance" then at else gui
-	local wrap, b = Ui.button(env, { text = text, onTap = onClick })
+	local wrap, b = Ui.button(env, {
+		text = text,
+		onTap = function()
+			sfx.play("click")
+			onClick()
+		end,
+	})
 	b.TextScaled = true
 	make("UITextSizeConstraint", { MaxTextSize = 28, MinTextSize = 14 }, b)
 	if slot then
@@ -270,7 +282,14 @@ local function itemRow(parent: Instance, order: number, hue: string, onBuy: () -
 		Position = UDim2.new(0.64, 0, 0, 10),
 		BackgroundTransparency = 1,
 	}, row)
-	local buy = button("", holder, onBuy, hue)
+	local buy
+	buy = button("", holder, function()
+		if buy.Text:sub(1, 5) == "Need " then
+			sfx.play("needMore")
+			return
+		end
+		onBuy()
+	end, hue)
 	buy.Parent.Size = UDim2.fromScale(1, 1)
 	return { row = row, name = name, what = what, buy = buy, hue = hue }
 end
@@ -634,13 +653,17 @@ task.spawn(function()
 	for _, value in stats:GetChildren() do
 		local last = value.Value
 		value.Changed:Connect(function(now)
+			if now < last then
+				sfx.play("buy") -- a balance only drops when something is bought
+			end
 			if value.Name == Config.train.currency and now > last then
 				session.earned += now - last
 				Feedback.play(
 					gui,
 					"Train",
 					"reward",
-					{ amount = now - last, target = trainButton, settings = settings }
+					-- quiet: Breeze comes in every tap (and every second with Auto Train)
+					{ amount = now - last, target = trainButton, settings = settings, quiet = true }
 				)
 			end
 			last = now
@@ -654,7 +677,13 @@ player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 	local now = player:GetAttribute("Rebirths")
 	if rebirths ~= nil and now > rebirths then
 		session.rebirths += 1
-		Feedback.play(gui, "Rebirth", "wow", { target = bar, settings = settings })
+		Feedback.play(
+			gui,
+			"Rebirth",
+			"wow",
+			{ target = bar, settings = settings, quiet = sfx.has("rebirth") }
+		)
+		sfx.play("rebirth")
 	end
 	rebirths = now
 end)
@@ -727,7 +756,13 @@ local function refreshUpgrade()
 	local now = player:GetAttribute("Upgrade") or 0
 	if now > level then
 		local kind = if Rules.isMilestone(now) then "wow" else "reward"
-		Feedback.play(gui, "Upgrade", kind, { target = upgrade })
+		Feedback.play(
+			gui,
+			"Upgrade",
+			kind,
+			{ target = upgrade, settings = settings, quiet = sfx.has("levelUp") }
+		)
+		sfx.play("levelUp")
 	end
 	level = now
 	upgradeItem.name.Text = `{Config.upgrade.name} Lv {now + 1}` -- spec name and number only
@@ -858,6 +893,7 @@ player.AttributeChanged:Connect(function(name)
 			local zone = Rules.zone(Config, id)
 			if zone then
 				showUnlock(zone)
+				sfx.play("zoneUnlock")
 			end
 		end
 		opened[id] = true
@@ -983,8 +1019,16 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	-- The first sync is the saved inventory, not new pets.
 	local fresh: { any } = if seenSync then Rules.hatchFeel(Config, items, synced or {}) else {}
 	session.hatched += #fresh
+	if #fresh > 0 then
+		sfx.play("hatch")
+	end
 	for _, hatched in fresh do
-		Feedback.play(gui, "HatchEgg", hatched.kind, { target = egg, settings = settings })
+		Feedback.play(
+			gui,
+			"HatchEgg",
+			hatched.kind,
+			{ target = egg, settings = settings, quiet = sfx.has("hatch") }
+		)
 		reveal((synced or {})[hatched.uid])
 	end
 	seenSync, items = true, synced or {}
