@@ -97,6 +97,96 @@ return function(t)
 		t.expect(#partialLog.warnings == 1 and string.find(warning, "missing Shop") ~= nil, warning)
 	end)
 
+	t.test("a Spawn marker that is a disabled or team SpawnLocation gets a neutral one", function()
+		for _, case in { { true, true, 0 }, { false, true, 1 }, { true, false, 1 } } do
+			local parts = complete()
+			parts[1] = instance("SpawnLocation", "Start", { "Spawn" })
+			parts[1].Enabled, parts[1].Neutral = case[1], case[2]
+			local d, log = deps(function()
+				return (asset(parts))
+			end)
+			ArtWorld.load(CONFIG, d)
+			t.expect(#log.made == case[3], `enabled {case[1]} neutral {case[2]}: {#log.made}`)
+		end
+	end)
+
+	t.test("players spawn only once the world stands; EnterZone lands on ZoneSpawn", function()
+		local parts = complete()
+		local d = deps(function()
+			return (asset(parts))
+		end)
+		local loaded, players, later = {}, { CharacterAutoLoads = true, list = {} }, nil
+		function players.GetPlayers(self)
+			return self.list
+		end
+		local function player(name: string, character: any?)
+			local p = { Name = name, Character = character }
+			function p.LoadCharacter(self)
+				table.insert(loaded, self.Name)
+			end
+			table.insert(players.list, p)
+		end
+		local markers = ArtWorld.start(CONFIG, d, players, function(run)
+			later = run -- a slow LoadAsset: the world is not ready yet
+		end, function()
+			error("built")
+		end)
+		player("left during the load")
+		players.list[1].LoadCharacter = function()
+			error("Player has left") -- LoadCharacter raises for a departed player
+		end
+		player("joined during the load")
+		player("respawned", "character")
+		t.expect(markers() == nil and players.CharacterAutoLoads == false, "spawning waits")
+		t.expect(ArtWorld.landing(markers(), { { id = "a" } }, "a") == nil, "no landing yet")
+		later()
+		t.expect(
+			players.CharacterAutoLoads and #loaded == 1 and loaded[1] == "joined during the load"
+		)
+		local zones = { { id = "meadow" }, { id = "storm" } }
+		t.expect(ArtWorld.landing(markers(), zones, "storm") == "at Isle2", "zone id -> marker")
+		t.expect(ArtWorld.landing(markers(), zones, "ghost") == nil, "unknown zone")
+	end)
+
+	t.test("a pet with art is its generated model, scaled, pivoted and welded", function()
+		local body, wing = instance("Part", "Body"), instance("Part", "Wing")
+		local model = instance("Model", "Moth")
+		model.PrimaryPart, model.scale = body, 1
+		function model.GetDescendants()
+			return { body, wing }
+		end
+		function model.GetExtentsSize()
+			return { X = 4, Y = 8, Z = 2 }
+		end
+		function model.GetScale(self)
+			return self.scale
+		end
+		function model.ScaleTo(self, scale)
+			self.scale = scale
+		end
+		function model.PivotTo(self, at)
+			self.pivot = at
+		end
+		function model.Clone()
+			return model
+		end
+		local loads = 0
+		local d, log = deps(function(id)
+			loads += 1
+			return id == 7654321 and model
+		end)
+		local config = { art = { pets = { gale_moth = 7654321 } } }
+		local pets = ArtWorld.pets(config, d, 2)
+		local hang = pets.make("gale_moth", "beside", "Root", "Pets")
+		t.expect(hang == body and model.scale == 0.25 and model.pivot == "beside", "sized")
+		t.expect(model.Name == "gale_moth" and model.Parent == "Pets", "named and parented")
+		t.expect(#log.made == 2 and log.made[2].Part0 == "Root" and log.made[2].Part1 == wing, "")
+		t.expect(wing.Massless and not wing.Anchored and not wing.CanCollide, "follows freely")
+		t.expect(pets.make("puff_sprite", "beside", "Root", "Pets") == nil, "no art: nil")
+		pets.make("gale_moth", "beside", "Root", "Pets")
+		t.expect(loads == 1, "each model loads once")
+	end)
+
 	t.test("a spec without world.map never loads anything", function()
 		local d, log = deps(function()
 			error("loaded")
