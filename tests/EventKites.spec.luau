@@ -1,0 +1,68 @@
+-- Event kites on the server (#981): buy while the event runs, equip owned, the bonus group.
+local Config = require("../games/kite-rush/Config")
+local Economy = require("../packages/framework/src/Economy")
+local EventKites = require("../templates/simulator/src/shared/EventKites")
+local fs = require("@lune/fs")
+local Multipliers = require("../packages/framework/src/Multipliers")
+local Rules = require("../templates/simulator/src/shared/Rules")
+
+local function setup()
+	local data = Rules.defaults(Config)
+	data.currencies.Static, data.currencies.Breeze = 25000, 1e9
+	return Economy.new(Config.currencies), data
+end
+
+return function(t)
+	t.test("the spec lists frisbee, hammer and cloak by id", function()
+		local ids = {}
+		for _, kite in EventKites.list(Config) do
+			table.insert(ids, kite.id)
+			t.expect(kite.cost > 0 and kite.bonus >= 1 and kite.perk, kite.id)
+		end
+		t.expect(table.concat(ids, ",") == "frisbee,hammer,cloak", table.concat(ids, ","))
+	end)
+
+	t.test("buying spends Static only during the event, once, all or nothing", function()
+		local economy, data = setup()
+		t.expect(data.eventKites == nil, "a fresh save has no event kites (lazy init)")
+		t.expect(not EventKites.buy(Config, economy, "p", data, "hammer", false), "off")
+		t.expect(data.currencies.Static == 25000 and data.eventKites == nil, "nothing spent")
+		t.expect(EventKites.buy(Config, economy, "p", data, "hammer", true), "bought")
+		t.expect(data.currencies.Static == 5000 and data.eventKites.hammer == true, "20K")
+		t.expect(not EventKites.buy(Config, economy, "p", data, "hammer", true), "owned")
+		t.expect(not EventKites.buy(Config, economy, "p", data, "cloak", true), "short")
+		t.expect(not EventKites.buy(Config, economy, "p", data, "cape", true), "unknown")
+		t.expect(data.currencies.Static == 5000 and data.currencies.Breeze == 1e9, "unchanged")
+		t.expect(EventKites.owned(Config, data) == "hammer", EventKites.owned(Config, data))
+	end)
+
+	t.test("equipping picks an owned kite or none, kept after the event", function()
+		local economy, data = setup()
+		t.expect(not EventKites.equip(Config, data, "frisbee") and data.eventKite == nil, "unowned")
+		EventKites.buy(Config, economy, "p", data, "frisbee", true)
+		t.expect(EventKites.equip(Config, data, "frisbee") and data.eventKite == "frisbee", "fly")
+		t.expect(not EventKites.equip(Config, data, "nope") and data.eventKite == "frisbee", "bad")
+		t.expect(EventKites.equip(Config, data, nil) and data.eventKite == nil, "none")
+	end)
+
+	t.test("the flown kite's bonus is its own group, multiplying everything", function()
+		local economy, data = setup()
+		local base = Multipliers.total(Rules.stack(Config, data, { 0.5 }, 1))
+		EventKites.buy(Config, economy, "p", data, "hammer", true)
+		t.expect(Multipliers.total(Rules.stack(Config, data, { 0.5 }, 1)) == base, "owned only")
+		EventKites.equip(Config, data, "hammer")
+		local stack = Rules.stack(Config, data, { 0.5 }, 1)
+		t.expect(stack.eventKite[1] == 1, "x2 is +1 in its own group")
+		t.expect(math.abs(Multipliers.total(stack) - base * 2) < 1e-9, "doubles the total")
+		data.eventKites.hammer = nil -- a stale equip without ownership pays nothing
+		t.expect(EventKites.bonus(Config, data) == 0, "not owned")
+	end)
+
+	t.test("the server wires both remotes and mirrors EventKite", function()
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		t.expect(string.find(server, 'remote("BuyEventKite"', 1, true), "buy")
+		t.expect(string.find(server, 'remote("EquipEventKite", { "string(1,40)?" }', 1, true))
+		t.expect(string.find(server, 'SetAttribute("EventKite", data.eventKite)', 1, true))
+		t.expect(not string.find(server, "EventKites.buy(Config, economy, player, data, id, true)"))
+	end)
+end
