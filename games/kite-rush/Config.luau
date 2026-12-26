@@ -330,6 +330,7 @@ return {
 				grant = { action = "extraSpin" },
 				id = 1,
 				name = "Extra Spin",
+				pending = true,
 				price = 19,
 				priceReason = "Persia's impulse buy (#888)",
 			},
