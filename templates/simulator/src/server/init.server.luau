@@ -1088,6 +1088,9 @@ if fuseSpec then
 			{ ... },
 			function()
 				return rng:NextNumber()
+			end,
+			function(uid)
+				return trades.escrowed(player, uid) -- an offered pet can't be consumed
 			end
 		)
 		if ok then
@@ -1110,7 +1113,11 @@ if enchantSpec then
 		"EnchantCritter",
 		{ "string(0,16)", `enum({table.concat(enchantIds, "|")})` },
 		function(player, data, uid, enchantId)
-			if Rules.enchantCritter(Config, economy, player, data, uid, enchantId) then
+			if
+				Rules.enchantCritter(Config, economy, player, data, uid, enchantId, function(u)
+					return trades.escrowed(player, u) -- an offered pet can't be stamped
+				end)
+			then
 				inventorySync:FireClient(player, data.inventory)
 				enchantSync:FireClient(player, { enchant = enchantId })
 			end

@@ -44,7 +44,12 @@ function Trades.recover(inventory: Inventory.Inventory, data: any): number
 			inventory:remove(data, uid)
 		end
 		for _, item in record.get do
-			inventory:add(data, item)
+			-- Newer journals record the item's upgrades too; older entries are plain ids.
+			local uid = inventory:add(data, if type(item) == "table" then item.id else item)
+			local got = uid and data.inventory and data.inventory[uid]
+			if got and type(item) == "table" then
+				got.form, got.enchant, got.power = item.form, item.enchant, item.power
+			end
 		end
 		data.pendingTrades[id] = nil
 	end
@@ -125,7 +130,12 @@ function Trades.new(options: Options)
 		for _, side in { { dataA, giveA, dataB, giveB }, { dataB, giveB, dataA, giveA } } do
 			local get = {}
 			for _, uid in side[4] do
-				table.insert(get, side[3].inventory[uid].id)
+				local item = side[3].inventory[uid]
+				-- The id alone would return a plain critter; upgrades ride along (#888).
+				table.insert(
+					get,
+					{ id = item.id, form = item.form, enchant = item.enchant, power = item.power }
+				)
 			end
 			side[1].pendingTrades = side[1].pendingTrades or {}
 			side[1].pendingTrades[id] = { give = table.clone(side[2]), get = get }
