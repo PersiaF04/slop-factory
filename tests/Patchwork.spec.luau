@@ -1,4 +1,5 @@
 -- Patchwork Sky (#981): the event's world plan is seeded, bounded, walkable and undoable.
+local roblox = require("@lune/roblox")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Patchwork = require("../templates/simulator/src/server/Patchwork")
 
@@ -70,5 +71,34 @@ return function(t)
 		t.expect(built == 1 and watch.on() and parts[1].CFrame == 10, "transforms once")
 		watch.tick(2000)
 		t.expect(not watch.on() and parts[1].CFrame == 1 and parts[2].CFrame == 2, "restored")
+	end)
+
+	t.test("apply tilts each island about its anchor, stitches it, and undoes exactly", function()
+		local plan = Patchwork.plan(CONFIG, Rules, 1500, 8, NODES)
+		local models, parts, before = {}, {}, {}
+		for _, node in NODES do
+			if not node.fixed then
+				local model = roblox.Instance.new("Model")
+				local part = roblox.Instance.new("Part")
+				part.CFrame = roblox.CFrame.new(node.at.x + 30, node.at.y, node.at.z)
+				part.Parent, models[node.name] = model, model
+				table.insert(parts, part)
+				table.insert(before, part.CFrame)
+			end
+		end
+		local world = roblox.Instance.new("Folder")
+		local undo = Patchwork.apply(plan, models, roblox, world)
+		local hub, moved = plan.islands["1_Hub"], parts[1].CFrame
+		t.expect(moved ~= before[1], "the hub's part moved")
+		local reach = (moved.Position - roblox.Vector3.new(0, 100 + hub.lift, 300)).Magnitude
+		t.expect(math.abs(reach - 30) < 1e-3, "it turned about the hub's anchor")
+		local planks = world.PatchworkSky:GetChildren()
+		t.expect(#planks == #plan.seams * Patchwork.SEGMENTS, `{#planks} seam planks`)
+		t.expect(planks[1].Anchored and planks[1].CanCollide, "seams are walkable")
+		undo()
+		for i, part in parts do
+			t.expect(part.CFrame == before[i], `part {i} back exactly`)
+		end
+		t.expect(world:FindFirstChild("PatchworkSky") == nil, "the stitches are gone")
 	end)
 end
