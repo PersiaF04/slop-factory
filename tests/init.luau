@@ -177,6 +177,7 @@ local SPECS = {
 	WorldBehaviours = require("./WorldBehaviours.spec"),
 	WindLauncher = require("./WindLauncher.spec"),
 	WorldRewards = require("./WorldRewards.spec"),
+	WorldAnimator = require("./WorldAnimator.spec"),
 	Placement = require("./Placement.spec"),
 	Actions = require("./Actions.spec"),
 	Onboarding = require("./Onboarding.spec"),
