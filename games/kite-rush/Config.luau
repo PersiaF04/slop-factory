@@ -800,6 +800,7 @@ return {
 		},
 	},
 	name = "Kite Rush",
+	nextUpdate = { at = 1799431200, name = "The Iron Sovereign's Tempest" },
 	playtime = {
 		gifts = {
 			{
