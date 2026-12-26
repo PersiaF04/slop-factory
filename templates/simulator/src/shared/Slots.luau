@@ -58,6 +58,10 @@ return {
 	level = slot(0.45, 0.06, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": on top, as wide as the bar
 	notice = line(0.16), -- one at a time: reveal, rare pulls, spin, away, daily, Gust Hour
 	hint = line(0.222), -- OnboardingHint
+	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill under the
+	-- goal line counts down to the next gift and shows the banked pot — narrower than a
+	-- line, so it clears the side button columns.
+	afkBanner = slot(0.5, 0.06, 0.5, 0.36, 0.5, 0, 22), -- "AFK +1.2K · gift 14:59"
 	goals = goals,
 	shopButton = menu(1),
 	petsButton = menu(2),
