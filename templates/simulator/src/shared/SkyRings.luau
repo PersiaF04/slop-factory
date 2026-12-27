@@ -47,7 +47,7 @@ end
 SkyRings.SKY = {
 	lift = 9, -- studs above the anchor (the train pad): kite height (PlayerKites flies 2-10 up)
 	span = { x = 60, y = 3, z = 30 }, -- half-size of the box the rings wander in
-	reach = 30, -- how far a kite flies from its player (PlayerKites: up to about 28)
+	reach = 34, -- how far a kite flies from its player (PlayerKites: up to about 33, #1170)
 }
 
 -- Ring `i` of trail `n` in world studs above `anchor`.
