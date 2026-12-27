@@ -2088,7 +2088,8 @@ local function refreshPets()
 end
 -- Notices stack as paper toasts in the notice slot (#1202, client/ui/Toasts), the most urgent
 -- on top: this player's hatch reveal, a Perfect Pull, spin wins,
--- offline earnings, the daily claim, Gust Hour (#722). A tap dismisses the top one.
+-- offline earnings, the daily claim (#722). A tap dismisses the top one. Rush, Gust Hour and
+-- the boost timers ride their own chips under the notice slot (#1188).
 local shade = Color3.fromRGB(30, 34, 60)
 local note: (string, string?, string?, number?) -> ()
 do -- scoped: frees top-level local registers (Luau allows 200)
@@ -2123,14 +2124,11 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			"afk",
 			"gift",
 			"daily",
-			"rush",
-			"gust",
 			"race",
 			"tangle",
 			"catch",
 			"pinata",
 			"raid",
-			"boost", -- the paid 2x Breeze / 2x Luck timers
 			"event", -- ambient countdowns sit last: any live notice preempts them
 		}
 	)
@@ -3584,17 +3582,33 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			require(script.RaidView).mount(env, raidSync :: RemoteEvent) -- the raid HUD (#1189)
 		end
 
-		-- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
+		-- Breeze Rush, Gust Hour and the 2x boosts (#1188): one paper chip each under the notice,
+		-- ticking with this loop from the server's clock and its Boost* seconds left.
+		local chips = require(script.ui.ChipStack).mount({
+			rbx = env.rbx,
+			motion = motion,
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			phone = Device.read().smallScreen,
+			art = require(ReplicatedStorage.Simulator.EventChipArt),
+			iconArt = require(script.ui.IconArt),
+			chipCard = require(script.ui.ChipCard),
+			count = Slots.chips.count,
+			place = function(chip: any, i: number)
+				chip.ZIndex = 0 -- under the notice toasts, whose waiting deck may peek over the row
+				Fit.apply(chip, Slots.chips, i).Parent = gui
+			end,
+		})
 		task.spawn(function()
 			while true do
 				local now = math.floor(workspace:GetServerTimeNow())
-				note(
-					"gust",
-					if Rules.gust(now) then Rules.gustBanner(Config, now) else nil,
-					"#ffcd46"
-				)
-				local on = Rules.rush(Config, now)
-				note("rush", if on then Rules.rushBanner(Config, now) else nil, "#9ecbff")
+				chips.show(require(ReplicatedStorage.Simulator.EventChips).list({
+					rush = { Rules.rush(Config, now) },
+					gust = { Rules.gust(now) },
+					boosts = {
+						breeze = player:GetAttribute("BoostBreeze") or 0,
+						luck = player:GetAttribute("BoostLuck") or 0,
+					},
+				}, Slots.chips.count))
 				note(
 					"catch",
 					if catchState and catchState.on
@@ -3661,14 +3675,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					phase = "off" -- raids only run inside the event window
 				end
 				refreshPerkRows(eventOn, phase == "on")
-				note(
-					"boost",
-					Rules.boostBanner({
-						breeze = player:GetAttribute("BoostBreeze") or 0,
-						luck = player:GetAttribute("BoostLuck") or 0,
-					}),
-					"#8be28b"
-				)
 				note(
 					"raid",
 					if phase == "warn"
