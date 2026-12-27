@@ -2054,6 +2054,8 @@ if Rules.minigames(Config).defence then
 		Rules = Rules,
 		remotes = remotes,
 		remote = remote,
+		rbx = rbx,
+		parent = workspace,
 		saves = saves,
 		economy = economy,
 		inventory = inventory,
@@ -2558,6 +2560,65 @@ do -- the HUD minimap (#1200): zone pads for its borders, and a once-a-session s
 	local pins = MapPins.new(analytics)
 	remote("MiniMapShown", { "enum(card|strip)" }, pins.shown)
 	Players.PlayerRemoving:Connect(pins.leave)
+end
+do -- the Minigames panel's Go (#1562): the server picks the spot; it never reads the client's
+	local GoMinigame = require(script.GoMinigame)
+	-- The asking player's save and position: the obby's chest is the nearest one in a zone that
+	-- save unlocked (zoneOf goes stale after a dive lands on the hub), never a locked zone's.
+	local asker: any = {}
+	local scene = {
+		find = function(name: string): any?
+			local best, gap = nil, math.huge
+			for _, item in workspace:GetDescendants() do
+				if item.Name == name and name ~= Rules.OBBY.chest then
+					return item
+				elseif item.Name == name and asker.data then
+					local zone, d = item:GetAttribute("Zone"), (item.Position - asker.at).Magnitude
+					if zone and Rules.isUnlocked(Config, asker.data, zone) and d < gap then
+						best, gap = item, d
+					end
+				end
+			end
+			return best
+		end,
+		tagged = function(tag: string): any?
+			return CollectionService:GetTagged(tag)[1]
+		end,
+		marker = function(name: string): any?
+			return markers() and markers().cframe(name)
+		end,
+	}
+	local go = GoMinigame.new({
+		config = Config,
+		list = require(ReplicatedStorage.Simulator.MinigameList),
+		state = function()
+			return { placeId = game.PlaceId, hurricaneAt = workspace:GetAttribute("HurricaneAt") }
+		end,
+		spot = function(id, player)
+			local data, from = saves.get(player), ((Config :: any).dive or {}).from
+			if id == "dive" and from and not (data and Rules.isUnlocked(Config, data, from)) then
+				return nil -- Storm Peak's jump pad stays behind the peak's own unlock
+			end
+			local root = player.Character and player.Character.PrimaryPart
+			asker = { data = data, at = if root then root.Position else Vector3.zero }
+			local pad = GoMinigame.spot(id, scene)
+			return pad and CFrame.new(pad.Position + Vector3.new(0, 5, 0)) -- just over its top
+		end,
+		move = function(player, cframe)
+			local character = player.Character
+			if not (character and character.PrimaryPart) then
+				return false
+			end
+			character:PivotTo(cframe)
+			return true
+		end,
+		places = { dune = Rules.eventPlaceId(Config, "dune"), afk = afkPlaceId },
+		teleport = teleport,
+	})
+	remote("GoMinigame", { "string(1,16)" }, function(player, _, id)
+		go.go(player, id, os.time())
+	end)
+	Players.PlayerRemoving:Connect(go.leave)
 end
 
 -- Pays a quest or journey reward: a currency amount, or a boost's minutes from now.
