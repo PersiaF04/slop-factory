@@ -117,6 +117,7 @@ local SPECS = {
 	RaidWorld = require("./RaidWorld.spec"),
 	RaidServer = require("./RaidServer.spec"),
 	RaidHud = require("./RaidHud.spec"),
+	UiRaidCard = require("./UiRaidCard.spec"),
 	CritterEgg = require("./CritterEgg.spec"),
 	CritterIndex = require("./CritterIndex.spec"),
 	UiCritterSlot = require("./UiCritterSlot.spec"),
