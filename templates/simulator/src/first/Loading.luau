@@ -4,7 +4,10 @@
 -- folder wires the services and timers; everything here is pure or `rbx`-injected so the
 -- Lune spec builds the same screen.
 
+local LoadingSky = require("./LoadingSky")
+
 local Loading = {}
+Loading.Sky = LoadingSky
 
 -- ReplicatedFirst runs before the theme modules finish replicating, so the paper palette
 -- and face are copied here — the classic preset's look (Theme.luau stays the reference).
@@ -144,6 +147,7 @@ function Loading.build(rbx: any, title: string, tip: string): any
 	local grad = rbx.Instance.new("UIGradient")
 	grad.Rotation, grad.Color = 90, rbx.ColorSequence.new(colour(P.cloud), colour(P.sky))
 	grad.Parent = sky
+	local clouds = LoadingSky.build(rbx, sky, colour(P.card), colour(P.shade))
 	-- The offset sheet under the card is the paper-stack shadow.
 	inst("Frame", {
 		Name = "CardShade",
@@ -261,6 +265,7 @@ function Loading.build(rbx: any, title: string, tip: string): any
 		tip = tipText,
 		status = card:FindFirstChild("Status"),
 		skip = skip,
+		clouds = clouds,
 	}
 end
 
