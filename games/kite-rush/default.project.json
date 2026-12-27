@@ -11,6 +11,7 @@
         "CritterIndex": { "$path": "../../templates/simulator/src/shared/CritterIndex.luau" },
         "Effects": { "$path": "../../templates/simulator/src/shared/Effects.luau" },
         "Enchant": { "$path": "../../templates/simulator/src/shared/Enchant.luau" },
+        "EventChips": { "$path": "../../templates/simulator/src/shared/EventChips.luau" },
         "EventEgg": { "$path": "../../templates/simulator/src/shared/EventEgg.luau" },
         "EventKites": { "$path": "../../templates/simulator/src/shared/EventKites.luau" },
         "EventQuests": { "$path": "../../templates/simulator/src/shared/EventQuests.luau" },
