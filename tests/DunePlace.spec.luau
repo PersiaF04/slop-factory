@@ -250,7 +250,10 @@ return function(t)
 		local first = r.dune.world.trail[1]
 		t.expect(first.plume.Enabled and #r.dune.world.trail == 4, "the plumes are on")
 		local at = first.part.CFrame.Position
-		t.expect(math.abs(at.X - head.X) < 0.01 and math.abs(at.Z - head.Z) < 0.01 and at.Y < 2)
+		t.expect(math.abs(at.X - head.X) < 0.01 and math.abs(at.Z - head.Z) < 0.01)
+		local DuneWorld = require("../templates/simulator/src/server/DuneWorld")
+		local floor = DuneWorld.floor(head.X, head.Z)
+		t.expect(floor < 0 and math.abs(at.Y - floor - 0.5) < 0.01, "on the breach pit's bowl")
 		r.now += 50 -- it erupts: the client draws the Wurm itself, the plumes stop
 		r.dune.poll()
 		t.expect(not first.plume.Enabled and not r.dune.world.trail[4].plume.Enabled)
