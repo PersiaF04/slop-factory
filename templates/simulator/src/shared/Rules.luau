@@ -1013,6 +1013,7 @@ Rules.HUD_TEXT = {
 	need = "Need %s",
 	owned = "Owned",
 	equipped = "Your critters - %d/%d equipped, tap to equip",
+	copies = "x%d", -- dupes badge on an inventory cell
 	go = "Go",
 	allZones = "All zones open",
 	hatch = "Hatch a random critter",
