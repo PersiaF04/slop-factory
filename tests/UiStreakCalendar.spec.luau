@@ -1,5 +1,5 @@
 -- The streak calendar view (#1183) under the Lune roblox fake, with a gated fake motion and a
--- hand-driven 1 Hz clock: the week renders as tickets, only today's claims, the stamp lands
+-- hand-driven 1 Hz clock: the week renders as a timeline, only today's claims, the stamp lands
 -- on a claim, and the countdown rolls the next ticket ready for display only.
 local roblox = require("@lune/roblox")
 local Calendar = require("../templates/simulator/src/client/ui/StreakCalendar")
