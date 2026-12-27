@@ -305,6 +305,10 @@ return function(t)
 		local race = World.race(config, MapKit, roblox, world.root)
 		t.expect(world.root.Race == race.model, "the course sits in the map tree")
 		t.expect(race.pad.Name == "RacePad", "the lobby pad floats off the plaza")
+		t.expect(
+			race.model.ModelStreamingMode == roblox.Enum.ModelStreamingMode.Persistent,
+			"the client waits on RacePad before the HUD mounts, so the course always streams"
+		)
 		t.expect(#race.obstacles > 5 and #race.rings > 3, "hazards and rings down the course")
 		for _, o in race.obstacles do
 			t.expect(o.lane >= 1 and o.lane <= 3 and o.alt >= 0 and o.alt <= 2)
