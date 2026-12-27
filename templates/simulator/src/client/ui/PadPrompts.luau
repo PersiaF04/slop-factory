@@ -91,9 +91,9 @@ function PadPrompts.new(env: any)
 	end
 	local self = {}
 	-- Pins the tag to `card` while the gamepad leads, else hides it (nil: no card open).
-	function self.at(card: GuiObject?)
-		local show = card ~= nil and Rules.pad(UserInputService.PreferredInput.Name)
-		if not show or not card then
+	function self.at(open: GuiObject?)
+		local card = open :: GuiObject
+		if open == nil or not Rules.pad(UserInputService.PreferredInput.Name) then
 			tag.Visible = false
 			return
 		end
