@@ -4,10 +4,12 @@
 -- folder wires the services and timers; everything here is pure or `rbx`-injected so the
 -- Lune spec builds the same screen.
 
+local LoadingKite = require("./LoadingKite")
 local LoadingSky = require("./LoadingSky")
 
 local Loading = {}
 Loading.Sky = LoadingSky
+Loading.Kite = LoadingKite
 
 -- ReplicatedFirst runs before the theme modules finish replicating, so the paper palette
 -- and face are copied here — the classic preset's look (Theme.luau stays the reference).
@@ -192,7 +194,13 @@ function Loading.build(rbx: any, title: string, tip: string): any
 			Text = text,
 		}, card)
 	end
-	label("Title", rbx.UDim2.new(0, 16, 0, 18), rbx.UDim2.new(1, -32, 0, 44), 34, title)
+	local titleText =
+		label("Title", rbx.UDim2.new(0, 16, 0, 18), rbx.UDim2.new(1, -32, 0, 44), 34, title)
+	-- The logo kite sits behind the title; the hero kite flies in the sky behind the card.
+	local kites = LoadingKite.build(rbx, sky, titleText, {
+		accent = colour(P.accent),
+		outline = colour(P.outline),
+	})
 	local tipText =
 		label("Tip", rbx.UDim2.new(0, 16, 1, -56), rbx.UDim2.new(1, -32, 0, 40), 15, tip)
 	tipText.TextWrapped = true
@@ -266,6 +274,7 @@ function Loading.build(rbx: any, title: string, tip: string): any
 		status = card:FindFirstChild("Status"),
 		skip = skip,
 		clouds = clouds,
+		kites = kites,
 	}
 end
 
