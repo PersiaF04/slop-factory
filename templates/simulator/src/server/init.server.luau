@@ -2572,9 +2572,11 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		find = function(name: string): any?
 			local best, gap = nil, math.huge
 			for _, item in workspace:GetDescendants() do
-				if item.Name == name and name ~= Rules.OBBY.chest then
+				if item.Name ~= name or Players:GetPlayerFromCharacter(item) then
+					continue -- a player may share a pad's name; their character is never the pad
+				elseif name ~= Rules.OBBY.chest then
 					return item
-				elseif item.Name == name and asker.data then
+				elseif asker.data and item:IsA("BasePart") then
 					local zone, d = item:GetAttribute("Zone"), (item.Position - asker.at).Magnitude
 					if zone and Rules.isUnlocked(Config, asker.data, zone) and d < gap then
 						best, gap = item, d

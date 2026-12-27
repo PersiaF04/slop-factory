@@ -121,5 +121,7 @@ return function(t)
 		)
 		local obby = "Rules.isUnlocked(Config, asker.data, zone) and d < gap"
 		t.expect(string.find(text, obby, 1, true) ~= nil, "the nearest unlocked obby, not zoneOf")
+		local named = "item.Name ~= name or Players:GetPlayerFromCharacter(item)"
+		t.expect(string.find(text, named, 1, true) ~= nil, "a player named like a pad is skipped")
 	end)
 end
