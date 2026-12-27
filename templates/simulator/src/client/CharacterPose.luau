@@ -1,16 +1,12 @@
 --!strict
--- CharacterPose (#1217, part of #1175): the flyers' character states on their R15 joints. The
--- states are hold (a kite out), pull (your tap's tug), glide (riding the kite down), flare (the
--- landing after a glide or a dive) and celebrate (your level up), picked by shared/CharacterPose.
--- Ten times a second your character and the nearest flyers (up to a device cap) are read: a
--- downward ray for the ground, the root's fall speed, and the KiteGrip. Every frame, after the
--- Animator has posed the joints, the blended offsets are layered onto each Motor6D.Transform.
--- So the walk and idle play on underneath, and the pose is drawn locally and never sent.
---
--- The animation assets come from the owner's Studio session. Once Simulator.PoseGraph (an
--- Animation for the Animation Graph) exists, your character plays it, the picked state goes to
--- its "State" parameter (AnimationTrack:SetParameter), and the procedural offsets stand down.
--- Gated motion (reduced motion, Effects: Lite) snaps the poses instead of blending them.
+-- CharacterPose (#1217, part of #1175): the flyers' character states (shared/CharacterPose) on
+-- their R15 joints. Ten times a second your character and the nearest flyers (a device cap) are
+-- read: a ground ray, the fall speed, the KiteGrip, your tug and your level ups. Every frame,
+-- after the Animator, the blended offsets layer onto each Motor6D.Transform, so the walk plays
+-- on underneath; drawn locally, never sent. Once the owner's Studio session supplies
+-- Simulator.PoseGraph (an Animation Graph), your character plays it, the state goes to its
+-- "State" parameter (AnimationTrack:SetParameter) and the offsets stand down. Gated motion
+-- (reduced motion, Effects: Lite) snaps the poses instead of blending them.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Simulator = game:GetService("ReplicatedStorage"):WaitForChild("Simulator")
@@ -22,21 +18,10 @@ local Pose = {}
 local PERIOD, REACH, DIVE = 0.1, 90, 60 -- s between reads, studs posed, a dive's fall in studs/s
 local CAP = table.freeze({ lowEnd = 1, phone = 4, default = 8 }) -- characters posed, yours first
 
-type Flyer = {
-	character: Model,
-	root: BasePart,
-	joints: { [string]: Motor6D },
-	weights: { [string]: number },
-	state: string?,
-	slowFall: number,
-	grounded: boolean,
-	gliding: boolean,
-	fall: number, -- the last airborne fall speed
-	flareAt: number,
-	base: { [Motor6D]: CFrame }, -- the Animator's pose under our last write
-	wrote: { [Motor6D]: CFrame },
-	track: any?, -- the Animation Graph's track, once the owner supplies it
-}
+-- A flyer: { character, root, joints, weights, state, slowFall, grounded, gliding, fall (the
+-- last airborne fall speed), flareAt, base and wrote (per joint: the Animator's pose under our
+-- last write, and that write), track (the Animation Graph's, once the owner supplies it) }.
+type Flyer = any
 
 function Pose.mount(motion: any, Device: any)
 	local me = Players.LocalPlayer
@@ -74,19 +59,8 @@ function Pose.mount(motion: any, Device: any)
 				joints[name] = joint
 			end
 		end
-		local f: Flyer = {
-			character = character,
-			root = root,
-			joints = joints,
-			weights = {},
-			slowFall = 0,
-			grounded = true,
-			gliding = false,
-			fall = 0,
-			flareAt = -math.huge,
-			base = {},
-			wrote = {},
-		}
+		local f: Flyer = { character = character, root = root, joints = joints, weights = {} }
+		f.slowFall, f.fall, f.flareAt, f.base, f.wrote = 0, 0, -math.huge, {}, {}
 		local graph = Simulator:FindFirstChild("PoseGraph")
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
@@ -150,10 +124,11 @@ function Pose.mount(motion: any, Device: any)
 		for player, f in flyers do
 			if not f.character.Parent then
 				flyers[player] = nil
-			elseif player == me then
-				table.insert(near, { f = f, d = -1, p = player })
-			elseif (f.root.Position - eye).Magnitude < REACH then
-				table.insert(near, { f = f, d = (f.root.Position - eye).Magnitude, p = player })
+			else
+				local d = if player == me then -1 else (f.root.Position - eye).Magnitude
+				if d < REACH then
+					table.insert(near, { f = f, d = d, p = player })
+				end
 			end
 		end
 		table.sort(near, function(a, b)
