@@ -118,4 +118,48 @@ function MiniMap.distance(studs: number): string
 	return string.format(MiniMap.TEXT.distance, (string.gsub(shown, "%.0K", "K")))
 end
 
+-- One redraw's view from a world snapshot `w`: you at (x, z) looking along `look`, the zone
+-- pads, the thermals and chests found so far and the objective's pad. The card's view holds
+-- (u, v) spots; the strip's (`strip`) holds tape positions and its ticks.
+function MiniMap.view(w: any, strip: boolean): any
+	local heading = MiniMap.bearing(w.look.x, w.look.z)
+	local function spot(p: any, pin: boolean?): any
+		local dx, dz = p.x - w.x, p.z - w.z
+		if strip then
+			return MiniMap.tape(MiniMap.bearing(dx, dz), heading, MiniMap.FOV, pin)
+		end
+		local u, v = MiniMap.project(dx, dz, pin)
+		return u and { u = u, v = v }
+	end
+	local out: any = { heading = heading, zones = {}, thermals = {}, chests = {} }
+	out.ticks = if strip then MiniMap.ticks(heading, MiniMap.FOV) else nil
+	for _, z in if strip then {} else w.zones do
+		local dx, dz = z.x - w.x, z.z - w.z
+		local u, v, size = MiniMap.area(dx, dz, z.half, MiniMap.RANGE)
+		local here = math.abs(dx) <= z.half and math.abs(dz) <= z.half
+		table.insert(out.zones, { u = u, v = v, w = size, here = here })
+	end
+	for _, kind in { "thermals", "chests" } do -- behind you, a strip leaves them out
+		for _, p in MiniMap.nearest(w[kind], w.x, w.z, MiniMap.NEAR, MiniMap.RANGE) do
+			local at = spot(p)
+			if at and kind == "chests" then
+				at = if strip then { t = at } else at
+				at.ready = (p :: any).ready == true
+			end
+			if at then
+				table.insert(out[kind], at)
+			end
+		end
+	end
+	local o = w.objective
+	if o then
+		local at = spot(o, true)
+		local d = MiniMap.distance(math.sqrt((o.x - w.x) ^ 2 + (o.z - w.z) ^ 2))
+		out.objective = if strip
+			then { id = o.id, t = at, text = d }
+			else { id = o.id, u = at.u, v = at.v, text = d }
+	end
+	return out
+end
+
 return table.freeze(MiniMap)
