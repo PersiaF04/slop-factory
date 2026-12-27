@@ -2510,8 +2510,17 @@ do -- the right-hand action stack's tap analytics (#1206): logged, throttled, no
 			local cost = Rebirth.cost(Config.rebirth, data.rebirths or 0)
 			return economy:canAfford(data, Config.rebirth.currency, cost)
 		end,
+		zoneReady = function(data) -- the first locked zone, by Rules.unlockZone's own checks
+			for _, zone in Config.zones do
+				if not Rules.isUnlocked(Config, data, zone.id) then
+					return (data.rebirths or 0) >= (zone.rebirths or 0)
+						and economy:canAfford(data, Config.train.currency, zone.cost)
+				end
+			end
+			return false
+		end,
 	})
-	remote("StackTap", { "enum(rebirth|quests|journey)" }, taps.tap)
+	remote("StackTap", { "enum(rebirth|quests|journey|zonebar)" }, taps.tap)
 	Players.PlayerRemoving:Connect(taps.leave)
 end
 do -- gamepad navigation's analytics (#1195): logged, throttled, nothing granted
