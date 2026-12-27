@@ -175,7 +175,7 @@ function DuneCards.start(deps: Deps): any
 	deps.remotes:WaitForChild("EventQuestSync").OnClientEvent:Connect(render)
 	deps.hud.menu("QuestsButton", deps.slots.duneQuests, text.quests, function()
 		self.toggle(quests)
-	end)
+	end, "quests")
 	deps.remotes:WaitForChild("DuneSync").OnClientEvent:Connect(function(kind: string)
 		if kind == "openQuests" then -- the Desert Chosen's prompt
 			self.toggle(quests, true)
