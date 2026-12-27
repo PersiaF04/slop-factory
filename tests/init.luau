@@ -29,6 +29,7 @@ local SPECS = {
 	Movement = require("./Movement.spec"),
 	Loading = require("./Loading.spec"),
 	UiCounter = require("./UiCounter.spec"),
+	Store = require("./Store.spec"),
 	UiPerkStrings = require("./UiPerkStrings.spec"),
 	UiPerkKite = require("./UiPerkKite.spec"),
 	UiPerkTreeView = require("./UiPerkTreeView.spec"),
