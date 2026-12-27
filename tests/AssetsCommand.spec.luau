@@ -7,9 +7,12 @@ local SPEC_PATH = "games/kite-rush/spec.yaml"
 return function(t)
 	local text = fs.readFile(SPEC_PATH)
 	local spec = Spec.parse(text, "simulator")
+	-- The game as if `factory assets` had never run: no ids yet.
+	local fresh = table.clone(spec)
+	fresh.assets = nil
 
 	t.test("offline without keys: placeholder ids, no requests", function()
-		local ids = Assets.make(spec, {}, function()
+		local ids = Assets.make(fresh, {}, function()
 			error("no network offline")
 		end)
 		t.expect(
@@ -33,7 +36,7 @@ return function(t)
 		end
 		local env =
 			{ ROBLOX_OPEN_CLOUD_KEY = "k", ROBLOX_CREATOR_USER_ID = "1", ELEVENLABS_API_KEY = "e" }
-		local ids = Assets.make(spec, env, request)
+		local ids = Assets.make(fresh, env, request)
 		t.expect(
 			ids.icon == 101
 				and ids.thumbnail == 102
@@ -48,6 +51,34 @@ return function(t)
 			table.concat(uploads, ",")
 				== "icon.png,thumbnail.png,paperPanel.png,paperCloud.png,train.mp3,hatch.mp3,rebirth.mp3,rushTap.mp3,crinkle.mp3"
 		)
+	end)
+
+	t.test("keeps ids the spec has and uploads only the missing ones", function()
+		local uploads = {}
+		local function request(options)
+			table.insert(uploads, string.match(options.body, 'filename="([^"]+)"'))
+			return {
+				ok = true,
+				statusCode = 200,
+				body = `\{"path":"operations/o","done":true,"response":\{"assetId":"{#uploads}"}}`,
+			}
+		end
+		-- No ElevenLabs key: sounds the spec lacks stay 0, and the ones it has keep their ids.
+		local ids = Assets.make(
+			spec,
+			{ ROBLOX_OPEN_CLOUD_KEY = "k", ROBLOX_CREATOR_USER_ID = "1" },
+			request
+		)
+		t.expect(
+			table.concat(uploads, ",") == "icon.png,thumbnail.png,paperPanel.png,paperCloud.png",
+			table.concat(uploads, ",")
+		)
+		t.expect(ids.icon == 1 and ids.paperCloud == 4 and ids.sfx.train == 0)
+		t.expect(
+			ids.sfx.hatch == spec.assets.sfx.hatch and ids.sfx.bassBoom == spec.assets.sfx.bassBoom
+		)
+		local again = Assets.make(Spec.parse(Assets.writeBack(text, ids), "simulator"), {}, request)
+		t.expect(#uploads == 4 and again.paperCloud == 4 and again.sfx.bassBoom == ids.sfx.bassBoom)
 	end)
 
 	t.test("write-back appends once, replaces on rerun and keeps the spec valid", function()
