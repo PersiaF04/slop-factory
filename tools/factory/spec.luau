@@ -816,9 +816,11 @@ function Spec.parse(text: string, template: string): (any, { string })
 			local path = string.gsub(message, "^%(root%)", "", 1)
 			table.insert(errors, if path == message then `social.{message}` else `social{path}`)
 		end
-		local invites = type(social) == "table" and social.invites
-		if #errors == 0 and invites and not table.find(spec.currencies or {}, invites.currency) then
-			table.insert(errors, `social.invites.currency: unknown currency {invites.currency}`)
+		for _, key in { "invites", "groupReward" } do
+			local block = type(social) == "table" and social[key]
+			if #errors == 0 and block and not table.find(spec.currencies or {}, block.currency) then
+				table.insert(errors, `social.{key}.currency: unknown currency {block.currency}`)
+			end
 		end
 	end
 	if #errors > 0 then
