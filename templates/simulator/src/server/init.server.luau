@@ -684,7 +684,6 @@ task.spawn(function()
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
-				player:SetAttribute("Hatched", saved.hatched or 0) -- the Goals board's egg stamps
 				for _, node in PerkTree.nodes(Config) do -- the perk tree's levels (#1179), for display
 					player:SetAttribute(`Perk_{node.id}`, PerkTree.level(saved, node))
 				end
@@ -884,6 +883,8 @@ local function buy(
 		lastFumble[player] = os.clock()
 		fumble:FireClient(player) -- funny fail: the egg wobbles and bonks, nothing is spent
 	elseif hatched then
+		-- Display: each regular hatch tags "<egg>:<count>", and the Goals board stamps that egg.
+		player:SetAttribute("HatchedEgg", `{eggId}:{data.hatched or 0}`)
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
 			Rules.afterRoll(Config, data, rolled.rarity, eggId)
 		end
