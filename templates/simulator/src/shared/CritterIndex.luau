@@ -20,6 +20,7 @@ CritterIndex.TEXT = table.freeze({
 	open = "Index",
 	gifts = "Gifts",
 	count = "%d/%d",
+	collected = "%d/%d found",
 	bonus = "+%d%% %s",
 	done = "Complete",
 	unknown = "???",
@@ -122,6 +123,15 @@ function CritterIndex.pages(config: any, inventory: { [any]: any }?): { Page }
 		page.complete = page.total > 0 and found == page.total
 	end
 	return pages :: any
+end
+
+-- The whole collection's count for the book's header: found and total over every page.
+function CritterIndex.totals(pages: { Page }): (number, number)
+	local found, total = 0, 0
+	for _, page in pages do
+		found, total = found + page.found, total + page.total
+	end
+	return found, total
 end
 
 -- Complete zone pages (Gifts never counts: a gift is not a hatch goal). No sort or tables per

@@ -173,6 +173,7 @@ function IslandDress.build(plan: Plan, rbx: any, island: any): any
 			4, rbx.NumberRange.new(2, 3), rbx.NumberRange.new(2)
 		spray.Size, spray.Transparency = rbx.NumberSequence.new(10), rbx.NumberSequence.new(0.6)
 		spray.Texture = "rbxasset://textures/particles/smoke_main.dds" -- soft spray, not sparkles
+		spray:AddTag("WorldFx") -- client/WorldFx turns it off under Lite (#1569)
 		spray.Parent = mist
 	end
 	return dress
