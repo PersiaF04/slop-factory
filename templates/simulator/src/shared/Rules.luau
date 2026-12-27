@@ -1027,6 +1027,7 @@ Rules.HUD_TEXT = {
 	need = "Need %s",
 	owned = "Owned",
 	equipped = "Your critters - %d/%d equipped, tap to equip",
+	close = "×", -- panel close glyph
 	go = "Go",
 	allZones = "All zones open",
 	hatch = "Hatch a random critter",

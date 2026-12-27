@@ -21,7 +21,7 @@ PaperPanel.SHADE_DROP = 8 -- px the under-sheet sits below the card at scale 1
 export type Env = {
 	rbx: any, -- Instance/UDim2/UDim/Vector2/Rect/Color3/ColorSequence/Enum/Font
 	theme: any, -- ReplicatedStorage.Simulator.Theme (tokens, font, size, stroke, radius)
-	close: string, -- the close glyph from a string table (Rules.SHOP_TEXT.close)
+	close: string, -- the close glyph from a string table (Rules.HUD_TEXT.close)
 	phone: boolean?,
 }
 

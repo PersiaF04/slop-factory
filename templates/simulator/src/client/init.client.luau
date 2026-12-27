@@ -460,7 +460,7 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 		card, body, close, face = PaperPanel.new({
 			rbx = env.rbx,
 			theme = require(ReplicatedStorage.Simulator.Theme),
-			close = Rules.SHOP_TEXT.close,
+			close = Rules.HUD_TEXT.close,
 			phone = Device.read().smallScreen,
 		}, { title = title, image = (Config :: any).assets and (Config :: any).assets.paperPanel })
 	else
