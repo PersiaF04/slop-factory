@@ -81,23 +81,29 @@ if not reduced then
 	end)
 end
 
+-- The plain cross-fade (reduced motion): no movement, every layer just goes clear.
 local function fade()
+	local info = TweenInfo.new(Loading.FADE_SECONDS)
 	for _, d in gui:GetDescendants() do
-		if not reduced then
-			for _, prop in
-				{ "BackgroundTransparency", "TextTransparency", "TextStrokeTransparency" }
-			do
-				pcall(function()
-					TweenService:Create(d, TweenInfo.new(Loading.FADE_SECONDS), { [prop] = 1 })
-						:Play()
-				end)
-			end
-		else
+		for _, prop in { "BackgroundTransparency", "TextTransparency", "TextStrokeTransparency" } do
 			pcall(function()
-				d.BackgroundTransparency = 1
-				d.TextTransparency = 1
-				d.TextStrokeTransparency = 1
+				TweenService:Create(d, info, { [prop] = 1 }):Play()
 			end)
+		end
+	end
+end
+
+-- The torn-paper wipe: sky and card slide off to the left together, the shade teeth on
+-- the sky's edge trailing, and the world shows through behind them.
+local function wipe()
+	local info = TweenInfo.new(Exit.WIPE_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	for _, tooth in screen.teeth do
+		tooth.Visible = true
+	end
+	for _, part in gui:GetChildren() do
+		if part:IsA("GuiObject") then
+			local shift = UDim2.fromScale(-1.2, 0)
+			TweenService:Create(part, info, { Position = part.Position + shift }):Play()
 		end
 	end
 end
@@ -107,10 +113,18 @@ local function finish()
 		return
 	end
 	done = true
-	fade()
-	task.delay(reduced and 0 or Loading.FADE_SECONDS + 0.05, function()
-		gui:Destroy()
-	end)
+	local style = Exit.style(reduced)
+	if style == "wipe" then
+		wipe()
+	else
+		fade()
+	end
+	task.delay(
+		(if style == "wipe" then Exit.WIPE_SECONDS else Loading.FADE_SECONDS) + 0.05,
+		function()
+			gui:Destroy()
+		end
+	)
 end
 
 -- Phases: Skip while loading after its wait, Tap to play once ready (or at the cap), then

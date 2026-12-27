@@ -292,6 +292,7 @@ local SPECS = {
 	WindTap = require("./WindTap.spec"),
 	TrainPower = require("./TrainPower.spec"),
 	CritterShelf = require("./CritterShelf.spec"),
+	CritterTools = require("./CritterTools.spec"),
 	FriendBonus = require("./FriendBonus.spec"),
 	Invites = require("./Invites.spec"),
 	Visits = require("./Visits.spec"),
