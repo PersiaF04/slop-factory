@@ -533,11 +533,17 @@ if inDune then
 	local dune = require(script.Dune).start({
 		config = duneConfig,
 		rules = Rules,
-		rbx = {
+		rbx = { -- every engine global the dune server and world build use (DunePlace.spec)
 			Instance = Instance,
 			Vector3 = Vector3,
+			Vector2 = Vector2,
 			CFrame = CFrame,
 			Color3 = Color3,
+			ColorSequence = ColorSequence,
+			NumberSequence = NumberSequence,
+			NumberSequenceKeypoint = NumberSequenceKeypoint,
+			NumberRange = NumberRange,
+			UDim2 = UDim2,
 			Enum = Enum,
 		},
 		workspace = workspace,
