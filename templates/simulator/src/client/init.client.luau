@@ -259,6 +259,7 @@ local env = {
 }
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
 require(script.WindMotes).mount(motion, Device)
+require(script.MeadowSway).mount(motion, Device) -- the grass and flowers lean in the wind (#1217)
 -- Glows on rare critters and claimable chests (#1143), on FxPool's five Highlights.
 require(script.WorldGlow).mount(env.fx)
 -- Sky-zone transitions (#1142): a torn-paper title card, an FOV punch and the sky grade.
@@ -2571,22 +2572,22 @@ refreshPets() -- hides the trade controls until a trade opens
 local rail, slots, railShown = GoalRail.new(), {}, {}
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
-		local glow, flashUntil = Color3.fromRGB(255, 205, 70), {}
+		-- The quest line (#1144): paper strips with each goal's count, swaying on their slot.
+		local QuestLine = require(script.ui.QuestLine)
 		for i = 1, math.min(GoalRail.MAX_SLOTS, Slots.goals.count or GoalRail.MAX_SLOTS) do
-			local frame = make("Frame", {
-				BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.goals, 0.35)),
-				BackgroundTransparency = 0.05,
-			}, gui, Slots.goals, i)
-			make("UICorner", { CornerRadius = UDim.new(1, 0) }, frame)
-			make("UIStroke", { Color = Color3.fromHex(HUE.goals), Thickness = 3 }, frame)
-			local fill = make("Frame", { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, frame)
-			fill.BackgroundColor3 = Color3.fromHex(HUE.goals)
-			make("UICorner", { CornerRadius = UDim.new(1, 0) }, fill)
-			local label =
-				make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true }, frame)
-			label.BackgroundTransparency = 1
-			make("UITextSizeConstraint", { MinTextSize = 14 }, label)
-			slots[i] = { frame = frame, fill = fill, label = label, idle = frame.BackgroundColor3 }
+			local frame = make("Frame", {}, gui, Slots.goals, i)
+			local set = QuestLine.dress({
+				rbx = env.rbx, -- carries Instance, UDim2, UDim, Color3, Enum and Font
+				theme = require(ReplicatedStorage.Simulator.Theme),
+				rules = require(ReplicatedStorage.Simulator.QuestLine),
+				text = Rules.GOAL_TEXT,
+				abbreviate = Rules.abbreviate,
+				clock = os.clock,
+				flash = require(script.ui.Motion).PRESET.rise.time,
+				phone = Device.read().smallScreen,
+			}, frame)
+			slots[i] = { frame = frame, set = set } -- applyHints (below) re-homes the frame
+			env.idle.sway(frame, true) -- kept: Goal hints unparents it and puts it back
 		end
 		task.spawn(function()
 			while true do
@@ -2608,17 +2609,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				local shown = GoalRail.step(rail, rail.queue, 0.1)
 				railShown = shown
 				for i, slot in slots do
-					local goal = shown[i]
-					slot.frame.Visible = goal ~= nil
-					if goal then
-						flashUntil[i] = if goal.effect == "celebrate"
-							then os.clock() + 0.6
-							else flashUntil[i]
-						local lit = goal.effect == "pulse" or os.clock() < (flashUntil[i] or 0)
-						slot.label.Text = goal.text -- one goal at a time, and the fill shows how close (#722)
-						slot.fill.Size = UDim2.fromScale(goal.fill, 1)
-						slot.frame.BackgroundColor3 = if lit then glow else slot.idle
-					end
+					slot.set(shown[i], rail.queue[i]) -- shown[i] is queue[i] as the rail eases it
 				end
 				task.wait(0.1)
 			end
@@ -3703,6 +3694,26 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			require(script.RaidView).mount(env, raidSync :: RemoteEvent) -- the raid HUD (#1189)
 		end
 
+		-- A weekend event dresses the HUD's base surfaces from outside and rides the notice
+		-- line as a ribbon with an honest countdown (#1145, client/ui/EventMount).
+		local theme = require(ReplicatedStorage.Simulator.Theme)
+		local event = require(script.ui.EventMount).mount({
+			dress = require(script.ui.EventDress).mount({
+				motion = motion,
+				Color3 = Color3,
+				theme = theme,
+			}),
+			look = require(ReplicatedStorage.Simulator.EventLook),
+			config = Config,
+			rules = Rules,
+			theme = theme,
+			Color3 = Color3,
+			placeId = game.PlaceId,
+			name = Rules.TEMPEST_TEXT.short,
+			roots = function()
+				return { gui, layers.get("Panels") }
+			end,
+		})
 		-- Breeze Rush, Gust Hour and the 2x boosts (#1188): one paper chip each under the notice,
 		-- ticking with this loop from the server's clock and its Boost* seconds left.
 		local chips = require(script.ui.ChipStack).mount({
@@ -3760,7 +3771,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				)
 				-- The Tempest event (#981): the Static pill and a countdown banner only while it
 				-- runs; the raid warns and counts down on the notice line, never mid-screen.
-				local eventOn, left = Rules.event(Config, now, game.PlaceId)
+				local eventOn = Rules.event(Config, now, game.PlaceId)
 				if staticPill then
 					staticPill.Visible = eventOn
 					sizePills() -- the row's shares change as the event pill folds in and out
@@ -3771,26 +3782,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					refreshPrices() -- and the Shop's event kites
 					renderQuests()
 				end
-				local days = function(s: number)
-					return s // 86400, (s % 86400) // 3600, (s % 3600) // 60
-				end
-				local coming = Config.event ~= nil and now < Config.event.starts
-				note(
-					"event",
-					if eventOn
-						then string.format(
-							Rules.TEMPEST_TEXT.on,
-							Rules.TEMPEST_TEXT.short,
-							days(left)
-						)
-						elseif coming then string.format(
-							Rules.TEMPEST_TEXT.soon,
-							Rules.TEMPEST_TEXT.short,
-							days(left)
-						)
-						else nil,
-					"#7adfff"
-				)
+				note("event", event.tick(now)) -- the ribbon toast; the HUD wears the event (#1145)
 				local phase, raidLeft = Rules.raid(Config, now)
 				if not eventOn then
 					phase = "off" -- raids only run inside the event window
@@ -4079,7 +4071,8 @@ end
 Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)
-require(script.ui.PanelSheet).mount(env, roots) -- upright, menu cards are bottom sheets (#1197)
+-- Upright, menu cards are bottom sheets (#1197); every card unfolds, folds and hazes (#1207).
+require(script.ui.PanelFx).mount(env, roots, require(script.ui.PanelSheet).mount(env, roots))
 require(script.ui.PadNav).mount(env, roots, remotes) -- gamepad ring, card groups and B (#1195)
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
 local topbar = Topbar.mount(

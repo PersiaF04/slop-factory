@@ -91,6 +91,22 @@ return function(t)
 		t.expect(s.card:FindFirstChildOfClass("UIStroke") ~= nil, "ink outline")
 	end)
 
+	-- Persia's playtest: the near cloud band (ZIndex 3) drew over the bar and the tip under
+	-- Global layering. Sibling keeps the whole sky, clouds and hero kite, under the card.
+	t.test("the sky and its clouds sit wholly under the card", function()
+		local s = Loading.build(roblox, "Kite Rush", Loading.TIPS[1])
+		t.expect(s.gui.ZIndexBehavior == roblox.Enum.ZIndexBehavior.Sibling, "sibling layering")
+		local sky, shade = s.gui:FindFirstChild("Sky"), s.gui:FindFirstChild("CardShade")
+		t.expect(sky.ZIndex < shade.ZIndex and shade.ZIndex < s.card.ZIndex, "sky, shade, card")
+		local clouds = 0
+		for _, d in sky:GetDescendants() do
+			if d:IsA("GuiObject") then
+				clouds += 1
+			end
+		end
+		t.expect(clouds > 0, "the clouds and the hero kite live inside the sky")
+	end)
+
 	t.test("cardScale grows the card on big screens and never shrinks it on phones", function()
 		local phone = Loading.cardScale({ X = 390, Y = 844 })
 		t.expect(phone == 1, `a 390 px phone keeps scale 1 ({phone})`)
