@@ -119,7 +119,7 @@ function DuneStore.start(deps: Deps): any
 	render()
 	deps.hud.menu("ShopButton", deps.slots.duneShop, text.shop, function()
 		cards.toggle(shop)
-	end)
+	end, "shop")
 	return { shop = shop, render = render }
 end
 
