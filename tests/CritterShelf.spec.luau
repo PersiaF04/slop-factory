@@ -1,6 +1,7 @@
 -- CritterShelf (#1209): the critter inventory tools' pure rules. Equip Best and Release run on
 -- the server's save; the client only draws the view and the capacity bar from them.
 local CritterShelf = require("../templates/simulator/src/shared/CritterShelf")
+local Theme = require("../templates/simulator/src/shared/Theme")
 
 local PETS = {
 	puff = { id = "puff", rarity = "Common", bonus = 1 },
@@ -62,5 +63,39 @@ return function(t)
 		many[CritterShelf.BATCH + 1] = "i4"
 		gone = CritterShelf.releasable(items, many, never)
 		t.expect(#gone == 1, "nothing past the batch is read")
+	end)
+
+	t.test("the view filters, sorts and keeps the worn team first", function()
+		local rows = CritterShelf.view(CONFIG, save(), {}, petOf)
+		t.expect(#rows == 5 and rows[1].uid == "i1", "equipped first")
+		t.expect(rows[2].uid == "i3" and rows[5].uid == "i4", "then power")
+		rows = CritterShelf.view(CONFIG, save(), { rarity = "Rare" }, petOf)
+		t.expect(#rows == 2 and rows[1].uid == "i2", "rarity filter")
+		rows = CritterShelf.view(CONFIG, save(), { zone = "meadow", sort = "zone" }, petOf)
+		t.expect(#rows == 2 and rows[2].uid == "i4", "zone-less critters are the first zone's")
+		rows = CritterShelf.view(CONFIG, save(), { sort = "zone" }, petOf)
+		t.expect(rows[2].zone == "cliffs" and rows[5].zone == "meadow", "later zones first")
+		rows = CritterShelf.view(CONFIG, save(), { sort = "rarity" }, petOf)
+		t.expect(rows[2].uid == "i3" and rows[5].rarity == "Common", "rarest first")
+	end)
+
+	t.test("chips cycle and the capacity bar warms to a Theme token", function()
+		t.expect(CritterShelf.cycle(CritterShelf.SORTS, "power") == "rarity", "next sort")
+		t.expect(CritterShelf.cycle(CritterShelf.SORTS, "zone") == "power", "sorts wrap")
+		t.expect(CritterShelf.cycle({ "a", "b" }, nil, true) == "a", "All then the first")
+		t.expect(CritterShelf.cycle({ "a", "b" }, "b", true) == nil, "back to All")
+		local fill, tone = CritterShelf.capacity(10, 40)
+		t.expect(fill == 0.25 and tone == "buy", `calm {fill} {tone}`)
+		fill, tone = CritterShelf.capacity(36, 40)
+		t.expect(tone == "accent", `warm {tone}`)
+		fill, tone = CritterShelf.capacity(45, 40)
+		t.expect(fill == 1 and tone == "close", `full {fill} {tone}`)
+		t.expect(CritterShelf.capacity(0, 0) == 1, "no capacity reads full")
+		for _, step in CritterShelf.TONES do
+			t.expect(Theme.base[step.tone] ~= nil, `{step.tone} is a token`)
+		end
+		for _, sort in CritterShelf.SORTS do
+			t.expect(type(CritterShelf.TEXT.sort[sort]) == "string", `{sort} has a label`)
+		end
 	end)
 end

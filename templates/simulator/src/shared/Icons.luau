@@ -151,6 +151,12 @@ Icons.ART = {
 		p(0.39, 0.41, 0.28, 0.12, -45, "paper", true),
 		p(0.39, 0.59, 0.28, 0.12, 45, "paper", true),
 	}),
+	clock = art("skyDeep", { -- a paper clock face: the AFK island's session timer (#1190)
+		p(0.5, 0.5, 0.68, 0.68, 0, "paper", true),
+		p(0.5, 0.4, 0.07, 0.24, 0, "ink", true),
+		p(0.58, 0.55, 0.2, 0.07, 30, "ink", true),
+		p(0.5, 0.5, 0.11, 0.11, 0, "accent", true),
+	}),
 	-- The friends boost chip (#1212): its medallion, the party pennant and the invite button.
 	friends = art("skyDeep", { -- two paper friends, one stepping in front of the other
 		p(0.62, 0.36, 0.2, 0.2, 0, "paper", true),
