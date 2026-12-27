@@ -25,6 +25,42 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 		end
 	end
 	local bar = require(script.Parent.ui.RaidBar).mount(d)
+	do -- tap the boss bar to fold it to one line (Persia, 12-27: it was in the player's way)
+		local root = d.layer:FindFirstChild("RaidBar")
+		local cards = {}
+		for _, c in root:GetChildren() do
+			if c:IsA("Frame") then
+				table.insert(cards, c)
+			end
+		end
+		local card = cards[#cards] -- the face, over its kraft sheet
+		local full, mini, saved = root.Size, false, {}
+		local tap = Instance.new("TextButton")
+		tap.Name, tap.Text, tap.BackgroundTransparency, tap.ZIndex = "Fold", "", 1, 50
+		tap.Size, tap.Parent = UDim2.fromScale(1, 1), root
+		local floor = Instance.new("UISizeConstraint")
+		floor.MinSize, floor.Parent = Vector2.new(44, 44), tap -- a 44 pt tap, folded too
+		tap.Activated:Connect(function()
+			mini = not mini
+			root.Size = if mini
+				then UDim2.new(full.X.Scale, full.X.Offset, full.Y.Scale * 0.36, full.Y.Offset) -- device-check: ignore (its own slot, folded)
+				else full
+			for _, row in card:GetChildren() do
+				if row:IsA("GuiObject") then
+					if mini then -- only row 1 (the name and clock) stays, filling the strip
+						saved[row] = { row.Visible, row.Size, row.Position }
+						if row.Position.Y.Scale > 0.01 then
+							row.Visible = false
+						else
+							row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 1, 0)
+						end
+					elseif saved[row] then
+						row.Visible, row.Size, row.Position = table.unpack(saved[row])
+					end
+				end
+			end
+		end)
+	end
 	local party = require(script.Parent.ui.RaidParty).mount(d, bar.party)
 	d.layer, d.slot = env.layers.get("Panels"), Slots.raidCard
 	local card = require(script.Parent.ui.RaidCard).mount(d)
