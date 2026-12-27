@@ -602,6 +602,80 @@ local EVENT_BUILD = {
 		end
 		return 4
 	end,
+	-- The Spice-Breeze kites (#1017): a mechanical dragonfly whose glassy wings flap (`Flap`), a
+	-- little hover barge on a glowing spice keel, and a golden sand-wurm with glowing blue eyes.
+	thopter = function(m)
+		local up = CFrame.Angles(0, 0, math.rad(90))
+		part(m, CYL, Vector3.new(4.6, 0.7, 0.7), C.steel, up, { Material = Enum.Material.Metal })
+		part(m, BALL, Vector3.one * 1.3, C.steel, CFrame.new(0, 2.6, 0))
+		for _, x in { -0.35, 0.35 } do
+			part(
+				m,
+				BALL,
+				Vector3.one * 0.45,
+				C.blue,
+				CFrame.new(x, 2.8, -0.5),
+				{ Material = Enum.Material.Neon }
+			)
+		end
+		for _, wing in { { -1, 1.3 }, { 1, 1.3 }, { -1, 0.3 }, { 1, 0.3 } } do
+			local at = CFrame.new(wing[1] * 1.9, wing[2], 0)
+				* CFrame.Angles(0, 0, math.rad(wing[1] * 8))
+			local glass = { Material = Enum.Material.Glass, Transparency = 0.35 }
+			part(m, BLOCK, Vector3.new(3.2, 0.9, 0.1), Color3.fromRGB(205, 235, 255), at, glass):SetAttribute(
+				"Flap",
+				wing[1]
+			)
+		end
+		return 0
+	end,
+	skiff = function(m)
+		local wood = { Material = Enum.Material.WoodPlanks }
+		part(m, BLOCK, Vector3.new(4.6, 1.2, 2), C.bread, CFrame.new(0, -0.6, 0), wood) -- the hull
+		part(
+			m,
+			WEDGE,
+			Vector3.new(0.2, 3.2, 2.4),
+			C.white,
+			CFrame.new(0, 1.4, 0),
+			{ Material = Enum.Material.Fabric }
+		)
+		part(
+			m,
+			CYL,
+			Vector3.new(4.4, 0.25, 0.25),
+			C.bread,
+			CFrame.new(0, 1, 0) * CFrame.Angles(0, 0, math.rad(90))
+		)
+		local glow = { Material = Enum.Material.Neon }
+		part(
+			m,
+			BLOCK,
+			Vector3.new(4, 0.2, 1.6),
+			Color3.fromRGB(255, 140, 40),
+			CFrame.new(0, -1.3, 0),
+			glow
+		)
+		return 2
+	end,
+	wurm_rider = function(m)
+		local gold = { Material = Enum.Material.Metal }
+		for i = 0, 4 do -- an S of golden segments, the head on top
+			local at = CFrame.new(math.sin(i * 1.3) * 0.9, 2.2 - i * 1.1, 0)
+			part(m, BALL, Vector3.one * (1.9 - i * 0.22), C.yellow, at, gold)
+		end
+		for _, x in { -0.45, 0.45 } do
+			part(
+				m,
+				BALL,
+				Vector3.one * 0.5,
+				C.blue,
+				CFrame.new(x, 2.5, -0.8),
+				{ Material = Enum.Material.Neon }
+			)
+		end
+		return 0
+	end,
 }
 
 -- The Cloak's crinkly silver foil trail, on the character's root (every client draws it).
@@ -622,7 +696,11 @@ local function foilTrail(root, on)
 	a0.Position, a1.Position = Vector3.new(0, 1.5, 0.6), Vector3.new(0, -1.5, 0.6)
 	trail.Attachment0, trail.Attachment1 = a0, a1
 	trail.Lifetime, trail.LightEmission, trail.MinLength = 0.7, 0.5, 0.2
-	trail.Color = ColorSequence.new(C.white, C.steel)
+	-- The Golden Wurm-Rider's `trail: spice` is orange spice-dust instead (#1017).
+	local spice = on == "spice"
+	trail.Color = if spice
+		then ColorSequence.new(Color3.fromRGB(255, 150, 50), Color3.fromRGB(160, 82, 45))
+		else ColorSequence.new(C.white, C.steel)
 	local crinkle = {} -- jagged width: the foil crumples along its length
 	for i = 0, 8 do
 		table.insert(crinkle, NumberSequenceKeypoint.new(i / 8, 0.1 + (i % 2) * 0.35))
@@ -1049,7 +1127,11 @@ RunService.RenderStepped:Connect(function(dt)
 				local base = p:GetAttribute("Base") or p.Size
 				p:SetAttribute("Base", base)
 				p.Size = base * scale
-				p.CFrame = body * CFrame.new(o.Position * scale) * (o - o.Position)
+				local flap = p:GetAttribute("Flap") -- the Thopter-Wing's wings beat (#1017)
+				local beat = if flap
+					then CFrame.Angles(0, 0, flap * math.sin(t * 18) * 0.5)
+					else CFrame.new()
+				p.CFrame = body * CFrame.new(o.Position * scale) * beat * (o - o.Position)
 			end
 		end
 		local tipY = if kite.dragon then 0 else -2.9

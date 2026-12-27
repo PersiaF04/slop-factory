@@ -1,0 +1,13 @@
+{
+  "className": "Model",
+  "children": [
+    {"name": "Body", "className": "Part", "properties": {"Shape": {"Enum": 2}, "Size": [0.5, 0.5, 2.6], "CFrame": {"CFrame": {"position": [0, 0, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.6, 0.62, 0.68]}, "Anchored": true, "CanCollide": false}},
+    {"name": "Head", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [0.9, 0.9, 0.9], "CFrame": {"CFrame": {"position": [0, 0, -1.5], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.6, 0.62, 0.68]}, "Anchored": true, "CanCollide": false}},
+    {"name": "EyeLeft", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [0.35, 0.35, 0.35], "CFrame": {"CFrame": {"position": [-0.3, 0.2, -1.85], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.3, 0.75, 1]}, "Anchored": true, "CanCollide": false, "Material": {"Enum": 288}}},
+    {"name": "EyeRight", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [0.35, 0.35, 0.35], "CFrame": {"CFrame": {"position": [0.3, 0.2, -1.85], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.3, 0.75, 1]}, "Anchored": true, "CanCollide": false, "Material": {"Enum": 288}}},
+    {"name": "WingLeft", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [1.8, 0.08, 0.6], "CFrame": {"CFrame": {"position": [-1.1, 0.35, -0.4], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.85, 0.95, 1]}, "Anchored": true, "CanCollide": false}},
+    {"name": "WingRight", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [1.8, 0.08, 0.6], "CFrame": {"CFrame": {"position": [1.1, 0.35, -0.4], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.85, 0.95, 1]}, "Anchored": true, "CanCollide": false}},
+    {"name": "WingBackLeft", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [1.5, 0.08, 0.5], "CFrame": {"CFrame": {"position": [-0.95, 0.35, 0.3], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.85, 0.95, 1]}, "Anchored": true, "CanCollide": false}},
+    {"name": "WingBackRight", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [1.5, 0.08, 0.5], "CFrame": {"CFrame": {"position": [0.95, 0.35, 0.3], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.85, 0.95, 1]}, "Anchored": true, "CanCollide": false}}
+  ]
+}

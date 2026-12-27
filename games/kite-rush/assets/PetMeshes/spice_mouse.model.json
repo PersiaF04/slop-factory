@@ -1,0 +1,12 @@
+{
+  "className": "Model",
+  "children": [
+    {"name": "Body", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [2, 1.6, 2.4], "CFrame": {"CFrame": {"position": [0, 0, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.78, 0.45, 0.2]}, "Anchored": true, "CanCollide": false}},
+    {"name": "EarLeft", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [0.9, 0.9, 0.3], "CFrame": {"CFrame": {"position": [-0.6, 0.95, -0.4], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.78, 0.45, 0.2]}, "Anchored": true, "CanCollide": false}},
+    {"name": "EarRight", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [0.9, 0.9, 0.3], "CFrame": {"CFrame": {"position": [0.6, 0.95, -0.4], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.78, 0.45, 0.2]}, "Anchored": true, "CanCollide": false}},
+    {"name": "Nose", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [0.35, 0.35, 0.35], "CFrame": {"CFrame": {"position": [0, 0.1, -1.2], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [1, 0.5, 0.4]}, "Anchored": true, "CanCollide": false}},
+    {"name": "EyeLeft", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [0.3, 0.3, 0.3], "CFrame": {"CFrame": {"position": [-0.35, 0.45, -1.0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.08, 0.06, 0.05]}, "Anchored": true, "CanCollide": false}},
+    {"name": "EyeRight", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [0.3, 0.3, 0.3], "CFrame": {"CFrame": {"position": [0.35, 0.45, -1.0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.08, 0.06, 0.05]}, "Anchored": true, "CanCollide": false}},
+    {"name": "Tail", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [0.2, 0.2, 1.6], "CFrame": {"CFrame": {"position": [0, 0, 1.8], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [1, 0.55, 0.15]}, "Anchored": true, "CanCollide": false, "Material": {"Enum": 288}}}
+  ]
+}

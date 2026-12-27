@@ -112,7 +112,7 @@ then
 			Fit.apply(node, at, i)
 		end,
 	})
-	require(script.DuneCards).start({
+	local cards = require(script.DuneCards).start({
 		hud = hud,
 		rbx = { Instance = Instance, UDim = UDim, UDim2 = UDim2, Color3 = Color3, Enum = Enum },
 		rules = Rules,
@@ -120,6 +120,21 @@ then
 		remotes = remotes,
 		fit = function(node, at, i)
 			Fit.apply(node, at, i)
+		end,
+		bind = function(b, fn)
+			b.Activated:Connect(fn)
+		end,
+	})
+	require(script.DuneStore).start({
+		cards = cards,
+		hud = hud,
+		rules = Rules,
+		event = dune,
+		slots = Slots,
+		remotes = remotes,
+		player = player,
+		onAttr = function(who, attr, fn)
+			who:GetAttributeChangedSignal(attr):Connect(fn)
 		end,
 		bind = function(b, fn)
 			b.Activated:Connect(fn)

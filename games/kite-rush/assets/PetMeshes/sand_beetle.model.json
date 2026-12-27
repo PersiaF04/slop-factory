@@ -1,0 +1,11 @@
+{
+  "className": "Model",
+  "children": [
+    {"name": "Shell", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [2.2, 1.3, 2.6], "CFrame": {"CFrame": {"position": [0, 0, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.9, 0.75, 0.45]}, "Anchored": true, "CanCollide": false}},
+    {"name": "Seam", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [0.1, 0.2, 2.6], "CFrame": {"CFrame": {"position": [0, 0.62, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.55, 0.42, 0.22]}, "Anchored": true, "CanCollide": false}},
+    {"name": "Head", "className": "Part", "properties": {"Shape": {"Enum": 0}, "Size": [1.1, 0.9, 1], "CFrame": {"CFrame": {"position": [0, -0.1, -1.4], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.45, 0.32, 0.18]}, "Anchored": true, "CanCollide": false}},
+    {"name": "HornLeft", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [0.15, 0.6, 0.15], "CFrame": {"CFrame": {"position": [-0.3, 0.3, -1.8], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.08, 0.06, 0.05]}, "Anchored": true, "CanCollide": false}},
+    {"name": "HornRight", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [0.15, 0.6, 0.15], "CFrame": {"CFrame": {"position": [0.3, 0.3, -1.8], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.08, 0.06, 0.05]}, "Anchored": true, "CanCollide": false}},
+    {"name": "Eyes", "className": "Part", "properties": {"Shape": {"Enum": 1}, "Size": [0.8, 0.18, 0.1], "CFrame": {"CFrame": {"position": [0, 0.05, -1.9], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}}, "Color": {"Color3": [0.3, 0.75, 1]}, "Anchored": true, "CanCollide": false, "Material": {"Enum": 288}}}
+  ]
+}

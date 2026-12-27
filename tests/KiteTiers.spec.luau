@@ -76,9 +76,13 @@ return function(t)
 	t.test("event kites fly original code-built looks and the Cloak's foil trail", function()
 		local kites = fs.readFile("games/kite-rush/client/PlayerKites.client.luau")
 		local Config = require("../games/kite-rush/Config")
-		for _, kite in Config.event.kites do
+		local all = table.clone(Config.event.kites)
+		table.move(Config.events[1].kites, 1, 3, #all + 1, all) -- the dune kites (#1017)
+		for _, kite in all do
 			t.expect(string.find(kites, `\n\t{kite.id} = function(m)`, 1, true), `{kite.id} look`)
 		end
+		t.expect(string.find(kites, 'local spice = on == "spice"', 1, true), "spice-dust trail")
+		t.expect(string.find(kites, 'p:GetAttribute("Flap")', 1, true), "flapping wings")
 		t.expect(string.find(kites, 'trail.Name = "FoilTrail"', 1, true), "the foil trail")
 		t.expect(string.find(kites, "foilTrail(kite.root, event and event.trail)", 1, true))
 		local lower = string.lower(kites)
@@ -113,5 +117,22 @@ return function(t)
 		t.expect(Rules.inThermal({ X = 3, Y = 50, Z = 4 }, 0, 0, 60, 5), "inside, below the top")
 		t.expect(not Rules.inThermal({ X = 3, Y = 50, Z = 4.1 }, 0, 0, 60, 5), "just outside")
 		t.expect(not Rules.inThermal({ X = 0, Y = 73, Z = 0 }, 0, 0, 60, 5), "past top + 12")
+	end)
+	t.test("every event's questline hat has a look, and titles float over heads (#1017)", function()
+		local wear = fs.readFile("games/kite-rush/client/EventWear.client.luau")
+		local Config = require("../games/kite-rush/Config")
+		local Rules = require("../templates/simulator/src/shared/Rules")
+		for _, event in Rules.events(Config) do
+			for _, q in event.quests do
+				if q.reward.hat then
+					t.expect(
+						string.find(wear, `\n\t{q.reward.hat} = function(head)`, 1, true),
+						q.reward.hat
+					)
+				end
+			end
+		end
+		t.expect(string.find(wear, 'player:GetAttribute("EventTitle")', 1, true), "the title tag")
+		t.expect(string.find(wear, "fit.MinTextSize, fit.MaxTextSize, fit.Parent = 14", 1, true))
 	end)
 end

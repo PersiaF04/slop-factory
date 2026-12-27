@@ -78,9 +78,10 @@ local duneNotice = slot(0.92, 0.06, 0.5, 0.1, 0.5, 0, 34) -- "The Mega-Wurm is b
 local duneBoss = slot(0.8, 0.06, 0.5, 0.17, 0.5, 0, 28) -- "Mega-Wurm! 108/108 HP · 2:59"
 local duneBack = tap(0.42, 0.15, 0.5, 0.8, 17) -- "Back to Kite Rush"
 local duneQuests = tap(0.26, 0.15, 0.15, 0.62, 9) -- "📜 Quests"
+local duneShop = tap(0.26, 0.15, 0.15, 0.46, 9) -- "🛒 Shop"
 local duneCard = slot(0.94, 0.5, 0.5, 0.24, 0.5, 0, 30) -- a card's title; rows wrap and scroll
 local duneTrain = tap(0.3, 0.16, 0.5, 0.98, 8) -- "🌪️ Train"
-for _, s in { duneBar, duneNotice, duneBoss, duneBack, duneTrain, duneQuests, duneCard } do
+for _, s in { duneBar, duneNotice, duneBoss, duneBack, duneTrain, duneQuests, duneShop, duneCard } do
 	s.overlay, s.group, s.dune = true, "front", true
 end
 
@@ -128,6 +129,7 @@ return {
 	duneBoss = duneBoss,
 	duneBack = duneBack,
 	duneQuests = duneQuests,
+	duneShop = duneShop,
 	duneCard = duneCard,
 	duneTrain = duneTrain,
 }

@@ -112,6 +112,13 @@ return function(t)
 		)
 		t.expect(at ~= nil, "gated on the place id")
 		t.expect(string.find(server, "require(script.Dune).start({", at, true) ~= nil)
+		local rush =
+			"if not inDune then\n\ttask.spawn(function()\n\t\twhile true do\n\t\t\trush.tick"
+		t.expect(string.find(server, rush, 1, true), "no Breeze Rush loop in the dune place")
+		t.expect(
+			string.find(server, "teleport = teleport,\n\t\tclock = os.clock", 1, true),
+			"the shared hop"
+		)
 		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
 		at = string.find(
 			client,
