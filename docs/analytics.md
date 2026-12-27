@@ -21,6 +21,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | Name | Value |
 | --- | --- |
 | `Rebirth` | Rebirth count after the rebirth |
+| `LevelUp` | The training upgrade level just bought (the level-up celebration's moment, #1185) |
 | `Purchase` | Robux spent on a granted product or pass |
 | `SessionEnded` | Session length in seconds |
 | `SessionUnder3m`, `Session3to8m`, `Session8to12m`, `Session12to20m`, `SessionOver20m` | 1 per session, in the band its length falls in (`Analytics.SESSION_BANDS`). The nightly verdict reads the counts as bounce before 180 s and the median session band |
