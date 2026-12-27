@@ -22,11 +22,14 @@ jobs:
     timeout-minutes: 15
     steps:
       # The ids PR targets the default branch, so a run from any other branch would carry
-      # that branch's unmerged commits into it.
+      # that branch's unmerged commits into it. An exact, case-sensitive match on the full ref
+      # (no tags, no `Main`), with the names in env, never spliced into the script.
       - name: Default branch only
-        if: github.ref_name != github.event.repository.default_branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          echo "Run Upload assets from ${{ github.event.repository.default_branch }}, not ${{ github.ref_name }}."
+          [ "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH" ] && exit 0
+          echo "Run Upload assets from $DEFAULT_BRANCH, not $GITHUB_REF."
           exit 1
       - uses: actions/checkout@v4
       - name: Toolchain
@@ -54,6 +57,7 @@ jobs:
         env:
           GAME: ${{ inputs.game }}
           GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           git diff --quiet && { echo "nothing new to upload"; exit 0; }
           branch="assets/$GAME-${{ github.run_id }}"
@@ -64,7 +68,7 @@ jobs:
           git push origin "$branch"
           body="Asset ids from \`factory assets\` (run ${{ github.run_id }}). Part of #1568.
           CI doesn't start on a PR this token opens: merge main into it or push a commit to run \`check\`."
-          if url="$(gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" \
+          if url="$(gh pr create --base "$DEFAULT_BRANCH" --head "$branch" \
               --title "chore($GAME): asset ids from factory assets" --body "$body")"; then
             echo "Opened $url" >> "$GITHUB_STEP_SUMMARY"
           else  # Actions may not be allowed to open PRs here: the branch is pushed either way.
