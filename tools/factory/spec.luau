@@ -14,6 +14,7 @@ local Localization = require("./localization")
 local Quests = require("../../packages/framework/src/Quests")
 local Enchant = require("../../templates/simulator/src/shared/Enchant")
 local Fuse = require("../../templates/simulator/src/shared/Fuse")
+local PerkTree = require("../../templates/simulator/src/shared/PerkTree")
 local RpgDungeon = require("../../templates/rpg/src/shared/Dungeon")
 local Schema = require("./schema")
 local SimulatorRules = require("../../templates/simulator/src/shared/Rules")
@@ -385,6 +386,12 @@ local CHECKS = {
 			if spec.enchant then Enchant.validate(spec.enchant, spec.currencies) else {}
 		do
 			table.insert(errors, `enchant.{message}`)
+		end
+		-- Perk tree (#1179): a known currency and needs that point back up the tree.
+		for _, message in
+			if spec.perkTree then PerkTree.validate(spec.perkTree, spec.currencies) else {}
+		do
+			table.insert(errors, `perkTree.{message}`)
 		end
 		-- Sky Rings (#852 lane D): trails never overlap.
 		for _, message in if spec.rings then SkyRings.validate(spec.rings) else {} do

@@ -51,6 +51,15 @@ Feedback.PRESETS = {
 	},
 } :: { [Kind]: Preset }
 
+-- A template's effects budget (#1146): `particles(emitter, n)` emits through its pool (capped,
+-- none when gated) and `enabled()` is its motion gate (reduced motion, Effects: Lite), which
+-- then also drops the punch and the bounce. Nil: bursts emit as planned.
+export type Route = { particles: (emitter: any, count: number) -> number, enabled: () -> boolean }
+local routed: Route? = nil
+function Feedback.use(route: Route?)
+	routed = route
+end
+
 local SUFFIXES = { "", "K", "M", "B", "T", "Qa" }
 
 -- "+1.2K" style text for a gain (or "-30" for a loss).
@@ -76,6 +85,7 @@ function Feedback.plan(
 	local preset = Feedback.PRESETS[kind]
 	assert(preset, `unknown feedback kind {kind}`)
 	local prefs = settings or Accessibility.defaults()
+	local still = routed ~= nil and not routed.enabled()
 	local pop = nil
 	if amount and amount ~= 0 then
 		local grow = 1 + 0.12 * math.log10(math.max(math.abs(amount), 1))
@@ -85,8 +95,8 @@ function Feedback.plan(
 		sound = preset.sound,
 		speed = preset.speed,
 		particles = if lowEnd then math.ceil(preset.particles / 4) else preset.particles,
-		punch = if lowEnd then 0 else Accessibility.shake(prefs, preset.punch),
-		tween = Accessibility.tween(prefs, 0.12 + preset.punch * 0.2),
+		punch = if lowEnd or still then 0 else Accessibility.shake(prefs, preset.punch),
+		tween = if still then 0 else Accessibility.tween(prefs, 0.12 + preset.punch * 0.2),
 		pop = pop,
 	}
 end
@@ -116,7 +126,11 @@ function Feedback.play(gui: Instance, action: string, kind: Kind, opts: { [strin
 		burst.Rate, burst.Speed, burst.Lifetime =
 			0, NumberRange.new(6, 12), NumberRange.new(0.3, 0.6)
 		burst.Parent = at
-		burst:Emit(plan.particles)
+		if routed then
+			routed.particles(burst, plan.particles)
+		else
+			burst:Emit(plan.particles)
+		end
 		task.delay(1, burst.Destroy, burst)
 	end
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -141,6 +155,9 @@ function Feedback.play(gui: Instance, action: string, kind: Kind, opts: { [strin
 			from, to = UDim2.fromOffset(top.X, top.Y - 8), UDim2.fromOffset(top.X, top.Y - 56)
 		else
 			from, to = UDim2.fromScale(0.5, 0.42), UDim2.fromScale(0.5, 0.32)
+		end
+		if routed and not routed.enabled() then
+			to = from -- gated: the number fades in place instead of rising
 		end
 		label.AnchorPoint, label.Position = Vector2.new(0.5, 1), from
 		label.Size = UDim2.fromOffset(150 * plan.pop.scale, 32 * plan.pop.scale)

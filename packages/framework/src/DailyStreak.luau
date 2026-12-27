@@ -26,6 +26,11 @@ function DailyStreak.dayIndex(config: Config, now: number): number
 	return (now - (config.resetHourUtc or 0) * 3600) // DAY
 end
 
+-- Server time (unix seconds) the next streak day opens, so a client can count down to it.
+function DailyStreak.nextAt(config: Config, now: number): number
+	return (DailyStreak.dayIndex(config, now) + 1) * DAY + (config.resetHourUtc or 0) * 3600
+end
+
 -- Reward for streak day `streak` (1-based), cycling through the list.
 function DailyStreak.reward(config: Config, streak: number): number
 	return config.rewards[(streak - 1) % #config.rewards + 1]

@@ -1,6 +1,7 @@
 --!strict
 -- Pure simulator rules shared by server and client (the client only uses them for display).
 
+local CritterIndex = require("./CritterIndex")
 local Enchant = require("./Enchant")
 local EventEgg = require("./EventEgg")
 local EventKites = require("./EventKites")
@@ -573,6 +574,11 @@ function Rules.indexSlots(config: any, data: any): number
 	return total
 end
 
+-- Complete zone pages of the Critter Index (#1177): the server logs a hatch that completes one.
+function Rules.indexZones(config: any, data: any): number
+	return CritterIndex.complete(config, data.inventory)
+end
+
 -- The pet-source bonus from complete sets.
 function Rules.setBonus(config: any, data: any): number
 	local owned, bonus = Rules.owned(data.inventory), 0
@@ -611,7 +617,8 @@ function Rules.stack(
 		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
 		kite = { Workshop.flown(data) }, -- the flown Kite Workshop kite (#852)
 		eventKite = { EventKites.bonus(config, data) },
-		index = { Rules.indexBreeze(config, data) }, -- Index milestone buffs (#888)
+		-- Index milestone buffs (#888) and complete zone pages of the Critter Index (#1177)
+		index = { Rules.indexBreeze(config, data), CritterIndex.bonus(config, data) },
 	}
 end
 
@@ -641,6 +648,8 @@ Rules.SPIN_TEXT = {
 	wait = "Spin in %s",
 	won = "%s: +%s %s",
 	extra = "Extra spin R$%s",
+	prize = "+%s %s", -- the reveal card's amount: +1.2K Breeze
+	collect = "Collect",
 }
 function Rules.spinActive(lastTrain: number?, now: number): boolean
 	return lastTrain ~= nil and now - lastTrain <= Rules.SPIN.active
@@ -879,6 +888,13 @@ Rules.GOAL_TEXT = {
 	zoneGate = "%s: %d rebirths",
 	rebirth = "Rebirth: x%s at %s", -- one line in the phone goal bar (#722)
 	index = "Find every pet: %d/%d",
+	-- The Goals board (#1178): its two headings, a ready card's chip and button, and the stamp.
+	next = "Next up",
+	session = "This session",
+	ready = "Ready!",
+	go = "Go",
+	done = "Done!",
+	percent = "%d%%",
 }
 
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:
@@ -1013,6 +1029,7 @@ Rules.HUD_TEXT = {
 	need = "Need %s",
 	owned = "Owned",
 	equipped = "Your critters - %d/%d equipped, tap to equip",
+	copies = "x%d", -- dupes badge on an inventory cell
 	go = "Go",
 	allZones = "All zones open",
 	hatch = "Hatch a random critter",
@@ -1616,6 +1633,9 @@ Rules.DUNE_TEXT = {
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
+	npcMark = "❗",
+	chestWait = "Already claimed! Back in %s",
+	chestBack = "✓ Claimed · back in %s",
 	tremor = "Wurm-Tremor! Off the sand!",
 	hatch = "Hatched a %s!",
 	idle = "Mega-Wurm in %d:%02d",

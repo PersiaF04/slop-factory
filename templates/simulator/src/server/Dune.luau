@@ -7,6 +7,10 @@ local DuneGround = require("./DuneGround")
 local DuneLoot = require("./DuneLoot")
 local DuneQuests = require("./DuneQuests")
 local DuneWorld = require("./DuneWorld")
+-- Glow lives in ReplicatedStorage.Simulator in Roblox; Lune specs load the source copy.
+local Glow = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.Glow)
+	else require("../shared/Glow")
 local Wurm = require("./Wurm")
 
 local Dune = {}
@@ -102,7 +106,8 @@ function Dune.start(deps: Deps): any
 			)
 		end
 	end
-	-- Thermals and mesa chests: DuneSync tells the HUD what paid ("thermal"/"chest", amount).
+	-- Thermals and mesa chests: DuneSync tells the HUD what paid ("thermal"/"chest", amount),
+	-- or when a claimed chest is back ("chestWait", "m:ss").
 	local sync = deps.event("DuneSync")
 	local loot = DuneLoot.new({
 		config = config,
@@ -227,21 +232,90 @@ function Dune.start(deps: Deps): any
 		sync:FireClient(player, "openQuests", 0)
 	end)
 	talk.Parent = world.npc
+	-- Its marker: a big "!" and its name floating over it, readable from the spawn and beyond.
+	local marker = rbx.Instance.new("BillboardGui")
+	marker.Name, marker.Size = "Marker", rbx.UDim2.fromScale(8, 4)
+	marker.StudsOffset, marker.MaxDistance = rbx.Vector3.new(0, 8, 0), 400
+	marker.LightInfluence = 0
+	local stack = rbx.Instance.new("UIListLayout")
+	stack.SortOrder, stack.Parent = rbx.Enum.SortOrder.LayoutOrder, marker
+	for i, line in { { deps.rules.DUNE_TEXT.npcMark, 0.6 }, { deps.rules.DUNE_TEXT.npc, 0.4 } } do
+		local label = rbx.Instance.new("TextLabel")
+		label.Size, label.BackgroundTransparency = rbx.UDim2.fromScale(1, line[2]), 1
+		label.Text, label.TextScaled, label.Font = line[1], true, rbx.Enum.Font.FredokaOne
+		label.TextColor3, label.TextStrokeTransparency = rbx.Color3.fromRGB(255, 214, 120), 0
+		label.LayoutOrder, label.Parent = i, marker
+	end
+	marker.Parent = world.npc
 
+	-- Mesa chests: a claim swings the lid open with a spice burst for LID s, and the claimer
+	-- alone (a BillboardGui in their PlayerGui) sees "claimed, back in m:ss" until it refills.
+	local LID = 4
+	local lidUntil: { [number]: number } = {}
+	local tags: { [Player]: { [number]: any } } = {}
+	local function tag(player: Player, i: number)
+		local into = player:FindFirstChildOfClass("PlayerGui")
+		if not into then
+			return
+		end
+		local gui = rbx.Instance.new("BillboardGui")
+		gui.Name, gui.Adornee, gui.AlwaysOnTop, gui.ResetOnSpawn =
+			"ChestTimer", world.chests[i].box, true, false
+		gui.Size, gui.StudsOffset = rbx.UDim2.fromScale(8, 1.6), rbx.Vector3.new(0, 4, 0)
+		gui.MaxDistance = 60
+		local label = rbx.Instance.new("TextLabel")
+		label.Size, label.BackgroundTransparency, label.TextScaled =
+			rbx.UDim2.fromScale(1, 1), 1, true
+		label.Font, label.TextStrokeTransparency = rbx.Enum.Font.FredokaOne, 0
+		label.TextColor3 = rbx.Color3.fromRGB(200, 200, 200) -- greyed: nothing in it for now
+		label.Parent, gui.Parent = gui, into
+		tags[player] = tags[player] or {}
+		if tags[player][i] then -- refilled and claimed again before a poll dropped it
+			tags[player][i].Parent:Destroy()
+		end
+		tags[player][i] = label
+	end
+	-- Each poll: tick the claimer's timers and drop the refilled ones; shut lids that are done.
+	local function chestTick(player: Player, now: number)
+		local mine: { [number]: any } = tags[player] or {}
+		for i, label in mine do
+			local left = loot.left(player, i, now)
+			if left <= 0 then
+				label.Parent:Destroy()
+				mine[i] = nil
+			else
+				label.Text = string.format(deps.rules.DUNE_TEXT.chestBack, DuneLoot.clock(left))
+			end
+		end
+	end
+	local function lidTick(now: number)
+		for i, shutAt in lidUntil do
+			if now >= shutAt then
+				world.chests[i].lid.CFrame, lidUntil[i] = world.chests[i].shut, nil
+			end
+		end
+	end
+	local mesas = {} -- chest indexes, for MesaReady (#1143)
 	for i, chest in world.chests do
+		table.insert(mesas, i)
+		chest.box:SetAttribute("Mesa", i)
 		local prompt = rbx.Instance.new("ProximityPrompt")
 		prompt.ObjectText, prompt.ActionText = deps.rules.DUNE_TEXT.mesa, deps.rules.DUNE_TEXT.open
 		prompt.RequiresLineOfSight, prompt.MaxActivationDistance = false, 12
 		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = rbx.Enum.KeyCode.E, rbx.Enum.KeyCode.ButtonX
 		-- Only from beside the chest, as the server sees it.
 		prompt.Triggered:Connect(function(player)
-			local data, seen, at = deps.saves.get(player), sense(player), chest.CFrame.Position
+			local data, seen, at = deps.saves.get(player), sense(player), chest.box.CFrame.Position
 			local near = seen and (seen.pos - at).Magnitude <= prompt.MaxActivationDistance + 4
-			if data and near then
-				loot.open(player, data, i)
+			local now = deps.clock()
+			if data and near and loot.open(player, data, i, now) then
+				chest.lid.CFrame, lidUntil[i] = chest.open, now + LID
+				chest.burst:Emit(40)
+				tag(player, i)
+				chestTick(player, now)
 			end
 		end)
-		prompt.Parent = chest
+		prompt.Parent = chest.box
 	end
 	-- The Dune Critter Egg (pity every 25) and the three kites, for earned Spice only, while the
 	-- event runs here. A hatch lands on the notice line by name; no trades run in this place.
@@ -281,7 +355,24 @@ function Dune.start(deps: Deps): any
 		local now = deps.serverNow()
 		refreshIncomes(deps.clock())
 		wurm.tick(math.floor(now))
+		-- While the sand rumbles, plumes burst along the path the Wurm is about to surface on.
+		local rumbling = wurm.state(math.floor(now)).phase == "rumble"
+		for i, burrow in world.trail do
+			burrow.plume.Enabled = rumbling
+			if rumbling then
+				local under = deps.wurmPath.segment(math.floor(now) // every, now, (i - 1) * 2)
+				burrow.part.CFrame = rbx.CFrame.new(under.X, 0.5, under.Z)
+			end
+		end
+		lidTick(deps.clock())
 		for _, player in deps.players:GetPlayers() do
+			chestTick(player, deps.clock())
+			player:SetAttribute(
+				"MesaReady",
+				Glow.ready(mesas, function(i) -- the client's glow
+					return loot.left(player, i, deps.clock())
+				end)
+			)
 			local data, seen = deps.saves.get(player), sense(player)
 			if data then
 				data.lastSeen = os.time()
@@ -311,6 +402,7 @@ function Dune.start(deps: Deps): any
 		lastTrain[player], incomes[player] = nil, nil
 		loot.forget(player)
 		ground.forget(player)
+		tags[player] = nil
 		walk[player] = nil
 		deps.saves.release(player)
 	end)
