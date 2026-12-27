@@ -2541,7 +2541,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				end,
 			}, card, { rules = Achievements, list = Achievements.list(Config) })
 			local earned: { [string]: number } = {}
-			local function paintLog()
+			local function repaint()
 				log.render(earned)
 			end
 			remotes:WaitForChild("AchievementSync").OnClientEvent:Connect(function(map, new)
@@ -2551,10 +2551,10 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				earned = map
 				toast.push(new)
 				if goalsCard.Visible then
-					paintLog()
+					repaint()
 				end
 			end)
-			return paintLog
+			return repaint
 		end)()
 		local function paintGoals()
 			local stats = player:FindFirstChild("leaderstats")
