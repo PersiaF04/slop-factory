@@ -1,0 +1,62 @@
+-- ZoneSky (#1168): every Kite Rush island has its own light, each easy on a phone's eyes, the
+-- nearest island's look wins, and the Patchwork Sky's storm stays readable too.
+local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+local ZoneSky = require("../games/kite-rush/shared/ZoneSky")
+local Patchwork = require("../templates/simulator/src/server/Patchwork")
+
+return function(t)
+	t.test("each of the map's islands has its own readable look", function()
+		local zones =
+			roblox.deserializeModel(fs.readFile("games/kite-rush/map/KiteRushMap.rbxm"))[1].Zones
+		for _, island in zones:GetChildren() do
+			local zone = ZoneSky.zone(island.Name)
+			t.expect(zone and ZoneSky.LOOKS[zone], `{island.Name} has a look`)
+		end
+		local seen = {}
+		for i, look in ZoneSky.LOOKS do
+			t.expect(
+				look.density <= 0.35 and look.haze <= 2,
+				`zone {i}: the far islands still show`
+			)
+			t.expect(
+				math.min(table.unpack(look.tint)) >= 230 and math.abs(look.saturation) <= 0.2,
+				`zone {i}: colours read`
+			)
+			local key = table.concat(look.air, ",") .. "/" .. table.concat(look.horizon, ",")
+			t.expect(not seen[key], `zone {i} differs from the others`)
+			seen[key] = true
+		end
+	end)
+
+	t.test("the nearest island's look wins, the hub's when none is near", function()
+		local islands =
+			{ { zone = 1, x = 0, y = 100, z = 300 }, { zone = 3, x = 2400, y = 226, z = 100 } }
+		t.expect(
+			ZoneSky.nearest(islands, roblox.Vector3.new(2300, 230, 0)) == ZoneSky.LOOKS[3],
+			"peak"
+		)
+		t.expect(
+			ZoneSky.nearest(islands, roblox.Vector3.new(10, 100, 290)) == ZoneSky.LOOKS[1],
+			"hub"
+		)
+		t.expect(ZoneSky.nearest({}, roblox.Vector3.zero) == ZoneSky.LOOKS[1], "the hub by default")
+		t.expect(
+			ZoneSky.zone("3_StormPeak") == 3 and ZoneSky.zone("Bridges") == nil,
+			"zone numbers"
+		)
+	end)
+
+	t.test("the Patchwork Sky's storm reads as an evening storm, not a night wash", function()
+		local sky = Patchwork.SKY
+		t.expect(
+			sky.lighting.ClockTime >= 16.5 and sky.lighting.ClockTime <= 18.5,
+			"an evening clock"
+		)
+		t.expect(sky.atmosphere.Density <= 0.3, "lighter air")
+		t.expect(
+			math.min(table.unpack(sky.grade.tint)) >= 230 and sky.grade.Saturation <= 0.15,
+			"a subtler tint"
+		)
+	end)
+end
