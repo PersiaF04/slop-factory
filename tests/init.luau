@@ -156,6 +156,7 @@ local SPECS = {
 	Event = require("./Event.spec"),
 	EventLook = require("./EventLook.spec"),
 	UiEventDress = require("./UiEventDress.spec"),
+	UiEventMount = require("./UiEventMount.spec"),
 	DuneEvent = require("./DuneEvent.spec"),
 	SandPortal = require("./SandPortal.spec"),
 	RobloxCompile = require("./RobloxCompile.spec"),
