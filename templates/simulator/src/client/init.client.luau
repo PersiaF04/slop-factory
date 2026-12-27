@@ -1130,6 +1130,8 @@ env.tapWind = require(script.ui.TapWind).mount(env, {
 	button = trainButton,
 	counter = pillFrames[Config.train.currency],
 	currency = Config.train.currency,
+	sfx = sfx,
+	camera = env.camera, -- rapid-tap juice (#888): pitch up + wobble on a streak
 })
 -- Charge ring, power tiers, press sink, Breeze burst and the Auto tag (#1204).
 require(script.ui.TrainCharge).mount(env, {
