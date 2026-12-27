@@ -34,7 +34,7 @@ return function(t)
 		end,
 	}
 
-	t.test("buttons are chunky: corner, gradient, stroke, shadow and a press scale", function()
+	t.test("buttons are chunky: corner, gradient, stroke and a press scale, no shadow", function()
 		local tapped = 0
 		local wrap, b = Ui.button(env, {
 			text = "Train",
@@ -42,10 +42,8 @@ return function(t)
 				tapped += 1
 			end,
 		})
-		t.expect(
-			wrap:FindFirstChildOfClass("Frame") ~= nil,
-			"a darker shadow frame under the button"
-		)
+		-- No drop shadow under the button (Persia, 12-27: "genuine ai slop").
+		t.expect(wrap:FindFirstChildOfClass("Frame") == nil, "no shadow frame under the button")
 		t.expect(b:FindFirstChildOfClass("UICorner") ~= nil, "rounded")
 		t.expect(b:FindFirstChildOfClass("UIGradient") ~= nil, "lighter top")
 		local stroke = b:FindFirstChildOfClass("UIStroke")

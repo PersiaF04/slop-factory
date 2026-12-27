@@ -1,7 +1,7 @@
 --!strict
 -- TrainCharge (#1204, part of #1175): the Train button, upgraded. A charge ring around its
 -- medallion fills with the server's Momentum combo, coloured by the power tier the server's
--- Upgrade level has reached (a tier-up pops it); a press sinks the paper card onto its shadow;
+-- Upgrade level has reached (a tier-up pops it); a press sinks the paper card;
 -- each confirmed Breeze gain bursts paper bits into the counter (throttled, FxPool-capped); an
 -- "Auto" tag shows while an existing autoTrain pass is owned and pulses on hands-free gains.
 -- Rules live in shared/TrainPower. Built once, never per frame (the ring's spring sleeps when
@@ -102,7 +102,7 @@ function TrainCharge.mount(env: any, o: Opts)
 	tier()
 	combo()
 
-	-- The press squash: the card (and its medallion) sink onto the shadow, then spring back.
+	-- The press squash: the card (and its medallion) sink, then spring back.
 	local rest, iconRest = button.Position, icon and icon.Position
 	local sink = UDim2.fromOffset(0, BAND) -- device-check: ignore (a press's sink, not layout)
 	button:GetPropertyChangedSignal("GuiState"):Connect(function()

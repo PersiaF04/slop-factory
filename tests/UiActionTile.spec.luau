@@ -50,7 +50,8 @@ return function(t)
 		t.expect(tile.order == 4 and tile.wrap.Name == "journey", "in ORDER, under Friends")
 		-- Each tile its own bright face since Persia's 12-27 "more life" round (was paper).
 		t.expect(tile.face.BackgroundColor3 == deps.rbx.Color3.fromHex(ActionTile.HUE.journey))
-		t.expect(tile.wrap:FindFirstChild("Shadow") and tile.icon.frame.Parent == tile.face)
+		-- Flat: no drop shadow under the tile (Persia, 12-27: "genuine ai slop").
+		t.expect(not tile.wrap:FindFirstChild("Shadow") and tile.icon.frame.Parent == tile.face)
 		t.expect(tile.label.Text == "Journey" and tile.label.TextSize >= 14, "label at 14+")
 		local floor = FakeUi.all(made, "UISizeConstraint")[1]
 		t.expect(floor.MinSize.X >= 44 and floor.MinSize.Y >= 44, "44 pt hit area")
