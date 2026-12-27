@@ -170,6 +170,9 @@ local env = {
 		ColorSequence = ColorSequence,
 		ColorSequenceKeypoint = ColorSequenceKeypoint,
 		Font = Font,
+		Rect = Rect, -- PaperPanel's 9-slice SliceCenter
+		NumberSequence = NumberSequence, -- PaperPanel's fibre gradient
+		NumberSequenceKeypoint = NumberSequenceKeypoint,
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
