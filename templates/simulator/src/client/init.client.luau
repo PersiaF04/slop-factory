@@ -2883,7 +2883,8 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end
 		local extraButton = extraProduct
 			and button("", spinRows, function()
-				if extraProduct.id > 0 and not extraProduct.pending then -- id 1 is a placeholder (#888)
+				local barred = player:GetAttribute("SpinRestricted") == true -- paid random (#1566)
+				if extraProduct.id > 0 and not extraProduct.pending and not barred then
 					MarketplaceService:PromptProductPurchase(player, extraProduct.id)
 				end
 			end, HUE.spin)
@@ -2892,10 +2893,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				extraButton.Parent.Visible = left == nil
 					and extraProduct.id > 0
 					and not extraProduct.pending -- hidden until the real product id lands (#888)
+					and player:GetAttribute("SpinRestricted") ~= true -- paid random (#1566)
 				extraButton.Text = string.format(Rules.SPIN_TEXT.extra, extraProduct.price or 0)
 			end
 		end
 		player:GetAttributeChangedSignal("SpinLeft"):Connect(refreshSpin)
+		player:GetAttributeChangedSignal("SpinRestricted"):Connect(refreshSpin)
 		refreshSpin()
 		remotes
 			:WaitForChild("SpinResult").OnClientEvent
