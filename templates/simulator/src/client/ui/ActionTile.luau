@@ -110,16 +110,17 @@ function ActionTile.new(d: Deps, name: string, text: string, onTap: () -> ()): a
 	local dot = inst("TextLabel", {
 		Name = "Dot",
 		Visible = false,
-		AnchorPoint = r.Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -4, 0, 4), -- device-check: ignore (on the tile's corner)
+		AnchorPoint = r.Vector2.new(1, 0), -- inside the corner: never cut at the screen edge
+		Position = UDim2.new(1, -3, 0, 3), -- device-check: ignore (in the tile's corner)
 		Size = UDim2.fromScale(ActionTile.DOT, ActionTile.DOT),
 		SizeConstraint = r.Enum.SizeConstraint.RelativeYY,
 		BackgroundColor3 = hex("close"),
 		FontFace = theme.font("number", r.Font, r.Enum),
 		TextSize = math.max(theme.size("number", true), d.minText),
-		TextColor3 = r.Color3.fromHex(theme.textOn(tokens, "close")),
+		TextColor3 = r.Color3.new(1, 1, 1), -- white, the lighter weight, like the Shop's count
 		ZIndex = 4,
 	}, wrap)
+	dot.FontFace = r.Font.new(dot.FontFace.Family, r.Enum.FontWeight.Medium)
 	round(dot, true)
 	inst("UIStroke", { Color = hex("ink"), Thickness = theme.stroke.regular }, dot)
 
