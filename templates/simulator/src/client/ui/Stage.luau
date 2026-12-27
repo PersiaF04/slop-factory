@@ -11,7 +11,7 @@ export type Env = {
 	UDim2: any,
 	Vector2: any,
 	fit: (w: number, h: number, layoutScale: number) -> any, -- shared/Stage.fit
-	scale: (viewport: any) -> number, -- device/Layout.scale
+	scale: (viewport: any) -> number, -- shared/Stage.scale: the phone layout scaled up
 }
 
 function Stage.mount(env: Env, layer: any): any
@@ -23,7 +23,7 @@ function Stage.mount(env: Env, layer: any): any
 	ui.Name, ui.Parent = "LayoutScale", frame
 	local function refit()
 		local area = layer.AbsoluteSize
-		local box = env.fit(area.X, area.Y, env.scale({ X = area.X, Y = area.Y }))
+		local box = env.fit(area.X, area.Y, env.scale(area))
 		local size = env.UDim2.fromScale(box.width, box.height) -- device-check: ignore (the box)
 		frame.Size, ui.Scale = size, box.scale
 	end

@@ -119,7 +119,7 @@ local layers = require(script.ui.Layers).new({
 			UDim2 = UDim2,
 			Vector2 = Vector2,
 			fit = require(ReplicatedStorage.Simulator.Stage).fit,
-			scale = require(ReplicatedStorage.Framework.device.Layout).scale,
+			scale = require(ReplicatedStorage.Simulator.Stage).scale, -- the phone layout, scaled
 		}, hud)
 	end,
 })
