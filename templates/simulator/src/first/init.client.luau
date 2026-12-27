@@ -54,6 +54,7 @@ setProgress(0)
 
 -- The hero kite and its string; under reduced motion they hold this first pose.
 local Kite = Loading.Kite
+local Exit = Loading.Exit
 local function flyHero(t: number)
 	local tilt, rise = Kite.bob(t)
 	local at = { Kite.HERO[1], Kite.HERO[2] + rise }
@@ -112,18 +113,38 @@ local function finish()
 	end)
 end
 
--- Timers: skip appears after its wait; the cap ends the screen no matter what loads.
-task.delay(Loading.SKIP_SECONDS, function()
-	if not done then
-		screen.skip.Visible = true
+-- Phases: Skip while loading after its wait, Tap to play once ready (or at the cap), then
+-- leave on a tap, a skip or Tap to play's own timeout. Preloading carries on after a skip.
+local started = os.clock()
+local readyAt: number? = nil
+local tapped, skipped = false, false
+screen.skip.Activated:Connect(function()
+	skipped = true
+end)
+screen.play.Activated:Connect(function()
+	tapped = true
+end)
+task.spawn(function()
+	while not done do
+		local elapsed = os.clock() - started
+		local phase = Exit.phase({
+			elapsed = elapsed,
+			readyAt = readyAt,
+			cap = Loading.CAP_SECONDS,
+			tapped = tapped,
+			skipped = skipped,
+		})
+		screen.skip.Visible = Exit.skipShown(elapsed, phase)
+		screen.play.Visible = phase == "ready"
+		if phase == "leave" then
+			finish()
+		end
+		task.wait(0.1)
 	end
 end)
-task.delay(Loading.CAP_SECONDS, finish)
-screen.skip.Activated:Connect(finish)
 
 -- Rotating tips until the screen leaves, picked by time so a slow frame never skips one.
 task.spawn(function()
-	local started = os.clock()
 	while not done do
 		task.wait(Loading.TIP_SECONDS)
 		if done then
@@ -139,7 +160,8 @@ task.spawn(function()
 		game.Loaded:Wait()
 	end
 
-	-- Collect the instances carrying meshes, textures and sounds; a folder that never arrives just doesn't count.
+	-- The instances carrying meshes, textures and sounds; a folder that never arrives
+	-- just doesn't count.
 	local roots = {}
 	for _, name in ASSET_FOLDERS do
 		local folder = ReplicatedStorage:WaitForChild(name, 4)
@@ -149,14 +171,15 @@ task.spawn(function()
 	end
 	local targets = Loading.targets(roots)
 	for i, target in targets do
-		if done then
-			return
+		if not done then
+			setProgress(Loading.progress(i - 1, #targets), target.group)
 		end
-		setProgress(Loading.progress(i - 1, #targets), target.group)
 		pcall(function()
 			ContentProvider:PreloadAsync({ target.instance })
 		end)
 	end
-	setProgress(1)
-	finish()
+	if not done then
+		setProgress(1)
+		readyAt = os.clock() - started
+	end
 end)
