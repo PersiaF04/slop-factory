@@ -53,10 +53,11 @@ end
 -- "up" when a friend joined (celebrate), "down" when one left (a quiet settle), nil when the
 -- counted friends didn't move (a join past the cap changes nothing on the chip).
 function FriendParty.change(before: View?, after: View): string?
-	if not before or before.count == after.count then
+	local was = if before then before.count else after.count
+	if was == after.count then
 		return nil
 	end
-	return if after.count > before.count then "up" else "down"
+	return if after.count > was then "up" else "down"
 end
 
 return table.freeze(FriendParty)
