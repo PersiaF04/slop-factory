@@ -362,7 +362,8 @@ function Dune.start(deps: Deps): any
 			burrow.plume.Enabled = rumbling
 			if rumbling then
 				local under = deps.wurmPath.segment(math.floor(now) // every, now, (i - 1) * 2)
-				burrow.part.CFrame = rbx.CFrame.new(under.X, 0.5, under.Z)
+				local y = DuneWorld.floor(under.X, under.Z) + 0.5 -- on the breach pit's bowl
+				burrow.part.CFrame = rbx.CFrame.new(under.X, y, under.Z)
 			end
 		end
 		lidTick(deps.clock())
@@ -416,7 +417,7 @@ function Dune.start(deps: Deps): any
 		return seen ~= nil
 			and math.abs(seen.pos.X) <= edge
 			and math.abs(seen.pos.Z) <= edge
-			and seen.pos.Y > -20
+			and seen.pos.Y > DuneWorld.floor(seen.pos.X, seen.pos.Z) - 20
 	end
 	deps.remote("DuneTrain", {}, function(player, data)
 		local now = deps.clock()
