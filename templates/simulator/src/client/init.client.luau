@@ -202,6 +202,7 @@ local env = {
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
+	settingsPanel = nil :: any, -- the Settings card's sliders and reset action (#1567)
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
 	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
@@ -348,6 +349,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
 		env.access.sync(next)
 		env.effectsRow.apply(next)
+		env.settingsPanel.apply(next) -- #1567: the sliders echo the saved volumes
 		env.rarityCue.set(next.rarityCues)
 		env.textSizer.apply(next.textScale)
 		env.kiteRows.apply(next)
@@ -395,6 +397,28 @@ env.rarityCue = require(script.ui.RarityCue).new({
 })
 access.sync(settings)
 env.effectsRow.apply(settings)
+-- Settings controls (#1567): volume sliders and reset camera ride the same
+-- SetAccessibility intent; the sync echo above keeps them honest. env.rbx carries every
+-- global the rows read; a gamepad lands on the first control when the card opens (below).
+env.settingsPanel = require(script.ui.SettingsPanel).mount({
+	parent = access.root,
+	rbx = env.rbx,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	phone = Device.read().smallScreen,
+	uis = game:GetService("UserInputService"),
+	send = function(key: string, value: any)
+		remotes.SetAccessibility:FireServer(key, value)
+	end,
+	resetCamera = function() -- back to the default follow camera
+		local cam, char = workspace.CurrentCamera, player.Character
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		if cam and humanoid then
+			cam.CameraType = Enum.CameraType.Custom
+			cam.CameraSubject = humanoid
+		end
+	end,
+})
+env.settingsPanel.apply(settings)
 env.textSizer.apply(settings.textScale)
 env.rarityCue.set(settings.rarityCues)
 env.kiteRows.apply(settings)
@@ -4097,6 +4121,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				(title :: any).LayoutOrder = -1
 			end
 			roots.settings = settingsCard
+			-- A gamepad lands on the Settings card's first control when the menu opens it (#1567).
+			card:GetPropertyChangedSignal("Visible"):Connect(function()
+				if card.Visible and Device.read().gamepad and env.settingsPanel then
+					game:GetService("GuiService").SelectedObject = env.settingsPanel.first
+				end
+			end)
 			-- Codes: this row opens the Codes panel (#1211).
 			local codesRow = make("Frame", {
 				Size = UDim2.new(1, 0, 0, 48),
