@@ -23,6 +23,8 @@ Sheet.RUBBER = 0.25
 Sheet.LIFT = 24
 -- The grab handle: a 44 pt hit strip across the top, around a short paper tab.
 Sheet.HANDLE = table.freeze({ hit = 44, tabWidth = 56, tabHeight = 6 })
+-- The scrim behind an open sheet: ink at this transparency, so the HUD still reads through it.
+Sheet.DIM = 0.55
 
 -- Taller than wide: a phone held upright, or a tablet on its side.
 function Sheet.portrait(width: number, height: number): boolean
