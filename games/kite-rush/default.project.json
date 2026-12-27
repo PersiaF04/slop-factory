@@ -8,6 +8,7 @@
       "Vendor": { "$className": "Folder", "TopbarPlus": { "$path": "../../vendor/TopbarPlus" } },
       "Simulator": {
         "$className": "Folder",
+        "Achievements": { "$path": "../../templates/simulator/src/shared/Achievements.luau" },
         "CritterIndex": { "$path": "../../templates/simulator/src/shared/CritterIndex.luau" },
         "Effects": { "$path": "../../templates/simulator/src/shared/Effects.luau" },
         "Enchant": { "$path": "../../templates/simulator/src/shared/Enchant.luau" },
@@ -20,6 +21,7 @@
         "GoalIcons": { "$path": "../../templates/simulator/src/shared/GoalIcons.luau" },
         "Gust": { "$path": "../../templates/simulator/src/shared/Gust.luau" },
         "Icons": { "$path": "../../templates/simulator/src/shared/Icons.luau" },
+        "KiteLocker": { "$path": "../../templates/simulator/src/shared/KiteLocker.luau" },
         "KiteString": { "$path": "../../templates/simulator/src/shared/KiteString.luau" },
         "LevelUp": { "$path": "../../templates/simulator/src/shared/LevelUp.luau" },
         "PerkTree": { "$path": "../../templates/simulator/src/shared/PerkTree.luau" },
