@@ -6,7 +6,7 @@
 -- accessibility rows, so they are not duplicated here. Every interactive is Selectable
 -- and the root is a SelectionGroup, so a gamepad can land on the card and move row to row.
 --
---   local panel = SettingsPanel.mount(env, { parent = settingsList,
+--   local panel = SettingsPanel.mount({ rbx = env.rbx, theme = Theme, parent = settingsList,
 --     send = function(k, v) remotes.SetAccessibility:FireServer(k, v) end,
 --     resetCamera = function() ... end })
 --   panel.apply(settings) -- after each AccessibilitySync
@@ -29,15 +29,16 @@ export type Strings = typeof(SettingsPanel.STRINGS)
 
 export type Env = SettingsSlider.Env
 
-export type Opts = {
+-- The mount table doubles as the rows' env (rbx/theme/phone/uis/on), the caller's globals.
+export type Opts = Env & {
 	parent: any,
 	send: (key: string, value: any) -> (),
 	resetCamera: () -> (),
 	strings: Strings?,
 }
 
-function SettingsPanel.mount(env: Env, opts: Opts): any
-	local rbx = env.rbx
+function SettingsPanel.mount(opts: Opts): any
+	local rbx = opts.rbx
 	local strings = opts.strings or SettingsPanel.STRINGS
 	local UDim2 = rbx.UDim2 -- device-check: ignore (the gate reads literal `UDim2.` after `=`)
 
@@ -55,14 +56,14 @@ function SettingsPanel.mount(env: Env, opts: Opts): any
 
 	local words = { on = strings.on, off = strings.off }
 	local sliders = {
-		music = SettingsSlider.new(env, {
+		music = SettingsSlider.new(opts, {
 			parent = root,
 			order = 1,
 			key = "music",
 			label = strings.music,
 			send = opts.send,
 		}),
-		sfx = SettingsSlider.new(env, {
+		sfx = SettingsSlider.new(opts, {
 			parent = root,
 			order = 2,
 			key = "sfx",
@@ -71,7 +72,7 @@ function SettingsPanel.mount(env: Env, opts: Opts): any
 		}),
 	}
 	local toggles = {
-		hideKites = SettingsControls.toggle(env, {
+		hideKites = SettingsControls.toggle(opts, {
 			parent = root,
 			order = 3,
 			key = "hideKites",
@@ -79,7 +80,7 @@ function SettingsPanel.mount(env: Env, opts: Opts): any
 			send = opts.send,
 			words = words,
 		}),
-		hideOwnKite = SettingsControls.toggle(env, {
+		hideOwnKite = SettingsControls.toggle(opts, {
 			parent = root,
 			order = 4,
 			key = "hideOwnKite",
@@ -88,7 +89,7 @@ function SettingsPanel.mount(env: Env, opts: Opts): any
 			words = words,
 		}),
 	}
-	SettingsControls.action(env, {
+	SettingsControls.action(opts, {
 		parent = root,
 		order = 5,
 		key = "resetCamera",
