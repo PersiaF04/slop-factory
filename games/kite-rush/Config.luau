@@ -3,6 +3,7 @@
 return {
 	assets = {
 		icon = 0,
+		paperPanel = 0,
 		sfx = {
 			bassBoom = 133065053171701,
 			buy = 117697217018803,

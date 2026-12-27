@@ -34,13 +34,15 @@ function Plan.build(spec: any): Plan
 			seconds = 1.5,
 		})
 	end
-	return {
-		sounds = sounds,
-		images = {
-			{ key = "icon", width = 512, height = 512 },
-			{ key = "thumbnail", width = 960, height = 540 },
-		},
+	local images = {
+		{ key = "icon", width = 512, height = 512 },
+		{ key = "thumbnail", width = 960, height = 540 },
 	}
+	-- #1134: the simulator's menus draw on a 9-slice torn-paper card (client/ui/PaperPanel).
+	if spec.template == "simulator" then
+		table.insert(images, { key = "paperPanel", width = 256, height = 256 })
+	end
+	return { sounds = sounds, images = images }
 end
 
 return Plan

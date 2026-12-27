@@ -37,25 +37,26 @@ return function(t)
 		t.expect(
 			ids.icon == 101
 				and ids.thumbnail == 102
-				and ids.sfx.train == 103
-				and ids.sfx.rebirth == 105
-				and ids.sfx.rushTap == 106
+				and ids.paperPanel == 103
+				and ids.sfx.train == 104
+				and ids.sfx.rebirth == 106
+				and ids.sfx.rushTap == 107
 		)
 		t.expect(
 			table.concat(uploads, ",")
-				== "icon.png,thumbnail.png,train.mp3,hatch.mp3,rebirth.mp3,rushTap.mp3"
+				== "icon.png,thumbnail.png,paperPanel.png,train.mp3,hatch.mp3,rebirth.mp3,rushTap.mp3"
 		)
 	end)
 
 	t.test("write-back appends once, replaces on rerun and keeps the spec valid", function()
-		local ids = { icon = 7, thumbnail = 8, sfx = { train = 9, hatch = 10 } }
+		local ids = { icon = 7, thumbnail = 8, paperPanel = 11, sfx = { train = 9, hatch = 10 } }
 		local once = Assets.writeBack(text, ids)
 		local twice = Assets.writeBack(once, ids)
 		t.expect(
 			once == twice
 				and string.find(
 					once,
-					"\nassets:\n  icon: 7\n  thumbnail: 8\n  sfx:\n    hatch: 10\n",
+					"\nassets:\n  icon: 7\n  paperPanel: 11\n  thumbnail: 8\n  sfx:\n    hatch: 10\n",
 					1,
 					true
 				)
