@@ -19,6 +19,7 @@ export type Opts = {
 	tap: (button: any, fn: () -> ()) -> (), -- Activated (touch, click, pad)
 	claim: () -> (), -- fires ClaimStreak
 	delay: (number, () -> ()) -> (), -- task.delay
+	icon: (() -> any)?, -- a fresh reward-currency medallion Frame for a day's circle
 }
 
 function Calendar.new(env: any, opts: Opts)
@@ -43,7 +44,8 @@ function Calendar.new(env: any, opts: Opts)
 	local tickets: { any } = {}
 	local view: any = { ready = false, day = 0, rewards = {} }
 	local function ticket(k: number, big: boolean): any
-		local tk = art.ticket(k, big, S.claimed, track.nodes)
+		local icon = if opts.icon and not big then opts.icon() else nil
+		local tk = art.ticket(k, big, S.claimed, track.nodes, icon)
 		opts.tap(tk.hit, function()
 			if tk.state == "today" and not tk.asked then
 				tk.asked = true -- one ask per sync; the server answers with a fresh view
