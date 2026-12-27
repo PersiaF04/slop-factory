@@ -3,6 +3,7 @@
 -- in about an hour, Spaghetti Reef (zone 5) within the first three play days, and The Brainrot
 -- Core (zone 8) in about two weeks, with no dead zone (no 5-minute wait with nothing to buy) on the way.
 local fs = require("@lune/fs")
+local PerkTree = require("../templates/simulator/src/shared/PerkTree")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Sim = require("../tools/sim/sim")
 local Spec = require("../tools/factory/spec")
@@ -18,14 +19,51 @@ local WINDOWS = {
 }
 
 return function(t)
-	local report, breaks = Sim.spec(TEXT, 14)
+	local report, breaks, pacing = Sim.spec(TEXT, 14)
 	local opened = {}
 	for _, row in Sim.zones(report) do
 		opened[row.zone] = row.at
 	end
 
-	t.test("kite-rush: two weeks of play keep the curve rules", function()
+	t.test("kite-rush: two weeks of play keep the curve and engagement rules", function()
 		t.expect(#breaks == 0, table.concat(breaks, "; "))
+		t.expect(#pacing == 0, table.concat(pacing, "; "))
+	end)
+
+	-- #1564: no >10 min wall without a new egg, zone or rebirth, and Gems have a multi-week sink.
+	t.test("kite-rush: no 10-minute wall and Gems stay bounded by PerkTree + refill", function()
+		local prev, worst, worstGoal = 0, 0, ""
+		for _, unlock in report.unlocks do
+			if not string.find(unlock.goal, "^Bigger Kite") then
+				local gap = unlock.at - prev
+				if gap > worst then
+					worst, worstGoal = gap, unlock.goal
+				end
+				prev = unlock.at
+			end
+		end
+		t.expect(worst <= 600, `non-upgrade wall of {math.floor(worst)} s for {worstGoal}`)
+		local spec = Spec.parse(TEXT, "simulator")
+		local sink = 0
+		for _, node in spec.perkTree.nodes do
+			for level = 0, node.max - 1 do
+				sink += PerkTree.cost(node, level)
+			end
+		end
+		local sessionGems = 0
+		for _, gift in Rules.gifts(spec) do
+			if gift.reward.currency == "Gems" then
+				sessionGems += gift.reward.amount
+			end
+		end
+		local fortnight = sessionGems * Sim.RULES.player.sessionsPerDay * 14
+		t.expect(
+			sink > fortnight,
+			`PerkTree sink ({sink}) must outlast 14d playtime Gems ({fortnight})`
+		)
+		t.expect(spec.spawn.potion.refill.currency == "Gems", "repeatable Gems sink")
+		t.expect(#Rules.gifts(spec) == 12 and #spec.liveops.streak.rewards == 7, "retention hooks")
+		t.expect(spec.streakGift.day == 7 and #Rules.SPIN.needs >= 2, "day-7 gift and daily spins")
 	end)
 
 	-- #888: the first 60 seconds hold a kite upgrade and a hatch, both inside 45 s.
