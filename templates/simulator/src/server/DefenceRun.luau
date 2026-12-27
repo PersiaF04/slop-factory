@@ -23,6 +23,9 @@ export type Deps = {
 DefenceRun.PATH = 60 -- studs of seam from the mouth to the Kite Anchor (world maps it)
 DefenceRun.SPAWN_GAP = 0.8 -- seconds between drone spawns in a wave
 DefenceRun.LEAK_BOSS = 5 -- shared lives a walker costs; any other drone costs 1
+DefenceRun.VOLLEY = 1 -- seconds between a tower's strikes
+DefenceRun.BOUNTY = 2 -- in-run Breeze per drone downed
+DefenceRun.BOUNTY_BOSS = 25
 
 function DefenceRun.new(deps: Deps)
 	local run = {
@@ -33,11 +36,12 @@ function DefenceRun.new(deps: Deps)
 		lives = Defence.SHARED_LIVES,
 		buildLeft = Defence.BUILD_BREAK,
 		breeze = {}, -- in-run Breeze per player
-		towers = {}, -- Part 2b fills it
+		towers = {} :: { [number]: any }, -- Part 2b fills it
 		enemies = {}, -- { [id]: drone record }
 		queue = {}, -- pending spawns, flat list of typeIds
 		spawnIn = 0,
 		nextId = 1,
+		nextTower = 1,
 	}
 	local api = {}
 
@@ -89,6 +93,74 @@ function DefenceRun.new(deps: Deps)
 
 	function api.leave(player: Player)
 		run.breeze[player] = nil
+	end
+
+	-- Place a critter beside the seam at `dist` studs from the mouth: deducts in-run Breeze.
+	-- `uid` marks the owned critter so one critter can't hold two spots.
+	function api.place(
+		player: Player,
+		towerId: string,
+		dist: number,
+		level: number,
+		bonus: number,
+		uid: string?
+	): boolean
+		if
+			run.phase == "done"
+			or run.breeze[player] == nil
+			or dist < 0
+			or dist > DefenceRun.PATH
+		then
+			return false
+		end
+		if uid then
+			for _, tower in run.towers do
+				if tower.uid == uid then
+					return false
+				end
+			end
+		end
+		local cost = Defence.placementCost(towerId, bonus)
+		if cost > run.breeze[player] then
+			return false
+		end
+		run.breeze[player] -= cost
+		local seq = run.nextTower
+		run.nextTower += 1
+		run.towers[seq] = {
+			towerId = towerId,
+			level = level,
+			bonus = bonus,
+			dist = dist,
+			cd = 0,
+			owner = player,
+			uid = uid,
+		}
+		return true
+	end
+
+	function api.upgrade(player: Player, seq: number): boolean
+		local tower = run.towers[seq]
+		if run.phase == "done" or not tower or tower.owner ~= player then
+			return false
+		end
+		local cost = Defence.upgradeCost(tower.towerId, tower.level)
+		if cost > (run.breeze[player] or 0) then
+			return false
+		end
+		run.breeze[player] -= cost
+		tower.level += 1
+		return true
+	end
+
+	-- The early-call intent: skip the rest of the build break for a Breeze bonus.
+	function api.nextWave(player: Player): boolean
+		if run.phase ~= "build" or run.breeze[player] == nil then
+			return false
+		end
+		run.breeze[player] += Defence.NEXT_WAVE_BONUS
+		api.startWave()
+		return true
 	end
 
 	-- Downed: pool the body, then spawn its splitlings where it fell.
@@ -162,6 +234,51 @@ function DefenceRun.new(deps: Deps)
 			return
 		end
 
+		-- Tower volleys: each ready tower strikes the drone furthest along in its range.
+		for _, tower in run.towers do
+			tower.cd -= dt
+			if tower.cd > 0 then
+				continue
+			end
+			tower.cd = DefenceRun.VOLLEY
+			local target, pack = nil, {}
+			for _, enemy in run.enemies do
+				local off = math.abs(enemy.d - tower.dist)
+				if off <= Defence.TOWERS[tower.towerId].range then
+					enemy.dist = off -- Defence.hits reads dist/fromTarget on the drone itself
+					table.insert(pack, enemy)
+					if not target or enemy.d > target.d then
+						target = enemy
+					end
+				end
+			end
+			if not target then
+				continue
+			end
+			for _, enemy in pack do
+				enemy.fromTarget = math.abs(enemy.d - target.d)
+			end
+			local scale = Defence.towerDps(tower.towerId, tower.level, tower.bonus)
+				/ Defence.TOWERS[tower.towerId].dps
+			for _, strike in Defence.hits(tower.towerId, target, pack) do
+				local enemy = strike.enemy
+				if strike.slow then
+					enemy.slow, enemy.slowUntil = strike.slow[1], run.t + strike.slow[2]
+				end
+				if Defence.apply(enemy, strike.damage * scale) > 0 and enemy.hp <= 0 then
+					dead[enemy.id] = true
+					run.breeze[tower.owner] += if enemy.boss
+						then DefenceRun.BOUNTY_BOSS
+						else DefenceRun.BOUNTY
+				end
+			end
+		end
+		for id in dead do
+			if run.enemies[id] then
+				api.kill(id)
+			end
+		end
+
 		if #run.queue == 0 and next(run.enemies) == nil then -- wave beaten: break, then endless
 			if Defence.reward(run.wave).ticket then
 				for player in run.breeze do
@@ -174,6 +291,42 @@ function DefenceRun.new(deps: Deps)
 			run.phase = "build"
 			run.buildLeft = Defence.BUILD_BREAK
 		end
+	end
+
+	-- The sync snapshot the client draws: no handles, just values.
+	function api.state()
+		local enemies, towers = {}, {}
+		for _, e in run.enemies do
+			table.insert(enemies, {
+				id = e.id,
+				typeId = e.typeId,
+				d = e.d,
+				hp = e.hp,
+				maxHp = e.maxHp,
+				boss = e.boss,
+				flying = e.flying,
+			})
+		end
+		for seq, tw in run.towers do
+			table.insert(towers, {
+				seq = seq,
+				towerId = tw.towerId,
+				level = tw.level,
+				dist = tw.dist,
+				owner = tw.owner,
+				uid = tw.uid,
+			})
+		end
+		return {
+			phase = run.phase,
+			wave = run.wave,
+			cleared = run.cleared,
+			lives = run.lives,
+			left = math.max(0, run.buildLeft),
+			breeze = run.breeze,
+			enemies = enemies,
+			towers = towers,
+		}
 	end
 
 	local players = deps.players
