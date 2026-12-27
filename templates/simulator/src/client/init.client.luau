@@ -381,7 +381,9 @@ end
 -- same look: a dark card, solid coloured buttons, white text, fixed-height rows.
 local function dress(root: GuiObject, hue: string, row: number?)
 	local function one(node: Instance)
-		if node:IsA("TextButton") then
+		if node:FindFirstAncestor("Roulette") then
+			return -- the prize wheel (#1182) keeps its own paper look
+		elseif node:IsA("TextButton") then
 			node.BackgroundColor3, node.BackgroundTransparency = Color3.fromHex(hue), 0
 			node.AutoButtonColor, node.BorderSizePixel = true, 0
 			Ui.ink(env, node, "body")
@@ -2093,92 +2095,53 @@ local spinButton = button("", spinRows, function()
 		remotes.Spin:FireServer()
 	end
 end, HUE.spin)
--- The wheel (#888): one paddle per prize fanned from the dial's centre, labelled with its
--- name and odds; the needle spins out with ticks to wherever the server's pick sits.
-local dial = make("Frame", {
-	Size = UDim2.new(1, -16, 0, 170), -- fits with the title, claim and day grid on a 390px phone
-	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.spin, 0.18)),
-}, spinRows)
-make("UICorner", { CornerRadius = UDim.new(0, 12) }, dial)
--- Square, so the paddles, needle and hub below size by Scale and keep the wheel round.
-make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, dial)
+-- The wheel (#1182): a paper-craft roulette (client/ui/SpinWheel), each wedge showing its
+-- prize and odds before the tap; the needle spins out to wherever the server's pick sits.
 local prizes = Rules.SPIN.prizes
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
-		local wheelOdds = DailySpin.rows(prizes)
-		local segHues =
-			{ HUE.spin, HUE.pets, HUE.train, HUE.goals, HUE.egg, HUE.zone, HUE.perks, HUE.shop }
-		for i = 1, #prizes do
-			local angle = (i - 1) * (360 / #prizes)
-			local arm = make("Frame", {
-				Size = UDim2.fromScale(0.105, 0.38),
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
-				Rotation = angle,
-				BackgroundColor3 = Color3.fromHex(segHues[((i - 1) % #segHues) + 1]),
-				BorderSizePixel = 0,
-			}, dial)
-			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, arm)
-			local rad = math.rad(angle)
-			local label = make("TextLabel", {
-				Size = UDim2.fromScale(0.29, 0.125),
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5 + math.sin(rad) * 0.42, 0, 0.5 - math.cos(rad) * 0.42, 0), -- device-check: ignore (inside a slot-placed card)
-				TextScaled = true,
-				Text = wheelOdds[i],
-			}, dial)
-			make("UITextSizeConstraint", { MaxTextSize = 12 }, label)
+		local amounts, odds = {}, DailySpin.rows(prizes)
+		for i, prize in prizes do -- "1.2K" over "8%"
+			amounts[i] = `{Rules.abbreviate(prize.amount)}\n{string.match(odds[i], "%S+$")}`
 		end
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
-		local needle = make("Frame", {
-			Size = UDim2.fromScale(0.04, 0.9),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
-			BackgroundTransparency = 1,
-		}, dial)
-		make("Frame", {
-			Size = UDim2.new(1, 0, 0.5, 0),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BorderSizePixel = 0,
-		}, needle)
-		make("Frame", {
-			Size = UDim2.new(1, 0, 0.5, 0),
-			Position = UDim2.fromScale(0, 0.5), -- device-check: ignore (inside a slot-placed card)
-			BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.spin, 0.5)),
-			BorderSizePixel = 0,
-		}, needle)
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, needle)
-		local hub = make("Frame", {
-			Size = UDim2.fromScale(0.115, 0.115),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
-			BackgroundColor3 = Color3.fromHex(env.theme.outline),
-			BorderSizePixel = 0,
-		}, dial)
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, hub)
+		local wheel = require(script.ui.SpinWheel).mount({
+			rbx = {
+				Instance = Instance,
+				UDim2 = UDim2,
+				UDim = UDim,
+				Vector2 = Vector2,
+				Color3 = Color3,
+				Enum = Enum,
+				Font = Font,
+				NumberSequence = NumberSequence,
+				NumberSequenceKeypoint = NumberSequenceKeypoint,
+			},
+			tokens = require(ReplicatedStorage.Simulator.Theme).base,
+			Theme = require(ReplicatedStorage.Simulator.Theme),
+			Roulette = require(ReplicatedStorage.Simulator.Roulette),
+			motion = motion,
+			sfx = sfx,
+			onStep = function(fn)
+				local c = game:GetService("RunService").PreRender:Connect(fn)
+				return function()
+					c:Disconnect()
+				end
+			end,
+			wait = task.wait,
+			spawn = task.spawn,
+			clock = os.clock,
+			parent = spinRows,
+			labels = amounts,
+			phone = Device.read().smallScreen,
+			shown = function()
+				return streakPanel.root.Visible
+			end,
+		})
 		local function spinWheel(index: number, done: () -> ())
 			spinning = true
-			local runService = game:GetService("RunService")
-			local from = needle.Rotation
-			local target = from + 4 * 360 + (((index - 1) * (360 / #prizes) - from) % 360)
-			local start, tick = os.clock(), math.floor(from / 45)
-			local conn: RBXScriptConnection? = nil
-			conn = runService.RenderStepped:Connect(function()
-				local t = math.min(1, (os.clock() - start) / 3.5)
-				needle.Rotation = from + (target - from) * (1 - (1 - t) ^ 4)
-				local step = math.floor(needle.Rotation / 45)
-				if step ~= tick then
-					tick = step
-					sfx.play("wheelTick")
-				end
-				if t >= 1 then
-					(conn :: RBXScriptConnection):Disconnect()
-					spinning = false
-					done()
-				end
+			wheel.spin(index, function()
+				spinning = false
+				done()
 			end)
 		end
 		local refreshExtra: (number?) -> ()
