@@ -136,4 +136,45 @@ return function(t)
 		t.expect(fx.coins(from, to, { count = 5, image = "x", done = bump }) == 0 and done == 2)
 		t.expect(fx.pop("Part", "+3") == nil, "no pops when gated")
 	end)
+
+	t.test("disc coins are paper diamonds with an ink edge, and pooled coins forget it", function()
+		local made: { any } = {}
+		local fx = FxPool.new({
+			Instance = {
+				new = function(class: string)
+					local n: any = { ClassName = class }
+					function n.FindFirstChild(self, name: string)
+						for _, k in made do
+							if k.Parent == self and k.Name == name then
+								return k
+							end
+						end
+						return nil
+					end
+					table.insert(made, n)
+					return n
+				end,
+			},
+			rbx = roblox,
+			theme = Theme,
+			layer = function()
+				return { AbsolutePosition = roblox.Vector2.new(0, 0) }
+			end,
+			delay = function() end, -- the flight never starts: coins stay leased
+			motion = {
+				enabled = function()
+					return true
+				end,
+			},
+		})
+		local at = roblox.Vector2.new(0, 0)
+		fx.coins(at, at, { count = 1, disc = Theme.base.premium })
+		local coin, edge = made[1], made[2]
+		t.expect(coin.Image == "" and coin.BackgroundTransparency == 0, "no image, a filled chip")
+		t.expect(coin.Rotation == 45 and edge.Name == "Edge" and edge.Enabled, "an inked diamond")
+		t.expect(coin.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.premium), "its colour")
+		fx.release(coin)
+		fx.coins(at, at, { count = 1, image = "rbxassetid://1" })
+		t.expect(made[1].Rotation == 0 and not edge.Enabled and #made == 2, "an image coin again")
+	end)
 end
