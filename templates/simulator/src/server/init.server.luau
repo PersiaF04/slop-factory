@@ -811,6 +811,7 @@ task.spawn(function()
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
+				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
 			player:SetAttribute("EggRestricted", eggIsPaid and policy.restricted(player))
 			onboarding.tick(player)
@@ -1249,7 +1250,12 @@ local petModels = {
 }
 local function showPets(player: Player, data: any)
 	if player.Character then -- equipped pets fly beside their owner
-		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data), petModels)
+		local equipped, levels =
+			inventory:equipped(data), World.levels(data.inventory, inventory.collection.byId)
+		local pets = World.pets(Config, MapKit, rbx, player.Character, equipped, petModels, levels)
+		if pets then
+			World.own(pets, player)
+		end
 	end
 end
 
@@ -2149,6 +2155,15 @@ local milestones = Milestones.start({
 	badges = badges,
 	leaderboards = { topRebirths = board },
 })
+-- Achievement toasts (#1201): the 1 Hz loop below stamps new feats; the client only shows them.
+require(script.Unlocks).start({
+	config = Config,
+	remotes = remotes,
+	analytics = analytics,
+	open = function(data, zoneId)
+		return Rules.isUnlocked(Config, data, zoneId)
+	end,
+})
 
 remote("Upgrade", {}, function(player, data)
 	if Rules.buyUpgrade(Config, economy, player, data) then
@@ -2458,6 +2473,7 @@ Players.PlayerRemoving:Connect(function(player)
 	policy.forget(player)
 	milestones.forget(player)
 	badges.forget(player)
+	require(script.Unlocks).forget(player)
 	zoneOf[player] = nil
 	if rings then
 		rings.leave(player)

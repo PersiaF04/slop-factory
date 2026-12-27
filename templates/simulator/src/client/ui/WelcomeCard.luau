@@ -1,0 +1,96 @@
+--!strict
+-- WelcomeCard (#1187, part of #1175): the welcome-back card on the #1134 torn-paper panel.
+-- The time away reads under the title, the held Breeze counts up on the #1135 Counter, and
+-- when the server offered x2 a gold paper stamp slams onto the number and it counts on to
+-- the doubled pay; then the claim button pops. Gated
+-- motion (reduced motion or Lite) shows the same card still. Built once and reused.
+--
+--   local card = WelcomeCard.new(env, { theme = Tokens, rules = WelcomeBack })
+--   card.root.Parent = layers.get("Panels"); Fit.apply(card.root, Slots.welcome)
+--   card.play(WelcomeBack.plan(amount, seconds, double, passName))
+local WelcomeCard = {}
+
+export type Env = {
+	rbx: any, -- Instance/UDim2/UDim/Vector2/Color3/Font/Enum
+	motion: any, -- env.motion
+	delay: (number, () -> ()) -> (), -- task.delay
+	panel: (title: string) -> (any, any, any), -- PaperPanel.new: card, body, close
+	counter: () -> any, -- a Counter for the train currency, its icon included
+	parts: any, -- WelcomeParts.new({ rbx, theme, phone }): text, stamp, button
+}
+
+function WelcomeCard.new(env: Env, o: { theme: any, rules: any })
+	local rbx, motion, Theme, B = env.rbx, env.motion, o.theme, o.rules.BEATS
+	local UDim2, t = rbx.UDim2, Theme.base
+	local P = env.parts
+	local root, body, close = env.panel(o.rules.TEXT.title)
+	root.Name, root.Visible, close.Visible = "WelcomeBack", false, false -- claiming is the way out
+	P.new("UIListLayout", body, {
+		HorizontalAlignment = rbx.Enum.HorizontalAlignment.Center,
+		SortOrder = rbx.Enum.SortOrder.LayoutOrder,
+		Padding = rbx.UDim.new(0, 4),
+	})
+	local ink = Theme.textOn(t, "paper")
+	local away = P.text(body, "body", ink, 1)
+	local kicker = P.text(body, "label", ink, 2)
+	-- The number row: the Counter centred, the x2 stamp pinned to its right edge.
+	local row = P.new("Frame", body, {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 0.26),
+		LayoutOrder = 3,
+	})
+	local counter = env.counter()
+	counter.frame.Size, counter.frame.Parent = UDim2.fromScale(1, 1), row
+	local stamp, x2 = P.stamp(row)
+	local caption = P.text(body, "label", ink, 4)
+	local button = P.button(body, 5)
+	local unpress = motion.press(button)
+
+	local gen = 0
+	local card = { root = root, button = button }
+	local function at(seconds: number, fn: () -> ()) -- a beat that a newer play cancels
+		local mine = gen
+		env.delay(seconds, function()
+			if gen == mine then
+				fn()
+			end
+		end)
+	end
+	-- Fill and open the card from a WelcomeBack.plan.
+	function card.play(plan: any)
+		gen += 1
+		away.Text, kicker.Text, button.Text = plan.away, plan.kicker, plan.button
+		x2.Text, caption.Text, caption.Visible =
+			plan.stamp or "", plan.caption or "", plan.caption ~= nil
+		stamp.Visible, button.Active = false, true
+		local live = motion.enabled()
+		counter.set(if live then 0 else plan.total)
+		motion.scaleOf(button).Scale = if live then 0 else 1
+		root.Visible = true
+		motion.open(root)
+		if not live then -- gated: the settled card at once, the seal already on
+			stamp.Visible = plan.stamp ~= nil
+			return
+		end
+		at(B.count, function()
+			counter.set(plan.amount, true)
+		end)
+		if plan.stamp then
+			at(B.stamp, function() -- the seal slams down from twice its size
+				stamp.Visible = true
+				motion.scaleOf(stamp).Scale = 1.8
+				motion.tween(motion.scaleOf(stamp), "open", { Scale = 1 })
+				counter.set(plan.total, true)
+			end)
+		end
+		at(if plan.stamp then B.buttonX2 else B.button, function()
+			motion.tween(motion.scaleOf(button), "open", { Scale = 1 })
+		end)
+	end
+	function card.stop() -- disconnect the card's own connections
+		unpress()
+	end
+	return card
+end
+
+return table.freeze(WelcomeCard)
