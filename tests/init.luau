@@ -428,6 +428,7 @@ local SPECS = {
 	ZoneMap = require("./ZoneMap.spec"),
 	ZoneGates = require("./ZoneGates.spec"),
 	GateWorld = require("./GateWorld.spec"),
+	GateCard = require("./GateCard.spec"),
 	CutscenePath = require("./CutscenePath.spec"),
 	Cutscenes = require("./Cutscenes.spec"),
 	ShopArt = require("./ShopArt.spec"),
