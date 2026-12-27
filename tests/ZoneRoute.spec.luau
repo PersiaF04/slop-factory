@@ -1,6 +1,8 @@
 -- ZoneRoute (#1205): the zone bar's kite-route rules — where the route stands, its line, the
--- ticks it pops, and the ready glow and kite hover bounds.
+-- ticks it pops, the ready glow and kite hover bounds, and every zone emblem on its coin.
 local ZoneRoute = require("../templates/simulator/src/shared/ZoneRoute")
+local Icons = require("../templates/simulator/src/shared/Icons")
+local Theme = require("../templates/simulator/src/shared/Theme")
 
 local ZONES = {
 	{ id = "meadow", name = "Meadow", cost = 0 },
@@ -63,6 +65,38 @@ return function(t)
 			t.expect(math.abs(tilt) <= ZoneRoute.BOB.tilt + 1e-9, `tilt {tilt}`)
 			local still, flat = ZoneRoute.bob(i * 0.17, 0)
 			t.expect(still == 0 and flat == 0, "no wind, no hover")
+		end
+	end)
+
+	t.test("zones pick their family's emblem", function()
+		local config = { zones = ZONES }
+		local A = ZoneRoute.ART
+		t.expect(
+			ZoneRoute.art(config, "meadow") == A.meadow
+				and ZoneRoute.art(config, "cliffs") == A.cliff
+		)
+		t.expect(
+			ZoneRoute.art(config, "peak") == A.storm and ZoneRoute.art(config, "canopy") == A.isle
+		)
+		t.expect(
+			ZoneRoute.art(config, "moon") == A.moon and ZoneRoute.art(config, "ring") == A.planet
+		)
+		t.expect(ZoneRoute.art(config, nil) == A.meadow, "the hub or a fresh join is the first")
+	end)
+
+	t.test("every emblem is token-cut and stays on its round coin", function()
+		for name, icon in ZoneRoute.ART do
+			t.expect(Theme.base[icon.chit] ~= nil and #icon.pieces >= 4, `{name} medallion`)
+			for i, piece in icon.pieces do
+				t.expect(Theme.base[piece.tone] ~= nil, `{name}[{i}] tone is a token`)
+				t.expect(piece.tone ~= icon.chit, `{name}[{i}] reads on its medallion`)
+				local ex, ey = Icons.extent(piece)
+				local dx = math.max(math.abs(piece.x - ex - 0.5), math.abs(piece.x + ex - 0.5))
+				local dy = math.max(math.abs(piece.y - ey - 0.5), math.abs(piece.y + ey - 0.5))
+				t.expect(dx <= 0.45 and dy <= 0.45, `{name}[{i}] inside the coin's square`)
+				local cx, cy = piece.x - 0.5, piece.y - 0.5
+				t.expect(math.sqrt(cx * cx + cy * cy) <= 0.3, `{name}[{i}] centred on the coin`)
+			end
 		end
 	end)
 end
