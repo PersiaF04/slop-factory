@@ -31,6 +31,7 @@ local SPECS = {
 	UiCounter = require("./UiCounter.spec"),
 	Store = require("./Store.spec"),
 	Emblems = require("./Emblems.spec"),
+	UiPaperIcon = require("./UiPaperIcon.spec"),
 	UiPaperPanel = require("./UiPaperPanel.spec"),
 	Zones = require("./Zones.spec"),
 	Analytics = require("./Analytics.spec"),
