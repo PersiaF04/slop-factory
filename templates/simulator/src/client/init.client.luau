@@ -255,6 +255,7 @@ local env = {
 }
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
 require(script.WindMotes).mount(motion, Device)
+require(script.MeadowSway).mount(motion, Device) -- the grass and flowers lean in the wind (#1217)
 -- Glows on rare critters and claimable chests (#1143), on FxPool's five Highlights.
 require(script.WorldGlow).mount(env.fx)
 -- Sky-zone transitions (#1142): a torn-paper title card, an FOV punch and the sky grade.
