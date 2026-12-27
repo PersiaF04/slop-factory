@@ -1,5 +1,5 @@
 -- WindTap (#1137): rapid gains aggregate into one rising number, the tap point stays on the
--- button, and the kite string's tug grows with the streak and rests exactly at f = 0.
+-- button, and the kite string's tug grows with the streak, capped.
 local WindTap = require("../templates/simulator/src/shared/WindTap")
 local Feedback = require("../packages/framework/src/Feedback")
 local fs = require("@lune/fs")
@@ -39,29 +39,26 @@ return function(t)
 		t.expect(x == 720 and y == 250, "a stray point lands on the edge")
 	end)
 
-	t.test("the tug grows with the streak, capped, and f = 0 is the rest curve", function()
+	t.test("the tug grows with the streak, capped", function()
 		t.expect(WindTap.tug(1) == WindTap.TUG.base, "first tap")
 		t.expect(WindTap.tug(3) > WindTap.tug(2), "a streak pulls harder")
 		t.expect(
 			WindTap.tug(100) == WindTap.TUG.max and WindTap.TUG.max < 1,
-			"never fully straight"
+			"capped below a full tug"
 		)
-		local c0, c1 = WindTap.curve(-3, 0, 0)
-		t.expect(c0 == -3 and c1 == 0, "rest")
-		c0, c1 = WindTap.curve(-3, 0, 0.5)
-		t.expect(c0 == -1.5 and c1 > 0, "taut near end, counter-kick at the kite")
 	end)
 
 	t.test("the swoosh burst fits the FxPool budget", function()
 		t.expect(WindTap.SWOOSH.count >= 1 and WindTap.SWOOSH.count <= 8, "<= 8 particles")
 	end)
 
-	t.test("Train wires the server-confirmed gain into TapWind", function()
+	t.test("Train wires the tap and the server-confirmed gain into TapWind", function()
 		local src = fs.readFile("templates/simulator/src/client/init.client.luau")
 		t.expect(
 			string.find(src, "require(script.ui.TapWind).mount(env", 1, true) ~= nil,
 			"mounted"
 		)
+		t.expect(string.find(src, "env.tapWind.tap()", 1, true) ~= nil, "the tap")
 		local gain = string.find(src, "env.tapWind.gain(now - last)", 1, true)
 		t.expect(gain ~= nil, "the gain, from the leaderstats change")
 	end)

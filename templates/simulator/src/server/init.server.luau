@@ -852,6 +852,7 @@ local function buy(
 		end
 	)
 	local hatched, why
+	local zonesBefore = Rules.indexZones(Config, data) -- Critter Index funnel (#1177)
 	if id then
 		hatched, why = Rules.hatch(
 			Config,
@@ -885,6 +886,10 @@ local function buy(
 		moments.mark("hatch", id, player)
 		questProgress(player, data, "hatch", 1)
 		onboarding.did(player, "HatchEgg")
+		local zones = Rules.indexZones(Config, data)
+		if zones > zonesBefore then -- this hatch filled a zone page of the Critter Index
+			analytics.custom(player, "IndexZoneComplete", zones)
+		end
 	end
 	return hatched ~= nil
 end
@@ -906,6 +911,7 @@ remote("Spin", {}, function(player, data)
 		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
 		rush.earned(player, amount, os.time())
 		spinResult:FireClient(player, prize.name, amount)
+		analytics.custom(player, "SpinWon", table.find(Rules.SPIN.prizes, prize) or 0) -- prize tier
 	end
 end)
 
