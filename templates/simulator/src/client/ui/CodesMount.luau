@@ -54,7 +54,8 @@ function CodesMount.mount(env: any, o: { card: any, list: any })
 
 	task.spawn(function() -- the group card waits on its remote, off the mount path
 		local spec = Config.social and Config.social.groupReward
-		local groupId = desk.groupId(spec, game.CreatorType.Name, game.CreatorId)
+		local owner = if game.CreatorType == Enum.CreatorType.Group then "Group" else "User"
+		local groupId = desk.groupId(spec, owner, game.CreatorId)
 		local claim = groupId and remotes:WaitForChild("ClaimGroupReward", 10)
 		if claim then
 			local group = (require(script.Parent.GroupCard) :: any).new(view, {
