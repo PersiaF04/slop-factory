@@ -54,13 +54,28 @@ function LoadingSky.build(rbx: any, parent: any, cloud: any, shade: any, image: 
 					puff.AnchorPoint = rbx.Vector2.new(0, 1)
 					puff.Position = rbx.UDim2.fromScale((half + p[1]) / 2, 1 + sheet[2] / 2)
 					puff.Size = rbx.UDim2.fromScale(p[2] / 2, p[3])
-					puff.BackgroundColor3 = sheet[1]
-					puff.BackgroundTransparency = layer.alpha
+					-- far bands fade by mixing toward the sky: solid, so overlapping puffs show no seams
+					puff.BackgroundColor3 = sheet[1]:Lerp(parent.BackgroundColor3, layer.alpha)
+					puff.BackgroundTransparency = 0
 					puff.BorderSizePixel = 0
 					puff.ZIndex = i
 					local round = rbx.Instance.new("UICorner")
 					round.CornerRadius = rbx.UDim.new(0.5, 0)
 					round.Parent = puff
+					for _, b in { { 0.34, 0.95 }, { 0.62, 0.75 } } do -- the cloud's puffs on top
+						local bump = rbx.Instance.new("Frame")
+						bump.AnchorPoint = rbx.Vector2.new(0.5, 0.5)
+						bump.Position = rbx.UDim2.fromScale(b[1], 0.2)
+						bump.Size = rbx.UDim2.fromScale(b[2], b[2])
+						bump.SizeConstraint = rbx.Enum.SizeConstraint.RelativeYY
+						bump.BackgroundColor3, bump.BackgroundTransparency =
+							puff.BackgroundColor3, 0
+						bump.BorderSizePixel, bump.ZIndex = 0, i
+						local r2 = rbx.Instance.new("UICorner")
+						r2.CornerRadius = rbx.UDim.new(0.5, 0)
+						r2.Parent = bump
+						bump.Parent = puff
+					end
 					puff.Parent = band
 				end
 			end

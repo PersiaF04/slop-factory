@@ -55,7 +55,8 @@ end
 -- The logo kite goes behind the card's title; the hero kite and its string onto `screen`.
 function LoadingKite.build(rbx: any, screen: any, title: any, colours: any): any
 	local logo = diamond(rbx, "LogoKite", 64, colours.accent, colours.outline)
-	logo.Position = rbx.UDim2.new(0.5, 0, 0, 40)
+	logo.Position = rbx.UDim2.new(0.5, 0, 0, 34) -- above the title, never on it
+	logo.Size = rbx.UDim2.fromOffset(44, 44)
 	logo.ZIndex = title.ZIndex - 1
 	logo.Parent = title.Parent
 	local hero = diamond(rbx, "HeroKite", 72, colours.accent, colours.outline)
