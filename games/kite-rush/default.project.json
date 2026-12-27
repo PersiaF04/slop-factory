@@ -40,6 +40,7 @@
         "LevelBar": { "$path": "../../templates/simulator/src/shared/LevelBar.luau" },
         "LevelUp": { "$path": "../../templates/simulator/src/shared/LevelUp.luau" },
         "OddsBoard": { "$path": "../../templates/simulator/src/shared/OddsBoard.luau" },
+        "PadNav": { "$path": "../../templates/simulator/src/shared/PadNav.luau" },
         "PerkTree": { "$path": "../../templates/simulator/src/shared/PerkTree.luau" },
         "PullBanner": { "$path": "../../templates/simulator/src/shared/PullBanner.luau" },
         "QuestBoard": { "$path": "../../templates/simulator/src/shared/QuestBoard.luau" },
