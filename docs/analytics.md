@@ -43,6 +43,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `PerkBought` | Simulator: the perk tree node's new level after a `BuyPerk` (#1179); the Gems spent log as a `PerkTree` economy sink with the node id as its sku |
 | `ZoneMapOpened` | Simulator: 1 each time the Journey zone map opens (`MapOpen`, rate-limited) |
 | `ZoneMapFlew` | Simulator: index in the spec of an unlocked zone flown to from the map (`MapFly`) |
+| `RarePull` | Simulator: the rarity rank (2 = the first past the commonest) of a pull announced server-wide by the rare-pull banner |
 | `IndexZoneComplete` | Simulator: complete zone pages of the Critter Index after a hatch filled one (#1177) |
 | `DuelWon` | Fighter: coins a duel win paid (0 past the daily cap) |
 | `RaidCleared` | Fighter: the cleared raid boss's index in the spec, logged for the last hitter |

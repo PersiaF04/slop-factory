@@ -22,13 +22,14 @@ local function rig()
 			}
 		end,
 	}
-	local function pill(name)
+	local function menu(name, _, label, fn)
 		local b = roblox.Instance.new("TextButton")
-		b.Name, b.Parent = name, r.gui
+		b.Name, b.Text, b.Parent = name, label, r.gui
+		table.insert(r.taps, { b = b, fn = fn })
 		return b
 	end
 	r.cards = DuneCards.start({
-		hud = { gui = r.gui, into = r.gui, pill = pill },
+		hud = { gui = r.gui, into = r.gui, menu = menu },
 		rbx = roblox,
 		rules = Rules,
 		slots = Slots,
