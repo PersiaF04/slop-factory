@@ -62,7 +62,8 @@ function Saves.new(options: Options)
 		local ok, data, reason = pcall(options.schema.load, options.schema, deepCopy(profile.Data))
 		if not ok or not data then
 			if not ok then
-				(options.warn or warn)(`save {Saves.key(player.UserId)} failed to migrate: {data}`)
+				local log: (message: string) -> () = options.warn or warn
+				log(`save {Saves.key(player.UserId)} failed to migrate: {data}`)
 			end
 			profile:EndSession()
 			player:Kick(if ok then reason else "Could not load your save. Please rejoin.")
