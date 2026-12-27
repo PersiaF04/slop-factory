@@ -8,6 +8,7 @@ local MiniMap = {}
 
 MiniMap.TEXT = table.freeze({
 	distance = "%s studs", -- the objective's pip: "1.2K studs"
+	goal = "%s  %s", -- the card's goal chip: "Storm Peak  1.2K studs"
 	north = "N",
 	east = "E",
 	south = "S",
@@ -157,7 +158,7 @@ function MiniMap.view(w: any, strip: boolean): any
 		local d = MiniMap.distance(math.sqrt((o.x - w.x) ^ 2 + (o.z - w.z) ^ 2))
 		out.objective = if strip
 			then { id = o.id, t = at, text = d }
-			else { id = o.id, u = at.u, v = at.v, text = d }
+			else { id = o.id, u = at.u, v = at.v, text = d, name = o.name }
 	end
 	return out
 end
