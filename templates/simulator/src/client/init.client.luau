@@ -2572,22 +2572,22 @@ refreshPets() -- hides the trade controls until a trade opens
 local rail, slots, railShown = GoalRail.new(), {}, {}
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
-		local glow, flashUntil = Color3.fromRGB(255, 205, 70), {}
+		-- The quest line (#1144): paper strips with each goal's count, swaying on their slot.
+		local QuestLine = require(script.ui.QuestLine)
 		for i = 1, math.min(GoalRail.MAX_SLOTS, Slots.goals.count or GoalRail.MAX_SLOTS) do
-			local frame = make("Frame", {
-				BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.goals, 0.35)),
-				BackgroundTransparency = 0.05,
-			}, gui, Slots.goals, i)
-			make("UICorner", { CornerRadius = UDim.new(1, 0) }, frame)
-			make("UIStroke", { Color = Color3.fromHex(HUE.goals), Thickness = 3 }, frame)
-			local fill = make("Frame", { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, frame)
-			fill.BackgroundColor3 = Color3.fromHex(HUE.goals)
-			make("UICorner", { CornerRadius = UDim.new(1, 0) }, fill)
-			local label =
-				make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true }, frame)
-			label.BackgroundTransparency = 1
-			make("UITextSizeConstraint", { MinTextSize = 14 }, label)
-			slots[i] = { frame = frame, fill = fill, label = label, idle = frame.BackgroundColor3 }
+			local frame = make("Frame", {}, gui, Slots.goals, i)
+			local set = QuestLine.dress({
+				rbx = env.rbx, -- carries Instance, UDim2, UDim, Color3, Enum and Font
+				theme = require(ReplicatedStorage.Simulator.Theme),
+				rules = require(ReplicatedStorage.Simulator.QuestLine),
+				text = Rules.GOAL_TEXT,
+				abbreviate = Rules.abbreviate,
+				clock = os.clock,
+				flash = require(script.ui.Motion).PRESET.rise.time,
+				phone = Device.read().smallScreen,
+			}, frame)
+			slots[i] = { frame = frame, set = set } -- applyHints (below) re-homes the frame
+			env.idle.sway(frame, true) -- kept: Goal hints unparents it and puts it back
 		end
 		task.spawn(function()
 			while true do
@@ -2609,17 +2609,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				local shown = GoalRail.step(rail, rail.queue, 0.1)
 				railShown = shown
 				for i, slot in slots do
-					local goal = shown[i]
-					slot.frame.Visible = goal ~= nil
-					if goal then
-						flashUntil[i] = if goal.effect == "celebrate"
-							then os.clock() + 0.6
-							else flashUntil[i]
-						local lit = goal.effect == "pulse" or os.clock() < (flashUntil[i] or 0)
-						slot.label.Text = goal.text -- one goal at a time, and the fill shows how close (#722)
-						slot.fill.Size = UDim2.fromScale(goal.fill, 1)
-						slot.frame.BackgroundColor3 = if lit then glow else slot.idle
-					end
+					slot.set(shown[i], rail.queue[i]) -- shown[i] is queue[i] as the rail eases it
 				end
 				task.wait(0.1)
 			end
