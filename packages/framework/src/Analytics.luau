@@ -55,6 +55,7 @@ Analytics.CUSTOM = {
 	"RaidLost",
 	"LeaderboardViewed",
 	"LeaderboardBest",
+	"PaidRandomRestricted",
 }
 -- Each session also logs 1 to the band its length falls in (`upTo` seconds, exclusive), so the
 -- nightly verdict (tools/analytics) can count bounces before 180 s and find the median band.
