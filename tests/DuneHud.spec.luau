@@ -11,7 +11,7 @@ local Theme = require("../templates/simulator/src/shared/Theme")
 
 local function rig()
 	local r = { fired = {}, taps = {}, spice = 1234, into = roblox.Instance.new("Folder") }
-	r.syncs, r.now, r.keys = {}, 0, {}
+	r.syncs, r.now, r.keys, r.worn, r.pointed = {}, 0, {}, {}, 0
 	local remotes = {
 		WaitForChild = function(_, name)
 			return {
@@ -51,6 +51,12 @@ local function rig()
 		keys = function(name, title, key, pad)
 			r.keys[name] = { title = title, key = key, pad = pad }
 		end,
+		surfaced = function()
+			r.pointed += 1
+		end,
+		wear = function(node, icon)
+			r.worn[node.Name] = icon
+		end,
 	})
 	return r
 end
@@ -86,6 +92,17 @@ return function(t)
 				and r.keys.DuneBack.title == Rules.DUNE_TEXT.back
 		)
 		t.expect(table.concat(r.fired, ",") == "DuneTrain,DuneBack")
+	end)
+	t.test("the dune pills and Spice wear #1194 icons, and their words carry no emoji", function()
+		local r = rig()
+		t.expect(r.worn.Spice == "spice" and r.worn.Train == "train" and r.worn.Back == "back")
+		local text = Rules.DUNE_TEXT
+		for _, line in { text.spice, text.train, text.backShort, text.quests, text.shop } do
+			t.expect(
+				not string.find(line, "[\240-\244]") and not string.find(line, "\226\172"),
+				line
+			)
+		end
 	end)
 	t.test("DuneSync lands thermal and chest pay on the notice line", function()
 		local r = rig()
@@ -151,7 +168,7 @@ return function(t)
 			1,
 			true
 		)
-		local start = "local hud = require(script.DuneClient).start(player, remotes)"
+		local start = "require(script.DuneClient).start(player, remotes)"
 		t.expect(at and string.find(client, start, at, true), "client")
 		local dune = fs.readFile("templates/simulator/src/client/DuneClient.luau")
 		t.expect(string.find(dune, "require(script.Parent.DuneHud).start({", 1, true), "its HUD")
@@ -244,5 +261,22 @@ return function(t)
 		kited.menu("QuestsButton", Slots.duneQuests, "Quests", function() end)
 		local wrap = kited.gui.QuestsButton
 		t.expect(made.kite == "QuestsButton" and wrap:IsA("Frame") and wrap.Button.Text == "Quests")
+	end)
+	t.test("the first surfacing says how to hurt it, once, and points at a thermal", function()
+		local r = rig()
+		local notice = r.into.DuneUI.Notice
+		r.now = 1800 * 10 + 70 -- it surfaced 10 s ago
+		r.syncs.WurmSync({ phase = "erupt", hp = 36, max = 36 })
+		t.expect(notice.Visible and notice.Text.Text == Rules.DUNE_TEXT.wurmHow and r.pointed == 1)
+		for _ = 1, 6 do
+			r.hud.tick()
+		end
+		t.expect(notice.Visible, "it stays up long enough to read")
+		r.syncs.WurmSync({ phase = "erupt", hp = 30, max = 36 })
+		t.expect(r.pointed == 1, "once a session")
+		for _ = 1, 5 do
+			r.hud.tick()
+		end
+		t.expect(not notice.Visible, "then steps out")
 	end)
 end

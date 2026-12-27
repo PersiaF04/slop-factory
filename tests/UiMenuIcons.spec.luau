@@ -74,4 +74,14 @@ return function(t)
 		)
 		t.expect(icon.frame:FindFirstChild("Chit"), "the quests gift medallion")
 	end)
+
+	t.test("with no wrap the coin sits inside the button, mapped back into the gutter", function()
+		local _, b = button()
+		local icon = MenuIcons.attach(env, { button = b, name = "back" })
+		local g = MenuIcons.GUTTER
+		t.expect(icon.frame.Parent == b, "inside the bare button")
+		-- In padded space: the gutter's centre sits g/2 left of the padded edge, as a share of 1 - g.
+		local x = icon.frame.Position.X.Scale * (1 - g) + g
+		t.expect(math.abs(x - g / 2) < 1e-5, "back in the gutter's centre")
+	end)
 end

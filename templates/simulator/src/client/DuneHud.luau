@@ -16,6 +16,7 @@ export type Deps = {
 	event: any, -- the dune event: the Wurm's shared clock
 	theme: any, -- shared/Theme: the #1132 paper-craft tokens, fonts and sizes
 	phone: boolean?, -- Device smallScreen: Theme's phone text sizes
+	surfaced: (() -> ())?, -- the Wurm's first surfacing: point at the nearest thermal
 	motion: any?, -- client/ui/Motion in play: press feedback (specs leave it out)
 	kite: ((name: string, label: string) -> (any, any))?, -- PaperUi.kiteButton in play: wrap, button
 	now: () -> number, -- workspace:GetServerTimeNow()
@@ -24,6 +25,8 @@ export type Deps = {
 	fit: (node: any, slot: any, i: number?) -> (), -- Fit.apply in play
 	-- device/Actions in play: keyboard and gamepad inputs for an action (its pill is the touch one)
 	keys: (name: string, title: string, keyboard: any, gamepad: any, fn: () -> ()) -> (),
+	-- #1194: puts an Icons medallion in a pill or chip, or level inside a paper kite (wrap, kite)
+	wear: ((node: any, icon: string, wrap: any?, kite: any?) -> ())?,
 }
 
 function DuneHud.start(deps: Deps): any
@@ -59,7 +62,7 @@ function DuneHud.start(deps: Deps): any
 	end
 	-- A button in the same tokens: a rounded pill on a token surface with an ink outline, fixed
 	-- label text and a 44 pt floor; Motion presses it (none under reduced motion).
-	local function pill(name: string, at: any, surface: string, i: number?): any
+	local function pill(name: string, at: any, surface: string, i: number?, icon: string?): any
 		local b = rbx.Instance.new("TextButton")
 		b.Name, b.AutoButtonColor = name, false
 		b.BackgroundColor3 = rbx.Color3.fromHex(tokens[surface])
@@ -75,6 +78,9 @@ function DuneHud.start(deps: Deps): any
 		floor.MinSize = Vector2.new(44, 44)
 		floor.Parent = b
 		deps.fit(b, at, i)
+		if icon and deps.wear then
+			deps.wear(b, icon)
+		end
 		b.Parent = gui
 		if deps.motion then
 			deps.motion.press(b)
@@ -83,16 +89,19 @@ function DuneHud.start(deps: Deps): any
 	end
 	-- A menu button (Shop, Quests): the hub's paper kite with its label under it when the client
 	-- passes PaperUi's (`kite`), else a kraft pill. Returns the TextButton, bound to `fn`.
-	local function menu(name: string, at: any, label: string, fn: () -> ()): any
+	local function menu(name: string, at: any, label: string, fn: () -> (), icon: string?): any
 		local b
 		if deps.kite then
 			local wrap
 			wrap, b = deps.kite(name, label)
 			wrap.Name, b.Name = name, "Button"
 			deps.fit(wrap, at)
+			if icon and deps.wear then
+				deps.wear(b, icon, wrap, wrap:FindFirstChild("Kite"))
+			end
 			wrap.Parent = gui
 		else
-			b = pill(name, at, "kraft")
+			b = pill(name, at, "kraft", nil, icon)
 			b.Text = label
 		end
 		deps.bind(b, fn)
@@ -100,6 +109,9 @@ function DuneHud.start(deps: Deps): any
 	end
 
 	local spice = chip("Spice", slots.duneBar, "accent", "number")
+	if deps.wear then
+		deps.wear(spice, "spice")
+	end
 	local function refresh()
 		spice.Text.Text = string.format(text.spice, rules.abbreviate(deps.balance()))
 	end
@@ -107,10 +119,11 @@ function DuneHud.start(deps: Deps): any
 	refresh()
 	local notice = chip("Notice", slots.duneNotice, "paper", "body")
 	notice.Visible = false
-	local shown = 0
-	local function say(line: string)
-		notice.Text.Text, notice.Visible, shown = line, true, 0
+	local shown, hold = 0, 4
+	local function say(line: string, seconds: number?)
+		notice.Text.Text, notice.Visible, shown, hold = line, true, 0, seconds or 4
 	end
+	local told = false -- the how-to callout, once a session, the first time it surfaces
 	-- The Mega-Wurm banner: its countdown from the shared clock, HP and outcome from WurmSync.
 	-- A dark timer chip that becomes the HP bar while the Wurm is up: its Fill is the HP left.
 	local boss, wurm: any =
@@ -124,6 +137,13 @@ function DuneHud.start(deps: Deps): any
 		local phase, left = rules.wurm(deps.event, deps.now())
 		local m, s = left // 60, math.floor(left % 60)
 		local up = phase == "erupt" and wurm.phase ~= "defeated" and (wurm.max or 0) > 0
+		if up and not told then
+			told = true
+			say(text.wurmHow, 10)
+			if deps.surfaced then
+				deps.surfaced()
+			end
+		end
 		fill.Visible = up
 		fill.Size = UDim2.fromScale(if up then math.clamp(wurm.hp / wurm.max, 0, 1) else 0, 1)
 		boss.Text.Text = if phase == "erupt" and wurm.phase == "defeated"
@@ -141,7 +161,7 @@ function DuneHud.start(deps: Deps): any
 	-- The notice line breathes for ~4 s; init.client ticks this once a second.
 	local function tick()
 		shown += 1
-		notice.Visible = notice.Visible and shown < 4
+		notice.Visible = notice.Visible and shown < hold
 		armed = math.max(armed - 1, 0)
 		if armed == 0 and back then
 			back.Text = text.backShort
@@ -149,7 +169,7 @@ function DuneHud.start(deps: Deps): any
 		banner()
 	end
 
-	local train = pill("Train", slots.duneTrain, "accent")
+	local train = pill("Train", slots.duneTrain, "accent", nil, "train")
 	train.Text = text.train
 	local function trainNow()
 		deps.remotes:WaitForChild("DuneTrain"):FireServer()
@@ -158,7 +178,7 @@ function DuneHud.start(deps: Deps): any
 	deps.keys("DuneTrain", text.train, rbx.Enum.KeyCode.T, rbx.Enum.KeyCode.ButtonR2, trainNow)
 	-- Back: a small secondary corner button (#1164) that asks once before the hop; its
 	-- keyboard and gamepad action keeps the long name.
-	back = pill("Back", slots.duneBack, "skyDeep")
+	back = pill("Back", slots.duneBack, "skyDeep", nil, "back")
 	back.Text = text.backShort
 	local function goBack()
 		if armed == 0 then
