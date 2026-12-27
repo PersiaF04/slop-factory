@@ -42,21 +42,26 @@ pcall(function()
 end)
 
 local shown = 0
-local function setProgress(fraction: number)
+local function setProgress(fraction: number, group: string?)
 	shown = Loading.advance(shown, fraction)
 	fraction = shown
+	screen.status.Text = Loading.status(fraction, group)
 	screen.fill.Size = UDim2.fromScale(fraction, 1)
 	screen.kite.Position = UDim2.new(fraction, 0, 0.5, 0)
 end
 setProgress(0)
 
--- Gentle kite bob — skipped entirely under reduced motion.
+-- Gentle kite bob and the drifting cloud bands — skipped entirely under reduced motion.
 if not reduced then
 	task.spawn(function()
 		local t = 0
 		while not done and gui.Parent do
 			t += RunService.RenderStepped:Wait()
 			screen.kite.Rotation = 45 + math.sin(t * 3) * 4
+			for i, band in screen.clouds do
+				local layer = Loading.Sky.LAYERS[i]
+				band.Position = UDim2.fromScale(Loading.Sky.drift(layer.speed, t), layer.y)
+			end
 		end
 	end)
 end
@@ -102,16 +107,15 @@ end)
 task.delay(Loading.CAP_SECONDS, finish)
 screen.skip.Activated:Connect(finish)
 
--- Rotating tips until the screen leaves.
+-- Rotating tips until the screen leaves, picked by time so a slow frame never skips one.
 task.spawn(function()
-	local i = 1
+	local started = os.clock()
 	while not done do
 		task.wait(Loading.TIP_SECONDS)
 		if done then
 			break
 		end
-		i = i % #Loading.TIPS + 1
-		screen.tip.Text = Loading.TIPS[i]
+		screen.tip.Text = Loading.TIPS[Loading.tipIndex(os.clock() - started, #Loading.TIPS)]
 	end
 end)
 
@@ -134,10 +138,11 @@ task.spawn(function()
 		if done then
 			return
 		end
+		setProgress(Loading.progress(i - 1, #targets), target.group)
 		pcall(function()
 			ContentProvider:PreloadAsync({ target.instance })
 		end)
-		setProgress(Loading.progress(i, #targets))
 	end
+	setProgress(1)
 	finish()
 end)
