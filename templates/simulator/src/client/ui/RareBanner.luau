@@ -1,0 +1,124 @@
+--!strict
+-- RareBanner (#1186): the server-wide rare-pull banner's paper ticket. When anyone pulls a
+-- toast-worthy critter (RewardToast, sent by server/RarePulls), the ticket shows a
+-- rarity-coloured stub holding the critter, who pulled it, and "Legendary Gale Moth
+-- x3" (shared/PullBanner's lines). The rarest tier gets a bold outline in its rarity colour.
+-- Never tappable; it sends nothing back. Fixed TextSize per breakpoint, no TextScaled.
+--
+--   local ticket = RareBanner.ticket(env)       -- once, on the FX layer, placed by its slot
+--   local loud = ticket.paint(PullBanner.take(queue))
+--
+-- Budget: about 15 instances, built once and reused for every banner.
+
+local RareBanner = {}
+
+RareBanner.MAX = { 480, 84 } -- px cap on the slot, so a laptop banner stays a ticket, not a bar
+RareBanner.LIP = 4 -- px of kraft under the paper face: the card reads as stacked stock
+RareBanner.HIDDEN = { 0, 1.2 } -- the card's AnchorPoint hung above its slot; it slides to 0, 0
+
+export type Env = {
+	rbx: any, -- Instance/UDim2/UDim/Vector2/Vector3/CFrame/Color3/Font/Enum
+	theme: any, -- shared/Theme
+	rule: any, -- shared/PullBanner
+	layer: any, -- the #1133 FX ScreenGui
+	place: (gui: any) -> (), -- Fit.apply with Slots.pullBanner
+	rarities: { { name: string } },
+	colour: (rarities: any, rarity: string) -> string, -- RewardFx.rarityColour
+	phone: boolean?,
+}
+
+-- The ticket, built once: `paint(banner)` dresses it for one pull.
+function RareBanner.ticket(env: Env)
+	local r, Theme, rule = env.rbx, env.theme, env.rule
+	local UDim2, UDim, Enum, base = r.UDim2, r.UDim, r.Enum, env.theme.base
+	local function hex(colour: string): any
+		return r.Color3.fromHex(colour)
+	end
+	local function make(class: string, props: { [string]: any }, parent: any): any
+		local inst = r.Instance.new(class)
+		for k, v in props do
+			inst[k] = v
+		end
+		inst.Parent = parent
+		return inst
+	end
+
+	local function trim(gui: any, radius: number, thickness: number): any -- corner + ink outline
+		make("UICorner", { CornerRadius = UDim.new(0, radius) }, gui)
+		return make("UIStroke", { Color = hex(base.ink), Thickness = thickness }, gui)
+	end
+	local function list(parent: any, props: { [string]: any })
+		props.SortOrder, props.VerticalAlignment =
+			Enum.SortOrder.LayoutOrder, Enum.VerticalAlignment.Center
+		make("UIListLayout", props, parent)
+	end
+
+	local holder = make("Frame", { Name = "RareBanner", BackgroundTransparency = 1 }, env.layer)
+	env.place(holder)
+	local max = r.Vector2.new(RareBanner.MAX[1], RareBanner.MAX[2])
+	make("UISizeConstraint", { MaxSize = max }, holder)
+	local card =
+		make("Frame", { Name = "Card", Size = UDim2.fromScale(1, 1), Visible = false }, holder)
+	card.AnchorPoint, card.BackgroundColor3 =
+		r.Vector2.new(RareBanner.HIDDEN[1], RareBanner.HIDDEN[2]), hex(base.kraft)
+	local outline = trim(card, Theme.radius.large, Theme.stroke.regular)
+	-- The paper face sits a lip short of the kraft card, so the ticket reads as stacked stock.
+	local face = make("Frame", { Size = UDim2.new(1, 0, 1, -RareBanner.LIP) }, card)
+	face.BackgroundColor3 = hex(base.paper)
+	make("UICorner", { CornerRadius = UDim.new(0, Theme.radius.large) }, face)
+	local pad = UDim.new(0, 6)
+	make(
+		"UIPadding",
+		{ PaddingTop = pad, PaddingBottom = pad, PaddingLeft = pad, PaddingRight = pad },
+		face
+	)
+	list(face, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10) })
+
+	-- The stub: a square of the face's height in the rarity colour, the critter on it.
+	local stub =
+		make("Frame", { Name = "Stub", Size = UDim2.fromScale(1, 1), LayoutOrder = 1 }, face)
+	stub.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	trim(stub, Theme.radius.small, Theme.stroke.hairline)
+	list(stub, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+	-- The seal when no model shows: a square and a diamond of paper, an eight-point cut star.
+	local seal = make("Frame", { Name = "Seal", Size = UDim2.fromScale(0.6, 0.6) }, stub)
+	local diamond = make("Frame", { Size = UDim2.fromScale(1, 1), Rotation = 45 }, seal)
+	for _, cut in { seal, diamond } do
+		cut.BackgroundColor3 = hex(base.paper)
+		trim(cut, 0, Theme.stroke.hairline)
+	end
+
+	local column = make("Frame", { Size = UDim2.fromScale(0, 1), LayoutOrder = 2 }, face)
+	column.BackgroundTransparency = 1
+	make("UIFlexItem", { FlexMode = Enum.UIFlexMode.Fill }, column)
+	list(column, {})
+	local function label(role: "label" | "heading", order: number): any
+		return make("TextLabel", {
+			LayoutOrder = order,
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			FontFace = Theme.font(role, r.Font, Enum),
+			TextSize = Theme.size(role, env.phone),
+			TextColor3 = hex(Theme.textOn(base, "paper")),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, column)
+	end
+	local who, what = label("label", 1), label("heading", 2)
+
+	-- Paints `banner` (a PullBanner.take result) onto the ticket; true for the loud tier.
+	local function paint(banner: any): boolean
+		local tint, loud =
+			env.colour(env.rarities, banner.rarity), rule.loud(env.rarities, banner.rarity)
+		who.Text, what.Text = rule.lines(banner)
+		stub.BackgroundColor3 = hex(tint)
+		outline.Color = hex(if loud then tint else base.ink)
+		outline.Thickness = if loud then Theme.stroke.bold else Theme.stroke.regular
+		return loud
+	end
+
+	return table.freeze({ frame = holder, card = card, stub = stub, paint = paint })
+end
+
+return table.freeze(RareBanner)
