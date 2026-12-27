@@ -831,6 +831,9 @@ local function dress(kite, player, tier)
 		fx.Lifetime, fx.Speed = NumberRange.new(0.8, 1.4), NumberRange.new(1, 3)
 		fx.Color = ColorSequence.new(C.yellow, C.pink)
 		fx.Size = NumberSequence.new(1 + math.min(stars, 10) * 0.2, 0)
+		-- Up to 40/s on every rebirthed kite in view: juice, so Lite and reduced motion stop
+		-- it (the RenderStepped loop below follows the gate as it changes) (#1569).
+		fx.Enabled, kite.sparkle = flutter.world.juice(), fx
 		fx.Parent = core
 		if stars >= 2 then
 			local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
@@ -1147,6 +1150,9 @@ RunService.RenderStepped:Connect(function(dt)
 		local root = kite.root
 		if not (root and root.Parent and kite.model and kite.model.Parent) then
 			continue
+		end
+		if kite.sparkle then
+			kite.sparkle.Enabled = not still
 		end
 		local level = player:GetAttribute("Upgrade") or 0
 		local scale, flyAhead, flyUp = KiteTiers.fly( -- yours smaller and higher (#1170)
