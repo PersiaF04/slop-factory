@@ -14,18 +14,13 @@ local function fire(node: any, event: string, input: any)
 	end
 end
 
-local function env()
-	return {
+local function mount(sent: { any }, resets: { number })
+	return SettingsPanel.mount({
 		rbx = roblox,
 		theme = require("../templates/simulator/src/shared/Theme"),
 		on = function(node: any, event: string, fn: any)
 			table.insert(wired, { node = node, event = event, fn = fn })
 		end,
-	}
-end
-
-local function mount(sent: { any }, resets: { number })
-	return SettingsPanel.mount(env(), {
 		parent = roblox.Instance.new("Frame"),
 		send = function(key: string, value: any)
 			table.insert(sent, { key = key, value = value })
