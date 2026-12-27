@@ -21,6 +21,7 @@
         "Gust": { "$path": "../../templates/simulator/src/shared/Gust.luau" },
         "HubBoards": { "$path": "../../templates/simulator/src/shared/HubBoards.luau" },
         "Icons": { "$path": "../../templates/simulator/src/shared/Icons.luau" },
+        "KiteLocker": { "$path": "../../templates/simulator/src/shared/KiteLocker.luau" },
         "KiteString": { "$path": "../../templates/simulator/src/shared/KiteString.luau" },
         "LevelUp": { "$path": "../../templates/simulator/src/shared/LevelUp.luau" },
         "PerkTree": { "$path": "../../templates/simulator/src/shared/PerkTree.luau" },

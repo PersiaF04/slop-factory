@@ -6,15 +6,18 @@
 -- server decides every purchase.
 --
 --   local cards = ShopCard.new(env, { tokens = Tokens, art = ShopArt, rules = ShopTabs, Font = Font,
---     phone = small, tear = PaperCraft.tear, abbreviate = Rules.abbreviate, shop = env.shop })
+--     phone = small, tear = PaperCraft.tear, abbreviate = Rules.abbreviate, shop = env.shop,
+--     on = on, now = os.clock })
 --   cards.dress(item, "zone")                              -- item = itemRow's { row, name, what, buy, hue }
 --   item.card({ cost = 500, have = 120 })                  -- "Need 380" on kraft, a quarter saved
 --   item.card({ cost = 500, have = 0, owned = true }, Rules.HUD_TEXT.go)
+--   cards.spent(counterPill)                               -- a balance dropped: the fly-out
 
 local ShopCard = {}
 
 ShopCard.HEIGHT = 116 -- px: name, effect line, then a 46 px ribbon
 ShopCard.ICON = 88 -- px square of the icon disc
+ShopCard.CONFIRM = 2 -- s after a buy tap that a balance drop counts as that purchase
 ShopCard.RIBBON = table.freeze({
 	affordable = "buy",
 	short = "kraft",
@@ -47,6 +50,7 @@ function ShopCard.new(env: any, o: any)
 		end
 	end
 	local kit = {}
+	local pending: any = nil -- the card last tapped while affordable, until the server answers
 
 	function kit.dress(item: any, kind: string)
 		local row, buy = item.row, item.buy
@@ -136,7 +140,13 @@ function ShopCard.new(env: any, o: any)
 		wrap.ZIndex = 2
 		local ribbon = make(
 			"Frame",
-			{ Name = "Ribbon", Size = UDim2.fromScale(1, 1), BorderSizePixel = 0 },
+			-- deep sky until a price paints it: a toggle (Auto Hatch) or a Warp never is
+			{
+				Name = "Ribbon",
+				Size = UDim2.fromScale(1, 1),
+				BorderSizePixel = 0,
+				BackgroundColor3 = hex(ShopCard.RIBBON.owned),
+			},
 			holder
 		)
 		make("UIStroke", { Color = hex("ink"), Thickness = tk.stroke.hairline }, ribbon)
@@ -173,6 +183,11 @@ function ShopCard.new(env: any, o: any)
 			BorderSizePixel = 0,
 		}, ribbon)
 		motion.press(buy, ribbon) -- the ribbon squashes with the press
+		o.on(buy, "Activated", function()
+			if buy:GetAttribute("ShopState") == "affordable" then
+				pending = { row = row, ribbon = ribbon, at = o.now() }
+			end
+		end)
 		local last: string? = nil
 		function item.card(card: any, owned: string?)
 			local state = o.rules.state(card)
@@ -193,6 +208,22 @@ function ShopCard.new(env: any, o: any)
 			end
 			last = state
 			o.shop.mark(row, state)
+		end
+	end
+
+	-- The server took a price (that balance just dropped): paper coins fly out of the counter
+	-- into the card bought a moment ago, which pulses as they land. Gated: just the pulse.
+	function kit.spent(counter: any)
+		local p = pending
+		pending = nil
+		if p and counter and o.now() - p.at <= ShopCard.CONFIRM then
+			env.fx.coins(env.fx.centre(counter), env.fx.centre(p.ribbon), {
+				count = 6,
+				disc = tk.base.premium,
+				done = function()
+					motion.scale(p.row, "pulse")
+				end,
+			})
 		end
 	end
 
