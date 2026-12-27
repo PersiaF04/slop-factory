@@ -35,6 +35,14 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `RaidJoined` | Simulator: a player's first hit on a Sovereign raid shield this hour (the raid funnel's entry) |
 | `RaidWon` | Simulator: the raid was won; value is the player's damage dealt (shield taps) |
 | `RaidLost` | Simulator: the raid ran out of time; value is the player's damage dealt |
+| `AfkOrbPopped` | Simulator AFK island: a Breeze Pop orb tapped; value is the trains it paid (#1190) |
+| `AfkLeft` | Simulator AFK island: Back tapped; value is the visit's seconds so far (#1190) |
+| `LeaderboardViewed` | Simulator: the server answered a leaderboard panel request; value is the board (1 Top Breeze, 2 Most Rebirths, 3 Best Combo, 0 any other board) |
+| `LeaderboardBest` | Simulator: a hub leaderboard score grew during the session and was written; value is the new score |
+| `PaidRandomRestricted` | Simulator: 1 when PolicyService restricts a player's paid random items (`ArePaidRandomItemsRestricted`), once a session: the odds card swaps the hatch for direct buys (#1208) |
+| `WelcomeShown` | Simulator: the welcome-back card opened on join with held away pay (#1187); value is the minutes away |
+| `WelcomeClaimed` | Simulator: the player claimed the welcome-back pay; value is its multiplier (1, or 2 with the pass that doubles Breeze) |
+| `WelcomeAutoPaid` | Simulator: the server paid an unclaimed welcome-back card itself (after the wait, or on leave); 1 each |
 | `DailyStreak` | The streak day just paid by `DailyStreak.claim` (1 = first day), also sent by `LiveOps` for a `ClaimStreak` intent |
 | `Evolved` | Raise: 1 per evolution |
 | `Released` | Raise: sanctuary size after a release; tame: blessings after a release |
@@ -44,8 +52,23 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `PerkBought` | Simulator: the perk tree node's new level after a `BuyPerk` (#1179); the Gems spent log as a `PerkTree` economy sink with the node id as its sku |
 | `ZoneMapOpened` | Simulator: 1 each time the Journey zone map opens (`MapOpen`, rate-limited) |
 | `ZoneMapFlew` | Simulator: index in the spec of an unlocked zone flown to from the map (`MapFly`) |
+| `FriendsInServer` | Simulator: friends in the server the friend boost counts, each time it changes (#1212) |
+| `InvitePrompted` | Simulator: 1 each time the friends chip opens the Roblox invite prompt (`InvitePrompt`, rate-limited) |
+| `InviteSent` | Simulator: 1 when that prompt closed having invited someone (`InvitePrompt`, rate-limited) |
+| `CodesOpened` | Simulator: 1 each time the Codes panel opens (`CodesFunnel`, rate-limited, #1211) |
+| `CodeRedeemed` | Simulator: 1 for each code `RedeemCode` pays (its currency also logs a `Code` economy Source) |
+| `CodeRejected` | Simulator: 1 for each unknown, expired or used code `RedeemCode` refuses |
+| `GroupJoinPrompted` | Simulator: 1 each time the group card opens the Roblox join prompt (`CodesFunnel`) |
+| `GroupRewardClaimed` | Simulator: 1 when `ClaimGroupReward` pays a group member, once per save (a `GroupReward` economy Source) |
+| `GroupRewardNotMember` | Simulator: 1 when a non-member taps Claim (the join funnel's drop-off) |
+| `PartyInServer` | Simulator: on join, the other members of the player's Roblox party already in the server |
+| `KiteLockerOpened` | Simulator: 1 each time the Kite Locker opens (`KiteLockerOpen`, rate-limited, #1191) |
+| `KiteEquipped` | Simulator: the event kite's index in the spec's event kites after an `EquipEventKite`, 0 for back to the tier kite |
 | `RarePull` | Simulator: the rarity rank (2 = the first past the commonest) of a pull announced server-wide by the rare-pull banner |
 | `IndexZoneComplete` | Simulator: complete zone pages of the Critter Index after a hatch filled one (#1177) |
+| `AchievementUnlocked` | Simulator: the place in `shared/Achievements.list` of a badge or milestone the server just stamped (#1201) |
+| `AchievementsEarned` | Simulator: the save's achievements earned so far, logged with each new one (#1201) |
+| `SettingChanged` | Simulator: the Accessibility setting a player changed, as its index in `Accessibility.KEYS` (1 text size ... 7 colour-blind cues, #1196) |
 | `DuelWon` | Fighter: coins a duel win paid (0 past the daily cap) |
 | `RaidCleared` | Fighter: the cleared raid boss's index in the spec, logged for the last hitter |
 | `OnboardingDone` | `Onboarding`: seconds from start to finishing the last step |
