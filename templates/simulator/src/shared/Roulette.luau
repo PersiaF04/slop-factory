@@ -1,7 +1,7 @@
 --!strict
 -- The prize wheel's feel (#1182, part of the #1175 UI upgrade), pure so Lune specs pin it:
 -- where the needle lands for the prize the SERVER picked, how it eases out and rebounds off
--- the last peg, when a peg clicks, and which rim bulbs are lit.
+-- the last peg, when a peg clicks, which rim bulbs are lit, and the free-spin timer's fill.
 -- Angles are degrees clockwise from the top; wedge i spans [(i - 1) * slice, i * slice).
 -- The wheel only shows the server's pick: nothing here decides or changes a prize.
 local Roulette = {}
@@ -95,6 +95,20 @@ function Roulette.colours(tokens: { [string]: string }, n: number): { string }
 		out[i] = if i == n then tokens.premium else tokens[CYCLE[(i - 1) % #CYCLE + 1]]
 	end
 	return out
+end
+
+-- The free-spin timer's fill (0..1) toward the next spin from SpinLeft (seconds of play left,
+-- 0 = ready, -1 or nil = all spent today), and the peak `left` seen since the last spin, which
+-- the caller keeps. Reads the server's number only; it never runs a clock of its own.
+function Roulette.progress(left: number?, peak: number?): (number?, number?)
+	if left == nil or left < 0 then
+		return nil, nil
+	elseif left == 0 then
+		return 1, nil
+	end
+	local l = left :: number -- refined above: a positive count of seconds
+	local top = math.max(peak or 0, l)
+	return 1 - l / top, top
 end
 
 return table.freeze(Roulette)
