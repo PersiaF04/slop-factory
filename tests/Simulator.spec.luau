@@ -507,7 +507,10 @@ return function(t)
 		local Fit = require("../packages/framework/src/device/Fit")
 		local GoalRail = require("../packages/framework/src/GoalRail")
 		local Slots = require("../templates/simulator/src/shared/Slots")
-		local findings = Fit.audit(Slots)
+		-- Landscape screens only: the game is locked to them (shared/Orientation, Persia 12-27).
+		local orientation = require("../templates/simulator/src/shared/Orientation")
+		t.expect(orientation == "landscape", "the simulator turns with the device, landscape only")
+		local findings = Fit.audit(Slots, orientation)
 		t.expect(#findings == 0, table.concat(findings, "; "))
 		for name, slot in Slots do
 			t.expect(slot.text ~= nil, `{name} is measured, so Fit sees overlap and clipping`)

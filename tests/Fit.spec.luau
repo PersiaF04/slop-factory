@@ -32,6 +32,22 @@ return function(t)
 		t.expect(#findings == 0, table.concat(findings, "; "))
 	end)
 
+	t.test("a landscape-locked audit skips the upright screens and keeps the rest", function()
+		local wide =
+			{ go = { size = { 0.5, 0.06 }, pos = { 0, 0 }, anchor = { 0, 0 }, text = { 40 } } }
+		local all, landscape = Fit.audit(wide), Fit.audit(wide, "landscape")
+		t.expect(
+			string.find(table.concat(all, ";"), "phone go", 1, true) ~= nil,
+			"a portrait phone clips it"
+		)
+		for _, f in landscape do
+			t.expect(not string.find(f, "^phone ") and not string.find(f, "^tabletPortrait "), f)
+		end
+		t.expect(
+			#landscape == #all - #Fit.check(wide, "phone") - #Fit.check(wide, "tabletPortrait")
+		)
+	end)
+
 	t.test("overflow, a missing anchor and a small tap target are named per screen", function()
 		local hud = {
 			off = { size = { 0.3, 0.1 }, pos = { 0.9, 0.5 }, anchor = { 0, 0.5 } },

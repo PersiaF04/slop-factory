@@ -58,7 +58,10 @@ return function(t)
 	end)
 
 	t.test("the stack sits under the notice, clear of the pills and the buttons", function()
-		local found = Fit.audit({ chips = Slots.chips })
+		local found = Fit.audit(
+			{ chips = Slots.chips },
+			require("../templates/simulator/src/shared/Orientation")
+		) -- landscape only (12-27)
 		t.expect(#found == 0, table.concat(found, "; "))
 		-- the medallion and gaps take about four glyphs' width, then the label and "1:02:03"
 		t.expect(4 + Chips.LABEL + 7 <= Slots.chips.text[1], "the slot holds a chip")

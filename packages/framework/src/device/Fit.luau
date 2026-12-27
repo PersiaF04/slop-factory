@@ -154,9 +154,15 @@ function Fit.check(slots: { [string]: Slot }, screenName: string): { string }
 end
 
 -- Findings on every screen, in Fit.ORDER.
-function Fit.audit(slots: { [string]: Slot }): { string }
+-- `orientation` "landscape" skips the upright screens: a game locked to landscape (its
+-- StarterGui.ScreenOrientation, applied from the template's shared/Orientation) never shows them.
+function Fit.audit(slots: { [string]: Slot }, orientation: string?): { string }
 	local all = {}
 	for _, screenName in Fit.ORDER do
+		local s = Fit.SCREENS[screenName]
+		if orientation == "landscape" and s.viewport.Y > s.viewport.X then
+			continue
+		end
 		local found = Fit.check(slots, screenName)
 		table.move(found, 1, #found, #all + 1, all)
 	end
