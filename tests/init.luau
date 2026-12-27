@@ -310,6 +310,7 @@ local SPECS = {
 	UiLayers = require("./UiLayers.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
 	Effects = require("./Effects.spec"),
+	EffectsRow = require("./EffectsRow.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
 	ShopTabs = require("./ShopTabs.spec"),
 	ShopArt = require("./ShopArt.spec"),
