@@ -131,4 +131,16 @@ function World.show(rbx: any, theme: any, logic: any, board: any, rows: { any })
 	board.note.Text = if #rows == 0 then logic.TEXT.empty else logic.TEXT.updates
 end
 
+-- The minute's refresh (yields): each board's cached top page, its names in one batch.
+-- `hub` is server/HubLeaderboards; a failed read leaves the board as it stood.
+function World.refresh(rbx: any, theme: any, logic: any, built: any, hub: any, abbreviate: any)
+	for id, board in built do
+		local entries, ids = hub.boards[id].top(1), {}
+		for _, entry in entries do
+			table.insert(ids, entry.userId)
+		end
+		World.show(rbx, theme, logic, board, logic.rows(entries, hub.names(ids), nil, abbreviate))
+	end
+end
+
 return World
