@@ -51,13 +51,17 @@ local function setProgress(fraction: number, group: string?)
 end
 setProgress(0)
 
--- Gentle kite bob — skipped entirely under reduced motion.
+-- Gentle kite bob and the drifting cloud bands — skipped entirely under reduced motion.
 if not reduced then
 	task.spawn(function()
 		local t = 0
 		while not done and gui.Parent do
 			t += RunService.RenderStepped:Wait()
 			screen.kite.Rotation = 45 + math.sin(t * 3) * 4
+			for i, band in screen.clouds do
+				local layer = Loading.Sky.LAYERS[i]
+				band.Position = UDim2.fromScale(Loading.Sky.drift(layer.speed, t), layer.y)
+			end
 		end
 	end)
 end
