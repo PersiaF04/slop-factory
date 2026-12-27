@@ -1277,7 +1277,7 @@ Rules.AFK_ISLAND = {
 	},
 }
 Rules.AFK_ISLAND_TEXT = {
-	clock = "AFK Island %d:%02d",
+	rate = "+%s/min", -- the paper rate chip (#1190): whole trains a minute
 	chest = "Chest %d",
 	paid = "+%s %s",
 	pop = "Pop!",
@@ -1285,7 +1285,7 @@ Rules.AFK_ISLAND_TEXT = {
 	spin = "Spin in %d:%02d",
 	spinReady = "Free spin!",
 	stay = "Tap to stay!",
-	back = "Back to Kite Rush",
+	back = "Back", -- the small corner chip; its arrow medallion says where (#1190)
 }
 
 -- A fresh AFK-island session: whole-train carry, paid trickle seconds, elapsed seconds,
