@@ -7,6 +7,10 @@ local DuneGround = require("./DuneGround")
 local DuneLoot = require("./DuneLoot")
 local DuneQuests = require("./DuneQuests")
 local DuneWorld = require("./DuneWorld")
+-- Glow lives in ReplicatedStorage.Simulator in Roblox; Lune specs load the source copy.
+local Glow = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.Glow)
+	else require("../shared/Glow")
 local Wurm = require("./Wurm")
 
 local Dune = {}
@@ -228,6 +232,21 @@ function Dune.start(deps: Deps): any
 		sync:FireClient(player, "openQuests", 0)
 	end)
 	talk.Parent = world.npc
+	-- Its marker: a big "!" and its name floating over it, readable from the spawn and beyond.
+	local marker = rbx.Instance.new("BillboardGui")
+	marker.Name, marker.Size = "Marker", rbx.UDim2.fromScale(8, 4)
+	marker.StudsOffset, marker.MaxDistance = rbx.Vector3.new(0, 8, 0), 400
+	marker.LightInfluence = 0
+	local stack = rbx.Instance.new("UIListLayout")
+	stack.SortOrder, stack.Parent = rbx.Enum.SortOrder.LayoutOrder, marker
+	for i, line in { { deps.rules.DUNE_TEXT.npcMark, 0.6 }, { deps.rules.DUNE_TEXT.npc, 0.4 } } do
+		local label = rbx.Instance.new("TextLabel")
+		label.Size, label.BackgroundTransparency = rbx.UDim2.fromScale(1, line[2]), 1
+		label.Text, label.TextScaled, label.Font = line[1], true, rbx.Enum.Font.FredokaOne
+		label.TextColor3, label.TextStrokeTransparency = rbx.Color3.fromRGB(255, 214, 120), 0
+		label.LayoutOrder, label.Parent = i, marker
+	end
+	marker.Parent = world.npc
 
 	-- Mesa chests: a claim swings the lid open with a spice burst for LID s, and the claimer
 	-- alone (a BillboardGui in their PlayerGui) sees "claimed, back in m:ss" until it refills.
@@ -276,7 +295,10 @@ function Dune.start(deps: Deps): any
 			end
 		end
 	end
+	local mesas = {} -- chest indexes, for MesaReady (#1143)
 	for i, chest in world.chests do
+		table.insert(mesas, i)
+		chest.box:SetAttribute("Mesa", i)
 		local prompt = rbx.Instance.new("ProximityPrompt")
 		prompt.ObjectText, prompt.ActionText = deps.rules.DUNE_TEXT.mesa, deps.rules.DUNE_TEXT.open
 		prompt.RequiresLineOfSight, prompt.MaxActivationDistance = false, 12
@@ -336,6 +358,12 @@ function Dune.start(deps: Deps): any
 		lidTick(deps.clock())
 		for _, player in deps.players:GetPlayers() do
 			chestTick(player, deps.clock())
+			player:SetAttribute(
+				"MesaReady",
+				Glow.ready(mesas, function(i) -- the client's glow
+					return loot.left(player, i, deps.clock())
+				end)
+			)
 			local data, seen = deps.saves.get(player), sense(player)
 			if data then
 				data.lastSeen = os.time()
