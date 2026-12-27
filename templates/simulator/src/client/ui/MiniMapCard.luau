@@ -1,6 +1,6 @@
 --!strict
--- MiniMapCard (#1200): the HUD minimap on desktop and console, a north-up paper map card lifted
--- on an ink shadow. Zone pads are tinted squares (yours ringed in the accent), thermals sky
+-- MiniMapCard (#1200): the HUD minimap on desktop and console, a north-up flat paper map card
+-- (no drop shadow). Zone pads are tinted squares (yours ringed in the accent), thermals sky
 -- swirls, chests gold boxes (faded while their cooldown runs), the objective an accent diamond
 -- with its distance on an ink chip, and you a paper kite turned to the camera's heading. Every
 -- piece is a token-coloured Frame built once; draw() only moves and shows them. The objective
@@ -33,7 +33,6 @@ function MiniMapCard.new(deps: any)
 		k.square(p, scale, x, y)
 		return p
 	end
-	piece(frame, K.ink, T.radius.large, nil, 1, 0.84, 0.5, 0.44).BackgroundTransparency = 0.7
 	local card = piece(frame, K.kraft, T.radius.large, T.stroke.bold, 1, 0.84, 0.5, 0.42)
 	local map = piece(card, K.paper, T.radius.small, T.stroke.hairline, 1, 0.86, 0.5, 0.5)
 	map.ClipsDescendants = true

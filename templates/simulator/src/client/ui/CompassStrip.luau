@@ -30,9 +30,6 @@ function CompassStrip.new(deps: any)
 	local chipW = if deps.phone then CompassStrip.CHIP.phone else CompassStrip.CHIP.wide
 	local cap = r.Instance.new("UISizeConstraint")
 	cap.MaxSize, cap.Parent = r.Vector2.new(math.huge, CompassStrip.MAX), frame
-	local shadow = k.box(frame, K.ink, -1)
-	shadow.Size, shadow.BackgroundTransparency = UDim2.new(1, -chipW - 6, 1, 0), 0.7
-	k.at(shadow, 0, 0, 0, 2, 0, 3)
 	local tape = k.box(frame, K.paper, -1, T.stroke.bold)
 	tape.Size, tape.ClipsDescendants = UDim2.new(1, -chipW - 6, 1, 0), true
 	local grain = r.Instance.new("UIGradient")

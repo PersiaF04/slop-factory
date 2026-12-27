@@ -1,6 +1,6 @@
 --!strict
--- ActionTile (#1206): one tile of the right-hand action stack. A cream paper card lifted on a
--- kraft shadow, with its shared/Icons medallion over the label and a red dot in the top corner
+-- ActionTile (#1206): one tile of the right-hand action stack. A flat coloured card (no drop
+-- shadow, Persia 12-27), with its shared/Icons medallion over the label and a red dot in the top corner
 -- that gives a count or "!" (shared/ActionStack.dot). It is built once per tile, never per
 -- frame. A tap bumps the medallion and calls the handler, which only sends an intent.
 --
@@ -54,13 +54,6 @@ function ActionTile.new(d: Deps, name: string, text: string, onTap: () -> ()): a
 	local order = assert(table.find(d.rules.ORDER, name), `ActionTile: no tile {name}`)
 
 	local wrap = inst("Frame", { Name = name, BackgroundTransparency = 1 }, nil)
-	local shadow = inst("Frame", {
-		Name = "Shadow",
-		Position = UDim2.new(0, 0, 0, theme.stroke.bold), -- device-check: ignore (the card lifts off its kraft)
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = hex("kraft"),
-	}, wrap)
-	round(shadow)
 	local face = inst("TextButton", {
 		Name = "Face",
 		Text = "",
@@ -73,8 +66,6 @@ function ActionTile.new(d: Deps, name: string, text: string, onTap: () -> ()): a
 	}, wrap)
 	round(face)
 	if ActionTile.HUE[name] then
-		shadow.BackgroundColor3 =
-			r.Color3.fromHex(ActionTile.HUE[name]):Lerp(r.Color3.new(0, 0, 0), 0.45)
 		local g = inst("UIGradient", { Rotation = 90 }, face)
 		g.Color = r.ColorSequence.new(r.Color3.new(1, 1, 1), r.Color3.fromRGB(215, 215, 215))
 	end

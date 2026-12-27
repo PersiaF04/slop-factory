@@ -1,8 +1,8 @@
 --!strict
 -- JumpSkin (#1199): Roblox's own touch jump button, dressed in paper. The PlayerModule still
 -- draws, places and handles it (Slots keeps every HUD button clear of it); this hides its stock
--- sheet art and lays the shared/Icons jump medallion on it, ink rim and shadow included. A
--- touch sinks the medallion onto its shadow and the release springs it back with a paper
+-- sheet art and lays the shared/Icons jump medallion on it, ink rim included. A
+-- touch sinks the medallion and the release springs it back with a paper
 -- wobble, all through Motion, so reduced motion and Effects: Lite snap. One skin per button
 -- (the PlayerModule rebuilds it when the touch controls change); the skin's frames are its
 -- children, so they go with it, and nothing runs per frame.

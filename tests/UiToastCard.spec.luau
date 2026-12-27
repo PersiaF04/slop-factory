@@ -1,4 +1,4 @@
--- ToastCard (#1202): one paper toast card — a 44 pt tap, paper face, ink outline, shadow, colour
+-- ToastCard (#1202): one paper toast card — a 44 pt tap, paper face, ink outline (no shadow), colour
 -- tab and ink text — restyled by paint() for its place in the deck without building anything.
 local roblox = require("@lune/roblox")
 local ToastCard = require("../templates/simulator/src/client/ui/ToastCard")
@@ -11,7 +11,10 @@ return function(t)
 		local card = ToastCard.new(env, root, 2)
 		t.expect(card.hit.Name == "Toast2" and card.hit.Parent == root and not card.hit.Visible)
 		t.expect(card.hit:FindFirstChildOfClass("UISizeConstraint").MinSize.Y >= 44, "a 44 pt tap")
-		t.expect(card.hit.Shadow and card.face:FindFirstChildOfClass("UIStroke"), "shadow, outline")
+		t.expect( -- flat: no drop shadow (Persia, 12-27: "genuine ai slop")
+			not card.hit:FindFirstChild("Shadow") and card.face:FindFirstChildOfClass("UIStroke"),
+			"outline, no shadow"
+		)
 		t.expect(card.label.TextSize >= 14, "never below 14 on a phone")
 		local built = #root:GetDescendants()
 		ToastCard.paint(env, card, { text = "Ana pulled a Legendary!", colour = "#ffd43b" }, 1)

@@ -1,6 +1,6 @@
 --!strict
 -- Shop item cards (#1176): an itemRow from init.client.luau dressed as a cut-paper card — a
--- paper face with an ink edge and a hue spine, the ShopArt icon on a disc over a kraft shadow,
+-- paper face with an ink edge and a hue spine, the ShopArt icon on a flat disc,
 -- the name and effect line in Theme type, and the price on a torn-paper ribbon whose colour
 -- says the state (affordable, short with a save-up strip, locked, owned). Display only: the
 -- server decides every purchase.
@@ -75,36 +75,29 @@ function ShopCard.new(env: any, o: any)
 			Position = UDim2.fromOffset(16, 14), -- device-check: ignore (inside a Shop card)
 		}, row)
 		local art = o.art.icon(kind)
-		for i, role in { "kraft", art.back } do -- a kraft shadow sheet, then the disc
+		do -- the disc, flat: no kraft shadow sheet under it (Persia, 12-27)
 			local disc = make("Frame", {
-				Name = if i == 1 then "Shade" else "Disc",
+				Name = "Disc",
 				Size = UDim2.fromScale(1, 1),
-				Position = UDim2.fromOffset(if i == 1 then 3 else 0, if i == 1 then 4 else 0), -- device-check: ignore (the shadow's offset)
-				BackgroundColor3 = hex(role),
-				ZIndex = i,
+				BackgroundColor3 = hex(art.back),
+				ZIndex = 2,
 			}, icon)
 			make("UICorner", { CornerRadius = UDim.new(1, 0) }, disc)
-			if i == 2 then
-				make("UIStroke", { Color = hex("ink"), Thickness = tk.stroke.regular }, disc)
-				for _, s in art.shapes do
-					local piece = make("Frame", {
-						AnchorPoint = r.Vector2.new(0.5, 0.5),
-						Position = UDim2.fromScale(s.x, s.y), -- device-check: ignore (art inside the icon)
-						Size = UDim2.fromScale(s.w, s.h),
-						Rotation = s.rot or 0,
-						BackgroundColor3 = hex(s.colour),
-						BorderSizePixel = 0,
-					}, disc)
-					if s.round then
-						make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, piece)
-					end
-					if s.edge then
-						make(
-							"UIStroke",
-							{ Color = hex("ink"), Thickness = tk.stroke.hairline },
-							piece
-						)
-					end
+			make("UIStroke", { Color = hex("ink"), Thickness = tk.stroke.regular }, disc)
+			for _, s in art.shapes do
+				local piece = make("Frame", {
+					AnchorPoint = r.Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(s.x, s.y), -- device-check: ignore (art inside the icon)
+					Size = UDim2.fromScale(s.w, s.h),
+					Rotation = s.rot or 0,
+					BackgroundColor3 = hex(s.colour),
+					BorderSizePixel = 0,
+				}, disc)
+				if s.round then
+					make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, piece)
+				end
+				if s.edge then
+					make("UIStroke", { Color = hex("ink"), Thickness = tk.stroke.hairline }, piece)
 				end
 			end
 		end
@@ -122,12 +115,8 @@ function ShopCard.new(env: any, o: any)
 		holder.AnchorPoint = r.Vector2.new(1, 1)
 		holder.Position = UDim2.new(1, -12, 1, -10) -- device-check: ignore (inside a Shop card)
 		holder.Size = UDim2.new(0.45, 0, 0, 46)
-		local shadow = wrap:FindFirstChildOfClass("Frame")
-		if shadow and shadow ~= buy then
-			shadow.Visible = false
-		end
 		buy.BackgroundTransparency, buy.TextScaled = 1, false
-		-- No shadow to sink onto: the whole 46 px ribbon is the tap, over the 44 pt floor.
+		-- The whole 46 px ribbon is the tap, over the 44 pt floor.
 		buy.AnchorPoint, buy.Size = r.Vector2.new(0.5, 0.5), UDim2.fromScale(1, 1)
 		buy.Position = UDim2.fromScale(0.5, 0.5) -- device-check: ignore (centred in its ribbon)
 		buy.FontFace, buy.TextSize = tk.font("label", o.Font, r.Enum), tk.size("label", o.phone)
