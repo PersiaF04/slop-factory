@@ -20,6 +20,15 @@
         "maxInviterRewards": { "type": "integer", "minimum": 0 }
       }
     },
+    "groupReward": {
+      "type": "object", "additionalProperties": false, "required": ["currency", "amount"],
+      "$comment": "Codes panel (#1211): pays once per save to a member of `groupId`, else the group that owns the experience.",
+      "properties": {
+        "currency": { "type": "string" },
+        "amount": { "type": "integer", "minimum": 1 },
+        "groupId": { "type": "integer", "minimum": 1 }
+      }
+    },
     "visits": { "enum": ["everyone", "friends", "nobody"] },
     "stealShield": { "type": "number", "minimum": 0, "maximum": 600 },
     "paidTrading": { "type": "boolean" }

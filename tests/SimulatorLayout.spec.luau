@@ -5,6 +5,7 @@ local Fit = require("../packages/framework/src/device/Fit")
 local Layout = require("../packages/framework/src/device/Layout")
 local Slots = require("../templates/simulator/src/shared/Slots")
 local Layers = require("../templates/simulator/src/client/ui/Layers")
+local Sheet = require("../templates/simulator/src/shared/Sheet")
 
 -- Roblox's touch jump button (PlayerModule TouchJump): 70 px at (1,-95, 1,-90) when the
 -- screen's short side is at most 500 px, else 120 px at (1,-170, 1,-210).
@@ -68,5 +69,35 @@ return function(t)
 		local p = Slots.panel
 		t.expect(p.size[1] == Layers.PANEL.scale and p.size[2] == Layers.PANEL.scale, "0.92")
 		t.expect(p.pos[1] == 0.5 and p.pos[2] == 0.5 and p.anchor[1] == 0.5, "centred")
+	end)
+
+	t.test("upright, menu cards are full-width bottom sheets in thumb reach (#1197)", function()
+		local s = Slots.sheet
+		t.expect(s.size[2] == Sheet.HEIGHT and s.overlay and s.group == Slots.panel.group, "a card")
+		for _, screen in { "phone", "tabletPortrait" } do
+			local v = Fit.SCREENS[screen].viewport
+			t.expect(Sheet.portrait(v.X, v.Y), `{screen} is upright`)
+			local a = area(screen)
+			local r = Fit.rect(s, a)
+			t.expect(r.width == a.width and r.x == a.x, `{screen}: the sheet spans the safe area`)
+			t.expect(math.abs(r.y + r.height - (a.y + a.height)) < 1e-6, `{screen}: on the bottom`)
+		end
+		-- A phone's whole sheet, its grab handle and close included, sits below the top third.
+		local phone = Fit.SCREENS.phone.viewport
+		t.expect(Fit.rect(s, area("phone")).y >= phone.Y * Sheet.THUMB, "the sheet is in reach")
+		local flat = Fit.SCREENS.landscape.viewport
+		t.expect(not Sheet.portrait(flat.X, flat.Y), "a landscape phone keeps the centred card")
+	end)
+
+	t.test("upright, every main-HUD button sits below the phone's top third (#1197)", function()
+		local phone = Fit.SCREENS.phone.viewport
+		for name, slot in Slots :: any do
+			if slot.tap and not slot.overlay then
+				for i = 1, slot.count or 1 do
+					local r = Fit.rect(slot, area("phone"), i)
+					t.expect(r.y >= phone.Y * Sheet.THUMB, `{name} is out of thumb reach`)
+				end
+			end
+		end
 	end)
 end
