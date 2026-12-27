@@ -157,6 +157,7 @@ local SPECS = {
 	EventQuests = require("./EventQuests.spec"),
 	QuestBoard = require("./QuestBoard.spec"),
 	CritterPlates = require("./CritterPlates.spec"),
+	UiCritterPlate = require("./UiCritterPlate.spec"),
 	Race = require("./Race.spec"),
 	Catch = require("./Catch.spec"),
 	Playtest = require("./Playtest.spec"),
