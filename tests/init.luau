@@ -426,6 +426,7 @@ local SPECS = {
 	UiStage = require("./UiStage.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
 	CoinBurst = require("./CoinBurst.spec"),
+	UiCoinFly = require("./UiCoinFly.spec"),
 	Effects = require("./Effects.spec"),
 	EffectsRow = require("./EffectsRow.spec"),
 	FxBudget = require("./FxBudget.spec"),
@@ -455,6 +456,7 @@ local SPECS = {
 	RareBanner = require("./RareBanner.spec"),
 	MiniMap = require("./MiniMap.spec"),
 	MapPins = require("./MapPins.spec"),
+	UiMiniMapCard = require("./UiMiniMapCard.spec"),
 }
 
 local passed, failed = 0, 0
