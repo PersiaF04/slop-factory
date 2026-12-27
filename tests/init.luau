@@ -205,6 +205,7 @@ local SPECS = {
 	LiveOpsServer = require("./LiveOpsServer.spec"),
 	LiveOpsSaves = require("./LiveOpsSaves.spec"),
 	LiveOpsWired = require("./LiveOpsWired.spec"),
+	StreakCalendar = require("./StreakCalendar.spec"),
 	StreakPanel = require("./StreakPanel.spec"),
 	Cleanup = require("./Cleanup.spec"),
 	DevOverlay = require("./DevOverlay.spec"),
