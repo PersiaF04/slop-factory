@@ -96,6 +96,7 @@ local saves = Saves.new({
 			defaults.settings = Accessibility.defaults()
 			defaults.badges = {} -- Badges.award records earned ids here (#324)
 			defaults.pendingTrades = {} -- Trades journal; finished on load (#583)
+			defaults.cutscenes = {} -- server/Cutscenes: the ids this save has seen (#1215)
 			return defaults
 		end)(),
 		migrations = Rules.migrations,
@@ -257,6 +258,29 @@ local function remote(name: string, schema: { any }, handler: (Player, any, ...a
 		end,
 	}))
 end
+
+-- Cutscenes (#1216): Cinema holds each player still and shielded through a beat it sends on
+-- Cutscene; CutsceneDone (a skip, or a reduced-motion still ending) frees them early.
+local cinema = require(script.Cinema).new({
+	beats = require(ReplicatedStorage.Simulator.Cutscene),
+	fire = (function()
+		local event = Instance.new("RemoteEvent")
+		event.Name, event.Parent = "Cutscene", remotes
+		return function(player, id, anchor, length)
+			event:FireClient(player, id, anchor, length)
+		end
+	end)(),
+	root = function(player)
+		return player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	end,
+	delay = task.delay,
+	now = os.clock,
+	log = analytics.custom,
+})
+remote("CutsceneDone", { "boolean" }, function(player, _, skipped)
+	cinema.done(player, skipped)
+end)
+Players.PlayerRemoving:Connect(cinema.left)
 
 local function spinDay(): number -- the server's UTC day, never the client's clock
 	return os.time() // 86400
@@ -594,6 +618,7 @@ if inDune then
 			event.Name, event.Parent = name, remotes
 			return event
 		end,
+		cutscene = cinema.play, -- the Mega-Wurm's breach (#1216)
 		teleport = teleport,
 		clock = os.clock,
 		serverNow = function()
@@ -1615,6 +1640,11 @@ end
 
 -- Patchwork Sky (#981): while the event is on, the map's islands tilt and get stitched.
 if spec.event then
+	-- The keep's build lands it in the workspace as the event starts: everyone here sees it
+	-- descend (#1216). A server that boots mid-event has no one to show it to yet.
+	CollectionService:GetInstanceAddedSignal("SovereignFortress"):Connect(function(keep)
+		cinema.play(Players:GetPlayers(), "keep", keep:GetPivot().Position)
+	end)
 	local floor = hasArcade and world.root.Plaza.Floor
 	local at = floor and floor.Position + Vector3.yAxis
 	Patchwork.start(Config, Rules, rbx, world.root, at, function(player, kind)
@@ -1638,6 +1668,20 @@ local function enterZone(player: Player, data: any, zoneId: string): boolean
 	end
 	return false
 end
+-- Camera cutscenes (#1215): played once per save; their islands sit where enterZone lands.
+require(script.Cutscenes).start({
+	ids = require(ReplicatedStorage.Simulator.CutscenePath).ids(Config),
+	zones = Config.zones,
+	remote = remote,
+	analytics = analytics,
+	at = function(index: number): CFrame?
+		local own = if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index)
+		return if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneIds[index])
+	end,
+	world = workspace,
+	spawn = task.spawn,
+	wait = task.wait,
+})
 remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
 	enterZone(player, data, zoneId)
 end)
@@ -2379,6 +2423,10 @@ remote("Rebirth", {}, function(player, data)
 		task.spawn(board.submit, player.UserId, data.rebirths)
 		-- zones stay bought, so the player keeps training in the zone they stand in (#793)
 		moments.mark("rebirth", nil, player)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then -- the rebirth ascension (#1216)
+			cinema.play({ player }, "rebirth", (root :: BasePart).Position)
+		end
 		analytics.custom(player, "Rebirth", data.rebirths)
 		analytics.onboarding(player, "FirstRebirth")
 	end
@@ -2537,6 +2585,7 @@ local function onPlayerAdded(player: Player)
 		or inventory:count(data) > 0
 		or economy:balance(data, Config.train.currency) > 0
 	onboarding.start(player, returning, data.tour)
+	require(script.Cutscenes).publish(player, data, returning)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
