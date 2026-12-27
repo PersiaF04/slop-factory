@@ -5,6 +5,7 @@
 -- Lune spec builds the same screen.
 
 local LoadingExit = require("./LoadingExit")
+local LoadingFly = require("./LoadingFly")
 local LoadingKite = require("./LoadingKite")
 local LoadingSky = require("./LoadingSky")
 
@@ -12,6 +13,7 @@ local Loading = {}
 Loading.Sky = LoadingSky
 Loading.Kite = LoadingKite
 Loading.Exit = LoadingExit
+Loading.Fly = LoadingFly
 
 -- ReplicatedFirst runs before the theme modules finish replicating, so the paper palette
 -- and face are copied here — the classic preset's look (Theme.luau stays the reference).

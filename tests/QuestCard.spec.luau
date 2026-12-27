@@ -27,7 +27,10 @@ local function rig(eventOn: boolean)
 	d.text, d.rules = Rules.QUEST_TEXT, rules
 	d.notes = require("../templates/simulator/src/shared/QuestBoard")
 	d.config = { train = { currency = "Breeze" }, event = if eventOn then {} else nil }
-	d.badge, d.card, d.asked, d.taps = roblox.Instance.new("TextLabel"), { Visible = true }, {}, {}
+	d.card, d.asked, d.taps = { Visible = true }, {}, {}
+	function d.dot(n: number) -- the stack tile's dot (ActionTile.dot)
+		d.shown = n
+	end
 	d.now = os.time
 	function d.activated(b: any, fn: () -> ())
 		d.taps[b] = fn
@@ -51,12 +54,12 @@ local function tap(d: any, label: string)
 end
 
 return function(t)
-	t.test("the badge counts every tab; Claim asks ClaimQuest", function()
+	t.test("the tile's dot counts every tab; Claim asks ClaimQuest", function()
 		local card, d = rig(false)
 		card.render({ daily = slate("a", 2), weekly = slate("w", 2) })
-		t.expect(d.badge.Visible and d.badge.Text == "2")
+		t.expect(d.shown == 2)
 		tap(d, Rules.QUEST_TEXT.claim)
-		t.expect(#d.asked == 1 and d.asked[1] == "quest:a" and d.badge.Text == "1")
+		t.expect(#d.asked == 1 and d.asked[1] == "quest:a" and d.shown == 1)
 	end)
 
 	t.test(
@@ -67,13 +70,13 @@ return function(t)
 				{ daily = slate("a", 0) },
 				{ { id = "x", text = "Glide", kind = "glide", goal = 1, got = 1 } }
 			)
-			t.expect(d.badge.Text == "1", "the event step counts")
+			t.expect(d.shown == 1, "the event step counts")
 			tap(d, Rules.QUEST_TEXT.event)
 			tap(d, Rules.QUEST_TEXT.claim)
 			t.expect(d.asked[1] == "event:x")
 			setOpen(false)
 			card.render()
-			t.expect(not d.badge.Visible, "a closed window counts nothing")
+			t.expect(d.shown == 0, "a closed window counts nothing")
 		end
 	)
 
