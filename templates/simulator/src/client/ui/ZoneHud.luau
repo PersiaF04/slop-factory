@@ -58,7 +58,7 @@ function ZoneHud.mount(env: Env)
 		for instance, props in targets do
 			local goal = {}
 			for property, role in props do
-				goal[property] = colour(role)
+				goal[property] = colour(role :: Role)
 			end
 			env.motion.tween(instance, "grade", goal) -- one tween per element, its props together
 		end
