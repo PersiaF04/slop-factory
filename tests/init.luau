@@ -129,6 +129,7 @@ local SPECS = {
 	ZoneHud = require("./ZoneHud.spec"),
 	FriendParty = require("./FriendParty.spec"),
 	CodeDesk = require("./CodeDesk.spec"),
+	GroupReward = require("./GroupReward.spec"),
 	UiCameraFx = require("./UiCameraFx.spec"),
 	UiSkyGrade = require("./UiSkyGrade.spec"),
 	UiZoneCard = require("./UiZoneCard.spec"),
