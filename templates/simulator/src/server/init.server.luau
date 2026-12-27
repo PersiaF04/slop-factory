@@ -1176,6 +1176,12 @@ end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 -- The next-buy teaser island floats above spawn (#888, first 60 seconds).
 World.nextIsland(Config, MapKit, rbx, world.root)
+-- Sky depth (#1168): far floating islands and drifting clouds round a hand-built map.
+for _, map in workspace:GetChildren() do
+	if map ~= world.root and map:IsA("Model") and map:FindFirstChild("Zones") then
+		require(script.SkyDepth).dress(map, rbx, MapKit, spec.slug or "simulator", workspace)
+	end
+end
 -- The fuse machine and enchant altar props carry the prompts the client panels open on.
 World.machines(Config, rbx, world.root, Rules.MACHINE_TEXT)
 -- "Go AFK" (#972): when the spec names the island place, the cloud's pad offers the hop.
