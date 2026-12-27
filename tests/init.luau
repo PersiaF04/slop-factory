@@ -251,6 +251,7 @@ local SPECS = {
 	OddsGate = require("./OddsGate.spec"),
 	OddsBoard = require("./OddsBoard.spec"),
 	HatchReveal = require("./HatchReveal.spec"),
+	RebirthFold = require("./RebirthFold.spec"),
 	UiHatchStage = require("./UiHatchStage.spec"),
 	UiOddsCard = require("./UiOddsCard.spec"),
 	UiOddsShelf = require("./UiOddsShelf.spec"),
