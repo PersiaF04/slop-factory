@@ -77,7 +77,11 @@ return function(t)
 		t.expect(#seam == Patchwork.SEGMENTS + 1, "a corner per plank end")
 		t.expect(seam[1].x == 500 and seam[#seam].x == 0 and seam[#seam].y == 100, "plaza to hub")
 		t.expect(Patchwork.walkable(seam), "every plank is a walkable slope")
-		t.expect(#plan.bridges == 0, "no ground probe, no bridges")
+		for _, bridge in plan.bridges do -- the islands here have no ground probe
+			local echoes = string.sub(bridge.a, 1, 4) == "Echo"
+				and string.sub(bridge.b, 1, 4) == "Echo"
+			t.expect(echoes, `only the echoes' own discs are bridged: {bridge.a}, {bridge.b}`)
+		end
 		local stacked = {
 			{ name = "Arcade", at = { x = 0, y = 400, z = 600 }, fixed = true },
 			NODES[2],

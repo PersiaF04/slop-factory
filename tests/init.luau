@@ -210,6 +210,7 @@ local SPECS = {
 	Patchwork = require("./Patchwork.spec"),
 	SkyQuilt = require("./SkyQuilt.spec"),
 	PatchworkSeams = require("./PatchworkSeams.spec"),
+	PatchworkEchoes = require("./PatchworkEchoes.spec"),
 	ZoneSky = require("./ZoneSky.spec"),
 	SkyDepth = require("./SkyDepth.spec"),
 	IslandDress = require("./IslandDress.spec"),
