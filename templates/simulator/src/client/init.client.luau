@@ -3871,9 +3871,24 @@ do -- the #1187 welcome-back card: the held away pay counts up, claimed with one
 		end
 	end
 	-- Hooks "welcome" (the held pay) and "welcomePaid" (the server paid), from the one handler.
-	env.welcome = function(kind: string, amount: number, seconds: number?, double: boolean?)
+	env.welcome = function(
+		kind: string,
+		amount: number,
+		seconds: number?,
+		double: boolean?,
+		streakDay: number?,
+		streakReward: number?
+	)
 		if kind == "welcome" then
-			local plan = WelcomeBack.plan(amount, seconds or 0, double == true, passName)
+			local streak = if streakDay and streakDay > 0
+				then {
+					day = streakDay,
+					rewardText = if streakReward and streakReward > 0
+						then Rules.abbreviate(streakReward)
+						else nil,
+				}
+				else nil
+			local plan = WelcomeBack.plan(amount, seconds or 0, double == true, passName, streak)
 			card.play(plan, function()
 				remotes.WelcomeClaim:FireServer()
 			end, bindClaim)
