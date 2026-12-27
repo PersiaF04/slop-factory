@@ -235,8 +235,12 @@ function FriendsChip.mount(o: Options)
 			task.wait(attempt * 2)
 		end
 	end
-	chip.Selectable = false;
-	(o.spawn or task.spawn)(checkInvite)
+	chip.Selectable = false
+	if o.spawn then
+		o.spawn(checkInvite)
+	else
+		task.spawn(checkInvite)
+	end
 	-- A tap: the invite prompt when it can open, else a wobble. The chip's tap, or a tile's.
 	local function inviteNow()
 		if not canInvite or prompting then
