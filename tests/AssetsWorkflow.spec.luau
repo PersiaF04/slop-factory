@@ -39,4 +39,15 @@ return function(t)
 		local pr = string.find(workflow, 'if url="$(gh pr create', 1, true)
 		t.expect(push and pr and push < pr, "the PR opens after the push, as an if")
 	end)
+
+	t.test("runs from the default branch only, before checkout", function()
+		local guard = string.find(
+			workflow,
+			"if: github.ref_name != github.event.repository.default_branch",
+			1,
+			true
+		)
+		local checkout = string.find(workflow, "actions/checkout", 1, true)
+		t.expect(guard and checkout and guard < checkout, "guard step first")
+	end)
 end
