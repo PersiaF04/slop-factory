@@ -2561,6 +2561,59 @@ do -- the HUD minimap (#1200): zone pads for its borders, and a once-a-session s
 	remote("MiniMapShown", { "enum(card|strip)" }, pins.shown)
 	Players.PlayerRemoving:Connect(pins.leave)
 end
+do -- the Minigames panel's Go (#1562): the server picks the spot; it never reads the client's
+	local GoMinigame = require(script.GoMinigame)
+	local here: string? = nil -- the asking player's zone: the obby's chest is the one there
+	local scene = {
+		find = function(name: string): any?
+			for _, item in workspace:GetDescendants() do
+				if
+					item.Name == name
+					and (name ~= Rules.OBBY.chest or item:GetAttribute("Zone") == here)
+				then
+					return item
+				end
+			end
+			return nil
+		end,
+		tagged = function(tag: string): any?
+			return CollectionService:GetTagged(tag)[1]
+		end,
+		marker = function(name: string): any?
+			return markers() and markers().cframe(name)
+		end,
+	}
+	local go = GoMinigame.new({
+		config = Config,
+		list = require(ReplicatedStorage.Simulator.MinigameList),
+		state = function()
+			return { placeId = game.PlaceId, hurricaneAt = workspace:GetAttribute("HurricaneAt") }
+		end,
+		spot = function(id, player)
+			local data, from = saves.get(player), ((Config :: any).dive or {}).from
+			if id == "dive" and from and not (data and Rules.isUnlocked(Config, data, from)) then
+				return nil -- Storm Peak's jump pad stays behind the peak's own unlock
+			end
+			here = zoneOf[player] or zoneIds[1]
+			local pad = GoMinigame.spot(id, scene)
+			return pad and CFrame.new(pad.Position + Vector3.new(0, 5, 0)) -- just over its top
+		end,
+		move = function(player, cframe)
+			local character = player.Character
+			if not (character and character.PrimaryPart) then
+				return false
+			end
+			character:PivotTo(cframe)
+			return true
+		end,
+		places = { dune = Rules.eventPlaceId(Config, "dune"), afk = afkPlaceId },
+		teleport = teleport,
+	})
+	remote("GoMinigame", { "string(1,16)" }, function(player, _, id)
+		go.go(player, id, os.time())
+	end)
+	Players.PlayerRemoving:Connect(go.leave)
+end
 
 -- Pays a quest or journey reward: a currency amount, or a boost's minutes from now.
 local function payReward(player: Player, data: any, reward: any, reason: string)
