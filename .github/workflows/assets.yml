@@ -21,6 +21,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # The ids PR targets the default branch, so a run from any other branch would carry
+      # that branch's unmerged commits into it.
+      - name: Default branch only
+        if: github.ref_name != github.event.repository.default_branch
+        run: |
+          echo "Run Upload assets from ${{ github.event.repository.default_branch }}, not ${{ github.ref_name }}."
+          exit 1
       - uses: actions/checkout@v4
       - name: Toolchain
         run: tools/ci-tools.sh
