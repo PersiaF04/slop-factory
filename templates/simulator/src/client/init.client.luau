@@ -2180,26 +2180,28 @@ local function refreshPets()
 	end
 end
 -- Inventory tools (#1209, ui/CritterShelfBar): Equip Best, sort and filter chips, capacity bar.
-require(script.ui.CritterShelfBar).mount({
-	theme = require(ReplicatedStorage.Simulator.Theme),
-	motion = motion,
-}, {
-	parent = section(petsPanel, 2),
-	config = Config,
-	phone = Device.read().smallScreen,
-	petOf = Rules.pet,
-	colour = function(rarity: string): string
-		return RewardFx.rarityColour(Config.collection.rarities, rarity)
-	end,
-	fire = function(name: string, ...)
+do -- scoped: frees top-level local registers (Luau allows 200)
+	local tools = section(petsPanel, 2)
+	local function fire(name: string, ...)
 		sfx.play("click")
 		local event = remotes:FindFirstChild(name) :: RemoteEvent?
 		if event then
 			event:FireServer(...)
 		end
-	end,
-	refresh = refreshPets,
-})
+	end
+	local toolsEnv = { theme = require(ReplicatedStorage.Simulator.Theme), motion = motion }
+	require(script.ui.CritterShelfBar).mount(toolsEnv, {
+		parent = tools,
+		config = Config,
+		phone = Device.read().smallScreen,
+		petOf = Rules.pet,
+		colour = function(rarity: string): string
+			return RewardFx.rarityColour(Config.collection.rarities, rarity)
+		end,
+		fire = fire,
+		refresh = refreshPets,
+	})
+end
 -- Notices stack as paper toasts in the notice slot (#1202, client/ui/Toasts), the most urgent
 -- on top: this player's hatch reveal, a Perfect Pull, spin wins,
 -- offline earnings, the daily claim (#722). A tap dismisses the top one. Rush, Gust Hour and
