@@ -1633,6 +1633,7 @@ Rules.DUNE_TEXT = {
 	train = "🌪️ Train",
 	back = "Back to Kite Rush",
 	backShort = "⬅ Kite Rush",
+	backSure = "Leave? ✓",
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
@@ -1926,6 +1927,7 @@ function Rules.hatchToast(config: any, playerName: string, petId: string): any
 		player = playerName,
 		item = Rules.petName(config, petId),
 		rarity = pet and pet.rarity or "",
+		id = petId, -- the banner draws its PetMeshes model
 	}
 end
 

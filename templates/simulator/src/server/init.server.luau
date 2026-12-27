@@ -48,7 +48,6 @@ local RandomPolicy = require(Framework.RandomPolicy)
 local Rebirth = require(Framework.Rebirth)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
-local RewardFx = require(Framework.RewardFx)
 local Text = require(Framework.Text)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local EventKites = require(ReplicatedStorage.Simulator.EventKites)
@@ -409,9 +408,11 @@ local live = LiveOps.start({
 		local pet = Rules.grantStreakGift(Config, inventory, data, streak)
 		if pet then -- the remotes are made further down, so look them up by name
 			(remotes:FindFirstChild("InventorySync") :: any):FireClient(player, data.inventory)
-			local toast = Rules.hatchToast(Config, player.DisplayName, pet)
-			local toasts = remotes:FindFirstChild("RewardToast")
-			RewardFx.toast(toasts, Config.collection.rarities, toast)
+			require(script.RarePulls).announce({
+				remote = remotes:FindFirstChild("RewardToast"),
+				rarities = Config.collection.rarities,
+				analytics = analytics,
+			}, player, Rules.hatchToast(Config, player.DisplayName, pet))
 		end
 	end,
 }, remotes)
@@ -885,10 +886,10 @@ local function buy(
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
 			Rules.afterRoll(Config, data, rolled.rarity, eggId)
 		end
-		-- Social proof: every client hears about a pull rarer than the commonest.
-		RewardFx.toast(
-			rewardToast,
-			Config.collection.rarities,
+		-- Social proof: every client's banner hears about a pull rarer than the commonest.
+		require(script.RarePulls).announce(
+			{ remote = rewardToast, rarities = Config.collection.rarities, analytics = analytics },
+			player,
 			Rules.hatchToast(Config, player.DisplayName, id)
 		)
 		moments.mark("hatch", id, player)
@@ -1175,6 +1176,12 @@ end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 -- The next-buy teaser island floats above spawn (#888, first 60 seconds).
 World.nextIsland(Config, MapKit, rbx, world.root)
+-- Sky depth (#1168): far floating islands and drifting clouds round a hand-built map.
+for _, map in workspace:GetChildren() do
+	if map ~= world.root and map:IsA("Model") and map:FindFirstChild("Zones") then
+		require(script.SkyDepth).dress(map, rbx, MapKit, spec.slug or "simulator", workspace)
+	end
+end
 -- The fuse machine and enchant altar props carry the prompts the client panels open on.
 World.machines(Config, rbx, world.root, Rules.MACHINE_TEXT)
 -- "Go AFK" (#972): when the spec names the island place, the cloud's pad offers the hop.
@@ -1321,8 +1328,11 @@ if spec.event and EventEgg.spec(spec) then
 			return trades.escrowed(player, uid)
 		end,
 		hatched = function(player, data, id)
-			local toast = Rules.hatchToast(Config, player.DisplayName, id)
-			RewardFx.toast(rewardToast, Config.collection.rarities, toast)
+			require(script.RarePulls).announce({
+				remote = rewardToast,
+				rarities = Config.collection.rarities,
+				analytics = analytics,
+			}, player, Rules.hatchToast(Config, player.DisplayName, id))
 			questProgress(player, data, "hatch", 1)
 		end,
 		sync = function(player, data)
