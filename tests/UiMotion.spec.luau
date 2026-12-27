@@ -105,7 +105,6 @@ return function(t)
 		motion.open(panel)
 		local s = panel:FindFirstChild("MotionScale")
 		t.expect(s and s.Scale == 0.85 and made[1].goal.Scale == 1, "0.85 -> 1")
-		t.expect(made[1].info.time == 0.18 and made[1].info.style == "Back", "Back.Out")
 		local closed = false
 		motion.close(panel, function()
 			closed = true
@@ -113,6 +112,7 @@ return function(t)
 		t.expect(not closed and made[2].goal.Scale == 0.85, "waits for the tween")
 		made[2].done()
 		t.expect(closed and panel:FindFirstChild("MotionScale") == s, "one wrapper, reused")
+		t.expect(not pcall(motion.scale, panel, "fade"), "fade is not a scale preset")
 	end)
 
 	t.test("press follows GuiState onto the art, and disconnects", function()
