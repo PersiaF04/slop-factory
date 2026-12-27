@@ -121,9 +121,21 @@ return function(t)
 					t.expect((zone.rebirths or 0) >= 200, `{zone.id}: a space zone is deep-late`)
 				end
 				local pool = Rules.eggPool(spec, zone.id)
-				t.expect(#pool.collectibles >= 3 and #pool.collectibles <= 4, `{zone.id}: 3-4 pets`)
-				local mythic = pool.rarities[#pool.rarities].name == "Mythic"
+				local natives = 0
+				for _, item in pool.collectibles do
+					-- The global million (#888) rides every egg on top of its own 3-4 pets.
+					if not (item :: any).global then
+						natives += 1
+					end
+				end
+				t.expect(natives >= 3 and natives <= 4, `{zone.id}: 3-4 pets`)
+				local mythic, impossible = false, false
+				for _, rarity in pool.rarities do
+					mythic = mythic or rarity.name == "Mythic"
+					impossible = impossible or rarity.name == "Impossible"
+				end
 				t.expect(mythic == (index >= 5), `{zone.id}: a Mythic from zone 5 up`)
+				t.expect(impossible, `{zone.id}: the million is disclosed`)
 				t.expect(
 					(zone.rebirths or 0) > 0 == (index >= 6),
 					`{zone.id}: zones 6+ need rebirths`

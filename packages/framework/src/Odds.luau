@@ -42,9 +42,16 @@ function Odds.rows(weights: { any }): { Row }
 		local row = rows[order[i].index]
 		row.hundredths += 1
 	end
-	for _, row in rows do
-		row.text =
-			string.format("%s %d.%02d%%", row.name, row.hundredths // 100, row.hundredths % 100)
+	for index, row in rows do
+		-- A real weight can still floor to 0.00% (the one-in-a-million, #888): say so honestly.
+		row.text = if row.hundredths == 0 and weights[index].weight > 0
+			then `{row.name} <0.01%`
+			else string.format(
+				"%s %d.%02d%%",
+				row.name,
+				row.hundredths // 100,
+				row.hundredths % 100
+			)
 	end
 	return rows
 end

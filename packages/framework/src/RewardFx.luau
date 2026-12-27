@@ -20,6 +20,7 @@ RewardFx.RANK_COLOURS = {
 	"#5aa5ff",
 	"#c35fff",
 	"#ffc33c", -- rarest
+	"#9bf6ff", -- Impossible (#888's one-in-a-million): aurora white-blue above gold
 }
 
 -- 1-based rank of `name` inside the spec's rarity list, or nil when it isn't one.

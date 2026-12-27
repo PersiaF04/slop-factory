@@ -27,6 +27,12 @@ RarityCues.PATTERNS = table.freeze({
 		table.freeze({ rotation = 0, bands = 4 }),
 		table.freeze({ rotation = 90, bands = 4 }),
 	}),
+	-- The one-in-a-million tier (#888): three cross-hatch weaves, denser than Mythic's two.
+	table.freeze({
+		table.freeze({ rotation = 0, bands = 4 }),
+		table.freeze({ rotation = 45, bands = 4 }),
+		table.freeze({ rotation = 90, bands = 4 }),
+	}),
 })
 
 local function p(
@@ -65,6 +71,12 @@ RarityCues.ICONS = table.freeze({
 		p(0.5, 0.5, 0.42, 0.42, 30, "premium"),
 		p(0.5, 0.5, 0.42, 0.42, 60, "premium"),
 		p(0.5, 0.5, 0.16, 0.16, 0, "paper", true),
+	}),
+	icon("accent", { -- the million tier (#888): a gold ring with an aurora core
+		p(0.5, 0.5, 0.46, 0.46, 0, "premium", true),
+		p(0.5, 0.5, 0.34, 0.34, 0, "paper", true),
+		p(0.5, 0.5, 0.18, 0.18, 0, "skyDeep", true),
+		p(0.42, 0.41, 0.07, 0.07, 0, "chalk", true),
 	}),
 })
 
