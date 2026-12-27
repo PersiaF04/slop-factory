@@ -37,16 +37,13 @@ function IslandChips.mount(env: Env, o: any): any
 	local ink = T.textOn(K, "paper")
 	local art = { rbx = r, motion = motion, theme = T }
 
-	-- A paper pill on an offset kraft shadow, a medallion on its left, a number beside it.
+	-- A flat paper pill (no drop shadow), a medallion on its left, a number beside it.
 	local function chip(parent: any, name: string, at: any?, icon: any): (any, any, any, any)
 		local holder = k.box(parent)
 		holder.Name, holder.Size = name, UDim2.fromScale(1, 1)
 		if at then
 			o.fit(holder, at)
 		end
-		local shadow = k.box(holder, K.kraft, -1)
-		shadow.Name, shadow.Size = "Shadow", UDim2.fromScale(1, 1)
-		k.at(shadow, 0, 0, 0, 0, 0.08, 0) -- the cut card's lift
 		local face = k.box(holder, K.paper, -1, T.stroke.regular)
 		face.Name, face.Size = "Face", UDim2.fromScale(1, 1)
 		local medal = IconArt.new(art, icon)

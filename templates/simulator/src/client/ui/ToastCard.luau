@@ -1,6 +1,6 @@
 --!strict
 -- ToastCard (#1202, part of the #1175 UI upgrade): one paper card of the HUD's toast stack.
--- A cream paper face with an ink outline and a soft drop shadow, the toast's colour on a tab
+-- A flat paper face with an ink outline (no drop shadow), the toast's colour on a tab
 -- down its left edge and the message in ink beside it. The whole card is the tap target (at
 -- least 44 pt). Built once and restyled by paint(): client/ui/Toasts pools these.
 --
@@ -38,13 +38,6 @@ function ToastCard.new(env: any, parent: any, i: number): Card
 	})
 	make("UISizeConstraint", hit, { MinSize = Vector2.new(44, 44) }) -- the 44 pt tap
 	local depth = make("UIScale", hit, { Name = "Depth" })
-	make("Frame", hit, {
-		Name = "Shadow",
-		Size = UDim2.fromScale(1, 1),
-		Position = UDim2.fromOffset(0, 3), -- device-check: ignore (the shadow, inside the card)
-		BackgroundColor3 = ink,
-		BackgroundTransparency = 0.75,
-	})
 	local face = make("Frame", hit, { Name = "Face", Size = UDim2.fromScale(1, 1), ZIndex = 2 })
 	make("UIStroke", face, { Color = ink, Thickness = Theme.stroke.regular })
 	local tab = make("Frame", face, { Name = "Tab", Size = UDim2.new(0, 10, 1, 0) })

@@ -24,13 +24,14 @@ local function rig(enabled: boolean, tokens: any?)
 end
 
 return function(t)
-	t.test("a square icon: shadow, chit and one Frame per cut shape", function()
+	t.test("a square icon: a flat chit and one Frame per cut shape", function()
 		local env = rig(true)
 		local art = Icons.menu("spin")
 		local icon = IconArt.new(env, art)
 		local chit = icon.frame:FindFirstChild("Chit") :: any
 		t.expect(icon.frame:FindFirstChildOfClass("UIAspectRatioConstraint"), "square")
-		t.expect(icon.frame:FindFirstChild("Shadow"), "lifted off the HUD")
+		-- Flat: no drop shadow under the chit (Persia, 12-27: "genuine ai slop").
+		t.expect(not icon.frame:FindFirstChild("Shadow"), "no shadow")
 		t.expect(chit.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.premium), "chit token")
 		t.expect(chit:FindFirstChildOfClass("UIStroke"), "an ink rim")
 		t.expect(chit:FindFirstChildOfClass("UIGradient"), "a top-lit sheen")

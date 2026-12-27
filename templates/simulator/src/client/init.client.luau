@@ -321,19 +321,10 @@ local HUE = {
 	locked = "#a3acb5",
 	perks = "#12b886",
 }
--- Repaint a Ui button (and its drop shadow) in one colour family.
+-- Repaint a Ui button in one colour family. Ui.face's white-to-grey gradient gives the
+-- lighter top; a coloured gradient would tint the white text too, so only the fill changes.
 local function paint(b: GuiButton, hex: string)
-	-- Ui.face's white-to-grey gradient gives the lighter top; a coloured gradient would tint
-	-- the white text too, so only the fill changes.
 	b.BackgroundColor3 = Color3.fromHex(Theme.lift(hex, 0.12))
-	local shadow = b.Parent and b.Parent:FindFirstChildOfClass("Frame")
-	if shadow and shadow ~= b then
-		shadow.BackgroundColor3 = Color3.fromHex(Theme.shade(hex, 0.45))
-		local sg = shadow:FindFirstChildOfClass("UIGradient")
-		if sg then
-			sg.Enabled = false
-		end
-	end
 end
 
 -- Accessibility settings: the panel mounts on the shared remotes; syncs update `settings`,
