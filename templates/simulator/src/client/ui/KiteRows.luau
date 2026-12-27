@@ -1,6 +1,6 @@
 --!strict
--- The kite rows in the Settings card (#1170): "Other kites: Show / Faded / Hide" and "My kite:
--- Show / Faded". A tap sends SetAccessibility(key, next); the server validates and saves it, and
+-- The kite rows in the Settings card (#1170): "Other kites", "My kite" and "Critters", each
+-- Show / Faded / Hide. A tap sends SetAccessibility(key, next); the server validates and saves it, and
 -- its AccessibilitySync reply, handed to `apply` by the client's one sync listener, is what the
 -- rows show. client/KiteFade draws the views; nothing about anyone's kite is sent.
 
@@ -15,7 +15,15 @@ export type Options = {
 	rbx: { Instance: any, Enum: any, Font: any, UDim2: any, Vector2: any },
 }
 
-local ROWS = { { key = "otherKites", mine = false }, { key = "myKite", mine = true } }
+local ROWS = {
+	{ key = "otherKites", mine = false },
+	{ key = "myKite", mine = true },
+	{ key = "critters", mine = false, critters = true }, -- every critter (Persia, 12-27)
+}
+
+local function label(View: any, spec: any, saved: any): string
+	return if spec.critters then View.critterLabel(saved) else View.label(saved, spec.mine)
+end
 
 function KiteRows.mount(o: Options)
 	local r, theme, View = o.rbx, o.theme, o.view
@@ -37,7 +45,7 @@ function KiteRows.mount(o: Options)
 		row.Activated:Connect(function()
 			o.remotes.SetAccessibility:FireServer(spec.key, View.next(saved[spec.key], spec.mine))
 		end)
-		row.Text = View.label(nil, spec.mine)
+		row.Text = label(View, spec, nil)
 		row.Parent = o.parent
 		rows[spec.key] = row
 	end
@@ -48,7 +56,7 @@ function KiteRows.mount(o: Options)
 		apply = function(settings: any)
 			saved = settings
 			for _, spec in ROWS do
-				rows[spec.key].Text = View.label(settings[spec.key], spec.mine)
+				rows[spec.key].Text = label(View, spec, settings[spec.key])
 			end
 		end,
 	}

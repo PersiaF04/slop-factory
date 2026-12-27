@@ -45,14 +45,17 @@ end
 
 return function(t)
 	t.test(
-		"two pressable 48 px rows in the card, 44 pt floors, Show until the first sync",
+		-- Three rows since 12-27: Critters joined the kites (Persia: "what happened to the
+		-- kite and critter hiding thing").
+		"three pressable 48 px rows in the card, 44 pt floors, Show until the first sync",
 		function()
 			local s = rig()
 			local others, mine = s.ui.rows.otherKites, s.ui.rows.myKite
-			t.expect(others.Parent == "card" and mine.Parent == "card" and s.pressed == 2)
+			t.expect(others.Parent == "card" and mine.Parent == "card" and s.pressed == 3)
 			t.expect(others.Size[4] == 48 and others.FontFace[1] == Theme.type.label.family)
 			t.expect(s.made[2].ClassName == "UISizeConstraint" and s.made[2].MinSize[2] >= 44)
 			t.expect(others.Text == "Other kites: Show" and mine.Text == "My kite: Show")
+			t.expect(s.ui.rows.critters.Text == "Critters: Show")
 		end
 	)
 
@@ -64,7 +67,8 @@ return function(t)
 			s.ui.rows.otherKites.Text == "Other kites: Show",
 			"the server's reply is the truth"
 		)
-		s.ui.apply({ otherKites = "hide", myKite = "faded" })
+		s.ui.apply({ otherKites = "hide", myKite = "faded", critters = "hide" })
+		t.expect(s.ui.rows.critters.Text == "Critters: Hide")
 		t.expect(s.ui.rows.otherKites.Text == "Other kites: Hide")
 		t.expect(s.ui.rows.myKite.Text == "My kite: Faded")
 		s.ui.rows.otherKites.Activated:Fire()

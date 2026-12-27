@@ -15,6 +15,7 @@ export type Settings = {
 	rarityCues: boolean, -- a pattern and an icon per rarity, never its colour alone (#1196)
 	otherKites: string, -- one of OTHER_KITES: other players' kites, drawn locally only (#1170)
 	myKite: string, -- one of MY_KITE: your own kite (#1170)
+	critters: string, -- one of CRITTERS: every critter, drawn locally only (Persia, 12-27)
 	music: number, -- music channel volume 0..100 (#1567)
 	sfx: number, -- sound-effect volume 0..100 (#1567)
 }
@@ -30,6 +31,7 @@ Accessibility.EFFECTS = { "auto", "full", "lite" }
 Accessibility.OTHER_KITES = { "show", "faded", "hide" }
 -- Hide too since 12-27 (Persia): your kite and critters stay equipped, perks and auras kept.
 Accessibility.MY_KITE = { "show", "faded", "hide" }
+Accessibility.CRITTERS = { "show", "faded", "hide" } -- still equipped and paying when hidden
 Accessibility.VOLUMES = { "music", "sfx" } -- 0..100 sliders (#1567)
 Accessibility.KEYS = {
 	"textScale",
@@ -41,6 +43,7 @@ Accessibility.KEYS = {
 	"rarityCues",
 	"otherKites",
 	"myKite",
+	"critters",
 	"music",
 	"sfx",
 }
@@ -57,6 +60,7 @@ function Accessibility.defaults(): Settings
 		rarityCues = false,
 		otherKites = "show",
 		myKite = "show",
+		critters = "show",
 		music = 80,
 		sfx = 100, -- cues stay at today's mix until a player turns them down
 	}
@@ -70,6 +74,7 @@ function Accessibility.set(data: any, key: string, value: any): boolean
 		elseif key == "effects" then table.find(Accessibility.EFFECTS, value) ~= nil
 		elseif key == "otherKites" then table.find(Accessibility.OTHER_KITES, value) ~= nil
 		elseif key == "myKite" then table.find(Accessibility.MY_KITE, value) ~= nil
+		elseif key == "critters" then table.find(Accessibility.CRITTERS, value) ~= nil
 		elseif table.find(Accessibility.VOLUMES, key) then type(value) == "number"
 			and value % 1 == 0
 			and value >= 0
