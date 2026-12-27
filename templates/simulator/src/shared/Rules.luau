@@ -1623,6 +1623,7 @@ Rules.DUNE_TEXT = {
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
+	npcMark = "❗",
 	chestWait = "Already claimed! Back in %s",
 	chestBack = "✓ Claimed · back in %s",
 	tremor = "Wurm-Tremor! Off the sand!",
