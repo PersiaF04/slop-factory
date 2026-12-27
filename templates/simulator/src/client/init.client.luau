@@ -423,19 +423,25 @@ end
 -- `section` keeps a refreshed group of rows apart inside one. #852 C dresses each card as
 -- a hanging paper sail — decoration only, so the card and its text never tilt or shift.
 local paperLook = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers") ~= nil
-local cords = {} -- sailDress sway callbacks, one per dressed card
+-- One table, two lists (one top-level local — the chunk is near Luau's 200, see #1157):
+-- cards = sailDress sways per dressed card; pets = CritterCell breath, refilled per refresh.
+local windSways =
+	{ cards = {} :: { (number, number) -> () }, pets = {} :: { (number, number) -> () } }
 -- One loop swings every sail cord on the wind — pull streaks (GustCombo) stir the HUD and
 -- reduced motion stills it live. Cords only: a card's text never moves (#852 C, post-#962).
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local windClock = 0
 		game:GetService("RunService").Heartbeat:Connect(function(dt)
-			if not motion.enabled() or #cords == 0 then
+			if not motion.enabled() or (#windSways.cards == 0 and #windSways.pets == 0) then
 				return
 			end
 			windClock += dt
 			local wind = 0.35 + (player:GetAttribute("GustCombo") or 0) / 24
-			for _, sway in cords do
+			for _, sway in windSways.cards do
+				sway(windClock, wind)
+			end
+			for _, sway in windSways.pets do
 				sway(windClock, wind)
 			end
 		end)
@@ -508,7 +514,7 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 	}, frame)
 	stack(frame)
 	if paperLook then
-		table.insert(cords, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
+		table.insert(windSways.cards, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
 	end
 	card.Parent = layers.get("Panels") -- over the HUD (#1133)
 	return card, frame
@@ -1764,6 +1770,20 @@ local function refreshPets()
 		worn += if item.equipped then 1 else 0
 	end
 	petsHeading.Text = string.format(Rules.HUD_TEXT.equipped, worn, total)
+	-- #1141: floating CritterCells — dupes counted per critter id, breath via windSways.pets.
+	-- Function-local require: keeps CritterCell off the chunk's 200-register budget (#1157).
+	local CritterCell = require(script.ui.CritterCell)
+	local cellEnv = {
+		rbx = env.rbx,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		phone = Device.read().smallScreen,
+		countText = Rules.HUD_TEXT.copies,
+	}
+	local copies: { [string]: number } = {}
+	for _, item in items do
+		copies[item.id] = (copies[item.id] or 0) + 1
+	end
+	table.clear(windSways.pets)
 	for uid, item in items do
 		local offered = trade and table.find(trade.mine, uid)
 		local name = Rules.petName(Config, item.id)
@@ -1775,21 +1795,23 @@ local function refreshPets()
 			then "Offered"
 			elseif item.equipped then "Equipped"
 			else (pet and pet.rarity or "")
-		tile(
-			pets,
-			if item.equipped then 0 else 1,
-			name,
-			tag,
-			hex,
-			item.equipped or offered ~= nil,
-			function()
+		local cell, sway = CritterCell.new(cellEnv, {
+			name = name,
+			tag = { hex = hex, word = tag },
+			equipped = item.equipped,
+			favourite = item.form ~= nil or item.enchant ~= nil,
+			count = copies[item.id],
+			onTap = function()
 				if not trade then
 					remotes.Equip:FireServer(uid, not item.equipped)
 					return
 				end
 				remotes.TradeOffer:FireServer(Rules.toggleOffer(trade.mine, uid))
-			end
-		)
+			end,
+		})
+		cell.LayoutOrder = if item.equipped then 0 else 1
+		cell.Parent = pets
+		table.insert(windSways.pets, sway)
 	end
 	theirs.Visible, confirm.Parent.Visible, cancel.Parent.Visible =
 		trade ~= nil, trade ~= nil, trade ~= nil
