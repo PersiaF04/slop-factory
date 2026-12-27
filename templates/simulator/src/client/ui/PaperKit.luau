@@ -61,7 +61,7 @@ function PaperKit.new(deps: any)
 		local glyphs = {}
 		-- Coin: a gold disc with a struck diamond. Gem: a sky diamond with a shine facet. Boost: a
 		-- deep-sky disc with a chalk chevron (a diamond whose lower half a cutter hides).
-		local LOOK = {
+		local LOOK: { [string]: { any } } = {
 			coin = { K.premium, T.mix(K.premium, K.kraft, 0.35), 1, 0.5 },
 			gem = { K.sky, K.chalk, 0.74, 0.36 },
 			boost = { K.skyDeep, K.chalk, 1, 0.5 },
