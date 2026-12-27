@@ -16,6 +16,7 @@
         "EventEgg": { "$path": "../../templates/simulator/src/shared/EventEgg.luau" },
         "EventKites": { "$path": "../../templates/simulator/src/shared/EventKites.luau" },
         "EventQuests": { "$path": "../../templates/simulator/src/shared/EventQuests.luau" },
+        "FriendParty": { "$path": "../../templates/simulator/src/shared/FriendParty.luau" },
         "Fuse": { "$path": "../../templates/simulator/src/shared/Fuse.luau" },
         "Glow": { "$path": "../../templates/simulator/src/shared/Glow.luau" },
         "GoalBoard": { "$path": "../../templates/simulator/src/shared/GoalBoard.luau" },
