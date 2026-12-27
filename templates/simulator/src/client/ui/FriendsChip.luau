@@ -1,16 +1,20 @@
 --!strict
 -- FriendsChip (#1212): the friends-in-server boost as a paper chip beside Train. The friends
 -- medallion, then "+20% 2/3" (shared/FriendParty, from the server's "Friends" attribute: what
--- FriendBonus pays). The rim turns gold at the cap. A counted friend joining flies paper
--- confetti into the medallion. Display only: no reward is decided here.
+-- FriendBonus pays), and the invite envelope. The rim turns gold at the cap. A pennant tab
+-- pops up on the top edge when Roblox party mates (Player.PartyId) share the server. A
+-- counted friend joining flies paper confetti into the medallion. A tap or the gamepad
+-- selection opens SocialService's invite prompt; the server logs the funnel, and only Roblox
+-- join data pays an invite. Display only: no reward is decided here.
 --
 --   require(script.ui.FriendsChip).mount({ env = env, theme = SimTheme, icons = Icons,
 --   	iconArt = IconArt, rules = FriendParty, spec = Config.social.friendBonus, player = player,
---   	parent = gui,
+--   	players = Players, social = SocialService, remote = remotes.InvitePrompt, parent = gui,
 --   	place = function(f) Fit.apply(f, Slots.friend) end, phone = Device.read().smallScreen })
 
 local FriendsChip = {}
 
+FriendsChip.RETRIES = 3 -- CanSendGameInviteAsync tries before the envelope stays hidden
 FriendsChip.CONFETTI = 6 -- paper discs a friend joining flies in (FxPool caps at 8)
 
 export type Options = {
@@ -21,6 +25,9 @@ export type Options = {
 	rules: any, -- shared/FriendParty
 	spec: any, -- Config.social.friendBonus
 	player: any,
+	players: any, -- Players: GetPlayers, PlayerAdded, PlayerRemoving
+	social: any, -- SocialService
+	remote: any, -- InvitePrompt ("open" | "sent"): funnel analytics only
 	parent: any,
 	place: (any) -> (), -- Fit.apply at Slots.friend
 	phone: boolean?,
@@ -109,6 +116,23 @@ function FriendsChip.mount(o: Options)
 	local friends = medallion("friends", chip, 0.84, 1)
 	local label = text(chip, "number", "paper")
 	label.LayoutOrder = 2
+	local invite = medallion("invite", chip, 0.72, 3)
+	invite.frame.Visible = false
+	-- The party pennant: a tab on the chip's top edge, so it never squeezes the row.
+	local tab = inst("Frame", {
+		AnchorPoint = Vector2.new(0, 0.7),
+		AutomaticSize = r.Enum.AutomaticSize.X,
+		Size = UDim2.fromScale(0, 0.6),
+		Position = UDim2.fromScale(0.06, 0), -- device-check: ignore (chrome on the slot-placed chip)
+		Visible = false,
+		ZIndex = 2,
+	}, body)
+	paper(tab, "accent", "ink")
+	inst("UIPadding", { PaddingRight = r.UDim.new(0, theme.radius.small) }, tab)
+	row(tab)
+	medallion("party", tab, 1, 1)
+	local mates = text(tab, "label", "accent")
+	mates.LayoutOrder = 2
 	wrap.Parent = o.parent
 	table.insert(conns, motion.press(chip, body))
 
@@ -135,6 +159,100 @@ function FriendsChip.mount(o: Options)
 	table.insert(conns, o.player:GetAttributeChangedSignal("Friends"):Connect(refresh))
 	refresh()
 
+	-- Party mates here: PartyId is "" outside a party, and pcall'd where the API is missing.
+	local watching: { [any]: any } = {}
+	local function partyOf(p: any): any
+		local ok, id = pcall(function()
+			return p.PartyId
+		end)
+		return if ok then id else nil
+	end
+	local function refreshParty(leaving: any?)
+		local ids = {}
+		for _, other in o.players:GetPlayers() do
+			local id = other ~= o.player and other ~= leaving and partyOf(other)
+			if id then
+				table.insert(ids, id)
+			end
+		end
+		local n = rules.partySize(partyOf(o.player), ids)
+		mates.Text = string.format(rules.TEXT.party, n)
+		local was = tab.Visible
+		tab.Visible = n > 0
+		if tab.Visible and not was then
+			motion.open(tab) -- the pennant pops up
+		end
+	end
+	local function watch(p: any)
+		local ok, signal = pcall(p.GetPropertyChangedSignal, p, "PartyId")
+		if ok then
+			watching[p] = signal:Connect(function()
+				refreshParty()
+			end)
+		end
+	end
+	for _, p in o.players:GetPlayers() do
+		watch(p)
+	end
+	table.insert(
+		conns,
+		o.players.PlayerAdded:Connect(function(p)
+			watch(p)
+			refreshParty()
+		end)
+	)
+	table.insert(
+		conns,
+		o.players.PlayerRemoving:Connect(function(p)
+			if watching[p] then
+				watching[p]:Disconnect()
+				watching[p] = nil
+			end
+			refreshParty(p)
+		end)
+	)
+	refreshParty()
+
+	-- The invite: CanSendGameInviteAsync yields and can error, so it retries off the mount path.
+	local canInvite, prompting = false, false
+	local function checkInvite()
+		for attempt = 1, FriendsChip.RETRIES do
+			local ok, can = pcall(o.social.CanSendGameInviteAsync, o.social, o.player)
+			if ok then
+				canInvite = can == true
+				invite.frame.Visible, chip.Selectable = canInvite, canInvite
+				return
+			end
+			task.wait(attempt * 2)
+		end
+	end
+	chip.Selectable = false
+	task.spawn(checkInvite)
+	table.insert(
+		conns,
+		chip.Activated:Connect(function()
+			if not canInvite or prompting then
+				friends.wobble()
+				return
+			end
+			invite.bump()
+			o.remote:FireServer("open")
+			prompting = pcall(o.social.PromptGameInvite, o.social, o.player)
+		end)
+	)
+	table.insert(
+		conns,
+		o.social.GameInvitePromptClosed:Connect(function(who: any, ids: any)
+			if who == o.player then
+				prompting = false
+				if type(ids) == "table" and #ids > 0 then
+					o.remote:FireServer("sent")
+					invite.bump()
+				end
+			end
+		end)
+	)
+
 	return {
 		frame = wrap,
 		destroy = function()
@@ -144,6 +262,9 @@ function FriendsChip.mount(o: Options)
 				else
 					c:Disconnect()
 				end
+			end
+			for _, c in watching do
+				c:Disconnect()
 			end
 			wrap:Destroy()
 		end,
