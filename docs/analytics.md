@@ -35,6 +35,8 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `RaidJoined` | Simulator: a player's first hit on a Sovereign raid shield this hour (the raid funnel's entry) |
 | `RaidWon` | Simulator: the raid was won; value is the player's damage dealt (shield taps) |
 | `RaidLost` | Simulator: the raid ran out of time; value is the player's damage dealt |
+| `AfkOrbPopped` | Simulator AFK island: a Breeze Pop orb tapped; value is the trains it paid (#1190) |
+| `AfkLeft` | Simulator AFK island: Back tapped; value is the visit's seconds so far (#1190) |
 | `LeaderboardViewed` | Simulator: the server answered a leaderboard panel request; value is the board (1 Top Breeze, 2 Most Rebirths, 3 Best Combo, 0 any other board) |
 | `LeaderboardBest` | Simulator: a hub leaderboard score grew during the session and was written; value is the new score |
 | `PaidRandomRestricted` | Simulator: 1 when PolicyService restricts a player's paid random items (`ArePaidRandomItemsRestricted`), once a session: the odds card swaps the hatch for direct buys (#1208) |

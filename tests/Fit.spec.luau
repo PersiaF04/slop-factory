@@ -117,11 +117,13 @@ return function(t)
 		end
 	)
 
-	t.test("phone landscape and laptop lay out measured slots only", function()
+	t.test("phone landscape, upright tablet and laptop lay out measured slots only", function()
 		local s = Fit.SCREENS
 		t.expect(s.landscape.viewport.X == 844 and s.landscape.viewport.Y == 390)
 		t.expect(s.laptop.viewport.X == 1366 and s.laptop.viewport.Y == 768)
 		t.expect(s.landscape.touch and not s.laptop.touch and s.landscape.topLeft.X > 0)
+		local up = s.tabletPortrait -- #1197: an upright tablet
+		t.expect(up.viewport.X == 768 and up.viewport.Y == 1024 and up.touch and up.measuredOnly)
 		local flat = { size = { 0.2, 0.08 }, pos = { 0.5, 1 }, anchor = { 0.5, 1 }, tap = true }
 		t.expect(#Fit.check({ go = flat }, "landscape") == 0, "unmeasured: phone, tablet, console")
 		flat.text = { 2 }

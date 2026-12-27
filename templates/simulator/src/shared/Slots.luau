@@ -50,6 +50,10 @@ goals.step, goals.count = { 0, 0.065 }, 1
 -- 0.92 of the safe area (client/ui/Layers.PANEL, capped at 520 px) and scrolls when short.
 local panel = slot(0.92, 0.92, 0.5, 0.5, 0.5, 0.5, 30)
 panel.overlay, panel.group = true, "front"
+-- On a portrait screen the same card is a bottom sheet (#1197, shared/Sheet): full width, hung
+-- from the bottom edge, 0.72 of the safe area tall, so its rows and close sit in thumb reach.
+local sheet = slot(1, 0.72, 0.5, 1, 0.5, 1, 30)
+sheet.overlay, sheet.group = true, "front"
 local unlock = slot(0.6, 0.15, 0.5, 0.3, 0.5, 0.5, 20) -- "Windy Cliffs x2"
 unlock.overlay, unlock.group = true, "front"
 -- The sky-zone card (#1142): a full-width torn-paper strip on the Transition layer, the zone
@@ -160,6 +164,7 @@ return {
 	presentButton = tap(0.22, 0.145, 0.38, 0.98, 9), -- gift icon + "Quests"
 	journeyButton = tap(0.22, 0.145, 0.62, 0.98, 9), -- kite icon + "Journey"
 	panel = panel,
+	sheet = sheet,
 	unlock = unlock,
 	zoneCard = zoneCard,
 	rushBoard = rushBoard,
