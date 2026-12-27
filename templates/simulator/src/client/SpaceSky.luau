@@ -18,6 +18,9 @@ export type Deps = {
 	player: any,
 	rbx: any, -- Instance/Color3
 	onStep: (fn: () -> ()) -> (), -- RunService.Heartbeat in play; captured in specs
+	-- Eases each swap (#1142: Motion's "grade" tween, night blue to black): returns the tween,
+	-- or nil when it set the goal at once. Without it the swap is instant.
+	set: ((lighting: any, goal: { [string]: any }) -> any?)?,
 }
 
 function SpaceSky.start(deps: Deps): any
@@ -27,19 +30,41 @@ function SpaceSky.start(deps: Deps): any
 	local day = {}
 	local st: { space: boolean, sky: any } = { space = false, sky = nil }
 
+	local pending: any = nil -- a swap still easing: the Lighting is not the day look mid-way
+	local function put(goal: { [string]: any })
+		local tween = deps.set and deps.set(lighting, goal)
+		if not deps.set then
+			for k, v in goal do
+				lighting[k] = v
+			end
+		end
+		pending = tween
+		if tween then
+			tween.Completed:Once(function()
+				if pending == tween then
+					pending = nil
+				end
+			end)
+		end
+	end
+
 	local function apply()
-		day.clockTime, day.fogEnd, day.fogColor, day.ambient =
-			lighting.ClockTime, lighting.FogEnd, lighting.FogColor, lighting.Ambient
-		lighting.ClockTime, lighting.FogEnd = 0, 100000
-		lighting.FogColor = rbx.Color3.new(0.02, 0.02, 0.06)
-		lighting.Ambient = rbx.Color3.new(0.1, 0.1, 0.18)
+		if not pending then -- back up mid-way down: keep the day look already saved
+			day.ClockTime, day.FogEnd, day.FogColor, day.Ambient =
+				lighting.ClockTime, lighting.FogEnd, lighting.FogColor, lighting.Ambient
+		end
+		put({
+			ClockTime = 0,
+			FogEnd = 100000,
+			FogColor = rbx.Color3.new(0.02, 0.02, 0.06),
+			Ambient = rbx.Color3.new(0.1, 0.1, 0.18),
+		})
 		st.sky = rbx.Instance.new("Sky")
 		st.sky.Name, st.sky.StarCount = "SpaceSky", SpaceSky.STARS
 		st.sky.Parent = deps.skyParent
 	end
 	local function restore()
-		lighting.ClockTime, lighting.FogEnd = day.clockTime, day.fogEnd
-		lighting.FogColor, lighting.Ambient = day.fogColor, day.ambient
+		put(table.clone(day))
 		if st.sky then
 			st.sky:Destroy()
 			st.sky = nil
