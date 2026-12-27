@@ -128,6 +128,8 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 	local event = label("Event")
 	local days: { any } = {}
 	local synced = false
+	-- The last StreakSync and its watchers: a widget mounted later still gets the join view.
+	local last: any, watchers: { (any) -> () } = nil, {}
 
 	local function toggle()
 		panel.Visible = not panel.Visible
@@ -166,7 +168,10 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 		if not synced and view.ready and not host.menu then
 			panel.Visible = true -- a claim is waiting: show it on join
 		end
-		synced = true
+		synced, last = true, view
+		for _, watcher in watchers do
+			watcher(view)
+		end
 	end)
 	-- unmount() destroys the panel's Instances and drops every connection in one call.
 	return {
@@ -176,6 +181,13 @@ function StreakPanel.mount(remotes: any, strings: Strings?, host: Host)
 		days = days,
 		event = event,
 		toggle = toggle,
+		-- Calls `fn` with every StreakSync view, the last one at once if it has come.
+		watch = function(fn: (any) -> ())
+			table.insert(watchers, fn)
+			if last then
+				fn(last)
+			end
+		end,
 		unmount = function()
 			bag:clean()
 		end,
