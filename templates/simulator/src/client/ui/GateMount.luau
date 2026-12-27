@@ -2,11 +2,16 @@
 -- GateMount (#1193, part of #1175): dresses each zone gate as it streams in (GateWorld tags it
 -- ZoneGates.TAG) with a pooled GateCard set over its keystone, and pools the set again when the
 -- gate streams out: sets are built once, never per frame. The prompt only fires the UnlockZone
--- and EnterZone intents, which the server checks (GateUsed is an analytics funnel step).
+-- and EnterZone intents, which the server checks (GateUsed is an analytics funnel step), and
+-- so does walking through an open gate's veil. A gate that opens bursts through FxPool and
+-- Motion (confetti, a pulse, the "Unlocked!" pop), so reduced motion and Lite gate it.
 -- `d.rules`, `d.hues` and `d.theme` are ZoneGates, ZoneTheme and Theme; `env.rbx` the engine.
 local GateCard = require("./GateCard")
 
 local GateMount = {}
+
+GateMount.BURST = 8 -- confetti per unlock (FxPool caps a burst at 8)
+GateMount.REST = 3 -- seconds between two veil flights, so standing in the veil flies once
 
 function GateMount.mount(env: any, d: any)
 	local rules, hues, theme = d.rules, d.hues, d.theme
@@ -19,7 +24,7 @@ function GateMount.mount(env: any, d: any)
 	for _, zone in rules.zones(config) do
 		zones[zone.id] = zone
 	end
-	local pool, live = {}, {}
+	local pool, live, before = {}, {}, nil :: { [string]: boolean }?
 	local function fire(name: string, ...: any)
 		local remote = d.remotes:FindFirstChild(name)
 		if remote then
@@ -71,7 +76,19 @@ function GateMount.mount(env: any, d: any)
 		end
 		set.zone, set.drawn, set.gate = zone, nil, gate
 		set.card.Adornee, set.card.Parent, set.card.Enabled = keystone, d.gui, true
-		set.prompt.Parent, set.spark.Parent = keystone, keystone
+		set.spark.Parent = keystone -- the prompt waits in the opening (the keystone is out of reach)
+		set.prompt.Parent = gate:FindFirstChild("Veil") or keystone
+		local veil, last = gate:FindFirstChild("Veil"), -math.huge
+		set.touch = veil
+			and on(veil, "Touched", function(hit: any)
+				local now, body = d.now(), player.Character
+				if body and hit:IsDescendantOf(body) and now - last >= GateMount.REST then
+					last = now
+					if draw(set) == "open" then
+						use(set)
+					end
+				end
+			end)
 		live[zone.id] = set -- by zone: one gate per zone
 		draw(set)
 	end
@@ -82,14 +99,32 @@ function GateMount.mount(env: any, d: any)
 			live[id] = nil
 			-- Off PlayerGui until reused (its Adornee is re-pointed then; the pool is one per gate)
 			set.card.Enabled, set.card.Parent = false, nil
-			set.prompt.Parent, set.spark.Parent, set.zone, set.gate = nil, nil, nil, nil
+			if set.touch then
+				set.touch:Disconnect()
+			end
+			set.prompt.Parent, set.spark.Parent, set.zone, set.gate, set.touch =
+				nil, nil, nil, nil, nil
 			table.insert(pool, set)
 		end
 	end
 	local api = {}
-	function api.refresh() -- on the balance, Rebirths or any Zone_ attribute
+	-- Redraws every gate in view: on the balance, Rebirths or any Zone_ attribute. The first full
+	-- view (every Zone_ attribute replicated) is quiet, so zones owned on join never burst.
+	function api.refresh()
+		local now, full = {}, true
+		for id in zones do
+			local open = player:GetAttribute(`Zone_{id}`)
+			now[id], full = open == true, full and open ~= nil
+		end
+		local opened = rules.opened(before, now)
+		before = if full then now else before
 		for _, set in live do
 			draw(set)
+			if table.find(opened, set.zone.id) then
+				env.fx.particles(set.spark, GateMount.BURST)
+				env.motion.scale(set.paper, "pulse")
+				env.fx.pop(set.card.Adornee, rules.TEXT.opened)
+			end
 		end
 	end
 	function api.live(): number
