@@ -314,6 +314,7 @@ local SPECS = {
 	UiFxPool = require("./UiFxPool.spec"),
 	Effects = require("./Effects.spec"),
 	EffectsRow = require("./EffectsRow.spec"),
+	FxBudget = require("./FxBudget.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
 	ShopTabs = require("./ShopTabs.spec"),
 	ShopArt = require("./ShopArt.spec"),
