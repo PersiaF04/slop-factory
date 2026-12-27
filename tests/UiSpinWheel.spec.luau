@@ -1,5 +1,5 @@
--- The paper-craft prize wheel (#1182), built on fake instances: one label per wedge in a colour
--- that reads, a seam and a peg per edge, phone text never below 14, and no stray instances.
+-- The prize wheel (#1182, rebuilt 12-27), built on fake instances: one white outlined label per
+-- wedge, a seam and a peg per edge, phone text never below 14, and no stray instances.
 local Roulette = require("../templates/simulator/src/shared/Roulette")
 local SpinWheel = require("../templates/simulator/src/client/ui/SpinWheel")
 local Theme = require("../templates/simulator/src/shared/Theme")
@@ -69,20 +69,30 @@ return function(t)
 		d.parent, d.labels = parent, labels
 		local wheel = SpinWheel.mount(d)
 		t.expect(wheel.root.Parent == parent and wheel.root.Name == "Roulette", "mounted")
-		local count, texts = {}, {}
+		local count, texts, outlined = {}, {}, {}
 		for _, inst in made do
 			count[inst.ClassName] = (count[inst.ClassName] or 0) + if inst.Parent then 1 else 0
 			if inst.ClassName == "TextLabel" then
 				table.insert(texts, inst.Text)
 				t.expect(inst.TextSize >= 14, "phone text >= 14")
-				local wedge = Roulette.colours(Theme.base, #labels)[#texts]
-				t.expect(Theme.contrast(inst.TextColor3, wedge) >= 4.5, `{inst.Text} reads`)
+				-- White with an ink outline on every wedge (Persia's 12-27 text rule).
+				t.expect(inst.TextColor3 == string.lower(Theme.base.chalk), `{inst.Text} is white`)
+				outlined[inst] = false
 			end
+		end
+		for _, inst in made do
+			if inst.ClassName == "UIStroke" and outlined[inst.Parent] ~= nil then
+				outlined[inst.Parent] = true
+			end
+		end
+		for _, ok in outlined do
+			t.expect(ok, "every label has its outline")
 		end
 		t.expect(table.concat(texts, ",") == table.concat(labels, ","), "labels in wedge order")
 		t.expect(count.UIGradient == #labels, "one painted half-disc per wedge")
-		local fixed = 6 + 3 * #labels -- sheet, rim, face, 2 halves, paint, seams, pegs
-		t.expect(count.Frame == fixed + Roulette.BULBS + 5, "plus bulbs, needle, shaft, tip, hub")
+		t.expect(count.CanvasGroup == 1, "the face turns as one picture")
+		local fixed = 6 + 4 * #labels -- root, sheet, rim, face, 2 halves, paint, seam+holder, pegs
+		t.expect(count.Frame == fixed + Roulette.BULBS + 3, "plus bulbs, pointer, hub, hub gold")
 	end)
 
 	t.test("spins out to the server's wedge, clicking slower, then lets go of PreRender", function()
@@ -98,8 +108,8 @@ return function(t)
 			d.step(1 / 60)
 		end
 		for _, inst in made do
-			if inst.ZIndex == 30 then
-				t.expect(Roulette.wedge(inst.Rotation, 8) == 6, "the needle rests on wedge 6")
+			if inst.ClassName == "CanvasGroup" then -- the wheel turns; the pointer stays on top
+				t.expect(Roulette.wedge(-inst.Rotation, 8) == 6, "wedge 6 rests under the pointer")
 			end
 		end
 		t.expect(landed == 1 and not wheel.busy(), "done once, then idle")
