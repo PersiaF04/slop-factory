@@ -24,6 +24,14 @@ local Device = {}
 Device.SMALL_SHORT_SIDE = 500 -- phones are under this many points on their short side
 Device.LOW_END_FPS = 40
 
+-- One frame's step of a smoothed frame rate for `read`: averages frame *durations*, so a
+-- stutter (two fast frames, one slow) reads as the rate it really sustains (#1569).
+function Device.smoothFps(fps: number, dt: number): number
+	local frame = 1 / math.max(fps, 1)
+	frame += (math.max(dt, 1e-3) - frame) * 0.05
+	return 1 / frame
+end
+
 function Device.classify(facts: Facts): Info
 	local x, y = facts.viewport.X, facts.viewport.Y
 	local short = math.min(x, y)

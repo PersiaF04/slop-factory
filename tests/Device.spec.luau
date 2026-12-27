@@ -45,6 +45,33 @@ return function(t)
 		t.expect(not Device.classify(facts({ fps = 60 })).lowEnd)
 	end)
 
+	t.test("the smoothed frame rate reads a stutter at the rate it sustains", function()
+		local fps = 60
+		for _ = 1, 300 do -- 16.7, 16.7, 66.7 ms: 30 FPS sustained (Devin, #1654)
+			for _, dt in { 1 / 60, 1 / 60, 1 / 15 } do
+				fps = Device.smoothFps(fps, dt)
+			end
+		end
+		t.expect(fps > 25 and fps < 35, `a 30 FPS stutter reads {fps}`)
+		t.expect(Device.classify(facts({ fps = fps })).lowEnd, "and counts as low end")
+		for _ = 1, 300 do
+			fps = Device.smoothFps(fps, 1 / 60)
+		end
+		t.expect(math.abs(fps - 60) < 1, "a steady 60 settles at 60")
+		t.expect(Device.smoothFps(60, 0) < 1001, "a zero step stays finite")
+		for _, path in
+			{
+				"templates/simulator/src/client/KiteWorld.luau",
+				"templates/simulator/src/client/WindMotes.luau",
+				"templates/simulator/src/client/init.client.luau",
+			}
+		do
+			local source = fs.readFile(path)
+			t.expect(not string.find(source, "fps += (1 / math.max", 1, true), path)
+			t.expect(string.find(source, "Device.smoothFps(fps, dt)", 1, true), path)
+		end
+	end)
+
 	t.test("UIScale follows the short side and is clamped", function()
 		t.expect(Layout.scale({ X = 1280, Y = 720 }) == 1)
 		t.expect(Layout.scale({ X = 720, Y = 1280 }) == 1, "orientation does not matter")

@@ -32,9 +32,15 @@ return function(t)
 				return { family = family, weight = weight }
 			end,
 		}
-		local Enum = { FontWeight = { Regular = 400, Medium = 500, Bold = 700, Heavy = 800 } }
+		local Enum = {
+			FontWeight = { Regular = 400, Medium = 500, SemiBold = 600, Bold = 700, Heavy = 800 },
+		}
 		local face = Theme.font("number", Font, Enum)
-		t.expect(face.family == Theme.type.number.family and face.weight == 800, "FontFace")
+		-- Bold, not Heavy: Persia asked for the thick text to go (12-27).
+		t.expect(face.family == Theme.type.number.family and face.weight == 700, "FontFace")
+		for role, row in Theme.type do
+			t.expect(Enum.FontWeight[row.weight] <= 700, `{role} is no heavier than Bold`)
+		end
 	end)
 
 	t.test("three stroke weights and two radii, ascending", function()

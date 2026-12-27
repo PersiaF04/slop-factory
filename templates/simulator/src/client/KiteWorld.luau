@@ -98,7 +98,7 @@ function KiteWorld.mount(Device: any)
 	end
 
 	RunService.PreRender:Connect(function(dt: number)
-		fps += (1 / math.max(dt, 1e-3) - fps) * 0.05
+		fps = Device.smoothFps(fps, dt)
 		lowEnd = Device.read(fps).lowEnd
 		local juice = gate.enabled() and not lowEnd
 		local seed = workspace:GetAttribute("GustSeed")

@@ -296,6 +296,7 @@ game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition
 -- Paper nameplates over following critters, and your critters' hover bob (#1192).
 require(script.CritterNameplates).mount(motion, Device)
 require(script.CharacterPose).mount(motion, Device) -- hold, pull, glide, flare, celebrate (#1217)
+require(script.TextInk).mount(Players.LocalPlayer:WaitForChild("PlayerGui")) -- no thick black text
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
 -- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,
@@ -1205,7 +1206,7 @@ if Config.train.gust then
 		Color3.new(1, 1, 1), false, Enum.Material.Neon, Vector3.new(0.4, 0.4, 36)
 	local fps = 60
 	game:GetService("RunService").RenderStepped:Connect(function(dt)
-		fps += (1 / math.max(dt, 1e-3) - fps) * 0.05
+		fps = Device.smoothFps(fps, dt)
 		local seed, camera = workspace:GetAttribute("GustSeed"), workspace.CurrentCamera
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local phase = if seed and not Device.read(fps).lowEnd
