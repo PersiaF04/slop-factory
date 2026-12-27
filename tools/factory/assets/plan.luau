@@ -3,7 +3,8 @@
 -- own theme name; they never reference another game.
 
 export type Sound = { key: string, prompt: string, seconds: number }
-export type Image = { key: string, width: number, height: number }
+-- A `scene` image is uploaded only from committed art (art/store/<key>.png), never drawn.
+export type Image = { key: string, width: number, height: number, scene: boolean? }
 export type Plan = { sounds: { Sound }, images: { Image } }
 
 local SOUNDS: { [string]: { { string } } } = {
@@ -35,6 +36,18 @@ function Plan.build(spec: any): Plan
 			seconds = 1.5,
 		})
 	end
+	-- A `wurm` event's boss bellows as it surfaces (#1164): only the games that run one pay
+	-- for the generation. The cue lands as `sfx_wurmRoar` and stays silent until uploaded.
+	for _, e in spec.events or {} do
+		if e.wurm then
+			table.insert(sounds, {
+				key = "wurmRoar",
+				prompt = `Video game sound effect for "{spec.name}": a deep guttural desert wurm bellow, a sandy rumble rising into a roar. No music, no voice.`,
+				seconds = 3,
+			})
+			break
+		end
+	end
 	local images = {
 		{ key = "icon", width = 512, height = 512 },
 		{ key = "thumbnail", width = 1920, height = 1080 },
@@ -44,6 +57,17 @@ function Plan.build(spec: any): Plan
 		table.insert(images, { key = "paperPanel", width = 256, height = 256 })
 		-- #1427: the loading screen's drifting clouds (first/LoadingSky), one torn-paper puff.
 		table.insert(images, { key = "paperCloud", width = 512, height = 256 })
+		-- #1568: the store's scene thumbnails, the same `Store:<key>` pieces as art.luau lists.
+		table.insert(images, { key = "thumbnailHatch", width = 1920, height = 1080, scene = true })
+		for _, event in spec.events or {} do
+			if event.wurm then
+				table.insert(
+					images,
+					{ key = "thumbnailWurm", width = 1920, height = 1080, scene = true }
+				)
+				break
+			end
+		end
 	end
 	return { sounds = sounds, images = images }
 end

@@ -44,7 +44,7 @@ function WindMotes.mount(motion: any, Device: any)
 
 	local fps, rate = 60, -1
 	RunService.PreRender:Connect(function(dt: number)
-		fps += (1 / math.max(dt, 1e-3) - fps) * 0.05
+		fps = Device.smoothFps(fps, dt)
 		local on = motion.enabled() and not Device.read(fps).lowEnd
 		local seed = workspace:GetAttribute("GustSeed") :: number?
 		local ribbon = if on and seed then Gust.ribbon(workspace:GetServerTimeNow(), seed) else nil

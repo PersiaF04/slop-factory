@@ -71,6 +71,22 @@ return function(t)
 		)
 	end)
 
+	t.test("an error carries Roblox's reason, unless it echoes the key", function()
+		local reason = '{"code":"INVALID_ARGUMENT","message":"Creator not found"}'
+		local _, request = replay({
+			{ status = 400, message = "Bad Request", body = reason },
+			{ status = 400, message = "Bad Request", body = "bad key secret-key" },
+		})
+		local client =
+			OpenCloud.new({ apiKey = "secret-key", creator = { userId = "7" }, request = request })
+		local _, err = pcall(client.upload, UPLOAD)
+		t.expect(string.find(err, "400 Bad Request " .. reason, 1, true), err)
+		local _, echoed = pcall(client.upload, UPLOAD)
+		t.expect(
+			string.find(echoed, "(body withheld)", 1, true) and not string.find(echoed, "secret")
+		)
+	end)
+
 	t.test("gives up on operations that never finish", function()
 		local pending = fs.readFile("tests/fixtures/opencloud/create.json")
 		local _, request =

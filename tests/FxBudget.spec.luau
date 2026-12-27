@@ -24,6 +24,19 @@ end
 
 -- Why `source` gets around the budget, or nil.
 local function bypass(source: string): string?
+	-- A streaming emitter (a Rate other than a literal 0) never passes fx.particles, so its
+	-- Enabled must follow a gate somewhere in the file: Lite cuts particles (#1569).
+	for line in string.gmatch(source, "[^\n]+") do
+		local lhs, rhs = string.match(line, "^%s*([%w_%.,%s]-)%s*=%s*(.+)$")
+		local values = if rhs then string.split(rhs, ",") else {}
+		for i, target in if lhs then string.split(lhs, ",") else {} do
+			local var = string.match(target, "^%s*([%w_]+)%.Rate%s*$")
+			local value = string.match(values[i] or "0", "^%s*(.-)%s*$")
+			if var and value ~= "0" and not string.find(source, `{var}%.Enabled[%w_%.,%s]*=`) then
+				return `streams particles from {var}.Rate with no gate on {var}.Enabled`
+			end
+		end
+	end
 	if string.find(source, ":Emit(", 1, true) then
 		return "bursts particles with :Emit"
 	end
@@ -74,9 +87,28 @@ return function(t)
 		end
 	end)
 
+	-- KiteWorld.juice() gates PlayerKites' flutter and rebirth sparkles; until a place's
+	-- client hands it a Motion gate it reads only the OS setting, so Lite never reaches them.
+	t.test("each place's client hands KiteWorld its Motion gate", function()
+		for _, path in { `{CLIENT}/init.client.luau`, `{CLIENT}/AfkUi.luau` } do
+			local source = fs.readFile(path)
+			t.expect(string.find(source, "KiteWorld%)?%.use%(%s*[%w_%.]*motion") ~= nil, path)
+		end
+		-- The AFK and dune gates never sample the frame rate, so juice() adds KiteWorld's own
+		-- low-end check (Device.read on its smoothed FPS) on top of whatever gate it holds.
+		local world = fs.readFile(`{CLIENT}/KiteWorld.luau`)
+		t.expect(string.find(world, "lowEnd = Device.read(fps).lowEnd", 1, true), "FPS sampled")
+		t.expect(
+			string.find(world, "return gate.enabled() and not lowEnd", 1, true),
+			"juice() drops on a low frame rate in every place"
+		)
+	end)
+
 	t.test("the scan catches each way around the budget", function()
 		t.expect(bypass("burst:Emit(40)") ~= nil and bypass('Instance.new("Highlight")') ~= nil)
 		t.expect(bypass('make(\n\t"ViewportFrame",\n\t{}\n)') ~= nil, "a multi-line make")
 		t.expect(bypass('if node:IsA("ViewportFrame") then') == nil, "a class check is fine")
+		t.expect(bypass("fx.Rate, fx.LightEmission = 40, 1") ~= nil, "an ungated stream")
+		t.expect(bypass("m.Rate = 0\nm.Rate, m.Enabled = r, on") == nil, "a gated stream")
 	end)
 end

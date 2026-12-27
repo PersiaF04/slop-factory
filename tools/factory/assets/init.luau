@@ -36,7 +36,9 @@ end
 
 -- Returns { icon = id, thumbnail = id, sfx = { [key] = id } }. Ids the spec already has are
 -- kept, never uploaded again, and so are keys the plan no longer lists (hand-made SFX).
-function Assets.make(spec: any, env: Env, request: (any) -> any): any
+-- `art(key)` returns the committed art/store/<key>.png, which wins over a drawing; a scene
+-- image without one stays 0 (or keeps its id) until its art is committed.
+function Assets.make(spec: any, env: Env, request: (any) -> any, art: ((string) -> string?)?): any
 	local plan = Plan.build(spec)
 	local ids = table.clone(spec.assets or {})
 	ids.sfx = table.clone(ids.sfx or {})
@@ -56,7 +58,8 @@ function Assets.make(spec: any, env: Env, request: (any) -> any): any
 		and ElevenLabs.new(env.ELEVENLABS_API_KEY :: string, request)
 
 	for _, image in plan.images do
-		if not uploaded(ids[image.key]) then
+		local file = art and art(image.key)
+		if not uploaded(ids[image.key]) and (file or not image.scene) then
 			ids[image.key] = if cloud
 				then cloud.upload({
 					assetType = "Decal",
@@ -64,7 +67,7 @@ function Assets.make(spec: any, env: Env, request: (any) -> any): any
 					description = `{image.key} for {spec.name}`,
 					fileName = `{image.key}.png`,
 					contentType = "image/png",
-					content = draw(spec, image),
+					content = file or draw(spec, image),
 				})
 				else 0
 		end

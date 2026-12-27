@@ -1,8 +1,9 @@
 name: Upload assets
 
 # Runs `factory assets` for one game with the Open Cloud key only CI holds (#1568): uploads the
-# icon, thumbnail and paper art the spec has no id for yet, regenerates the game and pushes the
-# new ids to an `assets/<slug>-<run>` branch for a PR. Run by hand: Actions > Upload assets.
+# icon, thumbnails and paper art the spec has no id for yet (committed art/store/<key>.png wins
+# over a drawing), regenerates the game, pushes the new ids to an `assets/<slug>-<run>` branch
+# and opens a PR from it. Run by hand: Actions > Upload assets.
 on:
   workflow_dispatch:
     inputs:
@@ -13,12 +14,23 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   upload:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # The ids PR targets the default branch, so a run from any other branch would carry
+      # that branch's unmerged commits into it. An exact, case-sensitive match on the full ref
+      # (no tags, no `Main`), with the names in env, never spliced into the script.
+      - name: Default branch only
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          [ "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH" ] && exit 0
+          echo "Run Upload assets from $DEFAULT_BRANCH, not $GITHUB_REF."
+          exit 1
       - uses: actions/checkout@v4
       - name: Toolchain
         run: tools/ci-tools.sh
@@ -41,9 +53,11 @@ jobs:
           lune run tools/factory assets "$template" "$spec"
           lune run tools/factory new "$template" "$spec"
           git diff --stat
-      - name: Push ids branch
+      - name: Push ids branch and open a PR
         env:
           GAME: ${{ inputs.game }}
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           git diff --quiet && { echo "nothing new to upload"; exit 0; }
           branch="assets/$GAME-${{ github.run_id }}"
@@ -52,4 +66,11 @@ jobs:
           git checkout -b "$branch"
           git commit -am "chore($GAME): asset ids from factory assets (#1568)"
           git push origin "$branch"
-          echo "Pushed \`$branch\`: open a PR from it." >> "$GITHUB_STEP_SUMMARY"
+          body="Asset ids from \`factory assets\` (run ${{ github.run_id }}). Part of #1568.
+          CI doesn't start on a PR this token opens: merge main into it or push a commit to run \`check\`."
+          if url="$(gh pr create --base "$DEFAULT_BRANCH" --head "$branch" \
+              --title "chore($GAME): asset ids from factory assets" --body "$body")"; then
+            echo "Opened $url" >> "$GITHUB_STEP_SUMMARY"
+          else  # Actions may not be allowed to open PRs here: the branch is pushed either way.
+            echo "Pushed \`$branch\`: open a PR from it." >> "$GITHUB_STEP_SUMMARY"
+          fi

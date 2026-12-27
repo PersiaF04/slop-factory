@@ -31,6 +31,8 @@ export type Deps = {
 	slots: any,
 	remotes: any,
 	player: any,
+	rbx: any?, -- Instance/UDim2: the preview box and the rows' tap covers
+	view: any?, -- a CritterView (fx + PetMeshes) or nil: no pooled preview
 	onAttr: (player: any, name: string, fn: () -> ()) -> (),
 	bind: (button: any, fn: () -> ()) -> (),
 }
@@ -45,22 +47,51 @@ function DuneStore.start(deps: Deps): any
 	local function price(n: number): string
 		return `{rules.abbreviate(n)} {currency}`
 	end
+	-- The pooled ViewportFrame preview (#1164): the picked critter's PetMeshes model turns at
+	-- the card's top, under Close; a row's tap swaps it. Without a pool the box never mounts.
+	local Vector2, UDim2 = deps.rbx and deps.rbx.Vector2, deps.rbx and deps.rbx.UDim2 -- the device checks read these names literally
+	local picked = egg.critters[1] and egg.critters[1].id
+	local preview: any = nil
+	local function showPicked()
+		if deps.view and preview and picked then
+			deps.view.show(preview, picked)
+		end
+	end
+	if deps.view and deps.rbx then
+		preview = deps.rbx.Instance.new("Frame")
+		preview.Name, preview.LayoutOrder, preview.BackgroundTransparency = "Preview", 1, 1
+		preview.Size = UDim2.new(1, 0, 0, 140)
+		preview.Parent = shop
+	end
 	local function render()
 		for _, child in shop:GetChildren() do
-			if child:IsA("Frame") and child.Name ~= "Close" then
+			if child:IsA("Frame") and child.Name ~= "Close" and child.Name ~= "Preview" then
 				child:Destroy()
 			end
 		end
-		local i = 0
+		local i = 1 -- Preview holds LayoutOrder 1 between Close (0) and the rows
 		local function row(line: string, action: string?, fn: (() -> ())?, look: any?)
 			i += 1
-			cards.row(shop, i, line, action, fn, look)
+			return cards.row(shop, i, line, action, fn, look)
 		end
 		row(text.oddsTitle, nil, nil, { heading = true })
 		for _, critter in egg.critters do
 			local tier, on = DuneStore.tier(critter)
 			local line = string.format(text.odds, critter.name, critter.odds, critter.power)
-			row(line, nil, nil, { tag = text.tiers[tier], tagOn = on })
+			local cell = row(line, nil, nil, { tag = text.tiers[tier], tagOn = on })
+			if preview and cell then -- the whole row taps to preview its model
+				local cover = deps.rbx.Instance.new("TextButton")
+				cover.Name, cover.Text, cover.BackgroundTransparency = "Tap", "", 1
+				cover.Size = UDim2.fromScale(1, 1)
+				cover.ZIndex = 3
+				local floor = deps.rbx.Instance.new("UISizeConstraint")
+				floor.MinSize, floor.Parent = Vector2.new(44, 44), cover
+				cover.Parent = cell
+				deps.bind(cover, function()
+					picked = critter.id
+					showPicked()
+				end)
+			end
 		end
 		local floor = egg.pity.atLeast
 		for _, critter in egg.critters do
@@ -119,8 +150,21 @@ function DuneStore.start(deps: Deps): any
 	render()
 	deps.hud.menu("ShopButton", deps.slots.duneShop, text.shop, function()
 		cards.toggle(shop)
+		if shop.Visible then -- the pool's one viewport is leased only while the card is up
+			showPicked()
+		elseif deps.view then
+			deps.view.drop()
+		end
 	end, "shop")
-	return { shop = shop, render = render }
+	return {
+		shop = shop,
+		render = render,
+		spin = function(angle) -- the caller's frame loop turns the preview
+			if deps.view then
+				deps.view.turn(angle)
+			end
+		end,
+	}
 end
 
 return DuneStore
