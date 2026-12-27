@@ -33,8 +33,9 @@ return function(t)
 		for _, screen in TOUCH do
 			local j = jump(Fit.SCREENS[screen].viewport)
 			for name, slot in Slots :: any do
-				if slot.overlay then
-					continue -- cards and pop-ups close; AFK and dune HUDs are their own places
+				if slot.overlay or slot.desktop then
+					continue -- cards and pop-ups close; AFK and dune HUDs are their own places;
+					-- the desktop minimap card (#1200) is never drawn on a touch screen
 				end
 				for i = 1, slot.count or 1 do
 					local r = Fit.rect(slot, area(screen), i)
@@ -109,4 +110,20 @@ return function(t)
 			end
 		end
 	end)
+	t.test(
+		"the minimaps keep clear: the dune strip of its counter and Wurm chip (#1200)",
+		function()
+			local c = Slots.duneCompass
+			t.expect(c.dune and c.overlay and not c.tap and not Slots.compass.tap, "display only")
+			for screen in Fit.SCREENS do
+				local r = Fit.rect(c, area(screen))
+				for _, other in { "duneBar", "duneBoss", "duneNotice" } do
+					t.expect(
+						not overlaps(r, Fit.rect(Slots[other], area(screen))),
+						`{screen}: {other}`
+					)
+				end
+			end
+		end
+	)
 end
