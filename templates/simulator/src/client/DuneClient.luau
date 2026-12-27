@@ -210,7 +210,12 @@ function DuneClient.start(player: Player, remotes: any): any
 		fit = fit,
 		bind = bind,
 	})
-	require(script.Parent.DuneStore).start({
+	local critterView = require(script.Parent.ui.CritterView).new({
+		rbx = rbx,
+		fx = fx,
+		models = ReplicatedStorage:FindFirstChild("PetMeshes"),
+	})
+	local store = require(script.Parent.DuneStore).start({
 		cards = cards,
 		hud = hud,
 		rules = Rules,
@@ -218,6 +223,8 @@ function DuneClient.start(player: Player, remotes: any): any
 		slots = Slots,
 		remotes = remotes,
 		player = player,
+		rbx = rbx,
+		view = critterView,
 		onAttr = function(who, attr, fn)
 			who:GetAttributeChangedSignal(attr):Connect(fn)
 		end,
@@ -257,6 +264,7 @@ function DuneClient.start(player: Player, remotes: any): any
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local focus = if root and root:IsA("BasePart") then root.Position else nil
 		wurm.step(now, Rules.wurm(dune, now) == "erupt" and not hud.beaten(), focus)
+		store.spin(now) -- the shop's preview turns with the same frame loop
 	end)
 	return hud
 end
