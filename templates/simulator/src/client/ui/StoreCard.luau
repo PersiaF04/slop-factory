@@ -9,6 +9,9 @@ local PaperIcon = require("./PaperIcon")
 local StoreCard = {}
 
 StoreCard.ROW = 104 -- px card height at UIScale 1
+StoreCard.HERO = 148 -- px hero banner height
+StoreCard.HEADING = 40 -- px shelf heading height
+StoreCard.HERO_FADE = 0.2 -- how far the hero sheet eases from skyDeep toward sky
 
 export type Env = {
 	rbx: any, -- Instance/UDim2/UDim/Vector2/Color3/ColorSequence/Enum/Font
@@ -59,7 +62,7 @@ local function kit(env: Env)
 	return k
 end
 
--- The card body (rows and, later, the hero): emblem left, text column, price button right.
+-- The card body (rows and the hero): emblem left, text column, price button right.
 local function body(env: Env, e: any, emblem: any, surface: string, height: number): any
 	local k, Theme = kit(env), env.theme
 	local UDim2 = k.UDim2
@@ -124,6 +127,49 @@ function StoreCard.row(env: Env, e: any, emblem: any): any
 	k.text(card.column, "body", "paper", e.line, 36).LayoutOrder = 2
 	local term = k.text(card.column, "body", "paper", e.term, 20)
 	term.LayoutOrder, term.TextTransparency = 3, 0.35
+	return card
+end
+
+-- A shelf's title on a strip of kraft tape.
+function StoreCard.heading(env: Env, title: string): any
+	local k = kit(env)
+	local h = k.text(nil, "heading", "kraft", title, StoreCard.HEADING)
+	local UDim2 = k.UDim2
+	h.Size = UDim2.new(0.6, 0, 0, StoreCard.HEADING)
+	h.BackgroundTransparency, h.Rotation = 0, -1
+	k.skin(h, "kraft", env.theme.radius.small)
+	k.make("UIPadding", { PaddingLeft = env.rbx.UDim.new(0, 12) }, h)
+	return h
+end
+
+-- The hero banner: the featured pass on a deep-sky sheet fading to sky, with its ribbon.
+function StoreCard.hero(env: Env, e: any, emblem: any): any
+	local card = body(env, e, emblem, "skyDeep", StoreCard.HERO)
+	local k, rbx = card.kit, env.rbx
+	-- UIGradient multiplies the fill, so the sheet goes white and the gradient carries the
+	-- colour: deep sky easing a little lighter toward the buy button, chalk text still >= 4.5:1.
+	card.frame.BackgroundColor3 = rbx.Color3.fromHex(k.tokens.chalk)
+	local light = env.theme.mix(k.tokens.skyDeep, k.tokens.sky, StoreCard.HERO_FADE)
+	k.make("UIGradient", {
+		Color = rbx.ColorSequence.new(
+			rbx.Color3.fromHex(k.tokens.skyDeep),
+			rbx.Color3.fromHex(light)
+		),
+	}, card.frame)
+	local ribbon = k.text(card.column, "label", "premium", env.store.TEXT.featured, 26)
+	local UDim2 = k.UDim2
+	ribbon.Size, ribbon.Rotation = UDim2.new(0.5, 0, 0, 26), -3
+	ribbon.BackgroundTransparency, ribbon.TextXAlignment = 0, rbx.Enum.TextXAlignment.Center
+	k.skin(ribbon, "premium", env.theme.radius.small, env.theme.stroke.regular)
+	local name = k.text(card.column, "heading", "skyDeep", e.name, 40)
+	name.LayoutOrder = 2
+	k.make(
+		"UIStroke",
+		{ Color = rbx.Color3.fromHex(k.tokens.ink), Thickness = env.theme.stroke.regular },
+		name
+	)
+	k.text(card.column, "body", "skyDeep", e.line, 22).LayoutOrder = 3
+	k.text(card.column, "body", "skyDeep", e.term, 20).LayoutOrder = 4
 	return card
 end
 
