@@ -38,8 +38,8 @@ end
 -- Where (dx, dz) studs from the player falls on the north-up card, 0..1 each way with the player
 -- at the middle. `pin` holds a farther point on the card's rim (EDGE inside), on its bearing;
 -- without it a point past RANGE comes back nil. The second value says it was pinned.
-function MiniMap.project(dx: number, dz: number, range: number, pin: boolean?)
-	local u, v = dx / (2 * range), dz / (2 * range)
+function MiniMap.project(dx: number, dz: number, pin: boolean?): (number?, number?, boolean)
+	local u, v = dx / (2 * MiniMap.RANGE), dz / (2 * MiniMap.RANGE)
 	local reach = math.max(math.abs(u), math.abs(v))
 	if reach <= 0.5 then
 		return 0.5 + u, 0.5 + v, false
