@@ -76,4 +76,10 @@ function ToastStack.visible(stack: Stack): { Toast }
 	return out
 end
 
+-- The kind of the top toast, the only one whose text reads (ToastCard), or nil when none shows.
+function ToastStack.top(stack: Stack): string?
+	local top = ToastStack.visible(stack)[1]
+	return if top then top.kind else nil
+end
+
 return table.freeze(ToastStack)

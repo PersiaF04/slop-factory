@@ -1398,7 +1398,24 @@ end
 -- "event" multiplier for training. The banner counts down to its end or its next start
 -- (events only; nothing on a purchase ever counts down).
 Rules.GUST = { every = 3600, lasts = 600, boost = 1 }
-Rules.EVENT_RIBBON = 8 -- seconds the event ribbon shows after it changes, then it hides
+Rules.EVENT_RIBBON = 8 -- seconds the event ribbon reads on top after it changes, then it hides
+
+-- The event ribbon's clock (#1562): it counts only the seconds the ribbon was the top toast,
+-- so a raid countdown above it (both start on the hour) never uses up its EVENT_RIBBON. A new
+-- key (the event starting or ending) restarts it; returns the clock and whether to show.
+export type RibbonClock = { key: string, seen: number, at: number }
+function Rules.ribbonClock(
+	clock: RibbonClock?,
+	key: string,
+	now: number,
+	onTop: boolean
+): (RibbonClock, boolean)
+	local seen = 0
+	if clock and clock.key == key then
+		seen = clock.seen + (if onTop then now - clock.at else 0)
+	end
+	return { key = key, seen = seen, at = now }, seen < Rules.EVENT_RIBBON
+end
 Rules.ZONE_ROUTE = false -- the zone bar as the #1205 kite route; off: one continuous bar (Persia, 12-26)
 Rules.EVENT_TEXT = { on = "Gust Hour! x%d %s for %d:%02d", soon = "Next Gust Hour in %d min" }
 -- The Tempest weekend event's HUD strings (#981): a short name for the notice line (the
