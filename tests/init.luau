@@ -349,6 +349,7 @@ local SPECS = {
 	Achievements = require("./Achievements.spec"),
 	UiAchievementCard = require("./UiAchievementCard.spec"),
 	UiAchievementToast = require("./UiAchievementToast.spec"),
+	UiAchievementLog = require("./UiAchievementLog.spec"),
 	GoalIcons = require("./GoalIcons.spec"),
 	GoalRail = require("./GoalRail.spec"),
 	Spring = require("./Spring.spec"),
