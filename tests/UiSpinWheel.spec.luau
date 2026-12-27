@@ -10,7 +10,7 @@ local function fakes()
 	local rbx = {
 		Instance = {
 			new = function(class: string)
-				local inst = { ClassName = class }
+				local inst = { ClassName = class, Rotation = 0 }
 				table.insert(made, inst)
 				return inst
 			end,
@@ -27,14 +27,47 @@ local function fakes()
 	return rbx, made
 end
 
+-- Deps on fakes: a hand-cranked clock and PreRender, a spawned rim loop run on demand.
+local function deps(rbx: any, enabled: boolean)
+	local d: any = { rbx = rbx, tokens = Theme.base, Theme = Theme, Roulette = Roulette }
+	d.labels, d.phone, d.parent, d.now, d.sounds =
+		{ "1", "2", "3", "4", "5", "6", "7", "8" }, true, {}, 0, {}
+	d.motion = {
+		enabled = function()
+			return enabled
+		end,
+	}
+	d.sfx = {
+		play = function(cue)
+			table.insert(d.sounds, { cue, d.now })
+		end,
+	}
+	d.clock = function()
+		return d.now
+	end
+	d.shown = function()
+		return true
+	end
+	d.spawn = function(fn)
+		d.rim = fn
+	end
+	d.onStep = function(fn)
+		d.step = fn
+		return function()
+			d.step = nil
+		end
+	end
+	return d
+end
+
 return function(t)
 	t.test("a labelled, pegged wedge per prize that reads on its colour", function()
 		local rbx, made = fakes()
 		local labels = { "100", "200", "300", "500", "800", "1.2K", "2.5K", "6K" }
 		local parent = {}
-		local deps = { rbx = rbx, tokens = Theme.base, Theme = Theme, Roulette = Roulette }
-		deps.parent, deps.labels, deps.phone = parent, labels, true
-		local wheel = SpinWheel.mount(deps :: any)
+		local d = deps(rbx, true)
+		d.parent, d.labels = parent, labels
+		local wheel = SpinWheel.mount(d)
 		t.expect(wheel.root.Parent == parent and wheel.root.Name == "Roulette", "mounted")
 		local count, texts = {}, {}
 		for _, inst in made do
@@ -48,6 +81,61 @@ return function(t)
 		end
 		t.expect(table.concat(texts, ",") == table.concat(labels, ","), "labels in wedge order")
 		t.expect(count.UIGradient == #labels, "one painted half-disc per wedge")
-		t.expect(count.Frame == 6 + 3 * #labels, "sheet, rim, face, 2 halves, paint, seams, pegs")
+		local fixed = 6 + 3 * #labels -- sheet, rim, face, 2 halves, paint, seams, pegs
+		t.expect(count.Frame == fixed + Roulette.BULBS + 5, "plus bulbs, needle, shaft, tip, hub")
+	end)
+
+	t.test("spins out to the server's wedge, clicking slower, then lets go of PreRender", function()
+		local rbx, made = fakes()
+		local d = deps(rbx, true)
+		local wheel, landed = SpinWheel.mount(d), 0
+		wheel.spin(6, function()
+			landed += 1
+		end)
+		t.expect(wheel.busy() and d.step, "spinning on PreRender")
+		while d.step do
+			d.now += 1 / 60
+			d.step(1 / 60)
+		end
+		for _, inst in made do
+			if inst.ZIndex == 30 then
+				t.expect(Roulette.wedge(inst.Rotation, 8) == 6, "the needle rests on wedge 6")
+			end
+		end
+		t.expect(landed == 1 and not wheel.busy(), "done once, then idle")
+		local gaps = {}
+		for i = 2, #d.sounds do
+			gaps[i - 1] = d.sounds[i][2] - d.sounds[i - 1][2]
+			t.expect(gaps[i - 1] >= Roulette.MIN_TICK - 1e-9, "clicks are throttled")
+		end
+		t.expect(#gaps > 10 and gaps[#gaps] > 4 * gaps[1], "the clicks slow down")
+	end)
+
+	t.test("reduced motion: lands at once, and the rim holds still", function()
+		local rbx, made = fakes()
+		local d = deps(rbx, false)
+		local wheel, landed = SpinWheel.mount(d), false
+		wheel.spin(2, function()
+			landed = true
+		end)
+		t.expect(landed and not d.step and #d.sounds == 0, "no spin, no clicks")
+		local beats = 0
+		d.wait = function()
+			beats += 1
+			wheel.root.Parent = if beats > 3 then nil else d.parent
+		end
+		d.rim()
+		local bulb = 0
+		for _, inst in made do
+			if inst.ZIndex == 5 then
+				bulb += 1
+				local on = inst.BackgroundColor3 == string.lower(Theme.base.premium)
+				t.expect(
+					on == Roulette.lit(bulb, 0, "still"),
+					`bulb {bulb} holds the still pattern`
+				)
+			end
+		end
+		t.expect(beats == 4 and bulb == Roulette.BULBS, "the loop ends with the wheel")
 	end)
 end
