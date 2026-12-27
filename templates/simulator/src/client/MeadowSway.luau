@@ -68,8 +68,9 @@ function MeadowSway.mount(motion: any, Device: any)
 			for dx = -span, span do
 				for dz = -span, span do
 					local size = Meadow.TUNING.cell
-					local cell = cells[Meadow.cell(eye.X + dx * size, eye.Z + dz * size)]
-					for part in cell or {} do
+					local key = Meadow.cell(eye.X + dx * size, eye.Z + dz * size)
+					local cell: { [BasePart]: true } = cells[key] or {}
+					for part in cell do
 						local d = (part.Position - eye).Magnitude
 						if d < reach then
 							table.insert(candidates, { part = part, distance = d })
@@ -92,7 +93,8 @@ function MeadowSway.mount(motion: any, Device: any)
 		end
 		picked = {}
 		for part in keep do
-			if wrote[part] == nil or part.CFrame ~= wrote[part] then
+			local mark = wrote[part]
+			if not mark or part.CFrame ~= mark then
 				rest[part] = part.CFrame -- newly picked, or the server moved it
 			end
 			table.insert(picked, part)
