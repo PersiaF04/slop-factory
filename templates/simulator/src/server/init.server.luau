@@ -63,6 +63,7 @@ local Social = require(Framework.Social)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
+local PerkTree = require(ReplicatedStorage.Simulator.PerkTree)
 local World = require(script.World)
 local Rush = require(script.Rush)
 local Pinata = require(script.Pinata)
@@ -316,7 +317,11 @@ local eggIsPaid = Rules.isPaid(Config, Config.egg.currency)
 local function luck(player: Player): number
 	return Rules.luck(Config, function(passId)
 		return passes.owns(player, passId)
-	end) + perksOfData(saves.get(player)).eggLuck
+	end) + perksOfData(saves.get(player)).eggLuck + PerkTree.bonus(
+		Config,
+		saves.get(player),
+		"luck"
+	)
 end
 
 -- Live ops: the egg-sized daily streak pays on a ClaimStreak tap (StreakSync out) and
@@ -683,6 +688,9 @@ task.spawn(function()
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
+				for _, node in PerkTree.nodes(Config) do -- the perk tree's levels (#1179), for display
+					player:SetAttribute(`Perk_{node.id}`, PerkTree.level(saved, node))
+				end
 				for _, egg in Rules.eggs(Config) do -- each egg's own pity meter
 					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
 					-- What a tap pays now: the shop card's price and affordability (#888)
@@ -2029,6 +2037,33 @@ remote("Upgrade", {}, function(player, data)
 		end
 	end
 end)
+
+-- Perk tree (#1179): the intent names the node, so a repeated tap never buys the next one;
+-- PerkTree.buy checks it is open and charges the spec's currency.
+do -- scoped: frees top-level local registers (Luau allows 200)
+	local perkIds = {}
+	for _, node in PerkTree.nodes(Config) do
+		table.insert(perkIds, node.id)
+	end
+	remote("BuyPerk", { Validate.oneOf(perkIds) }, function(player, data, id)
+		local node = PerkTree.node(Config, id) :: PerkTree.Node
+		local cost = PerkTree.cost(node, PerkTree.level(data, node))
+		if PerkTree.buy(Config, economy, player, data, id) then
+			local currency, level = (Config :: any).perkTree.currency, PerkTree.level(data, node)
+			player:SetAttribute(`Perk_{id}`, level)
+			analytics.economy(
+				player,
+				"Sink",
+				currency,
+				cost,
+				economy:balance(data, currency),
+				"PerkTree",
+				id
+			)
+			analytics.custom(player, "PerkBought", level)
+		end
+	end)
+end
 
 remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
