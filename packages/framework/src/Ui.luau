@@ -1,7 +1,7 @@
 --!strict
 -- Styled HUD primitives (#778): every game builds buttons, pills and panels from a Theme
 -- instead of hand-rolled Frames, so the whole factory shares one look — chunky rounded
--- gradient buttons with a dark stroke and drop shadow, pill counters, card panels.
+-- gradient buttons with a dark stroke (no drop shadow), pill counters, card panels.
 -- `env` carries { rbx = the roblox stdlib, theme = Theme.fromSpec(...), tweens = TweenService
 -- or nil in specs, on = (node, event, fn) or nil to Connect the real signal, reducedMotion =
 -- () -> the player's Accessibility setting, or nil }. Lune has no
@@ -120,23 +120,19 @@ local function lively(env: Env, node: any)
 	end)
 end
 
--- Chunky gradient button: label (or icon left of it, or a centred icon alone) on a 4 px
--- darker shadow frame.
+-- Chunky gradient button: label (or icon left of it, or a centred icon alone). No drop
+-- shadow (Persia, 12-27: "genuine ai slop"); the press scale is the feedback.
 function Ui.button(env: Env, opts: { text: string, icon: string?, onTap: (() -> ())? }): (any, any)
 	local rbx, theme = env.rbx, env.theme
-	local wrap = rbx.Instance.new("Frame") -- the shadow, so the button can sink onto it
+	local wrap = rbx.Instance.new("Frame") -- the slot-sized holder the press scales inside
 	wrap.BackgroundTransparency = 1
-	local shadow = rbx.Instance.new("Frame")
-	face(env, shadow, Theme.shade(theme.primary, 0.45), theme.corner)
-	shadow.Size, shadow.Position = rbx.UDim2.new(1, 0, 1, 0), rbx.UDim2.fromOffset(0, theme.shadow)
-	shadow.Parent = wrap
 	local b = rbx.Instance.new("TextButton")
 	face(env, b, theme.primary, theme.corner)
-	b.Size = rbx.UDim2.new(1, 0, 1, -theme.shadow)
+	b.Size = rbx.UDim2.new(1, 0, 1, 0)
 	-- Centred, so the press (lively's UIScale) shrinks it toward its middle, not its corner.
 	if rbx.Vector2 then
 		b.AnchorPoint = rbx.Vector2.new(0.5, 0.5)
-		b.Position = rbx.UDim2.new(0.5, 0, 0.5, -theme.shadow / 2)
+		b.Position = rbx.UDim2.new(0.5, 0, 0.5, 0)
 	end
 	b.Text = opts.text
 	ink(env, b, "body")

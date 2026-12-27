@@ -1,6 +1,6 @@
 --!strict
 -- One event chip (#1188, part of the #1175 UI upgrade), built once and reused by ChipStack:
--- a paper pill lifted off an offset ink shadow, with an ink rim (Theme tokens), and inside it
+-- a flat paper pill (no drop shadow), with an ink rim (Theme tokens), and inside it
 -- one row — a square seat for the event's medallion (its coin overhangs the chip's edge), the
 -- label filling the middle and the timer on a pill tag on the right, cut from the medallion's
 -- colour. Fixed label-role text, never TextScaled, 14 or more on a phone; only Scale and
@@ -52,16 +52,7 @@ function ChipCard.new(d: any, i: number): Chip
 	local chip =
 		new("Frame", { Name = `EventChip{i}`, BackgroundTransparency = 1, Visible = false }, nil)
 	new("UISizeConstraint", { MaxSize = rbx.Vector2.new(ChipCard.WIDTH, math.huge) }, chip)
-	local shadow = new("Frame", {
-		Name = "Shadow",
-		Size = UDim2.fromScale(1, 1),
-		Position = UDim2.new(0, 0, 0, 3), -- device-check: ignore (the lifted sheet's drop)
-		BackgroundColor3 = hex("ink"),
-		BackgroundTransparency = 0.6,
-		BorderSizePixel = 0,
-	}, chip)
-	new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, shadow)
-	local card = new("Frame", { -- the paper sheet, a pill lifted off its ink shadow
+	local card = new("Frame", { -- the paper sheet, a flat pill
 		Name = "Card",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = hex("paper"),

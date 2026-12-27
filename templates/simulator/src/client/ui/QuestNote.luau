@@ -1,5 +1,5 @@
 --!strict
--- One pinned quest note on the hub notice board (#1180): a cream slip on a soft shadow, a sky
+-- One pinned quest note on the hub notice board (#1180): a flat cream slip, a sky
 -- pin, a drawn reward glyph and amount, the goal, a spring bar and a green Claim; claimed, it
 -- fades under a red ink stamp. set() shows what the server synced; onClaim only asks.
 -- deps: rbx, theme (shared/Theme), motion, text (Rules.QUEST_TEXT), phone, activated.
@@ -17,9 +17,6 @@ function QuestNote.new(deps: any, o: { onClaim: (any) -> () })
 	local left = math.floor(h * 0.62) + 26 -- the goal column starts past the glyph
 	local frame = k.box(nil)
 	frame.Name, frame.Size = "QuestNote", UDim2.new(1, 0, 0, h)
-	local shadow = k.box(frame, K.ink, T.radius.small)
-	shadow.Size, shadow.BackgroundTransparency = UDim2.fromScale(1, 1), 0.75
-	k.at(shadow, 0, 0, 0, 3, 0, 5)
 	local paper = k.box(frame, K.paper, T.radius.small, T.stroke.regular)
 	paper.Size = UDim2.fromScale(1, 1)
 	local grain = r.Instance.new("UIGradient")

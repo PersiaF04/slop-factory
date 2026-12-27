@@ -47,7 +47,7 @@ function ActionGlow.attach(d: Deps, tile: any): any
 		Size = UDim2.fromScale(1 + ActionGlow.HALO, 1 + ActionGlow.HALO * 2),
 		BackgroundColor3 = hex("premium"),
 		BackgroundTransparency = 1,
-		ZIndex = 0, -- behind the kraft shadow and the face
+		ZIndex = 0, -- behind the face
 	}, tile.wrap)
 	round(halo)
 	local strip = inst("Frame", {

@@ -67,9 +67,7 @@ function SpinWheel.mount(d: Deps)
 		{ AspectRatio = 1, DominantAxis = rbx.Enum.DominantAxis.Height },
 		root
 	)
-	-- The shadow underneath (nudged down) gives the depth; then the purple rim in a gold ring.
-	local sheet = disc(1, Theme.mix(tokens.kraft, tokens.ink, 0.5), root, 1)
-	sheet.Position = UDim2.fromScale(0.5, 0.53) -- device-check: ignore (the offset sheet under the rim)
+	-- The purple rim in a gold ring, flat (no drop shadow under it, Persia 12-27).
 	local rim = disc(0.97, tokens.kraft, root, 2)
 	new("UIStroke", { Color = hex(tokens.premium), Thickness = Theme.stroke.bold }, rim)
 	-- The face spins inside a CanvasGroup: it rotates as one picture, so the half-disc clipping

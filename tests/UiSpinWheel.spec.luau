@@ -91,7 +91,7 @@ return function(t)
 		t.expect(table.concat(texts, ",") == table.concat(labels, ","), "labels in wedge order")
 		t.expect(count.UIGradient == #labels, "one painted half-disc per wedge")
 		t.expect(count.CanvasGroup == 1, "the face turns as one picture")
-		local fixed = 6 + 4 * #labels -- root, sheet, rim, face, 2 halves, paint, seam+holder, pegs
+		local fixed = 5 + 4 * #labels -- root, rim, face, 2 halves, paint, seam+holder, pegs
 		t.expect(count.Frame == fixed + Roulette.BULBS + 3, "plus bulbs, pointer, hub, hub gold")
 	end)
 
