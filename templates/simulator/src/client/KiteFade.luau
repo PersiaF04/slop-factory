@@ -108,10 +108,12 @@ function KiteFade.mount(o: Options)
 						big.Magnitude / 2,
 						View.TUNING.petNear
 					)
+					-- The Critters setting is a floor of its own: Hide hides every critter.
 					local own = watch(pet)
+					local pick = View.goal(View.mode(saved.critters, false), near)
 					own.alpha = math.max(
 						entry.alpha,
-						View.step(own.alpha, View.goal(mode, near), dt, instant)
+						View.step(own.alpha, math.max(View.goal(mode, near), pick), dt, instant)
 					)
 					paint(pet, own)
 				end

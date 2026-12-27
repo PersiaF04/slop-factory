@@ -191,6 +191,17 @@ return function(t)
 		t.expect(#fired == 3 and data.settings.effects == "lite", "only known effects levels")
 	end)
 
+	t.test("critters: Show by default and for older saves, only known views", function()
+		t.expect(Accessibility.defaults().critters == "show")
+		t.expect(Accessibility.get({ settings = { reducedMotion = true } }).critters == "show")
+		local data = { settings = Accessibility.defaults() }
+		t.expect(Accessibility.set(data, "critters", "hide") and data.settings.critters == "hide")
+		t.expect(
+			not Accessibility.set(data, "critters", "gone") and data.settings.critters == "hide"
+		)
+		t.expect(not Accessibility.set(data, "critters", true), "a view, not a boolean")
+	end)
+
 	t.test("effects: auto by default, kept by older saves, refused unless known (#1146)", function()
 		t.expect(Accessibility.defaults().effects == "auto")
 		t.expect(Accessibility.get({ settings = { reducedMotion = true } }).effects == "auto")

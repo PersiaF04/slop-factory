@@ -22,6 +22,7 @@ KiteView.TUNING = table.freeze({
 KiteView.STRINGS = table.freeze({
 	otherKites = "Other kites",
 	myKite = "My kite",
+	critters = "Critters",
 	show = "Show",
 	faded = "Faded",
 	hide = "Hide",
@@ -47,6 +48,12 @@ end
 function KiteView.label(saved: any, mine: boolean, strings: typeof(KiteView.STRINGS)?): string
 	local s: any = strings or KiteView.STRINGS
 	return `{if mine then s.myKite else s.otherKites}: {s[KiteView.mode(saved, mine)]}`
+end
+
+-- "Critters: Faded": the Settings row for every critter (its modes are the other kites').
+function KiteView.critterLabel(saved: any, strings: typeof(KiteView.STRINGS)?): string
+	local s: any = strings or KiteView.STRINGS
+	return `{s.critters}: {s[KiteView.mode(saved, false)]}`
 end
 
 type Vec = { X: number, Y: number, Z: number }
