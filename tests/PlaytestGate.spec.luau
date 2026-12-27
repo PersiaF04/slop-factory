@@ -48,6 +48,38 @@ return function(t)
 		end
 	end)
 
+	t.test(
+		"simulator and Kite Rush meet onboarding bars: reward <=10s, hatch <=60s, zone <=5m, return skips tour",
+		function()
+			local Onboarding = require("../packages/framework/src/Onboarding")
+			local Tour = require("../templates/simulator/src/shared/Tour")
+			local sim = template("simulator")
+			local cases = {
+				simulator = sim,
+				["kite-rush"] = {
+					Config = require("../games/kite-rush/Config"),
+					Rules = sim.Rules,
+					Bot = sim.Bot,
+				},
+			}
+			for label, entry in cases do
+				local metrics = Harness.metrics(FRAMEWORK, entry)
+				local flow = Onboarding.new(
+					{ steps = Tour.steps(entry.Config), nextGoal = Tour.nextGoal(entry.Config) },
+					{
+						analytics = { custom = function() end, onboarding = function() end },
+						grant = function() end,
+					}
+				)
+				flow.start("returning", true)
+				local view = flow.view("returning")
+				local skipped = view.done and view.hint == nil and view.step == nil
+				local failures = FRAMEWORK.Playtest.checkOnboarding(metrics, skipped)
+				t.expect(#failures == 0, `{label}: {table.concat(failures, "; ")}`)
+			end
+		end
+	)
+
 	t.test("every bot game's report carries its R01 first-reward line", function()
 		for _, name in BOTS do
 			local metrics = Harness.metrics(FRAMEWORK, template(name))

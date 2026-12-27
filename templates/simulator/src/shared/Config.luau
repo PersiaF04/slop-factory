@@ -12,7 +12,7 @@ return {
 	train = { currency = "Breeze", base = 1, cooldown = 0.2, gust = false },
 	zones = {
 		{ id = "meadow", name = "Meadow", cost = 0, bonus = 0 },
-		{ id = "cliffs", name = "Windy Cliffs", cost = 5000, bonus = 1 },
+		{ id = "cliffs", name = "Windy Cliffs", cost = 2000, bonus = 1 },
 		{ id = "peak", name = "Storm Peak", cost = 250000, bonus = 4 },
 	},
 	rebirth = {
@@ -178,7 +178,7 @@ return {
 			},
 		},
 	},
-	egg = { name = "Breeze Egg", currency = "Breeze", cost = 500 },
+	egg = { name = "Breeze Egg", currency = "Breeze", cost = 500, first = 40 },
 	-- Framework LiveOps (#335) pays the daily streak in egg-sized steps (day 1 is a free egg).
 	liveops = {
 		streak = {
