@@ -311,6 +311,7 @@ local SPECS = {
 	GoalRail = require("./GoalRail.spec"),
 	Spring = require("./Spring.spec"),
 	StatusScreens = require("./StatusScreens.spec"),
+	UiGoalCard = require("./UiGoalCard.spec"),
 	UiGoalCardArt = require("./UiGoalCardArt.spec"),
 	UiGate = require("./UiGate.spec"),
 	LeaderboardPanel = require("./LeaderboardPanel.spec"),
