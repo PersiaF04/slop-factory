@@ -41,6 +41,8 @@ Analytics.CUSTOM = {
 	"PartyInServer",
 	"RarePull",
 	"IndexZoneComplete",
+	"AchievementUnlocked",
+	"AchievementsEarned",
 	"SettingChanged",
 	"SessionUnder3m",
 	"Session3to8m",
