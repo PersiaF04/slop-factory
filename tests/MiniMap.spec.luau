@@ -82,14 +82,14 @@ return function(t)
 			zones = { { x = 0, z = 0, half = 40, name = "Meadow" }, { x = 200, z = 0, half = 40 } },
 			thermals = { { x = 0, z = -60 }, { x = 0, z = 60 } },
 			chests = { { x = 30, z = -30, ready = true }, { x = 9000, z = 0 } },
-			objective = { id = "c", x = 1000, z = 0 },
+			objective = { id = "c", name = "Storm Peak", x = 1000, z = 0 },
 		}
 		local card = MiniMap.view(w, false)
 		t.expect(card.heading == 0 and card.zones[1].here and not card.zones[2].here, "zones")
 		t.expect(#card.thermals == 2 and #card.chests == 1 and card.chests[1].ready, "in range")
 		local o = card.objective
 		t.expect(o.id == "c" and near(o.u, 1 - MiniMap.EDGE) and o.text == "1K studs", "pinned")
-		t.expect(card.zones[1].name == "Meadow", "the card names its zones")
+		t.expect(card.zones[1].name == "Meadow" and o.name == "Storm Peak", "the card's names")
 		local strip = MiniMap.view(w, true)
 		t.expect(#strip.zones == 0 and #strip.ticks == 11, "the strip has ticks, no pads")
 		t.expect(#strip.thermals == 1 and near(strip.thermals[1], 0.5), "the one behind is off")
