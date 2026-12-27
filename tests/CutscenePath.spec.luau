@@ -141,4 +141,19 @@ return function(t)
 		)
 		t.expect(CutscenePath.sample(path, CutscenePath.duration(path)).done)
 	end)
+
+	t.test("the letterbox eases in and out over the path and snaps when reduced", function()
+		local function ease(f)
+			return f
+		end
+		t.expect(CutscenePath.letterbox(PATH, 0, 0.5, ease) == 0, "closed at the start")
+		t.expect(CutscenePath.letterbox(PATH, 0.25, 0.5, ease) == 0.5, "half in")
+		t.expect(CutscenePath.letterbox(PATH, 3, 0.5, ease) == 1, "shut through the middle")
+		t.expect(CutscenePath.letterbox(PATH, 5.75, 0.5, ease) == 0.5, "half out")
+		t.expect(CutscenePath.letterbox(PATH, 6, 0.5, ease) == 0, "gone once done")
+		t.expect(CutscenePath.letterbox(PATH, 0, 0.5, ease, true) == 1, "reduced: snapped")
+		local card = CutscenePath.sample(PATH, 4)
+		t.expect(CutscenePath.text(card) == "New\nReady", "a name card stacks its title")
+		t.expect(CutscenePath.text(CutscenePath.sample(PATH, 1)) == "Hello")
+	end)
 end
