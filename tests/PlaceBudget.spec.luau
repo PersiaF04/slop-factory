@@ -8,7 +8,7 @@
 -- quilt — headroom for event dressing, not another map's worth.
 --
 -- Per place (#1569): kite-rush's hub, AFK and dune places each add a code-built world at
--- runtime (World, Afk, DuneWorld) and the dune server drops the map, so each place is
+-- runtime (World, Afk, DuneWorld) and the AFK and dune servers drop the map, so each place is
 -- also measured as the server builds it, against PLACES below.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -76,8 +76,8 @@ local PLACES = {
 		end,
 	},
 	afk = {
-		map = true, -- Afk.start leaves the hub map in the workspace
-		budget = { instances = 40000, parts = 40000, textures = 300 },
+		map = false, -- Afk.start drops the hub map: the island is the whole place
+		budget = { instances = 200, parts = 100, textures = 20 },
 		build = function(config: any)
 			local workspace = roblox.Instance.new("DataModel"):GetService("Workspace")
 			-- Only the island build runs: every other dep is a no-op sink.
