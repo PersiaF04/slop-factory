@@ -60,7 +60,7 @@ function HubLeaderboards.new(deps: Deps)
 		return nil
 	end
 
-	local self = { boards = boards }
+	local self = { boards = boards, logic = L }
 
 	-- Economy onChanged: a gain of the training currency adds to Top Breeze. An old save
 	-- that never counted starts from the balance it had.
