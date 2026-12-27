@@ -68,7 +68,12 @@ function CutscenePlayer.new(env: any)
 			camera.CameraType = p.cameraType
 		end
 		for name, was in p.layers do
-			layers.get(name).Enabled = was
+			local layer = layers.get(name)
+			if layer:IsA("LayerCollector") then
+				layer.Enabled = was
+			else
+				layer.Visible = was
+			end
 		end
 		local c = controls()
 		if c then
@@ -112,8 +117,12 @@ function CutscenePlayer.new(env: any)
 		local reduced = not motion.enabled()
 		local was = {}
 		for _, name in CutscenePlayer.HIDE do
-			was[name] = layers.get(name).Enabled
-			layers.get(name).Enabled = false
+			local layer = layers.get(name) -- a ScreenGui, or a Frame under SimulatorHUD's Stage
+			if layer:IsA("LayerCollector") then
+				was[name], layer.Enabled = layer.Enabled, false
+			else
+				was[name], layer.Visible = layer.Visible, false
+			end
 		end
 		playing = {
 			path = if reduced then CutscenePath.reduced(path) else path,
