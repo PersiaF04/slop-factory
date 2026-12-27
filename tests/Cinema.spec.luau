@@ -73,4 +73,21 @@ return function(t)
 		w.cinema.done("cy", true) -- twice: no hold left, nothing logged
 		t.expect(not w.cinema.held("cy") and #w.logs == 2)
 	end)
+	t.test("init.server plays every beat and frees on CutsceneDone and on leaving", function()
+		local init = require("@lune/fs").readFile("templates/simulator/src/server/init.server.luau")
+		for _, wired in
+			{
+				'cinema.play(Players:GetPlayers(), "keep"',
+				'cinema.play({ player }, "rebirth"',
+				"cutscene = cinema.play,", -- the dune place's breach (DunePlace.spec)
+				'remote("CutsceneDone", { "boolean" }',
+				"Players.PlayerRemoving:Connect(cinema.left)",
+			}
+		do
+			t.expect(string.find(init, wired, 1, true), wired)
+		end
+		for id in Cutscene.BEATS do
+			t.expect(string.find(init, `"{id}"`, 1, true) or id == "breach", id)
+		end
+	end)
 end
