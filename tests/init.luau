@@ -61,6 +61,7 @@ local SPECS = {
 	SimulatorAfkHud = require("./SimulatorAfkHud.spec"),
 	Workshop = require("./Workshop.spec"),
 	SkyRings = require("./SkyRings.spec"),
+	KiteString = require("./KiteString.spec"),
 	TangleDuel = require("./TangleDuel.spec"),
 	SimulatorTangle = require("./SimulatorTangle.spec"),
 	SkyJourney = require("./SkyJourney.spec"),
