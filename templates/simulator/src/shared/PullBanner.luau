@@ -61,11 +61,13 @@ function PullBanner.push(queue: Queue, rarities: { { name: string } }, event: an
 	if type(event) ~= "table" then
 		return false
 	end
-	local player, item, rarity = clip(event.player), clip(event.item), clip(event.rarity)
-	local rank = rankOf(rarities, rarity)
-	if not (player and item and rank and rank > 1) then -- RewardFx.isToastWorthy's rule
+	local who, what, tier = clip(event.player), clip(event.item), clip(event.rarity)
+	local found = rankOf(rarities, tier)
+	if not who or not what or not tier or not found or found <= 1 then -- RewardFx.isToastWorthy
 		return false
 	end
+	local player, item, rarity, rank =
+		who :: string, what :: string, tier :: string, found :: number
 	local waiting = queue.waiting
 	for _, banner in waiting do
 		if banner.player == player and banner.item == item then
@@ -85,7 +87,7 @@ function PullBanner.push(queue: Queue, rarities: { { name: string } }, event: an
 	end
 	local id = if type(event.id) == "string" then event.id else nil
 	local banner =
-		{ player = player, item = item, rarity = rarity :: string, id = id, count = 1, rank = rank }
+		{ player = player, item = item, rarity = rarity, id = id, count = 1, rank = rank }
 	table.insert(waiting, at, banner)
 	return true
 end
