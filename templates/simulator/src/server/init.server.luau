@@ -514,6 +514,7 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 			return event
 		end,
 		teleport = teleport,
+		analytics = analytics,
 		sky = function()
 			World.sky(Config, MapKit, {
 				Instance = Instance,
