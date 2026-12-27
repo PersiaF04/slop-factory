@@ -813,7 +813,11 @@ task.spawn(function()
 				end
 				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
-			player:SetAttribute("EggRestricted", eggIsPaid and policy.restricted(player))
+			local barred = eggIsPaid and policy.restricted(player)
+			if barred and player:GetAttribute("EggRestricted") ~= true then -- once a session (#1208)
+				analytics.custom(player, "PaidRandomRestricted", 1)
+			end
+			player:SetAttribute("EggRestricted", barred)
 			onboarding.tick(player)
 			local data = saves.get(player)
 			if data then -- catch the tour up on steps done another way, then save where it is
@@ -1177,6 +1181,8 @@ local rbx = {
 	Vector2 = Vector2,
 	NumberRange = NumberRange,
 	NumberSequence = NumberSequence,
+	UDim = UDim,
+	Font = Font,
 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
 local InsertService = game:GetService("InsertService")
@@ -1755,16 +1761,22 @@ if (Config :: any).dive then
 			end,
 		}
 	)
-	-- The two pads, once the map's markers are up: glowing discs that never collide.
+	-- The two pads, once the map's markers are up: glowing discs that never collide. A hand-built
+	-- map's own markers come first, as enterZone lands players on them.
+	local function marker(tag: string, zone: number?): Vector3?
+		local own = mapped(tag, zone)
+		local cf = if own then own.CFrame else markers() and markers().cframe(tag, zone)
+		return cf and cf.Position
+	end
 	task.spawn(function()
 		local index = table.find(zoneIds, diveSpec.from)
-		while not (markers() and markers().cframe("ZoneSpawn", index)) do
+		while not (marker("ZoneSpawn", index) and marker("Spawn")) do
 			task.wait(1)
 		end
 		local land = if diveSpec.land
 			then Vector3.new(diveSpec.land.x, diveSpec.land.y, diveSpec.land.z)
-			else (markers().cframe("Spawn") * CFrame.new(0, 0, -30)).Position -- beside spawn
-		pads.jump, pads.land = markers().cframe("ZoneSpawn", index).Position, land
+			else (marker("Spawn") :: Vector3) + Vector3.new(0, 0, 30) -- beside spawn
+		pads.jump, pads.land = marker("ZoneSpawn", index) :: Vector3, land
 		local theme = (Config :: any).theme or { primary = "#4dabf7", accent = "#ffd43b" }
 		local function disc(name: string, at: Vector3, hex: string): BasePart
 			local part = Instance.new("Part")
@@ -2172,6 +2184,9 @@ end
 -- top-3 statues around the spawn centre. The countdown ticks each second, statues each minute.
 if spawnAt then
 	local boards = SpawnBoards.build(Config, Rules, rbx, spawnHome, spawnAt)
+	local paperBoards = require(script.HubBoardsWorld) -- the hub's paper leaderboards (#1210)
+	local theme, hubLogic = require(ReplicatedStorage.Simulator.Theme), hubBoards.logic
+	local shown = paperBoards.build(rbx, theme, hubLogic, spawnHome, spawnAt)
 	local update = Rules.nextUpdate(Config)
 	workspace:SetAttribute("NextUpdateAt", update and update.at)
 	workspace:SetAttribute("NextUpdateEvent", update and update.eventId)
@@ -2209,6 +2224,16 @@ if spawnAt then
 					refreshing = true
 					task.spawn(function() -- the board read and avatar loads yield
 						pcall(SpawnBoards.statues, Rules, boards, board.top(1), statueDeps)
+						local abbreviate = Rules.abbreviate
+						pcall(
+							paperBoards.refresh,
+							rbx,
+							theme,
+							hubLogic,
+							shown,
+							hubBoards,
+							abbreviate
+						)
 						refreshing = false
 					end)
 				end
@@ -2384,9 +2409,19 @@ if #EventKites.list(Config) > 0 then
 	remote("EquipEventKite", { "string(1,40)?" }, function(player, data, id)
 		if EventKites.equip(Config, data, id) then
 			player:SetAttribute("EventKite", data.eventKite)
+			local index = 0 -- the kite's place in EventKites.all; 0 for back to the tier kite
+			for i, kite in EventKites.all(Config) do
+				index = if kite.id == id then i else index
+			end
+			analytics.custom(player, "KiteEquipped", index)
 		end
 	end)
 end
+
+-- The Kite Locker (#1191): opening it is a funnel step, counted only (rate-limited).
+remote("KiteLockerOpen", {}, function(player)
+	analytics.custom(player, "KiteLockerOpened", 1)
+end)
 
 -- Playtime gifts (#888): ClaimGift(slot) pays an open slot of this session's grid once;
 -- GiftSync sends Gifts.view on join and after each claim, mirrored to the GiftsStarted and

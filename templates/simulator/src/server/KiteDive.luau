@@ -24,7 +24,7 @@ export type Deps = {
 
 KiteDive.STAND = 8 -- studs over the pad the character's root stands when on it
 KiteDive.STILL = 0.75 -- seconds without falling that mean the character has come to rest
-KiteDive.RATE = 2 -- studs/s of fall that still counts as at rest
+KiteDive.RATE = 2 -- studs/s of movement (any way) that still counts as at rest
 
 -- How a dive stands at the sample `at`: "landed" once at rest on the target pad, "out" at rest
 -- off it, below its level or past the limit, else nil while it goes on.
@@ -40,7 +40,7 @@ function KiteDive.settle(spec: any, land: V, at: V, still: number, elapsed: numb
 end
 
 function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
-	local self, runs, ready, board = {}, {} :: { [Player]: any }, {} :: { [Player]: number }, {}
+	local self, runs, ready, dives = {}, {} :: { [Player]: any }, {} :: { [Player]: number }, {}
 
 	-- The prompt's start, beside the jump pad and off cooldown. Returns ok and why not.
 	function self.start(player: Player): (boolean, string?)
@@ -89,7 +89,7 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 			deps.pay(player, breeze)
 		end
 		local entry = { name = deps.name(player), score = DiveScore.score(result), at = now }
-		board = DiveScore.rank(spec, board, entry, now)
+		dives = DiveScore.recent(spec, dives, entry, now)
 		deps.send(player, "end", {
 			rings = run.count,
 			of = spec.rings.count,
@@ -97,7 +97,7 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 			landed = landed,
 			breeze = breeze,
 		})
-		deps.broadcast("board", board)
+		deps.broadcast("board", DiveScore.top(spec, dives))
 	end
 
 	function self.cancel(player: Player, why: string)
@@ -135,7 +135,8 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 						deps.send(player, "ring", i)
 					end
 				end
-				local resting = math.abs(at.y - last.y) < KiteDive.RATE * run.gap
+				local dx, dy, dz = at.x - last.x, at.y - last.y, at.z - last.z
+				local resting = math.sqrt(dx * dx + dy * dy + dz * dz) < KiteDive.RATE * run.gap
 				run.still = if resting then run.still + run.gap else 0
 				run.last, run.gap = at, 0
 			end
@@ -149,8 +150,8 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 
 	-- The board as it stands now (old dives dropped), for a player who joins.
 	function self.board(): { any }
-		board = DiveScore.rank(spec, board, nil, deps.now())
-		return board
+		dives = DiveScore.recent(spec, dives, nil, deps.now())
+		return DiveScore.top(spec, dives)
 	end
 
 	function self.leave(player: Player)

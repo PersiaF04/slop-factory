@@ -222,6 +222,57 @@ return function(t)
 			end
 		end
 	end)
+	t.test(
+		"the Wurm circles inside the breach pit's bowl, its rim rock clear of thermals",
+		function()
+			local WurmPath = require("../templates/simulator/src/shared/WurmPath")
+			local p, pit = DuneWorld.REGIONS.breachPit, DuneWorld.PIT
+			t.expect(
+				WurmPath.CENTRE[1] == p[1] and WurmPath.CENTRE[2] == p[2],
+				"it circles the pit"
+			)
+			local rim = math.sqrt(pit.radius ^ 2 - pit.up ^ 2)
+			for s = 0, 180, 5 do
+				local head = WurmPath.head(3, 1e9 + s)
+				t.expect(
+					math.sqrt((head.X - p[1]) ^ 2 + (head.Z - p[2]) ^ 2) < rim,
+					"inside the rim"
+				)
+				t.expect(DuneWorld.floor(head.X, head.Z) < 0, "over the bowl")
+			end
+			t.expect(
+				DuneWorld.floor(p[1], p[2]) == pit.up - pit.radius and DuneWorld.floor(0, 0) == 0
+			)
+			local roblox = require("@lune/roblox")
+			local rocks = {}
+			local terrain = setmetatable({}, {
+				__index = function(_, kind)
+					return function(_, at, r, m)
+						if kind == "FillBall" and m == Enum.Material.Rock then
+							table.insert(rocks, { at, r })
+						end
+					end
+				end,
+			})
+			local game = roblox.Instance.new("DataModel")
+			DuneWorld.build(
+				roblox,
+				game:GetService("Workspace"),
+				game:GetService("Lighting"),
+				terrain
+			)
+			t.expect(#rocks >= 8, "the rim's rock")
+			for _, rock in rocks do
+				for _, th in DuneWorld.THERMALS do
+					local gap = math.sqrt((rock[1].X - th[1]) ^ 2 + (rock[1].Z - th[2]) ^ 2)
+					t.expect(
+						gap > rock[2] + DuneWorld.THERMAL_RADIUS,
+						"a rim rock in a thermal's foot"
+					)
+				end
+			end
+		end
+	)
 	t.test("thermal glide routes reach every region from the spawn's mesa range", function()
 		local reached = {}
 		for i = 1, 6 do -- the mesa range's columns: a walk from the spawn

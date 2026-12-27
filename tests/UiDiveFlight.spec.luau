@@ -80,11 +80,11 @@ return function(t)
 		w.flight.start(AT)
 		w.fall(240)
 		local v = w.root.AssemblyLinearVelocity
-		t.expect(math.abs(v.Y + SPEC.fall.tuck) < 6, `settles near the tuck, {v.Y}`)
+		t.expect(math.abs(v.Y + SPEC.fall.tuck) < 1, `settles at the tuck, {v.Y}`)
 		t.expect(w.feel.start[1] == w.root and w.feel.f[2] > 0.8 and not w.feel.f[3], "feel")
 		w.flight.flare()
 		w.fall(240)
-		t.expect(math.abs(w.root.AssemblyLinearVelocity.Y + SPEC.fall.glide) < 4, "a glide")
+		t.expect(math.abs(w.root.AssemblyLinearVelocity.Y + SPEC.fall.glide) < 0.5, "a glide")
 		w.humanoid.FloorMaterial = roblox.Enum.Material.Grass
 		w.root.AssemblyLinearVelocity = V.zero
 		w.step(1 / 60)
