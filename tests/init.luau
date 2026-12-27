@@ -82,6 +82,7 @@ local SPECS = {
 	Workshop = require("./Workshop.spec"),
 	SkyRings = require("./SkyRings.spec"),
 	KiteString = require("./KiteString.spec"),
+	KiteView = require("./KiteView.spec"),
 	Glow = require("./Glow.spec"),
 	PerkTree = require("./PerkTree.spec"),
 	TangleDuel = require("./TangleDuel.spec"),
