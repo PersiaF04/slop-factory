@@ -8,6 +8,7 @@ local MiniMap = {}
 
 MiniMap.TEXT = table.freeze({
 	distance = "%s studs", -- the objective's pip: "1.2K studs"
+	goal = "%s  %s", -- the card's goal chip: "Storm Peak  1.2K studs"
 	north = "N",
 	east = "E",
 	south = "S",
@@ -120,7 +121,7 @@ end
 
 -- One redraw's view from a world snapshot `w`: you at (x, z) looking along `look`, the zone
 -- pads, the thermals and chests found so far and the objective's pad. The card's view holds
--- (u, v) spots; the strip's (`strip`) holds tape positions and its ticks.
+-- (u, v) spots and the zones' names; the strip's (`strip`) holds tape positions and its ticks.
 function MiniMap.view(w: any, strip: boolean): any
 	local heading = MiniMap.bearing(w.look.x, w.look.z)
 	local function spot(p: any, pin: boolean?): any
@@ -137,7 +138,7 @@ function MiniMap.view(w: any, strip: boolean): any
 		local dx, dz = z.x - w.x, z.z - w.z
 		local u, v, size = MiniMap.area(dx, dz, z.half, MiniMap.RANGE)
 		local here = math.abs(dx) <= z.half and math.abs(dz) <= z.half
-		table.insert(out.zones, { u = u, v = v, w = size, here = here })
+		table.insert(out.zones, { u = u, v = v, w = size, here = here, name = z.name })
 	end
 	for _, kind in { "thermals", "chests" } do -- behind you, a strip leaves them out
 		for _, p in MiniMap.nearest(w[kind], w.x, w.z, MiniMap.NEAR, MiniMap.RANGE) do
@@ -157,7 +158,7 @@ function MiniMap.view(w: any, strip: boolean): any
 		local d = MiniMap.distance(math.sqrt((o.x - w.x) ^ 2 + (o.z - w.z) ^ 2))
 		out.objective = if strip
 			then { id = o.id, t = at, text = d }
-			else { id = o.id, u = at.u, v = at.v, text = d }
+			else { id = o.id, u = at.u, v = at.v, text = d, name = o.name }
 	end
 	return out
 end

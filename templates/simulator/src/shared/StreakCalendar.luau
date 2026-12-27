@@ -12,8 +12,8 @@ StreakCalendar.STRINGS = table.freeze({
 	claimed = "Claimed",
 	claim = "Claim",
 	bigPrize = "Big prize",
-	nextIn = "Next ticket in",
-	ready = "Your ticket is ready",
+	nextIn = "Next reward in",
+	ready = "Today's reward is ready",
 	protected = "Streak protected",
 	freezes = "Freezes left",
 })

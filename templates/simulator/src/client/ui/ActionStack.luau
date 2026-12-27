@@ -19,6 +19,7 @@ export type Options = {
 	parent: any,
 	place: (any) -> (), -- Fit.apply at Slots.actionStack
 	watch: ((any, () -> ()) -> any)?, -- AbsoluteSize changes -> a connection
+	scale: (() -> number)?, -- the HUD's UIScale (shared/Stage), 1 when unset
 }
 
 function ActionStack.mount(o: Options)
@@ -31,10 +32,12 @@ function ActionStack.mount(o: Options)
 	local tiles: { any } = {}
 	local stack = { root = block, tiles = tiles }
 
-	-- Place the tiles in the block's current pixel size, as Scale rects.
+	-- Place the tiles in the block's current size, as Scale rects. AbsoluteSize is in screen px,
+	-- after the Stage's UIScale; the rules run in the stage's own units, where the faces' 44 pt
+	-- floor lives, so the 76 px cap and the floor agree at 1080p and up (Devin, #1562).
 	function stack.layout()
-		local size = block.AbsoluteSize
-		local w, h = size and size.X or 0, size and size.Y or 0
+		local size, s = block.AbsoluteSize, if o.scale then math.max(o.scale(), 1e-3) else 1
+		local w, h = size and size.X / s or 0, size and size.Y / s or 0
 		if w <= 0 or h <= 0 then
 			return -- not laid out yet: the size watch calls again
 		end
