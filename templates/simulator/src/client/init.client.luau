@@ -1340,6 +1340,19 @@ local journeyText = make("TextLabel", {
 	ZIndex = 3,
 }, journey)
 make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
+if not zoneRoute then -- the plain bar still opens Journey on a tap, as the route did (#1205)
+	local journeyTap = make("TextButton", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		ZIndex = 5,
+	}, journey)
+	journeyTap.Activated:Connect(function()
+		if env.openJourney then
+			env.openJourney()
+		end
+	end)
+end
 -- Per-zone HUD accents (#1214): the journey bar and its bows take the zone's tokens and
 -- cross-fade with the sky on a zone change.
 env.zoneHud = require(script.ui.ZoneHud).mount({
@@ -1699,7 +1712,7 @@ if Rules.COMBO.hud then -- off in Kite Rush: Auto already says it (Persia, 12-27
 			end,
 		}
 	)
-	Fit.apply(env.comboMeter.root, Slots.combo :: any)
+	Fit.apply(env.comboMeter.root, (Slots :: any).combo) -- no slot while `hud` is off
 	env.comboMeter.root.Parent = gui
 	player:GetAttributeChangedSignal("Combo"):Connect(function()
 		env.comboMeter.set(player:GetAttribute("Combo"))
