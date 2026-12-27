@@ -1032,6 +1032,20 @@ local function hatchTap(player: Player, data: any, eggId: string, triple: boolea
 	end
 end
 remote("HatchEgg", { eggEnum, "boolean?" }, hatchTap)
+-- The hatch reveal's funnel (#1140): each client reveal reports once whether it was skipped.
+-- Analytics only, nothing granted; counted only within HatchReveal.SEEN s of their last hatch.
+do -- scoped: no new top-level locals (Luau allows 200)
+	local HatchReveal = require(ReplicatedStorage.Simulator.HatchReveal)
+	remote("HatchSeen", { "boolean" }, function(player, _, skipped)
+		if os.clock() - (lastHatch[player] or -math.huge) <= HatchReveal.SEEN then
+			if skipped then
+				analytics.custom(player, "HatchRevealSkipped", 1)
+			else
+				analytics.custom(player, "HatchRevealWatched", 1)
+			end
+		end
+	end)
+end
 -- Auto Hatch pass: AutoHatch(true, egg) keeps hatching that egg every hatch cooldown, from
 -- anywhere, while it is in an unlocked zone and affordable (Rules.autoHatch); hatchTap keeps
 -- each player to their own cooldown, and the loop never runs faster than the shortest one.

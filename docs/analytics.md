@@ -76,6 +76,8 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `CritterReleased` | Simulator: critters one `ReleaseCritters` let go, never equipped, locked or offered ones (#1209) |
 | `RarePull` | Simulator: the rarity rank (2 = the first past the commonest) of a pull announced server-wide by the rare-pull banner |
 | `IndexZoneComplete` | Simulator: complete zone pages of the Critter Index after a hatch filled one (#1177) |
+| `HatchRevealWatched` | Simulator: 1 when a player's hatch reveal played to its end (client `HatchSeen` report, within 30 s of their hatch, #1140) |
+| `HatchRevealSkipped` | Simulator: 1 when a player skipped their hatch reveal (Skip or a tap; same report) |
 | `AchievementUnlocked` | Simulator: the place in `shared/Achievements.list` of a badge or milestone the server just stamped (#1201) |
 | `AchievementsEarned` | Simulator: the save's achievements earned so far, logged with each new one (#1201) |
 | `SettingChanged` | Simulator: the Accessibility setting a player changed, as its index in `Accessibility.KEYS` (1 text size ... 7 colour-blind cues, #1196) |
