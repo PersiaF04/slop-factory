@@ -41,26 +41,26 @@ end
 return function(t)
 	t.test("odds, pity and the hatch buttons", function()
 		local r = rig()
-		t.expect(r.rows[1].line == "Spice-Mouse 50% · ×0.8 power", r.rows[1].line)
+		t.expect(r.rows[2].line == "Spice-Mouse 50% · ×0.8 power", r.rows[2].line)
 		t.expect(
-			r.rows[5].line == "Baby Mega-Wurm 0.1% · ×5 power",
+			r.rows[6].line == "Baby Mega-Wurm 0.1% · ×5 power",
 			"the secret one's odds shown too"
 		)
 		t.expect(
-			r.rows[6].line == "Every 25th hatch: Nomad-Hawk or rarer · 25 to go",
-			r.rows[6].line
+			r.rows[7].line == "Every 25th hatch: Nomad-Hawk or rarer · 25 to go",
+			r.rows[7].line
 		)
-		r.rows[7].fn()
 		r.rows[8].fn()
+		r.rows[9].fn()
 		t.expect(
 			r.fired[1][2] == false
 				and r.fired[2][2] == true
-				and r.rows[8].line == "Hatch 3 · 4.2K Spice"
+				and r.rows[9].line == "Hatch 3 · 4.2K Spice"
 		)
 	end)
 	t.test("kite rows go Buy, Equip, Flying with the attributes", function()
 		local r = rig()
-		local thopter = r.rows[9]
+		local thopter = r.rows[10]
 		t.expect(
 			string.find(
 				thopter.line,
@@ -73,12 +73,27 @@ return function(t)
 		t.expect(thopter.action == Rules.DUNE_TEXT.buy and r.fired[1][1] == "BuyEventKite")
 		r.player:SetAttribute("EventKites", "thopter,frisbee")
 		r.store.render()
-		t.expect(r.rows[9].action == Rules.DUNE_TEXT.equip)
-		r.rows[9].fn()
+		t.expect(r.rows[10].action == Rules.DUNE_TEXT.equip)
+		r.rows[10].fn()
 		t.expect(r.fired[2][1] == "EquipEventKite" and r.fired[2][2] == "thopter")
 		r.player:SetAttribute("EventKite", "thopter")
 		r.store.render()
-		r.rows[9].fn()
-		t.expect(r.rows[9].action == Rules.DUNE_TEXT.flying and r.fired[3][2] == nil, "put away")
+		r.rows[10].fn()
+		t.expect(r.rows[10].action == Rules.DUNE_TEXT.flying and r.fired[3][2] == nil, "put away")
+	end)
+	t.test("at one hatch to go, the guaranteed roll's own odds show", function()
+		local r = rig()
+		t.expect(
+			r.rows[1].line == Rules.DUNE_TEXT.oddsTitle,
+			"the base odds are labelled per hatch"
+		)
+		r.player:SetAttribute("EventPity", 1)
+		r.store.render()
+		local line = r.rows[8].line
+		t.expect(
+			line
+				== "Next hatch is guaranteed: Nomad-Hawk 70% · Mini-Thopter 29.5% · Baby Mega-Wurm 0.5%",
+			line
+		)
 	end)
 end
