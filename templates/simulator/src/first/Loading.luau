@@ -4,7 +4,16 @@
 -- folder wires the services and timers; everything here is pure or `rbx`-injected so the
 -- Lune spec builds the same screen.
 
+local LoadingExit = require("./LoadingExit")
+local LoadingFly = require("./LoadingFly")
+local LoadingKite = require("./LoadingKite")
+local LoadingSky = require("./LoadingSky")
+
 local Loading = {}
+Loading.Sky = LoadingSky
+Loading.Kite = LoadingKite
+Loading.Exit = LoadingExit
+Loading.Fly = LoadingFly
 
 -- ReplicatedFirst runs before the theme modules finish replicating, so the paper palette
 -- and face are copied here — the classic preset's look (Theme.luau stays the reference).
@@ -29,13 +38,13 @@ Loading.TIPS = {
 -- The screen's own words in one table (#1427), so a translation swaps them in one place.
 Loading.TEXT = {
 	skip = "Skip",
+	play = "Tap to play",
 	status = "%d%%  ·  %s",
 	done = "Ready",
 	groups = { PetMeshes = "Critters", EggMeshes = "Eggs", KiteMeshes = "Kites" },
 }
 
 Loading.CAP_SECONDS = 12 -- a slow asset never blocks play
-Loading.SKIP_SECONDS = 5 -- the skip button appears this far in
 Loading.FADE_SECONDS = 0.4
 Loading.TIP_SECONDS = 3.5
 Loading.BAR_WIDTH = 240 -- px at scale 1; phones keep the card under ~90% of the width
@@ -144,6 +153,7 @@ function Loading.build(rbx: any, title: string, tip: string): any
 	local grad = rbx.Instance.new("UIGradient")
 	grad.Rotation, grad.Color = 90, rbx.ColorSequence.new(colour(P.cloud), colour(P.sky))
 	grad.Parent = sky
+	local clouds = LoadingSky.build(rbx, sky, colour(P.card), colour(P.shade))
 	-- The offset sheet under the card is the paper-stack shadow.
 	inst("Frame", {
 		Name = "CardShade",
@@ -188,7 +198,13 @@ function Loading.build(rbx: any, title: string, tip: string): any
 			Text = text,
 		}, card)
 	end
-	label("Title", rbx.UDim2.new(0, 16, 0, 18), rbx.UDim2.new(1, -32, 0, 44), 34, title)
+	local titleText =
+		label("Title", rbx.UDim2.new(0, 16, 0, 18), rbx.UDim2.new(1, -32, 0, 44), 34, title)
+	-- The logo kite sits behind the title; the hero kite flies in the sky behind the card.
+	local kites = LoadingKite.build(rbx, sky, titleText, {
+		accent = colour(P.accent),
+		outline = colour(P.outline),
+	})
 	local tipText =
 		label("Tip", rbx.UDim2.new(0, 16, 1, -56), rbx.UDim2.new(1, -32, 0, 40), 15, tip)
 	tipText.TextWrapped = true
@@ -253,14 +269,24 @@ function Loading.build(rbx: any, title: string, tip: string): any
 	inst("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, skip)
 	inst("UICorner", { CornerRadius = rbx.UDim.new(0, 8) }, skip)
 	inst("UIStroke", { Color = colour(P.outline), Thickness = 2 }, skip)
+	local play, teeth = LoadingExit.build(rbx, card, sky, Loading.TEXT.play, {
+		accent = colour(P.accent),
+		outline = colour(P.outline),
+		shade = colour(P.shade),
+		font = Loading.FONT,
+	})
 	return {
 		gui = gui,
+		play = play,
+		teeth = teeth,
 		card = card,
 		fill = fill,
 		kite = kite,
 		tip = tipText,
 		status = card:FindFirstChild("Status"),
 		skip = skip,
+		clouds = clouds,
+		kites = kites,
 	}
 end
 

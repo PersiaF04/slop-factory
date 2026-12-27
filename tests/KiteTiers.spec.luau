@@ -181,4 +181,23 @@ return function(t)
 		local old = math.tan(math.atan((9 + 2 * 2 - 3) / (4 + 12))) / math.tan(math.rad(35))
 		t.expect(old > 0.4, "the old overhead pose would fail this")
 	end)
+
+	-- #1170: your own kite filled the camera. It flies smaller, further and higher, so it covers
+	-- far less of the view, and stays within the Sky Rings reach; others' kites are unchanged.
+	t.test("your own kite flies smaller on a longer line, within ring reach", function()
+		local reach = require("../templates/simulator/src/shared/SkyRings").SKY.reach
+		for _, scale in { 1, 1.5, 2, 2.4 } do
+			local size, ahead, up = KiteTiers.fly(scale, true)
+			local was, wasAhead, wasUp = KiteTiers.fly(scale, false)
+			t.expect(was == scale and wasAhead == 18 + scale * 5 and wasUp == 2 + scale * 1.5)
+			t.expect(size < was and ahead > wasAhead and up > wasUp, `scale {scale}`)
+			t.expect(size / ahead < 0.7 * was / wasAhead, "covers far less of the view")
+			if scale <= 2 then -- the side sway reaches 10 studs; a rising gust adds 1.5
+				t.expect(
+					math.sqrt(ahead ^ 2 + 10 ^ 2 + (up + 1.5) ^ 2) <= reach,
+					`in reach {scale}`
+				)
+			end
+		end
+	end)
 end
