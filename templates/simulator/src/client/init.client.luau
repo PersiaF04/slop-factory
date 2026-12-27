@@ -207,6 +207,8 @@ local env = {
 	}),
 	kite = require(script.KiteWorld).use(motion), -- env.kite.tug(0..1) on a tap (#1137)
 }
+-- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
+require(script.WindMotes).mount(motion, Device)
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
 -- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,

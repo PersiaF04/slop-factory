@@ -70,14 +70,21 @@ function KiteString.frame(
 	}
 end
 
--- Ambient wind motes for this wind: how many a second and how fast they drift. Off (0) when
--- effects are lite, motion is reduced or the device is low end.
-function KiteString.motes(wind: number, on: boolean): { rate: number, speed: number }
+-- Ambient wind motes for this wind: how many a second and how fast they drift, and whether to
+-- clear the ones already flying (they were on at `before` a second and are now off, so none
+-- linger). Off (0) when effects are lite, motion is reduced or the device is low end.
+function KiteString.motes(
+	wind: number,
+	on: boolean,
+	before: number?
+): { rate: number, speed: number, clear: boolean }
 	local t = KiteString.TUNING
 	local w = math.clamp(wind, 0, 1)
+	local rate = if on then math.floor(t.motes * w + 0.5) else 0
 	return {
-		rate = if on then math.floor(t.motes * w + 0.5) else 0,
+		rate = rate,
 		speed = lerp(t.moteSpeed[1], t.moteSpeed[2], w),
+		clear = rate == 0 and (before or 0) > 0,
 	}
 end
 
