@@ -199,6 +199,7 @@ if Space.islands(Config)[1] then
 end
 
 -- The #1133 layers (Background / HUD / Panels / FX / Transition), handed out as env.layers.
+local Counter = require(script.ui.Counter)
 local layers = require(script.ui.Layers).new({
 	Instance = Instance,
 	Enum = Enum,
@@ -243,6 +244,7 @@ local env = {
 		TweenInfo = TweenInfo,
 		ColorSequence = ColorSequence,
 		ColorSequenceKeypoint = ColorSequenceKeypoint,
+		Font = Font,
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
@@ -895,25 +897,17 @@ for i, currency in Config.currencies do
 	if placeCurrency[currency] then
 		continue
 	end
-	local hue = if i == 1 then palette.primary else HUE.pets
-	local pill = make("Frame", {
-		Size = UDim2.new(0.5, -4, 1, 0),
-		BackgroundColor3 = Color3.fromHex(hue),
-		LayoutOrder = i,
-	}, bar)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, pill)
-	make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, pill)
-	make("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new(Color3.fromHex(Theme.lift(hue, 0.25)), Color3.fromHex(hue)),
-	}, pill)
-	local label = make("TextLabel", {
-		Size = UDim2.new(1, -16, 1, -6),
-		Position = UDim2.fromOffset(8, 3), -- device-check: ignore (inside a slot-placed card)
-		TextScaled = true,
-	}, pill)
-	make("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 14 }, label)
-	pills[currency] = label
+	-- The #1135 counter: icon + outlined number, no pill behind it.
+	local counter = Counter.new({
+		rbx = env.rbx,
+		motion = motion,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		abbreviate = Rules.abbreviate,
+		phone = Device.read().smallScreen,
+	}, { currency = currency })
+	local pill = counter.frame
+	pill.Size, pill.LayoutOrder, pill.Parent = UDim2.new(0.5, -4, 1, 0), i, bar
+	pills[currency] = counter
 	pillFrames[currency] = pill
 	if Config.event and currency == Config.event.currency then
 		staticPill = pill
@@ -944,8 +938,8 @@ local function have(currency: string): number
 end
 local refreshPrices: () -> () = function() end
 local function refreshBar()
-	for currency, label in pills do
-		label.Text = `{Rules.abbreviate(have(currency))} {currency}`
+	for currency, counter in pills do
+		counter.set(have(currency))
 	end
 	refreshPrices()
 end
