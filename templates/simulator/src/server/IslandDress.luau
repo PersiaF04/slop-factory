@@ -3,6 +3,8 @@
 -- and waterfalls spilling off its edges, so the floating islands read as rock with depth rather
 -- than flat discs. `plan` is pure and seeded (Lune specs); `build` puts it in a `Dress` model
 -- inside the island, so the Patchwork Sky tilts it with the island and its undo puts it back.
+local Landmarks = require("./Landmarks")
+
 local IslandDress = {}
 
 -- Each cliff band: studs in from the rim, studs below the grass top, and its slab height. The
@@ -202,7 +204,16 @@ function IslandDress.dress(
 		local random = MapKit.random(MapKit.seed(`{slug}/{island.model.Name}`))
 		local samples = if hub then IslandDress.HUB_SAMPLES else IslandDress.SAMPLES
 		local plan = IslandDress.plan(island.discs, others, random, samples)
-		IslandDress.build(plan, rbx, island.model)
+		local dress = IslandDress.build(plan, rbx, island.model)
+		-- Windmills and stalls (#1168) on grass left open, the waterfalls' streams included.
+		local blocked = Landmarks.blocked(island.model, island.discs[1].top)
+		local kinds = if hub then Landmarks.HUB else Landmarks.ISLAND
+		local pieces =
+			Landmarks.plan(island.discs, IslandDress.reach, blocked, others, random, kinds)
+		local sails = Landmarks.SAILS[(i - 1) % #Landmarks.SAILS + 1]
+		for _, part in Landmarks.build(pieces, rbx, dress, sails):GetDescendants() do
+			parts += if part:IsA("BasePart") then 1 else 0
+		end
 		parts += #plan.cliffs + 3 * #plan.falls
 	end
 	return parts

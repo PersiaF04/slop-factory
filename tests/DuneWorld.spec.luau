@@ -78,7 +78,7 @@ return function(t)
 				count.Moon == 2 and count.DustStorm == 8 and count.Eye == 2,
 				"two moons, storms"
 			)
-			t.expect(parts < 160, `{parts} parts`)
+			t.expect(parts < 200, `{parts} parts`)
 			t.expect(world.island.Parent == "workspace" and world.npc.Parent.Name == "DesertChosen")
 			local ridges = #DuneWorld.RIDGES * DuneWorld.RIDGE_SEGMENTS * 2
 			t.expect(
@@ -87,6 +87,8 @@ return function(t)
 			)
 			t.expect(count.Sky == 1 and count.Atmosphere == 1 and lighting.ClockTime > 18)
 			t.expect(count.HeatTint == 1, "a warm heat-haze tint")
+			local sights = count.WreckedKite == 1 and count.Caravan == 1 and count.Pool == 1
+			t.expect(sights and count.SandPlume == DuneWorld.TRAIL, "landmarks, the Wurm's trail")
 			t.expect(count.SpiceDust == #DuneWorld.THERMALS, "a dust emitter in every column")
 			t.expect(count.Ribbon == 6 * #DuneWorld.THERMALS, "three helix ribbons, two Beams each")
 		end
@@ -118,6 +120,16 @@ return function(t)
 					t.expect(not covers, `{part.Name} covers ({spot[1]}, {spot[3]})`)
 				end
 			end
+		end
+		local onSand = world.island.Dunes:GetChildren() -- every ridge and landmark on the sand
+		for _, part in world.island.Landmarks:GetDescendants() do
+			if part:IsA("BasePart") then
+				table.insert(onSand, part)
+			end
+		end
+		for _, part in onSand do
+			local at, edge = part.CFrame.Position, DuneWorld.SIZE / 2 - 8
+			t.expect(math.abs(at.X) < edge and math.abs(at.Z) < edge, `{part.Name} off the edge`)
 		end
 		-- A named tree: only Folders under the island, every part inside one.
 		for _, child in world.island:GetChildren() do

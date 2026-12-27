@@ -63,4 +63,37 @@ return function(t)
 			Landmarks.plan(discs, IslandDress.reach, blocked, others, random, Landmarks.HUB)
 		t.expect(#pieces == #Landmarks.HUB, `{#pieces} of {#Landmarks.HUB} placed`)
 	end)
+
+	t.test("the map's islands each get a windmill whose two sails turn crossed", function()
+		local file = fs.readFile("games/kite-rush/map/KiteRushMap.rbxm")
+		local zones = roblox.deserializeModel(file)[1].Zones
+		IslandDress.dress(zones, roblox, MapKit, "kite-rush")
+		for _, island in zones:GetChildren() do
+			local kinds = { Windmill = 0, Stall = 0 }
+			for _, piece in island.Dress.Landmarks:GetChildren() do
+				local kind = string.match(piece.Name, "^(%a+)_%d+$")
+				kinds[kind] += 1
+				if kind == "Windmill" then
+					local a, b = piece:FindFirstChild("Sail"), nil
+					for _, sail in piece:GetChildren() do
+						b = if sail.Name == "Sail" and sail ~= a then sail else b
+					end
+					t.expect(a:HasTag("Spin") and b:HasTag("Spin"), "the sails spin")
+					t.expect(a:GetAttribute("phase") == b:GetAttribute("phase"), "in step")
+					local across = a.CFrame.RightVector:Dot(b.CFrame.RightVector)
+					local axle = a.CFrame.UpVector:Dot(b.CFrame.UpVector)
+					t.expect(math.abs(across) < 1e-3 and axle > 0.999, "crossed on one axle")
+				else
+					local kites = 0
+					for _, kite in piece:GetChildren() do
+						kites += if kite:HasTag("Sway") then 1 else 0
+					end
+					t.expect(kites == #Landmarks.KITES, "kites sway on the stall")
+				end
+			end
+			local hub = island.Name == "1_Meadow_Hub"
+			t.expect(kinds.Windmill == (if hub then 3 else 1), `{island.Name} windmills`)
+			t.expect(kinds.Stall == (if hub then 3 else 0), `{island.Name} stalls`)
+		end
+	end)
 end
