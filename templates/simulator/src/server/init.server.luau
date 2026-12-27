@@ -2563,18 +2563,23 @@ do -- the HUD minimap (#1200): zone pads for its borders, and a once-a-session s
 end
 do -- the Minigames panel's Go (#1562): the server picks the spot; it never reads the client's
 	local GoMinigame = require(script.GoMinigame)
-	local here: string? = nil -- the asking player's zone: the obby's chest is the one there
+	-- The asking player's save and position: the obby's chest is the nearest one in a zone that
+	-- save unlocked (zoneOf goes stale after a dive lands on the hub), never a locked zone's.
+	local asker: any = {}
 	local scene = {
 		find = function(name: string): any?
+			local best, gap = nil, math.huge
 			for _, item in workspace:GetDescendants() do
-				if
-					item.Name == name
-					and (name ~= Rules.OBBY.chest or item:GetAttribute("Zone") == here)
-				then
+				if item.Name == name and name ~= Rules.OBBY.chest then
 					return item
+				elseif item.Name == name and asker.data then
+					local zone, d = item:GetAttribute("Zone"), (item.Position - asker.at).Magnitude
+					if zone and Rules.isUnlocked(Config, asker.data, zone) and d < gap then
+						best, gap = item, d
+					end
 				end
 			end
-			return nil
+			return best
 		end,
 		tagged = function(tag: string): any?
 			return CollectionService:GetTagged(tag)[1]
@@ -2594,7 +2599,8 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 			if id == "dive" and from and not (data and Rules.isUnlocked(Config, data, from)) then
 				return nil -- Storm Peak's jump pad stays behind the peak's own unlock
 			end
-			here = zoneOf[player] or zoneIds[1]
+			local root = player.Character and player.Character.PrimaryPart
+			asker = { data = data, at = if root then root.Position else Vector3.zero }
 			local pad = GoMinigame.spot(id, scene)
 			return pad and CFrame.new(pad.Position + Vector3.new(0, 5, 0)) -- just over its top
 		end,
