@@ -5,6 +5,8 @@
 -- deps: rbx, theme (shared/Theme), motion, text (Rules.QUEST_TEXT), phone, activated.
 local PaperKit = require("./PaperKit")
 local QuestNote = {}
+-- The bar runs through the middle of Claim's height: both centre on this line (Persia, 12-27).
+QuestNote.MID = 0.55
 QuestNote.HEIGHT = { phone = 84, wide = 96 } -- px at UIScale 1; the bar and Claim fit at 84
 QuestNote.STAMP_TILT = -12 -- degrees: a hand-pressed stamp, the note itself hangs straight
 
@@ -37,13 +39,13 @@ function QuestNote.new(deps: any, o: { onClaim: (any) -> () })
 	k.at(badge, 1, 1, 1, 10, 1, 8) -- the amount breaks the glyph's corner
 	k.outline(badge, T.stroke.bold)
 	local goal = k.label(paper, "label", K.ink)
-	goal.Size = UDim2.new(0.74, -left, 0.44, 0)
-	k.at(goal, 0, 0, 0, left, 0.1, 0)
+	goal.Size = UDim2.new(0.74, -left, 0.32, 0) -- two lines end above the bar
+	k.at(goal, 0, 0, 0, left, 0.08, 0)
 	goal.TextXAlignment, goal.TextWrapped, goal.TextTruncate =
 		r.Enum.TextXAlignment.Left, true, r.Enum.TextTruncate.AtEnd
 	local track = k.box(paper, T.mix(K.kraft, K.paper, 0.45), -1, T.stroke.regular)
 	track.ClipsDescendants = true -- the fill stays inside the rounded track
-	k.at(track, 0, 0, 0, left, 0.6, 0)
+	k.at(track, 0, 0.5, 0, left, QuestNote.MID, 0)
 	local fill = k.box(track, K.accent, -1)
 	local count = k.label(track, "label", K.chalk)
 	count.Size, count.ZIndex = UDim2.fromScale(1, 1), 3
@@ -53,10 +55,16 @@ function QuestNote.new(deps: any, o: { onClaim: (any) -> () })
 	end)
 	local claim = k.label(paper, "heading", K.chalk, "TextButton")
 	claim.Size = UDim2.new(0.24, 0, 0.56, 0)
-	k.at(claim, 1, 0.5, 1, -12, 0.5, 0)
+	k.at(claim, 1, 0.5, 1, -12, QuestNote.MID, 0)
 	claim.BackgroundTransparency, claim.AutoButtonColor = 0, false
 	k.corner(claim, T.radius.small)
-	k.outline(claim)
+	-- The ink edge rings the button, and the word is white SemiBold with a thin edge: a
+	-- Contextual stroke on the heading face drew a thick black blob (Persia, 12-27).
+	local edge = r.Instance.new("UIStroke")
+	edge.ApplyStrokeMode = r.Enum.ApplyStrokeMode.Border
+	edge.Thickness, edge.Color, edge.Parent = T.stroke.regular, k.hex(K.ink), claim
+	claim.FontFace = r.Font.new(T.font("label", r.Font, r.Enum).Family, r.Enum.FontWeight.SemiBold)
+	k.outline(claim, 1.5)
 	local floor, Vector2 = r.Instance.new("UISizeConstraint"), r.Vector2
 	floor.MinSize = Vector2.new(88, 44) -- a full touch target on any phone
 	floor.Parent = claim
@@ -86,7 +94,8 @@ function QuestNote.new(deps: any, o: { onClaim: (any) -> () })
 		end
 		badge.Text, goal.Text, count.Text = reward, line, `{n.got}/{n.goal}`
 		local done = n.state ~= "open"
-		local span, inset = if done then 0.74 else 1, if done then -left else -left - 16
+		-- A done note's bar stops 10 px short of Claim (0.24 wide, 12 from the edge).
+		local span, inset = if done then 0.76 else 1, if done then -left - 22 else -left - 16
 		track.Size = UDim2.new(span, inset, 0.26, 0) -- open notes run the bar to the edge
 		fill.BackgroundColor3 = k.hex(if done then K.buy else K.accent)
 		bar.set(n.fraction)
