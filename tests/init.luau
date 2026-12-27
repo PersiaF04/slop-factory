@@ -31,6 +31,7 @@ local SPECS = {
 	UiCounter = require("./UiCounter.spec"),
 	UiCritterCell = require("./UiCritterCell.spec"),
 	UiTicketArt = require("./UiTicketArt.spec"),
+	UiStreakCalendar = require("./UiStreakCalendar.spec"),
 	UiPaperPanel = require("./UiPaperPanel.spec"),
 	Zones = require("./Zones.spec"),
 	Analytics = require("./Analytics.spec"),
@@ -155,6 +156,7 @@ local SPECS = {
 	Odds = require("./Odds.spec"),
 	Panels = require("./Panels.spec"),
 	Theme = require("./Theme.spec"),
+	ShopPanel = require("./ShopPanel.spec"),
 	PaperCraft = require("./PaperCraft.spec"),
 	PaperUi = require("./PaperUi.spec"),
 	Ui = require("./Ui.spec"),
@@ -334,6 +336,7 @@ local SPECS = {
 	ZoneMap = require("./ZoneMap.spec"),
 	ShopArt = require("./ShopArt.spec"),
 	Icons = require("./Icons.spec"),
+	UiIconArt = require("./UiIconArt.spec"),
 	PullBanner = require("./PullBanner.spec"),
 }
 
