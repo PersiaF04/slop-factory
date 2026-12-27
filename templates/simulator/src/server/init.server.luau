@@ -1110,7 +1110,16 @@ end)
 
 -- The world from the spec: its art-first map (#755) when it names one that loads with every
 -- marker, else the primitive build (#723): spawn plaza, one gated area per zone climbing upward.
-local rbx = { Instance = Instance, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3 }
+-- Every engine type World uses through `rbx` (RobloxCompile.spec checks the list matches).
+local rbx = {
+	Instance = Instance,
+	Vector3 = Vector3,
+	CFrame = CFrame,
+	Color3 = Color3,
+	Enum = Enum,
+	UDim2 = UDim2,
+	Vector2 = Vector2,
+}
 rbx.UDim2, rbx.Enum = UDim2, Enum
 local InsertService = game:GetService("InsertService")
 local artDeps = {
