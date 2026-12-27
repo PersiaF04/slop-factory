@@ -2003,10 +2003,10 @@ end)
 local petsHeading = heading(petsPanel, 0, "Your critters - tap to equip")
 -- #1141: one live preview (the epic's single-viewport budget) above the floating grid.
 local petPreview = section(petsPanel, 1)
-local pets = section(petsPanel, 2)
+local pets = section(petsPanel, 3) -- under the tools strip (#1209, mounted below)
 grid(pets)
 local items, trade, seenSync = {}, nil, false
-local trading = section(petsPanel, 3)
+local trading = section(petsPanel, 4)
 local theirs = make("TextLabel", {
 	Size = UDim2.new(1, 0, 0, 44),
 	TextScaled = true,
@@ -2045,6 +2045,9 @@ local function refreshPets()
 		copies[item.id] = (copies[item.id] or 0) + 1
 	end
 	table.clear(windSways.pets)
+	-- The tools strip's sort and filters order the grid (#1209); a function-local require.
+	local order = require(script.ui.CritterShelfBar).order(items)
+	require(script.ui.CritterShelfBar).refresh(items)
 	-- The tapped critter spins on a slow turntable; the selected uid rides on a frame
 	-- attribute so it survives re-syncs without spending a chunk local. First equipped
 	-- (else first owned) is the default pick; cells keep the static thumbnail (a ViewportFrame
@@ -2134,6 +2137,9 @@ local function refreshPets()
 	end
 	renderPreview()
 	for uid, item in items do
+		if not order[uid] then
+			continue -- filtered out by the tools strip
+		end
 		local offered = trade and table.find(trade.mine, uid)
 		local name = Rules.petName(Config, item.id)
 		local pet = Rules.pet(Config, item.id)
@@ -2160,7 +2166,7 @@ local function refreshPets()
 				remotes.TradeOffer:FireServer(Rules.toggleOffer(trade.mine, uid))
 			end,
 		})
-		cell.LayoutOrder = if item.equipped then 0 else 1
+		cell.LayoutOrder = order[uid] -- worn first, then the strip's sort
 		cell.Parent = pets
 		table.insert(windSways.pets, sway)
 	end
@@ -2173,6 +2179,27 @@ local function refreshPets()
 		confirm.BackgroundColor3 = if trade.confirmed[1] then Color3.new(0.3, 0.8, 0.4) else idle
 	end
 end
+-- Inventory tools (#1209, ui/CritterShelfBar): Equip Best, sort and filter chips, capacity bar.
+require(script.ui.CritterShelfBar).mount({
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	motion = motion,
+}, {
+	parent = section(petsPanel, 2),
+	config = Config,
+	phone = Device.read().smallScreen,
+	petOf = Rules.pet,
+	colour = function(rarity: string): string
+		return RewardFx.rarityColour(Config.collection.rarities, rarity)
+	end,
+	fire = function(name: string, ...)
+		sfx.play("click")
+		local event = remotes:FindFirstChild(name) :: RemoteEvent?
+		if event then
+			event:FireServer(...)
+		end
+	end,
+	refresh = refreshPets,
+})
 -- Notices stack as paper toasts in the notice slot (#1202, client/ui/Toasts), the most urgent
 -- on top: this player's hatch reveal, a Perfect Pull, spin wins,
 -- offline earnings, the daily claim (#722). A tap dismisses the top one. Rush, Gust Hour and
