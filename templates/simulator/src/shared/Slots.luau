@@ -101,6 +101,11 @@ bar.text[2] = 2
 -- One notice at a time, under Journey and beside the pills: two wrapped lines, as tall as them.
 local notice = slot(0.53, 0.118, 0.735, 0.107, 0.5, 0, 14)
 notice.text[2] = 2
+-- Event chips (#1188): Rush, Gust Hour and the boost timers, a right-hung stack under the
+-- notice, clear of the pills and above Rebirth. A front overlay like the toast: up only while
+-- a boost or event runs (or starts within 5 min), it may sit over the hint and goal lines' ends.
+local chips = slot(0.44, 0.057, 1, 0.229, 1, 0, 19) -- icon + "Breeze x2 1:02:03"
+chips.step, chips.count, chips.overlay, chips.group = { 0, 0.058 }, 2, true, "front"
 
 return {
 	bar = bar,
@@ -111,6 +116,7 @@ return {
 	-- One at a time: reveal, rare pulls, spin, away, daily, Gust Hour. A short pill, not a
 	-- full-width bar, so it leaves the middle of the screen to the character.
 	notice = notice,
+	chips = chips,
 	hint = line(0.227, 0.058), -- OnboardingHint
 	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill under the
 	-- goal line counts down to the next gift and shows the banked pot — narrower than a

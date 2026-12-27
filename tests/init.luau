@@ -351,6 +351,7 @@ local SPECS = {
 	ZoneMap = require("./ZoneMap.spec"),
 	ShopArt = require("./ShopArt.spec"),
 	Icons = require("./Icons.spec"),
+	EventChips = require("./EventChips.spec"),
 	UiIconArt = require("./UiIconArt.spec"),
 	UiMenuIcons = require("./UiMenuIcons.spec"),
 	PullBanner = require("./PullBanner.spec"),
