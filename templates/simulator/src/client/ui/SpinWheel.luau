@@ -126,7 +126,7 @@ function SpinWheel.mount(d: Deps)
 				>= Theme.contrast(tokens.chalk, hues[i])
 			then tokens.ink
 			else tokens.chalk
-		new("TextLabel", { -- radial, reading outward, never upside down
+		new("TextLabel", { -- along the radius, never upside down
 			Size = UDim2.fromScale(0.42, 0.16),
 			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
 			Position = polar(mid, 0.3), -- device-check: ignore (on its wedge)
