@@ -1123,8 +1123,12 @@ RunService.RenderStepped:Connect(function(dt)
 		ahead = Vector3.new(ahead.X, 0, ahead.Z)
 		ahead = if ahead.Magnitude > 0.01 then ahead.Unit else Vector3.new(0, 0, -1)
 		local right = ahead:Cross(Vector3.yAxis)
+		local carryAhead, carrySide, carryUp = KiteTiers.carry(scale)
 		local goal = if player == me and gliding
-			then root.Position + ahead * 4 + Vector3.new(0, 9 + scale * 2, 0) -- overhead, carrying you
+			then root.Position
+				+ ahead * carryAhead
+				+ right * carrySide
+				+ Vector3.new(0, carryUp, 0) -- carrying you, in frame
 			else root.Position + ahead * (18 + scale * 5) + right * (7 + math.sin(
 				t * 0.7 + seed
 			) * 3) + Vector3.new(

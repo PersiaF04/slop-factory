@@ -3,6 +3,26 @@
 -- pity and hatch-1/3, then the dune kites to buy, equip or put away. Buttons only send intents.
 local DuneStore = {}
 
+-- A critter's rarity from its odds (the spec gives odds only): its word in DUNE_TEXT.tiers and
+-- the Theme token its tag sits on. Secret critters are always "secret".
+DuneStore.TIERS = {
+	{ at = 25, tier = "common", on = "kraft" },
+	{ at = 10, tier = "rare", on = "skyDeep" },
+	{ at = 1, tier = "legendary", on = "premium" },
+	{ at = 0, tier = "mythic", on = "close" },
+}
+function DuneStore.tier(critter: any): (string, string)
+	if critter.secret then
+		return "secret", "ink"
+	end
+	for _, t in DuneStore.TIERS do
+		if critter.odds >= t.at then
+			return t.tier, t.on
+		end
+	end
+	return "mythic", "close"
+end
+
 export type Deps = {
 	cards: any, -- DuneCards.start's: card, row, toggle
 	hud: any, -- DuneHud.start's: menu
@@ -32,13 +52,15 @@ function DuneStore.start(deps: Deps): any
 			end
 		end
 		local i = 0
-		local function row(line: string, action: string?, fn: (() -> ())?)
+		local function row(line: string, action: string?, fn: (() -> ())?, look: any?)
 			i += 1
-			cards.row(shop, i, line, action, fn)
+			cards.row(shop, i, line, action, fn, look)
 		end
-		row(text.oddsTitle)
+		row(text.oddsTitle, nil, nil, { heading = true })
 		for _, critter in egg.critters do
-			row(string.format(text.odds, critter.name, critter.odds, critter.power))
+			local tier, on = DuneStore.tier(critter)
+			local line = string.format(text.odds, critter.name, critter.odds, critter.power)
+			row(line, nil, nil, { tag = text.tiers[tier], tagOn = on })
 		end
 		local floor = egg.pity.atLeast
 		for _, critter in egg.critters do
@@ -64,12 +86,14 @@ function DuneStore.start(deps: Deps): any
 			end
 			row(string.format(text.pityOdds, table.concat(parts, " · ")))
 		end
+		local buy = { role = "buy" }
 		row(string.format(text.hatchOne, price(egg.cost)), text.hatchGo, function()
 			fire("HatchEventEgg", false)
-		end)
+		end, buy)
 		row(string.format(text.hatchThree, price(egg.triple)), text.hatchGo, function()
 			fire("HatchEventEgg", true)
-		end)
+		end, buy)
+		row(text.kitesTitle, nil, nil, { heading = true })
 		local owned = string.split(player:GetAttribute("EventKites") or "", ",")
 		local flying = player:GetAttribute("EventKite")
 		for _, kite in event.kites do
@@ -79,13 +103,14 @@ function DuneStore.start(deps: Deps): any
 					kite.cost
 				)}`
 			local action = if up then text.flying elseif mine then text.equip else text.buy
+			local look = { role = if up then "kraft" elseif mine then "skyDeep" else "buy" }
 			row(line, action, function()
 				if mine then
 					fire("EquipEventKite", if up then nil else kite.id)
 				else
 					fire("BuyEventKite", kite.id)
 				end
-			end)
+			end, look)
 		end
 	end
 	for _, attr in { "EventKites", "EventKite", "EventPity" } do
@@ -94,7 +119,7 @@ function DuneStore.start(deps: Deps): any
 	render()
 	deps.hud.menu("ShopButton", deps.slots.duneShop, text.shop, function()
 		cards.toggle(shop)
-	end)
+	end, "shop")
 	return { shop = shop, render = render }
 end
 
