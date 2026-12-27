@@ -31,11 +31,15 @@ function GameFeel.missing(source: string, actions: { string }): { string }
 	return gaps
 end
 
--- All client source of a template, joined.
-function GameFeel.client(template: string): string
-	local dir, parts = `templates/{template}/src/client`, {}
-	for _, file in fs.readDir(dir) do
-		table.insert(parts, fs.readFile(`{dir}/{file}`))
+-- All client source of a template, joined, client/ui/ and other folders included.
+function GameFeel.client(template: string, dir: string?): string
+	local root, parts = dir or `templates/{template}/src/client`, {}
+	for _, file in fs.readDir(root) do
+		local path = `{root}/{file}`
+		table.insert(
+			parts,
+			if fs.isDir(path) then GameFeel.client(template, path) else fs.readFile(path)
+		)
 	end
 	return table.concat(parts, "\n")
 end

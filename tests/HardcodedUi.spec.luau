@@ -34,11 +34,19 @@ return function(t)
 		if fs.isDir(client) then
 			t.test(`{template}: no new hard-coded UI text`, function()
 				local found = {}
-				for _, file in fs.readDir(client) do
-					for _, line in Localization.hardcoded(fs.readFile(`{client}/{file}`)) do
-						table.insert(found, `{file}:{line}`)
+				local function scan(dir: string, prefix: string)
+					for _, file in fs.readDir(dir) do
+						local path = `{dir}/{file}`
+						if fs.isDir(path) then
+							scan(path, `{prefix}{file}/`) -- client/ui/ and other folders
+							continue
+						end
+						for _, line in Localization.hardcoded(fs.readFile(path)) do
+							table.insert(found, `{prefix}{file}:{line}`)
+						end
 					end
 				end
+				scan(client, "")
 				local allowed = BASELINE[template] or 0
 				t.expect(
 					#found <= allowed,
