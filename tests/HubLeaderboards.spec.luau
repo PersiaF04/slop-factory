@@ -1,11 +1,13 @@
 -- The hub leaderboards' server half (#1210) on fake stores: Breeze and streaks count into the
--- save, only grown scores are written (a later one is a logged best), and leaving writes.
+-- save, only grown scores are written (a later one is a logged best), and leaving writes;
+-- friends and names are cached, and a failing service retries, then fails quiet.
 local HubBoards = require("../templates/simulator/src/shared/HubBoards")
 local HubLeaderboards = require("../templates/simulator/src/server/HubLeaderboards")
 local Leaderboards = require("../packages/framework/src/Leaderboards")
 
-local function rig()
-	local state = { writes = 0, events = {}, saves = {}, stores = {} }
+local function rig(fail: boolean?)
+	local state = { writes = 0, events = {}, saves = {}, stores = {}, lookups = 0, waits = 0 }
+	local clock = 0
 	local function open(id)
 		local data = {}
 		state.stores[id] = data
@@ -31,7 +33,26 @@ local function rig()
 				table.insert(state.events, { name = name, value = value })
 			end,
 		},
-		now = os.clock,
+		friendsOf = function()
+			assert(not fail, "HTTP 500")
+			return table.create(30, 4)
+		end,
+		infos = function(ids)
+			state.lookups += 1
+			assert(not fail, "HTTP 500")
+			local out = {}
+			for _, id in ids do
+				table.insert(out, { Id = id, DisplayName = `P{id}` })
+			end
+			return out
+		end,
+		now = function()
+			return clock
+		end,
+		wait = function(seconds)
+			state.waits += 1
+			clock += seconds
+		end,
 	})
 	return hub, state
 end
@@ -72,5 +93,26 @@ return function(t)
 			state.writes == 7 and #state.events == 2,
 			"state freed: the next write is a join write again"
 		)
+	end)
+	t.test("friends are fetched once and capped; names are batched and cached", function()
+		local hub, state = rig()
+		local player = { UserId = 1, Parent = true }
+		hub.join(player)
+		t.expect(#hub.serve.friendsOf(player) == 20, "capped at FRIENDS")
+		local names = hub.names({ 4, 5 })
+		t.expect(names["4"] == "P4" and state.lookups == 1)
+		t.expect(hub.names({ 4, 5 })["5"] == "P5" and state.lookups == 1, "cached")
+		hub.serve.onRequest(player, "topCombo")
+		t.expect(state.events[1].name == "LeaderboardViewed" and state.events[1].value == 3)
+		hub.leave(player)
+		t.expect(#hub.serve.friendsOf(player) == 0, "freed on leave")
+	end)
+	t.test("a failing service retries, then fails quiet", function()
+		local hub, state = rig(true)
+		local player = { UserId = 1, Parent = true }
+		hub.join(player)
+		t.expect(#hub.serve.friendsOf(player) == 0 and state.waits == 2)
+		t.expect(next(hub.names({ 9 })) == nil and state.lookups == 3)
+		t.expect(next(hub.names({ 9 })) == nil and state.lookups == 3, "quiet after a failure")
 	end)
 end
