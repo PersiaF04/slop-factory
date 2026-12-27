@@ -2089,7 +2089,7 @@ local function refreshPets()
 	end
 	table.clear(windSways.pets)
 	-- The tools strip's sort and filters order the grid (#1209); a function-local require.
-	local order = require(script.ui.CritterShelfBar).order(items)
+	local shelfOrder = require(script.ui.CritterShelfBar).order(items)
 	require(script.ui.CritterShelfBar).refresh(items)
 	-- The tapped critter spins on a slow turntable; the selected uid rides on a frame
 	-- attribute so it survives re-syncs without spending a chunk local. First equipped
@@ -2180,7 +2180,7 @@ local function refreshPets()
 	end
 	renderPreview()
 	for uid, item in items do
-		if not order[uid] then
+		if not shelfOrder[uid] then
 			continue -- filtered out by the tools strip
 		end
 		local offered = trade and table.find(trade.mine, uid)
@@ -2209,7 +2209,7 @@ local function refreshPets()
 				remotes.TradeOffer:FireServer(Rules.toggleOffer(trade.mine, uid))
 			end,
 		})
-		cell.LayoutOrder = order[uid] -- worn first, then the strip's sort
+		cell.LayoutOrder = shelfOrder[uid] -- worn first, then the strip's sort
 		cell.Parent = pets
 		table.insert(windSways.pets, sway)
 	end
