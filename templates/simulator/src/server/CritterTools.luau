@@ -46,16 +46,27 @@ function CritterTools.mount(deps: Deps)
 		deps.sync(player, data)
 	end)
 
-	deps.remote("LockCritter", { "string(0,16)", "boolean" }, function(player, data, uid, locked)
-		local item = data.inventory and data.inventory[uid]
-		if item and (item.locked == true) ~= locked then
-			item.locked = if locked then true else nil -- unlocked saves stay as they were
-			deps.analytics.custom(player, "CritterLocked", if locked then 1 else 0)
-			deps.sync(player, data)
-		end
-	end)
-
 	local batch = table.create(CritterShelf.BATCH, "string(0,16)?")
+	-- One tap locks (or unlocks) the whole selection: the flag, then up to BATCH uids.
+	deps.remote(
+		"LockCritters",
+		{ "boolean", table.unpack(batch) },
+		function(player, data, locked, ...)
+			local changed = 0
+			for i, uid in { ... } do
+				local item = i <= CritterShelf.BATCH and data.inventory and data.inventory[uid]
+				if item and (item.locked == true) ~= locked then
+					item.locked = if locked then true else nil -- unlocked saves stay as they were
+					changed += 1
+				end
+			end
+			if changed > 0 then
+				deps.analytics.custom(player, "CritterLocked", if locked then changed else 0)
+				deps.sync(player, data)
+			end
+		end
+	)
+
 	deps.remote("ReleaseCritters", batch, function(player, data, ...)
 		local gone = CritterShelf.releasable(data.inventory, { ... }, function(uid)
 			return deps.held(player, uid)
