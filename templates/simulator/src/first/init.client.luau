@@ -24,7 +24,7 @@ pcall(function()
 	ReplicatedFirst:RemoveDefaultLoadingScreen()
 end)
 
-local screen = Loading.build({
+local rbx = {
 	Instance = Instance,
 	UDim2 = UDim2,
 	UDim = UDim,
@@ -32,7 +32,8 @@ local screen = Loading.build({
 	Color3 = Color3,
 	ColorSequence = ColorSequence,
 	Enum = Enum,
-}, game.Name, Loading.TIPS[1])
+}
+local screen = Loading.build(rbx, game.Name, Loading.TIPS[1])
 local gui = screen.gui
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
@@ -51,13 +52,26 @@ local function setProgress(fraction: number, group: string?)
 end
 setProgress(0)
 
--- Gentle kite bob and the drifting cloud bands — skipped entirely under reduced motion.
+-- The hero kite and its string; under reduced motion they hold this first pose.
+local Kite = Loading.Kite
+local function flyHero(t: number)
+	local tilt, rise = Kite.bob(t)
+	local at = { Kite.HERO[1], Kite.HERO[2] + rise }
+	screen.kites.hero.Position = UDim2.fromScale(at[1], at[2])
+	screen.kites.hero.Rotation = 45 + tilt
+	Kite.lay(rbx, screen.kites.pieces, Kite.flutter(t, Kite.SEGMENTS, at), gui.AbsoluteSize)
+end
+flyHero(0)
+
+-- Gentle kite bob, the hero kite and the drifting cloud bands — all skipped under
+-- reduced motion, in one RenderStepped loop.
 if not reduced then
 	task.spawn(function()
 		local t = 0
 		while not done and gui.Parent do
 			t += RunService.RenderStepped:Wait()
 			screen.kite.Rotation = 45 + math.sin(t * 3) * 4
+			flyHero(t)
 			for i, band in screen.clouds do
 				local layer = Loading.Sky.LAYERS[i]
 				band.Position = UDim2.fromScale(Loading.Sky.drift(layer.speed, t), layer.y)
