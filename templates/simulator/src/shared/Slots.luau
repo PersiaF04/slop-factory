@@ -144,7 +144,22 @@ local duneShop = tap(0.26, 0.15, 0.15, 0.59, 9) -- "🛒 Shop"
 local duneQuests = tap(0.26, 0.15, 0.15, 0.75, 9) -- "📜 Quests"
 local duneCard = slot(0.94, 0.8, 0.5, 0.52, 0.5, 0.5, 30) -- over a dim backdrop; rows scroll
 local duneTrain = tap(0.3, 0.16, 0.5, 0.98, 8) -- "🌪️ Train"
-for _, s in { duneBar, duneNotice, duneBoss, duneBack, duneTrain, duneQuests, duneShop, duneCard } do
+-- The dune's compass strip (#1200) top-right beside the Spice counter: its thermals and mesa
+-- chests ride the tape on every device.
+local duneCompass = slot(0.46, 0.075, 0.98, 0.02, 1, 0, 10) -- the tape + "1.2K studs"
+for _, s in
+	{
+		duneBar,
+		duneNotice,
+		duneBoss,
+		duneBack,
+		duneTrain,
+		duneQuests,
+		duneShop,
+		duneCard,
+		duneCompass,
+	}
+do
 	s.overlay, s.group, s.dune = true, "front", true
 end
 
@@ -226,4 +241,5 @@ return {
 	duneShop = duneShop,
 	duneCard = duneCard,
 	duneTrain = duneTrain,
+	duneCompass = duneCompass,
 }
