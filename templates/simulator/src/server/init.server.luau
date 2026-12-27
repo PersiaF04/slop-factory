@@ -131,7 +131,10 @@ local social = Social.new({
 		end
 	end,
 })
-local collection = Collectibles.new(EventEgg.collection(Config)) -- with event critters (#981)
+-- With event critters (#981); those from an egg sold for Robux-bought currency are paid items.
+local collection = Collectibles.new(EventEgg.collection(Config, function(currency)
+	return Rules.isPaid(Config, currency)
+end))
 -- Rebirth milestone perks (#976): the effects a save's rebirth count holds, spec-driven.
 local function perksOfData(data: any): any
 	return RebirthPerks.forRebirths(Config, (data and data.rebirths) or 0)
@@ -1201,10 +1204,25 @@ if Config.workshop then
 	end)
 end
 
+-- Pets from a paid egg are paid items (#93): they trade only where PolicyService allows it
+-- for both players, and so do paid event critters, item by item in Trades (#1566). A failed
+-- lookup counts as not allowed and is retried next time.
+local paidTrading: { [Player]: boolean } = {}
+local function tradingAllowed(player: Player): boolean
+	if paidTrading[player] == nil then
+		local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+		if not ok then
+			return false
+		end
+		paidTrading[player] = info.IsPaidItemTradingAllowed == true
+	end
+	return paidTrading[player]
+end
 -- Pet trading: two players tap Trade near each other, offer up to Rules.TRADE.size unequipped
 -- pets, then both confirm. Trades re-checks ownership and fairness at the swap (no dupes).
 trades = Trades.new({
 	inventory = inventory,
+	paidTradingAllowed = tradingAllowed,
 	getData = saves.get,
 	-- Trade journal (#583): the swap waits until both saves hold its record.
 	persist = function(a, b)
@@ -1217,19 +1235,6 @@ trades = Trades.new({
 	maxValueRatio = Rules.TRADE.maxValueRatio,
 })
 local asked: { [Player]: Player } = {}
--- Pets from a paid egg are paid items (#93): they trade only where PolicyService allows it
--- for both players. A failed lookup counts as not allowed and is retried next time.
-local paidTrading: { [Player]: boolean } = {}
-local function tradingAllowed(player: Player): boolean
-	if paidTrading[player] == nil then
-		local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
-		if not ok then
-			return false
-		end
-		paidTrading[player] = info.IsPaidItemTradingAllowed == true
-	end
-	return paidTrading[player]
-end
 local tradeOf: { [Player]: any } = {}
 local tradeSync = Instance.new("RemoteEvent")
 tradeSync.Name = "TradeSync"
@@ -2510,8 +2515,17 @@ do -- the right-hand action stack's tap analytics (#1206): logged, throttled, no
 			local cost = Rebirth.cost(Config.rebirth, data.rebirths or 0)
 			return economy:canAfford(data, Config.rebirth.currency, cost)
 		end,
+		zoneReady = function(data) -- the first locked zone, by Rules.unlockZone's own checks
+			for _, zone in Config.zones do
+				if not Rules.isUnlocked(Config, data, zone.id) then
+					return (data.rebirths or 0) >= (zone.rebirths or 0)
+						and economy:canAfford(data, Config.train.currency, zone.cost)
+				end
+			end
+			return false
+		end,
 	})
-	remote("StackTap", { "enum(rebirth|quests|journey)" }, taps.tap)
+	remote("StackTap", { "enum(rebirth|quests|journey|zonebar)" }, taps.tap)
 	Players.PlayerRemoving:Connect(taps.leave)
 end
 do -- gamepad navigation's analytics (#1195): logged, throttled, nothing granted
