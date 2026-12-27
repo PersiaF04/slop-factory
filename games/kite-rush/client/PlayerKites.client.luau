@@ -893,12 +893,16 @@ local function showToast(tier)
 	local id = tier.sound and SoundService:GetAttribute(`sfx_{tier.sound}`)
 		or SoundService:GetAttribute("sfx_newKite")
 	if id and not SoundService:GetAttribute("sfxMuted") then
+		-- #1567: ride the SfxFader bus when the template's Sfx built one, so the toast
+		-- follows the sound-effects slider; the lone output is the pre-bus fallback.
 		local out = SoundService:FindFirstChild("KiteOut") or Instance.new("AudioDeviceOutput")
 		out.Name, out.Parent = "KiteOut", SoundService
 		local player = Instance.new("AudioPlayer")
 		player.Asset = if type(id) == "number" then `rbxassetid://{id}` else id
 		local wire = Instance.new("Wire")
-		wire.SourceInstance, wire.TargetInstance, wire.Parent = player, out, player
+		wire.SourceInstance = player
+		wire.TargetInstance = SoundService:FindFirstChild("SfxFader") or out
+		wire.Parent = player
 		player.Parent = SoundService
 		player:Play()
 		task.delay(4, player.Destroy, player)
