@@ -191,6 +191,8 @@ Patchwork.SKY = {
 	grade = { tint = { 242, 234, 255 }, Contrast = 0.12, Saturation = 0.1 },
 }
 Patchwork.SEAM = { { 120, 255, 140 }, { 190, 90, 255 } } -- neon stitches, alternating
+Patchwork.IRON, Patchwork.DECK = { 150, 155, 165 }, 14 -- the bridges' plate and studs across
+Patchwork.PROBE = 400 -- studs above and below an island's landing its ground probe looks
 
 -- The hand-built map's islands as plan nodes, from its tags: the hub is the Model holding the
 -- Spawn parts, anchored at their middle; zone k is the hub's sibling Model nearest its
@@ -275,7 +277,8 @@ function Patchwork.find(
 end
 
 -- Builds a plan into the world and returns its exact undo. Island parts are anchored, so each
--- one shifts with its island. `rbx` holds the engine types (@lune/roblox in specs).
+-- one (and each island model's pivot) shifts with its island. `rbx` holds the engine types
+-- (@lune/roblox in specs).
 function Patchwork.apply(
 	plan: any,
 	models: { [string]: { any } },
@@ -311,8 +314,11 @@ function Patchwork.apply(
 	end
 	local function build()
 		for name, move in plan.islands do
-			local parts, shift = {}, v(move.shift.x, move.shift.y, move.shift.z)
+			local parts, pivots, shift = {}, {}, v(move.shift.x, move.shift.y, move.shift.z)
 			for _, root in models[name] do
+				if root:IsA("Model") then -- its pivot too: the zone sky finds islands by it
+					table.insert(pivots, root)
+				end
 				local all = root:GetDescendants()
 				table.insert(all, root)
 				for _, part in all do
@@ -322,9 +328,31 @@ function Patchwork.apply(
 				end
 			end
 			table.insert(undos, Patchwork.save(parts, { "CFrame" }))
+			table.insert(undos, Patchwork.save(pivots, { "WorldPivot" }))
 			for _, part in parts do
 				part.CFrame += shift
 			end
+			for _, root in pivots do
+				root.WorldPivot += shift
+			end
+		end
+		-- the quilt's bridges: iron decks laid rim to rim across the torn gaps
+		for _, bridge in plan.bridges or {} do
+			local a, b =
+				v(bridge.from.x, bridge.from.y, bridge.from.z),
+				v(bridge.to.x, bridge.to.y, bridge.to.z)
+			local look = (b - a).Unit -- facing along the span, level side to side
+			local side = look:Cross(rbx.Vector3.yAxis).Unit
+			local at = rbx.CFrame.fromMatrix((a + b) / 2, side, side:Cross(look), -look)
+				* cf(0, -0.5, 0) -- its top meets both rims
+			block(
+				sky,
+				"Bridge",
+				v(Patchwork.DECK, 1, (b - a).Magnitude + 8),
+				at,
+				Patchwork.IRON,
+				M.DiamondPlate
+			)
 		end
 		for _, seam in plan.seams do
 			for k = 2, #seam do
@@ -420,6 +448,22 @@ function Patchwork.apply(
 	return undo
 end
 
+-- An island's ground probe in play: a ray straight down through `height` that sees only the
+-- island's own solid parts, so its trees and props count but invisible weather volumes don't.
+-- `world` is the Workspace.
+function Patchwork.raycaster(rbx: any, world: any): (any, number) -> (number, number) -> number?
+	return function(island: any, height: number)
+		local params = rbx.RaycastParams.new()
+		params.FilterType, params.RespectCanCollide = rbx.Enum.RaycastFilterType.Include, true
+		params.FilterDescendantsInstances = { island }
+		local down = rbx.Vector3.new(0, -Patchwork.PROBE * 2, 0)
+		return function(x: number, z: number): number?
+			local hit = world:Raycast(rbx.Vector3.new(x, height + Patchwork.PROBE, z), down, params)
+			return hit and hit.Position.Y
+		end
+	end
+end
+
 -- Server wiring: re-checks the event every CHECK seconds against this place's id. `progress`
 -- (player, kind) feeds the questline's glideChunk and beacons steps (PatchworkFlight).
 function Patchwork.start(
@@ -434,7 +478,9 @@ function Patchwork.start(
 	local watch = Patchwork.watch(config, Rules, game.PlaceId, {
 		nodes = function()
 			local nodes
-			nodes, models = Patchwork.find(game:GetService("CollectionService"), rbx, skip, arcade)
+			local tags = game:GetService("CollectionService")
+			nodes, models =
+				Patchwork.find(tags, rbx, skip, arcade, Patchwork.raycaster(rbx, workspace))
 			return nodes
 		end,
 		apply = function(plan)
