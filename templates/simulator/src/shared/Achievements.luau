@@ -24,9 +24,15 @@ Achievements.TEXT = table.freeze({
 export type Def = { id: string, kind: string, title: string, text: string }
 export type Entry = { def: Def, at: number? }
 
--- Every achievement in log order: badges, then the hatch and rebirth ladders, then zones.
+-- Every achievement in log order: badges, then the hatch and rebirth ladders, then zones. Built
+-- once per config (the server checks it every second); read-only.
+local built: { [any]: { Def } } = setmetatable({}, { __mode = "k" }) :: any
 function Achievements.list(config: any): { Def }
+	if built[config] then
+		return built[config]
+	end
 	local T, defs = Achievements.TEXT, {}
+	built[config] = defs
 	local function add(id: string, kind: string, title: string, text: string)
 		table.insert(defs, { id = id, kind = kind, title = title, text = text })
 	end
@@ -101,6 +107,28 @@ function Achievements.log(config: any, earned: { [string]: number }): ({ Entry }
 	local count = #got
 	table.move(rest, 1, #rest, count + 1, got)
 	return got, count
+end
+
+-- SERVER: one tracker per server. check() runs from the 1 Hz player loop and says what to sync:
+-- the whole map (a dozen stamps) on a player's first check and whenever a feat is new, else
+-- nil, so a quiet second sends nothing.
+function Achievements.tracker(config: any, open: (data: any, zoneId: string) -> boolean)
+	local synced: { [any]: boolean } = {}
+	local tracker = {}
+	function tracker.check(player: any, data: any, now: number): ({ [string]: number }?, { string })
+		local new = Achievements.record(config, data, now, function(zoneId)
+			return open(data, zoneId)
+		end)
+		if synced[player] and #new == 0 then
+			return nil, new
+		end
+		synced[player] = true
+		return data.achievements, new
+	end
+	function tracker.forget(player: any) -- PlayerRemoving
+		synced[player] = nil
+	end
+	return tracker
 end
 
 return table.freeze(Achievements)
