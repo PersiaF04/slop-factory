@@ -61,4 +61,15 @@ return function(t)
 		t.expect(TrainPower.autoText(1) == TrainPower.TEXT.auto, "one tap a second")
 		t.expect(TrainPower.autoText(6) == "Auto x6", TrainPower.autoText(6))
 	end)
+	t.test("the per-tap line reads the server's PerTap, blank until it arrives", function()
+		local function abbr(n)
+			return if n >= 1000 then `{n // 1000}K` else tostring(n)
+		end
+		t.expect(TrainPower.rateText(36, "Breeze", abbr) == "+36 Breeze per tap")
+		t.expect(TrainPower.rateText(1500.7, "Breeze", abbr) == "+1K Breeze per tap", "floored")
+		t.expect(
+			TrainPower.rateText(nil, "Breeze", abbr) == ""
+				and TrainPower.rateText(0, "Breeze", abbr) == ""
+		)
+	end)
 end
