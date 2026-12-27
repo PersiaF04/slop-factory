@@ -322,6 +322,7 @@ local SPECS = {
 	FxBudget = require("./FxBudget.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
 	ShopTabs = require("./ShopTabs.spec"),
+	ShopCard = require("./ShopCard.spec"),
 	ZoneMap = require("./ZoneMap.spec"),
 	ShopArt = require("./ShopArt.spec"),
 	ShopPanel = require("./ShopPanel.spec"),
