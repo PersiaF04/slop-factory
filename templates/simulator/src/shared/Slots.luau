@@ -160,6 +160,13 @@ notice.text[2] = 2
 -- a boost or event runs (or starts within 5 min), it may sit over the hint and goal lines' ends.
 local chips = slot(0.47, 0.057, 1, 0.229, 1, 0, 20) -- icon + "Breeze x2" + "1:02:03"
 chips.step, chips.count, chips.overlay, chips.group = { 0, 0.058 }, 2, true, "front"
+-- The HUD minimap (#1200): on touch screens a compass strip low in the middle, where Quests and
+-- Journey were (#1206), between the rail and the jump button and over the AFK banner; on desktop
+-- and console (no jump button) a paper map card in the bottom-right corner under Train. Neither
+-- takes a tap. `desktop` marks the card as never drawn on a touch screen.
+local compass = slot(0.52, 0.075, 0.5, 0.79, 0.5, 0, 10) -- the tape + "1.2K studs"
+local minimap = slot(0.24, 0.23, 1, 1, 1, 1, 10) -- the card over its "1.2K studs" chip
+minimap.desktop = true
 
 return {
 	bar = bar,
@@ -171,6 +178,8 @@ return {
 	-- full-width bar, so it leaves the middle of the screen to the character.
 	notice = notice,
 	chips = chips,
+	compass = compass,
+	minimap = minimap,
 	hint = line(0.227, 0.058), -- OnboardingHint
 	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill low in the
 	-- middle counts down to the next gift and shows the banked pot — narrower than a line,
