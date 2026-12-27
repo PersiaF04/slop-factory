@@ -24,6 +24,7 @@ return function(t)
 			visits = "friends",
 			stealShield = 30,
 			paidTrading = true,
+			groupReward = { currency = "Gems", amount = 25, groupId = 42 },
 		})
 		t.expect(spec ~= nil and errors == "", errors)
 		t.expect(spec.social.friendBonus.maxFriends == 4, "the block reaches Config")
@@ -50,6 +51,8 @@ return function(t)
 				},
 				"social.invites.currency: unknown currency Bones",
 			},
+			{ { groupReward = { currency = "Gems", amount = 0 } }, "social.groupReward.amount" },
+			{ { groupReward = { currency = "Bones", amount = 5 } }, "social.groupReward.currency" },
 		}
 		for _, case in cases do
 			local spec, errors = parse(case[1])

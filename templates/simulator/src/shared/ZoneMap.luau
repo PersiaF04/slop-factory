@@ -12,6 +12,8 @@ ZoneMap.TEXT = table.freeze({
 	rebirths = "Rebirth %d",
 	zoomIn = "+",
 	zoomOut = "-",
+	close = "×",
+	rewards = "Rewards", -- opens the Sky Journey reward track
 })
 
 -- Map units are canvas widths: each zone climbs ROW, with PAD above the top zone and below Meadow.
@@ -107,6 +109,16 @@ end
 -- The intent a tap sends: fly to an open zone, buy a ready one, nothing otherwise.
 function ZoneMap.action(state: State): ("fly" | "unlock")?
 	return if state == "open" then "fly" elseif state == "ready" then "unlock" else nil
+end
+
+-- The next zone to work toward: the first one not owned yet (nil when all are open).
+function ZoneMap.frontier(states: { State }): number?
+	for i, state in states do
+		if state ~= "here" and state ~= "open" then
+			return i
+		end
+	end
+	return nil
 end
 
 -- Zoom after a +/- step or a pinch, kept within ZOOM.
