@@ -120,6 +120,61 @@ function ZoneGates.plan(
 	return spots
 end
 
+-- Signposts where the hub's paths leave the plaza: one beside each lane (`lanes`, headings from
+-- `centre`), SIDE studs off it so the path stays clear, at the first of AT (shares of the gate
+-- `ring`) and side that misses scenery. Its boards point at the BOARDS gates (`spots`) nearest
+-- the lane's heading, nearest first. A lane with no clear spot gets no post.
+ZoneGates.POST = table.freeze({ at = { 0.7, 0.6, 0.8 }, side = 9, clear = 3, boards = 3 })
+export type Post = { x: number, z: number, boards: { { zone: string, angle: number } } }
+
+local function off(a: number, b: number): number
+	return math.abs((a - b + math.pi) % (2 * math.pi) - math.pi)
+end
+
+function ZoneGates.posts(
+	centre: { x: number, z: number },
+	ring: number,
+	lanes: { number },
+	spots: { Spot },
+	blocked: { Box }
+): { Post }
+	local P, out = ZoneGates.POST, {}
+	local function clear(x: number, z: number): boolean
+		for _, b in blocked do
+			if math.abs(x - b.x) < b.ex + P.clear and math.abs(z - b.z) < b.ez + P.clear then
+				return false
+			end
+		end
+		return true
+	end
+	for _, lane in lanes do
+		local near = table.clone(spots)
+		table.sort(near, function(a, b)
+			return off(a.angle, lane) < off(b.angle, lane)
+		end)
+		local x, z
+		for _, at in P.at do
+			for side = 1, -1, -2 do
+				local r, s = ring * at, P.side * side
+				local px = centre.x + math.cos(lane) * r - math.sin(lane) * s
+				local pz = centre.z + math.sin(lane) * r + math.cos(lane) * s
+				if not x and clear(px, pz) then
+					x, z = px, pz
+				end
+			end
+		end
+		if x and z and #near > 0 then
+			local boards = {}
+			for i = 1, math.min(#near, P.boards) do
+				local g = near[i]
+				table.insert(boards, { zone = g.zone, angle = math.atan2(g.z - z, g.x - x) })
+			end
+			table.insert(out, { x = x, z = z, boards = boards })
+		end
+	end
+	return out
+end
+
 -- A gate's state for one player: open, ready to buy, short of rebirths, or short of currency.
 function ZoneGates.state(zone: any, view: View): State
 	if view.open then
