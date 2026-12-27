@@ -56,12 +56,13 @@ return function(t)
 		t.expect(WindTap.SWOOSH.count >= 1 and WindTap.SWOOSH.count <= 8, "<= 8 particles")
 	end)
 
-	t.test("Train wires the server-confirmed gain into TapWind", function()
+	t.test("Train wires the tap and the server-confirmed gain into TapWind", function()
 		local src = fs.readFile("templates/simulator/src/client/init.client.luau")
 		t.expect(
 			string.find(src, "require(script.ui.TapWind).mount(env", 1, true) ~= nil,
 			"mounted"
 		)
+		t.expect(string.find(src, "env.tapWind.tap()", 1, true) ~= nil, "the tap")
 		local gain = string.find(src, "env.tapWind.gain(now - last)", 1, true)
 		t.expect(gain ~= nil, "the gain, from the leaderstats change")
 	end)
