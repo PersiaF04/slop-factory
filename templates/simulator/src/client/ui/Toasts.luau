@@ -104,6 +104,10 @@ function Toasts.new(env: Env, parent: any, order: { string })
 			toasts.post(kind, nil)
 		end
 	end
+	-- The kind whose card is on top (its text is the one that reads), or nil.
+	function toasts.top(): string?
+		return ToastStack.top(stack)
+	end
 	function toasts.stop()
 		for _, off in conns do
 			off()
