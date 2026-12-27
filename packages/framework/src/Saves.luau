@@ -1,7 +1,8 @@
 --!strict
 -- One save API for every template, on ProfileStore's session-locked profiles.
 -- ProfileStore is injected (server code requires the vendored module) so this stays testable.
--- ProfileStore itself ends every session on shutdown (BindToClose).
+-- ProfileStore itself ends every session on shutdown (BindToClose). What happens on a
+-- DataStore outage, a teleport or a double join: docs/saves.md.
 
 local SaveSchema = require("./SaveSchema")
 
@@ -10,13 +11,33 @@ export type Options = {
 	storeName: string,
 	schema: SaveSchema.SaveSchema,
 	wait: ((seconds: number) -> number)?, -- task.wait by default
+	warn: ((message: string) -> ())?, -- warn by default
 }
 
 local Saves = {}
 
+-- The profile key for a player: built from the UserId alone, so a right-to-erasure request
+-- (which names only the UserId) finds the save to delete.
+function Saves.key(userId: number): string
+	return `Player_{userId}`
+end
+
+local function deepCopy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, inner in value do
+		copy[key] = deepCopy(inner)
+	end
+	return copy
+end
+
 function Saves.new(options: Options)
 	local store = options.profileStore.New(options.storeName, options.schema:fresh())
 	local profiles: { [any]: any } = {}
+	-- Sessions another server took: their LastSavedData is that server's save, not ours.
+	local taken: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 	local self = {}
 
 	local function inGame(player: any): boolean
@@ -26,7 +47,7 @@ function Saves.new(options: Options)
 	-- Starts the player's session and returns their migrated data, or kicks and returns nil.
 	-- Call from PlayerAdded on the server.
 	function self.load(player: any): SaveSchema.Data?
-		local profile = store:StartSessionAsync(`Player_{player.UserId}`, {
+		local profile = store:StartSessionAsync(Saves.key(player.UserId), {
 			Cancel = function()
 				return not inGame(player)
 			end,
@@ -37,18 +58,27 @@ function Saves.new(options: Options)
 			end
 			return nil
 		end
-		local data, reason = options.schema:load(profile.Data)
-		if not data then
+		-- Migrate a copy: a migration that throws leaves the stored save exactly as it was.
+		local ok, data, reason = pcall(options.schema.load, options.schema, deepCopy(profile.Data))
+		if not ok or not data then
+			if not ok then
+				local log: (message: string) -> () = options.warn or warn
+				log(`save {Saves.key(player.UserId)} failed to migrate: {data}`)
+			end
 			profile:EndSession()
-			player:Kick(reason)
+			player:Kick(if ok then reason else "Could not load your save. Please rejoin.")
 			return nil
 		end
 		profile.Data = data
 		profile:AddUserId(player.UserId)
 		profile.OnSessionEnd:Connect(function()
-			-- Not released by us: another server took the session.
-			if profiles[player] == profile then
-				profiles[player] = nil
+			if profiles[player] ~= profile then
+				return -- released by us
+			end
+			profiles[player] = nil
+			-- On shutdown ProfileStore ends every session itself; Roblox tells the player.
+			if not options.profileStore.IsClosing then
+				taken[profile] = true
 				player:Kick("Your save was opened on another server. Please rejoin.")
 			end
 		end)
@@ -67,7 +97,8 @@ function Saves.new(options: Options)
 	end
 
 	-- Saves now and yields until the persisted copy passes `check` (e.g. holds a purchase id),
-	-- or `timeout` seconds pass. Also succeeds if the player leaves and the final save has it.
+	-- or `timeout` seconds pass. Also succeeds if the player leaves and the final save has it;
+	-- fails at once if another server takes the session.
 	function self.awaitSaved(player: any, check: (saved: any) -> boolean, timeout: number?): boolean
 		local profile = profiles[player]
 		if not profile then
@@ -77,12 +108,12 @@ function Saves.new(options: Options)
 		local remaining = timeout or 30
 		profile:Save()
 		while not check(profile.LastSavedData) do
-			if remaining <= 0 then
+			if remaining <= 0 or taken[profile] then
 				return false
 			end
 			remaining -= sleep(0.5)
 		end
-		return true
+		return not taken[profile]
 	end
 
 	-- Saves and ends the session. Call from PlayerRemoving.
