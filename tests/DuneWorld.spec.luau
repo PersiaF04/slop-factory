@@ -10,6 +10,9 @@ local function fakeRbx()
 			return a
 		end,
 	})
+	function cf.Inverse(self)
+		return self
+	end
 	local function any()
 		return cf
 	end
@@ -27,6 +30,10 @@ local function fakeRbx()
 		Vector3 = { new = any },
 		CFrame = { new = any, Angles = any },
 		Color3 = { fromRGB = any },
+		ColorSequence = { new = any },
+		NumberSequence = { new = any },
+		NumberRange = { new = any },
+		Vector2 = { new = any },
 		Enum = { Material = {}, PartType = {}, ModelStreamingMode = {} },
 	}
 	return rbx, made
