@@ -264,6 +264,26 @@
         "first": { "type": "integer", "minimum": 1, "$comment": "Price of a new save's first hatch (#888: first hatch inside 45 s); cost after that." }
       }
     },
+    "perkTree": {
+      "$comment": "Perk tree (#1179): nodes bought a level at a time with `currency`; level n costs floor(cost * growth^n). needs names earlier nodes (PerkTree.validate).",
+      "type": "object", "additionalProperties": false, "required": ["currency", "nodes"],
+      "properties": {
+        "currency": { "type": "string" },
+        "nodes": { "type": "array", "minItems": 1, "items": {
+          "type": "object", "additionalProperties": false, "required": ["id", "name", "effect", "amount", "max", "cost"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "name": { "type": "string", "minLength": 1 },
+            "effect": { "type": "string", "enum": ["train", "luck"] },
+            "amount": { "type": "number", "exclusiveMinimum": 0 },
+            "max": { "type": "integer", "minimum": 1 },
+            "cost": { "type": "integer", "minimum": 1 },
+            "growth": { "type": "number", "minimum": 1 },
+            "needs": { "type": "array", "items": { "type": "string" } }
+          }
+        } }
+      }
+    },
     "upgrade": {
       "$comment": "Repeatable training upgrade: level n costs floor(cost * growth^n) and adds bonus to the upgrade multiplier; rebirth resets it.",
       "type": "object", "additionalProperties": false, "required": ["name", "cost", "growth", "bonus"],

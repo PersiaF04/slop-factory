@@ -254,6 +254,8 @@ return function(t)
 		)
 		mounted.buttons[1].Activated:Fire()
 		t.expect(intents[2].key == "textScale" and intents[2].value == 1.25)
+		mounted.sync({ textScale = 1, reducedMotion = true, cameraShake = true })
+		t.expect(mounted.buttons[2].Text == "Reduced motion: On", "a host's sync shows (#1146)")
 
 		sync:Fire({ textScale = 1.5, reducedMotion = true, cameraShake = true })
 		t.expect(mounted.buttons[1].Text == "Text size: 150%")

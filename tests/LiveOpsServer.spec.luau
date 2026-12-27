@@ -108,6 +108,16 @@ return function(t)
 		end
 	)
 
+	t.test("the view counts down to the next streak day and says if a miss is safe", function()
+		for _, reset in { false, true } do
+			local live, _, clock = setup(nil, reset)
+			live.claim("p")
+			local view = live.view("p")
+			t.expect(view.nextAt == 101 * DAY and view.nextAt > clock.now, `{view.nextAt}`)
+			t.expect(view.freezes == (if reset then 1 else nil), `{reset}`)
+		end
+	end)
+
 	t.test("running events boost the event source; a bad entry keeps the last good one", function()
 		local now = 100 * DAY + 3600
 		local good =

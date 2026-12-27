@@ -21,6 +21,13 @@ return function(t)
 		t.expect(table.concat(paid, ",") == "10,30,80,90,110", table.concat(paid, ","))
 	end)
 
+	t.test("the next streak day opens at the game's reset hour", function()
+		local late = { currency = "Coins", rewards = { 10 }, resetHourUtc = 5 }
+		t.expect(DailyStreak.nextAt(config, T0 + 5 * HOUR) == T0 + DAY)
+		t.expect(DailyStreak.nextAt(late, T0 + 4 * HOUR) == T0 + 5 * HOUR)
+		t.expect(DailyStreak.nextAt(late, T0 + 5 * HOUR) == T0 + DAY + 5 * HOUR)
+	end)
+
 	t.test("a second claim on the same day pays nothing", function()
 		local economy, data = fresh()
 		t.expect(DailyStreak.claim(config, economy, "p", data, T0 + HOUR))
