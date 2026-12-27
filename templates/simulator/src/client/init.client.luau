@@ -2067,6 +2067,7 @@ local function refreshPets()
 	-- The tools strip's sort and filters order the grid (#1209); a function-local require.
 	local shelfOrder = require(script.ui.CritterShelfBar).order(items)
 	require(script.ui.CritterShelfBar).refresh(items)
+	require(script.ui.CritterPick).refresh(items)
 	-- The tapped critter spins on a slow turntable; the selected uid rides on a frame
 	-- attribute so it survives re-syncs without spending a chunk local. First equipped
 	-- (else first owned) is the default pick; cells keep the static thumbnail (a ViewportFrame
@@ -2176,6 +2177,9 @@ local function refreshPets()
 			favourite = item.form ~= nil or item.enchant ~= nil,
 			count = copies[item.id],
 			onTap = function()
+				if not trade and require(script.ui.CritterPick).tap(uid) then
+					return -- select mode (#1209): the tap picks, it never equips
+				end
 				pets:SetAttribute("SelectedUid", uid)
 				renderPreview()
 				if not trade then
@@ -2186,6 +2190,7 @@ local function refreshPets()
 			end,
 		})
 		cell.LayoutOrder = shelfOrder[uid] -- worn first, then the strip's sort
+		require(script.ui.CritterPick).decorate(cell, uid, item)
 		cell.Parent = pets
 		table.insert(windSways.pets, sway)
 	end
@@ -2198,7 +2203,8 @@ local function refreshPets()
 		confirm.BackgroundColor3 = if trade.confirmed[1] then Color3.new(0.3, 0.8, 0.4) else idle
 	end
 end
--- Inventory tools (#1209, ui/CritterShelfBar): Equip Best, sort and filter chips, capacity bar.
+-- Inventory tools (#1209): ui/CritterShelfBar's Equip Best, sort and filter chips and capacity
+-- bar, and ui/CritterPick's select mode with a confirmed release.
 do -- scoped: frees top-level local registers (Luau allows 200)
 	local tools = section(petsPanel, 2)
 	local function fire(name: string, ...)
@@ -2209,7 +2215,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end
 	end
 	local toolsEnv = { theme = require(ReplicatedStorage.Simulator.Theme), motion = motion }
-	require(script.ui.CritterShelfBar).mount(toolsEnv, {
+	local chip = require(script.ui.CritterShelfBar).mount(toolsEnv, {
 		parent = tools,
 		config = Config,
 		phone = Device.read().smallScreen,
@@ -2217,6 +2223,13 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		colour = function(rarity: string): string
 			return RewardFx.rarityColour(Config.collection.rarities, rarity)
 		end,
+		fire = fire,
+		refresh = refreshPets,
+	})
+	require(script.ui.CritterPick).mount(toolsEnv, {
+		parent = tools,
+		phone = Device.read().smallScreen,
+		chip = chip,
 		fire = fire,
 		refresh = refreshPets,
 	})
@@ -4515,4 +4528,6 @@ task.spawn(require(script.Cutscenes).mount, {
 	camera = env.camera,
 	fx = env.fx,
 })
+-- Island cutscenes (#1215): the first-join fly-over and each zone unlock, once per save.
+require(script.IslandCutscenes).mount(env)
 layers.mount(player:WaitForChild("PlayerGui"))
