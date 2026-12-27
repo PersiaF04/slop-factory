@@ -38,8 +38,8 @@ return function(t)
 	local function count(key: string, value: string): number
 		local n = 0
 		for _, d in board.root:GetDescendants() do
-			local text = d:IsA("TextLabel") or key == "Name"
-			n += if d:IsA("GuiObject") and d.Visible and text and d[key] == value then 1 else 0
+			local readable = d:IsA("TextLabel") or key == "Name"
+			n += if d:IsA("GuiObject") and d.Visible and readable and d[key] == value then 1 else 0
 		end
 		return n
 	end
