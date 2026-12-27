@@ -299,6 +299,7 @@ local SPECS = {
 	LeaderboardPanel = require("./LeaderboardPanel.spec"),
 	TrailerRenderSeries = require("./TrailerRenderSeries.spec"),
 	SimRng = require("./SimRng.spec"),
+	UiTheme = require("./UiTheme.spec"),
 }
 
 local passed, failed = 0, 0

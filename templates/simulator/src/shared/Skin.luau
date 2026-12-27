@@ -5,11 +5,14 @@
 -- repainted, so status colours and transparency stay. Pure: `env` makes child instances and
 -- converts values, so a Lune spec skins fake nodes.
 
+local Theme = require("./Theme")
+
 local Skin = {}
 
-Skin.INK = "ffffff" -- text, on every surface below at >= 4.5:1
-Skin.BUTTON = "2457a6"
-Skin.PANEL = "1e223c"
+-- Theme tokens without the "#" (#1132): the values the #722 skin always had.
+Skin.INK = Theme.base.chalk:sub(2) -- text, on every surface below at >= 4.5:1
+Skin.BUTTON = Theme.base.skyDeep:sub(2)
+Skin.PANEL = Theme.base.ink:sub(2)
 Skin.GREY = "a3a2a5" -- Roblox's default BackgroundColor3
 Skin.MIN_TEXT = 14
 
