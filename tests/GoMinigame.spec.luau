@@ -119,5 +119,7 @@ return function(t)
 			string.find(text, "Rules.isUnlocked(Config, data, from)", 1, true) ~= nil,
 			"peak gate"
 		)
+		local obby = "Rules.isUnlocked(Config, asker.data, zone) and d < gap"
+		t.expect(string.find(text, obby, 1, true) ~= nil, "the nearest unlocked obby, not zoneOf")
 	end)
 end
