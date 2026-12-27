@@ -254,9 +254,18 @@ local env = {
 	fx = require(script.ui.FxPool).new({
 		Instance = Instance,
 		motion = motion,
-		rbx = { UDim2 = UDim2, Vector2 = Vector2, Enum = Enum },
-		layer = function() -- coins fly over the HUD (#1133 may hand them its own FX layer)
-			return gui
+		rbx = {
+			UDim2 = UDim2,
+			Vector2 = Vector2,
+			Vector3 = Vector3,
+			Color3 = Color3,
+			Enum = Enum,
+			Font = Font,
+		},
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		billboards = player:WaitForChild("PlayerGui"),
+		layer = function() -- the #1133 FX layer: the HUD's coordinates, drawn above the panels
+			return layers.get("FX")
 		end,
 		delay = task.delay,
 	}),
