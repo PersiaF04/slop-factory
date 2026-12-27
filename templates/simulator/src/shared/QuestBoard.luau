@@ -63,7 +63,7 @@ function QuestBoard.notes(rows: any, pending: { [string]: boolean }?): { Note }
 		if row.claimed then
 			got = goal
 		end
-		local n = table.clone(row)
+		local n: any = table.clone(row) -- a Row grown into a Note
 		n.goal, n.got, n.state, n.fraction = goal, got, state, got / goal
 		n.icon = QuestBoard.icon(row.reward)
 		table.insert(out, n)

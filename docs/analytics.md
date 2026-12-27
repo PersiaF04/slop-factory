@@ -30,6 +30,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `OnboardingStep` | `Onboarding`: index of the highlighted step the player just completed |
 | `Transformed` | Fighter: 1 per transformation started |
 | `TierUnlocked` | Fighter: index (1 = first) of a transformation tier just earned |
+| `SpinWon` | Simulator: the prize-wheel tier just paid (1 = most common, as in `Rules.SPIN.prizes`) |
 | `DailyStreak` | The streak day just paid by `DailyStreak.claim` (1 = first day), also sent by `LiveOps` for a `ClaimStreak` intent |
 | `Evolved` | Raise: 1 per evolution |
 | `Released` | Raise: sanctuary size after a release; tame: blessings after a release |
