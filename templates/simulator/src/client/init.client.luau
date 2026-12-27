@@ -731,7 +731,16 @@ make("UIListLayout", {
 local pills = {}
 local pillFrames = {}
 local staticPill: any = nil -- the event currency's pill (#981): visible only while it runs
+-- A place event's currency (#1017: Spice) is spent only in its own place, whose HUD shows it;
+-- the hub's bar leaves it out so the balances it does show keep 14 pt text on a phone.
+local placeCurrency = {}
+for _, event in (Config :: any).events or {} do
+	placeCurrency[event.currency] = event.place ~= nil
+end
 for i, currency in Config.currencies do
+	if placeCurrency[currency] then
+		continue
+	end
 	local hue = if i == 1 then palette.primary else HUE.pets
 	local pill = make("Frame", {
 		Size = UDim2.new(0.5, -4, 1, 0),
@@ -1276,7 +1285,8 @@ for i, zone in Config.zones do
 			refreshEgg()
 		end)
 		item.name.Text = zone.name
-		item.what.Text = string.format(Rules.HUD_TEXT.perTap, tostring(1 + zone.bonus), currency)
+		-- Big multipliers read short (#975): x45, x1.6K, x1.6M.
+		item.what.Text = string.format(Rules.HUD_TEXT.perTap, Rules.times(1 + zone.bonus), currency)
 		zoneItems[zone.id] = { item = item, zone = zone }
 	end
 end
@@ -1384,10 +1394,10 @@ local function refreshRebirth(balance: number)
 		end
 	end
 	local n = player:GetAttribute("Rebirths") or 0
-	local per = Config.rebirth.bonusPerRebirth
 	local cost = math.floor(Config.rebirth.baseCost * Config.rebirth.growth ^ n)
-	infoRow(rebirthInfo, 1, "★", `{n} rebirths: x{1 + per * n} {currency}`, HUE.rebirth)
-	infoRow(rebirthInfo, 2, "🚀", `Next: x{1 + per * (n + 1)} {currency}`, HUE.goals)
+	local now, after = Rules.rebirthMultiplier(Config, n), Rules.rebirthMultiplier(Config, n + 1)
+	infoRow(rebirthInfo, 1, "★", `{n} rebirths: x{Rules.times(now)} {currency}`, HUE.rebirth)
+	infoRow(rebirthInfo, 2, "🚀", `Next: x{Rules.times(after)} {currency}`, HUE.goals)
 	infoRow(
 		rebirthInfo,
 		3,
@@ -1440,7 +1450,7 @@ local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function()
 end)
 rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
 rebirthItem.what.Text =
-	`Start over with +{math.floor(Config.rebirth.bonusPerRebirth * 100)}% {currency}`
+	`Start over: x{1 + Config.rebirth.bonusPerRebirth} {currency}, again each rebirth`
 local seenLevel = player:GetAttribute("Upgrade") or 0
 local function refreshUpgrade()
 	local now = player:GetAttribute("Upgrade") or 0
@@ -1545,7 +1555,7 @@ local function showUnlock(zone: any)
 	unlockSeq += 1
 	local seq = unlockSeq
 	unlockName.Text =
-		string.format(Rules.HUD_TEXT.zoneName, zone.name, tostring(1 + (zone.bonus or 0)))
+		string.format(Rules.HUD_TEXT.zoneName, zone.name, Rules.times(1 + (zone.bonus or 0)))
 	unlock.Visible, unlockScale.Scale = true, 0
 	env.tweens
 		:Create(

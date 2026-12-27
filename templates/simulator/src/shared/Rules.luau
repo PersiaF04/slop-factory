@@ -410,7 +410,8 @@ end
 function Rules.eggPool(config: any, eggId: string): any
 	local first, items, used, rarities = config.zones[1].id, {}, {}, {}
 	for _, item in config.collection.collectibles do
-		if (item.zone or first) == eggId then
+		-- An `exclusive` critter only comes as a gift (playtime, streak: #888), never from an egg.
+		if (item.zone or first) == eggId and not (item :: any).exclusive then
 			table.insert(items, item)
 			used[item.rarity] = true
 		end
@@ -444,7 +445,7 @@ function Rules.sets(config: any): { any }
 	for _, rarity in config.collection.rarities do
 		local items = {}
 		for _, pet in config.collection.collectibles do
-			if pet.rarity == rarity.name then
+			if pet.rarity == rarity.name and not (pet :: any).exclusive then -- gifts stay extras
 				table.insert(items, { id = pet.id, name = pet.name, rarity = pet.rarity })
 			end
 		end
@@ -548,6 +549,13 @@ function Rules.setBonus(config: any, data: any): number
 	return bonus
 end
 
+-- The rebirth multiplier after `rebirths` (#975): each rebirth multiplies training by
+-- 1 + bonusPerRebirth, so it compounds (x1.1^n at 0.1) and keeps pace with the rebirth cost's
+-- growth instead of adding a flat step.
+function Rules.rebirthMultiplier(config: any, rebirths: number): number
+	return (1 + config.rebirth.bonusPerRebirth) ^ rebirths
+end
+
 -- Multipliers stack for this player: rebirths, equipped pets plus complete index sets,
 -- upgrades, an optional pass bonus and the flown event kite (its own group, so it multiplies
 -- everything, #981).
@@ -560,7 +568,7 @@ function Rules.stack(
 	local pet = table.clone(petBonuses)
 	table.insert(pet, Rules.setBonus(config, data))
 	return {
-		rebirth = { config.rebirth.bonusPerRebirth * (data.rebirths or 0) },
+		rebirth = { Rules.rebirthMultiplier(config, data.rebirths or 0) - 1 },
 		pet = pet,
 		pass = { passBonus },
 		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
@@ -727,6 +735,17 @@ function Rules.abbreviate(n: number): string
 	return tostring(math.floor(n))
 end
 
+-- A multiplier for display (#975), rounded down: x1.04 and x2.5 under 10, x15.5 under 1000,
+-- then the abbreviate suffixes (x1.2K, x3.4M), so a deep zone's x1.2Dc still fits a phone row.
+function Rules.times(n: number): string
+	if n >= 1e3 then
+		return Rules.abbreviate(n)
+	end
+	local places = if n < 10 then 2 else 1
+	local text = string.format(`%.{places}f`, math.floor(n * 10 ^ places + 1e-6) / 10 ^ places)
+	return (string.gsub(string.gsub(text, "0+$", ""), "%.$", ""))
+end
+
 -- Leaderboard rows for the HUD: the top `entries` ({ rank, name, score }), then the viewer's
 -- own row with how many more rebirths pass the next rank above them, a "just one more" goal.
 function Rules.boardRows(entries: { any }, userId: number, score: number): { string }
@@ -868,7 +887,7 @@ function Rules.goals(config: any, seen: any): { any }
 	end
 	local rebirth = config.rebirth
 	local cost = math.floor(rebirth.baseCost * rebirth.growth ^ seen.rebirths)
-	local multiplier = tostring(1 + rebirth.bonusPerRebirth * (seen.rebirths + 1))
+	local multiplier = Rules.times(Rules.rebirthMultiplier(config, seen.rebirths + 1))
 	local label = string.format(text.rebirth, multiplier, Rules.abbreviate(cost))
 	table.insert(queue, { id = `rebirth:{seen.rebirths}`, text = label, progress = toward(cost) })
 	local found, total = 0, #config.collection.collectibles
@@ -1788,6 +1807,32 @@ end
 function Rules.boostLeft(data: any, name: string, now: number): number
 	local untilAt = data.boostUntil and data.boostUntil[name]
 	return if untilAt then math.max(0, untilAt - now) else 0
+end
+
+-- Playtime gifts (#888, spec `playtime`, optional: read untyped): a grid of slots that open at
+-- `at` minutes of this session; each pays its reward once a session. The session's state is
+-- server-only, { started = server seconds, claimed = { [slot] = true } }: GiftSync sends it to
+-- the HUD, which counts down from workspace:GetServerTimeNow(); ClaimGift(slot) is the intent.
+-- A reward is { trains } (Breeze through the gain path), { currency, amount }, { boost,
+-- minutes }, { spin } (extra wheel spins) or { pet } (an `exclusive` critter).
+function Rules.gifts(config: any): { any }
+	return ((config :: any).playtime or {}).gifts or {}
+end
+function Rules.giftSession(now: number): any
+	return { started = now, claimed = {} }
+end
+-- Seconds until `slot` opens (0 = open), nil for no such slot.
+function Rules.giftLeft(config: any, session: any, slot: number, now: number): number?
+	local gift = Rules.gifts(config)[slot]
+	return gift and math.max(0, session.started + gift.at * 60 - now)
+end
+-- Claims an open, unclaimed slot: its reward, else nil.
+function Rules.claimGift(config: any, session: any, slot: number, now: number): any?
+	if session.claimed[slot] or Rules.giftLeft(config, session, slot, now) ~= 0 then
+		return nil
+	end
+	session.claimed[slot] = true
+	return Rules.gifts(config)[slot].reward
 end
 
 -- Spawn perks (#888, spec `spawn`, optional: read untyped). Both grant a timed boost through

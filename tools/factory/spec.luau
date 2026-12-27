@@ -116,6 +116,25 @@ local function checkEvent(spec: any, errors: { string })
 	spec.event = event
 end
 
+-- The optional `playtime` block (#888): gift slots open in rising order, and a pet gift names
+-- an `exclusive` collectible (one no egg hatches), so the gift stays a gift.
+local function checkPlaytime(spec: any, errors: { string })
+	local pets, last = {}, 0
+	for _, item in (spec.collection or {}).collectibles or {} do
+		pets[item.id] = item
+	end
+	for index, gift in (spec.playtime or {}).gifts or {} do
+		if gift.at <= last then
+			table.insert(errors, `playtime.gifts[{index}].at: must open after the slot before`)
+		end
+		last = gift.at
+		local pet = gift.reward.pet and pets[gift.reward.pet]
+		if gift.reward.pet and not (pet and pet.exclusive) then
+			table.insert(errors, `playtime.gifts[{index}].reward.pet: not an exclusive collectible`)
+		end
+	end
+end
+
 -- The optional `spawn` block (#888, simulator only): a 2x Breeze orb on the spawn pad (5
 -- minutes, every 15) and a 2x Luck potion stand (5 minutes, free once, then a Gems refill).
 -- Missing fields default; a refill must be in a spec currency.
@@ -147,12 +166,32 @@ end
 
 -- Further events (#1017): each pays a known currency, and every publish.eventPlaceIds key names
 -- one event's `place` with a whole place id (0 = not created yet: the portal shows, never hops).
+local RESERVED = { dev = true, live = true, afk = true } -- the publish tool's own targets
 local function checkEvents(spec: any, errors: { string })
-	local places = {}
+	local places, critters = {}, {}
+	for _, pet in (spec.collection or {}).collectibles or {} do
+		critters[pet.id] = "collection"
+	end
+	for _, critter in ((spec.event or {}).egg or {}).critters or {} do
+		critters[critter.id] = critters[critter.id] or "event"
+	end
 	for index, event in spec.events or {} do
 		places[event.place] = true
 		if not table.find(spec.currencies or {}, event.currency) then
 			table.insert(errors, `events[{index}].currency: unknown currency {event.currency}`)
+		end
+		if RESERVED[event.place] then
+			table.insert(errors, `events[{index}].place: {event.place} is a publish target`)
+		end
+		-- One inventory catalog holds every event's critters, so an id may appear only once.
+		for _, critter in (event.egg or {}).critters or {} do
+			if critters[critter.id] then
+				table.insert(
+					errors,
+					`events[{index}].egg: {critter.id} is already in {critters[critter.id]}`
+				)
+			end
+			critters[critter.id] = `events[{index}]`
 		end
 	end
 	for key, id in (spec.publish or {}).eventPlaceIds or {} do
@@ -748,6 +787,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	checkEvent(spec, errors)
 	checkEvents(spec, errors)
 	checkMinigames(spec, errors)
+	checkPlaytime(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
 	if not okCatalogue then

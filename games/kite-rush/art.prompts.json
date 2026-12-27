@@ -242,6 +242,16 @@
       "tool": "mesh"
     },
     {
+      "anchor": "Pet:giftwrap_gecko",
+      "prompt": "A small legendary companion creature called Giftwrap Gecko that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
       "anchor": "Pet:glimmerwing_moth",
       "prompt": "A small rare companion creature called Wobblewing Moth that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
       "size": [
