@@ -21,7 +21,7 @@ export type Env = { rbx: any, motion: any, fx: any, tweens: any, delay: (number,
 export type Opts = ComboChit.Opts & {
 	window: number,
 	ping: (() -> number)?,
-	milestone: ((kind: string, target: any) -> ())?,
+	milestone: ((kind: "reward" | "wow", target: any) -> ())?,
 }
 
 function ComboMeter.new(env: Env, o: Opts)
@@ -130,7 +130,8 @@ function ComboMeter.new(env: Env, o: Opts)
 			shake.set(0)
 		end
 		if (kind == "milestone" or kind == "cap") and o.milestone then
-			o.milestone(if kind == "cap" then "wow" else "reward", art.disc)
+			local beat: "reward" | "wow" = if kind == "cap" then "wow" else "reward"
+			o.milestone(beat, art.disc)
 		end
 		restart()
 	end
