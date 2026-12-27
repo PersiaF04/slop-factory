@@ -93,4 +93,94 @@ function Landmarks.plan(
 	return pieces
 end
 
+-- Sail cloth per island, cycled: each island's windmill is told apart by its colour.
+Landmarks.SAILS = { { 250, 246, 236 }, { 255, 196, 72 }, { 96, 186, 255 }, { 255, 120, 150 } }
+Landmarks.WOOD, Landmarks.WHITE = { 150, 104, 66 }, { 244, 238, 226 }
+Landmarks.AWNING = { 232, 76, 76 } -- stall stripes alternate this with white
+Landmarks.KITES = { { 255, 210, 60 }, { 90, 200, 120 }, { 120, 140, 255 } }
+Landmarks.PENNANTS = 5 -- per bunting string, two strings a stall
+
+-- Builds the pieces into `into` (an island's Dress) as Landmarks/<Kind>_<n>. Windmill sails are
+-- two crossed bars tagged Spin, in step by one `phase`; stall kites Sway. No collision but the
+-- tower and counter, so players can't walk through them.
+function Landmarks.build(pieces: { Piece }, rbx: any, into: any, sails: { number }): any
+	local v, cf, M = rbx.Vector3.new, rbx.CFrame, rbx.Enum.Material
+	local root = rbx.Instance.new("Model")
+	root.Name, root.Parent = "Landmarks", into
+	local function part(m: any, name: string, size: any, at: any, rgb: { number }, solid: boolean?)
+		local p = rbx.Instance.new(if name == "Pennant" then "WedgePart" else "Part")
+		p.Name, p.Anchored, p.Size, p.CFrame = name, true, size, at
+		p.CanCollide, p.CanTouch, p.CanQuery = solid == true, false, solid == true
+		p.Color = rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		p.TopSurface, p.BottomSurface = rbx.Enum.SurfaceType.Smooth, rbx.Enum.SurfaceType.Smooth
+		p.Parent = m
+		return p
+	end
+	-- A curved string of pennants from `a` to `b` (local points), sagging `sag` in the middle.
+	local function bunting(m: any, base: any, a: any, b: any, sag: number)
+		for k = 1, Landmarks.PENNANTS do
+			local u = k / (Landmarks.PENNANTS + 1)
+			local at = a:Lerp(b, u) - v(0, sag * (1 - (2 * u - 1) ^ 2), 0)
+			local rgb = if k % 2 == 0 then Landmarks.WHITE else Landmarks.AWNING
+			part(
+				m,
+				"Pennant",
+				v(0.2, 1.6, 1.2),
+				base * cf.new(at) * cf.Angles(math.pi, math.pi / 2, 0),
+				rgb
+			)
+		end
+	end
+	for i, piece in pieces do
+		local m = rbx.Instance.new("Model")
+		m.Name, m.Parent = `{piece.kind}_{i}`, root
+		-- LookVector points out from the island's centre.
+		local base = cf.new(piece.x, piece.y, piece.z) * cf.Angles(0, -piece.angle - math.pi / 2, 0)
+		if piece.kind == "Windmill" then
+			part(m, "Tower", v(10, 18, 10), base * cf.new(0, 9, 0), Landmarks.WHITE, true).Material =
+				M.WoodPlanks
+			part(m, "Tower", v(8, 14, 8), base * cf.new(0, 25, 0), Landmarks.WHITE, true).Material =
+				M.WoodPlanks
+			local cap = base * cf.new(0, 33, 0) * cf.Angles(0, math.pi / 2, 0)
+			part(m, "Cap", v(10, 9, 9), cap, Landmarks.AWNING).Shape = rbx.Enum.PartType.Cylinder
+			local axle = base * cf.new(0, 31, -7) * cf.Angles(math.pi / 2, 0, 0) -- Y along the axle
+			local phase = (piece.x * 7 + piece.z * 3) % 90
+			for bar = 0, 1 do
+				local at = axle * cf.Angles(0, bar * math.pi / 2, 0)
+				local sail = part(m, "Sail", v(34, 0.6, 4.5), at, sails)
+				sail.Material = M.Fabric
+				sail:SetAttribute("phase", phase) -- the second bar's rest is already turned 90
+				sail:SetAttribute("speed", 40)
+				sail:AddTag("Spin")
+			end
+		else -- a kite-shop stall; its front (the counter) faces the island's centre
+			local front = base * cf.Angles(0, math.pi, 0)
+			part(m, "Counter", v(12, 3.5, 4), front * cf.new(0, 1.75, 0), Landmarks.WOOD, true).Material =
+				M.WoodPlanks
+			for _, post in
+				{ { -5.6, 2.5, 9 }, { 5.6, 2.5, 9 }, { -5.6, -2.5, 7 }, { 5.6, -2.5, 7 } }
+			do
+				local at = front * cf.new(post[1], post[3] / 2, post[2])
+				part(m, "Post", v(0.8, post[3], 0.8), at, Landmarks.WOOD).Material = M.Wood
+			end
+			for k = 0, 3 do
+				local rgb = if k % 2 == 0 then Landmarks.AWNING else Landmarks.WHITE
+				local at = front * cf.new(-4.5 + k * 3, 8.2, 0) * cf.Angles(math.rad(-14), 0, 0)
+				part(m, "Awning", v(3, 0.4, 7.2), at, rgb).Material = M.Fabric
+			end
+			for k, rgb in Landmarks.KITES do
+				local at = front * cf.new(-7 + k * 3.5, 4.6, -3.4) * cf.Angles(0, 0, math.pi / 4)
+				local kite = part(m, "Kite", v(2.2, 2.2, 0.2), at, rgb)
+				kite:SetAttribute("amplitude", 10)
+				kite:AddTag("Sway")
+			end
+			local pole = front * cf.new(-16, 5, -4)
+			part(m, "Pole", v(0.6, 10, 0.6), pole, Landmarks.WOOD).Material = M.Wood
+			bunting(m, front, v(-5.6, 7.2, -3.7), v(5.6, 7.2, -3.7), 0.8) -- under the awning's lip
+			bunting(m, front, v(-16, 9.6, -4), v(-5.6, 7.2, -3.7), 1.6) -- out to the pole
+		end
+	end
+	return root
+end
+
 return Landmarks

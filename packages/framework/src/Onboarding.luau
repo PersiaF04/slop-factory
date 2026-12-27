@@ -5,7 +5,7 @@
 -- Funnel events go through Analytics (docs/analytics.md).
 
 export type Step = { id: string, hint: string }
-export type Config = { steps: { Step }, nextGoal: string, rewardSeconds: number? }
+export type Config = { steps: { Step }, nextGoal: string?, rewardSeconds: number? }
 export type View = { hint: string?, goal: string?, done: boolean, step: string? }
 export type Hooks = {
 	analytics: any, -- Analytics.new(): uses custom and onboarding

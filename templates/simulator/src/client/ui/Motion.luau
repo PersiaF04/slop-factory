@@ -34,11 +34,21 @@ Motion.PRESET = table.freeze({
 	rest = preset(0.12, "Back", "Out", 1),
 	open = preset(0.18, "Back", "Out", 1, 0.85), -- 0.85 -> 1
 	close = preset(0.1, "Quad", "In", 0.85),
+	sheet = preset(0.18, "Quint", "Out"), -- a portrait bottom sheet slides up, or springs back (#1197)
+	sheetClose = preset(0.14, "Quad", "In"), -- and drops away
 	pulse = preset(0.14, "Back", "Out", 1, 1.15), -- a counter's 1.15 -> 1 bump
 	fade = preset(0.14, "Quad", "Out"),
 	scatter = preset(0.16, "Quad", "Out"), -- coins burst out, then
 	fly = preset(0.18, "Quad", "In"), -- arc into the counter
 	rise = preset(0.6, "Quad", "Out"), -- world FX, not UI: a number pop rises long enough to read
+	wipe = preset(0.18, "Quad", "InOut"), -- the zone card's torn-paper sweep in, and out (#1142)
+})
+-- Camera and world timings, not UI (#1142): longer than a tap, still under the same gate.
+Motion.WORLD = table.freeze({
+	punch = preset(0.35, "Quad", "Out"), -- CameraFx FOV impulse, easing back
+	shake = preset(0.4, "Quad", "Out"), -- CameraFx noise wobble, fading
+	grade = preset(1.2, "Sine", "InOut"), -- the sky grade toward a new zone
+	hold = preset(1.6, "Linear", "In"), -- how long the zone card stays readable
 })
 
 -- GuiButton.GuiState -> preset; GuiState covers mouse, touch and gamepad selection alike.
@@ -69,7 +79,10 @@ function Motion.new(env: Env)
 	end
 
 	function m.info(name: string): any
-		local p: Preset = assert((Motion.PRESET :: any)[name], `Motion: no preset {name}`)
+		local p: Preset = assert(
+			(Motion.PRESET :: any)[name] or (Motion.WORLD :: any)[name],
+			`Motion: no preset {name}`
+		)
 		local E = env.Enum
 		return env.TweenInfo.new(p.time, E.EasingStyle[p.style], E.EasingDirection[p.direction])
 	end

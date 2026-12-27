@@ -50,8 +50,16 @@ goals.step, goals.count = { 0, 0.065 }, 1
 -- 0.92 of the safe area (client/ui/Layers.PANEL, capped at 520 px) and scrolls when short.
 local panel = slot(0.92, 0.92, 0.5, 0.5, 0.5, 0.5, 30)
 panel.overlay, panel.group = true, "front"
+-- On a portrait screen the same card is a bottom sheet (#1197, shared/Sheet): full width, hung
+-- from the bottom edge, 0.72 of the safe area tall, so its rows and close sit in thumb reach.
+local sheet = slot(1, 0.72, 0.5, 1, 0.5, 1, 30)
+sheet.overlay, sheet.group = true, "front"
 local unlock = slot(0.6, 0.15, 0.5, 0.3, 0.5, 0.5, 20) -- "Windy Cliffs x2"
 unlock.overlay, unlock.group = true, "front"
+-- The sky-zone card (#1142): a full-width torn-paper strip on the Transition layer, the zone
+-- name over its altitude, in the front group with the unlock pop-up it may pass over.
+local zoneCard = slot(1, 0.24, 0.5, 0.3, 0.5, 0.5, 26) -- "Black Hole Bouncy Castle"
+zoneCard.text[2], zoneCard.overlay, zoneCard.group = 2, true, "front"
 -- Breeze Rush (#846): the live top-3 + own-rank card while a round runs, and the winner
 -- pop-up at its end; both draw over the HUD in the same front group.
 local rushBoard = slot(0.56, 0.24, 0.5, 0.44, 0.5, 0, 24) -- "3. Playername12345678 999.9K"
@@ -63,19 +71,56 @@ local raceLine = slot(0.56, 0.06, 0.5, 0.7, 0.5, 0, 24) -- "#2 of 5 · 640/1500"
 -- the measured lines beneath it.
 local toast = slot(0.6, 0.12, 0.5, 0.21, 0.5, 0, 26)
 toast.text[2], toast.overlay, toast.group = 2, true, "front"
+-- The Patchwork raid HUD (#1189): the Iron Sovereign's boss card (name and clock, health bar,
+-- a 2x2 party grid) under the goal line between the side columns, and the victory / defeat
+-- card centred. Both only show around a raid, so they draw over the HUD as front overlays.
+local raidBoss = slot(0.54, 0.24, 0.5, 0.35, 0.5, 0, 22) -- "The Iron Sovereign 2:59"
+raidBoss.text[2], raidBoss.overlay, raidBoss.group = 3, true, "front"
+local raidCard = slot(0.62, 0.42, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap a shield pad to join"
+raidCard.text[2], raidCard.overlay, raidCard.group = 3, true, "front"
+-- The rare-pull banner (#1186): a ticket that drops in at the top centre while anyone's rare
+-- pull shows (client/ui/RareBanner caps it at 600x84 px). A front overlay: it may sit over the
+-- counters for its few seconds.
+local pullBanner = slot(0.92, 0.2, 0.5, 0.02, 0.5, 0, 34) -- "Legendary Toastmaster Drake x3" + stub
+pullBanner.text[2], pullBanner.overlay, pullBanner.group = 2, true, "front"
 -- Tangle duels (#852 G): the swinging-marker bar both tangled players tap, over the HUD.
 local tangleBar = slot(0.6, 0.12, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap when it's centred!"
 tangleBar.overlay, tangleBar.group = true, "front"
+-- The level-up celebration (#1185): badge, ribbon and two reward chips mid-screen for under
+-- 2 s, a front overlay on the FX layer; tapping it skips.
+local levelUp = slot(0.8, 0.62, 0.5, 0.48, 0.5, 0.5, 27) -- "New kite: Giant Rubber Duck"
+levelUp.text[2], levelUp.overlay, levelUp.group = 4, true, "front"
+-- Achievement toasts (#1201): a slim paper card hanging from the top centre, over the counters
+-- and Journey while it shows: a kicker, the title and one line of description.
+local achievement = slot(0.72, 0.22, 0.5, 0.02, 0.5, 0, 30) -- "Hatch your first sky critter"
+achievement.text[2], achievement.overlay, achievement.group = 3, true, "front"
+-- Kite Dive (#1167): while diving, a speed and rings meter under the goal line and the Open
+-- kite button where Train sits (clear of the jump button); then the result card with the
+-- best-dive board. All front overlays: they draw over the HUD only during and after a dive.
+local diveMeter = slot(0.62, 0.06, 0.5, 0.36, 0.5, 0, 24) -- "Rings 6/6 · 140 studs/s"
+local diveFlare = slot(0.26, 0.16, 1, 0.7, 1, 1, 9) -- "Open kite"
+diveFlare.tap = true
+local diveCard = slot(0.6, 0.62, 0.5, 0.52, 0.5, 0.5, 24) -- "1. Playername1234 · 1150"
+diveCard.text[2] = 9 -- grade, rings, pay, the board title and its 5 rows
+for _, s in { diveMeter, diveFlare, diveCard } do
+	s.overlay, s.group, s.dive = true, "front", true
+end
+-- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
+local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles it"
+welcome.text[2], welcome.overlay, welcome.group = 6, true, "front"
 -- The AFK island's own HUD (#972): only ever drawn in the AFK place, so every element is a
 -- front overlay — it may share rows the main HUD's slots measure against.
-local afkNotice = slot(0.92, 0.06, 0.5, 0.08, 0.5, 0, 34) -- "While you were away: +14.4K Breeze"
-local afkClock = slot(0.4, 0.06, 0.5, 0.15, 0.5, 0, 16) -- "AFK Island 59:59"
+-- The #1190 paper row along the top: Back in the corner, the visit timer, the rate chip.
+local afkNotice = slot(0.92, 0.06, 0.5, 0.19, 0.5, 0, 34) -- "While you were away: +14.4K Breeze"
+local afkClock = slot(0.26, 0.15, 0.5, 0.02, 0.5, 0, 8) -- clock medallion + "1:02:03"
+local afkRate = slot(0.3, 0.15, 0.98, 0.02, 1, 0, 10) -- breeze medallion + "+999.9K/min"
+local afkBack = slot(0.18, 0.15, 0.02, 0.02, 0, 0, 4) -- arrow-home medallion + "Back"
+afkBack.tap = true
 local afkChest = tap(0.2, 0.15, 0.185, 0.4, 7) -- "Chest 4\n+1.2K" — a stepped row of four
 local afkSpin = tap(0.34, 0.15, 0.5, 0.78, 13) -- "Spin in 59:59"
 local afkStay = tap(0.3, 0.15, 0.5, 0.57, 12) -- "Tap to stay!"
-local afkBack = tap(0.42, 0.15, 0.5, 0.95, 17) -- "Back to Kite Rush"
 afkChest.text[2], afkChest.step, afkChest.count = 2, { 0.21, 0 }, 4
-for _, s in { afkNotice, afkClock, afkChest, afkSpin, afkStay, afkBack } do
+for _, s in { afkNotice, afkClock, afkRate, afkChest, afkSpin, afkStay, afkBack } do
 	s.overlay, s.group, s.afk = true, "front", true
 end
 
@@ -101,16 +146,22 @@ bar.text[2] = 2
 -- One notice at a time, under Journey and beside the pills: two wrapped lines, as tall as them.
 local notice = slot(0.53, 0.118, 0.735, 0.107, 0.5, 0, 14)
 notice.text[2] = 2
+-- Event chips (#1188): Rush, Gust Hour and the boost timers, a right-hung stack under the
+-- notice, clear of the pills and above Rebirth. A front overlay like the toast: up only while
+-- a boost or event runs (or starts within 5 min), it may sit over the hint and goal lines' ends.
+local chips = slot(0.47, 0.057, 1, 0.229, 1, 0, 20) -- icon + "Breeze x2" + "1:02:03"
+chips.step, chips.count, chips.overlay, chips.group = { 0, 0.058 }, 2, true, "front"
 
 return {
 	bar = bar,
 	journey = slot(0.4, 0.06, 0.78, 0.02, 0.5, 0, 17), -- "Windy Cliffs 72%"
 	-- Friend-multiplier chip (#888): over Combo beside Train — both are the multipliers.
-	friend = slot(0.24, 0.07, 0.73, 0.62, 1, 1, 9), -- "+20% (2)"
+	friend = slot(0.24, 0.07, 0.73, 0.62, 1, 1, 9), -- "+20% 2/3", the FriendsChip (#1212)
 	level = slot(0.45, 0.085, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": top, wide; taller for the bow tail under the text (#852)
 	-- One at a time: reveal, rare pulls, spin, away, daily, Gust Hour. A short pill, not a
 	-- full-width bar, so it leaves the middle of the screen to the character.
 	notice = notice,
+	chips = chips,
 	hint = line(0.227, 0.058), -- OnboardingHint
 	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill under the
 	-- goal line counts down to the next gift and shows the banked pot — narrower than a
@@ -124,19 +175,31 @@ return {
 	rebirthButton = tap(0.2, 0.145, 0.89, 0.49, 8),
 	-- The quests card's opener (#849) and the Sky Journey card's (#852 lane E): a low pair in
 	-- the middle, between the joystick and the jump button (#1133).
-	presentButton = tap(0.22, 0.145, 0.38, 0.98, 9), -- "🎁 Quests"
-	journeyButton = tap(0.22, 0.145, 0.62, 0.98, 9), -- "🪁 Journey"
+	presentButton = tap(0.22, 0.145, 0.38, 0.98, 9), -- gift icon + "Quests"
+	journeyButton = tap(0.22, 0.145, 0.62, 0.98, 9), -- kite icon + "Journey"
 	panel = panel,
+	sheet = sheet,
 	unlock = unlock,
+	zoneCard = zoneCard,
 	rushBoard = rushBoard,
 	raceLine = raceLine,
 	toast = toast,
+	pullBanner = pullBanner,
 	tangleBar = tangleBar,
+	raidBoss = raidBoss,
+	raidCard = raidCard,
+	levelUp = levelUp,
+	achievement = achievement,
+	diveMeter = diveMeter,
+	diveFlare = diveFlare,
+	diveCard = diveCard,
+	welcome = welcome,
 	-- Train: bottom-right, ABOVE the touch jump button (#1133), hung from its bottom-right.
 	train = train,
 	combo = slot(0.24, 0.07, 0.73, 0.7, 1, 1, 9), -- "Combo x25", beside Train
 	afkNotice = afkNotice,
 	afkClock = afkClock,
+	afkRate = afkRate,
 	afkChest = afkChest,
 	afkSpin = afkSpin,
 	afkStay = afkStay,
