@@ -142,6 +142,18 @@ return function(t)
 		t.expect(w.paid.ana == 10 * 1 * 2 * 0.25, "the miss rate")
 	end)
 
+	t.test("the server wires the pad's prompt, the flare intent and a per-frame sample", function()
+		local server =
+			require("@lune/fs").readFile("templates/simulator/src/server/init.server.luau")
+		local block = string.match(server, "\nif %(Config :: any%)%.dive then\n(.-)\nend\n") or ""
+		for _, want in
+			{ "prompt.Triggered", 'remote("DiveFlare", {}', "Heartbeat:Connect(dive.step)" }
+		do
+			t.expect(string.find(block, want, 1, true), want)
+		end
+		t.expect(not string.find(block, "OnServerEvent", 1, true), "no remote that claims results")
+	end)
+
 	t.test("the flare is graded by the height the server sees, once a dive", function()
 		local w = world()
 		t.expect(w.dive.flare("ana") == nil, "no dive, no flare")
