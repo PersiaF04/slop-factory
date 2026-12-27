@@ -29,6 +29,7 @@ local SPECS = {
 	Movement = require("./Movement.spec"),
 	Loading = require("./Loading.spec"),
 	UiCounter = require("./UiCounter.spec"),
+	UiPerkStrings = require("./UiPerkStrings.spec"),
 	UiCritterCell = require("./UiCritterCell.spec"),
 	UiTicketArt = require("./UiTicketArt.spec"),
 	UiStreakCalendar = require("./UiStreakCalendar.spec"),
