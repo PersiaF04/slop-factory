@@ -21,6 +21,7 @@ return function(t)
 				slot = {},
 				layer = layer,
 				text = Defence.TEXT,
+				fmt = tostring,
 				me = me,
 				send = function()
 					sent += 1

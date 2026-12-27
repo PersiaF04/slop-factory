@@ -209,7 +209,7 @@ end
 -- The run HUD's strings (#1611 Part 4): every number in `line` is the server's.
 Defence.TEXT = {
 	wave = "Wave %d",
-	line = "Lives %d · %d Breeze",
+	line = "Lives %d · %s Breeze",
 	go = "GO!",
 	count = "GO! %d",
 	done = "The Anchor held!",

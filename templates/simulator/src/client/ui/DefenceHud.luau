@@ -31,6 +31,7 @@ function DefenceHud.mount(d: any)
 	local root =
 		new("Frame", { Name = "DefenceBar", BackgroundTransparency = 1, Visible = false }, d.layer)
 	d.Fit.apply(root, d.slot)
+	new("UISizeConstraint", { MinSize = Vector2.new(52, 52) }, root) -- room for the 44 pt GO chip
 	local card -- a cream card on the kraft sheet peeking 4 px under it, as every paper surface
 	for i, tone in { "kraft", "paper" } do
 		card = new("Frame", {
@@ -43,27 +44,30 @@ function DefenceHud.mount(d: any)
 	-- The wave chip on the left, ink like the boss bar's clock chip.
 	local chip = new("Frame", {
 		Name = "Chip",
-		Size = UDim2.fromScale(0.19, 0.62),
-		Position = UDim2.fromScale(0.045, 0.19), -- device-check: ignore (a row inside the slot-placed card)
+		Size = UDim2.fromScale(0.26, 0.62),
+		Position = UDim2.fromScale(0.03, 0.19), -- device-check: ignore (a row inside the slot-placed card)
 		BackgroundColor3 = hex(tokens.ink),
 	}, card)
 	round(chip, Theme.radius.small)
-	local wave = label({
+	local wave = new("TextLabel", {
 		Name = "Wave",
 		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
+		TextSize = Theme.size("heading", d.phone),
 		TextColor3 = hex(tokens.chalk),
 	}, chip)
 	local line = label({
 		Name = "Line",
-		Size = UDim2.fromScale(0.53, 1),
-		Position = UDim2.fromScale(0.26, 0), -- device-check: ignore (a row inside the slot-placed card)
+		Size = UDim2.fromScale(0.42, 1),
+		Position = UDim2.fromScale(0.32, 0), -- device-check: ignore (a row inside the slot-placed card)
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 		TextColor3 = hex(Theme.textOn(tokens, "paper")),
 	}, card)
 	local go = new("TextButton", {
 		Name = "Go",
-		Size = UDim2.fromScale(0.17, 0.8),
-		Position = UDim2.fromScale(0.815, 0.1), -- device-check: ignore (the GO chip's corner of the card)
+		Size = UDim2.fromScale(0.22, 0.8),
+		Position = UDim2.fromScale(0.755, 0.1), -- device-check: ignore (the GO chip's corner of the card)
 		BackgroundColor3 = hex(tokens.accent),
 		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
 		TextSize = Theme.size("heading", d.phone),
@@ -93,7 +97,7 @@ function DefenceHud.mount(d: any)
 				if state.phase == "build" then state.cleared + 1 else state.wave
 			)
 			local breeze = state.breeze and state.breeze[d.me] or 0
-			line.Text = string.format(d.text.line, state.lives, math.floor(breeze))
+			line.Text = string.format(d.text.line, state.lives, d.fmt(math.floor(breeze)))
 			go.Visible = state.phase == "build"
 			if go.Visible and (state.left or 0) > 0 then
 				go.Text = string.format(d.text.count, math.ceil(state.left))

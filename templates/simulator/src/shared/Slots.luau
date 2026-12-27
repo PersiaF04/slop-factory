@@ -110,7 +110,7 @@ end
 -- Critter Defence (#1611): the run strip under the goal line while a run is joined, where
 -- Dive's meter sits — wave chip, shared lives and run Breeze, with the GO early-call button
 -- in the card. A front overlay: it draws only while the player is in the run.
-local defenceBar = slot(0.5, 0.075, 0.5, 0.36, 0.5, 0, 22) -- "Lives 20 · 9999 Breeze" + chips
+local defenceBar = slot(0.3, 0.075, 0.5, 0.36, 0.5, 0, 22) -- "Lives 20 · 9999 Breeze" + chips
 defenceBar.text[2], defenceBar.overlay, defenceBar.group = 1, true, "front"
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
 local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles it"
