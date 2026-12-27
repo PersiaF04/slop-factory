@@ -28,13 +28,14 @@ local function fakeRbx()
 			end,
 		},
 		Vector3 = { new = any },
-		CFrame = { new = any, Angles = any },
+		CFrame = { new = any, Angles = any, fromMatrix = any },
 		Color3 = { fromRGB = any },
 		ColorSequence = { new = any },
 		NumberSequence = { new = any },
+		NumberSequenceKeypoint = { new = any },
 		NumberRange = { new = any },
 		Vector2 = { new = any },
-		Enum = { Material = {}, PartType = {}, ModelStreamingMode = {} },
+		Enum = { Material = {}, PartType = {}, ModelStreamingMode = {}, NormalId = {} },
 	}
 	return rbx, made
 end
@@ -52,7 +53,7 @@ return function(t)
 		end
 	end)
 	t.test(
-		"the island builds anchored, small, with see-through thermals and a starry sky",
+		"the island builds anchored, small, with spice-dust thermals and a hazy starry sky",
 		function()
 			local rbx, made = fakeRbx()
 			local lighting = {}
@@ -64,10 +65,12 @@ return function(t)
 					parts += 1
 					t.expect(item.Anchored == true, `{item.Name} anchored`)
 				end
-				if item.Name == "Thermal" then
-					t.expect(
-						item.CanCollide == false and item.Transparency > 0.5 and item.attrs.Top
-					)
+				if item.Name == "Thermal" then -- an invisible trigger in the Thermals folder
+					t.expect(item.CanCollide == false and item.Transparency == 1 and item.attrs.Top)
+					t.expect(item.CanQuery == false and item.Parent.Name == "Thermals")
+				end
+				if item.ClassName == "Beam" or item.Name == "SpiceDust" then
+					t.expect(item.Parent.Name == "Thermal", `{item.Name} swirls in a thermal`)
 				end
 			end
 			t.expect(count.Thermal == #DuneWorld.THERMALS and count.Mesa == #DuneWorld.MESAS)
@@ -75,9 +78,17 @@ return function(t)
 				count.Moon == 2 and count.DustStorm == 8 and count.Eye == 2,
 				"two moons, storms"
 			)
-			t.expect(parts < 100, `{parts} parts`)
-			t.expect(world.island.Parent == "workspace" and world.npc.Name == "DesertChosen")
+			t.expect(parts < 160, `{parts} parts`)
+			t.expect(world.island.Parent == "workspace" and world.npc.Parent.Name == "DesertChosen")
+			local ridges = #DuneWorld.RIDGES * DuneWorld.RIDGE_SEGMENTS * 2
+			t.expect(
+				count.Ridge == ridges and count.Ledge == 2 * #DuneWorld.MESAS,
+				"ridges, ledges"
+			)
 			t.expect(count.Sky == 1 and count.Atmosphere == 1 and lighting.ClockTime > 18)
+			t.expect(count.HeatTint == 1, "a warm heat-haze tint")
+			t.expect(count.SpiceDust == #DuneWorld.THERMALS, "a dust emitter in every column")
+			t.expect(count.Ribbon == 6 * #DuneWorld.THERMALS, "three helix ribbons, two Beams each")
 		end
 	)
 	t.test("no solid rock or dune buries the spawn or the Desert Chosen", function()
@@ -87,18 +98,48 @@ return function(t)
 			DuneWorld.build(roblox, game:GetService("Workspace"), game:GetService("Lighting"))
 		local n = DuneWorld.NPC
 		local keep = { { 0, 3, 0 }, { n[1], 3, n[3] } } -- the spawn pad and the NPC, standing height
-		for _, part in world.island:GetChildren() do
-			if part:IsA("BasePart") and part.CanCollide and part.Shape == Enum.PartType.Ball then
+		local chosen = world.npc.Parent
+		for _, part in world.island:GetDescendants() do
+			local solid = part:IsA("BasePart") and part.CanCollide and part.Name ~= "Sand"
+			if solid and not part:IsA("SpawnLocation") and not part:IsDescendantOf(chosen) then
 				local at, r = part.CFrame.Position, part.Size.X / 2
 				for _, spot in keep do
 					local gap = math.sqrt(
 						(at.X - spot[1]) ^ 2 + (at.Y - spot[2]) ^ 2 + (at.Z - spot[3]) ^ 2
 					)
-					t.expect(gap > r + 3, `{part.Name} covers ({spot[1]}, {spot[3]})`)
+					-- A ball by its radius; anything else by its box (in its own axes), 3 studs out.
+					local inside = part.CFrame:PointToObjectSpace(
+						roblox.Vector3.new(spot[1], spot[2], spot[3])
+					)
+					local boxed = math.abs(inside.X) < part.Size.X / 2 + 3
+						and math.abs(inside.Y) < part.Size.Y / 2 + 3
+						and math.abs(inside.Z) < part.Size.Z / 2 + 3
+					local covers = if part.Shape == Enum.PartType.Ball then gap <= r + 3 else boxed
+					t.expect(not covers, `{part.Name} covers ({spot[1]}, {spot[3]})`)
 				end
 			end
 		end
-		local belly = world.island:FindFirstChild("Belly")
+		-- A named tree: only Folders under the island, every part inside one.
+		for _, child in world.island:GetChildren() do
+			t.expect(child:IsA("Folder"), `{child.Name} is loose under the island`)
+		end
+		for _, mesa in world.island.Mesas:GetChildren() do -- layered: ledges stepping in under it
+			local top = mesa:FindFirstChild("MesaTop")
+			for _, ledge in mesa:GetChildren() do
+				t.expect(
+					ledge.Name ~= "Ledge" or ledge.Size.Y < top.Size.Y,
+					"a ledge under the top"
+				)
+			end
+		end
+		local columns = world.island.Thermals:GetChildren()
+		t.expect(#columns == #DuneWorld.THERMALS)
+		for _, column in columns do -- the real classes take every property the build sets
+			t.expect(column:FindFirstChild("SpiceDust"):IsA("ParticleEmitter"))
+			local ribbon = column:FindFirstChildOfClass("Beam")
+			t.expect(ribbon.Attachment0.Parent == column and ribbon.CurveSize0 > 0)
+		end
+		local belly = world.island:FindFirstChild("Belly", true)
 		t.expect(belly.CFrame.Position.Y + belly.Size.Y / 2 <= -4, "the belly stays under the sand")
 	end)
 end

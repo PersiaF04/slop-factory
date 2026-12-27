@@ -852,6 +852,7 @@ local function buy(
 		end
 	)
 	local hatched, why
+	local zonesBefore = Rules.indexZones(Config, data) -- Critter Index funnel (#1177)
 	if id then
 		hatched, why = Rules.hatch(
 			Config,
@@ -885,6 +886,10 @@ local function buy(
 		moments.mark("hatch", id, player)
 		questProgress(player, data, "hatch", 1)
 		onboarding.did(player, "HatchEgg")
+		local zones = Rules.indexZones(Config, data)
+		if zones > zonesBefore then -- this hatch filled a zone page of the Critter Index
+			analytics.custom(player, "IndexZoneComplete", zones)
+		end
 	end
 	return hatched ~= nil
 end
@@ -906,6 +911,7 @@ remote("Spin", {}, function(player, data)
 		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
 		rush.earned(player, amount, os.time())
 		spinResult:FireClient(player, prize.name, amount)
+		analytics.custom(player, "SpinWon", table.find(Rules.SPIN.prizes, prize) or 0) -- prize tier
 	end
 end)
 
@@ -1672,6 +1678,23 @@ for zoneId, chest in world.chests do
 		end
 	end)
 end
+-- Which of those chests each player could claim now, for the client's glow (#1143): the
+-- cooldown stays the server's; ObbyReady only names the zones, once a second.
+task.spawn(function()
+	local Glow, zones = require(ReplicatedStorage.Simulator.Glow), {}
+	for zone in world.chests do
+		table.insert(zones, zone)
+	end
+	while #zones > 0 do
+		task.wait(1)
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			player:SetAttribute("ObbyReady", data and Glow.ready(zones, function(zone)
+				return Rules.obbyLeft(data, Config, zone, os.time())
+			end))
+		end
+	end
+end)
 
 -- Kite Race (#888): stand on the neon pad while the lobby is open to join the next round;
 -- steering intents are clamped by Race, and progress, hits and the Gems podium stay
