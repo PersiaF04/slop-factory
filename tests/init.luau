@@ -142,6 +142,7 @@ local SPECS = {
 	SkyLift = require("./SkyLift.spec"),
 	EventQuests = require("./EventQuests.spec"),
 	QuestBoard = require("./QuestBoard.spec"),
+	CritterPlates = require("./CritterPlates.spec"),
 	Race = require("./Race.spec"),
 	Catch = require("./Catch.spec"),
 	Playtest = require("./Playtest.spec"),
