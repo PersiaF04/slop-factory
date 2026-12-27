@@ -39,7 +39,7 @@ function GateCard.new(rbx: any, theme: any, phone: boolean, parent: any): any
 			TextTruncate = rbx.Enum.TextTruncate.AtEnd,
 		}, into)
 	end
-	local px = if phone then GateCard.SIZE.phone else GateCard.SIZE.default
+	local px: { number } = if phone then GateCard.SIZE.phone else GateCard.SIZE.default
 	local card = make("BillboardGui", {
 		Name = "GateCard",
 		Size = rbx.UDim2.fromOffset(px[1], px[2]), -- device-check: ignore (world UI: a BillboardGui)
