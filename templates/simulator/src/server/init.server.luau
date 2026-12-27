@@ -1363,6 +1363,22 @@ remote("Equip", { "string(0,16)", "boolean" }, function(player, data, uid, equip
 	showPets(player, data)
 	inventorySync:FireClient(player, data.inventory)
 end)
+-- Inventory tools (#1209, server/CritterTools): Equip Best, lock, multi-select release.
+require(script.CritterTools).mount({
+	config = Config,
+	shelf = require(ReplicatedStorage.Simulator.CritterShelf),
+	remote = remote,
+	inventory = inventory,
+	held = function(player, uid)
+		return trades.escrowed(player, uid)
+	end,
+	petOf = Rules.pet,
+	sync = function(player, data)
+		showPets(player, data)
+		inventorySync:FireClient(player, data.inventory)
+	end,
+	analytics = analytics,
+})
 
 local zoneIds = {}
 for _, zone in Config.zones do
@@ -2430,6 +2446,19 @@ remote("Rebirth", {}, function(player, data)
 		analytics.onboarding(player, "FirstRebirth")
 	end
 end)
+do -- the right-hand action stack's tap analytics (#1206): logged, throttled, nothing granted
+	local taps = require(script.StackTaps).new({
+		analytics = analytics,
+		order = require(ReplicatedStorage.Simulator.ActionStack).ORDER,
+		clock = os.clock,
+		ready = function(data) -- the server's own save, never the tap
+			local cost = Rebirth.cost(Config.rebirth, data.rebirths or 0)
+			return economy:canAfford(data, Config.rebirth.currency, cost)
+		end,
+	})
+	remote("StackTap", { "enum(rebirth|quests|journey)" }, taps.tap)
+	Players.PlayerRemoving:Connect(taps.leave)
+end
 
 -- Pays a quest or journey reward: a currency amount, or a boost's minutes from now.
 local function payReward(player: Player, data: any, reward: any, reason: string)

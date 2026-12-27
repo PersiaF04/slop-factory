@@ -43,6 +43,8 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `WelcomeShown` | Simulator: the welcome-back card opened on join with held away pay (#1187); value is the minutes away |
 | `WelcomeClaimed` | Simulator: the player claimed the welcome-back pay; value is its multiplier (1, or 2 with the pass that doubles Breeze) |
 | `WelcomeAutoPaid` | Simulator: the server paid an unclaimed welcome-back card itself (after the wait, or on leave); 1 each |
+| `ActionStackOpened` | Simulator: a right-hand action stack tile was tapped (#1206), at most once per tile per 2 s; value is the tile (1 Rebirth, 2 Quests, 3 Journey) |
+| `ActionStackRebirthReady` | Simulator: the Rebirth tile was tapped while the server's save could afford the rebirth (its ready glow lit); 1 each |
 | `DailyStreak` | The streak day just paid by `DailyStreak.claim` (1 = first day), also sent by `LiveOps` for a `ClaimStreak` intent |
 | `Evolved` | Raise: 1 per evolution |
 | `Released` | Raise: sanctuary size after a release; tame: blessings after a release |
@@ -64,6 +66,9 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `PartyInServer` | Simulator: on join, the other members of the player's Roblox party already in the server |
 | `KiteLockerOpened` | Simulator: 1 each time the Kite Locker opens (`KiteLockerOpen`, rate-limited, #1191) |
 | `KiteEquipped` | Simulator: the event kite's index in the spec's event kites after an `EquipEventKite`, 0 for back to the tier kite |
+| `CritterEquipBest` | Simulator: critters worn after an `EquipBest` (#1209) |
+| `CritterLocked` | Simulator: critters one `LockCritters` locked, 0 for an unlock (#1209) |
+| `CritterReleased` | Simulator: critters one `ReleaseCritters` let go, never equipped, locked or offered ones (#1209) |
 | `RarePull` | Simulator: the rarity rank (2 = the first past the commonest) of a pull announced server-wide by the rare-pull banner |
 | `IndexZoneComplete` | Simulator: complete zone pages of the Critter Index after a hatch filled one (#1177) |
 | `AchievementUnlocked` | Simulator: the place in `shared/Achievements.list` of a badge or milestone the server just stamped (#1201) |

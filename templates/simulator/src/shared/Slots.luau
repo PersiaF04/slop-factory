@@ -110,14 +110,17 @@ local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles
 welcome.text[2], welcome.overlay, welcome.group = 6, true, "front"
 -- The AFK island's own HUD (#972): only ever drawn in the AFK place, so every element is a
 -- front overlay — it may share rows the main HUD's slots measure against.
-local afkNotice = slot(0.92, 0.06, 0.5, 0.08, 0.5, 0, 34) -- "While you were away: +14.4K Breeze"
-local afkClock = slot(0.4, 0.06, 0.5, 0.15, 0.5, 0, 16) -- "AFK Island 59:59"
+-- The #1190 paper row along the top: Back in the corner, the visit timer, the rate chip.
+local afkNotice = slot(0.92, 0.06, 0.5, 0.19, 0.5, 0, 34) -- "While you were away: +14.4K Breeze"
+local afkClock = slot(0.26, 0.15, 0.5, 0.02, 0.5, 0, 8) -- clock medallion + "1:02:03"
+local afkRate = slot(0.3, 0.15, 0.98, 0.02, 1, 0, 10) -- breeze medallion + "+999.9K/min"
+local afkBack = slot(0.18, 0.15, 0.02, 0.02, 0, 0, 4) -- arrow-home medallion + "Back"
+afkBack.tap = true
 local afkChest = tap(0.2, 0.15, 0.185, 0.4, 7) -- "Chest 4\n+1.2K" — a stepped row of four
 local afkSpin = tap(0.34, 0.15, 0.5, 0.78, 13) -- "Spin in 59:59"
 local afkStay = tap(0.3, 0.15, 0.5, 0.57, 12) -- "Tap to stay!"
-local afkBack = tap(0.42, 0.15, 0.5, 0.95, 17) -- "Back to Kite Rush"
 afkChest.text[2], afkChest.step, afkChest.count = 2, { 0.21, 0 }, 4
-for _, s in { afkNotice, afkClock, afkChest, afkSpin, afkStay, afkBack } do
+for _, s in { afkNotice, afkClock, afkRate, afkChest, afkSpin, afkStay, afkBack } do
 	s.overlay, s.group, s.afk = true, "front", true
 end
 
@@ -196,6 +199,7 @@ return {
 	combo = slot(0.24, 0.07, 0.73, 0.7, 1, 1, 9), -- "Combo x25", beside Train
 	afkNotice = afkNotice,
 	afkClock = afkClock,
+	afkRate = afkRate,
 	afkChest = afkChest,
 	afkSpin = afkSpin,
 	afkStay = afkStay,
