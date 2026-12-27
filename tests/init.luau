@@ -301,6 +301,7 @@ local SPECS = {
 	SimRng = require("./SimRng.spec"),
 	UiTheme = require("./UiTheme.spec"),
 	UiMotion = require("./UiMotion.spec"),
+	UiLayers = require("./UiLayers.spec"),
 }
 
 local passed, failed = 0, 0
