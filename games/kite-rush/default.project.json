@@ -78,6 +78,7 @@
         "Store": { "$path": "../../templates/simulator/src/shared/Store.luau" },
         "StreakCalendar": { "$path": "../../templates/simulator/src/shared/StreakCalendar.luau" },
         "TangleDuel": { "$path": "../../templates/simulator/src/shared/TangleDuel.luau" },
+        "TextInk": { "$path": "../../templates/simulator/src/shared/TextInk.luau" },
         "TextScale": { "$path": "../../templates/simulator/src/shared/TextScale.luau" },
         "Theme": { "$path": "../../templates/simulator/src/shared/Theme.luau" },
         "ThumbPad": { "$path": "../../templates/simulator/src/shared/ThumbPad.luau" },

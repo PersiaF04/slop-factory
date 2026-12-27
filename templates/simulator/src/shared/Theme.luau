@@ -49,8 +49,9 @@ export type Role = "heading" | "number" | "label" | "body"
 -- never below 14 (AGENTS.md); `size` everywhere else.
 Theme.type = table.freeze({
 	heading = table.freeze({ family = FREDOKA, weight = "Regular", size = 30, phone = 22 }),
-	number = table.freeze({ family = BUILDER, weight = "Heavy", size = 24, phone = 18 }),
-	label = table.freeze({ family = BUILDER, weight = "Bold", size = 18, phone = 14 }),
+	-- One step lighter than Heavy/Bold (Persia, 12-27: the thick text "needs removing").
+	number = table.freeze({ family = BUILDER, weight = "Bold", size = 24, phone = 18 }),
+	label = table.freeze({ family = BUILDER, weight = "SemiBold", size = 18, phone = 14 }),
 	body = table.freeze({ family = BUILDER, weight = "Medium", size = 16, phone = 14 }),
 })
 
