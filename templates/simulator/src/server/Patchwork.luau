@@ -4,6 +4,7 @@
 -- back. `plan` is pure (Lune specs); `nodes` are the islands in zone order with their landing
 -- points (`fixed` ones, like the arcade plaza, are stitched in but never moved).
 local PatchworkFlight = require("./PatchworkFlight")
+local PatchworkSeams = require("./PatchworkSeams")
 -- SkyQuilt lives in ReplicatedStorage.Simulator in Roblox; Lune specs load the source copy.
 local SkyQuilt = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.SkyQuilt)
@@ -140,7 +141,9 @@ function Patchwork.plan(
 		table.insert(chunks, { look = look, at = at })
 	end
 	local bridges = SkyQuilt.bridges(centre, patches, placed)
-	return { islands = islands, seams = seams, bridges = bridges, chunks = chunks, fortress = f }
+	local plan = { islands = islands, seams = seams, bridges = bridges, chunks = chunks }
+	plan.fortress, plan.seed = f, seed
+	return plan
 end
 
 -- Re-checks the event every CHECK seconds (the caller's loop) and flips the world: `apply`
@@ -336,7 +339,8 @@ function Patchwork.apply(
 				root.WorldPivot += shift
 			end
 		end
-		-- the quilt's bridges: iron decks laid rim to rim across the torn gaps
+		-- the quilt's bridges: iron decks laid rim to rim across the torn gaps, then dressed
+		-- as seams (PatchworkSeams)
 		for _, bridge in plan.bridges or {} do
 			local a, b =
 				v(bridge.from.x, bridge.from.y, bridge.from.z),
@@ -353,6 +357,9 @@ function Patchwork.apply(
 				Patchwork.IRON,
 				M.DiamondPlate
 			)
+			PatchworkSeams.dress(bridge, Patchwork.DECK, function(key: string): number
+				return SkyQuilt.unit(plan.seed or "", `{bridge.a}/{bridge.b}/{key}`)
+			end, rbx, sky)
 		end
 		for _, seam in plan.seams do
 			for k = 2, #seam do
