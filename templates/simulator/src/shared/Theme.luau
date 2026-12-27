@@ -122,4 +122,35 @@ function Theme.event(tokens: Tokens, colour: string): Tokens
 	return Theme.derive(tokens, { accent = colour, kraft = Theme.mix(tokens.kraft, colour, 0.3) })
 end
 
+-- Zone hues (#1214): the HUD's accents per zone family, low to high. shared/ZoneTheme picks one
+-- per spec zone and Theme.zone derives the tokens from it.
+Theme.zoneHue = table.freeze({
+	meadow = "#58b947", -- meadow greens
+	cliff = "#2f8fd8", -- cliff blues
+	storm = "#7a4fd0", -- storm purples
+	space = "#4436aa", -- space indigo
+})
+
+Theme.TEXT_CONTRAST = 4.5 -- WCAG AA for body text
+
+-- `hex` pushed away from mid-tone until `text` reads on it at TEXT_CONTRAST.
+function Theme.legible(hex: string, text: string): string
+	local toward = if Theme.luminance(text) > 0.5 then "#000000" else "#ffffff"
+	local out, f = hex, 0
+	while Theme.contrast(out, text) < Theme.TEXT_CONTRAST and f < 1 do
+		f = math.min(f + 0.05, 1)
+		out = Theme.mix(hex, toward, f)
+	end
+	return out
+end
+
+-- The zone theme: the sky pair tints toward the zone's hue, skyDeep stays chalk-legible and
+-- sky ink-legible, so text keeps its colour (and its contrast) through a cross-fade.
+function Theme.zone(tokens: Tokens, hue: string): Tokens
+	return Theme.derive(tokens, {
+		sky = Theme.legible(Theme.mix(tokens.sky, hue, 0.45), tokens.ink),
+		skyDeep = Theme.legible(Theme.mix(hue, tokens.ink, 0.25), tokens.chalk),
+	})
+end
+
 return table.freeze(Theme)
