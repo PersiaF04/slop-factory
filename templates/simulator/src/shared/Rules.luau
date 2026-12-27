@@ -1664,6 +1664,14 @@ Rules.DUNE_TEXT = {
 	buy = "Buy",
 	equip = "Equip",
 	flying = "Flying",
+	kitesTitle = "Dune kites",
+	tiers = {
+		common = "Common",
+		rare = "Rare",
+		legendary = "Legendary",
+		mythic = "Mythic",
+		secret = "Secret",
+	},
 	reward = {
 		hatch = "%d Dune hatch",
 		income = "%d min of Breeze income",
