@@ -61,13 +61,22 @@ DuneWorld.RIDGES = {
 }
 DuneWorld.RIDGE_SEGMENTS = 4
 -- Landmarks out on the sand (x, z): a wrecked kite, a wrecked caravan, the oasis.
-DuneWorld.LANDMARKS = { kite = { -100, 80 }, caravan = { 85, 75 }, oasis = { -100, -100 } }
+-- Each stands in its region: the kite in the dune sea, the caravan on the canyon floor.
+DuneWorld.LANDMARKS = {
+	kite = { -650, 350 },
+	caravan = { 575, -525 },
+	oasis = { -500, -550 },
+	harvester = { 720, 380 },
+}
+-- The canyon: a sandstone plateau with this winding channel (x, z) cut through to the sand.
+DuneWorld.CANYON = { { 320, -320 }, { 430, -410 }, { 530, -490 }, { 620, -560 }, { 780, -640 } }
+DuneWorld.CANYON_WIDTH = 44
 DuneWorld.TRAIL = 4 -- sand plumes over the Mega-Wurm's path while the sand rumbles
 
 local GOLD, ROCK, SPICE = { 232, 186, 96 }, { 176, 112, 72 }, { 255, 140, 40 }
 local DUST, MOON, MASK, EYES = { 160, 82, 45 }, { 236, 240, 255 }, { 60, 52, 48 }, { 80, 190, 255 }
 local BAND, SLATE = { 210, 146, 92 }, { 120, 78, 56 } -- a mesa's lighter strata, its dark root
-local WOOD, CLOTH, LEAF, WATER = { 120, 80, 50 }, { 220, 60, 50 }, { 90, 150, 60 }, { 60, 150, 190 }
+local WOOD, CLOTH, LEAF = { 120, 80, 50 }, { 220, 60, 50 }, { 90, 150, 60 }
 
 -- `terrain` is workspace.Terrain (nil skips the Terrain, as under Lune, which has no Fill*).
 function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
@@ -118,6 +127,33 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
 		local a, r = i * 2.4, 1150 + (i * 97) % 350
 		fill("FillBall", v(math.cos(a) * r, -60, math.sin(a) * r), 120 + (i * 41) % 100, mat.Sand)
 	end
+	local R = DuneWorld.REGIONS
+	for i = 1, 12 do -- the dune sea: big rolling dunes round an open hollow (the wrecked kite)
+		local a, r = i * 2.4, 130 + (i * 71) % 200
+		local x, z = R.duneSea[1] + math.cos(a) * r, R.duneSea[2] + math.sin(a) * r
+		fill("FillBall", v(x, -30, z), 45 + (i * 29) % 40, mat.Sand)
+	end
+	for i = 1, 5 do -- the mesa range's skyline: stepped buttes between the routes out
+		local a, r = math.rad(({ 60, 120, 190, 270, 350 })[i]), 300 + (i * 23) % 60
+		local x, z, h, w = math.cos(a) * r, math.sin(a) * r, 90 + (i * 37) % 70, 40 + (i * 11) % 30
+		fill("FillCylinder", at(x, 5, z), 10, w * 1.3, mat.Sand) -- its sand apron
+		fill("FillCylinder", at(x, h / 2, z), h, w, mat.Sandstone)
+		fill("FillCylinder", at(x + 6, h + 12, z - 4), 24, w * 0.7, mat.Sandstone)
+		fill("FillCylinder", at(x + 6, h + 25, z - 4), 2, w * 0.75, mat.Rock) -- a ledge
+	end
+	local cx, cz = R.canyon[1], R.canyon[2] -- the canyon: a two-tier plateau, then the channel
+	fill("FillBlock", at(cx, 30, cz), v(440, 60, 340), mat.Sandstone)
+	fill("FillBlock", at(cx + 20, 70, cz - 10), v(300, 20, 220), mat.Rock)
+	for i = 1, #DuneWorld.CANYON - 1 do
+		local p, q = DuneWorld.CANYON[i], DuneWorld.CANYON[i + 1]
+		local len = math.sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2)
+		local cut = at((p[1] + q[1]) / 2, 42, (p[2] + q[2]) / 2) -- its length along the cut
+			* rbx.CFrame.Angles(0, math.atan2(q[1] - p[1], q[2] - p[2]), 0)
+		fill("FillBlock", cut, v(DuneWorld.CANYON_WIDTH, 84, len + DuneWorld.CANYON_WIDTH), mat.Air)
+	end
+	local o = R.oasis -- the oasis: a spring-fed pool of real water in a grass ring
+	fill("FillCylinder", at(o[1], -1.5, o[2]), 4, 42, mat.Grass)
+	fill("FillCylinder", at(o[1], -3, o[2]), 6, 28, mat.Water)
 	group("Dunes")
 	for _, ridge in DuneWorld.RIDGES do
 		local step = 23 / ridge[3]
@@ -282,14 +318,11 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
 		mat.WoodPlanks
 	)
 	part("Crate", v(2, 2, 2), at(c[1] + 6, 1, c[2] + 5) * A(0.3, 0.2, 0), WOOD, mat.WoodPlanks)
-	local o = DuneWorld.LANDMARKS.oasis -- the oasis: a pool in a grass ring under three palms
+	-- The oasis's three palms lean over its Terrain pool (LANDMARKS.oasis is the region's).
 	group("Oasis", "Model", landmarks)
-	disc("Grass", 0.4, 30, o[1], 0.2, o[2], LEAF, mat.Grass)
-	local pool = disc("Pool", 0.4, 20, o[1], 0.45, o[2], WATER, mat.Glass)
-	pool.Transparency, pool.Reflectance = 0.2, 0.25
 	for j = 1, 3 do
 		local a = j * 2.1
-		local trunk = at(o[1] + math.cos(a) * 12, 7, o[2] + math.sin(a) * 12)
+		local trunk = at(o[1] + math.cos(a) * 33, 7, o[2] + math.sin(a) * 33)
 			* A(0.2 * math.sin(a), 0, -0.2 * math.cos(a))
 		part("Trunk", v(1.4, 14, 1.4), trunk, WOOD, mat.Wood)
 		for f = 0, 1 do
@@ -302,7 +335,21 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
 			)
 		end
 	end
-	ball("Rock", 5, at(o[1] + 14, 0.5, o[2] - 4), BAND, mat.Rock)
+	ball("Rock", 5, at(o[1] + 36, 0.5, o[2] - 6), BAND, mat.Rock)
+	-- The harvester wreck: a spice crawler keeled over in the sand, its boom snapped up at the
+	-- sky, its intake still glowing.
+	local hv = DuneWorld.LANDMARKS.harvester
+	group("Harvester", "Model", landmarks)
+	local hull = at(hv[1], 6, hv[2]) * A(0, 0.7, 0.18)
+	part("Hull", v(50, 18, 26), hull, SLATE, mat.CorrodedMetal)
+	part("Cab", v(12, 10, 14), hull * at(-22, 12, 0), ROCK, mat.Metal)
+	for side = -1, 1, 2 do
+		part("Tread", v(54, 7, 6), hull * at(0, -9, side * 15), DUST, mat.DiamondPlate)
+	end
+	local boom = part("Boom", v(60, 4, 4), hull * at(30, 14, 0) * A(0, 0, 0.6), SLATE, mat.Metal)
+	boom.Shape = rbx.Enum.PartType.Cylinder
+	part("Stack", v(3, 14, 3), hull * at(10, 15, -7), SLATE, mat.CorrodedMetal)
+	ball("Intake", 9, hull * at(-27, -2, 0), SPICE, mat.Neon)
 	-- The Mega-Wurm's trail: hidden plume points the dune server walks along its path.
 	local trail = {}
 	group("WurmTrail")
