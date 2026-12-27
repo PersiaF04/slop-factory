@@ -182,6 +182,8 @@ local env = {
 		Rect = Rect, -- PaperPanel's 9-slice SliceCenter
 		NumberSequence = NumberSequence, -- PaperPanel's fibre gradient
 		NumberSequenceKeypoint = NumberSequenceKeypoint,
+		Vector3 = Vector3, -- GateCard's card offset and confetti fall (#1193)
+		NumberRange = NumberRange, -- GateCard's confetti lifetime and speed
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
@@ -195,6 +197,7 @@ local env = {
 	welcome = nil :: any, -- the #1187 welcome-back card's Hooks kinds, set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
 	coinFly = nil :: any, -- client/ui/CoinFly: rewards fly into their counter (#1138)
+	idle = nil :: any, -- client/ui/IdleMotion: quiet sway, bob and shine (#1144)
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
@@ -1008,6 +1011,15 @@ local function have(currency: string): number
 	local value = stats and stats:FindFirstChild(currency) :: any
 	return if value then value.Value else 0
 end
+-- Quiet idle motion (#1144): engine-repeated tweens, paused while hidden, still when gated.
+env.idle = require(script.ui.IdleMotion).new({
+	rbx = env.rbx, -- carries Instance, UDim2, Vector2, Color3 and the NumberSequence pair
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	motion = motion,
+	loops = require(script.ui.Motion).IDLE,
+	tweens = game:GetService("TweenService"),
+	delay = task.delay,
+})
 -- Rewards fly into their counter (#1138): it holds its number until the coins land.
 env.coinFly = require(script.ui.CoinFly).new({
 	fx = env.fx,
@@ -1043,6 +1055,7 @@ local trainButton = button("Train", Slots.train, function()
 		sfx.play("rushTap") -- the rush winner's goofy tap (#846)
 	end
 end, HUE.train, true) -- silent: players tap Train nonstop
+env.idle.shine(trainButton) -- Train is the one primary call to action
 -- Every tap feels like wind (#1137): pop at the tap, counter pulse, kite tug; client-only.
 env.tapWind = require(script.ui.TapWind).mount(env, {
 	button = trainButton,
@@ -1672,6 +1685,33 @@ for i, zone in Config.zones do
 		env.shopCards.dress(item, "zone")
 		env.shop.add(item.row, "zone", 2 + i)
 	end
+end
+-- The hub's zone gates (#1193): each gate's paper card and prompt as it streams in, and its
+-- unlock burst (client/ui/GateMount). The server checks every unlock and flight.
+do -- scoped: frees top-level local registers (Luau allows 200)
+	local gates = require(script.ui.GateMount).mount(env, {
+		rules = require(ReplicatedStorage.Simulator.ZoneGates),
+		hues = require(ReplicatedStorage.Simulator.ZoneTheme),
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		config = Config,
+		player = player,
+		remotes = remotes,
+		gui = player:WaitForChild("PlayerGui"),
+		collection = game:GetService("CollectionService"),
+		phone = Device.read().smallScreen,
+		abbreviate = Rules.abbreviate,
+		have = have,
+		now = os.clock,
+	})
+	player:GetAttributeChangedSignal("Rebirths"):Connect(gates.refresh)
+	for _, zone in Config.zones do
+		player:GetAttributeChangedSignal(`Zone_{zone.id}`):Connect(gates.refresh)
+	end
+	task.spawn(function() -- the gate's "Need N more" follows the balance
+		local stats = player:WaitForChild("leaderstats")
+		stats:WaitForChild(Config.train.currency).Changed:Connect(gates.refresh)
+		gates.refresh()
+	end)
 end
 -- #1181: a zone map flight, or a respawn at the hub, moves the shop's egg with you.
 player:GetAttributeChangedSignal("Zone"):Connect(function()
@@ -2923,6 +2963,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			renderQuests()
 		end)
 		local presentButton = questTile.button
+		env.idle.bob(questTile.icon.frame) -- the gift floats
 
 		-- The hub notice board (#1180, client/QuestCard): pinned paper notes with drawn reward
 		-- glyphs, a refresh timer, and a stamp once the server confirms a claim.
