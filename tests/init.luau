@@ -302,6 +302,7 @@ local SPECS = {
 	UiTheme = require("./UiTheme.spec"),
 	UiMotion = require("./UiMotion.spec"),
 	UiLayers = require("./UiLayers.spec"),
+	UiFxPool = require("./UiFxPool.spec"),
 }
 
 local passed, failed = 0, 0

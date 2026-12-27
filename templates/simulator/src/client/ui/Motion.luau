@@ -5,8 +5,15 @@
 -- animation is client-only and never changes what the server granted.
 --
 --   local motion = env.motion                      -- built once in init.client.luau
+--   motion.press(button, art?)                     -- squash 0.94 / hover 1.05 / rest
+--   motion.open(panel); motion.close(panel, function() panel.Visible = false end)
+--   motion.scale(counter, "pulse")                 -- any scale preset
 --   motion.tween(label, "fade", { TextTransparency = 1 })
+--   local s = motion.spring(0, function(x) bar.Size = UDim2.fromScale(x, 1) end); s.set(0.6)
 --   if motion.enabled() then ... end               -- skip optional juice (sway, shine, shake)
+--
+-- Scale motion lives on a UIScale named "MotionScale": prefer a visual wrapper to the hit area,
+-- and never a node that already has a Layout.scale UIScale.
 
 local Motion = {}
 
@@ -31,12 +38,17 @@ Motion.PRESET = table.freeze({
 	fade = preset(0.14, "Quad", "Out"),
 })
 
+-- GuiButton.GuiState -> preset; GuiState covers mouse, touch and gamepad selection alike.
+local STATE = { Press = "press", Hover = "hover", Idle = "rest", NonInteractable = "rest" }
+
 export type Env = {
 	tweens: any, -- TweenService
 	TweenInfo: any,
 	Enum: any,
 	Instance: any,
+	Spring: any, -- packages/framework/src/Spring
 	reducedMotion: () -> boolean, -- GuiService.ReducedMotionEnabled or the player's setting
+	onStep: ((dt: number) -> ()) -> () -> (), -- per-frame hook; returns a disconnect
 }
 
 function Motion.new(env: Env)
@@ -71,6 +83,84 @@ function Motion.new(env: Env)
 		local tween = env.tweens:Create(instance, info, goal)
 		tween:Play()
 		return tween
+	end
+
+	function m.scaleOf(gui: any): any
+		local s = gui:FindFirstChild("MotionScale")
+		if not s then
+			s = env.Instance.new("UIScale")
+			s.Name, s.Parent = "MotionScale", gui
+		end
+		return s
+	end
+
+	-- Run a scale preset on `gui`'s MotionScale (from its `from` scale when it has one).
+	function m.scale(gui: any, name: string): any?
+		local p: Preset = (Motion.PRESET :: any)[name]
+		assert(p and p.scale, `Motion: {name} is not a scale preset`)
+		local s = m.scaleOf(gui)
+		if p.from and m.enabled() then
+			s.Scale = p.from
+		end
+		return m.tween(s, name, { Scale = p.scale })
+	end
+
+	function m.open(gui: any): any?
+		return m.scale(gui, "open")
+	end
+
+	-- Shrink out, then `done` (also at once when gated).
+	function m.close(gui: any, done: (() -> ())?): any?
+		local tween = m.scale(gui, "close")
+		if done and tween then
+			tween.Completed:Once(done)
+		elseif done then
+			done()
+		end
+		return tween
+	end
+
+	-- Press / hover / rest from a GuiButton's GuiState onto `visual` (default the button; pass
+	-- the art when it sits inside a larger hit region). Returns a disconnect.
+	function m.press(button: any, visual: any?): () -> ()
+		local c = button:GetPropertyChangedSignal("GuiState"):Connect(function()
+			m.scale(visual or button, STATE[button.GuiState.Name] or "rest")
+		end)
+		return function()
+			c:Disconnect()
+		end
+	end
+
+	-- One retargetable spring (framework Spring) driving onValue; settles, then sleeps.
+	function m.spring(initial: number, onValue: (number) -> (), damping: number?, hz: number?)
+		local s = env.Spring.new(initial, damping or 0.7, hz or 3)
+		local goal, stop, h = initial, nil :: (() -> ())?, {}
+		function h.stop()
+			if stop then
+				stop()
+				stop = nil
+			end
+		end
+		function h.snap(x: number)
+			h.stop()
+			goal, s.position, s.velocity = x, x, 0
+			onValue(x)
+		end
+		function h.set(x: number)
+			goal = x
+			if not m.enabled() then
+				return h.snap(x)
+			end
+			stop = stop
+				or env.onStep(function(dt: number)
+					env.Spring.step(s, goal, dt)
+					onValue(s.position)
+					if math.abs(s.position - goal) < 1e-3 and math.abs(s.velocity) < 1e-3 then
+						h.snap(goal)
+					end
+				end)
+		end
+		return h
 	end
 
 	return table.freeze(m)
