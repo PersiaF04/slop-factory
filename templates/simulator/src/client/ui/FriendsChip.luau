@@ -32,6 +32,8 @@ export type Options = {
 	place: (any) -> (), -- places the chip; the simulator draws it as a Friends tile instead
 	phone: boolean?,
 	onView: ((string) -> ())?, -- set, each new bonus text goes here too (a HUD tile that mirrors the chip)
+	onInvite: ((boolean) -> ())?, -- set, told whether invites can open (a mirroring tile's gamepad reach)
+	spawn: ((() -> ()) -> ())?, -- runs the invite check; task.spawn unless a spec runs it inline
 }
 
 function FriendsChip.mount(o: Options)
@@ -225,13 +227,16 @@ function FriendsChip.mount(o: Options)
 			if ok then
 				canInvite = can == true
 				invite.frame.Visible, chip.Selectable = canInvite, canInvite
+				if o.onInvite then
+					o.onInvite(canInvite)
+				end
 				return
 			end
 			task.wait(attempt * 2)
 		end
 	end
-	chip.Selectable = false
-	task.spawn(checkInvite)
+	chip.Selectable = false;
+	(o.spawn or task.spawn)(checkInvite)
 	-- A tap: the invite prompt when it can open, else a wobble. The chip's tap, or a tile's.
 	local function inviteNow()
 		if not canInvite or prompting then

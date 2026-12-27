@@ -204,6 +204,7 @@ local SPECS = {
 	UiLeaderPanel = require("./UiLeaderPanel.spec"),
 	UiRaidBar = require("./UiRaidBar.spec"),
 	RaidView = require("./RaidView.spec"),
+	FriendsInvitePad = require("./FriendsInvitePad.spec"),
 	CritterEgg = require("./CritterEgg.spec"),
 	CritterIndex = require("./CritterIndex.spec"),
 	KiteLocker = require("./KiteLocker.spec"),
