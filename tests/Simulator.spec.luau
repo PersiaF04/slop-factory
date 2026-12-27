@@ -338,6 +338,9 @@ return function(t)
 		t.expect(queue[3].text == "Unlock Windy Cliffs" and queue[3].progress == 250 / 5000)
 		t.expect(queue[4].text == "Rebirth: x1.1 at 100.0K", queue[4].text)
 		t.expect(queue[5].text == "Find every pet: 0/4" and #queue == 5)
+		seen.eggCost = 25 -- the server's EggCost_ attribute: a first-hatch price reads ready
+		t.expect(Rules.goals(Config, seen)[2].progress == 1, "the goal uses the price paid")
+		seen.eggCost = nil
 		seen.unlocked = { cliffs = true }
 		seen.pets, seen.hatched, seen.rebirths, seen.balance = { puff_sprite = true }, 1, 2, 0
 		seen.upgrade = 3

@@ -13,7 +13,12 @@ local function store(get: () -> any): any
 	local function unavailable()
 		error("DataStores unavailable in an unpublished place", 2)
 	end
-	return { GetAsync = unavailable, SetAsync = unavailable, GetSortedAsync = unavailable }
+	return {
+		GetAsync = unavailable,
+		SetAsync = unavailable,
+		UpdateAsync = unavailable,
+		GetSortedAsync = unavailable,
+	}
 end
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
@@ -62,6 +67,7 @@ local Social = require(Framework.Social)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
+local Tour = require(ReplicatedStorage.Simulator.Tour)
 local PerkTree = require(ReplicatedStorage.Simulator.PerkTree)
 local World = require(script.World)
 local Rush = require(script.Rush)
@@ -138,14 +144,11 @@ local inventory = Inventory.new({
 local zoneOf: { [Player]: string } = {}
 local autoCarry: { [Player]: number } = {}
 local train: (Player, any, number?, number?) -> ()
--- First minute: train, hatch, then aim for the next zone. Training is the guaranteed reward.
+-- First minutes (#1213, shared/Tour): train, upgrade, hatch, equip, then the first zone; saved in
+-- data.tour and skippable. Training is the guaranteed reward.
 local onboarding = Onboarding.new({
-	steps = {
-		{ id = "Train", hint = `Tap Train to earn {Config.train.currency}` },
-		{ id = "Upgrade", hint = `Buy a {Config.upgrade.name} to train faster` }, -- #888: by 45 s
-		{ id = "HatchEgg", hint = "Hatch an egg for your first pet" },
-	},
-	nextGoal = `Unlock {(Config.zones[2] or Config.zones[1]).name}`,
+	steps = Tour.steps(Config),
+	nextGoal = Tour.nextGoal(Config),
 }, {
 	analytics = analytics,
 	grant = function(player)
@@ -207,12 +210,15 @@ if not inDune then
 end
 
 -- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340); each
--- join pushes the saved ones, so Effects and motion choices follow the player (#1146).
+-- join pushes the saved ones, so Effects and motion choices follow the player (#1146). Each
+-- accepted change logs which setting players reach for (#1196).
 local accessibility = Accessibility.serve(saves, function(name)
 	local event = Instance.new("RemoteEvent")
 	event.Name = name
 	event.Parent = remotes
 	return event
+end, function(player, key)
+	analytics.custom(player, "SettingChanged", table.find(Accessibility.KEYS, key) or 0)
 end)
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
@@ -535,14 +541,21 @@ if inDune then
 	local dune = require(script.Dune).start({
 		config = duneConfig,
 		rules = Rules,
-		rbx = {
+		rbx = { -- every engine global the dune server and world build use (DunePlace.spec)
 			Instance = Instance,
 			Vector3 = Vector3,
+			Vector2 = Vector2,
 			CFrame = CFrame,
 			Color3 = Color3,
+			ColorSequence = ColorSequence,
+			NumberSequence = NumberSequence,
+			NumberSequenceKeypoint = NumberSequenceKeypoint,
+			NumberRange = NumberRange,
+			UDim2 = UDim2,
 			Enum = Enum,
 		},
 		workspace = workspace,
+		terrain = workspace.Terrain,
 		lighting = game:GetService("Lighting"),
 		players = Players,
 		saves = saves,
@@ -783,8 +796,14 @@ task.spawn(function()
 			end
 			player:SetAttribute("EggRestricted", eggIsPaid and policy.restricted(player))
 			onboarding.tick(player)
-			onboarding.publish(player)
 			local data = saves.get(player)
+			if data then -- catch the tour up on steps done another way, then save where it is
+				for _, id in Tour.reached(Config, data, #inventory:equipped(data)) do
+					onboarding.did(player, id)
+				end
+				data.tour = onboarding.progress(player)
+			end
+			onboarding.publish(player)
 			-- autoTrain: true taps once a second; a number taps that many times (Turbo Clicker);
 			-- owned passes stack.
 			for _, pass in Config.monetization.passes do
@@ -885,6 +904,8 @@ local function buy(
 	elseif hatched then
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
 			Rules.afterRoll(Config, data, rolled.rarity, eggId)
+			-- Display: each egg roll tags "<egg>:<count>", and the Goals board stamps that egg.
+			player:SetAttribute("HatchedEgg", `{eggId}:{data.hatched or 0}`)
 		end
 		-- Social proof: every client's banner hears about a pull rarer than the commonest.
 		require(script.RarePulls).announce(
@@ -1212,9 +1233,18 @@ local function showPets(player: Player, data: any)
 	end
 end
 
+-- The tour's Skip chip (#1213): ends the flow for good; it changes no reward.
+remote("SkipTour", {}, function(player)
+	onboarding.skip(player)
+	onboarding.publish(player)
+end)
+
 remote("Equip", { "string(0,16)", "boolean" }, function(player, data, uid, equipped)
 	if not trades.escrowed(player, uid) then -- an offered pet stays as offered
 		inventory:setEquipped(data, uid, equipped)
+		if equipped and #inventory:equipped(data) > 0 then
+			onboarding.did(player, "Equip")
+		end
 	end
 	showPets(player, data)
 	inventorySync:FireClient(player, data.inventory)
@@ -1228,6 +1258,10 @@ end
 remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
 	if Rules.unlockZone(Config, economy, player, data, zoneId) then
 		questProgress(player, data, "unlockZone", 1)
+		local first = Tour.firstZone(Config)
+		if first and zoneId == first.id then -- the zone the tour names, not any paid zone
+			onboarding.did(player, "Zone")
+		end
 	end
 end)
 
@@ -2038,6 +2072,7 @@ local milestones = Milestones.start({
 remote("Upgrade", {}, function(player, data)
 	if Rules.buyUpgrade(Config, economy, player, data) then
 		onboarding.did(player, "Upgrade")
+		analytics.custom(player, "LevelUp", data.upgrade)
 		if (data.hatched or 0) > 0 then -- hatched before upgrading: never ask for it again
 			onboarding.did(player, "HatchEgg")
 		end
@@ -2226,7 +2261,7 @@ local function onPlayerAdded(player: Player)
 	local returning = data.rebirths > 0
 		or inventory:count(data) > 0
 		or economy:balance(data, Config.train.currency) > 0
-	onboarding.start(player, returning)
+	onboarding.start(player, returning, data.tour)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -2239,6 +2274,9 @@ local function onPlayerAdded(player: Player)
 	inventorySync:FireClient(player, data.inventory)
 	accessibility.push(player)
 	player.CharacterAdded:Connect(function(character)
+		-- A respawn lands on the hub spawn, so the zone (and the map's marker, #1181) resets.
+		zoneOf[player] = nil
+		player:SetAttribute("Zone", nil)
 		character:WaitForChild("HumanoidRootPart", 10)
 		showPets(player, data)
 	end)
