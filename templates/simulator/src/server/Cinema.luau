@@ -22,6 +22,14 @@ function Cinema.new(deps: Deps)
 	local tokens = 0
 	local self = {}
 
+	-- Analytics never holds a player: a log that throws (an undocumented event name froze
+	-- every rebirth, 12-27) is dropped, and every release is scheduled before any log.
+	local function log(player: any, name: string, value: number)
+		if deps.log then
+			pcall(deps.log, player, name, value)
+		end
+	end
+
 	local function release(player: any, token: number?)
 		local h = held[player]
 		if h and (token == nil or h.token == token) then
@@ -50,16 +58,15 @@ function Cinema.new(deps: Deps)
 			tokens += 1
 			local token = tokens
 			held[player] = { root = root, froze = froze, token = token, id = id, from = deps.now() }
-			deps.fire(player, id, anchor, length)
-			if deps.log then
-				deps.log(player, `Cutscene_{id}`, 1) -- the funnel's top: shown
-			end
 			deps.delay(length, function()
-				if held[player] and held[player].token == token and deps.log then
-					deps.log(player, `CutsceneWatched_{id}`, length)
-				end
+				local watched = held[player] and held[player].token == token
 				release(player, token)
+				if watched then
+					log(player, `CutsceneWatched_{id}`, length)
+				end
 			end)
+			deps.fire(player, id, anchor, length)
+			log(player, `Cutscene_{id}`, 1) -- the funnel's top: shown
 			started += 1
 		end
 		return started
@@ -69,11 +76,11 @@ function Cinema.new(deps: Deps)
 	-- ever ends the player's own hold early, so a client sending it at will gains nothing.
 	function self.done(player: any, skipped: boolean)
 		local h = held[player]
-		if h and deps.log then -- a skip logs the seconds watched before it
-			local watched = math.floor((deps.now() - h.from) * 10) / 10
-			deps.log(player, `Cutscene{if skipped then "Skipped" else "Watched"}_{h.id}`, watched)
-		end
 		release(player)
+		if h then -- a skip logs the seconds watched before it
+			local watched = math.floor((deps.now() - h.from) * 10) / 10
+			log(player, `Cutscene{if skipped then "Skipped" else "Watched"}_{h.id}`, watched)
+		end
 	end
 
 	function self.held(player: any): boolean
