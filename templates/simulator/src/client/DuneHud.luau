@@ -16,13 +16,16 @@ export type Deps = {
 	event: any, -- the dune event: the Wurm's shared clock
 	theme: any, -- shared/Theme: the #1132 paper-craft tokens, fonts and sizes
 	phone: boolean?, -- Device smallScreen: Theme's phone text sizes
+	motion: any?, -- client/ui/Motion in play: press feedback (specs leave it out)
+	kite: ((name: string, label: string) -> (any, any))?, -- PaperUi.kiteButton in play: wrap, button
 	now: () -> number, -- workspace:GetServerTimeNow()
 	onBalance: (fn: () -> ()) -> (),
 	bind: (button: any, fn: () -> ()) -> (), -- Activated in play, captured in specs
 	fit: (node: any, slot: any, i: number?) -> (), -- Fit.apply in play
 	-- device/Actions in play: keyboard and gamepad inputs for an action (its pill is the touch one)
 	keys: (name: string, title: string, keyboard: any, gamepad: any, fn: () -> ()) -> (),
-	wear: ((node: any, icon: string) -> ())?, -- #1194: puts an Icons medallion in a pill or chip
+	-- #1194: puts an Icons medallion in a pill or chip, or level inside a paper kite (wrap, kite)
+	wear: ((node: any, icon: string, wrap: any?, kite: any?) -> ())?,
 }
 
 function DuneHud.start(deps: Deps): any
@@ -56,25 +59,51 @@ function DuneHud.start(deps: Deps): any
 		c.Parent = gui
 		return c
 	end
-	local function pill(name: string, at: any, hex: string, i: number?, icon: string?): any
+	-- A button in the same tokens: a rounded pill on a token surface with an ink outline, fixed
+	-- label text and a 44 pt floor; Motion presses it (none under reduced motion).
+	local function pill(name: string, at: any, surface: string, i: number?, icon: string?): any
 		local b = rbx.Instance.new("TextButton")
-		b.Name, b.AutoButtonColor, b.TextScaled = name, false, true
-		b.BackgroundColor3, b.TextColor3 = rbx.Color3.fromHex(hex), rbx.Color3.new(1, 1, 1)
-		b.Font = rbx.Enum.Font.FredokaOne
+		b.Name, b.AutoButtonColor = name, false
+		b.BackgroundColor3 = rbx.Color3.fromHex(tokens[surface])
+		b.TextColor3 = rbx.Color3.fromHex(theme.textOn(tokens, surface))
+		b.FontFace, b.TextSize =
+			theme.font("label", rbx.Font, rbx.Enum), theme.size("label", deps.phone)
 		local corner = rbx.Instance.new("UICorner")
-		corner.CornerRadius = rbx.UDim.new(1, 0)
-		corner.Parent = b
+		corner.CornerRadius, corner.Parent = rbx.UDim.new(1, 0), b
+		local edge = rbx.Instance.new("UIStroke")
+		edge.Color, edge.Thickness = rbx.Color3.fromHex(tokens.ink), theme.stroke.regular
+		edge.ApplyStrokeMode, edge.Parent = rbx.Enum.ApplyStrokeMode.Border, b
 		local floor = rbx.Instance.new("UISizeConstraint")
 		floor.MinSize = Vector2.new(44, 44)
 		floor.Parent = b
-		local fit = rbx.Instance.new("UITextSizeConstraint")
-		fit.MinTextSize, fit.MaxTextSize = 14, 22
-		fit.Parent = b
 		deps.fit(b, at, i)
 		if icon and deps.wear then
 			deps.wear(b, icon)
 		end
 		b.Parent = gui
+		if deps.motion then
+			deps.motion.press(b)
+		end
+		return b
+	end
+	-- A menu button (Shop, Quests): the hub's paper kite with its label under it when the client
+	-- passes PaperUi's (`kite`), else a kraft pill. Returns the TextButton, bound to `fn`.
+	local function menu(name: string, at: any, label: string, fn: () -> (), icon: string?): any
+		local b
+		if deps.kite then
+			local wrap
+			wrap, b = deps.kite(name, label)
+			wrap.Name, b.Name = name, "Button"
+			deps.fit(wrap, at)
+			if icon and deps.wear then
+				deps.wear(b, icon, wrap, wrap:FindFirstChild("Kite"))
+			end
+			wrap.Parent = gui
+		else
+			b = pill(name, at, "kraft", nil, icon)
+			b.Text = label
+		end
+		deps.bind(b, fn)
 		return b
 	end
 
@@ -119,23 +148,35 @@ function DuneHud.start(deps: Deps): any
 		banner()
 	end)
 	banner()
+	local armed, back: any = 0, nil -- Back's confirm: seconds left to tap it again
 	-- The notice line breathes for ~4 s; init.client ticks this once a second.
 	local function tick()
 		shown += 1
 		notice.Visible = notice.Visible and shown < 4
+		armed = math.max(armed - 1, 0)
+		if armed == 0 and back then
+			back.Text = text.backShort
+		end
 		banner()
 	end
 
-	local train = pill("Train", slots.duneTrain, "#e8590c", nil, "train")
+	local train = pill("Train", slots.duneTrain, "accent", nil, "train")
 	train.Text = text.train
 	local function trainNow()
 		deps.remotes:WaitForChild("DuneTrain"):FireServer()
 	end
 	deps.bind(train, trainNow)
 	deps.keys("DuneTrain", text.train, rbx.Enum.KeyCode.T, rbx.Enum.KeyCode.ButtonR2, trainNow)
-	local back = pill("Back", slots.duneBack, "#5c6770", nil, "back")
-	back.Text = text.backShort -- a small corner button (#1164); its action keeps the long name
+	-- Back: a small secondary corner button (#1164) that asks once before the hop; its
+	-- keyboard and gamepad action keeps the long name.
+	back = pill("Back", slots.duneBack, "skyDeep", nil, "back")
+	back.Text = text.backShort
 	local function goBack()
+		if armed == 0 then
+			armed, back.Text = 3, text.backSure
+			return
+		end
+		armed, back.Text = 0, text.backShort
 		deps.remotes:WaitForChild("DuneBack"):FireServer()
 	end
 	deps.bind(back, goBack)
@@ -157,6 +198,7 @@ function DuneHud.start(deps: Deps): any
 		say = say,
 		tick = tick,
 		pill = pill,
+		menu = menu,
 		beaten = beaten,
 	}
 end
