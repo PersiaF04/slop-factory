@@ -51,6 +51,7 @@ function ShopPanel.mount(env: any, o: any)
 
 	local shop = { tab = "upgrades" }
 	local tabs: { [string]: any }, pages: { [string]: any }, badges: { [string]: any } = {}, {}, {}
+	shop.tabs, shop.pages = tabs, pages -- read-only: the tour's hand points at a tab (#1213)
 	local cards: { [any]: any } = {} -- card -> { tab, state }; an added node carries its tab as ShopTab
 	local function paintTabs()
 		for name, b in tabs do
@@ -106,12 +107,13 @@ function ShopPanel.mount(env: any, o: any)
 	end
 
 	-- Move a row (or a whole section) onto the page of the tab that sells `kind`; `order`
-	-- overrides its LayoutOrder there.
-	function shop.add(node: any, kind: string, order: number?)
+	-- overrides its LayoutOrder there. Returns `node`.
+	function shop.add(node: any, kind: string, order: number?): any
 		local tab = ShopTabs.tabOf(kind)
 		node:SetAttribute("ShopTab", tab)
 		node.Parent = pages[tab]
 		node.LayoutOrder = order or node.LayoutOrder
+		return node
 	end
 
 	-- A card's new state: the badges recount what can be bought on each tab.

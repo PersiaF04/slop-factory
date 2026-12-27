@@ -6,6 +6,13 @@ local function fakeStore()
 	function store.SetAsync(self, key: string, value: number)
 		self.data[key] = value
 	end
+	function store.UpdateAsync(self, key: string, transform: (number?) -> number?)
+		assert(not self.fail, "DataStore throttled")
+		local value = transform(self.data[key])
+		if value ~= nil then
+			self.data[key] = value
+		end
+	end
 	function store.GetAsync(self, key: string): number?
 		self.reads += 1
 		assert(not self.fail, "DataStore throttled")
@@ -97,6 +104,13 @@ return function(t)
 		t.expect(ranked[3].userId == 4 and ranked[3].score == 0 and ranked[3].rank == 3)
 		board.friends({ 1, 2 })
 		t.expect(store.reads == 3, "second view reads nothing")
+		local slow = table.clone(options)
+		slow.friendsTtl = 300
+		local kept = Leaderboards.new(store, slow)
+		kept.friends({ 1 })
+		clock += 120
+		kept.friends({ 1 })
+		t.expect(store.reads == 4, "friendsTtl outlasts ttl")
 	end)
 
 	-- Fake remote pair: the guard's handler is captured on connect; FireClient records.
@@ -136,6 +150,35 @@ return function(t)
 		t.expect(#reply.entries == 2 and reply.entries[1].userId == 1, "top page")
 		t.expect(reply.mine.userId == 7 and reply.mine.score == 10)
 		t.expect(reply.mine.rank == 2, "ranked second among {7, 3}")
+	end)
+
+	t.test("raise only ever lifts a score; a failed write reports false", function()
+		local store = fakeStore()
+		local board = Leaderboards.new(store, options)
+		t.expect(board.raise(1, 30.9) and store.data["1"] == 30)
+		t.expect(board.raise(1, 12) and store.data["1"] == 30, "a lower score keeps the stored one")
+		store.fail = true
+		t.expect(not board.raise(1, 99) and store.data["1"] == 30)
+	end)
+
+	t.test("serve names the rows and reports each served request", function()
+		local remote, remotes = fakeRemotes()
+		local board = Leaderboards.new(fakeStore(), options)
+		board.submit(1, 50)
+		local asked, served = {}, {}
+		Leaderboards.serve(remotes, { topCash = board }, {
+			names = function(ids)
+				asked = ids
+				return { ["1"] = "Ada" }
+			end,
+			onRequest = function(_, boardId)
+				table.insert(served, boardId)
+			end,
+		})
+		remote.handler({ UserId = 7 }, "topCash", 1)
+		local reply = remote.replies[1].payload
+		t.expect(reply.names["1"] == "Ada" and asked[1] == 7 and asked[2] == 1)
+		t.expect(#served == 1 and served[1] == "topCash")
 	end)
 
 	t.test("serve rejects bad pages and unknown boards, and rate limits", function()
