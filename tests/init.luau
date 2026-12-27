@@ -211,6 +211,7 @@ local SPECS = {
 	UiActionGlow = require("./UiActionGlow.spec"),
 	UiPaperKit = require("./UiPaperKit.spec"),
 	CritterPlates = require("./CritterPlates.spec"),
+	CharacterPose = require("./CharacterPose.spec"),
 	UiCritterPlate = require("./UiCritterPlate.spec"),
 	UiQuestNote = require("./UiQuestNote.spec"),
 	UiQuestBoard = require("./UiQuestBoard.spec"),
