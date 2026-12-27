@@ -327,6 +327,7 @@ local SPECS = {
 	ZoneMap = require("./ZoneMap.spec"),
 	ShopArt = require("./ShopArt.spec"),
 	PullBanner = require("./PullBanner.spec"),
+	RareBanner = require("./RareBanner.spec"),
 }
 
 local passed, failed = 0, 0
