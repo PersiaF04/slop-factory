@@ -180,8 +180,8 @@ local env = {
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
-	reducedMotion = function()
-		return settings.reducedMotion
+	reducedMotion = function() -- the Motion gate: reduced motion (device or setting) or Lite
+		return not motion.enabled()
 	end,
 	motion = motion,
 	layers = layers,
@@ -282,12 +282,14 @@ env.effectsRow = require(script.ui.EffectsRow).mount({
 })
 access.sync(settings)
 env.effectsRow.apply(settings)
+-- Feedback's bursts spend FxPool's particle budget; its punch and bounce follow Motion (#1146).
+Feedback.use({ particles = env.fx.particles, enabled = motion.enabled })
 
 -- A light breeze flutters the menu kites on their strings; a rising GustCombo stiffens it.
 -- Only decorative pieces register — cards never sway. Reduced motion freezes them still.
 if kiteModule then
 	game:GetService("RunService").RenderStepped:Connect(function()
-		if settings.reducedMotion then
+		if not motion.enabled() then -- reduced motion or Effects: Lite (#1146)
 			return
 		end
 		local wind = math.clamp(0.35 + (player:GetAttribute("GustCombo") or 0) / 24, 0, 1)
@@ -428,7 +430,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local windClock = 0
 		game:GetService("RunService").Heartbeat:Connect(function(dt)
-			if settings.reducedMotion or #cords == 0 then
+			if not motion.enabled() or #cords == 0 then
 				return
 			end
 			windClock += dt
@@ -1166,22 +1168,22 @@ if kiteModule then
 	roots.kites = kiteCard
 	local kiteBody = section(kiteList, 1)
 
-	-- The tier's model in a ViewportFrame, framed to fill it; the kite glyph when a tier has
-	-- no mesh yet, so the row still previews.
-	local function kitePreview(parent: Instance, tier: any): Frame
+	-- The next tier's model in a ViewportFrame, framed to fill it; the kite glyph for the other
+	-- tiers and one with no mesh yet, so every row still previews.
+	local function kitePreview(parent: Instance, tier: any, live: boolean): Frame
 		local frame = make("Frame", {
 			Size = UDim2.new(0, 72, 0.86, 0), -- 72 px in the 84 px row
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 8, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
 			BackgroundTransparency = 1,
 		}, parent)
+		-- FxPool's one live ViewportFrame previews the next kite; the rest show the glyph (#1146).
 		local source = tier.mesh and kiteStore and kiteStore:FindFirstChild(tier.mesh)
-		if source then
-			local view = make(
-				"ViewportFrame",
-				{ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 },
-				frame -- its own row (it was the codes row's Redeem holder, which piled up kites)
-			)
+		local view = source and live and env.fx.lease("viewport")
+		if source and view then
+			view:ClearAllChildren() -- a reused lease keeps its last kite
+			view.Size, view.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+			view.Parent = frame -- its own row (it was the codes row's Redeem holder)
 			local world = make("WorldModel", {}, view)
 			source:Clone().Parent = world
 			local pivot, size = source:GetBoundingBox()
@@ -1223,7 +1225,7 @@ if kiteModule then
 		if state == "later" then
 			row.BackgroundTransparency = 0.55
 		end
-		local preview = kitePreview(row, tier)
+		local preview = kitePreview(row, tier, state == "next")
 		if state == "later" then
 			preview.BackgroundTransparency = 0.4
 		end
@@ -1261,6 +1263,11 @@ if kiteModule then
 	end
 
 	renderKites = function()
+		for _, node in kiteBody:GetDescendants() do -- the live preview goes back to FxPool
+			if node:IsA("ViewportFrame") then
+				env.fx.release(node)
+			end
+		end
 		for _, child in kiteBody:GetChildren() do
 			if child:IsA("GuiObject") then
 				child:Destroy()
@@ -3100,7 +3107,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					{ target = trainButton, settings = settings, pitch = burst.pitch, quiet = true }
 				Feedback.play(gui, "Perfect", burst.kind, opts)
 				-- The screen-edge wind burst: a white rim that widens as the streak climbs, then fades.
-				local edge = Gust.edge(combo, settings.reducedMotion)
+				local edge = Gust.edge(combo, not motion.enabled())
 				local camera = workspace.CurrentCamera
 				if edge and camera then
 					local view = camera.ViewportSize
