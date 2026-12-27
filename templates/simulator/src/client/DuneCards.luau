@@ -33,11 +33,6 @@ function DuneCards.start(deps: Deps): any
 	self.gui = gui
 	-- A card: an opaque paper panel that scrolls down only; one is open at a time.
 	local open: any = nil
-	deps.bind(dim, function()
-		if open then
-			self.toggle(open, false)
-		end
-	end)
 	function self.card(name: string): any
 		local frame = rbx.Instance.new("ScrollingFrame")
 		frame.Name, frame.Visible, frame.ScrollBarThickness = name, false, 6
@@ -79,6 +74,11 @@ function DuneCards.start(deps: Deps): any
 		open = if frame.Visible then frame else nil
 		gui.Enabled = open ~= nil -- the backdrop only while a card is up
 	end
+	deps.bind(dim, function()
+		if open then
+			self.toggle(open, false)
+		end
+	end)
 	-- A row: wrapped 16 pt text and, when `action` is given, a 44 pt button on its right.
 	function self.row(frame: any, i: number, line: string, action: string?, fn: (() -> ())?): any
 		local row = rbx.Instance.new("Frame")
