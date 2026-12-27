@@ -1,5 +1,6 @@
 -- StoreCard (#1184), under the Lune roblox fake: a fixed row with fixed TextSizes, its emblem,
--- a 44 pt+ price button reading Owned / Soon / R$ on Theme colours, and a badge that pulses once.
+-- a 44 pt+ price button reading Owned / Soon / R$ on Theme colours, a badge that pulses once,
+-- and the hero banner and shelf heading, with hero text at 4.5:1 on its gradient.
 local roblox = require("@lune/roblox")
 local UDim2 = roblox.UDim2
 local StoreCard = require("../templates/simulator/src/client/ui/StoreCard")
@@ -65,5 +66,27 @@ return function(t)
 		local soon = StoreCard.row(env, pending, Emblems[pending.emblem])
 		t.expect(soon.buy.Text == Store.TEXT.soon, "Soon")
 		t.expect(hex(soon.buy.BackgroundColor3) == Theme.base.kraft, "kraft, not buy-green")
+	end)
+
+	t.test("the hero banner: taller, a Featured ribbon, chalk text that reads", function()
+		local env = rig()
+		local e = Store.hero(Config, {}) :: any
+		local hero = StoreCard.hero(env, e, Emblems[e.emblem])
+		t.expect(hero.frame.Size.Y.Offset == StoreCard.HERO, "hero height")
+		local texts = {}
+		for _, label in hero.frame:GetDescendants() do
+			if label:IsA("TextLabel") then
+				texts[label.Text] = true
+			end
+		end
+		t.expect(
+			texts[Store.TEXT.featured] and texts[e.name] and texts[e.line],
+			"ribbon, name, line"
+		)
+		t.expect(hero.frame:FindFirstChildOfClass("UIGradient") ~= nil, "a gradient sheet")
+		local light = Theme.mix(Theme.base.skyDeep, Theme.base.sky, StoreCard.HERO_FADE)
+		t.expect(Theme.contrast(light, Theme.base.chalk) >= 4.5, "chalk reads at the light end")
+		local h = StoreCard.heading(env, Store.TEXT.shelves.passes)
+		t.expect(h.Size.Y.Offset == StoreCard.HEADING and not h.TextScaled, "a fixed heading")
 	end)
 end

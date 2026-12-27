@@ -9,6 +9,9 @@ local PaperIcon = require("./PaperIcon")
 local StoreCard = {}
 
 StoreCard.ROW = 104 -- px card height at UIScale 1
+StoreCard.HERO = 148 -- px hero banner height
+StoreCard.HEADING = 40 -- px shelf heading height
+StoreCard.HERO_FADE = 0.2 -- how far the hero sheet eases from skyDeep toward sky
 
 export type Env = {
 	rbx: any, -- Instance/UDim2/UDim/Vector2/Color3/ColorSequence/Enum/Font
@@ -59,18 +62,25 @@ local function kit(env: Env)
 	return k
 end
 
--- The card body (rows and, later, the hero): emblem left, text column, price button right.
-local function body(env: Env, e: any, emblem: any, surface: string, height: number): any
+-- The card body (rows and the hero): emblem left, text column, price button right.
+local function body(
+	env: Env,
+	e: any,
+	emblem: any,
+	surface: string,
+	height: number,
+	art: number
+): any
 	local k, Theme = kit(env), env.theme
 	local UDim2 = k.UDim2
 	local frame = k.make("Frame", { Name = `Store_{e.key}`, Size = UDim2.new(1, 0, 0, height) })
 	k.skin(frame, surface, Theme.radius.large, Theme.stroke.regular)
-	local art = PaperIcon.new({ rbx = env.rbx, theme = Theme, tokens = k.tokens }, emblem)
-	art.AnchorPoint, art.Size = env.rbx.Vector2.new(0, 0.5), UDim2.fromScale(0.78, 0.78)
-	art.SizeConstraint = env.rbx.Enum.SizeConstraint.RelativeYY
-	art.Position = UDim2.new(0, 12, 0.5, 0) -- device-check: ignore (inside a slot-placed card)
-	art.Parent = frame
-	local inset = math.floor(height * 0.78) + 24
+	local icon = PaperIcon.new({ rbx = env.rbx, theme = Theme, tokens = k.tokens }, emblem)
+	icon.AnchorPoint, icon.Size = env.rbx.Vector2.new(0, 0.5), UDim2.fromScale(art, art)
+	icon.SizeConstraint = env.rbx.Enum.SizeConstraint.RelativeYY
+	icon.Position = UDim2.new(0, 12, 0.5, 0) -- device-check: ignore (inside a slot-placed card)
+	icon.Parent = frame
+	local inset = math.floor(height * art) + 24
 	local column = k.make("Frame", {
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, inset, 0, 10), -- device-check: ignore (inside a slot-placed card)
@@ -118,12 +128,56 @@ local function body(env: Env, e: any, emblem: any, surface: string, height: numb
 end
 
 function StoreCard.row(env: Env, e: any, emblem: any): any
-	local card = body(env, e, emblem, "paper", StoreCard.ROW)
+	local card = body(env, e, emblem, "paper", StoreCard.ROW, 0.78)
 	local k = card.kit
 	k.text(card.column, "label", "paper", e.name, 24).LayoutOrder = 1
 	k.text(card.column, "body", "paper", e.line, 36).LayoutOrder = 2
 	local term = k.text(card.column, "body", "paper", e.term, 20)
 	term.LayoutOrder, term.TextTransparency = 3, 0.35
+	return card
+end
+
+-- A shelf's title on a strip of kraft tape.
+function StoreCard.heading(env: Env, title: string): any
+	local k = kit(env)
+	local h = k.text(nil, "heading", "kraft", title, StoreCard.HEADING)
+	local UDim2 = k.UDim2
+	h.Size = UDim2.new(0.6, 0, 0, StoreCard.HEADING)
+	h.BackgroundTransparency, h.Rotation = 0, -1
+	k.skin(h, "kraft", env.theme.radius.small)
+	k.make("UIPadding", { PaddingLeft = env.rbx.UDim.new(0, 12) }, h)
+	return h
+end
+
+-- The hero banner: the featured pass on a deep-sky sheet fading to sky, with its ribbon.
+function StoreCard.hero(env: Env, e: any, emblem: any): any
+	-- A smaller emblem keeps the text column wide enough for the name on a 390 px phone.
+	local card = body(env, e, emblem, "skyDeep", StoreCard.HERO, 0.6)
+	local k, rbx = card.kit, env.rbx
+	-- UIGradient multiplies the fill, so the sheet goes white and the gradient carries the
+	-- colour: deep sky easing a little lighter toward the buy button, chalk text still >= 4.5:1.
+	card.frame.BackgroundColor3 = rbx.Color3.fromHex(k.tokens.chalk)
+	local light = env.theme.mix(k.tokens.skyDeep, k.tokens.sky, StoreCard.HERO_FADE)
+	k.make("UIGradient", {
+		Color = rbx.ColorSequence.new(
+			rbx.Color3.fromHex(k.tokens.skyDeep),
+			rbx.Color3.fromHex(light)
+		),
+	}, card.frame)
+	local ribbon = k.text(card.column, "label", "premium", env.store.TEXT.featured, 26)
+	local UDim2 = k.UDim2
+	ribbon.Size, ribbon.Rotation = UDim2.new(0.5, 0, 0, 26), -3
+	ribbon.BackgroundTransparency, ribbon.TextXAlignment = 0, rbx.Enum.TextXAlignment.Center
+	k.skin(ribbon, "premium", env.theme.radius.small, env.theme.stroke.regular)
+	local name = k.text(card.column, "heading", "skyDeep", e.name, 40)
+	name.LayoutOrder = 2
+	k.make(
+		"UIStroke",
+		{ Color = rbx.Color3.fromHex(k.tokens.ink), Thickness = env.theme.stroke.regular },
+		name
+	)
+	k.text(card.column, "body", "skyDeep", e.line, 22).LayoutOrder = 3
+	k.text(card.column, "body", "skyDeep", e.term, 20).LayoutOrder = 4
 	return card
 end
 
