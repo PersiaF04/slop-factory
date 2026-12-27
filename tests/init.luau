@@ -159,6 +159,7 @@ local SPECS = {
 	UiZoneTransition = require("./UiZoneTransition.spec"),
 	Rush = require("./Rush.spec"),
 	MiniGames = require("./MiniGames.spec"),
+	DefenceWaves = require("./DefenceWaves.spec"),
 	Playtime = require("./Playtime.spec"),
 	Gifts = require("./Gifts.spec"),
 	SpawnPerks = require("./SpawnPerks.spec"),
