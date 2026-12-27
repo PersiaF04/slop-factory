@@ -43,10 +43,9 @@ function Cinema.new(deps: Deps)
 			if held[player] then
 				continue
 			end
-			local root = deps.root(player)
-			local froze = root ~= nil and not root.Anchored
-			if froze then
-				root.Anchored = true
+			local root, froze = deps.root(player), false
+			if root and not root.Anchored then
+				root.Anchored, froze = true, true
 			end
 			tokens += 1
 			local token = tokens
