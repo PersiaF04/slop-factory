@@ -106,4 +106,20 @@ function QuestBoard.clock(seconds: number): string
 	return string.format("%d:%02d", s // 60, s % 60)
 end
 
+-- The span a just-claimed pick was in and how many of that slate are claimed now (1 = the
+-- first of the period), for the server's DailyQuestClaimed / WeeklyQuestClaimed funnel.
+function QuestBoard.claimedIn(quests: any, id: string): (string?, number)
+	for _, span in { "daily", "weekly" } do
+		local slate = type(quests) == "table" and quests[span]
+		if type(slate) == "table" and type(slate.claimed) == "table" and slate.claimed[id] then
+			local count = 0
+			for _ in slate.claimed do
+				count += 1
+			end
+			return span, count
+		end
+	end
+	return nil, 0
+end
+
 return table.freeze(QuestBoard)
