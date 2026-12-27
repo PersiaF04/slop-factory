@@ -18,10 +18,10 @@ Loading.Fly = LoadingFly
 -- ReplicatedFirst runs before the theme modules finish replicating, so the paper palette
 -- and face are copied here — the classic preset's look (Theme.luau stays the reference).
 Loading.PAPER = {
-	sky = "#8ec9ea",
-	cloud = "#cfeaf8",
-	card = "#f6ecd6",
-	shade = "#c9b285",
+	sky = "#5cc8ff", -- bright sky blues, no cream (Persia, 12-27)
+	cloud = "#c4ecff",
+	card = "#4cc3ff",
+	shade = "#1a86d9",
 	accent = "#ffd43b",
 	ink = "#ffffff",
 	outline = "#22303d",
@@ -170,6 +170,8 @@ function Loading.build(rbx: any, title: string, tip: string, cloudImage: number?
 		IgnoreGuiInset = true,
 		ResetOnSpawn = false,
 		DisplayOrder = 100,
+		ClipToDeviceSafeArea = false, -- the sky runs under the notch and the rounded corners
+		ScreenInsets = rbx.Enum.ScreenInsets.None,
 		-- Sibling layering: the sky (clouds, hero kite) stays wholly under the card and its
 		-- shade. Global let the near cloud band (ZIndex 3) cover the bar and the tip.
 		ZIndexBehavior = rbx.Enum.ZIndexBehavior.Sibling,
@@ -184,7 +186,8 @@ function Loading.build(rbx: any, title: string, tip: string, cloudImage: number?
 	local grad = rbx.Instance.new("UIGradient")
 	grad.Rotation, grad.Color = 90, rbx.ColorSequence.new(colour(P.cloud), colour(P.sky))
 	grad.Parent = sky
-	local clouds = LoadingSky.build(rbx, sky, colour(P.card), colour(P.shade), cloudImage)
+	local clouds =
+		LoadingSky.build(rbx, sky, rbx.Color3.new(1, 1, 1), colour("#bfe6ff"), cloudImage)
 	-- The offset sheet under the card is the paper-stack shadow.
 	local shade = inst("Frame", {
 		Name = "CardShade",
@@ -192,7 +195,7 @@ function Loading.build(rbx: any, title: string, tip: string, cloudImage: number?
 		Position = rbx.UDim2.fromScale(0.5, 0.5) + rbx.UDim2.fromOffset(0, Loading.SHADE_DROP),
 		Size = rbx.UDim2.fromOffset(Loading.CARD[1], Loading.CARD[2]),
 		BackgroundColor3 = colour(P.shade),
-		BackgroundTransparency = 0.35,
+		BackgroundTransparency = 1, -- no stray sheet under the card
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, gui)
@@ -219,8 +222,8 @@ function Loading.build(rbx: any, title: string, tip: string, cloudImage: number?
 		ApplyStrokeMode = rbx.Enum.ApplyStrokeMode.Border,
 	}, card)
 	local fibre = rbx.Instance.new("UIGradient")
-	fibre.Rotation = 25
-	fibre.Color = rbx.ColorSequence.new(colour(P.card), colour(P.shade))
+	fibre.Rotation = 90
+	fibre.Color = rbx.ColorSequence.new(rbx.Color3.new(1, 1, 1), colour("#dff2ff"))
 	fibre.Parent = card
 	local function label(name: string, pos: any, size: any, px: number, text: string): any
 		return inst("TextLabel", {
@@ -232,12 +235,12 @@ function Loading.build(rbx: any, title: string, tip: string, cloudImage: number?
 			TextSize = px,
 			TextColor3 = colour(P.ink),
 			TextStrokeColor3 = colour(P.outline),
-			TextStrokeTransparency = 0.6,
+			TextStrokeTransparency = 0,
 			Text = text,
 		}, card)
 	end
 	local titleText =
-		label("Title", rbx.UDim2.new(0, 16, 0, 18), rbx.UDim2.new(1, -32, 0, 44), 34, title)
+		label("Title", rbx.UDim2.new(0, 16, 0, 64), rbx.UDim2.new(1, -32, 0, 44), 38, title)
 	-- The logo kite sits behind the title; the hero kite flies in the sky behind the card.
 	local kites = LoadingKite.build(rbx, sky, titleText, {
 		accent = colour(P.accent),
@@ -248,7 +251,7 @@ function Loading.build(rbx: any, title: string, tip: string, cloudImage: number?
 	tipText.TextWrapped = true
 	label(
 		"Status",
-		rbx.UDim2.new(0, 16, 1, -96),
+		rbx.UDim2.new(0, 16, 1, -152), -- rows: title, status, bar, Tap to play, tip
 		rbx.UDim2.new(1, -32, 0, 16),
 		14,
 		Loading.status(0)
@@ -256,7 +259,7 @@ function Loading.build(rbx: any, title: string, tip: string, cloudImage: number?
 	-- The progress bar; the kite rides the fill's leading edge.
 	local bar = inst("Frame", {
 		Name = "Bar",
-		Position = rbx.UDim2.new(0.5, -Loading.BAR_WIDTH / 2, 1, -78),
+		Position = rbx.UDim2.new(0.5, -Loading.BAR_WIDTH / 2, 1, -128),
 		Size = rbx.UDim2.fromOffset(Loading.BAR_WIDTH, 14),
 		BackgroundColor3 = colour(P.shade),
 		BorderSizePixel = 0,
@@ -292,11 +295,11 @@ function Loading.build(rbx: any, title: string, tip: string, cloudImage: number?
 	tail.BackgroundTransparency = 0.4
 	local skip = inst("TextButton", {
 		Name = "Skip",
-		AnchorPoint = rbx.Vector2.new(1, 1),
-		Position = rbx.UDim2.new(1, -16, 1, -10),
-		Size = rbx.UDim2.fromOffset(72, 44),
+		AnchorPoint = rbx.Vector2.new(1, 0), -- the card's top corner, clear of the tip
+		Position = rbx.UDim2.new(1, -10, 0, 10),
+		Size = rbx.UDim2.fromOffset(64, 44),
 		Visible = false,
-		BackgroundColor3 = colour(P.shade),
+		BackgroundColor3 = colour("#ff4d5e"),
 		Font = (rbx.Enum.Font :: any)[Loading.FONT],
 		TextSize = 16,
 		TextColor3 = colour(P.ink),

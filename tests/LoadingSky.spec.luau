@@ -35,7 +35,9 @@ return function(t)
 				math.abs(b.Position.X.Scale - a.Position.X.Scale - 0.5) < 1e-5,
 				`puff {j} repeats`
 			)
-			t.expect(band[`Edge0{j}`].BackgroundColor3 == roblox.Color3.new(), "a torn shade edge")
+			-- Solid now, mixed toward the sky by the band's fade, so overlaps show no seams (Persia, 12-27)
+			local edge = roblox.Color3.new():Lerp(sky.BackgroundColor3, LoadingSky.LAYERS[1].alpha)
+			t.expect(band[`Edge0{j}`].BackgroundColor3 == edge, "a torn shade edge")
 		end
 	end)
 

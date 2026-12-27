@@ -57,7 +57,7 @@ function LoadingExit.build(
 	local play = rbx.Instance.new("TextButton")
 	play.Name = "Play"
 	play.AnchorPoint = rbx.Vector2.new(0.5, 1)
-	play.Position = rbx.UDim2.new(0.5, 0, 1, -62)
+	play.Position = rbx.UDim2.new(0.5, 0, 1, -60)
 	play.Size = rbx.UDim2.fromOffset(200, 48)
 	play.Visible = false
 	play.BackgroundColor3, play.BorderSizePixel = colours.accent, 0
