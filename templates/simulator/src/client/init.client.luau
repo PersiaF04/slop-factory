@@ -1595,7 +1595,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			ping = function()
 				return player:GetNetworkPing()
 			end,
-			milestone = function(kind: string, target: GuiObject)
+			milestone = function(kind: "reward" | "wow", target: GuiObject)
 				Feedback.play(
 					gui,
 					"Combo",
