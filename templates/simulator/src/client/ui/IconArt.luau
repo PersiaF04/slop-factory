@@ -1,8 +1,7 @@
 --!strict
 -- IconArt (#1194): builds one shared/Icons medallion from Frames, once per HUD control (never per
--- frame). A paper coin with an ink rim and a soft top-lit sheen, sitting on an offset ink
--- shadow so it reads as cut card lifted off the HUD; every shape on it a token-coloured Frame
--- with a hairline ink seam. Square by UIAspectRatioConstraint: the caller sizes it.
+-- frame). A flat paper coin (no drop shadow, Persia 12-27) with an ink rim and a soft
+-- top-lit sheen; every shape on it a token-coloured Frame with a hairline ink seam. Square by UIAspectRatioConstraint: the caller sizes it.
 --
 --   local icon = IconArt.new(env, Icons.currency("Breeze"))
 --   icon.frame.Parent = row
@@ -19,7 +18,6 @@ export type Env = {
 }
 export type IconArt = { frame: any, bump: () -> (), wobble: () -> () }
 
-IconArt.LIFT = 0.07 -- the shadow's drop, in the icon's Scale
 IconArt.WOBBLE = 9 -- degrees the coin tips before the pulse settles it
 
 local function round(rbx: any, frame: any)
@@ -54,12 +52,6 @@ function IconArt.new(env: Env, art: any): IconArt
 	frame.Name, frame.BackgroundTransparency = "Icon", 1
 	local square = rbx.Instance.new("UIAspectRatioConstraint")
 	square.Parent = frame
-
-	local shadow = cut(rbx, "Shadow", frame, ink)
-	shadow.BackgroundTransparency = 0.45
-	shadow.Position = UDim2.fromScale(0.5, 0.5 + IconArt.LIFT) -- device-check: ignore (art)
-	shadow.Size = UDim2.fromScale(0.9, 0.9)
-	round(rbx, shadow)
 
 	local chit = cut(rbx, "Chit", frame, hex(art.chit))
 	chit.Position = UDim2.fromScale(0.5, 0.5) -- device-check: ignore (art)

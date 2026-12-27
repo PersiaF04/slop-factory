@@ -1,4 +1,4 @@
--- One event chip (#1188) under the Lune roblox fake: a paper sheet on an ink shadow, a seat,
+-- One event chip (#1188) under the Lune roblox fake: a flat paper sheet, a seat,
 -- the label and the timer tag in one row, fixed text never under 14 on a phone, and a pixel
 -- cap so it stays chip-sized on a tablet or TV.
 local roblox = require("@lune/roblox")
@@ -6,10 +6,10 @@ local ChipCard = require("../templates/simulator/src/client/ui/ChipCard")
 local Theme = require("../templates/simulator/src/shared/Theme")
 
 return function(t)
-	t.test("a hidden chip: shadow under a paper sheet with an ink rim", function()
+	t.test("a hidden chip: a flat paper sheet with an ink rim", function()
 		local c = ChipCard.new({ rbx = roblox, theme = Theme, phone = true }, 2)
 		t.expect(c.chip.Name == "EventChip2" and not c.chip.Visible, "named, hidden until shown")
-		t.expect(c.chip:FindFirstChild("Shadow") and c.card.Parent == c.chip, "a lifted sheet")
+		t.expect(not c.chip:FindFirstChild("Shadow") and c.card.Parent == c.chip, "flat, no shadow")
 		t.expect(c.card.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.paper), "paper")
 		t.expect(c.rim.Color == roblox.Color3.fromHex(Theme.base.ink), "an ink rim")
 		local cap = c.chip:FindFirstChildOfClass("UISizeConstraint") :: any
