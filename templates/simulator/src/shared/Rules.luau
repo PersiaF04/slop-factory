@@ -1637,6 +1637,7 @@ Rules.DUNE_TEXT = {
 	backSure = "Leave? ✓",
 	wurmHow = "Glide through the glowing rings!",
 	rideMe = "⬆ Ride me!",
+	hit = "-%d",
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
