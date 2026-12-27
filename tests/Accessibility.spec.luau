@@ -200,6 +200,25 @@ return function(t)
 		t.expect(not Accessibility.set(data, "textScale", "lite"), "strings only for effects")
 	end)
 
+	t.test("volumes: defaults, older saves, whole 0-100 only (#1567)", function()
+		local d = Accessibility.defaults()
+		t.expect(d.music == 80 and d.sfx == 100, "defaults keep today's mix")
+		t.expect(
+			Accessibility.get({ settings = { music = 40 } }).sfx == 100,
+			"older saves fall back"
+		)
+		local data = { settings = Accessibility.defaults() }
+		t.expect(
+			Accessibility.set(data, "music", 65) and data.settings.music == 65,
+			"volume stores"
+		)
+		t.expect(not Accessibility.set(data, "sfx", 150), "over 100 refused")
+		t.expect(not Accessibility.set(data, "sfx", -5), "under 0 refused")
+		t.expect(not Accessibility.set(data, "music", 12.5), "fractions refused")
+		t.expect(not Accessibility.set(data, "music", "loud"), "strings refused")
+		t.expect(data.settings.music == 65 and data.settings.sfx == 100, "refusals change nothing")
+	end)
+
 	t.test(
 		"rarity cues: off by default, booleans only, a row only for a host that draws them (#1196)",
 		function()
