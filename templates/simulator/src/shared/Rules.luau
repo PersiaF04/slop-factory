@@ -879,6 +879,13 @@ Rules.GOAL_TEXT = {
 	zoneGate = "%s: %d rebirths",
 	rebirth = "Rebirth: x%s at %s", -- one line in the phone goal bar (#722)
 	index = "Find every pet: %d/%d",
+	-- The Goals board (#1178): its two headings, a ready card's chip and button, and the stamp.
+	next = "Next up",
+	session = "This session",
+	ready = "Ready!",
+	go = "Go",
+	done = "Done!",
+	percent = "%d%%",
 }
 
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:

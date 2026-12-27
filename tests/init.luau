@@ -296,6 +296,7 @@ local SPECS = {
 	EngineShard = require("./EngineShard.spec"),
 	Benchmarks = require("./Benchmarks.spec"),
 	MarketTrace = require("./MarketTrace.spec"),
+	GoalBoard = require("./GoalBoard.spec"),
 	GoalRail = require("./GoalRail.spec"),
 	Spring = require("./Spring.spec"),
 	StatusScreens = require("./StatusScreens.spec"),
