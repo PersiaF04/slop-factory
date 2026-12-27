@@ -9,17 +9,21 @@ local Playtest = {}
 Playtest.BAR = { firstReward = 30, firstPurchase = 30, firstWow = 180, nextGoal = 120 }
 -- R01 (engagement report): first reward within 10 s, reported as its own measured line.
 Playtest.R01 = 10
+-- Onboarding bar (#1563): first reward <= 10 s, first hatch <= 60 s, first zone <= 5 min.
+Playtest.ONBOARDING = table.freeze({ firstReward = 10, firstHatch = 60, firstZone = 300 })
 
 -- `next`: seconds until the next goal is reached at the current pace; `long`: the longer goal.
 export type Goals = { next: number?, long: string? }
 export type Bot = {
-	step: (self: any, now: number) -> { string }, -- one tick: "reward", "purchase", "wow", "funny"
+	step: (self: any, now: number) -> { string }, -- one tick: "reward", "purchase", "wow", "funny", "hatch", "zone"
 	goals: (self: any) -> Goals,
 }
 export type Metrics = {
 	firstReward: number?,
 	firstPurchase: number?, -- a purchase or an upgrade
 	firstWow: number?,
+	firstHatch: number?,
+	firstZone: number?,
 	blindSeconds: number,
 	fails: number,
 }
@@ -35,6 +39,10 @@ function Playtest.run(bot: Bot, seconds: number, tick: number): Metrics
 				metrics.firstPurchase = now
 			elseif event == "wow" and not metrics.firstWow then
 				metrics.firstWow = now
+			elseif event == "hatch" and not metrics.firstHatch then
+				metrics.firstHatch = now
+			elseif event == "zone" and not metrics.firstZone then
+				metrics.firstZone = now
 			elseif event == "funny" then
 				metrics.fails += 1
 			end
@@ -47,21 +55,35 @@ function Playtest.run(bot: Bot, seconds: number, tick: number): Metrics
 	return metrics
 end
 
+local function within(failures: { string }, name: string, at: number?, bar: number)
+	if not at or at > bar then
+		local seen = if at then `at {math.ceil(at)} s` else "never"
+		table.insert(failures, `{name} {seen} (bar {bar} s)`)
+	end
+end
+
 -- Failures against the bar, one line each; empty when the playtest passes.
 function Playtest.check(metrics: Metrics): { string }
 	local failures = {}
-	local function within(name: string, at: number?, bar: number)
-		if not at or at > bar then
-			local seen = if at then `at {math.ceil(at)} s` else "never"
-			table.insert(failures, `{name} {seen} (bar {bar} s)`)
-		end
-	end
-	within("first reward", metrics.firstReward, Playtest.BAR.firstReward)
-	within("first purchase or upgrade", metrics.firstPurchase, Playtest.BAR.firstPurchase)
-	within("first wow", metrics.firstWow, Playtest.BAR.firstWow)
+	within(failures, "first reward", metrics.firstReward, Playtest.BAR.firstReward)
+	within(failures, "first purchase or upgrade", metrics.firstPurchase, Playtest.BAR.firstPurchase)
+	within(failures, "first wow", metrics.firstWow, Playtest.BAR.firstWow)
 	if metrics.blindSeconds > 0 then
 		local blind = math.ceil(metrics.blindSeconds)
 		table.insert(failures, `no next goal within {Playtest.BAR.nextGoal} s for {blind} s`)
+	end
+	return failures
+end
+
+-- Onboarding bar (#1563): first reward <= 10 s, first hatch <= 60 s, first zone <= 300 s,
+-- and returning players skip the tour. Empty when all four pass.
+function Playtest.checkOnboarding(metrics: Metrics, tourSkippedOnReturn: boolean): { string }
+	local failures, bar = {}, Playtest.ONBOARDING
+	within(failures, "first reward", metrics.firstReward, bar.firstReward)
+	within(failures, "first hatch", metrics.firstHatch, bar.firstHatch)
+	within(failures, "first zone", metrics.firstZone, bar.firstZone)
+	if not tourSkippedOnReturn then
+		table.insert(failures, "tour not skipped on return")
 	end
 	return failures
 end

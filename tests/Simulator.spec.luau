@@ -84,11 +84,11 @@ return function(t)
 		t.expect(not Rules.unlockZone(Config, economy, "p", data, "peak"), "too expensive")
 		t.expect(
 			Rules.unlockZone(Config, economy, "p", data, "cliffs")
-				and data.currencies.Breeze == 1000
+				and data.currencies.Breeze == 4000
 		)
 		t.expect(not Rules.unlockZone(Config, economy, "p", data, "cliffs"), "already owned")
 		t.expect(not Rules.unlockZone(Config, economy, "p", data, "meadow"), "free zone")
-		t.expect(Rules.isUnlocked(Config, data, "cliffs") and data.currencies.Breeze == 1000)
+		t.expect(Rules.isUnlocked(Config, data, "cliffs") and data.currencies.Breeze == 4000)
 	end)
 
 	t.test("hatching spends once per pet and stops when the inventory is full", function()
@@ -126,7 +126,7 @@ return function(t)
 			)
 			table.sort(lines)
 			t.expect(
-				table.concat(lines, "|") == "+1200 Breeze|+3 pets hatched|4000 to Windy Cliffs"
+				table.concat(lines, "|") == "+1200 Breeze|+3 pets hatched|1000 to Windy Cliffs"
 			)
 			for _, zone in Config.zones do
 				seen.unlocked[zone.id] = true
@@ -335,7 +335,7 @@ return function(t)
 		t.expect(queue[1].id == "upgrade:0" and queue[1].progress == 1, "first upgrade affordable")
 		t.expect(queue[1].text == "Buy Bigger Kite Lv 1", queue[1].text)
 		t.expect(queue[2].id == "egg:0" and queue[2].progress == 0.5, queue[2].id)
-		t.expect(queue[3].text == "Unlock Windy Cliffs" and queue[3].progress == 250 / 5000)
+		t.expect(queue[3].text == "Unlock Windy Cliffs" and queue[3].progress == 250 / 2000)
 		t.expect(queue[4].text == "Rebirth: x1.1 at 100.0K", queue[4].text)
 		t.expect(queue[5].text == "Find every pet: 0/4" and #queue == 5)
 		seen.eggCost = 25 -- the server's EggCost_ attribute: a first-hatch price reads ready
