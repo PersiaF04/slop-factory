@@ -25,6 +25,7 @@
         "PerkTree": { "$path": "../../templates/simulator/src/shared/PerkTree.luau" },
         "PullBanner": { "$path": "../../templates/simulator/src/shared/PullBanner.luau" },
         "RaidHud": { "$path": "../../templates/simulator/src/shared/RaidHud.luau" },
+        "RarityCues": { "$path": "../../templates/simulator/src/shared/RarityCues.luau" },
         "RebirthPerks": { "$path": "../../templates/simulator/src/shared/RebirthPerks.luau" },
         "Roulette": { "$path": "../../templates/simulator/src/shared/Roulette.luau" },
         "Rules": { "$path": "../../templates/simulator/src/shared/Rules.luau" },
