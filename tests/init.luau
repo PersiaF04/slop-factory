@@ -117,6 +117,7 @@ local SPECS = {
 	UiCritterSlot = require("./UiCritterSlot.spec"),
 	EventKites = require("./EventKites.spec"),
 	Patchwork = require("./Patchwork.spec"),
+	SkyDepth = require("./SkyDepth.spec"),
 	IslandDress = require("./IslandDress.spec"),
 	PatchworkFlight = require("./PatchworkFlight.spec"),
 	SkyLift = require("./SkyLift.spec"),
