@@ -200,6 +200,22 @@ local env = {
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
+	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
+	camera = require(script.ui.CameraFx).new({
+		motion = motion,
+		camera = function()
+			return workspace.CurrentCamera
+		end,
+		bind = function(name, fn)
+			game:GetService("RunService")
+				:BindToRenderStep(name, Enum.RenderPriority.Camera.Value + 1, fn)
+		end,
+		unbind = function(name)
+			game:GetService("RunService"):UnbindFromRenderStep(name)
+		end,
+		noise = math.noise,
+		angles = CFrame.Angles,
+	}),
 	shop = nil :: any, -- client/ui/ShopPanel and ShopCard: the tabbed Shop (#1176)
 	shopCards = nil :: any,
 	fx = require(script.ui.FxPool).new({
@@ -4335,13 +4351,16 @@ require(script.ui.TourPointer).mount(env, { -- the first-time tour's paper hand 
 	},
 })
 -- The Goal hints setting hides the goal rail and hint line; unparenting keeps their own
--- updates from showing them again.
+-- updates from showing them again. The first-time tour's steps (#1213) show either way.
 applyHints = function()
 	local home = if settings.goalHints == true then gui else nil
-	hint.Parent = home
+	hint.Parent = if player:GetAttribute("OnboardingStep") ~= nil then gui else home
 	for _, slot in slots do
 		slot.frame.Parent = home
 	end
 end
+player:GetAttributeChangedSignal("OnboardingStep"):Connect(function() -- Onboarding.STEP
+	applyHints()
+end)
 applyHints()
 layers.mount(player:WaitForChild("PlayerGui"))

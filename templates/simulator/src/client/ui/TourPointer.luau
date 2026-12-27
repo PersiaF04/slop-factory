@@ -28,6 +28,14 @@ export type Opts = {
 	skip: () -> (), -- fires the SkipTour intent
 }
 
+-- The Shop tab a row was added to (ShopPanel's ShopTab attribute), if any.
+local function tabOf(o: Instance?): string?
+	while o and o:GetAttribute("ShopTab") == nil do
+		o = o.Parent
+	end
+	return if o then o:GetAttribute("ShopTab") :: string? else nil
+end
+
 -- Drawn and attached: no hidden GuiObject on the way up to an enabled ScreenGui.
 local function shown(o: Instance?): boolean
 	while o and o:IsA("GuiObject") do
@@ -78,6 +86,10 @@ function TourPointer.mount(env: any, o: Opts)
 		local key = Tour.target(step, open)
 		local get = key and o.targets[key]
 		local found = get and get()
+		local shop, tab = env.shop, found and tabOf(found)
+		if shop and tab and shop.tab ~= tab and shop.tabs[tab] then
+			found = shop.tabs[tab] -- a row on another Shop tab: point at that tab first
+		end
 		box.Visible = found ~= nil and shown(found) and shown(o.hint)
 		ring.Visible = box.Visible
 		if not found or not box.Visible then
@@ -120,6 +132,9 @@ function TourPointer.mount(env: any, o: Opts)
 	o.hint:GetPropertyChangedSignal("Visible"):Connect(soon)
 	for _, card in o.cards do
 		card:GetPropertyChangedSignal("Visible"):Connect(soon)
+	end
+	for _, page in if env.shop then env.shop.pages else {} do -- a Shop tab switch
+		page:GetPropertyChangedSignal("Visible"):Connect(soon)
 	end
 	for _, list in o.watch do
 		list.ChildAdded:Connect(soon)
