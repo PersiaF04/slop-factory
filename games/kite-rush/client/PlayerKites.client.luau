@@ -761,6 +761,7 @@ local function dress(kite, player, tier)
 	local a, b = colours(player)
 	local model = Instance.new("Model")
 	model.Name = "Kite_" .. player.Name
+	model:SetAttribute("Flyer", player.UserId) -- the template's KiteWorld strings it (#1143)
 	local event = eventOf(player)
 	event = event and EVENT_BUILD[event.id] and event
 	local name = if event then event.id else tier.name
@@ -789,7 +790,10 @@ local function dress(kite, player, tier)
 	local knot = Instance.new("Attachment")
 	knot.Name = "Knot"
 	knot.Parent = kite.parts[1]
-	kite.beam.Attachment1 = knot
+	local last = kite.tail[tailCount]
+	if last then
+		last.Name = "TailTip" -- KiteWorld streams its Trail from here
+	end
 	-- Rebirths show on the kite: sparkles, and from the second a trail whose colour turns
 	-- every ten rebirths (#976's kiteTrail rung), both growing.
 	local stars = player:GetAttribute("Rebirths") or 0
@@ -960,13 +964,6 @@ local function track(player)
 		local kite = { root = root, lift = 0 }
 		local grip = Instance.new("Attachment")
 		grip.Name, grip.Position, grip.Parent = "KiteGrip", Vector3.new(0, -0.5, 0), hand
-		local beam = Instance.new("Beam")
-		beam.Attachment0 = grip
-		beam.Width0, beam.Width1, beam.FaceCamera = 0.08, 0.08, true
-		beam.Color = ColorSequence.new(Color3.new(1, 1, 1))
-		beam.LightEmission, beam.Segments, beam.CurveSize0 = 0.3, 12, -3
-		beam.Parent = root
-		kite.beam = beam
 		local tier, index = tierFor(player:GetAttribute("Upgrade") or 0)
 		dress(kite, player, tier)
 		kite.index = index
@@ -1177,7 +1174,8 @@ end
 -- It returns the top of the column the root is in, or nil.
 local function updraft(pos: Vector3): number?
 	local dune = workspace:FindFirstChild("DuneCloud")
-	for _, column in if dune then dune:GetChildren() else {} do
+	local thermals = dune and dune:FindFirstChild("Thermals")
+	for _, column in if thermals then thermals:GetChildren() else {} do
 		if column.Name == "Thermal" and column:IsA("BasePart") then
 			local top = column:GetAttribute("Top") or 0
 			local at = column.Position

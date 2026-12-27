@@ -10,6 +10,9 @@ local function fakeRbx()
 			return a
 		end,
 	})
+	function cf.Inverse(self)
+		return self
+	end
 	local function any()
 		return cf
 	end
@@ -25,9 +28,14 @@ local function fakeRbx()
 			end,
 		},
 		Vector3 = { new = any },
-		CFrame = { new = any, Angles = any },
+		CFrame = { new = any, Angles = any, fromMatrix = any },
 		Color3 = { fromRGB = any },
-		Enum = { Material = {}, PartType = {}, ModelStreamingMode = {} },
+		ColorSequence = { new = any },
+		NumberSequence = { new = any },
+		NumberSequenceKeypoint = { new = any },
+		NumberRange = { new = any },
+		Vector2 = { new = any },
+		Enum = { Material = {}, PartType = {}, ModelStreamingMode = {}, NormalId = {} },
 	}
 	return rbx, made
 end
@@ -45,7 +53,7 @@ return function(t)
 		end
 	end)
 	t.test(
-		"the island builds anchored, small, with see-through thermals and a starry sky",
+		"the island builds anchored, small, with spice-dust thermals and a hazy starry sky",
 		function()
 			local rbx, made = fakeRbx()
 			local lighting = {}
@@ -57,10 +65,12 @@ return function(t)
 					parts += 1
 					t.expect(item.Anchored == true, `{item.Name} anchored`)
 				end
-				if item.Name == "Thermal" then
-					t.expect(
-						item.CanCollide == false and item.Transparency > 0.5 and item.attrs.Top
-					)
+				if item.Name == "Thermal" then -- an invisible trigger in the Thermals folder
+					t.expect(item.CanCollide == false and item.Transparency == 1 and item.attrs.Top)
+					t.expect(item.CanQuery == false and item.Parent.Name == "Thermals")
+				end
+				if item.ClassName == "Beam" or item.Name == "SpiceDust" then
+					t.expect(item.Parent.Name == "Thermal", `{item.Name} swirls in a thermal`)
 				end
 			end
 			t.expect(count.Thermal == #DuneWorld.THERMALS and count.Mesa == #DuneWorld.MESAS)
@@ -71,6 +81,9 @@ return function(t)
 			t.expect(parts < 100, `{parts} parts`)
 			t.expect(world.island.Parent == "workspace" and world.npc.Name == "DesertChosen")
 			t.expect(count.Sky == 1 and count.Atmosphere == 1 and lighting.ClockTime > 18)
+			t.expect(count.HeatTint == 1, "a warm heat-haze tint")
+			t.expect(count.SpiceDust == #DuneWorld.THERMALS, "a dust emitter in every column")
+			t.expect(count.Ribbon == 6 * #DuneWorld.THERMALS, "three helix ribbons, two Beams each")
 		end
 	)
 	t.test("no solid rock or dune buries the spawn or the Desert Chosen", function()
@@ -90,6 +103,13 @@ return function(t)
 					t.expect(gap > r + 3, `{part.Name} covers ({spot[1]}, {spot[3]})`)
 				end
 			end
+		end
+		local columns = world.island.Thermals:GetChildren()
+		t.expect(#columns == #DuneWorld.THERMALS)
+		for _, column in columns do -- the real classes take every property the build sets
+			t.expect(column:FindFirstChild("SpiceDust"):IsA("ParticleEmitter"))
+			local ribbon = column:FindFirstChildOfClass("Beam")
+			t.expect(ribbon.Attachment0.Parent == column and ribbon.CurveSize0 > 0)
 		end
 		local belly = world.island:FindFirstChild("Belly")
 		t.expect(belly.CFrame.Position.Y + belly.Size.Y / 2 <= -4, "the belly stays under the sand")
