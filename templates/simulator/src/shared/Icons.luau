@@ -172,6 +172,14 @@ Icons.ART = {
 		p(0.72, 0.3, 0.18, 0.06, 0, "premium"),
 		p(0.72, 0.3, 0.06, 0.18, 0, "premium"),
 	}),
+	group = art("premium", { -- a club banner on its rod, swallowtailed, with a kite crest
+		p(0.5, 0.24, 0.62, 0.06, 0, "ink"),
+		p(0.5, 0.52, 0.44, 0.48, 0, "skyDeep"),
+		p(0.39, 0.76, 0.16, 0.16, 45, "skyDeep"),
+		p(0.61, 0.76, 0.16, 0.16, 45, "skyDeep"),
+		p(0.5, 0.48, 0.2, 0.2, 45, "accent"),
+		p(0.5, 0.48, 0.03, 0.26, 0, "paper"),
+	}),
 } :: { [string]: Art }
 
 -- The icon for a Config currency name; one the set doesn't draw is the stamped coin.

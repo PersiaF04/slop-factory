@@ -106,6 +106,8 @@ function CutscenePlayer.new(env: any)
 		local camera = workspace.CurrentCamera
 		if playing or not camera or not CutscenePath.validate(path) then
 			return false
+		elseif camera.CameraType == Enum.CameraType.Scriptable then
+			return false -- another scene (a #1216 beat) has the camera: try again later
 		end
 		local reduced = not motion.enabled()
 		local was = {}
