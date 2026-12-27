@@ -31,6 +31,8 @@ Analytics.CUSTOM = {
 	"Traded",
 	"OfflineBond",
 	"PerkBought",
+	"ZoneMapOpened",
+	"ZoneMapFlew",
 	"IndexZoneComplete",
 	"SessionUnder3m",
 	"Session3to8m",

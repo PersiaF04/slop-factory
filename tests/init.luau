@@ -155,6 +155,7 @@ local SPECS = {
 	Odds = require("./Odds.spec"),
 	Panels = require("./Panels.spec"),
 	Theme = require("./Theme.spec"),
+	ShopPanel = require("./ShopPanel.spec"),
 	PaperCraft = require("./PaperCraft.spec"),
 	PaperUi = require("./PaperUi.spec"),
 	Ui = require("./Ui.spec"),
