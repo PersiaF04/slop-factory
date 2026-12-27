@@ -130,10 +130,11 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 	if fs.isDir(`templates/{template}/src/first`) then
 		-- #1427: the uploaded torn-paper cloud reaches the loader as an attribute, since
 		-- ReplicatedFirst runs before Config replicates; no id, no attribute.
+		-- The game's title rides along too: on a client game.Name is just "Game".
 		local cloud = spec.assets and tonumber(spec.assets.paperCloud) or 0
-		local attrs = if cloud > 0
-			then `, "$attributes": \{ "paperCloud": {string.format("%d", cloud)} }`
-			else ""
+		local title = string.gsub(spec.name or spec.slug, '["\\]', "")
+		local cloudAttr = if cloud > 0 then `, "paperCloud": {string.format("%d", cloud)}` else ""
+		local attrs = `, "$attributes": \{ "title": "{title}"{cloudAttr} }`
 		first = `,\n    "ReplicatedFirst": \{ "First": \{ "$path": "{root}/first"{attrs} } }`
 	end
 	local project = table.concat({

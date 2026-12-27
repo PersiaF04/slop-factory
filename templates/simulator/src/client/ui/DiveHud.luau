@@ -26,6 +26,11 @@ export type Deps = {
 	cameraFx: any, -- env.camera (CameraFx, #1142): punches and shakes, gated by Motion
 	Paper: any, -- DivePaper
 	Card: any, -- DiveCard; DiveCard.Deps ride along on these deps
+	iconArt: any, -- client/ui/IconArt and shared/Icons, for DivePaper.badge (#1199)
+	icons: any,
+	Ring: any, -- client/ui/ComboRing on shared/ComboMeter (ringRules) and TweenService (tweens)
+	ringRules: any,
+	tweens: any,
 }
 
 DiveHud.WAIT = 2 -- seconds the "dive again in" line shows
@@ -43,6 +48,11 @@ function DiveHud.start(deps: Deps): any
 	local reading = deps.Paper.make(deps, "TextLabel", meter)
 	reading.Size, reading.ZIndex = UDim2.fromScale(1, 1), 2
 	local card, button = deps.Card.new(deps), deps.button
+	-- The glide medallion on the meter's end; its ring drains the pad's cooldown (#1199).
+	local glide = deps.Paper.badge(deps, meter, { 0.7, 0.5, 0.5, 1.2 })
+	local cool =
+		deps.Ring.new(deps, { parent = glide.frame, theme = deps.Theme, rules = deps.ringRules })
+	cool.frame.Visible = false
 
 	local function frame()
 		local speed, height = deps.flight.reading()
@@ -96,9 +106,11 @@ function DiveHud.start(deps: Deps): any
 			card.board(payload)
 		elseif kind == "wait" and not live then -- the jump pad is cooling down
 			reading.Text, fill.Size = string.format(text.again, payload), UDim2.fromScale(0, 1)
-			meter.Visible = true
+			meter.Visible, cool.frame.Visible = true, true
+			cool.drain(deps.spec.cooldown, payload / deps.spec.cooldown) -- the server's seconds left
 			deps.delay(DiveHud.WAIT, function()
-				meter.Visible = live ~= nil
+				meter.Visible, cool.frame.Visible = live ~= nil, false
+				cool.stop()
 			end)
 		end
 	end)

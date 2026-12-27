@@ -71,6 +71,11 @@ return function(env: any, host: Host)
 		top = Skydive.top(spec),
 		Card = require(script.Parent.DiveCard),
 		Paper = require(script.Parent.DivePaper),
+		iconArt = require(script.Parent.IconArt), -- the glide medallion and its cooldown ring (#1199)
+		icons = require(Simulator.Icons),
+		Ring = require(script.Parent.ComboRing),
+		ringRules = require(Simulator.ComboMeter),
+		tweens = env.tweens,
 	}
 	local function make(name: string): any
 		return (require(script.Parent:WaitForChild(name) :: ModuleScript) :: any).new(deps)
