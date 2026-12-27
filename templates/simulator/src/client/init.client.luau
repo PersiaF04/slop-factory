@@ -4386,4 +4386,5 @@ task.spawn(require(script.Cutscenes).mount, {
 })
 -- Island cutscenes (#1215): the first-join fly-over and each zone unlock, once per save.
 require(script.IslandCutscenes).mount(env)
+require(script.MiniMapHud).mount(env, gui, remotes) -- the HUD minimap or compass strip (#1200)
 layers.mount(player:WaitForChild("PlayerGui"))
