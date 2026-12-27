@@ -1,7 +1,8 @@
 --!strict
 -- CritterPick (#1209): the critter grid's select mode. Select turns a tap into a pick (up to
--- CritterShelf.BATCH) and Release asks on a paper confirm slip before one ReleaseCritters.
--- Picks wear an accent outline. The server decides what goes (shared/CritterShelf); this only asks.
+-- CritterShelf.BATCH), Lock locks or unlocks the picks in one LockCritters, and Release asks
+-- on a paper confirm slip before one ReleaseCritters. Locked critters wear a drawn padlock,
+-- picks an accent outline. The server decides what goes (shared/CritterShelf); this only asks.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -36,15 +37,37 @@ function Pick.tap(uid: string): boolean
 	return true
 end
 
--- A cell's marks: the pick outline.
-function Pick.decorate(cell: any, uid: string, _item: any)
+-- A cell's marks: the drawn padlock (a ring shackle over a gold body) on the left edge, clear
+-- of CritterCell's corner badges, count and tag, and the pick outline.
+function Pick.decorate(cell: any, uid: string, item: any)
 	if not mounted then
 		return
 	end
 	local T = mounted.theme
+	local K = T.base
+	if item.locked then
+		local shackle = new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.fromScale(0.14, 0.44), -- device-check: ignore (inside a slot-placed cell)
+			Size = UDim2.fromScale(0.13, 0.13),
+			BackgroundTransparency = 1,
+			ZIndex = 4,
+		}, cell)
+		new("UICorner", { CornerRadius = UDim.new(1, 0) }, shackle)
+		new("UIStroke", { Color = Color3.fromHex(K.ink), Thickness = T.stroke.bold }, shackle)
+		local body = new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.14, 0.39), -- device-check: ignore (inside a slot-placed cell)
+			Size = UDim2.fromScale(0.2, 0.16),
+			BackgroundColor3 = Color3.fromHex(K.premium),
+			ZIndex = 5,
+		}, cell)
+		new("UICorner", { CornerRadius = UDim.new(0, T.radius.small / 2) }, body)
+		new("UIStroke", { Color = Color3.fromHex(K.ink), Thickness = T.stroke.regular }, body)
+	end
 	if Pick.state.selecting and table.find(Pick.state.picked, uid) then
 		new("UIStroke", {
-			Color = Color3.fromHex(T.base.accent),
+			Color = Color3.fromHex(K.accent),
 			Thickness = T.stroke.bold,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		}, cell)
@@ -133,7 +156,13 @@ function Pick.mount(env: any, deps: any)
 		slip.Visible = false
 		deps.refresh()
 	end)
-	local release = chip(row, 2, "close", function()
+	local lock: any
+	lock = chip(row, 2, "paper", function()
+		if #state.picked > 0 then -- the whole selection in one call; the server checks each
+			deps.fire("LockCritters", lock.Text == TEXT.lock, table.unpack(state.picked))
+		end
+	end)
+	local release = chip(row, 3, "close", function()
 		local n = #Shelf.releasable(items, state.picked, never)
 		if n > 0 then
 			ask.Text = string.format(TEXT.confirm, n)
@@ -152,10 +181,15 @@ function Pick.mount(env: any, deps: any)
 					table.remove(state.picked, i)
 				end
 			end
+			local allLocked = #state.picked > 0
+			for _, uid in state.picked do
+				allLocked = allLocked and items[uid].locked == true
+			end
 			select.Text = if state.selecting then TEXT.done else TEXT.select
+			lock.Text = if allLocked then TEXT.unlock else TEXT.lock
 			release.Text =
 				string.format(TEXT.release, #Shelf.releasable(items, state.picked, never))
-			release.Visible = state.selecting
+			lock.Visible, release.Visible = state.selecting, state.selecting
 		end,
 	}
 end
