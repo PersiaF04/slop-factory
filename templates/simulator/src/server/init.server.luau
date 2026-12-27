@@ -1092,6 +1092,28 @@ remote("CodesFunnel", { "enum(open|join)" }, function(player, _, step)
 		analytics.custom(player, "CodesOpened", 1)
 	end
 end)
+-- The group card (#1211): ClaimGroupReward pays a member of the game's group once per save.
+local groupReward: any = nil
+do
+	local CodeDesk = require(ReplicatedStorage.Simulator.CodeDesk)
+	local spec = Config.social and (Config.social :: any).groupReward
+	local groupId = CodeDesk.groupId(spec, game.CreatorType.Name, game.CreatorId)
+	if groupId then
+		groupReward = require(script.GroupReward).mount({
+			spec = spec,
+			groupId = groupId,
+			desk = CodeDesk,
+			remotes = remotes,
+			Instance = Instance,
+			groups = game:GetService("GroupService"),
+			data = saves.get,
+			economy = economy,
+			analytics = analytics,
+			RateLimit = RateLimit,
+			wait = task.wait,
+		})
+	end
+end
 
 -- Kite Workshop (#852): CraftKite names one part id per slot (a shiny one's with its mark), in
 -- Workshop.SLOTS order; Workshop.craft checks ownership and spends the parts, then the save's
@@ -2563,6 +2585,9 @@ local function onPlayerAdded(player: Player)
 	end
 	live.push(player)
 	social.join(player, data, returning)
+	if groupReward then
+		groupReward.join(player, data)
+	end
 	task.spawn(hubBoards.join, player) -- the friends list yields
 	do -- party members already here (#1212); PartyId is "" outside a party
 		local FriendParty = require(ReplicatedStorage.Simulator.FriendParty)
