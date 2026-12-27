@@ -185,6 +185,7 @@ local env = {
 	end,
 	motion = motion,
 	layers = layers,
+	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
 	fx = require(script.ui.FxPool).new({
@@ -912,6 +913,12 @@ local trainButton = button("Train", Slots.train, function()
 		sfx.play("rushTap") -- the rush winner's goofy tap (#846)
 	end
 end, HUE.train, true) -- silent: players tap Train nonstop
+-- Every tap feels like wind (#1137): the gain pops at the tap, the counter pulses; client-only.
+env.tapWind = require(script.ui.TapWind).mount(env, {
+	button = trainButton,
+	counter = pillFrames[Config.train.currency],
+	currency = Config.train.currency,
+})
 -- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
 -- PullStart and a release PullRelease; the server judges the timing on its own clock. While a
 -- gust is in its Perfect window the button says so (Gust.cue, display only). Touch holds the
@@ -1353,12 +1360,13 @@ task.spawn(function()
 			end
 			if value.Name == Config.train.currency and now > last then
 				session.earned += now - last
+				env.tapWind.gain(now - last) -- the "+N" pop: merged, at the tap (#1137)
 				Feedback.play(
 					gui,
 					"Train",
 					"reward",
 					-- quiet: Breeze comes in every tap (and every second with Auto Train)
-					{ amount = now - last, target = trainButton, settings = settings, quiet = true }
+					{ target = trainButton, settings = settings, quiet = true }
 				)
 			end
 			last = now
