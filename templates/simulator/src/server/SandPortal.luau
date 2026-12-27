@@ -15,6 +15,20 @@ export type Deps = {
 
 local SAND, SWIRL = { 222, 176, 104 }, { 255, 140, 40 }
 SandPortal.COOLDOWN = 5 -- seconds between one player's hop tries
+SandPortal.SIDE, SandPortal.BACK = 14, 8 -- studs beside the bridge's line, and back from the rim
+
+-- Where the portal stands on a round plaza of `radius` around `centre`: toward the bridge
+-- (`heading`) but `BACK` studs inside the rim, and `SIDE` studs off the bridge's line, so its whole
+-- ring stands over the floor and nobody crossing the bridge walks through it by accident.
+function SandPortal.spot(centre: any, heading: any, radius: number): any
+	local flat = math.sqrt(heading.X ^ 2 + heading.Z ^ 2)
+	local hx, hz = heading.X / flat, heading.Z / flat
+	local out = radius - SandPortal.BACK - SandPortal.SIDE
+	return {
+		X = centre.X + hx * out - hz * SandPortal.SIDE,
+		Z = centre.Z + hz * out + hx * SandPortal.SIDE,
+	}
+end
 
 function SandPortal.start(deps: Deps, at: any, into: any, text: any, clock: () -> number)
 	local rbx = deps.rbx

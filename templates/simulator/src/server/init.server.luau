@@ -402,6 +402,17 @@ local function gainOf(player: Player, data: any, combo: number?): number
 	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
 end
 
+-- A hop to another place in the experience. TeleportAsync takes a list of players, and a
+-- refused or failed hop must never break the remote or prompt that asked for it.
+local function teleport(placeId: number, player: Player)
+	local ok, err = pcall(function()
+		game:GetService("TeleportService"):TeleportAsync(placeId, { player })
+	end)
+	if not ok then
+		warn(`teleport to {placeId} failed: {err}`)
+	end
+end
+
 -- Kite Rush AFK (#972): when spec publish.afkPlaceId names this place, it runs the calm
 -- island instead — the main game's remotes, world and tick loop all stay off.
 if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
@@ -442,9 +453,7 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 			event.Name, event.Parent = name, remotes
 			return event
 		end,
-		teleport = function(placeId, player)
-			game:GetService("TeleportService"):TeleportAsync(placeId, player)
-		end,
+		teleport = teleport,
 		sky = function()
 			World.sky(Config, MapKit, {
 				Instance = Instance,
@@ -1034,9 +1043,7 @@ local afkPlaceId = Config.publish and (Config.publish :: any).afkPlaceId
 if afkPlaceId and world.afk then
 	require(script.GoAfk).offer({
 		rbx = rbx,
-		teleport = function(placeId, player)
-			game:GetService("TeleportService"):TeleportAsync(placeId, player)
-		end,
+		teleport = teleport,
 	}, world.afk, afkPlaceId, Rules.AFK.name, Rules.AFK_TEXT.go)
 end
 local artPets = ArtWorld.pets(Config, artDeps, 2, task.spawn) -- pet models, 2 studs like the balls
@@ -1295,22 +1302,26 @@ end
 -- the event place once publish.eventPlaceIds.dune is set (read untyped: the CI stub lacks it).
 local duneView = Rules.eventView(Config, "dune")
 local portalFloor = hasArcade and world.root.Plaza.Floor
-local portalAt = bridgeFoot
-	or (portalFloor and CFrame.new(portalFloor.Position + Vector3.yAxis * portalFloor.Size.Y / 2))
-if duneView and portalAt then
-	local portal = require(script.SandPortal).start({
+if duneView and portalFloor then
+	local SandPortal = require(script.SandPortal)
+	-- On the plaza beside the bridge's foot, facing the hub. The floor disc stands on its side,
+	-- so its thickness is Size.X and its walkable top is Size.X / 2 above its centre.
+	local heading = if bridgeFoot then bridgeFoot.LookVector else -Vector3.zAxis
+	local spot = SandPortal.spot(portalFloor.Position, heading, World.PLAZA / 2)
+	local top = portalFloor.Position.Y + portalFloor.Size.X / 2
+	local ground = Vector3.new(spot.X, top, spot.Z)
+	local portalAt = CFrame.lookAt(ground, ground + Vector3.new(heading.X, 0, heading.Z))
+	local portal = SandPortal.start({
 		rbx = rbx,
 		on = function()
 			return (Rules.event(duneView, os.time(), game.PlaceId))
 		end,
 		placeId = Rules.eventPlaceId(Config :: any, "dune"),
-		teleport = function(placeId, player)
-			game:GetService("TeleportService"):TeleportAsync(placeId, player)
-		end,
+		teleport = teleport,
 		playerOf = function(hit)
-			return Players:GetPlayerFromCharacter(hit.Parent)
+			return hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
 		end,
-	}, portalAt * CFrame.new(16, 0, -10), world.root, Rules.DUNE_TEXT, os.clock)
+	}, portalAt, world.root, Rules.DUNE_TEXT, os.clock)
 	task.spawn(function()
 		while true do
 			task.wait(5)
