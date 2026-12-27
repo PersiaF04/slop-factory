@@ -7,6 +7,7 @@ local MinigamesPanel = {}
 
 MinigamesPanel.HUES = { "#ff6fae", "#2fd4ee", "#51e06b", "#ff9a2e", "#9b7bff", "#5cbcff" }
 MinigamesPanel.CHIP = { open = "#12b886", shut = "#7048e8" }
+MinigamesPanel.WIDE = 680 -- px: two cards a row from here, one below so a pitch fits one line
 MinigamesPanel.GO, MinigamesPanel.INK = "#ff5c5c", "#1e223c" -- the Go button; every outline
 -- Each id's medallion from shared/Icons (Icons.ART), until the set draws one per minigame.
 MinigamesPanel.ICONS = table.freeze({
@@ -68,7 +69,7 @@ function MinigamesPanel.new(env: { rbx: any }, o: Opts)
 		AutomaticSize = rbx.Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 	}, nil)
-	make(rbx, "UIGridLayout", {
+	local grid = make(rbx, "UIGridLayout", {
 		CellSize = UDim2.new(0.5, -6, 0, 184), -- two a row; the list scrolls on a short phone
 		CellPadding = UDim2.fromOffset(10, 10),
 		SortOrder = rbx.Enum.SortOrder.LayoutOrder,
@@ -95,17 +96,21 @@ function MinigamesPanel.new(env: { rbx: any }, o: Opts)
 		icon.Position, icon.Size = s(0.04, 0.05), s(0.22, 0.3) -- device-check: ignore (inside a card in the Play panel)
 		icon.Parent = card
 		label(rbx, o, card, "Title", s(0.3, 0.06), s(0.66, 0.26), 24).Text = entry.name
-		label(rbx, o, card, "Pitch", s(0.04, 0.38), s(0.92, 0.2), 18).Text = entry.pitch
+		local pitch = label(rbx, o, card, "Pitch", s(0.04, 0.38), s(0.92, 0.2), 18)
+		pitch.Text, pitch.TextWrapped = entry.pitch, false -- one line: fit() widens the card
 		local chip, chipText = pill(card, "Frame", "Chip", 0.04, 18)
 		local go, goText = pill(card, "TextButton", "Go", 0.52, 28)
 		go.BackgroundColor3, go.Text, go.AutoButtonColor = hex(MinigamesPanel.GO), "", true
 		goText.Text = o.list.TEXT.go
 		local rim = make(rbx, "UIStroke", { Color = hex(MinigamesPanel.INK), Thickness = 2 }, go)
 		rim.ApplyStrokeMode = rbx.Enum.ApplyStrokeMode.Border
+		local view = { card = card, chip = chip, chipText = chipText, go = go, ready = true }
 		o.tap(go, function()
-			o.go(entry.id)
+			if view.ready then -- a closed place (the dune before its window) stays put
+				o.go(entry.id)
+			end
 		end)
-		return { card = card, chip = chip, chipText = chipText }
+		return view
 	end
 	local panel = { root = root, cards = cards }
 	-- Rebuilds nothing: each id's card is made once, then shown, ordered and re-chipped.
@@ -118,58 +123,97 @@ function MinigamesPanel.new(env: { rbx: any }, o: Opts)
 			view.chipText.Text = entry.chip
 			view.chip.BackgroundColor3 =
 				hex(MinigamesPanel.CHIP[if entry.open then "open" else "shut"])
+			view.ready = entry.go == "pad" or entry.open
+			view.go.BackgroundColor3 =
+				hex(if view.ready then MinigamesPanel.GO else MinigamesPanel.CHIP.shut)
 		end
 		for id, view in cards do
 			view.card.Visible = shown[id] == true
 		end
 	end
+	-- Two cards a row on a wide panel, one on a narrow one (a portrait phone).
+	function panel.fit(width: number)
+		grid.CellSize = UDim2.new(1, 0, 0, 184)
+		if width >= MinigamesPanel.WIDE then
+			grid.CellSize = UDim2.new(0.5, -6, 0, 184)
+		end
+	end
 	return panel
 end
 
--- Mounts the grid in the Play card (`list` its scrolling body); the chips tick each second
--- while the card is open, on the server's clock and its HurricaneAt.
-function MinigamesPanel.mount(env: any, o: { card: any, list: any })
+-- The live game's side of mount: Config, art, the GoMinigame remote and the server's clock.
+function MinigamesPanel.roblox(env: any): any
 	local RS = game:GetService("ReplicatedStorage")
 	local IconArt, Icons = require(script.Parent.IconArt) :: any, require(RS.Simulator.Icons) :: any
 	local theme = require(RS.Simulator.Theme) :: any
-	local panel = MinigamesPanel.new(env, {
+	return {
 		list = require(RS.Simulator.MinigameList),
 		config = require(RS.Simulator.Config),
-		icon = function(name)
+		icon = function(name: string): any
 			return IconArt.new(
 				{ rbx = env.rbx, motion = env.motion, theme = theme },
 				Icons.ART[name]
 			).frame
 		end,
-		go = function(id) -- the server checks the id and moves the player; the card gets out of the way
+		font = theme.font("heading", env.rbx.Font, Enum),
+		fire = function(id: string) -- the server checks the id and moves the player
 			local remote = RS:WaitForChild("Remotes"):FindFirstChild("GoMinigame") :: RemoteEvent?
 			if remote then
 				remote:FireServer(id)
+			end
+			return remote ~= nil
+		end,
+		now = function(): number
+			return math.floor(workspace:GetServerTimeNow())
+		end,
+		state = function(): any
+			return { placeId = game.PlaceId, hurricaneAt = workspace:GetAttribute("HurricaneAt") }
+		end,
+		tap = function(button: any, fn: () -> ())
+			button.Activated:Connect(fn)
+		end,
+		resized = function(gui: any, fn: (width: number) -> ()) -- now and on each change
+			gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				fn(gui.AbsoluteSize.X)
+			end)
+			fn(gui.AbsoluteSize.X)
+		end,
+		every = function(fn: () -> ())
+			task.spawn(function()
+				while true do
+					task.wait(1)
+					fn()
+				end
+			end)
+		end,
+	}
+end
+
+-- Mounts the grid in the Play card (`list` its scrolling body): Go fires and gets the card out
+-- of the way, the layout follows the card's width, and the chips tick each second while open.
+function MinigamesPanel.mount(env: any, o: { card: any, list: any }, d: any?): any
+	local live = d or MinigamesPanel.roblox(env)
+	local panel = MinigamesPanel.new(env, {
+		list = live.list,
+		config = live.config,
+		icon = live.icon,
+		font = live.font,
+		go = function(id)
+			if live.fire(id) then
 				o.card.Visible = false
 			end
 		end,
-		tap = function(button, fn)
-			button.Activated:Connect(fn)
-		end,
-		font = theme.font("heading", env.rbx.Font, Enum),
+		tap = live.tap,
 	})
 	panel.root.Parent = o.list
-	local function sync()
-		local at = workspace:GetAttribute("HurricaneAt")
-		panel.sync(
-			math.floor(workspace:GetServerTimeNow()),
-			{ placeId = game.PlaceId, hurricaneAt = at }
-		)
-	end
-	sync()
-	task.spawn(function()
-		while true do
-			task.wait(1)
-			if o.card.Visible then
-				sync()
-			end
+	live.resized(o.list, panel.fit)
+	panel.sync(live.now(), live.state())
+	live.every(function()
+		if o.card.Visible then
+			panel.sync(live.now(), live.state())
 		end
 	end)
+	return panel
 end
 
 return table.freeze(MinigamesPanel)
