@@ -40,6 +40,7 @@ local SPECS = {
 	UiPaperPanel = require("./UiPaperPanel.spec"),
 	LevelUp = require("./LevelUp.spec"),
 	UiLevelUp = require("./UiLevelUp.spec"),
+	WelcomeBack = require("./WelcomeBack.spec"),
 	Zones = require("./Zones.spec"),
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
