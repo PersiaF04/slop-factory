@@ -189,11 +189,12 @@ local env = {
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
-	reducedMotion = function()
-		return settings.reducedMotion
+	reducedMotion = function() -- the Motion gate: reduced motion (device or setting) or Lite
+		return not motion.enabled()
 	end,
 	motion = motion,
 	layers = layers,
+	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
 	fx = require(script.ui.FxPool).new({
@@ -295,12 +296,14 @@ env.effectsRow = require(script.ui.EffectsRow).mount({
 })
 access.sync(settings)
 env.effectsRow.apply(settings)
+-- Feedback's bursts spend FxPool's particle budget; its punch and bounce follow Motion (#1146).
+Feedback.use({ particles = env.fx.particles, enabled = motion.enabled })
 
 -- A light breeze flutters the menu kites on their strings; a rising GustCombo stiffens it.
 -- Only decorative pieces register — cards never sway. Reduced motion freezes them still.
 if kiteModule then
 	game:GetService("RunService").RenderStepped:Connect(function()
-		if settings.reducedMotion then
+		if not motion.enabled() then -- reduced motion or Effects: Lite (#1146)
 			return
 		end
 		local wind = math.clamp(0.35 + (player:GetAttribute("GustCombo") or 0) / 24, 0, 1)
@@ -390,7 +393,9 @@ end
 -- same look: a dark card, solid coloured buttons, white text, fixed-height rows.
 local function dress(root: GuiObject, hue: string, row: number?)
 	local function one(node: Instance)
-		if node:IsA("TextButton") then
+		if node:FindFirstAncestor("Roulette") then
+			return -- the prize wheel (#1182) keeps its own paper look
+		elseif node:IsA("TextButton") then
 			node.BackgroundColor3, node.BackgroundTransparency = Color3.fromHex(hue), 0
 			node.AutoButtonColor, node.BorderSizePixel = true, 0
 			Ui.ink(env, node, "body")
@@ -441,7 +446,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local windClock = 0
 		game:GetService("RunService").Heartbeat:Connect(function(dt)
-			if settings.reducedMotion or #cords == 0 then
+			if not motion.enabled() or #cords == 0 then
 				return
 			end
 			windClock += dt
@@ -914,11 +919,18 @@ end
 local trainButton = button("Train", Slots.train, function()
 	if not Config.train.gust then -- Gust Riding pulls instead (below)
 		remotes.Train:FireServer()
+		env.tapWind.tap() -- the swoosh and the kite's tug (#1137); the gain pops below
 	end
 	if (player:GetAttribute("RushAura") or 0) > workspace:GetServerTimeNow() then
 		sfx.play("rushTap") -- the rush winner's goofy tap (#846)
 	end
 end, HUE.train, true) -- silent: players tap Train nonstop
+-- Every tap feels like wind (#1137): pop at the tap, counter pulse, kite tug; client-only.
+env.tapWind = require(script.ui.TapWind).mount(env, {
+	button = trainButton,
+	counter = pillFrames[Config.train.currency],
+	currency = Config.train.currency,
+})
 -- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
 -- PullStart and a release PullRelease; the server judges the timing on its own clock. While a
 -- gust is in its Perfect window the button says so (Gust.cue, display only). Touch holds the
@@ -1179,22 +1191,22 @@ if kiteModule then
 	roots.kites = kiteCard
 	local kiteBody = section(kiteList, 1)
 
-	-- The tier's model in a ViewportFrame, framed to fill it; the kite glyph when a tier has
-	-- no mesh yet, so the row still previews.
-	local function kitePreview(parent: Instance, tier: any): Frame
+	-- The next tier's model in a ViewportFrame, framed to fill it; the kite glyph for the other
+	-- tiers and one with no mesh yet, so every row still previews.
+	local function kitePreview(parent: Instance, tier: any, live: boolean): Frame
 		local frame = make("Frame", {
 			Size = UDim2.new(0, 72, 0.86, 0), -- 72 px in the 84 px row
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 8, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
 			BackgroundTransparency = 1,
 		}, parent)
+		-- FxPool's one live ViewportFrame previews the next kite; the rest show the glyph (#1146).
 		local source = tier.mesh and kiteStore and kiteStore:FindFirstChild(tier.mesh)
-		if source then
-			local view = make(
-				"ViewportFrame",
-				{ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 },
-				frame -- its own row (it was the codes row's Redeem holder, which piled up kites)
-			)
+		local view = source and live and env.fx.lease("viewport")
+		if source and view then
+			view:ClearAllChildren() -- a reused lease keeps its last kite
+			view.Size, view.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+			view.Parent = frame -- its own row (it was the codes row's Redeem holder)
 			local world = make("WorldModel", {}, view)
 			source:Clone().Parent = world
 			local pivot, size = source:GetBoundingBox()
@@ -1236,7 +1248,7 @@ if kiteModule then
 		if state == "later" then
 			row.BackgroundTransparency = 0.55
 		end
-		local preview = kitePreview(row, tier)
+		local preview = kitePreview(row, tier, state == "next")
 		if state == "later" then
 			preview.BackgroundTransparency = 0.4
 		end
@@ -1274,6 +1286,11 @@ if kiteModule then
 	end
 
 	renderKites = function()
+		for _, node in kiteBody:GetDescendants() do -- the live preview goes back to FxPool
+			if node:IsA("ViewportFrame") then
+				env.fx.release(node)
+			end
+		end
 		for _, child in kiteBody:GetChildren() do
 			if child:IsA("GuiObject") then
 				child:Destroy()
@@ -1355,12 +1372,13 @@ task.spawn(function()
 			end
 			if value.Name == Config.train.currency and now > last then
 				session.earned += now - last
+				env.tapWind.gain(now - last) -- the "+N" pop: merged, at the tap (#1137)
 				Feedback.play(
 					gui,
 					"Train",
 					"reward",
 					-- quiet: Breeze comes in every tap (and every second with Auto Train)
-					{ amount = now - last, target = trainButton, settings = settings, quiet = true }
+					{ target = trainButton, settings = settings, quiet = true }
 				)
 			end
 			last = now
@@ -2097,92 +2115,53 @@ local spinButton = button("", spinRows, function()
 		remotes.Spin:FireServer()
 	end
 end, HUE.spin)
--- The wheel (#888): one paddle per prize fanned from the dial's centre, labelled with its
--- name and odds; the needle spins out with ticks to wherever the server's pick sits.
-local dial = make("Frame", {
-	Size = UDim2.new(1, -16, 0, 170), -- fits with the title, claim and day grid on a 390px phone
-	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.spin, 0.18)),
-}, spinRows)
-make("UICorner", { CornerRadius = UDim.new(0, 12) }, dial)
--- Square, so the paddles, needle and hub below size by Scale and keep the wheel round.
-make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, dial)
+-- The wheel (#1182): a paper-craft roulette (client/ui/SpinWheel), each wedge showing its
+-- prize and odds before the tap; the needle spins out to wherever the server's pick sits.
 local prizes = Rules.SPIN.prizes
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
-		local wheelOdds = DailySpin.rows(prizes)
-		local segHues =
-			{ HUE.spin, HUE.pets, HUE.train, HUE.goals, HUE.egg, HUE.zone, HUE.perks, HUE.shop }
-		for i = 1, #prizes do
-			local angle = (i - 1) * (360 / #prizes)
-			local arm = make("Frame", {
-				Size = UDim2.fromScale(0.105, 0.38),
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
-				Rotation = angle,
-				BackgroundColor3 = Color3.fromHex(segHues[((i - 1) % #segHues) + 1]),
-				BorderSizePixel = 0,
-			}, dial)
-			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, arm)
-			local rad = math.rad(angle)
-			local label = make("TextLabel", {
-				Size = UDim2.fromScale(0.29, 0.125),
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5 + math.sin(rad) * 0.42, 0, 0.5 - math.cos(rad) * 0.42, 0), -- device-check: ignore (inside a slot-placed card)
-				TextScaled = true,
-				Text = wheelOdds[i],
-			}, dial)
-			make("UITextSizeConstraint", { MaxTextSize = 12 }, label)
+		local amounts, odds = {}, DailySpin.rows(prizes)
+		for i, prize in prizes do -- "1.2K" over "8%"
+			amounts[i] = `{Rules.abbreviate(prize.amount)}\n{string.match(odds[i], "%S+$")}`
 		end
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
-		local needle = make("Frame", {
-			Size = UDim2.fromScale(0.04, 0.9),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
-			BackgroundTransparency = 1,
-		}, dial)
-		make("Frame", {
-			Size = UDim2.new(1, 0, 0.5, 0),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BorderSizePixel = 0,
-		}, needle)
-		make("Frame", {
-			Size = UDim2.new(1, 0, 0.5, 0),
-			Position = UDim2.fromScale(0, 0.5), -- device-check: ignore (inside a slot-placed card)
-			BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.spin, 0.5)),
-			BorderSizePixel = 0,
-		}, needle)
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, needle)
-		local hub = make("Frame", {
-			Size = UDim2.fromScale(0.115, 0.115),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
-			BackgroundColor3 = Color3.fromHex(env.theme.outline),
-			BorderSizePixel = 0,
-		}, dial)
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, hub)
+		local wheel = require(script.ui.SpinWheel).mount({
+			rbx = {
+				Instance = Instance,
+				UDim2 = UDim2,
+				UDim = UDim,
+				Vector2 = Vector2,
+				Color3 = Color3,
+				Enum = Enum,
+				Font = Font,
+				NumberSequence = NumberSequence,
+				NumberSequenceKeypoint = NumberSequenceKeypoint,
+			},
+			tokens = require(ReplicatedStorage.Simulator.Theme).base,
+			Theme = require(ReplicatedStorage.Simulator.Theme),
+			Roulette = require(ReplicatedStorage.Simulator.Roulette),
+			motion = motion,
+			sfx = sfx,
+			onStep = function(fn)
+				local c = game:GetService("RunService").PreRender:Connect(fn)
+				return function()
+					c:Disconnect()
+				end
+			end,
+			wait = task.wait,
+			spawn = task.spawn,
+			clock = os.clock,
+			parent = spinRows,
+			labels = amounts,
+			phone = Device.read().smallScreen,
+			shown = function()
+				return streakPanel.root.Visible
+			end,
+		})
 		local function spinWheel(index: number, done: () -> ())
 			spinning = true
-			local runService = game:GetService("RunService")
-			local from = needle.Rotation
-			local target = from + 4 * 360 + (((index - 1) * (360 / #prizes) - from) % 360)
-			local start, tick = os.clock(), math.floor(from / 45)
-			local conn: RBXScriptConnection? = nil
-			conn = runService.RenderStepped:Connect(function()
-				local t = math.min(1, (os.clock() - start) / 3.5)
-				needle.Rotation = from + (target - from) * (1 - (1 - t) ^ 4)
-				local step = math.floor(needle.Rotation / 45)
-				if step ~= tick then
-					tick = step
-					sfx.play("wheelTick")
-				end
-				if t >= 1 then
-					(conn :: RBXScriptConnection):Disconnect()
-					spinning = false
-					done()
-				end
+			wheel.spin(index, function()
+				spinning = false
+				done()
 			end)
 		end
 		local refreshExtra: (number?) -> ()
@@ -3113,7 +3092,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					{ target = trainButton, settings = settings, pitch = burst.pitch, quiet = true }
 				Feedback.play(gui, "Perfect", burst.kind, opts)
 				-- The screen-edge wind burst: a white rim that widens as the streak climbs, then fades.
-				local edge = Gust.edge(combo, settings.reducedMotion)
+				local edge = Gust.edge(combo, not motion.enabled())
 				local camera = workspace.CurrentCamera
 				if edge and camera then
 					local view = camera.ViewportSize
