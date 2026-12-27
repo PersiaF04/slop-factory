@@ -74,6 +74,16 @@ return function(t)
 		t.expect(Store.hero(Config, owned) == nil, "no hero when every pass is owned")
 	end)
 
+	t.test("unpriced passes tie on the hero, and spec order keeps the first", function()
+		local passes = { { id = 1, name = "First" }, { id = 2, name = "Second" } }
+		local config = table.clone(Config)
+		config.monetization = { passes = passes }
+		t.expect(
+			Store.hero(config, {}).name == "First",
+			"the second unpriced pass doesn't replace the first"
+		)
+	end)
+
 	t.test("price text and prompts respect owned and pending items", function()
 		local vip, gems, pending = find("VIP"), find("Gem Pack"), find("Triple Egg Open")
 		t.expect(Store.priceText(vip, false) == "R$ 299", "the Robux price")
