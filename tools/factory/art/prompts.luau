@@ -1,7 +1,8 @@
 --!strict
 -- Art prompts (#756): the art-kit pieces to generate for a game, one per world anchor, each with
--- the tool that makes it (a whole `scene`, one `mesh`, or `procedural` parts tinted in game), a
--- text prompt built from the spec, and the anchor's bounding box in studs. A template can give its
+-- the tool that makes it (a whole `scene`, one `mesh`, `procedural` parts tinted in game, or a
+-- flat `image` such as a store icon), a text prompt built from the spec, and the anchor's
+-- bounding box in studs (x, y, z), or an image's width and height in pixels. A template can give its
 -- own list in templates/<t>/art.luau; every other template gets `Prompts.default`. Anchor names
 -- follow the #755 marker tags (Spawn, TrainPad, HatchStation, Shop, ZoneGate) plus `Zone:<n>`
 -- areas and `Collectible:<id>` / `Enemy:<id>` models (a template's own list can name them more
@@ -13,7 +14,7 @@ local Prompts = {}
 
 export type Piece = { anchor: string, tool: string, prompt: string, size: { number } }
 
-Prompts.TOOLS = { "mesh", "procedural", "scene" }
+Prompts.TOOLS = { "image", "mesh", "procedural", "scene" }
 
 -- Templates with their own list; the rest use the default.
 Prompts.TEMPLATES = {
@@ -77,7 +78,8 @@ function Prompts.build(template: string, spec: any): any
 	local pieces = if own then own.pieces(spec, Prompts) else Prompts.default(spec)
 	for _, piece in pieces do
 		assert(table.find(Prompts.TOOLS, piece.tool), `{piece.anchor}: unknown tool {piece.tool}`)
-		assert(#piece.size == 3, `{piece.anchor}: size must be x, y, z studs`)
+		local image = piece.tool == "image"
+		assert(#piece.size == (if image then 2 else 3), `{piece.anchor}: bad size for {piece.tool}`)
 		for _, n in piece.size do
 			assert(n > 0, `{piece.anchor}: size must be positive`)
 		end

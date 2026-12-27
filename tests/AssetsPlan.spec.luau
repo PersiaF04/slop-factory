@@ -16,6 +16,22 @@ return function(t)
 		t.expect(plan.images[1].key == "icon" and plan.images[2].width == 1920)
 	end)
 
+	t.test("a wurm event adds its surfacing roar, once", function()
+		local with = Plan.build({
+			template = "simulator",
+			name = "Kite Rush",
+			events = { { wurm = { every = 1800 } }, { wurm = {} } },
+		})
+		t.expect(#with.sounds == 6 and with.sounds[6].key == "wurmRoar")
+		t.expect(with.sounds[6].seconds > 1.5, "a bellow, not a tap")
+		local without = Plan.build({
+			template = "simulator",
+			name = "Kite Rush",
+			events = { { id = "no-boss" } },
+		})
+		t.expect(#without.sounds == 5, "no wurm, no roar")
+	end)
+
 	t.test("ElevenLabs client sends the prompt and returns audio bytes", function()
 		local sent
 		local client = ElevenLabs.new("xi-test", function(request)

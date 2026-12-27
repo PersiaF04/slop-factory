@@ -49,8 +49,13 @@ function OpenCloud.new(options: Options)
 			body = body,
 		})
 		if not response.ok then
+			-- Roblox's error body names the reason (a bad field, a missing scope); never the key.
+			local reason = string.sub(tostring(response.body or ""), 1, 300)
+			if string.find(reason, options.apiKey, 1, true) then
+				reason = "(body withheld)"
+			end
 			error(
-				`Open Cloud {method} {path} failed: {response.statusCode} {response.statusMessage}`,
+				`Open Cloud {method} {path} failed: {response.statusCode} {response.statusMessage} {reason}`,
 				0
 			)
 		end
