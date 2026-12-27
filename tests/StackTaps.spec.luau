@@ -32,9 +32,10 @@ return function(t)
 		t.expect(taps.tap("p", data, "quests") and taps.tap("p", data, "journey"))
 		t.expect(taps.tap("p", data, "rebirth"))
 		local got = table.concat(state.events, ",")
+		-- Friends heads the column now (Persia, 12-27), so Rebirth is place 2 (pre-release funnel).
 		t.expect(
 			got
-				== "ActionStackOpened=2,ActionStackOpened=3,ActionStackOpened=1,"
+				== "ActionStackOpened=3,ActionStackOpened=4,ActionStackOpened=2,"
 					.. "ActionStackRebirthReady=1",
 			got
 		)
@@ -43,7 +44,7 @@ return function(t)
 	t.test("ready comes from the server's save, never the tap", function()
 		local taps, state = rig(false)
 		taps.tap("p", { saved = true }, "rebirth")
-		t.expect(#state.events == 1 and state.events[1] == "ActionStackOpened=1", "no ready")
+		t.expect(#state.events == 1 and state.events[1] == "ActionStackOpened=2", "no ready")
 	end)
 
 	t.test("the zone bar logs its own funnel, ready only from the save, throttled", function()

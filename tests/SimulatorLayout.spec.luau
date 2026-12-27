@@ -1,6 +1,8 @@
--- The #1133 phone layout (844x390 landscape, 390x844 portrait, tablet): counters top-left,
--- the menu rail on the left edge, Train bottom-right above the touch jump button, no HUD
--- button over the jump button, and menu cards at 0.92 of the safe area.
+-- The phone layout (Persia's 12-27 round, replacing #1133's): counters top-left, the menu as a
+-- 2x2 block of tiles on the left, Train at the bottom centre, the action column on the right
+-- with the touch jump button under it, no HUD button over the jump button, and menu cards at
+-- 0.92 of the safe area. The game is landscape-only (shared/Orientation), so the touch
+-- screens checked are the landscape phone and the tablet.
 local Fit = require("../packages/framework/src/device/Fit")
 local Layout = require("../packages/framework/src/device/Layout")
 local Slots = require("../templates/simulator/src/shared/Slots")
@@ -22,7 +24,8 @@ local function overlaps(a: Layout.Rect, b: Layout.Rect): boolean
 	return w > 0 and h > 0
 end
 
-local TOUCH = { "phone", "landscape", "tablet" }
+local TOUCH = { "landscape", "tablet" }
+local Orientation = require("../templates/simulator/src/shared/Orientation")
 local function area(name: string): Layout.Rect
 	local s = Fit.SCREENS[name]
 	return Layout.safeArea(s.viewport, s.topLeft, s.bottomRight)
@@ -45,12 +48,14 @@ return function(t)
 		end
 	end)
 
-	t.test("Train sits bottom-right, right above the jump button", function()
+	t.test("Train sits at the bottom centre, clear of the jump button", function()
 		for _, screen in TOUCH do
 			local a, j = area(screen), jump(Fit.SCREENS[screen].viewport)
 			local r = Fit.rect(Slots.train, a, 1)
-			t.expect(r.x + r.width / 2 > a.x + a.width / 2, `{screen}: Train is right of centre`)
-			t.expect(r.y + r.height <= j.y and j.y - (r.y + r.height) < a.height * 0.25, screen)
+			local mid = r.x + r.width / 2 - (a.x + a.width / 2)
+			t.expect(math.abs(mid) < 1, `{screen}: Train is centred`)
+			t.expect(r.y + r.height >= a.y + a.height * 0.95, `{screen}: Train is on the bottom`)
+			t.expect(r.x + r.width <= j.x, `{screen}: Train is left of the jump button`)
 			t.expect(Slots.train.tap and r.height >= Layers.MIN_TOUCH, `{screen}: 44 pt Train`)
 		end
 	end)
@@ -60,18 +65,26 @@ return function(t)
 			local s = Slots[name]
 			t.expect(s.anchor[1] == 0 and s.pos[1] <= 0.05 and s.pos[2] <= 0.15, name)
 		end
+		local lefts = {}
 		for _, name in { "shopButton", "petsButton", "sessionButton", "perksButton" } do
 			local s = Slots[name]
-			t.expect(s.pos[1] - s.anchor[1] * s.size[1] <= 0.05, `{name} is on the left rail`)
+			local left = s.pos[1] - s.anchor[1] * s.size[1]
+			t.expect(left <= 0.05 or left + s.size[1] <= 0.25, `{name} is in the left block`)
+			lefts[left] = true
 		end
+		local columns = 0
+		for _ in lefts do
+			columns += 1
+		end
+		t.expect(columns == 2, "the menu is two columns of tiles")
 	end)
 
-	t.test("the action stack sits on the right, right above Train (#1206)", function()
+	t.test("the action stack sits on the right, above the jump button (#1206)", function()
 		for _, screen in TOUCH do
-			local a = area(screen)
-			local r, train = Fit.rect(Slots.actionStack, a, 1), Fit.rect(Slots.train, a, 1)
-			t.expect(r.x >= a.x + a.width / 2 and r.x + r.width >= a.x + a.width - 0.5, screen)
-			t.expect(r.y + r.height <= train.y + 1e-6, `{screen}: the stack ends above Train`)
+			local a, j = area(screen), jump(Fit.SCREENS[screen].viewport)
+			local r = Fit.rect(Slots.actionStack, a, 1)
+			t.expect(r.x >= a.x + a.width * 0.75, `{screen}: the stack is on the right`)
+			t.expect(r.y + r.height <= j.y, `{screen}: the stack ends above the jump button`)
 		end
 	end)
 
@@ -99,22 +112,16 @@ return function(t)
 		t.expect(not Sheet.portrait(flat.X, flat.Y), "a landscape phone keeps the centred card")
 	end)
 
-	t.test("upright, every main-HUD button sits below the phone's top third (#1197)", function()
-		local phone = Fit.SCREENS.phone.viewport
-		for name, slot in Slots :: any do
-			if slot.tap and not slot.overlay then
-				for i = 1, slot.count or 1 do
-					local r = Fit.rect(slot, area("phone"), i)
-					t.expect(r.y >= phone.Y * Sheet.THUMB, `{name} is out of thumb reach`)
-				end
-			end
-		end
+	-- #1197's upright thumb-reach rule no longer applies: the game never shows upright (12-27).
+	t.test("the HUD is only ever shown in landscape", function()
+		t.expect(Orientation == "landscape", "shared/Orientation locks the game to landscape")
 	end)
 	t.test(
 		"the minimaps keep clear: the dune strip of its counter and Wurm chip (#1200)",
 		function()
 			local c = Slots.duneCompass
-			t.expect(c.dune and c.overlay and not c.tap and not Slots.compass.tap, "display only")
+			t.expect(c.dune and c.overlay and not c.tap, "display only")
+			t.expect(Slots.compass == nil and Slots.minimap == nil, "no simulator minimap (12-26)")
 			for screen in Fit.SCREENS do
 				local r = Fit.rect(c, area(screen))
 				for _, other in { "duneBar", "duneBoss", "duneNotice" } do

@@ -13,18 +13,18 @@
 
 local ActionStack = {}
 
-ActionStack.ORDER = table.freeze({ "rebirth", "quests", "journey" })
+ActionStack.ORDER = table.freeze({ "friends", "rebirth", "quests", "journey" })
 -- The block in the safe area (device/Fit's slot shape): hung from its bottom-right corner just
 -- above Train, its top under the goal line, its left edge on the world centre's right edge.
 ActionStack.SLOT = table.freeze({
-	size = table.freeze({ 0.375, 0.194 }),
-	pos = table.freeze({ 1, 0.539 }),
+	size = table.freeze({ 0.17, 0.625 }), -- four 44 pt tiles in a column on a landscape phone
+	pos = table.freeze({ 0.985, 0.712 }), -- its foot above the touch jump button, phone and tablet
 	anchor = table.freeze({ 1, 1 }),
 })
 -- The world centre the stack keeps off on phones, in safe-area Scale: x0, y0, x1, y1.
 ActionStack.CENTRE = table.freeze({ 0.375, 0.3, 0.625, 0.75 })
 ActionStack.MIN = 44 -- pt: Layers.MIN_TOUCH
-ActionStack.MAX = table.freeze({ 132, 76 }) -- a tile's largest width and height, px
+ActionStack.MAX = table.freeze({ 180, 76 }) -- a tile's largest width and height, px
 ActionStack.GAP = 6 -- px between tiles
 ActionStack.CHARS = 7 -- the longest label in characters ("Rebirth", "Journey")
 ActionStack.GLYPH, ActionStack.PAD = 0.6, 4 -- device/Fit's text metrics
@@ -51,7 +51,7 @@ end
 function ActionStack.cells(w: number, h: number, minText: number, n: number?): ({ Cell }, boolean)
 	local count = n or #ActionStack.ORDER
 	local minW, gap = ActionStack.minWidth(minText), ActionStack.GAP
-	local cols = count
+	local cols = if h >= w * 0.7 then 1 else count -- a tall block is one column
 	local tw, th, rows = grid(w, h, cols, count)
 	while cols > 1 and (tw < minW or th < ActionStack.MIN) do
 		cols -= 1
