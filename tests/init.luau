@@ -258,6 +258,7 @@ local SPECS = {
 	UiHatchPlayer = require("./UiHatchPlayer.spec"),
 	UiHatchMoves = require("./UiHatchMoves.spec"),
 	UiHatchMount = require("./UiHatchMount.spec"),
+	HatchWiring = require("./HatchWiring.spec"),
 	UiRebirthSheet = require("./UiRebirthSheet.spec"),
 	UiCritterView = require("./UiCritterView.spec"),
 	UiOddsCard = require("./UiOddsCard.spec"),
