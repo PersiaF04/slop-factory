@@ -225,6 +225,7 @@ function DuneClient.start(player: Player, remotes: any): any
 		highlight = function()
 			return fx.lease("highlight")
 		end,
+		models = ReplicatedStorage:FindFirstChild("WurmMeshes"),
 	})
 	game:GetService("RunService").RenderStepped:Connect(function()
 		local now = workspace:GetServerTimeNow()
