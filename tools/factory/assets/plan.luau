@@ -15,6 +15,7 @@ local SOUNDS: { [string]: { { string } } } = {
 			"rushTap",
 			"a goofy rubbery squeak-boing, light and silly, for a ridiculous winner aura",
 		},
+		{ "crinkle", "a short soft paper crinkle and flap, like tapping a paper kite" }, -- #1136
 	},
 	obby = {
 		{ "checkpoint", "a bright two-note ding for reaching a checkpoint" },
