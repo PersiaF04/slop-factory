@@ -2183,7 +2183,8 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					seen.pets[item.id], seen.hatched = true, seen.hatched + 1
 				end
 				seen.full, seen.egg = seen.hatched >= Config.inventory.capacity, currentEgg()
-				local shown = GoalRail.step(rail, Rules.goals(Config, seen), 0.1)
+				rail.queue = Rules.goals(Config, seen) -- the Goals board reads the whole queue
+				local shown = GoalRail.step(rail, rail.queue, 0.1)
 				railShown = shown
 				for i, slot in slots do
 					local goal = shown[i]
@@ -2209,8 +2210,44 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local goalsCard, goalsList = list(Rules.SESSION.button, HUE.goals)
 		roots.goals = goalsCard
-		local SESSION_ICONS = { "⚡", "🎯", "🌙" }
-		button(Rules.SESSION.button, Slots.sessionButton, function()
+		-- The Goals board (#1178): the goal queue as paper task cards, ready first, with this
+		-- session's finished goals stamped; Go opens the panel to act in (the server decides).
+		local Board = require(ReplicatedStorage.Simulator.GoalBoard)
+		local tracked = Board.new()
+		local board = require(script.ui.GoalCards).new({
+			rbx = {
+				Instance = Instance,
+				UDim2 = UDim2,
+				UDim = UDim,
+				Vector2 = Vector2,
+				Color3 = Color3,
+				Enum = Enum,
+				Font = Font,
+			},
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			motion = motion,
+			phone = Device.read().smallScreen,
+		}, {
+			text = Rules.GOAL_TEXT,
+			icons = require(ReplicatedStorage.Simulator.GoalIcons),
+			bind = function(b, fn)
+				local c = b.Activated:Connect(function()
+					sfx.play("click")
+					fn()
+				end)
+				return function()
+					c:Disconnect()
+				end
+			end,
+			onGo = function(kind)
+				local panel = Board.OPENS[kind]
+				if panel and roots[panel] then
+					Panels.toggle(roots, panel)
+				end
+			end,
+		})
+		board.frame.Parent = goalsList
+		local function paintGoals()
 			local stats = player:FindFirstChild("leaderstats")
 			local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
 			local seen = { balance = if balance then balance.Value else 0, unlocked = {} }
@@ -2223,28 +2260,22 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				Rules.sessionMilestone(Config, seen),
 				Rules.OFFLINE.cap
 			)
-			for _, child in goalsList:GetChildren() do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
-			heading(goalsList, 1, "Next up")
-			for i, goal in railShown do
-				infoRow(
-					goalsList,
-					1 + i,
-					"🏁",
-					`{goal.horizon}: {goal.text}`,
-					HUE.zone,
-					goal.fill
-				)
-			end
-			heading(goalsList, 20, "This session")
-			for i, line in lines do
-				infoRow(goalsList, 20 + i, SESSION_ICONS[i] or "⭐", line, HUE.goals)
-			end
+			board.render(Board.cards(tracked, rail.queue or {}), lines, os.clock())
+		end
+		button(Rules.SESSION.button, Slots.sessionButton, function()
+			paintGoals()
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
+		-- Stamps are noted while the card is shut; it repaints only while open.
+		task.spawn(function()
+			while true do
+				task.wait(0.25)
+				Board.track(tracked, rail.queue or {})
+				if goalsCard.Visible then
+					paintGoals()
+				end
+			end
+		end)
 
 		-- Free daily spin (#295 come-back hooks): earned by a few minutes of play each server day, shown
 		-- with its odds before the tap; the server rolls and pays, the client only asks and celebrates.
