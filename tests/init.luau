@@ -119,6 +119,7 @@ local SPECS = {
 	UiDiveFlight = require("./UiDiveFlight.spec"),
 	UiDiveCard = require("./UiDiveCard.spec"),
 	UiDiveFlare = require("./UiDiveFlare.spec"),
+	UiDiveHud = require("./UiDiveHud.spec"),
 	SimulatorGust = require("./SimulatorGust.spec"),
 	KiteRushPacing = require("./KiteRushPacing.spec"),
 	FirstHatch = require("./FirstHatch.spec"),
@@ -457,6 +458,7 @@ local SPECS = {
 	MiniMap = require("./MiniMap.spec"),
 	MapPins = require("./MapPins.spec"),
 	UiMiniMapCard = require("./UiMiniMapCard.spec"),
+	UiCompassStrip = require("./UiCompassStrip.spec"),
 }
 
 local passed, failed = 0, 0
