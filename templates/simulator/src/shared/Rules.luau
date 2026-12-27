@@ -648,6 +648,8 @@ Rules.SPIN_TEXT = {
 	wait = "Spin in %s",
 	won = "%s: +%s %s",
 	extra = "Extra spin R$%s",
+	prize = "+%s %s", -- the reveal card's amount: +1.2K Breeze
+	collect = "Collect",
 }
 function Rules.spinActive(lastTrain: number?, now: number): boolean
 	return lastTrain ~= nil and now - lastTrain <= Rules.SPIN.active
