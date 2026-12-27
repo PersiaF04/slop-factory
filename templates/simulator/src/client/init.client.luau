@@ -22,7 +22,6 @@ local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local EventKites = require(ReplicatedStorage.Simulator.EventKites)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
-local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
@@ -90,6 +89,7 @@ if
 	and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")
 then
 	require(script.DuneClient).start(player, remotes) -- the HUD, cards, shop and the Wurm
+	task.spawn(require(script.Cutscenes).mount, { remotes = remotes }) -- the Wurm's breach (#1216)
 	-- Mesa chests glow while full (#1143): a lease-only pool, the same Highlight budget.
 	local still = {
 		enabled = function()
@@ -189,6 +189,8 @@ local env = {
 	effectsRow = nil :: any,
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
+	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
+	zoneHud = nil :: any, -- client/ui/ZoneHud: HUD accents per zone, add(instance, prop, role)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
 		motion = motion,
@@ -305,6 +307,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 		env.effectsRow.apply(next)
 		env.rarityCue.set(next.rarityCues)
 		env.textSizer.apply(next.textScale)
+		env.kiteRows.apply(next)
 	end
 end)
 do -- the Settings card, with the colour-blind cues row (#1196); a block keeps `host` scoped
@@ -330,6 +333,15 @@ env.textSizer = require(script.ui.TextSizer).mount({
 	Instance = Instance,
 	defer = task.defer,
 })
+-- Other kites / My kite in the same card, saved the same way; KiteFade draws them (#1170).
+env.kiteRows = require(script.ui.KiteRows).mount({
+	parent = access.root,
+	remotes = remotes,
+	view = require(ReplicatedStorage.Simulator.KiteView),
+	motion = motion,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
+})
 -- Colour-blind cues: a pattern and an icon on every critter's rarity chip, saved (#1196).
 env.rarityCue = require(script.ui.RarityCue).new({
 	rbx = env.rbx,
@@ -342,6 +354,7 @@ access.sync(settings)
 env.effectsRow.apply(settings)
 env.textSizer.apply(settings.textScale)
 env.rarityCue.set(settings.rarityCues)
+env.kiteRows.apply(settings)
 -- Feedback's bursts spend FxPool's particle budget; its punch and bounce follow Motion (#1146).
 Feedback.use({ particles = env.fx.particles, enabled = motion.enabled })
 
@@ -1249,6 +1262,23 @@ local journeyText = make("TextLabel", {
 	ZIndex = 3,
 }, journey)
 make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
+-- Per-zone HUD accents (#1214): the journey bar and its bows take the zone's tokens and
+-- cross-fade with the sky on a zone change.
+env.zoneHud = require(script.ui.ZoneHud).mount({
+	player = player,
+	config = Config,
+	zoneTheme = require(ReplicatedStorage.Simulator.ZoneTheme),
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	motion = motion,
+	Color3 = Color3,
+})
+env.zoneHud.add(journey, "BackgroundColor3", "skyDeep")
+env.zoneHud.add(journeyText, "TextColor3", "text")
+for _, bow in journey:GetDescendants() do
+	if bow.Name == "Fill" then -- PaperUi.bowTail's fills
+		env.zoneHud.add(bow, "BackgroundColor3", "sky")
+	end
+end
 -- Level: the kite's level in a gold disc, and a bar filling toward the next level's price.
 local level = make(
 	"Frame",
@@ -2497,6 +2527,53 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end,
 		})
 		board.frame.Parent = goalsList
+		-- Achievements (#1201): the toast on the FX layer and the log page under the board, both
+		-- from the server's AchievementSync (its stamp map, and the ids new since the last one).
+		local paintLog = (function() -- its own function: no main-chunk registers (#1157)
+			local Achievements = require(ReplicatedStorage.Simulator.Achievements)
+			local tokens, phone =
+				require(ReplicatedStorage.Simulator.Theme), Device.read().smallScreen
+			local rbx = setmetatable({
+				NumberSequence = NumberSequence,
+				NumberSequenceKeypoint = NumberSequenceKeypoint,
+			}, { __index = env.rbx })
+			local log = require(script.ui.AchievementLog).new(
+				{ rbx = rbx, motion = motion, theme = tokens, phone = phone },
+				{ config = Config, rules = Achievements }
+			)
+			log.frame.Parent = goalsList
+			local card = require(script.ui.AchievementCard).new(
+				{ rbx = rbx, motion = motion },
+				{ theme = tokens, rules = Achievements, phone = phone }
+			)
+			card.root.Parent = layers.get("FX")
+			Fit.apply(card.root, Slots.achievement)
+			local toast = require(script.ui.AchievementToast).new({
+				delay = task.delay,
+				chime = function()
+					sfx.play("newKite")
+				end,
+				blocked = function() -- the level-up card holds the screen first
+					local levelUp = layers.get("FX"):FindFirstChild("LevelUp") :: GuiObject?
+					return levelUp ~= nil and levelUp.Visible
+				end,
+			}, card, { rules = Achievements, list = Achievements.list(Config) })
+			local earned: { [string]: number } = {}
+			local function repaint()
+				log.render(earned)
+			end
+			remotes:WaitForChild("AchievementSync").OnClientEvent:Connect(function(map, new)
+				if type(map) ~= "table" or type(new) ~= "table" then
+					return
+				end
+				earned = map
+				toast.push(new)
+				if goalsCard.Visible then
+					repaint()
+				end
+			end)
+			return repaint
+		end)()
 		local function paintGoals()
 			local stats = player:FindFirstChild("leaderstats")
 			local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
@@ -2514,6 +2591,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end
 		button(Rules.SESSION.button, Slots.sessionButton, function()
 			paintGoals()
+			paintLog()
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
 		-- Stamps are noted while the card is shut; it repaints only while open. An egg goal is
@@ -3176,26 +3254,22 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 	refreshEgg = refreshOdds
 	refreshOdds()
 
-	-- Leaderboard panel (#324): one tab per configured board, served by the server's
-	-- guarded LeaderboardRequest remote; opens by touch or the device action binding.
+	-- Leaderboards card (#1210): Top Breeze, Most Rebirths and Best Combo with Global and
+	-- Friends tabs, served by the guarded LeaderboardRequest remote; opens from Settings,
+	-- L or ButtonX.
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local settingsRows = section(access.root, 100) -- under the settings rows
-		if Config.leaderboards and #Config.leaderboards > 0 then
-			local boards = {}
-			for _, def in Config.leaderboards do
-				table.insert(boards, { id = def.id, title = def.stat })
-			end
-			local host = { gui = gui, cas = ContextActionService, menu = true }
-			local leaders = LeaderboardPanel.mount(remotes, { boards = boards }, host)
-			local boardCard, boardList = list(LeaderboardPanel.STRINGS.open, HUE.zone)
-			leaders.root.Parent, leaders.root.Size = boardList, UDim2.new(1, 0, 0, 0)
-			leaders.root.AutomaticSize, leaders.root.Visible = Enum.AutomaticSize.Y, true
-			leaders.root.BackgroundTransparency = 1
-			roots.board = boardCard
-			button(LeaderboardPanel.STRINGS.open, settingsRows, function()
-				Panels.toggle(roots, "board")
-			end, HUE.zone)
+		local boardText = require(ReplicatedStorage.Simulator.HubBoards).TEXT
+		local boardCard, boardList = list(boardText.title, HUE.zone)
+		roots.board = boardCard
+		local function toggle()
+			Panels.toggle(roots, "board")
 		end
+		require(script.ui.LeaderMount).mount(
+			env,
+			{ card = boardCard, list = boardList, toggle = toggle }
+		)
+		button(boardText.open, settingsRows, toggle, HUE.zone)
 
 		-- The pet index under the pets (silhouettes, completion and set bonus).
 	end
@@ -4042,6 +4116,7 @@ end
 Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)
+require(script.ui.PanelSheet).mount(env, roots) -- upright, menu cards are bottom sheets (#1197)
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
 local topbar = Topbar.mount(
 	TopbarPlus,
@@ -4448,4 +4523,14 @@ player:GetAttributeChangedSignal("OnboardingStep"):Connect(function() -- Onboard
 	applyHints()
 end)
 applyHints()
+-- Boss and event cutscenes (#1216): the keep descending, the Wurm (dune place) and a rebirth.
+task.spawn(require(script.Cutscenes).mount, {
+	remotes = remotes,
+	reduced = env.reducedMotion,
+	layer = layers.get("Transition"),
+	hide = { gui, layers.get("Panels") },
+	safe = gui,
+	camera = env.camera,
+	fx = env.fx,
+})
 layers.mount(player:WaitForChild("PlayerGui"))
