@@ -96,6 +96,7 @@ local saves = Saves.new({
 			defaults.settings = Accessibility.defaults()
 			defaults.badges = {} -- Badges.award records earned ids here (#324)
 			defaults.pendingTrades = {} -- Trades journal; finished on load (#583)
+			defaults.cutscenes = {} -- server/Cutscenes: the ids this save has seen (#1215)
 			return defaults
 		end)(),
 		migrations = Rules.migrations,
@@ -257,6 +258,29 @@ local function remote(name: string, schema: { any }, handler: (Player, any, ...a
 		end,
 	}))
 end
+
+-- Cutscenes (#1216): Cinema holds each player still and shielded through a beat it sends on
+-- Cutscene; CutsceneDone (a skip, or a reduced-motion still ending) frees them early.
+local cinema = require(script.Cinema).new({
+	beats = require(ReplicatedStorage.Simulator.Cutscene),
+	fire = (function()
+		local event = Instance.new("RemoteEvent")
+		event.Name, event.Parent = "Cutscene", remotes
+		return function(player, id, anchor, length)
+			event:FireClient(player, id, anchor, length)
+		end
+	end)(),
+	root = function(player)
+		return player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	end,
+	delay = task.delay,
+	now = os.clock,
+	log = analytics.custom,
+})
+remote("CutsceneDone", { "boolean" }, function(player, _, skipped)
+	cinema.done(player, skipped)
+end)
+Players.PlayerRemoving:Connect(cinema.left)
 
 local function spinDay(): number -- the server's UTC day, never the client's clock
 	return os.time() // 86400
@@ -515,6 +539,7 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 			return event
 		end,
 		teleport = teleport,
+		analytics = analytics,
 		sky = function()
 			World.sky(Config, MapKit, {
 				Instance = Instance,
@@ -593,6 +618,7 @@ if inDune then
 			event.Name, event.Parent = name, remotes
 			return event
 		end,
+		cutscene = cinema.play, -- the Mega-Wurm's breach (#1216)
 		teleport = teleport,
 		clock = os.clock,
 		serverNow = function()
@@ -1047,7 +1073,7 @@ local codeText = Text.new()
 redeemCode.OnServerInvoke = function(player, input)
 	local data = saves.get(player)
 	if not data or not codeLimit:allow(player) then
-		return { ok = false, message = "Slow down — try again soon." }
+		return { ok = false, kind = "slow", message = "Slow down — try again soon." }
 	end
 	local result = Rules.redeem(Config, data, input, os.time())
 	local reward = result.reward
@@ -1057,18 +1083,61 @@ redeemCode.OnServerInvoke = function(player, input)
 			data,
 			{ currency = reward.currency, amount = reward.amount, reason = "Code" }
 		)
+		local balance = economy:balance(data, reward.currency)
+		analytics.economy(player, "Source", reward.currency, reward.amount, balance, "Code")
 	elseif result.ok then
 		inventory:add(data, reward.pet)
 		inventorySync:FireClient(player, data.inventory)
 	end
+	local shown = nil
 	if result.ok then
+		analytics.custom(player, "CodeRedeemed", 1)
 		-- The reply echoes the typed code back to its typist, so it is filtered for them.
-		local shown, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
-		if filtered and shown ~= "" then
-			result.message = `{shown} accepted!`
+		local text, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
+		if filtered and text ~= "" then
+			result.message, shown = `{text} accepted!`, text
 		end
+	else
+		analytics.custom(player, "CodeRejected", 1)
 	end
-	return { ok = result.ok, message = result.message }
+	-- `kind` and the filtered `code` are what the Codes panel reads (CodeDesk.verdict, #1211).
+	return {
+		ok = result.ok,
+		message = result.message,
+		kind = result.kind,
+		code = shown,
+		reward = reward,
+	}
+end
+-- The Codes panel's funnel (#1211): opened, and the group card's join prompt.
+remote("CodesFunnel", { "enum(open|join)" }, function(player, _, step)
+	if step == "join" then
+		analytics.custom(player, "GroupJoinPrompted", 1)
+	else
+		analytics.custom(player, "CodesOpened", 1)
+	end
+end)
+local groupReward: any = nil -- the group card (#1211): ClaimGroupReward pays members once
+do
+	local CodeDesk = require(ReplicatedStorage.Simulator.CodeDesk)
+	local spec = Config.social and (Config.social :: any).groupReward
+	local owner = if game.CreatorType == Enum.CreatorType.Group then "Group" else "User"
+	local groupId = CodeDesk.groupId(spec, owner, game.CreatorId)
+	if groupId then
+		groupReward = require(script.GroupReward).mount({
+			spec = spec,
+			groupId = groupId,
+			desk = CodeDesk,
+			remotes = remotes,
+			Instance = Instance,
+			groups = game:GetService("GroupService"),
+			data = saves.get,
+			economy = economy,
+			analytics = analytics,
+			RateLimit = RateLimit,
+			wait = task.wait,
+		})
+	end
 end
 
 -- Kite Workshop (#852): CraftKite names one part id per slot (a shiny one's with its mark), in
@@ -1294,6 +1363,22 @@ remote("Equip", { "string(0,16)", "boolean" }, function(player, data, uid, equip
 	showPets(player, data)
 	inventorySync:FireClient(player, data.inventory)
 end)
+-- Inventory tools (#1209, server/CritterTools): Equip Best, lock, multi-select release.
+require(script.CritterTools).mount({
+	config = Config,
+	shelf = require(ReplicatedStorage.Simulator.CritterShelf),
+	remote = remote,
+	inventory = inventory,
+	held = function(player, uid)
+		return trades.escrowed(player, uid)
+	end,
+	petOf = Rules.pet,
+	sync = function(player, data)
+		showPets(player, data)
+		inventorySync:FireClient(player, data.inventory)
+	end,
+	analytics = analytics,
+})
 
 local zoneIds = {}
 for _, zone in Config.zones do
@@ -1570,6 +1655,11 @@ end
 
 -- Patchwork Sky (#981): while the event is on, the map's islands tilt and get stitched.
 if spec.event then
+	-- The keep's build lands it in the workspace as the event starts: everyone here sees it
+	-- descend (#1216). A server that boots mid-event has no one to show it to yet.
+	CollectionService:GetInstanceAddedSignal("SovereignFortress"):Connect(function(keep)
+		cinema.play(Players:GetPlayers(), "keep", keep:GetPivot().Position)
+	end)
 	local floor = hasArcade and world.root.Plaza.Floor
 	local at = floor and floor.Position + Vector3.yAxis
 	Patchwork.start(Config, Rules, rbx, world.root, at, function(player, kind)
@@ -1593,6 +1683,20 @@ local function enterZone(player: Player, data: any, zoneId: string): boolean
 	end
 	return false
 end
+-- Camera cutscenes (#1215): played once per save; their islands sit where enterZone lands.
+require(script.Cutscenes).start({
+	ids = require(ReplicatedStorage.Simulator.CutscenePath).ids(Config),
+	zones = Config.zones,
+	remote = remote,
+	analytics = analytics,
+	at = function(index: number): CFrame?
+		local own = if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index)
+		return if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneIds[index])
+	end,
+	world = workspace,
+	spawn = task.spawn,
+	wait = task.wait,
+})
 remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
 	enterZone(player, data, zoneId)
 end)
@@ -2334,10 +2438,32 @@ remote("Rebirth", {}, function(player, data)
 		task.spawn(board.submit, player.UserId, data.rebirths)
 		-- zones stay bought, so the player keeps training in the zone they stand in (#793)
 		moments.mark("rebirth", nil, player)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then -- the rebirth ascension (#1216)
+			cinema.play({ player }, "rebirth", (root :: BasePart).Position)
+		end
 		analytics.custom(player, "Rebirth", data.rebirths)
 		analytics.onboarding(player, "FirstRebirth")
 	end
 end)
+do -- the right-hand action stack's tap analytics (#1206): logged, throttled, nothing granted
+	local taps = require(script.StackTaps).new({
+		analytics = analytics,
+		order = require(ReplicatedStorage.Simulator.ActionStack).ORDER,
+		clock = os.clock,
+		ready = function(data) -- the server's own save, never the tap
+			local cost = Rebirth.cost(Config.rebirth, data.rebirths or 0)
+			return economy:canAfford(data, Config.rebirth.currency, cost)
+		end,
+	})
+	remote("StackTap", { "enum(rebirth|quests|journey)" }, taps.tap)
+	Players.PlayerRemoving:Connect(taps.leave)
+end
+do -- gamepad navigation's analytics (#1195): logged, throttled, nothing granted
+	local pads = require(script.PadTaps).new({ analytics = analytics, clock = os.clock })
+	remote("PadNav", { "enum(open|back)" }, pads.tap)
+	Players.PlayerRemoving:Connect(pads.leave)
+end
 
 -- Pays a quest or journey reward: a currency amount, or a boost's minutes from now.
 local function payReward(player: Player, data: any, reward: any, reason: string)
@@ -2492,6 +2618,7 @@ local function onPlayerAdded(player: Player)
 		or inventory:count(data) > 0
 		or economy:balance(data, Config.train.currency) > 0
 	onboarding.start(player, returning, data.tour)
+	require(script.Cutscenes).publish(player, data, returning)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -2541,6 +2668,9 @@ local function onPlayerAdded(player: Player)
 	end
 	live.push(player)
 	social.join(player, data, returning)
+	if groupReward then
+		groupReward.join(player, data)
+	end
 	task.spawn(hubBoards.join, player) -- the friends list yields
 	do -- party members already here (#1212); PartyId is "" outside a party
 		local FriendParty = require(ReplicatedStorage.Simulator.FriendParty)
