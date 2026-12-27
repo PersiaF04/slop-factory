@@ -1205,7 +1205,7 @@ if Config.train.gust then
 		Color3.new(1, 1, 1), false, Enum.Material.Neon, Vector3.new(0.4, 0.4, 36)
 	local fps = 60
 	game:GetService("RunService").RenderStepped:Connect(function(dt)
-		fps += (1 / math.max(dt, 1e-3) - fps) * 0.05
+		fps = Device.smoothFps(fps, dt)
 		local seed, camera = workspace:GetAttribute("GustSeed"), workspace.CurrentCamera
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local phase = if seed and not Device.read(fps).lowEnd
