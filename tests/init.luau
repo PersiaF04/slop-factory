@@ -100,6 +100,7 @@ local SPECS = {
 	SimulatorRings = require("./SimulatorRings.spec"),
 	Skydive = require("./Skydive.spec"),
 	Cutscene = require("./Cutscene.spec"),
+	Cinema = require("./Cinema.spec"),
 	DiveScore = require("./DiveScore.spec"),
 	SimulatorDive = require("./SimulatorDive.spec"),
 	FakeUi = require("./FakeUi.spec"),
