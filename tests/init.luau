@@ -29,6 +29,8 @@ local SPECS = {
 	Movement = require("./Movement.spec"),
 	Loading = require("./Loading.spec"),
 	UiCounter = require("./UiCounter.spec"),
+	UiPerkStrings = require("./UiPerkStrings.spec"),
+	UiPerkKite = require("./UiPerkKite.spec"),
 	UiCritterCell = require("./UiCritterCell.spec"),
 	UiTicketArt = require("./UiTicketArt.spec"),
 	UiStreakCalendar = require("./UiStreakCalendar.spec"),
@@ -341,6 +343,7 @@ local SPECS = {
 	ShopArt = require("./ShopArt.spec"),
 	Icons = require("./Icons.spec"),
 	UiIconArt = require("./UiIconArt.spec"),
+	UiMenuIcons = require("./UiMenuIcons.spec"),
 	PullBanner = require("./PullBanner.spec"),
 }
 
