@@ -4275,6 +4275,13 @@ require(script.ui.NotifyMe).mount({
 		return workspace:GetAttribute("NextUpdateEvent") :: string?
 	end,
 })
+-- Overhead titles (#888): the server-stamped Rebirth/EventTitle floats as "[Title]" overhead.
+require(script.ui.OverheadTitles).mount({
+	rbx = { Instance = Instance, UDim2 = UDim2, Vector3 = Vector3, Color3 = Color3 },
+	players = Players,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	font = Enum.Font.FredokaOne,
+})
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
 local topbar = Topbar.mount(
 	TopbarPlus,
