@@ -5,7 +5,7 @@ local DuneStore = {}
 
 export type Deps = {
 	cards: any, -- DuneCards.start's: card, row, toggle
-	hud: any, -- DuneHud.start's: pill
+	hud: any, -- DuneHud.start's: menu
 	rules: any,
 	event: any, -- the dune event
 	slots: any,
@@ -92,9 +92,7 @@ function DuneStore.start(deps: Deps): any
 		deps.onAttr(player, attr, render)
 	end
 	render()
-	local button = deps.hud.pill("ShopButton", deps.slots.duneShop, "#8c5a2b")
-	button.Text = text.shop
-	deps.bind(button, function()
+	deps.hud.menu("ShopButton", deps.slots.duneShop, text.shop, function()
 		cards.toggle(shop)
 	end)
 	return { shop = shop, render = render }
