@@ -1,7 +1,7 @@
 -- The Sovereign raid's server wiring (#981): builds the Sky-Fortress, runs Raid on a 1 s tick,
 -- takes RaidTap intents from players on a shield pad, rolls gust rings and publishes RaidSync
--- ({ phase, left, shields, total }) for the HUD. Kept out of init.server.luau, which every
--- lane touches; init only calls `start` when the spec has an event raid.
+-- ({ phase, left, shields, total, result, party, me }) for the HUD. Kept out of
+-- init.server.luau, which every lane touches; init only calls `start` when the spec has a raid.
 local Raid = require("./Raid")
 local RaidWorld = require("./RaidWorld")
 
@@ -107,7 +107,7 @@ local function hazards(rbx: any, site: any, centre: any, Players: any, Collectio
 end
 
 -- ctx: Config, Rules, rbx, remotes, remote (the guarded remote helper), saves, economy,
--- gainOf (one tap's Breeze, every multiplier) and progress (quest progress).
+-- gainOf (one tap's Breeze, every multiplier), progress (quest progress) and analytics.
 function RaidServer.start(ctx: any)
 	local Config, Rules, rbx = ctx.Config, ctx.Rules, ctx.rbx
 	local CollectionService = game:GetService("CollectionService")
@@ -164,12 +164,22 @@ function RaidServer.start(ctx: any)
 				ctx.progress(player, data, "shields", 1)
 			end)
 		end,
-		ended = function(won, joined)
+		ended = function(won, joined, dealt)
+			for _, player in joined do -- the raid funnel's end, with each player's damage
+				ctx.analytics.custom(
+					player,
+					if won then "RaidWon" else "RaidLost",
+					dealt[player] or 0
+				)
+			end
 			if won then
 				each(joined, function(player, data)
 					ctx.progress(player, data, "raidWin", 1)
 				end)
 			end
+		end,
+		joinedRaid = function(player)
+			ctx.analytics.custom(player, "RaidJoined", 1)
 		end,
 		publish = function(player, state)
 			sync:FireClient(player, state)
@@ -190,6 +200,11 @@ function RaidServer.start(ctx: any)
 			part.CFrame = CFrame.new(pad.Position + Vector3.new(0, 5, 0))
 		end
 	end
+
+	Players.PlayerAdded:Connect(function(player) -- a late joiner's HUD shows the live raid
+		raid.sync(player, os.time())
+	end)
+	Players.PlayerRemoving:Connect(raid.forget)
 
 	local hazard = hazards(rbx, site, centre, Players, CollectionService)
 	task.spawn(function()

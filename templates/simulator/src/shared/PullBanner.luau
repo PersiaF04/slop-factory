@@ -104,6 +104,20 @@ function PullBanner.hold(rarities: { { name: string } }, rarity: string): number
 	return math.min(h.max, h.base + (rank - 2) * h.perRank)
 end
 
+-- Server: may `who`'s pull of `rank` go out to every client at `now`? The first tier past the
+-- commonest goes at most once a HOLD.base per player (an auto-hatching server would flood
+-- every client and the queue would drop them anyway); anything rarer always goes. `last`
+-- maps who -> the time of their last rank-2 toast; clear a player's entry when they leave.
+function PullBanner.allow(last: { [any]: number }, who: any, rank: number, now: number): boolean
+	if rank ~= 2 then
+		return true
+	elseif now - (last[who] or -math.huge) < PullBanner.HOLD.base then
+		return false
+	end
+	last[who] = now
+	return true
+end
+
 -- The rarest tier of the spec: its banner gets the loud entrance (burst and shine).
 function PullBanner.loud(rarities: { { name: string } }, rarity: string): boolean
 	return rankOf(rarities, rarity) == #rarities
