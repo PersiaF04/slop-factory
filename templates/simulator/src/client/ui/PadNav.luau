@@ -137,8 +137,8 @@ function PadNav.mount(env: any, roots: { [string]: GuiObject }, remotes: Instanc
 			before = if sel and not sel:IsDescendantOf(card) then sel else before
 			Actions.bind(ContextActionService, BACK, {
 				title = Rules.TEXT.back,
-				keyboard = { Enum.KeyCode[Rules.BACK.key] },
-				gamepad = { Enum.KeyCode[Rules.BACK.pad] },
+				keyboard = { (Enum.KeyCode :: any)[Rules.BACK.key] },
+				gamepad = { (Enum.KeyCode :: any)[Rules.BACK.pad] },
 				menu = true, -- each card's Close is the touch target
 			}, back)
 			if pad() then
