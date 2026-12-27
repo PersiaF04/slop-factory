@@ -1,0 +1,100 @@
+--!strict
+-- KiteFade (#1170): kites stop blocking the view, drawn locally and never sent. Each frame, any
+-- kite (a workspace Model with a `Flyer` UserId: Kite Rush's PlayerKites builds them) on the
+-- sight line to your character, or crowding the camera, eases to shared/KiteView's fade and back
+-- when it clears; the saved Other kites / My kite views (Show / Faded / Hide) set its floor, and
+-- the critters on its flyer's line (their character's `Pets`) follow it; client/KitePaint
+-- draws the transparency. Reduced motion swaps at once. The server, and everyone else's
+-- screen, never change. init.client mounts it into env and hands it every AccessibilitySync.
+
+local KiteFade = {}
+
+export type Options = {
+	view: any, -- shared/KiteView
+	players: any, -- Players: LocalPlayer and GetPlayerByUserId
+	workspace: any, -- the kites' parent and CurrentCamera
+	gui: any, -- GuiService: ReducedMotionEnabled
+	onStep: ((dt: number) -> ()) -> (),
+	paint: (root: any, alpha: number) -> (), -- client/KitePaint
+}
+
+type Drawn = { alpha: number, painted: number? }
+
+function KiteFade.mount(o: Options)
+	local View, saved: any = o.view, {}
+	local drawn: { [any]: Drawn } = setmetatable({}, { __mode = "k" }) :: any
+
+	-- Paint `root` at its entry's alpha, once per change (client/KitePaint).
+	local function paint(root: any, entry: Drawn)
+		if entry.painted ~= entry.alpha then
+			entry.painted = entry.alpha
+			o.paint(root, entry.alpha)
+		end
+	end
+
+	local function watch(root: any): Drawn
+		local entry = drawn[root]
+		if not entry then
+			entry = { alpha = 0 }
+			drawn[root] = entry
+			root.DescendantAdded:Connect(function() -- a string or streamer added after the build
+				entry.painted = nil
+			end)
+		end
+		return entry
+	end
+
+	local models: { [any]: true } = {}
+	local function track(child: any)
+		if child:IsA("Model") then
+			models[child] = true
+		end
+	end
+	o.workspace.ChildAdded:Connect(track)
+	o.workspace.ChildRemoved:Connect(function(child: any)
+		models[child] = nil
+	end)
+	for _, child in o.workspace:GetChildren() do
+		track(child)
+	end
+
+	o.onStep(function(dt: number)
+		local me, camera = o.players.LocalPlayer, o.workspace.CurrentCamera
+		local subject = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+		if not (camera and subject) then
+			return
+		end
+		local eye, look = camera.CFrame.Position, camera.CFrame.LookVector
+		local instant = o.gui.ReducedMotionEnabled or saved.reducedMotion == true
+		for model in models do
+			local id = model:GetAttribute("Flyer")
+			local flyer = id and o.players:GetPlayerByUserId(id)
+			if not flyer then
+				continue
+			end
+			local mine = flyer == me
+			local mode = View.mode(if mine then saved.myKite else saved.otherKites, mine)
+			local at, size = model:GetBoundingBox()
+			local blocking =
+				View.blocks(eye, look, subject.Position, at.Position, size.Magnitude / 2)
+			local entry = watch(model)
+			entry.alpha = View.step(entry.alpha, View.goal(mode, blocking), dt, instant)
+			paint(model, entry)
+			local pets = flyer.Character and flyer.Character:FindFirstChild("Pets")
+			if pets then -- the critters on the line follow their flyer's kite
+				local line = watch(pets)
+				line.alpha = entry.alpha
+				paint(pets, line)
+			end
+		end
+	end)
+
+	return {
+		-- A synced Accessibility.Settings: otherKites, myKite and reducedMotion.
+		apply = function(settings: any)
+			saved = settings
+		end,
+	}
+end
+
+return table.freeze(KiteFade)

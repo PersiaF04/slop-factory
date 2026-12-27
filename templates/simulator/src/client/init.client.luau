@@ -217,6 +217,17 @@ local env = {
 		delay = task.delay,
 	}),
 	kite = require(script.KiteWorld).use(motion), -- env.kite.tug(0..1) on a tap (#1137)
+	-- Kites in the way fade, and the saved kite views apply, locally only (#1170).
+	kiteFade = require(script.KiteFade).mount({
+		view = require(ReplicatedStorage.Simulator.KiteView),
+		players = Players,
+		workspace = workspace,
+		gui = game:GetService("GuiService"),
+		onStep = function(fn)
+			game:GetService("RunService").PreRender:Connect(fn)
+		end,
+		paint = require(script.KitePaint).new(NumberSequence, NumberSequenceKeypoint),
+	}),
 }
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
 require(script.WindMotes).mount(motion, Device)
@@ -277,6 +288,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 	sfx.sync()
 	applyHints()
+	env.kiteFade.apply(next)
 	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
 		env.access.sync(next)
 		env.effectsRow.apply(next)
