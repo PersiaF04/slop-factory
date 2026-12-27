@@ -5,20 +5,22 @@
 -- folds away. Tap it, or press Return / B, to skip. Gated motion (reduced motion or Lite)
 -- shows the same card still. Built once and reused: confetti comes from env.fx, nothing is
 -- created per play. The server already granted the level; this only shows it.
--- (This part builds the card and fills it; play, skip and the motion are Part 3/4 of #1185.)
 --
 --   local card = LevelUpCard.new(env, { theme = Tokens, rules = LevelUp, phone = phone })
 --   card.root.Parent = layers.get("FX"); Fit.apply(card.root, Slots.levelUp)
---   card.show(LevelUp.plan({ ... }))
+--   card.play(LevelUp.plan({ ... }), bindSkip)        -- a newer play retargets the card
 local LevelUpCard = {}
 
 export type Env = {
 	rbx: any, -- Instance/UDim2/UDim/Vector2/Color3/Font/Enum
 	motion: any, -- env.motion
+	fx: any, -- env.fx: confetti flecks are its pooled images
+	delay: (number, () -> ()) -> (), -- task.delay
+	connect: (button: any, fn: () -> ()) -> (), -- button.Activated:Connect (a spec fakes it)
 }
 
 function LevelUpCard.new(env: Env, o: { theme: any, rules: any, phone: boolean?, tokens: any? })
-	local rbx, Theme = env.rbx, o.theme
+	local rbx, motion, Theme, rules = env.rbx, env.motion, o.theme, o.rules
 	local UDim2, Vector2 = rbx.UDim2, rbx.Vector2
 	local t = o.tokens or Theme.base
 	local function new(class: string, parent: any, props: { [string]: any }): any
@@ -111,6 +113,8 @@ function LevelUpCard.new(env: Env, o: { theme: any, rules: any, phone: boolean?,
 		})
 		chips[i] = chip
 	end
+	local HUES = { t.accent, t.premium, t.buy, t.sky, t.close, t.skyDeep }
+	local gen, confetti, unbind = 0, {} :: { any }, nil :: (() -> ())?
 	local card = { root = root }
 	-- Fill the card from a LevelUp.plan: the level, its ribbon, the kicker and the chips.
 	function card.show(plan: any)
@@ -121,7 +125,94 @@ function LevelUpCard.new(env: Env, o: { theme: any, rules: any, phone: boolean?,
 		end
 		root.Visible = true
 	end
+	local function at(seconds: number, fn: () -> ()) -- a beat that a newer play or skip cancels
+		local mine = gen
+		env.delay(seconds, function()
+			if gen == mine then
+				fn()
+			end
+		end)
+	end
+	function card.skip()
+		gen += 1
+		for _, piece in confetti do
+			piece.Rotation = 0 -- the image pool also serves coins, which never set it
+			env.fx.release(piece)
+		end
+		table.clear(confetti)
+		root.Visible = false
+		if unbind then
+			unbind()
+			unbind = nil
+		end
+	end
+	-- Paper flecks burst out from behind the badge, spin and fade, back to the pool on skip.
+	local function burst(n: number)
+		for i = 1, n do
+			local piece = env.fx.lease("image")
+			if not piece then
+				break
+			end
+			table.insert(confetti, piece)
+			piece.Image, piece.ImageTransparency, piece.BackgroundTransparency = "", 1, 0
+			piece.BackgroundColor3 = rbx.Color3.fromHex(HUES[(i - 1) % #HUES + 1])
+			piece.AnchorPoint, piece.Rotation = Vector2.new(0.5, 0.5), math.random() * 360
+			piece.Size = UDim2.fromScale(0.18, 0.11) -- a fleck, sized to the badge
+			piece.Position = UDim2.fromScale(0.5, 0.5) -- device-check: ignore (the badge centre)
+			piece.ZIndex, piece.Parent = 0, badge -- behind the number
+			local a = 2 * math.pi * (i + math.random() * 0.5) / n
+			local x, y = 0.5 + math.cos(a) * 1.6, 0.5 + math.sin(a) * 1.3
+			motion.tween(piece, "scatter", {
+				Position = UDim2.fromScale(x, y), -- device-check: ignore (a fleck's flight point)
+				Rotation = piece.Rotation + 180,
+			})
+		end
+		at(rules.BEATS.chips - rules.BEATS.confetti, function()
+			for _, piece in confetti do
+				motion.tween(piece, "fade", { BackgroundTransparency = 1 })
+			end
+		end)
+	end
 
+	-- Badge pop and spin, ribbon unfurl, confetti, chips one by one, fold; gated: still, held.
+	function card.play(plan: any, bindSkip: ((() -> ()) -> () -> ())?)
+		card.skip() -- a newer climb restarts the card on the newest level
+		card.show(plan)
+		local live, B = motion.enabled(), rules.BEATS
+		for _, chip in chips do
+			motion.scaleOf(chip).Scale = if live then 0 else 1
+		end
+		clip.Size = UDim2.fromScale(if live then 0 else 0.9, 0.2)
+		motion.scaleOf(badge).Scale = if live then 0.3 else 1
+		badge.Rotation = if live then -180 * plan.spins else 0
+		motion.scaleOf(root).Scale = 1
+		unbind = bindSkip and bindSkip(card.skip)
+		motion.tween(motion.scaleOf(badge), "open", { Scale = 1 })
+		motion.tween(badge, "open", { Rotation = 0 })
+		at(B.ribbon, function()
+			motion.tween(clip, "scatter", { Size = UDim2.fromScale(0.9, 0.2) })
+		end)
+		if live then
+			at(B.confetti, function()
+				burst(plan.confetti)
+			end)
+		end
+		for i, chip in chips do
+			at(B.chips + (i - 1) * B.chipStep, function()
+				motion.tween(motion.scaleOf(chip), "open", { Scale = 1 })
+			end)
+		end
+		at(if live then B.out else rules.STILL_HOLD, function()
+			local mine = gen
+			motion.close(root, function()
+				if gen == mine then -- a newer climb during the fold keeps its card
+					card.skip()
+				end
+			end)
+		end)
+	end
+
+	env.connect(root, card.skip)
 	return card
 end
 
