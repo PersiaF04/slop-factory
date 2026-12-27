@@ -13,7 +13,12 @@ local function store(get: () -> any): any
 	local function unavailable()
 		error("DataStores unavailable in an unpublished place", 2)
 	end
-	return { GetAsync = unavailable, SetAsync = unavailable, GetSortedAsync = unavailable }
+	return {
+		GetAsync = unavailable,
+		SetAsync = unavailable,
+		UpdateAsync = unavailable,
+		GetSortedAsync = unavailable,
+	}
 end
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
@@ -62,6 +67,7 @@ local Social = require(Framework.Social)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
+local Tour = require(ReplicatedStorage.Simulator.Tour)
 local PerkTree = require(ReplicatedStorage.Simulator.PerkTree)
 local World = require(script.World)
 local Rush = require(script.Rush)
@@ -78,6 +84,7 @@ local SpawnPerks = require(script.SpawnPerks)
 local Gifts = require(script.Gifts)
 local SpawnBoards = require(script.SpawnBoards)
 local Hurricane = require(script.Hurricane)
+local WelcomeHold = require(script.WelcomeHold)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -96,18 +103,33 @@ local saves = Saves.new({
 })
 
 -- Balances replicate one way, through leaderstats values the client can read.
-local economy = Economy.new(Config.currencies, function(player, currency, balance)
+local hubBoards -- the hub leaderboards (#1210), built with the boards below; counts Breeze
+local economy = Economy.new(Config.currencies, function(player, currency, balance, delta)
 	local stats = player:FindFirstChild("leaderstats")
 	local value = stats and stats:FindFirstChild(currency)
 	if value then
 		value.Value = balance
 	end
+	if hubBoards then
+		hubBoards.earned(player, balance, delta)
+	end
 end)
 
 local analytics = Analytics.new()
 -- The spec's social block: friends in the server boost training, invites pay once per save.
-local social =
-	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
+-- The friend count it pays for goes out as the "Friends" attribute: the chip shows it (#1212).
+local social = Social.new({
+	social = Config.social,
+	economy = economy,
+	players = Players,
+	data = saves.get,
+	onFriends = function(player, count)
+		if player.Parent and player:GetAttribute("Friends") ~= count then
+			player:SetAttribute("Friends", count)
+			analytics.custom(player, "FriendsInServer", count)
+		end
+	end,
+})
 local collection = Collectibles.new(EventEgg.collection(Config)) -- with event critters (#981)
 -- Rebirth milestone perks (#976): the effects a save's rebirth count holds, spec-driven.
 local function perksOfData(data: any): any
@@ -138,14 +160,11 @@ local inventory = Inventory.new({
 local zoneOf: { [Player]: string } = {}
 local autoCarry: { [Player]: number } = {}
 local train: (Player, any, number?, number?) -> ()
--- First minute: train, hatch, then aim for the next zone. Training is the guaranteed reward.
+-- First minutes (#1213, shared/Tour): train, upgrade, hatch, equip, then the first zone; saved in
+-- data.tour and skippable. Training is the guaranteed reward.
 local onboarding = Onboarding.new({
-	steps = {
-		{ id = "Train", hint = `Tap Train to earn {Config.train.currency}` },
-		{ id = "Upgrade", hint = `Buy a {Config.upgrade.name} to train faster` }, -- #888: by 45 s
-		{ id = "HatchEgg", hint = "Hatch an egg for your first pet" },
-	},
-	nextGoal = `Unlock {(Config.zones[2] or Config.zones[1]).name}`,
+	steps = Tour.steps(Config),
+	nextGoal = Tour.nextGoal(Config),
 }, {
 	analytics = analytics,
 	grant = function(player)
@@ -207,12 +226,15 @@ if not inDune then
 end
 
 -- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340); each
--- join pushes the saved ones, so Effects and motion choices follow the player (#1146).
+-- join pushes the saved ones, so Effects and motion choices follow the player (#1146). Each
+-- accepted change logs which setting players reach for (#1196).
 local accessibility = Accessibility.serve(saves, function(name)
 	local event = Instance.new("RemoteEvent")
 	event.Name = name
 	event.Parent = remotes
 	return event
+end, function(player, key)
+	analytics.custom(player, "SettingChanged", table.find(Accessibility.KEYS, key) or 0)
 end)
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
@@ -235,6 +257,29 @@ local function remote(name: string, schema: { any }, handler: (Player, any, ...a
 		end,
 	}))
 end
+
+-- Cutscenes (#1216): Cinema holds each player still and shielded through a beat it sends on
+-- Cutscene; CutsceneDone (a skip, or a reduced-motion still ending) frees them early.
+local cinema = require(script.Cinema).new({
+	beats = require(ReplicatedStorage.Simulator.Cutscene),
+	fire = (function()
+		local event = Instance.new("RemoteEvent")
+		event.Name, event.Parent = "Cutscene", remotes
+		return function(player, id, anchor, length)
+			event:FireClient(player, id, anchor, length)
+		end
+	end)(),
+	root = function(player)
+		return player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	end,
+	delay = task.delay,
+	now = os.clock,
+	log = analytics.custom,
+})
+remote("CutsceneDone", { "boolean" }, function(player, _, skipped)
+	cinema.done(player, skipped)
+end)
+Players.PlayerRemoving:Connect(cinema.left)
 
 local function spinDay(): number -- the server's UTC day, never the client's clock
 	return os.time() // 86400
@@ -493,6 +538,7 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 			return event
 		end,
 		teleport = teleport,
+		analytics = analytics,
 		sky = function()
 			World.sky(Config, MapKit, {
 				Instance = Instance,
@@ -535,14 +581,21 @@ if inDune then
 	local dune = require(script.Dune).start({
 		config = duneConfig,
 		rules = Rules,
-		rbx = {
+		rbx = { -- every engine global the dune server and world build use (DunePlace.spec)
 			Instance = Instance,
 			Vector3 = Vector3,
+			Vector2 = Vector2,
 			CFrame = CFrame,
 			Color3 = Color3,
+			ColorSequence = ColorSequence,
+			NumberSequence = NumberSequence,
+			NumberSequenceKeypoint = NumberSequenceKeypoint,
+			NumberRange = NumberRange,
+			UDim2 = UDim2,
 			Enum = Enum,
 		},
 		workspace = workspace,
+		terrain = workspace.Terrain,
 		lighting = game:GetService("Lighting"),
 		players = Players,
 		saves = saves,
@@ -564,6 +617,7 @@ if inDune then
 			event.Name, event.Parent = name, remotes
 			return event
 		end,
+		cutscene = cinema.play, -- the Mega-Wurm's breach (#1216)
 		teleport = teleport,
 		clock = os.clock,
 		serverNow = function()
@@ -616,6 +670,9 @@ local function tapTrain(player: Player, data: any, taps: number?)
 	local level = Rules.combo(last and last.level, last and last.at, now)
 	combos[player] = { level = level, at = now }
 	player:SetAttribute("Combo", level)
+	if hubBoards then -- Best Combo: the streak on the server's clock
+		hubBoards.tapped(player, data, now)
+	end
 	train(player, data, level, taps)
 	onboarding.did(player, "Train")
 end
@@ -670,6 +727,20 @@ end
 local hooks = Instance.new("RemoteEvent") -- join toast: offline earnings, AFK claims
 hooks.Name = "Hooks"
 hooks.Parent = remotes
+-- The welcome-back card (#1187): the away pay held for a claim, then paid once.
+local welcome = WelcomeHold.start({
+	rules = require(ReplicatedStorage.Simulator.WelcomeBack),
+	config = Config,
+	offline = Rules.OFFLINE,
+	hooks = hooks,
+	remote = remote,
+	data = saves.get,
+	economy = economy,
+	owns = passes.owns,
+	analytics = analytics,
+	quest = questProgress,
+	delay = task.delay,
+})
 
 local afkPad: any = nil -- the AFK Cloud's pad, once the procedural world builds it (#888)
 
@@ -681,10 +752,9 @@ task.spawn(function()
 			player:SetAttribute("Luck", luck(player))
 			local saved = saves.get(player)
 			if saved then -- lastSeen for offline earnings; the rest for the goal rail (display)
-				saved.lastSeen = os.time()
+				saved.lastSeen = if welcome.held(player) then saved.lastSeen else os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
-				player:SetAttribute("Hatched", saved.hatched or 0) -- the Goals board's egg stamps
 				for _, node in PerkTree.nodes(Config) do -- the perk tree's levels (#1179), for display
 					player:SetAttribute(`Perk_{node.id}`, PerkTree.level(saved, node))
 				end
@@ -781,11 +851,22 @@ task.spawn(function()
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
+				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
-			player:SetAttribute("EggRestricted", eggIsPaid and policy.restricted(player))
+			local barred = eggIsPaid and policy.restricted(player)
+			if barred and player:GetAttribute("EggRestricted") ~= true then -- once a session (#1208)
+				analytics.custom(player, "PaidRandomRestricted", 1)
+			end
+			player:SetAttribute("EggRestricted", barred)
 			onboarding.tick(player)
-			onboarding.publish(player)
 			local data = saves.get(player)
+			if data then -- catch the tour up on steps done another way, then save where it is
+				for _, id in Tour.reached(Config, data, #inventory:equipped(data)) do
+					onboarding.did(player, id)
+				end
+				data.tour = onboarding.progress(player)
+			end
+			onboarding.publish(player)
 			-- autoTrain: true taps once a second; a number taps that many times (Turbo Clicker);
 			-- owned passes stack.
 			for _, pass in Config.monetization.passes do
@@ -886,6 +967,8 @@ local function buy(
 	elseif hatched then
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
 			Rules.afterRoll(Config, data, rolled.rarity, eggId)
+			-- Display: each egg roll tags "<egg>:<count>", and the Goals board stamps that egg.
+			player:SetAttribute("HatchedEgg", `{eggId}:{data.hatched or 0}`)
 		end
 		-- Social proof: every client's banner hears about a pull rarer than the commonest.
 		require(script.RarePulls).announce(
@@ -989,7 +1072,7 @@ local codeText = Text.new()
 redeemCode.OnServerInvoke = function(player, input)
 	local data = saves.get(player)
 	if not data or not codeLimit:allow(player) then
-		return { ok = false, message = "Slow down — try again soon." }
+		return { ok = false, kind = "slow", message = "Slow down — try again soon." }
 	end
 	local result = Rules.redeem(Config, data, input, os.time())
 	local reward = result.reward
@@ -999,19 +1082,40 @@ redeemCode.OnServerInvoke = function(player, input)
 			data,
 			{ currency = reward.currency, amount = reward.amount, reason = "Code" }
 		)
+		local balance = economy:balance(data, reward.currency)
+		analytics.economy(player, "Source", reward.currency, reward.amount, balance, "Code")
 	elseif result.ok then
 		inventory:add(data, reward.pet)
 		inventorySync:FireClient(player, data.inventory)
 	end
+	local shown = nil
 	if result.ok then
+		analytics.custom(player, "CodeRedeemed", 1)
 		-- The reply echoes the typed code back to its typist, so it is filtered for them.
-		local shown, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
-		if filtered and shown ~= "" then
-			result.message = `{shown} accepted!`
+		local text, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
+		if filtered and text ~= "" then
+			result.message, shown = `{text} accepted!`, text
 		end
+	else
+		analytics.custom(player, "CodeRejected", 1)
 	end
-	return { ok = result.ok, message = result.message }
+	-- `kind` and the filtered `code` are what the Codes panel reads (CodeDesk.verdict, #1211).
+	return {
+		ok = result.ok,
+		message = result.message,
+		kind = result.kind,
+		code = shown,
+		reward = reward,
+	}
 end
+-- The Codes panel's funnel (#1211): opened, and the group card's join prompt.
+remote("CodesFunnel", { "enum(open|join)" }, function(player, _, step)
+	if step == "join" then
+		analytics.custom(player, "GroupJoinPrompted", 1)
+	else
+		analytics.custom(player, "CodesOpened", 1)
+	end
+end)
 
 -- Kite Workshop (#852): CraftKite names one part id per slot (a shiny one's with its mark), in
 -- Workshop.SLOTS order; Workshop.craft checks ownership and spends the parts, then the save's
@@ -1138,6 +1242,8 @@ local rbx = {
 	Vector2 = Vector2,
 	NumberRange = NumberRange,
 	NumberSequence = NumberSequence,
+	UDim = UDim,
+	Font = Font,
 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
 local InsertService = game:GetService("InsertService")
@@ -1209,13 +1315,27 @@ local petModels = {
 }
 local function showPets(player: Player, data: any)
 	if player.Character then -- equipped pets fly beside their owner
-		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data), petModels)
+		local equipped, levels =
+			inventory:equipped(data), World.levels(data.inventory, inventory.collection.byId)
+		local pets = World.pets(Config, MapKit, rbx, player.Character, equipped, petModels, levels)
+		if pets then
+			World.own(pets, player)
+		end
 	end
 end
+
+-- The tour's Skip chip (#1213): ends the flow for good; it changes no reward.
+remote("SkipTour", {}, function(player)
+	onboarding.skip(player)
+	onboarding.publish(player)
+end)
 
 remote("Equip", { "string(0,16)", "boolean" }, function(player, data, uid, equipped)
 	if not trades.escrowed(player, uid) then -- an offered pet stays as offered
 		inventory:setEquipped(data, uid, equipped)
+		if equipped and #inventory:equipped(data) > 0 then
+			onboarding.did(player, "Equip")
+		end
 	end
 	showPets(player, data)
 	inventorySync:FireClient(player, data.inventory)
@@ -1229,6 +1349,10 @@ end
 remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
 	if Rules.unlockZone(Config, economy, player, data, zoneId) then
 		questProgress(player, data, "unlockZone", 1)
+		local first = Tour.firstZone(Config)
+		if first and zoneId == first.id then -- the zone the tour names, not any paid zone
+			onboarding.did(player, "Zone")
+		end
 	end
 end)
 
@@ -1492,6 +1616,11 @@ end
 
 -- Patchwork Sky (#981): while the event is on, the map's islands tilt and get stitched.
 if spec.event then
+	-- The keep's build lands it in the workspace as the event starts: everyone here sees it
+	-- descend (#1216). A server that boots mid-event has no one to show it to yet.
+	CollectionService:GetInstanceAddedSignal("SovereignFortress"):Connect(function(keep)
+		cinema.play(Players:GetPlayers(), "keep", keep:GetPivot().Position)
+	end)
 	local floor = hasArcade and world.root.Plaza.Floor
 	local at = floor and floor.Position + Vector3.yAxis
 	Patchwork.start(Config, Rules, rbx, world.root, at, function(player, kind)
@@ -1522,6 +1651,15 @@ end)
 -- an intent; enterZone checks the zone is unlocked, as for EnterZone.
 remote("MapOpen", {}, function(player)
 	analytics.custom(player, "ZoneMapOpened", 1)
+end)
+-- The friends chip's invite (#1212): opening the Roblox prompt and sending from it are funnel
+-- steps only; the server pays invites from join data (Invites), never from this.
+remote("InvitePrompt", { "enum(open|sent)" }, function(player, _, step)
+	if step == "sent" then
+		analytics.custom(player, "InviteSent", 1)
+	else
+		analytics.custom(player, "InvitePrompted", 1)
+	end
 end)
 remote("MapFly", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
 	if enterZone(player, data, zoneId) then
@@ -1629,6 +1767,111 @@ if Config.tangle then
 			tangle.tick(workspace:GetServerTimeNow())
 		end
 	end)
+end
+
+-- Kite skydiving (#1167, spec dive): a prompt on the `from` island's ZoneSpawn drops the player
+-- over the hub's target pad, and KiteDive judges the fall from the server's own samples: rings,
+-- the flare's height and the landing. DiveSync tells the diver what the server saw (start, ring,
+-- flare, end, wait) and everyone the best-dive board. The client sends only the DiveFlare intent.
+if (Config :: any).dive then
+	local diveSpec = (Config :: any).dive
+	local DiveScore = require(ReplicatedStorage.Simulator.DiveScore)
+	local diveSync = Instance.new("RemoteEvent")
+	diveSync.Name, diveSync.Parent = "DiveSync", remotes
+	local pads: { [string]: Vector3 } = {}
+	local function point(name: string): any
+		local at = pads[name]
+		return at and { x = at.X, y = at.Y, z = at.Z }
+	end
+	local dive = require(script.KiteDive).new(
+		diveSpec,
+		require(ReplicatedStorage.Simulator.Skydive),
+		DiveScore,
+		{
+			jump = function()
+				return point("jump")
+			end,
+			land = function()
+				return point("land")
+			end,
+			at = rootAt,
+			place = function(player, drop, land)
+				local character, at = player.Character, Vector3.new(drop.x, drop.y, drop.z)
+				if character then
+					character:PivotTo(CFrame.lookAt(at, Vector3.new(land.x, drop.y, land.z)))
+				end
+			end,
+			now = function()
+				return workspace:GetServerTimeNow()
+			end,
+			seed = function()
+				return Random.new():NextInteger(1, 1000000)
+			end,
+			gain = trainNow,
+			pay = function(player, breeze)
+				local data = saves.get(player)
+				if data then
+					local paid =
+						{ currency = Config.train.currency, amount = breeze, reason = "Gameplay" }
+					economy:apply(player, data, paid)
+				end
+			end,
+			name = function(player)
+				return player.DisplayName
+			end,
+			send = function(player, kind, payload)
+				diveSync:FireClient(player, kind, payload)
+			end,
+			broadcast = function(kind, payload)
+				diveSync:FireAllClients(kind, payload)
+			end,
+		}
+	)
+	-- The two pads, once the map's markers are up: glowing discs that never collide. A hand-built
+	-- map's own markers come first, as enterZone lands players on them.
+	local function marker(tag: string, zone: number?): Vector3?
+		local own = mapped(tag, zone)
+		local cf = if own then own.CFrame else markers() and markers().cframe(tag, zone)
+		return cf and cf.Position
+	end
+	task.spawn(function()
+		local index = table.find(zoneIds, diveSpec.from)
+		while not (marker("ZoneSpawn", index) and marker("Spawn")) do
+			task.wait(1)
+		end
+		local land = if diveSpec.land
+			then Vector3.new(diveSpec.land.x, diveSpec.land.y, diveSpec.land.z)
+			else (marker("Spawn") :: Vector3) + Vector3.new(0, 0, 30) -- beside spawn
+		pads.jump, pads.land = marker("ZoneSpawn", index) :: Vector3, land
+		local theme = (Config :: any).theme or { primary = "#4dabf7", accent = "#ffd43b" }
+		local function disc(name: string, at: Vector3, hex: string): BasePart
+			local part = Instance.new("Part")
+			part.Name, part.Shape, part.Anchored = name, Enum.PartType.Cylinder, true
+			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+			part.Material, part.Color, part.Transparency =
+				Enum.Material.Neon, Color3.fromHex(hex), 0.4
+			part.Size = Vector3.new(0.4, diveSpec.pad * 2, diveSpec.pad * 2)
+			part.CFrame = CFrame.new(at + Vector3.new(0, 0.7, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+			part.Parent = workspace
+			return part
+		end
+		disc("DiveTargetPad", land, theme.primary)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText, prompt.ObjectText = DiveScore.TEXT.prompt, diveSpec.name
+		prompt.MaxActivationDistance, prompt.RequiresLineOfSight = diveSpec.pad, false
+		prompt.Parent = disc("DiveJumpPad", pads.jump, theme.accent)
+		prompt.Triggered:Connect(function(player)
+			dive.start(player)
+		end)
+	end)
+	remote("DiveFlare", {}, function(player)
+		dive.flare(player)
+	end)
+	game:GetService("RunService").Heartbeat:Connect(dive.step)
+	Players.PlayerAdded:Connect(function(player)
+		diveSync:FireClient(player, "board", dive.board())
+	end)
+	Players.PlayerRemoving:Connect(dive.leave)
 end
 
 -- Storm Piñata (#888): the whole server clicks one cloud each window; on burst it rains
@@ -1878,7 +2121,46 @@ for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
 	event.Name = name
 	event.Parent = remotes
 end
-Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
+-- Hub leaderboards (#1210): Top Breeze, Most Rebirths and Best Combo, written once a minute
+-- when they grow and on leave; the panel's Global and Friends tabs read them cached.
+hubBoards = require(script.HubLeaderboards).new({
+	logic = require(ReplicatedStorage.Simulator.HubBoards),
+	Leaderboards = Leaderboards,
+	open = function(id)
+		return store(function()
+			return DataStoreService:GetOrderedDataStore(`{Config.name}_{id}`)
+		end)
+	end,
+	existing = { topRebirths = board },
+	currency = Config.train.currency,
+	window = Rules.COMBO.window,
+	data = saves.get,
+	friendsOf = function(userId)
+		local ids = {}
+		for _, friend in Players:GetFriendsAsync(userId):GetCurrentPage() do
+			table.insert(ids, friend.Id)
+		end
+		return ids
+	end,
+	infos = function(ids)
+		return game:GetService("UserService"):GetUserInfosByUserIdsAsync(ids)
+	end,
+	analytics = analytics,
+	now = os.clock,
+	wait = task.wait,
+})
+Leaderboards.serve(remotes, {
+	topRebirths = board,
+	topGustStars = gustBoard,
+	topBreeze = hubBoards.boards.topBreeze,
+	topCombo = hubBoards.boards.topCombo,
+}, hubBoards.serve)
+task.spawn(function()
+	while true do
+		task.wait(require(ReplicatedStorage.Simulator.HubBoards).SAVE_EVERY)
+		hubBoards.pass(Players:GetPlayers())
+	end
+end)
 
 -- MEGA HURRICANE (#888): the storm clock publishes HurricaneAt/HurricaneEnds; a storm lifts
 -- everyone, adds its boost in gainOf and floats storm eggs over the spawn pad. A storm egg is
@@ -1968,6 +2250,9 @@ end
 -- top-3 statues around the spawn centre. The countdown ticks each second, statues each minute.
 if spawnAt then
 	local boards = SpawnBoards.build(Config, Rules, rbx, spawnHome, spawnAt)
+	local paperBoards = require(script.HubBoardsWorld) -- the hub's paper leaderboards (#1210)
+	local theme, hubLogic = require(ReplicatedStorage.Simulator.Theme), hubBoards.logic
+	local shown = paperBoards.build(rbx, theme, hubLogic, spawnHome, spawnAt)
 	local update = Rules.nextUpdate(Config)
 	workspace:SetAttribute("NextUpdateAt", update and update.at)
 	workspace:SetAttribute("NextUpdateEvent", update and update.eventId)
@@ -2005,6 +2290,16 @@ if spawnAt then
 					refreshing = true
 					task.spawn(function() -- the board read and avatar loads yield
 						pcall(SpawnBoards.statues, Rules, boards, board.top(1), statueDeps)
+						local abbreviate = Rules.abbreviate
+						pcall(
+							paperBoards.refresh,
+							rbx,
+							theme,
+							hubLogic,
+							shown,
+							hubBoards,
+							abbreviate
+						)
 						refreshing = false
 					end)
 				end
@@ -2035,10 +2330,20 @@ local milestones = Milestones.start({
 	badges = badges,
 	leaderboards = { topRebirths = board },
 })
+-- Achievement toasts (#1201): the 1 Hz loop below stamps new feats; the client only shows them.
+require(script.Unlocks).start({
+	config = Config,
+	remotes = remotes,
+	analytics = analytics,
+	open = function(data, zoneId)
+		return Rules.isUnlocked(Config, data, zoneId)
+	end,
+})
 
 remote("Upgrade", {}, function(player, data)
 	if Rules.buyUpgrade(Config, economy, player, data) then
 		onboarding.did(player, "Upgrade")
+		analytics.custom(player, "LevelUp", data.upgrade)
 		if (data.hatched or 0) > 0 then -- hatched before upgrading: never ask for it again
 			onboarding.did(player, "HatchEgg")
 		end
@@ -2080,6 +2385,10 @@ remote("Rebirth", {}, function(player, data)
 		task.spawn(board.submit, player.UserId, data.rebirths)
 		-- zones stay bought, so the player keeps training in the zone they stand in (#793)
 		moments.mark("rebirth", nil, player)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then -- the rebirth ascension (#1216)
+			cinema.play({ player }, "rebirth", (root :: BasePart).Position)
+		end
 		analytics.custom(player, "Rebirth", data.rebirths)
 		analytics.onboarding(player, "FirstRebirth")
 	end
@@ -2170,9 +2479,19 @@ if #EventKites.list(Config) > 0 then
 	remote("EquipEventKite", { "string(1,40)?" }, function(player, data, id)
 		if EventKites.equip(Config, data, id) then
 			player:SetAttribute("EventKite", data.eventKite)
+			local index = 0 -- the kite's place in EventKites.all; 0 for back to the tier kite
+			for i, kite in EventKites.all(Config) do
+				index = if kite.id == id then i else index
+			end
+			analytics.custom(player, "KiteEquipped", index)
 		end
 	end)
 end
+
+-- The Kite Locker (#1191): opening it is a funnel step, counted only (rate-limited).
+remote("KiteLockerOpen", {}, function(player)
+	analytics.custom(player, "KiteLockerOpened", 1)
+end)
 
 -- Playtime gifts (#888): ClaimGift(slot) pays an open slot of this session's grid once;
 -- GiftSync sends Gifts.view on join and after each claim, mirrored to the GiftsStarted and
@@ -2227,7 +2546,7 @@ local function onPlayerAdded(player: Player)
 	local returning = data.rebirths > 0
 		or inventory:count(data) > 0
 		or economy:balance(data, Config.train.currency) > 0
-	onboarding.start(player, returning)
+	onboarding.start(player, returning, data.tour)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
@@ -2240,25 +2559,23 @@ local function onPlayerAdded(player: Player)
 	inventorySync:FireClient(player, data.inventory)
 	accessibility.push(player)
 	player.CharacterAdded:Connect(function(character)
+		-- A respawn lands on the hub spawn, so the zone (and the map's marker, #1181) resets.
+		zoneOf[player] = nil
+		player:SetAttribute("Zone", nil)
 		character:WaitForChild("HumanoidRootPart", 10)
 		showPets(player, data)
 	end)
 	showPets(player, data)
 	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
-	local now, currency = os.time(), Config.train.currency
+	local now = os.time()
 	local stack =
 		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
 	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
 	-- An AFK Cloud pot banked when the idle kick (or a crash) cut the session joins the
-	-- away payout: "While you were away: +X Breeze" covers both (#888).
+	-- away payout (#888), held for the welcome-back card's claim (#1187).
 	local away = Rules.offline(data, rate, now) + math.floor(Rules.afkClaim(data) * rate)
-	data.lastSeen = now
-	if
-		away > 0
-		and economy:apply(player, data, { currency = currency, amount = away, reason = "Offline" })
-	then
-		questProgress(player, data, "earn", away)
-		hooks:FireClient(player, "away", away)
+	if not welcome.join(player, data, away, now) then
+		data.lastSeen = now
 	end
 	if Config.workshop then
 		workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
@@ -2279,6 +2596,26 @@ local function onPlayerAdded(player: Player)
 	end
 	live.push(player)
 	social.join(player, data, returning)
+	task.spawn(hubBoards.join, player) -- the friends list yields
+	do -- party members already here (#1212); PartyId is "" outside a party
+		local FriendParty = require(ReplicatedStorage.Simulator.FriendParty)
+		local function partyOf(p: Player): any
+			local ok, id = pcall(function()
+				return (p :: any).PartyId
+			end)
+			return ok and id
+		end
+		local ids = {}
+		for _, other in Players:GetPlayers() do
+			if other ~= player then
+				table.insert(ids, partyOf(other))
+			end
+		end
+		local mates = FriendParty.partySize(partyOf(player), ids)
+		if mates > 0 then
+			analytics.custom(player, "PartyInServer", mates)
+		end
+	end
 	if gifts then
 		gifts.join(player)
 	end
@@ -2289,6 +2626,7 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 Players.PlayerRemoving:Connect(function(player)
+	task.spawn(hubBoards.leave, player) -- reads the save before its writes yield
 	local data = saves.get(player)
 	if data and data.rebirths > 0 then
 		board.submit(player.UserId, data.rebirths)
@@ -2319,6 +2657,7 @@ Players.PlayerRemoving:Connect(function(player)
 	policy.forget(player)
 	milestones.forget(player)
 	badges.forget(player)
+	require(script.Unlocks).forget(player)
 	zoneOf[player] = nil
 	if rings then
 		rings.leave(player)
@@ -2327,5 +2666,6 @@ Players.PlayerRemoving:Connect(function(player)
 	if gifts then
 		gifts.leave(player)
 	end
+	welcome.leave(player) -- an unclaimed welcome pay is paid before the save is released
 	saves.release(player)
 end)
