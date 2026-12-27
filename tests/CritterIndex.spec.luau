@@ -1,6 +1,7 @@
--- Critter Index (#1177): zone pages, silhouettes and counts.
+-- Critter Index (#1177): zone pages, silhouettes, counts and the server-paid completion bonus.
 local Config = require("../games/kite-rush/Config")
 local CritterIndex = require("../templates/simulator/src/shared/CritterIndex")
+local Rules = require("../templates/simulator/src/shared/Rules")
 
 local function held(ids: { string }): { any }
 	local inventory = {}
@@ -94,6 +95,36 @@ return function(t)
 		t.expect(p.entries[1].count == 2, "duplicates count")
 		local partial = page(CritterIndex.pages(Config, held({ "draft_gecko" })), "cliffs")
 		t.expect(partial.found == 1 and not partial.complete, "one of four")
+		t.expect(CritterIndex.complete(Config, held(cliffs)) == 1, "one zone page complete")
+		t.expect(CritterIndex.complete(Config, held({ "draft_gecko" })) == 0, "none")
+	end)
+
+	t.test("the fast count agrees with the pages", function()
+		local ids = {}
+		for i, pet in Config.collection.collectibles do
+			if i % 3 ~= 0 then
+				table.insert(ids, pet.id)
+			end
+		end
+		for _, inventory in { held(ids), held({ "puff_sprite", "leaf_glider" }), {} } do
+			local slow = 0
+			for _, p in CritterIndex.pages(Config, inventory) do
+				slow += if p.complete and not p.gift then 1 else 0
+			end
+			t.expect(CritterIndex.complete(Config, inventory) == slow, `{slow}`)
+		end
+	end)
+
+	t.test("gifts never pay the zone bonus; the server stacks it in the Index group", function()
+		local data = Rules.defaults(Config)
+		data.inventory = held({ "giftwrap_gecko", "sunday_sunkite" })
+		t.expect(page(CritterIndex.pages(Config, data.inventory), "gifts").complete, "gifts full")
+		t.expect(CritterIndex.bonus(Config, data) == 0, "a full Gifts page pays nothing")
+		data.inventory = held({ "pebble_puffin", "draft_gecko", "ridge_hawklet", "squall_lynx" })
+		local stack = Rules.stack(Config, data, {}, 0)
+		t.expect(stack.index[2] == CritterIndex.ZONE_BONUS, `got {stack.index[2]}`)
+		t.expect(Rules.indexZones(Config, data) == 1, "the analytics count")
+		t.expect(CritterIndex.bonusText(Config) == "+10% Breeze", CritterIndex.bonusText(Config))
 	end)
 
 	t.test("junk inventory entries are ignored", function()
