@@ -102,23 +102,6 @@ then
 	return
 end
 
--- Space islands (#977): while the root is at island height the sky goes starry, and on a
--- `lowGravity` island (Moon Bounce House) gravity drops — per player, client-side.
-if Space.islands(Config)[1] then
-	require(script.SpaceSky).start({
-		config = Config,
-		space = Space,
-		lighting = game:GetService("Lighting"),
-		skyParent = game:GetService("Lighting"),
-		workspace = workspace,
-		player = player,
-		rbx = { Instance = Instance, Color3 = Color3 },
-		onStep = function(fn)
-			game:GetService("RunService").Heartbeat:Connect(fn)
-		end,
-	})
-end
-
 -- The #1133 layers (Background / HUD / Panels / FX / Transition), handed out as env.layers.
 local Counter = require(script.ui.Counter)
 local PaperPanel = require(script.ui.PaperPanel)
@@ -155,6 +138,26 @@ local motion = require(script.ui.Motion).new({
 		end
 	end,
 })
+-- Space islands (#977): while the root is at island height the sky goes starry, and on a
+-- `lowGravity` island (Moon Bounce House) gravity drops — per player, client-side.
+if Space.islands(Config)[1] then
+	require(script.SpaceSky).start({
+		config = Config,
+		space = Space,
+		lighting = game:GetService("Lighting"),
+		skyParent = game:GetService("Lighting"),
+		workspace = workspace,
+		player = player,
+		rbx = { Instance = Instance, Color3 = Color3 },
+		onStep = function(fn)
+			game:GetService("RunService").Heartbeat:Connect(fn)
+		end,
+		set = function(lighting, goal) -- eased on Motion's grade timing (#1142)
+			return motion.tween(lighting, "grade", goal)
+		end,
+	})
+end
+
 local env = {
 	rbx = {
 		Instance = Instance,
