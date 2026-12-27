@@ -47,7 +47,7 @@ function ShopPanel.mount(env: any, o: any)
 	strip.Parent = list.Parent
 
 	local shop = { tab = "upgrades" }
-	local tabs, pages = {}, {}
+	local tabs: { [string]: any }, pages: { [string]: any } = {}, {}
 	local function paintTabs()
 		for name, b in tabs do
 			local on = name == shop.tab
