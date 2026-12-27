@@ -93,10 +93,12 @@ function KiteFade.mount(o: Options)
 					if not (pet:IsA("Model") or pet:IsA("BasePart")) then
 						continue
 					end
-					local where, big = pet.Position, pet.Size
+					local where, big -- a Model has no Position or Size (Devin, #1627)
 					if pet:IsA("Model") then
 						local box, extent = pet:GetBoundingBox()
 						where, big = box.Position, extent
+					else
+						where, big = pet.Position, pet.Size
 					end
 					local near = View.blocks(
 						eye,

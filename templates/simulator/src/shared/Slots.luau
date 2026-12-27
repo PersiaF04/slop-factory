@@ -99,10 +99,10 @@ levelUp.text[2], levelUp.overlay, levelUp.group = 4, true, "front"
 local achievement = slot(0.72, 0.22, 0.5, 0.02, 0.5, 0, 30) -- "Hatch your first sky critter"
 achievement.text[2], achievement.overlay, achievement.group = 3, true, "front"
 -- Kite Dive (#1167): while diving, a speed and rings meter under the goal line and the Open
--- kite button where Train sits (clear of the jump button); then the result card with the
+-- kite button on Train's spot (bottom centre, clear of the column); then the result card with the
 -- best-dive board. All front overlays: they draw over the HUD only during and after a dive.
 local diveMeter = slot(0.62, 0.06, 0.5, 0.36, 0.5, 0, 24) -- "Rings 6/6 · 140 studs/s"
-local diveFlare = slot(0.26, 0.16, 1, 0.7, 1, 1, 9) -- "Open kite"
+local diveFlare = slot(0.28, 0.16, 0.5, 0.975, 0.5, 1, 9) -- "Open kite", on Train's spot
 diveFlare.tap = true
 local diveCard = slot(0.6, 0.62, 0.5, 0.52, 0.5, 0.5, 24) -- "1. Playername1234 · 1150"
 diveCard.text[2] = 9 -- grade, rings, pay, the board title and its 5 rows

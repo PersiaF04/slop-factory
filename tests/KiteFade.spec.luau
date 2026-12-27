@@ -100,4 +100,16 @@ return function(t)
 		s.step(0.016)
 		t.expect(alpha(s.mine) == 1 and alpha(s.myPets) == 1, "Hide: kite and critters go")
 	end)
+
+	t.test("a modelled critter (no Position on a Model) still fades and hides", function()
+		local s = rig(v(80, 40, -80))
+		local art = F.add(s.myPets, F.node("Model"))
+		local mesh = F.add(art, F.node("Part"))
+		function art.GetBoundingBox()
+			return { Position = v(-4, 3, 2) }, { Magnitude = 3 }
+		end
+		s.fade.apply({ myKite = "hide", reducedMotion = true })
+		s.step(0.016)
+		t.expect(mesh.LocalTransparencyModifier == 1, "the model's mesh hides with your kite")
+	end)
 end
