@@ -61,7 +61,7 @@ function GateMount.mount(env: any, d: any)
 		if not zone or live[zone.id] or not keystone then
 			return
 		end
-		local set = table.remove(pool)
+		local set: any = table.remove(pool)
 		if not set then
 			set = GateCard.new(rbx, theme, d.phone, nil)
 			local made = set
