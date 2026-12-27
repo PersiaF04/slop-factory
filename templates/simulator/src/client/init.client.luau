@@ -4048,7 +4048,7 @@ remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, ...)
 	note(kind, text, nil, 6)
 end)
 
--- Top-bar menus (#585, #722): the shop, the pet index and the daily streak, each icon counting
+-- Top-bar menus (#585, #722): the shop, the pet index, the daily streak and Codes, each counting
 -- what is new (Cues dots); opening one clears its count and closes any other panel. TopbarPlus
 -- (vendored, MPL-2.0) draws the icons, gamepad-selectable. Pets owned at join count as seen.
 local cueState, cues, known = Cues.new(), {}, {}
@@ -4335,6 +4335,13 @@ local topbar = Topbar.mount(
 			label = Rules.MENU_TEXT.daily,
 			open = function()
 				Panels.toggle(roots, "daily")
+			end,
+		},
+		{ -- Codes on the top bar where players look for it (Persia, 12-27), not only in Settings
+			id = "menu:codes",
+			label = Rules.MENU_TEXT.codes,
+			open = function()
+				Panels.toggle(roots, "codes")
 			end,
 		},
 		{
