@@ -40,6 +40,7 @@ local SPECS = {
 	UiCritterCell = require("./UiCritterCell.spec"),
 	UiTicketArt = require("./UiTicketArt.spec"),
 	UiStreakCalendar = require("./UiStreakCalendar.spec"),
+	UiPaperIcon = require("./UiPaperIcon.spec"),
 	UiPaperPanel = require("./UiPaperPanel.spec"),
 	ToastStack = require("./ToastStack.spec"),
 	LevelUp = require("./LevelUp.spec"),
