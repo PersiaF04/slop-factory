@@ -25,6 +25,7 @@ function DuneClient.start(player: Player, remotes: any): any
 		CFrame = CFrame,
 		Color3 = Color3,
 		Enum = Enum,
+		Font = Font,
 	}
 	local function bind(b: any, fn: () -> ())
 		b.Activated:Connect(fn)
@@ -52,6 +53,8 @@ function DuneClient.start(player: Player, remotes: any): any
 		end,
 		slots = Slots,
 		rbx = rbx,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		phone = require(ReplicatedStorage.Framework.device.Device).read().smallScreen,
 		remotes = remotes,
 		into = player:WaitForChild("PlayerGui"),
 		balance = function()
