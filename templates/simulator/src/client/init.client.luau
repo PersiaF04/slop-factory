@@ -596,6 +596,10 @@ do -- the right-hand action stack (#1206): Rebirth, Quests and Journey as paper 
 		watch = function(block, fn)
 			return block:GetPropertyChangedSignal("AbsoluteSize"):Connect(fn)
 		end,
+		scale = function() -- the Stage box's UIScale (client/ui/Stage)
+			local ui = gui:FindFirstChildOfClass("UIScale")
+			return if ui then ui.Scale else 1
+		end,
 	})
 	env.stack = function(name: string, text: string, open: () -> ())
 		return view.add(name, text, function()
@@ -4159,6 +4163,17 @@ do
 		end,
 		claim = function()
 			remotes.ClaimStreak:FireServer()
+		end,
+		icon = function() -- the streak's payout currency, as on the HUD counters
+			local streak = (Config :: any).liveops and (Config :: any).liveops.streak
+			local art = require(ReplicatedStorage.Simulator.Icons).currency(
+				streak and streak.currency or "Breeze"
+			)
+			local theme = require(ReplicatedStorage.Simulator.Theme)
+			return require(script.ui.IconArt).new(
+				{ rbx = env.rbx, motion = motion, theme = theme },
+				art
+			).frame
 		end,
 		delay = function(seconds: number, fn: () -> ())
 			task.delay(seconds, fn)

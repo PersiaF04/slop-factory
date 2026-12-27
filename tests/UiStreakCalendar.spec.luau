@@ -1,5 +1,5 @@
 -- The streak calendar view (#1183) under the Lune roblox fake, with a gated fake motion and a
--- hand-driven 1 Hz clock: the week renders as tickets, only today's claims, the stamp lands
+-- hand-driven 1 Hz clock: the week renders as a timeline, only today's claims, the stamp lands
 -- on a claim, and the countdown rolls the next ticket ready for display only.
 local roblox = require("@lune/roblox")
 local Calendar = require("../templates/simulator/src/client/ui/StreakCalendar")
@@ -51,14 +51,16 @@ local function rig()
 end
 
 return function(t)
-	t.test("the week renders as tickets: stamped, today, the big prize", function()
+	t.test("the week renders as a timeline: ticked, today, the big prize", function()
 		local calendar, state = rig()
 		t.expect(#calendar.tickets == 0 and calendar.root.Countdown.Text == "", "waits for sync")
 		calendar.set({ ready = true, day = 3, rewards = WEEK, nextAt = 0 })
 		local tk = calendar.tickets
 		t.expect(#tk == 7 and tk[2].stamp.Visible and not tk[3].stamp.Visible)
 		t.expect(tk[3].hit.Active and not tk[4].hit.Active and tk[3].foot.Text == "Claim")
-		t.expect(tk[7].hit.Face:FindFirstChild("Gift") and tk[5].hit.Parent.Name == "Row2")
+		t.expect(tk[7].disc:FindFirstChild("Gift") and tk[5].hit.Parent.Name == "Nodes")
+		local fill = calendar.root.Track.Line.Fill.Size.X.Scale
+		t.expect(math.abs(fill - 2 / 6) < 1e-6, "the track fills to today (day 3)")
 		state.tick()
 		t.expect(calendar.root.Countdown.Text == Logic.STRINGS.ready)
 	end)

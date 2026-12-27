@@ -1,5 +1,8 @@
 -- MiniMapCard (#1200): the desktop and console minimap card under the Lune roblox fake. Zones,
--- thermals, chests, the objective and the kite move on Frames built once, never per draw.
+-- named zones, the objective and the kite move on Frames built once, never per draw.
+-- Changed expectations (#1562, Persia: "what am i even looking at here bro"): the card no longer
+-- draws thermals or chests (fewer markers), and your zone is ringed in chalk on the deep sky
+-- sheet instead of accent on paper. Zone names are white with a thin ink outline.
 local roblox = require("@lune/roblox")
 local MiniMap = require("../templates/simulator/src/shared/MiniMap")
 local MiniMapCard = require("../templates/simulator/src/client/ui/MiniMapCard")
@@ -9,8 +12,8 @@ local function view(o: any?): any
 	return {
 		heading = 30,
 		zones = {
-			{ u = 0.5, v = 0.5, w = 0.3, here = true },
-			{ u = 0.9, v = 0.5, w = 0.3, here = false },
+			{ u = 0.5, v = 0.5, w = 0.3, here = true, name = "Meadow" },
+			{ u = 0.9, v = 0.5, w = 0.3, here = false, name = "Storm Peak" },
 		},
 		thermals = { { u = 0.2, v = 0.3 }, { u = 0.7, v = 0.8 } },
 		chests = { { u = 0.4, v = 0.6, ready = true }, { u = 0.6, v = 0.4, ready = false } },
@@ -30,7 +33,10 @@ return function(t)
 	local function shown(colour: string): { any }
 		local out, hex = {}, roblox.Color3.fromHex(colour)
 		for _, d in card.frame:GetDescendants() do
-			if d:IsA("Frame") and d.Visible and d.BackgroundColor3 == hex then
+			local on = d:IsA("Frame")
+				and d.Visible
+				and (not d.Parent:IsA("Frame") or d.Parent.Visible)
+			if on and d.BackgroundColor3 == hex then
 				table.insert(out, d)
 			end
 		end
@@ -38,23 +44,26 @@ return function(t)
 	end
 	local K = Theme.base
 
-	t.test("zones, thermals, chests and the kite show as the view says", function()
+	t.test("named zones and the kite show as the view says; no thermals or chests", function()
 		card.draw(view())
 		local zones = shown(K.sky)
-		t.expect(#zones >= 4, `two zone pads and two thermals, got {#zones}`)
+		t.expect(#zones == 2, `two zone pads and no thermals, got {#zones}`)
 		local here = 0
 		for _, z in zones do
 			local ring = z:FindFirstChildOfClass("UIStroke")
-			here += if ring and ring.Color == roblox.Color3.fromHex(K.accent) then 1 else 0
+			here += if ring and ring.Color == roblox.Color3.fromHex(K.chalk) then 1 else 0
 		end
-		t.expect(here == 1, "only your zone is ringed in the accent")
-		t.expect(#shown(K.premium) == 1, "one chest is ready, gold")
-		t.expect(#shown(Theme.mix(K.premium, K.paper, 0.6)) == 1, "the other waits faded")
-		local turned, north = false, false
+		t.expect(here == 1, "only your zone is ringed in chalk")
+		t.expect(#shown(K.premium) == 0, "no chest marks on the card")
+		local turned, north, name = false, false, nil
 		for _, d in card.frame:GetDescendants() do
 			turned = turned or (d:IsA("Frame") and d.Rotation == 30)
 			north = north or (d:IsA("TextLabel") and d.Text == MiniMap.TEXT.north)
+			name = if d:IsA("TextLabel") and d.Text == "Storm Peak" then d else name
 		end
+		t.expect(name and name.TextColor3 == roblox.Color3.fromHex(K.chalk), "white zone names")
+		local ink = name:FindFirstChildOfClass("UIStroke")
+		t.expect(ink and ink.Thickness == MiniMapCard.INK, "a thin ink outline, not thick black")
 		t.expect(turned and north, "the kite turns to the heading; N on the tab")
 	end)
 
