@@ -8,11 +8,23 @@ local SkyQuilt = {}
 
 SkyQuilt.GAP = 48 -- studs of torn sky between neighbouring patches, at their closest
 SkyQuilt.LIFT = 3 -- studs at most: each patch's seeded step up or down from the hub's level
+SkyQuilt.STEP = 4 -- studs between the samples that feel for a patch's rim
+SkyQuilt.FLOOR = 16 -- studs: a rim this near the patch's level takes a bridge; higher is a cliff
+SkyQuilt.LANES = { 0, -40, 40, -80, 80 } -- studs aside: the lines a bridge tries, in order
+SkyQuilt.SLOPE = 30 -- degrees: the steepest bridge laid; a pair that needs more gets none
 
 export type Point = { x: number, y: number, z: number }
 -- A patch of the quilt: its middle, the circle round its footprint, and the level players
--- walk at (the top of its landing pad, which may differ from the middle's height).
-export type Patch = { name: string, centre: Point, radius: number, level: number }
+-- walk at (the top of its landing pad, which may differ from the middle's height). `ground`
+-- feels its walkable top at a point on the level, where it stands now (nil: open sky there).
+export type Patch = {
+	name: string,
+	centre: Point,
+	radius: number,
+	level: number,
+	ground: ((x: number, z: number) -> number?)?,
+}
+export type Bridge = { a: string, b: string, from: Point, to: Point }
 
 -- A deterministic number in [0, 1) for a seed and a key (xorshift over the bytes).
 function SkyQuilt.unit(seed: string, key: string): number
@@ -81,6 +93,83 @@ function SkyQuilt.ring(seed: string, hub: Patch, patches: { Patch }): { Point }
 		angle += slack + (if n > 1 then apart(out, patch.radius, base + b.radius, b.radius) else 0)
 	end
 	return placed
+end
+
+-- Where a patch's ground ends along a line: walking in from its footprint's circle along the
+-- level unit `dir` (through `from`, a point on the level), the first sample with ground under
+-- it. Returns how far out that is and the ground's top; nil if there is none, or it is a cliff.
+function SkyQuilt.rim(
+	patch: Patch,
+	from: { x: number, z: number },
+	dir: { x: number, z: number }
+): (number?, number?)
+	local t = patch.radius
+	while t >= 0 and patch.ground do
+		local top = patch.ground(from.x + dir.x * t, from.z + dir.z * t)
+		if top then
+			return if math.abs(top - patch.level) <= SkyQuilt.FLOOR then t else nil, top
+		end
+		t -= SkyQuilt.STEP
+	end
+	return nil
+end
+
+-- The quilt's bridges once `patches` sit at `placed` (ring) round `hub` (which stays put): one
+-- between each pair of ring neighbours and one from the hub out to each patch, straight from
+-- rim to rim along the line between their middles or the first of LANES beside it that both
+-- ends' ground reaches, no steeper than SLOPE and never cutting across the hub.
+function SkyQuilt.bridges(hub: Patch, patches: { Patch }, placed: { Point }): { Bridge }
+	local bridges, most, h = {}, math.tan(math.rad(SkyQuilt.SLOPE)), hub.centre
+	local function lane(a: Patch, at: Point, b: Patch, bt: Point, u: any, side: number): Bridge?
+		local sx, sz = -u.z * side, u.x * side -- aside, on the level
+		local ra, ya = SkyQuilt.rim(a, { x = a.centre.x + sx, z = a.centre.z + sz }, u)
+		local rb, yb = SkyQuilt.rim(
+			b,
+			{ x = b.centre.x + sx, z = b.centre.z + sz },
+			{ x = -u.x, z = -u.z }
+		)
+		if not ra or not rb or not ya or not yb then
+			return nil
+		end
+		local ta, tb, ha, hb = ra :: number, rb :: number, ya :: number, yb :: number
+		local run = math.sqrt((bt.x - at.x) ^ 2 + (bt.z - at.z) ^ 2) - ta - tb
+		local from =
+			{ x = at.x + sx + u.x * ta, y = ha + at.y - a.centre.y, z = at.z + sz + u.z * ta }
+		local to =
+			{ x = bt.x + sx - u.x * tb, y = hb + bt.y - b.centre.y, z = bt.z + sz - u.z * tb }
+		-- the point of the span nearest the hub's middle: a ring bridge never crosses the hub
+		local f =
+			math.clamp(((h.x - from.x) * u.x + (h.z - from.z) * u.z) / math.max(run, 1e-6), 0, 1)
+		local near =
+			math.sqrt((from.x + u.x * run * f - h.x) ^ 2 + (from.z + u.z * run * f - h.z) ^ 2)
+		if
+			(a == hub or near > hub.radius)
+			and run > 0
+			and math.abs(to.y - from.y) <= run * most
+		then
+			return { a = a.name, b = b.name, from = from, to = to }
+		end
+		return nil
+	end
+	local function span(a: Patch, at: Point, b: Patch, bt: Point)
+		local dx, dz = bt.x - at.x, bt.z - at.z
+		local d = math.sqrt(dx * dx + dz * dz)
+		for _, side in SkyQuilt.LANES do
+			local bridge = lane(a, at, b, bt, { x = dx / d, z = dz / d }, side)
+			if bridge then
+				table.insert(bridges, bridge)
+				return
+			end
+		end
+	end
+	local n = #patches
+	for i, patch in patches do
+		span(hub, hub.centre, patch, placed[i])
+		if n > 2 or (n == 2 and i == 1) then
+			span(patch, placed[i], patches[i % n + 1], placed[i % n + 1])
+		end
+	end
+	return bridges
 end
 
 return SkyQuilt
