@@ -49,10 +49,26 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 	end
 	local chests = {}
 	for _, m in DuneWorld.MESAS do
-		local chest =
-			part("MesaChest", v(4, 3, 3), at(m[1] + 6, m[2] + 1.5, m[3] + 4), ROCK, mat.Wood)
-		part("ChestLid", v(4.2, 1, 3.2), at(m[1] + 6, m[2] + 3.4, m[3] + 4), SPICE, mat.Metal)
-		table.insert(chests, chest)
+		-- A chest model: the box (its prompt), a lid hinged on its back edge, a spice burst.
+		local box = rbx.Instance.new("Model")
+		box.Name, box.Parent = "MesaChest", island
+		local chest = part("Chest", v(4, 3, 3), at(m[1] + 6, m[2] + 1.5, m[3] + 4), ROCK, mat.Wood)
+		local lid =
+			part("ChestLid", v(4.2, 1, 3.2), at(m[1] + 6, m[2] + 3.4, m[3] + 4), SPICE, mat.Metal)
+		chest.Parent, lid.Parent = box, box
+		local burst = rbx.Instance.new("ParticleEmitter")
+		burst.Name, burst.Enabled, burst.Rate = "Burst", false, 0
+		burst.Color = rbx.ColorSequence.new(rbx.Color3.fromRGB(SPICE[1], SPICE[2], SPICE[3]))
+		burst.Speed, burst.SpreadAngle = rbx.NumberRange.new(12, 24), rbx.Vector2.new(40, 40)
+		burst.Lifetime, burst.LightEmission = rbx.NumberRange.new(0.6, 1.2), 0.6
+		burst.Size = rbx.NumberSequence.new(0.8, 0)
+		burst.Parent = chest
+		local hinge = at(0, -0.5, 1.6)
+		local open = lid.CFrame * hinge * rbx.CFrame.Angles(1.9, 0, 0) * hinge:Inverse()
+		table.insert(
+			chests,
+			{ box = chest, lid = lid, shut = lid.CFrame, open = open, burst = burst }
+		)
 		local top = part("Mesa", v(12, 32, 32), at(m[1], m[2] - 6, m[3]), ROCK, mat.Sandstone)
 		top.Shape = rbx.Enum.PartType.Cylinder
 		top.CFrame = at(m[1], m[2] - 6, m[3]) * rbx.CFrame.Angles(0, 0, math.pi / 2)
