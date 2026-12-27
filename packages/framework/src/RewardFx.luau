@@ -116,16 +116,22 @@ function RewardFx.toastText(playerName: string, itemName: string, rarity: string
 end
 
 -- Server: tell every client about this pull when it is toast-worthy. `remote` is the
--- RewardToast RemoteEvent (a fake in specs); returns true when it fired.
+-- RewardToast RemoteEvent (a fake in specs); returns true when it fired. `id` (optional) is
+-- the item's id, so a client can draw its art.
 function RewardFx.toast(
 	remote: any,
 	rarities: { { name: string } },
-	event: { player: string, item: string, rarity: string }
+	event: { player: string, item: string, rarity: string, id: string? }
 ): boolean
 	if not RewardFx.isToastWorthy(rarities, event.rarity) then
 		return false
 	end
-	remote:FireAllClients({ player = event.player, item = event.item, rarity = event.rarity })
+	remote:FireAllClients({
+		player = event.player,
+		item = event.item,
+		rarity = event.rarity,
+		id = event.id,
+	})
 	return true
 end
 

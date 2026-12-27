@@ -191,14 +191,32 @@ return function(t)
 		local root = roblox.Instance.new("Part")
 		root.Name, root.Parent = "HumanoidRootPart", character
 		local pets = config.collection.collectibles
-		World.pets(config, MapKit, roblox, character, { pets[1], pets[2] })
+		local levels = World.levels({
+			a = { id = pets[1].id, equipped = true, form = "golden", enchant = "luck" },
+			b = { id = pets[3].id, equipped = false },
+			c = { id = "retired", equipped = true },
+		}, { [pets[1].id] = pets[1], [pets[3].id] = pets[3] })
+		t.expect(#levels == 1 and levels[1] == 3, "known equipped items' levels only")
+		World.pets(config, MapKit, roblox, character, { pets[1], pets[2] }, nil, { 3 })
 		local shown = character.Pets:GetChildren()
 		t.expect(#shown == 2 and character.Pets:FindFirstChild(pets[2].id) ~= nil)
 		for _, pet in shown do
-			t.expect(pet.WeldConstraint.Part0 == root and pet.RopeConstraint.Visible)
+			local slot = root:FindFirstChild(`PetSlot{pet:GetAttribute("Slot")}`)
+			t.expect(pet:FindFirstChildOfClass("WeldConstraint") == nil, "not welded: it trails")
+			t.expect(
+				pet.AlignPosition.Attachment1 == slot and pet.AlignOrientation.Attachment1 == slot
+			)
+			t.expect(pet.AlignPosition.Attachment0 == pet.Follow and pet.RopeConstraint.Visible)
+			t.expect(
+				slot.Position == slot:GetAttribute("Rest") and pet:FindFirstChild("Plate") ~= nil
+			)
+			t.expect(pet.RopeConstraint.Length > slot.Position.Magnitude, "a slack string")
 		end
+		t.expect(character.Pets[pets[1].id]:GetAttribute("Level") == 3, "the server's level")
+		t.expect(character.Pets[pets[2].id]:GetAttribute("Level") == 1, "level 1 by default")
 		World.pets(config, MapKit, roblox, character, { pets[1] })
 		t.expect(#character:GetChildren() == 2 and #character.Pets:GetChildren() == 1)
+		t.expect(root:FindFirstChild("PetSlot2") == nil, "old slots go with their pets")
 		World.pets(config, MapKit, roblox, character, {})
 		t.expect(character:FindFirstChild("Pets") == nil, "unequipping all clears them")
 		local models = { -- ArtWorld.pets: the first pet has a generated model
@@ -213,6 +231,22 @@ return function(t)
 		World.pets(config, MapKit, roblox, character, { pets[1], pets[2] }, models)
 		t.expect(character.Pets:FindFirstChild("Model").RopeConstraint.Visible, "art on a string")
 		t.expect(character.Pets:FindFirstChild(pets[2].id) ~= nil, "no art: the ball")
+		local art = roblox.Instance.new("Model") -- ArtWorld.place welds every part to the root
+		local hang, wing = roblox.Instance.new("Part"), roblox.Instance.new("Part")
+		for _, part in { hang, wing } do
+			local weld = roblox.Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1, weld.Parent, part.Parent = root, part, part, art
+		end
+		models.make = function(_, _, _, into)
+			art.Parent = into
+			return hang
+		end
+		World.pets(config, MapKit, roblox, character, { pets[1] }, models)
+		t.expect(
+			hang:FindFirstChild("WeldConstraint") == nil and hang:FindFirstChild("AlignPosition")
+		)
+		t.expect(wing.WeldConstraint.Part0 == hang, "the art rides its own hang part")
+		t.expect(art:GetAttribute("Slot") == 1, "the model, not its part, carries the stamps")
 	end)
 
 	t.test("the storm piñata cloud sits in the map tree and bursts scatter orbs (#888)", function()

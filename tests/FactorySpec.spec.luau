@@ -177,12 +177,21 @@ return function(t)
 		)
 	end)
 
+	t.test("a bad dive: block fails with the field (#1167)", function()
+		local spec = serde.decode("yaml", SAMPLE)
+		spec.dive.from, spec.dive.flare.perfect = "nowhere", { 10, 75 }
+		local errors =
+			table.concat(select(2, Spec.parse(serde.encode("yaml", spec), "simulator")), "; ")
+		t.expect(string.find(errors, "dive.from: unknown zone nowhere", 1, true) ~= nil, errors)
+		t.expect(string.find(errors, "dive.flare: perfect must sit inside", 1, true) ~= nil, errors)
+	end)
+
 	t.test("invalid specs fail with the field name", function()
 		for _, case in
 			{
 				{ "slug: kite%-rush", "slug: Kite Rush", "slug: has an invalid format" },
 				{ 'primary: "#4dabf7"', "primary: blue", "theme.primary: has an invalid format" },
-				{ "cost: 5000", "cost: -5", "zones[2].cost: must be >= 0" },
+				{ "cost: 2000", "cost: -5", "zones[2].cost: must be >= 0" },
 				{ "base: 1", "base: one", "train.base: expected integer" },
 				{
 					"cost: 0, bonus",

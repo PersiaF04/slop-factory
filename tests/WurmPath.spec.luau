@@ -1,4 +1,4 @@
--- The Mega-Wurm's path (#1017): it circles the island above the sand, each eruption differs, and
+-- The Mega-Wurm's path (#1017): it circles the breach pit above the sand, each eruption differs, and
 -- its four rings orbit the head at the ring distance.
 local WurmPath = require("../templates/simulator/src/shared/WurmPath")
 
@@ -7,7 +7,8 @@ return function(t)
 		local low, high = math.huge, -math.huge
 		for s = 0, 180, 0.5 do
 			local head = WurmPath.head(7, 1e9 + s)
-			local r = math.sqrt(head.X ^ 2 + head.Z ^ 2)
+			local c = WurmPath.CENTRE -- round the breach pit
+			local r = math.sqrt((head.X - c[1]) ^ 2 + (head.Z - c[2]) ^ 2)
 			t.expect(r >= 94.9 and r <= 125.1, `radius {r}`)
 			low, high = math.min(low, head.Y), math.max(high, head.Y)
 		end

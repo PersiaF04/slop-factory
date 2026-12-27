@@ -66,10 +66,20 @@ return function(t)
 		t.expect(lite.particles(emitter, 5) == 0 and #emitted == 2, "Lite and reduced motion")
 	end)
 
-	t.test("coins scatter then fly to the counter, release, and call done once", function()
-		local tweens, gated, all = {}, false, {}
+	t.test("coins scatter then arc to the counter, release, and call done once", function()
+		local tweens, gated, all, waits = {}, false, {}, {}
 		local function inst(class: string): any
-			local n = { ClassName = class }
+			local n: any = { ClassName = class }
+			n.Changed = { -- a NumberValue's signal: the arc's clock
+				Connect = function(_, fn)
+					n.listener = fn
+					return {
+						Disconnect = function()
+							n.listener = nil
+						end,
+					}
+				end,
+			}
 			function n.FindFirstChild(self, name: string)
 				for _, k in all do
 					if k.Parent == self and k.Name == name then
@@ -90,7 +100,8 @@ return function(t)
 			layer = function()
 				return layer
 			end,
-			delay = function(_, fn)
+			delay = function(seconds, fn)
+				table.insert(waits, seconds)
 				fn()
 			end,
 			motion = {
@@ -117,13 +128,22 @@ return function(t)
 		for i = 1, 8 do
 			tweens[i].done()
 		end
-		t.expect(
-			tweens[9].name == "fly" and tweens[9].goal.Position == roblox.UDim2.fromOffset(500, 0)
-		)
+		t.expect(waits[2] == 0.03 and math.abs(waits[8] - 0.21) < 1e-9, "30 ms apart by default")
+		local coin, clock = tweens[1].i, tweens[9].i
+		t.expect(tweens[9].name == "fly" and clock.ClassName == "NumberValue", "an arc clock")
+		t.expect(tweens[9].goal.Value == 1 and fx.live("value") == 8, "one clock a coin")
+		local out = tweens[1].goal.Position -- where the scatter sends it
+		clock.listener(0)
+		t.expect(coin.Position == out, "the arc starts where the scatter ended")
+		clock.listener(0.5)
+		local mid, line = coin.Position, (out.X.Offset + 500) / 2
+		t.expect(math.abs(mid.X.Offset - line) > 20, "mid-flight it bows off the straight line")
 		for i = 9, 16 do
 			t.expect(done == 0, "done waits for the last coin")
 			tweens[i].done()
 		end
+		t.expect(coin.Position == roblox.UDim2.fromOffset(500, 0), "it lands on the counter")
+		t.expect(clock.listener == nil and fx.live("value") == 0, "clocks disconnect and pool")
 		t.expect(done == 1 and fx.live("image") == 0, "all landed and pooled")
 		local bb = fx.pop("Part", "+12")
 		local label = bb:FindFirstChild("Label")
@@ -131,9 +151,55 @@ return function(t)
 		t.expect(label.TextSize == Theme.size("number") and tweens[17].name == "rise", "rises")
 		tweens[18].done()
 		t.expect(fx.live("pop") == 0 and fx.pop("Part", "+5") == bb, "pooled and reused")
-		t.expect(#all == 8 + 3, "the label and stroke are built once")
+		t.expect(#all == 8 + 8 + 3, "the label and stroke are built once")
+		fx.coins(from, to, { count = 4, image = "x", gap = 0.05 })
+		t.expect(
+			math.abs(waits[#waits] - 0.15) < 1e-9 and #all == 8 + 8 + 3,
+			"a gap; pooled coins and clocks"
+		)
 		gated = true
 		t.expect(fx.coins(from, to, { count = 5, image = "x", done = bump }) == 0 and done == 2)
 		t.expect(fx.pop("Part", "+3") == nil, "no pops when gated")
+	end)
+
+	t.test("disc coins are paper diamonds with an ink edge, and pooled coins forget it", function()
+		local made: { any } = {}
+		local fx = FxPool.new({
+			Instance = {
+				new = function(class: string)
+					local n: any = { ClassName = class }
+					function n.FindFirstChild(self, name: string)
+						for _, k in made do
+							if k.Parent == self and k.Name == name then
+								return k
+							end
+						end
+						return nil
+					end
+					table.insert(made, n)
+					return n
+				end,
+			},
+			rbx = roblox,
+			theme = Theme,
+			layer = function()
+				return { AbsolutePosition = roblox.Vector2.new(0, 0) }
+			end,
+			delay = function() end, -- the flight never starts: coins stay leased
+			motion = {
+				enabled = function()
+					return true
+				end,
+			},
+		})
+		local at = roblox.Vector2.new(0, 0)
+		fx.coins(at, at, { count = 1, disc = Theme.base.premium })
+		local coin, edge = made[1], made[2]
+		t.expect(coin.Image == "" and coin.BackgroundTransparency == 0, "no image, a filled chip")
+		t.expect(coin.Rotation == 45 and edge.Name == "Edge" and edge.Enabled, "an inked diamond")
+		t.expect(coin.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.premium), "its colour")
+		fx.release(coin)
+		fx.coins(at, at, { count = 1, image = "rbxassetid://1" })
+		t.expect(made[1].Rotation == 0 and not edge.Enabled and #made == 2, "an image coin again")
 	end)
 end
