@@ -1,20 +1,22 @@
 --!strict
 -- Kite views (#1170): kites block the view less. Every frame the client fades any kite, yours or
 -- another player's, that sits between the camera and your character or crowds the camera, and the
--- Settings card picks how kites draw: other players' Show / Faded / Hide, yours Show / Faded
--- (Accessibility's otherKites and myKite). Critters on a kite's line follow their flyer's kite.
+-- Settings card picks how kites draw: other players' and yours Show / Faded / Hide
+-- (Accessibility's otherKites and myKite). Critters on a kite's line follow their flyer's kite;
+-- a critter itself fades only when it is on the sight line or right at the lens (`petNear`).
 -- Pure numbers: client/KiteFade draws them locally; the server never changes anyone's kite.
 
 local KiteView = {}
 
 KiteView.OTHERS = table.freeze({ "show", "faded", "hide" })
-KiteView.MINE = table.freeze({ "show", "faded" })
+KiteView.MINE = table.freeze({ "show", "faded", "hide" }) -- Hide: equipped, just not drawn
 
 KiteView.TUNING = table.freeze({
 	fade = 0.75, -- a faded kite's transparency
 	rate = 4, -- transparency a second while easing in or out (reduced motion: instant)
 	margin = 1.5, -- studs of clearance around a kite before it counts as in the way
 	near = 22, -- studs: a kite in front of the camera this close crowds the view
+	petNear = 6, -- studs: a critter this close in front of the lens crowds it (they fly near you)
 })
 
 KiteView.STRINGS = table.freeze({
@@ -55,13 +57,21 @@ end
 
 -- Whether a kite of `radius` studs at `kite` is in the way: within its radius (plus margin) of
 -- the sight line from the camera `eye` to your character `subject`, between the two; or in front
--- of the camera (`look`, a unit vector) and within `near` studs of it, crowding the screen.
-function KiteView.blocks(eye: Vec, look: Vec, subject: Vec, kite: Vec, radius: number): boolean
+-- of the camera (`look`, a unit vector) and within `near` studs of it (TUNING.near unless
+-- given), crowding the screen.
+function KiteView.blocks(
+	eye: Vec,
+	look: Vec,
+	subject: Vec,
+	kite: Vec,
+	radius: number,
+	near: number?
+): boolean
 	local t = KiteView.TUNING
 	local reach = radius + t.margin
 	local dx, dy, dz = sub(kite, eye)
 	local ahead = dx * look.X + dy * look.Y + dz * look.Z
-	if ahead > 0 and dx * dx + dy * dy + dz * dz < (t.near + reach) ^ 2 then
+	if ahead > 0 and dx * dx + dy * dy + dz * dz < ((near or t.near) + reach) ^ 2 then
 		return true
 	end
 	local sx, sy, sz = sub(subject, eye)

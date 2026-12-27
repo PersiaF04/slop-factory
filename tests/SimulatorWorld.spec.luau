@@ -206,7 +206,9 @@ return function(t)
 			t.expect(
 				pet.AlignPosition.Attachment1 == slot and pet.AlignOrientation.Attachment1 == slot
 			)
-			t.expect(pet.AlignPosition.Attachment0 == pet.Follow and pet.RopeConstraint.Visible)
+			-- The rope is hidden (12-27: a slack rope hangs through the floor); a Beam draws it.
+			t.expect(pet.AlignPosition.Attachment0 == pet.Follow and not pet.RopeConstraint.Visible)
+			t.expect(pet.String.Attachment1 == pet.Follow, "the string runs to the pet")
 			t.expect(
 				slot.Position == slot:GetAttribute("Rest") and pet:FindFirstChild("Plate") ~= nil
 			)
@@ -229,7 +231,10 @@ return function(t)
 			end,
 		}
 		World.pets(config, MapKit, roblox, character, { pets[1], pets[2] }, models)
-		t.expect(character.Pets:FindFirstChild("Model").RopeConstraint.Visible, "art on a string")
+		t.expect(
+			character.Pets:FindFirstChild("Model"):FindFirstChild("String") ~= nil,
+			"art on a string"
+		)
 		t.expect(character.Pets:FindFirstChild(pets[2].id) ~= nil, "no art: the ball")
 		local art = roblox.Instance.new("Model") -- ArtWorld.place welds every part to the root
 		local hang, wing = roblox.Instance.new("Part"), roblox.Instance.new("Part")

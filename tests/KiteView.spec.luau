@@ -6,13 +6,14 @@ local function v(x: number, y: number, z: number)
 end
 
 return function(t)
-	t.test("others cycle Show, Faded, Hide; yours Show, Faded; bad saves read as Show", function()
+	t.test("both cycle Show, Faded, Hide; bad saves read as Show", function()
 		t.expect(
 			KiteView.next("show", false) == "faded" and KiteView.next("faded", false) == "hide"
 		)
 		t.expect(KiteView.next("hide", false) == "show")
-		t.expect(KiteView.next("show", true) == "faded" and KiteView.next("faded", true) == "show")
-		t.expect(KiteView.mode("hide", true) == "show", "your own kite never hides")
+		-- Persia, 12-27: your own kite (and critters) may hide too, still equipped.
+		t.expect(KiteView.next("show", true) == "faded" and KiteView.next("faded", true) == "hide")
+		t.expect(KiteView.mode("hide", true) == "hide" and KiteView.mode("gone", true) == "show")
 		t.expect(KiteView.mode(nil, false) == "show" and KiteView.mode(3, false) == "show")
 		t.expect(KiteView.label("hide", false) == "Other kites: Hide")
 		t.expect(KiteView.label(nil, true) == "My kite: Show")
