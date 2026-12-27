@@ -36,6 +36,9 @@ Motion.PRESET = table.freeze({
 	close = preset(0.1, "Quad", "In", 0.85),
 	pulse = preset(0.14, "Back", "Out", 1, 1.15), -- a counter's 1.15 -> 1 bump
 	fade = preset(0.14, "Quad", "Out"),
+	scatter = preset(0.16, "Quad", "Out"), -- coins burst out, then
+	fly = preset(0.18, "Quad", "In"), -- arc into the counter
+	rise = preset(0.6, "Quad", "Out"), -- world FX, not UI: a number pop rises long enough to read
 })
 
 -- GuiButton.GuiState -> preset; GuiState covers mouse, touch and gamepad selection alike.
