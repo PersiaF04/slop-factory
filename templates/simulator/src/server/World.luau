@@ -566,8 +566,8 @@ function World.pets(
 	for index, pet in equipped do
 		local rest = rbx.Vector3.new(CritterPlates.slot(index, #equipped))
 		local slot = rbx.Instance.new("Attachment")
+		slot:SetAttribute("Rest", rest) -- before it parents, so the client sees both at once
 		slot.Name, slot.Position, slot.Parent = `PetSlot{index}`, rest, root
-		slot:SetAttribute("Rest", rest)
 		local at = root.CFrame * rbx.CFrame.new(rest)
 		local art = models and models.make(pet.id, at, root, pets)
 		local part = art or rbx.Instance.new("Part")
