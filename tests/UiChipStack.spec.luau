@@ -85,6 +85,7 @@ return function(t)
 		stack.show(Chips.list({ gust = { false, 120 } }, 2))
 		t.expect(math.abs(s.card.BackgroundTransparency - ChipStack.FAINT) < 1e-4, "faint")
 		t.expect(s.tag.BackgroundColor3 == hex("kraft"), "on a kraft tag")
+		t.expect(s.timer.TextColor3 == hex(Theme.textOn(Theme.base, "kraft")), "readable on it")
 	end)
 
 	t.test("an ended chip folds away; its icon moves to the slot that shows it", function()

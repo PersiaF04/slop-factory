@@ -59,8 +59,9 @@ function ChipStack.mount(d: any)
 			end
 			local art = d.art[c.id]
 			s.label.Text, s.timer.Text = c.label, c.timer
-			s.tag.BackgroundColor3 =
-				hex(if c.urgent then "close" elseif c.live then art.chit else "kraft")
+			local tone = if c.urgent then "close" elseif c.live then art.chit else "kraft"
+			s.tag.BackgroundColor3 = hex(tone)
+			s.timer.TextColor3 = hex(d.theme.textOn(d.theme.base, tone)) -- ink or chalk, whichever reads
 			s.card.BackgroundTransparency = if c.live then 0 else ChipStack.FAINT
 			s.rim.Color = hex(if c.urgent then "close" else "ink")
 			if c.urgent and not fresh then
