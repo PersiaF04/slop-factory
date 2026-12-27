@@ -104,6 +104,13 @@ return function(t)
 		t.expect(ranked[3].userId == 4 and ranked[3].score == 0 and ranked[3].rank == 3)
 		board.friends({ 1, 2 })
 		t.expect(store.reads == 3, "second view reads nothing")
+		local slow = table.clone(options)
+		slow.friendsTtl = 300
+		local kept = Leaderboards.new(store, slow)
+		kept.friends({ 1 })
+		clock += 120
+		kept.friends({ 1 })
+		t.expect(store.reads == 4, "friendsTtl outlasts ttl")
 	end)
 
 	-- Fake remote pair: the guard's handler is captured on connect; FireClient records.

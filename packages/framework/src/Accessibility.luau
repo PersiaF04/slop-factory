@@ -1,8 +1,9 @@
 --!strict
 -- Player accessibility settings, saved with the player's data (data.settings) so they follow
 -- them to every server: text size, reduced motion, camera shake, sound effects, goal hints and
--- the effects level (auto / full / lite, #1146) and colour-blind rarity cues (#1196). The server validates
--- and stores them; clients read them to scale text and tone down motion.
+-- the effects level (auto / full / lite, #1146), colour-blind rarity cues (#1196) and how kites
+-- draw locally (#1170: others' kites show / faded / hide, yours show / faded). The server
+-- validates and stores them; clients read them to scale text, tone down motion and fade kites.
 
 export type Settings = {
 	textScale: number,
@@ -12,6 +13,8 @@ export type Settings = {
 	goalHints: boolean, -- the next-goal rail and first-minute hint lines
 	effects: string, -- one of EFFECTS; "auto" lets the client pick from the device (#1146)
 	rarityCues: boolean, -- a pattern and an icon per rarity, never its colour alone (#1196)
+	otherKites: string, -- one of OTHER_KITES: other players' kites, drawn locally only (#1170)
+	myKite: string, -- one of MY_KITE: your own kite (#1170)
 }
 
 local RateLimit = require("./RateLimit")
@@ -22,6 +25,8 @@ local Accessibility = {}
 
 Accessibility.TEXT_SCALES = { 1, 1.25, 1.5 }
 Accessibility.EFFECTS = { "auto", "full", "lite" }
+Accessibility.OTHER_KITES = { "show", "faded", "hide" }
+Accessibility.MY_KITE = { "show", "faded" }
 Accessibility.KEYS = {
 	"textScale",
 	"reducedMotion",
@@ -30,6 +35,8 @@ Accessibility.KEYS = {
 	"goalHints",
 	"effects",
 	"rarityCues",
+	"otherKites",
+	"myKite",
 }
 
 -- Save-schema defaults: add `settings = Accessibility.defaults()` to a template's defaults.
@@ -42,6 +49,8 @@ function Accessibility.defaults(): Settings
 		goalHints = false, -- off until a player asks for them: the bars sat over the character
 		effects = "auto",
 		rarityCues = false,
+		otherKites = "show",
+		myKite = "show",
 	}
 end
 
@@ -51,6 +60,8 @@ function Accessibility.set(data: any, key: string, value: any): boolean
 	local ok = if key == "textScale"
 		then table.find(Accessibility.TEXT_SCALES, value) ~= nil
 		elseif key == "effects" then table.find(Accessibility.EFFECTS, value) ~= nil
+		elseif key == "otherKites" then table.find(Accessibility.OTHER_KITES, value) ~= nil
+		elseif key == "myKite" then table.find(Accessibility.MY_KITE, value) ~= nil
 		else table.find(Accessibility.KEYS, key) ~= nil and type(value) == "boolean"
 	if ok then
 		data.settings = data.settings or Accessibility.defaults()
