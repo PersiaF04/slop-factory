@@ -126,6 +126,7 @@ local SPECS = {
 	EventQuests = require("./EventQuests.spec"),
 	QuestBoard = require("./QuestBoard.spec"),
 	UiPaperKit = require("./UiPaperKit.spec"),
+	UiQuestNote = require("./UiQuestNote.spec"),
 	Race = require("./Race.spec"),
 	Catch = require("./Catch.spec"),
 	Playtest = require("./Playtest.spec"),
