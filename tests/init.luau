@@ -422,6 +422,7 @@ local SPECS = {
 	UiLayers = require("./UiLayers.spec"),
 	UiStage = require("./UiStage.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
+	CoinBurst = require("./CoinBurst.spec"),
 	Effects = require("./Effects.spec"),
 	EffectsRow = require("./EffectsRow.spec"),
 	FxBudget = require("./FxBudget.spec"),
@@ -432,6 +433,7 @@ local SPECS = {
 	ShopTabs = require("./ShopTabs.spec"),
 	ShopCard = require("./ShopCard.spec"),
 	ZoneMap = require("./ZoneMap.spec"),
+	ZoneGates = require("./ZoneGates.spec"),
 	CutscenePath = require("./CutscenePath.spec"),
 	Cutscenes = require("./Cutscenes.spec"),
 	ShopArt = require("./ShopArt.spec"),
@@ -449,6 +451,7 @@ local SPECS = {
 	PullBanner = require("./PullBanner.spec"),
 	RareBanner = require("./RareBanner.spec"),
 	MiniMap = require("./MiniMap.spec"),
+	MapPins = require("./MapPins.spec"),
 }
 
 local passed, failed = 0, 0
