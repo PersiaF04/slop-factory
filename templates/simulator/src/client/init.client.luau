@@ -198,10 +198,13 @@ if Space.islands(Config)[1] then
 	})
 end
 
-local gui = Instance.new("ScreenGui")
-gui.Name, gui.ResetOnSpawn = "SimulatorUI", false
-gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of notches and the top bar
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- a raised card keeps its rows on top of it
+-- The #1133 layers (Background / HUD / Panels / FX / Transition), handed out as env.layers.
+local layers = require(script.ui.Layers).new({
+	Instance = Instance,
+	Enum = Enum,
+	guiService = game:GetService("GuiService"),
+})
+local gui = layers.get("HUD") -- clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 -- The #778 look: Ui primitives on the spec palette's theme, white text on a dark stroke, and a
 -- colour per job so the HUD reads at a glance (Train yellow, Shop green, Critters pink...).
@@ -247,6 +250,7 @@ local env = {
 		return settings.reducedMotion
 	end,
 	motion = motion,
+	layers = layers,
 	fx = require(script.ui.FxPool).new({
 		Instance = Instance,
 		motion = motion,
@@ -3796,4 +3800,4 @@ applyHints = function()
 	end
 end
 applyHints()
-gui.Parent = player:WaitForChild("PlayerGui")
+layers.mount(player:WaitForChild("PlayerGui"))
