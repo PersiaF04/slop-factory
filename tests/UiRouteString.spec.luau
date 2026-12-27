@@ -17,14 +17,16 @@ local function rig()
 end
 
 return function(t)
-	t.test("the client's env.rbx carries every global RouteString reads", function()
+	t.test("the client's env.rbx carries every global RouteString and ZoneRoute read", function()
 		local fs = require("@lune/fs")
 		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
 		local block = client:match("\nlocal env = {\n\trbx = (%b{})")
 		t.expect(block ~= nil, "found the client's env.rbx table")
-		local view = fs.readFile("templates/simulator/src/client/ui/RouteString.luau")
-		for name in view:gmatch("rbx%.(%w+)") do
-			t.expect(block:find(`\n%s*{name} = `) ~= nil, `env.rbx is missing {name}`)
+		for _, file in { "RouteString", "ZoneRoute" } do -- the zone bar card builds the string
+			local view = fs.readFile(`templates/simulator/src/client/ui/{file}.luau`)
+			for name in view:gmatch("rbx%.(%w+)") do
+				t.expect(block:find(`\n%s*{name} = `) ~= nil, `env.rbx is missing {name} ({file})`)
+			end
 		end
 	end)
 
