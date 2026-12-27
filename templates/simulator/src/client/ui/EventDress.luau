@@ -14,8 +14,8 @@ export type Role = "accent" | "kraft" | "onAccent"
 
 function EventDress.mount(env: { motion: any, Color3: any, theme: any })
 	local tokens = env.theme.base
-	local targets: { [any]: { [string]: Role } } = {}
-	local function colour(role: Role): any
+	local targets: { [any]: { [string]: string } } = {} -- instance -> property -> Role
+	local function colour(role: string): any -- role: a Role
 		local hex = if role == "onAccent" then env.theme.textOn(tokens, "accent") else tokens[role]
 		return env.Color3.fromHex(hex)
 	end
