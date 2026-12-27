@@ -33,9 +33,16 @@ return function(t)
 	t.test("colours step up the rarity ladder", function()
 		t.expect(RewardFx.rarityColour(RARITIES, "Common") == RewardFx.RANK_COLOURS[1])
 		t.expect(RewardFx.rarityColour(RARITIES, "Legendary") == RewardFx.RANK_COLOURS[3])
-		local many =
-			{ { name = "a" }, { name = "b" }, { name = "c" }, { name = "d" }, { name = "e" } }
-		t.expect(RewardFx.rarityColour(many, "e") == RewardFx.RANK_COLOURS[4], "clamped at the top")
+		local many = {
+			{ name = "a" },
+			{ name = "b" },
+			{ name = "c" },
+			{ name = "d" },
+			{ name = "e" },
+			{ name = "f" },
+		}
+		t.expect(RewardFx.rarityColour(many, "e") == RewardFx.RANK_COLOURS[5], "the million's hue")
+		t.expect(RewardFx.rarityColour(many, "f") == RewardFx.RANK_COLOURS[5], "clamped at the top")
 	end)
 
 	t.test("pop text signs gains and spends", function()

@@ -82,6 +82,7 @@ local PETS = {
 	{ "the_string", "Mythic", "final" },
 	{ "giftwrap_gecko", "Legendary" }, -- the 30-minute playtime gift (#888), in no egg
 	{ "sunday_sunkite", "Mythic" }, -- the streak day 7 gift (#888), in no egg
+	{ "million_feather", "Impossible" }, -- the global one-in-a-million (#888), in every egg
 }
 
 return function(t)

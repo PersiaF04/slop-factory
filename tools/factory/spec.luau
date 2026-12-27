@@ -363,10 +363,17 @@ local CHECKS = {
 			return -- the egg checks below need well-formed pets
 		end
 		-- Per-zone eggs (#793): each collectible's `zone` sells an egg, and every egg hatches.
+		-- `global` critters (#888) join every pool, so an egg still needs zone-native pets.
 		local eggs = {}
 		for _, egg in SimulatorRules.eggs(spec) do
 			eggs[egg.id] = true
-			if #SimulatorRules.eggPool(spec, egg.id).collectibles == 0 then
+			local natives = 0
+			for _, item in SimulatorRules.eggPool(spec, egg.id).collectibles do
+				if not (item :: any).global then
+					natives += 1
+				end
+			end
+			if natives == 0 then
 				table.insert(errors, `zones.{egg.id}.egg: no collectible has zone {egg.id}`)
 			end
 		end

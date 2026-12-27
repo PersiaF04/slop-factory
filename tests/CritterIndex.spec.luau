@@ -44,10 +44,12 @@ return function(t)
 		end
 	end)
 
-	t.test("zone-less critters are the first zone's; entries run common to mythic", function()
+	t.test("zone-less critters are the first zone's; entries run common to impossible", function()
 		local meadow = page(CritterIndex.pages(Config, {}), "meadow")
 		t.expect(meadow.entries[1].id == "puff_sprite", meadow.entries[1].id)
-		t.expect(meadow.entries[#meadow.entries].rarity == "Legendary", "rarest last")
+		-- The global million (#888) is zone-less: the meadow page's lone rarest entry.
+		local last = meadow.entries[#meadow.entries]
+		t.expect(last.id == "million_feather" and last.rarity == "Impossible", last.id)
 		local reef = page(CritterIndex.pages(Config, {}), "reef")
 		t.expect(reef.entries[#reef.entries].id == "tidebloom_whale", "the Mythic closes the page")
 	end)

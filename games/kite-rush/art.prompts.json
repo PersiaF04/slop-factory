@@ -322,6 +322,16 @@
       "tool": "mesh"
     },
     {
+      "anchor": "Pet:million_feather",
+      "prompt": "A small impossible companion creature called The Millionth Feather that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
+      "size": [
+        2,
+        2,
+        2
+      ],
+      "tool": "mesh"
+    },
+    {
       "anchor": "Pet:pebble_puffin",
       "prompt": "A small common companion creature called Pebble Puffin that floats beside its owner, its look drawn only from that name, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
       "size": [

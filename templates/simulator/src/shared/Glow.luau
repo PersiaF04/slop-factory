@@ -12,17 +12,33 @@ Glow.MAX = 5
 -- Is collectible `id` rare enough to glow: one of the top two tiers of three or more, the top
 -- one of two, none of one. `collection` is the inventory's (EventEgg.collection: the spec's pets
 -- plus the event critters). Kite Rush (Common, Rare, Legendary, Mythic) glows its top two.
+-- A jackpot tier held only by `global` critters (the one-in-a-million, #888) glows too and sits
+-- above the ladder: it doesn't push the regular top two down.
 function Glow.rare(collection: any, id: string): boolean
-	local rarities, rarity = collection.rarities or {}, nil
+	local rarities, rarity, jackpot = collection.rarities or {}, nil, {}
+	local natives = {}
 	for _, c in collection.collectibles or {} do
 		if c.id == id then
 			rarity = c.rarity
-			break
+		end
+		if (c :: any).global then
+			jackpot[c.rarity] = true
+		else
+			natives[c.rarity] = true
 		end
 	end
-	for rank, r in rarities do
-		if r.name == rarity then
-			return rank >= math.max(#rarities - 1, 2)
+	if rarity and jackpot[rarity] and not natives[rarity] then
+		return true
+	end
+	local ladder = {}
+	for _, r in rarities do
+		if natives[r.name] or not jackpot[r.name] then
+			table.insert(ladder, r.name)
+		end
+	end
+	for rank, name in ladder do
+		if name == rarity then
+			return rank >= math.max(#ladder - 1, 2)
 		end
 	end
 	return false
