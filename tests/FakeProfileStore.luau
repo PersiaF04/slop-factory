@@ -1,5 +1,7 @@
 -- In-memory stand-in for ProfileStore: one shared "DataStore" (`saved`) for every fake
--- server, session locks per key, and ProfileStore's steal-on-conflict behaviour.
+-- server, session locks per key, and ProfileStore's steal-on-conflict behaviour. A profile whose
+-- session ended (released or taken) no longer saves. `IsClosing` stands in for shutdown, and
+-- `during(key)` runs inside a load, after the lock is taken, to stage races.
 local function copy(value)
 	if type(value) ~= "table" then
 		return value
@@ -12,7 +14,7 @@ local function copy(value)
 end
 
 return function(saved: { [string]: any }, sessions: { [string]: any })
-	local Fake = { failNext = false }
+	local Fake = { failNext = false, IsClosing = false, during = nil :: ((key: string) -> ())? }
 
 	function Fake.New(_name, template)
 		local store = {}
@@ -33,17 +35,23 @@ return function(saved: { [string]: any }, sessions: { [string]: any })
 				end,
 			}
 			function profile.Save(p)
-				if not Fake.saveFails then
+				if not Fake.saveFails and sessions[key] == p then
 					saved[key], p.LastSavedData = copy(p.Data), copy(p.Data)
 				end
 			end
 			function profile.EndSession(p)
+				if sessions[key] ~= p then
+					return
+				end
 				saved[key], sessions[key] = copy(p.Data), nil
 				for _, fn in listeners do
 					fn()
 				end
 			end
 			sessions[key] = profile
+			if Fake.during then
+				Fake.during(key)
+			end
 			return profile
 		end
 		return store
