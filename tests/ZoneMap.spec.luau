@@ -63,6 +63,11 @@ return function(t)
 		t.expect(ZoneMap.action("gated") == nil)
 	end)
 
+	t.test("the frontier is the first zone not owned yet", function()
+		t.expect(ZoneMap.frontier({ "here", "open", "short", "gated" }) == 3)
+		t.expect(ZoneMap.frontier({ "open", "here" }) == nil, "every zone open")
+	end)
+
 	t.test("zoom steps and pinches stay in range; centring stays on the canvas", function()
 		t.expect(ZoneMap.zoom(1, 1) == 1.5 and ZoneMap.zoom(1, -1) == ZoneMap.ZOOM.min)
 		t.expect(ZoneMap.zoom(2, 5, true) == ZoneMap.ZOOM.max, "a big pinch caps")
