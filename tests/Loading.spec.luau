@@ -58,6 +58,27 @@ return function(t)
 		t.expect(decals == 1, "a decal preloads as its own instance")
 	end)
 
+	t.test("status names the percent and the group, and reads Ready at full", function()
+		t.expect(Loading.status(0) == "0%", "no group yet")
+		t.expect(
+			Loading.status(0.426, "PetMeshes") == "42%  ·  Critters",
+			Loading.status(0.426, "PetMeshes")
+		)
+		t.expect(Loading.status(0.5, "Props") == "50%  ·  Props", "an unnamed folder shows as is")
+		t.expect(Loading.status(1, "KiteMeshes") == Loading.TEXT.done)
+		t.expect(Loading.status(2) == Loading.TEXT.done, "clamped past full")
+	end)
+
+	t.test("tipIndex holds each tip for TIP_SECONDS and wraps", function()
+		local hold = Loading.TIP_SECONDS
+		t.expect(Loading.tipIndex(0, 4) == 1)
+		t.expect(Loading.tipIndex(hold - 0.01, 4) == 1, "held until its time is up")
+		t.expect(Loading.tipIndex(hold, 4) == 2)
+		t.expect(Loading.tipIndex(hold * 4, 4) == 1, "wraps after the last")
+		t.expect(Loading.tipIndex(hold * 9.5, 4) == 2, "a long stall lands on the right tip")
+		t.expect(Loading.tipIndex(-3, 4) == 1 and Loading.tipIndex(5, 0) == 1, "never out of range")
+	end)
+
 	t.test("build returns the paper card with title, bar, kite and hidden skip", function()
 		local s = Loading.build(roblox, "Kite Rush", Loading.TIPS[1])
 		t.expect(s.gui.Name == "LoadingScreen" and s.gui.IgnoreGuiInset, "full-bleed screen")
@@ -65,6 +86,8 @@ return function(t)
 		t.expect(s.tip.Text == Loading.TIPS[1], "a rotating tip")
 		t.expect(s.kite.Parent == s.fill.Parent and s.kite.Rotation == 45, "the kite rides the bar")
 		t.expect(s.skip.Visible == false, "skip waits for its timer")
+		t.expect(s.skip.Text == Loading.TEXT.skip, "skip's word comes from TEXT")
+		t.expect(s.status.Text == "0%" and s.status.TextSize >= 14, "status line, phone-legible")
 		t.expect(s.card:FindFirstChildOfClass("UIStroke") ~= nil, "ink outline")
 	end)
 end

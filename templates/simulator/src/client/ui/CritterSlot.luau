@@ -47,7 +47,7 @@ local function new(class: string, props: { [string]: any }, parent: Instance?): 
 	return inst
 end
 
--- env: { theme = the Theme module, motion = env.motion }.
+-- env: { theme = the Theme module, motion = env.motion, cue = env.rarityCue? (#1196) }.
 function CritterSlot.new(
 	env: any,
 	parent: Instance,
@@ -137,6 +137,10 @@ function CritterSlot.new(
 		name.Text, count.Text = look.name, look.count
 		ribbon.Text, ribbon.BackgroundColor3 = entry.rarity, Color3.fromHex(rarity)
 		ribbon.TextColor3 = Color3.fromHex(look.ribbonInk)
+		if env.cue then -- colour-blind cues: stripes on the disc, the medallion on the ribbon
+			env.cue.stamp(disc, entry.rarity, { radius = UDim.new(0.5, 0) })
+			env.cue.stamp(ribbon, entry.rarity, { icon = true, pattern = false })
+		end
 		if was and was.id == entry.id and entry.found and not was.found then
 			env.motion.scale(face, "pulse")
 		end
