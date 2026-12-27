@@ -51,6 +51,8 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `InvitePrompted` | Simulator: 1 each time the friends chip opens the Roblox invite prompt (`InvitePrompt`, rate-limited) |
 | `InviteSent` | Simulator: 1 when that prompt closed having invited someone (`InvitePrompt`, rate-limited) |
 | `PartyInServer` | Simulator: on join, the other members of the player's Roblox party already in the server |
+| `KiteLockerOpened` | Simulator: 1 each time the Kite Locker opens (`KiteLockerOpen`, rate-limited, #1191) |
+| `KiteEquipped` | Simulator: the event kite's index in the spec's event kites after an `EquipEventKite`, 0 for back to the tier kite |
 | `RarePull` | Simulator: the rarity rank (2 = the first past the commonest) of a pull announced server-wide by the rare-pull banner |
 | `IndexZoneComplete` | Simulator: complete zone pages of the Critter Index after a hatch filled one (#1177) |
 | `AchievementUnlocked` | Simulator: the place in `shared/Achievements.list` of a badge or milestone the server just stamped (#1201) |
