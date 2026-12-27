@@ -95,17 +95,17 @@ end
 
 -- The rows to draw: the page's entries (at most TOP), then the viewer's own row (`mine`)
 -- when it did not make the page; on the global page that row's rank is unknown, so it reads
--- 0 unless `keepRank` (the Friends tab ranks the viewer among them). `names` maps userId to a name; a missing one reads Flyer.
+-- 0 unless `keepRank` (the Friends tab ranks the viewer among them). `names` maps a userId string to a name; a missing one reads Flyer.
 function HubBoards.rows(
 	entries: { Entry }?,
-	names: { [number]: string }?,
+	names: { [string]: string }?, -- keyed by tostring(userId): a remote keeps string keys
 	mine: Entry?,
 	abbreviate: (number) -> string,
 	keepRank: boolean?
 ): { Row }
 	local out, onPage = {}, false
 	local function row(entry: Entry, me: boolean): Row
-		local name = names and names[entry.userId] or HubBoards.TEXT.flyer
+		local name = names and names[tostring(entry.userId)] or HubBoards.TEXT.flyer
 		return {
 			rank = entry.rank,
 			name = if me then string.format(HubBoards.TEXT.mine, name) else name,
@@ -114,7 +114,8 @@ function HubBoards.rows(
 			me = me,
 		}
 	end
-	for i, entry in entries or {} do
+	local page: { Entry } = entries or {}
+	for i, entry in page do
 		if i > HubBoards.TOP then
 			break
 		end

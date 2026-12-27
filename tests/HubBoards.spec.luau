@@ -47,7 +47,7 @@ return function(t)
 		end
 		local rows = HubBoards.rows(
 			entries,
-			{ [1] = "Ada" },
+			{ ["1"] = "Ada" },
 			{ userId = 2, score = 98, rank = 2 },
 			fmt
 		)
