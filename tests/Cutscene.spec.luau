@@ -1,85 +1,57 @@
--- Cutscene (#1215): path timing, easing, captions, the reduced cut and the saved ids.
+-- Cutscene beats (#1216): every beat fits in 6 s, its path eases through the keys, the keep
+-- lands, and reduced motion holds one still frame with the caption up.
 local Cutscene = require("../templates/simulator/src/shared/Cutscene")
 
-local function v(x, y, z)
-	return { x = x, y = y, z = z }
-end
-local HUB = v(0, 0, 0)
-local PATH = {
-	id = "test",
-	keys = {
-		{ t = 0, eye = v(0, 100, 0), look = HUB },
-		{ t = 2, eye = v(0, 50, 0), look = HUB, caption = "Hello" },
-		{
-			t = 5,
-			eye = v(30, 20, 0),
-			look = v(30, 0, 0),
-			ease = "Linear",
-			caption = "Ready",
-			title = "New",
-		},
-	},
-	hold = 1,
-}
-
 return function(t)
-	t.test("eases start at 0, end at 1 and Cut holds until the leg ends", function()
-		for _, name in Cutscene.EASES do
-			t.expect(Cutscene.ease(name, 0) == 0, `{name} starts at 0`)
-			t.expect(Cutscene.ease(name, 1) == 1, `{name} ends at 1`)
-			t.expect(Cutscene.ease(name, 2) == 1, `{name} clamps past the end`)
+	t.test("every beat is captioned, keyed in order and never over 6 s", function()
+		for id, beat in Cutscene.BEATS do
+			t.expect(beat.id == id and Cutscene.TEXT[id] ~= nil, id)
+			t.expect(Cutscene.length(beat) <= Cutscene.MAX, `{id}: {beat.length}`)
+			t.expect(beat.keys[1].at == 0 and beat.keys[#beat.keys].at <= beat.length, id)
+			for i = 2, #beat.keys do
+				t.expect(beat.keys[i].at > beat.keys[i - 1].at, `{id} key {i}`)
+			end
 		end
-		t.expect(math.abs(Cutscene.ease("Sine", 0.5) - 0.5) < 1e-9, "Sine is symmetric")
-		t.expect(Cutscene.ease("Quad", 0.25) < 0.25, "Quad starts slow")
-		t.expect(Cutscene.ease("Cut", 0.99) == 0, "Cut never glides")
+		t.expect(Cutscene.beat("keep") == Cutscene.BEATS.keep and not Cutscene.beat(5))
 	end)
-
-	t.test(
-		"sampling glides between keys, captions lead to their key, and ends after the hold",
-		function()
-			t.expect(Cutscene.validate(PATH))
-			t.expect(Cutscene.duration(PATH) == 6)
-			local start = Cutscene.sample(PATH, 0)
-			t.expect(start.eye.y == 100 and not start.done and start.caption == "Hello")
-			local mid = Cutscene.sample(PATH, 1)
-			t.expect(math.abs(mid.eye.y - 75) < 1e-9, "Sine is halfway at half time")
-			local linear = Cutscene.sample(PATH, 3.5)
-			t.expect(math.abs(linear.eye.x - 15) < 1e-9 and math.abs(linear.look.x - 15) < 1e-9)
-			t.expect(
-				linear.caption == "Ready" and linear.title == "New",
-				"the caption leads to its key"
-			)
-			t.expect(not Cutscene.sample(PATH, 5.99).done, "still holding")
-			local over = Cutscene.sample(PATH, 6)
-			t.expect(over.done and over.eye.x == 30, "done after the hold, on the last key")
+	t.test("the path hits each key and eases between them", function()
+		local beat = Cutscene.BEATS.breach
+		local eye = Cutscene.sample(beat, 0)
+		local first = beat.keys[1].eye
+		t.expect(
+			eye.x == first.x and eye.y == first.y and eye.z == first.z,
+			"starts on the first key"
+		)
+		local mid = Cutscene.sample(beat, (beat.keys[1].at + beat.keys[2].at) / 2)
+		t.expect(math.abs(mid.y - (beat.keys[1].eye.y + beat.keys[2].eye.y) / 2) < 1e-6)
+		local early = Cutscene.sample(beat, 0.1) -- sine in-out: slow off the key
+		t.expect(early.y - beat.keys[1].eye.y < (beat.keys[2].eye.y - beat.keys[1].eye.y) * 0.1)
+		t.expect(Cutscene.sample(beat, 99) == beat.keys[#beat.keys].eye, "holds the end")
+	end)
+	t.test("the keep drops into place; the bars ease in and out", function()
+		local keep = Cutscene.BEATS.keep
+		t.expect(Cutscene.drop(keep, 0) == keep.drop.height and Cutscene.drop(keep, 4) == 0)
+		t.expect(Cutscene.drop(keep, 1) > Cutscene.drop(keep, 2), "sinks")
+		t.expect(Cutscene.drop(Cutscene.BEATS.rebirth, 0) == 0, "no drop")
+		t.expect(Cutscene.bars(keep, 0) == 0 and Cutscene.bars(keep, 2) == 1)
+		t.expect(Cutscene.bars(keep, 0.1) < 1 and Cutscene.bars(keep, 5.4) < 1)
+		t.expect(Cutscene.bars(keep, 5.5) == 0, "gone at the end")
+	end)
+	t.test("captions read mid-beat, and every cue lands inside its beat", function()
+		local keep = Cutscene.BEATS.keep
+		t.expect(Cutscene.caption(keep, 0.2) == nil and Cutscene.caption(keep, 5.3) == nil)
+		t.expect(Cutscene.caption(keep, 2) == Cutscene.TEXT.keep)
+		for id, beat in Cutscene.BEATS do
+			for _, cue in beat.cues or {} do
+				t.expect(cue.at > 0 and cue.at < beat.length, id)
+			end
 		end
-	)
-
-	t.test("reduced motion keeps beats and captions but cuts", function()
-		local path = Cutscene.reduced(PATH)
-		t.expect(Cutscene.validate(path))
-		t.expect(Cutscene.duration(path) == Cutscene.duration(PATH), "the same length")
-		local first = Cutscene.sample(path, 1.9)
-		t.expect(first.eye.y == 100 and first.caption == "Hello", "no glide: the first shot holds")
-		t.expect(Cutscene.sample(path, 2).eye.y == 50, "then a hard cut")
-		t.expect(PATH.keys[3].ease == "Linear", "the original path is untouched")
 	end)
-
-	t.test("validate rejects bad paths; ids list the intro and every paid zone", function()
-		t.expect(not Cutscene.validate({ id = "x", keys = {}, hold = 0 }))
-		local late = { { t = 1, eye = HUB, look = HUB } }
-		t.expect(not Cutscene.validate({ id = "x", keys = late, hold = 0 }))
-		local back = { { t = 0, eye = HUB, look = HUB }, { t = 0, eye = HUB, look = HUB } }
-		t.expect(not Cutscene.validate({ id = "x", keys = back, hold = 0 }))
-		local odd =
-			{ { t = 0, eye = HUB, look = HUB }, { t = 1, eye = HUB, look = HUB, ease = "Wobble" } }
-		t.expect(not Cutscene.validate({ id = "x", keys = odd, hold = 0 }))
-		t.expect(not Cutscene.validate({
-			id = "x",
-			keys = { { t = 0, eye = HUB, look = HUB } },
-			hold = -1,
-		}))
-		local ids = Cutscene.ids({ zones = { { id = "meadow" }, { id = "cliffs" } } })
-		t.expect(#ids == 2 and ids[1] == "intro" and ids[2] == "zone_cliffs")
+	t.test("reduced motion: one still frame, no drop, bars and caption up at once", function()
+		local keep = Cutscene.BEATS.keep
+		t.expect(Cutscene.length(keep, true) == Cutscene.REDUCED)
+		t.expect(Cutscene.sample(keep, 0, true) == keep.keys[#keep.keys].eye)
+		t.expect(Cutscene.drop(keep, 0, true) == 0 and Cutscene.bars(keep, 0, true) == 1)
+		t.expect(Cutscene.caption(keep, 0, true) == Cutscene.TEXT.keep)
 	end)
 end
