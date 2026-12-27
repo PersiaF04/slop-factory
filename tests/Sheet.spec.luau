@@ -42,4 +42,22 @@ return function(t)
 		t.expect(Sheet.HANDLE.hit >= 44 and Sheet.HANDLE.tabWidth < 100)
 		t.expect(Sheet.DISMISS > 0 and Sheet.DISMISS < 0.5 and Sheet.RUBBER < 1)
 	end)
+
+	t.test("the client mounts PanelSheet once every menu card is registered", function()
+		local fs = require("@lune/fs")
+		local Motion = require("../templates/simulator/src/client/ui/Motion")
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local exclusive = string.find(client, "Panels.exclusive(roots", 1, true)
+		local mount =
+			string.find(client, "require(script.ui.PanelSheet).mount(env, roots)", 1, true)
+		t.expect(exclusive and mount and mount > exclusive, "mounted after the last root")
+		local view = fs.readFile("templates/simulator/src/client/ui/PanelSheet.luau")
+		for name in string.gmatch(view, 'motion%.tween%([^,]+, "(%a+)"') do
+			t.expect((Motion.PRESET :: any)[name], `no Motion preset {name}`)
+		end
+		t.expect(
+			string.find(view, `UDim2.new(0.5, 0, 0, {Sheet.HANDLE.hit})`, 1, true),
+			"44 pt strip"
+		)
+	end)
 end
