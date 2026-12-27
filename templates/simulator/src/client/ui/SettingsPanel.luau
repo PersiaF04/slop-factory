@@ -1,10 +1,11 @@
 --!strict
--- SettingsPanel (#1567, beta epic #1562): the paper Settings card's control rows — music and
--- SFX volume sliders, the hide-kites toggles, and a Reset camera action. Rows come from
+-- SettingsPanel (#1567, beta epic #1562): the paper Settings card's extra control rows —
+-- music and SFX volume sliders and a Reset camera action. Rows come from
 -- SettingsSlider and SettingsControls; this module only stacks them and fans `apply`
--- out. The reduced-motion and Lite/Full rows already live in the card's existing
--- accessibility rows, so they are not duplicated here. Every interactive is Selectable
--- and the root is a SelectionGroup, so a gamepad can land on the card and move row to row.
+-- out. Reduced motion, Lite/Full and the kite views (otherKites / myKite, #1170) already
+-- live in the card's accessibility rows, so they are not duplicated here. Every
+-- interactive is Selectable and the root is a SelectionGroup, so a gamepad can land on
+-- the card and move row to row.
 --
 --   local panel = SettingsPanel.mount({ rbx = env.rbx, theme = Theme, parent = settingsList,
 --     send = function(k, v) remotes.SetAccessibility:FireServer(k, v) end,
@@ -19,11 +20,7 @@ local SettingsPanel = {}
 SettingsPanel.STRINGS = table.freeze({
 	music = "Music",
 	sfx = "Sound",
-	hideKites = "Hide other kites",
-	hideOwnKite = "Hide my kite gliding",
 	resetCamera = "Reset camera",
-	on = "On",
-	off = "Off",
 })
 export type Strings = typeof(SettingsPanel.STRINGS)
 
@@ -54,7 +51,6 @@ function SettingsPanel.mount(opts: Opts): any
 	list.SortOrder = rbx.Enum.SortOrder.LayoutOrder
 	list.Parent = root
 
-	local words = { on = strings.on, off = strings.off }
 	local sliders = {
 		music = SettingsSlider.new(opts, {
 			parent = root,
@@ -71,27 +67,9 @@ function SettingsPanel.mount(opts: Opts): any
 			send = opts.send,
 		}),
 	}
-	local toggles = {
-		hideKites = SettingsControls.toggle(opts, {
-			parent = root,
-			order = 3,
-			key = "hideKites",
-			label = strings.hideKites,
-			send = opts.send,
-			words = words,
-		}),
-		hideOwnKite = SettingsControls.toggle(opts, {
-			parent = root,
-			order = 4,
-			key = "hideOwnKite",
-			label = strings.hideOwnKite,
-			send = opts.send,
-			words = words,
-		}),
-	}
 	SettingsControls.action(opts, {
 		parent = root,
-		order = 5,
+		order = 3,
 		key = "resetCamera",
 		label = strings.resetCamera,
 		onPress = opts.resetCamera,
@@ -103,8 +81,6 @@ function SettingsPanel.mount(opts: Opts): any
 		apply = function(settings: any)
 			sliders.music.show(settings.music)
 			sliders.sfx.show(settings.sfx)
-			toggles.hideKites.show(settings.hideKites == true)
-			toggles.hideOwnKite.show(settings.hideOwnKite == true)
 		end,
 	})
 end
