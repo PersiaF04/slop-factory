@@ -218,8 +218,15 @@ local motion = require(script.ui.Motion).new({
 	TweenInfo = TweenInfo,
 	Enum = Enum,
 	Instance = Instance,
+	Spring = require(ReplicatedStorage.Framework.Spring),
 	reducedMotion = function()
 		return GuiService.ReducedMotionEnabled or settings.reducedMotion
+	end,
+	onStep = function(fn)
+		local c = game:GetService("RunService").PreRender:Connect(fn)
+		return function()
+			c:Disconnect()
+		end
 	end,
 })
 local env = {
