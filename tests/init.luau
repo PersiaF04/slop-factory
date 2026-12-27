@@ -449,6 +449,7 @@ local SPECS = {
 	PullBanner = require("./PullBanner.spec"),
 	RareBanner = require("./RareBanner.spec"),
 	MiniMap = require("./MiniMap.spec"),
+	MapPins = require("./MapPins.spec"),
 }
 
 local passed, failed = 0, 0

@@ -77,6 +77,7 @@ Analytics.CUSTOM = {
 	"PadNavStarted", -- gamepad navigation (#1195): a session on a pad, cards opened, B closes
 	"PadCardOpened",
 	"PadBackClosed",
+	"MiniMapShown",
 }
 -- Each session also logs 1 to the band its length falls in (`upTo` seconds, exclusive), so the
 -- nightly verdict (tools/analytics) can count bounces before 180 s and find the median band.
