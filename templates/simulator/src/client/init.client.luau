@@ -270,10 +270,11 @@ game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition
 	place = function(card)
 		Fit.apply(card, Slots.zoneCard)
 	end,
-	height = function()
+	position = function()
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		return root and root.Position.Y
+		return root and root.Position
 	end,
+	pads = require(ReplicatedStorage.Simulator.SkyBands).pads(workspace:GetAttributes()),
 	delay = task.delay,
 	rbx = env.rbx,
 }).step)
