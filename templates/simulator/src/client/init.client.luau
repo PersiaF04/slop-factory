@@ -49,6 +49,9 @@ local Ui = require(ReplicatedStorage.Framework.Ui)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 
+-- Kite strings and tail streamers in every place, the AFK and dune ones too (#1143).
+require(script.KiteWorld).mount(Device)
+
 -- Kite Rush AFK (#972): when spec publish.afkPlaceId names this place the client runs the
 -- island HUD and returns — the main game's panels, remotes and loops stay off.
 if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
@@ -177,11 +180,13 @@ local env = {
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
-	reducedMotion = function()
-		return settings.reducedMotion
+	reducedMotion = function() -- the Motion gate: reduced motion (device or setting) or Lite
+		return not motion.enabled()
 	end,
 	motion = motion,
 	layers = layers,
+	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
+	effectsRow = nil :: any,
 	fx = require(script.ui.FxPool).new({
 		Instance = Instance,
 		motion = motion,
@@ -200,6 +205,7 @@ local env = {
 		end,
 		delay = task.delay,
 	}),
+	kite = require(script.KiteWorld).use(motion), -- env.kite.tug(0..1) on a tap (#1137)
 }
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
@@ -250,19 +256,40 @@ local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), fu
 	return settings
 end)
 local applyHints = function() end -- set once the goal rail and hint exist
+-- The one AccessibilitySync listener (a join push queued before we connect reaches only the
+-- first): it hands each sync to the panel rows and the Effects row too (#1146).
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 	sfx.sync()
 	applyHints()
+	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
+		env.access.sync(next)
+		env.effectsRow.apply(next)
+	end
 end)
-local access =
+env.access =
 	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
+local access = env.access
+-- Effects: Auto / Full / Lite in the Settings card, resolved into Motion.setLite (#1146).
+env.effectsRow = require(script.ui.EffectsRow).mount({
+	parent = access.root,
+	remotes = remotes,
+	effects = require(ReplicatedStorage.Simulator.Effects),
+	motion = motion,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
+	quality = UserSettings():GetService("UserGameSettings"),
+})
+access.sync(settings)
+env.effectsRow.apply(settings)
+-- Feedback's bursts spend FxPool's particle budget; its punch and bounce follow Motion (#1146).
+Feedback.use({ particles = env.fx.particles, enabled = motion.enabled })
 
 -- A light breeze flutters the menu kites on their strings; a rising GustCombo stiffens it.
 -- Only decorative pieces register — cards never sway. Reduced motion freezes them still.
 if kiteModule then
 	game:GetService("RunService").RenderStepped:Connect(function()
-		if settings.reducedMotion then
+		if not motion.enabled() then -- reduced motion or Effects: Lite (#1146)
 			return
 		end
 		local wind = math.clamp(0.35 + (player:GetAttribute("GustCombo") or 0) / 24, 0, 1)
@@ -403,7 +430,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local windClock = 0
 		game:GetService("RunService").Heartbeat:Connect(function(dt)
-			if settings.reducedMotion or #cords == 0 then
+			if not motion.enabled() or #cords == 0 then
 				return
 			end
 			windClock += dt
@@ -1141,22 +1168,22 @@ if kiteModule then
 	roots.kites = kiteCard
 	local kiteBody = section(kiteList, 1)
 
-	-- The tier's model in a ViewportFrame, framed to fill it; the kite glyph when a tier has
-	-- no mesh yet, so the row still previews.
-	local function kitePreview(parent: Instance, tier: any): Frame
+	-- The next tier's model in a ViewportFrame, framed to fill it; the kite glyph for the other
+	-- tiers and one with no mesh yet, so every row still previews.
+	local function kitePreview(parent: Instance, tier: any, live: boolean): Frame
 		local frame = make("Frame", {
 			Size = UDim2.new(0, 72, 0.86, 0), -- 72 px in the 84 px row
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 8, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
 			BackgroundTransparency = 1,
 		}, parent)
+		-- FxPool's one live ViewportFrame previews the next kite; the rest show the glyph (#1146).
 		local source = tier.mesh and kiteStore and kiteStore:FindFirstChild(tier.mesh)
-		if source then
-			local view = make(
-				"ViewportFrame",
-				{ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 },
-				frame -- its own row (it was the codes row's Redeem holder, which piled up kites)
-			)
+		local view = source and live and env.fx.lease("viewport")
+		if source and view then
+			view:ClearAllChildren() -- a reused lease keeps its last kite
+			view.Size, view.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+			view.Parent = frame -- its own row (it was the codes row's Redeem holder)
 			local world = make("WorldModel", {}, view)
 			source:Clone().Parent = world
 			local pivot, size = source:GetBoundingBox()
@@ -1198,7 +1225,7 @@ if kiteModule then
 		if state == "later" then
 			row.BackgroundTransparency = 0.55
 		end
-		local preview = kitePreview(row, tier)
+		local preview = kitePreview(row, tier, state == "next")
 		if state == "later" then
 			preview.BackgroundTransparency = 0.4
 		end
@@ -1236,6 +1263,11 @@ if kiteModule then
 	end
 
 	renderKites = function()
+		for _, node in kiteBody:GetDescendants() do -- the live preview goes back to FxPool
+			if node:IsA("ViewportFrame") then
+				env.fx.release(node)
+			end
+		end
 		for _, child in kiteBody:GetChildren() do
 			if child:IsA("GuiObject") then
 				child:Destroy()
@@ -3075,7 +3107,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					{ target = trainButton, settings = settings, pitch = burst.pitch, quiet = true }
 				Feedback.play(gui, "Perfect", burst.kind, opts)
 				-- The screen-edge wind burst: a white rim that widens as the streak climbs, then fades.
-				local edge = Gust.edge(combo, settings.reducedMotion)
+				local edge = Gust.edge(combo, not motion.enabled())
 				local camera = workspace.CurrentCamera
 				if edge and camera then
 					local view = camera.ViewportSize

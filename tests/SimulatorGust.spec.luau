@@ -181,8 +181,8 @@ return function(t)
 			t.expect(Gust.edge(5, true) == nil, "reduced motion: no rim")
 			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
 			t.expect(
-				client:find("Gust.edge(combo, settings.reducedMotion)", 1, true) ~= nil,
-				"wired"
+				client:find("Gust.edge(combo, not motion.enabled())", 1, true) ~= nil,
+				"wired to the Motion gate: reduced motion or Effects: Lite (#1146)"
 			)
 		end
 	)
