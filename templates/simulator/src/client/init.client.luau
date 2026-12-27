@@ -1742,10 +1742,12 @@ end)
 
 -- Index panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
 local petsHeading = heading(petsPanel, 0, "Your critters - tap to equip")
-local pets = section(petsPanel, 1)
+-- #1141: one live preview (the epic's single-viewport budget) above the floating grid.
+local petPreview = section(petsPanel, 1)
+local pets = section(petsPanel, 2)
 grid(pets)
 local items, trade, seenSync = {}, nil, false
-local trading = section(petsPanel, 2)
+local trading = section(petsPanel, 3)
 local theirs = make("TextLabel", {
 	Size = UDim2.new(1, 0, 0, 44),
 	TextScaled = true,
@@ -1784,6 +1786,93 @@ local function refreshPets()
 		copies[item.id] = (copies[item.id] or 0) + 1
 	end
 	table.clear(windSways.pets)
+	-- The tapped critter spins on a slow turntable; the selected uid rides on a frame
+	-- attribute so it survives re-syncs without spending a chunk local. First equipped
+	-- (else first owned) is the default pick; cells keep the static thumbnail (a ViewportFrame
+	-- per cell would blow the single-viewport budget).
+	local petStore = ReplicatedStorage:FindFirstChild("PetMeshes")
+	local orbitSway: ((number, number) -> ())?
+	local previewView: any = nil -- the leased ViewportFrame (env.fx returns it to the pool)
+	local function renderPreview()
+		if orbitSway then -- the old viewport is gone: stop driving its camera
+			local i = table.find(windSways.pets, orbitSway)
+			if i then
+				table.remove(windSways.pets, i)
+			end
+			orbitSway = nil
+		end
+		if previewView then
+			env.fx.release(previewView)
+			previewView = nil
+		end
+		for _, child in petPreview:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local uid = pets:GetAttribute("SelectedUid") :: any
+		if not (uid and items[uid]) then
+			uid = nil
+			for k, it in items do
+				if it.equipped then
+					uid = k
+					break
+				end
+			end
+			uid = uid or next(items)
+		end
+		local item = uid and items[uid]
+		if not item then
+			return
+		end
+		local name = Rules.petName(Config, item.id)
+		local pet = Rules.pet(Config, item.id)
+		local hex = if pet
+			then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
+			else HUE.pets
+		local source = petStore and petStore:FindFirstChild(item.id)
+		local view = source and env.fx.lease("viewport") or nil -- budget: one live viewport
+		if view then
+			for _, c in view:GetChildren() do -- pooled: drop the last model and camera
+				c:Destroy()
+			end
+			view.Size = UDim2.new(0.4, 0, 0, 110)
+			view.BackgroundTransparency = 1
+			view.Parent = petPreview
+			previewView = view
+			local world = make("WorldModel", {}, view)
+			source:Clone().Parent = world
+			local pivot, size = source:GetBoundingBox()
+			local away = math.max(size.X, size.Y, size.Z)
+			local cam = Instance.new("Camera")
+			cam.Parent = view
+			view.CurrentCamera = cam
+			orbitSway = function(t: number, _wind: number)
+				local a = t * 0.9
+				cam.CFrame = CFrame.lookAt(
+					pivot.Position + Vector3.new(math.sin(a) * away, away * 0.5, math.cos(a) * away),
+					pivot.Position
+				)
+			end
+			table.insert(windSways.pets, orbitSway)
+		else
+			local glyph = make("TextLabel", {
+				Size = UDim2.new(1, 0, 0, 110),
+				BackgroundTransparency = 1,
+				TextScaled = true,
+				TextColor3 = Color3.fromHex(hex),
+			}, petPreview)
+			glyph.Text = string.upper(name:sub(1, 1))
+			make("UITextSizeConstraint", { MaxTextSize = 72 }, glyph)
+		end
+		make("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 24),
+			BackgroundTransparency = 1,
+			TextScaled = true,
+			Text = pet and (name .. " · " .. pet.rarity) or name,
+		}, petPreview)
+	end
+	renderPreview()
 	for uid, item in items do
 		local offered = trade and table.find(trade.mine, uid)
 		local name = Rules.petName(Config, item.id)
@@ -1802,6 +1891,8 @@ local function refreshPets()
 			favourite = item.form ~= nil or item.enchant ~= nil,
 			count = copies[item.id],
 			onTap = function()
+				pets:SetAttribute("SelectedUid", uid)
+				renderPreview()
 				if not trade then
 					remotes.Equip:FireServer(uid, not item.equipped)
 					return
