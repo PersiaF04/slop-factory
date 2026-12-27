@@ -73,7 +73,8 @@ function LevelUp.plan(o: {
 	local gained = math.floor(o.bonus * 100 * (o.to - o.from) + 0.5)
 	local chips = { string.format(LevelUp.TEXT.perTap, gained, o.currency) }
 	local newest
-	for _, tier in o.tiers or {} do
+	local tiers: { { at: number, name: string } } = o.tiers or {}
+	for _, tier in tiers do
 		if tier.at > o.from and tier.at <= o.to then
 			newest = tier -- tiers climb in order: the last one crossed is the kite now flown
 		end

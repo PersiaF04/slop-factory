@@ -171,13 +171,14 @@ function Patchwork.save(items: { any }, props: { string }): () -> ()
 	end
 end
 
--- The storm while the event is on: dusk light, a purple haze with a green horizon, a grade.
+-- The storm while the event is on: evening light, a violet haze with a green horizon and a
+-- light grade, toned so the world's own colours still read on a phone (#1168).
 Patchwork.SKY = {
-	lighting = { ClockTime = 19.5, Brightness = 1.6 },
-	atmosphere = { Density = 0.45, Haze = 3, Glare = 0.4 },
-	haze = { 150, 90, 205 },
-	horizon = { 80, 210, 120 },
-	grade = { tint = { 225, 205, 255 }, Contrast = 0.2, Saturation = 0.25 },
+	lighting = { ClockTime = 17.6, Brightness = 2.2 },
+	atmosphere = { Density = 0.3, Haze = 2, Glare = 0.3 },
+	haze = { 176, 140, 220 },
+	horizon = { 110, 215, 140 },
+	grade = { tint = { 242, 234, 255 }, Contrast = 0.12, Saturation = 0.1 },
 }
 Patchwork.SEAM = { { 120, 255, 140 }, { 190, 90, 255 } } -- neon stitches, alternating
 
