@@ -104,4 +104,106 @@ function Defence.spawnList(wave: number): { { any } }
 	return list
 end
 
+Defence.REWARD_PER_WAVE = 15 -- run reward: wave reached times this many Breeze
+Defence.TICKET_WAVES = { 10, 20, 30 } -- a critter egg ticket at each milestone
+Defence.TITLE_WAVE = 30 -- clearing the last tuned wave grants the run title
+
+-- Towers are critter species, attacking in their look's style (issue names the four).
+-- `kind` drives Defence.hits; `air` towers can see flying drones.
+Defence.TOWERS = {
+	gale_moth = { kind = "slow", dps = 6, range = 8, slow = 0.3, slowFor = 1.5, air = true },
+	thunder_ray = { kind = "chain", dps = 14, range = 9, chain = 3, falloff = 0.5, air = true },
+	puff_sprite = { kind = "splash", dps = 9, range = 7, radius = 2.5 },
+	leaf_glider = { kind = "single", dps = 10, range = 14 },
+}
+
+-- A tower's damage per second: its species table scaled by the critter's level and the
+-- collection rarity bonus (the same multiplier pets show as `bonus`).
+function Defence.towerDps(towerId: string, level: number, rarityBonus: number): number
+	local tower = Defence.TOWERS[towerId]
+	if not tower then
+		return 0
+	end
+	return tower.dps * (1 + 0.1 * math.max(level - 1, 0)) * (1 + rarityBonus)
+end
+
+-- One volley from a tower: which drones in `pack` take it and for how much. `pack` entries
+-- carry `dist` (studs from the tower), `flying`, and for splash maths `fromTarget` (studs
+-- from the struck drone). Returns `{ { enemy, damage, slow? } }` in strike order.
+function Defence.hits(towerId: string, target: any, pack: { any }): { any }
+	local tower = Defence.TOWERS[towerId]
+	if not tower or (target.flying and not tower.air) then
+		return {}
+	end
+	if tower.kind == "slow" then
+		return { { enemy = target, damage = tower.dps, slow = { tower.slow, tower.slowFor } } }
+	end
+	if tower.kind == "chain" then
+		local struck = { { enemy = target, damage = tower.dps } }
+		local chained = 1
+		for _, enemy in pack do
+			if chained >= tower.chain then
+				break
+			end
+			if
+				enemy ~= target
+				and enemy.dist <= tower.range
+				and not (enemy.flying and not tower.air)
+			then
+				chained += 1
+				table.insert(
+					struck,
+					{ enemy = enemy, damage = tower.dps * tower.falloff ^ chained }
+				)
+			end
+		end
+		return struck
+	end
+	if tower.kind == "splash" then
+		local struck = {}
+		for _, enemy in pack do
+			local inRadius = enemy == target or (enemy.fromTarget or math.huge) <= tower.radius
+			if inRadius and not (enemy.flying and not tower.air) then
+				table.insert(struck, { enemy = enemy, damage = tower.dps })
+			end
+		end
+		return struck
+	end
+	return { { enemy = target, damage = tower.dps } } -- leaf glider: one long bolt
+end
+
+-- Apply one strike's damage to a drone's state: `shield` soaks before `armour` trims every
+-- hit, then `hp` drops. Returns the hull damage that actually landed (for pooling and fx).
+function Defence.apply(enemy: any, amount: number): number
+	if (enemy.shield or 0) > 0 then
+		local soak = math.min(enemy.shield, amount)
+		enemy.shield -= soak
+		amount -= soak
+	end
+	local dealt = math.max(0, amount - (enemy.armour or 0))
+	enemy.hp -= dealt
+	return dealt
+end
+
+-- Run rewards by the wave reached, server-authoritative: Breeze for every wave held, an
+-- egg ticket at each TICKET_WAVES milestone, and the title for clearing the tuned set.
+function Defence.reward(wave: number): { breeze: number, ticket: boolean, title: boolean }
+	return {
+		breeze = wave * Defence.REWARD_PER_WAVE,
+		ticket = table.find(Defence.TICKET_WAVES, wave) ~= nil,
+		title = wave >= Defence.TITLE_WAVE,
+	}
+end
+
+-- In-run economy: placing costs by species power, upgrading to the next level costs more
+-- the higher it climbs. Both are in-run Breeze, never the save's wallet.
+function Defence.placementCost(towerId: string, speciesBonus: number): number
+	local tower = Defence.TOWERS[towerId]
+	return tower and math.floor(40 + 60 * (speciesBonus or 0)) or math.huge
+end
+
+function Defence.upgradeCost(towerId: string, level: number): number
+	return Defence.TOWERS[towerId] and 30 * (level + 1) or math.huge
+end
+
 return Defence
