@@ -1,17 +1,20 @@
 --!strict
 -- The tabbed Shop (#1176): a sticky strip of paper tabs (Upgrades, Eggs, Zones, Boosts) over
--- the Shop card's list, and one page per tab. Rules live in shared/ShopTabs; this only draws
--- them, and the server still decides every purchase. Built once in init.client.luau as env.shop:
+-- the Shop card's list, one page per tab, a red badge counting what can be bought now on
+-- each, and a scroll that settles on the nearest card. Rules live in shared/ShopTabs; this
+-- only draws them, and the server still decides every purchase. Built once as env.shop:
 --
 --   env.shop = ShopPanel.mount(env, { list = shop, rules = ShopTabs, tokens = Tokens, Font = Font,
 --     phone = Device.read().smallScreen, delay = task.delay, on = on })
 --   -- on(inst, "Activated" or a property name, fn) connects the signal (a spec fires it).
 --   env.shop.add(upgradeItem.row, "upgrade")      -- the row moves onto its tab's page
 --   env.shop.add(odds, "odds", 3)                 -- a whole section, after the egg card
+--   env.shop.mark(upgradeItem.row, "affordable")  -- the tab badges recount
 
 local ShopPanel = {}
 
 ShopPanel.TAB_HEIGHT = 48 -- px: over the 44 pt touch floor
+ShopPanel.SETTLE = 0.2 -- s a scroll must rest before it snaps
 
 function ShopPanel.mount(env: any, o: any)
 	local r, motion, tk, ShopTabs = env.rbx, env.motion, o.tokens, o.rules
@@ -47,7 +50,8 @@ function ShopPanel.mount(env: any, o: any)
 	strip.Parent = list.Parent
 
 	local shop = { tab = "upgrades" }
-	local tabs: { [string]: any }, pages: { [string]: any } = {}, {}
+	local tabs: { [string]: any }, pages: { [string]: any }, badges: { [string]: any } = {}, {}, {}
+	local cards: { [any]: any } = {} -- card -> { tab, state }; an added node carries its tab as ShopTab
 	local function paintTabs()
 		for name, b in tabs do
 			local on = name == shop.tab
@@ -77,7 +81,17 @@ function ShopPanel.mount(env: any, o: any)
 		local edge = r.Instance.new("UIStroke") -- the cut edge of the paper tab
 		edge.ApplyStrokeMode, edge.Color = r.Enum.ApplyStrokeMode.Border, hex("ink")
 		edge.Thickness, edge.Parent = tk.stroke.regular, b
-		b.Parent = strip
+		local badge = r.Instance.new("TextLabel")
+		badge.Name, badge.Visible, badge.ZIndex = "Badge", false, 14
+		badge.AnchorPoint, badge.Position = r.Vector2.new(0.5, 0.5), UDim2.new(1, -4, 0, 4) -- device-check: ignore (a corner badge on its tab)
+		badge.Size = UDim2.fromOffset(24, 24) -- device-check: ignore (a badge, not a touch target)
+		badge.BackgroundColor3, badge.TextColor3 = hex("close"), hex("chalk")
+		badge.FontFace, badge.TextSize = tk.font("number", o.Font, r.Enum), tk.size("label", true)
+		local round = r.Instance.new("UICorner")
+		round.CornerRadius, round.Parent = r.UDim.new(1, 0), badge
+		local ring = r.Instance.new("UIStroke")
+		ring.Color, ring.Thickness, ring.Parent = hex("ink"), tk.stroke.hairline, badge
+		badge.Parent, b.Parent = b, strip
 		motion.press(b)
 		o.on(b, "Activated", function()
 			shop.show(name)
@@ -88,7 +102,7 @@ function ShopPanel.mount(env: any, o: any)
 		local stack = r.Instance.new("UIListLayout")
 		stack.Padding, stack.SortOrder = r.UDim.new(0, 10), r.Enum.SortOrder.LayoutOrder
 		stack.Parent, page.Parent = page, list
-		tabs[name], pages[name] = b, page
+		tabs[name], pages[name], badges[name] = b, page, badge
 	end
 
 	-- Move a row (or a whole section) onto the page of the tab that sells `kind`; `order`
@@ -100,6 +114,69 @@ function ShopPanel.mount(env: any, o: any)
 		node.LayoutOrder = order or node.LayoutOrder
 	end
 
+	-- A card's new state: the badges recount what can be bought on each tab.
+	function shop.mark(node: any, state: string)
+		local at = node
+		while at and not at:GetAttribute("ShopTab") do
+			at = at.Parent -- a row inside an added section
+		end
+		cards[node] = { tab = if at then at:GetAttribute("ShopTab") else shop.tab, state = state }
+		local all = {}
+		for _, c in cards do
+			table.insert(all, c)
+		end
+		local count = ShopTabs.badges(all)
+		for name, badge in badges do
+			badge.Visible, badge.Text = (count[name] or 0) > 0, tostring(count[name] or 0)
+		end
+	end
+
+	-- A scroll at rest settles on the nearest card top, just under the strip.
+	local settled, moves = true, 0
+	local function snap()
+		local y0 = list.AbsolutePosition.Y - list.CanvasPosition.Y + pad.PaddingTop.Offset
+		local tops = {}
+		local function collect(parent: any)
+			for _, child in parent:GetChildren() do
+				if child:IsA("GuiObject") and child.Visible then
+					if
+						child:GetAttribute("ShopCard")
+						or not child:FindFirstChildOfClass("UIListLayout")
+					then
+						table.insert(tops, child.AbsolutePosition.Y - y0)
+					else
+						collect(child) -- a section: its rows
+					end
+				end
+			end
+		end
+		collect(pages[shop.tab])
+		local max = list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y
+		local y = ShopTabs.snap(list.CanvasPosition.Y, tops, max)
+		if math.abs(y - list.CanvasPosition.Y) >= 1 then
+			settled = false -- our own glide must not schedule another snap
+			local glide = motion.tween(list, "fade", { CanvasPosition = r.Vector2.new(0, y) })
+			if glide then
+				glide.Completed:Once(function()
+					settled = true
+				end)
+			else
+				settled = true -- gated: it jumped there
+			end
+		end
+	end
+	o.on(list, "CanvasPosition", function()
+		if not settled then
+			return
+		end
+		moves += 1
+		local mine = moves
+		o.delay(ShopPanel.SETTLE, function()
+			if mine == moves and settled then
+				snap()
+			end
+		end)
+	end)
 	paintTabs()
 	return shop
 end

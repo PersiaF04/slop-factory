@@ -75,6 +75,44 @@ function Png.encode(
 		.. chunk("IEND", "")
 end
 
+-- RGBA variant (colour type 6): `pixel(x, y)` returns r, g, b, a — for art with a torn or
+-- die-cut silhouette that needs real transparency (the #1134 paper panel).
+function Png.encodeAlpha(
+	width: number,
+	height: number,
+	pixel: (number, number) -> (number, number, number, number)
+): string
+	local raw = buffer.create((width * 4 + 1) * height)
+	local at = 0
+	for y = 0, height - 1 do
+		buffer.writeu8(raw, at, 0)
+		at += 1
+		for x = 0, width - 1 do
+			local r, g, b, a = pixel(x, y)
+			buffer.writeu8(raw, at, r)
+			buffer.writeu8(raw, at + 1, g)
+			buffer.writeu8(raw, at + 2, b)
+			buffer.writeu8(raw, at + 3, a)
+			at += 4
+		end
+	end
+	local bytes = buffer.tostring(raw)
+	local blocks = { "\120\1" }
+	for start = 1, math.max(#bytes, 1), 65535 do
+		local block = string.sub(bytes, start, start + 65534)
+		local final = if start + 65535 > #bytes then 1 else 0
+		table.insert(
+			blocks,
+			string.pack("<BI2I2", final, #block, bit32.bnot(#block) % 65536) .. block
+		)
+	end
+	table.insert(blocks, string.pack(">I4", adler32(bytes)))
+	return "\137PNG\r\n\26\n"
+		.. chunk("IHDR", string.pack(">I4I4BBBBB", width, height, 8, 6, 0, 0, 0))
+		.. chunk("IDAT", table.concat(blocks))
+		.. chunk("IEND", "")
+end
+
 local function hex(color: string): (number, number, number)
 	return tonumber(string.sub(color, 2, 3), 16) :: number,
 		tonumber(string.sub(color, 4, 5), 16) :: number,
@@ -98,6 +136,49 @@ function Png.themeArt(width: number, height: number, primary: string, accent: st
 		return math.floor(r1 + (r2 - r1) * t),
 			math.floor(g1 + (g2 - g1) * t),
 			math.floor(b1 + (b2 - b1) * t)
+	end)
+end
+
+-- A torn edge's wobble at position t (0..1 along an edge); layered sines read as ripped
+-- paper without a noise table. Deterministic so the art is reproducible.
+local function jag(t: number, seed: number): number
+	return math.sin(t * 23 + seed) * 6
+		+ math.sin(t * 57 + seed * 2) * 4
+		+ math.sin(t * 11 + seed * 3) * 7
+end
+
+-- The #1134 torn-paper panel: a paper sheet with a jagged alpha silhouette — ink where the
+-- tear is, a kraft rim just inside, paper fill with faint fibre striations. The 48 px
+-- border is the fixed 9-slice corner region (client/ui/PaperPanel.SLICE), so the torn band
+-- (TORN px ± the jag amplitude 17) must stay inside it.
+Png.TORN = 24
+function Png.tornPaper(
+	width: number,
+	height: number,
+	paper: string,
+	kraft: string,
+	ink: string
+): string
+	local pr, pg, pb = hex(paper)
+	local kr, kg, kb = hex(kraft)
+	local ir, ig, ib = hex(ink)
+	local m = Png.TORN
+	return Png.encodeAlpha(width, height, function(x, y)
+		local top = m + jag(x / width, 1)
+		local bottom = height - m - jag(x / width, 2)
+		local left = m + jag(y / height, 3)
+		local right = width - m - jag(y / height, 4)
+		if y < top or y > bottom or x < left or x > right then
+			return 0, 0, 0, 0 -- outside the torn sheet
+		end
+		local d = math.min(y - top, bottom - y, x - left, right - x)
+		if d < 2.5 then
+			return ir, ig, ib, 255 -- the inked tear itself
+		elseif d < 10 then
+			return kr, kg, kb, 255 -- shadowed kraft rim
+		end
+		local fibre = math.floor((math.sin(y * 0.9) + math.sin(y * 0.23 + 1.7)) * 2 + 0.5)
+		return math.min(pr + fibre, 255), math.min(pg + fibre, 255), math.min(pb + fibre, 255), 255
 	end)
 end
 

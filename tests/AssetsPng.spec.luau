@@ -43,4 +43,43 @@ return function(t)
 		r, g, b = pixelAt(png, 200, 0, 0)
 		t.expect(r == 0x84 and g == 0x5e and b == 0xf7, "primary at the top")
 	end)
+
+	t.test("tornPaper writes RGBA with a transparent torn silhouette and an ink edge", function()
+		local W = 256 -- the real plan size; TORN is proportioned for it
+		local png = Png.tornPaper(W, W, "#fff3d6", "#c99a62", "#1e223c")
+		local _, _, _, colour = string.unpack(">I4I4BB", png, 17)
+		t.expect(colour == 6, "RGBA (colour type 6)")
+		local function rgba(x: number, y: number): (number, number)
+			-- Same stored-block walk, 4 bytes per pixel.
+			local length = string.unpack(">I4", png, 34)
+			local idat = string.sub(png, 42, 41 + length)
+			local raw, at = {}, 3
+			while at < #idat - 4 do
+				local final, size = string.unpack("<BI2", idat, at)
+				table.insert(raw, string.sub(idat, at + 5, at + 4 + size))
+				at += 5 + size
+				if final == 1 then
+					break
+				end
+			end
+			local bytes = table.concat(raw)
+			local offset = y * (W * 4 + 1) + 1 + x * 4
+			return string.byte(bytes, offset + 1), string.byte(bytes, offset + 4)
+		end
+		local _, corner = rgba(0, 0)
+		local r, centre = rgba(128, 128)
+		t.expect(corner == 0, "the corner is outside the torn sheet")
+		t.expect(r >= 0xf0 and centre == 255, `paper fill at centre ({r})`)
+		-- The silhouette sits inside TORN + max jag (17): the topmost opaque pixel of the
+		-- centre column is under 41 px, so the 9-slice border never stretches torn art.
+		local topmost = W
+		for y = 0, W - 1 do
+			local _, a = rgba(128, y)
+			if a > 0 then
+				topmost = y
+				break
+			end
+		end
+		t.expect(topmost < Png.TORN + 17, `torn band ends by the slice border ({topmost})`)
+	end)
 end

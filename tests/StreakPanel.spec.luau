@@ -163,4 +163,22 @@ return function(t)
 			t.expect(panel.root.Visible and panel.claim.Text == "Claim 10", "the menu opens it")
 		end
 	)
+
+	t.test(
+		"a widget mounted after the join sync still gets the view, and every later one",
+		function()
+			local remotes = {
+				ClaimStreak = { FireServer = function() end },
+				StreakSync = { OnClientEvent = signal() },
+			}
+			local panel = StreakPanel.mount(remotes, nil, { gui = { children = {} }, menu = true })
+			remotes.StreakSync.OnClientEvent.fire(view(true, 1))
+			local seen = {}
+			panel.watch(function(v)
+				table.insert(seen, v.day)
+			end)
+			remotes.StreakSync.OnClientEvent.fire(view(false, 2))
+			t.expect(table.concat(seen, ",") == "1,2", table.concat(seen, ","))
+		end
+	)
 end
