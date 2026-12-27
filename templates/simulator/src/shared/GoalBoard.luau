@@ -33,8 +33,9 @@ end
 local function step(id: string): number
 	return tonumber(string.match(id, ":(%d+)$")) or math.huge
 end
--- A kind in CONFIRMED is stamped only when `confirmed[kind]` (finishes the server reported since
--- the last call) is above 0: a gift critter moves the egg goal on just as a hatch does.
+-- A kind in CONFIRMED is stamped only from `confirmed[kind]`: the text of a finish the server
+-- reported since the last call (the egg that actually hatched). A gift critter moves the egg
+-- goal on just as a hatch does, and Auto Hatch can open a different egg from the one shown.
 -- The collection goal leaves the queue at its last find, before it ever reads 100%.
 GoalBoard.CONFIRMED = table.freeze({ egg = true })
 local function stamp(board: Board, id: string, goal: Goal)
@@ -52,7 +53,7 @@ local function stamp(board: Board, id: string, goal: Goal)
 	table.insert(board.done, 1, card)
 	board.done[GoalBoard.MAX_DONE + 1] = nil
 end
-function GoalBoard.track(board: Board, queue: { Goal }, confirmed: { [string]: number }?)
+function GoalBoard.track(board: Board, queue: { Goal }, confirmed: { [string]: string }?)
 	local live, at = {}, {}
 	for _, goal in queue do
 		live[goal.id], at[GoalBoard.kind(goal.id)] = true, step(goal.id)
@@ -65,16 +66,9 @@ function GoalBoard.track(board: Board, queue: { Goal }, confirmed: { [string]: n
 			stamp(board, id, goal)
 		end
 	end
-	local credits: { [string]: number } = confirmed or {}
-	for kind, finished in credits do
-		if finished > 0 then
-			for id, goal in board.last do
-				if GoalBoard.kind(id) == kind then
-					stamp(board, id, goal)
-					break
-				end
-			end
-		end
+	local reported: { [string]: string } = confirmed or {}
+	for kind, text in reported do
+		stamp(board, `{kind}:done`, { id = `{kind}:done`, text = text, progress = 1 })
 	end
 	board.last = {}
 	for _, goal in queue do
