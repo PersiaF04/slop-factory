@@ -70,6 +70,7 @@
         "WindTap": { "$path": "../../templates/simulator/src/shared/WindTap.luau" },
         "Workshop": { "$path": "../../templates/simulator/src/shared/Workshop.luau" },
         "WurmPath": { "$path": "../../templates/simulator/src/shared/WurmPath.luau" },
+        "ZoneGates": { "$path": "../../templates/simulator/src/shared/ZoneGates.luau" },
         "ZoneMap": { "$path": "../../templates/simulator/src/shared/ZoneMap.luau" },
         "ZoneTheme": { "$path": "../../templates/simulator/src/shared/ZoneTheme.luau" },
         "KiteTiers": { "$path": "shared/KiteTiers.luau" },
