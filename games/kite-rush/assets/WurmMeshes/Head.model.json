@@ -1,0 +1,32 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "Plates",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "rbxassetid://133629841373192",
+        "TextureID": "rbxassetid://127334585000377",
+        "Size": [14.804, 16.0, 15.406],
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false
+      }
+    },
+    {
+      "name": "Mouth",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "rbxassetid://118866819373273",
+        "TextureID": "rbxassetid://123766584581446",
+        "Size": [7.901, 7.454, 10.151],
+        "CFrame": { "CFrame": { "position": [0.024, -1.64, -2.175], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false
+      }
+    }
+  ]
+}

@@ -73,4 +73,16 @@ return function(t)
 		dress.wear(EVENT)
 		t.expect(#tweens == 0 and band.BackgroundColor3 == Theme.base.accent, "left alone")
 	end)
+
+	t.test("a colour its owner has since changed is left to the owner", function()
+		local dress, tweens = rig()
+		local fill, band = element(), element()
+		dress.add(fill, "BackgroundColor3", "accent")
+		dress.add(band, "BackgroundColor3", "accent")
+		t.expect(dress.has(fill) and dress.has(band), "both dressed")
+		fill.BackgroundColor3 = Theme.base.buy -- the quest finished: its fill turns green
+		dress.wear(EVENT)
+		t.expect(fill.BackgroundColor3 == Theme.base.buy and not dress.has(fill), "left alone")
+		t.expect(band.BackgroundColor3 == EVENT.accent and #tweens == 1, "the rest still wear it")
+	end)
 end

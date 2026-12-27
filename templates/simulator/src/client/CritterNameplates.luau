@@ -7,14 +7,16 @@
 -- destroyed while the game runs.
 --
 -- The server owns the follow and stamps `Level`, `Slot` and the `Plate` attachment (World.pets).
--- Your critters are simulated on your client, so the bob moves your slot attachments locally
--- and physics replicates the result. It runs only while you have critters out, and is still
--- under reduced motion or Effects: Lite.
+-- Your critters are simulated on your client, so the bob, the happy hops on an equip change and
+-- the squash when you land (CritterHops, #1217) move your slot attachments locally and physics
+-- replicates the result. It runs only while you have critters out, and is still under reduced
+-- motion or Effects: Lite.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Simulator = game:GetService("ReplicatedStorage"):WaitForChild("Simulator")
 local Framework = game:GetService("ReplicatedStorage"):WaitForChild("Framework")
 local Config = require(Simulator.Config)
+local CritterHops = require(Simulator.CritterHops)
 local CritterPlate = require(script.Parent.ui.CritterPlate)
 local CritterPlates = require(Simulator.CritterPlates)
 local EventEgg = require(Simulator.EventEgg)
@@ -121,8 +123,10 @@ function Mount.mount(motion: any, Device: any)
 		end
 	end)
 
-	-- The hover bob on your own critters' slots, only while you have some out.
+	-- The hover bob, hops and landing squash on your own critters' slots, only while you have
+	-- some out. `fall` is the fastest drop of the current fall, read when you land.
 	local bobbing: RBXScriptConnection? = nil
+	local hopAt, landAt, impact, fall = -math.huge, -math.huge, 0, 0
 	local function slots(): { Attachment }
 		local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
 		local list = {}
@@ -142,12 +146,18 @@ function Mount.mount(motion: any, Device: any)
 		if #list == 0 then
 			return
 		end
+		hopAt = os.clock() -- a new set of slots: an equip change or a respawn
+		local root = list[1].Parent :: BasePart
 		bobbing = RunService.Heartbeat:Connect(function()
 			local t, still = os.clock(), not motion.enabled()
+			fall = math.max(fall, -root.AssemblyLinearVelocity.Y)
+			local dip, nod = CritterHops.land(t - landAt, impact, still)
 			for _, a in list do
 				local rest, slot =
 					a:GetAttribute("Rest") :: Vector3, tonumber(a.Name:match("%d+")) or 1
-				a.Position = rest + Vector3.yAxis * CritterPlates.bob(t, slot, still)
+				local y = CritterPlates.bob(t, slot, still)
+					+ CritterHops.hop(t - hopAt, slot, still)
+				a.CFrame = CFrame.new(rest + Vector3.yAxis * (y + dip)) * CFrame.Angles(nod, 0, 0)
 			end
 		end)
 	end
@@ -161,6 +171,16 @@ function Mount.mount(motion: any, Device: any)
 			end
 			root.ChildAdded:Connect(changed)
 			root.ChildRemoved:Connect(changed)
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			if humanoid then -- goes with the character, like the root's signals
+				humanoid.StateChanged:Connect(function(_, state)
+					if state == Enum.HumanoidStateType.Landed then
+						landAt, impact, fall = os.clock(), CritterHops.impact(fall), 0
+					elseif state ~= Enum.HumanoidStateType.Freefall then
+						fall = 0 -- a climb or a swim isn't a fall
+					end
+				end)
+			end
 			watch()
 		end
 	end
