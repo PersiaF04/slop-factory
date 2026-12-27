@@ -1666,6 +1666,7 @@ if spec.event and spec.event.raid then
 		economy = economy,
 		gainOf = gainOf,
 		progress = questProgress,
+		analytics = analytics,
 	})
 end
 
