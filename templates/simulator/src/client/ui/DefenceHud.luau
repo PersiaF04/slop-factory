@@ -62,14 +62,10 @@ function DefenceHud.mount(d: any)
 	d.tap(go, d.send) -- Activated (touch, click, pad)
 	local api = {}
 	function api.render(state: any)
-		if
-			not state
-			or state.phase == "build"
-				and state.wave == 0
-				and state.cleared == 0
-				and not d.joined()
-		then
-			root.Visible = false -- not in the run yet
+		-- Only a player in the run sees its strip: DefenceSync reaches everyone, and a run
+		-- someone else started showed "Wave 1 · Lives 20" across every hub player's screen.
+		if not state or not d.joined() then
+			root.Visible = false -- not in the run
 			return
 		end
 		root.Visible = true
