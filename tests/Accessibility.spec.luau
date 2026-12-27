@@ -200,6 +200,51 @@ return function(t)
 		t.expect(not Accessibility.set(data, "textScale", "lite"), "strings only for effects")
 	end)
 
+	t.test(
+		"rarity cues: off by default, booleans only, a row only for a host that draws them (#1196)",
+		function()
+			t.expect(Accessibility.defaults().rarityCues == false)
+			t.expect(Accessibility.get({ settings = { effects = "lite" } }).rarityCues == false)
+			local data = { settings = Accessibility.defaults() }
+			t.expect(
+				Accessibility.set(data, "rarityCues", true) and data.settings.rarityCues == true
+			)
+			t.expect(not Accessibility.set(data, "rarityCues", "on") and data.settings.rarityCues)
+			local settings = Accessibility.defaults()
+			t.expect(#AccessibilityPanel.rows(settings, AccessibilityPanel.STRINGS) == 5)
+			local rows = AccessibilityPanel.rows(settings, AccessibilityPanel.STRINGS, true)
+			t.expect(#rows == 6 and rows[6].key == "rarityCues" and rows[6].next == true)
+			t.expect(rows[6].text == "Colour-blind cues: Off")
+		end
+	)
+
+	t.test("serve: onSet hears each accepted change only (#1196)", function()
+		local events, heard, data = {}, {}, { settings = Accessibility.defaults() }
+		local alice = player(1)
+		Accessibility.serve({
+			get = function()
+				return data
+			end,
+		}, function(name)
+			local e = {
+				FireClient = function() end,
+				OnServerEvent = {
+					Connect = function(self, fn)
+						self.fn = fn
+					end,
+				},
+			}
+			events[name] = e
+			return e
+		end, function(p, key, value)
+			table.insert(heard, { p = p, key = key, value = value })
+		end)
+		events.SetAccessibility.OnServerEvent.fn(alice, "rarityCues", true)
+		events.SetAccessibility.OnServerEvent.fn(alice, "rarityCues", 3)
+		t.expect(#heard == 1 and heard[1].p == alice and heard[1].key == "rarityCues")
+		t.expect(heard[1].value == true)
+	end)
+
 	t.test("panel rows describe the next value a tap sends (#339)", function()
 		local rows = AccessibilityPanel.rows(
 			{ textScale = 1.5, reducedMotion = true, cameraShake = false, soundEffects = true },
