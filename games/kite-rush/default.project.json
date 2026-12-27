@@ -16,6 +16,7 @@
         "Fuse": { "$path": "../../templates/simulator/src/shared/Fuse.luau" },
         "Gust": { "$path": "../../templates/simulator/src/shared/Gust.luau" },
         "KiteString": { "$path": "../../templates/simulator/src/shared/KiteString.luau" },
+        "LevelUp": { "$path": "../../templates/simulator/src/shared/LevelUp.luau" },
         "RebirthPerks": { "$path": "../../templates/simulator/src/shared/RebirthPerks.luau" },
         "Rules": { "$path": "../../templates/simulator/src/shared/Rules.luau" },
         "Skin": { "$path": "../../templates/simulator/src/shared/Skin.luau" },
