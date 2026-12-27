@@ -107,4 +107,61 @@ return function(t)
 			t.expect(still ~= nil and calm.Position == jerked.Position, "the flinch only turns it")
 		end
 	)
+	-- #1164: the hyper-detailed Wurm. With WurmMeshes the head and body are the generated meshes:
+	-- no ball eyes, the mouth stays on the head, and each body ring faces the piece ahead of it.
+	t.test("WurmMeshes swaps the balls for the meshed head and body rings", function()
+		local models = roblox.Instance.new("Folder")
+		local headModel = roblox.Instance.new("Model")
+		headModel.Name, headModel.Parent = "Head", models
+		local plates = roblox.Instance.new("Part")
+		plates.Name, plates.Parent = "Plates", headModel
+		local mouth = roblox.Instance.new("Part")
+		mouth.Name, mouth.CFrame, mouth.Parent =
+			"Mouth", roblox.CFrame.new(0, -1.6, -2.2), headModel
+		local ringModel = roblox.Instance.new("Model")
+		ringModel.Name, ringModel.Parent = "Segment", models
+		local ring = roblox.Instance.new("Part")
+		ring.Name, ring.Size, ring.Parent = "Body", roblox.Vector3.new(14.4, 11.7, 12), ringModel
+		local view = WurmView.new({
+			rbx = roblox,
+			path = WurmPath,
+			into = roblox.Instance.new("Folder"),
+			every = 1800,
+			rings = 4,
+			reach = 8,
+			models = models,
+		})
+		local now = 1800 * 7 + 100.25
+		view.step(now, true)
+		t.expect(view.model:FindFirstChild("Eye") == nil, "the meshed head has its own eyes")
+		local head = view.model:FindFirstChild("Head")
+		local want = WurmPath.head(7, now)
+		local at = head.CFrame.Position
+		t.expect(math.abs(at.X - want.X) + math.abs(at.Y - want.Y) + math.abs(at.Z - want.Z) < 1e-3)
+		local m = head.CFrame:ToObjectSpace(view.model:FindFirstChild("Mouth").CFrame).Position
+		t.expect(math.abs(m.Y + 1.6) + math.abs(m.Z + 2.2) < 1e-3, "the mouth rides on the head")
+		local segments = 0
+		for _, part in view.model:GetChildren() do
+			if part.Name == "Segment" then
+				segments += 1
+				t.expect(part.Size.Z < 12 + 1e-3, "rings taper down the body")
+			end
+		end
+		t.expect(segments == WurmPath.SEGMENTS)
+		-- Ring 1 faces the head: lookAt the head plus the quarter turn that lays its barrel (mesh
+		-- X) along the path. Compared frame to frame, not by direction: Lune's lookAt differs.
+		local first = WurmPath.segment(7, now, 1)
+		local p = roblox.Vector3.new(first.X, first.Y, first.Z)
+		local want1 = roblox.CFrame.lookAt(p, roblox.Vector3.new(want.X, want.Y, want.Z))
+			* roblox.CFrame.Angles(0, math.pi / 2, 0)
+		local seg1
+		for _, part in view.model:GetChildren() do
+			if part.Name == "Segment" and (part.CFrame.Position - p).Magnitude < 1e-3 then
+				seg1 = part
+			end
+		end
+		t.expect(seg1 ~= nil, "ring 1 sits on the path")
+		local off = seg1.CFrame.RightVector - want1.RightVector
+		t.expect(off.Magnitude < 1e-3, "ring 1's barrel points along the path at the head")
+	end)
 end
