@@ -9,7 +9,7 @@ local Achievements = require(ReplicatedStorage.Simulator.Achievements)
 
 local Unlocks = {}
 
-local deps: any, tracker: any, sync: RemoteEvent? = nil, nil, nil
+local deps: any, tracker: any, sync: any = nil, nil, nil -- set by start()
 local index: { [string]: number } = {}
 
 -- Once, at server start: { config, remotes, analytics, open = Rules.isUnlocked-style }.
@@ -24,7 +24,7 @@ function Unlocks.start(d: any)
 end
 
 function Unlocks.check(player: Player, data: any)
-	if not tracker or not sync or not data then
+	if not sync or not tracker or not data then
 		return
 	end
 	local map, new = tracker.check(player, data, os.time())
