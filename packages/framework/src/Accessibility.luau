@@ -1,6 +1,7 @@
 --!strict
 -- Player accessibility settings, saved with the player's data (data.settings) so they follow
--- them to every server: text size, reduced motion, camera shake, sound effects and goal hints. The server validates
+-- them to every server: text size, reduced motion, camera shake, sound effects, goal hints and
+-- the effects level (auto / full / lite, #1146). The server validates
 -- and stores them; clients read them to scale text and tone down motion.
 
 export type Settings = {
@@ -9,6 +10,7 @@ export type Settings = {
 	cameraShake: boolean,
 	soundEffects: boolean,
 	goalHints: boolean, -- the next-goal rail and first-minute hint lines
+	effects: string, -- one of EFFECTS; "auto" lets the client pick from the device (#1146)
 }
 
 local RateLimit = require("./RateLimit")
@@ -18,7 +20,9 @@ local Validate = require("./Validate")
 local Accessibility = {}
 
 Accessibility.TEXT_SCALES = { 1, 1.25, 1.5 }
-Accessibility.KEYS = { "textScale", "reducedMotion", "cameraShake", "soundEffects", "goalHints" }
+Accessibility.EFFECTS = { "auto", "full", "lite" }
+Accessibility.KEYS =
+	{ "textScale", "reducedMotion", "cameraShake", "soundEffects", "goalHints", "effects" }
 
 -- Save-schema defaults: add `settings = Accessibility.defaults()` to a template's defaults.
 function Accessibility.defaults(): Settings
@@ -28,6 +32,7 @@ function Accessibility.defaults(): Settings
 		cameraShake = true,
 		soundEffects = true,
 		goalHints = false, -- off until a player asks for them: the bars sat over the character
+		effects = "auto",
 	}
 end
 
@@ -36,6 +41,7 @@ end
 function Accessibility.set(data: any, key: string, value: any): boolean
 	local ok = if key == "textScale"
 		then table.find(Accessibility.TEXT_SCALES, value) ~= nil
+		elseif key == "effects" then table.find(Accessibility.EFFECTS, value) ~= nil
 		else table.find(Accessibility.KEYS, key) ~= nil and type(value) == "boolean"
 	if ok then
 		data.settings = data.settings or Accessibility.defaults()
@@ -86,7 +92,8 @@ function Accessibility.serve(saves: any, event: (name: string) -> any)
 		checks = {
 			Validate.oneOf(Accessibility.KEYS),
 			function(value: any)
-				return type(value) == "number" or type(value) == "boolean"
+				local kind = type(value) -- set() then checks the exact value per key
+				return kind == "number" or kind == "boolean" or kind == "string" and #value <= 8
 			end,
 		},
 		limiter = RateLimit.new(5, 1),

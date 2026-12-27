@@ -60,7 +60,9 @@ return function(t)
 		r.spice = 50000
 		r.changed()
 		t.expect(gui.Spice.Text == string.format(Rules.DUNE_TEXT.spice, "50.0K"), gui.Spice.Text)
-		t.expect(gui.Train.Text == Rules.DUNE_TEXT.train and gui.Back.Text == Rules.DUNE_TEXT.back)
+		t.expect(
+			gui.Train.Text == Rules.DUNE_TEXT.train and gui.Back.Text == Rules.DUNE_TEXT.backShort
+		)
 		r.taps.Train()
 		r.taps.Back()
 		-- Keyboard and gamepad too, through device/Actions (the pills are the touch inputs).
@@ -139,9 +141,12 @@ return function(t)
 			1,
 			true
 		)
-		t.expect(at and string.find(client, "require(script.DuneHud).start({", at, true), "client")
+		local start = "local hud = require(script.DuneClient).start(player, remotes)"
+		t.expect(at and string.find(client, start, at, true), "client")
+		local dune = fs.readFile("templates/simulator/src/client/DuneClient.luau")
+		t.expect(string.find(dune, "require(script.Parent.DuneHud).start({", 1, true), "its HUD")
 		t.expect(
-			string.find(client, 'remotes:WaitForChild("DuneReady"):FireServer()', 1, true),
+			string.find(dune, 'remotes:WaitForChild("DuneReady"):FireServer()', 1, true),
 			"replay"
 		)
 		local reuse = 'local event = remotes:FindFirstChild(name) or Instance.new("RemoteEvent")'

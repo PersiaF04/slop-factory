@@ -89,89 +89,16 @@ if
 	Rules.eventView(Config, "dune")
 	and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")
 then
-	local stats = player:WaitForChild("leaderstats")
-	local spice = stats:WaitForChild((Rules.eventView(Config, "dune") :: any).event.currency)
 	local dune = (Rules.eventView(Config, "dune") :: any).event
-	local hud = require(script.DuneHud).start({
-		keys = function(name, title, key, pad, fn)
-			Actions.bind(ContextActionService, name, {
-				title = title,
-				keyboard = { key },
-				gamepad = { pad },
-				menu = true, -- the HUD's own pill is the touch button
-			}, function(state)
-				if state == Enum.UserInputState.Begin then
-					fn()
-				end
-			end)
-		end,
-		rules = Rules,
-		event = dune,
-		now = function()
-			return workspace:GetServerTimeNow()
-		end,
-		slots = Slots,
-		rbx = { Instance = Instance, UDim = UDim, Vector2 = Vector2, Color3 = Color3, Enum = Enum },
-		remotes = remotes,
-		into = player:WaitForChild("PlayerGui"),
-		balance = function()
-			return spice.Value
-		end,
-		onBalance = function(fn)
-			spice.Changed:Connect(fn)
-		end,
-		bind = function(b, fn)
-			b.Activated:Connect(fn)
-		end,
-		fit = function(node, at, i)
-			Fit.apply(node, at, i)
-		end,
-	})
-	local cards = require(script.DuneCards).start({
-		hud = hud,
-		rbx = { Instance = Instance, UDim = UDim, UDim2 = UDim2, Color3 = Color3, Enum = Enum },
-		rules = Rules,
-		slots = Slots,
-		remotes = remotes,
-		fit = function(node, at, i)
-			Fit.apply(node, at, i)
-		end,
-		bind = function(b, fn)
-			b.Activated:Connect(fn)
-		end,
-	})
-	require(script.DuneStore).start({
-		cards = cards,
-		hud = hud,
-		rules = Rules,
-		event = dune,
-		slots = Slots,
-		remotes = remotes,
-		player = player,
-		onAttr = function(who, attr, fn)
-			who:GetAttributeChangedSignal(attr):Connect(fn)
-		end,
-		bind = function(b, fn)
-			b.Activated:Connect(fn)
-		end,
-	})
-	remotes:WaitForChild("DuneReady"):FireServer() -- every listener is up: replay the state
-	task.spawn(function()
-		while true do
-			task.wait(1)
-			hud.tick()
-		end
-	end)
-	-- Mesa chests glow until opened (#1143): this place's own pool, for Highlights only.
-	local gate = {
+	local hud = require(script.DuneClient).start(player, remotes)
+	-- Mesa chests glow while full (#1143): a lease-only pool, the same Highlight budget.
+	local still = {
 		enabled = function()
 			return false
 		end,
 	}
 	require(script.WorldGlow).mount(
-		require(script.ui.FxPool).new({ Instance = Instance, motion = gate }),
-		remotes,
-		true
+		require(script.ui.FxPool).new({ Instance = Instance, motion = still })
 	)
 	-- The Wurm moves locally every frame along the server's own path, only while it erupts.
 	local wurm = require(script.WurmView).new({
@@ -213,6 +140,7 @@ if Space.islands(Config)[1] then
 end
 
 -- The #1133 layers (Background / HUD / Panels / FX / Transition), handed out as env.layers.
+local Counter = require(script.ui.Counter)
 local layers = require(script.ui.Layers).new({
 	Instance = Instance,
 	Enum = Enum,
@@ -257,6 +185,7 @@ local env = {
 		TweenInfo = TweenInfo,
 		ColorSequence = ColorSequence,
 		ColorSequenceKeypoint = ColorSequenceKeypoint,
+		Font = Font,
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
@@ -265,6 +194,8 @@ local env = {
 	end,
 	motion = motion,
 	layers = layers,
+	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
+	effectsRow = nil :: any,
 	fx = require(script.ui.FxPool).new({
 		Instance = Instance,
 		motion = motion,
@@ -288,7 +219,7 @@ local env = {
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
 require(script.WindMotes).mount(motion, Device)
 -- Glows on rare critters and claimable chests (#1143), on FxPool's five Highlights.
-require(script.WorldGlow).mount(env.fx, remotes)
+require(script.WorldGlow).mount(env.fx)
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
 -- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,
@@ -338,13 +269,32 @@ local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), fu
 	return settings
 end)
 local applyHints = function() end -- set once the goal rail and hint exist
+-- The one AccessibilitySync listener (a join push queued before we connect reaches only the
+-- first): it hands each sync to the panel rows and the Effects row too (#1146).
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 	sfx.sync()
 	applyHints()
+	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
+		env.access.sync(next)
+		env.effectsRow.apply(next)
+	end
 end)
-local access =
+env.access =
 	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
+local access = env.access
+-- Effects: Auto / Full / Lite in the Settings card, resolved into Motion.setLite (#1146).
+env.effectsRow = require(script.ui.EffectsRow).mount({
+	parent = access.root,
+	remotes = remotes,
+	effects = require(ReplicatedStorage.Simulator.Effects),
+	motion = motion,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
+	quality = UserSettings():GetService("UserGameSettings"),
+})
+access.sync(settings)
+env.effectsRow.apply(settings)
 
 -- A light breeze flutters the menu kites on their strings; a rising GustCombo stiffens it.
 -- Only decorative pieces register — cards never sway. Reduced motion freezes them still.
@@ -896,9 +846,9 @@ end, HUE.perks)
 
 -- Balances top-left: one coloured pill per currency, from leaderstats.
 local bar = make("Frame", { BackgroundTransparency = 1 }, gui, Slots.bar)
-make("UIListLayout", {
-	FillDirection = Enum.FillDirection.Horizontal,
-	Padding = UDim.new(0, 8),
+-- Two pills a row under the level bar, as wide as it (sizePills sets the cells).
+make("UIGridLayout", {
+	CellPadding = UDim2.fromOffset(6, 4),
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, bar)
 local pills = {}
@@ -914,25 +864,17 @@ for i, currency in Config.currencies do
 	if placeCurrency[currency] then
 		continue
 	end
-	local hue = if i == 1 then palette.primary else HUE.pets
-	local pill = make("Frame", {
-		Size = UDim2.new(0.5, -4, 1, 0),
-		BackgroundColor3 = Color3.fromHex(hue),
-		LayoutOrder = i,
-	}, bar)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, pill)
-	make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, pill)
-	make("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new(Color3.fromHex(Theme.lift(hue, 0.25)), Color3.fromHex(hue)),
-	}, pill)
-	local label = make("TextLabel", {
-		Size = UDim2.new(1, -16, 1, -6),
-		Position = UDim2.fromOffset(8, 3), -- device-check: ignore (inside a slot-placed card)
-		TextScaled = true,
-	}, pill)
-	make("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 14 }, label)
-	pills[currency] = label
+	-- The #1135 counter: icon + outlined number, no pill behind it.
+	local counter = Counter.new({
+		rbx = env.rbx,
+		motion = motion,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		abbreviate = Rules.abbreviate,
+		phone = Device.read().smallScreen,
+	}, { currency = currency })
+	local pill = counter.frame
+	pill.Size, pill.LayoutOrder, pill.Parent = UDim2.new(0.5, -4, 1, 0), i, bar
+	pills[currency] = counter
 	pillFrames[currency] = pill
 	if Config.event and currency == Config.event.currency then
 		staticPill = pill
@@ -950,10 +892,10 @@ local function sizePills()
 	if n == 0 then
 		return
 	end
-	local share = UDim2.new(1 / n, -math.ceil(8 * (n - 1) / n), 1, 0)
-	for _, pill in pillFrames do
-		pill.Size = share
-	end
+	local cols = math.min(n, 2)
+	local rows = math.ceil(n / cols)
+	local pillGrid = bar:FindFirstChildOfClass("UIGridLayout") :: UIGridLayout
+	pillGrid.CellSize = UDim2.new(1 / cols, -3, 1 / rows, -4) -- device-check: ignore (Scale by the pill count)
 end
 sizePills()
 local function have(currency: string): number
@@ -963,8 +905,8 @@ local function have(currency: string): number
 end
 local refreshPrices: () -> () = function() end
 local function refreshBar()
-	for currency, label in pills do
-		label.Text = `{Rules.abbreviate(have(currency))} {currency}`
+	for currency, counter in pills do
+		counter.set(have(currency))
 	end
 	refreshPrices()
 end
@@ -1128,11 +1070,12 @@ local shopButton = button(Rules.MENU_TEXT.shop, Slots.shopButton, function()
 	Panels.toggle(roots, "shop")
 end, HUE.shop)
 -- A red count on Shop: how many things this player can buy right now.
+-- It hugs the diamond's upper-right edge (PaperUi.UNDER), not the wide slot's far corner.
 local badge = make("TextLabel", {
-	Size = UDim2.fromScale(0.5, 0.5), -- half the button's height, square
+	Size = UDim2.fromScale(0.34, 0.34), -- a third of the button's height, square
 	SizeConstraint = Enum.SizeConstraint.RelativeYY,
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(1, -4, 0, 4), -- device-check: ignore (inside a slot-placed card)
+	AnchorPoint = Vector2.new(-0.4, 0.5),
+	Position = UDim2.fromScale(0.5, 0.12), -- device-check: ignore (inside a slot-placed card)
 	BackgroundColor3 = Color3.fromHex(HUE.rebirth),
 	Visible = false,
 	ZIndex = 5,
@@ -1867,7 +1810,8 @@ end
 -- other players' rare pulls, a Perfect Pull, spin wins, offline earnings, the daily claim, Gust
 -- Hour (#722).
 local shade = Color3.fromRGB(30, 34, 60)
-local notice = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.notice)
+local notice =
+	make("TextLabel", { TextScaled = true, TextWrapped = true, Visible = false }, gui, Slots.notice)
 notice.BackgroundTransparency = 0
 make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
@@ -2156,7 +2100,7 @@ end, HUE.spin)
 -- The wheel (#888): one paddle per prize fanned from the dial's centre, labelled with its
 -- name and odds; the needle spins out with ticks to wherever the server's pick sits.
 local dial = make("Frame", {
-	Size = UDim2.new(1, -16, 0, 210),
+	Size = UDim2.new(1, -16, 0, 170), -- fits with the title, claim and day grid on a 390px phone
 	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.spin, 0.18)),
 }, spinRows)
 make("UICorner", { CornerRadius = UDim.new(0, 12) }, dial)
@@ -3353,6 +3297,41 @@ streakPanel.root.Parent = layers.get("Panels")
 dress(streakPanel.root, HUE.shop, 34)
 streakPanel.root.ZIndex = 10
 roots.daily = streakPanel.root
+-- Spin opens on the wheel (#888): title, then the wheel and its button, then the claim and
+-- the seven streak days as a 4-wide grid of short cells, so the wheel never falls off the
+-- bottom of a 390px-tall phone.
+do
+	local dayGrid = make("Frame", {
+		Name = "DayGrid",
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = 10,
+	}, streakPanel.root)
+	make("UIGridLayout", {
+		CellSize = UDim2.new(0.25, -4, 0, 22),
+		CellPadding = UDim2.fromOffset(4, 4),
+		SortOrder = Enum.SortOrder.Name,
+	}, dayGrid)
+	local spinOrder = { Title = 1, Claim = 4, Event = 5 }
+	local function place(child: Instance)
+		local fixed = spinOrder[child.Name]
+		if fixed and child:IsA("GuiObject") then
+			child.LayoutOrder = fixed
+		elseif string.match(child.Name, "^Day%d+$") and child:IsA("GuiObject") then
+			child.Parent = dayGrid
+		end
+	end
+	spinRows.LayoutOrder = 2
+	local spinList = streakPanel.root:FindFirstChildOfClass("UIListLayout")
+	if spinList then
+		spinList.SortOrder = Enum.SortOrder.LayoutOrder
+	end
+	for _, child in streakPanel.root:GetChildren() do
+		place(child)
+	end
+	streakPanel.root.ChildAdded:Connect(place)
+end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local settingsButton = gui:FindFirstChild("AccessibilityButton")

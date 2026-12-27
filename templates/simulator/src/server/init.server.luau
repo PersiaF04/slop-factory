@@ -206,8 +206,9 @@ if not inDune then
 	end)
 end
 
--- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
-Accessibility.serve(saves, function(name)
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340); each
+-- join pushes the saved ones, so Effects and motion choices follow the player (#1146).
+local accessibility = Accessibility.serve(saves, function(name)
 	local event = Instance.new("RemoteEvent")
 	event.Name = name
 	event.Parent = remotes
@@ -1674,13 +1675,16 @@ end
 -- Which of those chests each player could claim now, for the client's glow (#1143): the
 -- cooldown stays the server's; ObbyReady only names the zones, once a second.
 task.spawn(function()
-	local Glow = require(ReplicatedStorage.Simulator.Glow)
-	while next(world.chests) do
+	local Glow, zones = require(ReplicatedStorage.Simulator.Glow), {}
+	for zone in world.chests do
+		table.insert(zones, zone)
+	end
+	while #zones > 0 do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
 			local data = saves.get(player)
-			player:SetAttribute("ObbyReady", data and Glow.ready(world.chests, function(zone)
-				return Rules.obbyLeft(data, Config, zone, os.time()) <= 0
+			player:SetAttribute("ObbyReady", data and Glow.ready(zones, function(zone)
+				return Rules.obbyLeft(data, Config, zone, os.time())
 			end))
 		end
 	end
@@ -2155,6 +2159,7 @@ local function onPlayerAdded(player: Player)
 	end
 	stats.Parent = player
 	inventorySync:FireClient(player, data.inventory)
+	accessibility.push(player)
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("HumanoidRootPart", 10)
 		showPets(player, data)
