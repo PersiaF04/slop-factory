@@ -28,14 +28,19 @@ function GoalBoard.kind(id: string): string
 end
 
 -- Note the live queue. A goal that leaves it after reaching 100% was finished this session and
--- is stamped; a repeat (the next egg) moves its stamp to the top instead of stacking.
+-- is stamped; a repeat (the next egg) moves its stamp to the top instead of stacking. A counted
+-- goal that steps back (a critter released: egg:4 -> egg:3) was not finished, so no stamp.
+local function step(id: string): number
+	return tonumber(string.match(id, ":(%d+)$")) or math.huge
+end
 function GoalBoard.track(board: Board, queue: { Goal })
-	local live = {}
+	local live, at = {}, {}
 	for _, goal in queue do
-		live[goal.id] = true
+		live[goal.id], at[GoalBoard.kind(goal.id)] = true, step(goal.id)
 	end
 	for id, goal in board.last do
-		if not live[id] and goal.progress >= 1 then
+		local back = (at[GoalBoard.kind(id)] or math.huge) < step(id)
+		if not live[id] and goal.progress >= 1 and not back then
 			for i, card in board.done do
 				if card.text == goal.text then
 					table.remove(board.done, i)
