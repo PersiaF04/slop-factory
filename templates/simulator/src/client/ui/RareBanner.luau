@@ -1,14 +1,15 @@
 --!strict
 -- RareBanner (#1186): the server-wide rare-pull banner's paper ticket. When anyone pulls a
 -- toast-worthy critter (RewardToast, sent by server/RarePulls), the ticket shows a
--- rarity-coloured stub holding the critter, who pulled it, and "Legendary Gale Moth
+-- rarity-coloured stub holding the critter's own model, who pulled it, and "Legendary Gale Moth
 -- x3" (shared/PullBanner's lines). The rarest tier gets a bold outline in its rarity colour.
 -- Never tappable; it sends nothing back. Fixed TextSize per breakpoint, no TextScaled.
 --
 --   local ticket = RareBanner.ticket(env)       -- once, on the FX layer, placed by its slot
---   local loud = ticket.paint(PullBanner.take(queue))
+--   local loud = ticket.paint(PullBanner.take(queue)); ...; ticket.drop()
 --
--- Budget: about 15 instances, built once and reused for every banner.
+-- Budget: about 15 instances built once and reused. Art borrows FxPool's one ViewportFrame
+-- (a WorldModel and Camera per banner, cleared on release); when it is busy, a cut-paper seal.
 
 local RareBanner = {}
 
@@ -18,16 +19,18 @@ RareBanner.HIDDEN = { 0, 1.2 } -- the card's AnchorPoint hung above its slot; it
 
 export type Env = {
 	rbx: any, -- Instance/UDim2/UDim/Vector2/Vector3/CFrame/Color3/Font/Enum
+	fx: any, -- env.fx: lease("viewport") / release
 	theme: any, -- shared/Theme
 	rule: any, -- shared/PullBanner
 	layer: any, -- the #1133 FX ScreenGui
 	place: (gui: any) -> (), -- Fit.apply with Slots.pullBanner
 	rarities: { { name: string } },
 	colour: (rarities: any, rarity: string) -> string, -- RewardFx.rarityColour
+	models: any?, -- ReplicatedStorage.PetMeshes
 	phone: boolean?,
 }
 
--- The ticket, built once: `paint(banner)` dresses it for one pull.
+-- The ticket, built once: `paint(banner)` dresses it for one pull, `drop()` returns its art.
 function RareBanner.ticket(env: Env)
 	local r, Theme, rule = env.rbx, env.theme, env.rule
 	local UDim2, UDim, Enum, base = r.UDim2, r.UDim, r.Enum, env.theme.base
@@ -107,6 +110,36 @@ function RareBanner.ticket(env: Env)
 	end
 	local who, what = label("label", 1), label("heading", 2)
 
+	local view: any = nil -- the leased ViewportFrame while a banner shows its model
+	local function drawArt(id: string?)
+		local source = id and env.models and env.models:FindFirstChild(id)
+		local drawable = source and (source:IsA("Model") or source:IsA("BasePart"))
+		view = drawable and env.fx.lease("viewport")
+		seal.Visible = view == nil
+		if not view then
+			return
+		end
+		view:ClearAllChildren()
+		view.Size, view.BackgroundTransparency, view.Parent = UDim2.fromScale(1, 1), 1, stub
+		local model = source:Clone()
+		model.Parent = make("WorldModel", {}, view)
+		local pivot, size = model.CFrame, model.Size
+		if model:IsA("Model") then
+			pivot, size = model:GetBoundingBox()
+		end
+		local away = math.max(size.X, size.Y, size.Z)
+		-- In front of the critter's own facing (-Z is forward), a little up and to the side.
+		local at = pivot:PointToWorldSpace(r.Vector3.new(away * 0.5, away * 0.35, -away * 1.4))
+		view.CurrentCamera = make("Camera", { CFrame = r.CFrame.lookAt(at, pivot.Position) }, view)
+	end
+	local function dropArt()
+		if view then
+			view:ClearAllChildren()
+			env.fx.release(view)
+			view = nil
+		end
+	end
+
 	-- Paints `banner` (a PullBanner.take result) onto the ticket; true for the loud tier.
 	local function paint(banner: any): boolean
 		local tint, loud =
@@ -115,10 +148,12 @@ function RareBanner.ticket(env: Env)
 		stub.BackgroundColor3 = hex(tint)
 		outline.Color = hex(if loud then tint else base.ink)
 		outline.Thickness = if loud then Theme.stroke.bold else Theme.stroke.regular
+		dropArt()
+		drawArt(banner.id)
 		return loud
 	end
 
-	return table.freeze({ frame = holder, card = card, stub = stub, paint = paint })
+	return table.freeze({ frame = holder, card = card, stub = stub, paint = paint, drop = dropArt })
 end
 
 return table.freeze(RareBanner)

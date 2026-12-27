@@ -195,9 +195,12 @@ local env = {
 	end,
 	motion = motion,
 	layers = layers,
+	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
+	shop = nil :: any, -- client/ui/ShopPanel and ShopCard: the tabbed Shop (#1176)
+	shopCards = nil :: any,
 	fx = require(script.ui.FxPool).new({
 		Instance = Instance,
 		motion = motion,
@@ -595,7 +598,7 @@ local function itemRow(parent: Instance, order: number, hue: string, onBuy: () -
 	}, row)
 	local buy
 	buy = button("", holder, function()
-		if buy.Text:sub(1, 5) == "Need " then
+		if buy.Text:sub(1, 5) == "Need " or buy:GetAttribute("ShopState") == "locked" then
 			sfx.play("needMore")
 			return
 		end
@@ -606,7 +609,9 @@ local function itemRow(parent: Instance, order: number, hue: string, onBuy: () -
 end
 -- Price on the button, or how much more is needed (greyed) when the balance is short.
 local function price(item: any, cost: number, have: number, verb: string?)
-	if have >= cost then
+	if item.card then -- a #1176 Shop card: its ribbon shows the price and the state
+		item.card({ cost = cost, have = have })
+	elseif have >= cost then
 		item.buy.Text = `{verb or ""}{Rules.abbreviate(cost)}`
 		paint(item.buy, item.hue)
 	else
@@ -753,6 +758,31 @@ local function grid(frame: Instance)
 	}, frame)
 end
 local shopCard, shop = list(Rules.MENU_TEXT.shop, HUE.shop)
+do -- the tabbed Shop (#1176): paper tabs over the list, each row a cut-paper card
+	local on = function(inst, name, fn)
+		local signal = if name == "Activated"
+			then inst.Activated
+			else inst:GetPropertyChangedSignal(name)
+		signal:Connect(fn)
+	end
+	local opts = {
+		list = shop,
+		rules = require(ReplicatedStorage.Simulator.ShopTabs),
+		tokens = require(ReplicatedStorage.Simulator.Theme),
+		art = require(ReplicatedStorage.Simulator.ShopArt),
+		tear = require(ReplicatedStorage.Framework.PaperCraft).tear,
+		abbreviate = Rules.abbreviate,
+		Font = Font,
+		phone = Device.read().smallScreen,
+		delay = task.delay,
+		now = os.clock,
+		on = on,
+		shop = nil :: any,
+	}
+	env.shop = require(script.ui.ShopPanel).mount(env, opts)
+	opts.shop = env.shop
+	env.shopCards = require(script.ui.ShopCard).new(env, opts)
+end
 local petsCard, petsPanel = list(Rules.MENU_TEXT.index, HUE.pets)
 local roots: { [string]: any } = { shop = shopCard, pets = petsCard } -- one open at a time
 
@@ -1414,6 +1444,7 @@ task.spawn(function()
 		value.Changed:Connect(function(now)
 			if now < last then
 				sfx.play("buy") -- a balance only drops when something is bought
+				env.shopCards.spent(pillFrames[value.Name]) -- coins fly into the card bought
 			end
 			if value.Name == Config.train.currency and now > last then
 				session.earned += now - last
@@ -1453,6 +1484,7 @@ end
 -- Shop cards, cheapest first: the training upgrade, the egg, the zones, then rebirth.
 local currency = Config.train.currency
 local upgradeItem = itemRow(shopActions, 1, HUE.shop, function()
+	env.levelUp.asked() -- only the player's own buy celebrates (#1185), never a save load
 	remotes.Upgrade:FireServer()
 end)
 local upgrade = upgradeItem.buy
@@ -1462,6 +1494,10 @@ end)
 local egg = eggItem.buy
 eggItem.name.Text = Config.egg.name
 eggItem.what.Text = Rules.HUD_TEXT.hatch
+for kind, item in { upgrade = upgradeItem, egg = eggItem } do
+	env.shopCards.dress(item, kind)
+	env.shop.add(item.row, kind)
+end
 local zoneItems = {}
 for i, zone in Config.zones do
 	if zone.cost > 0 then
@@ -1475,6 +1511,8 @@ for i, zone in Config.zones do
 		-- Big multipliers read short (#975): x45, x1.6K, x1.6M.
 		item.what.Text = string.format(Rules.HUD_TEXT.perTap, Rules.times(1 + zone.bonus), currency)
 		zoneItems[zone.id] = { item = item, zone = zone }
+		env.shopCards.dress(item, "zone")
+		env.shop.add(item.row, "zone", 2 + i)
 	end
 end
 -- #1181: a zone map flight, or a respawn at the hub, moves the shop's egg with you.
@@ -1503,6 +1541,8 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			remotes.AutoHatch:FireServer(on, if on then currentEgg().id else nil)
 		end)
 		autoItem.name.Text = passName("autoHatch")
+		env.shopCards.dress(autoItem, "pass")
+		env.shop.add(passRows, "pass")
 		local warpItems = {}
 		for i, zone in Config.zones do
 			local item = itemRow(passRows, i, HUE.zone, function()
@@ -1513,6 +1553,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			item.name.Text, item.what.Text = passName("warp"), zone.name
 			item.buy.Text = Rules.PERK_TEXT.warpGo
 			warpItems[zone.id] = item
+			env.shopCards.dress(item, "warp")
 		end
 		local function refreshPassRows()
 			local fast = player:GetAttribute("FastHatch") == true -- Fast Hatch hatches three a tap
@@ -1559,7 +1600,10 @@ for i, kite in EventKites.all(Config) do
 		label:FindFirstChildOfClass("UITextSizeConstraint").MinTextSize = 14
 	end
 	eventKiteItems[kite.id] = { item = item, kite = kite }
+	env.shopCards.dress(item, "kite") -- keeps the two-line perk: a taller card
 end
+env.shop.add(eventKites, "kite")
+shopActions.Visible = false -- every row and section now lives on a tab's page
 local function refreshEventKites()
 	local on = Rules.event(Config, math.floor(workspace:GetServerTimeNow()), game.PlaceId)
 	local owned = string.split(player:GetAttribute("EventKites") or "", ",")
@@ -1569,10 +1613,10 @@ local function refreshEventKites()
 		row.item.row.Visible = shown[id] == true
 		if table.find(owned, id) then
 			local flying = player:GetAttribute("EventKite") == id
-			row.item.buy.Text = if flying
-				then Rules.TEMPEST_TEXT.flying
-				else Rules.TEMPEST_TEXT.equip
-			paint(row.item.buy, if flying then HUE.locked else row.item.hue)
+			row.item.card(
+				{ cost = 0, have = 0, owned = true },
+				if flying then Rules.TEMPEST_TEXT.flying else Rules.TEMPEST_TEXT.equip
+			)
 		else
 			price(row.item, row.kite.cost, have(eventSpec.event.currency))
 		end
@@ -1651,9 +1695,67 @@ end)
 rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
 rebirthItem.what.Text =
 	`Start over: x{1 + Config.rebirth.bonusPerRebirth} {currency}, again each rebirth`
+do -- the #1185 level-up celebration on the FX layer, reached as env.levelUp (no main-chunk local)
+	local LevelUp = require(ReplicatedStorage.Simulator.LevelUp)
+	local card = require(script.ui.LevelUp).new({
+		rbx = env.rbx,
+		motion = motion,
+		fx = env.fx,
+		delay = task.delay,
+		connect = function(skipTarget, fn)
+			skipTarget.Activated:Connect(fn)
+		end,
+	}, {
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		rules = LevelUp,
+		phone = Device.read().smallScreen,
+	})
+	card.root.Parent = layers.get("FX")
+	Fit.apply(card.root, Slots.levelUp)
+	local tiers = kiteModule and (require(kiteModule :: any) :: any).TIERS
+	local askedAt, base = nil :: number?, 0
+	local function bindSkip(skip: () -> ())
+		Actions.bind(ContextActionService, "LevelUpSkip", {
+			title = LevelUp.TEXT.skip,
+			keyboard = { Enum.KeyCode.Return },
+			gamepad = { Enum.KeyCode.ButtonB },
+			menu = true, -- the card itself is the touch target
+		}, function(state)
+			if state == Enum.UserInputState.Begin then
+				skip()
+			end
+		end)
+		return function()
+			Actions.unbind(ContextActionService, "LevelUpSkip")
+		end
+	end
+	env.levelUp = {
+		asked = function()
+			askedAt = os.clock()
+		end,
+		climb = function(from: number, to: number)
+			if not LevelUp.shouldPlay(from, to, askedAt, os.clock()) then
+				return
+			end
+			base = if card.root.Visible then math.min(base, from) else from -- a burst of buys merges
+			local plan = LevelUp.plan({
+				from = base,
+				to = to,
+				bonus = Config.upgrade.bonus,
+				every = Rules.UPGRADE_MILESTONE,
+				currency = currency,
+				tiers = tiers,
+			})
+			if plan then
+				card.play(plan, bindSkip)
+			end
+		end,
+	}
+end
 local seenLevel = player:GetAttribute("Upgrade") or 0
 local function refreshUpgrade()
 	local now = player:GetAttribute("Upgrade") or 0
+	env.levelUp.climb(seenLevel, now)
 	if now > seenLevel then
 		local kind = if Rules.isMilestone(now) then "wow" else "reward"
 		Feedback.play(gui, "Upgrade", kind, { target = upgrade, settings = settings, quiet = true })
@@ -1707,13 +1809,14 @@ refreshPrices = function()
 	price(upgradeItem, Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0), balance)
 	local shownEgg = currentEgg()
 	price(eggItem, shownEgg.cost, have(shownEgg.currency or Config.egg.currency))
-	for _, z in zoneItems do
-		if player:GetAttribute(`Zone_{z.zone.id}`) == true then
-			z.item.buy.Text = Rules.HUD_TEXT.go
-			paint(z.item.buy, z.item.hue)
-		else
-			price(z.item, z.zone.cost, balance)
-		end
+	for _, z in zoneItems do -- owned says Go; a zone the server wants rebirths for is locked
+		z.item.card({
+			cost = z.zone.cost,
+			have = balance,
+			owned = player:GetAttribute(`Zone_{z.zone.id}`) == true,
+			needs = (z.zone :: any).rebirths,
+			rebirths = player:GetAttribute("Rebirths") or 0,
+		}, Rules.HUD_TEXT.go)
 	end
 	local reborn = player:GetAttribute("Rebirths") or 0
 	local cost = Config.rebirth.baseCost * Config.rebirth.growth ^ reborn
@@ -2875,7 +2978,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 
 	-- Odds UI (#93): the egg's odds with this player's luck, updated live. Restricted players
 	-- (EggRestricted) can't hatch a paid egg: they buy a chosen pet directly instead.
-	local odds = section(shop, 2)
+	local odds = env.shop.add(section(shop, 2), "odds", 3) -- on Eggs, under the egg card
 	local function refreshOdds()
 		local shown = currentEgg()
 		local pool = Rules.eggPool(Config, shown.id)
@@ -3679,7 +3782,7 @@ if Config.workshop then
 	local text = Rules.WORKSHOP_TEXT
 	local card, body = list(text.title, HUE.shop)
 	roots.workshop = card
-	button(text.title, section(shop, 0), function()
+	button(text.title, env.shop.add(section(shop, 0), "workshop", 0), function()
 		Panels.toggle(roots, "workshop")
 	end, HUE.goals)
 	local craftRemote = remotes:WaitForChild("CraftKite") :: RemoteEvent
