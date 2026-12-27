@@ -122,7 +122,7 @@ function FxPool.new(env: Env)
 			return r.UDim2.fromOffset(q.X, q.Y) -- device-check: ignore (a coin's flight point, not HUD layout)
 		end
 		for i = 1, n do
-			local coin = fx.lease("image")
+			local coin = assert(fx.lease("image"), "FxPool: image has no cap")
 			coin.Image, coin.BackgroundTransparency, coin.AnchorPoint =
 				o.image, 1, r.Vector2.new(0.5, 0.5)
 			coin.Size = r.UDim2.fromScale(0.07, 0.07) -- device-check: ignore (a decorative coin, not HUD layout)
