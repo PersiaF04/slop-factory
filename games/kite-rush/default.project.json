@@ -13,6 +13,7 @@
         "CritterPlates": { "$path": "../../templates/simulator/src/shared/CritterPlates.luau" },
         "DiveScore": { "$path": "../../templates/simulator/src/shared/DiveScore.luau" },
         "Effects": { "$path": "../../templates/simulator/src/shared/Effects.luau" },
+        "Emblems": { "$path": "../../templates/simulator/src/shared/Emblems.luau" },
         "Enchant": { "$path": "../../templates/simulator/src/shared/Enchant.luau" },
         "EventChipArt": { "$path": "../../templates/simulator/src/shared/EventChipArt.luau" },
         "EventChips": { "$path": "../../templates/simulator/src/shared/EventChips.luau" },

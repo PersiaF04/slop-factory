@@ -72,6 +72,16 @@ DuneWorld.LANDMARKS = {
 DuneWorld.CANYON = { { 320, -320 }, { 430, -410 }, { 530, -490 }, { 620, -560 }, { 780, -640 } }
 DuneWorld.CANYON_WIDTH = 44
 DuneWorld.TRAIL = 4 -- sand plumes over the Mega-Wurm's path while the sand rumbles
+-- The breach pit: a bowl carved by an Air ball of `radius` centred `up` studs over the sand at
+-- REGIONS.breachPit (WurmPath.CENTRE circles it), its rim ringed with rock.
+DuneWorld.PIT = { radius = 140, up = 60 }
+
+-- The ground's height at (x, z): the pit's bowl, else the sand at y = 0.
+function DuneWorld.floor(x: number, z: number): number
+	local p, pit = DuneWorld.REGIONS.breachPit, DuneWorld.PIT
+	local d2 = (x - p[1]) ^ 2 + (z - p[2]) ^ 2
+	return if d2 < pit.radius ^ 2 - pit.up ^ 2 then pit.up - math.sqrt(pit.radius ^ 2 - d2) else 0
+end
 
 local GOLD, ROCK, SPICE = { 232, 186, 96 }, { 176, 112, 72 }, { 255, 140, 40 }
 local DUST, MOON, MASK, EYES = { 160, 82, 45 }, { 236, 240, 255 }, { 60, 52, 48 }, { 80, 190, 255 }
@@ -154,6 +164,20 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
 	local o = R.oasis -- the oasis: a spring-fed pool of real water in a grass ring
 	fill("FillCylinder", at(o[1], -1.5, o[2]), 4, 42, mat.Grass)
 	fill("FillCylinder", at(o[1], -3, o[2]), 6, 28, mat.Water)
+	local p, pit = R.breachPit, DuneWorld.PIT -- the breach pit: deep sand, then the bowl
+	fill("FillCylinder", at(p[1], -100, p[2]), 200, pit.radius + 60, mat.Sand)
+	fill("FillBall", v(p[1], pit.up, p[2]), pit.radius, mat.Air)
+	for i = 0, 9 do -- the rim's broken rock, leaving a gap where the rim thermal stands
+		local a, r = i * math.pi / 5, pit.radius - 5 + (i * 7) % 12
+		if i ~= 7 then
+			fill(
+				"FillBall",
+				v(p[1] + math.cos(a) * r, 0, p[2] + math.sin(a) * r),
+				16 + (i * 5) % 12,
+				mat.Rock
+			)
+		end
+	end
 	group("Dunes")
 	for _, ridge in DuneWorld.RIDGES do
 		local step = 23 / ridge[3]
@@ -350,6 +374,16 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
 	boom.Shape = rbx.Enum.PartType.Cylinder
 	part("Stack", v(3, 14, 3), hull * at(10, 15, -7), SLATE, mat.CorrodedMetal)
 	ball("Intake", 9, hull * at(-27, -2, 0), SPICE, mat.Neon)
+	-- The breach pit's floor glows where the Wurm comes up: a spice vent in a crust of rock.
+	group("BreachPit", "Model", landmarks)
+	local bottom = DuneWorld.floor(p[1], p[2])
+	ball("SpiceVent", 18, at(p[1], bottom, p[2]), SPICE, mat.Neon).CanCollide = false
+	for i = 1, 3 do
+		local a = i * 2.1
+		local crust = at(p[1] + math.cos(a) * 16, bottom + 2, p[2] + math.sin(a) * 16)
+			* A(0.3, a, 0.2)
+		part("Crust", v(12, 4, 8), crust, SLATE, mat.Basalt)
+	end
 	-- The Mega-Wurm's trail: hidden plume points the dune server walks along its path.
 	local trail = {}
 	group("WurmTrail")
