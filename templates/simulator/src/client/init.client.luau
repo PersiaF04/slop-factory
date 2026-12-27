@@ -467,6 +467,8 @@ local function make(
 end
 
 -- A coloured Ui button at a slot, or a 44 pt row in a panel's list.
+require(script.ui.CloseStyle).watch(Players.LocalPlayer:WaitForChild("PlayerGui")) -- one X style everywhere
+
 local function button(
 	text: string,
 	at: Fit.Slot | Instance,

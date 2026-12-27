@@ -193,6 +193,7 @@ function JourneyMap.mount(deps: Deps)
 	local rewards = chip(card, ZoneMap.TEXT.rewards, "kraft", UDim.new(0.28, 0))
 	rewards.Position = UDim2.fromOffset(8, 6) -- device-check: ignore (header corner of the slot-placed card)
 	local close = chip(card, ZoneMap.TEXT.close, "close", UDim.new(0, 44))
+	close.Name = "Close" -- CloseStyle gives it the Shop's X
 	close.AnchorPoint, close.Position = Vector2.new(1, 0), UDim2.new(1, -8, 0, 6) -- device-check: ignore (header corner)
 	local function strip(fill: Enum.FillDirection): Frame -- a row (or column) of controls
 		local f = Instance.new("Frame")
