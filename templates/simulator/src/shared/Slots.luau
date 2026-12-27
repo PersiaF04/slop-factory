@@ -63,6 +63,11 @@ local raceLine = slot(0.56, 0.06, 0.5, 0.7, 0.5, 0, 24) -- "#2 of 5 · 640/1500"
 -- the measured lines beneath it.
 local toast = slot(0.6, 0.12, 0.5, 0.21, 0.5, 0, 26)
 toast.text[2], toast.overlay, toast.group = 2, true, "front"
+-- The rare-pull banner (#1186): a ticket that drops in at the top centre while anyone's rare
+-- pull shows (client/ui/RareBanner caps it at 600x84 px). A front overlay: it may sit over the
+-- counters for its few seconds.
+local pullBanner = slot(0.92, 0.2, 0.5, 0.02, 0.5, 0, 34) -- "Legendary Toastmaster Drake x3" + stub
+pullBanner.text[2], pullBanner.overlay, pullBanner.group = 2, true, "front"
 -- Tangle duels (#852 G): the swinging-marker bar both tangled players tap, over the HUD.
 local tangleBar = slot(0.6, 0.12, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap when it's centred!"
 tangleBar.overlay, tangleBar.group = true, "front"
@@ -131,6 +136,7 @@ return {
 	rushBoard = rushBoard,
 	raceLine = raceLine,
 	toast = toast,
+	pullBanner = pullBanner,
 	tangleBar = tangleBar,
 	-- Train: bottom-right, ABOVE the touch jump button (#1133), hung from its bottom-right.
 	train = train,
