@@ -305,6 +305,7 @@ local SPECS = {
 	SimRng = require("./SimRng.spec"),
 	UiTheme = require("./UiTheme.spec"),
 	Roulette = require("./Roulette.spec"),
+	UiSpinWheel = require("./UiSpinWheel.spec"),
 	UiMotion = require("./UiMotion.spec"),
 	UiLayers = require("./UiLayers.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
