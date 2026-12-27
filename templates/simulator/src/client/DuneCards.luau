@@ -4,7 +4,7 @@
 local DuneCards = {}
 
 export type Deps = {
-	hud: any, -- DuneHud.start's: gui, pill
+	hud: any, -- DuneHud.start's: into, menu
 	rbx: any,
 	rules: any,
 	slots: any,
@@ -137,9 +137,7 @@ function DuneCards.start(deps: Deps): any
 		end
 	end
 	deps.remotes:WaitForChild("EventQuestSync").OnClientEvent:Connect(render)
-	local button = deps.hud.pill("QuestsButton", deps.slots.duneQuests, "#8c5a2b")
-	button.Text = text.quests
-	deps.bind(button, function()
+	deps.hud.menu("QuestsButton", deps.slots.duneQuests, text.quests, function()
 		self.toggle(quests)
 	end)
 	deps.remotes:WaitForChild("DuneSync").OnClientEvent:Connect(function(kind: string)
