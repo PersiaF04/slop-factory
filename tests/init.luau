@@ -29,6 +29,7 @@ local SPECS = {
 	Movement = require("./Movement.spec"),
 	Loading = require("./Loading.spec"),
 	UiCounter = require("./UiCounter.spec"),
+	UiPaperPanel = require("./UiPaperPanel.spec"),
 	Zones = require("./Zones.spec"),
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
@@ -198,6 +199,7 @@ local SPECS = {
 	DefenseGoals = require("./DefenseGoals.spec"),
 	DefenseHud = require("./DefenseHud.spec"),
 	FactoryDefense = require("./FactoryDefense.spec"),
+	WindTap = require("./WindTap.spec"),
 	FriendBonus = require("./FriendBonus.spec"),
 	Invites = require("./Invites.spec"),
 	Visits = require("./Visits.spec"),
@@ -310,6 +312,7 @@ local SPECS = {
 	UiFxPool = require("./UiFxPool.spec"),
 	Effects = require("./Effects.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
+	ShopTabs = require("./ShopTabs.spec"),
 }
 
 local passed, failed = 0, 0
