@@ -46,6 +46,9 @@ export type Deps = {
 	inventory: any,
 	random: () -> number,
 	restricted: (player: Player) -> boolean, -- the paid-random-item gate
+	-- Accessibility.push: fires AccessibilitySync so the dune client honors the saved
+	-- settings too (sound, reduced motion, Effects: Lite) (#1164); nil in specs.
+	push: ((player: Player) -> ())?,
 }
 
 function Dune.start(deps: Deps): any
@@ -96,6 +99,9 @@ function Dune.start(deps: Deps): any
 		player:SetAttribute("EventTitle", data.eventTitle)
 		player:SetAttribute("EventHat", data.eventHat)
 		quests.joined(player, data)
+		if deps.push then
+			deps.push(player) -- the saved settings the hub pushed on its own join
+		end
 		-- Away time before this visit pays like anywhere else; from now on the visit is online
 		-- time (poll keeps lastSeen current), so the hub never pays it as offline Breeze.
 		local rate = deps.income(player, data) / deps.rules.OFFLINE.trainsPerSecond

@@ -1,5 +1,6 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
+local roblox = require("@lune/roblox")
 local CollectorConfig = require("../templates/collector/src/shared/Config")
 local Generate = require("../tools/factory/generate")
 local Quests = require("../packages/framework/src/Quests")
@@ -112,8 +113,8 @@ return function(t)
 	t.test("streaming rides the spec into the place's Workspace (#1569)", function()
 		local kite = serde.decode("yaml", SAMPLE)
 		t.expect(
-			kite.streaming.targetRadius == 512 and kite.streaming.mode == "Atomic",
-			"the shipped spec sets a per-game window"
+			kite.streaming.targetRadius == 512 and kite.streaming.mode == nil,
+			"the shipped spec sets a per-game window, with no Workspace-wide model mode"
 		)
 		local function projectOf(s: any): string
 			return Generate.files("simulator", s, "games/kite-rush/spec.yaml")["default.project.json"]
@@ -122,9 +123,19 @@ return function(t)
 		t.expect(
 			string.find(project, '"StreamingTargetRadius": 512', 1, true) ~= nil
 				and string.find(project, '"StreamingMinRadius": 128', 1, true) ~= nil
-				and string.find(project, '"ModelStreamingMode": "Atomic"', 1, true) ~= nil,
+				and not string.find(project, "ModelStreamingMode", 1, true),
 			"the window is written to Workspace"
 		)
+		-- KiteRushMap is one Model holding the whole quilt: Workspace-wide Atomic would at
+		-- best do nothing and at worst stream the entire map as one unit.
+		local map = roblox.deserializeModel(fs.readFile("games/kite-rush/map/KiteRushMap.rbxm"))[1]
+		t.expect(map:IsA("Model") and #map:GetDescendants() > 10000, "the map is one big Model")
+		kite.streaming.mode = "Atomic"
+		t.expect(
+			string.find(projectOf(kite), '"ModelStreamingMode": "Atomic"', 1, true) ~= nil,
+			"a game that names a mode still gets it"
+		)
+		kite.streaming.mode = nil
 		kite.streaming = nil
 		t.expect(
 			not string.find(projectOf(kite), "StreamingTargetRadius", 1, true),

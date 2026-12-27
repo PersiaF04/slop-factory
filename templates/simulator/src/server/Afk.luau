@@ -74,6 +74,13 @@ function Afk.start(deps: Deps): any
 	local spawn = rbx.Instance.new("SpawnLocation")
 	spawn.Name, spawn.Anchored, spawn.Size, spawn.CFrame = "Spawn", true, v(8, 1, 8), at(0, 0.5, 0)
 	spawn.Color, spawn.Neutral, spawn.Parent = colour(palette.accent), true, island
+	-- The island replaces the hub world: drop the map (as the dune place does) so the place
+	-- doesn't hold ~33k unused instances, 200 of them overlapping the island (#1569).
+	for _, child in deps.workspace:GetChildren() do
+		if child:IsA("Model") and string.find(child.Name, "Map$") then
+			child:Destroy()
+		end
+	end
 	island.Parent = deps.workspace
 	deps.sky() -- the same haze and procedural clouds the main world flies under
 
