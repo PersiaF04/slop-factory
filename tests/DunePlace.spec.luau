@@ -95,6 +95,10 @@ local function rig(prep: ((any) -> ())?)
 		teleport = function(placeId, who)
 			table.insert(r.teleports, { placeId = placeId, player = who })
 		end,
+		cutscene = function(players, id, anchor)
+			r.cutscene = { count = #players, id = id, anchor = anchor }
+			return #players
+		end,
 		clock = function()
 			return r.now
 		end,
@@ -254,9 +258,13 @@ return function(t)
 		local DuneWorld = require("../templates/simulator/src/server/DuneWorld")
 		local floor = DuneWorld.floor(head.X, head.Z)
 		t.expect(floor < 0 and math.abs(at.Y - floor - 0.5) < 0.01, "on the breach pit's bowl")
+		t.expect(r.cutscene == nil, "no breach beat while it rumbles")
 		r.now += 50 -- it erupts: the client draws the Wurm itself, the plumes stop
 		r.dune.poll()
 		t.expect(not first.plume.Enabled and not r.dune.world.trail[4].plume.Enabled)
+		local beat, pit = r.cutscene, DuneWorld.REGIONS.breachPit -- everyone watches it breach
+		t.expect(beat and beat.id == "breach" and beat.count == 1, "the breach beat plays")
+		t.expect(beat.anchor.X == pit[1] and beat.anchor.Z == pit[2], "at the breach pit")
 	end)
 	t.test("a glide through a head ring hits the Wurm; its end pays Spice and income", function()
 		local r = rig()
