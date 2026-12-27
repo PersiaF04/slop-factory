@@ -157,6 +157,28 @@ function TrainCharge.mount(env: any, o: Opts)
 		end
 	end)
 
+	-- What one tap pays now, under the word Train (Persia, 12-27: "should be able to see the
+	-- breeze gained per click"). The server's PerTap attribute has every multiplier in it.
+	local rate = Instance.new("TextLabel")
+	rate.Name, rate.BackgroundTransparency, rate.ZIndex = "PerTap", 1, button.ZIndex + 1
+	rate.AnchorPoint, rate.Size = Vector2.new(0.5, 0), UDim2.fromScale(1, 0.3)
+	rate.Position = UDim2.fromScale(0.5, 1) -- device-check: ignore (in the button's bottom inset)
+	rate.FontFace = Theme.font("label", Font, Enum)
+	rate.TextSize = Theme.size("label", Device.read().smallScreen)
+	rate.TextColor3 = hex("chalk")
+	-- The word Train moves up to make room. A GuiObject obeys only one UIPadding, so this
+	-- reuses the button's own (its left inset clears the medallion) when it has one.
+	local lift = button:FindFirstChildOfClass("UIPadding") or Instance.new("UIPadding")
+	lift.PaddingBottom, lift.Parent = UDim.new(0.3, 0), button
+	rate.Parent = button
+	local function perTap()
+		local value = player:GetAttribute("PerTap")
+		rate.Visible = type(value) == "number" and value > 0
+		rate.Text = TrainPower.rateText(value, o.config.train.currency, Rules.abbreviate)
+	end
+	player:GetAttributeChangedSignal("PerTap"):Connect(perTap)
+	perTap()
+
 	-- The Breeze burst: every confirmed gain flies paper bits from Train into the counter.
 	local tapped, burst = -math.huge, -math.huge
 	button.Activated:Connect(function()

@@ -19,7 +19,7 @@ TrainPower.TIERS = table.freeze({
 TrainPower.BURST_GAP = 0.35 -- seconds between Breeze bursts
 TrainPower.BURST_MAX = 4 -- paper bits a burst, inside FxPool.BUDGET.coins
 TrainPower.AUTO_IDLE = 1.2 -- seconds with no tap before a gain counts as Auto Train's
-TrainPower.TEXT = table.freeze({ auto = "Auto", autoTimes = "Auto x%d" })
+TrainPower.TEXT = table.freeze({ auto = "Auto", autoTimes = "Auto x%d", rate = "+%s %s per tap" })
 
 -- The tier index and its tone for an upgrade level (nil or negative reads as 0).
 function TrainPower.tier(upgrade: number?): (number, string)
@@ -70,6 +70,14 @@ function TrainPower.autoTaps(passes: { any }, owns: (number) -> boolean): number
 end
 
 -- The auto-train tag's text for `taps` a second ("" when none).
+-- The Train button's per-tap line from the server's PerTap attribute ("" until it arrives).
+function TrainPower.rateText(perTap: any, currency: string, abbr: (number) -> string): string
+	if type(perTap) ~= "number" or perTap <= 0 then
+		return ""
+	end
+	return string.format(TrainPower.TEXT.rate, abbr(math.floor(perTap)), currency)
+end
+
 function TrainPower.autoText(taps: number): string
 	if taps <= 0 then
 		return ""

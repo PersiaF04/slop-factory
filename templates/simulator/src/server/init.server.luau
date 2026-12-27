@@ -807,7 +807,9 @@ task.spawn(function()
 				player:SetAttribute("CosmicRebirth", held.cosmic)
 				-- 2026-12-26 passes: the HUD's equip total, Fast Hatch reveal, Rainbow Trail.
 				passSlots[saved] = perkOf(player, "slots")
-				incomeOf[player] = gainOf(player, saved) * Rules.OFFLINE.trainsPerSecond
+				local perTap = gainOf(player, saved)
+				incomeOf[player] = perTap * Rules.OFFLINE.trainsPerSecond
+				player:SetAttribute("PerTap", perTap) -- the Train button's per-tap line
 				player:SetAttribute("BoostBreeze", Rules.boostLeft(saved, "breeze", os.time()))
 				player:SetAttribute("BoostLuck", Rules.boostLeft(saved, "luck", os.time()))
 				if Rules.spawnPerks(Config) then -- spawn perks (#888): the HUD's orb and potion
