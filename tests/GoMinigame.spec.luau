@@ -65,4 +65,44 @@ return function(t)
 		t.expect(not ok and why == "closed" and #log.hops == 1, tostring(why))
 		t.expect(go.go("bo" :: any, "dune", dune.starts + 60) and log.hops[2] == "bo>11", "open")
 	end)
+
+	t.test(
+		"spots: the fortress before RaidDeck, the obby's start, sky games on the train pad",
+		function()
+			local function at(name: string): any
+				return {
+					GetPivot = function()
+						return name
+					end,
+				}
+			end
+			local obby = {
+				FindFirstChild = function(_, n)
+					return n == "Step1" and at("step1")
+				end,
+			}
+			local tags, parts =
+				{},
+				{ RaidDeck = at("deck"), DiveJumpPad = at("jump"), ObbyChest = { Parent = obby } }
+			local world = {
+				find = function(name)
+					return parts[name]
+				end,
+				tagged = function(tag)
+					return tags[tag]
+				end,
+				marker = function(name)
+					return `marker:{name}`
+				end,
+			}
+			local function spot(id: string): any
+				return GoMinigame.spot(id, world)
+			end
+			t.expect(spot("raid") == "deck", "the fallback platform")
+			tags.SovereignFortress = at("fortress")
+			t.expect(spot("raid") == "fortress" and spot("obby") == "step1", tostring(spot("obby")))
+			t.expect(spot("dive") == "jump" and spot("rush") == "marker:TrainPad", "pads and sky")
+			t.expect(spot("defence") == nil and spot("race") == nil, "nothing built, no move")
+		end
+	)
 end
