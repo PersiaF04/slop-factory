@@ -2284,9 +2284,9 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				local hatch, reported = player:GetAttribute("HatchedEgg"), {}
 				if type(hatch) == "string" and hatch ~= seenHatch then
 					seenHatch = hatch
-					for _, egg in Rules.eggs(Config) do
-						if egg.id == string.match(hatch, "^(.*):%d+$") then
-							reported.egg = string.format(Rules.GOAL_TEXT.egg, egg.name)
+					for _, eggDef in Rules.eggs(Config) do
+						if eggDef.id == string.match(hatch, "^(.*):%d+$") then
+							reported.egg = string.format(Rules.GOAL_TEXT.egg, eggDef.name)
 						end
 					end
 				end

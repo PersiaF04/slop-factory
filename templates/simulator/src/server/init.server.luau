@@ -883,10 +883,10 @@ local function buy(
 		lastFumble[player] = os.clock()
 		fumble:FireClient(player) -- funny fail: the egg wobbles and bonks, nothing is spent
 	elseif hatched then
-		-- Display: each regular hatch tags "<egg>:<count>", and the Goals board stamps that egg.
-		player:SetAttribute("HatchedEgg", `{eggId}:{data.hatched or 0}`)
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
 			Rules.afterRoll(Config, data, rolled.rarity, eggId)
+			-- Display: each egg roll tags "<egg>:<count>", and the Goals board stamps that egg.
+			player:SetAttribute("HatchedEgg", `{eggId}:{data.hatched or 0}`)
 		end
 		-- Social proof: every client's banner hears about a pull rarer than the commonest.
 		require(script.RarePulls).announce(
