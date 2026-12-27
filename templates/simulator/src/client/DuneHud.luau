@@ -18,6 +18,7 @@ export type Deps = {
 	phone: boolean?, -- Device smallScreen: Theme's phone text sizes
 	hit: ((lost: number) -> ())?, -- the Wurm lost HP: ring burst, "-1", flinch and shake
 	surfaced: (() -> ())?, -- the Wurm's first surfacing: point at the nearest thermal
+	roar: (() -> ())?, -- every surfacing: its ElevenLabs bellow (silent until uploaded)
 	motion: any?, -- client/ui/Motion in play: press feedback (specs leave it out)
 	kite: ((name: string, label: string) -> (any, any))?, -- PaperUi.kiteButton in play: wrap, button
 	now: () -> number, -- workspace:GetServerTimeNow()
@@ -125,6 +126,9 @@ function DuneHud.start(deps: Deps): any
 		notice.Text.Text, notice.Visible, shown, hold = line, true, 0, seconds or 4
 	end
 	local told = false -- the how-to callout, once a session, the first time it surfaces
+	-- The clock's phase at boot: a join mid-eruption doesn't get the roar, only the next
+	-- surfacing does.
+	local lastPhase = (rules.wurm(deps.event, deps.now()))
 	-- The Mega-Wurm banner: its countdown from the shared clock, HP and outcome from WurmSync.
 	-- A dark timer chip that becomes the HP bar while the Wurm is up: its Fill is the HP left.
 	local boss, wurm: any =
@@ -136,6 +140,12 @@ function DuneHud.start(deps: Deps): any
 	fill.Parent = boss
 	local function banner()
 		local phase, left = rules.wurm(deps.event, deps.now())
+		if phase ~= lastPhase then -- the shared clock turns: an eruption starts with a roar
+			lastPhase = phase
+			if phase == "erupt" and deps.roar then
+				deps.roar()
+			end
+		end
 		local m, s = left // 60, math.floor(left % 60)
 		local up = phase == "erupt" and wurm.phase ~= "defeated" and (wurm.max or 0) > 0
 		if up and not told then

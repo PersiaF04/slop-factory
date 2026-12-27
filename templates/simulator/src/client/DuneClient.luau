@@ -100,6 +100,9 @@ function DuneClient.start(player: Player, remotes: any): any
 		delay = task.delay,
 	})
 	local hud = require(script.Parent.DuneHud).start({
+		roar = function() -- every surfacing: the cue is silent until its asset lands
+			sfx.play("wurmRoar")
+		end,
 		hit = function(lost)
 			local now = workspace:GetServerTimeNow()
 			fx.particles(wurm.burst(now), 8)

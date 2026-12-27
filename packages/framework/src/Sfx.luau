@@ -17,6 +17,7 @@ Sfx.CUES = {
 	"hatch",
 	"needMore",
 	"rushTap",
+	"wurmRoar", -- the Mega-Wurm surfacing (#1164)
 }
 
 -- The asset a cue plays, from an attribute reader (`attr(name)`); nil when the game has none.
