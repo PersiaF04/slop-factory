@@ -1130,6 +1130,8 @@ env.tapWind = require(script.ui.TapWind).mount(env, {
 	button = trainButton,
 	counter = pillFrames[Config.train.currency],
 	currency = Config.train.currency,
+	sfx = sfx,
+	camera = env.camera, -- rapid-tap juice (#888): pitch up + wobble on a streak
 })
 -- Charge ring, power tiers, press sink, Breeze burst and the Auto tag (#1204).
 require(script.ui.TrainCharge).mount(env, {
@@ -2522,6 +2524,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			"event", -- ambient countdowns sit last: any live notice preempts them
 		}
 	)
+	env.toastTop = toasts.top -- the event ribbon times itself by its seconds on top (#1562)
 	function note(kind: string, text: string?, hex: string?, seconds: number?)
 		toasts.post(kind, text, hex, seconds ~= nil)
 		if text and seconds then
@@ -2564,7 +2567,9 @@ end
 if Config.social and Config.social.friendBonus then -- the friends boost chip (#1212)
 	-- Drawn as the action column's Friends tile (Persia, 12-27): the chip runs unparented and
 	-- hands the tile its text; a tap on the tile is the chip's own invite.
+	-- The tile is gamepad-selectable only once Roblox says invites can open (Devin, #1562).
 	local friendsTile, chip
+	local invitable = false
 	chip = require(script.ui.FriendsChip).mount({
 		env = env,
 		theme = require(ReplicatedStorage.Simulator.Theme),
@@ -2583,9 +2588,16 @@ if Config.social and Config.social.friendBonus then -- the friends boost chip (#
 				friendsTile = env.stack("friends", text, function()
 					chip.invite()
 				end)
+				friendsTile.button.Selectable = invitable
 			end
 			if friendsTile then
 				friendsTile.label.Text = text
+			end
+		end,
+		onInvite = function(can: boolean)
+			invitable = can
+			if friendsTile then
+				friendsTile.button.Selectable = can
 			end
 		end,
 		phone = Device.read().smallScreen,
@@ -3920,7 +3932,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				Fit.apply(chip, Slots.chips, i).Parent = gui
 			end,
 		})
-		local shownKey, ribbonUntil = nil :: string?, 0 -- the event ribbon shows a while, then hides
+		local ribbonClock = nil :: any -- the event ribbon reads a while on top, then hides
 		task.spawn(function()
 			while true do
 				local now = math.floor(workspace:GetServerTimeNow())
@@ -3974,11 +3986,15 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					renderQuests()
 				end
 				local ribbon, tab = event.tick(now)
-				local ribbonKey = `{ribbon ~= nil}{eventOn}`
-				if ribbonKey ~= shownKey then -- shown again only when the event changes (Persia, 12-26)
-					shownKey, ribbonUntil = ribbonKey, now + Rules.EVENT_RIBBON
-				end
-				note("event", if now < ribbonUntil then ribbon else nil, tab) -- the HUD wears the event (#1145)
+				-- Shown again only when the event changes (Persia, 12-26); a raid on top holds its clock.
+				local showRibbon
+				ribbonClock, showRibbon = Rules.ribbonClock(
+					ribbonClock,
+					`{ribbon ~= nil}{eventOn}`,
+					now,
+					env.toastTop() == "event"
+				)
+				note("event", if showRibbon then ribbon else nil, tab) -- the HUD wears the event (#1145)
 				local phase, raidLeft = Rules.raid(Config, now)
 				if not eventOn then
 					phase = "off" -- raids only run inside the event window

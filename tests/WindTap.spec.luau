@@ -49,6 +49,18 @@ return function(t)
 		)
 	end)
 
+	t.test("streak juice: the whoosh pitches up and the wobble grows, both capped", function()
+		t.expect(WindTap.pitch(1) == 1 and WindTap.shake(1) == 0, "a lone tap is flat and still")
+		t.expect(WindTap.pitch(3) > WindTap.pitch(2), "a streak climbs")
+		t.expect(WindTap.shake(3) > WindTap.shake(2), "a streak wobbles more")
+		t.expect(
+			WindTap.pitch(100) == WindTap.JUICE.pitchMax
+				and WindTap.shake(100) == WindTap.JUICE.shakeMax,
+			"both capped"
+		)
+		t.expect(WindTap.JUICE.shakeMax <= 1, "a subtle wobble, never a seasick one")
+	end)
+
 	t.test("the swoosh burst fits the FxPool budget", function()
 		t.expect(WindTap.SWOOSH.count >= 1 and WindTap.SWOOSH.count <= 8, "<= 8 particles")
 	end)
@@ -62,5 +74,10 @@ return function(t)
 		t.expect(string.find(src, "env.tapWind.tap()", 1, true) ~= nil, "the tap")
 		local gain = string.find(src, "env.tapWind.gain(now - last)", 1, true)
 		t.expect(gain ~= nil, "the gain, from the leaderstats change")
+		t.expect(
+			string.find(src, "camera = env.camera", 1, true) ~= nil
+				and string.find(src, "sfx = sfx", 1, true) ~= nil,
+			"the streak juice's camera and whoosh are wired"
+		)
 	end)
 end

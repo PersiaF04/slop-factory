@@ -21,6 +21,15 @@ WindTap.GROW_MAX = 1 -- up to this
 -- How hard a tap tugs the kite string (KiteWorld's tug, 0..1): base, plus step a streak tap,
 -- up to max.
 WindTap.TUG = table.freeze({ base = 0.45, step = 0.04, max = 0.85 })
+-- Rapid-tap juice (#888): the streak climbs the swoosh's pitch and wobbles the camera. A lone
+-- tap plays flat and steady; a streak pitches up and shakes, both capped.
+WindTap.JUICE = table.freeze({
+	pitchBase = 1, -- PlaybackSpeed of a lone tap's whoosh
+	pitchStep = 0.05, -- up a semitone-ish per streak tap
+	pitchMax = 1.6,
+	shakeStep = 0.06, -- degrees of wobble per streak tap (none on the first)
+	shakeMax = 0.5,
+})
 -- The swoosh at the tap point: a one-shot 2x2 flipbook a few studs in front of the camera.
 WindTap.SWOOSH = table.freeze({
 	texture = "rbxasset://textures/particles/smoke_main.dds", -- engine-bundled
@@ -80,6 +89,17 @@ end
 -- How hard (0..1) the `count`th tap of a streak tugs the string.
 function WindTap.tug(count: number): number
 	return math.min(WindTap.TUG.base + (count - 1) * WindTap.TUG.step, WindTap.TUG.max)
+end
+
+-- The `count`th streak tap's whoosh speed, and how many degrees it wobbles the camera.
+function WindTap.pitch(count: number): number
+	local j = WindTap.JUICE
+	return math.min(j.pitchBase + (count - 1) * j.pitchStep, j.pitchMax)
+end
+
+function WindTap.shake(count: number): number
+	local j = WindTap.JUICE
+	return math.min((count - 1) * j.shakeStep, j.shakeMax)
 end
 
 return table.freeze(WindTap)

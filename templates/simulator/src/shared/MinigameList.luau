@@ -1,16 +1,14 @@
 --!strict
--- The Minigames panel's list (#1562): every minigame this game's Config runs, in one order,
--- each with its name, a one-line pitch, where it is and whether it is open now or opens in
--- m:ss. Pure: the clocks are the shared Rules ones on the server's time, and the hurricane's
--- start is the server's HurricaneAt attribute, passed in. `go` is how GoMinigame travels:
--- "pad" moves the character inside this place, "place" teleports to another place.
+-- The Minigames panel's list (#1562): each minigame this game's Config runs, with its name,
+-- pitch, where it is and open now / opens in m:ss. Pure: the shared Rules clocks on the server's
+-- time, plus its HurricaneAt attribute, passed in. `go` is how GoMinigame travels: "pad" moves
+-- the character inside this place, "place" teleports to another place.
 local Rules = require("./Rules")
 local EventChips = require("./EventChips")
 
 local MinigameList = {}
 
--- Player-facing strings, one table so they can be translated (#156). `rows` holds each id's
--- name, pitch and where, in panel order; dune and afk are other places (`go = "place"`).
+-- Player-facing strings, one table to translate (#156); `rows` are id, name, pitch and where.
 MinigameList.TEXT = table.freeze({
 	open = "Open now",
 	next = "Opens in %s",
@@ -44,28 +42,29 @@ export type Entry = {
 }
 export type State = { placeId: number?, hurricaneAt: number? }
 
+-- A round's window (the shared Rules clocks): `spec[length]` seconds open each `spec.every`,
+-- starting `shift` seconds before the boundary; open, and the seconds until that flips.
+local function window(spec: any?, length: string, now: number, shift: number?): (boolean?, number?)
+	if not spec then
+		return nil
+	end
+	local into, open = (now + (shift or 0)) % spec.every, spec[length]
+	return into < open, if into < open then open - into else spec.every - into
+end
+
 -- Each id's clock: nil when the Config has no such minigame, else (open, seconds left?).
 local function clock(config: any, id: string, now: number, state: State): (boolean?, number?)
 	local mini = Rules.minigames(config)
-	if id == "dive" or id == "rings" or id == "tangle" then
-		local spec = config[id]
-		if not spec then
-			return nil
-		elseif id ~= "rings" then
-			return true
-		end
-		local into = now % spec.every
-		return into < spec.open, if into < spec.open then spec.open - into else spec.every - into
+	if id == "dive" or id == "tangle" then
+		return if config[id] then true else nil
+	elseif id == "rings" then
+		return window(config.rings, "open", now)
 	elseif id == "rush" then
 		return Rules.rush(config, now)
-	elseif id == "race" or id == "pinata" or id == "gust" then
-		if not mini[id] then
-			return nil
-		end
-		return ({ race = Rules.race, pinata = Rules.pinata, gust = Rules.gustCatch })[id](
-			config,
-			now
-		)
+	elseif id == "pinata" or id == "gust" then
+		return window(mini[id], "window", now)
+	elseif id == "race" then -- the lobby: open the `lobby` seconds before each start
+		return window(mini.race, "lobby", now, (mini.race or {}).lobby)
 	elseif id == "obby" or id == "defence" then
 		return if mini[id] then true else nil
 	elseif id == "raid" then
@@ -79,8 +78,8 @@ local function clock(config: any, id: string, now: number, state: State): (boole
 		local phase, left = Rules.raid(config, now)
 		return phase == "on", if phase == "off" then left + (raid.warn or 0) else left
 	elseif id == "hurricane" then
-		local at, storm = state.hurricaneAt, Rules.hurricane(config)
-		if not storm or not at or Rules.hurricanePhase(config, at, now) == "over" then
+		local at: number, storm = state.hurricaneAt or -math.huge, Rules.hurricane(config)
+		if not storm or Rules.hurricanePhase(config, at, now) == "over" then -- none known yet
 			return if storm then false else nil
 		end
 		return now >= at, if now >= at then at + storm.lasts - now else at - now
@@ -105,9 +104,7 @@ function MinigameList.list(config: any, now: number, state: State?): { Entry }
 				else MinigameList.TEXT.soon
 			table.insert(out, {
 				id = id,
-				name = if type(config[id]) == "table" and config[id].name
-					then config[id].name
-					else row[2],
+				name = (type(config[id]) == "table" and config[id].name) or row[2],
 				pitch = row[3],
 				where = row[4],
 				open = open == true,
