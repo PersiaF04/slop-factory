@@ -73,6 +73,33 @@ return function(t)
 		w.cinema.done("cy", true) -- twice: no hold left, nothing logged
 		t.expect(not w.cinema.held("cy") and #w.logs == 2)
 	end)
+	t.test("a log that throws never keeps a player held (every rebirth froze, 12-27)", function()
+		local w = rig()
+		local roots: any = w.roots
+		roots.ann = { Anchored = false }
+		local strict = Cinema.new({
+			beats = Cutscene,
+			fire = function() end,
+			root = function(player)
+				return roots[player]
+			end,
+			delay = function(seconds, fn)
+				table.insert(w.timers, { at = w.clock + seconds, fn = fn })
+			end,
+			now = function()
+				return w.clock
+			end,
+			log = function(_, name)
+				error(`undocumented event {name}`) -- Analytics.custom's assert
+			end,
+		})
+		t.expect(strict.play({ "ann" }, "rebirth", {}) == 1 and roots.ann.Anchored)
+		w.run(10)
+		t.expect(not roots.ann.Anchored and not strict.held("ann"), "the timer still frees")
+		strict.play({ "ann" }, "rebirth", {})
+		strict.done("ann", true)
+		t.expect(not roots.ann.Anchored and not strict.held("ann"), "and so does a skip")
+	end)
 	t.test("init.server plays every beat and frees on CutsceneDone and on leaving", function()
 		local init = require("@lune/fs").readFile("templates/simulator/src/server/init.server.luau")
 		for _, wired in

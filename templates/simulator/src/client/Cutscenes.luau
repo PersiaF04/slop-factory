@@ -67,7 +67,7 @@ function Cutscenes.mount(deps: Deps)
 		end
 		bars.show(false)
 		for gui, was in p.shown do
-			gui.Enabled = was
+			(gui :: any)[if gui:IsA("LayerCollector") then "Enabled" else "Visible"] = was
 		end
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 		pcall(function() -- the default PlayerModule's controls back on
@@ -126,9 +126,11 @@ function Cutscenes.mount(deps: Deps)
 		p.shown, p.links = {}, { bars.skip.Activated:Connect(skipped) }
 		p.reduced, p.length = reduced, math.min(Cutscene.length(beat, reduced), length)
 		playing = p
-		for _, gui in (deps.hide or {}) :: { ScreenGui } do
-			p.shown[gui] = gui.Enabled
-			gui.Enabled = false
+		for _, gui in (deps.hide or {}) :: { Instance } do
+			-- A layer or a Frame (the HUD's scaled Stage since 12-27): Enabled or Visible.
+			local key = if gui:IsA("LayerCollector") then "Enabled" else "Visible"
+			p.shown[gui] = (gui :: any)[key];
+			(gui :: any)[key] = false
 		end
 		Actions.bind(ContextActionService, "CutsceneSkip", {
 			title = Cutscene.TEXT.skip,

@@ -89,6 +89,7 @@ end
 -- Skins the jump button now and every one the PlayerModule builds later; returns a disconnect.
 function JumpSkin.mount(deps: Deps): () -> ()
 	local pad, leaf = deps.pad, deps.pad.JUMP[#deps.pad.JUMP]
+	local frame = pad.JUMP[#pad.JUMP - 1] -- the TouchControlFrame the button sits in
 	local function try()
 		local button = pad.find(deps.root, pad.JUMP)
 		if button then
@@ -97,8 +98,10 @@ function JumpSkin.mount(deps: Deps): () -> ()
 	end
 	try()
 	local c = deps.root.DescendantAdded:Connect(function(node)
-		if node.Name == leaf then -- one name check per new gui; most never match
-			try()
+		-- The new button itself: a search from the root finds the first TouchGui's, already
+		-- dressed, and left a rebuilt one in stock art beside the skin (Persia, 12-27).
+		if node.Name == leaf and node.Parent and node.Parent.Name == frame then
+			JumpSkin.skin(deps, node)
 		end
 	end)
 	return function()

@@ -105,4 +105,16 @@ return function(t)
 		deps.root.DescendantAdded:Fire(third)
 		t.expect(third:FindFirstChild(JumpSkin.NAME) == nil, "nothing after the disconnect")
 	end)
+
+	t.test("a second TouchGui built beside the old one is dressed too (12-27)", function()
+		local deps, _, _, build = rig()
+		local first = build()
+		local stop = JumpSkin.mount(deps)
+		local second = build() -- the old controls are still in PlayerGui
+		deps.root.DescendantAdded:Fire(second)
+		t.expect(first:FindFirstChild(JumpSkin.NAME) ~= nil)
+		t.expect(second:FindFirstChild(JumpSkin.NAME) ~= nil, "not just the first one found")
+		t.expect(second.ImageTransparency == 1, "its stock art hidden")
+		stop()
+	end)
 end
