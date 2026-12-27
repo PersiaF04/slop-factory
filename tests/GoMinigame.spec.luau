@@ -1,5 +1,6 @@
 -- GoMinigame (#1562): the server checks the id against this Config's list, moves the player to
 -- its own pad (never a client position), hops to an open place, and rate-limits each player.
+local fs = require("@lune/fs")
 local GoMinigame = require("../templates/simulator/src/server/GoMinigame")
 local List = require("../templates/simulator/src/shared/MinigameList")
 local KR = require("../games/kite-rush/Config")
@@ -105,4 +106,14 @@ return function(t)
 			t.expect(spot("defence") == nil and spot("race") == nil, "nothing built, no move")
 		end
 	)
+
+	t.test("the server wires the GoMinigame remote, bounded to fit every listed id", function()
+		local text = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local most = tonumber(string.match(text, 'remote%("GoMinigame", { "string%(1,(%d+)%)" }'))
+		t.expect(most ~= nil, "GoMinigame is declared with a bounded string")
+		for _, row in List.TEXT.rows do
+			t.expect(#row[1] <= (most :: number), row[1])
+		end
+		t.expect(string.find(text, "GoMinigame.spot(id, world)", 1, true) ~= nil, "server spots")
+	end)
 end
