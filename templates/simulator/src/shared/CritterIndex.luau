@@ -33,7 +33,8 @@ export type Entry = {
 	id: string,
 	name: string,
 	rarity: string,
-	rank: number,
+	rank: number, -- the rarity's place in the spec (1 = commonest)
+	order: number, -- the critter's place in the spec's collectibles
 	found: boolean,
 	count: number,
 }
@@ -60,7 +61,8 @@ end
 -- How many of each critter id the inventory holds.
 function CritterIndex.counts(inventory: { [any]: any }?): { [string]: number }
 	local counts = {}
-	for _, item in inventory or {} do
+	local items: { [any]: any } = inventory or {}
+	for _, item in items do
 		if type(item) == "table" and type(item.id) == "string" then
 			counts[item.id] = (counts[item.id] or 0) + 1
 		end
@@ -95,7 +97,8 @@ function CritterIndex.pages(config: any, inventory: { [any]: any }?): { Page }
 				id = pet.id,
 				name = pet.name,
 				rarity = pet.rarity,
-				rank = rankOf(config, pet.rarity) * 1000 + order, -- rarity, then spec order
+				rank = rankOf(config, pet.rarity),
+				order = order,
 				found = n > 0,
 				count = n,
 			})
@@ -105,8 +108,11 @@ function CritterIndex.pages(config: any, inventory: { [any]: any }?): { Page }
 		table.insert(pages, gifts)
 	end
 	for _, page in pages do
-		table.sort(page.entries, function(a, b)
-			return a.rank < b.rank
+		table.sort(page.entries, function(a: any, b: any)
+			if a.rank ~= b.rank then -- rarity first, then spec order
+				return a.rank < b.rank
+			end
+			return a.order < b.order
 		end)
 		local found = 0
 		for _, entry in page.entries do

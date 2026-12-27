@@ -1,0 +1,140 @@
+--!strict
+-- ReplicatedFirst loader for #1165: shows the paper-craft screen while the place streams,
+-- preloads the critter/egg/kite meshes and textures with real progress, and hands the same
+-- screen to TeleportService so dune/AFK hops never flash a bare baseplate. This script owns
+-- the services and timers; the look lives in Loading.luau. Nothing here touches
+-- init.client.luau (it sits at Luau's register ceiling, #1157).
+
+local ContentProvider = game:GetService("ContentProvider")
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local TweenService = game:GetService("TweenService")
+
+local Loading = require(script:WaitForChild("Loading"))
+
+local ASSET_FOLDERS = { "PetMeshes", "EggMeshes", "KiteMeshes" }
+local reduced = GuiService.ReducedMotionEnabled
+local done = false
+
+pcall(function()
+	ReplicatedFirst:RemoveDefaultLoadingScreen()
+end)
+
+local screen = Loading.build({
+	Instance = Instance,
+	UDim2 = UDim2,
+	UDim = UDim,
+	Vector2 = Vector2,
+	Color3 = Color3,
+	ColorSequence = ColorSequence,
+	Enum = Enum,
+}, game.Name, Loading.TIPS[1])
+local gui = screen.gui
+gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+-- The same screen rides teleports to the dune and AFK places.
+pcall(function()
+	TeleportService:SetTeleportGui(gui)
+end)
+
+local function setProgress(fraction: number)
+	screen.fill.Size = UDim2.fromScale(fraction, 1)
+	screen.kite.Position = UDim2.new(fraction, 0, 0.5, 0)
+end
+setProgress(0)
+
+-- Gentle kite bob — skipped entirely under reduced motion.
+if not reduced then
+	task.spawn(function()
+		local t = 0
+		while not done and gui.Parent do
+			t += RunService.RenderStepped:Wait()
+			screen.kite.Rotation = 45 + math.sin(t * 3) * 4
+		end
+	end)
+end
+
+local function fade()
+	for _, d in gui:GetDescendants() do
+		if not reduced then
+			for _, prop in
+				{ "BackgroundTransparency", "TextTransparency", "TextStrokeTransparency" }
+			do
+				pcall(function()
+					TweenService:Create(d, TweenInfo.new(Loading.FADE_SECONDS), { [prop] = 1 })
+						:Play()
+				end)
+			end
+		else
+			pcall(function()
+				d.BackgroundTransparency = 1
+				d.TextTransparency = 1
+				d.TextStrokeTransparency = 1
+			end)
+		end
+	end
+end
+
+local function finish()
+	if done then
+		return
+	end
+	done = true
+	fade()
+	task.delay(reduced and 0 or Loading.FADE_SECONDS + 0.05, function()
+		gui:Destroy()
+	end)
+end
+
+-- Timers: skip appears after its wait; the cap ends the screen no matter what loads.
+task.delay(Loading.SKIP_SECONDS, function()
+	if not done then
+		screen.skip.Visible = true
+	end
+end)
+task.delay(Loading.CAP_SECONDS, finish)
+screen.skip.Activated:Connect(finish)
+
+-- Rotating tips until the screen leaves.
+task.spawn(function()
+	local i = 1
+	while not done do
+		task.wait(Loading.TIP_SECONDS)
+		if done then
+			break
+		end
+		i = i % #Loading.TIPS + 1
+		screen.tip.Text = Loading.TIPS[i]
+	end
+end)
+
+task.spawn(function()
+	-- The place itself streams first; the cap still applies if this yields forever.
+	if not game:IsLoaded() then
+		game.Loaded:Wait()
+	end
+
+	-- Collect the mesh/texture ids; a folder that never arrives just doesn't count.
+	local roots = {}
+	for _, name in ASSET_FOLDERS do
+		local folder = ReplicatedStorage:WaitForChild(name, 4)
+		if folder then
+			table.insert(roots, folder)
+		end
+	end
+	local ids = Loading.ids(roots)
+	for i, id in ids do
+		if done then
+			return
+		end
+		pcall(function()
+			ContentProvider:PreloadAsync({ id })
+		end)
+		setProgress(Loading.progress(i, #ids))
+	end
+	finish()
+end)
