@@ -350,6 +350,7 @@ local SPECS = {
 	EventChips = require("./EventChips.spec"),
 	EventChipArt = require("./EventChipArt.spec"),
 	UiChipCard = require("./UiChipCard.spec"),
+	UiChipStack = require("./UiChipStack.spec"),
 	UiIconArt = require("./UiIconArt.spec"),
 	UiMenuIcons = require("./UiMenuIcons.spec"),
 	PullBanner = require("./PullBanner.spec"),
