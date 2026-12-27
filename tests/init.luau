@@ -261,6 +261,7 @@ local SPECS = {
 	HatchWiring = require("./HatchWiring.spec"),
 	UiRebirthSheet = require("./UiRebirthSheet.spec"),
 	UiCritterView = require("./UiCritterView.spec"),
+	UiRebirthFold = require("./UiRebirthFold.spec"),
 	UiOddsCard = require("./UiOddsCard.spec"),
 	UiOddsShelf = require("./UiOddsShelf.spec"),
 	Tame = require("./Tame.spec"),
