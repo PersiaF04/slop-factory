@@ -2265,7 +2265,7 @@ local function refreshPets()
 	end
 end
 -- Inventory tools (#1209): ui/CritterShelfBar's Equip Best, sort and filter chips and capacity
--- bar, and ui/CritterPick's select mode with a confirmed release.
+-- bar, and ui/CritterPick's select mode with lock and a confirmed release.
 do -- scoped: frees top-level local registers (Luau allows 200)
 	local tools = section(petsPanel, 2)
 	local function fire(name: string, ...)
