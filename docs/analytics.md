@@ -48,6 +48,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `PadNavStarted` | Simulator: a player's first gamepad navigation intent this session (#1195), the funnel's top; 1 each |
 | `PadCardOpened` | Simulator: a menu card opened under the gamepad and took the selection, at most once per 2 s; 1 each |
 | `PadBackClosed` | Simulator: B closed the open menu card, at most once per 2 s; 1 each |
+| `MiniMapShown` | Simulator: the HUD minimap first showed this session (#1200); value is its look (1 the paper card on desktop and console, 2 the compass strip on touch screens) |
 | `DailyStreak` | The streak day just paid by `DailyStreak.claim` (1 = first day), also sent by `LiveOps` for a `ClaimStreak` intent |
 | `Evolved` | Raise: 1 per evolution |
 | `Released` | Raise: sanctuary size after a release; tame: blessings after a release |
