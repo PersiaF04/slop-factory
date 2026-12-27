@@ -59,12 +59,13 @@ function KiteLockerPanel.mount(env: any, deps: any)
 			BackgroundTransparency = 1,
 			FontFace = T.font(role, Font, Enum),
 			TextSize = T.size(role, phone),
-			TextColor3 = Color3.fromHex(base.chalk),
+			TextColor3 = Color3.fromHex(base.ink), -- reads on the bright menu-tinted paper
 			TextWrapped = true,
 		}, deps.body)
 	end
 	local stage = KiteStage.new(env, deps, deps.body, 1)
 	local name = words("heading", 2)
+	name.TextColor3 = Color3.fromHex(base.chalk) -- outlined in ink, like every card title
 	new("UIStroke", { Thickness = T.stroke.regular, Color = Color3.fromHex(base.ink) }, name)
 	local source, stats = words("label", 3), words("body", 4)
 	local equip = new("TextButton", {
