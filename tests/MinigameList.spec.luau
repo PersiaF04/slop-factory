@@ -37,7 +37,10 @@ return function(t)
 			chip("rush", now) == List.TEXT.open and chip("dive", now) == List.TEXT.open,
 			"open"
 		)
-		t.expect((List.find(KR, "race", now) :: any).left == KR.minigames.race.every - 100, "race")
+		local race, pinata =
+			List.find(KR, "race", now) :: any, List.find(KR, "pinata", START + 30) :: any
+		t.expect(not race.open and race.left == 900 - 100 - 20, "race: its lobby opens 20 s early")
+		t.expect(pinata.open and pinata.left == 30, "an open round counts to its own close")
 		t.expect((List.find(KR, "raid", now, LIVE) :: any).left == 80, "raid closes in 80 s")
 		t.expect(chip("raid", START + 7100) == "Opens in 1:40", chip("raid", START + 7100))
 		t.expect(chip("raid", START + 7800) == "Opens in 50:00", chip("raid", START + 7800))
