@@ -36,6 +36,7 @@
         "HubBoards": { "$path": "../../templates/simulator/src/shared/HubBoards.luau" },
         "Icons": { "$path": "../../templates/simulator/src/shared/Icons.luau" },
         "KiteLocker": { "$path": "../../templates/simulator/src/shared/KiteLocker.luau" },
+        "KiteSail": { "$path": "../../templates/simulator/src/shared/KiteSail.luau" },
         "KiteString": { "$path": "../../templates/simulator/src/shared/KiteString.luau" },
         "KiteView": { "$path": "../../templates/simulator/src/shared/KiteView.luau" },
         "LevelBar": { "$path": "../../templates/simulator/src/shared/LevelBar.luau" },
