@@ -989,6 +989,8 @@ local function refreshBar()
 	end
 	refreshPrices()
 end
+-- Perk tree (#1179): the Perks card opens on its upgrade tree and tooltip, above the passes.
+require(script.ui.PerkPanel).mount(env, { config = Config, list = perksList, have = have })
 -- Big train button in the thumb zone; everything else waits in the menus.
 local trainButton = button("Train", Slots.train, function()
 	if not Config.train.gust then -- Gust Riding pulls instead (below)
