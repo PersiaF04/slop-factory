@@ -2056,6 +2056,7 @@ local milestones = Milestones.start({
 remote("Upgrade", {}, function(player, data)
 	if Rules.buyUpgrade(Config, economy, player, data) then
 		onboarding.did(player, "Upgrade")
+		analytics.custom(player, "LevelUp", data.upgrade)
 		if (data.hatched or 0) > 0 then -- hatched before upgrading: never ask for it again
 			onboarding.did(player, "HatchEgg")
 		end
