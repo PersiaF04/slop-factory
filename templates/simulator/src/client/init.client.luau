@@ -1860,14 +1860,15 @@ local function refreshPets()
 			local cam = Instance.new("Camera")
 			cam.Parent = view
 			view.CurrentCamera = cam
-			orbitSway = function(t: number, _wind: number)
+			local orbit = function(t: number, _wind: number)
 				local a = t * 0.9
 				cam.CFrame = CFrame.lookAt(
 					pivot.Position + Vector3.new(math.sin(a) * away, away * 0.5, math.cos(a) * away),
 					pivot.Position
 				)
 			end
-			table.insert(windSways.pets, orbitSway)
+			orbitSway = orbit
+			table.insert(windSways.pets, orbit)
 		else
 			local glyph = make("TextLabel", {
 				Size = UDim2.new(1, 0, 0, 110),
