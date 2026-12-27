@@ -119,6 +119,10 @@ return function(t)
 				end
 			end
 		end
+		for _, ridge in world.island.Dunes:GetChildren() do -- every ridge stays on the sand
+			local at, edge = ridge.CFrame.Position, DuneWorld.SIZE / 2 - 8
+			t.expect(math.abs(at.X) < edge and math.abs(at.Z) < edge, `a ridge off the edge`)
+		end
 		-- A named tree: only Folders under the island, every part inside one.
 		for _, child in world.island:GetChildren() do
 			t.expect(child:IsA("Folder"), `{child.Name} is loose under the island`)
