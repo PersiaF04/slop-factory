@@ -1,6 +1,7 @@
 --!strict
 -- Pure simulator rules shared by server and client (the client only uses them for display).
 
+local CritterIndex = require("./CritterIndex")
 local Enchant = require("./Enchant")
 local EventEgg = require("./EventEgg")
 local EventKites = require("./EventKites")
@@ -574,6 +575,11 @@ function Rules.indexSlots(config: any, data: any): number
 	return total
 end
 
+-- Complete zone pages of the Critter Index (#1177): the server logs a hatch that completes one.
+function Rules.indexZones(config: any, data: any): number
+	return CritterIndex.complete(config, data.inventory)
+end
+
 -- The pet-source bonus from complete sets.
 function Rules.setBonus(config: any, data: any): number
 	local owned, bonus = Rules.owned(data.inventory), 0
@@ -612,7 +618,8 @@ function Rules.stack(
 		upgrade = { config.upgrade.bonus * (data.upgrade or 0) },
 		kite = { Workshop.flown(data) }, -- the flown Kite Workshop kite (#852)
 		eventKite = { EventKites.bonus(config, data) },
-		index = { Rules.indexBreeze(config, data) }, -- Index milestone buffs (#888)
+		-- Index milestone buffs (#888) and complete zone pages of the Critter Index (#1177)
+		index = { Rules.indexBreeze(config, data), CritterIndex.bonus(config, data) },
 		tree = { PerkTree.bonus(config, data, "train") }, -- perk tree levels, kept on rebirth (#1179)
 	}
 end
@@ -643,6 +650,8 @@ Rules.SPIN_TEXT = {
 	wait = "Spin in %s",
 	won = "%s: +%s %s",
 	extra = "Extra spin R$%s",
+	prize = "+%s %s", -- the reveal card's amount: +1.2K Breeze
+	collect = "Collect",
 }
 function Rules.spinActive(lastTrain: number?, now: number): boolean
 	return lastTrain ~= nil and now - lastTrain <= Rules.SPIN.active
@@ -1022,6 +1031,8 @@ Rules.HUD_TEXT = {
 	need = "Need %s",
 	owned = "Owned",
 	equipped = "Your critters - %d/%d equipped, tap to equip",
+	close = "×", -- panel close glyph
+	copies = "x%d", -- dupes badge on an inventory cell
 	go = "Go",
 	allZones = "All zones open",
 	hatch = "Hatch a random critter",
