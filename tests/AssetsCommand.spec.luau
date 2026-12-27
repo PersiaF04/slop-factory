@@ -38,13 +38,15 @@ return function(t)
 			ids.icon == 101
 				and ids.thumbnail == 102
 				and ids.paperPanel == 103
-				and ids.sfx.train == 104
-				and ids.sfx.rebirth == 106
-				and ids.sfx.rushTap == 107
+				and ids.paperCloud == 104
+				and ids.sfx.train == 105
+				and ids.sfx.rebirth == 107
+				and ids.sfx.rushTap == 108
+				and ids.sfx.crinkle == 109
 		)
 		t.expect(
 			table.concat(uploads, ",")
-				== "icon.png,thumbnail.png,paperPanel.png,train.mp3,hatch.mp3,rebirth.mp3,rushTap.mp3"
+				== "icon.png,thumbnail.png,paperPanel.png,paperCloud.png,train.mp3,hatch.mp3,rebirth.mp3,rushTap.mp3,crinkle.mp3"
 		)
 	end)
 

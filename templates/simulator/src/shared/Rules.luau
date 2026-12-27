@@ -897,22 +897,29 @@ Rules.GOAL_TEXT = {
 	go = "Go",
 	done = "Done!",
 	percent = "%d%%",
+	count = "%s/%s", -- the quest line's progress beside its goal, "3.2K/5K" (#1144)
+	short = "%s to go", -- a near-miss whose amounts abbreviate alike: what is left (#1144)
 }
 
--- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:
+-- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees.
+-- `have`/`need` are the amounts behind the progress, for the quest line's count (#1144):
 -- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
--- hatched (pets held), full, upgrade (level), egg (the egg in reach, Config.egg by default) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
+-- hatched (pets held), full, upgrade (level), egg (the egg in reach, Config.egg by default),
+-- eggCost (what a roll of it costs now, the first-hatch price included; egg.cost by default) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
 function Rules.goals(config: any, seen: any): { any }
 	local text, balance = Rules.GOAL_TEXT, seen.balance
 	local function toward(cost: number): number
 		return if cost <= 0 then 1 else math.min(1, balance / cost)
 	end
 	local level = seen.upgrade or 0
-	local queue = { -- the next upgrade: the fastest goal, and every one speeds up the rest
+	local upgradeCost = Rules.upgradeCost(config, level)
+	local queue: { any } = { -- the next upgrade: the fastest goal, and every one speeds up the rest
 		{
 			id = `upgrade:{level}`,
 			text = string.format(text.upgrade, config.upgrade.name, level + 1),
-			progress = toward(Rules.upgradeCost(config, level)),
+			progress = toward(upgradeCost),
+			have = balance,
+			need = upgradeCost,
 		},
 	}
 	if not seen.full then
@@ -920,7 +927,9 @@ function Rules.goals(config: any, seen: any): { any }
 		table.insert(queue, {
 			id = `egg:{seen.hatched}`,
 			text = string.format(text.egg, egg.name),
-			progress = toward(egg.cost),
+			progress = toward(seen.eggCost or egg.cost),
+			have = balance,
+			need = seen.eggCost or egg.cost,
 		})
 	end
 	for _, zone in config.zones do
@@ -935,6 +944,8 @@ function Rules.goals(config: any, seen: any): { any }
 				progress = if gated
 					then math.min(toward(zone.cost), seen.rebirths / need)
 					else toward(zone.cost),
+				have = if gated then seen.rebirths else balance, -- a gate counts its rebirths
+				need = if gated then need else zone.cost,
 			}
 			table.insert(queue, goal)
 			break
@@ -944,7 +955,13 @@ function Rules.goals(config: any, seen: any): { any }
 	local cost = math.floor(rebirth.baseCost * rebirth.growth ^ seen.rebirths)
 	local multiplier = Rules.times(Rules.rebirthMultiplier(config, seen.rebirths + 1))
 	local label = string.format(text.rebirth, multiplier, Rules.abbreviate(cost))
-	table.insert(queue, { id = `rebirth:{seen.rebirths}`, text = label, progress = toward(cost) })
+	table.insert(queue, {
+		id = `rebirth:{seen.rebirths}`,
+		text = label,
+		progress = toward(cost),
+		have = balance,
+		need = cost,
+	})
 	local found, total = 0, #config.collection.collectibles
 	for _, pet in config.collection.collectibles do
 		found += if seen.pets[pet.id] then 1 else 0
@@ -974,6 +991,11 @@ Rules.QUEST_TEXT = {
 	weekly = "Weekly",
 	claim = "Claim",
 	claimed = "Done",
+	stamp = "Claimed!", -- the red ink stamp on a claimed note (#1180)
+	wait = "...", -- a tapped Claim while the server confirms
+	event = "Tempest", -- the event questline's tab on the board
+	minutes = "%dm", -- a boost reward's badge on its note
+	times = "x%d", -- a banked-hatch reward's badge
 	resets = "Resets in %s",
 	boost = "%s min %s boost",
 	kind = {
@@ -1004,6 +1026,18 @@ function Rules.questText(pick: any, currency: string): string
 	)
 end
 
+-- The short amount on a note's reward glyph: "5", "10m" or "x1" (a title or hat shows none).
+function Rules.questBadge(reward: any): string
+	local text, boost = Rules.QUEST_TEXT, type(reward) == "table" and reward.boost
+	if type(reward) ~= "table" then
+		return ""
+	elseif reward.amount then
+		return Rules.abbreviate(reward.amount)
+	elseif reward.minutes or type(boost) == "table" then
+		return string.format(text.minutes, reward.minutes or boost.minutes or 0)
+	end
+	return if reward.hatch then string.format(text.times, reward.hatch) else ""
+end
 -- What a finished pick pays, for its Claim button.
 function Rules.questReward(reward: any): string
 	if reward.currency then
@@ -1025,9 +1059,8 @@ Rules.JOURNEY_TEXT = {
 }
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
-	quests = "🎁 Quests", -- the present button: weeklies and challenges
-	friends = "+%d%% (%d)", -- friend-multiplier chip: live bonus and friend count (#888)
-	journey = "🪁 Journey", -- the right-column opener for the Sky Journey card
+	quests = "Quests", -- the present button (its gift icon is #1194 art): weeklies and challenges
+	journey = "Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",
 	equipped = "Your critters - %d/%d equipped, tap to equip",
@@ -1036,6 +1069,8 @@ Rules.HUD_TEXT = {
 	go = "Go",
 	allZones = "All zones open",
 	hatch = "Hatch a random critter",
+	hatchSkip = "Skip", -- the hatch reveal's skip button (#1140)
+	hatchOk = "Nice!", -- and the same button once the critter shows
 	perTap = "x%s %s per tap",
 	upgradeLevel = "%s Lv %d",
 	upgradeWhat = "+%d%% %s per tap",
@@ -1260,7 +1295,7 @@ Rules.AFK_ISLAND = {
 	},
 }
 Rules.AFK_ISLAND_TEXT = {
-	clock = "AFK Island %d:%02d",
+	rate = "+%s/min", -- the paper rate chip (#1190): whole trains a minute
 	chest = "Chest %d",
 	paid = "+%s %s",
 	pop = "Pop!",
@@ -1268,7 +1303,7 @@ Rules.AFK_ISLAND_TEXT = {
 	spin = "Spin in %d:%02d",
 	spinReady = "Free spin!",
 	stay = "Tap to stay!",
-	back = "Back to Kite Rush",
+	back = "Back", -- the small corner chip; its arrow medallion says where (#1190)
 }
 
 -- A fresh AFK-island session: whole-train carry, paid trickle seconds, elapsed seconds,
@@ -1348,8 +1383,6 @@ Rules.EVENT_TEXT = { on = "Gust Hour! x%d %s for %d:%02d", soon = "Next Gust Hou
 -- spec's full name is card-sized), countdown formats, and the raid's warn/on lines.
 Rules.TEMPEST_TEXT = {
 	short = "Iron Tempest",
-	on = "⚡ %s %dd %02d:%02d", -- "⚡ Iron Tempest 2d 18:22" — 23 chars, fits the notice slot
-	soon = "%s in %dd %02d:%02d",
 	warn = "Sovereign raid in %d:%02d",
 	raid = "Raid on: %d:%02d",
 	shields = " · %d shields",
@@ -1629,10 +1662,14 @@ Rules.DUNE_TEXT = {
 	portal = "Swirling Sand-Portal",
 	go = "Ride the sand",
 	soon = "Opens soon",
-	spice = "🌶️ %s Spice",
-	train = "🌪️ Train",
+	spice = "%s Spice", -- the chilli is #1194 icon art
+	train = "Train",
 	back = "Back to Kite Rush",
-	backShort = "⬅ Kite Rush",
+	backShort = "Kite Rush",
+	backSure = "Leave? ✓",
+	wurmHow = "Glide through the glowing rings!",
+	rideMe = "⬆ Ride me!",
+	hit = "-%d",
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
@@ -1647,13 +1684,13 @@ Rules.DUNE_TEXT = {
 	beaten = "The Mega-Wurm is beaten!",
 	npc = "The Desert Chosen",
 	talk = "Quests",
-	quests = "📜 Quests",
+	quests = "Quests",
 	claim = "Claim",
 	claimed = "✓",
 	close = "✕ Close",
 	oddsTitle = "Odds per hatch",
 	pityOdds = "Next hatch is guaranteed: %s",
-	shop = "🛒 Shop",
+	shop = "Shop",
 	odds = "%s %s%% · ×%s power",
 	pity = "Every %dth hatch: %s or rarer · %d to go",
 	hatchOne = "Hatch 1 · %s",
@@ -1663,6 +1700,14 @@ Rules.DUNE_TEXT = {
 	buy = "Buy",
 	equip = "Equip",
 	flying = "Flying",
+	kitesTitle = "Dune kites",
+	tiers = {
+		common = "Common",
+		rare = "Rare",
+		legendary = "Legendary",
+		mythic = "Mythic",
+		secret = "Secret",
+	},
 	reward = {
 		hatch = "%d Dune hatch",
 		income = "%d min of Breeze income",
@@ -1862,22 +1907,22 @@ function Rules.code(config: any, input: any): any?
 end
 
 -- Redeem `input` for `data` at UTC `now`: the reward on success, a message for the
--- Codes row either way. Marks `data.redeemed` before returning so retries refuse.
+-- Codes row either way, and its CodeDesk `kind`. Marks `data.redeemed` before returning so retries refuse.
 function Rules.redeem(config: any, data: any, input: any, now: number): { [string]: any }
 	local entry = Rules.code(config, input)
 	if not entry then
-		return { ok = false, message = "That code doesn't work here." }
+		return { ok = false, kind = "unknown", message = "That code doesn't work here." }
 	end
 	local id = canon(entry.code) :: string
 	if entry.expires and now >= entry.expires then
-		return { ok = false, message = "That code has expired." }
+		return { ok = false, kind = "expired", message = "That code has expired." }
 	end
 	if (data.redeemed or {})[id] then
-		return { ok = false, message = "You already used that code." }
+		return { ok = false, kind = "used", message = "You already used that code." }
 	end
 	data.redeemed = data.redeemed or {}
 	data.redeemed[id] = true
-	return { ok = true, message = "Code accepted!", reward = entry.reward }
+	return { ok = true, kind = "ok", message = "Code accepted!", reward = entry.reward }
 end
 
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
@@ -1926,6 +1971,7 @@ function Rules.hatchToast(config: any, playerName: string, petId: string): any
 		player = playerName,
 		item = Rules.petName(config, petId),
 		rarity = pet and pet.rarity or "",
+		id = petId, -- the banner draws its PetMeshes model
 	}
 end
 

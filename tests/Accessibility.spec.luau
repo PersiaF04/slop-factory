@@ -200,12 +200,9 @@ return function(t)
 		t.expect(not Accessibility.set(data, "textScale", "lite"), "strings only for effects")
 	end)
 
-	t.test("volumes and kite flags: defaults, older saves, whole 0-100 only (#1567)", function()
+	t.test("volumes: defaults, older saves, whole 0-100 only (#1567)", function()
 		local d = Accessibility.defaults()
-		t.expect(
-			d.music == 80 and d.sfx == 100 and not d.hideKites and not d.hideOwnKite,
-			"defaults keep today's mix and kites"
-		)
+		t.expect(d.music == 80 and d.sfx == 100, "defaults keep today's mix")
 		t.expect(
 			Accessibility.get({ settings = { music = 40 } }).sfx == 100,
 			"older saves fall back"
@@ -219,12 +216,71 @@ return function(t)
 		t.expect(not Accessibility.set(data, "sfx", -5), "under 0 refused")
 		t.expect(not Accessibility.set(data, "music", 12.5), "fractions refused")
 		t.expect(not Accessibility.set(data, "music", "loud"), "strings refused")
-		t.expect(
-			Accessibility.set(data, "hideKites", true) and data.settings.hideKites,
-			"kite flag stores"
-		)
-		t.expect(not Accessibility.set(data, "hideOwnKite", "yes"), "bool only")
 		t.expect(data.settings.music == 65 and data.settings.sfx == 100, "refusals change nothing")
+	end)
+
+	t.test(
+		"rarity cues: off by default, booleans only, a row only for a host that draws them (#1196)",
+		function()
+			t.expect(Accessibility.defaults().rarityCues == false)
+			t.expect(Accessibility.get({ settings = { effects = "lite" } }).rarityCues == false)
+			local data = { settings = Accessibility.defaults() }
+			t.expect(
+				Accessibility.set(data, "rarityCues", true) and data.settings.rarityCues == true
+			)
+			t.expect(not Accessibility.set(data, "rarityCues", "on") and data.settings.rarityCues)
+			local settings = Accessibility.defaults()
+			t.expect(#AccessibilityPanel.rows(settings, AccessibilityPanel.STRINGS) == 5)
+			local rows = AccessibilityPanel.rows(settings, AccessibilityPanel.STRINGS, true)
+			t.expect(#rows == 6 and rows[6].key == "rarityCues" and rows[6].next == true)
+			t.expect(rows[6].text == "Colour-blind cues: Off")
+		end
+	)
+
+	t.test(
+		"kite views: show by default, only their own modes, never another key's (#1170)",
+		function()
+			local d = Accessibility.defaults()
+			t.expect(d.otherKites == "show" and d.myKite == "show")
+			t.expect(Accessibility.get({ settings = { effects = "lite" } }).otherKites == "show")
+			local data = { settings = Accessibility.defaults() }
+			t.expect(
+				Accessibility.set(data, "otherKites", "hide") and data.settings.otherKites == "hide"
+			)
+			t.expect(Accessibility.set(data, "myKite", "faded") and data.settings.myKite == "faded")
+			t.expect(not Accessibility.set(data, "myKite", "hide"), "your own kite never hides")
+			t.expect(not Accessibility.set(data, "otherKites", true))
+			t.expect(not Accessibility.set(data, "effects", "hide"), "no kite mode for effects")
+			t.expect(data.settings.otherKites == "hide" and data.settings.myKite == "faded")
+			t.expect(#AccessibilityPanel.rows(d, AccessibilityPanel.STRINGS) == 5, "no panel rows")
+		end
+	)
+
+	t.test("serve: onSet hears each accepted change only (#1196)", function()
+		local events, heard, data = {}, {}, { settings = Accessibility.defaults() }
+		local alice = player(1)
+		Accessibility.serve({
+			get = function()
+				return data
+			end,
+		}, function(name)
+			local e = {
+				FireClient = function() end,
+				OnServerEvent = {
+					Connect = function(self, fn)
+						self.fn = fn
+					end,
+				},
+			}
+			events[name] = e
+			return e
+		end, function(p, key, value)
+			table.insert(heard, { p = p, key = key, value = value })
+		end)
+		events.SetAccessibility.OnServerEvent.fn(alice, "rarityCues", true)
+		events.SetAccessibility.OnServerEvent.fn(alice, "rarityCues", 3)
+		t.expect(#heard == 1 and heard[1].p == alice and heard[1].key == "rarityCues")
+		t.expect(heard[1].value == true)
 	end)
 
 	t.test("panel rows describe the next value a tap sends (#339)", function()

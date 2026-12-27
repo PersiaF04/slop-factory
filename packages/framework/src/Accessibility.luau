@@ -1,8 +1,9 @@
 --!strict
 -- Player accessibility settings, saved with the player's data (data.settings) so they follow
 -- them to every server: text size, reduced motion, camera shake, sound effects, goal hints and
--- the effects level (auto / full / lite, #1146). The server validates
--- and stores them; clients read them to scale text and tone down motion.
+-- the effects level (auto / full / lite, #1146), colour-blind rarity cues (#1196) and how kites
+-- draw locally (#1170: others' kites show / faded / hide, yours show / faded). The server
+-- validates and stores them; clients read them to scale text, tone down motion and fade kites.
 
 export type Settings = {
 	textScale: number,
@@ -11,10 +12,11 @@ export type Settings = {
 	soundEffects: boolean,
 	goalHints: boolean, -- the next-goal rail and first-minute hint lines
 	effects: string, -- one of EFFECTS; "auto" lets the client pick from the device (#1146)
+	rarityCues: boolean, -- a pattern and an icon per rarity, never its colour alone (#1196)
+	otherKites: string, -- one of OTHER_KITES: other players' kites, drawn locally only (#1170)
+	myKite: string, -- one of MY_KITE: your own kite (#1170)
 	music: number, -- music channel volume 0..100 (#1567)
 	sfx: number, -- sound-effect volume 0..100 (#1567)
-	hideKites: boolean, -- other players' kites hidden (#1567)
-	hideOwnKite: boolean, -- my kite fades while gliding (#1567)
 }
 
 local RateLimit = require("./RateLimit")
@@ -25,6 +27,8 @@ local Accessibility = {}
 
 Accessibility.TEXT_SCALES = { 1, 1.25, 1.5 }
 Accessibility.EFFECTS = { "auto", "full", "lite" }
+Accessibility.OTHER_KITES = { "show", "faded", "hide" }
+Accessibility.MY_KITE = { "show", "faded" }
 Accessibility.VOLUMES = { "music", "sfx" } -- 0..100 sliders (#1567)
 Accessibility.KEYS = {
 	"textScale",
@@ -33,10 +37,11 @@ Accessibility.KEYS = {
 	"soundEffects",
 	"goalHints",
 	"effects",
+	"rarityCues",
+	"otherKites",
+	"myKite",
 	"music",
 	"sfx",
-	"hideKites",
-	"hideOwnKite",
 }
 
 -- Save-schema defaults: add `settings = Accessibility.defaults()` to a template's defaults.
@@ -48,10 +53,11 @@ function Accessibility.defaults(): Settings
 		soundEffects = true,
 		goalHints = false, -- off until a player asks for them: the bars sat over the character
 		effects = "auto",
+		rarityCues = false,
+		otherKites = "show",
+		myKite = "show",
 		music = 80,
 		sfx = 100, -- cues stay at today's mix until a player turns them down
-		hideKites = false,
-		hideOwnKite = false,
 	}
 end
 
@@ -61,6 +67,8 @@ function Accessibility.set(data: any, key: string, value: any): boolean
 	local ok = if key == "textScale"
 		then table.find(Accessibility.TEXT_SCALES, value) ~= nil
 		elseif key == "effects" then table.find(Accessibility.EFFECTS, value) ~= nil
+		elseif key == "otherKites" then table.find(Accessibility.OTHER_KITES, value) ~= nil
+		elseif key == "myKite" then table.find(Accessibility.MY_KITE, value) ~= nil
 		elseif table.find(Accessibility.VOLUMES, key) then type(value) == "number"
 			and value % 1 == 0
 			and value >= 0
@@ -103,7 +111,12 @@ end
 -- Server wiring: a guarded SetAccessibility(key, value) intent saves a setting, and
 -- AccessibilitySync sends the player's settings back after each change and on `push`.
 -- `event(name)` makes a RemoteEvent (a fake in specs); `saves` is the template's Saves.
-function Accessibility.serve(saves: any, event: (name: string) -> any)
+-- `onSet(player, key, value)`, when given, runs after each accepted change (analytics, #1196).
+function Accessibility.serve(
+	saves: any,
+	event: (name: string) -> any,
+	onSet: ((player: any, key: string, value: any) -> ())?
+)
 	local sync = event("AccessibilitySync")
 	local function push(player: any)
 		local data = saves.get(player)
@@ -124,6 +137,9 @@ function Accessibility.serve(saves: any, event: (name: string) -> any)
 			local data = saves.get(player)
 			if data and Accessibility.set(data, key, value) then
 				push(player)
+				if onSet then
+					onSet(player, key, value)
+				end
 			end
 		end,
 	}))

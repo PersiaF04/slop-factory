@@ -35,13 +35,20 @@ local function rig(reduced: boolean?): (any, { any }, { any })
 			end,
 		},
 		TweenInfo = {
-			new = function(time, style, dir)
-				return { time = time, style = style, dir = dir }
+			new = function(time, style, dir, repeats, reverses, gap)
+				return {
+					time = time,
+					style = style,
+					dir = dir,
+					repeats = repeats,
+					reverses = reverses,
+					gap = gap,
+				}
 			end,
 		},
 		Enum = {
-			EasingStyle = { Back = "Back", Quad = "Quad" },
-			EasingDirection = { In = "In", Out = "Out" },
+			EasingStyle = { Back = "Back", Quad = "Quad", Sine = "Sine" },
+			EasingDirection = { In = "In", Out = "Out", InOut = "InOut" },
 		},
 		Instance = { new = node },
 		reducedMotion = function()
@@ -70,6 +77,18 @@ return function(t)
 		t.expect(p.rise.time <= 0.8, "pops clear quickly")
 	end)
 
+	t.test("idle loops (#1144): slow, gentle, repeated forever by the engine", function()
+		local i = Motion.IDLE
+		t.expect(i.sway.size >= 1 and i.sway.size <= 2, "a sail sways within 1-2 degrees")
+		t.expect(i.bob.size <= 4 and i.shine.gap >= 2, "a small bob, a shine every few seconds")
+		local motion = rig()
+		local sway, shine = motion.loop("sway"), motion.loop("shine")
+		t.expect(sway.time == i.sway.time and sway.style == "Sine", "the loop's own timing")
+		t.expect(sway.repeats == -1 and sway.reverses and sway.gap == 0, "forever, mirrored")
+		t.expect(shine.repeats == -1 and not shine.reverses and shine.gap == i.shine.gap, "rests")
+		t.expect(not pcall(motion.loop, "wobble"), "unknown loops fail loudly")
+	end)
+
 	t.test("a preset tween plays with the preset's TweenInfo", function()
 		local motion, made = rig()
 		local label = node("TextLabel")
@@ -84,6 +103,7 @@ return function(t)
 			local motion, made, steps = rig(not lite)
 			motion.setLite(lite)
 			t.expect(not motion.enabled(), "gated")
+			t.expect(motion.lite() == lite, "lite() reads Lite alone, not reduced motion")
 			local label = node("TextLabel")
 			t.expect(motion.tween(label, "fade", { TextTransparency = 1 }) == nil, "no tween")
 			local panel, seen, closed = node("Frame"), nil, false

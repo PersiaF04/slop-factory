@@ -26,6 +26,40 @@ function DuneClient.start(player: Player, remotes: any): any
 		Color3 = Color3,
 		Enum = Enum,
 		Font = Font,
+		NumberRange = NumberRange,
+		NumberSequence = NumberSequence,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	}
+	-- The #1132 Motion gate (reduced motion skips the press) and the hub's kite menu buttons.
+	local motion = require(script.Parent.ui.Motion).new({
+		tweens = game:GetService("TweenService"),
+		TweenInfo = TweenInfo,
+		Enum = Enum,
+		Instance = Instance,
+		Spring = require(ReplicatedStorage.Framework.Spring),
+		reducedMotion = function()
+			return game:GetService("GuiService").ReducedMotionEnabled
+		end,
+		onStep = function(fn)
+			local c = game:GetService("RunService").PreRender:Connect(fn)
+			return function()
+				c:Disconnect()
+			end
+		end,
+	})
+	local look = (Config :: any).theme or {}
+	local ui = {
+		rbx = rbx,
+		theme = require(ReplicatedStorage.Framework.Theme).fromSpec(
+			{ primary = look.primary or "#4dabf7", accent = look.accent or "#ffd43b" },
+			require(ReplicatedStorage.Framework.Style).forAudience(Config.style, Config.audience)
+		),
+		tweens = game:GetService("TweenService"),
+		reducedMotion = function()
+			return not motion.enabled()
+		end,
 	}
 	local function bind(b: any, fn: () -> ())
 		b.Activated:Connect(fn)
@@ -33,7 +67,34 @@ function DuneClient.start(player: Player, remotes: any): any
 	local function fit(node: any, at: any, i: number?)
 		Fit.apply(node, at, i)
 	end
+	local wurm: any -- built below, once the HUD is up
+	-- The #1132 FxPool: the ring Highlight, the hit burst and its "-1" pop, inside the budget.
+	local fx = require(script.Parent.ui.FxPool).new({
+		Instance = Instance,
+		motion = motion,
+		rbx = rbx,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		billboards = player:WaitForChild("PlayerGui"),
+		delay = task.delay,
+	})
 	local hud = require(script.Parent.DuneHud).start({
+		hit = function(lost)
+			local now = workspace:GetServerTimeNow()
+			fx.particles(wurm.burst(now), 8)
+			fx.pop(wurm.head, string.format(Rules.DUNE_TEXT.hit, lost))
+			if motion.enabled() then -- a short camera shake, after the camera's own update
+				local RunService = game:GetService("RunService")
+				RunService:BindToRenderStep(
+					"WurmShake",
+					Enum.RenderPriority.Camera.Value + 1,
+					function()
+						local jolt = math.noise(os.clock() * 30) * 0.02
+						workspace.CurrentCamera.CFrame *= CFrame.Angles(jolt, jolt * 0.5, 0)
+					end
+				)
+				task.delay(0.3, RunService.UnbindFromRenderStep, RunService, "WurmShake")
+			end
+		end,
 		keys = function(name, title, key, pad, fn)
 			Actions.bind(ContextActionService, name, {
 				title = title,
@@ -55,6 +116,38 @@ function DuneClient.start(player: Player, remotes: any): any
 		rbx = rbx,
 		theme = require(ReplicatedStorage.Simulator.Theme),
 		phone = require(ReplicatedStorage.Framework.device.Device).read().smallScreen,
+		motion = motion,
+		surfaced = function() -- "Ride me!" over the nearest thermal for the callout's 10 s
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			local dunes = workspace:FindFirstChild("DuneCloud")
+			local thermals = dunes and dunes:FindFirstChild("Thermals")
+			local best, far = nil, math.huge
+			for _, column in if thermals and root then thermals:GetChildren() else {} do
+				local away = if column:IsA("BasePart")
+					then (column.Position - (root :: any).Position).Magnitude
+					else math.huge
+				if column.Name == "Thermal" and away < far then
+					best, far = column, away
+				end
+			end
+			if best then
+				local sign = Instance.new("BillboardGui")
+				sign.Name, sign.AlwaysOnTop, sign.Adornee = "RideMe", true, best
+				sign.Size = UDim2.fromScale(8, 3) -- Billboard: studs, scaled with distance
+				local words = Instance.new("TextLabel")
+				words.Size, words.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+				words.Text, words.TextScaled = Rules.DUNE_TEXT.rideMe, true -- Billboard sign
+				words.FontFace = Font.new("rbxasset://fonts/families/FredokaOne.json")
+				words.TextColor3, words.TextStrokeTransparency = Color3.new(1, 1, 1), 0
+				words.Parent, sign.Parent = sign, player:WaitForChild("PlayerGui")
+				task.delay(10, sign.Destroy, sign)
+			end
+		end,
+		kite = function(name, label)
+			local PaperUi = require(ReplicatedStorage.Framework.PaperUi)
+			local wrap, b = PaperUi.kiteButton(ui, { name = name, text = label, under = true })
+			return wrap, b
+		end,
 		remotes = remotes,
 		into = player:WaitForChild("PlayerGui"),
 		balance = function()
@@ -65,10 +158,27 @@ function DuneClient.start(player: Player, remotes: any): any
 		end,
 		bind = bind,
 		fit = fit,
+		wear = function(node, name, wrap, kite) -- #1194: the dune buttons' paper-cut medallions
+			local icon = require(script.Parent.ui.MenuIcons).attach({
+				rbx = rbx,
+				iconArt = require(script.Parent.ui.IconArt),
+				icons = require(ReplicatedStorage.Simulator.Icons),
+				art = {
+					rbx = rbx,
+					motion = motion,
+					theme = require(ReplicatedStorage.Simulator.Theme),
+				},
+			}, { button = node, name = name, wrap = wrap, kite = kite })
+			if node:IsA("GuiButton") then
+				node.Activated:Connect(icon.bump)
+			end
+		end,
 	})
 	local cards = require(script.Parent.DuneCards).start({
 		hud = hud,
 		rbx = rbx,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		phone = require(ReplicatedStorage.Framework.device.Device).read().smallScreen,
 		rules = Rules,
 		slots = Slots,
 		remotes = remotes,
@@ -88,12 +198,40 @@ function DuneClient.start(player: Player, remotes: any): any
 		end,
 		bind = bind,
 	})
+	-- The compass strip (#1200): the dune's thermals and mesa chests on a paper tape, top-right.
+	require(script.Parent.MiniMapHud).mount(
+		{ rbx = rbx, motion = motion },
+		hud.gui,
+		remotes,
+		Slots.duneCompass
+	)
 	remotes:WaitForChild("DuneReady"):FireServer() -- every listener is up: replay the state
 	task.spawn(function()
 		while true do
 			task.wait(1)
 			hud.tick()
 		end
+	end)
+	-- The Wurm moves locally every frame along the server's own path, only while it erupts; the
+	-- Highlight marks the ring nearest you.
+	wurm = require(script.Parent.WurmView).new({
+		rbx = rbx,
+		path = require(ReplicatedStorage.Simulator.WurmPath),
+		into = workspace,
+		every = dune.wurm.every,
+		rings = dune.wurm.rings or 4,
+		reach = dune.wurm.reach or 8,
+		lively = motion.enabled,
+		highlight = function()
+			return fx.lease("highlight")
+		end,
+		models = ReplicatedStorage:FindFirstChild("WurmMeshes"),
+	})
+	game:GetService("RunService").RenderStepped:Connect(function()
+		local now = workspace:GetServerTimeNow()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local focus = if root and root:IsA("BasePart") then root.Position else nil
+		wurm.step(now, Rules.wurm(dune, now) == "erupt" and not hud.beaten(), focus)
 	end)
 	return hud
 end

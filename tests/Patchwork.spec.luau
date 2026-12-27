@@ -4,6 +4,7 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Patchwork = require("../templates/simulator/src/server/Patchwork")
+local SkyQuilt = require("../templates/simulator/src/shared/SkyQuilt")
 
 local CONFIG = {
 	publish = { devPlaceId = 7, livePlaceId = 8 },
@@ -40,32 +41,48 @@ return function(t)
 		t.expect(Patchwork.plan(CONFIG, Rules, 99999, 7, NODES) ~= nil, "always on in Dev")
 	end)
 
-	t.test("the plan is deterministic and stays inside its bounds", function()
+	t.test("the plan pulls each island in round the hub, seeded and levelled", function()
 		local a = Patchwork.plan(CONFIG, Rules, 1500, 8, NODES)
 		local b = Patchwork.plan(CONFIG, Rules, 1600, 8, NODES)
-		t.expect(a.islands.Arcade == nil, "a fixed node never moves")
-		for name, move in a.islands do
-			local other = b.islands[name]
-			t.expect(move.lift == other.lift and move.tilt.x == other.tilt.x, `{name} is seeded`)
-			t.expect(math.abs(move.lift) <= 20, `{name} lift {move.lift}`)
-			t.expect(math.abs(move.tilt.x) <= 10 and math.abs(move.tilt.z) <= 10, `{name} tilt`)
+		t.expect(a.islands.Arcade == nil and a.islands["1_Hub"] == nil, "the plaza and hub stay")
+		local hub = NODES[2].at
+		for i = 3, #NODES do
+			local node = NODES[i]
+			local move, other = a.islands[node.name], b.islands[node.name]
+			t.expect(
+				move.shift.x == other.shift.x and move.shift.y == other.shift.y,
+				`{node.name} seeded`
+			)
+			local lift = node.at.y + move.shift.y - hub.y
+			t.expect(
+				math.abs(lift) <= SkyQuilt.LIFT,
+				`{node.name} lands on the hub's level: {lift}`
+			)
+			local x, z = node.at.x + move.shift.x, node.at.z + move.shift.z
+			local out = math.sqrt((x - hub.x) ^ 2 + (z - hub.z) ^ 2)
+			t.expect(out >= SkyQuilt.GAP - 1e-6, `{node.name} clears the hub: {out}`)
+			local plaza = math.sqrt((x - 500) ^ 2 + (z - 500) ^ 2) - Patchwork.PLAZA
+			t.expect(plaza >= SkyQuilt.GAP - 1e-6, `{node.name} clears the plaza: {plaza}`)
 		end
-		t.expect(a.islands["1_Hub"].lift ~= a.islands["2_Cliffs"].lift, "each its own lift")
+		local far = math.sqrt(2168 ^ 2 + (72 - 300) ^ 2)
+		local peak = a.islands["3_Peak"].shift
+		local now = math.sqrt((2168 + peak.x) ^ 2 + (72 + peak.z - 300) ^ 2)
+		t.expect(now < far / 4, `the far peak is pulled in close: {now}`)
 	end)
 
-	t.test("seams zigzag between neighbours and meet each island's moved anchor", function()
+	t.test("the plaza's zigzag seam joins the hub", function()
 		local plan = Patchwork.plan(CONFIG, Rules, 1500, 8, NODES)
-		t.expect(#plan.seams == 3, "one seam per neighbouring pair")
-		local seam = plan.seams[2]
-		local hub, cliffs = plan.islands["1_Hub"], plan.islands["2_Cliffs"]
+		t.expect(#plan.seams == 1, "the plaza's seam, the rest are bridges")
+		local seam = plan.seams[1]
 		t.expect(#seam == Patchwork.SEGMENTS + 1, "a corner per plank end")
-		t.expect(seam[1].x == 0 and seam[1].y == 100 + hub.lift, "starts on the hub")
-		t.expect(seam[#seam].y == 150 + cliffs.lift, "ends on the cliffs")
-		t.expect(plan.seams[1][1].y == 100, "the arcade end stays put")
-		for _, each in plan.seams do
-			t.expect(Patchwork.walkable(each), "every plank is a walkable slope")
-		end
-		local stacked = { NODES[2], { name = "Above", at = { x = 0, y = 400, z = 300 } } }
+		t.expect(seam[1].x == 500 and seam[#seam].x == 0 and seam[#seam].y == 100, "plaza to hub")
+		t.expect(Patchwork.walkable(seam), "every plank is a walkable slope")
+		t.expect(#plan.bridges == 0, "no ground probe, no bridges")
+		local stacked = {
+			{ name = "Arcade", at = { x = 0, y = 400, z = 600 }, fixed = true },
+			NODES[2],
+			NODES[3],
+		}
 		t.expect(#Patchwork.plan(CONFIG, Rules, 1500, 8, stacked).seams == 0, "no wall of a seam")
 		local steep = { { x = 0, y = 0, z = 0 }, { x = 10, y = 20, z = 0 } }
 		t.expect(not Patchwork.walkable(steep) and Patchwork.walkable({ steep[1] }), "SLOPE")
@@ -149,7 +166,7 @@ return function(t)
 		t.expect(#models["2_Cliffs"] == 2 and models.Arcade == nil, "its ZoneSpawn moves with it")
 	end)
 
-	t.test("apply tilts each island about its anchor, stitches it, and undoes exactly", function()
+	t.test("apply shifts each island whole, then undoes exactly", function()
 		local root, tags = map()
 		local nodes, models =
 			Patchwork.find(tags, roblox, root.Arcade, roblox.Vector3.new(500, 100, 500))
@@ -166,11 +183,14 @@ return function(t)
 		local undo = Patchwork.apply(plan, models, roblox, lighting, world)
 		local air = lighting:FindFirstChildWhichIsA("Atmosphere")
 		t.expect(air and air.Haze == 2 and near(air.Density, 0.3), "air made")
-		local hub, spawn = plan.islands["1_Hub"], root.Zones["1_Hub"].Spawn
-		local reach = (spawn.CFrame.Position - roblox.Vector3.new(0, 100 + hub.lift, 300)).Magnitude
-		t.expect(math.abs(reach - 10.0125) < 1e-3, "the hub turned about its anchor")
+		local spawn = root.Zones["1_Hub"].Spawn
+		t.expect(spawn.CFrame == before[table.find(parts, spawn)], "the hub holds the middle")
+		local cliffs, shift = root.Zones["2_Cliffs"], plan.islands["2_Cliffs"].shift
+		local moved = roblox.Vector3.new(shift.x, shift.y, shift.z)
+		local ground = cliffs.Ground.CFrame.Position - roblox.Vector3.new(863, 150, -231)
+		t.expect((ground - moved).Magnitude < 1e-3, "the island shifts whole")
 		local top = (root.Bridges:GetChildren()[2].CFrame * roblox.CFrame.new(0, 0.5, 0)).Position
-		t.expect(math.abs(top.Y - 150 - plan.islands["2_Cliffs"].lift) < 1e-3, "Go lands on top")
+		t.expect(math.abs(top.Y - 150 - shift.y) < 1e-3, "Go lands on top")
 		t.expect(root.Arcade.Spawn.CFrame.Position.Y == 0, "the template's world stays put")
 		local planks = {}
 		for _, part in world.PatchworkSky:GetChildren() do

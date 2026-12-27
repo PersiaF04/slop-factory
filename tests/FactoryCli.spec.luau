@@ -97,6 +97,34 @@ return function(t)
 		end
 	)
 
+	t.test(
+		"the ReplicatedFirst script carries the title, and the paperCloud id once uploaded",
+		function()
+			-- The title is new (the loader showed "Game": game.Name on a client); the cloud id
+			-- still rides only once uploaded, so 0 or no assets leaves it out.
+			local function project(assets, name)
+				local spec = { slug = "demo", name = name or "Demo", assets = assets }
+				return Generate.files("simulator", spec, "games/demo/spec.yaml")["default.project.json"]
+			end
+			local first = '"First": { "$path": "../../templates/simulator/src/first"'
+			t.expect(
+				string.find(
+					project({ paperCloud = 98765432101 }),
+					first .. ', "$attributes": { "title": "Demo", "paperCloud": 98765432101 } }',
+					1,
+					true
+				)
+			)
+			local bare = first .. ', "$attributes": { "title": "Demo" } }'
+			t.expect(string.find(project({ paperCloud = 0 }), bare, 1, true), "0 is no cloud")
+			t.expect(string.find(project(nil), bare, 1, true), "no assets, no cloud")
+			t.expect(
+				string.find(project(nil, 'Say "Hi"'), '"title": "Say Hi"', 1, true),
+				"quotes can't break the JSON"
+			)
+		end
+	)
+
 	t.test("a game's map/*.rbxm joins Workspace in the generated project", function()
 		local project = Generate.files(
 			"simulator",
