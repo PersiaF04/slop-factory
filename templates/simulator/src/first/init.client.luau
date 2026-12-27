@@ -65,23 +65,54 @@ end
 flyHero(0)
 
 -- Gentle kite bob, the hero kite and the drifting cloud bands — all skipped under
--- reduced motion, in one RenderStepped loop.
+-- reduced motion. The screen's one RenderStepped connection, cut when it leaves; it also
+-- times the frames, so Lite (a low-end device) is known by the exit.
+local t, frames = 0, 0
+local render: RBXScriptConnection? = nil
 if not reduced then
-	task.spawn(function()
-		local t = 0
-		while not done and gui.Parent do
-			t += RunService.RenderStepped:Wait()
-			screen.kite.Rotation = 45 + math.sin(t * 3) * 4
-			flyHero(t)
-			for i, band in screen.clouds do
-				local layer = Loading.Sky.LAYERS[i]
-				band.Position = UDim2.fromScale(Loading.Sky.drift(layer.speed, t), layer.y)
-			end
+	render = RunService.RenderStepped:Connect(function(dt: number)
+		t += dt
+		frames += 1
+		screen.kite.Rotation = 45 + math.sin(t * 3) * 4
+		flyHero(t)
+		for i, band in screen.clouds do
+			local layer = Loading.Sky.LAYERS[i]
+			band.Position = UDim2.fromScale(Loading.Sky.drift(layer.speed, t), layer.y)
 		end
 	end)
 end
 
--- The plain cross-fade (reduced motion): no movement, every layer just goes clear.
+-- Lite, from the framework's Device once it has replicated; unknown reads as not Lite.
+local function lowEnd(): boolean
+	local ok, low = pcall(function()
+		local framework = ReplicatedStorage:FindFirstChild("Framework")
+		local Device = require(framework:FindFirstChild("device"):FindFirstChild("Device"))
+		return Device.read(if t > 0 then frames / t else nil).lowEnd
+	end)
+	return ok and low == true
+end
+
+-- The camera eases down from high above into its resting place behind the player.
+local function flyIn()
+	local camera = workspace.CurrentCamera
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not camera or not root then
+		return
+	end
+	local rest = camera.CFrame
+	camera.CameraType = Enum.CameraType.Scriptable
+	local start = Loading.Fly.from({ Vector3 = Vector3 }, rest.Position, root.Position)
+	camera.CFrame = CFrame.lookAt(start, root.Position)
+	local info = TweenInfo.new(Loading.Fly.SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local tween = TweenService:Create(camera, info, { CFrame = rest })
+	tween.Completed:Once(function()
+		camera.CameraType = Enum.CameraType.Custom
+	end)
+	tween:Play()
+end
+
+-- The plain cross-fade (reduced motion and Lite): no movement, every layer just goes clear.
 local function fade()
 	local info = TweenInfo.new(Loading.FADE_SECONDS)
 	for _, d in gui:GetDescendants() do
@@ -113,9 +144,13 @@ local function finish()
 		return
 	end
 	done = true
-	local style = Exit.style(reduced)
+	if render then
+		render:Disconnect()
+	end
+	local style = Exit.style(reduced, lowEnd())
 	if style == "wipe" then
 		wipe()
+		flyIn()
 	else
 		fade()
 	end

@@ -29,6 +29,7 @@ local SPECS = {
 	Movement = require("./Movement.spec"),
 	Loading = require("./Loading.spec"),
 	LoadingExit = require("./LoadingExit.spec"),
+	LoadingFly = require("./LoadingFly.spec"),
 	LoadingKite = require("./LoadingKite.spec"),
 	LoadingSky = require("./LoadingSky.spec"),
 	UiCounter = require("./UiCounter.spec"),
