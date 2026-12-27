@@ -45,17 +45,19 @@ end
 -- Close only when nothing else can take it. Rows within ROW px of each other count as one. nil
 -- for no buttons.
 PadNav.ROW = 8
+local function better(b: Box, cur: Box): boolean
+	if (b.close or false) ~= (cur.close or false) then
+		return cur.close == true
+	end
+	if math.abs(b.y - cur.y) > PadNav.ROW then
+		return b.y < cur.y
+	end
+	return b.x < cur.x
+end
 function PadNav.entry(boxes: { Box }): number?
 	local best: number? = nil
 	for i, b in boxes do
-		local cur = if best then boxes[best] else nil
-		if cur == nil then
-			best = i
-		elseif (cur.close or false) ~= (b.close or false) then
-			best = if cur.close then i else best
-		elseif math.abs(b.y - cur.y) > PadNav.ROW then
-			best = if b.y < cur.y then i else best
-		elseif b.x < cur.x then
+		if best == nil or better(b, boxes[best]) then
 			best = i
 		end
 	end
