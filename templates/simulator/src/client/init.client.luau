@@ -442,21 +442,34 @@ local function button(
 ): TextButton
 	local slot = if typeof(at) == "Instance" then nil else at
 	local parent = if typeof(at) == "Instance" then at else gui
+	local flies = slot and KITE_SLOTS[slot]
 	local tap = function()
-		if not silent then
-			sfx.play("click")
+		if not silent then -- a kite crinkles like paper once the game has the cue (#1136)
+			sfx.play(
+				if flies
+					then require(ReplicatedStorage.Simulator.KiteSail).cue(sfx.has)
+					else "click"
+			)
 		end
 		onClick()
 	end
-	-- Menu-column slots fly as kite diamonds with the label below (#962: no label on a
-	-- diamond it spills off); every other button stays a Ui pill.
-	local wrap, b, kite
-	if slot and KITE_SLOTS[slot] then
-		local flutter
-		wrap, b, flutter =
-			PaperUi.kiteButton(env, { name = text, text = text, onTap = tap, under = true })
-		table.insert(sways, flutter)
-		kite = wrap:FindFirstChild("Kite")
+	-- Menu-column slots fly as client/ui/KiteButton diamonds with the label below (#962, #1136);
+	-- every other button stays a Ui pill.
+	local wrap, b, kite, art
+	if flies then
+		local read = Device.read()
+		local k = require(script.ui.KiteButton).new({
+			rbx = env.rbx,
+			motion = motion,
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			sail = require(ReplicatedStorage.Simulator.KiteSail),
+			sway = require(ReplicatedStorage.Framework.PaperCraft).sway,
+			minText = require(ReplicatedStorage.Framework.device.Layout).PRESETS[read.preset].minText,
+			phone = read.smallScreen,
+		}, { name = text, text = text, onTap = tap })
+		table.insert(sways, k.flutter)
+		wrap, b, kite, art = k.wrap, k.button, k.kite, k.art
+		k.paint(Theme.lift(hue or HUE.zone, 0.1))
 	else
 		wrap, b = Ui.button(env, { text = text, onTap = tap })
 	end
@@ -474,9 +487,7 @@ local function button(
 		elseif silent then Vector2.new(280, 76)
 		else Vector2.new(170, 50)
 	make("UISizeConstraint", { MinSize = Vector2.new(56, 44), MaxSize = max }, wrap)
-	if kite then
-		kite.BackgroundColor3 = Color3.fromHex(Theme.lift(hue or HUE.zone, 0.1))
-	else
+	if not kite then
 		paint(b, hue or HUE.zone)
 	end
 	local MenuIcons = require(script.ui.MenuIcons) -- #1194: the button's paper-cut medallion
@@ -491,7 +502,7 @@ local function button(
 				motion = motion,
 				theme = require(ReplicatedStorage.Simulator.Theme),
 			},
-		}, { wrap = wrap, button = b, kite = kite, name = iconName })
+		}, { wrap = art or wrap, button = b, kite = kite, name = iconName })
 		if not silent then -- Train's taps get TapWind's juice, not a wobble per tap
 			b.Activated:Connect(icon.bump)
 		end
