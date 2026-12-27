@@ -89,8 +89,7 @@ if
 	Rules.eventView(Config, "dune")
 	and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")
 then
-	local dune = (Rules.eventView(Config, "dune") :: any).event
-	local hud = require(script.DuneClient).start(player, remotes)
+	require(script.DuneClient).start(player, remotes) -- the HUD, cards, shop and the Wurm
 	-- Mesa chests glow while full (#1143): a lease-only pool, the same Highlight budget.
 	local still = {
 		enabled = function()
@@ -100,25 +99,6 @@ then
 	require(script.WorldGlow).mount(
 		require(script.ui.FxPool).new({ Instance = Instance, motion = still })
 	)
-	-- The Wurm moves locally every frame along the server's own path, only while it erupts.
-	local wurm = require(script.WurmView).new({
-		rbx = {
-			Instance = Instance,
-			Vector3 = Vector3,
-			CFrame = CFrame,
-			Color3 = Color3,
-			Enum = Enum,
-		},
-		path = require(ReplicatedStorage.Simulator.WurmPath),
-		into = workspace,
-		every = dune.wurm.every,
-		rings = dune.wurm.rings or 4,
-		reach = dune.wurm.reach or 8,
-	})
-	game:GetService("RunService").RenderStepped:Connect(function()
-		local now = workspace:GetServerTimeNow()
-		wurm.step(now, Rules.wurm(dune, now) == "erupt" and not hud.beaten())
-	end)
 	return
 end
 
