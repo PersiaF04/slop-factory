@@ -33,8 +33,9 @@ return function(t)
 		for _, screen in TOUCH do
 			local j = jump(Fit.SCREENS[screen].viewport)
 			for name, slot in Slots :: any do
-				if slot.overlay then
-					continue -- cards and pop-ups close; AFK and dune HUDs are their own places
+				if slot.overlay or slot.desktop then
+					continue -- cards and pop-ups close; AFK and dune HUDs are their own places;
+					-- the desktop minimap card (#1200) is never drawn on a touch screen
 				end
 				for i = 1, slot.count or 1 do
 					local r = Fit.rect(slot, area(screen), i)
