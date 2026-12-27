@@ -709,12 +709,14 @@ return function(t)
 		)
 	end)
 
-	t.test("the paper look's journey follows the bow-tail kit (#852 C)", function()
+	t.test("the paper look's journey follows the kite kit (#852 C, #1205)", function()
 		local fs = require("@lune/fs")
 		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
 		t.expect(
-			string.find(client, "tail, setJourneyFill = PaperUi.bowTail", 1, true),
-			"the journey bar ties bows"
+			string.find(client, "local view = require(script.ui.ZoneRoute).new(env, {", 1, true)
+				and string.find(client, "table.insert(windSways.cards, view.step)", 1, true)
+				and string.find(client, "env.zoneRoute(balance)", 1, true),
+			"the zone bar is the kite route (#1205), on the wind loop, fed by refreshPrices"
 		)
 		t.expect(
 			string.find(client, "path, pathSet = PaperUi.journeyPath", 1, true),

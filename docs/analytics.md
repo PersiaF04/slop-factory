@@ -45,6 +45,8 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `WelcomeAutoPaid` | Simulator: the server paid an unclaimed welcome-back card itself (after the wait, or on leave); 1 each |
 | `ActionStackOpened` | Simulator: a right-hand action stack tile was tapped (#1206), at most once per tile per 2 s; value is the tile (1 Rebirth, 2 Quests, 3 Journey) |
 | `ActionStackRebirthReady` | Simulator: the Rebirth tile was tapped while the server's save could afford the rebirth (its ready glow lit); 1 each |
+| `ZoneBarOpened` | Simulator: 1 each time the HUD's zone bar was tapped to open Journey (#1205; `StackTap` `zonebar`, at most once per 2 s) |
+| `ZoneBarReady` | Simulator: the zone bar was tapped while the server's save could unlock the next zone (its 100% glow lit); 1 each |
 | `PadNavStarted` | Simulator: a player's first gamepad navigation intent this session (#1195), the funnel's top; 1 each |
 | `PadCardOpened` | Simulator: a menu card opened under the gamepad and took the selection, at most once per 2 s; 1 each |
 | `PadBackClosed` | Simulator: B closed the open menu card, at most once per 2 s; 1 each |

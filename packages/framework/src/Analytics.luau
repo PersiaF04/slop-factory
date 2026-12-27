@@ -78,6 +78,8 @@ Analytics.CUSTOM = {
 	"WelcomeAutoPaid",
 	"ActionStackOpened",
 	"ActionStackRebirthReady",
+	"ZoneBarOpened", -- the HUD's zone bar (#1205): a tap, and one while its next zone is affordable
+	"ZoneBarReady",
 	"PadNavStarted", -- gamepad navigation (#1195): a session on a pad, cards opened, B closes
 	"PadCardOpened",
 	"PadBackClosed",
