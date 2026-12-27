@@ -1389,6 +1389,8 @@ end
 -- "event" multiplier for training. The banner counts down to its end or its next start
 -- (events only; nothing on a purchase ever counts down).
 Rules.GUST = { every = 3600, lasts = 600, boost = 1 }
+Rules.EVENT_RIBBON = 8 -- seconds the event ribbon shows after it changes, then it hides
+Rules.ZONE_ROUTE = false -- the zone bar as the #1205 kite route; off: one continuous bar (Persia, 12-26)
 Rules.EVENT_TEXT = { on = "Gust Hour! x%d %s for %d:%02d", soon = "Next Gust Hour in %d min" }
 -- The Tempest weekend event's HUD strings (#981): a short name for the notice line (the
 -- spec's full name is card-sized), countdown formats, and the raid's warn/on lines.

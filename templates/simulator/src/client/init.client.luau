@@ -1035,10 +1035,10 @@ local function sizePills()
 	if n == 0 then
 		return
 	end
-	local cols = math.min(n, 2)
+	local cols = n -- one row, as wide as the level bar
 	local rows = math.ceil(n / cols)
 	local pillGrid = bar:FindFirstChildOfClass("UIGridLayout") :: UIGridLayout
-	pillGrid.CellSize = UDim2.new(1 / cols, -3, 1 / rows, -4) -- device-check: ignore (Scale by the pill count)
+	pillGrid.CellSize = UDim2.new(1 / cols, -math.ceil(6 * (cols - 1) / cols), 1 / rows, -4) -- device-check: ignore (Scale by the pill count)
 end
 sizePills()
 local function have(currency: string): number
@@ -1291,7 +1291,8 @@ local journey = make("Frame", {
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, journey)
 make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, journey)
 local setJourneyFill: (number) -> ()
-if kiteModule then
+local zoneRoute = kiteModule and Rules.ZONE_ROUTE -- the kite route, or one continuous bar
+if zoneRoute then
 	setJourneyFill = function() end -- the kite route below reads the whole state (#1205)
 else
 	local journeyFill = make("Frame", {
@@ -1304,7 +1305,7 @@ else
 		journeyFill.Size = UDim2.fromScale(progress, 1)
 	end
 end
-local journeyTextH = if kiteModule then 0.55 else 1
+local journeyTextH = if zoneRoute then 0.55 else 1
 local journeyText = make("TextLabel", {
 	Size = UDim2.new(1, 0, journeyTextH, 0),
 	TextScaled = true,
@@ -1323,7 +1324,7 @@ env.zoneHud = require(script.ui.ZoneHud).mount({
 })
 env.zoneHud.add(journey, "BackgroundColor3", "skyDeep")
 env.zoneHud.add(journeyText, "TextColor3", "text")
-if kiteModule then -- the zone bar as a kite route (#1205): emblem, kite string, next zone's preview
+if zoneRoute then -- the zone bar as a kite route (#1205): emblem, kite string, next zone's preview
 	local Route = require(ReplicatedStorage.Simulator.ZoneRoute)
 	local view = require(script.ui.ZoneRoute).new(env, {
 		config = Config,
@@ -3803,6 +3804,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				Fit.apply(chip, Slots.chips, i).Parent = gui
 			end,
 		})
+		local shownKey, ribbonUntil = nil :: string?, 0 -- the event ribbon shows a while, then hides
 		task.spawn(function()
 			while true do
 				local now = math.floor(workspace:GetServerTimeNow())
@@ -3855,7 +3857,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					refreshPrices() -- and the Shop's event kites
 					renderQuests()
 				end
-				note("event", event.tick(now)) -- the ribbon toast; the HUD wears the event (#1145)
+				local ribbon, tab = event.tick(now)
+				local ribbonKey = `{ribbon ~= nil}{eventOn}`
+				if ribbonKey ~= shownKey then -- shown again only when the event changes (Persia, 12-26)
+					shownKey, ribbonUntil = ribbonKey, now + Rules.EVENT_RIBBON
+				end
+				note("event", if now < ribbonUntil then ribbon else nil, tab) -- the HUD wears the event (#1145)
 				local phase, raidLeft = Rules.raid(Config, now)
 				if not eventOn then
 					phase = "off" -- raids only run inside the event window
@@ -4677,5 +4684,5 @@ task.spawn(require(script.Cutscenes).mount, {
 })
 -- Island cutscenes (#1215): the first-join fly-over and each zone unlock, once per save.
 require(script.IslandCutscenes).mount(env)
-require(script.MiniMapHud).mount(env, gui, remotes) -- the HUD minimap or compass strip (#1200)
+-- client/MiniMapHud (#1200) is not mounted: the compass strip was clutter (Persia, 12-26).
 layers.mount(player:WaitForChild("PlayerGui"))
