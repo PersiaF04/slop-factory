@@ -13,19 +13,35 @@
 local CharacterPose = {}
 
 CharacterPose.STATES = table.freeze({ "hold", "pull", "glide", "flare", "celebrate" })
-CharacterPose.JOINTS =
-	table.freeze({ "RightShoulder", "LeftShoulder", "Waist", "RightHip", "LeftHip" })
+CharacterPose.JOINTS = table.freeze({
+	"Root",
+	"Neck",
+	"RightShoulder",
+	"LeftShoulder",
+	"Waist",
+	"RightHip",
+	"LeftHip",
+	"RightKnee",
+	"LeftKnee",
+})
 
 -- Degrees about each joint's X, Y, Z (R15 joint frames: +X raises a limb forward).
 CharacterPose.POSES = table.freeze({
 	hold = { RightShoulder = { 70, 0, 12 } },
 	pull = { RightShoulder = { 95, 0, 8 }, LeftShoulder = { 60, 0, -8 }, Waist = { -12, 0, 0 } },
+	-- Flying with the kite like a glider rider (Persia, 12-27): the body lies along the glide
+	-- (Root pitched forward), the head lifts to look ahead, the arms reach to the bar and the
+	-- legs trail behind. Not standing upright in mid-air.
 	glide = {
-		RightShoulder = { 160, 0, 10 },
-		LeftShoulder = { 160, 0, -10 },
+		Root = { -72, 0, 0 },
+		Neck = { 50, 0, 0 },
+		RightShoulder = { 150, 0, 12 },
+		LeftShoulder = { 150, 0, -12 },
 		Waist = { 8, 0, 0 },
-		RightHip = { -18, 0, 0 },
-		LeftHip = { -10, 0, 0 },
+		RightHip = { -4, 0, 4 },
+		LeftHip = { -12, 0, -4 },
+		RightKnee = { -6, 0, 0 },
+		LeftKnee = { -16, 0, 0 },
 	},
 	flare = {
 		RightShoulder = { 120, 0, 40 },
