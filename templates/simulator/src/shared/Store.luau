@@ -112,4 +112,36 @@ function Store.shelves(config: any): { { id: string, title: string, entries: { E
 	return out
 end
 
+-- The hero banner's pass: the priciest live pass the player doesn't own (spec order breaks
+-- ties), or nil once they own every one. `owned` maps pass id -> true.
+function Store.hero(config: any, owned: { [number]: boolean }): Entry?
+	local best: Entry? = nil
+	for _, e in Store.entries(config) do
+		if
+			e.kind == "pass"
+			and e.live
+			and not owned[e.id]
+			and (e.price or 0) > (best and best.price or -1)
+		then
+			best = e
+		end
+	end
+	return best
+end
+
+-- The buy button's text: Owned, Soon (pending), or the Robux price.
+function Store.priceText(e: Entry, owned: boolean?): string
+	if e.kind == "pass" and owned then
+		return Store.TEXT.owned
+	elseif not e.live then
+		return Store.TEXT.soon
+	end
+	return if e.price then string.format(Store.TEXT.price, e.price) else Store.TEXT.buy
+end
+
+-- Whether tapping the card opens Roblox's purchase prompt (never for owned or pending).
+function Store.canPrompt(e: Entry, owned: boolean?): boolean
+	return e.live and not (e.kind == "pass" and owned)
+end
+
 return table.freeze(Store)
