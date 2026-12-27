@@ -258,4 +258,14 @@ function KiteTiers.carry(scale: number): (number, number, number)
 	return c.ahead, c.side, c.up + scale * c.perScale
 end
 
+-- Where a kite flies when it isn't carrying you (#1170): (drawn size, studs ahead, studs up) at
+-- tier scale `scale`. Your own flies smaller, on a longer line and a little higher, so it frames
+-- the sky instead of filling the camera; everyone else's flies as before.
+KiteTiers.OWN = table.freeze({ size = 0.65, line = 1.1, lift = 2 })
+local OTHERS = table.freeze({ size = 1, line = 1, lift = 0 })
+function KiteTiers.fly(scale: number, mine: boolean): (number, number, number)
+	local o = if mine then KiteTiers.OWN else OTHERS
+	return scale * o.size, (18 + scale * 5) * o.line, 2 + scale * 1.5 + o.lift
+end
+
 return KiteTiers

@@ -59,10 +59,12 @@ Fit.SCREENS = {
 	phone = makeScreen(390, 844, { X = 0, Y = 47 + 58 }, 34, "phonePortrait"),
 	landscape = makeScreen(844, 390, { X = 47, Y = 58 }, 21, "phoneLandscape", true),
 	tablet = makeScreen(1024, 768, { X = 0, Y = 24 + 58 }, 20, "tablet"),
+	-- An upright tablet (#1197): portrait beyond the phone, measured slots only.
+	tabletPortrait = makeScreen(768, 1024, { X = 0, Y = 24 + 58 }, 20, "tablet", true),
 	laptop = makeScreen(1366, 768, { X = 0, Y = 58 }, 0, "desktop", true),
 	console = makeScreen(1920, 1080, { X = 96, Y = 54 + 58 }, 54, "console"),
 } :: { [string]: Screen }
-Fit.ORDER = { "phone", "landscape", "tablet", "laptop", "console" }
+Fit.ORDER = { "phone", "landscape", "tablet", "tabletPortrait", "laptop", "console" }
 -- Text at size s: a glyph averages GLYPH * s wide plus PAD left and right (the stroke and
 -- corner inset), and a line is LINE * s tall, its leading included (no vertical padding:
 -- a TextLabel has none). Any shared area over EPSILON px, float noise, is an overlap.
