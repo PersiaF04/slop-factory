@@ -88,4 +88,34 @@ function QuestCard.new(d: any)
 	return card
 end
 
+-- In game: fill the board's dependencies from ReplicatedStorage, so init.client.luau passes
+-- only its own locals (env, the card's list and badge, remotes, sfx, gui, the settings and the
+-- present button the payout's coins fly to). Lune specs call new() with fakes instead.
+function QuestCard.mount(ctx: any)
+	local shared, framework =
+		game:GetService("ReplicatedStorage").Simulator,
+		game:GetService("ReplicatedStorage").Framework
+	local Feedback = require(framework.Feedback) :: any
+	local d = table.clone(ctx)
+	d.rbx, d.motion, d.theme = ctx.env.rbx, ctx.env.motion, require(shared.Theme)
+	d.notes, d.rules, d.config =
+		require(shared.QuestBoard), require(shared.Rules), require(shared.Config)
+	d.quests, d.text = require(framework.Quests), d.rules.QUEST_TEXT
+	d.phone = (require(framework.device.Device) :: any).read().smallScreen
+	d.placeId, d.now, d.delay = game.PlaceId, os.time, task.delay
+	function d.activated(b: GuiButton, fn: () -> ())
+		b.Activated:Connect(fn)
+	end
+	function d.claim(id: string)
+		ctx.remotes.ClaimQuest:FireServer(id)
+	end
+	function d.claimed(_, n: any) -- the server confirmed: the payout's sound and coins
+		ctx.sfx.play("buy")
+		local fx = { amount = n.reward.amount or 0, target = ctx.target, settings = ctx.settings }
+		fx.quiet = true
+		Feedback.play(ctx.gui, "Quest", "reward", fx)
+	end
+	return QuestCard.new(d)
+end
+
 return table.freeze(QuestCard)

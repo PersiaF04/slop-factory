@@ -256,6 +256,28 @@ local env = {
 require(script.WindMotes).mount(motion, Device)
 -- Glows on rare critters and claimable chests (#1143), on FxPool's five Highlights.
 require(script.WorldGlow).mount(env.fx)
+-- Sky-zone transitions (#1142): a torn-paper title card, an FOV punch and the sky grade.
+game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition).new({
+	motion = motion,
+	camera = env.camera,
+	layer = layers.get("Transition"),
+	sky = require(ReplicatedStorage.Simulator.SkyBands),
+	config = Config,
+	lighting = game:GetService("Lighting"),
+	tokens = require(ReplicatedStorage.Simulator.Theme),
+	phone = function()
+		return Device.read().smallScreen
+	end,
+	place = function(card)
+		Fit.apply(card, Slots.zoneCard)
+	end,
+	height = function()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		return root and root.Position.Y
+	end,
+	delay = task.delay,
+	rbx = env.rbx,
+}).step)
 -- Paper nameplates over following critters, and your critters' hover bob (#1192).
 require(script.CritterNameplates).mount(motion, Device)
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
@@ -2244,7 +2266,7 @@ local function refreshPets()
 	end
 end
 -- Inventory tools (#1209): ui/CritterShelfBar's Equip Best, sort and filter chips and capacity
--- bar, and ui/CritterPick's select mode with a confirmed release.
+-- bar, and ui/CritterPick's select mode with lock and a confirmed release.
 do -- scoped: frees top-level local registers (Luau allows 200)
 	local tools = section(petsPanel, 2)
 	local function fire(name: string, ...)
