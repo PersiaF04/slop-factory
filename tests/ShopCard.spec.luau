@@ -20,11 +20,27 @@ local function itemRow()
 	return { row = row, name = name, what = what, buy = buy, hue = "#5cbcff" }
 end
 
+local taps, clock, flights, pulses = {}, 0, {}, 0
 local function rig()
 	local marks = {}
 	local cards = ShopCard.new({
 		rbx = roblox,
-		motion = { press = function() end, scale = function() end },
+		motion = {
+			press = function() end,
+			scale = function()
+				pulses += 1
+			end,
+		},
+		fx = {
+			centre = function(gui)
+				return gui
+			end,
+			coins = function(from, to, opts)
+				table.insert(flights, { from = from, to = to, opts = opts })
+				opts.done()
+				return opts.count
+			end,
+		},
 	}, {
 		tokens = Theme,
 		art = ShopArt,
@@ -38,6 +54,12 @@ local function rig()
 				table.insert(marks, state)
 			end,
 		},
+		on = function(inst, _, fn)
+			taps[inst] = fn
+		end,
+		now = function()
+			return clock
+		end,
 	})
 	return cards, marks
 end
@@ -92,5 +114,30 @@ return function(t)
 		item.card({ cost = 400, have = 0, owned = true }, "Go")
 		t.expect(item.buy.Text == "Go" and colour("skyDeep"), "owned")
 		t.expect(table.concat(marks, ",") == "short,affordable,locked,owned", "badges told")
+	end)
+
+	t.test("a confirmed spend flies paper coins from the counter into the card bought", function()
+		local cards = rig()
+		local item = itemRow()
+		cards.dress(item, "upgrade")
+		local ribbon = item.buy.Parent.Parent.Ribbon
+		item.card({ cost = 10, have = 5 })
+		taps[item.buy]() -- short: not a purchase
+		cards.spent("Counter")
+		t.expect(#flights == 0, "a short tap flies nothing")
+		item.card({ cost = 10, have = 50 })
+		clock, pulses = 100, 0
+		taps[item.buy]()
+		clock = 100 + ShopCard.CONFIRM + 1
+		cards.spent("Counter")
+		t.expect(#flights == 0, "too late: some other spend")
+		taps[item.buy]()
+		cards.spent("Counter")
+		local f = flights[1]
+		t.expect(f and f.from == "Counter" and f.to == ribbon, "counter -> the card's ribbon")
+		t.expect(f.opts.disc == Theme.base.premium and f.opts.count <= 8, "paper coins, budgeted")
+		t.expect(pulses == 1, "the card pulses as they land")
+		cards.spent("Counter")
+		t.expect(#flights == 1, "one flight per purchase")
 	end)
 end
