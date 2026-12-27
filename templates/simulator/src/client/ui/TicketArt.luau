@@ -111,12 +111,13 @@ function TicketArt.new(rbx: any, opts: Opts)
 		for _ = 1, 2 do
 			box("Loop", 8, 8, base.paper, bow).Rotation = 45
 		end
-		for i, part in { { "Lid", 34, 8 }, { "Box", 28, 14 } } do
-			local piece = box(part[1], part[2], part[3], base.close, art)
+		local parts = { { name = "Lid", w = 34, h = 8 }, { name = "Box", w = 28, h = 14 } }
+		for i, part in parts do
+			local piece = box(part.name, part.w, part.h, base.close, art)
 			piece.LayoutOrder = i
 			make("UIStroke", { Color = hex(base.ink), Thickness = T.stroke.hairline }, piece)
 			list(piece, true)
-			box("Ribbon", 6, part[3], base.paper, piece)
+			box("Ribbon", 6, part.h, base.paper, piece)
 		end
 	end
 
