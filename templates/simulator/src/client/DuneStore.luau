@@ -49,7 +49,7 @@ function DuneStore.start(deps: Deps): any
 	end
 	-- The pooled ViewportFrame preview (#1164): the picked critter's PetMeshes model turns at
 	-- the card's top, under Close; a row's tap swaps it. Without a pool the box never mounts.
-	local Vector2 = deps.rbx and deps.rbx.Vector2 -- the device check reads this name literally
+	local Vector2, UDim2 = deps.rbx and deps.rbx.Vector2, deps.rbx and deps.rbx.UDim2 -- the device checks read these names literally
 	local picked = egg.critters[1] and egg.critters[1].id
 	local preview: any = nil
 	local function showPicked()
@@ -60,7 +60,7 @@ function DuneStore.start(deps: Deps): any
 	if deps.view and deps.rbx then
 		preview = deps.rbx.Instance.new("Frame")
 		preview.Name, preview.LayoutOrder, preview.BackgroundTransparency = "Preview", 1, 1
-		preview.Size = deps.rbx.UDim2.new(1, 0, 0, 140)
+		preview.Size = UDim2.new(1, 0, 0, 140)
 		preview.Parent = shop
 	end
 	local function render()
@@ -82,7 +82,7 @@ function DuneStore.start(deps: Deps): any
 			if preview and cell then -- the whole row taps to preview its model
 				local cover = deps.rbx.Instance.new("TextButton")
 				cover.Name, cover.Text, cover.BackgroundTransparency = "Tap", "", 1
-				cover.Size = deps.rbx.UDim2.fromScale(1, 1)
+				cover.Size = UDim2.fromScale(1, 1)
 				cover.ZIndex = 3
 				local floor = deps.rbx.Instance.new("UISizeConstraint")
 				floor.MinSize, floor.Parent = Vector2.new(44, 44), cover
