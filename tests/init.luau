@@ -89,6 +89,7 @@ local SPECS = {
 	Event = require("./Event.spec"),
 	DuneEvent = require("./DuneEvent.spec"),
 	SandPortal = require("./SandPortal.spec"),
+	RobloxCompile = require("./RobloxCompile.spec"),
 	DuneWorld = require("./DuneWorld.spec"),
 	DunePlace = require("./DunePlace.spec"),
 	DuneHud = require("./DuneHud.spec"),
