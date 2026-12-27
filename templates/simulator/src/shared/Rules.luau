@@ -1644,7 +1644,17 @@ Rules.DUNE_TEXT = {
 }
 -- Spice-Wind thermals: gliding inside a column (within `radius` of its centre, below its top
 -- plus `over`) lifts at `lift` studs/s; the server pays a ride once per `gap` s per column.
-Rules.THERMAL = { lift = 45, over = 12, gap = 8 }
+-- A glider keeps rising `carry` s after it leaves a column (still capped at its top + `over`), so
+-- a straight pass at any kite's speed climbs to the mesa it stands beside.
+Rules.THERMAL = { lift = 50, over = 12, gap = 8, carry = 1.5 }
+-- The lift for one glide frame: `top` is the column the glider is in now (nil for none);
+-- `state` remembers the last one. True while it should rise instead of sinking.
+function Rules.thermalLift(state: any, top: number?, y: number, now: number): boolean
+	if top then
+		state.top, state.till = top, now + Rules.THERMAL.carry
+	end
+	return state.till ~= nil and now <= state.till and y <= state.top + Rules.THERMAL.over
+end
 -- Gliding as the server sees it (#1017): airborne at kite speed, never a walking-pace jump.
 Rules.GLIDE_SPEED = 24 -- studs/s sideways; walking is 16, the smallest kite glides at 36
 function Rules.gliding(velocity: any, airborne: boolean): boolean

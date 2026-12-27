@@ -112,7 +112,7 @@ return function(t)
 		t.expect(
 			string.find(kites, "Rules.inThermal(pos, at.X, at.Z, top, column.Size.Y / 2)", 1, true)
 		)
-		t.expect(string.find(kites, "if updraft(root.Position) then Rules.THERMAL.lift", 1, true))
+		t.expect(string.find(kites, "Rules.thermalLift(riding, updraft(root.Position)", 1, true))
 		local Rules = require("../templates/simulator/src/shared/Rules")
 		t.expect(Rules.inThermal({ X = 3, Y = 50, Z = 4 }, 0, 0, 60, 5), "inside, below the top")
 		t.expect(not Rules.inThermal({ X = 3, Y = 50, Z = 4.1 }, 0, 0, 60, 5), "just outside")
@@ -135,4 +135,35 @@ return function(t)
 		t.expect(string.find(wear, 'player:GetAttribute("EventTitle")', 1, true), "the title tag")
 		t.expect(string.find(wear, "fit.MinTextSize, fit.MaxTextSize, fit.Parent = 14", 1, true))
 	end)
+	t.test(
+		"a straight glide through a thermal climbs to its mesa, slow kite or fast (#1017)",
+		function()
+			local Rules = require("../templates/simulator/src/shared/Rules")
+			local DuneWorld = require("../templates/simulator/src/server/DuneWorld")
+			for i, m in DuneWorld.MESAS do
+				local th = DuneWorld.THERMALS[i] -- the column beside this mesa
+				for _, speed in { 36, 70 } do
+					local state, y, x, high, now = {}, 8, th[1] - 40, 0, 0
+					while x < th[1] + 14 + speed * 2 do -- straight through its middle, 2 s past, 60 fps
+						now += 1 / 60
+						x += speed / 60
+						local inside = Rules.inThermal(
+							{ X = x, Y = y, Z = th[2] },
+							th[1],
+							th[2],
+							th[3],
+							DuneWorld.THERMAL_RADIUS
+						)
+						local up = Rules.thermalLift(state, if inside then th[3] else nil, y, now)
+						y += (if up then Rules.THERMAL.lift else -6) / 60
+						high = math.max(high, y)
+					end
+					t.expect(
+						high >= m[2] + 2,
+						`mesa {i} at {speed} studs/s: peaked at {math.floor(high)}`
+					)
+				end
+			end
+		end
+	)
 end
