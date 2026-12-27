@@ -69,7 +69,8 @@ function MiniMapHud.mount(env: any, hud: Instance, remotes: Instance, slot: any)
 		for _, zone in Config.zones do
 			local pad = workspace:GetAttribute(`MapZone_{zone.id}`)
 			if typeof(pad) == "Vector3" then
-				pads[zone.id] = { id = zone.id, x = pad.X, half = pad.Y, z = pad.Z }
+				pads[zone.id] =
+					{ id = zone.id, name = zone.name, x = pad.X, half = pad.Y, z = pad.Z }
 				table.insert(w.zones, pads[zone.id])
 			end
 		end
