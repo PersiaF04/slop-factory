@@ -22,7 +22,6 @@ local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local EventKites = require(ReplicatedStorage.Simulator.EventKites)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
-local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
@@ -182,10 +181,14 @@ local env = {
 	motion = motion,
 	layers = layers,
 	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
+	welcome = nil :: any, -- the #1187 welcome-back card's Hooks kinds, set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
+	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
+	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
+	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
 		motion = motion,
@@ -300,10 +303,15 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
 		env.access.sync(next)
 		env.effectsRow.apply(next)
+		env.rarityCue.set(next.rarityCues)
+		env.textSizer.apply(next.textScale)
+		env.kiteRows.apply(next)
 	end
 end)
-env.access =
-	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
+do -- the Settings card, with the colour-blind cues row (#1196); a block keeps `host` scoped
+	local host = { gui = gui, cas = ContextActionService, menu = true, cues = true }
+	env.access = AccessibilityPanel.mount(remotes, nil, host)
+end
 local access = env.access
 -- Effects: Auto / Full / Lite in the Settings card, resolved into Motion.setLite (#1146).
 env.effectsRow = require(script.ui.EffectsRow).mount({
@@ -315,8 +323,36 @@ env.effectsRow = require(script.ui.EffectsRow).mount({
 	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
 	quality = UserSettings():GetService("UserGameSettings"),
 })
+-- Text size: every HUD and panel label grows with the setting (#1196).
+env.textSizer = require(script.ui.TextSizer).mount({
+	roots = { gui, layers.get("Panels") },
+	skip = access.root,
+	rules = require(ReplicatedStorage.Simulator.TextScale),
+	Instance = Instance,
+	defer = task.defer,
+})
+-- Other kites / My kite in the same card, saved the same way; KiteFade draws them (#1170).
+env.kiteRows = require(script.ui.KiteRows).mount({
+	parent = access.root,
+	remotes = remotes,
+	view = require(ReplicatedStorage.Simulator.KiteView),
+	motion = motion,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
+})
+-- Colour-blind cues: a pattern and an icon on every critter's rarity chip, saved (#1196).
+env.rarityCue = require(script.ui.RarityCue).new({
+	rbx = env.rbx,
+	motion = motion,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	rules = require(ReplicatedStorage.Simulator.RarityCues),
+	rarities = Config.collection.rarities,
+})
 access.sync(settings)
 env.effectsRow.apply(settings)
+env.textSizer.apply(settings.textScale)
+env.rarityCue.set(settings.rarityCues)
+env.kiteRows.apply(settings)
 -- Feedback's bursts spend FxPool's particle budget; its punch and bounce follow Motion (#1146).
 Feedback.use({ particles = env.fx.particles, enabled = motion.enabled })
 
@@ -1022,6 +1058,12 @@ env.tapWind = require(script.ui.TapWind).mount(env, {
 	button = trainButton,
 	counter = pillFrames[Config.train.currency],
 	currency = Config.train.currency,
+})
+-- Charge ring, power tiers, press sink, Breeze burst and the Auto tag (#1204).
+require(script.ui.TrainCharge).mount(env, {
+	button = trainButton,
+	counter = pillFrames[Config.train.currency],
+	config = Config,
 })
 -- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
 -- PullStart and a release PullRelease; the server judges the timing on its own clock. While a
@@ -2039,6 +2081,7 @@ local function refreshPets()
 		theme = require(ReplicatedStorage.Simulator.Theme),
 		phone = Device.read().smallScreen,
 		countText = Rules.HUD_TEXT.copies,
+		cue = env.rarityCue,
 	}
 	local copies: { [string]: number } = {}
 	for _, item in items do
@@ -2146,7 +2189,7 @@ local function refreshPets()
 			else (pet and pet.rarity or "")
 		local cell, sway = CritterCell.new(cellEnv, {
 			name = name,
-			tag = { hex = hex, word = tag },
+			tag = { hex = hex, word = tag, rarity = pet and pet.rarity },
 			equipped = item.equipped,
 			favourite = item.form ~= nil or item.enchant ~= nil,
 			count = copies[item.id],
@@ -3144,26 +3187,22 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 	refreshEgg = refreshOdds
 	refreshOdds()
 
-	-- Leaderboard panel (#324): one tab per configured board, served by the server's
-	-- guarded LeaderboardRequest remote; opens by touch or the device action binding.
+	-- Leaderboards card (#1210): Top Breeze, Most Rebirths and Best Combo with Global and
+	-- Friends tabs, served by the guarded LeaderboardRequest remote; opens from Settings,
+	-- L or ButtonX.
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local settingsRows = section(access.root, 100) -- under the settings rows
-		if Config.leaderboards and #Config.leaderboards > 0 then
-			local boards = {}
-			for _, def in Config.leaderboards do
-				table.insert(boards, { id = def.id, title = def.stat })
-			end
-			local host = { gui = gui, cas = ContextActionService, menu = true }
-			local leaders = LeaderboardPanel.mount(remotes, { boards = boards }, host)
-			local boardCard, boardList = list(LeaderboardPanel.STRINGS.open, HUE.zone)
-			leaders.root.Parent, leaders.root.Size = boardList, UDim2.new(1, 0, 0, 0)
-			leaders.root.AutomaticSize, leaders.root.Visible = Enum.AutomaticSize.Y, true
-			leaders.root.BackgroundTransparency = 1
-			roots.board = boardCard
-			button(LeaderboardPanel.STRINGS.open, settingsRows, function()
-				Panels.toggle(roots, "board")
-			end, HUE.zone)
+		local boardText = require(ReplicatedStorage.Simulator.HubBoards).TEXT
+		local boardCard, boardList = list(boardText.title, HUE.zone)
+		roots.board = boardCard
+		local function toggle()
+			Panels.toggle(roots, "board")
 		end
+		require(script.ui.LeaderMount).mount(
+			env,
+			{ card = boardCard, list = boardList, toggle = toggle }
+		)
+		button(boardText.open, settingsRows, toggle, HUE.zone)
 
 		-- The pet index under the pets (silhouettes, completion and set bonus).
 	end
@@ -3745,7 +3784,83 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		-- pot joins them), then live AFK Cloud notices — a gift landing, the pot paying out.
 	end
 end
-remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number)
+do -- the #1187 welcome-back card: the held away pay counts up, claimed with one intent
+	local WelcomeBack = require(ReplicatedStorage.Simulator.WelcomeBack)
+	local Tokens = require(ReplicatedStorage.Simulator.Theme)
+	local phone = Device.read().smallScreen
+	local card = require(script.ui.WelcomeCard).new({
+		rbx = env.rbx,
+		motion = motion,
+		fx = env.fx,
+		delay = task.delay,
+		connect = function(target, fn)
+			return target.Activated:Connect(fn)
+		end,
+		panel = function(title: string)
+			local assets = (Config :: any).assets
+			return PaperPanel.new(
+				{ rbx = env.rbx, theme = Tokens, close = Rules.HUD_TEXT.close, phone = phone },
+				{ title = title, image = assets and assets.paperPanel }
+			)
+		end,
+		counter = function()
+			return Counter.new({
+				rbx = env.rbx,
+				motion = motion,
+				theme = Tokens,
+				abbreviate = Rules.abbreviate,
+				phone = phone,
+				icon = function(name: string)
+					local art = require(ReplicatedStorage.Simulator.Icons).currency(name)
+					return require(script.ui.IconArt).new(
+						{ rbx = env.rbx, motion = motion, theme = Tokens },
+						art
+					)
+				end,
+			}, { currency = currency })
+		end,
+		parts = require(script.ui.WelcomeParts).new({
+			rbx = env.rbx,
+			theme = Tokens,
+			phone = phone,
+		}),
+	}, { theme = Tokens, rules = WelcomeBack })
+	card.root.Parent = layers.get("Panels")
+	Fit.apply(card.root, Slots.welcome)
+	local _, passName = WelcomeBack.doublePass(Config)
+	local function bindClaim(claim: () -> ())
+		Actions.bind(ContextActionService, "WelcomeClaim", {
+			title = WelcomeBack.TEXT.claim,
+			keyboard = { Enum.KeyCode.Return },
+			gamepad = { Enum.KeyCode.ButtonA },
+			menu = true, -- the claim tab itself is the touch target
+		}, function(state)
+			if state == Enum.UserInputState.Begin then
+				claim()
+			end
+		end)
+		return function()
+			Actions.unbind(ContextActionService, "WelcomeClaim")
+		end
+	end
+	-- Hooks "welcome" (the held pay) and "welcomePaid" (the server paid), from the one handler.
+	env.welcome = function(kind: string, amount: number, seconds: number?, double: boolean?)
+		if kind == "welcome" then
+			local plan = WelcomeBack.plan(amount, seconds or 0, double == true, passName)
+			card.play(plan, function()
+				remotes.WelcomeClaim:FireServer()
+			end, bindClaim)
+		else
+			local pill = pills[currency]
+			card.paid(pill and env.fx.centre(pill.frame))
+			sfx.play("levelUp")
+		end
+	end
+end
+remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, ...)
+	if kind == "welcome" or kind == "welcomePaid" then
+		return env.welcome(kind, amount, ...)
+	end
 	local fmt = if kind == "afk"
 		then Rules.AFK_TEXT.paid
 		elseif kind == "gift" then Rules.AFK_TEXT.gift
