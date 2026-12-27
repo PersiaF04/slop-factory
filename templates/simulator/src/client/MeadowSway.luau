@@ -14,8 +14,8 @@ local Meadow = require(Simulator.Meadow)
 
 local MeadowSway = {}
 
-local W = Vector3.new(Meadow.WIND.x, 0, Meadow.WIND.z)
-local AXIS = Vector3.yAxis:Cross(W) -- turning about this tips a stalk's top down the wind
+-- Up crossed with the wind: turning about this tips a stalk's top down the wind.
+local AXIS = Vector3.new(Meadow.WIND.z, 0, -Meadow.WIND.x)
 
 function MeadowSway.mount(motion: any, Device: any)
 	local cells: { [number]: { [BasePart]: true } } = {}
