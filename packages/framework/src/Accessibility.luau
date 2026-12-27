@@ -15,6 +15,8 @@ export type Settings = {
 	rarityCues: boolean, -- a pattern and an icon per rarity, never its colour alone (#1196)
 	otherKites: string, -- one of OTHER_KITES: other players' kites, drawn locally only (#1170)
 	myKite: string, -- one of MY_KITE: your own kite (#1170)
+	music: number, -- music channel volume 0..100 (#1567)
+	sfx: number, -- sound-effect volume 0..100 (#1567)
 }
 
 local RateLimit = require("./RateLimit")
@@ -27,6 +29,7 @@ Accessibility.TEXT_SCALES = { 1, 1.25, 1.5 }
 Accessibility.EFFECTS = { "auto", "full", "lite" }
 Accessibility.OTHER_KITES = { "show", "faded", "hide" }
 Accessibility.MY_KITE = { "show", "faded" }
+Accessibility.VOLUMES = { "music", "sfx" } -- 0..100 sliders (#1567)
 Accessibility.KEYS = {
 	"textScale",
 	"reducedMotion",
@@ -37,6 +40,8 @@ Accessibility.KEYS = {
 	"rarityCues",
 	"otherKites",
 	"myKite",
+	"music",
+	"sfx",
 }
 
 -- Save-schema defaults: add `settings = Accessibility.defaults()` to a template's defaults.
@@ -51,6 +56,8 @@ function Accessibility.defaults(): Settings
 		rarityCues = false,
 		otherKites = "show",
 		myKite = "show",
+		music = 80,
+		sfx = 100, -- cues stay at today's mix until a player turns them down
 	}
 end
 
@@ -62,6 +69,10 @@ function Accessibility.set(data: any, key: string, value: any): boolean
 		elseif key == "effects" then table.find(Accessibility.EFFECTS, value) ~= nil
 		elseif key == "otherKites" then table.find(Accessibility.OTHER_KITES, value) ~= nil
 		elseif key == "myKite" then table.find(Accessibility.MY_KITE, value) ~= nil
+		elseif table.find(Accessibility.VOLUMES, key) then type(value) == "number"
+			and value % 1 == 0
+			and value >= 0
+			and value <= 100
 		else table.find(Accessibility.KEYS, key) ~= nil and type(value) == "boolean"
 	if ok then
 		data.settings = data.settings or Accessibility.defaults()
