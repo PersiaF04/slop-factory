@@ -89,7 +89,7 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 			deps.pay(player, breeze)
 		end
 		local entry = { name = deps.name(player), score = DiveScore.score(result), at = now }
-		board = DiveScore.rank(spec, board, entry, now)
+		dives = DiveScore.recent(spec, dives, entry, now)
 		deps.send(player, "end", {
 			rings = run.count,
 			of = spec.rings.count,
@@ -97,7 +97,7 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 			landed = landed,
 			breeze = breeze,
 		})
-		deps.broadcast("board", board)
+		deps.broadcast("board", DiveScore.top(spec, dives))
 	end
 
 	function self.cancel(player: Player, why: string)
@@ -135,7 +135,8 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 						deps.send(player, "ring", i)
 					end
 				end
-				local resting = math.abs(at.y - last.y) < KiteDive.RATE * run.gap
+				local dx, dy, dz = at.x - last.x, at.y - last.y, at.z - last.z
+				local resting = math.sqrt(dx * dx + dy * dy + dz * dz) < KiteDive.RATE * run.gap
 				run.still = if resting then run.still + run.gap else 0
 				run.last, run.gap = at, 0
 			end
