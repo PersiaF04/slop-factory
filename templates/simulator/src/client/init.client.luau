@@ -2880,6 +2880,43 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local board = section(petsPanel, 3)
 		local held = {}
+		do -- the Critter Index book (#1177): its own card, opened from the top of the pets panel
+			local text = require(ReplicatedStorage.Simulator.CritterIndex).TEXT
+			local bookCard, bookList = list(text.title, HUE.pets)
+			local small = Device.read().smallScreen
+			local function colour(rarity: string): string
+				return RewardFx.rarityColour(Config.collection.rarities, rarity)
+			end
+			local detail = require(script.ui.CritterDetail).mount({
+				motion = motion,
+				fx = env.fx,
+				theme = require(ReplicatedStorage.Simulator.Theme),
+				models = ReplicatedStorage:FindFirstChild("PetMeshes"),
+				step = function(fn)
+					local c = game:GetService("RunService").PreRender:Connect(fn)
+					return function()
+						c:Disconnect()
+					end
+				end,
+				text = text,
+				phone = small,
+			}, bookCard, bookList.Parent)
+			local book = require(script.ui.CritterBook).mount(env, {
+				card = bookCard,
+				body = bookList,
+				config = Config,
+				phone = small,
+				colour = colour,
+				pick = function(entry, page)
+					detail.open(entry, page, colour(entry.rarity))
+				end,
+			})
+			roots.book = bookCard
+			button(text.title, section(petsPanel, -1), function()
+				Panels.toggle(roots, "book")
+			end, HUE.pets)
+			remotes.InventorySync.OnClientEvent:Connect(book.refresh)
+		end
 		local function refreshPanel()
 			for _, child in board:GetChildren() do
 				if child:IsA("GuiObject") then
