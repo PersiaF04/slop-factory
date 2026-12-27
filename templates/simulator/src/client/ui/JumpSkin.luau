@@ -32,7 +32,9 @@ local function align(deps: Deps, button: any)
 	if not (spawn and wait) then
 		return
 	end
-	spawn(function()
+	-- Cast past the guard: this solver does not narrow `any?` on an early return.
+	local run, pause = spawn :: (() -> ()) -> (), wait :: (seconds: number) -> ()
+	run(function()
 		local pg = button:FindFirstAncestorOfClass("PlayerGui")
 		while button.Parent and pg do
 			local stack = pg:FindFirstChild("ActionStack", true)
@@ -46,7 +48,7 @@ local function align(deps: Deps, button: any)
 					button.Position = want
 				end
 			end
-			wait(1)
+			pause(1)
 		end
 	end)
 end
