@@ -41,9 +41,17 @@ return function(t)
 		t.expect(Stage.fit(0, 0, 0.6).width == 1, "before first layout: no divide by zero")
 	end)
 
+	t.test("the phone is the reference: a laptop or TV shows its layout bigger", function()
+		t.expect(Stage.scale({ X = 750, Y = 332 }) < 1, "a phone is under the reference")
+		t.expect(Stage.fit(750, 332, Stage.scale({ X = 750, Y = 332 })).scale == 1, "so it stays 1")
+		local hd = Stage.fit(1920, 1020, Stage.scale({ X = 1920, Y = 1020 }))
+		t.expect(near(hd.scale, 1020 / Stage.REFERENCE), "1080p: the short side over the phone's")
+		t.expect(near(hd.height * hd.scale * 1020, 1020), "the box fills the height")
+	end)
+
 	t.test("mount: a centred Frame with a LayoutScale that refits on resize", function()
 		local made, signal: any = {}, {}
-		local hud: any = { AbsoluteSize = { X = 390, Y = 705 } }
+		local hud: any = { AbsoluteSize = { X = 750, Y = 332 } } -- a landscape phone's safe area
 		function hud:GetPropertyChangedSignal(prop: string)
 			signal.prop = prop -- the safe area only
 			return signal
@@ -63,7 +71,7 @@ return function(t)
 			UDim2 = { fromScale = pair },
 			Vector2 = { new = pair },
 			fit = Stage.fit,
-			scale = Layout.scale,
+			scale = Stage.scale, -- the phone layout scaled up (Persia, 12-27)
 		}
 		local frame = StageUi.mount(env, hud)
 		local ui = made.UIScale
@@ -74,7 +82,7 @@ return function(t)
 		hud.AbsoluteSize = { X = 2560, Y = 1022 }
 		t.expect(signal.prop == "AbsoluteSize", "watches the safe area")
 		signal.fn()
-		local s = Layout.scale({ X = 2560, Y = 1022 })
+		local s = Stage.scale({ X = 2560, Y = 1022 })
 		t.expect(near(ui.Scale, s) and near(frame.Size.y, 1 / s), "21:9 refits on resize")
 		t.expect(near(frame.Size.x * s * 2560, 2 * 1022), "pillared at 2:1")
 	end)
