@@ -11,7 +11,7 @@ local Theme = require("../templates/simulator/src/shared/Theme")
 
 local function rig()
 	local r = { fired = {}, taps = {}, spice = 1234, into = roblox.Instance.new("Folder") }
-	r.syncs, r.now, r.keys, r.worn = {}, 0, {}, {}
+	r.syncs, r.now, r.keys, r.worn, r.pointed = {}, 0, {}, {}, 0
 	local remotes = {
 		WaitForChild = function(_, name)
 			return {
@@ -50,6 +50,9 @@ local function rig()
 		fit = function() end,
 		keys = function(name, title, key, pad)
 			r.keys[name] = { title = title, key = key, pad = pad }
+		end,
+		surfaced = function()
+			r.pointed += 1
 		end,
 		wear = function(node, icon)
 			r.worn[node.Name] = icon
@@ -165,7 +168,7 @@ return function(t)
 			1,
 			true
 		)
-		local start = "local hud = require(script.DuneClient).start(player, remotes)"
+		local start = "require(script.DuneClient).start(player, remotes)"
 		t.expect(at and string.find(client, start, at, true), "client")
 		local dune = fs.readFile("templates/simulator/src/client/DuneClient.luau")
 		t.expect(string.find(dune, "require(script.Parent.DuneHud).start({", 1, true), "its HUD")
@@ -258,5 +261,22 @@ return function(t)
 		kited.menu("QuestsButton", Slots.duneQuests, "Quests", function() end)
 		local wrap = kited.gui.QuestsButton
 		t.expect(made.kite == "QuestsButton" and wrap:IsA("Frame") and wrap.Button.Text == "Quests")
+	end)
+	t.test("the first surfacing says how to hurt it, once, and points at a thermal", function()
+		local r = rig()
+		local notice = r.into.DuneUI.Notice
+		r.now = 1800 * 10 + 70 -- it surfaced 10 s ago
+		r.syncs.WurmSync({ phase = "erupt", hp = 36, max = 36 })
+		t.expect(notice.Visible and notice.Text.Text == Rules.DUNE_TEXT.wurmHow and r.pointed == 1)
+		for _ = 1, 6 do
+			r.hud.tick()
+		end
+		t.expect(notice.Visible, "it stays up long enough to read")
+		r.syncs.WurmSync({ phase = "erupt", hp = 30, max = 36 })
+		t.expect(r.pointed == 1, "once a session")
+		for _ = 1, 5 do
+			r.hud.tick()
+		end
+		t.expect(not notice.Visible, "then steps out")
 	end)
 end
