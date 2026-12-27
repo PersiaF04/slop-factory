@@ -51,6 +51,7 @@ function ShopPanel.mount(env: any, o: any)
 
 	local shop = { tab = "upgrades" }
 	local tabs: { [string]: any }, pages: { [string]: any }, badges: { [string]: any } = {}, {}, {}
+	shop.tabs, shop.pages = tabs, pages -- read-only: the tour's hand points at a tab (#1213)
 	local cards: { [any]: any } = {} -- card -> { tab, state }; an added node carries its tab as ShopTab
 	local function paintTabs()
 		for name, b in tabs do
