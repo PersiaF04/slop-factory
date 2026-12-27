@@ -131,7 +131,10 @@ local social = Social.new({
 		end
 	end,
 })
-local collection = Collectibles.new(EventEgg.collection(Config)) -- with event critters (#981)
+-- With event critters (#981); those from an egg sold for Robux-bought currency are paid items.
+local collection = Collectibles.new(EventEgg.collection(Config, function(currency)
+	return Rules.isPaid(Config, currency)
+end))
 -- Rebirth milestone perks (#976): the effects a save's rebirth count holds, spec-driven.
 local function perksOfData(data: any): any
 	return RebirthPerks.forRebirths(Config, (data and data.rebirths) or 0)
@@ -1189,10 +1192,25 @@ if Config.workshop then
 	end)
 end
 
+-- Pets from a paid egg are paid items (#93): they trade only where PolicyService allows it
+-- for both players, and so do paid event critters, item by item in Trades (#1566). A failed
+-- lookup counts as not allowed and is retried next time.
+local paidTrading: { [Player]: boolean } = {}
+local function tradingAllowed(player: Player): boolean
+	if paidTrading[player] == nil then
+		local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+		if not ok then
+			return false
+		end
+		paidTrading[player] = info.IsPaidItemTradingAllowed == true
+	end
+	return paidTrading[player]
+end
 -- Pet trading: two players tap Trade near each other, offer up to Rules.TRADE.size unequipped
 -- pets, then both confirm. Trades re-checks ownership and fairness at the swap (no dupes).
 trades = Trades.new({
 	inventory = inventory,
+	paidTradingAllowed = tradingAllowed,
 	getData = saves.get,
 	-- Trade journal (#583): the swap waits until both saves hold its record.
 	persist = function(a, b)
@@ -1205,19 +1223,6 @@ trades = Trades.new({
 	maxValueRatio = Rules.TRADE.maxValueRatio,
 })
 local asked: { [Player]: Player } = {}
--- Pets from a paid egg are paid items (#93): they trade only where PolicyService allows it
--- for both players. A failed lookup counts as not allowed and is retried next time.
-local paidTrading: { [Player]: boolean } = {}
-local function tradingAllowed(player: Player): boolean
-	if paidTrading[player] == nil then
-		local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
-		if not ok then
-			return false
-		end
-		paidTrading[player] = info.IsPaidItemTradingAllowed == true
-	end
-	return paidTrading[player]
-end
 local tradeOf: { [Player]: any } = {}
 local tradeSync = Instance.new("RemoteEvent")
 tradeSync.Name = "TradeSync"

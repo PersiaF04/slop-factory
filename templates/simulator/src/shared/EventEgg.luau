@@ -80,27 +80,37 @@ function EventEgg.power(critter: any, best: number): number
 end
 
 -- Every event's critters (#1017): this event's egg first, then the spec's other `events`, so a
--- critter hatched in any event stays a known pet everywhere after it.
-local function allCritters(config: any): { any }
-	local egg, list = EventEgg.spec(config), {}
-	table.move(egg and egg.critters or {}, 1, egg and #egg.critters or 0, 1, list)
+-- critter hatched in any event stays a known pet everywhere after it. Also each critter id's
+-- egg currency, for the paid flag.
+local function allCritters(config: any): ({ any }, { [string]: string })
+	local list, currency = {}, {}
+	local events = { config.event }
 	for _, event in config.events or {} do
-		if event ~= config.event and event.egg and event.egg.critters then
-			table.move(event.egg.critters, 1, #event.egg.critters, #list + 1, list)
+		if event ~= config.event then
+			table.insert(events, event)
 		end
 	end
-	return list
+	for _, event in events do
+		for _, critter in event.egg and event.egg.critters or {} do
+			table.insert(list, critter)
+			currency[critter.id] = event.currency
+		end
+	end
+	return list, currency
 end
 
 -- Event critters as collectibles (for Collectibles.new and Rules.pet): the rarity is the spec
 -- rarity whose weight is nearest the critter's odds (log scale); the value is the top pet's, so
 -- a full inventory lets ordinary pets go first; bonus 0, since each item stores its own power.
-function EventEgg.collectibles(config: any): { any }
+-- `paid(currency)` (Rules.isPaid) marks critters whose egg costs a Robux-sold currency `paid`,
+-- so Trades lets them change hands only where PolicyService allows paid item trading (#1566).
+function EventEgg.collectibles(config: any, paid: ((currency: string) -> boolean)?): { any }
 	local list, top = {}, 0
 	for _, pet in config.collection.collectibles do
 		top = math.max(top, pet.value)
 	end
-	for _, critter in allCritters(config) do
+	local critters, currency = allCritters(config)
+	for _, critter in critters do
 		local rarity, gap = nil, math.huge
 		for _, tier in config.collection.rarities do
 			local off = math.abs(math.log(tier.weight / critter.odds))
@@ -115,15 +125,16 @@ function EventEgg.collectibles(config: any): { any }
 			value = top,
 			bonus = 0,
 			event = true,
+			paid = if paid and currency[critter.id] then paid(currency[critter.id]) else nil,
 		})
 	end
 	return list
 end
 
 -- The inventory's collection: the spec's pets plus the event critters.
-function EventEgg.collection(config: any): any
+function EventEgg.collection(config: any, paid: ((currency: string) -> boolean)?): any
 	local items = table.clone(config.collection.collectibles)
-	for _, critter in EventEgg.collectibles(config) do
+	for _, critter in EventEgg.collectibles(config, paid) do
 		table.insert(items, critter)
 	end
 	return { rarities = config.collection.rarities, collectibles = items }
