@@ -58,6 +58,7 @@
         "Skydive": { "$path": "../../templates/simulator/src/shared/Skydive.luau" },
         "Slots": { "$path": "../../templates/simulator/src/shared/Slots.luau" },
         "Space": { "$path": "../../templates/simulator/src/shared/Space.luau" },
+        "Stage": { "$path": "../../templates/simulator/src/shared/Stage.luau" },
         "Store": { "$path": "../../templates/simulator/src/shared/Store.luau" },
         "StreakCalendar": { "$path": "../../templates/simulator/src/shared/StreakCalendar.luau" },
         "TangleDuel": { "$path": "../../templates/simulator/src/shared/TangleDuel.luau" },

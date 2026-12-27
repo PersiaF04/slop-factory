@@ -1,12 +1,15 @@
 --!strict
 -- The AFK place's client (#972): when publish.afkPlaceId names this place, init.client runs
--- AfkHud.start instead of the game's full HUD — a calm island read-out: the visit clock,
--- the chest ladder (lit when its minute lands), the free-spin clock, the "tap to stay"
--- nudge and Back to Kite Rush. All state comes from the attributes the server publishes
--- each tick (AfkElapsed/AfkSpinIn/AfkChest/AfkStay); the buttons only send intents to the
--- Afk remotes. AfkSync carries the join-away pay and chest/spin prizes as notice lines.
+-- AfkHud.start instead of the game's full HUD — a calm island read-out: the paper chips
+-- (ui/IslandChips, #1190: the earnings rate, the visit timer, Back in the corner), the chest
+-- ladder (lit when its minute lands), the free-spin clock and the "tap to stay" nudge. All
+-- state comes from the attributes the server publishes each tick (AfkElapsed/AfkRate/
+-- AfkSpinIn/AfkChest/AfkStay); the buttons only send intents to the Afk remotes. AfkSync
+-- carries the join-away pay and chest/spin/orb prizes as notice lines; an orb also pops.
 -- Deps are injected so specs run it under Lune; every element sits at a Slots.luau slot.
 local AfkHud = {}
+
+local IslandChips = require("./ui/IslandChips")
 
 export type Deps = {
 	config: any,
@@ -19,6 +22,7 @@ export type Deps = {
 	onAttr: (player: any, name: string, fn: () -> ()) -> (),
 	bind: (button: any, fn: () -> ()) -> (), -- Activated in play, captured in specs
 	fit: (node: any, slot: any, i: number?) -> (), -- Fit.apply in play
+	ui: (gui: any) -> any, -- IslandChips' env for this ScreenGui (client/AfkUi in play)
 }
 
 function AfkHud.start(deps: Deps): any
@@ -69,7 +73,6 @@ function AfkHud.start(deps: Deps): any
 	local function say(line: string)
 		notice.Text, notice.Visible, noticeHide = line, true, 0
 	end
-	local clock = label("Clock", slots.afkClock)
 	local chests = {}
 	for i, chest in island.chests do
 		local b = pill(`Chest{i}`, slots.afkChest, dim, i)
@@ -90,16 +93,20 @@ function AfkHud.start(deps: Deps): any
 	deps.bind(stay, function()
 		deps.remotes:WaitForChild("AfkStay"):FireServer()
 	end)
-	local back = pill("Back", slots.afkBack, dim)
-	back.Text = text.back
-	deps.bind(back, function()
+	local chips = IslandChips.mount(deps.ui(gui), {
+		gui = gui,
+		fit = deps.fit,
+		slots = slots,
+		text = text,
+	})
+	deps.bind(chips.back, function()
 		deps.remotes:WaitForChild("AfkBack"):FireServer()
 	end)
 
 	-- The server publishes the visit each second; the HUD mirrors it.
 	local function refresh()
 		local elapsed = player:GetAttribute("AfkElapsed") or 0
-		clock.Text = string.format(text.clock, math.floor(elapsed / 60), elapsed % 60)
+		chips.set(player:GetAttribute("AfkRate") or 0, elapsed)
 		local due = player:GetAttribute("AfkChest") or 0
 		for i, chest in island.chests do
 			local b = chests[i]
@@ -118,7 +125,7 @@ function AfkHud.start(deps: Deps): any
 			notice.Visible = noticeHide < 4
 		end
 	end
-	for _, attr in { "AfkElapsed", "AfkSpinIn", "AfkChest", "AfkStay" } do
+	for _, attr in { "AfkElapsed", "AfkRate", "AfkSpinIn", "AfkChest", "AfkStay" } do
 		deps.onAttr(player, attr, refresh)
 	end
 	refresh()
@@ -133,7 +140,9 @@ function AfkHud.start(deps: Deps): any
 			elseif kind == "chest" then
 				say(string.format(text.paid, rules.abbreviate(b), currency))
 			elseif kind == "pop" then
-				say(string.format(text.paid, rules.abbreviate(a), currency))
+				local line = string.format(text.paid, rules.abbreviate(a), currency)
+				say(line)
+				chips.pop(line)
 			elseif kind == "spin" then
 				say(string.format(text.prize, a, rules.abbreviate(b), currency))
 			end

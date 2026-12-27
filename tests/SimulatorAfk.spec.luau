@@ -124,7 +124,7 @@ return function(t)
 	end)
 
 	t.test("the island HUD has the strings it needs (#972)", function()
-		for _, key in { "chest", "spin", "spinReady", "stay", "back" } do
+		for _, key in { "chest", "spin", "spinReady", "stay", "back", "rate" } do
 			t.expect(Rules.AFK_ISLAND_TEXT[key] ~= nil, `missing {key}`)
 		end
 	end)

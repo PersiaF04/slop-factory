@@ -78,6 +78,7 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 		fit = function(node, at, i)
 			Fit.apply(node, at, i)
 		end,
+		ui = require(script.AfkUi).env, -- the island's own Motion gate and FxPool (#1190)
 	})
 	return
 end
@@ -109,8 +110,17 @@ local layers = require(script.ui.Layers).new({
 	Instance = Instance,
 	Enum = Enum,
 	guiService = game:GetService("GuiService"),
+	stage = function(hud) -- #1198: the HUD's big-screen box, scaled by Layout.scale
+		return require(script.ui.Stage).mount({
+			Instance = Instance,
+			UDim2 = UDim2,
+			Vector2 = Vector2,
+			fit = require(ReplicatedStorage.Simulator.Stage).fit,
+			scale = require(ReplicatedStorage.Framework.device.Layout).scale,
+		}, hud)
+	end,
 })
-local gui = layers.get("HUD") -- clear of notches and the top bar
+local gui = layers.get("HUD") -- the Stage box (#1198), clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 -- The #778 look: Ui primitives on the spec palette's theme, white text on a dark stroke, and a
 -- colour per job so the HUD reads at a glance (Train yellow, Shop green, Critters pink...).
@@ -190,6 +200,8 @@ local env = {
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
 	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
+	stack = nil :: any, -- the right-hand action stack's add(name, text, open) (#1206)
+	rebirthGlow = nil :: any, -- Rebirth's tile fill and ready glow (#1206)
 	zoneHud = nil :: any, -- client/ui/ZoneHud: HUD accents per zone, add(instance, prop, role)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
@@ -311,7 +323,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	end
 end)
 do -- the Settings card, with the colour-blind cues row (#1196); a block keeps `host` scoped
-	local host = { gui = gui, cas = ContextActionService, menu = true, cues = true }
+	local host = { gui = gui.Parent, cas = ContextActionService, menu = true, cues = true }
 	env.access = AccessibilityPanel.mount(remotes, nil, host)
 end
 local access = env.access
@@ -463,6 +475,34 @@ local function button(
 	end
 	wrap.Parent = parent
 	return b
+end
+
+do -- the right-hand action stack (#1206): Rebirth, Quests and Journey as paper tiles
+	local tap = remotes:WaitForChild("StackTap") :: RemoteEvent
+	local read = Device.read()
+	local tile =
+		{ rbx = env.rbx, motion = motion, theme = require(ReplicatedStorage.Simulator.Theme) }
+	tile.icons, tile.iconArt =
+		require(ReplicatedStorage.Simulator.Icons), require(script.ui.IconArt)
+	tile.rules, tile.phone = require(ReplicatedStorage.Simulator.ActionStack), read.smallScreen
+	tile.minText = require(ReplicatedStorage.Framework.device.Layout).PRESETS[read.preset].minText
+	local view = require(script.ui.ActionStack).mount({
+		tile = tile,
+		parent = gui,
+		place = function(block)
+			Fit.apply(block, Slots.actionStack)
+		end,
+		watch = function(block, fn)
+			return block:GetPropertyChangedSignal("AbsoluteSize"):Connect(fn)
+		end,
+	})
+	env.stack = function(name: string, text: string, open: () -> ())
+		return view.add(name, text, function()
+			sfx.play("click")
+			tap:FireServer(name) -- analytics only (server/StackTaps)
+			open()
+		end)
+	end
 end
 
 -- Framework widgets (daily streak, settings, hints) mount plain; dress them once in the
@@ -1720,9 +1760,18 @@ player:GetAttributeChangedSignal("EventKite"):Connect(refreshEventKites)
 local rebirthCard, rebirthList = list("Rebirth", HUE.rebirth)
 roots.rebirth = rebirthCard
 local rebirthInfo = section(rebirthList, 1)
-button("Rebirth", Slots.rebirthButton, function()
-	Panels.toggle(roots, "rebirth")
-end, HUE.rebirth)
+env.rebirthGlow = require(script.ui.ActionGlow).attach(
+	{ -- the stack's Rebirth tile (#1206)
+		rbx = env.rbx,
+		motion = motion,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		delay = task.delay,
+		beat = require(script.ui.Motion).PRESET.rise.time,
+	},
+	env.stack("rebirth", Rules.HUD_TEXT.rebirth, function()
+		Panels.toggle(roots, "rebirth")
+	end)
+)
 local function refreshRebirth(balance: number)
 	for _, child in rebirthInfo:GetChildren() do
 		if child:IsA("GuiObject") then
@@ -1731,6 +1780,7 @@ local function refreshRebirth(balance: number)
 	end
 	local n = player:GetAttribute("Rebirths") or 0
 	local cost = math.floor(Config.rebirth.baseCost * Config.rebirth.growth ^ n)
+	env.rebirthGlow.set(require(ReplicatedStorage.Simulator.ActionStack).rebirth(cost, balance))
 	local now, after = Rules.rebirthMultiplier(Config, n), Rules.rebirthMultiplier(Config, n + 1)
 	infoRow(rebirthInfo, 1, "★", `{n} rebirths: x{Rules.times(now)} {currency}`, HUE.rebirth)
 	infoRow(rebirthInfo, 2, "🚀", `Next: x{Rules.times(after)} {currency}`, HUE.goals)
@@ -2057,6 +2107,7 @@ local function refreshPets()
 	-- The tools strip's sort and filters order the grid (#1209); a function-local require.
 	local shelfOrder = require(script.ui.CritterShelfBar).order(items)
 	require(script.ui.CritterShelfBar).refresh(items)
+	require(script.ui.CritterPick).refresh(items)
 	-- The tapped critter spins on a slow turntable; the selected uid rides on a frame
 	-- attribute so it survives re-syncs without spending a chunk local. First equipped
 	-- (else first owned) is the default pick; cells keep the static thumbnail (a ViewportFrame
@@ -2166,6 +2217,9 @@ local function refreshPets()
 			favourite = item.form ~= nil or item.enchant ~= nil,
 			count = copies[item.id],
 			onTap = function()
+				if not trade and require(script.ui.CritterPick).tap(uid) then
+					return -- select mode (#1209): the tap picks, it never equips
+				end
 				pets:SetAttribute("SelectedUid", uid)
 				renderPreview()
 				if not trade then
@@ -2176,6 +2230,7 @@ local function refreshPets()
 			end,
 		})
 		cell.LayoutOrder = shelfOrder[uid] -- worn first, then the strip's sort
+		require(script.ui.CritterPick).decorate(cell, uid, item)
 		cell.Parent = pets
 		table.insert(windSways.pets, sway)
 	end
@@ -2188,7 +2243,8 @@ local function refreshPets()
 		confirm.BackgroundColor3 = if trade.confirmed[1] then Color3.new(0.3, 0.8, 0.4) else idle
 	end
 end
--- Inventory tools (#1209, ui/CritterShelfBar): Equip Best, sort and filter chips, capacity bar.
+-- Inventory tools (#1209): ui/CritterShelfBar's Equip Best, sort and filter chips and capacity
+-- bar, and ui/CritterPick's select mode with a confirmed release.
 do -- scoped: frees top-level local registers (Luau allows 200)
 	local tools = section(petsPanel, 2)
 	local function fire(name: string, ...)
@@ -2199,7 +2255,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end
 	end
 	local toolsEnv = { theme = require(ReplicatedStorage.Simulator.Theme), motion = motion }
-	require(script.ui.CritterShelfBar).mount(toolsEnv, {
+	local chip = require(script.ui.CritterShelfBar).mount(toolsEnv, {
 		parent = tools,
 		config = Config,
 		phone = Device.read().smallScreen,
@@ -2207,6 +2263,13 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		colour = function(rarity: string): string
 			return RewardFx.rarityColour(Config.collection.rarities, rarity)
 		end,
+		fire = fire,
+		refresh = refreshPets,
+	})
+	require(script.ui.CritterPick).mount(toolsEnv, {
+		parent = tools,
+		phone = Device.read().smallScreen,
+		chip = chip,
 		fire = fire,
 		refresh = refreshPets,
 	})
@@ -2835,24 +2898,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end
 		end
 
-		-- Red count on the present button: picks a tap can claim right now, over both slates.
-		local presentButton = button(Rules.HUD_TEXT.quests, Slots.presentButton, function()
+		-- The stack's Quests tile (#1206): its dot counts picks a tap can claim right now.
+		local questTile = env.stack("quests", Rules.HUD_TEXT.quests, function()
 			Panels.toggle(roots, "quests")
 			renderQuests()
-		end, HUE.goals)
-		local questBadge = make("TextLabel", {
-			Size = UDim2.fromScale(0.5, 0.5),
-			SizeConstraint = Enum.SizeConstraint.RelativeYY,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -4, 0, 4), -- device-check: ignore (inside a slot-placed card)
-			BackgroundColor3 = Color3.fromHex(HUE.rebirth),
-			Visible = false,
-			ZIndex = 5,
-		}, presentButton)
-		questBadge.BackgroundTransparency = 0
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, questBadge)
-		make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 12 }, questBadge)
-		make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, questBadge)
+		end)
+		local presentButton = questTile.button
 
 		renderQuests = function()
 			local claimable = 0
@@ -2884,8 +2935,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					end
 				end
 			end
-			questBadge.Visible = claimable > 0
-			questBadge.Text = `{claimable}`
+			questTile.dot(claimable)
 			for _, child in questBody:GetChildren() do
 				if child:IsA("GuiObject") then
 					child:Destroy()
@@ -3045,8 +3095,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		local rows = if kiteModule then nil else section(journeyList, 4)
 		local journeyState: any = { points = 0, claimed = 0 }
 		local nextRow: Instance? = nil
+		local journeyTile: any = nil -- the stack's Journey tile (#1206), made below
 		local renderJourney = function()
 			local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
+			if journeyTile then -- "!" while a step's prize waits to be claimed
+				journeyTile.dot(node ~= nil and reached)
+			end
 			if pathSet then
 				local prize = if node
 					then Rules.questReward(SkyJourney.reward(spec, node))
@@ -3092,7 +3146,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			renderJourney()
 		end)
 		local map: any = nil -- #1181: Journey opens the zone map (built on first open)
-		button(Rules.HUD_TEXT.journey, Slots.journeyButton, function()
+		journeyTile = env.stack("journey", Rules.HUD_TEXT.journey, function()
 			map = map
 				or require(script.ui.JourneyMap).mount({
 					config = Config,
@@ -3117,7 +3171,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					end,
 				})
 			Panels.toggle(roots, "map")
-		end, HUE.zone)
+		end)
 		renderJourney()
 	end
 
@@ -3665,7 +3719,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 						Size = UDim2.fromScale(1, 1),
 						BackgroundTransparency = 1,
 						ZIndex = 20,
-					}, gui)
+					}, gui.Parent) -- the screen's edge, not the Stage box's
 					local stroke = make("UIStroke", {
 						Color = Color3.new(1, 1, 1),
 						Thickness = edge.width * math.min(view.X, view.Y),
@@ -3979,7 +4033,7 @@ do
 end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
-		local settingsButton = gui:FindFirstChild("AccessibilityButton")
+		local settingsButton = gui.Parent:FindFirstChild("AccessibilityButton")
 		if settingsButton then
 			dress(settingsButton :: any, HUE.spin)
 		end
@@ -4505,4 +4559,6 @@ task.spawn(require(script.Cutscenes).mount, {
 	camera = env.camera,
 	fx = env.fx,
 })
+-- Island cutscenes (#1215): the first-join fly-over and each zone unlock, once per save.
+require(script.IslandCutscenes).mount(env)
 layers.mount(player:WaitForChild("PlayerGui"))
