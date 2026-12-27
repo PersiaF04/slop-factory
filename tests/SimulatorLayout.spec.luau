@@ -65,6 +65,15 @@ return function(t)
 		end
 	end)
 
+	t.test("the action stack sits on the right, right above Train (#1206)", function()
+		for _, screen in TOUCH do
+			local a = area(screen)
+			local r, train = Fit.rect(Slots.actionStack, a, 1), Fit.rect(Slots.train, a, 1)
+			t.expect(r.x >= a.x + a.width / 2 and r.x + r.width >= a.x + a.width - 0.5, screen)
+			t.expect(r.y + r.height <= train.y + 1e-6, `{screen}: the stack ends above Train`)
+		end
+	end)
+
 	t.test("menu cards are 0.92 of the safe area, centred", function()
 		local p = Slots.panel
 		t.expect(p.size[1] == Layers.PANEL.scale and p.size[2] == Layers.PANEL.scale, "0.92")
