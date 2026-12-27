@@ -1650,8 +1650,8 @@ do -- the #1185 level-up celebration on the FX layer, reached as env.levelUp (no
 		motion = motion,
 		fx = env.fx,
 		delay = task.delay,
-		connect = function(button, fn)
-			button.Activated:Connect(fn)
+		connect = function(skipTarget, fn)
+			skipTarget.Activated:Connect(fn)
 		end,
 	}, {
 		theme = require(ReplicatedStorage.Simulator.Theme),
