@@ -8,10 +8,9 @@ local StreakCalendar = {}
 -- Player-facing text, one table a game can swap or translate (LocalizationService picks up
 -- the rendered strings).
 StreakCalendar.STRINGS = table.freeze({
-	title = "Daily streak",
 	day = "Day",
 	claimed = "Claimed",
-	tapToClaim = "Tap to claim",
+	claim = "Claim",
 	bigPrize = "Big prize",
 	nextIn = "Next ticket in",
 	ready = "Your ticket is ready",
