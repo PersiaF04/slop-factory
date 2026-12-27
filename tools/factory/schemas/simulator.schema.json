@@ -15,7 +15,7 @@
     },
     "saveVersion": { "type": "integer", "minimum": 1 },
     "art": { "type": "object", "$comment": "Model asset ids by collectible or enemy id, written by factory art" },
-    "assets": {"type": "object", "additionalProperties": false, "required": ["icon", "thumbnail", "sfx"], "properties": {"icon": {"type": "integer", "minimum": 0}, "thumbnail": {"type": "integer", "minimum": 0}, "paperPanel": {"type": "integer", "minimum": 0, "$comment": "Torn-paper panel art for client/ui/PaperPanel (#1134)"}, "sfx": {"type": "object"}}},
+    "assets": {"type": "object", "additionalProperties": false, "required": ["icon", "thumbnail", "sfx"], "properties": {"icon": {"type": "integer", "minimum": 0}, "thumbnail": {"type": "integer", "minimum": 0}, "paperPanel": {"type": "integer", "minimum": 0, "$comment": "Torn-paper panel art for client/ui/PaperPanel (#1134)"}, "paperCloud": {"type": "integer", "minimum": 0, "$comment": "Torn-paper cloud for first/LoadingSky (#1427)"}, "sfx": {"type": "object"}}},
     "theme": {
       "type": "object", "additionalProperties": false, "required": ["primary", "accent"],
       "properties": {
