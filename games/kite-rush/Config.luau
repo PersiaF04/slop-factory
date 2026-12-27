@@ -521,7 +521,7 @@ return {
 		},
 		from = "peak",
 		height = 700,
-		land = { x = 0, y = 100.4, z = 300 },
+		land = { x = 120, y = 100.4, z = 310 },
 		limit = 40,
 		name = "Kite Dive",
 		pad = 12,

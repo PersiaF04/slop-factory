@@ -1027,7 +1027,6 @@ Rules.JOURNEY_TEXT = {
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
 	quests = "Quests", -- the present button (its gift icon is #1194 art): weeklies and challenges
-	friends = "+%d%% (%d)", -- friend-multiplier chip: live bonus and friend count (#888)
 	journey = "Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",
@@ -1637,6 +1636,7 @@ Rules.DUNE_TEXT = {
 	backSure = "Leave? ✓",
 	wurmHow = "Glide through the glowing rings!",
 	rideMe = "⬆ Ride me!",
+	hit = "-%d",
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
