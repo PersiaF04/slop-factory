@@ -65,6 +65,7 @@
         "Skin": { "$path": "../../templates/simulator/src/shared/Skin.luau" },
         "SkyBands": { "$path": "../../templates/simulator/src/shared/SkyBands.luau" },
         "SkyJourney": { "$path": "../../templates/simulator/src/shared/SkyJourney.luau" },
+        "SkyQuilt": { "$path": "../../templates/simulator/src/shared/SkyQuilt.luau" },
         "SkyRings": { "$path": "../../templates/simulator/src/shared/SkyRings.luau" },
         "Skydive": { "$path": "../../templates/simulator/src/shared/Skydive.luau" },
         "Slots": { "$path": "../../templates/simulator/src/shared/Slots.luau" },
@@ -94,7 +95,8 @@
       },
       "EggMeshes": { "$path": "assets/EggMeshes" },
       "KiteMeshes": { "$path": "assets/KiteMeshes" },
-      "PetMeshes": { "$path": "assets/PetMeshes" }
+      "PetMeshes": { "$path": "assets/PetMeshes" },
+      "WurmMeshes": { "$path": "assets/WurmMeshes" }
     },
     "ServerScriptService": { "Server": { "$path": "../../templates/simulator/src/server" } },
     "StarterPlayer": { "StarterPlayerScripts": {
