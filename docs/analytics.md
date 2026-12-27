@@ -55,6 +55,12 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `FriendsInServer` | Simulator: friends in the server the friend boost counts, each time it changes (#1212) |
 | `InvitePrompted` | Simulator: 1 each time the friends chip opens the Roblox invite prompt (`InvitePrompt`, rate-limited) |
 | `InviteSent` | Simulator: 1 when that prompt closed having invited someone (`InvitePrompt`, rate-limited) |
+| `CodesOpened` | Simulator: 1 each time the Codes panel opens (`CodesFunnel`, rate-limited, #1211) |
+| `CodeRedeemed` | Simulator: 1 for each code `RedeemCode` pays (its currency also logs a `Code` economy Source) |
+| `CodeRejected` | Simulator: 1 for each unknown, expired or used code `RedeemCode` refuses |
+| `GroupJoinPrompted` | Simulator: 1 each time the group card opens the Roblox join prompt (`CodesFunnel`) |
+| `GroupRewardClaimed` | Simulator: 1 when `ClaimGroupReward` pays a group member, once per save (a `GroupReward` economy Source) |
+| `GroupRewardNotMember` | Simulator: 1 when a non-member taps Claim (the join funnel's drop-off) |
 | `PartyInServer` | Simulator: on join, the other members of the player's Roblox party already in the server |
 | `KiteLockerOpened` | Simulator: 1 each time the Kite Locker opens (`KiteLockerOpen`, rate-limited, #1191) |
 | `KiteEquipped` | Simulator: the event kite's index in the spec's event kites after an `EquipEventKite`, 0 for back to the tier kite |

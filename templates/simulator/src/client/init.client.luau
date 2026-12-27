@@ -22,7 +22,6 @@ local GoalRail = require(ReplicatedStorage.Framework.GoalRail)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local EventKites = require(ReplicatedStorage.Simulator.EventKites)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
-local LeaderboardPanel = require(ReplicatedStorage.Framework.LeaderboardPanel)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
@@ -189,6 +188,7 @@ local env = {
 	effectsRow = nil :: any,
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
+	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
 		motion = motion,
@@ -305,6 +305,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 		env.effectsRow.apply(next)
 		env.rarityCue.set(next.rarityCues)
 		env.textSizer.apply(next.textScale)
+		env.kiteRows.apply(next)
 	end
 end)
 do -- the Settings card, with the colour-blind cues row (#1196); a block keeps `host` scoped
@@ -330,6 +331,15 @@ env.textSizer = require(script.ui.TextSizer).mount({
 	Instance = Instance,
 	defer = task.defer,
 })
+-- Other kites / My kite in the same card, saved the same way; KiteFade draws them (#1170).
+env.kiteRows = require(script.ui.KiteRows).mount({
+	parent = access.root,
+	remotes = remotes,
+	view = require(ReplicatedStorage.Simulator.KiteView),
+	motion = motion,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
+})
 -- Colour-blind cues: a pattern and an icon on every critter's rarity chip, saved (#1196).
 env.rarityCue = require(script.ui.RarityCue).new({
 	rbx = env.rbx,
@@ -342,6 +352,7 @@ access.sync(settings)
 env.effectsRow.apply(settings)
 env.textSizer.apply(settings.textScale)
 env.rarityCue.set(settings.rarityCues)
+env.kiteRows.apply(settings)
 -- Feedback's bursts spend FxPool's particle budget; its punch and bounce follow Motion (#1146).
 Feedback.use({ particles = env.fx.particles, enabled = motion.enabled })
 
@@ -3176,26 +3187,22 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 	refreshEgg = refreshOdds
 	refreshOdds()
 
-	-- Leaderboard panel (#324): one tab per configured board, served by the server's
-	-- guarded LeaderboardRequest remote; opens by touch or the device action binding.
+	-- Leaderboards card (#1210): Top Breeze, Most Rebirths and Best Combo with Global and
+	-- Friends tabs, served by the guarded LeaderboardRequest remote; opens from Settings,
+	-- L or ButtonX.
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local settingsRows = section(access.root, 100) -- under the settings rows
-		if Config.leaderboards and #Config.leaderboards > 0 then
-			local boards = {}
-			for _, def in Config.leaderboards do
-				table.insert(boards, { id = def.id, title = def.stat })
-			end
-			local host = { gui = gui, cas = ContextActionService, menu = true }
-			local leaders = LeaderboardPanel.mount(remotes, { boards = boards }, host)
-			local boardCard, boardList = list(LeaderboardPanel.STRINGS.open, HUE.zone)
-			leaders.root.Parent, leaders.root.Size = boardList, UDim2.new(1, 0, 0, 0)
-			leaders.root.AutomaticSize, leaders.root.Visible = Enum.AutomaticSize.Y, true
-			leaders.root.BackgroundTransparency = 1
-			roots.board = boardCard
-			button(LeaderboardPanel.STRINGS.open, settingsRows, function()
-				Panels.toggle(roots, "board")
-			end, HUE.zone)
+		local boardText = require(ReplicatedStorage.Simulator.HubBoards).TEXT
+		local boardCard, boardList = list(boardText.title, HUE.zone)
+		roots.board = boardCard
+		local function toggle()
+			Panels.toggle(roots, "board")
 		end
+		require(script.ui.LeaderMount).mount(
+			env,
+			{ card = boardCard, list = boardList, toggle = toggle }
+		)
+		button(boardText.open, settingsRows, toggle, HUE.zone)
 
 		-- The pet index under the pets (silhouettes, completion and set bonus).
 	end

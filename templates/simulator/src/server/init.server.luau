@@ -1048,7 +1048,7 @@ local codeText = Text.new()
 redeemCode.OnServerInvoke = function(player, input)
 	local data = saves.get(player)
 	if not data or not codeLimit:allow(player) then
-		return { ok = false, message = "Slow down — try again soon." }
+		return { ok = false, kind = "slow", message = "Slow down — try again soon." }
 	end
 	local result = Rules.redeem(Config, data, input, os.time())
 	local reward = result.reward
@@ -1058,19 +1058,40 @@ redeemCode.OnServerInvoke = function(player, input)
 			data,
 			{ currency = reward.currency, amount = reward.amount, reason = "Code" }
 		)
+		local balance = economy:balance(data, reward.currency)
+		analytics.economy(player, "Source", reward.currency, reward.amount, balance, "Code")
 	elseif result.ok then
 		inventory:add(data, reward.pet)
 		inventorySync:FireClient(player, data.inventory)
 	end
+	local shown = nil
 	if result.ok then
+		analytics.custom(player, "CodeRedeemed", 1)
 		-- The reply echoes the typed code back to its typist, so it is filtered for them.
-		local shown, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
-		if filtered and shown ~= "" then
-			result.message = `{shown} accepted!`
+		local text, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
+		if filtered and text ~= "" then
+			result.message, shown = `{text} accepted!`, text
 		end
+	else
+		analytics.custom(player, "CodeRejected", 1)
 	end
-	return { ok = result.ok, message = result.message }
+	-- `kind` and the filtered `code` are what the Codes panel reads (CodeDesk.verdict, #1211).
+	return {
+		ok = result.ok,
+		message = result.message,
+		kind = result.kind,
+		code = shown,
+		reward = reward,
+	}
 end
+-- The Codes panel's funnel (#1211): opened, and the group card's join prompt.
+remote("CodesFunnel", { "enum(open|join)" }, function(player, _, step)
+	if step == "join" then
+		analytics.custom(player, "GroupJoinPrompted", 1)
+	else
+		analytics.custom(player, "CodesOpened", 1)
+	end
+end)
 
 -- Kite Workshop (#852): CraftKite names one part id per slot (a shiny one's with its mark), in
 -- Workshop.SLOTS order; Workshop.craft checks ownership and spends the parts, then the save's
