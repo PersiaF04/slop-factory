@@ -1,24 +1,49 @@
 --!strict
--- CutscenePath (#1215): pure rules for the long camera cutscenes, the first-join intro and zone
--- unlocks. shared/Cutscene (#1216) keeps the short beats, 6 s or less, placed from an anchor. A
--- path is a list of keys (a time, an eye and a point to look at in world studs, the easing into
--- it and a caption) plus a hold at the end; the client samples it each frame. Each cutscene
--- plays once per player: the server saves the ids it has seen. Points are plain { x, y, z }
--- tables so Lune specs check the timing. Skip's label is shared/Cutscene.TEXT.skip.
+-- CutscenePath (#1215): pure rules for the long camera cutscenes: the first-join fly-over of the
+-- sky islands that ends on your kite, and a zone unlock that rises through the clouds and
+-- glides to the new island with its name card. shared/Cutscene (#1216) keeps the short beats,
+-- 6 s or less, placed from an anchor. A path is a list of keys (a time, an eye and a point to
+-- look at in world studs, the easing into it and a caption) plus a hold at the end; the client
+-- samples it each frame. Each cutscene plays once per player: the server saves the ids it has
+-- seen. Points are plain { x, y, z } tables so Lune specs check the timing. Skip's label is
+-- shared/Cutscene.TEXT.skip.
 local CutscenePath = {}
+
+CutscenePath.TEXT = table.freeze({
+	welcome = "Welcome to the sky islands",
+	ahead = "Islands to unlock: %s",
+	ready = "Your kite is ready. Catch the wind!",
+	unlocked = "New island!",
+})
+
+-- Seconds. A leg is one glide between keys; hold is the pause on the last key.
+CutscenePath.TIMING = table.freeze({ open = 2.4, leg = 2.6, home = 2.2, rise = 1.4, glide = 2.4 })
+CutscenePath.HOLD = table.freeze({ intro = 1.2, zone = 1.6 }) -- zone: Motion.WORLD.hold's card time
+CutscenePath.ISLANDS = 3 -- the intro flies past at most this many islands
 
 CutscenePath.EASES = table.freeze({ "Linear", "Sine", "Quad", "Cut" }) -- Cut: no glide (reduced)
 
 export type V3 = { x: number, y: number, z: number }
 export type Key = { t: number, eye: V3, look: V3, ease: string?, caption: string?, title: string? }
+export type Shot = { eye: V3, look: V3 } -- where the camera already is
 export type Path = { id: string, keys: { Key }, hold: number }
 export type Pose = { eye: V3, look: V3, caption: string?, title: string?, done: boolean }
 
 local function v(x: number, y: number, z: number): V3
 	return { x = x, y = y, z = z }
 end
+local function add(a: V3, b: V3): V3
+	return v(a.x + b.x, a.y + b.y, a.z + b.z)
+end
 local function lerp(a: V3, b: V3, f: number): V3
 	return v(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f)
+end
+
+-- The flat unit direction from a to b (x/z), or +z when they share a column.
+local function flat(a: V3, b: V3): V3
+	local dx, dz = b.x - a.x, b.z - a.z
+	local len = math.sqrt(dx * dx + dz * dz)
+	return if len > 1e-6 then v(dx / len, 0, dz / len) else v(0, 0, 1)
 end
 
 -- 0..1 eased (in-out for Sine and Quad); Cut holds the start until the leg ends.
@@ -102,6 +127,57 @@ function CutscenePath.ids(config: any): { string }
 		end
 	end
 	return ids
+end
+
+-- The first-join fly-over: high over the hub, past up to ISLANDS islands still to unlock
+-- (`islands`, nearest first, each { at, name }), then down to `home`, the camera's own view.
+function CutscenePath.intro(hub: V3, islands: { { at: V3, name: string } }, home: Shot): Path
+	local T = CutscenePath.TIMING
+	local keys: { Key } = { { t = 0, eye = add(hub, v(0, 160, 200)), look = hub } }
+	local t = T.open
+	table.insert(keys, {
+		t = t,
+		eye = add(hub, v(-120, 110, 120)),
+		look = hub,
+		caption = CutscenePath.TEXT.welcome,
+	})
+	for i = 1, math.min(#islands, CutscenePath.ISLANDS) do
+		local at = islands[i].at
+		local d = flat(hub, at) -- parked short of the island, off to one side, looking at it
+		t += T.leg
+		local eye = add(at, v(-d.x * 90 - d.z * 70, 55, -d.z * 90 + d.x * 70))
+		local caption = string.format(CutscenePath.TEXT.ahead, islands[i].name)
+		table.insert(keys, { t = t, eye = eye, look = at, caption = caption })
+	end
+	t += if #islands > 0 then T.leg else T.home
+	table.insert(
+		keys,
+		{ t = t, eye = home.eye, look = home.look, caption = CutscenePath.TEXT.ready }
+	)
+	return { id = "intro", keys = keys, hold = CutscenePath.HOLD.intro }
+end
+
+-- A zone unlock: up through the clouds from `home`, a glide to the island and its name card.
+function CutscenePath.zone(zoneId: string, name: string, island: V3, home: Shot): Path
+	local T = CutscenePath.TIMING
+	local toward = flat(home.eye, island)
+	local up = add(home.eye, v(0, 60, 0))
+	local near = add(island, v(-toward.x * 90, 55, -toward.z * 90))
+	return {
+		id = CutscenePath.zoneId(zoneId),
+		keys = {
+			{ t = 0, eye = home.eye, look = home.look },
+			{ t = T.rise, eye = up, look = island, ease = "Quad" },
+			{
+				t = T.rise + T.glide,
+				eye = near,
+				look = island,
+				caption = name,
+				title = CutscenePath.TEXT.unlocked,
+			},
+		},
+		hold = CutscenePath.HOLD.zone,
+	}
 end
 
 return table.freeze(CutscenePath)
