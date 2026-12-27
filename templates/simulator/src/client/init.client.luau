@@ -1268,7 +1268,7 @@ local setLevelFill: (number) -> ()
 if kiteModule then
 	-- The level bar as a kite tail (#1139): a clipped shimmer fill, bows that flutter and pop
 	-- as it reaches them, a LEVEL N! stamp on level-up — on the strip UNDER the text line.
-	local bar = require(script.ui.LevelBar).new(
+	local tail = require(script.ui.LevelBar).new(
 		{ rbx = env.rbx, motion = motion, fx = env.fx, delay = task.delay },
 		{
 			theme = require(ReplicatedStorage.Simulator.Theme),
@@ -1277,13 +1277,13 @@ if kiteModule then
 			phone = Device.read().smallScreen,
 		}
 	)
-	bar.root.Position = UDim2.new(0, 26, 0.6, 0) -- device-check: ignore (inside a slot)
-	bar.root.Size = UDim2.new(1, -30, 0.34, 0)
-	bar.root.Parent = level
+	tail.root.Position = UDim2.new(0, 26, 0.6, 0) -- device-check: ignore (inside a slot)
+	tail.root.Size = UDim2.new(1, -30, 0.34, 0)
+	tail.root.Parent = level
 	-- Sibling ZIndex: on the card itself the stamp draws over the level text and the disc.
-	bar.stamp.Parent, bar.stamp.Position = level, UDim2.fromScale(0.5, 0.5) -- device-check: ignore (centred on the card)
-	table.insert(windSways.cards, bar.step) -- the shared wind loop: bows only, never text
-	setLevelFill, env.levelBar = bar.set, bar
+	tail.stamp.Parent, tail.stamp.Position = level, UDim2.fromScale(0.5, 0.5) -- device-check: ignore (centred on the card)
+	table.insert(windSways.cards, tail.step) -- the shared wind loop: bows only, never text
+	setLevelFill, env.levelBar = tail.set, tail
 else
 	local levelFill = make("Frame", {
 		Size = UDim2.fromScale(0, 1),
