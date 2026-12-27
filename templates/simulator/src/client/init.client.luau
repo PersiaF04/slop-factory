@@ -193,6 +193,7 @@ local env = {
 	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
 	welcome = nil :: any, -- the #1187 welcome-back card's Hooks kinds, set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
+	coinFly = nil :: any, -- client/ui/CoinFly: rewards fly into their counter (#1138)
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
@@ -270,10 +271,11 @@ game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition
 	place = function(card)
 		Fit.apply(card, Slots.zoneCard)
 	end,
-	height = function()
+	position = function()
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		return root and root.Position.Y
+		return root and root.Position
 	end,
+	pads = require(ReplicatedStorage.Simulator.SkyBands).pads(workspace:GetAttributes()),
 	delay = task.delay,
 	rbx = env.rbx,
 }).step)
@@ -903,40 +905,13 @@ local petsCard, petsPanel = list(Rules.MENU_TEXT.index, HUE.pets)
 local roots: { [string]: any } = { shop = shopCard, pets = petsCard } -- one open at a time
 
 -- Perks: the game's passes (kept forever) and products, bought with Robux through Roblox's own
--- prompt; the server grants them (Monetization). Owned passes say so.
+-- prompt; the server grants them (Monetization).
 local perksCard, perksList = list("Perks", HUE.perks)
 roots.perks = perksCard
--- Rows key by their spot in the list: pending items share id 0 and show "Soon", never a prompt.
-local perkRows = {}
-local order = 0
-for _, group in { Config.monetization.passes or {}, Config.monetization.products or {} } do
-	for _, item in group do
-		order += 1
-		local isPass, live = item.perk ~= nil, item.id ~= 0
-		local row = itemRow(perksList, order, if isPass then HUE.perks else HUE.pets, function()
-			if not live then
-				return
-			elseif isPass then
-				MarketplaceService:PromptGamePassPurchase(player, item.id)
-			else
-				MarketplaceService:PromptProductPurchase(player, item.id)
-			end
-		end)
-		row.name.Text, row.what.Text = item.name, Rules.shopLine(Config, item)
-		row.buy.Text = if not live
-			then Rules.PERK_TEXT.soon
-			elseif item.price then `R$ {item.price}`
-			else "Buy"
-		row.row.Visible = Rules.shopShows(Config, item, false, false)
-		perkRows[order] = { row = row, pass = isPass and live, id = item.id, item = item }
-	end
-end
--- Event-only and raid-only products follow the window (called from the 1 s event loop).
-local function refreshPerkRows(eventOn: boolean, raidOn: boolean)
-	for _, entry in perkRows do
-		entry.row.row.Visible = Rules.shopShows(Config, entry.item, eventOn, raidOn)
-	end
-end
+-- The Robux store page (#1184): a hero banner, then Forever Perks / Boosts / Packs shelves of
+-- paper cards (client/ui/StorePage), with its prompts and pass-ownership checks (StoreMount).
+local perkRows = require(script.ui.StoreMount).mount(perksList, motion, Device.read().smallScreen)
+local order = perkRows.count
 
 -- The Codes panel (#1211): the paper code ticket and the group card on their own card, opened
 -- from Settings; the server's RedeemCode and ClaimGroupReward decide (ui/CodesMount).
@@ -947,30 +922,6 @@ do
 end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
-		local function refreshOwned()
-			for _, entry in perkRows do
-				if entry.pass then
-					local ok, owns = pcall(
-						MarketplaceService.UserOwnsGamePassAsync,
-						MarketplaceService,
-						player.UserId,
-						entry.id
-					)
-					if ok and owns then
-						entry.row.buy.Text = Rules.HUD_TEXT.owned
-						paint(entry.row.buy, HUE.shop)
-					end
-				end
-			end
-		end
-		task.spawn(refreshOwned)
-		MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(who, _, bought)
-			if who == player and bought then
-				refreshOwned()
-			end
-		end)
 	end
 end
 button("Perks", Slots.perksButton, function()
@@ -1044,10 +995,26 @@ local function have(currency: string): number
 	local value = stats and stats:FindFirstChild(currency) :: any
 	return if value then value.Value else 0
 end
+-- Rewards fly into their counter (#1138): it holds its number until the coins land.
+env.coinFly = require(script.ui.CoinFly).new({
+	fx = env.fx,
+	motion = motion,
+	delay = task.delay,
+	rules = require(ReplicatedStorage.Simulator.CoinBurst),
+	from = function()
+		return env.fx.centre(layers.get("FX"))
+	end,
+	disc = function(currency: string)
+		local Tokens = require(ReplicatedStorage.Simulator.Theme)
+		return Tokens.base[require(ReplicatedStorage.Simulator.Icons).currency(currency).chit]
+	end,
+}, { counters = pills, have = have })
 local refreshPrices: () -> () = function() end
 local function refreshBar()
 	for currency, counter in pills do
-		counter.set(have(currency))
+		if not env.coinFly.held(currency) then
+			counter.set(have(currency))
+		end
 	end
 	refreshPrices()
 end
@@ -1609,6 +1576,8 @@ task.spawn(function()
 					-- quiet: Breeze comes in every tap (and every second with Auto Train)
 					{ target = trainButton, settings = settings, quiet = true }
 				)
+			elseif now > last then
+				env.coinFly.gain(value.Name, now - last) -- a reward's coins (#1138)
 			end
 			last = now
 			refreshBar()
@@ -3713,7 +3682,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				if not eventOn then
 					phase = "off" -- raids only run inside the event window
 				end
-				refreshPerkRows(eventOn, phase == "on")
+				perkRows.refresh(eventOn, phase == "on")
 				note(
 					"raid",
 					if phase == "warn"
