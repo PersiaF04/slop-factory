@@ -4736,6 +4736,11 @@ if (Config :: any).dive then
 	})
 end
 
+-- Critter Defence (#1611): DefenceSync drives the run HUD; the pad's prompt joins.
+if Rules.minigames(Config).defence then
+	require(script.DefenceView).mount(env, remotes, workspace)
+end
+
 local hint = Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- first-minute hints
 dress(hint, HUE.train)
 require(script.ui.TourPointer).mount(env, { -- the first-time tour's paper hand (#1213)
