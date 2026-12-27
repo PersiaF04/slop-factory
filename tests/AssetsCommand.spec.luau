@@ -46,10 +46,11 @@ return function(t)
 				and ids.sfx.rebirth == 107
 				and ids.sfx.rushTap == 108
 				and ids.sfx.crinkle == 109
+				and ids.sfx.wurmRoar == 110 -- kite-rush runs the Mega-Wurm event (#1164)
 		)
 		t.expect(
 			table.concat(uploads, ",")
-				== "icon.png,thumbnail.png,paperPanel.png,paperCloud.png,train.mp3,hatch.mp3,rebirth.mp3,rushTap.mp3,crinkle.mp3"
+				== "icon.png,thumbnail.png,paperPanel.png,paperCloud.png,train.mp3,hatch.mp3,rebirth.mp3,rushTap.mp3,crinkle.mp3,wurmRoar.mp3"
 		)
 	end)
 

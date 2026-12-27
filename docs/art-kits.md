@@ -10,10 +10,10 @@ lune run tools/factory art <slug>
 
 This prints one piece per world anchor and writes `games/<slug>/art.prompts.json`. Each piece has:
 
-- `anchor`: where the piece goes in the world. Anchors are the marker names from #755: `Spawn`, `TrainPad`, `HatchStation`, `Shop` and `ZoneGate:<n>`. There are also `Plaza` and `Zone:<n>` islands and one model per creature or item: `Pet:<id>`, `Collectible:<id>` or `Enemy:<id>`.
-- `tool`: how to make it. A `scene` is a whole area made with a scene generator, a `mesh` is one model, and `procedural` means parts built and tinted in game.
+- `anchor`: where the piece goes in the world. Anchors are the marker names from #755: `Spawn`, `TrainPad`, `HatchStation`, `Shop` and `ZoneGate:<n>`. There are also `Plaza` and `Zone:<n>` islands and one model per creature or item: `Pet:<id>`, `Collectible:<id>` or `Enemy:<id>`. A simulator also lists its store art as `Store:<key>`: the icon and the thumbnails, where `<key>` is the spec's `assets` key.
+- `tool`: how to make it. A `scene` is a whole area made with a scene generator, a `mesh` is one model, `procedural` means parts built and tinted in game, and an `image` is a flat picture from an image generator.
 - `prompt`: the text prompt. It is built from the spec's theme colours, game name, zone names and creature names.
-- `size`: the bounding box in studs (`x, y, z`), the space the anchor fills in the world.
+- `size`: the bounding box in studs (`x, y, z`), the space the anchor fills in the world. For an `image` it is the width and height in pixels.
 
 The file is sorted by anchor and golden-tested: `lune run tests` fails when it no longer matches a fresh run. After you change a spec or a template's list, run the command again.
 
