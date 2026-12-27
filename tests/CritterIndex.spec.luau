@@ -1,5 +1,6 @@
 -- Critter Index (#1177): zone pages, silhouettes, counts and the server-paid completion bonus.
 local Config = require("../games/kite-rush/Config")
+local fs = require("@lune/fs")
 local CritterIndex = require("../templates/simulator/src/shared/CritterIndex")
 local Rules = require("../templates/simulator/src/shared/Rules")
 
@@ -130,5 +131,26 @@ return function(t)
 	t.test("junk inventory entries are ignored", function()
 		local inventory: any = { a = { id = "puff_sprite" }, b = 5, c = { id = 7 } }
 		t.expect(CritterIndex.counts(inventory).puff_sprite == 1, "only well-formed items")
+	end)
+
+	t.test("a hatch logs IndexZoneComplete only when it fills a zone page", function()
+		local data = Rules.defaults(Config)
+		data.inventory = held({ "pebble_puffin", "draft_gecko", "ridge_hawklet" })
+		local before = Rules.indexZones(Config, data)
+		data.inventory.u4 = { id = "pebble_puffin" } -- a duplicate fills nothing
+		t.expect(Rules.indexZones(Config, data) == before, "no new page, no event")
+		data.inventory.u5 = { id = "squall_lynx" } -- the last Windy Cliffs critter
+		t.expect(Rules.indexZones(Config, data) == before + 1, "the page fills")
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local function at(s: string, from: number?): number
+			return string.find(server, s, from or 1, true) or math.huge
+		end
+		local count, hatch =
+			at("local zonesBefore = Rules.indexZones(Config, data)"), at("Rules.hatch(")
+		local branch = at("elseif hatched then", hatch)
+		local log = at('analytics.custom(player, "IndexZoneComplete", zones)', branch)
+		t.expect(count < hatch and hatch < branch, "counted before the hatch is tried")
+		t.expect(at("if zones > zonesBefore then", branch) < log, "only when the count grew")
+		t.expect(log < at("return hatched ~= nil", branch), "only in the granted-hatch branch")
 	end)
 end
