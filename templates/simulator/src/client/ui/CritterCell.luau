@@ -23,11 +23,12 @@ export type Env = {
 	phone: boolean?,
 	on: ((node: any, event: string, fn: any) -> ())?, -- Ui.on; specs inject a recorder
 	countText: string?, -- string-table format for the dupes badge (Rules.HUD_TEXT.copies)
+	cue: any?, -- client/ui/RarityCue: the colour-blind pattern and icon on the tag (#1196)
 }
 
 export type Opts = {
 	name: string,
-	tag: { hex: string, word: string }, -- the paper tag: rarity colour + word
+	tag: { hex: string, word: string, rarity: string? }, -- rarity colour + word (+ its cue)
 	equipped: boolean?,
 	favourite: boolean?, -- an "invested" critter (fused or enchanted today)
 	count: number?, -- copies owned; the xN outline shows from 2
@@ -135,6 +136,9 @@ function CritterCell.new(env: Env, opts: Opts): (any, (number, number) -> ())
 		Text = opts.tag.word,
 		TextTransparency = fade,
 	}, tag)
+	if env.cue and opts.tag.rarity then
+		env.cue.stamp(tag, opts.tag.rarity, { icon = true })
+	end
 
 	-- Small badges, top corners: equipped on the right, favourite (invested) on the left.
 	local function badge(name: string, mark: string, atLeft: boolean): any

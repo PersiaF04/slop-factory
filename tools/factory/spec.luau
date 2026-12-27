@@ -12,6 +12,7 @@ local Ladder = require("./ladder")
 local LiveEvents = require("../../packages/framework/src/LiveEvents")
 local Localization = require("./localization")
 local Quests = require("../../packages/framework/src/Quests")
+local DiveScore = require("../../templates/simulator/src/shared/DiveScore")
 local Enchant = require("../../templates/simulator/src/shared/Enchant")
 local Fuse = require("../../templates/simulator/src/shared/Fuse")
 local PerkTree = require("../../templates/simulator/src/shared/PerkTree")
@@ -400,6 +401,16 @@ local CHECKS = {
 		-- Tangle duels (#852 lane G): a full swing per duel, one duel per player at a time.
 		for _, message in if spec.tangle then TangleDuel.validate(spec.tangle) else {} do
 			table.insert(errors, `tangle.{message}`)
+		end
+		-- Kite skydiving (#1167): a known zone, nested flare bands, ordered pay, time to land.
+		if spec.dive then
+			local zoneIds = {}
+			for _, zone in spec.zones do
+				table.insert(zoneIds, zone.id)
+			end
+			for _, message in DiveScore.validate(spec.dive, zoneIds) do
+				table.insert(errors, `dive.{message}`)
+			end
 		end
 		-- Redeem codes (#843): a reward pays a known currency amount or a known pet, once.
 		local pets = collection.byId

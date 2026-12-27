@@ -147,6 +147,28 @@
         "bonus": { "type": "number", "exclusiveMinimum": 0 }
       }
     },
+    "dive": {
+      "type": "object", "additionalProperties": false, "required": ["name", "from", "height", "drift", "pad", "rings", "fall", "flare", "pay", "cooldown", "limit", "board"],
+      "$comment": "Kite skydiving (#1167): a jump pad on zone `from`'s island drops the player over the hub's target pad; rings, a graded flare and the landing pay Trains (simulator Skydive, DiveScore).",
+      "properties": {
+        "name": { "type": "string" },
+        "from": { "type": "string" },
+        "land": { "type": "object", "additionalProperties": false, "required": ["x", "y", "z"], "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "z": { "type": "number" } } },
+        "height": { "type": "number", "exclusiveMinimum": 0 },
+        "drift": { "type": "number", "exclusiveMinimum": 0 },
+        "pad": { "type": "number", "exclusiveMinimum": 0 },
+        "rings": { "type": "object", "additionalProperties": false, "required": ["count", "radius"], "properties": { "count": { "type": "integer", "minimum": 1 }, "radius": { "type": "number", "exclusiveMinimum": 0 } } },
+        "fall": { "type": "object", "additionalProperties": false, "required": ["dive", "tuck", "glide", "steer"], "properties": { "dive": { "type": "number", "exclusiveMinimum": 0 }, "tuck": { "type": "number", "exclusiveMinimum": 0 }, "glide": { "type": "number", "exclusiveMinimum": 0 }, "steer": { "type": "number", "exclusiveMinimum": 0 } } },
+        "flare": { "type": "object", "additionalProperties": false, "required": ["perfect", "good"], "properties": { "perfect": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0 } }, "good": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0 } } } },
+        "pay": { "type": "object", "additionalProperties": false, "required": ["base", "ring", "miss", "mult"], "properties": {
+          "base": { "type": "number", "exclusiveMinimum": 0 }, "ring": { "type": "number", "minimum": 0 }, "miss": { "type": "number", "minimum": 0, "maximum": 1 },
+          "mult": { "type": "object", "additionalProperties": false, "required": ["perfect", "good", "late"], "properties": { "perfect": { "type": "number", "exclusiveMinimum": 0 }, "good": { "type": "number", "exclusiveMinimum": 0 }, "late": { "type": "number", "exclusiveMinimum": 0 } } }
+        } },
+        "cooldown": { "type": "number", "minimum": 0 },
+        "limit": { "type": "number", "exclusiveMinimum": 0 },
+        "board": { "type": "object", "additionalProperties": false, "required": ["size", "seconds"], "properties": { "size": { "type": "integer", "minimum": 1 }, "seconds": { "type": "number", "exclusiveMinimum": 0 } } }
+      }
+    },
     "quests": {
       "type": "object", "additionalProperties": false, "required": ["daily", "weekly"],
       "$comment": "Daily challenges and weekly quests (#849): picks per UTC day and ISO week from each pool (framework Quests).",
