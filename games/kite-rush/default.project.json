@@ -59,6 +59,7 @@
         "RarityCues": { "$path": "../../templates/simulator/src/shared/RarityCues.luau" },
         "RebirthFold": { "$path": "../../templates/simulator/src/shared/RebirthFold.luau" },
         "RebirthPerks": { "$path": "../../templates/simulator/src/shared/RebirthPerks.luau" },
+        "RetentionGoals": { "$path": "../../templates/simulator/src/shared/RetentionGoals.luau" },
         "Roulette": { "$path": "../../templates/simulator/src/shared/Roulette.luau" },
         "Rules": { "$path": "../../templates/simulator/src/shared/Rules.luau" },
         "Sheet": { "$path": "../../templates/simulator/src/shared/Sheet.luau" },
