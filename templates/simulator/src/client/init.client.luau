@@ -2102,7 +2102,6 @@ make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
 local NOTICES, notes =
 	{
 		"reveal",
-		"pull",
 		"perfect",
 		"spin",
 		"away",
@@ -2228,11 +2227,34 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				end
 			)
 		end
-		-- Other players' rare pulls, server-wide (RewardFx only sends the toast-worthy ones).
-		remotes.RewardToast.OnClientEvent:Connect(function(event)
-			local hex = RewardFx.rarityColour(rarities, event.rarity)
-			note("pull", RewardFx.toastText(event.player, event.item, event.rarity), hex, 4)
-		end)
+		-- Anyone's rare pull, server-wide (server/RarePulls): the #1186 banner on the FX layer.
+		local rareBanner = require(script.ui.RareBanner).new({
+			rbx = {
+				Instance = Instance,
+				UDim2 = UDim2,
+				UDim = UDim,
+				Vector2 = Vector2,
+				Vector3 = Vector3,
+				CFrame = CFrame,
+				Color3 = Color3,
+				Font = Font,
+				Enum = Enum,
+			},
+			fx = env.fx,
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			rule = require(ReplicatedStorage.Simulator.PullBanner),
+			layer = layers.get("FX"),
+			place = function(slotted)
+				Fit.apply(slotted, Slots.pullBanner)
+			end,
+			rarities = rarities,
+			colour = RewardFx.rarityColour,
+			models = ReplicatedStorage:FindFirstChild("PetMeshes"),
+			phone = Device.read().smallScreen,
+			motion = motion,
+			delay = task.delay,
+		})
+		remotes.RewardToast.OnClientEvent:Connect(rareBanner.push)
 		remotes.InventorySync.OnClientEvent:Connect(function(synced)
 			-- The first sync is the saved inventory, not new pets.
 			local fresh: { any } = if seenSync
