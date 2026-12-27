@@ -35,6 +35,8 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `RaidJoined` | Simulator: a player's first hit on a Sovereign raid shield this hour (the raid funnel's entry) |
 | `RaidWon` | Simulator: the raid was won; value is the player's damage dealt (shield taps) |
 | `RaidLost` | Simulator: the raid ran out of time; value is the player's damage dealt |
+| `LeaderboardViewed` | Simulator: the server answered a leaderboard panel request; value is the board (1 Top Breeze, 2 Most Rebirths, 3 Best Combo, 0 any other board) |
+| `LeaderboardBest` | Simulator: a hub leaderboard score grew during the session and was written; value is the new score |
 | `DailyStreak` | The streak day just paid by `DailyStreak.claim` (1 = first day), also sent by `LiveOps` for a `ClaimStreak` intent |
 | `Evolved` | Raise: 1 per evolution |
 | `Released` | Raise: sanctuary size after a release; tame: blessings after a release |
