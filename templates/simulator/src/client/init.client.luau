@@ -189,6 +189,7 @@ local env = {
 	effectsRow = nil :: any,
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
+	zoneHud = nil :: any, -- client/ui/ZoneHud: HUD accents per zone, add(instance, prop, role)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
 		motion = motion,
@@ -1249,6 +1250,23 @@ local journeyText = make("TextLabel", {
 	ZIndex = 3,
 }, journey)
 make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
+-- Per-zone HUD accents (#1214): the journey bar and its bows take the zone's tokens and
+-- cross-fade with the sky on a zone change.
+env.zoneHud = require(script.ui.ZoneHud).mount({
+	player = player,
+	config = Config,
+	zoneTheme = require(ReplicatedStorage.Simulator.ZoneTheme),
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	motion = motion,
+	Color3 = Color3,
+})
+env.zoneHud.add(journey, "BackgroundColor3", "skyDeep")
+env.zoneHud.add(journeyText, "TextColor3", "text")
+for _, bow in journey:GetDescendants() do
+	if bow.Name == "Fill" then -- PaperUi.bowTail's fills
+		env.zoneHud.add(bow, "BackgroundColor3", "sky")
+	end
+end
 -- Level: the kite's level in a gold disc, and a bar filling toward the next level's price.
 local level = make(
 	"Frame",
