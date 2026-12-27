@@ -28,6 +28,7 @@
         "Theme": { "$path": "../../templates/simulator/src/shared/Theme.luau" },
         "Workshop": { "$path": "../../templates/simulator/src/shared/Workshop.luau" },
         "WurmPath": { "$path": "../../templates/simulator/src/shared/WurmPath.luau" },
+        "ZoneMap": { "$path": "../../templates/simulator/src/shared/ZoneMap.luau" },
         "KiteTiers": { "$path": "shared/KiteTiers.luau" },
         "Config": { "$path": "Config.luau" }
       },
