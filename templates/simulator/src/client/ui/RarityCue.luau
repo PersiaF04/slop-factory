@@ -15,6 +15,7 @@ export type Env = {
 	rbx: any, -- Instance/UDim2/UDim/Vector2/Color3/ColorSequence/NumberSequence/NumberSequenceKeypoint/Enum
 	motion: any,
 	theme: any,
+	tokens: any?, -- Theme tokens for the medallion (IconArt): Theme.base by default
 	rules: any, -- shared/RarityCues
 	rarities: { { name: string } }, -- Config.collection.rarities, commonest first
 }
