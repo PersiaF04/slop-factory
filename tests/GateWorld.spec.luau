@@ -1,6 +1,10 @@
 -- Zone gates in the world (#1193): headings toward each island, and a paper archway per spot,
 -- tagged, anchored, streamed whole, facing out, with a touch-only veil.
+local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
+local MapKit = require("../packages/framework/src/MapKit")
+local Config = require("../games/kite-rush/Config")
+local IslandDress = require("../templates/simulator/src/server/IslandDress")
 local GateWorld = require("../templates/simulator/src/server/GateWorld")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local ZoneGates = require("../templates/simulator/src/shared/ZoneGates")
@@ -45,4 +49,22 @@ return function(t)
 			end
 		end
 	)
+
+	t.test("every Kite Rush paid zone gets a gate on the dressed hub, off its paths", function()
+		local map = roblox.deserializeModel(fs.readFile("games/kite-rush/map/KiteRushMap.rbxm"))[1]
+		local also = { { x = 500, z = 500 } } -- the arcade plaza's bridge
+		IslandDress.dress(map.Zones, roblox, MapKit, "kite-rush", also)
+		local paid = #ZoneGates.zones(Config)
+		t.expect(GateWorld.start(map, Config, roblox, also) == paid, "all placed")
+		local hub = map.Zones["1_Meadow_Hub"]
+		local c = IslandDress.discs(hub)[1]
+		local cliffs = hub.ZoneGates.cliffs.Step.CFrame.Position
+		local island = IslandDress.discs(map.Zones["2_WindyCliffs"])[1]
+		local want = math.atan2(island.z - c.z, island.x - c.x)
+		local got = math.atan2(cliffs.Z - c.z, cliffs.X - c.x)
+		local off = math.abs((got - want + math.pi) % (2 * math.pi) - math.pi)
+		t.expect(off <= math.rad(ZoneGates.SWEEP), "the Windy Cliffs gate looks at its island")
+		t.expect(#hub.ZoneGates:GetChildren() == paid)
+		t.expect(GateWorld.start({ Zones = roblox.Instance.new("Folder") }, Config, roblox) == 0)
+	end)
 end
