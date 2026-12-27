@@ -22,7 +22,34 @@ export type Deps = {
 	iconArt: any, -- client/ui/IconArt
 	pad: any, -- shared/ThumbPad
 	root: any, -- the PlayerGui
+	spawn: any?, -- task.spawn and task.wait: set, the button centres under the tile column
+	wait: any?,
 }
+
+-- Centre the jump button under the right-hand tile column (Persia, 12-27).
+local function align(deps: Deps, button: any)
+	if deps.spawn == nil or deps.wait == nil then
+		return
+	end
+	local spawn, wait = deps.spawn :: any, deps.wait :: any -- luau-lsp won't call a narrowed any?
+	spawn(function()
+		local pg = button:FindFirstAncestorOfClass("PlayerGui")
+		while button.Parent and pg do
+			local stack = pg:FindFirstChild("ActionStack", true)
+			local tile = stack and stack:FindFirstChildWhichIsA("GuiObject")
+			if tile then
+				local x = tile.AbsolutePosition.X + tile.AbsoluteSize.X / 2
+				local left = x - button.Parent.AbsolutePosition.X - button.AbsoluteSize.X / 2
+				local y = button.Position.Y
+				local want = UDim2.new(0, math.round(left), y.Scale, y.Offset) -- device-check: ignore (under a tile)
+				if button.Position ~= want then
+					button.Position = want
+				end
+			end
+			wait(1)
+		end
+	end)
+end
 
 -- Dresses one jump button (again on the same button does nothing); returns the medallion.
 function JumpSkin.skin(deps: Deps, button: any): any
@@ -30,6 +57,7 @@ function JumpSkin.skin(deps: Deps, button: any): any
 	if found then
 		return found
 	end
+	align(deps, button)
 	local rbx, pad = deps.rbx, deps.pad
 	local UDim2 = rbx.UDim2
 	button.ImageTransparency = 1 -- the stock art; the PlayerModule keeps swapping its sheet rect

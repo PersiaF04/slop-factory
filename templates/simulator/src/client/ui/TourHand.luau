@@ -1,7 +1,7 @@
 --!strict
--- TourHand (#1213): the first-time tour's art, built once. A paper-cut hand (a kraft under-sheet
--- under the paper face, an accent cuff, index finger up with its tip at 0.5, 0.05), a ring that
--- marks the control it points at, and a 44 pt Skip chip. Original shapes: no images or emoji.
+-- TourHand (#1213): the first-time tour's art, built once. A one-shape pointer (a white triangle
+-- with an ink edge, tip at the top), a ring that marks the control it points at, and a 44 pt
+-- Skip chip. Original shapes: no images or emoji.
 -- Hand and ring are plain Frames, so they never take a tap; client/ui/TourPointer moves them.
 --
 --   local art = TourHand.build(layer, hint)   -- { box, ring, chip }
@@ -17,33 +17,22 @@ local function hex(token: string): Color3
 	return Color3.fromHex((Theme.base :: any)[token])
 end
 
--- One paper piece with an ink edge, centred at `x, y` of its parent (scale).
-local function cut(parent: Instance, tone: string, w: number, h: number, x: number, y: number)
-	local f = Instance.new("Frame")
-	f.AnchorPoint, f.BackgroundColor3 = Vector2.new(0.5, 0.5), hex(tone)
-	f.Size, f.Position = UDim2.fromScale(w, h), UDim2.fromScale(x, y) -- device-check: ignore (a piece inside the hand)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius, corner.Parent = UDim.new(0.5, 0), f
-	local edge = Instance.new("UIStroke")
-	edge.Color, edge.Thickness, edge.Parent = hex("ink"), Theme.stroke.regular, f
-	f.ZIndex, f.Parent = #parent:GetChildren() + 1, parent
-	return f
-end
-
--- The hand, index finger up (tip at 0.5, 0.05): a kraft under-sheet, then the paper face.
+-- The tour pointer (Persia, 12-27: "simplify to one shape"): a white triangle with an ink edge,
+-- tip at the top, the jump arrow's head shape. Plain Frames, so it never takes a tap.
 local function hand(parent: Instance)
-	for i, tone in { "kraft", "paper" } do
-		local sheet = Instance.new("Frame")
-		sheet.BackgroundTransparency, sheet.Size = 1, UDim2.fromScale(1, 1)
-		local drop = if i == 1 then 0.04 else 0 -- the under-sheet peeks out down-right
-		sheet.Position = UDim2.fromScale(drop, drop) -- device-check: ignore (inside the hand)
-		cut(sheet, tone, 0.22, 0.5, 0.5, 0.3) -- the pointing finger
-		cut(sheet, tone, 0.56, 0.42, 0.55, 0.66) -- palm
-		cut(sheet, tone, 0.13, 0.22, 0.69, 0.5) -- folded knuckles
-		cut(sheet, tone, 0.13, 0.2, 0.81, 0.53)
-		cut(sheet, tone, 0.14, 0.3, 0.28, 0.62).Rotation = -30 -- thumb
-		cut(sheet, if i == 1 then tone else "accent", 0.5, 0.14, 0.55, 0.92) -- the cuff
-		sheet.ZIndex, sheet.Parent = i, parent
+	for i, tone in { "ink", "chalk" } do
+		local inset = if i == 1 then 0 else 0.06 -- the ink sheet peeks out as the edge
+		local window = Instance.new("Frame")
+		window.Name, window.BackgroundTransparency, window.ClipsDescendants = `Pointer{i}`, 1, true
+		window.Position = UDim2.fromScale(0.1 + inset, 0.05 + inset * 1.6) -- device-check: ignore (inside the hand box)
+		window.Size = UDim2.fromScale(0.8 - inset * 2, 0.4 - inset) -- device-check: ignore (inside the hand box)
+		local d = Instance.new("Frame")
+		d.AnchorPoint, d.Rotation = Vector2.new(0.5, 0.5), 45
+		d.Position = UDim2.fromScale(0.5, 1) -- device-check: ignore (its centre on the base line)
+		d.Size = UDim2.fromScale(1 / math.sqrt(2), 1 / math.sqrt(2)) -- device-check: ignore (the top half shows)
+		d.SizeConstraint, d.BorderSizePixel = Enum.SizeConstraint.RelativeXX, 0
+		d.BackgroundColor3, d.Parent = hex(tone), window
+		window.ZIndex, window.Parent = i, parent
 	end
 end
 -- The hand and ring go on `layer` (the FX layer), hidden; the chip rides under `hint`.

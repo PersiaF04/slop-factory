@@ -1111,6 +1111,8 @@ require(script.ui.JumpSkin).mount({
 	iconArt = require(script.ui.IconArt),
 	pad = require(ReplicatedStorage.Simulator.ThumbPad),
 	root = player:WaitForChild("PlayerGui"),
+	spawn = task.spawn,
+	wait = task.wait,
 })
 -- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
 -- PullStart and a release PullRelease; the server judges the timing on its own clock. While a

@@ -29,8 +29,8 @@ local function p(
 ): Piece
 	return table.freeze({ x = x, y = y, w = w, h = h, r = r, tone = tone, round = round })
 end
-local function art(chit: string, pieces: { Piece }): Art
-	return table.freeze({ chit = chit, pieces = table.freeze(pieces) })
+local function art(chit: string, pieces: { Piece }, merge: boolean?): Art
+	return table.freeze({ chit = chit, pieces = table.freeze(pieces), merge = merge })
 end
 
 Icons.ART = {
@@ -127,11 +127,9 @@ Icons.ART = {
 		p(0.5, 0.78, 0.08, 0.08, 0, "paper", true),
 	}),
 	jump = art("buy", { -- an up arrow springing off the ground line (#1199)
-		p(0.5, 0.54, 0.12, 0.4, 0, "paper", true),
-		p(0.41, 0.37, 0.28, 0.12, -45, "paper", true),
-		p(0.59, 0.37, 0.28, 0.12, 45, "paper", true),
-		p(0.5, 0.79, 0.44, 0.08, 0, "ink", true),
-	}),
+		table.freeze({ x = 0.5, y = 0.33, w = 0.68, h = 0.34, r = 0, tone = "paper", head = true }), -- a smooth flat-based head
+		p(0.5, 0.62, 0.26, 0.38, 0, "paper"), -- the shaft runs up into the head: no gap
+	}, true),
 	glide = art("accent", { -- an open kite riding two wind streaks (#1199)
 		p(0.5, 0.4, 0.38, 0.38, 45, "paper"),
 		p(0.5, 0.4, 0.5, 0.04, 0, "ink"),

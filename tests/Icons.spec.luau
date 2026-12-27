@@ -30,7 +30,9 @@ return function(t)
 	t.test("every shape is a Theme token that differs from its medallion", function()
 		for name, icon in Icons.ART do
 			t.expect(Theme.base[icon.chit] ~= nil, `{name} medallion is a token`)
-			t.expect(#icon.pieces >= 3, `{name} has at least three cut shapes`)
+			-- A merged icon is one silhouette (Persia, 12-27: "the jump arrow ... one shape"):
+			-- a flat-based head and its shaft, so two pieces; cut-paper icons keep three or more.
+			t.expect(#icon.pieces >= (if icon.merge then 2 else 3), `{name} has enough cut shapes`)
 			for i, piece in icon.pieces do
 				t.expect(Theme.base[piece.tone] ~= nil, `{name}[{i}] tone is a token`)
 				t.expect(piece.tone ~= icon.chit, `{name}[{i}] reads on its medallion`)
