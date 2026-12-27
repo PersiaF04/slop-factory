@@ -204,6 +204,7 @@ local env = {
 	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
 	stack = nil :: any, -- the right-hand action stack's add(name, text, open) (#1206)
 	rebirthGlow = nil :: any, -- Rebirth's tile fill and ready glow (#1206)
+	rebirthFold = nil :: any, -- the #1145 rebirth ceremony's asked() and climb(), set where it mounts
 	zoneHud = nil :: any, -- client/ui/ZoneHud: HUD accents per zone, add(instance, prop, role)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
@@ -1619,9 +1620,11 @@ task.spawn(function()
 	end
 	refreshBar()
 end)
+env.rebirthFold = require(script.ui.RebirthMount).mount(env) -- the #1145 fold and stamp
 local rebirths = player:GetAttribute("Rebirths")
 player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 	local now = player:GetAttribute("Rebirths")
+	env.rebirthFold.climb(rebirths, now)
 	if rebirths ~= nil and now > rebirths then
 		session.rebirths += 1
 		Feedback.play(gui, "Rebirth", "wow", { target = bar, settings = settings, quiet = true })
@@ -1856,6 +1859,7 @@ local function refreshRebirth(balance: number)
 	end
 end
 local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function()
+	env.rebirthFold.asked() -- only the player's own rebirth folds the screen (#1145)
 	remotes.Rebirth:FireServer()
 end)
 rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
