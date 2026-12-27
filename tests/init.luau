@@ -107,6 +107,7 @@ local SPECS = {
 	SimulatorSpace = require("./SimulatorSpace.spec"),
 	SkyBands = require("./SkyBands.spec"),
 	FriendParty = require("./FriendParty.spec"),
+	CodeDesk = require("./CodeDesk.spec"),
 	UiCameraFx = require("./UiCameraFx.spec"),
 	Rush = require("./Rush.spec"),
 	MiniGames = require("./MiniGames.spec"),
