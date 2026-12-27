@@ -63,6 +63,13 @@ local raceLine = slot(0.56, 0.06, 0.5, 0.7, 0.5, 0, 24) -- "#2 of 5 · 640/1500"
 -- the measured lines beneath it.
 local toast = slot(0.6, 0.12, 0.5, 0.21, 0.5, 0, 26)
 toast.text[2], toast.overlay, toast.group = 2, true, "front"
+-- The Patchwork raid HUD (#1189): the Iron Sovereign's boss card (name and clock, health bar,
+-- a 2x2 party grid) under the goal line between the side columns, and the victory / defeat
+-- card centred. Both only show around a raid, so they draw over the HUD as front overlays.
+local raidBoss = slot(0.54, 0.24, 0.5, 0.35, 0.5, 0, 22) -- "The Iron Sovereign 2:59"
+raidBoss.text[2], raidBoss.overlay, raidBoss.group = 3, true, "front"
+local raidCard = slot(0.62, 0.42, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap a shield pad to join"
+raidCard.text[2], raidCard.overlay, raidCard.group = 3, true, "front"
 -- The rare-pull banner (#1186): a ticket that drops in at the top centre while anyone's rare
 -- pull shows (client/ui/RareBanner caps it at 600x84 px). A front overlay: it may sit over the
 -- counters for its few seconds.
@@ -75,6 +82,10 @@ tangleBar.overlay, tangleBar.group = true, "front"
 -- 2 s, a front overlay on the FX layer; tapping it skips.
 local levelUp = slot(0.8, 0.62, 0.5, 0.48, 0.5, 0.5, 27) -- "New kite: Giant Rubber Duck"
 levelUp.text[2], levelUp.overlay, levelUp.group = 4, true, "front"
+-- Achievement toasts (#1201): a slim paper card hanging from the top centre, over the counters
+-- and Journey while it shows: a kicker, the title and one line of description.
+local achievement = slot(0.72, 0.22, 0.5, 0.02, 0.5, 0, 30) -- "Hatch your first sky critter"
+achievement.text[2], achievement.overlay, achievement.group = 3, true, "front"
 -- The AFK island's own HUD (#972): only ever drawn in the AFK place, so every element is a
 -- front overlay — it may share rows the main HUD's slots measure against.
 local afkNotice = slot(0.92, 0.06, 0.5, 0.08, 0.5, 0, 34) -- "While you were away: +14.4K Breeze"
@@ -120,7 +131,7 @@ return {
 	bar = bar,
 	journey = slot(0.4, 0.06, 0.78, 0.02, 0.5, 0, 17), -- "Windy Cliffs 72%"
 	-- Friend-multiplier chip (#888): over Combo beside Train — both are the multipliers.
-	friend = slot(0.24, 0.07, 0.73, 0.62, 1, 1, 9), -- "+20% (2)"
+	friend = slot(0.24, 0.07, 0.73, 0.62, 1, 1, 9), -- "+20% 2/3", the FriendsChip (#1212)
 	level = slot(0.45, 0.085, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": top, wide; taller for the bow tail under the text (#852)
 	-- One at a time: reveal, rare pulls, spin, away, daily, Gust Hour. A short pill, not a
 	-- full-width bar, so it leaves the middle of the screen to the character.
@@ -148,7 +159,10 @@ return {
 	toast = toast,
 	pullBanner = pullBanner,
 	tangleBar = tangleBar,
+	raidBoss = raidBoss,
+	raidCard = raidCard,
 	levelUp = levelUp,
+	achievement = achievement,
 	-- Train: bottom-right, ABOVE the touch jump button (#1133), hung from its bottom-right.
 	train = train,
 	combo = slot(0.24, 0.07, 0.73, 0.7, 1, 1, 9), -- "Combo x25", beside Train
