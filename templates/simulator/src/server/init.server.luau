@@ -911,6 +911,7 @@ remote("Spin", {}, function(player, data)
 		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
 		rush.earned(player, amount, os.time())
 		spinResult:FireClient(player, prize.name, amount)
+		analytics.custom(player, "SpinWon", table.find(Rules.SPIN.prizes, prize) or 0) -- prize tier
 	end
 end)
 
