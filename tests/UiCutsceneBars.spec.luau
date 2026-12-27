@@ -28,7 +28,9 @@ return function(t)
 	t.test("Skip: a 44 pt tap, its text from the string table, clear of a notch", function()
 		for _, phone in { true, false } do
 			local b = build(phone)
-			t.expect(b.skip.Size.Y.Offset >= 44 and b.skip.Size.X.Offset >= 44, "tap size")
+			local floor = b.skip:FindFirstChildOfClass("UISizeConstraint") :: any
+			t.expect(b.skip.Size.Y.Offset >= 44 and floor.MinSize.Y >= 44, "tap height")
+			t.expect(floor.MinSize.X >= 44 and b.skip.Size.X.Scale > 0, "tap width, scaled")
 			t.expect(b.skip.Text == Cutscene.TEXT.skip and b.skip.TextSize >= 14)
 			t.expect(b.caption.TextSize >= 14 and not b.caption.TextScaled)
 			b.place(44)

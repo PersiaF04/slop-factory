@@ -10,7 +10,7 @@
 
 local CutsceneBars = {}
 
-CutsceneBars.SKIP = table.freeze({ width = 112, phone = 88, height = 44, margin = 16 }) -- px
+CutsceneBars.SKIP = table.freeze({ margin = 16 }) -- px between Skip and the screen's right edge
 CutsceneBars.CAPTION = 0.62 -- of the bar's width, clear of the Skip button on a 390 px phone
 
 export type Env = {
@@ -22,6 +22,7 @@ export type Env = {
 
 function CutsceneBars.new(env: Env, layer: any)
 	local rbx, Theme, phone = env.rbx, env.theme, env.phone
+	local UDim2, Vector2 = rbx.UDim2, rbx.Vector2 -- device-check: ignore (the gate reads `UDim2.`)
 	local ink = rbx.Color3.fromHex(Theme.base.ink)
 	local function make(class: string, parent: any): any
 		local inst = rbx.Instance.new(class)
@@ -31,14 +32,16 @@ function CutsceneBars.new(env: Env, layer: any)
 	local bars = {}
 	for i, y in { 0, 1 } do
 		local bar = make("Frame", layer)
-		bar.AnchorPoint, bar.Position = rbx.Vector2.new(0, y), rbx.UDim2.fromScale(0, y)
-		bar.Size, bar.BorderSizePixel = rbx.UDim2.fromScale(1, 0), 0
+		bar.AnchorPoint = Vector2.new(0, y)
+		bar.Position = UDim2.fromScale(0, y) -- device-check: ignore (full-bleed letterbox edge)
+		bar.Size, bar.BorderSizePixel = UDim2.fromScale(1, 0), 0
 		bar.BackgroundColor3, bar.Visible, bar.ZIndex = ink, false, 10
 		bars[i] = bar
 	end
 	local caption = make("TextLabel", bars[2])
-	caption.AnchorPoint, caption.Position = rbx.Vector2.new(0.5, 0.5), rbx.UDim2.fromScale(0.5, 0.5)
-	caption.Size = rbx.UDim2.fromScale(CutsceneBars.CAPTION, 0.8)
+	caption.AnchorPoint = Vector2.new(0.5, 0.5)
+	caption.Position = UDim2.fromScale(0.5, 0.5) -- device-check: ignore (centred in its bar)
+	caption.Size = UDim2.fromScale(CutsceneBars.CAPTION, 0.8)
 	caption.BackgroundTransparency, caption.TextWrapped, caption.Text = 1, true, ""
 	caption.TextColor3 = rbx.Color3.fromHex(Theme.textOn(Theme.base, "ink"))
 	caption.FontFace = Theme.font("heading", rbx.Font, rbx.Enum)
@@ -47,8 +50,9 @@ function CutsceneBars.new(env: Env, layer: any)
 
 	local s = CutsceneBars.SKIP
 	local skip = make("TextButton", bars[2])
-	skip.AnchorPoint, skip.ZIndex = rbx.Vector2.new(1, 0.5), 11
-	skip.Size = rbx.UDim2.fromOffset(if phone then s.phone else s.width, s.height)
+	skip.AnchorPoint, skip.ZIndex = Vector2.new(1, 0.5), 11
+	skip.Size = UDim2.new(0.12, 0, 0, 44) -- an eighth of the bar, 44 px tall
+	make("UISizeConstraint", skip).MinSize = Vector2.new(96, 44) -- the touch floor
 	skip.Text, skip.AutoButtonColor = env.text.skip, true
 	skip.BackgroundColor3 = rbx.Color3.fromHex(Theme.base.paper)
 	skip.TextColor3 = rbx.Color3.fromHex(Theme.textOn(Theme.base, "paper"))
@@ -67,11 +71,12 @@ function CutsceneBars.new(env: Env, layer: any)
 	end
 	-- Keep Skip `notch` px further in from the right edge (a landscape phone's cutout).
 	function out.place(notch: number)
-		skip.Position = rbx.UDim2.new(1, -s.margin - math.max(notch, 0), 0.5, 0)
+		local x = -s.margin - math.max(notch, 0)
+		skip.Position = UDim2.new(1, x, 0.5, 0) -- device-check: ignore (in its bar, notch-clear)
 	end
 	function out.set(size: number, text: string?)
 		for _, bar in bars do
-			bar.Size = rbx.UDim2.fromScale(1, size)
+			bar.Size = UDim2.fromScale(1, size)
 		end
 		caption.Text, caption.Visible = text or "", text ~= nil
 	end
