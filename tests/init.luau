@@ -88,6 +88,7 @@ local SPECS = {
 	GrowWorld = require("./GrowWorld.spec"),
 	SimulatorWorld = require("./SimulatorWorld.spec"),
 	SimulatorSpace = require("./SimulatorSpace.spec"),
+	SkyBands = require("./SkyBands.spec"),
 	Rush = require("./Rush.spec"),
 	MiniGames = require("./MiniGames.spec"),
 	Playtime = require("./Playtime.spec"),
@@ -346,6 +347,7 @@ local SPECS = {
 	UiIconArt = require("./UiIconArt.spec"),
 	UiMenuIcons = require("./UiMenuIcons.spec"),
 	PullBanner = require("./PullBanner.spec"),
+	RareBanner = require("./RareBanner.spec"),
 }
 
 local passed, failed = 0, 0
