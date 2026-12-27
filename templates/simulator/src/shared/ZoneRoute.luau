@@ -20,12 +20,18 @@ ZoneRoute.MIN_FILL = 0.03 -- an empty route still shows the kite leaving the emb
 ZoneRoute.GLOW = table.freeze({ period = 1.6, low = 0.8, high = 0.1 }) -- ready glow transparency
 ZoneRoute.BOB = table.freeze({ period = 2.2, lift = 0.12, tilt = 9 }) -- the kite's hover
 
-export type Zone = { id: string, name: string, cost: number, space: boolean? }
+export type Zone = { id: string, name: string, cost: number, space: boolean?, rebirths: number? }
 export type State = { here: Zone, next: Zone?, progress: number, pct: number, ready: boolean }
 
 -- Where the route stands: `here` is the last zone owned before the first one still locked
--- (`next`); with every zone owned, `here` is the last zone and there is no `next`.
-function ZoneRoute.state(zones: { Zone }, owned: (id: string) -> boolean, balance: number): State
+-- (`next`); with every zone owned, `here` is the last zone and there is no `next`. Ready needs
+-- the price in hand and the zone's rebirths (`rebirths`, default 0), as Rules.unlockZone does.
+function ZoneRoute.state(
+	zones: { Zone },
+	owned: (id: string) -> boolean,
+	balance: number,
+	rebirths: number?
+): State
 	local here, nextZone = zones[1], nil
 	for _, zone in zones do
 		if zone.cost <= 0 or owned(zone.id) then
@@ -41,7 +47,9 @@ function ZoneRoute.state(zones: { Zone }, owned: (id: string) -> boolean, balanc
 		next = nextZone,
 		progress = progress,
 		pct = math.floor(progress * 100 + 1e-9),
-		ready = nextZone ~= nil and balance >= nextZone.cost,
+		ready = nextZone ~= nil
+			and balance >= nextZone.cost
+			and (rebirths or 0) >= (nextZone.rebirths or 0),
 	})
 end
 
