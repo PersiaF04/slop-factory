@@ -202,7 +202,7 @@ return function(t)
 		lighting.ClockTime, lighting.Brightness = 14, 3
 		local undo = Patchwork.apply(plan, models, roblox, lighting, world)
 		local air = lighting:FindFirstChildWhichIsA("Atmosphere")
-		t.expect(air and air.Haze == 2 and near(air.Density, 0.3), "air made")
+		t.expect(air and near(air.Haze, 0.6) and near(air.Density, 0.22), "air made")
 		local spawn = root.Zones["1_Hub"].Spawn
 		t.expect(spawn.CFrame == before[table.find(parts, spawn)], "the hub holds the middle")
 		local cliffs, shift = root.Zones["2_Cliffs"], plan.islands["2_Cliffs"].shift
@@ -341,11 +341,15 @@ return function(t)
 		air.Color, air.Decay, air.Parent = c.new(1, 1, 1), c.new(0, 0, 1), lighting
 		local undo = Patchwork.apply(plan, {}, roblox, lighting, roblox.Instance.new("Folder"))
 		local grade = lighting:FindFirstChild("PatchworkGrade")
-		t.expect(near(lighting.ClockTime, 17.6) and near(lighting.Brightness, 2.2), "evening")
-		t.expect(near(air.Density, 0.3) and air.Haze == 2 and near(air.Glare, 0.3), "haze")
-		t.expect(air.Color == c.fromRGB(176, 140, 220) and air.Decay == c.fromRGB(110, 215, 140))
-		t.expect(grade and grade.TintColor == c.fromRGB(242, 234, 255), "graded violet")
-		t.expect(near(grade.Contrast, 0.12) and near(grade.Saturation, 0.1), "contrast")
+		-- The values follow Patchwork.SKY, brightened on Persia's ask (12-27).
+		local sky = Patchwork.SKY
+		t.expect(near(lighting.ClockTime, sky.lighting.ClockTime), "the sky's clock")
+		t.expect(near(lighting.Brightness, sky.lighting.Brightness), "and brightness")
+		t.expect(near(lighting.ExposureCompensation, sky.lighting.ExposureCompensation), "exposure")
+		t.expect(near(air.Density, 0.22) and near(air.Haze, 0.6) and near(air.Glare, 0.2), "haze")
+		t.expect(air.Color == c.fromRGB(214, 200, 255) and air.Decay == c.fromRGB(170, 240, 200))
+		t.expect(grade and grade.TintColor == c.fromRGB(250, 248, 255), "graded violet")
+		t.expect(near(grade.Contrast, 0.06) and near(grade.Saturation, 0.22), "contrast")
 		undo()
 		t.expect(lighting.ClockTime == 14 and lighting.Brightness == 3, "the day is back")
 		t.expect(air.Density == 0.25 and air.Haze == 1 and air.Glare == 0, "its own air is back")

@@ -28,7 +28,7 @@ ZoneSky.LOOKS = {
 	look({ 212, 210, 246 }, { 160, 150, 255 }, 0.24, 1.2, { 242, 240, 255 }, 0.1), -- starfall summit: indigo
 }
 -- The storm's air (Patchwork.SKY, server side) and how much of it each patch takes on.
-ZoneSky.STORM = { air = { 176, 140, 220 }, horizon = { 110, 215, 140 }, density = 0.3, haze = 2 }
+ZoneSky.STORM = { air = { 214, 200, 255 }, horizon = { 170, 240, 200 }, density = 0.22, haze = 0.6 }
 ZoneSky.SHARE = 0.5
 
 -- An island's look under the storm: its air, horizon and haze halfway to the storm's; its own

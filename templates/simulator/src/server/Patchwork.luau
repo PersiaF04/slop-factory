@@ -199,14 +199,14 @@ function Patchwork.save(items: { any }, props: { string }): () -> ()
 	end
 end
 
--- The storm while the event is on: evening light, a violet haze with a green horizon and a
--- light grade, toned so the world's own colours still read on a phone (#1168).
+-- The Patchwork Sky's light: a bright afternoon, a pale violet haze with a mint horizon and a
+-- light grade, so the world's own colours read on a phone (#1168; brighter, Persia 12-27).
 Patchwork.SKY = {
-	lighting = { ClockTime = 17.6, Brightness = 2.2 },
-	atmosphere = { Density = 0.3, Haze = 2, Glare = 0.3 },
-	haze = { 176, 140, 220 },
-	horizon = { 110, 215, 140 },
-	grade = { tint = { 242, 234, 255 }, Contrast = 0.12, Saturation = 0.1 },
+	lighting = { ClockTime = 14, Brightness = 3, ExposureCompensation = 0.25 },
+	atmosphere = { Density = 0.22, Haze = 0.6, Glare = 0.2 },
+	haze = { 214, 200, 255 },
+	horizon = { 170, 240, 200 },
+	grade = { tint = { 250, 248, 255 }, Contrast = 0.06, Saturation = 0.22 },
 }
 Patchwork.SEAM = { { 120, 255, 140 }, { 190, 90, 255 } } -- neon stitches, alternating
 Patchwork.IRON, Patchwork.DECK = { 150, 155, 165 }, 14 -- the bridges' plate and studs across

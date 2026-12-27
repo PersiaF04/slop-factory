@@ -47,16 +47,19 @@ return function(t)
 		)
 	end)
 
-	t.test("the Patchwork Sky's storm reads as an evening storm, not a night wash", function()
+	-- Persia, 12-27: "the skybox needs to be brighter", so the Patchwork Sky is a bright
+	-- afternoon now, not the evening storm this test first pinned.
+	t.test("the Patchwork Sky reads as a bright afternoon, not a night wash", function()
 		local sky = Patchwork.SKY
 		t.expect(
-			sky.lighting.ClockTime >= 16.5 and sky.lighting.ClockTime <= 18.5,
-			"an evening clock"
+			sky.lighting.ClockTime >= 12 and sky.lighting.ClockTime <= 15,
+			"an afternoon clock"
 		)
-		t.expect(sky.atmosphere.Density <= 0.3, "lighter air")
+		t.expect(sky.lighting.Brightness >= 3, "bright")
+		t.expect(sky.atmosphere.Density <= 0.3 and sky.atmosphere.Haze <= 1, "lighter air")
 		t.expect(
-			math.min(table.unpack(sky.grade.tint)) >= 230 and sky.grade.Saturation <= 0.15,
-			"a subtler tint"
+			math.min(table.unpack(sky.grade.tint)) >= 240 and sky.grade.Saturation <= 0.25,
+			"a light tint"
 		)
 	end)
 
