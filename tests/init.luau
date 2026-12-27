@@ -328,6 +328,7 @@ local SPECS = {
 	ShopTabs = require("./ShopTabs.spec"),
 	ZoneMap = require("./ZoneMap.spec"),
 	ShopArt = require("./ShopArt.spec"),
+	Icons = require("./Icons.spec"),
 	PullBanner = require("./PullBanner.spec"),
 }
 
