@@ -113,7 +113,7 @@ notice.text[2] = 2
 -- Event chips (#1188): Rush, Gust Hour and the boost timers, a right-hung stack under the
 -- notice, clear of the pills and above Rebirth. A front overlay like the toast: up only while
 -- a boost or event runs (or starts within 5 min), it may sit over the hint and goal lines' ends.
-local chips = slot(0.44, 0.057, 1, 0.229, 1, 0, 19) -- icon + "Breeze x2 1:02:03"
+local chips = slot(0.47, 0.057, 1, 0.229, 1, 0, 20) -- icon + "Breeze x2" + "1:02:03"
 chips.step, chips.count, chips.overlay, chips.group = { 0, 0.058 }, 2, true, "front"
 
 return {
