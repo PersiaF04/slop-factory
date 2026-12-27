@@ -107,6 +107,8 @@ function DuneClient.start(player: Player, remotes: any): any
 	local cards = require(script.Parent.DuneCards).start({
 		hud = hud,
 		rbx = rbx,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		phone = require(ReplicatedStorage.Framework.device.Device).read().smallScreen,
 		rules = Rules,
 		slots = Slots,
 		remotes = remotes,
