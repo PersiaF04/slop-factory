@@ -1654,6 +1654,13 @@ function Rules.inThermal(pos: any, x: number, z: number, top: number, radius: nu
 	local dx, dz = pos.X - x, pos.Z - z
 	return dx * dx + dz * dz <= radius * radius and pos.Y <= top + Rules.THERMAL.over
 end
+-- The save fields an event's egg keeps its pity counter and banked questline hatches in. The
+-- main event keeps the #981 names; a place event gets its own (eventPity_dune), so a hatch in
+-- one event never moves or spends the other's.
+function Rules.eventKeys(event: any): (string, string)
+	local suffix = if event and event.place then `_{event.place}` else ""
+	return `eventPity{suffix}`, `eventHatches{suffix}`
+end
 -- Every event the spec lists: the main `event` block first, then `events` in order.
 function Rules.events(config: any): { any }
 	local list = table.clone(config.events or {})

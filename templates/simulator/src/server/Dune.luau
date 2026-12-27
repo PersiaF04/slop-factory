@@ -47,6 +47,7 @@ function Dune.start(deps: Deps): any
 	local world = DuneWorld.build(rbx, deps.workspace, deps.lighting)
 	local quests = DuneQuests.start({
 		config = config,
+		rules = deps.rules,
 		eventQuests = deps.eventQuests,
 		economy = deps.economy,
 		remote = deps.remote,
