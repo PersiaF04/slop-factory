@@ -4171,12 +4171,14 @@ do
 	if qSync then
 		qSync.OnClientEvent:Connect(function(slates)
 			local done, total, claimable = 0, 0, 0
-			for _, rows in slates or {} do
-				for _, row in if type(rows) == "table" then rows else {} do
+			-- Each slate is {picks, progress, claimed}; QuestBoard.rows turns it into rows, as the
+			-- board does (indexing the slate itself hit its numbers and threw every sync).
+			for _, slate in if type(slates) == "table" then slates else {} do
+				for _, row in require(ReplicatedStorage.Simulator.QuestBoard).rows(slate) do
 					total += 1
 					if row.claimed then
 						done += 1
-					elseif (row.progress or 0) >= (row.goal or 1) then
+					elseif row.got >= (row.goal or 1) then
 						claimable += 1
 					end
 				end
