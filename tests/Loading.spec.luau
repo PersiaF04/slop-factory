@@ -90,4 +90,43 @@ return function(t)
 		t.expect(s.status.Text == "0%" and s.status.TextSize >= 14, "status line, phone-legible")
 		t.expect(s.card:FindFirstChildOfClass("UIStroke") ~= nil, "ink outline")
 	end)
+
+	t.test("cardScale grows the card on big screens and never shrinks it on phones", function()
+		local phone = Loading.cardScale({ X = 390, Y = 844 })
+		t.expect(phone == 1, `a 390 px phone keeps scale 1 ({phone})`)
+		t.expect(Loading.CARD[1] * phone <= 390 - 2 * 16, "with 16 px either side")
+		t.expect(Loading.cardScale({ X = 320, Y = 568 }) == 1, "never below 1: text stays 14+")
+		local tablet = Loading.cardScale({ X = 1024, Y = 768 })
+		t.expect(math.abs(tablet - 768 / 720) < 1e-9, `tablet grows with its short side ({tablet})`)
+		t.expect(Loading.cardScale({ X = 1920, Y = 1080 }) == 1.5, "1080p reaches the cap")
+		t.expect(Loading.cardScale({ X = 3440, Y = 1440 }) == Loading.MAX_SCALE, "ultrawide capped")
+		local screens = {
+			{ 390, 844 },
+			{ 844, 390 },
+			{ 1024, 768 },
+			{ 1920, 1080 },
+			{ 3440, 1440 },
+			{ 2560, 600 },
+			{ 3840, 2160 },
+		}
+		for _, v in screens do
+			local k = Loading.cardScale({ X = v[1], Y = v[2] })
+			local w, h = Loading.CARD[1] * k, (Loading.CARD[2] + Loading.SHADE_DROP) * k
+			t.expect(w <= v[1] * 0.9 and h <= v[2] * 0.8, `{v[1]}x{v[2]} fits ({w}x{h})`)
+		end
+		t.expect(Loading.cardScale({ X = 0, Y = 0 }) == 1, "an unsized gui reads 1")
+	end)
+
+	t.test("fit scales the card and its shade together and drops the shade with them", function()
+		local s = Loading.build(roblox, "Kite Rush", Loading.TIPS[1])
+		t.expect(#s.scales == 2, "one UIScale on the card, one on the shade")
+		t.expect(s.card:FindFirstChildOfClass("UIScale") == s.scales[1])
+		t.expect(s.shade:FindFirstChildOfClass("UIScale") == s.scales[2])
+		Loading.fit(roblox, s, { X = 1920, Y = 1080 })
+		t.expect(s.scales[1].Scale == 1.5 and s.scales[2].Scale == 1.5, "both at the cap")
+		t.expect(s.shade.Position.Y.Offset == Loading.SHADE_DROP * 1.5, "the drop scales too")
+		t.expect(s.shade.Position.Y.Scale == 0.5 and s.shade.Position.X.Scale == 0.5, "centred")
+		Loading.fit(roblox, s, { X = 390, Y = 844 })
+		t.expect(s.scales[1].Scale == 1 and s.shade.Position.Y.Offset == Loading.SHADE_DROP)
+	end)
 end
