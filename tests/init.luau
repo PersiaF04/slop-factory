@@ -355,6 +355,7 @@ local SPECS = {
 	Stories = require("./Stories.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
+	AssetsWorkflow = require("./AssetsWorkflow.spec"),
 	Publish = require("./Publish.spec"),
 	PublishBadges = require("./PublishBadges.spec"),
 	LuauExec = require("./LuauExec.spec"),
