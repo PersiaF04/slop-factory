@@ -1025,9 +1025,9 @@ Rules.JOURNEY_TEXT = {
 }
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
-	quests = "🎁 Quests", -- the present button: weeklies and challenges
+	quests = "Quests", -- the present button (its gift icon is #1194 art): weeklies and challenges
 	friends = "+%d%% (%d)", -- friend-multiplier chip: live bonus and friend count (#888)
-	journey = "🪁 Journey", -- the right-column opener for the Sky Journey card
+	journey = "Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",
 	equipped = "Your critters - %d/%d equipped, tap to equip",
@@ -1633,6 +1633,7 @@ Rules.DUNE_TEXT = {
 	train = "🌪️ Train",
 	back = "Back to Kite Rush",
 	backShort = "⬅ Kite Rush",
+	backSure = "Leave? ✓",
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
@@ -1926,6 +1927,7 @@ function Rules.hatchToast(config: any, playerName: string, petId: string): any
 		player = playerName,
 		item = Rules.petName(config, petId),
 		rarity = pet and pet.rarity or "",
+		id = petId, -- the banner draws its PetMeshes model
 	}
 end
 
