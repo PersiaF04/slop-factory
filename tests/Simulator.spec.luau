@@ -566,8 +566,8 @@ return function(t)
 		local taps = {}
 		for name, slot in Slots do
 			-- afk slots belong to the AFK place's own HUD (#972), dune slots to the dune
-			-- place's (#1017), never the main game's.
-			if slot.tap and not slot.afk and not slot.dune then
+			-- place's (#1017), never the main game's; dive slots show only mid-dive (#1167).
+			if slot.tap and not slot.afk and not slot.dune and not slot.dive then
 				table.insert(taps, name)
 			end
 		end

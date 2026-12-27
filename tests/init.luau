@@ -105,6 +105,7 @@ local SPECS = {
 	SimulatorDive = require("./SimulatorDive.spec"),
 	FakeUi = require("./FakeUi.spec"),
 	UiDivePaper = require("./UiDivePaper.spec"),
+	UiDiveRings = require("./UiDiveRings.spec"),
 	SimulatorGust = require("./SimulatorGust.spec"),
 	KiteRushPacing = require("./KiteRushPacing.spec"),
 	FirstHatch = require("./FirstHatch.spec"),

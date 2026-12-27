@@ -90,6 +90,17 @@ levelUp.text[2], levelUp.overlay, levelUp.group = 4, true, "front"
 -- and Journey while it shows: a kicker, the title and one line of description.
 local achievement = slot(0.72, 0.22, 0.5, 0.02, 0.5, 0, 30) -- "Hatch your first sky critter"
 achievement.text[2], achievement.overlay, achievement.group = 3, true, "front"
+-- Kite Dive (#1167): while diving, a speed and rings meter under the goal line and the Open
+-- kite button where Train sits (clear of the jump button); then the result card with the
+-- best-dive board. All front overlays: they draw over the HUD only during and after a dive.
+local diveMeter = slot(0.62, 0.06, 0.5, 0.36, 0.5, 0, 24) -- "Rings 6/6 · 140 studs/s"
+local diveFlare = slot(0.26, 0.16, 1, 0.7, 1, 1, 9) -- "Open kite"
+diveFlare.tap = true
+local diveCard = slot(0.6, 0.62, 0.5, 0.52, 0.5, 0.5, 24) -- "1. Playername1234 · 1150"
+diveCard.text[2] = 9 -- grade, rings, pay, the board title and its 5 rows
+for _, s in { diveMeter, diveFlare, diveCard } do
+	s.overlay, s.group, s.dive = true, "front", true
+end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
 local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles it"
 welcome.text[2], welcome.overlay, welcome.group = 6, true, "front"
@@ -171,6 +182,9 @@ return {
 	raidCard = raidCard,
 	levelUp = levelUp,
 	achievement = achievement,
+	diveMeter = diveMeter,
+	diveFlare = diveFlare,
+	diveCard = diveCard,
 	welcome = welcome,
 	-- Train: bottom-right, ABOVE the touch jump button (#1133), hung from its bottom-right.
 	train = train,
