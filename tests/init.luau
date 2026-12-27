@@ -129,6 +129,7 @@ local SPECS = {
 	RaidHud = require("./RaidHud.spec"),
 	UiRaidParty = require("./UiRaidParty.spec"),
 	HubBoards = require("./HubBoards.spec"),
+	HubLeaderboards = require("./HubLeaderboards.spec"),
 	UiRaidBar = require("./UiRaidBar.spec"),
 	CritterEgg = require("./CritterEgg.spec"),
 	CritterIndex = require("./CritterIndex.spec"),
