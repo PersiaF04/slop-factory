@@ -56,7 +56,8 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 
 	-- One RaidSync each: the shared state, the top of the party and the player's own rank.
 	local function send(players: { Player }, at: number)
-		if not deps.publish then
+		local push = deps.publish
+		if not push then
 			return
 		end
 		local state, list, top = self.state(at), ranked(), {}
@@ -69,7 +70,7 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 			local rank = table.find(list, p)
 			local mine = table.clone(state)
 			mine.me = if rank then { rank = rank, taps = taps[p] } else nil
-			deps.publish(p, mine)
+			push(p, mine)
 		end
 	end
 
