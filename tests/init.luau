@@ -202,6 +202,7 @@ local SPECS = {
 	StackTaps = require("./StackTaps.spec"),
 	UiActionTile = require("./UiActionTile.spec"),
 	KiteSail = require("./KiteSail.spec"),
+	UiKiteButton = require("./UiKiteButton.spec"),
 	UiActionStack = require("./UiActionStack.spec"),
 	UiActionGlow = require("./UiActionGlow.spec"),
 	UiPaperKit = require("./UiPaperKit.spec"),
@@ -426,6 +427,7 @@ local SPECS = {
 	UiStage = require("./UiStage.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
 	CoinBurst = require("./CoinBurst.spec"),
+	UiCoinFly = require("./UiCoinFly.spec"),
 	Effects = require("./Effects.spec"),
 	EffectsRow = require("./EffectsRow.spec"),
 	FxBudget = require("./FxBudget.spec"),
@@ -455,6 +457,8 @@ local SPECS = {
 	RareBanner = require("./RareBanner.spec"),
 	MiniMap = require("./MiniMap.spec"),
 	MapPins = require("./MapPins.spec"),
+	UiMiniMapCard = require("./UiMiniMapCard.spec"),
+	UiCompassStrip = require("./UiCompassStrip.spec"),
 }
 
 local passed, failed = 0, 0
