@@ -1,5 +1,6 @@
 -- Achievements (#1201): what a save earns, the silent seed, and the log order.
 local Achievements = require("../templates/simulator/src/shared/Achievements")
+local GoalIcons = require("../templates/simulator/src/shared/GoalIcons")
 local Config = require("../games/kite-rush/Config")
 
 local function shut(_: string): boolean
@@ -79,5 +80,27 @@ return function(t)
 		t.expect(map ~= nil and new[1] == "hatch:10", "a new feat syncs and toasts")
 		tracker.forget("ava")
 		t.expect(tracker.check("ava", data, 4) ~= nil, "a rejoin syncs again")
+	end)
+	t.test("the queue drops repeats and keeps the newest QUEUE", function()
+		local q = Achievements.queue()
+		Achievements.push(q, { "a", "b", "a" })
+		t.expect(#q == 2 and Achievements.pop(q) == "a", "first in, first out")
+		for i = 1, Achievements.QUEUE + 2 do
+			Achievements.push(q, { `x{i}` })
+		end
+		t.expect(#q == Achievements.QUEUE and q[#q] == `x{Achievements.QUEUE + 2}`, "capped")
+		t.expect(Achievements.pop({}) == nil, "an empty queue pops nothing")
+	end)
+
+	t.test("every medallion keeps its shapes on the coin, in Theme tokens", function()
+		for _, kind in { "badge", "egg", "rebirth", "zone" } do
+			local art = Achievements.art(kind)
+			t.expect(type(art.chit) == "string", `{kind} has a chit token`)
+			for _, piece in art.pieces do
+				local ex, ey = GoalIcons.extent(piece)
+				t.expect(piece.x - ex >= 0 and piece.x + ex <= 1, `{kind} fits across`)
+				t.expect(piece.y - ey >= 0 and piece.y + ey <= 1, `{kind} fits down`)
+			end
+		end
 	end)
 end
