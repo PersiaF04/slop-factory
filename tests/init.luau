@@ -28,6 +28,7 @@ local SPECS = {
 	Remote = require("./Remote.spec"),
 	Movement = require("./Movement.spec"),
 	Loading = require("./Loading.spec"),
+	UiCounter = require("./UiCounter.spec"),
 	Zones = require("./Zones.spec"),
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
