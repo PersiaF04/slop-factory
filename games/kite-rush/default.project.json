@@ -2,7 +2,7 @@
   "name": "kite-rush",
   "tree": {
     "$className": "DataModel",
-    "Workspace": { "$properties": { "StreamingEnabled": true, "StreamingTargetRadius": 512, "StreamingMinRadius": 128, "ModelStreamingMode": "Atomic" }, "KiteRushMap": { "$path": "map/KiteRushMap.rbxm" } },
+    "Workspace": { "$properties": { "StreamingEnabled": true, "StreamingTargetRadius": 512, "StreamingMinRadius": 128 }, "KiteRushMap": { "$path": "map/KiteRushMap.rbxm" } },
     "ReplicatedStorage": {
       "Framework": { "$path": "../../packages/framework/src" },
       "Vendor": { "$className": "Folder", "TopbarPlus": { "$path": "../../vendor/TopbarPlus" } },
