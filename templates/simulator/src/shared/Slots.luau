@@ -83,24 +83,33 @@ end
 local duneBar = slot(0.6, 0.06, 0.5, 0.02, 0.5, 0, 16) -- "🌶️ 123.4K Spice"
 local duneNotice = slot(0.92, 0.06, 0.5, 0.1, 0.5, 0, 34) -- "The Mega-Wurm is beaten! +4.5K Spice"
 local duneBoss = slot(0.8, 0.06, 0.5, 0.17, 0.5, 0, 28) -- "Mega-Wurm! 108/108 HP · 2:59"
-local duneBack = tap(0.42, 0.15, 0.5, 0.8, 17) -- "Back to Kite Rush"
-local duneQuests = tap(0.26, 0.15, 0.15, 0.62, 9) -- "📜 Quests"
-local duneShop = tap(0.26, 0.15, 0.15, 0.46, 9) -- "🛒 Shop"
-local duneCard = slot(0.94, 0.5, 0.5, 0.24, 0.5, 0, 30) -- a card's title; rows wrap and scroll
+-- Back sits small in the top-left corner under the boss line, off the character (#1164).
+local duneBack = tap(0.27, 0.15, 0.15, 0.39, 11) -- "⬅ Kite Rush"
+local duneShop = tap(0.26, 0.15, 0.15, 0.56, 9) -- "🛒 Shop"
+local duneQuests = tap(0.26, 0.15, 0.15, 0.72, 9) -- "📜 Quests"
+local duneCard = slot(0.94, 0.8, 0.5, 0.52, 0.5, 0.5, 30) -- over a dim backdrop; rows scroll
 local duneTrain = tap(0.3, 0.16, 0.5, 0.98, 8) -- "🌪️ Train"
 for _, s in { duneBar, duneNotice, duneBoss, duneBack, duneTrain, duneQuests, duneShop, duneCard } do
 	s.overlay, s.group, s.dune = true, "front", true
 end
 
+-- Balances: a 2x2 grid of pills as wide as the level bar above it, two rows of one pill each
+-- side ("1.6K Static").
+local bar = slot(0.44, 0.118, 0.02, 0.107, 0, 0, 14)
+bar.text[2] = 2
+-- One notice at a time, under Journey and beside the pills: two wrapped lines, as tall as them.
+local notice = slot(0.53, 0.118, 0.735, 0.107, 0.5, 0, 14)
+notice.text[2] = 2
+
 return {
-	bar = slot(0.64, 0.058, 0.02, 0.107, 0, 0, 27), -- "1.2K Breeze 12 Gems 3 Shards"
+	bar = bar,
 	journey = slot(0.4, 0.06, 0.78, 0.02, 0.5, 0, 17), -- "Windy Cliffs 72%"
 	-- Friend-multiplier chip (#888): over Combo beside Train — both are the multipliers.
 	friend = slot(0.24, 0.07, 0.73, 0.62, 1, 1, 9), -- "+20% (2)"
 	level = slot(0.45, 0.085, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": top, wide; taller for the bow tail under the text (#852)
 	-- One at a time: reveal, rare pulls, spin, away, daily, Gust Hour. A short pill, not a
 	-- full-width bar, so it leaves the middle of the screen to the character.
-	notice = slot(0.6, 0.058, 0.5, 0.167, 0.5, 0, 26),
+	notice = notice,
 	hint = line(0.227, 0.058), -- OnboardingHint
 	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill under the
 	-- goal line counts down to the next gift and shows the banked pot — narrower than a

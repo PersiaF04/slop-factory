@@ -63,6 +63,7 @@ local SPECS = {
 	SimulatorAfkHud = require("./SimulatorAfkHud.spec"),
 	Workshop = require("./Workshop.spec"),
 	SkyRings = require("./SkyRings.spec"),
+	KiteString = require("./KiteString.spec"),
 	TangleDuel = require("./TangleDuel.spec"),
 	SimulatorTangle = require("./SimulatorTangle.spec"),
 	SkyJourney = require("./SkyJourney.spec"),
@@ -92,6 +93,7 @@ local SPECS = {
 	DuneEvent = require("./DuneEvent.spec"),
 	SandPortal = require("./SandPortal.spec"),
 	RobloxCompile = require("./RobloxCompile.spec"),
+	HomePlace = require("./HomePlace.spec"),
 	DuneWorld = require("./DuneWorld.spec"),
 	DunePlace = require("./DunePlace.spec"),
 	DuneHud = require("./DuneHud.spec"),
@@ -305,6 +307,7 @@ local SPECS = {
 	UiMotion = require("./UiMotion.spec"),
 	UiLayers = require("./UiLayers.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
+	Effects = require("./Effects.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
 }
 
