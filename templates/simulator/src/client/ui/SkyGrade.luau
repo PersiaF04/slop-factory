@@ -10,6 +10,7 @@
 --   grade.to(3)                              -- ease toward band 3's sky
 local SkyGrade = {}
 
+SkyGrade.OWNED = "ZoneGrade" -- a place's own per-zone grade under Lighting
 SkyGrade.EPSILON = 1e-3 -- Atmosphere stores float32: a read-back within this is our own value
 
 export type Env = {
@@ -41,7 +42,9 @@ function SkyGrade.new(env: Env)
 	local g = {}
 	function g.to(i: number)
 		local a = env.lighting:FindFirstChildWhichIsA("Atmosphere")
-		if not a then
+		-- A place that grades its own zones (Kite Rush's ZoneSky makes Lighting.ZoneGrade) owns
+		-- the Atmosphere: two writers would fight, so this grade stands down.
+		if not a or env.lighting:FindFirstChild(SkyGrade.OWNED) then
 			return
 		end
 		-- A new Atmosphere, or a settled one not where we left it: that is the server's look now.

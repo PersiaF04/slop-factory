@@ -34,6 +34,8 @@ Motion.PRESET = table.freeze({
 	rest = preset(0.12, "Back", "Out", 1),
 	open = preset(0.18, "Back", "Out", 1, 0.85), -- 0.85 -> 1
 	close = preset(0.1, "Quad", "In", 0.85),
+	sheet = preset(0.18, "Quint", "Out"), -- a portrait bottom sheet slides up, or springs back (#1197)
+	sheetClose = preset(0.14, "Quad", "In"), -- and drops away
 	pulse = preset(0.14, "Back", "Out", 1, 1.15), -- a counter's 1.15 -> 1 bump
 	fade = preset(0.14, "Quad", "Out"),
 	scatter = preset(0.16, "Quad", "Out"), -- coins burst out, then
@@ -47,6 +49,14 @@ Motion.WORLD = table.freeze({
 	shake = preset(0.4, "Quad", "Out"), -- CameraFx noise wobble, fading
 	grade = preset(1.2, "Sine", "InOut"), -- the sky grade toward a new zone
 	hold = preset(1.6, "Linear", "In"), -- how long the zone card stays readable
+})
+-- The critter hatch reveal (#1140, shared/HatchReveal plans the beats): a ceremony, not a tap.
+Motion.HATCH = table.freeze({
+	brood = preset(0.45, "Sine", "InOut"), -- the egg swells and glows before it moves
+	rock = preset(0.16, "Sine", "InOut"), -- the first wobble swing; later ones come faster
+	tear = preset(0.2, "Quad", "Out"), -- the paper shell rips and its halves fly apart
+	burst = preset(0.3, "Back", "Out", 1, 0.4), -- the critter pops up from 0.4 to full size
+	linger = preset(1.4, "Linear", "In"), -- how long the reveal stays readable (common tier)
 })
 
 -- GuiButton.GuiState -> preset; GuiState covers mouse, touch and gamepad selection alike.
@@ -78,7 +88,9 @@ function Motion.new(env: Env)
 
 	function m.info(name: string): any
 		local p: Preset = assert(
-			(Motion.PRESET :: any)[name] or (Motion.WORLD :: any)[name],
+			(Motion.PRESET :: any)[name]
+				or (Motion.WORLD :: any)[name]
+				or (Motion.HATCH :: any)[name],
 			`Motion: no preset {name}`
 		)
 		local E = env.Enum
@@ -110,7 +122,7 @@ function Motion.new(env: Env)
 
 	-- Run a scale preset on `gui`'s MotionScale (from its `from` scale when it has one).
 	function m.scale(gui: any, name: string): any?
-		local p: Preset = (Motion.PRESET :: any)[name]
+		local p: Preset = (Motion.PRESET :: any)[name] or (Motion.HATCH :: any)[name]
 		assert(p and p.scale, `Motion: {name} is not a scale preset`)
 		local s = m.scaleOf(gui)
 		if p.from and m.enabled() then

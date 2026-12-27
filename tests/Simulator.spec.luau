@@ -571,16 +571,15 @@ return function(t)
 				table.insert(taps, name)
 			end
 		end
-		-- #778: Train, the four menus in the left column and Rebirth; #849 adds the quests
-		-- card's present button on the right; #852 lane E adds the journey card's kite
-		-- button under it; Fit holds each to 44 pt.
+		-- #778: Train and the four menus in the left column; #1206 gathers Rebirth, Quests
+		-- (#849) and Journey (#852 lane E) into the right-hand action stack; Fit holds each to
+		-- 44 pt, and shared/ActionStack each of the stack's tiles.
 		table.sort(taps)
-		local want =
-			"journeyButton,perksButton,petsButton,presentButton,rebirthButton,sessionButton,shopButton,train"
+		local want = "actionStack,perksButton,petsButton,sessionButton,shopButton,train"
 		t.expect(table.concat(taps, ",") == want, table.concat(taps, ","))
 		local _, menus = string.gsub(client, 'id = "menu:%a+"', "")
 		t.expect(menus == 4, `at most 4 menu buttons, got {menus}`)
-		for _, mount in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do
+		for _, mount in { "AccessibilityPanel", "StreakPanel" } do
 			local call = string.match(client, `{mount}%.mount%(([^\n]+)`) or ""
 			local host = string.match(client, "local host = ([^\n]+)") or ""
 			t.expect(
@@ -588,6 +587,10 @@ return function(t)
 				`{mount} opens from the menu, not its own button`
 			)
 		end
+		-- The leaderboards card (#1210) is a menu card: LeaderMount binds with menu = true.
+		local leaders = fs.readFile("templates/simulator/src/client/ui/LeaderMount.luau")
+		t.expect(string.find(client, "ui.LeaderMount).mount(", 1, true), "leaderboards mount")
+		t.expect(string.find(leaders, "\t\tmenu = true,\n\t}, function(state", 1, true), "menu")
 		t.expect(string.find(client, "Panels.exclusive(roots,", 1, true), "one panel at a time")
 	end)
 
@@ -684,7 +687,7 @@ return function(t)
 				taken[key] = true
 			end
 		end
-		for _, mount in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do
+		for _, mount in { "AccessibilityPanel", "StreakPanel" } do
 			local call = string.match(client, `{mount}%.mount%(([^\n]+)`) or ""
 			local host = string.match(client, "local host = ([^\n]+)") or ""
 			local passed = if string.find(call, ", host)", 1, true) then host else call
@@ -693,6 +696,12 @@ return function(t)
 				`{mount} binds keys`
 			)
 		end
+		local leaders = fs.readFile("templates/simulator/src/client/ui/LeaderMount.luau")
+		t.expect(
+			string.find(leaders, "Actions.bind(ContextActionService,", 1, true)
+				and string.find(leaders, "Enum.KeyCode.ButtonX", 1, true),
+			"the leaderboards card binds a key and a pad (#1210)"
+		)
 		t.expect(string.find(client, "Rules.MENU_KEYS[menu]", 1, true), "Shop and Index bind")
 		t.expect(
 			string.find(client, "\t\tmenu = true,\n\t}, function(state)", 1, true),
