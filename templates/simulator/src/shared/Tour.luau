@@ -92,10 +92,22 @@ function Tour.target(step: string?, open: { [string]: boolean }): string?
 end
 
 -- Where the hand goes for a target rect {x, y, w, h} on a `height`-tall layer: under it,
--- fingertip up, or over it, pointing down, when the target sits in the lower half.
-function Tour.place(rect: { x: number, y: number, w: number, h: number }, height: number)
+-- fingertip up, or over it, pointing down, when the target sits in the lower half. When `width`
+-- is passed, `x` is clamped within `[halfHand, width - halfHand]` so narrow screens never clip it.
+function Tour.place(
+	rect: { x: number, y: number, w: number, h: number },
+	height: number,
+	width: number?,
+	halfHand: number?
+)
 	local down = rect.y + rect.h / 2 > height / 2
-	return { x = rect.x + rect.w / 2, y = if down then rect.y else rect.y + rect.h, down = down }
+	local x = rect.x + rect.w / 2
+	if width and width > 0 then
+		local pad = math.min(halfHand or 24, width / 2)
+		x = math.clamp(x, pad, width - pad)
+	end
+	local y = math.clamp(if down then rect.y else rect.y + rect.h, 0, height)
+	return { x = x, y = y, down = down }
 end
 
 return Tour

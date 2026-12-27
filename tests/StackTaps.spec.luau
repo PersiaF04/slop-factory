@@ -18,6 +18,9 @@ local function rig(affordable: boolean)
 		ready = function(data)
 			return affordable and data.saved == true
 		end,
+		zoneReady = function(data)
+			return affordable and data.saved == true
+		end,
 	})
 	return taps, state
 end
@@ -41,6 +44,17 @@ return function(t)
 		local taps, state = rig(false)
 		taps.tap("p", { saved = true }, "rebirth")
 		t.expect(#state.events == 1 and state.events[1] == "ActionStackOpened=1", "no ready")
+	end)
+
+	t.test("the zone bar logs its own funnel, ready only from the save, throttled", function()
+		local taps, state = rig(true)
+		t.expect(taps.tap("p", { saved = true }, StackTaps.BAR), "logged")
+		t.expect(not taps.tap("p", { saved = true }, StackTaps.BAR), "too soon")
+		local got = table.concat(state.events, ",")
+		t.expect(got == "ZoneBarOpened=1,ZoneBarReady=1", got)
+		local short, shortState = rig(false)
+		short.tap("q", { saved = true }, StackTaps.BAR)
+		t.expect(table.concat(shortState.events, ",") == "ZoneBarOpened=1", "not ready, no ready")
 	end)
 
 	t.test("throttled per player and tile; unknown tiles and leavers drop", function()
