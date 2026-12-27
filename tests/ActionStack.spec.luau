@@ -17,36 +17,51 @@ local function clear(a: Layout.Rect, b: Layout.Rect): boolean
 end
 
 return function(t)
-	t.test("every screen: three tiles, 44 pt, labels fit, inside the block, apart", function()
-		for _, name in Fit.ORDER do
-			local r, _, s = block(name)
-			local cells, ok = ActionStack.cells(r.width, r.height, s.minText)
-			t.expect(ok and #cells == 3, `{name}: the stack fits`)
-			for i, c in cells do
-				t.expect(c.width >= ActionStack.minWidth(s.minText), `{name} {i}: label fits`)
-				t.expect(c.height >= ActionStack.MIN, `{name} {i}: 44 pt tall`)
-				t.expect(c.width <= ActionStack.MAX[1] * 2 + ActionStack.GAP, `{name} {i}: capped`)
-				t.expect(c.height <= ActionStack.MAX[2], `{name} {i}: capped tall`)
-				t.expect(c.x >= -1e-6 and c.y >= -1e-6, `{name} {i}: inside the block`)
-				t.expect(c.x + c.width <= r.width + 1e-6 and c.y + c.height <= r.height + 1e-6)
-				for j = i + 1, #cells do
-					t.expect(clear(c, cells[j]), `{name}: tiles {i} and {j} apart`)
+	-- Four tiles since Friends joined the column (Persia, 12-27), on the landscape screens the
+	-- game shows (shared/Orientation): the upright phone and tablet never happen.
+	t.test(
+		"every landscape screen: four tiles, 44 pt, labels fit, inside the block, apart",
+		function()
+			for _, name in Fit.ORDER do
+				local v = Fit.SCREENS[name].viewport
+				if v.Y > v.X then
+					continue
+				end
+				local r, _, s = block(name)
+				local cells, ok = ActionStack.cells(r.width, r.height, s.minText)
+				t.expect(
+					ok and #cells == #ActionStack.ORDER and #cells == 4,
+					`{name}: the stack fits`
+				)
+				for i, c in cells do
+					t.expect(c.width >= ActionStack.minWidth(s.minText), `{name} {i}: label fits`)
+					t.expect(c.height >= ActionStack.MIN, `{name} {i}: 44 pt tall`)
+					t.expect(
+						c.width <= ActionStack.MAX[1] * 2 + ActionStack.GAP,
+						`{name} {i}: capped`
+					)
+					t.expect(c.height <= ActionStack.MAX[2], `{name} {i}: capped tall`)
+					t.expect(c.x >= -1e-6 and c.y >= -1e-6, `{name} {i}: inside the block`)
+					t.expect(c.x + c.width <= r.width + 1e-6 and c.y + c.height <= r.height + 1e-6)
+					for j = i + 1, #cells do
+						t.expect(clear(c, cells[j]), `{name}: tiles {i} and {j} apart`)
+					end
 				end
 			end
 		end
-	end)
+	)
 
-	t.test("a row when wide; two columns on a portrait phone, Rebirth across the top", function()
+	t.test("a column when tall, a row when wide; Friends at the top of the column", function()
 		local r, _, s = block("landscape")
-		local row = ActionStack.cells(r.width, r.height, s.minText)
-		t.expect(row[1].y == row[2].y and row[2].y == row[3].y, "landscape: one row")
-		t.expect(row[1].x < row[2].x and row[2].x < row[3].x, "in Rebirth, Quests, Journey order")
-		t.expect(math.abs(row[3].x + row[3].width - r.width) < 1e-6, "hugs the right edge")
-		r, _, s = block("phone")
-		local wrap = ActionStack.cells(r.width, r.height, s.minText)
-		t.expect(wrap[1].y < wrap[2].y and wrap[2].y == wrap[3].y, "portrait: 1 over 2")
-		t.expect(math.abs(wrap[1].width - (wrap[3].x + wrap[3].width - wrap[2].x)) < 1e-6)
-		t.expect(math.abs(wrap[3].y + wrap[3].height - r.height) < 1e-6, "sits on Train")
+		local col = ActionStack.cells(r.width, r.height, s.minText)
+		t.expect(ActionStack.ORDER[1] == "friends", "Friends, Rebirth, Quests, Journey")
+		for i = 2, #col do
+			t.expect(col[i].x == col[1].x and col[i].y > col[i - 1].y, `landscape: tile {i} below`)
+		end
+		t.expect(math.abs(col[1].x + col[1].width - r.width) < 1e-6, "hugs the right edge")
+		t.expect(math.abs(col[#col].y + col[#col].height - r.height) < 1e-6, "on the block's foot")
+		local row = ActionStack.cells(400, 60, s.minText)
+		t.expect(row[1].y == row[2].y and row[1].x < row[2].x, "a wide block is one row")
 	end)
 
 	t.test("on phones the stack keeps off the world centre, right of it", function()

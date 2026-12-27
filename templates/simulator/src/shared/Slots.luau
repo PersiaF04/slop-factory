@@ -29,14 +29,10 @@ local function tap(w: number, h: number, x: number, y: number, chars: number): a
 	return s
 end
 
--- A full-width measured line (#722): Fit fails it when its 40 characters clip or overlap.
-local function line(y: number, h: number?): any
-	return slot(0.9, h or 0.06, 0.5, y, 0.5, 0, 40)
-end
-
--- The left menu column, top to bottom: 44 pt tall even on a landscape phone.
+-- The left menu block, two tiles a row: 44 pt tall even on a landscape phone.
 local function menu(i: number): any
-	return tap(0.2, 0.145, 0.12, 0.49 + (i - 1) * 0.16, 8) -- "Critters"
+	local col, row = (i - 1) % 2, (i - 1) // 2
+	return tap(0.102, 0.18, 0.07 + col * 0.11, 0.38 + row * 0.195, 8) -- "Critters"
 end
 
 -- The right-hand action stack (#1206): one block of Rebirth, Quests and Journey tiles between the
@@ -46,16 +42,14 @@ local stack = ActionStack.SLOT
 local actionStack = slot(stack.size[1], stack.size[2], stack.pos[1], stack.pos[2], 1, 1, 7)
 actionStack.tap = true
 
--- Train hangs from its bottom-right corner at 0.7 of the safe area: clear of the jump button
--- on every touch screen (tests/SimulatorLayout.spec.luau models it).
-local train = slot(0.26, 0.16, 1, 0.7, 1, 1, 5)
-train.tap = true
+-- Train at the bottom centre, left of the jump button (tests/SimulatorLayout.spec.luau).
+local train = tap(0.28, 0.16, 0.5, 0.975, 5)
 
 -- The goal line: one goal, the next thing to do (GoalRail shows the first of its slots).
-local goals = slot(0.6, 0.058, 0.5, 0.286, 0.5, 0, 26) -- "Buy Bigger Kite Lv 16"; the fill shows progress
+local goals = slot(0.5, 0.058, 0.5, 0.286, 0.5, 0, 26) -- "Buy Bigger Kite Lv 16"; the fill shows progress
 goals.step, goals.count = { 0, 0.065 }, 1
 -- Retention strip (#1564): live playtime gift, spin, streak and quest goals, clear of every rail and thumb zone.
-local retention = slot(0.38, 0.075, 0.42, 0.35, 0.5, 0, 14)
+local retention = slot(0.38, 0.075, 0.44, 0.35, 0.5, 0, 14)
 
 -- The open menu card and the zone pop-up draw over the HUD and share the front. A card is
 -- 0.92 of the safe area (client/ui/Layers.PANEL, capped at 520 px) and scrolls when short.
@@ -85,7 +79,7 @@ toast.text[2], toast.overlay, toast.group = 2, true, "front"
 -- The Patchwork raid HUD (#1189): the Iron Sovereign's boss card (name and clock, health bar,
 -- a 2x2 party grid) under the goal line between the side columns, and the victory / defeat
 -- card centred. Both only show around a raid, so they draw over the HUD as front overlays.
-local raidBoss = slot(0.54, 0.24, 0.5, 0.35, 0.5, 0, 22) -- "The Iron Sovereign 2:59"
+local raidBoss = slot(0.4, 0.19, 0.5, 0.8, 0.5, 1, 22) -- "The Iron Sovereign 2:59"
 raidBoss.text[2], raidBoss.overlay, raidBoss.group = 3, true, "front"
 local raidCard = slot(0.62, 0.42, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap a shield pad to join"
 raidCard.text[2], raidCard.overlay, raidCard.group = 3, true, "front"
@@ -106,10 +100,10 @@ levelUp.text[2], levelUp.overlay, levelUp.group = 4, true, "front"
 local achievement = slot(0.72, 0.22, 0.5, 0.02, 0.5, 0, 30) -- "Hatch your first sky critter"
 achievement.text[2], achievement.overlay, achievement.group = 3, true, "front"
 -- Kite Dive (#1167): while diving, a speed and rings meter under the goal line and the Open
--- kite button where Train sits (clear of the jump button); then the result card with the
+-- kite button on Train's spot (bottom centre, clear of the column); then the result card with the
 -- best-dive board. All front overlays: they draw over the HUD only during and after a dive.
 local diveMeter = slot(0.62, 0.06, 0.5, 0.36, 0.5, 0, 24) -- "Rings 6/6 · 140 studs/s"
-local diveFlare = slot(0.26, 0.16, 1, 0.7, 1, 1, 9) -- "Open kite"
+local diveFlare = slot(0.28, 0.16, 0.5, 0.975, 0.5, 1, 9) -- "Open kite", on Train's spot
 diveFlare.tap = true
 local diveCard = slot(0.6, 0.62, 0.5, 0.52, 0.5, 0.5, 24) -- "1. Playername1234 · 1150"
 diveCard.text[2] = 9 -- grade, rings, pay, the board title and its 5 rows
@@ -167,23 +161,17 @@ end
 
 -- Balances: a 2x2 grid of pills as wide as the level bar above it, two rows of one pill each
 -- side ("1.6K Static").
-local bar = slot(0.44, 0.118, 0.02, 0.107, 0, 0, 14)
-bar.text[2] = 2
+local bar = slot(0.45, 0.065, 0.02, 0.107, 0, 0, 14)
 -- One notice at a time, under Journey and beside the pills: two wrapped lines, as tall as them.
-local notice = slot(0.53, 0.118, 0.735, 0.107, 0.5, 0, 14)
+local notice = slot(0.27, 0.118, 0.8, 0.107, 1, 0, 14)
 notice.text[2] = 2
 -- Event chips (#1188): Rush, Gust Hour and the boost timers, a right-hung stack under the
 -- notice, clear of the pills and above Rebirth. A front overlay like the toast: up only while
 -- a boost or event runs (or starts within 5 min), it may sit over the hint and goal lines' ends.
-local chips = slot(0.47, 0.057, 1, 0.229, 1, 0, 20) -- icon + "Breeze x2" + "1:02:03"
-chips.step, chips.count, chips.overlay, chips.group = { 0, 0.058 }, 2, true, "front"
--- The HUD minimap (#1200): on touch screens a compass strip low in the middle, where Quests and
--- Journey were (#1206), between the rail and the jump button and over the AFK banner; on desktop
--- and console (no jump button) a paper map card in the bottom-right corner under Train. Neither
--- takes a tap. `desktop` marks the card as never drawn on a touch screen.
-local compass = slot(0.52, 0.075, 0.5, 0.79, 0.5, 0, 10) -- the tape + "1.2K studs"
-local minimap = slot(0.24, 0.23, 1, 1, 1, 1, 10) -- the card over its "1.2K studs" chip
-minimap.desktop = true
+local chips = slot(0.235, 0.057, 0.655, 0.9, 0, 1, 20) -- icon + "Breeze x2" + "1:02:03"
+chips.step, chips.count, chips.overlay, chips.group = { 0, -0.065 }, 2, true, "front"
+-- No HUD minimap or compass strip in the simulator (Persia, 12-26: clutter); the dune place
+-- passes its own duneCompass slot to client/MiniMapHud.
 
 return {
 	bar = bar,
@@ -195,20 +183,18 @@ return {
 	-- full-width bar, so it leaves the middle of the screen to the character.
 	notice = notice,
 	chips = chips,
-	compass = compass,
-	minimap = minimap,
-	hint = line(0.227, 0.058), -- OnboardingHint
+	hint = slot(0.5, 0.058, 0.5, 0.227, 0.5, 0, 40), -- OnboardingHint: between the two tile columns
 	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill low in the
 	-- middle counts down to the next gift and shows the banked pot — narrower than a line,
 	-- so it clears the menu rail and the jump button, and the world centre stays clear (#1206).
-	afkBanner = slot(0.5, 0.06, 0.5, 0.9, 0.5, 0, 22), -- "AFK +1.2K · gift 14:59"
+	afkBanner = slot(0.5, 0.06, 0.5, 0.62, 0.5, 0, 22), -- "AFK +1.2K · gift 14:59"
 	goals = goals,
 	retention = retention,
 	shopButton = menu(1),
 	petsButton = menu(2),
 	sessionButton = menu(3),
 	perksButton = menu(4),
-	actionStack = actionStack, -- Rebirth, Quests and Journey (#1206)
+	actionStack = actionStack, -- Friends, Rebirth, Quests and Journey (#1206)
 	panel = panel,
 	sheet = sheet,
 	unlock = unlock,
@@ -226,9 +212,9 @@ return {
 	diveFlare = diveFlare,
 	diveCard = diveCard,
 	welcome = welcome,
-	-- Train: bottom-right, ABOVE the touch jump button (#1133), hung from its bottom-right.
+	-- Train: the bottom centre (Persia, 12-27).
 	train = train,
-	combo = slot(0.24, 0.07, 0.73, 0.7, 1, 1, 9), -- "Combo x25", beside Train
+	combo = slot(0.15, 0.065, 0.655, 0.975, 0, 1, 9), -- "Combo x25", beside Train
 	afkNotice = afkNotice,
 	afkClock = afkClock,
 	afkRate = afkRate,

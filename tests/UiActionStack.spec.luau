@@ -53,14 +53,12 @@ return function(t)
 		stack.add("rebirth", "Rebirth", function() end)
 		stack.add("quests", "Quests", function() end)
 		t.expect(stack.tiles[1].name == "rebirth" and stack.tiles[3].name == "journey")
-		stack.root.AbsoluteSize = rbx.Vector2.new(146, 136) -- a portrait phone
+		stack.root.AbsoluteSize = rbx.Vector2.new(146, 250) -- the landscape phone's tall column
 		log.watch()
 		local top, low = stack.tiles[1].wrap, stack.tiles[2].wrap
-		t.expect(
-			math.abs(top.Size.X.Scale - 1) < 1e-6 and top.Position.Y.Scale == 0,
-			"Rebirth on top"
-		)
-		t.expect(low.Position.Y.Scale > 0.5 and low.Size.X.Scale < 0.5, "two below")
+		t.expect(math.abs(top.Size.X.Scale - 1) < 1e-6, "Rebirth spans the column") -- 12-27 column
+		t.expect(low.Position.Y.Scale > top.Position.Y.Scale, "Quests below it")
+		t.expect(math.abs(low.Position.X.Scale - top.Position.X.Scale) < 1e-6, "one column")
 		stack.root.AbsoluteSize = rbx.Vector2.new(281, 60) -- turned to landscape
 		log.watch()
 		t.expect(top.Position.Y.Scale == low.Position.Y.Scale, "one row")

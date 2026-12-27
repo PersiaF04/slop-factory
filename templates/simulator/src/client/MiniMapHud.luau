@@ -12,7 +12,6 @@ local Simulator = ReplicatedStorage:WaitForChild("Simulator")
 local Config = require(Simulator.Config)
 local MiniMap = require(Simulator.MiniMap)
 local Rules = require(Simulator.Rules)
-local Slots = require(Simulator.Slots)
 local Theme = require(Simulator.Theme)
 local Device = require(ReplicatedStorage.Framework.device.Device)
 local Fit = require(ReplicatedStorage.Framework.device.Fit)
@@ -21,16 +20,18 @@ local MiniMapHud = {}
 
 MiniMapHud.LIFTS = table.freeze({ Thermal = true, Updraft = true }) -- the dune's and the Sky Lift's
 
--- `slot` places a strip somewhere else on every device: the dune place's own HUD passes its own.
-function MiniMapHud.mount(env: any, hud: Instance, remotes: Instance, slot: any?)
+-- `slot` places the strip on every device: the dune place's own HUD passes its own. The
+-- simulator HUD has no minimap slot now (Persia, 12-26), so a slot is required.
+function MiniMapHud.mount(env: any, hud: Instance, remotes: Instance, slot: any)
+	assert(slot, "MiniMapHud.mount: pass the strip's slot")
 	local me, read = Players.LocalPlayer, Device.read()
-	local strip = slot ~= nil or read.touch
+	local strip = true
 	local deps = { rbx = env.rbx, theme = Theme, motion = env.motion, text = MiniMap.TEXT }
 	deps.phone = read.smallScreen
 	local view: any = if strip
 		then require(script.Parent.ui.CompassStrip).new(deps)
 		else require(script.Parent.ui.MiniMapCard).new(deps)
-	Fit.apply(view.frame, slot or (if strip then Slots.compass else Slots.minimap)).Parent = hud
+	Fit.apply(view.frame, slot).Parent = hud
 	local shown = remotes:FindFirstChild("MiniMapShown")
 	if shown and shown:IsA("RemoteEvent") then
 		shown:FireServer(if strip then "strip" else "card")
