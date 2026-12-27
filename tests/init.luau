@@ -33,6 +33,7 @@ local SPECS = {
 	Emblems = require("./Emblems.spec"),
 	UiPaperIcon = require("./UiPaperIcon.spec"),
 	UiStoreCard = require("./UiStoreCard.spec"),
+	UiStorePage = require("./UiStorePage.spec"),
 	UiTicketArt = require("./UiTicketArt.spec"),
 	UiPaperPanel = require("./UiPaperPanel.spec"),
 	Zones = require("./Zones.spec"),
