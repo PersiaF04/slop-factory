@@ -30,6 +30,12 @@ local KiteTiers = require(ReplicatedStorage.Simulator.KiteTiers)
 local TIERS, tierFor, perksFor = KiteTiers.TIERS, KiteTiers.tierFor, KiteTiers.perksFor
 local glideFor = KiteTiers.glideFor
 local Config = require(ReplicatedStorage.Simulator.Config)
+-- The sail's flutter and the tail's wave in the wind (#1217), gated by the template's Motion gate.
+local flutter = {
+	rules = require(ReplicatedStorage.Simulator.KiteFlutter),
+	wind = require(ReplicatedStorage.Simulator.KiteString).wind,
+	world = require(script.Parent:WaitForChild("Client"):WaitForChild("KiteWorld")),
+}
 local Rules = require(ReplicatedStorage.Simulator.Rules)
 local function eventOf(player) -- the spec event kite this player flies (#981), keyed on id
 	return KiteTiers.eventKite(Config, player:GetAttribute("EventKite"))
@@ -1108,7 +1114,7 @@ end
 Players.PlayerAdded:Connect(track)
 
 RunService.RenderStepped:Connect(function(dt)
-	local t = os.clock()
+	local t, still = os.clock(), not flutter.world.juice()
 	for player, kite in kites do
 		local root = kite.root
 		if not (root and root.Parent and kite.model and kite.model.Parent) then
@@ -1141,7 +1147,12 @@ RunService.RenderStepped:Connect(function(dt)
 			me:SetAttribute("KiteAt", kite.pos) -- local only: Sky Rings checks it against each ring
 		end
 		local facing = CFrame.lookAt(kite.pos, root.Position + Vector3.new(0, 4, 0))
-		local body = facing * CFrame.Angles(math.rad(-20), 0, math.rad(math.sin(t * 2 + seed) * 10))
+		-- The wind eases, so a streak's jump or break swells the flutter instead of popping it.
+		local gust = flutter.wind(player:GetAttribute("GustCombo"), nil)
+		kite.wind = if kite.wind then kite.wind + (gust - kite.wind) * math.min(dt * 2, 1) else gust
+		local pitch, yaw = flutter.rules.sail(t, seed, kite.wind, still)
+		local roll = if still then 0 else math.rad(math.sin(t * 2 + seed) * 10)
+		local body = facing * CFrame.Angles(math.rad(-20) + pitch, yaw, roll)
 		for _, p in kite.parts do
 			local o = p:GetAttribute("Offset")
 			if o then
@@ -1158,7 +1169,7 @@ RunService.RenderStepped:Connect(function(dt)
 		local tipY = if kite.dragon then 0 else -2.9
 		local tip = body * CFrame.new(0, tipY * scale, if kite.dragon then 1.8 * scale else 0)
 		for i, bow in kite.tail do
-			local wave = math.sin(t * 4 - i * 0.8 + seed) * 0.6 * i
+			local wave = flutter.rules.tail(t, i, seed, kite.wind, still)
 			local base = bow:GetAttribute("Base") or bow.Size
 			bow:SetAttribute("Base", base)
 			local shrink = if kite.dragon then (1 - i * 0.07) else 1

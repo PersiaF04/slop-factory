@@ -82,6 +82,8 @@ Analytics.CUSTOM = {
 	"PadCardOpened",
 	"PadBackClosed",
 	"MiniMapShown",
+	"ZoneGateUnlock", -- the hub's zone gates (#1193): a buy, or a flight, asked at a gate
+	"ZoneGateTravel",
 }
 -- Each session also logs 1 to the band its length falls in (`upTo` seconds, exclusive), so the
 -- nightly verdict (tools/analytics) can count bounces before 180 s and find the median band.

@@ -1,0 +1,18 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "Body",
+      "className": "MeshPart",
+      "properties": {
+        "MeshId": "rbxassetid://100374812897821",
+        "TextureID": "rbxassetid://127527872137820",
+        "Size": [14.451, 11.693, 12.0],
+        "Anchored": true,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false
+      }
+    }
+  ]
+}
