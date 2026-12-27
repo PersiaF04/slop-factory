@@ -1672,11 +1672,12 @@ if duneView and portalFloor then
 end
 
 -- Island dressing (#1168): a hand-built map's islands get layered cliffs and waterfalls, inside
--- each island's model so the Patchwork Sky below tilts them with it.
+-- each island's model so the Patchwork Sky below tilts them with it; then the zone gates.
 for _, map in workspace:GetChildren() do
 	if map ~= world.root and map:IsA("Model") and map:FindFirstChild("Zones") then
 		local plaza = if hasArcade then { { x = arcade.X, z = arcade.Z } } else nil
 		require(script.IslandDress).dress(map.Zones, rbx, MapKit, spec.slug or "simulator", plaza)
+		require(script.GateWorld).start(map, Config, rbx, plaza) -- the hub's zone gates (#1193)
 	end
 end
 
