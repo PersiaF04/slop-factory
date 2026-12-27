@@ -36,18 +36,25 @@ function WelcomeCard.new(env: Env, o: { theme: any, rules: any })
 	})
 	local ink = Theme.textOn(t, "paper")
 	local away = P.text(body, "body", ink, 1)
-	local kicker = P.text(body, "label", ink, 2)
+	local streak = P.text(body, "label", ink, 2)
+	streak.Name, streak.Visible = "Streak", false
+	local kicker = P.text(body, "label", ink, 3)
+	for _, line in { away, streak, kicker } do
+		line.Size = UDim2.fromScale(1, 0.11)
+	end
 	-- The number row: the Counter centred, the x2 stamp pinned to its right edge.
 	local row = P.new("Frame", body, {
 		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 0.26),
-		LayoutOrder = 3,
+		Size = UDim2.fromScale(1, 0.25),
+		LayoutOrder = 4,
 	})
 	local counter = env.counter()
 	counter.frame.Size, counter.frame.Parent = UDim2.fromScale(1, 1), row
 	local stamp, x2 = P.stamp(row)
-	local caption = P.text(body, "label", ink, 4)
-	local button = P.button(body, 5)
+	local caption = P.text(body, "label", ink, 5)
+	caption.Size = UDim2.fromScale(1, 0.11)
+	local button = P.button(body, 6)
+	button.Size = UDim2.fromScale(0.7, 0.22)
 	local unpress = motion.press(button)
 
 	local gen, sent, onClaim, unbind = 0, false, nil :: (() -> ())?, nil :: (() -> ())?
@@ -74,6 +81,7 @@ function WelcomeCard.new(env: Env, o: { theme: any, rules: any })
 		gen += 1
 		onClaim = claimed
 		away.Text, kicker.Text, button.Text = plan.away, plan.kicker, plan.button
+		streak.Text, streak.Visible = plan.streak or "", plan.streak ~= nil
 		x2.Text, caption.Text, caption.Visible =
 			plan.stamp or "", plan.caption or "", plan.caption ~= nil
 		stamp.Visible, sent = false, false
