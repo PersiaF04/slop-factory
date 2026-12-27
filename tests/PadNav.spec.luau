@@ -67,5 +67,12 @@ return function(t)
 			t.expect(string.find(view, needle, 1, true), needle)
 		end
 		t.expect(not string.find(view, "RenderStepped", 1, true), "no per-frame work")
+		local tag = fs.readFile("templates/simulator/src/client/ui/PadPrompts.luau")
+		t.expect(string.find(view, "PadPrompts", 1, true), "PadNav pins the prompt tag")
+		for _, needle in
+			{ "PreferredInput", "GetImageForKeyCode", "Rules.TEXT[p.text]", "MinTextSize = 14" }
+		do
+			t.expect(string.find(tag, needle, 1, true), needle)
+		end
 	end)
 end
