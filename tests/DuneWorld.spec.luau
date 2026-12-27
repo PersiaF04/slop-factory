@@ -1,6 +1,7 @@
 -- The Endless Dune-Cloud's world (#1017): every mesa has a thermal that rides past its top, and
 -- the code-built island stays a small, anchored part budget with its sky.
 local DuneWorld = require("../templates/simulator/src/server/DuneWorld")
+local Enum = require("@lune/roblox").Enum
 
 local function fakeRbx()
 	local made = {}
@@ -72,4 +73,25 @@ return function(t)
 			t.expect(count.Sky == 1 and count.Atmosphere == 1 and lighting.ClockTime > 18)
 		end
 	)
+	t.test("no solid rock or dune buries the spawn or the Desert Chosen", function()
+		local roblox = require("@lune/roblox")
+		local game = roblox.Instance.new("DataModel")
+		local world =
+			DuneWorld.build(roblox, game:GetService("Workspace"), game:GetService("Lighting"))
+		local n = DuneWorld.NPC
+		local keep = { { 0, 3, 0 }, { n[1], 3, n[3] } } -- the spawn pad and the NPC, standing height
+		for _, part in world.island:GetChildren() do
+			if part:IsA("BasePart") and part.CanCollide and part.Shape == Enum.PartType.Ball then
+				local at, r = part.CFrame.Position, part.Size.X / 2
+				for _, spot in keep do
+					local gap = math.sqrt(
+						(at.X - spot[1]) ^ 2 + (at.Y - spot[2]) ^ 2 + (at.Z - spot[3]) ^ 2
+					)
+					t.expect(gap > r + 3, `{part.Name} covers ({spot[1]}, {spot[3]})`)
+				end
+			end
+		end
+		local belly = world.island:FindFirstChild("Belly")
+		t.expect(belly.CFrame.Position.Y + belly.Size.Y / 2 <= -4, "the belly stays under the sand")
+	end)
 end

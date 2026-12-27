@@ -1174,19 +1174,21 @@ local function carrier(root: BasePart): LinearVelocity
 end
 -- Spice-Wind thermals (#1017): a glider inside one of the dune place's glowing columns rides
 -- it up (the island model streams Persistent, so its thermals are always here to read).
-local function updraft(pos: Vector3): boolean
+-- It returns the top of the column the root is in, or nil.
+local function updraft(pos: Vector3): number?
 	local dune = workspace:FindFirstChild("DuneCloud")
 	for _, column in if dune then dune:GetChildren() else {} do
 		if column.Name == "Thermal" and column:IsA("BasePart") then
 			local top = column:GetAttribute("Top") or 0
 			local at = column.Position
 			if Rules.inThermal(pos, at.X, at.Z, top, column.Size.Y / 2) then
-				return true
+				return top
 			end
 		end
 	end
-	return false
+	return nil
 end
+local riding = {} -- Rules.thermalLift's memory: the last column and how long its lift carries
 RunService:BindToRenderStep("KiteGlide", Enum.RenderPriority.Input.Value + 1, function()
 	local character = me.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -1225,6 +1227,7 @@ RunService:BindToRenderStep("KiteGlide", Enum.RenderPriority.Input.Value + 1, fu
 		else look.Unit
 	-- ease toward glide speed so a turn banks instead of snapping
 	local next = flat:Lerp(heading * glide.speed, 0.08)
-	local rise = if updraft(root.Position) then Rules.THERMAL.lift else -glide.sink
+	local lifted = Rules.thermalLift(riding, updraft(root.Position), root.Position.Y, os.clock())
+	local rise = if lifted then Rules.THERMAL.lift else -glide.sink
 	pull.VectorVelocity = Vector3.new(next.X, rise, next.Z)
 end)

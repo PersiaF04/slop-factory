@@ -44,8 +44,11 @@ function Wurm.new(config: any, Rules: any, deps: Deps)
 	end
 
 	-- Everyone still here survived it: hitters, and the rest who stayed, are paid by the rules.
+	-- Settled when the eruption's window ends, beaten or not: whoever is in the server then
+	-- survived it and is paid, so leaving right after the win forfeits nothing but the pay.
+	local unsettled = false
 	local function finish(won: boolean)
-		live, outcome = false, if won then "defeated" else "burrowed"
+		live, unsettled, outcome = false, false, if won then "defeated" else "burrowed"
 		for _, p in deps.players() do
 			local spice, minutes = Rules.wurmReward(event, hits[p] or 0, won)
 			if spice > 0 or minutes > 0 then
@@ -55,7 +58,7 @@ function Wurm.new(config: any, Rules: any, deps: Deps)
 				deps.progress(p, "wurmHits", hits[p])
 			end
 		end
-		if deps.ended then
+		if deps.ended and not won then
 			deps.ended(outcome :: string)
 		end
 	end
@@ -67,13 +70,14 @@ function Wurm.new(config: any, Rules: any, deps: Deps)
 		local wurm = event.wurm
 		if phase == "erupt" and at // wurm.every ~= window then
 			window, live, outcome, hits, rings = at // wurm.every, true, nil, {}, {}
+			unsettled = false
 			hp = Rules.wurmHp(event, #deps.players())
 			max = hp
 			if deps.spawn then
 				deps.spawn(hp)
 			end
-		elseif phase ~= "erupt" and live then
-			finish(false)
+		elseif phase ~= "erupt" and (live or unsettled) then
+			finish(unsettled) -- a win waits for the window's end; a live Wurm burrows
 		end
 		phase = self.state(at).phase
 		if phase ~= lastPhase then
@@ -93,8 +97,11 @@ function Wurm.new(config: any, Rules: any, deps: Deps)
 		rings[player][ring] = at
 		hits[player] = (hits[player] or 0) + 1
 		hp -= 1
-		if hp <= 0 then
-			finish(true)
+		if hp <= 0 then -- beaten now; the pay waits for the eruption's end (see finish)
+			live, unsettled, outcome = false, true, "defeated"
+			if deps.ended then
+				deps.ended("defeated")
+			end
 		end
 		publish(at)
 		return true
