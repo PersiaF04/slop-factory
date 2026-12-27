@@ -90,9 +90,9 @@ pullBanner.text[2], pullBanner.overlay, pullBanner.group = 2, true, "front"
 -- Tangle duels (#852 G): the swinging-marker bar both tangled players tap, over the HUD.
 local tangleBar = slot(0.6, 0.12, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap when it's centred!"
 tangleBar.overlay, tangleBar.group = true, "front"
--- The level-up celebration (#1185): badge, ribbon and two reward chips mid-screen for under
--- 2 s, a front overlay on the FX layer; tapping it skips.
-local levelUp = slot(0.8, 0.62, 0.5, 0.48, 0.5, 0.5, 27) -- "New kite: Giant Rubber Duck"
+-- The level-up celebration (#1185): badge, ribbon and two reward chips under the top bars for
+-- under 2 s (smaller and higher since Persia's 12-27 round), a front overlay; tapping it skips.
+local levelUp = slot(0.55, 0.42, 0.5, 0.12, 0.5, 0, 27) -- "New kite: Giant Rubber Duck"
 levelUp.text[2], levelUp.overlay, levelUp.group = 4, true, "front"
 -- Achievement toasts (#1201): a slim paper card hanging from the top centre, over the counters
 -- and Journey while it shows: a kicker, the title and one line of description.
@@ -164,18 +164,19 @@ local bar = slot(0.45, 0.065, 0.02, 0.107, 0, 0, 14)
 -- One notice at a time, under Journey and beside the pills: two wrapped lines, as tall as them.
 local notice = slot(0.27, 0.118, 0.8, 0.107, 1, 0, 14)
 notice.text[2] = 2
--- Event chips (#1188): Rush, Gust Hour and the boost timers, a right-hung stack under the
--- notice, clear of the pills and above Rebirth. A front overlay like the toast: up only while
+-- Event chips (#1188): Rush, Gust Hour and the boost timers, a stack under the menu tiles on the
+-- left, clear of the thumbstick, Train and the jump button (Persia, 12-27: the Rush chip sat
+-- over the jump button beside Train). A front overlay like the toast: up only while
 -- a boost or event runs (or starts within 5 min), it may sit over the hint and goal lines' ends.
-local chips = slot(0.235, 0.057, 0.655, 0.9, 0, 1, 20) -- icon + "Breeze x2" + "1:02:03"
-chips.step, chips.count, chips.overlay, chips.group = { 0, -0.065 }, 2, true, "front"
+local chips = slot(0.235, 0.057, 0.02, 0.585, 0, 0, 20) -- icon + "Breeze x2" + "1:02:03"
+chips.step, chips.count, chips.overlay, chips.group = { 0, 0.06 }, 2, true, "front"
 -- No HUD minimap or compass strip in the simulator (Persia, 12-26: clutter); the dune place
 -- passes its own duneCompass slot to client/MiniMapHud.
 
 return {
 	bar = bar,
 	journey = slot(0.4, 0.06, 0.78, 0.02, 0.5, 0, 17), -- "Windy Cliffs 72%"
-	level = slot(0.45, 0.085, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": top, wide; taller for the bow tail under the text (#852)
+	level = slot(0.45, 0.07, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": top, wide; taller for the bow tail under the text (#852)
 	-- One at a time: reveal, rare pulls, spin, away, daily, Gust Hour. A short pill, not a
 	-- full-width bar, so it leaves the middle of the screen to the character.
 	notice = notice,
@@ -184,7 +185,7 @@ return {
 	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill low in the
 	-- middle counts down to the next gift and shows the banked pot — narrower than a line,
 	-- so it clears the menu rail and the jump button, and the world centre stays clear (#1206).
-	afkBanner = slot(0.5, 0.06, 0.5, 0.62, 0.5, 0, 22), -- "AFK +1.2K · gift 14:59"
+	afkBanner = slot(0.48, 0.06, 0.5, 0.62, 0.5, 0, 22), -- "AFK +1.2K · gift 14:59"
 	goals = goals,
 	retention = retention,
 	shopButton = menu(1),
@@ -211,7 +212,6 @@ return {
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,
-	combo = slot(0.15, 0.065, 0.655, 0.975, 0, 1, 9), -- "Combo x25", beside Train
 	afkNotice = afkNotice,
 	afkClock = afkClock,
 	afkRate = afkRate,

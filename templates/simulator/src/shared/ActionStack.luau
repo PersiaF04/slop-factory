@@ -17,7 +17,7 @@ ActionStack.ORDER = table.freeze({ "friends", "rebirth", "quests", "journey" })
 -- The block in the safe area (device/Fit's slot shape): hung from its bottom-right corner just
 -- above the touch jump button, its top under the Journey bar.
 ActionStack.SLOT = table.freeze({
-	size = table.freeze({ 0.17, 0.625 }), -- four 44 pt tiles in a column on a landscape phone
+	size = table.freeze({ 0.17, 0.61 }), -- four 44 pt tiles, a gap under the Journey bar (12-27)
 	pos = table.freeze({ 0.985, 0.712 }), -- its foot above the touch jump button, phone and tablet
 	anchor = table.freeze({ 1, 1 }),
 })
@@ -25,7 +25,7 @@ ActionStack.SLOT = table.freeze({
 ActionStack.CENTRE = table.freeze({ 0.375, 0.3, 0.625, 0.75 })
 ActionStack.MIN = 44 -- pt: Layers.MIN_TOUCH
 ActionStack.MAX = table.freeze({ 180, 76 }) -- a tile's largest width and height, px
-ActionStack.GAP = 6 -- px between tiles
+ActionStack.GAP = 4 -- px between tiles
 ActionStack.CHARS = 7 -- the longest label in characters ("Rebirth", "Journey")
 ActionStack.GLYPH, ActionStack.PAD = 0.6, 4 -- device/Fit's text metrics
 ActionStack.DOT_CAP = 9 -- a dot reads "9+" past this

@@ -1340,6 +1340,19 @@ local journeyText = make("TextLabel", {
 	ZIndex = 3,
 }, journey)
 make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
+if not zoneRoute then -- the plain bar still opens Journey on a tap, as the route did (#1205)
+	local journeyTap = make("TextButton", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		ZIndex = 5,
+	}, journey)
+	journeyTap.Activated:Connect(function()
+		if env.openJourney then
+			env.openJourney()
+		end
+	end)
+end
 -- Per-zone HUD accents (#1214): the journey bar and its bows take the zone's tokens and
 -- cross-fade with the sky on a zone change.
 env.zoneHud = require(script.ui.ZoneHud).mount({
@@ -1351,7 +1364,11 @@ env.zoneHud = require(script.ui.ZoneHud).mount({
 	Color3 = Color3,
 })
 env.zoneHud.add(journey, "BackgroundColor3", "skyDeep")
-env.zoneHud.add(journeyText, "TextColor3", "text")
+-- White in the lighter weight with a thin ink edge, like the other HUD text (Persia, 12-27).
+journeyText.TextColor3 = Color3.new(1, 1, 1)
+journeyText.FontFace = Font.new(journeyText.FontFace.Family, Enum.FontWeight.Medium)
+local journeyEdge = journeyText:FindFirstChildOfClass("UIStroke") :: UIStroke
+journeyEdge.Thickness = 1.5 -- Ui.ink's 2 px read as bold
 if zoneRoute then -- the zone bar as a kite route (#1205): emblem, kite string, next zone's preview
 	local Route = require(ReplicatedStorage.Simulator.ZoneRoute)
 	local view = require(script.ui.ZoneRoute).new(env, {
@@ -1425,10 +1442,12 @@ else
 		levelFill.Size = UDim2.fromScale(progress, 1)
 	end
 end
+-- The level disc sits inside the bar's left end, a little taller than the bar: nothing crosses
+-- the safe area, so it is never cut (Persia, 12-27).
 local levelDisc = make("TextLabel", {
-	Size = UDim2.fromScale(1, 1.5),
+	Size = UDim2.fromScale(1, 1.25),
 	SizeConstraint = Enum.SizeConstraint.RelativeYY,
-	AnchorPoint = Vector2.new(0.5, 0.5),
+	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.fromScale(0, 0.5), -- device-check: ignore (inside a slot-placed card)
 	BackgroundColor3 = Color3.fromHex(env.theme.accent),
 	TextScaled = true,
@@ -1671,7 +1690,7 @@ local shopActions = section(shop, 1)
 local session = Rules.session() -- this session's confirmed gains, for the summary panel
 -- Momentum (#1203): the server's Train combo as a paper chit beside Train that heats, punches,
 -- shakes every 5th level and at the cap (a Feedback wow), drains a timer ring and tips away.
-do -- scoped: frees top-level local registers (Luau allows 200)
+if Rules.COMBO.hud then -- off in Kite Rush: Auto already says it (Persia, 12-27)
 	env.comboMeter = require(script.ui.ComboMeter).new(
 		{ rbx = env.rbx, motion = motion, fx = env.fx, tweens = env.tweens, delay = task.delay },
 		{
@@ -1693,7 +1712,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end,
 		}
 	)
-	Fit.apply(env.comboMeter.root, Slots.combo)
+	Fit.apply(env.comboMeter.root, (Slots :: any).combo) -- no slot while `hud` is off
 	env.comboMeter.root.Parent = gui
 	player:GetAttributeChangedSignal("Combo"):Connect(function()
 		env.comboMeter.set(player:GetAttribute("Combo"))

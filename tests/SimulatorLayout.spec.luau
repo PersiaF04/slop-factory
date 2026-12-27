@@ -18,6 +18,18 @@ local function jump(v: Layout.Vec): Layout.Rect
 	return { x = v.X - dx, y = v.Y - dy, width = size, height = size }
 end
 
+-- Where client/ui/JumpSkin moves it (12-27): centred under the action column, at the stock
+-- height. The column's centre in viewport px; the PlayerModule's size and height are kept.
+local function placedJump(screen: string): Layout.Rect
+	local v = Fit.SCREENS[screen].viewport
+	local s = Fit.SCREENS[screen]
+	local a = Layout.safeArea(s.viewport, s.topLeft, s.bottomRight)
+	local col = Fit.rect(Slots.actionStack, a, 1)
+	local j = jump(v)
+	j.x = col.x + col.width / 2 - j.width / 2
+	return j
+end
+
 local function overlaps(a: Layout.Rect, b: Layout.Rect): boolean
 	local w = math.min(a.x + a.width, b.x + b.width) - math.max(a.x, b.x)
 	local h = math.min(a.y + a.height, b.y + b.height) - math.max(a.y, b.y)
@@ -32,11 +44,12 @@ local function area(name: string): Layout.Rect
 end
 
 return function(t)
-	t.test("no main-HUD slot covers the touch jump button", function()
+	t.test("no main-HUD slot covers the touch jump button, where JumpSkin puts it", function()
 		for _, screen in TOUCH do
-			local j = jump(Fit.SCREENS[screen].viewport)
+			local j = placedJump(screen)
 			for name, slot in Slots :: any do
-				if slot.overlay or slot.desktop then
+				-- The event chips are an overlay but stay up for minutes: they count (12-27).
+				if (slot.overlay or slot.desktop) and slot ~= Slots.chips then
 					continue -- cards and pop-ups close; AFK and dune HUDs are their own places;
 					-- the desktop minimap card (#1200) is never drawn on a touch screen
 				end
@@ -56,6 +69,10 @@ return function(t)
 			t.expect(math.abs(mid) < 1, `{screen}: Train is centred`)
 			t.expect(r.y + r.height >= a.y + a.height * 0.95, `{screen}: Train is on the bottom`)
 			t.expect(r.x + r.width <= j.x, `{screen}: Train is left of the jump button`)
+			t.expect(
+				r.x + r.width <= placedJump(screen).x,
+				`{screen}: and of where JumpSkin puts it`
+			)
 			t.expect(Slots.train.tap and r.height >= Layers.MIN_TOUCH, `{screen}: 44 pt Train`)
 		end
 	end)

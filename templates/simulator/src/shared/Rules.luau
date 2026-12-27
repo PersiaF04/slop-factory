@@ -700,7 +700,8 @@ end
 -- Momentum (#295 compulsion loop): Train taps in a row build a combo, +COMBO.step a level up to
 -- COMBO.max (+50%); a gap longer than COMBO.window seconds drops it back to 1. Auto Train never
 -- builds it: the combo rewards hands-on play. Server-side only; the client just shows it.
-Rules.COMBO = { window = 1.5, step = 0.025, max = 21 }
+-- `hud` shows the ComboMeter chip beside Train; Kite Rush hides it (12-27), the bonus stays.
+Rules.COMBO = { window = 1.5, step = 0.025, max = 21, hud = false }
 Rules.COMBO_TEXT = "Combo x%d"
 function Rules.combo(level: number?, last: number?, now: number): number
 	if level and last and now - last <= Rules.COMBO.window then

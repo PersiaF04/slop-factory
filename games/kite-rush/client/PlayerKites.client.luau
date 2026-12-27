@@ -882,7 +882,31 @@ local function line(y, h, size)
 end
 local toastName, toastPerk = line(8, 30, 22), line(40, 26, 18)
 local toastSeq = 0
-local function showToast(tier)
+-- One moment at a time (Persia, 12-27): while the level-up card holds the screen, a kite it
+-- already names needs no toast of its own; any other waits until the card closes.
+local function levelUpCard(): GuiObject?
+	local fx = me.PlayerGui:FindFirstChild("SimulatorFX")
+	local card = fx and fx:FindFirstChild("LevelUp")
+	return if card and card:IsA("GuiObject") and card.Visible then card else nil
+end
+local function namedBy(card: GuiObject, name: string): boolean
+	for _, d in card:GetDescendants() do
+		if d:IsA("TextLabel") and string.find(d.Text, name, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+local showToast
+local function announce(tier)
+	local card = levelUpCard()
+	if not card then
+		showToast(tier)
+	elseif not namedBy(card, tier.name) then
+		task.delay(0.5, announce, tier)
+	end
+end
+function showToast(tier)
 	toastSeq += 1
 	local seq = toastSeq
 	toastName.Text, toastPerk.Text = `New kite! {tier.name}`, tier.perk
@@ -1068,7 +1092,7 @@ local function track(player)
 					applyPerks(humanoid)
 				end
 				if grew then
-					showToast(tier)
+					announce(tier)
 				end
 			end
 		end
