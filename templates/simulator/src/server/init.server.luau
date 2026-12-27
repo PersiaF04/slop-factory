@@ -547,6 +547,7 @@ if inDune then
 			Enum = Enum,
 		},
 		workspace = workspace,
+		terrain = workspace.Terrain,
 		lighting = game:GetService("Lighting"),
 		players = Players,
 		saves = saves,
