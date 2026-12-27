@@ -70,4 +70,39 @@ return function(t)
 		local bar = Playtest.BAR
 		t.expect(bar.firstReward == 30 and bar.firstWow == 180 and bar.nextGoal == 120)
 	end)
+
+	t.test(
+		"onboarding bars check first reward (10 s), hatch (60 s), zone (300 s) and return skip",
+		function()
+			local bot = {
+				step = function(_, now)
+					local out = {}
+					if now >= 2 then
+						table.insert(out, "reward")
+					end
+					if now >= 15 then
+						table.insert(out, "hatch")
+					end
+					if now >= 240 then
+						table.insert(out, "zone")
+					end
+					return out
+				end,
+				goals = function()
+					return { next = 10, long = "Windy Cliffs" }
+				end,
+			}
+			local m = Playtest.run(bot, 300, 1)
+			t.expect(m.firstReward == 2 and m.firstHatch == 15 and m.firstZone == 240)
+			t.expect(#Playtest.checkOnboarding(m, true) == 0, "all four onboarding bars met")
+			local bad = Playtest.checkOnboarding(
+				{ firstReward = 11, firstHatch = 61, firstZone = 301, blindSeconds = 0, fails = 0 },
+				false
+			)
+			t.expect(bad[1] == "first reward at 11 s (bar 10 s)", bad[1])
+			t.expect(bad[2] == "first hatch at 61 s (bar 60 s)", bad[2])
+			t.expect(bad[3] == "first zone at 301 s (bar 300 s)", bad[3])
+			t.expect(bad[4] == "tour not skipped on return", bad[4])
+		end
+	)
 end

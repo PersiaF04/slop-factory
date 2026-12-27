@@ -8,6 +8,8 @@ local FakeUi = require("./FakeUi")
 local Slots = require("../templates/simulator/src/shared/Slots")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local roblox = require("@lune/roblox")
+local Icons = require("../templates/simulator/src/shared/Icons")
+local IconArt = require("../templates/simulator/src/client/ui/IconArt")
 
 local function rig()
 	local rbx, made, instance = FakeUi.world()
@@ -32,6 +34,12 @@ local function rig()
 			scale = function(_, preset)
 				w.pulses += if preset == "pulse" then 1 else 0
 			end,
+			enabled = function()
+				return true
+			end,
+			tween = function(_, name)
+				w.wobbled = name == "pulse"
+			end,
 		},
 		Actions = {
 			bind = function(_, name, spec, fn)
@@ -43,6 +51,8 @@ local function rig()
 		},
 		cas = {},
 		Paper = DivePaper,
+		iconArt = IconArt,
+		icons = Icons,
 		flare = function()
 			w.flares += 1
 		end,
@@ -67,6 +77,16 @@ return function(t)
 		t.expect(not w.button.Visible and w.bound.DiveFlare == nil, "disarmed")
 	end)
 
+	t.test("the glide medallion pokes off the button's corner, capped in size (#1199)", function()
+		local w = rig()
+		local glide = w.button:FindFirstChild("Glide")
+		t.expect(glide and glide.AnchorPoint == roblox.Vector2.new(0.3, 0.3), "on the corner")
+		t.expect(glide.SizeConstraint == roblox.Enum.SizeConstraint.RelativeYY, "square off height")
+		local cap = glide:FindFirstChildOfClass("UISizeConstraint")
+		t.expect(cap and cap.MaxSize.X == DivePaper.BADGE, "never chunky on a tall portrait button")
+		t.expect(glide.ZIndex == 3, "drawn over the label")
+	end)
+
 	t.test("the button or a key sends the flare once a dive", function()
 		local w = rig()
 		w.flare.arm()
@@ -88,7 +108,7 @@ return function(t)
 		w.flare.cue(false)
 		w.flare.cue(true)
 		w.flare.cue(true)
-		t.expect(w.pulses == 1, "once on the way in")
+		t.expect(w.pulses == 1 and w.wobbled, "once on the way in, the glide medallion wobbling")
 		w.flare.cue(false)
 		w.flare.cue(true)
 		t.expect(w.pulses == 2, "again after leaving and coming back")
