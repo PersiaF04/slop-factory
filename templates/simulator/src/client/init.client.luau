@@ -2565,7 +2565,9 @@ end
 if Config.social and Config.social.friendBonus then -- the friends boost chip (#1212)
 	-- Drawn as the action column's Friends tile (Persia, 12-27): the chip runs unparented and
 	-- hands the tile its text; a tap on the tile is the chip's own invite.
+	-- The tile is gamepad-selectable only once Roblox says invites can open (Devin, #1562).
 	local friendsTile, chip
+	local invitable = false
 	chip = require(script.ui.FriendsChip).mount({
 		env = env,
 		theme = require(ReplicatedStorage.Simulator.Theme),
@@ -2584,9 +2586,16 @@ if Config.social and Config.social.friendBonus then -- the friends boost chip (#
 				friendsTile = env.stack("friends", text, function()
 					chip.invite()
 				end)
+				friendsTile.button.Selectable = invitable
 			end
 			if friendsTile then
 				friendsTile.label.Text = text
+			end
+		end,
+		onInvite = function(can: boolean)
+			invitable = can
+			if friendsTile then
+				friendsTile.button.Selectable = can
 			end
 		end,
 		phone = Device.read().smallScreen,
