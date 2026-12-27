@@ -813,7 +813,11 @@ task.spawn(function()
 				end
 				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
-			player:SetAttribute("EggRestricted", eggIsPaid and policy.restricted(player))
+			local barred = eggIsPaid and policy.restricted(player)
+			if barred and player:GetAttribute("EggRestricted") ~= true then -- once a session (#1208)
+				analytics.custom(player, "PaidRandomRestricted", 1)
+			end
+			player:SetAttribute("EggRestricted", barred)
 			onboarding.tick(player)
 			local data = saves.get(player)
 			if data then -- catch the tour up on steps done another way, then save where it is
@@ -1177,6 +1181,8 @@ local rbx = {
 	Vector2 = Vector2,
 	NumberRange = NumberRange,
 	NumberSequence = NumberSequence,
+	UDim = UDim,
+	Font = Font,
 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
 local InsertService = game:GetService("InsertService")
