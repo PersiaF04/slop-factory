@@ -186,6 +186,7 @@ collection:
     - { id: the_string, name: The String Itself, rarity: Mythic, value: 5000000, bonus: 32000, zone: final }
     # Gift-only critters (#888): `exclusive` keeps them out of every egg, Sky Rings and the sets.
     - { id: giftwrap_gecko, name: Giftwrap Gecko, rarity: Legendary, value: 500, bonus: 3, exclusive: true }
+    - { id: sunday_sunkite, name: Seventh Sky Sunkite, rarity: Mythic, value: 20000, bonus: 25, exclusive: true }
   # Index milestones (#888): indexing `at` distinct critters pays the milestone's breeze
   # multiplier and extra critter slots; the Index card shows all three with progress.
   milestones:
@@ -197,6 +198,11 @@ collection:
 egg: { name: Breeze Egg, currency: Breeze, cost: 500, first: 40 }
 # The daily streak in egg-sized steps (day 1 is a free egg), paid by framework LiveOps.
 liveops: { streak: { currency: Breeze, rewards: [500, 500, 1000, 1000, 1500, 1500, 2500] } }
+# The countdown board at spawn (#888): the Tempest weekend is the next update. Add the Roblox
+# Experience Event's `eventId` once it exists, and the board offers its Notify Me prompt.
+nextUpdate: { name: "The Iron Sovereign's Tempest", at: 1799431200 }
+# Day 7 of the streak also gives the gift-only Mythic kite critter, once a save (#888).
+streakGift: { day: 7, pet: sunday_sunkite }
 # Sky Rings (#852): a 5-ring trail every minute for 20 s; each ring pays 20 Trains, x2 for all five.
 rings: { every: 60, open: 20, count: 5, radius: 8, pay: 20, full: 2, rare: 0.05 }
 # Tangle duels (#852): kites within 6 studs tangle; the tap nearest the centre wins 5 Trains.
@@ -262,6 +268,10 @@ spawn:
 # Each Bigger Kite adds +20% training; prices climb 20% a level and reset on rebirth.
 upgrade: { name: Bigger Kite, cost: 25, growth: 1.2, bonus: 0.2 }
 inventory: { capacity: 50, slots: 3 }
+# MEGA HURRICANE (#888): every 5 to 10 minutes the whole server is lifted 120 studs for 45 s
+# of x5 Breeze while 6 storm eggs fall (a free hatch of your best egg at +2 luck); the
+# countdown starts 15 s ahead. "Skip the wait" (below) starts the next one early.
+hurricane: { name: MEGA HURRICANE, gap: [300, 600], warn: 15, lasts: 45, boost: 4, lift: 120, eggs: 6, luck: 2 }
 # Friends in the server boost training 10% each (up to 3); an invite pays both players Gems once.
 social:
   friendBonus: { perFriend: 0.1, maxFriends: 3 }
@@ -278,6 +288,8 @@ monetization:
     - { id: 3753046757, name: 2x Luck 15m, price: 29, priceReason: "Persia's approved price (2026-12-26)", grant: { action: boost, boost: luck, seconds: 900 } }
     - { id: 3753046768, name: Breeze Crate, price: 49, grant: { action: crate, seconds: 600 } }
     - { id: 3753046772, name: Raid Revive, price: 25, grant: { action: raidRevive } }
+    # #888 plan, pending (id 0: the Catalogue skips it until it is created on Roblox).
+    - { id: 0, name: Skip the Wait, price: 29, priceReason: "Persia's #888 plan (R$29)", grant: { action: skipHurricane } }
   passes:
     - { id: 2133435754, name: Double Breeze, price: 199, perk: { bonus: 1 } }
     - { id: 2133253918, name: Auto Train, price: 99, perk: { autoTrain: true } }
@@ -295,6 +307,8 @@ monetization:
     - { id: 2134198377, name: Zone Warp, price: 99, perk: { warp: true } }
     - { id: 2134102583, name: Double Static, price: 199, perk: { eventCurrency: 1 } }
     - { id: 2133641293, name: Rainbow Trail, price: 79, priceReason: "Persia's approved price (2026-12-26)", perk: { cosmetic: rainbowTrail } }
+    # #888 plan, pending (id 0, never owned until it is created on Roblox): every egg tap opens 3.
+    - { id: 0, name: Triple Egg Open, price: 199, perk: { tripleHatch: true } }
 badges:
   - { id: firstHatch, badgeId: 3390112025135953, name: First Hatch, description: Hatch your first sky critter, on: hatch }
 # Weekend event (#981): the Iron Sovereign stitches the islands into the Patchwork Sky.

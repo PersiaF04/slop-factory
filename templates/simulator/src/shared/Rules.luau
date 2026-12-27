@@ -308,6 +308,42 @@ function Rules.equipSlots(
 	return config.inventory.slots + rebirthSlots + passSlots + (indexSlots or 0)
 end
 
+-- MEGA HURRICANE (#888, spec `hurricane`, optional: read untyped): a storm starts `gap`
+-- seconds (a server roll between gap[1] and gap[2]) after the last one ends, is announced
+-- `warn` seconds ahead and lasts `lasts`. While on it adds `boost` to Breeze (the `event`
+-- source), lifts everyone and rains storm eggs. The server publishes workspace attributes
+-- HurricaneAt (the next or current storm's start, unix seconds) and HurricaneEnds; the HUD's
+-- countdown reads them. "Skip the wait" (product action skipHurricane) moves HurricaneAt to now.
+Rules.STORM_EGG_TRAINS = 40 -- a storm egg's Breeze (in trains) for a player who can't roll one
+Rules.HURRICANE_TEXT = { warn = "%s in %ds!", on = "%s! x%s %s — %ds left" }
+function Rules.hurricane(config: any): any?
+	return (config :: any).hurricane
+end
+function Rules.hurricaneGap(config: any, roll: number): number
+	local gap = (Rules.hurricane(config) :: any).gap
+	return math.floor(gap[1] + roll * (gap[2] - gap[1]))
+end
+-- "calm", "warn" (inside the announcement), "on" or "over" for a storm starting at `at`.
+function Rules.hurricanePhase(config: any, at: number, now: number): string
+	local h: any = Rules.hurricane(config)
+	if now >= at + h.lasts then
+		return "over"
+	end
+	return if now >= at then "on" elseif now >= at - h.warn then "warn" else "calm"
+end
+-- The banner the HUD shows, nil while calm or over.
+function Rules.hurricaneBanner(config: any, at: number, now: number): string?
+	local h: any, phase = Rules.hurricane(config), Rules.hurricanePhase(config, at, now)
+	if phase == "warn" then
+		return string.format(Rules.HURRICANE_TEXT.warn, h.name, at - now)
+	elseif phase == "on" then
+		local left = at + h.lasts - now
+		local mult = string.format("%.2f", h.boost + 1):gsub("%.?0+$", "") -- x5, x1.5: exact
+		return string.format(Rules.HURRICANE_TEXT.on, h.name, mult, config.train.currency, left)
+	end
+	return nil
+end
+
 -- Rebirth Rocket (`rebirthGain`): a rebirth counts 1 + gain. The count stays whole (zone gates,
 -- milestone perks and the OrderedDataStore board need it) and the fraction carries over in
 -- data.rebirthCarry, so 0.5 adds 1 then 2. Returns the rebirths to add beyond the framework's 1.
@@ -356,8 +392,9 @@ end
 function Rules.hatchReveal(seconds: number, fast: boolean): number
 	return seconds * (if fast then Rules.HATCH.fast else 1)
 end
-function Rules.hatchCount(triple: boolean?, fast: boolean): number
-	return if triple and fast then Rules.HATCH.triple else 1
+-- Fast Hatch owners may ask for three; a Triple Egg Open owner (#888, `trio`) gets three a tap.
+function Rules.hatchCount(triple: boolean?, fast: boolean, trio: boolean?): number
+	return if (triple and fast) or trio then Rules.HATCH.triple else 1
 end
 
 -- An egg is a paid random item when its currency can be bought with Robux (a product grants it).
@@ -1811,8 +1848,9 @@ end
 
 -- Playtime gifts (#888, spec `playtime`, optional: read untyped): a grid of slots that open at
 -- `at` minutes of this session; each pays its reward once a session. The session's state is
--- server-only, { started = server seconds, claimed = { [slot] = true } }: GiftSync sends it to
--- the HUD, which counts down from workspace:GetServerTimeNow(); ClaimGift(slot) is the intent.
+-- server-only, { started = server seconds, claimed = { [slot] = true } }: GiftSync sends the
+-- HUD { started, claimed = { slot, ... } } (Gifts.view, also the GiftsStarted / GiftsClaimed
+-- attributes), counted down from workspace:GetServerTimeNow(); ClaimGift(slot) is the intent.
 -- A reward is { trains } (Breeze through the gain path), { currency, amount }, { boost,
 -- minutes }, { spin } (extra wheel spins) or { pet } (an `exclusive` critter).
 function Rules.gifts(config: any): { any }
@@ -1833,6 +1871,73 @@ function Rules.claimGift(config: any, session: any, slot: number, now: number): 
 	end
 	session.claimed[slot] = true
 	return Rules.gifts(config)[slot].reward
+end
+
+-- Spawn boards (#888): the friend-multiplier sign, the top-3 statues (the rebirth board's
+-- podium) and the next-update countdown (spec `nextUpdate`, optional: read untyped). The
+-- server writes the board text; it also sets workspace attributes NextUpdateAt (unix second)
+-- and NextUpdateEvent (the Experience Event id, when the spec names one) and parents a
+-- ProximityPrompt named NotifyMe to the board: the client answers its PromptTriggered with
+-- SocialService:PromptRSVPToEventAsync(NextUpdateEvent), which only a client may call.
+Rules.BOARD_TEXT = {
+	friend = "+%s%% %s for each friend in this server (up to %d)",
+	update = "Next update: %s",
+	out = "Out now!",
+	notify = "Notify Me",
+	statue = "#%d %s",
+}
+function Rules.nextUpdate(config: any): any?
+	return (config :: any).nextUpdate
+end
+-- Time left to `at`: "2d 03:04:05", "03:04:05", or Rules.BOARD_TEXT.out once it has passed.
+function Rules.countdown(at: number, now: number): string
+	local left = math.floor(at - now)
+	if left <= 0 then
+		return Rules.BOARD_TEXT.out
+	end
+	local clock = string.format("%02d:%02d:%02d", left // 3600 % 24, left // 60 % 60, left % 60)
+	return if left >= 86400 then `{left // 86400}d {clock}` else clock
+end
+-- The friend sign's text, nil when the spec has no friend bonus.
+function Rules.friendSign(config: any): string?
+	local bonus = config.social and config.social.friendBonus
+	if not bonus then
+		return nil
+	end
+	-- The exact percentage: 0.1 reads "10", 0.005 reads "0.5" (never rounded to a whole one).
+	local each = string.format("%.4f", bonus.perFriend * 100):gsub("%.?0+$", "")
+	return string.format(Rules.BOARD_TEXT.friend, each, config.train.currency, bonus.maxFriends)
+end
+-- The podium: the board's first three entries by rank, for the three statues.
+function Rules.podium(entries: { any }): { any }
+	local top = {}
+	for _, entry in entries do
+		if entry.rank >= 1 and entry.rank <= 3 then
+			top[entry.rank] = entry
+		end
+	end
+	return top
+end
+
+-- The streak gift (#888, spec `streakGift`, optional: read untyped): the exclusive pet a save
+-- earns once on reaching streak `day`. Marks the save and returns the pet id, else nil.
+function Rules.streakGift(config: any, data: any, streak: number): string?
+	local gift = (config :: any).streakGift
+	if not gift or streak < gift.day or data.streakGift then
+		return nil
+	end
+	data.streakGift = true
+	return gift.pet
+end
+-- Grants the streak gift into `inventory`: the pet id once it lands, else nil. A full
+-- inventory unmarks the save, so the next day's claim tries again.
+function Rules.grantStreakGift(config: any, inventory: any, data: any, streak: number): string?
+	local pet = Rules.streakGift(config, data, streak)
+	if pet and not inventory:add(data, pet) then
+		data.streakGift = nil
+		return nil
+	end
+	return pet
 end
 
 -- Spawn perks (#888, spec `spawn`, optional: read untyped). Both grant a timed boost through
@@ -1937,6 +2042,15 @@ function Rules.actions(
 		raidRevive = function(player, data)
 			if hooks.raidOn and hooks.raidOn() then
 				return true -- the server puts the player back on the deck (RaidServer.revive)
+			end
+			return crate(player, data, Rules.REVIVE_REFUND)
+		end,
+		-- Skip the Wait (#888): the whole server's next MEGA HURRICANE starts now (`live`
+		-- hook skipHurricane, which never yields and says whether a storm took it); bought
+		-- mid-storm it queues one more. Where no storm runs it is a Breeze Crate's refund.
+		skipHurricane = function(player, data)
+			if hooks.skipHurricane and hooks.skipHurricane() then
+				return true
 			end
 			return crate(player, data, Rules.REVIVE_REFUND)
 		end,

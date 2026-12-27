@@ -81,6 +81,7 @@ local PETS = {
 	{ "cosmos_drake", "Legendary", "final" },
 	{ "the_string", "Mythic", "final" },
 	{ "giftwrap_gecko", "Legendary" }, -- the 30-minute playtime gift (#888), in no egg
+	{ "sunday_sunkite", "Mythic" }, -- the streak day 7 gift (#888), in no egg
 }
 
 return function(t)

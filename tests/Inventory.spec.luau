@@ -45,6 +45,21 @@ return function(t)
 		t.expect(table.find(inventory:bonuses(data), 2) ~= nil, "stored power")
 	end)
 
+	t.test(
+		"an equipped id this build doesn't know counts nothing (a newer build's save, #888)",
+		function()
+			local inventory = Inventory.new({ collection = collection, capacity = 10, slots = 2 })
+			local data = {
+				inventory = {
+					x1 = { id = "future_kite", equipped = true },
+					x2 = { id = "pebble_pup", equipped = true },
+				},
+			}
+			local list = inventory:bonuses(data)
+			t.expect(#list == 1 and list[1] == 0.25, "the unknown one adds nothing, nothing fails")
+		end
+	)
+
 	t.test("slots may be a function of the save, for rebirth perk slots (#976)", function()
 		local inventory = Inventory.new({
 			collection = collection,

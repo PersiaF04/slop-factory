@@ -75,6 +75,9 @@ local Catch = require(script.Catch)
 local CritterEgg = require(script.CritterEgg)
 local Patchwork = require(script.Patchwork)
 local SpawnPerks = require(script.SpawnPerks)
+local Gifts = require(script.Gifts)
+local SpawnBoards = require(script.SpawnBoards)
+local Hurricane = require(script.Hurricane)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -233,12 +236,21 @@ end
 -- Product hooks that never yield: income is cached each second, the raid is set once built.
 local incomeOf: { [Player]: number } = {}
 local raidLive: any = nil
+local storm: any = nil -- MEGA HURRICANE (#888), once built
 local spinActions = Rules.actions(Config, spinDay, {
 	income = function(player)
 		return incomeOf[player] or Rules.OFFLINE.trainsPerSecond
 	end,
 	raidOn = function()
 		return raidLive ~= nil and raidLive.state(os.time()).phase == "on"
+	end,
+	-- Skip the Wait (#888): true once a storm takes it; false (no storm runs here, as in the
+	-- AFK place) makes the handler refund instead.
+	skipHurricane = function()
+		if storm then
+			storm.skip(os.time())
+		end
+		return storm ~= nil
 	end,
 	pay = function(player, data, currency, amount)
 		local delta = { currency = currency, amount = amount, reason = "IAP" }
@@ -379,6 +391,17 @@ local live = LiveOps.start({
 		return DataStoreService:GetDataStore(LiveOps.STORE)
 	end),
 	analytics = analytics,
+	-- The streak gift (#888): day 7 adds the gift-only Mythic kite critter, once a save; a full
+	-- inventory unmarks it, so the next claim tries again.
+	claimed = function(player, data, streak)
+		local pet = Rules.grantStreakGift(Config, inventory, data, streak)
+		if pet then -- the remotes are made further down, so look them up by name
+			(remotes:FindFirstChild("InventorySync") :: any):FireClient(player, data.inventory)
+			local toast = Rules.hatchToast(Config, player.DisplayName, pet)
+			local toasts = remotes:FindFirstChild("RewardToast")
+			RewardFx.toast(toasts, Config.collection.rarities, toast)
+		end
+	end,
 }, remotes)
 
 -- One Train tap's gain for this player now, with every multiplier source.
@@ -399,6 +422,9 @@ local function gainOf(player: Player, data: any, combo: number?): number
 		table.insert(stack.event, 1) -- the 2× Breeze 15m product
 	end
 	stack.friend = { social.bonus(player) }
+	if storm and storm.bonus() > 0 then
+		table.insert(stack.event, storm.bonus()) -- x5 Breeze while a MEGA HURRICANE runs (#888)
+	end
 	return Rules.trainGain(Config, zoneOf[player] or Config.zones[1].id, Multipliers.total(stack))
 end
 
@@ -713,19 +739,29 @@ for _, egg in Rules.eggs(Config) do
 		pity = if #pity.rarities > 0 then Collectibles.new(pity) else nil,
 	}
 end
-local function buy(player: Player, data: any, restricted: boolean, choice: string?, eggId: string)
+-- `stormLuck` (#888): a free storm-egg hatch with that much extra luck.
+local function buy(
+	player: Player,
+	data: any,
+	restricted: boolean,
+	choice: string?,
+	eggId: string,
+	stormLuck: number?
+): boolean
 	local hatcher = eggs[eggId]
 	if not hatcher or not Rules.isUnlocked(Config, data, eggId) then
-		return -- an egg sells only in a zone the player owns
+		return false -- an egg sells only in a zone the player owns
 	end
 	local boost = luck(player) -- lookups may yield: finish them before spending
 	boost += if boostLeft(data, "luck") > 0 then 1 else 0 -- a claimed quest boost (#849)
 	boost += if Rules.boostLeft(data, "luck", os.time()) > 0 then 1 else 0 -- 2× Luck 15m
+	boost += stormLuck or 0
 	local rolled: any = nil -- the egg roll's pet; nil for a chosen pet bought outright
 	local id, cost = RandomPolicy.purchase(
 		restricted,
 		hatcher.pool,
-		Rules.rollCost(Config, hatcher.egg, data, choice),
+		-- A chosen pet's direct price stays on the egg's full cost; only a roll is ever cheap.
+		if stormLuck then 0 else Rules.rollCost(Config, hatcher.egg, data, choice),
 		choice,
 		function()
 			local pity = hatcher.pity
@@ -772,6 +808,7 @@ local function buy(player: Player, data: any, restricted: boolean, choice: strin
 		questProgress(player, data, "hatch", 1)
 		onboarding.did(player, "HatchEgg")
 	end
+	return hatched ~= nil
 end
 
 -- Free daily spin: spent once a day on the server (DailySpin marks it used before paying).
@@ -807,7 +844,7 @@ local function hatchTap(player: Player, data: any, eggId: string, triple: boolea
 		return
 	end
 	lastHatch[player] = now
-	for _ = 1, Rules.hatchCount(triple, fast) do
+	for _ = 1, Rules.hatchCount(triple, fast, perkOf(player, "tripleHatch") > 0) do
 		buy(player, data, eggIsPaid and policy.restricted(player), nil, eggId)
 	end
 end
@@ -1687,6 +1724,141 @@ for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
 end
 Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
 
+-- MEGA HURRICANE (#888): the storm clock publishes HurricaneAt/HurricaneEnds; a storm lifts
+-- everyone, adds its boost in gainOf and floats storm eggs over the spawn pad. A storm egg is
+-- a free hatch of the player's best open egg at extra luck; a Robux product can start the
+-- storm, so it is a paid random item: a restricted player gets Breeze instead.
+local hurricane: any = Rules.hurricane(Config)
+if hurricane then
+	local folder = Instance.new("Folder")
+	folder.Name, folder.Parent = "Hurricane", world.root
+	local over: CFrame = spawnAt or CFrame.new()
+	local floating, held = {}, {}
+	local eggDeps = {
+		restricted = function(player)
+			return policy.restricted(player)
+		end,
+		breeze = function(player, data)
+			local gain = gainOf(player, data) * Rules.STORM_EGG_TRAINS
+			local grant = { currency = Config.train.currency, amount = gain, reason = "Gameplay" }
+			if not economy:apply(player, data, grant) then
+				return false
+			end
+			rush.earned(player, gain, os.time())
+			questProgress(player, data, "earn", gain)
+			return true
+		end,
+		hatch = function(player, data)
+			local egg = Rules.eggFor(Config, Rules.bestZone(Config, data), function(zoneId)
+				return Rules.isUnlocked(Config, data, zoneId)
+			end)
+			return buy(player, data, false, nil, egg.id, hurricane.luck)
+		end,
+		near = function(player, egg) -- the server's own check, never the touch alone
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			return root ~= nil and (root.Position - egg.Position).Magnitude <= 12
+		end,
+	}
+	storm = Hurricane.new(Config, Rules, {
+		roll = function()
+			return rng:NextNumber()
+		end,
+		publish = function(at, ends)
+			workspace:SetAttribute("HurricaneAt", at)
+			workspace:SetAttribute("HurricaneEnds", ends)
+		end,
+		start = function()
+			for _, player in Players:GetPlayers() do
+				local character = player.Character
+				if character and character:FindFirstChild("HumanoidRootPart") then
+					character:PivotTo(character:GetPivot() + Vector3.new(0, hurricane.lift, 0))
+				end
+			end
+			floating, held = Hurricane.eggs(rbx, folder, over, hurricane.eggs, hurricane.lift), {}
+			for _, egg in floating do
+				egg.Touched:Connect(function(hit)
+					local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+					local data = player and saves.get(player)
+					if data then
+						Hurricane.collect(egg, player, data, eggDeps, held)
+					end
+				end)
+			end
+		end,
+		finish = function()
+			folder:ClearAllChildren()
+			floating = {}
+		end,
+	}, os.time())
+	task.spawn(function()
+		while true do
+			storm.tick(os.time())
+			if storm.on then -- the eggs sink toward the pad over the storm
+				Hurricane.drift(
+					rbx,
+					floating,
+					over,
+					hurricane.lift,
+					hurricane.lasts,
+					os.time() - storm.at()
+				)
+			end
+			task.wait(1)
+		end
+	end)
+end
+
+-- Spawn boards (#888): the friend sign, the next-update countdown and the rebirth board's
+-- top-3 statues around the spawn centre. The countdown ticks each second, statues each minute.
+if spawnAt then
+	local boards = SpawnBoards.build(Config, Rules, rbx, spawnHome, spawnAt)
+	local update = Rules.nextUpdate(Config)
+	workspace:SetAttribute("NextUpdateAt", update and update.at)
+	workspace:SetAttribute("NextUpdateEvent", update and update.eventId)
+	local statueDeps = {
+		rbx = rbx,
+		pivot = function(model, at)
+			model:PivotTo(at)
+		end,
+		avatar = function(userId) -- always R15 (AGENTS.md), whatever rig the user picked
+			local ok, model = pcall(function()
+				local look = Players:GetHumanoidDescriptionFromUserId(userId)
+				return Players:CreateHumanoidModelFromDescription(look, Enum.HumanoidRigType.R15)
+			end)
+			return if ok then model else nil
+		end,
+		name = function(userId)
+			local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, userId)
+			return if ok then name else nil
+		end,
+		feet = function(model)
+			local humanoid = model:FindFirstChildOfClass("Humanoid")
+			local root = model:FindFirstChild("HumanoidRootPart")
+			return if humanoid and root
+				then humanoid.HipHeight + root.Size.Y / 2
+				else model:GetExtentsSize().Y / 2
+		end,
+	}
+	local refreshing = false -- one refresh at a time: a slow lookup never races the next
+	task.spawn(function()
+		local seconds = 0
+		while true do
+			SpawnBoards.tick(Config, Rules, boards, os.time())
+			if seconds % 60 == 0 then
+				if not refreshing then
+					refreshing = true
+					task.spawn(function() -- the board read and avatar loads yield
+						pcall(SpawnBoards.statues, Rules, boards, board.top(1), statueDeps)
+						refreshing = false
+					end)
+				end
+			end
+			seconds += 1
+			task.wait(1)
+		end
+	end)
+end
+
 -- Badges award on marked moments (#324); badgeId is a placeholder until publish creates it.
 local badgeIds: { [string]: number } = {}
 local badgeDefs: { any } = Config.badges or {}
@@ -1819,6 +1991,49 @@ if #EventKites.list(Config) > 0 then
 	end)
 end
 
+-- Playtime gifts (#888): ClaimGift(slot) pays an open slot of this session's grid once;
+-- GiftSync sends Gifts.view on join and after each claim, mirrored to the GiftsStarted and
+-- GiftsClaimed attributes for a client that starts listening late (the HUD counts down).
+local gifts: any = nil
+if #Rules.gifts(Config) > 0 then
+	local giftSync = Instance.new("RemoteEvent")
+	giftSync.Name, giftSync.Parent = "GiftSync", remotes
+	local giftPay = {
+		economy = economy,
+		inventory = inventory,
+		currency = Config.train.currency,
+		now = os.time,
+		gain = function(player, data)
+			return gainOf(player, data)
+		end,
+		progress = questProgress,
+		spin = function(player, data) -- today's day, not the day this server started
+			Rules.actions(Config, spinDay).extraSpin(player, data, nil)
+			player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
+		end,
+		synced = function(player, data)
+			inventorySync:FireClient(player, data.inventory)
+		end,
+	}
+	gifts = Gifts.new(Config, Rules, {
+		now = function()
+			return workspace:GetServerTimeNow()
+		end,
+		publish = function(player, view)
+			giftSync:FireClient(player, view)
+			player:SetAttribute("GiftsStarted", view.started)
+			player:SetAttribute("GiftsClaimed", table.concat(view.claimed, ","))
+		end,
+		pay = function(player, reward)
+			local data = saves.get(player)
+			return data ~= nil and Gifts.pay(giftPay, player, data, reward)
+		end,
+	})
+	remote("ClaimGift", { `integer(1,{#Rules.gifts(Config)})` }, function(player, _, slot)
+		gifts.claim(player, slot)
+	end)
+end
+
 local function onPlayerAdded(player: Player)
 	local data = saves.load(player)
 	if not data then
@@ -1880,6 +2095,9 @@ local function onPlayerAdded(player: Player)
 	end
 	live.push(player)
 	social.join(player, data, returning)
+	if gifts then
+		gifts.join(player)
+	end
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -1922,5 +2140,8 @@ Players.PlayerRemoving:Connect(function(player)
 		rings.leave(player)
 	end
 	social.leave(player)
+	if gifts then
+		gifts.leave(player)
+	end
 	saves.release(player)
 end)
