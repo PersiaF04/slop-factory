@@ -77,7 +77,7 @@ function LeaderPanel.new(env: any, o: Opts)
 			elseif #rows == 0 then L.TEXT.empty
 			else L.TEXT.updates
 	end
-	local function select(board: string)
+	local function choose(board: string)
 		state.board = board
 		paint()
 		render(false)
@@ -97,7 +97,7 @@ function LeaderPanel.new(env: any, o: Opts)
 	for _, def in L.BOARDS do
 		tabs[def.id] = button(tabRow, L.TEXT[def.id], #L.BOARDS)
 		o.tap(tabs[def.id], function()
-			select(def.id)
+			choose(def.id)
 		end)
 	end
 	for _, scope in { "global", "friends" } do
@@ -123,7 +123,7 @@ function LeaderPanel.new(env: any, o: Opts)
 		end
 	end
 	function self.open() -- the card opened: show the current board, asking if stale
-		select(state.board)
+		choose(state.board)
 	end
 	return self
 end
