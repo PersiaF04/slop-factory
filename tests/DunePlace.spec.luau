@@ -239,11 +239,16 @@ return function(t)
 		r.data.currencies.Spice = 1499
 		t.expect(#r.handlers.HatchEventEgg(r.who, r.data, false) == 0, "1,499 Spice: short")
 		r.data.currencies.Spice = 1500
+		r.data.eventHatches, r.data.eventPity = 1, 7 -- the Tempest's banked hatch and pity
 		local got = r.handlers.HatchEventEgg(r.who, r.data, false)
+		t.expect(r.data.eventHatches == 1 and r.data.eventPity == 7, "the Tempest's are untouched")
+		t.expect(r.data.eventPity_dune == 0, "the Dune egg counts its own pity")
 		t.expect(got[1] == "baby_wurm" and r.data.currencies.Spice == 0, table.concat(got, ","))
 		t.expect(r.synced[#r.synced] == "hatch:Baby Mega-Wurm")
 		r.data.currencies.Spice = 5000
-		r.handlers.BuyEventKite(r.who, r.data, "frisbee") -- a Tempest kite: not sold here
+		r.data.currencies.Static = 99999
+		r.handlers.BuyEventKite(r.who, r.data, "hammer") -- an unowned Tempest kite: not sold here
+		t.expect(not r.data.eventKites.hammer and r.data.currencies.Static == 99999, "refused")
 		r.handlers.BuyEventKite(r.who, r.data, "thopter")
 		t.expect(
 			r.who:GetAttribute("EventKites") == "thopter,frisbee",

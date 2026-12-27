@@ -12,6 +12,7 @@ local function rig()
 	r.who = roblox.Instance.new("Player")
 	r.quests = DuneQuests.start({
 		config = Rules.eventView(Config, "dune"),
+		rules = Rules,
 		eventQuests = EventQuests,
 		economy = r.economy,
 		remote = function(name, _schema, handler)
@@ -57,7 +58,10 @@ return function(t)
 		end
 		t.expect(r.economy:balance(r.data, "Spice") == 1500 + 2000 + 5000)
 		t.expect(r.economy:balance(r.data, "Breeze") == 3 * 60 * 5, "5 min of own income")
-		t.expect(r.data.eventHatches == 1, "a free Dune Egg hatch, banked")
+		t.expect(
+			r.data.eventHatches_dune == 1 and r.data.eventHatches == nil,
+			"a Dune hatch, banked"
+		)
 		t.expect(
 			r.data.eventTitle == "Dune Drifter"
 				and r.who:GetAttribute("EventTitle") == "Dune Drifter"
