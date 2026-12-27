@@ -33,7 +33,7 @@ local rbx = {
 	ColorSequence = ColorSequence,
 	Enum = Enum,
 }
-local screen = Loading.build(rbx, game.Name, Loading.TIPS[1])
+local screen = Loading.build(rbx, game.Name, Loading.TIPS[1], script:GetAttribute("paperCloud"))
 local gui = screen.gui
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 

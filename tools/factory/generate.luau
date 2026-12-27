@@ -128,7 +128,13 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 	-- A template's src/first folder is its ReplicatedFirst script (loading screen, #1165).
 	local first = ""
 	if fs.isDir(`templates/{template}/src/first`) then
-		first = `,\n    "ReplicatedFirst": \{ "First": \{ "$path": "{root}/first" } }`
+		-- #1427: the uploaded torn-paper cloud reaches the loader as an attribute, since
+		-- ReplicatedFirst runs before Config replicates; no id, no attribute.
+		local cloud = spec.assets and tonumber(spec.assets.paperCloud) or 0
+		local attrs = if cloud > 0
+			then `, "$attributes": \{ "paperCloud": {string.format("%d", cloud)} }`
+			else ""
+		first = `,\n    "ReplicatedFirst": \{ "First": \{ "$path": "{root}/first"{attrs} } }`
 	end
 	local project = table.concat({
 		"{",

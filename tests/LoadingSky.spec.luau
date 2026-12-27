@@ -39,8 +39,32 @@ return function(t)
 		end
 	end)
 
+	t.test("an uploaded cloud id swaps each puff for the paper art, which needs no edge", function()
+		local sky, white = roblox.Instance.new("Frame"), roblox.Color3.new(1, 1, 1)
+		local band = LoadingSky.build(roblox, sky, white, roblox.Color3.new(), 123)[1]
+		local puff = band.Puff01
+		t.expect(
+			puff.ClassName == "ImageLabel" and puff.Image == "rbxassetid://123",
+			puff.ClassName
+		)
+		t.expect(
+			math.abs(puff.ImageTransparency - LoadingSky.LAYERS[1].alpha) < 1e-6,
+			"far bands stay paler"
+		)
+		t.expect(
+			band:FindFirstChild("Edge01") == nil and #band:GetChildren() == 2 * #LoadingSky.PUFFS
+		)
+		local frames = LoadingSky.build(roblox, sky, white, roblox.Color3.new(), 0)[1]
+		t.expect(
+			frames.Puff01.ClassName == "Frame" and frames:FindFirstChild("Edge01"),
+			"0 keeps the Frames"
+		)
+	end)
+
 	t.test("the loading screen's sky carries the bands", function()
 		local s = Loading.build(roblox, "Kite Rush", Loading.TIPS[1])
 		t.expect(#s.clouds == #LoadingSky.LAYERS and s.clouds[1].Parent.Name == "Sky")
+		local art = Loading.build(roblox, "Kite Rush", Loading.TIPS[1], 123)
+		t.expect(art.clouds[1].Puff01.Image == "rbxassetid://123", "the screen passes the id on")
 	end)
 end
