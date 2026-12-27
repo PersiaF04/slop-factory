@@ -41,13 +41,18 @@ return function(t)
 	end)
 
 	t.test("runs from the default branch only, before checkout", function()
-		local guard = string.find(
-			workflow,
-			"if: github.ref_name != github.event.repository.default_branch",
-			1,
-			true
-		)
+		local guard =
+			string.find(workflow, '[ "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH" ]', 1, true)
 		local checkout = string.find(workflow, "actions/checkout", 1, true)
-		t.expect(guard and checkout and guard < checkout, "guard step first")
+		t.expect(guard and checkout and guard < checkout, "exact full-ref guard step first")
+	end)
+
+	t.test("no run script splices a ${{ }} value into bash", function()
+		local steps = string.match(workflow, "\n    steps:\n(.*)$") or ""
+		for script in string.gmatch(steps .. "\n      -", "run: |\n(.-)\n      %-") do
+			for spliced in string.gmatch(script, "%${{[^}]*}}") do
+				t.expect(spliced == "${{ github.run_id }}", spliced)
+			end
+		end
 	end)
 end

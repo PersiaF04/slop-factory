@@ -57,6 +57,7 @@ local gate: any = {
 	end,
 }
 local held = 0 -- the local player's tug, springing back to 0
+local lowEnd = false -- Device.read on mount's smoothed frame rate: juice drops below 40 FPS
 local spring: any = nil
 
 function KiteWorld.mount(Device: any)
@@ -97,8 +98,9 @@ function KiteWorld.mount(Device: any)
 	end
 
 	RunService.PreRender:Connect(function(dt: number)
-		fps += (1 / math.max(dt, 1e-3) - fps) * 0.05
-		local juice = gate.enabled() and not Device.read(fps).lowEnd
+		fps = Device.smoothFps(fps, dt)
+		lowEnd = Device.read(fps).lowEnd
+		local juice = gate.enabled() and not lowEnd
 		local seed = workspace:GetAttribute("GustSeed")
 		local ribbon = if juice and seed
 			then Gust.ribbon(workspace:GetServerTimeNow(), seed)
@@ -133,10 +135,12 @@ function KiteWorld.mount(Device: any)
 	end)
 end
 
--- False under the Motion gate (reduced motion, the player's setting, Effects: Lite): Kite
--- Rush's PlayerKites holds the sail's flutter and the tail's wave still (#1217).
+-- False under the Motion gate (reduced motion, the player's setting, Effects: Lite) and on a
+-- low frame rate: Kite Rush's PlayerKites holds the sail's flutter and the tail's wave still
+-- (#1217) and stops rebirth sparkles. The low-FPS check covers the AFK and dune places, whose
+-- own gates never sample the frame rate (#1569).
 function KiteWorld.juice(): boolean
-	return gate.enabled()
+	return gate.enabled() and not lowEnd
 end
 
 -- The main place's Motion gate (reduced motion, the player's setting, Effects: Lite) and the
