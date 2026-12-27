@@ -269,6 +269,7 @@ local SPECS = {
 	Heist = require("./Heist.spec"),
 	CollectorView = require("./CollectorView.spec"),
 	AssetsPng = require("./AssetsPng.spec"),
+	AssetsStore = require("./AssetsStore.spec"),
 	Grow = require("./Grow.spec"),
 	GrowGoals = require("./GrowGoals.spec"),
 	GrowTrade = require("./GrowTrade.spec"),
