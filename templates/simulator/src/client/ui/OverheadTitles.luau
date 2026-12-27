@@ -32,14 +32,15 @@ function OverheadTitles.mount(
 	}
 )
 	local rbx = deps.rbx
+	local UDim2 = rbx.UDim2 -- device-check: ignore (world UI: sized inside a BillboardGui)
 
 	local function dress(head: any, player: any)
 		local gui = rbx.Instance.new("BillboardGui")
 		gui.Name, gui.AlwaysOnTop = "OverheadTitle", false
-		gui.Size, gui.StudsOffsetWorldSpace = rbx.UDim2.new(8, 0, 1, 0), rbx.Vector3.new(0, 2.2, 0)
+		gui.Size, gui.StudsOffsetWorldSpace = UDim2.new(8, 0, 1, 0), rbx.Vector3.new(0, 2.2, 0)
 		gui.Adornee = head
 		local label = rbx.Instance.new("TextLabel")
-		label.Name, label.Size, label.BackgroundTransparency = "Title", rbx.UDim2.fromScale(1, 1), 1
+		label.Name, label.Size, label.BackgroundTransparency = "Title", UDim2.fromScale(1, 1), 1
 		label.TextScaled, label.Font = true, deps.font
 		label.TextColor3, label.TextStrokeTransparency = rbx.Color3.fromHex(deps.theme.accent), 0
 		label.Parent = gui

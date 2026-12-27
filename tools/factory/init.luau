@@ -143,7 +143,10 @@ if command.prompts then
 	end
 	local doc = ArtPrompts.build(template, spec)
 	for _, piece in doc.pieces do
-		print(`{piece.anchor} [{piece.tool}, {table.concat(piece.size, "x")} studs] {piece.prompt}`)
+		local unit = if piece.tool == "image" then "px" else "studs"
+		print(
+			`{piece.anchor} [{piece.tool}, {table.concat(piece.size, "x")} {unit}] {piece.prompt}`
+		)
 	end
 	fs.writeFile(`{folder}/art.prompts.json`, ArtPrompts.json(doc))
 	print(`wrote {folder}/art.prompts.json: {#doc.pieces} pieces (docs/art-kits.md)`)
@@ -178,7 +181,10 @@ if #todos > 0 and (command.name == "validate" or command.name == "new") then
 	process.exit(1)
 end
 if command.name == "assets" then
-	local ids = Assets.make(spec, process.env, net.request)
+	local store = (string.match(command.spec, "^(.*)/[^/]+$") or ".") .. "/art/store/"
+	local ids = Assets.make(spec, process.env, net.request, function(key)
+		return if fs.isFile(`{store}{key}.png`) then fs.readFile(`{store}{key}.png`) else nil
+	end)
 	fs.writeFile(command.spec, Assets.writeBack(fs.readFile(command.spec), ids))
 	print(`wrote asset ids to {command.spec}; run 'new' to regenerate the game`)
 elseif command.name == "art" then

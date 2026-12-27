@@ -296,6 +296,7 @@ game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition
 -- Paper nameplates over following critters, and your critters' hover bob (#1192).
 require(script.CritterNameplates).mount(motion, Device)
 require(script.CharacterPose).mount(motion, Device) -- hold, pull, glide, flare, celebrate (#1217)
+require(script.TextInk).mount(Players.LocalPlayer:WaitForChild("PlayerGui")) -- no thick black text
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
 -- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,
@@ -1205,7 +1206,7 @@ if Config.train.gust then
 		Color3.new(1, 1, 1), false, Enum.Material.Neon, Vector3.new(0.4, 0.4, 36)
 	local fps = 60
 	game:GetService("RunService").RenderStepped:Connect(function(dt)
-		fps += (1 / math.max(dt, 1e-3) - fps) * 0.05
+		fps = Device.smoothFps(fps, dt)
 		local seed, camera = workspace:GetAttribute("GustSeed"), workspace.CurrentCamera
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local phase = if seed and not Device.read(fps).lowEnd
@@ -2947,6 +2948,44 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				end
 			end,
 		}
+		-- The spin stage (Persia, 12-27: the wheel "looks squashed" in the Daily card): its own
+		-- wide card, the wheel as tall as the card, then Spin, its timer and the streak.
+		local stage = make("Frame", { Name = "SpinStage" }, layers.get("Panels"))
+		Fit.apply(stage, Slots.panel)
+		make("UISizeConstraint", { MaxSize = Vector2.new(760, 440) }, stage)
+		dress(stage, HUE.spin)
+		stage.ZIndex, stage.BackgroundTransparency, roots.spin = 10, 0, stage
+		local wheelSlot = make("Frame", {
+			Size = UDim2.fromScale(0.56, 1),
+			BackgroundTransparency = 1,
+		}, stage)
+		local side = make("Frame", {
+			Size = UDim2.fromScale(0.42, 1),
+			Position = UDim2.fromScale(0.58, 0), -- device-check: ignore (inside the slot-placed card)
+			BackgroundTransparency = 1,
+		}, stage)
+		make("UIListLayout", {
+			Padding = UDim.new(0, 10),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		}, side)
+		local titleRow = make("Frame", { -- OwnArt: dress leaves the heading's own type alone
+			Size = UDim2.new(1, 0, 0, 44),
+			BackgroundTransparency = 1,
+			LayoutOrder = 0,
+		}, side)
+		titleRow:SetAttribute("OwnArt", true)
+		local title = make("TextLabel", { -- make() inks it as body text; the heading type wins
+			Text = Rules.MENU_TEXT.daily,
+			Size = UDim2.fromScale(1, 1),
+		}, titleRow)
+		title.FontFace, title.TextSize = Font.new("rbxasset://fonts/families/FredokaOne.json"), 34
+		spinButton.Parent.LayoutOrder, spinButton.Parent.Parent = 1, side
+		local streakButton = button(Rules.SPIN_TEXT.streak, side, function()
+			Panels.toggle(roots, "daily")
+		end, HUE.spin) -- the card's hue: another hue's shadow shows under the repainted face
+		streakButton.Parent.LayoutOrder = 3
 		local wheel = require(script.ui.SpinWheel).mount({
 			rbx = paper.rbx,
 			tokens = paper.tokens,
@@ -2958,13 +2997,16 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			wait = task.wait,
 			spawn = task.spawn,
 			clock = os.clock,
-			parent = spinRows,
+			parent = wheelSlot,
 			labels = amounts,
 			phone = paper.phone,
 			shown = function()
-				return streakPanel.root.Visible
+				return stage.Visible
 			end,
 		})
+		-- As tall as the card (the aspect constraint keeps it round), centred in its half.
+		wheel.root.Size, wheel.root.AnchorPoint = UDim2.fromScale(1, 1), Vector2.new(0.5, 0.5)
+		wheel.root.Position = UDim2.fromScale(0.5, 0.5) -- device-check: ignore (centred in the stage)
 		-- The prize reveal (#1182) over everything on the FX layer; Collect closes it.
 		paper.layer, paper.Fit, paper.slot, paper.fx = layers.get("FX"), Fit, Slots.panel, env.fx
 		paper.collect = Rules.SPIN_TEXT.collect
@@ -3012,6 +3054,9 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					MarketplaceService:PromptProductPurchase(player, extraProduct.id)
 				end
 			end, HUE.spin)
+		if extraButton then
+			extraButton.Parent.LayoutOrder, extraButton.Parent.Parent = 2, side
+		end
 		refreshExtra = function(left: number?)
 			if extraButton then
 				extraButton.Parent.Visible = left == nil
@@ -4309,8 +4354,8 @@ local topbar = Topbar.mount(
 		{
 			id = "menu:daily",
 			label = Rules.MENU_TEXT.daily,
-			open = function()
-				Panels.toggle(roots, "daily")
+			open = function() -- Spin opens the wheel's own stage; the calendar is a tap from it
+				Panels.toggle(roots, "spin")
 			end,
 		},
 		{ -- Codes on the top bar where players look for it (Persia, 12-27), not only in Settings

@@ -1,5 +1,5 @@
 -- .github/workflows/assets.yml (#1568): `factory assets` with CI's Open Cloud key, run by hand
--- only, its ids pushed to a branch for a PR. The key reaches the job through env alone.
+-- only, its ids pushed to a branch it opens a PR from. The key reaches the job through env alone.
 local fs = require("@lune/fs")
 
 return function(t)
@@ -30,5 +30,29 @@ return function(t)
 		local assets = string.find(workflow, "lune run tools/factory assets", 1, true)
 		local new = string.find(workflow, "lune run tools/factory new", 1, true)
 		t.expect(assets ~= nil and new ~= nil and assets < new)
+	end)
+
+	t.test("opens the ids PR with the job token, keeping the branch if it can't", function()
+		t.expect(string.find(workflow, "pull-requests: write", 1, true) ~= nil)
+		t.expect(string.find(workflow, "GH_TOKEN: ${{ github.token }}", 1, true) ~= nil)
+		local push = string.find(workflow, 'git push origin "$branch"', 1, true)
+		local pr = string.find(workflow, 'if url="$(gh pr create', 1, true)
+		t.expect(push and pr and push < pr, "the PR opens after the push, as an if")
+	end)
+
+	t.test("runs from the default branch only, before checkout", function()
+		local guard =
+			string.find(workflow, '[ "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH" ]', 1, true)
+		local checkout = string.find(workflow, "actions/checkout", 1, true)
+		t.expect(guard and checkout and guard < checkout, "exact full-ref guard step first")
+	end)
+
+	t.test("no run script splices a ${{ }} value into bash", function()
+		local steps = string.match(workflow, "\n    steps:\n(.*)$") or ""
+		for script in string.gmatch(steps .. "\n      -", "run: |\n(.-)\n      %-") do
+			for spliced in string.gmatch(script, "%${{[^}]*}}") do
+				t.expect(spliced == "${{ github.run_id }}", spliced)
+			end
+		end
 	end)
 end

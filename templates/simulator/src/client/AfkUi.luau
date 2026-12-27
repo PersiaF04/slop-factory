@@ -30,6 +30,8 @@ function AfkUi.env(gui: ScreenGui): any
 	})
 	local info = Device.read()
 	motion.setLite(info.lowEnd)
+	-- PlayerKites' juice (flutter, tail wave, rebirth sparkles) follows this gate too (#1569).
+	require(script.Parent.KiteWorld).use(motion)
 	local rbx = {
 		Instance = Instance,
 		UDim2 = UDim2,

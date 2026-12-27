@@ -86,6 +86,31 @@ return function(t)
 		end
 	end)
 
+	t.test(
+		"the store gets a 512 icon and three 1080p scenes, the breach only with a wurm",
+		function()
+			local want = { icon = "512x512", thumbnail = "1920x1080", thumbnailHatch = "1920x1080" }
+			want.thumbnailWurm = "1920x1080"
+			for key, size in want do
+				local piece = pieces[`Store:{key}`]
+				t.expect(
+					piece and piece.tool == "image" and table.concat(piece.size, "x") == size,
+					key
+				)
+				t.expect(string.find(piece.prompt, "no existing characters", 1, true) ~= nil, key)
+			end
+			t.expect(string.find(pieces["Store:thumbnailWurm"].prompt, "Mega-Wurm", 1, true) ~= nil)
+			local calm = table.clone(spec)
+			calm.events = nil
+			for _, piece in Prompts.build("simulator", calm).pieces do
+				t.expect(
+					piece.anchor ~= "Store:thumbnailWurm",
+					"no wurm event, no breach thumbnail"
+				)
+			end
+		end
+	)
+
 	t.test("station anchors are the #755 marker tags, gates keyed by zone number", function()
 		for _, tag in Markers.REQUIRED do
 			t.expect(pieces[tag] ~= nil, `{tag} has a piece`)

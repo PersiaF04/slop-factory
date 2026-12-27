@@ -5,10 +5,13 @@
 -- chunk sits near Luau's 200-register limit (#1157).
 local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Accessibility = require(ReplicatedStorage.Framework.Accessibility)
 local Actions = require(ReplicatedStorage.Framework.device.Actions)
 local Config = require(ReplicatedStorage.Simulator.Config)
+local Effects = require(ReplicatedStorage.Simulator.Effects)
 local Fit = require(ReplicatedStorage.Framework.device.Fit)
 local Rules = require(ReplicatedStorage.Simulator.Rules)
+local Sfx = require(ReplicatedStorage.Framework.Sfx)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
 
 local DuneClient = {}
@@ -32,6 +35,10 @@ function DuneClient.start(player: Player, remotes: any): any
 		ColorSequence = ColorSequence,
 		ColorSequenceKeypoint = ColorSequenceKeypoint,
 	}
+	-- The saved settings reach the dune too (#1164): Dune's onPlayerAdded pushes them, so the
+	-- cue bus's mute/volumes and the reduced-motion/Lite gates match the hub's. `sfx` mounts
+	-- here because init.client's own player sits past this place's early return.
+	local settings = Accessibility.defaults()
 	-- The #1132 Motion gate (reduced motion skips the press) and the hub's kite menu buttons.
 	local motion = require(script.Parent.ui.Motion).new({
 		tweens = game:GetService("TweenService"),
@@ -40,7 +47,7 @@ function DuneClient.start(player: Player, remotes: any): any
 		Instance = Instance,
 		Spring = require(ReplicatedStorage.Framework.Spring),
 		reducedMotion = function()
-			return game:GetService("GuiService").ReducedMotionEnabled
+			return game:GetService("GuiService").ReducedMotionEnabled or settings.reducedMotion
 		end,
 		onStep = function(fn)
 			local c = game:GetService("RunService").PreRender:Connect(fn)
@@ -49,6 +56,21 @@ function DuneClient.start(player: Player, remotes: any): any
 			end
 		end,
 	})
+	local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), function()
+		return settings
+	end)
+	local quality = UserSettings():GetService("UserGameSettings")
+	local function applySettings(next: any)
+		settings = next
+		sfx.sync()
+		motion.setLite(Effects.lite(next.effects, quality.SavedQualityLevel.Name))
+	end
+	-- The join push is queued until the first listener connects (#340), so this still lands.
+	remotes:WaitForChild("AccessibilitySync").OnClientEvent:Connect(applySettings)
+	applySettings(settings) -- Lite from the device's own level until the push arrives
+	quality:GetPropertyChangedSignal("SavedQualityLevel"):Connect(function()
+		motion.setLite(Effects.lite(settings.effects, quality.SavedQualityLevel.Name))
+	end)
 	local look = (Config :: any).theme or {}
 	local ui = {
 		rbx = rbx,
@@ -78,6 +100,9 @@ function DuneClient.start(player: Player, remotes: any): any
 		delay = task.delay,
 	})
 	local hud = require(script.Parent.DuneHud).start({
+		roar = function() -- every surfacing: the cue is silent until its asset lands
+			sfx.play("wurmRoar")
+		end,
 		hit = function(lost)
 			local now = workspace:GetServerTimeNow()
 			fx.particles(wurm.burst(now), 8)
@@ -185,7 +210,12 @@ function DuneClient.start(player: Player, remotes: any): any
 		fit = fit,
 		bind = bind,
 	})
-	require(script.Parent.DuneStore).start({
+	local critterView = require(script.Parent.ui.CritterView).new({
+		rbx = rbx,
+		fx = fx,
+		models = ReplicatedStorage:FindFirstChild("PetMeshes"),
+	})
+	local store = require(script.Parent.DuneStore).start({
 		cards = cards,
 		hud = hud,
 		rules = Rules,
@@ -193,6 +223,8 @@ function DuneClient.start(player: Player, remotes: any): any
 		slots = Slots,
 		remotes = remotes,
 		player = player,
+		rbx = rbx,
+		view = critterView,
 		onAttr = function(who, attr, fn)
 			who:GetAttributeChangedSignal(attr):Connect(fn)
 		end,
@@ -232,6 +264,7 @@ function DuneClient.start(player: Player, remotes: any): any
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local focus = if root and root:IsA("BasePart") then root.Position else nil
 		wurm.step(now, Rules.wurm(dune, now) == "erupt" and not hud.beaten(), focus)
+		store.spin(now) -- the shop's preview turns with the same frame loop
 	end)
 	return hud
 end

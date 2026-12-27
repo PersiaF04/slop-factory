@@ -1,9 +1,10 @@
 --!strict
--- The prize wheel (#1182, part of the #1175 UI upgrade): a paper-craft roulette. A cream face
--- of token-coloured wedges cut with ink seams, a pegged rim of chasing bulbs, and a kite-tipped
--- needle that spins out (shared/Roulette) to the wedge the SERVER already picked, clicking
--- slower and slower and knocked back by every peg. Built once; the only per-frame work is the
--- spin itself, connected for its 4 s and then disconnected. `SpinWheel.mount(deps).root`.
+-- The prize wheel (#1182, part of the #1175 UI upgrade; rebuilt on Persia's 12-27 round): a
+-- bright roulette. Token-coloured wedges cut with white seams and gold pegs, each naming its
+-- prize big in white over its odds, on a purple rim of chasing gold bulbs. The wheel itself
+-- spins out (shared/Roulette) under a fixed kite pointer to the wedge the SERVER already
+-- picked, clicking slower and slower while every peg knocks the pointer. Built once; the only
+-- per-frame work is the spin itself, connected for its 4 s and then disconnected.
 local SpinWheel = {}
 
 export type Deps = {
@@ -58,7 +59,7 @@ function SpinWheel.mount(d: Deps)
 
 	local root = new("Frame", {
 		Name = "Roulette", -- the Daily card's dress() leaves this subtree in the paper look
-		Size = UDim2.new(1, -16, 0, 176), -- fits the title, claim and day grid on a 390px phone
+		Size = UDim2.new(1, -16, 0, 210), -- the card's hero; the Daily sheet scrolls on a phone
 		BackgroundTransparency = 1,
 	}, d.parent)
 	new(
@@ -66,12 +67,21 @@ function SpinWheel.mount(d: Deps)
 		{ AspectRatio = 1, DominantAxis = rbx.Enum.DominantAxis.Height },
 		root
 	)
-	-- The sheet underneath (kraft, nudged down) gives the cut-paper depth; then the ink rim.
-	local sheet = disc(1, tokens.kraft, root, 1)
+	-- The shadow underneath (nudged down) gives the depth; then the purple rim in a gold ring.
+	local sheet = disc(1, Theme.mix(tokens.kraft, tokens.ink, 0.5), root, 1)
 	sheet.Position = UDim2.fromScale(0.5, 0.53) -- device-check: ignore (the offset sheet under the rim)
-	local rim = disc(0.97, tokens.ink, root, 2)
-	local face = disc(0.8, tokens.paper, rim, 3)
-	new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, face)
+	local rim = disc(0.97, tokens.kraft, root, 2)
+	new("UIStroke", { Color = hex(tokens.premium), Thickness = Theme.stroke.bold }, rim)
+	-- The face spins inside a CanvasGroup: it rotates as one picture, so the half-disc clipping
+	-- below (which needs unrotated frames) still holds while the whole wheel turns.
+	local spinner = new("CanvasGroup", {
+		Size = UDim2.fromScale(0.8, 0.8),
+		AnchorPoint = rbx.Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (centred in the rim)
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+	}, rim)
+	local face = disc(1, tokens.paper, spinner, 3)
 
 	-- Wedges: each half of the face clips half-discs (a hard-stepped UIGradient on a circle);
 	-- painting them in order leaves each wedge its own colour. Clipping needs an unrotated
@@ -112,40 +122,50 @@ function SpinWheel.mount(d: Deps)
 	end
 	for i = 1, n do
 		local edge, mid = (i - 1) * s, (i - 0.5) * s
-		new("Frame", { -- the ink seam where two wedges were cut
+		-- The white seam, in a face-sized holder that turns: a GuiObject turns about its middle,
+		-- so a turned half-length seam swung ~22 degrees off its edge (the white cross).
+		local holder = new("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			Rotation = edge,
+			BackgroundTransparency = 1,
+			ZIndex = 20,
+		}, face)
+		new("Frame", {
 			Size = UDim2.new(0, Theme.stroke.regular, 0.5, 0),
 			AnchorPoint = rbx.Vector2.new(0.5, 1),
 			Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (from the face's centre)
-			Rotation = edge,
-			BackgroundColor3 = hex(tokens.ink),
+			BackgroundColor3 = hex(tokens.paper),
 			BorderSizePixel = 0,
 			ZIndex = 20,
-		}, face)
-		local peg = disc(0.06, tokens.paper, face, 21)
+		}, holder)
+		local peg = disc(0.06, tokens.premium, face, 21)
 		peg.Position = polar(edge, 0.45) -- device-check: ignore (a peg at the wedge's edge)
 		new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.hairline }, peg)
-		local ink = if Theme.contrast(tokens.ink, hues[i])
-				>= Theme.contrast(tokens.chalk, hues[i])
-			then tokens.ink
-			else tokens.chalk
-		new("TextLabel", { -- along the radius, never upside down
-			Size = UDim2.fromScale(0.4, 0.26), -- two lines: the prize over its odds
+		-- The prize big in white over its odds, small (the TextInk look: white, thin ink outline).
+		local prize, odds = string.match(d.labels[i], "^([^\n]*)\n?(.*)$")
+		local label = new("TextLabel", { -- along the radius, never upside down at rest
+			Size = UDim2.fromScale(0.42, 0.26),
 			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
-			Position = polar(mid, 0.31), -- device-check: ignore (on its wedge)
+			Position = polar(mid, 0.3), -- device-check: ignore (on its wedge)
 			Rotation = if mid < 180 then mid - 90 else mid + 90,
 			BackgroundTransparency = 1,
-			Text = d.labels[i],
-			TextColor3 = hex(ink),
+			RichText = true,
+			Text = if odds ~= ""
+				then `{prize}\n<font size="{Theme.size("body", d.phone)}">{odds}</font>`
+				else prize,
+			TextColor3 = hex(tokens.chalk),
 			FontFace = Theme.font("number", rbx.Font, rbx.Enum),
-			TextSize = Theme.size("label", d.phone),
-			LineHeight = 0.9,
+			TextSize = Theme.size("number", d.phone),
+			LineHeight = 0.85,
 			ZIndex = 22,
 		}, face)
+		new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, label)
 	end
 
 	-- The light-bulb rim: one loop steps the chase, sleeping while the card is closed and
 	-- holding a still pattern under reduced motion / Lite.
-	local bulbs, lit, dim = {}, hex(tokens.premium), hex(Theme.mix(tokens.premium, tokens.ink, 0.6))
+	local bulbs, lit, dim =
+		{}, hex(tokens.premium), hex(Theme.mix(tokens.premium, tokens.kraft, 0.65))
 	for i = 1, Roulette.BULBS do
 		bulbs[i] = disc(0.055, tokens.premium, rim, 5)
 		bulbs[i].Position = polar((i - 0.5) * 360 / Roulette.BULBS, 0.455) -- device-check: ignore (on the rim)
@@ -165,33 +185,34 @@ function SpinWheel.mount(d: Deps)
 		end
 	end)
 
-	-- The needle: an accent shaft with a kite-diamond tip, turning on an ink-and-gold hub.
-	local needle = disc(1, tokens.ink, face, 30)
-	needle.BackgroundTransparency = 1
-	for _, part in { { 0.07, 0.36, 0, 0.5 }, { 0.13, 0.13, 45, 0.16 } } do
-		local f = new("Frame", {
-			Size = UDim2.fromScale(part[1], part[2]),
-			AnchorPoint = rbx.Vector2.new(0.5, if part[3] == 0 then 1 else 0.5),
-			Position = UDim2.fromScale(0.5, part[4]), -- device-check: ignore (on the needle)
-			Rotation = part[3],
-			BackgroundColor3 = hex(tokens.accent),
-			BorderSizePixel = 0,
-			ZIndex = 31,
-		}, needle)
-		new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, f)
-	end
-	disc(0.5, tokens.premium, disc(0.2, tokens.ink, face, 32), 33)
+	-- The fixed kite pointer over the rim's top, then a gold hub on the still centre.
+	local pointer = new("Frame", {
+		Size = UDim2.fromScale(0.14, 0.14),
+		AnchorPoint = rbx.Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.08), -- device-check: ignore (over the rim's top)
+		Rotation = 45,
+		BackgroundColor3 = hex(tokens.close),
+		BorderSizePixel = 0,
+		ZIndex = 40,
+	}, root)
+	new("UIStroke", { Color = hex(tokens.paper), Thickness = Theme.stroke.regular }, pointer)
+	local hub = disc(0.18, tokens.paper, root, 35)
+	disc(0.62, tokens.premium, hub, 36)
 
 	local wheel, spinning = { root = root }, false
 	function wheel.busy(): boolean
 		return spinning
 	end
+	-- Turning the wheel by -angle puts the wedge at `angle` under the top pointer.
+	local function aim(angle: number)
+		spinner.Rotation = -angle
+	end
 	-- Spin to wedge `index` (the server's pick), then `done`; at once under reduced motion.
 	function wheel.spin(index: number, done: () -> ())
-		local from = needle.Rotation % 360
+		local from = -spinner.Rotation % 360
 		local to = Roulette.target(from, index, n, math.random() * 2 - 1)
 		if not d.motion.enabled() then
-			needle.Rotation = to
+			aim(to)
 			return done()
 		end
 		spinning, mode = true, "spin"
@@ -209,10 +230,12 @@ function SpinWheel.mount(d: Deps)
 					d.sfx.play("wheelTick")
 				end
 			end
-			needle.Rotation = a + Roulette.flick(now - hit)
+			aim(a)
+			pointer.Rotation = 45 - Roulette.flick(now - hit) -- a peg knocks the pointer
 			if t >= 1 then
 				stop()
-				needle.Rotation, spinning, mode, flash = to, false, "idle", 12 -- ~1.7 s of win flash
+				aim(to)
+				pointer.Rotation, spinning, mode, flash = 45, false, "idle", 12 -- ~1.7 s of win flash
 				done()
 			end
 		end)
