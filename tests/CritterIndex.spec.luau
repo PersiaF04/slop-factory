@@ -130,13 +130,40 @@ return function(t)
 		t.expect(CritterIndex.bonusText(Config) == "+10% Breeze", CritterIndex.bonusText(Config))
 	end)
 
-	t.test("the header's totals add up every page, Gifts included", function()
-		local empty = CritterIndex.pages(Config, {})
-		local found, total = CritterIndex.totals(empty)
-		t.expect(found == 0 and total == #Config.collection.collectibles, `{found}/{total}`)
+	t.test("the header counts every page, Gifts included; a duplicate counts once", function()
+		local all = #Config.collection.collectibles
+		local empty = CritterIndex.header(CritterIndex.pages(Config, {}))
+		t.expect(empty.found == 0 and empty.total == all, `{empty.found}/{empty.total}`)
+		t.expect(empty.fill == 0 and not empty.done, "an empty bar, not green")
+		t.expect(empty.text == string.format(CritterIndex.TEXT.collected, 0, all), empty.text)
 		local first = Config.collection.collectibles[1].id
-		found = CritterIndex.totals(CritterIndex.pages(Config, held({ first, first })))
-		t.expect(found == 1, "a duplicate counts once")
+		local dupes = CritterIndex.header(CritterIndex.pages(Config, held({ first, first })))
+		t.expect(dupes.found == 1, "a duplicate counts once")
+	end)
+
+	t.test("a refresh with critters from several pages moves the count and bar", function()
+		local pages, ids = CritterIndex.pages(Config, {}), {}
+		for _, p in pages do -- one critter from every page, Gifts included
+			table.insert(ids, p.entries[1].id)
+		end
+		t.expect(pages[#pages].gift, "the spec has a Gifts page")
+		local header = CritterIndex.header(CritterIndex.pages(Config, held(ids)))
+		local all = #Config.collection.collectibles
+		t.expect(header.found == #pages and header.total == all, `{header.found}/{header.total}`)
+		t.expect(math.abs(header.fill - #pages / all) < 1e-9, `fill {header.fill}`)
+		t.expect(not header.done, "not done with one per page")
+	end)
+
+	t.test("the whole collection found fills the bar and turns it green", function()
+		local ids = {}
+		for _, pet in Config.collection.collectibles do
+			table.insert(ids, pet.id)
+		end
+		local header = CritterIndex.header(CritterIndex.pages(Config, held(ids)))
+		t.expect(header.done and header.fill == 1, `{header.found}/{header.total}`)
+		local missing =
+			CritterIndex.header(CritterIndex.pages(Config, held({ table.unpack(ids, 2) })))
+		t.expect(not missing.done and missing.found == #ids - 1, "one short is not done")
 	end)
 
 	t.test("junk inventory entries are ignored", function()
