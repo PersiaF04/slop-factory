@@ -5,15 +5,20 @@
 -- x3" (shared/PullBanner's lines). The rarest tier gets a bold outline in its rarity colour.
 -- Never tappable; it sends nothing back. Fixed TextSize per breakpoint, no TextScaled.
 --
---   local ticket = RareBanner.ticket(env)       -- once, on the FX layer, placed by its slot
---   local loud = ticket.paint(PullBanner.take(queue)); ...; ticket.drop()
+--   local banner = RareBanner.new(env)          -- once, on the FX layer, placed by its slot
+--   remotes.RewardToast.OnClientEvent:Connect(banner.push)
+--
+-- new() queues pulls through shared/PullBanner so banners never overlap: the ticket slides
+-- down into its slot (Motion "open"), the stub pulses (the whole card too on the loud tier),
+-- holds PullBanner.hold seconds, slides back up ("close") and the next one comes. Gated
+-- motion (reduced motion, Lite) shows and hides it at once, holding just as long.
 --
 -- Budget: about 15 instances built once and reused. Art borrows FxPool's one ViewportFrame
 -- (a WorldModel and Camera per banner, cleared on release); when it is busy, a cut-paper seal.
 
 local RareBanner = {}
 
-RareBanner.MAX = { 480, 84 } -- px cap on the slot, so a laptop banner stays a ticket, not a bar
+RareBanner.MAX = { 600, 84 } -- px cap on the slot, so a laptop banner stays a ticket, not a bar
 RareBanner.LIP = 4 -- px of kraft under the paper face: the card reads as stacked stock
 RareBanner.HIDDEN = { 0, 1.2 } -- the card's AnchorPoint hung above its slot; it slides to 0, 0
 
@@ -28,6 +33,8 @@ export type Env = {
 	colour: (rarities: any, rarity: string) -> string, -- RewardFx.rarityColour
 	models: any?, -- ReplicatedStorage.PetMeshes
 	phone: boolean?,
+	motion: any?, -- env.motion (new only): the slide, the pulses and the reduced-motion gate
+	delay: ((number, () -> ()) -> ())?, -- task.delay (new only): the hold
 }
 
 -- The ticket, built once: `paint(banner)` dresses it for one pull, `drop()` returns its art.
@@ -154,6 +161,54 @@ function RareBanner.ticket(env: Env)
 	end
 
 	return table.freeze({ frame = holder, card = card, stub = stub, paint = paint, drop = dropArt })
+end
+
+local function after(tween: any?, fn: () -> ())
+	if tween then
+		tween.Completed:Once(fn)
+	else
+		fn()
+	end
+end
+
+-- The banner: one ticket and its queue. `push(event)` takes a RewardToast payload.
+function RareBanner.new(env: Env)
+	local ticket, rule, motion, delay =
+		RareBanner.ticket(env), env.rule, env.motion :: any, env.delay :: any
+	local card, r = ticket.card, env.rbx
+	local hidden, shown =
+		r.Vector2.new(RareBanner.HIDDEN[1], RareBanner.HIDDEN[2]), r.Vector2.new(0, 0)
+	local queue, busy = rule.new(), false
+	local function show()
+		local banner = rule.take(queue)
+		busy = banner ~= nil
+		if not banner then
+			card.Visible = false
+			return
+		end
+		local loud = ticket.paint(banner)
+		card.AnchorPoint, card.Visible = hidden, true
+		after(motion.tween(card, "open", { AnchorPoint = shown }), function()
+			motion.scale(ticket.stub, "pulse")
+			if loud then
+				motion.scale(card, "pulse")
+			end
+			delay(rule.hold(env.rarities, banner.rarity), function()
+				after(motion.tween(card, "close", { AnchorPoint = hidden }), function()
+					ticket.drop()
+					show()
+				end)
+			end)
+		end)
+	end
+
+	local api = { frame = ticket.frame }
+	function api.push(event: any)
+		if rule.push(queue, env.rarities, event) and not busy then
+			show()
+		end
+	end
+	return table.freeze(api)
 end
 
 return table.freeze(RareBanner)

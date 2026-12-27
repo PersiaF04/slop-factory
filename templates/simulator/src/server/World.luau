@@ -10,6 +10,9 @@
 local Space = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.Space)
 	else require("../shared/Space")
+local CritterPlates = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.CritterPlates)
+	else require("../shared/CritterPlates")
 
 local World = {}
 
@@ -472,10 +475,62 @@ function World.sky(config: any, MapKit: any, rbx: any, lighting: any, terrain: a
 	end
 end
 
--- Equipped pets fly beside their owner on a visible string, like kites: welded to the root part
--- so they move with the character and replicate without per-frame updates. Rebuilt on every
--- equip change and respawn; coloured by rarity (commonest primary, rarest accent).
+-- Equipped pets fly beside their owner on a visible string, like kites. Each one chases its own
+-- slot attachment on the root through AlignPosition and AlignOrientation (#1192), so it trails
+-- and settles instead of sitting welded; the owner simulates it (World.own) and physics
+-- replicates it, with no per-frame remotes. Rebuilt on every equip change and respawn; coloured
+-- by rarity (commonest primary, rarest accent). Each pet carries its `Level` and `Slot`, and a
+-- `Plate` attachment the client's nameplate hangs from; each slot keeps its `Rest` offset for
+-- the client's hover bob.
 World.PET_COLOURS = { "primary", "light", "accent" }
+-- Align responsiveness, and the string's slack in studs past its slot.
+World.FOLLOW = table.freeze({ position = 22, orientation = 14, slack = 24 })
+
+-- Equipped items' levels (CritterPlates.level), in Inventory.equipped's order over the same save;
+-- like it, skipping items whose id `known` (the collection's byId) lacks.
+function World.levels(inventory: any, known: { [string]: any }): { number }
+	local levels = {}
+	for _, item in inventory or {} do
+		if item.equipped and known[item.id] then
+			table.insert(levels, CritterPlates.level(item))
+		end
+	end
+	return levels
+end
+
+-- The owner simulates its pets, so they follow without lag on their screen.
+function World.own(pets: any, player: any)
+	for _, part in pets:GetDescendants() do
+		if part:IsA("BasePart") then
+			pcall(part.SetNetworkOwner, part, player) -- refused while a part is anchored
+		end
+	end
+end
+
+-- One pet's follow: its art's welds re-pinned to its own hang part, then aligned to its slot.
+local function follow(rbx: any, root: any, top: any, hang: any, slot: any): any
+	for _, weld in top:GetDescendants() do
+		if weld:IsA("WeldConstraint") and weld.Part0 == root then
+			if weld.Part1 == hang then
+				weld:Destroy()
+			else
+				weld.Part0 = hang
+			end
+		end
+	end
+	local tail = rbx.Instance.new("Attachment")
+	tail.Name, tail.Parent = "Follow", hang
+	local move = rbx.Instance.new("AlignPosition")
+	move.Attachment0, move.Attachment1 = tail, slot
+	move.Responsiveness, move.MaxForce, move.MaxVelocity =
+		World.FOLLOW.position, math.huge, math.huge
+	move.Parent = hang
+	local turn = rbx.Instance.new("AlignOrientation")
+	turn.Attachment0, turn.Attachment1 = tail, slot
+	turn.Responsiveness, turn.MaxTorque = World.FOLLOW.orientation, math.huge
+	turn.MaxAngularVelocity, turn.Parent = math.huge, hang
+	return tail
+end
 
 -- `models` (ArtWorld.pets) draws a pet from its generated model when the spec has one (#755).
 function World.pets(
@@ -484,13 +539,19 @@ function World.pets(
 	rbx: any,
 	character: any,
 	equipped: { any },
-	models: any?
+	models: any?,
+	levels: { number }?
 ): any?
 	local old = character:FindFirstChild("Pets")
 	if old then
 		old:Destroy()
 	end
 	local root = character:FindFirstChild("HumanoidRootPart")
+	for _, slot in if root then root:GetChildren() else {} do
+		if slot:IsA("Attachment") and slot:GetAttribute("Rest") then
+			slot:Destroy()
+		end
+	end
 	if not root or #equipped == 0 then
 		return nil
 	end
@@ -502,24 +563,35 @@ function World.pets(
 	hold.Name, hold.Parent = "PetString", root
 	local pets = rbx.Instance.new("Model")
 	pets.Name = "Pets"
-	for slot, pet in equipped do
-		local at = root.CFrame * rbx.CFrame.new((slot - (#equipped + 1) / 2) * 4, 7, 5)
+	for index, pet in equipped do
+		local rest = rbx.Vector3.new(CritterPlates.slot(index, #equipped))
+		local slot = rbx.Instance.new("Attachment")
+		slot.Name, slot.Position, slot.Parent = `PetSlot{index}`, rest, root
+		slot:SetAttribute("Rest", rest)
+		local at = root.CFrame * rbx.CFrame.new(rest)
 		local art = models and models.make(pet.id, at, root, pets)
 		local part = art or rbx.Instance.new("Part")
 		if not art then
 			part.Name, part.Shape = pet.id, rbx.Enum.PartType.Ball
 			part.Size, part.CFrame = rbx.Vector3.new(2, 2, 2), at
-			part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
+			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
 			local rgb = palette[World.PET_COLOURS[ranks[pet.rarity] or 1]]
 			part.Color = rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
-			local weld = rbx.Instance.new("WeldConstraint")
-			weld.Part0, weld.Part1, weld.Parent = root, part, part
 			part.Parent = pets
 		end
-		local tail = rbx.Instance.new("Attachment")
-		tail.Parent = part
+		local top = part
+		while top.Parent and top.Parent ~= pets do
+			top = top.Parent -- the pet's own child of Pets: its model, or the ball
+		end
+		local tail = follow(rbx, root, top, part, slot)
+		top:SetAttribute("Level", levels and levels[index] or 1)
+		top:SetAttribute("Slot", index)
+		local plate = rbx.Instance.new("Attachment")
+		plate.Name, plate.Position, plate.Parent = "Plate", rbx.Vector3.new(0, 2, 0), part
 		local rope = rbx.Instance.new("RopeConstraint")
-		rope.Attachment0, rope.Attachment1, rope.Visible, rope.Length = hold, tail, true, 12
+		-- Slack enough never to tug the owner: the string is drawn, the aligns do the following.
+		rope.Attachment0, rope.Attachment1, rope.Visible = hold, tail, true
+		rope.Length = rest.Magnitude + World.FOLLOW.slack
 		rope.Parent = part
 	end
 	pets.Parent = character
