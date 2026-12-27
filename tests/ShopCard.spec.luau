@@ -43,16 +43,54 @@ local function rig()
 end
 
 return function(t)
-	t.test("the card gets a paper face, its icon and Theme type", function()
-		local cards = rig()
+	t.test(
+		"the card gets a paper face, its icon, Theme type and a ribbon behind a clear buy face",
+		function()
+			local cards = rig()
+			local item = itemRow()
+			cards.dress(item, "zone")
+			t.expect(item.row:GetAttribute("ShopCard") == true, "the panel snaps to it")
+			t.expect(item.row.Size.Y.Offset == ShopCard.HEIGHT, "a fixed-height row")
+			t.expect(item.row.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.paper), "paper")
+			local disc = item.row.Icon.Disc
+			t.expect(#disc:GetChildren() - 2 == #ShopArt.ICON.zone.shapes, "every art piece drawn")
+			t.expect(not item.name.TextScaled and item.name.TextSize >= 14, "fixed type, 14+")
+			t.expect(not item.name:FindFirstChildOfClass("UIStroke").Enabled, "no outline on paper")
+			t.expect(item.buy.BackgroundTransparency == 1, "the ribbon shows through")
+			local ribbon = item.buy.Parent.Parent:FindFirstChild("Ribbon")
+			t.expect(ribbon ~= nil and item.buy.Parent.ZIndex > ribbon.ZIndex, "text over ribbon")
+			t.expect(item.buy.Parent.Parent.Size.Y.Offset >= 44, "a 44 pt tap")
+			t.expect(item.buy.Size == roblox.UDim2.fromScale(1, 1), "the button fills the ribbon")
+			for _, bite in ribbon:GetChildren() do
+				if bite:IsA("Frame") and bite.Name ~= "Save" then
+					t.expect(
+						bite.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.paper),
+						"cut"
+					)
+				end
+			end
+		end
+	)
+
+	t.test("the ribbon says affordable, short, locked or owned", function()
+		local cards, marks = rig()
 		local item = itemRow()
 		cards.dress(item, "zone")
-		t.expect(item.row:GetAttribute("ShopCard") == true, "the panel snaps to it")
-		t.expect(item.row.Size.Y.Offset == ShopCard.HEIGHT, "a fixed-height row")
-		t.expect(item.row.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.paper), "paper")
-		local disc = item.row.Icon.Disc
-		t.expect(#disc:GetChildren() - 2 == #ShopArt.ICON.zone.shapes, "every art piece drawn")
-		t.expect(not item.name.TextScaled and item.name.TextSize >= 14, "fixed type, 14+")
-		t.expect(not item.name:FindFirstChildOfClass("UIStroke").Enabled, "no outline on paper")
+		local ribbon = item.buy.Parent.Parent.Ribbon
+		local function colour(role: string)
+			return ribbon.BackgroundColor3 == roblox.Color3.fromHex(Theme.base[role])
+		end
+		item.card({ cost = 400, have = 100 })
+		t.expect(item.buy.Text == "Need 300" and colour("kraft"), "short on kraft")
+		t.expect(ribbon.Save.Visible and ribbon.Save.Size.X.Scale == 0.25, "a quarter saved")
+		item.card({ cost = 400, have = 900 })
+		t.expect(item.buy.Text == "400" and colour("buy") and not ribbon.Save.Visible)
+		item.card({ cost = 400, have = 900, needs = 100, rebirths = 3 })
+		t.expect(item.buy.Text == "Rebirth 100" and colour("ink"), "locked on ink")
+		t.expect(item.buy:GetAttribute("ShopState") == "locked", "the tap can tell")
+		t.expect(item.row.BackgroundColor3 ~= roblox.Color3.fromHex(Theme.base.paper), "dimmed")
+		item.card({ cost = 400, have = 0, owned = true }, "Go")
+		t.expect(item.buy.Text == "Go" and colour("skyDeep"), "owned")
+		t.expect(table.concat(marks, ",") == "short,affordable,locked,owned", "badges told")
 	end)
 end
