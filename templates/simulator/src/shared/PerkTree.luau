@@ -67,7 +67,7 @@ function PerkTree.state(config: any, data: any, node: Node): State
 	if PerkTree.level(data, node) >= node.max then
 		return "maxed"
 	end
-	for _, need in node.needs or {} do
+	for _, need in (node.needs or {}) :: { string } do
 		local parent = PerkTree.node(config, need)
 		if not parent or PerkTree.level(data, parent) == 0 then
 			return "locked"
@@ -83,10 +83,11 @@ end
 
 -- Buys the node's next level; the server's economy decides whether the player can pay.
 function PerkTree.buy(config: any, economy: any, owner: any, data: any, id: any): (boolean, string?)
-	local node = PerkTree.node(config, id)
-	if not node then
+	local found = PerkTree.node(config, id)
+	if not found then
 		return false, "unknown"
 	end
+	local node = found :: Node
 	local state = PerkTree.state(config, data, node)
 	if state ~= "available" then
 		return false, state

@@ -1995,7 +1995,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		local node = PerkTree.node(Config, id) :: PerkTree.Node
 		local cost = PerkTree.cost(node, PerkTree.level(data, node))
 		if PerkTree.buy(Config, economy, player, data, id) then
-			local currency, level = Config.perkTree.currency, PerkTree.level(data, node)
+			local currency, level = (Config :: any).perkTree.currency, PerkTree.level(data, node)
 			player:SetAttribute(`Perk_{id}`, level)
 			analytics.economy(
 				player,
