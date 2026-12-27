@@ -711,40 +711,13 @@ local petsCard, petsPanel = list(Rules.MENU_TEXT.index, HUE.pets)
 local roots: { [string]: any } = { shop = shopCard, pets = petsCard } -- one open at a time
 
 -- Perks: the game's passes (kept forever) and products, bought with Robux through Roblox's own
--- prompt; the server grants them (Monetization). Owned passes say so.
+-- prompt; the server grants them (Monetization).
 local perksCard, perksList = list("Perks", HUE.perks)
 roots.perks = perksCard
--- Rows key by their spot in the list: pending items share id 0 and show "Soon", never a prompt.
-local perkRows = {}
-local order = 0
-for _, group in { Config.monetization.passes or {}, Config.monetization.products or {} } do
-	for _, item in group do
-		order += 1
-		local isPass, live = item.perk ~= nil, item.id ~= 0
-		local row = itemRow(perksList, order, if isPass then HUE.perks else HUE.pets, function()
-			if not live then
-				return
-			elseif isPass then
-				MarketplaceService:PromptGamePassPurchase(player, item.id)
-			else
-				MarketplaceService:PromptProductPurchase(player, item.id)
-			end
-		end)
-		row.name.Text, row.what.Text = item.name, Rules.shopLine(Config, item)
-		row.buy.Text = if not live
-			then Rules.PERK_TEXT.soon
-			elseif item.price then `R$ {item.price}`
-			else "Buy"
-		row.row.Visible = Rules.shopShows(Config, item, false, false)
-		perkRows[order] = { row = row, pass = isPass and live, id = item.id, item = item }
-	end
-end
--- Event-only and raid-only products follow the window (called from the 1 s event loop).
-local function refreshPerkRows(eventOn: boolean, raidOn: boolean)
-	for _, entry in perkRows do
-		entry.row.row.Visible = Rules.shopShows(Config, entry.item, eventOn, raidOn)
-	end
-end
+-- The Robux store page (#1184): a hero banner, then Forever Perks / Boosts / Packs shelves of
+-- paper cards (client/ui/StorePage), with its prompts and pass-ownership checks (StoreMount).
+local perkRows = require(script.ui.StoreMount).mount(perksList, motion, Device.read().smallScreen)
+local order = perkRows.count
 
 -- Codes (#843): a box and a Redeem button at the bottom of the Perks card; the server's
 -- RedeemCode RemoteFunction decides, and the row shows its reply.
@@ -808,30 +781,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		redeemBtn.Parent.Size = UDim2.fromScale(1, 1)
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
-		local function refreshOwned()
-			for _, entry in perkRows do
-				if entry.pass then
-					local ok, owns = pcall(
-						MarketplaceService.UserOwnsGamePassAsync,
-						MarketplaceService,
-						player.UserId,
-						entry.id
-					)
-					if ok and owns then
-						entry.row.buy.Text = Rules.HUD_TEXT.owned
-						paint(entry.row.buy, HUE.shop)
-					end
-				end
-			end
-		end
-		task.spawn(refreshOwned)
-		MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(who, _, bought)
-			if who == player and bought then
-				refreshOwned()
-			end
-		end)
 	end
 end
 button("Perks", Slots.perksButton, function()
@@ -3212,7 +3161,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				if not eventOn then
 					phase = "off" -- raids only run inside the event window
 				end
-				refreshPerkRows(eventOn, phase == "on")
+				perkRows.refresh(eventOn, phase == "on")
 				note(
 					"boost",
 					Rules.boostBanner({

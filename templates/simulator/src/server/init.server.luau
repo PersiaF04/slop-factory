@@ -286,6 +286,11 @@ local passes = Monetization.start({
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
 	actions = spinActions,
+	-- Store analytics (#1184): the Robux spent on each granted product or bought pass.
+	onPurchase = function(player, entry)
+		analytics.custom(player, "Purchase", entry.price or 0)
+		analytics.onboarding(player, "FirstPurchase")
+	end,
 })
 
 -- One pass perk the player owns, summed (Rules.passPerk; pending id 0 passes never count).
