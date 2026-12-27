@@ -61,7 +61,7 @@ function ChipStack.mount(d: any)
 			s.label.Text, s.timer.Text = c.label, c.timer
 			local tone = if c.urgent then "close" elseif c.live then art.chit else "kraft"
 			s.tag.BackgroundColor3 = hex(tone)
-			s.timer.TextColor3 = rbx.Color3.fromHex(d.theme.textOn(d.theme.base, tone)) -- ink or chalk
+			s.timer.TextColor3 = rbx.Color3.new(1, 1, 1) -- white on every tag (Persia, 12-27)
 			s.card.BackgroundTransparency = if c.live then 0 else ChipStack.FAINT
 			s.rim.Color = hex(if c.urgent then "close" else "ink")
 			if c.urgent and not fresh then

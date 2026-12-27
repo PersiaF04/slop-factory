@@ -9,6 +9,16 @@
 
 local ActionTile = {}
 
+ActionTile.HUE = table.freeze({ -- each tile its own bright face (Persia, 12-27: "more life")
+	shop = "#2fd35a",
+	index = "#ff5fa8",
+	session = "#ff9a1f",
+	perks = "#14c4a0",
+	friends = "#3d7bff",
+	rebirth = "#ff4d5e",
+	quests = "#8a5cff",
+	journey = "#1fb3ff",
+})
 ActionTile.DOT = 0.42 -- the dot's side as a share of the tile's height
 ActionTile.ICON = table.freeze({ top = 0.08, height = 0.5 }) -- the medallion, in tile Scale
 
@@ -57,9 +67,17 @@ function ActionTile.new(d: Deps, name: string, text: string, onTap: () -> ()): a
 		AutoButtonColor = false,
 		Selectable = true, -- gamepad selection reaches every tile
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = hex("paper"),
+		BackgroundColor3 = if ActionTile.HUE[name]
+			then r.Color3.fromHex(ActionTile.HUE[name])
+			else hex("paper"),
 	}, wrap)
 	round(face)
+	if ActionTile.HUE[name] then
+		shadow.BackgroundColor3 =
+			r.Color3.fromHex(ActionTile.HUE[name]):Lerp(r.Color3.new(0, 0, 0), 0.45)
+		local g = inst("UIGradient", { Rotation = 90 }, face)
+		g.Color = r.ColorSequence.new(r.Color3.new(1, 1, 1), r.Color3.fromRGB(215, 215, 215))
+	end
 	inst("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, face)
 	local rim = inst("UIStroke", {
 		ApplyStrokeMode = r.Enum.ApplyStrokeMode.Border,
@@ -81,8 +99,13 @@ function ActionTile.new(d: Deps, name: string, text: string, onTap: () -> ()): a
 		FontFace = theme.font("label", r.Font, r.Enum),
 		TextSize = math.max(theme.size("label", d.phone), d.minText),
 		TextTruncate = r.Enum.TextTruncate.AtEnd,
-		TextColor3 = r.Color3.fromHex(theme.textOn(tokens, "paper")),
+		TextColor3 = if ActionTile.HUE[name]
+			then r.Color3.new(1, 1, 1)
+			else r.Color3.fromHex(theme.textOn(tokens, "paper")),
 	}, face)
+	if ActionTile.HUE[name] then
+		inst("UIStroke", { Color = hex("ink"), Thickness = 1.5 }, label)
+	end
 	inst("UITextSizeConstraint", { MinTextSize = d.minText }, label)
 	local dot = inst("TextLabel", {
 		Name = "Dot",

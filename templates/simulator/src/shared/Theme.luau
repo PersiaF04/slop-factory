@@ -25,8 +25,8 @@ export type Tokens = {
 }
 
 Theme.base = table.freeze({
-	paper = "#fff3d6",
-	kraft = "#c99a62",
+	paper = "#ffffff",
+	kraft = "#5b3df5",
 	ink = "#1e223c",
 	chalk = "#ffffff",
 	sky = "#8fd3ff",

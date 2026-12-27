@@ -48,7 +48,8 @@ return function(t)
 			taps += 1
 		end)
 		t.expect(tile.order == 3 and tile.wrap.Name == "journey", "in ORDER")
-		t.expect(tile.face.BackgroundColor3 == deps.rbx.Color3.fromHex(Theme.base.paper))
+		-- Each tile its own bright face since Persia's 12-27 "more life" round (was paper).
+		t.expect(tile.face.BackgroundColor3 == deps.rbx.Color3.fromHex(ActionTile.HUE.journey))
 		t.expect(tile.wrap:FindFirstChild("Shadow") and tile.icon.frame.Parent == tile.face)
 		t.expect(tile.label.Text == "Journey" and tile.label.TextSize >= 14, "label at 14+")
 		local floor = FakeUi.all(made, "UISizeConstraint")[1]

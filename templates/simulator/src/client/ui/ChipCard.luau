@@ -98,6 +98,7 @@ function ChipCard.new(d: any, i: number): Chip
 	new("UIStroke", { Color = hex("ink"), Thickness = theme.stroke.hairline }, tag)
 	local timer = text(tag, { Name = "Timer", Size = UDim2.fromScale(1, 1) })
 	timer.TextColor3 = hex("chalk")
+	timer.FontFace = rbx.Font.new(timer.FontFace.Family, rbx.Enum.FontWeight.Medium) -- lighter, white
 	new("UIStroke", { Color = hex("ink"), Thickness = theme.stroke.hairline }, timer)
 	return {
 		chip = chip,

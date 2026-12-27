@@ -13,6 +13,14 @@
 
 local ShopPanel = {}
 
+-- Each tab its own bright colour (Persia, 12-27: the shop needed life).
+ShopPanel.HUE = table.freeze({
+	upgrades = "#2fd35a",
+	eggs = "#ff5fa8",
+	zones = "#1fb3ff",
+	boosts = "#ff9a1f",
+})
+
 ShopPanel.TAB_HEIGHT = 48 -- px: over the 44 pt touch floor
 ShopPanel.SETTLE = 0.2 -- s a scroll must rest before it snaps
 
@@ -56,8 +64,20 @@ function ShopPanel.mount(env: any, o: any)
 	local function paintTabs()
 		for name, b in tabs do
 			local on = name == shop.tab
-			b.BackgroundColor3 = hex(if on then "paper" else "kraft")
-			b.TextColor3 = r.Color3.fromHex(tk.textOn(tk.base, if on then "paper" else "kraft"))
+			local hue = r.Color3.fromHex(ShopPanel.HUE[name] or "#8a5cff")
+			b.BackgroundColor3 = hue -- every tab its full bright colour; a white ring marks the open one
+			local ring = b:FindFirstChild("OnRing") or r.Instance.new("UIStroke")
+			ring.Name, ring.ApplyStrokeMode, ring.Color =
+				"OnRing", r.Enum.ApplyStrokeMode.Border, r.Color3.new(1, 1, 1)
+			ring.Thickness, ring.Enabled, ring.Parent = 4, on, b
+			b.BackgroundTransparency = if on then 0 else 0.12
+			b.TextColor3 = r.Color3.new(1, 1, 1)
+			if not b:FindFirstChild("Ink") then
+				local s = r.Instance.new("UIStroke")
+				s.Name, s.ApplyStrokeMode, s.Thickness =
+					"Ink", r.Enum.ApplyStrokeMode.Contextual, 1.5
+				s.Color, s.Parent = r.Color3.fromHex(tk.base.ink), b
+			end
 			pages[name].Visible = on
 		end
 	end
