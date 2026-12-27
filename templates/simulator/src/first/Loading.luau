@@ -40,30 +40,46 @@ function Loading.progress(done: number, total: number): number
 	return math.clamp(done / total, 0, 1)
 end
 
--- Every content id the place streams in: MeshId/TextureID/Image set on descendants of the
--- asset folders (PetMeshes, EggMeshes, KiteMeshes) — plus whatever the caller adds. Deduped,
--- in first-seen order, so progress counts real assets.
-function Loading.ids(roots: { any }): { string }
-	local ids, seen = {}, {}
-	local function take(id: any)
-		if type(id) == "string" and #id > 0 and not seen[id] then
-			seen[id] = true
-			table.insert(ids, id)
-		end
-	end
+-- The bar never moves backwards (#1427): the shown fraction only rises, clamped to [0, 1].
+function Loading.advance(shown: number, fraction: number): number
+	return math.max(math.clamp(shown, 0, 1), math.clamp(fraction, 0, 1))
+end
+
+-- The content properties each preloadable class carries. PreloadAsync on a bare id string
+-- guesses its type and logs "Asset type does not match" for every mesh (#1427), so the
+-- loader preloads the Instance and the engine reads each property as its own type.
+Loading.CONTENT = {
+	MeshPart = { "MeshId", "TextureID" },
+	SpecialMesh = { "MeshId", "TextureId" },
+	Decal = { "Texture" },
+	Texture = { "Texture" },
+	ImageLabel = { "Image" },
+	ImageButton = { "Image" },
+	Sound = { "SoundId" },
+}
+
+-- Every instance under the asset folders that carries content, with its folder's name as
+-- the group the screen names. An instance whose ids were all seen already is left out, so
+-- progress counts real assets; first-seen order.
+function Loading.targets(roots: { any }): { { instance: any, group: string } }
+	local out, seen = {}, {}
 	for _, root in roots do
 		for _, d in root:GetDescendants() do
-			for _, prop in { "MeshId", "TextureID", "Image" } do
+			local fresh = false
+			for _, prop in Loading.CONTENT[d.ClassName] or {} do
 				local ok, id = pcall(function()
 					return d[prop]
 				end)
-				if ok then
-					take(id)
+				if ok and type(id) == "string" and #id > 0 and not seen[id] then
+					seen[id], fresh = true, true
 				end
+			end
+			if fresh then
+				table.insert(out, { instance = d, group = root.Name })
 			end
 		end
 	end
-	return ids
+	return out
 end
 
 -- The screen: sky gradient, a torn-paper card (offset shade sheet, ink outline, inset light
