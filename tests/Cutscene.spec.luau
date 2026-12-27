@@ -74,13 +74,11 @@ return function(t)
 		local odd =
 			{ { t = 0, eye = HUB, look = HUB }, { t = 1, eye = HUB, look = HUB, ease = "Wobble" } }
 		t.expect(not Cutscene.validate({ id = "x", keys = odd, hold = 0 }))
-		t.expect(
-			not Cutscene.validate({
-				id = "x",
-				keys = { { t = 0, eye = HUB, look = HUB } },
-				hold = -1,
-			})
-		)
+		t.expect(not Cutscene.validate({
+			id = "x",
+			keys = { { t = 0, eye = HUB, look = HUB } },
+			hold = -1,
+		}))
 		local ids = Cutscene.ids({ zones = { { id = "meadow" }, { id = "cliffs" } } })
 		t.expect(#ids == 2 and ids[1] == "intro" and ids[2] == "zone_cliffs")
 	end)
