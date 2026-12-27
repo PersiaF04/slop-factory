@@ -1454,8 +1454,8 @@ if kiteModule then
 	})
 	local function refreshLocker()
 		local owned = string.split(player:GetAttribute("EventKites") or "", ",")
-		local level = player:GetAttribute("Upgrade") or 0
-		locker.refresh(level, owned, player:GetAttribute("EventKite"))
+		local upgrades = player:GetAttribute("Upgrade") or 0 -- `level` is the HUD's level bar
+		locker.refresh(upgrades, owned, player:GetAttribute("EventKite"))
 	end
 	for _, name in { "Upgrade", "EventKites", "EventKite" } do
 		player:GetAttributeChangedSignal(name):Connect(refreshLocker)
