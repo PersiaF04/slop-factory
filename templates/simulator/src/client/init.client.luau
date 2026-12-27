@@ -182,10 +182,12 @@ local env = {
 	motion = motion,
 	layers = layers,
 	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
+	welcome = nil :: any, -- the #1187 welcome-back card's Hooks kinds, set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
+	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
 		motion = motion,
@@ -300,6 +302,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
 		env.access.sync(next)
 		env.effectsRow.apply(next)
+		env.textSizer.apply(next.textScale)
 	end
 end)
 env.access =
@@ -315,8 +318,17 @@ env.effectsRow = require(script.ui.EffectsRow).mount({
 	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
 	quality = UserSettings():GetService("UserGameSettings"),
 })
+-- Text size: every HUD and panel label grows with the setting (#1196).
+env.textSizer = require(script.ui.TextSizer).mount({
+	roots = { gui, layers.get("Panels") },
+	skip = access.root,
+	rules = require(ReplicatedStorage.Simulator.TextScale),
+	Instance = Instance,
+	defer = task.defer,
+})
 access.sync(settings)
 env.effectsRow.apply(settings)
+env.textSizer.apply(settings.textScale)
 -- Feedback's bursts spend FxPool's particle budget; its punch and bounce follow Motion (#1146).
 Feedback.use({ particles = env.fx.particles, enabled = motion.enabled })
 
@@ -1022,6 +1034,12 @@ env.tapWind = require(script.ui.TapWind).mount(env, {
 	button = trainButton,
 	counter = pillFrames[Config.train.currency],
 	currency = Config.train.currency,
+})
+-- Charge ring, power tiers, press sink, Breeze burst and the Auto tag (#1204).
+require(script.ui.TrainCharge).mount(env, {
+	button = trainButton,
+	counter = pillFrames[Config.train.currency],
+	config = Config,
 })
 -- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
 -- PullStart and a release PullRelease; the server judges the timing on its own clock. While a
@@ -3745,7 +3763,83 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		-- pot joins them), then live AFK Cloud notices — a gift landing, the pot paying out.
 	end
 end
-remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number)
+do -- the #1187 welcome-back card: the held away pay counts up, claimed with one intent
+	local WelcomeBack = require(ReplicatedStorage.Simulator.WelcomeBack)
+	local Tokens = require(ReplicatedStorage.Simulator.Theme)
+	local phone = Device.read().smallScreen
+	local card = require(script.ui.WelcomeCard).new({
+		rbx = env.rbx,
+		motion = motion,
+		fx = env.fx,
+		delay = task.delay,
+		connect = function(target, fn)
+			return target.Activated:Connect(fn)
+		end,
+		panel = function(title: string)
+			local assets = (Config :: any).assets
+			return PaperPanel.new(
+				{ rbx = env.rbx, theme = Tokens, close = Rules.HUD_TEXT.close, phone = phone },
+				{ title = title, image = assets and assets.paperPanel }
+			)
+		end,
+		counter = function()
+			return Counter.new({
+				rbx = env.rbx,
+				motion = motion,
+				theme = Tokens,
+				abbreviate = Rules.abbreviate,
+				phone = phone,
+				icon = function(name: string)
+					local art = require(ReplicatedStorage.Simulator.Icons).currency(name)
+					return require(script.ui.IconArt).new(
+						{ rbx = env.rbx, motion = motion, theme = Tokens },
+						art
+					)
+				end,
+			}, { currency = currency })
+		end,
+		parts = require(script.ui.WelcomeParts).new({
+			rbx = env.rbx,
+			theme = Tokens,
+			phone = phone,
+		}),
+	}, { theme = Tokens, rules = WelcomeBack })
+	card.root.Parent = layers.get("Panels")
+	Fit.apply(card.root, Slots.welcome)
+	local _, passName = WelcomeBack.doublePass(Config)
+	local function bindClaim(claim: () -> ())
+		Actions.bind(ContextActionService, "WelcomeClaim", {
+			title = WelcomeBack.TEXT.claim,
+			keyboard = { Enum.KeyCode.Return },
+			gamepad = { Enum.KeyCode.ButtonA },
+			menu = true, -- the claim tab itself is the touch target
+		}, function(state)
+			if state == Enum.UserInputState.Begin then
+				claim()
+			end
+		end)
+		return function()
+			Actions.unbind(ContextActionService, "WelcomeClaim")
+		end
+	end
+	-- Hooks "welcome" (the held pay) and "welcomePaid" (the server paid), from the one handler.
+	env.welcome = function(kind: string, amount: number, seconds: number?, double: boolean?)
+		if kind == "welcome" then
+			local plan = WelcomeBack.plan(amount, seconds or 0, double == true, passName)
+			card.play(plan, function()
+				remotes.WelcomeClaim:FireServer()
+			end, bindClaim)
+		else
+			local pill = pills[currency]
+			card.paid(pill and env.fx.centre(pill.frame))
+			sfx.play("levelUp")
+		end
+	end
+end
+remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, ...)
+	if kind == "welcome" or kind == "welcomePaid" then
+		return env.welcome(kind, amount, ...)
+	end
 	local fmt = if kind == "afk"
 		then Rules.AFK_TEXT.paid
 		elseif kind == "gift" then Rules.AFK_TEXT.gift
