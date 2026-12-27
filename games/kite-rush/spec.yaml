@@ -207,6 +207,24 @@ streakGift: { day: 7, pet: sunday_sunkite }
 rings: { every: 60, open: 20, count: 5, radius: 8, pay: 20, full: 2, rare: 0.05 }
 # Tangle duels (#852): kites within 6 studs tangle; the tap nearest the centre wins 5 Trains.
 tangle: { reach: 6, period: 1.2, window: 3, cooldown: 30, bonus: 5 }
+# Kite Dive (#1167): Storm Peak's jump pad drops you 700 studs over the target pad in the hub's
+# plaza (240 back toward the peak). Dive through 6 rings, open the kite between 45 and 75 studs
+# up for a Perfect flare (25-120 is Good) and glide onto the pad. Pays (10 + 5 a ring) Trains,
+# x3 Perfect / x2 Good, a quarter off the pad; the best 5 dives of the last 10 minutes show.
+dive:
+  name: Kite Dive
+  from: peak
+  land: { x: 0, y: 100.4, z: 300 }
+  height: 700
+  drift: 240
+  pad: 12
+  rings: { count: 6, radius: 12 }
+  fall: { dive: 80, tuck: 140, glide: 14, steer: 55 }
+  flare: { perfect: [45, 75], good: [25, 120] }
+  pay: { base: 10, ring: 5, miss: 0.25, mult: { perfect: 3, good: 2, late: 1 } }
+  cooldown: 15
+  limit: 40
+  board: { size: 5, seconds: 600 }
 # Launch codes typed into the HUD's Codes row (#843); each redeems once per save.
 # Kite Workshop (#852): a Perfect Pull or a Sky Rings run may drop a part (rarity-weighted); one per
 # slot crafts a kite.
