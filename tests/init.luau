@@ -184,6 +184,7 @@ local SPECS = {
 	QuestBoard = require("./QuestBoard.spec"),
 	ActionStack = require("./ActionStack.spec"),
 	UiActionTile = require("./UiActionTile.spec"),
+	UiActionStack = require("./UiActionStack.spec"),
 	UiPaperKit = require("./UiPaperKit.spec"),
 	CritterPlates = require("./CritterPlates.spec"),
 	UiCritterPlate = require("./UiCritterPlate.spec"),
