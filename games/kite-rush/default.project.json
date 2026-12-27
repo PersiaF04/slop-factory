@@ -66,6 +66,7 @@
         "Workshop": { "$path": "../../templates/simulator/src/shared/Workshop.luau" },
         "WurmPath": { "$path": "../../templates/simulator/src/shared/WurmPath.luau" },
         "ZoneMap": { "$path": "../../templates/simulator/src/shared/ZoneMap.luau" },
+        "ZoneTheme": { "$path": "../../templates/simulator/src/shared/ZoneTheme.luau" },
         "KiteTiers": { "$path": "shared/KiteTiers.luau" },
         "ZoneSky": { "$path": "shared/ZoneSky.luau" },
         "Config": { "$path": "Config.luau" }
