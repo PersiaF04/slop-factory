@@ -533,11 +533,17 @@ if inDune then
 	local dune = require(script.Dune).start({
 		config = duneConfig,
 		rules = Rules,
-		rbx = {
+		rbx = { -- every engine global the dune server and world build use (DunePlace.spec)
 			Instance = Instance,
 			Vector3 = Vector3,
+			Vector2 = Vector2,
 			CFrame = CFrame,
 			Color3 = Color3,
+			ColorSequence = ColorSequence,
+			NumberSequence = NumberSequence,
+			NumberSequenceKeypoint = NumberSequenceKeypoint,
+			NumberRange = NumberRange,
+			UDim2 = UDim2,
 			Enum = Enum,
 		},
 		workspace = workspace,
@@ -2056,6 +2062,7 @@ local milestones = Milestones.start({
 remote("Upgrade", {}, function(player, data)
 	if Rules.buyUpgrade(Config, economy, player, data) then
 		onboarding.did(player, "Upgrade")
+		analytics.custom(player, "LevelUp", data.upgrade)
 		if (data.hatched or 0) > 0 then -- hatched before upgrading: never ask for it again
 			onboarding.did(player, "HatchEgg")
 		end
