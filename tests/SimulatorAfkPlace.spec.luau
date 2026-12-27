@@ -31,6 +31,10 @@ end
 local function rig(data: any)
 	local joined, left, fired, calls = signal(), signal(), {}, {}
 	local workspace = roblox.Instance.new("DataModel"):GetService("Workspace")
+	for _, name in { "KiteRushMap", "Shelter" } do -- the hub map and an unrelated model
+		local model = roblox.Instance.new("Model")
+		model.Name, model.Parent = name, workspace
+	end
 	local paid, logged = 0, {}
 	local players = {
 		list = {},
@@ -135,6 +139,8 @@ return function(t)
 		local r = rig({ lastSeen = os.time() })
 		local island = r.workspace:FindFirstChild("AfkIsland")
 		t.expect(island ~= nil, "the island lands in the workspace")
+		t.expect(r.workspace:FindFirstChild("KiteRushMap") == nil, "the hub map is dropped")
+		t.expect(r.workspace:FindFirstChild("Shelter") ~= nil, "other models stay")
 		t.expect(island:FindFirstChild("Pad") ~= nil, "the pad")
 		t.expect(island:FindFirstChild("Spawn") ~= nil, "a spawn on the pad")
 		t.expect(island:FindFirstChild("Belly") ~= nil, "the cloud belly")
