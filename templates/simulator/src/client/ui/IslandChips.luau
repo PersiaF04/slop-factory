@@ -38,7 +38,7 @@ function IslandChips.mount(env: Env, o: any): any
 	local art = { rbx = r, motion = motion, theme = T }
 
 	-- A paper pill on an offset kraft shadow, a medallion on its left, a number beside it.
-	local function chip(parent: any, name: string, at: any?, icon: any): any
+	local function chip(parent: any, name: string, at: any?, icon: any): (any, any, any, any)
 		local holder = k.box(parent)
 		holder.Name, holder.Size = name, UDim2.fromScale(1, 1)
 		if at then
