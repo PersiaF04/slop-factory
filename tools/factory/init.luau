@@ -178,7 +178,10 @@ if #todos > 0 and (command.name == "validate" or command.name == "new") then
 	process.exit(1)
 end
 if command.name == "assets" then
-	local ids = Assets.make(spec, process.env, net.request)
+	local store = (string.match(command.spec, "^(.*)/[^/]+$") or ".") .. "/art/store/"
+	local ids = Assets.make(spec, process.env, net.request, function(key)
+		return if fs.isFile(`{store}{key}.png`) then fs.readFile(`{store}{key}.png`) else nil
+	end)
 	fs.writeFile(command.spec, Assets.writeBack(fs.readFile(command.spec), ids))
 	print(`wrote asset ids to {command.spec}; run 'new' to regenerate the game`)
 elseif command.name == "art" then
