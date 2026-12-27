@@ -141,6 +141,7 @@ end
 
 -- The #1133 layers (Background / HUD / Panels / FX / Transition), handed out as env.layers.
 local Counter = require(script.ui.Counter)
+local PaperPanel = require(script.ui.PaperPanel)
 local layers = require(script.ui.Layers).new({
 	Instance = Instance,
 	Enum = Enum,
@@ -393,6 +394,13 @@ end
 -- same look: a dark card, solid coloured buttons, white text, fixed-height rows.
 local function dress(root: GuiObject, hue: string, row: number?)
 	local function one(node: Instance)
+		local up: Instance? = node
+		while up and up ~= root do
+			if up:GetAttribute("OwnArt") then
+				return -- a component that draws its own art (the streak calendar, #1183)
+			end
+			up = up.Parent
+		end
 		if node:FindFirstAncestor("Roulette") then
 			return -- the prize wheel (#1182) keeps its own paper look
 		elseif node:IsA("TextButton") then
@@ -471,22 +479,24 @@ local function stack(frame: Instance)
 	}, frame)
 end
 local function list(title: string, hue: string): (Frame, ScrollingFrame)
-	local card, body, close
-	if kiteModule then -- a torn-paper sail, hung straight; the menu button still toggles it
-		card, body = PaperUi.sail(env, { name = title, title = title })
-		card.Rotation = 0 -- #962 lesson: a text-bearing card never tilts or sways
-		local wrap
-		wrap, close = Ui.button(env, { text = "×" })
-		wrap.Size = UDim2.fromOffset(44, 44) -- device-check: ignore (inside a slot-placed card)
-		wrap.Position = UDim2.new(1, -52, 0, 8) -- device-check: ignore (inside a slot-placed card)
-		wrap.Parent = card
+	local card, body, close, face
+	if kiteModule then -- the #1134 torn-paper panel; the menu button still toggles it
+		card, body, close, face = PaperPanel.new({
+			rbx = env.rbx,
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			close = Rules.HUD_TEXT.close,
+			phone = Device.read().smallScreen,
+		}, { title = title, image = (Config :: any).assets and (Config :: any).assets.paperPanel })
 	else
 		card, body, close = Ui.panel(env, { title = title })
 	end
 	card.Visible, card.ZIndex = false, 10 -- an open card sits above the goal and combo
 	card.BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.25)) -- tinted per menu, bright
+	if face then -- PaperPanel's face carries the tint (image or flat paper)
+		face.ImageColor3, face.BackgroundColor3 = card.BackgroundColor3, card.BackgroundColor3
+	end
 	local dark = card:FindFirstChildOfClass("UIGradient") -- Ui.panel's dark overlay hides the tint
-	if dark then
+	if dark and dark.Name ~= "Fibre" then -- PaperPanel's fibre gradient is part of the look
 		dark:Destroy()
 	end
 	local tear = card:FindFirstChild("Tear") -- the sail's hem notches take the menu tint too
@@ -508,7 +518,9 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 			g.Color = ColorSequence.new(Color3.fromHex(Theme.lift(hue, 0.25)), Color3.fromHex(hue))
 		end
 	end
-	paint(close, HUE.rebirth)
+	if not face then -- PaperPanel's close is already token-styled; paint's shadow probe would recolor Body
+		paint(close, HUE.rebirth)
+	end
 	close.Activated:Connect(function()
 		card.Visible = false
 	end)
@@ -522,14 +534,14 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 		ScrollBarImageColor3 = Color3.new(1, 1, 1),
 	}, body)
 	make("UIPadding", {
-		-- On a sail the title lives in the same body the list covers: rows start below it.
-		PaddingTop = UDim.new(0, if kiteModule then env.theme.text.title + 14 else 6),
+		-- The panel's own header sits above the body: rows start with a small inset.
+		PaddingTop = UDim.new(0, 6),
 		PaddingBottom = UDim.new(0, 10),
 		PaddingLeft = UDim.new(0, 10),
 		PaddingRight = UDim.new(0, 16), -- room for the scroll bar, so rows sit centred
 	}, frame)
 	stack(frame)
-	if paperLook then
+	if paperLook and not face then -- PaperPanel's art carries its own torn edge and strokes
 		table.insert(windSways.cards, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
 	end
 	card.Parent = layers.get("Panels") -- over the HUD (#1133)
@@ -882,6 +894,14 @@ for i, currency in Config.currencies do
 		theme = require(ReplicatedStorage.Simulator.Theme),
 		abbreviate = Rules.abbreviate,
 		phone = Device.read().smallScreen,
+		icon = function(name: string) -- the #1194 paper-cut medallion, on the Simulator tokens
+			local tokens = require(ReplicatedStorage.Simulator.Theme)
+			local art = require(ReplicatedStorage.Simulator.Icons).currency(name)
+			return require(script.ui.IconArt).new(
+				{ rbx = env.rbx, motion = motion, theme = tokens },
+				art
+			)
+		end,
 	}, { currency = currency })
 	local pill = counter.frame
 	pill.Size, pill.LayoutOrder, pill.Parent = UDim2.new(0.5, -4, 1, 0), i, bar
@@ -2312,7 +2332,22 @@ end
 remotes:WaitForChild("StreakSync")
 local streakPanel =
 	StreakPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
-local spinRows = section(streakPanel.root, 100)
+-- The Daily card's body scrolls (#1183): the wheel, then the streak calendar, between the
+-- card's title and event lines (each 34 tall, see dress below), so neither is cut off on a phone.
+local spinRows = section(
+	make("ScrollingFrame", {
+		Name = "DailyBody",
+		Size = UDim2.new(1, 0, 1, -108),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 6,
+		LayoutOrder = 2,
+	}, streakPanel.root),
+	1
+)
 local spinning = false
 local spinButton = button("", spinRows, function()
 	if not spinning then
@@ -2387,8 +2422,10 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end)
 		end
 		local refreshExtra: (number?) -> ()
+		local spinTimer = require(script.ui.SpinTimer).mount(paper, spinButton) -- fills to the next free spin
 		local function refreshSpin()
 			local left = player:GetAttribute("SpinLeft")
+			spinTimer(left)
 			local text = Rules.SPIN_TEXT
 			spinButton.Parent.Visible = left ~= nil and left >= 0
 			spinButton.Text = if left == 0
@@ -3501,32 +3538,24 @@ streakPanel.root.Parent = layers.get("Panels")
 dress(streakPanel.root, HUE.shop, 34)
 streakPanel.root.ZIndex = 10
 roots.daily = streakPanel.root
--- Spin opens on the wheel (#888): title, then the wheel and its button, then the claim and
--- the seven streak days as a 4-wide grid of short cells, so the wheel never falls off the
--- bottom of a 390px-tall phone.
+-- Spin opens on the wheel (#888): title, then the scrolling body (the wheel and its button,
+-- then the streak calendar of #1183: the week as paper tickets, today's claiming on a tap),
+-- then the event line. The panel's own claim button and day lines stay hidden.
 do
-	local dayGrid = make("Frame", {
-		Name = "DayGrid",
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		LayoutOrder = 10,
-	}, streakPanel.root)
-	make("UIGridLayout", {
-		CellSize = UDim2.new(0.25, -4, 0, 22),
-		CellPadding = UDim2.fromOffset(4, 4),
-		SortOrder = Enum.SortOrder.Name,
-	}, dayGrid)
-	local spinOrder = { Title = 1, Claim = 4, Event = 5 }
+	local spinOrder = { Title = 1, Event = 5 }
 	local function place(child: Instance)
 		local fixed = spinOrder[child.Name]
 		if fixed and child:IsA("GuiObject") then
 			child.LayoutOrder = fixed
-		elseif string.match(child.Name, "^Day%d+$") and child:IsA("GuiObject") then
-			child.Parent = dayGrid
+		elseif
+			(child.Name == "Claim" or string.match(child.Name, "^Day%d+$"))
+			and child:IsA("GuiObject")
+		then
+			child.Visible = false
 		end
 	end
-	spinRows.LayoutOrder = 2
+	local body = streakPanel.root:WaitForChild("DailyBody")
+	make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, body)
 	local spinList = streakPanel.root:FindFirstChildOfClass("UIListLayout")
 	if spinList then
 		spinList.SortOrder = Enum.SortOrder.LayoutOrder
@@ -3535,6 +3564,31 @@ do
 		place(child)
 	end
 	streakPanel.root.ChildAdded:Connect(place)
+	local calendar = require(script.ui.StreakCalendar).new(env, {
+		logic = require(ReplicatedStorage.Simulator.StreakCalendar),
+		art = require(script.ui.TicketArt),
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		Font = Font,
+		abbreviate = Rules.abbreviate,
+		phone = Device.read().smallScreen,
+		now = function()
+			return workspace:GetServerTimeNow()
+		end,
+		shown = function()
+			return streakPanel.root.Visible
+		end,
+		tap = function(b: GuiButton, fn: () -> ())
+			b.Activated:Connect(fn)
+		end,
+		claim = function()
+			remotes.ClaimStreak:FireServer()
+		end,
+		delay = function(seconds: number, fn: () -> ())
+			task.delay(seconds, fn)
+		end,
+	})
+	calendar.root.LayoutOrder, calendar.root.Parent = 2, body
+	streakPanel.watch(calendar.set)
 end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
