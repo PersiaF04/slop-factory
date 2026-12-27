@@ -3572,6 +3572,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			(raidSync :: RemoteEvent).OnClientEvent:Connect(function(state)
 				raidState = state
 			end)
+			require(script.RaidView).mount(env, raidSync :: RemoteEvent) -- the raid HUD (#1189)
 		end
 
 		-- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
