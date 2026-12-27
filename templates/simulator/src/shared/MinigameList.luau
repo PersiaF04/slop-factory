@@ -44,7 +44,7 @@ export type State = { placeId: number?, hurricaneAt: number? }
 
 -- A round's window (the shared Rules clocks): `spec[length]` seconds open each `spec.every`,
 -- starting `shift` seconds before the boundary; open, and the seconds until that flips.
-local function window(spec: any?, length: string, now: number, shift: number?): (boolean?, number?)
+local function window(spec: any, length: string, now: number, shift: number?): (boolean?, number?)
 	if not spec then
 		return nil
 	end
