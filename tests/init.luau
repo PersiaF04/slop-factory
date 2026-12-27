@@ -30,6 +30,7 @@ local SPECS = {
 	Loading = require("./Loading.spec"),
 	UiCounter = require("./UiCounter.spec"),
 	Store = require("./Store.spec"),
+	Emblems = require("./Emblems.spec"),
 	UiPerkStrings = require("./UiPerkStrings.spec"),
 	UiPerkKite = require("./UiPerkKite.spec"),
 	UiPerkTreeView = require("./UiPerkTreeView.spec"),
