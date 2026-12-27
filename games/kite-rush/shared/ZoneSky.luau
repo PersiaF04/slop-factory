@@ -1,7 +1,8 @@
 --!strict
 -- ZoneSky (#1168): each Kite Rush island's own air and grade, light enough everywhere that colours
 -- read on a phone. Indexes are the map's zone numbers (1_Meadow_Hub ...); the client eases toward
--- the island nearest the camera and leaves the Patchwork Sky's storm alone.
+-- the island nearest the camera. Under the Patchwork Sky's storm each fused patch keeps its own
+-- light, half its own and half the storm's (#1311), so the quilt shows instead of one wash.
 local ZoneSky = {}
 
 -- One island's look: air and horizon colours, density, haze, then the grade's tint and saturation.
@@ -26,6 +27,27 @@ ZoneSky.LOOKS = {
 	look({ 240, 214, 190 }, { 255, 160, 90 }, 0.3, 1.6, { 255, 242, 230 }, 0.06), -- thunder forge: amber smoke
 	look({ 212, 210, 246 }, { 160, 150, 255 }, 0.24, 1.2, { 242, 240, 255 }, 0.1), -- starfall summit: indigo
 }
+-- The storm's air (Patchwork.SKY, server side) and how much of it each patch takes on.
+ZoneSky.STORM = { air = { 176, 140, 220 }, horizon = { 110, 215, 140 }, density = 0.3, haze = 2 }
+ZoneSky.SHARE = 0.5
+
+-- An island's look under the storm: its air, horizon and haze halfway to the storm's; its own
+-- grade (tint and saturation) unchanged, so each patch keeps its colour.
+function ZoneSky.stormed(own: typeof(ZoneSky.LOOKS[1])): typeof(ZoneSky.LOOKS[1])
+	local f, storm = ZoneSky.SHARE, ZoneSky.STORM
+	local function mix(a: { number }, b: { number }): { number }
+		return { a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f }
+	end
+	local blended = table.clone(own)
+	blended.air, blended.horizon = mix(own.air, storm.air), mix(own.horizon, storm.horizon)
+	blended.density = own.density + (storm.density - own.density) * f
+	blended.haze = own.haze + (storm.haze - own.haze) * f
+	return blended
+end
+ZoneSky.STORMED = {} -- each island's stormed look, made once so the client can compare them
+for i, own in ZoneSky.LOOKS do
+	ZoneSky.STORMED[i] = ZoneSky.stormed(own)
+end
 ZoneSky.EASE = 2.5 -- seconds to blend into a new island's look
 ZoneSky.CHECK = 0.5 -- seconds between nearest-island checks
 
@@ -34,10 +56,12 @@ function ZoneSky.zone(name: string): number?
 	return tonumber(string.match(name, "^(%d+)_"))
 end
 
--- The look for the island nearest `at` among `islands` ({ zone, x, y, z }), the hub's if none.
+-- The look for the island nearest `at` among `islands` ({ zone, x, y, z }), the hub's if none;
+-- its stormed look while `storm` (the Patchwork Sky) is up.
 function ZoneSky.nearest(
 	islands: { { zone: number, x: number, y: number, z: number } },
-	at: any
+	at: any,
+	storm: boolean?
 ): typeof(ZoneSky.LOOKS[1])
 	local best, far = 1, math.huge
 	for _, island in islands do
@@ -46,7 +70,7 @@ function ZoneSky.nearest(
 			best, far = island.zone, d
 		end
 	end
-	return ZoneSky.LOOKS[best]
+	return (if storm then ZoneSky.STORMED else ZoneSky.LOOKS)[best]
 end
 
 return ZoneSky

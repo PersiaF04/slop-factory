@@ -59,4 +59,40 @@ return function(t)
 			"a subtler tint"
 		)
 	end)
+
+	t.test(
+		"under the storm each fused patch keeps its own light, halfway to the storm's",
+		function()
+			local sky, storm = Patchwork.SKY, ZoneSky.STORM
+			t.expect(table.concat(storm.air) == table.concat(sky.haze), "the storm's own violet")
+			t.expect(table.concat(storm.horizon) == table.concat(sky.horizon), "and green horizon")
+			t.expect(storm.density == sky.atmosphere.Density and storm.haze == sky.atmosphere.Haze)
+			local seen = {}
+			for i, look in ZoneSky.LOOKS do
+				local stormed = ZoneSky.STORMED[i]
+				for k = 1, 3 do
+					local half = (look.air[k] + storm.air[k]) / 2
+					t.expect(math.abs(stormed.air[k] - half) < 1e-9, `zone {i}: air halfway`)
+				end
+				t.expect(
+					stormed.tint == look.tint and stormed.saturation == look.saturation,
+					"own grade"
+				)
+				t.expect(
+					stormed.density <= 0.35 and stormed.haze <= 2,
+					`zone {i}: the quilt still shows`
+				)
+				local key = table.concat(stormed.air, ",")
+				t.expect(not seen[key], `zone {i}'s patch differs from the others under the storm`)
+				seen[key] = true
+			end
+			local islands = { { zone = 3, x = 2400, y = 226, z = 100 } }
+			local at = roblox.Vector3.new(2300, 230, 0)
+			t.expect(
+				ZoneSky.nearest(islands, at, true) == ZoneSky.STORMED[3],
+				"stormed while it's up"
+			)
+			t.expect(ZoneSky.nearest(islands, at, false) == ZoneSky.LOOKS[3], "its own look after")
+		end
+	)
 end
