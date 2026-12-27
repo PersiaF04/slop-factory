@@ -36,6 +36,8 @@ Analytics.CUSTOM = {
 	"ZoneMapFlew",
 	"RarePull",
 	"IndexZoneComplete",
+	"AchievementUnlocked",
+	"AchievementsEarned",
 	"SessionUnder3m",
 	"Session3to8m",
 	"Session8to12m",
