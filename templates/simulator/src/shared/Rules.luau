@@ -901,7 +901,8 @@ Rules.GOAL_TEXT = {
 
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:
 -- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
--- hatched (pets held), full, upgrade (level), egg (the egg in reach, Config.egg by default) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
+-- hatched (pets held), full, upgrade (level), egg (the egg in reach, Config.egg by default),
+-- eggCost (what a roll of it costs now, the first-hatch price included; egg.cost by default) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
 function Rules.goals(config: any, seen: any): { any }
 	local text, balance = Rules.GOAL_TEXT, seen.balance
 	local function toward(cost: number): number
@@ -920,7 +921,7 @@ function Rules.goals(config: any, seen: any): { any }
 		table.insert(queue, {
 			id = `egg:{seen.hatched}`,
 			text = string.format(text.egg, egg.name),
-			progress = toward(egg.cost),
+			progress = toward(seen.eggCost or egg.cost),
 		})
 	end
 	for _, zone in config.zones do
@@ -1025,9 +1026,9 @@ Rules.JOURNEY_TEXT = {
 }
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
-	quests = "🎁 Quests", -- the present button: weeklies and challenges
+	quests = "Quests", -- the present button (its gift icon is #1194 art): weeklies and challenges
 	friends = "+%d%% (%d)", -- friend-multiplier chip: live bonus and friend count (#888)
-	journey = "🪁 Journey", -- the right-column opener for the Sky Journey card
+	journey = "Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",
 	equipped = "Your critters - %d/%d equipped, tap to equip",
@@ -1633,6 +1634,7 @@ Rules.DUNE_TEXT = {
 	train = "🌪️ Train",
 	back = "Back to Kite Rush",
 	backShort = "⬅ Kite Rush",
+	backSure = "Leave? ✓",
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
@@ -1926,6 +1928,7 @@ function Rules.hatchToast(config: any, playerName: string, petId: string): any
 		player = playerName,
 		item = Rules.petName(config, petId),
 		rarity = pet and pet.rarity or "",
+		id = petId, -- the banner draws its PetMeshes model
 	}
 end
 

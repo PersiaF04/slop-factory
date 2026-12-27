@@ -132,9 +132,8 @@ function ShopCard.new(env: any, o: any)
 		buy.Position = UDim2.fromScale(0.5, 0.5) -- device-check: ignore (centred in its ribbon)
 		buy.FontFace, buy.TextSize = tk.font("label", o.Font, r.Enum), tk.size("label", o.phone)
 		for _, s in buy:GetChildren() do
-			if s:IsA("UIStroke") and s.ApplyStrokeMode == r.Enum.ApplyStrokeMode.Border then
-				s.Enabled = false
-			elseif s:IsA("UIGradient") then
+			local border = s:IsA("UIStroke") and s.ApplyStrokeMode == r.Enum.ApplyStrokeMode.Border
+			if border or s:IsA("UIGradient") then -- the pill's face, not the label's outline
 				s.Enabled = false
 			end
 		end

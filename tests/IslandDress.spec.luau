@@ -94,9 +94,10 @@ return function(t)
 				end
 				for _, part in dress:GetDescendants() do
 					if part:IsA("BasePart") then
+						local solid = part.Name == "Tower" or part.Name == "Counter" -- walk round
 						t.expect(
-							part.Anchored and not part.CanCollide,
-							"anchored decor, no collision"
+							part.Anchored and part.CanCollide == solid,
+							"anchored decor, no collision but towers and counters"
 						)
 						table.insert(dressed, { part = part, at = part.CFrame })
 					end
