@@ -185,6 +185,7 @@ local SPECS = {
 	EventQuests = require("./EventQuests.spec"),
 	QuestBoard = require("./QuestBoard.spec"),
 	ActionStack = require("./ActionStack.spec"),
+	StackTaps = require("./StackTaps.spec"),
 	UiActionTile = require("./UiActionTile.spec"),
 	UiActionGlow = require("./UiActionGlow.spec"),
 	UiPaperKit = require("./UiPaperKit.spec"),
