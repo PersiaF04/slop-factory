@@ -1,12 +1,12 @@
 --!strict
 -- PanelSheet (#1197): on an upright screen every menu card at Slots.panel moves to Slots.sheet,
--- a full-width bottom sheet in thumb reach. A paper pull tab drags it down to close, and the dim
--- scrim behind it closes it on a tap. Landscape keeps the centred card. shared/Sheet holds the
--- rules. The sheet slides up on Motion's sheet preset and snaps under reduced motion. Its one
--- scrim is made once, and a drag listens only while its own finger is down (the joystick thumb
--- is ignored). Client-only: it moves cards, never rewards.
+-- a full-width bottom sheet in thumb reach. A paper pull tab drags it down to close, and a tap on
+-- PanelFx's dim scrim (#1207) slides it shut through the close it returns. Landscape keeps the
+-- centred card. shared/Sheet holds the rules. The sheet slides up on Motion's sheet preset and
+-- snaps under reduced motion. A drag listens only while its own finger is down (the joystick
+-- thumb is ignored). Client-only: it moves cards, never rewards.
 --
---   require(script.ui.PanelSheet).mount(env, roots) -- after every root is registered
+--   local close = require(script.ui.PanelSheet).mount(env, roots) -- after every root registers
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -34,28 +34,7 @@ end
 function PanelSheet.mount(env: any, roots: { [string]: GuiObject })
 	local motion, layer = env.motion, env.layers.get("Panels")
 	local adopted: { [GuiObject]: { grab: Frame, cap: UISizeConstraint, max: Vector2 } } = {}
-	local upright, shown = false, nil :: GuiObject?
-	local scrim = make("ImageButton", {
-		Name = "SheetScrim",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromHex(Tokens.base.ink),
-		BackgroundTransparency = 1,
-		ImageTransparency = 1,
-		AutoButtonColor = false,
-		Selectable = false,
-		Visible = false,
-	}, layer)
-	local function dim()
-		shown = nil
-		for card in adopted do
-			shown = if card.Visible and upright then card else shown
-		end
-		scrim.Visible = shown ~= nil
-		if shown then
-			scrim.ZIndex, scrim.BackgroundTransparency = shown.ZIndex - 1, 1
-			motion.tween(scrim, "fade", { BackgroundTransparency = Sheet.DIM })
-		end
-	end
+	local upright = false
 	local function shut(card: GuiObject)
 		local tween = motion.tween(card, "sheetClose", { Position = below(card) })
 		local function done()
@@ -67,11 +46,6 @@ function PanelSheet.mount(env: any, roots: { [string]: GuiObject })
 			done()
 		end
 	end
-	scrim.Activated:Connect(function()
-		if shown then
-			shut(shown)
-		end
-	end)
 	local function place(card: GuiObject)
 		local a = adopted[card]
 		Fit.apply(card, Sheet.slot(upright, Slots.sheet, PANEL))
@@ -148,11 +122,9 @@ function PanelSheet.mount(env: any, roots: { [string]: GuiObject })
 				card.Position = below(card)
 				motion.tween(card, "sheet", { Position = REST })
 			end
-			dim()
 		end)
 		adopted[card] = { grab = grab, cap = cap or make("UISizeConstraint", {}, card), max = max }
 		place(card)
-		dim() -- a card adopted already open (the Journey map on first open) gets its scrim
 	end
 	local function scan()
 		for _, card in roots do
@@ -164,7 +136,6 @@ function PanelSheet.mount(env: any, roots: { [string]: GuiObject })
 		for card in adopted do
 			place(card)
 		end
-		dim()
 	end
 	layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(orient)
 	layer.ChildAdded:Connect(function()
@@ -172,6 +143,14 @@ function PanelSheet.mount(env: any, roots: { [string]: GuiObject })
 	end)
 	orient()
 	scan()
+	-- PanelFx's scrim tap: an upright sheet drops away on its own slide.
+	return function(card: GuiObject): boolean
+		if upright and adopted[card] then
+			shut(card)
+			return true
+		end
+		return false
+	end
 end
 
 return table.freeze(PanelSheet)
