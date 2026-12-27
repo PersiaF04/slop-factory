@@ -48,9 +48,9 @@ Icons.ART = {
 		p(0.5, 0.6, 0.12, 0.12, 45, "chalk"),
 	}),
 	static = art("premium", { -- a zigzag bolt
-		p(0.57, 0.32, 0.13, 0.36, 28, "ink"),
-		p(0.5, 0.5, 0.36, 0.11, -8, "ink"),
-		p(0.43, 0.68, 0.13, 0.36, 28, "ink"),
+		p(0.51, 0.32, 0.14, 0.42, 31, "ink"),
+		p(0.5, 0.5, 0.3, 0.12, 0, "ink"),
+		p(0.49, 0.68, 0.14, 0.42, 31, "ink"),
 	}),
 	shards = art("sky", { -- a crystal cluster with a glint on the tallest
 		p(0.5, 0.48, 0.16, 0.56, 6, "skyDeep"),
@@ -59,10 +59,10 @@ Icons.ART = {
 		p(0.47, 0.38, 0.04, 0.2, 6, "chalk"),
 	}),
 	spice = art("paper", { -- a chilli with its green cap and stem
-		p(0.47, 0.57, 0.24, 0.52, -32, "close", true),
-		p(0.61, 0.33, 0.2, 0.09, -32, "buy", true),
+		p(0.47, 0.57, 0.24, 0.52, 32, "close", true),
+		p(0.6, 0.35, 0.2, 0.09, 32, "buy", true),
 		p(0.64, 0.26, 0.06, 0.14, 20, "buy"),
-		p(0.41, 0.54, 0.05, 0.22, -32, "chalk", true),
+		p(0.44, 0.54, 0.05, 0.22, 32, "chalk", true),
 	}),
 	coin = art("premium", { -- any other currency: a stamped paper coin
 		p(0.5, 0.5, 0.56, 0.56, 0, "paper", true),
