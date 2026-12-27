@@ -85,4 +85,60 @@ return function(t)
 			"mount"
 		)
 	end)
+	t.test("a later list hides dropped cards and reorders the rest, reusing each card", function()
+		local panel = rig()
+		panel.sync(now, live)
+		local hurricane = panel.root.hurricane
+		panel.sync(Config.events[1].ends + 10, live) -- the raid and the dune are over
+		t.expect(not panel.root.raid.Visible and not panel.root.dune.Visible, "dropped")
+		t.expect(panel.root.hurricane == hurricane and hurricane.LayoutOrder == 10, "reordered")
+		t.expect(panel.root.afk.Visible and panel.root.afk.LayoutOrder == 11, "afk moves up")
+	end)
+	t.test("mount: Go fires and closes, closed places stay, chips tick while open", function()
+		local card, body = roblox.Instance.new("Frame"), roblox.Instance.new("ScrollingFrame")
+		local fired, clock, tick, taps = {}, Config.events[1].starts - 90, nil, {}
+		local panel = Panel.mount({ rbx = roblox }, { card = card, list = body }, {
+			list = List,
+			config = Config,
+			icon = function()
+				return roblox.Instance.new("Frame")
+			end,
+			font = roblox.Font.fromEnum(roblox.Enum.Font.FredokaOne),
+			fire = function(id)
+				return table.insert(fired, id) == nil
+			end,
+			now = function()
+				return clock
+			end,
+			state = function()
+				return live
+			end,
+			every = function(fn)
+				tick = fn
+			end,
+			tap = function(button, fn)
+				taps[button.Parent.Name] = fn
+			end,
+			resized = function(_, fn)
+				fn(390) -- a portrait phone's width
+			end,
+		})
+		local dune = panel.cards.dune
+		t.expect(dune.card.Chip.Label.Text == "Opens in 1:30" and not dune.ready, "dune shut")
+		card.Visible = true
+		taps.dune() -- shut: nothing fires, the card stays
+		t.expect(#fired == 0 and card.Visible, "a closed place stays put")
+		taps.afk()
+		t.expect(fired[1] == "afk" and not card.Visible, "fired, card closed")
+		clock += 120
+		tick() -- closed: no refresh
+		t.expect(dune.card.Chip.Label.Text == "Opens in 1:30", "no tick while closed")
+		card.Visible = true
+		tick()
+		t.expect(dune.card.Chip.Label.Text == List.TEXT.open and dune.ready, "ticks while open")
+		t.expect(
+			body:FindFirstChildOfClass("Frame").UIGridLayout.CellSize.X.Scale == 1,
+			"one a row"
+		)
+	end)
 end

@@ -1001,7 +1001,6 @@ end
 -- second at the player's best zone and multiplier, for at most 8 hours away.
 Rules.OFFLINE = { cap = 8 * 3600, trainsPerSecond = 0.2, min = 60 }
 -- Top-bar menu labels (#585). The daily card leads with its prize wheel, so it reads "Spin".
--- "Play" opens the Minigames card (#1562): every minigame in one place, each with a Go.
 Rules.MENU_TEXT = {
 	shop = "Shop",
 	index = "Index",
