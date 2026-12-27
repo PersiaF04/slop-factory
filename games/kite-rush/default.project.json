@@ -15,6 +15,7 @@
         "Fuse": { "$path": "../../templates/simulator/src/shared/Fuse.luau" },
         "Gust": { "$path": "../../templates/simulator/src/shared/Gust.luau" },
         "RebirthPerks": { "$path": "../../templates/simulator/src/shared/RebirthPerks.luau" },
+        "Roulette": { "$path": "../../templates/simulator/src/shared/Roulette.luau" },
         "Rules": { "$path": "../../templates/simulator/src/shared/Rules.luau" },
         "Skin": { "$path": "../../templates/simulator/src/shared/Skin.luau" },
         "SkyJourney": { "$path": "../../templates/simulator/src/shared/SkyJourney.luau" },
