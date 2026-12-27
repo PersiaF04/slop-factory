@@ -110,4 +110,20 @@ return function(t)
 			end
 		end
 	end)
+	t.test(
+		"the minimaps keep clear: the dune strip of its counter and Wurm chip (#1200)",
+		function()
+			local c = Slots.duneCompass
+			t.expect(c.dune and c.overlay and not c.tap and not Slots.compass.tap, "display only")
+			for screen in Fit.SCREENS do
+				local r = Fit.rect(c, area(screen))
+				for _, other in { "duneBar", "duneBoss", "duneNotice" } do
+					t.expect(
+						not overlaps(r, Fit.rect(Slots[other], area(screen))),
+						`{screen}: {other}`
+					)
+				end
+			end
+		end
+	)
 end
