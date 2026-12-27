@@ -13,6 +13,7 @@
         "CritterIndex": { "$path": "../../templates/simulator/src/shared/CritterIndex.luau" },
         "CritterPlates": { "$path": "../../templates/simulator/src/shared/CritterPlates.luau" },
         "Cutscene": { "$path": "../../templates/simulator/src/shared/Cutscene.luau" },
+        "CutscenePath": { "$path": "../../templates/simulator/src/shared/CutscenePath.luau" },
         "DiveScore": { "$path": "../../templates/simulator/src/shared/DiveScore.luau" },
         "Effects": { "$path": "../../templates/simulator/src/shared/Effects.luau" },
         "Emblems": { "$path": "../../templates/simulator/src/shared/Emblems.luau" },
