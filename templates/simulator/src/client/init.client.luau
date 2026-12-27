@@ -493,23 +493,25 @@ local function button(
 		end
 		onClick()
 	end
-	-- Menu-column slots fly as client/ui/KiteButton diamonds with the label below (#962, #1136);
-	-- every other button stays a Ui pill.
+	-- Menu-block slots are coloured tiles like the right-hand column's (Persia, 12-26: one style
+	-- for every HUD button); every other button stays a Ui pill.
 	local wrap, b, kite, art
 	if flies then
 		local read = Device.read()
-		local k = require(script.ui.KiteButton).new({
+		local t = require(script.ui.ActionTile).new({
 			rbx = env.rbx,
 			motion = motion,
 			theme = require(ReplicatedStorage.Simulator.Theme),
-			sail = require(ReplicatedStorage.Simulator.KiteSail),
-			sway = require(ReplicatedStorage.Framework.PaperCraft).sway,
+			icons = require(ReplicatedStorage.Simulator.Icons),
+			iconArt = require(script.ui.IconArt),
+			rules = setmetatable(
+				{ ORDER = { "shop", "index", "session", "perks" } },
+				{ __index = require(ReplicatedStorage.Simulator.ActionStack) }
+			),
 			minText = require(ReplicatedStorage.Framework.device.Layout).PRESETS[read.preset].minText,
 			phone = read.smallScreen,
-		}, { name = text, text = text, onTap = tap })
-		table.insert(sways, k.flutter)
-		wrap, b, kite, art = k.wrap, k.button, k.kite, k.art
-		k.paint(Theme.lift(hue or HUE.zone, 0.1))
+		}, require(script.ui.MenuIcons).key(Slots, slot) or "shop", text, tap)
+		wrap, b, kite = t.wrap, t.button, true
 	else
 		wrap, b = Ui.button(env, { text = text, onTap = tap })
 	end
@@ -530,8 +532,34 @@ local function button(
 	if not kite then
 		paint(b, hue or HUE.zone)
 	end
+	if silent then -- Train in the tiles' build: no drop sheet or shine (Persia, 12-27)
+		for _, c in wrap:GetChildren() do
+			if c:IsA("Frame") and c ~= b and c.Name ~= "Icon" then
+				c.Visible = false
+			end
+		end
+		local shine = b:FindFirstChild("Shine")
+		if shine then
+			shine.Visible = false
+		end
+		b.Position, b.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1) -- device-check: ignore (fills its slot)
+		b.BackgroundColor3 = Color3.fromHex("#ffc21f")
+		for _, c in b:GetChildren() do
+			if c:IsA("UICorner") then
+				c.CornerRadius = UDim.new(0, 8)
+			elseif c:IsA("UIGradient") then
+				c.Rotation, c.Transparency = 90, NumberSequence.new(0)
+				c.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(222, 222, 230))
+			elseif c:IsA("UIStroke") then
+				local edge = c.ApplyStrokeMode == Enum.ApplyStrokeMode.Border
+				c.Color, c.Thickness, c.Transparency =
+					Color3.fromHex("#1e223c"), if edge then 2.5 else 2, 0
+			end
+		end
+		b.TextColor3 = Color3.new(1, 1, 1)
+	end
 	local MenuIcons = require(script.ui.MenuIcons) -- #1194: the button's paper-cut medallion
-	local iconName = slot and MenuIcons.key(Slots, slot)
+	local iconName = slot and not flies and MenuIcons.key(Slots, slot)
 	if iconName then
 		local icon = MenuIcons.attach({
 			rbx = env.rbx,
@@ -2501,7 +2529,10 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 	end
 end
 if Config.social and Config.social.friendBonus then -- the friends boost chip (#1212)
-	require(script.ui.FriendsChip).mount({
+	-- Drawn as the action column's Friends tile (Persia, 12-27): the chip runs unparented and
+	-- hands the tile its text; a tap on the tile is the chip's own invite.
+	local friendsTile, chip
+	chip = require(script.ui.FriendsChip).mount({
 		env = env,
 		theme = require(ReplicatedStorage.Simulator.Theme),
 		icons = require(ReplicatedStorage.Simulator.Icons),
@@ -2512,9 +2543,17 @@ if Config.social and Config.social.friendBonus then -- the friends boost chip (#
 		players = Players,
 		social = game:GetService("SocialService"),
 		remote = remotes:WaitForChild("InvitePrompt"),
-		parent = gui,
-		place = function(frame)
-			Fit.apply(frame, Slots.friend)
+		parent = nil,
+		place = function() end,
+		onView = function(text: string)
+			if not friendsTile and env.stack then
+				friendsTile = env.stack("friends", text, function()
+					chip.invite()
+				end)
+			end
+			if friendsTile then
+				friendsTile.label.Text = text
+			end
 		end,
 		phone = Device.read().smallScreen,
 	})

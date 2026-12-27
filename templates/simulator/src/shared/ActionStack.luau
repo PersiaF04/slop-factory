@@ -1,8 +1,8 @@
 --!strict
--- ActionStack (#1206): the right-hand action stack's pure rules. Rebirth, Quests and Journey are
--- one block of equal paper tiles at Slots.actionStack, right of the world centre and above Train.
--- The tiles sit in a row where the block is wide (landscape phone, tablet, desktop, console) and
--- wrap to two columns on a narrow portrait phone, with Rebirth across the top. Every tile is at
+-- ActionStack (#1206): the right-hand action stack's pure rules. Friends, Rebirth, Quests and
+-- Journey are one block of equal tiles at Slots.actionStack, on the right above the jump button.
+-- A tall block is one column (the landscape HUD); a wide one is a row, wrapping when narrow,
+-- with a short first row spanning the width. Every tile is at
 -- least 44 pt and wide enough for its label, and capped so it never turns chunky. Also here: the
 -- notification dots (a count or "!") and Rebirth's progress toward its glow. Display only: the
 -- server decides every rebirth and claim.
@@ -15,7 +15,7 @@ local ActionStack = {}
 
 ActionStack.ORDER = table.freeze({ "friends", "rebirth", "quests", "journey" })
 -- The block in the safe area (device/Fit's slot shape): hung from its bottom-right corner just
--- above Train, its top under the goal line, its left edge on the world centre's right edge.
+-- above the touch jump button, its top under the Journey bar.
 ActionStack.SLOT = table.freeze({
 	size = table.freeze({ 0.17, 0.625 }), -- four 44 pt tiles in a column on a landscape phone
 	pos = table.freeze({ 0.985, 0.712 }), -- its foot above the touch jump button, phone and tablet

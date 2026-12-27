@@ -47,7 +47,7 @@ return function(t)
 		local tile = ActionTile.new(deps, "journey", "Journey", function()
 			taps += 1
 		end)
-		t.expect(tile.order == 3 and tile.wrap.Name == "journey", "in ORDER")
+		t.expect(tile.order == 4 and tile.wrap.Name == "journey", "in ORDER, under Friends")
 		-- Each tile its own bright face since Persia's 12-27 "more life" round (was paper).
 		t.expect(tile.face.BackgroundColor3 == deps.rbx.Color3.fromHex(ActionTile.HUE.journey))
 		t.expect(tile.wrap:FindFirstChild("Shadow") and tile.icon.frame.Parent == tile.face)
