@@ -36,4 +36,13 @@ return function(t)
 			end
 		end
 	end)
+
+	t.test("the server hands World every engine type it uses through rbx", function()
+		local world = fs.readFile("templates/simulator/src/server/World.luau")
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local block = string.match(server, "\nlocal rbx = (%b{})") or ""
+		for name in string.gmatch(world, "rbx%.(%u%w*)") do
+			t.expect(string.find(block, `{name} = {name}`, 1, true) ~= nil, `rbx.{name}`)
+		end
+	end)
 end

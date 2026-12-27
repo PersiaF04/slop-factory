@@ -1,14 +1,26 @@
 -- Motion (#1132): one family of short tweens, and one gate that snaps every change to its end
 -- state under reduced motion or Effects: Lite.
 local Motion = require("../templates/simulator/src/client/ui/Motion")
+local Spring = require("../packages/framework/src/Spring")
 
+local all: { any } = {} -- every fake instance, for FindFirstChild
 local function node(class: string): any
-	return { ClassName = class, Name = class }
+	local n: any = { ClassName = class, Name = class }
+	function n.FindFirstChild(self, name: string)
+		for _, k in all do
+			if k.Parent == self and k.Name == name then
+				return k
+			end
+		end
+		return nil
+	end
+	table.insert(all, n)
+	return n
 end
 
 -- A Motion over fake TweenService and Instance, and the tweens it played.
-local function rig(reduced: boolean?): (any, { any })
-	local tweens = {}
+local function rig(reduced: boolean?): (any, { any }, { any })
+	local tweens, steps = {}, {}
 	local env: any = {
 		tweens = {
 			Create = function(_, inst, info, goal)
@@ -35,8 +47,15 @@ local function rig(reduced: boolean?): (any, { any })
 		reducedMotion = function()
 			return reduced == true
 		end,
+		Spring = Spring,
+		onStep = function(fn)
+			table.insert(steps, fn)
+			return function()
+				table.remove(steps, table.find(steps, fn))
+			end
+		end,
 	}
-	return Motion.new(env), tweens
+	return Motion.new(env), tweens, steps
 end
 
 return function(t)
@@ -60,12 +79,83 @@ return function(t)
 
 	t.test("reduced motion and Lite snap to the end state, no tweens", function()
 		for _, lite in { false, true } do
-			local motion, made = rig(not lite)
+			local motion, made, steps = rig(not lite)
 			motion.setLite(lite)
 			t.expect(not motion.enabled(), "gated")
 			local label = node("TextLabel")
 			t.expect(motion.tween(label, "fade", { TextTransparency = 1 }) == nil, "no tween")
-			t.expect(label.TextTransparency == 1 and #made == 0, "snapped")
+			local panel, seen, closed = node("Frame"), nil, false
+			motion.open(panel)
+			motion.close(panel, function()
+				closed = true
+			end)
+			motion
+				.spring(0, function(x)
+					seen = x
+				end)
+				.set(0.6)
+			t.expect(panel:FindFirstChild("MotionScale").Scale == 0.85 and closed, "closed at once")
+			t.expect(label.TextTransparency == 1 and seen == 0.6 and #made + #steps == 0, "snapped")
 		end
+	end)
+
+	t.test("open tweens a MotionScale wrapper; close calls back when done", function()
+		local motion, made = rig()
+		local panel = node("Frame")
+		motion.open(panel)
+		local s = panel:FindFirstChild("MotionScale")
+		t.expect(s and s.Scale == 0.85 and made[1].goal.Scale == 1, "0.85 -> 1")
+		local closed = false
+		motion.close(panel, function()
+			closed = true
+		end)
+		t.expect(not closed and made[2].goal.Scale == 0.85, "waits for the tween")
+		made[2].done()
+		t.expect(closed and panel:FindFirstChild("MotionScale") == s, "one wrapper, reused")
+		t.expect(not pcall(motion.scale, panel, "fade"), "fade is not a scale preset")
+	end)
+
+	t.test("press follows GuiState onto the art, and disconnects", function()
+		local motion, made = rig()
+		local button, art, changed = node("ImageButton"), node("ImageLabel"), nil
+		function button.GetPropertyChangedSignal(_, prop: string)
+			t.expect(prop == "GuiState", "GuiState covers touch, mouse and pad")
+			return {
+				Connect = function(_, fn)
+					changed = fn
+					return {
+						Disconnect = function()
+							changed = nil
+						end,
+					}
+				end,
+			}
+		end
+		local off = motion.press(button, art)
+		for i, state in { "Press", "Hover", "Idle" } do
+			button.GuiState = { Name = state }
+			changed()
+			t.expect(made[i].goal.Scale == ({ 0.94, 1.05, 1 })[i], state)
+		end
+		t.expect(art:FindFirstChild("MotionScale") and not button:FindFirstChild("MotionScale"))
+		off()
+		t.expect(changed == nil, "disconnects")
+	end)
+
+	t.test("a spring retargets, settles on its goal and stops stepping", function()
+		local motion, _, steps = rig()
+		local seen = 0
+		local s = motion.spring(0, function(x)
+			seen = x
+		end)
+		s.set(1)
+		s.set(0.5)
+		t.expect(#steps == 1, "one frame hook per spring")
+		for _ = 1, 600 do
+			if steps[1] then
+				steps[1](1 / 60)
+			end
+		end
+		t.expect(seen == 0.5 and #steps == 0, `settled at {seen}`)
 	end)
 end
