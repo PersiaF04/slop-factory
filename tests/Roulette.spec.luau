@@ -86,4 +86,14 @@ return function(t)
 			end
 		end
 	end)
+
+	t.test("the free-spin timer fills from the server's SpinLeft and never invents one", function()
+		local fill, peak = Roulette.progress(300, nil)
+		t.expect(fill == 0 and peak == 300, "starts empty")
+		fill, peak = Roulette.progress(75, peak)
+		t.expect(fill == 0.75 and peak == 300, "fills")
+		fill, peak = Roulette.progress(0, peak)
+		t.expect(fill == 1 and peak == nil, "full when ready, peak reset")
+		t.expect(Roulette.progress(nil, 300) == nil and Roulette.progress(-1, 300) == nil, "spent")
+	end)
 end
