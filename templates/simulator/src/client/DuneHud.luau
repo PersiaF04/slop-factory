@@ -102,7 +102,7 @@ function DuneHud.start(deps: Deps): any
 	deps.bind(train, trainNow)
 	deps.keys("DuneTrain", text.train, rbx.Enum.KeyCode.T, rbx.Enum.KeyCode.ButtonR2, trainNow)
 	local back = pill("Back", slots.duneBack, "#5c6770")
-	back.Text = text.back
+	back.Text = text.backShort -- a small corner button (#1164); its action keeps the long name
 	local function goBack()
 		deps.remotes:WaitForChild("DuneBack"):FireServer()
 	end
@@ -118,7 +118,15 @@ function DuneHud.start(deps: Deps): any
 	local function beaten(): boolean
 		return wurm.phase == "defeated"
 	end
-	return { gui = gui, say = say, tick = tick, pill = pill, label = label, beaten = beaten }
+	return {
+		gui = gui,
+		into = deps.into,
+		say = say,
+		tick = tick,
+		pill = pill,
+		label = label,
+		beaten = beaten,
+	}
 end
 
 return DuneHud

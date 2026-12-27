@@ -135,21 +135,23 @@ return function(t)
 
 	t.test("under: the kite sits in the top square, the label in the strip below (#962)", function()
 		local wrap, b = PaperUi.kiteButton(env, { name = "Shop", text = "Shop", under = true })
-		local kite = wrap:FindFirstChild("Kite")
-		t.expect(math.abs(kite.Position.Y.Scale - 0.34) < 1e-6, "kite rides the upper square")
-		t.expect(math.abs(kite.Size.X.Scale - 0.55) < 1e-6, "and leaves the strip clear")
+		local kite, u = wrap:FindFirstChild("Kite"), PaperUi.UNDER
+		t.expect(math.abs(kite.Position.Y.Scale - u.y) < 1e-6, "kite rides the upper square")
+		-- The turned square's lowest corner stays above the label strip, and its top on screen.
+		local half = kite.Size.Y.Scale * math.sqrt(2) / 2
+		t.expect(u.y + half <= u.label and u.y - half >= 0, "the diamond never touches the label")
 		t.expect(b.TextYAlignment == roblox.Enum.TextYAlignment.Bottom, "the label sits under it")
-		t.expect(
-			math.abs(wrap:FindFirstChild("Bow").Position.Y.Scale - 0.72) < 1e-6,
-			"bow between kite and text"
-		)
+		local pad = b:FindFirstChildOfClass("UIPadding")
+		t.expect(pad and math.abs(pad.PaddingTop.Scale - u.label) < 1e-6, "text kept in the strip")
+		local bow = wrap:FindFirstChild("Bow").Position.Y.Scale
+		t.expect(bow > u.y + half - 0.05 and bow < u.label, "bow between kite and text")
 		fire(b, "InputBegan", { UserInputState = roblox.Enum.UserInputState.Begin })
 		t.expect(
-			math.abs(kite.Position.Y.Scale - 0.34) < 1e-6 and kite.Position.Y.Offset == PaperUi.TUG
+			math.abs(kite.Position.Y.Scale - u.y) < 1e-6 and kite.Position.Y.Offset == PaperUi.TUG
 		)
 		fire(b, "InputEnded")
 		t.expect(
-			math.abs(kite.Position.Y.Scale - 0.34) < 1e-6 and kite.Position.Y.Offset == 0,
+			math.abs(kite.Position.Y.Scale - u.y) < 1e-6 and kite.Position.Y.Offset == 0,
 			"release returns to the under centre, not the default"
 		)
 	end)

@@ -28,7 +28,7 @@ local function rig()
 		return b
 	end
 	r.cards = DuneCards.start({
-		hud = { gui = r.gui, pill = pill },
+		hud = { gui = r.gui, into = r.gui, pill = pill },
 		rbx = roblox,
 		rules = Rules,
 		slots = Slots,
@@ -56,7 +56,7 @@ return function(t)
 		EventQuests.progress(view, data, "thermals", 3)
 		EventQuests.progress(view, data, "sandGlide", 640)
 		r.syncs.EventQuestSync(EventQuests.state(view, data))
-		local quests = r.gui:FindFirstChild("Quests")
+		local quests = r.gui.DuneCards:FindFirstChild("Quests")
 		local one, two = quests:FindFirstChild("Row1"), quests:FindFirstChild("Row2")
 		t.expect(string.find(one.Text.Text, "(3/3) → 500 Spice", 1, true) ~= nil, one.Text.Text)
 		t.expect(one.Action.Text == Rules.DUNE_TEXT.claim and two:FindFirstChild("Action") == nil)
@@ -68,7 +68,7 @@ return function(t)
 	end)
 	t.test("the button and the Desert Chosen's prompt open the card", function()
 		local r = rig()
-		local quests = r.gui:FindFirstChild("Quests")
+		local quests = r.gui.DuneCards:FindFirstChild("Quests")
 		t.expect(not quests.Visible)
 		r.syncs.DuneSync("thermal", 50) -- other notices leave it shut
 		t.expect(not quests.Visible)
@@ -79,7 +79,7 @@ return function(t)
 	end)
 	t.test("an open card draws over the HUD's buttons and closes from its own row", function()
 		local r = rig()
-		local quests = r.gui:FindFirstChild("Quests")
+		local quests = r.gui.DuneCards:FindFirstChild("Quests")
 		r.syncs.DuneSync("openQuests", 0)
 		t.expect(quests.ZIndex > 1 and quests:FindFirstChild("Close"), "on top, with a Close row")
 		r.syncs.EventQuestSync({}) -- a re-render keeps the Close row
@@ -89,5 +89,67 @@ return function(t)
 			quests.Close.AutomaticSize == roblox.Enum.AutomaticSize.Y,
 			"rows grow as they wrap"
 		)
+	end)
+	-- #1164: the owner's playtest found the cards see-through, under the HUD, cut off and stuck.
+	t.test("an open card is opaque, above the HUD, behind a backdrop that blocks taps", function()
+		local r = rig()
+		local gui = r.gui.DuneCards
+		local quests, dim = gui.Quests, gui.Backdrop
+		t.expect(quests.BackgroundTransparency == 0, "an opaque paper panel")
+		t.expect(gui:IsA("ScreenGui") and gui.DisplayOrder > 0, "its own ScreenGui over DuneUI's")
+		t.expect(gui.ZIndexBehavior == roblox.Enum.ZIndexBehavior.Sibling, "rows stay on the card")
+		t.expect(quests.ZIndex > dim.ZIndex, "the card over its backdrop")
+		t.expect(dim:IsA("TextButton") and dim.Active and dim.BackgroundTransparency < 1)
+		t.expect(not gui.Enabled, "no backdrop while every card is shut")
+		r.syncs.DuneSync("openQuests", 0)
+		t.expect(gui.Enabled and quests.Visible, "the backdrop comes up with the card")
+		r.tap(dim)
+		t.expect(not gui.Enabled and not quests.Visible, "a tap on the backdrop shuts it")
+	end)
+	t.test("rows sit left-aligned inside the padding, wrap before the button and scroll", function()
+		local r = rig()
+		r.syncs.EventQuestSync({
+			{
+				id = "a",
+				kind = "thermals",
+				text = string.rep("long words ", 20),
+				got = 1,
+				reward = {},
+				goal = 3,
+			},
+			{
+				id = "b",
+				kind = "thermals",
+				text = "done",
+				got = 3,
+				goal = 3,
+				done = true,
+				reward = {},
+			},
+		})
+		local quests = r.gui.DuneCards.Quests
+		local pad = quests:FindFirstChildOfClass("UIPadding")
+		t.expect(pad and pad.PaddingLeft.Offset >= 8 and pad.PaddingRight.Offset >= 8, "padded")
+		for _, row in { quests.Row1, quests.Row2 } do
+			local words = row.Text
+			t.expect(words.TextXAlignment == roblox.Enum.TextXAlignment.Left and words.TextWrapped)
+			t.expect(words.Position.X.Scale == 0 and words.Position.X.Offset == 0, "from the left")
+			t.expect(row:FindFirstChildOfClass("UIListLayout") == nil, "no layout re-centres it")
+			t.expect(row.Size.X.Scale == 1 and row.Size.X.Offset == 0, "the padded width, no more")
+		end
+		local b = quests.Row2.Action
+		t.expect(quests.Row2.Text.Size.X.Scale + b.Size.X.Scale <= 1, "words stop before it")
+		t.expect(b.AnchorPoint.X == 1 and b.Position.X.Scale == 1, "the button on the right")
+		t.expect(quests.ScrollingDirection == roblox.Enum.ScrollingDirection.Y)
+		t.expect(quests.AutomaticCanvasSize == roblox.Enum.AutomaticSize.Y and quests.Active)
+		t.expect(quests.CanvasSize.X.Scale == 0 and quests.CanvasSize.Y.Scale == 0, "grows")
+	end)
+	t.test("a card fits the safe area and Back is a small corner button", function()
+		local card, back = Slots.duneCard, Slots.duneBack
+		t.expect(card.size[2] >= 0.7, "tall enough to read on a 390-tall landscape phone")
+		local left, top = back.pos[1] - back.size[1] / 2, back.pos[2] - back.size[2]
+		t.expect(left + back.size[1] <= 0.3 and top <= 0.3, "top-left, under the boss line")
+		t.expect(back.size[1] <= 0.28, "small")
+		t.expect(utf8.len(Rules.DUNE_TEXT.backShort) <= back.text[1], "its label fits")
 	end)
 end

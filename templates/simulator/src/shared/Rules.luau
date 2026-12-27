@@ -1544,6 +1544,18 @@ end
 -- Gust Catch (#888): `stars` stars rain for `window` seconds each `every`; a caught star pays
 -- `pay` un-multiplied trains through the gain path, and the window total feeds the leaderboard.
 Rules.CATCH_TEXT = { name = "Gust Catch", left = "%ds", caught = "%d stars" }
+-- The way home from the AFK island or an event place: the place the player came from when
+-- it is this game's Dev place (a Dev tester stays on Dev), else the Live start place.
+function Rules.homePlace(config: any, sourcePlaceId: number?): number?
+	local publish = config.publish
+	if not publish then
+		return nil
+	end
+	if sourcePlaceId and sourcePlaceId == publish.devPlaceId then
+		return publish.devPlaceId
+	end
+	return publish.livePlaceId
+end
 -- Limited-time event (#981): whether it runs now and the seconds left (or until it starts).
 -- `devAlways` keeps it on in the Dev place so it can be played before the real window.
 function Rules.event(config: any, now: number, placeId: number?): (boolean, number)
@@ -1600,6 +1612,7 @@ Rules.DUNE_TEXT = {
 	spice = "🌶️ %s Spice",
 	train = "🌪️ Train",
 	back = "Back to Kite Rush",
+	backShort = "⬅ Kite Rush",
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
