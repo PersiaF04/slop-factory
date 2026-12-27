@@ -282,6 +282,7 @@ game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition
 }).step)
 -- Paper nameplates over following critters, and your critters' hover bob (#1192).
 require(script.CritterNameplates).mount(motion, Device)
+require(script.CharacterPose).mount(motion, Device) -- hold, pull, glide, flare, celebrate (#1217)
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
 -- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,

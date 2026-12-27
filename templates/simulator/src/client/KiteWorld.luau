@@ -149,4 +149,9 @@ function KiteWorld.use(motion: any): { tug: (strength: number) -> () }
 	}
 end
 
+-- The local string's tug now, 0..1: CharacterPose's pull (#1217).
+function KiteWorld.held(): number
+	return held
+end
+
 return KiteWorld
