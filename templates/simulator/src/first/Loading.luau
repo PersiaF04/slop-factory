@@ -26,6 +26,14 @@ Loading.TIPS = {
 	"Tip: streaks and quests pay out even when you skip the animation.",
 }
 
+-- The screen's own words in one table (#1427), so a translation swaps them in one place.
+Loading.TEXT = {
+	skip = "Skip",
+	status = "%d%%  ·  %s",
+	done = "Ready",
+	groups = { PetMeshes = "Critters", EggMeshes = "Eggs", KiteMeshes = "Kites" },
+}
+
 Loading.CAP_SECONDS = 12 -- a slow asset never blocks play
 Loading.SKIP_SECONDS = 5 -- the skip button appears this far in
 Loading.FADE_SECONDS = 0.4
@@ -43,6 +51,25 @@ end
 -- The bar never moves backwards (#1427): the shown fraction only rises, clamped to [0, 1].
 function Loading.advance(shown: number, fraction: number): number
 	return math.max(math.clamp(shown, 0, 1), math.clamp(fraction, 0, 1))
+end
+
+-- The line under the bar: the whole percent shown and the group loading now, or Ready.
+function Loading.status(fraction: number, group: string?): string
+	local pct = math.floor(math.clamp(fraction, 0, 1) * 100)
+	if pct >= 100 then
+		return Loading.TEXT.done
+	elseif group == nil then
+		return string.format("%d%%", pct)
+	end
+	return string.format(Loading.TEXT.status, pct, Loading.TEXT.groups[group] or group)
+end
+
+-- Which tip shows `elapsed` seconds in: each holds TIP_SECONDS, then the next, wrapping.
+function Loading.tipIndex(elapsed: number, count: number): number
+	if count <= 0 then
+		return 1
+	end
+	return math.floor(math.max(elapsed, 0) / Loading.TIP_SECONDS) % count + 1
 end
 
 -- The content properties each preloadable class carries. PreloadAsync on a bare id string
@@ -165,6 +192,13 @@ function Loading.build(rbx: any, title: string, tip: string): any
 	local tipText =
 		label("Tip", rbx.UDim2.new(0, 16, 1, -56), rbx.UDim2.new(1, -32, 0, 40), 15, tip)
 	tipText.TextWrapped = true
+	label(
+		"Status",
+		rbx.UDim2.new(0, 16, 1, -96),
+		rbx.UDim2.new(1, -32, 0, 16),
+		14,
+		Loading.status(0)
+	)
 	-- The progress bar; the kite rides the fill's leading edge.
 	local bar = inst("Frame", {
 		Name = "Bar",
@@ -214,12 +248,20 @@ function Loading.build(rbx: any, title: string, tip: string): any
 		TextColor3 = colour(P.ink),
 		TextStrokeColor3 = colour(P.outline),
 		TextStrokeTransparency = 0.6,
-		Text = "Skip",
+		Text = Loading.TEXT.skip,
 	}, card)
 	inst("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, skip)
 	inst("UICorner", { CornerRadius = rbx.UDim.new(0, 8) }, skip)
 	inst("UIStroke", { Color = colour(P.outline), Thickness = 2 }, skip)
-	return { gui = gui, card = card, fill = fill, kite = kite, tip = tipText, skip = skip }
+	return {
+		gui = gui,
+		card = card,
+		fill = fill,
+		kite = kite,
+		tip = tipText,
+		status = card:FindFirstChild("Status"),
+		skip = skip,
+	}
 end
 
 return Loading
