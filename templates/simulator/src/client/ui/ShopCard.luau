@@ -123,6 +123,9 @@ function ShopCard.new(env: any, o: any)
 			shadow.Visible = false
 		end
 		buy.BackgroundTransparency, buy.TextScaled = 1, false
+		-- No shadow to sink onto: the whole 46 px ribbon is the tap, over the 44 pt floor.
+		buy.AnchorPoint, buy.Size = r.Vector2.new(0.5, 0.5), UDim2.fromScale(1, 1)
+		buy.Position = UDim2.fromScale(0.5, 0.5) -- device-check: ignore (centred in its ribbon)
 		buy.FontFace, buy.TextSize = tk.font("label", o.Font, r.Enum), tk.size("label", o.phone)
 		for _, s in buy:GetChildren() do
 			if s:IsA("UIStroke") and s.ApplyStrokeMode == r.Enum.ApplyStrokeMode.Border then
@@ -146,6 +149,7 @@ function ShopCard.new(env: any, o: any)
 					Size = UDim2.fromScale(0.5, 0.5),
 					SizeConstraint = r.Enum.SizeConstraint.RelativeYY,
 					Rotation = 45,
+					BackgroundColor3 = hex("paper"),
 					BorderSizePixel = 0,
 				}, ribbon),
 			}
@@ -157,6 +161,7 @@ function ShopCard.new(env: any, o: any)
 				make("Frame", {
 					Position = UDim2.fromScale((i - 1) * w, 0), -- device-check: ignore (a torn-edge notch)
 					Size = UDim2.new(w, 1, 0, d), -- device-check: ignore (a notch a few px deep)
+					BackgroundColor3 = hex("paper"),
 					BorderSizePixel = 0,
 				}, ribbon)
 			)
