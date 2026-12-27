@@ -16,6 +16,8 @@ export type Deps = {
 	Actions: any, -- device/Actions
 	cas: any, -- ContextActionService
 	Paper: any, -- DivePaper
+	iconArt: any, -- client/ui/IconArt and shared/Icons, for DivePaper.badge
+	icons: any,
 	flare: () -> (), -- fires DiveFlare
 	cue: (name: string) -> (), -- sfx.play
 }
@@ -30,6 +32,8 @@ function DiveFlare.new(deps: Deps)
 	floor.MinSize, floor.Parent = Vector2.new(44, 44), button
 	deps.fit(button, deps.slots.diveFlare)
 	deps.motion.press(button)
+	-- The glide medallion pokes off the top-left corner, clear of the centred label (#1199).
+	local glide = deps.Paper.badge(deps, button, { 0.3, 0.3, 0, 0.55 })
 
 	function self.disarm()
 		if armed then
@@ -67,6 +71,7 @@ function DiveFlare.new(deps: Deps)
 	function self.cue(inside: boolean)
 		if inside and not cued and armed then
 			deps.motion.scale(button, "pulse")
+			glide.wobble()
 			deps.cue("wheelTick")
 		end
 		cued = inside
