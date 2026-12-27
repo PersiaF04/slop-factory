@@ -2240,6 +2240,9 @@ local function onPlayerAdded(player: Player)
 	inventorySync:FireClient(player, data.inventory)
 	accessibility.push(player)
 	player.CharacterAdded:Connect(function(character)
+		-- A respawn lands on the hub spawn, so the zone (and the map's marker, #1181) resets.
+		zoneOf[player] = nil
+		player:SetAttribute("Zone", nil)
 		character:WaitForChild("HumanoidRootPart", 10)
 		showPets(player, data)
 	end)
