@@ -129,10 +129,27 @@ function DuneClient.start(player: Player, remotes: any): any
 		end,
 		bind = bind,
 		fit = fit,
+		wear = function(node, name, wrap, kite) -- #1194: the dune buttons' paper-cut medallions
+			local icon = require(script.Parent.ui.MenuIcons).attach({
+				rbx = rbx,
+				iconArt = require(script.Parent.ui.IconArt),
+				icons = require(ReplicatedStorage.Simulator.Icons),
+				art = {
+					rbx = rbx,
+					motion = motion,
+					theme = require(ReplicatedStorage.Simulator.Theme),
+				},
+			}, { button = node, name = name, wrap = wrap, kite = kite })
+			if node:IsA("GuiButton") then
+				node.Activated:Connect(icon.bump)
+			end
+		end,
 	})
 	local cards = require(script.Parent.DuneCards).start({
 		hud = hud,
 		rbx = rbx,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		phone = require(ReplicatedStorage.Framework.device.Device).read().smallScreen,
 		rules = Rules,
 		slots = Slots,
 		remotes = remotes,

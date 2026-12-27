@@ -10,6 +10,7 @@ local Analytics = {}
 Analytics.ONBOARDING = { "Joined", "FirstCollect", "FirstUpgrade", "FirstPurchase", "FirstRebirth" }
 Analytics.CUSTOM = {
 	"Rebirth",
+	"LevelUp",
 	"Purchase",
 	"SessionEnded",
 	"RemoteRejected",
@@ -34,8 +35,13 @@ Analytics.CUSTOM = {
 	"PerkBought",
 	"ZoneMapOpened",
 	"ZoneMapFlew",
+	"FriendsInServer",
+	"InvitePrompted",
+	"InviteSent",
+	"PartyInServer",
 	"RarePull",
 	"IndexZoneComplete",
+	"SettingChanged",
 	"SessionUnder3m",
 	"Session3to8m",
 	"Session8to12m",
@@ -45,6 +51,8 @@ Analytics.CUSTOM = {
 	"RaidJoined",
 	"RaidWon",
 	"RaidLost",
+	"LeaderboardViewed",
+	"LeaderboardBest",
 }
 -- Each session also logs 1 to the band its length falls in (`upTo` seconds, exclusive), so the
 -- nightly verdict (tools/analytics) can count bounces before 180 s and find the median band.

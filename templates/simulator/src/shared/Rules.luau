@@ -901,7 +901,8 @@ Rules.GOAL_TEXT = {
 
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:
 -- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
--- hatched (pets held), full, upgrade (level), egg (the egg in reach, Config.egg by default) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
+-- hatched (pets held), full, upgrade (level), egg (the egg in reach, Config.egg by default),
+-- eggCost (what a roll of it costs now, the first-hatch price included; egg.cost by default) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
 function Rules.goals(config: any, seen: any): { any }
 	local text, balance = Rules.GOAL_TEXT, seen.balance
 	local function toward(cost: number): number
@@ -920,7 +921,7 @@ function Rules.goals(config: any, seen: any): { any }
 		table.insert(queue, {
 			id = `egg:{seen.hatched}`,
 			text = string.format(text.egg, egg.name),
-			progress = toward(egg.cost),
+			progress = toward(seen.eggCost or egg.cost),
 		})
 	end
 	for _, zone in config.zones do
@@ -1629,10 +1630,10 @@ Rules.DUNE_TEXT = {
 	portal = "Swirling Sand-Portal",
 	go = "Ride the sand",
 	soon = "Opens soon",
-	spice = "🌶️ %s Spice",
-	train = "🌪️ Train",
+	spice = "%s Spice", -- the chilli is #1194 icon art
+	train = "Train",
 	back = "Back to Kite Rush",
-	backShort = "⬅ Kite Rush",
+	backShort = "Kite Rush",
 	backSure = "Leave? ✓",
 	wurmHow = "Glide through the glowing rings!",
 	rideMe = "⬆ Ride me!",
@@ -1650,13 +1651,13 @@ Rules.DUNE_TEXT = {
 	beaten = "The Mega-Wurm is beaten!",
 	npc = "The Desert Chosen",
 	talk = "Quests",
-	quests = "📜 Quests",
+	quests = "Quests",
 	claim = "Claim",
 	claimed = "✓",
 	close = "✕ Close",
 	oddsTitle = "Odds per hatch",
 	pityOdds = "Next hatch is guaranteed: %s",
-	shop = "🛒 Shop",
+	shop = "Shop",
 	odds = "%s %s%% · ×%s power",
 	pity = "Every %dth hatch: %s or rarer · %d to go",
 	hatchOne = "Hatch 1 · %s",
@@ -1666,6 +1667,14 @@ Rules.DUNE_TEXT = {
 	buy = "Buy",
 	equip = "Equip",
 	flying = "Flying",
+	kitesTitle = "Dune kites",
+	tiers = {
+		common = "Common",
+		rare = "Rare",
+		legendary = "Legendary",
+		mythic = "Mythic",
+		secret = "Secret",
+	},
 	reward = {
 		hatch = "%d Dune hatch",
 		income = "%d min of Breeze income",

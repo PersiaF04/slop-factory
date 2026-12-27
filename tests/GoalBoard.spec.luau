@@ -38,8 +38,8 @@ return function(t)
 			"Lv 3 stamped"
 		)
 		t.expect(cards[2].kind == "upgrade" and cards[2].fill == 1, "a stamp reads full")
-		GoalBoard.track(board, { goal("egg:4", 1, "Egg") })
-		GoalBoard.track(board, { goal("egg:3", 1, "Egg") }) -- a critter released, not a hatch
+		GoalBoard.track(board, { goal("upgrade:5", 1, "Lv 6") })
+		GoalBoard.track(board, { goal("upgrade:0", 1, "Lv 1") }) -- a rebirth reset, not a buy
 		t.expect(#board.done == 1, "a counted goal stepping back is not stamped")
 	end)
 
@@ -56,6 +56,23 @@ return function(t)
 		end
 		t.expect(table.concat(done, ",") == "Lv 3,Lv 2,Egg", table.concat(done, ","))
 		t.expect(#board.done == GoalBoard.MAX_DONE, "capped")
+	end)
+
+	t.test("an egg is stamped on the server's hatch count, not when a gift moves it on", function()
+		local board = GoalBoard.new()
+		GoalBoard.track(board, { goal("egg:5", 1, "Egg") })
+		GoalBoard.track(board, { goal("egg:6", 1, "Egg") }, {}) -- a streak gift
+		t.expect(#board.done == 0, "a gift critter is not a hatch")
+		GoalBoard.track(board, { goal("egg:7", 1, "Cliff Egg") }, { egg = "Egg" }) -- Auto Hatch
+		t.expect(#board.done == 1 and board.done[1].kind == "egg", "a reported hatch stamps")
+		t.expect(board.done[1].text == "Egg", "the egg that hatched, not the one shown")
+	end)
+
+	t.test("finding the last critter stamps the collection at its full count", function()
+		local board = GoalBoard.new()
+		GoalBoard.track(board, { goal("index", 19 / 20, "Find every pet: 19/20") })
+		GoalBoard.track(board, {})
+		t.expect(#board.done == 1 and board.done[1].text == "Find every pet: 20/20", "stamped full")
 	end)
 
 	t.test("kinds read from the id, and unknown ones fall back to the index", function()

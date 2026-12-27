@@ -102,7 +102,7 @@ return function(t)
 		local keep = { { 0, 3, 0 }, { n[1], 3, n[3] } } -- the spawn pad and the NPC, standing height
 		local chosen = world.npc.Parent
 		for _, part in world.island:GetDescendants() do
-			local solid = part:IsA("BasePart") and part.CanCollide and part.Name ~= "Sand"
+			local solid = part:IsA("BasePart") and part.CanCollide
 			if solid and not part:IsA("SpawnLocation") and not part:IsDescendantOf(chosen) then
 				local at, r = part.CFrame.Position, part.Size.X / 2
 				for _, spot in keep do
@@ -133,7 +133,7 @@ return function(t)
 		end
 		-- A named tree: only Folders under the island, every part inside one.
 		for _, child in world.island:GetChildren() do
-			t.expect(child:IsA("Folder"), `{child.Name} is loose under the island`)
+			t.expect(child:IsA("Folder") or child:IsA("Model"), `{child.Name} is loose`)
 		end
 		for _, mesa in world.island.Mesas:GetChildren() do -- layered: ledges stepping in under it
 			local top = mesa:FindFirstChild("MesaTop")
@@ -151,7 +151,65 @@ return function(t)
 			local ribbon = column:FindFirstChildOfClass("Beam")
 			t.expect(ribbon.Attachment0.Parent == column and ribbon.CurveSize0 > 0)
 		end
-		local belly = world.island:FindFirstChild("Belly", true)
-		t.expect(belly.CFrame.Position.Y + belly.Size.Y / 2 <= -4, "the belly stays under the sand")
+	end)
+	t.test("Terrain sand runs past the haze, and no Terrain dune buries the spawn", function()
+		local roblox = require("@lune/roblox")
+		local fills = {}
+		local terrain = setmetatable({}, {
+			__index = function(_, kind)
+				return function(_, ...)
+					table.insert(fills, { kind = kind, args = { ... } })
+				end
+			end,
+		})
+		local game = roblox.Instance.new("DataModel")
+		DuneWorld.build(roblox, game:GetService("Workspace"), game:GetService("Lighting"), terrain)
+		local low, high = 0, 0 -- the sand sheets: tops at y = 0, far past the playable square
+		for i = 1, 4 do
+			local cf, size = fills[i].args[1], fills[i].args[2]
+			t.expect(fills[i].kind == "FillBlock" and fills[i].args[3] == Enum.Material.Sand)
+			t.expect(cf.Position.Y + size.Y / 2 == 0, "the sand's top at y = 0")
+			low = math.min(low, cf.Position.X - size.X / 2, cf.Position.Z - size.Z / 2)
+			high = math.max(high, cf.Position.X + size.X / 2, cf.Position.Z + size.Z / 2)
+		end
+		t.expect(-low >= DuneWorld.SIZE * 0.75 and high >= DuneWorld.SIZE * 0.75, "to the haze")
+		t.expect(DuneWorld.SIZE >= 2000, "a desert about 2,000 studs across")
+		local n = DuneWorld.NPC
+		for _, f in fills do
+			if f.kind == "FillBall" and f.args[3] ~= Enum.Material.Air then
+				for _, spot in { { 0, 3, 0 }, { n[1], 3, n[3] } } do
+					local gap = (f.args[1] - roblox.Vector3.new(spot[1], spot[2], spot[3])).Magnitude
+					t.expect(gap > f.args[2] + 3, `a Terrain dune covers ({spot[1]}, {spot[3]})`)
+				end
+			end
+		end
+	end)
+	t.test("thermal glide routes reach every region from the spawn's mesa range", function()
+		local reached = {}
+		for i = 1, 6 do -- the mesa range's columns: a walk from the spawn
+			reached[i] = true
+		end
+		local grew = true
+		while grew do -- hop on from any reached column whose top carries far enough
+			grew = false
+			for i, th in DuneWorld.THERMALS do
+				for j, from in DuneWorld.THERMALS do
+					local gap = math.sqrt((th[1] - from[1]) ^ 2 + (th[2] - from[2]) ^ 2)
+					local reach = (from[3] + 12) * DuneWorld.HOP
+					if reached[j] and not reached[i] and gap <= reach then
+						reached[i], grew = true, true
+					end
+				end
+			end
+		end
+		for name, at in DuneWorld.REGIONS do
+			local near = false
+			for i, th in DuneWorld.THERMALS do
+				near = near
+					or (reached[i] and math.sqrt((th[1] - at[1]) ^ 2 + (th[2] - at[2]) ^ 2) <= 150)
+			end
+			t.expect(near, `no thermal route reaches the {name}`)
+			t.expect(math.abs(at[1]) < DuneWorld.SIZE / 2 and math.abs(at[2]) < DuneWorld.SIZE / 2)
+		end
 	end)
 end

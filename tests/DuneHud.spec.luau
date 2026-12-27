@@ -11,7 +11,7 @@ local Theme = require("../templates/simulator/src/shared/Theme")
 
 local function rig()
 	local r = { fired = {}, taps = {}, spice = 1234, into = roblox.Instance.new("Folder") }
-	r.syncs, r.now, r.keys, r.pointed = {}, 0, {}, 0
+	r.syncs, r.now, r.keys, r.worn, r.pointed = {}, 0, {}, {}, 0
 	local remotes = {
 		WaitForChild = function(_, name)
 			return {
@@ -54,6 +54,9 @@ local function rig()
 		surfaced = function()
 			r.pointed += 1
 		end,
+		wear = function(node, icon)
+			r.worn[node.Name] = icon
+		end,
 	})
 	return r
 end
@@ -89,6 +92,17 @@ return function(t)
 				and r.keys.DuneBack.title == Rules.DUNE_TEXT.back
 		)
 		t.expect(table.concat(r.fired, ",") == "DuneTrain,DuneBack")
+	end)
+	t.test("the dune pills and Spice wear #1194 icons, and their words carry no emoji", function()
+		local r = rig()
+		t.expect(r.worn.Spice == "spice" and r.worn.Train == "train" and r.worn.Back == "back")
+		local text = Rules.DUNE_TEXT
+		for _, line in { text.spice, text.train, text.backShort, text.quests, text.shop } do
+			t.expect(
+				not string.find(line, "[\240-\244]") and not string.find(line, "\226\172"),
+				line
+			)
+		end
 	end)
 	t.test("DuneSync lands thermal and chest pay on the notice line", function()
 		local r = rig()
