@@ -70,6 +70,11 @@ local raidBoss = slot(0.54, 0.24, 0.5, 0.35, 0.5, 0, 22) -- "The Iron Sovereign 
 raidBoss.text[2], raidBoss.overlay, raidBoss.group = 3, true, "front"
 local raidCard = slot(0.62, 0.42, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap a shield pad to join"
 raidCard.text[2], raidCard.overlay, raidCard.group = 3, true, "front"
+-- The rare-pull banner (#1186): a ticket that drops in at the top centre while anyone's rare
+-- pull shows (client/ui/RareBanner caps it at 600x84 px). A front overlay: it may sit over the
+-- counters for its few seconds.
+local pullBanner = slot(0.92, 0.2, 0.5, 0.02, 0.5, 0, 34) -- "Legendary Toastmaster Drake x3" + stub
+pullBanner.text[2], pullBanner.overlay, pullBanner.group = 2, true, "front"
 -- Tangle duels (#852 G): the swinging-marker bar both tangled players tap, over the HUD.
 local tangleBar = slot(0.6, 0.12, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap when it's centred!"
 tangleBar.overlay, tangleBar.group = true, "front"
@@ -115,7 +120,7 @@ notice.text[2] = 2
 -- Event chips (#1188): Rush, Gust Hour and the boost timers, a right-hung stack under the
 -- notice, clear of the pills and above Rebirth. A front overlay like the toast: up only while
 -- a boost or event runs (or starts within 5 min), it may sit over the hint and goal lines' ends.
-local chips = slot(0.44, 0.057, 1, 0.229, 1, 0, 19) -- icon + "Breeze x2 1:02:03"
+local chips = slot(0.47, 0.057, 1, 0.229, 1, 0, 20) -- icon + "Breeze x2" + "1:02:03"
 chips.step, chips.count, chips.overlay, chips.group = { 0, 0.058 }, 2, true, "front"
 
 return {
@@ -148,6 +153,7 @@ return {
 	rushBoard = rushBoard,
 	raceLine = raceLine,
 	toast = toast,
+	pullBanner = pullBanner,
 	tangleBar = tangleBar,
 	raidBoss = raidBoss,
 	raidCard = raidCard,
