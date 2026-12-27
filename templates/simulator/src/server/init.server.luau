@@ -2054,6 +2054,8 @@ if Rules.minigames(Config).defence then
 		Rules = Rules,
 		remotes = remotes,
 		remote = remote,
+		rbx = rbx,
+		parent = workspace,
 		saves = saves,
 		economy = economy,
 		inventory = inventory,
