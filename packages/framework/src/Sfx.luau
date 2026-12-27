@@ -17,6 +17,7 @@ Sfx.CUES = {
 	"hatch",
 	"needMore",
 	"rushTap",
+	"slideWhistle", -- rapid-Train juice: the streak's rising pitch (#888)
 	"wurmRoar", -- the Mega-Wurm surfacing (#1164)
 }
 
@@ -89,7 +90,7 @@ function Sfx.new(rbx: { Instance: any }, soundService: any, settings: () -> any)
 	function self.has(cue: string): boolean
 		return Sfx.id(attr, cue) ~= nil
 	end
-	function self.play(cue: string)
+	function self.play(cue: string, speed: number?)
 		if not Sfx.enabled(settings()) then
 			return
 		end
@@ -109,6 +110,7 @@ function Sfx.new(rbx: { Instance: any }, soundService: any, settings: () -> any)
 		if player.Asset ~= id then
 			player.Asset = id
 		end
+		player.PlaybackSpeed = speed or 1
 		player.TimePosition = 0
 		player:Play()
 	end
