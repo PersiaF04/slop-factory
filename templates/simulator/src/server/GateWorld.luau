@@ -147,7 +147,8 @@ function GateWorld.start(
 		known[zone.id] = at and math.atan2(at.z - c.z, at.x - c.x)
 	end
 	local lanes = {}
-	for _, o in also or {} do
+	local others: { { x: number, z: number } } = also or {}
+	for _, o in others do
 		table.insert(lanes, math.atan2(o.z - c.z, o.x - c.x))
 	end
 	for _, path in hub.model:GetDescendants() do
