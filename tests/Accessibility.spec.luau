@@ -200,6 +200,33 @@ return function(t)
 		t.expect(not Accessibility.set(data, "textScale", "lite"), "strings only for effects")
 	end)
 
+	t.test("volumes and kite flags: defaults, older saves, whole 0-100 only (#1567)", function()
+		local d = Accessibility.defaults()
+		t.expect(
+			d.music == 80 and d.sfx == 100 and not d.hideKites and not d.hideOwnKite,
+			"defaults keep today's mix and kites"
+		)
+		t.expect(
+			Accessibility.get({ settings = { music = 40 } }).sfx == 100,
+			"older saves fall back"
+		)
+		local data = { settings = Accessibility.defaults() }
+		t.expect(
+			Accessibility.set(data, "music", 65) and data.settings.music == 65,
+			"volume stores"
+		)
+		t.expect(not Accessibility.set(data, "sfx", 150), "over 100 refused")
+		t.expect(not Accessibility.set(data, "sfx", -5), "under 0 refused")
+		t.expect(not Accessibility.set(data, "music", 12.5), "fractions refused")
+		t.expect(not Accessibility.set(data, "music", "loud"), "strings refused")
+		t.expect(
+			Accessibility.set(data, "hideKites", true) and data.settings.hideKites,
+			"kite flag stores"
+		)
+		t.expect(not Accessibility.set(data, "hideOwnKite", "yes"), "bool only")
+		t.expect(data.settings.music == 65 and data.settings.sfx == 100, "refusals change nothing")
+	end)
+
 	t.test("panel rows describe the next value a tap sends (#339)", function()
 		local rows = AccessibilityPanel.rows(
 			{ textScale = 1.5, reducedMotion = true, cameraShake = false, soundEffects = true },
