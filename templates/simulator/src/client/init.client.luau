@@ -78,6 +78,7 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 		fit = function(node, at, i)
 			Fit.apply(node, at, i)
 		end,
+		ui = require(script.AfkUi).env, -- the island's own Motion gate and FxPool (#1190)
 	})
 	return
 end
