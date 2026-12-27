@@ -8,7 +8,7 @@
 -- In Roblox the shared modules live in ReplicatedStorage.Simulator, out of a relative path's
 -- reach from ServerScriptService; Lune specs (no `game`) load the source tree's copy.
 local Space = if game
-	then require((game :: any):GetService("ReplicatedStorage").Simulator.Space)
+	then require(game:GetService("ReplicatedStorage").Simulator.Space)
 	else require("../shared/Space")
 
 local World = {}
