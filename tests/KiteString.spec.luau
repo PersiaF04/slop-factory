@@ -1,5 +1,6 @@
 -- The kite string's shape (#1143): wind from the streak and passing gusts, sag that tightens
 -- with wind, tugs that stack and cap, and wind motes inside the particle budget.
+local fs = require("@lune/fs")
 local KiteString = require("../templates/simulator/src/shared/KiteString")
 
 return function(t)
@@ -40,11 +41,54 @@ return function(t)
 		t.expect(pinned.sag == KiteString.shape(1, 0, 30).sag, "a gale plus a tug stays capped")
 	end)
 
+	t.test(
+		"a frame gates the streamer first, shapes new strings and tugs only with juice",
+		function()
+			local far = T.far + 1
+			local off = KiteString.frame(false, false, far, true)
+			t.expect(
+				not off.streamer and not off.update,
+				"a distant string still stops its streamer"
+			)
+			t.expect(KiteString.frame(true, false, far, true).streamer, "and restarts it")
+			t.expect(
+				KiteString.frame(true, false, far, false).update,
+				"a new distant kite is shaped"
+			)
+			t.expect(KiteString.frame(true, false, T.far, true).update, "near ones keep updating")
+			t.expect(KiteString.frame(true, true, far * 10, true).update, "your own always does")
+			t.expect(KiteString.frame(true, true, 0, true).tugged, "your tug, with juice")
+			t.expect(
+				not KiteString.frame(false, true, 0, true).tugged,
+				"no tug when low end or gated"
+			)
+			t.expect(not KiteString.frame(true, false, 0, true).tugged, "never on another's string")
+		end
+	)
+
 	t.test("wind motes stay inside the budget and turn off with effects", function()
 		local gale, calm = KiteString.motes(1, true), KiteString.motes(0.35, true)
 		t.expect(gale.rate == T.motes and gale.rate <= 8, "at most 8 a second")
 		t.expect(calm.rate < gale.rate and calm.speed < gale.speed, "fewer and slower at calm")
 		t.expect(KiteString.motes(1, false).rate == 0, "off under Lite or reduced motion")
 		t.expect(KiteString.motes(5, true).rate == T.motes, "clamped")
+		t.expect(KiteString.motes(1, false, 8).clear, "turning off clears the motes in flight")
+		t.expect(not KiteString.motes(1, false, 0).clear, "already off: nothing to clear")
+		t.expect(not KiteString.motes(1, true, 8).clear, "still on: they keep flying")
+		t.expect(not KiteString.motes(1, true).clear and KiteString.motes(0, true, 3).clear, "calm")
+	end)
+
+	t.test("KiteWorld strings kites in every place; Kite Rush's rig names the pieces", function()
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local mount = string.find(client, "require(script.KiteWorld).mount(Device)", 1, true)
+		local afk = string.find(client, "afkPlaceId == game.PlaceId", 1, true)
+		t.expect(mount and afk and mount < afk, "mounted before the AFK and dune places return")
+		t.expect(string.find(client, "kite = require(script.KiteWorld).use(motion)", 1, true))
+		t.expect(string.find(client, "require(script.WindMotes).mount(motion, Device)", 1, true))
+		local rig = fs.readFile("games/kite-rush/client/PlayerKites.client.luau")
+		t.expect(not string.find(rig, 'Instance.new("Beam")', 1, true), "one string, KiteWorld's")
+		t.expect(string.find(rig, 'model:SetAttribute("Flyer", player.UserId)', 1, true))
+		t.expect(string.find(rig, '"KiteGrip"', 1, true) and string.find(rig, '"Knot"', 1, true))
+		t.expect(string.find(rig, '"TailTip"', 1, true), "the tail's last bow streams the Trail")
 	end)
 end

@@ -89,6 +89,7 @@ function LiveOps.new(options: Options)
 			table.insert(running, { id = event.id, endsAt = event.endsAt })
 		end
 		local day = if daily and data then DailyStreak.next(daily, data, now()) else 0
+		local safe = not (daily and daily.reset and data)
 		return {
 			ready = day > 0,
 			day = if day > 0 then day else (data and data.daily and data.daily.streak or 0),
@@ -96,6 +97,10 @@ function LiveOps.new(options: Options)
 			rewards = if daily then daily.rewards else {},
 			events = running,
 			now = now(),
+			-- When the next streak day opens, and the free freezes left when a missed day can
+			-- restart the streak (nil: a missed day only pauses it, so the streak is safe).
+			nextAt = if daily then DailyStreak.nextAt(daily, now()) else 0,
+			freezes = if safe then nil else DailyStreak.freezesLeft(daily, data),
 		}
 	end
 

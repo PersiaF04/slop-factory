@@ -30,10 +30,11 @@ local CLASS = table.freeze({
 	highlight = "Highlight",
 	canvasGroup = "CanvasGroup",
 	image = "ImageLabel",
+	label = "TextLabel", -- a 2D pop on the FX layer (#1137)
 	pop = "BillboardGui",
 })
 
-export type Kind = "viewport" | "highlight" | "canvasGroup" | "image" | "pop"
+export type Kind = "viewport" | "highlight" | "canvasGroup" | "image" | "label" | "pop"
 export type Env = {
 	Instance: any,
 	motion: any, -- client/ui/Motion: the reduced-motion / Lite gate
