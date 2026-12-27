@@ -130,6 +130,15 @@ return function(t)
 		t.expect(CritterIndex.bonusText(Config) == "+10% Breeze", CritterIndex.bonusText(Config))
 	end)
 
+	t.test("the header's totals add up every page, Gifts included", function()
+		local empty = CritterIndex.pages(Config, {})
+		local found, total = CritterIndex.totals(empty)
+		t.expect(found == 0 and total == #Config.collection.collectibles, `{found}/{total}`)
+		local first = Config.collection.collectibles[1].id
+		found = CritterIndex.totals(CritterIndex.pages(Config, held({ first, first })))
+		t.expect(found == 1, "a duplicate counts once")
+	end)
+
 	t.test("junk inventory entries are ignored", function()
 		local inventory: any = { a = { id = "puff_sprite" }, b = 5, c = { id = 7 } }
 		t.expect(CritterIndex.counts(inventory).puff_sprite == 1, "only well-formed items")
