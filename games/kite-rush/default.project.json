@@ -21,6 +21,7 @@
         "CritterShelf": { "$path": "../../templates/simulator/src/shared/CritterShelf.luau" },
         "Cutscene": { "$path": "../../templates/simulator/src/shared/Cutscene.luau" },
         "CutscenePath": { "$path": "../../templates/simulator/src/shared/CutscenePath.luau" },
+        "Defence": { "$path": "../../templates/simulator/src/shared/Defence.luau" },
         "DiveScore": { "$path": "../../templates/simulator/src/shared/DiveScore.luau" },
         "Effects": { "$path": "../../templates/simulator/src/shared/Effects.luau" },
         "Emblems": { "$path": "../../templates/simulator/src/shared/Emblems.luau" },
