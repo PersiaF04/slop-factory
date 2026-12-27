@@ -47,6 +47,27 @@ local function literal(value: any, depth: number, lead: number?): string
 end
 Generate.literal = literal
 
+-- The spec's `streaming` block (#1569) becomes Workspace properties on the generated
+-- place; absent, only StreamingEnabled is set and the engine's defaults hold.
+local function streamingProps(spec: any): string
+	local s = spec.streaming
+	if s == nil then
+		return ""
+	end
+	local props = {}
+	for _, pair in
+		{ { "StreamingTargetRadius", s.targetRadius }, { "StreamingMinRadius", s.minRadius } }
+	do
+		if pair[2] then
+			table.insert(props, `"{pair[1]}": {pair[2]}`)
+		end
+	end
+	if s.mode then
+		table.insert(props, `"ModelStreamingMode": "{s.mode}"`)
+	end
+	return if #props > 0 then `, {table.concat(props, ", ")}` else ""
+end
+
 function Generate.files(template: string, spec: any, specPath: string): { [string]: string }
 	spec.saveVersion = spec.saveVersion or 1
 	local root = `../../templates/{template}/src`
@@ -142,7 +163,9 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 		`  "name": "{spec.slug}",`,
 		'  "tree": {',
 		'    "$className": "DataModel",',
-		`    "Workspace": \{ "$properties": \{ "StreamingEnabled": true }{table.concat(maps)} },`,
+		`    "Workspace": \{ "$properties": \{ "StreamingEnabled": true{streamingProps(spec)} }{table.concat(
+			maps
+		)} },`,
 		'    "ReplicatedStorage": {',
 		'      "Framework": { "$path": "../../packages/framework/src" },',
 		'      "Vendor": { "$className": "Folder", "TopbarPlus": { "$path": "../../vendor/TopbarPlus" } },',

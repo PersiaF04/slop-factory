@@ -13,6 +13,14 @@
         "afkPlaceId": { "type": "integer", "minimum": 1, "$comment": "Kite Rush AFK (#972): a third place in the experience; absent = AFK mode off and the game unchanged" },
         "eventPlaceIds": { "type": "object", "$comment": "Event places (#1017): an events[].place key -> its place id; a key left out or 0 shows the portal but never teleports" } }
     },
+    "streaming": {
+      "type": "object", "additionalProperties": false, "$comment": "Per-game streaming window (#1569): the big map's radii and model mode, written to Workspace; absent keeps the engine defaults",
+      "properties": {
+        "targetRadius": { "type": "integer", "minimum": 64, "maximum": 4096 },
+        "minRadius": { "type": "integer", "minimum": 32, "maximum": 1024 },
+        "mode": { "enum": ["Default", "Atomic", "Persistent", "PersistentPerPlayer", "Nonatomic"] }
+      }
+    },
     "saveVersion": { "type": "integer", "minimum": 1 },
     "art": { "type": "object", "$comment": "Model asset ids by collectible or enemy id, written by factory art" },
     "assets": {"type": "object", "additionalProperties": false, "required": ["icon", "thumbnail", "sfx"], "properties": {"icon": {"type": "integer", "minimum": 0}, "thumbnail": {"type": "integer", "minimum": 0}, "paperPanel": {"type": "integer", "minimum": 0, "$comment": "Torn-paper panel art for client/ui/PaperPanel (#1134)"}, "paperCloud": {"type": "integer", "minimum": 0, "$comment": "Torn-paper cloud for first/LoadingSky (#1427)"}, "sfx": {"type": "object"}}},

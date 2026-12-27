@@ -254,6 +254,28 @@ local function checkEvents(spec: any, errors: { string })
 	end
 end
 
+-- The optional `streaming` block (#1569): per-game radii and model mode for the generated
+-- place's Workspace. The schema types each field; here the window itself must be coherent.
+local STREAM_MODES = {
+	Default = true,
+	Atomic = true,
+	Persistent = true,
+	PersistentPerPlayer = true,
+	Nonatomic = true,
+}
+local function checkStreaming(spec: any, errors: { string })
+	local s = spec.streaming
+	if s == nil then
+		return
+	end
+	if s.minRadius and s.targetRadius and s.minRadius > s.targetRadius then
+		table.insert(errors, "streaming.minRadius: must not exceed streaming.targetRadius")
+	end
+	if s.mode and not STREAM_MODES[s.mode] then
+		table.insert(errors, `streaming.mode: {s.mode} is not a ModelStreamingMode`)
+	end
+end
+
 -- The optional `minigames` block (#888, simulator only): a Storm Piñata the server clicks to
 -- burst every 10 minutes (60-second window), and a Sky Obby chest every 10 minutes per player.
 -- `pot`/`reward` count un-multiplied trains: the server's gain path applies every multiplier.
@@ -854,6 +876,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	checkEvent(spec, errors)
 	checkEvents(spec, errors)
 	checkMinigames(spec, errors)
+	checkStreaming(spec, errors)
 	checkPlaytime(spec, errors)
 	local okCatalogue, catalogueError =
 		pcall(Catalogue.new, spec.monetization, spec.currencies or {})
