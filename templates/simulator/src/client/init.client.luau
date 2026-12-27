@@ -200,6 +200,22 @@ local env = {
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
+	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
+	camera = require(script.ui.CameraFx).new({
+		motion = motion,
+		camera = function()
+			return workspace.CurrentCamera
+		end,
+		bind = function(name, fn)
+			game:GetService("RunService")
+				:BindToRenderStep(name, Enum.RenderPriority.Camera.Value + 1, fn)
+		end,
+		unbind = function(name)
+			game:GetService("RunService"):UnbindFromRenderStep(name)
+		end,
+		noise = math.noise,
+		angles = CFrame.Angles,
+	}),
 	shop = nil :: any, -- client/ui/ShopPanel and ShopCard: the tabbed Shop (#1176)
 	shopCards = nil :: any,
 	fx = require(script.ui.FxPool).new({
@@ -2090,53 +2106,62 @@ local function refreshPets()
 		confirm.BackgroundColor3 = if trade.confirmed[1] then Color3.new(0.3, 0.8, 0.4) else idle
 	end
 end
--- Notices share one line under the rail, the most urgent first: this player's hatch reveal,
--- other players' rare pulls, a Perfect Pull, spin wins, offline earnings, the daily claim, Gust
--- Hour (#722).
+-- Notices stack as paper toasts in the notice slot (#1202, client/ui/Toasts), the most urgent
+-- on top: this player's hatch reveal, a Perfect Pull, spin wins,
+-- offline earnings, the daily claim, Gust Hour (#722). A tap dismisses the top one.
 local shade = Color3.fromRGB(30, 34, 60)
-local notice =
-	make("TextLabel", { TextScaled = true, TextWrapped = true, Visible = false }, gui, Slots.notice)
-notice.BackgroundTransparency = 0
-make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
-make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
-local NOTICES, notes =
-	{
-		"reveal",
-		"perfect",
-		"spin",
-		"away",
-		"afk",
-		"gift",
-		"daily",
-		"rush",
-		"gust",
-		"race",
-		"tangle",
-		"catch",
-		"pinata",
-		"raid",
-		"boost", -- the paid 2x Breeze / 2x Luck timers
-		"event", -- ambient countdowns sit last: any live notice preempts them
-	}, {}
-local function note(kind: string, text: string?, hex: string?, seconds: number?)
-	notes[kind] = if text then { text = text, colour = hex } else nil
-	if text and seconds then
-		task.delay(seconds, function()
-			if notes[kind] and notes[kind].text == text then
-				note(kind, nil)
-			end
-		end)
-	end
-	for _, k in NOTICES do
-		local shown = notes[k]
-		if shown then
-			notice.Text, notice.Visible = shown.text, true
-			notice.BackgroundColor3 = if shown.colour then Color3.fromHex(shown.colour) else shade
-			notice.TextColor3 = Color3.new(1, 1, 1) -- white on colour, the ink stroke keeps it readable
-			return
+local note: (string, string?, string?, number?) -> ()
+do -- scoped: frees top-level local registers (Luau allows 200)
+	local toasts = require(script.ui.Toasts).new(
+		{
+			rbx = {
+				Instance = Instance,
+				UDim2 = UDim2,
+				UDim = UDim,
+				Vector2 = Vector2,
+				Color3 = Color3,
+				Enum = Enum,
+				Font = Font,
+			},
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			motion = motion,
+			stack = require(ReplicatedStorage.Simulator.ToastStack),
+			bind = function(b, fn)
+				local c = b.Activated:Connect(fn)
+				return function()
+					c:Disconnect()
+				end
+			end,
+			phone = Device.read().smallScreen,
+		},
+		make("Frame", { Name = "Toasts", BackgroundTransparency = 1 }, gui, Slots.notice),
+		{
+			"reveal",
+			"perfect",
+			"spin",
+			"away",
+			"afk",
+			"gift",
+			"daily",
+			"rush",
+			"gust",
+			"race",
+			"tangle",
+			"catch",
+			"pinata",
+			"raid",
+			"boost", -- the paid 2x Breeze / 2x Luck timers
+			"event", -- ambient countdowns sit last: any live notice preempts them
+		}
+	)
+	function note(kind: string, text: string?, hex: string?, seconds: number?)
+		toasts.post(kind, text, hex, seconds ~= nil)
+		if text and seconds then
+			task.delay(seconds, function()
+				toasts.expire(kind, text) -- only if it still says this
+			end)
 		end
 	end
-	notice.Visible = false
 end
 -- The AFK Cloud banner (#888): while the server flags OnAfk, a pill under the goal line
 -- counts down to the next gift and shows the banked pot, refreshing each heartbeat tick.
@@ -3576,6 +3601,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			(raidSync :: RemoteEvent).OnClientEvent:Connect(function(state)
 				raidState = state
 			end)
+			require(script.RaidView).mount(env, raidSync :: RemoteEvent) -- the raid HUD (#1189)
 		end
 
 		-- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
