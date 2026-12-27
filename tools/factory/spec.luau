@@ -116,8 +116,39 @@ local function checkEvent(spec: any, errors: { string })
 	spec.event = event
 end
 
+-- The optional `hurricane` block (#888): MEGA HURRICANE every 5 to 10 minutes for 45 s, x5
+-- Breeze, announced 15 s ahead. The calm between storms must outlast the warning.
+local function checkHurricane(spec: any, errors: { string })
+	if spec.template ~= "simulator" or spec.hurricane == nil then
+		return
+	end
+	local h = spec.hurricane
+	h.name, h.gap, h.warn, h.lasts =
+		h.name or "MEGA HURRICANE", h.gap or { 300, 600 }, h.warn or 15, h.lasts or 45
+	h.boost, h.lift, h.eggs, h.luck = h.boost or 4, h.lift or 120, h.eggs or 6, h.luck or 2
+	if h.gap[1] > h.gap[2] or h.gap[1] <= h.warn then
+		table.insert(errors, "hurricane.gap: [shortest, longest] calm, the shortest over `warn`")
+	end
+end
+
 -- The optional `playtime` block (#888): gift slots open in rising order, and a pet gift names
 -- an `exclusive` collectible (one no egg hatches), so the gift stays a gift.
+-- A gift pays exactly one of these, each with all its fields and nothing else.
+local GIFT_SHAPES =
+	{ { "trains" }, { "amount", "currency" }, { "boost", "minutes" }, { "spin" }, { "pet" } }
+local function giftShape(reward: any): boolean
+	local keys = {}
+	for key in reward do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	for _, shape in GIFT_SHAPES do
+		if table.concat(shape, ",") == table.concat(keys, ",") then
+			return true
+		end
+	end
+	return false
+end
 local function checkPlaytime(spec: any, errors: { string })
 	local pets, last = {}, 0
 	for _, item in (spec.collection or {}).collectibles or {} do
@@ -128,10 +159,25 @@ local function checkPlaytime(spec: any, errors: { string })
 			table.insert(errors, `playtime.gifts[{index}].at: must open after the slot before`)
 		end
 		last = gift.at
+		local path = `playtime.gifts[{index}].reward`
+		if not giftShape(gift.reward) then
+			table.insert(
+				errors,
+				`{path}: one of trains, currency+amount, boost+minutes, spin or pet`
+			)
+		elseif
+			gift.reward.currency and not table.find(spec.currencies or {}, gift.reward.currency)
+		then
+			table.insert(errors, `{path}.currency: {gift.reward.currency} is not a spec currency`)
+		end
 		local pet = gift.reward.pet and pets[gift.reward.pet]
 		if gift.reward.pet and not (pet and pet.exclusive) then
 			table.insert(errors, `playtime.gifts[{index}].reward.pet: not an exclusive collectible`)
 		end
+	end
+	local streak = spec.streakGift and pets[spec.streakGift.pet]
+	if spec.streakGift and not (streak and streak.exclusive) then
+		table.insert(errors, "streakGift.pet: not an exclusive collectible")
 	end
 end
 
@@ -775,6 +821,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	CHECKS[template](spec, errors)
 	-- Fills default names before the translation check, so an override for one is accepted.
 	checkSpawn(spec, errors)
+	checkHurricane(spec, errors)
 	if type(translations) ~= "table" and translations ~= nil then
 		table.insert(errors, "translations: must be a map of source text to locales")
 	else
