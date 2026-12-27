@@ -1,9 +1,11 @@
 --!strict
--- Paper-ticket art for the streak calendar (#1183), all original and built from Frames on the
--- Theme tokens (no images, no emoji): a ticket with a perforated stub and a tilted rubber
--- stamp, the day-7 gift (a ribboned box under a two-loop bow) and a paper-cut flame. Shapes
--- come from layouts, never hand-placed positions. `paint` colours a ticket for its state.
+-- Streak timeline art (#1183), Frames on the Theme tokens: seven day circles on a track that
+-- fills to today, a white tick per claimed day, the day-7 gift in gold, and a paper-cut flame.
 local TicketArt = {}
+
+TicketArt.DISC = 40 -- px: a day's circle
+TicketArt.BIG = 50 -- px: day 7's gold circle, with the gift
+TicketArt.HEIGHT = 132 -- px: the track, day label to Claim chip
 
 export type Opts = {
 	theme: any, -- ReplicatedStorage.Simulator.Theme
@@ -102,9 +104,8 @@ function TicketArt.new(rbx: any, opts: Opts)
 	end
 
 	-- The day-7 gift: a box and lid tied with paper ribbon, under a two-loop bow.
-	local function gift(parent: any)
+	local function gift(parent: any): any
 		local art = box("Gift", 40, 30, nil, parent)
-		art.LayoutOrder = 2 -- after the perforation, above the reward
 		list(art, false, -1)
 		local bow = box("Bow", 22, 9, nil, art)
 		list(bow, true, -3)
@@ -119,67 +120,100 @@ function TicketArt.new(rbx: any, opts: Opts)
 			list(piece, true)
 			box("Ribbon", 6, part.h, base.paper, piece)
 		end
+		return art
 	end
 
-	-- One ticket: a tappable paper face (day, perforation, reward, footer) and the stamp
-	-- layered over it; a big one spans two columns and carries the gift. `stampText` is the string table's "claimed".
+	-- The track (Persia, 12-27: "it should be like a timeline"); `y` is the circles' centre.
+	function kit.track(parent: any, y: number): any
+		local track = box("Track", 0, 0, nil, parent)
+		track.Size = UDim2.new(1, 0, 0, TicketArt.HEIGHT)
+		-- A see-through ink track under a white fill reads on any panel colour.
+		local line = box("Line", 0, 6, base.ink, track)
+		line.BackgroundTransparency = 0.55
+		line.AnchorPoint = Vector2.new(0, 0.5)
+		line.Position = UDim2.new(1 / 14, 0, 0, y) -- device-check: ignore (through the circles)
+		line.Size = UDim2.new(6 / 7, 0, 0, 6) -- device-check: ignore (a 6 px line, Scale-wide)
+		round(line, true)
+		local fill = box("Fill", 0, 6, base.chalk, line)
+		fill.Size = UDim2.fromScale(0, 1)
+		round(fill, true)
+		local nodes = box("Nodes", 0, 0, nil, track)
+		nodes.Size, nodes.ZIndex = UDim2.fromScale(1, 1), 2
+		list(nodes, true)
+		return { root = track, fill = fill, nodes = nodes }
+	end
+	function kit.progress(track: any, upTo: number)
+		track.fill.Size = UDim2.fromScale(math.clamp((upTo - 1) / 6, 0, 1), 1)
+	end
+
+	-- One day: label, circle (tick once claimed), reward and Claim chip; the column is the tap.
 	function kit.ticket(k: number, big: boolean, stampText: string, parent: any): any
 		local hit = make("TextButton", {
 			Name = `Ticket{k}`,
 			Text = "",
 			AutoButtonColor = false,
-			Size = UDim2.new(if big then 0.5 else 0.25, if big then -4 else -5, 1, 0),
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1 / 7, 0, 1, 0),
 			LayoutOrder = k,
-			BorderSizePixel = 0,
 		}, parent)
-		round(hit)
 		make("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, hit)
-		local edge = make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, hit)
 		local face = box("Face", 0, 0, nil, hit)
 		face.Size = UDim2.fromScale(1, 1)
-		list(face, false, 2)
+		list(face, false, 3).VerticalAlignment = Enum.VerticalAlignment.Top
 		local day = label("Day", "label", 18, face)
-		local perf = box("Perforation", 0, 4, nil, face)
-		perf.Size, perf.LayoutOrder = UDim2.new(1, -12, 0, 4), 1
-		list(perf, true, 5)
-		for _ = 1, 6 do
-			round(box("Dot", 4, 4, base.kraft, perf), true)
-		end
+		local size = if big then TicketArt.BIG else TicketArt.DISC
+		local disc = box("Disc", size, size, base.paper, face)
+		disc.LayoutOrder = 1
+		round(disc, true)
+		local edge = make("UIStroke", { Thickness = T.stroke.regular }, disc)
 		if big then
-			gift(face)
+			local present = gift(disc)
+			present.AnchorPoint = Vector2.new(0.5, 0.5)
+			present.Position = UDim2.fromScale(0.5, 0.5) -- device-check: ignore (centred in the circle)
 		end
-		local reward = label("Reward", "number", if big then 20 else 26, face)
-		local foot = label("Foot", "label", 18, face)
-		reward.LayoutOrder, foot.LayoutOrder, foot.Size = 3, 4, UDim2.new(1, -8, 0, 18)
-		round(foot)
-		local over = box("StampLayer", 0, 0, nil, hit) -- over the face, tilted as if hand-pressed
-		over.Size, over.ZIndex = UDim2.fromScale(1, 1), 3
-		list(over)
-		local stamp = box("Stamp", 72, 30, nil, over)
-		stamp.Rotation = -14
-		round(stamp)
-		make("UIStroke", { Color = hex(base.close), Thickness = T.stroke.bold }, stamp)
-		local ink = label("Ink", "label", 30, stamp)
-		ink.TextColor3, ink.Text = hex(base.close), stampText
-		return { hit = hit, edge = edge, day = day, reward = reward, foot = foot, stamp = stamp }
+		local stamp = box("Stamp", size, size, nil, disc) -- the tick: two white strokes
+		stamp.Size, stamp.ZIndex = UDim2.fromScale(1, 1), 3
+		stamp:SetAttribute("Label", stampText)
+		for _, arm in { { 0.13, 0.3, 0.36, 0.56, -45 }, { 0.13, 0.56, 0.58, 0.47, 40 } } do
+			local stroke = box("Arm", 0, 0, base.chalk, stamp)
+			stroke.AnchorPoint = Vector2.new(0.5, 0.5)
+			stroke.Size, stroke.Rotation = UDim2.fromScale(arm[1], arm[2]), arm[5]
+			stroke.Position = UDim2.fromScale(arm[3], arm[4]) -- device-check: ignore (the tick's art)
+			round(stroke, true)
+		end
+		local reward = label("Reward", "number", 22, face)
+		local foot = label("Foot", "label", 22, face)
+		reward.LayoutOrder, foot.LayoutOrder, foot.Size = 2, 3, UDim2.new(1, -6, 0, 22)
+		round(foot, true)
+		return {
+			hit = hit,
+			edge = edge,
+			disc = disc,
+			day = day,
+			reward = reward,
+			foot = foot,
+			stamp = stamp,
+		}
 	end
 
-	-- Colour a ticket for its StreakCalendar state; `foot` is its footer text ("" for none).
+	-- Colour a node for its StreakCalendar state; `foot` is its chip text ("" for none).
 	function kit.paint(tk: any, state: string, big: boolean, foot: string)
-		local surface = if big and state ~= "claimed" then "premium" else "paper"
-		local dim = if state == "claimed" then 0.4 elseif state == "locked" then 0.2 else 0
-		local today = state == "today"
-		tk.hit.BackgroundColor3 = hex(T.mix(base[surface], base.kraft, dim))
-		tk.edge.Color =
-			hex(if today then base.accent elseif state == "next" then base.skyDeep else base.ink)
+		local today, done = state == "today", state == "claimed"
+		local fill = if done then base.buy elseif big then base.premium else base.paper
+		tk.disc.BackgroundColor3 = hex(fill)
+		tk.disc.BackgroundTransparency = if state == "locked" and not big then 0.25 else 0
+		tk.edge.Color = hex(if today then base.accent elseif done then base.chalk else base.ink)
 		tk.edge.Thickness = if today then T.stroke.bold else T.stroke.regular
-		local ink = hex(T.textOn(base, surface))
-		tk.day.TextColor3, tk.reward.TextColor3 = ink, ink
+		local present = tk.disc:FindFirstChild("Gift")
+		if present then
+			present.Visible = not done -- the tick takes its place once claimed
+		end
+		tk.day.TextColor3, tk.reward.TextColor3 = hex(base.chalk), hex(base.chalk)
 		tk.foot.Text, tk.foot.BackgroundTransparency = foot, if today then 0 else 1
 		tk.foot.BackgroundColor3 = hex(base.accent)
-		tk.foot.TextColor3 = if today then hex(T.textOn(base, "accent")) else ink
-		tk.stamp.Visible = state == "claimed"
-		tk.hit.Selectable, tk.hit.Active = today, today -- only today's ticket takes a tap or pad
+		tk.foot.TextColor3 = hex(base.chalk)
+		tk.stamp.Visible = done
+		tk.hit.Selectable, tk.hit.Active = today, today -- only today's node takes a tap or pad
 	end
 
 	return kit
