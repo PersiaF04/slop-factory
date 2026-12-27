@@ -11,6 +11,9 @@ export type ServeOptions = {
 	limiter: any?, -- RateLimit for the request remote (default 4 burst, 0.5/s)
 	friendsOf: ((player: any) -> { number })?, -- caller's friends' userIds, for their rank
 	maxPages: number?, -- page values the remote accepts (default 10)
+	-- userId strings to names for the reply's rows (may yield; a remote keeps string keys)
+	names: ((userIds: { number }) -> { [string]: string })?,
+	onRequest: ((player: any, boardId: string) -> ())?, -- e.g. analytics, per served request
 }
 
 local RateLimit = require("./RateLimit")
@@ -37,6 +40,17 @@ function Leaderboards.new(store: any, options: Options)
 	-- Server-side: records a player's score (whole, non-negative).
 	function self.submit(userId: number, score: number): boolean
 		return (pcall(store.SetAsync, store, tostring(userId), math.max(0, math.floor(score))))
+	end
+
+	-- Server-side: records a score only when it beats the stored one (UpdateAsync, so two
+	-- servers never lower each other's write). Scores that only climb use this.
+	function self.raise(userId: number, score: number): boolean
+		local value = math.max(0, math.floor(score))
+		return (
+			pcall(store.UpdateAsync, store, tostring(userId), function(old: number?)
+				return if (old or 0) < value then value else nil -- nil keeps the stored score
+			end)
+		)
 	end
 
 	-- Page `n` (1-based, highest scores first) of the global board.
@@ -129,12 +143,25 @@ function Leaderboards.serve(remotes: any, boards: { [string]: any }, options: Se
 					break
 				end
 			end
+			local entries = board.top(page)
+			local names = nil
+			if opts.names then
+				local wanted = table.clone(ids)
+				for _, entry in entries do
+					table.insert(wanted, entry.userId)
+				end
+				names = opts.names(wanted)
+			end
+			if opts.onRequest then
+				opts.onRequest(player, boardId)
+			end
 			remotes.LeaderboardSync:FireClient(player, {
 				board = boardId,
 				page = page,
-				entries = board.top(page),
+				entries = entries,
 				friends = group,
 				mine = mine,
+				names = names,
 			})
 		end,
 	}))
