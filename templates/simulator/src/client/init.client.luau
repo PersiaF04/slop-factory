@@ -4112,7 +4112,7 @@ do
 	})
 	calendar.root.LayoutOrder, calendar.root.Parent = 2, body
 	streakPanel.watch(calendar.set)
-	-- Playtime gifts shelf + always-visible retention goal strip (#1564): zero new top-level locals.
+	-- Playtime gifts shelf (#1564): zero new top-level locals.
 	local retLogic = require(ReplicatedStorage.Simulator.RetentionGoals)
 	local theme = require(ReplicatedStorage.Simulator.Theme)
 	local giftSync = remotes:FindFirstChild("GiftSync")
@@ -4136,59 +4136,14 @@ do
 		end,
 	})
 	shelf.root.LayoutOrder, shelf.root.Parent = 3, body
-	local retState: any =
-		{ gifts = nil, spinLeft = player:GetAttribute("SpinLeft"), streak = nil, quests = nil }
-	local setStrip = require(script.ui.RetentionStrip).mount(env, {
-		logic = retLogic,
-		theme = theme,
-		config = Config,
-		phone = Device.read().smallScreen,
-		tap = function(b: GuiButton, fn: () -> ())
-			b.Activated:Connect(fn)
-		end,
-		open = function(name: string)
-			Panels.toggle(roots, name)
-		end,
-	}, make("Frame", {}, gui, Slots.retention))
-	local function refreshRetention()
-		local now = workspace:GetServerTimeNow()
-		retState.spinLeft = player:GetAttribute("SpinLeft")
-		shelf.tick()
-		setStrip(retState, now)
-	end
+	-- The shelf ticks its countdowns; the always-visible goal strip (#1597) is gone: it sat mid-
+	-- screen with no close, and Spin, Quests and Gifts have their own buttons (Persia, 12-27).
 	if giftSync then
-		giftSync.OnClientEvent:Connect(function(view)
-			retState.gifts = view
-			shelf.sync(view)
-			refreshRetention()
-		end)
+		giftSync.OnClientEvent:Connect(shelf.sync)
 	end
-	remotes.StreakSync.OnClientEvent:Connect(function(view)
-		retState.streak = view
-		refreshRetention()
-	end)
-	local qSync = remotes:FindFirstChild("QuestSync")
-	if qSync then
-		qSync.OnClientEvent:Connect(function(slates)
-			local done, total, claimable = 0, 0, 0
-			for _, rows in slates or {} do
-				for _, row in if type(rows) == "table" then rows else {} do
-					total += 1
-					if row.claimed then
-						done += 1
-					elseif (row.progress or 0) >= (row.goal or 1) then
-						claimable += 1
-					end
-				end
-			end
-			retState.quests = { done = done, total = total, claimable = claimable }
-			refreshRetention()
-		end)
-	end
-	player:GetAttributeChangedSignal("SpinLeft"):Connect(refreshRetention)
 	task.spawn(function()
 		while task.wait(1) do
-			refreshRetention()
+			shelf.tick()
 		end
 	end)
 end
