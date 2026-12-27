@@ -63,6 +63,7 @@ local Social = require(Framework.Social)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
+local PerkTree = require(ReplicatedStorage.Simulator.PerkTree)
 local World = require(script.World)
 local Rush = require(script.Rush)
 local Pinata = require(script.Pinata)
@@ -311,7 +312,11 @@ local eggIsPaid = Rules.isPaid(Config, Config.egg.currency)
 local function luck(player: Player): number
 	return Rules.luck(Config, function(passId)
 		return passes.owns(player, passId)
-	end) + perksOfData(saves.get(player)).eggLuck
+	end) + perksOfData(saves.get(player)).eggLuck + PerkTree.bonus(
+		Config,
+		saves.get(player),
+		"luck"
+	)
 end
 
 -- Live ops: the egg-sized daily streak pays on a ClaimStreak tap (StreakSync out) and
@@ -678,6 +683,9 @@ task.spawn(function()
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
+				for _, node in PerkTree.nodes(Config) do -- the perk tree's levels (#1179), for display
+					player:SetAttribute(`Perk_{node.id}`, PerkTree.level(saved, node))
+				end
 				for _, egg in Rules.eggs(Config) do -- each egg's own pity meter
 					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
 					-- What a tap pays now: the shop card's price and affordability (#888)
@@ -1483,17 +1491,32 @@ if spec.event then
 	end)
 end
 
-local function enterZone(player: Player, data: any, zoneId: string)
+local function enterZone(player: Player, data: any, zoneId: string): boolean
 	local index = table.find(zoneIds, zoneId)
 	local own = index and (if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index))
 	local character = player.Character
 	local landing = if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneId)
 	if Rules.isUnlocked(Config, data, zoneId) and character and landing then
 		zoneOf[player] = zoneId
+		player:SetAttribute("Zone", zoneId) -- the zone map's "you are here" marker (#1181)
 		character:PivotTo(landing + Vector3.new(0, 5, 0))
+		return true
 	end
+	return false
 end
-remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, enterZone)
+remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+	enterZone(player, data, zoneId)
+end)
+-- The Journey zone map (#1181): opening it and flying from it are funnel steps. A fly is only
+-- an intent; enterZone checks the zone is unlocked, as for EnterZone.
+remote("MapOpen", {}, function(player)
+	analytics.custom(player, "ZoneMapOpened", 1)
+end)
+remote("MapFly", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
+	if enterZone(player, data, zoneId) then
+		analytics.custom(player, "ZoneMapFlew", table.find(zoneIds, zoneId) :: number)
+	end
+end)
 -- Zone Warp pass: the Warp list's intent; enterZone checks the zone is unlocked.
 remote("Warp", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
 	if perkOf(player, "warp") > 0 then
@@ -2009,6 +2032,33 @@ remote("Upgrade", {}, function(player, data)
 		end
 	end
 end)
+
+-- Perk tree (#1179): the intent names the node, so a repeated tap never buys the next one;
+-- PerkTree.buy checks it is open and charges the spec's currency.
+do -- scoped: frees top-level local registers (Luau allows 200)
+	local perkIds = {}
+	for _, node in PerkTree.nodes(Config) do
+		table.insert(perkIds, node.id)
+	end
+	remote("BuyPerk", { Validate.oneOf(perkIds) }, function(player, data, id)
+		local node = PerkTree.node(Config, id) :: PerkTree.Node
+		local cost = PerkTree.cost(node, PerkTree.level(data, node))
+		if PerkTree.buy(Config, economy, player, data, id) then
+			local currency, level = (Config :: any).perkTree.currency, PerkTree.level(data, node)
+			player:SetAttribute(`Perk_{id}`, level)
+			analytics.economy(
+				player,
+				"Sink",
+				currency,
+				cost,
+				economy:balance(data, currency),
+				"PerkTree",
+				id
+			)
+			analytics.custom(player, "PerkBought", level)
+		end
+	end)
+end
 
 remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then

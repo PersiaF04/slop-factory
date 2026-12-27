@@ -28,14 +28,18 @@ DuneWorld.RIDGES = {
 	{ 40, 70, 45, 3.6, 10 },
 	{ -75, -60, 40, 0.3, 8 },
 	{ 100, -40, 35, 1.8, 12 },
-	{ -45, 95, 30, 5.0, 7 },
-	{ 10, -105, 50, 2.6, 9 },
+	{ -45, 85, 30, 5.0, 7 },
+	{ 10, -80, 35, 1.9, 9 },
 }
 DuneWorld.RIDGE_SEGMENTS = 4
+-- Landmarks out on the sand (x, z): a wrecked kite, a wrecked caravan, the oasis.
+DuneWorld.LANDMARKS = { kite = { -100, 80 }, caravan = { 85, 75 }, oasis = { -100, -100 } }
+DuneWorld.TRAIL = 4 -- sand plumes over the Mega-Wurm's path while the sand rumbles
 
 local GOLD, ROCK, SPICE = { 232, 186, 96 }, { 176, 112, 72 }, { 255, 140, 40 }
 local DUST, MOON, MASK, EYES = { 160, 82, 45 }, { 236, 240, 255 }, { 60, 52, 48 }, { 80, 190, 255 }
 local BAND, SLATE = { 210, 146, 92 }, { 120, 78, 56 } -- a mesa's lighter strata, its dark root
+local WOOD, CLOTH, LEAF, WATER = { 120, 80, 50 }, { 220, 60, 50 }, { 90, 150, 60 }, { 60, 150, 190 }
 
 function DuneWorld.build(rbx: any, into: any, lighting: any): any
 	local v, at, mat = rbx.Vector3.new, rbx.CFrame.new, rbx.Enum.Material
@@ -193,6 +197,88 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 			end
 		end
 	end
+	-- Landmarks: a reason to cross the sand, each a named Model.
+	local landmarks, A = group("Landmarks"), rbx.CFrame.Angles
+	local k = DuneWorld.LANDMARKS.kite -- a crashed kite: a tilted sail, crossed spars, its tail
+	group("WreckedKite", "Model", landmarks)
+	local sail = at(k[1], 3, k[2]) * A(0.5, 0.6, 0)
+	part("Sail", v(0.6, 16, 16), sail * A(math.pi / 4, 0, 0), CLOTH, mat.Fabric)
+	for _, spar in { A(0, 0, math.pi / 2), A(0, math.pi / 2, 0) } do
+		part("Spar", v(23, 0.8, 0.8), sail * spar, WOOD, mat.Wood).Shape =
+			rbx.Enum.PartType.Cylinder
+	end
+	for j = 1, 4 do
+		part(
+			"Bow",
+			v(1.2, 0.4, 2.4),
+			at(k[1] + 6 + j * 4, 0.2, k[2] + 4 + math.sin(j) * 3) * A(0, j, 0),
+			SPICE,
+			mat.Fabric
+		)
+	end
+	local c = DuneWorld.LANDMARKS.caravan -- a caravan half sunk: wagon, canopy, wheels, crates
+	group("Caravan", "Model", landmarks)
+	local wagon = at(c[1], 2, c[2]) * A(0, 0.4, 0.2)
+	part("Wagon", v(10, 5, 6), wagon, WOOD, mat.WoodPlanks)
+	part("Canopy", v(10, 6, 6), wagon * at(0, 2.5, 0), GOLD, mat.Fabric).Shape =
+		rbx.Enum.PartType.Cylinder
+	for side = -1, 1, 2 do
+		local wheel = part(
+			"Wheel",
+			v(0.8, 4, 4),
+			wagon * at(side * 3, -0.5, 3.2) * A(0, math.pi / 2, 0),
+			WOOD,
+			mat.Wood
+		)
+		wheel.Shape = rbx.Enum.PartType.Cylinder
+	end
+	disc("Wheel", 0.8, 4, c[1] - 8, 0.4, c[2] - 3, WOOD, mat.Wood)
+	part(
+		"Crate",
+		v(2.5, 2.5, 2.5),
+		at(c[1] + 7, 1.2, c[2] - 4) * A(0, 0.7, 0),
+		WOOD,
+		mat.WoodPlanks
+	)
+	part("Crate", v(2, 2, 2), at(c[1] + 6, 1, c[2] + 5) * A(0.3, 0.2, 0), WOOD, mat.WoodPlanks)
+	local o = DuneWorld.LANDMARKS.oasis -- the oasis: a pool in a grass ring under three palms
+	group("Oasis", "Model", landmarks)
+	disc("Grass", 0.4, 30, o[1], 0.2, o[2], LEAF, mat.Grass)
+	local pool = disc("Pool", 0.4, 20, o[1], 0.45, o[2], WATER, mat.Glass)
+	pool.Transparency, pool.Reflectance = 0.2, 0.25
+	for j = 1, 3 do
+		local a = j * 2.1
+		local trunk = at(o[1] + math.cos(a) * 12, 7, o[2] + math.sin(a) * 12)
+			* A(0.2 * math.sin(a), 0, -0.2 * math.cos(a))
+		part("Trunk", v(1.4, 14, 1.4), trunk, WOOD, mat.Wood)
+		for f = 0, 1 do
+			part(
+				"Frond",
+				v(11, 0.4, 2.2),
+				trunk * at(0, 7, 0) * A(0, f * math.pi / 2 + a, 0.15),
+				LEAF,
+				mat.Grass
+			)
+		end
+	end
+	ball("Rock", 5, at(o[1] + 14, 0.5, o[2] - 4), BAND, mat.Rock)
+	-- The Mega-Wurm's trail: hidden plume points the dune server walks along its path.
+	local trail = {}
+	group("WurmTrail")
+	for _ = 1, DuneWorld.TRAIL do
+		local burrow = part("Burrow", v(1, 1, 1), at(0, -50, 0), GOLD, mat.Sand)
+		burrow.Transparency, burrow.CanCollide, burrow.CanQuery, burrow.CanTouch =
+			1, false, false, false
+		local plume = rbx.Instance.new("ParticleEmitter")
+		plume.Name, plume.Enabled, plume.Rate = "SandPlume", false, 40
+		plume.Color = rbx.ColorSequence.new(rbx.Color3.fromRGB(GOLD[1], GOLD[2], GOLD[3]))
+		plume.Size = rbx.NumberSequence.new(2, 7)
+		plume.Transparency = rbx.NumberSequence.new(0.2, 1)
+		plume.Lifetime, plume.Speed = rbx.NumberRange.new(1, 2), rbx.NumberRange.new(10, 18)
+		plume.SpreadAngle, plume.Acceleration = rbx.Vector2.new(35, 35), v(0, -14, 0)
+		plume.Parent = burrow
+		table.insert(trail, { part = burrow, plume = plume })
+	end
 	group("Horizon")
 	ball("Moon", 120, at(400, 500, -700), MOON, mat.Neon)
 	ball("Moon", 70, at(-600, 350, -500), SPICE, mat.Neon)
@@ -234,7 +320,7 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 	local warm = rbx.Instance.new("ColorCorrectionEffect")
 	warm.Name, warm.TintColor = "HeatTint", rbx.Color3.fromRGB(255, 236, 214)
 	warm.Saturation, warm.Contrast, warm.Parent = 0.12, 0.06, lighting
-	return { island = island, npc = npc, spawn = spawn, chests = chests }
+	return { island = island, npc = npc, spawn = spawn, chests = chests, trail = trail }
 end
 
 return DuneWorld
