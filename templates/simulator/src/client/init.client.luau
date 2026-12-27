@@ -184,6 +184,7 @@ local env = {
 	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
 	welcome = nil :: any, -- the #1187 welcome-back card's Hooks kinds, set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
+	coinFly = nil :: any, -- client/ui/CoinFly: rewards fly into their counter (#1138)
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
@@ -983,10 +984,26 @@ local function have(currency: string): number
 	local value = stats and stats:FindFirstChild(currency) :: any
 	return if value then value.Value else 0
 end
+-- Rewards fly into their counter (#1138): it holds its number until the coins land.
+env.coinFly = require(script.ui.CoinFly).new({
+	fx = env.fx,
+	motion = motion,
+	delay = task.delay,
+	rules = require(ReplicatedStorage.Simulator.CoinBurst),
+	from = function()
+		return env.fx.centre(layers.get("FX"))
+	end,
+	disc = function(currency: string)
+		local Tokens = require(ReplicatedStorage.Simulator.Theme)
+		return Tokens.base[require(ReplicatedStorage.Simulator.Icons).currency(currency).chit]
+	end,
+}, { counters = pills, have = have })
 local refreshPrices: () -> () = function() end
 local function refreshBar()
 	for currency, counter in pills do
-		counter.set(have(currency))
+		if not env.coinFly.held(currency) then
+			counter.set(have(currency))
+		end
 	end
 	refreshPrices()
 end
@@ -1548,6 +1565,8 @@ task.spawn(function()
 					-- quiet: Breeze comes in every tap (and every second with Auto Train)
 					{ target = trainButton, settings = settings, quiet = true }
 				)
+			elseif now > last then
+				env.coinFly.gain(value.Name, now - last) -- a reward's coins (#1138)
 			end
 			last = now
 			refreshBar()
