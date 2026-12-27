@@ -1,0 +1,91 @@
+-- ActionStack view (#1206): the block sorts its tiles into ORDER, lays them out from the rules on
+-- each size change, and destroy disconnects what it made.
+local FakeUi = require("./FakeUi")
+local View = require("../templates/simulator/src/client/ui/ActionStack")
+local Rules = require("../templates/simulator/src/shared/ActionStack")
+local Theme = require("../templates/simulator/src/shared/Theme")
+local Icons = require("../templates/simulator/src/shared/Icons")
+local IconArt = require("../templates/simulator/src/client/ui/IconArt")
+
+local function rig()
+	local rbx = FakeUi.world()
+	local log = { unpressed = 0, placed = nil :: any, watch = nil :: any, cut = false }
+	local motion = {
+		enabled = function()
+			return false
+		end,
+		tween = function() end,
+		scale = function() end,
+		press = function()
+			return function()
+				log.unpressed += 1
+			end
+		end,
+	}
+	local tile = { rbx = rbx, motion = motion, theme = Theme, icons = Icons, iconArt = IconArt }
+	tile.rules, tile.minText, tile.phone = Rules, 14, true
+	local stack = View.mount({
+		tile = tile :: any,
+		parent = rbx.Instance.new("ScreenGui"),
+		place = function(f)
+			log.placed = f
+		end,
+		watch = function(_, fn)
+			log.watch = fn
+			return {
+				Disconnect = function()
+					log.cut = true
+				end,
+			}
+		end,
+	})
+	return stack, log, rbx
+end
+
+return function(t)
+	t.test("tiles sort into Rebirth, Quests, Journey and relay on a resize", function()
+		local stack, log, rbx = rig()
+		t.expect(log.placed == stack.root and log.watch == stack.layout, "placed and watched")
+		local taps = {}
+		stack.add("journey", "Journey", function()
+			table.insert(taps, "journey")
+		end)
+		stack.add("rebirth", "Rebirth", function() end)
+		stack.add("quests", "Quests", function() end)
+		t.expect(stack.tiles[1].name == "rebirth" and stack.tiles[3].name == "journey")
+		stack.root.AbsoluteSize = rbx.Vector2.new(146, 136) -- a portrait phone
+		log.watch()
+		local top, low = stack.tiles[1].wrap, stack.tiles[2].wrap
+		t.expect(
+			math.abs(top.Size.X.Scale - 1) < 1e-6 and top.Position.Y.Scale == 0,
+			"Rebirth on top"
+		)
+		t.expect(low.Position.Y.Scale > 0.5 and low.Size.X.Scale < 0.5, "two below")
+		stack.root.AbsoluteSize = rbx.Vector2.new(281, 60) -- turned to landscape
+		log.watch()
+		t.expect(top.Position.Y.Scale == low.Position.Y.Scale, "one row")
+		stack.tiles[3].button.Activated:Fire()
+		t.expect(taps[1] == "journey", "a tap reaches its handler")
+	end)
+
+	t.test("two tiles share the block when a game has no Journey", function()
+		local stack, _, rbx = rig()
+		stack.add("rebirth", "Rebirth", function() end)
+		stack.add("quests", "Quests", function() end)
+		stack.root.AbsoluteSize = rbx.Vector2.new(281, 60)
+		stack.layout()
+		local a, b = stack.tiles[1].wrap, stack.tiles[2].wrap
+		t.expect(math.abs(b.Position.X.Scale + b.Size.X.Scale - 1) < 1e-6, "hugs the right edge")
+		t.expect(a.Position.X.Scale < b.Position.X.Scale, "Rebirth first")
+	end)
+
+	t.test("a tile once only; destroy disconnects and removes the block", function()
+		local stack, log = rig()
+		stack.add("quests", "Quests", function() end)
+		t.expect(not pcall(stack.add, "quests", "Quests", function() end), "no duplicates")
+		stack.layout() -- before the first layout: AbsoluteSize unset, nothing moves
+		stack.destroy()
+		t.expect(log.cut and log.unpressed == 1 and stack.root.destroyed, "cleaned up")
+		t.expect(#stack.tiles == 0, "tiles released")
+	end)
+end

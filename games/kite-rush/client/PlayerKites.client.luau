@@ -754,6 +754,26 @@ local function rainbow(core, player)
 	end
 end
 
+-- The template's Kite Locker preview (#1191): a fresh model of any locker entry, in kite space
+-- around the origin with a short bow tail, built from the same builders the sky flies. Set on
+-- the shared KiteTiers table the HUD already holds; built only when the locker's pick changes.
+KiteTiers.preview = function(entry)
+	local model, a, b = Instance.new("Model"), colours(me)
+	local tier = TIERS[entry.index or 1] or TIERS[1]
+	local build = entry.id and EVENT_BUILD[entry.id]
+	local tail = if build
+		then build(model)
+		else tier.mesh and buildMesh(model, tier.mesh) or BUILD[tier.name](model, a, b)
+	for i = 1, math.min(tail, 5) do
+		local at = CFrame.new(0, -3 - i * 1.1, 0) * CFrame.Angles(0, 0, math.rad(i % 2 * 30 - 15))
+		part(model, BLOCK, Vector3.new(0.9, 0.5, 0.15), if i % 2 == 0 then a else b, at)
+	end
+	for _, p in model:GetChildren() do
+		p.CFrame = p:GetAttribute("Offset") or CFrame.new() -- the flyer applies it each frame
+	end
+	return model
+end
+
 local function dress(kite, player, tier)
 	if kite.model then
 		kite.model:Destroy()
@@ -1095,7 +1115,10 @@ RunService.RenderStepped:Connect(function(dt)
 			continue
 		end
 		local level = player:GetAttribute("Upgrade") or 0
-		local scale = kite.tier.size * (1 + math.min(level - kite.tier.at, 4) * 0.05)
+		local scale, flyAhead, flyUp = KiteTiers.fly( -- yours smaller and higher (#1170)
+			kite.tier.size * (1 + math.min(level - kite.tier.at, 4) * 0.05),
+			player == me
+		)
 		kite.lift = math.max(kite.lift - dt * 2, 0)
 		local seed = player.UserId % 100
 		-- Out in front of the player (along the camera for yourself) so it stays on screen.
@@ -1103,15 +1126,16 @@ RunService.RenderStepped:Connect(function(dt)
 		ahead = Vector3.new(ahead.X, 0, ahead.Z)
 		ahead = if ahead.Magnitude > 0.01 then ahead.Unit else Vector3.new(0, 0, -1)
 		local right = ahead:Cross(Vector3.yAxis)
+		local carryAhead, carrySide, carryUp = KiteTiers.carry(scale)
 		local goal = if player == me and gliding
-			then root.Position + ahead * 4 + Vector3.new(0, 9 + scale * 2, 0) -- overhead, carrying you
-			else root.Position + ahead * (18 + scale * 5) + right * (7 + math.sin(
-				t * 0.7 + seed
-			) * 3) + Vector3.new(
-				0,
-				2 + scale * 1.5 + kite.lift * 0.5 + math.sin(t * 1.3 + seed) * 1.5,
-				0
-			)
+			then root.Position
+				+ ahead * carryAhead
+				+ right * carrySide
+				+ Vector3.new(0, carryUp, 0) -- carrying you, in frame
+			else root.Position
+				+ ahead * flyAhead
+				+ right * (7 + math.sin(t * 0.7 + seed) * 3)
+				+ Vector3.new(0, flyUp + kite.lift * 0.5 + math.sin(t * 1.3 + seed) * 1.5, 0)
 		kite.pos = if kite.pos then kite.pos:Lerp(goal, math.min(dt * 3, 1)) else goal
 		if player == me then
 			me:SetAttribute("KiteAt", kite.pos) -- local only: Sky Rings checks it against each ring
