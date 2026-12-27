@@ -23,10 +23,16 @@ local function player(id)
 	}
 end
 
-local function server(saved, sessions, withSchema)
+-- `waiting` runs once inside awaitSaved's first wait, to stage what happens meanwhile.
+local function server(saved, sessions, withSchema, waiting)
 	local fake = FakeProfileStore(saved, sessions)
 	local options = { profileStore = fake, storeName = "Players", schema = withSchema or schema }
 	options.wait = function(seconds)
+		local run = waiting
+		waiting = nil
+		if run then
+			run()
+		end
 		return seconds
 	end
 	options.warn = function() end
@@ -147,4 +153,32 @@ return function(t)
 			t.expect(saved.Player_10.coins == 6 and sessions.Player_10 == nil)
 		end
 	)
+
+	t.test("awaitSaved fails when another server takes the session mid-wait", function()
+		local saved, sessions = {}, {}
+		local dune = server(saved, sessions)
+		local onHub, onDune = player(11), player(11)
+		local hub = server(saved, sessions, nil, function()
+			local old = sessions.Player_11
+			dune.load(onDune)
+			old.LastSavedData = { coins = 99 } -- ProfileStore: the new owner's save
+		end)
+		hub.load(onHub)
+		t.expect(not hub.awaitSaved(onHub, function(last)
+			return last.coins == 99
+		end, 5), "a save this server no longer owns confirms nothing")
+	end)
+
+	t.test("awaitSaved succeeds when the player leaves and the final save has it", function()
+		local saved, sessions = {}, {}
+		local frank = player(12)
+		local a
+		a = server(saved, sessions, nil, function()
+			a.release(frank)
+		end)
+		a.load(frank).coins = 3
+		t.expect(a.awaitSaved(frank, function(last)
+			return last.coins == 3
+		end, 5))
+	end)
 end
