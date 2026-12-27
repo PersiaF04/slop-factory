@@ -34,7 +34,7 @@ function GoMinigame.new(deps: Deps)
 				return false, "closed"
 			end
 			last[player] = now
-			deps.teleport(placeId, player)
+			deps.teleport(placeId :: number, player) -- nil returned above
 			return true
 		end
 		local cframe = deps.spot(entry.id, player)
