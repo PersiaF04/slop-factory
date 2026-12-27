@@ -61,6 +61,8 @@ Analytics.CUSTOM = {
 	"RaidJoined",
 	"RaidWon",
 	"RaidLost",
+	"AfkOrbPopped",
+	"AfkLeft",
 	"LeaderboardViewed",
 	"LeaderboardBest",
 	"PaidRandomRestricted",
