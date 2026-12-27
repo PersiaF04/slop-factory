@@ -16,11 +16,9 @@ WindTap.RISE = 4 -- px the number climbs per merged gain,
 WindTap.RISE_MAX = 32 -- up to this
 WindTap.GROW = 0.03 -- the number's size grows per merged gain,
 WindTap.GROW_MAX = 1.3 -- up to this
--- How taut a tap pulls the string (base, plus step a streak tap, up to max), then the
--- underdamped spring it rides (damping ratio, Hz) and how long it holds before letting go.
-WindTap.TUG =
-	table.freeze({ base = 0.45, step = 0.04, max = 0.85, damping = 0.35, hz = 5, hold = 0.1 })
-WindTap.WOBBLE = 0.5 -- the far end's counter-curve, a share of the slack, for an S-shaped tug
+-- How hard a tap tugs the kite string (KiteWorld's tug, 0..1): base, plus step a streak tap,
+-- up to max.
+WindTap.TUG = table.freeze({ base = 0.45, step = 0.04, max = 0.85 })
 -- The swoosh at the tap point: a one-shot 2x2 flipbook a few studs in front of the camera.
 WindTap.SWOOSH = table.freeze({
 	texture = "rbxasset://textures/particles/smoke_main.dds", -- engine-bundled
@@ -77,15 +75,9 @@ function WindTap.place(x: number?, y: number?, rect: Rect): (number, number)
 	return rect.x + rect.w / 2, rect.y + rect.h / 2
 end
 
--- How taut (0..1) the `count`th tap of a streak pulls the string.
+-- How hard (0..1) the `count`th tap of a streak tugs the string.
 function WindTap.tug(count: number): number
 	return math.min(WindTap.TUG.base + (count - 1) * WindTap.TUG.step, WindTap.TUG.max)
-end
-
--- The string's CurveSize0/1 at tautness f, from its rest curve: the near end straightens and
--- the far end kicks the other way. f = 0 is exactly the rest curve.
-function WindTap.curve(rest0: number, rest1: number, f: number): (number, number)
-	return rest0 * (1 - f), rest1 - rest0 * f * WindTap.WOBBLE
 end
 
 return table.freeze(WindTap)
