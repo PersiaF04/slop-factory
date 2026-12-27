@@ -489,7 +489,7 @@ return {
 				value = 500,
 			},
 			{
-				bonus = 25,
+				bonus = 60,
 				exclusive = true,
 				id = "sunday_sunkite",
 				name = "Seventh Sky Sunkite",
@@ -510,11 +510,34 @@ return {
 		},
 	},
 	currencies = { "Breeze", "Gems", "Static", "Shards", "Spice" },
+	dive = {
+		board = { seconds = 600, size = 5 },
+		cooldown = 15,
+		drift = 240,
+		fall = { dive = 80, glide = 14, steer = 55, tuck = 140 },
+		flare = {
+			good = { 25, 120 },
+			perfect = { 45, 75 },
+		},
+		from = "peak",
+		height = 700,
+		land = { x = 120, y = 100.4, z = 310 },
+		limit = 40,
+		name = "Kite Dive",
+		pad = 12,
+		pay = {
+			base = 10,
+			miss = 0.25,
+			mult = { good = 2, late = 1, perfect = 3 },
+			ring = 5,
+		},
+		rings = { count = 6, radius = 12 },
+	},
 	egg = { cost = 500, currency = "Breeze", first = 40, name = "Breeze Egg" },
 	enchant = {
 		currency = "Shards",
 		enchants = {
-			{ bonus = 0.3, cost = 10, id = "breeze", name = "Breeze III" },
+			{ bonus = 5, cost = 10, id = "breeze", name = "Breeze III" },
 			{ bonus = 1, cost = 15, id = "luck", name = "Luck II" },
 			{ cost = 20, id = "giant", name = "Giant Size" },
 		},
@@ -1238,6 +1261,7 @@ return {
 	slug = "kite-rush",
 	social = {
 		friendBonus = { maxFriends = 3, perFriend = 0.1 },
+		groupReward = { amount = 25, currency = "Gems" },
 		invites = {
 			currency = "Gems",
 			inviteeReward = 25,
@@ -1260,7 +1284,7 @@ return {
 	theme = { accent = "#ffd43b", primary = "#4dabf7" },
 	train = { base = 1, cooldown = 0.2, currency = "Breeze" },
 	uniqueMechanic = "Train wind power to fly kites up eight sky zones, each with its own egg of sky critters",
-	upgrade = { bonus = 0.2, cost = 25, growth = 1.2, name = "Bigger Kite" },
+	upgrade = { bonus = 0.2, cost = 25, growth = 1.15, name = "Bigger Kite" },
 	workshop = {
 		dropChance = 0.1,
 		parts = {
@@ -1348,7 +1372,7 @@ return {
 		{ bonus = 0, cost = 0, id = "meadow", name = "Meadow" },
 		{
 			bonus = 2,
-			cost = 5000,
+			cost = 2000,
 			egg = { cost = 2500, name = "Cliffside Egg" },
 			id = "cliffs",
 			name = "Windy Cliffs",

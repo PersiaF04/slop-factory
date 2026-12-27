@@ -9,6 +9,9 @@ local PaperTheme = require("../../../templates/simulator/src/shared/Theme")
 
 local Assets = {}
 
+-- Images drawn in paper colours rather than the game's theme, by plan key.
+local PAPER_ART = { paperPanel = Png.tornPaper, paperCloud = Png.paperCloud }
+
 Assets.MARKER = "# Asset ids written by `factory assets`; regenerate instead of editing."
 
 export type Env = { [string]: string? }
@@ -33,14 +36,10 @@ function Assets.make(spec: any, env: Env, request: (any) -> any): any
 		and ElevenLabs.new(env.ELEVENLABS_API_KEY :: string, request)
 
 	for _, image in plan.images do
-		local content = if image.key == "paperPanel"
-			then Png.tornPaper(
-				image.width,
-				image.height,
-				PaperTheme.base.paper,
-				PaperTheme.base.kraft,
-				PaperTheme.base.ink
-			)
+		local paper = PAPER_ART[image.key] -- the shared paper art, in the Theme's paper colours
+		local base = PaperTheme.base
+		local content = if paper
+			then paper(image.width, image.height, base.paper, base.kraft, base.ink)
 			else Png.themeArt(image.width, image.height, spec.theme.primary, spec.theme.accent)
 		ids[image.key] = if cloud
 			then cloud.upload({

@@ -15,6 +15,7 @@ local SOUNDS: { [string]: { { string } } } = {
 			"rushTap",
 			"a goofy rubbery squeak-boing, light and silly, for a ridiculous winner aura",
 		},
+		{ "crinkle", "a short soft paper crinkle and flap, like tapping a paper kite" }, -- #1136
 	},
 	obby = {
 		{ "checkpoint", "a bright two-note ding for reaching a checkpoint" },
@@ -41,6 +42,8 @@ function Plan.build(spec: any): Plan
 	-- #1134: the simulator's menus draw on a 9-slice torn-paper card (client/ui/PaperPanel).
 	if spec.template == "simulator" then
 		table.insert(images, { key = "paperPanel", width = 256, height = 256 })
+		-- #1427: the loading screen's drifting clouds (first/LoadingSky), one torn-paper puff.
+		table.insert(images, { key = "paperCloud", width = 512, height = 256 })
 	end
 	return { sounds = sounds, images = images }
 end

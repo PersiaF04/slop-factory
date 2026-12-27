@@ -16,8 +16,10 @@ function OnboardingHint.text(hint: string?, goal: string?): string?
 end
 
 -- `y` is the banner's top edge as a fraction of the screen (default 0.16, under the HUD).
-function OnboardingHint.mount(gui: ScreenGui, player: Player, y: number?): TextLabel
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+function OnboardingHint.mount(gui: GuiBase2d, player: Player, y: number?): TextLabel
+	if gui:IsA("ScreenGui") then
+		gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	end
 	local label = Instance.new("TextLabel")
 	label.Name = "OnboardingHint"
 	label.AnchorPoint = Vector2.new(0.5, 0)

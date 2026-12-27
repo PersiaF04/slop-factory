@@ -34,11 +34,57 @@ Motion.PRESET = table.freeze({
 	rest = preset(0.12, "Back", "Out", 1),
 	open = preset(0.18, "Back", "Out", 1, 0.85), -- 0.85 -> 1
 	close = preset(0.1, "Quad", "In", 0.85),
+	sheet = preset(0.18, "Quint", "Out"), -- a portrait bottom sheet slides up, or springs back (#1197)
+	sheetClose = preset(0.14, "Quad", "In"), -- and drops away
+	panelUnfold = preset(0.18, "Quad", "Out"), -- a menu card's blank sheet parts from its crease (#1207)
+	panelFold = preset(0.14, "Quad", "In"), -- and folds onto it as the card closes
 	pulse = preset(0.14, "Back", "Out", 1, 1.15), -- a counter's 1.15 -> 1 bump
 	fade = preset(0.14, "Quad", "Out"),
 	scatter = preset(0.16, "Quad", "Out"), -- coins burst out, then
 	fly = preset(0.18, "Quad", "In"), -- arc into the counter
 	rise = preset(0.6, "Quad", "Out"), -- world FX, not UI: a number pop rises long enough to read
+	wipe = preset(0.18, "Quad", "InOut"), -- the zone card's torn-paper sweep in, and out (#1142)
+})
+-- Camera and world timings, not UI (#1142): longer than a tap, still under the same gate.
+Motion.WORLD = table.freeze({
+	punch = preset(0.35, "Quad", "Out"), -- CameraFx FOV impulse, easing back
+	shake = preset(0.4, "Quad", "Out"), -- CameraFx noise wobble, fading
+	grade = preset(1.2, "Sine", "InOut"), -- the sky grade toward a new zone
+	hold = preset(1.6, "Linear", "In"), -- how long the zone card stays readable
+})
+-- The critter hatch reveal (#1140, shared/HatchReveal plans the beats): a ceremony, not a tap.
+Motion.HATCH = table.freeze({
+	brood = preset(0.45, "Sine", "InOut"), -- the egg swells and glows before it moves
+	rock = preset(0.16, "Sine", "InOut"), -- the first wobble swing; later ones come faster
+	tear = preset(0.2, "Quad", "Out"), -- the paper shell rips and its halves fly apart
+	burst = preset(0.3, "Back", "Out", 1, 0.4), -- the critter pops up from 0.4 to full size
+	linger = preset(1.4, "Linear", "In"), -- how long the reveal stays readable (common tier)
+})
+-- The rebirth ceremony (#1145, shared/RebirthFold plans the beats): the screen folds shut
+-- like a sheet of paper, the new multiplier is stamped on it, then it unfolds.
+Motion.REBIRTH = table.freeze({
+	fold = preset(0.32, "Quad", "In"), -- each half swings shut onto the centre crease
+	stamp = preset(0.22, "Back", "Out", 1, 1.8), -- the stamp slams down from 1.8x
+	unfold = preset(0.36, "Quad", "Out"), -- the halves open back out of the way
+})
+
+-- Idle loops (#1144): slow, quiet motion on a few HUD pieces. Each is ONE engine tween that
+-- repeats forever (no per-frame Lua): `size` is degrees for sway and px for bob, `gap` the rest
+-- between shine sweeps. client/ui/IdleMotion plays, pauses and stops them under the same gate.
+local function idle(time: number, style: string, size: number, reverses: boolean, gap: number)
+	return table.freeze({
+		time = time,
+		style = style,
+		direction = "InOut",
+		size = size,
+		reverses = reverses,
+		gap = gap,
+	})
+end
+Motion.IDLE = table.freeze({
+	sway = idle(2.6, "Sine", 1.5, true, 0), -- a hanging sail swings 1.5 degrees each way
+	bob = idle(1.1, "Sine", 3, true, 0), -- the gift floats 3 px up and back
+	shine = idle(0.7, "Quad", 0, false, 4), -- a light band crosses the main button every ~5 s
 })
 
 -- GuiButton.GuiState -> preset; GuiState covers mouse, touch and gamepad selection alike.
@@ -68,10 +114,35 @@ function Motion.new(env: Env)
 		lite = on
 	end
 
+	-- True on Effects: Lite only (not reduced motion): costly still effects, like blur, skip.
+	function m.lite(): boolean
+		return lite
+	end
+
 	function m.info(name: string): any
-		local p: Preset = assert((Motion.PRESET :: any)[name], `Motion: no preset {name}`)
+		local p: Preset = assert(
+			(Motion.PRESET :: any)[name]
+				or (Motion.WORLD :: any)[name]
+				or (Motion.HATCH :: any)[name]
+				or (Motion.REBIRTH :: any)[name],
+			`Motion: no preset {name}`
+		)
 		local E = env.Enum
 		return env.TweenInfo.new(p.time, E.EasingStyle[p.style], E.EasingDirection[p.direction])
+	end
+
+	-- A forever-repeating TweenInfo for a Motion.IDLE loop: mirrored, or resting `gap` s between runs.
+	function m.loop(name: string): any
+		local p = assert((Motion.IDLE :: any)[name], `Motion: no idle loop {name}`)
+		local E = env.Enum
+		return env.TweenInfo.new(
+			p.time,
+			E.EasingStyle[p.style],
+			E.EasingDirection[p.direction],
+			-1,
+			p.reverses,
+			p.gap
+		)
 	end
 
 	-- Tween `goal` on `instance` with a preset; when gated, set it at once and return nil.
@@ -100,6 +171,8 @@ function Motion.new(env: Env)
 	-- Run a scale preset on `gui`'s MotionScale (from its `from` scale when it has one).
 	function m.scale(gui: any, name: string): any?
 		local p: Preset = (Motion.PRESET :: any)[name]
+			or (Motion.HATCH :: any)[name]
+			or (Motion.REBIRTH :: any)[name]
 		assert(p and p.scale, `Motion: {name} is not a scale preset`)
 		local s = m.scaleOf(gui)
 		if p.from and m.enabled() then

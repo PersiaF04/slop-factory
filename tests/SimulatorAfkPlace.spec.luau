@@ -31,7 +31,7 @@ end
 local function rig(data: any)
 	local joined, left, fired, calls = signal(), signal(), {}, {}
 	local workspace = roblox.Instance.new("DataModel"):GetService("Workspace")
-	local paid = 0
+	local paid, logged = 0, {}
 	local players = {
 		list = {},
 		GetPlayers = function(self)
@@ -104,6 +104,11 @@ local function rig(data: any)
 			table.insert(calls, { placeId = placeId, player = who })
 		end,
 		sky = function() end,
+		analytics = {
+			custom = function(_player, name, value)
+				table.insert(logged, { name = name, value = value })
+			end,
+		},
 	})
 	local function join()
 		local who = roblox.Instance.new("Model")
@@ -118,6 +123,7 @@ local function rig(data: any)
 		handlers = handlers,
 		fired = fired,
 		teleports = calls,
+		logged = logged,
 		paid = function()
 			return paid
 		end,
@@ -207,6 +213,27 @@ return function(t)
 		r.afk.tick()
 		t.expect(r.afk.orbs[who] == nil, "an untapped orb drifts off")
 		t.expect(r.afk.sessions[who].popIn == Rules.AFK_ISLAND.popEvery, "and the clock restarts")
+	end)
+
+	t.test("the tick publishes the rate chip's figure and the HUD's events log", function()
+		local r = rig({ lastSeen = os.time() })
+		local who = r.join()
+		r.afk.tick()
+		-- 0.1 trains a second x gain 10 x 60 seconds.
+		t.expect(who:GetAttribute("AfkRate") == 60, "the server-computed rate per minute")
+		r.afk.sessions[who].paid = Rules.AFK_ISLAND.cap
+		r.afk.tick()
+		t.expect(who:GetAttribute("AfkRate") == 0, "a capped visit earns nothing more")
+		r.afk.sessions[who].popIn = 0
+		r.afk.tick()
+		r.afk.pop(who)
+		r.handlers.AfkBack(who, {})
+		local names = {}
+		for _, e in r.logged do
+			names[e.name] = e.value
+		end
+		t.expect(names.AfkOrbPopped == 60, "the pop logs the trains it paid")
+		t.expect(names.AfkLeft == r.afk.sessions[who].elapsed, "Back logs the visit's seconds")
 	end)
 
 	t.test("AfkBack teleports to the start place; leaving releases the visit", function()
