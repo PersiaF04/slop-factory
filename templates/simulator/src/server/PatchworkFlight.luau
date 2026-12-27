@@ -63,7 +63,7 @@ function Flight.wire(watch: any, models: () -> { [string]: any }, progress: (Pla
 			return chunk
 		end
 		for _, island in models() do
-			if part:IsDescendantOf(island) then
+			if typeof(island) == "Instance" and part:IsDescendantOf(island) then -- models also holds state
 				return island
 			end
 		end
