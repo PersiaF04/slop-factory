@@ -78,6 +78,7 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 		fit = function(node, at, i)
 			Fit.apply(node, at, i)
 		end,
+		ui = require(script.AfkUi).env, -- the island's own Motion gate and FxPool (#1190)
 	})
 	return
 end
@@ -89,6 +90,7 @@ if
 	and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")
 then
 	require(script.DuneClient).start(player, remotes) -- the HUD, cards, shop and the Wurm
+	task.spawn(require(script.Cutscenes).mount, { remotes = remotes }) -- the Wurm's breach (#1216)
 	-- Mesa chests glow while full (#1143): a lease-only pool, the same Highlight budget.
 	local still = {
 		enabled = function()
@@ -108,8 +110,17 @@ local layers = require(script.ui.Layers).new({
 	Instance = Instance,
 	Enum = Enum,
 	guiService = game:GetService("GuiService"),
+	stage = function(hud) -- #1198: the HUD's big-screen box, scaled by Layout.scale
+		return require(script.ui.Stage).mount({
+			Instance = Instance,
+			UDim2 = UDim2,
+			Vector2 = Vector2,
+			fit = require(ReplicatedStorage.Simulator.Stage).fit,
+			scale = require(ReplicatedStorage.Framework.device.Layout).scale,
+		}, hud)
+	end,
 })
-local gui = layers.get("HUD") -- clear of notches and the top bar
+local gui = layers.get("HUD") -- the Stage box (#1198), clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 -- The #778 look: Ui primitives on the spec palette's theme, white text on a dark stroke, and a
 -- colour per job so the HUD reads at a glance (Train yellow, Shop green, Critters pink...).
@@ -189,6 +200,9 @@ local env = {
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
 	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
+	stack = nil :: any, -- the right-hand action stack's add(name, text, open) (#1206)
+	rebirthGlow = nil :: any, -- Rebirth's tile fill and ready glow (#1206)
+	zoneHud = nil :: any, -- client/ui/ZoneHud: HUD accents per zone, add(instance, prop, role)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
 		motion = motion,
@@ -242,6 +256,28 @@ local env = {
 require(script.WindMotes).mount(motion, Device)
 -- Glows on rare critters and claimable chests (#1143), on FxPool's five Highlights.
 require(script.WorldGlow).mount(env.fx)
+-- Sky-zone transitions (#1142): a torn-paper title card, an FOV punch and the sky grade.
+game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition).new({
+	motion = motion,
+	camera = env.camera,
+	layer = layers.get("Transition"),
+	sky = require(ReplicatedStorage.Simulator.SkyBands),
+	config = Config,
+	lighting = game:GetService("Lighting"),
+	tokens = require(ReplicatedStorage.Simulator.Theme),
+	phone = function()
+		return Device.read().smallScreen
+	end,
+	place = function(card)
+		Fit.apply(card, Slots.zoneCard)
+	end,
+	height = function()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		return root and root.Position.Y
+	end,
+	delay = task.delay,
+	rbx = env.rbx,
+}).step)
 -- Paper nameplates over following critters, and your critters' hover bob (#1192).
 require(script.CritterNameplates).mount(motion, Device)
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
@@ -309,7 +345,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	end
 end)
 do -- the Settings card, with the colour-blind cues row (#1196); a block keeps `host` scoped
-	local host = { gui = gui, cas = ContextActionService, menu = true, cues = true }
+	local host = { gui = gui.Parent, cas = ContextActionService, menu = true, cues = true }
 	env.access = AccessibilityPanel.mount(remotes, nil, host)
 end
 local access = env.access
@@ -461,6 +497,34 @@ local function button(
 	end
 	wrap.Parent = parent
 	return b
+end
+
+do -- the right-hand action stack (#1206): Rebirth, Quests and Journey as paper tiles
+	local tap = remotes:WaitForChild("StackTap") :: RemoteEvent
+	local read = Device.read()
+	local tile =
+		{ rbx = env.rbx, motion = motion, theme = require(ReplicatedStorage.Simulator.Theme) }
+	tile.icons, tile.iconArt =
+		require(ReplicatedStorage.Simulator.Icons), require(script.ui.IconArt)
+	tile.rules, tile.phone = require(ReplicatedStorage.Simulator.ActionStack), read.smallScreen
+	tile.minText = require(ReplicatedStorage.Framework.device.Layout).PRESETS[read.preset].minText
+	local view = require(script.ui.ActionStack).mount({
+		tile = tile,
+		parent = gui,
+		place = function(block)
+			Fit.apply(block, Slots.actionStack)
+		end,
+		watch = function(block, fn)
+			return block:GetPropertyChangedSignal("AbsoluteSize"):Connect(fn)
+		end,
+	})
+	env.stack = function(name: string, text: string, open: () -> ())
+		return view.add(name, text, function()
+			sfx.play("click")
+			tap:FireServer(name) -- analytics only (server/StackTaps)
+			open()
+		end)
+	end
 end
 
 -- Framework widgets (daily streak, settings, hints) mount plain; dress them once in the
@@ -875,67 +939,14 @@ local function refreshPerkRows(eventOn: boolean, raidOn: boolean)
 	end
 end
 
--- Codes (#843): a box and a Redeem button at the bottom of the Perks card; the server's
--- RedeemCode RemoteFunction decides, and the row shows its reply.
-order += 1
--- Hint on top, the box under it, Redeem centred on the right: nothing touches the box's edge.
-local codeRow = make("Frame", {
-	Size = UDim2.new(1, 0, 0, 96),
-	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.15)),
-	LayoutOrder = order,
-}, perksList)
-make("UICorner", { CornerRadius = UDim.new(0, 12) }, codeRow)
-make("UIStroke", { Color = Color3.fromHex(Theme.lift(HUE.perks, 0.3)), Thickness = 2 }, codeRow)
-local codeMsg = make("TextLabel", {
-	Size = UDim2.new(0.6, -16, 0, 22),
-	Position = UDim2.fromOffset(16, 10), -- device-check: ignore (inside a slot-placed card)
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextScaled = true,
-	TextTransparency = 0.1,
-	Text = Rules.HUD_TEXT.codeHint,
-}, codeRow)
-make("UITextSizeConstraint", { MaxTextSize = 18 }, codeMsg)
-local codeBox = make("TextBox", {
-	Size = UDim2.new(0.6, -16, 0, 48),
-	Position = UDim2.fromOffset(16, 38), -- device-check: ignore (inside a slot-placed card)
-	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.4)),
-	PlaceholderText = Rules.HUD_TEXT.codeBox,
-	Text = "",
-	ClearTextOnFocus = false,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextScaled = true,
-}, codeRow)
-Ui.ink(env, codeBox, "body")
-make("UICorner", { CornerRadius = UDim.new(0, 10) }, codeBox)
-make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 14 }, codeBox)
-local redeemRemote = remotes:WaitForChild("RedeemCode") :: RemoteFunction
-local holder = make("Frame", {
-	Size = UDim2.new(0.36, -12, 0, 52),
-	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0.64, 0, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
-	BackgroundTransparency = 1,
-}, codeRow)
+-- The Codes panel (#1211): the paper code ticket and the group card on their own card, opened
+-- from Settings; the server's RedeemCode and ClaimGroupReward decide (ui/CodesMount).
+do
+	local card, body = list(Rules.MENU_TEXT.codes, HUE.perks)
+	roots.codes = card
+	require(script.ui.CodesMount).mount(env, { card = card, list = body })
+end
 do -- scoped: frees top-level local registers (Luau allows 200)
-	do -- scoped: frees top-level local registers (Luau allows 200)
-		local redeemBtn = button(Rules.HUD_TEXT.redeem, holder, function()
-			local typed = string.gsub(codeBox.Text, "^%s*(.-)%s*$", "%1")
-			codeMsg.Text = if typed == "" then Rules.HUD_TEXT.codeHint else Rules.HUD_TEXT.codeWait
-			if typed ~= "" then
-				task.spawn(function()
-					local reply = redeemRemote:InvokeServer(typed)
-					if type(reply) == "table" then
-						codeMsg.Text = reply.message or Rules.HUD_TEXT.codeOops
-						if reply.ok then
-							codeBox.Text = ""
-						end
-					else
-						codeMsg.Text = Rules.HUD_TEXT.codeOops
-					end
-				end)
-			end
-		end, HUE.perks)
-		redeemBtn.Parent.Size = UDim2.fromScale(1, 1)
-	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
@@ -1260,6 +1271,23 @@ local journeyText = make("TextLabel", {
 	ZIndex = 3,
 }, journey)
 make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
+-- Per-zone HUD accents (#1214): the journey bar and its bows take the zone's tokens and
+-- cross-fade with the sky on a zone change.
+env.zoneHud = require(script.ui.ZoneHud).mount({
+	player = player,
+	config = Config,
+	zoneTheme = require(ReplicatedStorage.Simulator.ZoneTheme),
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	motion = motion,
+	Color3 = Color3,
+})
+env.zoneHud.add(journey, "BackgroundColor3", "skyDeep")
+env.zoneHud.add(journeyText, "TextColor3", "text")
+for _, bow in journey:GetDescendants() do
+	if bow.Name == "Fill" then -- PaperUi.bowTail's fills
+		env.zoneHud.add(bow, "BackgroundColor3", "sky")
+	end
+end
 -- Level: the kite's level in a gold disc, and a bar filling toward the next level's price.
 local level = make(
 	"Frame",
@@ -1754,9 +1782,18 @@ player:GetAttributeChangedSignal("EventKite"):Connect(refreshEventKites)
 local rebirthCard, rebirthList = list("Rebirth", HUE.rebirth)
 roots.rebirth = rebirthCard
 local rebirthInfo = section(rebirthList, 1)
-button("Rebirth", Slots.rebirthButton, function()
-	Panels.toggle(roots, "rebirth")
-end, HUE.rebirth)
+env.rebirthGlow = require(script.ui.ActionGlow).attach(
+	{ -- the stack's Rebirth tile (#1206)
+		rbx = env.rbx,
+		motion = motion,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		delay = task.delay,
+		beat = require(script.ui.Motion).PRESET.rise.time,
+	},
+	env.stack("rebirth", Rules.HUD_TEXT.rebirth, function()
+		Panels.toggle(roots, "rebirth")
+	end)
+)
 local function refreshRebirth(balance: number)
 	for _, child in rebirthInfo:GetChildren() do
 		if child:IsA("GuiObject") then
@@ -1765,6 +1802,7 @@ local function refreshRebirth(balance: number)
 	end
 	local n = player:GetAttribute("Rebirths") or 0
 	local cost = math.floor(Config.rebirth.baseCost * Config.rebirth.growth ^ n)
+	env.rebirthGlow.set(require(ReplicatedStorage.Simulator.ActionStack).rebirth(cost, balance))
 	local now, after = Rules.rebirthMultiplier(Config, n), Rules.rebirthMultiplier(Config, n + 1)
 	infoRow(rebirthInfo, 1, "★", `{n} rebirths: x{Rules.times(now)} {currency}`, HUE.rebirth)
 	infoRow(rebirthInfo, 2, "🚀", `Next: x{Rules.times(after)} {currency}`, HUE.goals)
@@ -2550,6 +2588,53 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end,
 		})
 		board.frame.Parent = goalsList
+		-- Achievements (#1201): the toast on the FX layer and the log page under the board, both
+		-- from the server's AchievementSync (its stamp map, and the ids new since the last one).
+		local paintLog = (function() -- its own function: no main-chunk registers (#1157)
+			local Achievements = require(ReplicatedStorage.Simulator.Achievements)
+			local tokens, phone =
+				require(ReplicatedStorage.Simulator.Theme), Device.read().smallScreen
+			local rbx = setmetatable({
+				NumberSequence = NumberSequence,
+				NumberSequenceKeypoint = NumberSequenceKeypoint,
+			}, { __index = env.rbx })
+			local log = require(script.ui.AchievementLog).new(
+				{ rbx = rbx, motion = motion, theme = tokens, phone = phone },
+				{ config = Config, rules = Achievements }
+			)
+			log.frame.Parent = goalsList
+			local card = require(script.ui.AchievementCard).new(
+				{ rbx = rbx, motion = motion },
+				{ theme = tokens, rules = Achievements, phone = phone }
+			)
+			card.root.Parent = layers.get("FX")
+			Fit.apply(card.root, Slots.achievement)
+			local toast = require(script.ui.AchievementToast).new({
+				delay = task.delay,
+				chime = function()
+					sfx.play("newKite")
+				end,
+				blocked = function() -- the level-up card holds the screen first
+					local levelUp = layers.get("FX"):FindFirstChild("LevelUp") :: GuiObject?
+					return levelUp ~= nil and levelUp.Visible
+				end,
+			}, card, { rules = Achievements, list = Achievements.list(Config) })
+			local earned: { [string]: number } = {}
+			local function repaint()
+				log.render(earned)
+			end
+			remotes:WaitForChild("AchievementSync").OnClientEvent:Connect(function(map, new)
+				if type(map) ~= "table" or type(new) ~= "table" then
+					return
+				end
+				earned = map
+				toast.push(new)
+				if goalsCard.Visible then
+					repaint()
+				end
+			end)
+			return repaint
+		end)()
 		local function paintGoals()
 			local stats = player:FindFirstChild("leaderstats")
 			local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
@@ -2567,6 +2652,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end
 		button(Rules.SESSION.button, Slots.sessionButton, function()
 			paintGoals()
+			paintLog()
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
 		-- Stamps are noted while the card is shut; it repaints only while open. An egg goal is
@@ -2834,24 +2920,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end
 		end
 
-		-- Red count on the present button: picks a tap can claim right now, over both slates.
-		local presentButton = button(Rules.HUD_TEXT.quests, Slots.presentButton, function()
+		-- The stack's Quests tile (#1206): its dot counts picks a tap can claim right now.
+		local questTile = env.stack("quests", Rules.HUD_TEXT.quests, function()
 			Panels.toggle(roots, "quests")
 			renderQuests()
-		end, HUE.goals)
-		local questBadge = make("TextLabel", {
-			Size = UDim2.fromScale(0.5, 0.5),
-			SizeConstraint = Enum.SizeConstraint.RelativeYY,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -4, 0, 4), -- device-check: ignore (inside a slot-placed card)
-			BackgroundColor3 = Color3.fromHex(HUE.rebirth),
-			Visible = false,
-			ZIndex = 5,
-		}, presentButton)
-		questBadge.BackgroundTransparency = 0
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, questBadge)
-		make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 12 }, questBadge)
-		make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, questBadge)
+		end)
+		local presentButton = questTile.button
 
 		renderQuests = function()
 			local claimable = 0
@@ -2883,8 +2957,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					end
 				end
 			end
-			questBadge.Visible = claimable > 0
-			questBadge.Text = `{claimable}`
+			questTile.dot(claimable)
 			for _, child in questBody:GetChildren() do
 				if child:IsA("GuiObject") then
 					child:Destroy()
@@ -3044,8 +3117,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		local rows = if kiteModule then nil else section(journeyList, 4)
 		local journeyState: any = { points = 0, claimed = 0 }
 		local nextRow: Instance? = nil
+		local journeyTile: any = nil -- the stack's Journey tile (#1206), made below
 		local renderJourney = function()
 			local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
+			if journeyTile then -- "!" while a step's prize waits to be claimed
+				journeyTile.dot(node ~= nil and reached)
+			end
 			if pathSet then
 				local prize = if node
 					then Rules.questReward(SkyJourney.reward(spec, node))
@@ -3091,7 +3168,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			renderJourney()
 		end)
 		local map: any = nil -- #1181: Journey opens the zone map (built on first open)
-		button(Rules.HUD_TEXT.journey, Slots.journeyButton, function()
+		journeyTile = env.stack("journey", Rules.HUD_TEXT.journey, function()
 			map = map
 				or require(script.ui.JourneyMap).mount({
 					config = Config,
@@ -3116,7 +3193,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					end,
 				})
 			Panels.toggle(roots, "map")
-		end, HUE.zone)
+		end)
 		renderJourney()
 	end
 
@@ -3664,7 +3741,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 						Size = UDim2.fromScale(1, 1),
 						BackgroundTransparency = 1,
 						ZIndex = 20,
-					}, gui)
+					}, gui.Parent) -- the screen's edge, not the Stage box's
 					local stroke = make("UIStroke", {
 						Color = Color3.new(1, 1, 1),
 						Thickness = edge.width * math.min(view.X, view.Y),
@@ -3978,7 +4055,7 @@ do
 end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
-		local settingsButton = gui:FindFirstChild("AccessibilityButton")
+		local settingsButton = gui.Parent:FindFirstChild("AccessibilityButton")
 		if settingsButton then
 			dress(settingsButton :: any, HUE.spin)
 		end
@@ -4006,18 +4083,14 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				(title :: any).LayoutOrder = -1
 			end
 			roots.settings = settingsCard
-			-- Codes: the code box lives at the foot of the Perks card; this row jumps straight to it.
+			-- Codes: this row opens the Codes panel (#1211).
 			local codesRow = make("Frame", {
 				Size = UDim2.new(1, 0, 0, 48),
 				BackgroundTransparency = 1,
 				LayoutOrder = 0,
 			}, settingsCard)
 			local codesButton = button(Rules.MENU_TEXT.codes, codesRow, function()
-				Panels.toggle(roots, "perks")
-				task.defer(function()
-					perksList.CanvasPosition = Vector2.new(0, perksList.AbsoluteCanvasSize.Y)
-					codeBox:CaptureFocus()
-				end)
+				Panels.toggle(roots, "codes")
 			end, HUE.perks);
 			(codesButton.Parent :: any).Size = UDim2.fromScale(1, 1) -- device-check: ignore (inside a slot-placed card)
 		end
@@ -4091,6 +4164,7 @@ end
 Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)
+require(script.ui.PanelSheet).mount(env, roots) -- upright, menu cards are bottom sheets (#1197)
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
 local topbar = Topbar.mount(
 	TopbarPlus,
@@ -4497,4 +4571,16 @@ player:GetAttributeChangedSignal("OnboardingStep"):Connect(function() -- Onboard
 	applyHints()
 end)
 applyHints()
+-- Boss and event cutscenes (#1216): the keep descending, the Wurm (dune place) and a rebirth.
+task.spawn(require(script.Cutscenes).mount, {
+	remotes = remotes,
+	reduced = env.reducedMotion,
+	layer = layers.get("Transition"),
+	hide = { gui, layers.get("Panels") },
+	safe = gui,
+	camera = env.camera,
+	fx = env.fx,
+})
+-- Island cutscenes (#1215): the first-join fly-over and each zone unlock, once per save.
+require(script.IslandCutscenes).mount(env)
 layers.mount(player:WaitForChild("PlayerGui"))

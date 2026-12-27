@@ -151,6 +151,12 @@ Icons.ART = {
 		p(0.39, 0.41, 0.28, 0.12, -45, "paper", true),
 		p(0.39, 0.59, 0.28, 0.12, 45, "paper", true),
 	}),
+	clock = art("skyDeep", { -- a paper clock face: the AFK island's session timer (#1190)
+		p(0.5, 0.5, 0.68, 0.68, 0, "paper", true),
+		p(0.5, 0.4, 0.07, 0.24, 0, "ink", true),
+		p(0.58, 0.55, 0.2, 0.07, 30, "ink", true),
+		p(0.5, 0.5, 0.11, 0.11, 0, "accent", true),
+	}),
 	-- The friends boost chip (#1212): its medallion, the party pennant and the invite button.
 	friends = art("skyDeep", { -- two paper friends, one stepping in front of the other
 		p(0.62, 0.36, 0.2, 0.2, 0, "paper", true),
@@ -171,6 +177,14 @@ Icons.ART = {
 		p(0.5, 0.54, 0.14, 0.14, 0, "close", true),
 		p(0.72, 0.3, 0.18, 0.06, 0, "premium"),
 		p(0.72, 0.3, 0.06, 0.18, 0, "premium"),
+	}),
+	group = art("premium", { -- a club banner on its rod, swallowtailed, with a kite crest
+		p(0.5, 0.24, 0.62, 0.06, 0, "ink"),
+		p(0.5, 0.52, 0.44, 0.48, 0, "skyDeep"),
+		p(0.39, 0.76, 0.16, 0.16, 45, "skyDeep"),
+		p(0.61, 0.76, 0.16, 0.16, 45, "skyDeep"),
+		p(0.5, 0.48, 0.2, 0.2, 45, "accent"),
+		p(0.5, 0.48, 0.03, 0.26, 0, "paper"),
 	}),
 } :: { [string]: Art }
 

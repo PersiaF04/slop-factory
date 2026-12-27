@@ -5,8 +5,10 @@
 -- declares its longest line (`text`: characters, lines), so Fit fails CI when one clips or
 -- overlaps another (#722). The middle stays clear for the character (#778), and the #1133
 -- phone layout keeps the thumb zones free: counters top-left, one full-width goal line, the
--- menu rail on the left edge, Rebirth and Train on the right with Train above the jump button,
--- Quests and Journey low in the middle. Open cards and pop-ups are overlays drawn on top.
+-- menu rail on the left edge, and on the right the action stack (Rebirth, Quests, Journey: #1206)
+-- with Train under it, above the jump button. Open cards and pop-ups are overlays drawn on top.
+
+local ActionStack = require("./ActionStack")
 
 local function slot(
 	w: number,
@@ -36,6 +38,13 @@ end
 local function menu(i: number): any
 	return tap(0.2, 0.145, 0.12, 0.49 + (i - 1) * 0.16, 8) -- "Critters"
 end
+
+-- The right-hand action stack (#1206): one block of Rebirth, Quests and Journey tiles between the
+-- goal line and Train, right of the world centre; shared/ActionStack lays the tiles out inside
+-- it (a row when wide, two columns on a portrait phone) and its spec measures each tile.
+local stack = ActionStack.SLOT
+local actionStack = slot(stack.size[1], stack.size[2], stack.pos[1], stack.pos[2], 1, 1, 7)
+actionStack.tap = true
 
 -- Train hangs from its bottom-right corner at 0.7 of the safe area: clear of the jump button
 -- on every touch screen (tests/SimulatorLayout.spec.luau models it).
@@ -110,14 +119,17 @@ local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles
 welcome.text[2], welcome.overlay, welcome.group = 6, true, "front"
 -- The AFK island's own HUD (#972): only ever drawn in the AFK place, so every element is a
 -- front overlay — it may share rows the main HUD's slots measure against.
-local afkNotice = slot(0.92, 0.06, 0.5, 0.08, 0.5, 0, 34) -- "While you were away: +14.4K Breeze"
-local afkClock = slot(0.4, 0.06, 0.5, 0.15, 0.5, 0, 16) -- "AFK Island 59:59"
+-- The #1190 paper row along the top: Back in the corner, the visit timer, the rate chip.
+local afkNotice = slot(0.92, 0.06, 0.5, 0.19, 0.5, 0, 34) -- "While you were away: +14.4K Breeze"
+local afkClock = slot(0.26, 0.15, 0.5, 0.02, 0.5, 0, 8) -- clock medallion + "1:02:03"
+local afkRate = slot(0.3, 0.15, 0.98, 0.02, 1, 0, 10) -- breeze medallion + "+999.9K/min"
+local afkBack = slot(0.18, 0.15, 0.02, 0.02, 0, 0, 4) -- arrow-home medallion + "Back"
+afkBack.tap = true
 local afkChest = tap(0.2, 0.15, 0.185, 0.4, 7) -- "Chest 4\n+1.2K" — a stepped row of four
 local afkSpin = tap(0.34, 0.15, 0.5, 0.78, 13) -- "Spin in 59:59"
 local afkStay = tap(0.3, 0.15, 0.5, 0.57, 12) -- "Tap to stay!"
-local afkBack = tap(0.42, 0.15, 0.5, 0.95, 17) -- "Back to Kite Rush"
 afkChest.text[2], afkChest.step, afkChest.count = 2, { 0.21, 0 }, 4
-for _, s in { afkNotice, afkClock, afkChest, afkSpin, afkStay, afkBack } do
+for _, s in { afkNotice, afkClock, afkRate, afkChest, afkSpin, afkStay, afkBack } do
 	s.overlay, s.group, s.afk = true, "front", true
 end
 
@@ -160,20 +172,16 @@ return {
 	notice = notice,
 	chips = chips,
 	hint = line(0.227, 0.058), -- OnboardingHint
-	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill under the
-	-- goal line counts down to the next gift and shows the banked pot — narrower than a
-	-- line, so it clears the side button columns.
-	afkBanner = slot(0.5, 0.06, 0.5, 0.36, 0.5, 0, 22), -- "AFK +1.2K · gift 14:59"
+	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill low in the
+	-- middle counts down to the next gift and shows the banked pot — narrower than a line,
+	-- so it clears the menu rail and the jump button, and the world centre stays clear (#1206).
+	afkBanner = slot(0.5, 0.06, 0.5, 0.9, 0.5, 0, 22), -- "AFK +1.2K · gift 14:59"
 	goals = goals,
 	shopButton = menu(1),
 	petsButton = menu(2),
 	sessionButton = menu(3),
 	perksButton = menu(4),
-	rebirthButton = tap(0.2, 0.145, 0.89, 0.49, 8),
-	-- The quests card's opener (#849) and the Sky Journey card's (#852 lane E): a low pair in
-	-- the middle, between the joystick and the jump button (#1133).
-	presentButton = tap(0.22, 0.145, 0.38, 0.98, 9), -- gift icon + "Quests"
-	journeyButton = tap(0.22, 0.145, 0.62, 0.98, 9), -- kite icon + "Journey"
+	actionStack = actionStack, -- Rebirth, Quests and Journey (#1206)
 	panel = panel,
 	sheet = sheet,
 	unlock = unlock,
@@ -196,6 +204,7 @@ return {
 	combo = slot(0.24, 0.07, 0.73, 0.7, 1, 1, 9), -- "Combo x25", beside Train
 	afkNotice = afkNotice,
 	afkClock = afkClock,
+	afkRate = afkRate,
 	afkChest = afkChest,
 	afkSpin = afkSpin,
 	afkStay = afkStay,
