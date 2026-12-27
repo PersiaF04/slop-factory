@@ -14,6 +14,7 @@
         "EventKites": { "$path": "../../templates/simulator/src/shared/EventKites.luau" },
         "EventQuests": { "$path": "../../templates/simulator/src/shared/EventQuests.luau" },
         "Fuse": { "$path": "../../templates/simulator/src/shared/Fuse.luau" },
+        "GoalBoard": { "$path": "../../templates/simulator/src/shared/GoalBoard.luau" },
         "Gust": { "$path": "../../templates/simulator/src/shared/Gust.luau" },
         "KiteString": { "$path": "../../templates/simulator/src/shared/KiteString.luau" },
         "PerkTree": { "$path": "../../templates/simulator/src/shared/PerkTree.luau" },
