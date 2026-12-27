@@ -4160,6 +4160,17 @@ do
 		claim = function()
 			remotes.ClaimStreak:FireServer()
 		end,
+		icon = function() -- the streak's payout currency, as on the HUD counters
+			local streak = (Config :: any).liveops and (Config :: any).liveops.streak
+			local art = require(ReplicatedStorage.Simulator.Icons).currency(
+				streak and streak.currency or "Breeze"
+			)
+			local theme = require(ReplicatedStorage.Simulator.Theme)
+			return require(script.ui.IconArt).new(
+				{ rbx = env.rbx, motion = motion, theme = theme },
+				art
+			).frame
+		end,
 		delay = function(seconds: number, fn: () -> ())
 			task.delay(seconds, fn)
 		end,
