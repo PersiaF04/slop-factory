@@ -31,18 +31,26 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `Transformed` | Fighter: 1 per transformation started |
 | `TierUnlocked` | Fighter: index (1 = first) of a transformation tier just earned |
 | `SpinWon` | Simulator: the prize-wheel tier just paid (1 = most common, as in `Rules.SPIN.prizes`) |
+| `RaidJoined` | Simulator: a player's first hit on a Sovereign raid shield this hour (the raid funnel's entry) |
+| `RaidWon` | Simulator: the raid was won; value is the player's damage dealt (shield taps) |
+| `RaidLost` | Simulator: the raid ran out of time; value is the player's damage dealt |
 | `DailyStreak` | The streak day just paid by `DailyStreak.claim` (1 = first day), also sent by `LiveOps` for a `ClaimStreak` intent |
 | `Evolved` | Raise: 1 per evolution |
 | `Released` | Raise: sanctuary size after a release; tame: blessings after a release |
 | `Tamed` | Tame: 1 per creature tamed |
 | `Traded` | Tame: 1 per completed trade, for each side |
 | `OfflineBond` | Tame: bond earned while away, paid on join |
+| `PerkBought` | Simulator: the perk tree node's new level after a `BuyPerk` (#1179); the Gems spent log as a `PerkTree` economy sink with the node id as its sku |
+| `ZoneMapOpened` | Simulator: 1 each time the Journey zone map opens (`MapOpen`, rate-limited) |
+| `ZoneMapFlew` | Simulator: index in the spec of an unlocked zone flown to from the map (`MapFly`) |
+| `RarePull` | Simulator: the rarity rank (2 = the first past the commonest) of a pull announced server-wide by the rare-pull banner |
 | `IndexZoneComplete` | Simulator: complete zone pages of the Critter Index after a hatch filled one (#1177) |
 | `DuelWon` | Fighter: coins a duel win paid (0 past the daily cap) |
 | `RaidCleared` | Fighter: the cleared raid boss's index in the spec, logged for the last hitter |
 | `OnboardingDone` | `Onboarding`: seconds from start to finishing the last step |
 | `OnboardingSkipped` | `Onboarding`: 1 when a returning player skips it |
 | `OnboardingDropOff` | `Onboarding`: steps completed when the player left mid-onboarding |
+| `OnboardingSkipButton` | `Onboarding`: the step a new player was on when they tapped Skip (#1213) |
 | `ClipJoin` | 1 when a player joins through a promo post's deep link; custom fields `platform` (CustomField01) and `clip` variant id (CustomField02) from its `launchData` |
 
 ## Errors

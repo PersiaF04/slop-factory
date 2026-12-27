@@ -248,4 +248,14 @@ function KiteTiers.abilityText(index: number): string
 	return if #parts > 0 then table.concat(parts, " · ") else KiteTiers.TEXT.first
 end
 
+-- Where your kite flies while it carries you (#1164): ahead along the camera, a little to the
+-- side and above, as (ahead, side, up) studs at kite scale `scale`. Low and forward enough that
+-- the default third-person camera keeps it in the lower half of the top band, clear of the HUD
+-- along the top of a phone, instead of filling the top of the screen straight overhead.
+KiteTiers.CARRY = table.freeze({ ahead = 10, side = 3, up = 6, perScale = 1.2 })
+function KiteTiers.carry(scale: number): (number, number, number)
+	local c = KiteTiers.CARRY
+	return c.ahead, c.side, c.up + scale * c.perScale
+end
+
 return KiteTiers

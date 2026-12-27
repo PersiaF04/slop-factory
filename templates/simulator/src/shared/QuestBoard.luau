@@ -75,7 +75,7 @@ end
 function QuestBoard.claimable(notes: { Note }): number
 	local count = 0
 	for _, n in notes do
-		count += if n.state == "ready" or n.state == "pending" then 1 else 0
+		count += if n.state == "ready" then 1 else 0 -- pending waits on the server, not a tap
 	end
 	return count
 end

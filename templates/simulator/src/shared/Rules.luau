@@ -7,6 +7,7 @@ local EventEgg = require("./EventEgg")
 local EventKites = require("./EventKites")
 local Fuse = require("./Fuse")
 local Workshop = require("./Workshop")
+local PerkTree = require("./PerkTree")
 
 local Rules = {}
 
@@ -600,8 +601,8 @@ function Rules.rebirthMultiplier(config: any, rebirths: number): number
 end
 
 -- Multipliers stack for this player: rebirths, equipped pets plus complete index sets,
--- upgrades, an optional pass bonus and the flown event kite (its own group, so it multiplies
--- everything, #981).
+-- upgrades, an optional pass bonus, the flown event kite and the perk tree (own groups, so each
+-- multiplies everything, #981, #1179).
 function Rules.stack(
 	config: any,
 	data: any,
@@ -619,6 +620,7 @@ function Rules.stack(
 		eventKite = { EventKites.bonus(config, data) },
 		-- Index milestone buffs (#888) and complete zone pages of the Critter Index (#1177)
 		index = { Rules.indexBreeze(config, data), CritterIndex.bonus(config, data) },
+		tree = { PerkTree.bonus(config, data, "train") }, -- perk tree levels, kept on rebirth (#1179)
 	}
 end
 
@@ -899,7 +901,8 @@ Rules.GOAL_TEXT = {
 
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:
 -- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
--- hatched (pets held), full, upgrade (level), egg (the egg in reach, Config.egg by default) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
+-- hatched (pets held), full, upgrade (level), egg (the egg in reach, Config.egg by default),
+-- eggCost (what a roll of it costs now, the first-hatch price included; egg.cost by default) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
 function Rules.goals(config: any, seen: any): { any }
 	local text, balance = Rules.GOAL_TEXT, seen.balance
 	local function toward(cost: number): number
@@ -918,7 +921,7 @@ function Rules.goals(config: any, seen: any): { any }
 		table.insert(queue, {
 			id = `egg:{seen.hatched}`,
 			text = string.format(text.egg, egg.name),
-			progress = toward(egg.cost),
+			progress = toward(seen.eggCost or egg.cost),
 		})
 	end
 	for _, zone in config.zones do
@@ -1025,12 +1028,13 @@ Rules.JOURNEY_TEXT = {
 }
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
-	quests = "🎁 Quests", -- the present button: weeklies and challenges
+	quests = "Quests", -- the present button (its gift icon is #1194 art): weeklies and challenges
 	friends = "+%d%% (%d)", -- friend-multiplier chip: live bonus and friend count (#888)
-	journey = "🪁 Journey", -- the right-column opener for the Sky Journey card
+	journey = "Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",
 	equipped = "Your critters - %d/%d equipped, tap to equip",
+	close = "×", -- panel close glyph
 	copies = "x%d", -- dupes badge on an inventory cell
 	go = "Go",
 	allZones = "All zones open",
@@ -1632,6 +1636,7 @@ Rules.DUNE_TEXT = {
 	train = "🌪️ Train",
 	back = "Back to Kite Rush",
 	backShort = "⬅ Kite Rush",
+	backSure = "Leave? ✓",
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
@@ -1662,6 +1667,14 @@ Rules.DUNE_TEXT = {
 	buy = "Buy",
 	equip = "Equip",
 	flying = "Flying",
+	kitesTitle = "Dune kites",
+	tiers = {
+		common = "Common",
+		rare = "Rare",
+		legendary = "Legendary",
+		mythic = "Mythic",
+		secret = "Secret",
+	},
 	reward = {
 		hatch = "%d Dune hatch",
 		income = "%d min of Breeze income",
@@ -1925,6 +1938,7 @@ function Rules.hatchToast(config: any, playerName: string, petId: string): any
 		player = playerName,
 		item = Rules.petName(config, petId),
 		rarity = pet and pet.rarity or "",
+		id = petId, -- the banner draws its PetMeshes model
 	}
 end
 

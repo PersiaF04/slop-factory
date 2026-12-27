@@ -2,7 +2,8 @@
 -- Multiplier stack. Bonuses within one source add up (+0.5 and +0.25 pets = x1.75);
 -- sources multiply together (pass x2 * rebirth x1.5 * pets x1.75 * event x1 * friends x1.2 *
 -- upgrades x1.6, a template's own buyable track * combo x1.25, a hands-on momentum streak
--- * eventKite x2, a flown event kite * index x1.1, an Index milestone track).
+-- * eventKite x2, a flown event kite * index x1.1, an Index milestone track * tree x1.05,
+-- a permanent perk tree).
 
 export type Stack = { [string]: { number } }
 
@@ -19,6 +20,7 @@ Multipliers.SOURCES = {
 	"kite",
 	"eventKite",
 	"index",
+	"tree",
 }
 
 function Multipliers.total(stack: Stack): number
