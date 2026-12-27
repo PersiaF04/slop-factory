@@ -126,4 +126,50 @@ function MinigamesPanel.new(env: { rbx: any }, o: Opts)
 	return panel
 end
 
+-- Mounts the grid in the Play card (`list` its scrolling body); the chips tick each second
+-- while the card is open, on the server's clock and its HurricaneAt.
+function MinigamesPanel.mount(env: any, o: { card: any, list: any })
+	local RS = game:GetService("ReplicatedStorage")
+	local IconArt, Icons = require(script.Parent.IconArt) :: any, require(RS.Simulator.Icons) :: any
+	local theme = require(RS.Simulator.Theme) :: any
+	local panel = MinigamesPanel.new(env, {
+		list = require(RS.Simulator.MinigameList),
+		config = require(RS.Simulator.Config),
+		icon = function(name)
+			return IconArt.new(
+				{ rbx = env.rbx, motion = env.motion, theme = theme },
+				Icons.ART[name]
+			).frame
+		end,
+		go = function(id) -- the server checks the id and moves the player; the card gets out of the way
+			local remote = RS:WaitForChild("Remotes"):FindFirstChild("GoMinigame") :: RemoteEvent?
+			if remote then
+				remote:FireServer(id)
+				o.card.Visible = false
+			end
+		end,
+		tap = function(button, fn)
+			button.Activated:Connect(fn)
+		end,
+		font = theme.font("heading", env.rbx.Font, Enum),
+	})
+	panel.root.Parent = o.list
+	local function sync()
+		local at = workspace:GetAttribute("HurricaneAt")
+		panel.sync(
+			math.floor(workspace:GetServerTimeNow()),
+			{ placeId = game.PlaceId, hurricaneAt = at }
+		)
+	end
+	sync()
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			if o.card.Visible then
+				sync()
+			end
+		end
+	end)
+end
+
 return table.freeze(MinigamesPanel)

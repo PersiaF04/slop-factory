@@ -66,4 +66,23 @@ return function(t)
 			end
 		end
 	end)
+	t.test("every minigame has a drawn icon; the top bar's Play opens the mounted card", function()
+		local Icons = require("../templates/simulator/src/shared/Icons")
+		for _, row in List.TEXT.rows do
+			t.expect(Icons.ART[Panel.ICONS[row[1]] or ""] ~= nil, `{row[1]} icon`)
+		end
+		local Rules = require("../templates/simulator/src/shared/Rules")
+		local client =
+			require("@lune/fs").readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(type(Rules.MENU_TEXT.play) == "string", "a Play label in the string table")
+		t.expect(
+			string.find(client, 'id = "menu:play",\n%s*label = Rules.MENU_TEXT.play') ~= nil,
+			"menu"
+		)
+		t.expect(string.find(client, 'Panels.toggle(roots, "play")', 1, true) ~= nil, "toggles it")
+		t.expect(
+			string.find(client, "ui.MinigamesPanel).mount(env, { card = card", 1, true) ~= nil,
+			"mount"
+		)
+	end)
 end
