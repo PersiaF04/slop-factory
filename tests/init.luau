@@ -55,6 +55,7 @@ local SPECS = {
 	UiToasts = require("./UiToasts.spec"),
 	UiLevelUp = require("./UiLevelUp.spec"),
 	UiPaperBow = require("./UiPaperBow.spec"),
+	UiLevelBar = require("./UiLevelBar.spec"),
 	WelcomeBack = require("./WelcomeBack.spec"),
 	WelcomeHold = require("./WelcomeHold.spec"),
 	UiWelcomeParts = require("./UiWelcomeParts.spec"),
