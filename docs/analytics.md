@@ -36,6 +36,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `Tamed` | Tame: 1 per creature tamed |
 | `Traded` | Tame: 1 per completed trade, for each side |
 | `OfflineBond` | Tame: bond earned while away, paid on join |
+| `RarePull` | Simulator: the rarity rank (2 = the first past the commonest) of a pull announced server-wide by the rare-pull banner |
 | `DuelWon` | Fighter: coins a duel win paid (0 past the daily cap) |
 | `RaidCleared` | Fighter: the cleared raid boss's index in the spec, logged for the last hitter |
 | `OnboardingDone` | `Onboarding`: seconds from start to finishing the last step |

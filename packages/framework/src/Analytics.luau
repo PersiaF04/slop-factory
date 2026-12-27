@@ -30,6 +30,7 @@ Analytics.CUSTOM = {
 	"Tamed",
 	"Traded",
 	"OfflineBond",
+	"RarePull",
 	"SessionUnder3m",
 	"Session3to8m",
 	"Session8to12m",

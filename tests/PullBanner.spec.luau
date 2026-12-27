@@ -1,5 +1,8 @@
 -- PullBanner (#1186): the rare-pull banner's queue — one at a time, rarer first, bursts fold.
 local PullBanner = require("../templates/simulator/src/shared/PullBanner")
+local RewardFx = require("../packages/framework/src/RewardFx")
+local Rules = require("../templates/simulator/src/shared/Rules")
+local Config = require("../games/kite-rush/Config")
 
 local RARITIES =
 	{ { name = "Common" }, { name = "Rare" }, { name = "Legendary" }, { name = "Mythic" } }
@@ -66,5 +69,29 @@ return function(t)
 		t.expect(rare == PullBanner.HOLD.base and legendary > rare, "longer the rarer")
 		t.expect(PullBanner.hold(RARITIES, "Mythic") <= PullBanner.HOLD.max, "capped")
 		t.expect(PullBanner.loud(RARITIES, "Mythic") and not PullBanner.loud(RARITIES, "Legendary"))
+	end)
+
+	t.test("the server throttles each player's Rare toasts, never a rarer one", function()
+		local last, gap = {}, PullBanner.HOLD.base
+		t.expect(PullBanner.allow(last, "ava", 2, 10) and not PullBanner.allow(last, "ava", 2, 11))
+		t.expect(PullBanner.allow(last, "bo", 2, 11), "per player")
+		t.expect(PullBanner.allow(last, "ava", 3, 11) and PullBanner.allow(last, "ava", 4, 11))
+		t.expect(PullBanner.allow(last, "ava", 2, 10 + gap), "open again after the gap")
+	end)
+
+	t.test("the server's hatch toast carries the critter id and queues as a banner", function()
+		local fired = {}
+		local remote = {
+			FireAllClients = function(_, event)
+				table.insert(fired, event)
+			end,
+		}
+		local rarities = Config.collection.rarities
+		local toast = Rules.hatchToast(Config, "Ava", "gale_moth")
+		t.expect(RewardFx.toast(remote, rarities, toast) and fired[1].id == "gale_moth")
+		local q = PullBanner.new()
+		t.expect(
+			PullBanner.push(q, rarities, fired[1]) and (PullBanner.take(q) :: any).id == "gale_moth"
+		)
 	end)
 end
