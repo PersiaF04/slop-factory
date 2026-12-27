@@ -64,9 +64,11 @@ function CritterView.new(env: Env)
 		world.Parent = view
 		local model = source:Clone()
 		model.Parent = world
-		local pivot, size = model.CFrame, model.Size
+		local pivot, size -- a Model has no CFrame or Size of its own: index them only on a part
 		if model:IsA("Model") then
 			pivot, size = model:GetBoundingBox()
+		else
+			pivot, size = model.CFrame, model.Size
 		end
 		local camera = r.Instance.new("Camera")
 		camera.Parent = view

@@ -2394,8 +2394,8 @@ if Config.social and Config.social.friendBonus then -- the friends boost chip (#
 		phone = Device.read().smallScreen,
 	})
 end
--- Reveal for this player's hatch: rarity-coloured, and the rarer the pet the longer the
--- slow-mo hold before its name flips in (instant for the commonest, and with reduced motion).
+-- This player's hatches (#1140): the paper-egg reveal (client/ui/HatchMount), after the server
+-- granted them. Auto Hatch and overflow keep the toast: rarity-coloured, held longer when rarer.
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local rarities = Config.collection.rarities
@@ -2419,6 +2419,24 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				end
 			)
 		end
+		local hatch = require(script.ui.HatchMount).mount(env, {
+			sim = ReplicatedStorage.Simulator,
+			rbx = { Vector3 = Vector3, CFrame = CFrame }, -- on top of env.rbx: the model camera
+			text = Rules.HUD_TEXT,
+			layer = layers.get("FX"),
+			place = function(frame)
+				Fit.apply(frame, Slots.panel)
+			end,
+			device = Device,
+			player = player,
+			remotes = remotes,
+			sfx = sfx.play,
+			actions = Actions,
+			game = game,
+			toast = function(card)
+				reveal(card.item)
+			end,
+		})
 		-- Anyone's rare pull, server-wide (server/RarePulls): the #1186 banner on the FX layer.
 		local rareBanner = require(script.ui.RareBanner).new({
 			rbx = {
@@ -2446,15 +2464,20 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			motion = motion,
 			delay = task.delay,
 		})
-		remotes.RewardToast.OnClientEvent:Connect(rareBanner.push)
+		remotes.RewardToast.OnClientEvent:Connect(function(event)
+			if hatch.banner(event) then
+				rareBanner.push(event)
+			end
+		end)
 		remotes.InventorySync.OnClientEvent:Connect(function(synced)
 			-- The first sync is the saved inventory, not new pets.
 			local fresh: { any } = if seenSync
 				then Rules.hatchFeel(Config, items, synced or {})
 				else {}
 			session.hatched += #fresh
-			if #fresh > 0 then
-				sfx.play("hatch")
+			local auto, cards = player:GetAttribute("AutoHatching") == true, {}
+			if auto and #fresh > 0 then
+				sfx.play("hatch") -- the reveal card plays it as the shell tears
 			end
 			for _, hatched in fresh do
 				Feedback.play(
@@ -2463,8 +2486,17 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					hatched.kind,
 					{ target = egg, settings = settings, quiet = true }
 				)
-				reveal((synced or {})[hatched.uid])
+				local item = (synced or {})[hatched.uid]
+				local pet = item and Rules.pet(Config, item.id)
+				if pet then
+					local rank = RewardFx.rank(rarities, pet.rarity) or 1
+					local hex = RewardFx.rarityColour(rarities, pet.rarity)
+					local card = { id = item.id, name = pet.name, word = pet.rarity, hex = hex }
+					card.rank, card.top, card.item = rank, #rarities, item
+					table.insert(cards, card)
+				end
 			end
+			hatch.push(cards, auto)
 			seenSync, items = true, synced or {}
 			refreshPets()
 		end)
