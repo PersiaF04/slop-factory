@@ -75,4 +75,22 @@ return function(t)
 		c, r = HatchReveal.grid(40, true)
 		t.expect(c * r == HatchReveal.GRID.max, `capped {c}x{r}`)
 	end)
+
+	t.test("the rarest is featured; Auto Hatch stays a toast", function()
+		t.expect(HatchReveal.feature({ 1, 3, 2, 3 }) == 2, "rarest, first among equals")
+		t.expect(HatchReveal.mode(1, true) == "toast" and HatchReveal.mode(1, false) == "single")
+		t.expect(HatchReveal.mode(3, false) == "grid", "a trio shares one card")
+	end)
+
+	t.test("the backlog is bounded and hands out a card at a time", function()
+		local q, batch = HatchReveal.queue(), {}
+		for i = 1, HatchReveal.BACKLOG + 2 do
+			batch[i] = i
+		end
+		local spill = q.push(batch)
+		t.expect(#spill == 2 and q.size() == HatchReveal.BACKLOG, "overflow spills to toasts")
+		local card = q.take()
+		t.expect(#card == HatchReveal.GRID.max and card[1] == 1, "oldest first, one card")
+		t.expect(q.size() == HatchReveal.BACKLOG - HatchReveal.GRID.max, "the rest wait")
+	end)
 end
