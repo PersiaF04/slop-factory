@@ -16,6 +16,7 @@ local ZoneTheme = if game
 local Theme = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.Theme)
 	else require("../shared/Theme")
+local GateSigns = require("./GateSigns")
 local IslandDress = require("./IslandDress")
 local Landmarks = require("./Landmarks")
 
@@ -119,7 +120,8 @@ end
 
 -- Gates on a hand-built map's hub (the island with the SpawnLocations), after IslandDress has
 -- stood its windmills: island `n_Name` is spec zone n, so a gate turns toward it; the arcade
--- plaza (`also`) and the hub's WindingPaths keep their lanes open. Returns the gates built.
+-- plaza (`also`) and the hub's WindingPaths keep their lanes open, each with a signpost where
+-- it leaves the plaza (server/GateSigns). Returns the gates built.
 function GateWorld.start(
 	map: any,
 	config: any,
@@ -146,7 +148,7 @@ function GateWorld.start(
 		local at = islands[n]
 		known[zone.id] = at and math.atan2(at.z - c.z, at.x - c.x)
 	end
-	local lanes = {}
+	local lanes, planks = {}, {} -- planks: the paths' footprints, which signposts stay off
 	local others: { { x: number, z: number } } = also or {}
 	for _, o in others do
 		table.insert(lanes, math.atan2(o.z - c.z, o.x - c.x))
@@ -156,7 +158,14 @@ function GateWorld.start(
 			local x, z, n = 0, 0, 0 -- the planks' mean: where the path meets the rim
 			for _, plank in path:GetDescendants() do
 				if plank:IsA("BasePart") then
-					local at = plank.CFrame.Position
+					local cf, half = plank.CFrame, plank.Size / 2
+					local function extent(axis: string): number -- the plank's footprint, any turn
+						return math.abs(cf.RightVector[axis]) * half.X
+							+ math.abs(cf.UpVector[axis]) * half.Y
+							+ math.abs(cf.LookVector[axis]) * half.Z
+					end
+					local at = cf.Position
+					table.insert(planks, { x = at.X, z = at.Z, ex = extent("X"), ez = extent("Z") })
 					x, z, n = x + at.X, z + at.Z, n + 1
 				end
 			end
@@ -167,9 +176,25 @@ function GateWorld.start(
 	end
 	local headings = ZoneGates.headings(ZoneGates.zones(config), known)
 	local blocked = Landmarks.blocked(hub.model, c.top)
-	local spots = ZoneGates.plan(c, c.radius * ZoneGates.RING, headings, blocked, lanes)
-	GateWorld.build(rbx, Theme, hub.model, spots, c.top, function(id)
+	local ring = c.radius * ZoneGates.RING
+	local spots = ZoneGates.plan(c, ring, headings, blocked, lanes)
+	local names = {}
+	for _, zone in config.zones do
+		names[zone.id] = zone.name
+	end
+	local function hue(id: string): string
 		return ZoneTheme.hue(config, id)
+	end
+	GateWorld.build(rbx, Theme, hub.model, spots, c.top, hue)
+	local posts = ZoneGates.posts(
+		c,
+		ring,
+		lanes,
+		spots,
+		table.move(blocked, 1, #blocked, #planks + 1, planks)
+	)
+	GateSigns.build(rbx, Theme, hub.model, posts, c.top, hue, function(id: string): string
+		return names[id]
 	end)
 	return #spots
 end
