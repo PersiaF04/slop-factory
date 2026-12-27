@@ -118,4 +118,21 @@ return function(t)
 			)
 		end
 	)
+	t.test(
+		"the hub's rows: dune kites only once owned, during the Tempest or after (#1017)",
+		function()
+			local during = EventKites.shown(Config, {}, true)
+			t.expect(
+				during.frisbee and not during.thopter,
+				"the Tempest's kites for sale, not the dune's"
+			)
+			local owner = EventKites.shown(Config, { "thopter" }, false)
+			t.expect(owner.thopter and not owner.frisbee, "an owned Thopter-Wing keeps its row")
+			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			t.expect(
+				string.find(client, "for i, kite in EventKites.all(Config) do", 1, true),
+				"all rows"
+			)
+		end
+	)
 end
