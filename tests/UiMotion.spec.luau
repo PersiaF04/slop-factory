@@ -103,6 +103,7 @@ return function(t)
 			local motion, made, steps = rig(not lite)
 			motion.setLite(lite)
 			t.expect(not motion.enabled(), "gated")
+			t.expect(motion.lite() == lite, "lite() reads Lite alone, not reduced motion")
 			local label = node("TextLabel")
 			t.expect(motion.tween(label, "fade", { TextTransparency = 1 }) == nil, "no tween")
 			local panel, seen, closed = node("Frame"), nil, false
