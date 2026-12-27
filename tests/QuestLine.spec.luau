@@ -10,7 +10,7 @@ local function seen(balance: number, rebirths: number?): any
 end
 
 return function(t)
-	local format, abbr = Rules.GOAL_TEXT.count, Rules.abbreviate
+	local format, abbr = Rules.GOAL_TEXT, Rules.abbreviate
 
 	t.test("each currency goal carries the amounts behind its progress", function()
 		local queue = Rules.goals(Config, seen(30))
@@ -43,6 +43,8 @@ return function(t)
 		)
 		t.expect(QuestLine.count({ have = 0, need = 0 }, format, abbr) == nil, "nothing to need")
 		t.expect(QuestLine.count(nil, format, abbr) == nil, "no goal yet")
+		t.expect(QuestLine.count({ have = 1120, need = 1150 }, format, abbr) == "30 to go", "short")
+		t.expect(QuestLine.count({ have = 1150, need = 1150 }, format, abbr) == "1.1K/1.1K", "paid")
 	end)
 
 	t.test("a rebirth-gated zone counts its rebirths, and ready means in reach", function()
