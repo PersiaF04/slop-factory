@@ -901,7 +901,8 @@ Rules.GOAL_TEXT = {
 
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:
 -- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
--- hatched (pets held), full, upgrade (level), egg (the egg in reach, Config.egg by default) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
+-- hatched (pets held), full, upgrade (level), egg (the egg in reach, Config.egg by default),
+-- eggCost (what a roll of it costs now, the first-hatch price included; egg.cost by default) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
 function Rules.goals(config: any, seen: any): { any }
 	local text, balance = Rules.GOAL_TEXT, seen.balance
 	local function toward(cost: number): number
@@ -920,7 +921,7 @@ function Rules.goals(config: any, seen: any): { any }
 		table.insert(queue, {
 			id = `egg:{seen.hatched}`,
 			text = string.format(text.egg, egg.name),
-			progress = toward(egg.cost),
+			progress = toward(seen.eggCost or egg.cost),
 		})
 	end
 	for _, zone in config.zones do
@@ -1025,9 +1026,8 @@ Rules.JOURNEY_TEXT = {
 }
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
-	quests = "🎁 Quests", -- the present button: weeklies and challenges
-	friends = "+%d%% (%d)", -- friend-multiplier chip: live bonus and friend count (#888)
-	journey = "🪁 Journey", -- the right-column opener for the Sky Journey card
+	quests = "Quests", -- the present button (its gift icon is #1194 art): weeklies and challenges
+	journey = "Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",
 	equipped = "Your critters - %d/%d equipped, tap to equip",
@@ -1629,10 +1629,14 @@ Rules.DUNE_TEXT = {
 	portal = "Swirling Sand-Portal",
 	go = "Ride the sand",
 	soon = "Opens soon",
-	spice = "🌶️ %s Spice",
-	train = "🌪️ Train",
+	spice = "%s Spice", -- the chilli is #1194 icon art
+	train = "Train",
 	back = "Back to Kite Rush",
-	backShort = "⬅ Kite Rush",
+	backShort = "Kite Rush",
+	backSure = "Leave? ✓",
+	wurmHow = "Glide through the glowing rings!",
+	rideMe = "⬆ Ride me!",
+	hit = "-%d",
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
@@ -1647,13 +1651,13 @@ Rules.DUNE_TEXT = {
 	beaten = "The Mega-Wurm is beaten!",
 	npc = "The Desert Chosen",
 	talk = "Quests",
-	quests = "📜 Quests",
+	quests = "Quests",
 	claim = "Claim",
 	claimed = "✓",
 	close = "✕ Close",
 	oddsTitle = "Odds per hatch",
 	pityOdds = "Next hatch is guaranteed: %s",
-	shop = "🛒 Shop",
+	shop = "Shop",
 	odds = "%s %s%% · ×%s power",
 	pity = "Every %dth hatch: %s or rarer · %d to go",
 	hatchOne = "Hatch 1 · %s",
@@ -1663,6 +1667,14 @@ Rules.DUNE_TEXT = {
 	buy = "Buy",
 	equip = "Equip",
 	flying = "Flying",
+	kitesTitle = "Dune kites",
+	tiers = {
+		common = "Common",
+		rare = "Rare",
+		legendary = "Legendary",
+		mythic = "Mythic",
+		secret = "Secret",
+	},
 	reward = {
 		hatch = "%d Dune hatch",
 		income = "%d min of Breeze income",
@@ -1862,22 +1874,22 @@ function Rules.code(config: any, input: any): any?
 end
 
 -- Redeem `input` for `data` at UTC `now`: the reward on success, a message for the
--- Codes row either way. Marks `data.redeemed` before returning so retries refuse.
+-- Codes row either way, and its CodeDesk `kind`. Marks `data.redeemed` before returning so retries refuse.
 function Rules.redeem(config: any, data: any, input: any, now: number): { [string]: any }
 	local entry = Rules.code(config, input)
 	if not entry then
-		return { ok = false, message = "That code doesn't work here." }
+		return { ok = false, kind = "unknown", message = "That code doesn't work here." }
 	end
 	local id = canon(entry.code) :: string
 	if entry.expires and now >= entry.expires then
-		return { ok = false, message = "That code has expired." }
+		return { ok = false, kind = "expired", message = "That code has expired." }
 	end
 	if (data.redeemed or {})[id] then
-		return { ok = false, message = "You already used that code." }
+		return { ok = false, kind = "used", message = "You already used that code." }
 	end
 	data.redeemed = data.redeemed or {}
 	data.redeemed[id] = true
-	return { ok = true, message = "Code accepted!", reward = entry.reward }
+	return { ok = true, kind = "ok", message = "Code accepted!", reward = entry.reward }
 end
 
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
@@ -1926,6 +1938,7 @@ function Rules.hatchToast(config: any, playerName: string, petId: string): any
 		player = playerName,
 		item = Rules.petName(config, petId),
 		rarity = pet and pet.rarity or "",
+		id = petId, -- the banner draws its PetMeshes model
 	}
 end
 

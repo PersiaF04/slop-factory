@@ -250,7 +250,10 @@ return function(t)
 		local first = r.dune.world.trail[1]
 		t.expect(first.plume.Enabled and #r.dune.world.trail == 4, "the plumes are on")
 		local at = first.part.CFrame.Position
-		t.expect(math.abs(at.X - head.X) < 0.01 and math.abs(at.Z - head.Z) < 0.01 and at.Y < 2)
+		t.expect(math.abs(at.X - head.X) < 0.01 and math.abs(at.Z - head.Z) < 0.01)
+		local DuneWorld = require("../templates/simulator/src/server/DuneWorld")
+		local floor = DuneWorld.floor(head.X, head.Z)
+		t.expect(floor < 0 and math.abs(at.Y - floor - 0.5) < 0.01, "on the breach pit's bowl")
 		r.now += 50 -- it erupts: the client draws the Wurm itself, the plumes stop
 		r.dune.poll()
 		t.expect(not first.plume.Enabled and not r.dune.world.trail[4].plume.Enabled)
@@ -304,5 +307,22 @@ return function(t)
 		)
 		r.handlers.EquipEventKite(r.who, r.data, "thopter")
 		t.expect(r.who:GetAttribute("EventKite") == "thopter" and r.data.currencies.Spice == 0)
+	end)
+	t.test("init.server hands the dune server every engine global it builds with", function()
+		local fs = require("@lune/fs")
+		local init = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local from = string.find(init, "require(script.Dune).start({", 1, true)
+		local block = string.match(init, "rbx = (%b{})", from)
+		t.expect(
+			string.find(init, "terrain = workspace.Terrain,", from, true),
+			"the desert's Terrain"
+		)
+		for _, file in { "Dune", "DuneWorld", "DuneLoot", "DuneGround", "DuneQuests", "Wurm" } do
+			local source = fs.readFile(`templates/simulator/src/server/{file}.luau`)
+			for name in string.gmatch(source, "rbx%.([%u][%w]*)") do
+				local passed = string.find(block, `{name} = {name},`, 1, true)
+				t.expect(passed, `{file} uses rbx.{name}, which init.server never passes`)
+			end
+		end
 	end)
 end

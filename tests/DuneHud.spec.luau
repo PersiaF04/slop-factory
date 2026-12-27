@@ -11,7 +11,7 @@ local Theme = require("../templates/simulator/src/shared/Theme")
 
 local function rig()
 	local r = { fired = {}, taps = {}, spice = 1234, into = roblox.Instance.new("Folder") }
-	r.syncs, r.now, r.keys = {}, 0, {}
+	r.syncs, r.now, r.keys, r.worn, r.pointed, r.hits = {}, 0, {}, {}, 0, {}
 	local remotes = {
 		WaitForChild = function(_, name)
 			return {
@@ -51,6 +51,15 @@ local function rig()
 		keys = function(name, title, key, pad)
 			r.keys[name] = { title = title, key = key, pad = pad }
 		end,
+		surfaced = function()
+			r.pointed += 1
+		end,
+		hit = function(lost)
+			table.insert(r.hits, lost)
+		end,
+		wear = function(node, icon)
+			r.worn[node.Name] = icon
+		end,
 	})
 	return r
 end
@@ -73,6 +82,7 @@ return function(t)
 			gui.Train.Text == Rules.DUNE_TEXT.train and gui.Back.Text == Rules.DUNE_TEXT.backShort
 		)
 		r.taps.Train()
+		r.taps.Back() -- asks first
 		r.taps.Back()
 		-- Keyboard and gamepad too, through device/Actions (the pills are the touch inputs).
 		t.expect(
@@ -85,6 +95,17 @@ return function(t)
 				and r.keys.DuneBack.title == Rules.DUNE_TEXT.back
 		)
 		t.expect(table.concat(r.fired, ",") == "DuneTrain,DuneBack")
+	end)
+	t.test("the dune pills and Spice wear #1194 icons, and their words carry no emoji", function()
+		local r = rig()
+		t.expect(r.worn.Spice == "spice" and r.worn.Train == "train" and r.worn.Back == "back")
+		local text = Rules.DUNE_TEXT
+		for _, line in { text.spice, text.train, text.backShort, text.quests, text.shop } do
+			t.expect(
+				not string.find(line, "[\240-\244]") and not string.find(line, "\226\172"),
+				line
+			)
+		end
 	end)
 	t.test("DuneSync lands thermal and chest pay on the notice line", function()
 		local r = rig()
@@ -150,7 +171,7 @@ return function(t)
 			1,
 			true
 		)
-		local start = "local hud = require(script.DuneClient).start(player, remotes)"
+		local start = "require(script.DuneClient).start(player, remotes)"
 		t.expect(at and string.find(client, start, at, true), "client")
 		local dune = fs.readFile("templates/simulator/src/client/DuneClient.luau")
 		t.expect(string.find(dune, "require(script.Parent.DuneHud).start({", 1, true), "its HUD")
@@ -185,5 +206,91 @@ return function(t)
 		t.expect(fill.Visible and math.abs(fill.Size.X.Scale - 0.75) < 1e-6, "an HP bar")
 		r.syncs.WurmSync({ phase = "defeated", hp = 0, max = 36 })
 		t.expect(not fill.Visible, "gone once it is beaten")
+	end)
+	t.test("Back asks once before the hop, then forgets after a few seconds", function()
+		local r = rig()
+		local back = r.into.DuneUI.Back
+		r.taps.Back()
+		t.expect(#r.fired == 0 and back.Text == Rules.DUNE_TEXT.backSure, "a confirm, no hop")
+		for _ = 1, 3 do
+			r.hud.tick()
+		end
+		t.expect(back.Text == Rules.DUNE_TEXT.backShort, "it disarms")
+		r.taps.Back()
+		r.taps.Back()
+		t.expect(table.concat(r.fired, ",") == "DuneBack", "two taps hop")
+	end)
+	t.test("Train and Back are token pills; menus are the hub's kites when given", function()
+		local r = rig()
+		local gui = r.into.DuneUI
+		for name, surface in { Train = "accent", Back = "skyDeep" } do
+			local b = gui[name]
+			t.expect(b.BackgroundColor3 == roblox.Color3.fromHex(Theme.base[surface]), name)
+			t.expect(not b.TextScaled and b:FindFirstChildOfClass("UIStroke"), name)
+		end
+		local made = {}
+		r.hud.menu("ShopButton", Slots.duneShop, "Shop", function()
+			made.tapped = true
+		end)
+		t.expect(gui.ShopButton:IsA("TextButton") and gui.ShopButton.Text == "Shop", "a pill")
+		local kited = DuneHud.start({
+			rules = Rules,
+			slots = Slots,
+			rbx = roblox,
+			theme = Theme,
+			remotes = {
+				WaitForChild = function()
+					return { OnClientEvent = { Connect = function() end } }
+				end,
+			},
+			into = roblox.Instance.new("Folder"),
+			balance = function()
+				return 0
+			end,
+			event = Rules.eventView(require("../games/kite-rush/Config"), "dune").event,
+			now = function()
+				return 0
+			end,
+			onBalance = function() end,
+			bind = function() end,
+			fit = function() end,
+			keys = function() end,
+			kite = function(name, label)
+				local wrap, b = roblox.Instance.new("Frame"), roblox.Instance.new("TextButton")
+				b.Text, b.Parent, made.kite = label, wrap, name
+				return wrap, b
+			end,
+		})
+		kited.menu("QuestsButton", Slots.duneQuests, "Quests", function() end)
+		local wrap = kited.gui.QuestsButton
+		t.expect(made.kite == "QuestsButton" and wrap:IsA("Frame") and wrap.Button.Text == "Quests")
+	end)
+	t.test("the first surfacing says how to hurt it, once, and points at a thermal", function()
+		local r = rig()
+		local notice = r.into.DuneUI.Notice
+		r.now = 1800 * 10 + 70 -- it surfaced 10 s ago
+		r.syncs.WurmSync({ phase = "erupt", hp = 36, max = 36 })
+		t.expect(notice.Visible and notice.Text.Text == Rules.DUNE_TEXT.wurmHow and r.pointed == 1)
+		for _ = 1, 6 do
+			r.hud.tick()
+		end
+		t.expect(notice.Visible, "it stays up long enough to read")
+		r.syncs.WurmSync({ phase = "erupt", hp = 30, max = 36 })
+		t.expect(r.pointed == 1, "once a session")
+		for _ = 1, 5 do
+			r.hud.tick()
+		end
+		t.expect(not notice.Visible, "then steps out")
+	end)
+	t.test("a ring pass that costs it HP fires the hit feedback with the HP lost", function()
+		local r = rig()
+		r.now = 1800 * 10 + 70
+		r.syncs.WurmSync({ phase = "erupt", hp = 36, max = 36 })
+		t.expect(#r.hits == 0, "surfacing is no hit")
+		r.syncs.WurmSync({ phase = "erupt", hp = 35, max = 36 })
+		r.syncs.WurmSync({ phase = "erupt", hp = 35, max = 36 })
+		t.expect(#r.hits == 1 and r.hits[1] == 1, "one hit of 1")
+		r.syncs.WurmSync({ phase = "defeated", hp = 0, max = 36 })
+		t.expect(#r.hits == 1, "the kill's outcome is not a ring hit")
 	end)
 end
