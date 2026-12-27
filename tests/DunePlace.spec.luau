@@ -37,8 +37,9 @@ local function rig(prep: ((any) -> ())?)
 		return self.list
 	end
 	r.economy = require("../packages/framework/src/Economy").new(Config.currencies)
-	r.prompts, r.synced = {}, {}
-	-- @lune/roblox's ProximityPrompt has no Triggered signal; the spec fakes just that class.
+	r.prompts, r.synced, r.emitted = {}, {}, 0
+	-- @lune/roblox's ProximityPrompt has no Triggered signal and its ParticleEmitter no Emit;
+	-- the spec fakes just those classes.
 	local rbx = table.clone(roblox)
 	rbx.Instance = {
 		new = function(class)
@@ -46,6 +47,12 @@ local function rig(prep: ((any) -> ())?)
 				local prompt = { Triggered = signal() }
 				table.insert(r.prompts, prompt)
 				return prompt
+			elseif class == "ParticleEmitter" then
+				return {
+					Emit = function(_, n)
+						r.emitted += n
+					end,
+				}
 			end
 			return roblox.Instance.new(class)
 		end,
@@ -177,8 +184,9 @@ return function(t)
 		r.handlers.DuneBack(r.who, r.data)
 		t.expect(#r.teleports == 1 and r.teleports[1].placeId == Config.publish.livePlaceId)
 	end)
-	t.test("a mesa chest's prompt pays once a visit; a thermal glide pays once a gap", function()
+	t.test("a mesa chest's prompt pays once a refill; a thermal glide pays once a gap", function()
 		local r = rig()
+		roblox.Instance.new("PlayerGui").Parent = r.who
 		t.expect(#r.prompts == 5 and r.prompts[2].ActionText == Rules.DUNE_TEXT.open)
 		r.prompts[1].Triggered.fire(r.who) -- the Desert Chosen opens the questline card
 		t.expect(r.prompts[1].ObjectText == Rules.DUNE_TEXT.npc and r.synced[1] == "openQuests:0")
@@ -189,23 +197,39 @@ return function(t)
 		r.prompts[2].Triggered.fire(r.who)
 		t.expect(r.economy:balance(r.data, "Spice") == 0, "a prompt fired from the spawn: refused")
 		r.seen.pos = V(m[1] + 6, m[2] + 3, m[3] + 8) -- beside the chest
+		local chest = r.dune.world.chests[1]
 		r.prompts[2].Triggered.fire(r.who)
+		local function lid(want)
+			return (chest.lid.CFrame.Position - want.Position).Magnitude < 0.01
+		end
+		t.expect(lid(chest.open) and r.emitted == 40, "the lid swings open in a spice burst")
+		r.now += 30
 		r.prompts[2].Triggered.fire(r.who)
 		t.expect(r.economy:balance(r.data, "Spice") == 250 and r.synced[1] == "chest:250")
+		t.expect(r.synced[2] == "chestWait:9:30", `claimed: says when it's back ({r.synced[2]})`)
+		r.dune.poll()
+		local timer = r.who.PlayerGui:FindFirstChild("ChestTimer")
+		t.expect(timer and timer.Adornee == chest.box and lid(chest.shut))
+		t.expect(timer.TextLabel.Text == string.format(Rules.DUNE_TEXT.chestBack, "9:30"))
+		r.now += 570
+		r.dune.poll()
+		t.expect(r.who.PlayerGui:FindFirstChild("ChestTimer") == nil, "refilled: the timer goes")
+		r.prompts[2].Triggered.fire(r.who)
+		t.expect(r.economy:balance(r.data, "Spice") == 500 and r.synced[#r.synced] == "chest:250")
 		-- Thermals, through poll: a glide at kite speed rides one, a jump at its foot doesn't.
 		local th = DuneWorld.THERMALS[1]
 		local air = roblox.Enum.Material.Air
 		r.seen = { pos = V(th[1] + 3, th[3] - 20, th[2]), velocity = V(10, 30, 0), floor = air }
 		r.dune.poll()
-		t.expect(r.economy:balance(r.data, "Spice") == 250, "a walking-pace jump: no ride")
+		t.expect(r.economy:balance(r.data, "Spice") == 500, "a walking-pace jump: no ride")
 		r.seen.velocity = V(40, -3, 0)
 		r.dune.poll()
 		r.dune.poll()
-		t.expect(r.economy:balance(r.data, "Spice") == 300 and r.synced[2] == "thermal:50")
+		t.expect(r.economy:balance(r.data, "Spice") == 550 and r.synced[#r.synced] == "thermal:50")
 		r.now += 8
 		r.seen.pos = V(th[1], th[3] + 13, th[2])
 		r.dune.poll()
-		t.expect(r.economy:balance(r.data, "Spice") == 300, "over its top: no ride")
+		t.expect(r.economy:balance(r.data, "Spice") == 550, "over its top: no ride")
 	end)
 	t.test("a glide through a head ring hits the Wurm; its end pays Spice and income", function()
 		local r = rig()
