@@ -4329,6 +4329,18 @@ if Config.tangle then
 	end)
 end
 
+-- Kite Dive (#1167, spec dive): DiveSync drives the flight, its feel and the HUD (client/ui/Dive*);
+-- the server samples the dive, grades the flare and pays. No new main-chunk locals (#1157).
+if (Config :: any).dive then
+	require(script.ui.DiveMount)(env, {
+		config = Config,
+		sfx = sfx,
+		settings = function()
+			return settings
+		end,
+	})
+end
+
 local hint = Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- first-minute hints
 dress(hint, HUE.train)
 require(script.ui.TourPointer).mount(env, { -- the first-time tour's paper hand (#1213)

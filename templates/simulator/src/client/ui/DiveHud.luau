@@ -22,9 +22,13 @@ export type Deps = {
 	button: any, -- DiveFlare
 	onFrame: (fn: () -> ()) -> () -> (), -- PreRender; returns a disconnect
 	cue: (name: string) -> (), -- sfx.play
+	delay: (seconds: number, fn: () -> ()) -> (),
+	cameraFx: any, -- env.camera (CameraFx, #1142): punches and shakes, gated by Motion
 	Paper: any, -- DivePaper
 	Card: any, -- DiveCard; DiveCard.Deps ride along on these deps
 }
+
+DiveHud.WAIT = 2 -- seconds the "dive again in" line shows
 
 function DiveHud.start(deps: Deps): any
 	local rbx, text = deps.rbx, deps.text
@@ -70,11 +74,13 @@ function DiveHud.start(deps: Deps): any
 			card.hide()
 			button.arm()
 			deps.cue("newKite")
+			deps.cameraFx.punch(6) -- the drop (CameraFx: skipped under reduced motion)
 		elseif kind == "ring" and live then
 			deps.flight.ring(payload)
 			live.rings += 1
 			deps.motion.scale(meter, "pulse")
 			deps.cue("wheelTick")
+			deps.cameraFx.punch(3)
 		elseif kind == "flare" and live then
 			deps.flight.flare()
 			live.grade = text.grade[payload]
@@ -84,9 +90,16 @@ function DiveHud.start(deps: Deps): any
 			if not payload.cancelled then
 				card.result(payload)
 				deps.cue(if payload.landed then "levelUp" else "needMore")
+				deps.cameraFx.shake(if payload.landed then 0.6 else 0.3) -- the touchdown
 			end
 		elseif kind == "board" then
 			card.board(payload)
+		elseif kind == "wait" and not live then -- the jump pad is cooling down
+			reading.Text, fill.Size = string.format(text.again, payload), UDim2.fromScale(0, 1)
+			meter.Visible = true
+			deps.delay(DiveHud.WAIT, function()
+				meter.Visible = live ~= nil
+			end)
 		end
 	end)
 	return self
