@@ -56,11 +56,11 @@ end
 
 -- The cards top to bottom: ready to act on, then the rest of the queue in order, then stamps.
 function GoalBoard.cards(board: Board, queue: { Goal }): { Card }
-	local ready, open = {}, {}
+	local ready: { Card }, open: { Card } = {}, {}
 	for _, goal in queue do
 		local fill = math.clamp(goal.progress, 0, 1)
 		local state: State = if fill >= 1 then "ready" else "open"
-		local card = {
+		local card: Card = {
 			id = goal.id,
 			kind = GoalBoard.kind(goal.id),
 			text = goal.text,
