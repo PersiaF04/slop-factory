@@ -91,6 +91,9 @@ local function rig()
 		income = function()
 			return 2 -- Breeze a second
 		end,
+		spawn = function(fn)
+			fn()
+		end,
 		eventQuests = require("../templates/simulator/src/shared/EventQuests"),
 		critterEgg = require("../templates/simulator/src/server/CritterEgg"),
 		eventEgg = EventEgg,
