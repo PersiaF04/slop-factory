@@ -15,7 +15,7 @@ return function(t)
 		t.expect(MiniMap.bearing(0, 0) == 0, "no offset, no NaN")
 	end)
 
-	t.test("the card is north-up with the player in the middle", function()
+	t.test("the card is north-up with the player in the middle, zone pads to scale", function()
 		local u, v, pinned = MiniMap.project(0, 0, 100)
 		t.expect(near(u, 0.5) and near(v, 0.5) and not pinned, "the player")
 		u, v = MiniMap.project(50, -100, 100)
@@ -26,10 +26,8 @@ return function(t)
 		t.expect(pinned and near(u, 1 - MiniMap.EDGE) and near(v, 0.5), "the objective pins")
 		u, v, pinned = MiniMap.project(-300, 300, 100, true)
 		t.expect(pinned and near(u, MiniMap.EDGE) and near(v, 1 - MiniMap.EDGE), "on its bearing")
-	end)
-
-	t.test("a zone pad's centre and width on the card", function()
-		local u, v, w = MiniMap.area(100, 0, 40, 200)
+		local w
+		u, v, w = MiniMap.area(100, 0, 40, 200)
 		t.expect(near(u, 0.75) and near(v, 0.5) and near(w, 0.2), "half 40 of range 200")
 	end)
 
