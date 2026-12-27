@@ -7,6 +7,7 @@ local EventEgg = require("./EventEgg")
 local EventKites = require("./EventKites")
 local Fuse = require("./Fuse")
 local Workshop = require("./Workshop")
+local PerkTree = require("./PerkTree")
 
 local Rules = {}
 
@@ -600,8 +601,8 @@ function Rules.rebirthMultiplier(config: any, rebirths: number): number
 end
 
 -- Multipliers stack for this player: rebirths, equipped pets plus complete index sets,
--- upgrades, an optional pass bonus and the flown event kite (its own group, so it multiplies
--- everything, #981).
+-- upgrades, an optional pass bonus, the flown event kite and the perk tree (own groups, so each
+-- multiplies everything, #981, #1179).
 function Rules.stack(
 	config: any,
 	data: any,
@@ -619,6 +620,7 @@ function Rules.stack(
 		eventKite = { EventKites.bonus(config, data) },
 		-- Index milestone buffs (#888) and complete zone pages of the Critter Index (#1177)
 		index = { Rules.indexBreeze(config, data), CritterIndex.bonus(config, data) },
+		tree = { PerkTree.bonus(config, data, "train") }, -- perk tree levels, kept on rebirth (#1179)
 	}
 end
 
@@ -1024,12 +1026,13 @@ Rules.JOURNEY_TEXT = {
 }
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
-	quests = "🎁 Quests", -- the present button: weeklies and challenges
+	quests = "Quests", -- the present button (its gift icon is #1194 art): weeklies and challenges
 	friends = "+%d%% (%d)", -- friend-multiplier chip: live bonus and friend count (#888)
-	journey = "🪁 Journey", -- the right-column opener for the Sky Journey card
+	journey = "Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",
 	equipped = "Your critters - %d/%d equipped, tap to equip",
+	close = "×", -- panel close glyph
 	copies = "x%d", -- dupes badge on an inventory cell
 	go = "Go",
 	allZones = "All zones open",
@@ -1924,6 +1927,7 @@ function Rules.hatchToast(config: any, playerName: string, petId: string): any
 		player = playerName,
 		item = Rules.petName(config, petId),
 		rarity = pet and pet.rarity or "",
+		id = petId, -- the banner draws its PetMeshes model
 	}
 end
 

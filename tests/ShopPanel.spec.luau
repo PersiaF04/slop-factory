@@ -88,4 +88,23 @@ return function(t)
 		t.expect(not list.upgradesPage.Visible and not list.eggsPage.Visible, "one page at a time")
 		t.expect(table.find(scaled, "zonesPage:open") ~= nil, "the page lands with Motion")
 	end)
+
+	t.test("badges count affordable cards per tab, rows in a section included", function()
+		local shop, list, body = rig()
+		local section, kite = roblox.Instance.new("Frame"), roblox.Instance.new("Frame")
+		section.Parent = list
+		shop.add(section, "kite")
+		kite.Parent = section
+		local zone = roblox.Instance.new("Frame")
+		shop.add(zone, "zone")
+		shop.mark(kite, "affordable")
+		shop.mark(zone, "short")
+		local strip = body.ShopTabs
+		t.expect(strip.boosts.Badge.Visible and strip.boosts.Badge.Text == "1", "a kite to buy")
+		t.expect(not strip.zones.Badge.Visible, "a short zone is not counted")
+		shop.mark(zone, "affordable")
+		t.expect(strip.zones.Badge.Visible, "it is once affordable")
+		shop.mark(kite, "owned")
+		t.expect(not strip.boosts.Badge.Visible, "an owned kite stops counting")
+	end)
 end
