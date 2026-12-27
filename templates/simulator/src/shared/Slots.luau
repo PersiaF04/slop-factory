@@ -63,9 +63,18 @@ local raceLine = slot(0.56, 0.06, 0.5, 0.7, 0.5, 0, 24) -- "#2 of 5 · 640/1500"
 -- the measured lines beneath it.
 local toast = slot(0.6, 0.12, 0.5, 0.21, 0.5, 0, 26)
 toast.text[2], toast.overlay, toast.group = 2, true, "front"
+-- The rare-pull banner (#1186): a ticket that drops in at the top centre while anyone's rare
+-- pull shows (client/ui/RareBanner caps it at 600x84 px). A front overlay: it may sit over the
+-- counters for its few seconds.
+local pullBanner = slot(0.92, 0.2, 0.5, 0.02, 0.5, 0, 34) -- "Legendary Toastmaster Drake x3" + stub
+pullBanner.text[2], pullBanner.overlay, pullBanner.group = 2, true, "front"
 -- Tangle duels (#852 G): the swinging-marker bar both tangled players tap, over the HUD.
 local tangleBar = slot(0.6, 0.12, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap when it's centred!"
 tangleBar.overlay, tangleBar.group = true, "front"
+-- The level-up celebration (#1185): badge, ribbon and two reward chips mid-screen for under
+-- 2 s, a front overlay on the FX layer; tapping it skips.
+local levelUp = slot(0.8, 0.62, 0.5, 0.48, 0.5, 0.5, 27) -- "New kite: Giant Rubber Duck"
+levelUp.text[2], levelUp.overlay, levelUp.group = 4, true, "front"
 -- The AFK island's own HUD (#972): only ever drawn in the AFK place, so every element is a
 -- front overlay — it may share rows the main HUD's slots measure against.
 local afkNotice = slot(0.92, 0.06, 0.5, 0.08, 0.5, 0, 34) -- "While you were away: +14.4K Breeze"
@@ -137,7 +146,9 @@ return {
 	rushBoard = rushBoard,
 	raceLine = raceLine,
 	toast = toast,
+	pullBanner = pullBanner,
 	tangleBar = tangleBar,
+	levelUp = levelUp,
 	-- Train: bottom-right, ABOVE the touch jump button (#1133), hung from its bottom-right.
 	train = train,
 	combo = slot(0.24, 0.07, 0.73, 0.7, 1, 1, 9), -- "Combo x25", beside Train
