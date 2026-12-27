@@ -6,7 +6,7 @@
 -- it. Angles come from shared/ComboMeter.ring.
 --
 --   local ring = ComboRing.new(env, { parent = disc, theme = Tokens, rules = ComboMeter })
---   ring.drain(1.4); ring.stop(); ring.fill(0)
+--   ring.drain(1.4); ring.drain(15, 0.2); ring.stop(); ring.fill(0)
 local ComboRing = {}
 
 export type Env = {
@@ -74,13 +74,20 @@ function ComboRing.new(env: Env, o: { parent: any, theme: any, rules: any, token
 		ring.stop()
 		halves[1].Rotation, halves[2].Rotation = o.rules.ring(left)
 	end
-	-- Full, then empty over `time` seconds: the left half drains first, then the right.
-	function ring.drain(time: number)
-		ring.fill(1)
-		local E, half = rbx.Enum, time / 2
-		for i, goal in { { side = 2, to = 180, wait = 0 }, { side = 1, to = 0, wait = half } } do
+	-- Full (or `left` of it, a part-spent cooldown: #1199), then empty as a full ring would over
+	-- `time` seconds: the left half drains first, then the right.
+	function ring.drain(time: number, left: number?)
+		local f, half = math.clamp(left or 1, 0, 1), time / 2
+		ring.fill(f)
+		local rest = f * time
+		local first, E = math.max(rest - half, 0), rbx.Enum -- the left half's seconds
+		local legs = {
+			{ side = 2, to = 180, time = first, wait = 0 },
+			{ side = 1, to = 0, time = math.min(rest, half), wait = first },
+		}
+		for i, goal in legs do
 			local info = rbx.TweenInfo.new(
-				half,
+				goal.time,
 				E.EasingStyle.Linear,
 				E.EasingDirection.Out,
 				0,

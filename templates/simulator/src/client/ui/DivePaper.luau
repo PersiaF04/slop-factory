@@ -28,4 +28,23 @@ function DivePaper.make(deps: any, class: string, parent: any, surface: string?)
 	return node
 end
 
+DivePaper.BADGE = 48 -- the glide medallion's largest side, in pt
+
+-- The glide medallion (#1199) stuck on `parent`: `at` is its anchor x and y, its spot on the
+-- parent's left edge (y in Scale) and its side in parent heights. Needs iconArt, icons, motion.
+function DivePaper.badge(deps: any, parent: any, at: { number }): any
+	local rbx = deps.rbx
+	local UDim2 = rbx.UDim2 -- the device checks read the bare name
+	local art = { rbx = rbx, motion = deps.motion, theme = deps.Theme }
+	local icon = deps.iconArt.new(art, deps.icons.ART.glide)
+	local f, cap = icon.frame, rbx.Instance.new("UISizeConstraint")
+	f.Name, f.ZIndex, f.AnchorPoint = "Glide", 3, rbx.Vector2.new(at[1], at[2])
+	f.SizeConstraint = rbx.Enum.SizeConstraint.RelativeYY
+	f.Size = UDim2.fromScale(at[4], at[4]) -- square, from the parent's height
+	f.Position = UDim2.fromScale(0, at[3]) -- device-check: ignore (stuck on its card's edge)
+	cap.MaxSize, cap.Parent = rbx.Vector2.new(DivePaper.BADGE, DivePaper.BADGE), f
+	f.Parent = parent
+	return icon
+end
+
 return DivePaper
