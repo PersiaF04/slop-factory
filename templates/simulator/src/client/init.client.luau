@@ -192,6 +192,7 @@ local env = {
 	motion = motion,
 	layers = layers,
 	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
+	levelBar = nil :: any, -- client/ui/LevelBar on Kite Rush's level bar: its levelled() stamp (#1139)
 	welcome = nil :: any, -- the #1187 welcome-back card's Hooks kinds, set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
@@ -1299,13 +1300,22 @@ make("UICorner", { CornerRadius = UDim.new(1, 0) }, level)
 make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, level)
 local setLevelFill: (number) -> ()
 if kiteModule then
-	-- The level bar as a kite tail: bows fill one by one — on the strip UNDER the text
-	-- line, never behind it (#962 lesson: fills live on their own layer).
-	local tail
-	tail, setLevelFill = PaperUi.bowTail(env, { count = 8 })
-	tail.Position = UDim2.new(0, 26, 0.6, 0) -- device-check: ignore (inside a slot)
-	tail.Size = UDim2.new(1, -30, 0.34, 0)
-	tail.Parent = level
+	-- The level bar as a kite tail (#1139): a clipped shimmer fill, bows that flutter and pop
+	-- as it reaches them, a LEVEL N! stamp on level-up — on the strip UNDER the text line.
+	local bar = require(script.ui.LevelBar).new(
+		{ rbx = env.rbx, motion = motion, fx = env.fx, delay = task.delay },
+		{
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			rules = require(ReplicatedStorage.Simulator.LevelBar),
+			bow = require(script.ui.PaperBow),
+			phone = Device.read().smallScreen,
+		}
+	)
+	bar.root.Position = UDim2.new(0, 26, 0.6, 0) -- device-check: ignore (inside a slot)
+	bar.root.Size = UDim2.new(1, -30, 0.34, 0)
+	bar.root.Parent = level
+	table.insert(windSways.cards, bar.step) -- the shared wind loop: bows only, never text
+	setLevelFill, env.levelBar = bar.set, bar
 else
 	local levelFill = make("Frame", {
 		Size = UDim2.fromScale(0, 1),
@@ -1912,6 +1922,9 @@ do -- the #1185 level-up celebration on the FX layer, reached as env.levelUp (no
 			})
 			if plan then
 				card.play(plan, bindSkip)
+				if env.levelBar then -- the bar's own flash and stamp, on the same guarded climb
+					env.levelBar.levelled(plan.level)
+				end
 			end
 		end,
 	}
