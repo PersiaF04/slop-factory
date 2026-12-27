@@ -51,6 +51,7 @@
         "Theme": { "$path": "../../templates/simulator/src/shared/Theme.luau" },
         "ToastStack": { "$path": "../../templates/simulator/src/shared/ToastStack.luau" },
         "Tour": { "$path": "../../templates/simulator/src/shared/Tour.luau" },
+        "WelcomeBack": { "$path": "../../templates/simulator/src/shared/WelcomeBack.luau" },
         "WindTap": { "$path": "../../templates/simulator/src/shared/WindTap.luau" },
         "Workshop": { "$path": "../../templates/simulator/src/shared/Workshop.luau" },
         "WurmPath": { "$path": "../../templates/simulator/src/shared/WurmPath.luau" },
