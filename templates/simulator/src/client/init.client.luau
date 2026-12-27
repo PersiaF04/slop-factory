@@ -3987,13 +3987,16 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				end
 				local ribbon, tab = event.tick(now)
 				-- Shown again only when the event changes (Persia, 12-26); a raid on top holds its clock.
-				local showRibbon
-				ribbonClock, showRibbon = Rules.ribbonClock(
+				local showRibbon, freshRibbon
+				ribbonClock, showRibbon, freshRibbon = Rules.ribbonClock(
 					ribbonClock,
 					`{ribbon ~= nil}{eventOn}`,
 					now,
 					env.toastTop() == "event"
 				)
+				if freshRibbon then
+					note("event", nil) -- a new phase lifts a dismissal of the last one (#1562)
+				end
 				note("event", if showRibbon then ribbon else nil, tab) -- the HUD wears the event (#1145)
 				local phase, raidLeft = Rules.raid(Config, now)
 				if not eventOn then
