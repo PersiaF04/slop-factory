@@ -1712,7 +1712,7 @@ if Rules.COMBO.hud then -- off in Kite Rush: Auto already says it (Persia, 12-27
 			end,
 		}
 	)
-	Fit.apply(env.comboMeter.root, Slots.combo :: any)
+	Fit.apply(env.comboMeter.root, (Slots :: any).combo) -- no slot while `hud` is off
 	env.comboMeter.root.Parent = gui
 	player:GetAttributeChangedSignal("Combo"):Connect(function()
 		env.comboMeter.set(player:GetAttribute("Combo"))
