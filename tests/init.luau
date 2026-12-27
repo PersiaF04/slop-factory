@@ -344,6 +344,7 @@ local SPECS = {
 	ShopArt = require("./ShopArt.spec"),
 	Icons = require("./Icons.spec"),
 	UiIconArt = require("./UiIconArt.spec"),
+	UiMenuIcons = require("./UiMenuIcons.spec"),
 	PullBanner = require("./PullBanner.spec"),
 }
 
