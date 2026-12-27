@@ -30,8 +30,8 @@ local function make(shields: number?)
 		ended = function(won, joined)
 			table.insert(log, `{if won then "won" else "lost"} {#joined}`)
 		end,
-		publish = function(_, state)
-			log.state = state
+		publish = function(p, state)
+			log.state, log[p.Name], log.sends = state, state, (log.sends or 0) + 1
 		end,
 	})
 	return raid, paid, log
@@ -85,6 +85,45 @@ return function(t)
 			raid.tap(bo, 1, false, 10 + i)
 		end
 		t.expect(log[2] == "won 2" and paid["ana:Static"] == 100, "the win pays the revived")
+	end)
+	t.test("RaidSync batches taps: one sync a second, with the party and your rank", function()
+		local raid, _, log = make(3)
+		raid.tick(10)
+		local sends = log.sends
+		raid.tap(bo, 1, false, 11)
+		raid.tap(ana, 1, true, 11) -- a dive: 3 damage
+		raid.tap(ana, 2, false, 11)
+		t.expect(log.sends == sends + 2, `one sync for the second's batch, got {log.sends - sends}`)
+		raid.tick(12)
+		t.expect(log.sends == sends + 4, "the rest of the batch goes out next second")
+		local party = log.ana.party
+		t.expect(
+			#party == 2 and party[1].name == "ana" and party[1].taps == 4 and party[2].taps == 1
+		)
+		t.expect(log.ana.me.rank == 1 and log.bo.me.rank == 2 and log.bo.me.taps == 1)
+		raid.tick(13)
+		t.expect(log.sends == sends + 4, "nothing new, no sync")
+		raid.forget(ana)
+		raid.tick(14)
+		t.expect(#log.bo.party == 1 and log.bo.me.rank == 1, "a leaver drops off the list")
+	end)
+	t.test("the result rides RaidSync until the next warning; a late joiner gets a sync", function()
+		local raid, _, log = make()
+		for i = 1, 4 do
+			raid.tap(bo, 1, false, 10 + i)
+		end
+		raid.tick(15)
+		t.expect(log.bo.result == "won" and log.bo.shields == 0)
+		raid.tick(120)
+		t.expect(log.bo.phase == "off" and log.bo.result == "won", "the card's word stays after")
+		raid.tick(960)
+		t.expect(log.bo.phase == "warn" and log.bo.result == nil, "cleared for the next raid")
+		log.ana = nil
+		raid.sync(ana, 961)
+		t.expect(
+			log.ana and log.ana.phase == "warn" and log.ana.me == nil,
+			"the late joiner's sync"
+		)
 	end)
 	t.test("off outside the event", function()
 		local raid, _, log = make()
