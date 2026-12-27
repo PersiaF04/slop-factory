@@ -58,6 +58,32 @@ Motion.HATCH = table.freeze({
 	burst = preset(0.3, "Back", "Out", 1, 0.4), -- the critter pops up from 0.4 to full size
 	linger = preset(1.4, "Linear", "In"), -- how long the reveal stays readable (common tier)
 })
+-- The rebirth ceremony (#1145, shared/RebirthFold plans the beats): the screen folds shut
+-- like a sheet of paper, the new multiplier is stamped on it, then it unfolds.
+Motion.REBIRTH = table.freeze({
+	fold = preset(0.32, "Quad", "In"), -- each half swings shut onto the centre crease
+	stamp = preset(0.22, "Back", "Out", 1, 1.8), -- the stamp slams down from 1.8x
+	unfold = preset(0.36, "Quad", "Out"), -- the halves open back out of the way
+})
+
+-- Idle loops (#1144): slow, quiet motion on a few HUD pieces. Each is ONE engine tween that
+-- repeats forever (no per-frame Lua): `size` is degrees for sway and px for bob, `gap` the rest
+-- between shine sweeps. client/ui/IdleMotion plays, pauses and stops them under the same gate.
+local function idle(time: number, style: string, size: number, reverses: boolean, gap: number)
+	return table.freeze({
+		time = time,
+		style = style,
+		direction = "InOut",
+		size = size,
+		reverses = reverses,
+		gap = gap,
+	})
+end
+Motion.IDLE = table.freeze({
+	sway = idle(2.6, "Sine", 1.5, true, 0), -- a hanging sail swings 1.5 degrees each way
+	bob = idle(1.1, "Sine", 3, true, 0), -- the gift floats 3 px up and back
+	shine = idle(0.7, "Quad", 0, false, 4), -- a light band crosses the main button every ~5 s
+})
 
 -- GuiButton.GuiState -> preset; GuiState covers mouse, touch and gamepad selection alike.
 local STATE = { Press = "press", Hover = "hover", Idle = "rest", NonInteractable = "rest" }
@@ -90,11 +116,26 @@ function Motion.new(env: Env)
 		local p: Preset = assert(
 			(Motion.PRESET :: any)[name]
 				or (Motion.WORLD :: any)[name]
-				or (Motion.HATCH :: any)[name],
+				or (Motion.HATCH :: any)[name]
+				or (Motion.REBIRTH :: any)[name],
 			`Motion: no preset {name}`
 		)
 		local E = env.Enum
 		return env.TweenInfo.new(p.time, E.EasingStyle[p.style], E.EasingDirection[p.direction])
+	end
+
+	-- A forever-repeating TweenInfo for a Motion.IDLE loop: mirrored, or resting `gap` s between runs.
+	function m.loop(name: string): any
+		local p = assert((Motion.IDLE :: any)[name], `Motion: no idle loop {name}`)
+		local E = env.Enum
+		return env.TweenInfo.new(
+			p.time,
+			E.EasingStyle[p.style],
+			E.EasingDirection[p.direction],
+			-1,
+			p.reverses,
+			p.gap
+		)
 	end
 
 	-- Tween `goal` on `instance` with a preset; when gated, set it at once and return nil.
@@ -122,7 +163,9 @@ function Motion.new(env: Env)
 
 	-- Run a scale preset on `gui`'s MotionScale (from its `from` scale when it has one).
 	function m.scale(gui: any, name: string): any?
-		local p: Preset = (Motion.PRESET :: any)[name] or (Motion.HATCH :: any)[name]
+		local p: Preset = (Motion.PRESET :: any)[name]
+			or (Motion.HATCH :: any)[name]
+			or (Motion.REBIRTH :: any)[name]
 		assert(p and p.scale, `Motion: {name} is not a scale preset`)
 		local s = m.scaleOf(gui)
 		if p.from and m.enabled() then
