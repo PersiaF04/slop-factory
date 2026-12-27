@@ -13,7 +13,12 @@ local function store(get: () -> any): any
 	local function unavailable()
 		error("DataStores unavailable in an unpublished place", 2)
 	end
-	return { GetAsync = unavailable, SetAsync = unavailable, GetSortedAsync = unavailable }
+	return {
+		GetAsync = unavailable,
+		SetAsync = unavailable,
+		UpdateAsync = unavailable,
+		GetSortedAsync = unavailable,
+	}
 end
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
