@@ -471,6 +471,7 @@ local SPECS = {
 	Effects = require("./Effects.spec"),
 	EffectsRow = require("./EffectsRow.spec"),
 	FxBudget = require("./FxBudget.spec"),
+	PlaceBudget = require("./PlaceBudget.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
 	Sheet = require("./Sheet.spec"),
 	PanelFold = require("./PanelFold.spec"),
