@@ -37,6 +37,8 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `Tamed` | Tame: 1 per creature tamed |
 | `Traded` | Tame: 1 per completed trade, for each side |
 | `OfflineBond` | Tame: bond earned while away, paid on join |
+| `ZoneMapOpened` | Simulator: 1 each time the Journey zone map opens (`MapOpen`, rate-limited) |
+| `ZoneMapFlew` | Simulator: index in the spec of an unlocked zone flown to from the map (`MapFly`) |
 | `RarePull` | Simulator: the rarity rank (2 = the first past the commonest) of a pull announced server-wide by the rare-pull banner |
 | `IndexZoneComplete` | Simulator: complete zone pages of the Critter Index after a hatch filled one (#1177) |
 | `DuelWon` | Fighter: coins a duel win paid (0 past the daily cap) |
@@ -44,6 +46,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `OnboardingDone` | `Onboarding`: seconds from start to finishing the last step |
 | `OnboardingSkipped` | `Onboarding`: 1 when a returning player skips it |
 | `OnboardingDropOff` | `Onboarding`: steps completed when the player left mid-onboarding |
+| `OnboardingSkipButton` | `Onboarding`: the step a new player was on when they tapped Skip (#1213) |
 | `ClipJoin` | 1 when a player joins through a promo post's deep link; custom fields `platform` (CustomField01) and `clip` variant id (CustomField02) from its `launchData` |
 
 ## Errors
