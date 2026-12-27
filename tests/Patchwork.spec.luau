@@ -273,6 +273,38 @@ return function(t)
 		t.expect(pad.Parent == home, "the pad back on its route")
 	end)
 
+	t.test("players ride their island as it fuses and comes apart; the stranded go home", function()
+		local new = roblox.Instance.new
+		local cliffs, other, sky = new("Model"), new("Model"), new("Folder")
+		local ground, rock, deck = new("Part"), new("Part"), new("Part")
+		ground.Parent, rock.Parent, deck.Parent = cliffs, other, sky
+		local plan = { islands = { Cliffs = { shift = { x = 100, y = -50, z = 20 } } } }
+		local models = { Cliffs = { cliffs } }
+		local function player(on: any): any
+			local me = { on = on, at = roblox.CFrame.new(1, 2, 3) }
+			function me.GetPivot(_)
+				return me.at
+			end
+			function me.PivotTo(_, to: any)
+				me.at = to
+			end
+			return me
+		end
+		local rider, idle, bridged, flying = player(ground), player(rock), player(deck), player(nil)
+		local everyone = { rider, idle, bridged, flying }
+		local function under(character: any): any?
+			return character.on
+		end
+		Patchwork.riders(plan, models, everyone, under)(roblox, 1)
+		t.expect(rider.at.Position == roblox.Vector3.new(101, -48, 23), "carried out with it")
+		t.expect(idle.at.Position == roblox.Vector3.new(1, 2, 3), "other ground stays")
+		t.expect(bridged.at == flying.at, "no one else moves")
+		local home = roblox.CFrame.new(0, 105, 300)
+		Patchwork.riders(plan, models, everyone, under, sky)(roblox, -1, home)
+		t.expect(rider.at.Position == roblox.Vector3.new(1, 2, 3), "and carried back exactly")
+		t.expect(bridged.at == home and flying.at ~= home, "the stranded land at home")
+	end)
+
 	t.test("the ground probe casts straight down through the island's own solid parts", function()
 		local cast = {}
 		local world = {

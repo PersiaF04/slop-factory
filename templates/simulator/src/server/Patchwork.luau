@@ -211,6 +211,7 @@ Patchwork.SKY = {
 Patchwork.SEAM = { { 120, 255, 140 }, { 190, 90, 255 } } -- neon stitches, alternating
 Patchwork.IRON, Patchwork.DECK = { 150, 155, 165 }, 14 -- the bridges' plate and studs across
 Patchwork.PROBE = 400 -- studs above and below an island's landing its ground probe looks
+Patchwork.FEET = 12 -- studs below a player's middle that still count as standing on something
 
 -- The hand-built map's islands as plan nodes, from its tags: the hub is the Model holding the
 -- Spawn parts, anchored at their middle; zone k is the hub's sibling Model nearest its
@@ -537,6 +538,42 @@ function Patchwork.raycaster(rbx: any, world: any): (any, number) -> (number, nu
 	end
 end
 
+-- Players ride the quilt: whoever stands on a moving island as the world fuses or comes apart
+-- moves with it, and whoever stands on the storm's own ground (`sky`: a bridge, seam or echo)
+-- as it comes apart lands at `home`. `under(character)` is the part beneath their feet (a
+-- raycast in play), read before the move; the returned `carry(rbx, sign, home)` runs after it,
+-- sign 1 carrying riders out with their islands and -1 back.
+function Patchwork.riders(
+	plan: any,
+	models: any,
+	characters: { any },
+	under: (any) -> any?,
+	sky: any?
+)
+	local riding = {}
+	for _, character in characters do
+		local ground, shift = under(character), nil
+		for name, move in plan.islands do
+			local island = models[name] and models[name][1]
+			if ground and island and ground:IsDescendantOf(island) then
+				shift = move.shift
+			end
+		end
+		if shift or (ground and sky and ground:IsDescendantOf(sky)) then
+			table.insert(riding, { character = character, shift = shift })
+		end
+	end
+	return function(rbx: any, sign: number, home: any?)
+		for _, rider in riding do
+			local s, at = rider.shift, rider.character:GetPivot()
+			local to = if s then at + rbx.Vector3.new(s.x, s.y, s.z) * sign else home
+			if to then
+				rider.character:PivotTo(to)
+			end
+		end
+	end
+end
+
 -- Server wiring: re-checks the event every CHECK seconds against this place's id. `progress`
 -- (player, kind) feeds the questline's glideChunk and beacons steps (PatchworkFlight).
 function Patchwork.start(
@@ -547,17 +584,48 @@ function Patchwork.start(
 	arcade: any?,
 	progress: ((Player, string) -> ())?
 )
-	local models, aside = {}, {}
+	local models, aside, home = {}, {}, nil
+	local function under(character: any): any? -- the part beneath a player's feet
+		local root, params = character:FindFirstChild("HumanoidRootPart"), RaycastParams.new()
+		params.FilterType, params.FilterDescendantsInstances =
+			Enum.RaycastFilterType.Exclude, { character }
+		local hit = root
+			and workspace:Raycast(root.Position, Vector3.new(0, -Patchwork.FEET, 0), params)
+		return hit and hit.Instance
+	end
+	local function characters(): { any }
+		local found = {}
+		for _, player in game:GetService("Players"):GetPlayers() do
+			if player.Character then
+				table.insert(found, player.Character)
+			end
+		end
+		return found
+	end
 	local watch = Patchwork.watch(config, Rules, game.PlaceId, {
 		nodes = function()
 			local nodes
 			local tags = game:GetService("CollectionService")
 			nodes, models, aside =
 				Patchwork.find(tags, rbx, skip, arcade, Patchwork.raycaster(rbx, workspace))
+			for _, node in nodes do -- the hub's spawns: where the stranded land as it comes apart
+				if not home and not node.fixed then
+					home = CFrame.new(node.at.x, node.at.y + 5, node.at.z)
+				end
+			end
 			return nodes
 		end,
 		apply = function(plan)
-			return Patchwork.apply(plan, models, rbx, game:GetService("Lighting"), workspace, aside)
+			local out = Patchwork.riders(plan, models, characters(), under)
+			local undo =
+				Patchwork.apply(plan, models, rbx, game:GetService("Lighting"), workspace, aside)
+			out(rbx, 1)
+			return function()
+				local sky = workspace:FindFirstChild("PatchworkSky")
+				local back = Patchwork.riders(plan, models, characters(), under, sky)
+				undo()
+				back(rbx, -1, home)
+			end
 		end,
 	})
 	if progress then
