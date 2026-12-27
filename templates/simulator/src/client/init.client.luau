@@ -200,6 +200,8 @@ local env = {
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
 	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
+	stack = nil :: any, -- the right-hand action stack's add(name, text, open) (#1206)
+	rebirthGlow = nil :: any, -- Rebirth's tile fill and ready glow (#1206)
 	zoneHud = nil :: any, -- client/ui/ZoneHud: HUD accents per zone, add(instance, prop, role)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
@@ -473,6 +475,34 @@ local function button(
 	end
 	wrap.Parent = parent
 	return b
+end
+
+do -- the right-hand action stack (#1206): Rebirth, Quests and Journey as paper tiles
+	local tap = remotes:WaitForChild("StackTap") :: RemoteEvent
+	local read = Device.read()
+	local tile =
+		{ rbx = env.rbx, motion = motion, theme = require(ReplicatedStorage.Simulator.Theme) }
+	tile.icons, tile.iconArt =
+		require(ReplicatedStorage.Simulator.Icons), require(script.ui.IconArt)
+	tile.rules, tile.phone = require(ReplicatedStorage.Simulator.ActionStack), read.smallScreen
+	tile.minText = require(ReplicatedStorage.Framework.device.Layout).PRESETS[read.preset].minText
+	local view = require(script.ui.ActionStack).mount({
+		tile = tile,
+		parent = gui,
+		place = function(block)
+			Fit.apply(block, Slots.actionStack)
+		end,
+		watch = function(block, fn)
+			return block:GetPropertyChangedSignal("AbsoluteSize"):Connect(fn)
+		end,
+	})
+	env.stack = function(name: string, text: string, open: () -> ())
+		return view.add(name, text, function()
+			sfx.play("click")
+			tap:FireServer(name) -- analytics only (server/StackTaps)
+			open()
+		end)
+	end
 end
 
 -- Framework widgets (daily streak, settings, hints) mount plain; dress them once in the
@@ -1730,9 +1760,18 @@ player:GetAttributeChangedSignal("EventKite"):Connect(refreshEventKites)
 local rebirthCard, rebirthList = list("Rebirth", HUE.rebirth)
 roots.rebirth = rebirthCard
 local rebirthInfo = section(rebirthList, 1)
-button("Rebirth", Slots.rebirthButton, function()
-	Panels.toggle(roots, "rebirth")
-end, HUE.rebirth)
+env.rebirthGlow = require(script.ui.ActionGlow).attach(
+	{ -- the stack's Rebirth tile (#1206)
+		rbx = env.rbx,
+		motion = motion,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		delay = task.delay,
+		beat = require(script.ui.Motion).PRESET.rise.time,
+	},
+	env.stack("rebirth", Rules.HUD_TEXT.rebirth, function()
+		Panels.toggle(roots, "rebirth")
+	end)
+)
 local function refreshRebirth(balance: number)
 	for _, child in rebirthInfo:GetChildren() do
 		if child:IsA("GuiObject") then
@@ -1741,6 +1780,7 @@ local function refreshRebirth(balance: number)
 	end
 	local n = player:GetAttribute("Rebirths") or 0
 	local cost = math.floor(Config.rebirth.baseCost * Config.rebirth.growth ^ n)
+	env.rebirthGlow.set(require(ReplicatedStorage.Simulator.ActionStack).rebirth(cost, balance))
 	local now, after = Rules.rebirthMultiplier(Config, n), Rules.rebirthMultiplier(Config, n + 1)
 	infoRow(rebirthInfo, 1, "★", `{n} rebirths: x{Rules.times(now)} {currency}`, HUE.rebirth)
 	infoRow(rebirthInfo, 2, "🚀", `Next: x{Rules.times(after)} {currency}`, HUE.goals)
@@ -2858,24 +2898,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end
 		end
 
-		-- Red count on the present button: picks a tap can claim right now, over both slates.
-		local presentButton = button(Rules.HUD_TEXT.quests, Slots.presentButton, function()
+		-- The stack's Quests tile (#1206): its dot counts picks a tap can claim right now.
+		local questTile = env.stack("quests", Rules.HUD_TEXT.quests, function()
 			Panels.toggle(roots, "quests")
 			renderQuests()
-		end, HUE.goals)
-		local questBadge = make("TextLabel", {
-			Size = UDim2.fromScale(0.5, 0.5),
-			SizeConstraint = Enum.SizeConstraint.RelativeYY,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -4, 0, 4), -- device-check: ignore (inside a slot-placed card)
-			BackgroundColor3 = Color3.fromHex(HUE.rebirth),
-			Visible = false,
-			ZIndex = 5,
-		}, presentButton)
-		questBadge.BackgroundTransparency = 0
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, questBadge)
-		make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 12 }, questBadge)
-		make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, questBadge)
+		end)
+		local presentButton = questTile.button
 
 		renderQuests = function()
 			local claimable = 0
@@ -2907,8 +2935,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					end
 				end
 			end
-			questBadge.Visible = claimable > 0
-			questBadge.Text = `{claimable}`
+			questTile.dot(claimable)
 			for _, child in questBody:GetChildren() do
 				if child:IsA("GuiObject") then
 					child:Destroy()
@@ -3068,8 +3095,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		local rows = if kiteModule then nil else section(journeyList, 4)
 		local journeyState: any = { points = 0, claimed = 0 }
 		local nextRow: Instance? = nil
+		local journeyTile: any = nil -- the stack's Journey tile (#1206), made below
 		local renderJourney = function()
 			local node, reached, progress = SkyJourney.next(spec, { journey = journeyState })
+			if journeyTile then -- "!" while a step's prize waits to be claimed
+				journeyTile.dot(node ~= nil and reached)
+			end
 			if pathSet then
 				local prize = if node
 					then Rules.questReward(SkyJourney.reward(spec, node))
@@ -3115,7 +3146,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			renderJourney()
 		end)
 		local map: any = nil -- #1181: Journey opens the zone map (built on first open)
-		button(Rules.HUD_TEXT.journey, Slots.journeyButton, function()
+		journeyTile = env.stack("journey", Rules.HUD_TEXT.journey, function()
 			map = map
 				or require(script.ui.JourneyMap).mount({
 					config = Config,
@@ -3140,7 +3171,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					end,
 				})
 			Panels.toggle(roots, "map")
-		end, HUE.zone)
+		end)
 		renderJourney()
 	end
 
