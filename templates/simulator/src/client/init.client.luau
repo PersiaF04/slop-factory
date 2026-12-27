@@ -882,6 +882,14 @@ for i, currency in Config.currencies do
 		theme = require(ReplicatedStorage.Simulator.Theme),
 		abbreviate = Rules.abbreviate,
 		phone = Device.read().smallScreen,
+		icon = function(name: string) -- the #1194 paper-cut medallion, on the Simulator tokens
+			local tokens = require(ReplicatedStorage.Simulator.Theme)
+			local art = require(ReplicatedStorage.Simulator.Icons).currency(name)
+			return require(script.ui.IconArt).new(
+				{ rbx = env.rbx, motion = motion, theme = tokens },
+				art
+			)
+		end,
 	}, { currency = currency })
 	local pill = counter.frame
 	pill.Size, pill.LayoutOrder, pill.Parent = UDim2.new(0.5, -4, 1, 0), i, bar
