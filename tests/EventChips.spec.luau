@@ -62,7 +62,7 @@ return function(t)
 		t.expect(#found == 0, table.concat(found, "; "))
 		-- the medallion and gaps take about four glyphs' width, then the label and "1:02:03"
 		t.expect(4 + Chips.LABEL + 7 <= Slots.chips.text[1], "the slot holds a chip")
-		local keep = { "bar", "level", "notice", "journey", "rebirthButton", "train", "shopButton" }
+		local keep = { "bar", "level", "notice", "journey", "actionStack", "train", "shopButton" }
 		for _, screenName in Fit.ORDER do
 			local s = Fit.SCREENS[screenName]
 			local area = Layout.safeArea(s.viewport, s.topLeft, s.bottomRight)

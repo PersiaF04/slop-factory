@@ -5,8 +5,10 @@
 -- declares its longest line (`text`: characters, lines), so Fit fails CI when one clips or
 -- overlaps another (#722). The middle stays clear for the character (#778), and the #1133
 -- phone layout keeps the thumb zones free: counters top-left, one full-width goal line, the
--- menu rail on the left edge, Rebirth and Train on the right with Train above the jump button,
--- Quests and Journey low in the middle. Open cards and pop-ups are overlays drawn on top.
+-- menu rail on the left edge, and on the right the action stack (Rebirth, Quests, Journey: #1206)
+-- with Train under it, above the jump button. Open cards and pop-ups are overlays drawn on top.
+
+local ActionStack = require("./ActionStack")
 
 local function slot(
 	w: number,
@@ -36,6 +38,13 @@ end
 local function menu(i: number): any
 	return tap(0.2, 0.145, 0.12, 0.49 + (i - 1) * 0.16, 8) -- "Critters"
 end
+
+-- The right-hand action stack (#1206): one block of Rebirth, Quests and Journey tiles between the
+-- goal line and Train, right of the world centre; shared/ActionStack lays the tiles out inside
+-- it (a row when wide, two columns on a portrait phone) and its spec measures each tile.
+local stack = ActionStack.SLOT
+local actionStack = slot(stack.size[1], stack.size[2], stack.pos[1], stack.pos[2], 1, 1, 7)
+actionStack.tap = true
 
 -- Train hangs from its bottom-right corner at 0.7 of the safe area: clear of the jump button
 -- on every touch screen (tests/SimulatorLayout.spec.luau models it).
@@ -163,20 +172,16 @@ return {
 	notice = notice,
 	chips = chips,
 	hint = line(0.227, 0.058), -- OnboardingHint
-	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill under the
-	-- goal line counts down to the next gift and shows the banked pot — narrower than a
-	-- line, so it clears the side button columns.
-	afkBanner = slot(0.5, 0.06, 0.5, 0.36, 0.5, 0, 22), -- "AFK +1.2K · gift 14:59"
+	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill low in the
+	-- middle counts down to the next gift and shows the banked pot — narrower than a line,
+	-- so it clears the menu rail and the jump button, and the world centre stays clear (#1206).
+	afkBanner = slot(0.5, 0.06, 0.5, 0.9, 0.5, 0, 22), -- "AFK +1.2K · gift 14:59"
 	goals = goals,
 	shopButton = menu(1),
 	petsButton = menu(2),
 	sessionButton = menu(3),
 	perksButton = menu(4),
-	rebirthButton = tap(0.2, 0.145, 0.89, 0.49, 8),
-	-- The quests card's opener (#849) and the Sky Journey card's (#852 lane E): a low pair in
-	-- the middle, between the joystick and the jump button (#1133).
-	presentButton = tap(0.22, 0.145, 0.38, 0.98, 9), -- gift icon + "Quests"
-	journeyButton = tap(0.22, 0.145, 0.62, 0.98, 9), -- kite icon + "Journey"
+	actionStack = actionStack, -- Rebirth, Quests and Journey (#1206)
 	panel = panel,
 	sheet = sheet,
 	unlock = unlock,
