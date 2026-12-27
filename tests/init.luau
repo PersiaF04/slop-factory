@@ -96,6 +96,7 @@ local SPECS = {
 	Skydive = require("./Skydive.spec"),
 	Cutscene = require("./Cutscene.spec"),
 	Cinema = require("./Cinema.spec"),
+	UiCutsceneBars = require("./UiCutsceneBars.spec"),
 	DiveScore = require("./DiveScore.spec"),
 	SimulatorGust = require("./SimulatorGust.spec"),
 	KiteRushPacing = require("./KiteRushPacing.spec"),
