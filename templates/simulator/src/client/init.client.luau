@@ -1002,6 +1002,11 @@ do
 	roots.codes = card
 	require(script.ui.CodesMount).mount(env, { card = card, list = body })
 end
+do -- the Minigames card (#1562): every minigame, opened from the top bar's Play
+	local card, body = list(Rules.MENU_TEXT.play, HUE.goals)
+	roots.play = card
+	require(script.ui.MinigamesPanel).mount(env, { card = card, list = body })
+end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 	end
@@ -4390,6 +4395,13 @@ local topbar = Topbar.mount(
 			label = Rules.MENU_TEXT.daily,
 			open = function() -- Spin opens the wheel's own stage; the calendar is a tap from it
 				Panels.toggle(roots, "spin")
+			end,
+		},
+		{ -- every minigame from the GUI (Persia, 12-27), not only scattered in the world (#1562)
+			id = "menu:play",
+			label = Rules.MENU_TEXT.play,
+			open = function()
+				Panels.toggle(roots, "play")
 			end,
 		},
 		{ -- Codes on the top bar where players look for it (Persia, 12-27), not only in Settings
