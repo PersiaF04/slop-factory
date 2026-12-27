@@ -2026,6 +2026,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					seen.pets[item.id], seen.hatched = true, seen.hatched + 1
 				end
 				seen.full, seen.egg = seen.hatched >= Config.inventory.capacity, currentEgg()
+				seen.eggCost = player:GetAttribute(`EggCost_{seen.egg.id}`) -- the first-hatch price too
 				rail.queue = Rules.goals(Config, seen) -- the Goals board reads the whole queue
 				local shown = GoalRail.step(rail, rail.queue, 0.1)
 				railShown = shown
@@ -2109,11 +2110,16 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			paintGoals()
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
-		-- Stamps are noted while the card is shut; it repaints only while open.
+		-- Stamps are noted while the card is shut; it repaints only while open. An egg goal is
+		-- stamped when the save's hatch count rises, not when a gift critter moves its id on.
 		task.spawn(function()
+			local hatchedWas: number? = nil
 			while true do
 				task.wait(0.25)
-				Board.track(tracked, rail.queue or {})
+				local hatched = player:GetAttribute("Hatched")
+				local rose = if hatched and hatchedWas then hatched - hatchedWas else 0
+				hatchedWas = hatched or hatchedWas
+				Board.track(tracked, rail.queue or {}, { egg = rose })
 				if goalsCard.Visible then
 					paintGoals()
 				end

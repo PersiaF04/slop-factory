@@ -678,6 +678,7 @@ task.spawn(function()
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
+				player:SetAttribute("Hatched", saved.hatched or 0) -- the Goals board's egg stamps
 				for _, egg in Rules.eggs(Config) do -- each egg's own pity meter
 					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
 					-- What a tap pays now: the shop card's price and affordability (#888)
