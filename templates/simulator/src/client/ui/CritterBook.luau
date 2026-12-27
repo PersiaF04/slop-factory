@@ -151,16 +151,16 @@ function CritterBook.mount(env: any, deps: Deps)
 			edge.Color = hex(if p.complete then base.premium else base.ink)
 			edge.Thickness = Tokens.stroke[if on or p.complete then "regular" else "hairline"]
 		end
-		local found, total = CritterIndex.totals(pages)
-		count.Text = string.format(TEXT.collected, found, total)
+		local header = CritterIndex.header(pages)
+		count.Text = header.text
 		local bonus = CritterIndex.bonusText(deps.config)
 		reward.Text = if page.gift
 			then TEXT.gift
 			elseif page.complete then `{TEXT.done}  {bonus}`
 			else bonus
 		paint(reward, if page.complete and not page.gift then "buy" else "skyDeep")
-		fill.BackgroundColor3 = hex(if total > 0 and found >= total then base.buy else base.accent)
-		local goal = UDim2.fromScale(found / math.max(1, total), 1)
+		fill.BackgroundColor3 = hex(if header.done then base.buy else base.accent)
+		local goal = UDim2.fromScale(header.fill, 1)
 		env.motion.tween(fill, "fade", { Size = goal }) -- the bar eases; gated, it just sets
 		for i, entry in page.entries do
 			slots[i] = slots[i] or CritterSlot.new(slotEnv, grid, i, phone, tapped)
