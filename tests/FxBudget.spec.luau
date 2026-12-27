@@ -22,17 +22,30 @@ local function files(dir: string, out: { string })
 	return out
 end
 
--- Why `source` gets around the budget, or nil.
-local function bypass(source: string): string?
+-- Server modules whose streams are another lane's to gate, with the reason.
+local SERVER_KNOWN = {
+	-- dune place (#1164, the dune lane's files): its SpiceDust thermals stream on Lite too
+	["templates/simulator/src/server/DuneWorld.luau"] = true,
+}
+
+-- Why `source` gets around the budget, or nil. `tagged` also accepts a stream that carries
+-- the WorldFx tag, which client/WorldFx gates (server modules, #1569).
+local function bypass(source: string, tagged: boolean?): string?
 	-- A streaming emitter (a Rate other than a literal 0) never passes fx.particles, so its
 	-- Enabled must follow a gate somewhere in the file: Lite cuts particles (#1569).
-	for line in string.gmatch(source, "[^\n]+") do
-		local lhs, rhs = string.match(line, "^%s*([%w_%.,%s]-)%s*=%s*(.+)$")
+	local lines = string.split(source, "\n")
+	for n, line in lines do
+		local lhs, rhs = string.match(line, "^%s*([%w_%.,%s]-)%s*=%s*(.*)$")
+		if rhs == "" then
+			rhs = lines[n + 1] -- stylua wraps a long multiple assignment after the =
+		end
 		local values = if rhs then string.split(rhs, ",") else {}
 		for i, target in if lhs then string.split(lhs, ",") else {} do
 			local var = string.match(target, "^%s*([%w_]+)%.Rate%s*$")
 			local value = string.match(values[i] or "0", "^%s*(.-)%s*$")
-			if var and value ~= "0" and not string.find(source, `{var}%.Enabled[%w_%.,%s]*=`) then
+			local gated = string.find(source, `{var}%.Enabled[%w_%.,%s]*=`)
+				or tagged and string.find(source, `{var}:AddTag%("WorldFx"%)`)
+			if var and value ~= "0" and not gated then
 				return `streams particles from {var}.Rate with no gate on {var}.Enabled`
 			end
 		end
@@ -104,11 +117,35 @@ return function(t)
 		)
 	end)
 
+	-- #1569: a server-built emitter that streams replicates to every client, where Lite never
+	-- reached it. Its server gates Enabled itself, or tags it WorldFx for client/WorldFx.
+	t.test("server-built streams follow Lite through WorldFx", function()
+		local n = 0
+		for _, dir in fs.readDir("templates") do
+			local server = `templates/{dir}/src/server`
+			for _, path in if fs.isDir(server) then files(server, {}) else {} do
+				local why = string.match(bypass(fs.readFile(path), true) or "", "^streams.*")
+				if SERVER_KNOWN[path] then
+					t.expect(why ~= nil, `{path} is gated now: drop it from SERVER_KNOWN`)
+				else
+					t.expect(why == nil, `{path} {why}; tag it WorldFx`)
+				end
+				n += 1
+			end
+		end
+		t.expect(n > 20, "the scan sees the servers")
+		local client = fs.readFile(`{CLIENT}/init.client.luau`)
+		t.expect(string.find(client, "require(script.WorldFx).mount(", 1, true), "WorldFx mounts")
+		t.expect(bypass('s.Rate = 4\ns:AddTag("WorldFx")', true) == nil, "a tagged stream")
+		t.expect(bypass('s.Rate = 4\ns:AddTag("WorldFx")') ~= nil, "clients can't tag around")
+	end)
+
 	t.test("the scan catches each way around the budget", function()
 		t.expect(bypass("burst:Emit(40)") ~= nil and bypass('Instance.new("Highlight")') ~= nil)
 		t.expect(bypass('make(\n\t"ViewportFrame",\n\t{}\n)') ~= nil, "a multi-line make")
 		t.expect(bypass('if node:IsA("ViewportFrame") then') == nil, "a class check is fine")
 		t.expect(bypass("fx.Rate, fx.LightEmission = 40, 1") ~= nil, "an ungated stream")
 		t.expect(bypass("m.Rate = 0\nm.Rate, m.Enabled = r, on") == nil, "a gated stream")
+		t.expect(bypass("m.Rate, m.Speed =\n\t\t4, 2") ~= nil, "a wrapped ungated stream")
 	end)
 end
