@@ -1240,7 +1240,12 @@ local petModels = {
 }
 local function showPets(player: Player, data: any)
 	if player.Character then -- equipped pets fly beside their owner
-		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data), petModels)
+		local equipped, levels =
+			inventory:equipped(data), World.levels(data.inventory, inventory.collection.byId)
+		local pets = World.pets(Config, MapKit, rbx, player.Character, equipped, petModels, levels)
+		if pets then
+			World.own(pets, player)
+		end
 	end
 end
 
