@@ -123,6 +123,7 @@ local SPECS = {
 	SimulatorSpace = require("./SimulatorSpace.spec"),
 	SkyBands = require("./SkyBands.spec"),
 	ZoneTheme = require("./ZoneTheme.spec"),
+	ZoneHud = require("./ZoneHud.spec"),
 	FriendParty = require("./FriendParty.spec"),
 	CodeDesk = require("./CodeDesk.spec"),
 	UiCameraFx = require("./UiCameraFx.spec"),
