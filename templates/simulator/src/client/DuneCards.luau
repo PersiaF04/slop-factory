@@ -137,7 +137,7 @@ function DuneCards.start(deps: Deps): any
 		end
 	end
 	deps.remotes:WaitForChild("EventQuestSync").OnClientEvent:Connect(render)
-	local button = deps.hud.pill("QuestsButton", deps.slots.duneQuests, "#8c5a2b")
+	local button = deps.hud.pill("QuestsButton", deps.slots.duneQuests, "#8c5a2b", nil, "quests")
 	button.Text = text.quests
 	deps.bind(button, function()
 		self.toggle(quests)

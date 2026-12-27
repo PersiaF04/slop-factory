@@ -24,6 +24,7 @@ function DuneClient.start(player: Player, remotes: any): any
 		Vector3 = Vector3,
 		CFrame = CFrame,
 		Color3 = Color3,
+		ColorSequence = ColorSequence,
 		Enum = Enum,
 		Font = Font,
 	}
@@ -33,6 +34,23 @@ function DuneClient.start(player: Player, remotes: any): any
 	local function fit(node: any, at: any, i: number?)
 		Fit.apply(node, at, i)
 	end
+	-- The dune place starts before the hub's Motion exists: its own gate for the icons' wobble.
+	local motion = require(script.Parent.ui.Motion).new({
+		tweens = game:GetService("TweenService"),
+		TweenInfo = TweenInfo,
+		Enum = Enum,
+		Instance = Instance,
+		Spring = require(ReplicatedStorage.Framework.Spring),
+		reducedMotion = function()
+			return game:GetService("GuiService").ReducedMotionEnabled
+		end,
+		onStep = function(fn)
+			local c = game:GetService("RunService").PreRender:Connect(fn)
+			return function()
+				c:Disconnect()
+			end
+		end,
+	})
 	local hud = require(script.Parent.DuneHud).start({
 		keys = function(name, title, key, pad, fn)
 			Actions.bind(ContextActionService, name, {
@@ -65,6 +83,21 @@ function DuneClient.start(player: Player, remotes: any): any
 		end,
 		bind = bind,
 		fit = fit,
+		wear = function(node, name) -- #1194: the dune buttons' paper-cut medallions
+			local icon = require(script.Parent.ui.MenuIcons).attach({
+				rbx = rbx,
+				iconArt = require(script.Parent.ui.IconArt),
+				icons = require(ReplicatedStorage.Simulator.Icons),
+				art = {
+					rbx = rbx,
+					motion = motion,
+					theme = require(ReplicatedStorage.Simulator.Theme),
+				},
+			}, { button = node, name = name })
+			if node:IsA("GuiButton") then
+				node.Activated:Connect(icon.bump)
+			end
+		end,
 	})
 	local cards = require(script.Parent.DuneCards).start({
 		hud = hud,

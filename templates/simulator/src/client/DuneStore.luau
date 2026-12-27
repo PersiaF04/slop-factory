@@ -92,7 +92,7 @@ function DuneStore.start(deps: Deps): any
 		deps.onAttr(player, attr, render)
 	end
 	render()
-	local button = deps.hud.pill("ShopButton", deps.slots.duneShop, "#8c5a2b")
+	local button = deps.hud.pill("ShopButton", deps.slots.duneShop, "#8c5a2b", nil, "shop")
 	button.Text = text.shop
 	deps.bind(button, function()
 		cards.toggle(shop)

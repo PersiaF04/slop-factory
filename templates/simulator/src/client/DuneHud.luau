@@ -22,6 +22,7 @@ export type Deps = {
 	fit: (node: any, slot: any, i: number?) -> (), -- Fit.apply in play
 	-- device/Actions in play: keyboard and gamepad inputs for an action (its pill is the touch one)
 	keys: (name: string, title: string, keyboard: any, gamepad: any, fn: () -> ()) -> (),
+	wear: ((node: any, icon: string) -> ())?, -- #1194: puts an Icons medallion in a pill or chip
 }
 
 function DuneHud.start(deps: Deps): any
@@ -55,7 +56,7 @@ function DuneHud.start(deps: Deps): any
 		c.Parent = gui
 		return c
 	end
-	local function pill(name: string, at: any, hex: string, i: number?): any
+	local function pill(name: string, at: any, hex: string, i: number?, icon: string?): any
 		local b = rbx.Instance.new("TextButton")
 		b.Name, b.AutoButtonColor, b.TextScaled = name, false, true
 		b.BackgroundColor3, b.TextColor3 = rbx.Color3.fromHex(hex), rbx.Color3.new(1, 1, 1)
@@ -70,11 +71,17 @@ function DuneHud.start(deps: Deps): any
 		fit.MinTextSize, fit.MaxTextSize = 14, 22
 		fit.Parent = b
 		deps.fit(b, at, i)
+		if icon and deps.wear then
+			deps.wear(b, icon)
+		end
 		b.Parent = gui
 		return b
 	end
 
 	local spice = chip("Spice", slots.duneBar, "accent", "number")
+	if deps.wear then
+		deps.wear(spice, "spice")
+	end
 	local function refresh()
 		spice.Text.Text = string.format(text.spice, rules.abbreviate(deps.balance()))
 	end
@@ -119,14 +126,14 @@ function DuneHud.start(deps: Deps): any
 		banner()
 	end
 
-	local train = pill("Train", slots.duneTrain, "#e8590c")
+	local train = pill("Train", slots.duneTrain, "#e8590c", nil, "train")
 	train.Text = text.train
 	local function trainNow()
 		deps.remotes:WaitForChild("DuneTrain"):FireServer()
 	end
 	deps.bind(train, trainNow)
 	deps.keys("DuneTrain", text.train, rbx.Enum.KeyCode.T, rbx.Enum.KeyCode.ButtonR2, trainNow)
-	local back = pill("Back", slots.duneBack, "#5c6770")
+	local back = pill("Back", slots.duneBack, "#5c6770", nil, "back")
 	back.Text = text.backShort -- a small corner button (#1164); its action keeps the long name
 	local function goBack()
 		deps.remotes:WaitForChild("DuneBack"):FireServer()
