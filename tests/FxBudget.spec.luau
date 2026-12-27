@@ -94,6 +94,14 @@ return function(t)
 			local source = fs.readFile(path)
 			t.expect(string.find(source, "KiteWorld%)?%.use%(%s*[%w_%.]*motion") ~= nil, path)
 		end
+		-- The AFK and dune gates never sample the frame rate, so juice() adds KiteWorld's own
+		-- low-end check (Device.read on its smoothed FPS) on top of whatever gate it holds.
+		local world = fs.readFile(`{CLIENT}/KiteWorld.luau`)
+		t.expect(string.find(world, "lowEnd = Device.read(fps).lowEnd", 1, true), "FPS sampled")
+		t.expect(
+			string.find(world, "return gate.enabled() and not lowEnd", 1, true),
+			"juice() drops on a low frame rate in every place"
+		)
 	end)
 
 	t.test("the scan catches each way around the budget", function()
