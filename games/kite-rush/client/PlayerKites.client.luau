@@ -1174,7 +1174,8 @@ end
 -- It returns the top of the column the root is in, or nil.
 local function updraft(pos: Vector3): number?
 	local dune = workspace:FindFirstChild("DuneCloud")
-	for _, column in if dune then dune:GetChildren() else {} do
+	local thermals = dune and dune:FindFirstChild("Thermals")
+	for _, column in if thermals then thermals:GetChildren() else {} do
 		if column.Name == "Thermal" and column:IsA("BasePart") then
 			local top = column:GetAttribute("Top") or 0
 			local at = column.Position
