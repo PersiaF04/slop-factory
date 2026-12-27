@@ -229,6 +229,28 @@ local env = {
 }
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
 require(script.WindMotes).mount(motion, Device)
+-- Sky-zone transitions (#1142): a torn-paper title card, an FOV punch and the sky grade.
+game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition).new({
+	motion = motion,
+	camera = env.camera,
+	layer = layers.get("Transition"),
+	sky = require(ReplicatedStorage.Simulator.SkyBands),
+	config = Config,
+	lighting = game:GetService("Lighting"),
+	tokens = require(ReplicatedStorage.Simulator.Theme),
+	phone = function()
+		return Device.read().smallScreen
+	end,
+	place = function(card)
+		Fit.apply(card, Slots.zoneCard)
+	end,
+	height = function()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		return root and root.Position.Y
+	end,
+	delay = task.delay,
+	rbx = env.rbx,
+}).step)
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
 -- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,
