@@ -61,13 +61,16 @@ function WelcomeHold.start(deps: Deps)
 			return false
 		end
 		holds[player] = held
-		local streakDay = if streak and (streak.day or 0) > 0 then streak.day else 0
-		local streakReward = if streak
+		local savedStreak = if data.daily and (data.daily.streak or 0) > 0
+			then data.daily.streak
+			else 0
+		local streakReward = if savedStreak > 0
+				and streak
 				and streak.ready
 				and (streak.reward or 0) > 0
 			then streak.reward
 			else 0
-		deps.hooks:FireClient(player, "welcome", amount, seconds, double, streakDay, streakReward)
+		deps.hooks:FireClient(player, "welcome", amount, seconds, double, savedStreak, streakReward)
 		deps.analytics.custom(player, "WelcomeShown", seconds // 60)
 		deps.delay(W.AUTO_CLAIM, function()
 			if holds[player] == held then
