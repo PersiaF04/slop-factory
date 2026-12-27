@@ -2,7 +2,8 @@
 -- MenuIcons (#1194): every HUD menu button wears its shared/Icons medallion. On a kite diamond
 -- the coin sits upright inside the sail (it's parented to the wrap, so the diamond's 45 degree
 -- turn and sway leave it level); on a pill it sits in a left gutter and the label's UIPadding
--- clears it. A tap bumps it, so each press pops and wobbles the paper.
+-- clears it. With no wrap (a bare slot-placed button or chip) the coin goes inside the button,
+-- placed in the padded space so it lands back in the gutter. A tap bumps it, so each press pops and wobbles the paper.
 --
 --   local icon = MenuIcons.attach(env, { wrap = wrap, button = b, kite = kite, name = "shop" })
 --   MenuIcons.key(Slots, Slots.shopButton)   -- "shop": which icon a slot's button wears
@@ -40,7 +41,10 @@ export type Env = {
 	art: any, -- IconArt's env: rbx, motion, theme, tokens
 }
 
-function MenuIcons.attach(env: Env, opts: { wrap: any, button: any, kite: any?, name: string }): any
+function MenuIcons.attach(
+	env: Env,
+	opts: { wrap: any?, button: any, kite: any?, name: string }
+): any
 	local rbx, UDim2 = env.rbx, env.rbx.UDim2
 	local icon = env.iconArt.new(env.art, env.icons.menu(opts.name))
 	local frame = icon.frame
@@ -51,12 +55,17 @@ function MenuIcons.attach(env: Env, opts: { wrap: any, button: any, kite: any?, 
 		frame.Size = UDim2.fromScale(size.X.Scale * MenuIcons.SAIL, size.Y.Scale * MenuIcons.SAIL)
 	else
 		local g = MenuIcons.GUTTER
-		frame.Position = UDim2.fromScale(g / 2, 0.5) -- device-check: ignore (in the slot's gutter)
-		frame.Size = UDim2.fromScale(g * 0.9, 0.72)
+		-- Inside the button its UIPadding insets the coin too: map the gutter into the rest.
+		local x, w = g / 2, g * 0.9
+		if not opts.wrap then
+			x, w = -x / (1 - g), w / (1 - g)
+		end
+		frame.Position = UDim2.fromScale(x, 0.5) -- device-check: ignore (in the slot's gutter)
+		frame.Size = UDim2.fromScale(w, 0.72)
 		local pad = opts.button:FindFirstChildOfClass("UIPadding") or rbx.Instance.new("UIPadding")
 		pad.PaddingLeft, pad.Parent = rbx.UDim.new(g, 0), opts.button
 	end
-	frame.Parent = opts.wrap
+	frame.Parent = opts.wrap or opts.button
 	return icon
 end
 
