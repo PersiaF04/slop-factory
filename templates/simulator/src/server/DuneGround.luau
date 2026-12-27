@@ -6,6 +6,8 @@
 -- Pure over per-player state; the dune server feeds each 0.1 s poll.
 local DuneGround = {}
 
+DuneGround.MAX_STEP = 25 -- studs one 0.1 s poll can glide: a bigger jump in position is ignored
+
 export type Deps = {
 	event: any, -- the dune event
 	slow: (player: any, factor: number?) -> (), -- scale walk speed, nil restores it
@@ -27,7 +29,8 @@ function DuneGround.new(deps: Deps)
 		pos: any,
 		floor: string,
 		wurmOut: boolean,
-		now: number
+		now: number,
+		life: any?
 	)
 		if slowed[player] and now >= slowed[player] then
 			slowed[player] = nil
@@ -37,14 +40,18 @@ function DuneGround.new(deps: Deps)
 			deps.slow(player, tremor.slow)
 			deps.notify(player, "tremor")
 		end
-		local state: any = runs[player] or { at = nil, run = 0 }
+		local state: any = runs[player] or { at = nil, run = 0, life = life }
 		runs[player] = state
+		if state.life ~= life then -- a respawn: the old body's last spot is no glide
+			state.at, state.run, state.life = nil, 0, life
+		end
 		if floor == "sand" then
 			state.at, state.run = nil, 0
 		elseif floor == "air" then
-			if state.at then
-				state.run += math.sqrt((pos.X - state.at.X) ^ 2 + (pos.Z - state.at.Z) ^ 2)
-			end
+			local step = if state.at
+				then math.sqrt((pos.X - state.at.X) ^ 2 + (pos.Z - state.at.Z) ^ 2)
+				else 0
+			state.run += if step <= DuneGround.MAX_STEP then step else 0 -- that far is no glide
 			state.at = pos
 			local best = deps.best(player, data)
 			if state.run > best then

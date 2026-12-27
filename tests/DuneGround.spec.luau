@@ -41,18 +41,30 @@ return function(t)
 	end)
 	t.test("an airborne run adds up; sand ends it; only a new best moves the step", function()
 		local r = rig()
-		for x = 0, 600, 100 do
-			r.ground.step("a", {}, at(x), "air", false, 0)
+		for x = 0, 600, 20 do
+			r.ground.step("a", {}, at(x), "air", false, 0, "body")
 		end
 		t.expect(r.saved == 600, `{r.saved}`)
-		r.ground.step("a", {}, at(600), "rock", false, 0) -- a mesa: no reset, no distance
-		r.ground.step("a", {}, at(900), "air", false, 0)
-		r.ground.step("a", {}, at(1000), "air", false, 0)
+		r.ground.step("a", {}, at(600), "rock", false, 0, "body") -- a mesa: no reset, no distance
+		for x = 610, 710, 20 do
+			r.ground.step("a", {}, at(x), "air", false, 0, "body")
+		end
 		t.expect(r.saved == 700, "the run goes on from the mesa")
-		r.ground.step("a", {}, at(1000), "sand", false, 0)
-		for x = 1000, 1300, 100 do
-			r.ground.step("a", {}, at(x), "air", false, 0)
+		r.ground.step("a", {}, at(700), "sand", false, 0, "body")
+		for x = 700, 1000, 20 do
+			r.ground.step("a", {}, at(x), "air", false, 0, "body")
 		end
 		t.expect(r.saved == 700, "a shorter run after the sand moves nothing")
+	end)
+	t.test("a respawn or a teleport-sized jump adds nothing to the run", function()
+		local r = rig()
+		for x = 0, 400, 20 do
+			r.ground.step("a", {}, at(x), "air", false, 0, "body")
+		end
+		r.ground.step("a", {}, at(0), "air", false, 0, "new body") -- respawned at the spawn
+		r.ground.step("a", {}, at(20), "air", false, 0, "new body")
+		t.expect(r.saved == 400, `a new life starts a new run: {r.saved}`)
+		r.ground.step("a", {}, at(500), "air", false, 0, "new body")
+		t.expect(r.saved == 400, "480 studs in one poll is no glide")
 	end)
 end
