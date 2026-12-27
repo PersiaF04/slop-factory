@@ -1,7 +1,9 @@
 --!strict
 -- Critter Index (#1177): the collection book's pages. One page per zone holds the critters its
 -- egg hatches (zone-less critters are the first zone's), rarest last; a Gifts page holds the
--- exclusive critters. Pure, so the client draws the book from the inventory the server syncs.
+-- exclusive critters. Pure, so the client draws the book from it and the server pays the
+-- completion bonus from the same rule: every complete zone page adds ZONE_BONUS to the Index
+-- multiplier group (Rules.stack), so a reward chip never shows what the server did not decide.
 --
 --   for _, page in CritterIndex.pages(Config, inventory) do
 --       print(page.name, page.found, page.total, page.complete)
@@ -9,6 +11,7 @@
 
 local CritterIndex = {}
 
+CritterIndex.ZONE_BONUS = 0.1
 CritterIndex.GIFTS = "gifts"
 
 -- Player-facing strings live here so they can be translated (HardcodedUi, #156).
@@ -119,6 +122,41 @@ function CritterIndex.pages(config: any, inventory: { [any]: any }?): { Page }
 		page.complete = page.total > 0 and found == page.total
 	end
 	return pages :: any
+end
+
+-- Complete zone pages (Gifts never counts: a gift is not a hatch goal). No sort or tables per
+-- entry: Rules.stack runs this on every server multiplier read.
+function CritterIndex.complete(config: any, inventory: { [any]: any }?): number
+	local counts, total, found = CritterIndex.counts(inventory), {}, {}
+	for _, zone in config.zones do
+		total[zone.id], found[zone.id] = 0, 0
+	end
+	for _, pet in config.collection.collectibles do
+		local zone = (pet :: any).zone or config.zones[1].id
+		if not (pet :: any).exclusive and total[zone] then
+			total[zone] += 1
+			found[zone] += if counts[pet.id] then 1 else 0
+		end
+	end
+	local n = 0
+	for zone, t in total do
+		n += if t > 0 and found[zone] == t then 1 else 0
+	end
+	return n
+end
+
+-- The Index multiplier group's share from complete zone pages.
+function CritterIndex.bonus(config: any, data: any): number
+	return CritterIndex.complete(config, data and data.inventory) * CritterIndex.ZONE_BONUS
+end
+
+-- The reward chip's line, e.g. "+10% Breeze".
+function CritterIndex.bonusText(config: any): string
+	return string.format(
+		CritterIndex.TEXT.bonus,
+		CritterIndex.ZONE_BONUS * 100,
+		config.train.currency
+	)
 end
 
 return table.freeze(CritterIndex)

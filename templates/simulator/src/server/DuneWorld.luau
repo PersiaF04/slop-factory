@@ -1,9 +1,11 @@
 --!strict
 -- The Endless Dune-Cloud (#1017): the event place's world, all code-built. A golden desert
--- island floats in a starry orange sky with two glowing moons and a ring of cinnamon dust
--- storms; sand dunes hump across it; four rock mesas float above it, each reached by riding
--- a glowing Spice-Wind thermal; the Desert Chosen stands by the spawn. The layout tables are
--- the contract the thermal, chest and Wurm lanes read. Deps are injected so specs run it.
+-- island floats in a starry orange sky with two glowing moons and scattered cinnamon dust
+-- storms; sand dunes hump and curved wind-swept ridges run across it; four layered rock mesas
+-- float above it, each reached by riding a swirling Spice-Wind thermal; the Desert Chosen
+-- stands by the spawn. All of it sits in named folders under the DuneCloud model (Ground,
+-- Dunes, Mesas, Thermals, Horizon, Camp). The layout tables are the contract the thermal,
+-- chest and Wurm lanes read. Deps are injected so specs run it.
 local DuneWorld = {}
 
 DuneWorld.SIZE = 260 -- the island's sand slab, studs square, its top at y = 0
@@ -20,20 +22,48 @@ DuneWorld.THERMALS = {
 }
 DuneWorld.THERMAL_RADIUS = 14
 DuneWorld.NPC = { 14, 0, 14 } -- the Desert Chosen, beside the spawn
+-- Wind-swept dune ridges (centre x, z, arc radius, start angle, crest height): each a curved
+-- crest of RIDGE_SEGMENTS sharp-backed segments, a long windward slope and a steep lee face.
+DuneWorld.RIDGES = {
+	{ 40, 70, 45, 3.6, 10 },
+	{ -75, -60, 40, 0.3, 8 },
+	{ 100, -40, 35, 1.8, 12 },
+	{ -45, 85, 30, 5.0, 7 },
+	{ 10, -80, 35, 1.9, 9 },
+}
+DuneWorld.RIDGE_SEGMENTS = 4
+-- Landmarks out on the sand (x, z): a wrecked kite, a wrecked caravan, the oasis.
+DuneWorld.LANDMARKS = { kite = { -100, 80 }, caravan = { 85, 75 }, oasis = { -100, -100 } }
+DuneWorld.TRAIL = 4 -- sand plumes over the Mega-Wurm's path while the sand rumbles
 
 local GOLD, ROCK, SPICE = { 232, 186, 96 }, { 176, 112, 72 }, { 255, 140, 40 }
 local DUST, MOON, MASK, EYES = { 160, 82, 45 }, { 236, 240, 255 }, { 60, 52, 48 }, { 80, 190, 255 }
+local BAND, SLATE = { 210, 146, 92 }, { 120, 78, 56 } -- a mesa's lighter strata, its dark root
+local WOOD, CLOTH, LEAF, WATER = { 120, 80, 50 }, { 220, 60, 50 }, { 90, 150, 60 }, { 60, 150, 190 }
 
 function DuneWorld.build(rbx: any, into: any, lighting: any): any
 	local v, at, mat = rbx.Vector3.new, rbx.CFrame.new, rbx.Enum.Material
 	local island = rbx.Instance.new("Model")
 	island.Name = "DuneCloud"
 	island.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent -- clients read the thermals
+	-- Every part lands in the group being built (a named Folder or Model), never loose.
+	local here = island
+	local function group(name: string, class: string?, parent: any?): any
+		local g = rbx.Instance.new(class or "Folder")
+		g.Name, g.Parent = name, parent or island
+		here = g
+		return g
+	end
 	local function part(name: string, size: any, where: any, rgb: { number }, material: any): any
 		local p = rbx.Instance.new("Part")
 		p.Name, p.Anchored, p.Size, p.CFrame = name, true, size, where
 		p.Color, p.Material = rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3]), material
-		p.Parent = island
+		p.Parent = here
+		return p
+	end
+	local function disc(name: string, h: number, d: number, x: number, y: number, z: number, rgb, m)
+		local p = part(name, v(h, d, d), at(x, y, z) * rbx.CFrame.Angles(0, 0, math.pi / 2), rgb, m)
+		p.Shape = rbx.Enum.PartType.Cylinder
 		return p
 	end
 	local function ball(name: string, d: number, where: any, rgb: { number }, material: any): any
@@ -41,17 +71,50 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 		p.Shape = rbx.Enum.PartType.Ball
 		return p
 	end
+	group("Ground")
 	part("Sand", v(DuneWorld.SIZE, 8, DuneWorld.SIZE), at(0, -4, 0), GOLD, mat.Sand)
 	ball("Belly", 200, at(0, -104, 0), ROCK, mat.Sandstone) -- its top stays 4 studs under the sand
 	for i = 1, 10 do -- dune humps, half sunk into the slab
 		local a, r = i * 2.4, 30 + (i * 37) % 80
 		ball("Dune", 26 + (i * 13) % 24, at(math.cos(a) * r, -10, math.sin(a) * r), GOLD, mat.Sand)
 	end
+	group("Dunes")
+	for _, ridge in DuneWorld.RIDGES do
+		local step = 23 / ridge[3]
+		for j = 0, DuneWorld.RIDGE_SEGMENTS - 1 do
+			local a, h = ridge[4] + j * step, ridge[5] * (0.7 + 0.3 * math.sin(j * 1.3 + ridge[4]))
+			local crest = at(
+				ridge[1] + math.cos(a) * ridge[3],
+				h / 2 - 1,
+				ridge[2] + math.sin(a) * ridge[3]
+			) * rbx.CFrame.Angles(0, -(a + math.pi / 2), 0)
+			for side, depth in { h * 1.8, h * 0.6 } do -- windward, then the steep lee face
+				local face = part(
+					"Ridge",
+					v(26, h, depth),
+					crest * rbx.CFrame.Angles(0, side * math.pi, 0) * at(0, 0, -depth / 2),
+					GOLD,
+					mat.Sand
+				)
+				face.Shape = rbx.Enum.PartType.Wedge
+			end
+		end
+	end
 	local chests = {}
+	local mesas = group("Mesas")
 	for _, m in DuneWorld.MESAS do
+		-- A layered mesa: a broad top with a rock outcrop, two narrower strata ledges stepping
+		-- in under it (clear of its thermal) and a dark root.
+		local x, y, z = m[1], m[2], m[3]
+		group("Mesa", "Model", mesas)
+		disc("MesaTop", 12, 32, x, y - 6, z, ROCK, mat.Sandstone)
+		disc("Outcrop", 5, 10, x - 7, y + 2.5, z - 6, BAND, mat.Sandstone)
+		disc("Ledge", 10, 22, x + 1, y - 17, z - 1, BAND, mat.Sandstone)
+		disc("Ledge", 10, 14, x - 1, y - 27, z + 1, ROCK, mat.Sandstone)
+		ball("MesaRoot", 14, at(x, y - 33, z), SLATE, mat.Slate)
+		ball("Boulder", 4, at(x - 12, y + 1, z + 7), BAND, mat.Rock)
 		-- A chest model: the box (its prompt), a lid hinged on its back edge, a spice burst.
-		local box = rbx.Instance.new("Model")
-		box.Name, box.Parent = "MesaChest", island
+		local box = group("MesaChest", "Model", here)
 		local chest = part("Chest", v(4, 3, 3), at(m[1] + 6, m[2] + 1.5, m[3] + 4), ROCK, mat.Wood)
 		local lid =
 			part("ChestLid", v(4.2, 1, 3.2), at(m[1] + 6, m[2] + 3.4, m[3] + 4), SPICE, mat.Metal)
@@ -69,15 +132,10 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 			chests,
 			{ box = chest, lid = lid, shut = lid.CFrame, open = open, burst = burst }
 		)
-		local top = part("Mesa", v(12, 32, 32), at(m[1], m[2] - 6, m[3]), ROCK, mat.Sandstone)
-		top.Shape = rbx.Enum.PartType.Cylinder
-		top.CFrame = at(m[1], m[2] - 6, m[3]) * rbx.CFrame.Angles(0, 0, math.pi / 2)
-		ball("MesaRoot", 22, at(m[1], m[2] - 18, m[3]), ROCK, mat.Slate)
 	end
 	-- Spice-Wind thermals: an invisible trigger column (the kite client and the server read its
 	-- size and `Top`) carrying a rising spice-dust emitter and three ribbons twisting up it.
-	local thermals = rbx.Instance.new("Folder")
-	thermals.Name, thermals.Parent = "Thermals", island
+	local thermals = group("Thermals")
 	local spice, dust =
 		rbx.Color3.fromRGB(SPICE[1], SPICE[2], SPICE[3]), rbx.Color3.fromRGB(255, 214, 150)
 	for _, th in DuneWorld.THERMALS do
@@ -139,17 +197,107 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 			end
 		end
 	end
+	-- Landmarks: a reason to cross the sand, each a named Model.
+	local landmarks, A = group("Landmarks"), rbx.CFrame.Angles
+	local k = DuneWorld.LANDMARKS.kite -- a crashed kite: a tilted sail, crossed spars, its tail
+	group("WreckedKite", "Model", landmarks)
+	local sail = at(k[1], 3, k[2]) * A(0.5, 0.6, 0)
+	part("Sail", v(0.6, 16, 16), sail * A(math.pi / 4, 0, 0), CLOTH, mat.Fabric)
+	for _, spar in { A(0, 0, math.pi / 2), A(0, math.pi / 2, 0) } do
+		part("Spar", v(23, 0.8, 0.8), sail * spar, WOOD, mat.Wood).Shape =
+			rbx.Enum.PartType.Cylinder
+	end
+	for j = 1, 4 do
+		part(
+			"Bow",
+			v(1.2, 0.4, 2.4),
+			at(k[1] + 6 + j * 4, 0.2, k[2] + 4 + math.sin(j) * 3) * A(0, j, 0),
+			SPICE,
+			mat.Fabric
+		)
+	end
+	local c = DuneWorld.LANDMARKS.caravan -- a caravan half sunk: wagon, canopy, wheels, crates
+	group("Caravan", "Model", landmarks)
+	local wagon = at(c[1], 2, c[2]) * A(0, 0.4, 0.2)
+	part("Wagon", v(10, 5, 6), wagon, WOOD, mat.WoodPlanks)
+	part("Canopy", v(10, 6, 6), wagon * at(0, 2.5, 0), GOLD, mat.Fabric).Shape =
+		rbx.Enum.PartType.Cylinder
+	for side = -1, 1, 2 do
+		local wheel = part(
+			"Wheel",
+			v(0.8, 4, 4),
+			wagon * at(side * 3, -0.5, 3.2) * A(0, math.pi / 2, 0),
+			WOOD,
+			mat.Wood
+		)
+		wheel.Shape = rbx.Enum.PartType.Cylinder
+	end
+	disc("Wheel", 0.8, 4, c[1] - 8, 0.4, c[2] - 3, WOOD, mat.Wood)
+	part(
+		"Crate",
+		v(2.5, 2.5, 2.5),
+		at(c[1] + 7, 1.2, c[2] - 4) * A(0, 0.7, 0),
+		WOOD,
+		mat.WoodPlanks
+	)
+	part("Crate", v(2, 2, 2), at(c[1] + 6, 1, c[2] + 5) * A(0.3, 0.2, 0), WOOD, mat.WoodPlanks)
+	local o = DuneWorld.LANDMARKS.oasis -- the oasis: a pool in a grass ring under three palms
+	group("Oasis", "Model", landmarks)
+	disc("Grass", 0.4, 30, o[1], 0.2, o[2], LEAF, mat.Grass)
+	local pool = disc("Pool", 0.4, 20, o[1], 0.45, o[2], WATER, mat.Glass)
+	pool.Transparency, pool.Reflectance = 0.2, 0.25
+	for j = 1, 3 do
+		local a = j * 2.1
+		local trunk = at(o[1] + math.cos(a) * 12, 7, o[2] + math.sin(a) * 12)
+			* A(0.2 * math.sin(a), 0, -0.2 * math.cos(a))
+		part("Trunk", v(1.4, 14, 1.4), trunk, WOOD, mat.Wood)
+		for f = 0, 1 do
+			part(
+				"Frond",
+				v(11, 0.4, 2.2),
+				trunk * at(0, 7, 0) * A(0, f * math.pi / 2 + a, 0.15),
+				LEAF,
+				mat.Grass
+			)
+		end
+	end
+	ball("Rock", 5, at(o[1] + 14, 0.5, o[2] - 4), BAND, mat.Rock)
+	-- The Mega-Wurm's trail: hidden plume points the dune server walks along its path.
+	local trail = {}
+	group("WurmTrail")
+	for _ = 1, DuneWorld.TRAIL do
+		local burrow = part("Burrow", v(1, 1, 1), at(0, -50, 0), GOLD, mat.Sand)
+		burrow.Transparency, burrow.CanCollide, burrow.CanQuery, burrow.CanTouch =
+			1, false, false, false
+		local plume = rbx.Instance.new("ParticleEmitter")
+		plume.Name, plume.Enabled, plume.Rate = "SandPlume", false, 40
+		plume.Color = rbx.ColorSequence.new(rbx.Color3.fromRGB(GOLD[1], GOLD[2], GOLD[3]))
+		plume.Size = rbx.NumberSequence.new(2, 7)
+		plume.Transparency = rbx.NumberSequence.new(0.2, 1)
+		plume.Lifetime, plume.Speed = rbx.NumberRange.new(1, 2), rbx.NumberRange.new(10, 18)
+		plume.SpreadAngle, plume.Acceleration = rbx.Vector2.new(35, 35), v(0, -14, 0)
+		plume.Parent = burrow
+		table.insert(trail, { part = burrow, plume = plume })
+	end
+	group("Horizon")
 	ball("Moon", 120, at(400, 500, -700), MOON, mat.Neon)
 	ball("Moon", 70, at(-600, 350, -500), SPICE, mat.Neon)
-	for i = 1, 8 do -- the cinnamon dust storms circling the island
-		local a = i * math.pi / 4
-		local storm =
-			ball("DustStorm", 90, at(math.cos(a) * 230, 10, math.sin(a) * 230), DUST, mat.Sand)
+	for i = 1, 8 do -- the cinnamon dust storms, scattered round the island at odd heights
+		local a, r = i * 2.4, 210 + (i * 53) % 60
+		local storm = ball(
+			"DustStorm",
+			90,
+			at(math.cos(a) * r, (i * 17) % 40 - 10, math.sin(a) * r),
+			DUST,
+			mat.Sand
+		)
 		storm.CanCollide, storm.CanQuery, storm.Transparency = false, false, 0.55
 	end
 	-- The Desert Chosen: a robed figure in a futuristic desert mask with glowing blue eyes.
+	local camp = group("Camp")
+	group("DesertChosen", "Model", camp)
 	local n = DuneWorld.NPC
-	local npc = part("DesertChosen", v(3, 6, 3), at(n[1], 3, n[3]), DUST, mat.Fabric)
+	local npc = part("Robe", v(3, 6, 3), at(n[1], 3, n[3]), DUST, mat.Fabric)
 	part("Mask", v(2.4, 2.4, 2.4), at(n[1], 7.2, n[3]), MASK, mat.Metal)
 	for side = -1, 1, 2 do
 		ball("Eye", 0.6, at(n[1] + side * 0.5, 7.4, n[3] - 1.2), EYES, mat.Neon)
@@ -157,7 +305,7 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 	local spawn = rbx.Instance.new("SpawnLocation")
 	spawn.Name, spawn.Anchored, spawn.Size, spawn.CFrame =
 		"Spawn", true, v(10, 1, 10), at(0, 0.5, 0)
-	spawn.Neutral, spawn.Parent = true, island
+	spawn.Neutral, spawn.Parent = true, camp
 	island.Parent = into
 
 	lighting.ClockTime, lighting.Brightness = 19.2, 2 -- a dusky sky the stars show through
@@ -172,7 +320,7 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 	local warm = rbx.Instance.new("ColorCorrectionEffect")
 	warm.Name, warm.TintColor = "HeatTint", rbx.Color3.fromRGB(255, 236, 214)
 	warm.Saturation, warm.Contrast, warm.Parent = 0.12, 0.06, lighting
-	return { island = island, npc = npc, spawn = spawn, chests = chests }
+	return { island = island, npc = npc, spawn = spawn, chests = chests, trail = trail }
 end
 
 return DuneWorld
