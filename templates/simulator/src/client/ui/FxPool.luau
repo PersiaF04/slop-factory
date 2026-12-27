@@ -9,6 +9,7 @@
 --   fx.release(hl)                                     -- back to the pool for the next one
 --   local vp = fx.lease("viewport")                    -- the ONE live ViewportFrame, or nil
 --   fx.coins(fx.centre(chest), fx.centre(counter), { count = 6, image = icon, done = bump })
+--   fx.coins(from, to, { count = 6, disc = Tokens.base.premium })  -- paper diamonds, no image
 --   fx.pop(kite.PrimaryPart, Text.format(...))          -- a rising "+N" over a part
 --
 -- Budget (FxPool.BUDGET): <= 8 coins and <= 8 particles a burst, 1 live ViewportFrame,
@@ -116,7 +117,7 @@ function FxPool.new(env: Env)
 	function fx.coins(
 		from: any,
 		to: any,
-		o: { count: number, image: string, done: (() -> ())? }
+		o: { count: number, image: string?, disc: string?, done: (() -> ())? }
 	): number
 		local r, layer, delay = env.rbx :: any, (env.layer :: any)(), env.delay :: any
 		local n = if env.motion.enabled()
@@ -130,7 +131,22 @@ function FxPool.new(env: Env)
 		for i = 1, n do
 			local coin = assert(fx.lease("image"), "FxPool: image has no cap")
 			coin.Image, coin.BackgroundTransparency, coin.AnchorPoint =
-				o.image, 1, r.Vector2.new(0.5, 0.5)
+				o.image or "", if o.disc then 0 else 1, r.Vector2.new(0.5, 0.5)
+			-- `disc` (#1176): no image, a paper-confetti diamond of that colour with an ink edge.
+			local edge = coin:FindFirstChild("Edge")
+			if o.disc and not edge then
+				edge = env.Instance.new("UIStroke")
+				edge.Name, edge.Parent = "Edge", coin
+			end
+			if edge then
+				edge.Enabled = o.disc ~= nil
+			end
+			if o.disc then
+				coin.BackgroundColor3 = r.Color3.fromHex(o.disc)
+				edge.Color, edge.Thickness =
+					r.Color3.fromHex(env.theme.base.ink), env.theme.stroke.regular
+			end
+			coin.Rotation = if o.disc then 45 else 0
 			coin.Size = r.UDim2.fromScale(0.07, 0.07) -- device-check: ignore (a decorative coin, not HUD layout)
 			coin.SizeConstraint = r.Enum.SizeConstraint.RelativeYY -- a square 7% of the screen height
 			coin.Position, coin.ZIndex, coin.Parent = at(from), 10, layer

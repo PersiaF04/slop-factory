@@ -305,4 +305,17 @@ return function(t)
 		r.handlers.EquipEventKite(r.who, r.data, "thopter")
 		t.expect(r.who:GetAttribute("EventKite") == "thopter" and r.data.currencies.Spice == 0)
 	end)
+	t.test("init.server hands the dune server every engine global it builds with", function()
+		local fs = require("@lune/fs")
+		local init = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local from = string.find(init, "require(script.Dune).start({", 1, true)
+		local block = string.match(init, "rbx = (%b{})", from)
+		for _, file in { "Dune", "DuneWorld", "DuneLoot", "DuneGround", "DuneQuests", "Wurm" } do
+			local source = fs.readFile(`templates/simulator/src/server/{file}.luau`)
+			for name in string.gmatch(source, "rbx%.([%u][%w]*)") do
+				local passed = string.find(block, `{name} = {name},`, 1, true)
+				t.expect(passed, `{file} uses rbx.{name}, which init.server never passes`)
+			end
+		end
+	end)
 end
