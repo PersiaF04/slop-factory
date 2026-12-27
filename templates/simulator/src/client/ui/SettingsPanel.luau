@@ -88,7 +88,7 @@ function SettingsPanel.mount(env: Env, opts: Opts): any
 			words = words,
 		}),
 	}
-	local reset = SettingsControls.action(env, {
+	SettingsControls.action(env, {
 		parent = root,
 		order = 5,
 		key = "resetCamera",
@@ -98,7 +98,7 @@ function SettingsPanel.mount(env: Env, opts: Opts): any
 
 	return table.freeze({
 		root = root,
-		first = reset,
+		first = sliders.music.row:FindFirstChild("Rail"), -- a pad lands on the top control
 		apply = function(settings: any)
 			sliders.music.show(settings.music)
 			sliders.sfx.show(settings.sfx)

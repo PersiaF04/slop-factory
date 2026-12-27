@@ -198,6 +198,7 @@ local env = {
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
+	settingsPanel = nil :: any, -- the Settings card's sliders and toggles, mounted below (#1567)
 	fx = require(script.ui.FxPool).new({
 		Instance = Instance,
 		motion = motion,
@@ -280,6 +281,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
 		env.access.sync(next)
 		env.effectsRow.apply(next)
+		env.settingsPanel.apply(next) -- #1567: the sliders and toggles echo the saved values
 	end
 end)
 env.access =
@@ -297,6 +299,28 @@ env.effectsRow = require(script.ui.EffectsRow).mount({
 })
 access.sync(settings)
 env.effectsRow.apply(settings)
+-- Settings controls (#1567): volume sliders, kite toggles and reset camera ride the same
+-- SetAccessibility intent; the sync echo above keeps them honest. env.rbx carries every
+-- global the rows read; a gamepad lands on the first control when the card opens (below).
+env.settingsPanel = require(script.ui.SettingsPanel).mount({
+	parent = access.root,
+	rbx = env.rbx,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	phone = Device.read().smallScreen,
+	uis = game:GetService("UserInputService"),
+	send = function(key: string, value: any)
+		remotes.SetAccessibility:FireServer(key, value)
+	end,
+	resetCamera = function() -- back to the default follow camera
+		local cam, char = workspace.CurrentCamera, player.Character
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		if cam and humanoid then
+			cam.CameraType = Enum.CameraType.Custom
+			cam.CameraSubject = humanoid
+		end
+	end,
+})
+env.settingsPanel.apply(settings)
 -- Feedback's bursts spend FxPool's particle budget; its punch and bounce follow Motion (#1146).
 Feedback.use({ particles = env.fx.particles, enabled = motion.enabled })
 
@@ -3561,6 +3585,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				(title :: any).LayoutOrder = -1
 			end
 			roots.settings = settingsCard
+			-- A gamepad lands on the Settings card's first control when the menu opens it (#1567).
+			card:GetPropertyChangedSignal("Visible"):Connect(function()
+				if card.Visible and Device.read().gamepad and env.settingsPanel then
+					game:GetService("GuiService").SelectedObject = env.settingsPanel.first
+				end
+			end)
 			-- Codes: the code box lives at the foot of the Perks card; this row jumps straight to it.
 			local codesRow = make("Frame", {
 				Size = UDim2.new(1, 0, 0, 48),
