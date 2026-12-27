@@ -9,12 +9,19 @@ export type Deps = {
 	rules: any,
 	slots: any,
 	remotes: any,
+	theme: any, -- shared/Theme: the #1132 tokens, fonts and sizes
+	phone: boolean?,
 	fit: (node: any, slot: any, i: number?) -> (),
 	bind: (button: any, fn: () -> ()) -> (),
 }
 
 function DuneCards.start(deps: Deps): any
 	local rbx, text, UDim2 = deps.rbx, deps.rules.DUNE_TEXT, deps.rbx.UDim2
+	local theme = deps.theme
+	local tokens = theme.base
+	local function hex(token: string): any
+		return rbx.Color3.fromHex(tokens[token])
+	end
 	local self = {}
 
 	-- The cards draw on their own ScreenGui over the HUD (#1164), Sibling-ordered so a card's
@@ -36,10 +43,10 @@ function DuneCards.start(deps: Deps): any
 	function self.card(name: string): any
 		local frame = rbx.Instance.new("ScrollingFrame")
 		frame.Name, frame.Visible, frame.ScrollBarThickness = name, false, 6
-		frame.BackgroundColor3, frame.BackgroundTransparency = rbx.Color3.fromHex("#f3e3c3"), 0
+		frame.BackgroundColor3, frame.BackgroundTransparency = hex("paper"), 0
 		frame.ZIndex, frame.Active, frame.ClipsDescendants = 2, true, true -- over the backdrop
 		frame.ScrollingDirection = rbx.Enum.ScrollingDirection.Y
-		frame.ScrollBarImageColor3 = rbx.Color3.fromHex("#8c5a2b")
+		frame.ScrollBarImageColor3 = hex("kraft")
 		frame.VerticalScrollBarInset = rbx.Enum.ScrollBarInset.ScrollBar
 		frame.AutomaticCanvasSize = rbx.Enum.AutomaticSize.Y
 		frame.CanvasSize = UDim2.fromScale(0, 0) -- grows with its rows
@@ -54,7 +61,7 @@ function DuneCards.start(deps: Deps): any
 		local corner = rbx.Instance.new("UICorner")
 		corner.CornerRadius, corner.Parent = rbx.UDim.new(0, 14), frame
 		local edge = rbx.Instance.new("UIStroke")
-		edge.Color, edge.Thickness = rbx.Color3.fromHex("#5a3a1e"), 3
+		edge.Color, edge.Thickness = hex("ink"), theme.stroke.bold
 		edge.ApplyStrokeMode, edge.Parent = rbx.Enum.ApplyStrokeMode.Border, frame
 		local cap = rbx.Instance.new("UISizeConstraint") -- never sprawls on a tablet or desktop
 		cap.MaxSize, cap.Parent = rbx.Vector2.new(520, 2000), frame
@@ -62,7 +69,7 @@ function DuneCards.start(deps: Deps): any
 		frame.Parent = gui
 		self.row(frame, 0, "", text.close, function()
 			self.toggle(frame, false)
-		end).Name =
+		end, { role = "close" }).Name =
 			"Close"
 		return frame
 	end
@@ -80,7 +87,18 @@ function DuneCards.start(deps: Deps): any
 		end
 	end)
 	-- A row: wrapped 16 pt text and, when `action` is given, a 44 pt button on its right.
-	function self.row(frame: any, i: number, line: string, action: string?, fn: (() -> ())?): any
+	-- A row: wrapped body text and, when `action` is given, a 44 pt button on its right in a
+	-- token role (`look.role`: accent by default; buy, skyDeep, close, kraft). `look.tag` puts a
+	-- rarity word on a `look.tagOn` token chip at the left; `look.heading` sets a section title.
+	function self.row(
+		frame: any,
+		i: number,
+		line: string,
+		action: string?,
+		fn: (() -> ())?,
+		look: any?
+	): any
+		local style = look or {}
 		local row = rbx.Instance.new("Frame")
 		row.Name, row.LayoutOrder, row.BackgroundTransparency = `Row{i}`, i, 1
 		row.Size, row.AutomaticSize = UDim2.new(1, 0, 0, 48), rbx.Enum.AutomaticSize.Y
@@ -91,22 +109,40 @@ function DuneCards.start(deps: Deps): any
 		if action then
 			words.Size = UDim2.new(0.7, 0, 0, 44)
 		end
+		local role = if style.heading then "heading" else "body"
 		words.AutomaticSize = rbx.Enum.AutomaticSize.Y
-		words.TextSize, words.Text = 16, line
-		words.TextColor3, words.Font = rbx.Color3.fromHex("#3b2414"), rbx.Enum.Font.FredokaOne
+		words.TextSize, words.Text = theme.size(role, deps.phone), line
+		words.TextColor3, words.FontFace = hex("ink"), theme.font(role, rbx.Font, rbx.Enum)
 		words.TextXAlignment = rbx.Enum.TextXAlignment.Left -- inside the card's padding
 		words.TextYAlignment = rbx.Enum.TextYAlignment.Center
 		words.Parent = row
+		if style.tag then -- the rarity word on its colour, never colour alone
+			local tag = rbx.Instance.new("TextLabel")
+			tag.Name, tag.Text, tag.BackgroundColor3 = "Tag", style.tag, hex(style.tagOn or "kraft")
+			tag.TextColor3 = rbx.Color3.fromHex(theme.textOn(tokens, style.tagOn or "kraft"))
+			tag.FontFace = theme.font("label", rbx.Font, rbx.Enum)
+			tag.TextSize, tag.Size = theme.size("label", deps.phone), UDim2.new(0.2, 0, 0, 28)
+			tag.Position = UDim2.new(0, 0, 0, 8) -- device-check: ignore (inside a card row, not a HUD slot)
+			local pill = rbx.Instance.new("UICorner")
+			pill.CornerRadius, pill.Parent = rbx.UDim.new(1, 0), tag
+			tag.Parent = row
+			words.Size = UDim2.new(if action then 0.48 else 0.78, 0, 0, 44) -- device-check: ignore (Scale set by the tag)
+			words.Position = UDim2.new(0.22, 0, 0, 0) -- device-check: ignore (after the tag)
+		end
 		if action then
+			local surface = style.role or "accent"
 			local b = rbx.Instance.new("TextButton")
-			b.Name, b.Text, b.TextSize, b.Font = "Action", action, 18, rbx.Enum.Font.FredokaOne
+			b.Text = action
+			b.Name = "Action"
+			b.FontFace, b.TextSize =
+				theme.font("label", rbx.Font, rbx.Enum), theme.size("label", deps.phone)
 			b.Size, b.AutoButtonColor = UDim2.new(0.28, 0, 0, 44), true
 			b.AnchorPoint = rbx.Vector2.new(1, 0) -- the row's right edge
 			b.Position = UDim2.new(1, 0, 0, 2) -- device-check: ignore (inside a card row, not a HUD slot)
 			local round = rbx.Instance.new("UICorner")
-			round.CornerRadius, round.Parent = rbx.UDim.new(0, 10), b
-			b.BackgroundColor3, b.TextColor3 =
-				rbx.Color3.fromHex("#e8590c"), rbx.Color3.new(1, 1, 1)
+			round.CornerRadius, round.Parent = rbx.UDim.new(0, theme.radius.small), b
+			b.BackgroundColor3 = hex(surface)
+			b.TextColor3 = rbx.Color3.fromHex(theme.textOn(tokens, surface))
 			b.Parent = row
 			if fn then
 				deps.bind(b, fn)
