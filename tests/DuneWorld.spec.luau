@@ -87,7 +87,10 @@ return function(t)
 			)
 			t.expect(count.Sky == 1 and count.Atmosphere == 1 and lighting.ClockTime > 18)
 			t.expect(count.HeatTint == 1, "a warm heat-haze tint")
-			local sights = count.WreckedKite == 1 and count.Caravan == 1 and count.Pool == 1
+			local sights = count.WreckedKite == 1
+				and count.Caravan == 1
+				and count.Trunk == 3
+				and count.Harvester == 1
 			t.expect(sights and count.SandPlume == DuneWorld.TRAIL, "landmarks, the Wurm's trail")
 			t.expect(count.SpiceDust == #DuneWorld.THERMALS, "a dust emitter in every column")
 			t.expect(count.Ribbon == 6 * #DuneWorld.THERMALS, "three helix ribbons, two Beams each")
@@ -174,16 +177,102 @@ return function(t)
 		end
 		t.expect(-low >= DuneWorld.SIZE * 0.75 and high >= DuneWorld.SIZE * 0.75, "to the haze")
 		t.expect(DuneWorld.SIZE >= 2000, "a desert about 2,000 studs across")
-		local n = DuneWorld.NPC
+		local n, L = DuneWorld.NPC, DuneWorld.LANDMARKS
+		local keep = { { 0, 3, 0 }, { n[1], 3, n[3] } } -- the spawn, the NPC and the landmarks
+		for _, spot in { L.kite, L.caravan, L.oasis, L.harvester } do
+			table.insert(keep, { spot[1], 3, spot[2] })
+		end
+		local buttes, water, cut = 0, false, {}
+		for _, f in fills do
+			local a = f.args
+			buttes += if f.kind == "FillCylinder"
+					and a[4] == Enum.Material.Sandstone
+					and a[2] >= 80
+				then 1
+				else 0
+			local spring = f.kind == "FillCylinder" and a[4] == Enum.Material.Water
+			water = water
+				or spring and a[1].Position.X == L.oasis[1] and a[1].Position.Z == L.oasis[2]
+			if f.kind == "FillBlock" and a[3] == Enum.Material.Air then
+				table.insert(cut, a)
+			end
+		end
+		t.expect(buttes >= 5 and water, "the mesa range's buttes and the oasis's water")
+		local th = DuneWorld.THERMALS[14] -- the canyon's thermal and the caravan: in the channel
+		for _, spot in { { th[1], th[2] }, L.caravan } do
+			local open = false
+			for _, a in cut do
+				local inside = a[1]:PointToObjectSpace(roblox.Vector3.new(spot[1], 1, spot[2]))
+				local floor = a[1].Position.Y - a[2].Y / 2
+				open = open
+					or (
+						math.abs(inside.X) < a[2].X / 2 - 8
+						and math.abs(inside.Z) < a[2].Z / 2
+						and floor <= 0
+					)
+			end
+			t.expect(open, `({spot[1]}, {spot[2]}) is not in the canyon channel`)
+		end
 		for _, f in fills do
 			if f.kind == "FillBall" and f.args[3] ~= Enum.Material.Air then
-				for _, spot in { { 0, 3, 0 }, { n[1], 3, n[3] } } do
+				for _, spot in keep do
 					local gap = (f.args[1] - roblox.Vector3.new(spot[1], spot[2], spot[3])).Magnitude
 					t.expect(gap > f.args[2] + 3, `a Terrain dune covers ({spot[1]}, {spot[3]})`)
 				end
 			end
 		end
 	end)
+	t.test(
+		"the Wurm circles inside the breach pit's bowl, its rim rock clear of thermals",
+		function()
+			local WurmPath = require("../templates/simulator/src/shared/WurmPath")
+			local p, pit = DuneWorld.REGIONS.breachPit, DuneWorld.PIT
+			t.expect(
+				WurmPath.CENTRE[1] == p[1] and WurmPath.CENTRE[2] == p[2],
+				"it circles the pit"
+			)
+			local rim = math.sqrt(pit.radius ^ 2 - pit.up ^ 2)
+			for s = 0, 180, 5 do
+				local head = WurmPath.head(3, 1e9 + s)
+				t.expect(
+					math.sqrt((head.X - p[1]) ^ 2 + (head.Z - p[2]) ^ 2) < rim,
+					"inside the rim"
+				)
+				t.expect(DuneWorld.floor(head.X, head.Z) < 0, "over the bowl")
+			end
+			t.expect(
+				DuneWorld.floor(p[1], p[2]) == pit.up - pit.radius and DuneWorld.floor(0, 0) == 0
+			)
+			local roblox = require("@lune/roblox")
+			local rocks = {}
+			local terrain = setmetatable({}, {
+				__index = function(_, kind)
+					return function(_, at, r, m)
+						if kind == "FillBall" and m == Enum.Material.Rock then
+							table.insert(rocks, { at, r })
+						end
+					end
+				end,
+			})
+			local game = roblox.Instance.new("DataModel")
+			DuneWorld.build(
+				roblox,
+				game:GetService("Workspace"),
+				game:GetService("Lighting"),
+				terrain
+			)
+			t.expect(#rocks >= 8, "the rim's rock")
+			for _, rock in rocks do
+				for _, th in DuneWorld.THERMALS do
+					local gap = math.sqrt((rock[1].X - th[1]) ^ 2 + (rock[1].Z - th[2]) ^ 2)
+					t.expect(
+						gap > rock[2] + DuneWorld.THERMAL_RADIUS,
+						"a rim rock in a thermal's foot"
+					)
+				end
+			end
+		end
+	)
 	t.test("thermal glide routes reach every region from the spawn's mesa range", function()
 		local reached = {}
 		for i = 1, 6 do -- the mesa range's columns: a walk from the spawn
