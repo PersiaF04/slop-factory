@@ -517,6 +517,7 @@ local SPECS = {
 	PullBanner = require("./PullBanner.spec"),
 	RareBanner = require("./RareBanner.spec"),
 	MiniMap = require("./MiniMap.spec"),
+	MinigameList = require("./MinigameList.spec"),
 	MapPins = require("./MapPins.spec"),
 	UiMiniMapCard = require("./UiMiniMapCard.spec"),
 	UiCompassStrip = require("./UiCompassStrip.spec"),
