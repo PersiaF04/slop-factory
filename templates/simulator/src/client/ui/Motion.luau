@@ -58,6 +58,13 @@ Motion.HATCH = table.freeze({
 	burst = preset(0.3, "Back", "Out", 1, 0.4), -- the critter pops up from 0.4 to full size
 	linger = preset(1.4, "Linear", "In"), -- how long the reveal stays readable (common tier)
 })
+-- The rebirth ceremony (#1145, shared/RebirthFold plans the beats): the screen folds shut
+-- like a sheet of paper, the new multiplier is stamped on it, then it unfolds.
+Motion.REBIRTH = table.freeze({
+	fold = preset(0.32, "Quad", "In"), -- each half swings shut onto the centre crease
+	stamp = preset(0.22, "Back", "Out", 1, 1.8), -- the stamp slams down from 1.8x
+	unfold = preset(0.36, "Quad", "Out"), -- the halves open back out of the way
+})
 
 -- GuiButton.GuiState -> preset; GuiState covers mouse, touch and gamepad selection alike.
 local STATE = { Press = "press", Hover = "hover", Idle = "rest", NonInteractable = "rest" }
@@ -90,7 +97,8 @@ function Motion.new(env: Env)
 		local p: Preset = assert(
 			(Motion.PRESET :: any)[name]
 				or (Motion.WORLD :: any)[name]
-				or (Motion.HATCH :: any)[name],
+				or (Motion.HATCH :: any)[name]
+				or (Motion.REBIRTH :: any)[name],
 			`Motion: no preset {name}`
 		)
 		local E = env.Enum
@@ -122,7 +130,9 @@ function Motion.new(env: Env)
 
 	-- Run a scale preset on `gui`'s MotionScale (from its `from` scale when it has one).
 	function m.scale(gui: any, name: string): any?
-		local p: Preset = (Motion.PRESET :: any)[name] or (Motion.HATCH :: any)[name]
+		local p: Preset = (Motion.PRESET :: any)[name]
+			or (Motion.HATCH :: any)[name]
+			or (Motion.REBIRTH :: any)[name]
 		assert(p and p.scale, `Motion: {name} is not a scale preset`)
 		local s = m.scaleOf(gui)
 		if p.from and m.enabled() then
