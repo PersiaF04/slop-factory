@@ -18,6 +18,7 @@
         "KiteString": { "$path": "../../templates/simulator/src/shared/KiteString.luau" },
         "RebirthPerks": { "$path": "../../templates/simulator/src/shared/RebirthPerks.luau" },
         "Rules": { "$path": "../../templates/simulator/src/shared/Rules.luau" },
+        "ShopArt": { "$path": "../../templates/simulator/src/shared/ShopArt.luau" },
         "ShopTabs": { "$path": "../../templates/simulator/src/shared/ShopTabs.luau" },
         "Skin": { "$path": "../../templates/simulator/src/shared/Skin.luau" },
         "SkyJourney": { "$path": "../../templates/simulator/src/shared/SkyJourney.luau" },
