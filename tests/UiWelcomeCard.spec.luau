@@ -1,5 +1,6 @@
 -- WelcomeCard (#1187) under the Lune roblox fake: built hidden on the paper panel, played
--- live (count, seal, x2 count, button) and gated (settled at once).
+-- live (count, seal, x2 count, button) and gated (settled at once), one claim per card, and
+-- the server's paid folding it with coins.
 local roblox = require("@lune/roblox")
 local Card = require("../templates/simulator/src/client/ui/WelcomeCard")
 local Parts = require("../templates/simulator/src/client/ui/WelcomeParts")
@@ -8,7 +9,7 @@ local W = require("../templates/simulator/src/shared/WelcomeBack")
 local Theme = require("../templates/simulator/src/shared/Theme")
 
 local function rig(live: boolean)
-	local r = { queue = {}, sets = {} }
+	local r = { queue = {}, sets = {}, coins = 0, tap = nil :: any }
 	local function scaleOf(gui: any)
 		local s = gui:FindFirstChild("MotionScale") or roblox.Instance.new("UIScale")
 		s.Name, s.Parent = "MotionScale", gui
@@ -35,8 +36,18 @@ local function rig(live: boolean)
 	r.card = Card.new({
 		rbx = roblox,
 		motion = motion,
+		fx = {
+			centre = function() end,
+			coins = function()
+				r.coins += 1
+			end,
+		},
 		delay = function(_, fn)
 			table.insert(r.queue, fn)
+		end,
+		connect = function(_, fn)
+			r.tap = fn
+			return nil
 		end,
 		panel = function(title)
 			local env = { rbx = roblox, theme = Theme, close = "X", phone = true }
@@ -62,7 +73,7 @@ return function(t)
 	t.test("live x2: hidden until played, 0, the pay, the seal, then the double", function()
 		local r = rig(true)
 		t.expect(not r.card.root.Visible and not r.card.root:FindFirstChild("Close", true).Visible)
-		r.card.play(W.plan(400, 7200, true, "Double Breeze"))
+		r.card.play(W.plan(400, 7200, true, "Double Breeze"), function() end)
 		local stamp = r.card.root:FindFirstChild("Stamp", true)
 		t.expect(not stamp.Visible and r.card.button.MotionScale.Scale == 0)
 		r.run()
@@ -72,8 +83,29 @@ return function(t)
 
 	t.test("gated: the settled total and the seal at once, no beats", function()
 		local r = rig(false)
-		r.card.play(W.plan(400, 7200, true, "Double Breeze"))
+		r.card.play(W.plan(400, 7200, true, "Double Breeze"), function() end)
 		t.expect(#r.sets == 1 and r.sets[1][1] == 800 and not r.sets[1][2] and #r.queue == 0)
 		t.expect(r.card.root:FindFirstChild("Stamp", true).Visible)
+	end)
+
+	t.test("one claim per card; paid flies coins and folds it, once", function()
+		local r, asks = rig(true), 0
+		r.card.play(W.plan(400, 120, false, nil), function()
+			asks += 1
+		end)
+		r.tap()
+		r.tap()
+		t.expect(r.card.root.Visible, "open until the server answers")
+		r.card.paid(roblox.Vector2.new(10, 10))
+		r.card.paid(nil)
+		t.expect(asks == 1 and not r.card.root.Visible and r.coins == 1, `{asks} {r.coins}`)
+	end)
+
+	t.test("a claim the server never answers folds the card after the wait", function()
+		local r = rig(true)
+		r.card.play(W.plan(400, 120, false, nil), function() end)
+		r.tap()
+		r.run()
+		t.expect(not r.card.root.Visible and r.coins == 0)
 	end)
 end
