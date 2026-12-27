@@ -72,4 +72,25 @@ return function(t)
 		t.expect(f.time < u.time and u.time <= 0.18, "closing is quicker than opening")
 		t.expect(Motion.REBIRTH.panelUnfold == nil and Motion.REBIRTH.panelFold == nil, "unique")
 	end)
+
+	t.test("the client mounts PanelFx on every card, with the sheet's own close", function()
+		local fs = require("@lune/fs")
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local exclusive = string.find(client, "Panels.exclusive(roots", 1, true)
+		local mount = string.find(
+			client,
+			"require(script.ui.PanelFx).mount(env, roots, require(script.ui.PanelSheet).mount(env, roots))",
+			1,
+			true
+		)
+		t.expect(exclusive and mount and mount > exclusive, "mounted after the last root")
+		local view = fs.readFile("templates/simulator/src/client/ui/PanelFx.luau")
+		for name in string.gmatch(view, 'motion%.tween%([^,]+, "(%a+)"') do
+			t.expect((Motion.PRESET :: any)[name], `no Motion preset {name}`)
+		end
+		t.expect(string.find(view, '"panelUnfold" else "panelFold"', 1, true), "both panel presets")
+		t.expect(string.find(view, "Active = true", 1, true), "the scrim sinks world input")
+		local sheet = fs.readFile("templates/simulator/src/client/ui/PanelSheet.luau")
+		t.expect(not string.find(sheet, "Scrim", 1, true), "one scrim: the sheet uses PanelFx's")
+	end)
 end
