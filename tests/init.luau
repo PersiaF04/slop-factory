@@ -51,6 +51,7 @@ local SPECS = {
 	UiStreakCalendar = require("./UiStreakCalendar.spec"),
 	UiPaperIcon = require("./UiPaperIcon.spec"),
 	UiPaperPanel = require("./UiPaperPanel.spec"),
+	UiSettingsSlider = require("./UiSettingsSlider.spec"),
 	ToastStack = require("./ToastStack.spec"),
 	LevelUp = require("./LevelUp.spec"),
 	LevelBar = require("./LevelBar.spec"),
