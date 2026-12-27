@@ -9,11 +9,13 @@ local DuneHud = {}
 export type Deps = {
 	rules: any,
 	slots: any,
-	rbx: any, -- Instance/UDim/Vector2/Color3/Enum
+	rbx: any, -- Instance/UDim/UDim2/Vector2/Color3/Enum/Font
 	remotes: any, -- the Remotes folder (or a fake with WaitForChild)
 	into: any, -- the PlayerGui (or a spec container)
 	balance: () -> number, -- the player's Spice, from leaderstats
 	event: any, -- the dune event: the Wurm's shared clock
+	theme: any, -- shared/Theme: the #1132 paper-craft tokens, fonts and sizes
+	phone: boolean?, -- Device smallScreen: Theme's phone text sizes
 	now: () -> number, -- workspace:GetServerTimeNow()
 	onBalance: (fn: () -> ()) -> (),
 	bind: (button: any, fn: () -> ()) -> (), -- Activated in play, captured in specs
@@ -24,21 +26,34 @@ export type Deps = {
 
 function DuneHud.start(deps: Deps): any
 	local rbx, rules, slots = deps.rbx, deps.rules, deps.slots
-	local Vector2 = rbx.Vector2 -- the device check reads literal `Vector2.new`
+	local Vector2, UDim2 = rbx.Vector2, rbx.UDim2 -- the device checks read these names literally
 	local text = rules.DUNE_TEXT
 	local gui = rbx.Instance.new("ScreenGui")
 	gui.Name, gui.ResetOnSpawn = "DuneUI", false
 	gui.ScreenInsets = rbx.Enum.ScreenInsets.CoreUISafeInsets
 	gui.Parent = deps.into
 
-	local function label(name: string, at: any): any
+	-- A paper chip (#1164): the hub's outlined counter, a rounded pill on a Theme token surface
+	-- with an ink outline and fixed-size text in a Theme role (no TextScaled). Returns the chip;
+	-- its words are the child `Text`.
+	local tokens, theme = deps.theme.base, deps.theme
+	local function chip(name: string, at: any, surface: string, role: string): any
+		local c = rbx.Instance.new("Frame")
+		c.Name, c.BackgroundColor3 = name, rbx.Color3.fromHex(tokens[surface])
+		local corner = rbx.Instance.new("UICorner")
+		corner.CornerRadius, corner.Parent = rbx.UDim.new(1, 0), c
+		local edge = rbx.Instance.new("UIStroke")
+		edge.Color, edge.Thickness = rbx.Color3.fromHex(tokens.ink), theme.stroke.regular
+		edge.ApplyStrokeMode, edge.Parent = rbx.Enum.ApplyStrokeMode.Border, c
 		local l = rbx.Instance.new("TextLabel")
-		l.Name, l.BackgroundTransparency, l.TextScaled = name, 1, true
-		l.TextColor3, l.Font = rbx.Color3.new(1, 1, 1), rbx.Enum.Font.FredokaOne
-		l.TextStrokeTransparency = 0.3
-		deps.fit(l, at)
-		l.Parent = gui
-		return l
+		l.Name, l.BackgroundTransparency, l.ZIndex = "Text", 1, 2 -- over a Fill bar
+		l.Size, l.TextWrapped = UDim2.fromScale(1, 1), true
+		l.FontFace, l.TextSize = theme.font(role, rbx.Font, rbx.Enum), theme.size(role, deps.phone)
+		l.TextColor3 = rbx.Color3.fromHex(theme.textOn(tokens, surface))
+		l.Parent = c
+		deps.fit(c, at)
+		c.Parent = gui
+		return c
 	end
 	local function pill(name: string, at: any, hex: string, i: number?): any
 		local b = rbx.Instance.new("TextButton")
@@ -59,24 +74,34 @@ function DuneHud.start(deps: Deps): any
 		return b
 	end
 
-	local spice = label("Spice", slots.duneBar)
+	local spice = chip("Spice", slots.duneBar, "accent", "number")
 	local function refresh()
-		spice.Text = string.format(text.spice, rules.abbreviate(deps.balance()))
+		spice.Text.Text = string.format(text.spice, rules.abbreviate(deps.balance()))
 	end
 	deps.onBalance(refresh)
 	refresh()
-	local notice = label("Notice", slots.duneNotice)
+	local notice = chip("Notice", slots.duneNotice, "paper", "body")
 	notice.Visible = false
 	local shown = 0
 	local function say(line: string)
-		notice.Text, notice.Visible, shown = line, true, 0
+		notice.Text.Text, notice.Visible, shown = line, true, 0
 	end
 	-- The Mega-Wurm banner: its countdown from the shared clock, HP and outcome from WurmSync.
-	local boss, wurm: any = label("Boss", slots.duneBoss), { phase = "idle", hp = 0, max = 0 }
+	-- A dark timer chip that becomes the HP bar while the Wurm is up: its Fill is the HP left.
+	local boss, wurm: any =
+		chip("Boss", slots.duneBoss, "ink", "label"), { phase = "idle", hp = 0, max = 0 }
+	local fill = rbx.Instance.new("Frame")
+	fill.Name, fill.BackgroundColor3 = "Fill", rbx.Color3.fromHex(tokens.close)
+	local round = rbx.Instance.new("UICorner")
+	round.CornerRadius, round.Parent = rbx.UDim.new(1, 0), fill
+	fill.Parent = boss
 	local function banner()
 		local phase, left = rules.wurm(deps.event, deps.now())
 		local m, s = left // 60, math.floor(left % 60)
-		boss.Text = if phase == "erupt" and wurm.phase == "defeated"
+		local up = phase == "erupt" and wurm.phase ~= "defeated" and (wurm.max or 0) > 0
+		fill.Visible = up
+		fill.Size = UDim2.fromScale(if up then math.clamp(wurm.hp / wurm.max, 0, 1) else 0, 1)
+		boss.Text.Text = if phase == "erupt" and wurm.phase == "defeated"
 			then text.beaten
 			elseif phase == "erupt" then string.format(text.erupt, wurm.hp, wurm.max, m, s)
 			elseif phase == "rumble" then string.format(text.rumble, m, s)
@@ -120,11 +145,11 @@ function DuneHud.start(deps: Deps): any
 	end
 	return {
 		gui = gui,
+		chip = chip,
 		into = deps.into,
 		say = say,
 		tick = tick,
 		pill = pill,
-		label = label,
 		beaten = beaten,
 	}
 end

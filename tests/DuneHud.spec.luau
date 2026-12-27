@@ -7,6 +7,7 @@ local DuneHud = require("../templates/simulator/src/client/DuneHud")
 local Fit = require("../packages/framework/src/device/Fit")
 local Rules = require("../templates/simulator/src/shared/Rules")
 local Slots = require("../templates/simulator/src/shared/Slots")
+local Theme = require("../templates/simulator/src/shared/Theme")
 
 local function rig()
 	local r = { fired = {}, taps = {}, spice = 1234, into = roblox.Instance.new("Folder") }
@@ -29,6 +30,8 @@ local function rig()
 		rules = Rules,
 		slots = Slots,
 		rbx = roblox,
+		theme = Theme,
+		phone = true,
 		remotes = remotes,
 		into = r.into,
 		balance = function()
@@ -56,10 +59,16 @@ return function(t)
 	t.test("the balance mirrors leaderstats and the buttons send intents", function()
 		local r = rig()
 		local gui = r.into:FindFirstChild("DuneUI")
-		t.expect(gui.Spice.Text == string.format(Rules.DUNE_TEXT.spice, "1.2K"), gui.Spice.Text)
+		t.expect(
+			gui.Spice.Text.Text == string.format(Rules.DUNE_TEXT.spice, "1.2K"),
+			gui.Spice.Text.Text
+		)
 		r.spice = 50000
 		r.changed()
-		t.expect(gui.Spice.Text == string.format(Rules.DUNE_TEXT.spice, "50.0K"), gui.Spice.Text)
+		t.expect(
+			gui.Spice.Text.Text == string.format(Rules.DUNE_TEXT.spice, "50.0K"),
+			gui.Spice.Text.Text
+		)
 		t.expect(
 			gui.Train.Text == Rules.DUNE_TEXT.train and gui.Back.Text == Rules.DUNE_TEXT.backShort
 		)
@@ -80,9 +89,9 @@ return function(t)
 	t.test("DuneSync lands thermal and chest pay on the notice line", function()
 		local r = rig()
 		r.syncs.DuneSync("thermal", 50)
-		t.expect(r.into.DuneUI.Notice.Text == string.format(Rules.DUNE_TEXT.thermal, 50))
+		t.expect(r.into.DuneUI.Notice.Text.Text == string.format(Rules.DUNE_TEXT.thermal, 50))
 		r.syncs.DuneSync("chest", 250)
-		t.expect(r.into.DuneUI.Notice.Text == "Mesa chest! +250 Spice")
+		t.expect(r.into.DuneUI.Notice.Text.Text == "Mesa chest! +250 Spice")
 		r.syncs.DuneSync("back", 1) -- a key whose line takes no number never errors
 	end)
 	t.test("the Wurm banner counts down, shows HP, then the win", function()
@@ -90,21 +99,21 @@ return function(t)
 		local boss = r.into.DuneUI.Boss
 		r.now = 1800 * 10 + 70 -- a Wurm surfaced 10 s ago
 		r.syncs.WurmSync({ phase = "erupt", hp = 30, max = 36 })
-		t.expect(boss.Text == "Mega-Wurm! 30/36 HP · 2:50", boss.Text)
+		t.expect(boss.Text.Text == "Mega-Wurm! 30/36 HP · 2:50", boss.Text.Text)
 		r.syncs.WurmSync({ phase = "defeated", hp = 0, max = 36 })
-		t.expect(boss.Text == Rules.DUNE_TEXT.beaten and r.hud.beaten())
+		t.expect(boss.Text.Text == Rules.DUNE_TEXT.beaten and r.hud.beaten())
 		r.now = 1800 * 10 + 30
 		r.hud.tick()
-		t.expect(boss.Text == "The sand rumbles… 0:30", boss.Text)
+		t.expect(boss.Text.Text == "The sand rumbles… 0:30", boss.Text.Text)
 		r.now = 1800 * 10 + 300
 		r.hud.tick()
-		t.expect(boss.Text == "Mega-Wurm in 25:00", boss.Text)
+		t.expect(boss.Text.Text == "Mega-Wurm in 25:00", boss.Text.Text)
 	end)
 	t.test("the notice line steps out after a few seconds", function()
 		local r = rig()
 		r.hud.say("hi")
 		local notice = r.into.DuneUI.Notice
-		t.expect(notice.Visible and notice.Text == "hi")
+		t.expect(notice.Visible and notice.Text.Text == "hi")
 		for _ = 1, 4 do
 			r.hud.tick()
 		end
@@ -141,12 +150,40 @@ return function(t)
 			1,
 			true
 		)
-		t.expect(at and string.find(client, "require(script.DuneHud).start({", at, true), "client")
+		local start = "local hud = require(script.DuneClient).start(player, remotes)"
+		t.expect(at and string.find(client, start, at, true), "client")
+		local dune = fs.readFile("templates/simulator/src/client/DuneClient.luau")
+		t.expect(string.find(dune, "require(script.Parent.DuneHud).start({", 1, true), "its HUD")
 		t.expect(
-			string.find(client, 'remotes:WaitForChild("DuneReady"):FireServer()', 1, true),
+			string.find(dune, 'remotes:WaitForChild("DuneReady"):FireServer()', 1, true),
 			"replay"
 		)
 		local reuse = 'local event = remotes:FindFirstChild(name) or Instance.new("RemoteEvent")'
 		t.expect(string.find(server, reuse, 1, true), "one EventQuestSync, reused")
+	end)
+	-- #1164: paper chips in the #1132 tokens, and the Wurm's chip doubles as its HP bar.
+	t.test("the counter, notice and Wurm chip are outlined Theme chips with fixed text", function()
+		local gui = rig().into.DuneUI
+		for name, surface in { Spice = "accent", Notice = "paper", Boss = "ink" } do
+			local c = gui[name]
+			t.expect(c.BackgroundColor3 == roblox.Color3.fromHex(Theme.base[surface]), name)
+			local edge = c:FindFirstChildOfClass("UIStroke")
+			t.expect(edge and edge.Color == roblox.Color3.fromHex(Theme.base.ink), name)
+			local words = c.Text
+			t.expect(not words.TextScaled and words.TextSize >= 14, `{name}: fixed text`)
+			local ink = roblox.Color3.fromHex(Theme.textOn(Theme.base, surface))
+			t.expect(words.TextColor3 == ink, `{name} reads on its surface`)
+		end
+		t.expect(gui.Spice.Text.TextSize == Theme.size("number", true), "the hub's number role")
+	end)
+	t.test("the Wurm chip fills with the HP left only while it is up", function()
+		local r = rig()
+		local fill = r.into.DuneUI.Boss.Fill
+		t.expect(not fill.Visible, "a timer chip while it sleeps")
+		r.now = 1800 * 10 + 70
+		r.syncs.WurmSync({ phase = "erupt", hp = 27, max = 36 })
+		t.expect(fill.Visible and math.abs(fill.Size.X.Scale - 0.75) < 1e-6, "an HP bar")
+		r.syncs.WurmSync({ phase = "defeated", hp = 0, max = 36 })
+		t.expect(not fill.Visible, "gone once it is beaten")
 	end)
 end

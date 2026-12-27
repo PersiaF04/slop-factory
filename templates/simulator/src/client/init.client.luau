@@ -49,6 +49,9 @@ local Ui = require(ReplicatedStorage.Framework.Ui)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 
+-- Kite strings and tail streamers in every place, the AFK and dune ones too (#1143).
+require(script.KiteWorld).mount(Device)
+
 -- Kite Rush AFK (#972): when spec publish.afkPlaceId names this place the client runs the
 -- island HUD and returns — the main game's panels, remotes and loops stay off.
 if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
@@ -86,86 +89,17 @@ if
 	Rules.eventView(Config, "dune")
 	and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")
 then
-	local stats = player:WaitForChild("leaderstats")
-	local spice = stats:WaitForChild((Rules.eventView(Config, "dune") :: any).event.currency)
 	local dune = (Rules.eventView(Config, "dune") :: any).event
-	local hud = require(script.DuneHud).start({
-		keys = function(name, title, key, pad, fn)
-			Actions.bind(ContextActionService, name, {
-				title = title,
-				keyboard = { key },
-				gamepad = { pad },
-				menu = true, -- the HUD's own pill is the touch button
-			}, function(state)
-				if state == Enum.UserInputState.Begin then
-					fn()
-				end
-			end)
+	local hud = require(script.DuneClient).start(player, remotes)
+	-- Mesa chests glow while full (#1143): a lease-only pool, the same Highlight budget.
+	local still = {
+		enabled = function()
+			return false
 		end,
-		rules = Rules,
-		event = dune,
-		now = function()
-			return workspace:GetServerTimeNow()
-		end,
-		slots = Slots,
-		rbx = { Instance = Instance, UDim = UDim, Vector2 = Vector2, Color3 = Color3, Enum = Enum },
-		remotes = remotes,
-		into = player:WaitForChild("PlayerGui"),
-		balance = function()
-			return spice.Value
-		end,
-		onBalance = function(fn)
-			spice.Changed:Connect(fn)
-		end,
-		bind = function(b, fn)
-			b.Activated:Connect(fn)
-		end,
-		fit = function(node, at, i)
-			Fit.apply(node, at, i)
-		end,
-	})
-	local cards = require(script.DuneCards).start({
-		hud = hud,
-		rbx = {
-			Instance = Instance,
-			UDim = UDim,
-			UDim2 = UDim2,
-			Vector2 = Vector2,
-			Color3 = Color3,
-			Enum = Enum,
-		},
-		rules = Rules,
-		slots = Slots,
-		remotes = remotes,
-		fit = function(node, at, i)
-			Fit.apply(node, at, i)
-		end,
-		bind = function(b, fn)
-			b.Activated:Connect(fn)
-		end,
-	})
-	require(script.DuneStore).start({
-		cards = cards,
-		hud = hud,
-		rules = Rules,
-		event = dune,
-		slots = Slots,
-		remotes = remotes,
-		player = player,
-		onAttr = function(who, attr, fn)
-			who:GetAttributeChangedSignal(attr):Connect(fn)
-		end,
-		bind = function(b, fn)
-			b.Activated:Connect(fn)
-		end,
-	})
-	remotes:WaitForChild("DuneReady"):FireServer() -- every listener is up: replay the state
-	task.spawn(function()
-		while true do
-			task.wait(1)
-			hud.tick()
-		end
-	end)
+	}
+	require(script.WorldGlow).mount(
+		require(script.ui.FxPool).new({ Instance = Instance, motion = still })
+	)
 	-- The Wurm moves locally every frame along the server's own path, only while it erupts.
 	local wurm = require(script.WurmView).new({
 		rbx = {
@@ -255,11 +189,14 @@ local env = {
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
-	reducedMotion = function()
-		return settings.reducedMotion
+	reducedMotion = function() -- the Motion gate: reduced motion (device or setting) or Lite
+		return not motion.enabled()
 	end,
 	motion = motion,
 	layers = layers,
+	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
+	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
+	effectsRow = nil :: any,
 	fx = require(script.ui.FxPool).new({
 		Instance = Instance,
 		motion = motion,
@@ -278,7 +215,12 @@ local env = {
 		end,
 		delay = task.delay,
 	}),
+	kite = require(script.KiteWorld).use(motion), -- env.kite.tug(0..1) on a tap (#1137)
 }
+-- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
+require(script.WindMotes).mount(motion, Device)
+-- Glows on rare critters and claimable chests (#1143), on FxPool's five Highlights.
+require(script.WorldGlow).mount(env.fx)
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
 -- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,
@@ -328,19 +270,40 @@ local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), fu
 	return settings
 end)
 local applyHints = function() end -- set once the goal rail and hint exist
+-- The one AccessibilitySync listener (a join push queued before we connect reaches only the
+-- first): it hands each sync to the panel rows and the Effects row too (#1146).
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 	sfx.sync()
 	applyHints()
+	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
+		env.access.sync(next)
+		env.effectsRow.apply(next)
+	end
 end)
-local access =
+env.access =
 	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
+local access = env.access
+-- Effects: Auto / Full / Lite in the Settings card, resolved into Motion.setLite (#1146).
+env.effectsRow = require(script.ui.EffectsRow).mount({
+	parent = access.root,
+	remotes = remotes,
+	effects = require(ReplicatedStorage.Simulator.Effects),
+	motion = motion,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
+	quality = UserSettings():GetService("UserGameSettings"),
+})
+access.sync(settings)
+env.effectsRow.apply(settings)
+-- Feedback's bursts spend FxPool's particle budget; its punch and bounce follow Motion (#1146).
+Feedback.use({ particles = env.fx.particles, enabled = motion.enabled })
 
 -- A light breeze flutters the menu kites on their strings; a rising GustCombo stiffens it.
 -- Only decorative pieces register — cards never sway. Reduced motion freezes them still.
 if kiteModule then
 	game:GetService("RunService").RenderStepped:Connect(function()
-		if settings.reducedMotion then
+		if not motion.enabled() then -- reduced motion or Effects: Lite (#1146)
 			return
 		end
 		local wind = math.clamp(0.35 + (player:GetAttribute("GustCombo") or 0) / 24, 0, 1)
@@ -430,7 +393,9 @@ end
 -- same look: a dark card, solid coloured buttons, white text, fixed-height rows.
 local function dress(root: GuiObject, hue: string, row: number?)
 	local function one(node: Instance)
-		if node:IsA("TextButton") then
+		if node:FindFirstAncestor("Roulette") then
+			return -- the prize wheel (#1182) keeps its own paper look
+		elseif node:IsA("TextButton") then
 			node.BackgroundColor3, node.BackgroundTransparency = Color3.fromHex(hue), 0
 			node.AutoButtonColor, node.BorderSizePixel = true, 0
 			Ui.ink(env, node, "body")
@@ -474,19 +439,25 @@ end
 -- `section` keeps a refreshed group of rows apart inside one. #852 C dresses each card as
 -- a hanging paper sail — decoration only, so the card and its text never tilt or shift.
 local paperLook = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers") ~= nil
-local cords = {} -- sailDress sway callbacks, one per dressed card
+-- One table, two lists (one top-level local — the chunk is near Luau's 200, see #1157):
+-- cards = sailDress sways per dressed card; pets = CritterCell breath, refilled per refresh.
+local windSways =
+	{ cards = {} :: { (number, number) -> () }, pets = {} :: { (number, number) -> () } }
 -- One loop swings every sail cord on the wind — pull streaks (GustCombo) stir the HUD and
 -- reduced motion stills it live. Cords only: a card's text never moves (#852 C, post-#962).
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local windClock = 0
 		game:GetService("RunService").Heartbeat:Connect(function(dt)
-			if settings.reducedMotion or #cords == 0 then
+			if not motion.enabled() or (#windSways.cards == 0 and #windSways.pets == 0) then
 				return
 			end
 			windClock += dt
 			local wind = 0.35 + (player:GetAttribute("GustCombo") or 0) / 24
-			for _, sway in cords do
+			for _, sway in windSways.cards do
+				sway(windClock, wind)
+			end
+			for _, sway in windSways.pets do
 				sway(windClock, wind)
 			end
 		end)
@@ -559,7 +530,7 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 	}, frame)
 	stack(frame)
 	if paperLook then
-		table.insert(cords, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
+		table.insert(windSways.cards, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
 	end
 	card.Parent = layers.get("Panels") -- over the HUD (#1133)
 	return card, frame
@@ -954,11 +925,18 @@ end
 local trainButton = button("Train", Slots.train, function()
 	if not Config.train.gust then -- Gust Riding pulls instead (below)
 		remotes.Train:FireServer()
+		env.tapWind.tap() -- the swoosh and the kite's tug (#1137); the gain pops below
 	end
 	if (player:GetAttribute("RushAura") or 0) > workspace:GetServerTimeNow() then
 		sfx.play("rushTap") -- the rush winner's goofy tap (#846)
 	end
 end, HUE.train, true) -- silent: players tap Train nonstop
+-- Every tap feels like wind (#1137): pop at the tap, counter pulse, kite tug; client-only.
+env.tapWind = require(script.ui.TapWind).mount(env, {
+	button = trainButton,
+	counter = pillFrames[Config.train.currency],
+	currency = Config.train.currency,
+})
 -- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
 -- PullStart and a release PullRelease; the server judges the timing on its own clock. While a
 -- gust is in its Perfect window the button says so (Gust.cue, display only). Touch holds the
@@ -1219,22 +1197,22 @@ if kiteModule then
 	roots.kites = kiteCard
 	local kiteBody = section(kiteList, 1)
 
-	-- The tier's model in a ViewportFrame, framed to fill it; the kite glyph when a tier has
-	-- no mesh yet, so the row still previews.
-	local function kitePreview(parent: Instance, tier: any): Frame
+	-- The next tier's model in a ViewportFrame, framed to fill it; the kite glyph for the other
+	-- tiers and one with no mesh yet, so every row still previews.
+	local function kitePreview(parent: Instance, tier: any, live: boolean): Frame
 		local frame = make("Frame", {
 			Size = UDim2.new(0, 72, 0.86, 0), -- 72 px in the 84 px row
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 8, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
 			BackgroundTransparency = 1,
 		}, parent)
+		-- FxPool's one live ViewportFrame previews the next kite; the rest show the glyph (#1146).
 		local source = tier.mesh and kiteStore and kiteStore:FindFirstChild(tier.mesh)
-		if source then
-			local view = make(
-				"ViewportFrame",
-				{ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 },
-				frame -- its own row (it was the codes row's Redeem holder, which piled up kites)
-			)
+		local view = source and live and env.fx.lease("viewport")
+		if source and view then
+			view:ClearAllChildren() -- a reused lease keeps its last kite
+			view.Size, view.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+			view.Parent = frame -- its own row (it was the codes row's Redeem holder)
 			local world = make("WorldModel", {}, view)
 			source:Clone().Parent = world
 			local pivot, size = source:GetBoundingBox()
@@ -1276,7 +1254,7 @@ if kiteModule then
 		if state == "later" then
 			row.BackgroundTransparency = 0.55
 		end
-		local preview = kitePreview(row, tier)
+		local preview = kitePreview(row, tier, state == "next")
 		if state == "later" then
 			preview.BackgroundTransparency = 0.4
 		end
@@ -1314,6 +1292,11 @@ if kiteModule then
 	end
 
 	renderKites = function()
+		for _, node in kiteBody:GetDescendants() do -- the live preview goes back to FxPool
+			if node:IsA("ViewportFrame") then
+				env.fx.release(node)
+			end
+		end
 		for _, child in kiteBody:GetChildren() do
 			if child:IsA("GuiObject") then
 				child:Destroy()
@@ -1395,12 +1378,13 @@ task.spawn(function()
 			end
 			if value.Name == Config.train.currency and now > last then
 				session.earned += now - last
+				env.tapWind.gain(now - last) -- the "+N" pop: merged, at the tap (#1137)
 				Feedback.play(
 					gui,
 					"Train",
 					"reward",
 					-- quiet: Breeze comes in every tap (and every second with Auto Train)
-					{ amount = now - last, target = trainButton, settings = settings, quiet = true }
+					{ target = trainButton, settings = settings, quiet = true }
 				)
 			end
 			last = now
@@ -1841,10 +1825,12 @@ end)
 
 -- Index panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
 local petsHeading = heading(petsPanel, 0, "Your critters - tap to equip")
-local pets = section(petsPanel, 1)
+-- #1141: one live preview (the epic's single-viewport budget) above the floating grid.
+local petPreview = section(petsPanel, 1)
+local pets = section(petsPanel, 2)
 grid(pets)
 local items, trade, seenSync = {}, nil, false
-local trading = section(petsPanel, 2)
+local trading = section(petsPanel, 3)
 local theirs = make("TextLabel", {
 	Size = UDim2.new(1, 0, 0, 44),
 	TextScaled = true,
@@ -1869,6 +1855,108 @@ local function refreshPets()
 		worn += if item.equipped then 1 else 0
 	end
 	petsHeading.Text = string.format(Rules.HUD_TEXT.equipped, worn, total)
+	-- #1141: floating CritterCells — dupes counted per critter id, breath via windSways.pets.
+	-- Function-local require: keeps CritterCell off the chunk's 200-register budget (#1157).
+	local CritterCell = require(script.ui.CritterCell)
+	local cellEnv = {
+		rbx = env.rbx,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		phone = Device.read().smallScreen,
+		countText = Rules.HUD_TEXT.copies,
+	}
+	local copies: { [string]: number } = {}
+	for _, item in items do
+		copies[item.id] = (copies[item.id] or 0) + 1
+	end
+	table.clear(windSways.pets)
+	-- The tapped critter spins on a slow turntable; the selected uid rides on a frame
+	-- attribute so it survives re-syncs without spending a chunk local. First equipped
+	-- (else first owned) is the default pick; cells keep the static thumbnail (a ViewportFrame
+	-- per cell would blow the single-viewport budget).
+	local petStore = ReplicatedStorage:FindFirstChild("PetMeshes")
+	local orbitSway: ((number, number) -> ())?
+	local previewView: any = nil -- the leased ViewportFrame (env.fx returns it to the pool)
+	local function renderPreview()
+		if orbitSway then -- the old viewport is gone: stop driving its camera
+			local i = table.find(windSways.pets, orbitSway)
+			if i then
+				table.remove(windSways.pets, i)
+			end
+			orbitSway = nil
+		end
+		if previewView then
+			env.fx.release(previewView)
+			previewView = nil
+		end
+		for _, child in petPreview:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local uid = pets:GetAttribute("SelectedUid") :: any
+		if not (uid and items[uid]) then
+			uid = nil
+			for k, it in items do
+				if it.equipped then
+					uid = k
+					break
+				end
+			end
+			uid = uid or next(items)
+		end
+		local item = uid and items[uid]
+		if not item then
+			return
+		end
+		local name = Rules.petName(Config, item.id)
+		local pet = Rules.pet(Config, item.id)
+		local hex = if pet
+			then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
+			else HUE.pets
+		local source = petStore and petStore:FindFirstChild(item.id)
+		local view = source and env.fx.lease("viewport") or nil -- budget: one live viewport
+		if view then
+			for _, c in view:GetChildren() do -- pooled: drop the last model and camera
+				c:Destroy()
+			end
+			view.Size = UDim2.new(0.4, 0, 0, 110)
+			view.BackgroundTransparency = 1
+			view.Parent = petPreview
+			previewView = view
+			local world = make("WorldModel", {}, view)
+			source:Clone().Parent = world
+			local pivot, size = source:GetBoundingBox()
+			local away = math.max(size.X, size.Y, size.Z)
+			local cam = Instance.new("Camera")
+			cam.Parent = view
+			view.CurrentCamera = cam
+			local orbit = function(t: number, _wind: number)
+				local a = t * 0.9
+				cam.CFrame = CFrame.lookAt(
+					pivot.Position + Vector3.new(math.sin(a) * away, away * 0.5, math.cos(a) * away),
+					pivot.Position
+				)
+			end
+			orbitSway = orbit
+			table.insert(windSways.pets, orbit)
+		else
+			local glyph = make("TextLabel", {
+				Size = UDim2.new(1, 0, 0, 110),
+				BackgroundTransparency = 1,
+				TextScaled = true,
+				TextColor3 = Color3.fromHex(hex),
+			}, petPreview)
+			glyph.Text = string.upper(name:sub(1, 1))
+			make("UITextSizeConstraint", { MaxTextSize = 72 }, glyph)
+		end
+		make("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 24),
+			BackgroundTransparency = 1,
+			TextScaled = true,
+			Text = pet and (name .. " · " .. pet.rarity) or name,
+		}, petPreview)
+	end
+	renderPreview()
 	for uid, item in items do
 		local offered = trade and table.find(trade.mine, uid)
 		local name = Rules.petName(Config, item.id)
@@ -1880,21 +1968,25 @@ local function refreshPets()
 			then "Offered"
 			elseif item.equipped then "Equipped"
 			else (pet and pet.rarity or "")
-		tile(
-			pets,
-			if item.equipped then 0 else 1,
-			name,
-			tag,
-			hex,
-			item.equipped or offered ~= nil,
-			function()
+		local cell, sway = CritterCell.new(cellEnv, {
+			name = name,
+			tag = { hex = hex, word = tag },
+			equipped = item.equipped,
+			favourite = item.form ~= nil or item.enchant ~= nil,
+			count = copies[item.id],
+			onTap = function()
+				pets:SetAttribute("SelectedUid", uid)
+				renderPreview()
 				if not trade then
 					remotes.Equip:FireServer(uid, not item.equipped)
 					return
 				end
 				remotes.TradeOffer:FireServer(Rules.toggleOffer(trade.mine, uid))
-			end
-		)
+			end,
+		})
+		cell.LayoutOrder = if item.equipped then 0 else 1
+		cell.Parent = pets
+		table.insert(windSways.pets, sway)
 	end
 	theirs.Visible, confirm.Parent.Visible, cancel.Parent.Visible =
 		trade ~= nil, trade ~= nil, trade ~= nil
@@ -2118,7 +2210,8 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					seen.pets[item.id], seen.hatched = true, seen.hatched + 1
 				end
 				seen.full, seen.egg = seen.hatched >= Config.inventory.capacity, currentEgg()
-				local shown = GoalRail.step(rail, Rules.goals(Config, seen), 0.1)
+				rail.queue = Rules.goals(Config, seen) -- the Goals board reads the whole queue
+				local shown = GoalRail.step(rail, rail.queue, 0.1)
 				railShown = shown
 				for i, slot in slots do
 					local goal = shown[i]
@@ -2144,8 +2237,44 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local goalsCard, goalsList = list(Rules.SESSION.button, HUE.goals)
 		roots.goals = goalsCard
-		local SESSION_ICONS = { "⚡", "🎯", "🌙" }
-		button(Rules.SESSION.button, Slots.sessionButton, function()
+		-- The Goals board (#1178): the goal queue as paper task cards, ready first, with this
+		-- session's finished goals stamped; Go opens the panel to act in (the server decides).
+		local Board = require(ReplicatedStorage.Simulator.GoalBoard)
+		local tracked = Board.new()
+		local board = require(script.ui.GoalCards).new({
+			rbx = {
+				Instance = Instance,
+				UDim2 = UDim2,
+				UDim = UDim,
+				Vector2 = Vector2,
+				Color3 = Color3,
+				Enum = Enum,
+				Font = Font,
+			},
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			motion = motion,
+			phone = Device.read().smallScreen,
+		}, {
+			text = Rules.GOAL_TEXT,
+			icons = require(ReplicatedStorage.Simulator.GoalIcons),
+			bind = function(b, fn)
+				local c = b.Activated:Connect(function()
+					sfx.play("click")
+					fn()
+				end)
+				return function()
+					c:Disconnect()
+				end
+			end,
+			onGo = function(kind)
+				local panel = Board.OPENS[kind]
+				if panel and roots[panel] then
+					Panels.toggle(roots, panel)
+				end
+			end,
+		})
+		board.frame.Parent = goalsList
+		local function paintGoals()
 			local stats = player:FindFirstChild("leaderstats")
 			local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
 			local seen = { balance = if balance then balance.Value else 0, unlocked = {} }
@@ -2158,28 +2287,22 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				Rules.sessionMilestone(Config, seen),
 				Rules.OFFLINE.cap
 			)
-			for _, child in goalsList:GetChildren() do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
-			heading(goalsList, 1, "Next up")
-			for i, goal in railShown do
-				infoRow(
-					goalsList,
-					1 + i,
-					"🏁",
-					`{goal.horizon}: {goal.text}`,
-					HUE.zone,
-					goal.fill
-				)
-			end
-			heading(goalsList, 20, "This session")
-			for i, line in lines do
-				infoRow(goalsList, 20 + i, SESSION_ICONS[i] or "⭐", line, HUE.goals)
-			end
+			board.render(Board.cards(tracked, rail.queue or {}), lines, os.clock())
+		end
+		button(Rules.SESSION.button, Slots.sessionButton, function()
+			paintGoals()
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
+		-- Stamps are noted while the card is shut; it repaints only while open.
+		task.spawn(function()
+			while true do
+				task.wait(0.25)
+				Board.track(tracked, rail.queue or {})
+				if goalsCard.Visible then
+					paintGoals()
+				end
+			end
+		end)
 
 		-- Free daily spin (#295 come-back hooks): earned by a few minutes of play each server day, shown
 		-- with its odds before the tap; the server rolls and pays, the client only asks and celebrates.
@@ -2196,92 +2319,71 @@ local spinButton = button("", spinRows, function()
 		remotes.Spin:FireServer()
 	end
 end, HUE.spin)
--- The wheel (#888): one paddle per prize fanned from the dial's centre, labelled with its
--- name and odds; the needle spins out with ticks to wherever the server's pick sits.
-local dial = make("Frame", {
-	Size = UDim2.new(1, -16, 0, 170), -- fits with the title, claim and day grid on a 390px phone
-	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.spin, 0.18)),
-}, spinRows)
-make("UICorner", { CornerRadius = UDim.new(0, 12) }, dial)
--- Square, so the paddles, needle and hub below size by Scale and keep the wheel round.
-make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, dial)
+-- The wheel (#1182): a paper-craft roulette (client/ui/SpinWheel), each wedge showing its
+-- prize and odds before the tap; the needle spins out to wherever the server's pick sits.
 local prizes = Rules.SPIN.prizes
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
-		local wheelOdds = DailySpin.rows(prizes)
-		local segHues =
-			{ HUE.spin, HUE.pets, HUE.train, HUE.goals, HUE.egg, HUE.zone, HUE.perks, HUE.shop }
-		for i = 1, #prizes do
-			local angle = (i - 1) * (360 / #prizes)
-			local arm = make("Frame", {
-				Size = UDim2.fromScale(0.105, 0.38),
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
-				Rotation = angle,
-				BackgroundColor3 = Color3.fromHex(segHues[((i - 1) % #segHues) + 1]),
-				BorderSizePixel = 0,
-			}, dial)
-			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, arm)
-			local rad = math.rad(angle)
-			local label = make("TextLabel", {
-				Size = UDim2.fromScale(0.29, 0.125),
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5 + math.sin(rad) * 0.42, 0, 0.5 - math.cos(rad) * 0.42, 0), -- device-check: ignore (inside a slot-placed card)
-				TextScaled = true,
-				Text = wheelOdds[i],
-			}, dial)
-			make("UITextSizeConstraint", { MaxTextSize = 12 }, label)
+		local amounts, odds = {}, DailySpin.rows(prizes)
+		for i, prize in prizes do -- "1.2K" over "8%"
+			amounts[i] = `{Rules.abbreviate(prize.amount)}\n{string.match(odds[i], "%S+$")}`
 		end
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
-	end
-	do -- scoped: frees top-level local registers (Luau allows 200)
-		local needle = make("Frame", {
-			Size = UDim2.fromScale(0.04, 0.9),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
-			BackgroundTransparency = 1,
-		}, dial)
-		make("Frame", {
-			Size = UDim2.new(1, 0, 0.5, 0),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BorderSizePixel = 0,
-		}, needle)
-		make("Frame", {
-			Size = UDim2.new(1, 0, 0.5, 0),
-			Position = UDim2.fromScale(0, 0.5), -- device-check: ignore (inside a slot-placed card)
-			BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.spin, 0.5)),
-			BorderSizePixel = 0,
-		}, needle)
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, needle)
-		local hub = make("Frame", {
-			Size = UDim2.fromScale(0.115, 0.115),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (inside a slot-placed card)
-			BackgroundColor3 = Color3.fromHex(env.theme.outline),
-			BorderSizePixel = 0,
-		}, dial)
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, hub)
+		local paper = { -- the paper-craft wheel and its reveal card share one dependency table
+			rbx = {
+				Instance = Instance,
+				UDim2 = UDim2,
+				UDim = UDim,
+				Vector2 = Vector2,
+				Color3 = Color3,
+				Enum = Enum,
+				Font = Font,
+				NumberSequence = NumberSequence,
+				NumberSequenceKeypoint = NumberSequenceKeypoint,
+			},
+			tokens = require(ReplicatedStorage.Simulator.Theme).base,
+			Theme = require(ReplicatedStorage.Simulator.Theme),
+			Roulette = require(ReplicatedStorage.Simulator.Roulette),
+			motion = motion,
+			phone = Device.read().smallScreen,
+			onStep = function(fn)
+				local c = game:GetService("RunService").PreRender:Connect(fn)
+				return function()
+					c:Disconnect()
+				end
+			end,
+		}
+		local wheel = require(script.ui.SpinWheel).mount({
+			rbx = paper.rbx,
+			tokens = paper.tokens,
+			Theme = paper.Theme,
+			Roulette = paper.Roulette,
+			motion = motion,
+			sfx = sfx,
+			onStep = paper.onStep,
+			wait = task.wait,
+			spawn = task.spawn,
+			clock = os.clock,
+			parent = spinRows,
+			labels = amounts,
+			phone = paper.phone,
+			shown = function()
+				return streakPanel.root.Visible
+			end,
+		})
+		-- The prize reveal (#1182) over everything on the FX layer; Collect closes it.
+		paper.layer, paper.Fit, paper.slot, paper.fx = layers.get("FX"), Fit, Slots.panel, env.fx
+		paper.collect = Rules.SPIN_TEXT.collect
+		paper.focus = function(b: GuiObject) -- a pad lands on Collect
+			if Device.read().gamepad then
+				game:GetService("GuiService").SelectedObject = b
+			end
+		end
+		local reveal = require(script.ui.SpinReveal).mount(paper)
 		local function spinWheel(index: number, done: () -> ())
 			spinning = true
-			local runService = game:GetService("RunService")
-			local from = needle.Rotation
-			local target = from + 4 * 360 + (((index - 1) * (360 / #prizes) - from) % 360)
-			local start, tick = os.clock(), math.floor(from / 45)
-			local conn: RBXScriptConnection? = nil
-			conn = runService.RenderStepped:Connect(function()
-				local t = math.min(1, (os.clock() - start) / 3.5)
-				needle.Rotation = from + (target - from) * (1 - (1 - t) ^ 4)
-				local step = math.floor(needle.Rotation / 45)
-				if step ~= tick then
-					tick = step
-					sfx.play("wheelTick")
-				end
-				if t >= 1 then
-					(conn :: RBXScriptConnection):Disconnect()
-					spinning = false
-					done()
-				end
+			wheel.spin(index, function()
+				spinning = false
+				done()
 			end)
 		end
 		local refreshExtra: (number?) -> ()
@@ -2333,22 +2435,25 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					end
 				end
 				spinWheel(index, function()
-					local jackpot = name == prizes[#prizes].name
-					local kind = if jackpot then "wow" else "reward"
+					local big = index >= #prizes - 1 -- the two rarest wedges
 					sfx.play("wheelWin")
-					Feedback.play(
-						gui,
-						"Spin",
-						kind,
-						{ amount = amount, target = spinButton, settings = settings, quiet = true }
-					)
-					local paid = Config.train.currency
-					note(
-						"spin",
-						string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), paid),
-						nil,
-						4
-					)
+					reveal.show({
+						title = name,
+						amount = string.format(
+							Rules.SPIN_TEXT.prize,
+							Rules.abbreviate(amount),
+							Config.train.currency
+						),
+						hue = paper.Roulette.colours(paper.tokens, #prizes)[index],
+						big = big,
+					}, function() -- Collect: the counter answers (the server paid on the spin)
+						Feedback.play(gui, "Spin", if big then "wow" else "reward", {
+							amount = amount,
+							target = spinButton,
+							settings = settings,
+							quiet = true,
+						})
+					end)
 				end)
 			end)
 
@@ -3212,7 +3317,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					{ target = trainButton, settings = settings, pitch = burst.pitch, quiet = true }
 				Feedback.play(gui, "Perfect", burst.kind, opts)
 				-- The screen-edge wind burst: a white rim that widens as the streak climbs, then fades.
-				local edge = Gust.edge(combo, settings.reducedMotion)
+				local edge = Gust.edge(combo, not motion.enabled())
 				local camera = workspace.CurrentCamera
 				if edge and camera then
 					local view = camera.ViewportSize

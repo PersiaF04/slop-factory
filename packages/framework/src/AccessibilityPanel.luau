@@ -86,8 +86,8 @@ function AccessibilityPanel.rows(
 	return rows
 end
 
--- Mounts under style.gui; returns the root frame, gear, row buttons and applyText(node),
--- which stamps a UITextSizeConstraint at the player's scale on any HUD label and keeps it
+-- Mounts under style.gui; returns the root frame, gear, row buttons, sync(settings) and
+-- applyText(node), which stamps a UITextSizeConstraint at the player's scale on any HUD label and keeps it
 -- updated on every sync.
 function AccessibilityPanel.mount(remotes: any, strings: Strings?, style: Host)
 	local ui = strings or AccessibilityPanel.STRINGS
@@ -188,6 +188,9 @@ function AccessibilityPanel.mount(remotes: any, strings: Strings?, style: Host)
 		gear = gear,
 		buttons = buttons,
 		toggle = toggle,
+		-- Shows synced settings: a host with its own sync listener passes them on, since a
+		-- join push queued before the client connects reaches only the first listener.
+		sync = show,
 		-- Applies Accessibility.textSize to a HUD label; the constraint follows every sync.
 		applyText = function(node: any)
 			local constraint = node:FindFirstChildOfClass("UITextSizeConstraint")
