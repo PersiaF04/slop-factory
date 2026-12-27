@@ -29,6 +29,7 @@
         "ShopArt": { "$path": "../../templates/simulator/src/shared/ShopArt.luau" },
         "ShopTabs": { "$path": "../../templates/simulator/src/shared/ShopTabs.luau" },
         "Skin": { "$path": "../../templates/simulator/src/shared/Skin.luau" },
+        "SkyBands": { "$path": "../../templates/simulator/src/shared/SkyBands.luau" },
         "SkyJourney": { "$path": "../../templates/simulator/src/shared/SkyJourney.luau" },
         "SkyRings": { "$path": "../../templates/simulator/src/shared/SkyRings.luau" },
         "Slots": { "$path": "../../templates/simulator/src/shared/Slots.luau" },
