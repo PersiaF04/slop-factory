@@ -379,6 +379,7 @@ local SPECS = {
 	ShopTabs = require("./ShopTabs.spec"),
 	ShopCard = require("./ShopCard.spec"),
 	ZoneMap = require("./ZoneMap.spec"),
+	Cutscene = require("./Cutscene.spec"),
 	ShopArt = require("./ShopArt.spec"),
 	Icons = require("./Icons.spec"),
 	TextScale = require("./TextScale.spec"),
