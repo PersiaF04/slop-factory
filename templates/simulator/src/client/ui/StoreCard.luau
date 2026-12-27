@@ -1,0 +1,130 @@
+--!strict
+-- StoreCard (#1184): a Robux store card: its PaperIcon emblem, name, benefit and term lines,
+-- a Robux price button (motion.press) and a gold Owned badge. Theme tokens, fixed TextSizes
+-- (no TextScaled) and a fixed row height for the card's ScrollingFrame.
+--   local card = StoreCard.row(env, entry, emblem)   -- { frame, buy, badge, set(owned) }
+
+local PaperIcon = require("./PaperIcon")
+
+local StoreCard = {}
+
+StoreCard.ROW = 104 -- px card height at UIScale 1
+
+export type Env = {
+	rbx: any, -- Instance/UDim2/UDim/Vector2/Color3/ColorSequence/Enum/Font
+	theme: any, -- ReplicatedStorage.Simulator.Theme
+	motion: any, -- env.motion (press, scale)
+	store: any, -- ReplicatedStorage.Simulator.Store (TEXT, priceText)
+	tokens: any?,
+	phone: boolean?,
+}
+
+local function kit(env: Env)
+	local rbx, Theme = env.rbx, env.theme
+	local tokens = env.tokens or Theme.base
+	local UDim2 = rbx.UDim2 -- device-check: ignore (the gate reads literal `UDim2.` after `=`)
+	local k = { rbx = rbx, UDim2 = UDim2, tokens = tokens }
+	function k.make(class: string, props: { [string]: any }, parent: any?): any
+		local o = rbx.Instance.new(class)
+		for key, v in props do
+			o[key] = v
+		end
+		o.Parent = parent
+		return o
+	end
+	function k.skin(o: any, fill: string, radius: number, stroke: number?)
+		o.BackgroundColor3, o.BorderSizePixel = rbx.Color3.fromHex(tokens[fill]), 0
+		k.make("UICorner", { CornerRadius = rbx.UDim.new(0, radius) }, o)
+		if stroke then
+			k.make("UIStroke", {
+				Color = rbx.Color3.fromHex(tokens.ink),
+				Thickness = stroke,
+				ApplyStrokeMode = rbx.Enum.ApplyStrokeMode.Border,
+			}, o)
+		end
+	end
+	function k.text(parent: any, role: string, surface: string, text: string, h: number): any
+		return k.make("TextLabel", {
+			Size = UDim2.new(1, 0, 0, h),
+			BackgroundTransparency = 1,
+			FontFace = Theme.font(role, rbx.Font, rbx.Enum),
+			TextSize = Theme.size(role, env.phone),
+			TextColor3 = rbx.Color3.fromHex(Theme.textOn(tokens, surface)),
+			TextXAlignment = rbx.Enum.TextXAlignment.Left,
+			TextTruncate = rbx.Enum.TextTruncate.AtEnd,
+			TextWrapped = true,
+			Text = text,
+		}, parent)
+	end
+	return k
+end
+
+-- The card body (rows and, later, the hero): emblem left, text column, price button right.
+local function body(env: Env, e: any, emblem: any, surface: string, height: number): any
+	local k, Theme = kit(env), env.theme
+	local UDim2 = k.UDim2
+	local frame = k.make("Frame", { Name = `Store_{e.key}`, Size = UDim2.new(1, 0, 0, height) })
+	k.skin(frame, surface, Theme.radius.large, Theme.stroke.regular)
+	local art = PaperIcon.new({ rbx = env.rbx, theme = Theme, tokens = k.tokens }, emblem)
+	art.AnchorPoint, art.Size = env.rbx.Vector2.new(0, 0.5), UDim2.fromScale(0.78, 0.78)
+	art.SizeConstraint = env.rbx.Enum.SizeConstraint.RelativeYY
+	art.Position = UDim2.new(0, 12, 0.5, 0) -- device-check: ignore (inside a slot-placed card)
+	art.Parent = frame
+	local inset = math.floor(height * 0.78) + 24
+	local column = k.make("Frame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, inset, 0, 10), -- device-check: ignore (inside a slot-placed card)
+		Size = UDim2.new(0.68, -inset, 1, -20),
+	}, frame)
+	k.make("UIListLayout", { SortOrder = env.rbx.Enum.SortOrder.LayoutOrder }, column)
+	local buy = k.make("TextButton", {
+		Name = "Buy",
+		AnchorPoint = env.rbx.Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
+		Size = UDim2.new(0.3, -16, 0, 52),
+		AutoButtonColor = false,
+		FontFace = Theme.font("label", env.rbx.Font, env.rbx.Enum),
+		TextSize = Theme.size("label", env.phone),
+		Text = "",
+	}, frame)
+	k.make("UISizeConstraint", { MaxSize = env.rbx.Vector2.new(160, 52) }, buy)
+	k.skin(buy, "buy", Theme.radius.small, Theme.stroke.regular)
+	env.motion.press(buy)
+	local badge = k.text(frame, "label", "premium", env.store.TEXT.owned, 26)
+	badge.Name, badge.Visible, badge.ZIndex, badge.Rotation = "Owned", false, 5, 6
+	badge.AnchorPoint, badge.Size = env.rbx.Vector2.new(0.5, 0.5), UDim2.new(0.2, 0, 0, 26)
+	badge.Position = UDim2.new(1, -40, 0, 18) -- device-check: ignore (inside a slot-placed card)
+	badge.TextXAlignment, badge.BackgroundTransparency = env.rbx.Enum.TextXAlignment.Center, 0
+	k.skin(badge, "premium", Theme.radius.small, Theme.stroke.regular)
+
+	local card = { frame = frame, buy = buy, badge = badge, column = column, kit = k }
+	-- Owned passes wear the badge and a gold Owned button; pending items read Soon on kraft.
+	function card.set(owned: boolean?)
+		local was = badge.Visible
+		local fill = if e.kind == "pass" and owned
+			then "premium"
+			elseif e.live then "buy"
+			else "kraft"
+		buy.Text = env.store.priceText(e, owned)
+		buy.BackgroundColor3 = env.rbx.Color3.fromHex(k.tokens[fill])
+		buy.TextColor3 = env.rbx.Color3.fromHex(Theme.textOn(k.tokens, fill))
+		badge.Visible = e.kind == "pass" and owned == true
+		if badge.Visible and not was then
+			env.motion.scale(badge, "pulse")
+		end
+	end
+	card.set(false)
+	return card
+end
+
+function StoreCard.row(env: Env, e: any, emblem: any): any
+	local card = body(env, e, emblem, "paper", StoreCard.ROW)
+	local k = card.kit
+	k.text(card.column, "label", "paper", e.name, 24).LayoutOrder = 1
+	k.text(card.column, "body", "paper", e.line, 36).LayoutOrder = 2
+	local term = k.text(card.column, "body", "paper", e.term, 20)
+	term.LayoutOrder, term.TextTransparency = 3, 0.35
+	return card
+end
+
+return table.freeze(StoreCard)
