@@ -63,17 +63,24 @@ local function kit(env: Env)
 end
 
 -- The card body (rows and the hero): emblem left, text column, price button right.
-local function body(env: Env, e: any, emblem: any, surface: string, height: number): any
+local function body(
+	env: Env,
+	e: any,
+	emblem: any,
+	surface: string,
+	height: number,
+	art: number
+): any
 	local k, Theme = kit(env), env.theme
 	local UDim2 = k.UDim2
 	local frame = k.make("Frame", { Name = `Store_{e.key}`, Size = UDim2.new(1, 0, 0, height) })
 	k.skin(frame, surface, Theme.radius.large, Theme.stroke.regular)
-	local art = PaperIcon.new({ rbx = env.rbx, theme = Theme, tokens = k.tokens }, emblem)
-	art.AnchorPoint, art.Size = env.rbx.Vector2.new(0, 0.5), UDim2.fromScale(0.78, 0.78)
-	art.SizeConstraint = env.rbx.Enum.SizeConstraint.RelativeYY
-	art.Position = UDim2.new(0, 12, 0.5, 0) -- device-check: ignore (inside a slot-placed card)
-	art.Parent = frame
-	local inset = math.floor(height * 0.78) + 24
+	local icon = PaperIcon.new({ rbx = env.rbx, theme = Theme, tokens = k.tokens }, emblem)
+	icon.AnchorPoint, icon.Size = env.rbx.Vector2.new(0, 0.5), UDim2.fromScale(art, art)
+	icon.SizeConstraint = env.rbx.Enum.SizeConstraint.RelativeYY
+	icon.Position = UDim2.new(0, 12, 0.5, 0) -- device-check: ignore (inside a slot-placed card)
+	icon.Parent = frame
+	local inset = math.floor(height * art) + 24
 	local column = k.make("Frame", {
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, inset, 0, 10), -- device-check: ignore (inside a slot-placed card)
@@ -121,7 +128,7 @@ local function body(env: Env, e: any, emblem: any, surface: string, height: numb
 end
 
 function StoreCard.row(env: Env, e: any, emblem: any): any
-	local card = body(env, e, emblem, "paper", StoreCard.ROW)
+	local card = body(env, e, emblem, "paper", StoreCard.ROW, 0.78)
 	local k = card.kit
 	k.text(card.column, "label", "paper", e.name, 24).LayoutOrder = 1
 	k.text(card.column, "body", "paper", e.line, 36).LayoutOrder = 2
@@ -144,7 +151,8 @@ end
 
 -- The hero banner: the featured pass on a deep-sky sheet fading to sky, with its ribbon.
 function StoreCard.hero(env: Env, e: any, emblem: any): any
-	local card = body(env, e, emblem, "skyDeep", StoreCard.HERO)
+	-- A smaller emblem keeps the text column wide enough for the name on a 390 px phone.
+	local card = body(env, e, emblem, "skyDeep", StoreCard.HERO, 0.6)
 	local k, rbx = card.kit, env.rbx
 	-- UIGradient multiplies the fill, so the sheet goes white and the gradient carries the
 	-- colour: deep sky easing a little lighter toward the buy button, chalk text still >= 4.5:1.
