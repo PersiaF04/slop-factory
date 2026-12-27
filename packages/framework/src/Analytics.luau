@@ -10,6 +10,7 @@ local Analytics = {}
 Analytics.ONBOARDING = { "Joined", "FirstCollect", "FirstUpgrade", "FirstPurchase", "FirstRebirth" }
 Analytics.CUSTOM = {
 	"Rebirth",
+	"LevelUp",
 	"Purchase",
 	"SessionEnded",
 	"RemoteRejected",
