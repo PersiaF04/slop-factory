@@ -102,4 +102,16 @@ return function(t)
 		)
 		t.expect(glide.speed == 10 and math.abs(glide.sink - 1.4) < 1e-9, "Wurm-Rider sink x0.35")
 	end)
+
+	t.test("a glider in a dune thermal rides it up at the shared lift (#1017)", function()
+		local kites = fs.readFile("games/kite-rush/client/PlayerKites.client.luau")
+		t.expect(
+			string.find(kites, "Rules.inThermal(pos, at.X, at.Z, top, column.Size.Y / 2)", 1, true)
+		)
+		t.expect(string.find(kites, "if updraft(root.Position) then Rules.THERMAL.lift", 1, true))
+		local Rules = require("../templates/simulator/src/shared/Rules")
+		t.expect(Rules.inThermal({ X = 3, Y = 50, Z = 4 }, 0, 0, 60, 5), "inside, below the top")
+		t.expect(not Rules.inThermal({ X = 3, Y = 50, Z = 4.1 }, 0, 0, 60, 5), "just outside")
+		t.expect(not Rules.inThermal({ X = 0, Y = 73, Z = 0 }, 0, 0, 60, 5), "past top + 12")
+	end)
 end

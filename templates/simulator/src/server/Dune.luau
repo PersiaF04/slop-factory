@@ -1,0 +1,287 @@
+--!strict
+-- The dune place (#1017): when publish.eventPlaceIds.dune names this server, init.server runs
+-- Dune.start instead of the main world, as the AFK place runs Afk.start: The Endless Dune-Cloud,
+-- the shared save, flat Cinnamon Spice for training in the wind-storms, the way home. `config`
+-- is the dune view (Rules.eventView). Deps are injected so specs run it under Lune.
+local DuneGround = require("./DuneGround")
+local DuneLoot = require("./DuneLoot")
+local DuneQuests = require("./DuneQuests")
+local DuneWorld = require("./DuneWorld")
+local Wurm = require("./Wurm")
+
+local Dune = {}
+
+export type Deps = {
+	config: any,
+	rules: any,
+	rbx: any,
+	workspace: any,
+	lighting: any,
+	players: any, -- the Players service
+	saves: any,
+	economy: any,
+	eventKites: any, -- the EventKites module, for the owned-kites attribute
+	remote: (name: string, schema: { any }, handler: (Player, any, ...any) -> ()) -> (),
+	event: (name: string) -> any, -- a server -> client RemoteEvent under Remotes
+	teleport: (placeId: number, player: Player) -> (),
+	clock: () -> number,
+	serverNow: () -> number, -- workspace:GetServerTimeNow(): the Wurm path's shared clock
+	placeId: number?,
+	wurmPath: any, -- the shared WurmPath module
+	income: (player: Player, data: any) -> number, -- the player's own Breeze per second
+	eventQuests: any, -- the EventQuests module, run on the dune view by DuneQuests
+	critterEgg: any, -- the CritterEgg module and its EventEgg rules, run on the dune view
+	eventEgg: any,
+	inventory: any,
+	random: () -> number,
+	restricted: (player: Player) -> boolean, -- the paid-random-item gate
+}
+
+function Dune.start(deps: Deps): any
+	local config, rbx = deps.config, deps.rbx
+	local event = config.event
+	local world = DuneWorld.build(rbx, deps.workspace, deps.lighting)
+	local quests = DuneQuests.start({
+		config = config,
+		eventQuests = deps.eventQuests,
+		economy = deps.economy,
+		remote = deps.remote,
+		event = deps.event,
+		income = deps.income,
+		now = os.time,
+	})
+	local progress = quests.progress
+	local lastTrain: { [Player]: number } = {}
+
+	-- Earned Spice: one economy grant, then the earnEvent hook (quests count earnings only).
+	local function pay(player: Player, data: any, amount: number, reason: string): boolean
+		local grant = { currency = event.currency, amount = amount, reason = reason }
+		if amount <= 0 or not deps.economy:apply(player, data, grant) then
+			return false
+		end
+		progress(player, data, "earnEvent", amount)
+		return true
+	end
+
+	local function onPlayerAdded(player: Player)
+		local data = deps.saves.load(player)
+		if not data then
+			return
+		end
+		local stats = rbx.Instance.new("Folder")
+		stats.Name = "leaderstats"
+		for _, currency in config.currencies do
+			local value = rbx.Instance.new("IntValue")
+			value.Name, value.Value = currency, deps.economy:balance(data, currency)
+			value.Parent = stats
+		end
+		stats.Parent = player
+		-- The kite client flies by these, as in the main game.
+		player:SetAttribute("Upgrade", data.upgrade)
+		player:SetAttribute("Rebirths", data.rebirths)
+		player:SetAttribute("EventKite", data.eventKite)
+		player:SetAttribute("EventKites", deps.eventKites.owned(config, data))
+		player:SetAttribute("EventTitle", data.eventTitle)
+		player:SetAttribute("EventHat", data.eventHat)
+		quests.joined(player, data)
+	end
+	-- Thermals and mesa chests: DuneSync tells the HUD what paid ("thermal"/"chest", amount).
+	local sync = deps.event("DuneSync")
+	local loot = DuneLoot.new({
+		config = config,
+		rules = deps.rules,
+		thermals = DuneWorld.THERMALS,
+		radius = DuneWorld.THERMAL_RADIUS,
+		pay = pay,
+		progress = progress,
+		notify = function(player, kind, amount)
+			sync:FireClient(player, kind, amount)
+		end,
+	})
+	-- The Mega-Wurm: WurmSync pushes its state; its pay lands as Spice plus own-income Breeze.
+	local wurmSync = deps.event("WurmSync")
+	local wurm
+	wurm = Wurm.new(config, deps.rules, {
+		players = function()
+			return deps.players:GetPlayers()
+		end,
+		pay = function(player, spice, minutes)
+			local data = deps.saves.get(player)
+			if data then
+				pay(player, data, spice, "Gameplay")
+				local breeze = math.floor(deps.income(player, data) * 60 * minutes)
+				local grant =
+					{ currency = config.train.currency, amount = breeze, reason = "Event" }
+				if breeze > 0 then
+					deps.economy:apply(player, data, grant)
+				end
+				sync:FireClient(player, wurm.state(deps.serverNow()).outcome, spice)
+			end
+		end,
+		placeId = deps.placeId,
+		progress = function(player, kind, amount)
+			local data = deps.saves.get(player)
+			if data then
+				progress(player, data, kind, amount)
+			end
+		end,
+		publish = function(player, state)
+			wurmSync:FireClient(player, state)
+		end,
+	})
+	local reach, every = event.wurm.reach or 8, event.wurm.every
+	-- A ring pass: the server's own ring centres at this instant, airborne players only.
+	local function rings(player: Player, at: any, airborne: boolean, now: number)
+		for i = 1, event.wurm.rings or 4 do
+			local centre = deps.wurmPath.ring(math.floor(now) // every, now, i)
+			local gap = deps.wurmPath.distance(at, centre)
+			if gap <= reach then
+				wurm.hit(player, i, airborne, gap, math.floor(now))
+			end
+		end
+	end
+
+	-- Tremors and the no-sand glide run. A tremor halves the walk speed it finds, then restores.
+	local walk: { [Player]: number } = {}
+	local glideStep = nil
+	for _, q in event.quests or {} do
+		glideStep = if q.kind == "sandGlide" then q.id else glideStep
+	end
+	local ground = DuneGround.new({
+		event = event,
+		slow = function(player, factor)
+			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if humanoid and factor then
+				walk[player] = humanoid.WalkSpeed
+				humanoid.WalkSpeed *= factor
+			elseif humanoid and walk[player] then
+				humanoid.WalkSpeed = walk[player]
+			end
+		end,
+		notify = function(player, kind)
+			sync:FireClient(player, kind, 0)
+		end,
+		progress = progress,
+		best = function(_player, data)
+			return ((data.eventQuests or {}).progress or {})[glideStep] or 0
+		end,
+	})
+
+	-- The Desert Chosen: a prompt that opens the questline card (DuneSync "quests").
+	local talk = rbx.Instance.new("ProximityPrompt")
+	talk.ObjectText, talk.ActionText = deps.rules.DUNE_TEXT.npc, deps.rules.DUNE_TEXT.talk
+	talk.RequiresLineOfSight, talk.MaxActivationDistance = false, 12
+	talk.KeyboardKeyCode, talk.GamepadKeyCode = rbx.Enum.KeyCode.E, rbx.Enum.KeyCode.ButtonX
+	talk.Triggered:Connect(function(player)
+		sync:FireClient(player, "quests", 0)
+	end)
+	talk.Parent = world.npc
+
+	for i, chest in world.chests do
+		local prompt = rbx.Instance.new("ProximityPrompt")
+		prompt.ObjectText, prompt.ActionText = deps.rules.DUNE_TEXT.mesa, deps.rules.DUNE_TEXT.open
+		prompt.RequiresLineOfSight, prompt.MaxActivationDistance = false, 12
+		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = rbx.Enum.KeyCode.E, rbx.Enum.KeyCode.ButtonX
+		prompt.Triggered:Connect(function(player)
+			local data = deps.saves.get(player)
+			if data then
+				loot.open(player, data, i)
+			end
+		end)
+		prompt.Parent = chest
+	end
+	-- The Dune Critter Egg (pity every 25) and the three kites, for earned Spice only, while the
+	-- event runs here. A hatch lands on the notice line by name; no trades run in this place.
+	local function on(): boolean
+		return (deps.rules.event(config, os.time(), deps.placeId))
+	end
+	local egg = deps.critterEgg.new(config, deps.rules, deps.eventEgg, {
+		economy = deps.economy,
+		inventory = deps.inventory,
+		on = on,
+		random = deps.random,
+		held = function()
+			return false
+		end,
+		hatched = function(player, _data, id)
+			sync:FireClient(player, "hatch", (deps.rules.pet(config, id) or {}).name or id)
+		end,
+		sync = function() end,
+		restricted = deps.restricted,
+	})
+	deps.remote("HatchEventEgg", { "boolean" }, egg.hatch)
+	deps.remote("BuyEventKite", { "string(1,40)" }, function(player, data, id)
+		if deps.eventKites.buy(config, deps.economy, player, data, id, on()) then
+			player:SetAttribute("EventKites", deps.eventKites.owned(config, data))
+		end
+	end)
+	deps.remote("EquipEventKite", { "string(1,40)?" }, function(player, data, id)
+		if deps.eventKites.equip(config, data, id) then
+			player:SetAttribute("EventKite", data.eventKite)
+		end
+	end)
+
+	-- One poll of every player (init.server runs it each DuneLoot.POLL s; specs by hand).
+	local function poll()
+		local now = deps.serverNow()
+		wurm.tick(math.floor(now))
+		for _, player in deps.players:GetPlayers() do
+			local data, character = deps.saves.get(player), player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if data and root and humanoid then
+				local floor = humanoid.FloorMaterial
+				local airborne = floor == rbx.Enum.Material.Air
+				loot.ride(player, data, root.Position, airborne, deps.clock())
+				local under = if airborne
+					then "air"
+					elseif floor == rbx.Enum.Material.Sand then "sand"
+					else "rock"
+				ground.step(player, data, root.Position, under, wurm.live(), deps.clock())
+				if wurm.live() then
+					rings(player, root.Position, airborne, now)
+				end
+			end
+		end
+	end
+
+	deps.players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in deps.players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+	deps.players.PlayerRemoving:Connect(function(player)
+		lastTrain[player] = nil
+		loot.forget(player)
+		ground.forget(player)
+		walk[player] = nil
+		deps.saves.release(player)
+	end)
+
+	-- Training in the wind-storms: flat `earn.perTap` Spice a tap, at most one per train cooldown.
+	deps.remote("DuneTrain", {}, function(player, data)
+		local now = deps.clock()
+		if now - (lastTrain[player] or -math.huge) >= config.train.cooldown then
+			lastTrain[player] = now
+			pay(player, data, (event.earn or {}).perTap or 1, "Gameplay")
+		end
+	end)
+	-- Back to the start place, as the AFK island's way home.
+	deps.remote("DuneBack", {}, function(player, _data)
+		if config.publish then
+			deps.teleport(config.publish.livePlaceId, player)
+		end
+	end)
+
+	return {
+		world = world,
+		pay = pay,
+		loot = loot,
+		poll = poll,
+		wurm = wurm,
+		rings = rings,
+		ground = ground,
+		egg = egg,
+	}
+end
+
+return Dune

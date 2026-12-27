@@ -510,6 +510,74 @@ local function payStatic(player: Player, data: any, kind: string, times: number)
 	end
 end
 
+-- The Spice-Breeze Awakening (#1017): when publish.eventPlaceIds.dune names this place (read
+-- untyped: the CI stub Config lacks it), it runs The Endless Dune-Cloud instead. The hub's map
+-- is dropped; the main game's remotes, world and tick loop stay off.
+local duneConfig = Rules.eventView(Config, "dune")
+if duneConfig and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune") then
+	for _, child in workspace:GetChildren() do
+		if child:IsA("Model") and string.find(child.Name, "Map$") then
+			child:Destroy()
+		end
+	end
+	local dune = require(script.Dune).start({
+		config = duneConfig,
+		rules = Rules,
+		rbx = {
+			Instance = Instance,
+			Vector3 = Vector3,
+			CFrame = CFrame,
+			Color3 = Color3,
+			Enum = Enum,
+		},
+		workspace = workspace,
+		lighting = game:GetService("Lighting"),
+		players = Players,
+		saves = saves,
+		economy = economy,
+		eventKites = EventKites,
+		eventQuests = EventQuests,
+		critterEgg = CritterEgg,
+		eventEgg = EventEgg,
+		inventory = inventory,
+		random = math.random,
+		-- Spice is never sold, so this stays open; the gate is kept for a paid currency.
+		restricted = function(player)
+			return Rules.isPaid(Config, duneConfig.event.currency) and policy.restricted(player)
+		end,
+		remote = remote,
+		event = function(name)
+			local event = Instance.new("RemoteEvent")
+			event.Name, event.Parent = name, remotes
+			return event
+		end,
+		teleport = teleport, -- pcall'd, with a player list
+		clock = os.clock,
+		serverNow = function()
+			return workspace:GetServerTimeNow()
+		end,
+		placeId = game.PlaceId,
+		wurmPath = require(ReplicatedStorage.Simulator.WurmPath),
+		-- Own Breeze income: the AFK island's best-zone stack at the offline trickle rate.
+		income = function(player, data)
+			local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+			local gain =
+				Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
+			return gain * Rules.OFFLINE.trainsPerSecond
+		end,
+	})
+	task.spawn(function()
+		while true do
+			task.wait(0.1) -- ring passes need a quick look; thermals ride along
+			dune.poll()
+		end
+	end)
+	dune.egg.run(Players, saves.get, function() -- the egg stands across the spawn from the NPC
+		return CFrame.new(-14, 0, 14)
+	end)
+	return
+end
+
 function train(player: Player, data: any, combo: number?, taps: number?)
 	local gain = gainOf(player, data, combo) * (taps or 1)
 	economy:apply(

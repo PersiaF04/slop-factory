@@ -28,6 +28,7 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 	local v, at, mat = rbx.Vector3.new, rbx.CFrame.new, rbx.Enum.Material
 	local island = rbx.Instance.new("Model")
 	island.Name = "DuneCloud"
+	island.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent -- clients read the thermals
 	local function part(name: string, size: any, where: any, rgb: { number }, material: any): any
 		local p = rbx.Instance.new("Part")
 		p.Name, p.Anchored, p.Size, p.CFrame = name, true, size, where
@@ -46,7 +47,12 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 		local a, r = i * 2.4, 30 + (i * 37) % 80
 		ball("Dune", 26 + (i * 13) % 24, at(math.cos(a) * r, -10, math.sin(a) * r), GOLD, mat.Sand)
 	end
+	local chests = {}
 	for _, m in DuneWorld.MESAS do
+		local chest =
+			part("MesaChest", v(4, 3, 3), at(m[1] + 6, m[2] + 1.5, m[3] + 4), ROCK, mat.Wood)
+		part("ChestLid", v(4.2, 1, 3.2), at(m[1] + 6, m[2] + 3.4, m[3] + 4), SPICE, mat.Metal)
+		table.insert(chests, chest)
 		local top = part("Mesa", v(12, 32, 32), at(m[1], m[2] - 6, m[3]), ROCK, mat.Sandstone)
 		top.Shape = rbx.Enum.PartType.Cylinder
 		top.CFrame = at(m[1], m[2] - 6, m[3]) * rbx.CFrame.Angles(0, 0, math.pi / 2)
@@ -89,7 +95,7 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 	air.Density, air.Haze = 0.35, 2
 	air.Color, air.Decay = rbx.Color3.fromRGB(255, 170, 100), rbx.Color3.fromRGB(150, 70, 35)
 	air.Parent = lighting
-	return { island = island, npc = npc, spawn = spawn }
+	return { island = island, npc = npc, spawn = spawn, chests = chests }
 end
 
 return DuneWorld
