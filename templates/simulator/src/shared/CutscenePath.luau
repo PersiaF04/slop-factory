@@ -180,4 +180,25 @@ function CutscenePath.zone(zoneId: string, name: string, island: V3, home: Shot)
 	}
 end
 
+-- The letterbox at `t`, 0..1 (#1216's Cutscene.BARS timing): easing in over the start and out
+-- over the end, snapped to 1 under reduced motion. `edge` is the ease time and `ease` its curve.
+function CutscenePath.letterbox(
+	path: Path,
+	t: number,
+	edge: number,
+	ease: (number) -> number,
+	reduced: boolean?
+): number
+	local length = CutscenePath.duration(path)
+	if t < 0 or t >= length then
+		return 0
+	end
+	return if reduced then 1 else ease(math.min(t / edge, (length - t) / edge, 1))
+end
+
+-- The bottom bar's text for a pose: its name-card title over its caption, or nil.
+function CutscenePath.text(pose: Pose): string?
+	return if pose.title and pose.caption then `{pose.title}\n{pose.caption}` else pose.caption
+end
+
 return table.freeze(CutscenePath)
