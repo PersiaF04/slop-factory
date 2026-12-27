@@ -121,10 +121,11 @@ function ZoneGates.plan(
 end
 
 -- Signposts where the hub's paths leave the plaza: one beside each lane (`lanes`, headings from
--- `centre`), SIDE studs off it so the path stays clear, at the first of AT (shares of the gate
--- `ring`) and side that misses scenery. Its boards point at the BOARDS gates (`spots`) nearest
+-- `centre`), the first of SIDES studs off it (either side) and of AT (shares of the gate `ring`)
+-- that misses scenery and the path's own planks (both in `blocked`). Its boards point at the BOARDS gates (`spots`) nearest
 -- the lane's heading, nearest first. A lane with no clear spot gets no post.
-ZoneGates.POST = table.freeze({ at = { 0.7, 0.6, 0.8 }, side = 9, clear = 3, boards = 3 })
+ZoneGates.POST =
+	table.freeze({ at = { 0.7, 0.6, 0.8 }, sides = { 9, 14, 20 }, clear = 3, boards = 3 })
 export type Post = { x: number, z: number, boards: { { zone: string, angle: number } } }
 
 local function off(a: number, b: number): number
@@ -153,13 +154,15 @@ function ZoneGates.posts(
 			return off(a.angle, lane) < off(b.angle, lane)
 		end)
 		local x, z
-		for _, at in P.at do
-			for side = 1, -1, -2 do
-				local r, s = ring * at, P.side * side
-				local px = centre.x + math.cos(lane) * r - math.sin(lane) * s
-				local pz = centre.z + math.sin(lane) * r + math.cos(lane) * s
-				if not x and clear(px, pz) then
-					x, z = px, pz
+		for _, step in P.sides do -- nearest the path first
+			for _, at in P.at do
+				for side = 1, -1, -2 do
+					local r, s = ring * at, step * side
+					local px = centre.x + math.cos(lane) * r - math.sin(lane) * s
+					local pz = centre.z + math.sin(lane) * r + math.cos(lane) * s
+					if not x and clear(px, pz) then
+						x, z = px, pz
+					end
 				end
 			end
 		end
