@@ -39,6 +39,8 @@ Analytics.CUSTOM = {
 	"InvitePrompted",
 	"InviteSent",
 	"PartyInServer",
+	"KiteLockerOpened",
+	"KiteEquipped",
 	"RarePull",
 	"IndexZoneComplete",
 	"AchievementUnlocked",
