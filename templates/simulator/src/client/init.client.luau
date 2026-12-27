@@ -2172,41 +2172,26 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			player:GetAttributeChangedSignal(attr):Connect(refreshAfk)
 		end
 		refreshAfk()
-		-- Friend-multiplier chip (#888): +perFriend% <currency> per friend in the server (the
-		-- spawn sign spells the rule); the server still owns the bonus it actually pays.
 	end
 end
-if Config.social and Config.social.friendBonus then
-	local bonus = Config.social.friendBonus
-	local friendChip = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.friend)
-	friendChip.BackgroundTransparency = 0
-	friendChip.BackgroundColor3 = shade
-	friendChip.TextColor3 = Color3.new(1, 1, 1)
-	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, friendChip)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, friendChip)
-	local function refreshFriends(leaving: Player?)
-		local n = 0
-		for _, other in Players:GetPlayers() do
-			-- PlayerRemoving can fire before the roster drops: skip the leaver by name too.
-			if other ~= player and other ~= leaving then
-				local ok, isFriend = pcall(player.IsFriendsWith, player, other.UserId)
-				if ok and isFriend then
-					n += 1
-				end
-			end
-		end
-		n = math.min(n, bonus.maxFriends)
-		friendChip.Text =
-			string.format(Rules.HUD_TEXT.friends, math.floor(n * bonus.perFriend * 100 + 0.5), n)
-		friendChip.Visible = true
-	end
-	task.spawn(refreshFriends) -- IsFriendsWith can yield: keep it off the join path
-	Players.PlayerAdded:Connect(function()
-		task.spawn(refreshFriends)
-	end)
-	Players.PlayerRemoving:Connect(function(leaving)
-		task.spawn(refreshFriends, leaving)
-	end)
+if Config.social and Config.social.friendBonus then -- the friends boost chip (#1212)
+	require(script.ui.FriendsChip).mount({
+		env = env,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		icons = require(ReplicatedStorage.Simulator.Icons),
+		iconArt = require(script.ui.IconArt),
+		rules = require(ReplicatedStorage.Simulator.FriendParty),
+		spec = Config.social.friendBonus,
+		player = player,
+		players = Players,
+		social = game:GetService("SocialService"),
+		remote = remotes:WaitForChild("InvitePrompt"),
+		parent = gui,
+		place = function(frame)
+			Fit.apply(frame, Slots.friend)
+		end,
+		phone = Device.read().smallScreen,
+	})
 end
 -- Reveal for this player's hatch: rarity-coloured, and the rarer the pet the longer the
 -- slow-mo hold before its name flips in (instant for the commonest, and with reduced motion).
