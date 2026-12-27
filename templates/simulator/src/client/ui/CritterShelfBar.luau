@@ -44,7 +44,8 @@ function Bar.refresh(items: any)
 end
 
 -- env: { theme, motion }. deps: parent (a section frame), config, phone, petOf (Rules.pet),
--- colour(rarity) -> "#rrggbb", fire(remoteName), refresh() (repaints the grid).
+-- colour(rarity) -> "#rrggbb", fire(remoteName), refresh() (repaints the grid). Returns the
+-- chip builder, chip(order, fill, onTap, parent?), so CritterPick's chips match.
 function Bar.mount(env: any, deps: any)
 	local Shelf = require(ReplicatedStorage.Simulator.CritterShelf)
 	local T, TEXT, phone, state = env.theme, Shelf.TEXT, deps.phone, Bar.state
@@ -53,6 +54,7 @@ function Bar.mount(env: any, deps: any)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
+		LayoutOrder = 1,
 	}, deps.parent)
 	new("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
@@ -61,7 +63,7 @@ function Bar.mount(env: any, deps: any)
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, strip)
-	local function chip(order: number, fill: string, onTap: () -> ()): any
+	local function chip(order: number, fill: string, onTap: () -> (), parent: any?): any
 		local b = new("TextButton", {
 			LayoutOrder = order,
 			AutomaticSize = Enum.AutomaticSize.X,
@@ -71,7 +73,7 @@ function Bar.mount(env: any, deps: any)
 			TextColor3 = Color3.fromHex(T.textOn(K, fill)),
 			FontFace = T.font("label", Font, Enum),
 			TextSize = T.size("label", phone),
-		}, strip)
+		}, parent or strip)
 		new("UICorner", { CornerRadius = UDim.new(0, T.radius.small) }, b)
 		new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, b)
 		new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, b)
@@ -120,6 +122,7 @@ function Bar.mount(env: any, deps: any)
 	-- The capacity bar: a kraft track, its fill on the tone token, the count over it.
 	local track = new("Frame", {
 		Size = UDim2.new(1, 0, 0, 24),
+		LayoutOrder = 3, -- under CritterPick's selection row
 		BackgroundColor3 = Color3.fromHex(K.kraft),
 	}, deps.parent)
 	new("UICorner", { CornerRadius = UDim.new(1, 0) }, track)
@@ -151,6 +154,7 @@ function Bar.mount(env: any, deps: any)
 			count.Text = string.format(TEXT.capacity, n, cap)
 		end,
 	}
+	return chip
 end
 
 return Bar
