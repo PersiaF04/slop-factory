@@ -27,6 +27,8 @@ local SPECS = {
 	Guard = require("./Guard.spec"),
 	Remote = require("./Remote.spec"),
 	Movement = require("./Movement.spec"),
+	Loading = require("./Loading.spec"),
+	UiCounter = require("./UiCounter.spec"),
 	Zones = require("./Zones.spec"),
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
@@ -91,6 +93,7 @@ local SPECS = {
 	DuneEvent = require("./DuneEvent.spec"),
 	SandPortal = require("./SandPortal.spec"),
 	RobloxCompile = require("./RobloxCompile.spec"),
+	HomePlace = require("./HomePlace.spec"),
 	DuneWorld = require("./DuneWorld.spec"),
 	DunePlace = require("./DunePlace.spec"),
 	DuneHud = require("./DuneHud.spec"),
@@ -304,6 +307,7 @@ local SPECS = {
 	UiMotion = require("./UiMotion.spec"),
 	UiLayers = require("./UiLayers.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
+	Effects = require("./Effects.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
 }
 

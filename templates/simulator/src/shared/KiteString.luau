@@ -17,6 +17,7 @@ KiteString.TUNING = {
 	thick = 0.11, -- .. to fully taut (a tight string reads a touch bolder)
 	tugCap = 1, -- tugs stack, but never past this
 	trail = 0.3, -- seconds the tail's streamer lingers: a short flick, not a ribbon
+	far = 160, -- studs: another flyer's string past this keeps its last shape
 	motes = 8, -- wind motes a second at a gale (the low-end particle budget)
 	moteSpeed = { 4, 16 }, -- studs a second at calm .. a gale
 }
@@ -53,14 +54,37 @@ function KiteString.shape(
 	}
 end
 
--- Ambient wind motes for this wind: how many a second and how fast they drift. Off (0) when
--- effects are lite, motion is reduced or the device is low end.
-function KiteString.motes(wind: number, on: boolean): { rate: number, speed: number }
+-- One drawn frame of a kite: whether its tail streamer runs (`juice`: Motion's gate and not
+-- low end), whether the string's shape is recomputed (always for your own or a string never drawn yet; a
+-- distant flyer's keeps its last), and whether it wears the local tug (yours, juice on).
+function KiteString.frame(
+	juice: boolean,
+	mine: boolean,
+	distance: number,
+	drawn: boolean
+): { streamer: boolean, update: boolean, tugged: boolean }
+	return {
+		streamer = juice,
+		update = mine or not drawn or distance <= KiteString.TUNING.far,
+		tugged = mine and juice,
+	}
+end
+
+-- Ambient wind motes for this wind: how many a second and how fast they drift, and whether to
+-- clear the ones already flying (they were on at `before` a second and are now off, so none
+-- linger). Off (0) when effects are lite, motion is reduced or the device is low end.
+function KiteString.motes(
+	wind: number,
+	on: boolean,
+	before: number?
+): { rate: number, speed: number, clear: boolean }
 	local t = KiteString.TUNING
 	local w = math.clamp(wind, 0, 1)
+	local rate = if on then math.floor(t.motes * w + 0.5) else 0
 	return {
-		rate = if on then math.floor(t.motes * w + 0.5) else 0,
+		rate = rate,
 		speed = lerp(t.moteSpeed[1], t.moteSpeed[2], w),
+		clear = rate == 0 and (before or 0) > 0,
 	}
 end
 

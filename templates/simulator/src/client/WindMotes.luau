@@ -48,8 +48,11 @@ function WindMotes.mount(motion: any, Device: any)
 		local on = motion.enabled() and not Device.read(fps).lowEnd
 		local seed = workspace:GetAttribute("GustSeed") :: number?
 		local ribbon = if on and seed then Gust.ribbon(workspace:GetServerTimeNow(), seed) else nil
-		local m =
-			KiteString.motes(KiteString.wind(me:GetAttribute("GustCombo") :: number?, ribbon), on)
+		local wind = KiteString.wind(me:GetAttribute("GustCombo") :: number?, ribbon)
+		local m = KiteString.motes(wind, on, rate)
+		if m.clear then
+			motes:Clear() -- reduced motion or Lite stops them now, not five seconds on
+		end
 		if m.rate ~= rate then
 			rate, motes.Rate, motes.Enabled = m.rate, m.rate, m.rate > 0
 		end
