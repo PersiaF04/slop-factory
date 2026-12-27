@@ -8,7 +8,7 @@ CI publishes each game with a `publish` block (universe and place ids in its spe
 
 ## Upload assets
 
-`factory assets` needs the Open Cloud key, which only CI holds, so the **Upload assets** workflow (Actions > Upload assets, `workflow_dispatch` only) runs it for one game. It uploads the icon, thumbnail and paper art the spec has no id for yet to the experience's owner (read from Roblox's public games API by `publish.universeId`), regenerates the game, and pushes the new ids to an `assets/<slug>-<run id>` branch. Open the PR from that branch yourself: CI doesn't run on PRs the workflow's token opens. It never generates SFX, and ids the spec already has are kept.
+`factory assets` needs the Open Cloud key, which only CI holds, so the **Upload assets** workflow (Actions > Upload assets, `workflow_dispatch` only) runs it for one game. It uploads the icon, thumbnails and paper art the spec has no id for yet to the experience's owner (read from Roblox's public games API by `publish.universeId`), regenerates the game, pushes the new ids to an `assets/<slug>-<run id>` branch and opens a PR from it. If the repo doesn't let Actions open PRs, the run summary says to open it yourself. CI doesn't run on a PR the workflow's token opens, so merge main into it or push a commit to start `check`. Art committed as `games/<slug>/art/store/<key>.png` (the `Store:<key>` prompts in `art.prompts.json`) is uploaded instead of the drawn icon and thumbnail. The scene thumbnails (`thumbnailHatch`, `thumbnailWurm`) are uploaded only from such art. To replace art that is already uploaded, set its id to 0 first. A failed upload prints Roblox's reason. It never generates SFX, and ids the spec already has are kept.
 
 ## Back up
 
