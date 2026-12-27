@@ -11,6 +11,7 @@
         "Achievements": { "$path": "../../templates/simulator/src/shared/Achievements.luau" },
         "ActionStack": { "$path": "../../templates/simulator/src/shared/ActionStack.luau" },
         "AfkChips": { "$path": "../../templates/simulator/src/shared/AfkChips.luau" },
+        "CharacterPose": { "$path": "../../templates/simulator/src/shared/CharacterPose.luau" },
         "CodeDesk": { "$path": "../../templates/simulator/src/shared/CodeDesk.luau" },
         "CoinBurst": { "$path": "../../templates/simulator/src/shared/CoinBurst.luau" },
         "ComboMeter": { "$path": "../../templates/simulator/src/shared/ComboMeter.luau" },
