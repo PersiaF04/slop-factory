@@ -17,7 +17,7 @@ return function(t)
 
 	t.test("four type roles, rounded headings, Builder Sans numbers, >= 14 on phones", function()
 		local n = 0
-		for role, spec in Theme.type do
+		for role in Theme.type do
 			n += 1
 			t.expect(
 				Theme.size(role, true) >= 14 and Theme.size(role) >= Theme.size(role, true),
