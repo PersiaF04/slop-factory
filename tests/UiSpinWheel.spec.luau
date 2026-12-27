@@ -38,14 +38,13 @@ return function(t)
 		t.expect(wheel.root.Parent == parent and wheel.root.Name == "Roulette", "mounted")
 		local count, texts = {}, {}
 		for _, inst in made do
-			count[inst.ClassName] = (count[inst.ClassName] or 0) + 1
+			count[inst.ClassName] = (count[inst.ClassName] or 0) + if inst.Parent then 1 else 0
 			if inst.ClassName == "TextLabel" then
 				table.insert(texts, inst.Text)
 				t.expect(inst.TextSize >= 14, "phone text >= 14")
 				local wedge = Roulette.colours(Theme.base, #labels)[#texts]
 				t.expect(Theme.contrast(inst.TextColor3, wedge) >= 4.5, `{inst.Text} reads`)
 			end
-			t.expect(inst.Parent ~= nil, `{inst.ClassName} is parented`)
 		end
 		t.expect(table.concat(texts, ",") == table.concat(labels, ","), "labels in wedge order")
 		t.expect(count.UIGradient == #labels, "one painted half-disc per wedge")

@@ -108,7 +108,6 @@ function SpinWheel.mount(d: Deps)
 			paint(from, hues[i], 4 + i)
 		end
 	end
-	local phone = d.phone
 	for i = 1, n do
 		local edge, mid = (i - 1) * s, (i - 0.5) * s
 		new("Frame", { -- the ink seam where two wedges were cut
@@ -136,7 +135,7 @@ function SpinWheel.mount(d: Deps)
 			Text = d.labels[i],
 			TextColor3 = hex(ink),
 			FontFace = Theme.font("number", rbx.Font, rbx.Enum),
-			TextSize = Theme.size("label", phone),
+			TextSize = Theme.size("label", d.phone),
 			ZIndex = 22,
 		}, face)
 	end
