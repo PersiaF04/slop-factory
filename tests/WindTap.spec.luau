@@ -1,5 +1,5 @@
 -- WindTap (#1137): rapid gains aggregate into one rising number, the tap point stays on the
--- button, and the kite string's tug grows with the streak and rests exactly at f = 0.
+-- button, and the kite string's tug grows with the streak, capped.
 local WindTap = require("../templates/simulator/src/shared/WindTap")
 local Feedback = require("../packages/framework/src/Feedback")
 local fs = require("@lune/fs")
@@ -39,17 +39,13 @@ return function(t)
 		t.expect(x == 720 and y == 250, "a stray point lands on the edge")
 	end)
 
-	t.test("the tug grows with the streak, capped, and f = 0 is the rest curve", function()
+	t.test("the tug grows with the streak, capped", function()
 		t.expect(WindTap.tug(1) == WindTap.TUG.base, "first tap")
 		t.expect(WindTap.tug(3) > WindTap.tug(2), "a streak pulls harder")
 		t.expect(
 			WindTap.tug(100) == WindTap.TUG.max and WindTap.TUG.max < 1,
-			"never fully straight"
+			"capped below a full tug"
 		)
-		local c0, c1 = WindTap.curve(-3, 0, 0)
-		t.expect(c0 == -3 and c1 == 0, "rest")
-		c0, c1 = WindTap.curve(-3, 0, 0.5)
-		t.expect(c0 == -1.5 and c1 > 0, "taut near end, counter-kick at the kite")
 	end)
 
 	t.test("the swoosh burst fits the FxPool budget", function()

@@ -1,17 +1,16 @@
 --!strict
 -- TapWind (#1137, change 6 of #1131): every Train tap feels like wind. The TAP answers at once
--- with a one-shot swoosh flipbook at the tap point (ParticleEmitter:Emit through FxPool) and
--- the kite tugging on its Beam string; the "+N Breeze" pop and the wind counter's pulse answer
--- the server-confirmed GAIN, so a dropped or rate-limited tap never shows wind it didn't earn.
--- Rapid gains merge into one rising number (shared/WindTap). It all runs through Motion and
--- FxPool: reduced motion and Effects: Lite drop the swoosh, tug and pop, and the counter's
--- number still updates. Client-only; nothing here touches a reward.
+-- with a one-shot swoosh flipbook at the tap point (ParticleEmitter:Emit through FxPool) and a
+-- tug on the kite's Beam string (KiteWorld's env.kite.tug); the "+N Breeze" pop and the wind
+-- counter's pulse answer the server-confirmed GAIN, so a dropped or rate-limited tap never
+-- shows wind it didn't earn. Rapid gains merge into one rising number (shared/WindTap). It all
+-- runs through Motion and FxPool: reduced motion and Effects: Lite drop the swoosh, tug and
+-- pop, and the counter's number still updates. Client-only; nothing here touches a reward.
 --
 --   env.tapWind = TapWind.mount(env, { button = trainButton, counter = pill, currency = "Breeze" })
 --   env.tapWind.tap()     -- from the Train callback (touch, mouse, keys and pad alike)
 --   env.tapWind.gain(n)   -- from the leaderstats change: the n Breeze the server granted
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Device = require(ReplicatedStorage.Framework.device.Device)
 local Feedback = require(ReplicatedStorage.Framework.Feedback)
@@ -28,14 +27,17 @@ function TapWind.mount(env: any, o: Opts)
 	local taps, gains = WindTap.new(), WindTap.new()
 	local api = {}
 
-	-- Where the last pointer press landed on Train; keys and the pad use the button's centre.
+	-- Where the last pointer press (or, after a Gust Riding hold, its release) landed on Train;
+	-- keys and the pad use the button's centre.
 	local pressAt: Vector2?, pressClock = nil, -math.huge
-	o.button.InputBegan:Connect(function(input: InputObject)
+	local function pointer(input: InputObject)
 		local kind = input.UserInputType
 		if kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1 then -- device-check: ignore (only where a tap landed; keys and the pad fall back to the centre)
 			pressAt, pressClock = Vector2.new(input.Position.X, input.Position.Y), os.clock()
 		end
-	end)
+	end
+	o.button.InputBegan:Connect(pointer)
+	o.button.InputEnded:Connect(pointer)
 	local function point(): Vector2 -- screen px, in AbsolutePosition space
 		local b = o.button
 		local rect = {
@@ -86,55 +88,6 @@ function TapWind.mount(env: any, o: Opts)
 		fx.particles(emitter, WindTap.SWOOSH.count)
 	end
 
-	-- The tug: the local kite's string (PlayerKites' Beam off KiteGrip) rides one spring from
-	-- its rest curve toward taut and wobbles back. A respawned string is found afresh.
-	local beam: Beam?, rest0, rest1 = nil, 0, 0
-	local t = WindTap.TUG
-	local spring = motion.spring(0, function(f: number)
-		if beam then
-			beam.CurveSize0, beam.CurveSize1 = WindTap.curve(rest0, rest1, f)
-		end
-	end, t.damping, t.hz)
-	local function kiteString(): Beam?
-		local character = Players.LocalPlayer.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if beam and root and beam.Parent == root then
-			return beam
-		end
-		for _, child in if root then root:GetChildren() else {} do
-			if child:IsA("Beam") and child.Attachment0 and child.Attachment0.Name == "KiteGrip" then
-				return child
-			end
-		end
-		return nil
-	end
-	local tugs = 0
-	local function tug(count: number)
-		if env.kite then -- KiteWorld (#1143) owns the string where it runs: its own tug hook
-			env.kite.tug(WindTap.tug(count))
-			return
-		end
-		local found = kiteString()
-		if found ~= beam then
-			spring.snap(0) -- the old string back at rest before letting it go
-			beam = found
-			if found then
-				rest0, rest1 = found.CurveSize0, found.CurveSize1
-			end
-		end
-		if not beam or not motion.enabled() then
-			return
-		end
-		spring.set(WindTap.tug(count))
-		tugs += 1
-		local mine = tugs
-		task.delay(t.hold, function()
-			if tugs == mine then
-				spring.set(0)
-			end
-		end)
-	end
-
 	-- The pop: one pooled label per run, rising as gains merge, then drifting off to fade.
 	local current: TextLabel?, base, runs = nil, Vector2.zero, 0
 	local function drift(label: TextLabel)
@@ -173,7 +126,7 @@ function TapWind.mount(env: any, o: Opts)
 	function api.tap()
 		WindTap.add(taps, 1, os.clock())
 		swoosh(point())
-		tug(taps.count)
+		env.kite.tug(WindTap.tug(taps.count)) -- KiteWorld (#1143) owns the string and its gate
 	end
 
 	function api.gain(amount: number)
