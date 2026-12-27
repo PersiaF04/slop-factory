@@ -218,4 +218,62 @@ function Png.paperCloud(
 	end)
 end
 
+-- The Kite Rush icon (#1568): a patchwork paper kite with kraft spars and an inked edge, its
+-- tail of bows looping down through a sky that fades from the theme's primary to pale, with
+-- two torn-paper cloud puffs below. Square or wide; the kite sits on the centre line.
+function Png.kiteArt(width: number, height: number, sky: string, kite: string, base: any): string
+	local sr, sg, sb = hex(sky)
+	local kr, kg, kb = hex(kite)
+	local pr, pg, pb = hex(base.paper)
+	local fr, fg, fb = hex(base.kraft)
+	local ir, ig, ib = hex(base.ink)
+	local s = math.min(width, height)
+	local cx, cy, a, up, down = width / 2, height * 0.36, s * 0.25, s * 0.2, s * 0.32
+	local tip, line = cy + down, math.max(s / 128, 2)
+	local clouds = { { 0.14, 0.96, 0.13 }, { 0.26, 0.92, 0.09 }, { 0.86, 0.95, 0.14 } }
+	return Png.encode(width, height, function(x, y)
+		local u, v = (x - cx) / a, (y - cy) / (if y < cy then up else down)
+		local inside = 1 - math.abs(u) - math.abs(v)
+		if inside >= 0 then
+			if inside * a < line * 1.5 then
+				return ir, ig, ib -- the inked edge
+			elseif math.abs(x - cx) < line or math.abs(y - cy) < line then
+				return fr, fg, fb -- the kraft spars
+			end
+			return if u * v > 0 then kr else pr,
+				if u * v > 0 then kg else pg,
+				if u * v > 0 then kb else pb
+		end
+		local along = (y - tip) / s
+		if along > 0 then
+			local tailX = cx + math.sin(along * 14) * s * 0.07 - along * s * 0.3
+			for i = 1, 3 do
+				local by = tip + s * 0.09 * i
+				local bx = cx + math.sin(0.09 * i * 14) * s * 0.07 - 0.09 * i * s * 0.3
+				if math.abs(x - bx) + math.abs(y - by) * 2 < s * 0.045 then
+					return kr, kg, kb -- a bow on the tail
+				end
+			end
+			if math.abs(x - tailX) < line then
+				return ir, ig, ib
+			end
+		end
+		for i, c in clouds do
+			local dx, dy = x - c[1] * width, y - c[2] * height
+			local d = c[3] * s
+				+ jag((math.atan2(dy, dx) + math.pi) / (2 * math.pi), i) * 0.5
+				- math.sqrt(dx * dx + dy * dy)
+			if d >= 0 then
+				return if d < line then ir else pr,
+					if d < line then ig else pg,
+					if d < line then ib else pb
+			end
+		end
+		local t = 0.55 * y / math.max(height - 1, 1) -- fades toward white
+		return math.floor(sr + (255 - sr) * t),
+			math.floor(sg + (255 - sg) * t),
+			math.floor(sb + (255 - sb) * t)
+	end)
+end
+
 return Png

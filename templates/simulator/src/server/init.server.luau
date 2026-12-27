@@ -166,6 +166,7 @@ local train: (Player, any, number?, number?) -> ()
 local onboarding = Onboarding.new({
 	steps = Tour.steps(Config),
 	nextGoal = Tour.nextGoal(Config),
+	rewardSeconds = 9,
 }, {
 	analytics = analytics,
 	grant = function(player)
@@ -864,6 +865,11 @@ task.spawn(function()
 				analytics.custom(player, "PaidRandomRestricted", 1)
 			end
 			player:SetAttribute("EggRestricted", barred)
+			-- The wheel hides its Robux Extra Spin from restricted players (#1566).
+			player:SetAttribute(
+				"SpinRestricted",
+				Rules.spinIsPaid(Config) and policy.restricted(player)
+			)
 			onboarding.tick(player)
 			local data = saves.get(player)
 			if data then -- catch the tour up on steps done another way, then save where it is
@@ -997,9 +1003,16 @@ end
 local spinResult = Instance.new("RemoteEvent")
 spinResult.Name, spinResult.Parent = "SpinResult", remotes
 remote("Spin", {}, function(player, data)
+	-- A bought spin is a paid random item (#1566): restricted players get a fixed prize. The
+	-- lookup may yield, so it runs before the spin is spent.
+	local fixed = Rules.spinIsPaid(Config) and policy.restricted(player)
+	local extras = DailySpin.extra(data, spinDay())
 	local prize = DailySpin.spin(data, spinDay(), spinNeeds(data), Rules.SPIN.prizes, function()
 		return rng:NextNumber()
-	end)
+	end, fixed)
+	if prize and fixed and DailySpin.extra(data, spinDay()) < extras then
+		analytics.custom(player, "SpinFixed", 1) -- a bought spin paid out without a roll
+	end
 	if prize then
 		local amount = prize.amount * gainOf(player, data, nil)
 		economy:apply(
@@ -2670,10 +2683,20 @@ local function onPlayerAdded(player: Player)
 	end
 	Trades.recover(inventory, data) -- a trade a crash cut short finishes the same on both sides
 	analytics.joined(player)
+	local now = os.time()
 	local returning = data.rebirths > 0
+		or (data.upgrade or 0) > 0
+		or (data.lastSeen or 0) > 0
 		or inventory:count(data) > 0
 		or economy:balance(data, Config.train.currency) > 0
-	onboarding.start(player, returning, data.tour)
+	local awayGap = (data.lastSeen or 0) > 0 and (now - data.lastSeen) >= Rules.OFFLINE.min
+	local tour = if returning
+			and awayGap
+			and type(data.tour) == "number"
+			and data.tour <= #Tour.steps(Config)
+		then nil
+		else data.tour
+	onboarding.start(player, returning, tour)
 	require(script.Cutscenes).publish(player, data, returning)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -2695,7 +2718,6 @@ local function onPlayerAdded(player: Player)
 	end)
 	showPets(player, data)
 	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
-	local now = os.time()
 	local stack =
 		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
 	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))

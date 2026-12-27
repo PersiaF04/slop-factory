@@ -191,7 +191,7 @@ return function(t)
 			{
 				{ "slug: kite%-rush", "slug: Kite Rush", "slug: has an invalid format" },
 				{ 'primary: "#4dabf7"', "primary: blue", "theme.primary: has an invalid format" },
-				{ "cost: 5000", "cost: -5", "zones[2].cost: must be >= 0" },
+				{ "cost: 2000", "cost: -5", "zones[2].cost: must be >= 0" },
 				{ "base: 1", "base: one", "train.base: expected integer" },
 				{
 					"cost: 0, bonus",

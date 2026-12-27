@@ -39,6 +39,17 @@ return function(t)
 		t.expect(not Rules.isPaid(pending, "Static"))
 	end)
 
+	t.test("Extra Spin is on sale, so a bought spin is a paid random item (#1566)", function()
+		t.expect(Rules.spinIsPaid(Config), "the live Extra Spin makes the wheel paid")
+		local spin = product("Extra Spin")
+		local pending = table.clone(Config)
+		pending.monetization = { products = { table.clone(spin) }, passes = {} }
+		pending.monetization.products[1].id = 0
+		t.expect(not Rules.spinIsPaid(pending), "a pending Extra Spin (id 0) sells nothing")
+		pending.monetization.products = {}
+		t.expect(not Rules.spinIsPaid(pending), "no products, no paid spin")
+	end)
+
 	t.test("2× Breeze / 2× Luck: 900 s of +1, buying more adds time", function()
 		local data = Rules.defaults(Config)
 		local run = actions(false)
