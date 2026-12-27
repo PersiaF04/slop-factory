@@ -1,8 +1,8 @@
 --!strict
 -- Paper-ticket art for the streak calendar (#1183), all original and built from Frames on the
 -- Theme tokens (no images, no emoji): a ticket with a perforated stub and a tilted rubber
--- stamp. Shapes come from layouts, never hand-placed positions. `paint` colours a ticket for
--- its state.
+-- stamp, the day-7 gift (a ribboned box under a two-loop bow) and a paper-cut flame. Shapes
+-- come from layouts, never hand-placed positions. `paint` colours a ticket for its state.
 local TicketArt = {}
 
 export type Opts = {
@@ -68,8 +68,61 @@ function TicketArt.new(rbx: any, opts: Opts)
 	end
 	local label = kit.label
 
+	-- The flame: two teardrops, each a circle with a square standing on its centre (the
+	-- square's sides are the circle's tangents, so the two read as one cut shape).
+	function kit.flame(parent: any): any
+		local flame = box("Flame", 28, 30, nil, parent)
+		local layers = {}
+		for i, r in { 9, 5 } do
+			local layer = box(`Flame{i}`, 28, 28, nil, flame)
+			list(layer, false, -math.round(0.79 * r)).VerticalAlignment =
+				Enum.VerticalAlignment.Bottom
+			box("Tip", r, r, base.accent, layer).Rotation = 45
+			local bulb = box("Bulb", r * 2, r * 2, base.accent, layer)
+			bulb.LayoutOrder = 1 -- under the tip
+			round(bulb, true)
+			-- The inner flame sits a little up inside the outer, as a cut-out layer does.
+			make("UIPadding", { PaddingBottom = UDim.new(0, 2 * (i - 1)) }, layer)
+			layers[i] = layer
+		end
+		return layers
+	end
+	-- Lit (accent outside, gold inside) while the streak is protected, else cold paper.
+	function kit.light(layers: any, lit: boolean)
+		local cold = T.mix(base.paper, base.ink, 0.35)
+		for i, colour in
+			{ if lit then base.accent else cold, if lit then base.premium else base.paper }
+		do
+			for _, part in layers[i]:GetChildren() do
+				if part:IsA("Frame") then
+					part.BackgroundColor3 = hex(colour)
+				end
+			end
+		end
+	end
+
+	-- The day-7 gift: a box and lid tied with paper ribbon, under a two-loop bow.
+	local function gift(parent: any)
+		local art = box("Gift", 40, 30, nil, parent)
+		art.LayoutOrder = 2 -- after the perforation, above the reward
+		list(art, false, -1)
+		local bow = box("Bow", 22, 9, nil, art)
+		list(bow, true, -3)
+		for _ = 1, 2 do
+			box("Loop", 8, 8, base.paper, bow).Rotation = 45
+		end
+		local parts = { { name = "Lid", w = 34, h = 8 }, { name = "Box", w = 28, h = 14 } }
+		for i, part in parts do
+			local piece = box(part.name, part.w, part.h, base.close, art)
+			piece.LayoutOrder = i
+			make("UIStroke", { Color = hex(base.ink), Thickness = T.stroke.hairline }, piece)
+			list(piece, true)
+			box("Ribbon", 6, part.h, base.paper, piece)
+		end
+	end
+
 	-- One ticket: a tappable paper face (day, perforation, reward, footer) and the stamp
-	-- layered over it; a big one spans two columns. `stampText` is the string table's "claimed".
+	-- layered over it; a big one spans two columns and carries the gift. `stampText` is the string table's "claimed".
 	function kit.ticket(k: number, big: boolean, stampText: string, parent: any): any
 		local hit = make("TextButton", {
 			Name = `Ticket{k}`,
@@ -91,6 +144,9 @@ function TicketArt.new(rbx: any, opts: Opts)
 		list(perf, true, 5)
 		for _ = 1, 6 do
 			round(box("Dot", 4, 4, base.kraft, perf), true)
+		end
+		if big then
+			gift(face)
 		end
 		local reward = label("Reward", "number", if big then 20 else 26, face)
 		local foot = label("Foot", "label", 18, face)
