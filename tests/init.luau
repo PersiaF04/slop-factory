@@ -117,6 +117,7 @@ local SPECS = {
 	EventKites = require("./EventKites.spec"),
 	Patchwork = require("./Patchwork.spec"),
 	IslandDress = require("./IslandDress.spec"),
+	Landmarks = require("./Landmarks.spec"),
 	PatchworkFlight = require("./PatchworkFlight.spec"),
 	SkyLift = require("./SkyLift.spec"),
 	EventQuests = require("./EventQuests.spec"),
