@@ -141,6 +141,7 @@ end
 
 -- The #1133 layers (Background / HUD / Panels / FX / Transition), handed out as env.layers.
 local Counter = require(script.ui.Counter)
+local PaperPanel = require(script.ui.PaperPanel)
 local layers = require(script.ui.Layers).new({
 	Instance = Instance,
 	Enum = Enum,
@@ -495,22 +496,24 @@ local function stack(frame: Instance)
 	}, frame)
 end
 local function list(title: string, hue: string): (Frame, ScrollingFrame)
-	local card, body, close
-	if kiteModule then -- a torn-paper sail, hung straight; the menu button still toggles it
-		card, body = PaperUi.sail(env, { name = title, title = title })
-		card.Rotation = 0 -- #962 lesson: a text-bearing card never tilts or sways
-		local wrap
-		wrap, close = Ui.button(env, { text = "×" })
-		wrap.Size = UDim2.fromOffset(44, 44) -- device-check: ignore (inside a slot-placed card)
-		wrap.Position = UDim2.new(1, -52, 0, 8) -- device-check: ignore (inside a slot-placed card)
-		wrap.Parent = card
+	local card, body, close, face
+	if kiteModule then -- the #1134 torn-paper panel; the menu button still toggles it
+		card, body, close, face = PaperPanel.new({
+			rbx = env.rbx,
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			close = Rules.HUD_TEXT.close,
+			phone = Device.read().smallScreen,
+		}, { title = title, image = (Config :: any).assets and (Config :: any).assets.paperPanel })
 	else
 		card, body, close = Ui.panel(env, { title = title })
 	end
 	card.Visible, card.ZIndex = false, 10 -- an open card sits above the goal and combo
 	card.BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.25)) -- tinted per menu, bright
+	if face then -- PaperPanel's face carries the tint (image or flat paper)
+		face.ImageColor3, face.BackgroundColor3 = card.BackgroundColor3, card.BackgroundColor3
+	end
 	local dark = card:FindFirstChildOfClass("UIGradient") -- Ui.panel's dark overlay hides the tint
-	if dark then
+	if dark and dark.Name ~= "Fibre" then -- PaperPanel's fibre gradient is part of the look
 		dark:Destroy()
 	end
 	local tear = card:FindFirstChild("Tear") -- the sail's hem notches take the menu tint too
@@ -532,7 +535,9 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 			g.Color = ColorSequence.new(Color3.fromHex(Theme.lift(hue, 0.25)), Color3.fromHex(hue))
 		end
 	end
-	paint(close, HUE.rebirth)
+	if not face then -- PaperPanel's close is already token-styled; paint's shadow probe would recolor Body
+		paint(close, HUE.rebirth)
+	end
 	close.Activated:Connect(function()
 		card.Visible = false
 	end)
@@ -546,14 +551,14 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 		ScrollBarImageColor3 = Color3.new(1, 1, 1),
 	}, body)
 	make("UIPadding", {
-		-- On a sail the title lives in the same body the list covers: rows start below it.
-		PaddingTop = UDim.new(0, if kiteModule then env.theme.text.title + 14 else 6),
+		-- The panel's own header sits above the body: rows start with a small inset.
+		PaddingTop = UDim.new(0, 6),
 		PaddingBottom = UDim.new(0, 10),
 		PaddingLeft = UDim.new(0, 10),
 		PaddingRight = UDim.new(0, 16), -- room for the scroll bar, so rows sit centred
 	}, frame)
 	stack(frame)
-	if paperLook then
+	if paperLook and not face then -- PaperPanel's art carries its own torn edge and strokes
 		table.insert(windSways.cards, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
 	end
 	card.Parent = layers.get("Panels") -- over the HUD (#1133)
