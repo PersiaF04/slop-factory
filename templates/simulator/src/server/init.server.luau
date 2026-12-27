@@ -84,6 +84,7 @@ local SpawnPerks = require(script.SpawnPerks)
 local Gifts = require(script.Gifts)
 local SpawnBoards = require(script.SpawnBoards)
 local Hurricane = require(script.Hurricane)
+local WelcomeHold = require(script.WelcomeHold)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -694,6 +695,20 @@ end
 local hooks = Instance.new("RemoteEvent") -- join toast: offline earnings, AFK claims
 hooks.Name = "Hooks"
 hooks.Parent = remotes
+-- The welcome-back card (#1187): the away pay held for a claim, then paid once.
+local welcome = WelcomeHold.start({
+	rules = require(ReplicatedStorage.Simulator.WelcomeBack),
+	config = Config,
+	offline = Rules.OFFLINE,
+	hooks = hooks,
+	remote = remote,
+	data = saves.get,
+	economy = economy,
+	owns = passes.owns,
+	analytics = analytics,
+	quest = questProgress,
+	delay = task.delay,
+})
 
 local afkPad: any = nil -- the AFK Cloud's pad, once the procedural world builds it (#888)
 
@@ -705,7 +720,7 @@ task.spawn(function()
 			player:SetAttribute("Luck", luck(player))
 			local saved = saves.get(player)
 			if saved then -- lastSeen for offline earnings; the rest for the goal rail (display)
-				saved.lastSeen = os.time()
+				saved.lastSeen = if welcome.held(player) then saved.lastSeen else os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
 				for _, node in PerkTree.nodes(Config) do -- the perk tree's levels (#1179), for display
@@ -2317,20 +2332,15 @@ local function onPlayerAdded(player: Player)
 	end)
 	showPets(player, data)
 	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
-	local now, currency = os.time(), Config.train.currency
+	local now = os.time()
 	local stack =
 		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
 	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
 	-- An AFK Cloud pot banked when the idle kick (or a crash) cut the session joins the
-	-- away payout: "While you were away: +X Breeze" covers both (#888).
+	-- away payout (#888), held for the welcome-back card's claim (#1187).
 	local away = Rules.offline(data, rate, now) + math.floor(Rules.afkClaim(data) * rate)
-	data.lastSeen = now
-	if
-		away > 0
-		and economy:apply(player, data, { currency = currency, amount = away, reason = "Offline" })
-	then
-		questProgress(player, data, "earn", away)
-		hooks:FireClient(player, "away", away)
+	if not welcome.join(player, data, away, now) then
+		data.lastSeen = now
 	end
 	if Config.workshop then
 		workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
@@ -2419,5 +2429,6 @@ Players.PlayerRemoving:Connect(function(player)
 	if gifts then
 		gifts.leave(player)
 	end
+	welcome.leave(player) -- an unclaimed welcome pay is paid before the save is released
 	saves.release(player)
 end)
