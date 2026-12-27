@@ -515,8 +515,9 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 			notch.BackgroundColor3 = card.BackgroundColor3
 		end
 	end
-	Fit.apply(card, Slots.panel)
-	make("UISizeConstraint", { MaxSize = Vector2.new(620, 720) }, card)
+	Fit.apply(card, Slots.panel) -- 0.92 of the safe area; the list scrolls on a short phone
+	local cap = require(script.ui.Layers).PANEL.max
+	make("UISizeConstraint", { MaxSize = Vector2.new(cap, cap) }, card)
 	local header = if kiteModule
 		then nil
 		else body.Parent and body.Parent:FindFirstChildOfClass("Frame")
@@ -551,7 +552,7 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 	if paperLook then
 		table.insert(cords, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
 	end
-	card.Parent = gui
+	card.Parent = layers.get("Panels") -- over the HUD (#1133)
 	return card, frame
 end
 -- A shop card: what it is, what it does, and a buy button that says when you can't afford it.
@@ -3330,7 +3331,8 @@ local cueState, cues, known = Cues.new(), {}, {}
 -- The Daily card (mounted with the spin above): the top-bar Daily opens it, and a waiting
 -- claim is a badge, never a pop-up (#722).
 Fit.apply(streakPanel.root, Slots.panel)
-make("UISizeConstraint", { MaxSize = Vector2.new(480, 560) }, streakPanel.root)
+make("UISizeConstraint", { MaxSize = Vector2.new(480, 520) }, streakPanel.root)
+streakPanel.root.Parent = layers.get("Panels")
 dress(streakPanel.root, HUE.shop, 34)
 streakPanel.root.ZIndex = 10
 roots.daily = streakPanel.root
