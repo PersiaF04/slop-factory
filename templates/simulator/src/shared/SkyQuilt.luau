@@ -122,20 +122,21 @@ function SkyQuilt.bridges(hub: Patch, patches: { Patch }, placed: { Point }): { 
 	local bridges, most, h = {}, math.tan(math.rad(SkyQuilt.SLOPE)), hub.centre
 	local function lane(a: Patch, at: Point, b: Patch, bt: Point, u: any, side: number): Bridge?
 		local sx, sz = -u.z * side, u.x * side -- aside, on the level
-		local ta, ya = SkyQuilt.rim(a, { x = a.centre.x + sx, z = a.centre.z + sz }, u)
-		local tb, yb = SkyQuilt.rim(
+		local ra, ya = SkyQuilt.rim(a, { x = a.centre.x + sx, z = a.centre.z + sz }, u)
+		local rb, yb = SkyQuilt.rim(
 			b,
 			{ x = b.centre.x + sx, z = b.centre.z + sz },
 			{ x = -u.x, z = -u.z }
 		)
-		if not (ta and tb and ya and yb) then
+		if not ra or not rb or not ya or not yb then
 			return nil
 		end
+		local ta, tb, ha, hb = ra :: number, rb :: number, ya :: number, yb :: number
 		local run = math.sqrt((bt.x - at.x) ^ 2 + (bt.z - at.z) ^ 2) - ta - tb
 		local from =
-			{ x = at.x + sx + u.x * ta, y = ya + at.y - a.centre.y, z = at.z + sz + u.z * ta }
+			{ x = at.x + sx + u.x * ta, y = ha + at.y - a.centre.y, z = at.z + sz + u.z * ta }
 		local to =
-			{ x = bt.x + sx - u.x * tb, y = yb + bt.y - b.centre.y, z = bt.z + sz - u.z * tb }
+			{ x = bt.x + sx - u.x * tb, y = hb + bt.y - b.centre.y, z = bt.z + sz - u.z * tb }
 		-- the point of the span nearest the hub's middle: a ring bridge never crosses the hub
 		local f =
 			math.clamp(((h.x - from.x) * u.x + (h.z - from.z) * u.z) / math.max(run, 1e-6), 0, 1)
