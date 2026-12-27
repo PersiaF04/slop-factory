@@ -580,8 +580,10 @@ return function(t)
 		table.sort(taps)
 		local want = "actionStack,perksButton,petsButton,sessionButton,shopButton,train"
 		t.expect(table.concat(taps, ",") == want, table.concat(taps, ","))
+		-- Shop, Index, Spin and Settings, plus Codes: Persia asked for a top-bar Codes button
+		-- on 12-27 so codes are found without opening Settings (#1628).
 		local _, menus = string.gsub(client, 'id = "menu:%a+"', "")
-		t.expect(menus == 4, `at most 4 menu buttons, got {menus}`)
+		t.expect(menus == 5, `at most 5 menu buttons, got {menus}`)
 		for _, mount in { "AccessibilityPanel", "StreakPanel" } do
 			local call = string.match(client, `{mount}%.mount%(([^\n]+)`) or ""
 			local host = string.match(client, "local host = ([^\n]+)") or ""
