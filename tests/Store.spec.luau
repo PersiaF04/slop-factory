@@ -1,5 +1,6 @@
 -- Robux store page (#1184): Kite Rush's existing passes and products land on the right shelf,
--- cheapest first, with an emblem, a benefit line and a term.
+-- cheapest first, with an emblem, a benefit line and a term; the hero is the best unowned pass;
+-- Owned / Soon / price text, and pending (id 0) or owned items never open a purchase prompt.
 local Store = require("../templates/simulator/src/shared/Store")
 local Config = require("../games/kite-rush/Config")
 
@@ -61,5 +62,26 @@ return function(t)
 		end
 		local passes = Store.shelves(Config)[1].entries
 		t.expect(passes[#passes].name == "Triple Egg Open", "the pending pass ends its shelf")
+	end)
+
+	t.test("the hero is the priciest unowned live pass, and nil once all are owned", function()
+		t.expect(Store.hero(Config, {}).name == "Triple Breeze", "R$449 leads")
+		local owned = { [find("Triple Breeze").id] = true }
+		t.expect(Store.hero(Config, owned).name == "Super Lucky", "next best once owned")
+		for _, e in Store.entries(Config) do
+			owned[e.id] = true
+		end
+		t.expect(Store.hero(Config, owned) == nil, "no hero when every pass is owned")
+	end)
+
+	t.test("price text and prompts respect owned and pending items", function()
+		local vip, gems, pending = find("VIP"), find("Gem Pack"), find("Triple Egg Open")
+		t.expect(Store.priceText(vip, false) == "R$ 299", "the Robux price")
+		t.expect(Store.priceText(vip, true) == Store.TEXT.owned, "owned passes say so")
+		t.expect(Store.priceText(gems, true) == "R$ 49", "products are never owned")
+		t.expect(Store.priceText(pending, false) == Store.TEXT.soon, "pending reads Soon")
+		t.expect(Store.canPrompt(vip, false) and not Store.canPrompt(vip, true), "owned: no prompt")
+		t.expect(Store.canPrompt(gems, true), "a product can be bought again")
+		t.expect(not Store.canPrompt(pending, false), "pending (id 0) never prompts")
 	end)
 end

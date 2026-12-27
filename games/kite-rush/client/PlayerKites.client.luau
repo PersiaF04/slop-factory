@@ -1115,7 +1115,10 @@ RunService.RenderStepped:Connect(function(dt)
 			continue
 		end
 		local level = player:GetAttribute("Upgrade") or 0
-		local scale = kite.tier.size * (1 + math.min(level - kite.tier.at, 4) * 0.05)
+		local scale, flyAhead, flyUp = KiteTiers.fly( -- yours smaller and higher (#1170)
+			kite.tier.size * (1 + math.min(level - kite.tier.at, 4) * 0.05),
+			player == me
+		)
 		kite.lift = math.max(kite.lift - dt * 2, 0)
 		local seed = player.UserId % 100
 		-- Out in front of the player (along the camera for yourself) so it stays on screen.
@@ -1129,13 +1132,10 @@ RunService.RenderStepped:Connect(function(dt)
 				+ ahead * carryAhead
 				+ right * carrySide
 				+ Vector3.new(0, carryUp, 0) -- carrying you, in frame
-			else root.Position + ahead * (18 + scale * 5) + right * (7 + math.sin(
-				t * 0.7 + seed
-			) * 3) + Vector3.new(
-				0,
-				2 + scale * 1.5 + kite.lift * 0.5 + math.sin(t * 1.3 + seed) * 1.5,
-				0
-			)
+			else root.Position
+				+ ahead * flyAhead
+				+ right * (7 + math.sin(t * 0.7 + seed) * 3)
+				+ Vector3.new(0, flyUp + kite.lift * 0.5 + math.sin(t * 1.3 + seed) * 1.5, 0)
 		kite.pos = if kite.pos then kite.pos:Lerp(goal, math.min(dt * 3, 1)) else goal
 		if player == me then
 			me:SetAttribute("KiteAt", kite.pos) -- local only: Sky Rings checks it against each ring
