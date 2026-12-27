@@ -140,8 +140,9 @@ return function(t)
 		end
 		t.expect(not notice.Visible)
 	end)
-	t.test("every dune slot fits every screen, a 390-wide phone first", function()
-		local findings = Fit.audit(Slots)
+	-- Every screen the game can show: it is locked to landscape (shared/Orientation, 12-27).
+	t.test("every dune slot fits every landscape screen, an 844-wide phone first", function()
+		local findings = Fit.audit(Slots, require("../templates/simulator/src/shared/Orientation"))
 		t.expect(#findings == 0, table.concat(findings, "; "))
 		for _, name in { "duneBar", "duneNotice", "duneBoss", "duneBack", "duneTrain" } do
 			t.expect(Slots[name] and Slots[name].dune, name)

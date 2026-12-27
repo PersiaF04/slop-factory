@@ -46,6 +46,10 @@ local Topbar = require(ReplicatedStorage.Framework.Topbar)
 local Ui = require(ReplicatedStorage.Framework.Ui)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
+-- Landscape only, turning with the device (shared/Orientation): the HUD is laid out for it.
+if require(ReplicatedStorage.Simulator.Orientation) == "landscape" then
+	player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+end
 
 -- Kite strings and tail streamers in every place, the AFK and dune ones too (#1143).
 require(script.KiteWorld).mount(Device)

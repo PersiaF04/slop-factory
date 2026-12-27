@@ -200,7 +200,11 @@ Score.ITEMS = {
 			if not fs.isFile(path) then
 				return { ok = false, note = `not measured: no {path} slots for the layout check` }
 			end
-			local r = Score.devices(GameFeel.client(name), require(`../../{path}`) :: any)
+			local r = Score.devices(
+				GameFeel.client(name),
+				require(`../../{path}`) :: any,
+				Score.orientation(name)
+			)
 			local allow = Score.HUD_ALLOW[name]
 			if not r.ok and allow then
 				return { ok = true, note = `#746 allow-list ({allow}): {r.note}` }
@@ -219,24 +223,34 @@ Score.HUD_ALLOW = {}
 -- element placed through a src/shared/Slots.luau slot, and those slots laid out by device/Fit
 -- on every screen with no overlap or clipped text, 44 pt touch targets, and no menu panel
 -- opening on join (#746).
-function Score.devicesFindings(client: string, slots: { [string]: Fit.Slot }): { string }
+function Score.devicesFindings(
+	client: string,
+	slots: { [string]: Fit.Slot },
+	orientation: string?
+): { string }
 	local findings = Placement.check(client)
 	for _, f in Rules.check("client", client) do
 		table.insert(findings, `line {f.line}: {f.message}`)
 	end
-	local fit = Fit.audit(slots)
+	local fit = Fit.audit(slots, orientation)
 	table.move(fit, 1, #fit, #findings + 1, findings)
 	local open = JoinOpen.check(client)
 	table.move(open, 1, #open, #findings + 1, findings)
 	return findings
 end
 
-function Score.devices(client: string, slots: { [string]: Fit.Slot }): Result
-	local findings = Score.devicesFindings(client, slots)
+function Score.devices(client: string, slots: { [string]: Fit.Slot }, orientation: string?): Result
+	local findings = Score.devicesFindings(client, slots, orientation)
 	if #findings == 0 then
 		return { ok = true, note = "device rules; fits every screen; panels closed on join" }
 	end
 	return { ok = false, note = `{#findings} layout findings, first {findings[1]}` }
+end
+
+-- A template's locked orientation (its shared/Orientation, e.g. "landscape"), or nil for any.
+function Score.orientation(name: string): string?
+	local lock = `templates/{name}/src/shared/Orientation.luau`
+	return if fs.isFile(lock) then require(`../../{lock}`) :: any else nil
 end
 
 -- The #746 gate findings for a template: its Slots.luau missing, or its client and slots
@@ -246,7 +260,11 @@ function Score.hudFindings(name: string): { string }
 	if not fs.isFile(path) then
 		return { `not measured: no {path} slots for the layout check` }
 	end
-	return Score.devicesFindings(GameFeel.client(name), require(`../../{path}`) :: any)
+	return Score.devicesFindings(
+		GameFeel.client(name),
+		require(`../../{path}`) :: any,
+		Score.orientation(name)
+	)
 end
 
 -- Spec passes and products with no price, or off the price ladder (tools/factory/ladder.luau)

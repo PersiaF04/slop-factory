@@ -80,6 +80,9 @@ return function(t)
 		"every layout keeps tour targets >=44 pt and the pointer inside the safe area",
 		function()
 			for screen, spec in Fit.SCREENS do
+				if spec.viewport.Y > spec.viewport.X then
+					continue -- the game is landscape-only (shared/Orientation, 12-27)
+				end
 				local a = Layout.safeArea(spec.viewport, spec.topLeft, spec.bottomRight)
 				for _, name in { "train", "shopButton", "petsButton" } do
 					local slot = Slots[name]
