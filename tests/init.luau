@@ -310,6 +310,7 @@ local SPECS = {
 	Effects = require("./Effects.spec"),
 	EffectsRow = require("./EffectsRow.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
+	ShopTabs = require("./ShopTabs.spec"),
 }
 
 local passed, failed = 0, 0
