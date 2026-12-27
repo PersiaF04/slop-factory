@@ -23,11 +23,15 @@ local function signal()
 	}
 end
 
-local function rig()
+local function rig(prep: ((any) -> ())?)
 	local game = roblox.Instance.new("DataModel")
 	local data = Rules.defaults(Config)
 	data.upgrade, data.eventKite, data.eventKites = 7, "frisbee", { frisbee = true }
-	local r = { handlers = {}, teleports = {}, earned = 0, now = 100, data = data }
+	local r = { handlers = {}, teleports = {}, earned = 0, now = 100, data = data, released = 0 }
+	r.quested, r.wurmed = 0, 0
+	if prep then
+		prep(data)
+	end
 	r.players = { list = {}, PlayerAdded = signal(), PlayerRemoving = signal() }
 	function r.players.GetPlayers(self)
 		return self.list
@@ -61,7 +65,9 @@ local function rig()
 			get = function()
 				return data
 			end,
-			release = function() end,
+			release = function()
+				r.released += 1
+			end,
 		},
 		economy = r.economy,
 		eventKites = EventKites,
@@ -74,6 +80,8 @@ local function rig()
 					if name == "DuneSync" then
 						table.insert(r.synced, `{kind}:{amount}`)
 					end
+					r.quested += if name == "EventQuestSync" then 1 else 0
+					r.wurmed += if name == "WurmSync" then 1 else 0
 				end,
 			}
 		end,
@@ -129,8 +137,9 @@ return function(t)
 		)
 		t.expect(r.who:GetAttribute("EventKites") == "frisbee", "a Tempest kite flies here too")
 	end)
-	t.test("training pays flat Spice, once per train cooldown", function()
+	t.test("training pays flat Spice on the island, once per train cooldown", function()
 		local r = rig()
+		r.seen = { pos = roblox.Vector3.new(0, 3, 0) }
 		r.handlers.DuneTrain(r.who, r.data)
 		r.handlers.DuneTrain(r.who, r.data) -- the same instant: refused
 		t.expect(r.economy:balance(r.data, "Spice") == 1)
@@ -138,7 +147,30 @@ return function(t)
 		r.now += Config.train.cooldown
 		r.handlers.DuneTrain(r.who, r.data)
 		t.expect(r.economy:balance(r.data, "Spice") == 2, "never Breeze-scaled")
-		t.expect(r.economy:balance(r.data, "Breeze") == 0)
+		r.now += Config.train.cooldown
+		r.seen.pos = roblox.Vector3.new(0, -300, 0) -- fallen off the island
+		r.handlers.DuneTrain(r.who, r.data)
+		t.expect(r.economy:balance(r.data, "Spice") == 2, "off the island: no storm")
+	end)
+	t.test(
+		"the visit is online time: away pay on arrival, lastSeen kept, the save released",
+		function()
+			local r = rig(function(data)
+				data.lastSeen = os.time() - 600
+			end)
+			local breeze = r.economy:balance(r.data, "Breeze")
+			t.expect(breeze > 0 and r.data.lastSeen >= os.time() - 1, `away pay {breeze}`)
+			r.data.lastSeen = 0
+			r.dune.poll()
+			t.expect(r.data.lastSeen >= os.time() - 1, "poll keeps it current")
+			r.players.PlayerRemoving.fire(r.who)
+			t.expect(r.released == 1, "leaving releases the save")
+		end
+	)
+	t.test("DuneReady replays the quest rows and the Wurm as it is", function()
+		local r = rig()
+		r.handlers.DuneReady(r.who, r.data)
+		t.expect(r.quested >= 2 and r.wurmed == 1, `{r.quested} {r.wurmed}`)
 	end)
 	t.test("Back to Kite Rush teleports to the live place", function()
 		local r = rig()

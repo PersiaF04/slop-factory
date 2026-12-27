@@ -140,6 +140,7 @@ then
 			b.Activated:Connect(fn)
 		end,
 	})
+	remotes:WaitForChild("DuneReady"):FireServer() -- every listener is up: replay the state
 	task.spawn(function()
 		while true do
 			task.wait(1)
