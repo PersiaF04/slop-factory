@@ -29,6 +29,7 @@ export type Deps = {
 	placeId: number?,
 	wurmPath: any, -- the shared WurmPath module
 	income: (player: Player, data: any) -> number, -- the player's own Breeze per second
+	spawn: (fn: () -> ()) -> (), -- task.spawn: income lookups may yield
 	eventQuests: any, -- the EventQuests module, run on the dune view by DuneQuests
 	critterEgg: any, -- the CritterEgg module and its EventEgg rules, run on the dune view
 	eventEgg: any,
@@ -98,6 +99,22 @@ function Dune.start(deps: Deps): any
 			sync:FireClient(player, kind, amount)
 		end,
 	})
+	-- Own Breeze income, cached: the Wurm settles inside the tick and must never wait on a pass
+	-- lookup (a player leaving meanwhile would lose the pay), so rates refresh off-thread.
+	local incomes: { [Player]: number }, incomeAt = {}, -math.huge
+	local function refreshIncomes(now: number)
+		if now - incomeAt >= 1 then
+			incomeAt = now
+			for _, player in deps.players:GetPlayers() do
+				local data = deps.saves.get(player)
+				if data then
+					deps.spawn(function()
+						incomes[player] = deps.income(player, data)
+					end)
+				end
+			end
+		end
+	end
 	-- The Mega-Wurm: WurmSync pushes its state; its pay lands as Spice plus own-income Breeze.
 	local wurmSync = deps.event("WurmSync")
 	local wurm
@@ -109,7 +126,7 @@ function Dune.start(deps: Deps): any
 			local data = deps.saves.get(player)
 			if data then
 				pay(player, data, spice, "Gameplay")
-				local breeze = math.floor(deps.income(player, data) * 60 * minutes)
+				local breeze = math.floor((incomes[player] or 0) * 60 * minutes)
 				local grant =
 					{ currency = config.train.currency, amount = breeze, reason = "Event" }
 				if breeze > 0 then
@@ -224,6 +241,7 @@ function Dune.start(deps: Deps): any
 	-- One poll of every player (init.server runs it each DuneLoot.POLL s; specs by hand).
 	local function poll()
 		local now = deps.serverNow()
+		refreshIncomes(deps.clock())
 		wurm.tick(math.floor(now))
 		for _, player in deps.players:GetPlayers() do
 			local data, character = deps.saves.get(player), player.Character
@@ -250,7 +268,7 @@ function Dune.start(deps: Deps): any
 		task.spawn(onPlayerAdded, player)
 	end
 	deps.players.PlayerRemoving:Connect(function(player)
-		lastTrain[player] = nil
+		lastTrain[player], incomes[player] = nil, nil
 		loot.forget(player)
 		ground.forget(player)
 		walk[player] = nil
