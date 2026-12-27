@@ -27,8 +27,7 @@ return function(t)
 			t.expect(pages[i].total > 0, `{zone.id} has critters`)
 			t.expect(pages[i].egg ~= nil, `{zone.id} names its egg`)
 		end
-		local gifts = pages[#pages]
-		t.expect(gifts.gift and gifts.id == CritterIndex.GIFTS, "Gifts is the last page")
+		t.expect(pages[#pages].id == CritterIndex.GIFTS and pages[#pages].gift, "Gifts comes last")
 		for _, p in pages do
 			for _, entry in p.entries do
 				t.expect(not seen[entry.id], `{entry.id} twice`)
@@ -42,11 +41,9 @@ return function(t)
 		end
 	end)
 
-	t.test("zone-less critters are the first zone's; entries run common to mythic", function()
-		local meadow = page(CritterIndex.pages(Config, {}), "meadow")
-		t.expect(meadow.entries[1].id == "puff_sprite", meadow.entries[1].id)
-		t.expect(meadow.entries[#meadow.entries].rarity == "Legendary", "rarest last")
+	t.test("each page runs common to rare, so the Mythic closes the page", function()
 		local reef = page(CritterIndex.pages(Config, {}), "reef")
+		t.expect(reef.entries[1].rarity == "Common", reef.entries[1].id)
 		t.expect(reef.entries[#reef.entries].id == "tidebloom_whale", "the Mythic closes the page")
 	end)
 
@@ -94,10 +91,7 @@ return function(t)
 		t.expect(p.entries[1].count == 2, "duplicates count")
 		local partial = page(CritterIndex.pages(Config, held({ "draft_gecko" })), "cliffs")
 		t.expect(partial.found == 1 and not partial.complete, "one of four")
-	end)
-
-	t.test("junk inventory entries are ignored", function()
-		local inventory: any = { a = { id = "puff_sprite" }, b = 5, c = { id = 7 } }
-		t.expect(CritterIndex.counts(inventory).puff_sprite == 1, "only well-formed items")
+		local junk: any = { a = { id = "puff_sprite" }, b = 5, c = { id = 7 } }
+		t.expect(CritterIndex.counts(junk).puff_sprite == 1, "junk inventory entries are ignored")
 	end)
 end

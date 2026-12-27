@@ -2,29 +2,13 @@
 -- Critter Index (#1177): the collection book's pages. One page per zone holds the critters its
 -- egg hatches (zone-less critters are the first zone's), rarest last; a Gifts page holds the
 -- exclusive critters. Pure, so the client draws the book from the inventory the server syncs.
---
---   for _, page in CritterIndex.pages(Config, inventory) do
---       print(page.name, page.found, page.total, page.complete)
---   end
 
 local CritterIndex = {}
 
 CritterIndex.GIFTS = "gifts"
-
 -- Player-facing strings live here so they can be translated (HardcodedUi, #156).
-CritterIndex.TEXT = table.freeze({
-	title = "Critter Index",
-	open = "Index",
-	gifts = "Gifts",
-	count = "%d/%d",
-	bonus = "+%d%% %s",
-	done = "Complete",
-	unknown = "???",
-	owned = "Owned x%d",
-	hatchFrom = "Hatch it from the %s",
-	gift = "A gift from streaks and playtime",
-	back = "Back",
-})
+
+CritterIndex.TEXT = table.freeze({ gifts = "Gifts" })
 
 export type Entry = {
 	id: string,
@@ -46,15 +30,6 @@ export type Page = {
 	complete: boolean,
 }
 
-local function rankOf(config: any, rarity: string): number
-	for i, r in config.collection.rarities do
-		if r.name == rarity then
-			return i
-		end
-	end
-	return #config.collection.rarities + 1
-end
-
 -- How many of each critter id the inventory holds.
 function CritterIndex.counts(inventory: { [any]: any }?): { [string]: number }
 	local counts = {}
@@ -69,7 +44,10 @@ end
 
 -- Every page in book order: the zones in spec order, then Gifts when the spec has any.
 function CritterIndex.pages(config: any, inventory: { [any]: any }?): { Page }
-	local counts, pages, byId = CritterIndex.counts(inventory), {}, {}
+	local counts, pages, byId, ranks = CritterIndex.counts(inventory), {}, {}, {}
+	for i, r in config.collection.rarities do
+		ranks[r.name] = i
+	end
 	for i, zone in config.zones do
 		local egg = zone.egg or (if i == 1 then config.egg else nil)
 		local page = {
@@ -94,7 +72,7 @@ function CritterIndex.pages(config: any, inventory: { [any]: any }?): { Page }
 				id = pet.id,
 				name = pet.name,
 				rarity = pet.rarity,
-				rank = rankOf(config, pet.rarity),
+				rank = ranks[pet.rarity] or math.huge,
 				order = order,
 				found = n > 0,
 				count = n,
