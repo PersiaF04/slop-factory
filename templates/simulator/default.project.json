@@ -30,6 +30,11 @@
         "$path": "src/server"
       }
     },
+    "ReplicatedFirst": {
+      "First": {
+        "$path": "src/first"
+      }
+    },
     "ServerStorage": {
       "Vendor": {
         "$className": "Folder",
