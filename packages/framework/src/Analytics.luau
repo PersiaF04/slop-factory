@@ -39,6 +39,7 @@ Analytics.CUSTOM = {
 	"IndexZoneComplete",
 	"AchievementUnlocked",
 	"AchievementsEarned",
+	"SettingChanged",
 	"SessionUnder3m",
 	"Session3to8m",
 	"Session8to12m",

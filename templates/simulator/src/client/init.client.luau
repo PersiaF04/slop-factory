@@ -989,6 +989,8 @@ local function refreshBar()
 	end
 	refreshPrices()
 end
+-- Perk tree (#1179): the Perks card opens on its upgrade tree and tooltip, above the passes.
+require(script.ui.PerkPanel).mount(env, { config = Config, list = perksList, have = have })
 -- Big train button in the thumb zone; everything else waits in the menus.
 local trainButton = button("Train", Slots.train, function()
 	if not Config.train.gust then -- Gust Riding pulls instead (below)
@@ -1807,7 +1809,8 @@ refreshPrices = function()
 		)}%`
 	price(upgradeItem, Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0), balance)
 	local shownEgg = currentEgg()
-	price(eggItem, shownEgg.cost, have(shownEgg.currency or Config.egg.currency))
+	local eggCost = player:GetAttribute(`EggCost_{shownEgg.id}`) or shownEgg.cost -- first-hatch price
+	price(eggItem, eggCost, have(shownEgg.currency or Config.egg.currency))
 	for _, z in zoneItems do -- owned says Go; a zone the server wants rebirths for is locked
 		z.item.card({
 			cost = z.zone.cost,
@@ -1890,7 +1893,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			loaded = true
 		end)
 		player.AttributeChanged:Connect(function(name)
-			if name:sub(1, 5) == "Zone_" or name == "Rebirths" then
+			if name:sub(1, 5) == "Zone_" or name == "Rebirths" or name:sub(1, 8) == "EggCost_" then
 				refreshPrices()
 			end
 			if name:sub(1, 5) == "Zone_" and player:GetAttribute(name) == true then
@@ -2099,7 +2102,6 @@ make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
 local NOTICES, notes =
 	{
 		"reveal",
-		"pull",
 		"perfect",
 		"spin",
 		"away",
@@ -2225,11 +2227,34 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				end
 			)
 		end
-		-- Other players' rare pulls, server-wide (RewardFx only sends the toast-worthy ones).
-		remotes.RewardToast.OnClientEvent:Connect(function(event)
-			local hex = RewardFx.rarityColour(rarities, event.rarity)
-			note("pull", RewardFx.toastText(event.player, event.item, event.rarity), hex, 4)
-		end)
+		-- Anyone's rare pull, server-wide (server/RarePulls): the #1186 banner on the FX layer.
+		local rareBanner = require(script.ui.RareBanner).new({
+			rbx = {
+				Instance = Instance,
+				UDim2 = UDim2,
+				UDim = UDim,
+				Vector2 = Vector2,
+				Vector3 = Vector3,
+				CFrame = CFrame,
+				Color3 = Color3,
+				Font = Font,
+				Enum = Enum,
+			},
+			fx = env.fx,
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			rule = require(ReplicatedStorage.Simulator.PullBanner),
+			layer = layers.get("FX"),
+			place = function(slotted)
+				Fit.apply(slotted, Slots.pullBanner)
+			end,
+			rarities = rarities,
+			colour = RewardFx.rarityColour,
+			models = ReplicatedStorage:FindFirstChild("PetMeshes"),
+			phone = Device.read().smallScreen,
+			motion = motion,
+			delay = task.delay,
+		})
+		remotes.RewardToast.OnClientEvent:Connect(rareBanner.push)
 		remotes.InventorySync.OnClientEvent:Connect(function(synced)
 			-- The first sync is the saved inventory, not new pets.
 			local fresh: { any } = if seenSync
@@ -2385,15 +2410,23 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
 		-- Stamps are noted while the card is shut; it repaints only while open. An egg goal is
-		-- stamped when the save's hatch count rises, not when a gift critter moves its id on.
+		-- stamped when the server tags a hatch (HatchedEgg = "<egg>:<count>", new each hatch and
+		-- unset on join), never when a gift critter moves its id on. It names the egg that
+		-- hatched, since Auto Hatch can keep opening another zone's.
 		task.spawn(function()
-			local hatchedWas: number? = nil
+			local seenHatch: string? = nil
 			while true do
 				task.wait(0.25)
-				local hatched = player:GetAttribute("Hatched")
-				local rose = if hatched and hatchedWas then hatched - hatchedWas else 0
-				hatchedWas = hatched or hatchedWas
-				Board.track(tracked, rail.queue or {}, { egg = rose })
+				local hatch, reported = player:GetAttribute("HatchedEgg"), {}
+				if type(hatch) == "string" and hatch ~= seenHatch then
+					seenHatch = hatch
+					for _, eggDef in Rules.eggs(Config) do
+						if eggDef.id == string.match(hatch, "^(.*):%d+$") then
+							reported.egg = string.format(Rules.GOAL_TEXT.egg, eggDef.name)
+						end
+					end
+				end
+				Board.track(tracked, rail.queue or {}, reported)
 				if goalsCard.Visible then
 					paintGoals()
 				end

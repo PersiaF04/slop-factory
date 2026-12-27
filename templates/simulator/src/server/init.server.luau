@@ -210,12 +210,15 @@ if not inDune then
 end
 
 -- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340); each
--- join pushes the saved ones, so Effects and motion choices follow the player (#1146).
+-- join pushes the saved ones, so Effects and motion choices follow the player (#1146). Each
+-- accepted change logs which setting players reach for (#1196).
 local accessibility = Accessibility.serve(saves, function(name)
 	local event = Instance.new("RemoteEvent")
 	event.Name = name
 	event.Parent = remotes
 	return event
+end, function(player, key)
+	analytics.custom(player, "SettingChanged", table.find(Accessibility.KEYS, key) or 0)
 end)
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
@@ -552,6 +555,7 @@ if inDune then
 			Enum = Enum,
 		},
 		workspace = workspace,
+		terrain = workspace.Terrain,
 		lighting = game:GetService("Lighting"),
 		players = Players,
 		saves = saves,
@@ -693,7 +697,6 @@ task.spawn(function()
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
-				player:SetAttribute("Hatched", saved.hatched or 0) -- the Goals board's egg stamps
 				for _, node in PerkTree.nodes(Config) do -- the perk tree's levels (#1179), for display
 					player:SetAttribute(`Perk_{node.id}`, PerkTree.level(saved, node))
 				end
@@ -902,6 +905,8 @@ local function buy(
 	elseif hatched then
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
 			Rules.afterRoll(Config, data, rolled.rarity, eggId)
+			-- Display: each egg roll tags "<egg>:<count>", and the Goals board stamps that egg.
+			player:SetAttribute("HatchedEgg", `{eggId}:{data.hatched or 0}`)
 		end
 		-- Social proof: every client's banner hears about a pull rarer than the commonest.
 		require(script.RarePulls).announce(

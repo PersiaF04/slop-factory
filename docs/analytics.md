@@ -50,6 +50,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `IndexZoneComplete` | Simulator: complete zone pages of the Critter Index after a hatch filled one (#1177) |
 | `AchievementUnlocked` | Simulator: the place in `shared/Achievements.list` of a badge or milestone the server just stamped (#1201) |
 | `AchievementsEarned` | Simulator: the save's achievements earned so far, logged with each new one (#1201) |
+| `SettingChanged` | Simulator: the Accessibility setting a player changed, as its index in `Accessibility.KEYS` (1 text size ... 7 colour-blind cues, #1196) |
 | `DuelWon` | Fighter: coins a duel win paid (0 past the daily cap) |
 | `RaidCleared` | Fighter: the cleared raid boss's index in the spec, logged for the last hitter |
 | `OnboardingDone` | `Onboarding`: seconds from start to finishing the last step |
