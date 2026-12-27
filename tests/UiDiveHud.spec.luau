@@ -1,17 +1,19 @@
 -- Kite Dive's HUD (#1167): DiveSync drives it. "start" starts the flight, shows the meter and
 -- arms the button; "ring" counts on the meter; the meter reads rings and speed, then the
--- server's grade; "end" hands the result to the card (none when cancelled).
+-- server's grade; "end" hands the result to the card (none when cancelled); init.client only
+-- mounts it, inside its spec block.
 local DiveHud = require("../templates/simulator/src/client/ui/DiveHud")
 local DivePaper = require("../templates/simulator/src/client/ui/DivePaper")
 local DiveScore = require("../templates/simulator/src/shared/DiveScore")
 local FakeUi = require("./FakeUi")
 local Slots = require("../templates/simulator/src/shared/Slots")
 local Theme = require("../templates/simulator/src/shared/Theme")
+local fs = require("@lune/fs")
 
 local function rig()
 	local rbx, _, instance = FakeUi.world()
 	local hud, sync = instance("ScreenGui"), FakeUi.signal()
-	local w = { calls = {}, results = {}, cues = {}, speed = 0, height = 500 }
+	local w = { calls = {}, results = {}, cues = {}, punches = {}, speed = 0, height = 500 }
 	local function log(name)
 		return function(x)
 			table.insert(w.calls, name)
@@ -52,6 +54,17 @@ local function rig()
 		cue = function(name)
 			table.insert(w.cues, name)
 		end,
+		delay = function(_, fn)
+			w.timer = fn
+		end,
+		cameraFx = {
+			punch = function(d)
+				table.insert(w.punches, d)
+			end,
+			shake = function(d)
+				w.shook = d
+			end,
+		},
 		Paper = DivePaper,
 		Card = {
 			new = function()
@@ -91,11 +104,23 @@ return function(t)
 		w.sync:Fire("end", { grade = "good", rings = 2, of = 6, landed = true, breeze = 9 })
 		t.expect(w.result.breeze == 9 and not w.meter.Visible and w.frame == nil, "done")
 		t.expect(w.stop and w.disarm and table.find(w.cues, "levelUp"), "stopped, cheered")
+		t.expect(w.punches[1] == 6 and w.shook == 0.6, "CameraFx: the drop's punch, a touchdown")
 		w.sync:Fire("board", { { name = "ana", score = 1 } })
 		t.expect(w.board[1].name == "ana", "the board goes to the card")
+		w.sync:Fire("wait", 9)
+		t.expect(w.meter.Visible and w.text() == "Dive again in 9s", "the pad's cooldown")
+		w.timer()
+		t.expect(not w.meter.Visible, "for a moment")
 		local again = rig()
 		again.sync:Fire("start", {})
 		again.sync:Fire("end", { cancelled = "too fast" })
 		t.expect(again.result == nil and again.stop and not again.meter.Visible, "no card")
+	end)
+
+	t.test("init.client mounts the dive inside its spec block, with no main-chunk local", function()
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local block = string.match(client, "\nif %(Config :: any%)%.dive then\n(.-)\nend\n")
+		t.expect(block and string.find(block, "require(script.ui.DiveMount)", 1, true), "mounted")
+		t.expect(not string.find(block or "", "\nlocal ", 1, true), "nothing at the top level")
 	end)
 end

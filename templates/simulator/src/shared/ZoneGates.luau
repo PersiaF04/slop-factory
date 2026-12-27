@@ -41,6 +41,38 @@ function ZoneGates.zones(config: any): { any }
 	return out
 end
 
+-- Each gated zone's heading from the hub: toward its island where the map has one (`known`,
+-- radians by zone id), else spread evenly through the widest gaps the known ones leave.
+function ZoneGates.headings(
+	zones: { any },
+	known: { [string]: number? }
+): { { zone: string, angle: number } }
+	local out, taken, loose = {}, {}, {}
+	for _, zone in zones do
+		local a = known[zone.id]
+		if a then
+			table.insert(taken, a % (2 * math.pi))
+			table.insert(out, { zone = zone.id, angle = a })
+		else
+			table.insert(loose, zone.id)
+		end
+	end
+	for _, id in loose do -- each loose gate halves the widest gap left
+		table.sort(taken)
+		local best, at = -1, 0
+		for i, a in taken do
+			local b = if i < #taken then taken[i + 1] else taken[1] + 2 * math.pi
+			if b - a > best then
+				best, at = b - a, a + (b - a) / 2
+			end
+		end
+		at = if #taken == 0 then 0 else at % (2 * math.pi)
+		table.insert(taken, at)
+		table.insert(out, { zone = id, angle = at })
+	end
+	return out
+end
+
 -- Gate spots round `centre`, each `ring` studs out at its zone's `heading` (radians, from
 -- atan2(dz, dx)), nudged off scenery, path lanes (`lanes`, headings) and earlier gates. A zone
 -- with no open spot within SWEEP is left out.
