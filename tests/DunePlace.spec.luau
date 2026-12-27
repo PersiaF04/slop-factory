@@ -310,6 +310,10 @@ return function(t)
 		local init = fs.readFile("templates/simulator/src/server/init.server.luau")
 		local from = string.find(init, "require(script.Dune).start({", 1, true)
 		local block = string.match(init, "rbx = (%b{})", from)
+		t.expect(
+			string.find(init, "terrain = workspace.Terrain,", from, true),
+			"the desert's Terrain"
+		)
 		for _, file in { "Dune", "DuneWorld", "DuneLoot", "DuneGround", "DuneQuests", "Wurm" } do
 			local source = fs.readFile(`templates/simulator/src/server/{file}.luau`)
 			for name in string.gmatch(source, "rbx%.([%u][%w]*)") do
