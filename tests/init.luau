@@ -306,6 +306,7 @@ local SPECS = {
 	UiLayers = require("./UiLayers.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
+	ShopTabs = require("./ShopTabs.spec"),
 }
 
 local passed, failed = 0, 0
