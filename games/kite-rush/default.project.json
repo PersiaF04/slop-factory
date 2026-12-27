@@ -44,6 +44,7 @@
         "SkyBands": { "$path": "../../templates/simulator/src/shared/SkyBands.luau" },
         "SkyJourney": { "$path": "../../templates/simulator/src/shared/SkyJourney.luau" },
         "SkyRings": { "$path": "../../templates/simulator/src/shared/SkyRings.luau" },
+        "Skydive": { "$path": "../../templates/simulator/src/shared/Skydive.luau" },
         "Slots": { "$path": "../../templates/simulator/src/shared/Slots.luau" },
         "Space": { "$path": "../../templates/simulator/src/shared/Space.luau" },
         "Store": { "$path": "../../templates/simulator/src/shared/Store.luau" },
