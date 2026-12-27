@@ -3688,8 +3688,8 @@ do -- the #1187 welcome-back card: the held away pay counts up, claimed with one
 		motion = motion,
 		fx = env.fx,
 		delay = task.delay,
-		connect = function(button, fn)
-			return button.Activated:Connect(fn)
+		connect = function(target, fn)
+			return target.Activated:Connect(fn)
 		end,
 		panel = function(title: string)
 			local assets = (Config :: any).assets
