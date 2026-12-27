@@ -308,6 +308,7 @@ local SPECS = {
 	UiLayers = require("./UiLayers.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
 	Effects = require("./Effects.spec"),
+	QuestBoard = require("./QuestBoard.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
 }
 
