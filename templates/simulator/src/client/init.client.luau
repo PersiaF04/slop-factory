@@ -182,6 +182,8 @@ local env = {
 		Rect = Rect, -- PaperPanel's 9-slice SliceCenter
 		NumberSequence = NumberSequence, -- PaperPanel's fibre gradient
 		NumberSequenceKeypoint = NumberSequenceKeypoint,
+		Vector3 = Vector3, -- GateCard's card offset and confetti fall (#1193)
+		NumberRange = NumberRange, -- GateCard's confetti lifetime and speed
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
@@ -195,6 +197,7 @@ local env = {
 	welcome = nil :: any, -- the #1187 welcome-back card's Hooks kinds, set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
 	coinFly = nil :: any, -- client/ui/CoinFly: rewards fly into their counter (#1138)
+	idle = nil :: any, -- client/ui/IdleMotion: quiet sway, bob and shine (#1144)
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
@@ -203,6 +206,7 @@ local env = {
 	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
 	stack = nil :: any, -- the right-hand action stack's add(name, text, open) (#1206)
 	rebirthGlow = nil :: any, -- Rebirth's tile fill and ready glow (#1206)
+	rebirthFold = nil :: any, -- the #1145 rebirth ceremony's asked() and climb(), set where it mounts
 	zoneHud = nil :: any, -- client/ui/ZoneHud: HUD accents per zone, add(instance, prop, role)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
@@ -1007,6 +1011,15 @@ local function have(currency: string): number
 	local value = stats and stats:FindFirstChild(currency) :: any
 	return if value then value.Value else 0
 end
+-- Quiet idle motion (#1144): engine-repeated tweens, paused while hidden, still when gated.
+env.idle = require(script.ui.IdleMotion).new({
+	rbx = env.rbx, -- carries Instance, UDim2, Vector2, Color3 and the NumberSequence pair
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	motion = motion,
+	loops = require(script.ui.Motion).IDLE,
+	tweens = game:GetService("TweenService"),
+	delay = task.delay,
+})
 -- Rewards fly into their counter (#1138): it holds its number until the coins land.
 env.coinFly = require(script.ui.CoinFly).new({
 	fx = env.fx,
@@ -1042,6 +1055,7 @@ local trainButton = button("Train", Slots.train, function()
 		sfx.play("rushTap") -- the rush winner's goofy tap (#846)
 	end
 end, HUE.train, true) -- silent: players tap Train nonstop
+env.idle.shine(trainButton) -- Train is the one primary call to action
 -- Every tap feels like wind (#1137): pop at the tap, counter pulse, kite tug; client-only.
 env.tapWind = require(script.ui.TapWind).mount(env, {
 	button = trainButton,
@@ -1053,6 +1067,16 @@ require(script.ui.TrainCharge).mount(env, {
 	button = trainButton,
 	counter = pillFrames[Config.train.currency],
 	config = Config,
+})
+-- Roblox's touch jump button in paper (#1199): the PlayerModule keeps its place and its jumps.
+require(script.ui.JumpSkin).mount({
+	rbx = env.rbx,
+	motion = motion,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	icons = require(ReplicatedStorage.Simulator.Icons),
+	iconArt = require(script.ui.IconArt),
+	pad = require(ReplicatedStorage.Simulator.ThumbPad),
+	root = player:WaitForChild("PlayerGui"),
 })
 -- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
 -- PullStart and a release PullRelease; the server judges the timing on its own clock. While a
@@ -1608,9 +1632,11 @@ task.spawn(function()
 	end
 	refreshBar()
 end)
+env.rebirthFold = require(script.ui.RebirthMount).mount(env) -- the #1145 fold and stamp
 local rebirths = player:GetAttribute("Rebirths")
 player:GetAttributeChangedSignal("Rebirths"):Connect(function()
 	local now = player:GetAttribute("Rebirths")
+	env.rebirthFold.climb(rebirths, now)
 	if rebirths ~= nil and now > rebirths then
 		session.rebirths += 1
 		Feedback.play(gui, "Rebirth", "wow", { target = bar, settings = settings, quiet = true })
@@ -1659,6 +1685,33 @@ for i, zone in Config.zones do
 		env.shopCards.dress(item, "zone")
 		env.shop.add(item.row, "zone", 2 + i)
 	end
+end
+-- The hub's zone gates (#1193): each gate's paper card and prompt as it streams in, and its
+-- unlock burst (client/ui/GateMount). The server checks every unlock and flight.
+do -- scoped: frees top-level local registers (Luau allows 200)
+	local gates = require(script.ui.GateMount).mount(env, {
+		rules = require(ReplicatedStorage.Simulator.ZoneGates),
+		hues = require(ReplicatedStorage.Simulator.ZoneTheme),
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		config = Config,
+		player = player,
+		remotes = remotes,
+		gui = player:WaitForChild("PlayerGui"),
+		collection = game:GetService("CollectionService"),
+		phone = Device.read().smallScreen,
+		abbreviate = Rules.abbreviate,
+		have = have,
+		now = os.clock,
+	})
+	player:GetAttributeChangedSignal("Rebirths"):Connect(gates.refresh)
+	for _, zone in Config.zones do
+		player:GetAttributeChangedSignal(`Zone_{zone.id}`):Connect(gates.refresh)
+	end
+	task.spawn(function() -- the gate's "Need N more" follows the balance
+		local stats = player:WaitForChild("leaderstats")
+		stats:WaitForChild(Config.train.currency).Changed:Connect(gates.refresh)
+		gates.refresh()
+	end)
 end
 -- #1181: a zone map flight, or a respawn at the hub, moves the shop's egg with you.
 player:GetAttributeChangedSignal("Zone"):Connect(function()
@@ -1845,6 +1898,7 @@ local function refreshRebirth(balance: number)
 	end
 end
 local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function()
+	env.rebirthFold.asked() -- only the player's own rebirth folds the screen (#1145)
 	remotes.Rebirth:FireServer()
 end)
 rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
@@ -2517,22 +2571,22 @@ refreshPets() -- hides the trade controls until a trade opens
 local rail, slots, railShown = GoalRail.new(), {}, {}
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
-		local glow, flashUntil = Color3.fromRGB(255, 205, 70), {}
+		-- The quest line (#1144): paper strips with each goal's count, swaying on their slot.
+		local QuestLine = require(script.ui.QuestLine)
 		for i = 1, math.min(GoalRail.MAX_SLOTS, Slots.goals.count or GoalRail.MAX_SLOTS) do
-			local frame = make("Frame", {
-				BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.goals, 0.35)),
-				BackgroundTransparency = 0.05,
-			}, gui, Slots.goals, i)
-			make("UICorner", { CornerRadius = UDim.new(1, 0) }, frame)
-			make("UIStroke", { Color = Color3.fromHex(HUE.goals), Thickness = 3 }, frame)
-			local fill = make("Frame", { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, frame)
-			fill.BackgroundColor3 = Color3.fromHex(HUE.goals)
-			make("UICorner", { CornerRadius = UDim.new(1, 0) }, fill)
-			local label =
-				make("TextLabel", { Size = UDim2.fromScale(1, 1), TextScaled = true }, frame)
-			label.BackgroundTransparency = 1
-			make("UITextSizeConstraint", { MinTextSize = 14 }, label)
-			slots[i] = { frame = frame, fill = fill, label = label, idle = frame.BackgroundColor3 }
+			local frame = make("Frame", {}, gui, Slots.goals, i)
+			local set = QuestLine.dress({
+				rbx = env.rbx, -- carries Instance, UDim2, UDim, Color3, Enum and Font
+				theme = require(ReplicatedStorage.Simulator.Theme),
+				rules = require(ReplicatedStorage.Simulator.QuestLine),
+				text = Rules.GOAL_TEXT,
+				abbreviate = Rules.abbreviate,
+				clock = os.clock,
+				flash = require(script.ui.Motion).PRESET.rise.time,
+				phone = Device.read().smallScreen,
+			}, frame)
+			slots[i] = { frame = frame, set = set } -- applyHints (below) re-homes the frame
+			env.idle.sway(frame, true) -- kept: Goal hints unparents it and puts it back
 		end
 		task.spawn(function()
 			while true do
@@ -2554,17 +2608,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				local shown = GoalRail.step(rail, rail.queue, 0.1)
 				railShown = shown
 				for i, slot in slots do
-					local goal = shown[i]
-					slot.frame.Visible = goal ~= nil
-					if goal then
-						flashUntil[i] = if goal.effect == "celebrate"
-							then os.clock() + 0.6
-							else flashUntil[i]
-						local lit = goal.effect == "pulse" or os.clock() < (flashUntil[i] or 0)
-						slot.label.Text = goal.text -- one goal at a time, and the fill shows how close (#722)
-						slot.fill.Size = UDim2.fromScale(goal.fill, 1)
-						slot.frame.BackgroundColor3 = if lit then glow else slot.idle
-					end
+					slot.set(shown[i], rail.queue[i]) -- shown[i] is queue[i] as the rail eases it
 				end
 				task.wait(0.1)
 			end
@@ -2909,6 +2953,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			renderQuests()
 		end)
 		local presentButton = questTile.button
+		env.idle.bob(questTile.icon.frame) -- the gift floats
 
 		-- The hub notice board (#1180, client/QuestCard): pinned paper notes with drawn reward
 		-- glyphs, a refresh timer, and a stamp once the server confirms a claim.
@@ -4024,7 +4069,8 @@ end
 Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)
-require(script.ui.PanelSheet).mount(env, roots) -- upright, menu cards are bottom sheets (#1197)
+-- Upright, menu cards are bottom sheets (#1197); every card unfolds, folds and hazes (#1207).
+require(script.ui.PanelFx).mount(env, roots, require(script.ui.PanelSheet).mount(env, roots))
 require(script.ui.PadNav).mount(env, roots, remotes) -- gamepad ring, card groups and B (#1195)
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
 local topbar = Topbar.mount(

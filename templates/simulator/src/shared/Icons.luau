@@ -126,6 +126,18 @@ Icons.ART = {
 		p(0.52, 0.67, 0.2, 0.1, 0, "paper", true),
 		p(0.5, 0.78, 0.08, 0.08, 0, "paper", true),
 	}),
+	jump = art("buy", { -- an up arrow springing off the ground line (#1199)
+		p(0.5, 0.54, 0.12, 0.4, 0, "paper", true),
+		p(0.41, 0.37, 0.28, 0.12, -45, "paper", true),
+		p(0.59, 0.37, 0.28, 0.12, 45, "paper", true),
+		p(0.5, 0.79, 0.44, 0.08, 0, "ink", true),
+	}),
+	glide = art("accent", { -- an open kite riding two wind streaks (#1199)
+		p(0.5, 0.4, 0.38, 0.38, 45, "paper"),
+		p(0.5, 0.4, 0.5, 0.04, 0, "ink"),
+		p(0.38, 0.72, 0.3, 0.07, 0, "sky", true),
+		p(0.6, 0.78, 0.24, 0.07, 0, "sky", true),
+	}),
 	quests = art("skyDeep", { -- a wrapped gift with a gold bow
 		p(0.5, 0.62, 0.5, 0.38, 0, "paper"),
 		p(0.5, 0.42, 0.58, 0.12, 0, "paper"),

@@ -36,6 +36,8 @@ Motion.PRESET = table.freeze({
 	close = preset(0.1, "Quad", "In", 0.85),
 	sheet = preset(0.18, "Quint", "Out"), -- a portrait bottom sheet slides up, or springs back (#1197)
 	sheetClose = preset(0.14, "Quad", "In"), -- and drops away
+	panelUnfold = preset(0.18, "Quad", "Out"), -- a menu card's blank sheet parts from its crease (#1207)
+	panelFold = preset(0.14, "Quad", "In"), -- and folds onto it as the card closes
 	pulse = preset(0.14, "Back", "Out", 1, 1.15), -- a counter's 1.15 -> 1 bump
 	fade = preset(0.14, "Quad", "Out"),
 	scatter = preset(0.16, "Quad", "Out"), -- coins burst out, then
@@ -110,6 +112,11 @@ function Motion.new(env: Env)
 	-- Effects: Full / Lite (the #1131 change-15 setting calls this).
 	function m.setLite(on: boolean)
 		lite = on
+	end
+
+	-- True on Effects: Lite only (not reduced motion): costly still effects, like blur, skip.
+	function m.lite(): boolean
+		return lite
 	end
 
 	function m.info(name: string): any
