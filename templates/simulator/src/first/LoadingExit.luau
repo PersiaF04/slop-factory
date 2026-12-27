@@ -23,8 +23,12 @@ function LoadingExit.phase(s: {
 	if s.tapped or s.skipped then
 		return "leave"
 	end
-	local readyAt = s.readyAt or (if s.elapsed >= s.cap then s.cap else nil)
-	if readyAt == nil then
+	local readyAt: number
+	if s.readyAt ~= nil then
+		readyAt = s.readyAt
+	elseif s.elapsed >= s.cap then
+		readyAt = s.cap
+	else
 		return "loading"
 	end
 	return if s.elapsed - readyAt >= LoadingExit.AUTO_SECONDS then "leave" else "ready"
