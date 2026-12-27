@@ -1761,16 +1761,22 @@ if (Config :: any).dive then
 			end,
 		}
 	)
-	-- The two pads, once the map's markers are up: glowing discs that never collide.
+	-- The two pads, once the map's markers are up: glowing discs that never collide. A hand-built
+	-- map's own markers come first, as enterZone lands players on them.
+	local function marker(tag: string, zone: number?): Vector3?
+		local own = mapped(tag, zone)
+		local cf = if own then own.CFrame else markers() and markers().cframe(tag, zone)
+		return cf and cf.Position
+	end
 	task.spawn(function()
 		local index = table.find(zoneIds, diveSpec.from)
-		while not (markers() and markers().cframe("ZoneSpawn", index)) do
+		while not (marker("ZoneSpawn", index) and marker("Spawn")) do
 			task.wait(1)
 		end
 		local land = if diveSpec.land
 			then Vector3.new(diveSpec.land.x, diveSpec.land.y, diveSpec.land.z)
-			else (markers().cframe("Spawn") * CFrame.new(0, 0, -30)).Position -- beside spawn
-		pads.jump, pads.land = markers().cframe("ZoneSpawn", index).Position, land
+			else (marker("Spawn") :: Vector3) + Vector3.new(0, 0, 30) -- beside spawn
+		pads.jump, pads.land = marker("ZoneSpawn", index) :: Vector3, land
 		local theme = (Config :: any).theme or { primary = "#4dabf7", accent = "#ffd43b" }
 		local function disc(name: string, at: Vector3, hex: string): BasePart
 			local part = Instance.new("Part")
