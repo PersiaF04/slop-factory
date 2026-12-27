@@ -32,10 +32,11 @@ local CLASS = table.freeze({
 	canvasGroup = "CanvasGroup",
 	image = "ImageLabel",
 	label = "TextLabel", -- a 2D pop on the FX layer (#1137)
+	value = "NumberValue", -- a coin's arc clock (#1138)
 	pop = "BillboardGui",
 })
 
-export type Kind = "viewport" | "highlight" | "canvasGroup" | "image" | "label" | "pop"
+export type Kind = "viewport" | "highlight" | "canvasGroup" | "image" | "label" | "pop" | "value"
 export type Env = {
 	Instance: any,
 	motion: any, -- client/ui/Motion: the reduced-motion / Lite gate
@@ -112,12 +113,19 @@ function FxPool.new(env: Env)
 		return gui.AbsolutePosition + gui.AbsoluteSize / 2
 	end
 
-	-- 1..BUDGET.coins pooled coins scatter from `from` and arc into `to` (screen px), 30 ms
-	-- apart. Gated: no coins, `done` at once, so the counter just updates. Returns coins flown.
+	-- 1..BUDGET.coins pooled coins scatter from `from` and arc into `to` (screen px), `gap`
+	-- seconds apart (30 ms by default). Gated: no coins, `done` at once, so the counter just
+	-- updates. Returns coins flown.
 	function fx.coins(
 		from: any,
 		to: any,
-		o: { count: number, image: string?, disc: string?, done: (() -> ())? }
+		o: {
+			count: number,
+			image: string?,
+			disc: string?,
+			gap: number?,
+			done: (() -> ())?,
+		}
 	): number
 		local r, layer, delay = env.rbx :: any, (env.layer :: any)(), env.delay :: any
 		local n = if env.motion.enabled()
@@ -152,9 +160,22 @@ function FxPool.new(env: Env)
 			coin.Position, coin.ZIndex, coin.Parent = at(from), 10, layer
 			local a = 2 * math.pi * i / n
 			local out = from + r.Vector2.new(math.cos(a), math.sin(a)) * 48
-			delay((i - 1) * 0.03, function()
+			-- The arc (#1138): a quadratic curve from `out` to `to`, its control point a third of
+			-- the flight off to one side (alternate coins swap sides), eased on `fly` (Quad In).
+			local d = to - out
+			local bow = (out + to) / 2 + r.Vector2.new(-d.Y, d.X) * ((i % 2 * 2 - 1) / 3)
+			delay((i - 1) * (o.gap or 0.03), function()
 				after(env.motion.tween(coin, "scatter", { Position = at(out) }), function()
-					after(env.motion.tween(coin, "fly", { Position = at(to) }), function()
+					local clock = assert(fx.lease("value"), "FxPool: value has no cap")
+					clock.Value = 0
+					local step = clock.Changed:Connect(function(x: number)
+						local u = 1 - x
+						coin.Position = at(out * (u * u) + bow * (2 * u * x) + to * (x * x))
+					end)
+					after(env.motion.tween(clock, "fly", { Value = 1 }), function()
+						step:Disconnect()
+						fx.release(clock)
+						coin.Position = at(to)
 						fx.release(coin)
 						landed += 1
 						if landed == n and o.done then
