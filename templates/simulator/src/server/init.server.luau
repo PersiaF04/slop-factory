@@ -96,6 +96,7 @@ local saves = Saves.new({
 			defaults.settings = Accessibility.defaults()
 			defaults.badges = {} -- Badges.award records earned ids here (#324)
 			defaults.pendingTrades = {} -- Trades journal; finished on load (#583)
+			defaults.cutscenes = {} -- server/Cutscenes: the ids this save has seen (#1215)
 			return defaults
 		end)(),
 		migrations = Rules.migrations,
@@ -1644,6 +1645,20 @@ local function enterZone(player: Player, data: any, zoneId: string): boolean
 	end
 	return false
 end
+-- Camera cutscenes (#1215): played once per save; their islands sit where enterZone lands.
+require(script.Cutscenes).start({
+	ids = require(ReplicatedStorage.Simulator.CutscenePath).ids(Config),
+	zones = Config.zones,
+	remote = remote,
+	analytics = analytics,
+	at = function(index: number): CFrame?
+		local own = if index == 1 then mapped("Spawn") else mapped("ZoneSpawn", index)
+		return if own then own.CFrame else ArtWorld.landing(markers(), Config.zones, zoneIds[index])
+	end,
+	world = workspace,
+	spawn = task.spawn,
+	wait = task.wait,
+})
 remote("EnterZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
 	enterZone(player, data, zoneId)
 end)
@@ -2560,6 +2575,7 @@ local function onPlayerAdded(player: Player)
 		or inventory:count(data) > 0
 		or economy:balance(data, Config.train.currency) > 0
 	onboarding.start(player, returning, data.tour)
+	require(script.Cutscenes).publish(player, data, returning)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
