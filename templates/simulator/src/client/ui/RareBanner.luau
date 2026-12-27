@@ -14,13 +14,16 @@
 -- motion (reduced motion, Lite) shows and hides it at once, holding just as long.
 --
 -- Budget: about 15 instances built once and reused. Art borrows FxPool's one ViewportFrame
--- (a WorldModel and Camera per banner, cleared on release); when it is busy, a cut-paper seal.
+-- through client/ui/CritterView (cleared on release); when it is busy, a cut-paper seal.
+
+local CritterView = require("./CritterView")
 
 local RareBanner = {}
 
 RareBanner.MAX = { 600, 84 } -- px cap on the slot, so a laptop banner stays a ticket, not a bar
 RareBanner.LIP = 4 -- px of kraft under the paper face: the card reads as stacked stock
 RareBanner.HIDDEN = { 0, 1.2 } -- the card's AnchorPoint hung above its slot; it slides to 0, 0
+RareBanner.ANGLE = 0.34 -- radians round from the critter's front: a three-quarter view
 
 export type Env = {
 	rbx: any, -- Instance/UDim2/UDim/Vector2/Vector3/CFrame/Color3/Font/Enum
@@ -117,35 +120,12 @@ function RareBanner.ticket(env: Env)
 	end
 	local who, what = label("label", 1), label("heading", 2)
 
-	local view: any = nil -- the leased ViewportFrame while a banner shows its model
+	-- The critter's model from a little to its side (CritterView), or the seal over the stub.
+	local view = CritterView.new(env)
 	local function drawArt(id: string?)
-		local source = id and env.models and env.models:FindFirstChild(id)
-		local drawable = source and (source:IsA("Model") or source:IsA("BasePart"))
-		view = drawable and env.fx.lease("viewport")
-		seal.Visible = view == nil
-		if not view then
-			return
-		end
-		view:ClearAllChildren()
-		view.Size, view.BackgroundTransparency, view.Parent = UDim2.fromScale(1, 1), 1, stub
-		local model = source:Clone()
-		model.Parent = make("WorldModel", {}, view)
-		local pivot, size = model.CFrame, model.Size
-		if model:IsA("Model") then
-			pivot, size = model:GetBoundingBox()
-		end
-		local away = math.max(size.X, size.Y, size.Z)
-		-- In front of the critter's own facing (-Z is forward), a little up and to the side.
-		local at = pivot:PointToWorldSpace(r.Vector3.new(away * 0.5, away * 0.35, -away * 1.4))
-		view.CurrentCamera = make("Camera", { CFrame = r.CFrame.lookAt(at, pivot.Position) }, view)
+		seal.Visible = not view.show(stub, id, RareBanner.ANGLE)
 	end
-	local function dropArt()
-		if view then
-			view:ClearAllChildren()
-			env.fx.release(view)
-			view = nil
-		end
-	end
+	local dropArt = view.drop
 
 	-- Paints `banner` (a PullBanner.take result) onto the ticket; true for the loud tier.
 	local function paint(banner: any): boolean
