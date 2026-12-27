@@ -897,9 +897,11 @@ Rules.GOAL_TEXT = {
 	go = "Go",
 	done = "Done!",
 	percent = "%d%%",
+	count = "%s/%s", -- the quest line's progress beside its goal, "3.2K/5K" (#1144)
 }
 
--- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees:
+-- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees.
+-- `have`/`need` are the amounts behind the progress, for the quest line's count (#1144):
 -- `seen` = { balance, rebirths, unlocked = { [zoneId] = true }, pets = { [petId] = true },
 -- hatched (pets held), full, upgrade (level), egg (the egg in reach, Config.egg by default),
 -- eggCost (what a roll of it costs now, the first-hatch price included; egg.cost by default) }. Next egg (30 s), next zone (5 min), next rebirth (session), then the full index.
@@ -909,11 +911,14 @@ function Rules.goals(config: any, seen: any): { any }
 		return if cost <= 0 then 1 else math.min(1, balance / cost)
 	end
 	local level = seen.upgrade or 0
-	local queue = { -- the next upgrade: the fastest goal, and every one speeds up the rest
+	local upgradeCost = Rules.upgradeCost(config, level)
+	local queue: { any } = { -- the next upgrade: the fastest goal, and every one speeds up the rest
 		{
 			id = `upgrade:{level}`,
 			text = string.format(text.upgrade, config.upgrade.name, level + 1),
-			progress = toward(Rules.upgradeCost(config, level)),
+			progress = toward(upgradeCost),
+			have = balance,
+			need = upgradeCost,
 		},
 	}
 	if not seen.full then
@@ -922,6 +927,8 @@ function Rules.goals(config: any, seen: any): { any }
 			id = `egg:{seen.hatched}`,
 			text = string.format(text.egg, egg.name),
 			progress = toward(seen.eggCost or egg.cost),
+			have = balance,
+			need = seen.eggCost or egg.cost,
 		})
 	end
 	for _, zone in config.zones do
@@ -936,6 +943,8 @@ function Rules.goals(config: any, seen: any): { any }
 				progress = if gated
 					then math.min(toward(zone.cost), seen.rebirths / need)
 					else toward(zone.cost),
+				have = if gated then seen.rebirths else balance, -- a gate counts its rebirths
+				need = if gated then need else zone.cost,
 			}
 			table.insert(queue, goal)
 			break
@@ -945,7 +954,13 @@ function Rules.goals(config: any, seen: any): { any }
 	local cost = math.floor(rebirth.baseCost * rebirth.growth ^ seen.rebirths)
 	local multiplier = Rules.times(Rules.rebirthMultiplier(config, seen.rebirths + 1))
 	local label = string.format(text.rebirth, multiplier, Rules.abbreviate(cost))
-	table.insert(queue, { id = `rebirth:{seen.rebirths}`, text = label, progress = toward(cost) })
+	table.insert(queue, {
+		id = `rebirth:{seen.rebirths}`,
+		text = label,
+		progress = toward(cost),
+		have = balance,
+		need = cost,
+	})
 	local found, total = 0, #config.collection.collectibles
 	for _, pet in config.collection.collectibles do
 		found += if seen.pets[pet.id] then 1 else 0
