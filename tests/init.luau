@@ -50,6 +50,7 @@ local SPECS = {
 	UiPaperPanel = require("./UiPaperPanel.spec"),
 	ToastStack = require("./ToastStack.spec"),
 	LevelUp = require("./LevelUp.spec"),
+	LevelBar = require("./LevelBar.spec"),
 	UiToastCard = require("./UiToastCard.spec"),
 	UiToasts = require("./UiToasts.spec"),
 	UiLevelUp = require("./UiLevelUp.spec"),
@@ -446,6 +447,7 @@ local SPECS = {
 	UiMenuIcons = require("./UiMenuIcons.spec"),
 	PullBanner = require("./PullBanner.spec"),
 	RareBanner = require("./RareBanner.spec"),
+	MiniMap = require("./MiniMap.spec"),
 }
 
 local passed, failed = 0, 0
