@@ -78,13 +78,28 @@ function IconArt.new(env: Env, art: any): IconArt
 
 	for i, piece in art.pieces do
 		local shape = cut(rbx, `Cut{i}`, chit, hex(piece.tone))
+		if piece.head then -- a diamond seen through a window cut at its middle: a flat-based triangle
+			shape.BackgroundTransparency, shape.ClipsDescendants = 1, true
+			for _, c in shape:GetChildren() do
+				if c:IsA("UICorner") or c:IsA("UIStroke") then
+					c:Destroy()
+				end
+			end
+			local d = rbx.Instance.new("Frame")
+			d.Name, d.AnchorPoint, d.Rotation = "Diamond", rbx.Vector2.new(0.5, 0.5), 45
+			d.Position = rbx.UDim2.fromScale(0.5, 1) -- device-check: ignore (its centre on the base line)
+			d.Size = rbx.UDim2.fromScale(1 / math.sqrt(2), 1 / math.sqrt(2)) -- device-check: ignore (inside a chit)
+			d.SizeConstraint = rbx.Enum.SizeConstraint.RelativeXX
+			d.BackgroundColor3, d.BorderSizePixel = hex(piece.tone), 0
+			d.Parent = shape
+		end
 		shape.Position = UDim2.fromScale(piece.x, piece.y) -- device-check: ignore (art)
 		shape.Size = UDim2.fromScale(piece.w, piece.h)
 		shape.Rotation, shape.ZIndex = piece.r, i + 1
 		if piece.round then
 			round(rbx, shape)
 		end
-		if piece.tone ~= "ink" then
+		if piece.tone ~= "ink" and not art.merge then
 			seam(rbx, shape, ink, Theme.stroke.hairline)
 		end
 	end
