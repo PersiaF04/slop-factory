@@ -898,6 +898,7 @@ Rules.GOAL_TEXT = {
 	done = "Done!",
 	percent = "%d%%",
 	count = "%s/%s", -- the quest line's progress beside its goal, "3.2K/5K" (#1144)
+	short = "%s to go", -- a near-miss whose amounts abbreviate alike: what is left (#1144)
 }
 
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees.
