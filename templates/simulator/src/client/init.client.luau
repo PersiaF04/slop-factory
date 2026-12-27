@@ -1023,6 +1023,12 @@ env.tapWind = require(script.ui.TapWind).mount(env, {
 	counter = pillFrames[Config.train.currency],
 	currency = Config.train.currency,
 })
+-- Charge ring, power tiers, press sink, Breeze burst and the Auto tag (#1204).
+require(script.ui.TrainCharge).mount(env, {
+	button = trainButton,
+	counter = pillFrames[Config.train.currency],
+	config = Config,
+})
 -- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
 -- PullStart and a release PullRelease; the server judges the timing on its own clock. While a
 -- gust is in its Perfect window the button says so (Gust.cue, display only). Touch holds the
