@@ -3693,6 +3693,26 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			require(script.RaidView).mount(env, raidSync :: RemoteEvent) -- the raid HUD (#1189)
 		end
 
+		-- A weekend event dresses the HUD's base surfaces from outside and rides the notice
+		-- line as a ribbon with an honest countdown (#1145, client/ui/EventMount).
+		local theme = require(ReplicatedStorage.Simulator.Theme)
+		local event = require(script.ui.EventMount).mount({
+			dress = require(script.ui.EventDress).mount({
+				motion = motion,
+				Color3 = Color3,
+				theme = theme,
+			}),
+			look = require(ReplicatedStorage.Simulator.EventLook),
+			config = Config,
+			rules = Rules,
+			theme = theme,
+			Color3 = Color3,
+			placeId = game.PlaceId,
+			name = Rules.TEMPEST_TEXT.short,
+			roots = function()
+				return { gui, layers.get("Panels") }
+			end,
+		})
 		-- Breeze Rush, Gust Hour and the 2x boosts (#1188): one paper chip each under the notice,
 		-- ticking with this loop from the server's clock and its Boost* seconds left.
 		local chips = require(script.ui.ChipStack).mount({
@@ -3750,7 +3770,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				)
 				-- The Tempest event (#981): the Static pill and a countdown banner only while it
 				-- runs; the raid warns and counts down on the notice line, never mid-screen.
-				local eventOn, left = Rules.event(Config, now, game.PlaceId)
+				local eventOn = Rules.event(Config, now, game.PlaceId)
 				if staticPill then
 					staticPill.Visible = eventOn
 					sizePills() -- the row's shares change as the event pill folds in and out
@@ -3761,26 +3781,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					refreshPrices() -- and the Shop's event kites
 					renderQuests()
 				end
-				local days = function(s: number)
-					return s // 86400, (s % 86400) // 3600, (s % 3600) // 60
-				end
-				local coming = Config.event ~= nil and now < Config.event.starts
-				note(
-					"event",
-					if eventOn
-						then string.format(
-							Rules.TEMPEST_TEXT.on,
-							Rules.TEMPEST_TEXT.short,
-							days(left)
-						)
-						elseif coming then string.format(
-							Rules.TEMPEST_TEXT.soon,
-							Rules.TEMPEST_TEXT.short,
-							days(left)
-						)
-						else nil,
-					"#7adfff"
-				)
+				note("event", event.tick(now)) -- the ribbon toast; the HUD wears the event (#1145)
 				local phase, raidLeft = Rules.raid(Config, now)
 				if not eventOn then
 					phase = "off" -- raids only run inside the event window
