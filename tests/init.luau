@@ -454,6 +454,7 @@ local SPECS = {
 	UiMotion = require("./UiMotion.spec"),
 	UiIdleMotion = require("./UiIdleMotion.spec"),
 	QuestLine = require("./QuestLine.spec"),
+	RetentionGoals = require("./RetentionGoals.spec"),
 	UiQuestLine = require("./UiQuestLine.spec"),
 	UiLayers = require("./UiLayers.spec"),
 	UiStage = require("./UiStage.spec"),
