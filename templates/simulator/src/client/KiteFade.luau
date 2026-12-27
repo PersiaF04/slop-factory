@@ -33,14 +33,15 @@ function KiteFade.mount(o: Options)
 	end
 
 	local function watch(root: any): Drawn
-		local entry = drawn[root]
-		if not entry then
-			entry = { alpha = 0 }
-			drawn[root] = entry
-			root.DescendantAdded:Connect(function() -- a string or streamer added after the build
-				entry.painted = nil
-			end)
+		local found = drawn[root]
+		if found then
+			return found
 		end
+		local entry: Drawn = { alpha = 0 }
+		drawn[root] = entry
+		root.DescendantAdded:Connect(function() -- a string or streamer added after the build
+			entry.painted = nil
+		end)
 		return entry
 	end
 
