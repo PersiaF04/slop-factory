@@ -300,6 +300,7 @@ local SPECS = {
 	TrailerRenderSeries = require("./TrailerRenderSeries.spec"),
 	SimRng = require("./SimRng.spec"),
 	UiTheme = require("./UiTheme.spec"),
+	UiMotion = require("./UiMotion.spec"),
 }
 
 local passed, failed = 0, 0
