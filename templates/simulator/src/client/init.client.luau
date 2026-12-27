@@ -596,6 +596,10 @@ do -- the right-hand action stack (#1206): Rebirth, Quests and Journey as paper 
 		watch = function(block, fn)
 			return block:GetPropertyChangedSignal("AbsoluteSize"):Connect(fn)
 		end,
+		scale = function() -- the Stage box's UIScale (client/ui/Stage)
+			local ui = gui:FindFirstChildOfClass("UIScale")
+			return if ui then ui.Scale else 1
+		end,
 	})
 	env.stack = function(name: string, text: string, open: () -> ())
 		return view.add(name, text, function()
