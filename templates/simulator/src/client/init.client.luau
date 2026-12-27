@@ -1262,6 +1262,8 @@ if kiteModule then
 	bar.root.Position = UDim2.new(0, 26, 0.6, 0) -- device-check: ignore (inside a slot)
 	bar.root.Size = UDim2.new(1, -30, 0.34, 0)
 	bar.root.Parent = level
+	-- Sibling ZIndex: on the card itself the stamp draws over the level text and the disc.
+	bar.stamp.Parent, bar.stamp.Position = level, UDim2.fromScale(0.5, 0.5) -- device-check: ignore (centred on the card)
 	table.insert(windSways.cards, bar.step) -- the shared wind loop: bows only, never text
 	setLevelFill, env.levelBar = bar.set, bar
 else
