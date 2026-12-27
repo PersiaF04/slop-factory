@@ -4467,4 +4467,6 @@ task.spawn(require(script.Cutscenes).mount, {
 	camera = env.camera,
 	fx = env.fx,
 })
+-- Island cutscenes (#1215): the first-join fly-over and each zone unlock, once per save.
+require(script.IslandCutscenes).mount(env)
 layers.mount(player:WaitForChild("PlayerGui"))
