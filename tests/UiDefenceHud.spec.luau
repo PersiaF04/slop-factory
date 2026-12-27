@@ -35,6 +35,9 @@ return function(t)
 			local root = layer.DefenceBar :: any
 			hud.render({ phase = "build", wave = 0, cleared = 0, lives = 20, breeze = {} })
 			t.expect(not root.Visible, "hidden before joining")
+			-- Someone else's run is in its 7th wave: a hub player who never joined sees nothing.
+			hud.render({ phase = "wave", wave = 7, cleared = 6, lives = 14, breeze = {} })
+			t.expect(not root.Visible, "another player's run stays off your screen")
 			joined = true
 			hud.render({
 				phase = "build",
