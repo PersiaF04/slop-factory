@@ -1680,6 +1680,23 @@ for zoneId, chest in world.chests do
 		end
 	end)
 end
+-- Which of those chests each player could claim now, for the client's glow (#1143): the
+-- cooldown stays the server's; ObbyReady only names the zones, once a second.
+task.spawn(function()
+	local Glow, zones = require(ReplicatedStorage.Simulator.Glow), {}
+	for zone in world.chests do
+		table.insert(zones, zone)
+	end
+	while #zones > 0 do
+		task.wait(1)
+		for _, player in Players:GetPlayers() do
+			local data = saves.get(player)
+			player:SetAttribute("ObbyReady", data and Glow.ready(zones, function(zone)
+				return Rules.obbyLeft(data, Config, zone, os.time())
+			end))
+		end
+	end
+end)
 
 -- Kite Race (#888): stand on the neon pad while the lobby is open to join the next round;
 -- steering intents are clamped by Race, and progress, hits and the Gems podium stay
@@ -1995,7 +2012,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		local node = PerkTree.node(Config, id) :: PerkTree.Node
 		local cost = PerkTree.cost(node, PerkTree.level(data, node))
 		if PerkTree.buy(Config, economy, player, data, id) then
-			local currency, level = Config.perkTree.currency, PerkTree.level(data, node)
+			local currency, level = (Config :: any).perkTree.currency, PerkTree.level(data, node)
 			player:SetAttribute(`Perk_{id}`, level)
 			analytics.economy(
 				player,

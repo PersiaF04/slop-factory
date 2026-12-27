@@ -2,6 +2,7 @@
 -- button, and the kite string's tug grows with the streak and rests exactly at f = 0.
 local WindTap = require("../templates/simulator/src/shared/WindTap")
 local Feedback = require("../packages/framework/src/Feedback")
+local fs = require("@lune/fs")
 
 return function(t)
 	t.test("gains inside the window build one number; a pause starts a fresh one", function()
@@ -53,5 +54,15 @@ return function(t)
 
 	t.test("the swoosh burst fits the FxPool budget", function()
 		t.expect(WindTap.SWOOSH.count >= 1 and WindTap.SWOOSH.count <= 8, "<= 8 particles")
+	end)
+
+	t.test("Train wires the server-confirmed gain into TapWind", function()
+		local src = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(
+			string.find(src, "require(script.ui.TapWind).mount(env", 1, true) ~= nil,
+			"mounted"
+		)
+		local gain = string.find(src, "env.tapWind.gain(now - last)", 1, true)
+		t.expect(gain ~= nil, "the gain, from the leaderstats change")
 	end)
 end

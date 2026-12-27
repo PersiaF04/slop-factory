@@ -790,6 +790,10 @@ local function dress(kite, player, tier)
 	local knot = Instance.new("Attachment")
 	knot.Name = "Knot"
 	knot.Parent = kite.parts[1]
+	local last = kite.tail[tailCount]
+	if last then
+		last.Name = "TailTip" -- KiteWorld streams its Trail from here
+	end
 	-- Rebirths show on the kite: sparkles, and from the second a trail whose colour turns
 	-- every ten rebirths (#976's kiteTrail rung), both growing.
 	local stars = player:GetAttribute("Rebirths") or 0
@@ -1170,7 +1174,8 @@ end
 -- It returns the top of the column the root is in, or nil.
 local function updraft(pos: Vector3): number?
 	local dune = workspace:FindFirstChild("DuneCloud")
-	for _, column in if dune then dune:GetChildren() else {} do
+	local thermals = dune and dune:FindFirstChild("Thermals")
+	for _, column in if thermals then thermals:GetChildren() else {} do
 		if column.Name == "Thermal" and column:IsA("BasePart") then
 			local top = column:GetAttribute("Top") or 0
 			local at = column.Position
