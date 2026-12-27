@@ -62,4 +62,22 @@ return function(t)
 		local tie = Achievements.log(Config, { ["rebirth:1"] = 7, ["hatch:10"] = 7 })
 		t.expect(tie[1].def.id == "hatch:10", "a seed's ties keep list order")
 	end)
+
+	t.test("the tracker syncs on the first check and on new feats only", function()
+		local tracker = Achievements.tracker(Config, function(_, zoneId)
+			return zoneId == "cliffs"
+		end)
+		local data: any = { hatched = 0, rebirths = 0, badges = {} }
+		local map, new = tracker.check("ava", data, 1)
+		t.expect(
+			map ~= nil and #new == 0 and map["zone:cliffs"] == 1,
+			"the first sync carries the seed"
+		)
+		t.expect(tracker.check("ava", data, 2) == nil, "a quiet second sends nothing")
+		data.hatched = 10
+		map, new = tracker.check("ava", data, 3)
+		t.expect(map ~= nil and new[1] == "hatch:10", "a new feat syncs and toasts")
+		tracker.forget("ava")
+		t.expect(tracker.check("ava", data, 4) ~= nil, "a rejoin syncs again")
+	end)
 end

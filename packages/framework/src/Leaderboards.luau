@@ -6,7 +6,13 @@
 
 export type Entry = { userId: number, score: number, rank: number }
 type Cache = { at: number, pages: { { Entry } }, cursor: any }
-export type Options = { pageSize: number, maxPages: number, ttl: number, now: () -> number }
+export type Options = {
+	pageSize: number,
+	maxPages: number,
+	ttl: number,
+	friendsTtl: number?, -- seconds a friend's score stays cached (default ttl): one read each
+	now: () -> number,
+}
 export type ServeOptions = {
 	limiter: any?, -- RateLimit for the request remote (default 4 burst, 0.5/s)
 	friendsOf: ((player: any) -> { number })?, -- caller's friends' userIds, for their rank
@@ -89,7 +95,7 @@ function Leaderboards.new(store: any, options: Options)
 		local entries = {}
 		for _, userId in userIds do
 			local cached = scores[userId]
-			if not cached or options.now() - cached.at >= options.ttl then
+			if not cached or options.now() - cached.at >= (options.friendsTtl or options.ttl) then
 				local ok, score = pcall(store.GetAsync, store, tostring(userId))
 				if ok then
 					local fresh = { at = options.now(), score = score or 0 }

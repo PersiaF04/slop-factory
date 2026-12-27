@@ -112,8 +112,19 @@ end)
 
 local analytics = Analytics.new()
 -- The spec's social block: friends in the server boost training, invites pay once per save.
-local social =
-	Social.new({ social = Config.social, economy = economy, players = Players, data = saves.get })
+-- The friend count it pays for goes out as the "Friends" attribute: the chip shows it (#1212).
+local social = Social.new({
+	social = Config.social,
+	economy = economy,
+	players = Players,
+	data = saves.get,
+	onFriends = function(player, count)
+		if player.Parent and player:GetAttribute("Friends") ~= count then
+			player:SetAttribute("Friends", count)
+			analytics.custom(player, "FriendsInServer", count)
+		end
+	end,
+})
 local collection = Collectibles.new(EventEgg.collection(Config)) -- with event critters (#981)
 -- Rebirth milestone perks (#976): the effects a save's rebirth count holds, spec-driven.
 local function perksOfData(data: any): any
@@ -793,6 +804,7 @@ task.spawn(function()
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
+				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
 			player:SetAttribute("EggRestricted", eggIsPaid and policy.restricted(player))
 			onboarding.tick(player)
@@ -1229,7 +1241,12 @@ local petModels = {
 }
 local function showPets(player: Player, data: any)
 	if player.Character then -- equipped pets fly beside their owner
-		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data), petModels)
+		local equipped, levels =
+			inventory:equipped(data), World.levels(data.inventory, inventory.collection.byId)
+		local pets = World.pets(Config, MapKit, rbx, player.Character, equipped, petModels, levels)
+		if pets then
+			World.own(pets, player)
+		end
 	end
 end
 
@@ -1555,6 +1572,15 @@ end)
 -- an intent; enterZone checks the zone is unlocked, as for EnterZone.
 remote("MapOpen", {}, function(player)
 	analytics.custom(player, "ZoneMapOpened", 1)
+end)
+-- The friends chip's invite (#1212): opening the Roblox prompt and sending from it are funnel
+-- steps only; the server pays invites from join data (Invites), never from this.
+remote("InvitePrompt", { "enum(open|sent)" }, function(player, _, step)
+	if step == "sent" then
+		analytics.custom(player, "InviteSent", 1)
+	else
+		analytics.custom(player, "InvitePrompted", 1)
+	end
 end)
 remote("MapFly", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
 	if enterZone(player, data, zoneId) then
@@ -2068,6 +2094,15 @@ local milestones = Milestones.start({
 	badges = badges,
 	leaderboards = { topRebirths = board },
 })
+-- Achievement toasts (#1201): the 1 Hz loop below stamps new feats; the client only shows them.
+require(script.Unlocks).start({
+	config = Config,
+	remotes = remotes,
+	analytics = analytics,
+	open = function(data, zoneId)
+		return Rules.isUnlocked(Config, data, zoneId)
+	end,
+})
 
 remote("Upgrade", {}, function(player, data)
 	if Rules.buyUpgrade(Config, economy, player, data) then
@@ -2316,6 +2351,25 @@ local function onPlayerAdded(player: Player)
 	end
 	live.push(player)
 	social.join(player, data, returning)
+	do -- party members already here (#1212); PartyId is "" outside a party
+		local FriendParty = require(ReplicatedStorage.Simulator.FriendParty)
+		local function partyOf(p: Player): any
+			local ok, id = pcall(function()
+				return (p :: any).PartyId
+			end)
+			return ok and id
+		end
+		local ids = {}
+		for _, other in Players:GetPlayers() do
+			if other ~= player then
+				table.insert(ids, partyOf(other))
+			end
+		end
+		local mates = FriendParty.partySize(partyOf(player), ids)
+		if mates > 0 then
+			analytics.custom(player, "PartyInServer", mates)
+		end
+	end
 	if gifts then
 		gifts.join(player)
 	end
@@ -2356,6 +2410,7 @@ Players.PlayerRemoving:Connect(function(player)
 	policy.forget(player)
 	milestones.forget(player)
 	badges.forget(player)
+	require(script.Unlocks).forget(player)
 	zoneOf[player] = nil
 	if rings then
 		rings.leave(player)
