@@ -3,7 +3,8 @@
 -- kite (a workspace Model with a `Flyer` UserId: Kite Rush's PlayerKites builds them) on the
 -- sight line to your character, or crowding the camera, eases to shared/KiteView's fade and back
 -- when it clears; the saved Other kites / My kite views (Show / Faded / Hide) set its floor, and
--- the critters on its flyer's line (their character's `Pets`) follow it; client/KitePaint
+-- the critters on its flyer's line (their character's `Pets`) follow it and fade on their own
+-- when they block or crowd the view; client/KitePaint
 -- draws the transparency. Reduced motion swaps at once. The server, and everyone else's
 -- screen, never change. init.client mounts it into env and hands it every AccessibilitySync.
 
@@ -29,6 +30,9 @@ function KiteFade.mount(o: Options)
 		if entry.painted ~= entry.alpha then
 			entry.painted = entry.alpha
 			o.paint(root, entry.alpha)
+			if root:IsA("BasePart") then -- a critter with no art is the ball part itself
+				root.LocalTransparencyModifier = entry.alpha
+			end
 		end
 	end
 
@@ -82,10 +86,33 @@ function KiteFade.mount(o: Options)
 			entry.alpha = View.step(entry.alpha, View.goal(mode, blocking), dt, instant)
 			paint(model, entry)
 			local pets = flyer.Character and flyer.Character:FindFirstChild("Pets")
-			if pets then -- the critters on the line follow their flyer's kite
-				local line = watch(pets)
-				line.alpha = entry.alpha
-				paint(pets, line)
+			if pets then -- each critter follows its flyer's kite, and fades on its own when it
+				-- sits on the sight line or crowds the camera (Persia, 12-27: a critter 5 studs
+				-- from the lens filled the screen and its string crossed it)
+				for _, pet in pets:GetChildren() do
+					if not (pet:IsA("Model") or pet:IsA("BasePart")) then
+						continue
+					end
+					local where, big = pet.Position, pet.Size
+					if pet:IsA("Model") then
+						local box, extent = pet:GetBoundingBox()
+						where, big = box.Position, extent
+					end
+					local near = View.blocks(
+						eye,
+						look,
+						subject.Position,
+						where,
+						big.Magnitude / 2,
+						View.TUNING.petNear
+					)
+					local own = watch(pet)
+					own.alpha = math.max(
+						entry.alpha,
+						View.step(own.alpha, View.goal(mode, near), dt, instant)
+					)
+					paint(pet, own)
+				end
 			end
 		end
 	end)

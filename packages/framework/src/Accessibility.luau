@@ -28,7 +28,8 @@ local Accessibility = {}
 Accessibility.TEXT_SCALES = { 1, 1.25, 1.5 }
 Accessibility.EFFECTS = { "auto", "full", "lite" }
 Accessibility.OTHER_KITES = { "show", "faded", "hide" }
-Accessibility.MY_KITE = { "show", "faded" }
+-- Hide too since 12-27 (Persia): your kite and critters stay equipped, perks and auras kept.
+Accessibility.MY_KITE = { "show", "faded", "hide" }
 Accessibility.VOLUMES = { "music", "sfx" } -- 0..100 sliders (#1567)
 Accessibility.KEYS = {
 	"textScale",

@@ -1302,6 +1302,7 @@ local rbx = {
 	Vector2 = Vector2,
 	NumberRange = NumberRange,
 	NumberSequence = NumberSequence,
+	ColorSequence = ColorSequence, -- the critters' Beam strings (12-27)
 	UDim = UDim,
 	Font = Font,
 }

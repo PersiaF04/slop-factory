@@ -248,7 +248,10 @@ return function(t)
 				Accessibility.set(data, "otherKites", "hide") and data.settings.otherKites == "hide"
 			)
 			t.expect(Accessibility.set(data, "myKite", "faded") and data.settings.myKite == "faded")
-			t.expect(not Accessibility.set(data, "myKite", "hide"), "your own kite never hides")
+			-- Persia, 12-27: your own kite may hide now (still equipped); an unknown value still fails.
+			t.expect(Accessibility.set(data, "myKite", "hide") and data.settings.myKite == "hide")
+			t.expect(not Accessibility.set(data, "myKite", "gone"), "only the listed modes")
+			Accessibility.set(data, "myKite", "faded")
 			t.expect(not Accessibility.set(data, "otherKites", true))
 			t.expect(not Accessibility.set(data, "effects", "hide"), "no kite mode for effects")
 			t.expect(data.settings.otherKites == "hide" and data.settings.myKite == "faded")

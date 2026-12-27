@@ -589,10 +589,16 @@ function World.pets(
 		local plate = rbx.Instance.new("Attachment")
 		plate.Name, plate.Position, plate.Parent = "Plate", rbx.Vector3.new(0, 2, 0), part
 		local rope = rbx.Instance.new("RopeConstraint")
-		-- Slack enough never to tug the owner: the string is drawn, the aligns do the following.
-		rope.Attachment0, rope.Attachment1, rope.Visible = hold, tail, true
+		-- Slack enough never to tug the owner; the aligns do the following. Hidden: a rope that
+		-- slack hangs a loop through the floor (Persia, 12-27), so a Beam draws the string.
+		rope.Attachment0, rope.Attachment1, rope.Visible = hold, tail, false
 		rope.Length = rest.Magnitude + World.FOLLOW.slack
 		rope.Parent = part
+		local line = rbx.Instance.new("Beam")
+		line.Name, line.Attachment0, line.Attachment1 = "String", hold, tail
+		line.Width0, line.Width1, line.Segments, line.FaceCamera = 0.08, 0.08, 1, true
+		line.Color = rbx.ColorSequence.new(rbx.Color3.fromRGB(70, 60, 80))
+		line.Parent = part
 	end
 	pets.Parent = character
 	return pets

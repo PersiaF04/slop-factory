@@ -70,7 +70,10 @@ return function(t)
 		s.ui.rows.otherKites.Activated:Fire()
 		s.ui.rows.myKite.Activated:Fire()
 		t.expect(
-			s.sent[2].value == "show" and s.sent[3].key == "myKite" and s.sent[3].value == "show"
+			-- My kite cycles Show / Faded / Hide since 12-27: after Faded comes Hide.
+			s.sent[2].value == "show"
+				and s.sent[3].key == "myKite"
+				and s.sent[3].value == "hide"
 		)
 	end)
 end
