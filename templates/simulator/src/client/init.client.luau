@@ -3967,6 +3967,7 @@ Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)
 require(script.ui.PanelSheet).mount(env, roots) -- upright, menu cards are bottom sheets (#1197)
+require(script.ui.PadNav).mount(env, roots, remotes) -- gamepad ring, card groups and B (#1195)
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
 local topbar = Topbar.mount(
 	TopbarPlus,
