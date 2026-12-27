@@ -33,4 +33,24 @@ return function(t)
 		local low = Feedback.plan("wow", 5, nil, true)
 		t.expect(low.punch == 0 and low.particles == 10 and low.sound ~= "")
 	end)
+
+	t.test("a template's route gates the punch and bounce with its motion (#1146)", function()
+		local on = true
+		Feedback.use({
+			particles = function()
+				return 0
+			end,
+			enabled = function()
+				return on
+			end,
+		})
+		local full = Feedback.plan("wow", 5)
+		on = false
+		local gated = Feedback.plan("wow", 5)
+		Feedback.use(nil)
+		t.expect(full.punch > 0 and full.tween > 0, "motion on: the full kick")
+		t.expect(gated.punch == 0 and gated.tween == 0, "Lite or reduced: still")
+		t.expect(gated.pop ~= nil and gated.sound ~= "", "the number and sound stay")
+		t.expect(Feedback.plan("wow", 5).punch > 0, "unrouted again")
+	end)
 end

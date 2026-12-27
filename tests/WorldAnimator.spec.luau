@@ -65,6 +65,27 @@ return function(t)
 		end
 	end)
 
+	t.test("a part the server moves rests there, and only that part (#1168)", function()
+		local b = rig({})
+		local moved, still = part(), part()
+		b.attach(moved, "Spin")
+		b.attach(still, "Sway")
+		b.tick(0.5)
+		local tilted = roblox.CFrame.new(40, 9, 2) * roblox.CFrame.Angles(0.1, 0, 0.08)
+		moved.CFrame = tilted -- the Patchwork Sky tilts its island
+		b.tick(0.5)
+		local back = tilted:ToObjectSpace(moved.CFrame)
+		t.expect(back.Position.Magnitude < 1e-3, "spins about the tilted pose, in place")
+		t.expect(math.abs(back.UpVector.Y - 1) < 1e-3, "about the tilted axis")
+		t.expect(still.CFrame.Position == roblox.Vector3.new(5, 5, 5), "the other keeps its rest")
+		for _ = 1, 20 do
+			b.tick(0.37)
+		end
+		local rock = roblox.CFrame.new(5, 5, 5):ToObjectSpace(still.CFrame)
+		t.expect(math.abs(rock.UpVector.Z) < 1e-3, "and sways only about its own Z")
+		t.expect(math.deg(math.asin(math.abs(rock.RightVector.Y))) <= 6 + 1e-3, "within 6 degrees")
+	end)
+
 	t.test("Pulse stays inside its low/high transparency", function()
 		local b = rig({})
 		local p = part()

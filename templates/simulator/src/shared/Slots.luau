@@ -80,13 +80,14 @@ for _, s in { afkNotice, afkClock, afkChest, afkSpin, afkStay, afkBack } do
 end
 
 -- The dune place's own HUD (#1017): only drawn there, so front overlays like the AFK island's.
-local duneBar = slot(0.6, 0.06, 0.5, 0.02, 0.5, 0, 16) -- "🌶️ 123.4K Spice"
-local duneNotice = slot(0.92, 0.06, 0.5, 0.1, 0.5, 0, 34) -- "The Mega-Wurm is beaten! +4.5K Spice"
-local duneBoss = slot(0.8, 0.06, 0.5, 0.17, 0.5, 0, 28) -- "Mega-Wurm! 108/108 HP · 2:59"
--- Back sits small in the top-left corner under the boss line, off the character (#1164).
-local duneBack = tap(0.27, 0.15, 0.15, 0.39, 11) -- "⬅ Kite Rush"
-local duneShop = tap(0.26, 0.15, 0.15, 0.56, 9) -- "🛒 Shop"
-local duneQuests = tap(0.26, 0.15, 0.15, 0.72, 9) -- "📜 Quests"
+-- Paper chips across the top (#1164): the Spice counter top-left as the hub's are, the Wurm's
+-- timer / HP chip under it, then the notice; Back sits small in the corner below them.
+local duneBar = slot(0.48, 0.075, 0.02, 0.02, 0, 0, 16) -- "🌶️ 123.4K Spice"
+local duneBoss = slot(0.8, 0.075, 0.5, 0.11, 0.5, 0, 28) -- "Mega-Wurm! 108/108 HP · 2:59"
+local duneNotice = slot(0.92, 0.065, 0.5, 0.2, 0.5, 0, 34) -- "The Mega-Wurm is beaten! +4.5K Spice"
+local duneBack = tap(0.27, 0.15, 0.15, 0.43, 11) -- "⬅ Kite Rush"
+local duneShop = tap(0.26, 0.15, 0.15, 0.59, 9) -- "🛒 Shop"
+local duneQuests = tap(0.26, 0.15, 0.15, 0.75, 9) -- "📜 Quests"
 local duneCard = slot(0.94, 0.8, 0.5, 0.52, 0.5, 0.5, 30) -- over a dim backdrop; rows scroll
 local duneTrain = tap(0.3, 0.16, 0.5, 0.98, 8) -- "🌪️ Train"
 for _, s in { duneBar, duneNotice, duneBoss, duneBack, duneTrain, duneQuests, duneShop, duneCard } do
