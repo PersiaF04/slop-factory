@@ -15,12 +15,13 @@ export type Env = ZoneCard.Env & {
 	sky: any, -- shared/SkyBands
 	config: any,
 	lighting: any, -- Lighting, for SkyGrade
-	height: () -> number?, -- the local root's Y, nil while respawning
+	position: () -> any?, -- the local root's position, nil while respawning
+	pads: { [number]: any }?, -- SkyBands.pads: a hand-built map's landings, nil on the grid
 }
 
 function ZoneTransition.new(env: Env)
 	local card = ZoneCard.new(env)
-	local sky, bands = env.sky, env.sky.list(env.config)
+	local sky, bands = env.sky, env.sky.list(env.config, env.pads)
 	local grade = SkyGrade.new({
 		motion = env.motion,
 		lighting = env.lighting,
@@ -52,12 +53,12 @@ function ZoneTransition.new(env: Env)
 	local zt = {}
 	-- Per frame (Heartbeat): cheap arithmetic, no remotes.
 	function zt.step()
-		local y = env.height()
-		if not y then
+		local pos = env.position()
+		if not pos then
 			shown = nil -- respawning: the next read sets the sky without a card
 			return
 		end
-		local i = sky.at(bands, y, shown)
+		local i = sky.near(bands, pos, shown)
 		if shown == nil then
 			shown = i
 			grade.to(i)

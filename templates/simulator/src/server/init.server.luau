@@ -332,6 +332,11 @@ local passes = Monetization.start({
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
 	actions = spinActions,
+	-- Store analytics (#1184): the Robux spent on each granted product or bought pass.
+	onPurchase = function(player, entry)
+		analytics.custom(player, "Purchase", entry.price or 0)
+		analytics.onboarding(player, "FirstPurchase")
+	end,
 })
 
 -- One pass perk the player owns, summed (Rules.passPerk; pending id 0 passes never count).
@@ -1466,6 +1471,14 @@ local function mapped(tag: string, zone: number?): BasePart?
 		end
 	end
 	return nil
+end
+-- Sky bands (#1142): a hand-built map's landing per zone, for the client's zone cards
+-- (SkyBands.pads reads these; its islands spread far apart, so height alone can't tell them).
+for n = 1, #Config.zones do
+	local pad = if n == 1 then mapped("Spawn") else mapped("ZoneSpawn", n)
+	if pad then
+		workspace:SetAttribute(`SkyPad{n}`, pad.Position)
+	end
 end
 -- Beside the hub's HatchStation: the Heroic egg's fallback spot and the Sky Lift's pad (#981).
 local function besideHatch(): CFrame?

@@ -15,7 +15,7 @@ SkyBands.FEET_PER_STUD = 100 -- the title card's altitude: flavour, rounded to F
 SkyBands.FEET_ROUND = 500
 SkyBands.TEXT = table.freeze({ feet = "%s ft", ground = "Ground level" })
 
-export type Band = { zone: any, floor: number, feet: number, space: boolean }
+export type Band = { zone: any, floor: number, feet: number, space: boolean, pad: any? }
 
 local function feet(studs: number): number
 	local f = studs * SkyBands.FEET_PER_STUD
@@ -23,16 +23,23 @@ local function feet(studs: number): number
 end
 
 -- The bands low to high. A band runs from its floor up to the next band's floor; the first
--- has no floor at all (-math.huge), so every height is in some band.
-function SkyBands.list(config: any): { Band }
+-- has no floor at all (-math.huge), so every height is in some band. `pads` (SkyBands.pads) are
+-- a hand-built map's landing points by zone index: those ground bands sit on them instead.
+function SkyBands.list(config: any, pads: { [number]: any }?): { Band }
 	local arcade = config.world and config.world.arcade
 	local shift = if arcade then arcade.y else 0
 	local out: { Band } = {}
+	local base, last = nil :: number?, 0
 	for index, zone in config.zones do
 		if not zone.space then
-			local rise = (index - 1) * SkyBands.STEP_Y
-			local floor = if #out == 0 then -math.huge else shift + rise - SkyBands.STEP_Y / 2
-			table.insert(out, { zone = zone, floor = floor, feet = feet(rise), space = false })
+			local pad = pads and pads[index]
+			local y = if pad then pad.Y else shift + (index - 1) * SkyBands.STEP_Y
+			base = base or y
+			local floor = if #out == 0 then -math.huge else (last + y) / 2
+			local band =
+				{ zone = zone, floor = floor, feet = feet(y - base), space = false, pad = pad }
+			table.insert(out, band)
+			last = y
 		end
 	end
 	for n, island in Space.islands(config) do
@@ -64,6 +71,47 @@ function SkyBands.at(bands: { Band }, y: number, current: number?): number
 		raw += 1
 	end
 	return raw
+end
+
+-- A hand-built map's landing points from workspace attributes (`SkyPad{n}` = Vector3, set by
+-- the server), or nil on the template's own grid.
+function SkyBands.pads(attributes: { [string]: any }): { [number]: any }?
+	local out, any = {}, false
+	for key, value in attributes do
+		local n = tonumber(string.match(key, "^SkyPad(%d+)$"))
+		if n then
+			out[n], any = value, true
+		end
+	end
+	return if any then out else nil
+end
+
+-- The band at `pos` (.X .Y .Z). Space bands go by height; on a hand-built map the ground band
+-- is the zone whose landing is nearest (its islands spread far apart, not straight up), held
+-- until another is NEAR_HYSTERESIS studs nearer. Otherwise SkyBands.at on the height.
+SkyBands.NEAR_HYSTERESIS = 40
+function SkyBands.near(bands: { Band }, pos: any, current: number?): number
+	local i = SkyBands.at(bands, pos.Y, current)
+	if bands[i].space or not bands[1].pad then
+		return i
+	end
+	local function dist(b: Band): number
+		local p = b.pad
+		return if p
+			then math.sqrt((p.X - pos.X) ^ 2 + (p.Y - pos.Y) ^ 2 + (p.Z - pos.Z) ^ 2)
+			else math.huge
+	end
+	local best, far = 1, math.huge
+	for n, b in bands do
+		if not b.space and dist(b) < far then
+			best, far = n, dist(b)
+		end
+	end
+	local held = current and bands[current]
+	if held and not held.space and dist(held) <= far + SkyBands.NEAR_HYSTERESIS then
+		return current :: number
+	end
+	return best
 end
 
 local function commas(n: number): string
