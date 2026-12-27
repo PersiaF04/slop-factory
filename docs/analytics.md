@@ -45,6 +45,9 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `WelcomeAutoPaid` | Simulator: the server paid an unclaimed welcome-back card itself (after the wait, or on leave); 1 each |
 | `ActionStackOpened` | Simulator: a right-hand action stack tile was tapped (#1206), at most once per tile per 2 s; value is the tile (1 Rebirth, 2 Quests, 3 Journey) |
 | `ActionStackRebirthReady` | Simulator: the Rebirth tile was tapped while the server's save could afford the rebirth (its ready glow lit); 1 each |
+| `PadNavStarted` | Simulator: a player's first gamepad navigation intent this session (#1195), the funnel's top; 1 each |
+| `PadCardOpened` | Simulator: a menu card opened under the gamepad and took the selection, at most once per 2 s; 1 each |
+| `PadBackClosed` | Simulator: B closed the open menu card, at most once per 2 s; 1 each |
 | `DailyStreak` | The streak day just paid by `DailyStreak.claim` (1 = first day), also sent by `LiveOps` for a `ClaimStreak` intent |
 | `Evolved` | Raise: 1 per evolution |
 | `Released` | Raise: sanctuary size after a release; tame: blessings after a release |
