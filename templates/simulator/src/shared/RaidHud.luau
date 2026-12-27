@@ -70,7 +70,8 @@ end
 function RaidHud.party(top: { Member }?, me: Me?): { Row }
 	local rows: { Row } = {}
 	local below = me ~= nil and me.rank > RaidHud.PARTY -- your row takes the last slot
-	for i, m in top or {} do
+	local list: { Member } = top or {}
+	for i, m in list do
 		if i > RaidHud.PARTY - (if below then 1 else 0) then
 			break
 		end
