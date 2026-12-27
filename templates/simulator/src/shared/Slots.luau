@@ -82,6 +82,10 @@ tangleBar.overlay, tangleBar.group = true, "front"
 -- 2 s, a front overlay on the FX layer; tapping it skips.
 local levelUp = slot(0.8, 0.62, 0.5, 0.48, 0.5, 0.5, 27) -- "New kite: Giant Rubber Duck"
 levelUp.text[2], levelUp.overlay, levelUp.group = 4, true, "front"
+-- Achievement toasts (#1201): a slim paper card hanging from the top centre, over the counters
+-- and Journey while it shows: a kicker, the title and one line of description.
+local achievement = slot(0.72, 0.22, 0.5, 0.02, 0.5, 0, 30) -- "Hatch your first sky critter"
+achievement.text[2], achievement.overlay, achievement.group = 3, true, "front"
 -- The AFK island's own HUD (#972): only ever drawn in the AFK place, so every element is a
 -- front overlay — it may share rows the main HUD's slots measure against.
 local afkNotice = slot(0.92, 0.06, 0.5, 0.08, 0.5, 0, 34) -- "While you were away: +14.4K Breeze"
@@ -158,6 +162,7 @@ return {
 	raidBoss = raidBoss,
 	raidCard = raidCard,
 	levelUp = levelUp,
+	achievement = achievement,
 	-- Train: bottom-right, ABOVE the touch jump button (#1133), hung from its bottom-right.
 	train = train,
 	combo = slot(0.24, 0.07, 0.73, 0.7, 1, 1, 9), -- "Combo x25", beside Train
