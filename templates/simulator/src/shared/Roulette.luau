@@ -106,8 +106,9 @@ function Roulette.progress(left: number?, peak: number?): (number?, number?)
 	elseif left == 0 then
 		return 1, nil
 	end
-	local top = math.max(peak or 0, left)
-	return 1 - left / top, top
+	local l = left :: number -- refined above: a positive count of seconds
+	local top = math.max(peak or 0, l)
+	return 1 - l / top, top
 end
 
 return table.freeze(Roulette)
