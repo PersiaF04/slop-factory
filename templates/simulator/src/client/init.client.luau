@@ -196,6 +196,7 @@ local env = {
 	levelBar = nil :: any, -- client/ui/LevelBar on Kite Rush's level bar: its levelled() stamp (#1139)
 	welcome = nil :: any, -- the #1187 welcome-back card's Hooks kinds, set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
+	comboMeter = nil :: any, -- client/ui/ComboMeter beside Train: set() and tapped() (#1203)
 	coinFly = nil :: any, -- client/ui/CoinFly: rewards fly into their counter (#1138)
 	idle = nil :: any, -- client/ui/IdleMotion: quiet sway, bob and shine (#1144)
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
@@ -1052,6 +1053,9 @@ local trainButton = button("Train", Slots.train, function()
 	if not Config.train.gust then -- Gust Riding pulls instead (below)
 		remotes.Train:FireServer()
 		env.tapWind.tap() -- the swoosh and the kite's tug (#1137); the gain pops below
+		if env.comboMeter then -- a capped combo's timer restarts (#1203)
+			env.comboMeter.tapped()
+		end
 	end
 	if (player:GetAttribute("RushAura") or 0) > workspace:GetServerTimeNow() then
 		sfx.play("rushTap") -- the rush winner's goofy tap (#846)
@@ -1094,6 +1098,9 @@ if Config.train.gust then
 				(start :: RemoteEvent):FireServer()
 			else
 				(release :: RemoteEvent):FireServer()
+				if env.comboMeter then -- a pull is a hands-on Train tap too (#1203)
+					env.comboMeter.tapped()
+				end
 			end
 		end
 	end
@@ -1576,35 +1583,37 @@ env.critters = button("Critters", Slots.petsButton, function()
 end, HUE.pets)
 local shopActions = section(shop, 1)
 local session = Rules.session() -- this session's confirmed gains, for the summary panel
--- Momentum: the server's Train combo over the button; every 5th level pops, the cap is a wow.
+-- Momentum (#1203): the server's Train combo as a paper chit beside Train that heats, punches,
+-- shakes every 5th level and at the cap (a Feedback wow), drains a timer ring and tips away.
 do -- scoped: frees top-level local registers (Luau allows 200)
-	do -- scoped: frees top-level local registers (Luau allows 200)
-		local comboLabel = make("TextLabel", {
-			BackgroundTransparency = 1,
-			TextScaled = true,
-			Visible = false,
-		}, gui, Slots.combo)
-		make("UITextSizeConstraint", { MinTextSize = 14 }, comboLabel)
-		local comboLevel = 1
-		player:GetAttributeChangedSignal("Combo"):Connect(function()
-			local combo = player:GetAttribute("Combo") or 1
-			comboLabel.Visible = combo > 1
-			comboLabel.Text = string.format(Rules.COMBO_TEXT, combo)
-			local rose = combo > comboLevel
-			comboLevel = combo
-			if rose and (combo == Rules.COMBO.max or combo % 5 == 0) then
-				local kind = if combo == Rules.COMBO.max then "wow" else "reward"
+	env.comboMeter = require(script.ui.ComboMeter).new(
+		{ rbx = env.rbx, motion = motion, fx = env.fx, tweens = env.tweens, delay = task.delay },
+		{
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			rules = require(ReplicatedStorage.Simulator.ComboMeter),
+			max = Rules.COMBO.max,
+			window = Rules.COMBO.window,
+			phone = Device.read().smallScreen,
+			ping = function()
+				return player:GetNetworkPing()
+			end,
+			milestone = function(kind: "reward" | "wow", target: GuiObject)
 				Feedback.play(
 					gui,
 					"Combo",
 					kind,
-					{ target = comboLabel, settings = settings, quiet = true }
+					{ target = target, settings = settings, quiet = true }
 				)
-			end
-		end)
-		-- Game feel (#295): every server-confirmed gain answers with Feedback. Breeze in is the
-		-- Train payoff (number pop, bar bounce), a new rebirth is a wow.
-	end
+			end,
+		}
+	)
+	Fit.apply(env.comboMeter.root, Slots.combo)
+	env.comboMeter.root.Parent = gui
+	player:GetAttributeChangedSignal("Combo"):Connect(function()
+		env.comboMeter.set(player:GetAttribute("Combo"))
+	end)
+	-- Game feel (#295): every server-confirmed gain answers with Feedback. Breeze in is the
+	-- Train payoff (number pop, bar bounce), a new rebirth is a wow.
 end
 task.spawn(function()
 	local stats = player:WaitForChild("leaderstats")
