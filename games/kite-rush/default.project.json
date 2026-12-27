@@ -46,6 +46,7 @@
     "ServerScriptService": { "Server": { "$path": "../../templates/simulator/src/server" } },
     "StarterPlayer": { "StarterPlayerScripts": {
       "Client": { "$path": "../../templates/simulator/src/client" },
+      "Ambience": { "$path": "client/Ambience.client.luau" },
       "EventWear": { "$path": "client/EventWear.client.luau" },
       "PlayerKites": { "$path": "client/PlayerKites.client.luau" }
     } },
