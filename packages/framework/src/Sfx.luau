@@ -35,29 +35,64 @@ function Sfx.enabled(settings: any): boolean
 	return not (settings and settings.soundEffects == false)
 end
 
--- Client player: one AudioPlayer per cue, wired to the device output. `settings()` returns
--- the player's current settings.
+-- A channel's AudioFader gain (0..1) from the saved 0..100 setting; older saves default to
+-- full volume. The Settings sliders write `settings.sfx`/`settings.music` (#1567).
+function Sfx.volume(settings: any, channel: string): number
+	local v = settings and settings[channel]
+	return math.clamp((type(v) == "number" and v or 100) / 100, 0, 1)
+end
+
+-- Client player: one AudioPlayer per cue wired through the `SfxFader` bus to the device
+-- output, so a single Volume write scales every cue (#1567). A looping AudioPlayer reads
+-- the `sfx_music` attribute and rides `MusicFader`; a game without one stays silent until
+-- its music asset lands, but the bus is live. `settings()` returns the current settings.
 function Sfx.new(rbx: { Instance: any }, soundService: any, settings: () -> any)
 	local out = rbx.Instance.new("AudioDeviceOutput")
 	out.Parent = soundService
+	local function bus(name: string): any
+		local f = rbx.Instance.new("AudioFader")
+		f.Name = name
+		f.Parent = soundService
+		local wire = rbx.Instance.new("Wire")
+		wire.SourceInstance, wire.TargetInstance = f, out
+		wire.Parent = f
+		return f
+	end
+	local sfxBus, musicBus = bus("SfxFader"), bus("MusicFader")
+	local music = rbx.Instance.new("AudioPlayer")
+	music.Name, music.Looping, music.Parent = "MusicPlayer", true, soundService
+	local musicWire = rbx.Instance.new("Wire")
+	musicWire.SourceInstance, musicWire.TargetInstance = music, musicBus
+	musicWire.Parent = music
 	local players: { [string]: any } = {}
 	local self = {}
+	local function attr(name: string): any
+		return soundService:GetAttribute(name)
+	end
 	function self.sync()
-		soundService:SetAttribute("sfxMuted", not Sfx.enabled(settings()))
+		local s = settings()
+		soundService:SetAttribute("sfxMuted", not Sfx.enabled(s))
+		sfxBus.Volume = Sfx.volume(s, "sfx")
+		musicBus.Volume = Sfx.volume(s, "music")
+		-- A game with music loops it; dropping the attribute stops it on the next sync.
+		local id = Sfx.id(attr, "music")
+		if id and music.Asset ~= id then
+			music.Asset = id
+			music:Play()
+		elseif not id and (music.Asset or "") ~= "" then
+			music.Asset = ""
+			music:Stop()
+		end
 	end
 	-- Whether this game has its own sound for a cue (so a built-in one can stand down).
 	function self.has(cue: string): boolean
-		return Sfx.id(function(name)
-			return soundService:GetAttribute(name)
-		end, cue) ~= nil
+		return Sfx.id(attr, cue) ~= nil
 	end
 	function self.play(cue: string)
 		if not Sfx.enabled(settings()) then
 			return
 		end
-		local id = Sfx.id(function(name)
-			return soundService:GetAttribute(name)
-		end, cue)
+		local id = Sfx.id(attr, cue)
 		if not id then
 			return
 		end
@@ -66,7 +101,7 @@ function Sfx.new(rbx: { Instance: any }, soundService: any, settings: () -> any)
 			player = rbx.Instance.new("AudioPlayer")
 			player.Parent = soundService
 			local wire = rbx.Instance.new("Wire")
-			wire.SourceInstance, wire.TargetInstance = player, out
+			wire.SourceInstance, wire.TargetInstance = player, sfxBus
 			wire.Parent = player
 			players[cue] = player
 		end

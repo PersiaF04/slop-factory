@@ -202,6 +202,7 @@ local env = {
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
+	settingsPanel = nil :: any, -- the Settings card's sliders and reset action (#1567)
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
 	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
@@ -209,6 +210,8 @@ local env = {
 	rebirthGlow = nil :: any, -- Rebirth's tile fill and ready glow (#1206)
 	rebirthFold = nil :: any, -- the #1145 rebirth ceremony's asked() and climb(), set where it mounts
 	zoneHud = nil :: any, -- client/ui/ZoneHud: HUD accents per zone, add(instance, prop, role)
+	zoneRoute = nil :: any, -- Kite Rush's zone bar as a kite route (#1205): (balance) -> ()
+	openJourney = nil :: any, -- opens the Journey zone map, set where the stack's tile mounts
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
 		motion = motion,
@@ -348,6 +351,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
 		env.access.sync(next)
 		env.effectsRow.apply(next)
+		env.settingsPanel.apply(next) -- #1567: the sliders echo the saved volumes
 		env.rarityCue.set(next.rarityCues)
 		env.textSizer.apply(next.textScale)
 		env.kiteRows.apply(next)
@@ -395,6 +399,28 @@ env.rarityCue = require(script.ui.RarityCue).new({
 })
 access.sync(settings)
 env.effectsRow.apply(settings)
+-- Settings controls (#1567): volume sliders and reset camera ride the same
+-- SetAccessibility intent; the sync echo above keeps them honest. env.rbx carries every
+-- global the rows read; a gamepad lands on the first control when the card opens (below).
+env.settingsPanel = require(script.ui.SettingsPanel).mount({
+	parent = access.root,
+	rbx = env.rbx,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	phone = Device.read().smallScreen,
+	uis = game:GetService("UserInputService"),
+	send = function(key: string, value: any)
+		remotes.SetAccessibility:FireServer(key, value)
+	end,
+	resetCamera = function() -- back to the default follow camera
+		local cam, char = workspace.CurrentCamera, player.Character
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		if cam and humanoid then
+			cam.CameraType = Enum.CameraType.Custom
+			cam.CameraSubject = humanoid
+		end
+	end,
+})
+env.settingsPanel.apply(settings)
 env.textSizer.apply(settings.textScale)
 env.rarityCue.set(settings.rarityCues)
 env.kiteRows.apply(settings)
@@ -1258,12 +1284,7 @@ make("UICorner", { CornerRadius = UDim.new(1, 0) }, journey)
 make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, journey)
 local setJourneyFill: (number) -> ()
 if kiteModule then
-	-- The zone bar as a kite tail, like the level bar's: bows on the strip under the text.
-	local tail
-	tail, setJourneyFill = PaperUi.bowTail(env, { count = 6 })
-	tail.Position = UDim2.new(0, 4, 0.62, 0) -- device-check: ignore (inside a slot)
-	tail.Size = UDim2.new(1, -8, 0.3, 0)
-	tail.Parent = journey
+	setJourneyFill = function() end -- the kite route below reads the whole state (#1205)
 else
 	local journeyFill = make("Frame", {
 		Size = UDim2.fromScale(0, 1),
@@ -1294,9 +1315,37 @@ env.zoneHud = require(script.ui.ZoneHud).mount({
 })
 env.zoneHud.add(journey, "BackgroundColor3", "skyDeep")
 env.zoneHud.add(journeyText, "TextColor3", "text")
-for _, bow in journey:GetDescendants() do
-	if bow.Name == "Fill" then -- PaperUi.bowTail's fills
-		env.zoneHud.add(bow, "BackgroundColor3", "sky")
+if kiteModule then -- the zone bar as a kite route (#1205): emblem, kite string, next zone's preview
+	local Route = require(ReplicatedStorage.Simulator.ZoneRoute)
+	local view = require(script.ui.ZoneRoute).new(env, {
+		config = Config,
+		rules = Route,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		zoneTheme = require(ReplicatedStorage.Simulator.ZoneTheme),
+		iconArt = require(script.ui.IconArt),
+		route = require(script.ui.RouteString),
+		text = journeyText,
+		bind = function(b, fn)
+			b.Activated:Connect(fn)
+		end,
+		onTap = function()
+			sfx.play("click")
+			local tap = remotes:FindFirstChild("StackTap")
+			if tap then
+				(tap :: RemoteEvent):FireServer("zonebar") -- analytics only (server/StackTaps)
+			end
+			if env.openJourney then
+				env.openJourney()
+			end
+		end,
+	})
+	view.root.Parent = journey
+	table.insert(windSways.cards, view.step) -- the shared wind loop: the kite hover and ready glow
+	env.zoneRoute = function(balance: number)
+		local state = Route.state(Config.zones, function(id)
+			return player:GetAttribute(`Zone_{id}`) == true
+		end, balance, player:GetAttribute("Rebirths") or 0)
+		view.set(state, Route.label(state, Rules.HUD_TEXT.allZones))
 	end
 end
 -- Level: the kite's level in a gold disc, and a bar filling toward the next level's price.
@@ -2002,7 +2051,9 @@ refreshPrices = function()
 			end
 		end
 	end
-	if nextZone then
+	if env.zoneRoute then
+		env.zoneRoute(balance)
+	elseif nextZone then
 		setJourneyFill(math.clamp(balance / nextZone.cost, 0.03, 1))
 		-- short enough for a phone (Slots.journey declares 17 characters)
 		local pct = math.floor(math.min(balance / nextZone.cost, 1) * 100)
@@ -3087,7 +3138,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			renderJourney()
 		end)
 		local map: any = nil -- #1181: Journey opens the zone map (built on first open)
-		journeyTile = env.stack("journey", Rules.HUD_TEXT.journey, function()
+		env.openJourney = function() -- the stack's tile and the zone bar's tap (#1205)
 			map = map
 				or require(script.ui.JourneyMap).mount({
 					config = Config,
@@ -3112,7 +3163,8 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					end,
 				})
 			Panels.toggle(roots, "map")
-		end)
+		end
+		journeyTile = env.stack("journey", Rules.HUD_TEXT.journey, env.openJourney)
 		renderJourney()
 	end
 
@@ -3987,6 +4039,85 @@ do
 	})
 	calendar.root.LayoutOrder, calendar.root.Parent = 2, body
 	streakPanel.watch(calendar.set)
+	-- Playtime gifts shelf + always-visible retention goal strip (#1564): zero new top-level locals.
+	local retLogic = require(ReplicatedStorage.Simulator.RetentionGoals)
+	local theme = require(ReplicatedStorage.Simulator.Theme)
+	local giftSync = remotes:FindFirstChild("GiftSync")
+	local claimGift = remotes:FindFirstChild("ClaimGift")
+	local shelf = require(script.ui.GiftShelf).new(env, {
+		logic = retLogic,
+		theme = theme,
+		config = Config,
+		abbreviate = Rules.abbreviate,
+		phone = Device.read().smallScreen,
+		now = function()
+			return workspace:GetServerTimeNow()
+		end,
+		tap = function(b: GuiButton, fn: () -> ())
+			b.Activated:Connect(fn)
+		end,
+		claim = function(slot: number)
+			if claimGift then
+				claimGift:FireServer(slot)
+			end
+		end,
+	})
+	shelf.root.LayoutOrder, shelf.root.Parent = 3, body
+	local retState: any =
+		{ gifts = nil, spinLeft = player:GetAttribute("SpinLeft"), streak = nil, quests = nil }
+	local setStrip = require(script.ui.RetentionStrip).mount(env, {
+		logic = retLogic,
+		theme = theme,
+		config = Config,
+		phone = Device.read().smallScreen,
+		tap = function(b: GuiButton, fn: () -> ())
+			b.Activated:Connect(fn)
+		end,
+		open = function(name: string)
+			Panels.toggle(roots, name)
+		end,
+	}, make("Frame", {}, gui, Slots.retention))
+	local function refreshRetention()
+		local now = workspace:GetServerTimeNow()
+		retState.spinLeft = player:GetAttribute("SpinLeft")
+		shelf.tick()
+		setStrip(retState, now)
+	end
+	if giftSync then
+		giftSync.OnClientEvent:Connect(function(view)
+			retState.gifts = view
+			shelf.sync(view)
+			refreshRetention()
+		end)
+	end
+	remotes.StreakSync.OnClientEvent:Connect(function(view)
+		retState.streak = view
+		refreshRetention()
+	end)
+	local qSync = remotes:FindFirstChild("QuestSync")
+	if qSync then
+		qSync.OnClientEvent:Connect(function(slates)
+			local done, total, claimable = 0, 0, 0
+			for _, rows in slates or {} do
+				for _, row in if type(rows) == "table" then rows else {} do
+					total += 1
+					if row.claimed then
+						done += 1
+					elseif (row.progress or 0) >= (row.goal or 1) then
+						claimable += 1
+					end
+				end
+			end
+			retState.quests = { done = done, total = total, claimable = claimable }
+			refreshRetention()
+		end)
+	end
+	player:GetAttributeChangedSignal("SpinLeft"):Connect(refreshRetention)
+	task.spawn(function()
+		while task.wait(1) do
+			refreshRetention()
+		end
+	end)
 end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
@@ -4018,6 +4149,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				(title :: any).LayoutOrder = -1
 			end
 			roots.settings = settingsCard
+			-- A gamepad lands on the Settings card's first control when the menu opens it (#1567).
+			card:GetPropertyChangedSignal("Visible"):Connect(function()
+				if card.Visible and Device.read().gamepad and env.settingsPanel then
+					game:GetService("GuiService").SelectedObject = env.settingsPanel.first
+				end
+			end)
 			-- Codes: this row opens the Codes panel (#1211).
 			local codesRow = make("Frame", {
 				Size = UDim2.new(1, 0, 0, 48),
