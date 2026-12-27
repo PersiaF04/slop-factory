@@ -684,6 +684,7 @@ task.spawn(function()
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
+				player:SetAttribute("Hatched", saved.hatched or 0) -- the Goals board's egg stamps
 				for _, node in PerkTree.nodes(Config) do -- the perk tree's levels (#1179), for display
 					player:SetAttribute(`Perk_{node.id}`, PerkTree.level(saved, node))
 				end
