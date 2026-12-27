@@ -14,7 +14,7 @@ export type Role = "accent" | "kraft" | "onAccent"
 
 function EventDress.mount(env: { motion: any, Color3: any, theme: any })
 	local tokens = env.theme.base
-	local targets: { [any]: { [string]: string } } = {} -- instance -> property -> Role
+	local targets: { [any]: { [string]: { role: string, paint: any } } } = {}
 	local function colour(role: string): any -- role: a Role
 		local hex = if role == "onAccent" then env.theme.textOn(tokens, "accent") else tokens[role]
 		return env.Color3.fromHex(hex)
@@ -22,7 +22,8 @@ function EventDress.mount(env: { motion: any, Color3: any, theme: any })
 
 	local dress = {}
 	-- Paint `instance`'s `property` with `role` now and on every wear(). It drops out when
-	-- destroyed, so a rebuilt element leaks nothing.
+	-- destroyed, so a rebuilt element leaks nothing, and a property its owner has since
+	-- recoloured (a quest fill turning green) is left to the owner at the next wear().
 	function dress.add(instance: any, property: string, role: Role)
 		local props = targets[instance]
 		if not props then
@@ -32,8 +33,9 @@ function EventDress.mount(env: { motion: any, Color3: any, theme: any })
 				targets[instance] = nil
 			end)
 		end
-		props[property] = role
-		instance[property] = colour(role)
+		local paint = colour(role)
+		props[property] = { role = role, paint = paint }
+		instance[property] = paint
 	end
 	-- Cross-fade everything added to `next`; the same accent and kraft is a no-op.
 	function dress.wear(next: any)
@@ -42,12 +44,25 @@ function EventDress.mount(env: { motion: any, Color3: any, theme: any })
 		end
 		tokens = next
 		for instance, props in targets do
-			local goal = {}
-			for property, role in props do
-				goal[property] = colour(role)
+			local goal, any = {}, false
+			for property, p in props do
+				if instance[property] ~= p.paint then
+					props[property] = nil -- its owner moved it: no longer ours to paint
+				else
+					p.paint = colour(p.role)
+					goal[property], any = p.paint, true
+				end
 			end
-			env.motion.tween(instance, "grade", goal) -- one tween per element
+			if any then
+				env.motion.tween(instance, "grade", goal) -- one tween per element
+			else
+				targets[instance] = nil
+			end
 		end
+	end
+	-- Whether `instance` is dressed (any property), for a mount that scans for new surfaces.
+	function dress.has(instance: any): boolean
+		return targets[instance] ~= nil
 	end
 	function dress.tokens(): any
 		return tokens
