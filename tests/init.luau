@@ -208,6 +208,7 @@ local SPECS = {
 	LiveOpsServer = require("./LiveOpsServer.spec"),
 	LiveOpsSaves = require("./LiveOpsSaves.spec"),
 	LiveOpsWired = require("./LiveOpsWired.spec"),
+	StreakCalendar = require("./StreakCalendar.spec"),
 	StreakPanel = require("./StreakPanel.spec"),
 	Cleanup = require("./Cleanup.spec"),
 	DevOverlay = require("./DevOverlay.spec"),
@@ -311,8 +312,10 @@ local SPECS = {
 	UiLayers = require("./UiLayers.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
 	Effects = require("./Effects.spec"),
+	EffectsRow = require("./EffectsRow.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
 	ShopTabs = require("./ShopTabs.spec"),
+	ShopArt = require("./ShopArt.spec"),
 }
 
 local passed, failed = 0, 0
