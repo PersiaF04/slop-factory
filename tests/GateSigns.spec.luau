@@ -38,9 +38,14 @@ return function(t)
 		IslandDress.dress(map.Zones, roblox, MapKit, "kite-rush", also)
 		GateWorld.start(map, Config, roblox, also)
 		local hub = map.Zones["1_Meadow_Hub"]
-		local paths = 1 -- the arcade bridge's lane
+		local paths, planks = 1, {} -- the arcade bridge's lane, then each WindingPath's
 		for _, m in hub:GetDescendants() do
-			paths += if m:IsA("Model") and m.Name == "WindingPath" then 1 else 0
+			if m:IsA("Model") and m.Name == "WindingPath" then
+				paths += 1
+				for _, plank in m:GetDescendants() do
+					table.insert(planks, plank:IsA("BasePart") and plank or nil)
+				end
+			end
 		end
 		local posts = hub.Signposts:GetChildren()
 		t.expect(#posts == paths, `{#posts} posts for {paths} paths`)
@@ -50,6 +55,11 @@ return function(t)
 		end
 		for _, sign in posts do
 			t.expect(sign.ModelStreamingMode == roblox.Enum.ModelStreamingMode.Atomic)
+			for _, plank in planks do -- the post, in the plank's own frame, stands clear of it
+				local at = plank.CFrame:PointToObjectSpace(sign.Post.CFrame.Position)
+				local half = plank.Size / 2 + roblox.Vector3.new(1, 0, 1) * sign.Post.Size.X / 2
+				t.expect(math.abs(at.X) > half.X or math.abs(at.Z) > half.Z, "off the path")
+			end
 			for _, p in sign:GetChildren() do
 				t.expect(p.Anchored and not p.CastShadow, `{p.Name} anchored, no shadow`)
 				if p.Name == "Board" then
