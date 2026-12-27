@@ -1,8 +1,9 @@
 -- Kite skydiving on the server (#1167): each player's dive, judged from the server's own samples
 -- of the character. The jump pad's prompt starts a dive only beside the pad; the server moves
--- the character to the drop, and grades the flare by the height it sees when the intent lands.
--- (The next part samples the fall each frame and pays the landing.) The client sends only
--- "start" (the prompt) and "flare"; it never claims a ring, a grade or a reward.
+-- the character to the drop and from then on watches it fall: a ring counts when a sampled step
+-- goes down through it, a move faster than a fair dive ends the run unpaid, the flare is graded
+-- by the height the server sees when the intent lands, and the landing pays once. The client
+-- sends only "start" (the prompt) and "flare"; it never claims a ring, a grade or a reward.
 -- Skydive, DiveScore and the deps are injected so specs run under Lune.
 local KiteDive = {}
 
@@ -77,10 +78,72 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 		return grade
 	end
 
+	local function finish(player: Player, run: any, landed: boolean)
+		runs[player] = nil
+		local now = deps.now()
+		ready[player] = now + spec.cooldown
+		local result =
+			{ rings = run.count, grade = DiveScore.grade(spec, run.flare), landed = landed }
+		local breeze = DiveScore.payout(spec, result, deps.gain(player))
+		if breeze > 0 then
+			deps.pay(player, breeze)
+		end
+		local entry = { name = deps.name(player), score = DiveScore.score(result), at = now }
+		board = DiveScore.rank(spec, board, entry, now)
+		deps.send(player, "end", {
+			rings = run.count,
+			of = spec.rings.count,
+			grade = result.grade,
+			landed = landed,
+			breeze = breeze,
+		})
+		deps.broadcast("board", board)
+	end
+
 	function self.cancel(player: Player, why: string)
 		if runs[player] then
 			runs[player] = nil
 			deps.send(player, "end", { cancelled = why })
+		end
+	end
+
+	-- Each server frame: sample every diver. A sample that has not moved since the last one is no
+	-- news (replication is slower than the frame), so steps and speed are judged between fresh
+	-- samples over the time since the last fresh one.
+	function self.step(dt: number)
+		local now = deps.now()
+		for player, run in runs do
+			local at, elapsed = deps.at(player), now - run.t0
+			if not at then
+				self.cancel(player, "no character")
+				continue
+			elseif elapsed < Skydive.GRACE then
+				continue -- the drop is still replicating
+			end
+			local last = run.last
+			run.gap = (run.gap or 0) + dt
+			if not last then
+				run.last, run.gap = at, 0
+			elseif at.x ~= last.x or at.y ~= last.y or at.z ~= last.z then
+				if not Skydive.plausible(spec, last, at, run.gap) then
+					self.cancel(player, "too fast")
+					continue
+				end
+				for i, ring in run.path do
+					if not run.passed[i] and Skydive.crosses(last, at, ring, spec.rings.radius) then
+						run.passed[i], run.count = true, run.count + 1
+						deps.send(player, "ring", i)
+					end
+				end
+				local resting = math.abs(at.y - last.y) < KiteDive.RATE * run.gap
+				run.still = if resting then run.still + run.gap else 0
+				run.last, run.gap = at, 0
+			end
+			local still = run.still + run.gap -- no news counts as rest: a body at rest goes quiet
+			local outcome = KiteDive.settle(spec, run.land, at, still, elapsed)
+			if outcome then
+				finish(player, run, outcome == "landed")
+			end
 		end
 	end
 

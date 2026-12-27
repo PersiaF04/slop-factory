@@ -1,5 +1,6 @@
--- Kite skydiving on the server (#1167): a dive starts only on the jump pad and drops the
--- character, the flare is graded by the server's height, and how a dive settles.
+-- Kite skydiving on the server (#1167): a dive starts only on the jump pad, rings count from the
+-- server's own samples, a teleport ends the run unpaid, the flare is graded by the server's
+-- height, and the landing pays once and posts to the board.
 local DiveScore = require("../templates/simulator/src/shared/DiveScore")
 local KiteDive = require("../templates/simulator/src/server/KiteDive")
 local Skydive = require("../templates/simulator/src/shared/Skydive")
@@ -20,7 +21,7 @@ local SPEC = {
 local JUMP, LAND = { x = 2000, y = 235, z = 300 }, { x = 0, y = 100, z = 300 }
 
 local function world()
-	local w = { clock = 0, where = {}, sent = {} }
+	local w = { clock = 0, where = {}, sent = {}, paid = {}, boards = 0 }
 	w.dive = KiteDive.new(SPEC, Skydive, DiveScore, {
 		jump = function()
 			return JUMP
@@ -40,10 +41,38 @@ local function world()
 		seed = function()
 			return 7
 		end,
+		gain = function()
+			return 2
+		end,
+		pay = function(player, breeze)
+			w.paid[player] = (w.paid[player] or 0) + breeze
+		end,
+		name = function(player)
+			return player
+		end,
 		send = function(player, kind, payload)
 			table.insert(w.sent, { player, kind, payload })
 		end,
+		broadcast = function()
+			w.boards += 1
+		end,
 	})
+	-- Moves `player` to `to` over `seconds`, sampled at 20 Hz on a 60 Hz server frame.
+	function w.fly(player, to, seconds)
+		local from, frames = w.where[player], math.ceil(seconds * 60)
+		for f = 1, frames do
+			w.clock += 1 / 60
+			if f % 3 == 0 or f == frames then
+				local k = f / frames
+				w.where[player] = {
+					x = from.x + (to.x - from.x) * k,
+					y = from.y + (to.y - from.y) * k,
+					z = from.z + (to.z - from.z) * k,
+				}
+			end
+			w.dive.step(1 / 60)
+		end
+	end
 	function w.last(kind)
 		for i = #w.sent, 1, -1 do
 			if w.sent[i][2] == kind then
@@ -65,6 +94,52 @@ return function(t)
 		t.expect(w.where.ana.y == 800 and w.where.ana.x == 240, "placed at the drop")
 		t.expect(select(2, w.dive.start("ana")) == "already diving")
 		t.expect(select(2, w.dive.start("bo")) == "no character")
+	end)
+
+	t.test("a full dive: every ring, a Perfect flare, on the pad, paid once", function()
+		local w = world()
+		w.where.ana = { x = 2004, y = 238, z = 300 }
+		w.dive.start("ana")
+		local drop = w.where.ana
+		w.fly("ana", drop, 1) -- the grace: hanging at the drop
+		for _, ring in Skydive.path(SPEC, drop, LAND, 7) do
+			w.fly("ana", ring, 1)
+		end
+		t.expect(w.last("ring") == 6, "all six rings, in the server's samples")
+		w.fly("ana", { x = 0, y = 160, z = 300 }, 2)
+		t.expect(w.dive.flare("ana") == "perfect" and w.dive.flare("ana") == nil, "once")
+		w.fly("ana", { x = 2, y = 103, z = 301 }, 4)
+		t.expect(w.paid.ana == nil, "not paid while still gliding in")
+		w.fly("ana", { x = 2, y = 103, z = 301 }, 1)
+		local done = w.last("end")
+		t.expect(done and done.landed and done.rings == 6 and done.grade == "perfect", "landed")
+		t.expect(w.paid.ana == (10 + 30) * 3 * 2 and done.breeze == w.paid.ana, "paid")
+		t.expect(w.boards == 1 and w.dive.board()[1].score == 1150, "on the board")
+		w.where.ana = { x = 2004, y = 238, z = 300 }
+		t.expect(select(2, w.dive.start("ana")) == "cooling down")
+		t.expect(w.last("wait") == SPEC.cooldown, "told how long to wait")
+		w.clock += SPEC.cooldown
+		t.expect(w.dive.start("ana"), "again after the cooldown")
+	end)
+
+	t.test("a teleport ends the dive unpaid; a stop off the pad pays the miss rate", function()
+		local w = world()
+		w.where.ana = { x = 2004, y = 238, z = 300 }
+		w.dive.start("ana")
+		w.fly("ana", w.where.ana, 1)
+		w.where.ana = { x = 0, y = 104, z = 300 }
+		w.clock += 1 / 60
+		w.dive.step(1 / 60)
+		t.expect(w.last("end").cancelled == "too fast" and w.paid.ana == nil, "cancelled")
+		w.clock += 100
+		w.where.ana = { x = 2004, y = 238, z = 300 }
+		w.dive.start("ana")
+		w.fly("ana", w.where.ana, 1)
+		w.fly("ana", { x = -300, y = 104, z = -100 }, 14) -- away from every ring
+		w.fly("ana", { x = -300, y = 104, z = -100 }, 1)
+		local done = w.last("end")
+		t.expect(done and not done.landed and done.rings == 0 and done.grade == "late", "out")
+		t.expect(w.paid.ana == 10 * 1 * 2 * 0.25, "the miss rate")
 	end)
 
 	t.test("the flare is graded by the height the server sees, once a dive", function()
