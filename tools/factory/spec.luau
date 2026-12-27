@@ -191,6 +191,48 @@ local function checkSpawn(spec: any, errors: { string })
 	end
 end
 
+-- Further events (#1017): each pays a known currency, and every publish.eventPlaceIds key names
+-- one event's `place` with a whole place id (0 = not created yet: the portal shows, never hops).
+local RESERVED = { dev = true, live = true, afk = true } -- the publish tool's own targets
+local function checkEvents(spec: any, errors: { string })
+	local places, critters = {}, {}
+	for _, pet in (spec.collection or {}).collectibles or {} do
+		critters[pet.id] = "collection"
+	end
+	for _, critter in ((spec.event or {}).egg or {}).critters or {} do
+		critters[critter.id] = critters[critter.id] or "event"
+	end
+	for index, event in spec.events or {} do
+		places[event.place] = true
+		if not table.find(spec.currencies or {}, event.currency) then
+			table.insert(errors, `events[{index}].currency: unknown currency {event.currency}`)
+		end
+		if RESERVED[event.place] then
+			table.insert(errors, `events[{index}].place: {event.place} is a publish target`)
+		end
+		-- One inventory catalog holds every event's critters, so an id may appear only once.
+		for _, critter in (event.egg or {}).critters or {} do
+			if critters[critter.id] then
+				table.insert(
+					errors,
+					`events[{index}].egg: {critter.id} is already in {critters[critter.id]}`
+				)
+			end
+			critters[critter.id] = `events[{index}]`
+		end
+	end
+	for key, id in (spec.publish or {}).eventPlaceIds or {} do
+		if not places[key] then
+			table.insert(errors, `publish.eventPlaceIds.{key}: no event has place {key}`)
+		elseif type(id) ~= "number" or id < 0 or id % 1 ~= 0 then
+			table.insert(
+				errors,
+				`publish.eventPlaceIds.{key}: needs a whole place id (0 = none yet)`
+			)
+		end
+	end
+end
+
 -- The optional `minigames` block (#888, simulator only): a Storm Piñata the server clicks to
 -- burst every 10 minutes (60-second window), and a Sky Obby chest every 10 minutes per player.
 -- `pot`/`reward` count un-multiplied trains: the server's gain path applies every multiplier.
@@ -770,6 +812,7 @@ function Spec.parse(text: string, template: string): (any, { string })
 	checkCommon(spec, errors)
 	checkLiveOps(spec, errors)
 	checkEvent(spec, errors)
+	checkEvents(spec, errors)
 	checkMinigames(spec, errors)
 	checkPlaytime(spec, errors)
 	local okCatalogue, catalogueError =

@@ -63,6 +63,23 @@ return function(t)
 		t.expect(run({ target = "afk" }).status == "failed")
 	end)
 
+	t.test("an event place target uploads to its publish.eventPlaceIds id (#1017)", function()
+		local spec = {
+			slug = "demo",
+			publish = {
+				universeId = 1,
+				devPlaceId = 2,
+				livePlaceId = 3,
+				eventPlaceIds = { dune = 5 },
+			},
+		}
+		local _, dune = run({ spec = spec, target = "dune" })
+		t.expect(string.find(dune[1].url, "/places/5/", 1, true) ~= nil)
+		-- 0 means Persia has not made the place yet: refused like an unknown target.
+		spec.publish.eventPlaceIds.dune = 0
+		t.expect(run({ spec = spec, target = "dune" }).status == "failed")
+	end)
+
 	t.test("polls the operation until done and fails on errors or timeout", function()
 		local started = reply({ path = "ops/1" })
 		local done, calls = run({}, { started, reply({ done = false }), reply({ done = true }) })

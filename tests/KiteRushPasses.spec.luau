@@ -54,6 +54,7 @@ return function(t)
 
 	t.test("Auto Hatch: unlocked, affordable eggs every cooldown, anywhere", function()
 		local data = Rules.defaults(Config)
+		data.hatched = 1 -- past the first-hatch price (#888; tests/FirstHatch.spec.luau has it)
 		local meadow, cliffs = Config.zones[1].id, Config.zones[2].id
 		local cost = Rules.eggs(Config)[1].cost
 		local cool = Rules.hatchCooldown(false)
@@ -82,7 +83,7 @@ return function(t)
 		t.expect(plain.rebirths == 1 and plain.rebirthCarry == nil, "no pass: 1 each")
 		-- The rebirth multiplier reads the whole count, as Rules.stack always has.
 		local stack = Rules.stack(Config, data, {}, 0)
-		t.expect(stack.rebirth[1] == Config.rebirth.bonusPerRebirth * 6)
+		t.expect(stack.rebirth[1] == (1 + Config.rebirth.bonusPerRebirth) ^ 6 - 1, "6 compound")
 	end)
 
 	t.test("Fast Hatch halves cooldown and reveal and unlocks triple", function()

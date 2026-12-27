@@ -86,7 +86,24 @@ return function(t)
 		t.expect(rarity.caped_crow == "Common" and rarity.mini_sovereign == "Mythic", "")
 		t.expect(#EventEgg.collectibles({ collection = Config.collection }) == 0, "no event")
 		local pool = EventEgg.collection(Config).collectibles
-		t.expect(#pool == #Config.collection.collectibles + 5, "the inventory holds both")
+		t.expect(#pool == #Config.collection.collectibles + 10, "pets, Tempest and Dune critters")
 		t.expect(Rules.pet(Config, "laser_pug").name == "Iron Pug", "Rules.pet finds critters")
+		-- Dune critters (#1017) stay known pets in the hub, and the dune view knows the Tempest's.
+		t.expect(Rules.pet(Config, "baby_wurm").name == "Baby Mega-Wurm", "kept after the event")
+		t.expect(rarity.baby_wurm == "Mythic" and rarity.spice_mouse == "Common")
+		local dune = Rules.eventView(Config, "dune")
+		t.expect(EventEgg.spec(dune).name == "Dune Critter Egg", "the view hatches its own egg")
+		t.expect(#EventEgg.collection(dune).collectibles == #pool, "the same pets in both places")
+	end)
+	t.test("a place event's egg with no critters yet never breaks the catalog (#1017)", function()
+		local config = table.clone(Config) :: any
+		config.events = { { id = "x", place = "x", egg = { name = "Unfinished" } } }
+		t.expect(#EventEgg.collection(config).collectibles == #Config.collection.collectibles + 5)
+	end)
+	t.test("the hub's balance bar leaves out a place event's currency (#1017)", function()
+		local client =
+			require("@lune/fs").readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(string.find(client, "placeCurrency[event.currency] = event.place ~= nil", 1, true))
+		t.expect(string.find(client, "if placeCurrency[currency] then\n\t\tcontinue", 1, true))
 	end)
 end
