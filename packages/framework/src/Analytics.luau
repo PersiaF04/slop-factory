@@ -54,6 +54,8 @@ Analytics.CUSTOM = {
 	"CritterReleased",
 	"RarePull",
 	"IndexZoneComplete",
+	"HatchRevealWatched", -- the hatch reveal funnel (#1140)
+	"HatchRevealSkipped",
 	"AchievementUnlocked",
 	"AchievementsEarned",
 	"SettingChanged",

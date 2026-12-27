@@ -14,6 +14,8 @@ HatchReveal.WOBBLE = table.freeze({ min = 2, max = 6, decay = 0.72 }) -- swings,
 HatchReveal.HOLD_STEP = 0.25 -- each rarity tier above the commonest holds 25% longer
 HatchReveal.FAST = 0.5 -- Fast Hatch halves every beat (Rules.HATCH.fast)
 HatchReveal.GRID = table.freeze({ wide = 5, tall = 3, max = 9 }) -- columns, and cells a card
+HatchReveal.SEEN = 30 -- s after a hatch the server still counts its HatchSeen report
+HatchReveal.BACKLOG = 27 -- critters waiting for a card at most; the rest go to the toast
 
 export type Beat = { phase: string, at: number, seconds: number }
 export type Presets = { [string]: { time: number } }
@@ -97,6 +99,51 @@ function HatchReveal.grid(n: number, portrait: boolean): (number, number)
 	local count = math.clamp(n, 1, g.max)
 	local cols = math.min(count, if portrait then g.tall else g.wide)
 	return cols, math.ceil(count / cols)
+end
+
+-- The critter the card features (the live model spin): the rarest, first among equals.
+function HatchReveal.feature(ranks: { number }): number
+	local best = 1
+	for i, rank in ranks do
+		if rank > ranks[best] then
+			best = i
+		end
+	end
+	return best
+end
+
+-- How a batch shows: Auto Hatch keeps to the toast (a card every second would block play),
+-- one critter gets the full reveal, several share a grid card.
+function HatchReveal.mode(count: number, auto: boolean): "toast" | "single" | "grid"
+	if auto then
+		return "toast"
+	end
+	return if count > 1 then "grid" else "single"
+end
+
+-- The waiting critters: `push` queues a batch and returns what overflowed BACKLOG (shown as
+-- toasts instead), `take` hands out the next card's worth, oldest first, up to GRID.max.
+function HatchReveal.queue()
+	local waiting: { any } = {}
+	local q = {}
+	function q.push(batch: { any }): { any }
+		local spill = {}
+		for _, item in batch do
+			table.insert(if #waiting < HatchReveal.BACKLOG then waiting else spill, item)
+		end
+		return spill
+	end
+	function q.take(): { any }
+		local card = {}
+		while #waiting > 0 and #card < HatchReveal.GRID.max do
+			table.insert(card, table.remove(waiting, 1))
+		end
+		return card
+	end
+	function q.size(): number
+		return #waiting
+	end
+	return q
 end
 
 return table.freeze(HatchReveal)
