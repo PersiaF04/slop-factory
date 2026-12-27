@@ -137,6 +137,7 @@ local SPECS = {
 	SkyLift = require("./SkyLift.spec"),
 	EventQuests = require("./EventQuests.spec"),
 	QuestBoard = require("./QuestBoard.spec"),
+	QuestCard = require("./QuestCard.spec"),
 	UiPaperKit = require("./UiPaperKit.spec"),
 	UiQuestNote = require("./UiQuestNote.spec"),
 	UiQuestBoard = require("./UiQuestBoard.spec"),

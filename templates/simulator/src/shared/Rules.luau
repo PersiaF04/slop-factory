@@ -977,6 +977,9 @@ Rules.QUEST_TEXT = {
 	claimed = "Done",
 	stamp = "Claimed!", -- the red ink stamp on a claimed note (#1180)
 	wait = "...", -- a tapped Claim while the server confirms
+	event = "Tempest", -- the event questline's tab on the board
+	minutes = "%dm", -- a boost reward's badge on its note
+	times = "x%d", -- a banked-hatch reward's badge
 	resets = "Resets in %s",
 	boost = "%s min %s boost",
 	kind = {
@@ -1007,6 +1010,18 @@ function Rules.questText(pick: any, currency: string): string
 	)
 end
 
+-- The short amount on a note's reward glyph: "5", "10m" or "x1" (a title or hat shows none).
+function Rules.questBadge(reward: any): string
+	local text, boost = Rules.QUEST_TEXT, type(reward) == "table" and reward.boost
+	if type(reward) ~= "table" then
+		return ""
+	elseif reward.amount then
+		return Rules.abbreviate(reward.amount)
+	elseif reward.minutes or type(boost) == "table" then
+		return string.format(text.minutes, reward.minutes or boost.minutes or 0)
+	end
+	return if reward.hatch then string.format(text.times, reward.hatch) else ""
+end
 -- What a finished pick pays, for its Claim button.
 function Rules.questReward(reward: any): string
 	if reward.currency then
