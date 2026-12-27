@@ -163,6 +163,7 @@ local SPECS = {
 	DefenceWaves = require("./DefenceWaves.spec"),
 	DefenceTowers = require("./DefenceTowers.spec"),
 	DefenceRun = require("./DefenceRun.spec"),
+	DefenceServer = require("./DefenceServer.spec"),
 	Playtime = require("./Playtime.spec"),
 	Gifts = require("./Gifts.spec"),
 	SpawnPerks = require("./SpawnPerks.spec"),
