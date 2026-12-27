@@ -1,6 +1,7 @@
 -- FxPool (#1132): pooled effects with the low-end phone budget enforced in one place, and
 -- no bursts under reduced motion or Effects: Lite.
 local FxPool = require("../templates/simulator/src/client/ui/FxPool")
+local Theme = require("../templates/simulator/src/shared/Theme")
 local roblox = require("@lune/roblox")
 
 local function rig(enabled: boolean)
@@ -66,15 +67,26 @@ return function(t)
 	end)
 
 	t.test("coins scatter then fly to the counter, release, and call done once", function()
-		local tweens, gated = {}, false
+		local tweens, gated, all = {}, false, {}
+		local function inst(class: string): any
+			local n = { ClassName = class }
+			function n.FindFirstChild(self, name: string)
+				for _, k in all do
+					if k.Parent == self and k.Name == name then
+						return k
+					end
+				end
+				return nil
+			end
+			table.insert(all, n)
+			return n
+		end
 		local layer = { AbsolutePosition = roblox.Vector2.new(10, 20) }
 		local fx = FxPool.new({
-			Instance = {
-				new = function(class: string)
-					return { ClassName = class }
-				end,
-			},
+			Instance = { new = inst },
 			rbx = roblox,
+			theme = Theme,
+			billboards = "PlayerGui",
 			layer = function()
 				return layer
 			end,
@@ -113,7 +125,15 @@ return function(t)
 			tweens[i].done()
 		end
 		t.expect(done == 1 and fx.live("image") == 0, "all landed and pooled")
+		local bb = fx.pop("Part", "+12")
+		local label = bb:FindFirstChild("Label")
+		t.expect(bb.Adornee == "Part" and bb.Parent == "PlayerGui" and label.Text == "+12", "pop")
+		t.expect(label.TextSize == Theme.size("number") and tweens[17].name == "rise", "rises")
+		tweens[18].done()
+		t.expect(fx.live("pop") == 0 and fx.pop("Part", "+5") == bb, "pooled and reused")
+		t.expect(#all == 8 + 3, "the label and stroke are built once")
 		gated = true
 		t.expect(fx.coins(from, to, { count = 5, image = "x", done = bump }) == 0 and done == 2)
+		t.expect(fx.pop("Part", "+3") == nil, "no pops when gated")
 	end)
 end

@@ -9,9 +9,10 @@
 --   fx.release(hl)                                     -- back to the pool for the next one
 --   local vp = fx.lease("viewport")                    -- the ONE live ViewportFrame, or nil
 --   fx.coins(fx.centre(chest), fx.centre(counter), { count = 6, image = icon, done = bump })
+--   fx.pop(kite.PrimaryPart, Text.format(...))          -- a rising "+N" over a part
 --
 -- Budget (FxPool.BUDGET): <= 8 coins and <= 8 particles a burst, 1 live ViewportFrame,
--- <= 5 Highlights and <= 2 CanvasGroups alive at once.
+-- <= 5 Highlights and <= 2 CanvasGroups alive at once, <= 8 pops rising at once.
 
 local FxPool = {}
 
@@ -21,6 +22,7 @@ FxPool.BUDGET = table.freeze({
 	viewport = 1,
 	highlight = 5,
 	canvasGroup = 2,
+	pop = 8,
 })
 
 local CLASS = table.freeze({
@@ -28,15 +30,18 @@ local CLASS = table.freeze({
 	highlight = "Highlight",
 	canvasGroup = "CanvasGroup",
 	image = "ImageLabel",
+	pop = "BillboardGui",
 })
 
-export type Kind = "viewport" | "highlight" | "canvasGroup" | "image"
+export type Kind = "viewport" | "highlight" | "canvasGroup" | "image" | "pop"
 export type Env = {
 	Instance: any,
 	motion: any, -- client/ui/Motion: the reduced-motion / Lite gate
-	-- Needed by coins only:
-	rbx: { UDim2: any, Vector2: any, Enum: any }?,
+	-- Needed by coins and pops only:
+	rbx: { UDim2: any, Vector2: any, Vector3: any, Color3: any, Enum: any, Font: any }?,
+	theme: any?, -- shared/Theme
 	layer: (() -> any)?, -- the 2D FX parent (a ScreenGui); coins fly in its coordinates
+	billboards: any?, -- where pops live (PlayerGui)
 	delay: ((number, () -> ()) -> ())?, -- task.delay
 }
 
@@ -146,6 +151,42 @@ function FxPool.new(env: Env)
 			o.done()
 		end
 		return n
+	end
+
+	-- A pooled outlined number rising over `adornee` and fading; nil when gated or 8 are up.
+	-- `text` comes from the caller (a string table or Text.format), never a literal here.
+	function fx.pop(adornee: any, text: string): any?
+		local r, theme = env.rbx :: any, env.theme :: any
+		local bb = env.motion.enabled() and fx.lease("pop")
+		if not bb then
+			return nil
+		end
+		local label = bb:FindFirstChild("Label")
+		if not label then
+			-- Screen px and unlit, so the number reads the same at any distance.
+			bb.Size = r.UDim2.fromOffset(160, 40) -- device-check: ignore (world UI: a BillboardGui)
+			bb.AlwaysOnTop, bb.LightInfluence = true, 0
+			label = env.Instance.new("TextLabel")
+			label.Name, label.BackgroundTransparency = "Label", 1
+			label.Size = r.UDim2.fromScale(1, 1) -- fills its BillboardGui
+			label.FontFace, label.TextSize =
+				theme.font("number", r.Font, r.Enum), theme.size("number")
+			label.TextColor3 = r.Color3.fromHex(theme.base.chalk)
+			local stroke = env.Instance.new("UIStroke")
+			stroke.Color, stroke.Thickness = r.Color3.fromHex(theme.base.ink), theme.stroke.regular
+			stroke.Parent, label.Parent = label, bb
+		end
+		label.Text, label.TextTransparency = text, 0
+		bb.Adornee, bb.StudsOffsetWorldSpace, bb.Parent =
+			adornee, r.Vector3.new(0, 2, 0), env.billboards
+		env.motion.tween(label, "rise", { TextTransparency = 1 })
+		after(
+			env.motion.tween(bb, "rise", { StudsOffsetWorldSpace = r.Vector3.new(0, 4, 0) }),
+			function()
+				fx.release(bb)
+			end
+		)
+		return bb
 	end
 
 	return fx
