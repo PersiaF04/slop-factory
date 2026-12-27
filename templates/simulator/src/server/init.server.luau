@@ -2047,6 +2047,22 @@ if Rules.minigames(Config).pinata then
 	end)
 end
 
+-- Critter Defence (#1611): one shared run; DefenceServer wires the remotes and DefenceSync.
+if Rules.minigames(Config).defence then
+	require(script.DefenceServer).start({
+		Config = Config,
+		Rules = Rules,
+		remotes = remotes,
+		remote = remote,
+		saves = saves,
+		economy = economy,
+		inventory = inventory,
+		held = function(player, uid)
+			return trades.escrowed(player, uid)
+		end,
+	})
+end
+
 -- The Sovereign's Sky-Fortress raid (#981): RaidServer builds it, runs it and syncs RaidSync.
 if spec.event and spec.event.raid then
 	raidLive = require(script.RaidServer).start({
