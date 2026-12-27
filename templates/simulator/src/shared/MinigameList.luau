@@ -13,6 +13,7 @@ MinigameList.TEXT = table.freeze({
 	open = "Open now",
 	next = "Opens in %s",
 	soon = "Soon",
+	go = "Go", -- the Play card's button (client/ui/MinigamesPanel)
 	rows = {
 		{ "dive", "Kite Dive", "Dive the rings, flare late, land the pad", "Storm Peak jump pad" },
 		{ "rings", "Sky Rings", "Fly all five rings before the trail fades", "Over the train pad" },

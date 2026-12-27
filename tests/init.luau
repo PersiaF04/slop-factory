@@ -525,6 +525,7 @@ local SPECS = {
 	MiniMap = require("./MiniMap.spec"),
 	MinigameList = require("./MinigameList.spec"),
 	GoMinigame = require("./GoMinigame.spec"),
+	UiMinigamesPanel = require("./UiMinigamesPanel.spec"),
 	MapPins = require("./MapPins.spec"),
 	UiMiniMapCard = require("./UiMiniMapCard.spec"),
 	UiCompassStrip = require("./UiCompassStrip.spec"),
