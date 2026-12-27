@@ -18,7 +18,7 @@ local function fake(userId: number, circle: string?, referrer: number?)
 	}
 end
 
-local function setup(online: { any })
+local function setup(online: { any }, onFriends: any?)
 	local saves, byId, economy = {}, {}, Economy.new(Config.currencies)
 	for _, p in online do
 		byId[p.UserId] = p
@@ -40,6 +40,7 @@ local function setup(online: { any })
 		spawn = function(fn, ...)
 			fn(...)
 		end, -- stylua: ignore
+		onFriends = onFriends,
 	})
 	return social, saves, function(data)
 		return economy:balance(data, "Gems")
@@ -60,6 +61,23 @@ return function(t)
 		t.expect(math.abs(social.bonus(guest) - 0.1) < 1e-9, "one friend, +10%")
 		social.leave(host)
 		t.expect(social.bonus(guest) == 0, "the bonus ends when the friend leaves")
+	end)
+
+	t.test("the server hears each friend count it pays for, on join and on leave", function()
+		local a, b, c = fake(11, "crew"), fake(12, "crew"), fake(13)
+		local online, heard = { a, b, c }, {}
+		local social, saves = setup(online, function(p, n)
+			heard[p] = n
+		end)
+		saves[a], saves[b], saves[c] = {}, {}, {}
+		social.join(a, saves[a], true)
+		social.join(b, saves[b], true)
+		social.join(c, saves[c], true)
+		t.expect(heard[a] == 1 and heard[b] == 1 and heard[c] == 0, "a and b are friends")
+		t.expect(social.count(a) == 1, "count matches")
+		heard[a] = nil
+		social.leave(b)
+		t.expect(heard[a] == 0 and heard[b] == 1, "a's friend left; the leaver hears nothing")
 	end)
 
 	t.test("a save from before invites gets the migration default, not a reward", function()
