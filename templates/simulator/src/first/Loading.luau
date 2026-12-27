@@ -170,12 +170,16 @@ function Loading.build(rbx: any, title: string, tip: string, cloudImage: number?
 		IgnoreGuiInset = true,
 		ResetOnSpawn = false,
 		DisplayOrder = 100,
+		-- Sibling layering: the sky (clouds, hero kite) stays wholly under the card and its
+		-- shade. Global let the near cloud band (ZIndex 3) cover the bar and the tip.
+		ZIndexBehavior = rbx.Enum.ZIndexBehavior.Sibling,
 	})
 	local sky = inst("Frame", {
 		Name = "Sky",
 		Size = rbx.UDim2.fromScale(1, 1),
 		BackgroundColor3 = colour(P.sky),
 		BorderSizePixel = 0,
+		ZIndex = 1,
 	}, gui)
 	local grad = rbx.Instance.new("UIGradient")
 	grad.Rotation, grad.Color = 90, rbx.ColorSequence.new(colour(P.cloud), colour(P.sky))
@@ -190,6 +194,7 @@ function Loading.build(rbx: any, title: string, tip: string, cloudImage: number?
 		BackgroundColor3 = colour(P.shade),
 		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,
+		ZIndex = 2,
 	}, gui)
 	local card = inst("Frame", {
 		Name = "Card",
@@ -198,6 +203,7 @@ function Loading.build(rbx: any, title: string, tip: string, cloudImage: number?
 		Size = rbx.UDim2.fromOffset(Loading.CARD[1], Loading.CARD[2]),
 		BackgroundColor3 = colour(P.card),
 		BorderSizePixel = 0,
+		ZIndex = 3,
 	}, gui)
 	-- One UIScale each on the card and its shade; Loading.fit sets them from the viewport.
 	local scales = {
