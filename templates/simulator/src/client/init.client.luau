@@ -4175,13 +4175,16 @@ require(script.ui.TourPointer).mount(env, { -- the first-time tour's paper hand 
 	},
 })
 -- The Goal hints setting hides the goal rail and hint line; unparenting keeps their own
--- updates from showing them again.
+-- updates from showing them again. The first-time tour's steps (#1213) show either way.
 applyHints = function()
 	local home = if settings.goalHints == true then gui else nil
-	hint.Parent = home
+	hint.Parent = if player:GetAttribute("OnboardingStep") ~= nil then gui else home
 	for _, slot in slots do
 		slot.frame.Parent = home
 	end
 end
+player:GetAttributeChangedSignal("OnboardingStep"):Connect(function() -- Onboarding.STEP
+	applyHints()
+end)
 applyHints()
 layers.mount(player:WaitForChild("PlayerGui"))
