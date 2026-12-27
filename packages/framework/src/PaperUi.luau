@@ -156,6 +156,10 @@ function PaperUi.sailDress(
 end
 
 PaperUi.TUG = 4 -- px a pressed kite is pulled down its string
+-- `under` layout, as fractions of the button's height: the kite's centre and side, and where the
+-- label strip starts. A side-s square turned 45 degrees spans s * 1.414, so the diamond runs
+-- from 0.02 to 0.58 and the label never touches it.
+PaperUi.UNDER = { y = 0.3, size = 0.4, label = 0.62 }
 
 -- A paper kite button named `name` (its seed): a diamond sail behind the label, with a bow
 -- tail below. Press tugs the kite down its string (and Ui.lively shrinks it); release lets it
@@ -175,7 +179,9 @@ function PaperUi.kiteButton(
 	-- `under` shrinks the kite into the top square and bottom-aligns the label in the strip
 	-- below it — for menu slots too wide for a full diamond (#962 lesson: labels never spill).
 	if opts.under then
-		kite.Position, kite.Size = rbx.UDim2.fromScale(0.5, 0.34), rbx.UDim2.fromScale(0.55, 0.55)
+		local u = PaperUi.UNDER
+		kite.Position, kite.Size =
+			rbx.UDim2.fromScale(0.5, u.y), rbx.UDim2.fromScale(u.size, u.size)
 	else
 		kite.Position, kite.Size = rbx.UDim2.fromScale(0.5, 0.5), rbx.UDim2.fromScale(0.7, 0.7)
 	end
@@ -183,12 +189,15 @@ function PaperUi.kiteButton(
 	square.Parent, kite.Parent = kite, wrap
 	local bow = strip(env, wrap, theme.accent, 0, 0, 8, 8)
 	bow.Name, bow.AnchorPoint = "Bow", rbx.Vector2.new(0.5, 0)
-	bow.Position = rbx.UDim2.fromScale(0.5, if opts.under then 0.72 else 1)
+	bow.Position = rbx.UDim2.fromScale(0.5, if opts.under then PaperUi.UNDER.label - 0.04 else 1)
 	local b = rbx.Instance.new("TextButton")
 	b.BackgroundTransparency, b.Text = 1, opts.text
 	b.Size = rbx.UDim2.fromScale(1, 1)
 	if opts.under then
+		-- The label lives in the strip under the diamond: padding keeps scaled text out of it.
 		b.TextYAlignment = rbx.Enum.TextYAlignment.Bottom
+		local pad = rbx.Instance.new("UIPadding")
+		pad.PaddingTop, pad.Parent = rbx.UDim.new(PaperUi.UNDER.label, 0), b
 	end
 	Ui.ink(env, b, "body")
 	if opts.onTap then
