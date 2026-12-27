@@ -2970,16 +2970,16 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
 		}, side)
-		local heading = make("Frame", { -- OwnArt: dress leaves the heading's own type alone
+		local titleRow = make("Frame", { -- OwnArt: dress leaves the heading's own type alone
 			Size = UDim2.new(1, 0, 0, 44),
 			BackgroundTransparency = 1,
 			LayoutOrder = 0,
 		}, side)
-		heading:SetAttribute("OwnArt", true)
+		titleRow:SetAttribute("OwnArt", true)
 		local title = make("TextLabel", { -- make() inks it as body text; the heading type wins
 			Text = Rules.MENU_TEXT.daily,
 			Size = UDim2.fromScale(1, 1),
-		}, heading)
+		}, titleRow)
 		title.FontFace, title.TextSize = Font.new("rbxasset://fonts/families/FredokaOne.json"), 34
 		spinButton.Parent.LayoutOrder, spinButton.Parent.Parent = 1, side
 		local streakButton = button(Rules.SPIN_TEXT.streak, side, function()
