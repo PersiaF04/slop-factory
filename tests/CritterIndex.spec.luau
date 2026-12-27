@@ -1,6 +1,8 @@
--- Critter Index (#1177): zone pages, silhouettes and counts.
+-- Critter Index (#1177): zone pages, silhouettes, counts and the server-paid completion bonus.
 local Config = require("../games/kite-rush/Config")
+local fs = require("@lune/fs")
 local CritterIndex = require("../templates/simulator/src/shared/CritterIndex")
+local Rules = require("../templates/simulator/src/shared/Rules")
 
 local function held(ids: { string }): { any }
 	local inventory = {}
@@ -94,10 +96,61 @@ return function(t)
 		t.expect(p.entries[1].count == 2, "duplicates count")
 		local partial = page(CritterIndex.pages(Config, held({ "draft_gecko" })), "cliffs")
 		t.expect(partial.found == 1 and not partial.complete, "one of four")
+		t.expect(CritterIndex.complete(Config, held(cliffs)) == 1, "one zone page complete")
+		t.expect(CritterIndex.complete(Config, held({ "draft_gecko" })) == 0, "none")
+	end)
+
+	t.test("the fast count agrees with the pages", function()
+		local ids = {}
+		for i, pet in Config.collection.collectibles do
+			if i % 3 ~= 0 then
+				table.insert(ids, pet.id)
+			end
+		end
+		for _, inventory in { held(ids), held({ "puff_sprite", "leaf_glider" }), {} } do
+			local slow = 0
+			for _, p in CritterIndex.pages(Config, inventory) do
+				slow += if p.complete and not p.gift then 1 else 0
+			end
+			t.expect(CritterIndex.complete(Config, inventory) == slow, `{slow}`)
+		end
+	end)
+
+	t.test("gifts never pay the zone bonus; the server stacks it in the Index group", function()
+		local data = Rules.defaults(Config)
+		data.inventory = held({ "giftwrap_gecko", "sunday_sunkite" })
+		t.expect(page(CritterIndex.pages(Config, data.inventory), "gifts").complete, "gifts full")
+		t.expect(CritterIndex.bonus(Config, data) == 0, "a full Gifts page pays nothing")
+		data.inventory = held({ "pebble_puffin", "draft_gecko", "ridge_hawklet", "squall_lynx" })
+		local stack = Rules.stack(Config, data, {}, 0)
+		t.expect(stack.index[2] == CritterIndex.ZONE_BONUS, `got {stack.index[2]}`)
+		t.expect(Rules.indexZones(Config, data) == 1, "the analytics count")
+		t.expect(CritterIndex.bonusText(Config) == "+10% Breeze", CritterIndex.bonusText(Config))
 	end)
 
 	t.test("junk inventory entries are ignored", function()
 		local inventory: any = { a = { id = "puff_sprite" }, b = 5, c = { id = 7 } }
 		t.expect(CritterIndex.counts(inventory).puff_sprite == 1, "only well-formed items")
+	end)
+
+	t.test("a hatch logs IndexZoneComplete only when it fills a zone page", function()
+		local data = Rules.defaults(Config)
+		data.inventory = held({ "pebble_puffin", "draft_gecko", "ridge_hawklet" })
+		local before = Rules.indexZones(Config, data)
+		data.inventory.u4 = { id = "pebble_puffin" } -- a duplicate fills nothing
+		t.expect(Rules.indexZones(Config, data) == before, "no new page, no event")
+		data.inventory.u5 = { id = "squall_lynx" } -- the last Windy Cliffs critter
+		t.expect(Rules.indexZones(Config, data) == before + 1, "the page fills")
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		local function at(s: string, from: number?): number
+			return string.find(server, s, from or 1, true) or math.huge
+		end
+		local count, hatch =
+			at("local zonesBefore = Rules.indexZones(Config, data)"), at("Rules.hatch(")
+		local branch = at("elseif hatched then", hatch)
+		local log = at('analytics.custom(player, "IndexZoneComplete", zones)', branch)
+		t.expect(count < hatch and hatch < branch, "counted before the hatch is tried")
+		t.expect(at("if zones > zonesBefore then", branch) < log, "only when the count grew")
+		t.expect(log < at("return hatched ~= nil", branch), "only in the granted-hatch branch")
 	end)
 end

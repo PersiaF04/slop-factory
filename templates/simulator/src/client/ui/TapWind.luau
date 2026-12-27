@@ -1,12 +1,14 @@
 --!strict
--- TapWind (#1137, change 6 of #1131): every Train tap feels like wind. The "+N Breeze" pop at
--- the tap point and the wind counter's pulse answer the server-confirmed GAIN, never the tap,
--- so a dropped or rate-limited tap never shows wind it didn't earn. Rapid gains merge into one
--- rising number (shared/WindTap). It all runs through Motion and FxPool: reduced motion and
--- Effects: Lite drop the pop, and the counter's number still updates. Client-only; nothing
--- here touches a reward.
+-- TapWind (#1137, change 6 of #1131): every Train tap feels like wind. The TAP answers at once
+-- with a one-shot swoosh flipbook at the tap point (ParticleEmitter:Emit through FxPool) and a
+-- tug on the kite's Beam string (KiteWorld's env.kite.tug); the "+N Breeze" pop and the wind
+-- counter's pulse answer the server-confirmed GAIN, so a dropped or rate-limited tap never
+-- shows wind it didn't earn. Rapid gains merge into one rising number (shared/WindTap). It all
+-- runs through Motion and FxPool: reduced motion and Effects: Lite drop the swoosh, tug and
+-- pop, and the counter's number still updates. Client-only; nothing here touches a reward.
 --
 --   env.tapWind = TapWind.mount(env, { button = trainButton, counter = pill, currency = "Breeze" })
+--   env.tapWind.tap()     -- from the Train callback (touch, mouse, keys and pad alike)
 --   env.tapWind.gain(n)   -- from the leaderstats change: the n Breeze the server granted
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,17 +24,20 @@ export type Opts = { button: GuiButton, counter: GuiObject?, currency: string }
 function TapWind.mount(env: any, o: Opts)
 	local fx, motion, layer = env.fx, env.motion, env.layers.get("FX")
 	local phone = Device.read().smallScreen
-	local gains = WindTap.new()
+	local taps, gains = WindTap.new(), WindTap.new()
 	local api = {}
 
-	-- Where the last pointer press landed on Train; keys and the pad use the button's centre.
+	-- Where the last pointer press (or, after a Gust Riding hold, its release) landed on Train;
+	-- keys and the pad use the button's centre.
 	local pressAt: Vector2?, pressClock = nil, -math.huge
-	o.button.InputBegan:Connect(function(input: InputObject)
+	local function pointer(input: InputObject)
 		local kind = input.UserInputType
 		if kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1 then -- device-check: ignore (only where a tap landed; keys and the pad fall back to the centre)
 			pressAt, pressClock = Vector2.new(input.Position.X, input.Position.Y), os.clock()
 		end
-	end)
+	end
+	o.button.InputBegan:Connect(pointer)
+	o.button.InputEnded:Connect(pointer)
 	local function point(): Vector2 -- screen px, in AbsolutePosition space
 		local b = o.button
 		local rect = {
@@ -44,6 +49,43 @@ function TapWind.mount(env: any, o: Opts)
 		local at = if pressAt and os.clock() - pressClock <= WindTap.WINDOW then pressAt else nil
 		local x, y = WindTap.place(at and at.X, at and at.Y, rect)
 		return Vector2.new(x, y)
+	end
+
+	-- The swoosh: one pooled emitter on an Attachment, moved under the tap and fired once.
+	local anchor: Attachment, emitter: ParticleEmitter? = Instance.new("Attachment"), nil
+	local function swoosh(at: Vector2)
+		local camera = workspace.CurrentCamera
+		if not camera or not motion.enabled() then
+			return
+		end
+		if not emitter then
+			local s = WindTap.SWOOSH
+			local e = Instance.new("ParticleEmitter")
+			e.Texture, e.Rate, e.LockedToPart = s.texture, 0, false
+			e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
+			e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+			e.Lifetime = NumberRange.new(s.lifetime)
+			e.EmissionDirection = Enum.NormalId.Top -- up off the button, toward the kite
+			e.Speed, e.Drag, e.SpreadAngle = NumberRange.new(6, 10), 4, Vector2.new(25, 25)
+			e.Orientation = Enum.ParticleOrientation.VelocityParallel
+			e.Squash = NumberSequence.new(1.5, 0) -- a streak that relaxes as it slows
+			e.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.3),
+				NumberSequenceKeypoint.new(0.4, 0.8),
+				NumberSequenceKeypoint.new(1, 0.2),
+			})
+			e.Transparency = NumberSequence.new(0.15, 1)
+			e.Color =
+				ColorSequence.new(Color3.fromHex(Theme.base.chalk), Color3.fromHex(Theme.base.sky))
+			e.LightEmission, e.Parent = 0.4, anchor
+			anchor.Name, anchor.Parent = "TapWindSwoosh", workspace.Terrain
+			emitter = e
+		end
+		local ray = camera:ScreenPointToRay(at.X, at.Y)
+		anchor.WorldCFrame = camera.CFrame.Rotation
+			+ ray.Origin
+			+ ray.Direction * WindTap.SWOOSH.depth
+		fx.particles(emitter, WindTap.SWOOSH.count)
 	end
 
 	-- The pop: one pooled label per run, rising as gains merge, then drifting off to fade.
@@ -79,6 +121,12 @@ function TapWind.mount(env: any, o: Opts)
 		label.TextTransparency, (stroke :: UIStroke).Transparency = 0, 0
 		label.Parent = layer
 		return label
+	end
+
+	function api.tap()
+		WindTap.add(taps, 1, os.clock())
+		swoosh(point())
+		env.kite.tug(WindTap.tug(taps.count)) -- KiteWorld (#1143) owns the string and its gate
 	end
 
 	function api.gain(amount: number)

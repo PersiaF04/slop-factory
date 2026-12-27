@@ -18,7 +18,7 @@ export type Deps = {
 	spawn: (() -> ()) -> any, -- task.spawn
 	clock: () -> number, -- os.clock
 	parent: any,
-	labels: { string }, -- one short label per wedge (the prize amount), from the caller's data
+	labels: { string }, -- one short label per wedge (prize and odds), from the caller's data
 	phone: boolean,
 	shown: () -> boolean, -- whether the card is open; the rim sleeps while it is closed
 }
@@ -129,15 +129,16 @@ function SpinWheel.mount(d: Deps)
 			then tokens.ink
 			else tokens.chalk
 		new("TextLabel", { -- along the radius, never upside down
-			Size = UDim2.fromScale(0.42, 0.16),
+			Size = UDim2.fromScale(0.4, 0.26), -- two lines: the prize over its odds
 			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
-			Position = polar(mid, 0.3), -- device-check: ignore (on its wedge)
+			Position = polar(mid, 0.31), -- device-check: ignore (on its wedge)
 			Rotation = if mid < 180 then mid - 90 else mid + 90,
 			BackgroundTransparency = 1,
 			Text = d.labels[i],
 			TextColor3 = hex(ink),
 			FontFace = Theme.font("number", rbx.Font, rbx.Enum),
 			TextSize = Theme.size("label", d.phone),
+			LineHeight = 0.9,
 			ZIndex = 22,
 		}, face)
 	end

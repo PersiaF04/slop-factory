@@ -73,6 +73,7 @@ return function(t)
 			gui.Train.Text == Rules.DUNE_TEXT.train and gui.Back.Text == Rules.DUNE_TEXT.backShort
 		)
 		r.taps.Train()
+		r.taps.Back() -- asks first
 		r.taps.Back()
 		-- Keyboard and gamepad too, through device/Actions (the pills are the touch inputs).
 		t.expect(
@@ -185,5 +186,63 @@ return function(t)
 		t.expect(fill.Visible and math.abs(fill.Size.X.Scale - 0.75) < 1e-6, "an HP bar")
 		r.syncs.WurmSync({ phase = "defeated", hp = 0, max = 36 })
 		t.expect(not fill.Visible, "gone once it is beaten")
+	end)
+	t.test("Back asks once before the hop, then forgets after a few seconds", function()
+		local r = rig()
+		local back = r.into.DuneUI.Back
+		r.taps.Back()
+		t.expect(#r.fired == 0 and back.Text == Rules.DUNE_TEXT.backSure, "a confirm, no hop")
+		for _ = 1, 3 do
+			r.hud.tick()
+		end
+		t.expect(back.Text == Rules.DUNE_TEXT.backShort, "it disarms")
+		r.taps.Back()
+		r.taps.Back()
+		t.expect(table.concat(r.fired, ",") == "DuneBack", "two taps hop")
+	end)
+	t.test("Train and Back are token pills; menus are the hub's kites when given", function()
+		local r = rig()
+		local gui = r.into.DuneUI
+		for name, surface in { Train = "accent", Back = "skyDeep" } do
+			local b = gui[name]
+			t.expect(b.BackgroundColor3 == roblox.Color3.fromHex(Theme.base[surface]), name)
+			t.expect(not b.TextScaled and b:FindFirstChildOfClass("UIStroke"), name)
+		end
+		local made = {}
+		r.hud.menu("ShopButton", Slots.duneShop, "Shop", function()
+			made.tapped = true
+		end)
+		t.expect(gui.ShopButton:IsA("TextButton") and gui.ShopButton.Text == "Shop", "a pill")
+		local kited = DuneHud.start({
+			rules = Rules,
+			slots = Slots,
+			rbx = roblox,
+			theme = Theme,
+			remotes = {
+				WaitForChild = function()
+					return { OnClientEvent = { Connect = function() end } }
+				end,
+			},
+			into = roblox.Instance.new("Folder"),
+			balance = function()
+				return 0
+			end,
+			event = Rules.eventView(require("../games/kite-rush/Config"), "dune").event,
+			now = function()
+				return 0
+			end,
+			onBalance = function() end,
+			bind = function() end,
+			fit = function() end,
+			keys = function() end,
+			kite = function(name, label)
+				local wrap, b = roblox.Instance.new("Frame"), roblox.Instance.new("TextButton")
+				b.Text, b.Parent, made.kite = label, wrap, name
+				return wrap, b
+			end,
+		})
+		kited.menu("QuestsButton", Slots.duneQuests, "Quests", function() end)
+		local wrap = kited.gui.QuestsButton
+		t.expect(made.kite == "QuestsButton" and wrap:IsA("Frame") and wrap.Button.Text == "Quests")
 	end)
 end
