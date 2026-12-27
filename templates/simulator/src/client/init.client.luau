@@ -2113,7 +2113,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		for i, prize in prizes do -- "1.2K" over "8%"
 			amounts[i] = `{Rules.abbreviate(prize.amount)}\n{string.match(odds[i], "%S+$")}`
 		end
-		local wheel = require(script.ui.SpinWheel).mount({
+		local paper = { -- the paper-craft wheel and its reveal card share one dependency table
 			rbx = {
 				Instance = Instance,
 				UDim2 = UDim2,
@@ -2129,23 +2129,41 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			Theme = require(ReplicatedStorage.Simulator.Theme),
 			Roulette = require(ReplicatedStorage.Simulator.Roulette),
 			motion = motion,
-			sfx = sfx,
+			phone = Device.read().smallScreen,
 			onStep = function(fn)
 				local c = game:GetService("RunService").PreRender:Connect(fn)
 				return function()
 					c:Disconnect()
 				end
 			end,
+		}
+		local wheel = require(script.ui.SpinWheel).mount({
+			rbx = paper.rbx,
+			tokens = paper.tokens,
+			Theme = paper.Theme,
+			Roulette = paper.Roulette,
+			motion = motion,
+			sfx = sfx,
+			onStep = paper.onStep,
 			wait = task.wait,
 			spawn = task.spawn,
 			clock = os.clock,
 			parent = spinRows,
 			labels = amounts,
-			phone = Device.read().smallScreen,
+			phone = paper.phone,
 			shown = function()
 				return streakPanel.root.Visible
 			end,
 		})
+		-- The prize reveal (#1182) over everything on the FX layer; Collect closes it.
+		paper.layer, paper.Fit, paper.slot, paper.fx = layers.get("FX"), Fit, Slots.panel, env.fx
+		paper.collect = Rules.SPIN_TEXT.collect
+		paper.focus = function(b: GuiObject) -- a pad lands on Collect
+			if Device.read().gamepad then
+				game:GetService("GuiService").SelectedObject = b
+			end
+		end
+		local reveal = require(script.ui.SpinReveal).mount(paper)
 		local function spinWheel(index: number, done: () -> ())
 			spinning = true
 			wheel.spin(index, function()
@@ -2202,22 +2220,25 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					end
 				end
 				spinWheel(index, function()
-					local jackpot = name == prizes[#prizes].name
-					local kind = if jackpot then "wow" else "reward"
+					local big = index >= #prizes - 1 -- the two rarest wedges
 					sfx.play("wheelWin")
-					Feedback.play(
-						gui,
-						"Spin",
-						kind,
-						{ amount = amount, target = spinButton, settings = settings, quiet = true }
-					)
-					local paid = Config.train.currency
-					note(
-						"spin",
-						string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), paid),
-						nil,
-						4
-					)
+					reveal.show({
+						title = name,
+						amount = string.format(
+							Rules.SPIN_TEXT.prize,
+							Rules.abbreviate(amount),
+							Config.train.currency
+						),
+						hue = paper.Roulette.colours(paper.tokens, #prizes)[index],
+						big = big,
+					}, function() -- Collect: the counter answers (the server paid on the spin)
+						Feedback.play(gui, "Spin", if big then "wow" else "reward", {
+							amount = amount,
+							target = spinButton,
+							settings = settings,
+							quiet = true,
+						})
+					end)
 				end)
 			end)
 
