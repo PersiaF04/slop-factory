@@ -147,7 +147,7 @@ function TicketArt.new(rbx: any, opts: Opts)
 	end
 
 	-- One day: label, circle (tick once claimed), reward and Claim chip; the column is the tap.
-	function kit.ticket(k: number, big: boolean, stampText: string, parent: any): any
+	function kit.ticket(k: number, big: boolean, stampText: string, parent: any, icon: any?): any
 		local hit = make("TextButton", {
 			Name = `Ticket{k}`,
 			Text = "",
@@ -170,6 +170,10 @@ function TicketArt.new(rbx: any, opts: Opts)
 			local present = gift(disc)
 			present.AnchorPoint = Vector2.new(0.5, 0.5)
 			present.Position = UDim2.fromScale(0.5, 0.5) -- device-check: ignore (centred in the circle)
+		elseif icon then -- the reward's currency medallion (Persia, 12-27: an icon in each circle)
+			icon.Name, icon.AnchorPoint = "Reward", Vector2.new(0.5, 0.5)
+			icon.Position = UDim2.fromScale(0.5, 0.5) -- device-check: ignore (centred in the circle)
+			icon.Size, icon.Parent = UDim2.fromScale(0.7, 0.7), disc
 		end
 		local stamp = box("Stamp", size, size, nil, disc) -- the tick: two white strokes
 		stamp.Size, stamp.ZIndex = UDim2.fromScale(1, 1), 3
@@ -204,9 +208,8 @@ function TicketArt.new(rbx: any, opts: Opts)
 		tk.disc.BackgroundTransparency = if state == "locked" and not big then 0.25 else 0
 		tk.edge.Color = hex(if today then base.accent elseif done then base.chalk else base.ink)
 		tk.edge.Thickness = if today then T.stroke.bold else T.stroke.regular
-		local present = tk.disc:FindFirstChild("Gift")
-		if present then
-			present.Visible = not done -- the tick takes its place once claimed
+		for _, art in { tk.disc:FindFirstChild("Gift"), tk.disc:FindFirstChild("Reward") } do
+			art.Visible = not done -- the tick takes its place once claimed
 		end
 		tk.day.TextColor3, tk.reward.TextColor3 = hex(base.chalk), hex(base.chalk)
 		tk.foot.Text, tk.foot.BackgroundTransparency = foot, if today then 0 else 1
