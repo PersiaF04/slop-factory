@@ -923,8 +923,8 @@ local function sizePills()
 	end
 	local cols = math.min(n, 2)
 	local rows = math.ceil(n / cols)
-	local grid = bar:FindFirstChildOfClass("UIGridLayout") :: UIGridLayout
-	grid.CellSize = UDim2.new(1 / cols, -3, 1 / rows, -4) -- device-check: ignore (Scale by the pill count)
+	local pillGrid = bar:FindFirstChildOfClass("UIGridLayout") :: UIGridLayout
+	pillGrid.CellSize = UDim2.new(1 / cols, -3, 1 / rows, -4) -- device-check: ignore (Scale by the pill count)
 end
 sizePills()
 local function have(currency: string): number
@@ -3341,9 +3341,9 @@ do
 		CellPadding = UDim2.fromOffset(4, 4),
 		SortOrder = Enum.SortOrder.Name,
 	}, dayGrid)
-	local order = { Title = 1, Claim = 4, Event = 5 }
+	local spinOrder = { Title = 1, Claim = 4, Event = 5 }
 	local function place(child: Instance)
-		local fixed = order[child.Name]
+		local fixed = spinOrder[child.Name]
 		if fixed and child:IsA("GuiObject") then
 			child.LayoutOrder = fixed
 		elseif string.match(child.Name, "^Day%d+$") and child:IsA("GuiObject") then
@@ -3351,9 +3351,9 @@ do
 		end
 	end
 	spinRows.LayoutOrder = 2
-	local list = streakPanel.root:FindFirstChildOfClass("UIListLayout")
-	if list then
-		list.SortOrder = Enum.SortOrder.LayoutOrder
+	local spinList = streakPanel.root:FindFirstChildOfClass("UIListLayout")
+	if spinList then
+		spinList.SortOrder = Enum.SortOrder.LayoutOrder
 	end
 	for _, child in streakPanel.root:GetChildren() do
 		place(child)
