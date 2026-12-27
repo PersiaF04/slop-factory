@@ -340,8 +340,13 @@ function Dune.start(deps: Deps): any
 	end)
 	-- Back to the start place, as the AFK island's way home.
 	deps.remote("DuneBack", {}, function(player, _data)
-		if config.publish then
-			deps.teleport(config.publish.livePlaceId, player)
+		-- Home is where they came from: Dev testers go back to Dev (Rules.homePlace).
+		local ok, join = pcall(function()
+			return (player :: any):GetJoinData()
+		end)
+		local home = deps.rules.homePlace(config, ok and join and join.SourcePlaceId or nil)
+		if home then
+			deps.teleport(home, player)
 		end
 	end)
 
