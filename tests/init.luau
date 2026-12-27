@@ -422,6 +422,7 @@ local SPECS = {
 	UiLayers = require("./UiLayers.spec"),
 	UiStage = require("./UiStage.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
+	CoinBurst = require("./CoinBurst.spec"),
 	Effects = require("./Effects.spec"),
 	EffectsRow = require("./EffectsRow.spec"),
 	FxBudget = require("./FxBudget.spec"),
