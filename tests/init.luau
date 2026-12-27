@@ -130,6 +130,7 @@ local SPECS = {
 	RaidWorld = require("./RaidWorld.spec"),
 	RaidServer = require("./RaidServer.spec"),
 	RaidHud = require("./RaidHud.spec"),
+	UiRaidParty = require("./UiRaidParty.spec"),
 	UiRaidCard = require("./UiRaidCard.spec"),
 	HubBoards = require("./HubBoards.spec"),
 	HubLeaderboards = require("./HubLeaderboards.spec"),
