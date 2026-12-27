@@ -98,6 +98,59 @@ return function(t)
 		api.tick(0.2)
 		t.expect(run.phase == "build" and calls.ticket == 1, "ticket on the milestone clear")
 	end)
+	t.test("placements and upgrades spend in-run Breeze; off-seam and unknown reject", function()
+		local api, run = make()
+		api.join(ana)
+		t.expect(api.place(ana, "gale_moth", 10, 1, 0), "first placement")
+		t.expect(run.breeze[ana] == Defence.BREEZE_START - 40, "40 spent")
+		t.expect(not api.place(ana, "leaf_glider", -3, 1, 0), "off the seam rejected")
+		t.expect(not api.place(ana, "nope", 10, 1, 0), "unknown species rejected")
+		t.expect(api.place(ana, "leaf_glider", 30, 1, 0, "uid-1"), "second species placed")
+		t.expect(not api.place(ana, "thunder_ray", 40, 1, 0, "uid-1"), "one critter, one spot")
+		t.expect(not api.upgrade(ana, 99), "not theirs")
+		run.breeze[ana] = 200
+		t.expect(api.upgrade(ana, 1), "upgrade one")
+		t.expect(run.towers[1].level == 2 and run.breeze[ana] == 200 - 60)
+	end)
+	t.test("the early call pays its bonus and starts the wave now", function()
+		local api, run = make()
+		api.join(ana)
+		t.expect(api.nextWave(ana), "early call accepted")
+		t.expect(
+			run.phase == "wave"
+				and run.breeze[ana] == Defence.BREEZE_START + Defence.NEXT_WAVE_BONUS,
+			"bonus paid, wave running"
+		)
+		t.expect(not api.nextWave(ana), "no early call mid-wave")
+	end)
+	t.test("towers strike the front drone, pay bounty and miss gliders without air", function()
+		local api, run, calls = make()
+		api.join(ana)
+		run.breeze[ana] = 1e9
+		t.expect(api.place(ana, "puff_sprite", 4, 1, 9), "puff sprite placed")
+		local placed = run.breeze[ana]
+		run.phase, run.wave = "wave", 9
+		api.spawn("mite")
+		api.spawn("glider")
+		for _ = 1, 80 do -- 16 s: the mite is downed and splits; the glider sails on untouched
+			api.tick(0.2)
+		end
+		t.expect(calls.spawned.mite == 3, "the downed mite's splits spawned two more")
+		t.expect(not calls.killed.glider, "puff sprite never hit the glider")
+		t.expect(run.breeze[ana] > placed, "bounty paid to the tower's owner")
+	end)
+	t.test("state() snapshots the run for DefenceSync", function()
+		local api, run = make()
+		api.join(ana)
+		run.breeze[ana] = 1e9
+		api.place(ana, "leaf_glider", 20, 2, 0)
+		run.phase, run.wave = "wave", 3
+		api.spawn("walker")
+		local st = api.state()
+		t.expect(st.phase == "wave" and st.wave == 3 and st.lives == Defence.SHARED_LIVES)
+		t.expect(st.enemies[1].typeId == "walker" and st.enemies[1].boss, "boss in the snapshot")
+		t.expect(st.towers[1].towerId == "leaf_glider" and st.towers[1].level == 2)
+	end)
 	t.test("zero lives ends the run and pays by the wave cleared", function()
 		local api, run, calls = make()
 		api.join(ana)
