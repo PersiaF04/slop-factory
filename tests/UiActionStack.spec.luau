@@ -6,8 +6,10 @@ local Rules = require("../templates/simulator/src/shared/ActionStack")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local Icons = require("../templates/simulator/src/shared/Icons")
 local IconArt = require("../templates/simulator/src/client/ui/IconArt")
+local Stage = require("../templates/simulator/src/shared/Stage")
+local Slots = require("../templates/simulator/src/shared/Slots")
 
-local function rig()
+local function rig(scale: number?)
 	local rbx = FakeUi.world()
 	local log = { unpressed = 0, placed = nil :: any, watch = nil :: any, cut = false }
 	local motion = {
@@ -38,6 +40,11 @@ local function rig()
 				end,
 			}
 		end,
+		scale = if scale
+			then function()
+				return scale
+			end
+			else nil,
 	})
 	return stack, log, rbx
 end
@@ -75,6 +82,27 @@ return function(t)
 		local a, b = stack.tiles[1].wrap, stack.tiles[2].wrap
 		t.expect(math.abs(b.Position.X.Scale + b.Size.X.Scale - 1) < 1e-6, "hugs the right edge")
 		t.expect(a.Position.X.Scale < b.Position.X.Scale, "Rebirth first")
+	end)
+
+	t.test("at 1080p the tiles hold their 44 pt faces inside their cells (#1562)", function()
+		local area = { X = 1920, Y = 1020 } -- a 1080p desktop's safe area
+		local s = Stage.scale(area)
+		t.expect(s > 2, "the phone layout scaled up")
+		local stack, _, rbx = rig(s)
+		for _, name in Rules.ORDER do
+			stack.add(name, name, function() end)
+		end
+		local slot = (Slots :: any).actionStack
+		local w, h = slot.size[1] * area.X, slot.size[2] * area.Y -- the block in screen px
+		stack.root.AbsoluteSize = rbx.Vector2.new(w, h)
+		stack.layout()
+		for _, tile in stack.tiles do
+			local cellH = tile.wrap.Size.Y.Scale * h / s -- the cell in the stage's units
+			t.expect(cellH >= Rules.MIN - 1e-6, `{tile.name}: the face's 44 pt floor fits`)
+			t.expect(cellH <= Rules.MAX[2] + 1e-6, `{tile.name}: capped`)
+			local foot = tile.wrap.Position.Y.Scale + tile.wrap.Size.Y.Scale
+			t.expect(foot <= 1 + 1e-6, `{tile.name}: inside the block, clear of Train`)
+		end
 	end)
 
 	t.test("a tile once only; destroy disconnects and removes the block", function()

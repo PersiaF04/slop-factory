@@ -51,3 +51,5 @@ Kite Rush is in public beta: tell us what you think!
    the images the Upload assets workflow also put on Roblox.
 6. Click **Save changes**, then open the game's page in a logged-out browser window to check it.
 7. **Tagline**: Roblox has no field for it. Use it as the first line of ads and social posts.
+8. **Translations**: paste the Spanish, Portuguese, French and German pages from
+   [store-translations.md](store-translations.md) the same way, under **Localization**.

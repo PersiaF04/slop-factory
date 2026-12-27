@@ -268,6 +268,13 @@ local env = {
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
 require(script.WindMotes).mount(motion, Device)
 require(script.MeadowSway).mount(motion, Device) -- the grass and flowers lean in the wind (#1217)
+-- The server's waterfall spray follows the same gate (#1569).
+require(script.WorldFx).mount(
+	motion,
+	Device,
+	game:GetService("CollectionService"),
+	game:GetService("RunService").PreRender
+)
 -- Glows on rare critters and claimable chests (#1143), on FxPool's five Highlights.
 require(script.WorldGlow).mount(env.fx)
 -- Sky-zone transitions (#1142): a torn-paper title card, an FOV punch and the sky grade.
@@ -588,6 +595,10 @@ do -- the right-hand action stack (#1206): Rebirth, Quests and Journey as paper 
 		end,
 		watch = function(block, fn)
 			return block:GetPropertyChangedSignal("AbsoluteSize"):Connect(fn)
+		end,
+		scale = function() -- the Stage box's UIScale (client/ui/Stage)
+			local ui = gui:FindFirstChildOfClass("UIScale")
+			return if ui then ui.Scale else 1
 		end,
 	})
 	env.stack = function(name: string, text: string, open: () -> ())
@@ -1333,12 +1344,17 @@ local journeyText = make("TextLabel", {
 }, journey)
 make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
 if not zoneRoute then -- the plain bar still opens Journey on a tap, as the route did (#1205)
+	-- The bar is about 20 px tall on a landscape phone, so its tap target is centred on the bar
+	-- and never under 44 x 44, as ZoneRoute's is (Devin review, #1562).
 	local journeyTap = make("TextButton", {
 		Size = UDim2.fromScale(1, 1),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (centred on the slot-placed bar)
 		BackgroundTransparency = 1,
 		Text = "",
 		ZIndex = 5,
 	}, journey)
+	make("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, journeyTap)
 	journeyTap.Activated:Connect(function()
 		if env.openJourney then
 			env.openJourney()
@@ -2506,6 +2522,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			"event", -- ambient countdowns sit last: any live notice preempts them
 		}
 	)
+	env.toastTop = toasts.top -- the event ribbon times itself by its seconds on top (#1562)
 	function note(kind: string, text: string?, hex: string?, seconds: number?)
 		toasts.post(kind, text, hex, seconds ~= nil)
 		if text and seconds then
@@ -3904,7 +3921,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				Fit.apply(chip, Slots.chips, i).Parent = gui
 			end,
 		})
-		local shownKey, ribbonUntil = nil :: string?, 0 -- the event ribbon shows a while, then hides
+		local ribbonClock = nil :: any -- the event ribbon reads a while on top, then hides
 		task.spawn(function()
 			while true do
 				local now = math.floor(workspace:GetServerTimeNow())
@@ -3958,11 +3975,15 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					renderQuests()
 				end
 				local ribbon, tab = event.tick(now)
-				local ribbonKey = `{ribbon ~= nil}{eventOn}`
-				if ribbonKey ~= shownKey then -- shown again only when the event changes (Persia, 12-26)
-					shownKey, ribbonUntil = ribbonKey, now + Rules.EVENT_RIBBON
-				end
-				note("event", if now < ribbonUntil then ribbon else nil, tab) -- the HUD wears the event (#1145)
+				-- Shown again only when the event changes (Persia, 12-26); a raid on top holds its clock.
+				local showRibbon
+				ribbonClock, showRibbon = Rules.ribbonClock(
+					ribbonClock,
+					`{ribbon ~= nil}{eventOn}`,
+					now,
+					env.toastTop() == "event"
+				)
+				note("event", if showRibbon then ribbon else nil, tab) -- the HUD wears the event (#1145)
 				local phase, raidLeft = Rules.raid(Config, now)
 				if not eventOn then
 					phase = "off" -- raids only run inside the event window

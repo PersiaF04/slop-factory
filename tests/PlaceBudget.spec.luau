@@ -9,7 +9,10 @@
 --
 -- Per place (#1569): kite-rush's hub, AFK and dune places each add a code-built world at
 -- runtime (World, Afk, DuneWorld) and the AFK and dune servers drop the map, so each place is
--- also measured as the server builds it, against PLACES below.
+-- also measured as the server builds it, against PLACES below. The hub is measured at its peak:
+-- the map dressed as init.server does it (SkyDepth, IslandDress with its Landmarks, GateWorld)
+-- and the Patchwork Sky event built over it. The event sets the map's old routes aside
+-- (Parent = nil) but keeps them for its undo, so they still count.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
@@ -18,6 +21,10 @@ local Rules = require("../templates/simulator/src/shared/Rules")
 local World = require("../templates/simulator/src/server/World")
 local DuneWorld = require("../templates/simulator/src/server/DuneWorld")
 local Afk = require("../templates/simulator/src/server/Afk")
+local SkyDepth = require("../templates/simulator/src/server/SkyDepth")
+local IslandDress = require("../templates/simulator/src/server/IslandDress")
+local GateWorld = require("../templates/simulator/src/server/GateWorld")
+local Patchwork = require("../templates/simulator/src/server/Patchwork")
 
 -- Node classes that pin a texture or mesh in memory (pixels live behind asset ids, so
 -- the node count is the honest proxy lune can measure).
@@ -66,13 +73,51 @@ local PLACES = {
 	hub = {
 		map = true,
 		budget = { instances = 40000, parts = 40000, textures = 300 },
-		build = function(config: any)
+		build = function(config: any, map: any, t: any)
 			local world = World.build(config, Rules, MapKit, roblox, nil)
 			local games = roblox.Instance.new("Model")
 			games.Name, games.Parent = "Minigames", world.root
 			World.race(config, MapKit, roblox, games)
 			World.pinata(config, MapKit, roblox, world.root)
-			return world.root
+			-- The server's order: dress the map, then the event's sky. The server pivots the
+			-- plaza by World.shift (Lune has no PivotTo), so its floor lands at shift * floor.
+			local extras = roblox.Instance.new("Folder")
+			world.root.Parent = extras
+			for _, group in { map.Zones, map.Sky.HorizonIslands } do
+				for _, model in group:GetChildren() do
+					model.WorldPivot = model.WorldPivotData -- Lune reads the saved pivot by this name
+				end
+			end
+			SkyDepth.dress(map, roblox, MapKit, config.slug, extras)
+			local floor = (World.shift(config, roblox) * world.root.Plaza.Floor.CFrame).Position
+			local plaza = { { x = floor.X, z = floor.Z } }
+			local dress = IslandDress.dress(map.Zones, roblox, MapKit, config.slug, plaza)
+			local gates = GateWorld.start(map, config, roblox, plaza)
+			t.expect(
+				dress > 0 and gates > 0,
+				`the islands are dressed ({dress}) and gated ({gates})`
+			)
+			local tags = {
+				GetTagged = function(_, tag: string)
+					local found = {}
+					for _, item in map:GetDescendants() do
+						if item:HasTag(tag) then
+							table.insert(found, item)
+						end
+					end
+					return found
+				end,
+			}
+			local nodes, models, aside =
+				Patchwork.find(tags, roblox, nil, floor + roblox.Vector3.yAxis)
+			local plan = Patchwork.plan(config, Rules, 0, config.publish.devPlaceId, nodes)
+			local lighting = roblox.Instance.new("Lighting")
+			lighting.ClockTime, lighting.Brightness = 14, 3 -- Lune's Lighting has no defaults
+			t.expect(extras:FindFirstChild("SkyDepth") ~= nil, "the sky depth is built")
+			local dressed = count(map, count(extras))
+			Patchwork.apply(plan, models, roblox, lighting, extras, aside)
+			t.expect(extras:FindFirstChild("PatchworkSky") ~= nil, "the event's sky is built")
+			return count(extras.PatchworkSky, dressed)
 		end,
 	},
 	afk = {
@@ -160,12 +205,8 @@ return function(t)
 		local mapCount = count(map)
 		for _, name in { "hub", "afk", "dune" } do
 			local place = PLACES[name]
-			local c = count(place.build(config))
-			if place.map then
-				c.instances += mapCount.instances
-				c.parts += mapCount.parts
-				c.textures += mapCount.textures
-			end
+			local built = place.build(config, map, t)
+			local c = if place.map then built else count(built) -- the hub counts its own peak
 			local b = place.budget
 			print(
 				`budget: kite-rush/{name} place instances {c.instances}/{b.instances},`
