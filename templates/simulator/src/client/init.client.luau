@@ -1338,10 +1338,11 @@ end
 refreshPassRows()
 -- Event kites (#981): a small Shop section while the event runs, a row per spec kite: Buy for
 -- event currency, then Equip, or Flying (tap to land it). After the event only owned kites'
--- rows stay, to switch or land them. Rows key on `id`; the server checks.
+-- rows stay, to switch or land them; owned kites of other events (#1017) get rows too, so a
+-- dune kite can be flown here. Rows key on `id`; the server checks.
 local eventKites, eventSpec: any = section(shopActions, 20), Config -- kites are optional
 local eventKiteItems = {}
-for i, kite in EventKites.list(Config) do
+for i, kite in EventKites.all(Config) do
 	local item = itemRow(eventKites, i, HUE.egg, function()
 		local owned = string.split(player:GetAttribute("EventKites") or "", ",")
 		local flying = player:GetAttribute("EventKite") == kite.id

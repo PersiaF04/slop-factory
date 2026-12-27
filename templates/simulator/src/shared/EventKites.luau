@@ -46,12 +46,16 @@ function EventKites.owned(config: any, data: any): string
 	return table.concat(ids, ",")
 end
 
--- Which Shop rows show (`owned` as the EventKites attribute's ids): every kite while the event
--- runs; after it, only owned ones, so an owner can still switch or land theirs.
+-- Which Shop rows show (`owned` as the EventKites attribute's ids): every kite of this event
+-- while it runs; otherwise only owned ones, so an owner can still switch or land theirs. Owned
+-- kites of the spec's other events (#1017: a Thopter-Wing bought in the dune place) show too.
 function EventKites.shown(config: any, owned: { string }, on: boolean): { [string]: boolean }
-	local shown = {}
+	local shown, here = {}, {}
 	for _, kite in EventKites.list(config) do
-		if on or table.find(owned, kite.id) then
+		here[kite.id] = true
+	end
+	for _, kite in EventKites.all(config) do
+		if (on and here[kite.id]) or table.find(owned, kite.id) then
 			shown[kite.id] = true
 		end
 	end
