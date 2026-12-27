@@ -321,8 +321,8 @@ function JourneyMap.mount(deps: Deps)
 			game:GetService("GuiService").SelectedObject = nodes[here].island
 		end
 		if motion.enabled() then -- optional juice: the marker kite rocks on its string
-			local info = motion.info("rise")
-			local loop = TweenInfo.new(info.Time, info.EasingStyle, info.EasingDirection, -1, true)
+			local rise = motion.info("rise")
+			local loop = TweenInfo.new(rise.Time, rise.EasingStyle, rise.EasingDirection, -1, true)
 			bob = game:GetService("TweenService"):Create(kite, loop, { Rotation = 52 });
 			(bob :: Tween):Play()
 		end
