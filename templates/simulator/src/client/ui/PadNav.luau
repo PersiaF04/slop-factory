@@ -1,11 +1,12 @@
 --!strict
 -- PadNav (#1195): gamepad and console navigation for every menu card. The selection is a paper
--- ring: an ink outline around a kraft band, popping in on Motion's pulse each time it moves. It is
+-- ring: an ink outline around a gold band, popping in on Motion's pulse each time it moves. It is
 -- drawn still under reduced motion. Each card is a SelectionGroup that the selection cannot
 -- leave. A card opened under the gamepad selects its first button in reading order (Close last).
 -- B (Backspace on a keyboard) closes it, and the selection goes back to the HUD button that opened
--- it. B is bound only while a card is open, so it never sinks the button elsewhere. shared/PadNav
--- holds the rules. An open or a B close sends one PadNav intent for server/PadTaps' analytics.
+-- it. While the gamepad leads, PadPrompts pins an A Select / B Back tag to the card. B is bound
+-- only while a card is open, so it never sinks the button elsewhere. shared/PadNav holds the
+-- rules. An open or a B close sends one PadNav intent for server/PadTaps' analytics.
 -- Client-only: it moves the selection, never rewards.
 --
 --   require(script.ui.PadNav).mount(env, roots, remotes) -- after every root is registered
@@ -48,7 +49,7 @@ local function ring(): (Frame, UIStroke)
 		Thickness = Rules.RING.thick,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	}, frame)
-	local band = make("Frame", { -- the kraft band just inside the ink, so it reads on any card
+	local band = make("Frame", { -- the gold band just inside the ink, so it reads on any card
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(1, 1), -- device-check: ignore (art inside the ring)
 		Size = UDim2.new(1, -2, 1, -2), -- device-check: ignore (art inside the ring)
@@ -82,6 +83,7 @@ function PadNav.mount(env: any, roots: { [string]: GuiObject }, remotes: Instanc
 		end
 	end
 	local frame, ink = ring()
+	local prompts = require(script.Parent.PadPrompts).new(env)
 	local gui = Players.LocalPlayer:WaitForChild("PlayerGui") :: PlayerGui
 	gui.SelectionImageObject = frame
 	local function pad(): boolean
@@ -124,6 +126,10 @@ function PadNav.mount(env: any, roots: { [string]: GuiObject }, remotes: Instanc
 			GuiService.SelectedObject = buttons[i]
 		end
 	end
+	local function tag() -- the A/B prompt tag rides the open card (client/ui/PadPrompts)
+		local name = Rules.open(shown())
+		prompts.at(if name then roots[name] else nil)
+	end
 	local function changed(card: GuiObject)
 		local open = Rules.open(shown())
 		if card.Visible then
@@ -148,6 +154,7 @@ function PadNav.mount(env: any, roots: { [string]: GuiObject }, remotes: Instanc
 			end
 			before = nil
 		end
+		tag()
 	end
 	local function adopt(card: GuiObject)
 		if adopted[card] then
@@ -175,6 +182,7 @@ function PadNav.mount(env: any, roots: { [string]: GuiObject }, remotes: Instanc
 		if name and pad() and GuiService.SelectedObject == nil then
 			enter(roots[name]) -- picked up a pad with a card already open
 		end
+		tag()
 	end)
 	scan()
 end
