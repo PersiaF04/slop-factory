@@ -45,7 +45,7 @@ function Mount.mount(env: any)
 		return not asked[id] and me:GetAttribute(`Cutscene_{id}`) ~= true
 	end
 
-	local pump
+	local pump: () -> () = function() end -- set below: plays the queue's next cutscene
 	local function report(id: string, skipped: boolean)
 		asked[id] = true
 		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
@@ -90,12 +90,20 @@ function Mount.mount(env: any)
 				table.insert(islands, { at = at, name = zone.name })
 			end
 		end
-		return CutscenePath.intro(hub, islands, shot)
+		return CutscenePath.intro(hub :: CutscenePath.V3, islands, shot :: CutscenePath.Shot)
 	end
 	local function unlocked(zone: any): () -> CutscenePath.Path?
 		return function()
 			local shot, at = home(), point(zone.id)
-			return if shot and at then CutscenePath.zone(zone.id, zone.name, at, shot) else nil
+			if not shot or not at then
+				return nil
+			end
+			return CutscenePath.zone(
+				zone.id,
+				zone.name,
+				at :: CutscenePath.V3,
+				shot :: CutscenePath.Shot
+			)
 		end
 	end
 
