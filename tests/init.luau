@@ -399,6 +399,7 @@ local SPECS = {
 	TrailerRenderSeries = require("./TrailerRenderSeries.spec"),
 	SimRng = require("./SimRng.spec"),
 	UiTheme = require("./UiTheme.spec"),
+	UiGroupCard = require("./UiGroupCard.spec"),
 	Roulette = require("./Roulette.spec"),
 	UiSpinWheel = require("./UiSpinWheel.spec"),
 	UiMotion = require("./UiMotion.spec"),
