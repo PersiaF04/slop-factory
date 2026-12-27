@@ -9,7 +9,8 @@ local DefenceView = {}
 
 function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	local Sim, Framework = ReplicatedStorage.Simulator, ReplicatedStorage.Framework
-	local Theme: any, Slots, Defence = require(Sim.Theme), require(Sim.Slots), require(Sim.Defence)
+	local Theme: any, Slots, Defence, Rules =
+		require(Sim.Theme), require(Sim.Slots), require(Sim.Defence), require(Sim.Rules)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
 	local me = game:GetService("Players").LocalPlayer
 	local joined = false
@@ -26,6 +27,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		slot = Slots.defenceBar,
 		layer = env.layers.get("HUD"),
 		text = Defence.TEXT,
+		fmt = Rules.abbreviate,
 		me = me,
 		send = function()
 			nextWave:FireServer()
