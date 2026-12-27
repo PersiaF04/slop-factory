@@ -125,6 +125,11 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 	if #clients > 0 then
 		players = `\{\n      "Client": \{ "$path": "{root}/client" }{table.concat(clients)}\n    }`
 	end
+	-- A template's src/first folder is its ReplicatedFirst script (loading screen, #1165).
+	local first = ""
+	if fs.isDir(`templates/{template}/src/first`) then
+		first = `,\n    "ReplicatedFirst": \{ "First": \{ "$path": "{root}/first" } }`
+	end
 	local project = table.concat({
 		"{",
 		`  "name": "{spec.slug}",`,
@@ -141,7 +146,7 @@ function Generate.files(template: string, spec: any, specPath: string): { [strin
 		`      }{table.concat(assets)}`,
 		"    },",
 		`    "ServerScriptService": \{ "Server": \{ "$path": "{root}/server" } },`,
-		`    "StarterPlayer": \{ "StarterPlayerScripts": {players} },`,
+		`    "StarterPlayer": \{ "StarterPlayerScripts": {players} }{first},`,
 		'    "LocalizationService": { "Game": { "$path": "Localization.csv" } },' .. sounds,
 		'    "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }',
 		"  }",
