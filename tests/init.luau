@@ -358,6 +358,7 @@ local SPECS = {
 	ShopArt = require("./ShopArt.spec"),
 	Icons = require("./Icons.spec"),
 	TextScale = require("./TextScale.spec"),
+	UiTextSizer = require("./UiTextSizer.spec"),
 	EventChips = require("./EventChips.spec"),
 	UiIconArt = require("./UiIconArt.spec"),
 	UiMenuIcons = require("./UiMenuIcons.spec"),
