@@ -1363,6 +1363,22 @@ remote("Equip", { "string(0,16)", "boolean" }, function(player, data, uid, equip
 	showPets(player, data)
 	inventorySync:FireClient(player, data.inventory)
 end)
+-- Inventory tools (#1209, server/CritterTools): Equip Best, lock, multi-select release.
+require(script.CritterTools).mount({
+	config = Config,
+	shelf = require(ReplicatedStorage.Simulator.CritterShelf),
+	remote = remote,
+	inventory = inventory,
+	held = function(player, uid)
+		return trades.escrowed(player, uid)
+	end,
+	petOf = Rules.pet,
+	sync = function(player, data)
+		showPets(player, data)
+		inventorySync:FireClient(player, data.inventory)
+	end,
+	analytics = analytics,
+})
 
 local zoneIds = {}
 for _, zone in Config.zones do
