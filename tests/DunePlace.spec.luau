@@ -181,7 +181,7 @@ return function(t)
 		local r = rig()
 		t.expect(#r.prompts == 5 and r.prompts[2].ActionText == Rules.DUNE_TEXT.open)
 		r.prompts[1].Triggered.fire(r.who) -- the Desert Chosen opens the questline card
-		t.expect(r.prompts[1].ObjectText == Rules.DUNE_TEXT.npc and r.synced[1] == "quests:0")
+		t.expect(r.prompts[1].ObjectText == Rules.DUNE_TEXT.npc and r.synced[1] == "openQuests:0")
 		table.remove(r.synced, 1)
 		local DuneWorld = require("../templates/simulator/src/server/DuneWorld")
 		local m, V = DuneWorld.MESAS[1], roblox.Vector3.new
