@@ -5,6 +5,7 @@
 -- balance climbs toward the next zone's price. Ticks split the route into SEGMENTS and pop as
 -- the kite passes them; at 100% the preview lights and the card glows until the server unlocks
 -- it. The server owns the balance and the Zone_<id> attributes; this only decides the look.
+-- Emblems are in the shared/Icons format (client/ui/IconArt draws them), tinted per zone.
 local LevelBar = require("./LevelBar")
 
 local ZoneRoute = {}
@@ -80,6 +81,85 @@ function ZoneRoute.bob(t: number, wind: number): (number, number)
 	local b, w = ZoneRoute.BOB, math.clamp(wind, 0, 1)
 	local a = 2 * math.pi * t / b.period
 	return -b.lift * w * (0.5 + 0.5 * math.sin(a)), b.tilt * w * math.sin(a + 1.1)
+end
+
+local function p(
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	r: number,
+	tone: string,
+	round: boolean?
+)
+	return table.freeze({ x = x, y = y, w = w, h = h, r = r, tone = tone, round = round })
+end
+local function art(chit: string, pieces: { any })
+	return table.freeze({ chit = chit, pieces = table.freeze(pieces) })
+end
+-- One emblem per zone family; the medallion takes the zone's tinted sky tokens (ZoneTheme).
+ZoneRoute.ART = table.freeze({
+	meadow = art("sky", { -- a green hill, a flower on it and a passing cloud
+		p(0.5, 0.68, 0.72, 0.36, 0, "buy", true),
+		p(0.42, 0.47, 0.04, 0.2, 0, "buy"),
+		p(0.42, 0.37, 0.15, 0.15, 0, "premium", true),
+		p(0.42, 0.37, 0.05, 0.05, 0, "accent", true),
+		p(0.66, 0.3, 0.24, 0.1, 0, "chalk", true),
+	}),
+	cliff = art("sky", { -- a crag and its ledge, snow on the top, wind streaming past
+		p(0.42, 0.62, 0.36, 0.5, 0, "kraft"),
+		p(0.62, 0.7, 0.26, 0.3, 0, "kraft"),
+		p(0.42, 0.39, 0.36, 0.08, 0, "chalk", true),
+		p(0.68, 0.36, 0.24, 0.07, 0, "paper", true),
+		p(0.72, 0.48, 0.16, 0.07, 0, "paper", true),
+	}),
+	storm = art("sky", { -- a thundercloud dropping a gold bolt
+		p(0.5, 0.42, 0.6, 0.26, 0, "paper", true),
+		p(0.4, 0.33, 0.26, 0.26, 0, "paper", true),
+		p(0.6, 0.35, 0.22, 0.22, 0, "paper", true),
+		p(0.52, 0.64, 0.1, 0.26, 20, "premium"),
+		p(0.47, 0.76, 0.08, 0.16, -20, "premium"),
+	}),
+	isle = art("sky", { -- a floating island with a tree and its rock keel
+		p(0.5, 0.62, 0.3, 0.3, 45, "kraft"),
+		p(0.5, 0.52, 0.6, 0.16, 0, "buy", true),
+		p(0.58, 0.4, 0.04, 0.14, 0, "kraft"),
+		p(0.58, 0.32, 0.16, 0.16, 0, "buy", true),
+		p(0.34, 0.3, 0.22, 0.09, 0, "chalk", true),
+	}),
+	moon = art("skyDeep", { -- a cratered moon and a gold star
+		p(0.5, 0.52, 0.56, 0.56, 0, "paper", true),
+		p(0.4, 0.44, 0.14, 0.14, 0, "kraft", true),
+		p(0.6, 0.62, 0.1, 0.1, 0, "kraft", true),
+		p(0.6, 0.4, 0.07, 0.07, 0, "kraft", true),
+		p(0.3, 0.3, 0.06, 0.06, 45, "premium"),
+	}),
+	planet = art("skyDeep", { -- a banded planet in its gold ring
+		p(0.5, 0.5, 0.44, 0.44, 0, "accent", true),
+		p(0.5, 0.42, 0.34, 0.06, 0, "paper", true),
+		p(0.5, 0.53, 0.8, 0.1, -18, "premium", true),
+		p(0.7, 0.3, 0.06, 0.06, 45, "chalk"),
+	}),
+})
+
+-- The emblem for `zoneId`: ground zones go meadow, cliff, storm, then islands; space zones
+-- start at the moon, then planets. An unknown id is the first zone's.
+function ZoneRoute.art(config: any, zoneId: string?): any
+	local ground, space = 0, 0
+	for _, zone in config.zones do
+		if zone.space then
+			space += 1
+		else
+			ground += 1
+		end
+		if zone.id == zoneId then
+			if zone.space then
+				return ZoneRoute.ART[if space == 1 then "moon" else "planet"]
+			end
+			return ZoneRoute.ART[({ "meadow", "cliff", "storm" })[ground] or "isle"]
+		end
+	end
+	return ZoneRoute.ART.meadow
 end
 
 return table.freeze(ZoneRoute)
