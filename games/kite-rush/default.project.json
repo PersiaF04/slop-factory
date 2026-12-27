@@ -81,6 +81,7 @@
         "ZoneGates": { "$path": "../../templates/simulator/src/shared/ZoneGates.luau" },
         "ZoneMap": { "$path": "../../templates/simulator/src/shared/ZoneMap.luau" },
         "ZoneTheme": { "$path": "../../templates/simulator/src/shared/ZoneTheme.luau" },
+        "KiteFlutter": { "$path": "shared/KiteFlutter.luau" },
         "KiteTiers": { "$path": "shared/KiteTiers.luau" },
         "ZoneSky": { "$path": "shared/ZoneSky.luau" },
         "Config": { "$path": "Config.luau" }

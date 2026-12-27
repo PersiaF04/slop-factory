@@ -332,6 +332,7 @@ local SPECS = {
 	FuseEnchant = require("./FuseEnchant.spec"),
 	Quests = require("./Quests.spec"),
 	KiteTiers = require("./KiteTiers.spec"),
+	KiteFlutter = require("./KiteFlutter.spec"),
 	Stories = require("./Stories.spec"),
 	AssetsOpenCloud = require("./AssetsOpenCloud.spec"),
 	AssetsPlan = require("./AssetsPlan.spec"),
