@@ -8,7 +8,7 @@ local Rules = require("../templates/simulator/src/shared/Rules")
 
 -- A fake env: tweens land at once, delays queue until run(), punches and beats are logged.
 local function rig(live: boolean, ping: number?)
-	local log = { queue = {}, pulse = {}, beats = {} }
+	local log = { queue = {}, pulse = {}, beats = {}, shakes = {}, leased = 0, released = 0 }
 	local function land(inst: any, goal: any)
 		for k, v in goal do
 			inst[k] = v
@@ -25,6 +25,20 @@ local function rig(live: boolean, ping: number?)
 					table.insert(log.pulse, inst.Scale)
 				end
 				land(inst, goal)
+				if name == "drop" then -- the fall stays in flight until the spec lands it
+					local once = function(_, fn: () -> ())
+						log.landed = fn
+					end
+					return { Cancel = function() end, Completed = { Once = once } }
+				end
+				return nil
+			end,
+			spring = function(_, onValue: (number) -> ())
+				local snap = function(x: number)
+					table.insert(log.shakes, x)
+					onValue(x)
+				end
+				return { snap = snap, set = onValue }
 			end,
 			scaleOf = function(gui: any)
 				local s = gui:FindFirstChild("MotionScale") or roblox.Instance.new("UIScale")
@@ -40,6 +54,15 @@ local function rig(live: boolean, ping: number?)
 					end,
 					Cancel = function() end,
 				}
+			end,
+		},
+		fx = {
+			lease = function()
+				log.leased += 1
+				return roblox.Instance.new("ImageLabel")
+			end,
+			release = function()
+				log.released += 1
 			end,
 		},
 		delay = function(time: number, fn: () -> ())
@@ -92,7 +115,8 @@ return function(t)
 		m.set(3)
 		t.expect(math.abs(log.queue[1].time - (Rules.COMBO.window - 0.1)) < 1e-9, "the window")
 		run()
-		t.expect(not m.root.Visible, "the chit went")
+		log.landed()
+		t.expect(not m.root.Visible, "the chit fell")
 	end)
 
 	t.test("a newer step or a tap keeps it alive; a server reset breaks it", function()
@@ -106,10 +130,52 @@ return function(t)
 		m.tapped()
 		t.expect(#log.queue == 1, "a tap at the cap restarts the timer")
 		m.set(1)
+		log.landed()
 		t.expect(not m.root.Visible, "the server's reset breaks it")
 		table.clear(log.queue)
 		m.tapped()
 		run()
 		t.expect(#log.queue == 0 and not m.root.Visible, "a tap on a broken meter does nothing")
+	end)
+
+	t.test("milestones and the cap shake; a break tips it off with pooled flecks", function()
+		local m, log, run = rig(true)
+		for combo = 2, 5 do
+			m.set(combo)
+		end
+		m.set(Rules.COMBO.max)
+		t.expect(#log.shakes == 2 and log.shakes[1] == ComboMeter.SHAKE.kick, "5 and the cap")
+		run()
+		t.expect(m.root.Visible and log.landed, "the chit is falling")
+		t.expect(m.art.chit.Rotation > 0, "tipped off its crooked pin")
+		t.expect(log.leased == View.FLECKS and log.released == View.FLECKS, "flecks went back")
+		log.landed()
+		t.expect(not m.root.Visible, "and gone once it lands")
+	end)
+
+	t.test("a combo during the fall puts the chit back on its pin", function()
+		local m, log, run = rig(true)
+		m.set(2)
+		run()
+		local landed, leased = log.landed, log.leased
+		m.tapped()
+		m.set(1)
+		t.expect(
+			#log.queue == 0 and log.leased == leased,
+			"a falling chit neither restarts nor breaks twice"
+		)
+		m.set(2)
+		landed()
+		t.expect(m.root.Visible and m.art.chit.Position == m.art.home, "back up")
+	end)
+
+	t.test("reduced motion: no punch from above full size, no shake, no flecks", function()
+		local m, log, run = rig(false)
+		m.set(4)
+		m.set(5)
+		t.expect(log.pulse[1] == 1 and #log.shakes == 0, "still")
+		t.expect(log.beats[1] == "reward", "the beat still sounds")
+		run()
+		t.expect(not m.root.Visible and log.leased == 0 and not log.landed, "a still break")
 	end)
 end
