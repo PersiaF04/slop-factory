@@ -60,7 +60,9 @@ return function(t)
 		r.spice = 50000
 		r.changed()
 		t.expect(gui.Spice.Text == string.format(Rules.DUNE_TEXT.spice, "50.0K"), gui.Spice.Text)
-		t.expect(gui.Train.Text == Rules.DUNE_TEXT.train and gui.Back.Text == Rules.DUNE_TEXT.back)
+		t.expect(
+			gui.Train.Text == Rules.DUNE_TEXT.train and gui.Back.Text == Rules.DUNE_TEXT.backShort
+		)
 		r.taps.Train()
 		r.taps.Back()
 		-- Keyboard and gamepad too, through device/Actions (the pills are the touch inputs).

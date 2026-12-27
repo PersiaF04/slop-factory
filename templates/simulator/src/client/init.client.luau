@@ -126,7 +126,14 @@ then
 	})
 	local cards = require(script.DuneCards).start({
 		hud = hud,
-		rbx = { Instance = Instance, UDim = UDim, UDim2 = UDim2, Color3 = Color3, Enum = Enum },
+		rbx = {
+			Instance = Instance,
+			UDim = UDim,
+			UDim2 = UDim2,
+			Vector2 = Vector2,
+			Color3 = Color3,
+			Enum = Enum,
+		},
 		rules = Rules,
 		slots = Slots,
 		remotes = remotes,

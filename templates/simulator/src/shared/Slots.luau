@@ -83,10 +83,11 @@ end
 local duneBar = slot(0.6, 0.06, 0.5, 0.02, 0.5, 0, 16) -- "🌶️ 123.4K Spice"
 local duneNotice = slot(0.92, 0.06, 0.5, 0.1, 0.5, 0, 34) -- "The Mega-Wurm is beaten! +4.5K Spice"
 local duneBoss = slot(0.8, 0.06, 0.5, 0.17, 0.5, 0, 28) -- "Mega-Wurm! 108/108 HP · 2:59"
-local duneBack = tap(0.42, 0.15, 0.5, 0.8, 17) -- "Back to Kite Rush"
-local duneQuests = tap(0.26, 0.15, 0.15, 0.62, 9) -- "📜 Quests"
-local duneShop = tap(0.26, 0.15, 0.15, 0.46, 9) -- "🛒 Shop"
-local duneCard = slot(0.94, 0.5, 0.5, 0.24, 0.5, 0, 30) -- a card's title; rows wrap and scroll
+-- Back sits small in the top-left corner under the boss line, off the character (#1164).
+local duneBack = tap(0.27, 0.15, 0.15, 0.39, 11) -- "⬅ Kite Rush"
+local duneShop = tap(0.26, 0.15, 0.15, 0.56, 9) -- "🛒 Shop"
+local duneQuests = tap(0.26, 0.15, 0.15, 0.72, 9) -- "📜 Quests"
+local duneCard = slot(0.94, 0.8, 0.5, 0.52, 0.5, 0.5, 30) -- over a dim backdrop; rows scroll
 local duneTrain = tap(0.3, 0.16, 0.5, 0.98, 8) -- "🌪️ Train"
 for _, s in { duneBar, duneNotice, duneBoss, duneBack, duneTrain, duneQuests, duneShop, duneCard } do
 	s.overlay, s.group, s.dune = true, "front", true
