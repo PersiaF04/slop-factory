@@ -16,6 +16,9 @@ local function rig(snap: boolean)
 		FindFirstChildWhichIsA = function()
 			return air
 		end,
+		FindFirstChild = function()
+			return nil -- no place-owned ZoneGrade
+		end,
 	}
 	local played = {}
 	local motion = {
@@ -79,5 +82,26 @@ return function(t)
 		air.Color = c3(0.1, 0.1, 0.1) -- a mid-tween value, not a server change
 		grade.to(1)
 		t.expect(played[4].goal.Color == storm, "the base kept through a cut-short grade")
+	end)
+
+	t.test("stands down where the place grades its own zones", function()
+		local grade, _, played = rig(true)
+		local owned = SkyGrade.new({
+			motion = { tween = error },
+			lighting = {
+				FindFirstChildWhichIsA = function()
+					return {}
+				end,
+				FindFirstChild = function(_, name)
+					return name == SkyGrade.OWNED
+				end,
+			},
+			Color3 = roblox.Color3,
+			bands = {},
+			grade = SkyBands.grade,
+		})
+		owned.to(3) -- would raise through motion.tween if it wrote anything
+		grade.to(2)
+		t.expect(#played == 1, "and still grades where it doesn't")
 	end)
 end

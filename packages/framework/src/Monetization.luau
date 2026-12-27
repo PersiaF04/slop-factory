@@ -13,6 +13,9 @@ export type Options = {
 	catalogue: Catalogue.Catalogue,
 	-- Handlers for action products: must not yield, return true once applied to `data`.
 	actions: { [string]: (player: any, data: any, product: any) -> boolean }?,
+	-- Called once per granted product receipt and per bought pass with its Catalogue entry
+	-- (name, price), for purchase analytics. Must not yield.
+	onPurchase: ((player: any, entry: any) -> ())?,
 	-- Injected in tests; the Roblox services and Enum by default.
 	players: any?,
 	marketplace: any?,
@@ -43,13 +46,16 @@ function Monetization.start(options: Options)
 			return player and options.saves.get(player)
 		end,
 		grant = function(userId, data, product)
-			local action = product.grant.action
-			if action then
-				return actions[action](players:GetPlayerByUserId(userId), data, product)
-			end
+			local player, action = players:GetPlayerByUserId(userId), product.grant.action
 			local delta =
 				{ currency = product.grant.currency, amount = product.grant.amount, reason = "IAP" }
-			return (options.economy:apply(players:GetPlayerByUserId(userId), data, delta))
+			local ok = if action
+				then actions[action](player, data, product)
+				else (options.economy:apply(player, data, delta))
+			if ok and options.onPurchase then
+				options.onPurchase(player, product)
+			end
+			return ok
 		end,
 		confirmSaved = function(userId, purchaseId)
 			local player = players:GetPlayerByUserId(userId)
@@ -66,6 +72,10 @@ function Monetization.start(options: Options)
 	marketplace.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 		if purchased then
 			passes.markOwned(player, passId)
+			local pass = options.catalogue.passes[passId]
+			if pass and options.onPurchase then
+				options.onPurchase(player, pass)
+			end
 		end
 	end)
 	players.PlayerRemoving:Connect(passes.forget)
