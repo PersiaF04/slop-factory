@@ -305,6 +305,8 @@ hurricane: { name: MEGA HURRICANE, gap: [300, 600], warn: 15, lasts: 45, boost: 
 social:
   friendBonus: { perFriend: 0.1, maxFriends: 3 }
   invites: { currency: Gems, inviteeReward: 25, inviterReward: 25, maxInviterRewards: 20 }
+  # Codes panel (#1211): a one-time 25 Gems for joining the group that owns the experience.
+  groupReward: { currency: Gems, amount: 25 }
 monetization:
   # Real ids on the PKStudios experience (created 2026-12-25).
   products:

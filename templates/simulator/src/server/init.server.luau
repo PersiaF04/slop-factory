@@ -515,6 +515,7 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 			return event
 		end,
 		teleport = teleport,
+		analytics = analytics,
 		sky = function()
 			World.sky(Config, MapKit, {
 				Instance = Instance,
@@ -1047,7 +1048,7 @@ local codeText = Text.new()
 redeemCode.OnServerInvoke = function(player, input)
 	local data = saves.get(player)
 	if not data or not codeLimit:allow(player) then
-		return { ok = false, message = "Slow down — try again soon." }
+		return { ok = false, kind = "slow", message = "Slow down — try again soon." }
 	end
 	local result = Rules.redeem(Config, data, input, os.time())
 	local reward = result.reward
@@ -1057,19 +1058,40 @@ redeemCode.OnServerInvoke = function(player, input)
 			data,
 			{ currency = reward.currency, amount = reward.amount, reason = "Code" }
 		)
+		local balance = economy:balance(data, reward.currency)
+		analytics.economy(player, "Source", reward.currency, reward.amount, balance, "Code")
 	elseif result.ok then
 		inventory:add(data, reward.pet)
 		inventorySync:FireClient(player, data.inventory)
 	end
+	local shown = nil
 	if result.ok then
+		analytics.custom(player, "CodeRedeemed", 1)
 		-- The reply echoes the typed code back to its typist, so it is filtered for them.
-		local shown, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
-		if filtered and shown ~= "" then
-			result.message = `{shown} accepted!`
+		local text, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
+		if filtered and text ~= "" then
+			result.message, shown = `{text} accepted!`, text
 		end
+	else
+		analytics.custom(player, "CodeRejected", 1)
 	end
-	return { ok = result.ok, message = result.message }
+	-- `kind` and the filtered `code` are what the Codes panel reads (CodeDesk.verdict, #1211).
+	return {
+		ok = result.ok,
+		message = result.message,
+		kind = result.kind,
+		code = shown,
+		reward = reward,
+	}
 end
+-- The Codes panel's funnel (#1211): opened, and the group card's join prompt.
+remote("CodesFunnel", { "enum(open|join)" }, function(player, _, step)
+	if step == "join" then
+		analytics.custom(player, "GroupJoinPrompted", 1)
+	else
+		analytics.custom(player, "CodesOpened", 1)
+	end
+end)
 
 -- Kite Workshop (#852): CraftKite names one part id per slot (a shiny one's with its mark), in
 -- Workshop.SLOTS order; Workshop.craft checks ownership and spends the parts, then the save's
@@ -1716,6 +1738,111 @@ if Config.tangle then
 			tangle.tick(workspace:GetServerTimeNow())
 		end
 	end)
+end
+
+-- Kite skydiving (#1167, spec dive): a prompt on the `from` island's ZoneSpawn drops the player
+-- over the hub's target pad, and KiteDive judges the fall from the server's own samples: rings,
+-- the flare's height and the landing. DiveSync tells the diver what the server saw (start, ring,
+-- flare, end, wait) and everyone the best-dive board. The client sends only the DiveFlare intent.
+if (Config :: any).dive then
+	local diveSpec = (Config :: any).dive
+	local DiveScore = require(ReplicatedStorage.Simulator.DiveScore)
+	local diveSync = Instance.new("RemoteEvent")
+	diveSync.Name, diveSync.Parent = "DiveSync", remotes
+	local pads: { [string]: Vector3 } = {}
+	local function point(name: string): any
+		local at = pads[name]
+		return at and { x = at.X, y = at.Y, z = at.Z }
+	end
+	local dive = require(script.KiteDive).new(
+		diveSpec,
+		require(ReplicatedStorage.Simulator.Skydive),
+		DiveScore,
+		{
+			jump = function()
+				return point("jump")
+			end,
+			land = function()
+				return point("land")
+			end,
+			at = rootAt,
+			place = function(player, drop, land)
+				local character, at = player.Character, Vector3.new(drop.x, drop.y, drop.z)
+				if character then
+					character:PivotTo(CFrame.lookAt(at, Vector3.new(land.x, drop.y, land.z)))
+				end
+			end,
+			now = function()
+				return workspace:GetServerTimeNow()
+			end,
+			seed = function()
+				return Random.new():NextInteger(1, 1000000)
+			end,
+			gain = trainNow,
+			pay = function(player, breeze)
+				local data = saves.get(player)
+				if data then
+					local paid =
+						{ currency = Config.train.currency, amount = breeze, reason = "Gameplay" }
+					economy:apply(player, data, paid)
+				end
+			end,
+			name = function(player)
+				return player.DisplayName
+			end,
+			send = function(player, kind, payload)
+				diveSync:FireClient(player, kind, payload)
+			end,
+			broadcast = function(kind, payload)
+				diveSync:FireAllClients(kind, payload)
+			end,
+		}
+	)
+	-- The two pads, once the map's markers are up: glowing discs that never collide. A hand-built
+	-- map's own markers come first, as enterZone lands players on them.
+	local function marker(tag: string, zone: number?): Vector3?
+		local own = mapped(tag, zone)
+		local cf = if own then own.CFrame else markers() and markers().cframe(tag, zone)
+		return cf and cf.Position
+	end
+	task.spawn(function()
+		local index = table.find(zoneIds, diveSpec.from)
+		while not (marker("ZoneSpawn", index) and marker("Spawn")) do
+			task.wait(1)
+		end
+		local land = if diveSpec.land
+			then Vector3.new(diveSpec.land.x, diveSpec.land.y, diveSpec.land.z)
+			else (marker("Spawn") :: Vector3) + Vector3.new(0, 0, 30) -- beside spawn
+		pads.jump, pads.land = marker("ZoneSpawn", index) :: Vector3, land
+		local theme = (Config :: any).theme or { primary = "#4dabf7", accent = "#ffd43b" }
+		local function disc(name: string, at: Vector3, hex: string): BasePart
+			local part = Instance.new("Part")
+			part.Name, part.Shape, part.Anchored = name, Enum.PartType.Cylinder, true
+			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+			part.Material, part.Color, part.Transparency =
+				Enum.Material.Neon, Color3.fromHex(hex), 0.4
+			part.Size = Vector3.new(0.4, diveSpec.pad * 2, diveSpec.pad * 2)
+			part.CFrame = CFrame.new(at + Vector3.new(0, 0.7, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+			part.Parent = workspace
+			return part
+		end
+		disc("DiveTargetPad", land, theme.primary)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText, prompt.ObjectText = DiveScore.TEXT.prompt, diveSpec.name
+		prompt.MaxActivationDistance, prompt.RequiresLineOfSight = diveSpec.pad, false
+		prompt.Parent = disc("DiveJumpPad", pads.jump, theme.accent)
+		prompt.Triggered:Connect(function(player)
+			dive.start(player)
+		end)
+	end)
+	remote("DiveFlare", {}, function(player)
+		dive.flare(player)
+	end)
+	game:GetService("RunService").Heartbeat:Connect(dive.step)
+	Players.PlayerAdded:Connect(function(player)
+		diveSync:FireClient(player, "board", dive.board())
+	end)
+	Players.PlayerRemoving:Connect(dive.leave)
 end
 
 -- Storm Piñata (#888): the whole server clicks one cloud each window; on burst it rains
