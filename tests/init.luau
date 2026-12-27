@@ -194,6 +194,7 @@ local SPECS = {
 	ActionStack = require("./ActionStack.spec"),
 	UiActionTile = require("./UiActionTile.spec"),
 	KiteSail = require("./KiteSail.spec"),
+	UiKiteButton = require("./UiKiteButton.spec"),
 	UiActionStack = require("./UiActionStack.spec"),
 	UiActionGlow = require("./UiActionGlow.spec"),
 	UiPaperKit = require("./UiPaperKit.spec"),
