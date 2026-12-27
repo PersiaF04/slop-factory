@@ -255,6 +255,7 @@ local SPECS = {
 	HatchReveal = require("./HatchReveal.spec"),
 	RebirthFold = require("./RebirthFold.spec"),
 	UiHatchStage = require("./UiHatchStage.spec"),
+	UiHatchMoves = require("./UiHatchMoves.spec"),
 	UiRebirthSheet = require("./UiRebirthSheet.spec"),
 	UiCritterView = require("./UiCritterView.spec"),
 	UiOddsCard = require("./UiOddsCard.spec"),
