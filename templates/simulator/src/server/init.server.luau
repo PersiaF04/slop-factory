@@ -811,8 +811,13 @@ task.spawn(function()
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
+				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
-			player:SetAttribute("EggRestricted", eggIsPaid and policy.restricted(player))
+			local barred = eggIsPaid and policy.restricted(player)
+			if barred and player:GetAttribute("EggRestricted") ~= true then -- once a session (#1208)
+				analytics.custom(player, "PaidRandomRestricted", 1)
+			end
+			player:SetAttribute("EggRestricted", barred)
 			onboarding.tick(player)
 			local data = saves.get(player)
 			if data then -- catch the tour up on steps done another way, then save where it is
@@ -1249,7 +1254,12 @@ local petModels = {
 }
 local function showPets(player: Player, data: any)
 	if player.Character then -- equipped pets fly beside their owner
-		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data), petModels)
+		local equipped, levels =
+			inventory:equipped(data), World.levels(data.inventory, inventory.collection.byId)
+		local pets = World.pets(Config, MapKit, rbx, player.Character, equipped, petModels, levels)
+		if pets then
+			World.own(pets, player)
+		end
 	end
 end
 
@@ -2149,6 +2159,15 @@ local milestones = Milestones.start({
 	badges = badges,
 	leaderboards = { topRebirths = board },
 })
+-- Achievement toasts (#1201): the 1 Hz loop below stamps new feats; the client only shows them.
+require(script.Unlocks).start({
+	config = Config,
+	remotes = remotes,
+	analytics = analytics,
+	open = function(data, zoneId)
+		return Rules.isUnlocked(Config, data, zoneId)
+	end,
+})
 
 remote("Upgrade", {}, function(player, data)
 	if Rules.buyUpgrade(Config, economy, player, data) then
@@ -2285,9 +2304,19 @@ if #EventKites.list(Config) > 0 then
 	remote("EquipEventKite", { "string(1,40)?" }, function(player, data, id)
 		if EventKites.equip(Config, data, id) then
 			player:SetAttribute("EventKite", data.eventKite)
+			local index = 0 -- the kite's place in EventKites.all; 0 for back to the tier kite
+			for i, kite in EventKites.all(Config) do
+				index = if kite.id == id then i else index
+			end
+			analytics.custom(player, "KiteEquipped", index)
 		end
 	end)
 end
+
+-- The Kite Locker (#1191): opening it is a funnel step, counted only (rate-limited).
+remote("KiteLockerOpen", {}, function(player)
+	analytics.custom(player, "KiteLockerOpened", 1)
+end)
 
 -- Playtime gifts (#888): ClaimGift(slot) pays an open slot of this session's grid once;
 -- GiftSync sends Gifts.view on join and after each claim, mirrored to the GiftsStarted and
@@ -2458,6 +2487,7 @@ Players.PlayerRemoving:Connect(function(player)
 	policy.forget(player)
 	milestones.forget(player)
 	badges.forget(player)
+	require(script.Unlocks).forget(player)
 	zoneOf[player] = nil
 	if rings then
 		rings.leave(player)
