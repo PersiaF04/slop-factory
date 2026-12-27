@@ -167,6 +167,8 @@ return function(t)
 		t.expect(
 			string.format(Rules.SPIN_TEXT.won, "Great", "1.2K", "Breeze") == "Great: +1.2K Breeze"
 		)
+		local card = string.format(Rules.SPIN_TEXT.prize, "1.2K", "Breeze")
+		t.expect(card == "+1.2K Breeze" and Rules.SPIN_TEXT.collect ~= "", "the reveal card's text")
 	end)
 
 	t.test("momentum: Train taps in a row build a capped combo; a pause drops it", function()
