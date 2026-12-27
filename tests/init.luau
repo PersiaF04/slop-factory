@@ -50,6 +50,7 @@ local SPECS = {
 	UiPaperPanel = require("./UiPaperPanel.spec"),
 	ToastStack = require("./ToastStack.spec"),
 	LevelUp = require("./LevelUp.spec"),
+	LevelBar = require("./LevelBar.spec"),
 	UiToastCard = require("./UiToastCard.spec"),
 	UiToasts = require("./UiToasts.spec"),
 	UiLevelUp = require("./UiLevelUp.spec"),
