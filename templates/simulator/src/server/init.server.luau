@@ -1120,6 +1120,8 @@ local rbx = {
 	Enum = Enum,
 	UDim2 = UDim2,
 	Vector2 = Vector2,
+	NumberRange = NumberRange,
+	NumberSequence = NumberSequence,
 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
 local InsertService = game:GetService("InsertService")
@@ -1452,6 +1454,15 @@ if duneView and portalFloor then
 			portal.refresh()
 		end
 	end)
+end
+
+-- Island dressing (#1168): a hand-built map's islands get layered cliffs and waterfalls, inside
+-- each island's model so the Patchwork Sky below tilts them with it.
+for _, map in workspace:GetChildren() do
+	if map ~= world.root and map:IsA("Model") and map:FindFirstChild("Zones") then
+		local plaza = if hasArcade then { { x = arcade.X, z = arcade.Z } } else nil
+		require(script.IslandDress).dress(map.Zones, rbx, MapKit, spec.slug or "simulator", plaza)
+	end
 end
 
 -- Patchwork Sky (#981): while the event is on, the map's islands tilt and get stitched.
