@@ -5,6 +5,7 @@
 -- Lune spec builds the same screen.
 
 local LoadingExit = require("./LoadingExit")
+local LoadingFly = require("./LoadingFly")
 local LoadingKite = require("./LoadingKite")
 local LoadingSky = require("./LoadingSky")
 
@@ -12,6 +13,7 @@ local Loading = {}
 Loading.Sky = LoadingSky
 Loading.Kite = LoadingKite
 Loading.Exit = LoadingExit
+Loading.Fly = LoadingFly
 
 -- ReplicatedFirst runs before the theme modules finish replicating, so the paper palette
 -- and face are copied here — the classic preset's look (Theme.luau stays the reference).
@@ -267,14 +269,16 @@ function Loading.build(rbx: any, title: string, tip: string): any
 	inst("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, skip)
 	inst("UICorner", { CornerRadius = rbx.UDim.new(0, 8) }, skip)
 	inst("UIStroke", { Color = colour(P.outline), Thickness = 2 }, skip)
-	local play = LoadingExit.build(rbx, card, Loading.TEXT.play, {
+	local play, teeth = LoadingExit.build(rbx, card, sky, Loading.TEXT.play, {
 		accent = colour(P.accent),
 		outline = colour(P.outline),
+		shade = colour(P.shade),
 		font = Loading.FONT,
 	})
 	return {
 		gui = gui,
 		play = play,
+		teeth = teeth,
 		card = card,
 		fill = fill,
 		kite = kite,

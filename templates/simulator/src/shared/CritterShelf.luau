@@ -6,6 +6,7 @@
 --
 --   local uids = CritterShelf.best(Config, data.inventory, slots, held, Rules.pet)
 --   local gone = CritterShelf.releasable(data.inventory, { "i3", "i9" }, held)
+--   for _, row in CritterShelf.view(Config, items, { sort = "power" }, Rules.pet) do ... end
 
 local Fuse = require("./Fuse")
 local Enchant = require("./Enchant")
@@ -14,6 +15,7 @@ local CritterShelf = {}
 
 -- Uids one Release call may carry: the remote's fixed argument list.
 CritterShelf.BATCH = 12
+CritterShelf.SORTS = table.freeze({ "power", "rarity", "zone" })
 
 -- Player-facing strings live here so they can be translated (HardcodedUi, #156).
 CritterShelf.TEXT = table.freeze({
@@ -26,6 +28,17 @@ CritterShelf.TEXT = table.freeze({
 	no = "Keep",
 	lock = "Lock",
 	unlock = "Unlock",
+	allRarities = "All rarities",
+	allZones = "All zones",
+	capacity = "%d/%d",
+	sort = table.freeze({ power = "Power", rarity = "Rarity", zone = "Zone" }),
+})
+
+-- The capacity bar's Theme token: calm, then warm near the top, then full.
+CritterShelf.TONES = table.freeze({
+	{ at = 0, tone = "buy" },
+	{ at = 0.8, tone = "accent" },
+	{ at = 1, tone = "close" },
 })
 
 export type Row = {
@@ -129,6 +142,57 @@ function CritterShelf.releasable(items: any, uids: { any }, held: (string) -> bo
 		end
 	end
 	return out
+end
+
+-- The grid's rows: `opts.rarity`/`opts.zone` filter, `opts.sort` orders (power by default),
+-- equipped first so the worn team never scrolls away.
+function CritterShelf.view(config: any, items: any, opts: any, petOf: (any, string) -> any): { Row }
+	local list = {}
+	for _, row in rows(config, items, petOf) do
+		if
+			(not opts.rarity or row.rarity == opts.rarity)
+			and (not opts.zone or row.zone == opts.zone)
+		then
+			table.insert(list, row)
+		end
+	end
+	local zoneAt = {}
+	for i, zone in config.zones do
+		zoneAt[zone.id] = i
+	end
+	table.sort(list, function(a: Row, b: Row)
+		if (a.item.equipped == true) ~= (b.item.equipped == true) then
+			return a.item.equipped == true
+		end
+		if opts.sort == "rarity" and a.rank ~= b.rank then
+			return a.rank > b.rank
+		elseif opts.sort == "zone" and a.zone ~= b.zone then
+			return (zoneAt[a.zone] or 0) > (zoneAt[b.zone] or 0)
+		end
+		return byPower(a, b)
+	end)
+	return list
+end
+
+-- The next value after `current` in `list`, wrapping; nil sits before the first (All).
+function CritterShelf.cycle(list: { any }, current: any, allowNil: boolean?): any
+	local i = (current ~= nil and table.find(list, current)) or 0
+	if i >= #list then
+		return if allowNil then nil else list[1]
+	end
+	return list[i + 1]
+end
+
+-- The capacity bar: its fill (0..1) and its Theme token.
+function CritterShelf.capacity(count: number, cap: number): (number, string)
+	local fill = if cap > 0 then math.clamp(count / cap, 0, 1) else 1
+	local tone = CritterShelf.TONES[1].tone
+	for _, step in CritterShelf.TONES do
+		if fill >= step.at then
+			tone = step.tone
+		end
+	end
+	return fill, tone
 end
 
 return CritterShelf

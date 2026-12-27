@@ -47,6 +47,9 @@ Analytics.CUSTOM = {
 	"GroupRewardNotMember",
 	"KiteLockerOpened",
 	"KiteEquipped",
+	"CritterEquipBest",
+	"CritterLocked",
+	"CritterReleased",
 	"RarePull",
 	"IndexZoneComplete",
 	"AchievementUnlocked",
@@ -69,6 +72,8 @@ Analytics.CUSTOM = {
 	"WelcomeShown",
 	"WelcomeClaimed",
 	"WelcomeAutoPaid",
+	"ActionStackOpened",
+	"ActionStackRebirthReady",
 }
 -- Each session also logs 1 to the band its length falls in (`upTo` seconds, exclusive), so the
 -- nightly verdict (tools/analytics) can count bounces before 180 s and find the median band.

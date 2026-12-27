@@ -1117,6 +1117,28 @@ remote("CodesFunnel", { "enum(open|join)" }, function(player, _, step)
 		analytics.custom(player, "CodesOpened", 1)
 	end
 end)
+local groupReward: any = nil -- the group card (#1211): ClaimGroupReward pays members once
+do
+	local CodeDesk = require(ReplicatedStorage.Simulator.CodeDesk)
+	local spec = Config.social and (Config.social :: any).groupReward
+	local owner = if game.CreatorType == Enum.CreatorType.Group then "Group" else "User"
+	local groupId = CodeDesk.groupId(spec, owner, game.CreatorId)
+	if groupId then
+		groupReward = require(script.GroupReward).mount({
+			spec = spec,
+			groupId = groupId,
+			desk = CodeDesk,
+			remotes = remotes,
+			Instance = Instance,
+			groups = game:GetService("GroupService"),
+			data = saves.get,
+			economy = economy,
+			analytics = analytics,
+			RateLimit = RateLimit,
+			wait = task.wait,
+		})
+	end
+end
 
 -- Kite Workshop (#852): CraftKite names one part id per slot (a shiny one's with its mark), in
 -- Workshop.SLOTS order; Workshop.craft checks ownership and spends the parts, then the save's
@@ -1341,6 +1363,22 @@ remote("Equip", { "string(0,16)", "boolean" }, function(player, data, uid, equip
 	showPets(player, data)
 	inventorySync:FireClient(player, data.inventory)
 end)
+-- Inventory tools (#1209, server/CritterTools): Equip Best, lock, multi-select release.
+require(script.CritterTools).mount({
+	config = Config,
+	shelf = require(ReplicatedStorage.Simulator.CritterShelf),
+	remote = remote,
+	inventory = inventory,
+	held = function(player, uid)
+		return trades.escrowed(player, uid)
+	end,
+	petOf = Rules.pet,
+	sync = function(player, data)
+		showPets(player, data)
+		inventorySync:FireClient(player, data.inventory)
+	end,
+	analytics = analytics,
+})
 
 local zoneIds = {}
 for _, zone in Config.zones do
@@ -2408,6 +2446,19 @@ remote("Rebirth", {}, function(player, data)
 		analytics.onboarding(player, "FirstRebirth")
 	end
 end)
+do -- the right-hand action stack's tap analytics (#1206): logged, throttled, nothing granted
+	local taps = require(script.StackTaps).new({
+		analytics = analytics,
+		order = require(ReplicatedStorage.Simulator.ActionStack).ORDER,
+		clock = os.clock,
+		ready = function(data) -- the server's own save, never the tap
+			local cost = Rebirth.cost(Config.rebirth, data.rebirths or 0)
+			return economy:canAfford(data, Config.rebirth.currency, cost)
+		end,
+	})
+	remote("StackTap", { "enum(rebirth|quests|journey)" }, taps.tap)
+	Players.PlayerRemoving:Connect(taps.leave)
+end
 
 -- Pays a quest or journey reward: a currency amount, or a boost's minutes from now.
 local function payReward(player: Player, data: any, reward: any, reason: string)
@@ -2612,6 +2663,9 @@ local function onPlayerAdded(player: Player)
 	end
 	live.push(player)
 	social.join(player, data, returning)
+	if groupReward then
+		groupReward.join(player, data)
+	end
 	task.spawn(hubBoards.join, player) -- the friends list yields
 	do -- party members already here (#1212); PartyId is "" outside a party
 		local FriendParty = require(ReplicatedStorage.Simulator.FriendParty)

@@ -878,67 +878,14 @@ local function refreshPerkRows(eventOn: boolean, raidOn: boolean)
 	end
 end
 
--- Codes (#843): a box and a Redeem button at the bottom of the Perks card; the server's
--- RedeemCode RemoteFunction decides, and the row shows its reply.
-order += 1
--- Hint on top, the box under it, Redeem centred on the right: nothing touches the box's edge.
-local codeRow = make("Frame", {
-	Size = UDim2.new(1, 0, 0, 96),
-	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.15)),
-	LayoutOrder = order,
-}, perksList)
-make("UICorner", { CornerRadius = UDim.new(0, 12) }, codeRow)
-make("UIStroke", { Color = Color3.fromHex(Theme.lift(HUE.perks, 0.3)), Thickness = 2 }, codeRow)
-local codeMsg = make("TextLabel", {
-	Size = UDim2.new(0.6, -16, 0, 22),
-	Position = UDim2.fromOffset(16, 10), -- device-check: ignore (inside a slot-placed card)
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextScaled = true,
-	TextTransparency = 0.1,
-	Text = Rules.HUD_TEXT.codeHint,
-}, codeRow)
-make("UITextSizeConstraint", { MaxTextSize = 18 }, codeMsg)
-local codeBox = make("TextBox", {
-	Size = UDim2.new(0.6, -16, 0, 48),
-	Position = UDim2.fromOffset(16, 38), -- device-check: ignore (inside a slot-placed card)
-	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.4)),
-	PlaceholderText = Rules.HUD_TEXT.codeBox,
-	Text = "",
-	ClearTextOnFocus = false,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextScaled = true,
-}, codeRow)
-Ui.ink(env, codeBox, "body")
-make("UICorner", { CornerRadius = UDim.new(0, 10) }, codeBox)
-make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 14 }, codeBox)
-local redeemRemote = remotes:WaitForChild("RedeemCode") :: RemoteFunction
-local holder = make("Frame", {
-	Size = UDim2.new(0.36, -12, 0, 52),
-	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0.64, 0, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
-	BackgroundTransparency = 1,
-}, codeRow)
+-- The Codes panel (#1211): the paper code ticket and the group card on their own card, opened
+-- from Settings; the server's RedeemCode and ClaimGroupReward decide (ui/CodesMount).
+do
+	local card, body = list(Rules.MENU_TEXT.codes, HUE.perks)
+	roots.codes = card
+	require(script.ui.CodesMount).mount(env, { card = card, list = body })
+end
 do -- scoped: frees top-level local registers (Luau allows 200)
-	do -- scoped: frees top-level local registers (Luau allows 200)
-		local redeemBtn = button(Rules.HUD_TEXT.redeem, holder, function()
-			local typed = string.gsub(codeBox.Text, "^%s*(.-)%s*$", "%1")
-			codeMsg.Text = if typed == "" then Rules.HUD_TEXT.codeHint else Rules.HUD_TEXT.codeWait
-			if typed ~= "" then
-				task.spawn(function()
-					local reply = redeemRemote:InvokeServer(typed)
-					if type(reply) == "table" then
-						codeMsg.Text = reply.message or Rules.HUD_TEXT.codeOops
-						if reply.ok then
-							codeBox.Text = ""
-						end
-					else
-						codeMsg.Text = Rules.HUD_TEXT.codeOops
-					end
-				end)
-			end
-		end, HUE.perks)
-		redeemBtn.Parent.Size = UDim2.fromScale(1, 1)
-	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
@@ -2065,10 +2012,10 @@ end)
 local petsHeading = heading(petsPanel, 0, "Your critters - tap to equip")
 -- #1141: one live preview (the epic's single-viewport budget) above the floating grid.
 local petPreview = section(petsPanel, 1)
-local pets = section(petsPanel, 2)
+local pets = section(petsPanel, 3) -- under the tools strip (#1209, mounted below)
 grid(pets)
 local items, trade, seenSync = {}, nil, false
-local trading = section(petsPanel, 3)
+local trading = section(petsPanel, 4)
 local theirs = make("TextLabel", {
 	Size = UDim2.new(1, 0, 0, 44),
 	TextScaled = true,
@@ -2108,6 +2055,9 @@ local function refreshPets()
 		copies[item.id] = (copies[item.id] or 0) + 1
 	end
 	table.clear(windSways.pets)
+	-- The tools strip's sort and filters order the grid (#1209); a function-local require.
+	local shelfOrder = require(script.ui.CritterShelfBar).order(items)
+	require(script.ui.CritterShelfBar).refresh(items)
 	-- The tapped critter spins on a slow turntable; the selected uid rides on a frame
 	-- attribute so it survives re-syncs without spending a chunk local. First equipped
 	-- (else first owned) is the default pick; cells keep the static thumbnail (a ViewportFrame
@@ -2197,6 +2147,9 @@ local function refreshPets()
 	end
 	renderPreview()
 	for uid, item in items do
+		if not shelfOrder[uid] then
+			continue -- filtered out by the tools strip
+		end
 		local offered = trade and table.find(trade.mine, uid)
 		local name = Rules.petName(Config, item.id)
 		local pet = Rules.pet(Config, item.id)
@@ -2223,7 +2176,7 @@ local function refreshPets()
 				remotes.TradeOffer:FireServer(Rules.toggleOffer(trade.mine, uid))
 			end,
 		})
-		cell.LayoutOrder = if item.equipped then 0 else 1
+		cell.LayoutOrder = shelfOrder[uid] -- worn first, then the strip's sort
 		cell.Parent = pets
 		table.insert(windSways.pets, sway)
 	end
@@ -2235,6 +2188,29 @@ local function refreshPets()
 			.. (if #trade.theirs > 0 then table.concat(trade.theirs, ", ") else "…")
 		confirm.BackgroundColor3 = if trade.confirmed[1] then Color3.new(0.3, 0.8, 0.4) else idle
 	end
+end
+-- Inventory tools (#1209, ui/CritterShelfBar): Equip Best, sort and filter chips, capacity bar.
+do -- scoped: frees top-level local registers (Luau allows 200)
+	local tools = section(petsPanel, 2)
+	local function fire(name: string, ...)
+		sfx.play("click")
+		local event = remotes:FindFirstChild(name) :: RemoteEvent?
+		if event then
+			event:FireServer(...)
+		end
+	end
+	local toolsEnv = { theme = require(ReplicatedStorage.Simulator.Theme), motion = motion }
+	require(script.ui.CritterShelfBar).mount(toolsEnv, {
+		parent = tools,
+		config = Config,
+		phone = Device.read().smallScreen,
+		petOf = Rules.pet,
+		colour = function(rarity: string): string
+			return RewardFx.rarityColour(Config.collection.rarities, rarity)
+		end,
+		fire = fire,
+		refresh = refreshPets,
+	})
 end
 -- Notices stack as paper toasts in the notice slot (#1202, client/ui/Toasts), the most urgent
 -- on top: this player's hatch reveal, a Perfect Pull, spin wins,
@@ -2528,6 +2504,53 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end,
 		})
 		board.frame.Parent = goalsList
+		-- Achievements (#1201): the toast on the FX layer and the log page under the board, both
+		-- from the server's AchievementSync (its stamp map, and the ids new since the last one).
+		local paintLog = (function() -- its own function: no main-chunk registers (#1157)
+			local Achievements = require(ReplicatedStorage.Simulator.Achievements)
+			local tokens, phone =
+				require(ReplicatedStorage.Simulator.Theme), Device.read().smallScreen
+			local rbx = setmetatable({
+				NumberSequence = NumberSequence,
+				NumberSequenceKeypoint = NumberSequenceKeypoint,
+			}, { __index = env.rbx })
+			local log = require(script.ui.AchievementLog).new(
+				{ rbx = rbx, motion = motion, theme = tokens, phone = phone },
+				{ config = Config, rules = Achievements }
+			)
+			log.frame.Parent = goalsList
+			local card = require(script.ui.AchievementCard).new(
+				{ rbx = rbx, motion = motion },
+				{ theme = tokens, rules = Achievements, phone = phone }
+			)
+			card.root.Parent = layers.get("FX")
+			Fit.apply(card.root, Slots.achievement)
+			local toast = require(script.ui.AchievementToast).new({
+				delay = task.delay,
+				chime = function()
+					sfx.play("newKite")
+				end,
+				blocked = function() -- the level-up card holds the screen first
+					local levelUp = layers.get("FX"):FindFirstChild("LevelUp") :: GuiObject?
+					return levelUp ~= nil and levelUp.Visible
+				end,
+			}, card, { rules = Achievements, list = Achievements.list(Config) })
+			local earned: { [string]: number } = {}
+			local function repaint()
+				log.render(earned)
+			end
+			remotes:WaitForChild("AchievementSync").OnClientEvent:Connect(function(map, new)
+				if type(map) ~= "table" or type(new) ~= "table" then
+					return
+				end
+				earned = map
+				toast.push(new)
+				if goalsCard.Visible then
+					repaint()
+				end
+			end)
+			return repaint
+		end)()
 		local function paintGoals()
 			local stats = player:FindFirstChild("leaderstats")
 			local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
@@ -2545,6 +2568,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end
 		button(Rules.SESSION.button, Slots.sessionButton, function()
 			paintGoals()
+			paintLog()
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
 		-- Stamps are noted while the card is shut; it repaints only while open. An egg goal is
@@ -3984,18 +4008,14 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				(title :: any).LayoutOrder = -1
 			end
 			roots.settings = settingsCard
-			-- Codes: the code box lives at the foot of the Perks card; this row jumps straight to it.
+			-- Codes: this row opens the Codes panel (#1211).
 			local codesRow = make("Frame", {
 				Size = UDim2.new(1, 0, 0, 48),
 				BackgroundTransparency = 1,
 				LayoutOrder = 0,
 			}, settingsCard)
 			local codesButton = button(Rules.MENU_TEXT.codes, codesRow, function()
-				Panels.toggle(roots, "perks")
-				task.defer(function()
-					perksList.CanvasPosition = Vector2.new(0, perksList.AbsoluteCanvasSize.Y)
-					codeBox:CaptureFocus()
-				end)
+				Panels.toggle(roots, "codes")
 			end, HUE.perks);
 			(codesButton.Parent :: any).Size = UDim2.fromScale(1, 1) -- device-check: ignore (inside a slot-placed card)
 		end
