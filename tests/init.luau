@@ -105,6 +105,7 @@ local SPECS = {
 	SimulatorAfk = require("./SimulatorAfk.spec"),
 	SimulatorAfkPlace = require("./SimulatorAfkPlace.spec"),
 	SimulatorAfkHud = require("./SimulatorAfkHud.spec"),
+	SimulatorNotifyMe = require("./SimulatorNotifyMe.spec"),
 	SimulatorAfkChips = require("./SimulatorAfkChips.spec"),
 	SimulatorIslandChips = require("./SimulatorIslandChips.spec"),
 	Workshop = require("./Workshop.spec"),
