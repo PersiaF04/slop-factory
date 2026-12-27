@@ -88,6 +88,32 @@ function DuneClient.start(player: Player, remotes: any): any
 		theme = require(ReplicatedStorage.Simulator.Theme),
 		phone = require(ReplicatedStorage.Framework.device.Device).read().smallScreen,
 		motion = motion,
+		surfaced = function() -- "Ride me!" over the nearest thermal for the callout's 10 s
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			local dunes = workspace:FindFirstChild("DuneCloud")
+			local thermals = dunes and dunes:FindFirstChild("Thermals")
+			local best, far = nil, math.huge
+			for _, column in if thermals and root then thermals:GetChildren() else {} do
+				local away = if column:IsA("BasePart")
+					then (column.Position - (root :: any).Position).Magnitude
+					else math.huge
+				if column.Name == "Thermal" and away < far then
+					best, far = column, away
+				end
+			end
+			if best then
+				local sign = Instance.new("BillboardGui")
+				sign.Name, sign.AlwaysOnTop, sign.Adornee = "RideMe", true, best
+				sign.Size = UDim2.fromScale(8, 3) -- Billboard: studs, scaled with distance
+				local words = Instance.new("TextLabel")
+				words.Size, words.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+				words.Text, words.TextScaled = Rules.DUNE_TEXT.rideMe, true -- Billboard sign
+				words.FontFace = Font.new("rbxasset://fonts/families/FredokaOne.json")
+				words.TextColor3, words.TextStrokeTransparency = Color3.new(1, 1, 1), 0
+				words.Parent, sign.Parent = sign, player:WaitForChild("PlayerGui")
+				task.delay(10, sign.Destroy, sign)
+			end
+		end,
 		kite = function(name, label)
 			local PaperUi = require(ReplicatedStorage.Framework.PaperUi)
 			local wrap, b = PaperUi.kiteButton(ui, { name = name, text = label, under = true })
@@ -149,6 +175,28 @@ function DuneClient.start(player: Player, remotes: any): any
 			task.wait(1)
 			hud.tick()
 		end
+	end)
+	-- The Wurm moves locally every frame along the server's own path, only while it erupts; the
+	-- Highlight marks the ring nearest you.
+	local wurm = require(script.Parent.WurmView).new({
+		rbx = rbx,
+		path = require(ReplicatedStorage.Simulator.WurmPath),
+		into = workspace,
+		every = dune.wurm.every,
+		rings = dune.wurm.rings or 4,
+		reach = dune.wurm.reach or 8,
+		lively = motion.enabled,
+		highlight = function()
+			return require(script.Parent.ui.FxPool)
+				.new({ Instance = Instance, motion = motion })
+				.lease("highlight")
+		end,
+	})
+	game:GetService("RunService").RenderStepped:Connect(function()
+		local now = workspace:GetServerTimeNow()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local focus = if root and root:IsA("BasePart") then root.Position else nil
+		wurm.step(now, Rules.wurm(dune, now) == "erupt" and not hud.beaten(), focus)
 	end)
 	return hud
 end
