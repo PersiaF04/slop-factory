@@ -113,6 +113,7 @@ local SPECS = {
 	CritterEgg = require("./CritterEgg.spec"),
 	EventKites = require("./EventKites.spec"),
 	Patchwork = require("./Patchwork.spec"),
+	IslandDress = require("./IslandDress.spec"),
 	PatchworkFlight = require("./PatchworkFlight.spec"),
 	SkyLift = require("./SkyLift.spec"),
 	EventQuests = require("./EventQuests.spec"),
