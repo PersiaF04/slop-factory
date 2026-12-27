@@ -91,6 +91,15 @@ if
 then
 	local dune = (Rules.eventView(Config, "dune") :: any).event
 	local hud = require(script.DuneClient).start(player, remotes)
+	-- Mesa chests glow while full (#1143): a lease-only pool, the same Highlight budget.
+	local still = {
+		enabled = function()
+			return false
+		end,
+	}
+	require(script.WorldGlow).mount(
+		require(script.ui.FxPool).new({ Instance = Instance, motion = still })
+	)
 	-- The Wurm moves locally every frame along the server's own path, only while it erupts.
 	local wurm = require(script.WurmView).new({
 		rbx = {
@@ -210,6 +219,8 @@ local env = {
 }
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
 require(script.WindMotes).mount(motion, Device)
+-- Glows on rare critters and claimable chests (#1143), on FxPool's five Highlights.
+require(script.WorldGlow).mount(env.fx)
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
 -- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,
@@ -428,19 +439,25 @@ end
 -- `section` keeps a refreshed group of rows apart inside one. #852 C dresses each card as
 -- a hanging paper sail — decoration only, so the card and its text never tilt or shift.
 local paperLook = ReplicatedStorage.Simulator:FindFirstChild("KiteTiers") ~= nil
-local cords = {} -- sailDress sway callbacks, one per dressed card
+-- One table, two lists (one top-level local — the chunk is near Luau's 200, see #1157):
+-- cards = sailDress sways per dressed card; pets = CritterCell breath, refilled per refresh.
+local windSways =
+	{ cards = {} :: { (number, number) -> () }, pets = {} :: { (number, number) -> () } }
 -- One loop swings every sail cord on the wind — pull streaks (GustCombo) stir the HUD and
 -- reduced motion stills it live. Cords only: a card's text never moves (#852 C, post-#962).
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local windClock = 0
 		game:GetService("RunService").Heartbeat:Connect(function(dt)
-			if not motion.enabled() or #cords == 0 then
+			if not motion.enabled() or (#windSways.cards == 0 and #windSways.pets == 0) then
 				return
 			end
 			windClock += dt
 			local wind = 0.35 + (player:GetAttribute("GustCombo") or 0) / 24
-			for _, sway in cords do
+			for _, sway in windSways.cards do
+				sway(windClock, wind)
+			end
+			for _, sway in windSways.pets do
 				sway(windClock, wind)
 			end
 		end)
@@ -513,7 +530,7 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 	}, frame)
 	stack(frame)
 	if paperLook then
-		table.insert(cords, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
+		table.insert(windSways.cards, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
 	end
 	card.Parent = layers.get("Panels") -- over the HUD (#1133)
 	return card, frame
@@ -1749,10 +1766,12 @@ end)
 
 -- Index panel: tap a pet to equip or unequip it; during a trade, to offer it or take it back.
 local petsHeading = heading(petsPanel, 0, "Your critters - tap to equip")
-local pets = section(petsPanel, 1)
+-- #1141: one live preview (the epic's single-viewport budget) above the floating grid.
+local petPreview = section(petsPanel, 1)
+local pets = section(petsPanel, 2)
 grid(pets)
 local items, trade, seenSync = {}, nil, false
-local trading = section(petsPanel, 2)
+local trading = section(petsPanel, 3)
 local theirs = make("TextLabel", {
 	Size = UDim2.new(1, 0, 0, 44),
 	TextScaled = true,
@@ -1777,6 +1796,108 @@ local function refreshPets()
 		worn += if item.equipped then 1 else 0
 	end
 	petsHeading.Text = string.format(Rules.HUD_TEXT.equipped, worn, total)
+	-- #1141: floating CritterCells — dupes counted per critter id, breath via windSways.pets.
+	-- Function-local require: keeps CritterCell off the chunk's 200-register budget (#1157).
+	local CritterCell = require(script.ui.CritterCell)
+	local cellEnv = {
+		rbx = env.rbx,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		phone = Device.read().smallScreen,
+		countText = Rules.HUD_TEXT.copies,
+	}
+	local copies: { [string]: number } = {}
+	for _, item in items do
+		copies[item.id] = (copies[item.id] or 0) + 1
+	end
+	table.clear(windSways.pets)
+	-- The tapped critter spins on a slow turntable; the selected uid rides on a frame
+	-- attribute so it survives re-syncs without spending a chunk local. First equipped
+	-- (else first owned) is the default pick; cells keep the static thumbnail (a ViewportFrame
+	-- per cell would blow the single-viewport budget).
+	local petStore = ReplicatedStorage:FindFirstChild("PetMeshes")
+	local orbitSway: ((number, number) -> ())?
+	local previewView: any = nil -- the leased ViewportFrame (env.fx returns it to the pool)
+	local function renderPreview()
+		if orbitSway then -- the old viewport is gone: stop driving its camera
+			local i = table.find(windSways.pets, orbitSway)
+			if i then
+				table.remove(windSways.pets, i)
+			end
+			orbitSway = nil
+		end
+		if previewView then
+			env.fx.release(previewView)
+			previewView = nil
+		end
+		for _, child in petPreview:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local uid = pets:GetAttribute("SelectedUid") :: any
+		if not (uid and items[uid]) then
+			uid = nil
+			for k, it in items do
+				if it.equipped then
+					uid = k
+					break
+				end
+			end
+			uid = uid or next(items)
+		end
+		local item = uid and items[uid]
+		if not item then
+			return
+		end
+		local name = Rules.petName(Config, item.id)
+		local pet = Rules.pet(Config, item.id)
+		local hex = if pet
+			then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
+			else HUE.pets
+		local source = petStore and petStore:FindFirstChild(item.id)
+		local view = source and env.fx.lease("viewport") or nil -- budget: one live viewport
+		if view then
+			for _, c in view:GetChildren() do -- pooled: drop the last model and camera
+				c:Destroy()
+			end
+			view.Size = UDim2.new(0.4, 0, 0, 110)
+			view.BackgroundTransparency = 1
+			view.Parent = petPreview
+			previewView = view
+			local world = make("WorldModel", {}, view)
+			source:Clone().Parent = world
+			local pivot, size = source:GetBoundingBox()
+			local away = math.max(size.X, size.Y, size.Z)
+			local cam = Instance.new("Camera")
+			cam.Parent = view
+			view.CurrentCamera = cam
+			local orbit = function(t: number, _wind: number)
+				local a = t * 0.9
+				cam.CFrame = CFrame.lookAt(
+					pivot.Position + Vector3.new(math.sin(a) * away, away * 0.5, math.cos(a) * away),
+					pivot.Position
+				)
+			end
+			orbitSway = orbit
+			table.insert(windSways.pets, orbit)
+		else
+			local glyph = make("TextLabel", {
+				Size = UDim2.new(1, 0, 0, 110),
+				BackgroundTransparency = 1,
+				TextScaled = true,
+				TextColor3 = Color3.fromHex(hex),
+			}, petPreview)
+			glyph.Text = string.upper(name:sub(1, 1))
+			make("UITextSizeConstraint", { MaxTextSize = 72 }, glyph)
+		end
+		make("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 24),
+			BackgroundTransparency = 1,
+			TextScaled = true,
+			Text = pet and (name .. " · " .. pet.rarity) or name,
+		}, petPreview)
+	end
+	renderPreview()
 	for uid, item in items do
 		local offered = trade and table.find(trade.mine, uid)
 		local name = Rules.petName(Config, item.id)
@@ -1788,21 +1909,25 @@ local function refreshPets()
 			then "Offered"
 			elseif item.equipped then "Equipped"
 			else (pet and pet.rarity or "")
-		tile(
-			pets,
-			if item.equipped then 0 else 1,
-			name,
-			tag,
-			hex,
-			item.equipped or offered ~= nil,
-			function()
+		local cell, sway = CritterCell.new(cellEnv, {
+			name = name,
+			tag = { hex = hex, word = tag },
+			equipped = item.equipped,
+			favourite = item.form ~= nil or item.enchant ~= nil,
+			count = copies[item.id],
+			onTap = function()
+				pets:SetAttribute("SelectedUid", uid)
+				renderPreview()
 				if not trade then
 					remotes.Equip:FireServer(uid, not item.equipped)
 					return
 				end
 				remotes.TradeOffer:FireServer(Rules.toggleOffer(trade.mine, uid))
-			end
-		)
+			end,
+		})
+		cell.LayoutOrder = if item.equipped then 0 else 1
+		cell.Parent = pets
+		table.insert(windSways.pets, sway)
 	end
 	theirs.Visible, confirm.Parent.Visible, cancel.Parent.Visible =
 		trade ~= nil, trade ~= nil, trade ~= nil
@@ -2026,7 +2151,8 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					seen.pets[item.id], seen.hatched = true, seen.hatched + 1
 				end
 				seen.full, seen.egg = seen.hatched >= Config.inventory.capacity, currentEgg()
-				local shown = GoalRail.step(rail, Rules.goals(Config, seen), 0.1)
+				rail.queue = Rules.goals(Config, seen) -- the Goals board reads the whole queue
+				local shown = GoalRail.step(rail, rail.queue, 0.1)
 				railShown = shown
 				for i, slot in slots do
 					local goal = shown[i]
@@ -2052,8 +2178,44 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local goalsCard, goalsList = list(Rules.SESSION.button, HUE.goals)
 		roots.goals = goalsCard
-		local SESSION_ICONS = { "⚡", "🎯", "🌙" }
-		button(Rules.SESSION.button, Slots.sessionButton, function()
+		-- The Goals board (#1178): the goal queue as paper task cards, ready first, with this
+		-- session's finished goals stamped; Go opens the panel to act in (the server decides).
+		local Board = require(ReplicatedStorage.Simulator.GoalBoard)
+		local tracked = Board.new()
+		local board = require(script.ui.GoalCards).new({
+			rbx = {
+				Instance = Instance,
+				UDim2 = UDim2,
+				UDim = UDim,
+				Vector2 = Vector2,
+				Color3 = Color3,
+				Enum = Enum,
+				Font = Font,
+			},
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			motion = motion,
+			phone = Device.read().smallScreen,
+		}, {
+			text = Rules.GOAL_TEXT,
+			icons = require(ReplicatedStorage.Simulator.GoalIcons),
+			bind = function(b, fn)
+				local c = b.Activated:Connect(function()
+					sfx.play("click")
+					fn()
+				end)
+				return function()
+					c:Disconnect()
+				end
+			end,
+			onGo = function(kind)
+				local panel = Board.OPENS[kind]
+				if panel and roots[panel] then
+					Panels.toggle(roots, panel)
+				end
+			end,
+		})
+		board.frame.Parent = goalsList
+		local function paintGoals()
 			local stats = player:FindFirstChild("leaderstats")
 			local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
 			local seen = { balance = if balance then balance.Value else 0, unlocked = {} }
@@ -2066,28 +2228,22 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				Rules.sessionMilestone(Config, seen),
 				Rules.OFFLINE.cap
 			)
-			for _, child in goalsList:GetChildren() do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
-			heading(goalsList, 1, "Next up")
-			for i, goal in railShown do
-				infoRow(
-					goalsList,
-					1 + i,
-					"🏁",
-					`{goal.horizon}: {goal.text}`,
-					HUE.zone,
-					goal.fill
-				)
-			end
-			heading(goalsList, 20, "This session")
-			for i, line in lines do
-				infoRow(goalsList, 20 + i, SESSION_ICONS[i] or "⭐", line, HUE.goals)
-			end
+			board.render(Board.cards(tracked, rail.queue or {}), lines, os.clock())
+		end
+		button(Rules.SESSION.button, Slots.sessionButton, function()
+			paintGoals()
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
+		-- Stamps are noted while the card is shut; it repaints only while open.
+		task.spawn(function()
+			while true do
+				task.wait(0.25)
+				Board.track(tracked, rail.queue or {})
+				if goalsCard.Visible then
+					paintGoals()
+				end
+			end
+		end)
 
 		-- Free daily spin (#295 come-back hooks): earned by a few minutes of play each server day, shown
 		-- with its odds before the tap; the server rolls and pays, the client only asks and celebrates.
@@ -2113,7 +2269,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		for i, prize in prizes do -- "1.2K" over "8%"
 			amounts[i] = `{Rules.abbreviate(prize.amount)}\n{string.match(odds[i], "%S+$")}`
 		end
-		local wheel = require(script.ui.SpinWheel).mount({
+		local paper = { -- the paper-craft wheel and its reveal card share one dependency table
 			rbx = {
 				Instance = Instance,
 				UDim2 = UDim2,
@@ -2129,23 +2285,41 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			Theme = require(ReplicatedStorage.Simulator.Theme),
 			Roulette = require(ReplicatedStorage.Simulator.Roulette),
 			motion = motion,
-			sfx = sfx,
+			phone = Device.read().smallScreen,
 			onStep = function(fn)
 				local c = game:GetService("RunService").PreRender:Connect(fn)
 				return function()
 					c:Disconnect()
 				end
 			end,
+		}
+		local wheel = require(script.ui.SpinWheel).mount({
+			rbx = paper.rbx,
+			tokens = paper.tokens,
+			Theme = paper.Theme,
+			Roulette = paper.Roulette,
+			motion = motion,
+			sfx = sfx,
+			onStep = paper.onStep,
 			wait = task.wait,
 			spawn = task.spawn,
 			clock = os.clock,
 			parent = spinRows,
 			labels = amounts,
-			phone = Device.read().smallScreen,
+			phone = paper.phone,
 			shown = function()
 				return streakPanel.root.Visible
 			end,
 		})
+		-- The prize reveal (#1182) over everything on the FX layer; Collect closes it.
+		paper.layer, paper.Fit, paper.slot, paper.fx = layers.get("FX"), Fit, Slots.panel, env.fx
+		paper.collect = Rules.SPIN_TEXT.collect
+		paper.focus = function(b: GuiObject) -- a pad lands on Collect
+			if Device.read().gamepad then
+				game:GetService("GuiService").SelectedObject = b
+			end
+		end
+		local reveal = require(script.ui.SpinReveal).mount(paper)
 		local function spinWheel(index: number, done: () -> ())
 			spinning = true
 			wheel.spin(index, function()
@@ -2202,22 +2376,25 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					end
 				end
 				spinWheel(index, function()
-					local jackpot = name == prizes[#prizes].name
-					local kind = if jackpot then "wow" else "reward"
+					local big = index >= #prizes - 1 -- the two rarest wedges
 					sfx.play("wheelWin")
-					Feedback.play(
-						gui,
-						"Spin",
-						kind,
-						{ amount = amount, target = spinButton, settings = settings, quiet = true }
-					)
-					local paid = Config.train.currency
-					note(
-						"spin",
-						string.format(Rules.SPIN_TEXT.won, name, Rules.abbreviate(amount), paid),
-						nil,
-						4
-					)
+					reveal.show({
+						title = name,
+						amount = string.format(
+							Rules.SPIN_TEXT.prize,
+							Rules.abbreviate(amount),
+							Config.train.currency
+						),
+						hue = paper.Roulette.colours(paper.tokens, #prizes)[index],
+						big = big,
+					}, function() -- Collect: the counter answers (the server paid on the spin)
+						Feedback.play(gui, "Spin", if big then "wow" else "reward", {
+							amount = amount,
+							target = spinButton,
+							settings = settings,
+							quiet = true,
+						})
+					end)
 				end)
 			end)
 
