@@ -731,7 +731,16 @@ make("UIListLayout", {
 local pills = {}
 local pillFrames = {}
 local staticPill: any = nil -- the event currency's pill (#981): visible only while it runs
+-- A place event's currency (#1017: Spice) is spent only in its own place, whose HUD shows it;
+-- the hub's bar leaves it out so the balances it does show keep 14 pt text on a phone.
+local placeCurrency = {}
+for _, event in (Config :: any).events or {} do
+	placeCurrency[event.currency] = event.place ~= nil
+end
 for i, currency in Config.currencies do
+	if placeCurrency[currency] then
+		continue
+	end
 	local hue = if i == 1 then palette.primary else HUE.pets
 	local pill = make("Frame", {
 		Size = UDim2.new(0.5, -4, 1, 0),
