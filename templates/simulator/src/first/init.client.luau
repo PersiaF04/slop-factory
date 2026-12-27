@@ -14,7 +14,7 @@ local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 local TweenService = game:GetService("TweenService")
 
-local Loading = require(script:WaitForChild("Loading") :: ModuleScript)
+local Loading = require(script:WaitForChild("Loading"))
 
 local ASSET_FOLDERS = { "PetMeshes", "EggMeshes", "KiteMeshes" }
 local reduced = GuiService.ReducedMotionEnabled
@@ -24,19 +24,15 @@ pcall(function()
 	ReplicatedFirst:RemoveDefaultLoadingScreen()
 end)
 
-local screen = Loading.build(
-	{
-		Instance = Instance,
-		UDim2 = UDim2,
-		UDim = UDim,
-		Vector2 = Vector2,
-		Color3 = Color3,
-		ColorSequence = ColorSequence,
-		Enum = Enum,
-	},
-	game.Name,
-	Loading.TIPS[1]
-)
+local screen = Loading.build({
+	Instance = Instance,
+	UDim2 = UDim2,
+	UDim = UDim,
+	Vector2 = Vector2,
+	Color3 = Color3,
+	ColorSequence = ColorSequence,
+	Enum = Enum,
+}, game.Name, Loading.TIPS[1])
 local gui = screen.gui
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
