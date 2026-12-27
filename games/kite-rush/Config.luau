@@ -489,7 +489,7 @@ return {
 				value = 500,
 			},
 			{
-				bonus = 25,
+				bonus = 60,
 				exclusive = true,
 				id = "sunday_sunkite",
 				name = "Seventh Sky Sunkite",
@@ -537,7 +537,7 @@ return {
 	enchant = {
 		currency = "Shards",
 		enchants = {
-			{ bonus = 0.3, cost = 10, id = "breeze", name = "Breeze III" },
+			{ bonus = 5, cost = 10, id = "breeze", name = "Breeze III" },
 			{ bonus = 1, cost = 15, id = "luck", name = "Luck II" },
 			{ cost = 20, id = "giant", name = "Giant Size" },
 		},
@@ -1284,7 +1284,7 @@ return {
 	theme = { accent = "#ffd43b", primary = "#4dabf7" },
 	train = { base = 1, cooldown = 0.2, currency = "Breeze" },
 	uniqueMechanic = "Train wind power to fly kites up eight sky zones, each with its own egg of sky critters",
-	upgrade = { bonus = 0.2, cost = 25, growth = 1.2, name = "Bigger Kite" },
+	upgrade = { bonus = 0.2, cost = 25, growth = 1.15, name = "Bigger Kite" },
 	workshop = {
 		dropChance = 0.1,
 		parts = {
@@ -1372,7 +1372,7 @@ return {
 		{ bonus = 0, cost = 0, id = "meadow", name = "Meadow" },
 		{
 			bonus = 2,
-			cost = 5000,
+			cost = 2000,
 			egg = { cost = 2500, name = "Cliffside Egg" },
 			id = "cliffs",
 			name = "Windy Cliffs",

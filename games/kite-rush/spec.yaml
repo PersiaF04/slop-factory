@@ -41,7 +41,7 @@ train: { currency: Breeze, base: 1, cooldown: 0.2 }
 # (tests/KiteRushPacing.spec.luau).
 zones:
   - { id: meadow, name: Meadow, cost: 0, bonus: 0 }
-  - { id: cliffs, name: Windy Cliffs, cost: 5000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
+  - { id: cliffs, name: Windy Cliffs, cost: 2000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
   - { id: peak, name: Storm Peak, cost: 30000, bonus: 4, egg: { name: Storm Egg, cost: 12000 } }
   - { id: canopy, name: Jelly Canopy, cost: 400000, bonus: 7, scenery: [JellyTree], egg: { name: Jiggle Egg, cost: 12000000 } }
   - { id: reef, name: Spaghetti Reef, cost: 6000000, bonus: 14, scenery: [NoodleCoral, MeatballBoulder], egg: { name: Meatball Egg, cost: 180000000 } }
@@ -186,7 +186,7 @@ collection:
     - { id: the_string, name: The String Itself, rarity: Mythic, value: 5000000, bonus: 32000, zone: final }
     # Gift-only critters (#888): `exclusive` keeps them out of every egg, Sky Rings and the sets.
     - { id: giftwrap_gecko, name: Giftwrap Gecko, rarity: Legendary, value: 500, bonus: 3, exclusive: true }
-    - { id: sunday_sunkite, name: Seventh Sky Sunkite, rarity: Mythic, value: 20000, bonus: 25, exclusive: true }
+    - { id: sunday_sunkite, name: Seventh Sky Sunkite, rarity: Mythic, value: 20000, bonus: 60, exclusive: true }
   # Index milestones (#888): indexing `at` distinct critters pays the milestone's breeze
   # multiplier and extra critter slots; the Index card shows all three with progress.
   milestones:
@@ -256,7 +256,7 @@ fuse:
 enchant:
   currency: Shards
   enchants:
-    - { id: breeze, name: Breeze III, cost: 10, bonus: 0.3 }
+    - { id: breeze, name: Breeze III, cost: 10, bonus: 5 }
     - { id: luck, name: Luck II, cost: 15, bonus: 1 }
     - { id: giant, name: Giant Size, cost: 20 }
 codes:
@@ -283,8 +283,8 @@ playtime:
 spawn:
   orb: { name: 2x Breeze Orb, boost: breeze, seconds: 300, cooldown: 900 }
   potion: { name: 2x Luck Potion, boost: luck, seconds: 300, refill: { currency: Gems, amount: 5 } }
-# Each Bigger Kite adds +20% training; prices climb 20% a level and reset on rebirth.
-upgrade: { name: Bigger Kite, cost: 25, growth: 1.2, bonus: 0.2 }
+# Each Bigger Kite adds +20% training; prices climb 15% a level (R07) and reset on rebirth.
+upgrade: { name: Bigger Kite, cost: 25, growth: 1.15, bonus: 0.2 }
 # Perk tree (#1179): Gems buy permanent perks that survive rebirth, one level at a time; a perk
 # opens once every perk it needs has a level. Two branches (training, luck) rejoin at the top.
 perkTree:
