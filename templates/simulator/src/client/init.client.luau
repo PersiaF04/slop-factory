@@ -277,6 +277,10 @@ local applyHints = function() end -- set once the goal rail and hint exist
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 	sfx.sync()
+	-- #1567: game scripts read the kite flags off the player (the sfxMuted channel's
+	-- convention) — HideKites drops other players' kites, HideOwnKite mine while gliding.
+	player:SetAttribute("HideKites", next.hideKites == true)
+	player:SetAttribute("HideOwnKite", next.hideOwnKite == true)
 	applyHints()
 	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
 		env.access.sync(next)

@@ -823,7 +823,7 @@ local function dress(kite, player, tier)
 		end
 	end
 	rainbow(kite.parts[1], player)
-	model.Parent = workspace
+	model.Parent = if kite.hidden then nil else workspace -- #1567: a re-dress stays hidden
 	kite.model, kite.tier, kite.dragon = model, tier, name == "Sky Dragon"
 end
 
@@ -867,12 +867,16 @@ local function showToast(tier)
 	local id = tier.sound and SoundService:GetAttribute(`sfx_{tier.sound}`)
 		or SoundService:GetAttribute("sfx_newKite")
 	if id and not SoundService:GetAttribute("sfxMuted") then
+		-- #1567: ride the SfxFader bus when the template's Sfx built one, so the toast
+		-- follows the sound-effects slider; the lone output is the pre-bus fallback.
 		local out = SoundService:FindFirstChild("KiteOut") or Instance.new("AudioDeviceOutput")
 		out.Name, out.Parent = "KiteOut", SoundService
 		local player = Instance.new("AudioPlayer")
 		player.Asset = if type(id) == "number" then `rbxassetid://{id}` else id
 		local wire = Instance.new("Wire")
-		wire.SourceInstance, wire.TargetInstance, wire.Parent = player, out, player
+		wire.SourceInstance = player
+		wire.TargetInstance = SoundService:FindFirstChild("SfxFader") or out
+		wire.Parent = player
 		player.Parent = SoundService
 		player:Play()
 		task.delay(4, player.Destroy, player)
@@ -1089,9 +1093,20 @@ Players.PlayerAdded:Connect(track)
 
 RunService.RenderStepped:Connect(function(dt)
 	local t = os.clock()
+	-- #1567: the Settings card's HideKites drops other players' kites entirely and
+	-- HideOwnKite drops mine while it carries me (both mirror off the player's attrs).
+	local hideOthers = me:GetAttribute("HideKites") == true
+	local hideOwn = me:GetAttribute("HideOwnKite") == true
 	for player, kite in kites do
+		local hide = if player == me then hideOwn and gliding else hideOthers
+		if hide ~= (kite.hidden == true) then
+			kite.hidden = hide
+			if kite.model then
+				kite.model.Parent = if hide then nil else workspace
+			end
+		end
 		local root = kite.root
-		if not (root and root.Parent and kite.model and kite.model.Parent) then
+		if not (root and root.Parent and kite.model and (kite.model.Parent or kite.hidden)) then
 			continue
 		end
 		local level = player:GetAttribute("Upgrade") or 0
@@ -1115,6 +1130,9 @@ RunService.RenderStepped:Connect(function(dt)
 		kite.pos = if kite.pos then kite.pos:Lerp(goal, math.min(dt * 3, 1)) else goal
 		if player == me then
 			me:SetAttribute("KiteAt", kite.pos) -- local only: Sky Rings checks it against each ring
+		end
+		if kite.hidden then -- position still tracked for Sky Rings; just not drawn
+			continue
 		end
 		local facing = CFrame.lookAt(kite.pos, root.Position + Vector3.new(0, 4, 0))
 		local body = facing * CFrame.Angles(math.rad(-20), 0, math.rad(math.sin(t * 2 + seed) * 10))
