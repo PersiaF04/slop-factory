@@ -110,11 +110,11 @@ end
 -- without a drop, or under reduced motion.
 function Cutscene.drop(beat: Beat, t: number, reduced: boolean?): number
 	local d = beat.drop
-	if not d or reduced then
-		return 0
+	if d and not reduced then
+		local f = 1 - math.clamp(t / d.time, 0, 1)
+		return d.height * f * f
 	end
-	local f = 1 - math.clamp(t / d.time, 0, 1)
-	return d.height * f * f
+	return 0
 end
 
 -- The letterbox at `t`: 0..1, easing in at the start and out over the end (snapped when reduced).
