@@ -72,7 +72,7 @@ function DefenceServer.start(ctx: any)
 			sync:FireClient(player, api.state())
 		end
 	end)
-	ctx.remote("DefencePlace", { "string", "number" }, function(player, data, uid, dist)
+	ctx.remote("DefencePlace", { "string(0,16)", "number(0,60)" }, function(player, data, uid, dist)
 		local item = data.inventory and data.inventory[uid]
 		if not item or not item.equipped or ctx.held(player, uid) then
 			return -- owned, equipped and not promised to an open trade
@@ -82,7 +82,7 @@ function DefenceServer.start(ctx: any)
 			api.place(player, towerId, dist, level, bonus, uid)
 		end
 	end)
-	ctx.remote("DefenceUpgrade", { "number" }, function(player, _, seq)
+	ctx.remote("DefenceUpgrade", { "integer(1,1000000)" }, function(player, _, seq)
 		api.upgrade(player, seq)
 	end)
 	ctx.remote("DefenceNextWave", {}, function(player, _)

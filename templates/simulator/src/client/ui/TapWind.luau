@@ -19,7 +19,14 @@ local WindTap = require(ReplicatedStorage.Simulator.WindTap)
 
 local TapWind = {}
 
-export type Opts = { button: GuiButton, counter: GuiObject?, currency: string }
+export type Opts = {
+	button: GuiButton,
+	counter: GuiObject?,
+	currency: string,
+	sfx: any?, -- plays `cue` at the streak's rising pitch; nil stays silent
+	camera: any?, -- shakes on a streak; its own reduced-motion gate applies
+	cue: string?, -- the whoosh's cue name (default "slideWhistle")
+}
 
 function TapWind.mount(env: any, o: Opts)
 	local fx, motion, layer = env.fx, env.motion, env.layers.get("FX")
@@ -127,6 +134,14 @@ function TapWind.mount(env: any, o: Opts)
 		WindTap.add(taps, 1, os.clock())
 		swoosh(point())
 		env.kite.tug(WindTap.tug(taps.count)) -- KiteWorld (#1143) owns the string and its gate
+		-- Rapid-tap juice (#888): the streak's whoosh pitches up and the view wobbles; both
+		-- gates stay theirs (sound setting on Sfx, reduced motion inside CameraFx).
+		if o.sfx then
+			o.sfx.play(o.cue or "slideWhistle", WindTap.pitch(taps.count))
+		end
+		if o.camera then
+			o.camera.shake(WindTap.shake(taps.count))
+		end
 	end
 
 	function api.gain(amount: number)
