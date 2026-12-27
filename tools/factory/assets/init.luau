@@ -5,6 +5,7 @@ local Png = require("./png")
 local ElevenLabs = require("./elevenlabs")
 local OpenCloud = require("./opencloud")
 local Plan = require("./plan")
+local PaperTheme = require("../../../templates/simulator/src/shared/Theme")
 
 local Assets = {}
 
@@ -32,6 +33,15 @@ function Assets.make(spec: any, env: Env, request: (any) -> any): any
 		and ElevenLabs.new(env.ELEVENLABS_API_KEY :: string, request)
 
 	for _, image in plan.images do
+		local content = if image.key == "paperPanel"
+			then Png.tornPaper(
+				image.width,
+				image.height,
+				PaperTheme.base.paper,
+				PaperTheme.base.kraft,
+				PaperTheme.base.ink
+			)
+			else Png.themeArt(image.width, image.height, spec.theme.primary, spec.theme.accent)
 		ids[image.key] = if cloud
 			then cloud.upload({
 				assetType = "Decal",
@@ -39,12 +49,7 @@ function Assets.make(spec: any, env: Env, request: (any) -> any): any
 				description = `{image.key} for {spec.name}`,
 				fileName = `{image.key}.png`,
 				contentType = "image/png",
-				content = Png.themeArt(
-					image.width,
-					image.height,
-					spec.theme.primary,
-					spec.theme.accent
-				),
+				content = content,
 			})
 			else 0
 	end
@@ -67,13 +72,22 @@ end
 function Assets.writeBack(specText: string, ids: any): string
 	local start = string.find(specText, Assets.MARKER, 1, true)
 	local base = if start then string.sub(specText, 1, start - 1) else specText .. "\n"
-	local keys = {}
+	local keys, images = {}, {}
 	for key in ids.sfx do
 		table.insert(keys, key)
 	end
+	for key in ids do
+		if key ~= "sfx" then
+			table.insert(images, key)
+		end
+	end
 	table.sort(keys)
-	local lines =
-		{ Assets.MARKER, "assets:", `  icon: {ids.icon}`, `  thumbnail: {ids.thumbnail}`, "  sfx:" }
+	table.sort(images)
+	local lines = { Assets.MARKER, "assets:" }
+	for _, key in images do
+		table.insert(lines, `  {key}: {ids[key]}`)
+	end
+	table.insert(lines, "  sfx:")
 	for _, key in keys do
 		table.insert(lines, `    {key}: {ids.sfx[key]}`)
 	end

@@ -167,4 +167,18 @@ return function(t)
 			end
 		end
 	)
+	-- #1164: the carried kite used to fill the top of the screen. Seen from the default camera
+	-- (about 12 studs behind and 3 above the root, 70° vertical FOV), it stays under the top
+	-- 30% of the screen, where the phone HUD's counters and chips sit, and in front of you.
+	t.test("a carried kite stays in frame below the HUD band, ahead of you", function()
+		for _, scale in { 1, 1.5, 2, 2.4 } do
+			local ahead, side, up = KiteTiers.carry(scale)
+			t.expect(ahead >= 6 and side >= 0, "ahead along the camera")
+			local rise = math.atan((up - 3) / (ahead + 12))
+			local fromCentre = math.tan(rise) / math.tan(math.rad(35)) -- 1 = the screen's top edge
+			t.expect(fromCentre > 0 and fromCentre < 0.4, `scale {scale}: {fromCentre}`)
+		end
+		local old = math.tan(math.atan((9 + 2 * 2 - 3) / (4 + 12))) / math.tan(math.rad(35))
+		t.expect(old > 0.4, "the old overhead pose would fail this")
+	end)
 end

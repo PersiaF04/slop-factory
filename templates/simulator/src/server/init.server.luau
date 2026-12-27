@@ -48,7 +48,6 @@ local RandomPolicy = require(Framework.RandomPolicy)
 local Rebirth = require(Framework.Rebirth)
 local RateLimit = require(Framework.RateLimit)
 local Remote = require(Framework.Remote)
-local RewardFx = require(Framework.RewardFx)
 local Text = require(Framework.Text)
 local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local EventKites = require(ReplicatedStorage.Simulator.EventKites)
@@ -63,6 +62,7 @@ local Social = require(Framework.Social)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
+local PerkTree = require(ReplicatedStorage.Simulator.PerkTree)
 local World = require(script.World)
 local Rush = require(script.Rush)
 local Pinata = require(script.Pinata)
@@ -311,7 +311,11 @@ local eggIsPaid = Rules.isPaid(Config, Config.egg.currency)
 local function luck(player: Player): number
 	return Rules.luck(Config, function(passId)
 		return passes.owns(player, passId)
-	end) + perksOfData(saves.get(player)).eggLuck
+	end) + perksOfData(saves.get(player)).eggLuck + PerkTree.bonus(
+		Config,
+		saves.get(player),
+		"luck"
+	)
 end
 
 -- Live ops: the egg-sized daily streak pays on a ClaimStreak tap (StreakSync out) and
@@ -404,9 +408,11 @@ local live = LiveOps.start({
 		local pet = Rules.grantStreakGift(Config, inventory, data, streak)
 		if pet then -- the remotes are made further down, so look them up by name
 			(remotes:FindFirstChild("InventorySync") :: any):FireClient(player, data.inventory)
-			local toast = Rules.hatchToast(Config, player.DisplayName, pet)
-			local toasts = remotes:FindFirstChild("RewardToast")
-			RewardFx.toast(toasts, Config.collection.rarities, toast)
+			require(script.RarePulls).announce({
+				remote = remotes:FindFirstChild("RewardToast"),
+				rarities = Config.collection.rarities,
+				analytics = analytics,
+			}, player, Rules.hatchToast(Config, player.DisplayName, pet))
 		end
 	end,
 }, remotes)
@@ -678,6 +684,10 @@ task.spawn(function()
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
+				player:SetAttribute("Hatched", saved.hatched or 0) -- the Goals board's egg stamps
+				for _, node in PerkTree.nodes(Config) do -- the perk tree's levels (#1179), for display
+					player:SetAttribute(`Perk_{node.id}`, PerkTree.level(saved, node))
+				end
 				for _, egg in Rules.eggs(Config) do -- each egg's own pity meter
 					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
 					-- What a tap pays now: the shop card's price and affordability (#888)
@@ -877,10 +887,10 @@ local function buy(
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
 			Rules.afterRoll(Config, data, rolled.rarity, eggId)
 		end
-		-- Social proof: every client hears about a pull rarer than the commonest.
-		RewardFx.toast(
-			rewardToast,
-			Config.collection.rarities,
+		-- Social proof: every client's banner hears about a pull rarer than the commonest.
+		require(script.RarePulls).announce(
+			{ remote = rewardToast, rarities = Config.collection.rarities, analytics = analytics },
+			player,
 			Rules.hatchToast(Config, player.DisplayName, id)
 		)
 		moments.mark("hatch", id, player)
@@ -1167,6 +1177,12 @@ end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
 -- The next-buy teaser island floats above spawn (#888, first 60 seconds).
 World.nextIsland(Config, MapKit, rbx, world.root)
+-- Sky depth (#1168): far floating islands and drifting clouds round a hand-built map.
+for _, map in workspace:GetChildren() do
+	if map ~= world.root and map:IsA("Model") and map:FindFirstChild("Zones") then
+		require(script.SkyDepth).dress(map, rbx, MapKit, spec.slug or "simulator", workspace)
+	end
+end
 -- The fuse machine and enchant altar props carry the prompts the client panels open on.
 World.machines(Config, rbx, world.root, Rules.MACHINE_TEXT)
 -- "Go AFK" (#972): when the spec names the island place, the cloud's pad offers the hop.
@@ -1313,8 +1329,11 @@ if spec.event and EventEgg.spec(spec) then
 			return trades.escrowed(player, uid)
 		end,
 		hatched = function(player, data, id)
-			local toast = Rules.hatchToast(Config, player.DisplayName, id)
-			RewardFx.toast(rewardToast, Config.collection.rarities, toast)
+			require(script.RarePulls).announce({
+				remote = rewardToast,
+				rarities = Config.collection.rarities,
+				analytics = analytics,
+			}, player, Rules.hatchToast(Config, player.DisplayName, id))
 			questProgress(player, data, "hatch", 1)
 		end,
 		sync = function(player, data)
@@ -1681,6 +1700,7 @@ if spec.event and spec.event.raid then
 		economy = economy,
 		gainOf = gainOf,
 		progress = questProgress,
+		analytics = analytics,
 	})
 end
 
@@ -2024,6 +2044,33 @@ remote("Upgrade", {}, function(player, data)
 		end
 	end
 end)
+
+-- Perk tree (#1179): the intent names the node, so a repeated tap never buys the next one;
+-- PerkTree.buy checks it is open and charges the spec's currency.
+do -- scoped: frees top-level local registers (Luau allows 200)
+	local perkIds = {}
+	for _, node in PerkTree.nodes(Config) do
+		table.insert(perkIds, node.id)
+	end
+	remote("BuyPerk", { Validate.oneOf(perkIds) }, function(player, data, id)
+		local node = PerkTree.node(Config, id) :: PerkTree.Node
+		local cost = PerkTree.cost(node, PerkTree.level(data, node))
+		if PerkTree.buy(Config, economy, player, data, id) then
+			local currency, level = (Config :: any).perkTree.currency, PerkTree.level(data, node)
+			player:SetAttribute(`Perk_{id}`, level)
+			analytics.economy(
+				player,
+				"Sink",
+				currency,
+				cost,
+				economy:balance(data, currency),
+				"PerkTree",
+				id
+			)
+			analytics.custom(player, "PerkBought", level)
+		end
+	end)
+end
 
 remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
