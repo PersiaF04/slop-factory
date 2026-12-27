@@ -304,6 +304,7 @@ local SPECS = {
 	Benchmarks = require("./Benchmarks.spec"),
 	MarketTrace = require("./MarketTrace.spec"),
 	GoalBoard = require("./GoalBoard.spec"),
+	GoalIcons = require("./GoalIcons.spec"),
 	GoalRail = require("./GoalRail.spec"),
 	Spring = require("./Spring.spec"),
 	StatusScreens = require("./StatusScreens.spec"),
