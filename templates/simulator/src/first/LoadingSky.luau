@@ -1,7 +1,8 @@
 --!strict
 -- The loading screen's parallax sky (#1427): three bands of torn-paper clouds drifting at
--- their own speeds, far bands slower and paler. Built from Frames only (no uploaded art,
--- nothing from the Creator Store); `rbx` is the engine types so the Lune spec builds it.
+-- their own speeds, far bands slower and paler. Each puff is the game's own uploaded
+-- torn-paper cloud (`factory assets`' paperCloud) when its id is set, else rounded Frames
+-- with a shade edge; nothing from the Creator Store. `rbx` is the engine types for the spec.
 
 local LoadingSky = {}
 
@@ -22,7 +23,9 @@ function LoadingSky.drift(speed: number, t: number): number
 end
 
 -- Builds the bands under `parent` and returns them far to near, for the script to drift.
-function LoadingSky.build(rbx: any, parent: any, cloud: any, shade: any): { any }
+-- `image` is the paperCloud asset id; 0 or nil keeps the Frame clouds.
+function LoadingSky.build(rbx: any, parent: any, cloud: any, shade: any, image: number?): { any }
+	local art = if image and image > 0 then `rbxassetid://{image}` else nil
 	local bands = {}
 	for i, layer in LoadingSky.LAYERS do
 		local band = rbx.Instance.new("Frame")
@@ -33,6 +36,17 @@ function LoadingSky.build(rbx: any, parent: any, cloud: any, shade: any): { any 
 		band.ZIndex = i
 		for half = 0, 1 do
 			for j, p in LoadingSky.PUFFS do
+				if art then -- the art carries its own torn edge and kraft rim
+					local puff = rbx.Instance.new("ImageLabel")
+					puff.Name, puff.Image, puff.ScaleType =
+						`Puff{half}{j}`, art, rbx.Enum.ScaleType.Fit
+					puff.AnchorPoint = rbx.Vector2.new(0, 1)
+					puff.Position = rbx.UDim2.fromScale((half + p[1]) / 2, 1)
+					puff.Size = rbx.UDim2.fromScale(p[2] / 2, p[3])
+					puff.BackgroundTransparency, puff.ImageTransparency = 1, layer.alpha
+					puff.ZIndex, puff.Parent = i, band
+					continue
+				end
 				-- The torn edge: a shade sheet peeking under each puff, like cut paper.
 				for k, sheet in { { shade, 0.06 }, { cloud, 0 } } do
 					local puff = rbx.Instance.new("Frame")

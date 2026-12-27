@@ -147,7 +147,8 @@ end
 -- The screen: sky gradient, a torn-paper card (offset shade sheet, ink outline, inset light
 -- stroke), title, tip line, the progress bar with a kite riding its fill, and a hidden
 -- Skip. Returns the ScreenGui and the parts the script animates. `rbx` is the engine types.
-function Loading.build(rbx: any, title: string, tip: string): any
+-- `cloudImage` is the uploaded paperCloud id (the First script's attribute), if any.
+function Loading.build(rbx: any, title: string, tip: string, cloudImage: number?): any
 	local function colour(hex: string)
 		local r = tonumber(hex:sub(2, 3), 16) or 0
 		local g = tonumber(hex:sub(4, 5), 16) or 0
@@ -179,7 +180,7 @@ function Loading.build(rbx: any, title: string, tip: string): any
 	local grad = rbx.Instance.new("UIGradient")
 	grad.Rotation, grad.Color = 90, rbx.ColorSequence.new(colour(P.cloud), colour(P.sky))
 	grad.Parent = sky
-	local clouds = LoadingSky.build(rbx, sky, colour(P.card), colour(P.shade))
+	local clouds = LoadingSky.build(rbx, sky, colour(P.card), colour(P.shade), cloudImage)
 	-- The offset sheet under the card is the paper-stack shadow.
 	local shade = inst("Frame", {
 		Name = "CardShade",

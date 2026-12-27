@@ -97,6 +97,30 @@ return function(t)
 		end
 	)
 
+	t.test(
+		"an uploaded paperCloud id rides on the ReplicatedFirst script; none, no attribute",
+		function()
+			local function project(assets)
+				local spec = { slug = "demo", name = "Demo", assets = assets }
+				return Generate.files("simulator", spec, "games/demo/spec.yaml")["default.project.json"]
+			end
+			local first = '"First": { "$path": "../../templates/simulator/src/first"'
+			t.expect(
+				string.find(
+					project({ paperCloud = 98765432101 }),
+					first .. ', "$attributes": { "paperCloud": 98765432101 } }',
+					1,
+					true
+				)
+			)
+			t.expect(
+				string.find(project({ paperCloud = 0 }), first .. " }", 1, true),
+				"0 is no attribute"
+			)
+			t.expect(string.find(project(nil), first .. " }", 1, true), "no assets, no attribute")
+		end
+	)
+
 	t.test("a game's map/*.rbxm joins Workspace in the generated project", function()
 		local project = Generate.files(
 			"simulator",
