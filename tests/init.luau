@@ -35,6 +35,7 @@ local SPECS = {
 	UiCounter = require("./UiCounter.spec"),
 	ThumbPad = require("./ThumbPad.spec"),
 	UiJumpSkin = require("./UiJumpSkin.spec"),
+	UiCooldownRing = require("./UiCooldownRing.spec"),
 	Store = require("./Store.spec"),
 	Emblems = require("./Emblems.spec"),
 	UiPerkStrings = require("./UiPerkStrings.spec"),
