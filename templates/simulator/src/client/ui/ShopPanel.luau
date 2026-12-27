@@ -50,8 +50,8 @@ function ShopPanel.mount(env: any, o: any)
 	strip.Parent = list.Parent
 
 	local shop = { tab = "upgrades" }
-	local tabs, pages, badges = {}, {}, {}
-	local cards = {} -- card -> { tab, state }; an added node carries its tab as ShopTab
+	local tabs: { [string]: any }, pages: { [string]: any }, badges: { [string]: any } = {}, {}, {}
+	local cards: { [any]: any } = {} -- card -> { tab, state }; an added node carries its tab as ShopTab
 	local function paintTabs()
 		for name, b in tabs do
 			local on = name == shop.tab
