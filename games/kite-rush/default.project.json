@@ -14,6 +14,7 @@
         "CodeDesk": { "$path": "../../templates/simulator/src/shared/CodeDesk.luau" },
         "CoinBurst": { "$path": "../../templates/simulator/src/shared/CoinBurst.luau" },
         "ComboMeter": { "$path": "../../templates/simulator/src/shared/ComboMeter.luau" },
+        "CritterHops": { "$path": "../../templates/simulator/src/shared/CritterHops.luau" },
         "CritterIndex": { "$path": "../../templates/simulator/src/shared/CritterIndex.luau" },
         "CritterPlates": { "$path": "../../templates/simulator/src/shared/CritterPlates.luau" },
         "CritterShelf": { "$path": "../../templates/simulator/src/shared/CritterShelf.luau" },
