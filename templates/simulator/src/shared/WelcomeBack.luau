@@ -24,10 +24,10 @@ WelcomeBack.TEXT = table.freeze({
 	pass = "%s doubles it", -- the stamp's caption: the pass's spec name
 })
 
--- Seconds from the card's open: the count-up runs, the x2 stamp lands and the number counts
--- on to the doubled pay, then the claim button pops. AUTO_CLAIM: the server pays an
--- unclaimed card after this long.
-WelcomeBack.BEATS = table.freeze({ count = 1.1, stamp = 1.25, recount = 0.5, button = 1.3 })
+-- Seconds from the card's open: the Counter starts counting up the pay, the x2 stamp slams
+-- on as it lands and the number counts on to the doubled pay, then the claim button pops
+-- (sooner without a stamp). AUTO_CLAIM: the server pays an unclaimed card after this long.
+WelcomeBack.BEATS = table.freeze({ count = 0.15, stamp = 1.1, button = 0.9, buttonX2 = 1.5 })
 WelcomeBack.AUTO_CLAIM = 45
 WelcomeBack.FACTOR = 2
 
@@ -83,16 +83,6 @@ end
 -- Whether the server should pay a held card the player never claimed.
 function WelcomeBack.due(held: Held, now: number): boolean
 	return now - held.at >= WelcomeBack.AUTO_CLAIM
-end
-
--- The count-up's value `t` seconds into a `span`-second count from `from` to `to`: an ease
--- out, whole numbers, exactly `to` once the span ends (or at once when span is 0).
-function WelcomeBack.countUp(from: number, to: number, t: number, span: number): number
-	if span <= 0 or t >= span then
-		return to
-	end
-	local k = 1 - (1 - math.max(t, 0) / span) ^ 3
-	return math.floor(from + (to - from) * k)
 end
 
 export type Plan = {

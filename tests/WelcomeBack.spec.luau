@@ -1,5 +1,5 @@
 -- WelcomeBack (#1187): the welcome-back card's pure rules — the away time that pays, its
--- duration text, the doubling pass, the server's hold and payout, and the count-up.
+-- duration text, the doubling pass, the server's hold and payout, and the card's plan.
 local WelcomeBack = require("../templates/simulator/src/shared/WelcomeBack")
 
 local OFFLINE = { cap = 8 * 3600, min = 60 }
@@ -45,15 +45,6 @@ return function(t)
 		t.expect(WelcomeBack.payout(plain, true) == 500, "not offered, never doubled")
 		t.expect(not WelcomeBack.due(held, 100 + WelcomeBack.AUTO_CLAIM - 1))
 		t.expect(WelcomeBack.due(held, 100 + WelcomeBack.AUTO_CLAIM))
-	end)
-
-	t.test("the count-up eases out in whole numbers and lands exactly", function()
-		local a, b = WelcomeBack.countUp(0, 1000, 0.2, 1), WelcomeBack.countUp(0, 1000, 0.6, 1)
-		t.expect(a > 200 and b > a and b < 1000, `{a} {b}`)
-		t.expect(a == math.floor(a))
-		t.expect(WelcomeBack.countUp(0, 1000, 1, 1) == 1000)
-		t.expect(WelcomeBack.countUp(500, 1000, 0, 0) == 1000, "reduced motion snaps")
-		t.expect(WelcomeBack.countUp(500, 1000, 0, 0.5) == 500)
 	end)
 
 	t.test("the plan: one Claim, or x2 with the stamp and the pass's caption", function()
