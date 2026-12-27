@@ -26,6 +26,8 @@ function DuneClient.start(player: Player, remotes: any): any
 		Color3 = Color3,
 		Enum = Enum,
 		Font = Font,
+		NumberRange = NumberRange,
+		NumberSequence = NumberSequence,
 		TweenInfo = TweenInfo,
 		ColorSequence = ColorSequence,
 		ColorSequenceKeypoint = ColorSequenceKeypoint,
@@ -65,7 +67,34 @@ function DuneClient.start(player: Player, remotes: any): any
 	local function fit(node: any, at: any, i: number?)
 		Fit.apply(node, at, i)
 	end
+	local wurm: any -- built below, once the HUD is up
+	-- The #1132 FxPool: the ring Highlight, the hit burst and its "-1" pop, inside the budget.
+	local fx = require(script.Parent.ui.FxPool).new({
+		Instance = Instance,
+		motion = motion,
+		rbx = rbx,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		billboards = player:WaitForChild("PlayerGui"),
+		delay = task.delay,
+	})
 	local hud = require(script.Parent.DuneHud).start({
+		hit = function(lost)
+			local now = workspace:GetServerTimeNow()
+			fx.particles(wurm.burst(now), 8)
+			fx.pop(wurm.head, string.format(Rules.DUNE_TEXT.hit, lost))
+			if motion.enabled() then -- a short camera shake, after the camera's own update
+				local RunService = game:GetService("RunService")
+				RunService:BindToRenderStep(
+					"WurmShake",
+					Enum.RenderPriority.Camera.Value + 1,
+					function()
+						local jolt = math.noise(os.clock() * 30) * 0.02
+						workspace.CurrentCamera.CFrame *= CFrame.Angles(jolt, jolt * 0.5, 0)
+					end
+				)
+				task.delay(0.3, RunService.UnbindFromRenderStep, RunService, "WurmShake")
+			end
+		end,
 		keys = function(name, title, key, pad, fn)
 			Actions.bind(ContextActionService, name, {
 				title = title,
@@ -178,7 +207,7 @@ function DuneClient.start(player: Player, remotes: any): any
 	end)
 	-- The Wurm moves locally every frame along the server's own path, only while it erupts; the
 	-- Highlight marks the ring nearest you.
-	local wurm = require(script.Parent.WurmView).new({
+	wurm = require(script.Parent.WurmView).new({
 		rbx = rbx,
 		path = require(ReplicatedStorage.Simulator.WurmPath),
 		into = workspace,
@@ -187,9 +216,7 @@ function DuneClient.start(player: Player, remotes: any): any
 		reach = dune.wurm.reach or 8,
 		lively = motion.enabled,
 		highlight = function()
-			return require(script.Parent.ui.FxPool)
-				.new({ Instance = Instance, motion = motion })
-				.lease("highlight")
+			return fx.lease("highlight")
 		end,
 	})
 	game:GetService("RunService").RenderStepped:Connect(function()

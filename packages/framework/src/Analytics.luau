@@ -55,6 +55,7 @@ Analytics.CUSTOM = {
 	"RaidLost",
 	"LeaderboardViewed",
 	"LeaderboardBest",
+	"PaidRandomRestricted",
 	"WelcomeShown",
 	"WelcomeClaimed",
 	"WelcomeAutoPaid",
