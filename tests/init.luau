@@ -44,6 +44,7 @@ local SPECS = {
 	UiPerkPanel = require("./UiPerkPanel.spec"),
 	UiStoreCard = require("./UiStoreCard.spec"),
 	UiStorePage = require("./UiStorePage.spec"),
+	KiteRushStore = require("./KiteRushStore.spec"),
 	UiCritterCell = require("./UiCritterCell.spec"),
 	UiTicketArt = require("./UiTicketArt.spec"),
 	UiCodeTicket = require("./UiCodeTicket.spec"),
