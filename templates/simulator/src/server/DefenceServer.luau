@@ -13,6 +13,7 @@ local CritterPlates = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.CritterPlates)
 	else require("../shared/CritterPlates")
 local DefenceRun = require("./DefenceRun")
+local DefenceWorld = require("./DefenceWorld")
 
 local DefenceServer = {}
 
@@ -33,6 +34,16 @@ function DefenceServer.start(ctx: any)
 	local Players = game:GetService("Players")
 	local sync = Instance.new("RemoteEvent")
 	sync.Name, sync.Parent = "DefenceSync", ctx.remotes
+	local world = DefenceWorld.build(ctx.rbx, ctx.parent)
+	local free, live = world.pool:GetChildren(), {}
+	local function park(id: number)
+		local body = live[id]
+		if body then
+			live[id] = nil
+			body.CFrame = world.park
+			table.insert(free, body)
+		end
+	end
 	local api, run = DefenceRun.new({
 		players = function()
 			return Players:GetPlayers()
@@ -61,6 +72,20 @@ function DefenceServer.start(ctx: any)
 				player:SetAttribute("DefenceTitle", title)
 			end
 		end,
+		-- A pooled body marches for each live drone; kills and leaks park it again.
+		spawned = function(id, typeId)
+			local body = table.remove(free)
+			if body then
+				local rgb = DefenceWorld.BODIES[typeId] or { 80, 80, 90 }
+				body.Color = ctx.rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+				body.CFrame = ctx.rbx.CFrame.new(
+					DefenceWorld.lane(ctx.rbx, 0) + ctx.rbx.Vector3.new(0, 1.5, 0)
+				)
+				live[id] = body
+			end
+		end,
+		killed = park,
+		leaked = park,
 	})
 	ctx.remote("DefenceJoin", {}, function(player, _)
 		local joined = 0
@@ -78,8 +103,14 @@ function DefenceServer.start(ctx: any)
 			return -- owned, equipped and not promised to an open trade
 		end
 		local towerId, level, bonus = DefenceServer.critter(item, ctx.inventory.collection)
-		if towerId then
-			api.place(player, towerId, dist, level, bonus, uid)
+		if towerId and api.place(player, towerId, dist, level, bonus, uid) then
+			local rgb = DefenceWorld.HUES[towerId]
+			local stand = Instance.new("Part")
+			stand.Name, stand.Anchored, stand.Size =
+				`DefenceTower_{uid}`, true, Vector3.new(4, 6, 4)
+			stand.CFrame = CFrame.new(DefenceWorld.spot(ctx.rbx, dist) + Vector3.new(0, 3, 0))
+			stand.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+			stand.Parent = world.arena
 		end
 	end)
 	ctx.remote("DefenceUpgrade", { "integer(1,1000000)" }, function(player, _, seq)
@@ -92,9 +123,16 @@ function DefenceServer.start(ctx: any)
 		sync:FireClient(player, api.state())
 	end)
 	Players.PlayerRemoving:Connect(api.leave)
-	task.spawn(function() -- 4 Hz sim, a DefenceSync push after every tick
+	task.spawn(function() -- 4 Hz sim: march live bodies, then push DefenceSync
 		while true do
 			api.tick(0.25)
+			for id, enemy in run.enemies do
+				local body = live[id]
+				if body then
+					body.CFrame =
+						CFrame.new(DefenceWorld.lane(ctx.rbx, enemy.d) + Vector3.new(0, 1.5, 0))
+				end
+			end
 			for _, player in Players:GetPlayers() do
 				sync:FireClient(player, api.state())
 			end

@@ -101,6 +101,23 @@ return function(t)
 		t.expect(sfxBus.Volume == 0 and musicBus.Volume == 0, "sliders can fully mute")
 	end)
 
+	t.test("play takes a playback speed and resets it next time (#888 streak pitch)", function()
+		local rbx, ss, made = fakeService({ sfx_slideWhistle = 55 })
+		local sfx = Sfx.new(rbx, ss, function()
+			return { soundEffects = true }
+		end)
+		sfx.play("slideWhistle", 1.5)
+		local player
+		for _, o in made do
+			if o.ClassName == "AudioPlayer" and o.Asset == "rbxassetid://55" then
+				player = o
+			end
+		end
+		t.expect(player ~= nil and player.PlaybackSpeed == 1.5, "the streak's pitch")
+		sfx.play("slideWhistle")
+		t.expect(player ~= nil and player.PlaybackSpeed == 1, "a lone tap plays flat")
+	end)
+
 	t.test("a looping MusicPlayer follows the sfx_music attribute", function()
 		local rbx, ss, made = fakeService({ sfx_music = 777 })
 		Sfx.new(rbx, ss, function()

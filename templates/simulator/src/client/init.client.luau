@@ -1130,6 +1130,8 @@ env.tapWind = require(script.ui.TapWind).mount(env, {
 	button = trainButton,
 	counter = pillFrames[Config.train.currency],
 	currency = Config.train.currency,
+	sfx = sfx,
+	camera = env.camera, -- rapid-tap juice (#888): pitch up + wobble on a streak
 })
 -- Charge ring, power tiers, press sink, Breeze burst and the Auto tag (#1204).
 require(script.ui.TrainCharge).mount(env, {
@@ -2565,7 +2567,9 @@ end
 if Config.social and Config.social.friendBonus then -- the friends boost chip (#1212)
 	-- Drawn as the action column's Friends tile (Persia, 12-27): the chip runs unparented and
 	-- hands the tile its text; a tap on the tile is the chip's own invite.
+	-- The tile is gamepad-selectable only once Roblox says invites can open (Devin, #1562).
 	local friendsTile, chip
+	local invitable = false
 	chip = require(script.ui.FriendsChip).mount({
 		env = env,
 		theme = require(ReplicatedStorage.Simulator.Theme),
@@ -2584,9 +2588,16 @@ if Config.social and Config.social.friendBonus then -- the friends boost chip (#
 				friendsTile = env.stack("friends", text, function()
 					chip.invite()
 				end)
+				friendsTile.button.Selectable = invitable
 			end
 			if friendsTile then
 				friendsTile.label.Text = text
+			end
+		end,
+		onInvite = function(can: boolean)
+			invitable = can
+			if friendsTile then
+				friendsTile.button.Selectable = can
 			end
 		end,
 		phone = Device.read().smallScreen,
@@ -3976,13 +3987,16 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				end
 				local ribbon, tab = event.tick(now)
 				-- Shown again only when the event changes (Persia, 12-26); a raid on top holds its clock.
-				local showRibbon
-				ribbonClock, showRibbon = Rules.ribbonClock(
+				local showRibbon, freshRibbon
+				ribbonClock, showRibbon, freshRibbon = Rules.ribbonClock(
 					ribbonClock,
 					`{ribbon ~= nil}{eventOn}`,
 					now,
 					env.toastTop() == "event"
 				)
+				if freshRibbon then
+					note("event", nil) -- a new phase lifts a dismissal of the last one (#1562)
+				end
 				note("event", if showRibbon then ribbon else nil, tab) -- the HUD wears the event (#1145)
 				local phase, raidLeft = Rules.raid(Config, now)
 				if not eventOn then
@@ -4723,6 +4737,11 @@ if (Config :: any).dive then
 			return settings
 		end,
 	})
+end
+
+-- Critter Defence (#1611): DefenceSync drives the run HUD; the pad's prompt joins.
+if Rules.minigames(Config).defence then
+	require(script.DefenceView).mount(env, remotes, workspace)
 end
 
 local hint = Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- first-minute hints
