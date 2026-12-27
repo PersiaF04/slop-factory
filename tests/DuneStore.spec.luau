@@ -26,7 +26,7 @@ local function rig()
 	}
 	r.store = DuneStore.start({
 		cards = cards,
-		hud = { pill = table.pack },
+		hud = { menu = table.pack },
 		rules = Rules,
 		event = Rules.eventView(Config, "dune").event,
 		slots = {},
