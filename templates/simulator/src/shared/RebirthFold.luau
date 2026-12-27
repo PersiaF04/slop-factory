@@ -67,4 +67,14 @@ function RebirthFold.plan(
 	}
 end
 
+-- The newest spec perk rung (`rebirth.perks`, each { at, ... }) a climb from `from` to `to`
+-- rebirths reached, or nil; the caller words it (Rules.perkLine).
+function RebirthFold.rung(config: any, from: number, to: number): any?
+	local found = nil
+	for _, r in (config.rebirth and config.rebirth.perks) or {} do
+		found = if r.at > from and r.at <= to then r else found
+	end
+	return found
+end
+
 return table.freeze(RebirthFold)

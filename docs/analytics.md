@@ -58,6 +58,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `DailyQuestClaimed` / `WeeklyQuestClaimed` | Simulator: how many of that period's quests are claimed now (1 = first), the quest board's funnel |
 | `PerkBought` | Simulator: the perk tree node's new level after a `BuyPerk` (#1179); the Gems spent log as a `PerkTree` economy sink with the node id as its sku |
 | `ZoneMapOpened` | Simulator: 1 each time the Journey zone map opens (`MapOpen`, rate-limited) |
+| `ZoneGateUnlock` / `ZoneGateTravel` | Simulator: index in the spec of the zone a hub gate's prompt asked to buy, or a prompt or its veil asked to fly to (`GateUsed`, rate-limited, analytics only: `UnlockZone` and `EnterZone` check the save, #1193) |
 | `ZoneMapFlew` | Simulator: index in the spec of an unlocked zone flown to from the map (`MapFly`) |
 | `FriendsInServer` | Simulator: friends in the server the friend boost counts, each time it changes (#1212) |
 | `InvitePrompted` | Simulator: 1 each time the friends chip opens the Roblox invite prompt (`InvitePrompt`, rate-limited) |
