@@ -127,5 +127,11 @@ return function(t)
 			true
 		)
 		t.expect(at and string.find(client, "require(script.DuneHud).start({", at, true), "client")
+		t.expect(
+			string.find(client, 'remotes:WaitForChild("DuneReady"):FireServer()', 1, true),
+			"replay"
+		)
+		local reuse = 'local event = remotes:FindFirstChild(name) or Instance.new("RemoteEvent")'
+		t.expect(string.find(server, reuse, 1, true), "one EventQuestSync, reused")
 	end)
 end

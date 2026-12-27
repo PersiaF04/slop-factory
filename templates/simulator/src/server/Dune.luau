@@ -88,6 +88,18 @@ function Dune.start(deps: Deps): any
 		player:SetAttribute("EventTitle", data.eventTitle)
 		player:SetAttribute("EventHat", data.eventHat)
 		quests.joined(player, data)
+		-- Away time before this visit pays like anywhere else; from now on the visit is online
+		-- time (poll keeps lastSeen current), so the hub never pays it as offline Breeze.
+		local rate = deps.income(player, data) / deps.rules.OFFLINE.trainsPerSecond
+		local away = deps.rules.offline(data, rate, os.time())
+		data.lastSeen = os.time()
+		if away > 0 then
+			deps.economy:apply(
+				player,
+				data,
+				{ currency = config.train.currency, amount = away, reason = "Offline" }
+			)
+		end
 	end
 	-- Thermals and mesa chests: DuneSync tells the HUD what paid ("thermal"/"chest", amount).
 	local sync = deps.event("DuneSync")
@@ -270,6 +282,9 @@ function Dune.start(deps: Deps): any
 		wurm.tick(math.floor(now))
 		for _, player in deps.players:GetPlayers() do
 			local data, seen = deps.saves.get(player), sense(player)
+			if data then
+				data.lastSeen = os.time()
+			end
 			if data and seen then
 				local airborne = seen.floor == rbx.Enum.Material.Air
 				local gliding = deps.rules.gliding(seen.velocity, airborne)
@@ -300,12 +315,27 @@ function Dune.start(deps: Deps): any
 	end)
 
 	-- Training in the wind-storms: flat `earn.perTap` Spice a tap, at most one per train cooldown.
+	-- Only on or over the Dune-Cloud, as the server sees the player: the whole island is the storm.
+	local function inStorm(player: Player): boolean
+		local seen = sense(player)
+		local edge = DuneWorld.SIZE / 2 + 20
+		return seen ~= nil
+			and math.abs(seen.pos.X) <= edge
+			and math.abs(seen.pos.Z) <= edge
+			and seen.pos.Y > -20
+	end
 	deps.remote("DuneTrain", {}, function(player, data)
 		local now = deps.clock()
-		if now - (lastTrain[player] or -math.huge) >= config.train.cooldown then
+		if inStorm(player) and now - (lastTrain[player] or -math.huge) >= config.train.cooldown then
 			lastTrain[player] = now
 			pay(player, data, (event.earn or {}).perTap or 1, "Gameplay")
 		end
+	end)
+	-- The client asks once its listeners are up: the quest card's rows and the Wurm as it is now
+	-- (HP, or already beaten), which a join-time push could reach before anyone listens.
+	deps.remote("DuneReady", {}, function(player, data)
+		quests.joined(player, data)
+		wurmSync:FireClient(player, wurm.state(math.floor(deps.serverNow())))
 	end)
 	-- Back to the start place, as the AFK island's way home.
 	deps.remote("DuneBack", {}, function(player, _data)
