@@ -1372,7 +1372,7 @@ return {
 		{ bonus = 0, cost = 0, id = "meadow", name = "Meadow" },
 		{
 			bonus = 2,
-			cost = 5000,
+			cost = 2000,
 			egg = { cost = 2500, name = "Cliffside Egg" },
 			id = "cliffs",
 			name = "Windy Cliffs",
