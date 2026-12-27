@@ -126,4 +126,17 @@ return function(t)
 		t.expect(string.find(dune, 'chest.box:SetAttribute("Mesa", i)', 1, true), "indexed")
 		t.expect(string.find(dune, '"MesaReady",', 1, true), "MesaReady each poll")
 	end)
+
+	t.test("both places mount WorldGlow on FxPool, reading the servers' ready lists", function()
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local dune = string.find(client, "WorldGlow%).mount%(%s*require%(script%.ui%.FxPool%)")
+		local main = string.find(client, "require(script.WorldGlow).mount(env.fx)", 1, true)
+		t.expect(dune and main and dune < main, "the dune place, then the main one on env.fx")
+		local glow = fs.readFile("templates/simulator/src/client/WorldGlow.luau")
+		t.expect(string.find(glow, 'fx.lease("highlight")', 1, true), "Highlights come from FxPool")
+		t.expect(not string.find(glow, 'Instance.new("Highlight")', 1, true), "never made here")
+		for _, read in { '"MesaReady"', '"ObbyReady"', "EventEgg.collection(Config)", "Glow.swap(" } do
+			t.expect(string.find(glow, read, 1, true), read)
+		end
+	end)
 end
