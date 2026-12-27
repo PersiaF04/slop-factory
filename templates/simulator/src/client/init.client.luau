@@ -1068,6 +1068,16 @@ require(script.ui.TrainCharge).mount(env, {
 	counter = pillFrames[Config.train.currency],
 	config = Config,
 })
+-- Roblox's touch jump button in paper (#1199): the PlayerModule keeps its place and its jumps.
+require(script.ui.JumpSkin).mount({
+	rbx = env.rbx,
+	motion = motion,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	icons = require(ReplicatedStorage.Simulator.Icons),
+	iconArt = require(script.ui.IconArt),
+	pad = require(ReplicatedStorage.Simulator.ThumbPad),
+	root = player:WaitForChild("PlayerGui"),
+})
 -- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
 -- PullStart and a release PullRelease; the server judges the timing on its own clock. While a
 -- gust is in its Perfect window the button says so (Gust.cue, display only). Touch holds the
