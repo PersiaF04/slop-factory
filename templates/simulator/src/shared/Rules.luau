@@ -1645,6 +1645,11 @@ Rules.DUNE_TEXT = {
 -- Spice-Wind thermals: gliding inside a column (within `radius` of its centre, below its top
 -- plus `over`) lifts at `lift` studs/s; the server pays a ride once per `gap` s per column.
 Rules.THERMAL = { lift = 45, over = 12, gap = 8 }
+-- Gliding as the server sees it (#1017): airborne at kite speed, never a walking-pace jump.
+Rules.GLIDE_SPEED = 24 -- studs/s sideways; walking is 16, the smallest kite glides at 36
+function Rules.gliding(velocity: any, airborne: boolean): boolean
+	return airborne and math.sqrt(velocity.X ^ 2 + velocity.Z ^ 2) >= Rules.GLIDE_SPEED
+end
 function Rules.inThermal(pos: any, x: number, z: number, top: number, radius: number): boolean
 	local dx, dz = pos.X - x, pos.Z - z
 	return dx * dx + dz * dz <= radius * radius and pos.Y <= top + Rules.THERMAL.over

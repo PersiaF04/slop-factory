@@ -30,6 +30,9 @@ export type Deps = {
 	wurmPath: any, -- the shared WurmPath module
 	income: (player: Player, data: any) -> number, -- the player's own Breeze per second
 	spawn: (fn: () -> ()) -> (), -- task.spawn: income lookups may yield
+	-- What the server sees of a player: root position and velocity, floor material, and the
+	-- character itself (a new one is a respawn). Reads the character unless a spec injects it.
+	sense: ((player: Player) -> any?)?,
 	eventQuests: any, -- the EventQuests module, run on the dune view by DuneQuests
 	critterEgg: any, -- the CritterEgg module and its EventEgg rules, run on the dune view
 	eventEgg: any,
@@ -115,6 +118,20 @@ function Dune.start(deps: Deps): any
 			end
 		end
 	end
+	local sense: (Player) -> any = deps.sense
+		or function(player: Player): any
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: any
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			return root
+				and humanoid
+				and {
+					pos = root.Position,
+					velocity = root.AssemblyLinearVelocity,
+					floor = humanoid.FloorMaterial,
+					life = character,
+				}
+		end
 	-- The Mega-Wurm: WurmSync pushes its state; its pay lands as Spice plus own-income Breeze.
 	local wurmSync = deps.event("WurmSync")
 	local wurm
@@ -159,20 +176,24 @@ function Dune.start(deps: Deps): any
 	end
 
 	-- Tremors and the no-sand glide run. A tremor halves the walk speed it finds, then restores.
-	local walk: { [Player]: number } = {}
+	local walk: { [Player]: any } = {}
 	local glideStep = nil
 	for _, q in event.quests or {} do
 		glideStep = if q.kind == "sandGlide" then q.id else glideStep
 	end
 	local ground = DuneGround.new({
 		event = event,
+		-- Scales back by the same factor, and only on the humanoid it slowed: a speed change
+		-- meanwhile survives, and a respawned character was never slowed.
 		slow = function(player, factor)
 			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			local was = walk[player]
 			if humanoid and factor then
-				walk[player] = humanoid.WalkSpeed
+				walk[player] = { humanoid = humanoid, factor = factor }
 				humanoid.WalkSpeed *= factor
-			elseif humanoid and walk[player] then
-				humanoid.WalkSpeed = walk[player]
+			elseif was and was.humanoid == humanoid then
+				humanoid.WalkSpeed /= was.factor
+				walk[player] = nil
 			end
 		end,
 		notify = function(player, kind)
@@ -199,9 +220,11 @@ function Dune.start(deps: Deps): any
 		prompt.ObjectText, prompt.ActionText = deps.rules.DUNE_TEXT.mesa, deps.rules.DUNE_TEXT.open
 		prompt.RequiresLineOfSight, prompt.MaxActivationDistance = false, 12
 		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = rbx.Enum.KeyCode.E, rbx.Enum.KeyCode.ButtonX
+		-- Only from beside the chest, as the server sees it.
 		prompt.Triggered:Connect(function(player)
-			local data = deps.saves.get(player)
-			if data then
+			local data, seen, at = deps.saves.get(player), sense(player), chest.CFrame.Position
+			local near = seen and (seen.pos - at).Magnitude <= prompt.MaxActivationDistance + 4
+			if data and near then
 				loot.open(player, data, i)
 			end
 		end)
@@ -239,25 +262,26 @@ function Dune.start(deps: Deps): any
 	end)
 
 	-- One poll of every player (init.server runs it each DuneLoot.POLL s; specs by hand).
+	-- Gliding, as far as the server can tell: airborne and moving at kite speed. A plain jump or
+	-- fall (walking pace sideways) never rides a thermal, hits a ring or runs the no-sand glide.
 	local function poll()
 		local now = deps.serverNow()
 		refreshIncomes(deps.clock())
 		wurm.tick(math.floor(now))
 		for _, player in deps.players:GetPlayers() do
-			local data, character = deps.saves.get(player), player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			if data and root and humanoid then
-				local floor = humanoid.FloorMaterial
-				local airborne = floor == rbx.Enum.Material.Air
-				loot.ride(player, data, root.Position, airborne, deps.clock())
-				local under = if airborne
+			local data, seen = deps.saves.get(player), sense(player)
+			if data and seen then
+				local airborne = seen.floor == rbx.Enum.Material.Air
+				local gliding = deps.rules.gliding(seen.velocity, airborne)
+				loot.ride(player, data, seen.pos, gliding, deps.clock())
+				local under = if gliding
 					then "air"
-					elseif floor == rbx.Enum.Material.Sand then "sand"
+					elseif airborne then "fall"
+					elseif seen.floor == rbx.Enum.Material.Sand then "sand"
 					else "rock"
-				ground.step(player, data, root.Position, under, wurm.live(), deps.clock())
+				ground.step(player, data, seen.pos, under, wurm.live(), deps.clock(), seen.life)
 				if wurm.live() then
-					rings(player, root.Position, airborne, now)
+					rings(player, seen.pos, gliding, now)
 				end
 			end
 		end
