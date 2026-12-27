@@ -704,6 +704,9 @@ function World.race(config: any, MapKit: any, rbx: any, parent: any): any
 	local random = MapKit.random(MapKit.seed(`{config.slug or config.name}/race`))
 	local root = rbx.Instance.new("Model")
 	root.Name, root.Parent = "Race", parent
+	-- Persistent: the client waits on RacePad before it mounts the HUD, and the 1500-stud
+	-- course never streamed in whole under Atomic streaming (#1604), so no HUD appeared.
+	root.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent
 	local pad = rbx.Instance.new("Part")
 	pad.Name, pad.Anchored, pad.Size = "RacePad", true, v(14, 1, 14)
 	pad.CFrame = at(-World.PLAZA / 2 - 12, 0.5, 0)
