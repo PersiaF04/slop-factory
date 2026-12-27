@@ -166,7 +166,7 @@ local train: (Player, any, number?, number?) -> ()
 local onboarding = Onboarding.new({
 	steps = Tour.steps(Config),
 	nextGoal = Tour.nextGoal(Config),
-	rewardSeconds = 10,
+	rewardSeconds = 9,
 }, {
 	analytics = analytics,
 	grant = function(player)
@@ -2678,7 +2678,13 @@ local function onPlayerAdded(player: Player)
 		or inventory:count(data) > 0
 		or economy:balance(data, Config.train.currency) > 0
 	local awayGap = (data.lastSeen or 0) > 0 and (now - data.lastSeen) >= Rules.OFFLINE.min
-	onboarding.start(player, returning, if returning and awayGap then nil else data.tour)
+	local tour = if returning
+			and awayGap
+			and type(data.tour) == "number"
+			and data.tour <= #Tour.steps(Config)
+		then nil
+		else data.tour
+	onboarding.start(player, returning, tour)
 	require(script.Cutscenes).publish(player, data, returning)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
