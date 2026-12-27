@@ -202,6 +202,7 @@ local SPECS = {
 	OddsGate = require("./OddsGate.spec"),
 	OddsBoard = require("./OddsBoard.spec"),
 	UiOddsCard = require("./UiOddsCard.spec"),
+	UiOddsShelf = require("./UiOddsShelf.spec"),
 	Tame = require("./Tame.spec"),
 	TameGoals = require("./TameGoals.spec"),
 	TameHooks = require("./TameHooks.spec"),
