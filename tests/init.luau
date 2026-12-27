@@ -314,6 +314,7 @@ local SPECS = {
 	StatusScreens = require("./StatusScreens.spec"),
 	UiGoalCard = require("./UiGoalCard.spec"),
 	UiGoalCardArt = require("./UiGoalCardArt.spec"),
+	UiGoalCards = require("./UiGoalCards.spec"),
 	UiGate = require("./UiGate.spec"),
 	LeaderboardPanel = require("./LeaderboardPanel.spec"),
 	TrailerRenderSeries = require("./TrailerRenderSeries.spec"),
