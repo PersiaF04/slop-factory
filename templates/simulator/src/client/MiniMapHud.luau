@@ -21,15 +21,16 @@ local MiniMapHud = {}
 
 MiniMapHud.LIFTS = table.freeze({ Thermal = true, Updraft = true }) -- the dune's and the Sky Lift's
 
-function MiniMapHud.mount(env: any, hud: Instance, remotes: Instance)
+-- `slot` places a strip somewhere else on every device: the dune place's own HUD passes its own.
+function MiniMapHud.mount(env: any, hud: Instance, remotes: Instance, slot: any?)
 	local me, read = Players.LocalPlayer, Device.read()
-	local strip = read.touch
+	local strip = slot ~= nil or read.touch
 	local deps = { rbx = env.rbx, theme = Theme, motion = env.motion, text = MiniMap.TEXT }
 	deps.phone = read.smallScreen
 	local view: any = if strip
 		then require(script.Parent.ui.CompassStrip).new(deps)
 		else require(script.Parent.ui.MiniMapCard).new(deps)
-	Fit.apply(view.frame, if strip then Slots.compass else Slots.minimap).Parent = hud
+	Fit.apply(view.frame, slot or (if strip then Slots.compass else Slots.minimap)).Parent = hud
 	local shown = remotes:FindFirstChild("MiniMapShown")
 	if shown and shown:IsA("RemoteEvent") then
 		shown:FireServer(if strip then "strip" else "card")

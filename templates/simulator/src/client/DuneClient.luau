@@ -198,6 +198,13 @@ function DuneClient.start(player: Player, remotes: any): any
 		end,
 		bind = bind,
 	})
+	-- The compass strip (#1200): the dune's thermals and mesa chests on a paper tape, top-right.
+	require(script.Parent.MiniMapHud).mount(
+		{ rbx = rbx, motion = motion },
+		hud.gui,
+		remotes,
+		Slots.duneCompass
+	)
 	remotes:WaitForChild("DuneReady"):FireServer() -- every listener is up: replay the state
 	task.spawn(function()
 		while true do

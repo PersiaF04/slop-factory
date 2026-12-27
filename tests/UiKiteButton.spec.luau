@@ -2,6 +2,7 @@
 local FakeUi = require("./FakeUi")
 local KiteButton = require("../templates/simulator/src/client/ui/KiteButton")
 local Theme = require("../templates/simulator/src/shared/Theme")
+local KiteSail = require("../templates/simulator/src/shared/KiteSail")
 local roblox = require("@lune/roblox")
 local Color3 = roblox.Color3
 
@@ -20,7 +21,8 @@ local function rig()
 	local function sway(_: string, t: number, wind: number): number
 		return t * wind
 	end
-	local deps = { rbx = rbx, motion = motion, theme = Theme, sway = sway, minText = 14 }
+	local deps =
+		{ rbx = rbx, motion = motion, theme = Theme, sail = KiteSail, sway = sway, minText = 14 }
 	local k = KiteButton.new(deps, {
 		name = "Shop",
 		text = "Shop",
@@ -62,5 +64,28 @@ return function(t)
 		k.paint("#ff0000")
 		t.expect(stop(k, 2, "#ff0000"), "the sail's own colour")
 		t.expect(stop(k, 1, Theme.mix("#ff0000", Theme.base.paper, KiteButton.LIFT)), "lifted top")
+	end)
+
+	t.test("disabled: greyed sail, dashed rim built once, faded label, no taps", function()
+		local k, log, made = rig()
+		k.paint("#ff0000")
+		local rim = k.kite:FindFirstChildOfClass("UIStroke")
+		k.setEnabled(false)
+		local c = k.kite:FindFirstChildOfClass("UIGradient").Color.Keypoints[2].Value
+		t.expect(math.abs(c.R - c.G) < 0.25 and c.R < 1, "the hue drains")
+		t.expect(not rim.Enabled and not k.button.Interactable and not k.button.Selectable)
+		t.expect(k.label.TextTransparency == KiteSail.FADE, "a faded label")
+		local frames, shown = FakeUi.all(made, "Frame"), 0
+		for _, f in frames do
+			shown += if f.Name == "Dash" and f.Visible ~= false then 1 else 0
+		end
+		t.expect(shown == KiteSail.DASHES * 4, "the dashed rim")
+		k.button.Activated:Fire()
+		k.setEnabled(false)
+		t.expect(log.taps == 0 and #FakeUi.all(made, "Frame") == #frames, "no taps; built once")
+		k.setEnabled(true)
+		t.expect(stop(k, 2, "#ff0000") and rim.Enabled and k.button.Interactable, "restored")
+		k.button.Activated:Fire()
+		t.expect(log.taps == 1)
 	end)
 end
