@@ -191,6 +191,7 @@ local SPECS = {
 	RandomPolicy = require("./RandomPolicy.spec"),
 	OddsGate = require("./OddsGate.spec"),
 	OddsBoard = require("./OddsBoard.spec"),
+	UiOddsCard = require("./UiOddsCard.spec"),
 	Tame = require("./Tame.spec"),
 	TameGoals = require("./TameGoals.spec"),
 	TameHooks = require("./TameHooks.spec"),
