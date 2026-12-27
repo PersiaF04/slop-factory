@@ -19,6 +19,7 @@ Analytics.CUSTOM = {
 	"OnboardingDone",
 	"OnboardingSkipped",
 	"OnboardingDropOff",
+	"OnboardingSkipButton",
 	"ClipJoin",
 	"Transformed",
 	"RaidCleared",
