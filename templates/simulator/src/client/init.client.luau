@@ -393,6 +393,13 @@ end
 -- same look: a dark card, solid coloured buttons, white text, fixed-height rows.
 local function dress(root: GuiObject, hue: string, row: number?)
 	local function one(node: Instance)
+		local up: Instance? = node
+		while up and up ~= root do
+			if up:GetAttribute("OwnArt") then
+				return -- a component that draws its own art (the streak calendar, #1183)
+			end
+			up = up.Parent
+		end
 		if node:FindFirstAncestor("Roulette") then
 			return -- the prize wheel (#1182) keeps its own paper look
 		elseif node:IsA("TextButton") then
@@ -2261,7 +2268,22 @@ end
 remotes:WaitForChild("StreakSync")
 local streakPanel =
 	StreakPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
-local spinRows = section(streakPanel.root, 100)
+-- The Daily card's body scrolls (#1183): the wheel, then the streak calendar, between the
+-- card's title and event lines (each 34 tall, see dress below), so neither is cut off on a phone.
+local spinRows = section(
+	make("ScrollingFrame", {
+		Name = "DailyBody",
+		Size = UDim2.new(1, 0, 1, -108),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 6,
+		LayoutOrder = 2,
+	}, streakPanel.root),
+	1
+)
 local spinning = false
 local spinButton = button("", spinRows, function()
 	if not spinning then
@@ -3452,32 +3474,24 @@ streakPanel.root.Parent = layers.get("Panels")
 dress(streakPanel.root, HUE.shop, 34)
 streakPanel.root.ZIndex = 10
 roots.daily = streakPanel.root
--- Spin opens on the wheel (#888): title, then the wheel and its button, then the claim and
--- the seven streak days as a 4-wide grid of short cells, so the wheel never falls off the
--- bottom of a 390px-tall phone.
+-- Spin opens on the wheel (#888): title, then the scrolling body (the wheel and its button,
+-- then the streak calendar of #1183: the week as paper tickets, today's claiming on a tap),
+-- then the event line. The panel's own claim button and day lines stay hidden.
 do
-	local dayGrid = make("Frame", {
-		Name = "DayGrid",
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		LayoutOrder = 10,
-	}, streakPanel.root)
-	make("UIGridLayout", {
-		CellSize = UDim2.new(0.25, -4, 0, 22),
-		CellPadding = UDim2.fromOffset(4, 4),
-		SortOrder = Enum.SortOrder.Name,
-	}, dayGrid)
-	local spinOrder = { Title = 1, Claim = 4, Event = 5 }
+	local spinOrder = { Title = 1, Event = 5 }
 	local function place(child: Instance)
 		local fixed = spinOrder[child.Name]
 		if fixed and child:IsA("GuiObject") then
 			child.LayoutOrder = fixed
-		elseif string.match(child.Name, "^Day%d+$") and child:IsA("GuiObject") then
-			child.Parent = dayGrid
+		elseif
+			(child.Name == "Claim" or string.match(child.Name, "^Day%d+$"))
+			and child:IsA("GuiObject")
+		then
+			child.Visible = false
 		end
 	end
-	spinRows.LayoutOrder = 2
+	local body = streakPanel.root:WaitForChild("DailyBody")
+	make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, body)
 	local spinList = streakPanel.root:FindFirstChildOfClass("UIListLayout")
 	if spinList then
 		spinList.SortOrder = Enum.SortOrder.LayoutOrder
@@ -3486,6 +3500,31 @@ do
 		place(child)
 	end
 	streakPanel.root.ChildAdded:Connect(place)
+	local calendar = require(script.ui.StreakCalendar).new(env, {
+		logic = require(ReplicatedStorage.Simulator.StreakCalendar),
+		art = require(script.ui.TicketArt),
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		Font = Font,
+		abbreviate = Rules.abbreviate,
+		phone = Device.read().smallScreen,
+		now = function()
+			return workspace:GetServerTimeNow()
+		end,
+		shown = function()
+			return streakPanel.root.Visible
+		end,
+		tap = function(b: GuiButton, fn: () -> ())
+			b.Activated:Connect(fn)
+		end,
+		claim = function()
+			remotes.ClaimStreak:FireServer()
+		end,
+		delay = function(seconds: number, fn: () -> ())
+			task.delay(seconds, fn)
+		end,
+	})
+	calendar.root.LayoutOrder, calendar.root.Parent = 2, body
+	streakPanel.watch(calendar.set)
 end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
