@@ -193,12 +193,18 @@ local rush = Rush.new(Config, Rules, {
 		winner:SetAttribute("RushAura", expires) -- every client sees the crown (#846)
 	end,
 })
-task.spawn(function()
-	while true do
-		rush.tick(os.time())
-		task.wait(1)
-	end
-end)
+-- The Breeze Rush runs only in the main place: the dune place (#1017) has its own loop, and a
+-- Rush round there would push RushSync and a leaderboard column into a world with no race.
+local duneConfig = Rules.eventView(Config, "dune")
+local inDune = duneConfig ~= nil and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")
+if not inDune then
+	task.spawn(function()
+		while true do
+			rush.tick(os.time())
+			task.wait(1)
+		end
+	end)
+end
 
 -- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
 Accessibility.serve(saves, function(name)
@@ -513,8 +519,7 @@ end
 -- The Spice-Breeze Awakening (#1017): when publish.eventPlaceIds.dune names this place (read
 -- untyped: the CI stub Config lacks it), it runs The Endless Dune-Cloud instead. The hub's map
 -- is dropped; the main game's remotes, world and tick loop stay off.
-local duneConfig = Rules.eventView(Config, "dune")
-if duneConfig and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune") then
+if inDune then
 	for _, child in workspace:GetChildren() do
 		if child:IsA("Model") and string.find(child.Name, "Map$") then
 			child:Destroy()
@@ -537,9 +542,7 @@ if duneConfig and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune") then
 		economy = economy,
 		eventKites = EventKites,
 		remote = remote,
-		teleport = function(placeId, player)
-			game:GetService("TeleportService"):TeleportAsync(placeId, player)
-		end,
+		teleport = teleport,
 		clock = os.clock,
 	})
 	return
