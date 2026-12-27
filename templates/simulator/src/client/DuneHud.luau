@@ -16,6 +16,8 @@ export type Deps = {
 	event: any, -- the dune event: the Wurm's shared clock
 	theme: any, -- shared/Theme: the #1132 paper-craft tokens, fonts and sizes
 	phone: boolean?, -- Device smallScreen: Theme's phone text sizes
+	hit: ((lost: number) -> ())?, -- the Wurm lost HP: ring burst, "-1", flinch and shake
+	surfaced: (() -> ())?, -- the Wurm's first surfacing: point at the nearest thermal
 	motion: any?, -- client/ui/Motion in play: press feedback (specs leave it out)
 	kite: ((name: string, label: string) -> (any, any))?, -- PaperUi.kiteButton in play: wrap, button
 	now: () -> number, -- workspace:GetServerTimeNow()
@@ -118,10 +120,11 @@ function DuneHud.start(deps: Deps): any
 	refresh()
 	local notice = chip("Notice", slots.duneNotice, "paper", "body")
 	notice.Visible = false
-	local shown = 0
-	local function say(line: string)
-		notice.Text.Text, notice.Visible, shown = line, true, 0
+	local shown, hold = 0, 4
+	local function say(line: string, seconds: number?)
+		notice.Text.Text, notice.Visible, shown, hold = line, true, 0, seconds or 4
 	end
+	local told = false -- the how-to callout, once a session, the first time it surfaces
 	-- The Mega-Wurm banner: its countdown from the shared clock, HP and outcome from WurmSync.
 	-- A dark timer chip that becomes the HP bar while the Wurm is up: its Fill is the HP left.
 	local boss, wurm: any =
@@ -135,6 +138,13 @@ function DuneHud.start(deps: Deps): any
 		local phase, left = rules.wurm(deps.event, deps.now())
 		local m, s = left // 60, math.floor(left % 60)
 		local up = phase == "erupt" and wurm.phase ~= "defeated" and (wurm.max or 0) > 0
+		if up and not told then
+			told = true
+			say(text.wurmHow, 10)
+			if deps.surfaced then
+				deps.surfaced()
+			end
+		end
 		fill.Visible = up
 		fill.Size = UDim2.fromScale(if up then math.clamp(wurm.hp / wurm.max, 0, 1) else 0, 1)
 		boss.Text.Text = if phase == "erupt" and wurm.phase == "defeated"
@@ -144,15 +154,26 @@ function DuneHud.start(deps: Deps): any
 			else string.format(text.idle, m, s)
 	end
 	deps.remotes:WaitForChild("WurmSync").OnClientEvent:Connect(function(state: any)
+		local lost = if state.phase == "erupt" and wurm.phase == "erupt"
+			then (wurm.hp or 0) - (state.hp or 0)
+			else 0
 		wurm = state
 		banner()
+		if lost > 0 then -- a ring pass landed: the chip pulses, the client bursts and pops it
+			if deps.motion then
+				deps.motion.scale(boss, "pulse")
+			end
+			if deps.hit then
+				deps.hit(lost)
+			end
+		end
 	end)
 	banner()
 	local armed, back: any = 0, nil -- Back's confirm: seconds left to tap it again
 	-- The notice line breathes for ~4 s; init.client ticks this once a second.
 	local function tick()
 		shown += 1
-		notice.Visible = notice.Visible and shown < 4
+		notice.Visible = notice.Visible and shown < hold
 		armed = math.max(armed - 1, 0)
 		if armed == 0 and back then
 			back.Text = text.backShort

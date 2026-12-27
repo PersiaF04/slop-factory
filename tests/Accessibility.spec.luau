@@ -218,6 +218,25 @@ return function(t)
 		end
 	)
 
+	t.test(
+		"kite views: show by default, only their own modes, never another key's (#1170)",
+		function()
+			local d = Accessibility.defaults()
+			t.expect(d.otherKites == "show" and d.myKite == "show")
+			t.expect(Accessibility.get({ settings = { effects = "lite" } }).otherKites == "show")
+			local data = { settings = Accessibility.defaults() }
+			t.expect(
+				Accessibility.set(data, "otherKites", "hide") and data.settings.otherKites == "hide"
+			)
+			t.expect(Accessibility.set(data, "myKite", "faded") and data.settings.myKite == "faded")
+			t.expect(not Accessibility.set(data, "myKite", "hide"), "your own kite never hides")
+			t.expect(not Accessibility.set(data, "otherKites", true))
+			t.expect(not Accessibility.set(data, "effects", "hide"), "no kite mode for effects")
+			t.expect(data.settings.otherKites == "hide" and data.settings.myKite == "faded")
+			t.expect(#AccessibilityPanel.rows(d, AccessibilityPanel.STRINGS) == 5, "no panel rows")
+		end
+	)
+
 	t.test("serve: onSet hears each accepted change only (#1196)", function()
 		local events, heard, data = {}, {}, { settings = Accessibility.defaults() }
 		local alice = player(1)
