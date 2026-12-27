@@ -125,13 +125,22 @@ function CritterIndex.pages(config: any, inventory: { [any]: any }?): { Page }
 	return pages :: any
 end
 
--- The whole collection's count for the book's header: found and total over every page.
-function CritterIndex.totals(pages: { Page }): (number, number)
+-- The book's header: the whole collection's found/total over every page (Gifts included), its
+-- chip text, the bar's fill fraction, and whether everything is found (the bar turns green).
+export type Header = { found: number, total: number, text: string, fill: number, done: boolean }
+
+function CritterIndex.header(pages: { Page }): Header
 	local found, total = 0, 0
 	for _, page in pages do
 		found, total = found + page.found, total + page.total
 	end
-	return found, total
+	return {
+		found = found,
+		total = total,
+		text = string.format(CritterIndex.TEXT.collected, found, total),
+		fill = found / math.max(1, total),
+		done = total > 0 and found >= total,
+	}
 end
 
 -- Complete zone pages (Gifts never counts: a gift is not a hatch goal). No sort or tables per
