@@ -2584,9 +2584,32 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end
 			renderJourney()
 		end)
+		local map: any = nil -- #1181: Journey opens the zone map (built on first open)
 		button(Rules.HUD_TEXT.journey, Slots.journeyButton, function()
-			Panels.toggle(roots, "journey")
-			renderJourney()
+			map = map
+				or require(script.ui.JourneyMap).mount({
+					config = Config,
+					rules = Rules,
+					map = require(ReplicatedStorage.Simulator.ZoneMap),
+					theme = require(ReplicatedStorage.Simulator.Theme),
+					env = env,
+					phone = Device.read().smallScreen,
+					pad = Device.read().gamepad,
+					player = player,
+					remotes = remotes,
+					place = function(card)
+						Fit.apply(card, Slots.panel)
+					end,
+					have = function()
+						return have(Config.train.currency)
+					end,
+					roots = roots,
+					onRewards = function()
+						Panels.toggle(roots, "journey")
+						renderJourney()
+					end,
+				})
+			Panels.toggle(roots, "map")
 		end, HUE.zone)
 		renderJourney()
 	end
