@@ -9,9 +9,10 @@ local Rules = require("../templates/simulator/src/shared/Rules")
 local Slots = require("../templates/simulator/src/shared/Slots")
 local Theme = require("../templates/simulator/src/shared/Theme")
 
-local function rig()
+local function rig(startAt: number?)
 	local r = { fired = {}, taps = {}, spice = 1234, into = roblox.Instance.new("Folder") }
-	r.syncs, r.now, r.keys, r.worn, r.pointed, r.hits = {}, 0, {}, {}, 0, {}
+	r.syncs, r.now, r.keys, r.worn, r.pointed, r.hits = {}, startAt or 0, {}, {}, 0, {}
+	r.roars = 0
 	local remotes = {
 		WaitForChild = function(_, name)
 			return {
@@ -53,6 +54,9 @@ local function rig()
 		end,
 		surfaced = function()
 			r.pointed += 1
+		end,
+		roar = function()
+			r.roars += 1
 		end,
 		hit = function(lost)
 			table.insert(r.hits, lost)
@@ -129,6 +133,22 @@ return function(t)
 		r.now = 1800 * 10 + 300
 		r.hud.tick()
 		t.expect(boss.Text.Text == "Mega-Wurm in 25:00", boss.Text.Text)
+	end)
+	t.test("the Wurm roars once as each eruption starts, not on a join into one", function()
+		local r = rig(1800 * 10 + 70) -- booted mid-eruption: the clock never turned for us
+		r.syncs.WurmSync({ phase = "erupt", hp = 30, max = 36 })
+		t.expect(r.roars == 0, "no roar on the banner's first sight of an eruption")
+		r.now = 1800 * 10 + 300
+		r.hud.tick() -- it dove back under
+		r.now = 1800 * 11 + 30 -- rumbling again
+		r.hud.tick()
+		t.expect(r.roars == 0, "the rumble warns silently")
+		r.now = 1800 * 11 + 60 -- surfacing now
+		r.hud.tick()
+		t.expect(r.roars == 1, "one bellow as it surfaces")
+		r.hud.tick()
+		r.hud.tick()
+		t.expect(r.roars == 1, "and not again while it stays up")
 	end)
 	t.test("the notice line steps out after a few seconds", function()
 		local r = rig()
