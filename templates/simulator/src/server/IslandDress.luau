@@ -1,8 +1,10 @@
 --!strict
 -- Island dressing (#1168): layered, irregular rock cliffs under a hand-built island's grass rim
 -- and waterfalls spilling off its edges, so the floating islands read as rock with depth rather
--- than flat discs. `plan` is pure and seeded (Lune specs); the dressing goes inside the island's
--- own model, so the Patchwork Sky tilts it with the island and its undo puts it back.
+-- than flat discs. `plan` is pure and seeded (Lune specs); `build` puts it in a `Dress` model
+-- inside the island, so the Patchwork Sky tilts it with the island and its undo puts it back.
+local Landmarks = require("./Landmarks")
+
 local IslandDress = {}
 
 -- Each cliff band: studs in from the rim, studs below the grass top, and its slab height. The
@@ -15,7 +17,8 @@ IslandDress.TIERS = {
 IslandDress.SAMPLES = 24 -- slabs per band round an island; the hub (it has the spawns) gets more
 IslandDress.HUB_SAMPLES = 36
 IslandDress.FALLS = 2 -- waterfalls per island
-IslandDress.FALL = { width = 14, height = 70, stream = 24 }
+-- `out`: studs past the rim, clear of the top band's slabs (they reach ~4 out, leaning).
+IslandDress.FALL = { width = 14, height = 70, stream = 24, out = 7 }
 IslandDress.CLEAR = 35 -- degrees: no waterfall this near the heading of another island's bridge
 IslandDress.ROCK = { { 132, 116, 100 }, { 108, 96, 88 }, { 86, 78, 74 } } -- per band, top lightest
 IslandDress.WATER = { 132, 206, 250 }
@@ -112,10 +115,108 @@ function IslandDress.plan(
 	for f = 0, math.min(IslandDress.FALLS, #open) - 1 do
 		local edge = open[(first + math.floor(f * #open / IslandDress.FALLS)) % #open + 1]
 		local x, z = math.cos(edge.angle), math.sin(edge.angle)
-		local at = edge.reach + 0.5
+		local at = edge.reach + IslandDress.FALL.out
 		table.insert(falls, { angle = edge.angle, x = c.x + x * at, z = c.z + z * at, top = top })
 	end
 	return { cliffs = cliffs, falls = falls }
+end
+
+-- Builds a plan into `island` as Dress/Cliffs and Dress/Waterfalls; decor only, so no collision.
+function IslandDress.build(plan: Plan, rbx: any, island: any): any
+	local v, cf = rbx.Vector3.new, rbx.CFrame
+	local function model(name: string, into: any): any
+		local m = rbx.Instance.new("Model")
+		m.Name, m.Parent = name, into
+		return m
+	end
+	local function part(into: any, name: string, size: any, at: any, rgb: { number }): any
+		local p = rbx.Instance.new("Part")
+		p.Name, p.Anchored, p.Size, p.CFrame = name, true, size, at
+		p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = false, false, false, false
+		p.Color = rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		p.TopSurface, p.BottomSurface = rbx.Enum.SurfaceType.Smooth, rbx.Enum.SurfaceType.Smooth
+		p.Parent = into
+		return p
+	end
+	local function facing(x: number, y: number, z: number, angle: number): any
+		return cf.new(x, y, z) * cf.Angles(0, -angle - math.pi / 2, 0) -- LookVector points out
+	end
+	local dress = model("Dress", island)
+	local cliffs, falls = model("Cliffs", dress), model("Waterfalls", dress)
+	for _, s in plan.cliffs do
+		local tier = IslandDress.TIERS[s.tier]
+		local at = facing(s.x, s.y, s.z, s.angle) * cf.Angles(math.rad(s.lean), 0, 0)
+		local slab =
+			part(cliffs, "Cliff", v(s.width, s.height, tier.depth), at, IslandDress.ROCK[s.tier])
+		slab.Material = rbx.Enum.Material.Slate
+	end
+	local w = IslandDress.FALL
+	for i, f in plan.falls do
+		local fall = model(`Waterfall_{i}`, falls)
+		local edge = facing(f.x, f.top, f.z, f.angle)
+		local sheet = part(
+			fall,
+			"Sheet",
+			v(w.width, w.height, 1),
+			edge * cf.new(0, -w.height / 2, -0.5),
+			IslandDress.WATER
+		)
+		sheet.Material, sheet.Transparency = rbx.Enum.Material.Glass, 0.25
+		local stream = edge * cf.new(0, 0.15, w.stream / 2)
+		part(fall, "Stream", v(w.width * 0.8, 0.3, w.stream), stream, IslandDress.WATER).Material =
+			rbx.Enum.Material.Glass
+		local mist =
+			part(fall, "Mist", v(1, 1, 1), edge * cf.new(0, -w.height, -1), IslandDress.WATER)
+		mist.Transparency = 1
+		local spray = rbx.Instance.new("ParticleEmitter")
+		spray.Rate, spray.Lifetime, spray.Speed =
+			4, rbx.NumberRange.new(2, 3), rbx.NumberRange.new(2)
+		spray.Size, spray.Transparency = rbx.NumberSequence.new(10), rbx.NumberSequence.new(0.6)
+		spray.Texture = "rbxasset://textures/particles/smoke_main.dds" -- soft spray, not sparkles
+		spray.Parent = mist
+	end
+	return dress
+end
+
+-- Dresses every island Model in `zones`, each seeded from the game's slug and its name. `also`
+-- are more bridge ends to keep waterfalls off (the arcade plaza's, beside a hand-built map).
+function IslandDress.dress(
+	zones: any,
+	rbx: any,
+	MapKit: any,
+	slug: string,
+	also: { { x: number, z: number } }?
+): number
+	local islands, centres = {}, {}
+	for _, island in zones:GetChildren() do
+		local discs = island:IsA("Model") and IslandDress.discs(island)
+		if discs and #discs > 0 then
+			table.insert(islands, { model = island, discs = discs })
+			table.insert(centres, { x = discs[1].x, z = discs[1].z })
+		end
+	end
+	local parts = 0
+	for i, island in islands do
+		local others = table.clone(centres)
+		table.remove(others, i)
+		table.move(also or {}, 1, #(also or {}), #others + 1, others)
+		local hub = island.model:FindFirstChildWhichIsA("SpawnLocation", true) ~= nil
+		local random = MapKit.random(MapKit.seed(`{slug}/{island.model.Name}`))
+		local samples = if hub then IslandDress.HUB_SAMPLES else IslandDress.SAMPLES
+		local plan = IslandDress.plan(island.discs, others, random, samples)
+		local dress = IslandDress.build(plan, rbx, island.model)
+		-- Windmills and stalls (#1168) on grass left open, the waterfalls' streams included.
+		local blocked = Landmarks.blocked(island.model, island.discs[1].top)
+		local kinds = if hub then Landmarks.HUB else Landmarks.ISLAND
+		local pieces =
+			Landmarks.plan(island.discs, IslandDress.reach, blocked, others, random, kinds)
+		local sails = Landmarks.SAILS[(i - 1) % #Landmarks.SAILS + 1]
+		for _, part in Landmarks.build(pieces, rbx, dress, sails):GetDescendants() do
+			parts += if part:IsA("BasePart") then 1 else 0
+		end
+		parts += #plan.cliffs + 3 * #plan.falls
+	end
+	return parts
 end
 
 return IslandDress
