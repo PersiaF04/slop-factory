@@ -28,7 +28,7 @@ export type Deps = {
 
 -- Centre the jump button under the right-hand tile column (Persia, 12-27).
 local function align(deps: Deps, button: any)
-	local spawn, wait = deps.spawn, deps.wait
+	local spawn: any, wait: any = deps.spawn, deps.wait -- luau-lsp keeps any? past the guard
 	if not (spawn and wait) then
 		return
 	end
