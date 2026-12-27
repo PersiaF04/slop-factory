@@ -50,7 +50,7 @@ function Store.emblem(config: any, item: any): string
 	end
 	for key, emblem in string.gmatch(PERKS, "(%a+)=(%a+)") do
 		if perk[key] then
-			return emblem
+			return emblem :: string
 		end
 	end
 	if grant.currency then
@@ -69,7 +69,7 @@ function Store.entries(config: any): { Entry }
 			local isPass, id = group[2], item.id or 0
 			local boost = (item.grant or {}).action == "boost"
 			local shelf = if isPass then "passes" elseif boost then "boosts" else "packs"
-			table.insert(out, {
+			local e: Entry = {
 				key = #out + 1,
 				kind = if isPass then "pass" else "product",
 				id = id,
@@ -81,7 +81,8 @@ function Store.entries(config: any): { Entry }
 				shelf = shelf,
 				emblem = Store.emblem(config, item),
 				item = item,
-			})
+			}
+			table.insert(out, e)
 		end
 	end
 	return out
