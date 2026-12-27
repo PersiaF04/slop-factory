@@ -3,9 +3,10 @@
 -- element. The client places each through Fit.apply, and the scorecard's Devices item
 -- (#295) lays them out at phone portrait and landscape, tablet, laptop and console. Every slot
 -- declares its longest line (`text`: characters, lines), so Fit fails CI when one clips or
--- overlaps another (#722). The middle stays clear for the character (#778): balances and
--- progress along the top, one full-width goal line, four menus in a left column, Rebirth on
--- the right, and Train at the bottom. Open cards and pop-ups are overlays drawn on top.
+-- overlaps another (#722). The middle stays clear for the character (#778), and the #1133
+-- phone layout keeps the thumb zones free: counters top-left, one full-width goal line, the
+-- menu rail on the left edge, Rebirth and Train on the right with Train above the jump button,
+-- Quests and Journey low in the middle. Open cards and pop-ups are overlays drawn on top.
 
 local function slot(
 	w: number,
@@ -36,12 +37,18 @@ local function menu(i: number): any
 	return tap(0.2, 0.145, 0.12, 0.49 + (i - 1) * 0.16, 8) -- "Critters"
 end
 
+-- Train hangs from its bottom-right corner at 0.7 of the safe area: clear of the jump button
+-- on every touch screen (tests/SimulatorLayout.spec.luau models it).
+local train = slot(0.26, 0.16, 1, 0.7, 1, 1, 5)
+train.tap = true
+
 -- The goal line: one goal, the next thing to do (GoalRail shows the first of its slots).
 local goals = slot(0.6, 0.058, 0.5, 0.286, 0.5, 0, 26) -- "Buy Bigger Kite Lv 16"; the fill shows progress
 goals.step, goals.count = { 0, 0.065 }, 1
 
--- The open menu card and the zone pop-up draw over the HUD and share the front.
-local panel = slot(0.92, 0.8, 0.5, 0.52, 0.5, 0.5, 30)
+-- The open menu card and the zone pop-up draw over the HUD and share the front. A card is
+-- 0.92 of the safe area (client/ui/Layers.PANEL, capped at 520 px) and scrolls when short.
+local panel = slot(0.92, 0.92, 0.5, 0.5, 0.5, 0.5, 30)
 panel.overlay, panel.group = true, "front"
 local unlock = slot(0.6, 0.15, 0.5, 0.3, 0.5, 0.5, 20) -- "Windy Cliffs x2"
 unlock.overlay, unlock.group = true, "front"
@@ -90,7 +97,7 @@ return {
 	bar = slot(0.64, 0.058, 0.02, 0.107, 0, 0, 27), -- "1.2K Breeze 12 Gems 3 Shards"
 	journey = slot(0.4, 0.06, 0.78, 0.02, 0.5, 0, 17), -- "Windy Cliffs 72%"
 	-- Friend-multiplier chip (#888): over Combo beside Train — both are the multipliers.
-	friend = slot(0.28, 0.07, 0.84, 0.9, 0.5, 1, 9), -- "+20% (2)"
+	friend = slot(0.24, 0.07, 0.73, 0.62, 1, 1, 9), -- "+20% (2)"
 	level = slot(0.45, 0.085, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": top, wide; taller for the bow tail under the text (#852)
 	-- One at a time: reveal, rare pulls, spin, away, daily, Gust Hour. A short pill, not a
 	-- full-width bar, so it leaves the middle of the screen to the character.
@@ -106,19 +113,19 @@ return {
 	sessionButton = menu(3),
 	perksButton = menu(4),
 	rebirthButton = tap(0.2, 0.145, 0.89, 0.49, 8),
-	-- The quests card's opener: Rebirth's column keeps the left column at four (#849).
-	presentButton = tap(0.2, 0.145, 0.89, 0.65, 8), -- "🎁 Quests"
-	-- The Sky Journey card's opener (#852 lane E): third in Rebirth's column, still clear of
-	-- the combo pill beside Train.
-	journeyButton = tap(0.2, 0.145, 0.89, 0.81, 8), -- "🪁 Journey"
+	-- The quests card's opener (#849) and the Sky Journey card's (#852 lane E): a low pair in
+	-- the middle, between the joystick and the jump button (#1133).
+	presentButton = tap(0.22, 0.145, 0.38, 0.98, 9), -- "🎁 Quests"
+	journeyButton = tap(0.22, 0.145, 0.62, 0.98, 9), -- "🪁 Journey"
 	panel = panel,
 	unlock = unlock,
 	rushBoard = rushBoard,
 	raceLine = raceLine,
 	toast = toast,
 	tangleBar = tangleBar,
-	train = tap(0.26, 0.16, 0.5, 1, 5),
-	combo = slot(0.28, 0.08, 0.84, 1, 0.5, 1, 9), -- "Combo x25", beside Train
+	-- Train: bottom-right, ABOVE the touch jump button (#1133), hung from its bottom-right.
+	train = train,
+	combo = slot(0.24, 0.07, 0.73, 0.7, 1, 1, 9), -- "Combo x25", beside Train
 	afkNotice = afkNotice,
 	afkClock = afkClock,
 	afkChest = afkChest,
