@@ -1807,7 +1807,8 @@ refreshPrices = function()
 		)}%`
 	price(upgradeItem, Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0), balance)
 	local shownEgg = currentEgg()
-	price(eggItem, shownEgg.cost, have(shownEgg.currency or Config.egg.currency))
+	local eggCost = player:GetAttribute(`EggCost_{shownEgg.id}`) or shownEgg.cost -- first-hatch price
+	price(eggItem, eggCost, have(shownEgg.currency or Config.egg.currency))
 	for _, z in zoneItems do -- owned says Go; a zone the server wants rebirths for is locked
 		z.item.card({
 			cost = z.zone.cost,
@@ -1890,7 +1891,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			loaded = true
 		end)
 		player.AttributeChanged:Connect(function(name)
-			if name:sub(1, 5) == "Zone_" or name == "Rebirths" then
+			if name:sub(1, 5) == "Zone_" or name == "Rebirths" or name:sub(1, 8) == "EggCost_" then
 				refreshPrices()
 			end
 			if name:sub(1, 5) == "Zone_" and player:GetAttribute(name) == true then
@@ -2385,15 +2386,23 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
 		-- Stamps are noted while the card is shut; it repaints only while open. An egg goal is
-		-- stamped when the save's hatch count rises, not when a gift critter moves its id on.
+		-- stamped when the server tags a hatch (HatchedEgg = "<egg>:<count>", new each hatch and
+		-- unset on join), never when a gift critter moves its id on. It names the egg that
+		-- hatched, since Auto Hatch can keep opening another zone's.
 		task.spawn(function()
-			local hatchedWas: number? = nil
+			local seenHatch: string? = nil
 			while true do
 				task.wait(0.25)
-				local hatched = player:GetAttribute("Hatched")
-				local rose = if hatched and hatchedWas then hatched - hatchedWas else 0
-				hatchedWas = hatched or hatchedWas
-				Board.track(tracked, rail.queue or {}, { egg = rose })
+				local hatch, reported = player:GetAttribute("HatchedEgg"), {}
+				if type(hatch) == "string" and hatch ~= seenHatch then
+					seenHatch = hatch
+					for _, eggDef in Rules.eggs(Config) do
+						if eggDef.id == string.match(hatch, "^(.*):%d+$") then
+							reported.egg = string.format(Rules.GOAL_TEXT.egg, eggDef.name)
+						end
+					end
+				end
+				Board.track(tracked, rail.queue or {}, reported)
 				if goalsCard.Visible then
 					paintGoals()
 				end
