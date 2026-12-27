@@ -98,8 +98,17 @@ function TourPointer.mount(env: any, o: Opts)
 		local target = found :: GuiObject
 		local function place()
 			local at, size = target.AbsolutePosition - layer.AbsolutePosition, target.AbsoluteSize
-			local p =
-				Tour.place({ x = at.X, y = at.Y, w = size.X, h = size.Y }, layer.AbsoluteSize.Y)
+			if size.X <= 0 or size.Y <= 0 or layer.AbsoluteSize.Y <= 0 then
+				box.Visible, ring.Visible = false, false
+				return
+			end
+			box.Visible, ring.Visible = true, true
+			local p = Tour.place(
+				{ x = at.X, y = at.Y, w = size.X, h = size.Y },
+				layer.AbsoluteSize.Y,
+				layer.AbsoluteSize.X,
+				math.max(box.AbsoluteSize.X / 2, 24)
+			)
 			local reach = TourPointer.TIP * box.AbsoluteSize.Y * (if p.down then -1 else 1)
 			box.Rotation, toward = if p.down then 180 else 0, if p.down then 1 else -1
 			base = UDim2.fromOffset(p.x, p.y + reach)
@@ -128,6 +137,8 @@ function TourPointer.mount(env: any, o: Opts)
 		end
 	end
 	player:GetAttributeChangedSignal(Onboarding.STEP):Connect(soon)
+	layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(soon)
+	layer:GetPropertyChangedSignal("AbsolutePosition"):Connect(soon)
 	o.hint:GetPropertyChangedSignal("Parent"):Connect(soon)
 	o.hint:GetPropertyChangedSignal("Visible"):Connect(soon)
 	for _, card in o.cards do
