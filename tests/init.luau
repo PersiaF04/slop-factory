@@ -94,6 +94,7 @@ local SPECS = {
 	SimulatorRings = require("./SimulatorRings.spec"),
 	Skydive = require("./Skydive.spec"),
 	Cutscene = require("./Cutscene.spec"),
+	Cinema = require("./Cinema.spec"),
 	SimulatorGust = require("./SimulatorGust.spec"),
 	KiteRushPacing = require("./KiteRushPacing.spec"),
 	FirstHatch = require("./FirstHatch.spec"),
