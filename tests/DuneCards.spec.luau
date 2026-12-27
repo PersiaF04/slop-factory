@@ -31,6 +31,8 @@ local function rig()
 	r.cards = DuneCards.start({
 		hud = { gui = r.gui, into = r.gui, menu = menu },
 		rbx = roblox,
+		theme = require("../templates/simulator/src/shared/Theme"),
+		phone = true,
 		rules = Rules,
 		slots = Slots,
 		remotes = remotes,
@@ -152,5 +154,22 @@ return function(t)
 		t.expect(left + back.size[1] <= 0.3 and top <= 0.3, "top-left, under the boss line")
 		t.expect(back.size[1] <= 0.28, "small")
 		t.expect(utf8.len(Rules.DUNE_TEXT.backShort) <= back.text[1], "its label fits")
+	end)
+	t.test("a tagged row shows its rarity word on a token chip, buttons take their role", function()
+		local r = rig()
+		local Theme = require("../templates/simulator/src/shared/Theme")
+		local quests = r.gui.DuneCards.Quests
+		local row = r.cards.row(quests, 9, "Spice-Mouse", "Hatch", nil, {
+			tag = "Rare",
+			tagOn = "skyDeep",
+			role = "buy",
+		})
+		t.expect(row.Tag.Text == "Rare", "the word, never colour alone")
+		t.expect(row.Tag.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.skyDeep))
+		t.expect(row.Text.Position.X.Scale > row.Tag.Size.X.Scale, "words start after the tag")
+		t.expect(row.Action.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.buy), "green")
+		local close = quests.Close.Action
+		t.expect(close.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.close), "red close")
+		t.expect(quests.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.paper), "paper")
 	end)
 end
