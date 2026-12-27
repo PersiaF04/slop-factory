@@ -57,7 +57,8 @@ end
 -- How many of each critter id the inventory holds.
 function CritterIndex.counts(inventory: { [any]: any }?): { [string]: number }
 	local counts = {}
-	for _, item in inventory or {} do
+	local items: { [any]: any } = inventory or {}
+	for _, item in items do
 		if type(item) == "table" and type(item.id) == "string" then
 			counts[item.id] = (counts[item.id] or 0) + 1
 		end
@@ -102,7 +103,7 @@ function CritterIndex.pages(config: any, inventory: { [any]: any }?): { Page }
 		table.insert(pages, gifts)
 	end
 	for _, page in pages do
-		table.sort(page.entries, function(a, b)
+		table.sort(page.entries, function(a: any, b: any)
 			return a.rank < b.rank
 		end)
 		local found = 0
