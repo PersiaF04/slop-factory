@@ -865,6 +865,11 @@ task.spawn(function()
 				analytics.custom(player, "PaidRandomRestricted", 1)
 			end
 			player:SetAttribute("EggRestricted", barred)
+			-- The wheel hides its Robux Extra Spin from restricted players (#1566).
+			player:SetAttribute(
+				"SpinRestricted",
+				Rules.spinIsPaid(Config) and policy.restricted(player)
+			)
 			onboarding.tick(player)
 			local data = saves.get(player)
 			if data then -- catch the tour up on steps done another way, then save where it is
@@ -998,9 +1003,16 @@ end
 local spinResult = Instance.new("RemoteEvent")
 spinResult.Name, spinResult.Parent = "SpinResult", remotes
 remote("Spin", {}, function(player, data)
+	-- A bought spin is a paid random item (#1566): restricted players get a fixed prize. The
+	-- lookup may yield, so it runs before the spin is spent.
+	local fixed = Rules.spinIsPaid(Config) and policy.restricted(player)
+	local extras = DailySpin.extra(data, spinDay())
 	local prize = DailySpin.spin(data, spinDay(), spinNeeds(data), Rules.SPIN.prizes, function()
 		return rng:NextNumber()
-	end)
+	end, fixed)
+	if prize and fixed and DailySpin.extra(data, spinDay()) < extras then
+		analytics.custom(player, "SpinFixed", 1) -- a bought spin paid out without a roll
+	end
 	if prize then
 		local amount = prize.amount * gainOf(player, data, nil)
 		economy:apply(
@@ -2712,7 +2724,7 @@ local function onPlayerAdded(player: Player)
 	-- An AFK Cloud pot banked when the idle kick (or a crash) cut the session joins the
 	-- away payout (#888), held for the welcome-back card's claim (#1187).
 	local away = Rules.offline(data, rate, now) + math.floor(Rules.afkClaim(data) * rate)
-	if not welcome.join(player, data, away, now) then
+	if not welcome.join(player, data, away, now, live.view(player)) then
 		data.lastSeen = now
 	end
 	if Config.workshop then

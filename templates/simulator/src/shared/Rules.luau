@@ -409,6 +409,17 @@ function Rules.isPaid(config: any, currency: string): boolean
 	return false
 end
 
+-- Whether the wheel sells extra spins for Robux (a live extraSpin product), which makes a
+-- bought spin a paid random item: restricted players get DailySpin.fixed for it (#1566).
+function Rules.spinIsPaid(config: any): boolean
+	for _, product in config.monetization.products do
+		if product.id ~= 0 and (product.grant or {}).action == "extraSpin" then
+			return true
+		end
+	end
+	return false
+end
+
 -- Per-zone eggs (#793): a zone's optional `egg` ({ name, cost }) is sold there; the top-level
 -- `egg` is the first zone's unless that zone names its own. Every egg costs egg.currency. An
 -- egg's id is its zone's id.

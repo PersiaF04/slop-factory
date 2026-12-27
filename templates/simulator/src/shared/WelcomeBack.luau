@@ -22,6 +22,8 @@ WelcomeBack.TEXT = table.freeze({
 	claimDouble = "Claim x2",
 	stamp = "x2", -- the pass stamp that slams onto the number
 	pass = "%s doubles it", -- the stamp's caption: the pass's spec name
+	streak = "Day %d streak", -- returning player's active daily streak
+	streakReady = "Day %d streak · +%s ready", -- daily streak reward waiting to claim
 })
 
 -- Seconds from the card's open: the Counter starts counting up the pay, the x2 stamp slams
@@ -89,6 +91,7 @@ end
 export type Plan = {
 	title: string,
 	away: string,
+	streak: string?,
 	kicker: string,
 	amount: number, -- what the count-up reaches first
 	total: number, -- what it settles on (x2 when offered)
@@ -97,13 +100,31 @@ export type Plan = {
 	button: string,
 }
 
+-- The daily streak line on the welcome-back card, or nil when the player has no streak yet.
+function WelcomeBack.streakLine(day: number?, rewardText: string?): string?
+	if not day or day <= 0 then
+		return nil
+	end
+	if rewardText then
+		return string.format(WelcomeBack.TEXT.streakReady, day, rewardText)
+	end
+	return string.format(WelcomeBack.TEXT.streak, day)
+end
+
 -- The card for a held pay the server sent (`amount`, `seconds`, `double`); `passName` names
--- the doubling pass for the stamp's caption.
-function WelcomeBack.plan(amount: number, seconds: number, double: boolean, passName: string?): Plan
+-- the doubling pass for the stamp's caption, `streak` carries the player's daily streak.
+function WelcomeBack.plan(
+	amount: number,
+	seconds: number,
+	double: boolean,
+	passName: string?,
+	streak: { day: number, rewardText: string? }?
+): Plan
 	local T = WelcomeBack.TEXT
 	return {
 		title = T.title,
 		away = string.format(T.away, WelcomeBack.duration(seconds)),
+		streak = streak and WelcomeBack.streakLine(streak.day, streak.rewardText),
 		kicker = T.earned,
 		amount = amount,
 		total = if double then amount * WelcomeBack.FACTOR else amount,

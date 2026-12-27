@@ -222,9 +222,9 @@ return function(t)
 		for _, b in plan.bridges do
 			local laid = false -- some deck's top meets both of its rims
 			for _, deck in decks do
-				local top, meets = deck.CFrame * roblox.CFrame.new(0, 0.5, 0), true
+				local face, meets = deck.CFrame * roblox.CFrame.new(0, 0.5, 0), true
 				for _, at in { b.from, b.to } do
-					local off = top:PointToObjectSpace(roblox.Vector3.new(at.x, at.y, at.z))
+					local off = face:PointToObjectSpace(roblox.Vector3.new(at.x, at.y, at.z))
 					meets = meets and math.abs(off.X) + math.abs(off.Y) < 1e-3
 				end
 				laid = laid or (meets and deck.Anchored and deck.CanCollide)

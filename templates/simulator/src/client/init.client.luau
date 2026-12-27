@@ -196,11 +196,13 @@ local env = {
 	levelBar = nil :: any, -- client/ui/LevelBar on Kite Rush's level bar: its levelled() stamp (#1139)
 	welcome = nil :: any, -- the #1187 welcome-back card's Hooks kinds, set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
+	comboMeter = nil :: any, -- client/ui/ComboMeter beside Train: set() and tapped() (#1203)
 	coinFly = nil :: any, -- client/ui/CoinFly: rewards fly into their counter (#1138)
 	idle = nil :: any, -- client/ui/IdleMotion: quiet sway, bob and shine (#1144)
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
+	settingsPanel = nil :: any, -- the Settings card's sliders and reset action (#1567)
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
 	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
@@ -347,6 +349,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
 		env.access.sync(next)
 		env.effectsRow.apply(next)
+		env.settingsPanel.apply(next) -- #1567: the sliders echo the saved volumes
 		env.rarityCue.set(next.rarityCues)
 		env.textSizer.apply(next.textScale)
 		env.kiteRows.apply(next)
@@ -394,6 +397,28 @@ env.rarityCue = require(script.ui.RarityCue).new({
 })
 access.sync(settings)
 env.effectsRow.apply(settings)
+-- Settings controls (#1567): volume sliders and reset camera ride the same
+-- SetAccessibility intent; the sync echo above keeps them honest. env.rbx carries every
+-- global the rows read; a gamepad lands on the first control when the card opens (below).
+env.settingsPanel = require(script.ui.SettingsPanel).mount({
+	parent = access.root,
+	rbx = env.rbx,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	phone = Device.read().smallScreen,
+	uis = game:GetService("UserInputService"),
+	send = function(key: string, value: any)
+		remotes.SetAccessibility:FireServer(key, value)
+	end,
+	resetCamera = function() -- back to the default follow camera
+		local cam, char = workspace.CurrentCamera, player.Character
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		if cam and humanoid then
+			cam.CameraType = Enum.CameraType.Custom
+			cam.CameraSubject = humanoid
+		end
+	end,
+})
+env.settingsPanel.apply(settings)
 env.textSizer.apply(settings.textScale)
 env.rarityCue.set(settings.rarityCues)
 env.kiteRows.apply(settings)
@@ -1052,6 +1077,9 @@ local trainButton = button("Train", Slots.train, function()
 	if not Config.train.gust then -- Gust Riding pulls instead (below)
 		remotes.Train:FireServer()
 		env.tapWind.tap() -- the swoosh and the kite's tug (#1137); the gain pops below
+		if env.comboMeter then -- a capped combo's timer restarts (#1203)
+			env.comboMeter.tapped()
+		end
 	end
 	if (player:GetAttribute("RushAura") or 0) > workspace:GetServerTimeNow() then
 		sfx.play("rushTap") -- the rush winner's goofy tap (#846)
@@ -1094,6 +1122,9 @@ if Config.train.gust then
 				(start :: RemoteEvent):FireServer()
 			else
 				(release :: RemoteEvent):FireServer()
+				if env.comboMeter then -- a pull is a hands-on Train tap too (#1203)
+					env.comboMeter.tapped()
+				end
 			end
 		end
 	end
@@ -1576,35 +1607,37 @@ env.critters = button("Critters", Slots.petsButton, function()
 end, HUE.pets)
 local shopActions = section(shop, 1)
 local session = Rules.session() -- this session's confirmed gains, for the summary panel
--- Momentum: the server's Train combo over the button; every 5th level pops, the cap is a wow.
+-- Momentum (#1203): the server's Train combo as a paper chit beside Train that heats, punches,
+-- shakes every 5th level and at the cap (a Feedback wow), drains a timer ring and tips away.
 do -- scoped: frees top-level local registers (Luau allows 200)
-	do -- scoped: frees top-level local registers (Luau allows 200)
-		local comboLabel = make("TextLabel", {
-			BackgroundTransparency = 1,
-			TextScaled = true,
-			Visible = false,
-		}, gui, Slots.combo)
-		make("UITextSizeConstraint", { MinTextSize = 14 }, comboLabel)
-		local comboLevel = 1
-		player:GetAttributeChangedSignal("Combo"):Connect(function()
-			local combo = player:GetAttribute("Combo") or 1
-			comboLabel.Visible = combo > 1
-			comboLabel.Text = string.format(Rules.COMBO_TEXT, combo)
-			local rose = combo > comboLevel
-			comboLevel = combo
-			if rose and (combo == Rules.COMBO.max or combo % 5 == 0) then
-				local kind = if combo == Rules.COMBO.max then "wow" else "reward"
+	env.comboMeter = require(script.ui.ComboMeter).new(
+		{ rbx = env.rbx, motion = motion, fx = env.fx, tweens = env.tweens, delay = task.delay },
+		{
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			rules = require(ReplicatedStorage.Simulator.ComboMeter),
+			max = Rules.COMBO.max,
+			window = Rules.COMBO.window,
+			phone = Device.read().smallScreen,
+			ping = function()
+				return player:GetNetworkPing()
+			end,
+			milestone = function(kind: "reward" | "wow", target: GuiObject)
 				Feedback.play(
 					gui,
 					"Combo",
 					kind,
-					{ target = comboLabel, settings = settings, quiet = true }
+					{ target = target, settings = settings, quiet = true }
 				)
-			end
-		end)
-		-- Game feel (#295): every server-confirmed gain answers with Feedback. Breeze in is the
-		-- Train payoff (number pop, bar bounce), a new rebirth is a wow.
-	end
+			end,
+		}
+	)
+	Fit.apply(env.comboMeter.root, Slots.combo)
+	env.comboMeter.root.Parent = gui
+	player:GetAttributeChangedSignal("Combo"):Connect(function()
+		env.comboMeter.set(player:GetAttribute("Combo"))
+	end)
+	-- Game feel (#295): every server-confirmed gain answers with Feedback. Breeze in is the
+	-- Train payoff (number pop, bar bounce), a new rebirth is a wow.
 end
 task.spawn(function()
 	local stats = player:WaitForChild("leaderstats")
@@ -2874,7 +2907,8 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end
 		local extraButton = extraProduct
 			and button("", spinRows, function()
-				if extraProduct.id > 0 and not extraProduct.pending then -- id 1 is a placeholder (#888)
+				local barred = player:GetAttribute("SpinRestricted") == true -- paid random (#1566)
+				if extraProduct.id > 0 and not extraProduct.pending and not barred then
 					MarketplaceService:PromptProductPurchase(player, extraProduct.id)
 				end
 			end, HUE.spin)
@@ -2883,10 +2917,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				extraButton.Parent.Visible = left == nil
 					and extraProduct.id > 0
 					and not extraProduct.pending -- hidden until the real product id lands (#888)
+					and player:GetAttribute("SpinRestricted") ~= true -- paid random (#1566)
 				extraButton.Text = string.format(Rules.SPIN_TEXT.extra, extraProduct.price or 0)
 			end
 		end
 		player:GetAttributeChangedSignal("SpinLeft"):Connect(refreshSpin)
+		player:GetAttributeChangedSignal("SpinRestricted"):Connect(refreshSpin)
 		refreshSpin()
 		remotes
 			:WaitForChild("SpinResult").OnClientEvent
@@ -3871,9 +3907,24 @@ do -- the #1187 welcome-back card: the held away pay counts up, claimed with one
 		end
 	end
 	-- Hooks "welcome" (the held pay) and "welcomePaid" (the server paid), from the one handler.
-	env.welcome = function(kind: string, amount: number, seconds: number?, double: boolean?)
+	env.welcome = function(
+		kind: string,
+		amount: number,
+		seconds: number?,
+		double: boolean?,
+		streakDay: number?,
+		streakReward: number?
+	)
 		if kind == "welcome" then
-			local plan = WelcomeBack.plan(amount, seconds or 0, double == true, passName)
+			local streak = if streakDay and streakDay > 0
+				then {
+					day = streakDay,
+					rewardText = if streakReward and streakReward > 0
+						then Rules.abbreviate(streakReward)
+						else nil,
+				}
+				else nil
+			local plan = WelcomeBack.plan(amount, seconds or 0, double == true, passName, streak)
 			card.play(plan, function()
 				remotes.WelcomeClaim:FireServer()
 			end, bindClaim)
@@ -3960,6 +4011,85 @@ do
 	})
 	calendar.root.LayoutOrder, calendar.root.Parent = 2, body
 	streakPanel.watch(calendar.set)
+	-- Playtime gifts shelf + always-visible retention goal strip (#1564): zero new top-level locals.
+	local retLogic = require(ReplicatedStorage.Simulator.RetentionGoals)
+	local theme = require(ReplicatedStorage.Simulator.Theme)
+	local giftSync = remotes:FindFirstChild("GiftSync")
+	local claimGift = remotes:FindFirstChild("ClaimGift")
+	local shelf = require(script.ui.GiftShelf).new(env, {
+		logic = retLogic,
+		theme = theme,
+		config = Config,
+		abbreviate = Rules.abbreviate,
+		phone = Device.read().smallScreen,
+		now = function()
+			return workspace:GetServerTimeNow()
+		end,
+		tap = function(b: GuiButton, fn: () -> ())
+			b.Activated:Connect(fn)
+		end,
+		claim = function(slot: number)
+			if claimGift then
+				claimGift:FireServer(slot)
+			end
+		end,
+	})
+	shelf.root.LayoutOrder, shelf.root.Parent = 3, body
+	local retState: any =
+		{ gifts = nil, spinLeft = player:GetAttribute("SpinLeft"), streak = nil, quests = nil }
+	local setStrip = require(script.ui.RetentionStrip).mount(env, {
+		logic = retLogic,
+		theme = theme,
+		config = Config,
+		phone = Device.read().smallScreen,
+		tap = function(b: GuiButton, fn: () -> ())
+			b.Activated:Connect(fn)
+		end,
+		open = function(name: string)
+			Panels.toggle(roots, name)
+		end,
+	}, make("Frame", {}, gui, Slots.retention))
+	local function refreshRetention()
+		local now = workspace:GetServerTimeNow()
+		retState.spinLeft = player:GetAttribute("SpinLeft")
+		shelf.tick()
+		setStrip(retState, now)
+	end
+	if giftSync then
+		giftSync.OnClientEvent:Connect(function(view)
+			retState.gifts = view
+			shelf.sync(view)
+			refreshRetention()
+		end)
+	end
+	remotes.StreakSync.OnClientEvent:Connect(function(view)
+		retState.streak = view
+		refreshRetention()
+	end)
+	local qSync = remotes:FindFirstChild("QuestSync")
+	if qSync then
+		qSync.OnClientEvent:Connect(function(slates)
+			local done, total, claimable = 0, 0, 0
+			for _, rows in slates or {} do
+				for _, row in if type(rows) == "table" then rows else {} do
+					total += 1
+					if row.claimed then
+						done += 1
+					elseif (row.progress or 0) >= (row.goal or 1) then
+						claimable += 1
+					end
+				end
+			end
+			retState.quests = { done = done, total = total, claimable = claimable }
+			refreshRetention()
+		end)
+	end
+	player:GetAttributeChangedSignal("SpinLeft"):Connect(refreshRetention)
+	task.spawn(function()
+		while task.wait(1) do
+			refreshRetention()
+		end
+	end)
 end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
@@ -3991,6 +4121,12 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				(title :: any).LayoutOrder = -1
 			end
 			roots.settings = settingsCard
+			-- A gamepad lands on the Settings card's first control when the menu opens it (#1567).
+			card:GetPropertyChangedSignal("Visible"):Connect(function()
+				if card.Visible and Device.read().gamepad and env.settingsPanel then
+					game:GetService("GuiService").SelectedObject = env.settingsPanel.first
+				end
+			end)
 			-- Codes: this row opens the Codes panel (#1211).
 			local codesRow = make("Frame", {
 				Size = UDim2.new(1, 0, 0, 48),
