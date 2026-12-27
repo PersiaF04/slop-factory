@@ -37,6 +37,7 @@ Analytics.CUSTOM = {
 	"ZoneMapFlew",
 	"RarePull",
 	"IndexZoneComplete",
+	"SettingChanged",
 	"SessionUnder3m",
 	"Session3to8m",
 	"Session8to12m",

@@ -210,12 +210,15 @@ if not inDune then
 end
 
 -- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340); each
--- join pushes the saved ones, so Effects and motion choices follow the player (#1146).
+-- join pushes the saved ones, so Effects and motion choices follow the player (#1146). Each
+-- accepted change logs which setting players reach for (#1196).
 local accessibility = Accessibility.serve(saves, function(name)
 	local event = Instance.new("RemoteEvent")
 	event.Name = name
 	event.Parent = remotes
 	return event
+end, function(player, key)
+	analytics.custom(player, "SettingChanged", table.find(Accessibility.KEYS, key) or 0)
 end)
 
 -- A client intent: rate-limited and argument-checked before `handler` runs with live save data.
@@ -552,6 +555,7 @@ if inDune then
 			Enum = Enum,
 		},
 		workspace = workspace,
+		terrain = workspace.Terrain,
 		lighting = game:GetService("Lighting"),
 		players = Players,
 		saves = saves,
