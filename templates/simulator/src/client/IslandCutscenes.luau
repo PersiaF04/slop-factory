@@ -1,0 +1,150 @@
+--!strict
+-- IslandCutscenes (#1215): when the island camera cutscenes play (client/Cutscenes plays #1216's
+-- boss and event beats). A first join plays the fly-over of the sky
+-- islands once the loading screen has gone. Each zone unlock afterwards (never zones already
+-- open on join) plays the clouds-part glide to that island with its name card. Both play once
+-- per save: the server stamps `Cutscene_<id>` and is told CutsceneSeen when one ends, watched or
+-- skipped. Islands come from the server's `CutsceneAt_<zone id>` workspace attributes; a
+-- cutscene whose island has not been published yet is skipped and not marked seen.
+-- Unlocks that land mid-cutscene queue; while another scene holds the camera they wait and try
+-- again. Event driven: no per-frame work outside the player.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Simulator.Config)
+local CutscenePath = require(ReplicatedStorage.Simulator.CutscenePath)
+
+local Mount = {}
+
+Mount.SETTLE = 5 -- seconds after join before a Zone_ change counts as a new unlock
+Mount.LOADING = 20 -- seconds at most to wait for the loading screen (its cap is 12)
+Mount.RETRY = table.freeze({ wait = 3, tries = 10 }) -- while another scene has the camera
+
+local function point(id: string): CutscenePath.V3?
+	local at = workspace:GetAttribute(`CutsceneAt_{id}`)
+	return if typeof(at) == "Vector3" then { x = at.X, y = at.Y, z = at.Z } else nil
+end
+
+function Mount.mount(env: any)
+	local me = Players.LocalPlayer
+	local player = require(script.Parent.ui.CutscenePlayer).new(env)
+	local queue: { () -> CutscenePath.Path? } = {}
+	local asked: { [string]: boolean } = {} -- reported this session, before the stamp comes back
+
+	-- Where the camera already is: its eye, looking at your character (your kite flies above it).
+	local function home(): CutscenePath.Shot?
+		local camera, root =
+			workspace.CurrentCamera,
+			me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+		if not camera or not root then
+			return nil
+		end
+		local e, l = camera.CFrame.Position, (root :: BasePart).Position
+		return { eye = { x = e.X, y = e.Y, z = e.Z }, look = { x = l.X, y = l.Y, z = l.Z } }
+	end
+	local function pending(id: string): boolean
+		return not asked[id] and me:GetAttribute(`Cutscene_{id}`) ~= true
+	end
+
+	local pump: () -> () = function() end -- set below: plays the queue's next cutscene
+	local function report(id: string, skipped: boolean)
+		asked[id] = true
+		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+		local seen = remotes and remotes:FindFirstChild("CutsceneSeen")
+		if seen then -- an intent: the server checks the id and saves it once
+			(seen :: RemoteEvent):FireServer(id, skipped)
+		end
+		pump()
+	end
+	local tries = 0
+	pump = function()
+		while #queue > 0 and not player.busy() do
+			local path = queue[1]()
+			if not path or not pending(path.id) then
+				table.remove(queue, 1) -- no island yet, or already seen: drop it
+			elseif player.play(path, function(skipped)
+				report(path.id, skipped)
+			end) then
+				table.remove(queue, 1)
+				tries = 0
+				return
+			elseif tries < Mount.RETRY.tries then -- another scene has the camera
+				tries += 1
+				task.delay(Mount.RETRY.wait, pump)
+				return
+			else
+				table.remove(queue, 1)
+				tries = 0
+			end
+		end
+	end
+
+	local function intro(): CutscenePath.Path?
+		local shot, hub = home(), point(Config.zones[1].id)
+		if not shot or not hub then
+			return nil
+		end
+		local islands = {}
+		for _, zone in Config.zones do
+			local at = point(zone.id)
+			if at and me:GetAttribute(`Zone_{zone.id}`) ~= true then -- still to unlock
+				table.insert(islands, { at = at, name = zone.name })
+			end
+		end
+		return CutscenePath.intro(hub :: CutscenePath.V3, islands, shot :: CutscenePath.Shot)
+	end
+	local function unlocked(zone: any): () -> CutscenePath.Path?
+		return function()
+			local shot, at = home(), point(zone.id)
+			if not shot or not at then
+				return nil
+			end
+			return CutscenePath.zone(
+				zone.id,
+				zone.name,
+				at :: CutscenePath.V3,
+				shot :: CutscenePath.Shot
+			)
+		end
+	end
+
+	local opened: { [string]: boolean } = {}
+	for _, zone in Config.zones do
+		opened[zone.id] = me:GetAttribute(`Zone_{zone.id}`) == true
+	end
+	local settled = false
+	task.delay(Mount.SETTLE, function()
+		settled = true
+	end)
+	me.AttributeChanged:Connect(function(name)
+		local id = name:match("^Zone_(.+)$")
+		if not id or me:GetAttribute(name) ~= true or opened[id] then
+			return
+		end
+		opened[id] = true
+		for i, zone in Config.zones do
+			if zone.id == id and i > 1 and settled then
+				table.insert(queue, unlocked(zone))
+				pump()
+			end
+		end
+	end)
+
+	task.spawn(function()
+		local waited = 0
+		local gui = me:WaitForChild("PlayerGui")
+		while
+			(me:GetAttribute("CutscenesReady") ~= true or gui:FindFirstChild("LoadingScreen"))
+			and waited < Mount.LOADING
+		do
+			waited += task.wait(0.5)
+		end
+		if pending("intro") and me:GetAttribute("CutscenesReady") == true then
+			local character = me.Character or me.CharacterAdded:Wait()
+			character:WaitForChild("HumanoidRootPart", 10)
+			table.insert(queue, 1, intro)
+			pump()
+		end
+	end)
+end
+
+return Mount
