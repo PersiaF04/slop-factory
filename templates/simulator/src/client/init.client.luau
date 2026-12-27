@@ -49,6 +49,9 @@ local Ui = require(ReplicatedStorage.Framework.Ui)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 
+-- Kite strings and tail streamers in every place, the AFK and dune ones too (#1143).
+require(script.KiteWorld).mount(Device)
+
 -- Kite Rush AFK (#972): when spec publish.afkPlaceId names this place the client runs the
 -- island HUD and returns — the main game's panels, remotes and loops stay off.
 if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
@@ -269,6 +272,7 @@ local env = {
 		end,
 		delay = task.delay,
 	}),
+	kite = require(script.KiteWorld).use(motion), -- env.kite.tug(0..1) on a tap (#1137)
 }
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing

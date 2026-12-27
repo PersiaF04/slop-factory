@@ -1,5 +1,6 @@
 -- The kite string's shape (#1143): wind from the streak and passing gusts, sag that tightens
 -- with wind, tugs that stack and cap, and wind motes inside the particle budget.
+local fs = require("@lune/fs")
 local KiteString = require("../templates/simulator/src/shared/KiteString")
 
 return function(t)
@@ -47,4 +48,25 @@ return function(t)
 		t.expect(KiteString.motes(1, false).rate == 0, "off under Lite or reduced motion")
 		t.expect(KiteString.motes(5, true).rate == T.motes, "clamped")
 	end)
+
+	t.test(
+		"KiteWorld owns the string in every place, and Kite Rush's rig names its pieces",
+		function()
+			local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+			local mount = string.find(client, "require(script.KiteWorld).mount(Device)", 1, true)
+			local afk = string.find(client, "afkPlaceId == game.PlaceId", 1, true)
+			t.expect(mount and afk and mount < afk, "mounted before the AFK and dune places return")
+			t.expect(string.find(client, "kite = require(script.KiteWorld).use(motion)", 1, true))
+			local rig = fs.readFile("games/kite-rush/client/PlayerKites.client.luau")
+			t.expect(
+				not string.find(rig, 'Instance.new("Beam")', 1, true),
+				"one string, KiteWorld's"
+			)
+			t.expect(string.find(rig, 'model:SetAttribute("Flyer", player.UserId)', 1, true))
+			t.expect(
+				string.find(rig, '"KiteGrip"', 1, true) and string.find(rig, '"Knot"', 1, true)
+			)
+			t.expect(string.find(rig, '"TailTip"', 1, true), "the tail's last bow")
+		end
+	)
 end
