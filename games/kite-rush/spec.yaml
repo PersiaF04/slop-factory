@@ -41,7 +41,7 @@ train: { currency: Breeze, base: 1, cooldown: 0.2 }
 # (tests/KiteRushPacing.spec.luau).
 zones:
   - { id: meadow, name: Meadow, cost: 0, bonus: 0 }
-  - { id: cliffs, name: Windy Cliffs, cost: 5000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
+  - { id: cliffs, name: Windy Cliffs, cost: 2000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
   - { id: peak, name: Storm Peak, cost: 30000, bonus: 4, egg: { name: Storm Egg, cost: 12000 } }
   - { id: canopy, name: Jelly Canopy, cost: 400000, bonus: 7, scenery: [JellyTree], egg: { name: Jiggle Egg, cost: 12000000 } }
   - { id: reef, name: Spaghetti Reef, cost: 6000000, bonus: 14, scenery: [NoodleCoral, MeatballBoulder], egg: { name: Meatball Egg, cost: 180000000 } }

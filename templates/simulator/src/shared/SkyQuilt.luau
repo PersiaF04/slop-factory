@@ -23,6 +23,7 @@ export type Patch = {
 	radius: number,
 	level: number,
 	ground: ((x: number, z: number) -> number?)?,
+	fixed: boolean?,
 }
 export type Bridge = { a: string, b: string, from: Point, to: Point }
 
@@ -46,11 +47,19 @@ end
 
 -- Where each patch's middle goes: `patches` round `hub`, in order, starting on the first one's
 -- own bearing from the hub so the world keeps its rough geography. Each patch sits `base` +
--- its radius out, so all of them are GAP or more off the hub; `base` is as small as fits.
+-- its radius out, so all of them are GAP or more off the hub; `base` is as small as fits. A
+-- `fixed` first patch (the template's plaza) holds its own place, and the ring closes round it.
 function SkyQuilt.ring(seed: string, hub: Patch, patches: { Patch }): { Point }
 	local n = #patches
 	if n == 0 then
 		return {}
+	end
+	local c = hub.centre
+	local function out(patch: Patch, base: number): number -- studs from the hub's middle
+		local at = patch.centre
+		return if patch.fixed
+			then math.sqrt((at.x - c.x) ^ 2 + (at.z - c.z) ^ 2)
+			else base + patch.radius
 	end
 	local function round(base: number): number -- the angle the closed ring needs at `base`
 		if n == 1 then
@@ -59,7 +68,7 @@ function SkyQuilt.ring(seed: string, hub: Patch, patches: { Patch }): { Point }
 		local sum = 0
 		for i, a in patches do
 			local b = patches[i % n + 1]
-			sum += apart(base + a.radius, a.radius, base + b.radius, b.radius)
+			sum += apart(out(a, base), a.radius, out(b, base), b.radius)
 		end
 		return sum
 	end
@@ -81,16 +90,17 @@ function SkyQuilt.ring(seed: string, hub: Patch, patches: { Patch }): { Point }
 		base = hi
 	end
 	local slack = (2 * math.pi - round(base)) / n -- any room left, shared out evenly
-	local c, first = hub.centre, patches[1].centre
+	local first = patches[1].centre
 	local angle = math.atan2(first.z - c.z, first.x - c.x)
 	local placed = {}
 	for i, patch in patches do
-		local out = base + patch.radius
+		local d, b = out(patch, base), patches[i % n + 1]
 		local lift = (SkyQuilt.unit(seed, patch.name .. "/lift") * 2 - 1) * SkyQuilt.LIFT
 		local y = patch.centre.y + (hub.level + lift - patch.level) -- its level onto the hub's
-		placed[i] = { x = c.x + math.cos(angle) * out, y = y, z = c.z + math.sin(angle) * out }
-		local b = patches[i % n + 1]
-		angle += slack + (if n > 1 then apart(out, patch.radius, base + b.radius, b.radius) else 0)
+		placed[i] = if patch.fixed
+			then table.clone(patch.centre)
+			else { x = c.x + math.cos(angle) * d, y = y, z = c.z + math.sin(angle) * d }
+		angle += slack + (if n > 1 then apart(d, patch.radius, out(b, base), b.radius) else 0)
 	end
 	return placed
 end
@@ -112,6 +122,31 @@ function SkyQuilt.rim(
 		t -= SkyQuilt.STEP
 	end
 	return nil
+end
+
+-- A patch's shore, felt with its ground probe round 32 bearings from the middle: its level
+-- (the median height its ground ends at, so a few cliffs or props don't move it) and its radius
+-- (the farthest its ground reaches, with 4 STEPs to spare). Nil if the probe finds no ground.
+function SkyQuilt.shore(patch: Patch): (number?, number?)
+	local tops, far, c = {}, nil :: number?, patch.centre
+	for k = 0, 31 do
+		local dir = { x = math.cos(k * math.pi / 16), z = math.sin(k * math.pi / 16) }
+		local t = patch.radius
+		while t >= 0 and patch.ground do
+			local top = patch.ground(c.x + dir.x * t, c.z + dir.z * t)
+			if top then
+				far = math.max(far or 0, t)
+				table.insert(tops, top)
+				break
+			end
+			t -= SkyQuilt.STEP
+		end
+	end
+	if not far then
+		return nil
+	end
+	table.sort(tops)
+	return tops[math.ceil(#tops / 2)], (far :: number) + SkyQuilt.STEP * 4
 end
 
 -- The quilt's bridges once `patches` sit at `placed` (ring) round `hub` (which stays put): one
