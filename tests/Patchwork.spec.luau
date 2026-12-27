@@ -211,7 +211,8 @@ return function(t)
 		t.expect((ground - moved).Magnitude < 1e-3, "the island shifts whole")
 		local pivot = cliffs.WorldPivot.Position - pivots["2_Cliffs"].Position
 		t.expect((pivot - moved).Magnitude < 1e-3, "and its pivot, for the zone sky")
-		local top = (root.Bridges:GetChildren()[2].CFrame * roblox.CFrame.new(0, 0.5, 0)).Position
+		local pad = cliffs:FindFirstChild("ZoneSpawn") -- out on its old route, now in its island
+		local top = (pad.CFrame * roblox.CFrame.new(0, 0.5, 0)).Position
 		t.expect(math.abs(top.Y - 150 - shift.y) < 1e-3, "Go lands on top")
 		t.expect(root.Arcade.Spawn.CFrame.Position.Y == 0, "the template's world stays put")
 		local planks, decks = {}, {}
@@ -244,6 +245,32 @@ return function(t)
 		end
 		t.expect(world:FindFirstChild("PatchworkSky") == nil, "the stitches are gone")
 		t.expect(lighting.ClockTime == 14 and #lighting:GetChildren() == 0, "the made air is gone")
+	end)
+
+	t.test("old routes and covered dressing step aside, then come back", function()
+		local root, tags = map()
+		local new, at = roblox.Instance.new, roblox.Vector3.new(500, 100, 500)
+		local nodes = Patchwork.find(tags, roblox, root.Arcade, at)
+		local plan = Patchwork.plan(CONFIG, Rules, 1500, 8, nodes)
+		local route, decor, c = new("Folder"), new("Folder"), plan.circles[1]
+		route.Name, route.Parent, decor.Name, decor.Parent =
+			"Route_1_2", root.Bridges, "Decor", root
+		for i, spot in { { c.x, c.z }, { 9000, 9000 }, { 600, 600 } } do
+			local prop = new("Part") -- under a patch, far off, and on the old route
+			prop.CFrame = roblox.CFrame.new(spot[1], 0, spot[2])
+			prop.Parent = if i == 3 then route else decor
+		end
+		local _, models, aside = Patchwork.find(tags, roblox, root.Arcade, at)
+		local pad = root.Bridges:FindFirstChild("ZoneSpawn")
+		local home, lighting = pad.Parent, new("Lighting")
+		lighting.ClockTime, lighting.Brightness = 14, 3
+		local undo = Patchwork.apply(plan, models, roblox, lighting, new("Folder"), aside)
+		t.expect(route.Parent == nil and #decor:GetChildren() == 1, "the route and covered prop")
+		t.expect(pad.Parent ~= home and pad:IsDescendantOf(root.Zones), "Go's pad rides along")
+		t.expect(root.Arcade.Parent == root, "the template's world is never set aside")
+		undo()
+		t.expect(route.Parent == root.Bridges and #decor:GetChildren() == 2, "all back")
+		t.expect(pad.Parent == home, "the pad back on its route")
 	end)
 
 	t.test("the ground probe casts straight down through the island's own solid parts", function()
@@ -326,6 +353,7 @@ return function(t)
 		local keep = world.PatchworkSky.SovereignFortress
 		t.expect(keep:HasTag("SovereignFortress") and keep.Saucepan.Material.Name == "DiamondPlate")
 		t.expect(keep.Keel.Material.Name == "CorrodedMetal", "rusted metal")
+		t.expect(keep.ModelStreamingMode.Name == "Persistent", "seen from anywhere on the quilt")
 		local centre = keep.WorldPivot.Position
 		t.expect(centre == roblox.Vector3.new(0, 262, 300), "the raid centres on the deck's top")
 		for _, part in keep:GetChildren() do
@@ -355,12 +383,17 @@ return function(t)
 				return found
 			end,
 		}
-		local nodes, models = Patchwork.find(tags, roblox, nil, roblox.Vector3.new(500, 101, 500))
+		local nodes, models, aside =
+			Patchwork.find(tags, roblox, nil, roblox.Vector3.new(500, 101, 500))
 		t.expect(#nodes == 9, `the arcade and the 8 islands: {#nodes}`)
 		local plan = Patchwork.plan(config, Rules, 0, config.publish.devPlaceId, nodes)
 		local world, lighting = roblox.Instance.new("Folder"), roblox.Instance.new("Lighting")
 		lighting.ClockTime, lighting.Brightness = 14, 3
-		Patchwork.apply(plan, models, roblox, lighting, world)
+		Patchwork.apply(plan, models, roblox, lighting, world, aside)
+		t.expect(
+			#shipped.Bridges:GetChildren() == 0,
+			"every old route steps aside, its pad rides on"
+		)
 		local solid = {}
 		for _, part in shipped:GetDescendants() do
 			if part:IsA("BasePart") then

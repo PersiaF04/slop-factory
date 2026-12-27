@@ -137,8 +137,12 @@ function Patchwork.plan(
 		table.insert(patches, echo)
 	end
 	local placed, islands, echoes = SkyQuilt.ring(seed, centre, patches), {}, {}
+	local circles = {} -- where the fused patches now lie: the map's dressing there steps aside
 	for i, p in patches do
 		local to, c = placed[i], p.centre
+		if not p.fixed then
+			table.insert(circles, { x = to.x, z = to.z, r = p.radius })
+		end
 		if p.echo then -- its disc's top middle, where the ring set it
 			table.insert(echoes, { look = p.echo, at = to })
 		elseif not p.fixed then
@@ -153,7 +157,7 @@ function Patchwork.plan(
 	end
 	local bridges = SkyQuilt.bridges(centre, patches, placed)
 	local plan = { islands = islands, seams = seams, bridges = bridges, chunks = chunks }
-	plan.fortress, plan.seed, plan.echoes = f, seed, echoes
+	plan.fortress, plan.seed, plan.echoes, plan.circles = f, seed, echoes, circles
 	return plan
 end
 
@@ -220,7 +224,7 @@ function Patchwork.find(
 	skip: any?,
 	arcade: any?,
 	probe: ((any, number) -> (number, number) -> number?)?
-): ({ Node }, { [string]: { any } })
+): ({ Node }, { [string]: { any } }, { any })
 	local function tagged(tag: string): { any }
 		local found = {}
 		for _, item in tags:GetTagged(tag) do
@@ -259,7 +263,7 @@ function Patchwork.find(
 	local spawns = tagged("Spawn")
 	local hub = spawns[1] and spawns[1]:FindFirstAncestorWhichIsA("Model")
 	if not hub or not hub.Parent then
-		return {}, {}
+		return {}, {}, {}
 	end
 	if arcade then
 		add("Arcade", arcade)
@@ -287,7 +291,20 @@ function Patchwork.find(
 			add(best.Name, pad.CFrame.Position + pad.Size * up / 2, moves)
 		end
 	end
-	return nodes, models
+	-- the rest of the map, thing by thing, for apply to set aside: each old route between the
+	-- islands (under Bridges), and each piece of dressing (a folder's children)
+	local aside, map = {}, hub.Parent.Parent
+	for _, child in if map and not map:IsA("Workspace") then map:GetChildren() else {} do
+		local always = child.Name == "Bridges"
+		for _, thing in if child ~= hub.Parent and child ~= skip then child:GetChildren() else {} do
+			for _, each in
+				if thing:IsA("Folder") and not always then thing:GetChildren() else { thing }
+			do
+				table.insert(aside, { thing = each, always = always })
+			end
+		end
+	end
+	return nodes, models, aside
 end
 
 -- Builds a plan into the world and returns its exact undo. Island parts are anchored, so each
@@ -298,7 +315,8 @@ function Patchwork.apply(
 	models: { [string]: { any } },
 	rbx: any,
 	lighting: any,
-	parent: any
+	parent: any,
+	aside: { any }?
 ): () -> ()
 	local v, undos, sky = rbx.Vector3.new, {}, rbx.Instance.new("Folder")
 	local grade = rbx.Instance.new("ColorCorrectionEffect")
@@ -349,6 +367,39 @@ function Patchwork.apply(
 			for _, root in pivots do
 				root.WorldPivot += shift
 			end
+		end
+		-- each Go pad out on an old route joins its island, then the old routes, and any of the
+		-- map's dressing a fused patch now lies on, step aside until the storm lifts
+		local pads, away = {}, {}
+		for _, moves in models do
+			for k = 2, #moves do
+				table.insert(pads, moves[k])
+				table.insert(undos, Patchwork.save({ moves[k] }, { "Parent" }))
+				moves[k].Parent = moves[1]
+			end
+		end
+		local circles: { any } = plan.circles or {}
+		local function covered(thing: any): boolean
+			local all = thing:GetDescendants()
+			table.insert(all, thing)
+			for _, part in all do
+				local p = part:IsA("BasePart") and part.CFrame.Position
+				for _, c in circles do
+					if p and (p.X - c.x) ^ 2 + (p.Z - c.z) ^ 2 < (c.r + SkyQuilt.GAP) ^ 2 then
+						return true
+					end
+				end
+			end
+			return false
+		end
+		for _, each in (aside or {}) :: { any } do
+			if not table.find(pads, each.thing) and (each.always or covered(each.thing)) then
+				table.insert(away, each.thing)
+			end
+		end
+		table.insert(undos, Patchwork.save(away, { "Parent" }))
+		for _, thing in away do
+			thing.Parent = nil
 		end
 		-- the quilt's bridges: iron decks laid rim to rim across the torn gaps, then dressed
 		-- as seams (PatchworkSeams)
@@ -432,6 +483,7 @@ function Patchwork.apply(
 		block(keep, "HandleEnd", v(6, 6, 6), back * cf(56, 58, 0), iron, M.CorrodedMetal).Shape =
 			rbx.Enum.PartType.Ball
 		keep.WorldPivot = at * cf(0, 4, 0) -- the deck's top: RaidWorld.site centres the raid here
+		keep.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent -- seen from anywhere
 		sky.Parent = parent
 		-- The storm: the Lighting's own Atmosphere (or one made for the event) and a grade.
 		local atmosphere = lighting:FindFirstChildWhichIsA("Atmosphere")
@@ -495,17 +547,17 @@ function Patchwork.start(
 	arcade: any?,
 	progress: ((Player, string) -> ())?
 )
-	local models = {}
+	local models, aside = {}, {}
 	local watch = Patchwork.watch(config, Rules, game.PlaceId, {
 		nodes = function()
 			local nodes
 			local tags = game:GetService("CollectionService")
-			nodes, models =
+			nodes, models, aside =
 				Patchwork.find(tags, rbx, skip, arcade, Patchwork.raycaster(rbx, workspace))
 			return nodes
 		end,
 		apply = function(plan)
-			return Patchwork.apply(plan, models, rbx, game:GetService("Lighting"), workspace)
+			return Patchwork.apply(plan, models, rbx, game:GetService("Lighting"), workspace, aside)
 		end,
 	})
 	if progress then
