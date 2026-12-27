@@ -154,6 +154,7 @@ local SPECS = {
 	HurricaneServer = require("./HurricaneServer.spec"),
 	Pinata = require("./Pinata.spec"),
 	Event = require("./Event.spec"),
+	EventLook = require("./EventLook.spec"),
 	DuneEvent = require("./DuneEvent.spec"),
 	SandPortal = require("./SandPortal.spec"),
 	RobloxCompile = require("./RobloxCompile.spec"),
