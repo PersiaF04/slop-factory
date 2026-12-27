@@ -137,6 +137,15 @@ return function(t)
 	t.test("the Dune-Cloud builds and a join mirrors the save", function()
 		local r = rig()
 		t.expect(r.workspace:FindFirstChild("DuneCloud") ~= nil)
+		local marker = r.dune.world.npc:FindFirstChild("Marker") -- the Desert Chosen's marker
+		local lines = {}
+		for _, label in marker:GetChildren() do
+			if label:IsA("TextLabel") then
+				lines[label.LayoutOrder] = label.Text
+			end
+		end
+		t.expect(lines[1] == Rules.DUNE_TEXT.npcMark and lines[2] == Rules.DUNE_TEXT.npc)
+		t.expect(marker.MaxDistance >= 200, "readable from across the island")
 		local stats = r.who:FindFirstChild("leaderstats")
 		t.expect(stats and stats:FindFirstChild("Spice") and stats:FindFirstChild("Breeze"))
 		t.expect(

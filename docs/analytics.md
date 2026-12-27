@@ -36,6 +36,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `Tamed` | Tame: 1 per creature tamed |
 | `Traded` | Tame: 1 per completed trade, for each side |
 | `OfflineBond` | Tame: bond earned while away, paid on join |
+| `IndexZoneComplete` | Simulator: complete zone pages of the Critter Index after a hatch filled one (#1177) |
 | `DuelWon` | Fighter: coins a duel win paid (0 past the daily cap) |
 | `RaidCleared` | Fighter: the cleared raid boss's index in the spec, logged for the last hitter |
 | `OnboardingDone` | `Onboarding`: seconds from start to finishing the last step |
