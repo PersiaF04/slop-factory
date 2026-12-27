@@ -457,6 +457,7 @@ local SPECS = {
 	ShopCard = require("./ShopCard.spec"),
 	GateCard = require("./GateCard.spec"),
 	UiGateMount = require("./UiGateMount.spec"),
+	GateWiring = require("./GateWiring.spec"),
 	ZoneMap = require("./ZoneMap.spec"),
 	ZoneGates = require("./ZoneGates.spec"),
 	GateWorld = require("./GateWorld.spec"),

@@ -182,6 +182,8 @@ local env = {
 		Rect = Rect, -- PaperPanel's 9-slice SliceCenter
 		NumberSequence = NumberSequence, -- PaperPanel's fibre gradient
 		NumberSequenceKeypoint = NumberSequenceKeypoint,
+		Vector3 = Vector3, -- GateCard's card offset and confetti fall (#1193)
+		NumberRange = NumberRange, -- GateCard's confetti lifetime and speed
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
@@ -1673,6 +1675,33 @@ for i, zone in Config.zones do
 		env.shopCards.dress(item, "zone")
 		env.shop.add(item.row, "zone", 2 + i)
 	end
+end
+-- The hub's zone gates (#1193): each gate's paper card and prompt as it streams in, and its
+-- unlock burst (client/ui/GateMount). The server checks every unlock and flight.
+do -- scoped: frees top-level local registers (Luau allows 200)
+	local gates = require(script.ui.GateMount).mount(env, {
+		rules = require(ReplicatedStorage.Simulator.ZoneGates),
+		hues = require(ReplicatedStorage.Simulator.ZoneTheme),
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		config = Config,
+		player = player,
+		remotes = remotes,
+		gui = player:WaitForChild("PlayerGui"),
+		collection = game:GetService("CollectionService"),
+		phone = Device.read().smallScreen,
+		abbreviate = Rules.abbreviate,
+		have = have,
+		now = os.clock,
+	})
+	player:GetAttributeChangedSignal("Rebirths"):Connect(gates.refresh)
+	for _, zone in Config.zones do
+		player:GetAttributeChangedSignal(`Zone_{zone.id}`):Connect(gates.refresh)
+	end
+	task.spawn(function() -- the gate's "Need N more" follows the balance
+		local stats = player:WaitForChild("leaderstats")
+		stats:WaitForChild(Config.train.currency).Changed:Connect(gates.refresh)
+		gates.refresh()
+	end)
 end
 -- #1181: a zone map flight, or a respawn at the hub, moves the shop's egg with you.
 player:GetAttributeChangedSignal("Zone"):Connect(function()
