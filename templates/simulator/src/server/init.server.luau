@@ -551,8 +551,9 @@ if inDune then
 			return Rules.isPaid(Config, duneConfig.event.currency) and policy.restricted(player)
 		end,
 		remote = remote,
+		-- Reuse a remote the shared setup made (EventQuestSync): one instance per name.
 		event = function(name)
-			local event = Instance.new("RemoteEvent")
+			local event = remotes:FindFirstChild(name) or Instance.new("RemoteEvent")
 			event.Name, event.Parent = name, remotes
 			return event
 		end,
@@ -562,10 +563,13 @@ if inDune then
 			return workspace:GetServerTimeNow()
 		end,
 		placeId = game.PlaceId,
+		spawn = task.spawn,
 		wurmPath = require(ReplicatedStorage.Simulator.WurmPath),
-		-- Own Breeze income: the AFK island's best-zone stack at the offline trickle rate.
+		-- Own Breeze income: the AFK island's best-zone stack (Gust Hour and weekend boosts
+		-- included, as the island's) at the offline trickle rate. May yield on a pass lookup.
 		income = function(player, data)
 			local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+			stack.event = Rules.eventBonuses(LiveEvents, os.time())
 			local gain =
 				Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
 			return gain * Rules.OFFLINE.trainsPerSecond

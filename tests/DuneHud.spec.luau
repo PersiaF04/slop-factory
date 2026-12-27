@@ -10,7 +10,7 @@ local Slots = require("../templates/simulator/src/shared/Slots")
 
 local function rig()
 	local r = { fired = {}, taps = {}, spice = 1234, into = roblox.Instance.new("Folder") }
-	r.syncs, r.now = {}, 0
+	r.syncs, r.now, r.keys = {}, 0, {}
 	local remotes = {
 		WaitForChild = function(_, name)
 			return {
@@ -45,6 +45,9 @@ local function rig()
 			r.taps[b.Name] = fn
 		end,
 		fit = function() end,
+		keys = function(name, title, key, pad)
+			r.keys[name] = { title = title, key = key, pad = pad }
+		end,
 	})
 	return r
 end
@@ -60,6 +63,16 @@ return function(t)
 		t.expect(gui.Train.Text == Rules.DUNE_TEXT.train and gui.Back.Text == Rules.DUNE_TEXT.back)
 		r.taps.Train()
 		r.taps.Back()
+		-- Keyboard and gamepad too, through device/Actions (the pills are the touch inputs).
+		t.expect(
+			r.keys.DuneTrain.key == roblox.Enum.KeyCode.T
+				and r.keys.DuneTrain.pad == roblox.Enum.KeyCode.ButtonR2
+		)
+		t.expect(
+			r.keys.DuneBack.key
+				and r.keys.DuneBack.pad
+				and r.keys.DuneBack.title == Rules.DUNE_TEXT.back
+		)
 		t.expect(table.concat(r.fired, ",") == "DuneTrain,DuneBack")
 	end)
 	t.test("DuneSync lands thermal and chest pay on the notice line", function()
@@ -127,5 +140,11 @@ return function(t)
 			true
 		)
 		t.expect(at and string.find(client, "require(script.DuneHud).start({", at, true), "client")
+		t.expect(
+			string.find(client, 'remotes:WaitForChild("DuneReady"):FireServer()', 1, true),
+			"replay"
+		)
+		local reuse = 'local event = remotes:FindFirstChild(name) or Instance.new("RemoteEvent")'
+		t.expect(string.find(server, reuse, 1, true), "one EventQuestSync, reused")
 	end)
 end

@@ -23,11 +23,15 @@ local function signal()
 	}
 end
 
-local function rig()
+local function rig(prep: ((any) -> ())?)
 	local game = roblox.Instance.new("DataModel")
 	local data = Rules.defaults(Config)
 	data.upgrade, data.eventKite, data.eventKites = 7, "frisbee", { frisbee = true }
-	local r = { handlers = {}, teleports = {}, earned = 0, now = 100, data = data }
+	local r = { handlers = {}, teleports = {}, earned = 0, now = 100, data = data, released = 0 }
+	r.quested, r.wurmed = 0, 0
+	if prep then
+		prep(data)
+	end
 	r.players = { list = {}, PlayerAdded = signal(), PlayerRemoving = signal() }
 	function r.players.GetPlayers(self)
 		return self.list
@@ -61,7 +65,9 @@ local function rig()
 			get = function()
 				return data
 			end,
-			release = function() end,
+			release = function()
+				r.released += 1
+			end,
 		},
 		economy = r.economy,
 		eventKites = EventKites,
@@ -74,6 +80,8 @@ local function rig()
 					if name == "DuneSync" then
 						table.insert(r.synced, `{kind}:{amount}`)
 					end
+					r.quested += if name == "EventQuestSync" then 1 else 0
+					r.wurmed += if name == "WurmSync" then 1 else 0
 				end,
 			}
 		end,
@@ -90,6 +98,12 @@ local function rig()
 		wurmPath = require("../templates/simulator/src/shared/WurmPath"),
 		income = function()
 			return 2 -- Breeze a second
+		end,
+		spawn = function(fn)
+			fn()
+		end,
+		sense = function()
+			return r.seen
 		end,
 		eventQuests = require("../templates/simulator/src/shared/EventQuests"),
 		critterEgg = require("../templates/simulator/src/server/CritterEgg"),
@@ -123,8 +137,9 @@ return function(t)
 		)
 		t.expect(r.who:GetAttribute("EventKites") == "frisbee", "a Tempest kite flies here too")
 	end)
-	t.test("training pays flat Spice, once per train cooldown", function()
+	t.test("training pays flat Spice on the island, once per train cooldown", function()
 		local r = rig()
+		r.seen = { pos = roblox.Vector3.new(0, 3, 0) }
 		r.handlers.DuneTrain(r.who, r.data)
 		r.handlers.DuneTrain(r.who, r.data) -- the same instant: refused
 		t.expect(r.economy:balance(r.data, "Spice") == 1)
@@ -132,7 +147,30 @@ return function(t)
 		r.now += Config.train.cooldown
 		r.handlers.DuneTrain(r.who, r.data)
 		t.expect(r.economy:balance(r.data, "Spice") == 2, "never Breeze-scaled")
-		t.expect(r.economy:balance(r.data, "Breeze") == 0)
+		r.now += Config.train.cooldown
+		r.seen.pos = roblox.Vector3.new(0, -300, 0) -- fallen off the island
+		r.handlers.DuneTrain(r.who, r.data)
+		t.expect(r.economy:balance(r.data, "Spice") == 2, "off the island: no storm")
+	end)
+	t.test(
+		"the visit is online time: away pay on arrival, lastSeen kept, the save released",
+		function()
+			local r = rig(function(data)
+				data.lastSeen = os.time() - 600
+			end)
+			local breeze = r.economy:balance(r.data, "Breeze")
+			t.expect(breeze > 0 and r.data.lastSeen >= os.time() - 1, `away pay {breeze}`)
+			r.data.lastSeen = 0
+			r.dune.poll()
+			t.expect(r.data.lastSeen >= os.time() - 1, "poll keeps it current")
+			r.players.PlayerRemoving.fire(r.who)
+			t.expect(r.released == 1, "leaving releases the save")
+		end
+	)
+	t.test("DuneReady replays the quest rows and the Wurm as it is", function()
+		local r = rig()
+		r.handlers.DuneReady(r.who, r.data)
+		t.expect(r.quested >= 2 and r.wurmed == 1, `{r.quested} {r.wurmed}`)
 	end)
 	t.test("Back to Kite Rush teleports to the live place", function()
 		local r = rig()
@@ -143,20 +181,31 @@ return function(t)
 		local r = rig()
 		t.expect(#r.prompts == 5 and r.prompts[2].ActionText == Rules.DUNE_TEXT.open)
 		r.prompts[1].Triggered.fire(r.who) -- the Desert Chosen opens the questline card
-		t.expect(r.prompts[1].ObjectText == Rules.DUNE_TEXT.npc and r.synced[1] == "quests:0")
+		t.expect(r.prompts[1].ObjectText == Rules.DUNE_TEXT.npc and r.synced[1] == "openQuests:0")
 		table.remove(r.synced, 1)
+		local DuneWorld = require("../templates/simulator/src/server/DuneWorld")
+		local m, V = DuneWorld.MESAS[1], roblox.Vector3.new
+		r.seen = { pos = V(0, 3, 0), velocity = V(0, 0, 0), floor = roblox.Enum.Material.Sand }
+		r.prompts[2].Triggered.fire(r.who)
+		t.expect(r.economy:balance(r.data, "Spice") == 0, "a prompt fired from the spawn: refused")
+		r.seen.pos = V(m[1] + 6, m[2] + 3, m[3] + 8) -- beside the chest
 		r.prompts[2].Triggered.fire(r.who)
 		r.prompts[2].Triggered.fire(r.who)
 		t.expect(r.economy:balance(r.data, "Spice") == 250 and r.synced[1] == "chest:250")
-		local th = require("../templates/simulator/src/server/DuneWorld").THERMALS[1]
-		local inside = { X = th[1] + 3, Y = th[3] - 20, Z = th[2] }
-		t.expect(not r.dune.loot.ride(r.who, r.data, inside, false, 0), "walking at its foot")
-		t.expect(r.dune.loot.ride(r.who, r.data, inside, true, 0), "gliding in it")
-		t.expect(not r.dune.loot.ride(r.who, r.data, inside, true, 7), "the same column, 7 s on")
-		t.expect(r.dune.loot.ride(r.who, r.data, inside, true, 8), "8 s on")
-		local above = { X = th[1], Y = th[3] + 13, Z = th[2] }
-		t.expect(not r.dune.loot.ride(r.who, r.data, above, true, 99), "over its top")
-		t.expect(r.economy:balance(r.data, "Spice") == 350 and r.synced[2] == "thermal:50")
+		-- Thermals, through poll: a glide at kite speed rides one, a jump at its foot doesn't.
+		local th = DuneWorld.THERMALS[1]
+		local air = roblox.Enum.Material.Air
+		r.seen = { pos = V(th[1] + 3, th[3] - 20, th[2]), velocity = V(10, 30, 0), floor = air }
+		r.dune.poll()
+		t.expect(r.economy:balance(r.data, "Spice") == 250, "a walking-pace jump: no ride")
+		r.seen.velocity = V(40, -3, 0)
+		r.dune.poll()
+		r.dune.poll()
+		t.expect(r.economy:balance(r.data, "Spice") == 300 and r.synced[2] == "thermal:50")
+		r.now += 8
+		r.seen.pos = V(th[1], th[3] + 13, th[2])
+		r.dune.poll()
+		t.expect(r.economy:balance(r.data, "Spice") == 300, "over its top: no ride")
 	end)
 	t.test("a glide through a head ring hits the Wurm; its end pays Spice and income", function()
 		local r = rig()
@@ -167,9 +216,16 @@ return function(t)
 		t.expect(r.dune.wurm.live() and r.dune.wurm.state(r.now).hp == 28, "20 + 8 for one")
 		local seed = math.floor(r.now) // wurm.every
 		local ring = WurmPath.ring(seed, r.now, 2)
-		r.dune.rings(r.who, { X = ring.X + 3, Y = ring.Y, Z = ring.Z }, false, r.now)
-		t.expect(r.dune.wurm.state(r.now).hp == 28, "standing, not gliding")
-		r.dune.rings(r.who, { X = ring.X + 3, Y = ring.Y, Z = ring.Z }, true, r.now)
+		local V = roblox.Vector3.new
+		r.seen = {
+			pos = V(ring.X + 3, ring.Y, ring.Z),
+			velocity = V(5, 0, 0),
+			floor = roblox.Enum.Material.Air,
+		}
+		r.dune.poll()
+		t.expect(r.dune.wurm.state(r.now).hp == 28, "falling through it, not gliding")
+		r.seen.velocity = V(0, -4, 45)
+		r.dune.poll()
 		t.expect(r.dune.wurm.state(r.now).hp == 27, "gliding 3 studs from its centre")
 		r.now += wurm.length
 		r.dune.poll() -- time runs out: it burrows, the hitter gets half
@@ -183,11 +239,16 @@ return function(t)
 		r.data.currencies.Spice = 1499
 		t.expect(#r.handlers.HatchEventEgg(r.who, r.data, false) == 0, "1,499 Spice: short")
 		r.data.currencies.Spice = 1500
+		r.data.eventHatches, r.data.eventPity = 1, 7 -- the Tempest's banked hatch and pity
 		local got = r.handlers.HatchEventEgg(r.who, r.data, false)
+		t.expect(r.data.eventHatches == 1 and r.data.eventPity == 7, "the Tempest's are untouched")
+		t.expect(r.data.eventPity_dune == 0, "the Dune egg counts its own pity")
 		t.expect(got[1] == "baby_wurm" and r.data.currencies.Spice == 0, table.concat(got, ","))
 		t.expect(r.synced[#r.synced] == "hatch:Baby Mega-Wurm")
 		r.data.currencies.Spice = 5000
-		r.handlers.BuyEventKite(r.who, r.data, "frisbee") -- a Tempest kite: not sold here
+		r.data.currencies.Static = 99999
+		r.handlers.BuyEventKite(r.who, r.data, "hammer") -- an unowned Tempest kite: not sold here
+		t.expect(not r.data.eventKites.hammer and r.data.currencies.Static == 99999, "refused")
 		r.handlers.BuyEventKite(r.who, r.data, "thopter")
 		t.expect(
 			r.who:GetAttribute("EventKites") == "thopter,frisbee",

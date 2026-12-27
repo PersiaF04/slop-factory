@@ -6,6 +6,7 @@ local DuneQuests = {}
 
 export type Deps = {
 	config: any, -- the dune view
+	rules: any,
 	eventQuests: any, -- the EventQuests module
 	economy: any,
 	remote: (name: string, schema: { any }, handler: (any, any, ...any) -> ()) -> (),
@@ -45,7 +46,8 @@ function DuneQuests.start(deps: Deps): any
 			grant(player, data, config.train.currency, breeze)
 		end
 		if reward.hatch then
-			data.eventHatches = (data.eventHatches or 0) + reward.hatch
+			local _, hatchKey = deps.rules.eventKeys(config.event) -- a Dune hatch, not a Heroic one
+			data[hatchKey] = (data[hatchKey] or 0) + reward.hatch
 		end
 		for key, field in { title = "Title", hat = "Hat" } do -- saved, and mirrored for the avatar
 			if reward[key] then

@@ -70,9 +70,24 @@ return function(t)
 		local r = rig()
 		local quests = r.gui:FindFirstChild("Quests")
 		t.expect(not quests.Visible)
-		r.syncs.DuneSync("quests", 0)
+		r.syncs.DuneSync("thermal", 50) -- other notices leave it shut
+		t.expect(not quests.Visible)
+		r.syncs.DuneSync("openQuests", 0)
 		t.expect(quests.Visible, "the NPC's prompt opens it")
 		r.tap(r.gui:FindFirstChild("QuestsButton"))
 		t.expect(not quests.Visible, "the button toggles it shut")
+	end)
+	t.test("an open card draws over the HUD's buttons and closes from its own row", function()
+		local r = rig()
+		local quests = r.gui:FindFirstChild("Quests")
+		r.syncs.DuneSync("openQuests", 0)
+		t.expect(quests.ZIndex > 1 and quests:FindFirstChild("Close"), "on top, with a Close row")
+		r.syncs.EventQuestSync({}) -- a re-render keeps the Close row
+		r.tap(quests.Close.Action)
+		t.expect(quests:FindFirstChild("Close") and not quests.Visible)
+		t.expect(
+			quests.Close.AutomaticSize == roblox.Enum.AutomaticSize.Y,
+			"rows grow as they wrap"
+		)
 	end)
 end

@@ -28,8 +28,13 @@ function DuneCards.start(deps: Deps): any
 		local list = rbx.Instance.new("UIListLayout")
 		list.Padding, list.SortOrder = rbx.UDim.new(0, 6), rbx.Enum.SortOrder.LayoutOrder
 		list.Parent = frame
+		frame.ZIndex = 5 -- over the HUD's own buttons, which the open card may cover
 		deps.fit(frame, deps.slots.duneCard)
 		frame.Parent = deps.hud.gui
+		self.row(frame, 0, "", text.close, function()
+			self.toggle(frame, false)
+		end).Name =
+			"Close"
 		return frame
 	end
 	function self.toggle(frame: any, show: boolean?)
@@ -43,14 +48,18 @@ function DuneCards.start(deps: Deps): any
 	function self.row(frame: any, i: number, line: string, action: string?, fn: (() -> ())?): any
 		local row = rbx.Instance.new("Frame")
 		row.Name, row.LayoutOrder, row.BackgroundTransparency = `Row{i}`, i, 1
-		row.Size = UDim2.new(1, -10, 0, 64)
+		row.Size, row.AutomaticSize = UDim2.new(1, -10, 0, 64), rbx.Enum.AutomaticSize.Y
 		local across = rbx.Instance.new("UIListLayout") -- the words, then the button
 		across.FillDirection, across.Padding =
 			rbx.Enum.FillDirection.Horizontal, rbx.UDim.new(0.02, 0)
 		across.SortOrder, across.Parent = rbx.Enum.SortOrder.LayoutOrder, row
 		local words = rbx.Instance.new("TextLabel")
 		words.Name, words.BackgroundTransparency, words.TextWrapped = "Text", 1, true
-		words.Size = UDim2.new(if action then 0.7 else 1, 0, 1, 0)
+		words.Size = UDim2.new(0.7, 0, 0, 56) -- and taller as it wraps
+		if not action then
+			words.Size = UDim2.new(1, 0, 0, 56)
+		end
+		words.AutomaticSize = rbx.Enum.AutomaticSize.Y
 		words.TextSize, words.Text = 16, line
 		words.TextColor3, words.Font = rbx.Color3.new(1, 1, 1), rbx.Enum.Font.FredokaOne
 		words.TextXAlignment = rbx.Enum.TextXAlignment.Left
@@ -75,7 +84,7 @@ function DuneCards.start(deps: Deps): any
 	local quests = self.card("Quests")
 	local function render(rows: { any })
 		for _, child in quests:GetChildren() do
-			if child:IsA("Frame") then
+			if child:IsA("Frame") and child.Name ~= "Close" then
 				child:Destroy()
 			end
 		end
@@ -98,7 +107,7 @@ function DuneCards.start(deps: Deps): any
 		self.toggle(quests)
 	end)
 	deps.remotes:WaitForChild("DuneSync").OnClientEvent:Connect(function(kind: string)
-		if kind == "quests" then -- the Desert Chosen's prompt
+		if kind == "openQuests" then -- the Desert Chosen's prompt
 			self.toggle(quests, true)
 		end
 	end)

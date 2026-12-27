@@ -21,13 +21,14 @@ export type Deps = {
 
 function CritterEgg.new(config: any, Rules: any, EventEgg: any, deps: Deps)
 	local egg, currency = EventEgg.spec(config), config.event.currency
+	local pityKey, hatchKey = Rules.eventKeys(config.event) -- this event's own counters
 	local self = {}
 
 	-- One hatch, or three (each charged its share of `triple`) when the player can afford the
 	-- whole buy. A single hatch spends a banked questline hatch (data.eventHatches) before any
 	-- currency. Returns the hatched critter ids; none outside the event.
 	function self.hatch(player: any, data: any, triple: boolean): { string }
-		local banked = not triple and (data.eventHatches or 0) > 0
+		local banked = not triple and (data[hatchKey] or 0) > 0
 		local count, total = if triple then 3 else 1, if triple then egg.triple else egg.cost
 		if banked then
 			total = 0
@@ -39,7 +40,7 @@ function CritterEgg.new(config: any, Rules: any, EventEgg: any, deps: Deps)
 		end
 		local share = total // count
 		for index = 1, count do
-			local critter, pity = EventEgg.hatch(egg, data.eventPity or 0, deps.random)
+			local critter, pity = EventEgg.hatch(egg, data[pityKey] or 0, deps.random)
 			local power = EventEgg.power(critter, EventEgg.best(config, data))
 			local price = if index == count then total - share * (count - 1) else share
 			local uid = Rules.hatch(
@@ -60,9 +61,9 @@ function CritterEgg.new(config: any, Rules: any, EventEgg: any, deps: Deps)
 			if not uid then
 				break
 			end
-			data.eventPity, data.inventory[uid].power = pity, power
+			data[pityKey], data.inventory[uid].power = pity, power
 			if banked then
-				data.eventHatches -= 1
+				data[hatchKey] -= 1
 			end
 			table.insert(got, critter.id)
 			deps.hatched(player, data, critter.id)
@@ -150,7 +151,7 @@ function CritterEgg.new(config: any, Rules: any, EventEgg: any, deps: Deps)
 					local data = getData(player)
 					player:SetAttribute(
 						"EventPity",
-						data and EventEgg.pityLeft(egg, data.eventPity or 0)
+						data and EventEgg.pityLeft(egg, data[pityKey] or 0)
 					)
 				end
 				task.wait(2)
