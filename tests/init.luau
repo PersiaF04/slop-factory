@@ -176,6 +176,7 @@ local SPECS = {
 	UiPaperKit = require("./UiPaperKit.spec"),
 	CritterPlates = require("./CritterPlates.spec"),
 	UiCritterPlate = require("./UiCritterPlate.spec"),
+	UiQuestNote = require("./UiQuestNote.spec"),
 	Race = require("./Race.spec"),
 	Catch = require("./Catch.spec"),
 	Playtest = require("./Playtest.spec"),
