@@ -138,6 +138,7 @@ local SPECS = {
 	KiteRushPacing = require("./KiteRushPacing.spec"),
 	FirstHatch = require("./FirstHatch.spec"),
 	KiteRushSaves = require("./KiteRushSaves.spec"),
+	KiteRushSaveSafety = require("./KiteRushSaveSafety.spec"),
 	KiteRushPasses = require("./KiteRushPasses.spec"),
 	KiteRushProducts = require("./KiteRushProducts.spec"),
 	KiteRushShop = require("./KiteRushShop.spec"),
@@ -473,6 +474,7 @@ local SPECS = {
 	Effects = require("./Effects.spec"),
 	EffectsRow = require("./EffectsRow.spec"),
 	FxBudget = require("./FxBudget.spec"),
+	PlaceBudget = require("./PlaceBudget.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
 	Sheet = require("./Sheet.spec"),
 	PanelFold = require("./PanelFold.spec"),
@@ -507,6 +509,7 @@ local SPECS = {
 	MapPins = require("./MapPins.spec"),
 	UiMiniMapCard = require("./UiMiniMapCard.spec"),
 	UiCompassStrip = require("./UiCompassStrip.spec"),
+	Compliance = require("./Compliance.spec"),
 }
 
 local passed, failed = 0, 0

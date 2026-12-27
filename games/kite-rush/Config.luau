@@ -1279,6 +1279,7 @@ return {
 		},
 	},
 	streakGift = { day = 7, pet = "sunday_sunkite" },
+	streaming = { minRadius = 128, mode = "Atomic", targetRadius = 512 },
 	tangle = { bonus = 5, cooldown = 30, period = 1.2, reach = 6, window = 3 },
 	template = "simulator",
 	theme = { accent = "#ffd43b", primary = "#4dabf7" },

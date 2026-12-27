@@ -23,9 +23,14 @@ local function player(id)
 	}
 end
 
-local function server(saved, sessions)
+local function server(saved, sessions, withSchema)
 	local fake = FakeProfileStore(saved, sessions)
-	return Saves.new({ profileStore = fake, storeName = "Players", schema = schema }), fake
+	local options = { profileStore = fake, storeName = "Players", schema = withSchema or schema }
+	options.wait = function(seconds)
+		return seconds
+	end
+	options.warn = function() end
+	return Saves.new(options), fake
 end
 
 return function(t)
@@ -67,4 +72,79 @@ return function(t)
 		t.expect(server(saved, {}).load(carol) == nil and carol.kicked ~= nil)
 		t.expect(saved.Player_6.future == true and saved.Player_6._version == 9)
 	end)
+
+	t.test("keys come from the UserId alone (right-to-erasure)", function()
+		t.expect(Saves.key(123) == "Player_123")
+	end)
+
+	t.test("a migration that throws keeps the stored save untouched and holds no lock", function()
+		local broken = SaveSchema.new({
+			version = 2,
+			defaults = { coins = 0 },
+			migrations = {
+				[1] = function(data)
+					data.money = nil -- mutates, then fails halfway
+					error("bad migration")
+				end,
+			},
+		})
+		local saved, sessions = { Player_7 = { money = 99 } }, {}
+		local dave = player(7)
+		t.expect(server(saved, sessions, broken).load(dave) == nil and dave.kicked ~= nil)
+		t.expect(saved.Player_7.money == 99 and saved.Player_7._version == nil, "raw save kept")
+		t.expect(sessions.Player_7 == nil, "lock released")
+	end)
+
+	t.test("shutdown ends sessions without blaming another server", function()
+		local saved, sessions = {}, {}
+		local a, fake = server(saved, sessions)
+		local erin = player(8)
+		a.load(erin).coins = 12
+		fake.IsClosing = true
+		sessions.Player_8:EndSession() -- ProfileStore's BindToClose
+		t.expect(erin.kicked == nil and a.get(erin) == nil, "no kick, no more grants")
+		t.expect(saved.Player_8.coins == 12, "saved at shutdown")
+	end)
+
+	t.test(
+		"teleport race: the hub's late writes never reach the save the dune place holds",
+		function()
+			local saved, sessions = {}, {}
+			local hub, dune = server(saved, sessions), server(saved, sessions)
+			local onHub, onDune = player(9), player(9)
+			hub.load(onHub).coins = 30
+			local data = dune.load(onDune) -- arrives before the hub released
+			t.expect(data.coins == 30, "the dune place gets the hub's progress")
+			t.expect(hub.get(onHub) == nil, "the hub can no longer grant into its old copy")
+			t.expect(not hub.awaitSaved(onHub, function()
+				return true
+			end), "nor confirm a save it no longer owns")
+			data.coins = 31
+			hub.release(onHub) -- the hub's PlayerRemoving lands late
+			dune.release(onDune)
+			t.expect(saved.Player_9.coins == 31, "the dune place's save wins")
+		end
+	)
+
+	t.test(
+		"double join: leaving mid-load and rejoining the same server keeps one session",
+		function()
+			local saved, sessions = { Player_10 = { _version = 2, coins = 5 } }, {}
+			local a, fake = server(saved, sessions)
+			local first, second = player(10), player(10)
+			local rejoined
+			fake.during = function()
+				fake.during = nil
+				first.Parent = nil -- left while the first load was waiting
+				a.release(first)
+				rejoined = a.load(second)
+			end
+			t.expect(a.load(first) == nil and a.get(first) == nil, "the stale join holds nothing")
+			t.expect(rejoined and rejoined.coins == 5 and a.get(second) == rejoined)
+			t.expect(second.kicked == nil and sessions.Player_10 ~= nil)
+			rejoined.coins = 6
+			a.release(second)
+			t.expect(saved.Player_10.coins == 6 and sessions.Player_10 == nil)
+		end
+	)
 end

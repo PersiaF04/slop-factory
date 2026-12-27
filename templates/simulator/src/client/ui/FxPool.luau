@@ -64,8 +64,14 @@ function FxPool.new(env: Env)
 	local kindOf: { [any]: string } = {} -- leased instance -> kind
 
 	-- A pooled instance of `kind`, or nil when its budget is spent. Parent it yourself.
+	-- Under Lite (#1569) highlights stay in the pool: the outline is decoration then, and
+	-- callers take nil as the capped case. Reduced motion alone keeps them — they mark
+	-- claimable chests and rare critters, legibility rather than flair.
 	function fx.lease(kind: Kind): any?
 		local class = assert(CLASS[kind], `FxPool: no kind {kind}`)
+		if kind == "highlight" and env.motion.lite() then
+			return nil
+		end
 		local cap = (FxPool.BUDGET :: any)[kind]
 		if cap and (live[kind] or 0) >= cap then
 			return nil

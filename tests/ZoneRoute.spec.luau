@@ -37,6 +37,9 @@ return function(t)
 		t.expect(s.ready and s.progress == 1 and s.pct == 100)
 		t.expect(not ZoneRoute.state(ZONES, owning(), 4999).ready, "one short is not ready")
 		t.expect(ZoneRoute.state(ZONES, owning(), 4999).pct == 99, "and never rounds up to 100")
+		local gated = { ZONES[1], { id = "aurora", name = "Aurora", cost = 10, rebirths = 100 } }
+		t.expect(not ZoneRoute.state(gated, owning(), 50, 99).ready, "short of its rebirths")
+		t.expect(ZoneRoute.state(gated, owning(), 50, 100).ready, "and ready once they're met")
 	end)
 
 	t.test("every zone owned: the last zone, a full route and the done line", function()

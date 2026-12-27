@@ -109,6 +109,36 @@ return function(t)
 		t.expect(string.find(table.concat(errors, ";"), "events[1].currency", 1, true) ~= nil)
 	end)
 
+	t.test("streaming rides the spec into the place's Workspace (#1569)", function()
+		local kite = serde.decode("yaml", SAMPLE)
+		t.expect(
+			kite.streaming.targetRadius == 512 and kite.streaming.mode == "Atomic",
+			"the shipped spec sets a per-game window"
+		)
+		local function projectOf(s: any): string
+			return Generate.files("simulator", s, "games/kite-rush/spec.yaml")["default.project.json"]
+		end
+		local project = projectOf(kite)
+		t.expect(
+			string.find(project, '"StreamingTargetRadius": 512', 1, true) ~= nil
+				and string.find(project, '"StreamingMinRadius": 128', 1, true) ~= nil
+				and string.find(project, '"ModelStreamingMode": "Atomic"', 1, true) ~= nil,
+			"the window is written to Workspace"
+		)
+		kite.streaming = nil
+		t.expect(
+			not string.find(projectOf(kite), "StreamingTargetRadius", 1, true),
+			"absent streaming keeps engine defaults"
+		)
+		kite.streaming = { targetRadius = 128, minRadius = 256 }
+		local errors =
+			table.concat(select(2, Spec.parse(serde.encode("yaml", kite), "simulator")), "; ")
+		t.expect(string.find(errors, "streaming.minRadius", 1, true) ~= nil, errors)
+		kite.streaming = { mode = "Blob" }
+		errors = table.concat(select(2, Spec.parse(serde.encode("yaml", kite), "simulator")), "; ")
+		t.expect(string.find(errors, "streaming.mode", 1, true) ~= nil, errors)
+	end)
+
 	t.test("a workshop: block parses, and its schema slots are Workshop.SLOTS (#852)", function()
 		local schema =
 			serde.decode("json", fs.readFile("tools/factory/schemas/simulator.schema.json"))
