@@ -10,8 +10,6 @@ local Rules = require("../templates/simulator/src/shared/Rules")
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 
-local KEPT = { "currencies", "zones", "rebirths", "inventory", "nextUid" }
-
 local function same(a: any, b: any): boolean
 	if type(a) ~= "table" or type(b) ~= "table" then
 		return a == b
@@ -52,6 +50,22 @@ local function player(id)
 	}
 end
 
+-- Every value in `old` is in `new`, unchanged (`new` may add keys).
+local function kept(old: any, new: any, path: string): string?
+	for key, value in old do
+		local at = `{path}.{key}`
+		if type(value) == "table" and type(new[key]) == "table" then
+			local problem = kept(value, new[key], at)
+			if problem then
+				return problem
+			end
+		elseif new[key] ~= value and key ~= "_version" then
+			return `{at} was {value}, is {new[key]}`
+		end
+	end
+	return nil
+end
+
 return function(t)
 	for v = 1, Config.saveVersion do
 		local fixture =
@@ -61,12 +75,12 @@ return function(t)
 			local saved = { [Saves.key(v)] = serde.decode("json", serde.encode("json", fixture)) }
 			local data = place(saved, {}).load(player(v))
 			t.expect(data and data._version == Config.saveVersion, `v{v} migrates to the current`)
-			for _, key in KEPT do
-				local want = fixture[key]
-				for name, amount in if key == "currencies" then want else {} do
-					t.expect(data.currencies[name] == amount, `v{v} keeps {amount} {name}`)
-				end
-				t.expect(key == "currencies" or same(data[key], want), `v{v} keeps {key}`)
+			local problem = kept(fixture, data, "save")
+			t.expect(problem == nil, `v{v}: {problem}`)
+			local defaults = Rules.defaults(Config)
+			for key, value in data do
+				local added = fixture[key] == nil and key ~= "_version"
+				t.expect(not added or same(value, defaults[key]), `v{v}: {key} added as a default`)
 			end
 			for _, currency in Config.currencies do
 				t.expect(type(data.currencies[currency]) == "number", `v{v} has {currency}`)
@@ -101,5 +115,6 @@ return function(t)
 			critters += 1
 		end
 		t.expect(critters == 1 and final.nextUid == 1, "one critter, never duplicated")
+		t.expect(final.inventory["1"].id == "puff_sprite", "and the same critter")
 	end)
 end
