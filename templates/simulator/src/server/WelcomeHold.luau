@@ -47,7 +47,13 @@ function WelcomeHold.start(deps: Deps)
 	end
 	local self = {}
 	-- Hold `amount` for the card; false (nothing held) when there is nothing to pay.
-	function self.join(player: Player, data: any, amount: number, now: number): boolean
+	function self.join(
+		player: Player,
+		data: any,
+		amount: number,
+		now: number,
+		streak: { day: number?, reward: number?, ready: boolean? }?
+	): boolean
 		local seconds = W.awaySeconds(data.lastSeen, now, deps.offline)
 		local double = passId ~= nil and deps.owns(player, passId :: number)
 		local held = W.hold(amount, seconds, double, now)
@@ -55,7 +61,16 @@ function WelcomeHold.start(deps: Deps)
 			return false
 		end
 		holds[player] = held
-		deps.hooks:FireClient(player, "welcome", amount, seconds, double)
+		local savedStreak = if data.daily and (data.daily.streak or 0) > 0
+			then data.daily.streak
+			else 0
+		local streakReward = if savedStreak > 0
+				and streak
+				and streak.ready
+				and (streak.reward or 0) > 0
+			then streak.reward
+			else 0
+		deps.hooks:FireClient(player, "welcome", amount, seconds, double, savedStreak, streakReward)
 		deps.analytics.custom(player, "WelcomeShown", seconds // 60)
 		deps.delay(W.AUTO_CLAIM, function()
 			if holds[player] == held then

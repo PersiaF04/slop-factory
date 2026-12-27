@@ -80,4 +80,28 @@ return function(t)
 		t.expect(#q.grants == 1 and q.grants[1] == 1000, "a held x2 pays on leave")
 		t.expect(not q.welcome.join(q.player, q.data, 0, 9000) and #q.fired == 2)
 	end)
+
+	t.test("welcome payload sends saved daily streak only after a prior claim", function()
+		local fresh = rig(false)
+		fresh.welcome.join(fresh.player, fresh.data, 500, 1000 + 600, {
+			day = 1,
+			reward = 500,
+			ready = true,
+		})
+		t.expect(
+			fresh.fired[1][5] == 0 and fresh.fired[1][6] == 0,
+			"unclaimed day 1 does not show a fake streak"
+		)
+		local returning = rig(false)
+		returning.data.daily = { day = 10, streak = 3 }
+		returning.welcome.join(returning.player, returning.data, 500, 1000 + 600, {
+			day = 4,
+			reward = 1000,
+			ready = true,
+		})
+		t.expect(
+			returning.fired[1][5] == 3 and returning.fired[1][6] == 1000,
+			"saved streak day and ready reward are sent"
+		)
+	end)
 end

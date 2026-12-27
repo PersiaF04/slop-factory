@@ -9,6 +9,8 @@
 local ComboChit = {}
 
 ComboChit.REST = -4 -- degrees: the tag hangs crooked, like a pinned paper tag
+ComboChit.WIDE = 1.4 -- the disc's width over its height
+ComboChit.TALL = 56 -- px at UIScale 1: the most a big screen's slot grows the chit
 
 export type Env = { rbx: any } -- Instance/UDim2/UDim/Vector2/Color3/Font/Enum
 export type Opts = { theme: any, rules: any, max: number, phone: boolean?, tokens: any? }
@@ -41,6 +43,7 @@ function ComboChit.new(env: Env, o: Opts)
 	local home = UDim2.fromScale(1, 0.5) -- device-check: ignore (hugs Train's side of the slot)
 	local root =
 		new("Frame", nil, { Name = "ComboMeter", BackgroundTransparency = 1, Visible = false })
+	new("UISizeConstraint", root, { MaxSize = rbx.Vector2.new(math.huge, ComboChit.TALL) })
 	local chit = new("Frame", root, { -- the paper tag, as wide as its word and disc
 		Name = "Chit",
 		AnchorPoint = rbx.Vector2.new(1, 0.5),
@@ -64,7 +67,7 @@ function ComboChit.new(env: Env, o: Opts)
 	word.Text = rules.TEXT.label
 	local disc = new("Frame", chit, {
 		Name = "Disc",
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.fromScale(ComboChit.WIDE, 1), -- a capsule, so "x21" fits a phone's slot
 		SizeConstraint = rbx.Enum.SizeConstraint.RelativeYY,
 		BackgroundColor3 = hex(rules.heat(t, 1, o.max)),
 		LayoutOrder = 2,
@@ -72,6 +75,7 @@ function ComboChit.new(env: Env, o: Opts)
 	new("UICorner", disc, { CornerRadius = rbx.UDim.new(0.5, 0) })
 	new("UIStroke", disc, { Color = hex(t.ink), Thickness = Theme.stroke.bold })
 	local times = text(disc, "number", t.chalk, 1)
+	times.TextSize = Theme.size("label", o.phone) -- a phone's slot is ~22 px tall
 	times.AutomaticSize, times.Size = rbx.Enum.AutomaticSize.None, UDim2.fromScale(1, 1)
 	new("UIStroke", times, { Color = hex(t.ink), Thickness = Theme.stroke.regular })
 
