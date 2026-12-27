@@ -24,7 +24,7 @@ pcall(function()
 	ReplicatedFirst:RemoveDefaultLoadingScreen()
 end)
 
-local screen = Loading.build({
+local rbx = {
 	Instance = Instance,
 	UDim2 = UDim2,
 	UDim = UDim,
@@ -32,49 +32,127 @@ local screen = Loading.build({
 	Color3 = Color3,
 	ColorSequence = ColorSequence,
 	Enum = Enum,
-}, game.Name, Loading.TIPS[1])
+}
+local screen = Loading.build(
+	rbx,
+	script:GetAttribute("title") or game.Name,
+	Loading.TIPS[1],
+	script:GetAttribute("paperCloud")
+)
 local gui = screen.gui
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+-- The card grows with the screen (tablet, desktop, ultrawide) and follows a rotation or a
+-- resized window; destroying the gui after the exit cuts this connection. Once the exit
+-- starts it holds still, so a resize never snaps the shade back mid-wipe.
+local function fitCard()
+	if done then
+		return
+	end
+	local size = gui.AbsoluteSize
+	Loading.fit(rbx, screen, { X = size.X, Y = size.Y })
+end
+fitCard()
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCard)
 
 -- The same screen rides teleports to the dune and AFK places.
 pcall(function()
 	TeleportService:SetTeleportGui(gui)
 end)
 
-local function setProgress(fraction: number)
+local shown = 0
+local function setProgress(fraction: number, group: string?)
+	shown = Loading.advance(shown, fraction)
+	fraction = shown
+	screen.status.Text = Loading.status(fraction, group)
 	screen.fill.Size = UDim2.fromScale(fraction, 1)
 	screen.kite.Position = UDim2.new(fraction, 0, 0.5, 0)
 end
 setProgress(0)
 
--- Gentle kite bob — skipped entirely under reduced motion.
+-- The hero kite and its string; under reduced motion they hold this first pose.
+local Kite = Loading.Kite
+local Exit = Loading.Exit
+local function flyHero(t: number)
+	local tilt, rise = Kite.bob(t)
+	local at = { Kite.HERO[1], Kite.HERO[2] + rise }
+	screen.kites.hero.Position = UDim2.fromScale(at[1], at[2])
+	screen.kites.hero.Rotation = 45 + tilt
+	Kite.lay(rbx, screen.kites.pieces, Kite.flutter(t, Kite.SEGMENTS, at), gui.AbsoluteSize)
+end
+flyHero(0)
+
+-- Gentle kite bob, the hero kite and the drifting cloud bands — all skipped under
+-- reduced motion. The screen's one RenderStepped connection, cut when it leaves; it also
+-- times the frames, so Lite (a low-end device) is known by the exit.
+local t, frames = 0, 0
+local render: RBXScriptConnection? = nil
 if not reduced then
-	task.spawn(function()
-		local t = 0
-		while not done and gui.Parent do
-			t += RunService.RenderStepped:Wait()
-			screen.kite.Rotation = 45 + math.sin(t * 3) * 4
+	render = RunService.RenderStepped:Connect(function(dt: number)
+		t += dt
+		frames += 1
+		screen.kite.Rotation = 45 + math.sin(t * 3) * 4
+		flyHero(t)
+		for i, band in screen.clouds do
+			local layer = Loading.Sky.LAYERS[i]
+			band.Position = UDim2.fromScale(Loading.Sky.drift(layer.speed, t), layer.y)
 		end
 	end)
 end
 
+-- Lite, from the framework's Device once it has replicated; unknown reads as not Lite.
+local function lowEnd(): boolean
+	local ok, low = pcall(function()
+		local framework = ReplicatedStorage:FindFirstChild("Framework")
+		local Device = require(framework:FindFirstChild("device"):FindFirstChild("Device"))
+		return Device.read(if t > 0 then frames / t else nil).lowEnd
+	end)
+	return ok and low == true
+end
+
+-- The camera eases down from high above into its resting place behind the player.
+local function flyIn()
+	local camera = workspace.CurrentCamera
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not camera or not root then
+		return
+	end
+	local rest = camera.CFrame
+	camera.CameraType = Enum.CameraType.Scriptable
+	local start = Loading.Fly.from({ Vector3 = Vector3 }, rest.Position, root.Position)
+	camera.CFrame = CFrame.lookAt(start, root.Position)
+	local info = TweenInfo.new(Loading.Fly.SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local tween = TweenService:Create(camera, info, { CFrame = rest })
+	tween.Completed:Once(function()
+		camera.CameraType = Enum.CameraType.Custom
+	end)
+	tween:Play()
+end
+
+-- The plain cross-fade (reduced motion and Lite): no movement, every layer just goes clear.
 local function fade()
+	local info = TweenInfo.new(Loading.FADE_SECONDS)
 	for _, d in gui:GetDescendants() do
-		if not reduced then
-			for _, prop in
-				{ "BackgroundTransparency", "TextTransparency", "TextStrokeTransparency" }
-			do
-				pcall(function()
-					TweenService:Create(d, TweenInfo.new(Loading.FADE_SECONDS), { [prop] = 1 })
-						:Play()
-				end)
-			end
-		else
+		for _, prop in { "BackgroundTransparency", "TextTransparency", "TextStrokeTransparency" } do
 			pcall(function()
-				d.BackgroundTransparency = 1
-				d.TextTransparency = 1
-				d.TextStrokeTransparency = 1
+				TweenService:Create(d, info, { [prop] = 1 }):Play()
 			end)
+		end
+	end
+end
+
+-- The torn-paper wipe: sky and card slide off to the left together, the shade teeth on
+-- the sky's edge trailing, and the world shows through behind them.
+local function wipe()
+	local info = TweenInfo.new(Exit.WIPE_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	for _, tooth in screen.teeth do
+		tooth.Visible = true
+	end
+	for _, part in gui:GetChildren() do
+		if part:IsA("GuiObject") then
+			local shift = UDim2.fromScale(-1.2, 0)
+			TweenService:Create(part, info, { Position = part.Position + shift }):Play()
 		end
 	end
 end
@@ -84,31 +162,62 @@ local function finish()
 		return
 	end
 	done = true
-	fade()
-	task.delay(reduced and 0 or Loading.FADE_SECONDS + 0.05, function()
-		gui:Destroy()
-	end)
+	if render then
+		render:Disconnect()
+	end
+	local style = Exit.style(reduced, lowEnd())
+	if style == "wipe" then
+		wipe()
+		flyIn()
+	else
+		fade()
+	end
+	task.delay(
+		(if style == "wipe" then Exit.WIPE_SECONDS else Loading.FADE_SECONDS) + 0.05,
+		function()
+			gui:Destroy()
+		end
+	)
 end
 
--- Timers: skip appears after its wait; the cap ends the screen no matter what loads.
-task.delay(Loading.SKIP_SECONDS, function()
-	if not done then
-		screen.skip.Visible = true
+-- Phases: Skip while loading after its wait, Tap to play once ready (or at the cap), then
+-- leave on a tap, a skip or Tap to play's own timeout. Preloading carries on after a skip.
+local started = os.clock()
+local readyAt: number? = nil
+local tapped, skipped = false, false
+screen.skip.Activated:Connect(function()
+	skipped = true
+end)
+screen.play.Activated:Connect(function()
+	tapped = true
+end)
+task.spawn(function()
+	while not done do
+		local elapsed = os.clock() - started
+		local phase = Exit.phase({
+			elapsed = elapsed,
+			readyAt = readyAt,
+			cap = Loading.CAP_SECONDS,
+			tapped = tapped,
+			skipped = skipped,
+		})
+		screen.skip.Visible = Exit.skipShown(elapsed, phase)
+		screen.play.Visible = phase == "ready"
+		if phase == "leave" then
+			finish()
+		end
+		task.wait(0.1)
 	end
 end)
-task.delay(Loading.CAP_SECONDS, finish)
-screen.skip.Activated:Connect(finish)
 
--- Rotating tips until the screen leaves.
+-- Rotating tips until the screen leaves, picked by time so a slow frame never skips one.
 task.spawn(function()
-	local i = 1
 	while not done do
 		task.wait(Loading.TIP_SECONDS)
 		if done then
 			break
 		end
-		i = i % #Loading.TIPS + 1
-		screen.tip.Text = Loading.TIPS[i]
+		screen.tip.Text = Loading.TIPS[Loading.tipIndex(os.clock() - started, #Loading.TIPS)]
 	end
 end)
 
@@ -118,7 +227,8 @@ task.spawn(function()
 		game.Loaded:Wait()
 	end
 
-	-- Collect the mesh/texture ids; a folder that never arrives just doesn't count.
+	-- The instances carrying meshes, textures and sounds; a folder that never arrives
+	-- just doesn't count.
 	local roots = {}
 	for _, name in ASSET_FOLDERS do
 		local folder = ReplicatedStorage:WaitForChild(name, 4)
@@ -126,15 +236,17 @@ task.spawn(function()
 			table.insert(roots, folder)
 		end
 	end
-	local ids = Loading.ids(roots)
-	for i, id in ids do
-		if done then
-			return
+	local targets = Loading.targets(roots)
+	for i, target in targets do
+		if not done then
+			setProgress(Loading.progress(i - 1, #targets), target.group)
 		end
 		pcall(function()
-			ContentProvider:PreloadAsync({ id })
+			ContentProvider:PreloadAsync({ target.instance })
 		end)
-		setProgress(Loading.progress(i, #ids))
 	end
-	finish()
+	if not done then
+		setProgress(1)
+		readyAt = os.clock() - started
+	end
 end)

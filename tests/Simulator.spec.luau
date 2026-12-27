@@ -84,11 +84,11 @@ return function(t)
 		t.expect(not Rules.unlockZone(Config, economy, "p", data, "peak"), "too expensive")
 		t.expect(
 			Rules.unlockZone(Config, economy, "p", data, "cliffs")
-				and data.currencies.Breeze == 1000
+				and data.currencies.Breeze == 4000
 		)
 		t.expect(not Rules.unlockZone(Config, economy, "p", data, "cliffs"), "already owned")
 		t.expect(not Rules.unlockZone(Config, economy, "p", data, "meadow"), "free zone")
-		t.expect(Rules.isUnlocked(Config, data, "cliffs") and data.currencies.Breeze == 1000)
+		t.expect(Rules.isUnlocked(Config, data, "cliffs") and data.currencies.Breeze == 4000)
 	end)
 
 	t.test("hatching spends once per pet and stops when the inventory is full", function()
@@ -126,7 +126,7 @@ return function(t)
 			)
 			table.sort(lines)
 			t.expect(
-				table.concat(lines, "|") == "+1200 Breeze|+3 pets hatched|4000 to Windy Cliffs"
+				table.concat(lines, "|") == "+1200 Breeze|+3 pets hatched|1000 to Windy Cliffs"
 			)
 			for _, zone in Config.zones do
 				seen.unlocked[zone.id] = true
@@ -335,9 +335,12 @@ return function(t)
 		t.expect(queue[1].id == "upgrade:0" and queue[1].progress == 1, "first upgrade affordable")
 		t.expect(queue[1].text == "Buy Bigger Kite Lv 1", queue[1].text)
 		t.expect(queue[2].id == "egg:0" and queue[2].progress == 0.5, queue[2].id)
-		t.expect(queue[3].text == "Unlock Windy Cliffs" and queue[3].progress == 250 / 5000)
+		t.expect(queue[3].text == "Unlock Windy Cliffs" and queue[3].progress == 250 / 2000)
 		t.expect(queue[4].text == "Rebirth: x1.1 at 100.0K", queue[4].text)
 		t.expect(queue[5].text == "Find every pet: 0/4" and #queue == 5)
+		seen.eggCost = 25 -- the server's EggCost_ attribute: a first-hatch price reads ready
+		t.expect(Rules.goals(Config, seen)[2].progress == 1, "the goal uses the price paid")
+		seen.eggCost = nil
 		seen.unlocked = { cliffs = true }
 		seen.pets, seen.hatched, seen.rebirths, seen.balance = { puff_sprite = true }, 1, 2, 0
 		seen.upgrade = 3
@@ -563,21 +566,20 @@ return function(t)
 		local taps = {}
 		for name, slot in Slots do
 			-- afk slots belong to the AFK place's own HUD (#972), dune slots to the dune
-			-- place's (#1017), never the main game's.
-			if slot.tap and not slot.afk and not slot.dune then
+			-- place's (#1017), never the main game's; dive slots show only mid-dive (#1167).
+			if slot.tap and not slot.afk and not slot.dune and not slot.dive then
 				table.insert(taps, name)
 			end
 		end
-		-- #778: Train, the four menus in the left column and Rebirth; #849 adds the quests
-		-- card's present button on the right; #852 lane E adds the journey card's kite
-		-- button under it; Fit holds each to 44 pt.
+		-- #778: Train and the four menus in the left column; #1206 gathers Rebirth, Quests
+		-- (#849) and Journey (#852 lane E) into the right-hand action stack; Fit holds each to
+		-- 44 pt, and shared/ActionStack each of the stack's tiles.
 		table.sort(taps)
-		local want =
-			"journeyButton,perksButton,petsButton,presentButton,rebirthButton,sessionButton,shopButton,train"
+		local want = "actionStack,perksButton,petsButton,sessionButton,shopButton,train"
 		t.expect(table.concat(taps, ",") == want, table.concat(taps, ","))
 		local _, menus = string.gsub(client, 'id = "menu:%a+"', "")
 		t.expect(menus == 4, `at most 4 menu buttons, got {menus}`)
-		for _, mount in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do
+		for _, mount in { "AccessibilityPanel", "StreakPanel" } do
 			local call = string.match(client, `{mount}%.mount%(([^\n]+)`) or ""
 			local host = string.match(client, "local host = ([^\n]+)") or ""
 			t.expect(
@@ -585,6 +587,10 @@ return function(t)
 				`{mount} opens from the menu, not its own button`
 			)
 		end
+		-- The leaderboards card (#1210) is a menu card: LeaderMount binds with menu = true.
+		local leaders = fs.readFile("templates/simulator/src/client/ui/LeaderMount.luau")
+		t.expect(string.find(client, "ui.LeaderMount).mount(", 1, true), "leaderboards mount")
+		t.expect(string.find(leaders, "\t\tmenu = true,\n\t}, function(state", 1, true), "menu")
 		t.expect(string.find(client, "Panels.exclusive(roots,", 1, true), "one panel at a time")
 	end)
 
@@ -681,7 +687,7 @@ return function(t)
 				taken[key] = true
 			end
 		end
-		for _, mount in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do
+		for _, mount in { "AccessibilityPanel", "StreakPanel" } do
 			local call = string.match(client, `{mount}%.mount%(([^\n]+)`) or ""
 			local host = string.match(client, "local host = ([^\n]+)") or ""
 			local passed = if string.find(call, ", host)", 1, true) then host else call
@@ -690,6 +696,12 @@ return function(t)
 				`{mount} binds keys`
 			)
 		end
+		local leaders = fs.readFile("templates/simulator/src/client/ui/LeaderMount.luau")
+		t.expect(
+			string.find(leaders, "Actions.bind(ContextActionService,", 1, true)
+				and string.find(leaders, "Enum.KeyCode.ButtonX", 1, true),
+			"the leaderboards card binds a key and a pad (#1210)"
+		)
 		t.expect(string.find(client, "Rules.MENU_KEYS[menu]", 1, true), "Shop and Index bind")
 		t.expect(
 			string.find(client, "\t\tmenu = true,\n\t}, function(state)", 1, true),

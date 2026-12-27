@@ -41,7 +41,7 @@ train: { currency: Breeze, base: 1, cooldown: 0.2 }
 # (tests/KiteRushPacing.spec.luau).
 zones:
   - { id: meadow, name: Meadow, cost: 0, bonus: 0 }
-  - { id: cliffs, name: Windy Cliffs, cost: 5000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
+  - { id: cliffs, name: Windy Cliffs, cost: 2000, bonus: 2, egg: { name: Cliffside Egg, cost: 2500 } }
   - { id: peak, name: Storm Peak, cost: 30000, bonus: 4, egg: { name: Storm Egg, cost: 12000 } }
   - { id: canopy, name: Jelly Canopy, cost: 400000, bonus: 7, scenery: [JellyTree], egg: { name: Jiggle Egg, cost: 12000000 } }
   - { id: reef, name: Spaghetti Reef, cost: 6000000, bonus: 14, scenery: [NoodleCoral, MeatballBoulder], egg: { name: Meatball Egg, cost: 180000000 } }
@@ -186,7 +186,7 @@ collection:
     - { id: the_string, name: The String Itself, rarity: Mythic, value: 5000000, bonus: 32000, zone: final }
     # Gift-only critters (#888): `exclusive` keeps them out of every egg, Sky Rings and the sets.
     - { id: giftwrap_gecko, name: Giftwrap Gecko, rarity: Legendary, value: 500, bonus: 3, exclusive: true }
-    - { id: sunday_sunkite, name: Seventh Sky Sunkite, rarity: Mythic, value: 20000, bonus: 25, exclusive: true }
+    - { id: sunday_sunkite, name: Seventh Sky Sunkite, rarity: Mythic, value: 20000, bonus: 60, exclusive: true }
   # Index milestones (#888): indexing `at` distinct critters pays the milestone's breeze
   # multiplier and extra critter slots; the Index card shows all three with progress.
   milestones:
@@ -207,6 +207,24 @@ streakGift: { day: 7, pet: sunday_sunkite }
 rings: { every: 60, open: 20, count: 5, radius: 8, pay: 20, full: 2, rare: 0.05 }
 # Tangle duels (#852): kites within 6 studs tangle; the tap nearest the centre wins 5 Trains.
 tangle: { reach: 6, period: 1.2, window: 3, cooldown: 30, bonus: 5 }
+# Kite Dive (#1167): Storm Peak's jump pad drops you 700 studs over the target pad on the hub's
+# plaza, east of the raid deck that floats over its centre (240 back toward the peak). Dive through 6 rings, open the kite between 45 and 75 studs
+# up for a Perfect flare (25-120 is Good) and glide onto the pad. Pays (10 + 5 a ring) Trains,
+# x3 Perfect / x2 Good, a quarter off the pad; the best 5 dives of the last 10 minutes show.
+dive:
+  name: Kite Dive
+  from: peak
+  land: { x: 120, y: 100.4, z: 310 }
+  height: 700
+  drift: 240
+  pad: 12
+  rings: { count: 6, radius: 12 }
+  fall: { dive: 80, tuck: 140, glide: 14, steer: 55 }
+  flare: { perfect: [45, 75], good: [25, 120] }
+  pay: { base: 10, ring: 5, miss: 0.25, mult: { perfect: 3, good: 2, late: 1 } }
+  cooldown: 15
+  limit: 40
+  board: { size: 5, seconds: 600 }
 # Launch codes typed into the HUD's Codes row (#843); each redeems once per save.
 # Kite Workshop (#852): a Perfect Pull or a Sky Rings run may drop a part (rarity-weighted); one per
 # slot crafts a kite.
@@ -238,7 +256,7 @@ fuse:
 enchant:
   currency: Shards
   enchants:
-    - { id: breeze, name: Breeze III, cost: 10, bonus: 0.3 }
+    - { id: breeze, name: Breeze III, cost: 10, bonus: 5 }
     - { id: luck, name: Luck II, cost: 15, bonus: 1 }
     - { id: giant, name: Giant Size, cost: 20 }
 codes:
@@ -265,8 +283,8 @@ playtime:
 spawn:
   orb: { name: 2x Breeze Orb, boost: breeze, seconds: 300, cooldown: 900 }
   potion: { name: 2x Luck Potion, boost: luck, seconds: 300, refill: { currency: Gems, amount: 5 } }
-# Each Bigger Kite adds +20% training; prices climb 20% a level and reset on rebirth.
-upgrade: { name: Bigger Kite, cost: 25, growth: 1.2, bonus: 0.2 }
+# Each Bigger Kite adds +20% training; prices climb 15% a level (R07) and reset on rebirth.
+upgrade: { name: Bigger Kite, cost: 25, growth: 1.15, bonus: 0.2 }
 # Perk tree (#1179): Gems buy permanent perks that survive rebirth, one level at a time; a perk
 # opens once every perk it needs has a level. Two branches (training, luck) rejoin at the top.
 perkTree:
@@ -287,6 +305,8 @@ hurricane: { name: MEGA HURRICANE, gap: [300, 600], warn: 15, lasts: 45, boost: 
 social:
   friendBonus: { perFriend: 0.1, maxFriends: 3 }
   invites: { currency: Gems, inviteeReward: 25, inviterReward: 25, maxInviterRewards: 20 }
+  # Codes panel (#1211): a one-time 25 Gems for joining the group that owns the experience.
+  groupReward: { currency: Gems, amount: 25 }
 monetization:
   # Real ids on the PKStudios experience (created 2026-12-25).
   products:
