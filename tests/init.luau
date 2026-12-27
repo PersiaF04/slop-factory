@@ -114,9 +114,11 @@ local SPECS = {
 	RaidServer = require("./RaidServer.spec"),
 	CritterEgg = require("./CritterEgg.spec"),
 	CritterIndex = require("./CritterIndex.spec"),
+	UiCritterSlot = require("./UiCritterSlot.spec"),
 	EventKites = require("./EventKites.spec"),
 	Patchwork = require("./Patchwork.spec"),
 	IslandDress = require("./IslandDress.spec"),
+	Landmarks = require("./Landmarks.spec"),
 	PatchworkFlight = require("./PatchworkFlight.spec"),
 	SkyLift = require("./SkyLift.spec"),
 	EventQuests = require("./EventQuests.spec"),
@@ -309,6 +311,7 @@ local SPECS = {
 	GoalRail = require("./GoalRail.spec"),
 	Spring = require("./Spring.spec"),
 	StatusScreens = require("./StatusScreens.spec"),
+	UiGoalCardArt = require("./UiGoalCardArt.spec"),
 	UiGate = require("./UiGate.spec"),
 	LeaderboardPanel = require("./LeaderboardPanel.spec"),
 	TrailerRenderSeries = require("./TrailerRenderSeries.spec"),
@@ -326,6 +329,7 @@ local SPECS = {
 	ShopTabs = require("./ShopTabs.spec"),
 	ZoneMap = require("./ZoneMap.spec"),
 	ShopArt = require("./ShopArt.spec"),
+	Icons = require("./Icons.spec"),
 	PullBanner = require("./PullBanner.spec"),
 }
 

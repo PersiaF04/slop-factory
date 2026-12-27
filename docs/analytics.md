@@ -30,6 +30,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `OnboardingStep` | `Onboarding`: index of the highlighted step the player just completed |
 | `Transformed` | Fighter: 1 per transformation started |
 | `TierUnlocked` | Fighter: index (1 = first) of a transformation tier just earned |
+| `SpinWon` | Simulator: the prize-wheel tier just paid (1 = most common, as in `Rules.SPIN.prizes`) |
 | `DailyStreak` | The streak day just paid by `DailyStreak.claim` (1 = first day), also sent by `LiveOps` for a `ClaimStreak` intent |
 | `Evolved` | Raise: 1 per evolution |
 | `Released` | Raise: sanctuary size after a release; tame: blessings after a release |
@@ -38,6 +39,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `OfflineBond` | Tame: bond earned while away, paid on join |
 | `ZoneMapOpened` | Simulator: 1 each time the Journey zone map opens (`MapOpen`, rate-limited) |
 | `ZoneMapFlew` | Simulator: index in the spec of an unlocked zone flown to from the map (`MapFly`) |
+| `IndexZoneComplete` | Simulator: complete zone pages of the Critter Index after a hatch filled one (#1177) |
 | `DuelWon` | Fighter: coins a duel win paid (0 past the daily cap) |
 | `RaidCleared` | Fighter: the cleared raid boss's index in the spec, logged for the last hitter |
 | `OnboardingDone` | `Onboarding`: seconds from start to finishing the last step |
