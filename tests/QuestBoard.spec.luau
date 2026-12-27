@@ -73,4 +73,13 @@ return function(t)
 		t.expect(QuestBoard.clock(4 * 3600 + 12 * 60 + 30) == "4h 12m")
 		t.expect(QuestBoard.clock(725) == "12:05" and QuestBoard.clock(-5) == "0:00")
 	end)
+
+	t.test("claimedIn names the span and how deep into it the player is", function()
+		local quests = { daily = slate(), weekly = { claimed = { w = true, v = true } } }
+		local span, count = QuestBoard.claimedIn(quests, "c")
+		t.expect(span == "daily" and count == 1)
+		span, count = QuestBoard.claimedIn(quests, "w")
+		t.expect(span == "weekly" and count == 2)
+		t.expect(QuestBoard.claimedIn(quests, "x") == nil and QuestBoard.claimedIn(nil, "c") == nil)
+	end)
 end
