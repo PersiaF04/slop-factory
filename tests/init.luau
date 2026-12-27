@@ -28,6 +28,7 @@ local SPECS = {
 	Remote = require("./Remote.spec"),
 	Movement = require("./Movement.spec"),
 	Loading = require("./Loading.spec"),
+	UiCounter = require("./UiCounter.spec"),
 	Zones = require("./Zones.spec"),
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
@@ -62,6 +63,7 @@ local SPECS = {
 	SimulatorAfkHud = require("./SimulatorAfkHud.spec"),
 	Workshop = require("./Workshop.spec"),
 	SkyRings = require("./SkyRings.spec"),
+	KiteString = require("./KiteString.spec"),
 	TangleDuel = require("./TangleDuel.spec"),
 	SimulatorTangle = require("./SimulatorTangle.spec"),
 	SkyJourney = require("./SkyJourney.spec"),
@@ -305,7 +307,9 @@ local SPECS = {
 	UiMotion = require("./UiMotion.spec"),
 	UiLayers = require("./UiLayers.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
+	Effects = require("./Effects.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
+	ShopTabs = require("./ShopTabs.spec"),
 }
 
 local passed, failed = 0, 0
