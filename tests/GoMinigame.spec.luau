@@ -115,5 +115,9 @@ return function(t)
 			t.expect(#row[1] <= (most :: number), row[1])
 		end
 		t.expect(string.find(text, "GoMinigame.spot(id, scene)", 1, true) ~= nil, "server spots")
+		t.expect(
+			string.find(text, "Rules.isUnlocked(Config, data, from)", 1, true) ~= nil,
+			"peak gate"
+		)
 	end)
 end
