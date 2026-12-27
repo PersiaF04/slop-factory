@@ -143,7 +143,10 @@ if command.prompts then
 	end
 	local doc = ArtPrompts.build(template, spec)
 	for _, piece in doc.pieces do
-		print(`{piece.anchor} [{piece.tool}, {table.concat(piece.size, "x")} studs] {piece.prompt}`)
+		local unit = if piece.tool == "image" then "px" else "studs"
+		print(
+			`{piece.anchor} [{piece.tool}, {table.concat(piece.size, "x")} {unit}] {piece.prompt}`
+		)
 	end
 	fs.writeFile(`{folder}/art.prompts.json`, ArtPrompts.json(doc))
 	print(`wrote {folder}/art.prompts.json: {#doc.pieces} pieces (docs/art-kits.md)`)
