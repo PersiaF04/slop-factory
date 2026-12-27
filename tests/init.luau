@@ -255,6 +255,7 @@ local SPECS = {
 	DefenseHud = require("./DefenseHud.spec"),
 	FactoryDefense = require("./FactoryDefense.spec"),
 	WindTap = require("./WindTap.spec"),
+	TrainPower = require("./TrainPower.spec"),
 	FriendBonus = require("./FriendBonus.spec"),
 	Invites = require("./Invites.spec"),
 	Visits = require("./Visits.spec"),
