@@ -175,6 +175,10 @@ function ShopCard.new(env: any, o: any)
 				}, ribbon)
 			)
 		end
+		for _, bite in bites do -- a clean rounded pill: no torn edge or swallowtail (Persia, 12-27)
+			bite.Visible = false
+		end
+		make("UICorner", { CornerRadius = r.UDim.new(0, 12) }, ribbon)
 		local save = make("Frame", { -- how much of a short price is saved up
 			Name = "Save",
 			AnchorPoint = r.Vector2.new(0, 1),

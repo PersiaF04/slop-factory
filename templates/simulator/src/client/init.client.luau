@@ -676,7 +676,7 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 		card, body, close = Ui.panel(env, { title = title })
 	end
 	card.Visible, card.ZIndex = false, 10 -- an open card sits above the goal and combo
-	card.BackgroundColor3 = Color3.fromHex(Theme.shade(hue, 0.25)) -- tinted per menu, bright
+	card.BackgroundColor3 = Color3.fromHex(hue) -- the menu's own bright colour, never shaded
 	if face then -- PaperPanel's face carries the tint (image or flat paper)
 		face.ImageColor3, face.BackgroundColor3 = card.BackgroundColor3, card.BackgroundColor3
 	end
@@ -1353,7 +1353,7 @@ end
 -- Level: the kite's level in a gold disc, and a bar filling toward the next level's price.
 local level = make(
 	"Frame",
-	{ BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.goals, 0.3)) },
+	{ BackgroundColor3 = Color3.fromHex("#5a2fd6") }, -- a vivid violet (Persia, 12-26)
 	gui,
 	Slots.level
 )

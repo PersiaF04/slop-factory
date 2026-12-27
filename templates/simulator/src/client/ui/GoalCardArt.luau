@@ -131,6 +131,9 @@ function GoalCardArt.build(env: Env, text: any): any
 		Text = text.go,
 	})
 	skin(p.go, Theme.radius.small, false, "regular")
+	p.go:FindFirstChildOfClass("UIStroke").ApplyStrokeMode = Enum.ApplyStrokeMode.Border -- the edge, not the letters
+	p.go.TextColor3 = rbx.Color3.new(1, 1, 1)
+	p.go.FontFace = rbx.Font.new(p.go.FontFace.Family, Enum.FontWeight.Medium) -- lighter, white (Persia, 12-27)
 	make("UISizeConstraint", p.go, { MinSize = rbx.Vector2.new(84, 44) }) -- a 44 pt tap on a 390 px phone
 	p.stamp = label("heading", face, {
 		Name = "Stamp",

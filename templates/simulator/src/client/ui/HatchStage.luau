@@ -115,10 +115,10 @@ function HatchStage.new(env: any)
 		AnchorPoint = r.Vector2.new(1, 0), -- top right, clear of the stage on 390 px phones
 		Size = UDim2.new(0.24, 0, 0, 48), -- a 44 pt touch target at least
 		Position = UDim2.new(1, -8, 0, 8), -- device-check: ignore (the scrim's corner)
-		BackgroundColor3 = hex(base.paper),
-		FontFace = Theme.font("label", r.Font, r.Enum),
+		BackgroundColor3 = hex("#ff4d5e"), -- red, white letters (Persia, 12-27: the old Skip was too heavy)
+		FontFace = r.Font.new(Theme.font("label", r.Font, r.Enum).Family, r.Enum.FontWeight.Medium),
 		TextSize = Theme.size("label", env.phone),
-		TextColor3 = hex(Theme.textOn(base, "paper")),
+		TextColor3 = r.Color3.new(1, 1, 1),
 		Text = env.skipText, -- from the string table
 	}, root)
 	new("UICorner", { CornerRadius = r.UDim.new(0, Theme.radius.small) }, skip)
