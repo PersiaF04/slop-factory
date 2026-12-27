@@ -166,12 +166,28 @@ return function(t)
 		t.expect(#models["2_Cliffs"] == 2 and models.Arcade == nil, "its ZoneSpawn moves with it")
 	end)
 
-	t.test("apply shifts each island whole, then undoes exactly", function()
+	-- The map's ground in a spec: a round 40 studs about any of the island's pads.
+	local function probe(island: any, _height: number): (number, number) -> number?
+		return function(x: number, z: number): number?
+			for _, part in island:GetDescendants() do
+				local p = part:IsA("BasePart") and part.CFrame.Position
+				if p and (x - p.X) ^ 2 + (z - p.Z) ^ 2 <= 40 ^ 2 then
+					return p.Y + 0.5
+				end
+			end
+			return nil
+		end
+	end
+
+	t.test("apply shifts islands and pivots, lays bridges, and undoes exactly", function()
 		local root, tags = map()
 		local nodes, models =
-			Patchwork.find(tags, roblox, root.Arcade, roblox.Vector3.new(500, 100, 500))
+			Patchwork.find(tags, roblox, root.Arcade, roblox.Vector3.new(500, 100, 500), probe)
 		local plan = Patchwork.plan(CONFIG, Rules, 1500, 8, nodes)
-		local parts, before = {}, {}
+		local parts, before, pivots = {}, {}, {}
+		for _, island in root.Zones:GetChildren() do
+			pivots[island.Name] = island.WorldPivot
+		end
 		for _, part in root:GetDescendants() do
 			if part:IsA("BasePart") then
 				table.insert(parts, part)
@@ -189,23 +205,68 @@ return function(t)
 		local moved = roblox.Vector3.new(shift.x, shift.y, shift.z)
 		local ground = cliffs.Ground.CFrame.Position - roblox.Vector3.new(863, 150, -231)
 		t.expect((ground - moved).Magnitude < 1e-3, "the island shifts whole")
+		local pivot = cliffs.WorldPivot.Position - pivots["2_Cliffs"].Position
+		t.expect((pivot - moved).Magnitude < 1e-3, "and its pivot, for the zone sky")
 		local top = (root.Bridges:GetChildren()[2].CFrame * roblox.CFrame.new(0, 0.5, 0)).Position
 		t.expect(math.abs(top.Y - 150 - shift.y) < 1e-3, "Go lands on top")
 		t.expect(root.Arcade.Spawn.CFrame.Position.Y == 0, "the template's world stays put")
-		local planks = {}
+		local planks, decks = {}, {}
 		for _, part in world.PatchworkSky:GetChildren() do
-			if part.Name == "Seam" then
-				table.insert(planks, part)
+			if part.Name == "Seam" or part.Name == "Bridge" then
+				table.insert(if part.Name == "Seam" then planks else decks, part)
 			end
 		end
 		t.expect(#planks == #plan.seams * Patchwork.SEGMENTS, `{#planks} seam planks`)
 		t.expect(planks[1].Anchored and planks[1].CanCollide, "seams are walkable")
+		t.expect(#plan.bridges >= 2 and #decks == #plan.bridges, `a deck per bridge: {#decks}`)
+		for _, b in plan.bridges do
+			local laid = false -- some deck's top meets both of its rims
+			for _, deck in decks do
+				local face, meets = deck.CFrame * roblox.CFrame.new(0, 0.5, 0), true
+				for _, at in { b.from, b.to } do
+					local off = face:PointToObjectSpace(roblox.Vector3.new(at.x, at.y, at.z))
+					meets = meets and math.abs(off.X) + math.abs(off.Y) < 1e-3
+				end
+				laid = laid or (meets and deck.Anchored and deck.CanCollide)
+			end
+			t.expect(laid, `{b.a} to {b.b}: a walkable deck rim to rim`)
+		end
 		undo()
 		for i, part in parts do
 			t.expect(part.CFrame == before[i], `{part.Name} back exactly`)
 		end
+		for name, at in pivots do
+			t.expect(root.Zones[name].WorldPivot == at, `{name}'s pivot back exactly`)
+		end
 		t.expect(world:FindFirstChild("PatchworkSky") == nil, "the stitches are gone")
 		t.expect(lighting.ClockTime == 14 and #lighting:GetChildren() == 0, "the made air is gone")
+	end)
+
+	t.test("the ground probe casts straight down through the island's own solid parts", function()
+		local cast = {}
+		local world = {
+			Raycast = function(_, from: any, down: any, params: any)
+				cast = { from = from, down = down, params = params }
+				return if from.X < 0
+					then nil
+					else { Position = roblox.Vector3.new(from.X, 97, from.Z) }
+			end,
+		}
+		local island, rbx = roblox.Instance.new("Model"), table.clone(roblox) :: any
+		rbx.RaycastParams = {
+			new = function() -- Lune has no physics, so no RaycastParams
+				return {}
+			end,
+		}
+		local ground = Patchwork.raycaster(rbx, world)(island, 100)
+		t.expect(ground(5, 6) == 97 and ground(-5, 6) == nil, "the hit's height, or open sky")
+		t.expect(cast.from == roblox.Vector3.new(-5, 100 + Patchwork.PROBE, 6), "from above")
+		t.expect(cast.down == roblox.Vector3.new(0, -2 * Patchwork.PROBE, 0), "straight down")
+		local params = cast.params
+		t.expect(
+			params.RespectCanCollide and params.FilterType == roblox.Enum.RaycastFilterType.Include
+		)
+		t.expect(params.FilterDescendantsInstances[1] == island, "only that island")
 	end)
 
 	t.test("the storm swaps the sky's own Atmosphere and grade, then restores them", function()
