@@ -59,6 +59,25 @@ Motion.HATCH = table.freeze({
 	linger = preset(1.4, "Linear", "In"), -- how long the reveal stays readable (common tier)
 })
 
+-- Idle loops (#1144): slow, quiet motion on a few HUD pieces. Each is ONE engine tween that
+-- repeats forever (no per-frame Lua): `size` is degrees for sway and px for bob, `gap` the rest
+-- between shine sweeps. client/ui/IdleMotion plays, pauses and stops them under the same gate.
+local function idle(time: number, style: string, size: number, reverses: boolean, gap: number)
+	return table.freeze({
+		time = time,
+		style = style,
+		direction = "InOut",
+		size = size,
+		reverses = reverses,
+		gap = gap,
+	})
+end
+Motion.IDLE = table.freeze({
+	sway = idle(2.6, "Sine", 1.5, true, 0), -- a hanging sail swings 1.5 degrees each way
+	bob = idle(1.1, "Sine", 3, true, 0), -- the gift floats 3 px up and back
+	shine = idle(0.7, "Quad", 0, false, 4), -- a light band crosses the main button every ~5 s
+})
+
 -- GuiButton.GuiState -> preset; GuiState covers mouse, touch and gamepad selection alike.
 local STATE = { Press = "press", Hover = "hover", Idle = "rest", NonInteractable = "rest" }
 
@@ -95,6 +114,20 @@ function Motion.new(env: Env)
 		)
 		local E = env.Enum
 		return env.TweenInfo.new(p.time, E.EasingStyle[p.style], E.EasingDirection[p.direction])
+	end
+
+	-- A forever-repeating TweenInfo for a Motion.IDLE loop: mirrored, or resting `gap` s between runs.
+	function m.loop(name: string): any
+		local p = assert((Motion.IDLE :: any)[name], `Motion: no idle loop {name}`)
+		local E = env.Enum
+		return env.TweenInfo.new(
+			p.time,
+			E.EasingStyle[p.style],
+			E.EasingDirection[p.direction],
+			-1,
+			p.reverses,
+			p.gap
+		)
 	end
 
 	-- Tween `goal` on `instance` with a preset; when gated, set it at once and return nil.
