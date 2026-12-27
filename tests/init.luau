@@ -33,6 +33,7 @@ local SPECS = {
 	LoadingKite = require("./LoadingKite.spec"),
 	LoadingSky = require("./LoadingSky.spec"),
 	UiCounter = require("./UiCounter.spec"),
+	ThumbPad = require("./ThumbPad.spec"),
 	Store = require("./Store.spec"),
 	Emblems = require("./Emblems.spec"),
 	UiPerkStrings = require("./UiPerkStrings.spec"),
