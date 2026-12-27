@@ -2242,8 +2242,8 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			theme = require(ReplicatedStorage.Simulator.Theme),
 			rule = require(ReplicatedStorage.Simulator.PullBanner),
 			layer = layers.get("FX"),
-			place = function(gui)
-				Fit.apply(gui, Slots.pullBanner)
+			place = function(slotted)
+				Fit.apply(slotted, Slots.pullBanner)
 			end,
 			rarities = rarities,
 			colour = RewardFx.rarityColour,
