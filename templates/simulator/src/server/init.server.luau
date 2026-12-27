@@ -2724,7 +2724,7 @@ local function onPlayerAdded(player: Player)
 	-- An AFK Cloud pot banked when the idle kick (or a crash) cut the session joins the
 	-- away payout (#888), held for the welcome-back card's claim (#1187).
 	local away = Rules.offline(data, rate, now) + math.floor(Rules.afkClaim(data) * rate)
-	if not welcome.join(player, data, away, now) then
+	if not welcome.join(player, data, away, now, live.view(player)) then
 		data.lastSeen = now
 	end
 	if Config.workshop then
