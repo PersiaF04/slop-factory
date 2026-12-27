@@ -790,6 +790,10 @@ local function dress(kite, player, tier)
 	local knot = Instance.new("Attachment")
 	knot.Name = "Knot"
 	knot.Parent = kite.parts[1]
+	local last = kite.tail[tailCount]
+	if last then
+		last.Name = "TailTip" -- KiteWorld streams its Trail from here
+	end
 	-- Rebirths show on the kite: sparkles, and from the second a trail whose colour turns
 	-- every ten rebirths (#976's kiteTrail rung), both growing.
 	local stars = player:GetAttribute("Rebirths") or 0
