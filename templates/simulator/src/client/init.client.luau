@@ -855,9 +855,9 @@ end, HUE.perks)
 
 -- Balances top-left: one coloured pill per currency, from leaderstats.
 local bar = make("Frame", { BackgroundTransparency = 1 }, gui, Slots.bar)
-make("UIListLayout", {
-	FillDirection = Enum.FillDirection.Horizontal,
-	Padding = UDim.new(0, 8),
+-- Two pills a row under the level bar, as wide as it (sizePills sets the cells).
+make("UIGridLayout", {
+	CellPadding = UDim2.fromOffset(6, 4),
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, bar)
 local pills = {}
@@ -909,10 +909,10 @@ local function sizePills()
 	if n == 0 then
 		return
 	end
-	local share = UDim2.new(1 / n, -math.ceil(8 * (n - 1) / n), 1, 0)
-	for _, pill in pillFrames do
-		pill.Size = share
-	end
+	local cols = math.min(n, 2)
+	local rows = math.ceil(n / cols)
+	local grid = bar:FindFirstChildOfClass("UIGridLayout") :: UIGridLayout
+	grid.CellSize = UDim2.new(1 / cols, -3, 1 / rows, -4) -- device-check: ignore (Scale by the pill count)
 end
 sizePills()
 local function have(currency: string): number
@@ -1087,11 +1087,12 @@ local shopButton = button(Rules.MENU_TEXT.shop, Slots.shopButton, function()
 	Panels.toggle(roots, "shop")
 end, HUE.shop)
 -- A red count on Shop: how many things this player can buy right now.
+-- It hugs the diamond's upper-right edge (PaperUi.UNDER), not the wide slot's far corner.
 local badge = make("TextLabel", {
-	Size = UDim2.fromScale(0.5, 0.5), -- half the button's height, square
+	Size = UDim2.fromScale(0.34, 0.34), -- a third of the button's height, square
 	SizeConstraint = Enum.SizeConstraint.RelativeYY,
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(1, -4, 0, 4), -- device-check: ignore (inside a slot-placed card)
+	AnchorPoint = Vector2.new(-0.4, 0.5),
+	Position = UDim2.fromScale(0.5, 0.12), -- device-check: ignore (inside a slot-placed card)
 	BackgroundColor3 = Color3.fromHex(HUE.rebirth),
 	Visible = false,
 	ZIndex = 5,
@@ -1826,7 +1827,8 @@ end
 -- other players' rare pulls, a Perfect Pull, spin wins, offline earnings, the daily claim, Gust
 -- Hour (#722).
 local shade = Color3.fromRGB(30, 34, 60)
-local notice = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.notice)
+local notice =
+	make("TextLabel", { TextScaled = true, TextWrapped = true, Visible = false }, gui, Slots.notice)
 notice.BackgroundTransparency = 0
 make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, notice)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
@@ -2115,7 +2117,7 @@ end, HUE.spin)
 -- The wheel (#888): one paddle per prize fanned from the dial's centre, labelled with its
 -- name and odds; the needle spins out with ticks to wherever the server's pick sits.
 local dial = make("Frame", {
-	Size = UDim2.new(1, -16, 0, 210),
+	Size = UDim2.new(1, -16, 0, 170), -- fits with the title, claim and day grid on a 390px phone
 	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.spin, 0.18)),
 }, spinRows)
 make("UICorner", { CornerRadius = UDim.new(0, 12) }, dial)
@@ -3311,6 +3313,41 @@ make("UISizeConstraint", { MaxSize = Vector2.new(480, 560) }, streakPanel.root)
 dress(streakPanel.root, HUE.shop, 34)
 streakPanel.root.ZIndex = 10
 roots.daily = streakPanel.root
+-- Spin opens on the wheel (#888): title, then the wheel and its button, then the claim and
+-- the seven streak days as a 4-wide grid of short cells, so the wheel never falls off the
+-- bottom of a 390px-tall phone.
+do
+	local dayGrid = make("Frame", {
+		Name = "DayGrid",
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = 10,
+	}, streakPanel.root)
+	make("UIGridLayout", {
+		CellSize = UDim2.new(0.25, -4, 0, 22),
+		CellPadding = UDim2.fromOffset(4, 4),
+		SortOrder = Enum.SortOrder.Name,
+	}, dayGrid)
+	local order = { Title = 1, Claim = 4, Event = 5 }
+	local function place(child: Instance)
+		local fixed = order[child.Name]
+		if fixed and child:IsA("GuiObject") then
+			child.LayoutOrder = fixed
+		elseif string.match(child.Name, "^Day%d+$") and child:IsA("GuiObject") then
+			child.Parent = dayGrid
+		end
+	end
+	spinRows.LayoutOrder = 2
+	local list = streakPanel.root:FindFirstChildOfClass("UIListLayout")
+	if list then
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+	end
+	for _, child in streakPanel.root:GetChildren() do
+		place(child)
+	end
+	streakPanel.root.ChildAdded:Connect(place)
+end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
 		local settingsButton = gui:FindFirstChild("AccessibilityButton")
