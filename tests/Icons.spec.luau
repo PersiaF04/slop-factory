@@ -14,6 +14,19 @@ return function(t)
 		t.expect(Icons.currency("Tickets") == Icons.ART.coin, "an unknown currency is a coin")
 	end)
 
+	t.test("every menu button has its own icon, distinct from the currencies", function()
+		local seen = {}
+		for _, name in Icons.MENU do
+			local icon = Icons.menu(name)
+			t.expect(not seen[icon], `{name} is its own art`)
+			seen[icon] = true
+		end
+		for _, currency in Config.currencies do
+			t.expect(not seen[Icons.currency(currency)], `{currency} is not a menu icon`)
+		end
+		t.expect(not pcall(Icons.menu, "nope"), "an unknown menu name errors")
+	end)
+
 	t.test("every shape is a Theme token that differs from its medallion", function()
 		for name, icon in Icons.ART do
 			t.expect(Theme.base[icon.chit] ~= nil, `{name} medallion is a token`)
