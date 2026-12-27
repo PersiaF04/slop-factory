@@ -151,6 +151,27 @@ Icons.ART = {
 		p(0.39, 0.41, 0.28, 0.12, -45, "paper", true),
 		p(0.39, 0.59, 0.28, 0.12, 45, "paper", true),
 	}),
+	-- The friends boost chip (#1212): its medallion, the party pennant and the invite button.
+	friends = art("skyDeep", { -- two paper friends, one stepping in front of the other
+		p(0.62, 0.36, 0.2, 0.2, 0, "paper", true),
+		p(0.62, 0.62, 0.3, 0.26, 0, "paper", true),
+		p(0.4, 0.42, 0.22, 0.22, 0, "premium", true),
+		p(0.4, 0.68, 0.34, 0.28, 0, "premium", true),
+	}),
+	party = art("accent", { -- a pennant on its pole with a gold knob
+		p(0.36, 0.52, 0.06, 0.56, 0, "ink"),
+		p(0.55, 0.4, 0.34, 0.24, 0, "paper"),
+		p(0.55, 0.4, 0.34, 0.06, 0, "buy"),
+		p(0.36, 0.25, 0.1, 0.1, 0, "premium", true),
+	}),
+	invite = art("buy", { -- a sealed envelope and a gold plus
+		p(0.5, 0.56, 0.6, 0.4, 0, "paper"),
+		p(0.38, 0.45, 0.34, 0.05, 30, "kraft"),
+		p(0.62, 0.45, 0.34, 0.05, -30, "kraft"),
+		p(0.5, 0.54, 0.14, 0.14, 0, "close", true),
+		p(0.72, 0.3, 0.18, 0.06, 0, "premium"),
+		p(0.72, 0.3, 0.06, 0.18, 0, "premium"),
+	}),
 } :: { [string]: Art }
 
 -- The icon for a Config currency name; one the set doesn't draw is the stamped coin.

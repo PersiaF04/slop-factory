@@ -195,7 +195,9 @@ local env = {
 	end,
 	motion = motion,
 	layers = layers,
+	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
+	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
 	shop = nil :: any, -- client/ui/ShopPanel and ShopCard: the tabbed Shop (#1176)
@@ -987,6 +989,8 @@ local function refreshBar()
 	end
 	refreshPrices()
 end
+-- Perk tree (#1179): the Perks card opens on its upgrade tree and tooltip, above the passes.
+require(script.ui.PerkPanel).mount(env, { config = Config, list = perksList, have = have })
 -- Big train button in the thumb zone; everything else waits in the menus.
 local trainButton = button("Train", Slots.train, function()
 	if not Config.train.gust then -- Gust Riding pulls instead (below)
@@ -1399,7 +1403,7 @@ if kiteModule then
 		Panels.toggle(roots, "kites")
 	end)
 end
-button("Critters", Slots.petsButton, function()
+env.critters = button("Critters", Slots.petsButton, function()
 	Panels.toggle(roots, "pets")
 end, HUE.pets)
 local shopActions = section(shop, 1)
@@ -1481,6 +1485,7 @@ end
 -- Shop cards, cheapest first: the training upgrade, the egg, the zones, then rebirth.
 local currency = Config.train.currency
 local upgradeItem = itemRow(shopActions, 1, HUE.shop, function()
+	env.levelUp.asked() -- only the player's own buy celebrates (#1185), never a save load
 	remotes.Upgrade:FireServer()
 end)
 local upgrade = upgradeItem.buy
@@ -1691,9 +1696,67 @@ end)
 rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
 rebirthItem.what.Text =
 	`Start over: x{1 + Config.rebirth.bonusPerRebirth} {currency}, again each rebirth`
+do -- the #1185 level-up celebration on the FX layer, reached as env.levelUp (no main-chunk local)
+	local LevelUp = require(ReplicatedStorage.Simulator.LevelUp)
+	local card = require(script.ui.LevelUp).new({
+		rbx = env.rbx,
+		motion = motion,
+		fx = env.fx,
+		delay = task.delay,
+		connect = function(skipTarget, fn)
+			skipTarget.Activated:Connect(fn)
+		end,
+	}, {
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		rules = LevelUp,
+		phone = Device.read().smallScreen,
+	})
+	card.root.Parent = layers.get("FX")
+	Fit.apply(card.root, Slots.levelUp)
+	local tiers = kiteModule and (require(kiteModule :: any) :: any).TIERS
+	local askedAt, base = nil :: number?, 0
+	local function bindSkip(skip: () -> ())
+		Actions.bind(ContextActionService, "LevelUpSkip", {
+			title = LevelUp.TEXT.skip,
+			keyboard = { Enum.KeyCode.Return },
+			gamepad = { Enum.KeyCode.ButtonB },
+			menu = true, -- the card itself is the touch target
+		}, function(state)
+			if state == Enum.UserInputState.Begin then
+				skip()
+			end
+		end)
+		return function()
+			Actions.unbind(ContextActionService, "LevelUpSkip")
+		end
+	end
+	env.levelUp = {
+		asked = function()
+			askedAt = os.clock()
+		end,
+		climb = function(from: number, to: number)
+			if not LevelUp.shouldPlay(from, to, askedAt, os.clock()) then
+				return
+			end
+			base = if card.root.Visible then math.min(base, from) else from -- a burst of buys merges
+			local plan = LevelUp.plan({
+				from = base,
+				to = to,
+				bonus = Config.upgrade.bonus,
+				every = Rules.UPGRADE_MILESTONE,
+				currency = currency,
+				tiers = tiers,
+			})
+			if plan then
+				card.play(plan, bindSkip)
+			end
+		end,
+	}
+end
 local seenLevel = player:GetAttribute("Upgrade") or 0
 local function refreshUpgrade()
 	local now = player:GetAttribute("Upgrade") or 0
+	env.levelUp.climb(seenLevel, now)
 	if now > seenLevel then
 		local kind = if Rules.isMilestone(now) then "wow" else "reward"
 		Feedback.play(gui, "Upgrade", kind, { target = upgrade, settings = settings, quiet = true })
@@ -1746,7 +1809,8 @@ refreshPrices = function()
 		)}%`
 	price(upgradeItem, Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0), balance)
 	local shownEgg = currentEgg()
-	price(eggItem, shownEgg.cost, have(shownEgg.currency or Config.egg.currency))
+	local eggCost = player:GetAttribute(`EggCost_{shownEgg.id}`) or shownEgg.cost -- first-hatch price
+	price(eggItem, eggCost, have(shownEgg.currency or Config.egg.currency))
 	for _, z in zoneItems do -- owned says Go; a zone the server wants rebirths for is locked
 		z.item.card({
 			cost = z.zone.cost,
@@ -1829,7 +1893,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			loaded = true
 		end)
 		player.AttributeChanged:Connect(function(name)
-			if name:sub(1, 5) == "Zone_" or name == "Rebirths" then
+			if name:sub(1, 5) == "Zone_" or name == "Rebirths" or name:sub(1, 8) == "EggCost_" then
 				refreshPrices()
 			end
 			if name:sub(1, 5) == "Zone_" and player:GetAttribute(name) == true then
@@ -2324,15 +2388,23 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
 		-- Stamps are noted while the card is shut; it repaints only while open. An egg goal is
-		-- stamped when the save's hatch count rises, not when a gift critter moves its id on.
+		-- stamped when the server tags a hatch (HatchedEgg = "<egg>:<count>", new each hatch and
+		-- unset on join), never when a gift critter moves its id on. It names the egg that
+		-- hatched, since Auto Hatch can keep opening another zone's.
 		task.spawn(function()
-			local hatchedWas: number? = nil
+			local seenHatch: string? = nil
 			while true do
 				task.wait(0.25)
-				local hatched = player:GetAttribute("Hatched")
-				local rose = if hatched and hatchedWas then hatched - hatchedWas else 0
-				hatchedWas = hatched or hatchedWas
-				Board.track(tracked, rail.queue or {}, { egg = rose })
+				local hatch, reported = player:GetAttribute("HatchedEgg"), {}
+				if type(hatch) == "string" and hatch ~= seenHatch then
+					seenHatch = hatch
+					for _, eggDef in Rules.eggs(Config) do
+						if eggDef.id == string.match(hatch, "^(.*):%d+$") then
+							reported.egg = string.format(Rules.GOAL_TEXT.egg, eggDef.name)
+						end
+					end
+				end
+				Board.track(tracked, rail.queue or {}, reported)
 				if goalsCard.Visible then
 					paintGoals()
 				end
@@ -4132,6 +4204,47 @@ end
 
 local hint = Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- first-minute hints
 dress(hint, HUE.train)
+require(script.ui.TourPointer).mount(env, { -- the first-time tour's paper hand (#1213)
+	hint = hint,
+	cards = { shop = shopCard, pets = petsCard },
+	watch = { pets },
+	skip = function()
+		remotes.SkipTour:FireServer()
+	end,
+	targets = {
+		train = function()
+			return trainButton
+		end,
+		shop = function()
+			return shopButton
+		end,
+		pets = function()
+			return env.critters
+		end,
+		upgrade = function()
+			return upgrade
+		end,
+		egg = function()
+			return egg
+		end,
+		pet = function() -- the first critter not yet equipped (refreshPets orders them 1)
+			for _, cell in pets:GetChildren() do
+				if cell:IsA("TextButton") and cell.LayoutOrder == 1 then
+					return cell
+				end
+			end
+			return nil
+		end,
+		zone = function() -- zoneItems holds the paid zones: the first in spec order
+			for _, paid in Config.zones do
+				if zoneItems[paid.id] then
+					return zoneItems[paid.id].item.buy
+				end
+			end
+			return nil
+		end,
+	},
+})
 -- The Goal hints setting hides the goal rail and hint line; unparenting keeps their own
 -- updates from showing them again.
 applyHints = function()
