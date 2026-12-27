@@ -39,6 +39,7 @@ local SPECS = {
 	ToastStack = require("./ToastStack.spec"),
 	LevelUp = require("./LevelUp.spec"),
 	UiToastCard = require("./UiToastCard.spec"),
+	UiToasts = require("./UiToasts.spec"),
 	Zones = require("./Zones.spec"),
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
