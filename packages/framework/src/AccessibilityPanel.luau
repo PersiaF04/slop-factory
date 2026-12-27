@@ -20,13 +20,21 @@ AccessibilityPanel.STRINGS = {
 	cameraShake = "Camera shake",
 	soundEffects = "Sound effects",
 	goalHints = "Goal hints",
+	rarityCues = "Colour-blind cues",
 	on = "On",
 	off = "Off",
 }
 export type Strings = typeof(AccessibilityPanel.STRINGS)
 
 -- `menu`: the host's menu opens the panel through `toggle`, so it draws no gear (#722).
-export type Host = { gui: any, cas: Actions.Service?, minText: number?, menu: boolean? }
+-- `cues`: the host draws rarity patterns and icons, so the panel shows their row (#1196).
+export type Host = {
+	gui: any,
+	cas: Actions.Service?,
+	minText: number?,
+	menu: boolean?,
+	cues: boolean?,
+}
 
 -- Every Roblox global the panel needs, swappable in specs.
 AccessibilityPanel.ui = {
@@ -61,10 +69,12 @@ AccessibilityPanel.ui = {
 	end,
 }
 
--- Rows for the settings: label text and the value a tap would send.
+-- Rows for the settings: label text and the value a tap would send. `cues` adds the
+-- colour-blind rarity cues row for a host that draws them.
 function AccessibilityPanel.rows(
 	settings: Accessibility.Settings,
-	strings: Strings
+	strings: Strings,
+	cues: boolean?
 ): { { key: string, text: string, next: any } }
 	local scales = Accessibility.TEXT_SCALES
 	local index = table.find(scales, settings.textScale) or 1
@@ -75,8 +85,12 @@ function AccessibilityPanel.rows(
 			next = scales[index % #scales + 1],
 		},
 	}
-	for _, key in { "reducedMotion", "cameraShake", "soundEffects", "goalHints" } do
-		local value: boolean = (settings :: any)[key]
+	local keys = { "reducedMotion", "cameraShake", "soundEffects", "goalHints" }
+	if cues then
+		table.insert(keys, "rarityCues")
+	end
+	for _, key in keys do
+		local value: boolean = (settings :: any)[key] == true
 		table.insert(rows, {
 			key = key,
 			text = `{(strings :: any)[key]}: {if value then strings.on else strings.off}`,
@@ -131,10 +145,10 @@ function AccessibilityPanel.mount(remotes: any, strings: Strings?, style: Host)
 	}, panel)
 
 	local buttons, scaled: { any }, settings = {}, {}, Accessibility.defaults()
-	local current = AccessibilityPanel.rows(settings, ui)
+	local current = AccessibilityPanel.rows(settings, ui, host.cues)
 	local function show(next: Accessibility.Settings)
 		settings = next
-		current = AccessibilityPanel.rows(next, ui)
+		current = AccessibilityPanel.rows(next, ui, host.cues)
 		for index, row in current do
 			local button = buttons[index]
 			if not button then

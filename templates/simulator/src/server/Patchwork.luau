@@ -1,15 +1,18 @@
 --!strict
--- The Patchwork Sky (#981): while the event is on, the server tilts the hand-built islands
--- loose and stitches them into a war-world, then puts every part back. `plan` is pure (Lune
--- specs); `nodes` are the islands in zone order with the point each tilts about (`fixed` ones,
--- like the arcade plaza, are stitched in but never moved).
+-- The Patchwork Sky (#981, #1311): while the event is on, the server pulls every hand-built
+-- island in round the hub and sews them into one war-world (SkyQuilt), then puts every part
+-- back. `plan` is pure (Lune specs); `nodes` are the islands in zone order with their landing
+-- points (`fixed` ones, like the arcade plaza, are stitched in but never moved).
 local PatchworkFlight = require("./PatchworkFlight")
+-- SkyQuilt lives in ReplicatedStorage.Simulator in Roblox; Lune specs load the source copy.
+local SkyQuilt = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.SkyQuilt)
+	else require("../shared/SkyQuilt")
 
 local Patchwork = {}
 
 Patchwork.CHECK = 30 -- seconds between event checks
-Patchwork.TILT = 10 -- degrees at most, about each flat axis
-Patchwork.LIFT = 20 -- studs up or down at most
+Patchwork.PLAZA = 80 -- studs round the arcade plaza (and its AFK cloud) the quilt keeps clear
 Patchwork.SEGMENTS = 12 -- zigzag planks per seam
 Patchwork.ZIG = 18 -- how far each zigzag corner swings off the straight line
 Patchwork.SLOPE = 30 -- degrees: the steepest plank a seam may have, or it isn't laid
@@ -35,19 +38,16 @@ Patchwork.CHUNKS = {
 Patchwork.CHAIN = { first = 100, step = 60, drop = 14 } -- studs out from the keep, apart, down
 
 export type Point = { x: number, y: number, z: number }
-export type Node = { name: string, at: Point, fixed: boolean? }
-
--- A deterministic number in [0, 1) for a seed and a key (xorshift over the bytes).
-local function unit(seed: string, key: string): number
-	local h, text = 2463534242, seed .. "/" .. key
-	for i = 1, #text + 8 do -- 8 more rounds, so the last bytes reach every bit
-		h = bit32.bxor(h, string.byte(text, i) or 0)
-		h = bit32.bxor(h, bit32.lshift(h, 13))
-		h = bit32.bxor(h, bit32.rshift(h, 17))
-		h = bit32.bxor(h, bit32.lshift(h, 5))
-	end
-	return h / 4294967296
-end
+-- `centre`, `radius` and `ground` (Patchwork.find) give the quilt the island's middle, a circle
+-- its ground lies inside, and a probe for that ground; the quilt measures its shore with them.
+export type Node = {
+	name: string,
+	at: Point,
+	fixed: boolean?,
+	centre: Point?,
+	radius: number?,
+	ground: ((x: number, z: number) -> number?)?,
+}
 
 -- A walkable zigzag from `a` to `b`: SEGMENTS + 1 corners, alternately swung off the line.
 function Patchwork.zigzag(a: Point, b: Point): { Point }
@@ -99,29 +99,38 @@ function Patchwork.plan(
 		return nil
 	end
 	local seed = tostring(config.event.id or config.event.currency)
-	local islands, lifts, seams = {}, {}, {}
-	for i, node in nodes do
-		lifts[i] = 0
-		if not node.fixed then
-			local function spread(key: string, most: number): number
-				return (unit(seed, node.name .. key) * 2 - 1) * most
-			end
-			lifts[i] = spread("y", Patchwork.LIFT)
-			islands[node.name] = {
-				at = node.at,
-				lift = lifts[i],
-				tilt = { x = spread("rx", Patchwork.TILT), z = spread("rz", Patchwork.TILT) },
-			}
+	local function patch(node: Node): any
+		local p: any = { name = node.name, centre = node.centre or node.at, level = node.at.y }
+		p.radius, p.ground, p.fixed = node.radius or 0, node.ground, node.fixed
+		local level, radius = SkyQuilt.shore(p)
+		p.level, p.radius = level or p.level, radius or p.radius
+		return p
+	end
+	local hub, plaza, patches = nil :: Node?, nil :: Node?, {}
+	for _, node in nodes do
+		if node.fixed then
+			plaza = plaza or node
+		elseif hub then
+			table.insert(patches, patch(node))
+		else
+			hub = node
 		end
 	end
-	-- Each island tilts about its anchor, so a seam's ends move by the lift alone.
-	local function lifted(i: number): Point
-		return { x = nodes[i].at.x, y = nodes[i].at.y + lifts[i], z = nodes[i].at.z }
-	end
-	for i = 1, #nodes - 1 do
-		local seam = Patchwork.zigzag(lifted(i), lifted(i + 1))
-		if Patchwork.walkable(seam) then -- a pair stacked too steeply gets no seam
+	local centre, seams = patch(hub :: Node), {}
+	if plaza then -- the plaza opens the ring where it stands; its zigzag seam joins the hub
+		local fixed = patch(plaza)
+		fixed.radius = math.max(fixed.radius, Patchwork.PLAZA)
+		table.insert(patches, 1, fixed)
+		local seam = Patchwork.zigzag(plaza.at, (hub :: Node).at)
+		if Patchwork.walkable(seam) then -- a plaza stacked too steeply gets no seam
 			table.insert(seams, seam)
+		end
+	end
+	local placed, islands = SkyQuilt.ring(seed, centre, patches), {}
+	for i, p in patches do
+		local to, c = placed[i], p.centre
+		if not p.fixed then
+			islands[p.name] = { shift = { x = to.x - c.x, y = to.y - c.y, z = to.z - c.z } }
 		end
 	end
 	local f, chain, chunks = Patchwork.FORTRESS, Patchwork.CHAIN, {}
@@ -130,7 +139,8 @@ function Patchwork.plan(
 			{ x = f.x, y = f.y + 2 - chain.drop * c, z = f.z + chain.first + chain.step * (c - 1) }
 		table.insert(chunks, { look = look, at = at })
 	end
-	return { islands = islands, seams = seams, chunks = chunks, fortress = f }
+	local bridges = SkyQuilt.bridges(centre, patches, placed)
+	return { islands = islands, seams = seams, bridges = bridges, chunks = chunks, fortress = f }
 end
 
 -- Re-checks the event every CHECK seconds (the caller's loop) and flips the world: `apply`
@@ -187,11 +197,13 @@ Patchwork.SEAM = { { 120, 255, 140 }, { 190, 90, 255 } } -- neon stitches, alter
 -- ZoneSpawn (`zone` attribute k), anchored where that bridge lands; the ZoneSpawn moves with
 -- it, so Go still lands on the ground. Parts under `skip` (the template's own world) don't
 -- count; `arcade` (the plaza's top) is stitched in first. `models` maps a name to what moves.
+-- `probe` (island, height) gives an island's ground probe; play passes a raycast (start).
 function Patchwork.find(
 	tags: any,
 	rbx: any,
 	skip: any?,
-	arcade: any?
+	arcade: any?,
+	probe: ((any, number) -> (number, number) -> number?)?
 ): ({ Node }, { [string]: { any } })
 	local function tagged(tag: string): { any }
 		local found = {}
@@ -204,13 +216,29 @@ function Patchwork.find(
 	end
 	local nodes, models = {}, {} :: { [string]: { any } }
 	local function add(name: string, at: any, moves: { any }?) -- nothing moves: fixed
-		if moves then
-			models[name] = moves
+		local node: Node = { name = name, at = { x = at.X, y = at.Y, z = at.Z }, fixed = not moves }
+		table.insert(nodes, node)
+		if not moves then
+			return
 		end
-		table.insert(
-			nodes,
-			{ name = name, at = { x = at.X, y = at.Y, z = at.Z }, fixed = not moves }
-		)
+		local moving = moves :: { any }
+		models[name] = moving
+		-- its middle, the circle round its ground (stray far props don't stretch it), its probe
+		local island, parts, radius = moving[1], {}, 0
+		for _, child in island:GetChildren() do
+			if string.match(child.Name, "Ground$") or child.Name == "Dress" then
+				for _, part in child:GetDescendants() do
+					table.insert(parts, part)
+				end
+			end
+		end
+		local c, flat = island.WorldPivot.Position, rbx.Vector3.new(1, 0, 1)
+		for _, part in if #parts > 0 then parts else island:GetDescendants() do
+			local p = part:IsA("BasePart") and (part.CFrame.Position - c) * flat
+			radius = if p then math.max(radius, p.Magnitude + part.Size.Magnitude / 2) else radius
+		end
+		node.centre, node.radius = { x = c.X, y = c.Y, z = c.Z }, radius
+		node.ground = probe and probe(island, at.Y)
 	end
 	local spawns = tagged("Spawn")
 	local hub = spawns[1] and spawns[1]:FindFirstAncestorWhichIsA("Model")
@@ -247,7 +275,7 @@ function Patchwork.find(
 end
 
 -- Builds a plan into the world and returns its exact undo. Island parts are anchored, so each
--- one turns about its island's anchor. `rbx` holds the engine types (@lune/roblox in specs).
+-- one shifts with its island. `rbx` holds the engine types (@lune/roblox in specs).
 function Patchwork.apply(
 	plan: any,
 	models: { [string]: { any } },
@@ -283,7 +311,7 @@ function Patchwork.apply(
 	end
 	local function build()
 		for name, move in plan.islands do
-			local parts = {}
+			local parts, shift = {}, v(move.shift.x, move.shift.y, move.shift.z)
 			for _, root in models[name] do
 				local all = root:GetDescendants()
 				table.insert(all, root)
@@ -294,12 +322,8 @@ function Patchwork.apply(
 				end
 			end
 			table.insert(undos, Patchwork.save(parts, { "CFrame" }))
-			local at = v(move.at.x, move.at.y, move.at.z)
-			local turn = rbx.CFrame.new(at + v(0, move.lift, 0))
-				* rbx.CFrame.Angles(math.rad(move.tilt.x), 0, math.rad(move.tilt.z))
-				* rbx.CFrame.new(-at)
 			for _, part in parts do
-				part.CFrame = turn * part.CFrame
+				part.CFrame += shift
 			end
 		end
 		for _, seam in plan.seams do

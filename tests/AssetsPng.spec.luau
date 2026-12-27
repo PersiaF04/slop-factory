@@ -1,7 +1,7 @@
 local Png = require("../tools/factory/assets/png")
 
--- Reads the pixel back out of our own stored-block PNG.
-local function pixelAt(png, width, x, y)
+-- The raw scanlines of our own stored-block PNG (no compression to undo).
+local function scanlines(png: string): string
 	local length = string.unpack(">I4", png, 34)
 	local idat = string.sub(png, 42, 41 + length)
 	local raw, at = {}, 3
@@ -13,9 +13,19 @@ local function pixelAt(png, width, x, y)
 			break
 		end
 	end
-	local bytes = table.concat(raw)
+	return table.concat(raw)
+end
+
+-- Reads an RGB pixel back out.
+local function pixelAt(png, width, x, y)
 	local offset = y * (width * 3 + 1) + 1 + x * 3
-	return string.byte(bytes, offset + 1, offset + 3)
+	return string.byte(scanlines(png), offset + 1, offset + 3)
+end
+
+-- The red and alpha bytes of an RGBA pixel.
+local function rgbaAt(png: string, width: number, x: number, y: number): (number, number)
+	local bytes, offset = scanlines(png), y * (width * 4 + 1) + 1 + x * 4
+	return string.byte(bytes, offset + 1), string.byte(bytes, offset + 4)
 end
 
 return function(t)
@@ -50,21 +60,7 @@ return function(t)
 		local _, _, _, colour = string.unpack(">I4I4BB", png, 17)
 		t.expect(colour == 6, "RGBA (colour type 6)")
 		local function rgba(x: number, y: number): (number, number)
-			-- Same stored-block walk, 4 bytes per pixel.
-			local length = string.unpack(">I4", png, 34)
-			local idat = string.sub(png, 42, 41 + length)
-			local raw, at = {}, 3
-			while at < #idat - 4 do
-				local final, size = string.unpack("<BI2", idat, at)
-				table.insert(raw, string.sub(idat, at + 5, at + 4 + size))
-				at += 5 + size
-				if final == 1 then
-					break
-				end
-			end
-			local bytes = table.concat(raw)
-			local offset = y * (W * 4 + 1) + 1 + x * 4
-			return string.byte(bytes, offset + 1), string.byte(bytes, offset + 4)
+			return rgbaAt(png, W, x, y)
 		end
 		local _, corner = rgba(0, 0)
 		local r, centre = rgba(128, 128)
@@ -81,5 +77,26 @@ return function(t)
 			end
 		end
 		t.expect(topmost < Png.TORN + 17, `torn band ends by the slice border ({topmost})`)
+	end)
+
+	t.test("paperCloud is a torn puff on a transparent sky, inked at its edge", function()
+		local W, H = 512, 256 -- the plan size
+		local png = Png.paperCloud(W, H, "#fff3d6", "#c99a62", "#1e223c")
+		local _, _, _, colour = string.unpack(">I4I4BB", png, 17)
+		t.expect(colour == 6, "RGBA (colour type 6)")
+		local _, corner = rgbaAt(png, W, 4, 4)
+		local _, under = rgbaAt(png, W, 266, H - 6)
+		local r, centre = rgbaAt(png, W, 266, 150)
+		t.expect(corner == 0 and under == 0, "sky in the corner and under the torn base")
+		t.expect(r >= 0xf0 and centre == 255, `paper inside the puff ({r})`)
+		local edge -- walking down the middle, the first opaque pixel is the ink tear
+		for y = 0, H - 1 do
+			local red, a = rgbaAt(png, W, 266, y)
+			if a > 0 then
+				edge = red
+				break
+			end
+		end
+		t.expect(edge == 0x1e, `the inked tear first ({edge})`)
 	end)
 end

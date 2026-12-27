@@ -1,9 +1,9 @@
--- SettingsPanel (#1567): the Settings card's control stack — two volume sliders, two
--- kite toggles, a Reset camera action — assembled under one SelectionGroup root.
--- apply() fans a synced settings table out to every row. Runs under the Lune fake.
+-- SettingsPanel (#1567): the Settings card's extra control stack — two volume sliders
+-- and a Reset camera action — assembled under one SelectionGroup root. apply() fans a
+-- synced settings table out to the sliders. The kite views live in KiteRows (#1170),
+-- not here. Runs under the Lune fake.
 local roblox = require("@lune/roblox")
 local SettingsPanel = require("../templates/simulator/src/client/ui/SettingsPanel")
-local Theme = require("../templates/simulator/src/shared/Theme")
 
 local wired: { { node: any, event: string, fn: (...any) -> () } } = {}
 local function fire(node: any, event: string, input: any)
@@ -17,7 +17,7 @@ end
 local function env()
 	return {
 		rbx = roblox,
-		theme = Theme,
+		theme = require("../templates/simulator/src/shared/Theme"),
 		on = function(node: any, event: string, fn: any)
 			table.insert(wired, { node = node, event = event, fn = fn })
 		end,
@@ -52,30 +52,26 @@ return function(t)
 			p.root.SelectionGroup and p.root:FindFirstChildOfClass("UIListLayout") ~= nil,
 			"list-stacked selection group"
 		)
-		for _, name in { "Rowmusic", "Rowsfx", "RowhideKites", "RowhideOwnKite", "RowresetCamera" } do
+		for _, name in { "Rowmusic", "Rowsfx", "RowresetCamera" } do
 			t.expect(find(p.root, name) ~= nil, `missing {name}`)
 		end
 	end)
 
-	t.test("apply() echoes every synced setting into the rows without sending", function()
+	t.test("apply() echoes the volumes into the sliders without sending", function()
 		local sent = {}
 		local p = mount(sent, {})
-		p.apply({ music = 40, sfx = 100, hideKites = true, hideOwnKite = false })
+		p.apply({ music = 40, sfx = 100 })
 		local musicKnob =
 			find(p.root, "Rowmusic"):FindFirstChild("Rail"):FindFirstChild("Knob") :: any
 		t.expect(math.abs(musicKnob.Position.X.Scale - 0.4) < 0.001, "music at 40%")
-		t.expect(find(p.root, "RowhideKites"):FindFirstChild("Pill").Text == "On", "kites pill on")
-		t.expect(find(p.root, "RowhideOwnKite"):FindFirstChild("Pill").Text == "Off", "own off")
 		t.expect(#sent == 0, "apply never sends")
 	end)
 
-	t.test("each row sends its own key through the shared intent", function()
+	t.test("each slider step sends its own key through the shared intent", function()
 		local sent = {}
 		local p = mount(sent, {})
-		fire(find(p.root, "RowhideKites"), "Activated")
-		t.expect(sent[1].key == "hideKites" and sent[1].value == true, "toggle sends")
 		fire(find(p.root, "Rowsfx"):FindFirstChild("Down"), "Activated")
-		t.expect(sent[2].key == "sfx" and type(sent[2].value) == "number", "slider steps send")
+		t.expect(sent[1].key == "sfx" and type(sent[1].value) == "number", "slider steps send")
 	end)
 
 	t.test("reset camera fires the callback, never a setting", function()
