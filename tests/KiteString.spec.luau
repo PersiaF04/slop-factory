@@ -57,6 +57,9 @@ return function(t)
 			local afk = string.find(client, "afkPlaceId == game.PlaceId", 1, true)
 			t.expect(mount and afk and mount < afk, "mounted before the AFK and dune places return")
 			t.expect(string.find(client, "kite = require(script.KiteWorld).use(motion)", 1, true))
+			t.expect(
+				string.find(client, "require(script.WindMotes).mount(motion, Device)", 1, true)
+			)
 			local rig = fs.readFile("games/kite-rush/client/PlayerKites.client.luau")
 			t.expect(
 				not string.find(rig, 'Instance.new("Beam")', 1, true),
