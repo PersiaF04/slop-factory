@@ -164,4 +164,40 @@ return function(t)
 			"no cut across"
 		)
 	end)
+
+	t.test("a shore is the median edge height and the farthest ground, felt round", function()
+		local isle = patch("2_Isle", 0, 0, 500, 150)
+		isle.ground = function(x: number, z: number): number?
+			local d = math.sqrt(x * x + z * z)
+			if z > 0 and math.abs(x) < 40 and d < 300 then
+				return 400 -- a mountain spur on a few bearings: the median ignores it
+			end
+			return if d <= 300 then 120 else nil
+		end
+		local level, radius = SkyQuilt.shore(isle)
+		t.expect(level == 120, `the shore's height: {level}`)
+		t.expect(radius == 300 + SkyQuilt.STEP * 4, `its reach, and some to spare: {radius}`)
+		isle.ground = nil
+		t.expect(SkyQuilt.shore(isle) == nil, "no ground, no shore")
+	end)
+
+	t.test("a fixed plaza holds its place, and the ring closes round it GAP clear", function()
+		local plaza = patch("Arcade", 500, 500, 80, 100)
+		plaza.fixed = true
+		local patches = { plaza }
+		for i = 1, 7 do
+			table.insert(patches, patch(`{i + 1}_Isle`, i * 900, i * -700, 380, 100 + i * 40))
+		end
+		local placed = SkyQuilt.ring("patchwork-1", HUB, patches)
+		t.expect(placed[1].x == 500 and placed[1].y == 100 and placed[1].z == 500, "unmoved")
+		t.expect(placed[1] ~= plaza.centre, "a copy, never the patch's own table")
+		for i, at in placed do
+			for k, other in placed do
+				local between = gap(at, patches[i].radius, other, patches[k].radius)
+				t.expect(k == i or between >= SkyQuilt.GAP - 1e-6, `{i} and {k}: {between}`)
+			end
+			local off = gap(at, patches[i].radius, HUB.centre, HUB.radius)
+			t.expect(i == 1 or off >= SkyQuilt.GAP - 1e-6, `{i} clears the hub: {off}`)
+		end
+	end)
 end
