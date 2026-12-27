@@ -1,8 +1,8 @@
 --!strict
 -- Sky depth (#1168): rings of distant floating islands and drifting clouds (DriftCloud, for the
 -- client's Animator) round a hand-built map, a middle distance and a far one. The far islands are
--- tiny, so they stay streamed in (Persistent) and a phone sees them past its streaming radius.
--- `plan` is pure and seeded (Lune specs).
+-- tiny, so they stay streamed in (Persistent) and a phone sees them past its streaming radius;
+-- the map's big islands ask for a SLIM stand-in instead. `plan` is pure and seeded (Lune specs).
 local SkyDepth = {}
 
 -- Distant islands: one ring per layer, studs out from the map's middle, height and size ranges.
@@ -92,6 +92,48 @@ function SkyDepth.build(plan: any, rbx: any, parent: any): any
 		end
 	end
 	return root
+end
+
+-- A model's far stand-in: SLIM where the engine has it, else a streaming mesh. A build that
+-- won't let scripts set it leaves the model as it was.
+function SkyDepth.standIn(model: any, rbx: any)
+	local lod = rbx.Enum.ModelLevelOfDetail
+	if not pcall(function()
+		model.LevelOfDetail = (lod :: any).SLIM
+	end) then
+		pcall(function()
+			model.LevelOfDetail = lod.StreamingMesh
+		end)
+	end
+end
+
+-- Dresses one hand-built map's sky, centred on its islands and seeded from the game's slug, and
+-- keeps its far models in view: stand-ins for its islands and outer islets, and its small
+-- horizon islands streamed in for good.
+function SkyDepth.dress(map: any, rbx: any, MapKit: any, slug: string, parent: any): any
+	local sum, count = rbx.Vector3.zero, 0
+	for _, island in map.Zones:GetChildren() do
+		if island:IsA("Model") then
+			sum, count = sum + island.WorldPivot.Position, count + 1
+			SkyDepth.standIn(island, rbx)
+		end
+	end
+	local exploration, sky = map:FindFirstChild("Exploration"), map:FindFirstChild("Sky")
+	local outer = exploration and exploration:FindFirstChild("OuterIslands")
+	for _, islet in if outer then outer:GetChildren() else {} do
+		if islet:IsA("Model") then
+			SkyDepth.standIn(islet, rbx)
+		end
+	end
+	local horizon = sky and sky:FindFirstChild("HorizonIslands")
+	for _, far in if horizon then horizon:GetChildren() else {} do
+		if far:IsA("Model") then
+			far.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent
+		end
+	end
+	local middle = if count > 0 then sum / count else sum
+	local random = MapKit.random(MapKit.seed(`{slug}/sky`))
+	return SkyDepth.build(SkyDepth.plan({ x = middle.X, z = middle.Z }, random), rbx, parent)
 end
 
 return SkyDepth

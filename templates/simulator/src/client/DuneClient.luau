@@ -26,6 +26,38 @@ function DuneClient.start(player: Player, remotes: any): any
 		Color3 = Color3,
 		Enum = Enum,
 		Font = Font,
+		TweenInfo = TweenInfo,
+		ColorSequence = ColorSequence,
+		ColorSequenceKeypoint = ColorSequenceKeypoint,
+	}
+	-- The #1132 Motion gate (reduced motion skips the press) and the hub's kite menu buttons.
+	local motion = require(script.Parent.ui.Motion).new({
+		tweens = game:GetService("TweenService"),
+		TweenInfo = TweenInfo,
+		Enum = Enum,
+		Instance = Instance,
+		Spring = require(ReplicatedStorage.Framework.Spring),
+		reducedMotion = function()
+			return game:GetService("GuiService").ReducedMotionEnabled
+		end,
+		onStep = function(fn)
+			local c = game:GetService("RunService").PreRender:Connect(fn)
+			return function()
+				c:Disconnect()
+			end
+		end,
+	})
+	local look = (Config :: any).theme or {}
+	local ui = {
+		rbx = rbx,
+		theme = require(ReplicatedStorage.Framework.Theme).fromSpec(
+			{ primary = look.primary or "#4dabf7", accent = look.accent or "#ffd43b" },
+			require(ReplicatedStorage.Framework.Style).forAudience(Config.style, Config.audience)
+		),
+		tweens = game:GetService("TweenService"),
+		reducedMotion = function()
+			return not motion.enabled()
+		end,
 	}
 	local function bind(b: any, fn: () -> ())
 		b.Activated:Connect(fn)
@@ -55,6 +87,12 @@ function DuneClient.start(player: Player, remotes: any): any
 		rbx = rbx,
 		theme = require(ReplicatedStorage.Simulator.Theme),
 		phone = require(ReplicatedStorage.Framework.device.Device).read().smallScreen,
+		motion = motion,
+		kite = function(name, label)
+			local PaperUi = require(ReplicatedStorage.Framework.PaperUi)
+			local wrap, b = PaperUi.kiteButton(ui, { name = name, text = label, under = true })
+			return wrap, b
+		end,
 		remotes = remotes,
 		into = player:WaitForChild("PlayerGui"),
 		balance = function()
