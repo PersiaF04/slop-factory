@@ -1,0 +1,188 @@
+--!strict
+-- Critter Index book (#1177): a page per zone inside a menu card. A sideways strip of zone
+-- tabs (gold-edged once complete), the page's found/total chip, its completion reward chip
+-- (the server pays it, shared/CritterIndex), a fill bar, then a grid of CritterSlot cards.
+-- Tabs and slots are built once; a refresh or a page turn only repaints them. Mount it on a
+-- list() card and connect InventorySync to book.refresh.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CritterIndex = require(ReplicatedStorage.Simulator.CritterIndex)
+local CritterSlot = require(script.Parent.CritterSlot)
+local Tokens = require(ReplicatedStorage.Simulator.Theme)
+
+local CritterBook = {}
+
+export type Deps = {
+	card: GuiObject, -- the menu card: the book opens with Motion's open
+	body: ScrollingFrame, -- the card's list (a UIListLayout by LayoutOrder)
+	config: any,
+	phone: boolean,
+	colour: (rarity: string) -> string, -- the rarity's "#rrggbb"
+	pick: ((entry: any, page: any) -> ())?, -- a tapped slot (the detail page)
+}
+
+local function new(class: string, props: { [string]: any }, parent: Instance?): any
+	local inst: any = Instance.new(class)
+	for k, v in props do
+		inst[k] = v
+	end
+	inst.Parent = parent
+	return inst
+end
+
+local function hex(h: string): Color3
+	return Color3.fromHex(h)
+end
+
+-- A paper chip: its row's height, the text sets the width, an ink hairline round it.
+local function chip(parent: Instance, order: number, phone: boolean, height: number): any
+	local c = new("TextLabel", {
+		LayoutOrder = order,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromScale(0, height),
+		FontFace = Tokens.font("label", Font, Enum),
+		TextSize = Tokens.size("label", phone),
+	}, parent)
+	new("UICorner", { CornerRadius = UDim.new(0, Tokens.radius.small) }, c)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, c)
+	new(
+		"UIStroke",
+		{ Color = hex(Tokens.base.ink), ApplyStrokeMode = Enum.ApplyStrokeMode.Border },
+		c
+	)
+	return c
+end
+
+local function strip(parent: Instance, order: number, height: number, scrolls: boolean): any
+	local f = new(if scrolls then "ScrollingFrame" else "Frame", {
+		LayoutOrder = order,
+		Size = UDim2.new(1, 0, 0, height),
+		BackgroundTransparency = 1,
+	}, parent)
+	if scrolls then -- the zone tabs scroll sideways on a phone
+		f.ScrollingDirection, f.ScrollBarThickness = Enum.ScrollingDirection.X, 4
+		f.AutomaticCanvasSize, f.BorderSizePixel = Enum.AutomaticSize.X, 0
+		f.CanvasSize = UDim2.new()
+	end
+	new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 8),
+	}, f)
+	return f
+end
+
+function CritterBook.mount(env: any, deps: Deps)
+	local base, phone, TEXT = Tokens.base, deps.phone, CritterIndex.TEXT
+	local pages, shown, slots, tabs = CritterIndex.pages(deps.config, {}), 1, {}, {}
+	local draw: (turned: boolean?) -> ()
+
+	local tabRow = strip(deps.body, 1, 56, true)
+	for i in pages do
+		local tab = chip(tabRow, i, phone, 0.86) -- 48 px of the 56 px strip: a 44 pt target
+		local hit = new("TextButton", { Size = UDim2.fromScale(1, 1), Text = "" }, tab)
+		hit.BackgroundTransparency = 1
+		new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, hit) -- the touch floor
+		env.motion.press(hit, tab)
+		hit.Activated:Connect(function()
+			if shown ~= i then
+				shown = i
+				draw(true)
+			end
+		end)
+		tabs[i] = tab
+	end
+	local head = strip(deps.body, 2, 44, false)
+	local title = new("TextLabel", {
+		LayoutOrder = 1,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromScale(0, 1),
+		BackgroundTransparency = 1,
+		FontFace = Tokens.font("heading", Font, Enum),
+		TextSize = Tokens.size("heading", phone),
+		TextColor3 = hex(base.chalk),
+	}, head)
+	new("UIStroke", { Thickness = Tokens.stroke.regular, Color = hex(base.ink) }, title)
+	local count, reward = chip(head, 2, phone, 0.8), chip(head, 3, phone, 0.8)
+	local track = new("Frame", { LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 12) }, deps.body)
+	track.BackgroundColor3 = hex(base.kraft)
+	new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, track)
+	new("UIStroke", { Color = hex(base.ink) }, track)
+	local fill = new("Frame", { Size = UDim2.fromScale(0, 1) }, track)
+	new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, fill)
+	local grid = new("Frame", {
+		LayoutOrder = 4,
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+	}, deps.body)
+	local cell = UDim2.new(0.31, 0, 0, 124) -- three across on a 390 px phone
+	if not phone then
+		cell = UDim2.new(0.23, 0, 0, 148) -- four on a tablet or desktop
+	end
+	new("UIGridLayout", {
+		CellSize = cell,
+		CellPadding = UDim2.new(0.02, 0, 0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	}, grid)
+	local function tapped(entry: any)
+		return deps.pick and deps.pick(entry, pages[shown])
+	end
+
+	function draw(turned: boolean?)
+		local page = pages[shown]
+		if turned then
+			env.motion.open(grid) -- the new page springs in (gated: it just shows)
+		end
+		for i, p in pages do
+			local on, tab = i == shown, tabs[i]
+			tab.Text = `{p.name}  {string.format(TEXT.count, p.found, p.total)}`
+			tab.BackgroundColor3 = hex(if on then base.paper else base.kraft)
+			tab.TextColor3 = hex(Tokens.textOn(base, if on then "paper" else "kraft"))
+			local edge = tab:FindFirstChildOfClass("UIStroke") :: UIStroke
+			edge.Color =
+				hex(if p.complete then base.premium elseif on then base.accent else base.ink)
+			edge.Thickness = Tokens.stroke[if on or p.complete then "regular" else "hairline"]
+		end
+		title.Text = page.name
+		count.Text = string.format(TEXT.count, page.found, page.total)
+		count.BackgroundColor3, count.TextColor3 = hex(base.paper), hex(base.ink)
+		local bonus = CritterIndex.bonusText(deps.config)
+		reward.Text = if page.gift
+			then TEXT.gift
+			elseif page.complete then `{TEXT.done}  {bonus}`
+			else bonus
+		local surface = if page.complete and not page.gift then "buy" else "kraft"
+		reward.BackgroundColor3 = hex((base :: any)[surface])
+		reward.TextColor3 = hex(Tokens.textOn(base, surface))
+		fill.BackgroundColor3 = hex(if page.complete then base.buy else base.accent)
+		local goal = UDim2.fromScale(page.found / math.max(1, page.total), 1)
+		env.motion.tween(fill, "fade", { Size = goal }) -- the bar eases; gated, it just sets
+		for i, entry in page.entries do
+			slots[i] = slots[i]
+				or CritterSlot.new({ theme = Tokens, motion = env.motion }, grid, i, phone, tapped)
+			slots[i].paint(entry, deps.colour(entry.rarity), TEXT.unknown)
+		end
+		for i = #page.entries + 1, #slots do
+			slots[i].hide()
+		end
+	end
+
+	local book = {}
+	-- Redraw from the server's inventory copy (InventorySync); the book has no remotes.
+	function book.refresh(inventory: any)
+		pages = CritterIndex.pages(deps.config, inventory)
+		draw()
+	end
+	deps.card:GetPropertyChangedSignal("Visible"):Connect(function()
+		if deps.card.Visible then
+			env.motion.open(deps.card)
+		end
+	end)
+	draw()
+	return book
+end
+
+return CritterBook
