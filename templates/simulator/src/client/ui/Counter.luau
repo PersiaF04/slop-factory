@@ -1,11 +1,11 @@
 --!strict
--- Counter (#1135, the #1131 UI contract): a currency read-out — an icon glyph and a big
+-- Counter (#1135, the #1131 UI contract): a currency read-out — a paper-cut icon and a big
 -- rounded number with a thick ink UIStroke, no pill or panel behind either. Fixed TextSize
 -- per breakpoint (never TextScaled); the row sizes itself with AutomaticSize. Count-up runs
 -- on env.motion's spring and snaps to the value when motion is gated, so the number the
 -- server granted is always what settles on screen.
 --
---   local counter = Counter.new(env, { icon = "🍃", currency = "Breeze" })
+--   local counter = Counter.new(env, { currency = "Breeze" })   -- env.icon draws its medallion
 --   counter.frame.Parent = layers.get("HUD")     -- the caller sizes the frame from its slot
 --   counter.set(have("Breeze"))                  -- snap
 --   counter.set(have("Breeze"), true)            -- count up, pulse when it lands
@@ -13,9 +13,9 @@
 
 local Counter = {}
 
--- Glyphs per known currency, so callers pass only `{ currency = name }`; anything else
--- wants an explicit `icon` in opts.
-Counter.ICON = table.freeze({ Breeze = "🍃", Gems = "💎", Shards = "🔷" })
+-- The icon's side as a multiple of the number's TextSize: one text line tall, so it reads
+-- beside the digits without growing the row past the old glyph (a 390 px landscape phone).
+Counter.ICON = 1.2
 
 export type Env = {
 	rbx: any, -- Instance/UDim2/UDim/Vector2/Color3/Font/Enum
@@ -24,6 +24,7 @@ export type Env = {
 	abbreviate: (number) -> string, -- Rules.abbreviate (up to decillions)
 	phone: boolean?, -- phone breakpoint: Theme's smaller `number` size
 	tokens: any?, -- Theme tokens; theme.base by default
+	icon: ((currency: string) -> any)?, -- builds the #1194 IconArt medallion for a currency
 }
 
 export type Counter = {
@@ -32,7 +33,7 @@ export type Counter = {
 	anchor: () -> any, -- Vector2, the read-out's centre in AbsolutePosition space
 }
 
-function Counter.new(env: Env, opts: { icon: string?, currency: string }): Counter
+function Counter.new(env: Env, opts: { currency: string }): Counter
 	local rbx = env.rbx
 	local Theme = env.theme
 	local tokens = env.tokens or Theme.base
@@ -66,7 +67,13 @@ function Counter.new(env: Env, opts: { icon: string?, currency: string }): Count
 		label.Parent = frame
 		return label
 	end
-	glyph("Icon", opts.icon or (Counter.ICON :: any)[opts.currency] or "◆", 1)
+	local icon = env.icon and env.icon(opts.currency)
+	if icon then
+		icon.frame.Name, icon.frame.LayoutOrder = "Icon", 1
+		local side = math.round(size * Counter.ICON)
+		icon.frame.Size = rbx.UDim2.fromOffset(side, side) -- device-check: ignore (in the row)
+		icon.frame.Parent = frame
+	end
 	local number = glyph("Number", env.abbreviate(0), 2)
 
 	-- Retargetable spring on the shown fraction: each server update moves the goal, and a
@@ -84,6 +91,9 @@ function Counter.new(env: Env, opts: { icon: string?, currency: string }): Count
 			base, target = last, value
 			spring.set(1)
 			env.motion.scale(frame, "pulse")
+			if icon then
+				icon.wobble()
+			end
 			return
 		end
 		base, target = value, value

@@ -19,6 +19,7 @@ Analytics.CUSTOM = {
 	"OnboardingDone",
 	"OnboardingSkipped",
 	"OnboardingDropOff",
+	"OnboardingSkipButton",
 	"ClipJoin",
 	"Transformed",
 	"RaidCleared",
@@ -31,11 +32,18 @@ Analytics.CUSTOM = {
 	"Traded",
 	"OfflineBond",
 	"PerkBought",
+	"ZoneMapOpened",
+	"ZoneMapFlew",
+	"IndexZoneComplete",
 	"SessionUnder3m",
 	"Session3to8m",
 	"Session8to12m",
 	"Session12to20m",
 	"SessionOver20m",
+	"SpinWon",
+	"RaidJoined",
+	"RaidWon",
+	"RaidLost",
 }
 -- Each session also logs 1 to the band its length falls in (`upTo` seconds, exclusive), so the
 -- nightly verdict (tools/analytics) can count bounces before 180 s and find the median band.
