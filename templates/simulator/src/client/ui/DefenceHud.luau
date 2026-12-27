@@ -1,8 +1,9 @@
 --!strict
--- The Critter Defence run strip (#1611 Part 4a): a paper card naming the wave, the shared
--- lives and the player's run Breeze, with the GO early-call button while the build clock
--- runs. DefenceSync drives it through `bar.render(state)`; every number is the server's.
--- Built once; a sync only retextures. Hidden until the player joins a run.
+-- The Critter Defence run strip (#1611 Part 4): a paper card under the goal line naming the
+-- wave on an ink chip, the shared lives and the player's run Breeze beside it, and the GO
+-- early-call chip counting down while the build clock runs. DefenceSync drives it through
+-- `bar.render(state)`; every number is the server's. Built once; a sync only retextures.
+-- Hidden until the player joins a run.
 local DefenceHud = {}
 
 function DefenceHud.mount(d: any)
@@ -16,7 +17,7 @@ function DefenceHud.mount(d: any)
 		inst.Parent = parent
 		return inst
 	end
-	local function round(gui: any, r: number, edge: number?): any
+	local function round(gui: any, r: number, edge: number?): any -- corners, and an ink edge
 		new("UICorner", { CornerRadius = rbx.UDim.new(0, r) }, gui)
 		return edge and new("UIStroke", { Color = hex(tokens.ink), Thickness = edge }, gui)
 	end
@@ -30,8 +31,8 @@ function DefenceHud.mount(d: any)
 	local root =
 		new("Frame", { Name = "DefenceBar", BackgroundTransparency = 1, Visible = false }, d.layer)
 	d.Fit.apply(root, d.slot)
-	local card
-	for i, tone in { "kraft", "paper" } do -- a cream card on its kraft sheet
+	local card -- a cream card on the kraft sheet peeking 4 px under it, as every paper surface
+	for i, tone in { "kraft", "paper" } do
 		card = new("Frame", {
 			Size = UDim2.fromScale(1, 1),
 			Position = UDim2.fromOffset(0, if i == 1 then 4 else 0), -- device-check: ignore (the sheet's drop)
@@ -39,17 +40,30 @@ function DefenceHud.mount(d: any)
 		}, root)
 		round(card, Theme.radius.large, if i == 2 then Theme.stroke.regular else nil)
 	end
+	-- The wave chip on the left, ink like the boss bar's clock chip.
+	local chip = new("Frame", {
+		Name = "Chip",
+		Size = UDim2.fromScale(0.19, 0.62),
+		Position = UDim2.fromScale(0.045, 0.19), -- device-check: ignore (a row inside the slot-placed card)
+		BackgroundColor3 = hex(tokens.ink),
+	}, card)
+	round(chip, Theme.radius.small)
+	local wave = label({
+		Name = "Wave",
+		Size = UDim2.fromScale(1, 1),
+		TextColor3 = hex(tokens.chalk),
+	}, chip)
 	local line = label({
 		Name = "Line",
-		Size = UDim2.fromScale(0.74, 1),
-		Position = UDim2.fromScale(0.04, 0), -- device-check: ignore (a row inside the slot-placed card)
+		Size = UDim2.fromScale(0.53, 1),
+		Position = UDim2.fromScale(0.26, 0), -- device-check: ignore (a row inside the slot-placed card)
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
-		TextColor3 = hex(tokens.ink),
+		TextColor3 = hex(Theme.textOn(tokens, "paper")),
 	}, card)
 	local go = new("TextButton", {
 		Name = "Go",
-		Size = UDim2.fromScale(0.2, 0.7),
-		Position = UDim2.fromScale(0.76, 0.15), -- device-check: ignore (the GO chip's corner of the card)
+		Size = UDim2.fromScale(0.17, 0.8),
+		Position = UDim2.fromScale(0.815, 0.1), -- device-check: ignore (the GO chip's corner of the card)
 		BackgroundColor3 = hex(tokens.accent),
 		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
 		TextSize = Theme.size("heading", d.phone),
@@ -70,13 +84,23 @@ function DefenceHud.mount(d: any)
 		end
 		root.Visible = true
 		if state.phase == "done" then
+			wave.Text = string.format(d.text.wave, state.wave)
 			line.Text = if state.lives > 0 then d.text.done else d.text.lost
+			go.Visible = false
 		else
-			local wave = if state.phase == "build" then state.cleared + 1 else state.wave
+			wave.Text = string.format(
+				d.text.wave,
+				if state.phase == "build" then state.cleared + 1 else state.wave
+			)
 			local breeze = state.breeze and state.breeze[d.me] or 0
-			line.Text = string.format(d.text.line, wave, state.lives, math.floor(breeze))
+			line.Text = string.format(d.text.line, state.lives, math.floor(breeze))
+			go.Visible = state.phase == "build"
+			if go.Visible and (state.left or 0) > 0 then
+				go.Text = string.format(d.text.count, math.ceil(state.left))
+			else
+				go.Text = d.text.go
+			end
 		end
-		go.Visible = state.phase == "build"
 	end
 	return api
 end

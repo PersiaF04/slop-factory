@@ -44,12 +44,17 @@ return function(t)
 				wave = 0,
 				cleared = 0,
 				lives = 20,
+				left = 9.4,
 				breeze = { [me] = 120 },
 			})
+			local wave = (root:FindFirstChild("Wave", true) :: any).Text
 			local line = (root:FindFirstChild("Line", true) :: any).Text
-			t.expect(root.Visible and line == "Wave 1 · Lives 20 · 120 Breeze", line)
+			t.expect(
+				root.Visible and wave == "Wave 1" and line == "Lives 20 · 120 Breeze",
+				`{wave} / {line}`
+			)
 			local go = root:FindFirstChild("Go", true) :: any
-			t.expect(go.Visible, "GO while building")
+			t.expect(go.Visible and go.Text == "GO! 10", `GO counts the build clock: {go.Text}`)
 			hud.render({
 				phase = "wave",
 				wave = 7,
@@ -57,8 +62,12 @@ return function(t)
 				lives = 14,
 				breeze = { [me] = 480 },
 			})
+			wave = (root:FindFirstChild("Wave", true) :: any).Text
 			line = (root:FindFirstChild("Line", true) :: any).Text
-			t.expect(line == "Wave 7 · Lives 14 · 480 Breeze" and not go.Visible, line)
+			t.expect(
+				wave == "Wave 7" and line == "Lives 14 · 480 Breeze" and not go.Visible,
+				`{wave} / {line}`
+			)
 			hud.render({ phase = "done", wave = 30, cleared = 30, lives = 4, breeze = {} })
 			t.expect((root:FindFirstChild("Line", true) :: any).Text == Defence.TEXT.done)
 			hud.render({ phase = "done", wave = 22, cleared = 21, lives = 0, breeze = {} })
