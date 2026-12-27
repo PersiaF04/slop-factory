@@ -396,6 +396,7 @@ events:
 # Asset ids written by `factory assets`; regenerate instead of editing.
 assets:
   icon: 0
+  paperPanel: 0
   thumbnail: 0
   sfx:
     bassBoom: 133065053171701
