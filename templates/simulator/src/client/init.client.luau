@@ -260,6 +260,8 @@ local env = {
 	end,
 	motion = motion,
 	layers = layers,
+	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
+	effectsRow = nil :: any,
 	fx = require(script.ui.FxPool).new({
 		Instance = Instance,
 		motion = motion,
@@ -328,13 +330,32 @@ local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), fu
 	return settings
 end)
 local applyHints = function() end -- set once the goal rail and hint exist
+-- The one AccessibilitySync listener (a join push queued before we connect reaches only the
+-- first): it hands each sync to the panel rows and the Effects row too (#1146).
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 	sfx.sync()
 	applyHints()
+	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
+		env.access.sync(next)
+		env.effectsRow.apply(next)
+	end
 end)
-local access =
+env.access =
 	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
+local access = env.access
+-- Effects: Auto / Full / Lite in the Settings card, resolved into Motion.setLite (#1146).
+env.effectsRow = require(script.ui.EffectsRow).mount({
+	parent = access.root,
+	remotes = remotes,
+	effects = require(ReplicatedStorage.Simulator.Effects),
+	motion = motion,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
+	quality = UserSettings():GetService("UserGameSettings"),
+})
+access.sync(settings)
+env.effectsRow.apply(settings)
 
 -- A light breeze flutters the menu kites on their strings; a rising GustCombo stiffens it.
 -- Only decorative pieces register — cards never sway. Reduced motion freezes them still.
