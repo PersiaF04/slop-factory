@@ -60,8 +60,8 @@ return function(t)
 	t.test("the stack sits under the notice, clear of the pills and the buttons", function()
 		local found = Fit.audit({ chips = Slots.chips })
 		t.expect(#found == 0, table.concat(found, "; "))
-		-- the icon takes two glyphs' width, then the label, a space and "1:02:03"
-		t.expect(2 + Chips.LABEL + 1 + 7 <= Slots.chips.text[1], "the slot holds a chip")
+		-- the medallion and gaps take about four glyphs' width, then the label and "1:02:03"
+		t.expect(4 + Chips.LABEL + 7 <= Slots.chips.text[1], "the slot holds a chip")
 		local keep = { "bar", "level", "notice", "journey", "rebirthButton", "train", "shopButton" }
 		for _, screenName in Fit.ORDER do
 			local s = Fit.SCREENS[screenName]
