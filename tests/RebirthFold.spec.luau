@@ -49,4 +49,13 @@ return function(t)
 			RebirthFold.plan({ to = 5, multiplier = "4", currency = "Wind", perk = "Gale" })
 		t.expect(rung.perk == "New: Gale", tostring(rung.perk))
 	end)
+
+	t.test("the newest perk rung a climb reaches", function()
+		local config = { rebirth = { perks = { { at = 1 }, { at = 5 }, { at = 10 } } } }
+		t.expect(RebirthFold.rung(config, 0, 1).at == 1, "the first rung")
+		t.expect(RebirthFold.rung(config, 1, 4) == nil, "between rungs")
+		t.expect(RebirthFold.rung(config, 4, 10).at == 10, "a jump past two: the newest")
+		t.expect(RebirthFold.rung(config, 10, 11) == nil, "already held")
+		t.expect(RebirthFold.rung({ rebirth = {} }, 0, 3) == nil, "no ladder")
+	end)
 end
