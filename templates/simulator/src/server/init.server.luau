@@ -1675,13 +1675,16 @@ end
 -- Which of those chests each player could claim now, for the client's glow (#1143): the
 -- cooldown stays the server's; ObbyReady only names the zones, once a second.
 task.spawn(function()
-	local Glow = require(ReplicatedStorage.Simulator.Glow)
-	while next(world.chests) do
+	local Glow, zones = require(ReplicatedStorage.Simulator.Glow), {}
+	for zone in world.chests do
+		table.insert(zones, zone)
+	end
+	while #zones > 0 do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
 			local data = saves.get(player)
-			player:SetAttribute("ObbyReady", data and Glow.ready(world.chests, function(zone)
-				return Rules.obbyLeft(data, Config, zone, os.time()) <= 0
+			player:SetAttribute("ObbyReady", data and Glow.ready(zones, function(zone)
+				return Rules.obbyLeft(data, Config, zone, os.time())
 			end))
 		end
 	end
