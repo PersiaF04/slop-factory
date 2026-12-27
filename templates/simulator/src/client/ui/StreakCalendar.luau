@@ -1,6 +1,6 @@
 --!strict
--- The Daily card's streak calendar (#1183): the week as paper tickets (TicketArt). Claimed
--- days carry a stamp that slams down on the claim, today's ticket pulses and claims on a tap
+-- The Daily card's streak calendar (#1183): the week as a timeline (TicketArt). Claimed days
+-- carry a tick that pops in on the claim, the track fills to today, whose circle pulses and claims on a tap
 -- (touch, mouse or pad), day 7 is the big prize, the flame says the streak is protected, and
 -- a countdown runs to the next ticket. The week comes from shared/StreakCalendar; the server
 -- decides and pays every claim (ClaimStreak, no arguments). One 1 Hz loop, no per-frame work;
@@ -34,19 +34,16 @@ function Calendar.new(env: any, opts: Opts)
 	local flame = art.flame(header)
 	local status = art.label("Status", "label", 32, header)
 	status.Size, status.TextXAlignment = UDim2.new(1, -34, 1, 0), env.rbx.Enum.TextXAlignment.Left
-	local rows = {}
-	for i = 1, 2 do
-		rows[i] = art.box(`Row{i}`, 0, 100, nil, root)
-		rows[i].Size, rows[i].LayoutOrder = UDim2.new(1, 0, 0, 100), i
-		art.list(rows[i], true, 6)
-	end
+	-- The circles' centre: under the 18 px day label and the list's 3 px gap.
+	local track = art.track(root, 21 + opts.art.BIG / 2)
+	track.root.LayoutOrder = 1
 	local countdown = art.label("Countdown", "number", 26, root)
-	countdown.LayoutOrder = 3 -- under the two rows of tickets
+	countdown.LayoutOrder = 2 -- under the timeline
 
 	local tickets: { any } = {}
 	local view: any = { ready = false, day = 0, rewards = {} }
 	local function ticket(k: number, big: boolean): any
-		local tk = art.ticket(k, big, S.claimed, rows[if k <= 4 then 1 else 2])
+		local tk = art.ticket(k, big, S.claimed, track.nodes)
 		opts.tap(tk.hit, function()
 			if tk.state == "today" and not tk.asked then
 				tk.asked = true -- one ask per sync; the server answers with a fresh view
@@ -60,7 +57,11 @@ function Calendar.new(env: any, opts: Opts)
 		view = next
 		art.light(flame, L.protected(view))
 		status.Text = if view.freezes == nil then S.protected else `{S.freezes}: {view.freezes}`
+		local reach = 1
 		for k, t in L.tickets(view) do
+			if t.state == "claimed" or t.state == "today" then
+				reach = k -- the fill runs to today, or the last claimed day
+			end
 			local tk = tickets[k] or ticket(k, t.big)
 			tickets[k] = tk
 			local was = tk.state
@@ -74,6 +75,7 @@ function Calendar.new(env: any, opts: Opts)
 				motion.tween(scale, "open", { Scale = 1 })
 			end
 		end
+		art.progress(track, reach)
 	end
 
 	local beat = 0

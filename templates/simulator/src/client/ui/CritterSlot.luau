@@ -1,7 +1,9 @@
 --!strict
--- One Critter Index slot (#1177): a paper card framed in its rarity's colour, a round portrait
--- with a bold rarity ring, the name, and a ribbon with the rarity's word (never colour alone).
--- An undiscovered critter is an ink silhouette marked "?" and named "???". Built once, then
+-- One Critter Index slot (#1177, redrawn for #1562): a card framed and tinted in its rarity's
+-- colour. A found critter sits on a light rarity-tinted card: a round rarity-coloured portrait
+-- with its white initial, its name in ink, and a ribbon with the rarity's word (never colour
+-- alone). An undiscovered critter is an ink silhouette marked "?" on a deep sky card, named
+-- "???". White text always wears a thin ink outline (shared/TextInk). Built once, then
 -- repainted per page, so turning pages creates nothing. `look` is the pure part a spec checks.
 --
 --   local slot = CritterSlot.new(env, grid, 1, phone, function(entry) openDetail(entry) end)
@@ -9,31 +11,46 @@
 
 local CritterSlot = {}
 
+CritterSlot.OUTLINE = 1.5 -- px: white text's ink outline (shared/TextInk.OUTLINE)
+CritterSlot.DULL = 48 -- a rarity colour whose channels spread less than this is grey
+CritterSlot.LIVELY = "#3fcf8e" -- what a grey rarity colour reads as here: a bright mint
+
 export type Look = {
-	frame: string, -- the card's edge: the rarity colour
+	frame: string, -- the card's edge and the ribbon: the rarity colour, never grey
+	face: string, -- the card: a light rarity tint when found, deep sky blue when not
 	disc: string, -- the portrait's fill
 	ring: string, -- the portrait's ring
-	mark: string, -- the portrait's letter, or "?"
-	markInk: string,
+	mark: string, -- the portrait's letter, or "?" (white, outlined)
 	name: string,
-	ribbonInk: string, -- ink or chalk, whichever reads on the rarity colour
+	nameInk: string, -- ink on the light card, chalk (outlined) on the deep one
+	nameEdge: number, -- the name's outline: 0 on the light card
 	count: string, -- "x3" for duplicates, else empty
 }
+
+-- The rarity colour the Index shows: a grey one (the commonest) turns lively mint.
+function CritterSlot.tone(hex: string): string
+	local r, g, b =
+		tonumber(hex:sub(2, 3), 16) :: number,
+		tonumber(hex:sub(4, 5), 16) :: number,
+		tonumber(hex:sub(6, 7), 16) :: number
+	return if math.max(r, g, b) - math.min(r, g, b) < CritterSlot.DULL
+		then CritterSlot.LIVELY
+		else hex
+end
 
 -- Colours and text for an entry; `tokens` is the Theme module, `rarity` its "#rrggbb".
 function CritterSlot.look(tokens: any, entry: any, rarity: string, unknown: string): Look
 	local base, found = tokens.base, entry.found
+	local frame = CritterSlot.tone(rarity)
 	return {
-		frame = rarity,
-		disc = if found then tokens.mix(rarity, base.paper, 0.45) else base.ink,
-		ring = if found then rarity else tokens.mix(base.ink, base.chalk, 0.25),
+		frame = frame,
+		face = if found then tokens.mix(frame, base.paper, 0.8) else base.skyDeep,
+		disc = if found then frame else base.ink,
+		ring = if found then tokens.mix(frame, base.ink, 0.3) else frame,
 		mark = if found then string.upper(string.sub(entry.name, 1, 1)) else "?",
-		markInk = if found then base.ink else base.chalk,
 		name = if found then entry.name else unknown,
-		ribbonInk = if tokens.contrast(base.ink, rarity)
-				>= tokens.contrast(base.chalk, rarity)
-			then base.ink
-			else base.chalk,
+		nameInk = if found then base.ink else base.chalk,
+		nameEdge = if found then 0 else CritterSlot.OUTLINE,
 		count = if entry.count > 1 then `x{entry.count}` else "",
 	}
 end
@@ -56,11 +73,19 @@ function CritterSlot.new(
 	tap: (any) -> ()
 )
 	local T, base = env.theme, env.theme.base
-	local function text(role: string, small: boolean, props: { [string]: any }, into: Instance): any
+	local function text(
+		role: string,
+		small: boolean,
+		props: { [string]: any },
+		into: Instance
+	): (any, any)
 		props.BackgroundTransparency = props.BackgroundTransparency or 1
 		props.FontFace = T.font(role, Font, Enum)
 		props.TextSize = T.size(role, small or phone)
-		return new("TextLabel", props, into)
+		props.TextColor3 = Color3.fromHex(base.chalk) -- white with a thin ink outline (TextInk)
+		local label = new("TextLabel", props, into)
+		local edge = { Color = Color3.fromHex(base.ink), Thickness = CritterSlot.OUTLINE }
+		return label, new("UIStroke", edge, label)
 	end
 	local button =
 		new("TextButton", { LayoutOrder = order, Text = "", AutoButtonColor = false }, parent)
@@ -98,11 +123,10 @@ function CritterSlot.new(
 		disc
 	)
 	local mark = text("heading", false, { Size = UDim2.fromScale(1, 1) }, disc)
-	local name = text("body", true, {
+	local name, nameEdge = text("body", true, {
 		LayoutOrder = 2,
 		Size = UDim2.new(1, 0, 0, 16),
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		TextColor3 = Color3.fromHex(base.ink),
 	}, face)
 	local ribbon = text(
 		"label",
@@ -115,7 +139,6 @@ function CritterSlot.new(
 		Size = UDim2.fromScale(0.4, 0.2),
 		AnchorPoint = Vector2.new(1, 0),
 		TextXAlignment = Enum.TextXAlignment.Right,
-		TextColor3 = Color3.fromHex(base.ink),
 	}, button)
 	count.Position = UDim2.fromScale(1, 0) -- device-check: ignore (the x2 tag in its card's corner)
 	local slot: any = { button = button }
@@ -132,11 +155,12 @@ function CritterSlot.new(
 		local look = CritterSlot.look(T, entry, rarity, unknown)
 		slot.entry, button.Visible = entry, true
 		button.BackgroundColor3 = Color3.fromHex(look.frame)
+		face.BackgroundColor3 = Color3.fromHex(look.face)
 		disc.BackgroundColor3, ring.Color = Color3.fromHex(look.disc), Color3.fromHex(look.ring)
-		mark.Text, mark.TextColor3 = look.mark, Color3.fromHex(look.markInk)
-		name.Text, count.Text = look.name, look.count
-		ribbon.Text, ribbon.BackgroundColor3 = entry.rarity, Color3.fromHex(rarity)
-		ribbon.TextColor3 = Color3.fromHex(look.ribbonInk)
+		mark.Text, name.Text, count.Text = look.mark, look.name, look.count
+		name.TextColor3 = Color3.fromHex(look.nameInk)
+		nameEdge.Enabled, nameEdge.Thickness = look.nameEdge > 0, look.nameEdge
+		ribbon.Text, ribbon.BackgroundColor3 = entry.rarity, Color3.fromHex(look.frame)
 		if env.cue then -- colour-blind cues: stripes on the disc, the medallion on the ribbon
 			env.cue.stamp(disc, entry.rarity, { radius = UDim.new(0.5, 0) })
 			env.cue.stamp(ribbon, entry.rarity, { icon = true, pattern = false })
