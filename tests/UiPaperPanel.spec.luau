@@ -9,7 +9,7 @@ local function env()
 	return {
 		rbx = roblox,
 		theme = Theme,
-		close = "✕",
+		close = "X",
 	}
 end
 
@@ -64,7 +64,7 @@ return function(t)
 		end
 		t.expect(ink == 1 and light == 1, `ink + inset light strokes ({ink},{light})`)
 		t.expect(body.ClassName == "Frame" and body.Parent == face, "body inside the face")
-		t.expect(close.ClassName == "TextButton" and close.Text == "✕", "string-table close")
+		t.expect(close.ClassName == "TextButton" and close.Text == "X", "string-table close") -- the Shop's X (Persia, 12-27)
 	end)
 
 	t.test("no image id falls back to the flat paper face", function()

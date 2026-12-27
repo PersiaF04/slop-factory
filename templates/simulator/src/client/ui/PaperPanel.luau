@@ -43,16 +43,16 @@ function PaperPanel.new(env: Env, opts: { title: string, image: any? }): (any, a
 		Name = "Shade",
 		Position = UDim2.new(0, 0, 0, PaperPanel.SHADE_DROP), -- device-check: ignore (inside a slot-placed card)
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = rbx.Color3.fromHex(tokens.kraft),
-		BackgroundTransparency = 0.35,
+		BackgroundColor3 = rbx.Color3.fromHex(tokens.ink),
+		BackgroundTransparency = 1, -- no drop sheet: it read as a stray strip (Persia, 12-27)
 		BorderSizePixel = 0,
 	}, card)
 	local image = opts.image
 	local face = inst("ImageLabel", {
 		Name = "Face",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = rbx.Color3.fromHex(tokens.paper),
-		BackgroundTransparency = if image then 1 else 0,
+		BackgroundColor3 = rbx.Color3.fromHex(tokens.paper), -- white since 12-27
+		BackgroundTransparency = 0,
 		Image = if image then `rbxassetid://{image}` else "",
 		ScaleType = rbx.Enum.ScaleType.Slice,
 		SliceCenter = rbx.Rect.new(
@@ -66,10 +66,9 @@ function PaperPanel.new(env: Env, opts: { title: string, image: any? }): (any, a
 	inst("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.large) }, face)
 	local fibre = rbx.Instance.new("UIGradient")
 	fibre.Name, fibre.Rotation = "Fibre", 25
-	fibre.Transparency = rbx.NumberSequence.new({
-		rbx.NumberSequenceKeypoint.new(0, 0.55),
-		rbx.NumberSequenceKeypoint.new(1, 0.85),
-	})
+	fibre.Rotation = 90
+	fibre.Color = rbx.ColorSequence.new(rbx.Color3.new(1, 1, 1), rbx.Color3.fromRGB(228, 228, 236))
+	fibre.Transparency = rbx.NumberSequence.new(0)
 	fibre.Parent = face
 	inst("UIStroke", {
 		Color = rbx.Color3.fromHex(tokens.ink),
@@ -88,7 +87,9 @@ function PaperPanel.new(env: Env, opts: { title: string, image: any? }): (any, a
 		BackgroundTransparency = 1,
 		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
 		TextSize = Theme.size("heading", env.phone),
-		TextColor3 = rbx.Color3.fromHex(tokens.ink),
+		TextColor3 = rbx.Color3.new(1, 1, 1),
+		TextStrokeColor3 = rbx.Color3.fromHex(tokens.ink),
+		TextStrokeTransparency = 0,
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 		Text = opts.title,
 	}, face)
@@ -96,20 +97,22 @@ function PaperPanel.new(env: Env, opts: { title: string, image: any? }): (any, a
 		Name = "Close",
 		AnchorPoint = rbx.Vector2.new(1, 0),
 		Position = UDim2.new(1, -12, 0, 10), -- device-check: ignore (chrome inside a slot-placed card)
-		Size = UDim2.new(0.16, 8, 0, 44),
-		BackgroundColor3 = rbx.Color3.fromHex(tokens.kraft),
-		FontFace = Theme.font("label", rbx.Font, rbx.Enum),
-		TextSize = Theme.size("label", env.phone),
-		TextColor3 = rbx.Color3.fromHex(tokens.chalk),
+		Size = UDim2.fromOffset(44, 44), -- device-check: ignore (a square, the 44 pt tap and no bigger)
+		BackgroundColor3 = rbx.Color3.fromHex("#ff4d5e"),
+		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
+		TextSize = 28,
+		TextColor3 = rbx.Color3.new(1, 1, 1),
+		TextStrokeColor3 = rbx.Color3.fromHex(tokens.ink),
+		TextStrokeTransparency = 0,
 		Text = env.close,
 	}, face)
 	inst("UISizeConstraint", { MinSize = rbx.Vector2.new(44, 44) }, close)
 	inst("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, close)
-	inst(
-		"UIStroke",
-		{ Color = rbx.Color3.fromHex(tokens.ink), Thickness = Theme.stroke.hairline },
-		close
-	)
+	inst("UIStroke", {
+		Color = rbx.Color3.fromHex(tokens.ink),
+		Thickness = Theme.stroke.regular,
+		ApplyStrokeMode = rbx.Enum.ApplyStrokeMode.Border, -- the button's outline, not the letter's
+	}, close)
 	local body = inst("Frame", {
 		Name = "Body",
 		Position = UDim2.new(0, 16, 0, 58), -- device-check: ignore (chrome inside a slot-placed card)
