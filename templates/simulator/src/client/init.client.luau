@@ -229,6 +229,7 @@ local motion = require(script.ui.Motion).new({
 		end
 	end,
 })
+local fx = require(script.ui.FxPool).new({ Instance = Instance, motion = motion }) -- env.fx
 local env = {
 	rbx = {
 		Instance = Instance,
@@ -247,6 +248,7 @@ local env = {
 		return settings.reducedMotion
 	end,
 	motion = motion,
+	fx = fx,
 }
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
