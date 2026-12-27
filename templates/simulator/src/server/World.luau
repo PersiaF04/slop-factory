@@ -5,7 +5,11 @@
 -- models from the Creator Store), so it streams with StreamingEnabled. `rbx` holds the engine
 -- types: the globals in game, @lune/roblox in tests.
 
-local Space = require("../shared/Space")
+-- In Roblox the shared modules live in ReplicatedStorage.Simulator, out of a relative path's
+-- reach from ServerScriptService; Lune specs (no `game`) load the source tree's copy.
+local Space = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.Space)
+	else require("../shared/Space")
 
 local World = {}
 
