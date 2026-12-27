@@ -90,6 +90,18 @@ then
 	local spice = stats:WaitForChild((Rules.eventView(Config, "dune") :: any).event.currency)
 	local dune = (Rules.eventView(Config, "dune") :: any).event
 	local hud = require(script.DuneHud).start({
+		keys = function(name, title, key, pad, fn)
+			Actions.bind(ContextActionService, name, {
+				title = title,
+				keyboard = { key },
+				gamepad = { pad },
+				menu = true, -- the HUD's own pill is the touch button
+			}, function(state)
+				if state == Enum.UserInputState.Begin then
+					fn()
+				end
+			end)
+		end,
 		rules = Rules,
 		event = dune,
 		now = function()

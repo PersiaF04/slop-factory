@@ -224,7 +224,7 @@ function Dune.start(deps: Deps): any
 	talk.RequiresLineOfSight, talk.MaxActivationDistance = false, 12
 	talk.KeyboardKeyCode, talk.GamepadKeyCode = rbx.Enum.KeyCode.E, rbx.Enum.KeyCode.ButtonX
 	talk.Triggered:Connect(function(player)
-		sync:FireClient(player, "quests", 0)
+		sync:FireClient(player, "openQuests", 0)
 	end)
 	talk.Parent = world.npc
 

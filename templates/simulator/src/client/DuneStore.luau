@@ -27,7 +27,7 @@ function DuneStore.start(deps: Deps): any
 	end
 	local function render()
 		for _, child in shop:GetChildren() do
-			if child:IsA("Frame") then
+			if child:IsA("Frame") and child.Name ~= "Close" then
 				child:Destroy()
 			end
 		end
@@ -36,6 +36,7 @@ function DuneStore.start(deps: Deps): any
 			i += 1
 			cards.row(shop, i, line, action, fn)
 		end
+		row(text.oddsTitle)
 		for _, critter in egg.critters do
 			row(string.format(text.odds, critter.name, critter.odds, critter.power))
 		end
@@ -45,6 +46,24 @@ function DuneStore.start(deps: Deps): any
 		end
 		local left = player:GetAttribute("EventPity") or egg.pity.every
 		row(string.format(text.pity, egg.pity.every, floor, left))
+		if left <= 1 then -- the next roll is only among the pity critter and rarer, reweighted
+			local from, total, parts = false, 0, {}
+			for _, critter in egg.critters do
+				from = from or critter.id == egg.pity.atLeast
+				total += if from then critter.odds else 0
+			end
+			from = false
+			for _, critter in egg.critters do
+				from = from or critter.id == egg.pity.atLeast
+				if from then
+					table.insert(
+						parts,
+						`{critter.name} {math.floor(critter.odds / total * 1000 + 0.5) / 10}%`
+					)
+				end
+			end
+			row(string.format(text.pityOdds, table.concat(parts, " · ")))
+		end
 		row(string.format(text.hatchOne, price(egg.cost)), text.hatchGo, function()
 			fire("HatchEventEgg", false)
 		end)

@@ -94,11 +94,22 @@ local function dress(player)
 	end
 end
 
+-- A head can stream in after its character (StreamingEnabled): dress on that arrival too.
+local function hook(player, character)
+	character.ChildAdded:Connect(function(child)
+		if child.Name == "Head" then
+			dress(player)
+		end
+	end)
+	dress(player)
+end
 local function watch(player)
 	player.CharacterAdded:Connect(function(character)
-		character:WaitForChild("Head", 10)
-		dress(player)
+		hook(player, character)
 	end)
+	if player.Character then
+		hook(player, player.Character)
+	end
 	player:GetAttributeChangedSignal("EventHat"):Connect(function()
 		dress(player)
 	end)
