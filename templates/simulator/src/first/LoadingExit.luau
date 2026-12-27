@@ -2,7 +2,7 @@
 -- How the loading screen leaves (#1427): once the place and the first batch are loaded a
 -- Tap to play button shows and continues by itself after AUTO_SECONDS; Skip shows after
 -- SKIP_SECONDS while still loading. The exit is a torn-paper wipe, or a plain cross-fade
--- under reduced motion. Pure apart from `build`, which takes the engine types as `rbx`.
+-- under reduced motion and Lite. Pure apart from `build`, which takes the engine types as `rbx`.
 
 local LoadingExit = {}
 
@@ -35,9 +35,9 @@ function LoadingExit.skipShown(elapsed: number, phase: string): boolean
 	return phase == "loading" and elapsed >= LoadingExit.SKIP_SECONDS
 end
 
--- "fade" under reduced motion, otherwise "wipe".
-function LoadingExit.style(reduced: boolean): string
-	return if reduced then "fade" else "wipe"
+-- "fade" under reduced motion or on Lite (a low-end device), otherwise "wipe".
+function LoadingExit.style(reduced: boolean, lowEnd: boolean?): string
+	return if reduced or lowEnd then "fade" else "wipe"
 end
 
 -- The Tap to play button over the card's bar, hidden until ready, and the torn shade teeth
