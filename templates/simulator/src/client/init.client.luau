@@ -25,7 +25,6 @@ local Gust = require(ReplicatedStorage.Simulator.Gust)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
-local Quests = require(ReplicatedStorage.Framework.Quests)
 local Panels = require(ReplicatedStorage.Framework.Panels)
 local PaperUi = require(ReplicatedStorage.Framework.PaperUi)
 local RandomPolicy = require(ReplicatedStorage.Framework.RandomPolicy)
@@ -2266,7 +2265,7 @@ local function refreshPets()
 	end
 end
 -- Inventory tools (#1209): ui/CritterShelfBar's Equip Best, sort and filter chips and capacity
--- bar, and ui/CritterPick's select mode with a confirmed release.
+-- bar, and ui/CritterPick's select mode with lock and a confirmed release.
 do -- scoped: frees top-level local registers (Luau allows 200)
 	local tools = section(petsPanel, 2)
 	local function fire(name: string, ...)
@@ -2858,8 +2857,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 	remotes:WaitForChild("ClaimQuest")
 	local questCard, questList = list(Rules.QUEST_TEXT.title, HUE.goals)
 	roots.quests = questCard
-	local questBody = section(questList, 2)
-	local questTab = "daily"
 	local questSlates: any = nil
 	-- The Tempest questline (#981) rides the card as a third tab while the event runs;
 	-- EventQuestSync pushes the slate, ClaimEventQuest pays a finished step once. Both remotes
@@ -2877,49 +2874,8 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end
 	end
 
-	-- The tab row picks which slate fills the card; the reset countdown heads its rows.
-	local tabRow = make("Frame", {
-		Size = UDim2.new(1, 0, 0, 52),
-		BackgroundTransparency = 1,
-		LayoutOrder = 1,
-	}, questList)
-	make("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		Padding = UDim.new(0, 8),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	}, tabRow)
 	local renderQuests: () -> () = function() end
 	do -- scoped: frees top-level local registers (Luau allows 200)
-		local questTabs = { "daily", "weekly" }
-		if Config.event then
-			table.insert(questTabs, "tempest")
-		end
-		local tabLabels = {
-			daily = Rules.QUEST_TEXT.challenges,
-			weekly = Rules.QUEST_TEXT.weekly,
-			tempest = Rules.TEMPEST_TEXT.tab,
-		}
-		local tempestTab: any = nil
-		for i, span in questTabs do
-			local tab = button(
-				tabLabels[span],
-				tabRow,
-				function()
-					questTab = span
-					renderQuests()
-				end,
-				if span == "tempest"
-					then HUE.rebirth
-					elseif span == "daily" then HUE.goals
-					else HUE.zone
-			)
-			local wrap = tab.Parent :: any -- the wrap orders and sizes the tab
-			wrap.Size, wrap.LayoutOrder = UDim2.new(1 / #questTabs, -8, 1, 0), i
-			if span == "tempest" then
-				tempestTab = wrap
-			end
-		end
-
 		-- The stack's Quests tile (#1206): its dot counts picks a tap can claim right now.
 		local questTile = env.stack("quests", Rules.HUD_TEXT.quests, function()
 			Panels.toggle(roots, "quests")
@@ -2927,145 +2883,22 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end)
 		local presentButton = questTile.button
 
+		-- The hub notice board (#1180, client/QuestCard): pinned paper notes with drawn reward
+		-- glyphs, a refresh timer, and a stamp once the server confirms a claim.
+		local card = require(script.QuestCard).mount({
+			env = env,
+			list = questList,
+			card = questCard,
+			dot = questTile.dot,
+			target = presentButton,
+			remotes = remotes,
+			claimEvent = claimEventQuest,
+			sfx = sfx,
+			gui = gui,
+			settings = settings,
+		})
 		renderQuests = function()
-			local claimable = 0
-			for _, span in Quests.SPANS do
-				local slate = questSlates and questSlates[span]
-				for _, pick in (slate and slate.picks) or {} do
-					if
-						not slate.claimed[pick.id]
-						and (slate.progress[pick.id] or 0) >= pick.goal
-					then
-						claimable += 1
-					end
-				end
-			end
-			local eventOn, eventLeft = false, 0
-			if Config.event then
-				eventOn, eventLeft = Rules.event(Config, os.time(), game.PlaceId)
-			end
-			if tempestTab then
-				tempestTab.Visible = eventOn -- the tab folds away between event windows
-			end
-			if questTab == "tempest" and not eventOn then
-				questTab = "daily"
-			end
-			if eventOn then
-				for _, q in eventSlate do
-					if q.done and not q.claimed then
-						claimable += 1
-					end
-				end
-			end
-			questTile.dot(claimable)
-			for _, child in questBody:GetChildren() do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
-			local text = Rules.QUEST_TEXT
-			if questTab == "tempest" then
-				heading(
-					questBody,
-					0,
-					string.format(
-						Rules.TEMPEST_TEXT.left,
-						eventLeft // 86400,
-						(eventLeft % 86400) // 3600,
-						(eventLeft % 3600) // 60
-					)
-				)
-				for i, q in eventSlate do
-					local goal = `{q.text} → {Rules.eventReward(q.reward)}`
-					if q.claimed then
-						infoRow(
-							questBody,
-							i,
-							text.icons.done,
-							`{goal} — {text.claimed}`,
-							HUE.locked
-						)
-					elseif q.done then
-						local row = button(
-							`{text.claim}: {Rules.eventReward(q.reward)}`,
-							questBody,
-							function()
-								claimEventQuest(q.id)
-								sfx.play("buy")
-								Feedback.play(gui, "Quest", "reward", {
-									amount = q.reward.amount or 0,
-									target = presentButton,
-									settings = settings,
-									quiet = true,
-								})
-							end,
-							HUE.train
-						)
-						local wrap = row.Parent :: any -- order sits on the wrap, as button() returns the face
-						wrap.LayoutOrder = i
-					else
-						local icon = Rules.TEMPEST_TEXT.icons[q.kind] or "⭐"
-						infoRow(
-							questBody,
-							i,
-							icon,
-							`{goal}   {math.floor(q.got)}/{q.goal}`,
-							HUE.goals,
-							q.got / q.goal
-						)
-					end
-				end
-				return
-			end
-			heading(
-				questBody,
-				0,
-				string.format(
-					text.resets,
-					SessionHooks.countdown(
-						os.time() + Quests.resetsIn(questTab, os.time()),
-						os.time()
-					)
-				)
-			)
-			local slate = questSlates and questSlates[questTab]
-			for i, pick in (slate and slate.picks) or {} do
-				local got = math.floor(slate.progress[pick.id] or 0)
-				local goal = `{Rules.questText(pick, Config.train.currency)} → {Rules.questReward(
-					pick.reward
-				)}`
-				if slate.claimed[pick.id] then
-					infoRow(questBody, i, text.icons.done, `{goal} — {text.claimed}`, HUE.locked)
-				elseif got >= pick.goal then
-					local row = button(
-						`{text.claim}: {Rules.questReward(pick.reward)}`,
-						questBody,
-						function()
-							remotes.ClaimQuest:FireServer(pick.id)
-							sfx.play("buy")
-							Feedback.play(gui, "Quest", "reward", {
-								amount = pick.reward.amount,
-								target = presentButton,
-								settings = settings,
-								quiet = true,
-							})
-						end,
-						HUE.train
-					)
-					local wrap = row.Parent :: any -- order on the wrap, as button() returns the face
-					wrap.LayoutOrder = i
-				else
-					local icon = text.icons[pick.kind] or "⭐"
-					infoRow(
-						questBody,
-						i,
-						icon,
-						`{goal}   {got}/{pick.goal}`,
-						HUE.goals,
-						got / pick.goal
-					)
-				end
-			end
+			card.render(questSlates, eventSlate)
 		end
 	end
 	questSync.OnClientEvent:Connect(function(slates)
