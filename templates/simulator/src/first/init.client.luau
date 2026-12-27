@@ -41,7 +41,10 @@ pcall(function()
 	TeleportService:SetTeleportGui(gui)
 end)
 
+local shown = 0
 local function setProgress(fraction: number)
+	shown = Loading.advance(shown, fraction)
+	fraction = shown
 	screen.fill.Size = UDim2.fromScale(fraction, 1)
 	screen.kite.Position = UDim2.new(fraction, 0, 0.5, 0)
 end
@@ -118,7 +121,7 @@ task.spawn(function()
 		game.Loaded:Wait()
 	end
 
-	-- Collect the mesh/texture ids; a folder that never arrives just doesn't count.
+	-- Collect the instances carrying meshes, textures and sounds; a folder that never arrives just doesn't count.
 	local roots = {}
 	for _, name in ASSET_FOLDERS do
 		local folder = ReplicatedStorage:WaitForChild(name, 4)
@@ -126,15 +129,15 @@ task.spawn(function()
 			table.insert(roots, folder)
 		end
 	end
-	local ids = Loading.ids(roots)
-	for i, id in ids do
+	local targets = Loading.targets(roots)
+	for i, target in targets do
 		if done then
 			return
 		end
 		pcall(function()
-			ContentProvider:PreloadAsync({ id })
+			ContentProvider:PreloadAsync({ target.instance })
 		end)
-		setProgress(Loading.progress(i, #ids))
+		setProgress(Loading.progress(i, #targets))
 	end
 	finish()
 end)

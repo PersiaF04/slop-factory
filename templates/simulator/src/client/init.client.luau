@@ -182,6 +182,7 @@ local env = {
 	motion = motion,
 	layers = layers,
 	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
+	welcome = nil :: any, -- the #1187 welcome-back card's Hooks kinds, set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
@@ -3776,7 +3777,83 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		-- pot joins them), then live AFK Cloud notices — a gift landing, the pot paying out.
 	end
 end
-remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number)
+do -- the #1187 welcome-back card: the held away pay counts up, claimed with one intent
+	local WelcomeBack = require(ReplicatedStorage.Simulator.WelcomeBack)
+	local Tokens = require(ReplicatedStorage.Simulator.Theme)
+	local phone = Device.read().smallScreen
+	local card = require(script.ui.WelcomeCard).new({
+		rbx = env.rbx,
+		motion = motion,
+		fx = env.fx,
+		delay = task.delay,
+		connect = function(target, fn)
+			return target.Activated:Connect(fn)
+		end,
+		panel = function(title: string)
+			local assets = (Config :: any).assets
+			return PaperPanel.new(
+				{ rbx = env.rbx, theme = Tokens, close = Rules.HUD_TEXT.close, phone = phone },
+				{ title = title, image = assets and assets.paperPanel }
+			)
+		end,
+		counter = function()
+			return Counter.new({
+				rbx = env.rbx,
+				motion = motion,
+				theme = Tokens,
+				abbreviate = Rules.abbreviate,
+				phone = phone,
+				icon = function(name: string)
+					local art = require(ReplicatedStorage.Simulator.Icons).currency(name)
+					return require(script.ui.IconArt).new(
+						{ rbx = env.rbx, motion = motion, theme = Tokens },
+						art
+					)
+				end,
+			}, { currency = currency })
+		end,
+		parts = require(script.ui.WelcomeParts).new({
+			rbx = env.rbx,
+			theme = Tokens,
+			phone = phone,
+		}),
+	}, { theme = Tokens, rules = WelcomeBack })
+	card.root.Parent = layers.get("Panels")
+	Fit.apply(card.root, Slots.welcome)
+	local _, passName = WelcomeBack.doublePass(Config)
+	local function bindClaim(claim: () -> ())
+		Actions.bind(ContextActionService, "WelcomeClaim", {
+			title = WelcomeBack.TEXT.claim,
+			keyboard = { Enum.KeyCode.Return },
+			gamepad = { Enum.KeyCode.ButtonA },
+			menu = true, -- the claim tab itself is the touch target
+		}, function(state)
+			if state == Enum.UserInputState.Begin then
+				claim()
+			end
+		end)
+		return function()
+			Actions.unbind(ContextActionService, "WelcomeClaim")
+		end
+	end
+	-- Hooks "welcome" (the held pay) and "welcomePaid" (the server paid), from the one handler.
+	env.welcome = function(kind: string, amount: number, seconds: number?, double: boolean?)
+		if kind == "welcome" then
+			local plan = WelcomeBack.plan(amount, seconds or 0, double == true, passName)
+			card.play(plan, function()
+				remotes.WelcomeClaim:FireServer()
+			end, bindClaim)
+		else
+			local pill = pills[currency]
+			card.paid(pill and env.fx.centre(pill.frame))
+			sfx.play("levelUp")
+		end
+	end
+end
+remotes.Hooks.OnClientEvent:Connect(function(kind: string, amount: number, ...)
+	if kind == "welcome" or kind == "welcomePaid" then
+		return env.welcome(kind, amount, ...)
+	end
 	local fmt = if kind == "afk"
 		then Rules.AFK_TEXT.paid
 		elseif kind == "gift" then Rules.AFK_TEXT.gift
