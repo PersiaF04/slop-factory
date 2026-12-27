@@ -29,6 +29,8 @@ export type Deps = {
 	remote: (name: string, schema: { any }, handler: (Player, any, ...any) -> ()) -> (),
 	event: (name: string) -> any, -- a server -> client RemoteEvent under Remotes
 	teleport: (placeId: number, player: Player) -> (),
+	-- Cinema.play: a cutscene beat for these players at an anchor (#1216); nil in specs.
+	cutscene: ((players: { Player }, id: string, anchor: any) -> number)?,
 	clock: () -> number,
 	serverNow: () -> number, -- workspace:GetServerTimeNow(): the Wurm path's shared clock
 	placeId: number?,
@@ -172,6 +174,16 @@ function Dune.start(deps: Deps): any
 			end
 		end,
 		placeId = deps.placeId,
+		spawn = function() -- everyone here watches it breach its pit (#1216)
+			if deps.cutscene then
+				local pit = DuneWorld.REGIONS.breachPit
+				deps.cutscene(
+					deps.players:GetPlayers(),
+					"breach",
+					rbx.Vector3.new(pit[1], 0, pit[2])
+				)
+			end
+		end,
 		progress = function(player, kind, amount)
 			local data = deps.saves.get(player)
 			if data then
