@@ -45,12 +45,17 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `WelcomeAutoPaid` | Simulator: the server paid an unclaimed welcome-back card itself (after the wait, or on leave); 1 each |
 | `ActionStackOpened` | Simulator: a right-hand action stack tile was tapped (#1206), at most once per tile per 2 s; value is the tile (1 Rebirth, 2 Quests, 3 Journey) |
 | `ActionStackRebirthReady` | Simulator: the Rebirth tile was tapped while the server's save could afford the rebirth (its ready glow lit); 1 each |
+| `PadNavStarted` | Simulator: a player's first gamepad navigation intent this session (#1195), the funnel's top; 1 each |
+| `PadCardOpened` | Simulator: a menu card opened under the gamepad and took the selection, at most once per 2 s; 1 each |
+| `PadBackClosed` | Simulator: B closed the open menu card, at most once per 2 s; 1 each |
+| `MiniMapShown` | Simulator: the HUD minimap first showed this session (#1200); value is its look (1 the paper card on desktop and console, 2 the compass strip on touch screens) |
 | `DailyStreak` | The streak day just paid by `DailyStreak.claim` (1 = first day), also sent by `LiveOps` for a `ClaimStreak` intent |
 | `Evolved` | Raise: 1 per evolution |
 | `Released` | Raise: sanctuary size after a release; tame: blessings after a release |
 | `Tamed` | Tame: 1 per creature tamed |
 | `Traded` | Tame: 1 per completed trade, for each side |
 | `OfflineBond` | Tame: bond earned while away, paid on join |
+| `DailyQuestClaimed` / `WeeklyQuestClaimed` | Simulator: how many of that period's quests are claimed now (1 = first), the quest board's funnel |
 | `PerkBought` | Simulator: the perk tree node's new level after a `BuyPerk` (#1179); the Gems spent log as a `PerkTree` economy sink with the node id as its sku |
 | `ZoneMapOpened` | Simulator: 1 each time the Journey zone map opens (`MapOpen`, rate-limited) |
 | `ZoneMapFlew` | Simulator: index in the spec of an unlocked zone flown to from the map (`MapFly`) |
