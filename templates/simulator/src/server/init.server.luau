@@ -2131,6 +2131,13 @@ remote("ClaimQuest", { "string(1,40)" }, function(player, data, id)
 	end
 	payReward(player, data, reward, "Quest")
 	questsDirty[player] = true
+	-- The quest board's funnel (#1180): how deep into each period's quests players claim.
+	local span, count = require(ReplicatedStorage.Simulator.QuestBoard).claimedIn(data.quests, id)
+	if span == "daily" then
+		analytics.custom(player, "DailyQuestClaimed", count)
+	elseif span == "weekly" then
+		analytics.custom(player, "WeeklyQuestClaimed", count)
+	end
 end)
 
 -- The next Sky Journey node pays once it is reached; nodes are claimed in order.

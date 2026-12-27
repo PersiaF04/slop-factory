@@ -32,6 +32,8 @@ Analytics.CUSTOM = {
 	"Tamed",
 	"Traded",
 	"OfflineBond",
+	"DailyQuestClaimed",
+	"WeeklyQuestClaimed",
 	"PerkBought",
 	"ZoneMapOpened",
 	"ZoneMapFlew",
