@@ -4,12 +4,14 @@
 -- folder wires the services and timers; everything here is pure or `rbx`-injected so the
 -- Lune spec builds the same screen.
 
+local LoadingExit = require("./LoadingExit")
 local LoadingKite = require("./LoadingKite")
 local LoadingSky = require("./LoadingSky")
 
 local Loading = {}
 Loading.Sky = LoadingSky
 Loading.Kite = LoadingKite
+Loading.Exit = LoadingExit
 
 -- ReplicatedFirst runs before the theme modules finish replicating, so the paper palette
 -- and face are copied here — the classic preset's look (Theme.luau stays the reference).
@@ -34,13 +36,13 @@ Loading.TIPS = {
 -- The screen's own words in one table (#1427), so a translation swaps them in one place.
 Loading.TEXT = {
 	skip = "Skip",
+	play = "Tap to play",
 	status = "%d%%  ·  %s",
 	done = "Ready",
 	groups = { PetMeshes = "Critters", EggMeshes = "Eggs", KiteMeshes = "Kites" },
 }
 
 Loading.CAP_SECONDS = 12 -- a slow asset never blocks play
-Loading.SKIP_SECONDS = 5 -- the skip button appears this far in
 Loading.FADE_SECONDS = 0.4
 Loading.TIP_SECONDS = 3.5
 Loading.BAR_WIDTH = 240 -- px at scale 1; phones keep the card under ~90% of the width
@@ -265,8 +267,16 @@ function Loading.build(rbx: any, title: string, tip: string): any
 	inst("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, skip)
 	inst("UICorner", { CornerRadius = rbx.UDim.new(0, 8) }, skip)
 	inst("UIStroke", { Color = colour(P.outline), Thickness = 2 }, skip)
+	local play, teeth = LoadingExit.build(rbx, card, sky, Loading.TEXT.play, {
+		accent = colour(P.accent),
+		outline = colour(P.outline),
+		shade = colour(P.shade),
+		font = Loading.FONT,
+	})
 	return {
 		gui = gui,
+		play = play,
+		teeth = teeth,
 		card = card,
 		fill = fill,
 		kite = kite,

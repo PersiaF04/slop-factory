@@ -111,6 +111,11 @@ function QuestBoard.new(deps: any, o: any)
 	end
 	local board, beat = { root = root }, 0
 	board.show = show
+	function board.hideTab(id: string, hidden: boolean)
+		if tabs[id] then
+			tabs[id].button.Visible = not hidden
+		end
+	end
 	-- Claimable now on `rows` (the present button's badge), knowing which taps still wait.
 	function board.count(rows: any): number
 		return Notes.claimable(Notes.notes(rows, pending))
