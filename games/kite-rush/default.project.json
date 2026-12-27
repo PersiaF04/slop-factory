@@ -8,6 +8,7 @@
       "Vendor": { "$className": "Folder", "TopbarPlus": { "$path": "../../vendor/TopbarPlus" } },
       "Simulator": {
         "$className": "Folder",
+        "Effects": { "$path": "../../templates/simulator/src/shared/Effects.luau" },
         "Enchant": { "$path": "../../templates/simulator/src/shared/Enchant.luau" },
         "EventEgg": { "$path": "../../templates/simulator/src/shared/EventEgg.luau" },
         "EventKites": { "$path": "../../templates/simulator/src/shared/EventKites.luau" },
@@ -17,6 +18,7 @@
         "KiteString": { "$path": "../../templates/simulator/src/shared/KiteString.luau" },
         "RebirthPerks": { "$path": "../../templates/simulator/src/shared/RebirthPerks.luau" },
         "Rules": { "$path": "../../templates/simulator/src/shared/Rules.luau" },
+        "ShopTabs": { "$path": "../../templates/simulator/src/shared/ShopTabs.luau" },
         "Skin": { "$path": "../../templates/simulator/src/shared/Skin.luau" },
         "SkyJourney": { "$path": "../../templates/simulator/src/shared/SkyJourney.luau" },
         "SkyRings": { "$path": "../../templates/simulator/src/shared/SkyRings.luau" },
