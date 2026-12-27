@@ -18,7 +18,7 @@ DuneWorld.THERMALS = {
 	{ 20, 70, 60 },
 	{ -95, -20, 60 },
 }
-DuneWorld.THERMAL_RADIUS = 10
+DuneWorld.THERMAL_RADIUS = 14
 DuneWorld.NPC = { 14, 0, 14 } -- the Desert Chosen, beside the spawn
 
 local GOLD, ROCK, SPICE = { 232, 186, 96 }, { 176, 112, 72 }, { 255, 140, 40 }
@@ -42,7 +42,7 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 		return p
 	end
 	part("Sand", v(DuneWorld.SIZE, 8, DuneWorld.SIZE), at(0, -4, 0), GOLD, mat.Sand)
-	ball("Belly", 200, at(0, -80, 0), ROCK, mat.Sandstone)
+	ball("Belly", 200, at(0, -104, 0), ROCK, mat.Sandstone) -- its top stays 4 studs under the sand
 	for i = 1, 10 do -- dune humps, half sunk into the slab
 		local a, r = i * 2.4, 30 + (i * 37) % 80
 		ball("Dune", 26 + (i * 13) % 24, at(math.cos(a) * r, -10, math.sin(a) * r), GOLD, mat.Sand)

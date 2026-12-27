@@ -18,6 +18,8 @@ export type Deps = {
 	onBalance: (fn: () -> ()) -> (),
 	bind: (button: any, fn: () -> ()) -> (), -- Activated in play, captured in specs
 	fit: (node: any, slot: any, i: number?) -> (), -- Fit.apply in play
+	-- device/Actions in play: keyboard and gamepad inputs for an action (its pill is the touch one)
+	keys: (name: string, title: string, keyboard: any, gamepad: any, fn: () -> ()) -> (),
 }
 
 function DuneHud.start(deps: Deps): any
@@ -94,14 +96,18 @@ function DuneHud.start(deps: Deps): any
 
 	local train = pill("Train", slots.duneTrain, "#e8590c")
 	train.Text = text.train
-	deps.bind(train, function()
+	local function trainNow()
 		deps.remotes:WaitForChild("DuneTrain"):FireServer()
-	end)
+	end
+	deps.bind(train, trainNow)
+	deps.keys("DuneTrain", text.train, rbx.Enum.KeyCode.T, rbx.Enum.KeyCode.ButtonR2, trainNow)
 	local back = pill("Back", slots.duneBack, "#5c6770")
 	back.Text = text.back
-	deps.bind(back, function()
+	local function goBack()
 		deps.remotes:WaitForChild("DuneBack"):FireServer()
-	end)
+	end
+	deps.bind(back, goBack)
+	deps.keys("DuneBack", text.back, rbx.Enum.KeyCode.B, rbx.Enum.KeyCode.ButtonSelect, goBack)
 	-- DuneSync: what the server just paid ("thermal"/"chest", amount) on the notice line.
 	deps.remotes:WaitForChild("DuneSync").OnClientEvent:Connect(function(kind: string, amount: any)
 		local line = text[kind]

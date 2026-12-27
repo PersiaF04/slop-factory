@@ -9,7 +9,8 @@ local EVERY = VIEW.event.wurm.every
 local ERUPT = EVERY * 100 + VIEW.event.wurm.warn -- the first second of an eruption
 
 local function rig(players: { string })
-	local r = { paid = {}, progress = {}, ended = {}, spawned = 0, published = 0 }
+	local r =
+		{ paid = {}, progress = {}, ended = {}, spawned = 0, published = 0, players = players }
 	r.wurm = Wurm.new(VIEW, Rules, {
 		players = function()
 			return players
@@ -60,11 +61,15 @@ return function(t)
 			t.expect(r.wurm.hit("a", (i - 1) % 4 + 1, true, 1, at), `hit {i}`)
 		end
 		t.expect(r.ended[1] == "defeated" and not r.wurm.live())
-		t.expect(r.paid.a.spice == 4500 and r.paid.a.minutes == 10, "36 hits cap at 20")
-		t.expect(r.paid.b.spice == 500 and r.paid.b.minutes == 0, "a survivor")
-		t.expect(r.progress.a == "wurmHits:36" and r.progress.b == nil)
+		t.expect(next(r.paid) == nil and next(r.progress) == nil, "nothing paid until the end")
 		t.expect(r.wurm.state(at).phase == "defeated", "the rest of the window says so")
 		t.expect(not r.wurm.hit("a", 1, true, 1, at + 3), "beaten: no more hits")
+		r.players[2] = "c" -- b leaves before the eruption ends, c arrives
+		r.wurm.tick(ERUPT + VIEW.event.wurm.length)
+		t.expect(r.paid.a.spice == 4500 and r.paid.a.minutes == 10, "36 hits cap at 20")
+		t.expect(r.paid.c.spice == 500 and r.paid.c.minutes == 0, "here at the end: a survivor")
+		t.expect(r.paid.b == nil, "gone before the end: nothing")
+		t.expect(r.progress.a == "wurmHits:36" and #r.ended == 1, "settled once")
 	end)
 	t.test("time runs out: it burrows, hitters get half, the next one surfaces", function()
 		local r = rig({ "a", "b" })
