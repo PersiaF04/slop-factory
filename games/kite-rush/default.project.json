@@ -20,6 +20,7 @@
         "GoalBoard": { "$path": "../../templates/simulator/src/shared/GoalBoard.luau" },
         "GoalIcons": { "$path": "../../templates/simulator/src/shared/GoalIcons.luau" },
         "Gust": { "$path": "../../templates/simulator/src/shared/Gust.luau" },
+        "Icons": { "$path": "../../templates/simulator/src/shared/Icons.luau" },
         "KiteString": { "$path": "../../templates/simulator/src/shared/KiteString.luau" },
         "PerkTree": { "$path": "../../templates/simulator/src/shared/PerkTree.luau" },
         "PullBanner": { "$path": "../../templates/simulator/src/shared/PullBanner.luau" },
