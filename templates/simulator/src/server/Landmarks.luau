@@ -102,7 +102,7 @@ Landmarks.PENNANTS = 5 -- per bunting string, two strings a stall
 
 -- Builds the pieces into `into` (an island's Dress) as Landmarks/<Kind>_<n>. Windmill sails are
 -- two crossed bars tagged Spin, in step by one `phase`; stall kites Sway. No collision but the
--- tower and counter, so players can't walk through them.
+-- tower and counter, so players can't walk through them. Bunting pennants Sway too (#1217).
 function Landmarks.build(pieces: { Piece }, rbx: any, into: any, sails: { number }): any
 	local v, cf, M = rbx.Vector3.new, rbx.CFrame, rbx.Enum.Material
 	local root = rbx.Instance.new("Model")
@@ -122,13 +122,17 @@ function Landmarks.build(pieces: { Piece }, rbx: any, into: any, sails: { number
 			local u = k / (Landmarks.PENNANTS + 1)
 			local at = a:Lerp(b, u) - v(0, sag * (1 - (2 * u - 1) ^ 2), 0)
 			local rgb = if k % 2 == 0 then Landmarks.WHITE else Landmarks.AWNING
-			part(
+			local pennant = part(
 				m,
 				"Pennant",
 				v(0.2, 1.6, 1.2),
 				base * cf.new(at) * cf.Angles(math.pi, math.pi / 2, 0),
 				rgb
 			)
+			-- Sway rocks it about its Z, which runs along the string: it swings in the breeze.
+			pennant:SetAttribute("amplitude", 12)
+			pennant:SetAttribute("speed", 2.2)
+			pennant:AddTag("Sway")
 		end
 	end
 	for i, piece in pieces do
