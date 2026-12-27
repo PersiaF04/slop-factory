@@ -1,17 +1,30 @@
 --!strict
--- The Endless Dune-Cloud (#1017): the event place's world, all code-built. A golden desert
--- island floats in a starry orange sky with two glowing moons and scattered cinnamon dust
--- storms; sand dunes hump and curved wind-swept ridges run across it; four layered rock mesas
--- float above it, each reached by riding a swirling Spice-Wind thermal; the Desert Chosen
--- stands by the spawn. All of it sits in named folders under the DuneCloud model (Ground,
--- Dunes, Mesas, Thermals, Horizon, Camp). The layout tables are the contract the thermal,
--- chest and Wurm lanes read. Deps are injected so specs run it.
+-- The Endless Dune-Cloud (#1017): the event place's world, all code-built. A Terrain desert
+-- about 2,000 studs across runs into an amber haze under a starry orange sky with two glowing
+-- moons; regions (the mesa range round the spawn, the dune sea, the oasis, a canyon, the
+-- harvester wreck, the Wurm's breach pit) are linked by swirling Spice-Wind thermal routes;
+-- four layered rock mesas float over the spawn, each reached by a thermal; the Desert Chosen
+-- stands by the spawn. Parts sit in named folders under the DuneCloud model (Dunes,
+-- Mesas, Thermals, Landmarks, Horizon, Camp). The layout tables are the contract the
+-- thermal, chest and Wurm lanes read. Deps are injected so specs run it.
 local DuneWorld = {}
 
-DuneWorld.SIZE = 260 -- the island's sand slab, studs square, its top at y = 0
+DuneWorld.SIZE = 2000 -- the playable desert, studs square, its sand at y = 0
+DuneWorld.HORIZON = 1600 -- the Terrain sand runs this far out (past the haze), never an edge
+-- Regions (x, z), each with its landmark, linked to the spawn's mesa range by thermal routes.
+DuneWorld.REGIONS = {
+	mesas = { 0, 0 },
+	duneSea = { -650, 350 },
+	oasis = { -500, -550 },
+	canyon = { 550, -500 },
+	harvester = { 700, 350 },
+	breachPit = { 0, 750 },
+}
 -- Mesa tops (x, y, z): each holds a hidden chest.
 DuneWorld.MESAS = { { 90, 70, 0 }, { -80, 85, 50 }, { -40, 60, -95 }, { 50, 95, -80 } }
--- Thermals (x, z, top): one beside each mesa, rising past its top, and two out on the dunes.
+-- Thermals (x, z, top): one beside each mesa, rising past its top, and two out on the dunes;
+-- then glide routes out of the mesa range, a hop at most DuneWorld.HOP x its top apart, to
+-- every region, and two cross links between regions.
 DuneWorld.THERMALS = {
 	{ 66, 0, 90 },
 	{ -58, 38, 105 },
@@ -19,7 +32,22 @@ DuneWorld.THERMALS = {
 	{ 36, -58, 115 },
 	{ 20, 70, 60 },
 	{ -95, -20, 60 },
+	{ 60, 350, 140 }, -- to the breach pit
+	{ -20, 620, 150 },
+	{ -330, 200, 140 }, -- to the dune sea
+	{ -600, 380, 130 },
+	{ -280, -250, 140 }, -- to the oasis
+	{ -470, -500, 120 },
+	{ 300, -280, 150 }, -- to the canyon
+	{ 530, -490, 140 },
+	{ 330, 160, 140 }, -- to the harvester wreck
+	{ 650, 300, 140 },
+	{ 700, -80, 150 }, -- canyon <-> harvester
+	{ -700, -80, 150 }, -- dune sea <-> oasis
 }
+-- A hop's reach per stud of its top (+ Rules.THERMAL.over): the slowest kite glides about
+-- 4.3 studs out per stud down (36 studs/s at 8.4 sink); this keeps a quarter in hand.
+DuneWorld.HOP = 3.2
 DuneWorld.THERMAL_RADIUS = 14
 DuneWorld.NPC = { 14, 0, 14 } -- the Desert Chosen, beside the spawn
 -- Wind-swept dune ridges (centre x, z, arc radius, start angle, crest height): each a curved
@@ -41,11 +69,16 @@ local DUST, MOON, MASK, EYES = { 160, 82, 45 }, { 236, 240, 255 }, { 60, 52, 48 
 local BAND, SLATE = { 210, 146, 92 }, { 120, 78, 56 } -- a mesa's lighter strata, its dark root
 local WOOD, CLOTH, LEAF, WATER = { 120, 80, 50 }, { 220, 60, 50 }, { 90, 150, 60 }, { 60, 150, 190 }
 
-function DuneWorld.build(rbx: any, into: any, lighting: any): any
+-- `terrain` is workspace.Terrain (nil skips the Terrain, as under Lune, which has no Fill*).
+function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
 	local v, at, mat = rbx.Vector3.new, rbx.CFrame.new, rbx.Enum.Material
 	local island = rbx.Instance.new("Model")
-	island.Name = "DuneCloud"
-	island.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent -- clients read the thermals
+	island.Name = "DuneCloud" -- streams by distance; only its Thermals model is Persistent
+	local function fill(kind: string, ...: any)
+		if terrain then
+			terrain[kind](terrain, ...)
+		end
+	end
 	-- Every part lands in the group being built (a named Folder or Model), never loose.
 	local here = island
 	local function group(name: string, class: string?, parent: any?): any
@@ -71,12 +104,19 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 		p.Shape = rbx.Enum.PartType.Ball
 		return p
 	end
-	group("Ground")
-	part("Sand", v(DuneWorld.SIZE, 8, DuneWorld.SIZE), at(0, -4, 0), GOLD, mat.Sand)
-	ball("Belly", 200, at(0, -104, 0), ROCK, mat.Sandstone) -- its top stays 4 studs under the sand
-	for i = 1, 10 do -- dune humps, half sunk into the slab
+	-- The ground is Terrain: a sand sheet out to the horizon, humps round the spawn, and big
+	-- distant dunes scattered in the haze so no edge ever shows.
+	local half = DuneWorld.HORIZON -- in four quarter sheets, each a modest Terrain write
+	for _, q in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
+		fill("FillBlock", at(q[1] * half / 2, -12, q[2] * half / 2), v(half, 24, half), mat.Sand)
+	end
+	for i = 1, 10 do -- dune humps, half sunk into the sand
 		local a, r = i * 2.4, 30 + (i * 37) % 80
-		ball("Dune", 26 + (i * 13) % 24, at(math.cos(a) * r, -10, math.sin(a) * r), GOLD, mat.Sand)
+		fill("FillBall", v(math.cos(a) * r, -10, math.sin(a) * r), 13 + (i * 13) % 24 / 2, mat.Sand)
+	end
+	for i = 1, 24 do
+		local a, r = i * 2.4, 1150 + (i * 97) % 350
+		fill("FillBall", v(math.cos(a) * r, -60, math.sin(a) * r), 120 + (i * 41) % 100, mat.Sand)
 	end
 	group("Dunes")
 	for _, ridge in DuneWorld.RIDGES do
@@ -135,7 +175,8 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 	end
 	-- Spice-Wind thermals: an invisible trigger column (the kite client and the server read its
 	-- size and `Top`) carrying a rising spice-dust emitter and three ribbons twisting up it.
-	local thermals = group("Thermals")
+	local thermals = group("Thermals", "Model")
+	thermals.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent -- clients read them
 	local spice, dust =
 		rbx.Color3.fromRGB(SPICE[1], SPICE[2], SPICE[3]), rbx.Color3.fromRGB(255, 214, 150)
 	for _, th in DuneWorld.THERMALS do
@@ -280,13 +321,13 @@ function DuneWorld.build(rbx: any, into: any, lighting: any): any
 		table.insert(trail, { part = burrow, plume = plume })
 	end
 	group("Horizon")
-	ball("Moon", 120, at(400, 500, -700), MOON, mat.Neon)
-	ball("Moon", 70, at(-600, 350, -500), SPICE, mat.Neon)
-	for i = 1, 8 do -- the cinnamon dust storms, scattered round the island at odd heights
-		local a, r = i * 2.4, 210 + (i * 53) % 60
+	ball("Moon", 300, at(1400, 1300, -2600), MOON, mat.Neon)
+	ball("Moon", 180, at(-2000, 900, -1600), SPICE, mat.Neon)
+	for i = 1, 8 do -- the cinnamon dust storms, scattered out past the desert's edge
+		local a, r = i * 2.4, 1050 + (i * 53) % 250
 		local storm = ball(
 			"DustStorm",
-			90,
+			300,
 			at(math.cos(a) * r, (i * 17) % 40 - 10, math.sin(a) * r),
 			DUST,
 			mat.Sand
