@@ -32,6 +32,8 @@ export type Env = {
 	Enum: any,
 	guiService: any?, -- GuiService, for TopbarInset; nil in specs without one
 	prefix: string?, -- ScreenGui names: `{prefix}{Layer}` (default "Simulator")
+	-- #1198: the HUD box (client/ui/Stage), handed out as get("HUD"); each() keeps the guis
+	stage: ((gui: any) -> any)?,
 }
 
 export type Layers = {
@@ -58,9 +60,10 @@ function Layers.new(env: Env): Layers
 		guis[name] = gui
 	end
 
+	local staged = { HUD = env.stage and env.stage(guis.HUD) }
 	local l = {}
 	function l.get(name: string): any
-		return assert(guis[name], `Layers: no layer {name}`)
+		return staged[name] or assert(guis[name], `Layers: no layer {name}`)
 	end
 	-- Back to front.
 	function l.each(): { any }
