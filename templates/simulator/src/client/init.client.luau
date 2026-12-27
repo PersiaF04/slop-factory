@@ -186,6 +186,7 @@ local env = {
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
+	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
 		motion = motion,
@@ -300,6 +301,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
 		env.access.sync(next)
 		env.effectsRow.apply(next)
+		env.textSizer.apply(next.textScale)
 	end
 end)
 env.access =
@@ -315,8 +317,17 @@ env.effectsRow = require(script.ui.EffectsRow).mount({
 	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
 	quality = UserSettings():GetService("UserGameSettings"),
 })
+-- Text size: every HUD and panel label grows with the setting (#1196).
+env.textSizer = require(script.ui.TextSizer).mount({
+	roots = { gui, layers.get("Panels") },
+	skip = access.root,
+	rules = require(ReplicatedStorage.Simulator.TextScale),
+	Instance = Instance,
+	defer = task.defer,
+})
 access.sync(settings)
 env.effectsRow.apply(settings)
+env.textSizer.apply(settings.textScale)
 -- Feedback's bursts spend FxPool's particle budget; its punch and bounce follow Motion (#1146).
 Feedback.use({ particles = env.fx.particles, enabled = motion.enabled })
 
@@ -1023,6 +1034,12 @@ env.tapWind = require(script.ui.TapWind).mount(env, {
 	counter = pillFrames[Config.train.currency],
 	currency = Config.train.currency,
 })
+-- Charge ring, power tiers, press sink, Breeze burst and the Auto tag (#1204).
+require(script.ui.TrainCharge).mount(env, {
+	button = trainButton,
+	counter = pillFrames[Config.train.currency],
+	config = Config,
+})
 -- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
 -- PullStart and a release PullRelease; the server judges the timing on its own clock. While a
 -- gust is in its Perfect window the button says so (Gust.cue, display only). Touch holds the
@@ -1404,7 +1421,21 @@ if kiteModule then
 			kiteRow(i, tier, i, state)
 		end
 	end
-	player:GetAttributeChangedSignal("Upgrade"):Connect(renderKites)
+	player:GetAttributeChangedSignal("Upgrade"):Connect(function()
+		if kiteCard.Visible then -- a shut card holds no viewport (#1191); opening re-renders
+			renderKites()
+		end
+	end)
+	kiteCard:GetPropertyChangedSignal("Visible"):Connect(function()
+		if kiteCard.Visible then
+			return
+		end
+		for _, node in kiteBody:GetDescendants() do
+			if node:IsA("ViewportFrame") then
+				env.fx.release(node) -- FxPool's one viewport goes to whoever opens next
+			end
+		end
+	end)
 
 	-- The level bar itself is the opener: an invisible tap target over the disc and fill.
 	local levelTap = make("TextButton", {
@@ -1418,6 +1449,59 @@ if kiteModule then
 		renderKites()
 		Panels.toggle(roots, "kites")
 	end)
+	-- Kite Locker (#1191), opened from the Kite Road card: every kite flying on a sky stage,
+	-- with Equip. The server owns every kite: Equip fires EquipEventKite, which checks.
+	local tokens = require(ReplicatedStorage.Simulator.Theme)
+	local lockerText = require(ReplicatedStorage.Simulator.KiteLocker).TEXT
+	local lockerCard, lockerList = list(lockerText.title, HUE.zone)
+	roots.locker = lockerCard
+	local locker = require(script.ui.KiteLockerPanel).mount({
+		theme = tokens,
+		motion = motion,
+		fx = env.fx,
+	}, {
+		card = lockerCard,
+		body = lockerList,
+		config = Config,
+		tiers = KiteTiers.TIERS,
+		phone = Device.read().smallScreen,
+		abilities = KiteTiers.abilityText,
+		preview = function(entry: any) -- PlayerKites sets the builder once its kites load
+			return if KiteTiers.preview then KiteTiers.preview(entry) else nil
+		end,
+		equip = function(id: string?)
+			local equip = remotes:FindFirstChild("EquipEventKite") :: RemoteEvent?
+			if equip then
+				equip:FireServer(id)
+			end
+		end,
+		step = function(fn: (number) -> ())
+			local c = game:GetService("RunService").PreRender:Connect(fn)
+			return function()
+				c:Disconnect()
+			end
+		end,
+		iconArt = require(script.ui.IconArt),
+		icons = require(ReplicatedStorage.Simulator.Icons),
+		art = { rbx = env.rbx, motion = motion, theme = tokens },
+	})
+	local function refreshLocker()
+		local owned = string.split(player:GetAttribute("EventKites") or "", ",")
+		local upgrades = player:GetAttribute("Upgrade") or 0 -- `level` is the HUD's level bar
+		locker.refresh(upgrades, owned, player:GetAttribute("EventKite"))
+	end
+	for _, name in { "Upgrade", "EventKites", "EventKite" } do
+		player:GetAttributeChangedSignal(name):Connect(refreshLocker)
+	end
+	refreshLocker()
+	button(lockerText.open, section(kiteList, 0), function()
+		local opened = remotes:FindFirstChild("KiteLockerOpen") :: RemoteEvent?
+		if opened and not lockerCard.Visible then
+			opened:FireServer() -- a funnel step; the server only counts it
+		end
+		kiteCard.Visible = false -- Kite Road hands FxPool's viewport back before the stage asks
+		Panels.toggle(roots, "locker")
+	end, HUE.zone)
 end
 env.critters = button("Critters", Slots.petsButton, function()
 	Panels.toggle(roots, "pets")

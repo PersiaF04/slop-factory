@@ -2079,6 +2079,9 @@ end
 -- top-3 statues around the spawn centre. The countdown ticks each second, statues each minute.
 if spawnAt then
 	local boards = SpawnBoards.build(Config, Rules, rbx, spawnHome, spawnAt)
+	local paperBoards = require(script.HubBoardsWorld) -- the hub's paper leaderboards (#1210)
+	local theme, hubLogic = require(ReplicatedStorage.Simulator.Theme), hubBoards.logic
+	local shown = paperBoards.build(rbx, theme, hubLogic, spawnHome, spawnAt)
 	local update = Rules.nextUpdate(Config)
 	workspace:SetAttribute("NextUpdateAt", update and update.at)
 	workspace:SetAttribute("NextUpdateEvent", update and update.eventId)
@@ -2116,6 +2119,16 @@ if spawnAt then
 					refreshing = true
 					task.spawn(function() -- the board read and avatar loads yield
 						pcall(SpawnBoards.statues, Rules, boards, board.top(1), statueDeps)
+						local abbreviate = Rules.abbreviate
+						pcall(
+							paperBoards.refresh,
+							rbx,
+							theme,
+							hubLogic,
+							shown,
+							hubBoards,
+							abbreviate
+						)
 						refreshing = false
 					end)
 				end
@@ -2291,9 +2304,19 @@ if #EventKites.list(Config) > 0 then
 	remote("EquipEventKite", { "string(1,40)?" }, function(player, data, id)
 		if EventKites.equip(Config, data, id) then
 			player:SetAttribute("EventKite", data.eventKite)
+			local index = 0 -- the kite's place in EventKites.all; 0 for back to the tier kite
+			for i, kite in EventKites.all(Config) do
+				index = if kite.id == id then i else index
+			end
+			analytics.custom(player, "KiteEquipped", index)
 		end
 	end)
 end
+
+-- The Kite Locker (#1191): opening it is a funnel step, counted only (rate-limited).
+remote("KiteLockerOpen", {}, function(player)
+	analytics.custom(player, "KiteLockerOpened", 1)
+end)
 
 -- Playtime gifts (#888): ClaimGift(slot) pays an open slot of this session's grid once;
 -- GiftSync sends Gifts.view on join and after each claim, mirrored to the GiftsStarted and
