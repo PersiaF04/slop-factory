@@ -44,6 +44,7 @@ Motion.PRESET = table.freeze({
 	fly = preset(0.18, "Quad", "In"), -- arc into the counter
 	rise = preset(0.6, "Quad", "Out"), -- world FX, not UI: a number pop rises long enough to read
 	wipe = preset(0.18, "Quad", "InOut"), -- the zone card's torn-paper sweep in, and out (#1142)
+	drop = preset(0.18, "Quad", "In"), -- a broken combo chit tips off its pin and falls (#1203)
 })
 -- Camera and world timings, not UI (#1142): longer than a tap, still under the same gate.
 Motion.WORLD = table.freeze({
