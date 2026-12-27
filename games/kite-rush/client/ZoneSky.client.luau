@@ -1,6 +1,7 @@
 -- Zone sky (#1168): blends the Atmosphere and this client's ZoneGrade toward the nearest island's
--- look (shared/ZoneSky), a step each frame. While Workspace.PatchworkSky exists the event owns the
--- look: nothing is written, the grade is off, and no late tween can land over the storm.
+-- look (shared/ZoneSky), a step each frame. While Workspace.PatchworkSky exists the fused patches
+-- each keep their own light under the storm (ZoneSky.stormed, #1311): the island's grade over
+-- the storm's, its air halfway to the storm's violet; it blends back when the storm lifts.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,9 +18,8 @@ end
 
 RunService.Heartbeat:Connect(function(dt)
 	local storm = workspace:FindFirstChild("PatchworkSky") ~= nil
-	grade.Enabled = not storm
 	if storm ~= wasStorm then
-		wasStorm, settling = storm, ZoneSky.EASE * 2 -- blend back in when the storm lifts
+		wasStorm, settling = storm, ZoneSky.EASE * 2 -- blend anew as the storm rises or lifts
 	end
 	since += dt
 	if since >= ZoneSky.CHECK then
@@ -35,13 +35,13 @@ RunService.Heartbeat:Connect(function(dt)
 					table.insert(islands, { zone = zone, x = p.X, y = p.Y, z = p.Z })
 				end
 			end
-			local nearest = ZoneSky.nearest(islands, camera.CFrame.Position)
+			local nearest = ZoneSky.nearest(islands, camera.CFrame.Position, storm)
 			if nearest ~= look then
 				look, settling = nearest, ZoneSky.EASE * 2
 			end
 		end
 	end
-	if storm or not look or settling <= 0 then
+	if not look or settling <= 0 then
 		return
 	end
 	settling -= dt
