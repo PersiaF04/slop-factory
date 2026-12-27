@@ -9,6 +9,7 @@
 --
 --   local bar = LevelBarView.new(env, { theme = Theme, rules = LevelBar, bow = PaperBow })
 --   bar.root.Parent = levelCard; bar.set(0.6); bar.step(t, wind); bar.levelled(12)
+--   bar.stamp.Parent = levelCard -- Sibling ZIndex: lift the stamp over the card's text and disc
 local LevelBarView = {}
 
 export type Env = {
@@ -103,7 +104,7 @@ function LevelBarView.new(
 	})
 	local ink = new("UIStroke", stamp, { Color = hex(t.ink), Thickness = Theme.stroke.bold })
 
-	local bar = { root = root }
+	local bar = { root = root, stamp = stamp }
 	local shown, goalP, gen, flecks = 0, 0, 0, {} :: { any }
 	local function show(p: number)
 		local was = shown
