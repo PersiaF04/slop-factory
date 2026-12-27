@@ -2459,6 +2459,11 @@ do -- the right-hand action stack's tap analytics (#1206): logged, throttled, no
 	remote("StackTap", { "enum(rebirth|quests|journey)" }, taps.tap)
 	Players.PlayerRemoving:Connect(taps.leave)
 end
+do -- gamepad navigation's analytics (#1195): logged, throttled, nothing granted
+	local pads = require(script.PadTaps).new({ analytics = analytics, clock = os.clock })
+	remote("PadNav", { "enum(open|back)" }, pads.tap)
+	Players.PlayerRemoving:Connect(pads.leave)
+end
 
 -- Pays a quest or journey reward: a currency amount, or a boost's minutes from now.
 local function payReward(player: Player, data: any, reward: any, reason: string)
