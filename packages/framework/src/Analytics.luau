@@ -73,6 +73,7 @@ Analytics.CUSTOM = {
 	"LeaderboardViewed",
 	"LeaderboardBest",
 	"PaidRandomRestricted",
+	"SpinFixed",
 	"WelcomeShown",
 	"WelcomeClaimed",
 	"WelcomeAutoPaid",

@@ -40,6 +40,7 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `LeaderboardViewed` | Simulator: the server answered a leaderboard panel request; value is the board (1 Top Breeze, 2 Most Rebirths, 3 Best Combo, 0 any other board) |
 | `LeaderboardBest` | Simulator: a hub leaderboard score grew during the session and was written; value is the new score |
 | `PaidRandomRestricted` | Simulator: 1 when PolicyService restricts a player's paid random items (`ArePaidRandomItemsRestricted`), once a session: the odds card swaps the hatch for direct buys (#1208) |
+| `SpinFixed` | Simulator: 1 when a PolicyService-restricted player spends a bought Extra Spin, which pays `DailySpin.fixed` instead of a roll (#1566) |
 | `WelcomeShown` | Simulator: the welcome-back card opened on join with held away pay (#1187); value is the minutes away |
 | `WelcomeClaimed` | Simulator: the player claimed the welcome-back pay; value is its multiplier (1, or 2 with the pass that doubles Breeze) |
 | `WelcomeAutoPaid` | Simulator: the server paid an unclaimed welcome-back card itself (after the wait, or on leave); 1 each |

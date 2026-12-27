@@ -13,7 +13,7 @@ return function(t)
 		)
 		t.expect(string.find(plan.sounds[1].prompt, '"Kite Rush"', 1, true))
 		t.expect(#Plan.build({ template = "obby", name = "Lantern Climb" }).sounds == 3)
-		t.expect(plan.images[1].key == "icon" and plan.images[2].width == 960)
+		t.expect(plan.images[1].key == "icon" and plan.images[2].width == 1920)
 	end)
 
 	t.test("ElevenLabs client sends the prompt and returns audio bytes", function()
