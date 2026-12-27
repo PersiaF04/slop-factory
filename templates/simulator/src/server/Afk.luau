@@ -7,6 +7,10 @@
 -- table (Rules.afkIsland), never the save. The ~20-minute idle kick stands: AfkStay is
 -- the nudge's real tap, not a keepalive. Deps are injected so specs run it under Lune.
 local Afk = {}
+-- AfkChips lives in ReplicatedStorage.Simulator in Roblox; Lune specs load the source copy.
+local AfkChips = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.AfkChips)
+	else require("../shared/AfkChips")
 
 export type Deps = {
 	config: any,
@@ -25,6 +29,7 @@ export type Deps = {
 	event: (name: string) -> any, -- a server -> client RemoteEvent under Remotes
 	teleport: (placeId: number, player: Player) -> (),
 	sky: () -> (),
+	analytics: any?, -- framework Analytics: AfkOrbPopped and AfkLeft (#1190)
 }
 
 function Afk.start(deps: Deps): any
@@ -94,6 +99,9 @@ function Afk.start(deps: Deps): any
 				{ currency = config.train.currency, amount = amount, reason = "Gameplay" }
 			)
 			afkSync:FireClient(player, "pop", amount)
+			if deps.analytics then
+				deps.analytics.custom(player, "AfkOrbPopped", amount)
+			end
 		end
 	end
 	local function breezePop(player: Player, session: any)
@@ -127,7 +135,8 @@ function Afk.start(deps: Deps): any
 			local data, session = deps.saves.get(player), sessions[player]
 			if data and session then
 				data.lastSeen = os.time()
-				local pay = rules.afkIslandSecond(session, deps.gain(player, data))
+				local gain = deps.gain(player, data)
+				local pay = rules.afkIslandSecond(session, gain)
 				if pay > 0 then
 					deps.economy:apply(player, data, {
 						currency = config.train.currency,
@@ -148,6 +157,11 @@ function Afk.start(deps: Deps): any
 				player:SetAttribute("AfkSpinIn", session.spinIn)
 				player:SetAttribute("AfkChest", rules.afkIslandChest(session) or 0)
 				player:SetAttribute("AfkStay", rules.afkIslandStay(session))
+				-- The rate chip's figure (#1190): server-computed, 0 once the visit's cap is paid.
+				player:SetAttribute(
+					"AfkRate",
+					AfkChips.perMinute(rules.AFK.rate, gain, session.paid, rules.AFK_ISLAND.cap)
+				)
 			end
 		end
 	end
@@ -236,6 +250,10 @@ function Afk.start(deps: Deps): any
 			return (player :: any):GetJoinData()
 		end)
 		local home = deps.rules.homePlace(config, ok and join and join.SourcePlaceId or nil)
+		local session = sessions[player]
+		if deps.analytics and session then
+			deps.analytics.custom(player, "AfkLeft", session.elapsed)
+		end
 		if home then
 			deps.teleport(home, player)
 		end

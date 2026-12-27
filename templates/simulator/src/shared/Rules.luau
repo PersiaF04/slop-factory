@@ -975,6 +975,11 @@ Rules.QUEST_TEXT = {
 	weekly = "Weekly",
 	claim = "Claim",
 	claimed = "Done",
+	stamp = "Claimed!", -- the red ink stamp on a claimed note (#1180)
+	wait = "...", -- a tapped Claim while the server confirms
+	event = "Tempest", -- the event questline's tab on the board
+	minutes = "%dm", -- a boost reward's badge on its note
+	times = "x%d", -- a banked-hatch reward's badge
 	resets = "Resets in %s",
 	boost = "%s min %s boost",
 	kind = {
@@ -1005,6 +1010,18 @@ function Rules.questText(pick: any, currency: string): string
 	)
 end
 
+-- The short amount on a note's reward glyph: "5", "10m" or "x1" (a title or hat shows none).
+function Rules.questBadge(reward: any): string
+	local text, boost = Rules.QUEST_TEXT, type(reward) == "table" and reward.boost
+	if type(reward) ~= "table" then
+		return ""
+	elseif reward.amount then
+		return Rules.abbreviate(reward.amount)
+	elseif reward.minutes or type(boost) == "table" then
+		return string.format(text.minutes, reward.minutes or boost.minutes or 0)
+	end
+	return if reward.hatch then string.format(text.times, reward.hatch) else ""
+end
 -- What a finished pick pays, for its Claim button.
 function Rules.questReward(reward: any): string
 	if reward.currency then
@@ -1027,7 +1044,6 @@ Rules.JOURNEY_TEXT = {
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
 	quests = "Quests", -- the present button (its gift icon is #1194 art): weeklies and challenges
-	friends = "+%d%% (%d)", -- friend-multiplier chip: live bonus and friend count (#888)
 	journey = "Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",
@@ -1261,7 +1277,7 @@ Rules.AFK_ISLAND = {
 	},
 }
 Rules.AFK_ISLAND_TEXT = {
-	clock = "AFK Island %d:%02d",
+	rate = "+%s/min", -- the paper rate chip (#1190): whole trains a minute
 	chest = "Chest %d",
 	paid = "+%s %s",
 	pop = "Pop!",
@@ -1269,7 +1285,7 @@ Rules.AFK_ISLAND_TEXT = {
 	spin = "Spin in %d:%02d",
 	spinReady = "Free spin!",
 	stay = "Tap to stay!",
-	back = "Back to Kite Rush",
+	back = "Back", -- the small corner chip; its arrow medallion says where (#1190)
 }
 
 -- A fresh AFK-island session: whole-train carry, paid trickle seconds, elapsed seconds,
@@ -1630,11 +1646,14 @@ Rules.DUNE_TEXT = {
 	portal = "Swirling Sand-Portal",
 	go = "Ride the sand",
 	soon = "Opens soon",
-	spice = "🌶️ %s Spice",
-	train = "🌪️ Train",
+	spice = "%s Spice", -- the chilli is #1194 icon art
+	train = "Train",
 	back = "Back to Kite Rush",
-	backShort = "⬅ Kite Rush",
+	backShort = "Kite Rush",
 	backSure = "Leave? ✓",
+	wurmHow = "Glide through the glowing rings!",
+	rideMe = "⬆ Ride me!",
+	hit = "-%d",
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
@@ -1649,13 +1668,13 @@ Rules.DUNE_TEXT = {
 	beaten = "The Mega-Wurm is beaten!",
 	npc = "The Desert Chosen",
 	talk = "Quests",
-	quests = "📜 Quests",
+	quests = "Quests",
 	claim = "Claim",
 	claimed = "✓",
 	close = "✕ Close",
 	oddsTitle = "Odds per hatch",
 	pityOdds = "Next hatch is guaranteed: %s",
-	shop = "🛒 Shop",
+	shop = "Shop",
 	odds = "%s %s%% · ×%s power",
 	pity = "Every %dth hatch: %s or rarer · %d to go",
 	hatchOne = "Hatch 1 · %s",
@@ -1872,22 +1891,22 @@ function Rules.code(config: any, input: any): any?
 end
 
 -- Redeem `input` for `data` at UTC `now`: the reward on success, a message for the
--- Codes row either way. Marks `data.redeemed` before returning so retries refuse.
+-- Codes row either way, and its CodeDesk `kind`. Marks `data.redeemed` before returning so retries refuse.
 function Rules.redeem(config: any, data: any, input: any, now: number): { [string]: any }
 	local entry = Rules.code(config, input)
 	if not entry then
-		return { ok = false, message = "That code doesn't work here." }
+		return { ok = false, kind = "unknown", message = "That code doesn't work here." }
 	end
 	local id = canon(entry.code) :: string
 	if entry.expires and now >= entry.expires then
-		return { ok = false, message = "That code has expired." }
+		return { ok = false, kind = "expired", message = "That code has expired." }
 	end
 	if (data.redeemed or {})[id] then
-		return { ok = false, message = "You already used that code." }
+		return { ok = false, kind = "used", message = "You already used that code." }
 	end
 	data.redeemed = data.redeemed or {}
 	data.redeemed[id] = true
-	return { ok = true, message = "Code accepted!", reward = entry.reward }
+	return { ok = true, kind = "ok", message = "Code accepted!", reward = entry.reward }
 end
 
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no

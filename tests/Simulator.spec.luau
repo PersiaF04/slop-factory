@@ -566,8 +566,8 @@ return function(t)
 		local taps = {}
 		for name, slot in Slots do
 			-- afk slots belong to the AFK place's own HUD (#972), dune slots to the dune
-			-- place's (#1017), never the main game's.
-			if slot.tap and not slot.afk and not slot.dune then
+			-- place's (#1017), never the main game's; dive slots show only mid-dive (#1167).
+			if slot.tap and not slot.afk and not slot.dune and not slot.dive then
 				table.insert(taps, name)
 			end
 		end
@@ -580,7 +580,7 @@ return function(t)
 		t.expect(table.concat(taps, ",") == want, table.concat(taps, ","))
 		local _, menus = string.gsub(client, 'id = "menu:%a+"', "")
 		t.expect(menus == 4, `at most 4 menu buttons, got {menus}`)
-		for _, mount in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do
+		for _, mount in { "AccessibilityPanel", "StreakPanel" } do
 			local call = string.match(client, `{mount}%.mount%(([^\n]+)`) or ""
 			local host = string.match(client, "local host = ([^\n]+)") or ""
 			t.expect(
@@ -588,6 +588,10 @@ return function(t)
 				`{mount} opens from the menu, not its own button`
 			)
 		end
+		-- The leaderboards card (#1210) is a menu card: LeaderMount binds with menu = true.
+		local leaders = fs.readFile("templates/simulator/src/client/ui/LeaderMount.luau")
+		t.expect(string.find(client, "ui.LeaderMount).mount(", 1, true), "leaderboards mount")
+		t.expect(string.find(leaders, "\t\tmenu = true,\n\t}, function(state", 1, true), "menu")
 		t.expect(string.find(client, "Panels.exclusive(roots,", 1, true), "one panel at a time")
 	end)
 
@@ -684,7 +688,7 @@ return function(t)
 				taken[key] = true
 			end
 		end
-		for _, mount in { "AccessibilityPanel", "StreakPanel", "LeaderboardPanel" } do
+		for _, mount in { "AccessibilityPanel", "StreakPanel" } do
 			local call = string.match(client, `{mount}%.mount%(([^\n]+)`) or ""
 			local host = string.match(client, "local host = ([^\n]+)") or ""
 			local passed = if string.find(call, ", host)", 1, true) then host else call
@@ -693,6 +697,12 @@ return function(t)
 				`{mount} binds keys`
 			)
 		end
+		local leaders = fs.readFile("templates/simulator/src/client/ui/LeaderMount.luau")
+		t.expect(
+			string.find(leaders, "Actions.bind(ContextActionService,", 1, true)
+				and string.find(leaders, "Enum.KeyCode.ButtonX", 1, true),
+			"the leaderboards card binds a key and a pad (#1210)"
+		)
 		t.expect(string.find(client, "Rules.MENU_KEYS[menu]", 1, true), "Shop and Index bind")
 		t.expect(
 			string.find(client, "\t\tmenu = true,\n\t}, function(state)", 1, true),
