@@ -89,6 +89,7 @@ if
 	and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")
 then
 	require(script.DuneClient).start(player, remotes) -- the HUD, cards, shop and the Wurm
+	task.spawn(require(script.Cutscenes).mount, { remotes = remotes }) -- the Wurm's breach (#1216)
 	-- Mesa chests glow while full (#1143): a lease-only pool, the same Highlight budget.
 	local still = {
 		enabled = function()
@@ -4049,6 +4050,7 @@ end
 Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)
+require(script.ui.PanelSheet).mount(env, roots) -- upright, menu cards are bottom sheets (#1197)
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
 local topbar = Topbar.mount(
 	TopbarPlus,
@@ -4455,4 +4457,14 @@ player:GetAttributeChangedSignal("OnboardingStep"):Connect(function() -- Onboard
 	applyHints()
 end)
 applyHints()
+-- Boss and event cutscenes (#1216): the keep descending, the Wurm (dune place) and a rebirth.
+task.spawn(require(script.Cutscenes).mount, {
+	remotes = remotes,
+	reduced = env.reducedMotion,
+	layer = layers.get("Transition"),
+	hide = { gui, layers.get("Panels") },
+	safe = gui,
+	camera = env.camera,
+	fx = env.fx,
+})
 layers.mount(player:WaitForChild("PlayerGui"))
