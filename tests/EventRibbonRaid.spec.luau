@@ -59,10 +59,36 @@ return function(t)
 		t.expect(show, "the event's next phase shows its ribbon again")
 	end)
 
+	t.test("a dismissed preview never hides the launch ribbon (Devin, Codex on #1673)", function()
+		local stack, clock, read = ToastStack.new(ORDER), nil, 0
+		for now = 0, 300 do
+			local key = if now < 60 then "truefalse" else "truetrue" -- the preview, then launch
+			local show, fresh
+			clock, show, fresh =
+				Rules.ribbonClock(clock, key, now, ToastStack.top(stack) == "event")
+			if fresh then
+				ToastStack.post(stack, "event", nil) -- as the HUD does on a new key
+			end
+			ToastStack.post(stack, "event", if show then `Tempest {now}` else nil)
+			ToastStack.post(stack, "raid", if now >= 60 and now < 240 then `Raid {now}` else nil)
+			if now == 2 then
+				t.expect(ToastStack.dismiss(stack, "event"), "the player taps the preview away")
+			end
+			if now >= 240 and show and ToastStack.top(stack) == "event" then
+				read += 1
+			end
+		end
+		t.expect(read == Rules.EVENT_RIBBON, `the launch ribbon read {read} s after the raid`)
+	end)
+
 	t.test("the HUD times the ribbon by the toast stack's top", function()
 		local init = fs.readFile("templates/simulator/src/client/init.client.luau")
 		t.expect(init:find("env.toastTop = toasts.top", 1, true) ~= nil, "toasts expose the top")
 		t.expect(init:find('env.toastTop() == "event"', 1, true) ~= nil, "the clock reads it")
 		t.expect(init:find("ribbonUntil", 1, true) == nil, "no wall-clock ribbon timer")
+		t.expect(
+			init:find("if freshRibbon then", 1, true) ~= nil,
+			"a new phase clears the old toast"
+		)
 	end)
 end
