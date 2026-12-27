@@ -95,6 +95,42 @@ return function(t)
 		t.expect(EventEgg.spec(dune).name == "Dune Critter Egg", "the view hatches its own egg")
 		t.expect(#EventEgg.collection(dune).collectibles == #pool, "the same pets in both places")
 	end)
+	t.test(
+		"Static-bought Tempest critters are paid items in trades, Dune ones not (#1566)",
+		function()
+			local Collectibles = require("../packages/framework/src/Collectibles")
+			local Inventory = require("../packages/framework/src/Inventory")
+			local Trades = require("../packages/framework/src/Trades")
+			local collection = Collectibles.new(EventEgg.collection(Config, function(currency)
+				return Rules.isPaid(Config, currency)
+			end))
+			t.expect(collection.byId.caped_crow.paid == true, "the Static Pack sells Static")
+			t.expect(not collection.byId.spice_mouse.paid, "Spice is never sold")
+			t.expect(not collection.byId[Config.collection.collectibles[1].id].paid, "Breeze pets")
+			for _, item in EventEgg.collection(Config).collectibles do
+				t.expect(item.paid == nil, "without paid() nothing is flagged")
+			end
+			local inventory = Inventory.new({ collection = collection, capacity = 9, slots = 1 })
+			local saves = { a = {}, b = {} }
+			local trades = Trades.new({
+				inventory = inventory,
+				paidTradingAllowed = function(player)
+					return player == "a" -- b's PolicyService info disallows paid item trading
+				end,
+				getData = function(player)
+					return saves[player]
+				end,
+			})
+			local crow, mouse =
+				inventory:add(saves.a, "caped_crow"), inventory:add(saves.a, "spice_mouse")
+			local trade = trades.open("a", "b")
+			t.expect(not trades.offer(trade, "a", { crow }), "a paid critter never reaches b")
+			t.expect(trades.offer(trade, "a", { mouse }), "an earned critter trades freely")
+			local server =
+				require("@lune/fs").readFile("templates/simulator/src/server/init.server.luau")
+			t.expect(string.find(server, "paidTradingAllowed = tradingAllowed", 1, true), "wired")
+		end
+	)
 	t.test("a place event's egg with no critters yet never breaks the catalog (#1017)", function()
 		local config = table.clone(Config) :: any
 		config.events = { { id = "x", place = "x", egg = { name = "Unfinished" } } }
