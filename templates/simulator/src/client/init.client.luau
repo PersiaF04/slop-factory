@@ -989,6 +989,8 @@ local function refreshBar()
 	end
 	refreshPrices()
 end
+-- Perk tree (#1179): the Perks card opens on its upgrade tree and tooltip, above the passes.
+require(script.ui.PerkPanel).mount(env, { config = Config, list = perksList, have = have })
 -- Big train button in the thumb zone; everything else waits in the menus.
 local trainButton = button("Train", Slots.train, function()
 	if not Config.train.gust then -- Gust Riding pulls instead (below)
@@ -2100,7 +2102,6 @@ make("UICorner", { CornerRadius = UDim.new(1, 0) }, notice)
 local NOTICES, notes =
 	{
 		"reveal",
-		"pull",
 		"perfect",
 		"spin",
 		"away",
@@ -2226,11 +2227,34 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				end
 			)
 		end
-		-- Other players' rare pulls, server-wide (RewardFx only sends the toast-worthy ones).
-		remotes.RewardToast.OnClientEvent:Connect(function(event)
-			local hex = RewardFx.rarityColour(rarities, event.rarity)
-			note("pull", RewardFx.toastText(event.player, event.item, event.rarity), hex, 4)
-		end)
+		-- Anyone's rare pull, server-wide (server/RarePulls): the #1186 banner on the FX layer.
+		local rareBanner = require(script.ui.RareBanner).new({
+			rbx = {
+				Instance = Instance,
+				UDim2 = UDim2,
+				UDim = UDim,
+				Vector2 = Vector2,
+				Vector3 = Vector3,
+				CFrame = CFrame,
+				Color3 = Color3,
+				Font = Font,
+				Enum = Enum,
+			},
+			fx = env.fx,
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			rule = require(ReplicatedStorage.Simulator.PullBanner),
+			layer = layers.get("FX"),
+			place = function(slotted)
+				Fit.apply(slotted, Slots.pullBanner)
+			end,
+			rarities = rarities,
+			colour = RewardFx.rarityColour,
+			models = ReplicatedStorage:FindFirstChild("PetMeshes"),
+			phone = Device.read().smallScreen,
+			motion = motion,
+			delay = task.delay,
+		})
+		remotes.RewardToast.OnClientEvent:Connect(rareBanner.push)
 		remotes.InventorySync.OnClientEvent:Connect(function(synced)
 			-- The first sync is the saved inventory, not new pets.
 			local fresh: { any } = if seenSync
@@ -4244,13 +4268,16 @@ require(script.ui.TourPointer).mount(env, { -- the first-time tour's paper hand 
 	},
 })
 -- The Goal hints setting hides the goal rail and hint line; unparenting keeps their own
--- updates from showing them again.
+-- updates from showing them again. The first-time tour's steps (#1213) show either way.
 applyHints = function()
 	local home = if settings.goalHints == true then gui else nil
-	hint.Parent = home
+	hint.Parent = if player:GetAttribute("OnboardingStep") ~= nil then gui else home
 	for _, slot in slots do
 		slot.frame.Parent = home
 	end
 end
+player:GetAttributeChangedSignal("OnboardingStep"):Connect(function() -- Onboarding.STEP
+	applyHints()
+end)
 applyHints()
 layers.mount(player:WaitForChild("PlayerGui"))
