@@ -1355,7 +1355,21 @@ if kiteModule then
 			kiteRow(i, tier, i, state)
 		end
 	end
-	player:GetAttributeChangedSignal("Upgrade"):Connect(renderKites)
+	player:GetAttributeChangedSignal("Upgrade"):Connect(function()
+		if kiteCard.Visible then -- a shut card holds no viewport (#1191); opening re-renders
+			renderKites()
+		end
+	end)
+	kiteCard:GetPropertyChangedSignal("Visible"):Connect(function()
+		if kiteCard.Visible then
+			return
+		end
+		for _, node in kiteBody:GetDescendants() do
+			if node:IsA("ViewportFrame") then
+				env.fx.release(node) -- FxPool's one viewport goes to whoever opens next
+			end
+		end
+	end)
 
 	-- The level bar itself is the opener: an invisible tap target over the disc and fill.
 	local levelTap = make("TextButton", {
@@ -1369,6 +1383,58 @@ if kiteModule then
 		renderKites()
 		Panels.toggle(roots, "kites")
 	end)
+	-- Kite Locker (#1191), opened from the Kite Road card: every kite flying on a sky stage,
+	-- with Equip. The server owns every kite: Equip fires EquipEventKite, which checks.
+	local tokens = require(ReplicatedStorage.Simulator.Theme)
+	local lockerText = require(ReplicatedStorage.Simulator.KiteLocker).TEXT
+	local lockerCard, lockerList = list(lockerText.title, HUE.zone)
+	roots.locker = lockerCard
+	local locker = require(script.ui.KiteLockerPanel).mount({
+		theme = tokens,
+		motion = motion,
+		fx = env.fx,
+	}, {
+		card = lockerCard,
+		body = lockerList,
+		config = Config,
+		tiers = KiteTiers.TIERS,
+		phone = Device.read().smallScreen,
+		abilities = KiteTiers.abilityText,
+		preview = function(entry: any) -- PlayerKites sets the builder once its kites load
+			return if KiteTiers.preview then KiteTiers.preview(entry) else nil
+		end,
+		equip = function(id: string?)
+			local equip = remotes:FindFirstChild("EquipEventKite") :: RemoteEvent?
+			if equip then
+				equip:FireServer(id)
+			end
+		end,
+		step = function(fn: (number) -> ())
+			local c = game:GetService("RunService").PreRender:Connect(fn)
+			return function()
+				c:Disconnect()
+			end
+		end,
+		iconArt = require(script.ui.IconArt),
+		icons = require(ReplicatedStorage.Simulator.Icons),
+		art = { rbx = env.rbx, motion = motion, theme = tokens },
+	})
+	local function refreshLocker()
+		local owned = string.split(player:GetAttribute("EventKites") or "", ",")
+		local level = player:GetAttribute("Upgrade") or 0
+		locker.refresh(level, owned, player:GetAttribute("EventKite"))
+	end
+	for _, name in { "Upgrade", "EventKites", "EventKite" } do
+		player:GetAttributeChangedSignal(name):Connect(refreshLocker)
+	end
+	refreshLocker()
+	button(lockerText.open, section(kiteList, 0), function()
+		local opened = remotes:FindFirstChild("KiteLockerOpen") :: RemoteEvent?
+		if opened and not lockerCard.Visible then
+			opened:FireServer() -- a funnel step; the server only counts it
+		end
+		Panels.toggle(roots, "locker")
+	end, HUE.zone)
 end
 button("Critters", Slots.petsButton, function()
 	Panels.toggle(roots, "pets")

@@ -34,6 +34,8 @@ Analytics.CUSTOM = {
 	"PerkBought",
 	"ZoneMapOpened",
 	"ZoneMapFlew",
+	"KiteLockerOpened",
+	"KiteEquipped",
 	"RarePull",
 	"IndexZoneComplete",
 	"SessionUnder3m",
