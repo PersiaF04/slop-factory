@@ -49,6 +49,7 @@
         "LevelUp": { "$path": "../../templates/simulator/src/shared/LevelUp.luau" },
         "Meadow": { "$path": "../../templates/simulator/src/shared/Meadow.luau" },
         "MiniMap": { "$path": "../../templates/simulator/src/shared/MiniMap.luau" },
+        "MinigameList": { "$path": "../../templates/simulator/src/shared/MinigameList.luau" },
         "OddsBoard": { "$path": "../../templates/simulator/src/shared/OddsBoard.luau" },
         "Orientation": { "$path": "../../templates/simulator/src/shared/Orientation.luau" },
         "PadNav": { "$path": "../../templates/simulator/src/shared/PadNav.luau" },
