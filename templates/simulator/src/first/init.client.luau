@@ -41,19 +41,27 @@ pcall(function()
 	TeleportService:SetTeleportGui(gui)
 end)
 
-local function setProgress(fraction: number)
+local shown = 0
+local function setProgress(fraction: number, group: string?)
+	shown = Loading.advance(shown, fraction)
+	fraction = shown
+	screen.status.Text = Loading.status(fraction, group)
 	screen.fill.Size = UDim2.fromScale(fraction, 1)
 	screen.kite.Position = UDim2.new(fraction, 0, 0.5, 0)
 end
 setProgress(0)
 
--- Gentle kite bob — skipped entirely under reduced motion.
+-- Gentle kite bob and the drifting cloud bands — skipped entirely under reduced motion.
 if not reduced then
 	task.spawn(function()
 		local t = 0
 		while not done and gui.Parent do
 			t += RunService.RenderStepped:Wait()
 			screen.kite.Rotation = 45 + math.sin(t * 3) * 4
+			for i, band in screen.clouds do
+				local layer = Loading.Sky.LAYERS[i]
+				band.Position = UDim2.fromScale(Loading.Sky.drift(layer.speed, t), layer.y)
+			end
 		end
 	end)
 end
@@ -99,16 +107,15 @@ end)
 task.delay(Loading.CAP_SECONDS, finish)
 screen.skip.Activated:Connect(finish)
 
--- Rotating tips until the screen leaves.
+-- Rotating tips until the screen leaves, picked by time so a slow frame never skips one.
 task.spawn(function()
-	local i = 1
+	local started = os.clock()
 	while not done do
 		task.wait(Loading.TIP_SECONDS)
 		if done then
 			break
 		end
-		i = i % #Loading.TIPS + 1
-		screen.tip.Text = Loading.TIPS[i]
+		screen.tip.Text = Loading.TIPS[Loading.tipIndex(os.clock() - started, #Loading.TIPS)]
 	end
 end)
 
@@ -118,7 +125,7 @@ task.spawn(function()
 		game.Loaded:Wait()
 	end
 
-	-- Collect the mesh/texture ids; a folder that never arrives just doesn't count.
+	-- Collect the instances carrying meshes, textures and sounds; a folder that never arrives just doesn't count.
 	local roots = {}
 	for _, name in ASSET_FOLDERS do
 		local folder = ReplicatedStorage:WaitForChild(name, 4)
@@ -126,15 +133,16 @@ task.spawn(function()
 			table.insert(roots, folder)
 		end
 	end
-	local ids = Loading.ids(roots)
-	for i, id in ids do
+	local targets = Loading.targets(roots)
+	for i, target in targets do
 		if done then
 			return
 		end
+		setProgress(Loading.progress(i - 1, #targets), target.group)
 		pcall(function()
-			ContentProvider:PreloadAsync({ id })
+			ContentProvider:PreloadAsync({ target.instance })
 		end)
-		setProgress(Loading.progress(i, #ids))
 	end
+	setProgress(1)
 	finish()
 end)

@@ -16,6 +16,9 @@ export type Deps = {
 	remotes: Instance,
 	place: (card: GuiObject) -> (), -- Fit the card to Slots.panel
 	have: () -> number, -- the train currency balance
+	pad: boolean, -- a gamepad: open with the current zone's island selected
+	roots: { [string]: any }, -- the menu cards, one open at a time (Panels)
+	onRewards: () -> (), -- opens the Sky Journey reward track
 }
 
 local function round(gui: GuiObject, radius: UDim)
@@ -23,9 +26,10 @@ local function round(gui: GuiObject, radius: UDim)
 	c.CornerRadius, c.Parent = radius, gui
 end
 
-local function stroke(gui: GuiObject, colour: Color3, px: number)
+local function stroke(gui: GuiObject, colour: Color3, px: number): UIStroke
 	local s = Instance.new("UIStroke")
 	s.Color, s.Thickness, s.Parent = colour, px, gui
+	return s
 end
 
 function JourneyMap.mount(deps: Deps)
@@ -169,7 +173,161 @@ function JourneyMap.mount(deps: Deps)
 			end
 		end
 	end
-	self.states, self.kite = states, kite
+	local motion = deps.env.motion
+	local function fire(name: string, ...: any)
+		(deps.remotes:WaitForChild(name) :: RemoteEvent):FireServer(...)
+	end
+	local function chip(parent: Instance, label: string, colour: string, width: UDim): TextButton
+		local b = Instance.new("TextButton")
+		b.Size, b.Text, b.AutoButtonColor = UDim2.new(width, UDim.new(0, 44)), label, false
+		b.BackgroundColor3, b.FontFace = hex(colour), Theme.font("label", Font, Enum)
+		b.TextSize, b.TextWrapped = Theme.size("label", deps.phone), true
+		b.TextColor3 = Color3.fromHex(Theme.textOn(base, colour))
+		round(b, UDim.new(0, Theme.radius.small))
+		stroke(b, hex("ink"), Theme.stroke.regular).ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		motion.press(b)
+		b.Parent = parent
+		return b
+	end
+	-- Rewards and close in the header, zoom on the map's corner, the picked zone below it.
+	local rewards = chip(card, ZoneMap.TEXT.rewards, "kraft", UDim.new(0.28, 0))
+	rewards.Position = UDim2.fromOffset(8, 6) -- device-check: ignore (header corner of the slot-placed card)
+	local close = chip(card, ZoneMap.TEXT.close, "close", UDim.new(0, 44))
+	close.AnchorPoint, close.Position = Vector2.new(1, 0), UDim2.new(1, -8, 0, 6) -- device-check: ignore (header corner)
+	local function strip(fill: Enum.FillDirection): Frame -- a row (or column) of controls
+		local f = Instance.new("Frame")
+		f.BackgroundTransparency, f.ZIndex = 1, 9
+		local list = Instance.new("UIListLayout")
+		list.FillDirection, list.Padding = fill, UDim.new(0, 8)
+		list.VerticalAlignment, list.SortOrder =
+			Enum.VerticalAlignment.Center, Enum.SortOrder.LayoutOrder
+		list.Parent, f.Parent = f, card
+		return f
+	end
+	local zooms = strip(Enum.FillDirection.Vertical)
+	zooms.Size, zooms.AnchorPoint = UDim2.new(0, 44, 0, 96), Vector2.new(1, 0) -- device-check: ignore (two 44 pt buttons)
+	zooms.Position = UDim2.new(1, -20, 0, 64) -- device-check: ignore (zoom column over the map)
+	local zin = chip(zooms, ZoneMap.TEXT.zoomIn, "skyDeep", UDim.new(0, 44))
+	local out = chip(zooms, ZoneMap.TEXT.zoomOut, "skyDeep", UDim.new(0, 44))
+	local foot = strip(Enum.FillDirection.Horizontal)
+	foot.Size, foot.AnchorPoint = UDim2.new(1, -24, 0, 52), Vector2.new(0.5, 1)
+	foot.Position = UDim2.new(0.5, 0, 1, -8) -- device-check: ignore (footer of the slot-placed card)
+	local info = Instance.new("TextLabel")
+	info.Size, info.LayoutOrder = UDim2.new(0.6, -8, 1, 0), 1
+	text(info, "body", "ink")
+	info.TextXAlignment = Enum.TextXAlignment.Left
+	info.Parent = foot
+	local act = chip(foot, "", "buy", UDim.new(0.4, 0))
+	zin.LayoutOrder, out.LayoutOrder, act.LayoutOrder = 1, 2, 2
+
+	local picked, zoom, pinchFrom = 1, 1, 1
+	local function pick(i: number)
+		picked = i
+		for k, node in nodes do
+			local ring = node.top:FindFirstChildOfClass("UIStroke") :: UIStroke -- accent when picked
+			ring.Color = if k == i then hex("accent") else hex("ink")
+			ring.Thickness = if k == i then Theme.stroke.bold else Theme.stroke.regular
+		end
+		local zone, state = zones[i], states[i]
+		local bonus = Rules.times(1 + (zone.bonus or 0))
+		local what = string.format(Rules.HUD_TEXT.perTap, bonus, deps.config.train.currency)
+		info.Text = table.concat({ zone.name, what }, "\n")
+		local action = ZoneMap.action(state)
+		act.Text = ZoneMap.tag(zone, state, Rules.abbreviate) -- Fly, Unlock 5.0K, 30.0K or Rebirth 100
+		act.Active = action ~= nil
+		act.BackgroundColor3 = if action then hex("buy") else mix("kraft", "chalk", 0.4)
+		act.Visible = state ~= "here"
+	end
+	local function look(x: number, y: number)
+		local c, view = sky.CanvasSize, sky.AbsoluteWindowSize
+		local cx, cy = ZoneMap.centre(x, c.X.Offset, view.X), ZoneMap.centre(y, c.Y.Offset, view.Y)
+		sky.CanvasPosition = Vector2.new(cx, cy)
+	end
+	local function fit() -- canvas from the window width and zoom, keeping the view's centre
+		local w = math.max(sky.AbsoluteSize.X - sky.ScrollBarThickness, 1) -- 0 before first layout
+		local c, view = sky.CanvasSize, sky.AbsoluteWindowSize
+		local x = (sky.CanvasPosition.X + view.X / 2) / math.max(c.X.Offset, 1)
+		local y = (sky.CanvasPosition.Y + view.Y / 2) / math.max(c.Y.Offset, 1)
+		sky.CanvasSize = UDim2.fromOffset(w * zoom, w * zoom * aspect) -- device-check: ignore (the map canvas, sized from its window)
+		look(x, y)
+	end
+	local function zoomBy(by: number, pinch: boolean?)
+		zoom = ZoneMap.zoom(if pinch then pinchFrom else zoom, by, pinch)
+		fit()
+	end
+	for b, by in { [zin] = 1, [out] = -1 } do
+		b.Activated:Connect(function()
+			zoomBy(by)
+		end)
+	end
+	sky.TouchPinch:Connect(function(_, scale: number, _, state: Enum.UserInputState)
+		if state == Enum.UserInputState.Begin then
+			pinchFrom = zoom
+		end
+		zoomBy(scale, true)
+	end)
+	sky:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	for i, node in nodes do
+		node.island.Activated:Connect(function()
+			pick(i)
+		end)
+	end
+	local function shut()
+		motion.close(card, function()
+			card.Visible = false
+		end)
+	end
+	act.Activated:Connect(function()
+		local action, zone = ZoneMap.action(states[picked]), zones[picked]
+		if action == "fly" then
+			fire("MapFly", zone.id)
+			shut()
+		elseif action == "unlock" then -- the unlock pop-up follows, and the map repaints
+			fire("UnlockZone", zone.id)
+		end
+	end)
+	rewards.Activated:Connect(deps.onRewards)
+	close.Activated:Connect(shut)
+	local function refresh()
+		if card.Visible then
+			self.paint()
+			pick(picked)
+		end
+	end
+	local stats = deps.player:WaitForChild("leaderstats") -- mounted on first open: it's there
+	stats:WaitForChild(deps.config.train.currency).Changed:Connect(refresh)
+	deps.player.AttributeChanged:Connect(function(name: string)
+		if name == "Zone" or name == "Rebirths" or name:sub(1, 5) == "Zone_" then
+			refresh()
+		end
+	end)
+	local bob: Tween? = nil
+	card:GetPropertyChangedSignal("Visible"):Connect(function()
+		if bob then
+			bob:Cancel()
+			bob = nil
+		end
+		if not card.Visible then
+			return
+		end
+		self.paint()
+		local here = table.find(states, "here") or 1
+		pick(ZoneMap.frontier(states) or here) -- the next zone to work toward, else here
+		fit()
+		task.defer(look, points[here].x, points[here].y) -- once the canvas has its new size
+		motion.open(card)
+		fire("MapOpen")
+		if deps.pad then
+			game:GetService("GuiService").SelectedObject = nodes[here].island
+		end
+		if motion.enabled() then -- optional juice: the marker kite rocks on its string
+			local rise = motion.info("rise")
+			local loop = TweenInfo.new(rise.Time, rise.EasingStyle, rise.EasingDirection, -1, true)
+			bob = game:GetService("TweenService"):Create(kite, loop, { Rotation = 52 });
+			(bob :: Tween):Play()
+		end
+	end)
+	deps.roots.map = card -- other menus close it, and it closes them (Panels.toggle)
 	card.Parent = deps.env.layers.get("Panels")
 	return self
 end

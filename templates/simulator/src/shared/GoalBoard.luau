@@ -29,29 +29,46 @@ end
 
 -- Note the live queue. A goal that leaves it after reaching 100% was finished this session and
 -- is stamped; a repeat (the next egg) moves its stamp to the top instead of stacking. A counted
--- goal that steps back (a critter released: egg:4 -> egg:3) was not finished, so no stamp.
+-- goal that steps back (a rebirth resets upgrade:5 to upgrade:0) was not finished: no stamp.
 local function step(id: string): number
 	return tonumber(string.match(id, ":(%d+)$")) or math.huge
 end
-function GoalBoard.track(board: Board, queue: { Goal })
+-- A kind in CONFIRMED is stamped only from `confirmed[kind]`: the text of a finish the server
+-- reported since the last call (the egg that actually hatched). A gift critter moves the egg
+-- goal on just as a hatch does, and Auto Hatch can open a different egg from the one shown.
+-- The collection goal leaves the queue at its last find, before it ever reads 100%.
+GoalBoard.CONFIRMED = table.freeze({ egg = true })
+local function stamp(board: Board, id: string, goal: Goal)
+	local kind, text = GoalBoard.kind(id), goal.text
+	if kind == "index" then
+		text = (string.gsub(text, "(%d+)/(%d+)$", "%2/%2")) -- the count it finished at
+	end
+	for i, card in board.done do
+		if card.text == text then
+			table.remove(board.done, i)
+			break
+		end
+	end
+	local card: Card = { id = id, kind = kind, text = text, fill = 1, state = "done" }
+	table.insert(board.done, 1, card)
+	board.done[GoalBoard.MAX_DONE + 1] = nil
+end
+function GoalBoard.track(board: Board, queue: { Goal }, confirmed: { [string]: string }?)
 	local live, at = {}, {}
 	for _, goal in queue do
 		live[goal.id], at[GoalBoard.kind(goal.id)] = true, step(goal.id)
 	end
 	for id, goal in board.last do
-		local back = (at[GoalBoard.kind(id)] or math.huge) < step(id)
-		if not live[id] and goal.progress >= 1 and not back then
-			for i, card in board.done do
-				if card.text == goal.text then
-					table.remove(board.done, i)
-					break
-				end
-			end
-			local card: Card =
-				{ id = id, kind = GoalBoard.kind(id), text = goal.text, fill = 1, state = "done" }
-			table.insert(board.done, 1, card)
-			board.done[GoalBoard.MAX_DONE + 1] = nil
+		local kind = GoalBoard.kind(id)
+		local back = (at[kind] or math.huge) < step(id)
+		local full = goal.progress >= 1 or kind == "index"
+		if not live[id] and full and not back and not GoalBoard.CONFIRMED[kind] then
+			stamp(board, id, goal)
 		end
+	end
+	local reported: { [string]: string } = confirmed or {}
+	for kind, text in reported do
+		stamp(board, `{kind}:done`, { id = `{kind}:done`, text = text, progress = 1 })
 	end
 	board.last = {}
 	for _, goal in queue do
