@@ -195,6 +195,7 @@ local env = {
 	end,
 	motion = motion,
 	layers = layers,
+	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
