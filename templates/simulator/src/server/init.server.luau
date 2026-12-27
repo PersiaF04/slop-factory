@@ -1097,7 +1097,8 @@ local groupReward: any = nil
 do
 	local CodeDesk = require(ReplicatedStorage.Simulator.CodeDesk)
 	local spec = Config.social and (Config.social :: any).groupReward
-	local groupId = CodeDesk.groupId(spec, game.CreatorType.Name, game.CreatorId)
+	local owner = if game.CreatorType == Enum.CreatorType.Group then "Group" else "User"
+	local groupId = CodeDesk.groupId(spec, owner, game.CreatorId)
 	if groupId then
 		groupReward = require(script.GroupReward).mount({
 			spec = spec,

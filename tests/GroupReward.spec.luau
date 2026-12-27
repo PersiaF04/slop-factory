@@ -76,8 +76,8 @@ return function(t)
 		t.expect(flakyClaim(flaky).ok and flakyData.currencies.Gems == 25)
 		t.expect(flaky.calls == 3 and waits() == 2, "two retries, then the answer")
 		local down, downData, downClaim = setup({ false }) -- GroupService errors too
-		t.expect(downClaim(down).kind == "busy" and not downData.groupClaimed)
-		t.expect(down.calls == GroupReward.TRIES)
+		local busy = downClaim(down).kind == "busy" and down.calls == GroupReward.TRIES
+		t.expect(busy and not downData.groupClaimed, "every try failed: no pay")
 	end)
 
 	t.test("taps past the rate limit and players without a save get no lookup", function()
