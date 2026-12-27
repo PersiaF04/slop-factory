@@ -45,8 +45,8 @@ local function rig()
 		phone = function()
 			return true
 		end,
-		height = function()
-			return log.y
+		position = function()
+			return if log.y then roblox.Vector3.new(0, log.y, 0) else nil
 		end,
 		delay = function(_, fn)
 			table.insert(log.waits, fn)
@@ -122,5 +122,8 @@ return function(t)
 		)
 		t.expect(string.find(client, "camera = env.camera,", 1, true), "through env.camera")
 		t.expect(string.find(client, "Fit.apply(card, Slots.zoneCard)", 1, true), "in its slot")
+		t.expect(string.find(client, "SkyBands).pads(workspace:GetAttributes())", 1, true), "pads")
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		t.expect(string.find(server, "workspace:SetAttribute(`SkyPad{n}`", 1, true), "published")
 	end)
 end
