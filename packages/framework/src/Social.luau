@@ -12,6 +12,9 @@ export type Options = {
 	players: any, -- the Players service: GetPlayers, GetPlayerByUserId
 	data: (player: any) -> any, -- a loaded save, or nil
 	spawn: ((fn: any, ...any) -> ())?, -- default task.spawn (tests run inline)
+	-- (player, friends counted for the bonus): after each join's lookups and each leave, for
+	-- every player whose count may have moved, so the server can publish what it pays.
+	onFriends: ((player: any, count: number) -> ())?,
 }
 
 local Social = {}
@@ -47,12 +50,25 @@ function Social.new(options: Options)
 			task.spawn(fn, ...)
 		end
 	local self = {}
+	local function publish(list: { any }, skip: any?)
+		if friends and options.onFriends then
+			for _, p in list do
+				if p ~= skip then
+					options.onFriends(p, friends.count(p))
+				end
+			end
+		end
+	end
 
 	-- Call once the save is loaded; `returning` is the template's has-progress check.
 	-- Returns true when invite rewards were paid. Friend lookups yield, so they run apart.
 	function self.join(player: any, data: any, returning: boolean): boolean
 		if friends then
-			spawn(friends.join, player, options.players:GetPlayers())
+			spawn(function()
+				local here = options.players:GetPlayers()
+				friends.join(player, here)
+				publish(here)
+			end)
 		end
 		if not invites then
 			return false
@@ -70,7 +86,13 @@ function Social.new(options: Options)
 	function self.leave(player: any)
 		if friends then
 			friends.leave(player)
+			publish(options.players:GetPlayers(), player)
 		end
+	end
+
+	-- Friends in the server the bonus counts (before its maxFriends cap; 0 when off).
+	function self.count(player: any): number
+		return if friends then friends.count(player) else 0
 	end
 
 	-- The "friend" multiplier bonus (0 when the block has no friendBonus).
