@@ -258,6 +258,29 @@ local function remote(name: string, schema: { any }, handler: (Player, any, ...a
 	}))
 end
 
+-- Cutscenes (#1216): Cinema holds each player still and shielded through a beat it sends on
+-- Cutscene; CutsceneDone (a skip, or a reduced-motion still ending) frees them early.
+local cinema = require(script.Cinema).new({
+	beats = require(ReplicatedStorage.Simulator.Cutscene),
+	fire = (function()
+		local event = Instance.new("RemoteEvent")
+		event.Name, event.Parent = "Cutscene", remotes
+		return function(player, id, anchor, length)
+			event:FireClient(player, id, anchor, length)
+		end
+	end)(),
+	root = function(player)
+		return player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	end,
+	delay = task.delay,
+	now = os.clock,
+	log = analytics.custom,
+})
+remote("CutsceneDone", { "boolean" }, function(player, _, skipped)
+	cinema.done(player, skipped)
+end)
+Players.PlayerRemoving:Connect(cinema.left)
+
 local function spinDay(): number -- the server's UTC day, never the client's clock
 	return os.time() // 86400
 end
@@ -515,6 +538,7 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 			return event
 		end,
 		teleport = teleport,
+		analytics = analytics,
 		sky = function()
 			World.sky(Config, MapKit, {
 				Instance = Instance,
@@ -593,6 +617,7 @@ if inDune then
 			event.Name, event.Parent = name, remotes
 			return event
 		end,
+		cutscene = cinema.play, -- the Mega-Wurm's breach (#1216)
 		teleport = teleport,
 		clock = os.clock,
 		serverNow = function()
@@ -1047,7 +1072,7 @@ local codeText = Text.new()
 redeemCode.OnServerInvoke = function(player, input)
 	local data = saves.get(player)
 	if not data or not codeLimit:allow(player) then
-		return { ok = false, message = "Slow down — try again soon." }
+		return { ok = false, kind = "slow", message = "Slow down — try again soon." }
 	end
 	local result = Rules.redeem(Config, data, input, os.time())
 	local reward = result.reward
@@ -1057,19 +1082,40 @@ redeemCode.OnServerInvoke = function(player, input)
 			data,
 			{ currency = reward.currency, amount = reward.amount, reason = "Code" }
 		)
+		local balance = economy:balance(data, reward.currency)
+		analytics.economy(player, "Source", reward.currency, reward.amount, balance, "Code")
 	elseif result.ok then
 		inventory:add(data, reward.pet)
 		inventorySync:FireClient(player, data.inventory)
 	end
+	local shown = nil
 	if result.ok then
+		analytics.custom(player, "CodeRedeemed", 1)
 		-- The reply echoes the typed code back to its typist, so it is filtered for them.
-		local shown, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
-		if filtered and shown ~= "" then
-			result.message = `{shown} accepted!`
+		local text, filtered = codeText.forUser(tostring(input), player.UserId, player.UserId)
+		if filtered and text ~= "" then
+			result.message, shown = `{text} accepted!`, text
 		end
+	else
+		analytics.custom(player, "CodeRejected", 1)
 	end
-	return { ok = result.ok, message = result.message }
+	-- `kind` and the filtered `code` are what the Codes panel reads (CodeDesk.verdict, #1211).
+	return {
+		ok = result.ok,
+		message = result.message,
+		kind = result.kind,
+		code = shown,
+		reward = reward,
+	}
 end
+-- The Codes panel's funnel (#1211): opened, and the group card's join prompt.
+remote("CodesFunnel", { "enum(open|join)" }, function(player, _, step)
+	if step == "join" then
+		analytics.custom(player, "GroupJoinPrompted", 1)
+	else
+		analytics.custom(player, "CodesOpened", 1)
+	end
+end)
 
 -- Kite Workshop (#852): CraftKite names one part id per slot (a shiny one's with its mark), in
 -- Workshop.SLOTS order; Workshop.craft checks ownership and spends the parts, then the save's
@@ -1570,6 +1616,11 @@ end
 
 -- Patchwork Sky (#981): while the event is on, the map's islands tilt and get stitched.
 if spec.event then
+	-- The keep's build lands it in the workspace as the event starts: everyone here sees it
+	-- descend (#1216). A server that boots mid-event has no one to show it to yet.
+	CollectionService:GetInstanceAddedSignal("SovereignFortress"):Connect(function(keep)
+		cinema.play(Players:GetPlayers(), "keep", keep:GetPivot().Position)
+	end)
 	local floor = hasArcade and world.root.Plaza.Floor
 	local at = floor and floor.Position + Vector3.yAxis
 	Patchwork.start(Config, Rules, rbx, world.root, at, function(player, kind)
@@ -2334,6 +2385,10 @@ remote("Rebirth", {}, function(player, data)
 		task.spawn(board.submit, player.UserId, data.rebirths)
 		-- zones stay bought, so the player keeps training in the zone they stand in (#793)
 		moments.mark("rebirth", nil, player)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then -- the rebirth ascension (#1216)
+			cinema.play({ player }, "rebirth", (root :: BasePart).Position)
+		end
 		analytics.custom(player, "Rebirth", data.rebirths)
 		analytics.onboarding(player, "FirstRebirth")
 	end
