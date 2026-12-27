@@ -1,16 +1,22 @@
 --!strict
 -- The AFK island's paper-craft chips (#1190, part of #1175): the earnings-rate chip (a breeze
 -- medallion and "+60/min" from the server's AfkRate), the session timer chip (a clock medallion
--- and the visit's AfkElapsed) and a small Back button in the top-left corner. Display only:
--- every number is a server attribute and Back only sends the AfkBack intent. Built once, no
--- per-frame work.
+-- and the visit's AfkElapsed), a small Back button in the top-left corner, and the orb-collect
+-- pop: paper coins fly from the island into the rate chip, which bumps. Display only: every
+-- number is a server attribute and Back only sends the AfkBack intent. Built once, no per-frame
+-- work; the pop spends FxPool's coin and label budget and settles at once under reduced motion.
 --
 --   local chips = IslandChips.mount(env, { gui = gui, fit = Fit.apply, slots = Slots, text = t })
 --   chips.set(rate, elapsed)        -- on AfkRate / AfkElapsed changes
+--   chips.pop("+60 Breeze")         -- on AfkSync "pop"
 local IslandChips = {}
 
 local IconArt = require("./IconArt")
 local PaperKit = require("./PaperKit")
+
+IslandChips.COINS = 6 -- paper discs per orb pop, inside FxPool.BUDGET.coins
+IslandChips.RISE = 0.12 -- how far the "+N" climbs, in screen height
+IslandChips.ISLAND = 0.55 -- the screen height where the player stands and the orb pops
 
 export type Env = {
 	rbx: any, -- Instance/UDim2/UDim/Vector2/Color3/ColorSequence/Enum/Font
@@ -18,6 +24,7 @@ export type Env = {
 	icons: any, -- shared/Icons
 	clock: (number) -> string, -- shared/AfkChips.timer
 	motion: any, -- client/ui/Motion
+	fx: any, -- client/ui/FxPool
 	phone: boolean,
 	abbreviate: (number) -> string,
 }
@@ -55,7 +62,8 @@ function IslandChips.mount(env: Env, o: any): any
 	end
 
 	local icons = env.icons
-	local rateChip, rateFace, rate = chip(o.gui, "Rate", o.slots.afkRate, icons.currency("Breeze"))
+	local rateChip, rateFace, rate, breeze =
+		chip(o.gui, "Rate", o.slots.afkRate, icons.currency("Breeze"))
 	local _, _, timer = chip(o.gui, "Timer", o.slots.afkClock, icons.ART.clock)
 
 	-- Back: a pressable chip in the corner; the label reads "Back", the arrow says where.
@@ -69,6 +77,11 @@ function IslandChips.mount(env: Env, o: any): any
 	backLabel.Text = o.text.back
 	motion.press(back, backArt)
 
+	-- Mid-island, where the player stands and the orb pops: the discs' launch point.
+	local island = k.box(o.gui)
+	island.Name, island.Size = "Island", UDim2.fromScale(0, 0)
+	k.at(island, 0.5, 0.5, 0.5, 0, IslandChips.ISLAND, 0)
+
 	local chips = { back = back, rate = rateChip }
 	function chips.set(perMinute: number, elapsed: number)
 		rate.Text = string.format(o.text.rate, env.abbreviate(perMinute))
@@ -77,6 +90,38 @@ function IslandChips.mount(env: Env, o: any): any
 		timer.Text = env.clock(elapsed)
 	end
 
+	-- The orb pop: discs burst from mid-island into the rate chip; a "+N" rises and fades.
+	function chips.pop(text: string)
+		env.fx.coins(env.fx.centre(island), env.fx.centre(rateChip), {
+			count = IslandChips.COINS,
+			disc = K.premium,
+			done = breeze.bump,
+		})
+		local l = motion.enabled() and env.fx.lease("label")
+		if not l then
+			return
+		end
+		l.BackgroundTransparency, l.Text, l.TextTransparency = 1, text, 0
+		l.TextScaled, l.ZIndex = false, 10 -- a pooled label may come back from another lane
+		l.FontFace, l.TextSize = T.font("number", r.Font, r.Enum), T.size("number", env.phone)
+		l.TextColor3, l.TextStrokeColor3, l.TextStrokeTransparency =
+			k.hex(K.premium), k.hex(K.ink), 0
+		l.AnchorPoint, l.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.1)
+		l.Position = UDim2.fromScale(0.5, IslandChips.ISLAND) -- device-check: ignore (a rising FX number)
+		l.Parent = o.gui
+		local tween = motion.tween(l, "rise", {
+			Position = UDim2.fromScale(0.5, IslandChips.ISLAND - IslandChips.RISE), -- device-check: ignore (FX)
+			TextTransparency = 1,
+			TextStrokeTransparency = 1,
+		})
+		if tween then
+			tween.Completed:Once(function()
+				env.fx.release(l)
+			end)
+		else
+			env.fx.release(l)
+		end
+	end
 	return chips
 end
 
