@@ -128,8 +128,8 @@ return {
 	rebirthButton = tap(0.2, 0.145, 0.89, 0.49, 8),
 	-- The quests card's opener (#849) and the Sky Journey card's (#852 lane E): a low pair in
 	-- the middle, between the joystick and the jump button (#1133).
-	presentButton = tap(0.22, 0.145, 0.38, 0.98, 9), -- "🎁 Quests"
-	journeyButton = tap(0.22, 0.145, 0.62, 0.98, 9), -- "🪁 Journey"
+	presentButton = tap(0.22, 0.145, 0.38, 0.98, 9), -- gift icon + "Quests"
+	journeyButton = tap(0.22, 0.145, 0.62, 0.98, 9), -- kite icon + "Journey"
 	panel = panel,
 	unlock = unlock,
 	zoneCard = zoneCard,

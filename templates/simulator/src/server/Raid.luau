@@ -11,9 +11,12 @@ export type Deps = {
 	canDive: ((player: Player) -> boolean)?, -- flies the owned Hammer; default false
 	spawn: ((count: number) -> ())?, -- builds the raid's shields
 	broke: ((index: number, helpers: { Player }) -> ())?,
-	ended: ((won: boolean, joined: { Player }) -> ())?,
+	ended: ((won: boolean, joined: { Player }, dealt: { [Player]: number }) -> ())?, -- damage each
 	publish: ((player: Player, state: any) -> ())?, -- RaidSync push for the HUD
+	joinedRaid: ((player: Player) -> ())?, -- a player's first tap this raid (analytics)
 }
+
+Raid.PARTY = 4 -- the HUD's party list: the top four by taps (client RaidHud.PARTY)
 
 function Raid.new(config: any, Rules: any, deps: Deps)
 	local spec: any = config
@@ -21,24 +24,73 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 	local window, live, lastPhase = -1, false, "" -- live: this hour's raid is not won or lost
 	local shields: { { taps: number, helpers: { [Player]: boolean } } } = {}
 	local joined: { [Player]: boolean }, broken = {}, 0
+	-- #1189: each player's taps this raid, its result once over, and a dirty mark so taps
+	-- reach the HUD batched, at most one RaidSync a second (sent marks the last second).
+	local taps: { [Player]: number }, result: string?, dirty, sent = {}, nil, false, -1
 
 	function self.state(at: number): { [string]: any }
 		local phase, secs = Rules.raid(config, at)
 		phase = if Rules.event(config, at, deps.placeId) then phase else "off"
-		return { phase = phase, left = secs, shields = #shields - broken, total = #shields }
+		-- The end card's word, until the next raid's warning.
+		local shown = if phase == "warn" then nil else result
+		return {
+			phase = phase,
+			left = secs,
+			shields = #shields - broken,
+			total = #shields,
+			result = shown,
+		}
 	end
 
-	local function publish(at: number)
-		if deps.publish then
-			local state = self.state(at)
-			for _, p in deps.players() do
-				deps.publish(p, state)
-			end
+	-- Who tapped most, best first (ties by name, so the order holds still between syncs).
+	local function ranked(): { Player }
+		local list = {}
+		for p in taps do
+			table.insert(list, p)
+		end
+		table.sort(list, function(a, b)
+			return if taps[a] ~= taps[b] then taps[a] > taps[b] else a.Name < b.Name
+		end)
+		return list
+	end
+
+	-- One RaidSync each: the shared state, the top of the party and the player's own rank.
+	local function send(players: { Player }, at: number)
+		local push = deps.publish
+		if not push then
+			return
+		end
+		local state, list, top = self.state(at), ranked(), {}
+		for i = 1, math.min(Raid.PARTY, #list) do
+			local p = list[i] :: any
+			top[i] = { name = p.DisplayName or p.Name, taps = taps[list[i]] }
+		end
+		state.party = top
+		for _, p in players do
+			local rank = table.find(list, p)
+			local mine = table.clone(state)
+			mine.me = if rank then { rank = rank, taps = taps[p] } else nil
+			push(p, mine)
 		end
 	end
 
+	local function publish(at: number)
+		dirty, sent = false, at
+		send(deps.players(), at)
+	end
+
+	-- A player who left drops off the party list (the win already skips them: no save).
+	function self.forget(player: Player)
+		taps[player], dirty = nil, true
+	end
+
+	-- A RaidSync for one player now (a late joiner sees the raid that is running).
+	function self.sync(player: Player, at: number)
+		send({ player }, at)
+	end
+
 	local function finish(won: boolean)
-		live = false
+		live, result, dirty = false, if won then "won" else "lost", true
 		local list = {}
 		for p in joined do
 			table.insert(list, p)
@@ -48,7 +100,7 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 			end
 		end
 		if deps.ended then
-			deps.ended(won, list)
+			deps.ended(won, list, taps)
 		end
 	end
 
@@ -58,6 +110,7 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 		local phase = self.state(at).phase
 		if phase == "on" and at // raid.every ~= window then
 			window, live, joined, shields, broken = at // raid.every, true, {}, {}, 0
+			taps, result = {}, nil
 			for _ = 1, Rules.raidShields(config, #deps.players()) do
 				table.insert(shields, { taps = 0, helpers = {} })
 			end
@@ -67,7 +120,7 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 		elseif phase ~= "on" and live then
 			finish(false)
 		end
-		if phase ~= lastPhase then
+		if phase ~= lastPhase or (dirty and at > sent) then
 			lastPhase = phase
 			publish(at)
 		end
@@ -93,10 +146,16 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 		if not joined[player] then
 			joined[player] = true
 			deps.pay(player, currency, raid.join)
+			if deps.joinedRaid then
+				deps.joinedRaid(player)
+			end
 		end
 		local hammer = dive and deps.canDive and deps.canDive(player)
+		local before = shield.taps
 		shield.taps = math.min(raid.taps, shield.taps + (if hammer then raid.dive else 1))
 		shield.helpers[player] = true
+		-- Contribution is the damage dealt, so a Hammer dive counts for what it hit.
+		taps[player], dirty = (taps[player] or 0) + shield.taps - before, true
 		if shield.taps >= raid.taps then
 			broken += 1
 			local helpers = {}
@@ -110,8 +169,8 @@ function Raid.new(config: any, Rules: any, deps: Deps)
 			if broken == #shields then
 				finish(true)
 			end
-			publish(at)
 		end
+		self.tick(at) -- publishes the batch when this second has not sent one yet
 		return true
 	end
 	return self
