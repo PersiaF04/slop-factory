@@ -79,9 +79,12 @@ local function clock(config: any, id: string, now: number, state: State): (boole
 		local phase, left = Rules.raid(config, now)
 		return phase == "on", if phase == "off" then left + (raid.warn or 0) else left
 	elseif id == "hurricane" then
-		local at, storm = state.hurricaneAt, Rules.hurricane(config)
-		if not storm or not at or Rules.hurricanePhase(config, at, now) == "over" then
-			return if storm then false else nil
+		local storm = Rules.hurricane(config)
+		local at: number = state.hurricaneAt or 0
+		if not storm then
+			return nil
+		elseif not state.hurricaneAt or Rules.hurricanePhase(config, at, now) == "over" then
+			return false
 		end
 		return now >= at, if now >= at then at + storm.lasts - now else at - now
 	elseif id == "dune" then
