@@ -1242,7 +1242,10 @@ end
 remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
 	if Rules.unlockZone(Config, economy, player, data, zoneId) then
 		questProgress(player, data, "unlockZone", 1)
-		onboarding.did(player, "Zone")
+		local first = Tour.firstZone(Config)
+		if first and zoneId == first.id then -- the zone the tour names, not any paid zone
+			onboarding.did(player, "Zone")
+		end
 	end
 end)
 

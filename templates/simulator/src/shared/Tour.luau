@@ -17,11 +17,15 @@ Tour.TEXT = table.freeze({
 	nextGoal = "Unlock %s",
 })
 
--- The first zone a player pays for, or nil when the spec has none.
-function Tour.firstZone(config: any): any?
+-- The `nth` zone a player pays for (default the first), or nil when the spec has fewer.
+function Tour.firstZone(config: any, nth: number?): any?
+	local left = nth or 1
 	for _, zone in config.zones do
 		if zone.cost > 0 then
-			return zone
+			left -= 1
+			if left == 0 then
+				return zone
+			end
 		end
 	end
 	return nil
@@ -42,15 +46,19 @@ function Tour.steps(config: any): { { id: string, hint: string } }
 	return steps
 end
 
-function Tour.nextGoal(config: any): string
-	local zone = config.zones[2] or config.zones[1]
-	return string.format(Tour.TEXT.nextGoal, zone.name)
+-- After the tour: the paid zone past the one it asked for, or no goal when there is none.
+function Tour.nextGoal(config: any): string?
+	local zone = Tour.firstZone(config, 2)
+	return zone and string.format(Tour.TEXT.nextGoal, zone.name)
 end
 
 -- The steps the save shows done already, in order; Onboarding ignores all but the current one,
 -- so passing each in turn catches a flow up. `equipped` is the count of equipped critters.
 function Tour.reached(config: any, data: any, equipped: number): { string }
 	local ids = {}
+	if (data.upgrade or 0) > 0 then -- bought before Train (a Daily claim can pay for it)
+		table.insert(ids, "Upgrade")
+	end
 	if (data.hatched or 0) > 0 then
 		table.insert(ids, "HatchEgg")
 	end

@@ -17,7 +17,9 @@ return function(t)
 		local free = { zones = { { id = "a", name = "A", cost = 0 } }, train = Config.train }
 		free.upgrade = Config.upgrade
 		t.expect(#Tour.steps(free) == 4, "no paid zone: no zone step")
-		t.expect(Tour.nextGoal(free) == "Unlock A")
+		t.expect(Tour.nextGoal(free) == nil, "no paid zone left to aim for: no goal")
+		local second = assert(Tour.firstZone(Config, 2), "Kite Rush has two paid zones")
+		t.expect(Tour.nextGoal(Config) == `Unlock {second.name}`, "never the zone just bought")
 	end)
 
 	t.test("the save catches the tour up, in order, without repeating a step", function()
@@ -25,6 +27,8 @@ return function(t)
 		t.expect(#Tour.reached(Config, { zones = {} }, 0) == 0, "a fresh save has done nothing")
 		local all = Tour.reached(Config, { hatched = 2, zones = { [zone.id] = true } }, 1)
 		t.expect(table.concat(all, " ") == "HatchEgg Equip Zone")
+		local early = Tour.reached(Config, { upgrade = 1, zones = {} }, 0)
+		t.expect(table.concat(early, " ") == "Upgrade", "an upgrade bought before Train counts")
 		local flow = Onboarding.new({ steps = Tour.steps(Config), nextGoal = "x" }, {
 			analytics = { custom = function() end, onboarding = function() end },
 			grant = function() end,
@@ -35,7 +39,7 @@ return function(t)
 			flow.did("p", id)
 		end
 		t.expect(flow.view("p").step == "Upgrade", "an early hatch waits for the upgrade")
-		flow.did("p", "Upgrade")
+		flow.did("p", early[1])
 		for _, id in all do
 			flow.did("p", id)
 		end
