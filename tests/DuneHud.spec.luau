@@ -11,7 +11,7 @@ local Theme = require("../templates/simulator/src/shared/Theme")
 
 local function rig()
 	local r = { fired = {}, taps = {}, spice = 1234, into = roblox.Instance.new("Folder") }
-	r.syncs, r.now, r.keys, r.worn, r.pointed = {}, 0, {}, {}, 0
+	r.syncs, r.now, r.keys, r.worn, r.pointed, r.hits = {}, 0, {}, {}, 0, {}
 	local remotes = {
 		WaitForChild = function(_, name)
 			return {
@@ -53,6 +53,9 @@ local function rig()
 		end,
 		surfaced = function()
 			r.pointed += 1
+		end,
+		hit = function(lost)
+			table.insert(r.hits, lost)
 		end,
 		wear = function(node, icon)
 			r.worn[node.Name] = icon
@@ -278,5 +281,16 @@ return function(t)
 			r.hud.tick()
 		end
 		t.expect(not notice.Visible, "then steps out")
+	end)
+	t.test("a ring pass that costs it HP fires the hit feedback with the HP lost", function()
+		local r = rig()
+		r.now = 1800 * 10 + 70
+		r.syncs.WurmSync({ phase = "erupt", hp = 36, max = 36 })
+		t.expect(#r.hits == 0, "surfacing is no hit")
+		r.syncs.WurmSync({ phase = "erupt", hp = 35, max = 36 })
+		r.syncs.WurmSync({ phase = "erupt", hp = 35, max = 36 })
+		t.expect(#r.hits == 1 and r.hits[1] == 1, "one hit of 1")
+		r.syncs.WurmSync({ phase = "defeated", hp = 0, max = 36 })
+		t.expect(#r.hits == 1, "the kill's outcome is not a ring hit")
 	end)
 end
