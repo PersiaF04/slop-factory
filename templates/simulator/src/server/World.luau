@@ -746,4 +746,169 @@ function World.race(config: any, MapKit: any, rbx: any, parent: any): any
 	}
 end
 
+-- The teaser island (#888, first 60 seconds): the first zone that costs Breeze floats above
+-- spawn as a small seeded grass island with a giant see-through gate naming the Breeze it
+-- needs, so a fresh player always sees the next buy. Decorative — travel is the Go button.
+World.NEXT_ISLAND = { y = 150, z = -160 } -- above the plaza, behind its back rim
+function World.nextIsland(config: any, MapKit: any, rbx: any, parent: any): any?
+	local next_ = nil -- the first zone a player still has to buy
+	for _, zone in config.zones or {} do
+		if (zone.cost or 0) > 0 then
+			next_ = zone
+			break
+		end
+	end
+	if not next_ then
+		return nil
+	end
+	local v, at = rbx.Vector3.new, rbx.CFrame.new
+	local random = MapKit.random(MapKit.seed(`{config.slug or config.name}/next-island`))
+	local root = rbx.Instance.new("Model")
+	root.Name, root.Parent = "NextIsland", parent
+	local base = World.shift(config, rbx) * at(0, World.NEXT_ISLAND.y, World.NEXT_ISLAND.z)
+	local function part(name: string, size: any, cf: any, rgb: { number }, mat: any): any
+		local p = rbx.Instance.new("Part")
+		p.Name, p.Anchored, p.Size, p.CFrame = name, true, size, cf
+		p.Color, p.Material = rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3]), mat
+		p.TopSurface, p.BottomSurface = rbx.Enum.SurfaceType.Smooth, rbx.Enum.SurfaceType.Smooth
+		p.Parent = root
+		return p
+	end
+	local function disc(name: string, diam: number, h: number, cf: any, rgb: { number }, mat: any)
+		-- A cylinder part lies on its X axis; quarter-turn it so the disc stands flat.
+		local p = part(name, v(h, diam, diam), cf * rbx.CFrame.Angles(0, 0, math.rad(90)), rgb, mat)
+		return p
+	end
+	local neon = { 140, 220, 255 }
+	disc("Ground", 44, 2, base, { 96, 172, 84 }, rbx.Enum.Material.Grass)
+	disc("Rim", 52, 1, base * at(0, -1.4, 0), { 72, 148, 66 }, rbx.Enum.Material.Grass)
+	disc("Rock", 30, 4, base * at(0, -4, 0), { 122, 106, 96 }, rbx.Enum.Material.Slate)
+	disc("Tip", 16, 6, base * at(0, -9, 0), { 122, 106, 96 }, rbx.Enum.Material.Slate) -- a stepped underside reads as floating
+	-- The gate: two glassy posts and a lintel, all see-through, across the island's crown.
+	for side = -1, 1, 2 do
+		local post = part(
+			`Post{side}`,
+			v(2.5, 22, 2.5),
+			base * at(side * 9, 12, 0),
+			neon,
+			rbx.Enum.Material.Neon
+		)
+		post.Transparency = 0.45
+	end
+	local lintel =
+		part("Lintel", v(22, 2.5, 2.5), base * at(0, 22, 0), neon, rbx.Enum.Material.Neon)
+	lintel.Transparency = 0.45
+	local sign =
+		part("GateSign", v(16, 4, 0.5), base * at(0, 26.5, 0), neon, rbx.Enum.Material.Neon)
+	sign.Transparency = 1 -- the words carry it; the slab just anchors the billboard
+	-- Seeded shards bobbing beside the island, so every game's teaser is its own shape.
+	for i = 1, 3 do
+		local shard = part(
+			`Shard{i}`,
+			v(4, 6, 4) * (0.7 + random() * 0.6),
+			base * at((random() - 0.5) * 40, -14 - random() * 6, (random() - 0.5) * 40),
+			{ 122, 106, 96 },
+			rbx.Enum.Material.Slate
+		)
+		shard.CanCollide = false
+	end
+	local gui = rbx.Instance.new("BillboardGui")
+	gui.Size, gui.StudsOffset, gui.MaxDistance =
+		rbx.UDim2.fromScale(16, 4), rbx.Vector3.new(0, 0, 0), 250
+	local text = rbx.Instance.new("TextLabel")
+	text.Size, text.BackgroundTransparency, text.TextScaled = rbx.UDim2.fromScale(1, 1), 1, true
+	text.Font, text.TextColor3, text.TextStrokeTransparency =
+		rbx.Enum.Font.FredokaOne, rbx.Color3.new(1, 1, 1), 0
+	text.Text = `{next_.name}: {next_.cost} {config.train.currency}`
+	text.Parent, gui.Parent = gui, sign
+	root:SetAttribute("Zone", next_.id)
+	return root
+end
+
+-- Fuse machine + Enchant altar (#888): a plaza prop per spec block, each carrying a
+-- ProximityPrompt named for the client panels — "FuseMachine" opens the fuse grid,
+-- "EnchantAltar" the altar; the panels trigger the prompt by name, no remote wires it.
+-- `text` is Rules.MACHINE_TEXT; absent blocks build nothing.
+function World.machines(config: any, rbx: any, parent: any, text: any): any?
+	local fuse, enchant = (config :: any).fuse, (config :: any).enchant
+	if not fuse and not enchant then
+		return nil
+	end
+	local v, at = rbx.Vector3.new, rbx.CFrame.new
+	local base = World.shift(config, rbx)
+	local root = rbx.Instance.new("Model")
+	root.Name, root.Parent = "Machines", parent
+	local function block(name: string, size: any, cf: any, rgb: { number }, mat: any): any
+		local p = rbx.Instance.new("Part")
+		p.Name, p.Anchored, p.Size, p.CFrame = name, true, size, cf
+		p.Color, p.Material = rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3]), mat
+		p.TopSurface, p.BottomSurface = rbx.Enum.SurfaceType.Smooth, rbx.Enum.SurfaceType.Smooth
+		p.Parent = root
+		return p
+	end
+	local function prompt(on: any, name: string, object: string, action: string)
+		local p = rbx.Instance.new("ProximityPrompt")
+		p.Name, p.ObjectText, p.ActionText = name, object, action
+		p.RequiresLineOfSight, p.MaxActivationDistance = false, 14
+		p.KeyboardKeyCode, p.GamepadKeyCode = rbx.Enum.KeyCode.E, rbx.Enum.KeyCode.ButtonX
+		-- Off until the client panel ships; the panel's mount flips Enabled on its prompt.
+		p.Enabled = false
+		p.Parent = on
+	end
+	-- The machine sits by the egg stand; the altar by the shop. Both face the plaza's heart.
+	if fuse then
+		local m = at(-18, 0, -12)
+		block(
+			"Base",
+			v(7, 3, 7),
+			base * m * at(0, 1.5, 0),
+			{ 96, 106, 128 },
+			rbx.Enum.Material.Metal
+		)
+		local drum = block(
+			"Drum",
+			v(5, 4, 5),
+			base * m * at(0, 5, 0) * rbx.CFrame.Angles(0, 0, math.rad(90)),
+			{ 140, 220, 255 },
+			rbx.Enum.Material.Neon
+		)
+		drum.Shape = rbx.Enum.PartType.Cylinder
+		block(
+			"Hopper",
+			v(3, 4, 3),
+			base * m * at(0, 7.5, -2),
+			{ 72, 82, 104 },
+			rbx.Enum.Material.Metal
+		)
+		prompt(drum, "FuseMachine", text.fuse, text.fuseGo)
+	end
+	if enchant then
+		local m = at(-18, 0, 12)
+		block(
+			"Dais",
+			v(8, 1, 8),
+			base * m * at(0, 0.5, 0),
+			{ 122, 106, 96 },
+			rbx.Enum.Material.Slate
+		)
+		block(
+			"Pillar",
+			v(2, 5, 2),
+			base * m * at(0, 3.5, 0),
+			{ 88, 96, 116 },
+			rbx.Enum.Material.Marble
+		)
+		local shard = block(
+			"Shard",
+			v(3, 5, 3),
+			base * m * at(0, 8, 0) * rbx.CFrame.Angles(0, math.rad(45), 0),
+			{ 170, 140, 255 },
+			rbx.Enum.Material.Neon
+		)
+		shard.Shape = rbx.Enum.PartType.Ball
+		prompt(shard, "EnchantAltar", text.enchant, text.enchantGo)
+	end
+	return root
+end
+
 return World

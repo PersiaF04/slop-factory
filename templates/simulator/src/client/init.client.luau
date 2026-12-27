@@ -1276,7 +1276,8 @@ for i, zone in Config.zones do
 			refreshEgg()
 		end)
 		item.name.Text = zone.name
-		item.what.Text = string.format(Rules.HUD_TEXT.perTap, tostring(1 + zone.bonus), currency)
+		-- Big multipliers read short (#975): x45, x1.6K, x1.6M.
+		item.what.Text = string.format(Rules.HUD_TEXT.perTap, Rules.times(1 + zone.bonus), currency)
 		zoneItems[zone.id] = { item = item, zone = zone }
 	end
 end
@@ -1384,10 +1385,10 @@ local function refreshRebirth(balance: number)
 		end
 	end
 	local n = player:GetAttribute("Rebirths") or 0
-	local per = Config.rebirth.bonusPerRebirth
 	local cost = math.floor(Config.rebirth.baseCost * Config.rebirth.growth ^ n)
-	infoRow(rebirthInfo, 1, "★", `{n} rebirths: x{1 + per * n} {currency}`, HUE.rebirth)
-	infoRow(rebirthInfo, 2, "🚀", `Next: x{1 + per * (n + 1)} {currency}`, HUE.goals)
+	local now, after = Rules.rebirthMultiplier(Config, n), Rules.rebirthMultiplier(Config, n + 1)
+	infoRow(rebirthInfo, 1, "★", `{n} rebirths: x{Rules.times(now)} {currency}`, HUE.rebirth)
+	infoRow(rebirthInfo, 2, "🚀", `Next: x{Rules.times(after)} {currency}`, HUE.goals)
 	infoRow(
 		rebirthInfo,
 		3,
@@ -1440,7 +1441,7 @@ local rebirthItem = itemRow(rebirthList, 10, HUE.rebirth, function()
 end)
 rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
 rebirthItem.what.Text =
-	`Start over with +{math.floor(Config.rebirth.bonusPerRebirth * 100)}% {currency}`
+	`Start over: x{1 + Config.rebirth.bonusPerRebirth} {currency}, again each rebirth`
 local seenLevel = player:GetAttribute("Upgrade") or 0
 local function refreshUpgrade()
 	local now = player:GetAttribute("Upgrade") or 0
@@ -1545,7 +1546,7 @@ local function showUnlock(zone: any)
 	unlockSeq += 1
 	local seq = unlockSeq
 	unlockName.Text =
-		string.format(Rules.HUD_TEXT.zoneName, zone.name, tostring(1 + (zone.bonus or 0)))
+		string.format(Rules.HUD_TEXT.zoneName, zone.name, Rules.times(1 + (zone.bonus or 0)))
 	unlock.Visible, unlockScale.Scale = true, 0
 	env.tweens
 		:Create(
@@ -1746,10 +1747,11 @@ if Config.social and Config.social.friendBonus then
 	friendChip.TextColor3 = Color3.new(1, 1, 1)
 	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, friendChip)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, friendChip)
-	local function refreshFriends()
+	local function refreshFriends(leaving: Player?)
 		local n = 0
 		for _, other in Players:GetPlayers() do
-			if other ~= player then
+			-- PlayerRemoving can fire before the roster drops: skip the leaver by name too.
+			if other ~= player and other ~= leaving then
 				local ok, isFriend = pcall(player.IsFriendsWith, player, other.UserId)
 				if ok and isFriend then
 					n += 1
@@ -1765,8 +1767,8 @@ if Config.social and Config.social.friendBonus then
 	Players.PlayerAdded:Connect(function()
 		task.spawn(refreshFriends)
 	end)
-	Players.PlayerRemoving:Connect(function()
-		task.spawn(refreshFriends)
+	Players.PlayerRemoving:Connect(function(leaving)
+		task.spawn(refreshFriends, leaving)
 	end)
 end
 -- Reveal for this player's hatch: rarity-coloured, and the rarer the pet the longer the
@@ -2529,6 +2531,19 @@ local function refreshPanel()
 			child:Destroy()
 		end
 	end
+	-- Index milestone buffs (#888): one row per milestone above the sets, its bar filling
+	-- with the player's distinct critter count.
+	local indexCount = Rules.indexCount(Config, { inventory = held })
+	for i, m in Rules.indexMilestones(Config, { inventory = held }) do
+		infoRow(
+			board,
+			i,
+			if m.hit then "✓" else "🎯",
+			Rules.indexMilestoneLine(Config, m, indexCount),
+			HUE.pets,
+			math.min(1, indexCount / m.at)
+		)
+	end
 	for n, set in StatusScreens.index(Rules.sets(Config), Rules.owned(held)) do
 		infoRow(
 			board,
@@ -2558,6 +2573,195 @@ remotes.InventorySync.OnClientEvent:Connect(function(synced)
 	refreshPanel()
 end)
 refreshPanel()
+
+-- Enchant altar (#888): the panel opens from the altar's "EnchantAltar" prompt (the world
+-- part places it). Top tiles pick the enchant, critter tiles below apply it through
+-- EnchantCritter — one enchant per critter, a second replaces it; paid in Wind Shards.
+if Config.enchant then
+	local Enchant = require(ReplicatedStorage.Simulator.Enchant)
+	local enchantRemote = remotes:WaitForChild("EnchantCritter") :: RemoteEvent
+	local altarCard, altarList = list(Enchant.TEXT.title, HUE.spin)
+	roots.enchant = altarCard
+	local enchantHue = { breeze = HUE.train, luck = HUE.goals, giant = HUE.rebirth }
+	local enchantName = {}
+	for _, enchant in Config.enchant.enchants do
+		enchantName[enchant.id] = enchant.name
+	end
+	local picked = Config.enchant.enchants[1] and Config.enchant.enchants[1].id
+	local pickBody = section(altarList, 1)
+	grid(pickBody)
+	local altarBody = section(altarList, 2)
+	grid(altarBody)
+	local function refreshAltar()
+		for _, body in { pickBody, altarBody } do
+			for _, child in body:GetChildren() do
+				if child:IsA("GuiObject") then
+					child:Destroy()
+				end
+			end
+		end
+		for i, enchant in Config.enchant.enchants do
+			tile(
+				pickBody,
+				i,
+				enchant.name,
+				Enchant.TEXT.cost:format(enchant.cost),
+				enchantHue[enchant.id] or HUE.spin,
+				picked == enchant.id,
+				function()
+					picked = enchant.id
+					refreshAltar()
+				end
+			)
+		end
+		local uids = {}
+		for uid in held do
+			table.insert(uids, uid)
+		end
+		table.sort(uids, function(a, b)
+			local ia, ib = held[a], held[b]
+			if ia.id ~= ib.id then
+				return ia.id < ib.id
+			end
+			return a < b
+		end)
+		for i, uid in uids do
+			local item = held[uid]
+			local pet = Rules.pet(Config, item.id)
+			tile(
+				altarBody,
+				i,
+				Rules.petName(Config, item.id),
+				enchantName[item.enchant] or "",
+				if pet
+					then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
+					else HUE.locked,
+				picked ~= nil,
+				picked ~= nil
+						and function()
+							enchantRemote:FireServer({ uid = uid, enchant = picked })
+						end
+					or nil
+			)
+		end
+	end
+	remotes.InventorySync.OnClientEvent:Connect(refreshAltar)
+	refreshAltar()
+	-- #1104 ships the prompt Enabled=false (a dead prompt until a client owns it);
+	-- enable ours wherever it streams in.
+	local function altarPromptOn(inst)
+		if inst:IsA("ProximityPrompt") and inst.Name == "EnchantAltar" then
+			inst.Enabled = true
+		end
+	end
+	for _, inst in workspace:GetDescendants() do
+		altarPromptOn(inst)
+	end
+	workspace.DescendantAdded:Connect(altarPromptOn)
+	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
+		if prompt.Name == "EnchantAltar" then
+			Panels.toggle(roots, "enchant")
+		end
+	end)
+end
+
+-- Fuse machine (#888): the panel opens from the machine's "FuseMachine" prompt (the world
+-- part places it). Tiles cover each owned critter's dupes toward a fuse set; a lit tile
+-- sends `fuse.count` uids on FuseCritter, and the server turns them into a form + shards.
+if Config.fuse then
+	local Fuse = require(ReplicatedStorage.Simulator.Fuse)
+	local fuseRemote = remotes:WaitForChild("FuseCritter") :: RemoteEvent
+	local fuseCard, fuseList = list(Fuse.TEXT.title, HUE.egg)
+	roots.fuse = fuseCard
+	local formOdds = {}
+	for _, form in Config.fuse.forms do
+		table.insert(formOdds, `{form.name} {math.floor(form.chance * 100)}%`)
+	end
+	infoRow(
+		fuseList,
+		0,
+		"⚙",
+		`{table.concat(formOdds, " · ")}  {Fuse.TEXT.shards:format(Config.fuse.shards)}`,
+		HUE.egg
+	)
+	infoRow(fuseList, 1, "🥚", Fuse.TEXT.need:format(Config.fuse.count), HUE.egg)
+	local fuseBody = section(fuseList, 2)
+	grid(fuseBody)
+	local function refreshFuse()
+		for _, child in fuseBody:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local sets = Fuse.fuseable(Config.fuse, { inventory = held })
+		local counts = {}
+		for _, item in held do
+			counts[item.id] = (counts[item.id] or 0) + 1
+		end
+		local ids = {}
+		for id in counts do
+			table.insert(ids, id)
+		end
+		table.sort(ids, function(a, b)
+			local na, nb = sets[a] or 0, sets[b] or 0
+			if na ~= nb then
+				return na > nb
+			end
+			if counts[a] ~= counts[b] then
+				return counts[a] > counts[b]
+			end
+			return a < b
+		end)
+		for i, id in ids do
+			local pet = Rules.pet(Config, id)
+			local can = (sets[id] or 0) > 0
+			tile(
+				fuseBody,
+				i,
+				Rules.petName(Config, id),
+				if can
+					then `x{sets[id]} ready`
+					else `{counts[id] % Config.fuse.count}/{Config.fuse.count}`,
+				if pet
+					then RewardFx.rarityColour(Config.collection.rarities, pet.rarity)
+					else HUE.locked,
+				can,
+				can
+						and function()
+							local uids = {}
+							for uid, item in held do
+								if item.id == id then
+									table.insert(uids, uid)
+									if #uids >= Config.fuse.count then
+										break
+									end
+								end
+							end
+							fuseRemote:FireServer(uids)
+						end
+					or nil
+			)
+		end
+	end
+	remotes.InventorySync.OnClientEvent:Connect(refreshFuse)
+	refreshFuse()
+	-- #1104 ships the prompt Enabled=false (a dead prompt until a client owns it);
+	-- enable ours wherever it streams in.
+	local function fusePromptOn(inst)
+		if inst:IsA("ProximityPrompt") and inst.Name == "FuseMachine" then
+			inst.Enabled = true
+		end
+	end
+	for _, inst in workspace:GetDescendants() do
+		fusePromptOn(inst)
+	end
+	workspace.DescendantAdded:Connect(fusePromptOn)
+	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
+		if prompt.Name == "FuseMachine" then
+			Panels.toggle(roots, "fuse")
+		end
+	end)
+end
 
 -- Breeze Rush (#846): the round's scores show in Roblox's player list (a Rush column the
 -- server adds), and RushSync brings a pop-up for everyone when it ends (bigger for the

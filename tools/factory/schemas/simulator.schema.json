@@ -10,7 +10,8 @@
     "publish": {
       "type": "object", "additionalProperties": false, "required": ["universeId", "devPlaceId", "livePlaceId"],
       "properties": { "universeId": { "type": "integer", "minimum": 1 }, "devPlaceId": { "type": "integer", "minimum": 1 }, "livePlaceId": { "type": "integer", "minimum": 1 },
-        "afkPlaceId": { "type": "integer", "minimum": 1, "$comment": "Kite Rush AFK (#972): a third place in the experience; absent = AFK mode off and the game unchanged" } }
+        "afkPlaceId": { "type": "integer", "minimum": 1, "$comment": "Kite Rush AFK (#972): a third place in the experience; absent = AFK mode off and the game unchanged" },
+        "eventPlaceIds": { "type": "object", "$comment": "Event places (#1017): an events[].place key -> its place id; a key left out or 0 shows the portal but never teleports" } }
     },
     "saveVersion": { "type": "integer", "minimum": 1 },
     "art": { "type": "object", "$comment": "Model asset ids by collectible or enemy id, written by factory art" },
@@ -400,6 +401,32 @@
               "properties": { "currency": { "type": "string" }, "amount": { "type": "integer", "minimum": 1 } }
             }
           }
+        }
+      }
+    },
+    "events": {
+      "$comment": "Further events (#1017), each played in its own place (`place` keys publish.eventPlaceIds): the event block's window, currency, kites, egg and quests, plus the place's own pieces (the Mega-Wurm boss, sand tremors).",
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "place", "name", "starts", "ends", "currency"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 }, "place": { "type": "string", "x-luaPattern": "^[a-z]+$" },
+          "name": { "type": "string", "minLength": 1 }, "starts": { "type": "integer", "minimum": 0 },
+          "ends": { "type": "integer", "minimum": 0 }, "currency": { "type": "string" }, "devAlways": { "type": "boolean" },
+          "earn": { "type": "object" }, "tremor": { "type": "object" },
+          "wurm": {
+            "type": "object", "additionalProperties": false, "required": ["every", "warn", "length"],
+            "properties": {
+              "every": { "type": "integer", "exclusiveMinimum": 0 }, "warn": { "type": "integer", "minimum": 0 },
+              "length": { "type": "integer", "exclusiveMinimum": 0 }, "hp": { "type": "integer", "minimum": 1 },
+              "perPlayer": { "type": "integer", "minimum": 0 }, "rings": { "type": "integer", "minimum": 1 },
+              "reach": { "type": "number", "exclusiveMinimum": 0 }, "cooldown": { "type": "number", "minimum": 0 },
+              "win": { "type": "integer", "minimum": 0 }, "winMinutes": { "type": "number", "minimum": 0 },
+              "perHit": { "type": "integer", "minimum": 0 }, "hitCap": { "type": "integer", "minimum": 0 },
+              "survive": { "type": "integer", "minimum": 0 }
+            }
+          },
+          "kites": { "type": "array" }, "egg": { "type": "object" }, "quests": { "type": "array" }
         }
       }
     },

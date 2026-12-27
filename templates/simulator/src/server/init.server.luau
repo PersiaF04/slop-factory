@@ -406,7 +406,8 @@ local live = LiveOps.start({
 
 -- One Train tap's gain for this player now, with every multiplier source.
 local function gainOf(player: Player, data: any, combo: number?): number
-	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+	local stack =
+		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
 	stack.combo = { Rules.comboBonus(combo) }
 	stack.event = Rules.eventBonuses(LiveEvents, os.time()) -- Gust Hour x2, weekends +50%
 	local liveBonuses: { number } = multipliers.event or {}
@@ -452,7 +453,12 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 		-- The trickle's "best zone and multiplier": the stack without combo/friend boosts,
 		-- which read live session state the island doesn't have.
 		gain = function(player, data)
-			local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+			local stack = Rules.stack(
+				Config,
+				data,
+				Rules.petBonuses(Config, inventory, data),
+				passBonus(player)
+			)
 			stack.event = Rules.eventBonuses(LiveEvents, os.time())
 			return Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
 		end,
@@ -587,6 +593,8 @@ task.spawn(function()
 				player:SetAttribute("Upgrade", saved.upgrade)
 				for _, egg in Rules.eggs(Config) do -- each egg's own pity meter
 					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
+					-- What a tap pays now: the shop card's price and affordability (#888)
+					player:SetAttribute(`EggCost_{egg.id}`, Rules.eggCost(Config, egg, saved))
 				end
 				Quests.progress(saved, "playMinutes", 1 / 60)
 				if Config.journey then -- counted every second; synced with the next batch
@@ -744,10 +752,7 @@ local function buy(
 		restricted,
 		hatcher.pool,
 		-- A chosen pet's direct price stays on the egg's full cost; only a roll is ever cheap.
-		if stormLuck
-			then 0
-			elseif choice then hatcher.egg.cost
-			else Rules.eggCost(Config, hatcher.egg, data),
+		if stormLuck then 0 else Rules.rollCost(Config, hatcher.egg, data, choice),
 		choice,
 		function()
 			local pity = hatcher.pity
@@ -781,7 +786,6 @@ local function buy(
 		lastFumble[player] = os.clock()
 		fumble:FireClient(player) -- funny fail: the egg wobbles and bonks, nothing is spent
 	elseif hatched then
-		data.hatched = (data.hatched or 0) + 1 -- ends the first-hatch price (Rules.eggCost)
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
 			Rules.afterRoll(Config, data, rolled.rarity, eggId)
 		end
@@ -1057,6 +1061,10 @@ local markers = ArtWorld.start(Config, artDeps, Players, task.spawn, function()
 	return Markers.anchors(World.anchors(Config, world))
 end)
 World.sky(Config, MapKit, rbx, game:GetService("Lighting"), workspace.Terrain)
+-- The next-buy teaser island floats above spawn (#888, first 60 seconds).
+World.nextIsland(Config, MapKit, rbx, world.root)
+-- The fuse machine and enchant altar props carry the prompts the client panels open on.
+World.machines(Config, rbx, world.root, Rules.MACHINE_TEXT)
 -- "Go AFK" (#972): when the spec names the island place, the cloud's pad offers the hop.
 -- publish.afkPlaceId is optional, so read it untyped (the CI sample Config lacks it).
 local afkPlaceId = Config.publish and (Config.publish :: any).afkPlaceId
@@ -1105,6 +1113,61 @@ remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, 
 		questProgress(player, data, "unlockZone", 1)
 	end
 end)
+
+-- Fuse machine (#888): `count` same-critter uids fuse into a form and pay Shards.
+-- Rules check, the server moves the save; the panel animates off FuseSync.
+-- `fuse` is optional in the spec, so read it untyped (the CI sample Config lacks it).
+local fuseSpec = (Config :: any).fuse
+if fuseSpec then
+	local fuseSync = Instance.new("RemoteEvent")
+	fuseSync.Name, fuseSync.Parent = "FuseSync", remotes
+	local uids = table.create(fuseSpec.count, "string(0,16)")
+	remote("FuseCritter", uids, function(player, data, ...)
+		local ok, form = Rules.fuseCritter(
+			Config,
+			economy,
+			inventory,
+			player,
+			data,
+			{ ... },
+			function()
+				return rng:NextNumber()
+			end,
+			function(uid)
+				return trades.escrowed(player, uid) -- an offered pet can't be consumed
+			end
+		)
+		if ok then
+			inventorySync:FireClient(player, data.inventory)
+			fuseSync:FireClient(player, { form = form, shards = fuseSpec.shards or 0 })
+		end
+	end)
+end
+
+-- Enchant altar (#888): one enchant per critter, charged in the fuse's Shards.
+local enchantSpec = (Config :: any).enchant
+if enchantSpec then
+	local enchantSync = Instance.new("RemoteEvent")
+	enchantSync.Name, enchantSync.Parent = "EnchantSync", remotes
+	local enchantIds = {}
+	for _, enchant in enchantSpec.enchants do
+		table.insert(enchantIds, enchant.id)
+	end
+	remote(
+		"EnchantCritter",
+		{ "string(0,16)", `enum({table.concat(enchantIds, "|")})` },
+		function(player, data, uid, enchantId)
+			if
+				Rules.enchantCritter(Config, economy, player, data, uid, enchantId, function(u)
+					return trades.escrowed(player, u) -- an offered pet can't be stamped
+				end)
+			then
+				inventorySync:FireClient(player, data.inventory)
+				enchantSync:FireClient(player, { enchant = enchantId })
+			end
+		end
+	)
+end
 
 -- A hand-built map in Workspace (games/<slug>/map/*.rbxm) tags its own Spawn and ZoneSpawn
 -- parts (`zone` attribute): Go lands on its islands, not the primitive pads, and players
@@ -1209,6 +1272,7 @@ end
 -- A bridge from the arcade plaza to the map's hub: head for the hub's spawns and stop at the
 -- first walkable ground the map has under that line (level with the plaza, not a lower rim),
 -- so it meets the hub whatever the map's shape.
+local bridgeFoot: CFrame? = nil -- the bridge's plaza end, facing the hub (the Sand-Portal's spot)
 if hasArcade and mapped("Spawn") then
 	local sum, count = Vector3.zero, 0
 	for _, item in CollectionService:GetTagged("Spawn") do
@@ -1230,6 +1294,7 @@ if hasArcade and mapped("Spawn") then
 		)
 		if hit and hit.Position.Y > from.Y - 3 then
 			local start, finish = from + toward * (World.PLAZA / 2 - 2), from + toward * (step + 6)
+			bridgeFoot = CFrame.lookAt(start, start + toward)
 			local bridge = Instance.new("Part")
 			bridge.Name, bridge.Anchored, bridge.Material =
 				"ArcadeBridge", true, Enum.Material.WoodPlanks
@@ -1261,6 +1326,34 @@ if hasArcade and mapped("Spawn") then
 			break
 		end
 	end
+end
+
+-- The Swirling Sand-Portal (#1017): beside the bridge foot while the dune event runs; it hops to
+-- the event place once publish.eventPlaceIds.dune is set (read untyped: the CI stub lacks it).
+local duneView = Rules.eventView(Config, "dune")
+local portalFloor = hasArcade and world.root.Plaza.Floor
+local portalAt = bridgeFoot
+	or (portalFloor and CFrame.new(portalFloor.Position + Vector3.yAxis * portalFloor.Size.Y / 2))
+if duneView and portalAt then
+	local portal = require(script.SandPortal).start({
+		rbx = rbx,
+		on = function()
+			return (Rules.event(duneView, os.time(), game.PlaceId))
+		end,
+		placeId = Rules.eventPlaceId(Config :: any, "dune"),
+		teleport = function(placeId, player)
+			game:GetService("TeleportService"):TeleportAsync(placeId, player)
+		end,
+		playerOf = function(hit)
+			return Players:GetPlayerFromCharacter(hit.Parent)
+		end,
+	}, portalAt * CFrame.new(16, 0, -10), world.root, Rules.DUNE_TEXT, os.clock)
+	task.spawn(function()
+		while true do
+			task.wait(5)
+			portal.refresh()
+		end
+	end)
 end
 
 -- Patchwork Sky (#981): while the event is on, the map's islands tilt and get stitched.
@@ -1779,6 +1872,9 @@ local milestones = Milestones.start({
 remote("Upgrade", {}, function(player, data)
 	if Rules.buyUpgrade(Config, economy, player, data) then
 		onboarding.did(player, "Upgrade")
+		if (data.hatched or 0) > 0 then -- hatched before upgrading: never ask for it again
+			onboarding.did(player, "HatchEgg")
+		end
 	end
 end)
 
@@ -1955,7 +2051,8 @@ local function onPlayerAdded(player: Player)
 	showPets(player, data)
 	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
 	local now, currency = os.time(), Config.train.currency
-	local stack = Rules.stack(Config, data, inventory:bonuses(data), passBonus(player))
+	local stack =
+		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
 	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
 	-- An AFK Cloud pot banked when the idle kick (or a crash) cut the session joins the
 	-- away payout: "While you were away: +X Breeze" covers both (#888).

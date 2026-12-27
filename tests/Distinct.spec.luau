@@ -66,6 +66,7 @@ return function(t)
 		other.social = nil -- its own game, not kite-rush's social numbers
 		other.quests = nil -- nor its quest pools
 		other.event = nil -- nor its weekend event
+		other.events = nil -- nor its place events (#1017)
 		t.expect(Distinct.score(other, load("kite-rush")) < Distinct.LIMIT / 2)
 	end)
 
