@@ -1475,6 +1475,14 @@ for i, zone in Config.zones do
 		zoneItems[zone.id] = { item = item, zone = zone }
 	end
 end
+-- #1181: a zone map flight, or a respawn at the hub, moves the shop's egg with you.
+player:GetAttributeChangedSignal("Zone"):Connect(function()
+	local here = player:GetAttribute("Zone") or Config.zones[1].id
+	for i, zone in Config.zones do
+		zoneIndex = if zone.id == here then i else zoneIndex
+	end
+	refreshEgg()
+end)
 -- Pass rows (2026-12-26): Zone Warp lists every unlocked zone to warp to; Auto Hatch toggles
 -- the server hatching the shown egg. Owners only; the server checks the pass and the zone.
 do -- scoped: frees top-level local registers (Luau allows 200)
@@ -2188,6 +2196,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					seen.pets[item.id], seen.hatched = true, seen.hatched + 1
 				end
 				seen.full, seen.egg = seen.hatched >= Config.inventory.capacity, currentEgg()
+				seen.eggCost = player:GetAttribute(`EggCost_{seen.egg.id}`) -- the first-hatch price too
 				rail.queue = Rules.goals(Config, seen) -- the Goals board reads the whole queue
 				local shown = GoalRail.step(rail, rail.queue, 0.1)
 				railShown = shown
@@ -2271,11 +2280,16 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			paintGoals()
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
-		-- Stamps are noted while the card is shut; it repaints only while open.
+		-- Stamps are noted while the card is shut; it repaints only while open. An egg goal is
+		-- stamped when the save's hatch count rises, not when a gift critter moves its id on.
 		task.spawn(function()
+			local hatchedWas: number? = nil
 			while true do
 				task.wait(0.25)
-				Board.track(tracked, rail.queue or {})
+				local hatched = player:GetAttribute("Hatched")
+				local rose = if hatched and hatchedWas then hatched - hatchedWas else 0
+				hatchedWas = hatched or hatchedWas
+				Board.track(tracked, rail.queue or {}, { egg = rose })
 				if goalsCard.Visible then
 					paintGoals()
 				end
@@ -2779,9 +2793,32 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end
 			renderJourney()
 		end)
+		local map: any = nil -- #1181: Journey opens the zone map (built on first open)
 		button(Rules.HUD_TEXT.journey, Slots.journeyButton, function()
-			Panels.toggle(roots, "journey")
-			renderJourney()
+			map = map
+				or require(script.ui.JourneyMap).mount({
+					config = Config,
+					rules = Rules,
+					map = require(ReplicatedStorage.Simulator.ZoneMap),
+					theme = require(ReplicatedStorage.Simulator.Theme),
+					env = env,
+					phone = Device.read().smallScreen,
+					pad = Device.read().gamepad,
+					player = player,
+					remotes = remotes,
+					place = function(card)
+						Fit.apply(card, Slots.panel)
+					end,
+					have = function()
+						return have(Config.train.currency)
+					end,
+					roots = roots,
+					onRewards = function()
+						Panels.toggle(roots, "journey")
+						renderJourney()
+					end,
+				})
+			Panels.toggle(roots, "map")
 		end, HUE.zone)
 		renderJourney()
 	end
