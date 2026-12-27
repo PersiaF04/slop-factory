@@ -188,6 +188,22 @@ local env = {
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
+	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
+	camera = require(script.ui.CameraFx).new({
+		motion = motion,
+		camera = function()
+			return workspace.CurrentCamera
+		end,
+		bind = function(name, fn)
+			game:GetService("RunService")
+				:BindToRenderStep(name, Enum.RenderPriority.Camera.Value + 1, fn)
+		end,
+		unbind = function(name)
+			game:GetService("RunService"):UnbindFromRenderStep(name)
+		end,
+		noise = math.noise,
+		angles = CFrame.Angles,
+	}),
 	fx = require(script.ui.FxPool).new({
 		Instance = Instance,
 		motion = motion,
