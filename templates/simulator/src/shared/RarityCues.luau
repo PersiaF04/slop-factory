@@ -12,10 +12,12 @@ local RarityCues = {}
 
 RarityCues.ALPHA = 0.3 -- how dark a stripe lays over the chip (its ink's opacity)
 
+export type Layer = { rotation: number, bands: number }
+
 -- Stripe layers per tier: rotation in degrees, bands across the chip (at most 4: a UIGradient
 -- holds 20 keypoints). Plain, then one diagonal, then a crossed plaid, then a square check.
 RarityCues.PATTERNS = table.freeze({
-	table.freeze({}),
+	table.freeze({} :: { Layer }), -- typed, so the plain tier's empty list says what it holds
 	table.freeze({ table.freeze({ rotation = 45, bands = 3 }) }),
 	table.freeze({
 		table.freeze({ rotation = 45, bands = 3 }),
