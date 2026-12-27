@@ -13,7 +13,12 @@ local function store(get: () -> any): any
 	local function unavailable()
 		error("DataStores unavailable in an unpublished place", 2)
 	end
-	return { GetAsync = unavailable, SetAsync = unavailable, GetSortedAsync = unavailable }
+	return {
+		GetAsync = unavailable,
+		SetAsync = unavailable,
+		UpdateAsync = unavailable,
+		GetSortedAsync = unavailable,
+	}
 end
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
@@ -688,7 +693,6 @@ task.spawn(function()
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
-				player:SetAttribute("Hatched", saved.hatched or 0) -- the Goals board's egg stamps
 				for _, node in PerkTree.nodes(Config) do -- the perk tree's levels (#1179), for display
 					player:SetAttribute(`Perk_{node.id}`, PerkTree.level(saved, node))
 				end
@@ -896,6 +900,8 @@ local function buy(
 	elseif hatched then
 		if rolled then -- a chosen pet bought outright is not a roll: pity only counts rolls
 			Rules.afterRoll(Config, data, rolled.rarity, eggId)
+			-- Display: each egg roll tags "<egg>:<count>", and the Goals board stamps that egg.
+			player:SetAttribute("HatchedEgg", `{eggId}:{data.hatched or 0}`)
 		end
 		-- Social proof: every client's banner hears about a pull rarer than the commonest.
 		require(script.RarePulls).announce(

@@ -197,6 +197,7 @@ local env = {
 	layers = layers,
 	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
+	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
 	shop = nil :: any, -- client/ui/ShopPanel and ShopCard: the tabbed Shop (#1176)
@@ -1400,7 +1401,7 @@ if kiteModule then
 		Panels.toggle(roots, "kites")
 	end)
 end
-button("Critters", Slots.petsButton, function()
+env.critters = button("Critters", Slots.petsButton, function()
 	Panels.toggle(roots, "pets")
 end, HUE.pets)
 local shopActions = section(shop, 1)
@@ -1806,7 +1807,8 @@ refreshPrices = function()
 		)}%`
 	price(upgradeItem, Rules.upgradeCost(Config, player:GetAttribute("Upgrade") or 0), balance)
 	local shownEgg = currentEgg()
-	price(eggItem, shownEgg.cost, have(shownEgg.currency or Config.egg.currency))
+	local eggCost = player:GetAttribute(`EggCost_{shownEgg.id}`) or shownEgg.cost -- first-hatch price
+	price(eggItem, eggCost, have(shownEgg.currency or Config.egg.currency))
 	for _, z in zoneItems do -- owned says Go; a zone the server wants rebirths for is locked
 		z.item.card({
 			cost = z.zone.cost,
@@ -1889,7 +1891,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			loaded = true
 		end)
 		player.AttributeChanged:Connect(function(name)
-			if name:sub(1, 5) == "Zone_" or name == "Rebirths" then
+			if name:sub(1, 5) == "Zone_" or name == "Rebirths" or name:sub(1, 8) == "EggCost_" then
 				refreshPrices()
 			end
 			if name:sub(1, 5) == "Zone_" and player:GetAttribute(name) == true then
@@ -2406,15 +2408,23 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
 		-- Stamps are noted while the card is shut; it repaints only while open. An egg goal is
-		-- stamped when the save's hatch count rises, not when a gift critter moves its id on.
+		-- stamped when the server tags a hatch (HatchedEgg = "<egg>:<count>", new each hatch and
+		-- unset on join), never when a gift critter moves its id on. It names the egg that
+		-- hatched, since Auto Hatch can keep opening another zone's.
 		task.spawn(function()
-			local hatchedWas: number? = nil
+			local seenHatch: string? = nil
 			while true do
 				task.wait(0.25)
-				local hatched = player:GetAttribute("Hatched")
-				local rose = if hatched and hatchedWas then hatched - hatchedWas else 0
-				hatchedWas = hatched or hatchedWas
-				Board.track(tracked, rail.queue or {}, { egg = rose })
+				local hatch, reported = player:GetAttribute("HatchedEgg"), {}
+				if type(hatch) == "string" and hatch ~= seenHatch then
+					seenHatch = hatch
+					for _, eggDef in Rules.eggs(Config) do
+						if eggDef.id == string.match(hatch, "^(.*):%d+$") then
+							reported.egg = string.format(Rules.GOAL_TEXT.egg, eggDef.name)
+						end
+					end
+				end
+				Board.track(tracked, rail.queue or {}, reported)
 				if goalsCard.Visible then
 					paintGoals()
 				end
@@ -4214,6 +4224,47 @@ end
 
 local hint = Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- first-minute hints
 dress(hint, HUE.train)
+require(script.ui.TourPointer).mount(env, { -- the first-time tour's paper hand (#1213)
+	hint = hint,
+	cards = { shop = shopCard, pets = petsCard },
+	watch = { pets },
+	skip = function()
+		remotes.SkipTour:FireServer()
+	end,
+	targets = {
+		train = function()
+			return trainButton
+		end,
+		shop = function()
+			return shopButton
+		end,
+		pets = function()
+			return env.critters
+		end,
+		upgrade = function()
+			return upgrade
+		end,
+		egg = function()
+			return egg
+		end,
+		pet = function() -- the first critter not yet equipped (refreshPets orders them 1)
+			for _, cell in pets:GetChildren() do
+				if cell:IsA("TextButton") and cell.LayoutOrder == 1 then
+					return cell
+				end
+			end
+			return nil
+		end,
+		zone = function() -- zoneItems holds the paid zones: the first in spec order
+			for _, paid in Config.zones do
+				if zoneItems[paid.id] then
+					return zoneItems[paid.id].item.buy
+				end
+			end
+			return nil
+		end,
+	},
+})
 -- The Goal hints setting hides the goal rail and hint line; unparenting keeps their own
 -- updates from showing them again.
 applyHints = function()
