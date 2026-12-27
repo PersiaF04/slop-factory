@@ -908,12 +908,13 @@ end
 local trainButton = button("Train", Slots.train, function()
 	if not Config.train.gust then -- Gust Riding pulls instead (below)
 		remotes.Train:FireServer()
+		env.tapWind.tap() -- the swoosh and the kite's tug (#1137); the gain pops below
 	end
 	if (player:GetAttribute("RushAura") or 0) > workspace:GetServerTimeNow() then
 		sfx.play("rushTap") -- the rush winner's goofy tap (#846)
 	end
 end, HUE.train, true) -- silent: players tap Train nonstop
--- Every tap feels like wind (#1137): the gain pops at the tap, the counter pulses; client-only.
+-- Every tap feels like wind (#1137): pop at the tap, counter pulse, kite tug; client-only.
 env.tapWind = require(script.ui.TapWind).mount(env, {
 	button = trainButton,
 	counter = pillFrames[Config.train.currency],
