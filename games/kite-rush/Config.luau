@@ -1261,6 +1261,7 @@ return {
 	slug = "kite-rush",
 	social = {
 		friendBonus = { maxFriends = 3, perFriend = 0.1 },
+		groupReward = { amount = 25, currency = "Gems" },
 		invites = {
 			currency = "Gems",
 			inviteeReward = 25,
