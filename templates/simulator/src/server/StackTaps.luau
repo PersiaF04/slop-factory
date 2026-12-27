@@ -32,7 +32,7 @@ function StackTaps.new(deps: Deps)
 		if not place then
 			return false
 		end
-		local mine = last[player] or {}
+		local mine: { [string]: number } = last[player] or {}
 		last[player] = mine
 		local now = deps.clock()
 		if mine[tile] and now - mine[tile] < StackTaps.COOLDOWN then

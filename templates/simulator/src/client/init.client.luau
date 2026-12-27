@@ -2567,6 +2567,53 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end,
 		})
 		board.frame.Parent = goalsList
+		-- Achievements (#1201): the toast on the FX layer and the log page under the board, both
+		-- from the server's AchievementSync (its stamp map, and the ids new since the last one).
+		local paintLog = (function() -- its own function: no main-chunk registers (#1157)
+			local Achievements = require(ReplicatedStorage.Simulator.Achievements)
+			local tokens, phone =
+				require(ReplicatedStorage.Simulator.Theme), Device.read().smallScreen
+			local rbx = setmetatable({
+				NumberSequence = NumberSequence,
+				NumberSequenceKeypoint = NumberSequenceKeypoint,
+			}, { __index = env.rbx })
+			local log = require(script.ui.AchievementLog).new(
+				{ rbx = rbx, motion = motion, theme = tokens, phone = phone },
+				{ config = Config, rules = Achievements }
+			)
+			log.frame.Parent = goalsList
+			local card = require(script.ui.AchievementCard).new(
+				{ rbx = rbx, motion = motion },
+				{ theme = tokens, rules = Achievements, phone = phone }
+			)
+			card.root.Parent = layers.get("FX")
+			Fit.apply(card.root, Slots.achievement)
+			local toast = require(script.ui.AchievementToast).new({
+				delay = task.delay,
+				chime = function()
+					sfx.play("newKite")
+				end,
+				blocked = function() -- the level-up card holds the screen first
+					local levelUp = layers.get("FX"):FindFirstChild("LevelUp") :: GuiObject?
+					return levelUp ~= nil and levelUp.Visible
+				end,
+			}, card, { rules = Achievements, list = Achievements.list(Config) })
+			local earned: { [string]: number } = {}
+			local function repaint()
+				log.render(earned)
+			end
+			remotes:WaitForChild("AchievementSync").OnClientEvent:Connect(function(map, new)
+				if type(map) ~= "table" or type(new) ~= "table" then
+					return
+				end
+				earned = map
+				toast.push(new)
+				if goalsCard.Visible then
+					repaint()
+				end
+			end)
+			return repaint
+		end)()
 		local function paintGoals()
 			local stats = player:FindFirstChild("leaderstats")
 			local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
@@ -2584,6 +2631,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end
 		button(Rules.SESSION.button, Slots.sessionButton, function()
 			paintGoals()
+			paintLog()
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
 		-- Stamps are noted while the card is shut; it repaints only while open. An egg goal is

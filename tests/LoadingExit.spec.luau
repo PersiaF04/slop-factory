@@ -1,4 +1,4 @@
--- LoadingExit (#1427): Tap to play and the Skip timing.
+-- LoadingExit (#1427): Tap to play, the Skip timing and the exit style.
 local roblox = require("@lune/roblox")
 local LoadingExit = require("../templates/simulator/src/first/LoadingExit")
 local Loading = require("../templates/simulator/src/first/Loading")
@@ -39,10 +39,22 @@ return function(t)
 		t.expect(not LoadingExit.skipShown(at + 1, "ready"), "Tap to play replaces it")
 	end)
 
-	t.test("the screen has a hidden Tap to play", function()
+	t.test("reduced motion gets the plain cross-fade, everyone else the wipe", function()
+		t.expect(LoadingExit.style(true) == "fade" and LoadingExit.style(false) == "wipe")
+	end)
+
+	t.test("the screen has a hidden Tap to play and torn teeth on the sky's edge", function()
 		local s = Loading.build(roblox, "Kite Rush", Loading.TIPS[1])
 		t.expect(s.play.Parent == s.card and not s.play.Visible, "hidden until ready")
 		t.expect(s.play.Text == Loading.TEXT.play, "its words come from TEXT")
 		t.expect(s.play.Size.X.Offset >= 44 and s.play.Size.Y.Offset >= 44, "a 44 pt target")
+		t.expect(#s.teeth == LoadingExit.TEETH, "one Frame per tooth")
+		for _, tooth in s.teeth do
+			t.expect(
+				tooth.Parent.Name == "Sky" and tooth.Position.X.Scale == 1,
+				"on the sky's edge"
+			)
+			t.expect(not tooth.Visible, "hidden until the wipe")
+		end
 	end)
 end

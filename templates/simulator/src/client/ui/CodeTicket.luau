@@ -1,12 +1,16 @@
 --!strict
 -- CodeTicket (#1211): the Codes panel's paper ticket: an accent stub with the codes medallion,
--- a tear line, the code box and Redeem. The line says what the reply (CodeDesk.verdict) means
--- and the medallion bumps or wobbles. One request at a time; the server decides rewards.
+-- a tear line, the code box and Redeem. The reply (CodeDesk.verdict) slams a rubber stamp on
+-- it, green Redeemed with confetti into the medallion or red Void with a wobble, and the line
+-- says why. One request at a time; the server decides rewards.
 -- `bind(inst, signal, fn)` connects a signal ("Text" is the box's) and returns a disconnect.
 local IconArt = require("./IconArt")
 local PaperKit = require("./PaperKit")
 
 local CodeTicket = {}
+
+CodeTicket.CONFETTI = 6 -- paper discs a redeemed code flies in (FxPool caps coins at 8)
+CodeTicket.TILT = -12 -- the stamp's slant in degrees
 
 export type Options = {
 	desk: any, -- shared/CodeDesk
@@ -17,7 +21,12 @@ export type Options = {
 	spawn: (fn: () -> ()) -> (),
 }
 
--- env: rbx, theme, motion and phone, as init.client's env carries them.
+-- The stamp's ink for a verdict tone: the tone deepened toward ink, so it reads on paper.
+function CodeTicket.ink(theme: any, tone: string): string
+	return theme.mix(theme.base[tone], theme.base.ink, 0.35)
+end
+
+-- env: rbx, theme, motion, fx and phone, as init.client's env carries them.
 function CodeTicket.new(env: any, o: Options)
 	local r, theme, motion, desk = env.rbx, env.theme, env.motion, o.desk
 	local T, K, UDim2, Vector2 = desk.TEXT, theme.base, r.UDim2, r.Vector2
@@ -71,7 +80,31 @@ function CodeTicket.new(env: any, o: Options)
 	k.at(line, 0, 1, 0.26, 0, 0.9, 0)
 	words(line, "body", "paper")
 
+	local stamp = k.label(frame, "heading", K.close)
+	stamp.Name, stamp.Visible, stamp.Rotation, stamp.ZIndex = "Stamp", false, CodeTicket.TILT, 3
+	stamp.Size = UDim2.fromScale(0.5, 0.36)
+	k.at(stamp, 0.5, 0.5, 0.6, 0, 0.5, 0)
+	k.corner(stamp, theme.radius.small)
+	local ink = rim(stamp, theme.stroke.bold)
+
 	local busy = false
+	local function slam(v: any) -- the stamp lands on Motion's open (0.85 -> 1; at once if reduced)
+		local tone = k.hex(CodeTicket.ink(theme, v.tone))
+		stamp.Text = if v.ok then T.stampOk else T.stampNo
+		stamp.TextColor3, ink.Color, stamp.Visible = tone, tone, true
+		motion.open(stamp)
+		if not v.ok then
+			medal.wobble()
+			return
+		end
+		motion.scale(frame, "pulse")
+		local fx = env.fx
+		fx.coins(fx.centre(stamp), fx.centre(medal.frame), {
+			count = CodeTicket.CONFETTI,
+			disc = K.premium,
+			done = medal.bump,
+		})
+	end
 	local function submit()
 		local code = desk.clean(box.Text)
 		if busy then
@@ -81,7 +114,7 @@ function CodeTicket.new(env: any, o: Options)
 			medal.wobble()
 			return
 		end
-		busy, line.Text = true, T.wait
+		busy, line.Text, stamp.Visible = true, T.wait, false
 		o.spawn(function()
 			local v = desk.verdict(o.redeem(code))
 			local prize = v.ok and desk.prize(o.config, v.reward)
@@ -89,11 +122,7 @@ function CodeTicket.new(env: any, o: Options)
 			if v.ok then
 				box.Text = ""
 			end
-			if v.ok then
-				medal.bump()
-			else
-				medal.wobble()
-			end
+			slam(v)
 		end)
 	end
 	local function on(gui: any, signal: string, fn: (...any) -> ())
