@@ -1,0 +1,190 @@
+--!strict
+-- Kite Rush's paper-cut icon set (#1194): original art drawn from Frames, no emoji and no image
+-- assets. Each icon is a round medallion (`chit`, a Theme.base token) with paper shapes laid on
+-- it in its Scale (0..1, centre anchored): `r` is Rotation in degrees, `round` a pill or oval,
+-- `tone` the Theme.base token the shape is cut from. Pure, so a spec keeps every shape on its
+-- coin; client/ui/IconArt turns one into Frames. Tones are token names, not colours, so an
+-- event theme (Theme.event) recolours the whole set.
+local Icons = {}
+
+export type Piece = {
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	r: number,
+	tone: string,
+	round: boolean?,
+}
+export type Art = { chit: string, pieces: { Piece } }
+
+local function p(
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	r: number,
+	tone: string,
+	round: boolean?
+): Piece
+	return table.freeze({ x = x, y = y, w = w, h = h, r = r, tone = tone, round = round })
+end
+local function art(chit: string, pieces: { Piece }): Art
+	return table.freeze({ chit = chit, pieces = table.freeze(pieces) })
+end
+
+Icons.ART = {
+	breeze = art("sky", { -- three wind streaks and a leaf riding them
+		p(0.44, 0.33, 0.46, 0.1, 0, "paper", true),
+		p(0.54, 0.5, 0.6, 0.1, 0, "paper", true),
+		p(0.42, 0.67, 0.4, 0.1, 0, "paper", true),
+		p(0.71, 0.68, 0.22, 0.12, -35, "buy", true),
+		p(0.71, 0.68, 0.16, 0.03, -35, "ink"),
+	}),
+	gems = art("skyDeep", { -- a cut gem: crown band, faceted body, a glint
+		p(0.5, 0.56, 0.38, 0.38, 45, "sky"),
+		p(0.5, 0.4, 0.5, 0.12, 0, "sky"),
+		p(0.5, 0.47, 0.5, 0.04, 0, "ink"),
+		p(0.5, 0.6, 0.12, 0.12, 45, "chalk"),
+	}),
+	static = art("premium", { -- a zigzag bolt
+		p(0.51, 0.32, 0.14, 0.42, 31, "ink"),
+		p(0.5, 0.5, 0.3, 0.12, 0, "ink"),
+		p(0.49, 0.68, 0.14, 0.42, 31, "ink"),
+	}),
+	shards = art("sky", { -- a crystal cluster with a glint on the tallest
+		p(0.5, 0.48, 0.16, 0.56, 6, "skyDeep"),
+		p(0.32, 0.6, 0.12, 0.34, -20, "skyDeep"),
+		p(0.68, 0.62, 0.12, 0.3, 22, "skyDeep"),
+		p(0.47, 0.38, 0.04, 0.2, 6, "chalk"),
+	}),
+	spice = art("paper", { -- a chilli with its green cap and stem
+		p(0.47, 0.57, 0.24, 0.52, 32, "close", true),
+		p(0.6, 0.35, 0.2, 0.09, 32, "buy", true),
+		p(0.64, 0.26, 0.06, 0.14, 20, "buy"),
+		p(0.44, 0.54, 0.05, 0.22, 32, "chalk", true),
+	}),
+	coin = art("premium", { -- any other currency: a stamped paper coin
+		p(0.5, 0.5, 0.56, 0.56, 0, "paper", true),
+		p(0.5, 0.5, 0.36, 0.36, 0, "kraft", true),
+		p(0.5, 0.5, 0.08, 0.24, 0, "paper"),
+	}),
+	-- Menu buttons: one per HUD control, keyed as Icons.MENU names them.
+	shop = art("buy", { -- a paper shopping bag with a folded lip and rope handles
+		p(0.5, 0.6, 0.5, 0.42, 0, "paper"),
+		p(0.5, 0.43, 0.5, 0.07, 0, "kraft"),
+		p(0.4, 0.33, 0.06, 0.18, 0, "ink"),
+		p(0.6, 0.33, 0.06, 0.18, 0, "ink"),
+		p(0.5, 0.25, 0.26, 0.06, 0, "ink", true),
+	}),
+	index = art("accent", { -- a critter's paw print
+		p(0.5, 0.62, 0.36, 0.28, 0, "paper", true),
+		p(0.3, 0.42, 0.13, 0.16, -20, "paper", true),
+		p(0.43, 0.32, 0.13, 0.16, -6, "paper", true),
+		p(0.57, 0.32, 0.13, 0.16, 6, "paper", true),
+		p(0.7, 0.42, 0.13, 0.16, 20, "paper", true),
+	}),
+	spin = art("premium", { -- the prize wheel: rim, three spokes, hub and pointer
+		p(0.5, 0.52, 0.62, 0.62, 0, "paper", true),
+		p(0.5, 0.52, 0.56, 0.06, 0, "close"),
+		p(0.5, 0.52, 0.56, 0.06, 60, "close"),
+		p(0.5, 0.52, 0.56, 0.06, -60, "close"),
+		p(0.5, 0.52, 0.14, 0.14, 0, "ink", true),
+		p(0.5, 0.2, 0.1, 0.1, 45, "ink"),
+	}),
+	settings = art("skyDeep", { -- a gear: four teeth bars, the wheel, its axle hole
+		p(0.5, 0.5, 0.64, 0.14, 0, "paper"),
+		p(0.5, 0.5, 0.64, 0.14, 45, "paper"),
+		p(0.5, 0.5, 0.64, 0.14, 90, "paper"),
+		p(0.5, 0.5, 0.64, 0.14, -45, "paper"),
+		p(0.5, 0.5, 0.46, 0.46, 0, "paper", true),
+		p(0.5, 0.5, 0.18, 0.18, 0, "ink", true),
+	}),
+	codes = art("accent", { -- a torn ticket with its perforation and a printed code
+		p(0.5, 0.5, 0.62, 0.38, -12, "paper"),
+		p(0.37, 0.53, 0.03, 0.32, -12, "kraft"),
+		p(0.6, 0.45, 0.22, 0.06, -12, "ink"),
+		p(0.6, 0.57, 0.16, 0.06, -12, "ink"),
+	}),
+	perks = art("premium", { -- a prize rosette and its two tails
+		p(0.42, 0.74, 0.1, 0.26, 15, "close"),
+		p(0.58, 0.74, 0.1, 0.26, -15, "close"),
+		p(0.5, 0.42, 0.44, 0.44, 0, "close", true),
+		p(0.5, 0.42, 0.24, 0.24, 0, "paper", true),
+	}),
+	rebirth = art("sky", { -- a sun rising over a green hill
+		p(0.5, 0.58, 0.44, 0.44, 0, "premium", true),
+		p(0.5, 0.22, 0.06, 0.14, 0, "premium"),
+		p(0.26, 0.36, 0.06, 0.14, -50, "premium"),
+		p(0.74, 0.36, 0.06, 0.14, 50, "premium"),
+		p(0.5, 0.76, 0.72, 0.2, 0, "buy", true),
+	}),
+	train = art("accent", { -- a twister: stacked gusts narrowing to a point
+		p(0.5, 0.26, 0.58, 0.1, 0, "paper", true),
+		p(0.53, 0.4, 0.44, 0.1, 0, "paper", true),
+		p(0.47, 0.54, 0.32, 0.1, 0, "paper", true),
+		p(0.52, 0.67, 0.2, 0.1, 0, "paper", true),
+		p(0.5, 0.78, 0.08, 0.08, 0, "paper", true),
+	}),
+	quests = art("skyDeep", { -- a wrapped gift with a gold bow
+		p(0.5, 0.62, 0.5, 0.38, 0, "paper"),
+		p(0.5, 0.42, 0.58, 0.12, 0, "paper"),
+		p(0.5, 0.57, 0.1, 0.5, 0, "close"),
+		p(0.41, 0.3, 0.16, 0.11, 25, "premium", true),
+		p(0.59, 0.3, 0.16, 0.11, -25, "premium", true),
+	}),
+	journey = art("sky", { -- a kite with its spars and a bowed tail
+		p(0.5, 0.42, 0.36, 0.36, 45, "accent"),
+		p(0.5, 0.42, 0.04, 0.5, 0, "ink"),
+		p(0.5, 0.42, 0.5, 0.04, 0, "ink"),
+		p(0.5, 0.78, 0.04, 0.2, 0, "ink"),
+		p(0.46, 0.76, 0.09, 0.05, 30, "close"),
+	}),
+	session = art("buy", { -- a target: today's session goals
+		p(0.5, 0.5, 0.66, 0.66, 0, "paper", true),
+		p(0.5, 0.5, 0.44, 0.44, 0, "close", true),
+		p(0.5, 0.5, 0.22, 0.22, 0, "paper", true),
+		p(0.5, 0.5, 0.08, 0.08, 0, "ink", true),
+	}),
+	back = art("skyDeep", { -- an arrow home
+		p(0.56, 0.5, 0.42, 0.12, 0, "paper", true),
+		p(0.39, 0.41, 0.28, 0.12, -45, "paper", true),
+		p(0.39, 0.59, 0.28, 0.12, 45, "paper", true),
+	}),
+} :: { [string]: Art }
+
+-- The icon for a Config currency name; one the set doesn't draw is the stamped coin.
+function Icons.currency(name: string): Art
+	return Icons.ART[string.lower(name)] or Icons.ART.coin
+end
+
+-- Every HUD control the set draws, by the menu name callers pass to Icons.menu.
+Icons.MENU = table.freeze({
+	"shop",
+	"index",
+	"spin",
+	"settings",
+	"codes",
+	"perks",
+	"rebirth",
+	"train",
+	"quests",
+	"journey",
+	"session",
+	"back",
+})
+
+-- The icon for a menu button (Icons.MENU); an unknown name is a programming error.
+function Icons.menu(name: string): Art
+	return assert(Icons.ART[name], `Icons: no menu icon {name}`)
+end
+
+-- How far a rotated shape reaches from its centre, in medallion Scale (x, y).
+function Icons.extent(piece: Piece): (number, number)
+	local a = math.rad(piece.r)
+	local c, s = math.abs(math.cos(a)), math.abs(math.sin(a))
+	return (piece.w * c + piece.h * s) / 2, (piece.w * s + piece.h * c) / 2
+end
+
+table.freeze(Icons.ART)
+return table.freeze(Icons)
