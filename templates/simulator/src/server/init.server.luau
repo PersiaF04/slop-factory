@@ -332,6 +332,11 @@ local passes = Monetization.start({
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
 	actions = spinActions,
+	-- Store analytics (#1184): the Robux spent on each granted product or bought pass.
+	onPurchase = function(player, entry)
+		analytics.custom(player, "Purchase", entry.price or 0)
+		analytics.onboarding(player, "FirstPurchase")
+	end,
 })
 
 -- One pass perk the player owns, summed (Rules.passPerk; pending id 0 passes never count).
@@ -1467,6 +1472,14 @@ local function mapped(tag: string, zone: number?): BasePart?
 	end
 	return nil
 end
+-- Sky bands (#1142): a hand-built map's landing per zone, for the client's zone cards
+-- (SkyBands.pads reads these; its islands spread far apart, so height alone can't tell them).
+for n = 1, #Config.zones do
+	local pad = if n == 1 then mapped("Spawn") else mapped("ZoneSpawn", n)
+	if pad then
+		workspace:SetAttribute(`SkyPad{n}`, pad.Position)
+	end
+end
 -- Beside the hub's HatchStation: the Heroic egg's fallback spot and the Sky Lift's pad (#981).
 local function besideHatch(): CFrame?
 	local own = mapped("HatchStation")
@@ -2463,6 +2476,13 @@ do -- gamepad navigation's analytics (#1195): logged, throttled, nothing granted
 	local pads = require(script.PadTaps).new({ analytics = analytics, clock = os.clock })
 	remote("PadNav", { "enum(open|back)" }, pads.tap)
 	Players.PlayerRemoving:Connect(pads.leave)
+end
+do -- the HUD minimap (#1200): zone pads for its borders, and a once-a-session shown log
+	local MapPins = require(script.MapPins)
+	MapPins.publish(world.pads, workspace, Vector3)
+	local pins = MapPins.new(analytics)
+	remote("MiniMapShown", { "enum(card|strip)" }, pins.shown)
+	Players.PlayerRemoving:Connect(pins.leave)
 end
 
 -- Pays a quest or journey reward: a currency amount, or a boost's minutes from now.
