@@ -442,6 +442,7 @@ local SPECS = {
 	UiSpinWheel = require("./UiSpinWheel.spec"),
 	UiMotion = require("./UiMotion.spec"),
 	UiIdleMotion = require("./UiIdleMotion.spec"),
+	QuestLine = require("./QuestLine.spec"),
 	UiLayers = require("./UiLayers.spec"),
 	UiStage = require("./UiStage.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
