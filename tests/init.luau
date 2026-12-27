@@ -83,6 +83,7 @@ local SPECS = {
 	SimulatorAfk = require("./SimulatorAfk.spec"),
 	SimulatorAfkPlace = require("./SimulatorAfkPlace.spec"),
 	SimulatorAfkHud = require("./SimulatorAfkHud.spec"),
+	SimulatorAfkChips = require("./SimulatorAfkChips.spec"),
 	Workshop = require("./Workshop.spec"),
 	SkyRings = require("./SkyRings.spec"),
 	KiteFade = require("./KiteFade.spec"),
