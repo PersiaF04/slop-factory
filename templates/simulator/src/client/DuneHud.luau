@@ -16,6 +16,7 @@ export type Deps = {
 	event: any, -- the dune event: the Wurm's shared clock
 	theme: any, -- shared/Theme: the #1132 paper-craft tokens, fonts and sizes
 	phone: boolean?, -- Device smallScreen: Theme's phone text sizes
+	hit: ((lost: number) -> ())?, -- the Wurm lost HP: ring burst, "-1", flinch and shake
 	surfaced: (() -> ())?, -- the Wurm's first surfacing: point at the nearest thermal
 	motion: any?, -- client/ui/Motion in play: press feedback (specs leave it out)
 	kite: ((name: string, label: string) -> (any, any))?, -- PaperUi.kiteButton in play: wrap, button
@@ -153,8 +154,19 @@ function DuneHud.start(deps: Deps): any
 			else string.format(text.idle, m, s)
 	end
 	deps.remotes:WaitForChild("WurmSync").OnClientEvent:Connect(function(state: any)
+		local lost = if state.phase == "erupt" and wurm.phase == "erupt"
+			then (wurm.hp or 0) - (state.hp or 0)
+			else 0
 		wurm = state
 		banner()
+		if lost > 0 then -- a ring pass landed: the chip pulses, the client bursts and pops it
+			if deps.motion then
+				deps.motion.scale(boss, "pulse")
+			end
+			if deps.hit then
+				deps.hit(lost)
+			end
+		end
 	end)
 	banner()
 	local armed, back: any = 0, nil -- Back's confirm: seconds left to tap it again

@@ -12,6 +12,7 @@ local GOLD, EYE, PUPIL, RING =
 WurmView.RING_BEADS = 16
 WurmView.BEAD = 2.4 -- studs across; the pulse swells it by up to PULSE
 WurmView.PULSE = 0.3
+WurmView.FLINCH = 0.35 -- seconds the head jerks back after a hit
 
 export type Deps = {
 	rbx: any, -- Instance/Vector3/CFrame/Color3/Enum
@@ -71,7 +72,21 @@ function WurmView.new(deps: Deps)
 		glow.Adornee, glow.Parent = hoops[1], model
 	end
 
-	local self = { model = model, hoops = hoops, glow = glow }
+	-- A hit (#1164): the ring nearest you bursts and the head flinches (no flinch under reduced
+	-- motion). The caller emits through FxPool.particles, which owns the budget and the gate.
+	local spark = rbx.Instance.new("ParticleEmitter")
+	spark.Name, spark.Enabled, spark.Rate = "Burst", false, 0
+	spark.Color = rbx.ColorSequence.new(rbx.Color3.fromRGB(RING[1], RING[2], RING[3]))
+	spark.LightEmission, spark.Speed = 1, rbx.NumberRange.new(12, 24)
+	spark.Lifetime, spark.SpreadAngle = rbx.NumberRange.new(0.4, 0.8), rbx.Vector2.new(180, 180)
+	spark.Size = rbx.NumberSequence.new(1.2, 0)
+	local nearestHoop, flinchUntil = hoops[1], -math.huge
+	local self = { model = model, hoops = hoops, glow = glow, head = head }
+	function self.burst(now: number): any
+		flinchUntil = now + WurmView.FLINCH
+		spark.Parent = nearestHoop and nearestHoop:FindFirstChild("Ring") or head
+		return spark
+	end
 	-- One frame at server time `now`: move every piece, or hide the Wurm when it isn't out.
 	-- `focus` (your root's position) picks the ring the Highlight marks.
 	function self.step(now: number, out: boolean, focus: any?)
@@ -86,6 +101,9 @@ function WurmView.new(deps: Deps)
 		local h = path.head(seed, now)
 		local ahead = path.head(seed, now + 0.1)
 		local face = rbx.CFrame.lookAt(v(h.X, h.Y, h.Z), v(ahead.X, ahead.Y, ahead.Z))
+		if now < flinchUntil and deps.lively and deps.lively() then
+			face *= rbx.CFrame.Angles(math.sin((flinchUntil - now) * 40) * 0.25, 0, 0)
+		end
 		head.CFrame = face
 		for _, eye in eyes do -- googly: the pupils wobble in front of the whites
 			eye.white.CFrame = face * rbx.CFrame.new(eye.side * 4, 5, -5)
@@ -101,8 +119,11 @@ function WurmView.new(deps: Deps)
 		for r, ring in beads do
 			local centre = path.ring(seed, now, r)
 			local away = if focus then path.distance(focus, centre) else math.huge
-			if away < nearest and glow then
-				nearest, glow.Adornee = away, hoops[r]
+			if away < nearest then
+				nearest, nearestHoop = away, hoops[r]
+				if glow then
+					glow.Adornee = hoops[r]
+				end
 			end
 			for b, bead in ring do
 				bead.Size = v(1, 1, 1) * WurmView.BEAD * swell
