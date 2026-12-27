@@ -1733,6 +1733,20 @@ end)
 remote("MapOpen", {}, function(player)
 	analytics.custom(player, "ZoneMapOpened", 1)
 end)
+-- The hub's zone gates (#1193): a gate's prompt or veil is a funnel step only; the UnlockZone
+-- and EnterZone it fires beside this check the save.
+remote(
+	"GateUsed",
+	{ "enum(unlock|travel)", `enum({table.concat(zoneIds, "|")})` },
+	function(player, _, how, zoneId)
+		local index = table.find(zoneIds, zoneId)
+		if how == "unlock" then
+			analytics.custom(player, "ZoneGateUnlock", index)
+		else
+			analytics.custom(player, "ZoneGateTravel", index)
+		end
+	end
+)
 -- The friends chip's invite (#1212): opening the Roblox prompt and sending from it are funnel
 -- steps only; the server pays invites from join data (Invites), never from this.
 remote("InvitePrompt", { "enum(open|sent)" }, function(player, _, step)
