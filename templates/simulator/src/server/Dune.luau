@@ -7,6 +7,10 @@ local DuneGround = require("./DuneGround")
 local DuneLoot = require("./DuneLoot")
 local DuneQuests = require("./DuneQuests")
 local DuneWorld = require("./DuneWorld")
+-- Glow lives in ReplicatedStorage.Simulator in Roblox; Lune specs load the source copy.
+local Glow = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.Glow)
+	else require("../shared/Glow")
 local Wurm = require("./Wurm")
 
 local Dune = {}
@@ -291,7 +295,10 @@ function Dune.start(deps: Deps): any
 			end
 		end
 	end
+	local mesas = {} -- chest indexes, for MesaReady (#1143)
 	for i, chest in world.chests do
+		table.insert(mesas, i)
+		chest.box:SetAttribute("Mesa", i)
 		local prompt = rbx.Instance.new("ProximityPrompt")
 		prompt.ObjectText, prompt.ActionText = deps.rules.DUNE_TEXT.mesa, deps.rules.DUNE_TEXT.open
 		prompt.RequiresLineOfSight, prompt.MaxActivationDistance = false, 12
@@ -351,6 +358,12 @@ function Dune.start(deps: Deps): any
 		lidTick(deps.clock())
 		for _, player in deps.players:GetPlayers() do
 			chestTick(player, deps.clock())
+			player:SetAttribute(
+				"MesaReady",
+				Glow.ready(mesas, function(i) -- the client's glow
+					return loot.left(player, i, deps.clock())
+				end)
+			)
 			local data, seen = deps.saves.get(player), sense(player)
 			if data then
 				data.lastSeen = os.time()
