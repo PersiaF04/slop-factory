@@ -120,6 +120,7 @@ local SPECS = {
 	CritterEgg = require("./CritterEgg.spec"),
 	CritterIndex = require("./CritterIndex.spec"),
 	UiCritterSlot = require("./UiCritterSlot.spec"),
+	UiCritterDetail = require("./UiCritterDetail.spec"),
 	EventKites = require("./EventKites.spec"),
 	Patchwork = require("./Patchwork.spec"),
 	SkyDepth = require("./SkyDepth.spec"),
