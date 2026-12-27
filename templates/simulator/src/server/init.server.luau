@@ -2563,9 +2563,18 @@ do -- the HUD minimap (#1200): zone pads for its borders, and a once-a-session s
 end
 do -- the Minigames panel's Go (#1562): the server picks the spot; it never reads the client's
 	local GoMinigame = require(script.GoMinigame)
-	local world = {
+	local here: string? = nil -- the asking player's zone: the obby's chest is the one there
+	local scene = {
 		find = function(name: string): any?
-			return workspace:FindFirstChild(name, true)
+			for _, item in workspace:GetDescendants() do
+				if
+					item.Name == name
+					and (name ~= Rules.OBBY.chest or item:GetAttribute("Zone") == here)
+				then
+					return item
+				end
+			end
+			return nil
 		end,
 		tagged = function(tag: string): any?
 			return CollectionService:GetTagged(tag)[1]
@@ -2580,8 +2589,13 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		state = function()
 			return { placeId = game.PlaceId, hurricaneAt = workspace:GetAttribute("HurricaneAt") }
 		end,
-		spot = function(id)
-			local pad = GoMinigame.spot(id, world)
+		spot = function(id, player)
+			local data, from = saves.get(player), ((Config :: any).dive or {}).from
+			if id == "dive" and from and not (data and Rules.isUnlocked(Config, data, from)) then
+				return nil -- Storm Peak's jump pad stays behind the peak's own unlock
+			end
+			here = zoneOf[player] or zoneIds[1]
+			local pad = GoMinigame.spot(id, scene)
 			return pad and CFrame.new(pad.Position + Vector3.new(0, 5, 0)) -- just over its top
 		end,
 		move = function(player, cframe)

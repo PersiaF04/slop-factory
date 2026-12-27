@@ -206,4 +206,12 @@ function Defence.upgradeCost(towerId: string, level: number): number
 	return Defence.TOWERS[towerId] and 30 * (level + 1) or math.huge
 end
 
+-- The run HUD's strings (#1611 Part 4): every number in `line` is the server's.
+Defence.TEXT = {
+	line = "Wave %d · Lives %d · %d Breeze",
+	go = "GO!",
+	done = "The Anchor held!",
+	lost = "The seam tore loose…",
+}
+
 return Defence

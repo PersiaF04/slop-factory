@@ -107,6 +107,11 @@ diveCard.text[2] = 9 -- grade, rings, pay, the board title and its 5 rows
 for _, s in { diveMeter, diveFlare, diveCard } do
 	s.overlay, s.group, s.dive = true, "front", true
 end
+-- Critter Defence (#1611): the run strip under the goal line while a run is joined — wave,
+-- shared lives and run Breeze, with the GO early-call button in the card. A front overlay:
+-- it draws only while the player is in the run.
+local defenceBar = slot(0.56, 0.07, 0.5, 0.29, 0.5, 0, 24) -- "Wave 30 · Lives 20 · 9999 Breeze"
+defenceBar.text[2], defenceBar.overlay, defenceBar.group = 1, true, "front"
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
 local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles it"
 welcome.text[2], welcome.overlay, welcome.group = 6, true, "front"
@@ -206,6 +211,7 @@ return {
 	diveMeter = diveMeter,
 	diveFlare = diveFlare,
 	diveCard = diveCard,
+	defenceBar = defenceBar,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,
