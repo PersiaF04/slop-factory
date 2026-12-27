@@ -213,6 +213,10 @@ streakGift: { day: 7, pet: sunday_sunkite }
 rings: { every: 60, open: 20, count: 5, radius: 8, pay: 20, full: 2, rare: 0.05 }
 # Tangle duels (#852): kites within 6 studs tangle; the tap nearest the centre wins 5 Trains.
 tangle: { reach: 6, period: 1.2, window: 3, cooldown: 30, bonus: 5 }
+# Critter Defence (#1611): a minigame-pad tower-defence session; the title is for clearing
+# the tuned wave set. Other minigames keep their spec defaults.
+minigames:
+  defence: { title: Anchor Warden }
 # Kite Dive (#1167): Storm Peak's jump pad drops you 700 studs over the target pad on the hub's
 # plaza, east of the raid deck that floats over its centre (240 back toward the peak). Dive through 6 rings, open the kite between 45 and 75 studs
 # up for a Perfect flare (25-120 is Good) and glide onto the pad. Pays (10 + 5 a ring) Trains,
