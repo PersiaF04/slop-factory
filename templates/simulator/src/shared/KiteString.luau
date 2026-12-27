@@ -17,6 +17,7 @@ KiteString.TUNING = {
 	thick = 0.11, -- .. to fully taut (a tight string reads a touch bolder)
 	tugCap = 1, -- tugs stack, but never past this
 	trail = 0.3, -- seconds the tail's streamer lingers: a short flick, not a ribbon
+	far = 160, -- studs: another flyer's string past this keeps its last shape
 	motes = 8, -- wind motes a second at a gale (the low-end particle budget)
 	moteSpeed = { 4, 16 }, -- studs a second at calm .. a gale
 }
@@ -50,6 +51,22 @@ function KiteString.shape(
 	return {
 		sag = math.max(length, 0) * lerp(t.slack, t.taut, pull),
 		width = lerp(t.thin, t.thick, pull),
+	}
+end
+
+-- One drawn frame of a kite: whether its tail streamer runs (`juice`: Motion's gate and not
+-- low end), whether the string's shape is recomputed (always for your own or a string never drawn yet; a
+-- distant flyer's keeps its last), and whether it wears the local tug (yours, juice on).
+function KiteString.frame(
+	juice: boolean,
+	mine: boolean,
+	distance: number,
+	drawn: boolean
+): { streamer: boolean, update: boolean, tugged: boolean }
+	return {
+		streamer = juice,
+		update = mine or not drawn or distance <= KiteString.TUNING.far,
+		tugged = mine and juice,
 	}
 end
 
