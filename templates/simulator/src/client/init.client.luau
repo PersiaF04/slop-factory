@@ -186,6 +186,7 @@ local env = {
 	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
+	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
 		motion = motion,
@@ -300,6 +301,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
 		env.access.sync(next)
 		env.effectsRow.apply(next)
+		env.textSizer.apply(next.textScale)
 	end
 end)
 env.access =
@@ -315,8 +317,17 @@ env.effectsRow = require(script.ui.EffectsRow).mount({
 	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
 	quality = UserSettings():GetService("UserGameSettings"),
 })
+-- Text size: every HUD and panel label grows with the setting (#1196).
+env.textSizer = require(script.ui.TextSizer).mount({
+	roots = { gui, layers.get("Panels") },
+	skip = access.root,
+	rules = require(ReplicatedStorage.Simulator.TextScale),
+	Instance = Instance,
+	defer = task.defer,
+})
 access.sync(settings)
 env.effectsRow.apply(settings)
+env.textSizer.apply(settings.textScale)
 -- Feedback's bursts spend FxPool's particle budget; its punch and bounce follow Motion (#1146).
 Feedback.use({ particles = env.fx.particles, enabled = motion.enabled })
 
@@ -1022,6 +1033,12 @@ env.tapWind = require(script.ui.TapWind).mount(env, {
 	button = trainButton,
 	counter = pillFrames[Config.train.currency],
 	currency = Config.train.currency,
+})
+-- Charge ring, power tiers, press sink, Breeze burst and the Auto tag (#1204).
+require(script.ui.TrainCharge).mount(env, {
+	button = trainButton,
+	counter = pillFrames[Config.train.currency],
+	config = Config,
 })
 -- Gust Riding (#852, spec train.gust): Train is hold-to-pull the kite string. A press sends
 -- PullStart and a release PullRelease; the server judges the timing on its own clock. While a
