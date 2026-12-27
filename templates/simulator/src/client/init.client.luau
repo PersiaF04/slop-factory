@@ -91,6 +91,15 @@ if
 then
 	local dune = (Rules.eventView(Config, "dune") :: any).event
 	local hud = require(script.DuneClient).start(player, remotes)
+	-- Mesa chests glow while full (#1143): a lease-only pool, the same Highlight budget.
+	local still = {
+		enabled = function()
+			return false
+		end,
+	}
+	require(script.WorldGlow).mount(
+		require(script.ui.FxPool).new({ Instance = Instance, motion = still })
+	)
 	-- The Wurm moves locally every frame along the server's own path, only while it erupts.
 	local wurm = require(script.WurmView).new({
 		rbx = {
@@ -210,6 +219,8 @@ local env = {
 }
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
 require(script.WindMotes).mount(motion, Device)
+-- Glows on rare critters and claimable chests (#1143), on FxPool's five Highlights.
+require(script.WorldGlow).mount(env.fx)
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
 -- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,
@@ -871,6 +882,14 @@ for i, currency in Config.currencies do
 		theme = require(ReplicatedStorage.Simulator.Theme),
 		abbreviate = Rules.abbreviate,
 		phone = Device.read().smallScreen,
+		icon = function(name: string) -- the #1194 paper-cut medallion, on the Simulator tokens
+			local tokens = require(ReplicatedStorage.Simulator.Theme)
+			local art = require(ReplicatedStorage.Simulator.Icons).currency(name)
+			return require(script.ui.IconArt).new(
+				{ rbx = env.rbx, motion = motion, theme = tokens },
+				art
+			)
+		end,
 	}, { currency = currency })
 	local pill = counter.frame
 	pill.Size, pill.LayoutOrder, pill.Parent = UDim2.new(0.5, -4, 1, 0), i, bar
