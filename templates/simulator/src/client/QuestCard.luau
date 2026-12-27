@@ -2,7 +2,7 @@
 -- The Quests card's hub notice board (#1180): Daily and Weekly tabs, plus the Tempest
 -- questline's tab while its event runs, on ui/QuestBoard. It reads only what QuestSync and
 -- EventQuestSync pushed; Claim fires ClaimQuest or ClaimEventQuest, and the server pays once.
--- The present button's red count covers every tab, and the timer ticks once a second.
+-- The Quests tile's dot (ActionStack) counts every tab, and the timer ticks once a second.
 --
 --   local card = QuestCard.new(deps)   -- deps: the board's, plus the wiring below
 --   card.render(slates, eventRows)     -- on every sync, tab change or event window flip
@@ -75,7 +75,7 @@ function QuestCard.new(d: any)
 			counts[t.id] = if t.id ~= "tempest" or on then board.count(rows(t.id)) else 0
 			total += counts[t.id]
 		end
-		d.badge.Visible, d.badge.Text = total > 0, `{total}`
+		d.dot(total) -- the stack's Quests tile hides its dot at 0
 		board.show(tab, rows(tab), counts)
 	end
 	local function beat()
@@ -89,7 +89,7 @@ function QuestCard.new(d: any)
 end
 
 -- In game: fill the board's dependencies from ReplicatedStorage, so init.client.luau passes
--- only its own locals (env, the card's list and badge, remotes, sfx, gui, the settings and the
+-- only its own locals (env, the card's list, the tile's dot, remotes, sfx, gui, settings and the
 -- present button the payout's coins fly to). Lune specs call new() with fakes instead.
 function QuestCard.mount(ctx: any)
 	local shared, framework =

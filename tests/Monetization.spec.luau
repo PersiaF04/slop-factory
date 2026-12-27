@@ -13,7 +13,7 @@ local function signal()
 	}
 end
 
-local function world()
+local function world(onPurchase: any?)
 	local saved, online = {}, {}
 	local fake = FakeProfileStore(saved, {})
 	local schema =
@@ -32,7 +32,7 @@ local function world()
 			return online[id]
 		end,
 	}
-	local marketplace = {
+	local marketplace: any = {
 		PromptGamePassPurchaseFinished = signal(),
 		UserOwnsGamePassAsync = function()
 			return false
@@ -43,6 +43,7 @@ local function world()
 			{ id = 5, name = "Pouch", grant = { currency = "Coins", amount = 250 } },
 			{ id = 6, name = "Skip Stage", grant = { action = "skip" } },
 		},
+		passes = { { id = 11, name = "VIP", price = 99, perk = {} } },
 	}
 	Monetization.start({
 		saves = saves,
@@ -57,10 +58,11 @@ local function world()
 				return true
 			end,
 		},
+		onPurchase = onPurchase,
 	})
 	local player = { UserId = 7, Parent = "Players", Kick = function() end }
 	online[7] = player
-	return marketplace.ProcessReceipt, saves, player, saved, fake
+	return marketplace.ProcessReceipt, saves, player, saved, fake, marketplace
 end
 
 return function(t)
@@ -93,6 +95,22 @@ return function(t)
 		local receipt = { PurchaseId = "s1", PlayerId = 7, ProductId = 6 }
 		t.expect(processReceipt(receipt) == "Granted" and processReceipt(receipt) == "Granted")
 		t.expect(saves.get(player).stage == 2 and saved.Player_7.stage == 2, "skipped once")
+	end)
+
+	t.test("onPurchase reports each granted receipt and bought pass once (#1184)", function()
+		local bought = {}
+		local processReceipt, saves, player, _, fake, marketplace = world(function(_, entry)
+			table.insert(bought, entry.name)
+		end)
+		saves.load(player)
+		fake.saveFails = true
+		local receipt = { PurchaseId = "a1", PlayerId = 7, ProductId = 5 }
+		t.expect(processReceipt(receipt) == "Retry", "granted, not yet saved")
+		fake.saveFails = false
+		t.expect(processReceipt(receipt) == "Granted", "confirmed on the retry")
+		marketplace.PromptGamePassPurchaseFinished.fire(player, 11, true)
+		marketplace.PromptGamePassPurchaseFinished.fire(player, 11, false)
+		t.expect(table.concat(bought, ",") == "Pouch,VIP", table.concat(bought, ","))
 	end)
 
 	t.test("action products need a handler and a valid action", function()
