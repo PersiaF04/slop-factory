@@ -17,11 +17,11 @@ local function rig()
 	local tagged, added, steps = { emitter(), emitter() }, {}, {}
 	local tags = {
 		GetTagged = function(_, tag: string)
-			assert(tag == WorldFx.TAG)
+			assert(tag == WorldFx.TAG, "queried the WorldFx tag")
 			return tagged
 		end,
 		GetInstanceAddedSignal = function(_, tag: string)
-			assert(tag == WorldFx.TAG)
+			assert(tag == WorldFx.TAG, "queried the WorldFx tag")
 			return {
 				Connect = function(_, fn)
 					table.insert(added, fn)
