@@ -133,6 +133,7 @@ local SPECS = {
 	UiCameraFx = require("./UiCameraFx.spec"),
 	UiSkyGrade = require("./UiSkyGrade.spec"),
 	UiZoneCard = require("./UiZoneCard.spec"),
+	UiZoneTransition = require("./UiZoneTransition.spec"),
 	Rush = require("./Rush.spec"),
 	MiniGames = require("./MiniGames.spec"),
 	Playtime = require("./Playtime.spec"),
