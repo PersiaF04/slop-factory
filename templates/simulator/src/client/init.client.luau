@@ -1055,14 +1055,14 @@ end
 -- while its event runs (#888: a fourth currency used to overflow the bar's right edge).
 local function sizePills()
 	local n = 0
-	for _, pill in pillFrames do
-		if pill.Visible then
-			n += 1
-		end
+	for _ in pillFrames do
+		n += 1
 	end
 	if n == 0 then
 		return
 	end
+	-- A column per currency, hidden ones too: the shown counters pack left at one width, so a
+	-- resting event currency leaves no gap between them (Persia, 12-27).
 	local cols = n -- one row, as wide as the level bar
 	local rows = math.ceil(n / cols)
 	local pillGrid = bar:FindFirstChildOfClass("UIGridLayout") :: UIGridLayout
@@ -1626,6 +1626,11 @@ if kiteModule then
 	}, level)
 	levelTap.Activated:Connect(function()
 		sfx.play("click")
+		if levelText:GetAttribute("Ready") then -- "Level up!" buys it, as the Shop card does
+			env.levelUp.asked()
+			remotes.Upgrade:FireServer()
+			return
+		end
 		renderKites()
 		Panels.toggle(roots, "kites")
 	end)
@@ -2131,6 +2136,7 @@ refreshPrices = function()
 	local nextCost = Rules.upgradeCost(Config, lv)
 	levelDisc.Text = tostring(lv + 1)
 	setLevelFill(math.clamp(balance / nextCost, 0.04, 1))
+	levelText:SetAttribute("Ready", balance >= nextCost) -- the bar's tap buys while it is
 	levelText.Text = if balance >= nextCost -- 12 characters at most (Slots.level)
 		then "Level up!"
 		else `Lv {lv + 1}{if stars > 0 then ` ★{stars}` else ""} {math.floor(
@@ -3907,7 +3913,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				local eventOn = Rules.event(Config, now, game.PlaceId)
 				if staticPill then
 					staticPill.Visible = eventOn
-					sizePills() -- the row's shares change as the event pill folds in and out
+					sizePills() -- cheap; the columns hold whether the event pill shows or not
 				end
 				if eventOn ~= lastEventOn then -- the egg-odds panel and the quest tab follow the window
 					lastEventOn = eventOn
@@ -4267,6 +4273,14 @@ end)
 -- Upright, menu cards are bottom sheets (#1197); every card unfolds, folds and hazes (#1207).
 require(script.ui.PanelFx).mount(env, roots, require(script.ui.PanelSheet).mount(env, roots))
 require(script.ui.PadNav).mount(env, roots, remotes) -- gamepad ring, card groups and B (#1195)
+-- Notify Me (#888): the update board's prompt RSVPs the player to the spec's Experience Event.
+require(script.ui.NotifyMe).mount({
+	prompts = game:GetService("ProximityPromptService"),
+	social = game:GetService("SocialService"),
+	eventId = function()
+		return workspace:GetAttribute("NextUpdateEvent") :: string?
+	end,
+})
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
 local topbar = Topbar.mount(
 	TopbarPlus,

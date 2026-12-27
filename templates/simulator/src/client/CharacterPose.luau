@@ -2,7 +2,7 @@
 -- CharacterPose (#1217, part of #1175): the flyers' character states (shared/CharacterPose) on
 -- their R15 joints. Ten times a second your character and the nearest flyers (a device cap) are
 -- read: a ground ray, the fall speed, the KiteGrip, your tug and your level ups. Every frame,
--- after the Animator, the blended offsets layer onto each Motor6D.Transform, so the walk plays
+-- after the Animator, the blended offsets layer onto each joint's Transform, so the walk plays
 -- on underneath; drawn locally, never sent. Once the owner's Studio session supplies
 -- Simulator.PoseGraph (an Animation Graph), your character plays it, the state goes to its
 -- "State" parameter (AnimationTrack:SetParameter) and the offsets stand down. Gated motion
@@ -55,11 +55,15 @@ function Pose.mount(motion: any, Device: any)
 		local joints = {}
 		for _, name in CharacterPose.JOINTS do
 			local joint = character:FindFirstChild(name, true)
-			if joint and joint:IsA("Motor6D") then
+			-- R15 avatars now spawn with AnimationConstraint joints (every R15 game from
+			-- 2027-02-18); a Motor6D-only check posed nobody, so the glide stood upright.
+			if joint and (joint:IsA("AnimationConstraint") or joint:IsA("Motor6D")) then
 				joints[name] = joint
 			end
 		end
 		local f: Flyer = { character = character, root = root, joints = joints, weights = {} }
+		local animatorOf = character:FindFirstChildOfClass("Humanoid")
+		f.animator = animatorOf and animatorOf:FindFirstChildOfClass("Animator")
 		f.slowFall, f.fall, f.flareAt, f.base, f.wrote = 0, 0, -math.huge, {}, {}
 		local graph = Simulator:FindFirstChild("PoseGraph")
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -155,15 +159,15 @@ function Pose.mount(motion: any, Device: any)
 		local gated = not motion.enabled()
 		for _, f in posed do
 			f.weights = CharacterPose.blend(f.weights, f.state, dt, gated)
-			if f.track then
-				continue
+			if f.track or (f.animator and f.animator.EvaluationThrottled) then
+				continue -- a throttled Animator skips frames: a write there would stick
 			end
 			for name, joint in f.joints do
 				-- A joint no animation moves still holds our last write: layer on its base again.
 				local now = joint.Transform
 				local base = if f.wrote[joint] == now then f.base[joint] else now
 				local x, y, z = CharacterPose.offset(f.weights, name)
-				joint.Transform = base * CFrame.Angles(x, y, z)
+				joint.Transform = CFrame.Angles(x, y, z) * base -- offset * Transform
 				f.base[joint], f.wrote[joint] = base, joint.Transform
 			end
 		end
