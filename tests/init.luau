@@ -88,6 +88,7 @@ local SPECS = {
 	SimulatorWorld = require("./SimulatorWorld.spec"),
 	SimulatorSpace = require("./SimulatorSpace.spec"),
 	SkyBands = require("./SkyBands.spec"),
+	FriendParty = require("./FriendParty.spec"),
 	Rush = require("./Rush.spec"),
 	MiniGames = require("./MiniGames.spec"),
 	Playtime = require("./Playtime.spec"),
