@@ -35,6 +35,18 @@ function Plan.build(spec: any): Plan
 			seconds = 1.5,
 		})
 	end
+	-- A `wurm` event's boss bellows as it surfaces (#1164): only the games that run one pay
+	-- for the generation. The cue lands as `sfx_wurmRoar` and stays silent until uploaded.
+	for _, e in spec.events or {} do
+		if e.wurm then
+			table.insert(sounds, {
+				key = "wurmRoar",
+				prompt = `Video game sound effect for "{spec.name}": a deep guttural desert wurm bellow, a sandy rumble rising into a roar. No music, no voice.`,
+				seconds = 3,
+			})
+			break
+		end
+	end
 	local images = {
 		{ key = "icon", width = 512, height = 512 },
 		{ key = "thumbnail", width = 1920, height = 1080 },
