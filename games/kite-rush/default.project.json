@@ -34,6 +34,7 @@
         "WindTap": { "$path": "../../templates/simulator/src/shared/WindTap.luau" },
         "Workshop": { "$path": "../../templates/simulator/src/shared/Workshop.luau" },
         "WurmPath": { "$path": "../../templates/simulator/src/shared/WurmPath.luau" },
+        "ZoneMap": { "$path": "../../templates/simulator/src/shared/ZoneMap.luau" },
         "KiteTiers": { "$path": "shared/KiteTiers.luau" },
         "Config": { "$path": "Config.luau" }
       },
@@ -44,6 +45,7 @@
     "ServerScriptService": { "Server": { "$path": "../../templates/simulator/src/server" } },
     "StarterPlayer": { "StarterPlayerScripts": {
       "Client": { "$path": "../../templates/simulator/src/client" },
+      "Ambience": { "$path": "client/Ambience.client.luau" },
       "EventWear": { "$path": "client/EventWear.client.luau" },
       "PlayerKites": { "$path": "client/PlayerKites.client.luau" }
     } },
