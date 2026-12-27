@@ -197,6 +197,7 @@ local env = {
 	layers = layers,
 	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
 	tapWind = nil :: any, -- client/ui/TapWind, mounted once Train exists (#1137)
+	critters = nil :: any, -- the Critters menu button, for the tour's hand (#1213)
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
 	shop = nil :: any, -- client/ui/ShopPanel and ShopCard: the tabbed Shop (#1176)
@@ -1400,7 +1401,7 @@ if kiteModule then
 		Panels.toggle(roots, "kites")
 	end)
 end
-button("Critters", Slots.petsButton, function()
+env.critters = button("Critters", Slots.petsButton, function()
 	Panels.toggle(roots, "pets")
 end, HUE.pets)
 local shopActions = section(shop, 1)
@@ -4192,6 +4193,47 @@ end
 
 local hint = Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- first-minute hints
 dress(hint, HUE.train)
+require(script.ui.TourPointer).mount(env, { -- the first-time tour's paper hand (#1213)
+	hint = hint,
+	cards = { shop = shopCard, pets = petsCard },
+	watch = { pets },
+	skip = function()
+		remotes.SkipTour:FireServer()
+	end,
+	targets = {
+		train = function()
+			return trainButton
+		end,
+		shop = function()
+			return shopButton
+		end,
+		pets = function()
+			return env.critters
+		end,
+		upgrade = function()
+			return upgrade
+		end,
+		egg = function()
+			return egg
+		end,
+		pet = function() -- the first critter not yet equipped (refreshPets orders them 1)
+			for _, cell in pets:GetChildren() do
+				if cell:IsA("TextButton") and cell.LayoutOrder == 1 then
+					return cell
+				end
+			end
+			return nil
+		end,
+		zone = function() -- zoneItems holds the paid zones: the first in spec order
+			for _, paid in Config.zones do
+				if zoneItems[paid.id] then
+					return zoneItems[paid.id].item.buy
+				end
+			end
+			return nil
+		end,
+	},
+})
 -- The Goal hints setting hides the goal rail and hint line; unparenting keeps their own
 -- updates from showing them again.
 applyHints = function()
