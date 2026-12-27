@@ -47,7 +47,7 @@ function ToastStack.post(
 	if old and old.text == text and old.colour == colour then
 		return lifted == true -- the same text, back from a dismissal
 	end
-	stack.live[kind] = { kind = kind, text = text, colour = colour }
+	stack.live[kind] = { kind = kind, text = text :: string, colour = colour }
 	return true
 end
 
