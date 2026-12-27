@@ -13,6 +13,10 @@
 
 local Counter = {}
 
+-- Glyphs per known currency, so callers pass only `{ currency = name }`; anything else
+-- wants an explicit `icon` in opts.
+Counter.ICON = table.freeze({ Breeze = "🍃", Gems = "💎", Shards = "🔷" })
+
 export type Env = {
 	rbx: any, -- Instance/UDim2/UDim/Vector2/Color3/Font/Enum
 	motion: any, -- env.motion: spring + scale; a spec passes a fake whose enabled() is false
@@ -28,7 +32,7 @@ export type Counter = {
 	anchor: () -> any, -- Vector2, the read-out's centre in AbsolutePosition space
 }
 
-function Counter.new(env: Env, opts: { icon: string, currency: string }): Counter
+function Counter.new(env: Env, opts: { icon: string?, currency: string }): Counter
 	local rbx = env.rbx
 	local Theme = env.theme
 	local tokens = env.tokens or Theme.base
@@ -62,7 +66,7 @@ function Counter.new(env: Env, opts: { icon: string, currency: string }): Counte
 		label.Parent = frame
 		return label
 	end
-	glyph("Icon", opts.icon, 1)
+	glyph("Icon", opts.icon or (Counter.ICON :: any)[opts.currency] or "◆", 1)
 	local number = glyph("Number", env.abbreviate(0), 2)
 
 	-- Retargetable spring on the shown fraction: each server update moves the goal, and a

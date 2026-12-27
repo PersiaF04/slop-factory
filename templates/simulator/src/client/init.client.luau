@@ -49,6 +49,9 @@ local Ui = require(ReplicatedStorage.Framework.Ui)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local player = Players.LocalPlayer
 
+-- Kite strings and tail streamers in every place, the AFK and dune ones too (#1143).
+require(script.KiteWorld).mount(Device)
+
 -- Kite Rush AFK (#972): when spec publish.afkPlaceId names this place the client runs the
 -- island HUD and returns — the main game's panels, remotes and loops stay off.
 if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
@@ -86,86 +89,8 @@ if
 	Rules.eventView(Config, "dune")
 	and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")
 then
-	local stats = player:WaitForChild("leaderstats")
-	local spice = stats:WaitForChild((Rules.eventView(Config, "dune") :: any).event.currency)
 	local dune = (Rules.eventView(Config, "dune") :: any).event
-	local hud = require(script.DuneHud).start({
-		keys = function(name, title, key, pad, fn)
-			Actions.bind(ContextActionService, name, {
-				title = title,
-				keyboard = { key },
-				gamepad = { pad },
-				menu = true, -- the HUD's own pill is the touch button
-			}, function(state)
-				if state == Enum.UserInputState.Begin then
-					fn()
-				end
-			end)
-		end,
-		rules = Rules,
-		event = dune,
-		now = function()
-			return workspace:GetServerTimeNow()
-		end,
-		slots = Slots,
-		rbx = { Instance = Instance, UDim = UDim, Vector2 = Vector2, Color3 = Color3, Enum = Enum },
-		remotes = remotes,
-		into = player:WaitForChild("PlayerGui"),
-		balance = function()
-			return spice.Value
-		end,
-		onBalance = function(fn)
-			spice.Changed:Connect(fn)
-		end,
-		bind = function(b, fn)
-			b.Activated:Connect(fn)
-		end,
-		fit = function(node, at, i)
-			Fit.apply(node, at, i)
-		end,
-	})
-	local cards = require(script.DuneCards).start({
-		hud = hud,
-		rbx = {
-			Instance = Instance,
-			UDim = UDim,
-			UDim2 = UDim2,
-			Vector2 = Vector2,
-			Color3 = Color3,
-			Enum = Enum,
-		},
-		rules = Rules,
-		slots = Slots,
-		remotes = remotes,
-		fit = function(node, at, i)
-			Fit.apply(node, at, i)
-		end,
-		bind = function(b, fn)
-			b.Activated:Connect(fn)
-		end,
-	})
-	require(script.DuneStore).start({
-		cards = cards,
-		hud = hud,
-		rules = Rules,
-		event = dune,
-		slots = Slots,
-		remotes = remotes,
-		player = player,
-		onAttr = function(who, attr, fn)
-			who:GetAttributeChangedSignal(attr):Connect(fn)
-		end,
-		bind = function(b, fn)
-			b.Activated:Connect(fn)
-		end,
-	})
-	remotes:WaitForChild("DuneReady"):FireServer() -- every listener is up: replay the state
-	task.spawn(function()
-		while true do
-			task.wait(1)
-			hud.tick()
-		end
-	end)
+	local hud = require(script.DuneClient).start(player, remotes)
 	-- The Wurm moves locally every frame along the server's own path, only while it erupts.
 	local wurm = require(script.WurmView).new({
 		rbx = {
@@ -206,6 +131,7 @@ if Space.islands(Config)[1] then
 end
 
 -- The #1133 layers (Background / HUD / Panels / FX / Transition), handed out as env.layers.
+local Counter = require(script.ui.Counter)
 local layers = require(script.ui.Layers).new({
 	Instance = Instance,
 	Enum = Enum,
@@ -250,6 +176,7 @@ local env = {
 		TweenInfo = TweenInfo,
 		ColorSequence = ColorSequence,
 		ColorSequenceKeypoint = ColorSequenceKeypoint,
+		Font = Font,
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
@@ -258,6 +185,8 @@ local env = {
 	end,
 	motion = motion,
 	layers = layers,
+	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
+	effectsRow = nil :: any,
 	fx = require(script.ui.FxPool).new({
 		Instance = Instance,
 		motion = motion,
@@ -276,6 +205,7 @@ local env = {
 		end,
 		delay = task.delay,
 	}),
+	kite = require(script.KiteWorld).use(motion), -- env.kite.tug(0..1) on a tap (#1137)
 }
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
@@ -326,13 +256,32 @@ local sfx = Sfx.new({ Instance = Instance }, game:GetService("SoundService"), fu
 	return settings
 end)
 local applyHints = function() end -- set once the goal rail and hint exist
+-- The one AccessibilitySync listener (a join push queued before we connect reaches only the
+-- first): it hands each sync to the panel rows and the Effects row too (#1146).
 accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 	sfx.sync()
 	applyHints()
+	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
+		env.access.sync(next)
+		env.effectsRow.apply(next)
+	end
 end)
-local access =
+env.access =
 	AccessibilityPanel.mount(remotes, nil, { gui = gui, cas = ContextActionService, menu = true })
+local access = env.access
+-- Effects: Auto / Full / Lite in the Settings card, resolved into Motion.setLite (#1146).
+env.effectsRow = require(script.ui.EffectsRow).mount({
+	parent = access.root,
+	remotes = remotes,
+	effects = require(ReplicatedStorage.Simulator.Effects),
+	motion = motion,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
+	quality = UserSettings():GetService("UserGameSettings"),
+})
+access.sync(settings)
+env.effectsRow.apply(settings)
 
 -- A light breeze flutters the menu kites on their strings; a rising GustCombo stiffens it.
 -- Only decorative pieces register — cards never sway. Reduced motion freezes them still.
@@ -902,25 +851,17 @@ for i, currency in Config.currencies do
 	if placeCurrency[currency] then
 		continue
 	end
-	local hue = if i == 1 then palette.primary else HUE.pets
-	local pill = make("Frame", {
-		Size = UDim2.new(0.5, -4, 1, 0),
-		BackgroundColor3 = Color3.fromHex(hue),
-		LayoutOrder = i,
-	}, bar)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, pill)
-	make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, pill)
-	make("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new(Color3.fromHex(Theme.lift(hue, 0.25)), Color3.fromHex(hue)),
-	}, pill)
-	local label = make("TextLabel", {
-		Size = UDim2.new(1, -16, 1, -6),
-		Position = UDim2.fromOffset(8, 3), -- device-check: ignore (inside a slot-placed card)
-		TextScaled = true,
-	}, pill)
-	make("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 14 }, label)
-	pills[currency] = label
+	-- The #1135 counter: icon + outlined number, no pill behind it.
+	local counter = Counter.new({
+		rbx = env.rbx,
+		motion = motion,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		abbreviate = Rules.abbreviate,
+		phone = Device.read().smallScreen,
+	}, { currency = currency })
+	local pill = counter.frame
+	pill.Size, pill.LayoutOrder, pill.Parent = UDim2.new(0.5, -4, 1, 0), i, bar
+	pills[currency] = counter
 	pillFrames[currency] = pill
 	if Config.event and currency == Config.event.currency then
 		staticPill = pill
@@ -951,8 +892,8 @@ local function have(currency: string): number
 end
 local refreshPrices: () -> () = function() end
 local function refreshBar()
-	for currency, label in pills do
-		label.Text = `{Rules.abbreviate(have(currency))} {currency}`
+	for currency, counter in pills do
+		counter.set(have(currency))
 	end
 	refreshPrices()
 end
