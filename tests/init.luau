@@ -32,6 +32,7 @@ local SPECS = {
 	UiPerkStrings = require("./UiPerkStrings.spec"),
 	UiPerkKite = require("./UiPerkKite.spec"),
 	UiPerkTreeView = require("./UiPerkTreeView.spec"),
+	UiPerkTip = require("./UiPerkTip.spec"),
 	UiTicketArt = require("./UiTicketArt.spec"),
 	UiPaperPanel = require("./UiPaperPanel.spec"),
 	Zones = require("./Zones.spec"),
