@@ -82,6 +82,15 @@ return function(t)
 			local ribbon = item.buy.Parent.Parent:FindFirstChild("Ribbon")
 			t.expect(ribbon ~= nil and item.buy.Parent.ZIndex > ribbon.ZIndex, "text over ribbon")
 			t.expect(item.buy.Parent.Parent.Size.Y.Offset >= 44, "a 44 pt tap")
+			t.expect(item.buy.Size == roblox.UDim2.fromScale(1, 1), "the button fills the ribbon")
+			for _, bite in ribbon:GetChildren() do
+				if bite:IsA("Frame") and bite.Name ~= "Save" then
+					t.expect(
+						bite.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.paper),
+						"cut"
+					)
+				end
+			end
 		end
 	)
 
