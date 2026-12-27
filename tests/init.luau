@@ -123,6 +123,7 @@ local SPECS = {
 	CodeDesk = require("./CodeDesk.spec"),
 	UiCameraFx = require("./UiCameraFx.spec"),
 	UiSkyGrade = require("./UiSkyGrade.spec"),
+	UiZoneCard = require("./UiZoneCard.spec"),
 	Rush = require("./Rush.spec"),
 	MiniGames = require("./MiniGames.spec"),
 	Playtime = require("./Playtime.spec"),

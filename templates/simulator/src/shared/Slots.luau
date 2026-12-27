@@ -56,6 +56,10 @@ local sheet = slot(1, 0.72, 0.5, 1, 0.5, 1, 30)
 sheet.overlay, sheet.group = true, "front"
 local unlock = slot(0.6, 0.15, 0.5, 0.3, 0.5, 0.5, 20) -- "Windy Cliffs x2"
 unlock.overlay, unlock.group = true, "front"
+-- The sky-zone card (#1142): a full-width torn-paper strip on the Transition layer, the zone
+-- name over its altitude, in the front group with the unlock pop-up it may pass over.
+local zoneCard = slot(1, 0.24, 0.5, 0.3, 0.5, 0.5, 26) -- "Black Hole Bouncy Castle"
+zoneCard.text[2], zoneCard.overlay, zoneCard.group = 2, true, "front"
 -- Breeze Rush (#846): the live top-3 + own-rank card while a round runs, and the winner
 -- pop-up at its end; both draw over the HUD in the same front group.
 local rushBoard = slot(0.56, 0.24, 0.5, 0.44, 0.5, 0, 24) -- "3. Playername12345678 999.9K"
@@ -173,6 +177,7 @@ return {
 	panel = panel,
 	sheet = sheet,
 	unlock = unlock,
+	zoneCard = zoneCard,
 	rushBoard = rushBoard,
 	raceLine = raceLine,
 	toast = toast,
