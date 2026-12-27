@@ -47,9 +47,10 @@ function DiveFlight.new(deps: Deps)
 				look = Vector3.new(move.X, look.Y, move.Z).Unit
 			end
 			local want = Skydive.velocity(spec, run.open, { x = look.X, y = look.Y, z = look.Z })
-			local lifted = v + Vector3.new(0, deps.world.Gravity * dt, 0) -- this frame's gravity
-			local target = Vector3.new(want.x, want.y, want.z)
-			root.AssemblyLinearVelocity = lifted:Lerp(target, math.min(1, dt * DiveFlight.EASE))
+			local eased =
+				v:Lerp(Vector3.new(want.x, want.y, want.z), math.min(1, dt * DiveFlight.EASE))
+			-- plus this frame's gravity, which physics takes back: steady flight is at `want`
+			root.AssemblyLinearVelocity = eased + Vector3.new(0, deps.world.Gravity * dt, 0)
 		end
 		deps.feel.update(dt, math.clamp(run.speed / Skydive.top(spec), 0, 1), down)
 	end

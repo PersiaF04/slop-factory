@@ -3,7 +3,12 @@
 -- rebirth ladders, every paid zone), toasted as they unlock and listed in the Goals panel's
 -- log. Pure: the SERVER records what a save has earned (record) and syncs the map; clients
 -- only show it.
+local GoalIcons = require("./GoalIcons")
+
 local Achievements = {}
+
+Achievements.HOLD = 3.2 -- seconds a toast stays up before the next one slides in
+Achievements.QUEUE = 6 -- toasts waiting at most; older ones still land in the log
 
 Achievements.HATCH = table.freeze({ 10, 100, 1000 })
 Achievements.REBIRTH = table.freeze({ 1, 5, 25 })
@@ -129,6 +134,52 @@ function Achievements.tracker(config: any, open: (data: any, zoneId: string) -> 
 		synced[player] = nil
 	end
 	return tracker
+end
+
+-- The toast queue: push the server's new ids, pop one per toast. A repeat is dropped, and
+-- past QUEUE the oldest waiting toast is skipped (it is still in the log).
+function Achievements.queue(): { string }
+	return {}
+end
+function Achievements.push(queue: { string }, ids: { string })
+	for _, id in ids do
+		if not table.find(queue, id) then
+			table.insert(queue, id)
+		end
+	end
+	while #queue > Achievements.QUEUE do
+		table.remove(queue, 1)
+	end
+end
+function Achievements.pop(queue: { string }): string?
+	return table.remove(queue, 1)
+end
+
+-- The medallion for a kind (shared/Icons Art): a goal kind's GoalIcons coin, and for a badge a
+-- paper rosette with two ribbon tails.
+local function p(
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	r: number,
+	tone: string,
+	round: boolean?
+)
+	return table.freeze({ x = x, y = y, w = w, h = h, r = r, tone = tone, round = round })
+end
+Achievements.ROSETTE = table.freeze({
+	p(0.4, 0.76, 0.14, 0.3, 20, "close"),
+	p(0.6, 0.76, 0.14, 0.3, -20, "close"),
+	p(0.5, 0.44, 0.5, 0.5, 45, "paper"),
+	p(0.5, 0.44, 0.5, 0.5, 0, "paper"),
+	p(0.5, 0.44, 0.3, 0.3, 0, "premium", true),
+})
+function Achievements.art(kind: string): { chit: string, pieces: { any } }
+	if kind == "badge" then
+		return { chit = "premium", pieces = Achievements.ROSETTE }
+	end
+	return { chit = GoalIcons.TONE[kind] or "skyDeep", pieces = GoalIcons.shapes(kind) }
 end
 
 return table.freeze(Achievements)
