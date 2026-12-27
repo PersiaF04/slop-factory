@@ -4,7 +4,6 @@ local Stage = require("../templates/simulator/src/shared/Stage")
 local StageUi = require("../templates/simulator/src/client/ui/Stage")
 local Layers = require("../templates/simulator/src/client/ui/Layers")
 
--- `w` x `h`: the HUD layer's safe area. Returns the box and its on-screen size.
 local function fit(w: number, h: number)
 	local box = Stage.fit(w, h, Layout.scale({ X = w, Y = h }))
 	return box, box.width * box.scale * w, box.height * box.scale * h

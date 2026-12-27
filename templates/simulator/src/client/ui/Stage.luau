@@ -17,13 +17,15 @@ export type Env = {
 function Stage.mount(env: Env, layer: any): any
 	local frame = env.Instance.new("Frame")
 	frame.Name, frame.BackgroundTransparency = "Stage", 1
-	frame.AnchorPoint, frame.Position = env.Vector2.new(0.5, 0.5), env.UDim2.fromScale(0.5, 0.5)
+	local mid = env.UDim2.fromScale(0.5, 0.5) -- device-check: ignore (the box; its slots use Fit)
+	frame.AnchorPoint, frame.Position = env.Vector2.new(0.5, 0.5), mid
 	local ui = env.Instance.new("UIScale")
 	ui.Name, ui.Parent = "LayoutScale", frame
 	local function refit()
-		local size = layer.AbsoluteSize
-		local box = env.fit(size.X, size.Y, env.scale({ X = size.X, Y = size.Y }))
-		frame.Size, ui.Scale = env.UDim2.fromScale(box.width, box.height), box.scale
+		local area = layer.AbsoluteSize
+		local box = env.fit(area.X, area.Y, env.scale({ X = area.X, Y = area.Y }))
+		local size = env.UDim2.fromScale(box.width, box.height) -- device-check: ignore (the box)
+		frame.Size, ui.Scale = size, box.scale
 	end
 	layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
 	refit()
