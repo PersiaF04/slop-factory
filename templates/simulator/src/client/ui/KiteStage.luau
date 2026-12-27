@@ -64,15 +64,16 @@ function KiteStage.new(env: any, deps: any, parent: Instance, order: number)
 		end
 		stage.release()
 		shown = key
-		local model = build()
-		view = model and env.fx.lease("viewport")
-		if not (model and view) then
-			if model then
-				model:Destroy() -- no viewport free: the budget is spent
+		local built = build()
+		view = built and env.fx.lease("viewport")
+		if not built or not view then
+			if built then
+				built:Destroy() -- no viewport free: the budget is spent
 			end
 			medal.bump() -- the medallion stays, with a little paper hop (gated)
 			return
 		end
+		local model = built :: Model -- refined above: a model and a viewport
 		medal.frame.Visible = false
 		view.Size, view.BackgroundTransparency, view.Parent = UDim2.fromScale(1, 1), 1, frame
 		view.Ambient, view.LightColor = Color3.fromHex(base.chalk), Color3.fromHex(base.paper)
