@@ -23,6 +23,11 @@ RetentionGoals.TEXT = table.freeze({
 	claimed = "Claimed",
 	claim = "Claim",
 	minute = "%dm",
+	trainsName = "Trains",
+	spinName = "Spin",
+	spinsName = "Spins",
+	petName = "Critter",
+	boostFor = "%s %d min",
 	trains = "+%s trains",
 	currency = "+%s %s",
 	boost = "%dm %s x2",
@@ -30,7 +35,15 @@ RetentionGoals.TEXT = table.freeze({
 	pet = "Exclusive!",
 })
 
-export type GiftRow = { slot: number, at: number, text: string, state: string, left: number }
+export type GiftRow = {
+	slot: number,
+	at: number,
+	text: string,
+	state: string,
+	left: number,
+	big: string, -- the card's headline ("+100", "2x")
+	small: string, -- what it is ("Trains", "Breeze 5 min")
+}
 export type GoalItem = { id: string, text: string, ready: boolean, count: number, panel: string }
 
 function RetentionGoals.clock(seconds: number): string
@@ -55,6 +68,23 @@ function RetentionGoals.rewardText(reward: any, abbr: (number) -> string): strin
 	return t.pet
 end
 
+-- A gift card's two lines: the amount big, what it is small (Persia, 12-27: the shelf "needs
+-- better formatting" than three lines of small text).
+function RetentionGoals.rewardParts(reward: any, abbr: (number) -> string): (string, string)
+	local t = RetentionGoals.TEXT
+	if reward.trains then
+		return `+{abbr(reward.trains)}`, t.trainsName
+	elseif reward.currency then
+		return `+{abbr(reward.amount or 0)}`, reward.currency
+	elseif reward.boost then
+		local name = string.upper(string.sub(reward.boost, 1, 1)) .. string.sub(reward.boost, 2)
+		return "2x", fmt(t.boostFor, name, reward.minutes or 0)
+	elseif reward.spin then
+		return `+{reward.spin}`, if reward.spin == 1 then t.spinName else t.spinsName
+	end
+	return t.pet, t.petName
+end
+
 function RetentionGoals.giftRows(
 	config: any,
 	session: any?,
@@ -77,7 +107,10 @@ function RetentionGoals.giftRows(
 		local left = math.max(0, started + gift.at * 60 - now)
 		local state = if done[slot] then "claimed" elseif left <= 0 then "ready" else "locked"
 		local text = RetentionGoals.rewardText(gift.reward, abbr)
-		table.insert(out, { slot = slot, at = gift.at, text = text, state = state, left = left })
+		local big, small = RetentionGoals.rewardParts(gift.reward, abbr)
+		local row = { slot = slot, at = gift.at, text = text, state = state, left = left }
+		row.big, row.small = big, small
+		table.insert(out, row :: any)
 	end
 	return out
 end

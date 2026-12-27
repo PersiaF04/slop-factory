@@ -1,7 +1,10 @@
 --!strict
--- Playtime gift shelf (#1564): 4x3 grid of the 12 playtime gifts inside the Daily card.
+-- Playtime gift shelf (#1564): 4x3 grid of the 12 playtime gifts inside the Daily card, each a
+-- card with the amount big, what it is small, and a bar filling toward ready (Persia, 12-27).
 -- Reads shared/RetentionGoals.giftRows; tapping a ready slot fires ClaimGift (server-authoritative).
 local GiftShelf = {}
+
+GiftShelf.CELL = 86 -- px: a gift card's height
 
 local function make(rbx: any, class: string, props: { [string]: any }, parent: any): any
 	local inst = rbx.Instance.new(class)
@@ -14,9 +17,8 @@ end
 
 function GiftShelf.new(env: any, opts: any)
 	local rbx, L, tokens = env.rbx, opts.logic, opts.theme.base
-	local UDim2, Enum = rbx.UDim2, rbx.Enum
+	local UDim2, Enum, Vector2 = rbx.UDim2, rbx.Enum, rbx.Vector2
 	local headingFont = opts.theme.font("heading", rbx.Font, Enum)
-	local labelFont = opts.theme.font("label", rbx.Font, Enum)
 	local root = make(rbx, "Frame", {
 		Name = "GiftShelf",
 		Size = UDim2.fromScale(1, 0),
@@ -50,27 +52,66 @@ function GiftShelf.new(env: any, opts: any)
 		LayoutOrder = 2,
 	}, root)
 	make(rbx, "UIGridLayout", {
-		CellSize = UDim2.new(0.25, -4, 0, 56),
-		CellPadding = UDim2.fromOffset(4, 4),
+		CellSize = UDim2.new(0.25, -5, 0, GiftShelf.CELL),
+		CellPadding = UDim2.fromOffset(6, 6),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, grid)
+	local function hex(token: string): any
+		return rbx.Color3.fromHex(tokens[token] or token)
+	end
+	local function text(name: string, role: string, h: number, parent: any): any
+		return make(rbx, "TextLabel", {
+			Name = name,
+			Size = UDim2.new(1, 0, 0, h),
+			BackgroundTransparency = 1,
+			FontFace = opts.theme.font(role, rbx.Font, Enum),
+			TextSize = if role == "number" then 24 else 14,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, parent)
+	end
 	local cells: { any } = {}
 	local session: any = nil
+	-- One card: the amount big, what it is under it, a bar filling toward ready, and at the
+	-- foot the minute mark and countdown (or Claim).
 	local function cell(slot: number): any
 		local btn = make(rbx, "TextButton", {
 			Name = `Gift{slot}`,
+			Text = "",
 			AutoButtonColor = false,
 			BorderSizePixel = 0,
-			FontFace = labelFont,
-			TextSize = opts.theme.size("label", opts.phone),
-			TextWrapped = true,
 			LayoutOrder = slot,
 		}, grid)
-		make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0, 8) }, btn)
-		local rim =
-			make(rbx, "UIStroke", { Thickness = 2, Color = rbx.Color3.fromHex(tokens.kraft) }, btn)
-		make(rbx, "UITextSizeConstraint", { MinTextSize = 14 }, btn)
-		local entry = { btn = btn, rim = rim, state = "locked", asked = false }
+		make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0, opts.theme.radius.small) }, btn)
+		local rim = make(rbx, "UIStroke", { Thickness = 2 }, btn)
+		make(rbx, "UISizeConstraint", { MinSize = Vector2.new(44, 44) }, btn)
+		local pad = rbx.UDim.new(0, 6)
+		make(
+			rbx,
+			"UIPadding",
+			{ PaddingTop = pad, PaddingBottom = pad, PaddingLeft = pad, PaddingRight = pad },
+			btn
+		)
+		make(rbx, "UIListLayout", {
+			Padding = rbx.UDim.new(0, 3),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		}, btn)
+		local entry: any = { btn = btn, rim = rim, state = "locked", asked = false }
+		entry.big, entry.small = text("Big", "number", 26, btn), text("Small", "label", 16, btn)
+		entry.small.LayoutOrder = 1
+		local track = make(
+			rbx,
+			"Frame",
+			{ Name = "Track", Size = UDim2.new(1, -8, 0, 6), BorderSizePixel = 0, LayoutOrder = 2 },
+			btn
+		)
+		make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, track)
+		entry.track = track
+		entry.fill = make(rbx, "Frame", { Name = "Fill", BorderSizePixel = 0 }, track)
+		make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, entry.fill)
+		entry.foot = text("Foot", "label", 16, btn)
+		entry.foot.LayoutOrder = 3
 		opts.tap(btn, function()
 			if entry.state == "ready" and not entry.asked then
 				entry.asked = true
@@ -89,21 +130,28 @@ function GiftShelf.new(env: any, opts: any)
 			cells[row.slot] = c
 			local was = c.state
 			c.state, c.asked = row.state, false
-			local foot = if row.state == "claimed"
+			local ready, claimed = row.state == "ready", row.state == "claimed"
+			c.big.Text, c.small.Text = row.big, row.small
+			c.foot.Text = if claimed
 				then T.claimed
-				elseif row.state == "ready" then T.claim
-				else L.clock(row.left)
-			c.btn.Text = table.concat({ string.format(T.minute, row.at), row.text, foot }, "\n")
-			local fill = if row.state == "ready"
-				then tokens.buy
-				elseif row.state == "claimed" then tokens.kraft
-				else tokens.paper
-			c.btn.BackgroundColor3 = rbx.Color3.fromHex(fill)
-			c.btn.TextColor3 =
-				rbx.Color3.fromHex(if row.state == "ready" then tokens.paper else tokens.ink)
-			c.rim.Color =
-				rbx.Color3.fromHex(if row.state == "ready" then tokens.premium else tokens.kraft)
-			if was ~= "ready" and row.state == "ready" and env.motion and env.motion.scale then
+				elseif ready then T.claim
+				else `{string.format(T.minute, row.at)}  ·  {L.clock(row.left)}`
+			local card = if ready
+				then "buy"
+				elseif claimed then opts.theme.mix(tokens.buy, tokens.paper, 0.75)
+				else "paper"
+			c.btn.BackgroundColor3 = hex(card)
+			local ink = hex(if ready then "chalk" else "ink")
+			c.big.TextColor3, c.small.TextColor3, c.foot.TextColor3 = ink, ink, ink
+			c.rim.Color = hex(if ready then "premium" elseif claimed then "buy" else "skyDeep")
+			c.track.Visible = not claimed
+			c.track.BackgroundColor3 =
+				hex(if ready then "premium" else opts.theme.mix(tokens.paper, tokens.skyDeep, 0.25))
+			local total = math.max(1, row.at * 60)
+			local share = if ready then 1 else 1 - math.clamp(row.left / total, 0, 1)
+			c.fill.Size = UDim2.fromScale(share, 1)
+			c.fill.BackgroundColor3 = hex(if ready then "premium" else "skyDeep")
+			if was ~= "ready" and ready and env.motion and env.motion.scale then
 				env.motion.scale(c.btn, "pulse")
 			end
 		end
