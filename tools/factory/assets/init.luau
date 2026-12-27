@@ -1,6 +1,7 @@
 -- `factory assets`: makes a game's icon, thumbnail and SFX, uploads them through Open Cloud
 -- and writes the asset ids back into the spec. Without keys it runs offline: every id is
--- the placeholder 0, so CI and forks work. Keys come only from the environment.
+-- the placeholder 0, so CI and forks work. Ids already in the spec are kept, so a rerun only
+-- uploads what is missing (#1568). Keys come only from the environment.
 local Png = require("./png")
 local ElevenLabs = require("./elevenlabs")
 local OpenCloud = require("./opencloud")
@@ -16,10 +17,29 @@ Assets.MARKER = "# Asset ids written by `factory assets`; regenerate instead of 
 
 export type Env = { [string]: string? }
 
--- Returns { icon = id, thumbnail = id, sfx = { [key] = id } }.
+-- Whether `id` is a real uploaded asset id rather than the offline placeholder 0.
+local function uploaded(id: any): boolean
+	return type(id) == "number" and id > 0
+end
+
+-- The image for a plan key, drawn only when it is uploaded: paper art in the Theme's paper
+-- colours, the kite scene for a simulator's icon and thumbnail, else the gradient theme art.
+local function draw(spec: any, image: any): string
+	local base, paper = PaperTheme.base, PAPER_ART[image.key]
+	if paper then
+		return paper(image.width, image.height, base.paper, base.kraft, base.ink)
+	elseif spec.template == "simulator" then
+		return Png.kiteArt(image.width, image.height, spec.theme.primary, spec.theme.accent, base)
+	end
+	return Png.themeArt(image.width, image.height, spec.theme.primary, spec.theme.accent)
+end
+
+-- Returns { icon = id, thumbnail = id, sfx = { [key] = id } }. Ids the spec already has are
+-- kept, never uploaded again, and so are keys the plan no longer lists (hand-made SFX).
 function Assets.make(spec: any, env: Env, request: (any) -> any): any
 	local plan = Plan.build(spec)
-	local ids = { sfx = {} }
+	local ids = table.clone(spec.assets or {})
+	ids.sfx = table.clone(ids.sfx or {})
 	local creator = if env.ROBLOX_CREATOR_GROUP_ID
 		then { groupId = env.ROBLOX_CREATOR_GROUP_ID }
 		else { userId = env.ROBLOX_CREATOR_USER_ID }
@@ -36,33 +56,32 @@ function Assets.make(spec: any, env: Env, request: (any) -> any): any
 		and ElevenLabs.new(env.ELEVENLABS_API_KEY :: string, request)
 
 	for _, image in plan.images do
-		local paper = PAPER_ART[image.key] -- the shared paper art, in the Theme's paper colours
-		local base = PaperTheme.base
-		local content = if paper
-			then paper(image.width, image.height, base.paper, base.kraft, base.ink)
-			else Png.themeArt(image.width, image.height, spec.theme.primary, spec.theme.accent)
-		ids[image.key] = if cloud
-			then cloud.upload({
-				assetType = "Decal",
-				displayName = `{spec.name} {image.key}`,
-				description = `{image.key} for {spec.name}`,
-				fileName = `{image.key}.png`,
-				contentType = "image/png",
-				content = content,
-			})
-			else 0
+		if not uploaded(ids[image.key]) then
+			ids[image.key] = if cloud
+				then cloud.upload({
+					assetType = "Decal",
+					displayName = `{spec.name} {image.key}`,
+					description = `{image.key} for {spec.name}`,
+					fileName = `{image.key}.png`,
+					contentType = "image/png",
+					content = draw(spec, image),
+				})
+				else 0
+		end
 	end
 	for _, sound in plan.sounds do
-		ids.sfx[sound.key] = if sfx and cloud
-			then cloud.upload({
-				assetType = "Audio",
-				displayName = `{spec.name} {sound.key}`,
-				description = sound.prompt,
-				fileName = `{sound.key}.mp3`,
-				contentType = "audio/mpeg",
-				content = sfx.generate(sound.prompt, sound.seconds),
-			})
-			else 0
+		if not uploaded(ids.sfx[sound.key]) then
+			ids.sfx[sound.key] = if sfx and cloud
+				then cloud.upload({
+					assetType = "Audio",
+					displayName = `{spec.name} {sound.key}`,
+					description = sound.prompt,
+					fileName = `{sound.key}.mp3`,
+					contentType = "audio/mpeg",
+					content = sfx.generate(sound.prompt, sound.seconds),
+				})
+				else 0
+		end
 	end
 	return ids
 end
