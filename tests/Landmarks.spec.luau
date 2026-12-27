@@ -84,11 +84,14 @@ return function(t)
 					local axle = a.CFrame.UpVector:Dot(b.CFrame.UpVector)
 					t.expect(math.abs(across) < 1e-3 and axle > 0.999, "crossed on one axle")
 				else
-					local kites = 0
+					local kites, pennants = 0, 0
 					for _, kite in piece:GetChildren() do
-						kites += if kite:HasTag("Sway") then 1 else 0
+						local sways = kite:HasTag("Sway")
+						kites += if sways and kite.Name == "Kite" then 1 else 0
+						pennants += if sways and kite.Name == "Pennant" then 1 else 0
 					end
 					t.expect(kites == #Landmarks.KITES, "kites sway on the stall")
+					t.expect(pennants == Landmarks.PENNANTS * 2, "both bunting strings sway")
 				end
 			end
 			local hub = island.Name == "1_Meadow_Hub"
