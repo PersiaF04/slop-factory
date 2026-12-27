@@ -14,7 +14,8 @@ Animator.DEFAULT_BOUNDS =
 	{ min = { X = -512, Y = -256, Z = -512 }, max = { X = 512, Y = 512, Z = 512 } }
 
 -- Optional per-part attributes override the defaults: `amplitude` (degrees or studs),
--- `speed`, and for Pulse `low`/`high` transparency bounds.
+-- `speed`, `phase` (a fixed seed, Spin in degrees: parts sharing one turn in step), and
+-- for Pulse `low`/`high` transparency bounds.
 local DEFAULTS = {
 	Sway = { a = 6, s = 1.6, lo = 0, hi = 0 },
 	Bob = { a = 0.6, s = 1.1, lo = 0, hi = 0 },
@@ -56,7 +57,7 @@ function Animator.start(options: Options)
 		tracked[part] = {
 			tag = tag,
 			rest = part.CFrame,
-			seed = seeds * 1.618,
+			seed = attr(part, "phase", seeds * 1.618), -- a fixed phase keeps a set in step
 			a = attr(part, "amplitude", d.a),
 			s = attr(part, "speed", d.s),
 			lo = attr(part, "low", d.lo),

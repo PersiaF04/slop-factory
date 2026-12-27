@@ -86,6 +86,18 @@ return function(t)
 		t.expect(math.deg(math.asin(math.abs(rock.RightVector.Y))) <= 6 + 1e-3, "within 6 degrees")
 	end)
 
+	t.test("Spin parts that share a phase turn in step (a windmill's sails)", function()
+		local b = rig({})
+		local first, second = part(), part()
+		b.attach(part(), "Spin") -- another part in between shifts the default seeds
+		for _, p in { first, second } do
+			p:SetAttribute("phase", 30)
+			b.attach(p, "Spin")
+		end
+		b.tick(0.7)
+		t.expect(first.CFrame == second.CFrame, "the same turn from the same rest")
+	end)
+
 	t.test("Pulse stays inside its low/high transparency", function()
 		local b = rig({})
 		local p = part()
