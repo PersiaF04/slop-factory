@@ -1,7 +1,7 @@
 --!strict
 -- Player accessibility settings, saved with the player's data (data.settings) so they follow
 -- them to every server: text size, reduced motion, camera shake, sound effects, goal hints and
--- the effects level (auto / full / lite, #1146). The server validates
+-- the effects level (auto / full / lite, #1146) and colour-blind rarity cues (#1196). The server validates
 -- and stores them; clients read them to scale text and tone down motion.
 
 export type Settings = {
@@ -11,6 +11,7 @@ export type Settings = {
 	soundEffects: boolean,
 	goalHints: boolean, -- the next-goal rail and first-minute hint lines
 	effects: string, -- one of EFFECTS; "auto" lets the client pick from the device (#1146)
+	rarityCues: boolean, -- a pattern and an icon per rarity, never its colour alone (#1196)
 }
 
 local RateLimit = require("./RateLimit")
@@ -21,8 +22,15 @@ local Accessibility = {}
 
 Accessibility.TEXT_SCALES = { 1, 1.25, 1.5 }
 Accessibility.EFFECTS = { "auto", "full", "lite" }
-Accessibility.KEYS =
-	{ "textScale", "reducedMotion", "cameraShake", "soundEffects", "goalHints", "effects" }
+Accessibility.KEYS = {
+	"textScale",
+	"reducedMotion",
+	"cameraShake",
+	"soundEffects",
+	"goalHints",
+	"effects",
+	"rarityCues",
+}
 
 -- Save-schema defaults: add `settings = Accessibility.defaults()` to a template's defaults.
 function Accessibility.defaults(): Settings
@@ -33,6 +41,7 @@ function Accessibility.defaults(): Settings
 		soundEffects = true,
 		goalHints = false, -- off until a player asks for them: the bars sat over the character
 		effects = "auto",
+		rarityCues = false,
 	}
 end
 
@@ -80,7 +89,12 @@ end
 -- Server wiring: a guarded SetAccessibility(key, value) intent saves a setting, and
 -- AccessibilitySync sends the player's settings back after each change and on `push`.
 -- `event(name)` makes a RemoteEvent (a fake in specs); `saves` is the template's Saves.
-function Accessibility.serve(saves: any, event: (name: string) -> any)
+-- `onSet(player, key, value)`, when given, runs after each accepted change (analytics, #1196).
+function Accessibility.serve(
+	saves: any,
+	event: (name: string) -> any,
+	onSet: ((player: any, key: string, value: any) -> ())?
+)
 	local sync = event("AccessibilitySync")
 	local function push(player: any)
 		local data = saves.get(player)
@@ -101,6 +115,9 @@ function Accessibility.serve(saves: any, event: (name: string) -> any)
 			local data = saves.get(player)
 			if data and Accessibility.set(data, key, value) then
 				push(player)
+				if onSet then
+					onSet(player, key, value)
+				end
 			end
 		end,
 	}))
