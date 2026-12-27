@@ -206,8 +206,9 @@ if not inDune then
 	end)
 end
 
--- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340).
-Accessibility.serve(saves, function(name)
+-- Accessibility settings: SetAccessibility intents in, AccessibilitySync out (#340); each
+-- join pushes the saved ones, so Effects and motion choices follow the player (#1146).
+local accessibility = Accessibility.serve(saves, function(name)
 	local event = Instance.new("RemoteEvent")
 	event.Name = name
 	event.Parent = remotes
@@ -2155,6 +2156,7 @@ local function onPlayerAdded(player: Player)
 	end
 	stats.Parent = player
 	inventorySync:FireClient(player, data.inventory)
+	accessibility.push(player)
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("HumanoidRootPart", 10)
 		showPets(player, data)
