@@ -61,10 +61,11 @@ return function(t)
 	t.test("an egg is stamped on the server's hatch count, not when a gift moves it on", function()
 		local board = GoalBoard.new()
 		GoalBoard.track(board, { goal("egg:5", 1, "Egg") })
-		GoalBoard.track(board, { goal("egg:6", 1, "Egg") }, { egg = 0 }) -- a streak gift
+		GoalBoard.track(board, { goal("egg:6", 1, "Egg") }, {}) -- a streak gift
 		t.expect(#board.done == 0, "a gift critter is not a hatch")
-		GoalBoard.track(board, { goal("egg:7", 1, "Egg") }, { egg = 1 })
+		GoalBoard.track(board, { goal("egg:7", 1, "Cliff Egg") }, { egg = "Egg" }) -- Auto Hatch
 		t.expect(#board.done == 1 and board.done[1].kind == "egg", "a reported hatch stamps")
+		t.expect(board.done[1].text == "Egg", "the egg that hatched, not the one shown")
 	end)
 
 	t.test("finding the last critter stamps the collection at its full count", function()

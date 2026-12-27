@@ -1044,7 +1044,6 @@ Rules.JOURNEY_TEXT = {
 -- HUD card text (#839), one table so it can be translated (#156).
 Rules.HUD_TEXT = {
 	quests = "Quests", -- the present button (its gift icon is #1194 art): weeklies and challenges
-	friends = "+%d%% (%d)", -- friend-multiplier chip: live bonus and friend count (#888)
 	journey = "Journey", -- the right-column opener for the Sky Journey card
 	need = "Need %s",
 	owned = "Owned",
@@ -1652,6 +1651,9 @@ Rules.DUNE_TEXT = {
 	back = "Back to Kite Rush",
 	backShort = "Kite Rush",
 	backSure = "Leave? ✓",
+	wurmHow = "Glide through the glowing rings!",
+	rideMe = "⬆ Ride me!",
+	hit = "-%d",
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
@@ -1889,22 +1891,22 @@ function Rules.code(config: any, input: any): any?
 end
 
 -- Redeem `input` for `data` at UTC `now`: the reward on success, a message for the
--- Codes row either way. Marks `data.redeemed` before returning so retries refuse.
+-- Codes row either way, and its CodeDesk `kind`. Marks `data.redeemed` before returning so retries refuse.
 function Rules.redeem(config: any, data: any, input: any, now: number): { [string]: any }
 	local entry = Rules.code(config, input)
 	if not entry then
-		return { ok = false, message = "That code doesn't work here." }
+		return { ok = false, kind = "unknown", message = "That code doesn't work here." }
 	end
 	local id = canon(entry.code) :: string
 	if entry.expires and now >= entry.expires then
-		return { ok = false, message = "That code has expired." }
+		return { ok = false, kind = "expired", message = "That code has expired." }
 	end
 	if (data.redeemed or {})[id] then
-		return { ok = false, message = "You already used that code." }
+		return { ok = false, kind = "used", message = "You already used that code." }
 	end
 	data.redeemed = data.redeemed or {}
 	data.redeemed[id] = true
-	return { ok = true, message = "Code accepted!", reward = entry.reward }
+	return { ok = true, kind = "ok", message = "Code accepted!", reward = entry.reward }
 end
 
 -- Save migrations: v2 added the daily streak (unclaimed) and lastSeen (unknown, so no
