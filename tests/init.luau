@@ -315,6 +315,7 @@ local SPECS = {
 	FactoryDefense = require("./FactoryDefense.spec"),
 	WindTap = require("./WindTap.spec"),
 	TrainPower = require("./TrainPower.spec"),
+	ComboMeter = require("./ComboMeter.spec"),
 	CritterShelf = require("./CritterShelf.spec"),
 	CritterTools = require("./CritterTools.spec"),
 	FriendBonus = require("./FriendBonus.spec"),
