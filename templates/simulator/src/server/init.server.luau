@@ -682,6 +682,7 @@ task.spawn(function()
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
+				player:SetAttribute("Hatched", saved.hatched or 0) -- the Goals board's egg stamps
 				for _, node in PerkTree.nodes(Config) do -- the perk tree's levels (#1179), for display
 					player:SetAttribute(`Perk_{node.id}`, PerkTree.level(saved, node))
 				end
@@ -1241,7 +1242,10 @@ end
 remote("UnlockZone", { `enum({table.concat(zoneIds, "|")})` }, function(player, data, zoneId)
 	if Rules.unlockZone(Config, economy, player, data, zoneId) then
 		questProgress(player, data, "unlockZone", 1)
-		onboarding.did(player, "Zone")
+		local first = Tour.firstZone(Config)
+		if first and zoneId == first.id then -- the zone the tour names, not any paid zone
+			onboarding.did(player, "Zone")
+		end
 	end
 end)
 
@@ -2253,6 +2257,9 @@ local function onPlayerAdded(player: Player)
 	inventorySync:FireClient(player, data.inventory)
 	accessibility.push(player)
 	player.CharacterAdded:Connect(function(character)
+		-- A respawn lands on the hub spawn, so the zone (and the map's marker, #1181) resets.
+		zoneOf[player] = nil
+		player:SetAttribute("Zone", nil)
 		character:WaitForChild("HumanoidRootPart", 10)
 		showPets(player, data)
 	end)
