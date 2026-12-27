@@ -28,6 +28,7 @@
         "Icons": { "$path": "../../templates/simulator/src/shared/Icons.luau" },
         "KiteLocker": { "$path": "../../templates/simulator/src/shared/KiteLocker.luau" },
         "KiteString": { "$path": "../../templates/simulator/src/shared/KiteString.luau" },
+        "KiteView": { "$path": "../../templates/simulator/src/shared/KiteView.luau" },
         "LevelUp": { "$path": "../../templates/simulator/src/shared/LevelUp.luau" },
         "OddsBoard": { "$path": "../../templates/simulator/src/shared/OddsBoard.luau" },
         "PerkTree": { "$path": "../../templates/simulator/src/shared/PerkTree.luau" },

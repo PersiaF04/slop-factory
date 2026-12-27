@@ -102,11 +102,15 @@ local saves = Saves.new({
 })
 
 -- Balances replicate one way, through leaderstats values the client can read.
-local economy = Economy.new(Config.currencies, function(player, currency, balance)
+local hubBoards -- the hub leaderboards (#1210), built with the boards below; counts Breeze
+local economy = Economy.new(Config.currencies, function(player, currency, balance, delta)
 	local stats = player:FindFirstChild("leaderstats")
 	local value = stats and stats:FindFirstChild(currency)
 	if value then
 		value.Value = balance
+	end
+	if hubBoards then
+		hubBoards.earned(player, balance, delta)
 	end
 end)
 
@@ -640,6 +644,9 @@ local function tapTrain(player: Player, data: any, taps: number?)
 	local level = Rules.combo(last and last.level, last and last.at, now)
 	combos[player] = { level = level, at = now }
 	player:SetAttribute("Combo", level)
+	if hubBoards then -- Best Combo: the streak on the server's clock
+		hubBoards.tapped(player, data, now)
+	end
 	train(player, data, level, taps)
 	onboarding.did(player, "Train")
 end
@@ -804,6 +811,7 @@ task.spawn(function()
 				for _, zone in Config.zones do
 					player:SetAttribute(`Zone_{zone.id}`, Rules.isUnlocked(Config, saved, zone.id))
 				end
+				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
 			player:SetAttribute("EggRestricted", eggIsPaid and policy.restricted(player))
 			onboarding.tick(player)
@@ -1240,7 +1248,12 @@ local petModels = {
 }
 local function showPets(player: Player, data: any)
 	if player.Character then -- equipped pets fly beside their owner
-		World.pets(Config, MapKit, rbx, player.Character, inventory:equipped(data), petModels)
+		local equipped, levels =
+			inventory:equipped(data), World.levels(data.inventory, inventory.collection.byId)
+		local pets = World.pets(Config, MapKit, rbx, player.Character, equipped, petModels, levels)
+		if pets then
+			World.own(pets, player)
+		end
 	end
 end
 
@@ -1931,7 +1944,46 @@ for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
 	event.Name = name
 	event.Parent = remotes
 end
-Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
+-- Hub leaderboards (#1210): Top Breeze, Most Rebirths and Best Combo, written once a minute
+-- when they grow and on leave; the panel's Global and Friends tabs read them cached.
+hubBoards = require(script.HubLeaderboards).new({
+	logic = require(ReplicatedStorage.Simulator.HubBoards),
+	Leaderboards = Leaderboards,
+	open = function(id)
+		return store(function()
+			return DataStoreService:GetOrderedDataStore(`{Config.name}_{id}`)
+		end)
+	end,
+	existing = { topRebirths = board },
+	currency = Config.train.currency,
+	window = Rules.COMBO.window,
+	data = saves.get,
+	friendsOf = function(userId)
+		local ids = {}
+		for _, friend in Players:GetFriendsAsync(userId):GetCurrentPage() do
+			table.insert(ids, friend.Id)
+		end
+		return ids
+	end,
+	infos = function(ids)
+		return game:GetService("UserService"):GetUserInfosByUserIdsAsync(ids)
+	end,
+	analytics = analytics,
+	now = os.clock,
+	wait = task.wait,
+})
+Leaderboards.serve(remotes, {
+	topRebirths = board,
+	topGustStars = gustBoard,
+	topBreeze = hubBoards.boards.topBreeze,
+	topCombo = hubBoards.boards.topCombo,
+}, hubBoards.serve)
+task.spawn(function()
+	while true do
+		task.wait(require(ReplicatedStorage.Simulator.HubBoards).SAVE_EVERY)
+		hubBoards.pass(Players:GetPlayers())
+	end
+end)
 
 -- MEGA HURRICANE (#888): the storm clock publishes HurricaneAt/HurricaneEnds; a storm lifts
 -- everyone, adds its boost in gainOf and floats storm eggs over the spawn pad. A storm egg is
@@ -2087,6 +2139,15 @@ local milestones = Milestones.start({
 	saves = saves,
 	badges = badges,
 	leaderboards = { topRebirths = board },
+})
+-- Achievement toasts (#1201): the 1 Hz loop below stamps new feats; the client only shows them.
+require(script.Unlocks).start({
+	config = Config,
+	remotes = remotes,
+	analytics = analytics,
+	open = function(data, zoneId)
+		return Rules.isUnlocked(Config, data, zoneId)
+	end,
 })
 
 remote("Upgrade", {}, function(player, data)
@@ -2336,6 +2397,7 @@ local function onPlayerAdded(player: Player)
 	end
 	live.push(player)
 	social.join(player, data, returning)
+	task.spawn(hubBoards.join, player) -- the friends list yields
 	do -- party members already here (#1212); PartyId is "" outside a party
 		local FriendParty = require(ReplicatedStorage.Simulator.FriendParty)
 		local function partyOf(p: Player): any
@@ -2365,6 +2427,7 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 Players.PlayerRemoving:Connect(function(player)
+	task.spawn(hubBoards.leave, player) -- reads the save before its writes yield
 	local data = saves.get(player)
 	if data and data.rebirths > 0 then
 		board.submit(player.UserId, data.rebirths)
@@ -2395,6 +2458,7 @@ Players.PlayerRemoving:Connect(function(player)
 	policy.forget(player)
 	milestones.forget(player)
 	badges.forget(player)
+	require(script.Unlocks).forget(player)
 	zoneOf[player] = nil
 	if rings then
 		rings.leave(player)

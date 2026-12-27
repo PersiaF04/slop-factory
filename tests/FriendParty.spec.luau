@@ -1,6 +1,7 @@
 -- FriendParty (#1212): the friends boost chip spells exactly what the server's FriendBonus pays
 -- for its "Friends" count, counts party members sharing the server, and only celebrates a
 -- counted friend joining.
+local fs = require("@lune/fs")
 local Config = require("../games/kite-rush/Config")
 local FriendBonus = require("../packages/framework/src/FriendBonus")
 local FriendParty = require("../templates/simulator/src/shared/FriendParty")
@@ -66,6 +67,30 @@ return function(t)
 			local art = Icons.ART[name]
 			t.expect(art ~= nil and not seen[art], `{name} is drawn`)
 			seen[art] = true
+		end
+	end)
+
+	t.test("the chip shows the server's count, never one it counted itself", function()
+		local chip = fs.readFile("templates/simulator/src/client/ui/FriendsChip.luau")
+		t.expect(string.find(chip, 'GetAttributeChangedSignal("Friends")', 1, true) ~= nil)
+		t.expect(string.find(chip, "IsFriendsWith", 1, true) == nil, "no client friend count")
+		t.expect(string.find(chip, "fx.coins", 1, true) ~= nil, "confetti through FxPool")
+	end)
+
+	t.test("the chip's invite and party go through Roblox and clean up", function()
+		local chip = fs.readFile("templates/simulator/src/client/ui/FriendsChip.luau")
+		for _, call in
+			{
+				"pcall(o.social.CanSendGameInviteAsync",
+				"pcall(o.social.PromptGameInvite",
+				"GameInvitePromptClosed",
+				'FireServer("open")',
+				'FireServer("sent")',
+				"PartyId",
+				"watching[p]:Disconnect()",
+			}
+		do
+			t.expect(string.find(chip, call, 1, true) ~= nil, `FriendsChip uses {call}`)
 		end
 	end)
 end
