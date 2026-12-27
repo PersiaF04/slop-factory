@@ -30,6 +30,8 @@ Analytics.CUSTOM = {
 	"Tamed",
 	"Traded",
 	"OfflineBond",
+	"ZoneMapOpened",
+	"ZoneMapFlew",
 	"IndexZoneComplete",
 	"SessionUnder3m",
 	"Session3to8m",
