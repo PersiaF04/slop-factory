@@ -48,6 +48,13 @@ Loading.CAP_SECONDS = 12 -- a slow asset never blocks play
 Loading.FADE_SECONDS = 0.4
 Loading.TIP_SECONDS = 3.5
 Loading.BAR_WIDTH = 240 -- px at scale 1; phones keep the card under ~90% of the width
+Loading.CARD = { 340, 300 } -- the card's size at scale 1, in px
+Loading.SHADE_DROP = 8 -- px the shade sheet sits below the card, at scale 1
+-- The card grows with the screen's short side like the framework's Layout.scale (1 at 720),
+-- up to MAX_SCALE. ReplicatedFirst runs before the framework replicates, so the numbers
+-- are copied here.
+Loading.REFERENCE_SHORT_SIDE = 720
+Loading.MAX_SCALE = 1.5
 
 -- Clamped progress fraction (a preload with nothing to load reads full).
 function Loading.progress(done: number, total: number): number
@@ -71,6 +78,25 @@ function Loading.status(fraction: number, group: string?): string
 		return string.format("%d%%", pct)
 	end
 	return string.format(Loading.TEXT.status, pct, Loading.TEXT.groups[group] or group)
+end
+
+-- The card's UIScale for a viewport (#1427): a bigger card on tablets, desktops and
+-- ultrawides. Never below 1, so phone text stays at 14 or more; the 340 px card already
+-- fits a 390 px phone with margin to spare. Growing with the short side keeps the card and
+-- its shade inside 90% of the width and 80% of the height from a landscape phone up.
+function Loading.cardScale(viewport: { X: number, Y: number }): number
+	local grow = math.min(viewport.X, viewport.Y) / Loading.REFERENCE_SHORT_SIDE
+	return math.clamp(grow, 1, Loading.MAX_SCALE)
+end
+
+-- Sizes the built card and its shade for a viewport; the shade's drop grows with them.
+function Loading.fit(rbx: any, screen: any, viewport: { X: number, Y: number })
+	local scale = Loading.cardScale(viewport)
+	for _, ui in screen.scales do
+		ui.Scale = scale
+	end
+	screen.shade.Position = rbx.UDim2.fromScale(0.5, 0.5)
+		+ rbx.UDim2.fromOffset(0, Loading.SHADE_DROP * scale)
 end
 
 -- Which tip shows `elapsed` seconds in: each holds TIP_SECONDS, then the next, wrapping.
@@ -155,11 +181,11 @@ function Loading.build(rbx: any, title: string, tip: string): any
 	grad.Parent = sky
 	local clouds = LoadingSky.build(rbx, sky, colour(P.card), colour(P.shade))
 	-- The offset sheet under the card is the paper-stack shadow.
-	inst("Frame", {
+	local shade = inst("Frame", {
 		Name = "CardShade",
 		AnchorPoint = rbx.Vector2.new(0.5, 0.5),
-		Position = rbx.UDim2.fromScale(0.5, 0.5) + rbx.UDim2.fromOffset(0, 8),
-		Size = rbx.UDim2.fromOffset(340, 300),
+		Position = rbx.UDim2.fromScale(0.5, 0.5) + rbx.UDim2.fromOffset(0, Loading.SHADE_DROP),
+		Size = rbx.UDim2.fromOffset(Loading.CARD[1], Loading.CARD[2]),
 		BackgroundColor3 = colour(P.shade),
 		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,
@@ -168,10 +194,15 @@ function Loading.build(rbx: any, title: string, tip: string): any
 		Name = "Card",
 		AnchorPoint = rbx.Vector2.new(0.5, 0.5),
 		Position = rbx.UDim2.fromScale(0.5, 0.5),
-		Size = rbx.UDim2.fromOffset(340, 300),
+		Size = rbx.UDim2.fromOffset(Loading.CARD[1], Loading.CARD[2]),
 		BackgroundColor3 = colour(P.card),
 		BorderSizePixel = 0,
 	}, gui)
+	-- One UIScale each on the card and its shade; Loading.fit sets them from the viewport.
+	local scales = {
+		inst("UIScale", { Name = "Fit" }, card),
+		inst("UIScale", { Name = "Fit" }, shade),
+	}
 	inst("UICorner", { CornerRadius = rbx.UDim.new(0, 14) }, card)
 	inst("UIStroke", { Color = colour(P.outline), Thickness = 2.5 }, card)
 	inst("UIStroke", {
@@ -280,6 +311,8 @@ function Loading.build(rbx: any, title: string, tip: string): any
 		play = play,
 		teeth = teeth,
 		card = card,
+		shade = shade,
+		scales = scales,
 		fill = fill,
 		kite = kite,
 		tip = tipText,
