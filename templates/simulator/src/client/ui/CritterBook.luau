@@ -1,13 +1,16 @@
 --!strict
--- Critter Index book (#1177): a page per zone inside a menu card. A sideways strip of zone
--- tabs (gold-edged once complete), the page's found/total chip, its completion reward chip
--- (the server pays it, shared/CritterIndex), a fill bar, then a grid of CritterSlot cards.
+-- Critter Index book (#1177, laid out again for #1562): a page per zone inside a menu card.
+-- On top, under the card's title, a header: the whole collection's found/total over its bar.
+-- Below it, the filters: a sideways strip of zone tabs (gold-edged once complete) and the
+-- page's completion reward chip (the server pays it, shared/CritterIndex), then a grid of
+-- CritterSlot cards. White text wears a thin ink outline (shared/TextInk), ink only on paper.
 -- Tabs and slots are built once; a refresh or a page turn only repaints them. Mount it on a
 -- list() card and connect InventorySync to book.refresh.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CritterIndex = require(ReplicatedStorage.Simulator.CritterIndex)
 local CritterSlot = require(script.Parent.CritterSlot)
+local TextInk = require(ReplicatedStorage.Simulator.TextInk)
 local Tokens = require(ReplicatedStorage.Simulator.Theme)
 
 local CritterBook = {}
@@ -34,7 +37,7 @@ local function hex(h: string): Color3
 	return Color3.fromHex(h)
 end
 
--- A paper chip: its row's height, the text sets the width, an ink hairline round it.
+-- A chip: its row's height, the text sets the width, an ink hairline round it (see paint).
 local function chip(parent: Instance, order: number, phone: boolean, height: number): any
 	local c = new("TextLabel", {
 		LayoutOrder = order,
@@ -50,7 +53,17 @@ local function chip(parent: Instance, order: number, phone: boolean, height: num
 		{ Color = hex(Tokens.base.ink), ApplyStrokeMode = Enum.ApplyStrokeMode.Border },
 		c
 	)
+	new("UIStroke", { Name = "Ink", Color = hex(Tokens.base.ink) }, c) -- the text's outline
 	return c
+end
+
+-- A chip on `surface`: ink text on paper, else white text with TextInk's thin outline.
+local function paint(c: any, surface: string)
+	local fill = (Tokens.base :: any)[surface]
+	local light = TextInk.decide(Tokens.base.ink, fill).outline == 0 -- a light card
+	c.BackgroundColor3 = hex(fill)
+	c.TextColor3 = hex(if light then Tokens.base.ink else Tokens.base.chalk)
+	c.Ink.Enabled, c.Ink.Thickness = not light, TextInk.outlineFor(c.TextSize)
 end
 
 local function strip(parent: Instance, order: number, height: number, scrolls: boolean): any
@@ -79,7 +92,17 @@ function CritterBook.mount(env: any, deps: Deps)
 	local pages, shown, slots, tabs = CritterIndex.pages(deps.config, {}), 1, {}, {}
 	local draw: (turned: boolean?) -> ()
 
-	local tabRow = strip(deps.body, 1, 56, true)
+	local head = strip(deps.body, 1, 48, false) -- the header: the collection count
+	local count = chip(head, 1, phone, 0.92)
+	paint(count, "paper")
+	local track = new("Frame", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 14) }, deps.body)
+	track.BackgroundColor3 = hex(base.sky)
+	new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, track)
+	new("UIStroke", { Color = hex(base.ink) }, track)
+	local fill = new("Frame", { Size = UDim2.fromScale(0, 1) }, track)
+	new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, fill)
+
+	local tabRow = strip(deps.body, 3, 56, true) -- the filters, under the header
 	for i in pages do
 		local tab = chip(tabRow, i, phone, 0.86) -- 48 px of the 56 px strip: a 44 pt target
 		local hit = new("TextButton", { Size = UDim2.fromScale(1, 1), Text = "" }, tab)
@@ -94,26 +117,9 @@ function CritterBook.mount(env: any, deps: Deps)
 		end)
 		tabs[i] = tab
 	end
-	local head = strip(deps.body, 2, 44, false)
-	local title = new("TextLabel", {
-		LayoutOrder = 1,
-		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromScale(0, 1),
-		BackgroundTransparency = 1,
-		FontFace = Tokens.font("heading", Font, Enum),
-		TextSize = Tokens.size("heading", phone),
-		TextColor3 = hex(base.chalk),
-	}, head)
-	new("UIStroke", { Thickness = Tokens.stroke.regular, Color = hex(base.ink) }, title)
-	local count, reward = chip(head, 2, phone, 0.8), chip(head, 3, phone, 0.8)
-	local track = new("Frame", { LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 12) }, deps.body)
-	track.BackgroundColor3 = hex(base.kraft)
-	new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, track)
-	new("UIStroke", { Color = hex(base.ink) }, track)
-	local fill = new("Frame", { Size = UDim2.fromScale(0, 1) }, track)
-	new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, fill)
+	local reward = chip(strip(deps.body, 4, 36, false), 1, phone, 0.9)
 	local grid = new("Frame", {
-		LayoutOrder = 4,
+		LayoutOrder = 5,
 		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
@@ -140,26 +146,21 @@ function CritterBook.mount(env: any, deps: Deps)
 		for i, p in pages do
 			local on, tab = i == shown, tabs[i]
 			tab.Text = `{p.name}  {string.format(TEXT.count, p.found, p.total)}`
-			tab.BackgroundColor3 = hex(if on then base.paper else base.kraft)
-			tab.TextColor3 = hex(Tokens.textOn(base, if on then "paper" else "kraft"))
-			local edge = tab:FindFirstChildOfClass("UIStroke") :: UIStroke
-			edge.Color =
-				hex(if p.complete then base.premium elseif on then base.accent else base.ink)
+			paint(tab, if on then "accent" else "kraft")
+			local edge = tab:FindFirstChild("UIStroke") :: UIStroke -- the border, not the Ink
+			edge.Color = hex(if p.complete then base.premium else base.ink)
 			edge.Thickness = Tokens.stroke[if on or p.complete then "regular" else "hairline"]
 		end
-		title.Text = page.name
-		count.Text = string.format(TEXT.count, page.found, page.total)
-		count.BackgroundColor3, count.TextColor3 = hex(base.paper), hex(base.ink)
+		local found, total = CritterIndex.totals(pages)
+		count.Text = string.format(TEXT.collected, found, total)
 		local bonus = CritterIndex.bonusText(deps.config)
 		reward.Text = if page.gift
 			then TEXT.gift
 			elseif page.complete then `{TEXT.done}  {bonus}`
 			else bonus
-		local surface = if page.complete and not page.gift then "buy" else "kraft"
-		reward.BackgroundColor3 = hex((base :: any)[surface])
-		reward.TextColor3 = hex(Tokens.textOn(base, surface))
-		fill.BackgroundColor3 = hex(if page.complete then base.buy else base.accent)
-		local goal = UDim2.fromScale(page.found / math.max(1, page.total), 1)
+		paint(reward, if page.complete and not page.gift then "buy" else "skyDeep")
+		fill.BackgroundColor3 = hex(if total > 0 and found >= total then base.buy else base.accent)
+		local goal = UDim2.fromScale(found / math.max(1, total), 1)
 		env.motion.tween(fill, "fade", { Size = goal }) -- the bar eases; gated, it just sets
 		for i, entry in page.entries do
 			slots[i] = slots[i] or CritterSlot.new(slotEnv, grid, i, phone, tapped)
