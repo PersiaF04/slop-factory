@@ -898,6 +898,7 @@ Rules.GOAL_TEXT = {
 	done = "Done!",
 	percent = "%d%%",
 	count = "%s/%s", -- the quest line's progress beside its goal, "3.2K/5K" (#1144)
+	short = "%s to go", -- a near-miss whose amounts abbreviate alike: what is left (#1144)
 }
 
 -- The goal queue for the goal rail (soonest first, progress 0..1), from what the client sees.
@@ -1382,8 +1383,6 @@ Rules.EVENT_TEXT = { on = "Gust Hour! x%d %s for %d:%02d", soon = "Next Gust Hou
 -- spec's full name is card-sized), countdown formats, and the raid's warn/on lines.
 Rules.TEMPEST_TEXT = {
 	short = "Iron Tempest",
-	on = "⚡ %s %dd %02d:%02d", -- "⚡ Iron Tempest 2d 18:22" — 23 chars, fits the notice slot
-	soon = "%s in %dd %02d:%02d",
 	warn = "Sovereign raid in %d:%02d",
 	raid = "Raid on: %d:%02d",
 	shields = " · %d shields",

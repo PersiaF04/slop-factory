@@ -9,11 +9,20 @@ local FakeUi = require("./FakeUi")
 local Slots = require("../templates/simulator/src/shared/Slots")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+local ComboMeter = require("../templates/simulator/src/shared/ComboMeter")
 
 local function rig()
 	local rbx, _, instance = FakeUi.world()
+	rbx.NumberSequenceKeypoint = roblox.NumberSequenceKeypoint
+	rbx.TweenInfo = {
+		new = function(time: number)
+			return { time = time }
+		end,
+	}
 	local hud, sync = instance("ScreenGui"), FakeUi.signal()
 	local w = { calls = {}, results = {}, cues = {}, punches = {}, speed = 0, height = 500 }
+	w.drains = {} -- the cooldown ring's tweens, as { inst, time, goal }
 	local function log(name)
 		return function(x)
 			table.insert(w.calls, name)
@@ -26,7 +35,7 @@ local function rig()
 		return w.speed, w.height
 	end
 	DiveHud.start({
-		spec = { rings = { count = 6 }, flare = { perfect = { 45, 75 } } },
+		spec = { rings = { count = 6 }, flare = { perfect = { 45, 75 } }, cooldown = 15 },
 		text = DiveScore.TEXT,
 		rbx = rbx,
 		slots = Slots,
@@ -66,6 +75,16 @@ local function rig()
 			end,
 		},
 		Paper = DivePaper,
+		iconArt = require("../templates/simulator/src/client/ui/IconArt"),
+		icons = require("../templates/simulator/src/shared/Icons"),
+		Ring = require("../templates/simulator/src/client/ui/ComboRing"),
+		ringRules = ComboMeter,
+		tweens = {
+			Create = function(_, inst, info, goal)
+				table.insert(w.drains, { inst = inst, time = info.time, goal = goal })
+				return { Play = function() end, Cancel = function() end }
+			end,
+		},
 		Card = {
 			new = function()
 				return { hide = log("hide"), result = log("result"), board = log("board") }
@@ -109,8 +128,11 @@ return function(t)
 		t.expect(w.board[1].name == "ana", "the board goes to the card")
 		w.sync:Fire("wait", 9)
 		t.expect(w.meter.Visible and w.text() == "Dive again in 9s", "the pad's cooldown")
+		local ring = w.meter:FindFirstChild("Glide"):FindFirstChild("TimerRing")
+		t.expect(ring.Visible and #w.drains == 2, "the glide medallion's ring drains it (#1199)")
+		t.expect(w.drains[1].time + w.drains[2].time == 9, "over the server's 9 s left")
 		w.timer()
-		t.expect(not w.meter.Visible, "for a moment")
+		t.expect(not w.meter.Visible and not ring.Visible, "for a moment")
 		local again = rig()
 		again.sync:Fire("start", {})
 		again.sync:Fire("end", { cancelled = "too fast" })

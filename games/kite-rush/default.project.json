@@ -11,9 +11,11 @@
         "Achievements": { "$path": "../../templates/simulator/src/shared/Achievements.luau" },
         "ActionStack": { "$path": "../../templates/simulator/src/shared/ActionStack.luau" },
         "AfkChips": { "$path": "../../templates/simulator/src/shared/AfkChips.luau" },
+        "CharacterPose": { "$path": "../../templates/simulator/src/shared/CharacterPose.luau" },
         "CodeDesk": { "$path": "../../templates/simulator/src/shared/CodeDesk.luau" },
         "CoinBurst": { "$path": "../../templates/simulator/src/shared/CoinBurst.luau" },
         "ComboMeter": { "$path": "../../templates/simulator/src/shared/ComboMeter.luau" },
+        "CritterHops": { "$path": "../../templates/simulator/src/shared/CritterHops.luau" },
         "CritterIndex": { "$path": "../../templates/simulator/src/shared/CritterIndex.luau" },
         "CritterPlates": { "$path": "../../templates/simulator/src/shared/CritterPlates.luau" },
         "CritterShelf": { "$path": "../../templates/simulator/src/shared/CritterShelf.luau" },
@@ -106,7 +108,7 @@
       "PlayerKites": { "$path": "client/PlayerKites.client.luau" },
       "ZoneSky": { "$path": "client/ZoneSky.client.luau" }
     } },
-    "ReplicatedFirst": { "First": { "$path": "../../templates/simulator/src/first" } },
+    "ReplicatedFirst": { "First": { "$path": "../../templates/simulator/src/first", "$attributes": { "title": "Kite Rush" } } },
     "LocalizationService": { "Game": { "$path": "Localization.csv" } },
     "SoundService": { "$attributes": { "sfx_bassBoom": 133065053171701, "sfx_buy": 117697217018803, "sfx_click": 110625188831412, "sfx_croissantCrunch": 93740598873825, "sfx_discoWobble": 131331098399370, "sfx_gooseHonk": 104644686183551, "sfx_hatch": 84513335022141, "sfx_honkBoing": 78959662255677, "sfx_kazooFanfare": 133172266892916, "sfx_levelUp": 133830462124139, "sfx_moonChoir": 94364498866509, "sfx_needMore": 90062873612038, "sfx_newKite": 139816453659188, "sfx_pickleCrunch": 139363418624827, "sfx_rebirth": 125875755927831, "sfx_slideWhistle": 120508361802859, "sfx_sofaRocket": 117241090980685, "sfx_wheelTick": 80925479174897, "sfx_wheelWin": 97095809852188, "sfx_zoneUnlock": 81766390788221 } },
     "ServerStorage": { "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "../../vendor/ProfileStore.luau" } } }
