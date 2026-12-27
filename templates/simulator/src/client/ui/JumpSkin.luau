@@ -28,10 +28,10 @@ export type Deps = {
 
 -- Centre the jump button under the right-hand tile column (Persia, 12-27).
 local function align(deps: Deps, button: any)
-	local spawn: any, wait: any = deps.spawn, deps.wait -- luau-lsp keeps any? past the guard
-	if not (spawn and wait) then
+	if deps.spawn == nil or deps.wait == nil then
 		return
 	end
+	local spawn, wait = deps.spawn :: any, deps.wait :: any -- luau-lsp won't call a narrowed any?
 	spawn(function()
 		local pg = button:FindFirstAncestorOfClass("PlayerGui")
 		while button.Parent and pg do
