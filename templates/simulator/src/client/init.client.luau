@@ -210,6 +210,8 @@ local env = {
 	rebirthGlow = nil :: any, -- Rebirth's tile fill and ready glow (#1206)
 	rebirthFold = nil :: any, -- the #1145 rebirth ceremony's asked() and climb(), set where it mounts
 	zoneHud = nil :: any, -- client/ui/ZoneHud: HUD accents per zone, add(instance, prop, role)
+	zoneRoute = nil :: any, -- Kite Rush's zone bar as a kite route (#1205): (balance) -> ()
+	openJourney = nil :: any, -- opens the Journey zone map, set where the stack's tile mounts
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
 		motion = motion,
@@ -1282,12 +1284,7 @@ make("UICorner", { CornerRadius = UDim.new(1, 0) }, journey)
 make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, journey)
 local setJourneyFill: (number) -> ()
 if kiteModule then
-	-- The zone bar as a kite tail, like the level bar's: bows on the strip under the text.
-	local tail
-	tail, setJourneyFill = PaperUi.bowTail(env, { count = 6 })
-	tail.Position = UDim2.new(0, 4, 0.62, 0) -- device-check: ignore (inside a slot)
-	tail.Size = UDim2.new(1, -8, 0.3, 0)
-	tail.Parent = journey
+	setJourneyFill = function() end -- the kite route below reads the whole state (#1205)
 else
 	local journeyFill = make("Frame", {
 		Size = UDim2.fromScale(0, 1),
@@ -1318,9 +1315,37 @@ env.zoneHud = require(script.ui.ZoneHud).mount({
 })
 env.zoneHud.add(journey, "BackgroundColor3", "skyDeep")
 env.zoneHud.add(journeyText, "TextColor3", "text")
-for _, bow in journey:GetDescendants() do
-	if bow.Name == "Fill" then -- PaperUi.bowTail's fills
-		env.zoneHud.add(bow, "BackgroundColor3", "sky")
+if kiteModule then -- the zone bar as a kite route (#1205): emblem, kite string, next zone's preview
+	local Route = require(ReplicatedStorage.Simulator.ZoneRoute)
+	local view = require(script.ui.ZoneRoute).new(env, {
+		config = Config,
+		rules = Route,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		zoneTheme = require(ReplicatedStorage.Simulator.ZoneTheme),
+		iconArt = require(script.ui.IconArt),
+		route = require(script.ui.RouteString),
+		text = journeyText,
+		bind = function(b, fn)
+			b.Activated:Connect(fn)
+		end,
+		onTap = function()
+			sfx.play("click")
+			local tap = remotes:FindFirstChild("StackTap")
+			if tap then
+				(tap :: RemoteEvent):FireServer("zonebar") -- analytics only (server/StackTaps)
+			end
+			if env.openJourney then
+				env.openJourney()
+			end
+		end,
+	})
+	view.root.Parent = journey
+	table.insert(windSways.cards, view.step) -- the shared wind loop: the kite hover and ready glow
+	env.zoneRoute = function(balance: number)
+		local state = Route.state(Config.zones, function(id)
+			return player:GetAttribute(`Zone_{id}`) == true
+		end, balance, player:GetAttribute("Rebirths") or 0)
+		view.set(state, Route.label(state, Rules.HUD_TEXT.allZones))
 	end
 end
 -- Level: the kite's level in a gold disc, and a bar filling toward the next level's price.
@@ -2026,7 +2051,9 @@ refreshPrices = function()
 			end
 		end
 	end
-	if nextZone then
+	if env.zoneRoute then
+		env.zoneRoute(balance)
+	elseif nextZone then
 		setJourneyFill(math.clamp(balance / nextZone.cost, 0.03, 1))
 		-- short enough for a phone (Slots.journey declares 17 characters)
 		local pct = math.floor(math.min(balance / nextZone.cost, 1) * 100)
@@ -3111,7 +3138,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			renderJourney()
 		end)
 		local map: any = nil -- #1181: Journey opens the zone map (built on first open)
-		journeyTile = env.stack("journey", Rules.HUD_TEXT.journey, function()
+		env.openJourney = function() -- the stack's tile and the zone bar's tap (#1205)
 			map = map
 				or require(script.ui.JourneyMap).mount({
 					config = Config,
@@ -3136,7 +3163,8 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					end,
 				})
 			Panels.toggle(roots, "map")
-		end)
+		end
+		journeyTile = env.stack("journey", Rules.HUD_TEXT.journey, env.openJourney)
 		renderJourney()
 	end
 
