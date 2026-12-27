@@ -395,6 +395,7 @@ local SPECS = {
 	EffectsRow = require("./EffectsRow.spec"),
 	FxBudget = require("./FxBudget.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
+	Sheet = require("./Sheet.spec"),
 	ShopTabs = require("./ShopTabs.spec"),
 	ShopCard = require("./ShopCard.spec"),
 	ZoneMap = require("./ZoneMap.spec"),
