@@ -2,8 +2,9 @@
 -- Free daily spins earned by playing (#295 compulsion loop: come-back hooks; #888 adds a
 -- second spin deeper into the day and paid extra spins). Each server day
 -- (DailyStreak.dayIndex) a player who has played `needs[i]` seconds earns the i-th spin of
--- a weighted prize wheel. It is never sold at random, so it is not a paid random item, and
--- its odds are shown anyway (`rows`). Missing a day costs nothing: spins wait for tomorrow.
+-- a weighted prize wheel, its odds shown before the tap (`rows`). A bought extra spin is a
+-- paid random item, so a player PolicyService restricts gets `fixed` for it instead of a roll
+-- (#1566). Missing a day costs nothing: spins wait for tomorrow.
 -- State lives in data.spin = { day, played, used, extra } (nil on older saves; `used` was a
 -- boolean once and `extra` only exists on saves that bought a spin).
 local DailySpin = {}
@@ -57,14 +58,34 @@ function DailySpin.grant(data: any, day: number, count: number)
 	spin.extra += math.max(0, count)
 end
 
+-- The deterministic prize for a restricted player's bought spin: the cheapest wedge worth at
+-- least the wheel's average payout, so the fixed prize is never worth less than a roll.
+function DailySpin.fixed(prizes: { Prize }): Prize
+	local total, paid = 0, 0
+	for _, prize in prizes do
+		total += prize.weight
+		paid += prize.weight * prize.amount
+	end
+	local best = prizes[1]
+	for _, prize in prizes do
+		local enough = prize.amount * total >= paid
+		if enough and (best.amount * total < paid or prize.amount < best.amount) then
+			best = prize
+		end
+	end
+	return best
+end
+
 -- Spend a spin: the prize from `random()` in [0, 1), or nil if none is ready. A ready free
 -- spin goes first (bought extras are conserved), then an extra, which needs no play at all.
+-- With `fixedExtra` (PolicyService restricts paid random items) an extra pays `fixed`.
 function DailySpin.spin(
 	data: any,
 	day: number,
 	need: number | { number },
 	prizes: { Prize },
-	random: () -> number
+	random: () -> number,
+	fixedExtra: boolean?
 ): Prize?
 	local spin = today(data, day)
 	local needs = list(need)
@@ -72,6 +93,9 @@ function DailySpin.spin(
 		spin.used += 1
 	elseif spin.extra > 0 then
 		spin.extra -= 1
+		if fixedExtra then
+			return DailySpin.fixed(prizes)
+		end
 	else
 		return nil
 	end
