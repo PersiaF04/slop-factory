@@ -85,13 +85,14 @@ return function(t)
 	t.test("streamed-in gates get a card and prompt; streamed-out sets are reused", function()
 		local w = rig(0)
 		local cliffs = w.root.cliffs
-		local prompt = cliffs.Keystone:FindFirstChildWhichIsA("ProximityPrompt")
-		t.expect(w.api.live() == 2 and prompt ~= nil, "both gates dressed on the keystone")
+		local prompt = cliffs.Veil:FindFirstChildWhichIsA("ProximityPrompt")
+		local reach = cliffs.Veil.CFrame.Position - cliffs.Step.CFrame.Position -- from the step
+		t.expect(reach.Magnitude + 3 < prompt.MaxActivationDistance and w.api.live() == 2, "reach")
 		t.expect(not prompt.Enabled, "short of Breeze: no prompt to press")
 		w.removed:Fire(cliffs)
 		t.expect(w.api.live() == 1 and prompt.Parent == nil, "streamed out: the set is pooled")
 		w.added:Fire(cliffs)
-		t.expect(w.api.live() == 2 and prompt.Parent == cliffs.Keystone, "the set is reused")
+		t.expect(w.api.live() == 2 and prompt.Parent == cliffs.Veil, "the set is reused")
 		local prompts = 0
 		for _, h in w.on do
 			prompts += if h.event == "Triggered" then 1 else 0
@@ -101,7 +102,7 @@ return function(t)
 
 	t.test("a ready gate buys then flies, and an open gate's prompt travels", function()
 		local w = rig(1e9)
-		local prompt = w.root.cliffs.Keystone:FindFirstChildWhichIsA("ProximityPrompt")
+		local prompt = w.root.cliffs.Veil:FindFirstChildWhichIsA("ProximityPrompt")
 		t.expect(prompt.Enabled and prompt.HoldDuration > 0, "a buy is a deliberate hold")
 		w.handler(prompt, "Triggered")()
 		t.expect(table.concat(w.fired, ",") == "UnlockZone,EnterZone,GateUsed", "intents only")
