@@ -15,8 +15,10 @@ export type Deps = {
 	sfx: { play: (string) -> () },
 	onStep: ((number) -> ()) -> () -> (), -- PreRender hook; returns a disconnect
 	wait: (number) -> (), -- task.wait
+	spawn: (() -> ()) -> any, -- task.spawn
+	clock: () -> number, -- os.clock
 	parent: any,
-	labels: { string }, -- one short label per wedge (the prize amount), from the caller's data
+	labels: { string }, -- one short label per wedge (prize and odds), from the caller's data
 	phone: boolean,
 	shown: () -> boolean, -- whether the card is open; the rim sleeps while it is closed
 }
@@ -127,19 +129,95 @@ function SpinWheel.mount(d: Deps)
 			then tokens.ink
 			else tokens.chalk
 		new("TextLabel", { -- along the radius, never upside down
-			Size = UDim2.fromScale(0.42, 0.16),
+			Size = UDim2.fromScale(0.4, 0.26), -- two lines: the prize over its odds
 			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
-			Position = polar(mid, 0.3), -- device-check: ignore (on its wedge)
+			Position = polar(mid, 0.31), -- device-check: ignore (on its wedge)
 			Rotation = if mid < 180 then mid - 90 else mid + 90,
 			BackgroundTransparency = 1,
 			Text = d.labels[i],
 			TextColor3 = hex(ink),
 			FontFace = Theme.font("number", rbx.Font, rbx.Enum),
 			TextSize = Theme.size("label", d.phone),
+			LineHeight = 0.9,
 			ZIndex = 22,
 		}, face)
 	end
-	return { root = root }
+
+	-- The light-bulb rim: one loop steps the chase, sleeping while the card is closed and
+	-- holding a still pattern under reduced motion / Lite.
+	local bulbs, lit, dim = {}, hex(tokens.premium), hex(Theme.mix(tokens.premium, tokens.ink, 0.6))
+	for i = 1, Roulette.BULBS do
+		bulbs[i] = disc(0.055, tokens.premium, rim, 5)
+		bulbs[i].Position = polar((i - 0.5) * 360 / Roulette.BULBS, 0.455) -- device-check: ignore (on the rim)
+		new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.hairline }, bulbs[i])
+	end
+	local mode, beat, flash = "idle", 0, 0
+	d.spawn(function()
+		while root.Parent do
+			local m = if not d.motion.enabled() then "still" elseif flash > 0 then "win" else mode
+			d.wait(Roulette.BEAT[m] or Roulette.BEAT.idle)
+			if d.shown() then
+				beat, flash = beat + 1, math.max(0, flash - 1)
+				for i, b in bulbs do
+					b.BackgroundColor3 = if Roulette.lit(i, beat, m) then lit else dim
+				end
+			end
+		end
+	end)
+
+	-- The needle: an accent shaft with a kite-diamond tip, turning on an ink-and-gold hub.
+	local needle = disc(1, tokens.ink, face, 30)
+	needle.BackgroundTransparency = 1
+	for _, part in { { 0.07, 0.36, 0, 0.5 }, { 0.13, 0.13, 45, 0.16 } } do
+		local f = new("Frame", {
+			Size = UDim2.fromScale(part[1], part[2]),
+			AnchorPoint = rbx.Vector2.new(0.5, if part[3] == 0 then 1 else 0.5),
+			Position = UDim2.fromScale(0.5, part[4]), -- device-check: ignore (on the needle)
+			Rotation = part[3],
+			BackgroundColor3 = hex(tokens.accent),
+			BorderSizePixel = 0,
+			ZIndex = 31,
+		}, needle)
+		new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, f)
+	end
+	disc(0.5, tokens.premium, disc(0.2, tokens.ink, face, 32), 33)
+
+	local wheel, spinning = { root = root }, false
+	function wheel.busy(): boolean
+		return spinning
+	end
+	-- Spin to wedge `index` (the server's pick), then `done`; at once under reduced motion.
+	function wheel.spin(index: number, done: () -> ())
+		local from = needle.Rotation % 360
+		local to = Roulette.target(from, index, n, math.random() * 2 - 1)
+		if not d.motion.enabled() then
+			needle.Rotation = to
+			return done()
+		end
+		spinning, mode = true, "spin"
+		local over, start, peg = Roulette.over(n), d.clock(), Roulette.peg(from, n)
+		local hit, heard = -math.huge, nil
+		local stop: () -> ()
+		stop = d.onStep(function()
+			local now = d.clock()
+			local t = (now - start) / Roulette.TIME
+			local a = Roulette.angle(from, to, t, over)
+			if Roulette.peg(a, n) ~= peg then
+				peg, hit = Roulette.peg(a, n), now
+				if Roulette.audible(now, heard) then
+					heard = now
+					d.sfx.play("wheelTick")
+				end
+			end
+			needle.Rotation = a + Roulette.flick(now - hit)
+			if t >= 1 then
+				stop()
+				needle.Rotation, spinning, mode, flash = to, false, "idle", 12 -- ~1.7 s of win flash
+				done()
+			end
+		end)
+	end
+	return wheel
 end
 
 return SpinWheel
