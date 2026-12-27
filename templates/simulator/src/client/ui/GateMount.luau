@@ -55,10 +55,10 @@ function GateMount.mount(env: any, d: any)
 		if state == "ready" then
 			fire("UnlockZone", set.zone.id)
 			fire("EnterZone", set.zone.id) -- as the shop does: buy, then go
-			fire("GateUsed", "unlock")
+			fire("GateUsed", "unlock", set.zone.id)
 		elseif state == "open" then
 			fire("EnterZone", set.zone.id)
-			fire("GateUsed", "travel")
+			fire("GateUsed", "travel", set.zone.id)
 		end
 	end
 	local function attach(gate: any)
