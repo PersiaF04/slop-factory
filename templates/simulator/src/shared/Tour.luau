@@ -15,6 +15,7 @@ Tour.TEXT = table.freeze({
 	Equip = "Equip your critter so it trains with you",
 	Zone = "Unlock %s for a bigger boost",
 	nextGoal = "Unlock %s",
+	skip = "Skip tour",
 })
 
 -- The `nth` zone a player pays for (default the first), or nil when the spec has fewer.
@@ -70,6 +71,31 @@ function Tour.reached(config: any, data: any, equipped: number): { string }
 		table.insert(ids, "Zone")
 	end
 	return ids
+end
+
+-- What the client's paper hand points at for a step: the control itself once its card is open,
+-- else the menu button that opens the card. `open` says which cards show (shop, pets).
+local CARD = table.freeze({ Upgrade = "shop", HatchEgg = "shop", Zone = "shop", Equip = "pets" })
+local CONTROL = table.freeze({
+	Train = "train",
+	Upgrade = "upgrade",
+	HatchEgg = "egg",
+	Equip = "pet",
+	Zone = "zone",
+})
+function Tour.target(step: string?, open: { [string]: boolean }): string?
+	local card = step and CARD[step]
+	if card and not open[card] then
+		return card
+	end
+	return step and CONTROL[step]
+end
+
+-- Where the hand goes for a target rect {x, y, w, h} on a `height`-tall layer: under it,
+-- fingertip up, or over it, pointing down, when the target sits in the lower half.
+function Tour.place(rect: { x: number, y: number, w: number, h: number }, height: number)
+	local down = rect.y + rect.h / 2 > height / 2
+	return { x = rect.x + rect.w / 2, y = if down then rect.y else rect.y + rect.h, down = down }
 end
 
 return Tour
