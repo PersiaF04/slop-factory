@@ -31,6 +31,7 @@ Analytics.CUSTOM = {
 	"Tamed",
 	"Traded",
 	"OfflineBond",
+	"PerkBought",
 	"ZoneMapOpened",
 	"ZoneMapFlew",
 	"IndexZoneComplete",
