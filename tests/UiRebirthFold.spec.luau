@@ -1,5 +1,6 @@
 -- RebirthFold card (#1145): the rebirth ceremony under the Lune roblox fake — folded shut and
--- stamped live in one leased CanvasGroup, given back once it unfolds.
+-- stamped live in one leased CanvasGroup (given back), held still when gated, played without a
+-- group, and a newer rebirth retargeting the card.
 local roblox = require("@lune/roblox")
 local Card = require("../templates/simulator/src/client/ui/RebirthFold")
 local RebirthFold = require("../templates/simulator/src/shared/RebirthFold")
@@ -90,5 +91,50 @@ return function(t)
 		t.expect(shut(c.root) == 0, "unfolded")
 		step() -- done
 		t.expect(not c.root.Visible and log.released == 1, "the group goes back")
+	end)
+
+	t.test("gated: the closed sheet held still, no juice, then lifted", function()
+		local c, step, log, queue = rig(false, 1)
+		local unbound = false
+		c.play(PLAN, function()
+			return function()
+				unbound = true
+			end
+		end)
+		local s = seen(c.root)
+		t.expect(shut(c.root) == 2 and s["x3.5"] and s["Wind earned x3.5"], "still and readable")
+		t.expect(#queue == 1 and log.punches == 0 and #log.scaled == 0, "one hold, no juice")
+		step()
+		t.expect(not c.root.Visible and log.released == 1 and unbound, "lifted, skip unbound")
+	end)
+
+	t.test("no CanvasGroup to lease: it still plays, and hides its face to unfold", function()
+		local c, step, log = rig(true, 0)
+		c.play(PLAN)
+		step()
+		step()
+		step() -- unfold
+		t.expect(
+			c.root.Visible and log.leased == 0 and not seen(c.root)["x3.5"],
+			"no floating face"
+		)
+		step()
+		t.expect(not c.root.Visible and log.released == 0, "done")
+	end)
+
+	t.test("a newer rebirth retargets; the old beats never fire", function()
+		local c, step, log = rig(true, 2)
+		c.play(PLAN)
+		c.play(RebirthFold.plan({ to = 5, multiplier = "4", currency = "Wind" }))
+		t.expect(log.leased == 2 and log.released == 1, "the first group went back")
+		for _ = 1, 4 do
+			step() -- the first play's beats: cancelled
+		end
+		t.expect(c.root.Visible and log.punches == 0, "still playing the newest")
+		step() -- the newest's stamp
+		local s = seen(c.root)
+		t.expect(s["x4"] and s["Rebirth 5!"] and not s["New: Gale"], "newest words only")
+		c.skip()
+		t.expect(not c.root.Visible and log.released == 2, "skip gives the group back")
 	end)
 end
