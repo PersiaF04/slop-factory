@@ -389,6 +389,7 @@ local SPECS = {
 	Icons = require("./Icons.spec"),
 	RarityCues = require("./RarityCues.spec"),
 	TextScale = require("./TextScale.spec"),
+	UiTextSizer = require("./UiTextSizer.spec"),
 	EventChips = require("./EventChips.spec"),
 	EventChipArt = require("./EventChipArt.spec"),
 	UiChipCard = require("./UiChipCard.spec"),
