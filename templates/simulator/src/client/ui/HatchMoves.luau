@@ -22,7 +22,7 @@ function HatchMoves.new(env: any)
 	layout.HorizontalAlignment, layout.VerticalAlignment =
 		E.HorizontalAlignment.Center, E.VerticalAlignment.Center
 	layout.SortOrder, layout.Parent = E.SortOrder.LayoutOrder, stage.grid
-	local card, featured, swings, cells = {}, nil :: any, {}, {}
+	local card: { any }, featured: any, swings: { number }, cells: { any } = {}, nil, {}, {}
 
 	local m = {}
 	-- The card (rarest first, up to GRID.max cells), its featured critter and its swings.
