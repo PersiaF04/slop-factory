@@ -37,7 +37,7 @@ function Pick.tap(uid: string): boolean
 end
 
 -- A cell's marks: the pick outline.
-function Pick.decorate(cell: any, uid: string, item: any)
+function Pick.decorate(cell: any, uid: string, _item: any)
 	if not mounted then
 		return
 	end
