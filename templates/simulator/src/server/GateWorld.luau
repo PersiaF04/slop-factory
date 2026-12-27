@@ -9,6 +9,10 @@
 -- into the EnterZone intent the server checks. `rbx` holds the engine types (Lune builds it).
 local Simulator = if game then game:GetService("ReplicatedStorage").Simulator else nil
 local ZoneGates = if Simulator then require(Simulator.ZoneGates) else require("../shared/ZoneGates")
+local ZoneTheme = if Simulator then require(Simulator.ZoneTheme) else require("../shared/ZoneTheme")
+local Theme = if Simulator then require(Simulator.Theme) else require("../shared/Theme")
+local IslandDress = require("./IslandDress")
+local Landmarks = require("./Landmarks")
 
 local GateWorld = {}
 
@@ -106,6 +110,62 @@ function GateWorld.build(
 	end
 	root.Parent = island
 	return root
+end
+
+-- Gates on a hand-built map's hub (the island with the SpawnLocations), after IslandDress has
+-- stood its windmills: island `n_Name` is spec zone n, so a gate turns toward it; the arcade
+-- plaza (`also`) and the hub's WindingPaths keep their lanes open. Returns the gates built.
+function GateWorld.start(
+	map: any,
+	config: any,
+	rbx: any,
+	also: { { x: number, z: number } }?
+): number
+	local hub, islands = nil, {}
+	for _, island in map.Zones:GetChildren() do
+		local discs = island:IsA("Model") and IslandDress.discs(island)
+		local n = tonumber(island.Name:match("^(%d+)_"))
+		if discs and #discs > 0 then
+			if island:FindFirstChildWhichIsA("SpawnLocation", true) then
+				hub = { model = island, discs = discs }
+			elseif n then
+				islands[n] = discs[1]
+			end
+		end
+	end
+	if not hub then
+		return 0
+	end
+	local c, known = hub.discs[1], {}
+	for n, zone in config.zones do
+		local at = islands[n]
+		known[zone.id] = at and math.atan2(at.z - c.z, at.x - c.x)
+	end
+	local lanes = {}
+	for _, o in also or {} do
+		table.insert(lanes, math.atan2(o.z - c.z, o.x - c.x))
+	end
+	for _, path in hub.model:GetDescendants() do
+		if path:IsA("Model") and path.Name == "WindingPath" then
+			local x, z, n = 0, 0, 0 -- the planks' mean: where the path meets the rim
+			for _, plank in path:GetDescendants() do
+				if plank:IsA("BasePart") then
+					local at = plank.CFrame.Position
+					x, z, n = x + at.X, z + at.Z, n + 1
+				end
+			end
+			if n > 0 then
+				table.insert(lanes, math.atan2(z / n - c.z, x / n - c.x))
+			end
+		end
+	end
+	local headings = ZoneGates.headings(ZoneGates.zones(config), known)
+	local blocked = Landmarks.blocked(hub.model, c.top)
+	local spots = ZoneGates.plan(c, c.radius * ZoneGates.RING, headings, blocked, lanes)
+	GateWorld.build(rbx, Theme, hub.model, spots, c.top, function(id)
+		return ZoneTheme.hue(config, id)
+	end)
+	return #spots
 end
 
 return GateWorld
