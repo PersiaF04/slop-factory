@@ -37,6 +37,19 @@ local screen = Loading.build(rbx, game.Name, Loading.TIPS[1])
 local gui = screen.gui
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
+-- The card grows with the screen (tablet, desktop, ultrawide) and follows a rotation or a
+-- resized window; destroying the gui after the exit cuts this connection. Once the exit
+-- starts it holds still, so a resize never snaps the shade back mid-wipe.
+local function fitCard()
+	if done then
+		return
+	end
+	local size = gui.AbsoluteSize
+	Loading.fit(rbx, screen, { X = size.X, Y = size.Y })
+end
+fitCard()
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCard)
+
 -- The same screen rides teleports to the dune and AFK places.
 pcall(function()
 	TeleportService:SetTeleportGui(gui)
