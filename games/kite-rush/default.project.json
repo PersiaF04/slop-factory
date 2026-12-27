@@ -8,6 +8,7 @@
       "Vendor": { "$className": "Folder", "TopbarPlus": { "$path": "../../vendor/TopbarPlus" } },
       "Simulator": {
         "$className": "Folder",
+        "CritterIndex": { "$path": "../../templates/simulator/src/shared/CritterIndex.luau" },
         "Effects": { "$path": "../../templates/simulator/src/shared/Effects.luau" },
         "Enchant": { "$path": "../../templates/simulator/src/shared/Enchant.luau" },
         "EventEgg": { "$path": "../../templates/simulator/src/shared/EventEgg.luau" },
