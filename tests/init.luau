@@ -108,6 +108,7 @@ local SPECS = {
 	SkyBands = require("./SkyBands.spec"),
 	FriendParty = require("./FriendParty.spec"),
 	UiCameraFx = require("./UiCameraFx.spec"),
+	UiSkyGrade = require("./UiSkyGrade.spec"),
 	Rush = require("./Rush.spec"),
 	MiniGames = require("./MiniGames.spec"),
 	Playtime = require("./Playtime.spec"),
