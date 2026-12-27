@@ -312,6 +312,7 @@ local SPECS = {
 	SimRng = require("./SimRng.spec"),
 	UiTheme = require("./UiTheme.spec"),
 	Roulette = require("./Roulette.spec"),
+	UiSpinWheel = require("./UiSpinWheel.spec"),
 	UiMotion = require("./UiMotion.spec"),
 	UiLayers = require("./UiLayers.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
@@ -320,6 +321,7 @@ local SPECS = {
 	FxBudget = require("./FxBudget.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
 	ShopTabs = require("./ShopTabs.spec"),
+	ZoneMap = require("./ZoneMap.spec"),
 	ShopArt = require("./ShopArt.spec"),
 	ShopPanel = require("./ShopPanel.spec"),
 }
