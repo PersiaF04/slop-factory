@@ -97,6 +97,7 @@ function Motion.new(env: Env)
 	-- Run a scale preset on `gui`'s MotionScale (from its `from` scale when it has one).
 	function m.scale(gui: any, name: string): any?
 		local p: Preset = (Motion.PRESET :: any)[name]
+		assert(p and p.scale, `Motion: {name} is not a scale preset`)
 		local s = m.scaleOf(gui)
 		if p.from and m.enabled() then
 			s.Scale = p.from
@@ -133,16 +134,15 @@ function Motion.new(env: Env)
 	-- One retargetable spring (framework Spring) driving onValue; settles, then sleeps.
 	function m.spring(initial: number, onValue: (number) -> (), damping: number?, hz: number?)
 		local s = env.Spring.new(initial, damping or 0.7, hz or 3)
-		local goal, stop = initial, nil :: (() -> ())?
-		local function sleep()
+		local goal, stop, h = initial, nil :: (() -> ())?, {}
+		function h.stop()
 			if stop then
 				stop()
 				stop = nil
 			end
 		end
-		local h = {}
 		function h.snap(x: number)
-			sleep()
+			h.stop()
 			goal, s.position, s.velocity = x, x, 0
 			onValue(x)
 		end
@@ -160,7 +160,6 @@ function Motion.new(env: Env)
 					end
 				end)
 		end
-		h.stop = sleep
 		return h
 	end
 
