@@ -57,6 +57,29 @@ function Art.pieces(spec: any, kit: any): { any }
 			prompt = `An archway gate into {zone.name}: two tall pillars and a crossbeam wide enough to walk through, {style}.`,
 		})
 	end
+	-- #1568: the store icon and thumbnails, `image` pieces sized in pixels; each anchor names
+	-- the spec's `assets` key, and `factory assets` uploads art/store/<key>.png for it.
+	local hub =
+		`the floating {name} hub island far below: a round paved plaza with a glowing training pad, an egg on a stone pedestal and a striped market stall, the {zones[1].name} island drifting beyond`
+	local shots = {
+		icon = `A square game icon for {name}: one cheerful paper kite with a long ribbon tail swooping up through soft round clouds, a small round sky critter riding the tail, a few bold shapes that still read at 50 pixels`,
+		thumbnail = `A wide 16:9 game thumbnail for {name}: a player's blocky avatar flying with a paper kite, body stretched out along the glide under it, arms up on the bar and legs trailing, over {hub}`,
+		thumbnailHatch = `A wide 16:9 game thumbnail for {name}: the hatch reveal, a big speckled {spec.egg.name} cracking open on its stone pedestal in a burst of light and paper confetti, a tiny round sky critter popping out, the player's blocky avatar cheering beside it`,
+	}
+	for _, event in spec.events or {} do
+		if event.wurm and not shots.thumbnailWurm then
+			shots.thumbnailWurm =
+				`A wide 16:9 game thumbnail for {name}, from its {event.name} event: the Mega-Wurm breach, a huge goofy friendly worm with a rounded patchwork-paper body and big button eyes bursting up out of golden sand dunes in a spray of sand, glowing hoops around its head, paper kites with blocky avatars circling it; silly, not scary`
+		end
+	end
+	for key, shot in shots do
+		table.insert(pieces, {
+			anchor = `Store:{key}`,
+			tool = "image",
+			size = if key == "icon" then { 512, 512 } else { 1920, 1080 },
+			prompt = `{shot}, bright sunny sky, {style}, no existing characters, memes or brands.`,
+		})
+	end
 	for _, pet in spec.collection.collectibles do
 		table.insert(pieces, {
 			anchor = `Pet:{pet.id}`,

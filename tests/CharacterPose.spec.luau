@@ -74,4 +74,21 @@ return function(t)
 			end
 		end
 	end)
+
+	t.test("the glide flies the body flat under the kite, on either joint class", function()
+		local glide = CharacterPose.POSES.glide
+		t.expect(glide.Root[1] <= -60, "the body lies along the glide, not upright (Persia, 12-27)")
+		t.expect(glide.Neck[1] >= 30, "the head lifts to look ahead")
+		t.expect(glide.RightKnee and glide.LeftKnee, "the legs trail")
+		local client =
+			require("@lune/fs").readFile("templates/simulator/src/client/CharacterPose.luau")
+		t.expect(
+			string.find(client, 'IsA("AnimationConstraint")', 1, true) ~= nil,
+			"R15 avatars spawn with AnimationConstraint joints; a Motor6D-only bind posed nobody"
+		)
+		t.expect(
+			string.find(client, "EvaluationThrottled", 1, true) ~= nil,
+			"skips throttled Animators"
+		)
+	end)
 end
