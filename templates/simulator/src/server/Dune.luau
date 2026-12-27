@@ -355,6 +355,15 @@ function Dune.start(deps: Deps): any
 		local now = deps.serverNow()
 		refreshIncomes(deps.clock())
 		wurm.tick(math.floor(now))
+		-- While the sand rumbles, plumes burst along the path the Wurm is about to surface on.
+		local rumbling = wurm.state(math.floor(now)).phase == "rumble"
+		for i, burrow in world.trail do
+			burrow.plume.Enabled = rumbling
+			if rumbling then
+				local under = deps.wurmPath.segment(math.floor(now) // every, now, (i - 1) * 2)
+				burrow.part.CFrame = rbx.CFrame.new(under.X, 0.5, under.Z)
+			end
+		end
 		lidTick(deps.clock())
 		for _, player in deps.players:GetPlayers() do
 			chestTick(player, deps.clock())
