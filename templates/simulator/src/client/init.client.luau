@@ -78,6 +78,7 @@ if Config.publish and (Config.publish :: any).afkPlaceId == game.PlaceId then
 		fit = function(node, at, i)
 			Fit.apply(node, at, i)
 		end,
+		ui = require(script.AfkUi).env, -- the island's own Motion gate and FxPool (#1190)
 	})
 	return
 end
@@ -89,6 +90,7 @@ if
 	and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")
 then
 	require(script.DuneClient).start(player, remotes) -- the HUD, cards, shop and the Wurm
+	task.spawn(require(script.Cutscenes).mount, { remotes = remotes }) -- the Wurm's breach (#1216)
 	-- Mesa chests glow while full (#1143): a lease-only pool, the same Highlight budget.
 	local still = {
 		enabled = function()
@@ -189,6 +191,7 @@ local env = {
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
 	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
+	zoneHud = nil :: any, -- client/ui/ZoneHud: HUD accents per zone, add(instance, prop, role)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
 		motion = motion,
@@ -875,67 +878,14 @@ local function refreshPerkRows(eventOn: boolean, raidOn: boolean)
 	end
 end
 
--- Codes (#843): a box and a Redeem button at the bottom of the Perks card; the server's
--- RedeemCode RemoteFunction decides, and the row shows its reply.
-order += 1
--- Hint on top, the box under it, Redeem centred on the right: nothing touches the box's edge.
-local codeRow = make("Frame", {
-	Size = UDim2.new(1, 0, 0, 96),
-	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.15)),
-	LayoutOrder = order,
-}, perksList)
-make("UICorner", { CornerRadius = UDim.new(0, 12) }, codeRow)
-make("UIStroke", { Color = Color3.fromHex(Theme.lift(HUE.perks, 0.3)), Thickness = 2 }, codeRow)
-local codeMsg = make("TextLabel", {
-	Size = UDim2.new(0.6, -16, 0, 22),
-	Position = UDim2.fromOffset(16, 10), -- device-check: ignore (inside a slot-placed card)
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextScaled = true,
-	TextTransparency = 0.1,
-	Text = Rules.HUD_TEXT.codeHint,
-}, codeRow)
-make("UITextSizeConstraint", { MaxTextSize = 18 }, codeMsg)
-local codeBox = make("TextBox", {
-	Size = UDim2.new(0.6, -16, 0, 48),
-	Position = UDim2.fromOffset(16, 38), -- device-check: ignore (inside a slot-placed card)
-	BackgroundColor3 = Color3.fromHex(Theme.shade(HUE.perks, 0.4)),
-	PlaceholderText = Rules.HUD_TEXT.codeBox,
-	Text = "",
-	ClearTextOnFocus = false,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextScaled = true,
-}, codeRow)
-Ui.ink(env, codeBox, "body")
-make("UICorner", { CornerRadius = UDim.new(0, 10) }, codeBox)
-make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 14 }, codeBox)
-local redeemRemote = remotes:WaitForChild("RedeemCode") :: RemoteFunction
-local holder = make("Frame", {
-	Size = UDim2.new(0.36, -12, 0, 52),
-	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0.64, 0, 0.5, 0), -- device-check: ignore (inside a slot-placed card)
-	BackgroundTransparency = 1,
-}, codeRow)
+-- The Codes panel (#1211): the paper code ticket and the group card on their own card, opened
+-- from Settings; the server's RedeemCode and ClaimGroupReward decide (ui/CodesMount).
+do
+	local card, body = list(Rules.MENU_TEXT.codes, HUE.perks)
+	roots.codes = card
+	require(script.ui.CodesMount).mount(env, { card = card, list = body })
+end
 do -- scoped: frees top-level local registers (Luau allows 200)
-	do -- scoped: frees top-level local registers (Luau allows 200)
-		local redeemBtn = button(Rules.HUD_TEXT.redeem, holder, function()
-			local typed = string.gsub(codeBox.Text, "^%s*(.-)%s*$", "%1")
-			codeMsg.Text = if typed == "" then Rules.HUD_TEXT.codeHint else Rules.HUD_TEXT.codeWait
-			if typed ~= "" then
-				task.spawn(function()
-					local reply = redeemRemote:InvokeServer(typed)
-					if type(reply) == "table" then
-						codeMsg.Text = reply.message or Rules.HUD_TEXT.codeOops
-						if reply.ok then
-							codeBox.Text = ""
-						end
-					else
-						codeMsg.Text = Rules.HUD_TEXT.codeOops
-					end
-				end)
-			end
-		end, HUE.perks)
-		redeemBtn.Parent.Size = UDim2.fromScale(1, 1)
-	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
 	end
 	do -- scoped: frees top-level local registers (Luau allows 200)
@@ -1260,6 +1210,23 @@ local journeyText = make("TextLabel", {
 	ZIndex = 3,
 }, journey)
 make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
+-- Per-zone HUD accents (#1214): the journey bar and its bows take the zone's tokens and
+-- cross-fade with the sky on a zone change.
+env.zoneHud = require(script.ui.ZoneHud).mount({
+	player = player,
+	config = Config,
+	zoneTheme = require(ReplicatedStorage.Simulator.ZoneTheme),
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	motion = motion,
+	Color3 = Color3,
+})
+env.zoneHud.add(journey, "BackgroundColor3", "skyDeep")
+env.zoneHud.add(journeyText, "TextColor3", "text")
+for _, bow in journey:GetDescendants() do
+	if bow.Name == "Fill" then -- PaperUi.bowTail's fills
+		env.zoneHud.add(bow, "BackgroundColor3", "sky")
+	end
+end
 -- Level: the kite's level in a gold disc, and a bar filling toward the next level's price.
 local level = make(
 	"Frame",
@@ -2550,6 +2517,53 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end,
 		})
 		board.frame.Parent = goalsList
+		-- Achievements (#1201): the toast on the FX layer and the log page under the board, both
+		-- from the server's AchievementSync (its stamp map, and the ids new since the last one).
+		local paintLog = (function() -- its own function: no main-chunk registers (#1157)
+			local Achievements = require(ReplicatedStorage.Simulator.Achievements)
+			local tokens, phone =
+				require(ReplicatedStorage.Simulator.Theme), Device.read().smallScreen
+			local rbx = setmetatable({
+				NumberSequence = NumberSequence,
+				NumberSequenceKeypoint = NumberSequenceKeypoint,
+			}, { __index = env.rbx })
+			local log = require(script.ui.AchievementLog).new(
+				{ rbx = rbx, motion = motion, theme = tokens, phone = phone },
+				{ config = Config, rules = Achievements }
+			)
+			log.frame.Parent = goalsList
+			local card = require(script.ui.AchievementCard).new(
+				{ rbx = rbx, motion = motion },
+				{ theme = tokens, rules = Achievements, phone = phone }
+			)
+			card.root.Parent = layers.get("FX")
+			Fit.apply(card.root, Slots.achievement)
+			local toast = require(script.ui.AchievementToast).new({
+				delay = task.delay,
+				chime = function()
+					sfx.play("newKite")
+				end,
+				blocked = function() -- the level-up card holds the screen first
+					local levelUp = layers.get("FX"):FindFirstChild("LevelUp") :: GuiObject?
+					return levelUp ~= nil and levelUp.Visible
+				end,
+			}, card, { rules = Achievements, list = Achievements.list(Config) })
+			local earned: { [string]: number } = {}
+			local function repaint()
+				log.render(earned)
+			end
+			remotes:WaitForChild("AchievementSync").OnClientEvent:Connect(function(map, new)
+				if type(map) ~= "table" or type(new) ~= "table" then
+					return
+				end
+				earned = map
+				toast.push(new)
+				if goalsCard.Visible then
+					repaint()
+				end
+			end)
+			return repaint
+		end)()
 		local function paintGoals()
 			local stats = player:FindFirstChild("leaderstats")
 			local balance = stats and stats:FindFirstChild(Config.train.currency) :: any
@@ -2567,6 +2581,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		end
 		button(Rules.SESSION.button, Slots.sessionButton, function()
 			paintGoals()
+			paintLog()
 			Panels.toggle(roots, "goals")
 		end, HUE.goals)
 		-- Stamps are noted while the card is shut; it repaints only while open. An egg goal is
@@ -4006,18 +4021,14 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 				(title :: any).LayoutOrder = -1
 			end
 			roots.settings = settingsCard
-			-- Codes: the code box lives at the foot of the Perks card; this row jumps straight to it.
+			-- Codes: this row opens the Codes panel (#1211).
 			local codesRow = make("Frame", {
 				Size = UDim2.new(1, 0, 0, 48),
 				BackgroundTransparency = 1,
 				LayoutOrder = 0,
 			}, settingsCard)
 			local codesButton = button(Rules.MENU_TEXT.codes, codesRow, function()
-				Panels.toggle(roots, "perks")
-				task.defer(function()
-					perksList.CanvasPosition = Vector2.new(0, perksList.AbsoluteCanvasSize.Y)
-					codeBox:CaptureFocus()
-				end)
+				Panels.toggle(roots, "codes")
 			end, HUE.perks);
 			(codesButton.Parent :: any).Size = UDim2.fromScale(1, 1) -- device-check: ignore (inside a slot-placed card)
 		end
@@ -4091,6 +4102,7 @@ end
 Panels.exclusive(roots, function(root, fn)
 	root:GetPropertyChangedSignal("Visible"):Connect(fn)
 end)
+require(script.ui.PanelSheet).mount(env, roots) -- upright, menu cards are bottom sheets (#1197)
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
 local topbar = Topbar.mount(
 	TopbarPlus,
@@ -4497,4 +4509,14 @@ player:GetAttributeChangedSignal("OnboardingStep"):Connect(function() -- Onboard
 	applyHints()
 end)
 applyHints()
+-- Boss and event cutscenes (#1216): the keep descending, the Wurm (dune place) and a rebirth.
+task.spawn(require(script.Cutscenes).mount, {
+	remotes = remotes,
+	reduced = env.reducedMotion,
+	layer = layers.get("Transition"),
+	hide = { gui, layers.get("Panels") },
+	safe = gui,
+	camera = env.camera,
+	fx = env.fx,
+})
 layers.mount(player:WaitForChild("PlayerGui"))
