@@ -130,6 +130,10 @@ local function rig(prep: ((any) -> ())?)
 		restricted = function()
 			return false
 		end,
+		push = function(player)
+			r.pushed = (r.pushed or 0) + 1
+			r.pushedWho = player
+		end,
 	})
 	r.who = roblox.Instance.new("Player")
 	table.insert(r.players.list, r.who)
@@ -156,6 +160,7 @@ return function(t)
 			r.who:GetAttribute("Upgrade") == 7 and r.who:GetAttribute("EventKite") == "frisbee"
 		)
 		t.expect(r.who:GetAttribute("EventKites") == "frisbee", "a Tempest kite flies here too")
+		t.expect(r.pushed == 1 and r.pushedWho == r.who, "the saved settings sync on join")
 	end)
 	t.test("training pays flat Spice on the island, once per train cooldown", function()
 		local r = rig()

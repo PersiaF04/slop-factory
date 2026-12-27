@@ -645,6 +645,8 @@ if inDune then
 				Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
 			return gain * Rules.OFFLINE.trainsPerSecond
 		end,
+		-- The saved settings reach the dune client too: sound, reduced motion, Lite (#1164).
+		push = accessibility.push,
 	})
 	task.spawn(function()
 		while true do
