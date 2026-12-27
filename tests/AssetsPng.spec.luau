@@ -99,4 +99,24 @@ return function(t)
 		end
 		t.expect(edge == 0x1e, `the inked tear first ({edge})`)
 	end)
+
+	t.test("kiteArt draws a patchwork paper kite with an inked edge on the theme's sky", function()
+		local base = { paper = "#fff3d6", kraft = "#c99a62", ink = "#1e223c" }
+		local W = 128
+		local png = Png.kiteArt(W, W, "#4dabf7", "#ffd43b", base)
+		t.expect(select(1, pixelAt(png, W, 0, 0)) == 0x4d, "the sky's primary at the top")
+		local r, g = pixelAt(png, W, 52, 38)
+		t.expect(r == 0xff and g == 0xd4, "kite colour in the upper-left patch")
+		t.expect(select(3, pixelAt(png, W, 76, 38)) == 0xd6, "paper in the upper-right patch")
+		t.expect(select(1, pixelAt(png, W, 64, 46)) == 0xc9, "a kraft spar through the middle")
+		local edge -- walking down the middle, the first non-sky pixel is the inked edge
+		for y = 0, W - 1 do
+			local red = pixelAt(png, W, 64, y)
+			if red < 0x4d then
+				edge = red
+				break
+			end
+		end
+		t.expect(edge == 0x1e, `the inked edge first ({edge})`)
+	end)
 end
