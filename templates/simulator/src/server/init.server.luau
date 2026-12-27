@@ -1117,8 +1117,7 @@ remote("CodesFunnel", { "enum(open|join)" }, function(player, _, step)
 		analytics.custom(player, "CodesOpened", 1)
 	end
 end)
--- The group card (#1211): ClaimGroupReward pays a member of the game's group once per save.
-local groupReward: any = nil
+local groupReward: any = nil -- the group card (#1211): ClaimGroupReward pays members once
 do
 	local CodeDesk = require(ReplicatedStorage.Simulator.CodeDesk)
 	local spec = Config.social and (Config.social :: any).groupReward
