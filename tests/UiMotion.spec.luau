@@ -64,8 +64,10 @@ return function(t)
 		t.expect(p.press.scale == 0.94 and p.hover.scale == 1.05, "press and hover")
 		t.expect(p.open.from == 0.85 and p.open.scale == 1 and p.open.style == "Back", "open")
 		for name, preset in p do
-			t.expect(preset.time >= 0.1 and preset.time <= 0.18, `{name} is a short tween`)
+			local ui = name ~= "rise" -- the one world-FX preset: a pop that rises to be read
+			t.expect(not ui or preset.time >= 0.1 and preset.time <= 0.18, `{name} is short`)
 		end
+		t.expect(p.rise.time <= 0.8, "pops clear quickly")
 	end)
 
 	t.test("a preset tween plays with the preset's TweenInfo", function()

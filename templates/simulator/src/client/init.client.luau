@@ -258,7 +258,24 @@ local env = {
 	end,
 	motion = motion,
 	layers = layers,
-	fx = require(script.ui.FxPool).new({ Instance = Instance, motion = motion }),
+	fx = require(script.ui.FxPool).new({
+		Instance = Instance,
+		motion = motion,
+		rbx = {
+			UDim2 = UDim2,
+			Vector2 = Vector2,
+			Vector3 = Vector3,
+			Color3 = Color3,
+			Enum = Enum,
+			Font = Font,
+		},
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		billboards = player:WaitForChild("PlayerGui"),
+		layer = function() -- the #1133 FX layer: the HUD's coordinates, drawn above the panels
+			return layers.get("FX")
+		end,
+		delay = task.delay,
+	}),
 }
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
@@ -505,8 +522,9 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 			notch.BackgroundColor3 = card.BackgroundColor3
 		end
 	end
-	Fit.apply(card, Slots.panel)
-	make("UISizeConstraint", { MaxSize = Vector2.new(620, 720) }, card)
+	Fit.apply(card, Slots.panel) -- 0.92 of the safe area; the list scrolls on a short phone
+	local cap = require(script.ui.Layers).PANEL.max
+	make("UISizeConstraint", { MaxSize = Vector2.new(cap, cap) }, card)
 	local header = if kiteModule
 		then nil
 		else body.Parent and body.Parent:FindFirstChildOfClass("Frame")
@@ -541,7 +559,7 @@ local function list(title: string, hue: string): (Frame, ScrollingFrame)
 	if paperLook then
 		table.insert(cords, PaperUi.sailDress(env, card, title, Theme.shade(hue, 0.25)))
 	end
-	card.Parent = gui
+	card.Parent = layers.get("Panels") -- over the HUD (#1133)
 	return card, frame
 end
 -- A shop card: what it is, what it does, and a buy button that says when you can't afford it.
@@ -3318,7 +3336,8 @@ local cueState, cues, known = Cues.new(), {}, {}
 -- The Daily card (mounted with the spin above): the top-bar Daily opens it, and a waiting
 -- claim is a badge, never a pop-up (#722).
 Fit.apply(streakPanel.root, Slots.panel)
-make("UISizeConstraint", { MaxSize = Vector2.new(480, 560) }, streakPanel.root)
+make("UISizeConstraint", { MaxSize = Vector2.new(480, 520) }, streakPanel.root)
+streakPanel.root.Parent = layers.get("Panels")
 dress(streakPanel.root, HUE.shop, 34)
 streakPanel.root.ZIndex = 10
 roots.daily = streakPanel.root

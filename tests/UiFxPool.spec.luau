@@ -1,6 +1,8 @@
 -- FxPool (#1132): pooled effects with the low-end phone budget enforced in one place, and
 -- no bursts under reduced motion or Effects: Lite.
 local FxPool = require("../templates/simulator/src/client/ui/FxPool")
+local Theme = require("../templates/simulator/src/shared/Theme")
+local roblox = require("@lune/roblox")
 
 local function rig(enabled: boolean)
 	local made = 0
@@ -62,5 +64,76 @@ return function(t)
 		t.expect(fx.particles(emitter, 0) == 0 and #emitted == 2, "an empty burst emits nothing")
 		local lite = rig(false)
 		t.expect(lite.particles(emitter, 5) == 0 and #emitted == 2, "Lite and reduced motion")
+	end)
+
+	t.test("coins scatter then fly to the counter, release, and call done once", function()
+		local tweens, gated, all = {}, false, {}
+		local function inst(class: string): any
+			local n = { ClassName = class }
+			function n.FindFirstChild(self, name: string)
+				for _, k in all do
+					if k.Parent == self and k.Name == name then
+						return k
+					end
+				end
+				return nil
+			end
+			table.insert(all, n)
+			return n
+		end
+		local layer = { AbsolutePosition = roblox.Vector2.new(10, 20) }
+		local fx = FxPool.new({
+			Instance = { new = inst },
+			rbx = roblox,
+			theme = Theme,
+			billboards = "PlayerGui",
+			layer = function()
+				return layer
+			end,
+			delay = function(_, fn)
+				fn()
+			end,
+			motion = {
+				enabled = function()
+					return not gated
+				end,
+				tween = function(i, name, goal)
+					local tw = { i = i, name = name, goal = goal, Completed = {} }
+					function tw.Completed.Once(_, fn)
+						tw.done = fn
+					end
+					table.insert(tweens, tw)
+					return tw
+				end,
+			},
+		})
+		local done = 0
+		local function bump()
+			done += 1
+		end
+		local from, to = roblox.Vector2.new(110, 220), roblox.Vector2.new(510, 20)
+		t.expect(fx.coins(from, to, { count = 20, image = "rbxassetid://1", done = bump }) == 8)
+		t.expect(#tweens == 8 and tweens[1].name == "scatter" and fx.live("image") == 8, "out")
+		for i = 1, 8 do
+			tweens[i].done()
+		end
+		t.expect(
+			tweens[9].name == "fly" and tweens[9].goal.Position == roblox.UDim2.fromOffset(500, 0)
+		)
+		for i = 9, 16 do
+			t.expect(done == 0, "done waits for the last coin")
+			tweens[i].done()
+		end
+		t.expect(done == 1 and fx.live("image") == 0, "all landed and pooled")
+		local bb = fx.pop("Part", "+12")
+		local label = bb:FindFirstChild("Label")
+		t.expect(bb.Adornee == "Part" and bb.Parent == "PlayerGui" and label.Text == "+12", "pop")
+		t.expect(label.TextSize == Theme.size("number") and tweens[17].name == "rise", "rises")
+		tweens[18].done()
+		t.expect(fx.live("pop") == 0 and fx.pop("Part", "+5") == bb, "pooled and reused")
+		t.expect(#all == 8 + 3, "the label and stroke are built once")
+		gated = true
+		t.expect(fx.coins(from, to, { count = 5, image = "x", done = bump }) == 0 and done == 2)
+		t.expect(fx.pop("Part", "+3") == nil, "no pops when gated")
 	end)
 end

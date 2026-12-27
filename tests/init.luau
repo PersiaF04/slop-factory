@@ -303,6 +303,7 @@ local SPECS = {
 	UiMotion = require("./UiMotion.spec"),
 	UiLayers = require("./UiLayers.spec"),
 	UiFxPool = require("./UiFxPool.spec"),
+	SimulatorLayout = require("./SimulatorLayout.spec"),
 }
 
 local passed, failed = 0, 0
