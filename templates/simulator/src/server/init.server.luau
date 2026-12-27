@@ -84,6 +84,7 @@ local SpawnPerks = require(script.SpawnPerks)
 local Gifts = require(script.Gifts)
 local SpawnBoards = require(script.SpawnBoards)
 local Hurricane = require(script.Hurricane)
+local WelcomeHold = require(script.WelcomeHold)
 
 local saves = Saves.new({
 	profileStore = require(ServerStorage.Vendor.ProfileStore),
@@ -102,11 +103,15 @@ local saves = Saves.new({
 })
 
 -- Balances replicate one way, through leaderstats values the client can read.
-local economy = Economy.new(Config.currencies, function(player, currency, balance)
+local hubBoards -- the hub leaderboards (#1210), built with the boards below; counts Breeze
+local economy = Economy.new(Config.currencies, function(player, currency, balance, delta)
 	local stats = player:FindFirstChild("leaderstats")
 	local value = stats and stats:FindFirstChild(currency)
 	if value then
 		value.Value = balance
+	end
+	if hubBoards then
+		hubBoards.earned(player, balance, delta)
 	end
 end)
 
@@ -640,6 +645,9 @@ local function tapTrain(player: Player, data: any, taps: number?)
 	local level = Rules.combo(last and last.level, last and last.at, now)
 	combos[player] = { level = level, at = now }
 	player:SetAttribute("Combo", level)
+	if hubBoards then -- Best Combo: the streak on the server's clock
+		hubBoards.tapped(player, data, now)
+	end
 	train(player, data, level, taps)
 	onboarding.did(player, "Train")
 end
@@ -694,6 +702,20 @@ end
 local hooks = Instance.new("RemoteEvent") -- join toast: offline earnings, AFK claims
 hooks.Name = "Hooks"
 hooks.Parent = remotes
+-- The welcome-back card (#1187): the away pay held for a claim, then paid once.
+local welcome = WelcomeHold.start({
+	rules = require(ReplicatedStorage.Simulator.WelcomeBack),
+	config = Config,
+	offline = Rules.OFFLINE,
+	hooks = hooks,
+	remote = remote,
+	data = saves.get,
+	economy = economy,
+	owns = passes.owns,
+	analytics = analytics,
+	quest = questProgress,
+	delay = task.delay,
+})
 
 local afkPad: any = nil -- the AFK Cloud's pad, once the procedural world builds it (#888)
 
@@ -705,7 +727,7 @@ task.spawn(function()
 			player:SetAttribute("Luck", luck(player))
 			local saved = saves.get(player)
 			if saved then -- lastSeen for offline earnings; the rest for the goal rail (display)
-				saved.lastSeen = os.time()
+				saved.lastSeen = if welcome.held(player) then saved.lastSeen else os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
 				for _, node in PerkTree.nodes(Config) do -- the perk tree's levels (#1179), for display
@@ -806,7 +828,11 @@ task.spawn(function()
 				end
 				require(script.Unlocks).check(player, saved) -- achievements (#1201)
 			end
-			player:SetAttribute("EggRestricted", eggIsPaid and policy.restricted(player))
+			local barred = eggIsPaid and policy.restricted(player)
+			if barred and player:GetAttribute("EggRestricted") ~= true then -- once a session (#1208)
+				analytics.custom(player, "PaidRandomRestricted", 1)
+			end
+			player:SetAttribute("EggRestricted", barred)
 			onboarding.tick(player)
 			local data = saves.get(player)
 			if data then -- catch the tour up on steps done another way, then save where it is
@@ -1170,6 +1196,8 @@ local rbx = {
 	Vector2 = Vector2,
 	NumberRange = NumberRange,
 	NumberSequence = NumberSequence,
+	UDim = UDim,
+	Font = Font,
 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
 local InsertService = game:GetService("InsertService")
@@ -1937,7 +1965,46 @@ for _, name in { "LeaderboardRequest", "LeaderboardSync" } do
 	event.Name = name
 	event.Parent = remotes
 end
-Leaderboards.serve(remotes, { topRebirths = board, topGustStars = gustBoard })
+-- Hub leaderboards (#1210): Top Breeze, Most Rebirths and Best Combo, written once a minute
+-- when they grow and on leave; the panel's Global and Friends tabs read them cached.
+hubBoards = require(script.HubLeaderboards).new({
+	logic = require(ReplicatedStorage.Simulator.HubBoards),
+	Leaderboards = Leaderboards,
+	open = function(id)
+		return store(function()
+			return DataStoreService:GetOrderedDataStore(`{Config.name}_{id}`)
+		end)
+	end,
+	existing = { topRebirths = board },
+	currency = Config.train.currency,
+	window = Rules.COMBO.window,
+	data = saves.get,
+	friendsOf = function(userId)
+		local ids = {}
+		for _, friend in Players:GetFriendsAsync(userId):GetCurrentPage() do
+			table.insert(ids, friend.Id)
+		end
+		return ids
+	end,
+	infos = function(ids)
+		return game:GetService("UserService"):GetUserInfosByUserIdsAsync(ids)
+	end,
+	analytics = analytics,
+	now = os.clock,
+	wait = task.wait,
+})
+Leaderboards.serve(remotes, {
+	topRebirths = board,
+	topGustStars = gustBoard,
+	topBreeze = hubBoards.boards.topBreeze,
+	topCombo = hubBoards.boards.topCombo,
+}, hubBoards.serve)
+task.spawn(function()
+	while true do
+		task.wait(require(ReplicatedStorage.Simulator.HubBoards).SAVE_EVERY)
+		hubBoards.pass(Players:GetPlayers())
+	end
+end)
 
 -- MEGA HURRICANE (#888): the storm clock publishes HurricaneAt/HurricaneEnds; a storm lifts
 -- everyone, adds its boost in gainOf and floats storm eggs over the spawn pad. A storm egg is
@@ -2027,6 +2094,9 @@ end
 -- top-3 statues around the spawn centre. The countdown ticks each second, statues each minute.
 if spawnAt then
 	local boards = SpawnBoards.build(Config, Rules, rbx, spawnHome, spawnAt)
+	local paperBoards = require(script.HubBoardsWorld) -- the hub's paper leaderboards (#1210)
+	local theme, hubLogic = require(ReplicatedStorage.Simulator.Theme), hubBoards.logic
+	local shown = paperBoards.build(rbx, theme, hubLogic, spawnHome, spawnAt)
 	local update = Rules.nextUpdate(Config)
 	workspace:SetAttribute("NextUpdateAt", update and update.at)
 	workspace:SetAttribute("NextUpdateEvent", update and update.eventId)
@@ -2064,6 +2134,16 @@ if spawnAt then
 					refreshing = true
 					task.spawn(function() -- the board read and avatar loads yield
 						pcall(SpawnBoards.statues, Rules, boards, board.top(1), statueDeps)
+						local abbreviate = Rules.abbreviate
+						pcall(
+							paperBoards.refresh,
+							rbx,
+							theme,
+							hubLogic,
+							shown,
+							hubBoards,
+							abbreviate
+						)
 						refreshing = false
 					end)
 				end
@@ -2239,9 +2319,19 @@ if #EventKites.list(Config) > 0 then
 	remote("EquipEventKite", { "string(1,40)?" }, function(player, data, id)
 		if EventKites.equip(Config, data, id) then
 			player:SetAttribute("EventKite", data.eventKite)
+			local index = 0 -- the kite's place in EventKites.all; 0 for back to the tier kite
+			for i, kite in EventKites.all(Config) do
+				index = if kite.id == id then i else index
+			end
+			analytics.custom(player, "KiteEquipped", index)
 		end
 	end)
 end
+
+-- The Kite Locker (#1191): opening it is a funnel step, counted only (rate-limited).
+remote("KiteLockerOpen", {}, function(player)
+	analytics.custom(player, "KiteLockerOpened", 1)
+end)
 
 -- Playtime gifts (#888): ClaimGift(slot) pays an open slot of this session's grid once;
 -- GiftSync sends Gifts.view on join and after each claim, mirrored to the GiftsStarted and
@@ -2317,20 +2407,15 @@ local function onPlayerAdded(player: Player)
 	end)
 	showPets(player, data)
 	-- Return hooks on join: offline earnings, then the streak panel (LiveOps) shows a claim.
-	local now, currency = os.time(), Config.train.currency
+	local now = os.time()
 	local stack =
 		Rules.stack(Config, data, Rules.petBonuses(Config, inventory, data), passBonus(player))
 	local rate = Rules.trainGain(Config, Rules.bestZone(Config, data), Multipliers.total(stack))
 	-- An AFK Cloud pot banked when the idle kick (or a crash) cut the session joins the
-	-- away payout: "While you were away: +X Breeze" covers both (#888).
+	-- away payout (#888), held for the welcome-back card's claim (#1187).
 	local away = Rules.offline(data, rate, now) + math.floor(Rules.afkClaim(data) * rate)
-	data.lastSeen = now
-	if
-		away > 0
-		and economy:apply(player, data, { currency = currency, amount = away, reason = "Offline" })
-	then
-		questProgress(player, data, "earn", away)
-		hooks:FireClient(player, "away", away)
+	if not welcome.join(player, data, away, now) then
+		data.lastSeen = now
 	end
 	if Config.workshop then
 		workshopSync:FireClient(player, { parts = data.parts, kites = data.kites })
@@ -2351,6 +2436,7 @@ local function onPlayerAdded(player: Player)
 	end
 	live.push(player)
 	social.join(player, data, returning)
+	task.spawn(hubBoards.join, player) -- the friends list yields
 	do -- party members already here (#1212); PartyId is "" outside a party
 		local FriendParty = require(ReplicatedStorage.Simulator.FriendParty)
 		local function partyOf(p: Player): any
@@ -2380,6 +2466,7 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 Players.PlayerRemoving:Connect(function(player)
+	task.spawn(hubBoards.leave, player) -- reads the save before its writes yield
 	local data = saves.get(player)
 	if data and data.rebirths > 0 then
 		board.submit(player.UserId, data.rebirths)
@@ -2419,5 +2506,6 @@ Players.PlayerRemoving:Connect(function(player)
 	if gifts then
 		gifts.leave(player)
 	end
+	welcome.leave(player) -- an unclaimed welcome pay is paid before the save is released
 	saves.release(player)
 end)

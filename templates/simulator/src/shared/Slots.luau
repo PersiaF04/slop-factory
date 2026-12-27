@@ -86,6 +86,9 @@ levelUp.text[2], levelUp.overlay, levelUp.group = 4, true, "front"
 -- and Journey while it shows: a kicker, the title and one line of description.
 local achievement = slot(0.72, 0.22, 0.5, 0.02, 0.5, 0, 30) -- "Hatch your first sky critter"
 achievement.text[2], achievement.overlay, achievement.group = 3, true, "front"
+-- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
+local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles it"
+welcome.text[2], welcome.overlay, welcome.group = 6, true, "front"
 -- The AFK island's own HUD (#972): only ever drawn in the AFK place, so every element is a
 -- front overlay — it may share rows the main HUD's slots measure against.
 local afkNotice = slot(0.92, 0.06, 0.5, 0.08, 0.5, 0, 34) -- "While you were away: +14.4K Breeze"
@@ -131,7 +134,7 @@ return {
 	bar = bar,
 	journey = slot(0.4, 0.06, 0.78, 0.02, 0.5, 0, 17), -- "Windy Cliffs 72%"
 	-- Friend-multiplier chip (#888): over Combo beside Train — both are the multipliers.
-	friend = slot(0.24, 0.07, 0.73, 0.62, 1, 1, 9), -- "+20% (2)"
+	friend = slot(0.24, 0.07, 0.73, 0.62, 1, 1, 9), -- "+20% 2/3", the FriendsChip (#1212)
 	level = slot(0.45, 0.085, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": top, wide; taller for the bow tail under the text (#852)
 	-- One at a time: reveal, rare pulls, spin, away, daily, Gust Hour. A short pill, not a
 	-- full-width bar, so it leaves the middle of the screen to the character.
@@ -163,6 +166,7 @@ return {
 	raidCard = raidCard,
 	levelUp = levelUp,
 	achievement = achievement,
+	welcome = welcome,
 	-- Train: bottom-right, ABOVE the touch jump button (#1133), hung from its bottom-right.
 	train = train,
 	combo = slot(0.24, 0.07, 0.73, 0.7, 1, 1, 9), -- "Combo x25", beside Train

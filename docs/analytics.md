@@ -37,6 +37,10 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `RaidLost` | Simulator: the raid ran out of time; value is the player's damage dealt |
 | `LeaderboardViewed` | Simulator: the server answered a leaderboard panel request; value is the board (1 Top Breeze, 2 Most Rebirths, 3 Best Combo, 0 any other board) |
 | `LeaderboardBest` | Simulator: a hub leaderboard score grew during the session and was written; value is the new score |
+| `PaidRandomRestricted` | Simulator: 1 when PolicyService restricts a player's paid random items (`ArePaidRandomItemsRestricted`), once a session: the odds card swaps the hatch for direct buys (#1208) |
+| `WelcomeShown` | Simulator: the welcome-back card opened on join with held away pay (#1187); value is the minutes away |
+| `WelcomeClaimed` | Simulator: the player claimed the welcome-back pay; value is its multiplier (1, or 2 with the pass that doubles Breeze) |
+| `WelcomeAutoPaid` | Simulator: the server paid an unclaimed welcome-back card itself (after the wait, or on leave); 1 each |
 | `DailyStreak` | The streak day just paid by `DailyStreak.claim` (1 = first day), also sent by `LiveOps` for a `ClaimStreak` intent |
 | `Evolved` | Raise: 1 per evolution |
 | `Released` | Raise: sanctuary size after a release; tame: blessings after a release |
@@ -50,6 +54,8 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `InvitePrompted` | Simulator: 1 each time the friends chip opens the Roblox invite prompt (`InvitePrompt`, rate-limited) |
 | `InviteSent` | Simulator: 1 when that prompt closed having invited someone (`InvitePrompt`, rate-limited) |
 | `PartyInServer` | Simulator: on join, the other members of the player's Roblox party already in the server |
+| `KiteLockerOpened` | Simulator: 1 each time the Kite Locker opens (`KiteLockerOpen`, rate-limited, #1191) |
+| `KiteEquipped` | Simulator: the event kite's index in the spec's event kites after an `EquipEventKite`, 0 for back to the tier kite |
 | `RarePull` | Simulator: the rarity rank (2 = the first past the commonest) of a pull announced server-wide by the rare-pull banner |
 | `IndexZoneComplete` | Simulator: complete zone pages of the Critter Index after a hatch filled one (#1177) |
 | `AchievementUnlocked` | Simulator: the place in `shared/Achievements.list` of a badge or milestone the server just stamped (#1201) |
