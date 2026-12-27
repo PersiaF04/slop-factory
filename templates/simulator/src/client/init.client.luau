@@ -211,8 +211,8 @@ local palette: Theme.Palette = {
 }
 -- The player's Accessibility settings (synced below); Ui reads reducedMotion live (#778).
 local settings = Accessibility.defaults()
--- The #1132 UI contract: one Motion gate for every client/ui module, handed out as env.motion.
-local GuiService = game:GetService("GuiService")
+-- The #1132 UI contract: one Motion gate and one FxPool for every client/ui module, handed out
+-- as env.motion and env.fx (one main-chunk local: the chunk is near Luau's 200, see #1157).
 local motion = require(script.ui.Motion).new({
 	tweens = game:GetService("TweenService"),
 	TweenInfo = TweenInfo,
@@ -220,7 +220,7 @@ local motion = require(script.ui.Motion).new({
 	Instance = Instance,
 	Spring = require(ReplicatedStorage.Framework.Spring),
 	reducedMotion = function()
-		return GuiService.ReducedMotionEnabled or settings.reducedMotion
+		return game:GetService("GuiService").ReducedMotionEnabled or settings.reducedMotion
 	end,
 	onStep = function(fn)
 		local c = game:GetService("RunService").PreRender:Connect(fn)
@@ -247,6 +247,7 @@ local env = {
 		return settings.reducedMotion
 	end,
 	motion = motion,
+	fx = require(script.ui.FxPool).new({ Instance = Instance, motion = motion }),
 }
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
