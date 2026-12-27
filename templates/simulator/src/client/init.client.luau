@@ -162,6 +162,17 @@ then
 			hud.tick()
 		end
 	end)
+	-- Mesa chests glow until opened (#1143): this place's own pool, for Highlights only.
+	local gate = {
+		enabled = function()
+			return false
+		end,
+	}
+	require(script.WorldGlow).mount(
+		require(script.ui.FxPool).new({ Instance = Instance, motion = gate }),
+		remotes,
+		true
+	)
 	-- The Wurm moves locally every frame along the server's own path, only while it erupts.
 	local wurm = require(script.WurmView).new({
 		rbx = {
@@ -276,6 +287,8 @@ local env = {
 }
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
 require(script.WindMotes).mount(motion, Device)
+-- Glows on rare critters and claimable chests (#1143), on FxPool's five Highlights.
+require(script.WorldGlow).mount(env.fx, remotes)
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
 -- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,

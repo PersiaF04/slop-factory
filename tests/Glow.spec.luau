@@ -58,9 +58,17 @@ return function(t)
 		t.expect(#Glow.pick({}, {}) == 0, "nothing near")
 	end)
 
-	t.test("the server names the obby zones ready to claim", function()
+	t.test("the server names ready obby zones and both places mount the glows on FxPool", function()
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
 		t.expect(string.find(server, '"ObbyReady",', 1, true), "the server publishes ObbyReady")
 		t.expect(string.find(server, "Glow.ready(world.chests", 1, true), "from the chest list")
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local dune = string.find(client, "remotes,%s*true%s*%)")
+		local main =
+			string.find(client, "require(script.WorldGlow).mount(env.fx, remotes)", 1, true)
+		t.expect(dune and main and dune < main, "the dune place, then the main one on env.fx")
+		local glow = fs.readFile("templates/simulator/src/client/WorldGlow.luau")
+		t.expect(string.find(glow, 'fx.lease("highlight")', 1, true), "Highlights come from FxPool")
+		t.expect(not string.find(glow, 'Instance.new("Highlight")', 1, true), "never made here")
 	end)
 end
