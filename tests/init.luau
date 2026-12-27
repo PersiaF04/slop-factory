@@ -348,6 +348,7 @@ local SPECS = {
 	ShopArt = require("./ShopArt.spec"),
 	Icons = require("./Icons.spec"),
 	EventChips = require("./EventChips.spec"),
+	EventChipArt = require("./EventChipArt.spec"),
 	UiIconArt = require("./UiIconArt.spec"),
 	UiMenuIcons = require("./UiMenuIcons.spec"),
 	PullBanner = require("./PullBanner.spec"),
