@@ -54,6 +54,8 @@ train.tap = true
 -- The goal line: one goal, the next thing to do (GoalRail shows the first of its slots).
 local goals = slot(0.6, 0.058, 0.5, 0.286, 0.5, 0, 26) -- "Buy Bigger Kite Lv 16"; the fill shows progress
 goals.step, goals.count = { 0, 0.065 }, 1
+-- Retention strip (#1564): live playtime gift, spin, streak and quest goals, clear of every rail and thumb zone.
+local retention = slot(0.38, 0.075, 0.42, 0.35, 0.5, 0, 14)
 
 -- The open menu card and the zone pop-up draw over the HUD and share the front. A card is
 -- 0.92 of the safe area (client/ui/Layers.PANEL, capped at 520 px) and scrolls when short.
@@ -201,6 +203,7 @@ return {
 	-- so it clears the menu rail and the jump button, and the world centre stays clear (#1206).
 	afkBanner = slot(0.5, 0.06, 0.5, 0.9, 0.5, 0, 22), -- "AFK +1.2K · gift 14:59"
 	goals = goals,
+	retention = retention,
 	shopButton = menu(1),
 	petsButton = menu(2),
 	sessionButton = menu(3),
