@@ -74,6 +74,7 @@ local function strip(parent: Instance, order: number, height: number, scrolls: b
 end
 
 function CritterBook.mount(env: any, deps: Deps)
+	local slotEnv = { theme = Tokens, motion = env.motion, cue = env.rarityCue } -- cues: #1196
 	local base, phone, TEXT = Tokens.base, deps.phone, CritterIndex.TEXT
 	local pages, shown, slots, tabs = CritterIndex.pages(deps.config, {}), 1, {}, {}
 	local draw: (turned: boolean?) -> ()
@@ -161,8 +162,7 @@ function CritterBook.mount(env: any, deps: Deps)
 		local goal = UDim2.fromScale(page.found / math.max(1, page.total), 1)
 		env.motion.tween(fill, "fade", { Size = goal }) -- the bar eases; gated, it just sets
 		for i, entry in page.entries do
-			slots[i] = slots[i]
-				or CritterSlot.new({ theme = Tokens, motion = env.motion }, grid, i, phone, tapped)
+			slots[i] = slots[i] or CritterSlot.new(slotEnv, grid, i, phone, tapped)
 			slots[i].paint(entry, deps.colour(entry.rarity), TEXT.unknown)
 		end
 		for i = #page.entries + 1, #slots do
