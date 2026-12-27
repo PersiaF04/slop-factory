@@ -1,5 +1,5 @@
 -- The perk tree (#1179): the spec block's checks, node states, prices, server-side buys and
--- summed bonuses.
+-- summed bonuses, the grid layout, the hanging string and the tooltip lines.
 local PerkTree = require("../templates/simulator/src/shared/PerkTree")
 local Config = require("../games/kite-rush/Config")
 local Multipliers = require("../packages/framework/src/Multipliers")
@@ -110,4 +110,42 @@ return function(t)
 		local base = Multipliers.total(Rules.stack(Config, { rebirths = 0, upgrade = 0 }, {}, 0))
 		t.expect(math.abs(Multipliers.total(stack) - base * 1.1) < 1e-9, "x1.1 on everything")
 	end)
+
+	t.test("layout puts each node one column past its deepest need", function()
+		local spots, cols, rows = PerkTree.layout(config)
+		t.expect(spots.a.col == 1 and spots.b.col == 2 and spots.c.col == 2 and spots.d.col == 3)
+		t.expect(spots.b.row == 1 and spots.c.row == 2, "siblings stack")
+		t.expect(cols == 3 and rows == 2)
+	end)
+
+	t.test("a string hangs from end to end with its sag at the middle", function()
+		local points = PerkTree.curve({ x = 0, y = 0 }, { x = 100, y = 20 }, 12, 4)
+		t.expect(#points == 5, "n + 1 points")
+		t.expect(points[1].x == 0 and points[1].y == 0, "starts at a")
+		t.expect(points[5].x == 100 and points[5].y == 20, "ends at b")
+		t.expect(points[3].x == 50 and points[3].y == 22, "the middle hangs 12 below the chord")
+	end)
+
+	t.test(
+		"the tooltip says what a level adds, the running total and what the button does",
+		function()
+			local nodes = PerkTree.nodes(config)
+			local fresh = PerkTree.detail(config, { perkTree = {} }, nodes[1], 15)
+			t.expect(fresh.state == "available" and fresh.level == "0/2", fresh.level)
+			t.expect(fresh.effect == "+10% training", fresh.effect)
+			t.expect(fresh.button == "Upgrade: 10 Gems" and fresh.canBuy, fresh.button)
+			local data = { perkTree = { a = 1 } }
+			local short = PerkTree.detail(config, data, nodes[1], 5)
+			t.expect(short.effect == "+10% training, now +10% training", short.effect)
+			t.expect(short.button == "Need 15 more Gems" and not short.canBuy, short.button)
+			local locked = PerkTree.detail(config, data, nodes[4], 99)
+			t.expect(locked.button == "Needs b, c" and not locked.canBuy, locked.button)
+			local maxed = PerkTree.detail(config, { perkTree = { a = 2 } }, nodes[1], 99)
+			t.expect(maxed.button == "Maxed" and not maxed.canBuy and maxed.level == "2/2")
+			local big = PerkTree.detail(config, {}, nodes[1], 0, function(n)
+				return `~{n}`
+			end)
+			t.expect(big.button == "Need ~10 more Gems", "the caller's number format")
+		end
+	)
 end

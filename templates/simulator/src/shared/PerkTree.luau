@@ -8,6 +8,18 @@ local PerkTree = {}
 -- What a level adds: `train` to the training multiplier, `luck` to egg luck.
 PerkTree.EFFECTS = { train = true, luck = true }
 
+-- Player-facing lines (a string table, see AGENTS.md).
+PerkTree.TEXT = {
+	train = "+%d%% training",
+	luck = "+%d%% egg luck",
+	now = "now %s",
+	level = "%d/%d",
+	buy = "Upgrade: %s %s",
+	maxed = "Maxed",
+	needs = "Needs %s",
+	short = "Need %s more %s",
+}
+
 export type Node = {
 	id: string,
 	name: string,
@@ -115,6 +127,81 @@ function PerkTree.bonus(config: any, data: any, effect: string): number
 		end
 	end
 	return total
+end
+
+-- Grid spots: a node's column is one past its deepest need; rows count down each column.
+function PerkTree.layout(config: any): ({ [string]: { col: number, row: number } }, number, number)
+	local spots, rowsIn, cols, rows = {}, {}, 0, 0
+	for _, node in PerkTree.nodes(config) do
+		local col = 1
+		for _, need in (node.needs or {}) :: { string } do
+			col = math.max(col, (spots[need] and spots[need].col or 0) + 1)
+		end
+		rowsIn[col] = (rowsIn[col] or 0) + 1
+		spots[node.id] = { col = col, row = rowsIn[col] }
+		cols, rows = math.max(cols, col), math.max(rows, rowsIn[col])
+	end
+	return spots, cols, rows
+end
+
+-- A string from a to b ({x, y}) hanging `sag` px at its middle, as n + 1 points (a parabola).
+function PerkTree.curve(a: any, b: any, sag: number, n: number): { { x: number, y: number } }
+	local points = {}
+	for i = 0, n do
+		local f = i / n
+		local x, y = a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f
+		table.insert(points, { x = x, y = y + 4 * sag * f * (1 - f) })
+	end
+	return points
+end
+
+-- The tooltip's effect line: what one level adds, then the running total once bought.
+function PerkTree.effect(node: Node, level: number): string
+	local text = PerkTree.TEXT
+	local each = string.format((text :: any)[node.effect], math.floor(node.amount * 100 + 0.5))
+	if level == 0 then
+		return each
+	end
+	local total =
+		string.format((text :: any)[node.effect], math.floor(node.amount * level * 100 + 0.5))
+	return `{each}, {string.format(text.now, total)}`
+end
+
+-- Everything the tooltip shows for a node: its state, level line, effect line, and the
+-- button's text and whether a tap may ask the server (which decides again).
+function PerkTree.detail(
+	config: any,
+	data: any,
+	node: Node,
+	balance: number,
+	fmt: ((number) -> string)?
+)
+	local text, show: (number) -> string = PerkTree.TEXT, fmt or tostring
+	local state, level = PerkTree.state(config, data, node), PerkTree.level(data, node)
+	local out = {
+		state = state,
+		level = string.format(text.level, level, node.max),
+		effect = PerkTree.effect(node, level),
+		button = text.maxed,
+		canBuy = false,
+	}
+	if state == "locked" then
+		local missing = {}
+		for _, need in (node.needs or {}) :: { string } do
+			local parent = PerkTree.node(config, need)
+			if not parent or PerkTree.level(data, parent) == 0 then
+				table.insert(missing, if parent then parent.name else need)
+			end
+		end
+		out.button = string.format(text.needs, table.concat(missing, ", "))
+	elseif state == "available" then
+		local cost, currency = PerkTree.cost(node, level), config.perkTree.currency
+		out.canBuy = balance >= cost
+		out.button = if out.canBuy
+			then string.format(text.buy, show(cost), currency)
+			else string.format(text.short, show(cost - balance), currency)
+	end
+	return out
 end
 
 return PerkTree
