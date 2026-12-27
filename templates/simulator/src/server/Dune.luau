@@ -20,6 +20,7 @@ export type Deps = {
 	rules: any,
 	rbx: any,
 	workspace: any,
+	terrain: any?, -- workspace.Terrain: the desert's ground (nil in specs: no Terrain fills)
 	lighting: any,
 	players: any, -- the Players service
 	saves: any,
@@ -28,6 +29,8 @@ export type Deps = {
 	remote: (name: string, schema: { any }, handler: (Player, any, ...any) -> ()) -> (),
 	event: (name: string) -> any, -- a server -> client RemoteEvent under Remotes
 	teleport: (placeId: number, player: Player) -> (),
+	-- Cinema.play: a cutscene beat for these players at an anchor (#1216); nil in specs.
+	cutscene: ((players: { Player }, id: string, anchor: any) -> number)?,
 	clock: () -> number,
 	serverNow: () -> number, -- workspace:GetServerTimeNow(): the Wurm path's shared clock
 	placeId: number?,
@@ -48,7 +51,7 @@ export type Deps = {
 function Dune.start(deps: Deps): any
 	local config, rbx = deps.config, deps.rbx
 	local event = config.event
-	local world = DuneWorld.build(rbx, deps.workspace, deps.lighting)
+	local world = DuneWorld.build(rbx, deps.workspace, deps.lighting, deps.terrain)
 	local quests = DuneQuests.start({
 		config = config,
 		rules = deps.rules,
@@ -171,6 +174,16 @@ function Dune.start(deps: Deps): any
 			end
 		end,
 		placeId = deps.placeId,
+		spawn = function() -- everyone here watches it breach its pit (#1216)
+			if deps.cutscene then
+				local pit = DuneWorld.REGIONS.breachPit
+				deps.cutscene(
+					deps.players:GetPlayers(),
+					"breach",
+					rbx.Vector3.new(pit[1], 0, pit[2])
+				)
+			end
+		end,
 		progress = function(player, kind, amount)
 			local data = deps.saves.get(player)
 			if data then
@@ -361,7 +374,8 @@ function Dune.start(deps: Deps): any
 			burrow.plume.Enabled = rumbling
 			if rumbling then
 				local under = deps.wurmPath.segment(math.floor(now) // every, now, (i - 1) * 2)
-				burrow.part.CFrame = rbx.CFrame.new(under.X, 0.5, under.Z)
+				local y = DuneWorld.floor(under.X, under.Z) + 0.5 -- on the breach pit's bowl
+				burrow.part.CFrame = rbx.CFrame.new(under.X, y, under.Z)
 			end
 		end
 		lidTick(deps.clock())
@@ -415,7 +429,7 @@ function Dune.start(deps: Deps): any
 		return seen ~= nil
 			and math.abs(seen.pos.X) <= edge
 			and math.abs(seen.pos.Z) <= edge
-			and seen.pos.Y > -20
+			and seen.pos.Y > DuneWorld.floor(seen.pos.X, seen.pos.Z) - 20
 	end
 	deps.remote("DuneTrain", {}, function(player, data)
 		local now = deps.clock()

@@ -96,4 +96,40 @@ return function(t)
 		t.expect(st.sky == nil and lighting.ClockTime == 14, "day restored below")
 		t.expect(ws.Gravity == 196.2, "gravity restored")
 	end)
+
+	t.test("SpaceSky eases its swaps and keeps the day look through a bounce", function()
+		local SpaceSky = require("../templates/simulator/src/client/SpaceSky")
+		local moon = Space.islands(config)[1]
+		local character = roblox.Instance.new("Model")
+		local root = roblox.Instance.new("Part")
+		root.Name, root.Parent = "HumanoidRootPart", character
+		local c = roblox.Color3.new(0.5, 0.5, 0.5)
+		local lighting = { ClockTime = 14, FogEnd = 1000, FogColor = c, Ambient = c }
+		local step, eased = nil, {}
+		SpaceSky.start({
+			config = config,
+			space = Space,
+			lighting = lighting,
+			skyParent = roblox.Instance.new("Folder"),
+			workspace = { Gravity = 196.2 },
+			player = { Character = character },
+			rbx = roblox,
+			onStep = function(fn)
+				step = fn
+			end,
+			set = function(_, goal) -- a tween that never finishes inside the test
+				table.insert(eased, goal)
+				return { Completed = { Once = function() end } }
+			end,
+		})
+		local up, down =
+			roblox.Vector3.new(moon.x, moon.y + 10, moon.z), roblox.Vector3.new(0, 5, 0)
+		for _, at in { up, down, up, down } do
+			root.Position = at
+			step()
+		end
+		t.expect(#eased == 4 and lighting.ClockTime == 14, "eased, never set at once")
+		t.expect(eased[1].ClockTime == 0 and eased[3].ClockTime == 0, "toward midnight")
+		t.expect(eased[4].ClockTime == 14 and eased[4].FogEnd == 1000, "the day look kept")
+	end)
 end
