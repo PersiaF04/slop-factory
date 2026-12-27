@@ -26,6 +26,7 @@ local SPECS = {
 	TrailerPreviews = require("./TrailerPreviews.spec"),
 	Guard = require("./Guard.spec"),
 	Remote = require("./Remote.spec"),
+	RemoteDecls = require("./RemoteDecls.spec"),
 	Movement = require("./Movement.spec"),
 	Loading = require("./Loading.spec"),
 	LoadingExit = require("./LoadingExit.spec"),
