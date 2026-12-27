@@ -332,6 +332,11 @@ local passes = Monetization.start({
 	economy = economy,
 	catalogue = Catalogue.new(Config.monetization, Config.currencies),
 	actions = spinActions,
+	-- Store analytics (#1184): the Robux spent on each granted product or bought pass.
+	onPurchase = function(player, entry)
+		analytics.custom(player, "Purchase", entry.price or 0)
+		analytics.onboarding(player, "FirstPurchase")
+	end,
 })
 
 -- One pass perk the player owns, summed (Rules.passPerk; pending id 0 passes never count).
@@ -1467,6 +1472,14 @@ local function mapped(tag: string, zone: number?): BasePart?
 	end
 	return nil
 end
+-- Sky bands (#1142): a hand-built map's landing per zone, for the client's zone cards
+-- (SkyBands.pads reads these; its islands spread far apart, so height alone can't tell them).
+for n = 1, #Config.zones do
+	local pad = if n == 1 then mapped("Spawn") else mapped("ZoneSpawn", n)
+	if pad then
+		workspace:SetAttribute(`SkyPad{n}`, pad.Position)
+	end
+end
 -- Beside the hub's HatchStation: the Heroic egg's fallback spot and the Sky Lift's pad (#981).
 local function besideHatch(): CFrame?
 	local own = mapped("HatchStation")
@@ -2494,6 +2507,13 @@ remote("ClaimQuest", { "string(1,40)" }, function(player, data, id)
 	end
 	payReward(player, data, reward, "Quest")
 	questsDirty[player] = true
+	-- The quest board's funnel (#1180): how deep into each period's quests players claim.
+	local span, count = require(ReplicatedStorage.Simulator.QuestBoard).claimedIn(data.quests, id)
+	if span == "daily" then
+		analytics.custom(player, "DailyQuestClaimed", count)
+	elseif span == "weekly" then
+		analytics.custom(player, "WeeklyQuestClaimed", count)
+	end
 end)
 
 -- The next Sky Journey node pays once it is reached; nodes are claimed in order.

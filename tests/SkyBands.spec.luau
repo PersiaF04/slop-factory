@@ -67,4 +67,35 @@ return function(t)
 		t.expect(SkyBands.grade(bands, 1).weight == 0, "the plaza keeps the place's own look")
 		t.expect(SkyBands.grade(bands, #bands).tint == Theme.base.ink, "the top of space is ink")
 	end)
+
+	t.test("a hand-built map: ground bands sit on its landings, the nearest one wins", function()
+		local roblox = require("@lune/roblox")
+		local map = roblox.deserializeModel(fs.readFile("games/kite-rush/map/KiteRushMap.rbxm"))[1]
+		local attrs = {} -- what the server publishes: Spawn for zone 1, ZoneSpawn{zone} after
+		for _, part in map:GetDescendants() do
+			local n = if part:HasTag("Spawn")
+				then 1
+				elseif part:HasTag("ZoneSpawn") then part:GetAttribute("zone")
+				else nil
+			if n and not attrs[`SkyPad{n}`] then
+				attrs[`SkyPad{n}`] = part.CFrame.Position
+			end
+		end
+		t.expect(SkyBands.pads({ Other = 1 }) == nil, "no landings: the template grid")
+		local pads = SkyBands.pads(attrs) :: any
+		local mapped = SkyBands.list(config, pads)
+		t.expect(mapped[2].pad == pads[2] and mapped[2].feet > 0, "zone 2 on its landing")
+		for n = 1, 8 do -- on each landing, that zone; a climb up its cliffs doesn't change it
+			local p = pads[n]
+			t.expect(SkyBands.near(mapped, p, nil) == n, `landing {n}`)
+			t.expect(SkyBands.near(mapped, p + roblox.Vector3.new(0, 60, 0), n) == n, `up {n}`)
+		end
+		local cliffs, peak = pads[2], pads[3]
+		local mid = cliffs:Lerp(peak, 0.5)
+		local past = cliffs:Lerp(peak, 0.6)
+		t.expect(SkyBands.near(mapped, mid, 2) == 2, "halfway across the bridge: still the cliffs")
+		t.expect(SkyBands.near(mapped, past, 2) == 3, "well across: the peak")
+		local up = roblox.Vector3.new(0, Space.BASE_Y + 50, 0)
+		t.expect(mapped[SkyBands.near(mapped, up, 8)].space, "space still goes by height")
+	end)
 end

@@ -6,7 +6,10 @@ return function(t)
 	t.test("plans sounds per template and an icon and thumbnail for every game", function()
 		local plan = Plan.build({ template = "simulator", name = "Kite Rush" })
 		t.expect(
-			#plan.sounds == 4 and plan.sounds[1].key == "train" and plan.sounds[4].key == "rushTap"
+			#plan.sounds == 5
+				and plan.sounds[1].key == "train"
+				and plan.sounds[4].key == "rushTap"
+				and plan.sounds[5].key == "crinkle"
 		)
 		t.expect(string.find(plan.sounds[1].prompt, '"Kite Rush"', 1, true))
 		t.expect(#Plan.build({ template = "obby", name = "Lantern Climb" }).sounds == 3)
