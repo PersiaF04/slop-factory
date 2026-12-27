@@ -386,6 +386,23 @@ local function button(
 	else
 		paint(b, hue or HUE.zone)
 	end
+	local MenuIcons = require(script.ui.MenuIcons) -- #1194: the button's paper-cut medallion
+	local iconName = slot and MenuIcons.key(Slots, slot)
+	if iconName then
+		local icon = MenuIcons.attach({
+			rbx = env.rbx,
+			iconArt = require(script.ui.IconArt),
+			icons = require(ReplicatedStorage.Simulator.Icons),
+			art = {
+				rbx = env.rbx,
+				motion = motion,
+				theme = require(ReplicatedStorage.Simulator.Theme),
+			},
+		}, { wrap = wrap, button = b, kite = kite, name = iconName })
+		if not silent then -- Train's taps get TapWind's juice, not a wobble per tap
+			b.Activated:Connect(icon.bump)
+		end
+	end
 	wrap.Parent = parent
 	return b
 end

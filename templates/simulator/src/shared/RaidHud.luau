@@ -1,0 +1,109 @@
+--!strict
+-- The Patchwork raid HUD's pure rules (#1189): the Iron Sovereign's health from the shields
+-- left, its phase markers, the raid clock, the party list and the victory / defeat card. The
+-- server owns every number (server/Raid publishes RaidSync); this only shapes it for the view.
+--
+--   local hp = RaidHud.health(state)              -- 0..1, the shields still up
+--   local text, urgent = RaidHud.clock(state.left)
+--   local rows = RaidHud.party(state.party, state.me)
+local RaidHud = {}
+
+-- Player-facing strings (a string table, never a literal in a client).
+RaidHud.TEXT = table.freeze({
+	boss = "The Iron Sovereign",
+	clock = "%d:%02d",
+	shields = "%d/%d",
+	you = "You",
+	row = "#%d %s · %d", -- a party chip: rank, name, damage
+	won = "Sovereign Unmasked!",
+	lost = "The Sovereign Holds",
+	wonBody = "+%s Static",
+	lostBody = "%d shields left",
+	joinBody = "Tap a shield pad to join the next raid",
+	ok = "OK",
+})
+
+RaidHud.PHASES = 3 -- the Sovereign's health splits into three phases, a marker at each seam
+RaidHud.URGENT = 30 -- seconds left when the clock turns urgent
+RaidHud.PARTY = 4 -- party rows: the top three, then you
+RaidHud.CARD = 6 -- seconds the end card stays up
+
+export type Member = { name: string, taps: number }
+export type Me = { rank: number, taps: number }
+export type Row = { name: string, taps: number, rank: number, me: boolean }
+
+-- The Sovereign's health, 0..1: the share of shields still up (0 before a raid has any).
+function RaidHud.health(state: any): number
+	local total = state and state.total or 0
+	return if total > 0 then math.clamp((state.shields or 0) / total, 0, 1) else 0
+end
+
+-- The phase seams on the bar, as fractions of its width from the left.
+function RaidHud.markers(): { number }
+	local out = {}
+	for i = RaidHud.PHASES - 1, 1, -1 do
+		table.insert(out, i / RaidHud.PHASES)
+	end
+	return out
+end
+
+-- The Sovereign's phase: 1 at full health, PHASES in its last third.
+function RaidHud.phase(health: number): number
+	return math.clamp(RaidHud.PHASES - math.ceil(health * RaidHud.PHASES) + 1, 1, RaidHud.PHASES)
+end
+
+-- "m:ss" for the seconds left, and whether the clock is urgent.
+function RaidHud.clock(secs: number?): (string, boolean)
+	local s = math.max(0, math.floor(secs or 0))
+	return string.format(RaidHud.TEXT.clock, s // 60, s % 60), s <= RaidHud.URGENT
+end
+
+-- Shields broken between two states of the same raid (0 across a new raid or a reset).
+function RaidHud.hits(prev: any, state: any): number
+	if not prev or not state or prev.total ~= state.total then
+		return 0
+	end
+	return math.max(0, (prev.shields or 0) - (state.shields or 0))
+end
+
+-- The party rows: the server's top list (rank order) with you last when you rank below it.
+function RaidHud.party(top: { Member }?, me: Me?): { Row }
+	local rows: { Row } = {}
+	local below = me ~= nil and me.rank > RaidHud.PARTY -- your row takes the last slot
+	local list: { Member } = top or {}
+	for i, m in list do
+		if i > RaidHud.PARTY - (if below then 1 else 0) then
+			break
+		end
+		local mine = me ~= nil and me.rank == i
+		table.insert(
+			rows,
+			{ name = if mine then RaidHud.TEXT.you else m.name, taps = m.taps, rank = i, me = mine }
+		)
+	end
+	if me and below then
+		table.insert(rows, { name = RaidHud.TEXT.you, taps = me.taps, rank = me.rank, me = true })
+	end
+	return rows
+end
+
+-- The end card for a finished raid: its title, body and tone ("buy" won, "close" lost), or nil
+-- while it runs. `win` is the Static a joined player was paid; `fmt` formats it.
+function RaidHud.card(state: any, win: number, fmt: (number) -> string): { [string]: string }?
+	local result = state and state.result
+	if result ~= "won" and result ~= "lost" then
+		return nil
+	end
+	local joined = state.me ~= nil and state.me.taps > 0
+	local body = if not joined
+		then RaidHud.TEXT.joinBody
+		elseif result == "won" then string.format(RaidHud.TEXT.wonBody, fmt(win))
+		else string.format(RaidHud.TEXT.lostBody, state.shields or 0)
+	return {
+		title = if result == "won" then RaidHud.TEXT.won else RaidHud.TEXT.lost,
+		body = body,
+		tone = if result == "won" then "buy" else "close",
+	}
+end
+
+return table.freeze(RaidHud)
