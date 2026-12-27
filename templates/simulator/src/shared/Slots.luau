@@ -97,6 +97,9 @@ diveCard.text[2] = 9 -- grade, rings, pay, the board title and its 5 rows
 for _, s in { diveMeter, diveFlare, diveCard } do
 	s.overlay, s.group, s.dive = true, "front", true
 end
+-- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
+local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles it"
+welcome.text[2], welcome.overlay, welcome.group = 6, true, "front"
 -- The AFK island's own HUD (#972): only ever drawn in the AFK place, so every element is a
 -- front overlay — it may share rows the main HUD's slots measure against.
 local afkNotice = slot(0.92, 0.06, 0.5, 0.08, 0.5, 0, 34) -- "While you were away: +14.4K Breeze"
@@ -177,6 +180,7 @@ return {
 	diveMeter = diveMeter,
 	diveFlare = diveFlare,
 	diveCard = diveCard,
+	welcome = welcome,
 	-- Train: bottom-right, ABOVE the touch jump button (#1133), hung from its bottom-right.
 	train = train,
 	combo = slot(0.24, 0.07, 0.73, 0.7, 1, 1, 9), -- "Combo x25", beside Train
