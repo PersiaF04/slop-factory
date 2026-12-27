@@ -408,6 +408,7 @@ local SPECS = {
 	ShopCard = require("./ShopCard.spec"),
 	ZoneMap = require("./ZoneMap.spec"),
 	CutscenePath = require("./CutscenePath.spec"),
+	Cutscenes = require("./Cutscenes.spec"),
 	ShopArt = require("./ShopArt.spec"),
 	Icons = require("./Icons.spec"),
 	RarityCues = require("./RarityCues.spec"),
