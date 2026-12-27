@@ -93,4 +93,13 @@ return function(t)
 			t.expect(string.find(chip, call, 1, true) ~= nil, `FriendsChip uses {call}`)
 		end
 	end)
+
+	t.test("the HUD mounts the chip on the server's count and its invite funnel", function()
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(string.find(client, "ui.FriendsChip", 1, true) ~= nil, "init mounts FriendsChip")
+		t.expect(string.find(client, "IsFriendsWith", 1, true) == nil, "no client friend count")
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
+		t.expect(string.find(server, 'remote("InvitePrompt"', 1, true) ~= nil, "server takes it")
+		t.expect(string.find(server, 'SetAttribute("Friends"', 1, true) ~= nil, "server publishes")
+	end)
 end

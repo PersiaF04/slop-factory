@@ -83,6 +83,11 @@ function OddsCard.new(d: any): any
 		l.TextTruncate = Enum.TextTruncate.None
 	end
 
+	-- The foot: the board's pity line (`board.foot`), under the rows.
+	local foot = text("body", table.clone(grow), root)
+	foot.Name, foot.LayoutOrder, foot.TextWrapped = "Foot", 999, true
+	foot.TextColor3 = hex(Theme.textOn(tokens, "paper"))
+
 	local rows: { any } = {}
 	local function row(i: number): any -- built the first time a table is this long, then reused
 		if rows[i] then
@@ -112,6 +117,7 @@ function OddsCard.new(d: any): any
 	function card.set(board: any, mode: string, boost: number?)
 		root.Visible, note.Visible = mode ~= "hidden", mode == "direct"
 		title.Text = string.format(Text.title, board.name)
+		foot.Visible, foot.Text = board.foot ~= nil, board.foot or ""
 		luck.Visible = (boost or 1) > 1
 		luckText.Text = string.format(Text.luck, tostring(boost or 1))
 		for i, data in board.rows do
