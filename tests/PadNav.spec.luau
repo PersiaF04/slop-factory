@@ -1,4 +1,5 @@
 -- shared/PadNav (#1195): gamepad navigation's entry button, open card, restore and prompts.
+local fs = require("@lune/fs")
 local PadNav = require("../templates/simulator/src/shared/PadNav")
 
 return function(t)
@@ -52,5 +53,26 @@ return function(t)
 		from, to = PadNav.ring(true)
 		t.expect(from == to and to == PadNav.RING.thick)
 		t.expect(table.find(PadNav.EVENTS, "open") and table.find(PadNav.EVENTS, "back"))
+	end)
+
+	t.test("the client mounts PadNav: one ring, card groups, and B only through Actions", function()
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(
+			string.find(client, "require(script.ui.PadNav).mount(env, roots, remotes)", 1, true)
+		)
+		local view = fs.readFile("templates/simulator/src/client/ui/PadNav.luau")
+		for _, needle in
+			{ "SelectionImageObject", "SelectionGroup", "Actions.bind", "Actions.unbind" }
+		do
+			t.expect(string.find(view, needle, 1, true), needle)
+		end
+		t.expect(not string.find(view, "RenderStepped", 1, true), "no per-frame work")
+		local tag = fs.readFile("templates/simulator/src/client/ui/PadPrompts.luau")
+		t.expect(string.find(view, "PadPrompts", 1, true), "PadNav pins the prompt tag")
+		for _, needle in
+			{ "PreferredInput", "GetImageForKeyCode", "Rules.TEXT[p.text]", "MinTextSize = 14" }
+		do
+			t.expect(string.find(tag, needle, 1, true), needle)
+		end
 	end)
 end

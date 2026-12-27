@@ -1,0 +1,95 @@
+--!strict
+-- Kite Dive's HUD (#1167): what the server says on DiveSync, shown. While diving, a meter under
+-- the goal line (rings passed and studs/s, its fill the speed) and DiveFlare's Open kite button,
+-- armed only mid-dive and cued while the kite is inside the Perfect band. After the landing
+-- DiveCard shows the result and the best-dive board. Every element sits at a Slots slot; text
+-- comes from DiveScore.TEXT. Deps are injected so specs run it under Lune.
+local DiveHud = {}
+
+export type Deps = {
+	spec: any,
+	text: any, -- DiveScore.TEXT
+	rbx: any, -- Instance, UDim, UDim2, Color3, Enum, Font
+	slots: any,
+	fit: (node: any, slot: any) -> (), -- Fit.apply
+	layer: (name: string) -> any, -- env.layers.get
+	motion: any, -- env.motion
+	Theme: any, -- shared Theme (tokens, font, size)
+	phone: () -> boolean,
+	flight: any, -- DiveFlight
+	top: number, -- Skydive.top: the speed that fills the meter
+	sync: any, -- the DiveSync RemoteEvent
+	button: any, -- DiveFlare
+	onFrame: (fn: () -> ()) -> () -> (), -- PreRender; returns a disconnect
+	cue: (name: string) -> (), -- sfx.play
+	Paper: any, -- DivePaper
+	Card: any, -- DiveCard; DiveCard.Deps ride along on these deps
+}
+
+function DiveHud.start(deps: Deps): any
+	local rbx, text = deps.rbx, deps.text
+	local UDim2 = rbx.UDim2 -- the device checks read the bare name
+	local self, live: any = {}, nil
+
+	local meter = deps.Paper.make(deps, "Frame", deps.layer("HUD"), "ink")
+	meter.Name, meter.Visible = "DiveMeter", false
+	deps.fit(meter, deps.slots.diveMeter)
+	local fill = deps.Paper.make(deps, "Frame", meter, "sky")
+	fill.BackgroundTransparency, fill.Size = 0.5, UDim2.fromScale(0, 1)
+	local reading = deps.Paper.make(deps, "TextLabel", meter)
+	reading.Size, reading.ZIndex = UDim2.fromScale(1, 1), 2
+	local card, button = deps.Card.new(deps), deps.button
+
+	local function frame()
+		local speed, height = deps.flight.reading()
+		local band = deps.spec.flare.perfect
+		reading.Text = if live.grade
+			then live.grade
+			else string.format(text.rings, live.rings, deps.spec.rings.count)
+				.. " · "
+				.. string.format(text.speed, math.floor(speed))
+		fill.Size = UDim2.fromScale(math.clamp(speed / live.top, 0, 1), 1)
+		button.cue(height ~= nil and height >= band[1] and height <= band[2])
+	end
+
+	local function finish()
+		deps.flight.stop()
+		if live then
+			live.stop()
+		end
+		button.disarm()
+		live, meter.Visible = nil, false
+	end
+
+	deps.sync.OnClientEvent:Connect(function(kind: string, payload: any)
+		if kind == "start" then
+			finish()
+			deps.flight.start(payload)
+			live = { rings = 0, top = deps.top, stop = deps.onFrame(frame) }
+			meter.Visible = true
+			card.hide()
+			button.arm()
+			deps.cue("newKite")
+		elseif kind == "ring" and live then
+			deps.flight.ring(payload)
+			live.rings += 1
+			deps.motion.scale(meter, "pulse")
+			deps.cue("wheelTick")
+		elseif kind == "flare" and live then
+			deps.flight.flare()
+			live.grade = text.grade[payload]
+			button.disarm()
+		elseif kind == "end" then
+			finish()
+			if not payload.cancelled then
+				card.result(payload)
+				deps.cue(if payload.landed then "levelUp" else "needMore")
+			end
+		elseif kind == "board" then
+			card.board(payload)
+		end
+	end)
+	return self
+end
+
+return DiveHud
