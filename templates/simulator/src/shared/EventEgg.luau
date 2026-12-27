@@ -85,7 +85,7 @@ local function allCritters(config: any): { any }
 	local egg, list = EventEgg.spec(config), {}
 	table.move(egg and egg.critters or {}, 1, egg and #egg.critters or 0, 1, list)
 	for _, event in config.events or {} do
-		if event ~= config.event and event.egg then
+		if event ~= config.event and event.egg and event.egg.critters then
 			table.move(event.egg.critters, 1, #event.egg.critters, #list + 1, list)
 		end
 	end
