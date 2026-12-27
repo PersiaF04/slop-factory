@@ -1,6 +1,6 @@
 --!strict
 -- Kite Dive's result card (#1167): after a landing, the grade, rings and pay the server sent,
--- then the best-dive board (DiveScore.rank on the server: the top dives of the last minutes).
+-- then the best-dive board (DiveScore.top on the server: the top dives of the last minutes).
 -- It opens through Motion on the Panels layer at Slots.diveCard, closes on a tap or after
 -- SHOW seconds, and refreshes when the board lands just after the result. Deps are injected
 -- so specs run it under Lune.

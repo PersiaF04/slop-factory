@@ -29,6 +29,7 @@ WelcomeBack.TEXT = table.freeze({
 -- (sooner without a stamp). AUTO_CLAIM: the server pays an unclaimed card after this long.
 WelcomeBack.BEATS = table.freeze({ count = 0.15, stamp = 1.1, button = 0.9, buttonX2 = 1.5 })
 WelcomeBack.AUTO_CLAIM = 45
+WelcomeBack.CLAIM_WAIT = 3 -- the card folds if the server never answers a claim (it still pays)
 WelcomeBack.FACTOR = 2
 
 -- Seconds away that pay, as Rules.offline counts them: capped at `offline.cap`, 0 for a new
