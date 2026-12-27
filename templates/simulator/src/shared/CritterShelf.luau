@@ -28,7 +28,8 @@ CritterShelf.TEXT = table.freeze({
 	no = "Keep",
 	lock = "Lock",
 	unlock = "Unlock",
-	all = "All",
+	allRarities = "All rarities",
+	allZones = "All zones",
 	capacity = "%d/%d",
 	sort = table.freeze({ power = "Power", rarity = "Rarity", zone = "Zone" }),
 })
