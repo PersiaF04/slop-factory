@@ -86,86 +86,8 @@ if
 	Rules.eventView(Config, "dune")
 	and game.PlaceId == Rules.eventPlaceId(Config :: any, "dune")
 then
-	local stats = player:WaitForChild("leaderstats")
-	local spice = stats:WaitForChild((Rules.eventView(Config, "dune") :: any).event.currency)
 	local dune = (Rules.eventView(Config, "dune") :: any).event
-	local hud = require(script.DuneHud).start({
-		keys = function(name, title, key, pad, fn)
-			Actions.bind(ContextActionService, name, {
-				title = title,
-				keyboard = { key },
-				gamepad = { pad },
-				menu = true, -- the HUD's own pill is the touch button
-			}, function(state)
-				if state == Enum.UserInputState.Begin then
-					fn()
-				end
-			end)
-		end,
-		rules = Rules,
-		event = dune,
-		now = function()
-			return workspace:GetServerTimeNow()
-		end,
-		slots = Slots,
-		rbx = { Instance = Instance, UDim = UDim, Vector2 = Vector2, Color3 = Color3, Enum = Enum },
-		remotes = remotes,
-		into = player:WaitForChild("PlayerGui"),
-		balance = function()
-			return spice.Value
-		end,
-		onBalance = function(fn)
-			spice.Changed:Connect(fn)
-		end,
-		bind = function(b, fn)
-			b.Activated:Connect(fn)
-		end,
-		fit = function(node, at, i)
-			Fit.apply(node, at, i)
-		end,
-	})
-	local cards = require(script.DuneCards).start({
-		hud = hud,
-		rbx = {
-			Instance = Instance,
-			UDim = UDim,
-			UDim2 = UDim2,
-			Vector2 = Vector2,
-			Color3 = Color3,
-			Enum = Enum,
-		},
-		rules = Rules,
-		slots = Slots,
-		remotes = remotes,
-		fit = function(node, at, i)
-			Fit.apply(node, at, i)
-		end,
-		bind = function(b, fn)
-			b.Activated:Connect(fn)
-		end,
-	})
-	require(script.DuneStore).start({
-		cards = cards,
-		hud = hud,
-		rules = Rules,
-		event = dune,
-		slots = Slots,
-		remotes = remotes,
-		player = player,
-		onAttr = function(who, attr, fn)
-			who:GetAttributeChangedSignal(attr):Connect(fn)
-		end,
-		bind = function(b, fn)
-			b.Activated:Connect(fn)
-		end,
-	})
-	remotes:WaitForChild("DuneReady"):FireServer() -- every listener is up: replay the state
-	task.spawn(function()
-		while true do
-			task.wait(1)
-			hud.tick()
-		end
-	end)
+	local hud = require(script.DuneClient).start(player, remotes)
 	-- The Wurm moves locally every frame along the server's own path, only while it erupts.
 	local wurm = require(script.WurmView).new({
 		rbx = {
@@ -206,6 +128,7 @@ if Space.islands(Config)[1] then
 end
 
 -- The #1133 layers (Background / HUD / Panels / FX / Transition), handed out as env.layers.
+local Counter = require(script.ui.Counter)
 local layers = require(script.ui.Layers).new({
 	Instance = Instance,
 	Enum = Enum,
@@ -250,6 +173,7 @@ local env = {
 		TweenInfo = TweenInfo,
 		ColorSequence = ColorSequence,
 		ColorSequenceKeypoint = ColorSequenceKeypoint,
+		Font = Font,
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
@@ -902,25 +826,17 @@ for i, currency in Config.currencies do
 	if placeCurrency[currency] then
 		continue
 	end
-	local hue = if i == 1 then palette.primary else HUE.pets
-	local pill = make("Frame", {
-		Size = UDim2.new(0.5, -4, 1, 0),
-		BackgroundColor3 = Color3.fromHex(hue),
-		LayoutOrder = i,
-	}, bar)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, pill)
-	make("UIStroke", { Color = Color3.fromHex(env.theme.outline), Thickness = 3 }, pill)
-	make("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new(Color3.fromHex(Theme.lift(hue, 0.25)), Color3.fromHex(hue)),
-	}, pill)
-	local label = make("TextLabel", {
-		Size = UDim2.new(1, -16, 1, -6),
-		Position = UDim2.fromOffset(8, 3), -- device-check: ignore (inside a slot-placed card)
-		TextScaled = true,
-	}, pill)
-	make("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 14 }, label)
-	pills[currency] = label
+	-- The #1135 counter: icon + outlined number, no pill behind it.
+	local counter = Counter.new({
+		rbx = env.rbx,
+		motion = motion,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		abbreviate = Rules.abbreviate,
+		phone = Device.read().smallScreen,
+	}, { currency = currency })
+	local pill = counter.frame
+	pill.Size, pill.LayoutOrder, pill.Parent = UDim2.new(0.5, -4, 1, 0), i, bar
+	pills[currency] = counter
 	pillFrames[currency] = pill
 	if Config.event and currency == Config.event.currency then
 		staticPill = pill
@@ -951,8 +867,8 @@ local function have(currency: string): number
 end
 local refreshPrices: () -> () = function() end
 local function refreshBar()
-	for currency, label in pills do
-		label.Text = `{Rules.abbreviate(have(currency))} {currency}`
+	for currency, counter in pills do
+		counter.set(have(currency))
 	end
 	refreshPrices()
 end
