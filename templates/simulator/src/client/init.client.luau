@@ -1430,6 +1430,7 @@ end
 -- Shop cards, cheapest first: the training upgrade, the egg, the zones, then rebirth.
 local currency = Config.train.currency
 local upgradeItem = itemRow(shopActions, 1, HUE.shop, function()
+	env.levelUp.asked() -- only the player's own buy celebrates (#1185), never a save load
 	remotes.Upgrade:FireServer()
 end)
 local upgrade = upgradeItem.buy
@@ -1620,9 +1621,67 @@ end)
 rebirthItem.name.Text = Rules.HUD_TEXT.rebirth
 rebirthItem.what.Text =
 	`Start over: x{1 + Config.rebirth.bonusPerRebirth} {currency}, again each rebirth`
+do -- the #1185 level-up celebration on the FX layer, reached as env.levelUp (no main-chunk local)
+	local LevelUp = require(ReplicatedStorage.Simulator.LevelUp)
+	local card = require(script.ui.LevelUp).new({
+		rbx = env.rbx,
+		motion = motion,
+		fx = env.fx,
+		delay = task.delay,
+		connect = function(button, fn)
+			button.Activated:Connect(fn)
+		end,
+	}, {
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		rules = LevelUp,
+		phone = Device.read().smallScreen,
+	})
+	card.root.Parent = layers.get("FX")
+	Fit.apply(card.root, Slots.levelUp)
+	local tiers = kiteModule and (require(kiteModule :: any) :: any).TIERS
+	local askedAt, base = nil :: number?, 0
+	local function bindSkip(skip: () -> ())
+		Actions.bind(ContextActionService, "LevelUpSkip", {
+			title = LevelUp.TEXT.skip,
+			keyboard = { Enum.KeyCode.Return },
+			gamepad = { Enum.KeyCode.ButtonB },
+			menu = true, -- the card itself is the touch target
+		}, function(state)
+			if state == Enum.UserInputState.Begin then
+				skip()
+			end
+		end)
+		return function()
+			Actions.unbind(ContextActionService, "LevelUpSkip")
+		end
+	end
+	env.levelUp = {
+		asked = function()
+			askedAt = os.clock()
+		end,
+		climb = function(from: number, to: number)
+			if not LevelUp.shouldPlay(from, to, askedAt, os.clock()) then
+				return
+			end
+			base = if card.root.Visible then math.min(base, from) else from -- a burst of buys merges
+			local plan = LevelUp.plan({
+				from = base,
+				to = to,
+				bonus = Config.upgrade.bonus,
+				every = Rules.UPGRADE_MILESTONE,
+				currency = currency,
+				tiers = tiers,
+			})
+			if plan then
+				card.play(plan, bindSkip)
+			end
+		end,
+	}
+end
 local seenLevel = player:GetAttribute("Upgrade") or 0
 local function refreshUpgrade()
 	local now = player:GetAttribute("Upgrade") or 0
+	env.levelUp.climb(seenLevel, now)
 	if now > seenLevel then
 		local kind = if Rules.isMilestone(now) then "wow" else "reward"
 		Feedback.play(gui, "Upgrade", kind, { target = upgrade, settings = settings, quiet = true })
