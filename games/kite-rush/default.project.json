@@ -48,6 +48,7 @@
         "TangleDuel": { "$path": "../../templates/simulator/src/shared/TangleDuel.luau" },
         "TextScale": { "$path": "../../templates/simulator/src/shared/TextScale.luau" },
         "Theme": { "$path": "../../templates/simulator/src/shared/Theme.luau" },
+        "ToastStack": { "$path": "../../templates/simulator/src/shared/ToastStack.luau" },
         "Tour": { "$path": "../../templates/simulator/src/shared/Tour.luau" },
         "WindTap": { "$path": "../../templates/simulator/src/shared/WindTap.luau" },
         "Workshop": { "$path": "../../templates/simulator/src/shared/Workshop.luau" },
