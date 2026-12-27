@@ -7,8 +7,9 @@
 -- whole (Atomic), is tagged ZoneGates.TAG and carries its Zone attribute; the client dresses
 -- it per player (the card, the prompt, the unlock burst) and turns walking through the veil
 -- into the EnterZone intent the server checks. `rbx` holds the engine types (Lune builds it).
-local Simulator = if game then game:GetService("ReplicatedStorage").Simulator else nil
-local ZoneGates = if Simulator then require(Simulator.ZoneGates) else require("../shared/ZoneGates")
+local ZoneGates = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.ZoneGates)
+	else require("../shared/ZoneGates")
 
 local GateWorld = {}
 
