@@ -115,6 +115,7 @@ local SPECS = {
 	Raid = require("./Raid.spec"),
 	RaidWorld = require("./RaidWorld.spec"),
 	RaidServer = require("./RaidServer.spec"),
+	RaidHud = require("./RaidHud.spec"),
 	CritterEgg = require("./CritterEgg.spec"),
 	CritterIndex = require("./CritterIndex.spec"),
 	UiCritterSlot = require("./UiCritterSlot.spec"),
@@ -336,10 +337,12 @@ local SPECS = {
 	FxBudget = require("./FxBudget.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
 	ShopTabs = require("./ShopTabs.spec"),
+	ShopCard = require("./ShopCard.spec"),
 	ZoneMap = require("./ZoneMap.spec"),
 	ShopArt = require("./ShopArt.spec"),
 	Icons = require("./Icons.spec"),
 	UiIconArt = require("./UiIconArt.spec"),
+	UiMenuIcons = require("./UiMenuIcons.spec"),
 	PullBanner = require("./PullBanner.spec"),
 }
 

@@ -32,6 +32,9 @@ Sent through `Analytics` in `packages/framework` to Roblox AnalyticsService. Tes
 | `Transformed` | Fighter: 1 per transformation started |
 | `TierUnlocked` | Fighter: index (1 = first) of a transformation tier just earned |
 | `SpinWon` | Simulator: the prize-wheel tier just paid (1 = most common, as in `Rules.SPIN.prizes`) |
+| `RaidJoined` | Simulator: a player's first hit on a Sovereign raid shield this hour (the raid funnel's entry) |
+| `RaidWon` | Simulator: the raid was won; value is the player's damage dealt (shield taps) |
+| `RaidLost` | Simulator: the raid ran out of time; value is the player's damage dealt |
 | `DailyStreak` | The streak day just paid by `DailyStreak.claim` (1 = first day), also sent by `LiveOps` for a `ClaimStreak` intent |
 | `Evolved` | Raise: 1 per evolution |
 | `Released` | Raise: sanctuary size after a release; tame: blessings after a release |
