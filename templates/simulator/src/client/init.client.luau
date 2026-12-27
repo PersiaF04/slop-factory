@@ -1333,12 +1333,17 @@ local journeyText = make("TextLabel", {
 }, journey)
 make("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12 }, journeyText)
 if not zoneRoute then -- the plain bar still opens Journey on a tap, as the route did (#1205)
+	-- The bar is about 20 px tall on a landscape phone, so its tap target is centred on the bar
+	-- and never under 44 x 44, as ZoneRoute's is (Devin review, #1562).
 	local journeyTap = make("TextButton", {
 		Size = UDim2.fromScale(1, 1),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (centred on the slot-placed bar)
 		BackgroundTransparency = 1,
 		Text = "",
 		ZIndex = 5,
 	}, journey)
+	make("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, journeyTap)
 	journeyTap.Activated:Connect(function()
 		if env.openJourney then
 			env.openJourney()
