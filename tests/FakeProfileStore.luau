@@ -43,7 +43,7 @@ return function(saved: { [string]: any }, sessions: { [string]: any })
 				if sessions[key] ~= p then
 					return
 				end
-				saved[key], sessions[key] = copy(p.Data), nil
+				saved[key], sessions[key], p.LastSavedData = copy(p.Data), nil, copy(p.Data)
 				for _, fn in listeners do
 					fn()
 				end
