@@ -50,6 +50,41 @@ return function(t)
 		t.expect(reef.entries[#reef.entries].id == "tidebloom_whale", "the Mythic closes the page")
 	end)
 
+	t.test("exclusives sit on Gifts only; every other critter on its own zone's page", function()
+		local first = Config.zones[1].id
+		for _, p in CritterIndex.pages(Config, {}) do
+			for _, entry in p.entries do
+				local pet: any
+				for _, c in Config.collection.collectibles do
+					pet = if c.id == entry.id then c else pet
+				end
+				local want = if pet.exclusive then CritterIndex.GIFTS else pet.zone or first
+				t.expect(p.id == want, `{entry.id} on {p.id}, wants {want}`)
+			end
+		end
+	end)
+
+	t.test("rarity and spec order are separate keys, however long the collection", function()
+		local pets = { { id = "rare", name = "Rare One", rarity = "Rare" } }
+		for i = 2, 1002 do
+			table.insert(pets, { id = `filler{i}`, name = "Filler", rarity = "Rare", zone = "far" })
+		end
+		table.insert(pets, { id = "common", name = "Common One", rarity = "Common" })
+		local config = {
+			zones = { { id = "near", name = "Near" }, { id = "far", name = "Far" } },
+			egg = { name = "Egg" },
+			collection = {
+				rarities = { { name = "Common" }, { name = "Rare" } },
+				collectibles = pets,
+			},
+		}
+		local near = CritterIndex.pages(config, {})[1]
+		t.expect(
+			near.entries[1].id == "common" and near.entries[2].id == "rare",
+			near.entries[1].id
+		)
+	end)
+
 	t.test("counts, found and completion follow the inventory", function()
 		local cliffs = { "pebble_puffin", "draft_gecko", "ridge_hawklet", "squall_lynx" }
 		local ids = table.clone(cliffs)
