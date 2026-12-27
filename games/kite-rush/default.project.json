@@ -23,6 +23,7 @@
         "KiteString": { "$path": "../../templates/simulator/src/shared/KiteString.luau" },
         "PerkTree": { "$path": "../../templates/simulator/src/shared/PerkTree.luau" },
         "PullBanner": { "$path": "../../templates/simulator/src/shared/PullBanner.luau" },
+        "RaidHud": { "$path": "../../templates/simulator/src/shared/RaidHud.luau" },
         "RebirthPerks": { "$path": "../../templates/simulator/src/shared/RebirthPerks.luau" },
         "Roulette": { "$path": "../../templates/simulator/src/shared/Roulette.luau" },
         "Rules": { "$path": "../../templates/simulator/src/shared/Rules.luau" },
@@ -41,6 +42,7 @@
         "WurmPath": { "$path": "../../templates/simulator/src/shared/WurmPath.luau" },
         "ZoneMap": { "$path": "../../templates/simulator/src/shared/ZoneMap.luau" },
         "KiteTiers": { "$path": "shared/KiteTiers.luau" },
+        "ZoneSky": { "$path": "shared/ZoneSky.luau" },
         "Config": { "$path": "Config.luau" }
       },
       "EggMeshes": { "$path": "assets/EggMeshes" },
@@ -52,7 +54,8 @@
       "Client": { "$path": "../../templates/simulator/src/client" },
       "Ambience": { "$path": "client/Ambience.client.luau" },
       "EventWear": { "$path": "client/EventWear.client.luau" },
-      "PlayerKites": { "$path": "client/PlayerKites.client.luau" }
+      "PlayerKites": { "$path": "client/PlayerKites.client.luau" },
+      "ZoneSky": { "$path": "client/ZoneSky.client.luau" }
     } },
     "ReplicatedFirst": { "First": { "$path": "../../templates/simulator/src/first" } },
     "LocalizationService": { "Game": { "$path": "Localization.csv" } },
