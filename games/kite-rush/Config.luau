@@ -481,6 +481,14 @@ return {
 				zone = "final",
 			},
 			{
+				bonus = 50000,
+				global = true,
+				id = "million_feather",
+				name = "The Millionth Feather",
+				rarity = "Impossible",
+				value = 1000000,
+			},
+			{
 				bonus = 3,
 				exclusive = true,
 				id = "giftwrap_gecko",
@@ -507,6 +515,7 @@ return {
 			{ name = "Rare", weight = 22 },
 			{ name = "Legendary", weight = 3 },
 			{ name = "Mythic", weight = 0.1 },
+			{ name = "Impossible", weight = 0.0001 },
 		},
 	},
 	currencies = { "Breeze", "Gems", "Static", "Shards", "Spice" },

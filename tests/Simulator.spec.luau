@@ -445,6 +445,47 @@ return function(t)
 		t.expect(math.abs(total - 1.5) < 1e-9, `sets ride the pet source, got {total}`)
 	end)
 
+	t.test("a global critter sits in every egg but never in pity (#888)", function()
+		local config = table.clone(Config)
+		config.collection = table.clone(Config.collection)
+		config.collection.rarities = table.clone(Config.collection.rarities)
+		config.collection.collectibles = table.clone(Config.collection.collectibles)
+		table.insert(config.collection.rarities, { name = "Impossible", weight = 0.0001 })
+		table.insert(config.collection.collectibles, {
+			id = "million_feather",
+			name = "The Millionth Feather",
+			rarity = "Impossible",
+			value = 1000000,
+			bonus = 50000,
+			global = true,
+		})
+		local meadow = Rules.eggPool(config, config.zones[1].id)
+		local total = 0
+		for _, rarity in meadow.rarities do
+			total += rarity.weight
+		end
+		t.expect(math.abs(0.0001 / total - 1e-6) < 2e-8, `~one-in-a-million, got {0.0001 / total}`)
+		for _, eggId in { config.zones[1].id, config.zones[#config.zones].id } do
+			local pool = Rules.eggPool(config, eggId)
+			local inPool = false
+			for _, item in pool.collectibles do
+				inPool = inPool or item.id == "million_feather"
+			end
+			t.expect(inPool, `global critter in {eggId}'s pool`)
+			t.expect(pool.rarities[#pool.rarities].name == "Impossible", "its rarity is disclosed")
+		end
+		local pity = Rules.pityPool(config, config.zones[1].id)
+		for _, item in pity.collectibles do
+			t.expect(item.id ~= "million_feather", "pity never lifts the million")
+		end
+		for _, rarity in pity.rarities do
+			t.expect(rarity.name ~= "Impossible", "empty rarity drops out of pity")
+		end
+		local data = Rules.defaults(config)
+		data.inventory = { f = { id = "million_feather" } }
+		t.expect(Rules.indexCount(config, data) == 1, "one Index entry, not twelve")
+	end)
+
 	t.test("index milestones: distinct critters pay breeze and slots at each threshold", function()
 		local config = table.clone(Config)
 		config.collection = table.clone(Config.collection)

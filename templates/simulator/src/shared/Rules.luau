@@ -461,7 +461,10 @@ function Rules.eggPool(config: any, eggId: string): any
 	local first, items, used, rarities = config.zones[1].id, {}, {}, {}
 	for _, item in config.collection.collectibles do
 		-- An `exclusive` critter only comes as a gift (playtime, streak: #888), never from an egg.
-		if (item.zone or first) == eggId and not (item :: any).exclusive then
+		-- A `global` critter (#888's one-in-a-million) hatches from every egg.
+		if
+			((item.zone or first) == eggId or (item :: any).global) and not (item :: any).exclusive
+		then
 			table.insert(items, item)
 			used[item.rarity] = true
 		end
@@ -736,15 +739,19 @@ end
 function Rules.pityPool(config: any, eggId: string?): any
 	local pool = Rules.eggPool(config, eggId or config.zones[1].id)
 	local commonest = pool.rarities[1] and pool.rarities[1].name
-	local rarities, items = {}, {}
-	for _, rarity in pool.rarities do
-		if rarity.name ~= commonest then
-			table.insert(rarities, rarity)
+	-- A global (one-in-a-million) critter keeps its true odds: pity never lifts it, and a
+	-- rarity left with no items drops out (Collectibles.new wants a nonempty bucket each).
+	local items, used = {}, {}
+	for _, item in pool.collectibles do
+		if item.rarity ~= commonest and not (item :: any).global then
+			table.insert(items, item)
+			used[item.rarity] = true
 		end
 	end
-	for _, item in pool.collectibles do
-		if item.rarity ~= commonest then
-			table.insert(items, item)
+	local rarities = {}
+	for _, rarity in pool.rarities do
+		if used[rarity.name] then
+			table.insert(rarities, rarity)
 		end
 	end
 	return { rarities = rarities, collectibles = items }

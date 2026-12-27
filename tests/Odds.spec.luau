@@ -35,6 +35,17 @@ return function(t)
 		t.expect(sum(odd) == 10000 and odd[3].text == "C 0.10%", odd[3].text)
 	end)
 
+	t.test("a real weight under a hundredth shows <0.01%, never a fake 0.00%", function()
+		local rows = Odds.rows({
+			{ name = "A", weight = 100 },
+			{ name = "Impossible", weight = 0.0001 },
+		})
+		t.expect(rows[2].text == "Impossible <0.01%", rows[2].text)
+		t.expect(sum(rows) == 10000, "rows still total 100.00%")
+		local zero = Odds.rows({ { name = "A", weight = 100 }, { name = "B", weight = 0 } })
+		t.expect(zero[2].text == "B 0.00%", "a true zero weight keeps 0.00%")
+	end)
+
 	t.test("a luck boost raises every rarity but the most common, and the UI shows it", function()
 		local rows = Odds.rows(Odds.weights(RARITIES, 2))
 		t.expect(sum(rows) == 10000)
