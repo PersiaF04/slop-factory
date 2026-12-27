@@ -612,6 +612,42 @@
       "tool": "procedural"
     },
     {
+      "anchor": "Store:icon",
+      "prompt": "A square game icon for Kite Rush: one cheerful paper kite with a long ribbon tail swooping up through soft round clouds, a small round sky critter riding the tail, a few bold shapes that still read at 50 pixels, bright sunny sky, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos, no existing characters, memes or brands.",
+      "size": [
+        512,
+        512
+      ],
+      "tool": "image"
+    },
+    {
+      "anchor": "Store:thumbnail",
+      "prompt": "A wide 16:9 game thumbnail for Kite Rush: a player's blocky avatar flying with a paper kite, body stretched out along the glide under it, arms up on the bar and legs trailing, over the floating Kite Rush hub island far below: a round paved plaza with a glowing training pad, an egg on a stone pedestal and a striped market stall, the Meadow island drifting beyond, bright sunny sky, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos, no existing characters, memes or brands.",
+      "size": [
+        1920,
+        1080
+      ],
+      "tool": "image"
+    },
+    {
+      "anchor": "Store:thumbnailHatch",
+      "prompt": "A wide 16:9 game thumbnail for Kite Rush: the hatch reveal, a big speckled Breeze Egg cracking open on its stone pedestal in a burst of light and paper confetti, a tiny round sky critter popping out, the player's blocky avatar cheering beside it, bright sunny sky, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos, no existing characters, memes or brands.",
+      "size": [
+        1920,
+        1080
+      ],
+      "tool": "image"
+    },
+    {
+      "anchor": "Store:thumbnailWurm",
+      "prompt": "A wide 16:9 game thumbnail for Kite Rush, from its The Spice-Breeze Awakening event: the Mega-Wurm breach, a huge goofy friendly worm with a rounded patchwork-paper body and big button eyes bursting up out of golden sand dunes in a spray of sand, glowing hoops around its head, paper kites with blocky avatars circling it; silly, not scary, bright sunny sky, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos, no existing characters, memes or brands.",
+      "size": [
+        1920,
+        1080
+      ],
+      "tool": "image"
+    },
+    {
       "anchor": "TrainPad",
       "prompt": "A glowing square training pad where players build up Breeze, chunky stylised low-poly look, soft rounded shapes, main colour #4dabf7, accent #ffd43b; original design, no text or logos.",
       "size": [
