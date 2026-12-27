@@ -16,9 +16,6 @@ MenuIcons.SLOT = table.freeze({
 	petsButton = "index",
 	sessionButton = "session",
 	perksButton = "perks",
-	rebirthButton = "rebirth",
-	presentButton = "quests",
-	journeyButton = "journey",
 	train = "train",
 })
 MenuIcons.SAIL = 0.62 -- the coin's side as a fraction of the diamond's, inside its inscribed circle
