@@ -38,6 +38,7 @@
         "KiteString": { "$path": "../../templates/simulator/src/shared/KiteString.luau" },
         "KiteView": { "$path": "../../templates/simulator/src/shared/KiteView.luau" },
         "LevelUp": { "$path": "../../templates/simulator/src/shared/LevelUp.luau" },
+        "MiniMap": { "$path": "../../templates/simulator/src/shared/MiniMap.luau" },
         "OddsBoard": { "$path": "../../templates/simulator/src/shared/OddsBoard.luau" },
         "PadNav": { "$path": "../../templates/simulator/src/shared/PadNav.luau" },
         "PerkTree": { "$path": "../../templates/simulator/src/shared/PerkTree.luau" },

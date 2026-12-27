@@ -445,6 +445,7 @@ local SPECS = {
 	UiMenuIcons = require("./UiMenuIcons.spec"),
 	PullBanner = require("./PullBanner.spec"),
 	RareBanner = require("./RareBanner.spec"),
+	MiniMap = require("./MiniMap.spec"),
 }
 
 local passed, failed = 0, 0
