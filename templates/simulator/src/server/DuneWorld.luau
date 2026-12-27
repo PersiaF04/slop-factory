@@ -18,7 +18,7 @@ DuneWorld.THERMALS = {
 	{ 20, 70, 60 },
 	{ -95, -20, 60 },
 }
-DuneWorld.THERMAL_RADIUS = 10
+DuneWorld.THERMAL_RADIUS = 14
 DuneWorld.NPC = { 14, 0, 14 } -- the Desert Chosen, beside the spawn
 
 local GOLD, ROCK, SPICE = { 232, 186, 96 }, { 176, 112, 72 }, { 255, 140, 40 }
