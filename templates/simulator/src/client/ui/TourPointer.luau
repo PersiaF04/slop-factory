@@ -47,6 +47,30 @@ local function shown(o: Instance?): boolean
 	return o ~= nil and o:IsA("ScreenGui") and o.Enabled
 end
 
+-- Non-empty and intersecting the FX layer and every clipping ancestor (e.g. a ScrollingFrame).
+local function onScreen(target: GuiObject, layer: GuiObject): boolean
+	local pos, size = target.AbsolutePosition, target.AbsoluteSize
+	local lp, ls = layer.AbsolutePosition, layer.AbsoluteSize
+	if size.X <= 0 or size.Y <= 0 or ls.X <= 0 or ls.Y <= 0 then
+		return false
+	end
+	local x1, y1, x2, y2 = pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y
+	if x2 <= lp.X or y2 <= lp.Y or x1 >= lp.X + ls.X or y1 >= lp.Y + ls.Y then
+		return false
+	end
+	local anc: Instance? = target.Parent
+	while anc and anc:IsA("GuiObject") do
+		if anc.ClipsDescendants then
+			local ap, as = anc.AbsolutePosition, anc.AbsoluteSize
+			if x2 <= ap.X or y2 <= ap.Y or x1 >= ap.X + as.X or y1 >= ap.Y + as.Y then
+				return false
+			end
+		end
+		anc = anc.Parent
+	end
+	return true
+end
+
 function TourPointer.mount(env: any, o: Opts)
 	local motion, layer, player = env.motion, env.layers.get("FX"), Players.LocalPlayer
 	local art = TourHand.build(layer, o.hint)
@@ -97,9 +121,18 @@ function TourPointer.mount(env: any, o: Opts)
 		end
 		local target = found :: GuiObject
 		local function place()
+			if not onScreen(target, layer) then
+				box.Visible, ring.Visible = false, false
+				return
+			end
 			local at, size = target.AbsolutePosition - layer.AbsolutePosition, target.AbsoluteSize
-			local p =
-				Tour.place({ x = at.X, y = at.Y, w = size.X, h = size.Y }, layer.AbsoluteSize.Y)
+			box.Visible, ring.Visible = true, true
+			local p = Tour.place(
+				{ x = at.X, y = at.Y, w = size.X, h = size.Y },
+				layer.AbsoluteSize.Y,
+				layer.AbsoluteSize.X,
+				math.max(box.AbsoluteSize.X / 2, 24)
+			)
 			local reach = TourPointer.TIP * box.AbsoluteSize.Y * (if p.down then -1 else 1)
 			box.Rotation, toward = if p.down then 180 else 0, if p.down then 1 else -1
 			base = UDim2.fromOffset(p.x, p.y + reach)
@@ -128,6 +161,8 @@ function TourPointer.mount(env: any, o: Opts)
 		end
 	end
 	player:GetAttributeChangedSignal(Onboarding.STEP):Connect(soon)
+	layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(soon)
+	layer:GetPropertyChangedSignal("AbsolutePosition"):Connect(soon)
 	o.hint:GetPropertyChangedSignal("Parent"):Connect(soon)
 	o.hint:GetPropertyChangedSignal("Visible"):Connect(soon)
 	for _, card in o.cards do

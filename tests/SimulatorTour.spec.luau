@@ -3,6 +3,10 @@
 local Config = require("../games/kite-rush/Config")
 local Tour = require("../templates/simulator/src/shared/Tour")
 local Onboarding = require("../packages/framework/src/Onboarding")
+local Fit = require("../packages/framework/src/device/Fit")
+local Layout = require("../packages/framework/src/device/Layout")
+local Slots = require("../templates/simulator/src/shared/Slots")
+local Layers = require("../templates/simulator/src/client/ui/Layers")
 
 return function(t)
 	t.test("the steps run train, upgrade, hatch, equip, then the first paid zone", function()
@@ -66,5 +70,46 @@ return function(t)
 		t.expect(high.x == 130 and high.y == 60 and not high.down)
 		local low = Tour.place({ x = 0, y = 300, w = 80, h = 80 }, 400)
 		t.expect(low.x == 40 and low.y == 300 and low.down)
+		local edge = Tour.place({ x = 2, y = 40, w = 20, h = 44 }, 400, 390, 24)
+		t.expect(edge.x == 24, "clamped inside narrow screen left edge")
+		local right = Tour.place({ x = 370, y = 40, w = 20, h = 44 }, 400, 390, 24)
+		t.expect(right.x == 366, "clamped inside narrow screen right edge")
 	end)
+
+	t.test(
+		"every layout keeps tour targets >=44 pt and the pointer inside the safe area",
+		function()
+			for screen, spec in Fit.SCREENS do
+				local a = Layout.safeArea(spec.viewport, spec.topLeft, spec.bottomRight)
+				for _, name in { "train", "shopButton", "petsButton" } do
+					local slot = Slots[name]
+					local r = Fit.rect(slot, a)
+					t.expect(
+						slot.tap and r.width >= Layers.MIN_TOUCH and r.height >= Layers.MIN_TOUCH,
+						`{screen}: {name} >= 44 pt`
+					)
+					local p = Tour.place(
+						{ x = r.x - a.x, y = r.y - a.y, w = r.width, h = r.height },
+						a.height,
+						a.width,
+						24
+					)
+					t.expect(
+						p.x >= 24 and p.x <= a.width - 24 and p.y >= 0 and p.y <= a.height,
+						`{screen}: {name} pointer inside safe area`
+					)
+				end
+				for _, name in { "hint", "welcome" } do
+					local r = Fit.rect(Slots[name], a)
+					t.expect(
+						r.x >= a.x - 0.5
+							and r.y >= a.y - 0.5
+							and r.x + r.width <= a.x + a.width + 0.5
+							and r.y + r.height <= a.y + a.height + 0.5,
+						`{screen}: {name} fits inside safe area`
+					)
+				end
+			end
+		end
+	)
 end
