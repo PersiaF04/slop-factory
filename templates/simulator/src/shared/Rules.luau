@@ -1634,6 +1634,7 @@ Rules.DUNE_TEXT = {
 	train = "🌪️ Train",
 	back = "Back to Kite Rush",
 	backShort = "⬅ Kite Rush",
+	backSure = "Leave? ✓",
 	thermal = "Spice-Wind! +%d Spice",
 	chest = "Mesa chest! +%d Spice",
 	mesa = "Mesa chest",
