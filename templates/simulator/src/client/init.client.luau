@@ -189,6 +189,7 @@ local env = {
 	effectsRow = nil :: any,
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
+	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
 	-- The one camera owner (#1142): every lane's FOV punch and shake goes through env.camera.
 	camera = require(script.ui.CameraFx).new({
 		motion = motion,
@@ -305,6 +306,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 		env.effectsRow.apply(next)
 		env.rarityCue.set(next.rarityCues)
 		env.textSizer.apply(next.textScale)
+		env.kiteRows.apply(next)
 	end
 end)
 do -- the Settings card, with the colour-blind cues row (#1196); a block keeps `host` scoped
@@ -330,6 +332,15 @@ env.textSizer = require(script.ui.TextSizer).mount({
 	Instance = Instance,
 	defer = task.defer,
 })
+-- Other kites / My kite in the same card, saved the same way; KiteFade draws them (#1170).
+env.kiteRows = require(script.ui.KiteRows).mount({
+	parent = access.root,
+	remotes = remotes,
+	view = require(ReplicatedStorage.Simulator.KiteView),
+	motion = motion,
+	theme = require(ReplicatedStorage.Simulator.Theme),
+	rbx = { Instance = Instance, Enum = Enum, Font = Font, UDim2 = UDim2, Vector2 = Vector2 },
+})
 -- Colour-blind cues: a pattern and an icon on every critter's rarity chip, saved (#1196).
 env.rarityCue = require(script.ui.RarityCue).new({
 	rbx = env.rbx,
@@ -342,6 +353,7 @@ access.sync(settings)
 env.effectsRow.apply(settings)
 env.textSizer.apply(settings.textScale)
 env.rarityCue.set(settings.rarityCues)
+env.kiteRows.apply(settings)
 -- Feedback's bursts spend FxPool's particle budget; its punch and bounce follow Motion (#1146).
 Feedback.use({ particles = env.fx.particles, enabled = motion.enabled })
 
