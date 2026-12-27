@@ -63,6 +63,7 @@ local Social = require(Framework.Social)
 local Trades = require(Framework.Trades)
 local Validate = require(Framework.Validate)
 local Workshop = require(ReplicatedStorage.Simulator.Workshop)
+local PerkTree = require(ReplicatedStorage.Simulator.PerkTree)
 local World = require(script.World)
 local Rush = require(script.Rush)
 local Pinata = require(script.Pinata)
@@ -311,7 +312,11 @@ local eggIsPaid = Rules.isPaid(Config, Config.egg.currency)
 local function luck(player: Player): number
 	return Rules.luck(Config, function(passId)
 		return passes.owns(player, passId)
-	end) + perksOfData(saves.get(player)).eggLuck
+	end) + perksOfData(saves.get(player)).eggLuck + PerkTree.bonus(
+		Config,
+		saves.get(player),
+		"luck"
+	)
 end
 
 -- Live ops: the egg-sized daily streak pays on a ClaimStreak tap (StreakSync out) and
@@ -678,6 +683,9 @@ task.spawn(function()
 				saved.lastSeen = os.time()
 				player:SetAttribute("Rebirths", saved.rebirths)
 				player:SetAttribute("Upgrade", saved.upgrade)
+				for _, node in PerkTree.nodes(Config) do -- the perk tree's levels (#1179), for display
+					player:SetAttribute(`Perk_{node.id}`, PerkTree.level(saved, node))
+				end
 				for _, egg in Rules.eggs(Config) do -- each egg's own pity meter
 					player:SetAttribute(`EggPity_{egg.id}`, Rules.pityLeft(saved, Config, egg.id))
 					-- What a tap pays now: the shop card's price and affordability (#888)
@@ -852,6 +860,7 @@ local function buy(
 		end
 	)
 	local hatched, why
+	local zonesBefore = Rules.indexZones(Config, data) -- Critter Index funnel (#1177)
 	if id then
 		hatched, why = Rules.hatch(
 			Config,
@@ -885,6 +894,10 @@ local function buy(
 		moments.mark("hatch", id, player)
 		questProgress(player, data, "hatch", 1)
 		onboarding.did(player, "HatchEgg")
+		local zones = Rules.indexZones(Config, data)
+		if zones > zonesBefore then -- this hatch filled a zone page of the Critter Index
+			analytics.custom(player, "IndexZoneComplete", zones)
+		end
 	end
 	return hatched ~= nil
 end
@@ -906,6 +919,7 @@ remote("Spin", {}, function(player, data)
 		player:SetAttribute("SpinLeft", DailySpin.left(data, spinDay(), spinNeeds(data)) or -1)
 		rush.earned(player, amount, os.time())
 		spinResult:FireClient(player, prize.name, amount)
+		analytics.custom(player, "SpinWon", table.find(Rules.SPIN.prizes, prize) or 0) -- prize tier
 	end
 end)
 
@@ -1120,6 +1134,8 @@ local rbx = {
 	Enum = Enum,
 	UDim2 = UDim2,
 	Vector2 = Vector2,
+	NumberRange = NumberRange,
+	NumberSequence = NumberSequence,
 }
 rbx.UDim2, rbx.Enum = UDim2, Enum
 local InsertService = game:GetService("InsertService")
@@ -1452,6 +1468,15 @@ if duneView and portalFloor then
 			portal.refresh()
 		end
 	end)
+end
+
+-- Island dressing (#1168): a hand-built map's islands get layered cliffs and waterfalls, inside
+-- each island's model so the Patchwork Sky below tilts them with it.
+for _, map in workspace:GetChildren() do
+	if map ~= world.root and map:IsA("Model") and map:FindFirstChild("Zones") then
+		local plaza = if hasArcade then { { x = arcade.X, z = arcade.Z } } else nil
+		require(script.IslandDress).dress(map.Zones, rbx, MapKit, spec.slug or "simulator", plaza)
+	end
 end
 
 -- Patchwork Sky (#981): while the event is on, the map's islands tilt and get stitched.
@@ -2007,6 +2032,33 @@ remote("Upgrade", {}, function(player, data)
 		end
 	end
 end)
+
+-- Perk tree (#1179): the intent names the node, so a repeated tap never buys the next one;
+-- PerkTree.buy checks it is open and charges the spec's currency.
+do -- scoped: frees top-level local registers (Luau allows 200)
+	local perkIds = {}
+	for _, node in PerkTree.nodes(Config) do
+		table.insert(perkIds, node.id)
+	end
+	remote("BuyPerk", { Validate.oneOf(perkIds) }, function(player, data, id)
+		local node = PerkTree.node(Config, id) :: PerkTree.Node
+		local cost = PerkTree.cost(node, PerkTree.level(data, node))
+		if PerkTree.buy(Config, economy, player, data, id) then
+			local currency, level = (Config :: any).perkTree.currency, PerkTree.level(data, node)
+			player:SetAttribute(`Perk_{id}`, level)
+			analytics.economy(
+				player,
+				"Sink",
+				currency,
+				cost,
+				economy:balance(data, currency),
+				"PerkTree",
+				id
+			)
+			analytics.custom(player, "PerkBought", level)
+		end
+	end)
+end
 
 remote("Rebirth", {}, function(player, data)
 	if Rebirth.perform(Config.rebirth, economy, player, data) then
