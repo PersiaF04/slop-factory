@@ -37,7 +37,7 @@ function Plan.build(spec: any): Plan
 	end
 	local images = {
 		{ key = "icon", width = 512, height = 512 },
-		{ key = "thumbnail", width = 960, height = 540 },
+		{ key = "thumbnail", width = 1920, height = 1080 },
 	}
 	-- #1134: the simulator's menus draw on a 9-slice torn-paper card (client/ui/PaperPanel).
 	if spec.template == "simulator" then
