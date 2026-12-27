@@ -76,4 +76,21 @@ return function(t)
 		t.expect(string.find(chip, "IsFriendsWith", 1, true) == nil, "no client friend count")
 		t.expect(string.find(chip, "fx.coins", 1, true) ~= nil, "confetti through FxPool")
 	end)
+
+	t.test("the chip's invite and party go through Roblox and clean up", function()
+		local chip = fs.readFile("templates/simulator/src/client/ui/FriendsChip.luau")
+		for _, call in
+			{
+				"pcall(o.social.CanSendGameInviteAsync",
+				"pcall(o.social.PromptGameInvite",
+				"GameInvitePromptClosed",
+				'FireServer("open")',
+				'FireServer("sent")',
+				"PartyId",
+				"watching[p]:Disconnect()",
+			}
+		do
+			t.expect(string.find(chip, call, 1, true) ~= nil, `FriendsChip uses {call}`)
+		end
+	end)
 end
