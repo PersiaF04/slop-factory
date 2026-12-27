@@ -3,6 +3,8 @@
 -- golden head with googly eyes and glowing blue pupils, a trailing body, four glowing blue rings
 -- orbiting its head) and moves it every frame along WurmPath, the same seeded path the server
 -- checks ring passes against, so nothing replicates per frame. Shown only while it erupts.
+-- A game with its own Wurm meshes (games/<slug>/assets/WurmMeshes: Head, Segment) gets the
+-- armoured sandstone head and plated body rings instead of the balls (#1164).
 local WurmView = {}
 
 local GOLD, EYE, PUPIL, RING =
@@ -23,7 +25,11 @@ export type Deps = {
 	reach: number, -- the ring's radius: a pass within it counts
 	lively: (() -> boolean)?, -- Motion.enabled in play: false under reduced motion, no pulse
 	highlight: (() -> any?)?, -- FxPool lease("highlight") in play
+	models: any?, -- ReplicatedStorage.WurmMeshes (Head, Segment models) or nil: the balls
 }
+
+-- The meshed body ring's barrel runs along X; a quarter turn lays it along the path.
+local SEGMENT_TURN = math.pi / 2
 
 function WurmView.new(deps: Deps)
 	local rbx, path = deps.rbx, deps.path
@@ -39,18 +45,46 @@ function WurmView.new(deps: Deps)
 		p.Parent = model
 		return p
 	end
-	local head = ball("Head", 16, GOLD, false)
-	local eyes = {}
-	for side = -1, 1, 2 do
-		table.insert(eyes, {
-			white = ball("Eye", 6, EYE, false),
-			pupil = ball("Pupil", 2.6, PUPIL, true),
-			side = side,
-		})
-	end
-	local body = {}
-	for i = 1, path.SEGMENTS do
-		table.insert(body, ball("Segment", 15 - i * 0.6, GOLD, false))
+	local headMesh = deps.models and deps.models:FindFirstChild("Head")
+	local ringMesh = deps.models and deps.models:FindFirstChild("Segment")
+	local plates = headMesh and headMesh:FindFirstChild("Plates")
+	local ringPart = ringMesh and ringMesh:FindFirstChildWhichIsA("BasePart")
+	local meshed = plates ~= nil and ringPart ~= nil
+	local turn = rbx.CFrame.Angles(0, SEGMENT_TURN, 0)
+	local head, eyes, extras, body = nil :: any, {}, {}, {}
+	if meshed then
+		-- The meshed head ("Head", so hits and the spec still find it) carries its own eyes;
+		-- its other pieces (the mouth) keep their offset from the plates.
+		head = plates:Clone()
+		head.Name, head.Parent = "Head", model
+		for _, piece in headMesh:GetChildren() do
+			if piece ~= plates and piece:IsA("BasePart") then
+				local part = piece:Clone()
+				part.Parent = model
+				table.insert(
+					extras,
+					{ part = part, offset = plates.CFrame:ToObjectSpace(piece.CFrame) }
+				)
+			end
+		end
+		for i = 1, path.SEGMENTS do
+			local ring = ringPart:Clone()
+			ring.Name, ring.Size = "Segment", ringPart.Size * ((15 - i * 0.6) / 15)
+			ring.Parent = model
+			table.insert(body, ring)
+		end
+	else
+		head = ball("Head", 16, GOLD, false)
+		for side = -1, 1, 2 do
+			table.insert(eyes, {
+				white = ball("Eye", 6, EYE, false),
+				pupil = ball("Pupil", 2.6, PUPIL, true),
+				side = side,
+			})
+		end
+		for i = 1, path.SEGMENTS do
+			table.insert(body, ball("Segment", 15 - i * 0.6, GOLD, false))
+		end
 	end
 	local beads, hoops = {}, {}
 	for r = 1, deps.rings do
@@ -105,12 +139,20 @@ function WurmView.new(deps: Deps)
 			face *= rbx.CFrame.Angles(math.sin((flinchUntil - now) * 40) * 0.25, 0, 0)
 		end
 		head.CFrame = face
+		for _, extra in extras do
+			extra.part.CFrame = face * extra.offset
+		end
 		for _, eye in eyes do -- googly: the pupils wobble in front of the whites
 			eye.white.CFrame = face * rbx.CFrame.new(eye.side * 4, 5, -5)
 			eye.pupil.CFrame = eye.white.CFrame * rbx.CFrame.new(math.sin(now * 7) * 0.8, 0, -2.4)
 		end
+		local lead = h -- each ring faces the piece in front of it, so the body bends along the path
 		for i, segment in body do
-			segment.CFrame = at(path.segment(seed, now, i))
+			local p = path.segment(seed, now, i)
+			segment.CFrame = if meshed
+				then rbx.CFrame.lookAt(v(p.X, p.Y, p.Z), v(lead.X, lead.Y, lead.Z)) * turn
+				else at(p)
+			lead = p
 		end
 		local swell = if deps.lively and deps.lively()
 			then 1 + WurmView.PULSE * (0.5 + 0.5 * math.sin(now * 4))
