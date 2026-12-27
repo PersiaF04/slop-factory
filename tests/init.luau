@@ -38,6 +38,7 @@ local SPECS = {
 	UiPerkTreeView = require("./UiPerkTreeView.spec"),
 	UiPerkTip = require("./UiPerkTip.spec"),
 	UiPerkPanel = require("./UiPerkPanel.spec"),
+	UiStoreCard = require("./UiStoreCard.spec"),
 	UiCritterCell = require("./UiCritterCell.spec"),
 	UiTicketArt = require("./UiTicketArt.spec"),
 	UiStreakCalendar = require("./UiStreakCalendar.spec"),
