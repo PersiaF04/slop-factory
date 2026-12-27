@@ -446,6 +446,7 @@ local SPECS = {
 	PadTaps = require("./PadTaps.spec"),
 	ShopTabs = require("./ShopTabs.spec"),
 	ShopCard = require("./ShopCard.spec"),
+	GateCard = require("./GateCard.spec"),
 	ZoneMap = require("./ZoneMap.spec"),
 	ZoneGates = require("./ZoneGates.spec"),
 	GateWorld = require("./GateWorld.spec"),
