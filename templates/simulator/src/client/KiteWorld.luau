@@ -1,11 +1,12 @@
 --!strict
--- KiteWorld (#1143, change 12 of #1131): the kite string, drawn locally and never sent. A Beam
--- from the flyer's `KiteGrip` (hand) to the `Knot` on their kite Model (a `Flyer` UserId
--- attribute; Kite Rush's PlayerKites builds it) sags in a calm and pulls taut in a strong wind
--- (shared/KiteString); `tug` (the tap lane, #1137) snaps the local string taut. The string
--- always draws; the gust swell and the tug are juice, off under reduced motion, Effects: Lite
--- and on low end. Mounted first in init.client so the AFK and dune places string their kites
--- too; the main place hands over its Motion gate with `use`.
+-- KiteWorld (#1143, change 12 of #1131): the kite string and tail streamer, drawn locally and
+-- never sent. A Beam from the flyer's `KiteGrip` (hand) to the `Knot` on their kite Model (a
+-- `Flyer` UserId attribute; Kite Rush's PlayerKites builds it) sags in a calm and pulls taut in
+-- a strong wind (shared/KiteString); `tug` (the tap lane, #1137) snaps the local string taut;
+-- the `TailTip` part streams a short Trail. The string always draws; the gust swell, the tug and
+-- the streamer are juice, off under reduced motion, Effects: Lite and on low end. Mounted first
+-- in init.client so the AFK and dune places string their kites too; the main place hands over
+-- its Motion gate with `use`.
 local Players = game:GetService("Players")
 local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
@@ -25,9 +26,29 @@ type Kite = {
 	beam: Beam,
 	from: Attachment,
 	to: Attachment,
+	trail: Trail?,
 	wind: number?, -- eased toward the reading, so a streak's jump or break never pops the sag
 	drawn: boolean?, -- shaped at least once
 }
+
+-- The tail's Trail: a short paper streamer across the tail tip's width.
+local function streamer(tip: BasePart): Trail
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	local half = math.max(tip.Size.X, 0.4) / 2
+	a0.Name, a0.Position = "StreamerA", Vector3.new(-half, 0, 0)
+	a1.Name, a1.Position = "StreamerB", Vector3.new(half, 0, 0)
+	local trail = Instance.new("Trail")
+	trail.Name, trail.Attachment0, trail.Attachment1 = "TailStreamer", a0, a1
+	trail.Lifetime, trail.MinLength = KiteString.TUNING.trail, 0.1
+	trail.FaceCamera, trail.LightEmission = true, 0.2
+	trail.Color =
+		ColorSequence.new(Color3.fromHex(Tokens.base.paper), Color3.fromHex(Tokens.base.sky))
+	trail.Transparency = NumberSequence.new(0.25, 1)
+	trail.WidthScale = NumberSequence.new(1, 0.2)
+	trail.Enabled = false -- the first frame turns it on when juice allows
+	a0.Parent, a1.Parent, trail.Parent = tip, tip, tip
+	return trail
+end
 
 -- Until `use` hands over Motion, only the OS reduced-motion setting gates the juice.
 local gate: any = {
@@ -61,11 +82,13 @@ function KiteWorld.mount(Device: any)
 		beam.FaceCamera, beam.Segments, beam.LightEmission = true, 12, 0.3
 		beam.Color = ColorSequence.new(Color3.fromHex(Tokens.base.paper))
 		beam.Parent = model -- goes with the kite when it is re-dressed or removed
+		local tip = model:FindFirstChild("TailTip")
 		kites[model] = {
 			flyer = flyer,
 			beam = beam,
 			from = from,
 			to = to,
+			trail = if tip and tip:IsA("BasePart") then streamer(tip) else nil,
 		}
 	end
 	workspace.ChildAdded:Connect(bind)
@@ -90,6 +113,9 @@ function KiteWorld.mount(Device: any)
 			local a, b = kite.from.WorldPosition, kite.to.WorldPosition
 			local frame =
 				KiteString.frame(juice, kite.flyer == me, (a - eye).Magnitude, kite.drawn == true)
+			if kite.trail and kite.trail.Enabled ~= frame.streamer then
+				kite.trail.Enabled = frame.streamer
+			end
 			if not frame.update then
 				continue
 			end

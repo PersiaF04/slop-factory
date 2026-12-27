@@ -79,7 +79,7 @@ function PerkTree.state(config: any, data: any, node: Node): State
 	if PerkTree.level(data, node) >= node.max then
 		return "maxed"
 	end
-	for _, need in node.needs or {} do
+	for _, need in (node.needs or {}) :: { string } do
 		local parent = PerkTree.node(config, need)
 		if not parent or PerkTree.level(data, parent) == 0 then
 			return "locked"
@@ -95,10 +95,11 @@ end
 
 -- Buys the node's next level; the server's economy decides whether the player can pay.
 function PerkTree.buy(config: any, economy: any, owner: any, data: any, id: any): (boolean, string?)
-	local node = PerkTree.node(config, id)
-	if not node then
+	local found = PerkTree.node(config, id)
+	if not found then
 		return false, "unknown"
 	end
+	local node = found :: Node
 	local state = PerkTree.state(config, data, node)
 	if state ~= "available" then
 		return false, state
@@ -133,7 +134,7 @@ function PerkTree.layout(config: any): ({ [string]: { col: number, row: number }
 	local spots, rowsIn, cols, rows = {}, {}, 0, 0
 	for _, node in PerkTree.nodes(config) do
 		local col = 1
-		for _, need in node.needs or {} do
+		for _, need in (node.needs or {}) :: { string } do
 			col = math.max(col, (spots[need] and spots[need].col or 0) + 1)
 		end
 		rowsIn[col] = (rowsIn[col] or 0) + 1
@@ -175,7 +176,7 @@ function PerkTree.detail(
 	balance: number,
 	fmt: ((number) -> string)?
 )
-	local text, show = PerkTree.TEXT, fmt or tostring
+	local text, show: (number) -> string = PerkTree.TEXT, fmt or tostring
 	local state, level = PerkTree.state(config, data, node), PerkTree.level(data, node)
 	local out = {
 		state = state,
@@ -186,7 +187,7 @@ function PerkTree.detail(
 	}
 	if state == "locked" then
 		local missing = {}
-		for _, need in node.needs or {} do
+		for _, need in (node.needs or {}) :: { string } do
 			local parent = PerkTree.node(config, need)
 			if not parent or PerkTree.level(data, parent) == 0 then
 				table.insert(missing, if parent then parent.name else need)
