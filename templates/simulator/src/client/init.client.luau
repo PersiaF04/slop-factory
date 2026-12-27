@@ -4267,6 +4267,14 @@ end)
 -- Upright, menu cards are bottom sheets (#1197); every card unfolds, folds and hazes (#1207).
 require(script.ui.PanelFx).mount(env, roots, require(script.ui.PanelSheet).mount(env, roots))
 require(script.ui.PadNav).mount(env, roots, remotes) -- gamepad ring, card groups and B (#1195)
+-- Notify Me (#888): the update board's prompt RSVPs the player to the spec's Experience Event.
+require(script.ui.NotifyMe).mount({
+	prompts = game:GetService("ProximityPromptService"),
+	social = game:GetService("SocialService"),
+	eventId = function()
+		return workspace:GetAttribute("NextUpdateEvent") :: string?
+	end,
+})
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
 local topbar = Topbar.mount(
 	TopbarPlus,
