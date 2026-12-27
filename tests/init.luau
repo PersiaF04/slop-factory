@@ -453,6 +453,7 @@ local SPECS = {
 	FxBudget = require("./FxBudget.spec"),
 	SimulatorLayout = require("./SimulatorLayout.spec"),
 	Sheet = require("./Sheet.spec"),
+	PanelFold = require("./PanelFold.spec"),
 	PadNav = require("./PadNav.spec"),
 	PadTaps = require("./PadTaps.spec"),
 	ShopTabs = require("./ShopTabs.spec"),
