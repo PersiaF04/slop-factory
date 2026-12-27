@@ -1,8 +1,19 @@
 -- Sky depth (#1168): seeded rings of far islands beyond the map and drifting clouds inside the
--- Animator's bounds, all in Workspace.SkyDepth.
+-- Animator's bounds, all in Workspace.SkyDepth, and the map's far models kept in view.
+local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local MapKit = require("../packages/framework/src/MapKit")
 local SkyDepth = require("../templates/simulator/src/server/SkyDepth")
+
+local function map(): any
+	local shipped = roblox.deserializeModel(fs.readFile("games/kite-rush/map/KiteRushMap.rbxm"))[1]
+	for _, group in { shipped.Zones, shipped.Sky.HorizonIslands } do
+		for _, model in group:GetChildren() do
+			model.WorldPivot = model.WorldPivotData -- Lune reads the saved pivot by this name
+		end
+	end
+	return shipped
+end
 
 return function(t)
 	t.test("the plan is seeded, a near ring and a far one, clouds in the drift box", function()
@@ -41,4 +52,32 @@ return function(t)
 		end
 		t.expect(parts <= 140, `{parts} parts, budget 140`)
 	end)
+
+	t.test(
+		"on the Kite Rush map: a named tree, clear of the horizon, far models in view",
+		function()
+			local shipped, world = map(), roblox.Instance.new("Folder")
+			local root = SkyDepth.dress(shipped, roblox, MapKit, "kite-rush", world)
+			t.expect(world:FindFirstChild("SkyDepth") == root, "Workspace.SkyDepth")
+			local lod = shipped.Zones["1_Meadow_Hub"].LevelOfDetail.Name
+			t.expect(lod ~= "Automatic", `islands ask for a far stand-in: {lod}`)
+			local parts = 0
+			for _, island in root.FarIslands:GetChildren() do
+				t.expect(island.ModelStreamingMode.Name == "Persistent", "far islands stay in view")
+				for _, horizon in shipped.Sky.HorizonIslands:GetChildren() do
+					local gap = (island.Grass.CFrame.Position - horizon.WorldPivot.Position).Magnitude
+					t.expect(gap > 500, `{island.Name} keeps 500 studs from {horizon.Name}: {gap}`)
+				end
+				parts += #island:GetChildren()
+			end
+			for _, puff in root.Clouds:GetChildren() do
+				t.expect(puff:HasTag("DriftCloud") and not puff.CanCollide, "clouds drift through")
+				parts += 1
+			end
+			t.expect(parts <= 140, `{parts} parts, budget 140`)
+			for _, horizon in shipped.Sky.HorizonIslands:GetChildren() do
+				t.expect(horizon.ModelStreamingMode.Name == "Persistent", "the map's horizon too")
+			end
+		end
+	)
 end
