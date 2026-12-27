@@ -114,4 +114,13 @@ return function(t)
 			t.expect(#zone.name <= Slots.zoneCard.text[1], `{zone.name} is too long`)
 		end
 	end)
+
+	t.test("the simulator client wires it on Heartbeat with the one camera owner", function()
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		t.expect(
+			string.find(client, "Heartbeat:Connect(require(script.ui.ZoneTransition)", 1, true)
+		)
+		t.expect(string.find(client, "camera = env.camera,", 1, true), "through env.camera")
+		t.expect(string.find(client, "Fit.apply(card, Slots.zoneCard)", 1, true), "in its slot")
+	end)
 end
