@@ -666,6 +666,7 @@ Rules.SPIN_TEXT = {
 	extra = "Extra spin R$%s",
 	prize = "+%s %s", -- the reveal card's amount: +1.2K Breeze
 	collect = "Collect",
+	streak = "Daily streak", -- the spin stage's way to the streak calendar
 }
 function Rules.spinActive(lastTrain: number?, now: number): boolean
 	return lastTrain ~= nil and now - lastTrain <= Rules.SPIN.active
