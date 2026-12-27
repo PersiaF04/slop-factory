@@ -66,6 +66,10 @@ toast.text[2], toast.overlay, toast.group = 2, true, "front"
 -- Tangle duels (#852 G): the swinging-marker bar both tangled players tap, over the HUD.
 local tangleBar = slot(0.6, 0.12, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap when it's centred!"
 tangleBar.overlay, tangleBar.group = true, "front"
+-- The level-up celebration (#1185): badge, ribbon and two reward chips mid-screen for under
+-- 2 s, a front overlay on the FX layer; tapping it skips.
+local levelUp = slot(0.8, 0.62, 0.5, 0.48, 0.5, 0.5, 27) -- "New kite: Giant Rubber Duck"
+levelUp.text[2], levelUp.overlay, levelUp.group = 4, true, "front"
 -- The AFK island's own HUD (#972): only ever drawn in the AFK place, so every element is a
 -- front overlay — it may share rows the main HUD's slots measure against.
 local afkNotice = slot(0.92, 0.06, 0.5, 0.08, 0.5, 0, 34) -- "While you were away: +14.4K Breeze"
@@ -101,6 +105,11 @@ bar.text[2] = 2
 -- One notice at a time, under Journey and beside the pills: two wrapped lines, as tall as them.
 local notice = slot(0.53, 0.118, 0.735, 0.107, 0.5, 0, 14)
 notice.text[2] = 2
+-- Event chips (#1188): Rush, Gust Hour and the boost timers, a right-hung stack under the
+-- notice, clear of the pills and above Rebirth. A front overlay like the toast: up only while
+-- a boost or event runs (or starts within 5 min), it may sit over the hint and goal lines' ends.
+local chips = slot(0.44, 0.057, 1, 0.229, 1, 0, 19) -- icon + "Breeze x2 1:02:03"
+chips.step, chips.count, chips.overlay, chips.group = { 0, 0.058 }, 2, true, "front"
 
 return {
 	bar = bar,
@@ -111,6 +120,7 @@ return {
 	-- One at a time: reveal, rare pulls, spin, away, daily, Gust Hour. A short pill, not a
 	-- full-width bar, so it leaves the middle of the screen to the character.
 	notice = notice,
+	chips = chips,
 	hint = line(0.227, 0.058), -- OnboardingHint
 	-- The AFK Cloud banner (#888): while the server flags OnAfk, a centred pill under the
 	-- goal line counts down to the next gift and shows the banked pot — narrower than a
@@ -132,6 +142,7 @@ return {
 	raceLine = raceLine,
 	toast = toast,
 	tangleBar = tangleBar,
+	levelUp = levelUp,
 	-- Train: bottom-right, ABOVE the touch jump button (#1133), hung from its bottom-right.
 	train = train,
 	combo = slot(0.24, 0.07, 0.73, 0.7, 1, 1, 9), -- "Combo x25", beside Train
