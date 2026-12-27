@@ -8,14 +8,20 @@
 --   local hl = fx.lease("highlight"); if hl then hl.Adornee = chest end
 --   fx.release(hl)                                     -- back to the pool for the next one
 --   local vp = fx.lease("viewport")                    -- the ONE live ViewportFrame, or nil
+--   fx.coins(fx.centre(chest), fx.centre(counter), { count = 6, image = icon, done = bump })
 --
 -- Budget (FxPool.BUDGET): <= 8 coins and <= 8 particles a burst, 1 live ViewportFrame,
 -- <= 5 Highlights and <= 2 CanvasGroups alive at once.
 
 local FxPool = {}
 
-FxPool.BUDGET =
-	table.freeze({ coins = 8, particles = 8, viewport = 1, highlight = 5, canvasGroup = 2 })
+FxPool.BUDGET = table.freeze({
+	coins = 8,
+	particles = 8,
+	viewport = 1,
+	highlight = 5,
+	canvasGroup = 2,
+})
 
 local CLASS = table.freeze({
 	viewport = "ViewportFrame",
@@ -28,7 +34,20 @@ export type Kind = "viewport" | "highlight" | "canvasGroup" | "image"
 export type Env = {
 	Instance: any,
 	motion: any, -- client/ui/Motion: the reduced-motion / Lite gate
+	-- Needed by coins only:
+	rbx: { UDim2: any, Vector2: any, Enum: any }?,
+	layer: (() -> any)?, -- the 2D FX parent (a ScreenGui); coins fly in its coordinates
+	delay: ((number, () -> ()) -> ())?, -- task.delay
 }
+
+-- Call `fn` when `tween` completes, or now when Motion gated it (nil).
+local function after(tween: any?, fn: () -> ())
+	if tween then
+		tween.Completed:Once(fn)
+	else
+		fn()
+	end
+end
 
 function FxPool.new(env: Env)
 	local fx = {}
@@ -77,6 +96,54 @@ function FxPool.new(env: Env)
 			else 0
 		if n > 0 then
 			emitter:Emit(n)
+		end
+		return n
+	end
+
+	-- The screen centre of a GuiObject, for coins' from and to.
+	function fx.centre(gui: any): any
+		return gui.AbsolutePosition + gui.AbsoluteSize / 2
+	end
+
+	-- 1..BUDGET.coins pooled coins scatter from `from` and arc into `to` (screen px), 30 ms
+	-- apart. Gated: no coins, `done` at once, so the counter just updates. Returns coins flown.
+	function fx.coins(
+		from: any,
+		to: any,
+		o: { count: number, image: string, done: (() -> ())? }
+	): number
+		local r, layer, delay = env.rbx :: any, (env.layer :: any)(), env.delay :: any
+		local n = if env.motion.enabled()
+			then math.clamp(math.floor(o.count), 0, FxPool.BUDGET.coins)
+			else 0
+		local landed = 0
+		local function at(p: any)
+			local q = p - layer.AbsolutePosition
+			return r.UDim2.fromOffset(q.X, q.Y) -- device-check: ignore (a coin's flight point, not HUD layout)
+		end
+		for i = 1, n do
+			local coin = fx.lease("image")
+			coin.Image, coin.BackgroundTransparency, coin.AnchorPoint =
+				o.image, 1, r.Vector2.new(0.5, 0.5)
+			coin.Size = r.UDim2.fromScale(0.07, 0.07) -- device-check: ignore (a decorative coin, not HUD layout)
+			coin.SizeConstraint = r.Enum.SizeConstraint.RelativeYY -- a square 7% of the screen height
+			coin.Position, coin.ZIndex, coin.Parent = at(from), 10, layer
+			local a = 2 * math.pi * i / n
+			local out = from + r.Vector2.new(math.cos(a), math.sin(a)) * 48
+			delay((i - 1) * 0.03, function()
+				after(env.motion.tween(coin, "scatter", { Position = at(out) }), function()
+					after(env.motion.tween(coin, "fly", { Position = at(to) }), function()
+						fx.release(coin)
+						landed += 1
+						if landed == n and o.done then
+							o.done()
+						end
+					end)
+				end)
+			end)
+		end
+		if n == 0 and o.done then
+			o.done()
 		end
 		return n
 	end
