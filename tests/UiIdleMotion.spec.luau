@@ -2,6 +2,7 @@
 -- stopped back at rest under reduced motion or Effects: Lite.
 local IdleMotion = require("../templates/simulator/src/client/ui/IdleMotion")
 local Motion = require("../templates/simulator/src/client/ui/Motion")
+local Theme = require("../templates/simulator/src/shared/Theme")
 local roblox = require("@lune/roblox") :: any
 
 -- An IdleMotion over real Lune instances, fake tweens and a hand-cranked check clock.
@@ -25,6 +26,8 @@ local function rig()
 		return tw
 	end
 	local idle = IdleMotion.new({
+		rbx = roblox,
+		theme = Theme,
 		motion = motion,
 		loops = Motion.IDLE,
 		tweens = { Create = create },
@@ -83,5 +86,35 @@ return function(t)
 		idle.destroy()
 		tick()
 		t.expect(#pending == 0, "no more checks")
+	end)
+
+	t.test("bob floats the gift a few px up and back, and rests where it was", function()
+		local idle, made, tick, screen, on = rig()
+		local icon = roblox.Instance.new("Frame")
+		icon.Position, icon.Parent = roblox.UDim2.fromScale(0.5, 0.1), screen
+		idle.bob(icon)
+		tick()
+		t.expect(made[1].goal.Position.Y.Offset == -Motion.IDLE.bob.size and made[1].info[5])
+		on.enabled = false
+		tick()
+		t.expect(made[1].state == "Cancel" and icon.Position == roblox.UDim2.fromScale(0.5, 0.1))
+	end)
+
+	t.test("shine: an untappable chalk band in the button's shape sweeps, then rests", function()
+		local idle, made, tick, screen = rig()
+		local button = roblox.Instance.new("TextButton")
+		roblox.Instance.new("UICorner").Parent = button
+		button.Parent = screen
+		idle.shine(button)
+		local band = button:FindFirstChild("Shine")
+		t.expect(band and not band.Active and band:FindFirstChildOfClass("UICorner"), "overlay")
+		t.expect(band.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.chalk), "chalk token")
+		t.expect(not band.Visible, "nothing shows before the loop runs")
+		tick()
+		local grad = band:FindFirstChildOfClass("UIGradient")
+		t.expect(made[1].inst == grad and made[1].goal.Offset.X == 1 and band.Visible, "sweeps")
+		t.expect(made[1].info[6] == Motion.IDLE.shine.gap and not made[1].info[5], "rests")
+		idle.destroy()
+		t.expect(made[1].state == "Cancel" and not band.Visible, "destroy hides it")
 	end)
 end
