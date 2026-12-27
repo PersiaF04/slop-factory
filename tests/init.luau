@@ -30,6 +30,7 @@ local SPECS = {
 	Loading = require("./Loading.spec"),
 	UiCounter = require("./UiCounter.spec"),
 	Store = require("./Store.spec"),
+	Emblems = require("./Emblems.spec"),
 	Zones = require("./Zones.spec"),
 	Analytics = require("./Analytics.spec"),
 	AnalyticsEvents = require("./AnalyticsEvents.spec"),
