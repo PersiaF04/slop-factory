@@ -114,6 +114,7 @@ local SPECS = {
 	RaidServer = require("./RaidServer.spec"),
 	CritterEgg = require("./CritterEgg.spec"),
 	CritterIndex = require("./CritterIndex.spec"),
+	UiCritterSlot = require("./UiCritterSlot.spec"),
 	EventKites = require("./EventKites.spec"),
 	Patchwork = require("./Patchwork.spec"),
 	IslandDress = require("./IslandDress.spec"),
