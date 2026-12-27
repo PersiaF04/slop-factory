@@ -2559,50 +2559,6 @@ do -- the HUD minimap (#1200): zone pads for its borders, and a once-a-session s
 	remote("MiniMapShown", { "enum(card|strip)" }, pins.shown)
 	Players.PlayerRemoving:Connect(pins.leave)
 end
-do -- the Minigames panel's Go (#1562): the server picks the spot; it never reads the client's
-	local List = require(ReplicatedStorage.Simulator.MinigameList)
-	local PADS =
-		{ dive = "DiveJumpPad", race = "RacePad", pinata = "StormPinata", raid = "RaidDeck" }
-	local function find(name: string, zone: string?): any?
-		for _, item in workspace:GetDescendants() do
-			if item.Name == name and (not zone or item:GetAttribute("Zone") == zone) then
-				return item
-			end
-		end
-		return nil
-	end
-	local go = require(script.GoMinigame).new({
-		config = Config,
-		list = List,
-		state = function()
-			return { placeId = game.PlaceId, hurricaneAt = workspace:GetAttribute("HurricaneAt") }
-		end,
-		spot = function(id, player)
-			local chest = id == "obby" and find(Rules.OBBY.chest, zoneOf[player]) -- this zone's
-			local at: any = if chest
-				then chest.Parent:FindFirstChild("Step1")
-				else find(PADS[id] or "")
-			local pad = if at
-				then at:GetPivot()
-				else id ~= "defence" and markers() and markers().cframe("TrainPad")
-			return pad and CFrame.new(pad.Position + Vector3.new(0, 5, 0))
-		end,
-		move = function(player, cframe)
-			local character = player.Character
-			if not (character and character.PrimaryPart) then
-				return false
-			end
-			character:PivotTo(cframe)
-			return true
-		end,
-		places = { dune = Rules.eventPlaceId(Config, "dune"), afk = afkPlaceId },
-		teleport = teleport,
-	})
-	remote("GoMinigame", { "string(1,16)" }, function(player, _, id)
-		go.go(player, id, os.time())
-	end)
-	Players.PlayerRemoving:Connect(go.leave)
-end
 
 -- Pays a quest or journey reward: a currency amount, or a boost's minutes from now.
 local function payReward(player: Player, data: any, reward: any, reason: string)
