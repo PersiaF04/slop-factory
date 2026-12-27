@@ -231,8 +231,13 @@ function Afk.start(deps: Deps): any
 
 	-- Back to the start place; the nudge's tap is a real input, the kick's only reset.
 	deps.remote("AfkBack", {}, function(player, _data)
-		if config.publish then
-			deps.teleport(config.publish.livePlaceId, player)
+		-- Home is where they came from: Dev testers go back to Dev (Rules.homePlace).
+		local ok, join = pcall(function()
+			return (player :: any):GetJoinData()
+		end)
+		local home = deps.rules.homePlace(config, ok and join and join.SourcePlaceId or nil)
+		if home then
+			deps.teleport(home, player)
 		end
 	end)
 	deps.remote("AfkStay", {}, function(_player, _data) end)

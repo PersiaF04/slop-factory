@@ -57,6 +57,9 @@ return function(t)
 		t.expect(Rules.boostBanner({ breeze = 899 }) == "x2 Breeze 14:59")
 		t.expect(Rules.boostBanner({ breeze = 61, luck = 5 }) == "x2 Breeze 1:01 Luck 0:05")
 		local longest = Rules.boostBanner({ breeze = 3599, luck = 3599 }) :: string
-		t.expect(utf8.len(longest) <= Slots.notice.text[1], `{longest} overflows the notice pill`)
+		-- The notice wraps onto its declared lines (two since the 2x2 balance pills), so the
+		-- banner must fit their combined width; Fit checks each line clears the pill.
+		local room = Slots.notice.text[1] * (Slots.notice.text[2] or 1)
+		t.expect(utf8.len(longest) <= room, `{longest} overflows the notice pill`)
 	end)
 end
