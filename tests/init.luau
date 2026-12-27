@@ -134,6 +134,7 @@ local SPECS = {
 	KiteRushPacing = require("./KiteRushPacing.spec"),
 	FirstHatch = require("./FirstHatch.spec"),
 	KiteRushSaves = require("./KiteRushSaves.spec"),
+	KiteRushSaveSafety = require("./KiteRushSaveSafety.spec"),
 	KiteRushPasses = require("./KiteRushPasses.spec"),
 	KiteRushProducts = require("./KiteRushProducts.spec"),
 	KiteRushShop = require("./KiteRushShop.spec"),
