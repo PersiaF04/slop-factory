@@ -347,6 +347,7 @@ local SPECS = {
 	MarketTrace = require("./MarketTrace.spec"),
 	GoalBoard = require("./GoalBoard.spec"),
 	Achievements = require("./Achievements.spec"),
+	UiAchievementCard = require("./UiAchievementCard.spec"),
 	UiAchievementToast = require("./UiAchievementToast.spec"),
 	GoalIcons = require("./GoalIcons.spec"),
 	GoalRail = require("./GoalRail.spec"),
