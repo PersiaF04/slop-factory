@@ -145,7 +145,6 @@ end)
 
 -- Rotating tips until the screen leaves, picked by time so a slow frame never skips one.
 task.spawn(function()
-	local started = os.clock()
 	while not done do
 		task.wait(Loading.TIP_SECONDS)
 		if done then
