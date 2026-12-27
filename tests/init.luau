@@ -143,6 +143,7 @@ local SPECS = {
 	CritterIndex = require("./CritterIndex.spec"),
 	KiteLocker = require("./KiteLocker.spec"),
 	UiKiteCard = require("./UiKiteCard.spec"),
+	UiKiteStage = require("./UiKiteStage.spec"),
 	UiCritterSlot = require("./UiCritterSlot.spec"),
 	UiCritterDetail = require("./UiCritterDetail.spec"),
 	EventKites = require("./EventKites.spec"),
