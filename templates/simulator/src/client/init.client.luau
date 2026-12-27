@@ -1466,6 +1466,7 @@ if kiteModule then
 		if opened and not lockerCard.Visible then
 			opened:FireServer() -- a funnel step; the server only counts it
 		end
+		kiteCard.Visible = false -- Kite Road hands FxPool's viewport back before the stage asks
 		Panels.toggle(roots, "locker")
 	end, HUE.zone)
 end
