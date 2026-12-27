@@ -47,4 +47,25 @@ return function(t)
 		World.show(rbx, Theme, HubBoards, board, {})
 		t.expect(not first.frame.Visible and board.note.Text == HubBoards.TEXT.empty)
 	end)
+
+	t.test("the minute refresh reads each board's page and names it in one batch", function()
+		local built, asked = build(), nil
+		local page = { { userId = 7, score = 3, rank = 1 } }
+		local hub = {
+			boards = {},
+			names = function(ids)
+				asked = ids
+				return { ["7"] = "Kit" }
+			end,
+		}
+		for _, def in HubBoards.BOARDS do
+			hub.boards[def.id] = {
+				top = function()
+					return page
+				end,
+			}
+		end
+		World.refresh(rbx, Theme, HubBoards, built, hub, tostring)
+		t.expect(asked[1] == 7 and built.topCombo.rows[1].name.Text == "Kit")
+	end)
 end
