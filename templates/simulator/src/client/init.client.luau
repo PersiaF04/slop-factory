@@ -251,7 +251,15 @@ local env = {
 	end,
 	motion = motion,
 	layers = layers,
-	fx = require(script.ui.FxPool).new({ Instance = Instance, motion = motion }),
+	fx = require(script.ui.FxPool).new({
+		Instance = Instance,
+		motion = motion,
+		rbx = { UDim2 = UDim2, Vector2 = Vector2, Enum = Enum },
+		layer = function() -- coins fly over the HUD (#1133 may hand them its own FX layer)
+			return gui
+		end,
+		delay = task.delay,
+	}),
 }
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
