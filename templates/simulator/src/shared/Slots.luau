@@ -1,12 +1,12 @@
 --!strict
 -- Simulator HUD slots (device/Fit): the Scale size, position and anchor of every on-screen
 -- element. The client places each through Fit.apply, and the scorecard's Devices item
--- (#295) lays them out at phone portrait and landscape, tablet, laptop and console. Every slot
+-- (#295) lays them out on every landscape screen (shared/Orientation). Every slot
 -- declares its longest line (`text`: characters, lines), so Fit fails CI when one clips or
--- overlaps another (#722). The middle stays clear for the character (#778), and the #1133
--- phone layout keeps the thumb zones free: counters top-left, one full-width goal line, the
--- menu rail on the left edge, and on the right the action stack (Rebirth, Quests, Journey: #1206)
--- with Train under it, above the jump button. Open cards and pop-ups are overlays drawn on top.
+-- overlaps another (#722). The middle stays clear for the character (#778). Persia's 12-27
+-- layout: counters top-left, the menu as a 2x2 block of tiles on the left, the action column
+-- (Friends, Rebirth, Quests, Journey: #1206) on the right with the jump button under it, and
+-- Train at the bottom centre. Open cards and pop-ups are overlays drawn on top.
 
 local ActionStack = require("./ActionStack")
 
@@ -35,9 +35,8 @@ local function menu(i: number): any
 	return tap(0.102, 0.18, 0.07 + col * 0.11, 0.38 + row * 0.195, 8) -- "Critters"
 end
 
--- The right-hand action stack (#1206): one block of Rebirth, Quests and Journey tiles between the
--- goal line and Train, right of the world centre; shared/ActionStack lays the tiles out inside
--- it (a row when wide, two columns on a portrait phone) and its spec measures each tile.
+-- The right-hand action stack (#1206): one column of Friends, Rebirth, Quests and Journey tiles
+-- above the jump button; shared/ActionStack lays the tiles out inside it and measures each one.
 local stack = ActionStack.SLOT
 local actionStack = slot(stack.size[1], stack.size[2], stack.pos[1], stack.pos[2], 1, 1, 7)
 actionStack.tap = true
@@ -176,8 +175,6 @@ chips.step, chips.count, chips.overlay, chips.group = { 0, -0.065 }, 2, true, "f
 return {
 	bar = bar,
 	journey = slot(0.4, 0.06, 0.78, 0.02, 0.5, 0, 17), -- "Windy Cliffs 72%"
-	-- Friend-multiplier chip (#888): over Combo beside Train — both are the multipliers.
-	friend = slot(0.24, 0.07, 0.73, 0.62, 1, 1, 9), -- "+20% 2/3", the FriendsChip (#1212)
 	level = slot(0.45, 0.085, 0.02, 0.02, 0, 0, 12), -- "Lv 12 ★3 45%": top, wide; taller for the bow tail under the text (#852)
 	-- One at a time: reveal, rare pulls, spin, away, daily, Gust Hour. A short pill, not a
 	-- full-width bar, so it leaves the middle of the screen to the character.

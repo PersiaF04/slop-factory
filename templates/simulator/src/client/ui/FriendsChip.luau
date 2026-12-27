@@ -10,7 +10,7 @@
 --   require(script.ui.FriendsChip).mount({ env = env, theme = SimTheme, icons = Icons,
 --   	iconArt = IconArt, rules = FriendParty, spec = Config.social.friendBonus, player = player,
 --   	players = Players, social = SocialService, remote = remotes.InvitePrompt, parent = gui,
---   	place = function(f) Fit.apply(f, Slots.friend) end, phone = Device.read().smallScreen })
+--   	place = function(f) Fit.apply(f, slot) end, phone = Device.read().smallScreen })
 
 local FriendsChip = {}
 
@@ -29,8 +29,9 @@ export type Options = {
 	social: any, -- SocialService
 	remote: any, -- InvitePrompt ("open" | "sent"): funnel analytics only
 	parent: any,
-	place: (any) -> (), -- Fit.apply at Slots.friend
+	place: (any) -> (), -- places the chip; the simulator draws it as a Friends tile instead
 	phone: boolean?,
+	onView: ((string) -> ())?, -- set, each new bonus text goes here too (a HUD tile that mirrors the chip)
 }
 
 function FriendsChip.mount(o: Options)
@@ -140,6 +141,9 @@ function FriendsChip.mount(o: Options)
 	local function refresh()
 		local view = rules.view(o.spec, o.player:GetAttribute("Friends"))
 		label.Text = view.text
+		if o.onView then
+			o.onView(view.text)
+		end
 		rim.Color = hex(if view.full then "premium" else "ink")
 		rim.Thickness = if view.full then theme.stroke.bold else theme.stroke.regular
 		local change = rules.change(last, view)
@@ -228,16 +232,20 @@ function FriendsChip.mount(o: Options)
 	end
 	chip.Selectable = false
 	task.spawn(checkInvite)
+	-- A tap: the invite prompt when it can open, else a wobble. The chip's tap, or a tile's.
+	local function inviteNow()
+		if not canInvite or prompting then
+			friends.wobble()
+			return
+		end
+		invite.bump()
+		o.remote:FireServer("open")
+		prompting = pcall(o.social.PromptGameInvite, o.social, o.player)
+	end
 	table.insert(
 		conns,
 		chip.Activated:Connect(function()
-			if not canInvite or prompting then
-				friends.wobble()
-				return
-			end
-			invite.bump()
-			o.remote:FireServer("open")
-			prompting = pcall(o.social.PromptGameInvite, o.social, o.player)
+			inviteNow()
 		end)
 	)
 	table.insert(
@@ -255,6 +263,7 @@ function FriendsChip.mount(o: Options)
 
 	return {
 		frame = wrap,
+		invite = inviteNow,
 		destroy = function()
 			for _, c in conns do
 				if type(c) == "function" then
