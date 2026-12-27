@@ -71,7 +71,8 @@ function GateMount.mount(env: any, d: any)
 		end
 		set.zone, set.drawn, set.gate = zone, nil, gate
 		set.card.Adornee, set.card.Parent, set.card.Enabled = keystone, d.gui, true
-		set.prompt.Parent, set.spark.Parent = keystone, keystone
+		set.spark.Parent = keystone -- the prompt waits in the opening (the keystone is out of reach)
+		set.prompt.Parent = gate:FindFirstChild("Veil") or keystone
 		live[zone.id] = set -- by zone: one gate per zone
 		draw(set)
 	end
