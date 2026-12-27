@@ -2,7 +2,8 @@
 -- Client ambience animator (#777): each frame `tick` applies the Ambience maths to the
 -- tagged dressing — DriftCloud parts drift on the wind inside `bounds`, Sway/Spin/Bob
 -- offset their rest CFrame, Pulse oscillates Transparency. `mount` wires the tag
--- signals so parts are caught as they stream in and dropped as they stream out.
+-- signals so parts are caught as they stream in and dropped as they stream out. A part
+-- moved by anything else (the server) takes that pose as its new rest (#1168).
 local Ambience = require("./Ambience")
 local Cleanup = require("../Cleanup")
 
@@ -77,20 +78,26 @@ function Animator.start(options: Options)
 				local p = Ambience.drift(part.CFrame.Position, wind, dt, bounds.min, bounds.max)
 				table.insert(moved, part)
 				table.insert(cframes, rbx.CFrame.new(p.X, p.Y, p.Z))
-			elseif state.tag == "Spin" then
-				part.CFrame = state.rest
-					* rbx.CFrame.Angles(0, math.rad(Ambience.spin(state.seed, clock, state.s)), 0)
-			elseif state.tag == "Sway" then
-				part.CFrame = state.rest
-					* rbx.CFrame.Angles(
-						0,
-						0,
-						math.rad(Ambience.sway(state.seed, clock, state.a, state.s))
-					)
-			elseif state.tag == "Bob" then
-				part.CFrame = state.rest
-					+ rbx.Vector3.yAxis * Ambience.bob(state.seed, clock, state.a, state.s)
-			elseif state.tag == "Pulse" then
+			elseif state.tag ~= "Pulse" then
+				-- Moved by someone else since our last write (the server tilting an island in
+				-- the Patchwork Sky, or its undo): that pose is the new rest.
+				if state.last and part.CFrame ~= state.last then
+					state.rest = part.CFrame
+				end
+				local pose
+				if state.tag == "Spin" then
+					local turn = math.rad(Ambience.spin(state.seed, clock, state.s))
+					pose = state.rest * rbx.CFrame.Angles(0, turn, 0)
+				elseif state.tag == "Sway" then
+					local rock = math.rad(Ambience.sway(state.seed, clock, state.a, state.s))
+					pose = state.rest * rbx.CFrame.Angles(0, 0, rock)
+				else -- Bob
+					pose = state.rest
+						+ rbx.Vector3.yAxis * Ambience.bob(state.seed, clock, state.a, state.s)
+				end
+				part.CFrame = pose
+				state.last = part.CFrame -- as the engine stored it
+			else
 				part.Transparency = Ambience.pulse(state.seed, clock, state.lo, state.hi, state.s)
 			end
 		end
