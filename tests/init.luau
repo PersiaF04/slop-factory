@@ -204,6 +204,7 @@ local SPECS = {
 	EventKites = require("./EventKites.spec"),
 	Patchwork = require("./Patchwork.spec"),
 	SkyQuilt = require("./SkyQuilt.spec"),
+	PatchworkSeams = require("./PatchworkSeams.spec"),
 	ZoneSky = require("./ZoneSky.spec"),
 	SkyDepth = require("./SkyDepth.spec"),
 	IslandDress = require("./IslandDress.spec"),
