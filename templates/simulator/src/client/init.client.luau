@@ -108,8 +108,17 @@ local layers = require(script.ui.Layers).new({
 	Instance = Instance,
 	Enum = Enum,
 	guiService = game:GetService("GuiService"),
+	stage = function(hud) -- #1198: the HUD's big-screen box, scaled by Layout.scale
+		return require(script.ui.Stage).mount({
+			Instance = Instance,
+			UDim2 = UDim2,
+			Vector2 = Vector2,
+			fit = require(ReplicatedStorage.Simulator.Stage).fit,
+			scale = require(ReplicatedStorage.Framework.device.Layout).scale,
+		}, hud)
+	end,
 })
-local gui = layers.get("HUD") -- clear of notches and the top bar
+local gui = layers.get("HUD") -- the Stage box (#1198), clear of notches and the top bar
 local style = Style.forAudience(Config.style, Config.audience) -- fonts and outlines (#208)
 -- The #778 look: Ui primitives on the spec palette's theme, white text on a dark stroke, and a
 -- colour per job so the HUD reads at a glance (Train yellow, Shop green, Critters pink...).
@@ -309,7 +318,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	end
 end)
 do -- the Settings card, with the colour-blind cues row (#1196); a block keeps `host` scoped
-	local host = { gui = gui, cas = ContextActionService, menu = true, cues = true }
+	local host = { gui = gui.Parent, cas = ContextActionService, menu = true, cues = true }
 	env.access = AccessibilityPanel.mount(remotes, nil, host)
 end
 local access = env.access
@@ -3622,7 +3631,7 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 						Size = UDim2.fromScale(1, 1),
 						BackgroundTransparency = 1,
 						ZIndex = 20,
-					}, gui)
+					}, gui.Parent) -- the screen's edge, not the Stage box's
 					local stroke = make("UIStroke", {
 						Color = Color3.new(1, 1, 1),
 						Thickness = edge.width * math.min(view.X, view.Y),
@@ -3936,7 +3945,7 @@ do
 end
 do -- scoped: frees top-level local registers (Luau allows 200)
 	do -- scoped: frees top-level local registers (Luau allows 200)
-		local settingsButton = gui:FindFirstChild("AccessibilityButton")
+		local settingsButton = gui.Parent:FindFirstChild("AccessibilityButton")
 		if settingsButton then
 			dress(settingsButton :: any, HUE.spin)
 		end

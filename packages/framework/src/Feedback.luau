@@ -166,7 +166,10 @@ function Feedback.play(gui: Instance, action: string, kind: Kind, opts: { [strin
 		Instance.new("UITextSizeConstraint", label).MinTextSize = 14
 		local ink = Instance.new("UIStroke")
 		ink.Thickness, ink.Parent = 2, label
-		label.Parent = gui
+		-- In screen pixels, so into the ScreenGui even when handed a scaled box inside it (#1198).
+		label.Parent = if gui:IsA("GuiObject")
+			then gui:FindFirstAncestorOfClass("ScreenGui") or gui
+			else gui
 		Tween:Create(label, TweenInfo.new(0.8), { Position = to, TextTransparency = 1 }):Play()
 		Tween:Create(ink, TweenInfo.new(0.8), { Transparency = 1 }):Play()
 		task.delay(0.8, label.Destroy, label)
