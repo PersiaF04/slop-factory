@@ -240,6 +240,21 @@ return function(t)
 		r.dune.poll()
 		t.expect(r.economy:balance(r.data, "Spice") == 550, "over its top: no ride")
 	end)
+	t.test("while the sand rumbles, plumes run along the path the Wurm will surface on", function()
+		local r = rig()
+		local WurmPath = require("../templates/simulator/src/shared/WurmPath")
+		local wurm = Config.events[1].wurm
+		r.now = wurm.every * 50 + 10 -- rumbling: it surfaces in 50 s
+		r.dune.poll()
+		local head = WurmPath.head(r.now // wurm.every, r.now)
+		local first = r.dune.world.trail[1]
+		t.expect(first.plume.Enabled and #r.dune.world.trail == 4, "the plumes are on")
+		local at = first.part.CFrame.Position
+		t.expect(math.abs(at.X - head.X) < 0.01 and math.abs(at.Z - head.Z) < 0.01 and at.Y < 2)
+		r.now += 50 -- it erupts: the client draws the Wurm itself, the plumes stop
+		r.dune.poll()
+		t.expect(not first.plume.Enabled and not r.dune.world.trail[4].plume.Enabled)
+	end)
 	t.test("a glide through a head ring hits the Wurm; its end pays Spice and income", function()
 		local r = rig()
 		local WurmPath = require("../templates/simulator/src/shared/WurmPath")
