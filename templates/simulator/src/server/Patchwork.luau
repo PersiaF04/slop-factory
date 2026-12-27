@@ -4,6 +4,7 @@
 -- back. `plan` is pure (Lune specs); `nodes` are the islands in zone order with their landing
 -- points (`fixed` ones, like the arcade plaza, are stitched in but never moved).
 local PatchworkFlight = require("./PatchworkFlight")
+local PatchworkEchoes = require("./PatchworkEchoes")
 local PatchworkSeams = require("./PatchworkSeams")
 -- SkyQuilt lives in ReplicatedStorage.Simulator in Roblox; Lune specs load the source copy.
 local SkyQuilt = if game
@@ -127,10 +128,20 @@ function Patchwork.plan(
 			table.insert(seams, seam)
 		end
 	end
-	local placed, islands = SkyQuilt.ring(seed, centre, patches), {}
+	for _, look in PatchworkEchoes.KINDS do -- the worlds of other places close the ring
+		local c, level = centre.centre, centre.level
+		local echo =
+			{ name = `Echo{look.kind}`, centre = { x = c.x, y = level, z = c.z }, echo = look }
+		echo.radius, echo.level = look.radius + SkyQuilt.STEP * 4, level
+		echo.ground = PatchworkEchoes.ground(c, look.radius, level)
+		table.insert(patches, echo)
+	end
+	local placed, islands, echoes = SkyQuilt.ring(seed, centre, patches), {}, {}
 	for i, p in patches do
 		local to, c = placed[i], p.centre
-		if not p.fixed then
+		if p.echo then -- its disc's top middle, where the ring set it
+			table.insert(echoes, { look = p.echo, at = to })
+		elseif not p.fixed then
 			islands[p.name] = { shift = { x = to.x - c.x, y = to.y - c.y, z = to.z - c.z } }
 		end
 	end
@@ -142,7 +153,7 @@ function Patchwork.plan(
 	end
 	local bridges = SkyQuilt.bridges(centre, patches, placed)
 	local plan = { islands = islands, seams = seams, bridges = bridges, chunks = chunks }
-	plan.fortress, plan.seed = f, seed
+	plan.fortress, plan.seed, plan.echoes = f, seed, echoes
 	return plan
 end
 
@@ -360,6 +371,9 @@ function Patchwork.apply(
 			PatchworkSeams.dress(bridge, Patchwork.DECK, function(key: string): number
 				return SkyQuilt.unit(plan.seed or "", `{bridge.a}/{bridge.b}/{key}`)
 			end, rbx, sky)
+		end
+		for _, echo in plan.echoes or {} do
+			PatchworkEchoes.build(echo.look, echo.at, rbx, sky)
 		end
 		for _, seam in plan.seams do
 			for k = 2, #seam do
