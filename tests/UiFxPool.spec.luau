@@ -4,7 +4,7 @@ local FxPool = require("../templates/simulator/src/client/ui/FxPool")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local roblox = require("@lune/roblox")
 
-local function rig(enabled: boolean)
+local function rig(enabled: boolean, lite: boolean?)
 	local made = 0
 	local fx = FxPool.new({
 		Instance = {
@@ -16,6 +16,9 @@ local function rig(enabled: boolean)
 		motion = {
 			enabled = function()
 				return enabled
+			end,
+			lite = function()
+				return lite == true
 			end,
 		},
 	})
@@ -50,6 +53,15 @@ return function(t)
 		fx.release({}) -- not ours: ignored
 		t.expect(fx.live("highlight") == 5, "unknown releases ignored")
 		t.expect(not pcall(fx.lease, "sparkle" :: any), "unknown kinds fail loudly")
+	end)
+
+	t.test("Lite withholds highlights; reduced motion alone keeps them (#1569)", function()
+		local lite = rig(false, true)
+		t.expect(lite.lease("highlight") == nil, "Lite reads as the capped case")
+		local calm = rig(false, false)
+		t.expect(calm.lease("highlight") ~= nil, "reduced motion keeps the outline")
+		local full = rig(true, false)
+		t.expect(full.lease("viewport") ~= nil, "only highlights gate on Lite")
 	end)
 
 	t.test("a burst emits at most 8 particles, and none when gated", function()

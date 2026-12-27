@@ -51,6 +51,19 @@ return function(t)
 		end
 		t.expect(n > 3 and bypass(fs.readFile(POOL)) ~= nil, "the scan sees the client and pool")
 
+		-- #1569: a game's own client scripts get the same gate — Lite must reach every
+		-- effect, so bursts and capped nodes go through the pool, never a bare Emit.
+		for _, slug in fs.readDir("games") do
+			local dir = `games/{slug}/client`
+			if not fs.isDir(dir) then
+				continue
+			end
+			for _, path in files(dir, {}) do
+				local why = bypass(fs.readFile(path))
+				t.expect(why == nil, `{path} {why}; effects route through the pool`)
+			end
+		end
+
 		for name in string.gmatch(client, "require%(ReplicatedStorage%.Framework%.(%w+)%)") do
 			local why = bypass(fs.readFile(`packages/framework/src/{name}.luau`))
 			if why and ROUTED[name] then
