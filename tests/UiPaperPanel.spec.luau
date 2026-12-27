@@ -14,6 +14,19 @@ local function env()
 end
 
 return function(t)
+	t.test("the client's env.rbx carries every global PaperPanel reads", function()
+		-- The spec above passes the whole Lune roblox library, so a missing global in the
+		-- real client table (Rect) crashed every menu in play while this file stayed green.
+		local fs = require("@lune/fs")
+		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
+		local block = client:match("\nlocal env = {\n\trbx = (%b{})")
+		t.expect(block ~= nil, "found the client's env.rbx table")
+		local panel = fs.readFile("templates/simulator/src/client/ui/PaperPanel.luau")
+		for name in panel:gmatch("rbx%.(%w+)") do
+			t.expect(block:find(`\n%s*{name} = `) ~= nil, `env.rbx is missing {name}`)
+		end
+	end)
+
 	t.test("shade, 9-slice face, fibre and the two strokes stack on the card", function()
 		local card, body, close, face = PaperPanel.new(env(), { title = "Shop", image = 12345 })
 		t.expect(card.ClassName == "Frame" and card.BackgroundTransparency == 1, "wrapper")

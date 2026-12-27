@@ -102,23 +102,6 @@ then
 	return
 end
 
--- Space islands (#977): while the root is at island height the sky goes starry, and on a
--- `lowGravity` island (Moon Bounce House) gravity drops — per player, client-side.
-if Space.islands(Config)[1] then
-	require(script.SpaceSky).start({
-		config = Config,
-		space = Space,
-		lighting = game:GetService("Lighting"),
-		skyParent = game:GetService("Lighting"),
-		workspace = workspace,
-		player = player,
-		rbx = { Instance = Instance, Color3 = Color3 },
-		onStep = function(fn)
-			game:GetService("RunService").Heartbeat:Connect(fn)
-		end,
-	})
-end
-
 -- The #1133 layers (Background / HUD / Panels / FX / Transition), handed out as env.layers.
 local Counter = require(script.ui.Counter)
 local PaperPanel = require(script.ui.PaperPanel)
@@ -155,6 +138,26 @@ local motion = require(script.ui.Motion).new({
 		end
 	end,
 })
+-- Space islands (#977): while the root is at island height the sky goes starry, and on a
+-- `lowGravity` island (Moon Bounce House) gravity drops — per player, client-side.
+if Space.islands(Config)[1] then
+	require(script.SpaceSky).start({
+		config = Config,
+		space = Space,
+		lighting = game:GetService("Lighting"),
+		skyParent = game:GetService("Lighting"),
+		workspace = workspace,
+		player = player,
+		rbx = { Instance = Instance, Color3 = Color3 },
+		onStep = function(fn)
+			game:GetService("RunService").Heartbeat:Connect(fn)
+		end,
+		set = function(lighting, goal) -- eased on Motion's grade timing (#1142)
+			return motion.tween(lighting, "grade", goal)
+		end,
+	})
+end
+
 local env = {
 	rbx = {
 		Instance = Instance,
@@ -167,6 +170,9 @@ local env = {
 		ColorSequence = ColorSequence,
 		ColorSequenceKeypoint = ColorSequenceKeypoint,
 		Font = Font,
+		Rect = Rect, -- PaperPanel's 9-slice SliceCenter
+		NumberSequence = NumberSequence, -- PaperPanel's fibre gradient
+		NumberSequenceKeypoint = NumberSequenceKeypoint,
 	},
 	theme = Theme.fromSpec(palette, style),
 	tweens = game:GetService("TweenService"),
@@ -217,11 +223,24 @@ local env = {
 		delay = task.delay,
 	}),
 	kite = require(script.KiteWorld).use(motion), -- env.kite.tug(0..1) on a tap (#1137)
+	-- Kites in the way fade, and the saved kite views apply, locally only (#1170).
+	kiteFade = require(script.KiteFade).mount({
+		view = require(ReplicatedStorage.Simulator.KiteView),
+		players = Players,
+		workspace = workspace,
+		gui = game:GetService("GuiService"),
+		onStep = function(fn)
+			game:GetService("RunService").PreRender:Connect(fn)
+		end,
+		paint = require(script.KitePaint).new(NumberSequence, NumberSequenceKeypoint),
+	}),
 }
 -- Ambient wind motes drift past on the wind (#1143); juice, so Motion and low end stop them.
 require(script.WindMotes).mount(motion, Device)
 -- Glows on rare critters and claimable chests (#1143), on FxPool's five Highlights.
 require(script.WorldGlow).mount(env.fx)
+-- Paper nameplates over following critters, and your critters' hover bob (#1192).
+require(script.CritterNameplates).mount(motion, Device)
 -- Kite Rush's paper-craft skin (#852 C, take two — the #962 playtest lessons): menu cards are
 -- torn-paper sails that hang STRAIGHT (no tilt, no sway — motion never sits on a text-bearing
 -- card), the menu column's buttons fly as kite diamonds with their labels in the strip below,
@@ -277,6 +296,7 @@ accessibilitySync.OnClientEvent:Connect(function(next)
 	settings = next
 	sfx.sync()
 	applyHints()
+	env.kiteFade.apply(next)
 	if env.effectsRow then -- mounted just below, which catches up on a sync that beat it
 		env.access.sync(next)
 		env.effectsRow.apply(next)
@@ -1384,7 +1404,21 @@ if kiteModule then
 			kiteRow(i, tier, i, state)
 		end
 	end
-	player:GetAttributeChangedSignal("Upgrade"):Connect(renderKites)
+	player:GetAttributeChangedSignal("Upgrade"):Connect(function()
+		if kiteCard.Visible then -- a shut card holds no viewport (#1191); opening re-renders
+			renderKites()
+		end
+	end)
+	kiteCard:GetPropertyChangedSignal("Visible"):Connect(function()
+		if kiteCard.Visible then
+			return
+		end
+		for _, node in kiteBody:GetDescendants() do
+			if node:IsA("ViewportFrame") then
+				env.fx.release(node) -- FxPool's one viewport goes to whoever opens next
+			end
+		end
+	end)
 
 	-- The level bar itself is the opener: an invisible tap target over the disc and fill.
 	local levelTap = make("TextButton", {
@@ -1398,6 +1432,59 @@ if kiteModule then
 		renderKites()
 		Panels.toggle(roots, "kites")
 	end)
+	-- Kite Locker (#1191), opened from the Kite Road card: every kite flying on a sky stage,
+	-- with Equip. The server owns every kite: Equip fires EquipEventKite, which checks.
+	local tokens = require(ReplicatedStorage.Simulator.Theme)
+	local lockerText = require(ReplicatedStorage.Simulator.KiteLocker).TEXT
+	local lockerCard, lockerList = list(lockerText.title, HUE.zone)
+	roots.locker = lockerCard
+	local locker = require(script.ui.KiteLockerPanel).mount({
+		theme = tokens,
+		motion = motion,
+		fx = env.fx,
+	}, {
+		card = lockerCard,
+		body = lockerList,
+		config = Config,
+		tiers = KiteTiers.TIERS,
+		phone = Device.read().smallScreen,
+		abilities = KiteTiers.abilityText,
+		preview = function(entry: any) -- PlayerKites sets the builder once its kites load
+			return if KiteTiers.preview then KiteTiers.preview(entry) else nil
+		end,
+		equip = function(id: string?)
+			local equip = remotes:FindFirstChild("EquipEventKite") :: RemoteEvent?
+			if equip then
+				equip:FireServer(id)
+			end
+		end,
+		step = function(fn: (number) -> ())
+			local c = game:GetService("RunService").PreRender:Connect(fn)
+			return function()
+				c:Disconnect()
+			end
+		end,
+		iconArt = require(script.ui.IconArt),
+		icons = require(ReplicatedStorage.Simulator.Icons),
+		art = { rbx = env.rbx, motion = motion, theme = tokens },
+	})
+	local function refreshLocker()
+		local owned = string.split(player:GetAttribute("EventKites") or "", ",")
+		local upgrades = player:GetAttribute("Upgrade") or 0 -- `level` is the HUD's level bar
+		locker.refresh(upgrades, owned, player:GetAttribute("EventKite"))
+	end
+	for _, name in { "Upgrade", "EventKites", "EventKite" } do
+		player:GetAttributeChangedSignal(name):Connect(refreshLocker)
+	end
+	refreshLocker()
+	button(lockerText.open, section(kiteList, 0), function()
+		local opened = remotes:FindFirstChild("KiteLockerOpen") :: RemoteEvent?
+		if opened and not lockerCard.Visible then
+			opened:FireServer() -- a funnel step; the server only counts it
+		end
+		kiteCard.Visible = false -- Kite Road hands FxPool's viewport back before the stage asks
+		Panels.toggle(roots, "locker")
+	end, HUE.zone)
 end
 env.critters = button("Critters", Slots.petsButton, function()
 	Panels.toggle(roots, "pets")
@@ -2088,7 +2175,8 @@ local function refreshPets()
 end
 -- Notices stack as paper toasts in the notice slot (#1202, client/ui/Toasts), the most urgent
 -- on top: this player's hatch reveal, a Perfect Pull, spin wins,
--- offline earnings, the daily claim, Gust Hour (#722). A tap dismisses the top one.
+-- offline earnings, the daily claim (#722). A tap dismisses the top one. Rush, Gust Hour and
+-- the boost timers ride their own chips under the notice slot (#1188).
 local shade = Color3.fromRGB(30, 34, 60)
 local note: (string, string?, string?, number?) -> ()
 do -- scoped: frees top-level local registers (Luau allows 200)
@@ -2123,14 +2211,11 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			"afk",
 			"gift",
 			"daily",
-			"rush",
-			"gust",
 			"race",
 			"tangle",
 			"catch",
 			"pinata",
 			"raid",
-			"boost", -- the paid 2x Breeze / 2x Luck timers
 			"event", -- ambient countdowns sit last: any live notice preempts them
 		}
 	)
@@ -2171,41 +2256,26 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			player:GetAttributeChangedSignal(attr):Connect(refreshAfk)
 		end
 		refreshAfk()
-		-- Friend-multiplier chip (#888): +perFriend% <currency> per friend in the server (the
-		-- spawn sign spells the rule); the server still owns the bonus it actually pays.
 	end
 end
-if Config.social and Config.social.friendBonus then
-	local bonus = Config.social.friendBonus
-	local friendChip = make("TextLabel", { TextScaled = true, Visible = false }, gui, Slots.friend)
-	friendChip.BackgroundTransparency = 0
-	friendChip.BackgroundColor3 = shade
-	friendChip.TextColor3 = Color3.new(1, 1, 1)
-	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, friendChip)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, friendChip)
-	local function refreshFriends(leaving: Player?)
-		local n = 0
-		for _, other in Players:GetPlayers() do
-			-- PlayerRemoving can fire before the roster drops: skip the leaver by name too.
-			if other ~= player and other ~= leaving then
-				local ok, isFriend = pcall(player.IsFriendsWith, player, other.UserId)
-				if ok and isFriend then
-					n += 1
-				end
-			end
-		end
-		n = math.min(n, bonus.maxFriends)
-		friendChip.Text =
-			string.format(Rules.HUD_TEXT.friends, math.floor(n * bonus.perFriend * 100 + 0.5), n)
-		friendChip.Visible = true
-	end
-	task.spawn(refreshFriends) -- IsFriendsWith can yield: keep it off the join path
-	Players.PlayerAdded:Connect(function()
-		task.spawn(refreshFriends)
-	end)
-	Players.PlayerRemoving:Connect(function(leaving)
-		task.spawn(refreshFriends, leaving)
-	end)
+if Config.social and Config.social.friendBonus then -- the friends boost chip (#1212)
+	require(script.ui.FriendsChip).mount({
+		env = env,
+		theme = require(ReplicatedStorage.Simulator.Theme),
+		icons = require(ReplicatedStorage.Simulator.Icons),
+		iconArt = require(script.ui.IconArt),
+		rules = require(ReplicatedStorage.Simulator.FriendParty),
+		spec = Config.social.friendBonus,
+		player = player,
+		players = Players,
+		social = game:GetService("SocialService"),
+		remote = remotes:WaitForChild("InvitePrompt"),
+		parent = gui,
+		place = function(frame)
+			Fit.apply(frame, Slots.friend)
+		end,
+		phone = Device.read().smallScreen,
+	})
 end
 -- Reveal for this player's hatch: rarity-coloured, and the rarer the pet the longer the
 -- slow-mo hold before its name flips in (instant for the commonest, and with reduced motion).
@@ -3016,6 +3086,19 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 	-- Odds UI (#93): the egg's odds with this player's luck, updated live. Restricted players
 	-- (EggRestricted) can't hatch a paid egg: they buy a chosen pet directly instead.
 	local odds = env.shop.add(section(shop, 2), "odds", 3) -- on Eggs, under the egg card
+	-- The paper odds cards (#1208): the shown egg's, and the event egg's while the event runs.
+	-- On env, not a local: this scope is at Luau's register limit (#1157).
+	env.oddsShelf = require(script.ui.OddsShelf).mount({
+		rbx = env.rbx,
+		Theme = require(ReplicatedStorage.Simulator.Theme),
+		motion = motion,
+		phone = Device.read().smallScreen,
+		Odds = Odds,
+		OddsBoard = require(ReplicatedStorage.Simulator.OddsBoard),
+		config = Config,
+		colour = RewardFx.rarityColour,
+		parent = odds,
+	})
 	local function refreshOdds()
 		local shown = currentEgg()
 		local pool = Rules.eggPool(Config, shown.id)
@@ -3023,69 +3106,32 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		eggItem.name.Text = shown.name
 		refreshPrices()
 		for _, child in odds:GetChildren() do
-			if child:IsA("GuiObject") then
+			if child:IsA("GuiObject") and not env.oddsShelf.owns(child) then
 				child:Destroy()
 			end
 		end
-		local luck = player:GetAttribute("Luck") or 1
-		make(
-			"TextLabel",
-			{ Size = UDim2.new(1, 0, 0, 44), TextScaled = true, Text = `{shown.name} odds` },
-			odds
-		)
-		for _, row in Odds.rows(Odds.weights(pool.rarities, luck)) do
-			make(
-				"TextLabel",
-				{ Size = UDim2.new(1, 0, 0, 32), TextScaled = true, Text = row.text },
-				odds
-			)
-		end
+		-- The pity meters ride on the cards' feet: bad luck still moves toward a rarer pet.
 		local rarer = Rules.pityPool(Config, shown.id).rarities[1] -- the egg's next rarity up
 		local left = player:GetAttribute(`EggPity_{shown.id}`)
-		if rarer and left then -- the pity meter: bad luck still moves this toward a rarer pet
-			local meter =
-				make("TextLabel", { Size = UDim2.new(1, 0, 0, 32), TextScaled = true }, odds)
-			meter.Text = string.format(Rules.PITY_TEXT, rarer.name, left)
+		local feet = { zone = rarer and left and string.format(Rules.PITY_TEXT, rarer.name, left) }
+		local eventEgg = EventEgg.spec(Config)
+		for _, critter in eventEgg and eventEgg.pity and eventEgg.critters or {} do
+			if critter.id == eventEgg.pity.atLeast then -- the Heroic Critter Egg's rule (#981)
+				feet.event =
+					string.format(Rules.TEMPEST_TEXT.pity, eventEgg.pity.every, critter.name)
+			end
 		end
+		local now = math.floor(workspace:GetServerTimeNow())
+		env.oddsShelf.refresh(shown.id, player:GetAttribute("Luck") or 1, {
+			restricted = player:GetAttribute("EggRestricted") == true,
+			eventOn = Rules.event(Config, now, game.PlaceId),
+			feet = feet,
+		})
 		for _, pet in pool.collectibles do
 			local petPrice = RandomPolicy.directPrice(collection, pet.id, shown.cost) :: number
 			button(`Buy {pet.name} {Rules.abbreviate(petPrice)}`, odds, function()
 				remotes.BuyPet:FireServer(pet.id)
 			end, HUE.pets)
-		end
-		-- The Heroic Critter Egg's odds (#981): Roblox wants the paid-random table shown;
-		-- listed while the event runs — the buy button lands with the egg lane's later part.
-		local eventEgg = EventEgg.spec(Config)
-		if
-			eventEgg
-			and (Rules.event(Config, math.floor(workspace:GetServerTimeNow()), game.PlaceId))
-		then
-			make("TextLabel", {
-				Size = UDim2.new(1, 0, 0, 44),
-				TextScaled = true,
-				Text = `{eventEgg.name} — {Rules.abbreviate(eventEgg.cost)} {Config.event.currency}`,
-			}, odds)
-			for _, critter in eventEgg.critters do
-				make("TextLabel", {
-					Size = UDim2.new(1, 0, 0, 32),
-					TextScaled = true,
-					Text = `{critter.name} {critter.odds}%`,
-				}, odds)
-			end
-			local pityFloor = eventEgg.pity and eventEgg.pity.atLeast
-			for _, critter in eventEgg.critters do
-				if critter.id == pityFloor then
-					make("TextLabel", {
-						Size = UDim2.new(1, 0, 0, 32),
-						TextScaled = true,
-						Text = string.format(
-							Rules.TEMPEST_TEXT.pity,
-							eventEgg.pity.every,
-							critter.name
-						),
-					}, odds)
-				end
-			end
 		end
 		eggItem.row.Visible = player:GetAttribute("EggRestricted") ~= true
 	end
@@ -3584,17 +3630,33 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			require(script.RaidView).mount(env, raidSync :: RemoteEvent) -- the raid HUD (#1189)
 		end
 
-		-- Gust Hour (timed event): a notice with a live countdown on the server's clock while it runs.
+		-- Breeze Rush, Gust Hour and the 2x boosts (#1188): one paper chip each under the notice,
+		-- ticking with this loop from the server's clock and its Boost* seconds left.
+		local chips = require(script.ui.ChipStack).mount({
+			rbx = env.rbx,
+			motion = motion,
+			theme = require(ReplicatedStorage.Simulator.Theme),
+			phone = Device.read().smallScreen,
+			art = require(ReplicatedStorage.Simulator.EventChipArt),
+			iconArt = require(script.ui.IconArt),
+			chipCard = require(script.ui.ChipCard),
+			count = Slots.chips.count,
+			place = function(chip: any, i: number)
+				chip.ZIndex = 0 -- under the notice toasts, whose waiting deck may peek over the row
+				Fit.apply(chip, Slots.chips, i).Parent = gui
+			end,
+		})
 		task.spawn(function()
 			while true do
 				local now = math.floor(workspace:GetServerTimeNow())
-				note(
-					"gust",
-					if Rules.gust(now) then Rules.gustBanner(Config, now) else nil,
-					"#ffcd46"
-				)
-				local on = Rules.rush(Config, now)
-				note("rush", if on then Rules.rushBanner(Config, now) else nil, "#9ecbff")
+				chips.show(require(ReplicatedStorage.Simulator.EventChips).list({
+					rush = { Rules.rush(Config, now) },
+					gust = { Rules.gust(now) },
+					boosts = {
+						breeze = player:GetAttribute("BoostBreeze") or 0,
+						luck = player:GetAttribute("BoostLuck") or 0,
+					},
+				}, Slots.chips.count))
 				note(
 					"catch",
 					if catchState and catchState.on
@@ -3661,14 +3723,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 					phase = "off" -- raids only run inside the event window
 				end
 				refreshPerkRows(eventOn, phase == "on")
-				note(
-					"boost",
-					Rules.boostBanner({
-						breeze = player:GetAttribute("BoostBreeze") or 0,
-						luck = player:GetAttribute("BoostLuck") or 0,
-					}),
-					"#8be28b"
-				)
 				note(
 					"raid",
 					if phase == "warn"

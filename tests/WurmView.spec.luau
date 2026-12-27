@@ -76,4 +76,35 @@ return function(t)
 		end
 		t.expect(highlights == 1, "one Highlight, moved between rings")
 	end)
+	t.test(
+		"a hit bursts the nearest ring and flinches the head, still under reduced motion",
+		function()
+			local lively = true
+			local view = WurmView.new({
+				rbx = roblox,
+				path = WurmPath,
+				into = roblox.Instance.new("Folder"),
+				every = 1800,
+				rings = 4,
+				reach = 8,
+				lively = function()
+					return lively
+				end,
+			})
+			local now = 1800 * 7 + 100.25
+			view.step(now, true, WurmPath.ring(7, now, 2))
+			local still = view.head.CFrame
+			local spark = view.burst(now)
+			t.expect(spark:IsA("ParticleEmitter") and not spark.Enabled, "emitted on demand only")
+			t.expect(spark.Parent.Parent == view.hoops[2], "from the ring you flew through")
+			view.step(now + 0.05, true, nil)
+			local jerked = view.head.CFrame
+			view.burst(now)
+			lively = false
+			view.step(now + 0.05, true, nil)
+			local calm = view.head.CFrame
+			t.expect(jerked.LookVector:Dot(calm.LookVector) < 0.9999, "the head jerks on a hit")
+			t.expect(still ~= nil and calm.Position == jerked.Position, "the flinch only turns it")
+		end
+	)
 end
