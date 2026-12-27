@@ -2336,8 +2336,10 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 			end)
 		end
 		local refreshExtra: (number?) -> ()
+		local spinTimer = require(script.ui.SpinTimer).mount(paper, spinButton) -- fills to the next free spin
 		local function refreshSpin()
 			local left = player:GetAttribute("SpinLeft")
+			spinTimer(left)
 			local text = Rules.SPIN_TEXT
 			spinButton.Parent.Visible = left ~= nil and left >= 0
 			spinButton.Text = if left == 0
