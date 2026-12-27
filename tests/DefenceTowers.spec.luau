@@ -1,0 +1,59 @@
+-- Critter Defence (#1611): the tower maths — slow/chain/splash strikes, shields and
+-- armour, level and rarity scaling, and the run reward curve.
+local Defence = require("../templates/simulator/src/shared/Defence")
+
+return function(t)
+	t.test("tower kinds strike the way their looks say", function()
+		local target = { dist = 4, hp = 50 }
+		local near = { dist = 3, hp = 50, fromTarget = 1 }
+		local far = { dist = 30, hp = 50, fromTarget = 40 }
+		local pack = { target, near, far }
+
+		local slow = Defence.hits("gale_moth", target, pack)
+		t.expect(#slow == 1 and slow[1].slow ~= nil, "gale moth slows one target")
+		t.expect(slow[1].slow[1] == Defence.TOWERS.gale_moth.slow, "slow amount")
+
+		local chain = Defence.hits("thunder_ray", target, pack)
+		t.expect(#chain == 2, "ray chains to one more drone")
+		t.expect(chain[2].damage < chain[1].damage, "chain falls off")
+
+		local splash = Defence.hits("puff_sprite", target, pack)
+		t.expect(#splash == 2, "sprite splashes target + the drone beside it")
+
+		local bolt = Defence.hits("leaf_glider", target, pack)
+		t.expect(#bolt == 1 and bolt[1].enemy == target, "glider's long bolt is single")
+
+		local flying = { dist = 5, hp = 50, flying = true }
+		t.expect(#Defence.hits("puff_sprite", flying, { flying }) == 0, "ground tower misses air")
+		t.expect(#Defence.hits("gale_moth", flying, { flying }) > 0, "air tower hits air")
+	end)
+
+	t.test("shields soak first and armour trims every hit", function()
+		local plated = { hp = 40, armour = 2 }
+		t.expect(Defence.apply(plated, 10) == 8, "armour trims")
+		t.expect(plated.hp == 32, "hp drops by the trimmed amount")
+		local aegis = { hp = 40, shield = 15 }
+		t.expect(Defence.apply(aegis, 10) == 0, "shield soaks the whole hit")
+		t.expect(aegis.hp == 40 and aegis.shield == 5, "shield spent, hp whole")
+		t.expect(Defence.apply(aegis, 10) == 5, "the rest lands once the shield breaks")
+	end)
+
+	t.test("damage scales with level and rarity", function()
+		local base = Defence.towerDps("thunder_ray", 1, 0)
+		t.expect(base == Defence.TOWERS.thunder_ray.dps, "level 1 raw")
+		t.expect(Defence.towerDps("thunder_ray", 5, 0) > base, "level scales")
+		t.expect(Defence.towerDps("thunder_ray", 1, 1) == base * 2, "rarity bonus scales")
+		t.expect(Defence.towerDps("nope", 1, 0) == 0, "unknown species")
+	end)
+
+	t.test("rewards grow by wave and mark the milestones", function()
+		t.expect(Defence.reward(7).breeze == 7 * Defence.REWARD_PER_WAVE, "breeze per wave")
+		t.expect(Defence.reward(10).ticket and not Defence.reward(9).ticket, "ticket at 10")
+		t.expect(Defence.reward(30).title and not Defence.reward(29).title, "title at 30")
+		t.expect(Defence.placementCost("nope", 0) == math.huge, "can't place an unknown species")
+		t.expect(
+			Defence.upgradeCost("gale_moth", 3) > Defence.upgradeCost("gale_moth", 1),
+			"upgrades climb"
+		)
+	end)
+end

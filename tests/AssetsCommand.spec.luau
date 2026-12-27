@@ -46,10 +46,11 @@ return function(t)
 				and ids.sfx.rebirth == 107
 				and ids.sfx.rushTap == 108
 				and ids.sfx.crinkle == 109
+				and ids.sfx.wurmRoar == 110 -- kite-rush runs the Mega-Wurm event (#1164)
 		)
 		t.expect(
 			table.concat(uploads, ",")
-				== "icon.png,thumbnail.png,paperPanel.png,paperCloud.png,train.mp3,hatch.mp3,rebirth.mp3,rushTap.mp3,crinkle.mp3"
+				== "icon.png,thumbnail.png,paperPanel.png,paperCloud.png,train.mp3,hatch.mp3,rebirth.mp3,rushTap.mp3,crinkle.mp3,wurmRoar.mp3"
 		)
 	end)
 
@@ -79,6 +80,31 @@ return function(t)
 		)
 		local again = Assets.make(Spec.parse(Assets.writeBack(text, ids), "simulator"), {}, request)
 		t.expect(#uploads == 4 and again.paperCloud == 4 and again.sfx.bassBoom == ids.sfx.bassBoom)
+	end)
+
+	t.test("committed store art wins over a drawing; scenes wait for theirs (#1568)", function()
+		local sent = {}
+		local function request(options)
+			local name = string.match(options.body, 'filename="([^"]+)"')
+			sent[name] = string.match(options.body, "\r\n\r\n(ART:%w+)\r\n")
+			return {
+				ok = true,
+				statusCode = 200,
+				body = `\{"path":"operations/o","done":true,"response":\{"assetId":"5"}}`,
+			}
+		end
+		local env = { ROBLOX_OPEN_CLOUD_KEY = "k", ROBLOX_CREATOR_USER_ID = "1" }
+		local ids = Assets.make(fresh, env, request, function(key)
+			return if key == "icon" or key == "thumbnailHatch" then `ART:{key}` else nil
+		end)
+		t.expect(
+			sent["icon.png"] == "ART:icon" and sent["thumbnailHatch.png"] == "ART:thumbnailHatch"
+		)
+		t.expect(sent["thumbnail.png"] == nil and sent["paperCloud.png"] == nil, "drawn, not art")
+		t.expect(
+			ids.thumbnailHatch == 5 and ids.thumbnailWurm == nil and not sent["thumbnailWurm.png"]
+		)
+		t.expect(Spec.parse(Assets.writeBack(text, ids), "simulator") ~= nil, "schema has the keys")
 	end)
 
 	t.test("write-back appends once, replaces on rerun and keeps the spec valid", function()
