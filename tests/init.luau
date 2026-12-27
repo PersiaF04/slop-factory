@@ -66,6 +66,7 @@ local SPECS = {
 	Workshop = require("./Workshop.spec"),
 	SkyRings = require("./SkyRings.spec"),
 	KiteString = require("./KiteString.spec"),
+	Glow = require("./Glow.spec"),
 	PerkTree = require("./PerkTree.spec"),
 	TangleDuel = require("./TangleDuel.spec"),
 	SimulatorTangle = require("./SimulatorTangle.spec"),
@@ -304,6 +305,7 @@ local SPECS = {
 	Benchmarks = require("./Benchmarks.spec"),
 	MarketTrace = require("./MarketTrace.spec"),
 	GoalBoard = require("./GoalBoard.spec"),
+	GoalIcons = require("./GoalIcons.spec"),
 	GoalRail = require("./GoalRail.spec"),
 	Spring = require("./Spring.spec"),
 	StatusScreens = require("./StatusScreens.spec"),
@@ -324,6 +326,7 @@ local SPECS = {
 	ShopTabs = require("./ShopTabs.spec"),
 	ZoneMap = require("./ZoneMap.spec"),
 	ShopArt = require("./ShopArt.spec"),
+	PullBanner = require("./PullBanner.spec"),
 }
 
 local passed, failed = 0, 0

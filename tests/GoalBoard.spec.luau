@@ -38,6 +38,9 @@ return function(t)
 			"Lv 3 stamped"
 		)
 		t.expect(cards[2].kind == "upgrade" and cards[2].fill == 1, "a stamp reads full")
+		GoalBoard.track(board, { goal("egg:4", 1, "Egg") })
+		GoalBoard.track(board, { goal("egg:3", 1, "Egg") }) -- a critter released, not a hatch
+		t.expect(#board.done == 1, "a counted goal stepping back is not stamped")
 	end)
 
 	t.test("a repeated goal moves its stamp up, and the stamps stay capped", function()
