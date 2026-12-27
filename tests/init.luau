@@ -193,6 +193,7 @@ local SPECS = {
 	QuestBoard = require("./QuestBoard.spec"),
 	QuestCard = require("./QuestCard.spec"),
 	ActionStack = require("./ActionStack.spec"),
+	StackTaps = require("./StackTaps.spec"),
 	UiActionTile = require("./UiActionTile.spec"),
 	UiActionStack = require("./UiActionStack.spec"),
 	UiActionGlow = require("./UiActionGlow.spec"),
