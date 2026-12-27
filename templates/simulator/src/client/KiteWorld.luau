@@ -133,6 +133,12 @@ function KiteWorld.mount(Device: any)
 	end)
 end
 
+-- False under the Motion gate (reduced motion, the player's setting, Effects: Lite): Kite
+-- Rush's PlayerKites holds the sail's flutter and the tail's wave still (#1217).
+function KiteWorld.juice(): boolean
+	return gate.enabled()
+end
+
 -- The main place's Motion gate (reduced motion, the player's setting, Effects: Lite) and the
 -- tug the tap lane (#1137) calls: 0..1, the string snaps taut, then springs back.
 function KiteWorld.use(motion: any): { tug: (strength: number) -> () }
@@ -147,6 +153,11 @@ function KiteWorld.use(motion: any): { tug: (strength: number) -> () }
 			spring.set(0)
 		end,
 	}
+end
+
+-- The local string's tug now, 0..1: CharacterPose's pull (#1217).
+function KiteWorld.held(): number
+	return held
 end
 
 return KiteWorld

@@ -182,4 +182,40 @@ function Png.tornPaper(
 	end)
 end
 
+-- The #1427 loader cloud: a torn-paper puff on a flat torn base, three lumps whose rims wobble
+-- like ripped paper, with the same ink tear, kraft rim and fibred paper as tornPaper. Outside
+-- the puff is transparent, so LoadingSky lays it straight over its sky.
+Png.LUMPS = { { 0.3, 0.6, 0.3 }, { 0.52, 0.44, 0.38 }, { 0.74, 0.6, 0.28 } } -- x / w, y / h, r / h
+Png.BASE = 0.86 -- the torn base line, as a share of the height
+function Png.paperCloud(
+	width: number,
+	height: number,
+	paper: string,
+	kraft: string,
+	ink: string
+): string
+	local pr, pg, pb = hex(paper)
+	local kr, kg, kb = hex(kraft)
+	local ir, ig, ib = hex(ink)
+	return Png.encodeAlpha(width, height, function(x, y)
+		local d = height * Png.BASE - jag(x / width, 5) * 0.5 - y -- inside the base when > 0
+		local lump = -math.huge
+		for i, l in Png.LUMPS do
+			local dx, dy = x - l[1] * width, y - l[2] * height
+			local rim = l[3] * height + jag((math.atan2(dy, dx) + math.pi) / (2 * math.pi), i) * 0.6
+			lump = math.max(lump, rim - math.sqrt(dx * dx + dy * dy))
+		end
+		d = math.min(d, lump)
+		if d < 0 then
+			return 0, 0, 0, 0 -- the sky shows through
+		elseif d < 2.5 then
+			return ir, ig, ib, 255
+		elseif d < 8 then
+			return kr, kg, kb, 255
+		end
+		local fibre = math.floor((math.sin(y * 0.9) + math.sin(y * 0.23 + 1.7)) * 2 + 0.5)
+		return math.min(pr + fibre, 255), math.min(pg + fibre, 255), math.min(pb + fibre, 255), 255
+	end)
+end
+
 return Png
