@@ -25,13 +25,20 @@ function ShopPanel.mount(env: any, o: any)
 	pad.PaddingTop = r.UDim.new(0, top + ShopPanel.TAB_HEIGHT + 10) -- rows start under the strip
 	local strip = r.Instance.new("Frame")
 	strip.Name, strip.ZIndex = "ShopTabs", 12
-	-- Opaque in the card's own colour (a sail's body is clear: its sail has the colour), so
-	-- rows scroll away under it like a sticky header.
+	-- Opaque in the card's own colour, so rows scroll away under it like a sticky header: the
+	-- first filled ancestor (a sail's body is clear) or a #1134 PaperPanel face's image tint.
+	strip.BackgroundColor3, strip.BorderSizePixel = hex("paper"), 0
 	local card = list.Parent
-	while card.Parent and card.BackgroundTransparency >= 1 do
+	while card and card:IsA("GuiObject") do
+		if card:IsA("ImageLabel") and card.Image ~= "" then
+			strip.BackgroundColor3 = card.ImageColor3
+			break
+		elseif card.BackgroundTransparency < 1 then
+			strip.BackgroundColor3 = card.BackgroundColor3
+			break
+		end
 		card = card.Parent
 	end
-	strip.BackgroundColor3, strip.BorderSizePixel = card.BackgroundColor3, 0
 	strip.Size = UDim2.new(1, -26, 0, ShopPanel.TAB_HEIGHT + 6)
 	strip.Position = UDim2.fromOffset(10, top) -- device-check: ignore (inside the slot-placed Shop card)
 	local row = r.Instance.new("UIListLayout")

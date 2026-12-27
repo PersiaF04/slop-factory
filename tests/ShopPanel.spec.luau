@@ -59,6 +59,21 @@ return function(t)
 		t.expect(pad.PaddingTop.Offset == 44 + ShopPanel.TAB_HEIGHT + 10, "rows start below")
 	end)
 
+	t.test("on a PaperPanel face the strip takes the image tint", function()
+		local face = roblox.Instance.new("ImageLabel")
+		face.Image, face.ImageColor3 = "rbxassetid://1", roblox.Color3.fromHex("#aa3355")
+		face.BackgroundTransparency = 1
+		local list = roblox.Instance.new("ScrollingFrame")
+		list.Parent = face
+		roblox.Instance.new("UIPadding").Parent = list
+		local noop = function() end
+		ShopPanel.mount(
+			{ rbx = roblox, motion = { scale = noop, press = noop } },
+			{ list = list, rules = ShopTabs, tokens = Theme, Font = roblox.Font, on = noop }
+		)
+		t.expect(face.ShopTabs.BackgroundColor3 == face.ImageColor3, "tinted like the face")
+	end)
+
 	t.test("rows move onto their tab's page and a tap switches pages", function()
 		local shop, list, _, taps, scaled = rig()
 		local zone, odds = roblox.Instance.new("Frame"), roblox.Instance.new("Frame")
