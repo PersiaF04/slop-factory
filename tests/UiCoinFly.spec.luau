@@ -56,7 +56,10 @@ return function(t)
 		fly.gain("Gems", 5)
 		local burst = bursts[1]
 		t.expect(burst.from == "centre" and burst.to == "gems counter", "centre to counter")
-		t.expect(burst.o.count == 4 and burst.o.gap == CoinBurst.gap(4), "4 coins, 50 ms apart")
+		t.expect(
+			burst.o.count == 1 and burst.o.gap == CoinBurst.gap(1),
+			"1 coin for a 1-digit grant"
+		)
 		t.expect(burst.o.disc == Theme.base.skyDeep, "paper in the gem medallion's colour")
 		t.expect(fly.held("Gems") and #sets == 0, "the number holds while they fly")
 		balance.Gems = 35

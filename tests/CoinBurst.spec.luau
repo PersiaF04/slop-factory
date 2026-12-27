@@ -3,12 +3,13 @@ local CoinBurst = require("../templates/simulator/src/shared/CoinBurst")
 local FxPool = require("../templates/simulator/src/client/ui/FxPool")
 
 return function(t)
-	t.test("a grant is 4-8 coins, more digits more coins, inside FxPool's budget", function()
+	-- 1-3 coins since Persia's 12-26 round asked for a lighter coin burst (was 4-8).
+	t.test("a grant is 1-3 coins, more digits more coins, inside FxPool's budget", function()
 		t.expect(CoinBurst.count(0) == 0 and CoinBurst.count(-5) == 0, "nothing for no grant")
 		t.expect(CoinBurst.count(0 / 0) == 0, "and nothing for a NaN")
-		t.expect(CoinBurst.count(1) == 4 and CoinBurst.count(9) == 4, "a small grant: 4")
-		t.expect(CoinBurst.count(10) == 5 and CoinBurst.count(999) == 6, "a digit a coin")
-		t.expect(CoinBurst.count(1e12) == 8 and CoinBurst.MAX <= FxPool.BUDGET.coins, "at most 8")
+		t.expect(CoinBurst.count(1) == 1 and CoinBurst.count(9) == 1, "a small grant: 1")
+		t.expect(CoinBurst.count(10) == 2 and CoinBurst.count(999) == 3, "a digit a coin")
+		t.expect(CoinBurst.count(1e12) == 3 and CoinBurst.MAX <= FxPool.BUDGET.coins, "at most 3")
 	end)
 
 	t.test("launches are 20-50 ms apart and a burst leaves inside 150 ms", function()

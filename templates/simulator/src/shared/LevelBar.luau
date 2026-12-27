@@ -13,7 +13,7 @@ LevelBar.TEXT = table.freeze({
 	stamp = "LEVEL %d!", -- the HUD's Lv (the Upgrade attribute + 1)
 })
 
-LevelBar.BOWS = 8 -- bows along the string; the last one is the level's gold goal bow
+LevelBar.BOWS = 0 -- bows along the string: none (Persia, 12-26: they read as clutter)
 LevelBar.FLUTTER = 6 -- most degrees a bow swings either way in full wind
 -- The shimmer: a band sweeps along the fill for `sweep` s, then the fill rests for `rest` s.
 LevelBar.SHIMMER = table.freeze({ sweep = 0.9, rest = 1.8 })

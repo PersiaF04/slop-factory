@@ -1,18 +1,18 @@
 --!strict
 -- CoinBurst (#1138, change 7 of #1131): the pure rules of a reward's fly-to-counter. A grant
--- bursts into 4-8 paper coins (more digits, more coins, inside FxPool.BUDGET.coins), launched
+-- bursts into 1-3 paper coins (toned down, Persia 12-26; more digits, more coins, inside FxPool.BUDGET.coins), launched
 -- 20-50 ms apart so the whole burst leaves inside SPREAD. While coins are in the air the
 -- counter holds its number; later grants of that currency join the flight, and the landing
 -- counts up to the server's latest value. HOLD is the longest a counter waits for its coins.
 local CoinBurst = {}
 
-CoinBurst.MIN, CoinBurst.MAX = 4, 8 -- coins a burst
+CoinBurst.MIN, CoinBurst.MAX = 1, 3 -- coins a burst: a light touch, not a shower
 CoinBurst.GAP_MIN, CoinBurst.GAP_MAX = 0.02, 0.05 -- seconds between launches
 CoinBurst.SPREAD = 0.15 -- seconds from the first launch to the last
 -- scatter + fly + the last launch is 0.49 s; past this a landing is forced (a lost tween).
 CoinBurst.HOLD = 1
 
--- Coins for a grant of `amount`: 4 for 1-9, one more each digit, at most 8; 0 for none.
+-- Coins for a grant of `amount`: 1 for 1-9, one more each digit, at most 3; 0 for none.
 function CoinBurst.count(amount: number): number
 	if amount <= 0 or amount ~= amount then
 		return 0

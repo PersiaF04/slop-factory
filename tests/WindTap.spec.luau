@@ -18,7 +18,8 @@ return function(t)
 		t.expect(WindTap.add(run, 5, 12) == true and run.total == 5 and run.count == 1, "fresh")
 	end)
 
-	t.test("the number rises and grows with the streak, capped", function()
+	-- Rise and growth are capped at nothing now: the number sits still (Persia, 12-26).
+	t.test("the number's rise and growth stay within their caps", function()
 		local run = WindTap.new()
 		WindTap.add(run, 1, 0)
 		t.expect(WindTap.rise(run) == 0 and WindTap.grow(run) == 1, "a single gain sits still")

@@ -11,18 +11,20 @@
 local WindTap = {}
 
 WindTap.WINDOW = 0.6 -- s: gains (or taps) this close together build one number (or streak)
-WindTap.LIFT = 28 -- px the number starts above the tap, clear of the thumb
-WindTap.RISE = 4 -- px the number climbs per merged gain,
-WindTap.RISE_MAX = 32 -- up to this
-WindTap.GROW = 0.03 -- the number's size grows per merged gain,
-WindTap.GROW_MAX = 1.3 -- up to this
+WindTap.LIFT = 40 -- px the number starts above the tap, clear of the thumb
+-- The number sits still as a streak builds (Persia, 12-26: tone the breeze pop down); the knobs
+-- stay so a game can turn the climb and growth back on.
+WindTap.RISE = 0 -- px the number climbs per merged gain,
+WindTap.RISE_MAX = 0 -- up to this
+WindTap.GROW = 0 -- the number's size grows per merged gain,
+WindTap.GROW_MAX = 1 -- up to this
 -- How hard a tap tugs the kite string (KiteWorld's tug, 0..1): base, plus step a streak tap,
 -- up to max.
 WindTap.TUG = table.freeze({ base = 0.45, step = 0.04, max = 0.85 })
 -- The swoosh at the tap point: a one-shot 2x2 flipbook a few studs in front of the camera.
 WindTap.SWOOSH = table.freeze({
 	texture = "rbxasset://textures/particles/smoke_main.dds", -- engine-bundled
-	count = 3, -- FxPool caps a burst at 8
+	count = 1, -- FxPool caps a burst at 8
 	lifetime = 0.24, -- the sheet's frames play once over this
 	depth = 6, -- studs from the camera
 })

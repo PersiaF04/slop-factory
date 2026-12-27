@@ -4,13 +4,16 @@
 -- level-up flashes, stamps and throws pooled flecks that all go back; a newer one retargets.
 local roblox = require("@lune/roblox")
 local View = require("../templates/simulator/src/client/ui/LevelBar")
-local LevelBar = require("../templates/simulator/src/shared/LevelBar")
+local Shipped = require("../templates/simulator/src/shared/LevelBar")
+-- Kite Rush ships the bar with no bows (Persia, 12-26: clutter); the bow tail is still the
+-- component's feature, so these tests drive it with eight.
+local LevelBar = setmetatable({ BOWS = 8 }, { __index = Shipped }) :: any
 local Theme = require("../templates/simulator/src/shared/Theme")
 local PaperBow = require("../templates/simulator/src/client/ui/PaperBow")
 
 -- A fake motion: tweens and springs land at once; pulse pops are counted per bow. Delays
 -- queue until run(); the pool counts what is out.
-local function rig(live: boolean)
+local function rig(live: boolean, rules: any?)
 	local pops, queue, out = {}, {}, {}
 	local motion = {
 		enabled = function()
@@ -51,11 +54,19 @@ local function rig(live: boolean)
 	local delay = function(_, fn: () -> ())
 		table.insert(queue, fn)
 	end
-	local o = { theme = Theme, rules = LevelBar, bow = PaperBow, phone = true }
+	local o = { theme = Theme, rules = rules or LevelBar, bow = PaperBow, phone = true }
 	return View.new({ rbx = roblox, motion = motion, fx = fx, delay = delay }, o), pops, run, out
 end
 
 return function(t)
+	t.test("Kite Rush's level bar draws no bows", function()
+		t.expect(Shipped.BOWS == 0, "no bows on the shipped bar")
+		local bar = rig(true, Shipped)
+		t.expect(bar.root:FindFirstChild("Bow1") == nil, "none built")
+		bar.set(1) -- a full bar with no bows to light
+		t.expect(bar.root.String.Clip.Size.X.Scale == 1, "the fill still runs")
+	end)
+
 	t.test("the client's env.rbx carries every global LevelBar reads", function()
 		local fs = require("@lune/fs")
 		local client = fs.readFile("templates/simulator/src/client/init.client.luau")

@@ -154,14 +154,13 @@ function TapWind.mount(env: any, o: Opts)
 		end
 		local label = current :: TextLabel
 		label.Text = WindTap.text(gains, o.currency, Feedback.short)
-		label.TextSize = math.round(Theme.size("number", phone) * WindTap.grow(gains))
+		label.TextSize = math.round(Theme.size("label", phone))
 		local at = UDim2.fromOffset(base.X, base.Y - WindTap.LIFT - WindTap.rise(gains)) -- device-check: ignore (a pop's point, not HUD layout)
 		if new then
 			label.Position = at
 		else -- the merged number climbs a step
 			motion.tween(label, "pulse", { Position = at })
 		end
-		motion.scale(label, "pulse")
 		runs += 1
 		local mine = runs
 		task.delay(WindTap.WINDOW, function()
