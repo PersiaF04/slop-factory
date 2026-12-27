@@ -2467,6 +2467,18 @@ do -- the right-hand action stack's tap analytics (#1206): logged, throttled, no
 	remote("StackTap", { "enum(rebirth|quests|journey)" }, taps.tap)
 	Players.PlayerRemoving:Connect(taps.leave)
 end
+do -- gamepad navigation's analytics (#1195): logged, throttled, nothing granted
+	local pads = require(script.PadTaps).new({ analytics = analytics, clock = os.clock })
+	remote("PadNav", { "enum(open|back)" }, pads.tap)
+	Players.PlayerRemoving:Connect(pads.leave)
+end
+do -- the HUD minimap (#1200): zone pads for its borders, and a once-a-session shown log
+	local MapPins = require(script.MapPins)
+	MapPins.publish(world.pads, workspace, Vector3)
+	local pins = MapPins.new(analytics)
+	remote("MiniMapShown", { "enum(card|strip)" }, pins.shown)
+	Players.PlayerRemoving:Connect(pins.leave)
+end
 
 -- Pays a quest or journey reward: a currency amount, or a boost's minutes from now.
 local function payReward(player: Player, data: any, reward: any, reason: string)
