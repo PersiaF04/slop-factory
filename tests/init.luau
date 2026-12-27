@@ -34,6 +34,7 @@ local SPECS = {
 	LoadingSky = require("./LoadingSky.spec"),
 	UiCounter = require("./UiCounter.spec"),
 	ThumbPad = require("./ThumbPad.spec"),
+	UiJumpSkin = require("./UiJumpSkin.spec"),
 	Store = require("./Store.spec"),
 	Emblems = require("./Emblems.spec"),
 	UiPerkStrings = require("./UiPerkStrings.spec"),
