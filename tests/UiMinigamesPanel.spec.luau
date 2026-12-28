@@ -129,7 +129,25 @@ return function(t)
 		taps.dune() -- shut: nothing fires, the card stays
 		t.expect(#fired == 0 and card.Visible, "a closed place stays put")
 		taps.afk()
-		t.expect(fired[1] == "afk" and not card.Visible, "fired, card closed")
+		t.expect(
+			fired[1] == "afk" and card.Visible,
+			"fired but the card stays: the GoReply answers it"
+		)
+		local afk = panel.cards.afk
+		t.expect(afk.pending and afk.go.Label.Text == "…", "the Go pends, no silent tap")
+		taps.afk() -- a second tap while pending does nothing
+		t.expect(#fired == 1, "no double-fire")
+		panel.replied({ ok = false, id = "afk", why = "cooldown", left = 3 })
+		t.expect(not afk.pending and afk.go.Label.Text == List.TEXT.go and card.Visible)
+		taps.afk() -- the refusal is answered; a retry pends again
+		t.expect(#fired == 2 and afk.pending ~= nil, "retry pends")
+		for _ = 1, 4 do -- four ticks with no reply clear it, so a lost reply can't stick
+			panel.sync(clock, live)
+		end
+		t.expect(afk.pending == nil and afk.go.Label.Text == List.TEXT.go, "timeout clears")
+		taps.afk()
+		panel.replied({ ok = true, id = "afk" })
+		t.expect(not card.Visible, "an ok reply folds the card")
 		clock += 120
 		tick() -- closed: no refresh
 		t.expect(dune.card.Chip.Label.Text == "Opens in 1:30", "no tick while closed")

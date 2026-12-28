@@ -75,6 +75,23 @@ MinigameSession.TEXT = table.freeze({
 	par = "par %s",
 	star = "★",
 	starDim = "☆", -- the same outline star the lobby and result cards use
+	lockedZone = "Unlock %s first", -- `locked` + unlock: the zone name from Config
+	notify = "Notify", -- the closed toast's RSVP chip (the update board's NotifyMe)
+})
+
+-- The result card's lines (#1760): an outcome title, the NEW BEST stamp, the xp/rank
+-- formats, the reward chips and the two intents — at most 8 words each.
+MinigameSession.RESULT_TEXT = table.freeze({
+	title = "Results",
+	win = "Victory!",
+	lose = "Out of tries",
+	done = "Nice run",
+	newBest = "NEW BEST",
+	xp = "Lv %d · +%s XP",
+	rank = "Friend rank #%d",
+	reward = "+%s %s",
+	again = "Again",
+	leave = "Leave",
 })
 
 -- "Opens in 3:12" for a closed window's seconds, "" for nil.
