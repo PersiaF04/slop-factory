@@ -64,6 +64,12 @@ return function(t)
 			"lit to index"
 		)
 		t.expect(face.Dot3.UIStroke ~= nil, "an ink rim keeps an unlit dot visible")
+		t.expect(
+			face.Dot1.Position.X.Scale < face.Dot2.Position.X.Scale
+				and face.Dot2.Position.X.Scale < face.Dot3.Position.X.Scale,
+			"dots light left to right"
+		)
+		t.expect(math.abs(face.Dot2.Position.X.Scale - 0.5) < 1e-4, "row centred on `of`")
 		m.api.render(nil)
 		t.expect(not root.Visible, "nil hides")
 	end)
