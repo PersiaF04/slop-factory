@@ -163,7 +163,8 @@ function DefenceDressing.dress(rbx: any, parent: any, arena: any?): any
 	end
 
 	-- Chevrons down every route segment, pointing the way the drones walk.
-	for name, colour in { main = C.main, branch = C.branch } do
+	for _, route in { { name = "main", colour = C.main }, { name = "branch", colour = C.branch } } do
+		local name, colour = route.name, route.colour
 		local length = L.length(name)
 		for d = 8, length - 6, DefenceDressing.CHEVRON_STEP do
 			local x, z, hx, hz = L.at(name, d)

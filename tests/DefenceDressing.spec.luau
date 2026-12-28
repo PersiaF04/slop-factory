@@ -3,6 +3,7 @@
 local roblox = require("@lune/roblox")
 local DefenceDressing = require("../templates/simulator/src/server/DefenceDressing")
 local DefenceWorld = require("../templates/simulator/src/server/DefenceWorld")
+local L = require("../templates/simulator/src/shared/DefenceLayout")
 
 local function dressed()
 	local root = roblox.Instance.new("Model")
