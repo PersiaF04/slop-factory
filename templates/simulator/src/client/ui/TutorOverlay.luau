@@ -31,7 +31,7 @@ function TutorOverlay.mount(d: any)
 	d.Fit.apply(root, d.slot)
 	-- The slot's height fits one line; the pill keeps the slot's width but takes a
 	-- fixed height for two wrapped lines, re-asserted on every render.
-	local pill = if d.phone then 54 else 64
+	local pill = if d.phone then 62 else 72
 	root.Size = UDim2.new(root.Size.X.Scale, root.Size.X.Offset, 0, pill) -- device-check: ignore (two lines of tutorial text)
 	local face
 	for i, tone in { "kraft", "paper" } do

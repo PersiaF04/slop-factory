@@ -44,6 +44,12 @@ return function(t)
 		t.expect(root.Visible and line.Text == "Tap when the marker hits centre", "line")
 		t.expect(line.TextWrapped and line.TextScaled, "the line wraps instead of truncating")
 		t.expect(line.TextTruncate == roblox.Enum.TextTruncate.None, "no truncation")
+		-- TextFits needs the layout engine (Studio-only); the spec pins the geometry
+		-- that guarantees it: the line's px height holds two FredokaOne lines at 14.
+		t.expect(
+			root.Size.Y.Offset >= 62 and line.Size.Y.Scale * root.Size.Y.Offset >= 2 * 14 * 1.4,
+			"two wrapped lines fit the pill"
+		)
 		m.api.render(nil)
 		t.expect(not root.Visible, "nil hides")
 	end)
