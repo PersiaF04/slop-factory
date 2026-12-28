@@ -4,6 +4,7 @@
 --
 --   Background  full-bleed (ScreenInsets None): sky and paper, never tappable
 --   HUD         CoreUISafeInsets: counters, menu rail, Train, every tappable control
+--   Topbar      TopbarSafeInsets: the status row right of Roblox's buttons (#1862)
 --   Panels      CoreUISafeInsets: the open menu card, over the HUD
 --   FX          CoreUISafeInsets: coin flights and pops, in the HUD's coordinate space
 --   Transition  full-bleed, on top: zone wipes and cover / uncover
@@ -16,12 +17,15 @@
 
 local Layers = {}
 
-Layers.ORDER = table.freeze({ "Background", "HUD", "Panels", "FX", "Transition" })
+Layers.ORDER = table.freeze({ "Background", "HUD", "Topbar", "Panels", "FX", "Transition" })
 -- Room between layers for a framework ScreenGui to slot in. The HUD stays at DisplayOrder 0,
 -- the default every framework ScreenGui (settings, leaderboard, hints) also uses, so none of
 -- those slips under the HUD; Background sits below it.
 Layers.DISPLAY_STEP = 10
 Layers.FULL_BLEED = table.freeze({ Background = true, Transition = true })
+-- Topbar draws inside the Roblox top bar's strip (right of its buttons); children may hang
+-- below the 58 px strip and still draw — the race row's toast uses that.
+Layers.TOPBAR = table.freeze({ Topbar = true })
 -- Panels (Slots.panel): a share of the safe area, capped by a UISizeConstraint so a card never
 -- sprawls on a tablet or desktop; its ScrollingFrame scrolls on a short landscape phone.
 Layers.PANEL = table.freeze({ scale = 0.92, max = 520 })
@@ -54,6 +58,8 @@ function Layers.new(env: Env): Layers
 		gui.DisplayOrder = (i - 2) * Layers.DISPLAY_STEP -- Background -10, HUD 0, ...
 		if Layers.FULL_BLEED[name] then
 			gui.ScreenInsets = Enum.ScreenInsets.None -- under the top bar and notch too
+		elseif Layers.TOPBAR[name] then
+			gui.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets -- the top bar itself
 		else -- clear of notches, the home bar and the Roblox top bar
 			gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 		end
