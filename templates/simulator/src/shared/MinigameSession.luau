@@ -69,7 +69,7 @@ MinigameSession.TEXT = table.freeze({
 	nopad = "Still being built, try soon",
 	nochar = "Respawning, try again",
 	lockedZone = "Unlock %s first", -- `locked` + unlock: the zone name from Config
-	notify = "Notify me", -- the closed toast's RSVP chip (the update board's NotifyMe)
+	notify = "Notify", -- the closed toast's RSVP chip (the update board's NotifyMe)
 })
 
 -- "Opens in 3:12" for a closed window's seconds, "" for nil.
