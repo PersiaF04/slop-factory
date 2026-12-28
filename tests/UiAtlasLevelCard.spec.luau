@@ -74,6 +74,17 @@ return function(t)
 			v.Row1:FindFirstChild("Disc") and v.Row1.Disc.Rank.Text == "1",
 			"rows wear the board's rank discs"
 		)
+		local edge = v.Row1:FindFirstChildOfClass("UIStroke")
+		t.expect(edge and edge.Color == roblox.Color3.fromHex("#b8722c"), "kraft-brown hairlines")
+		m.api.set(Atlas.level(3, 1), {
+			stars = 0,
+			held = 0,
+			friends = { { name = "You", score = 800, me = true } },
+		})
+		t.expect(
+			v.Row1.BackgroundColor3 == roblox.Color3.fromHex("#f6dc9a"),
+			"the player's own row wears the gold wash"
+		)
 	end)
 	t.test(
 		"Play fires onPlay, the reward previews 3 stars, and fit() covers both phones",
