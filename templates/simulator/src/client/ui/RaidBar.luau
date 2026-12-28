@@ -3,13 +3,15 @@
 -- Sovereign under a steps row (Shields -> Gears -> Core, the done steps ticked, the current
 -- one lit). The progress row tracks the phase: the shields' health bar with a lagging ghost
 -- and a white flash per break, the gears' three cannon gauges, or the core's HP with its
--- "Dive through the rings!" prompt; while carrying a gear-core the party strip steps aside
--- for the carry banner. Built once; bar.set(state) only retextures, bar.clock(left) ticks
--- between syncs.
+-- "Dive through the rings!" prompt. While a beam will sweep the raider's angle within WARN
+-- seconds, a red arc hugs the screen edge it approaches from; while carrying a gear-core the
+-- party strip steps aside for the carry banner. Built once; bar.set(state) only retextures,
+-- bar.clock(left) ticks between syncs.
 local RaidBar = {}
 
 RaidBar.TINT = { "close", "accent", "premium" } -- the fill's token per phase: angrier as it falls
 RaidBar.GHOST = 1.2 -- Hz of the ghost fill's spring, slower than the fill's, so damage lingers
+RaidBar.WARN = 1 -- seconds before a beam sweep the screen-edge arc warns
 
 function RaidBar.mount(d: any)
 	local rbx, Theme, tokens, Hud, motion, phases =
@@ -251,11 +253,60 @@ function RaidBar.mount(d: any)
 		TextColor3 = hex(Theme.textOn(tokens, "accent")),
 	}, carry).ZIndex =
 		8
+	-- the beam arcs: red paper arcs hugging the screen edges, on the layer not the card, so they
+	-- sit at the screen's rim whichever edge the sweep rolls in from
+	local arcs = {}
+	for side, x in { left = 0, right = 1 } do
+		arcs[side] = new("Frame", {
+			Name = `BeamArc{side}`,
+			AnchorPoint = rbx.Vector2.new(x, 0.5),
+			Position = UDim2.new(x, if x == 0 then -10 else 10, 0.5, 0), -- device-check: ignore (the arc hugs the rim)
+			Size = UDim2.new(0, 22, 0.55, 0),
+			BackgroundColor3 = hex(tokens.close),
+			BackgroundTransparency = 0.3,
+			Visible = false,
+			ZIndex = 8,
+		}, d.layer)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0, 11) }, arcs[side])
+	end
 	local bar, last, shown = { party = party }, nil :: any, false
+	-- Which screen edge a beam will reach `angle` from within WARN seconds, or nil: a beam already
+	-- on the raider is no warning, and none arrives later. The beam chasing the angle sweeps in
+	-- from behind it — the left rim; a steeper offset (a raider running into one) reads right.
+	local function warnSide(state: any): string?
+		if state.step ~= "gears" then
+			return nil
+		end
+		local a = state.angle or (d.angle and d.angle())
+		if type(a) ~= "number" then
+			return nil -- no bearing yet (off the deck, or the fortress isn't streamed in)
+		end
+		local players = state.players or 1
+		local t = if state.stepAt
+			then (if d.now then d.now() else 0) - state.stepAt
+			else state.stepT or 0
+		if phases.swept(a, players, t) or not phases.swept(a, players, t + RaidBar.WARN) then
+			return nil
+		end
+		local n = phases.beams(players)
+		for b = 1, n do
+			local hit = math.abs((a - phases.beam(b, n, t + RaidBar.WARN) + 180) % 360 - 180)
+			if hit <= phases.BEAM_WIDTH / 2 then
+				local off = (phases.beam(b, n, t) - a + 540) % 360 - 180
+				return if off < 0 then "left" else "right"
+			end
+		end
+		return nil
+	end
+	local function warn(state: any)
+		local side = shown and warnSide(state) or nil
+		arcs.left.Visible, arcs.right.Visible = side == "left", side == "right"
+	end
 	function bar.clock(left: number)
 		local t, urgent = Hud.clock(left)
 		clock.Text = t
 		chip.BackgroundColor3 = hex(if urgent then tokens.close else tokens.ink)
+		warn(last or {})
 	end
 	function bar.set(state: any)
 		local on = state ~= nil
@@ -276,6 +327,7 @@ function RaidBar.mount(d: any)
 			end
 		end
 		if not on then
+			warn({})
 			last = state
 			return
 		end
@@ -325,7 +377,7 @@ function RaidBar.mount(d: any)
 		local carrying = step == "gears" and state.gears ~= nil and state.gears.carrying == true
 		carry.Visible = carrying
 		party.Visible = not carrying and step ~= "core" -- the dive chip borrows the strip too
-		last = state -- before the clock tick, so hits sees this sync, not the last one
+		last = state -- before the clock tick, so warnSide sees this sync, not the last one
 		bar.clock(state.left or 0)
 	end
 	return bar
