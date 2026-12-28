@@ -112,6 +112,10 @@ end
 -- in the card. A front overlay: it draws only while the player is in the run.
 local defenceBar = slot(0.3, 0.075, 0.5, 0.36, 0.5, 0, 22) -- "Lives 20 · 9999 Breeze" + chips
 defenceBar.text[2], defenceBar.overlay, defenceBar.group = 1, true, "front"
+-- The placement tray (#1611): the bottom row of equipped critter cards over a pad, with the
+-- Place / Cancel chips on touch. A front overlay over the thumb zone while placing.
+local defenceTray = slot(0.86, 0.17, 0.5, 0.985, 0.5, 1, 14) -- "Thunder Ray Lv 3 · 160"
+defenceTray.text[2], defenceTray.overlay, defenceTray.group = 1, true, "front"
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
 local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles it"
 welcome.text[2], welcome.overlay, welcome.group = 6, true, "front"
@@ -212,6 +216,7 @@ return {
 	diveFlare = diveFlare,
 	diveCard = diveCard,
 	defenceBar = defenceBar,
+	defenceTray = defenceTray,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,

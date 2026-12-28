@@ -216,4 +216,12 @@ Defence.TEXT = {
 	lost = "The seam tore loose…",
 }
 
+-- The placement tray's strings (#1611 redesign): the card row over a pad.
+Defence.TEXT.tray = {
+	pick = "Pick a critter",
+	level = "Lv %d · %s",
+	place = "Place",
+	cancel = "Cancel",
+}
+
 return Defence
