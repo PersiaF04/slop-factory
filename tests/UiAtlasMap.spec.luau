@@ -94,7 +94,11 @@ return function(t)
 			end
 		end
 		t.expect(
-			bands >= 1 and tint1 == roblox.Color3.fromHex(AtlasMap.TINTS[1]),
+			bands >= 1
+				and tint1
+					== roblox.Color3.fromHex(
+						Theme.mix(Theme.base[AtlasMap.TINTS[1]], Theme.base.paper, AtlasMap.WASH)
+					),
 			"episode bands show, tinted"
 		)
 	end)

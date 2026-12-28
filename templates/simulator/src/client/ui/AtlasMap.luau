@@ -12,8 +12,10 @@ AtlasMap.NODE = 48 -- the node chip's px size
 AtlasMap.CANVAS = 40 * 1000000 -- one endless-feeling canvas: level 625,000 before it runs out
 AtlasMap.WIDTH = 300 -- px of canvas the string winds across, centred
 AtlasMap.GOLD, AtlasMap.CLOUD, AtlasMap.STORM, AtlasMap.BOSS =
-	"premium", "#eef7ff", "#3a4a6b", "premium" -- token names resolve in mount; the rest are hexes
-AtlasMap.TINTS = table.freeze({ "#9fd6ff", "#a9dcc0", "#f4c98d", "#c9a9ec", "#f0aaa5", "#a9d0f0" })
+	"premium", "paper", "skyDeep", "premium" -- Theme token names, resolved in mount
+-- Episode band tints: token names, each washed WASH of the way to paper so the sky stays light.
+AtlasMap.TINTS = table.freeze({ "sky", "buy", "premium", "kraft", "close", "skyDeep" })
+AtlasMap.WASH = 0.6
 
 AtlasMap.TEXT = table.freeze({ star = "★" })
 
@@ -30,6 +32,11 @@ function AtlasMap.mount(d: any)
 	local tokens, Atlas = d.tokens, d.Atlas
 	local function col(key: string) -- a Theme token name, or a hex passthrough
 		return hex(tokens[key] or key)
+	end
+	local function tint(key: string) -- a band tint: the token washed toward paper
+		return if d.Theme
+			then hex(d.Theme.mix(tokens[key], tokens.paper, AtlasMap.WASH))
+			else col(key)
 	end
 	local Panel = require("./MinigamesPanel") -- its ICONS table maps a minigame id to Icons.ART
 	local function new(class: string, props: { [string]: any }, parent: any): any
@@ -204,7 +211,7 @@ function AtlasMap.mount(d: any)
 			local _, y = spot(e * 15)
 			band.Visible = true
 			band.Position = UDim2.fromOffset(0, y - AtlasMap.GAP / 2) -- device-check: ignore (canvas px)
-			band.BackgroundColor3 = col(AtlasMap.TINTS[(e - 1) % 6 + 1])
+			band.BackgroundColor3 = tint(AtlasMap.TINTS[(e - 1) % 6 + 1])
 		end
 		for i = bi + 1, #bands do
 			bands[i].Visible = false
