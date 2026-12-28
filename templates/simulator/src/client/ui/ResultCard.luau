@@ -90,6 +90,7 @@ function ResultCard.mount(d: any)
 
 	local card, body, close = d.panel(text.title)
 	card.Name, card.Visible = "ResultCard", false
+	card:SetAttribute("OwnArt", true) -- the panel dress() pass leaves the card's own type alone
 	d.Fit.apply(card, d.slot)
 	card.Parent = d.layer
 	new("UIListLayout", {
@@ -103,16 +104,21 @@ function ResultCard.mount(d: any)
 	local starRow = row(body, 2, 64)
 	starRow.Name = "Stars"
 	local stars = {}
+	local starPx = if d.phone then 44 else 56
 	for i = 1, 3 do
-		stars[i] =
-			label(starRow, i, { Name = `Star{i}`, Text = "★", TextTransparency = 0.7 }, "heading")
+		stars[i] = label(starRow, i, {
+			Name = `Star{i}`,
+			Text = "★",
+			TextTransparency = 0.7,
+			Size = UDim2.fromOffset(starPx, starPx), -- a 0-size label draws nothing in Roblox
+		}, "heading")
 		stars[i].TextColor3 = hex("premium") -- gold stars, hero size over the role
-		stars[i].TextSize = if d.phone then 44 else 56
+		stars[i].TextSize = starPx
 	end
-	local scoreRow = row(body, 3, 44)
+	local scoreRow = row(body, 3, if d.phone then 48 else 56)
 	scoreRow.Name = "ScoreRow"
 	local score = label(scoreRow, 1, { Name = "Score", Size = UDim2.fromScale(0.55, 1) }, "number")
-	score.TextSize = if d.phone then 26 else 34 -- second-biggest after the stars
+	score.TextSize = if d.phone then 36 else 48 -- second-biggest after the stars
 	local stamp = label(scoreRow, 2, {
 		Name = "NewBest",
 		BackgroundColor3 = hex("premium"),
@@ -164,6 +170,13 @@ function ResultCard.mount(d: any)
 		end
 	end
 	lay(d.landscape == true)
+	-- The slot-sized card leaves empty bands; it hugs the packed rows instead
+	-- (74 px = the paper panel's header and bottom inset).
+	local packed = 32 + 64 + (if d.phone then 48 else 56) + 30 + 22 + 20 + 56 + 6 * 8
+	if d.landscape then
+		packed = math.max(32 + 64 + 48 + 2 * 8, 30 + 22 + 20 + 56 + 3 * 8)
+	end
+	card.Size = UDim2.new(card.Size.X.Scale, 0, 0, 74 + packed)
 
 	local send: any = { again = function() end, leave = function() end }
 	local function fold()

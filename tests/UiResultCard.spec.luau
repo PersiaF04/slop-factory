@@ -87,6 +87,13 @@ return function(t)
 			end,
 		})
 		t.expect(r.find("Outcome").Text == "Victory!", "win title")
+		t.expect(
+			r.find("Score").TextColor3 == roblox.Color3.fromHex(Theme.base.ink)
+				and r.find("Score"):FindFirstChildOfClass("UIStroke") == nil,
+			"ink text, no stroke, on the paper"
+		)
+		t.expect(r.find("Star1").Size.X.Offset == 44, "stars sized, not 0x0")
+		t.expect(r.card.root:GetAttribute("OwnArt") == true, "the panel dress() leaves it alone")
 		t.expect(r.find("Score").Text == "fmt12480", `counted up, got {r.find("Score").Text}`)
 		t.expect(
 			r.find("Star1").TextTransparency == 0 and r.find("Star2").TextTransparency == 0,
