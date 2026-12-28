@@ -135,6 +135,7 @@ function DefenceRun.new(deps: Deps)
 			d = dist or 0,
 			slow = 0,
 			slowUntil = -1,
+			tunnel = false, -- locate() keeps it true while it walks a covered stretch
 		}
 		locate(run.enemies[id], map)
 		if deps.spawned then
@@ -422,7 +423,7 @@ function DefenceRun.new(deps: Deps)
 			local stats, pack = spec(tower), {}
 			-- High ground: a ledge tower's reach grows (DefenceMaps.rangeBonus) — cloned so
 			-- the shared species table never mutates, and hits sees the bonused range.
-			local reach = table.clone(stats)
+			local reach: any = table.clone(stats)
 			reach.range *= DefenceMaps.rangeBonus(tower.h or 0)
 			for _, enemy in run.enemies do
 				-- a covered drone is untargetable: the hill's bulk hides it until it clears
