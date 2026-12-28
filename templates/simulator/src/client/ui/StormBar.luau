@@ -23,6 +23,7 @@ StormBar.TEXT = table.freeze({
 function StormBar.mount(d: any)
 	local rbx, Theme, tokens = d.rbx, d.Theme, d.tokens
 	local UDim2, Vector2, hex = rbx.UDim2, rbx.Vector2, rbx.Color3.fromHex
+	local s = UDim2.fromScale
 	local UDim = rbx.UDim.new
 	local function new(class: string, props: { [string]: any }, parent: any): any
 		local inst = rbx.Instance.new(class)
@@ -59,20 +60,13 @@ function StormBar.mount(d: any)
 	): any -- a small kraft pill for hit/crit counts
 		local c = new("Frame", {
 			Name = name,
-			Position = UDim2.fromScale(x, 0.78),
+			Position = s(x, 0.78),
 			Size = UDim2.fromScale(0.24, 0.18),
 			BackgroundColor3 = hex(tokens.kraft),
 		}, parent)
 		new("UICorner", { CornerRadius = UDim(0.5, 0) }, c)
 		new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, c)
-		label(
-			name .. "Text",
-			UDim2.fromScale(0, 0),
-			UDim2.fromScale(1, 1),
-			"label",
-			Theme.textOn(tokens, "kraft"),
-			c
-		)
+		label(name .. "Text", s(0, 0), s(1, 1), "label", Theme.textOn(tokens, "kraft"), c)
 		return c
 	end
 	local function clock(secs: number): string -- 0:24, 2:59
@@ -95,7 +89,6 @@ function StormBar.mount(d: any)
 		end
 	end
 	local ink = Theme.textOn(tokens, "paper")
-	local s = UDim2.fromScale
 	-- Warn paint, the fight HUD and the burst card ride three overlays on the card.
 	local function overlay(name: string): any
 		return new("Frame", { Name = name, Size = s(1, 1), BackgroundTransparency = 1 }, card)
@@ -111,7 +104,7 @@ function StormBar.mount(d: any)
 		pips[i] = new("Frame", {
 			Name = `Pip{i}`,
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0.54 + (i - 1) * 0.045, 0, 0.24, 0),
+			Position = s(0.54 + (i - 1) * 0.045, 0.24),
 			Size = UDim2.fromOffset(12, 12), -- device-check: ignore (12 px phase dots)
 			BackgroundColor3 = hex(tokens.ink),
 			BackgroundTransparency = 0.7,
@@ -132,14 +125,14 @@ function StormBar.mount(d: any)
 		BackgroundColor3 = hex(tokens.sky),
 	}, track)
 	new("UICorner", { CornerRadius = UDim(0, Theme.radius.small) }, fill)
-	local hpText = label("Hp", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), "number", ink, track)
+	local hpText = label("Hp", s(0, 0), s(1, 1), "number", ink, track)
 	hpText.ZIndex = 3
 	for i, at in { 2 / 3, 1 / 3 } do -- the phase boundaries
 		new("Frame", {
 			Name = "Notch" .. i,
 			AnchorPoint = Vector2.new(0.5, 0),
 			Size = UDim2.new(0, 2, 1, 0), -- device-check: ignore (a 2px hairline)
-			Position = UDim2.fromScale(at, 0),
+			Position = UDim2.fromScale(at, 0), -- device-check: ignore (a phase notch inside the bar)
 			BackgroundColor3 = hex(tokens.ink),
 			BorderSizePixel = 0,
 			ZIndex = 2,
