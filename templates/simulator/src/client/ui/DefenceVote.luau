@@ -12,7 +12,7 @@ DefenceVote.TEXT = table.freeze({
 
 function DefenceVote.mount(d: any)
 	local rbx, Theme, tokens = d.rbx, d.Theme, d.tokens
-	local UDim2, hex = rbx.UDim2, rbx.Color3.fromHex
+	local UDim2, Vector2, hex = rbx.UDim2, rbx.Vector2, rbx.Color3.fromHex
 	local function new(class: string, props: { [string]: any }, parent: any): any
 		local inst = rbx.Instance.new(class)
 		for k, v in props do
@@ -59,7 +59,7 @@ function DefenceVote.mount(d: any)
 			Text = "",
 		}, card)
 		new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, b)
-		new("UISizeConstraint", { MinSize = rbx.Vector2.new(44, 44) }, b)
+		new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, b)
 		new("TextLabel", {
 			Name = "MapName",
 			Position = UDim2.fromScale(0, 0.08), -- device-check: ignore (a line inside the tile)
