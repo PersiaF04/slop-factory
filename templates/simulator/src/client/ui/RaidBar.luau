@@ -1,9 +1,10 @@
 --!strict
--- The Patchwork raid's boss bar (#1189, #1175, #1756 A3): a paper card naming the Sovereign
--- under a steps row (Shields -> Gears -> Core, the done steps ticked, the current one lit)
--- over its health (RaidSync's shields left) with phase seams, a lagging ghost fill, a white
--- flash per broken shield, a clock chip that turns red in the last 30 s, and `bar.party`
--- (RaidParty's strip). Built once; bar.set(state) only retextures, bar.clock(left) ticks
+-- The Patchwork raid's phase bar (#1189, #1175, #1756 A3): a paper card naming the Iron
+-- Sovereign under a steps row (Shields -> Gears -> Core, the done steps ticked, the current
+-- one lit). The progress row tracks the phase: the shields' health bar with a lagging ghost
+-- and a white flash per break, the gears' three cannon gauges, or the core's HP with its
+-- "Dive through the rings!" prompt; while carrying a gear-core the party strip steps aside
+-- for the carry banner. Built once; bar.set(state) only retextures, bar.clock(left) ticks
 -- between syncs.
 local RaidBar = {}
 
@@ -50,8 +51,7 @@ function RaidBar.mount(d: any)
 	for _, side in { "Left", "Right", "Top", "Bottom" } do
 		pad["Padding" .. side] = rbx.UDim.new(0.05, 0)
 	end
-	-- Row 0: the phase steps — a chip each; once a phase is done its tick takes the word's
-	-- place (the 14 pt word fills the chip; they can't share it).
+	-- Row 0: the phase steps — a chip each, ticked when done, lit while it runs.
 	local steps = {}
 	for i, phase in phases.ORDER do
 		local chip = new("Frame", {
@@ -66,7 +66,8 @@ function RaidBar.mount(d: any)
 			Text = Hud.TEXT.steps[phase],
 			TextColor3 = hex(Theme.textOn(tokens, "kraft")),
 		}, chip)
-		-- a hand-drawn tick: two ink strokes centred on the chip
+		-- a hand-drawn tick: two ink strokes centred on the chip, replacing the word once
+		-- the phase is behind the raid (the 14 pt word fills the chip; they can't share it)
 		local t1 = new("Frame", {
 			Name = "Tick1",
 			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
@@ -106,14 +107,19 @@ function RaidBar.mount(d: any)
 	round(chip, Theme.radius.small)
 	local clock =
 		text("number", { Size = UDim2.fromScale(1, 1), TextColor3 = hex(tokens.chalk) }, chip)
-	-- Row 2: the health bar — an ink track, the ghost, the fill, the seams, the flash, the count.
-	local track = new("Frame", {
-		Name = "Track",
+	-- Row 2: the phase's own progress — the shields' health, the gears' gauges, the core's HP.
+	local progress = new("Frame", {
 		Position = UDim2.fromScale(0, 0.38), -- device-check: ignore (a row inside the slot-placed card)
 		Size = UDim2.fromScale(1, 0.32),
+		BackgroundTransparency = 1,
+	}, card)
+	-- the health / core track — an ink track, the ghost, the fill, the seams, the flash, the count
+	local track = new("Frame", {
+		Name = "Track",
+		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = hex(tokens.ink),
 		ClipsDescendants = true,
-	}, card)
+	}, progress)
 	round(track, Theme.radius.small, Theme.stroke.hairline)
 	local function fillBar(colour: string, z: number, hz: number?): (any, any) -- and its spring
 		local f =
@@ -133,8 +139,9 @@ function RaidBar.mount(d: any)
 		Rotation = 90,
 		Transparency = rbx.NumberSequence.new({ K.new(0, 0), K.new(0.45, 0.1), K.new(1, 0.35) }),
 	}, fill)
+	local seams = {}
 	for _, x in Hud.markers() do
-		new("Frame", {
+		seams[#seams + 1] = new("Frame", {
 			AnchorPoint = rbx.Vector2.new(0.5, 0),
 			Position = UDim2.fromScale(x, 0), -- device-check: ignore (a phase seam along the bar)
 			Size = UDim2.new(0, Theme.stroke.regular, 1, 0),
@@ -149,12 +156,101 @@ function RaidBar.mount(d: any)
 		text("label", { Size = UDim2.fromScale(1, 1), TextColor3 = hex(tokens.chalk) }, track)
 	count.ZIndex = 6
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, count)
-	-- Row 3: the party's strip, filled by client/ui/RaidParty.
+	-- the gears' cannon gauges: a paper cell each — "n/3" in ink on the paper, the fill an
+	-- accent bar inset 2 px inside a small ink track (never a sliver against the cell's edge)
+	local gears = new("Frame", {
+		Name = "Gears",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+	}, progress)
+	local stacked = d.stacked == true
+	local gauges = {}
+	for c = 1, phases.CANNONS do
+		local g = new("Frame", {
+			Name = `Gauge{c}`,
+			Position = UDim2.fromScale((c - 1) * 0.34, 0), -- device-check: ignore (a gauge in the row)
+			Size = UDim2.fromScale(0.32, 1),
+			BackgroundColor3 = hex(tokens.paper),
+		}, gears)
+		round(g, Theme.radius.small, Theme.stroke.hairline)
+		local gtext = text("label", {
+			Position = UDim2.fromScale(if stacked then 0 else 0.04, 0), -- device-check: ignore (the count in the cell)
+			Size = UDim2.fromScale(if stacked then 1 else 0.38, if stacked then 0.56 else 1),
+			TextColor3 = hex(Theme.textOn(tokens, "paper")),
+		}, g)
+		local gtrack = new("Frame", {
+			Name = "Track",
+			Position = if stacked
+				then UDim2.fromScale(0.07, 0.66) -- device-check: ignore (the track under the count)
+				else UDim2.fromScale(0.46, 0.34), -- device-check: ignore (the track beside the count)
+			Size = UDim2.fromScale(if stacked then 0.86 else 0.5, if stacked then 0.28 else 0.32),
+			BackgroundColor3 = hex(tokens.ink),
+			ClipsDescendants = true,
+		}, g)
+		round(gtrack, Theme.radius.small)
+		local inset = new("UIPadding", {}, gtrack) -- the fill's 2 px margin on every side
+		for _, side in { "Left", "Right", "Top", "Bottom" } do
+			inset["Padding" .. side] = rbx.UDim.new(0, 2)
+		end
+		local gfill = new(
+			"Frame",
+			{ Size = UDim2.fromScale(0, 1), BackgroundColor3 = hex(tokens.accent) },
+			gtrack
+		)
+		round(gfill, Theme.radius.small)
+		gauges[c] = { fill = gfill, text = gtext }
+	end
+	-- Row 3: the party's strip, filled by client/ui/RaidParty; it steps aside for the carry
+	-- banner and for the core's dive chip (each phase's one urgent thing takes the zone).
 	local party = new("Frame", {
 		Position = UDim2.fromScale(0, 0.73), -- device-check: ignore (a row inside the slot-placed card)
 		Size = UDim2.fromScale(1, 0.27),
 		BackgroundTransparency = 1,
 	}, card)
+	-- the dive prompt: an accent chip at the card's foot, ink text — accent-on-paper failed
+	-- contrast, and a floating line left the card's bottom third dead while it ran
+	local prompt = new("Frame", {
+		Name = "Prompt",
+		AnchorPoint = rbx.Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.73), -- device-check: ignore (the chip over the strip)
+		Size = UDim2.new(0.92, 0, 0, 30),
+		BackgroundColor3 = hex(tokens.accent),
+		Visible = false,
+		ZIndex = 7,
+	}, card)
+	round(prompt, Theme.radius.small, Theme.stroke.regular)
+	text("label", {
+		Size = UDim2.fromScale(1, 1),
+		Text = Hud.TEXT.dive,
+		TextColor3 = hex(Theme.textOn(tokens, "accent")),
+		ZIndex = 8,
+	}, prompt)
+	-- the carry banner: an accent chip over the party strip while a core is in hand — hauling it
+	-- is the only thing that matters, and it costs walk speed, so the banner says both lines.
+	local carry = new("Frame", {
+		Name = "Carry",
+		AnchorPoint = rbx.Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.71), -- device-check: ignore (the banner over the strip)
+		Size = UDim2.new(0.92, 0, 0, 36),
+		BackgroundColor3 = hex(tokens.accent),
+		Visible = false,
+		ZIndex = 7,
+	}, card)
+	round(carry, Theme.radius.small, Theme.stroke.regular)
+	text("label", {
+		Size = UDim2.fromScale(1, 0.5),
+		Text = Hud.TEXT.carry,
+		TextColor3 = hex(Theme.textOn(tokens, "accent")),
+	}, carry).ZIndex =
+		8
+	text("label", {
+		Position = UDim2.fromScale(0, 0.5), -- device-check: ignore (the banner's second line)
+		Size = UDim2.fromScale(1, 0.5),
+		Text = Hud.TEXT.slow,
+		TextColor3 = hex(Theme.textOn(tokens, "accent")),
+	}, carry).ZIndex =
+		8
 	local bar, last, shown = { party = party }, nil :: any, false
 	function bar.clock(left: number)
 		local t, urgent = Hud.clock(left)
@@ -197,18 +293,40 @@ function RaidBar.mount(d: any)
 			s.chip.BackgroundColor3 = hex(tokens[tone])
 			s.name.TextColor3 = hex(Theme.textOn(tokens, tone))
 		end
-		local hp = Hud.health(state)
-		fill.BackgroundColor3 = hex(tokens[RaidBar.TINT[Hud.phase(hp)]])
-		count.Text = string.format(Hud.TEXT.shields, state.shields or 0, state.total or 0)
-		fillSpring.set(hp)
-		ghostSpring.set(hp)
-		if Hud.hits(last, state) > 0 then -- a shield broke: flash white, bump the count
-			flash.BackgroundTransparency = 0.15
-			motion.tween(flash, "rise", { BackgroundTransparency = 1 })
-			motion.scale(count, "pulse")
+		track.Visible, gears.Visible = step ~= "gears", step == "gears"
+		prompt.Visible = step == "core"
+		if step == "gears" then
+			local g, need = state.gears or {}, phases.cores(state.players or 1)
+			for c, gauge in gauges do
+				local n = g.loaded and g.loaded[c] or 0
+				gauge.fill.Size = UDim2.fromScale(math.clamp(n / need, 0, 1), 1)
+				gauge.text.Text = string.format(Hud.TEXT.shields, n, need)
+			end
+		else
+			local hp = if step == "core" and state.core
+				then math.clamp((state.core.hp or 0) / math.max(state.core.max or 1, 1), 0, 1)
+				else Hud.health(state)
+			for _, s in seams do
+				s.Visible = step == "shields"
+			end
+			fill.BackgroundColor3 =
+				hex(if step == "core" then tokens.premium else tokens[RaidBar.TINT[Hud.phase(hp)]])
+			count.Text = if step == "core" and state.core
+				then string.format(Hud.TEXT.core, state.core.hp or 0, state.core.max or 0)
+				else string.format(Hud.TEXT.shields, state.shields or 0, state.total or 0)
+			fillSpring.set(hp)
+			ghostSpring.set(hp)
+			if step == "shields" and Hud.hits(last, state) > 0 then -- a shield broke: flash and bump
+				flash.BackgroundTransparency = 0.15
+				motion.tween(flash, "rise", { BackgroundTransparency = 1 })
+				motion.scale(count, "pulse")
+			end
 		end
+		local carrying = step == "gears" and state.gears ~= nil and state.gears.carrying == true
+		carry.Visible = carrying
+		party.Visible = not carrying and step ~= "core" -- the dive chip borrows the strip too
+		last = state -- before the clock tick, so hits sees this sync, not the last one
 		bar.clock(state.left or 0)
-		last = state
 	end
 	return bar
 end

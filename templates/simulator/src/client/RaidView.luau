@@ -20,6 +20,7 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 	d.phone, d.layer, d.slot = Device.read().smallScreen, env.layers.get("HUD"), Slots.raidBoss
 	d.win, d.fmt, d.delay = Config.event.raid.win, Rules.abbreviate, task.delay
 	d.phases = require(Sim.RaidPhases)
+	d.stacked = Device.read().preset == "phonePortrait" -- the gauges stack under their counts
 	d.focus = function(button: GuiObject) -- a pad lands on OK
 		if Device.read().gamepad then
 			GuiService.SelectedObject = button
