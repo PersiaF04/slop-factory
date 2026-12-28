@@ -157,7 +157,7 @@ defenceTray.text[2], defenceTray.overlay, defenceTray.group = 1, true, "front"
 -- mid-screen, and the generic tutorial hint pill. Front overlays: one session at a time.
 -- The reply and tutor pills are wide (0.8), so the longest line fits one row: a 0.5-wide pill
 -- truncated "Closed right now · Opens in 3:12" to "Closed..." on a 390 px phone (12-28 capture).
-local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Closed right now · Opens in 3:12"
+local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Opens in 3:12" (the closed tail drops)
 local mgResult = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "NEW BEST 12,480" + stars + rewards
 mgResult.text[2] = 6
 local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D to change lanes"
