@@ -183,6 +183,7 @@ local SPECS = {
 	UiRingHud = require("./UiRingHud.spec"),
 	UiTangleInvite = require("./UiTangleInvite.spec"),
 	UiDiveBand = require("./UiDiveBand.spec"),
+	UiDiveCombo = require("./UiDiveCombo.spec"),
 	DefenceForks = require("./DefenceForks.spec"),
 	CrossRequire = require("./CrossRequire.spec"),
 	Starfall = require("./Starfall.spec"),
