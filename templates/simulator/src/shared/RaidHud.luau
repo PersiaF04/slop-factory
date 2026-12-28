@@ -10,7 +10,7 @@ local RaidHud = {}
 
 -- Player-facing strings (a string table, never a literal in a client).
 RaidHud.TEXT = table.freeze({
-	boss = "The Iron Sovereign",
+	boss = "Sovereign",
 	clock = "%d:%02d",
 	shields = "%d/%d",
 	you = "You",
@@ -21,6 +21,16 @@ RaidHud.TEXT = table.freeze({
 	lostBody = "%d shields left",
 	joinBody = "Tap a shield pad to join the next raid",
 	ok = "OK",
+	-- The Sovereign Raid's phases (#1756 A3): the step names, the gears carry chip and the
+	-- core prompt on the bar, the MVP rows and the practice badge on the end card.
+	steps = table.freeze({ shields = "Shields", gears = "Gears", core = "Core" }),
+	carry = "Carrying a core",
+	slow = "Slow while carrying",
+	core = "Core %d/%d",
+	dive = "Dive through the rings!",
+	stat = "%d %s", -- a phase MVP's count worded by its measure: "212 taps"
+	measure = table.freeze({ taps = "taps", cores = "cores", damage = "damage" }),
+	practice = "Practice",
 })
 
 RaidHud.PHASES = 3 -- the Sovereign's health splits into three phases, a marker at each seam
@@ -87,22 +97,56 @@ function RaidHud.party(top: { Member }?, me: Me?): { Row }
 	return rows
 end
 
+-- The end card's MVP rows (#1756 A3): `state.mvps[phase] = { name, stat, me }` from the server
+-- shaped in phase order, the stat worded by the phase's own measure, number first ("212 taps").
+export type MvpRow = { phase: string, name: string, stat: string, me: boolean }
+
+function RaidHud.mvps(state: any, phases: any): { MvpRow }
+	local rows: { MvpRow } = {}
+	for _, phase in phases.ORDER do
+		local m = state and state.mvps and state.mvps[phase]
+		if m then
+			table.insert(rows, {
+				phase = phase,
+				name = m.name or "?",
+				stat = string.format(
+					RaidHud.TEXT.stat,
+					m.stat or 0,
+					RaidHud.TEXT.measure[phases.MEASURE[phase]]
+				),
+				me = m.me == true,
+			})
+		end
+	end
+	return rows
+end
+
 -- The end card for a finished raid: its title, body and tone ("buy" won, "close" lost), or nil
--- while it runs. `win` is the Static a joined player was paid; `fmt` formats it.
-function RaidHud.card(state: any, win: number, fmt: (number) -> string): { [string]: string }?
+-- while it runs. `win` is the Static a joined player was paid; `fmt` formats it. A practice
+-- raid pays `phases.PRACTICE.reward` of it and says Practice.
+function RaidHud.card(
+	state: any,
+	win: number,
+	fmt: (number) -> string,
+	phases: any?
+): { [string]: any }?
 	local result = state and state.result
 	if result ~= "won" and result ~= "lost" then
 		return nil
 	end
 	local joined = state.me ~= nil and state.me.taps > 0
+	local pay = if state.practice and phases
+		then math.floor(win * phases.PRACTICE.reward + 0.5)
+		else win
 	local body = if not joined
 		then RaidHud.TEXT.joinBody
-		elseif result == "won" then string.format(RaidHud.TEXT.wonBody, fmt(win))
+		elseif result == "won" then string.format(RaidHud.TEXT.wonBody, fmt(pay))
 		else string.format(RaidHud.TEXT.lostBody, state.shields or 0)
 	return {
 		title = if result == "won" then RaidHud.TEXT.won else RaidHud.TEXT.lost,
 		body = body,
 		tone = if result == "won" then "buy" else "close",
+		practice = state.practice == true,
 	}
 end
 
