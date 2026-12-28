@@ -1,0 +1,118 @@
+-- RaceRound (#1862 R2): ready opens a FILL-second lobby, bots fill to RACERS at the
+-- 3-2-1, positions feed the loop, and finishers card through deps.finish.
+local RaceLoop = require("../templates/simulator/src/shared/RaceLoop")
+local RaceRound = require("../templates/simulator/src/server/RaceRound")
+local RaceSync = require("../templates/simulator/src/shared/RaceSync")
+local RaceTrack = require("../templates/simulator/src/shared/RaceTrack")
+local RaceTracks = require("../templates/simulator/src/shared/RaceTracks")
+
+local S, track = RaceTrack, RaceTracks[1]
+
+local function rig()
+	local pushes, speeds, finishes, events, box, lastPos = {}, {}, {}, {}, {}, nil
+	local round = RaceRound.new({
+		S = S,
+		track = track,
+		hub = {
+			begin = function(p)
+				return p ~= "busy"
+			end,
+		},
+		solo = function(p)
+			return p == "new" -- "new" is running its guided first race
+		end,
+		tutorial = function(_, ev)
+			table.insert(events, ev)
+		end,
+		sync = function(lobbyMap, field, phase, extra)
+			local loop = field and field.loop
+			for p in lobbyMap do
+				local more = RaceSync.fields(
+					loop,
+					"meadow",
+					field and #field.racers or 0,
+					loop and loop.racer(p),
+					extra
+				)
+				more.phase = phase
+				table.insert(pushes, more)
+			end
+		end,
+		start = function(lobbyMap)
+			local loop, racers = RaceLoop.new(S, track), {}
+			for p in lobbyMap do
+				table.insert(racers, p)
+				loop.join(p)
+			end
+			while #racers < RaceRound.RACERS do
+				local bot = {}
+				table.insert(racers, bot)
+				loop.join(bot, bot)
+			end
+			box.field = { loop = loop, racers = racers }
+			return box.field
+		end,
+		pos = function(_, r)
+			if r.bot then
+				return lastPos -- the ghost bunches on the player: drafting stays in reach
+			end
+			lastPos = S.checkpoint(track, r.run.next) -- everyone flies the tube each tick
+			return lastPos
+		end,
+		speed = function(p, m)
+			speeds[p] = m
+		end,
+		finish = function(p, run)
+			finishes[p] = run
+			return { place = run.place, time = run.time }
+		end,
+	})
+	return round, pushes, speeds, finishes, events, box
+end
+
+return function(t)
+	t.test("ready fills the lobby, 3-2-1 starts, everyone cards", function()
+		local round, pushes, speeds, finishes = rig()
+		t.expect(round.ready("busy", 0) == false, "the hub vetoes a busy player")
+		t.expect(round.boost("a", 0) == false, "no race, no boost")
+		t.expect(round.ready("a", 0) and round.ready("b", 1), "both ready")
+		t.expect(pushes[1].countdown == RaceRound.FILL, "fill countdown")
+		round.tick(15, 0.1)
+		round.tick(18, 0.1) -- fill → count → racing
+		t.expect(pushes[#pushes].phase == "racing" and pushes[#pushes].of == 4, "bots fill to four")
+		for i = 1, S.CHECKPOINTS * S.LAPS + 2 do
+			round.tick(18 + i * 0.1, 0.1)
+		end
+		t.expect(finishes.a and finishes.b, "both finish")
+		t.expect(pushes[#pushes].result and speeds.a == 1, "the card, the speed reset")
+		round.leave("a")
+	end)
+
+	t.test("a guided first run skips the fill and walks the steps", function()
+		local round, pushes, _, finishes, events, box = rig()
+		t.expect(round.ready("new", 0), "the pad readies the guided run")
+		t.expect(pushes[#pushes].countdown == 0, "the fill is skipped")
+		round.tick(0.1, 0.1)
+		round.tick(3.2, 0.1) -- count → racing
+		t.expect(pushes[#pushes].phase == "racing", "straight to racing")
+		local r = box.field.loop.racer(box.field.racers[2])
+		r.run.lap, r.run.next = 3, 1 -- the ghost leads, so drafting stays in reach
+		for i = 1, 12 do
+			round.tick(3.2 + i * 0.1, 0.1)
+		end
+		local seen = {}
+		for _, e in events do
+			seen[e] = true
+		end
+		t.expect(seen.steer and seen.ring and seen.draft, "steer, ring and draft reported")
+		t.expect(round.boost("new", 6) and events[#events] == "boost", "a spend reports")
+		for i = 13, S.CHECKPOINTS * S.LAPS + 6 do
+			round.tick(3.2 + i * 0.1, 0.1)
+		end
+		local toldFinish = false
+		for _, e in events do
+			toldFinish = toldFinish or e == "finish"
+		end
+		t.expect(finishes.new and toldFinish, "the line reports finish and cards")
+	end)
+end

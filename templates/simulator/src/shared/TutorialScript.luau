@@ -30,10 +30,11 @@ TutorialScript.STEPS = table.freeze({
 		S("win", "Win the duel to take Breeze", nil, "finish"),
 	},
 	race = {
-		S("pad", "Wait on the race pad", "RacePad", "start"),
-		S("lane", "Swipe or press A, D to change lanes", nil, "lane"),
-		S("boost", "Grab the gust arrows to boost", nil, "boost"),
-		S("finish", "Cross the finish line first", nil, "finish"),
+		S("steer", "Lean to steer", nil, "steer"),
+		S("ring", "Fly the rings", nil, "ring"),
+		S("boost", "Tap to boost", "raceBoost", "boost"),
+		S("draft", "Follow a kite to draft", nil, "draft"),
+		S("finish", "Race the ghost to the line", nil, "finish"),
 	},
 	pinata = {
 		S("hit", "Tap the storm to smash it", "StormPinata", "hit"),

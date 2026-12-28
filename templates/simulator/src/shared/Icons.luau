@@ -196,6 +196,20 @@ Icons.ART = {
 		p(0.5, 0.48, 0.2, 0.2, 45, "accent"),
 		p(0.5, 0.48, 0.03, 0.26, 0, "paper"),
 	}),
+	-- The Go reply toast's reasons (#1759): a padlock for `locked`, a mallet for `nopad`.
+	padlock = art("skyDeep", { -- a paper padlock: squared shackle over a paper body
+		p(0.36, 0.32, 0.09, 0.3, 0, "ink", true),
+		p(0.64, 0.32, 0.09, 0.3, 0, "ink", true),
+		p(0.5, 0.21, 0.36, 0.1, 0, "ink", true),
+		p(0.5, 0.62, 0.52, 0.44, 0, "paper", true),
+		p(0.5, 0.58, 0.12, 0.12, 0, "accent", true),
+		p(0.5, 0.71, 0.05, 0.12, 0, "accent", true),
+	}),
+	hammer = art("buy", { -- a paper mallet: an ink head on a tilted handle
+		p(0.42, 0.6, 0.1, 0.56, 45, "premium", true),
+		p(0.64, 0.32, 0.48, 0.28, 45, "ink", true),
+		p(0.64, 0.32, 0.38, 0.18, 45, "paper", true),
+	}),
 } :: { [string]: Art }
 
 -- The icon for a Config currency name; one the set doesn't draw is the stamped coin.

@@ -42,6 +42,9 @@ local function fakeRbx()
 		lookAt = function(eye, target)
 			return setmetatable({ "look", eye, target }, cf)
 		end,
+		Angles = function(x, y, z)
+			return setmetatable({ "angles", x, y, z }, cf)
+		end,
 	}
 	rbx.UDim2 = {
 		new = function(a, b, c, d)
@@ -131,5 +134,74 @@ return function(t)
 			end
 		end
 		t.expect(reEnabled == 1, "the freed bar serves the mite")
+	end)
+
+	t.test(
+		"a shipped critter mesh replaces the parts, feet on the seam, bar over its head",
+		function()
+			local rbx = fakeRbx()
+			local mesh = { Size = { X = 2, Y = 2.5, Z = 3 } }
+			function mesh:Clone()
+				return rbx.Instance.new("MeshPart")
+			end
+			local template = {}
+			function template:FindFirstChildWhichIsA(class: string)
+				return if class == "BasePart" then mesh else nil
+			end
+			local models = {}
+			function models:FindFirstChild(name: string)
+				return if name == "scout" or name == "glider" then template else nil
+			end
+			for typeId, look in DefenceDrones.LOOK do
+				t.expect(
+					type(look.height) == "number" and look.height > 0,
+					`{typeId} has a mesh height`
+				)
+			end
+			local scout = DefenceDrones.LOOK.scout
+			local body = DefenceDrones.build(scout, rbx, "scout", models)
+			t.expect(
+				#body.parts == 1 and body.parts[1].part.ClassName == "MeshPart",
+				"one mesh part"
+			)
+			local size = body.parts[1].part.Size
+			t.expect(math.abs(size[2] - scout.height) < 1e-6, "scaled to the look's height")
+			t.expect(math.abs(size[1] / size[3] - 2 / 3) < 1e-6, "proportions kept")
+			local lift = body.parts[1].offset.root -- CFrame.new(0, dy, 0) before the turn
+			t.expect(lift[3] + scout.lift == scout.height / 2, "feet on the seam")
+			t.expect(body.barY == scout.height / 2 + 1, "bar just over the head")
+			local glider = DefenceDrones.build(DefenceDrones.LOOK.glider, rbx, "glider", models)
+			t.expect(glider.parts[1].offset.root[3] == 0, "a flier keeps its lift")
+			local plated = DefenceDrones.build(DefenceDrones.LOOK.plated, rbx, "plated", models)
+			t.expect(
+				#plated.parts == #DefenceDrones.LOOK.plated.parts,
+				"no mesh shipped: the parts"
+			)
+			t.expect(plated.barY == DefenceDrones.LOOK.plated.bar, "and the parts' bar")
+		end
+	)
+
+	t.test("drones march on the arena where it was built, not the world origin", function()
+		local rbx = fakeRbx()
+		local look = DefenceDrones.LOOK.scout
+		local bare = DefenceDrones.frame(look, DefenceLayout, rbx, "main", 10)
+		t.expect(bare[1] == "look", "no origin: the plateau-local frame")
+		local pivot = rbx.CFrame.new(160, 98, -180)
+		local placed = DefenceDrones.frame(look, DefenceLayout, rbx, "main", 10, pivot)
+		t.expect(placed.root == pivot and placed.offset[1] == "look", "the arena pivot carries it")
+		local seen = {}
+		local drones = DefenceDrones.mount({}, {
+			rbx = rbx,
+			parent = rbx.Instance.new("Folder"),
+			layout = DefenceLayout,
+			origin = function()
+				return pivot
+			end,
+			bulkMove = function(_, cframes)
+				seen = cframes
+			end,
+		})
+		drones.render({ enemies = { { id = 1, typeId = "mite", d = 5, hp = 2, maxHp = 2 } } })
+		t.expect(seen[1].root.root == pivot, "render moves bodies under the pivot")
 	end)
 end

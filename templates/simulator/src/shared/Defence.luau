@@ -130,11 +130,12 @@ function Defence.towerDps(towerId: string, level: number, rarityBonus: number): 
 	return tower.dps * (1 + 0.1 * math.max(level - 1, 0)) * (1 + rarityBonus)
 end
 
--- One volley from a tower: which drones in `pack` take it and for how much. `pack` entries
+-- One volley from a tower (its id, or a species table such as DefenceForks.tower gives): which
+-- drones in `pack` take it and for how much. `pack` entries
 -- carry `dist` (studs from the tower), `flying`, and for splash maths `fromTarget` (studs
 -- from the struck drone). Returns `{ { enemy, damage, slow? } }` in strike order.
-function Defence.hits(towerId: string, target: any, pack: { any }): { any }
-	local tower = Defence.TOWERS[towerId]
+function Defence.hits(towerOrId: string | { [string]: any }, target: any, pack: { any }): { any }
+	local tower: any = if type(towerOrId) == "string" then Defence.TOWERS[towerOrId] else towerOrId
 	if not tower or (target.flying and not tower.air) then
 		return {}
 	end
