@@ -1,0 +1,114 @@
+--!strict
+-- MinigameHub (#1756 C5): the session server every minigame reports through. A game calls
+-- begin(player, id) when a player joins a run, phase() as it moves (intro, tutorial, play),
+-- finish() with the run's score; the hub sets and clears the `Minigame` attribute (the tour,
+-- toasts and nudges yield to it), pushes Sync and Result to that player, records stats and
+-- XP into the save (shared/MinigameStats), pays the run's rewards, raises the weekly board,
+-- and routes the result card's Again / Leave. Deps keep it Lune-testable.
+local MinigameHub = {}
+
+export type Spec = {
+	stars: { number }?, -- the score thresholds for 1, 2, 3 stars
+	again: ((player: any) -> ())?, -- start another run (the card's Again)
+	leave: ((player: any) -> ())?, -- the game's own cleanup when a player leaves its session
+}
+export type Deps = {
+	session: any, -- shared/MinigameSession
+	stats: any, -- shared/MinigameStats
+	data: (player: any) -> any?, -- saves.get
+	push: (player: any, kind: string, payload: any) -> (), -- "sync" | "result" to that client
+	pay: ((player: any, data: any, reward: any) -> ())?, -- one Reward through the economy
+	board: ((id: string, week: number) -> any?)?, -- the weekly board (framework Leaderboards)
+	defer: ((fn: () -> ()) -> ())?, -- task.spawn: board writes yield
+	now: () -> number, -- os.time
+}
+
+function MinigameHub.new(deps: Deps)
+	local S = deps.session
+	local specs: { [string]: Spec } = {}
+	local at: { [any]: { id: string, phase: string } } = {}
+	local api = {}
+
+	local function sync(player: any, id: string, phase: string, extra: { [string]: any }?)
+		local payload: { [string]: any } = { id = id, phase = phase }
+		local more: { [string]: any } = extra or {}
+		for k, v in more do
+			payload[k] = v
+		end
+		deps.push(player, "sync", payload)
+	end
+
+	-- A game lists itself once, with its stars and its Again / Leave handlers.
+	function api.register(id: string, spec: Spec)
+		specs[id] = spec
+	end
+
+	-- The player joins a run of `id`: false when they're already in another one.
+	function api.begin(player: any, id: string, phase: string?): boolean
+		local busy = S.active(player)
+		if busy and busy ~= id then
+			return false
+		end
+		S.enter(player, id)
+		at[player] = { id = id, phase = phase or "intro" }
+		sync(player, id, at[player].phase)
+		return true
+	end
+
+	-- A phase change (with `left`, `step` or `hud` riding along) for a player in `id`.
+	function api.phase(player: any, id: string, phase: string, extra: { [string]: any }?)
+		local cur = at[player]
+		if cur and cur.id == id then
+			cur.phase = phase
+			sync(player, id, phase, extra)
+		end
+	end
+
+	-- The run's end: stats, XP, rewards and the weekly board, then the result card.
+	function api.finish(
+		player: any,
+		id: string,
+		run: { score: number, outcome: string?, rewards: { any }? }
+	): any?
+		local cur, data = at[player], deps.data(player)
+		if not (cur and cur.id == id and data) then
+			return nil
+		end
+		local spec = specs[id] or {}
+		local result = deps.stats.record(
+			data,
+			{ id = id, score = run.score, outcome = run.outcome, spec = spec },
+			deps.now()
+		)
+		result.rewards = run.rewards or {}
+		for _, reward in result.rewards do
+			if deps.pay then
+				deps.pay(player, data, reward)
+			end
+		end
+		local board = deps.board and deps.board(id, deps.stats.week(deps.now()))
+		if board and result.score > 0 then
+			local write = function()
+				board.raise(player.UserId, result.score)
+			end
+			if deps.defer then
+				deps.defer(write)
+			else
+				write()
+			end
+		end
+		cur.phase = "result"
+		sync(player, id, "result")
+		deps.push(player, "result", result)
+		return result
+	end
+
+	-- PlayerRemoving: forget them without pushing to a client that's gone.
+	function api.drop(player: any)
+		at[player] = nil
+	end
+
+	return api
+end
+
+return table.freeze(MinigameHub)
