@@ -257,6 +257,7 @@ return {
 	mgReply = mgReply,
 	mgResult = mgResult,
 	mgTutor = mgTutor,
+	mgRing = mgRing,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,
