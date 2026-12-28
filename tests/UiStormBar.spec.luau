@@ -116,7 +116,12 @@ return function(t)
 		api.render({ result = { rank = 3, players = 12, crits = 9, orbs = orbs } })
 		local res = api.root.Card.Result
 		t.expect(res.Visible and not card.Visible, "card replaces the bar")
-		t.expect(res.Rank.Text == "#3" and res.Row.Orbs.Text == `+{orbs}`, "rank + orbs")
+		t.expect(res.Rank.Text == "#3" and res.Row.Orbs.Text == `+{orbs} orbs`, "rank + orbs")
+		t.expect(
+			res.Row.Orbs.AutomaticSize == roblox.Enum.AutomaticSize.X
+				and res.Row.UIListLayout.Padding.Offset <= 6,
+			"the orb hugs its count"
+		)
 		t.expect(res.Row.Orb ~= nil and res.Line.Text == "of 12 · 9 crits", "icon + line")
 		t.expect(
 			res.Rank.TextXAlignment == roblox.Enum.TextXAlignment.Center
