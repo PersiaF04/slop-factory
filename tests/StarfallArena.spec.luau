@@ -46,7 +46,9 @@ return function(t)
 		local template = {
 			Clone = function()
 				return {
-					PivotTo = function(_, at)
+					PivotTo = function(self, at)
+						-- the floor's centre is the pivot before the move, not the bounding box's
+						assert(self.WorldPivot and self.WorldPivot.p[2] == 0, "pivot first")
 						pivot = at
 					end,
 				}

@@ -2158,7 +2158,12 @@ local starfall = (function()
 	task.spawn(function()
 		local back = bowl:GetPivot() * CFrame.new(table.unpack(Arena.SPAWN)) + Vector3.new(0, 4, 0)
 		while true do
-			round.tick(clock())
+			-- A round's finish reaches DataStores (the weekly board): one failure must not end
+			-- every later round on this server, so a failed tick warns and the loop goes on.
+			local ok, err = pcall(round.tick, clock())
+			if not ok then
+				warn("Starfall tick:", err)
+			end
 			for _, player in Players:GetPlayers() do -- off the island mid-round: back on the spawn
 				local root = player.Character and player.Character.PrimaryPart
 				if
