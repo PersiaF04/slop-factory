@@ -1,7 +1,7 @@
 --!strict
 -- Critter Defence wiring (#1611 Part 2d): mounts the shared run when the spec's
 -- `minigames.defence` block exists, pushes DefenceSync each sim tick, and takes the three
--- intents — DefenceJoin, DefencePlace {uid, dist} and DefenceNextWave. The server resolves
+-- intents — DefenceJoin, DefencePlace {uid, pad} and DefenceNextWave. The server resolves
 -- the uid to the owned, equipped critter (never the client's claimed stats) and pays
 -- run rewards through the economy: Breeze by wave held, a banked egg ticket at each
 -- milestone, the spec's title for clearing the tuned set.
@@ -100,18 +100,18 @@ function DefenceServer.start(ctx: any)
 			sync:FireClient(player, api.state())
 		end
 	end)
-	ctx.remote("DefencePlace", { "string(0,16)", "number(0,460)" }, function(player, data, uid, d)
+	ctx.remote("DefencePlace", { "string(0,16)", "integer(1,12)" }, function(player, data, uid, pad)
 		local item = data.inventory and data.inventory[uid]
 		if not item or not item.equipped or ctx.held(player, uid) then
 			return -- owned, equipped and not promised to an open trade
 		end
 		local towerId, level, bonus = DefenceServer.critter(item, ctx.inventory.collection)
-		if towerId and api.place(player, towerId, d, level, bonus, uid) then
+		if towerId and api.place(player, towerId, pad, level, bonus, uid) then
 			local rgb = DefenceWorld.HUES[towerId]
 			local stand = Instance.new("Part")
 			stand.Name, stand.Anchored, stand.Size =
 				`DefenceTower_{uid}`, true, Vector3.new(4, 6, 4)
-			stand.CFrame = CFrame.new(DefenceWorld.spot(ctx.rbx, d) + Vector3.new(0, 3, 0))
+			stand.CFrame = world.pads[pad].CFrame + Vector3.new(0, 3 + DefenceWorld.PAD_RISE / 2, 0)
 			stand.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 			stand.Parent = world.arena
 		end
