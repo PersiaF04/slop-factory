@@ -122,4 +122,141 @@ function DefencePlacement.new(d: any, pads: { any })
 	return c
 end
 
+-- The pad id a world part reports, or nil for any other part. The arena builds
+-- BuildPad<N> slabs (DefenceWorld, with a PadId attribute the mount reads first);
+-- the layout contract names them DefencePad<N>, so accept both. The lone
+-- "DefencePad" join slab has no digits and never matches.
+function DefencePlacement.padId(name: string): number?
+	return tonumber(
+		string.match(name, "^BuildPad(%d+)$") or string.match(name, "^DefencePad(%d+)$")
+	)
+end
+
+-- The Roblox mount: inventory + run sync, pads off the arena pivot, ghost critter and
+-- range ring parts, character step polling and pad taps from the overview camera.
+function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Instance)
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local Sim, Framework = ReplicatedStorage.Simulator, ReplicatedStorage.Framework
+	local Theme: any, Slots, Config = require(Sim.Theme), require(Sim.Slots), require(Sim.Config)
+	local Defence, Layout, Plates, Rules =
+		require(Sim.Defence),
+		require(Sim.DefenceLayout),
+		require(Sim.CritterPlates),
+		require(Sim.Rules)
+	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
+	local rbx, me = env.rbx, game:GetService("Players").LocalPlayer
+	local tray = require(script.Parent.ui.DefenceTray).mount({
+		rbx = rbx,
+		Theme = Theme,
+		tokens = Theme.base,
+		phone = Device.read().smallScreen,
+		touch = Device.read().touch,
+		Fit = Fit,
+		slot = Slots.defenceTray,
+		layer = env.layers.get("HUD"),
+		text = Defence.TEXT.tray,
+		tap = function(button: any, fn: () -> ())
+			button.Activated:Connect(fn)
+		end,
+	})
+	local place: RemoteEvent = remotes:WaitForChild("DefencePlace") :: RemoteEvent
+	local arena = function()
+		return workspaceRoot:FindFirstChild("DefenceArena", true) :: PVInstance?
+	end
+	-- A pad's plateau-local x, z in world studs: the arena pivot carries the island.
+	local function worldPos(pad: any): any
+		local a = arena()
+		return a and a:GetPivot() * Vector3.new(pad.x, 0, pad.z)
+	end
+	local ghostModel: any, ring: any = nil, nil
+	local function ghost(pad: any, card: any, ok: boolean?)
+		if ring then
+			ring:Destroy()
+			ring = nil
+		end
+		if ghostModel then
+			ghostModel:Destroy()
+			ghostModel = nil
+		end
+		if not (pad and card) then
+			return
+		end
+		local pos = worldPos(pad)
+		if not pos then
+			return
+		end
+		local meshes = ReplicatedStorage:FindFirstChild("PetMeshes")
+		local src = meshes and meshes:FindFirstChild(card.id)
+		if src then
+			ghostModel = src:Clone()
+			for _, g in ghostModel:GetDescendants() do
+				if g:IsA("BasePart") then
+					g.Transparency, g.CanCollide = 0.5, false
+				end
+			end
+			ghostModel:PivotTo(CFrame.new(pos + Vector3.new(0, 2, 0)))
+			ghostModel.Parent = workspaceRoot
+		end
+		local range = Defence.TOWERS[card.id].range
+		ring = Instance.new("Part")
+		ring.Name, ring.Anchored, ring.CanCollide, ring.Transparency =
+			"DefenceRange", true, false, 0.7
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Size = Vector3.new(0.2, range * 2, range * 2)
+		ring.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
+		ring.Color = if ok then Color3.fromRGB(120, 220, 120) else Color3.fromRGB(230, 90, 90)
+		ring.Parent = workspaceRoot
+	end
+	local c = DefencePlacement.new({
+		tray = tray,
+		fx = {
+			pet = function(id: string)
+				return Rules.pet(Config, id)
+			end,
+			level = Plates.level,
+			cost = Defence.placementCost,
+			towers = Defence.TOWERS,
+		},
+		send = function(uid: string, padId: number)
+			place:FireServer(uid, padId)
+		end,
+		ghost = ghost,
+	}, Layout.PADS)
+	local inv: RemoteEvent = remotes:WaitForChild("InventorySync") :: RemoteEvent
+	local run: RemoteEvent = remotes:WaitForChild("DefenceSync") :: RemoteEvent
+	inv.OnClientEvent:Connect(c.setItems)
+	run.OnClientEvent:Connect(c.setState)
+	game:GetService("RunService").Heartbeat:Connect(function()
+		local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+		local a = root and arena()
+		if a then
+			local localPos = a:GetPivot():PointToObjectSpace(root.Position)
+			c.step(localPos.X, localPos.Z)
+		end
+	end)
+	local uis, camera = game:GetService("UserInputService"), workspace.CurrentCamera
+	uis.TouchTapInWorld:Connect(function(pos: Vector2, processed: boolean)
+		if processed or not camera then
+			return
+		end
+		local a = arena()
+		local unit = camera:ScreenPointToRay(pos.X, pos.Y)
+		local hit = a
+			and (workspaceRoot :: Workspace):Raycast(
+				unit.Origin,
+				unit.Direction * 500,
+				RaycastParams.new()
+			)
+		local inst = hit and hit.Instance
+		local attr = inst and inst:GetAttribute("PadId")
+		local id = if type(attr) == "number"
+			then attr
+			else inst and DefencePlacement.padId(inst.Name)
+		if id then
+			c.tap(id)
+		end
+	end)
+	return c
+end
+
 return DefencePlacement

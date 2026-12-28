@@ -98,4 +98,11 @@ return function(t)
 			t.expect(shown() == nil, "✕ bails")
 		end
 	)
+	t.test("pad parts report their id; anything else is nil", function()
+		t.expect(DefencePlacement.padId("BuildPad7") == 7, "arena build pad → 7")
+		t.expect(DefencePlacement.padId("DefencePad7") == 7, "contract pad name → 7")
+		t.expect(DefencePlacement.padId("DefencePad") == nil, "join slab → nil")
+		t.expect(DefencePlacement.padId("DefenceArena") == nil, "arena → nil")
+		t.expect(DefencePlacement.padId("Baseplate") == nil, "ground → nil")
+	end)
 end
