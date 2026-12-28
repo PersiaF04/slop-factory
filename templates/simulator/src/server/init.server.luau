@@ -74,7 +74,6 @@ local Rush = require(script.Rush)
 local Pinata = require(script.Pinata)
 local Rings = require(script.Rings)
 local SkyRings = require(ReplicatedStorage.Simulator.SkyRings)
-local Race = require(script.Race)
 local Tangle = require(script.Tangle)
 local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 local Catch = require(script.Catch)
@@ -2062,6 +2061,125 @@ local tutorials = (function()
 end)()
 Players.PlayerRemoving:Connect(tutorials.leave)
 
+-- MinigameHub (#1756 C5): every minigame's session, result card and weekly board. Games take
+-- the hub in their deps; the result card's Again / Leave come back on MinigameIntent.
+local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it in their deps
+	local syncEvent, resultEvent = Instance.new("RemoteEvent"), Instance.new("RemoteEvent")
+	syncEvent.Name, syncEvent.Parent = "MinigameSync", remotes
+	resultEvent.Name, resultEvent.Parent = "MinigameResult", remotes
+	local weekly: { [string]: any } = {}
+	local hub = require(script.MinigameHub).new({
+		session = require(ReplicatedStorage.Simulator.MinigameSession),
+		stats = require(ReplicatedStorage.Simulator.MinigameStats),
+		data = saves.get,
+		push = function(player, kind, payload)
+			(if kind == "result" then resultEvent else syncEvent):FireClient(player, payload)
+		end,
+		pay = function(player, data, reward)
+			if reward.currency and (reward.amount or 0) > 0 then -- item rewards ride their game's grant
+				economy:apply(
+					player,
+					data,
+					{ currency = reward.currency, amount = reward.amount, reason = "minigame" }
+				)
+			end
+		end,
+		board = function(id, week) -- one OrderedDataStore a game a week: no reset job needed
+			local key = `{id}_W{week}`
+			weekly[key] = weekly[key]
+				or Leaderboards.new(
+					DataStoreService:GetOrderedDataStore(`{Config.name}_MG_{key}`),
+					{
+						pageSize = 5,
+						maxPages = 1,
+						ttl = 60,
+						now = os.clock,
+					}
+				)
+			return weekly[key]
+		end,
+		defer = function(fn)
+			task.spawn(fn)
+		end,
+		now = os.time,
+	})
+	remote("MinigameIntent", { "string(1,8)" }, function(player, _, what)
+		hub.intent(player, what)
+	end)
+	Players.PlayerRemoving:Connect(hub.drop)
+	return hub
+end)()
+
+-- Starfall Catch (#1807): Go lands on the Starfall Bowl's moon-gate pad and starts a round on
+-- the hub; the client draws drops from the seed and claims catches on MinigameCatch, which the
+-- round checks against the schedule and the player's position in bowl space.
+local starfall = (function()
+	local template = ReplicatedStorage:FindFirstChild("StarfallArena")
+	if not (template and template:FindFirstChild("Bowl") and Rules.minigames(Config).gust) then
+		return nil
+	end
+	local Arena = require(script.StarfallArena)
+	local bowl = Arena.build(
+		{ Vector3 = Vector3, CFrame = CFrame, Enum = Enum, Instance = Instance },
+		template.Bowl,
+		workspace
+	)
+	local pivot, clock = bowl:GetPivot(), function()
+		return workspace:GetServerTimeNow()
+	end
+	local round = require(script.StarfallRound).new({
+		Starfall = require(ReplicatedStorage.Simulator.Starfall),
+		hub = _minigameHub,
+		where = function(player)
+			local root = player.Character and player.Character.PrimaryPart
+			return if root then Arena.local_(pivot, root.Position) else nil
+		end,
+		touch = function(player)
+			return player:GetAttribute("Touch") == true
+		end,
+		currency = Config.train.currency,
+		seed = function()
+			return Random.new():NextInteger(1, 2 ^ 30)
+		end,
+		now = clock,
+		exit = function(player) -- back to the train pad on the plaza
+			local home = markers() and markers().cframe("TrainPad")
+			if home and player.Character then
+				player.Character:PivotTo(home + Vector3.new(0, 5, 0))
+			end
+		end,
+	})
+	remote("MinigameCatch", { "integer(1,999)" }, function(player, _, i)
+		round.claim(player, i, clock())
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		round.leave(player)
+	end)
+	task.spawn(function()
+		local back = bowl:GetPivot() * CFrame.new(table.unpack(Arena.SPAWN)) + Vector3.new(0, 4, 0)
+		while true do
+			-- A round's finish reaches DataStores (the weekly board): one failure must not end
+			-- every later round on this server, so a failed tick warns and the loop goes on.
+			local ok, err = pcall(round.tick, clock())
+			if not ok then
+				warn("Starfall tick:", err)
+			end
+			for _, player in Players:GetPlayers() do -- off the island mid-round: back on the spawn
+				local root = player.Character and player.Character.PrimaryPart
+				if
+					root
+					and _minigameHub.current(player)
+					and Arena.fell(Arena.local_(pivot, root.Position))
+				then
+					player.Character:PivotTo(back)
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+	return { start = round.start, now = clock }
+end)()
+
 -- Critter Defence (#1611): one shared run; DefenceServer wires the remotes and DefenceSync.
 if Rules.minigames(Config).defence then
 	require(script.DefenceServer).start({
@@ -2133,57 +2251,165 @@ task.spawn(function()
 			end))
 		end
 	end
-end)
-
--- Kite Race (#888): stand on the neon pad while the lobby is open to join the next round;
--- steering intents are clamped by Race, and progress, hits and the Gems podium stay
--- server-owned. RaceSync pushes phase, countdown, your run and the board for the HUD.
-if Rules.minigames(Config).race then
-	local raceSync = Instance.new("RemoteEvent")
-	raceSync.Name, raceSync.Parent = "RaceSync", remotes
-	local games = world.root:FindFirstChild("Minigames")
-	if not games then
-		games = Instance.new("Model")
-		games.Name, games.Parent = "Minigames", world.root
-	end
-	local course = World.race(Config, MapKit, rbx, games)
-	course.model:PivotTo(arcade * course.model:GetPivot())
-	course.origin = arcade * course.origin
-	local prizes = Rules.racePrizes(Config)
-	local race = Race.new(Config, Rules, course, {
-		publish = function(player, state)
-			raceSync:FireClient(player, state)
-		end,
-		pay = function(player, place)
-			local data = saves.get(player)
-			if data then
-				economy:apply(player, data, {
-					currency = prizes.currency,
-					amount = prizes.prizes[place],
-					reason = "Gameplay",
+end);
+(function() -- the IIFE keeps this block's locals out of the chunk's register budget
+	-- Kite Race (#1756 R2, #1862): the pad is Ready — a 15 s lobby, bots fill to four, the
+	-- 3-2-1 starts the run on the first track's tube. RaceLoop owns progress/draft/meter,
+	-- RaceBoost spends a burst through the round, RaceSpeed attributes carry the glide
+	-- multiplier, and finishers place for gems plus the track's best-time ghost. The sync
+	-- rides MinigameHub (id "race") for the R3 HUD modules and the card's Again / Leave.
+	local RaceBot = require(ReplicatedStorage.Simulator.RaceBot)
+	local RaceLoop = require(ReplicatedStorage.Simulator.RaceLoop)
+	local RaceGhost = require(ReplicatedStorage.Simulator.RaceGhost)
+	local RaceSync = require(ReplicatedStorage.Simulator.RaceSync)
+	local RaceTrack = require(ReplicatedStorage.Simulator.RaceTrack)
+	local RaceTracks = require(ReplicatedStorage.Simulator.RaceTracks)
+	local RaceRound = require(script.RaceRound)
+	if Rules.minigames(Config).race then
+		local games = world.root:FindFirstChild("Minigames")
+		if not games then
+			games = Instance.new("Model")
+			games.Name, games.Parent = "Minigames", world.root
+		end
+		local course = World.race(Config, MapKit, rbx, games)
+		course.model:PivotTo(arcade * course.model:GetPivot())
+		course.origin = arcade * course.origin
+		local track = table.clone(RaceTracks[1])
+		track.points = {}
+		for i, p in RaceTracks[1].points do
+			-- RaceTracks points are { x, y, z } tables (RaceTrack's maths), not Vector3s
+			local w = course.origin * Vector3.new(p.x, p.y, p.z)
+			track.points[i] = { x = w.X, y = w.Y, z = w.Z }
+		end
+		local len = RaceTrack.length(track)
+		local prizes = Rules.racePrizes(Config)
+		local seeded = Random.new(math.floor(os.clock() * 1000))
+		local roll = function()
+			return seeded:NextNumber()
+		end
+		local lastM: { [Player]: number } = {} -- RaceSpeed attribute dedup (10 Hz writes otherwise)
+		local round = RaceRound.new({
+			S = RaceTrack,
+			track = track,
+			hub = _minigameHub,
+			start = function(lobby) -- join readied players, top the field up with seeded bots
+				local loop, racers = RaceLoop.new(RaceTrack, track), {}
+				for player in lobby do
+					table.insert(racers, player)
+					loop.join(player)
+				end
+				if #racers == 1 and tutorials.active(racers[1], "race") then
+					-- A guided first run: just the player and a leading ghost, and the
+					-- meter comes charged so Tap to boost is one tap.
+					local ghost = RaceBot.new(function()
+						return 1
+					end, "Ghost")
+					table.insert(racers, ghost)
+					loop.join(ghost, ghost)
+					loop.racer(racers[1]).meter = 1
+				else
+					for i = 1, RaceRound.RACERS - #racers do
+						local bot = RaceBot.new(roll, RaceBot.NAMES[i])
+						table.insert(racers, bot)
+						loop.join(bot, bot)
+					end
+				end
+				return { loop = loop, racers = racers }
+			end,
+			pos = function(id, r, now, dt) -- bots ride the spline, players report their root
+				if r.bot then
+					return RaceBot.step(r.bot, RaceTrack, track, len, now, dt, roll)
+				end
+				local root = id.Character and id.Character:FindFirstChild("HumanoidRootPart")
+				return root and root.Position
+			end,
+			speed = function(player, m)
+				if lastM[player] ~= m then
+					lastM[player] = m
+					player:SetAttribute("RaceSpeed", m)
+				end
+			end,
+			sync = function(lobby, field, phase, extra)
+				local loop = field and field.loop
+				for player in lobby do
+					_minigameHub.phase(
+						player,
+						"race",
+						phase,
+						RaceSync.fields(
+							loop,
+							track.id,
+							field and #field.racers or 0,
+							loop and loop.racer(player),
+							extra
+						)
+					)
+				end
+			end,
+			solo = function(player)
+				return tutorials.active(player, "race")
+			end,
+			tutorial = function(player, event)
+				tutorials.advance(player, "race", event)
+			end,
+			finish = function(player, run) -- ghost gap, gems by place, and the card fields
+				tutorials.finish(player, "race") -- finishing a race flags its guided run
+				local gap = RaceGhost.write(saves.get(player), track.id, run.time)
+				local missed = RaceTrack.CHECKPOINTS * RaceTrack.LAPS - run.rings
+				_minigameHub.finish(player, "race", {
+					score = RaceRound.RACERS + 1 - run.place,
+					outcome = if run.place == 1 then "win" else "loss",
+					rewards = if prizes.prizes[run.place]
+						then {
+							{ currency = prizes.currency, amount = prizes.prizes[run.place] },
+						}
+						else {},
 				})
+				return {
+					place = run.place,
+					time = run.time,
+					gap = gap,
+					tip = if missed > 0 then missed .. " rings missed" else "",
+				}
+			end,
+		})
+		_minigameHub.register("race", {
+			again = function(player)
+				round.ready(player, os.clock())
+			end,
+			leave = function(player)
+				round.leave(player)
+			end,
+		})
+		course.pad.Touched:Connect(function(hit)
+			local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+			if player then
+				tutorials.enter(player, "race") -- a first entry locks the guided run
+				round.ready(player, os.clock())
 			end
-		end,
-	})
-	course.pad.Touched:Connect(function(hit)
-		local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
-		if player then
-			race.join(player, os.time())
+		end)
+		remote("RaceBoost", {}, function(player)
+			round.boost(player, os.clock())
+		end)
+		for _, name in { "RaceSync", "RaceSteer" } do -- legacy shims: old clients WaitForChild these
+			local legacy = Instance.new("RemoteEvent")
+			legacy.Name, legacy.Parent = name, remotes
 		end
-	end)
-	remote("RaceSteer", { "integer(1,8)", "integer(0,4)" }, function(player, _, lane, alt)
-		race.steer(player, lane, alt, os.time())
-	end)
-	Players.PlayerRemoving:Connect(function(player)
-		race.leave(player)
-	end)
-	task.spawn(function()
-		while true do
-			race.tick(os.time(), Players:GetPlayers())
-			task.wait(1)
-		end
-	end)
-end
+		Players.PlayerRemoving:Connect(function(player)
+			round.leave(player)
+			lastM[player] = nil
+		end)
+		task.spawn(function()
+			local last = os.clock()
+			while true do
+				local now = os.clock()
+				round.tick(now, now - last)
+				last = now
+				task.wait(0.1)
+			end
+		end)
+	end
+end)()
 
 -- Gust Catch (#888): each shared-clock window rains falling stars over the plaza; a touched
 -- star pays through gainOf (every multiplier stacks) and the window totals feed the
@@ -2637,7 +2863,12 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		end,
 		places = { dune = Rules.eventPlaceId(Config, "dune"), afk = afkPlaceId },
 		teleport = teleport,
-		entered = tutorials.enter,
+		entered = function(player, id) -- a first entry's tutorial; Starfall starts its round
+			tutorials.enter(player, id)
+			if id == "gust" and starfall then
+				starfall.start(player, starfall.now())
+			end
+		end,
 	})
 	local reply = Instance.new("RemoteEvent") -- every Go's answer (#1756 C1): ok, or why not
 	reply.Name, reply.Parent = "GoReply", remotes

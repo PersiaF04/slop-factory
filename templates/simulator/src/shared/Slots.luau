@@ -107,6 +107,25 @@ diveCard.text[2] = 9 -- grade, rings, pay, the board title and its 5 rows
 for _, s in { diveMeter, diveFlare, diveCard } do
 	s.overlay, s.group, s.dive = true, "front", true
 end
+-- Kite Dive courses (#1842 V3): the altitude strip on the right edge (the good and perfect
+-- bands paint on it), the ring combo chip under the top HUD, and the landing replay strip.
+local diveBand = slot(0.045, 0.42, 0.962, 0.32, 0.5, 0, 0)
+local diveCombo = slot(0.62, 0.07, 0.5, 0.29, 0.5, 0, 18) -- "Rings 20/20 · ×9.9"
+local diveReplay = slot(0.7, 0.16, 0.5, 0.86, 0.5, 0.5, 20) -- "Bullseye! · 1,240 ★★☆"
+diveReplay.text[2] = 2
+for _, s in { diveBand, diveCombo, diveReplay } do
+	s.overlay, s.group, s.dive = true, "front", true
+end
+-- Kite Race (#1853 R3): the lap/place strip and countdown top centre, the gust meter
+-- and BOOST button lower-right over the jump spot, and the placement card at the line.
+-- Front overlays: during a race they draw over the HUD they replace.
+local raceHud = slot(0.6, 0.12, 0.5, 0.02, 0.5, 0, 26) -- "Race in 0:12 · 3 ready"
+local raceBoost = slot(0.2, 0.3, 0.9, 0.74, 0.5, 0.5, 5) -- "BOOST"
+local raceCard = slot(0.6, 0.5, 0.5, 0.52, 0.5, 0.5, 22) -- "2nd · 1:32.40 · +1.2 s"
+raceCard.text[2] = 4
+for _, s in { raceHud, raceBoost, raceCard } do
+	s.overlay, s.group, s.race = true, "front", true
+end
 -- Critter Defence (#1611): the edge HUD while a run is joined — the Anchor's shared lives
 -- and the player's run Breeze top-left under the balances, the wave and the GO early call
 -- top-right beside the notice line. Front overlays: during a run they may sit over the
@@ -115,12 +134,16 @@ local defenceLives = slot(0.3, 0.115, 0.02, 0.19, 0, 0, 12) -- "Anchor ♥ 20" +
 defenceLives.text[2] = 2
 local defenceWave = slot(0.24, 0.17, 0.98, 0.107, 1, 0, 16) -- "Wave 30" + GO + "+25 Breeze early"
 defenceWave.text[2], defenceWave.tap = 2, true
--- Under the wave card: the next wave's drone preview, then the pace row (2x, co-op vote).
-local defenceNext = slot(0.36, 0.06, 0.98, 0.295, 1, 0, 28) -- "Next: 12 Runner · 4 Glider"
+-- Under the wave card: the next wave's drone chips, then the pace row (2x, co-op vote).
+local defenceNext = slot(0.36, 0.06, 0.98, 0.295, 1, 0, 28) -- icon "×N" chips + BOSS tab
 local defencePace = slot(0.24, 0.15, 0.98, 0.375, 1, 0, 12) -- "1×" + "Vote to skip"
 defencePace.tap = true
 -- And top-centre on boss waves only: the Sovereign walker's pooled HP bar.
 local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker" + fill
+-- Storm Breaker (#1830): the server-wide HP bar while the storm warns and fights, top
+-- centre beside the level chip.
+local stormBar = slot(0.8, 0.16, 0.5, 0.02, 0.5, 0, 30) -- "Storm 264/400 · Phase 2 · 1:12"
+stormBar.overlay, stormBar.group = true, "front" -- up only while the storm warns or fights
 -- The tutorial's hint pill (#1611): the afk banner's shape, lower middle, one short line.
 local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36) -- "Call the next wave early for Breeze"
 for _, s in { defenceLives, defenceWave, defenceNext, defencePace, defenceBoss, defenceTutor } do
@@ -134,11 +157,20 @@ defenceTray.text[2], defenceTray.overlay, defenceTray.group = 1, true, "front"
 -- mid-screen, and the generic tutorial hint pill. Front overlays: one session at a time.
 -- The reply and tutor pills are wide (0.8), so the longest line fits one row: a 0.5-wide pill
 -- truncated "Closed right now · Opens in 3:12" to "Closed..." on a 390 px phone (12-28 capture).
-local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Closed right now · Opens in 3:12"
+local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Opens in 3:12" (the closed tail drops)
 local mgResult = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "NEW BEST 12,480" + stars + rewards
 mgResult.text[2] = 6
 local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D to change lanes"
-for _, s in { mgReply, mgResult, mgTutor } do
+-- Starfall Catch (#1756 S3): the in-round HUD strip across the top — score + caught left,
+-- chain + multiplier mid, timer + stunned right. Front overlay: one session at a time.
+local mgCatch = slot(0.96, 0.14, 0.5, 0.03, 0.5, 0, 30) -- "12,480 ★ 34 · Chain 12 ×2.5 0:45"
+-- Ring Rush's strip (#1815 G3): a centre clock chip over "Ring 20/20" plus a combo chip.
+local mgRing = slot(0.56, 0.14, 0.5, 0.03, 0.5, 0, 24) -- "0:12.4 · Ring 20/20 ×99"
+-- Tangle Duels (#1827 T3): the invite card mid-screen (name + tier + Accept/No thanks).
+local mgInvite = slot(0.6, 0.3, 0.5, 0.5, 0.5, 0.5, 26) -- "Sky Ace wants to duel"
+mgInvite.text[2] = 3
+local mgTangle = slot(0.94, 0.2, 0.5, 0.74, 0.5, 0.5, 24) -- "You win 2–1 · +18 · Silk"
+for _, s in { mgReply, mgResult, mgTutor, mgCatch, mgRing, mgInvite, mgTangle } do
 	s.overlay, s.group = true, "front"
 end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
@@ -165,6 +197,7 @@ end
 -- timer / HP chip under it, then the notice; Back sits small in the corner below them.
 local duneBar = slot(0.48, 0.075, 0.02, 0.02, 0, 0, 16) -- "🌶️ 123.4K Spice"
 local duneBoss = slot(0.8, 0.075, 0.5, 0.11, 0.5, 0, 28) -- "Mega-Wurm! 108/108 HP · 2:59"
+local duneWarn = slot(0.3, 0.07, 0.5, 0.19, 0.5, 0, 22) -- "BREACH! 2s" under the boss bar
 local duneNotice = slot(0.92, 0.065, 0.5, 0.2, 0.5, 0, 34) -- "The Mega-Wurm is beaten! +4.5K Spice"
 local duneBack = tap(0.27, 0.15, 0.15, 0.43, 11) -- "⬅ Kite Rush"
 local duneShop = tap(0.26, 0.15, 0.15, 0.59, 9) -- "🛒 Shop"
@@ -179,6 +212,7 @@ for _, s in
 		duneBar,
 		duneNotice,
 		duneBoss,
+		duneWarn,
 		duneBack,
 		duneTrain,
 		duneQuests,
@@ -240,16 +274,27 @@ return {
 	diveMeter = diveMeter,
 	diveFlare = diveFlare,
 	diveCard = diveCard,
+	diveBand = diveBand,
+	diveCombo = diveCombo,
+	diveReplay = diveReplay,
+	raceHud = raceHud,
+	raceBoost = raceBoost,
+	raceCard = raceCard,
 	defenceLives = defenceLives,
 	defenceWave = defenceWave,
 	defenceTray = defenceTray,
 	defenceNext = defenceNext,
 	defencePace = defencePace,
 	defenceBoss = defenceBoss,
+	stormBar = stormBar,
 	defenceTutor = defenceTutor,
 	mgReply = mgReply,
 	mgResult = mgResult,
+	mgCatch = mgCatch,
 	mgTutor = mgTutor,
+	mgRing = mgRing,
+	mgInvite = mgInvite,
+	mgTangle = mgTangle,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,
@@ -263,6 +308,7 @@ return {
 	duneBar = duneBar,
 	duneNotice = duneNotice,
 	duneBoss = duneBoss,
+	duneWarn = duneWarn,
 	duneBack = duneBack,
 	duneQuests = duneQuests,
 	duneShop = duneShop,
