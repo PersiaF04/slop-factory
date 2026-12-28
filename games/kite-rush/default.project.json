@@ -109,6 +109,7 @@
         "WelcomeBack": { "$path": "../../templates/simulator/src/shared/WelcomeBack.luau" },
         "WindTap": { "$path": "../../templates/simulator/src/shared/WindTap.luau" },
         "Workshop": { "$path": "../../templates/simulator/src/shared/Workshop.luau" },
+        "WurmFight": { "$path": "../../templates/simulator/src/shared/WurmFight.luau" },
         "WurmPath": { "$path": "../../templates/simulator/src/shared/WurmPath.luau" },
         "ZoneGates": { "$path": "../../templates/simulator/src/shared/ZoneGates.luau" },
         "ZoneMap": { "$path": "../../templates/simulator/src/shared/ZoneMap.luau" },

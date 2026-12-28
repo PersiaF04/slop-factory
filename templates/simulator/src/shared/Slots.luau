@@ -132,7 +132,7 @@ defencePace.tap = true
 local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker" + fill
 -- Storm Breaker (#1830): the server-wide HP bar while the storm warns and fights, top
 -- centre beside the level chip.
-local stormBar = slot(0.5, 0.11, 0.5, 0.02, 0.5, 0, 30) -- "Storm 264/400 · Phase 2 · 1:12"
+local stormBar = slot(0.8, 0.16, 0.5, 0.02, 0.5, 0, 30) -- "Storm 264/400 · Phase 2 · 1:12"
 stormBar.overlay, stormBar.group = true, "front" -- up only while the storm warns or fights
 -- The tutorial's hint pill (#1611): the afk banner's shape, lower middle, one short line.
 local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36) -- "Call the next wave early for Breeze"
@@ -184,6 +184,7 @@ end
 -- timer / HP chip under it, then the notice; Back sits small in the corner below them.
 local duneBar = slot(0.48, 0.075, 0.02, 0.02, 0, 0, 16) -- "🌶️ 123.4K Spice"
 local duneBoss = slot(0.8, 0.075, 0.5, 0.11, 0.5, 0, 28) -- "Mega-Wurm! 108/108 HP · 2:59"
+local duneWarn = slot(0.3, 0.07, 0.5, 0.19, 0.5, 0, 22) -- "BREACH! 2s" under the boss bar
 local duneNotice = slot(0.92, 0.065, 0.5, 0.2, 0.5, 0, 34) -- "The Mega-Wurm is beaten! +4.5K Spice"
 local duneBack = tap(0.27, 0.15, 0.15, 0.43, 11) -- "⬅ Kite Rush"
 local duneShop = tap(0.26, 0.15, 0.15, 0.59, 9) -- "🛒 Shop"
@@ -198,6 +199,7 @@ for _, s in
 		duneBar,
 		duneNotice,
 		duneBoss,
+		duneWarn,
 		duneBack,
 		duneTrain,
 		duneQuests,
@@ -289,6 +291,7 @@ return {
 	duneBar = duneBar,
 	duneNotice = duneNotice,
 	duneBoss = duneBoss,
+	duneWarn = duneWarn,
 	duneBack = duneBack,
 	duneQuests = duneQuests,
 	duneShop = duneShop,
