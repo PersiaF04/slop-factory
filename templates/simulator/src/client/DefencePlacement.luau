@@ -121,9 +121,14 @@ function DefencePlacement.new(d: any, pads: { any })
 	return c
 end
 
--- The pad id a world part reports, or nil for any other part.
+-- The pad id a world part reports, or nil for any other part. The arena builds
+-- BuildPad<N> slabs (DefenceWorld, with a PadId attribute the mount reads first);
+-- the layout contract names them DefencePad<N>, so accept both. The lone
+-- "DefencePad" join slab has no digits and never matches.
 function DefencePlacement.padId(name: string): number?
-	return tonumber(string.match(name, "^DefencePad(%d+)$"))
+	return tonumber(
+		string.match(name, "^BuildPad(%d+)$") or string.match(name, "^DefencePad(%d+)$")
+	)
 end
 
 -- The Roblox mount: inventory + run sync, pads off the arena pivot, ghost critter and
@@ -241,7 +246,11 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 				unit.Direction * 500,
 				RaycastParams.new()
 			)
-		local id = hit and DefencePlacement.padId(hit.Instance.Name)
+		local inst = hit and hit.Instance
+		local attr = inst and inst:GetAttribute("PadId")
+		local id = if type(attr) == "number"
+			then attr
+			else inst and DefencePlacement.padId(inst.Name)
 		if id then
 			c.tap(id)
 		end
