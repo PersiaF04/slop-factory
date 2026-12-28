@@ -112,7 +112,7 @@ local function star(rbx: any, hex: (string) -> any, parent: any, name: string, f
 			Name = "Hub",
 			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
 			Position = s(0.5, 0.52), -- device-check: ignore (star art)
-			Size = s(0.24, 0.24), -- device-check: ignore (star art)
+			Size = s(0.16, 0.16), -- device-check: ignore (star art)
 			BackgroundColor3 = hex(tone),
 		}, box)
 		make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, hub)
@@ -120,8 +120,8 @@ local function star(rbx: any, hex: (string) -> any, parent: any, name: string, f
 			table.insert(fills, hub)
 		end
 	end
-	layer("Edge", MinigameCard.INK, 0.4, 0.5, 0.04)
-	layer("Face", fill, 0.34, 0.46, 0.03)
+	layer("Edge", MinigameCard.INK, 0.26, 0.5, 0.02)
+	layer("Face", fill, 0.2, 0.46, 0.0)
 	return { host = host, fills = fills }
 end
 
@@ -200,16 +200,17 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 		row.TextColor3 = hex(MinigameCard.INK) -- dark rows read on the cream board
 		row.UIStroke.Enabled = false
 		make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0, 6) }, row) -- the own-row wash
-		if i <= 3 then -- a medal dot just left of the rank
+		if i <= 3 then -- a medal dot inside the row, the text padded past it
 			local medal = make(rbx, "Frame", {
 				Name = "Medal",
-				AnchorPoint = rbx.Vector2.new(1, 0.5),
-				Position = s(-0.02, 0.5), -- device-check: ignore (beside the row's rank)
+				AnchorPoint = rbx.Vector2.new(0, 0.5),
+				Position = s(0.02, 0.5), -- device-check: ignore (inside the row's left gutter)
 				Size = rbx.UDim2.fromOffset(12, 12), -- device-check: ignore (the dot's px size)
 				BackgroundColor3 = hex(MinigameCard.MEDALS[i]),
 			}, row)
 			make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, medal)
 			make(rbx, "UIStroke", { Color = hex(MinigameCard.INK), Thickness = 1 }, medal)
+			make(rbx, "UIPadding", { PaddingLeft = rbx.UDim.new(0, 20) }, row)
 		end
 		rows[i] = row
 	end
