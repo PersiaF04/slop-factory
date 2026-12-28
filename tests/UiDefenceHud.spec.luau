@@ -19,8 +19,15 @@ return function(t)
 				motion = nil,
 				phone = true,
 				Fit = { apply = function() end },
-				slots = { lives = {}, wave = {} },
+				slots = { lives = {}, wave = {}, next = {}, pace = {}, boss = {} },
 				bonus = Defence.NEXT_WAVE_BONUS,
+				preview = Defence.spawnList,
+				speed = function()
+					sent += 10
+				end,
+				skip = function()
+					sent += 100
+				end,
 				layer = layer,
 				text = Defence.TEXT,
 				fmt = tostring,
@@ -60,6 +67,25 @@ return function(t)
 			t.expect(waveText == "Wave 1", `the chip names the wave: {waveText}`)
 			t.expect(go.Visible and go.Text == "GO! 10", `GO counts the build clock: {go.Text}`)
 			t.expect(early == "+25 Breeze early", `the bonus sits under GO: {early}`)
+			-- The preview reads the shared wave table: wave 1's march is four Scouts.
+			local nextChip = layer:FindFirstChild("DefenceNext") :: any
+			t.expect(
+				nextChip.Visible
+					and (nextChip:FindFirstChild("Preview", true) :: any).Text
+						== "Next: 4 Scout",
+				"the preview names the wave being built"
+			)
+			-- Pace: the 2x chip shows wherever its remote exists; the vote needs a crew.
+			local pace = layer:FindFirstChild("DefencePace") :: any
+			local speedChip = pace:FindFirstChild("Speed", true) :: any
+			local voteChip = pace:FindFirstChild("Vote", true) :: any
+			t.expect(
+				pace.Visible
+					and speedChip.Visible
+					and speedChip.Text == "1×"
+					and not voteChip.Visible,
+				"2x shows on its remote; solo hides the vote"
+			)
 			hud.render({
 				phase = "wave",
 				wave = 7,
@@ -72,6 +98,31 @@ return function(t)
 			t.expect(
 				anchor == "Anchor ♥ 14" and waveText == "Wave 7" and not go.Visible,
 				`{anchor} / {waveText}`
+			)
+			-- Co-op: a second breeze row raises the skip vote; a boss wave pools walker HP.
+			hud.render({
+				phase = "wave",
+				wave = 10,
+				cleared = 9,
+				lives = 18,
+				breeze = { [me] = 480, [{ Name = "Crew" }] = 200 },
+				speed = 2,
+				votes = 1,
+				enemies = {
+					{ id = 1, typeId = "walker", boss = true, hp = 60, maxHp = 160 },
+					{ id = 2, typeId = "walker", boss = true, hp = 20, maxHp = 160 },
+					{ id = 3, typeId = "scout", hp = 9, maxHp = 12 },
+				},
+			})
+			t.expect(voteChip.Visible and voteChip.Text == "Skip 1/2", voteChip.Text)
+			t.expect(speedChip.Text == "2×", speedChip.Text)
+			local bossBar = layer:FindFirstChild("DefenceBoss") :: any
+			local fill = bossBar:FindFirstChild("Fill", true) :: any
+			t.expect(
+				bossBar.Visible
+					and (bossBar:FindFirstChild("Name", true) :: any).Text == "Sovereign Walker"
+					and fill.Size.X.Scale == 0.25, -- 80 hp of 320 pooled
+				`the boss bar pools walker hp: {fill.Size.X.Scale}`
 			)
 			hud.render({ phase = "done", wave = 30, cleared = 30, lives = 4, breeze = {} })
 			t.expect((wave:FindFirstChild("Early", true) :: any).Text == Defence.TEXT.done)

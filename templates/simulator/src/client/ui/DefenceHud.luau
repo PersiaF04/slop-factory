@@ -103,12 +103,79 @@ function DefenceHud.mount(d: any)
 		TextColor3 = hex(Theme.textOn(tokens, "paper")),
 	}, waveCard)
 
+	-- Under the wave card: the next wave's drone preview while the build clock runs.
+	local nextRoot, nextCard = card(d.layer, "DefenceNext", d.slots.next)
+	local preview = label({
+		Name = "Preview",
+		Size = UDim2.fromScale(0.92, 0.8),
+		Position = UDim2.fromScale(0.04, 0.1), -- device-check: ignore (the line inside the chip)
+		TextXAlignment = rbx.Enum.TextXAlignment.Left,
+		TextColor3 = hex(Theme.textOn(tokens, "paper")),
+	}, nextCard)
+
+	-- The pace row: a free 2x toggle, and a skip vote once the run is co-op. Each chip
+	-- shows only while its remote exists (a server lane lands them).
+	local pace, paceCard = card(d.layer, "DefencePace", d.slots.pace)
+	local speed = new("TextButton", {
+		Name = "Speed",
+		Size = UDim2.fromScale(0.44, 0.8),
+		Position = UDim2.fromScale(0.04, 0.1), -- device-check: ignore (a chip inside the row)
+		BackgroundColor3 = hex(tokens.ink),
+		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
+		TextSize = Theme.size("heading", d.phone),
+		TextColor3 = hex(tokens.chalk),
+	}, paceCard)
+	new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, speed)
+	round(speed, Theme.radius.small)
+	local vote = new("TextButton", {
+		Name = "Vote",
+		Size = UDim2.fromScale(0.44, 0.8),
+		Position = UDim2.fromScale(0.52, 0.1), -- device-check: ignore (a chip inside the row)
+		BackgroundColor3 = hex(tokens.accent),
+		FontFace = Theme.font("body", rbx.Font, rbx.Enum),
+		TextSize = Theme.size("body", d.phone),
+		TextColor3 = hex(tokens.ink),
+		Text = d.text.vote,
+	}, paceCard)
+	new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, vote)
+	round(vote, Theme.radius.small, Theme.stroke.regular)
+	if d.speed then
+		d.tap(speed, d.speed)
+	end
+	if d.skip then
+		d.tap(vote, d.skip)
+	end
+
+	-- Top-centre on boss waves: the walkers' pooled health on an ink chip.
+	local boss, bossCard = card(d.layer, "DefenceBoss", d.slots.boss)
+	local bossName = label({
+		Name = "Name",
+		Size = UDim2.fromScale(0.46, 0.8),
+		Position = UDim2.fromScale(0.04, 0.1), -- device-check: ignore (a row inside the bar)
+		TextXAlignment = rbx.Enum.TextXAlignment.Left,
+		TextColor3 = hex(tokens.ink),
+	}, bossCard)
+	local bossTrack = new("Frame", {
+		Name = "Track",
+		Size = UDim2.fromScale(0.46, 0.5),
+		Position = UDim2.fromScale(0.51, 0.25), -- device-check: ignore (the bar's track)
+		BackgroundColor3 = hex(tokens.kraft),
+	}, bossCard)
+	round(bossTrack, Theme.radius.small)
+	local bossFill = new("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = hex(tokens.accent),
+	}, bossTrack)
+	round(bossFill, Theme.radius.small)
+
 	local api = {}
 	function api.render(state: any)
 		-- Only a player in the run sees its chips: DefenceSync reaches everyone, and a run
 		-- someone else started showed "Wave 1 · Lives 20" across every hub player's screen.
 		local on = state ~= nil and d.joined()
 		lives.Visible, wave.Visible = on, on
+		nextRoot.Visible, pace.Visible, boss.Visible = false, false, false
 		if not on then
 			return
 		end
@@ -128,6 +195,43 @@ function DefenceHud.mount(d: any)
 			go.Text = if go.Visible and (state.left or 0) > 0
 				then string.format(d.text.count, math.ceil(state.left))
 				else d.text.go
+		end
+		-- The preview names the wave being built: drone types and counts off the shared table.
+		if state.phase == "build" and d.preview then
+			local names = {}
+			for _, run in d.preview(state.cleared + 1) do
+				table.insert(
+					names,
+					string.format(d.text.run, run[2], d.text.drones[run[1]] or run[1])
+				)
+			end
+			preview.Text = string.format(d.text.next, table.concat(names, " · "))
+			nextRoot.Visible = true
+		end
+		-- Pace: 2x wherever its remote exists; the skip vote only once the run is co-op.
+		local players = 0
+		for _ in state.breeze or {} do
+			players += 1
+		end
+		speed.Visible = d.speed ~= nil
+		speed.Text = string.format(d.text.pace, state.speed or 1)
+		vote.Visible = d.skip ~= nil and players > 1
+		vote.Text = if state.votes
+			then string.format(d.text.voted, state.votes, players)
+			else d.text.vote
+		pace.Visible = speed.Visible or vote.Visible
+		-- Boss bar: pooled walker health while a boss wave marches.
+		local hp, maxHp = 0, 0
+		for _, e in state.enemies or {} do
+			if e.boss then
+				hp += e.hp
+				maxHp += e.maxHp
+			end
+		end
+		if state.phase == "wave" and maxHp > 0 then
+			bossName.Text = d.text.drones.walker
+			bossFill.Size = UDim2.fromScale(math.max(0, hp / maxHp), 1)
+			boss.Visible = true
 		end
 	end
 	return api

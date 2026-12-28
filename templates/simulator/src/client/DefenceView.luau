@@ -19,6 +19,9 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	local join: RemoteEvent = remotes:WaitForChild("DefenceJoin") :: RemoteEvent
 	local nextWave: RemoteEvent = remotes:WaitForChild("DefenceNextWave") :: RemoteEvent
 	local sync: RemoteEvent = remotes:WaitForChild("DefenceSync") :: RemoteEvent
+	-- The pace remotes land with a server lane; the HUD's chips stay hidden until they do.
+	local speedRemote = remotes:FindFirstChild("DefenceSpeed") :: RemoteEvent?
+	local skipRemote = remotes:FindFirstChild("DefenceSkip") :: RemoteEvent?
 	local hud = require(script.Parent.ui.DefenceHud).mount({
 		rbx = env.rbx,
 		Theme = Theme,
@@ -26,8 +29,21 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		motion = env.motion,
 		phone = Device.read().smallScreen,
 		Fit = Fit,
-		slots = { lives = Slots.defenceLives, wave = Slots.defenceWave },
+		slots = {
+			lives = Slots.defenceLives,
+			wave = Slots.defenceWave,
+			next = Slots.defenceNext,
+			pace = Slots.defencePace,
+			boss = Slots.defenceBoss,
+		},
 		bonus = Defence.NEXT_WAVE_BONUS,
+		preview = Defence.spawnList,
+		speed = speedRemote and function()
+			speedRemote:FireServer()
+		end,
+		skip = skipRemote and function()
+			skipRemote:FireServer()
+		end,
 		layer = env.layers.get("HUD"),
 		text = Defence.TEXT,
 		fmt = Rules.abbreviate,
@@ -41,6 +57,12 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		joined = function()
 			return session.inRun()
 		end,
+	})
+	-- The drones lane (#1611): pooled client models draw the server's march off the same push.
+	local drones = require(script.Parent.DefenceDrones).mount(env, {
+		rbx = env.rbx,
+		parent = workspaceRoot,
+		layout = require(Sim.DefenceLayout),
 	})
 	-- The prompt ships Enabled=false (Part 3); enable ours wherever it streams in.
 	local function promptOn(inst: Instance)
@@ -76,6 +98,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		local state = require(Sim.DefenceKeys).decode(wire, me)
 		session.near(inArena())
 		hud.render(state) -- draws this frame, including the held/lost line on done
+		drones.render(state)
 		session.see(state) -- then ends membership the snapshot reports over
 	end)
 	me.CharacterAdded:Connect(function()
