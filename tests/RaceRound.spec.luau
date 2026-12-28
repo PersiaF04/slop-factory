@@ -9,7 +9,7 @@ local RaceTracks = require("../templates/simulator/src/shared/RaceTracks")
 local S, track = RaceTrack, RaceTracks[1]
 
 local function rig()
-	local pushes, speeds, finishes = {}, {}, {}
+	local pushes, speeds, finishes, events, box, lastPos = {}, {}, {}, {}, {}, nil
 	local round = RaceRound.new({
 		S = S,
 		track = track,
@@ -18,6 +18,12 @@ local function rig()
 				return p ~= "busy"
 			end,
 		},
+		solo = function(p)
+			return p == "new" -- "new" is running its guided first race
+		end,
+		tutorial = function(_, ev)
+			table.insert(events, ev)
+		end,
 		sync = function(lobbyMap, field, phase, extra)
 			local loop = field and field.loop
 			for p in lobbyMap do
@@ -43,10 +49,15 @@ local function rig()
 				table.insert(racers, bot)
 				loop.join(bot, bot)
 			end
-			return { loop = loop, racers = racers }
+			box.field = { loop = loop, racers = racers }
+			return box.field
 		end,
 		pos = function(_, r)
-			return S.checkpoint(track, r.run.next) -- everyone flies the tube each tick
+			if r.bot then
+				return lastPos -- the ghost bunches on the player: drafting stays in reach
+			end
+			lastPos = S.checkpoint(track, r.run.next) -- everyone flies the tube each tick
+			return lastPos
 		end,
 		speed = function(p, m)
 			speeds[p] = m
@@ -56,7 +67,7 @@ local function rig()
 			return { place = run.place, time = run.time }
 		end,
 	})
-	return round, pushes, speeds, finishes
+	return round, pushes, speeds, finishes, events, box
 end
 
 return function(t)
@@ -75,5 +86,33 @@ return function(t)
 		t.expect(finishes.a and finishes.b, "both finish")
 		t.expect(pushes[#pushes].result and speeds.a == 1, "the card, the speed reset")
 		round.leave("a")
+	end)
+
+	t.test("a guided first run skips the fill and walks the steps", function()
+		local round, pushes, _, finishes, events, box = rig()
+		t.expect(round.ready("new", 0), "the pad readies the guided run")
+		t.expect(pushes[#pushes].countdown == 0, "the fill is skipped")
+		round.tick(0.1, 0.1)
+		round.tick(3.2, 0.1) -- count → racing
+		t.expect(pushes[#pushes].phase == "racing", "straight to racing")
+		local r = box.field.loop.racer(box.field.racers[2])
+		r.run.lap, r.run.next = 3, 1 -- the ghost leads, so drafting stays in reach
+		for i = 1, 12 do
+			round.tick(3.2 + i * 0.1, 0.1)
+		end
+		local seen = {}
+		for _, e in events do
+			seen[e] = true
+		end
+		t.expect(seen.steer and seen.ring and seen.draft, "steer, ring and draft reported")
+		t.expect(round.boost("new", 6) and events[#events] == "boost", "a spend reports")
+		for i = 13, S.CHECKPOINTS * S.LAPS + 6 do
+			round.tick(3.2 + i * 0.1, 0.1)
+		end
+		local toldFinish = false
+		for _, e in events do
+			toldFinish = toldFinish or e == "finish"
+		end
+		t.expect(finishes.new and toldFinish, "the line reports finish and cards")
 	end)
 end

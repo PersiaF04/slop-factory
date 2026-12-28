@@ -8,11 +8,19 @@ local RaceRound = {}
 RaceRound.ID = "race"
 RaceRound.FILL, RaceRound.COUNT, RaceRound.RACERS, RaceRound.TIMEOUT = 15, 3, 4, 300
 
+local function dsq(a: any, b: any): number
+	return (a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2
+end
+
 function RaceRound.new(deps: any)
+	local tell = deps.tutorial or function() end -- a guided run's step events
+	local solo = deps.solo or function() end -- true when `player`'s run is guided
 	local phase = "idle" -- lobby | count | racing
 	local lobby: { [any]: boolean } = {} -- readied players; the field while racing
 	local field: any = nil -- deps.start's { loop, racers } for the running round
 	local fillAt, t0, pushAt, seats = 0, 0, 0, 0
+	local from: { [any]: any } = {} -- first sampled pos per player (the "steer" step)
+	local drafted: { [any]: boolean } = {} -- the "draft" event reports once a run
 	local api = {}
 
 	-- A pad touch joins the lobby; the first ready opens the fill.
@@ -31,6 +39,9 @@ function RaceRound.new(deps: any)
 		phase = "lobby"
 		if seats == 1 then
 			fillAt = now + RaceRound.FILL
+			if solo(player) then
+				fillAt = now -- a guided first run skips the fill
+			end
 		end
 		deps.sync(lobby, nil, phase, { countdown = math.ceil(fillAt - now), ready = seats })
 		return true
@@ -76,7 +87,19 @@ function RaceRound.new(deps: any)
 			if r and not r.place then
 				local pos = deps.pos(id, r, now, dt)
 				if pos then
-					loop.pass(id, pos)
+					if not r.bot then
+						local seen = from[id]
+						if seen == nil then
+							from[id] = pos
+						elseif seen ~= true and dsq(pos, seen) > 36 then
+							from[id] = true
+							tell(id, "steer") -- six studs off the line counts as steering
+						end
+					end
+					local passed = loop.pass(id, pos)
+					if passed and not r.bot then
+						tell(id, passed) -- "ring" | "finish"
+					end
 				end
 			end
 		end
@@ -84,8 +107,14 @@ function RaceRound.new(deps: any)
 		for player in lobby do
 			deps.speed(player, loop.mult(player, now)) -- wiring dedups the attribute
 			local r = loop.racer(player)
-			if r and deps.S.finished(r.run) then
-				result(player, now)
+			if r then
+				if not drafted[player] and r.draft >= deps.S.DRAFT_AFTER then
+					drafted[player] = true
+					tell(player, "draft")
+				end
+				if deps.S.finished(r.run) then
+					result(player, now)
+				end
 			end
 		end
 		if seats == 0 or now - t0 > RaceRound.TIMEOUT then
@@ -93,6 +122,7 @@ function RaceRound.new(deps: any)
 				result(player, now)
 			end
 			phase, field = "idle", nil
+			from, drafted = {}, {}
 		elseif now >= pushAt then
 			pushAt = now + 1
 			deps.sync(lobby, field, phase)
@@ -104,6 +134,7 @@ function RaceRound.new(deps: any)
 		local ok = phase == "racing" and field.loop.boost(player, now)
 		if ok then
 			deps.speed(player, field.loop.mult(player, now))
+			tell(player, "boost")
 		end
 		return ok == true
 	end
@@ -115,6 +146,7 @@ function RaceRound.new(deps: any)
 		end
 		lobby[player] = nil
 		seats -= 1
+		from[player], drafted[player] = nil, nil
 		if field then
 			field.loop.drop(player)
 		end
