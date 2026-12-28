@@ -43,25 +43,29 @@ function TutorOverlay.mount(d: any)
 	end
 	local line = new("TextLabel", {
 		Name = "Line",
-		Size = UDim2.fromScale(0.94, 0.62),
-		Position = UDim2.fromScale(0.03, 0.03), -- device-check: ignore (inside the pill)
+		Size = UDim2.fromScale(0.94, 0.7),
+		Position = UDim2.fromScale(0.03, 0.02), -- device-check: ignore (inside the pill)
 		BackgroundTransparency = 1,
-		FontFace = Theme.font("body", rbx.Font, rbx.Enum),
-		TextSize = Theme.size("body", d.phone),
+		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
+		TextScaled = true, -- wraps to a second line rather than truncating
+		TextWrapped = true,
 		TextColor3 = hex(Theme.textOn(tokens, "paper")),
-		TextTruncate = rbx.Enum.TextTruncate.AtEnd,
 	}, face)
+	new("UITextSizeConstraint", {
+		MinTextSize = 14,
+		MaxTextSize = Theme.size("heading", d.phone),
+	}, line)
 	local dots = {} :: { any }
 	for i = 1, 8 do -- the longest scripted run so far has four steps
 		dots[i] = new("Frame", {
 			Name = `Dot{i}`,
-			Position = UDim2.fromScale(0.5 - (i - 0.5) * 0.07, 0.78), -- device-check: ignore (centred row in the pill)
+			Position = UDim2.fromScale(0.5 - (i - 0.5) * 0.07, 0.82), -- device-check: ignore (centred row in the pill)
 			Size = UDim2.fromOffset(6, 6), -- device-check: ignore (a dot's px size)
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundColor3 = hex(tokens.chalk),
 			Visible = false,
 		}, face)
-		round(dots[i], 3)
+		round(dots[i], 3, 1) -- an ink rim, so an unlit dot still reads
 	end
 
 	-- The arrow: TourHand's one-shape pointer (a chalk triangle edged in ink, tip up;
@@ -71,18 +75,24 @@ function TutorOverlay.mount(d: any)
 		BackgroundTransparency = 1,
 		Visible = false,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(48, 48), -- device-check: ignore (the pointer's own px size)
+		Size = UDim2.fromOffset(56, 56), -- device-check: ignore (the pointer's own px size)
 	}, d.layer)
+	-- The tip rides in its own box so the idle bob never fights track()'s placement.
+	local tipBox = new("Frame", {
+		Name = "TipBox",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+	}, arrow)
 	for i, tone in { "ink", "chalk" } do
 		local inset = if i == 1 then 0 else 0.06
 		local window = new("Frame", {
 			Name = `Tip{i}`,
 			BackgroundTransparency = 1,
 			ClipsDescendants = true,
-			Position = UDim2.fromScale(0.1 + inset, 0.05 + inset * 1.6), -- device-check: ignore (inside the arrow)
-			Size = UDim2.fromScale(0.8 - inset * 2, 0.4 - inset), -- device-check: ignore (inside the arrow)
+			Position = UDim2.fromScale(0.06 + inset, 0.02 + inset * 1.6), -- device-check: ignore (inside the arrow)
+			Size = UDim2.fromScale(0.88 - inset * 2, 0.52 - inset), -- device-check: ignore (inside the arrow)
 			ZIndex = i,
-		}, arrow)
+		}, tipBox)
 		new("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Rotation = 45,
@@ -93,6 +103,9 @@ function TutorOverlay.mount(d: any)
 			BackgroundColor3 = hex(tokens[tone]),
 		}, window)
 	end
+	if d.idle then -- the paper point bobs toward its target (gated idle motion)
+		d.idle.bob(tipBox)
+	end
 	local ring = new("Frame", {
 		Name = "TutorRing",
 		BackgroundTransparency = 1,
@@ -100,7 +113,7 @@ function TutorOverlay.mount(d: any)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 	}, d.layer)
 	new("UIStroke", { Color = hex(tokens.accent), Thickness = Theme.stroke.bold }, ring)
-	round(ring, Theme.radius.small)
+	new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, ring) -- a circle round the target
 
 	local api = {}
 	local token, following = 0, nil :: any -- the live onFrame connection, if a world target
@@ -110,7 +123,21 @@ function TutorOverlay.mount(d: any)
 		arrow.Rotation = if p.down then 180 else 0
 		arrow.Position = UDim2.fromOffset(p.x, p.y + (if p.down then -1 else 1) * 24) -- device-check: ignore (follows its target)
 		ring.Position = UDim2.fromOffset(rect.x + rect.w / 2, rect.y + rect.h / 2) -- device-check: ignore (on the target's rect)
-		ring.Size = UDim2.fromOffset(rect.w + 12, rect.h + 12) -- device-check: ignore (the target's px rect)
+		local m = math.max(rect.w, rect.h) + 16 -- a circle: the long side plus its margin
+		ring.Size = UDim2.fromOffset(m, m) -- device-check: ignore (the target's px rect)
+	end
+	-- Every GuiObject up the tree must be Visible (a control in a hidden panel is no target).
+	local function shown(gui: any): boolean
+		local node = gui
+		while node do
+			if node:IsA("LayerCollector") then
+				return node.Enabled
+			elseif node:IsA("GuiObject") and not node.Visible then
+				return false
+			end
+			node = node.Parent
+		end
+		return true -- outside the GUI tree (a spec world): treat as shown
 	end
 	-- What `name` aims at, as a layer-local rect: a HUD element first, then a world part
 	-- whose position is projected. Returns the rect and true when it's a world target.
@@ -119,7 +146,7 @@ function TutorOverlay.mount(d: any)
 	): ({ x: number, y: number, w: number, h: number }?, boolean?)
 		local lp = d.layer.AbsolutePosition
 		local gui = d.aim and d.aim(name)
-		if gui and gui.Visible then
+		if gui and gui.Visible and shown(gui) then
 			local at, size = gui.AbsolutePosition - lp, gui.AbsoluteSize
 			if size.X > 0 and size.Y > 0 then
 				return { x = at.X, y = at.Y, w = size.X, h = size.Y }

@@ -39,6 +39,11 @@ local function mount(aims: { [string]: any }, world: ((name: string) -> any?)?, 
 			table.insert(frame, conn)
 			return conn
 		end,
+		idle = {
+			bob = function(gui)
+				pulsed.bob = gui.Name
+			end,
+		},
 	} :: any)
 	return { api = api, layer = layer, pulsed = pulsed, frame = frame }
 end
@@ -47,7 +52,10 @@ return function(t)
 		local m = mount({})
 		m.api.render({ text = "Tap when the marker hits centre", index = 2, of = 3 })
 		local root = m.layer.TutorOverlay
-		t.expect(root.Visible and root.Paper.Line.Text ~= "", "line")
+		local line = root:FindFirstChild("Line", true)
+		t.expect(root.Visible and line.Text ~= "", "line")
+		t.expect(line.TextWrapped and line.TextScaled, "the line wraps instead of truncating")
+		t.expect(line.TextTruncate == roblox.Enum.TextTruncate.None, "no truncation")
 		local face = root.Paper
 		t.expect(face.Dot1.Visible and face.Dot3.Visible and not face.Dot4.Visible, "three dots")
 		t.expect(
@@ -55,6 +63,7 @@ return function(t)
 				and face.Dot3.BackgroundColor3 ~= roblox.Color3.fromHex(Theme.base.accent),
 			"lit to index"
 		)
+		t.expect(face.Dot3.UIStroke ~= nil, "an ink rim keeps an unlit dot visible")
 		m.api.render(nil)
 		t.expect(not root.Visible, "nil hides")
 	end)
@@ -67,8 +76,11 @@ return function(t)
 		pad.Parent = m.layer
 		m.api.render({ text = "Hold jump to flare", aim = "jumpButton", index = 3, of = 4 })
 		t.expect(m.layer.TutorArrow.Visible and m.layer.TutorRing.Visible, "aimed")
-		t.expect(m.layer.TutorRing.Size.X.Offset == 80 + 12, "ring hugs the rect")
+		local ring = m.layer.TutorRing
+		t.expect(ring.Size.X.Offset == 96 and ring.Size.Y.Offset == 96, "a 96 px circle")
+		t.expect(ring.UICorner.CornerRadius == roblox.UDim.new(1, 0), "round, not square")
 		t.expect(m.pulsed.pulse == "TutorRing", "motion pulse, gated by the dep")
+		t.expect(m.pulsed.bob == "TipBox", "the pointer bobs toward its target")
 		m.api.render({ text = "Keep flying", index = 2, of = 4 })
 		t.expect(
 			m.layer.TutorOverlay.Visible and not m.layer.TutorArrow.Visible,
@@ -84,7 +96,7 @@ return function(t)
 		end)
 		m.api.render({ text = "Step on the jump pad", aim = "DiveJumpPad", index = 1, of = 4 })
 		local ring = m.layer.TutorRing
-		t.expect(ring.Visible and ring.Size.X.Offset == 28 + 12, "projected square + rim")
+		t.expect(ring.Visible and ring.Size.X.Offset == 44, "projected square: 28 + 16 rim")
 		t.expect(#m.frame == 1, "following onFrame")
 		at.x = 60
 		m.frame[1].fn()
@@ -94,5 +106,22 @@ return function(t)
 		at.on = false
 		m.api.render({ text = "And again", aim = "DiveJumpPad", index = 3, of = 4 })
 		t.expect(m.layer.TutorOverlay.Visible and not ring.Visible, "off-screen: line only")
+	end)
+	t.test("a target in a hidden ancestor gets no arrow, only the line", function()
+		local pad = roblox.Instance.new("TextButton")
+		pad.Name, pad.Visible = "DiveJumpPad", true
+		pad.AbsolutePosition, pad.AbsoluteSize =
+			roblox.Vector2.new(100, 200), roblox.Vector2.new(80, 44)
+		local panel = roblox.Instance.new("Frame")
+		panel.Visible = false
+		pad.Parent, panel.Parent = panel, nil
+		local m = mount({ DiveJumpPad = pad })
+		panel.Parent = m.layer
+		m.api.render({ text = "Step on the jump pad", aim = "DiveJumpPad", index = 1, of = 4 })
+		t.expect(m.layer.TutorOverlay.Visible, "the line still shows")
+		t.expect(
+			not m.layer.TutorArrow.Visible and not m.layer.TutorRing.Visible,
+			"no markers on a hidden target"
+		)
 	end)
 end
