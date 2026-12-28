@@ -1,11 +1,11 @@
 --!strict
 -- Patchwork Climb's in-run HUD (#1756 O4): a stage card top-left under the balances
--- naming the climb (or the Stitch Tower's floor) with its skull-free Falls chip, the run
--- clock and par marker top-right beside the action stack with the live star preview under
--- them, and the checkpoint flag pips in a top-centre strip. The Sync's `hud` field drives
+-- naming the climb (or the Stitch Tower's floor) with its skull-free Falls chip and the
+-- live star preview, the run clock and its par marker top-right beside the action stack,
+-- and the checkpoint pips in a top-centre strip. The Sync's `hud` field drives
 -- render(hud, mode): every number is the server's, nil hides it all. The clock goes warm
 -- past par — the 3-star window closing; each new fall wobbles its chip, each newly taken
--- flag pops lit. Fully dep-injected (Lune-safe); the sync lane wires the one mount line.
+-- pip pops lit. Fully dep-injected (Lune-safe); the sync lane wires the one mount line.
 local ObbyHud = {}
 
 -- The run clock reads "m:ss.t"; the par marker "m:ss" (pars land on whole seconds).
@@ -57,18 +57,22 @@ function ObbyHud.mount(d: any)
 		return root, sheet
 	end
 
-	-- Top-left: the stage card — the climb's name over its Falls chip.
+	-- Top-left: the stage card — the climb's name over its Falls chip and the live stars.
 	local stageRoot, stageCard = card(d.layer, "ObbyStage", d.slots.stage)
-	local name = label({
+	local name = new("TextLabel", {
 		Name = "Name",
 		Size = UDim2.fromScale(0.9, 0.42),
 		Position = UDim2.fromScale(0.05, 0.05), -- device-check: ignore (a row inside the card)
+		BackgroundTransparency = 1,
+		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
+		TextSize = Theme.size("heading", d.phone),
+		TextTruncate = rbx.Enum.TextTruncate.AtEnd,
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 		TextColor3 = hex(Theme.textOn(tokens, "paper")),
 	}, stageCard)
 	local falls = new("Frame", {
 		Name = "Falls",
-		Size = UDim2.fromScale(0.5, 0.38),
+		Size = UDim2.fromScale(0.44, 0.38),
 		Position = UDim2.fromScale(0.05, 0.56), -- device-check: ignore (the chip inside the card)
 		BackgroundColor3 = hex(tokens.ink),
 	}, stageCard)
@@ -80,9 +84,28 @@ function ObbyHud.mount(d: any)
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 		TextColor3 = hex(tokens.chalk),
 	}, falls)
+	local starsBox = new("Frame", {
+		Name = "Stars",
+		Size = UDim2.fromScale(0.42, 0.38),
+		Position = UDim2.fromScale(0.53, 0.56), -- device-check: ignore (the row inside the card)
+		BackgroundTransparency = 1,
+	}, stageCard)
+	local stars = {}
+	for i = 1, 3 do
+		stars[i] = new("TextLabel", {
+			Name = `Star{i}`,
+			Size = UDim2.fromScale(0.3, 1),
+			Position = UDim2.fromScale(0.35 * (i - 1), 0), -- device-check: ignore (a star in the row)
+			BackgroundTransparency = 1,
+			FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
+			TextSize = Theme.size("heading", d.phone),
+			Text = d.text.starDim,
+			TextColor3 = hex(tokens.ink),
+		}, starsBox)
+	end
 
-	-- Top-centre: the checkpoint flags, lit in order; each pip is an ink pole flying a
-	-- small pennant that fills its even share of the strip.
+	-- Top-centre: the checkpoint pips, lit in order; each is a rounded dot — ink-outlined
+	-- while open, filled accent once taken — with a gap between them.
 	local pips =
 		new("Frame", { Name = "ObbyPips", BackgroundTransparency = 1, Visible = false }, d.layer)
 	d.Fit.apply(pips, d.slots.pips)
@@ -90,7 +113,7 @@ function ObbyHud.mount(d: any)
 		FillDirection = rbx.Enum.FillDirection.Horizontal,
 		HorizontalAlignment = rbx.Enum.HorizontalAlignment.Center,
 		VerticalAlignment = rbx.Enum.VerticalAlignment.Center,
-		Padding = rbx.UDim.new(0, 4),
+		Padding = rbx.UDim.new(0, 6),
 	}, pips)
 	local flags: { { root: any, flag: any, lit: boolean } }, pipsFor = {}, 0
 	local function build(of: number)
@@ -101,30 +124,27 @@ function ObbyHud.mount(d: any)
 		for i = 1, of do
 			local root = new("Frame", {
 				Name = `Pip{i}`,
-				Size = UDim2.new(1 / of, -5, 0.9, 0),
+				Size = UDim2.new(1 / of, -6, 0.9, 0),
 				BackgroundTransparency = 1,
 			}, pips)
-			new("Frame", {
-				Name = "Pole",
-				Size = UDim2.fromScale(0.12, 1),
-				BackgroundColor3 = hex(tokens.ink),
-			}, root)
 			local flag = new("Frame", {
 				Name = "Flag",
-				Size = UDim2.fromScale(0.86, 0.55),
-				Position = UDim2.fromScale(0.12, 0.02), -- device-check: ignore (the pennant on its pole)
-				BackgroundColor3 = hex(tokens.kraft),
+				SizeConstraint = rbx.Enum.SizeConstraint.RelativeYY,
+				Size = UDim2.fromScale(0.7, 0.7),
+				Position = UDim2.fromScale(0.15, 0.15), -- device-check: ignore (the dot centred in its cell)
+				BackgroundTransparency = 1,
 			}, root)
-			round(flag, 3)
+			new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, flag)
+			new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, flag)
 			table.insert(flags, { root = root, flag = flag, lit = false })
 		end
 	end
 
-	-- Top-right: the run clock with its par marker, and the live stars under them.
+	-- Top-right: the run clock, with the par marker on its own line under it.
 	local timerRoot, timerCard = card(d.layer, "ObbyTimer", d.slots.timer)
 	local clockLine = new("TextLabel", {
 		Name = "Clock",
-		Size = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.9, 0.5),
 		Position = UDim2.fromScale(0.05, 0.04), -- device-check: ignore (a row inside the card)
 		BackgroundTransparency = 1,
 		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
@@ -134,30 +154,11 @@ function ObbyHud.mount(d: any)
 	}, timerCard)
 	local par = label({
 		Name = "Par",
-		Size = UDim2.fromScale(0.3, 0.4),
-		Position = UDim2.fromScale(0.62, 0.09), -- device-check: ignore (a row inside the card)
+		Size = UDim2.fromScale(0.9, 0.36),
+		Position = UDim2.fromScale(0.05, 0.56), -- device-check: ignore (a row inside the card)
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 		TextColor3 = hex(Theme.textOn(tokens, "paper")),
 	}, timerCard)
-	local starsBox = new("Frame", {
-		Name = "Stars",
-		Size = UDim2.fromScale(0.6, 0.4),
-		Position = UDim2.fromScale(0.05, 0.55), -- device-check: ignore (the row inside the card)
-		BackgroundTransparency = 1,
-	}, timerCard)
-	local stars = {}
-	for i = 1, 3 do
-		stars[i] = new("TextLabel", {
-			Name = `Star{i}`,
-			Size = UDim2.fromScale(0.3, 1),
-			Position = UDim2.fromScale(0.35 * (i - 1), 0), -- device-check: ignore (a star in the row)
-			BackgroundTransparency = 1,
-			FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
-			TextSize = Theme.size("heading", d.phone),
-			Text = d.text.star,
-			TextColor3 = hex(tokens.kraft),
-		}, starsBox)
-	end
 
 	local lastDeaths
 	local api = {}
@@ -183,19 +184,21 @@ function ObbyHud.mount(d: any)
 		for i, f in flags do
 			local lit = i <= hud.checkpoint
 			if lit and not f.lit then
+				f.flag.BackgroundTransparency = 0
 				f.flag.BackgroundColor3 = hex(tokens.accent)
 				if d.motion then
-					d.motion.scale(f.root, "pulse") -- a taken flag pops once
+					d.motion.scale(f.root, "pulse") -- a taken pip pops once
 				end
 			elseif not lit then
-				f.flag.BackgroundColor3 = hex(tokens.kraft)
+				f.flag.BackgroundTransparency = 1
 			end
 			f.lit = lit
 		end
 		-- The stars the run is on track for right now: time and deaths against par.
 		local earned = d.ObbyStage.stars({ par = hud.par } :: any, hud.time, hud.deaths)
 		for i, s in stars do
-			s.TextColor3 = hex(if i <= earned then tokens.premium else tokens.kraft)
+			s.Text = if i <= earned then d.text.star else d.text.starDim
+			s.TextColor3 = hex(if i <= earned then tokens.premium else tokens.ink)
 		end
 	end
 	return api
