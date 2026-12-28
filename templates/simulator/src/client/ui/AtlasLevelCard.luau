@@ -22,7 +22,9 @@ local function bars(g: any): { number }
 end
 
 function AtlasLevelCard.new(d: any)
-	local rbx, hex, s = d.rbx, d.rbx.Color3.fromHex, d.rbx.UDim2.fromScale
+	local rbx = d.rbx
+	local UDim2, Vector2 = rbx.UDim2, rbx.Vector2
+	local hex, s = rbx.Color3.fromHex, UDim2.fromScale
 	local tokens, Atlas, fmt = d.tokens, d.Atlas, string.format
 	local font = d.Theme.font("heading", rbx.Font, rbx.Enum)
 	local abbr = d.abbreviate -- Rules.abbreviate; Roblox can't reach shared/ by relative require
@@ -54,12 +56,12 @@ function AtlasLevelCard.new(d: any)
 	end
 	local root = new("Frame", {
 		Name = "AtlasLevelCard",
-		Size = rbx.UDim2.fromOffset(344, 420), -- device-check: ignore (fit() sets the card's px)
+		Size = UDim2.fromOffset(344, 420), -- device-check: ignore (fit() sets the card's px)
 		BackgroundColor3 = hex(tokens.paper),
 	}, d.layer)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = 2 }, root)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, 12) }, root)
-	local ribbon = label(root, "Ribbon", s(0.7, 0.02), s(0.26, 0.07), 18)
+	local ribbon = label(root, "Ribbon", s(0.66, 0.02), s(0.22, 0.07), 18)
 	ribbon.BackgroundColor3, ribbon.BackgroundTransparency = hex(tokens.accent), 0
 	ribbon.Rotation, ribbon.TextColor3 = -4, hex("#ffffff")
 	local medal =
@@ -106,6 +108,7 @@ function AtlasLevelCard.new(d: any)
 	new("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, play)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, play)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, 8) }, play)
+	new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, play) -- the touch floor
 
 	local api, onPlay = { root = root }, nil :: any
 	function api.set(level: any, v: any)
@@ -119,8 +122,10 @@ function AtlasLevelCard.new(d: any)
 		for _, c in medal:GetChildren() do
 			c:Destroy()
 		end
-		local art = d.icon(Panel.ICONS[level.type] or "breeze")
-		art.Name, art.Parent, art.Size = `Art_{level.type}`, medal, s(1, 1)
+		if d.icon then -- no icon dep: the medallion stays an ink ring rather than throwing
+			local art = d.icon(Panel.ICONS[level.type] or "breeze")
+			art.Name, art.Parent, art.Size = `Art_{level.type}`, medal, s(1, 1)
+		end
 		goal.Text = level.goal.text
 		local lit = math.clamp(v.stars or 0, 0, 3)
 		stars.Text = string.rep(T.star, lit) .. string.rep(T.starOff, 3 - lit)
@@ -137,7 +142,7 @@ function AtlasLevelCard.new(d: any)
 	end
 	function api.fit(w: number, _h: number)
 		local land = w > 600
-		root.Size = rbx.UDim2.fromOffset(
+		root.Size = UDim2.fromOffset( -- device-check: ignore (the card's px for this viewport)
 			if land then math.min(w - 24, 560) else math.min(w - 24, 344),
 			if land then 320 else 420
 		) -- device-check: ignore (the card's px for this viewport)
