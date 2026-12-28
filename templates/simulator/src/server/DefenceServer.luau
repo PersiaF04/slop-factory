@@ -1,7 +1,7 @@
 --!strict
 -- Critter Defence wiring (#1611 Part 2d): mounts the shared run when the spec's
 -- `minigames.defence` block exists, pushes DefenceSync each sim tick, and takes the three
--- intents — DefenceJoin, DefencePlace {uid, pad} and DefenceNextWave. The server resolves
+-- intents — DefenceJoin, DefencePlace {uid, pad-or-{x,z}} and DefenceNextWave. The server resolves
 -- the uid to the owned, equipped critter (never the client's claimed stats) and pays
 -- run rewards through the economy: Breeze by wave held, a banked egg ticket at each
 -- milestone, the spec's title for clearing the tuned set.
@@ -9,6 +9,9 @@
 local Defence = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.Defence)
 	else require("../shared/Defence")
+local DefenceMaps = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.DefenceMaps)
+	else require("../shared/DefenceMaps")
 local CritterPlates = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.CritterPlates)
 	else require("../shared/CritterPlates")
@@ -20,6 +23,9 @@ local DefenceDressing = require("./DefenceDressing")
 local DefenceWorld = require("./DefenceWorld")
 
 local DefenceServer = {}
+
+-- The board the run and its stands play on: DefenceRun defaults to the same map.
+local BOARD = DefenceMaps.MAPS.meadow
 
 -- The critter's tower row: species key, plate level, rarity bonus — or nil when the
 -- species isn't one of the four tower critters.
@@ -38,6 +44,7 @@ end
 function DefenceServer.deps(ctx: any, body: any, solo: boolean?): any
 	return {
 		tutorial = solo,
+		map = BOARD.id,
 		pay = function(player, amount)
 			local data = ctx.saves.get(player)
 			if data then
@@ -87,6 +94,7 @@ function DefenceServer.start(ctx: any)
 	local world = DefenceWorld.build(ctx.rbx, ctx.parent, moved)
 	DefenceDressing.dress(ctx.rbx, ctx.parent, world.arena)
 	local free = world.pool:GetChildren()
+	local mouthX, mouthZ = DefenceMaps.at(BOARD, "main", 0)
 	-- Each run's pooled bodies: one marches per live drone; kills and leaks park it again.
 	local function bodies()
 		local live, body = {}, {}
@@ -95,7 +103,7 @@ function DefenceServer.start(ctx: any)
 			if part then
 				local rgb = DefenceWorld.BODIES[typeId] or { 80, 80, 90 }
 				part.Color = ctx.rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
-				part.CFrame = ctx.rbx.CFrame.new(world.mouth + ctx.rbx.Vector3.new(0, 1.5, 0))
+				part.CFrame = ctx.rbx.CFrame.new(DefenceWorld.world(ctx.rbx, mouthX, mouthZ, 1.5))
 				live[id] = part
 			end
 		end
@@ -110,8 +118,8 @@ function DefenceServer.start(ctx: any)
 		function body.march(enemies: any)
 			for id, enemy in enemies do
 				if live[id] then
-					local at = DefenceWorld.point(ctx.rbx, enemy.route, enemy.d)
-					live[id].CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0))
+					live[id].CFrame =
+						ctx.rbx.CFrame.new(DefenceWorld.world(ctx.rbx, enemy.x, enemy.z, 1.5))
 				end
 			end
 		end
@@ -159,25 +167,51 @@ function DefenceServer.start(ctx: any)
 			sync:FireClient(player, api.state())
 		end
 	end)
-	ctx.remote("DefencePlace", { "string(0,16)", "integer(1,12)" }, function(player, data, uid, pad)
-		local item = data.inventory and data.inventory[uid]
-		if not item or not item.equipped or ctx.held(player, uid) then
-			return -- owned, equipped and not promised to an open trade
-		end
-		local towerId, level, bonus = DefenceServer.critter(item, ctx.inventory.collection)
-		if towerId and runOf(player).place(player, towerId, pad, level, bonus, uid) then
-			local rgb = DefenceWorld.HUES[towerId]
-			local stand = Instance.new("Part")
-			stand.Name, stand.Anchored, stand.Size =
-				`DefenceTower_{uid}`, true, Vector3.new(4, 6, 4)
-			stand.CFrame = world.pads[pad].CFrame + Vector3.new(0, 3 + DefenceWorld.PAD_RISE / 2, 0)
-			stand.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
-			stand.Parent = world.arena
-			if solo[player] then
-				table.insert(solo[player].stands, stand)
+	-- The spot arguments: {uid, pad} (the old client) or {uid, x, z} — a board point
+	-- the run snaps and validates. Bounds only; DefenceMaps.canPlace is the real check.
+	ctx.remote(
+		"DefencePlace",
+		{ "string(0,16)", "number(-160,160)", "number(-160,160)?" },
+		function(player, data, uid, a, b)
+			local item = data.inventory and data.inventory[uid]
+			if not item or not item.equipped or ctx.held(player, uid) then
+				return -- owned, equipped and not promised to an open trade
+			end
+			local towerId, level, bonus = DefenceServer.critter(item, ctx.inventory.collection)
+			if not towerId then
+				return
+			end
+			local placed = if b
+				then runOf(player).placeAt(player, towerId, a, b, level, bonus, uid)
+				else runOf(player).place(player, towerId, a, level, bonus, uid)
+			if placed then
+				local tower -- place keeps its record server-side: read the snapshot back
+				for _, tw in runOf(player).state().towers do
+					tower = if tw.uid == uid then tw else tower
+				end
+				if not tower then
+					return
+				end
+				local rgb = DefenceWorld.HUES[towerId]
+				local stand = Instance.new("Part")
+				stand.Name, stand.Anchored, stand.Size =
+					`DefenceTower_{uid}`, true, Vector3.new(4, 6, 4)
+				stand.CFrame = CFrame.new(
+					DefenceWorld.world(
+						ctx.rbx,
+						tower.x,
+						tower.z,
+						(tower.h or 0) + 3 + DefenceWorld.PAD_RISE / 2
+					)
+				)
+				stand.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+				stand.Parent = world.arena
+				if solo[player] then
+					table.insert(solo[player].stands, stand)
+				end
 			end
 		end
-	end)
+	)
 	ctx.remote("DefenceUpgrade", { "integer(1,1000000)" }, function(player, _, seq)
 		runOf(player).upgrade(player, seq)
 	end)

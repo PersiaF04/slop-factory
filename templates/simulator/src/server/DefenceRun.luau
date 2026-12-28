@@ -419,7 +419,10 @@ function DefenceRun.new(deps: Deps)
 			if tower.cd > 0 then
 				continue
 			end
-			tower.cd = DefenceRun.VOLLEY
+			-- Cadence scales with the pace: on the retuned map a drone crosses a reach
+			-- window ~speedScale times faster, so a flat 1 s volley can phase-miss the
+			-- whole window. Dividing keeps v1's strikes-per-crossing (#1893 tuning).
+			tower.cd = DefenceRun.VOLLEY / speedScale
 			local stats, pack = spec(tower), {}
 			-- High ground: a ledge tower's reach grows (DefenceMaps.rangeBonus) — cloned so
 			-- the shared species table never mutates, and hits sees the bonused range.
