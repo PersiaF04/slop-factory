@@ -11,6 +11,9 @@ local Defence = if game
 local DefenceLayout = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.DefenceLayout)
 	else require("../shared/DefenceLayout")
+local DefenceKeys = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.DefenceKeys)
+	else require("../shared/DefenceKeys")
 
 local DefenceRun = {}
 
@@ -398,7 +401,7 @@ function DefenceRun.new(deps: Deps)
 			cleared = run.cleared,
 			lives = run.lives,
 			left = math.max(0, run.buildLeft),
-			breeze = run.breeze,
+			breeze = DefenceKeys.encode(run.breeze), -- by UserId: Instance keys don't cross the wire
 			step = run.step,
 			enemies = enemies,
 			towers = towers,
