@@ -3,6 +3,8 @@
 local Defence = require("../templates/simulator/src/shared/Defence")
 local DefenceDrones = require("../templates/simulator/src/client/DefenceDrones")
 local DefenceLayout = require("../templates/simulator/src/shared/DefenceLayout")
+local CritterClips = require("../templates/simulator/src/shared/CritterClips")
+local roblox = require("@lune/roblox")
 
 -- A minimal rbx fake: Instance trees record children and fields; CFrame marks its pose so
 -- BulkMoveTo calls can be counted.
@@ -204,4 +206,88 @@ return function(t)
 		drones.render({ enemies = { { id = 1, typeId = "mite", d = 5, hp = 2, maxHp = 2 } } })
 		t.expect(seen[1].root.root == pivot, "render moves bodies under the pivot")
 	end)
+	t.test(
+		"a rigged critter moves each segment by its walk, and a hit plays the hit clip",
+		function()
+			local Q = { 0, 0, 0, 0, 0, 0, 1 }
+			local rig = {
+				height = 2,
+				segments = {
+					Body = { centre = { 0, 0, 0 }, pivot = { 0, 0, 0 } },
+					Foot = { centre = { 0, -1, 0 }, pivot = { 0, -0.5, 0 } },
+				},
+				clips = {
+					walk = {
+						fps = 2,
+						loop = true,
+						frames = { { Foot = Q }, { Foot = { 0, 0, 1, 0, 0, 0, 1 } }, { Foot = Q } },
+					},
+					hit = {
+						fps = 2,
+						loop = false,
+						frames = { { Body = Q }, { Body = { 0, 0, -1, 0, 0, 0, 1 } } },
+					},
+				},
+			}
+			local function part(name: string)
+				local p = roblox.Instance.new("Part")
+				p.Name, p.Size = name, roblox.Vector3.new(1, 1, 1)
+				return p
+			end
+			local template = roblox.Instance.new("Model")
+			part("Body").Parent, part("Foot").Parent = template, template
+			local models = roblox.Instance.new("Folder")
+			template.Name, template.Parent = "scout", models
+			local clock, moved = 0, {}
+			local drones = DefenceDrones.mount({}, {
+				rbx = roblox,
+				parent = roblox.Instance.new("Folder"),
+				layout = DefenceLayout,
+				models = models,
+				clips = CritterClips,
+				rigs = function(typeId: string)
+					return if typeId == "scout" then rig else nil
+				end,
+				now = function()
+					return clock
+				end,
+				bulkMove = function(parts, cframes)
+					moved = {}
+					for i, p in parts do
+						moved[p.Name] = cframes[i]
+					end
+				end,
+			})
+			local function at(hp: number)
+				drones.render({
+					enemies = { { id = 0, typeId = "scout", d = 10, hp = hp, maxHp = 40 } },
+				})
+				return moved.Foot, moved.Body
+			end
+			local k = DefenceDrones.LOOK.scout.height / rig.height
+			local foot0, body0 = at(40)
+			t.expect(foot0 ~= nil and body0 ~= nil, "one part per segment")
+			t.expect(
+				math.abs((foot0.Position - body0.Position).Magnitude - k) < 1e-3,
+				"the foot sits a scaled stud below"
+			)
+			clock = 0.5 -- the walk's peak: the foot swings forward 1 * k
+			local foot1, body1 = at(40)
+			t.expect(
+				math.abs((foot1.Position - foot0.Position).Magnitude - k) < 1e-3,
+				"the foot steps"
+			)
+			t.expect(
+				(body1.Position - body0.Position).Magnitude < 1e-3,
+				"the body holds still in the walk"
+			)
+			local _, hit = at(30) -- damage: the hit clip starts at its rest frame
+			clock = 0.75 -- halfway through the half-second hit
+			local _, recoil = at(30)
+			t.expect(
+				math.abs((recoil.Position - hit.Position).Magnitude - k / 2) < 1e-3,
+				"the body recoils on a hit"
+			)
+		end
+	)
 end
