@@ -56,6 +56,12 @@ return function(t)
 		t.expect(root.Visible and line.Text ~= "", "line")
 		t.expect(line.TextWrapped and line.TextScaled, "the line wraps instead of truncating")
 		t.expect(line.TextTruncate == roblox.Enum.TextTruncate.None, "no truncation")
+		-- TextFits needs the layout engine (Studio-only); the spec pins the geometry
+		-- that guarantees it: the line's px height holds two FredokaOne lines at 14.
+		t.expect(
+			root.Size.Y.Offset >= 62 and line.Size.Y.Scale * root.Size.Y.Offset >= 2 * 14 * 1.4,
+			"two wrapped lines fit the pill"
+		)
 		local face = root.Paper
 		t.expect(face.Dot1.Visible and face.Dot3.Visible and not face.Dot4.Visible, "three dots")
 		t.expect(
