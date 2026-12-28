@@ -67,6 +67,7 @@
         "PullBanner": { "$path": "../../templates/simulator/src/shared/PullBanner.luau" },
         "QuestBoard": { "$path": "../../templates/simulator/src/shared/QuestBoard.luau" },
         "QuestLine": { "$path": "../../templates/simulator/src/shared/QuestLine.luau" },
+        "RaceTrack": { "$path": "../../templates/simulator/src/shared/RaceTrack.luau" },
         "RaidHud": { "$path": "../../templates/simulator/src/shared/RaidHud.luau" },
         "RarityCues": { "$path": "../../templates/simulator/src/shared/RarityCues.luau" },
         "RebirthFold": { "$path": "../../templates/simulator/src/shared/RebirthFold.luau" },
