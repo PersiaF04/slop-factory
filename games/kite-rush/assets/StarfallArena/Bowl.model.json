@@ -1,0 +1,295 @@
+{
+ "className": "Model",
+ "attributes": {
+  "FloorRadius": 42
+ },
+ "children": [
+  {
+   "name": "Island",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "rbxassetid://85202785479458",
+    "TextureID": "rbxassetid://94895525422094",
+    "Size": [
+     120.756,
+     74.2,
+     119.838
+    ],
+    "CFrame": {
+     "position": [
+      -0.35,
+      -24.9,
+      0.22
+     ],
+     "orientation": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ]
+    },
+    "Anchored": true,
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false
+   }
+  },
+  {
+   "name": "Floor",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "rbxassetid://117821562912761",
+    "TextureID": "rbxassetid://94895525422094",
+    "Size": [
+     85.889,
+     0.24,
+     85.889
+    ],
+    "CFrame": {
+     "position": [
+      0,
+      0.12,
+      0
+     ],
+     "orientation": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ]
+    },
+    "Anchored": true,
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false
+   }
+  },
+  {
+   "name": "Decor",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "rbxassetid://89738896753512",
+    "TextureID": "rbxassetid://94895525422094",
+    "Size": [
+     200.757,
+     62.5,
+     183
+    ],
+    "CFrame": {
+     "position": [
+      3.48,
+      -6.35,
+      -24.5
+     ],
+     "orientation": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ]
+    },
+    "Anchored": true,
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false
+   }
+  },
+  {
+   "name": "Vent0",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "rbxassetid://133753874364390",
+    "TextureID": "rbxassetid://94895525422094",
+    "Size": [
+     9.1,
+     1.27,
+     9.1
+    ],
+    "CFrame": {
+     "position": [
+      21.213,
+      0.75,
+      -21.213
+     ],
+     "orientation": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ]
+    },
+    "Anchored": true,
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false
+   }
+  },
+  {
+   "name": "Vent1",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "rbxassetid://133753874364390",
+    "TextureID": "rbxassetid://94895525422094",
+    "Size": [
+     9.1,
+     1.27,
+     9.1
+    ],
+    "CFrame": {
+     "position": [
+      -21.213,
+      0.75,
+      -21.213
+     ],
+     "orientation": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ]
+    },
+    "Anchored": true,
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false
+   }
+  },
+  {
+   "name": "Vent2",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "rbxassetid://133753874364390",
+    "TextureID": "rbxassetid://94895525422094",
+    "Size": [
+     9.1,
+     1.27,
+     9.1
+    ],
+    "CFrame": {
+     "position": [
+      -21.213,
+      0.75,
+      21.213
+     ],
+     "orientation": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ]
+    },
+    "Anchored": true,
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false
+   }
+  },
+  {
+   "name": "Vent3",
+   "className": "MeshPart",
+   "properties": {
+    "MeshId": "rbxassetid://133753874364390",
+    "TextureID": "rbxassetid://94895525422094",
+    "Size": [
+     9.1,
+     1.27,
+     9.1
+    ],
+    "CFrame": {
+     "position": [
+      21.213,
+      0.75,
+      21.213
+     ],
+     "orientation": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ]
+    },
+    "Anchored": true,
+    "CanCollide": false,
+    "CanQuery": false,
+    "CanTouch": false
+   }
+  }
+ ]
+}
