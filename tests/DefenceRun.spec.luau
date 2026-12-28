@@ -214,6 +214,67 @@ return function(t)
 		t.expect(st.enemies[1].route == "main", "route in the snapshot")
 		t.expect(st.towers[1].towerId == "leaf_glider" and st.towers[1].level == 2)
 		t.expect(st.towers[1].pad == 5, "pad in the snapshot")
+		t.expect(
+			st.towers[1].x == L.PADS[5].x and st.towers[1].z == L.PADS[5].z,
+			"board spot in the snapshot"
+		)
+		t.expect(st.towers[1].h == 0, "flat ground, no ledge height")
+	end)
+	t.test(
+		"placeAt seats a tower on open meadow and refuses path, blocked, towers, edge",
+		function()
+			local api, run = make()
+			api.join(ana)
+			run.breeze[ana] = 1e9
+			t.expect(api.placeAt(ana, "gale_moth", 88, -40, 1, 0), "open meadow")
+			t.expect(
+				run.towers[1].x == 88 and run.towers[1].z == -40 and run.towers[1].pad == nil,
+				"on its grid cell, no pad"
+			)
+			t.expect(
+				not api.placeAt(ana, "gale_moth", 88.7, -40.3, 1, 0),
+				"snapped onto the same cell"
+			)
+			t.expect(not api.placeAt(ana, "gale_moth", 0, -110, 1, 0), "on the main route")
+			t.expect(not api.placeAt(ana, "gale_moth", 60, 80, 1, 0), "in the ravine")
+			t.expect(not api.placeAt(ana, "gale_moth", 200, 0, 1, 0), "off the board")
+			t.expect(not api.placeAt(ana, "nope", 100, -40, 1, 0), "an unknown species")
+			t.expect(api.placeAt(ana, "gale_moth", 100, -40, 1, 0), "another open cell")
+		end
+	)
+	t.test("a ledge tower reaches past its flat range with the high-ground bonus", function()
+		local api, run = make()
+		api.join(ana)
+		run.breeze[ana] = 1e9
+		-- the hill's south edge stands over the covered leg, so the path rule lifts there
+		t.expect(api.placeAt(ana, "leaf_glider", 0, -24, 1, 0), "the hill over the tunnel")
+		t.expect(run.towers[1].h == 12, "on the hill")
+		run.phase, run.wave = "wave", 2
+		local id = api.spawn("plated", 702) -- at (-28, -10): 31 studs off, past the flat 28
+		local hp = run.enemies[id].hp
+		api.tick(0.2)
+		t.expect(run.enemies[id].hp < hp, "the ledge's +20% reached it")
+	end)
+	t.test("a drone under the hill carries its tunnel flag", function()
+		local api, run = make()
+		run.phase, run.wave = "wave", 2
+		local id = api.spawn("scout", 730) -- the covered leg under the hill
+		t.expect(run.enemies[id].tunnel, "covered under the hill")
+		run.enemies[id].d = 770 -- past the hill, on the open leg
+		api.tick(0.01)
+		t.expect(not run.enemies[id].tunnel, "clear past it")
+	end)
+	t.test("spawn speeds retune to the map's length so time-to-Anchor holds", function()
+		local api, run = make()
+		t.expect(
+			math.abs(run.speedScale - Maps.length(run.map, "main") / L.length("main")) < 1e-6,
+			"pace scale from the routes' lengths"
+		)
+		local id = api.spawn("scout")
+		t.expect(
+			math.abs(run.enemies[id].speed - Defence.ENEMIES.scout.speed * run.speedScale) < 1e-6,
+			"scaled pace"
+		)
 	end)
 	t.test("zero lives ends the run and pays by the wave cleared", function()
 		local api, run, calls = make()
