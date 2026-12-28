@@ -81,4 +81,24 @@ return function(t)
 		v.api.step(11, 3, false)
 		t.expect(v.api.spots[1].Position == v.api.park, "off parks it all")
 	end)
+
+	t.test("a ring fills over warn, flashes on its beat, then parks", function()
+		local v = mountView()
+		local p = StormBreaker.PHASES[1]
+		local st = StormBreaker.strike(SEED, 1, 1, 0) -- lands at `every` = 8, warns 1.5 s
+		v.api.step(st.at - p.warn * 0.5, 1, true) -- half the warn gone
+		local ring = v.api.rings[1].part
+		t.expect(ring.Position ~= v.api.park, "ring lives inside warn")
+		local half = ring.Size.Y / 2
+		t.expect(math.abs(half - st.radius * 0.5) < 0.6, "half-filled: " .. half)
+		local flat = V3(ring.Position.X, 0, ring.Position.Z)
+		t.expect((flat - V3(st.x, 0, st.z)).Magnitude < 1e-3, "ring at the strike")
+		v.api.step(st.at + 0.1, 1, true) -- the bolt lands
+		t.expect(ring.Size.Y / 2 == st.radius, "filled on the beat")
+		t.expect(ring.Color == roblox.Color3.fromHex(Theme.base.premium), "the flash")
+		v.api.step(st.at + StormView.FLASH + 0.1, 1, true)
+		t.expect(ring.Position == v.api.park, "flash lapses, ring parks")
+		v.api.step(st.at - p.warn - 0.1, 1, true) -- before its warn: nothing yet
+		t.expect(ring.Position == v.api.park, "not early")
+	end)
 end
