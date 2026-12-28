@@ -2157,8 +2157,19 @@ local starfall = (function()
 		round.leave(player)
 	end)
 	task.spawn(function()
+		local back = bowl:GetPivot() * CFrame.new(table.unpack(Arena.SPAWN)) + Vector3.new(0, 4, 0)
 		while true do
 			round.tick(clock())
+			for _, player in Players:GetPlayers() do -- off the island mid-round: back on the spawn
+				local root = player.Character and player.Character.PrimaryPart
+				if
+					root
+					and _minigameHub.current(player)
+					and Arena.fell(Arena.local_(pivot, root.Position))
+				then
+					player.Character:PivotTo(back)
+				end
+			end
 			task.wait(0.5)
 		end
 	end)
