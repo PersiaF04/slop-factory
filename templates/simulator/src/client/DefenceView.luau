@@ -56,6 +56,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		end
 	end)
 	sync.OnClientEvent:Connect(hud.render)
+	require(script.Parent.DefencePlacement).mount(env, remotes, workspaceRoot) -- the pad/tray flow
 	return hud
 end
 
