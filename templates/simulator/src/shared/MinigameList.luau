@@ -21,7 +21,7 @@ MinigameList.TEXT = table.freeze({
 		{ "rush", "Breeze Rush", "Earn the most Breeze, wear the crown", "Everywhere" },
 		{ "race", Rules.RACE_TEXT.title, "Three lanes, one finish line", "Arcade race pad" },
 		{ "pinata", Rules.PINATA_TEXT.name, "Smash it together, catch the orbs", "Hub plaza" },
-		{ "gust", "Gust Catch", "Grab the falling stars", "Hub plaza" },
+		{ "gust", "Starfall Catch", "Catch the stars, dodge the shards", "Starfall Bowl" },
 		{ "obby", "Sky Obby", "Climb to the chest at the top", "Every zone" },
 		{ "defence", "Critter Defence", "Your critters hold back the waves", "Minigame pad" },
 		{ "raid", "Sovereign Raid", "Break the Iron Sovereign's shields", "The raid deck" },
@@ -62,11 +62,11 @@ local function clock(config: any, id: string, now: number, state: State): (boole
 		return window(config.rings, "open", now)
 	elseif id == "rush" then
 		return Rules.rush(config, now)
-	elseif id == "pinata" or id == "gust" then
+	elseif id == "pinata" then
 		return window(mini[id], "window", now)
 	elseif id == "race" then -- the lobby: open the `lobby` seconds before each start
 		return window(mini.race, "lobby", now, (mini.race or {}).lobby)
-	elseif id == "obby" or id == "defence" then
+	elseif id == "obby" or id == "defence" or id == "gust" then -- on demand (Starfall, #1807)
 		return if mini[id] then true else nil
 	elseif id == "raid" then
 		local raid = (config.event or {}).raid
