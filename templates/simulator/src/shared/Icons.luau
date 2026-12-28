@@ -256,6 +256,30 @@ Icons.ART = {
 		p(0.64, 0.32, 0.48, 0.28, 45, "ink", true),
 		p(0.64, 0.32, 0.38, 0.18, 45, "paper", true),
 	}),
+	-- The Sovereign Raid's phase icons (#1756 A3): one per RaidPhases.ORDER, worn by the
+	-- MVP rows on the end card.
+	raid_shields = art("close", { -- a paper shield: body, rim, centre rib, a glint
+		p(0.5, 0.56, 0.42, 0.42, 0, "paper", true),
+		p(0.5, 0.3, 0.48, 0.12, 0, "paper"),
+		p(0.5, 0.52, 0.07, 0.42, 0, "ink"),
+		p(0.39, 0.42, 0.05, 0.14, -15, "chalk"),
+	}),
+	raid_gears = art("accent", { -- a paper cog: a disc and hub ringed by six teeth
+		p(0.5, 0.5, 0.4, 0.4, 0, "paper", true),
+		p(0.5, 0.5, 0.14, 0.14, 0, "ink", true),
+		p(0.5, 0.28, 0.12, 0.14, 0, "paper"),
+		p(0.5, 0.72, 0.12, 0.14, 0, "paper"),
+		p(0.28, 0.5, 0.14, 0.12, 0, "paper"),
+		p(0.72, 0.5, 0.14, 0.12, 0, "paper"),
+		p(0.34, 0.34, 0.11, 0.11, 0, "paper"),
+		p(0.66, 0.66, 0.11, 0.11, 0, "paper"),
+	}),
+	raid_core = art("premium", { -- the core: an orb, its heart, a tilted orbit band
+		p(0.5, 0.5, 0.42, 0.42, 0, "paper", true),
+		p(0.5, 0.5, 0.22, 0.22, 0, "accent", true),
+		p(0.5, 0.5, 0.56, 0.1, -25, "ink", true),
+		p(0.41, 0.39, 0.05, 0.12, -20, "chalk"),
+	}),
 } :: { [string]: Art }
 
 -- The icon for a Config currency name; one the set doesn't draw is the stamped coin.
@@ -287,6 +311,11 @@ end
 -- The icon for a drone typeId (Defence.ENEMIES); an unknown type falls back to the coin.
 function Icons.drone(typeId: string): Art
 	return Icons.ART["drone_" .. typeId] or Icons.ART.coin
+end
+
+-- The medallion for a raid phase (RaidPhases.ORDER), worn by the end card's MVP rows.
+function Icons.raid(phase: string): Art
+	return assert(Icons.ART["raid_" .. phase], `Icons: no raid icon {phase}`)
 end
 
 -- How far a rotated shape reaches from its centre, in medallion Scale (x, y).
