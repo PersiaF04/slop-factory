@@ -83,5 +83,11 @@ return function(t)
 			A.FLOOR >= 40 and A.WALL.r > A.SLOPE.to,
 			"the floor holds every drop; the wall is behind the slope"
 		)
+		local s = A.SPAWN
+		t.expect(
+			math.sqrt(s[1] ^ 2 + s[3] ^ 2) < A.FLOOR,
+			"the spawn stands on the floor, inside the wall"
+		)
+		t.expect(A.fell({ 0, A.FALLEN - 1, 0 }) and not A.fell({ 0, 0, 0 }), "a fall is caught")
 	end)
 end

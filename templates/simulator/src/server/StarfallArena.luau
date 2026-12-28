@@ -12,7 +12,13 @@ StarfallArena.SLOPE = { from = 42, to = 48, rise = 3 } -- grass rising to the cu
 StarfallArena.WALL = { r = 50, height = 16 } -- the invisible ring behind the cushions
 StarfallArena.SEGMENTS = 24
 StarfallArena.VENTS = { r = 30, top = 34, radius = 4 } -- four updrafts, at 45 degrees
-StarfallArena.SPAWN = { 0, 9, -60 } -- the moon gate's pad on the rim, facing in
+StarfallArena.SPAWN = { 0, 1, -38 } -- on the floor just inside the moon gate, facing in
+StarfallArena.FALLEN = -20 -- studs under the floor: a player this low is put back on the spawn
+
+-- Whether a bowl-space position has fallen off the island (and needs putting back).
+function StarfallArena.fell(p: { number }): boolean
+	return p[2] < StarfallArena.FALLEN
+end
 
 -- The bowl-space position ({ x, y, z }, y up from the floor) of a world point.
 function StarfallArena.local_(pivot: any, world: any): { number }
@@ -78,7 +84,7 @@ function StarfallArena.build(rbx: any, template: any, parent: any): any
 	end
 	local sp = StarfallArena.SPAWN
 	local spawn = block("CatchSpawn", v(6, 1, 6), cf(sp[1], sp[2] - 0.5, sp[3]))
-	spawn.CanCollide = true
+	spawn.CanCollide = false -- a marker on the floor; the floor disc holds the player
 	bowl.Parent = parent
 	return bowl
 end
