@@ -31,21 +31,22 @@ return function(t)
 		api.render({ towerId = "thunder_ray", level = 2, bonus = 0.5, breeze = 500 })
 		local v = api.root
 		t.expect(v.Visible, "sheet shows")
+		t.expect(v.Wrap.Card.AutomaticSize == roblox.Enum.AutomaticSize.Y, "the card hugs its rows")
 		-- dps = 14 × 1.1 × 1.5 = 23.1 now, 14 × 1.2 × 1.5 = 25.2 next; range stays 20
 		t.expect(
-			v.Card.Nums.Text == "DPS 23.1 → 25.2 · Range 20 → 20",
-			"real: " .. v.Card.Nums.Text
+			v.Wrap.Card.Nums.Text == "DPS 23.1 → 25.2 · Range 20 → 20",
+			"real: " .. v.Wrap.Card.Nums.Text
 		)
 		api.render({ towerId = "gale_moth", level = 2, bonus = 0, breeze = 10 })
 		t.expect(
-			v.Card.Upgrade.Text == "Upgrade · 90\nNeed 80 more"
-				and v.Card.Upgrade.TextColor3:ToHex() == "1E223C",
+			v.Wrap.Card.Upgrade.Text == "Upgrade · 90\nNeed 80 more"
+				and v.Wrap.Card.Upgrade.TextColor3:ToHex() == "1E223C",
 			"short: two ink lines on the grey, cost 90"
 		)
 		taps.Upgrade()
 		t.expect(calls.upgrade == nil, "short Breeze blocks the tap")
 		api.render({ towerId = "gale_moth", level = 2, bonus = 0, breeze = 500 })
-		t.expect(v.Card.Upgrade.Text == "Upgrade · 90", "enough: shows cost")
+		t.expect(v.Wrap.Card.Upgrade.Text == "Upgrade · 90", "enough: shows cost")
 		taps.Upgrade()
 		t.expect(calls.upgrade == "gale_moth", "upgrade fires with the tower")
 		api.render(nil)
@@ -76,15 +77,15 @@ return function(t)
 			breeze = 0,
 			warden = 3,
 		})
-		local v = api.root.Card
-		t.expect(v.Mode.Text == "Aim: First", "chip label")
-		t.expect(v.Mode.BackgroundColor3:ToHex() == "F6DC9A", "chip reads tappable on white")
+		local v = api.root.Wrap.Card
+		t.expect(v.Head.Mode.Text == "Aim: First", "chip label")
+		t.expect(v.Head.Mode.BackgroundColor3:ToHex() == "F6DC9A", "chip reads tappable on white")
 		taps.Mode()
 		t.expect(calls.mode == "strongest", "chip cycles first → strongest")
 		t.expect(
-			v.Fork.Visible
-				and v.Fork.Text == "Needle Gust"
-				and v.Fork.BackgroundColor3:ToHex() == "F6DC9A",
+			v.Head.Fork.Visible
+				and v.Head.Fork.Text == "Needle Gust"
+				and v.Head.Fork.BackgroundColor3:ToHex() == "F6DC9A",
 			"fork tag is a cream pill in the header"
 		)
 	end)
@@ -105,11 +106,11 @@ return function(t)
 			end,
 		})
 		api.render({ towerId = "puff_sprite", level = 1, spent = 100, breeze = 0 })
-		local v = api.root.Card
-		t.expect(v.Sell.Text == "Sell · +70", "70% refund on the label")
+		local v = api.root.Wrap.Card
+		t.expect(v.Foot.Sell.Text == "Sell · +70", "70% refund on the label")
 		taps.Sell()
 		t.expect(calls.sell == nil, "first tap only asks")
-		t.expect(v.SellAsk.Visible and v.SellYes.Visible, "ask + yes show")
+		t.expect(v.Foot.SellAsk.Visible and v.Foot.SellYes.Visible, "ask + yes show")
 		taps.SellYes()
 		t.expect(calls.sell == "puff_sprite", "yes sells the tower")
 	end)
@@ -129,7 +130,7 @@ return function(t)
 				calls.fork = { id, f }
 			end,
 		})
-		local v = api.root.Card
+		local v = api.root.Wrap.Card
 		api.render({
 			towerId = "gale_moth",
 			level = 3,
@@ -139,20 +140,21 @@ return function(t)
 			warden = 2,
 		})
 		t.expect(
-			v.Fork1.Visible and v.Fork2.Visible and not v.Upgrade.Visible,
+			v.ForkRow.Fork1.Visible and v.ForkRow.Fork2.Visible and not v.Upgrade.Visible,
 			"two fork cards, no upgrade"
 		)
 		t.expect(
-			v.Fork1.Title.Text == "Cyclone" and v.Fork2.Title.Text == "Needle Gust",
+			v.ForkRow.Fork1.Title.Text == "Cyclone" and v.ForkRow.Fork2.Title.Text == "Needle Gust",
 			"fork names"
 		)
 		t.expect(
-			v.Fork2.Nums.Text == 'dps <font color="#ff8a3d">×2.2</font> · range ×1',
-			"ink numbers, accent on the up multiplier: " .. v.Fork2.Nums.Text
+			v.ForkRow.Fork2.Nums.Text == 'dps <font color="#ff8a3d">×2.2</font> · range ×1',
+			"ink numbers, accent on the up multiplier: " .. v.ForkRow.Fork2.Nums.Text
 		)
-		t.expect(v.Fork2.Blurb.Text == "One drone, armour shredded", "fork blurb")
+		t.expect(v.ForkRow.Fork2.Blurb.Text == "One drone, armour shredded", "fork blurb")
 		t.expect(
-			v.Fork1.BackgroundColor3:ToHex() == "F6DC9A" and v.Fork1.Pick.Text == "Pick",
+			v.ForkRow.Fork1.BackgroundColor3:ToHex() == "F6DC9A"
+				and v.ForkRow.Fork1.Pick.Text == "Pick",
 			"fork card is cream with a Pick affordance"
 		)
 		taps.Fork2()
@@ -166,7 +168,7 @@ return function(t)
 			warden = 1,
 		})
 		t.expect(
-			v.ForkLock.Visible and not v.Fork1.Visible and not v.Upgrade.Visible,
+			v.ForkLock.Visible and not v.ForkRow.Visible and not v.Upgrade.Visible,
 			"locked card at Warden 1"
 		)
 		api.render({
@@ -178,6 +180,6 @@ return function(t)
 			breeze = 0,
 			warden = 2,
 		})
-		t.expect(not v.Fork1.Visible and v.Upgrade.Visible, "forked towers go back to upgrade")
+		t.expect(not v.ForkRow.Visible and v.Upgrade.Visible, "forked towers go back to upgrade")
 	end)
 end
