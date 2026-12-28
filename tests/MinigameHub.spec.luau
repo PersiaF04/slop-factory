@@ -69,4 +69,46 @@ return function(t)
 		t.expect(raised[1][2] == MinigameStats.week(1000000), "on this week's board")
 		t.expect(pushes[#pushes][1] == "result", "the card gets the result")
 	end)
+	t.test(
+		"the result card's Again restarts through the game and Leave clears the session",
+		function()
+			local pushes, again, left = {}, 0, 0
+			local hub = MinigameHub.new({
+				session = MinigameSession,
+				stats = MinigameStats,
+				data = function()
+					return { minigames = {} }
+				end,
+				push = function(_, kind, payload)
+					table.insert(pushes, { kind, payload })
+				end,
+				now = function()
+					return 0
+				end,
+			})
+			hub.register("rings", {
+				again = function()
+					again += 1
+				end,
+				leave = function()
+					left += 1
+				end,
+			})
+			local p = player(3)
+			hub.begin(p, "rings")
+			hub.intent(p, "leave")
+			t.expect(MinigameSession.active(p) == "rings", "Leave only from the result card")
+			hub.finish(p, "rings", { score = 5 })
+			hub.intent(p, "again")
+			t.expect(again == 1 and hub.current(p) == "intro", "Again restarts through the game")
+			hub.finish(p, "rings", { score = 6 })
+			hub.intent(p, "leave")
+			t.expect(
+				MinigameSession.active(p) == nil and left == 1,
+				"Leave clears and tells the game"
+			)
+			t.expect(pushes[#pushes][2].phase == "closed", "the client hears closed")
+			t.expect(hub.finish(p, "rings", { score = 99 }) == nil, "no result outside a session")
+		end
+	)
 end
