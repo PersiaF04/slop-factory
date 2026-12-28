@@ -17,6 +17,7 @@ export type Deps = {
 	theme: any, -- shared/Theme: the #1132 paper-craft tokens, fonts and sizes
 	phone: boolean?, -- Device smallScreen: Theme's phone text sizes
 	hit: ((lost: number) -> ())?, -- the Wurm lost HP: ring burst, "-1", flinch and shake
+	fight: any?, -- shared/WurmFight: rings combo, plate window and team grade (#1861 W2)
 	surfaced: (() -> ())?, -- the Wurm's first surfacing: point at the nearest thermal
 	roar: (() -> ())?, -- every surfacing: its ElevenLabs bellow (silent until uploaded)
 	motion: any?, -- client/ui/Motion in play: press feedback (specs leave it out)
@@ -138,6 +139,68 @@ function DuneHud.start(deps: Deps): any
 	local round = rbx.Instance.new("UICorner")
 	round.CornerRadius, round.Parent = rbx.UDim.new(1, 0), fill
 	fill.Parent = boss
+	-- W2: the fight read-outs that hang off the boss chip — the rings combo row under it,
+	-- the PLATE OPEN banner under that (premium gold, draining), and the ×PLATE tag inside.
+	local fight = deps.fight
+	local ringRow, ringText, ringPips, plateBanner, plateFill, plateTag
+	if fight then
+		local function frame(name: string, at: number, w: number, h: number, parent: any): any
+			local f = rbx.Instance.new("Frame")
+			f.Name, f.AnchorPoint, f.BackgroundTransparency = name, Vector2.new(0.5, 0), 1
+			f.Position = UDim2.new(0.5, 0, at, 4) -- device-check: ignore (hangs off the boss chip)
+			f.Size = UDim2.fromScale(w, h)
+			f.Visible, f.Parent = false, parent
+			return f
+		end
+		ringRow = frame("Rings", 1, 0.9, 0.9, boss)
+		local lt = rbx.Instance.new("TextLabel")
+		lt.Name, lt.BackgroundTransparency = "Text", 1
+		lt.Position, lt.Size = UDim2.fromScale(0, 0), UDim2.fromScale(0.6, 1) -- device-check: ignore (inside the row)
+		lt.FontFace, lt.TextSize =
+			theme.font("label", rbx.Font, rbx.Enum), theme.size("label", deps.phone)
+		lt.TextColor3, lt.Parent = rbx.Color3.fromHex(theme.textOn(tokens, "ink")), ringRow
+		ringText = lt
+		ringPips = {}
+		local tones = { "accent", "skyDeep", "premium" } -- a token tone per ring
+		for i = 1, fight.STAGGER_RINGS do
+			local pip = rbx.Instance.new("Frame")
+			pip.Name, pip.BackgroundColor3 =
+				`Pip{i}`, rbx.Color3.fromHex(tokens[tones[(i - 1) % 3 + 1]])
+			pip.AnchorPoint, pip.BackgroundTransparency = Vector2.new(1, 0.5), 0.7
+			pip.Position = UDim2.new(1 - (i - 1) * 0.14, 0, 0.5, 0) -- device-check: ignore (inside the row)
+			pip.Size = UDim2.new(0, 12, 0, 12) -- device-check: ignore (12 px combo pips)
+			rbx.Instance.new("UICorner").Parent = pip
+			pip.UICorner.CornerRadius = rbx.UDim.new(0.5, 0)
+			pip.Parent = ringRow
+			ringPips[i] = pip
+		end
+		plateBanner = frame("Plate", 2, 1, 1.1, boss)
+		plateBanner.BackgroundTransparency, plateBanner.BackgroundColor3 =
+			0, rbx.Color3.fromHex(tokens.premium)
+		rbx.Instance.new("UICorner").Parent = plateBanner
+		plateBanner.UICorner.CornerRadius = rbx.UDim.new(0.4, 0)
+		plateFill = rbx.Instance.new("Frame")
+		plateFill.Name, plateFill.Size = "Drain", UDim2.fromScale(1, 1)
+		plateFill.BackgroundColor3, plateFill.BackgroundTransparency =
+			rbx.Color3.fromHex(tokens.accent), 0.7
+		plateFill.Parent = plateBanner
+		local pt = rbx.Instance.new("TextLabel")
+		pt.Name, pt.BackgroundTransparency, pt.ZIndex = "Text", 1, 2
+		pt.Size = UDim2.fromScale(1, 1)
+		pt.FontFace, pt.TextSize =
+			theme.font("heading", rbx.Font, rbx.Enum), theme.size("heading", deps.phone)
+		pt.TextColor3, pt.Parent = rbx.Color3.fromHex(theme.textOn(tokens, "premium")), plateBanner
+		plateTag = rbx.Instance.new("TextLabel")
+		plateTag.Name, plateTag.AnchorPoint, plateTag.BackgroundTransparency =
+			"PlateHit", Vector2.new(1, 0.5), 1
+		plateTag.Position = UDim2.fromScale(0.96, 0.5) -- device-check: ignore (inside the boss chip)
+		plateTag.Size = UDim2.fromScale(0.14, 0.9)
+		plateTag.FontFace, plateTag.TextSize =
+			theme.font("number", rbx.Font, rbx.Enum), theme.size("number", deps.phone)
+		plateTag.TextColor3 = rbx.Color3.fromHex(tokens.premium)
+		plateTag.Text = string.format(text.plateHit, fight.PLATE)
+		plateTag.Visible, plateTag.Parent = false, boss
+	end
 	local function banner()
 		local phase, left = rules.wurm(deps.event, deps.now())
 		if phase ~= lastPhase then -- the shared clock turns: an eruption starts with a roar
@@ -157,6 +220,27 @@ function DuneHud.start(deps: Deps): any
 		end
 		fill.Visible = up
 		fill.Size = UDim2.fromScale(if up then math.clamp(wurm.hp / wurm.max, 0, 1) else 0, 1)
+		if fight then -- the rings combo, the plate banner and the ×PLATE tag
+			local now, seen, n = deps.now(), {}, 0
+			for _, h in wurm.rings or {} do
+				if now - h.at <= fight.STAGGER_WINDOW and h.at <= now and not seen[h.ring] then
+					seen[h.ring], n = true, n + 1
+				end
+			end
+			ringRow.Visible = up
+			ringText.Text = string.format(text.rings, n, fight.STAGGER_RINGS)
+			for i, pip in ringPips do
+				pip.BackgroundTransparency = if seen[i] then 0 else 0.7
+			end
+			local plateUntil = fight.stagger(wurm.rings or {}, now)
+			local plating = plateUntil ~= nil and plateUntil > now
+			plateBanner.Visible, plateTag.Visible = plating, plating
+			if plating then
+				plateBanner.Text.Text = string.format(text.plate, math.ceil(plateUntil - now))
+				local frac = math.clamp((plateUntil - now) / fight.STAGGER_FOR, 0, 1)
+				plateFill.Size = UDim2.fromScale(frac, 1)
+			end
+		end
 		boss.Text.Text = if phase == "erupt" and wurm.phase == "defeated"
 			then text.beaten
 			elseif phase == "erupt" then string.format(text.erupt, wurm.hp, wurm.max, m, s)
