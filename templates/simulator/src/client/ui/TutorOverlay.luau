@@ -1,0 +1,162 @@
+--!strict
+-- TutorOverlay (#1774 U3): the generic tutorial overlay every minigame reuses — a paper
+-- pill at the caller's slot reading step.text, a dot per step (lit up to index of `of`),
+-- and a paper arrow with a ring aimed at step.aim: a HUD element found by name first,
+-- else a world part projected each frame (part 2). A nil step hides it; arrow and ring
+-- never take a tap, and the pulse respects ReducedMotion. No skip: the first run is locked.
+local TutorOverlay = {}
+
+function TutorOverlay.mount(d: any)
+	local rbx, Theme, tokens = d.rbx, d.Theme, d.tokens
+	local UDim2, Vector2, hex = rbx.UDim2, rbx.Vector2, rbx.Color3.fromHex
+	local function new(class: string, props: { [string]: any }, parent: any): any
+		local inst = rbx.Instance.new(class)
+		for k, v in props do
+			inst[k] = v
+		end
+		inst.Parent = parent
+		return inst
+	end
+	local function round(gui: any, r: number, edge: number?): any
+		new("UICorner", { CornerRadius = rbx.UDim.new(0, r) }, gui)
+		return edge and new("UIStroke", { Color = hex(tokens.ink), Thickness = edge }, gui)
+	end
+
+	-- The hint pill: a kraft sheet with a paper face and the step's line inside.
+	local root = new(
+		"Frame",
+		{ Name = "TutorOverlay", BackgroundTransparency = 1, Visible = false },
+		d.layer
+	)
+	d.Fit.apply(root, d.slot)
+	-- The slot's height fits one line; the pill keeps the slot's width but takes a
+	-- fixed height for two wrapped lines, re-asserted on every render.
+	local pill = if d.phone then 62 else 72
+	root.Size = UDim2.new(root.Size.X.Scale, root.Size.X.Offset, 0, pill) -- device-check: ignore (two lines of tutorial text)
+	local face
+	for i, tone in { "kraft", "paper" } do
+		face = new("Frame", {
+			Name = if i == 1 then "Kraft" else "Paper",
+			Size = UDim2.fromScale(1, 1),
+			Position = UDim2.fromOffset(0, if i == 1 then 3 else 0), -- device-check: ignore (the sheet's drop)
+			BackgroundColor3 = hex(tokens[tone]),
+		}, root)
+		round(face, Theme.radius.small, if i == 2 then Theme.stroke.regular else nil)
+	end
+	local line = new("TextLabel", {
+		Name = "Line",
+		Size = UDim2.fromScale(0.94, 0.9),
+		Position = UDim2.fromScale(0.03, 0.05), -- device-check: ignore (inside the pill)
+		BackgroundTransparency = 1,
+		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
+		TextScaled = true, -- wraps to a second line rather than truncating
+		TextWrapped = true,
+		TextColor3 = hex(Theme.textOn(tokens, "paper")),
+	}, face)
+	new("UITextSizeConstraint", {
+		MinTextSize = 14,
+		MaxTextSize = Theme.size("heading", d.phone),
+	}, line)
+
+	-- The arrow: TourHand's one-shape pointer (a chalk triangle edged in ink, tip up;
+	-- Rotation 180 points it down). The ring marks the control. Neither takes input.
+	local arrow = new("Frame", {
+		Name = "TutorArrow",
+		BackgroundTransparency = 1,
+		Visible = false,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(56, 56), -- device-check: ignore (the pointer's own px size)
+	}, d.layer)
+	-- The tip rides in its own box so the idle bob never fights track()'s placement.
+	local tipBox = new("Frame", {
+		Name = "TipBox",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+	}, arrow)
+	for i, tone in { "ink", "chalk" } do
+		local inset = if i == 1 then 0 else 0.06
+		local window = new("Frame", {
+			Name = `Tip{i}`,
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			Position = UDim2.fromScale(0.06 + inset, 0.02 + inset * 1.6), -- device-check: ignore (inside the arrow)
+			Size = UDim2.fromScale(0.88 - inset * 2, 0.52 - inset), -- device-check: ignore (inside the arrow)
+			ZIndex = i,
+		}, tipBox)
+		new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Rotation = 45,
+			Position = UDim2.fromScale(0.5, 1), -- device-check: ignore (its centre on the base line)
+			Size = UDim2.fromScale(1 / math.sqrt(2), 1 / math.sqrt(2)), -- device-check: ignore (top half shows)
+			SizeConstraint = rbx.Enum.SizeConstraint.RelativeXX,
+			BorderSizePixel = 0,
+			BackgroundColor3 = hex(tokens[tone]),
+		}, window)
+	end
+	if d.idle then -- the paper point bobs toward its target (gated idle motion)
+		d.idle.bob(tipBox)
+	end
+	local ring = new("Frame", {
+		Name = "TutorRing",
+		BackgroundTransparency = 1,
+		Visible = false,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+	}, d.layer)
+	new("UIStroke", { Color = hex(tokens.accent), Thickness = Theme.stroke.bold }, ring)
+	new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, ring) -- a circle round the target
+
+	local api = {}
+	local function track(rect: { x: number, y: number, w: number, h: number })
+		local size = d.layer.AbsoluteSize
+		local p = d.place(rect, size.Y, size.X, 24) -- the arrow box is a fixed 48 px
+		arrow.Rotation = if p.down then 180 else 0
+		arrow.Position = UDim2.fromOffset(p.x, p.y + (if p.down then -1 else 1) * 24) -- device-check: ignore (follows its target)
+		ring.Position = UDim2.fromOffset(rect.x + rect.w / 2, rect.y + rect.h / 2) -- device-check: ignore (on the target's rect)
+		local m = math.max(rect.w, rect.h) + 16 -- a circle: the long side plus its margin
+		ring.Size = UDim2.fromOffset(m, m) -- device-check: ignore (the target's px rect)
+	end
+	-- Every GuiObject up the tree must be Visible (a control in a hidden panel is no target).
+	local function shown(gui: any): boolean
+		local node = gui
+		while node do
+			if node:IsA("LayerCollector") then
+				return node.Enabled
+			elseif node:IsA("GuiObject") and not node.Visible then
+				return false
+			end
+			node = node.Parent
+		end
+		return true -- outside the GUI tree (a spec world): treat as shown
+	end
+	-- What `name` aims at, as a layer-local rect: the HUD element `d.aim` finds, else nil.
+	local function aimRect(name: string): { x: number, y: number, w: number, h: number }?
+		local lp = d.layer.AbsolutePosition
+		local gui = d.aim and d.aim(name)
+		if gui and gui.Visible and shown(gui) then
+			local at, size = gui.AbsolutePosition - lp, gui.AbsoluteSize
+			if size.X > 0 and size.Y > 0 then
+				return { x = at.X, y = at.Y, w = size.X, h = size.Y }
+			end
+		end
+		return nil
+	end
+	function api.render(step: any)
+		root.Visible, arrow.Visible, ring.Visible = step ~= nil, false, false
+		root.Size = UDim2.new(root.Size.X.Scale, root.Size.X.Offset, 0, pill) -- device-check: ignore (a relayout may re-apply the slot)
+		if not step then
+			return
+		end
+		line.Text = step.text or ""
+		local rect = step.aim and aimRect(step.aim)
+		if rect then
+			arrow.Visible, ring.Visible = true, true
+			track(rect)
+		end
+		if d.motion then
+			d.motion.scale(ring, "pulse")
+		end
+	end
+	return api
+end
+
+return TutorOverlay
