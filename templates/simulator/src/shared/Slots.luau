@@ -107,11 +107,23 @@ diveCard.text[2] = 9 -- grade, rings, pay, the board title and its 5 rows
 for _, s in { diveMeter, diveFlare, diveCard } do
 	s.overlay, s.group, s.dive = true, "front", true
 end
--- Critter Defence (#1611): the run strip under the goal line while a run is joined, where
--- Dive's meter sits — wave chip, shared lives and run Breeze, with the GO early-call button
--- in the card. A front overlay: it draws only while the player is in the run.
-local defenceBar = slot(0.3, 0.075, 0.5, 0.36, 0.5, 0, 22) -- "Lives 20 · 9999 Breeze" + chips
-defenceBar.text[2], defenceBar.overlay, defenceBar.group = 1, true, "front"
+-- Critter Defence (#1611): the edge HUD while a run is joined — the Anchor's shared lives
+-- and the player's run Breeze top-left under the balances, the wave and the GO early call
+-- top-right beside the notice line. Front overlays: during a run they may sit over the
+-- transient notice and the action stack's corner, and they draw only while joined.
+local defenceLives = slot(0.3, 0.115, 0.02, 0.19, 0, 0, 12) -- "Anchor ♥ 20" + "9.9K Breeze"
+defenceLives.text[2] = 2
+local defenceWave = slot(0.24, 0.17, 0.98, 0.107, 1, 0, 16) -- "Wave 30" + GO + "+25 Breeze early"
+defenceWave.text[2], defenceWave.tap = 2, true
+-- Under the wave card: the next wave's drone preview, then the pace row (2x, co-op vote).
+local defenceNext = slot(0.36, 0.06, 0.98, 0.295, 1, 0, 28) -- "Next: 12 Runner · 4 Glider"
+local defencePace = slot(0.24, 0.15, 0.98, 0.375, 1, 0, 12) -- "1×" + "Vote to skip"
+defencePace.tap = true
+-- And top-centre on boss waves only: the Sovereign walker's pooled HP bar.
+local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker" + fill
+for _, s in { defenceLives, defenceWave, defenceNext, defencePace, defenceBoss } do
+	s.overlay, s.group, s.defence = true, "front", true
+end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
 local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles it"
 welcome.text[2], welcome.overlay, welcome.group = 6, true, "front"
@@ -211,7 +223,11 @@ return {
 	diveMeter = diveMeter,
 	diveFlare = diveFlare,
 	diveCard = diveCard,
-	defenceBar = defenceBar,
+	defenceLives = defenceLives,
+	defenceWave = defenceWave,
+	defenceNext = defenceNext,
+	defencePace = defencePace,
+	defenceBoss = defenceBoss,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,

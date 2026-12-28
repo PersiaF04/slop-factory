@@ -13,6 +13,7 @@ local CritterPlates = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.CritterPlates)
 	else require("../shared/CritterPlates")
 local DefenceRun = require("./DefenceRun")
+local DefenceDressing = require("./DefenceDressing")
 local DefenceWorld = require("./DefenceWorld")
 
 local DefenceServer = {}
@@ -81,6 +82,7 @@ function DefenceServer.start(ctx: any)
 		return #workspace:GetPartBoundsInBox(CFrame.new(centre), size) > 0
 	end, floorY)
 	local world = DefenceWorld.build(ctx.rbx, ctx.parent, moved)
+	DefenceDressing.dress(ctx.rbx, ctx.parent, world.arena)
 	local free = world.pool:GetChildren()
 	-- Each run's pooled bodies: one marches per live drone; kills and leaks park it again.
 	local function bodies()
