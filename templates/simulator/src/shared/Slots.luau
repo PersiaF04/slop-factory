@@ -143,7 +143,8 @@ local mgRing = slot(0.56, 0.14, 0.5, 0.03, 0.5, 0, 24) -- "0:12.4 · Ring 20/20 
 -- Tangle Duels (#1827 T3): the invite card mid-screen (name + tier + Accept/No thanks).
 local mgInvite = slot(0.6, 0.3, 0.5, 0.5, 0.5, 0.5, 26) -- "Sky Ace wants to duel"
 mgInvite.text[2] = 3
-for _, s in { mgReply, mgResult, mgTutor, mgRing, mgInvite } do
+local mgTangle = slot(0.94, 0.2, 0.5, 0.74, 0.5, 0.5, 24) -- "You win 2–1 · +18 · Silk"
+for _, s in { mgReply, mgResult, mgTutor, mgRing, mgInvite, mgTangle } do
 	s.overlay, s.group = true, "front"
 end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
@@ -257,6 +258,7 @@ return {
 	mgTutor = mgTutor,
 	mgRing = mgRing,
 	mgInvite = mgInvite,
+	mgTangle = mgTangle,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,
