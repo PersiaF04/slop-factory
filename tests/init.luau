@@ -184,6 +184,7 @@ local SPECS = {
 	RingCourse = require("./RingCourse.spec"),
 	RingRushView = require("./RingRushView.spec"),
 	UiRacePips = require("./UiRacePips.spec"),
+	UiRaceHud = require("./UiRaceHud.spec"),
 	UiRingHud = require("./UiRingHud.spec"),
 	UiTangleInvite = require("./UiTangleInvite.spec"),
 	UiTanglePill = require("./UiTanglePill.spec"),
