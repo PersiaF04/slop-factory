@@ -177,6 +177,7 @@ local SPECS = {
 	UiDefenceHud = require("./UiDefenceHud.spec"),
 	UiDefenceTutor = require("./UiDefenceTutor.spec"),
 	UiDefenceTray = require("./UiDefenceTray.spec"),
+	DefencePlacement = require("./DefencePlacement.spec"),
 	Playtime = require("./Playtime.spec"),
 	Gifts = require("./Gifts.spec"),
 	SpawnPerks = require("./SpawnPerks.spec"),
