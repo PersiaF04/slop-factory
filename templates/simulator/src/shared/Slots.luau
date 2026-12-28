@@ -158,6 +158,10 @@ end
 -- Place / Cancel chips on touch. A front overlay over the thumb zone while placing.
 local defenceTray = slot(0.86, 0.17, 0.5, 0.985, 0.5, 1, 14) -- "Thunder Ray Lv 3 · 160"
 defenceTray.text[2], defenceTray.overlay, defenceTray.group = 1, true, "front"
+-- The run-start map vote (#1893 L5): a bottom sheet over the tray spot while the lobby
+-- picks the board — three tiles with live counts, clear of the centre box.
+local defenceVote = slot(0.96, 0.23, 0.5, 0.985, 0.5, 1, 20) -- "Vote the board · 0:12"
+defenceVote.overlay, defenceVote.group, defenceVote.defence = true, "front", true
 -- Minigame sessions (#1756 C2): the Go reply toast under the notice line, the result card
 -- mid-screen, and the generic tutorial hint pill. Front overlays: one session at a time.
 -- The reply and tutor pills are wide (0.8), so the longest line fits one row: a 0.5-wide pill
@@ -300,6 +304,7 @@ return {
 	defenceLives = defenceLives,
 	defenceWave = defenceWave,
 	defenceTray = defenceTray,
+	defenceVote = defenceVote,
 	defenceNext = defenceNext,
 	defencePace = defencePace,
 	defenceBoss = defenceBoss,
