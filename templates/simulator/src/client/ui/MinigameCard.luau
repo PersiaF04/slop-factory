@@ -5,8 +5,9 @@
 -- render, deps injected. Part 2 adds the weekly top 5 and the landscape two-column fit.
 local MinigameCard = {}
 
-MinigameCard.INK, MinigameCard.SKY = "#1e223c", "#2fd4ee"
-MinigameCard.PLAY, MinigameCard.GOLD, MinigameCard.DIM = "#ff5c5c", "#ffd43b", "#8f97c4"
+-- Theme token names (#1837: UI colours come from tokens), resolved against env.tokens.
+MinigameCard.INK, MinigameCard.SKY = "ink", "sky"
+MinigameCard.PLAY, MinigameCard.GOLD, MinigameCard.DIM = "accent", "premium", "skyDeep"
 
 MinigameCard.TEXT = table.freeze({
 	best = "Best %d",
@@ -39,7 +40,16 @@ local function make(rbx: any, class: string, props: { [string]: any }, parent: a
 	item.Parent = parent
 	return item
 end
-local function label(rbx: any, o: Opts, parent: any, name: string, at: any, size: any, max: number)
+local function label(
+	rbx: any,
+	o: Opts,
+	ink: any,
+	parent: any,
+	name: string,
+	at: any,
+	size: any,
+	max: number
+)
 	local text = make(rbx, "TextLabel", {
 		Name = name,
 		Position = at,
@@ -52,11 +62,15 @@ local function label(rbx: any, o: Opts, parent: any, name: string, at: any, size
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 	}, parent)
 	make(rbx, "UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = max }, text)
-	make(rbx, "UIStroke", { Color = rbx.Color3.fromHex(MinigameCard.INK), Thickness = 1.5 }, text)
+	make(rbx, "UIStroke", { Color = ink, Thickness = 1.5 }, text)
 	return text
 end
-function MinigameCard.new(env: { rbx: any }, o: Opts)
-	local rbx, hex = env.rbx, env.rbx.Color3.fromHex
+function MinigameCard.new(env: { rbx: any, tokens: { [string]: string } }, o: Opts)
+	local rbx, tokens = env.rbx, env.tokens
+	local function hex(token: string): any
+		return rbx.Color3.fromHex(tokens[token])
+	end
+	local ink = hex(MinigameCard.INK)
 	local UDim2, Vector2 = rbx.UDim2, rbx.Vector2
 	local s = UDim2.fromScale
 	local root = make(rbx, "Frame", {
@@ -66,21 +80,21 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 	}, nil)
 	make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0, 18) }, root)
 	make(rbx, "UIStroke", { Color = hex(MinigameCard.INK), Thickness = 2 }, root)
-	local title = label(rbx, o, root, "Title", s(0.04, 0.03), s(0.92, 0.14), 26)
-	local pitch = label(rbx, o, root, "Pitch", s(0.04, 0.16), s(0.92, 0.22), 17)
+	local title = label(rbx, o, ink, root, "Title", s(0.04, 0.03), s(0.92, 0.14), 26)
+	local pitch = label(rbx, o, ink, root, "Pitch", s(0.04, 0.16), s(0.92, 0.22), 17)
 	pitch.TextYAlignment = rbx.Enum.TextYAlignment.Top -- room for two lines, no clip
-	local best = label(rbx, o, root, "Best", s(0.04, 0.44), s(0.42, 0.1), 18)
+	local best = label(rbx, o, ink, root, "Best", s(0.04, 0.44), s(0.42, 0.1), 18)
 	local stars = {} :: { any }
 	for i = 1, 3 do
 		local glyph =
-			label(rbx, o, root, `Star{i}`, s(0.5 + (i - 1) * 0.16, 0.42), s(0.14, 0.12), 40)
+			label(rbx, o, ink, root, `Star{i}`, s(0.5 + (i - 1) * 0.16, 0.42), s(0.14, 0.12), 40)
 		glyph.TextXAlignment, glyph.TextYAlignment =
 			rbx.Enum.TextXAlignment.Center, rbx.Enum.TextYAlignment.Center
 		glyph.Text = MinigameCard.TEXT.starOff
 		glyph.TextColor3 = hex(MinigameCard.DIM)
 		stars[i] = glyph
 	end
-	local level = label(rbx, o, root, "Level", s(0.04, 0.57), s(0.5, 0.09), 16)
+	local level = label(rbx, o, ink, root, "Level", s(0.04, 0.57), s(0.5, 0.09), 16)
 	local bar = make(rbx, "Frame", {
 		Name = "Bar",
 		Position = s(0.04, 0.68), -- device-check: ignore (level bar in the card)
@@ -94,7 +108,7 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 		BackgroundColor3 = hex(MinigameCard.GOLD),
 	}, bar)
 	make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, fill)
-	local chip = label(rbx, o, root, "Chip", s(0.04, 0.77), s(0.92, 0.19), 18) -- full width: it carries the closed state alone
+	local chip = label(rbx, o, ink, root, "Chip", s(0.04, 0.77), s(0.92, 0.19), 18) -- full width: it carries the closed state alone
 	chip.BackgroundTransparency = 0 -- >= 44 pt even in the shorter portrait body
 	chip.BackgroundColor3 = hex(MinigameCard.INK)
 	chip.TextXAlignment = rbx.Enum.TextXAlignment.Center
@@ -109,7 +123,7 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 	}, root)
 	make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0, 14) }, play)
 	make(rbx, "UISizeConstraint", { MinSize = Vector2.new(44, 44) }, play) -- the touch floor
-	local go = label(rbx, o, play, "Label", s(0.1, 0.1), s(0.8, 0.8), 30)
+	local go = label(rbx, o, ink, play, "Label", s(0.1, 0.1), s(0.8, 0.8), 30)
 	go.TextXAlignment, go.Text = rbx.Enum.TextXAlignment.Center, MinigameCard.TEXT.play
 	local card = { root = root, play = play }
 	local open = true

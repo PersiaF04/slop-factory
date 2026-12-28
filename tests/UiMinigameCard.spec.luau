@@ -3,10 +3,11 @@
 local Card = require("../templates/simulator/src/client/ui/MinigameCard")
 local Stats = require("../templates/simulator/src/shared/MinigameStats")
 local Session = require("../templates/simulator/src/shared/MinigameSession")
+local Theme = require("../templates/simulator/src/shared/Theme")
 local roblox = require("@lune/roblox") :: any
 local function rig()
 	local taps, played = {}, 0
-	local card = Card.new({ rbx = roblox }, {
+	local card = Card.new({ rbx = roblox, tokens = Theme.base }, {
 		stats = Stats,
 		session = Session,
 		play = function()
@@ -41,7 +42,7 @@ return function(t)
 		)
 		t.expect(b.Best.Text == "Best 1240" and b.Level.Text == "Level 4", "best and level")
 		t.expect(math.abs(b.Bar.Fill.Size.X.Scale - (1 - 150 / 175)) < 1e-4, "level fill")
-		local gold = roblox.Color3.fromHex(Card.GOLD)
+		local gold = roblox.Color3.fromHex(Theme.base[Card.GOLD])
 		t.expect(
 			b.Star1.Text == Card.TEXT.star and b.Star1.TextColor3 == gold,
 			"first star lit: gold glyph"
