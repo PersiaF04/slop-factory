@@ -104,9 +104,16 @@ function MinigamesPanel.new(env: { rbx: any }, o: Opts)
 		goText.Text = o.list.TEXT.go
 		local rim = make(rbx, "UIStroke", { Color = hex(MinigamesPanel.INK), Thickness = 2 }, go)
 		rim.ApplyStrokeMode = rbx.Enum.ApplyStrokeMode.Border
-		local view = { card = card, chip = chip, chipText = chipText, go = go, ready = true }
+		local view = {
+			card = card,
+			chip = chip,
+			chipText = chipText,
+			go = go,
+			goText = goText,
+			ready = true,
+		}
 		o.tap(go, function()
-			if view.ready then -- a closed place (the dune before its window) stays put
+			if view.ready and not view.pending then -- a sent Go waits on its GoReply (#1759)
 				o.go(entry.id)
 			end
 		end)
@@ -124,12 +131,33 @@ function MinigamesPanel.new(env: { rbx: any }, o: Opts)
 			view.chip.BackgroundColor3 =
 				hex(MinigamesPanel.CHIP[if entry.open then "open" else "shut"])
 			view.ready = entry.go == "pad" or entry.open
+			if view.pending then -- a reply lost in flight can't leave the button stuck
+				view.pending -= 1
+				if view.pending <= 0 then
+					view.pending, view.goText.Text = nil, o.list.TEXT.go
+				end
+			end
 			view.go.BackgroundColor3 =
 				hex(if view.ready then MinigamesPanel.GO else MinigamesPanel.CHIP.shut)
 		end
 		for id, view in cards do
 			view.card.Visible = shown[id] == true
 		end
+	end
+	-- The remote accepted a Go tap: the button holds an ellipsis until the reply lands.
+	function panel.pending(id: string)
+		local view = cards[id]
+		if view then
+			view.pending, view.goText.Text = 4, "…"
+		end
+	end
+	-- A GoReply for a tap: clear the pending state; returns ok so the mount can fold the card.
+	function panel.replied(answer: any): boolean
+		local view = answer and cards[answer.id]
+		if view and view.pending then
+			view.pending, view.goText.Text = nil, o.list.TEXT.go
+		end
+		return answer ~= nil and answer.ok == true
 	end
 	-- Two cards a row on a wide panel, one on a narrow one (a portrait phone).
 	function panel.fit(width: number)
@@ -193,18 +221,26 @@ end
 -- of the way, the layout follows the card's width, and the chips tick each second while open.
 function MinigamesPanel.mount(env: any, o: { card: any, list: any }, d: any?): any
 	local live = d or MinigamesPanel.roblox(env)
-	local panel = MinigamesPanel.new(env, {
+	local panel -- Go's closure reads it after new() returns
+	panel = MinigamesPanel.new(env, {
 		list = live.list,
 		config = live.config,
 		icon = live.icon,
 		font = live.font,
 		go = function(id)
-			if live.fire(id) then
-				o.card.Visible = false
+			if live.fire(id) then -- no silent taps: the button pends until the GoReply lands
+				panel.pending(id)
 			end
 		end,
 		tap = live.tap,
 	})
+	-- An ok reply folds the card (the player is going); a refusal leaves it up for the toast.
+	local replied = panel.replied
+	function panel.replied(answer: any)
+		if replied(answer) then
+			o.card.Visible = false
+		end
+	end
 	panel.root.Parent = o.list
 	live.resized(o.list, panel.fit)
 	panel.sync(live.now(), live.state())
