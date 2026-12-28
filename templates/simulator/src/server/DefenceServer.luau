@@ -28,31 +28,12 @@ function DefenceServer.critter(item: any, collection: any): (string?, number, nu
 	return item.id, CritterPlates.level(item), bonus
 end
 
--- ctx: Config, Rules, remotes, remote (the guarded remote helper), saves, economy,
--- inventory, held (trade escrow check) and analytics.
-function DefenceServer.start(ctx: any)
-	local Players = game:GetService("Players")
-	local sync = Instance.new("RemoteEvent")
-	sync.Name, sync.Parent = "DefenceSync", ctx.remotes
-	local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
-	local floorY = if spawn then spawn.Position.Y + spawn.Size.Y / 2 else DefenceWorld.SITE.y
-	local moved = DefenceWorld.place(ctx.rbx, function(centre, size)
-		return #workspace:GetPartBoundsInBox(CFrame.new(centre), size) > 0
-	end, floorY)
-	local world = DefenceWorld.build(ctx.rbx, ctx.parent, moved)
-	local free, live = world.pool:GetChildren(), {}
-	local function park(id: number)
-		local body = live[id]
-		if body then
-			live[id] = nil
-			body.CFrame = world.park
-			table.insert(free, body)
-		end
-	end
-	local api, run = DefenceRun.new({
-		players = function()
-			return Players:GetPlayers()
-		end,
+-- One run's deps: rewards through the economy and the save, drone bodies through `body`
+-- (spawned / park). A `solo` run is the guided first run (#1611): clearing its wave 3 marks
+-- the Defence tutorial finished through ctx.tutorials.
+function DefenceServer.deps(ctx: any, body: any, solo: boolean?): any
+	return {
+		tutorial = solo,
 		pay = function(player, amount)
 			local data = ctx.saves.get(player)
 			if data then
@@ -77,30 +58,100 @@ function DefenceServer.start(ctx: any)
 				player:SetAttribute("DefenceTitle", title)
 			end
 		end,
-		-- A pooled body marches for each live drone; kills and leaks park it again.
-		spawned = function(id, typeId)
-			local body = table.remove(free)
-			if body then
-				local rgb = DefenceWorld.BODIES[typeId] or { 80, 80, 90 }
-				body.Color = ctx.rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
-				body.CFrame = ctx.rbx.CFrame.new(
-					DefenceWorld.lane(ctx.rbx, 0) + ctx.rbx.Vector3.new(0, 1.5, 0)
-				)
-				live[id] = body
+		finished = function(player)
+			if ctx.tutorials then
+				ctx.tutorials.finish(player, "defence")
 			end
 		end,
-		killed = park,
-		leaked = park,
-	})
+		spawned = body.spawned,
+		killed = body.park,
+		leaked = body.park,
+	}
+end
+
+-- ctx: Config, Rules, remotes, remote (the guarded remote helper), saves, economy,
+-- inventory, tutorials (shared/Tutorials.new), held (trade escrow check) and analytics.
+function DefenceServer.start(ctx: any)
+	local Players = game:GetService("Players")
+	local sync = Instance.new("RemoteEvent")
+	sync.Name, sync.Parent = "DefenceSync", ctx.remotes
+	local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+	local floorY = if spawn then spawn.Position.Y + spawn.Size.Y / 2 else DefenceWorld.SITE.y
+	local moved = DefenceWorld.place(ctx.rbx, function(centre, size)
+		return #workspace:GetPartBoundsInBox(CFrame.new(centre), size) > 0
+	end, floorY)
+	local world = DefenceWorld.build(ctx.rbx, ctx.parent, moved)
+	local free = world.pool:GetChildren()
+	-- Each run's pooled bodies: one marches per live drone; kills and leaks park it again.
+	local function bodies()
+		local live, body = {}, {}
+		function body.spawned(id, typeId)
+			local part = table.remove(free)
+			if part then
+				local rgb = DefenceWorld.BODIES[typeId] or { 80, 80, 90 }
+				part.Color = ctx.rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+				part.CFrame = ctx.rbx.CFrame.new(
+					DefenceWorld.lane(ctx.rbx, 0) + ctx.rbx.Vector3.new(0, 1.5, 0)
+				)
+				live[id] = part
+			end
+		end
+		function body.park(id: number)
+			local part = live[id]
+			if part then
+				live[id] = nil
+				part.CFrame = world.park
+				table.insert(free, part)
+			end
+		end
+		function body.march(enemies: any)
+			for id, enemy in enemies do
+				if live[id] then
+					live[id].CFrame =
+						CFrame.new(DefenceWorld.lane(ctx.rbx, enemy.d) + Vector3.new(0, 1.5, 0))
+				end
+			end
+		end
+		return body
+	end
+	local shared = bodies()
+	local api, run = DefenceRun.new(DefenceServer.deps(ctx, shared))
+	for _, player in Players:GetPlayers() do -- anyone already here (the old `players` dep)
+		api.join(player)
+	end
+	-- Guided first runs, one per player in their tutorial: { api, run, body, stands }.
+	local solo: { [Player]: any } = {}
+	local function runOf(player: Player): any
+		return if solo[player] then solo[player].api else api
+	end
+	local function endSolo(player: Player)
+		local mine = solo[player]
+		solo[player] = nil
+		if mine then
+			for id in mine.run.enemies do
+				mine.body.park(id)
+			end
+			for _, stand in mine.stands do
+				stand:Destroy()
+			end
+		end
+	end
 	ctx.remote("DefenceJoin", {}, function(player, _)
+		if not solo[player] and ctx.tutorials and ctx.tutorials.enter(player, "defence") then
+			local body = bodies() -- the pad's prompt, first time: a solo guided run
+			local tApi, tRun = DefenceRun.new(DefenceServer.deps(ctx, body, true))
+			tApi.join(player)
+			solo[player] = { api = tApi, run = tRun, body = body, stands = {} }
+		end
+		if solo[player] then
+			sync:FireClient(player, solo[player].api.state())
+			return
+		end
 		local joined = 0
 		for _ in run.breeze do
 			joined += 1
 		end
 		if joined < Defence.MAX_PLAYERS or run.breeze[player] then
-			if ctx.tutorials then -- the pad's prompt: a first entry flags the guided run
-				ctx.tutorials.enter(player, "defence")
-			end
 			api.join(player)
 			sync:FireClient(player, api.state())
 		end
@@ -111,7 +162,7 @@ function DefenceServer.start(ctx: any)
 			return -- owned, equipped and not promised to an open trade
 		end
 		local towerId, level, bonus = DefenceServer.critter(item, ctx.inventory.collection)
-		if towerId and api.place(player, towerId, dist, level, bonus, uid) then
+		if towerId and runOf(player).place(player, towerId, dist, level, bonus, uid) then
 			local rgb = DefenceWorld.HUES[towerId]
 			local stand = Instance.new("Part")
 			stand.Name, stand.Anchored, stand.Size =
@@ -119,30 +170,37 @@ function DefenceServer.start(ctx: any)
 			stand.CFrame = CFrame.new(DefenceWorld.spot(ctx.rbx, dist) + Vector3.new(0, 3, 0))
 			stand.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 			stand.Parent = world.arena
+			if solo[player] then
+				table.insert(solo[player].stands, stand)
+			end
 		end
 	end)
 	ctx.remote("DefenceUpgrade", { "integer(1,1000000)" }, function(player, _, seq)
-		api.upgrade(player, seq)
+		runOf(player).upgrade(player, seq)
 	end)
 	ctx.remote("DefenceNextWave", {}, function(player, _)
-		api.nextWave(player)
+		runOf(player).nextWave(player)
 	end)
 	Players.PlayerAdded:Connect(function(player)
 		sync:FireClient(player, api.state())
 	end)
-	Players.PlayerRemoving:Connect(api.leave)
-	task.spawn(function() -- 4 Hz sim: march live bodies, then push DefenceSync
+	Players.PlayerRemoving:Connect(function(player)
+		endSolo(player)
+		api.leave(player)
+	end)
+	task.spawn(function() -- 4 Hz sim: march live bodies, then push each player their run
 		while true do
 			api.tick(0.25)
-			for id, enemy in run.enemies do
-				local body = live[id]
-				if body then
-					body.CFrame =
-						CFrame.new(DefenceWorld.lane(ctx.rbx, enemy.d) + Vector3.new(0, 1.5, 0))
-				end
+			shared.march(run.enemies)
+			for _, mine in solo do
+				mine.api.tick(0.25)
+				mine.body.march(mine.run.enemies)
 			end
 			for _, player in Players:GetPlayers() do
-				sync:FireClient(player, api.state())
+				sync:FireClient(player, runOf(player).state())
+				if solo[player] and solo[player].run.phase == "done" then
+					endSolo(player) -- "done" went out once; the next DefenceJoin is the shared run
+				end
 			end
 			task.wait(0.25)
 		end
