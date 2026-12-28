@@ -10,14 +10,14 @@ DefenceUpgrade.TEXT = table.freeze({
 	lvl = "%s · Lv %d",
 	nums = "DPS %s → %s · Range %s → %s",
 	upgrade = "Upgrade · %s",
-	need = "Need %s more",
+	short = "Upgrade · %s\nNeed %s more",
 	aim = "Aim: %s",
 	modes = { first = "First", strongest = "Strongest", closest = "Closest" },
 	sell = "Sell · +%s",
 	sellAsk = "Sell for %s?",
 	yes = "Yes",
 	forkLock = "Forks open at Warden 2",
-	forkNums = "dps ×%s · range ×%s",
+	forkNums = "dps %s · range %s",
 	pick = "Pick",
 })
 
@@ -96,12 +96,14 @@ function DefenceUpgrade.mount(d: any)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, medal)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, medal)
 	local name = label({ Name = "Name", Position = s(0.22, 0.05), Size = s(0.44, 0.1) }, card, 20)
-	local forkTag = label({
-		Name = "Fork",
-		Position = s(0.22, 0.15),
-		Size = s(0.44, 0.07),
-		TextColor3 = hex(tokens.accent),
-	}, card, 14)
+	local forkTag = label(
+		{ Name = "Fork", Position = s(0.22, 0.14), Size = s(0.3, 0.08), Visible = false },
+		card,
+		14
+	)
+	forkTag.BackgroundTransparency, forkTag.BackgroundColor3 = 0, hex(CREAM)
+	new("UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, forkTag)
+	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, forkTag)
 	local chip = button({
 		Name = "Mode",
 		Position = s(0.7, 0.06),
@@ -132,7 +134,7 @@ function DefenceUpgrade.mount(d: any)
 			Name = "Nums",
 			Position = s(0.06, 0.28),
 			Size = s(0.88, 0.18),
-			TextColor3 = hex(tokens.accent),
+			RichText = true,
 		}, f, 14)
 		local blurb =
 			label({ Name = "Blurb", Position = s(0.06, 0.46), Size = s(0.88, 0.32) }, f, 14)
@@ -186,6 +188,11 @@ function DefenceUpgrade.mount(d: any)
 		Visible = false,
 	}, card)
 	local api, st, artOf = { root = root }, nil :: any, nil :: any
+	local function mult(v: number): string -- ×N, accent when the fork raises it
+		return if v > 1
+			then fmt('<font color="%s">×%s</font>', tokens.accent, num(v))
+			else "×" .. num(v)
+	end
 	local function slide(away: boolean)
 		local hidden = UDim2.new(rest.X.Scale, rest.X.Offset, 1, 80) -- below the screen edge
 		if not d.motion then
@@ -274,9 +281,10 @@ function DefenceUpgrade.mount(d: any)
 		local cost = Defence.upgradeCost(state.towerId, lvl)
 		local short = (state.breeze or 0) < cost
 		upgrade.Text = if short
-			then fmt(T.need, num(cost - (state.breeze or 0)))
+			then fmt(T.short, num(cost), num(cost - (state.breeze or 0)))
 			else fmt(T.upgrade, num(cost))
 		upgrade.BackgroundColor3 = hex(if short then "#8c9aa8" else tokens.buy) -- the house grey for a disabled action
+		upgrade.TextColor3 = hex(if short then tokens.ink else tokens.chalk) -- ink reads on the grey
 		upgrade.Visible, lock.Visible = not open and not blocked, blocked
 		if open then
 			local ids = {}
@@ -293,8 +301,8 @@ function DefenceUpgrade.mount(d: any)
 					f.Blurb.Text = txt[2]
 					f.Nums.Text = fmt(
 						T.forkNums,
-						num(forked(Forks.FORKS[state.towerId][id], "dps")),
-						num(forked(Forks.FORKS[state.towerId][id], "range"))
+						mult(forked(Forks.FORKS[state.towerId][id], "dps")),
+						mult(forked(Forks.FORKS[state.towerId][id], "range"))
 					)
 				end
 			end

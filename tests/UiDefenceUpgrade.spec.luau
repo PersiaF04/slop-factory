@@ -37,7 +37,11 @@ return function(t)
 			"real: " .. v.Card.Nums.Text
 		)
 		api.render({ towerId = "gale_moth", level = 2, bonus = 0, breeze = 10 })
-		t.expect(v.Card.Upgrade.Text == "Need 80 more", "short: " .. v.Card.Upgrade.Text) -- cost 90
+		t.expect(
+			v.Card.Upgrade.Text == "Upgrade · 90\nNeed 80 more"
+				and v.Card.Upgrade.TextColor3:ToHex() == "1E223C",
+			"short: two ink lines on the grey, cost 90"
+		)
 		taps.Upgrade()
 		t.expect(calls.upgrade == nil, "short Breeze blocks the tap")
 		api.render({ towerId = "gale_moth", level = 2, bonus = 0, breeze = 500 })
@@ -77,7 +81,12 @@ return function(t)
 		t.expect(v.Mode.BackgroundColor3:ToHex() == "F6DC9A", "chip reads tappable on white")
 		taps.Mode()
 		t.expect(calls.mode == "strongest", "chip cycles first → strongest")
-		t.expect(v.Fork.Visible and v.Fork.Text == "Needle Gust", "fork tag in the header")
+		t.expect(
+			v.Fork.Visible
+				and v.Fork.Text == "Needle Gust"
+				and v.Fork.BackgroundColor3:ToHex() == "F6DC9A",
+			"fork tag is a cream pill in the header"
+		)
 	end)
 	t.test("sell asks once inline, then fires", function()
 		local taps, calls = {}, {}
@@ -138,8 +147,8 @@ return function(t)
 			"fork names"
 		)
 		t.expect(
-			v.Fork2.Nums.Text == "dps ×2.2 · range ×1",
-			"changed numbers: " .. v.Fork2.Nums.Text
+			v.Fork2.Nums.Text == 'dps <font color="#ff8a3d">×2.2</font> · range ×1',
+			"ink numbers, accent on the up multiplier: " .. v.Fork2.Nums.Text
 		)
 		t.expect(v.Fork2.Blurb.Text == "One drone, armour shredded", "fork blurb")
 		t.expect(
