@@ -122,6 +122,7 @@
       "EggMeshes": { "$path": "assets/EggMeshes" },
       "KiteMeshes": { "$path": "assets/KiteMeshes" },
       "PetMeshes": { "$path": "assets/PetMeshes" },
+      "StarfallMeshes": { "$path": "assets/StarfallMeshes" },
       "WurmMeshes": { "$path": "assets/WurmMeshes" }
     },
     "ServerScriptService": { "Server": { "$path": "../../templates/simulator/src/server" } },
