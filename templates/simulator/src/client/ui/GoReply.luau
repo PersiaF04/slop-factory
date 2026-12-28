@@ -71,22 +71,26 @@ function GoReply.mount(d: any)
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 		TextTruncate = rbx.Enum.TextTruncate.AtEnd,
 	}, face)
-	new("UITextSizeConstraint", { MinTextSize = 14 }, line)
+	new("UITextSizeConstraint", {
+		MinTextSize = 14,
+		MaxTextSize = Theme.size("heading", d.phone),
+	}, line)
 
 	-- The Notify chip inside the pill's right end: `closed` offers the board's RSVP.
 	local notify = new("TextButton", {
 		Name = "Notify",
 		Visible = false,
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.fromScale(0.98, 0.5), -- device-check: ignore (inside the pill)
-		Size = UDim2.fromScale(0.26, 0.76), -- device-check: ignore (inside the pill)
+		Position = UDim2.fromScale(0.97, 0.5), -- device-check: ignore (inside the pill)
+		Size = UDim2.fromScale(0.3, 0.78), -- device-check: ignore (inside the pill)
 		BackgroundColor3 = hex(tokens.accent),
 		FontFace = Theme.font("body", rbx.Font, rbx.Enum),
-		TextScaled = true,
+		TextSize = Theme.size("body", d.phone),
 		TextColor3 = hex(Theme.textOn(tokens, "accent")),
 		TextTruncate = rbx.Enum.TextTruncate.AtEnd,
 		Text = d.text.notify or "",
 	}, face)
+	new("UITextSizeConstraint", { MinTextSize = 14 }, notify)
 	new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, notify)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, notify)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, notify)
@@ -130,6 +134,7 @@ function GoReply.mount(d: any)
 			fold()
 			return
 		end
+		d.Fit.apply(root, d.slot) -- re-fit: the slot may have been resized since mount
 		kind = why
 		base = if why == "locked" and answer.unlock
 			then string.format(d.text.lockedZone, d.zone(answer.unlock))
