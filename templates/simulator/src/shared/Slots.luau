@@ -130,6 +130,17 @@ end
 -- Place / Cancel chips on touch. A front overlay over the thumb zone while placing.
 local defenceTray = slot(0.86, 0.17, 0.5, 0.985, 0.5, 1, 14) -- "Thunder Ray Lv 3 · 160"
 defenceTray.text[2], defenceTray.overlay, defenceTray.group = 1, true, "front"
+-- Minigame sessions (#1756 C2): the Go reply toast under the notice line, the result card
+-- mid-screen, and the generic tutorial hint pill. Front overlays: one session at a time.
+-- The reply and tutor pills are wide (0.8), so the longest line fits one row: a 0.5-wide pill
+-- truncated "Closed right now · Opens in 3:12" to "Closed..." on a 390 px phone (12-28 capture).
+local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Closed right now · Opens in 3:12"
+local mgResult = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "NEW BEST 12,480" + stars + rewards
+mgResult.text[2] = 6
+local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D to change lanes"
+for _, s in { mgReply, mgResult, mgTutor } do
+	s.overlay, s.group = true, "front"
+end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
 local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles it"
 welcome.text[2], welcome.overlay, welcome.group = 6, true, "front"
@@ -236,6 +247,9 @@ return {
 	defencePace = defencePace,
 	defenceBoss = defenceBoss,
 	defenceTutor = defenceTutor,
+	mgReply = mgReply,
+	mgResult = mgResult,
+	mgTutor = mgTutor,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,

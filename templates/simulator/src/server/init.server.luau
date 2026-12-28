@@ -2612,11 +2612,16 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		state = function()
 			return { placeId = game.PlaceId, hurricaneAt = workspace:GetAttribute("HurricaneAt") }
 		end,
-		spot = function(id, player)
+		locked = function(id, player) -- Storm Peak's jump pad stays behind the peak's own unlock
 			local data, from = saves.get(player), ((Config :: any).dive or {}).from
-			if id == "dive" and from and not (data and Rules.isUnlocked(Config, data, from)) then
-				return nil -- Storm Peak's jump pad stays behind the peak's own unlock
-			end
+			return if id == "dive"
+					and from
+					and not (data and Rules.isUnlocked(Config, data, from))
+				then from
+				else nil
+		end,
+		spot = function(id, player)
+			local data = saves.get(player)
 			local root = player.Character and player.Character.PrimaryPart
 			asker = { data = data, at = if root then root.Position else Vector3.zero }
 			local pad = GoMinigame.spot(id, scene)
@@ -2634,8 +2639,11 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		teleport = teleport,
 		entered = tutorials.enter,
 	})
+	local reply = Instance.new("RemoteEvent") -- every Go's answer (#1756 C1): ok, or why not
+	reply.Name, reply.Parent = "GoReply", remotes
 	remote("GoMinigame", { "string(1,16)" }, function(player, _, id)
-		go.go(player, id, os.time())
+		local _, _, answer = go.go(player, id, os.time())
+		reply:FireClient(player, answer)
 	end)
 	Players.PlayerRemoving:Connect(go.leave)
 end
