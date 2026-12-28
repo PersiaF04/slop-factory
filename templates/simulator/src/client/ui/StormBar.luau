@@ -4,7 +4,8 @@
 -- via the injected juice; fight paints a heading STORM with phase pips, the pooled HP
 -- number on its track (phase notches at 2/3 and 1/3), and hit/crit chips — the crit chip
 -- flashes premium gold each time the count ticks. While stunned the line reads "Stunned!"
--- and the fill goes close-red. P2 wires it; nothing mounts it yet.
+-- and the fill goes close-red. A burst's contribution card rides the same slot: a huge
+-- rank, the split's orbs beside their icon. P2 wires it; nothing mounts it yet.
 local StormBar = {}
 
 StormBar.TEXT = table.freeze({
@@ -14,6 +15,9 @@ StormBar.TEXT = table.freeze({
 	hits = "hits %d",
 	crits = "crits %d",
 	stunned = "Stunned!",
+	rank = "#%d",
+	result = "of %d · %d crits",
+	orbs = "+%s orbs",
 })
 
 function StormBar.mount(d: any)
@@ -90,7 +94,7 @@ function StormBar.mount(d: any)
 		return new("Frame", { Name = name, Size = s(1, 1), BackgroundTransparency = 1 }, card)
 	end
 	local warn = label("Warn", s(0.04, 0.3), s(0.92, 0.4), "heading", ink)
-	local fight, pips = overlay("Fight"), {}
+	local fight, result, pips = overlay("Fight"), overlay("Result"), {}
 	local title = label("Title", s(0.04, 0.06), s(0.28, 0.36), "heading", ink, fight)
 	title.Text = StormBar.TEXT.title
 	local phaseL = label("Phase", s(0.33, 0.1), s(0.2, 0.28), "number", ink, fight)
@@ -137,15 +141,49 @@ function StormBar.mount(d: any)
 	local kraftText = Theme.textOn(tokens, "kraft")
 	local hitsChip = chip("Hits", 0.26, fight)
 	local critsChip = chip("Crits", 0.52, fight)
+	-- The burst card centre-stacks: huge rank, an orb + orbs row, then the detail line.
+	local rank = label("Rank", s(0, 0.02), s(1, 0.5), "heading", ink, result)
+	rank.TextXAlignment = rbx.Enum.TextXAlignment.Center
+	local row = new("Frame", {
+		Name = "Row",
+		Position = s(0, 0.52),
+		Size = s(1, 0.32),
+		BackgroundTransparency = 1,
+	}, result)
+	new("UIListLayout", {
+		FillDirection = rbx.Enum.FillDirection.Horizontal,
+		HorizontalAlignment = rbx.Enum.HorizontalAlignment.Center,
+		VerticalAlignment = rbx.Enum.VerticalAlignment.Center,
+		Padding = UDim(0, 6),
+	}, row)
+	local orbIcon = d.icon and d.icon("static") -- the burst's orb medallion, if the icon dep exists
+	if orbIcon then
+		orbIcon.Name, orbIcon.Parent = "Orb", row
+		orbIcon.Size = UDim2.fromOffset(28, 28) -- device-check: ignore (the orb medallion)
+	end
+	local orbs = label("Orbs", s(0, 0), s(0, 0), "number", ink, row)
+	orbs.AutomaticSize = rbx.Enum.AutomaticSize.X -- hug "+48 orbs" so the 6 px padding is the whole gap
+	local rankLine = label("Line", s(0, 0.84), s(1, 0.14), "body", ink, result)
+	rankLine.TextXAlignment = rbx.Enum.TextXAlignment.Center
 
 	local api = { root = root }
 	local mode, litCrits = "off", -1
-	local function vis(w: boolean, f: boolean)
-		warn.Visible, fight.Visible = w, f
+	local function vis(w: boolean, f: boolean, r: boolean)
+		warn.Visible, fight.Visible, result.Visible = w, f, r
 	end
 	function api.render(v: any)
 		if v == nil then
 			root.Visible, mode = false, "off"
+			return
+		end
+		if v.result then -- the burst's contribution card rides the same slot
+			local r = v.result
+			root.Visible = true
+			vis(false, false, true)
+			rank.Text = string.format(StormBar.TEXT.rank, r.rank)
+			orbs.Text = string.format(StormBar.TEXT.orbs, d.fmt(r.orbs))
+			rankLine.Text = string.format(StormBar.TEXT.result, r.players, r.crits)
+			mode = "result"
 			return
 		end
 		local state, into = d.storm.state(v.now)
@@ -155,7 +193,7 @@ function StormBar.mount(d: any)
 		end
 		root.Visible = true
 		if state == "warn" then
-			vis(true, false)
+			vis(true, false, false)
 			warn.Text = string.format(StormBar.TEXT.warn, clock(d.storm.WARN - into))
 			if mode ~= "warn" and d.juice then -- one rumble as the storm rolls in
 				d.juice.shake("boss")
@@ -163,7 +201,7 @@ function StormBar.mount(d: any)
 			mode = "warn"
 			return
 		end
-		vis(false, true)
+		vis(false, true, false)
 		local phase = d.storm.phase(v.hp.left, v.hp.max)
 		phaseL.Text = string.format(StormBar.TEXT.phase, phase)
 		clk.Text = clock(d.storm.FIGHT - into)
