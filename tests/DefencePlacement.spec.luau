@@ -36,7 +36,7 @@ return function(t)
 		t.expect(DefencePlacement.near(Layout.PADS, 0, 200, 10) == nil, "far from every pad: nil")
 	end)
 	local function rig()
-		local shown, sent, ghosts = nil, {}, {}
+		local shown, sent, ghosts, gates = nil, {}, {}, {}
 		local tray = {
 			index = 1,
 			onPick = nil,
@@ -59,19 +59,23 @@ return function(t)
 			ghost = function(pad, _card, ok)
 				table.insert(ghosts, { pad = pad, ok = ok })
 			end,
+			gate = function(on)
+				table.insert(gates, on)
+			end,
 		}, Layout.PADS)
 		return c, tray, function()
 			return shown
-		end, sent, ghosts
+		end, sent, ghosts, gates
 	end
 	t.test("a step onto a pad opens the tray; walking off closes it", function()
-		local c, _, shown, _, ghosts = rig()
+		local c, _, shown, _, ghosts, gates = rig()
 		c.setItems(ITEMS)
 		c.step(Layout.PADS[1].x + 2, Layout.PADS[1].z)
 		t.expect(shown() ~= nil and #shown() == 2, "tray opened with two cards")
 		t.expect(ghosts[#ghosts].pad.id == 1 and ghosts[#ghosts].ok == true, "green ghost")
+		t.expect(gates[#gates] == true, "opening enables the Placement context")
 		c.step(Layout.PADS[1].x + 40, Layout.PADS[1].z)
-		t.expect(shown() == nil, "walking away bails")
+		t.expect(shown() == nil and gates[#gates] == false, "walking away bails + disables")
 	end)
 	t.test(
 		"✓ sends place(uid, padId) on a free pad; an owned pad goes red and swallows it",
@@ -92,6 +96,13 @@ return function(t)
 			t.expect(shown() == nil, "✕ bails")
 		end
 	)
+	t.test("a pull past the drag threshold counts; a tap never does", function()
+		t.expect(not DefencePlacement.dragged(5, 5), "5px is a tap")
+		t.expect(
+			DefencePlacement.dragged(24, 0) and DefencePlacement.dragged(0, -40),
+			"past the threshold drags"
+		)
+	end)
 	t.test("pad parts report their id; anything else is nil", function()
 		t.expect(DefencePlacement.padId("DefencePad7") == 7, "pad part → 7")
 		t.expect(DefencePlacement.padId("DefenceArena") == nil, "arena → nil")

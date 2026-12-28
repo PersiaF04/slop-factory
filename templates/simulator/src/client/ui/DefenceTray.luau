@@ -41,7 +41,7 @@ function DefenceTray.mount(d: any)
 		}, root)
 		round(card, Theme.radius.large, if i == 2 then Theme.stroke.regular else nil)
 	end
-	label("label", {
+	local title = label("label", {
 		Name = "Title",
 		Size = UDim2.fromScale(0.4, 0.2),
 		Position = UDim2.fromScale(0.04, 0.05), -- device-check: ignore (inside the slot-placed card)
@@ -172,6 +172,10 @@ function DefenceTray.mount(d: any)
 	end
 	function api.confirm() end -- the controller replaces these
 	function api.cancel() end
+	-- The controller's control hint: "A to place", "Click to place".
+	function api.hint(text: string)
+		title.Text = text
+	end
 	return api
 end
 

@@ -59,6 +59,9 @@ function DefencePlacement.new(d: any, pads: { any })
 		c.pad = nil
 		d.ghost(nil)
 		d.tray.hide()
+		if d.gate then
+			d.gate(false)
+		end
 	end
 	local function paint()
 		if c.pad then
@@ -71,6 +74,9 @@ function DefencePlacement.new(d: any, pads: { any })
 		c.cards = DefencePlacement.cards(c.items, d.fx)
 		d.tray.show(c.cards)
 		paint()
+		if d.gate then
+			d.gate(true)
+		end
 	end
 	d.tray.onPick = function()
 		paint()
@@ -121,6 +127,13 @@ function DefencePlacement.new(d: any, pads: { any })
 	return c
 end
 
+-- Pixels a touch must travel before it counts as a drag — under it, a tap only picks.
+DefencePlacement.DRAG_STUDS = 24
+
+function DefencePlacement.dragged(dx: number, dy: number): boolean
+	return dx * dx + dy * dy >= DefencePlacement.DRAG_STUDS ^ 2
+end
+
 -- The pad id a world part reports, or nil for any other part.
 function DefencePlacement.padId(name: string): number?
 	return tonumber(string.match(name, "^DefencePad(%d+)$"))
@@ -139,6 +152,7 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 		require(Sim.Rules)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
 	local rbx, me = env.rbx, game:GetService("Players").LocalPlayer
+	local drag: any = nil -- { i, x, y, moved } — a tile pull, seeded by the tap dep below
 	local tray = require(script.Parent.ui.DefenceTray).mount({
 		rbx = rbx,
 		Theme = Theme,
@@ -151,6 +165,15 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 		text = Defence.TEXT.tray,
 		tap = function(button: any, fn: () -> ())
 			button.Activated:Connect(fn)
+			button.InputBegan:Connect(function(io: InputObject)
+				if io.UserInputType == Enum.UserInputType.Touch then
+					drag = {
+						i = tonumber(string.match(button.Name, "%d+")) or 1,
+						x = io.Position.X,
+						y = io.Position.Y,
+					}
+				end
+			end)
 		end,
 	})
 	local place: RemoteEvent = remotes:WaitForChild("DefencePlace") :: RemoteEvent
@@ -163,7 +186,7 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 		return a and a:GetPivot() * Vector3.new(pad.x, 0, pad.z)
 	end
 	local ghostModel: any, ring: any = nil, nil
-	local function ghost(pad: any, card: any, ok: boolean?)
+	local function ghost(pad: any, card: any, ok: boolean?, at: any?)
 		if ring then
 			ring:Destroy()
 			ring = nil
@@ -175,7 +198,7 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 		if not (pad and card) then
 			return
 		end
-		local pos = worldPos(pad)
+		local pos = at or worldPos(pad)
 		if not pos then
 			return
 		end
@@ -201,6 +224,50 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 		ring.Color = if ok then Color3.fromRGB(120, 220, 120) else Color3.fromRGB(230, 90, 90)
 		ring.Parent = workspaceRoot
 	end
+	local uis = game:GetService("UserInputService")
+	-- The Input Action System context (#1611 steer): "Placement", higher Priority with
+	-- Sink, so gameplay binds can't eat the picks while the tray's open. The type pack
+	-- predates IAS (beta), so the classes build through a widened constructor.
+	local function beta(class: string): any
+		return Instance.new(class :: any)
+	end
+	local ctx = beta("InputContext")
+	ctx.Name, ctx.Priority, ctx.Sink, ctx.Enabled = "Placement", 2000, true, false
+	local function action(name: string, keys: { any }, fn: () -> ())
+		local a = beta("InputAction")
+		a.Name, a.Type = name, (Enum :: any).InputActionType.Bool
+		for _, key in keys do
+			local b = beta("InputBinding")
+			b.KeyCode = key
+			b.Parent = a
+		end
+		a.Pressed:Connect(fn)
+		a.Parent = ctx
+	end
+	for i, key in { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four } do
+		action(`Pick{i}`, { key }, function()
+			tray.index_(i)
+		end)
+	end
+	action("CyclePrev", { Enum.KeyCode.ButtonL1 }, function()
+		tray.cycle(-1)
+	end)
+	action("CycleNext", { Enum.KeyCode.ButtonR1 }, function()
+		tray.cycle(1)
+	end)
+	action(
+		"PlaceConfirm",
+		{ (Enum.KeyCode :: any).MouseLeftButton, Enum.KeyCode.ButtonA },
+		function()
+			tray.confirm()
+		end
+	)
+	action("PlaceCancel", { Enum.KeyCode.Backspace, Enum.KeyCode.ButtonB }, function()
+		tray.cancel()
+	end)
+	local inputs = ReplicatedStorage:FindFirstChild("Inputs") or Instance.new("Folder")
+	inputs.Name, inputs.Parent = "Inputs", ReplicatedStorage
+	ctx.Parent = inputs
 	local c = DefencePlacement.new({
 		tray = tray,
 		fx = {
@@ -215,6 +282,9 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 			place:FireServer(uid, padId)
 		end,
 		ghost = ghost,
+		gate = function(on: boolean)
+			ctx.Enabled = on
+		end,
 	}, Layout.PADS)
 	local inv: RemoteEvent = remotes:WaitForChild("InventorySync") :: RemoteEvent
 	local run: RemoteEvent = remotes:WaitForChild("DefenceSync") :: RemoteEvent
@@ -228,7 +298,7 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 			c.step(localPos.X, localPos.Z)
 		end
 	end)
-	local uis, camera = game:GetService("UserInputService"), workspace.CurrentCamera
+	local camera = workspace.CurrentCamera
 	uis.TouchTapInWorld:Connect(function(pos: Vector2, processed: boolean)
 		if processed or not camera then
 			return
@@ -246,6 +316,61 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 			c.tap(id)
 		end
 	end)
+	-- The touch lane's drag: a card pulled out of the tray floats its ghost over the
+	-- finger; past the threshold a release confirms, a tap only ever picks.
+	uis.InputChanged:Connect(function(io: InputObject)
+		if not (drag and c.pad and io.UserInputType == Enum.UserInputType.Touch) then
+			return
+		end
+		if
+			io.UserInputState == Enum.UserInputState.Change
+			and DefencePlacement.dragged(io.Position.X - drag.x, io.Position.Y - drag.y)
+		then
+			drag.moved = true
+			local card, unit =
+				c.cards[drag.i], camera and camera:ScreenPointToRay(io.Position.X, io.Position.Y)
+			local at = unit
+				and worldPos(c.pad)
+				and unit.Origin
+					+ unit.Direction * ((worldPos(c.pad).Y - unit.Origin.Y) / unit.Direction.Y)
+			if card and at then
+				ghost(c.pad, card, DefencePlacement.free(c.pad.id, c.towers), at)
+			end
+		end
+	end)
+	uis.InputEnded:Connect(function(io: InputObject)
+		if drag and io.UserInputType == Enum.UserInputType.Touch then
+			local d = drag
+			drag = nil
+			if io.UserInputState == Enum.UserInputState.Cancel then
+				tray.cancel()
+			elseif d.moved then
+				tray.index_(d.i)
+				tray.confirm()
+			end
+		end
+	end)
+	-- Glyphs follow PreferredInput (PadPrompts' convention); a swap mid-flow cancels.
+	local function glyphs()
+		local card = c.cards[tray.index]
+		local hint = if uis.PreferredInput.Name == "Gamepad"
+			then uis:GetStringForKeyCode(
+				Enum.KeyCode.ButtonA,
+				(Enum :: any).KeyCodeStringFormat.Abbreviated
+			)
+			elseif uis.PreferredInput.Name == "KeyboardAndMouse" then "Click"
+			else nil
+		if hint and card then
+			tray.hint(string.format(Defence.TEXT.tray.hint, hint))
+		end
+	end
+	uis:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		if c.pad then
+			c.bail()
+		end
+		glyphs()
+	end)
+	glyphs()
 	return c
 end
 
