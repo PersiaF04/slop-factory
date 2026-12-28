@@ -6,6 +6,8 @@
 -- never take a tap, and the pulse respects ReducedMotion. No skip: the first run is locked.
 local TutorOverlay = {}
 
+local HALF = 14 -- px: the square a projected world point becomes
+
 function TutorOverlay.mount(d: any)
 	local rbx, Theme, tokens = d.rbx, d.Theme, d.tokens
 	local UDim2, Vector2, hex = rbx.UDim2, rbx.Vector2, rbx.Color3.fromHex
@@ -22,7 +24,7 @@ function TutorOverlay.mount(d: any)
 		return edge and new("UIStroke", { Color = hex(tokens.ink), Thickness = edge }, gui)
 	end
 
-	-- The hint pill: a kraft sheet with a paper face and the step's line inside.
+	-- The hint pill: a kraft sheet with a paper face, the line and the step dots inside.
 	local root = new(
 		"Frame",
 		{ Name = "TutorOverlay", BackgroundTransparency = 1, Visible = false },
@@ -49,6 +51,18 @@ function TutorOverlay.mount(d: any)
 		TextColor3 = hex(Theme.textOn(tokens, "paper")),
 		TextTruncate = rbx.Enum.TextTruncate.AtEnd,
 	}, face)
+	local dots = {} :: { any }
+	for i = 1, 8 do -- the longest scripted run so far has four steps
+		dots[i] = new("Frame", {
+			Name = `Dot{i}`,
+			Position = UDim2.fromScale(0.5 - (i - 0.5) * 0.07, 0.78), -- device-check: ignore (centred row in the pill)
+			Size = UDim2.fromOffset(6, 6), -- device-check: ignore (a dot's px size)
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = hex(tokens.chalk),
+			Visible = false,
+		}, face)
+		round(dots[i], 3)
+	end
 
 	-- The arrow: TourHand's one-shape pointer (a chalk triangle edged in ink, tip up;
 	-- Rotation 180 points it down). The ring marks the control. Neither takes input.
@@ -89,6 +103,7 @@ function TutorOverlay.mount(d: any)
 	round(ring, Theme.radius.small)
 
 	local api = {}
+	local token, following = 0, nil :: any -- the live onFrame connection, if a world target
 	local function track(rect: { x: number, y: number, w: number, h: number })
 		local size = d.layer.AbsoluteSize
 		local p = d.place(rect, size.Y, size.X, 24) -- the arrow box is a fixed 48 px
@@ -97,8 +112,11 @@ function TutorOverlay.mount(d: any)
 		ring.Position = UDim2.fromOffset(rect.x + rect.w / 2, rect.y + rect.h / 2) -- device-check: ignore (on the target's rect)
 		ring.Size = UDim2.fromOffset(rect.w + 12, rect.h + 12) -- device-check: ignore (the target's px rect)
 	end
-	-- What `name` aims at, as a layer-local rect: the HUD element `d.aim` finds, else nil.
-	local function aimRect(name: string): { x: number, y: number, w: number, h: number }?
+	-- What `name` aims at, as a layer-local rect: a HUD element first, then a world part
+	-- whose position is projected. Returns the rect and true when it's a world target.
+	local function aimRect(
+		name: string
+	): ({ x: number, y: number, w: number, h: number }?, boolean?)
 		local lp = d.layer.AbsolutePosition
 		local gui = d.aim and d.aim(name)
 		if gui and gui.Visible then
@@ -107,18 +125,53 @@ function TutorOverlay.mount(d: any)
 				return { x = at.X, y = at.Y, w = size.X, h = size.Y }
 			end
 		end
+		local pos = d.world and d.world(name)
+		if pos and d.project then
+			local x, y, on = d.project(pos)
+			if on then
+				return { x = x - lp.X - HALF, y = y - lp.Y - HALF, w = HALF * 2, h = HALF * 2 },
+					true
+			end
+		end
 		return nil
 	end
 	function api.render(step: any)
+		token += 1
+		if following then
+			following:Disconnect()
+			following = nil
+		end
 		root.Visible, arrow.Visible, ring.Visible = step ~= nil, false, false
 		if not step then
 			return
 		end
 		line.Text = step.text or ""
-		local rect = step.aim and aimRect(step.aim)
+		for i, dot in dots do
+			dot.Visible = step.of ~= nil and i <= step.of
+			dot.BackgroundColor3 =
+				hex(if i <= (step.index or 0) then tokens.accent else tokens.chalk)
+		end
+		local rect, world
+		if step.aim then
+			rect, world = aimRect(step.aim)
+		end
 		if rect then
 			arrow.Visible, ring.Visible = true, true
 			track(rect)
+		end
+		-- A world target moves with the camera: re-project each frame this step shows.
+		if world and d.onFrame then
+			local mine, aim = token, step.aim
+			following = d.onFrame(function()
+				if mine ~= token then
+					return
+				end
+				local r = (aimRect(aim))
+				arrow.Visible, ring.Visible = r ~= nil, r ~= nil
+				if r then
+					track(r)
+				end
+			end)
 		end
 		if d.motion then
 			d.motion.scale(ring, "pulse")
