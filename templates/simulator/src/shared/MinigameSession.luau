@@ -68,6 +68,13 @@ MinigameSession.TEXT = table.freeze({
 	locked = "Unlock this zone first",
 	nopad = "Still being built, try soon",
 	nochar = "Respawning, try again",
+	-- The Patchwork Climb HUD (#1756 O4): stage card, Falls chip, par marker, star glyph.
+	stage = "Stage %d",
+	tower = "Tower floor %d",
+	falls = "Falls %d",
+	par = "par %s",
+	star = "★",
+	starDim = "☆", -- the same outline star the lobby and result cards use
 	lockedZone = "Unlock %s first", -- `locked` + unlock: the zone name from Config
 	notify = "Notify", -- the closed toast's RSVP chip (the update board's NotifyMe)
 })
