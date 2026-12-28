@@ -1,0 +1,63 @@
+local Theme = require("../templates/simulator/src/shared/Theme")
+local Atlas = require("../templates/simulator/src/shared/Atlas")
+local Card = require("../templates/simulator/src/client/ui/AtlasLevelCard")
+local roblox = require("@lune/roblox") :: any
+
+local function mount()
+	local tapped = {}
+	local api = Card.new({
+		rbx = roblox,
+		Theme = Theme,
+		tokens = Theme.base,
+		Atlas = Atlas,
+		icon = function()
+			return roblox.Instance.new("Frame")
+		end,
+		tap = function(b, f)
+			tapped[b.Name] = f
+		end,
+		layer = roblox.Instance.new("Frame"),
+	})
+	return {
+		api = api,
+		press = function(n)
+			tapped[n]()
+		end,
+	}
+end
+return function(t)
+	t.test("kind ribbon, goal line and star bars paint from set()", function()
+		local m = mount()
+		local v = m.api.root
+		local boss = Atlas.level(15, 7)
+		m.api.set(boss, { stars = 2, held = 0 })
+		t.expect(v.Ribbon.Visible and v.Ribbon.Text == "BOSS", "boss ribbon")
+		t.expect(v.Lv.Text == "Lv 15", "level number")
+		t.expect(v.Goal.Text == boss.goal.text, "goal line")
+		t.expect(v.Stars.Text == "★★☆", "two lit stars")
+		t.expect(v.Bars.Text:match("^★ "), "star bars line")
+		m.api.set(Atlas.level(1, 7), { stars = 0, held = 0 })
+		t.expect(not v.Ribbon.Visible, "plain levels get no ribbon")
+		m.api.set(Atlas.level(12, 7), { stars = 0, held = 0 })
+		t.expect(v.Ribbon.Visible and v.Ribbon.Text == "BONUS", "bonus ribbon")
+	end)
+	t.test(
+		"Play fires onPlay, the reward previews 3 stars, and fit() covers both phones",
+		function()
+			local m = mount()
+			local fired = false
+			m.api.onPlay(function()
+				fired = true
+			end)
+			m.api.set(Atlas.level(5, 1), { stars = 0, held = 0 })
+			t.expect(m.api.root.Reward.Text:match("^%+%S+ Breeze$") ~= nil, "reward preview")
+			m.press("Play")
+			t.expect(fired, "Play fired")
+			m.api.fit(390, 844)
+			t.expect(m.api.root.Size.X.Offset <= 344 + 24, "portrait card fits the phone")
+			m.api.fit(844, 390)
+			local sz = m.api.root.Size
+			t.expect(sz.X.Offset <= 560 and sz.Y.Offset <= 390, "landscape card fits")
+		end
+	)
+end
