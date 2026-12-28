@@ -1,0 +1,64 @@
+-- Starfall Catch (#1756 S1): seeded patterns inside the bowl, chain maths, golden stars only
+-- on a glide, shards stun, and star thresholds a strong round reaches.
+local Starfall = require("../templates/simulator/src/shared/Starfall")
+
+return function(t)
+	t.test("a round is seeded, stays in the bowl and mixes the three kinds", function()
+		local a, b = Starfall.round(42), Starfall.round(42)
+		t.expect(#a == #b and a[5].x == b[5].x and a[#a].at == b[#b].at, "same seed, same round")
+		t.expect(Starfall.round(43)[5].x ~= a[5].x, "another seed, another round")
+		local kinds = {}
+		for _, d in a do
+			t.expect(math.sqrt(d.x ^ 2 + d.z ^ 2) <= Starfall.RADIUS, "inside the bowl")
+			t.expect(d.at >= 0 and d.at < Starfall.ROUND - Starfall.FALL, "lands before the end")
+			kinds[d.kind] = (kinds[d.kind] or 0) + 1
+		end
+		t.expect(
+			#a >= 60 and kinds.star > kinds.gold and kinds.gold > 0 and kinds.shard > 0,
+			`{#a} drops`
+		)
+	end)
+
+	t.test("chains multiply, gold needs a glide, shards stun and break the chain", function()
+		local c = { chain = 0, score = 0, caught = 0 }
+		local pts
+		for i = 1, 10 do
+			c, pts = Starfall.catch(c, "star", i, 0)
+		end
+		t.expect(c.chain == 10 and Starfall.mult(10) == 2 and pts == 2, "two steps up by ten")
+		local held = c.score
+		c, pts = Starfall.catch(c, "gold", 11, 2)
+		t.expect(pts == 0 and c.score == held, "a grounded catch misses gold")
+		c, pts = Starfall.catch(c, "gold", 12, 8)
+		t.expect(pts == 10 and c.chain == 11, "gold on a glide: 5 x 2")
+		c = Starfall.catch(c, "shard", 13, 0)
+		t.expect(c.chain == 0 and c.stunned == 13 + Starfall.STUN, "the shard stuns")
+		local _, none = Starfall.catch(c, "star", 13.5, 0)
+		t.expect(none == 0, "stunned catches nothing")
+		c = Starfall.catch(c, "star", 20, 0)
+		c = Starfall.catch(c, "star", 20 + Starfall.CHAIN_WINDOW + 0.1, 0)
+		t.expect(c.chain == 1, "a slow catch restarts the chain")
+		t.expect(Starfall.mult(1000) == Starfall.MULT_CAP, "the multiplier caps")
+	end)
+
+	t.test("three stars take a near-perfect round, one star a decent one, on any seed", function()
+		local function play(seed: number, share: number, glide: boolean): number
+			local c, n = { chain = 0, score = 0, caught = 0 }, 0
+			for _, d in Starfall.round(seed) do
+				n += 1
+				if d.kind ~= "shard" and (n % 100) < share * 100 then
+					c = Starfall.catch(c, d.kind, d.at, if glide then 9 else 0)
+				end
+			end
+			return c.score
+		end
+		for _, seed in { 1, 7, 42, 99, 1234 } do
+			local perfect, decent = play(seed, 1, true), play(seed, 0.6, false)
+			t.expect(perfect >= Starfall.STARS[3], `seed {seed}: perfect {perfect}`)
+			t.expect(
+				decent >= Starfall.STARS[1] and decent < Starfall.STARS[3],
+				`seed {seed}: decent {decent}`
+			)
+		end
+	end)
+end
