@@ -19,6 +19,9 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	local join: RemoteEvent = remotes:WaitForChild("DefenceJoin") :: RemoteEvent
 	local nextWave: RemoteEvent = remotes:WaitForChild("DefenceNextWave") :: RemoteEvent
 	local sync: RemoteEvent = remotes:WaitForChild("DefenceSync") :: RemoteEvent
+	-- The pace remotes land with a server lane; the HUD's chips stay hidden until they do.
+	local speedRemote = remotes:FindFirstChild("DefenceSpeed") :: RemoteEvent?
+	local skipRemote = remotes:FindFirstChild("DefenceSkip") :: RemoteEvent?
 	local hud = require(script.Parent.ui.DefenceHud).mount({
 		rbx = env.rbx,
 		Theme = Theme,
@@ -26,8 +29,21 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		motion = env.motion,
 		phone = Device.read().smallScreen,
 		Fit = Fit,
-		slots = { lives = Slots.defenceLives, wave = Slots.defenceWave },
+		slots = {
+			lives = Slots.defenceLives,
+			wave = Slots.defenceWave,
+			next = Slots.defenceNext,
+			pace = Slots.defencePace,
+			boss = Slots.defenceBoss,
+		},
 		bonus = Defence.NEXT_WAVE_BONUS,
+		preview = Defence.spawnList,
+		speed = speedRemote and function()
+			speedRemote:FireServer()
+		end,
+		skip = skipRemote and function()
+			skipRemote:FireServer()
+		end,
 		layer = env.layers.get("HUD"),
 		text = Defence.TEXT,
 		fmt = Rules.abbreviate,
