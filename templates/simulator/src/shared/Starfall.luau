@@ -39,20 +39,7 @@ function Starfall.mult(chain: number): number
 	return math.min(Starfall.MULT_CAP, 1 + (chain // Starfall.CHAIN_STEP) * Starfall.MULT_STEP)
 end
 
--- A deterministic 0..1 stream for a seed (an LCG, so server and specs agree).
-local function rng(seed: number): () -> number
-	local s = (math.floor(seed) * 2654435761) % 2147483647 -- spread nearby seeds apart
-	if s <= 0 then
-		s += 2147483646
-	end
-	local function nxt(): number
-		s = (s * 48271) % 2147483647
-		return s / 2147483647
-	end
-	nxt() -- the first draws of an LCG track its seed closely: skip them
-	nxt()
-	return nxt
-end
+local rng = require("./Seeded")
 
 -- One pattern's drops, starting at `t0`: 8 to 12 drops, one in eight golden, one in ten a shard.
 function Starfall.pattern(name: string, seed: number, t0: number): { Drop }

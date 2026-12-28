@@ -14,6 +14,9 @@ local DefenceLayout = if game
 local DefenceKeys = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.DefenceKeys)
 	else require("../shared/DefenceKeys")
+local DefenceForks = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.DefenceForks)
+	else require("../shared/DefenceForks")
 
 local DefenceRun = {}
 
@@ -191,7 +194,58 @@ function DefenceRun.new(deps: Deps)
 			cd = 0,
 			owner = player,
 			uid = uid,
+			mode = "first", -- DefenceForks.MODES: who it aims at
+			spent = cost, -- in-run Breeze in it, for the sell refund
+			fork = nil :: string?,
 		}
+		return true
+	end
+
+	-- The tower's species table with its fork applied (what range, kind and hits read).
+	local function spec(tower: any): any
+		return DefenceForks.tower(Defence.TOWERS[tower.towerId], tower.towerId, tower.fork)
+	end
+
+	local function owned(player: Player, seq: number): any?
+		local tower = run.towers[seq]
+		return if run.phase ~= "done" and tower and tower.owner == player then tower else nil
+	end
+
+	-- The fork pick at level 3 (D1): once a tower, if the player's Warden level opens forks.
+	function api.fork(player: Player, seq: number, fork: string, warden: number): boolean
+		local tower = owned(player, seq)
+		local species = tower and DefenceForks.FORKS[tower.towerId]
+		if
+			not (
+				tower
+				and species
+				and species[fork]
+				and DefenceForks.open(tower.level, tower.fork, warden)
+			)
+		then
+			return false
+		end
+		(tower :: any).fork = fork
+		return true
+	end
+
+	-- The targeting chip: First -> Strongest -> Closest -> First.
+	function api.mode(player: Player, seq: number): boolean
+		local tower = owned(player, seq)
+		if tower then
+			tower.mode = DefenceForks.nextMode(tower.mode)
+		end
+		return tower ~= nil
+	end
+
+	-- Sell: the pad frees and 70% of what went into the tower comes back.
+	function api.sell(player: Player, seq: number): boolean
+		local tower = owned(player, seq)
+		if not tower or run.step then -- the guided run keeps its towers
+			return false
+		end
+		run.towers[seq] = nil
+		run.breeze[player] += DefenceForks.refund(tower.spent)
 		return true
 	end
 
@@ -206,6 +260,7 @@ function DefenceRun.new(deps: Deps)
 		end
 		run.breeze[player] -= cost
 		tower.level += 1
+		tower.spent += cost
 		return true
 	end
 
@@ -295,26 +350,25 @@ function DefenceRun.new(deps: Deps)
 			return
 		end
 
-		-- Tower volleys: each ready tower strikes the drone it can see (ground towers never lock
-		-- onto gliders) in range nearest the Anchor.
+		-- Tower volleys: each ready tower strikes a drone it can see in range (ground towers
+		-- never lock onto gliders), picked by its targeting mode.
 		for _, tower in run.towers do
 			tower.cd -= dt
 			if tower.cd > 0 then
 				continue
 			end
 			tower.cd = DefenceRun.VOLLEY
-			local target, pack = nil, {}
+			local stats, pack = spec(tower), {}
 			for _, enemy in run.enemies do
 				local off = apart(enemy, tower)
-				if off <= Defence.TOWERS[tower.towerId].range then
+				if off <= stats.range then
 					enemy.dist = off -- Defence.hits reads dist/fromTarget on the drone itself
 					table.insert(pack, enemy)
-					local seen = Defence.TOWERS[tower.towerId].air or not enemy.flying
-					if seen and (not target or left(enemy) < left(target)) then
-						target = enemy
-					end
 				end
 			end
+			local target = DefenceForks.pick(tower.mode, pack, function(enemy)
+				return stats.air or not enemy.flying
+			end, left)
 			if not target then
 				continue
 			end
@@ -323,7 +377,7 @@ function DefenceRun.new(deps: Deps)
 			end
 			local scale = Defence.towerDps(tower.towerId, tower.level, tower.bonus)
 				/ Defence.TOWERS[tower.towerId].dps
-			for _, strike in Defence.hits(tower.towerId, target, pack) do
+			for _, strike in Defence.hits(stats, target, pack) do
 				local enemy = strike.enemy
 				if strike.slow then
 					enemy.slow, enemy.slowUntil = strike.slow[1], run.t + strike.slow[2]
@@ -393,6 +447,9 @@ function DefenceRun.new(deps: Deps)
 				pad = tw.pad,
 				owner = tw.owner,
 				uid = tw.uid,
+				mode = tw.mode,
+				fork = tw.fork,
+				spent = tw.spent,
 			})
 		end
 		return {

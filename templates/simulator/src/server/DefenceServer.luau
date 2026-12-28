@@ -12,6 +12,9 @@ local Defence = if game
 local CritterPlates = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.CritterPlates)
 	else require("../shared/CritterPlates")
+local MinigameStats = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.MinigameStats)
+	else require("../shared/MinigameStats")
 local DefenceRun = require("./DefenceRun")
 local DefenceDressing = require("./DefenceDressing")
 local DefenceWorld = require("./DefenceWorld")
@@ -177,6 +180,31 @@ function DefenceServer.start(ctx: any)
 	end)
 	ctx.remote("DefenceUpgrade", { "integer(1,1000000)" }, function(player, _, seq)
 		runOf(player).upgrade(player, seq)
+	end)
+	-- The upgrade sheet (D3): the fork pick (Warden = the defence minigame's XP level), the
+	-- targeting chip and sell, which takes the tower's stand off its pad.
+	ctx.remote(
+		"DefenceFork",
+		{ "integer(1,1000000)", "string(1,12)" },
+		function(player, data, seq, fork)
+			runOf(player).fork(player, seq, fork, MinigameStats.entry(data, "defence").level)
+		end
+	)
+	ctx.remote("DefenceMode", { "integer(1,1000000)" }, function(player, _, seq)
+		runOf(player).mode(player, seq)
+	end)
+	ctx.remote("DefenceSell", { "integer(1,1000000)" }, function(player, _, seq)
+		local tower = runOf(player).state().towers
+		local uid
+		for _, t in tower do
+			uid = if t.seq == seq and t.owner == player then t.uid else uid
+		end
+		if runOf(player).sell(player, seq) and uid then
+			local stand = world.arena:FindFirstChild(`DefenceTower_{uid}`)
+			if stand then
+				stand:Destroy()
+			end
+		end
 	end)
 	ctx.remote("DefenceNextWave", {}, function(player, _)
 		runOf(player).nextWave(player)
