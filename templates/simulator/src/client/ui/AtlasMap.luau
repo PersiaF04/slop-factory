@@ -12,7 +12,7 @@ AtlasMap.NODE = 48 -- the node chip's px size
 AtlasMap.CANVAS = 40 * 1000000 -- one endless-feeling canvas: level 625,000 before it runs out
 AtlasMap.WIDTH = 300 -- px of canvas the string winds across, centred
 AtlasMap.GOLD, AtlasMap.CLOUD, AtlasMap.STORM, AtlasMap.BOSS =
-	"#c98a1f", "#eef7ff", "#3a4a6b", "#f6dc9a"
+	"premium", "#eef7ff", "#3a4a6b", "premium" -- token names resolve in mount; the rest are hexes
 AtlasMap.TINTS = table.freeze({ "#9fd6ff", "#a9dcc0", "#f4c98d", "#c9a9ec", "#f0aaa5", "#a9d0f0" })
 
 AtlasMap.TEXT = table.freeze({ star = "★" })
@@ -28,6 +28,9 @@ function AtlasMap.mount(d: any)
 	local UDim2, Vector2 = rbx.UDim2, rbx.Vector2
 	local hex, s = rbx.Color3.fromHex, UDim2.fromScale
 	local tokens, Atlas = d.tokens, d.Atlas
+	local function col(key: string) -- a Theme token name, or a hex passthrough
+		return hex(tokens[key] or key)
+	end
 	local Panel = require("./MinigamesPanel") -- its ICONS table maps a minigame id to Icons.ART
 	local function new(class: string, props: { [string]: any }, parent: any): any
 		local inst = rbx.Instance.new(class)
@@ -111,7 +114,7 @@ function AtlasMap.mount(d: any)
 			BackgroundTransparency = 1,
 			FontFace = font,
 			TextScaled = true,
-			TextColor3 = hex(AtlasMap.GOLD),
+			TextColor3 = col(AtlasMap.GOLD),
 		}, b)
 		new("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 14 }, starLine)
 		-- Kind badges: a bump makes a bonus cloud, an art medallion marks the boss.
@@ -120,7 +123,7 @@ function AtlasMap.mount(d: any)
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = s(0.28, 0.3), -- device-check: ignore (a bump on the chip)
 			Size = s(0.34, 0.34),
-			BackgroundColor3 = hex(AtlasMap.CLOUD),
+			BackgroundColor3 = col(AtlasMap.CLOUD),
 			Visible = false,
 		}, b)
 		new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, cloud)
@@ -201,7 +204,7 @@ function AtlasMap.mount(d: any)
 			local _, y = spot(e * 15)
 			band.Visible = true
 			band.Position = UDim2.fromOffset(0, y - AtlasMap.GAP / 2) -- device-check: ignore (canvas px)
-			band.BackgroundColor3 = hex(AtlasMap.TINTS[(e - 1) % 6 + 1])
+			band.BackgroundColor3 = col(AtlasMap.TINTS[(e - 1) % 6 + 1])
 		end
 		for i = bi + 1, #bands do
 			bands[i].Visible = false
@@ -218,17 +221,17 @@ function AtlasMap.mount(d: any)
 			local size = if boss then AtlasMap.NODE * 1.4 else AtlasMap.NODE
 			b.Size = UDim2.fromOffset(size, size) -- device-check: ignore (bosses are bigger)
 			b.UIStroke.Color =
-				hex(if n == at then tokens.accent elseif boss then AtlasMap.GOLD else tokens.ink)
+				col(if n == at then "accent" elseif boss then AtlasMap.GOLD else "ink")
 			b.UIStroke.Thickness = if boss or n == at then 3 else 2
-			b.BackgroundColor3 = hex(
+			b.BackgroundColor3 = col(
 				if lv.kind == "boss"
 					then AtlasMap.BOSS
 					elseif lv.kind == "bonus" then AtlasMap.CLOUD
 					elseif lv.kind == "storm" then AtlasMap.STORM
-					else tokens.paper
+					else "paper"
 			)
 			b.Cloud.Visible = lv.kind == "bonus"
-			b.Num.TextColor3 = hex(if lv.kind == "storm" then AtlasMap.CLOUD else tokens.ink)
+			b.Num.TextColor3 = col(if lv.kind == "storm" then AtlasMap.CLOUD else "ink")
 			local medal = b:FindFirstChild("Medal")
 			if boss and d.icon and not medal then
 				medal = d.icon(Panel.ICONS[lv.type] or "shards") -- the Defence medallion

@@ -61,14 +61,15 @@ return function(t)
 		local boss, cloud, storm = s.Lv15, s.Lv12, s.Lv10
 		t.expect(boss.Size.X.Offset > s.Lv14.Size.X.Offset, "boss nodes are bigger")
 		t.expect(
-			boss.UIStroke.Color == roblox.Color3.fromHex(AtlasMap.GOLD)
+			boss.UIStroke.Color == roblox.Color3.fromHex(Theme.base[AtlasMap.GOLD])
 				and boss.UIStroke.Thickness > 2,
 			"a gold rim makes the boss read as a boss"
 		)
 		t.expect(boss.Medal ~= nil and boss.Medal.Visible, "the Defence medallion marks the boss")
 		t.expect(cloud.Cloud.Visible, "bonus is a cloud")
 		t.expect(
-			storm.BackgroundColor3 == roblox.Color3.fromHex(AtlasMap.STORM)
+			storm.BackgroundColor3
+					== roblox.Color3.fromHex(Theme.base[AtlasMap.STORM] or AtlasMap.STORM)
 				and storm.Num.TextColor3 ~= roblox.Color3.fromHex(Theme.base.ink),
 			"storm reads dark"
 		)
