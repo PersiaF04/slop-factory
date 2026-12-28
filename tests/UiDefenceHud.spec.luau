@@ -22,6 +22,13 @@ return function(t)
 				slots = { lives = {}, wave = {}, next = {}, pace = {}, boss = {} },
 				bonus = Defence.NEXT_WAVE_BONUS,
 				preview = Defence.spawnList,
+				isBoss = Defence.isBoss,
+				enemies = Defence.ENEMIES,
+				icon = function(typeId: string): any
+					local art = roblox.Instance.new("Frame")
+					art.Name = typeId
+					return art
+				end,
 				speed = function()
 					sent += 10
 				end,
@@ -67,13 +74,16 @@ return function(t)
 			t.expect(waveText == "Wave 1", `the chip names the wave: {waveText}`)
 			t.expect(go.Visible and go.Text == "GO! 10", `GO counts the build clock: {go.Text}`)
 			t.expect(early == "+25 Breeze early", `the bonus sits under GO: {early}`)
-			-- The preview reads the shared wave table: wave 1's march is four Scouts.
+			-- The preview reads the shared wave table: wave 1's march is four Scouts,
+			-- one icon-and-count chip.
 			local nextChip = layer:FindFirstChild("DefenceNext") :: any
+			local chip = nextChip:FindFirstChild("Chip1", true) :: any
 			t.expect(
 				nextChip.Visible
-					and (nextChip:FindFirstChild("Preview", true) :: any).Text
-						== "Next: 4 Scout",
-				"the preview names the wave being built"
+					and chip ~= nil
+					and (chip:FindFirstChild("scout", true) :: any) ~= nil
+					and (chip:FindFirstChild("Count", true) :: any).Text == "×4",
+				"the preview rows the wave being built"
 			)
 			-- Pace: the 2x chip shows wherever its remote exists; the vote needs a crew.
 			local pace = layer:FindFirstChild("DefencePace") :: any
@@ -136,4 +146,146 @@ return function(t)
 			t.expect(sent == 0, "no free next-wave call")
 		end
 	)
+	t.test("the build-break preview rows the next wave's drones: boss tab, wings, +N", function()
+		local layer = roblox.Instance.new("Frame")
+		local shakes, slides = 0, 0
+		local me = { Name = "Tester" }
+		local hud = require("../templates/simulator/src/client/ui/DefenceHud").mount({
+			rbx = roblox,
+			Theme = Theme,
+			tokens = Theme.base,
+			motion = {
+				tween = function()
+					slides += 1
+				end,
+			},
+			phone = true,
+			Fit = { apply = function() end },
+			slots = { lives = {}, wave = {}, next = {}, pace = {}, boss = {} },
+			bonus = Defence.NEXT_WAVE_BONUS,
+			preview = Defence.spawnList,
+			isBoss = Defence.isBoss,
+			enemies = Defence.ENEMIES,
+			icon = function(typeId: string): any
+				local art = roblox.Instance.new("Frame")
+				art.Name = typeId
+				return art
+			end,
+			juice = {
+				shake = function()
+					shakes += 1
+				end,
+			},
+			layer = layer,
+			text = Defence.TEXT,
+			fmt = tostring,
+			me = me,
+			send = function() end,
+			tap = function() end,
+			joined = function()
+				return true
+			end,
+		} :: any)
+		local nextCard = layer:FindFirstChild("DefenceNext") :: any
+		local function build(w: number)
+			hud.render({
+				phase = "build",
+				wave = w,
+				cleared = w,
+				lives = 20,
+				left = 12,
+				breeze = { [me] = 120 },
+			})
+		end
+		local function march(w: number) -- the wave between two breaks
+			hud.render({
+				phase = "wave",
+				wave = w,
+				cleared = w - 1,
+				lives = 18,
+				breeze = { [me] = 120 },
+			})
+		end
+		-- The row only lives on the build break: a running wave and a spent clock hide it.
+		march(2)
+		t.expect(not nextCard.Visible, "hidden while a wave marches")
+		hud.render({
+			phase = "build",
+			wave = 2,
+			cleared = 1,
+			lives = 18,
+			left = 0,
+			breeze = { [me] = 120 },
+		})
+		t.expect(not nextCard.Visible, "hidden once the break's clock runs out")
+		-- Wave 3's break previews wave 4's exact march: six Runners, then four Scouts.
+		build(3)
+		local chip1 = nextCard:FindFirstChild("Chip1", true) :: any
+		local chip2 = nextCard:FindFirstChild("Chip2", true) :: any
+		t.expect(
+			nextCard.Visible
+				and chip1.Icon:FindFirstChild("runner") ~= nil
+				and chip1.Count.Text == "×6"
+				and chip2.Icon:FindFirstChild("scout") ~= nil
+				and chip2.Count.Text == "×4"
+				and nextCard:FindFirstChild("BossTab", true) == nil,
+			"the row lists wave 4's exact march"
+		)
+		hud.render(nil)
+		t.expect(not nextCard.Visible, "render(nil) folds the row")
+		-- Wave 8's break previews wave 9: the glider chip wears the wing, the
+		-- runner's doesn't (ground towers can't hit flyers).
+		march(4)
+		build(8)
+		local glideChip = nextCard:FindFirstChild("Chip1", true) :: any
+		local runChip = nextCard:FindFirstChild("Chip2", true) :: any
+		t.expect(
+			(glideChip.Icon:FindFirstChild("Wing") :: any).Visible
+				and not (runChip.Icon:FindFirstChild("Wing") :: any).Visible,
+			"the flying glider wears the wing mark"
+		)
+		-- Wave 4's break previews boss wave 5: the accent tab, then the walker chip
+		-- first even though the shared table lists it last.
+		march(9)
+		build(4)
+		local tab = nextCard:FindFirstChild("BossTab", true) :: any
+		local bossChip = nextCard:FindFirstChild("Chip2", true) :: any
+		t.expect(
+			tab ~= nil
+				and (tab:FindFirstChild("Tab", true) :: any).Text == "BOSS"
+				and bossChip.Icon:FindFirstChild("walker") ~= nil,
+			"a boss wave opens on the accent tab and its own chip"
+		)
+		t.expect(shakes == 1, "the boss preview shook once on the way in")
+		build(4)
+		t.expect(shakes == 1, "one shake per break, not per sync")
+		-- Wave 34's break previews endless boss wave 35: five kinds over the row's
+		-- four cells, so the last is a "+3" tail.
+		march(5)
+		build(34)
+		local more = nextCard:FindFirstChild("More", true) :: any
+		t.expect(
+			more ~= nil and (more:FindFirstChild("Tail", true) :: any).Text == "+3",
+			"the tail counts the kinds that didn't fit"
+		)
+		-- The row never outgrows its four cells (tab included), and every label
+		-- truncates inside its box — Lune can't measure TextFits, Studio's capture
+		-- round checks true fit.
+		local cells = 0
+		for _, g in (nextCard:FindFirstChild("Row", true) :: any):GetChildren() do
+			if g:IsA("Frame") then
+				cells += 1
+			end
+		end
+		t.expect(cells <= 4, `the row holds {cells} cells`)
+		for _, g in nextCard:GetDescendants() do
+			if g:IsA("TextLabel") then
+				t.expect(
+					g.TextTruncate == roblox.Enum.TextTruncate.AtEnd,
+					`{g:GetFullName()} truncates`
+				)
+			end
+		end
+		t.expect(slides == 4, "the row slid in once per break")
+	end)
 end

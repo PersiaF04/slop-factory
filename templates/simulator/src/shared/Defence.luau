@@ -231,6 +231,11 @@ Defence.TEXT = {
 	-- The edge HUD's second slice: the next-wave preview, the pace chips and the boss bar.
 	next = "Next: %s",
 	run = "%d %s",
+	-- The build-break preview's chip row: "×N" per drone run, the accent BOSS tab on boss
+	-- waves, "+N" once a wave sends more kinds than the row's four cells hold.
+	times = "×%d",
+	boss = "BOSS",
+	more = "+%d",
 	drones = {
 		scout = "Scout",
 		runner = "Runner",

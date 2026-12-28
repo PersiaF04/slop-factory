@@ -103,15 +103,98 @@ function DefenceHud.mount(d: any)
 		TextColor3 = hex(Theme.textOn(tokens, "paper")),
 	}, waveCard)
 
-	-- Under the wave card: the next wave's drone preview while the build clock runs.
+	-- Under the wave card: the next wave's drone chips while the build clock runs (#1813).
+	-- One chip per spawn run — the type's mini icon plus "×N" — a sky wing on flying
+	-- types (ground towers miss them), a BOSS tab in the accent ahead of the boss chip
+	-- on boss waves, and a "+N" tail once a wave sends more kinds than four cells hold.
+	-- The row slides in as the break starts and hides the moment a wave marches.
 	local nextRoot, nextCard = card(d.layer, "DefenceNext", d.slots.next)
-	local preview = label({
-		Name = "Preview",
-		Size = UDim2.fromScale(0.92, 0.8),
-		Position = UDim2.fromScale(0.04, 0.1), -- device-check: ignore (the line inside the chip)
-		TextXAlignment = rbx.Enum.TextXAlignment.Left,
-		TextColor3 = hex(Theme.textOn(tokens, "paper")),
+	local restPos = nextRoot.Position -- Fit's slot box, the slide-in's landing spot
+	local row = new("Frame", {
+		Name = "Row",
+		Size = UDim2.fromScale(0.94, 0.86),
+		Position = UDim2.fromScale(0.03, 0.07), -- device-check: ignore (the row inside the chip)
+		BackgroundTransparency = 1,
 	}, nextCard)
+	new("UIListLayout", {
+		FillDirection = rbx.Enum.FillDirection.Horizontal,
+		VerticalAlignment = rbx.Enum.VerticalAlignment.Center,
+		SortOrder = rbx.Enum.SortOrder.LayoutOrder,
+		Padding = rbx.UDim.new(0, 4),
+	}, row)
+	local function droneChip(order: number, run: { any }): any -- the icon + "×N" of one run
+		local cell = new("Frame", {
+			Name = `Chip{order}`,
+			LayoutOrder = order,
+			Size = UDim2.fromScale(0.23, 1),
+			BackgroundTransparency = 1,
+		}, row)
+		local icon = new("Frame", {
+			Name = "Icon",
+			Size = UDim2.fromScale(0.5, 0.9),
+			Position = UDim2.fromScale(0, 0.05), -- device-check: ignore (the icon in its chip)
+			BackgroundColor3 = hex(tokens.kraft),
+		}, cell)
+		new("UIAspectRatioConstraint", {}, icon) -- the icon square rides the chip's short side
+		round(icon, Theme.radius.small, Theme.stroke.regular)
+		local art = d.icon and d.icon(run[1])
+		if art then
+			art.Size, art.Parent = UDim2.fromScale(1, 1), icon
+			new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, art)
+		end
+		-- The wing mark: a small sky glint off the icon's top edge on flying types.
+		new("Frame", {
+			Name = "Wing",
+			Visible = d.enemies ~= nil
+				and d.enemies[run[1]] ~= nil
+				and d.enemies[run[1]].flying == true,
+			Size = UDim2.fromScale(0.55, 0.26),
+			Position = UDim2.fromScale(0.4, -0.02), -- device-check: ignore (the wing's tip)
+			Rotation = -32,
+			BackgroundColor3 = hex(tokens.sky),
+		}, icon)
+		label({
+			Name = "Count",
+			Size = UDim2.fromScale(0.5, 1),
+			Position = UDim2.fromScale(0.53, 0), -- device-check: ignore (the count beside its icon)
+			TextXAlignment = rbx.Enum.TextXAlignment.Left,
+			TextColor3 = hex(Theme.textOn(tokens, "paper")),
+			Text = string.format(d.text.times, run[2]),
+		}, cell)
+		return cell
+	end
+	local function bossTab(order: number): any -- the accent tab a boss preview opens with
+		local tab = new("Frame", {
+			Name = "BossTab",
+			LayoutOrder = order,
+			Size = UDim2.fromScale(0.26, 1),
+			BackgroundColor3 = hex(tokens.accent),
+		}, row)
+		round(tab, Theme.radius.small, Theme.stroke.regular)
+		local tabText = label({
+			Name = "Tab",
+			Size = UDim2.fromScale(1, 1),
+			TextColor3 = hex(tokens.ink),
+			Text = d.text.boss,
+		}, tab)
+		tabText.FontFace = Theme.font("heading", rbx.Font, rbx.Enum)
+		return tab
+	end
+	local function moreCell(order: number, n: number): any -- the "+N" tail past four kinds
+		local cell = new("Frame", {
+			Name = "More",
+			LayoutOrder = order,
+			Size = UDim2.fromScale(0.15, 1),
+			BackgroundTransparency = 1,
+		}, row)
+		label({
+			Name = "Tail",
+			Size = UDim2.fromScale(1, 1),
+			TextColor3 = hex(Theme.textOn(tokens, "paper")),
+			Text = string.format(d.text.more, n),
+		}, cell)
+		return cell
+	end
 
 	-- The pace row: a free 2x toggle, and a skip vote once the run is co-op. Each chip
 	-- shows only while its remote exists (a server lane lands them).
@@ -169,6 +252,11 @@ function DefenceHud.mount(d: any)
 	}, bossTrack)
 	round(bossFill, Theme.radius.small)
 
+	-- The preview's per-break bookkeeping: which wave's chips are laid out (syncs repeat
+	-- per break, so rebuild only when the wave flips), whether the slide-in already ran,
+	-- and the current wave's boss flag for the one shake.
+	local builtFor, wasBreak, bossNow = -1, false, false
+
 	local api = {}
 	-- The tutorial overlay's arrow points at these by name (DefenceTutor's aim table).
 	api.aim = { go = go, wave = wave }
@@ -179,6 +267,7 @@ function DefenceHud.mount(d: any)
 		lives.Visible, wave.Visible = on, on
 		nextRoot.Visible, pace.Visible, boss.Visible = false, false, false
 		if not on then
+			wasBreak = false -- the next break slides the preview in again
 			return
 		end
 		anchor.Text = string.format(d.text.lives, state.lives)
@@ -198,17 +287,55 @@ function DefenceHud.mount(d: any)
 				then string.format(d.text.count, math.ceil(state.left))
 				else d.text.go
 		end
-		-- The preview names the wave being built: drone types and counts off the shared table.
-		if state.phase == "build" and d.preview then
-			local names = {}
-			for _, run in d.preview(state.cleared + 1) do
-				table.insert(
-					names,
-					string.format(d.text.run, run[2], d.text.drones[run[1]] or run[1])
-				)
+		-- The preview rows the wave being built: a chip per run off the shared table.
+		if state.phase == "build" and (state.left or 0) > 0 and d.preview then
+			local nextWave = state.wave + 1
+			if builtFor ~= nextWave then
+				builtFor = nextWave
+				for _, child in row:GetChildren() do -- drop last break's chips, keep the layout
+					if not child:IsA("UIListLayout") then
+						child:Destroy()
+					end
+				end
+				bossNow = d.isBoss ~= nil and d.isBoss(nextWave)
+				-- A boss wave opens on the accent tab, its own chip ahead of the rest.
+				local runs = {}
+				for _, run in d.preview(nextWave) do
+					local bossRun = bossNow
+						and d.enemies ~= nil
+						and (d.enemies[run[1]] or {}).boss == true
+					table.insert(runs, if bossRun then 1 else #runs + 1, run)
+				end
+				local order, room = 1, bossNow and 3 or 4 -- the tab spends one cell of four
+				if bossNow then
+					bossTab(order)
+					order += 1
+				end
+				local shown = math.min(#runs, room)
+				if #runs > room then -- the "+N" tail takes the last cell
+					shown = room - 1
+				end
+				for i = 1, shown do
+					droneChip(order, runs[i])
+					order += 1
+				end
+				if shown < #runs then
+					moreCell(order, #runs - shown)
+				end
 			end
-			preview.Text = string.format(d.text.next, table.concat(names, " · "))
 			nextRoot.Visible = true
+			if not wasBreak then -- slide in once per break; a boss preview shakes once
+				wasBreak = true
+				if d.motion then
+					nextRoot.Position = restPos + UDim2.fromOffset(0, -8) -- device-check: ignore (the slide's start)
+					d.motion.tween(nextRoot, "sheet", { Position = restPos })
+				end
+				if bossNow and d.juice then
+					d.juice.shake("tap")
+				end
+			end
+		else
+			wasBreak = false -- the break ended; the next one slides the row in again
 		end
 		-- Pace: 2x wherever its remote exists; the skip vote only once the run is co-op.
 		local players = 0

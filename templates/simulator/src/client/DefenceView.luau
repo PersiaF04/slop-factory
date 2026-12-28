@@ -6,6 +6,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DefenceSession = require("./DefenceSession")
+local DefenceDrones = require("./DefenceDrones")
+local Juice = require("./Juice")
 
 local DefenceView = {}
 
@@ -39,6 +41,18 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		},
 		bonus = Defence.NEXT_WAVE_BONUS,
 		preview = Defence.spawnList,
+		isBoss = Defence.isBoss,
+		enemies = Defence.ENEMIES,
+		-- A drone's mini icon: its clockwork body's primary tint until DroneMeshes'
+		-- ArtIcons land (the HUD rounds and rims whatever frame this returns).
+		icon = function(typeId: string): any
+			local look = DefenceDrones.LOOK[typeId]
+			local art = Instance.new("Frame")
+			art.BackgroundColor3 = Color3.fromHex(look and look.parts[1][5] or "#8c9aa8")
+			art.BorderSizePixel = 0
+			return art
+		end,
+		juice = Juice.new({ motion = env.motion, camera = env.camera, clock = os.clock }),
 		speed = speedRemote and function()
 			speedRemote:FireServer()
 		end,
