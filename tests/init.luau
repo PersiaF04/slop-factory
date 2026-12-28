@@ -220,6 +220,7 @@ local SPECS = {
 	MinigameYield = require("./MinigameYield.spec"),
 	UiDefenceHud = require("./UiDefenceHud.spec"),
 	UiDefenceTutor = require("./UiDefenceTutor.spec"),
+	UiTutorOverlay = require("./UiTutorOverlay.spec"),
 	UiDefenceTray = require("./UiDefenceTray.spec"),
 	DefencePlacement = require("./DefencePlacement.spec"),
 	Playtime = require("./Playtime.spec"),
