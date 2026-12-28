@@ -133,8 +133,11 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			-- Bind the guarded values to locals: a call below would drop the guard's type.
 			local at, face, anchor, rig = pos, base, root, character
 			yaw += (held.left - held.right) * RaceFly.YAW * dt
-			pitch =
-				math.clamp(pitch + (held.up - held.down) * RaceFly.PITCH * dt, -RaceFly.PITCH_MAX, RaceFly.PITCH_MAX)
+			pitch = math.clamp(
+				pitch + (held.up - held.down) * RaceFly.PITCH * dt,
+				-RaceFly.PITCH_MAX,
+				RaceFly.PITCH_MAX
+			)
 			local d = (face * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)).LookVector
 			if live then
 				at += d * S.SPEED * (player:GetAttribute("RaceSpeed") or 1) * dt
