@@ -107,6 +107,15 @@ diveCard.text[2] = 9 -- grade, rings, pay, the board title and its 5 rows
 for _, s in { diveMeter, diveFlare, diveCard } do
 	s.overlay, s.group, s.dive = true, "front", true
 end
+-- Kite Dive courses (#1842 V3): the altitude strip on the right edge (the good and perfect
+-- bands paint on it), the ring combo chip under the top HUD, and the landing replay strip.
+local diveBand = slot(0.045, 0.42, 0.962, 0.32, 0.5, 0, 0)
+local diveCombo = slot(0.62, 0.07, 0.5, 0.29, 0.5, 0, 18) -- "Rings 20/20 · ×9.9"
+local diveReplay = slot(0.7, 0.16, 0.5, 0.86, 0.5, 0.5, 20) -- "Bullseye! · 1,240 ★★☆"
+diveReplay.text[2] = 2
+for _, s in { diveBand, diveCombo, diveReplay } do
+	s.overlay, s.group, s.dive = true, "front", true
+end
 -- Critter Defence (#1611): the edge HUD while a run is joined — the Anchor's shared lives
 -- and the player's run Breeze top-left under the balances, the wave and the GO early call
 -- top-right beside the notice line. Front overlays: during a run they may sit over the
@@ -121,6 +130,10 @@ local defencePace = slot(0.24, 0.15, 0.98, 0.375, 1, 0, 12) -- "1×" + "Vote to 
 defencePace.tap = true
 -- And top-centre on boss waves only: the Sovereign walker's pooled HP bar.
 local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker" + fill
+-- Storm Breaker (#1830): the server-wide HP bar while the storm warns and fights, top
+-- centre beside the level chip.
+local stormBar = slot(0.5, 0.11, 0.5, 0.02, 0.5, 0, 30) -- "Storm 264/400 · Phase 2 · 1:12"
+stormBar.overlay, stormBar.group = true, "front" -- up only while the storm warns or fights
 -- The tutorial's hint pill (#1611): the afk banner's shape, lower middle, one short line.
 local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36) -- "Call the next wave early for Breeze"
 for _, s in { defenceLives, defenceWave, defenceNext, defencePace, defenceBoss, defenceTutor } do
@@ -246,12 +259,16 @@ return {
 	diveMeter = diveMeter,
 	diveFlare = diveFlare,
 	diveCard = diveCard,
+	diveBand = diveBand,
+	diveCombo = diveCombo,
+	diveReplay = diveReplay,
 	defenceLives = defenceLives,
 	defenceWave = defenceWave,
 	defenceTray = defenceTray,
 	defenceNext = defenceNext,
 	defencePace = defencePace,
 	defenceBoss = defenceBoss,
+	stormBar = stormBar,
 	defenceTutor = defenceTutor,
 	mgReply = mgReply,
 	mgResult = mgResult,
