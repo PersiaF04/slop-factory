@@ -18,7 +18,7 @@ DefencePlace.TEXT = table.freeze({
 
 function DefencePlace.mount(d: any)
 	local rbx, Theme, tokens = d.rbx, d.Theme, d.tokens
-	local UDim2, hex = rbx.UDim2, rbx.Color3.fromHex
+	local UDim2, Vector2, hex = rbx.UDim2, rbx.Vector2, rbx.Color3.fromHex
 	local function new(class: string, props: { [string]: any }, parent: any): any
 		local inst = rbx.Instance.new(class)
 		for k, v in props do
@@ -41,7 +41,7 @@ function DefencePlace.mount(d: any)
 		}, host)
 		new("UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, b)
 		new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, b)
-		new("UISizeConstraint", { MinSize = rbx.Vector2.new(44, 44) }, b)
+		new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, b)
 		return b
 	end
 	host = new(
