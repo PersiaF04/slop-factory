@@ -69,7 +69,7 @@ return function(t)
 		t.expect(arrow.Visible and ring.Visible, "arrow + ring on the GO chip")
 		-- The ring centres on the GO rect (600,20,80,44).
 		t.expect(ring.Position == roblox.UDim2.fromOffset(640, 42))
-		t.expect(ring.Size == roblox.UDim2.fromOffset(92, 56), "the ring grows 6 px a side")
+		t.expect(ring.Size == roblox.UDim2.fromOffset(96, 96), "a circle: long side + 16 px rim")
 		m.api.render("done") -- "done" carries no line: the overlay folds away
 		t.expect(not root.Visible, "done shows none")
 		m.api.render(nil)

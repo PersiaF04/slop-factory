@@ -129,6 +129,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		onFrame = function(fn: () -> ())
 			return game:GetService("RunService").RenderStepped:Connect(fn)
 		end,
+		idle = env.idle, -- the paper point's bob (gated idle motion)
 	})
 	-- The drones lane (#1611): pooled client models draw the server's march off the same push,
 	-- and the feel layer reads its diffs for flashes, volleys, pops, sounds and shake.

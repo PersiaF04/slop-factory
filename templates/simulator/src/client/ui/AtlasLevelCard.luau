@@ -74,6 +74,40 @@ function AtlasLevelCard.new(d: any)
 	stars.TextColor3 = hex(tokens.premium) -- gold on paper needs the ink outline to read
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, stars)
 	local barsLine = label(root, "Bars", s(0.06, 0.47), s(0.88, 0.06), 15)
+	local friends = new("Frame", {
+		Name = "Friends",
+		Position = s(0.06, 0.55),
+		Size = s(0.88, 0.26),
+		BackgroundTransparency = 1,
+	}, root)
+	local rows = {} :: { any }
+	local tones = { "premium", "chalk" } -- rank disc tones; bronze takes the brown
+	for i = 1, 3 do
+		local row = new("Frame", {
+			Name = `Row{i}`,
+			Position = s(0, (i - 1) / 3),
+			Size = s(1, 0.94 / 3),
+			BackgroundColor3 = hex(tokens.paper),
+			Visible = false,
+		}, friends)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0, 6) }, row)
+		new("UIStroke", { Color = hex(tokens.kraft), Thickness = 1 }, row)
+		local disc = new("Frame", {
+			Name = "Disc",
+			Position = s(0.03, 0.1),
+			Size = s(0.11, 0.8),
+			BackgroundColor3 = hex(tokens[tones[i] or "kraft"]),
+		}, row)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, disc)
+		new("UIStroke", { Color = hex(tokens.ink), Thickness = 1 }, disc)
+		local rank = label(disc, "Rank", s(0, 0), s(1, 1), 14)
+		rank.Text, rank.TextXAlignment = tostring(i), rbx.Enum.TextXAlignment.Center
+		local name = label(row, "Name", s(0.19, 0.05), s(0.52, 0.9), 16)
+		name.TextTruncate = rbx.Enum.TextTruncate.AtEnd
+		local score = label(row, "Score", s(0.72, 0.05), s(0.24, 0.9), 16)
+		score.TextXAlignment = rbx.Enum.TextXAlignment.Right
+		rows[i] = { frame = row, name = name, score = score }
+	end
 	local reward = label(root, "Reward", s(0.5, 0.84), s(0.44, 0.12), 20)
 	reward.TextColor3 = hex(tokens.premium)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, reward)
@@ -113,6 +147,14 @@ function AtlasLevelCard.new(d: any)
 		stars.Text = string.rep(T.star, lit) .. string.rep(T.starOff, 3 - lit)
 		local b = bars(level.goal)
 		barsLine.Text = fmt(T.bars, abbr(b[1]), abbr(b[2]), abbr(b[3]))
+		for i = 1, 3 do
+			local f = v.friends and v.friends[i]
+			rows[i].frame.Visible = f ~= nil
+			if f then
+				rows[i].name.Text, rows[i].score.Text = f.name, abbr(f.score)
+				rows[i].frame.BackgroundColor3 = hex(if f.me then tokens.premium else tokens.paper)
+			end
+		end
 		reward.Text = fmt(T.reward, abbr(Atlas.reward(level, 3, v.held or 0)))
 	end
 	function api.fit(w: number, _h: number)
@@ -121,6 +163,12 @@ function AtlasLevelCard.new(d: any)
 			if land then math.min(w - 24, 560) else math.min(w - 24, 344),
 			if land then 320 else 420
 		) -- device-check: ignore (the card's px for this viewport)
+		-- Landscape: the friends' best rides a right column beside the stars.
+		if land then
+			friends.Position, friends.Size = s(0.55, 0.24), s(0.4, 0.5)
+		else
+			friends.Position, friends.Size = s(0.06, 0.55), s(0.88, 0.26)
+		end
 	end
 	function api.onPlay(fn: any)
 		onPlay = fn
