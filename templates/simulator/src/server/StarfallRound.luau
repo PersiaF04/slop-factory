@@ -9,6 +9,10 @@ StarfallRound.COUNTDOWN = 3 -- seconds of 3-2-1 before the first drop
 StarfallRound.HIGH = 40 -- studs a drop starts above the bowl floor
 StarfallRound.REACH = 4 -- studs from a drop that count as a catch (plus the touch magnet)
 StarfallRound.PAY = 2 -- Breeze per point at the end of a round
+-- Seconds of clock skew and lag the height check forgives: a client claims at the edge of its
+-- own window, and a drop falls HIGH / FALL studs a second, so a 0.13 s skew alone failed every
+-- catch in a Studio playtest. The side-on reach stays exact.
+StarfallRound.SLACK = 0.35
 
 export type Deps = {
 	Starfall: any, -- shared/Starfall
@@ -82,7 +86,8 @@ function StarfallRound.new(deps: Deps)
 		local reach = StarfallRound.REACH
 			+ (if deps.touch(player) then S.MAGNET.touch else S.MAGNET.mouse)
 		local dx, dz = p[1] - q[1], p[3] - q[3]
-		if dx * dx + dz * dz > reach * reach or math.abs(p[2] - q[2]) > reach + 3 then
+		local tall = reach + 3 + StarfallRound.HIGH / S.FALL * StarfallRound.SLACK
+		if dx * dx + dz * dz > reach * reach or math.abs(p[2] - q[2]) > tall then
 			return false
 		end
 		local before = run.chain.caught
