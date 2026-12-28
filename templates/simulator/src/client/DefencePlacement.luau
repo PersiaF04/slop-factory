@@ -48,4 +48,77 @@ function DefencePlacement.near(pads: { any }, x: number, z: number, reach: numbe
 	return best
 end
 
+local OPEN_STUDS = 10 -- a pad's 7-stud square plus a step of wiggle
+local LEAVE_STUDS = 24 -- walking this far out closes the tray
+
+-- The state machine: d = { tray, fx, send(uid, padId), ghost(pad, card, ok) or
+-- ghost(nil) }. pad rows carry { id, x, z } plateau-local; the mount turns them world.
+function DefencePlacement.new(d: any, pads: { any })
+	local c: any = { pad = nil, cards = {}, towers = {}, items = {} }
+	local function bail()
+		c.pad = nil
+		d.ghost(nil)
+		d.tray.hide()
+	end
+	local function paint()
+		if c.pad then
+			local card = c.cards[d.tray.index]
+			d.ghost(c.pad, card, DefencePlacement.free(c.pad.id, c.towers))
+		end
+	end
+	local function open(pad: any)
+		c.pad = pad
+		c.cards = DefencePlacement.cards(c.items, d.fx)
+		d.tray.show(c.cards)
+		paint()
+	end
+	d.tray.onPick = function()
+		paint()
+	end
+	function d.tray.confirm()
+		if c.pad and DefencePlacement.free(c.pad.id, c.towers) then
+			local uid = d.tray.selected()
+			if uid then
+				d.send(uid, c.pad.id)
+			end
+		end
+		bail()
+	end
+	d.tray.cancel = bail
+	function c.setItems(items: any)
+		c.items = items or {}
+		if c.pad then
+			open(c.pad)
+		end
+	end
+	function c.setState(state: any)
+		c.towers = state and state.towers or {}
+		paint()
+	end
+	-- Called every step with the character's plateau-local x, z: opens on a pad, closes
+	-- far away, stays open in between so the player can read the tray.
+	function c.step(x: number, z: number)
+		if c.pad then
+			if (x - c.pad.x) ^ 2 + (z - c.pad.z) ^ 2 > LEAVE_STUDS * LEAVE_STUDS then
+				bail()
+			end
+		else
+			local pad = DefencePlacement.near(pads, x, z, OPEN_STUDS)
+			if pad then
+				open(pad)
+			end
+		end
+	end
+	-- A tap on a pad part from the overview opens the same tray.
+	function c.tap(padId: number)
+		for _, p in pads do
+			if p.id == padId then
+				open(p)
+			end
+		end
+	end
+	c.bail = bail
+	return c
+end
+
 return DefencePlacement
