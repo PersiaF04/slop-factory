@@ -18,7 +18,11 @@ DefenceDrones.PARK = { 0, -400, 0 } -- where idle bodies wait, far under the pla
 -- Per-type look: a few parts in the Iron Sovereign clockwork style, readable at a glance.
 -- Each part: { class, shape|nil, size, offset, colour }. `lift` floats the root over the
 -- seam (gliders fly high); `bar` is the health bar's height in studs.
-DefenceDrones.LOOK = table.freeze({
+-- A part spec is a mixed tuple, so it is typed loosely: { class, shape?, size, offset, colour }.
+type Look = { lift: number, bar: number, parts: { { any } } }
+type Bar = { gui: any, fill: any, held: number? }
+
+local LOOK: { [string]: Look } = {
 	scout = {
 		lift = 1.5,
 		bar = 4,
@@ -88,7 +92,8 @@ DefenceDrones.LOOK = table.freeze({
 			{ "Part", "Cylinder", { 2, 3, 3 }, { 0, 3, -5 }, "#d8b13c" }, -- the crown eye
 		},
 	},
-})
+}
+DefenceDrones.LOOK = table.freeze(LOOK)
 
 export type Deps = {
 	rbx: any, -- Instance/Vector3/CFrame/Color3/Enum/UDim2
@@ -145,13 +150,14 @@ end
 
 function DefenceDrones.mount(_env: any, deps: Deps)
 	local rbx, layout = deps.rbx, deps.layout
+	local UDim2 = rbx.UDim2 -- bar sizes only; the bars live in the world, not the HUD
 	local bulkMove = deps.bulkMove
-		or function(parts: any, cframes: any)
+		or function(parts: { any }, cframes: { any })
 			workspace:BulkMoveTo(parts, cframes, rbx.Enum.BulkMoveMode.FireCFrameChanged)
 		end
 	local park = rbx.CFrame.new(table.unpack(DefenceDrones.PARK))
 	local bodies, free, made = {}, {}, 0 -- bodies[id] = body; free[typeId] = { body }
-	local barPool, barOwner = {}, {} -- barOwner[enemyId] = pool entry
+	local barPool: { Bar }, barOwner: { [number]: Bar } = {}, {} -- barOwner[enemyId] = pool entry
 
 	local function claim(e: any): any?
 		local look = DefenceDrones.LOOK[e.typeId]
@@ -221,7 +227,8 @@ function DefenceDrones.mount(_env: any, deps: Deps)
 						end
 					end
 					if bar then
-						bar.fill.Size = rbx.UDim2.new(math.max(e.hp / e.maxHp, 0), 0, 1, 0)
+						local left = math.max(e.hp / e.maxHp, 0)
+						bar.fill.Size = UDim2.new(left, 0, 1, 0)
 					end
 				end
 			end
@@ -239,13 +246,13 @@ function DefenceDrones.mount(_env: any, deps: Deps)
 	-- The bar pool is built once: 30 paper-chip gauges parked invisible until a drone bleeds.
 	for _ = 1, DefenceDrones.BARS do
 		local gui = rbx.Instance.new("BillboardGui")
-		gui.Enabled, gui.Size = false, rbx.UDim2.new(5, 0, 0.7, 0)
+		gui.Enabled, gui.Size = false, UDim2.new(5, 0, 0.7, 0)
 		gui.MaxDistance = 120
 		local back = rbx.Instance.new("Frame")
-		back.Size, back.BackgroundColor3 = rbx.UDim2.new(1, 0, 1, 0), rbx.Color3.fromHex("#1e223c")
+		back.Size, back.BackgroundColor3 = UDim2.new(1, 0, 1, 0), rbx.Color3.fromHex("#1e223c")
 		back.Parent = gui
 		local fill = rbx.Instance.new("Frame")
-		fill.Size, fill.BackgroundColor3 = rbx.UDim2.new(1, 0, 1, 0), rbx.Color3.fromHex("#ff8a3d")
+		fill.Size, fill.BackgroundColor3 = UDim2.new(1, 0, 1, 0), rbx.Color3.fromHex("#ff8a3d")
 		fill.Parent = back
 		gui.Parent = deps.parent
 		table.insert(barPool, { gui = gui, fill = fill, held = nil })
