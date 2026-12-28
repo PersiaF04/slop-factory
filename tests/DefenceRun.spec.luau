@@ -256,6 +256,29 @@ return function(t)
 		api.tick(0.2)
 		t.expect(run.enemies[id].hp < hp, "the ledge's +20% reached it")
 	end)
+	t.test("a crossing drone still sees the v1 strikes-per-window (#1893 tuning)", function()
+		local api, run = make()
+		api.join(ana)
+		run.breeze[ana] = 1e9
+		-- 16 studs off the second leg's dogleg: the window covers both legs (~59 studs).
+		t.expect(api.placeAt(ana, "leaf_glider", 104, -80, 1, 0), "off the dogleg")
+		run.phase, run.wave = "wave", 9
+		local id = api.spawn("mite", 240) -- ~35 studs/s at the retuned pace
+		local drone = run.enemies[id]
+		drone.hp, drone.maxHp = 1e9, 1e9 -- tanky: the window, not the kill, is what's tested
+		local strikes, hp = 0, drone.hp
+		for _ = 1, 200 do
+			api.tick(0.1)
+			if drone.hp < hp then
+				strikes += 1
+				hp = drone.hp
+			end
+			if drone.d > 336 then -- past the window's far edge
+				break
+			end
+		end
+		t.expect(strikes >= 3, `the window saw {strikes} volleys, a flat VOLLEY phase-misses`)
+	end)
 	t.test("a covered drone is untargetable until it leaves the tunnel", function()
 		local api, run = make()
 		api.join(ana)
