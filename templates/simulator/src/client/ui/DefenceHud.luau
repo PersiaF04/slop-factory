@@ -170,6 +170,8 @@ function DefenceHud.mount(d: any)
 	round(bossFill, Theme.radius.small)
 
 	local api = {}
+	-- The tutorial overlay's arrow points at these by name (DefenceTutor's aim table).
+	api.aim = { go = go, wave = wave }
 	function api.render(state: any)
 		-- Only a player in the run sees its chips: DefenceSync reaches everyone, and a run
 		-- someone else started showed "Wave 1 · Lives 20" across every hub player's screen.
