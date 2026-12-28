@@ -1,36 +1,82 @@
-# The Millionth Feather (Impossible, The Final Kite): the one-in-a-million hatch, a living
-# feather with iridescent barbs, a glowing eye-spot jewel and twin starlight orbits.
+# The Millionth Feather (Impossible, The Final Kite): the one-in-a-million hatch. A pearly
+# feather spirit whose body is the vane, fanned in a full rainbow of barbs, with spread
+# wing-feathers, a jewelled eye-spot crown, a curling golden quill plume, a halo and a
+# cloud to stand on: the loudest silhouette in the game.
 import math
 
-HEIGHT = 2.7
-TIERS = ["neon", "teal", "sky", "dusk", "cosmic", "orchid", "pink", "butter", "starlight"]
+HEIGHT = 3.0
+RAINBOW = ["cherry", "orange", "sun", "lime", "teal", "sky", "violet", "magenta"]
+
+
+def feather(k, name, base, angle, length, colours, width=0.34):
+    """One feather in the XZ plane: a quill from `base` at `angle` degrees off +Z (positive
+    leans to +X), barbs pairing up along it, coloured from `colours` root to tip."""
+    a = math.radians(angle)
+    ux, uz = math.sin(a), math.cos(a)
+    bx, by, bz = base
+    tip = (bx + ux * length, by, bz + uz * length)
+    k.tube(f"{name}Quill", [base, (bx + ux * length * 0.5, by - 0.02, bz + uz * length * 0.5), tip],
+           0.04, "gold")
+    n = len(colours)
+    for i, c in enumerate(colours):
+        t = 0.2 + 0.75 * i / max(1, n - 1)
+        cx, cz = bx + ux * length * t, bz + uz * length * t
+        w = width * math.sin(math.pi * (0.25 + 0.6 * t))
+        for s in (1, -1):
+            spread = angle + s * 38
+            k.ball(f"{name}Barb{i}{'R' if s > 0 else 'L'}", (cx + s * uz * w * 0.55, by + 0.01 * i,
+                   cz - s * ux * w * 0.55), w, c, (0.55, 0.14, 1.0), rot=(0, spread, 0), sub=3)
+    return tip
 
 
 def build(k):
-    k.ball("Body", (0, 0, 1.2), 0.64, "cloud", (0.92, 0.45, 1.4))
-    k.tube("Quill", [(0, 0.06, 0.03), (0, 0.08, 0.6), (0, 0.15, 1.5), (0, 0.14, 2.62)], 0.11, "starlight")
-    for i, c in enumerate(TIERS):
-        z = 0.45 + i * 0.26
-        w = 0.92 * math.sin(math.pi * (0.2 + 0.8 * i / 8)) + 0.15
-        a = 32 + i * 4
+    # Cloud to stand on, then the pearly vane body.
+    for i in range(7):
+        t = math.radians(i * 360 / 7 + 10)
+        k.ball(f"Cloud{i}", (0.5 * math.cos(t), 0.42 * math.sin(t) + 0.05, 0.16), 0.26, "white",
+               (1.1, 1.0, 0.7), sub=3)
+    k.ball("CloudCore", (0, 0.05, 0.2), 0.42, "cloud", (1.2, 1.1, 0.55), sub=3)
+    k.ball("Body", (0, 0, 1.25), 0.62, "cloud", (0.95, 0.62, 1.45))
+    k.ball("Belly", (0, -0.24, 1.0), 0.42, "white", (0.95, 0.5, 1.05))
+
+    # The vane's rainbow fan behind the body: barbs rising root to tip.
+    for i, c in enumerate(RAINBOW):
+        t = i / (len(RAINBOW) - 1)
+        z = 0.75 + t * 1.55
+        reach = 0.95 + 0.55 * math.sin(math.pi * (0.1 + 0.7 * t))
         for s, side in ((1, "R"), (-1, "L")):
-            x, zz = w / 2 * math.cos(math.radians(a)), z + w / 2 * math.sin(math.radians(a))
-            k.ball(f"Barb{side}{i}", (s * x, 0.06, zz), w / 2 + 0.12, c, (1, 0.12, 0.42), rot=(0, -a * s, 0),
-                   sub=3, emit=0.5 if i > 5 else 0.0)
-    k.ball("Tip", (0, 0.08, 2.72), 0.13, "starlight", (0.8, 0.5, 1.4), sub=3, emit=1.0)
-    for r, c, y in ((0.27, "gold", -0.05), (0.18, "neon", -0.1), (0.1, "grape", -0.14)):
-        k.ball(f"Ocellus{c}", (0, y, 2.05), r, c, (1, 0.25, 1.15), sub=3, emit=0.0 if c == "grape" else 0.8)
-    k.tube("Rachis", [(0, -0.02, 2.3), (0, -0.02, 2.5), (0, 0.0, 2.72)], 0.05, "starlight")
-    k.cone("Calamus", (0, -0.05, 0.25), 0.02, 0.1, 0.45, "starlight", verts=16)
-    k.ball("Glint", (0.04, -0.17, 2.09), 0.035, "white", sub=2)
-    k.eyes(0.25, -0.24, 1.4, r=0.18)
-    k.cheeks(0.42, -0.2, 1.15, r=0.08, colour="orchid")
-    k.smile((0, -0.29, 1.15), 0.065)
-    k.pair(k.ball, "Foot", 0, (0.22, -0.12, 0.1), 0.17, "starlight", (1.0, 1.3, 0.6))
-    for i, (r, rot, c) in enumerate([(1.05, (70, 0, 25), "starlight"), (1.15, (110, 0, -30), "neon")]):
-        k.ring(f"Orbit{i}", (0, 0, 1.35), r, 0.03, c, rot=rot).data.materials[0] = k.mat(c, emit=1.5)
-        for j in range(3):
-            t = math.radians(j * 120 + 40 * i)
-            from mathutils import Euler, Vector
-            p = Euler([math.radians(v) for v in rot]).to_matrix() @ Vector((r * math.cos(t), r * math.sin(t), 0))
-            k.ball(f"Sparkle{i}{j}", (p.x, p.y, 1.35 + p.z), 0.07, "starlight", sub=2, emit=2.0)
+            ang = s * (70 - 40 * t)
+            k.ball(f"Fan{side}{i}", (s * reach * 0.7, 0.26, z), 0.44 + 0.08 * math.sin(math.pi * t), c,
+                   (0.42, 0.16, 1.0), rot=(0, ang, 0), sub=3)
+
+    # Spread wing-feathers either side.
+    for s, side in ((1, "R"), (-1, "L")):
+        feather(k, f"Wing{side}", (s * 0.5, 0.1, 1.05), s * 78, 1.0, ["magenta", "orchid", "violet", "sky"])
+
+    # Curling golden quill plume and its neon tip.
+    k.tube("Plume", [(0, 0.1, 2.0), (0, 0.12, 2.45), (0.12, 0.1, 2.8), (0.32, 0.08, 2.92), (0.42, 0.06, 2.78)],
+           0.07, "gold")
+    k.ball("PlumeTip", (0.43, 0.06, 2.76), 0.1, "neon", sub=3)
+
+    # Jewelled eye-spot crown: gold, neon, grape.
+    for r, c, y in ((0.2, "gold", -0.28), (0.13, "neon", -0.33), (0.07, "grape", -0.37)):
+        k.ball(f"Crown{c}", (0, y, 2.02), r, c, (1, 0.35, 1.15), sub=3)
+    k.ball("CrownGlint", (0.04, -0.42, 2.06), 0.03, "white", sub=2)
+
+    # Halo above the head.
+    k.ring("Halo", (0, 0.05, 2.62), 0.34, 0.05, "gold", rot=(12, 0, 0))
+
+    # Face.
+    k.eyes(0.24, -0.5, 1.48, r=0.17)
+    k.cheeks(0.42, -0.42, 1.24, r=0.08, colour="pink")
+    k.smile((0, -0.56, 1.26), 0.065)
+    k.pair(k.ball, "Foot", 0.22, (0.22, -0.14, 0.42), 0.15, "starlight", (1.0, 1.35, 0.6))
+
+    # One orbit of starlight sparkles.
+    k.ring("Orbit", (0, 0, 1.35), 1.2, 0.025, "starlight", rot=(72, 0, 18))
+    from mathutils import Euler, Vector
+    rot = Euler([math.radians(v) for v in (72, 0, 18)]).to_matrix()
+    for j in range(4):
+        t = math.radians(j * 90 + 20)
+        p = rot @ Vector((1.2 * math.cos(t), 1.2 * math.sin(t), 0))
+        k.ball(f"Sparkle{j}", (p.x, p.y, 1.35 + p.z), 0.08, "starlight", sub=2)
