@@ -5,6 +5,8 @@
 -- Part 4c. Everything drawn is the server's; the client only sends intents.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local DefenceSession = require("./DefenceSession")
+
 local DefenceView = {}
 
 function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
@@ -13,7 +15,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		require(Sim.Theme), require(Sim.Slots), require(Sim.Defence), require(Sim.Rules)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
 	local me = game:GetService("Players").LocalPlayer
-	local joined = false
+	local session = DefenceSession.new(me)
 	local join: RemoteEvent = remotes:WaitForChild("DefenceJoin") :: RemoteEvent
 	local nextWave: RemoteEvent = remotes:WaitForChild("DefenceNextWave") :: RemoteEvent
 	local sync: RemoteEvent = remotes:WaitForChild("DefenceSync") :: RemoteEvent
@@ -36,7 +38,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			button.Activated:Connect(fn)
 		end,
 		joined = function()
-			return joined
+			return session.inRun()
 		end,
 	})
 	-- The prompt ships Enabled=false (Part 3); enable ours wherever it streams in.
@@ -52,10 +54,32 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
 		if prompt.Name == "DefenceJoin" then
 			join:FireServer()
-			joined = true
+			session.hit()
 		end
 	end)
-	sync.OnClientEvent:Connect(hud.render)
+	local floor: BasePart? = nil
+	local function inArena(): boolean -- off the island (or its y band) ends the strip
+		if not floor then
+			local arena = workspaceRoot:FindFirstChild("DefenceArena")
+			floor = arena and arena:FindFirstChild("Floor") :: BasePart?
+		end
+		local rootPart = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+		if not floor or not rootPart then
+			return true -- arena or character not streamed yet: don't flicker
+		end
+		local d = (rootPart :: BasePart).Position - floor.Position
+		local r = floor.Size.Y / 2 + 14 -- the island's rim plus its pad lip
+		return d.X * d.X + d.Z * d.Z <= r * r and math.abs(d.Y) < 12
+	end
+	sync.OnClientEvent:Connect(function(state)
+		session.near(inArena())
+		hud.render(state) -- draws this frame, including the held/lost line on done
+		session.see(state) -- then ends membership the snapshot reports over
+	end)
+	me.CharacterAdded:Connect(function()
+		session.reset()
+		hud.render(nil)
+	end)
 	return hud
 end
 
