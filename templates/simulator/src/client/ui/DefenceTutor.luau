@@ -25,6 +25,7 @@ function DefenceTutor.mount(d: any)
 		place = d.place,
 		project = d.project,
 		onFrame = d.onFrame,
+		idle = d.idle,
 		aim = function(name: string)
 			if name == "pad" then -- a world position resolver, not an element
 				return nil
