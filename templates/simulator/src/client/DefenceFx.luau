@@ -156,8 +156,8 @@ function DefenceFx.mount(_env: any, deps: Deps)
 		holder.Anchored, holder.CanCollide, holder.Transparency = true, false, 1
 		holder.Position, holder.Parent = v(table.unpack(DefenceFx.PARK)), deps.parent
 		local emitter = rbx.Instance.new("ParticleEmitter")
-		emitter.Rate, emitter.Lifetime = 0, rbx.NumberRange and rbx.NumberRange.new(0.4) or 0.4
-		emitter.Speed = 8
+		emitter.Rate, emitter.Lifetime = 0, rbx.NumberRange.new(0.4)
+		emitter.Speed = rbx.NumberRange.new(8) -- NumberRange, like Lifetime: a bare number throws
 		emitter.Parent = holder
 		table.insert(pops, { holder = holder, emitter = emitter })
 	end
