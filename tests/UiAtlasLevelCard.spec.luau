@@ -1,4 +1,6 @@
 local Theme = require("../templates/simulator/src/shared/Theme")
+local List = require("../templates/simulator/src/shared/MinigameList")
+local Rules = require("../templates/simulator/src/shared/Rules")
 local Atlas = require("../templates/simulator/src/shared/Atlas")
 local Card = require("../templates/simulator/src/client/ui/AtlasLevelCard")
 local roblox = require("@lune/roblox") :: any
@@ -10,6 +12,8 @@ local function mount()
 		Theme = Theme,
 		tokens = Theme.base,
 		Atlas = Atlas,
+		list = List,
+		abbreviate = Rules.abbreviate,
 		icon = function()
 			return roblox.Instance.new("Frame")
 		end,

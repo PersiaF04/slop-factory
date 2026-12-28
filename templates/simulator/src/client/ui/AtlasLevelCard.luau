@@ -14,11 +14,6 @@ AtlasLevelCard.TEXT = table.freeze({
 	starOff = "☆",
 })
 local Panel = require("./MinigamesPanel") -- its ICONS table maps a minigame id to Icons.ART
-local List = require("../../shared/MinigameList") -- TEXT.rows maps a type id to its name
-local NAMES = {}
-for _, r in List.TEXT.rows do
-	NAMES[r[1]] = r[2]
-end
 
 -- The three bars a result is read against, as shared/Atlas.stars counts them.
 local function bars(g: any): { number }
@@ -30,7 +25,11 @@ function AtlasLevelCard.new(d: any)
 	local rbx, hex, s = d.rbx, d.rbx.Color3.fromHex, d.rbx.UDim2.fromScale
 	local tokens, Atlas, fmt = d.tokens, d.Atlas, string.format
 	local font = d.Theme.font("heading", rbx.Font, rbx.Enum)
-	local Rules = require("../../shared/Rules")
+	local abbr = d.abbreviate -- Rules.abbreviate; Roblox can't reach shared/ by relative require
+	local NAMES = {} -- d.list is shared/MinigameList: TEXT.rows maps a type id to its name
+	for _, r in d.list.TEXT.rows do
+		NAMES[r[1]] = r[2]
+	end
 	local function new(class: string, props: { [string]: any }, parent: any): any
 		local inst = rbx.Instance.new(class)
 		for k, v in props do
@@ -106,9 +105,8 @@ function AtlasLevelCard.new(d: any)
 		local lit = math.clamp(v.stars or 0, 0, 3)
 		stars.Text = string.rep(T.star, lit) .. string.rep(T.starOff, 3 - lit)
 		local b = bars(level.goal)
-		barsLine.Text =
-			fmt(T.bars, Rules.abbreviate(b[1]), Rules.abbreviate(b[2]), Rules.abbreviate(b[3]))
-		reward.Text = fmt(T.reward, Rules.abbreviate(Atlas.reward(level, 3, v.held or 0)))
+		barsLine.Text = fmt(T.bars, abbr(b[1]), abbr(b[2]), abbr(b[3]))
+		reward.Text = fmt(T.reward, abbr(Atlas.reward(level, 3, v.held or 0)))
 	end
 	function api.fit(w: number, _h: number)
 		local land = w > 600
