@@ -22,7 +22,8 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	local player = Players.LocalPlayer
 	-- The world's tube: the server's transform of the track's spline points into Vector3s.
 	local track: { Vector3 } = {}
-	local origin = pad.CFrame * CFrame.new(40, 60, 0) -- World.race's start offset
+	-- World.race's start offset, yawed to run away from the plaza (#1902 round 3).
+	local origin = pad.CFrame * CFrame.Angles(0, math.pi, 0) * CFrame.new(40, 60, 0)
 	for i, p in RaceTracks[1].points do
 		track[i] = origin * Vector3.new(p.x, p.y, p.z)
 	end

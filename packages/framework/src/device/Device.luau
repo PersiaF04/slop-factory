@@ -9,6 +9,7 @@ export type Facts = {
 	tenFoot: boolean, -- GuiService:IsTenFootInterface()
 	viewport: { X: number, Y: number },
 	fps: number?, -- recent average frame rate, if measured
+	preferred: string?, -- "touch" | "keyboard" | "gamepad", when read gathers it
 }
 
 export type Info = {
@@ -17,6 +18,7 @@ export type Info = {
 	smallScreen: boolean,
 	lowEnd: boolean,
 	preset: string, -- "phonePortrait" | "phoneLandscape" | "tablet" | "desktop" | "console"
+	preferred: string?, -- the input in use now, not just enabled (#1902: SPACE on a phone)
 }
 
 local Device = {}
@@ -52,6 +54,7 @@ function Device.classify(facts: Facts): Info
 		smallScreen = smallScreen,
 		lowEnd = facts.fps ~= nil and facts.fps < Device.LOW_END_FPS,
 		preset = preset,
+		preferred = facts.preferred,
 	}
 end
 
@@ -61,6 +64,14 @@ function Device.read(fps: number?): Info
 	local gui = game:GetService("GuiService")
 	local camera = workspace.CurrentCamera
 	local size = if camera then camera.ViewportSize else Vector2.new(1920, 1080)
+	-- PreferredInput names the mode in use: TouchEnabled is capability, and a laptop
+	-- with a touchscreen still wants its key glyphs (#1902).
+	local pi = (Enum :: any).PreferredInput
+	local mode = (input :: any).PreferredInput
+	local preferred = if pi and mode == pi.Touch
+		then "touch"
+		elseif pi and mode == pi.Gamepad then "gamepad"
+		else "keyboard"
 	return Device.classify({
 		touch = input.TouchEnabled,
 		keyboard = input.KeyboardEnabled,
@@ -68,6 +79,7 @@ function Device.read(fps: number?): Info
 		tenFoot = gui:IsTenFootInterface(),
 		viewport = { X = size.X, Y = size.Y },
 		fps = fps,
+		preferred = preferred or "keyboard",
 	})
 end
 

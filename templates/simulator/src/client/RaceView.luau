@@ -30,7 +30,10 @@ function RaceView.mount(env: any, remotes: any)
 	local ui = script.Parent.ui
 	d.pips = require(ui.RacePips).build
 	local read = require(Framework.device.Device).read()
-	d.touch, d.gamepad = read.touch, read.gamepad -- the button's key glyph hides on touch
+	d.touch, d.gamepad = read.touch, read.gamepad
+	-- The key glyph shows off touch — PreferredInput, not TouchEnabled: a touchscreen
+	-- laptop's keyboard still wants it (#1902 round 3, SPACE seen on a phone).
+	d.showGlyph = if read.preferred then read.preferred ~= "touch" else not read.touch
 	local boost = remotes:WaitForChild("RaceBoost")
 	local intent = remotes:WaitForChild("MinigameIntent")
 	d.boost = function()
@@ -75,12 +78,20 @@ function RaceView.mount(env: any, remotes: any)
 	-- While the run is on, the main HUD's ScreenGui hides — the race UI lives on Panels,
 	-- so the counters, menu rail and Journey column stop fighting it (#1881 capture).
 	local hudGui = (env.layers.get("HUD") :: any).Parent -- the stage box's ScreenGui
+	-- The TopbarPlus menu icons (Shop/Index/Spin/Play/Codes/Settings) share the strip
+	-- with the race row — they hide for the run too (#1902 round 3). RaceView's own
+	-- Topbar-layer row is a different ScreenGui and survives.
+	local menus = env.menus
 	remotes:WaitForChild("MinigameSync").OnClientEvent:Connect(function(state: any)
 		if type(state) ~= "table" or state.id ~= "race" then
 			return
 		end
 		phase = state.phase
-		hudGui.Enabled = phase == "lobby" or phase == "closed" or phase == nil
+		local hub = phase == "lobby" or phase == "closed" or phase == nil
+		hudGui.Enabled = hub
+		if menus then
+			menus(hub)
+		end
 		bind(phase == "racing")
 		if state.countdown then
 			ready, countTo = state.ready or 0, os.clock() + state.countdown

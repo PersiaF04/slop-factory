@@ -4429,6 +4429,14 @@ local topbar = Topbar.mount(
 		return cues
 	end
 )
+-- RaceView hides the menu icons while racing (#1902 round 3): setTopbarEnabled hides
+-- every TopbarPlus ScreenGui, not Roblox's top bar or the race row's own layer.
+env.menus = function(shown: boolean)
+	local tbp: any = TopbarPlus
+	if tbp.setTopbarEnabled then -- the Lune stub is an empty module
+		tbp.setTopbarEnabled(shown)
+	end
+end
 -- Shop and Index by key and pad too (the press only).
 for menu, root in { shop = "shop", index = "pets" } do
 	local key, pad = table.unpack(Rules.MENU_KEYS[menu])

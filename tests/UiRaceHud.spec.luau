@@ -73,6 +73,18 @@ return function(t)
 		t.expect(r.get("Go").Visible == false, "GO pops off")
 	end)
 
+	t.test("a stranded digit flips to GO and pops when racing lands (#1902)", function()
+		local r = rig()
+		r.hud.render({ phase = "count", left = 0.4 }) -- the push stops at "1"
+		t.expect(r.get("Go").Text == "1", "the count's last tick")
+		r.hud.render({ phase = "racing", lap = 1, next = 1, place = 1, of = 4 })
+		t.expect(r.get("Go").Text == "GO!", "racing flips the digit to GO")
+		for _, f in r.delays do
+			f()
+		end
+		t.expect(r.get("Go").Visible == false, "and it pops off")
+	end)
+
 	t.test("an overtake toasts under the row and fades", function()
 		local r = rig()
 		r.hud.render({ phase = "racing", lap = 2, next = 5, place = 2, of = 4 })

@@ -148,6 +148,18 @@ function RaceHud.new(d: any)
 		elseif not racing then
 			return
 		end
+		-- Racing can land between the last count tick and GO, stranding a digit (#1902):
+		-- flip it to GO and let the same pop-off clear it.
+		if go.Visible and go.Text ~= text.go then
+			go.Text = text.go
+			goGen += 1
+			local gen = goGen
+			d.delay(0.9, function()
+				if goGen == gen then
+					go.Visible = false
+				end
+			end)
+		end
 		badge.Text = ordinal(state.place or 1)
 		lap.Text = string.format(text.lap, math.min(state.lap or 1, S.LAPS), S.LAPS)
 		local p = state.place or 1

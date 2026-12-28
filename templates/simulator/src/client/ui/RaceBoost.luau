@@ -107,9 +107,10 @@ function RaceBoost.new(d: any)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, slip)
 	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, slip)
 	-- The bound key under the button on desktop and gamepad; touch taps the button.
+	-- d.showGlyph rides PreferredInput (~= Touch), falling back to TouchEnabled.
 	local glyph = label("TextLabel", box, {
 		Name = "Glyph",
-		Visible = not d.touch,
+		Visible = if d.showGlyph ~= nil then d.showGlyph else not d.touch,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromOffset(60, 16), -- device-check: ignore (the key chip)
 		Position = UDim2.fromOffset(60, 100), -- device-check: ignore (under the ring)
