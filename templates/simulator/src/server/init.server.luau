@@ -2062,6 +2062,55 @@ local tutorials = (function()
 end)()
 Players.PlayerRemoving:Connect(tutorials.leave)
 
+-- MinigameHub (#1756 C5): every minigame's session, result card and weekly board. Games take
+-- the hub in their deps; the result card's Again / Leave come back on MinigameIntent.
+local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it in their deps
+	local syncEvent, resultEvent = Instance.new("RemoteEvent"), Instance.new("RemoteEvent")
+	syncEvent.Name, syncEvent.Parent = "MinigameSync", remotes
+	resultEvent.Name, resultEvent.Parent = "MinigameResult", remotes
+	local weekly: { [string]: any } = {}
+	local hub = require(script.MinigameHub).new({
+		session = require(ReplicatedStorage.Simulator.MinigameSession),
+		stats = require(ReplicatedStorage.Simulator.MinigameStats),
+		data = saves.get,
+		push = function(player, kind, payload)
+			(if kind == "result" then resultEvent else syncEvent):FireClient(player, payload)
+		end,
+		pay = function(player, data, reward)
+			if reward.currency and (reward.amount or 0) > 0 then -- item rewards ride their game's grant
+				economy:apply(
+					player,
+					data,
+					{ currency = reward.currency, amount = reward.amount, reason = "minigame" }
+				)
+			end
+		end,
+		board = function(id, week) -- one OrderedDataStore a game a week: no reset job needed
+			local key = `{id}_W{week}`
+			weekly[key] = weekly[key]
+				or Leaderboards.new(
+					DataStoreService:GetOrderedDataStore(`{Config.name}_MG_{key}`),
+					{
+						pageSize = 5,
+						maxPages = 1,
+						ttl = 60,
+						now = os.clock,
+					}
+				)
+			return weekly[key]
+		end,
+		defer = function(fn)
+			task.spawn(fn)
+		end,
+		now = os.time,
+	})
+	remote("MinigameIntent", { "string(1,8)" }, function(player, _, what)
+		hub.intent(player, what)
+	end)
+	Players.PlayerRemoving:Connect(hub.drop)
+	return hub
+end)()
+
 -- Critter Defence (#1611): one shared run; DefenceServer wires the remotes and DefenceSync.
 if Rules.minigames(Config).defence then
 	require(script.DefenceServer).start({
