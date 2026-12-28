@@ -41,6 +41,27 @@ return function(t)
 		m.api.set(Atlas.level(12, 7), { stars = 0, held = 0 })
 		t.expect(v.Ribbon.Visible and v.Ribbon.Text == "BONUS", "bonus ribbon")
 	end)
+	t.test("friends' best hides empty and fills up to three rows", function()
+		local m = mount()
+		local v = m.api.root.Friends
+		m.api.set(Atlas.level(3, 1), { stars = 0, held = 0, friends = {} })
+		for _, g in v:GetChildren() do
+			t.expect(not g.Visible, "no friends: every row hidden")
+		end
+		m.api.set(Atlas.level(3, 1), {
+			stars = 0,
+			held = 0,
+			friends = { { name = "Mothra", score = 1200 }, { name = "Pip", score = 400 } },
+		})
+		local shown = 0
+		for _, g in v:GetChildren() do
+			if g.Visible then
+				shown += 1
+			end
+		end
+		t.expect(shown == 2, "two rows fill")
+		t.expect(v.Row1:FindFirstChild("Name").Text == "Mothra", "first row's name")
+	end)
 	t.test(
 		"Play fires onPlay, the reward previews 3 stars, and fit() covers both phones",
 		function()

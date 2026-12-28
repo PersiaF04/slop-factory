@@ -72,6 +72,26 @@ function AtlasLevelCard.new(d: any)
 	local stars = label(root, "Stars", s(0.06, 0.38), s(0.5, 0.09), 30)
 	stars.TextColor3 = hex("#c98a1f")
 	local barsLine = label(root, "Bars", s(0.06, 0.47), s(0.88, 0.06), 15)
+	local friends = new("Frame", {
+		Name = "Friends",
+		Position = s(0.06, 0.55),
+		Size = s(0.88, 0.26),
+		BackgroundTransparency = 1,
+	}, root)
+	local rows = {} :: { any }
+	for i = 1, 3 do
+		local row = new("Frame", {
+			Name = `Row{i}`,
+			Position = s(0, (i - 1) / 3),
+			Size = s(1, 1 / 3),
+			BackgroundColor3 = hex(tokens.paper2 or tokens.paper),
+			Visible = false,
+		}, friends)
+		local name = label(row, "Name", s(0.04, 0.05), s(0.6, 0.9), 16)
+		local score = label(row, "Score", s(0.66, 0.05), s(0.3, 0.9), 16)
+		score.TextXAlignment = rbx.Enum.TextXAlignment.Right
+		rows[i] = { frame = row, name = name, score = score }
+	end
 	local reward = label(root, "Reward", s(0.5, 0.84), s(0.44, 0.12), 20)
 	reward.TextColor3 = hex("#c98a1f")
 	local play = new("TextButton", {
@@ -108,6 +128,13 @@ function AtlasLevelCard.new(d: any)
 		local b = bars(level.goal)
 		barsLine.Text =
 			fmt(T.bars, Rules.abbreviate(b[1]), Rules.abbreviate(b[2]), Rules.abbreviate(b[3]))
+		for i = 1, 3 do
+			local f = v.friends and v.friends[i]
+			rows[i].frame.Visible = f ~= nil
+			if f then
+				rows[i].name.Text, rows[i].score.Text = f.name, Rules.abbreviate(f.score)
+			end
+		end
 		reward.Text = fmt(T.reward, Rules.abbreviate(Atlas.reward(level, 3, v.held or 0)))
 	end
 	function api.fit(w: number, _h: number)
@@ -116,6 +143,12 @@ function AtlasLevelCard.new(d: any)
 			if land then math.min(w - 24, 560) else math.min(w - 24, 344),
 			if land then 320 else 420
 		) -- device-check: ignore (the card's px for this viewport)
+		-- Landscape: the friends' best rides a right column beside the stars.
+		if land then
+			friends.Position, friends.Size = s(0.55, 0.24), s(0.4, 0.5)
+		else
+			friends.Position, friends.Size = s(0.06, 0.55), s(0.88, 0.26)
+		end
 	end
 	function api.onPlay(fn: any)
 		onPlay = fn
