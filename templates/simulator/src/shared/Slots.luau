@@ -161,13 +161,16 @@ local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Opens in 3:12" (the c
 local mgResult = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "NEW BEST 12,480" + stars + rewards
 mgResult.text[2] = 6
 local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D to change lanes"
+-- Starfall Catch (#1756 S3): the in-round HUD strip across the top — score + caught left,
+-- chain + multiplier mid, timer + stunned right. Front overlay: one session at a time.
+local mgCatch = slot(0.96, 0.14, 0.5, 0.03, 0.5, 0, 30) -- "12,480 ★ 34 · Chain 12 ×2.5 0:45"
 -- Ring Rush's strip (#1815 G3): a centre clock chip over "Ring 20/20" plus a combo chip.
 local mgRing = slot(0.56, 0.14, 0.5, 0.03, 0.5, 0, 24) -- "0:12.4 · Ring 20/20 ×99"
 -- Tangle Duels (#1827 T3): the invite card mid-screen (name + tier + Accept/No thanks).
 local mgInvite = slot(0.6, 0.3, 0.5, 0.5, 0.5, 0.5, 26) -- "Sky Ace wants to duel"
 mgInvite.text[2] = 3
 local mgTangle = slot(0.94, 0.2, 0.5, 0.74, 0.5, 0.5, 24) -- "You win 2–1 · +18 · Silk"
-for _, s in { mgReply, mgResult, mgTutor, mgRing, mgInvite, mgTangle } do
+for _, s in { mgReply, mgResult, mgTutor, mgCatch, mgRing, mgInvite, mgTangle } do
 	s.overlay, s.group = true, "front"
 end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
@@ -287,6 +290,7 @@ return {
 	defenceTutor = defenceTutor,
 	mgReply = mgReply,
 	mgResult = mgResult,
+	mgCatch = mgCatch,
 	mgTutor = mgTutor,
 	mgRing = mgRing,
 	mgInvite = mgInvite,
