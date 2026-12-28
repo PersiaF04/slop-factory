@@ -150,7 +150,7 @@ function DefenceHud.mount(d: any)
 		}, nextCard)
 		local icon = new("Frame", {
 			Name = "Icon",
-			Size = UDim2.fromOffset(iconPx, iconPx),
+			Size = UDim2.fromOffset(iconPx, iconPx), -- device-check: ignore (the icon's px, iconPx per layout)
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 0, 0.5, 0), -- device-check: ignore (the icon centred in its chip)
 			BackgroundColor3 = hex(tokens.kraft),
