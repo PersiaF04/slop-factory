@@ -4,11 +4,16 @@
 -- a join pad carrying a DefenceJoin prompt, and a parked pool of drone bodies the run
 -- reuses. `rbx` is Roblox (or Lune's roblox); everything here is anchored parts.
 local DefenceRun = require("./DefenceRun") -- PATH is the run's; the world maps it
+local DefenceLayout = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.DefenceLayout)
+	else require("../shared/DefenceLayout")
 
 local DefenceWorld = {}
+local L = DefenceLayout
 
 -- A floating island past the plaza's east edge, low enough to read the hub from.
 DefenceWorld.SITE = { x = 110, y = 24, z = 0, size = 84 }
+DefenceWorld.SINK = 0.6 -- the redesign's channel floor sits this far under the build ground
 DefenceWorld.POOL = 40 -- parked drone bodies; a wave never holds more alive at once
 DefenceWorld.PARK_Y = -15 -- studs under the island where returned bodies wait
 
@@ -75,6 +80,104 @@ end
 function DefenceWorld.spot(rbx: any, d: number): any
 	return DefenceWorld.lane(rbx, d)
 		+ rbx.Vector3.new(0, 0, if math.floor(d / 8) % 2 == 0 then 7 else -7)
+end
+
+-- Plateau-local (x, z) to the world, `y` studs over the build ground.
+function DefenceWorld.world(rbx: any, x: number, z: number, y: number?): any
+	local s = DefenceWorld.SITE
+	return rbx.Vector3.new(s.x + x, s.y + (y or 0), s.z + z)
+end
+
+-- The channel floor `d` studs along a route (DefenceRun's drone distance).
+function DefenceWorld.point(rbx: any, route: string, d: number): any
+	local x, z = L.at(route, d)
+	return DefenceWorld.world(rbx, x, z, -DefenceWorld.SINK)
+end
+
+-- The plateau split along every channel edge: sorted cell edges on x and z, and whether
+-- a cell's centre lies in the channel (a segment's box, PATH_WIDTH wide, squared ends).
+local function grid(): ({ number }, { number }, (x: number, z: number) -> boolean)
+	local h, rects = L.PATH_WIDTH / 2, {}
+	local xs, zs = { -L.SIZE.x / 2, L.SIZE.x / 2 }, { -L.SIZE.z / 2, L.SIZE.z / 2 }
+	for _, r in L.ROUTES do
+		for i = 2, #r do
+			local a, b = r[i - 1], r[i]
+			local q = {
+				math.min(a.x, b.x) - h,
+				math.max(a.x, b.x) + h,
+				math.min(a.z, b.z) - h,
+				math.max(a.z, b.z) + h,
+			}
+			table.insert(rects, q)
+			table.move({ q[1], q[2] }, 1, 2, #xs + 1, xs)
+			table.move({ q[3], q[4] }, 1, 2, #zs + 1, zs)
+		end
+	end
+	for _, list in { xs, zs } do
+		table.sort(list)
+		for i = #list, 2, -1 do
+			if list[i] == list[i - 1] then
+				table.remove(list, i)
+			end
+		end
+	end
+	local function sunk(x: number, z: number): boolean
+		for _, q in rects do
+			if x > q[1] and x < q[2] and z > q[3] and z < q[4] then
+				return true
+			end
+		end
+		return false
+	end
+	return xs, zs, sunk
+end
+
+export type Rect = { x: number, z: number, w: number, d: number } -- centre and size
+
+-- The plateau's floor plan, plateau-local: `ground` boxes cover every cell off the channel
+-- (cells merged into runs along x), and a 0.6-stud `kerbs` strip lines every ground edge
+-- that meets the channel. The channel is what's left.
+function DefenceWorld.floor(): { ground: { Rect }, kerbs: { Rect } }
+	local xs, zs, sunk = grid()
+	local ground, kerbs = {}, {}
+	local function cell(i: number, j: number): boolean
+		return xs[i] ~= nil
+			and xs[i + 1] ~= nil
+			and zs[j] ~= nil
+			and zs[j + 1] ~= nil
+			and sunk((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2)
+	end
+	local function add(list: { Rect }, x0: number, x1: number, z0: number, z1: number)
+		table.insert(list, { x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0 })
+	end
+	for j = 1, #zs - 1 do
+		local z0, z1, i = zs[j], zs[j + 1], 1
+		while i < #xs do
+			local k = i
+			while xs[k + 1] and not cell(k, j) do
+				if cell(k, j - 1) then
+					add(kerbs, xs[k], xs[k + 1], z0, z0 + 0.6)
+				end
+				if cell(k, j + 1) then
+					add(kerbs, xs[k], xs[k + 1], z1 - 0.6, z1)
+				end
+				k += 1
+			end
+			if k == i then
+				i += 1
+				continue
+			end
+			add(ground, xs[i], xs[k], z0, z1)
+			if cell(i - 1, j) then
+				add(kerbs, xs[i], xs[i] + 0.6, z0, z1)
+			end
+			if cell(k, j) then
+				add(kerbs, xs[k] - 0.6, xs[k], z0, z1)
+			end
+			i = k
+		end
+	end
+	return { ground = ground, kerbs = kerbs }
 end
 
 local function part(rbx: any, parent: any, name: string, size: any, cf: any, rgb: { number })
