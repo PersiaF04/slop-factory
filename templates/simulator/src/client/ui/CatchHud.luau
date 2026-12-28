@@ -72,18 +72,18 @@ function CatchHud.mount(d: any)
 	d.Fit.apply(root, d.slot)
 	root.Parent = d.layer
 
-	-- Left chip: the big score over the caught/chain/multiplier line.
+	-- Left chip: the big score over the caught/chain/multiplier line, packed tight.
 	local leftChip = chip(root, {
 		Name = "ScoreChip",
 		AnchorPoint = rbx.Vector2.new(0, 0.5),
 		Position = UDim2.fromScale(0, 0.5), -- device-check: ignore (chips inside the slot-placed strip)
-		Size = UDim2.fromScale(0.42, 0.96),
+		Size = UDim2.fromScale(0.42, 0.62),
 	})
 	new("UIListLayout", {
 		FillDirection = rbx.Enum.FillDirection.Vertical,
 		HorizontalAlignment = rbx.Enum.HorizontalAlignment.Center,
 		VerticalAlignment = rbx.Enum.VerticalAlignment.Center,
-		Padding = rbx.UDim.new(0, 2),
+		Padding = rbx.UDim.new(0, 0),
 		SortOrder = rbx.Enum.SortOrder.LayoutOrder,
 	}, leftChip)
 	local score =
@@ -91,9 +91,10 @@ function CatchHud.mount(d: any)
 	score.TextSize = if d.phone then 30 else 40 -- the second-biggest text on screen
 	local sub = row(leftChip, 2)
 	sub.Name = "ChainRow"
-	local caught = label(sub, { Name = "Caught", LayoutOrder = 1 })
-	local chain = label(sub, { Name = "Chain", LayoutOrder = 2 })
-	local mult = label(sub, { Name = "Mult", LayoutOrder = 3 })
+	-- Fixed fractions: a label with no Size draws 0x0 and the three pile up on one spot.
+	local caught = label(sub, { Name = "Caught", LayoutOrder = 1, Size = UDim2.fromScale(0.28, 1) })
+	local chain = label(sub, { Name = "Chain", LayoutOrder = 2, Size = UDim2.fromScale(0.44, 1) })
+	local mult = label(sub, { Name = "Mult", LayoutOrder = 3, Size = UDim2.fromScale(0.28, 1) })
 
 	-- Right side: the stunned shard chip, then the round timer chip.
 	local stunChip = chip(root, {
@@ -108,7 +109,7 @@ function CatchHud.mount(d: any)
 	local timerChip = chip(root, {
 		Name = "Timer",
 		AnchorPoint = rbx.Vector2.new(1, 0.5),
-		Position = UDim2.fromScale(1, 0.5), -- device-check: ignore (chips inside the slot-placed strip)
+		Position = UDim2.fromScale(0.985, 0.5), -- device-check: ignore (chips inside the slot-placed strip)
 		Size = UDim2.fromScale(0.14, 0.62),
 	})
 	new("UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, timerChip) -- a round chip
