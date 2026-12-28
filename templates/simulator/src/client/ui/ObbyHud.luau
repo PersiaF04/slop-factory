@@ -20,7 +20,7 @@ end
 
 function ObbyHud.mount(d: any)
 	local rbx, Theme, tokens = d.rbx, d.Theme, d.tokens
-	local UDim2, hex = rbx.UDim2, rbx.Color3.fromHex
+	local UDim2, Vector2, hex = rbx.UDim2, rbx.Vector2, rbx.Color3.fromHex
 	local function new(class: string, props: { [string]: any }, parent: any): any
 		local inst = rbx.Instance.new(class)
 		for k, v in props do
@@ -72,7 +72,7 @@ function ObbyHud.mount(d: any)
 	}, stageCard)
 	local falls = new("Frame", {
 		Name = "Falls",
-		Size = UDim2.fromScale(0.44, 0.38),
+		Size = UDim2.fromScale(0.4, 0.38),
 		Position = UDim2.fromScale(0.05, 0.56), -- device-check: ignore (the chip inside the card)
 		BackgroundColor3 = hex(tokens.ink),
 	}, stageCard)
@@ -86,16 +86,16 @@ function ObbyHud.mount(d: any)
 	}, falls)
 	local starsBox = new("Frame", {
 		Name = "Stars",
-		Size = UDim2.fromScale(0.42, 0.38),
-		Position = UDim2.fromScale(0.53, 0.56), -- device-check: ignore (the row inside the card)
+		Size = UDim2.fromScale(0.5, 0.38),
+		Position = UDim2.fromScale(0.45, 0.56), -- device-check: ignore (the row inside the card)
 		BackgroundTransparency = 1,
 	}, stageCard)
 	local stars = {}
 	for i = 1, 3 do
 		stars[i] = new("TextLabel", {
 			Name = `Star{i}`,
-			Size = UDim2.fromScale(0.3, 1),
-			Position = UDim2.fromScale(0.35 * (i - 1), 0), -- device-check: ignore (a star in the row)
+			Size = UDim2.fromScale(0.32, 1),
+			Position = UDim2.fromScale(0.34 * (i - 1), 0), -- device-check: ignore (a star in the row)
 			BackgroundTransparency = 1,
 			FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
 			TextSize = Theme.size("heading", d.phone),
@@ -113,6 +113,7 @@ function ObbyHud.mount(d: any)
 		FillDirection = rbx.Enum.FillDirection.Horizontal,
 		HorizontalAlignment = rbx.Enum.HorizontalAlignment.Center,
 		VerticalAlignment = rbx.Enum.VerticalAlignment.Center,
+		SortOrder = rbx.Enum.SortOrder.LayoutOrder,
 		Padding = rbx.UDim.new(0, 6),
 	}, pips)
 	local flags: { { root: any, flag: any, lit: boolean } }, pipsFor = {}, 0
@@ -124,16 +125,19 @@ function ObbyHud.mount(d: any)
 		for i = 1, of do
 			local root = new("Frame", {
 				Name = `Pip{i}`,
+				LayoutOrder = i,
 				Size = UDim2.new(1 / of, -6, 0.9, 0),
 				BackgroundTransparency = 1,
 			}, pips)
 			local flag = new("Frame", {
 				Name = "Flag",
-				SizeConstraint = rbx.Enum.SizeConstraint.RelativeYY,
-				Size = UDim2.fromScale(0.7, 0.7),
-				Position = UDim2.fromScale(0.15, 0.15), -- device-check: ignore (the dot centred in its cell)
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Size = UDim2.fromScale(0.9, 0.9),
+				Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (the dot centred in its cell)
 				BackgroundTransparency = 1,
 			}, root)
+			-- The cell is wide or tall by orientation; the dot takes its short side.
+			new("UIAspectRatioConstraint", { AspectRatio = 1 }, flag)
 			new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, flag)
 			new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, flag)
 			table.insert(flags, { root = root, flag = flag, lit = false })

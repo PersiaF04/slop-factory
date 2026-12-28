@@ -56,7 +56,16 @@ return function(t)
 		api.render(hud())
 		local pips, accent = layer.ObbyPips, roblox.Color3.fromHex(Theme.base.accent)
 		t.expect(pips.Pip1 and pips.Pip10 and pips:FindFirstChild("Pip11") == nil, "10 pips")
+		local list = pips:FindFirstChildOfClass("UIListLayout")
+		t.expect(
+			list.SortOrder == roblox.Enum.SortOrder.LayoutOrder and pips.Pip10.LayoutOrder == 10,
+			"in order, not by name"
+		)
 		local pip3, pip4 = pips.Pip3.Flag, pips.Pip4.Flag
+		t.expect(
+			pip4:FindFirstChildOfClass("UIAspectRatioConstraint").AspectRatio == 1,
+			"the dot is square in any cell"
+		)
 		t.expect(
 			pip3.BackgroundTransparency == 0 and pip3.BackgroundColor3 == accent,
 			"the 3rd lit"
