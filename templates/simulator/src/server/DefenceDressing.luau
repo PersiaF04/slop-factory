@@ -15,6 +15,9 @@ local DefenceDressing = {}
 local L = DefenceLayout
 
 DefenceDressing.BUDGET = 420 -- parts at most; checked by the spec
+DefenceDressing.CHEVRON_STEP = 14 -- studs between route chevrons
+DefenceDressing.TREE_STEP = 15 -- grid spacing of tree candidates
+DefenceDressing.TREE_CLEAR = 11 -- a tree stands this far from any route centreline
 DefenceDressing.COLOURS = {
 	rock = { 98, 94, 88 },
 	rockDeep = { 72, 70, 68 },
@@ -23,11 +26,20 @@ DefenceDressing.COLOURS = {
 	stitch = { 255, 245, 230 },
 	gold = { 255, 205, 60 },
 	wood = { 150, 100, 60 },
+	main = { 255, 230, 120 },
+	branch = { 255, 120, 90 },
+	ring = { 210, 205, 195 },
+	canopy = { { 110, 205, 90 }, { 255, 170, 205 }, { 255, 225, 110 }, { 140, 215, 120 } },
 	kite = { { 255, 90, 90 }, { 255, 205, 60 }, { 90, 170, 255 }, { 120, 220, 140 } },
 }
 
 local function rgb(rbx: any, c: { number }): any
 	return rbx.Color3.fromRGB(c[1], c[2], c[3])
+end
+
+-- Every route's centreline gap at (x, z): the smaller of main and branch.
+local function clear(x: number, z: number): number
+	return math.min(L.gap("main", x, z), L.gap("branch", x, z))
 end
 
 -- Builds the dressing under `parent`, beside the Persistent arena so it can stream out,
@@ -150,6 +162,93 @@ function DefenceDressing.dress(rbx: any, parent: any, arena: any?): any
 		put("KiteBow", kx, ky - 5 - i * 2.6, kz + i * 0.8, v(0.3, 0.9, 1.8), C.kite[i])
 	end
 
+	-- Chevrons down every route segment, pointing the way the drones walk.
+	for name, colour in { main = C.main, branch = C.branch } do
+		local length = L.length(name)
+		for d = 8, length - 6, DefenceDressing.CHEVRON_STEP do
+			local x, z, hx, hz = L.at(name, d)
+			if name == "main" or L.gap("main", x, z) > 1 then
+				local heading = math.atan2(-hz, hx)
+				for side = -1, 1, 2 do
+					local arm = glow(
+						put("Chevron", x, -DefenceWorld.SINK + 0.05, z, v(2.6, 0.1, 0.5), colour)
+					)
+					arm.CFrame = arm.CFrame
+						* ang(0, heading + side * math.rad(35), 0)
+						* cf(-1, 0, 0)
+					arm.Transparency = if name == "branch" then 0.4 else 0.1
+				end
+			end
+		end
+	end
+
+	-- A stone ring with a soft glow under every build pad.
+	for _, p in L.PADS do
+		put("PadRing", p.x, 0.1, p.z, v(L.PAD_SIZE + 2, 0.2, L.PAD_SIZE + 2), C.ring).Material =
+			rbx.Enum.Material.Cobblestone
+		glow(put("PadGlow", p.x, 0.22, p.z, v(L.PAD_SIZE + 0.8, 0.05, L.PAD_SIZE + 0.8), C.main)).Transparency =
+			0.55
+	end
+
+	-- Lanterns at the main route's bends, outside the channel.
+	local route = L.ROUTES.main
+	for i = 2, #route - 1 do
+		local p = route[i]
+		local lx, lz = p.x + w * 0.9, p.z - w * 0.9
+		if clear(lx, lz) < w * 0.7 then
+			lx, lz = p.x - w * 0.9, p.z + w * 0.9
+		end
+		put("LanternPost", lx, 3, lz, v(0.6, 6, 0.6), C.wood)
+		local lamp = glow(put("Lantern", lx, 6.6, lz, v(1.4, 1.4, 1.4), C.gold))
+		local lit = rbx.Instance.new("PointLight")
+		lit.Color, lit.Range, lit.Brightness, lit.Parent = rgb(rbx, C.gold), 14, 1.2, lamp
+	end
+
+	-- A flag on the hill.
+	local h = L.HILL
+	put("FlagPole", h.x, 12, h.z, v(0.5, 9, 0.5), C.stitch)
+	put("Flag", h.x + 2, 15.2, h.z, v(4, 2.4, 0.2), C.branch)
+
+	-- Pastel trees on the free grass: a grid, kept off routes, pads, the hill and the edge.
+	local state = 1611 -- a tiny LCG: the same trees on every server, and in Lune
+	local function roll(lo: number, hi: number): number
+		state = (state * 1103515245 + 12345) % 2147483648
+		return lo + (hi - lo) * state / 2147483648
+	end
+	local step = DefenceDressing.TREE_STEP
+	for x = -sx / 2 + 8, sx / 2 - 8, step do
+		for z = -sz / 2 + 8, sz / 2 - 8, step do
+			local tx, tz = x + roll(-4, 4), z + roll(-4, 4)
+			local nearPad = false
+			for _, p in L.PADS do
+				nearPad = nearPad or math.abs(p.x - tx) < 9 and math.abs(p.z - tz) < 9
+			end
+			local nearHill = math.sqrt((tx - h.x) ^ 2 + (tz - h.z) ^ 2) < h.radius + 6
+			local nearJoin = math.abs(tx - DefenceWorld.JOIN.x) < 10
+				and math.abs(tz - DefenceWorld.JOIN.z) < 10
+			if
+				clear(tx, tz) > DefenceDressing.TREE_CLEAR
+				and not nearPad
+				and not nearHill
+				and not nearJoin
+			then
+				local tall = roll(5, 8)
+				put("Trunk", tx, tall / 2, tz, v(1.2, tall, 1.2), C.wood)
+				local leaf = C.canopy[math.floor(roll(1, #C.canopy + 1 - 1e-9))]
+				for k, size in { 6.5, 4.8 } do
+					local ball = put(
+						"Canopy",
+						tx + (k - 1) * 0.8,
+						tall + (k - 1) * 2.6,
+						tz,
+						v(size, size, size),
+						leaf
+					)
+					ball.Shape = rbx.Enum.PartType.Ball
+				end
+			end
+		end
+	end
 	return model
 end
 
