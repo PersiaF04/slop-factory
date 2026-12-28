@@ -38,7 +38,6 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 		local done = table.clone(data and data.tutorials or {})
 		deps.push(player, { done = done, active = active[player] })
 	end
-
 	function self.done(player: any, id: string): boolean
 		return Tutorials.done(deps.save(player), id)
 	end
@@ -57,6 +56,9 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 	function self.active(player: any, id: string): boolean
 		return active[player] == id
 	end
+	function self.leave(player: any)
+		active[player] = nil
+	end
 
 	-- Finished: saved once, the active flag cleared, the client told. Repeats change nothing.
 	function self.finish(player: any, id: string): boolean
@@ -64,14 +66,13 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 		if not data or not Tutorials.finish(data, id) then
 			return false
 		end
-		active[player] = if active[player] == id then nil else active[player]
+		if active[player] == id then
+			active[player] = nil
+		end
 		self.publish(player)
 		return true
 	end
 
-	function self.leave(player: any)
-		active[player] = nil
-	end
 	return self
 end
 
