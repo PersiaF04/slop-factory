@@ -177,6 +177,7 @@ local SPECS = {
 	MinigameSession = require("./MinigameSession.spec"),
 	Starfall = require("./Starfall.spec"),
 	StarfallRound = require("./StarfallRound.spec"),
+	StarfallView = require("./StarfallView.spec"),
 	ObbyStage = require("./ObbyStage.spec"),
 	Juice = require("./Juice.spec"),
 	MinigameHub = require("./MinigameHub.spec"),
