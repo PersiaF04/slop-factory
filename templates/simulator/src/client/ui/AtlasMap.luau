@@ -11,6 +11,10 @@ AtlasMap.GAP = 64 -- px between levels on the string (nodes are 44+ tap targets)
 AtlasMap.NODE = 48 -- the node chip's px size
 AtlasMap.CANVAS = 40 * 1000000 -- one endless-feeling canvas: level 625,000 before it runs out
 AtlasMap.WIDTH = 300 -- px of canvas the string winds across, centred
+AtlasMap.GOLD, AtlasMap.CLOUD, AtlasMap.STORM = "#c98a1f", "#eef7ff", "#3a4a6b"
+AtlasMap.TINTS = table.freeze({ "#bfe4ff", "#cfe9d8", "#f6e3c5", "#dccff2", "#f3cfce", "#cfe4f4" })
+
+AtlasMap.TEXT = table.freeze({ star = "★" })
 
 -- The string's sideways position for level n as a 0-1 fraction of the canvas width: two
 -- detuned sines, so the path meanders without ever repeating or forming a ring.
@@ -20,7 +24,8 @@ end
 
 function AtlasMap.mount(d: any)
 	local rbx, hex, s = d.rbx, d.rbx.Color3.fromHex, d.rbx.UDim2.fromScale
-	local tokens = d.tokens
+	local tokens, Atlas = d.tokens, d.Atlas
+	local Panel = require("./MinigamesPanel") -- its ICONS table maps a minigame id to Icons.ART
 	local function new(class: string, props: { [string]: any }, parent: any): any
 		local inst = rbx.Instance.new(class)
 		for k, v in props do
@@ -48,6 +53,18 @@ function AtlasMap.mount(d: any)
 		ScrollBarThickness = 4,
 	}, root)
 
+	-- Episode bands tint the sky behind the string; ±SPAN never spans more than 5.
+	local bands = {} :: { any }
+	for i = 1, 5 do
+		bands[i] = new("Frame", {
+			Name = `Band{i}`,
+			Size = rbx.UDim2.new(1, 0, 0, 15 * AtlasMap.GAP),
+			BackgroundTransparency = 0.55,
+			BorderSizePixel = 0,
+			Visible = false,
+		}, scroll)
+	end
+
 	-- A node: a paper chip on an ink rim carrying the level number, a star line under
 	-- it and a padlock badge while the level stays ahead of the player's `at`.
 	local nodes = {} :: { any }
@@ -71,10 +88,66 @@ function AtlasMap.mount(d: any)
 			TextColor3 = hex(tokens.ink),
 		}, b)
 		new("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 20 }, num)
+		local starLine = new("TextLabel", {
+			Name = "Stars",
+			Position = s(0, 0.55),
+			Size = s(1, 0.4),
+			BackgroundTransparency = 1,
+			FontFace = font,
+			TextScaled = true,
+			TextColor3 = hex(AtlasMap.GOLD),
+		}, b)
+		new("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 14 }, starLine)
+		-- Kind badges: a bump makes a bonus cloud, an art medallion marks the boss.
+		local cloud = new("Frame", {
+			Name = "Cloud",
+			AnchorPoint = rbx.Vector2.new(0.5, 1),
+			Position = s(0.28, 0.3), -- device-check: ignore (a bump on the chip)
+			Size = s(0.34, 0.34),
+			BackgroundColor3 = hex(AtlasMap.CLOUD),
+			Visible = false,
+		}, b)
+		new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, cloud)
+		new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, cloud)
+		local lock = new("Frame", {
+			Name = "Lock",
+			AnchorPoint = rbx.Vector2.new(0.5, 1),
+			Position = s(0.85, 1.05), -- device-check: ignore (badge on the node's rim)
+			Size = rbx.UDim2.fromOffset(16, 12),
+			BackgroundColor3 = hex(tokens.ink),
+			Visible = false,
+		}, b)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0, 3) }, lock)
+		local shackle = new("Frame", {
+			Name = "Shackle",
+			AnchorPoint = rbx.Vector2.new(0.5, 1),
+			Position = s(0.5, 0.05),
+			Size = rbx.UDim2.fromOffset(8, 10),
+			BackgroundTransparency = 1,
+		}, lock)
+		new("UIStroke", { Color = hex(tokens.ink), Thickness = 2 }, shackle)
+		new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, shackle)
 		nodes[i] = b
 	end
 
-	local at, pick = 1, nil :: any -- part 2 reads v.stars into the nodes
+	-- The player's kite rides the `at` node.
+	local kite = new("Frame", {
+		Name = "Kite",
+		Size = rbx.UDim2.fromOffset(28, 28), -- device-check: ignore (the marker's px size)
+		AnchorPoint = rbx.Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+	}, scroll)
+	local diamond = new("Frame", {
+		Name = "Diamond",
+		AnchorPoint = rbx.Vector2.new(0.5, 0.5),
+		Position = s(0.5, 0.5),
+		Size = s(0.8, 0.8),
+		Rotation = 45,
+		BackgroundColor3 = hex(tokens.accent),
+	}, kite)
+	new("UIStroke", { Color = hex(tokens.ink), Thickness = 2 }, diamond)
+
+	local at, stars, pick = 1, {}, nil :: any
 	local centre = 1 -- the level the scroll sits on
 	-- The viewport's px size; ScrollingFrame.AbsoluteSize only exists in a real place.
 	local function view(): (number, number)
@@ -91,16 +164,56 @@ function AtlasMap.mount(d: any)
 		local w = view()
 		return curve(n) * w, AtlasMap.CANVAS - (n - 1) * AtlasMap.GAP
 	end
-	-- Refit the pool to the levels around `centre`: each node takes the level it shows.
+	-- Refit the pools to the levels around `centre`: bands take episodes, nodes levels.
 	local function paint()
+		local first, last = centre - AtlasMap.SPAN, centre + AtlasMap.SPAN
+		local bi = 0
+		for e = math.max(1, (first - 1) // 15 + 1), (last - 1) // 15 + 1 do
+			bi += 1
+			local band = bands[bi]
+			local _, y = spot(e * 15)
+			band.Visible = true
+			band.Position = rbx.UDim2.fromOffset(0, y - AtlasMap.GAP / 2)
+			band.BackgroundColor3 = hex(AtlasMap.TINTS[(e - 1) % 6 + 1])
+		end
+		for i = bi + 1, #bands do
+			bands[i].Visible = false
+		end
 		for i, b in nodes do
 			local n = centre - AtlasMap.SPAN - 1 + i
+			local lv = Atlas.level(math.max(1, n), d.seed or 1)
 			local x, y = spot(n)
-			b.Name, b.Position = `Lv{n}`, rbx.UDim2.fromOffset(x, y) -- device-check: ignore (canvas px)
+			b.Name, b.Position, b.Visible = `Lv{n}`, rbx.UDim2.fromOffset(x, y), n >= 1 -- device-check: ignore (canvas px)
 			b.Num.Text = tostring(n)
-			b.Active = n <= at -- locked levels past `at` never pick
-			b.Num.TextTransparency = if n > at then 0.5 else 0
+			local k = math.clamp(stars[n] or 0, 0, 3)
+			b.Stars.Text = string.rep(AtlasMap.TEXT.star, k)
+			local size = if lv.kind == "boss" then AtlasMap.NODE * 1.25 else AtlasMap.NODE
+			b.Size = rbx.UDim2.fromOffset(size, size) -- device-check: ignore (bosses are bigger)
+			b.BackgroundColor3 = hex(
+				if lv.kind == "bonus"
+					then AtlasMap.CLOUD
+					elseif lv.kind == "storm" then AtlasMap.STORM
+					else tokens.paper
+			)
+			b.Cloud.Visible = lv.kind == "bonus"
+			b.Num.TextColor3 = hex(if lv.kind == "storm" then AtlasMap.CLOUD else tokens.ink)
+			local medal = b:FindFirstChild("Medal")
+			if lv.kind == "boss" and d.icon and not medal then
+				medal = d.icon(Panel.ICONS[lv.type] or "shards") -- the Defence medallion
+				medal.Name, medal.Parent = "Medal", b
+				medal.AnchorPoint = rbx.Vector2.new(0.5, 0.5)
+				medal.Position, medal.Size = s(0.5, 0.75), s(0.4, 0.4)
+			end
+			if medal then
+				medal.Visible = lv.kind == "boss"
+			end
+			local locked = n > at
+			b.Lock.Visible, b.Num.TextTransparency = locked, if locked then 0.5 else 0
+			b.Active = not locked
 		end
+		local kx, ky = spot(at)
+		kite.Position = rbx.UDim2.fromOffset(kx, ky - AtlasMap.NODE) -- rides just above the node
+		kite.Visible = at >= first and at <= last
 	end
 	local function scrollTo(n: number)
 		centre = math.max(1, n)
@@ -118,7 +231,7 @@ function AtlasMap.mount(d: any)
 	end)
 	local api = { root = root, scroll = scroll }
 	function api.set(v: { at: number, stars: { [number]: number }? })
-		at = v.at
+		at, stars = v.at, v.stars or {}
 		paint()
 	end
 	api.scrollTo = scrollTo
