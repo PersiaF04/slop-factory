@@ -2277,7 +2277,9 @@ end);
 		local track = table.clone(RaceTracks[1])
 		track.points = {}
 		for i, p in RaceTracks[1].points do
-			track.points[i] = course.origin * p
+			-- RaceTracks points are { x, y, z } tables (RaceTrack's maths), not Vector3s
+			local w = course.origin * Vector3.new(p.x, p.y, p.z)
+			track.points[i] = { x = w.X, y = w.Y, z = w.Z }
 		end
 		local len = RaceTrack.length(track)
 		local prizes = Rules.racePrizes(Config)
