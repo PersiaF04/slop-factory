@@ -67,4 +67,35 @@ return function(t)
 		t.expect(card.Hits.Text == "Your hits 34 · crits 9", "hits: " .. card.Hits.Text)
 		t.expect(not card.Warn.Visible, "no warn paint in fight")
 	end)
+
+	t.test("crit ticks flash premium, stun dims; the burst card shows the split", function()
+		local api = mountBar({})
+		local hp = { left = 560, max = StormBreaker.hp(4) }
+		local gold = roblox.Color3.fromHex(Theme.base.premium)
+		api.render({ now = FIGHT_AT + 12, hp = hp, hits = 34, crits = 9 })
+		local card = api.root.Card
+		t.expect(card.Hits.TextColor3 ~= gold, "first paint isn't a tick")
+		api.render({ now = FIGHT_AT + 13, hp = hp, hits = 36, crits = 10 })
+		t.expect(card.Hits.TextColor3 == gold, "the crit tick paints gold")
+		api.render({ now = FIGHT_AT + 14, hp = hp, hits = 36, crits = 10 })
+		t.expect(card.Hits.TextColor3 ~= gold, "the flash lapses")
+		api.render({
+			now = FIGHT_AT + 15,
+			hp = hp,
+			hits = 36,
+			crits = 10,
+			stunUntil = FIGHT_AT + 16.5,
+		})
+		t.expect(card.Hits.Text == "Stunned!", "stun line")
+		t.expect(card.Track.Fill.BackgroundTransparency > 0.3, "the bar dims while stunned")
+		api.render({ now = FIGHT_AT + 17, hp = hp, hits = 36, crits = 10 })
+		t.expect(card.Track.Fill.BackgroundTransparency == 0, "stun lifts")
+		local orbs = StormBreaker.split(2, { me = 45, you = 30 }).me
+		api.render({ result = { rank = 3, players = 12, crits = 9, orbs = orbs } })
+		t.expect(card.Result.Visible and not card.Track.Visible, "card replaces the bar")
+		t.expect(
+			card.Result.Text == `#3 of 12 · 9 crits · +{orbs} orbs`,
+			"result: " .. card.Result.Text
+		)
+	end)
 end
