@@ -17,6 +17,8 @@ export type Deps = {
 	touch: (player: any) -> boolean, -- the player's on a touch device (the magnet)
 	currency: string, -- what a round pays in (Config.train.currency)
 	seed: () -> number, -- a fresh round seed
+	now: (() -> number)?, -- the clock claims use (workspace:GetServerTimeNow), else os.time
+	exit: ((player: any) -> ())?, -- moves a player out of the bowl when they leave
 }
 
 -- Where drop `d` is at `now` ({ x, y, z }) in a round that started at `t0`, or nil when it
@@ -113,12 +115,15 @@ function StarfallRound.new(deps: Deps)
 	end
 	function api.leave(player: any)
 		runs[player] = nil
+		if deps.exit then
+			deps.exit(player)
+		end
 	end
 	hub.register(StarfallRound.ID, {
 		stars = S.STARS,
 		again = function(player)
 			runs[player] = nil
-			api.start(player, os.time())
+			api.start(player, if deps.now then deps.now() else os.time())
 		end,
 		leave = api.leave,
 	})

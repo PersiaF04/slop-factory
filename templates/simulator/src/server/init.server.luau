@@ -2111,6 +2111,71 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 	return hub
 end)()
 
+-- Starfall Catch (#1807): Go lands on the Starfall Bowl's moon-gate pad and starts a round on
+-- the hub; the client draws drops from the seed and claims catches on MinigameCatch, which the
+-- round checks against the schedule and the player's position in bowl space.
+local starfall = (function()
+	local template = ReplicatedStorage:FindFirstChild("StarfallArena")
+	if not (template and template:FindFirstChild("Bowl") and Rules.minigames(Config).gust) then
+		return nil
+	end
+	local Arena = require(script.StarfallArena)
+	local bowl = Arena.build(
+		{ Vector3 = Vector3, CFrame = CFrame, Enum = Enum, Instance = Instance },
+		template.Bowl,
+		workspace
+	)
+	local pivot, clock = bowl:GetPivot(), function()
+		return workspace:GetServerTimeNow()
+	end
+	local round = require(script.StarfallRound).new({
+		Starfall = require(ReplicatedStorage.Simulator.Starfall),
+		hub = _minigameHub,
+		where = function(player)
+			local root = player.Character and player.Character.PrimaryPart
+			return if root then Arena.local_(pivot, root.Position) else nil
+		end,
+		touch = function(player)
+			return player:GetAttribute("Touch") == true
+		end,
+		currency = Config.train.currency,
+		seed = function()
+			return Random.new():NextInteger(1, 2 ^ 30)
+		end,
+		now = clock,
+		exit = function(player) -- back to the train pad on the plaza
+			local home = markers() and markers().cframe("TrainPad")
+			if home and player.Character then
+				player.Character:PivotTo(home + Vector3.new(0, 5, 0))
+			end
+		end,
+	})
+	remote("MinigameCatch", { "integer(1,999)" }, function(player, _, i)
+		round.claim(player, i, clock())
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		round.leave(player)
+	end)
+	task.spawn(function()
+		local back = bowl:GetPivot() * CFrame.new(table.unpack(Arena.SPAWN)) + Vector3.new(0, 4, 0)
+		while true do
+			round.tick(clock())
+			for _, player in Players:GetPlayers() do -- off the island mid-round: back on the spawn
+				local root = player.Character and player.Character.PrimaryPart
+				if
+					root
+					and _minigameHub.current(player)
+					and Arena.fell(Arena.local_(pivot, root.Position))
+				then
+					player.Character:PivotTo(back)
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+	return { start = round.start, now = clock }
+end)()
+
 -- Critter Defence (#1611): one shared run; DefenceServer wires the remotes and DefenceSync.
 if Rules.minigames(Config).defence then
 	require(script.DefenceServer).start({
@@ -2686,7 +2751,12 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		end,
 		places = { dune = Rules.eventPlaceId(Config, "dune"), afk = afkPlaceId },
 		teleport = teleport,
-		entered = tutorials.enter,
+		entered = function(player, id) -- a first entry's tutorial; Starfall starts its round
+			tutorials.enter(player, id)
+			if id == "gust" and starfall then
+				starfall.start(player, starfall.now())
+			end
+		end,
 	})
 	local reply = Instance.new("RemoteEvent") -- every Go's answer (#1756 C1): ok, or why not
 	reply.Name, reply.Parent = "GoReply", remotes
