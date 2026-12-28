@@ -20,6 +20,7 @@ Each Luau tool runs from the repo root through lune, and the two `.sh` scripts r
 | `tools/liveops` | Validates and writes a game's live config | [liveops.md](liveops.md) |
 | `tools/vendor.sh` | Fetches pinned third-party Luau into `vendor/` | [checks.md](checks.md#local-checks-and-third-party-code) |
 | `tools/ci-tools.sh` | Installs the pinned toolchain in CI | [checks.md](checks.md#local-checks-and-third-party-code) |
+| `tools/blender` | Headless Blender critter kit: shared palette, recipes, renders and the game FBX | [tools/blender/critters](../tools/blender/critters) |
 
 ## Generate
 
