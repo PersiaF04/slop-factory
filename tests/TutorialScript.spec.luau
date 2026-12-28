@@ -1,0 +1,72 @@
+-- TutorialScript (#1756 C4): every scripted step is short and known, and Tutorials walks a
+-- locked first run on the minigame's own events until the last one finishes it.
+local MinigameList = require("../templates/simulator/src/shared/MinigameList")
+local TutorialScript = require("../templates/simulator/src/shared/TutorialScript")
+local Tutorials = require("../templates/simulator/src/shared/Tutorials")
+
+return function(t)
+	t.test("every script is a real minigame with short, unique steps", function()
+		local ids = {}
+		for _, row in MinigameList.TEXT.rows do
+			ids[row[1]] = true
+		end
+		for id, steps in TutorialScript.STEPS do
+			t.expect(ids[id], `{id} is a MinigameList id`)
+			t.expect(#steps >= 2, `{id} has at least two steps`)
+			local seen = {}
+			for _, s in steps do
+				local words = select(2, string.gsub(s.text, "%S+", ""))
+				t.expect(words <= 8, `{id}.{s.id}: {words} words`)
+				t.expect(not seen[s.id] and type(s["until"]) == "string", `{id}.{s.id}`)
+				seen[s.id] = true
+			end
+			t.expect(steps[#steps]["until"] == "finish", `{id} ends on finish`)
+		end
+	end)
+
+	t.test("advance only moves on the current step's event", function()
+		t.expect(select(1, TutorialScript.advance("rings", 1, "finish")) == 1, "wrong event")
+		local i, done = TutorialScript.advance("rings", 1, "ring")
+		t.expect(i == 2 and not done, "on to step 2")
+		i, done = TutorialScript.advance("rings", 3, "finish")
+		t.expect(i == 4 and done, "the last event finishes")
+		t.expect(select(1, TutorialScript.advance("afk", 1, "x")) == 1, "no script, no move")
+	end)
+
+	t.test("a first entry walks the steps, publishes each, and saves on the last", function()
+		local save, pushes = { tutorials = {} }, {}
+		local api = Tutorials.new({
+			save = function()
+				return save
+			end,
+			push = function(_, payload)
+				table.insert(pushes, payload)
+			end,
+		})
+		t.expect(api.enter("p", "rings"), "a first entry is the tutorial")
+		t.expect(pushes[#pushes].step.id == "first" and pushes[#pushes].step.of == 3, "step 1 of 3")
+		t.expect(not api.advance("p", "rings", "finish"), "skipping ahead does nothing")
+		t.expect(not api.advance("p", "race", "start"), "another minigame's event does nothing")
+		t.expect(api.advance("p", "rings", "ring") and pushes[#pushes].step.index == 2, "step 2")
+		api.advance("p", "rings", "ring")
+		t.expect(not save.tutorials.rings, "not done until the last step")
+		t.expect(api.advance("p", "rings", "finish") and save.tutorials.rings, "saved on finish")
+		t.expect(pushes[#pushes].active == nil and pushes[#pushes].step == nil, "cleared")
+		t.expect(not api.enter("p", "rings"), "a done tutorial never locks again")
+	end)
+
+	t.test("leaving mid-run keeps it locked; the next entry starts from step 1", function()
+		local save = { tutorials = {} }
+		local api = Tutorials.new({
+			save = function()
+				return save
+			end,
+			push = function() end,
+		})
+		api.enter("p", "race")
+		api.advance("p", "race", "start")
+		api.leave("p")
+		t.expect(not save.tutorials.race, "still to do")
+		t.expect(api.enter("p", "race") and api.advance("p", "race", "start"), "restarts at 1")
+	end)
+end

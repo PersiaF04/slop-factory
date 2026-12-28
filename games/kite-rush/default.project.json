@@ -91,6 +91,7 @@
         "ToastStack": { "$path": "../../templates/simulator/src/shared/ToastStack.luau" },
         "Tour": { "$path": "../../templates/simulator/src/shared/Tour.luau" },
         "TrainPower": { "$path": "../../templates/simulator/src/shared/TrainPower.luau" },
+        "TutorialScript": { "$path": "../../templates/simulator/src/shared/TutorialScript.luau" },
         "Tutorials": { "$path": "../../templates/simulator/src/shared/Tutorials.luau" },
         "WelcomeBack": { "$path": "../../templates/simulator/src/shared/WelcomeBack.luau" },
         "WindTap": { "$path": "../../templates/simulator/src/shared/WindTap.luau" },
