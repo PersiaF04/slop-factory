@@ -6,7 +6,7 @@ local Card = require("../templates/simulator/src/client/ui/ResultCard")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local Session = require("../templates/simulator/src/shared/MinigameSession")
 
-local function rig(live: boolean)
+local function rig(live: boolean, extra: { [string]: any }?)
 	local r = { gained = {}, taps = {}, queues = 0 }
 	local motion = {
 		enabled = function()
@@ -55,6 +55,7 @@ local function rig(live: boolean)
 		end,
 		text = Session.RESULT_TEXT,
 		phone = true,
+		landscape = extra ~= nil and extra.landscape,
 	})
 	r.find = find
 	return r
@@ -132,5 +133,17 @@ return function(t)
 			"stamp and rank hidden"
 		)
 		t.expect(not r.find("Reward1").Visible and #r.gained == 0, "no chips, no flight")
+	end)
+	t.test("landscape splits stars + score left, the rest right", function()
+		local r = rig(true, { landscape = true })
+		t.expect(
+			r.find("Stars").Parent.Name == "Left" and r.find("ScoreRow").Parent.Name == "Left",
+			"stars and score in the left column"
+		)
+		t.expect(
+			r.find("Rewards").Parent.Name == "Right" and r.find("Buttons").Parent.Name == "Right",
+			"rewards and buttons in the right column"
+		)
+		t.expect(r.find("Split").Parent == r.find("Stars").Parent.Parent.Parent, "split mounts")
 	end)
 end
