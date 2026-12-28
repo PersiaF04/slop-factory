@@ -1,9 +1,11 @@
 --!strict
--- The Critter Defence arena (#1611 Part 3), code-built like RaidWorld: a floating island
--- east of the plaza with a 60-stud seam lane from the Torn Seam mouth to the Kite Anchor,
--- a join pad carrying a DefenceJoin prompt, and a parked pool of drone bodies the run
--- reuses. `rbx` is Roblox (or Lune's roblox); everything here is anchored parts.
-local DefenceRun = require("./DefenceRun") -- PATH is the run's; the world maps it
+-- The Critter Defence arena (#1611 redesign), code-built from DefenceLayout: a floating
+-- plateau whose build ground stands SINK over the channel every route walks, kerbs along
+-- it, the central hill, twelve build pads (a PadId attribute each), the Torn Seam where
+-- the routes start, the Kite Anchor where they end, a join pad carrying a DefenceJoin
+-- prompt and a parked pool of drone bodies the run reuses. Plateau-local (x, z) is
+-- SITE + local in the world. `rbx` is Roblox (or Lune's roblox); every part is anchored,
+-- and set dressing never collides, queries or touches.
 local DefenceLayout = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.DefenceLayout)
 	else require("../shared/DefenceLayout")
@@ -11,9 +13,11 @@ local DefenceLayout = if game
 local DefenceWorld = {}
 local L = DefenceLayout
 
--- A floating island past the plaza's east edge, low enough to read the hub from.
-DefenceWorld.SITE = { x = 110, y = 24, z = 0, size = 84 }
-DefenceWorld.SINK = 0.6 -- the redesign's channel floor sits this far under the build ground
+-- The plateau's centre on its build ground, past the plaza's east edge.
+DefenceWorld.SITE = { x = 160, y = 24, z = 0 }
+DefenceWorld.SINK = 0.6 -- the channel floor sits this far under the build ground
+DefenceWorld.PAD_RISE = 0.5 -- a build pad stands this far over the build ground
+DefenceWorld.JOIN = { x = -80, z = -66 } -- the join pad, plateau-local: north of the Seam
 DefenceWorld.POOL = 40 -- parked drone bodies; a wave never holds more alive at once
 DefenceWorld.PARK_Y = -15 -- studs under the island where returned bodies wait
 
@@ -35,10 +39,9 @@ DefenceWorld.HUES = {
 	leaf_glider = { 140, 220, 140 },
 }
 
--- The island's volume (its rim, the arch and the spool) centred over a candidate site.
+-- The plateau's volume (with the arch and the spool) centred over a candidate site.
 function DefenceWorld.box(rbx: any, x: number, y: number, z: number): (any, any)
-	local w = DefenceWorld.SITE.size + 6
-	return rbx.Vector3.new(x, y + 6, z), rbx.Vector3.new(w, 16, w)
+	return rbx.Vector3.new(x, y + 6, z), rbx.Vector3.new(L.SIZE.x + 6, 16, L.SIZE.z + 6)
 end
 
 -- Moves SITE off the map before build: a site inside a game's own ground (Kite Rush's hub
@@ -63,23 +66,6 @@ function DefenceWorld.place(rbx: any, blocked: (any, any) -> boolean, level: num
 		end
 	end
 	return false -- nowhere clear: keep the default
-end
-
-local function ends(rbx: any)
-	local s, v = DefenceWorld.SITE, rbx.Vector3.new
-	return v(s.x - DefenceRun.PATH / 2, s.y, s.z), v(s.x + DefenceRun.PATH / 2, s.y, s.z)
-end
-
--- The point `d` studs along the seam (0 at the mouth, PATH at the anchor).
-function DefenceWorld.lane(rbx: any, d: number): any
-	local mouth, anchor = ends(rbx)
-	return mouth + (anchor - mouth) * (d / DefenceRun.PATH)
-end
-
--- Where a tower stands beside the seam at `d` (alternating shoulders, 7 studs off-lane).
-function DefenceWorld.spot(rbx: any, d: number): any
-	return DefenceWorld.lane(rbx, d)
-		+ rbx.Vector3.new(0, 0, if math.floor(d / 8) % 2 == 0 then 7 else -7)
 end
 
 -- Plateau-local (x, z) to the world, `y` studs over the build ground.
@@ -189,57 +175,65 @@ local function part(rbx: any, parent: any, name: string, size: any, cf: any, rgb
 	return p
 end
 
--- The whole arena under one persistent model: island, ramp, seam, ends, pad, pool.
+-- Set dressing: seen, never stood on, hit or queried.
+local function decor(p: any): any
+	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+	return p
+end
+
+-- The whole arena under one persistent model: the channel slab, the build ground and its
+-- kerbs, the hill, the build pads, the Seam and the Anchor, ramp, join pad and pool.
 function DefenceWorld.build(rbx: any, parent: any, moved: boolean?)
 	local s, v, at = DefenceWorld.SITE, rbx.Vector3.new, rbx.CFrame.new
 	local arena = rbx.Instance.new("Model")
 	arena.Name, arena.Parent = "DefenceArena", parent
 	arena.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent
+	-- A box centred at plateau-local (x, z), `y` over the build ground.
+	local function slab(name: string, x: number, y: number, z: number, size: any, rgb: { number })
+		return part(rbx, arena, name, size, at(DefenceWorld.world(rbx, x, z, y)), rgb)
+	end
 
-	local mouth, anchor = ends(rbx)
-	local flat = rbx.CFrame.Angles(0, 0, math.rad(90)) -- a cylinder's round axis is X
-	local floor = part(
-		rbx,
-		arena,
-		"Floor",
-		v(2, s.size, s.size),
-		at(s.x, s.y - 1, s.z) * flat,
-		{ 96, 172, 84 }
-	)
-	floor.Shape = rbx.Enum.PartType.Cylinder
-	local rim = part(
-		rbx,
-		arena,
-		"Rim",
-		v(1, s.size + 6, s.size + 6),
-		at(s.x, s.y - 1.6, s.z) * flat,
-		{ 72, 148, 66 }
-	)
-	rim.Shape = rbx.Enum.PartType.Cylinder
-	-- The seam strip the drones march down, mouth arch to anchor spool.
-	local seam = part(
-		rbx,
-		arena,
-		"Seam",
-		v(DefenceRun.PATH, 0.4, 6),
-		at(s.x, s.y + 0.2, s.z),
-		{ 122, 106, 96 }
-	)
-	seam.Material = rbx.Enum.Material.Slate
-	local arch =
-		part(rbx, arena, "TornSeam", v(10, 12, 2), at(mouth.X, s.y + 5, mouth.Z), { 40, 36, 48 })
-	arch.Material = rbx.Enum.Material.Slate
-	local spool = part(
-		rbx,
-		arena,
-		"KiteAnchor",
-		v(10, 6, 6),
-		at(anchor.X, s.y + 4, anchor.Z) * flat,
-		{ 255, 212, 59 }
-	)
-	spool.Shape = rbx.Enum.PartType.Cylinder
+	local sink, flat = DefenceWorld.SINK, rbx.CFrame.Angles(0, 0, math.rad(90))
+	local channel = slab("Channel", 0, -sink - 1, 0, v(L.SIZE.x, 2, L.SIZE.z), { 92, 98, 120 })
+	channel.Material = rbx.Enum.Material.Slate
+	local plan = DefenceWorld.floor()
+	for _, g in plan.ground do
+		slab("Ground", g.x, -sink / 2, g.z, v(g.w, sink, g.d), { 96, 172, 84 }).Material =
+			rbx.Enum.Material.Grass
+	end
+	for _, k in plan.kerbs do
+		decor(slab("Kerb", k.x, 0.2, k.z, v(k.w, 0.4, k.d), { 232, 226, 200 }))
+	end
+	local h, lift, pads = L.HILL, DefenceWorld.PAD_RISE, {}
+	for i, tier in { { 2, 4, 2 * h.radius }, { 5.5, 3, 1.2 * h.radius } } do
+		local hill = slab(
+			if i == 1 then "Hill" else "HillTop",
+			h.x,
+			tier[1],
+			h.z,
+			v(tier[2], tier[3], tier[3]),
+			{ 110, 150, 80 }
+		)
+		hill.Shape, hill.CFrame = rbx.Enum.PartType.Cylinder, hill.CFrame * flat
+	end
+	for _, p in L.PADS do
+		pads[p.id] = slab(
+			`BuildPad{p.id}`,
+			p.x,
+			lift / 2,
+			p.z,
+			v(L.PAD_SIZE, lift, L.PAD_SIZE),
+			{ 230, 170, 110 }
+		)
+		pads[p.id]:SetAttribute("PadId", p.id)
+	end
+	local m, a = L.ROUTES.main[1], L.ROUTES.main[#L.ROUTES.main]
+	local arch = slab("TornSeam", m.x - 3, 6, m.z, v(2, 12, L.PATH_WIDTH + 2), { 40, 36, 48 })
+	decor(arch).Material = rbx.Enum.Material.Slate
+	local spool = decor(slab("KiteAnchor", a.x, 3, a.z, v(10, 6, 6), { 255, 212, 59 }))
+	spool.Shape, spool.CFrame = rbx.Enum.PartType.Cylinder, spool.CFrame * flat
 	-- The ramp up from the plaza's east edge and the join pad beside it.
-	local run, rise = s.x - s.size / 2 - 30, s.y
+	local run, rise = s.x - L.SIZE.x / 2 - 30, s.y
 	local ramp = part(
 		rbx,
 		arena,
@@ -251,14 +245,8 @@ function DefenceWorld.build(rbx: any, parent: any, moved: boolean?)
 	if moved then -- a moved island floats beside the map; Play → Go reaches its pad
 		ramp:Destroy()
 	end
-	local pad = part(
-		rbx,
-		arena,
-		"DefencePad",
-		v(10, 1, 10),
-		at(s.x - s.size / 2 + 8, s.y + 0.5, s.z + 12),
-		{ 77, 171, 247 }
-	)
+	local join = DefenceWorld.JOIN
+	local pad = slab("DefencePad", join.x, 0.5, join.z, v(10, 1, 10), { 77, 171, 247 })
 	pad.Material = rbx.Enum.Material.Glacier
 	local prompt = rbx.Instance.new("ProximityPrompt")
 	prompt.Name, prompt.Enabled, prompt.Parent = "DefenceJoin", false, pad -- the view enables it (#1104 style)
@@ -268,9 +256,18 @@ function DefenceWorld.build(rbx: any, parent: any, moved: boolean?)
 	local park = at(s.x, s.y + DefenceWorld.PARK_Y, s.z)
 	for i = 1, DefenceWorld.POOL do
 		local body = part(rbx, pool, `DefenceDrone{i}`, v(3, 3, 3), park, { 80, 80, 90 })
-		body.Shape = rbx.Enum.PartType.Ball
+		decor(body).Shape = rbx.Enum.PartType.Ball
 	end
-	return { arena = arena, pad = pad, mouth = mouth, anchor = anchor, pool = pool, park = park }
+	local mouth, anchor = DefenceWorld.point(rbx, "main", 0), DefenceWorld.point(rbx, "main", 1e9)
+	return {
+		arena = arena,
+		pad = pad,
+		pads = pads,
+		mouth = mouth,
+		anchor = anchor,
+		pool = pool,
+		park = park,
+	}
 end
 
 return DefenceWorld
