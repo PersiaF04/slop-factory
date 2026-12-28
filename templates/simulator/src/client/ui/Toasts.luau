@@ -92,9 +92,29 @@ function Toasts.new(env: Env, parent: any, order: { string })
 	end
 	local toasts = {}
 	-- Post `kind`'s toast (nil text clears it); `timed` marks a fresh event (it pulses on top).
+	-- A minigame session (#1761) hides the deck and holds new posts; they flush on clear.
+	local inGame = false
+	type Held = { kind: string, text: string?, colour: string?, timed: boolean? }
+	local queued = {} :: { Held }
 	function toasts.post(kind: string, text: string?, colour: string?, timed: boolean?)
+		if inGame then
+			if #queued < 12 then
+				table.insert(queued, { kind = kind, text = text, colour = colour, timed = timed })
+			end
+			return
+		end
 		if ToastStack.post(stack, kind, text, colour, timed) then
 			render(if timed then kind else nil)
+		end
+	end
+	function toasts.yield(active: boolean)
+		inGame = active
+		parent.Visible = not active
+		if not active then
+			for _, q in queued do
+				toasts.post(q.kind, q.text, q.colour, q.timed)
+			end
+			table.clear(queued)
 		end
 	end
 	-- A timed toast's end: clear `kind` only while it still shows `text`.

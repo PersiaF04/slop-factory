@@ -68,10 +68,12 @@ local function label(rbx: any, o: Opts, parent: any, name: string, at: any, size
 	return text
 end
 function MinigameCard.new(env: { rbx: any }, o: Opts)
-	local rbx, hex, s = env.rbx, env.rbx.Color3.fromHex, env.rbx.UDim2.fromScale
+	local rbx, hex = env.rbx, env.rbx.Color3.fromHex
+	local UDim2, Vector2 = rbx.UDim2, rbx.Vector2
+	local s = UDim2.fromScale
 	local root = make(rbx, "Frame", {
 		Name = "MinigameCard",
-		Size = rbx.UDim2.fromOffset(370, 430),
+		Size = UDim2.fromOffset(370, 430), -- device-check: ignore (px card; fit() sizes it to the screen)
 		BackgroundColor3 = hex(MinigameCard.SKY),
 	}, nil)
 	make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0, 18) }, root)
@@ -116,13 +118,14 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 	make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, chip)
 	local play = make(rbx, "TextButton", {
 		Name = "Play",
-		Position = rbx.UDim2.new(0.52, 0, 0.77, 0), -- device-check: ignore (Play button in the card)
+		Position = UDim2.new(0.52, 0, 0.77, 0), -- device-check: ignore (Play button in the card)
 		Size = s(0.44, 0.19), -- above the 44 pt touch floor
 		BackgroundColor3 = hex(MinigameCard.PLAY),
 		AutoButtonColor = true,
 		Text = "",
 	}, body)
 	make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0, 14) }, play)
+	make(rbx, "UISizeConstraint", { MinSize = Vector2.new(44, 44) }, play) -- the touch floor
 	local go = label(rbx, o, play, "Label", s(0.1, 0.1), s(0.8, 0.8), 30)
 	go.TextXAlignment, go.Text = rbx.Enum.TextXAlignment.Center, MinigameCard.TEXT.play
 	local weekly = make(rbx, "Frame", {
@@ -150,9 +153,9 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 			gutter = 0.09
 			local medal = make(rbx, "Frame", {
 				Name = "Medal",
-				AnchorPoint = rbx.Vector2.new(0, 0.5),
+				AnchorPoint = Vector2.new(0, 0.5),
 				Position = s(0.02, 0.5), -- device-check: ignore (inside the row's left gutter)
-				Size = rbx.UDim2.fromOffset(12, 12), -- device-check: ignore (the dot's px size)
+				Size = UDim2.fromOffset(12, 12), -- device-check: ignore (the dot's px size)
 				BackgroundColor3 = hex(MinigameCard.MEDALS[i]),
 			}, row)
 			make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, medal)
@@ -179,9 +182,9 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 	-- The minigame's medallion rides the card's top edge like a sticker.
 	local iconBox = make(rbx, "Frame", {
 		Name = "Icon",
-		AnchorPoint = rbx.Vector2.new(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = s(0.5, 0), -- device-check: ignore (on the card's top edge)
-		Size = rbx.UDim2.fromOffset(56, 56), -- device-check: ignore (the medallion's px size)
+		Size = UDim2.fromOffset(56, 56), -- device-check: ignore (the medallion's px size)
 		BackgroundTransparency = 1,
 		Visible = false,
 	}, root)
@@ -238,11 +241,11 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 	-- Stacked on a portrait phone; the board moves beside the body once there's room.
 	function card.fit(w: number, h: number)
 		if w > MinigameCard.WIDE then
-			root.Size = rbx.UDim2.fromOffset(math.min(560, w - 24), math.min(350, h - 24))
+			root.Size = UDim2.fromOffset(math.min(560, w - 24), math.min(350, h - 24)) -- device-check: ignore (screen fit)
 			body.Size = s(0.55, 1)
 			weekly.Position, weekly.Size = s(0.56, 0.04), s(0.41, 0.92) -- device-check: ignore (card fit)
 		else
-			root.Size = rbx.UDim2.fromOffset(math.min(370, w - 24), math.min(430, h - 24))
+			root.Size = UDim2.fromOffset(math.min(370, w - 24), math.min(430, h - 24)) -- device-check: ignore (screen fit)
 			body.Size = s(1, 0.58)
 			weekly.Position, weekly.Size = s(0.03, 0.6), s(0.94, 0.38) -- device-check: ignore (card fit)
 		end
