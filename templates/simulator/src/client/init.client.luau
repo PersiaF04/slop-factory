@@ -208,6 +208,7 @@ local env = {
 	access = nil :: any, -- the Settings card and its Effects row, mounted below (#1146)
 	effectsRow = nil :: any,
 	settingsPanel = nil :: any, -- the Settings card's sliders and reset action (#1567)
+	raceFlying = nil :: any, -- RaceFly's armed read: sky cards hold while the tube runs (#1902)
 	rarityCue = nil :: any, -- client/ui/RarityCue: colour-blind rarity patterns and icons (#1196)
 	textSizer = nil :: any, -- client/ui/TextSizer: the Text size setting on every label (#1196)
 	kiteRows = nil :: any, -- client/ui/KiteRows: the kite views in the Settings card (#1170)
@@ -294,6 +295,10 @@ game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition
 		Fit.apply(card, Slots.zoneCard)
 	end,
 	position = function()
+		-- The race tube crosses altitude bands; no zone card may play mid-run (#1902 R4).
+		if env.raceFlying and env.raceFlying() then
+			return nil
+		end
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		return root and root.Position
 	end,

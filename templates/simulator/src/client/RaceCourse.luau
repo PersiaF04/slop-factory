@@ -21,8 +21,8 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 	-- The world's tube: the server's transform of the track's {x,y,z} spline points.
 	local track = table.clone(RaceTracks[1])
 	track.points = {}
-	-- World.race's start offset, yawed to run away from the plaza (#1902 round 3).
-	local origin = pad.CFrame * rbx.CFrame.Angles(0, math.pi, 0) * rbx.CFrame.new(40, 60, 0)
+	-- RaceTrack.origin: the one transform the server, the flyer and this share (#1902).
+	local origin = S.origin(pad, rbx.CFrame)
 	for i, p in RaceTracks[1].points do
 		local w = origin * v(p.x, p.y, p.z)
 		track.points[i] = { x = w.X, y = w.Y, z = w.Z }

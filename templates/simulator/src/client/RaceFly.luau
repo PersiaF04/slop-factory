@@ -22,12 +22,17 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	local player = Players.LocalPlayer
 	-- The world's tube: the server's transform of the track's spline points into Vector3s.
 	local track: { Vector3 } = {}
-	-- World.race's start offset, yawed to run away from the plaza (#1902 round 3).
-	local origin = pad.CFrame * CFrame.Angles(0, math.pi, 0) * CFrame.new(40, 60, 0)
+	-- RaceTrack.origin: the one transform the server, the course and this share (#1902).
+	local origin = S.origin(pad, CFrame)
 	for i, p in RaceTracks[1].points do
 		track[i] = origin * Vector3.new(p.x, p.y, p.z)
 	end
 	local armed, live = false, false
+	-- While armed the tube ride crosses altitude bands — ZoneTransition's position read
+	-- yields nil so no zone card plays mid-run (#1902 round 4).
+	_env.raceFlying = function()
+		return armed
+	end
 	local yaw, pitch = 0, 0
 	local pos: Vector3?, base: CFrame? = nil, nil
 	local held = { left = 0, right = 0, up = 0, down = 0 }

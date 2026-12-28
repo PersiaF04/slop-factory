@@ -19,6 +19,14 @@ RaceTrack.CHECKPOINTS = 12 -- per lap, evenly along the spline
 export type P = { x: number, y: number, z: number }
 export type Track = { id: string, name: string, unlock: number, radius: number, points: { P } }
 
+-- The course's world frame off the pad: 40 studs out and 60 up, yawed 180° so the loop
+-- runs away from the plaza (its east-edge obby stairs clipped leg 1, #1902 round 3/4).
+-- RaceFly flies it, RaceCourse draws it and the server scores it — one helper so the
+-- three can never disagree. `cf` is CFrame (injected: global in game, roblox in specs).
+function RaceTrack.origin(pad: any, cf: any): any
+	return pad.CFrame * cf.Angles(0, math.pi, 0) * cf.new(40, 60, 0)
+end
+
 -- The tracks a race level has opened, from a track list (shared/RaceTracks holds the six).
 function RaceTrack.unlocked(tracks: { Track }, level: number): { string }
 	local out = {}

@@ -1,5 +1,7 @@
 -- Kite Race tracks (#1756 R1): the spline, checkpoints in order, race order, boost and draft.
 local R = require("../templates/simulator/src/shared/RaceTrack")
+local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
 
 local function p(x, y, z)
 	return { x = x, y = y, z = z }
@@ -68,6 +70,39 @@ return function(t)
 				math.abs(R.speed(true, 2) - R.BOOST.speed * (1 + R.DRAFT)) < 1e-9,
 				"boost and draft stack"
 			)
+		end
+	)
+
+	t.test(
+		"origin: one transform maps checkpoint 1 for course, flyer and server (#1902 R4)",
+		function()
+			local cf = roblox.CFrame
+			-- World.race's pad: identity rotation at the plaza's west edge.
+			local pad = { CFrame = cf.new(-42, 0.5, 0) }
+			local origin = R.origin(pad, cf)
+			local v = roblox.Vector3.new
+			-- u=0 is the spline's first point; the yawed mouth sits 40 out and 60 up.
+			local w = origin * v(0, 40, 0)
+			t.expect(
+				math.abs(w.X - -82) < 1e-4 and math.abs(w.Y - 100.5) < 1e-4 and math.abs(w.Z) < 1e-4,
+				`checkpoint 1 lands west of the pad ({w.X}, {w.Y}, {w.Z})`
+			)
+			local ahead = origin * v(100, 40, 0)
+			t.expect(ahead.X < -140, "track +x runs away from the plaza, not over the obby stairs")
+			-- The three rebuild sites call the one helper, so they can never disagree.
+			for _, path in
+				{
+					"templates/simulator/src/client/RaceCourse.luau",
+					"templates/simulator/src/client/RaceFly.luau",
+					"templates/simulator/src/server/World.luau",
+				}
+			do
+				local src = fs.readFile(path)
+				t.expect(
+					src:match("%.origin%(pad") ~= nil,
+					`{path} builds the course off RaceTrack.origin`
+				)
+			end
 		end
 	)
 end

@@ -65,12 +65,13 @@ function Device.read(fps: number?): Info
 	local camera = workspace.CurrentCamera
 	local size = if camera then camera.ViewportSize else Vector2.new(1920, 1080)
 	-- PreferredInput names the mode in use: TouchEnabled is capability, and a laptop
-	-- with a touchscreen still wants its key glyphs (#1902).
-	local pi = (Enum :: any).PreferredInput
+	-- with a touchscreen still wants its key glyphs (#1902). Name-matched, not Enum
+	-- equality, so a missing enum member can't misread Touch (#1902 round 4).
 	local mode = (input :: any).PreferredInput
-	local preferred = if pi and mode == pi.Touch
+	local name = if mode then (mode :: any).Name else nil
+	local preferred = if name == "Touch"
 		then "touch"
-		elseif pi and mode == pi.Gamepad then "gamepad"
+		elseif name == "Gamepad" or name == "MicroGamepad" then "gamepad"
 		else "keyboard"
 	return Device.classify({
 		touch = input.TouchEnabled,
