@@ -85,18 +85,30 @@ return function(t)
 		t.expect(
 			step(1).BackgroundColor3 == hex(Theme.base.accent)
 				and step(1).Tick1.Visible
-				and step(1).Tick2.Visible,
-			"shields done and ticked"
+				and step(1).Tick2.Visible
+				and not step(1):FindFirstChildOfClass("TextLabel").Visible,
+			"shields done: the tick takes the word's place"
 		)
 		t.expect(step(2).BackgroundColor3 == hex(Theme.base.paper), "gears lit")
 		t.expect(
 			gears.Visible and not root:FindFirstChild("Track", true).Visible,
 			"the gauges over the track"
 		)
+		local g2 = gears.Gauge2
 		t.expect(
-			gears.Gauge2:FindFirstChildOfClass("TextLabel").Text == "1/3"
+			g2:FindFirstChildOfClass("TextLabel").Text == "1/3"
 				and gears.Gauge3:FindFirstChildOfClass("TextLabel").Text == "0/3",
 			"each cannon's cores"
+		)
+		t.expect(
+			g2:FindFirstChildOfClass("TextLabel").TextColor3
+				== hex(Theme.textOn(Theme.base, "paper")),
+			"the count is ink on paper, not on the fill"
+		)
+		t.expect(
+			g2.Track:FindFirstChildOfClass("UIPadding").PaddingLeft.Offset == 2
+				and g2.Track:FindFirstChildOfClass("Frame").Position.X.Offset == 0,
+			"the fill sits 2 px inside its ink track"
 		)
 		local words = {}
 		for _, g in carry:GetDescendants() do
@@ -119,12 +131,20 @@ return function(t)
 		})
 		local track = root:FindFirstChild("Track", true)
 		t.expect(
-			track.Visible and not gears.Visible and not carry.Visible and bar.party.Visible,
-			"the track and the party are back for the core"
+			track.Visible and not gears.Visible and not carry.Visible and not bar.party.Visible,
+			"the track is back; the party strip lends its zone to the dive chip"
 		)
 		t.expect(text(root, "Core 40/60") ~= nil, "the core's HP in the track")
+		local prompt = root:FindFirstChild("Prompt", true)
+		t.expect(
+			prompt and prompt.Visible and prompt.BackgroundColor3 == hex(Theme.base.accent),
+			"the dive prompt is an accent chip at the card's foot"
+		)
 		local dive = text(root, Hud.TEXT.dive)
-		t.expect(dive ~= nil and dive.Visible, "the dive prompt")
+		t.expect(
+			dive ~= nil and dive.TextColor3 == hex(Theme.textOn(Theme.base, "accent")),
+			"ink on accent, never accent on paper"
+		)
 		for _, g in track:GetChildren() do
 			if g:IsA("GuiObject") and g.ZIndex == 4 then
 				t.expect(not g.Visible, "the seams belong to the shields")
@@ -157,8 +177,22 @@ return function(t)
 		a = 90
 		gears(0)
 		t.expect(not left.Visible, "no beam reaches 90 deg within a second")
+		bar.set({ -- a server-published bearing beats the client's computed one
+			phase = "on",
+			left = 60,
+			total = 11,
+			step = "gears",
+			players = 4,
+			angle = 40,
+			stepT = 0,
+			gears = { loaded = { 0, 0, 0 } },
+		})
+		t.expect(left.Visible, "state.angle is used when the server sends it")
 		bar.set({ phase = "on", left = 60, total = 11, step = "core", players = 4 })
 		t.expect(not left.Visible, "the arcs are a gears-thing")
+		a = nil :: any -- no bearing (off the deck): nothing warns
+		gears(0)
+		t.expect(not left.Visible and not right.Visible, "no bearing, no arc")
 		bar.set(nil)
 		t.expect(not left.Visible and not right.Visible and not root.Visible, "nil hides all")
 	end)

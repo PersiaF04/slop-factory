@@ -68,12 +68,13 @@ function RaidBar.mount(d: any)
 			Text = Hud.TEXT.steps[phase],
 			TextColor3 = hex(Theme.textOn(tokens, "kraft")),
 		}, chip)
-		-- a hand-drawn tick: two ink strokes, shown once the phase is behind the raid
+		-- a hand-drawn tick: two ink strokes centred on the chip, replacing the word once
+		-- the phase is behind the raid (the 14 pt word fills the chip; they can't share it)
 		local t1 = new("Frame", {
 			Name = "Tick1",
 			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0, 5, 0.5, 1), -- device-check: ignore (a tick stroke in the chip)
-			Size = UDim2.fromScale(0.16, 0.1),
+			Position = UDim2.fromScale(0.41, 0.55), -- device-check: ignore (a tick stroke in the chip)
+			Size = UDim2.fromScale(0.2, 0.14),
 			Rotation = 40,
 			BackgroundColor3 = hex(tokens.ink),
 			BorderSizePixel = 0,
@@ -82,8 +83,8 @@ function RaidBar.mount(d: any)
 		local t2 = new("Frame", {
 			Name = "Tick2",
 			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0, 9, 0.5, -1), -- device-check: ignore (a tick stroke in the chip)
-			Size = UDim2.fromScale(0.22, 0.1),
+			Position = UDim2.fromScale(0.59, 0.47), -- device-check: ignore (a tick stroke in the chip)
+			Size = UDim2.fromScale(0.32, 0.14),
 			Rotation = -50,
 			BackgroundColor3 = hex(tokens.ink),
 			BorderSizePixel = 0,
@@ -157,47 +158,76 @@ function RaidBar.mount(d: any)
 		text("label", { Size = UDim2.fromScale(1, 1), TextColor3 = hex(tokens.chalk) }, track)
 	count.ZIndex = 6
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, count)
-	local prompt = text("label", {
-		Position = UDim2.fromScale(0, 0.66), -- device-check: ignore (a line inside the progress block)
-		Size = UDim2.fromScale(1, 0.34),
-		Text = Hud.TEXT.dive,
-		TextColor3 = hex(tokens.accent),
-		Visible = false,
-	}, progress)
-	-- the gears' cannon gauges: one mini-track per cannon, its cores counted inside
+	-- the gears' cannon gauges: a paper cell each — "n/3" in ink on the paper, the fill an
+	-- accent bar inset 2 px inside a small ink track (never a sliver against the cell's edge)
 	local gears = new("Frame", {
 		Name = "Gears",
-		Size = UDim2.fromScale(1, 0.62),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Visible = false,
 	}, progress)
+	local stacked = d.stacked == true
 	local gauges = {}
 	for c = 1, phases.CANNONS do
 		local g = new("Frame", {
 			Name = `Gauge{c}`,
 			Position = UDim2.fromScale((c - 1) * 0.34, 0), -- device-check: ignore (a gauge in the row)
 			Size = UDim2.fromScale(0.32, 1),
-			BackgroundColor3 = hex(tokens.ink),
-			ClipsDescendants = true,
+			BackgroundColor3 = hex(tokens.paper),
 		}, gears)
 		round(g, Theme.radius.small, Theme.stroke.hairline)
-		local gfill =
-			new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = hex(tokens.accent) }, g)
-		round(gfill, Theme.radius.small)
-		local gtext = text(
-			"label",
-			{ Size = UDim2.fromScale(1, 1), TextColor3 = hex(tokens.chalk), ZIndex = 7 },
-			g
+		local gtext = text("label", {
+			Position = UDim2.fromScale(if stacked then 0 else 0.04, 0), -- device-check: ignore (the count in the cell)
+			Size = if stacked then UDim2.fromScale(1, 0.56) else UDim2.fromScale(0.38, 1),
+			TextColor3 = hex(Theme.textOn(tokens, "paper")),
+		}, g)
+		local gtrack = new("Frame", {
+			Name = "Track",
+			Position = if stacked
+				then UDim2.fromScale(0.07, 0.66) -- device-check: ignore (the track under the count)
+				else UDim2.fromScale(0.46, 0.34), -- device-check: ignore (the track beside the count)
+			Size = if stacked then UDim2.fromScale(0.86, 0.28) else UDim2.fromScale(0.5, 0.32),
+			BackgroundColor3 = hex(tokens.ink),
+			ClipsDescendants = true,
+		}, g)
+		round(gtrack, Theme.radius.small)
+		local inset = new("UIPadding", {}, gtrack) -- the fill's 2 px margin on every side
+		for _, side in { "Left", "Right", "Top", "Bottom" } do
+			inset["Padding" .. side] = rbx.UDim.new(0, 2)
+		end
+		local gfill = new(
+			"Frame",
+			{ Size = UDim2.fromScale(0, 1), BackgroundColor3 = hex(tokens.accent) },
+			gtrack
 		)
-		new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, gtext)
+		round(gfill, Theme.radius.small)
 		gauges[c] = { fill = gfill, text = gtext }
 	end
-	-- Row 3: the party's strip, filled by client/ui/RaidParty; it steps aside for the carry banner.
+	-- Row 3: the party's strip, filled by client/ui/RaidParty; it steps aside for the carry
+	-- banner and for the core's dive chip (each phase's one urgent thing takes the zone).
 	local party = new("Frame", {
 		Position = UDim2.fromScale(0, 0.73), -- device-check: ignore (a row inside the slot-placed card)
 		Size = UDim2.fromScale(1, 0.27),
 		BackgroundTransparency = 1,
 	}, card)
+	-- the dive prompt: an accent chip at the card's foot, ink text — accent-on-paper failed
+	-- contrast, and a floating line left the card's bottom third dead while it ran
+	local prompt = new("Frame", {
+		Name = "Prompt",
+		AnchorPoint = rbx.Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.73), -- device-check: ignore (the chip over the strip)
+		Size = UDim2.new(0.92, 0, 0, 30),
+		BackgroundColor3 = hex(tokens.accent),
+		Visible = false,
+		ZIndex = 7,
+	}, card)
+	round(prompt, Theme.radius.small, Theme.stroke.regular)
+	text("label", {
+		Size = UDim2.fromScale(1, 1),
+		Text = Hud.TEXT.dive,
+		TextColor3 = hex(Theme.textOn(tokens, "accent")),
+		ZIndex = 8,
+	}, prompt)
 	-- the carry banner: an accent chip over the party strip while a core is in hand — hauling it
 	-- is the only thing that matters, and it costs walk speed, so the banner says both lines.
 	local carry = new("Frame", {
@@ -244,10 +274,14 @@ function RaidBar.mount(d: any)
 	-- on the raider is no warning, and none arrives later. The beam chasing the angle sweeps in
 	-- from behind it — the left rim; a steeper offset (a raider running into one) reads right.
 	local function warnSide(state: any): string?
-		if not d.angle or state.step ~= "gears" then
+		if state.step ~= "gears" then
 			return nil
 		end
-		local a, players = d.angle(), state.players or 1
+		local a = state.angle or (d.angle and d.angle())
+		if type(a) ~= "number" then
+			return nil -- no bearing yet (off the deck, or the fortress isn't streamed in)
+		end
+		local players = state.players or 1
 		local t = if state.stepAt
 			then (if d.now then d.now() else 0) - state.stepAt
 			else state.stepT or 0
@@ -304,6 +338,7 @@ function RaidBar.mount(d: any)
 			for _, t in s.tick do
 				t.Visible = done
 			end
+			s.name.Visible = not done -- a done step's tick takes the word's place
 			s.edge.Transparency = if lit then 0 else 1
 			s.name.TextTransparency = if i > cur then 0.45 else 0
 			local tone = if done then "accent" elseif lit then "paper" else "kraft"
@@ -311,7 +346,6 @@ function RaidBar.mount(d: any)
 			s.name.TextColor3 = hex(Theme.textOn(tokens, tone))
 		end
 		track.Visible, gears.Visible = step ~= "gears", step == "gears"
-		track.Size = UDim2.fromScale(1, if step == "core" then 0.62 else 1)
 		prompt.Visible = step == "core"
 		if step == "gears" then
 			local g, need = state.gears or {}, phases.cores(state.players or 1)
@@ -341,7 +375,8 @@ function RaidBar.mount(d: any)
 			end
 		end
 		local carrying = step == "gears" and state.gears ~= nil and state.gears.carrying == true
-		carry.Visible, party.Visible = carrying, not carrying
+		carry.Visible = carrying
+		party.Visible = not carrying and step ~= "core" -- the dive chip borrows the strip too
 		last = state -- before the clock tick, so warnSide sees this sync, not the last one
 		bar.clock(state.left or 0)
 	end

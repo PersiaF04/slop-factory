@@ -67,12 +67,13 @@ function RaidCard.mount(d: any)
 	local practiceText = line("label", 0.5, practice)
 	practiceText.Text = Hud.TEXT.practice
 	local body = line("number", 0.38, card)
-	-- the MVP rows: one per phase — its medallion, the MVP's name, their stat in its measure
+	-- the MVP rows: one per phase — its medallion, the MVP's name, their stat in its
+	-- measure (number first, the number role, on one line)
 	local rows = {}
 	for i = 1, 3 do
 		local row = new("Frame", {
 			AnchorPoint = mid,
-			Position = UDim2.fromScale(0.5, 0.48 + i * 0.105), -- device-check: ignore (a row in the card)
+			Position = UDim2.fromScale(0.5, 0.375 + i * 0.105), -- device-check: ignore (a row in the card)
 			Size = UDim2.fromScale(0.9, 0.095),
 			BackgroundTransparency = 1,
 			Visible = false,
@@ -91,12 +92,13 @@ function RaidCard.mount(d: any)
 			BackgroundTransparency = 1,
 		}, row)
 		local name = line("label", 0.5, row)
-		name.Position = UDim2.fromScale(0.44, 0.5) -- device-check: ignore (the MVP's name)
-		name.Size = UDim2.fromScale(0.42, 1)
+		name.Position = UDim2.fromScale(0.36, 0.5) -- device-check: ignore (the MVP's name)
+		name.Size = UDim2.fromScale(0.32, 1)
 		name.TextXAlignment = rbx.Enum.TextXAlignment.Left
-		local stat = line("label", 0.5, row)
-		stat.Position = UDim2.fromScale(0.85, 0.5) -- device-check: ignore (the MVP's stat)
-		stat.Size = UDim2.fromScale(0.28, 1)
+		local stat = line("number", 0.5, row)
+		stat.Position = UDim2.fromScale(0.75, 0.5) -- device-check: ignore (the MVP's stat)
+		stat.Size = UDim2.fromScale(0.46, 1)
+		stat.TextWrapped = false -- "212 taps" is one line, never wrapped
 		stat.TextXAlignment = rbx.Enum.TextXAlignment.Right
 		rows[i] = {
 			frame = row,
@@ -109,7 +111,7 @@ function RaidCard.mount(d: any)
 	end
 	local ok = paper("accent", {
 		Size = UDim2.new(0.5, 0, 0, 48), -- a 44 pt touch target at least
-		Position = UDim2.fromScale(0.5, 0.9), -- device-check: ignore (the button's row)
+		Position = UDim2.fromScale(0.5, 0.83), -- device-check: ignore (12 px clear of the rows)
 		Text = Hud.TEXT.ok,
 		FontFace = Theme.font("label", rbx.Font, rbx.Enum),
 		TextSize = Theme.size("label", d.phone),
@@ -165,10 +167,9 @@ function RaidCard.mount(d: any)
 			if m and m ~= row.shown then
 				if row.shown == nil or row.shown.phase ~= m.phase then
 					row.icon:ClearAllChildren() -- a different phase: retire the old medallion
-					local icon = d.icon and d.icon(m.phase)
+					local icon = d.icon and d.icon(row.icon, m.phase)
 					if icon then
 						icon.Size = UDim2.fromScale(1, 1)
-						icon.Parent = row.icon
 					end
 				end
 				row.name.Text, row.stat.Text = m.name, m.stat

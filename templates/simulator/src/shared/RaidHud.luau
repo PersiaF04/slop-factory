@@ -10,7 +10,7 @@ local RaidHud = {}
 
 -- Player-facing strings (a string table, never a literal in a client).
 RaidHud.TEXT = table.freeze({
-	boss = "The Iron Sovereign",
+	boss = "Sovereign",
 	clock = "%d:%02d",
 	shields = "%d/%d",
 	you = "You",
@@ -28,7 +28,7 @@ RaidHud.TEXT = table.freeze({
 	slow = "Slow while carrying",
 	core = "Core %d/%d",
 	dive = "Dive through the rings!",
-	most = "Most %s %d",
+	stat = "%d %s", -- a phase MVP's count worded by its measure: "212 taps"
 	measure = table.freeze({ taps = "taps", cores = "cores", damage = "damage" }),
 	practice = "Practice",
 })
@@ -98,7 +98,7 @@ function RaidHud.party(top: { Member }?, me: Me?): { Row }
 end
 
 -- The end card's MVP rows (#1756 A3): `state.mvps[phase] = { name, stat, me }` from the server
--- shaped in phase order, the stat worded by the phase's own measure ("Most taps 212").
+-- shaped in phase order, the stat worded by the phase's own measure, number first ("212 taps").
 export type MvpRow = { phase: string, name: string, stat: string, me: boolean }
 
 function RaidHud.mvps(state: any, phases: any): { MvpRow }
@@ -110,9 +110,9 @@ function RaidHud.mvps(state: any, phases: any): { MvpRow }
 				phase = phase,
 				name = m.name or "?",
 				stat = string.format(
-					RaidHud.TEXT.most,
-					RaidHud.TEXT.measure[phases.MEASURE[phase]],
-					m.stat or 0
+					RaidHud.TEXT.stat,
+					m.stat or 0,
+					RaidHud.TEXT.measure[phases.MEASURE[phase]]
 				),
 				me = m.me == true,
 			})

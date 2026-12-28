@@ -21,9 +21,10 @@ local function mount()
 		{ apply = function() end }, {}, roblox.Instance.new("Frame"), true
 	d.fx, d.win, d.fmt = {}, 2500, tostring -- gated: no confetti, so no FxPool lease
 	d.phases = require("../templates/simulator/src/shared/RaidPhases")
-	d.icon = function(phase: string) -- a named stub for the phase medallion
+	d.icon = function(parent: any, phase: string) -- a named stub for the phase medallion
 		local icon = roblox.Instance.new("Frame")
 		icon.Name = `Icon{phase}`
+		icon.Parent = parent
 		return icon
 	end
 	d.delay = function(_, fn)
@@ -87,9 +88,14 @@ return function(t)
 			},
 		}))
 		local text = texts(root, t)
-		t.expect(text.Ann and text["Most taps 212"], "the shields MVP in taps")
-		t.expect(text.Bo and text["Most cores 9"], "the gears MVP in cores")
-		t.expect(text.Cy and text["Most damage 640"], "the core MVP in damage")
+		t.expect(text.Ann and text["212 taps"], "the shields MVP in taps")
+		t.expect(text.Bo and text["9 cores"], "the gears MVP in cores")
+		t.expect(text.Cy and text["640 damage"], "the core MVP in damage")
+		t.expect(
+			text["212 taps"].TextSize == Theme.size("number", true)
+				and not text["212 taps"].TextWrapped,
+			"the stat rides the number role on one line"
+		)
 		local wash = function(row: any)
 			for _, g in row:GetChildren() do
 				if g:IsA("Frame") and g.BackgroundColor3 == hex(Theme.base.premium) then

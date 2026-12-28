@@ -70,10 +70,10 @@ return function(t)
 				"phase order, your flag"
 			)
 			t.expect(
-				rows[1].stat == "Most taps 212"
-					and rows[2].stat == "Most cores 9"
-					and rows[3].stat == "Most damage 640",
-				"each measure worded"
+				rows[1].stat == "212 taps"
+					and rows[2].stat == "9 cores"
+					and rows[3].stat == "640 damage",
+				"each measure worded, number first"
 			)
 			t.expect(#RaidHud.mvps({ mvps = {} }, Phases) == 0, "no MVPs, no rows")
 			local won = RaidHud.card(

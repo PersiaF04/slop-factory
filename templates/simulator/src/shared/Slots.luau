@@ -77,7 +77,7 @@ toast.text[2], toast.overlay, toast.group = 2, true, "front"
 -- name and clock, the phase's progress, a 2x2 party grid) under the goal line between the
 -- side columns, and the victory / defeat card with its MVP rows centred. Both only show
 -- around a raid, so they draw over the HUD as front overlays.
-local raidBoss = slot(0.4, 0.24, 0.5, 0.8, 0.5, 1, 24) -- "Dive through the rings!"
+local raidBoss = slot(0.5, 0.24, 0.5, 0.8, 0.5, 1, 24) -- "Dive through the rings!"
 raidBoss.text[2], raidBoss.overlay, raidBoss.group = 4, true, "front"
 local raidCard = slot(0.62, 0.46, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap a shield pad to join"
 raidCard.text[2], raidCard.overlay, raidCard.group = 6, true, "front"
