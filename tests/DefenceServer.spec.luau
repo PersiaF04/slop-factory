@@ -1,6 +1,9 @@
 -- Critter Defence wiring (#1611 Part 2d): the uid's tower row comes from the save, not
 -- the client — species key, plate level and the collection rarity bonus.
+local DefenceRun = require("../templates/simulator/src/server/DefenceRun")
 local DefenceServer = require("../templates/simulator/src/server/DefenceServer")
+local Defence = require("../templates/simulator/src/shared/Defence")
+local Tutorials = require("../templates/simulator/src/shared/Tutorials")
 
 local COLLECTION = { byId = { gale_moth = { bonus = 0.5 }, duck = { bonus = 0.1 } } }
 
@@ -16,5 +19,42 @@ return function(t)
 		local id = DefenceServer.critter({ id = "duck" }, COLLECTION)
 		t.expect(id == nil, "a duck holds no tower")
 		t.expect(DefenceServer.critter(nil, COLLECTION) == nil, "no item")
+	end)
+	t.test("a solo run pays through the economy and finishes the Defence tutorial", function()
+		local save, paid = { tutorials = {} }, {}
+		local tutorials = Tutorials.new({
+			save = function()
+				return save
+			end,
+			push = function() end,
+		})
+		local ctx = {
+			saves = {
+				get = function()
+					return save
+				end,
+			},
+			economy = {
+				apply = function(_, _, _, grant)
+					table.insert(paid, grant)
+				end,
+			},
+			tutorials = tutorials,
+		}
+		local body = { spawned = function() end, park = function() end }
+		local api, run = DefenceRun.new(DefenceServer.deps(ctx, body, true))
+		t.expect(DefenceServer.deps(ctx, body).tutorial == nil, "the shared run is no tutorial")
+		t.expect(tutorials.enter("ana", "defence") and api.state().step == "place", "guided")
+		api.join("ana" :: any)
+		api.place("ana" :: any, "leaf_glider", Defence.TUTORIAL.pad, 1, 0, "u1")
+		for _ = 1, 4000 do
+			api.tick(0.25)
+			api.nextWave("ana" :: any)
+			if run.phase == "done" then
+				break
+			end
+		end
+		t.expect(save.tutorials.defence and not tutorials.active("ana", "defence"), "finished")
+		t.expect(#paid == 1 and paid[1].amount == Defence.reward(3).breeze, "the normal reward")
 	end)
 end
