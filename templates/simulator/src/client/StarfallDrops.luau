@@ -63,7 +63,8 @@ function StarfallDrops.build(kind: string, rbx: any, meshes: any?, tokens: any?)
 		glow.Color, glow.Range, glow.Brightness, glow.Parent = tone, 10, 1.4, part
 		table.insert(parts, { part = part, offset = rbx.CFrame.new() })
 	end
-	for _, spec in if source then {} else LOOK[kind] do
+	local specs: { { any } } = if source then {} else LOOK[kind]
+	for _, spec in specs do
 		local part = rbx.Instance.new(spec[1])
 		part.Anchored, part.CanCollide = true, false
 		if spec[2] then
