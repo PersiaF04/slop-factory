@@ -74,6 +74,7 @@ MinigameSession.TEXT = table.freeze({
 	falls = "Falls %d",
 	par = "par %s",
 	star = "★",
+	starDim = "☆", -- the same outline star the lobby and result cards use
 })
 
 -- "Opens in 3:12" for a closed window's seconds, "" for nil.

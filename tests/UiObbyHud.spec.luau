@@ -39,9 +39,6 @@ end
 local function find(root: any, name: string): any
 	return root:FindFirstChild(name, true)
 end
-local function colour(root: any, name: string): any
-	return find(root, name).BackgroundColor3
-end
 
 return function(t)
 	t.test("nil hides the cards and the flag strip; a sync shows them all", function()
@@ -54,25 +51,37 @@ return function(t)
 		t.expect(not on, "nil hides them all")
 	end)
 
-	t.test("`of` flags build, `checkpoint` of them lit; each new flag pops once", function()
+	t.test("`of` pips build, `checkpoint` of them lit; each new pip pops once", function()
 		local api, layer, fired = rig()
 		api.render(hud())
-		local pips, accent, kraft =
-			layer.ObbyPips,
-			roblox.Color3.fromHex(Theme.base.accent),
-			roblox.Color3.fromHex(Theme.base.kraft)
+		local pips, accent = layer.ObbyPips, roblox.Color3.fromHex(Theme.base.accent)
 		t.expect(pips.Pip1 and pips.Pip10 and pips:FindFirstChild("Pip11") == nil, "10 pips")
-		t.expect(colour(pips.Pip3, "Flag") == accent, "the 3rd flag lit")
-		t.expect(colour(pips.Pip4, "Flag") == kraft, "the 4th still unlit")
-		t.expect(table.find(fired, "scale:pulse") ~= nil, "taken flags popped in")
+		local list = pips:FindFirstChildOfClass("UIListLayout")
+		t.expect(
+			list.SortOrder == roblox.Enum.SortOrder.LayoutOrder and pips.Pip10.LayoutOrder == 10,
+			"in order, not by name"
+		)
+		local pip3, pip4 = pips.Pip3.Flag, pips.Pip4.Flag
+		t.expect(
+			pip4:FindFirstChildOfClass("UIAspectRatioConstraint").AspectRatio == 1,
+			"the dot is square in any cell"
+		)
+		t.expect(
+			pip3.BackgroundTransparency == 0 and pip3.BackgroundColor3 == accent,
+			"the 3rd lit"
+		)
+		t.expect(pip4.BackgroundTransparency == 1, "the 4th still an ink outline")
+		t.expect(pip4:FindFirstChildOfClass("UIStroke") ~= nil, "the outline itself")
+		t.expect(table.find(fired, "scale:pulse") ~= nil, "taken pips popped in")
 		table.clear(fired)
 		api.render(hud({ checkpoint = 4 }))
-		t.expect(pips.Pip4.Flag.BackgroundColor3 == accent, "the 4th lights on the sync")
+		t.expect(pip4.BackgroundTransparency == 0, "the 4th lights on the sync")
+		t.expect(pip4.BackgroundColor3 == accent, "and fills accent")
 		local pops = 0
 		for _, f in fired do
 			pops += if f == "scale:pulse" then 1 else 0
 		end
-		t.expect(pops == 1, "only the newly lit flag pops")
+		t.expect(pops == 1, "only the newly lit pip pops")
 	end)
 
 	t.test("the clock reads m:ss.t and goes warm once past par", function()
@@ -105,12 +114,12 @@ return function(t)
 
 	t.test("the stars preview follows ObbyStage.stars with the live time and deaths", function()
 		local api, layer = rig()
-		local premium, kraft =
-			roblox.Color3.fromHex(Theme.base.premium), roblox.Color3.fromHex(Theme.base.kraft)
+		local premium, ink =
+			roblox.Color3.fromHex(Theme.base.premium), roblox.Color3.fromHex(Theme.base.ink)
 		local function lit(): number
 			local n = 0
 			for i = 1, 3 do
-				n += if find(layer.ObbyTimer, `Star{i}`).TextColor3 == premium then 1 else 0
+				n += if find(layer.ObbyStage, `Star{i}`).TextColor3 == premium then 1 else 0
 			end
 			return n
 		end
@@ -122,14 +131,20 @@ return function(t)
 		t.expect(lit() == 2, "2 stars lit")
 		api.render(hud({ time = 200, deaths = 9 }))
 		t.expect(lit() == 1, "down to 1")
-		t.expect(find(layer.ObbyTimer, "Star3").TextColor3 == kraft, "the dropped star is dim")
+		local star3 = find(layer.ObbyStage, "Star3")
+		t.expect(
+			star3.Text == Session.TEXT.starDim and star3.TextColor3 == ink,
+			"the dropped star is the ink outline"
+		)
 	end)
 
 	t.test("the stage label names the climb, or the tower floor when the Sync says so", function()
 		local api, layer = rig()
 		api.render(hud())
-		t.expect(find(layer.ObbyStage, "Name").Text == "Stage 4", "the stage line")
+		local name = find(layer.ObbyStage, "Name")
+		t.expect(name.Text == "Stage 4", "the stage line")
+		t.expect(name.TextSize == Theme.size("heading", true), "at heading size")
 		api.render(hud({ stage = 12 }), "tower")
-		t.expect(find(layer.ObbyStage, "Name").Text == "Tower floor 12", "the floor line")
+		t.expect(name.Text == "Tower floor 12", "the floor line")
 	end)
 end
