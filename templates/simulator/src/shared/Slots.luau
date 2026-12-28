@@ -146,8 +146,12 @@ local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker
 local stormBar = slot(0.8, 0.16, 0.5, 0.02, 0.5, 0, 30) -- "Storm 264/400 · Phase 2 · 1:12"
 stormBar.overlay, stormBar.group = true, "front" -- up only while the storm warns or fights
 -- The tutorial's hint pill (#1611): the afk banner's shape, lower middle, one short line.
-local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36) -- "Call the next wave early for Breeze"
-for _, s in { defenceLives, defenceWave, defenceNext, defencePace, defenceBoss, defenceTutor } do
+local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36)
+-- The place-anywhere chips (#1893 L3): the why chip over Cancel/Build, bottom-right.
+local defencePlace = slot(0.34, 0.15, 0.98, 0.78, 1, 1, 16) -- "On the path" + Cancel/Build
+for _, s in
+	{ defenceLives, defenceWave, defenceNext, defencePace, defenceBoss, defenceTutor, defencePlace }
+do
 	s.overlay, s.group, s.defence = true, "front", true
 end
 -- The placement tray (#1611): the bottom row of equipped critter cards over a pad, with the
@@ -301,6 +305,7 @@ return {
 	defenceBoss = defenceBoss,
 	stormBar = stormBar,
 	defenceTutor = defenceTutor,
+	defencePlace = defencePlace,
 	mgReply = mgReply,
 	mgResult = mgResult,
 	mgCatch = mgCatch,
