@@ -1,7 +1,7 @@
 --!strict
 -- Critter Defence's client mount (#1611 Part 4b): enables the arena's DefenceJoin prompt
--- wherever it streams in and fires DefenceJoin on trigger, feeds DefenceSync to the HUD
--- strip, and sends DefenceNextWave on the GO early call. Placement and upgrading land in
+-- wherever it streams in and fires DefenceJoin on trigger, feeds DefenceSync to the edge
+-- HUD, and sends DefenceNextWave on the GO early call. Placement and upgrading land in
 -- Part 4c. Everything drawn is the server's; the client only sends intents.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -26,7 +26,8 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		motion = env.motion,
 		phone = Device.read().smallScreen,
 		Fit = Fit,
-		slot = Slots.defenceBar,
+		slots = { lives = Slots.defenceLives, wave = Slots.defenceWave },
+		bonus = Defence.NEXT_WAVE_BONUS,
 		layer = env.layers.get("HUD"),
 		text = Defence.TEXT,
 		fmt = Rules.abbreviate,
