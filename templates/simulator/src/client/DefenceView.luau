@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DefenceSession = require("./DefenceSession")
+local Juice = require("./Juice")
 
 local DefenceView = {}
 
@@ -13,6 +14,8 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	local Sim, Framework = ReplicatedStorage.Simulator, ReplicatedStorage.Framework
 	local Theme: any, Slots, Defence, Rules =
 		require(Sim.Theme), require(Sim.Slots), require(Sim.Defence), require(Sim.Rules)
+	local Icons = require(Sim.Icons)
+	local IconArt = require(script.Parent.ui.IconArt)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
 	local Layout, Tour = require(Sim.DefenceLayout), require(Sim.Tour)
 	local me = game:GetService("Players").LocalPlayer
@@ -39,6 +42,18 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		},
 		bonus = Defence.NEXT_WAVE_BONUS,
 		preview = Defence.spawnList,
+		tutorial = Defence.TUTORIAL.waves, -- a guided run's scripted waves (state.step set)
+		isBoss = Defence.isBoss,
+		enemies = Defence.ENEMIES,
+		stacked = Device.read().preset == "phonePortrait", -- a 89 px wave card stacks
+		-- A drone's mini icon: the paper-cut piece art for its typeId (Icons.DRONE).
+		icon = function(typeId: string): any
+			return IconArt.new(
+				{ rbx = env.rbx, motion = env.motion, theme = Theme },
+				Icons.drone(typeId)
+			).frame
+		end,
+		juice = Juice.new({ motion = env.motion, camera = env.camera, clock = os.clock }),
 		speed = speedRemote and function()
 			speedRemote:FireServer()
 		end,
@@ -114,6 +129,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		onFrame = function(fn: () -> ())
 			return game:GetService("RunService").RenderStepped:Connect(fn)
 		end,
+		idle = env.idle, -- the paper point's bob (gated idle motion)
 	})
 	-- The drones lane (#1611): pooled client models draw the server's march off the same push,
 	-- and the feel layer reads its diffs for flashes, volleys, pops, sounds and shake.
@@ -121,6 +137,18 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		rbx = env.rbx,
 		parent = workspaceRoot,
 		layout = require(Sim.DefenceLayout),
+		models = ReplicatedStorage:FindFirstChild("DroneMeshes"), -- the Blender critters, if shipped
+		clips = require(Sim.CritterClips),
+		rigs = function(typeId: string): any? -- an animated critter ships a Rig module (#1756 AN2)
+			local meshes = ReplicatedStorage:FindFirstChild("DroneMeshes")
+			local m = meshes and meshes:FindFirstChild(typeId)
+			local r = m and m:FindFirstChild("Rig")
+			return if r and r:IsA("ModuleScript") then (require :: any)(r) else nil
+		end,
+		origin = function() -- the layout is plateau-local: march on the island where it was built
+			local a = workspaceRoot:FindFirstChild("DefenceArena", true) :: PVInstance?
+			return a and a:GetPivot()
+		end,
 	})
 	local Sfx = require(Framework.Sfx)
 	local soundService = game:GetService("SoundService")

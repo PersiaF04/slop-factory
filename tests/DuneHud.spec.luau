@@ -6,6 +6,7 @@ local roblox = require("@lune/roblox")
 local DuneHud = require("../templates/simulator/src/client/DuneHud")
 local Fit = require("../packages/framework/src/device/Fit")
 local Rules = require("../templates/simulator/src/shared/Rules")
+local WurmFight = require("../templates/simulator/src/shared/WurmFight")
 local Slots = require("../templates/simulator/src/shared/Slots")
 local Theme = require("../templates/simulator/src/shared/Theme")
 
@@ -29,6 +30,7 @@ local function rig(startAt: number?)
 	}
 	r.hud = DuneHud.start({
 		rules = Rules,
+		fight = WurmFight,
 		slots = Slots,
 		rbx = roblox,
 		theme = Theme,
@@ -227,6 +229,75 @@ return function(t)
 		t.expect(fill.Visible and math.abs(fill.Size.X.Scale - 0.75) < 1e-6, "an HP bar")
 		r.syncs.WurmSync({ phase = "defeated", hp = 0, max = 36 })
 		t.expect(not fill.Visible, "gone once it is beaten")
+	end)
+	t.test("the rings combo, plate banner and x5 tag ride the boss chip", function()
+		local r = rig()
+		local boss = r.into.DuneUI.Boss
+		t.expect(not boss.Rings.Visible and not boss.Plate.Visible, "dormant while it sleeps")
+		r.now = 1800 * 10 + 70
+		r.syncs.WurmSync({
+			phase = "erupt",
+			hp = 27,
+			max = 36,
+			rings = { { ring = 1, at = 18065 }, { ring = 3, at = 18069 } },
+		})
+		t.expect(boss.Rings.Visible, "the combo row while it's up")
+		t.expect(boss.Rings.Text.Text == "Rings 2/3", "combo: " .. boss.Rings.Text.Text)
+		t.expect(
+			boss.Rings.Pip1.BackgroundTransparency == 0
+				and boss.Rings.Pip2.BackgroundTransparency > 0,
+			"pips count distinct rings"
+		)
+		t.expect(
+			boss.Rings.Pip1.BackgroundColor3 ~= boss.Rings.Pip3.BackgroundColor3,
+			"each pip shows its ring's colour"
+		)
+		t.expect(not boss.Plate.Visible, "two rings don't open the plate")
+		r.syncs.WurmSync({
+			phase = "erupt",
+			hp = 27,
+			max = 36,
+			rings = { { ring = 1, at = 18065 }, { ring = 2, at = 18067 }, { ring = 3, at = 18069 } },
+		})
+		t.expect(boss.Plate.Visible, "three distinct rings open the plate")
+		t.expect(boss.Plate.Text.Text == "PLATE OPEN · 4s", "banner: " .. boss.Plate.Text.Text)
+		t.expect(
+			math.abs(boss.Plate.Drain.Size.X.Scale - 0.8) < 1e-6,
+			"the banner drains: " .. boss.Plate.Drain.Size.X.Scale
+		)
+		t.expect(boss.PlateHit.Visible and boss.PlateHit.Text == "×5", "the x5 tag")
+		r.now = 1800 * 10 + 75 -- past the plate window
+		r.hud.tick()
+		t.expect(not boss.Plate.Visible and not boss.PlateHit.Visible, "the plate shuts")
+	end)
+	t.test("the damage-free bar and the end-card stars grade the team", function()
+		local r = rig()
+		local boss = r.into.DuneUI.Boss
+		t.expect(not boss.Grade.Visible and not boss.End.Visible, "dormant while it sleeps")
+		r.now = 1800 * 10 + 70
+		r.syncs.WurmSync({ phase = "erupt", hp = 27, max = 36, players = 4, knocks = 2 })
+		t.expect(boss.Grade.Visible, "the team bar while it's up")
+		t.expect(
+			math.abs(boss.Grade.Fill.Size.X.Scale - 0.75) < 1e-6,
+			"2 knocks of 8 drains it: " .. boss.Grade.Fill.Size.X.Scale
+		)
+		local n1, n2 = boss.Grade.Notch1, boss.Grade.Notch2
+		t.expect(
+			n1
+				and n2
+				and math.abs(n1.Position.X.Scale - WurmFight.STARS[1]) < 1e-6
+				and math.abs(n2.Position.X.Scale - WurmFight.STARS[2]) < 1e-6,
+			"notches at the star lines"
+		)
+		r.syncs.WurmSync({ phase = "defeated", hp = 0, max = 36, players = 4, knocks = 2 })
+		t.expect(boss.End.Visible, "the end card on defeat")
+		t.expect(boss.End.Star3.TextTransparency == 0, "3 stars: bar left .75 ≥ .66")
+		t.expect(boss.End.Text.Text == "Team: 2 knocks", "knocks: " .. boss.End.Text.Text)
+		r.syncs.WurmSync({ phase = "defeated", hp = 0, max = 36, players = 4, knocks = 6 })
+		t.expect(
+			boss.End.Star1.TextTransparency == 0 and boss.End.Star3.TextTransparency > 0,
+			"6 knocks: 1 star"
+		)
 	end)
 	t.test("Back asks once before the hop, then forgets after a few seconds", function()
 		local r = rig()
