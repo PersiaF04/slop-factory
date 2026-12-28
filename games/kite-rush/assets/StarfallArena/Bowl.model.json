@@ -1,7 +1,9 @@
 {
  "className": "Model",
  "attributes": {
-  "FloorRadius": 42
+  "FloorRadius": {
+   "Float64": 42
+  }
  },
  "children": [
   {
@@ -16,28 +18,30 @@
      119.838
     ],
     "CFrame": {
-     "position": [
-      -0.35,
-      -24.9,
-      0.22
-     ],
-     "orientation": [
-      [
-       1,
-       0,
-       0
+     "CFrame": {
+      "position": [
+       -0.35,
+       -24.9,
+       0.22
       ],
-      [
-       0,
-       1,
-       0
-      ],
-      [
-       0,
-       0,
-       1
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
       ]
-     ]
+     }
     },
     "Anchored": true,
     "CanCollide": false,
@@ -57,28 +61,30 @@
      85.889
     ],
     "CFrame": {
-     "position": [
-      0,
-      0.12,
-      0
-     ],
-     "orientation": [
-      [
-       1,
+     "CFrame": {
+      "position": [
        0,
+       0.12,
        0
       ],
-      [
-       0,
-       1,
-       0
-      ],
-      [
-       0,
-       0,
-       1
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
       ]
-     ]
+     }
     },
     "Anchored": true,
     "CanCollide": false,
@@ -98,28 +104,30 @@
      183
     ],
     "CFrame": {
-     "position": [
-      3.48,
-      -6.35,
-      -24.5
-     ],
-     "orientation": [
-      [
-       1,
-       0,
-       0
+     "CFrame": {
+      "position": [
+       3.48,
+       -6.35,
+       -24.5
       ],
-      [
-       0,
-       1,
-       0
-      ],
-      [
-       0,
-       0,
-       1
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
       ]
-     ]
+     }
     },
     "Anchored": true,
     "CanCollide": false,
@@ -139,28 +147,30 @@
      9.1
     ],
     "CFrame": {
-     "position": [
-      21.213,
-      0.75,
-      -21.213
-     ],
-     "orientation": [
-      [
-       1,
-       0,
-       0
+     "CFrame": {
+      "position": [
+       21.213,
+       0.75,
+       -21.213
       ],
-      [
-       0,
-       1,
-       0
-      ],
-      [
-       0,
-       0,
-       1
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
       ]
-     ]
+     }
     },
     "Anchored": true,
     "CanCollide": false,
@@ -180,28 +190,30 @@
      9.1
     ],
     "CFrame": {
-     "position": [
-      -21.213,
-      0.75,
-      -21.213
-     ],
-     "orientation": [
-      [
-       1,
-       0,
-       0
+     "CFrame": {
+      "position": [
+       -21.213,
+       0.75,
+       -21.213
       ],
-      [
-       0,
-       1,
-       0
-      ],
-      [
-       0,
-       0,
-       1
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
       ]
-     ]
+     }
     },
     "Anchored": true,
     "CanCollide": false,
@@ -221,28 +233,30 @@
      9.1
     ],
     "CFrame": {
-     "position": [
-      -21.213,
-      0.75,
-      21.213
-     ],
-     "orientation": [
-      [
-       1,
-       0,
-       0
+     "CFrame": {
+      "position": [
+       -21.213,
+       0.75,
+       21.213
       ],
-      [
-       0,
-       1,
-       0
-      ],
-      [
-       0,
-       0,
-       1
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
       ]
-     ]
+     }
     },
     "Anchored": true,
     "CanCollide": false,
@@ -262,28 +276,30 @@
      9.1
     ],
     "CFrame": {
-     "position": [
-      21.213,
-      0.75,
-      21.213
-     ],
-     "orientation": [
-      [
-       1,
-       0,
-       0
+     "CFrame": {
+      "position": [
+       21.213,
+       0.75,
+       21.213
       ],
-      [
-       0,
-       1,
-       0
-      ],
-      [
-       0,
-       0,
-       1
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
       ]
-     ]
+     }
     },
     "Anchored": true,
     "CanCollide": false,
