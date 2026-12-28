@@ -142,7 +142,7 @@ function DuneHud.start(deps: Deps): any
 	-- W2: the fight read-outs that hang off the boss chip — the rings combo row under it,
 	-- the PLATE OPEN banner under that (premium gold, draining), and the ×PLATE tag inside.
 	local fight = deps.fight
-	local ringRow, ringText, ringPips, plateBanner, plateFill, plateTag
+	local ringRow, ringText, ringPips, plateBanner, plateFill, plateTag, grade, gradeFill, endCard
 	if fight then
 		local function frame(name: string, at: number, w: number, h: number, parent: any): any
 			local f = rbx.Instance.new("Frame")
@@ -152,7 +152,24 @@ function DuneHud.start(deps: Deps): any
 			f.Visible, f.Parent = false, parent
 			return f
 		end
-		ringRow = frame("Rings", 1, 0.9, 0.9, boss)
+		grade = frame("Grade", 1.05, 0.9, 0.16, boss) -- the thin team damage-free bar
+		grade.BackgroundTransparency, grade.BackgroundColor3 = 0.7, rbx.Color3.fromHex(tokens.ink)
+		rbx.Instance.new("UICorner").Parent = grade
+		grade.UICorner.CornerRadius = rbx.UDim.new(0.5, 0)
+		gradeFill = rbx.Instance.new("Frame")
+		gradeFill.Name, gradeFill.BackgroundColor3 = "Fill", rbx.Color3.fromHex(tokens.sky)
+		gradeFill.Size, gradeFill.Parent = UDim2.fromScale(1, 1), grade
+		rbx.Instance.new("UICorner").Parent = gradeFill
+		gradeFill.UICorner.CornerRadius = rbx.UDim.new(0.5, 0)
+		for i, at in fight.STARS do -- the star thresholds the bar is graded against
+			local n = rbx.Instance.new("Frame")
+			n.Name, n.AnchorPoint = "Notch" .. i, Vector2.new(0.5, 0)
+			n.Position = UDim2.fromScale(at, 0) -- device-check: ignore (a notch inside the bar)
+			n.Size = UDim2.new(0, 2, 1, 0) -- device-check: ignore (a 2px hairline)
+			n.BackgroundColor3, n.BorderSizePixel = rbx.Color3.fromHex(tokens.ink), 0
+			n.Parent = grade
+		end
+		ringRow = frame("Rings", 1.35, 0.9, 0.9, boss)
 		local lt = rbx.Instance.new("TextLabel")
 		lt.Name, lt.BackgroundTransparency = "Text", 1
 		lt.Position, lt.Size = UDim2.fromScale(0, 0), UDim2.fromScale(0.6, 1) -- device-check: ignore (inside the row)
@@ -174,7 +191,7 @@ function DuneHud.start(deps: Deps): any
 			pip.Parent = ringRow
 			ringPips[i] = pip
 		end
-		plateBanner = frame("Plate", 2, 1, 1.1, boss)
+		plateBanner = frame("Plate", 2.45, 1, 1.1, boss)
 		plateBanner.BackgroundTransparency, plateBanner.BackgroundColor3 =
 			0, rbx.Color3.fromHex(tokens.premium)
 		rbx.Instance.new("UICorner").Parent = plateBanner
@@ -200,6 +217,33 @@ function DuneHud.start(deps: Deps): any
 		plateTag.TextColor3 = rbx.Color3.fromHex(tokens.premium)
 		plateTag.Text = string.format(text.plateHit, fight.PLATE)
 		plateTag.Visible, plateTag.Parent = false, boss
+		-- The end card: the team's stars plus its knock count, under the chip on defeat.
+		endCard = frame("End", 1, 1, 2.4, boss)
+		endCard.BackgroundTransparency, endCard.BackgroundColor3 =
+			0, rbx.Color3.fromHex(tokens.paper)
+		rbx.Instance.new("UICorner").Parent = endCard
+		endCard.UICorner.CornerRadius = rbx.UDim.new(0.4, 0)
+		local edge = rbx.Instance.new("UIStroke")
+		edge.Color, edge.Thickness, edge.Parent =
+			rbx.Color3.fromHex(tokens.ink), theme.stroke.regular, endCard
+		local knocks = rbx.Instance.new("TextLabel")
+		for i = 1, 3 do
+			local star = rbx.Instance.new("TextLabel")
+			star.Name, star.BackgroundTransparency = "Star" .. i, 1
+			star.AnchorPoint = Vector2.new(0.5, 0.5)
+			star.Position = UDim2.fromScale(0.35 + (i - 1) * 0.15, 0.32) -- device-check: ignore (inside the card)
+			star.Size = UDim2.fromScale(0.14, 0.45)
+			star.FontFace, star.TextSize =
+				theme.font("heading", rbx.Font, rbx.Enum), theme.size("heading", deps.phone)
+			star.TextColor3, star.Text = rbx.Color3.fromHex(tokens.premium), text.star
+			star.Parent = endCard
+		end
+		knocks.Name, knocks.BackgroundTransparency = "Text", 1
+		knocks.Position, knocks.Size = UDim2.fromScale(0, 0.62), UDim2.fromScale(1, 0.32) -- device-check: ignore (inside the card)
+		knocks.FontFace, knocks.TextSize =
+			theme.font("body", rbx.Font, rbx.Enum), theme.size("body", deps.phone)
+		knocks.TextColor3, knocks.Parent =
+			rbx.Color3.fromHex(theme.textOn(tokens, "paper")), endCard
 	end
 	local function banner()
 		local phase, left = rules.wurm(deps.event, deps.now())
@@ -239,6 +283,18 @@ function DuneHud.start(deps: Deps): any
 				plateBanner.Text.Text = string.format(text.plate, math.ceil(plateUntil - now))
 				local frac = math.clamp((plateUntil - now) / fight.STAGGER_FOR, 0, 1)
 				plateFill.Size = UDim2.fromScale(frac, 1)
+			end
+			local players, knocks = math.max(wurm.players or 1, 1), wurm.knocks or 0
+			grade.Visible = up
+			gradeFill.Size = UDim2.fromScale(fight.bar(knocks, players), 1)
+			local beaten = wurm.phase == "defeated" -- the end card grades the finished fight
+			endCard.Visible = beaten
+			if beaten then
+				local won = fight.stars(true, knocks, players)
+				for i = 1, 3 do
+					endCard["Star" .. i].TextTransparency = if i <= won then 0 else 0.75
+				end
+				endCard.Text.Text = string.format(text.teamKnocks, knocks)
 			end
 		end
 		boss.Text.Text = if phase == "erupt" and wurm.phase == "defeated"
