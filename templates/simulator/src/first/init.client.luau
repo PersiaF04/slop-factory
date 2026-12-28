@@ -16,7 +16,7 @@ local TweenService = game:GetService("TweenService")
 
 local Loading = require(script:WaitForChild("Loading"))
 
-local ASSET_FOLDERS = { "PetMeshes", "EggMeshes", "KiteMeshes" }
+local ASSET_FOLDERS = { "PetMeshes", "EggMeshes", "KiteMeshes", "StarfallMeshes" }
 local reduced = GuiService.ReducedMotionEnabled
 local done = false
 

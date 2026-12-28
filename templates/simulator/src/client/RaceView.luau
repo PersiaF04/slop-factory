@@ -1,0 +1,119 @@
+--!strict
+-- RaceView (#1756 R2, #1862): mounts the R3 race HUD on the MinigameHub's race sync —
+-- RaceHud's lobby/countdown/lap line over the pips and the overtake arrow, RaceBoost's
+-- gust meter + BOOST + ring pops + the slipstream streak, and RaceCard on your result.
+-- While racing, BOOST sits on the jump inputs (a bound action sinks Space/ButtonA from
+-- the character's jump); Again / Leave ride MinigameIntent. The 3-2-1 and the lobby's
+-- "Race in …" tick locally between the server's one-a-second pushes.
+local ContextActionService = game:GetService("ContextActionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local RaceView = {}
+
+function RaceView.mount(env: any, remotes: any)
+	local Sim, Framework = ReplicatedStorage.Simulator, ReplicatedStorage.Framework
+	local d: any = {
+		rbx = env.rbx,
+		theme = require(Sim.Theme),
+		phone = require(Framework.device.Device).read().smallScreen,
+		motion = env.motion,
+		delay = task.delay,
+		fit = require(Framework.device.Fit).apply,
+		slots = require(Sim.Slots),
+		layer = function(name: string)
+			return env.layers.get(name)
+		end,
+		S = require(Sim.RaceTrack),
+	}
+	local Actions = require(Framework.device.Actions)
+	local ui = script.Parent.ui
+	d.pips = require(ui.RacePips).build
+	d.meter = require(ui.RaceMeter).build
+	local boost = remotes:WaitForChild("RaceBoost")
+	local intent = remotes:WaitForChild("MinigameIntent")
+	d.boost = function()
+		boost:FireServer()
+	end
+	local hud = require(ui.RaceHud).new(d)
+	local meter = require(ui.RaceBoost).new(d)
+	d.again = function()
+		intent:FireServer("again")
+	end
+	d.leave = function()
+		intent:FireServer("leave")
+	end
+	local card = require(ui.RaceCard).new(d)
+
+	-- A bound action sinks its keys: while racing, BOOST takes Space and ButtonA from
+	-- the character's own jump until the result lands.
+	local bound = false
+	local function bind(on: boolean)
+		if on == bound then
+			return
+		end
+		bound = on
+		if not on then
+			return Actions.unbind(ContextActionService, "RaceBoost")
+		end
+		Actions.bind(ContextActionService, "RaceBoost", {
+			title = "BOOST", -- menu suppresses CAS's own button; the meter's chip is the touch target
+			keyboard = { Enum.KeyCode.Space },
+			gamepad = { Enum.KeyCode.ButtonA },
+			menu = true,
+		}, function(state)
+			if state == Enum.UserInputState.Begin then
+				boost:FireServer()
+			end
+		end)
+	end
+
+	-- The sync pushes at most once a second; the lobby and the 3-2-1 tick locally.
+	local phase, ready, countTo = nil, 0, 0
+	local lap, nextCp = 1, 1
+	remotes:WaitForChild("MinigameSync").OnClientEvent:Connect(function(state: any)
+		if type(state) ~= "table" or state.id ~= "race" then
+			return
+		end
+		phase = state.phase
+		bind(phase == "racing")
+		if state.countdown then
+			ready, countTo = state.ready or 0, os.clock() + state.countdown
+		end
+		if phase == "lobby" or phase == "count" then
+			hud.render({ phase = phase, left = countTo - os.clock(), ready = ready })
+			meter.render(nil)
+		elseif phase == "racing" then
+			hud.render(state)
+			meter.render(state)
+			if state.lap ~= lap or state.next ~= nextCp then -- a checkpoint ring passed
+				meter.ring()
+			end
+		end
+		lap, nextCp = state.lap or lap, state.next or nextCp
+		if state.result then
+			hud.render(nil)
+			meter.render(nil)
+			card.result(state.result)
+		elseif phase == "closed" or phase == "result" then
+			hud.render(nil)
+			meter.render(nil)
+		end
+	end)
+	RunService.RenderStepped:Connect(function()
+		meter.step(os.clock())
+		if (phase == "lobby" or phase == "count") and countTo > os.clock() then
+			hud.render({ phase = phase, left = countTo - os.clock(), ready = ready })
+		end
+	end)
+	return {
+		hud = hud,
+		meter = meter,
+		card = card,
+		bound = function()
+			return bound
+		end,
+	}
+end
+
+return RaceView

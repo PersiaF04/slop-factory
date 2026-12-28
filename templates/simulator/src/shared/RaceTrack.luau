@@ -1,0 +1,118 @@
+--!strict
+-- Kite Race tracks (#1756 R1): free flight inside a tube along a closed spline instead of three
+-- lanes. A track is control points (a closed Catmull-Rom loop) and a tube radius; racers fly
+-- LAPS laps through checkpoints in order (no skipping: the server only counts the next one).
+-- A gust-boost meter fills from rings and drafting (+DRAFT speed after DRAFT_AFTER s close
+-- behind a rival) and spends in BOOST bursts. Tracks unlock by race level. Pure.
+local RaceTrack = {}
+
+RaceTrack.LAPS = 3
+RaceTrack.SPEED = 60 -- studs/s cruising
+RaceTrack.BOOST = { speed = 1.5, seconds = 1.5, cost = 0.34 } -- ×speed, burst length, meter spent
+RaceTrack.RING_FILL = 0.12 -- meter a boost ring adds
+RaceTrack.DRAFT = 0.15 -- ×speed bonus while drafting
+RaceTrack.DRAFT_AFTER = 1 -- seconds close behind before the slipstream kicks in
+RaceTrack.DRAFT_REACH = 14 -- studs behind a rival (and within the tube) that count as close
+RaceTrack.DRAFT_FILL = 0.08 -- meter a second of drafting adds
+RaceTrack.CHECKPOINTS = 12 -- per lap, evenly along the spline
+
+export type P = { x: number, y: number, z: number }
+export type Track = { id: string, name: string, unlock: number, radius: number, points: { P } }
+
+-- The tracks a race level has opened, from a track list (shared/RaceTracks holds the six).
+function RaceTrack.unlocked(tracks: { Track }, level: number): { string }
+	local out = {}
+	for _, t in tracks do
+		if level >= t.unlock then
+			table.insert(out, t.id)
+		end
+	end
+	return out
+end
+
+-- A lap's length in studs, summed over `steps` samples of the spline.
+function RaceTrack.length(track: Track, steps: number?): number
+	local n, total = steps or 120, 0
+	local prev = RaceTrack.at(track, 0)
+	for i = 1, n do
+		local q = RaceTrack.at(track, i / n)
+		total += math.sqrt((q.x - prev.x) ^ 2 + (q.y - prev.y) ^ 2 + (q.z - prev.z) ^ 2)
+		prev = q
+	end
+	return total
+end
+
+-- The point `u` (0..1, wrapping) of the way round the closed loop (Catmull-Rom).
+function RaceTrack.at(track: Track, u: number): P
+	local pts, n = track.points, #track.points
+	local f = (u % 1) * n
+	local i = math.floor(f)
+	local s = f - i
+	local a, b, c, d =
+		pts[(i - 1) % n + 1], pts[i % n + 1], pts[(i + 1) % n + 1], pts[(i + 2) % n + 1]
+	local function cr(k: string): number
+		local p0, p1, p2, p3 = (a :: any)[k], (b :: any)[k], (c :: any)[k], (d :: any)[k]
+		return 0.5
+			* (
+				(2 * p1)
+				+ (-p0 + p2) * s
+				+ (2 * p0 - 5 * p1 + 4 * p2 - p3) * s * s
+				+ (-p0 + 3 * p1 - 3 * p2 + p3) * s * s * s
+			)
+	end
+	return { x = cr("x"), y = cr("y"), z = cr("z") }
+end
+
+-- Checkpoint `k` (1..CHECKPOINTS) of a lap.
+function RaceTrack.checkpoint(track: Track, k: number): P
+	return RaceTrack.at(track, (k - 1) / RaceTrack.CHECKPOINTS)
+end
+
+-- A racer's progress: { lap, next } (the next checkpoint). Passing checkpoint `k` counts only
+-- when it's the next one and the racer is inside the tube there. Returns whether it counted.
+export type Progress = { lap: number, next: number }
+
+function RaceTrack.pass(track: Track, run: Progress, k: number, at: P): boolean
+	local c = RaceTrack.checkpoint(track, k)
+	local d2 = (at.x - c.x) ^ 2 + (at.y - c.y) ^ 2 + (at.z - c.z) ^ 2
+	if k ~= run.next or d2 > track.radius ^ 2 then
+		return false
+	end
+	run.next = k % RaceTrack.CHECKPOINTS + 1
+	if run.next == 1 then
+		run.lap += 1
+	end
+	return true
+end
+
+function RaceTrack.finished(run: Progress): boolean
+	return run.lap > RaceTrack.LAPS
+end
+
+-- Race order: more laps, then a later checkpoint, then whoever got there first.
+function RaceTrack.ahead(a: Progress, b: Progress): boolean
+	if a.lap ~= b.lap then
+		return a.lap > b.lap
+	end
+	return a.next > b.next -- `next` is checkpoints passed this lap + 1 (the lap ticks at the line)
+end
+
+-- The meter after `dt` seconds of drafting, or a ring; and a boost's spend.
+function RaceTrack.fill(meter: number, rings: number, draftSeconds: number): number
+	return math.min(1, meter + rings * RaceTrack.RING_FILL + draftSeconds * RaceTrack.DRAFT_FILL)
+end
+
+function RaceTrack.boost(meter: number): (boolean, number)
+	if meter < RaceTrack.BOOST.cost then
+		return false, meter
+	end
+	return true, meter - RaceTrack.BOOST.cost
+end
+
+-- Speed multiplier for a racer boosting and/or drafting for `drafted` seconds.
+function RaceTrack.speed(boosting: boolean, drafted: number): number
+	local m = if boosting then RaceTrack.BOOST.speed else 1
+	return m * (if drafted >= RaceTrack.DRAFT_AFTER then 1 + RaceTrack.DRAFT else 1)
+end
+
+return table.freeze(RaceTrack)

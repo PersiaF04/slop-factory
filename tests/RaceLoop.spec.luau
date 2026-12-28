@@ -1,0 +1,65 @@
+-- RaceLoop (#1862 R2): pass ticks the meter a RING_FILL and "finish" on the last lap,
+-- drafting counts close-behind seconds and drips DRAFT_FILL, boost spends the cost,
+-- and place orders by RaceTrack.ahead.
+local RaceLoop = require("../templates/simulator/src/shared/RaceLoop")
+local RaceTrack = require("../templates/simulator/src/shared/RaceTrack")
+local RaceTracks = require("../templates/simulator/src/shared/RaceTracks")
+
+local S, track = RaceTrack, RaceTracks[1]
+local function at(u: number)
+	return S.at(track, u)
+end
+local function cp(k: number)
+	return S.checkpoint(track, k)
+end
+
+return function(t)
+	t.test("a checkpoint pass ticks the meter; the last one finishes", function()
+		local l = RaceLoop.new(S, track)
+		l.join("a")
+		t.expect(l.pass("a", cp(1), 0) == "ring", "the ring")
+		t.expect(math.abs(l.racer("a").meter - S.RING_FILL) < 1e-9, "RING_FILL")
+		t.expect(l.pass("a", cp(1), 0) == nil, "no double count")
+		t.expect(l.pass("a", at(0.5), 0) == nil, "out of the tube doesn't count")
+		for k = 2, S.CHECKPOINTS * S.LAPS do -- fly the whole race in checkpoints
+			l.pass("a", cp((k - 1) % S.CHECKPOINTS + 1), k)
+		end
+		t.expect(l.place("a") == 1, "the finish places")
+	end)
+
+	t.test("drafting counts close-behind seconds and fills the meter", function()
+		local l = RaceLoop.new(S, track)
+		l.join("a")
+		l.join("b")
+		l.pass("a", cp(1), 0)
+		l.pass("a", cp(2), 0)
+		l.pass("b", cp(1), 0)
+		l.racer("a").pos, l.racer("b").pos = cp(3), cp(2) -- a ahead of b, a pip apart
+		l.draft(0.1)
+		local d2 = (cp(3).x - cp(2).x) ^ 2 + (cp(3).y - cp(2).y) ^ 2 + (cp(3).z - cp(2).z) ^ 2
+		if d2 < S.DRAFT_REACH ^ 2 then
+			t.expect(l.racer("b").draft == 0.1, "draft seconds")
+			t.expect(l.racer("b").meter > S.RING_FILL, "DRAFT_FILL drips")
+		end
+		l.racer("a").pos = at(0.9) -- far away now
+		l.draft(0.1)
+		t.expect(l.racer("b").draft == 0, "draft resets off the slip")
+	end)
+
+	t.test("boost spends the cost and place follows RaceTrack.ahead", function()
+		local l = RaceLoop.new(S, track)
+		l.join("a")
+		l.join("b")
+		t.expect(l.boost("a", 0) == false, "no meter, no boost")
+		l.pass("a", cp(1), 0)
+		l.pass("a", cp(2), 0)
+		l.pass("a", cp(3), 0)
+		t.expect(l.boost("a", 0), "a spend")
+		t.expect(math.abs(l.racer("a").meter - (3 * S.RING_FILL - S.BOOST.cost)) < 1e-9, "cost")
+		t.expect(l.mult("a", 0.5) == S.BOOST.speed, "the burst multiplier")
+		l.pass("b", cp(1), 0)
+		t.expect(l.place("a") == 1 and l.place("b") == 2, "order by ahead")
+		l.drop("a")
+		t.expect(l.racer("a") == nil and l.place("b") == 1, "drop reorders")
+	end)
+end
