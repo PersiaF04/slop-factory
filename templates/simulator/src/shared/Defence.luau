@@ -259,6 +259,7 @@ Defence.TEXT.tray = {
 	level = "Lv %d · %s",
 	place = "Place",
 	cancel = "Cancel",
+	hint = "%s to place",
 }
 
 return Defence
