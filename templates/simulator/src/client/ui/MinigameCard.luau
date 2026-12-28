@@ -57,12 +57,13 @@ end
 -- from the centre at 72°, each holding a 45°-rotated square whose upper half shows as the
 -- spike, plus a hub covering the middles. Drawn twice: an ink rim behind, `fill` on top.
 local function star(rbx: any, hex: (string) -> any, parent: any, name: string, fill: string): any
-	local s, host =
-		rbx.UDim2.fromScale, make(rbx, "Frame", {
-			Name = name,
-			Size = rbx.UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-		}, parent)
+	local UDim2 = rbx.UDim2
+	local s = UDim2.fromScale
+	local host = make(rbx, "Frame", {
+		Name = name,
+		Size = s(1, 1),
+		BackgroundTransparency = 1,
+	}, parent)
 	make(rbx, "UIAspectRatioConstraint", { AspectRatio = 1 }, host)
 	local fills = {} :: { any }
 	local function layer(kind: string, tone: string, w: number, reach: number, out: number)
@@ -114,10 +115,12 @@ local function star(rbx: any, hex: (string) -> any, parent: any, name: string, f
 end
 
 function MinigameCard.new(env: { rbx: any }, o: Opts)
-	local rbx, hex, s = env.rbx, env.rbx.Color3.fromHex, env.rbx.UDim2.fromScale
+	local rbx, hex = env.rbx, env.rbx.Color3.fromHex
+	local UDim2, Vector2 = rbx.UDim2, rbx.Vector2
+	local s = UDim2.fromScale
 	local root = make(rbx, "Frame", {
 		Name = "MinigameCard",
-		Size = rbx.UDim2.fromOffset(370, 350),
+		Size = UDim2.fromOffset(370, 350), -- device-check: ignore (px card; part 2 fits it to the screen)
 		BackgroundColor3 = hex(MinigameCard.SKY),
 	}, nil)
 	make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0, 18) }, root)
@@ -164,6 +167,7 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 		Text = "",
 	}, root)
 	make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0, 14) }, play)
+	make(rbx, "UISizeConstraint", { MinSize = Vector2.new(44, 44) }, play) -- the touch floor
 	local go = label(rbx, o, play, "Label", s(0.1, 0.1), s(0.8, 0.8), 30)
 	go.TextXAlignment, go.Text = rbx.Enum.TextXAlignment.Center, MinigameCard.TEXT.play
 	local card = { root = root, play = play }
