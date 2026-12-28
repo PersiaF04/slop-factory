@@ -293,4 +293,15 @@ return function(t)
 			"scaled pace"
 		)
 	end)
+	t.test("an unstopped drone reaches the Anchor inside the v1 band", function()
+		local api, run, calls = make()
+		run.phase, run.wave, run.queue = "wave", 1, { "runner" }
+		runUntil(api, run, "build")
+		t.expect(calls.leaked == 1, "it walked the whole meadow route")
+		local v1 = L.length("main") / Defence.ENEMIES.runner.speed -- ~35 s at the old pace
+		t.expect(
+			run.t > v1 * 0.9 and run.t < v1 * 1.1,
+			`time-to-Anchor held the band: {math.floor(run.t * 10) / 10}s vs {v1}s`
+		)
+	end)
 end
