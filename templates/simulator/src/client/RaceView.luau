@@ -29,7 +29,8 @@ function RaceView.mount(env: any, remotes: any)
 	local Actions = require(Framework.device.Actions)
 	local ui = script.Parent.ui
 	d.pips = require(ui.RacePips).build
-	d.meter = require(ui.RaceMeter).build
+	local read = require(Framework.device.Device).read()
+	d.touch, d.gamepad = read.touch, read.gamepad -- the button's key glyph hides on touch
 	local boost = remotes:WaitForChild("RaceBoost")
 	local intent = remotes:WaitForChild("MinigameIntent")
 	d.boost = function()

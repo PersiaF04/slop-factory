@@ -1,25 +1,24 @@
--- UiRaceBoost (#1853 R3): the fill and cost notch, the dimmed button, the ring pop,
--- the slipstream chip and drafting streak, the tap's boost intent, render(nil) hides.
+-- UiRaceBoost (#1853 R3, relayout #1862): the round BOOST on the jump arc, the meter
+-- as a ring of ticks (cost tick marked), the ring pop, the slip chip, the key glyph
+-- on non-touch, and render(nil) hiding.
 local FakeUi = require("./FakeUi")
-local RaceMeter = require("../templates/simulator/src/client/ui/RaceMeter")
 local RaceBoost = require("../templates/simulator/src/client/ui/RaceBoost")
 local RaceTrack = require("../templates/simulator/src/shared/RaceTrack")
 local Theme = require("../templates/simulator/src/shared/Theme")
 
-local function rig()
+local function rig(touch: boolean?)
 	local rbx, made = FakeUi.world()
 	local delays, counts = {}, { boosts = 0 }
 	local hud = RaceBoost.new({
 		rbx = rbx,
 		theme = Theme,
 		S = RaceTrack,
-		fit = function() end,
-		slots = { raceBoost = {} },
-		meter = RaceMeter.build,
 		layer = function()
 			return {}
 		end,
 		phone = true,
+		touch = touch or false,
+		gamepad = false,
 		motion = { scale = function() end, tween = function() end },
 		delay = function(_t, f)
 			table.insert(delays, f)
@@ -35,40 +34,52 @@ local function rig()
 			end
 		end
 	end
-	return { hud = hud, delays = delays, get = get, counts = counts }
+	return { hud = hud, delays = delays, counts = counts, get = get }
 end
 
 return function(t)
-	t.test("the fill, the notch and the dimmed button under cost", function()
+	t.test("the round button, the meter ring and the dim under cost", function()
 		local r = rig()
-		r.hud.render({ meter = RaceTrack.BOOST.cost - 0.01, drafted = 0 })
-		local y = r.get("Fill").Size.Y.Scale
-		t.expect(math.abs(y - (RaceTrack.BOOST.cost - 0.01)) < 1e-4, "the fill (f32)")
-		t.expect(r.get("Boost").TextTransparency > 0, "dimmed under cost")
-		local ny = r.get("Notch").Position.Y.Scale
-		t.expect(math.abs(ny - (1 - RaceTrack.BOOST.cost)) < 1e-4, "the notch")
+		local boost = r.get("Boost")
+		t.expect(boost.Size.X.Offset == RaceBoost.SIZE, "the 0.15 vh face")
+		local ticks = 0
+		for i = 1, RaceBoost.TICKS do
+			if r.get(`Tick{i}`) then
+				ticks += 1
+			end
+		end
+		t.expect(ticks == RaceBoost.TICKS, "a tick per ring segment")
+		r.hud.render({ meter = 0, drafted = 0 })
+		t.expect(r.get("RaceBoost").Visible == true, "the arc shows racing")
+		t.expect(boost.TextTransparency > 0, "dimmed under cost")
+		t.expect(r.get("Tick1").BackgroundTransparency > 0.5, "empty ring")
 		r.hud.render({ meter = RaceTrack.BOOST.cost, drafted = 0 })
-		t.expect(r.get("Boost").TextTransparency == 0, "lit at cost")
-		r.get("Boost").Activated:Fire()
-		t.expect(r.counts.boosts == 1, "the tap fires the boost intent")
+		t.expect(boost.TextTransparency == 0, "lit at cost")
+		t.expect(r.get("Tick5").BackgroundTransparency == 0, "the cost tick is lit")
+		t.expect(r.get("Tick6").BackgroundTransparency > 0.5, "past cost stays dark")
+		boost.Activated:Fire()
+		t.expect(r.counts.boosts == 1, "the button sends the boost intent")
 		r.hud.render(nil)
 		t.expect(r.get("RaceBoost").Visible == false, "render(nil) hides")
 	end)
 
-	t.test("the ring pop, the slipstream chip and the drafting streak", function()
+	t.test("the pop, the slip chip, the draft pulse and the glyph", function()
 		local r = rig()
-		r.hud.render({ meter = 0.5, drafted = 0 })
+		t.expect(r.get("Glyph").Visible == true, "the key shows off touch")
+		t.expect(r.get("Glyph").Text == "SPACE", "the keyboard glyph")
+		r.hud.render({ meter = 1, drafted = RaceTrack.DRAFT_AFTER })
+		t.expect(r.get("Slip").Visible == true, "SLIPSTREAM at DRAFT_AFTER")
 		r.hud.ring()
-		t.expect(r.get("Pop").Visible, "a ring pops +")
+		t.expect(r.get("Pop").Visible == true, "the ring pops a +")
+		r.hud.step(0)
+		local before = r.get("Tick1").BackgroundTransparency
+		r.hud.step(0.5)
+		t.expect(r.get("Tick1").BackgroundTransparency ~= before, "lit ticks stream while drafting")
 		for _, f in r.delays do
 			f()
 		end
 		t.expect(r.get("Pop").Visible == false, "the pop fades")
-		r.hud.render({ meter = 0.5, drafted = RaceTrack.DRAFT_AFTER - 0.5 })
-		t.expect(r.get("Slip").Visible == false and r.get("Streak").Visible, "drafting streams")
-		r.hud.render({ meter = 0.5, drafted = RaceTrack.DRAFT_AFTER })
-		t.expect(r.get("Slip").Visible, "the chip lights at DRAFT_AFTER")
-		r.hud.step(0.45)
-		t.expect((r.get("Streak").Position.Y.Scale or 0) > 0, "the streak runs")
+		local touch = rig(true)
+		t.expect(touch.get("Glyph").Visible == false, "no glyph on touch")
 	end)
 end
