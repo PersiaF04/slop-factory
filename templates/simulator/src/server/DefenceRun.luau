@@ -1,14 +1,44 @@
 --!strict
--- Critter Defence run (#1611 Part 2a): the server-authoritative wave runner's lifecycle —
--- spawn the wave's march, drones move down the seam, leaks drain shared lives, a cleared
--- wave counts towards the run total, zero lives ends it. Rewards, tower volleys,
--- splits/heals and the in-run economy land in Part 2b; DefenceSync wiring after that.
--- Defence lives in ReplicatedStorage.Simulator in Roblox; Lune specs load the source copy.
+-- Critter Defence run (#1611): the server-authoritative wave runner's lifecycle — spawn
+-- the wave's march, drones walk DefenceLayout's routes (main, plus the branch from
+-- BRANCH_WAVE on, alternating spawns), leaks drain shared lives, a cleared wave counts
+-- towards the run total, zero lives ends it. Towers, heals and splash measure plateau
+-- studs between route points, so a pad can cover two legs of the path.
+-- Shared modules live in ReplicatedStorage.Simulator in Roblox; Lune specs load source.
 local Defence = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.Defence)
 	else require("../shared/Defence")
+local DefenceLayout = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.DefenceLayout)
+	else require("../shared/DefenceLayout")
 
 local DefenceRun = {}
+
+local LENGTH = {}
+for route in DefenceLayout.ROUTES do
+	LENGTH[route] = DefenceLayout.length(route)
+end
+
+-- The route a wave's `n`th spawn walks: main, then from BRANCH_WAVE on every other one
+-- takes the branch.
+function DefenceRun.route(wave: number, n: number): string
+	return if wave >= DefenceLayout.BRANCH_WAVE and n % 2 == 0 then "branch" else "main"
+end
+
+-- Plateau studs between two points on the board.
+local function apart(a: any, b: any): number
+	return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+end
+
+-- Studs a drone has still to walk: towers strike whoever is nearest the Anchor.
+local function left(enemy: any): number
+	return LENGTH[enemy.route] - enemy.d
+end
+
+-- Re-reads where a drone stands from its route and distance.
+local function locate(enemy: any)
+	enemy.x, enemy.z = DefenceLayout.at(enemy.route, enemy.d)
+end
 
 export type Deps = {
 	players: (() -> { Player })?,
@@ -20,7 +50,7 @@ export type Deps = {
 	killed: ((id: number, typeId: string) -> ())?,
 }
 
-DefenceRun.PATH = 60 -- studs of seam from the mouth to the Kite Anchor (world maps it)
+DefenceRun.PATH = DefenceLayout.length("main") -- towers still stand at a main-route distance
 DefenceRun.SPAWN_GAP = 0.8 -- seconds between drone spawns in a wave
 DefenceRun.LEAK_BOSS = 5 -- shared lives a walker costs; any other drone costs 1
 DefenceRun.VOLLEY = 1 -- seconds between a tower's strikes
@@ -40,13 +70,18 @@ function DefenceRun.new(deps: Deps)
 		enemies = {}, -- { [id]: drone record }
 		queue = {}, -- pending spawns, flat list of typeIds
 		spawnIn = 0,
+		spawned = 0, -- spawns this wave: picks each one's route
 		nextId = 1,
 		nextTower = 1,
 	}
 	local api = {}
 
-	function api.spawn(typeId: string, dist: number?, noSplits: boolean?)
+	-- `route` defaults to the wave's alternation; splitlings keep their parent's route.
+	function api.spawn(typeId: string, dist: number?, noSplits: boolean?, route: string?)
 		local type_ = Defence.ENEMIES[typeId]
+		if not route then
+			run.spawned += 1
+		end
 		local hp = Defence.enemyHp(math.max(run.wave, 1), typeId)
 		local id = run.nextId
 		run.nextId += 1
@@ -63,10 +98,12 @@ function DefenceRun.new(deps: Deps)
 			heal = type_.heal,
 			healRadius = type_.healRadius or 0,
 			boss = type_.boss == true,
+			route = route or DefenceRun.route(run.wave, run.spawned),
 			d = dist or 0,
 			slow = 0,
 			slowUntil = -1,
 		}
+		locate(run.enemies[id])
 		if deps.spawned then
 			deps.spawned(id, typeId)
 		end
@@ -76,7 +113,7 @@ function DefenceRun.new(deps: Deps)
 	function api.startWave()
 		run.wave += 1
 		run.phase = "wave"
-		run.queue = {}
+		run.queue, run.spawned = {}, 0
 		for _, pair in Defence.spawnList(run.wave) do
 			for _ = 1, pair[2] do
 				table.insert(run.queue, pair[1])
@@ -95,7 +132,7 @@ function DefenceRun.new(deps: Deps)
 		run.breeze[player] = nil
 	end
 
-	-- Place a critter beside the seam at `dist` studs from the mouth: deducts in-run Breeze.
+	-- Place a critter beside the main route at `dist` studs from the Seam: deducts in-run Breeze.
 	-- `uid` marks the owned critter so one critter can't hold two spots.
 	function api.place(
 		player: Player,
@@ -127,11 +164,14 @@ function DefenceRun.new(deps: Deps)
 		run.breeze[player] -= cost
 		local seq = run.nextTower
 		run.nextTower += 1
+		local x, z = DefenceLayout.at("main", dist)
 		run.towers[seq] = {
 			towerId = towerId,
 			level = level,
 			bonus = bonus,
 			dist = dist,
+			x = x,
+			z = z,
 			cd = 0,
 			owner = player,
 			uid = uid,
@@ -171,7 +211,7 @@ function DefenceRun.new(deps: Deps)
 			deps.killed(id, enemy.typeId)
 		end
 		for _ = 1, enemy.splits do
-			api.spawn("mite", enemy.d, true)
+			api.spawn("mite", enemy.d, true, enemy.route)
 		end
 	end
 
@@ -199,17 +239,15 @@ function DefenceRun.new(deps: Deps)
 		for _, enemy in run.enemies do
 			if enemy.heal then
 				for _, other in run.enemies do
-					if
-						other.hp < other.maxHp
-						and math.abs(other.d - enemy.d) <= enemy.healRadius
-					then
+					if other.hp < other.maxHp and apart(other, enemy) <= enemy.healRadius then
 						other.hp = math.min(other.maxHp, other.hp + enemy.heal * other.maxHp * dt)
 					end
 				end
 			end
 			local pace = enemy.speed * (if enemy.slowUntil > run.t then 1 - enemy.slow else 1)
 			enemy.d += pace * dt
-			if enemy.d >= DefenceRun.PATH then
+			locate(enemy)
+			if enemy.d >= LENGTH[enemy.route] then
 				run.lives -= if enemy.boss then DefenceRun.LEAK_BOSS else 1
 				if deps.leaked then
 					deps.leaked(enemy.id, enemy.typeId)
@@ -234,7 +272,7 @@ function DefenceRun.new(deps: Deps)
 			return
 		end
 
-		-- Tower volleys: each ready tower strikes the drone furthest along in its range.
+		-- Tower volleys: each ready tower strikes the drone in range nearest the Anchor.
 		for _, tower in run.towers do
 			tower.cd -= dt
 			if tower.cd > 0 then
@@ -243,11 +281,11 @@ function DefenceRun.new(deps: Deps)
 			tower.cd = DefenceRun.VOLLEY
 			local target, pack = nil, {}
 			for _, enemy in run.enemies do
-				local off = math.abs(enemy.d - tower.dist)
+				local off = apart(enemy, tower)
 				if off <= Defence.TOWERS[tower.towerId].range then
 					enemy.dist = off -- Defence.hits reads dist/fromTarget on the drone itself
 					table.insert(pack, enemy)
-					if not target or enemy.d > target.d then
+					if not target or left(enemy) < left(target) then
 						target = enemy
 					end
 				end
@@ -256,7 +294,7 @@ function DefenceRun.new(deps: Deps)
 				continue
 			end
 			for _, enemy in pack do
-				enemy.fromTarget = math.abs(enemy.d - target.d)
+				enemy.fromTarget = apart(enemy, target)
 			end
 			local scale = Defence.towerDps(tower.towerId, tower.level, tower.bonus)
 				/ Defence.TOWERS[tower.towerId].dps
@@ -300,6 +338,7 @@ function DefenceRun.new(deps: Deps)
 			table.insert(enemies, {
 				id = e.id,
 				typeId = e.typeId,
+				route = e.route,
 				d = e.d,
 				hp = e.hp,
 				maxHp = e.maxHp,

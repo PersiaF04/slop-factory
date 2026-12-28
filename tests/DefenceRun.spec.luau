@@ -1,5 +1,6 @@
--- Critter Defence run (#1611 Part 2a): the march, leaks, lives and the wave cycle.
+-- Critter Defence run (#1611): the march along the routes, leaks, lives and the wave cycle.
 local Defence = require("../templates/simulator/src/shared/Defence")
+local DefenceLayout = require("../templates/simulator/src/shared/DefenceLayout")
 local DefenceRun = require("../templates/simulator/src/server/DefenceRun")
 
 local ana = { Name = "ana" }
@@ -30,7 +31,7 @@ local function make()
 end
 
 local function runUntil(api: any, run: any, phase: string)
-	for _ = 1, 400 do
+	for _ = 1, 3000 do -- 10 minutes: a slow drone's whole walk of the main route
 		api.tick(0.2)
 		if run.phase == phase then
 			return
@@ -94,7 +95,7 @@ return function(t)
 		local api, run, calls = make()
 		api.join(ana)
 		run.phase, run.wave = "wave", 10
-		run.enemies[api.spawn("runner")].d = DefenceRun.PATH -- leak it to end the march fast
+		run.enemies[api.spawn("runner")].d = DefenceLayout.length("main") -- leak it now
 		api.tick(0.2)
 		t.expect(run.phase == "build" and calls.ticket == 1, "ticket on the milestone clear")
 	end)
@@ -139,6 +140,56 @@ return function(t)
 		t.expect(not calls.killed.glider, "puff sprite never hit the glider")
 		t.expect(run.breeze[ana] > placed, "bounty paid to the tower's owner")
 	end)
+	t.test("from the branch wave every other spawn takes the branch", function()
+		local api, run = make()
+		local function routes(wave: number): { string }
+			run.wave = wave - 1
+			api.startWave()
+			local out = {}
+			for i = 1, 4 do
+				out[i] = run.enemies[api.spawn(table.remove(run.queue, 1) :: string)].route
+			end
+			run.enemies = {}
+			return out
+		end
+		local early = routes(DefenceLayout.BRANCH_WAVE - 1)
+		t.expect(table.concat(early, ",") == "main,main,main,main", "all main before it")
+		local late = routes(DefenceLayout.BRANCH_WAVE)
+		t.expect(table.concat(late, ",") == "main,branch,main,branch", table.concat(late, ","))
+	end)
+	t.test("a branch drone leaks at the branch's end; its splitlings keep its route", function()
+		local api, run, calls = make()
+		run.phase, run.wave = "wave", DefenceLayout.BRANCH_WAVE
+		api.spawn("scout")
+		local id = api.spawn("mite")
+		local mite = run.enemies[id]
+		t.expect(mite.route == "branch", "second spawn on the branch")
+		mite.d = 40
+		api.kill(id)
+		for _, e in run.enemies do
+			if e.typeId == "mite" then
+				t.expect(e.route == "branch" and e.d == 40, "splitling where the mite fell")
+			end
+		end
+		run.enemies = {}
+		local scout = run.enemies[api.spawn("scout", DefenceLayout.length("branch") - 0.1)]
+		t.expect(scout.route == "main", "third spawn back on main")
+		scout.route = "branch"
+		api.tick(0.2)
+		t.expect(calls.leaked == 1 and run.lives == Defence.SHARED_LIVES - 1, "leaked early")
+	end)
+	t.test("towers measure board studs, so a pad covers a leg of another route", function()
+		local api, run = make()
+		api.join(ana)
+		run.breeze[ana] = 1e9
+		t.expect(api.place(ana, "leaf_glider", 300, 1, 0), "at the branch's join")
+		run.phase, run.wave = "wave", DefenceLayout.BRANCH_WAVE
+		api.spawn("plated", 200)
+		local id = api.spawn("plated", 90) -- branch: 10 studs west of the tower, 210 behind
+		local hp = run.enemies[id].hp
+		api.tick(0.2)
+		t.expect(run.enemies[id].hp < hp, "struck across the board")
+	end)
 	t.test("state() snapshots the run for DefenceSync", function()
 		local api, run = make()
 		api.join(ana)
@@ -149,6 +200,7 @@ return function(t)
 		local st = api.state()
 		t.expect(st.phase == "wave" and st.wave == 3 and st.lives == Defence.SHARED_LIVES)
 		t.expect(st.enemies[1].typeId == "walker" and st.enemies[1].boss, "boss in the snapshot")
+		t.expect(st.enemies[1].route == "main", "route in the snapshot")
 		t.expect(st.towers[1].towerId == "leaf_glider" and st.towers[1].level == 2)
 	end)
 	t.test("zero lives ends the run and pays by the wave cleared", function()
