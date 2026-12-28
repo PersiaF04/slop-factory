@@ -2,8 +2,10 @@
 -- The Patchwork raid's phase bar (#1189, #1175, #1756 A3): a paper card naming the Iron
 -- Sovereign under a steps row (Shields -> Gears -> Core, the done steps ticked, the current
 -- one lit). The progress row tracks the phase: the shields' health bar with a lagging ghost
--- and a white flash per break, the gears' three cannon gauges, or the core's HP in it.
--- Built once; bar.set(state) only retextures, bar.clock(left) ticks between syncs.
+-- and a white flash per break, the gears' three cannon gauges, or the core's HP with its
+-- "Dive through the rings!" prompt; while carrying a gear-core the party strip steps aside
+-- for the carry banner. Built once; bar.set(state) only retextures, bar.clock(left) ticks
+-- between syncs.
 local RaidBar = {}
 
 RaidBar.TINT = { "close", "accent", "premium" } -- the fill's token per phase: angrier as it falls
@@ -199,12 +201,56 @@ function RaidBar.mount(d: any)
 		round(gfill, Theme.radius.small)
 		gauges[c] = { fill = gfill, text = gtext }
 	end
-	-- Row 3: the party's strip, filled by client/ui/RaidParty.
+	-- Row 3: the party's strip, filled by client/ui/RaidParty; it steps aside for the carry
+	-- banner and for the core's dive chip (each phase's one urgent thing takes the zone).
 	local party = new("Frame", {
 		Position = UDim2.fromScale(0, 0.73), -- device-check: ignore (a row inside the slot-placed card)
 		Size = UDim2.fromScale(1, 0.27),
 		BackgroundTransparency = 1,
 	}, card)
+	-- the dive prompt: an accent chip at the card's foot, ink text — accent-on-paper failed
+	-- contrast, and a floating line left the card's bottom third dead while it ran
+	local prompt = new("Frame", {
+		Name = "Prompt",
+		AnchorPoint = rbx.Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.73), -- device-check: ignore (the chip over the strip)
+		Size = UDim2.new(0.92, 0, 0, 30),
+		BackgroundColor3 = hex(tokens.accent),
+		Visible = false,
+		ZIndex = 7,
+	}, card)
+	round(prompt, Theme.radius.small, Theme.stroke.regular)
+	text("label", {
+		Size = UDim2.fromScale(1, 1),
+		Text = Hud.TEXT.dive,
+		TextColor3 = hex(Theme.textOn(tokens, "accent")),
+		ZIndex = 8,
+	}, prompt)
+	-- the carry banner: an accent chip over the party strip while a core is in hand — hauling it
+	-- is the only thing that matters, and it costs walk speed, so the banner says both lines.
+	local carry = new("Frame", {
+		Name = "Carry",
+		AnchorPoint = rbx.Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.71), -- device-check: ignore (the banner over the strip)
+		Size = UDim2.new(0.92, 0, 0, 36),
+		BackgroundColor3 = hex(tokens.accent),
+		Visible = false,
+		ZIndex = 7,
+	}, card)
+	round(carry, Theme.radius.small, Theme.stroke.regular)
+	text("label", {
+		Size = UDim2.fromScale(1, 0.5),
+		Text = Hud.TEXT.carry,
+		TextColor3 = hex(Theme.textOn(tokens, "accent")),
+	}, carry).ZIndex =
+		8
+	text("label", {
+		Position = UDim2.fromScale(0, 0.5), -- device-check: ignore (the banner's second line)
+		Size = UDim2.fromScale(1, 0.5),
+		Text = Hud.TEXT.slow,
+		TextColor3 = hex(Theme.textOn(tokens, "accent")),
+	}, carry).ZIndex =
+		8
 	local bar, last, shown = { party = party }, nil :: any, false
 	function bar.clock(left: number)
 		local t, urgent = Hud.clock(left)
@@ -248,6 +294,7 @@ function RaidBar.mount(d: any)
 			s.name.TextColor3 = hex(Theme.textOn(tokens, tone))
 		end
 		track.Visible, gears.Visible = step ~= "gears", step == "gears"
+		prompt.Visible = step == "core"
 		if step == "gears" then
 			local g, need = state.gears or {}, phases.cores(state.players or 1)
 			for c, gauge in gauges do
@@ -275,7 +322,9 @@ function RaidBar.mount(d: any)
 				motion.scale(count, "pulse")
 			end
 		end
-		party.Visible = true
+		local carrying = step == "gears" and state.gears ~= nil and state.gears.carrying == true
+		carry.Visible = carrying
+		party.Visible = not carrying and step ~= "core" -- the dive chip borrows the strip too
 		last = state -- before the clock tick, so hits sees this sync, not the last one
 		bar.clock(state.left or 0)
 	end
