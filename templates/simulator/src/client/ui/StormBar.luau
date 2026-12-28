@@ -135,7 +135,7 @@ function StormBar.mount(d: any)
 			Name = "Notch" .. i,
 			AnchorPoint = Vector2.new(0.5, 0),
 			Size = UDim2.new(0, 2, 1, 0), -- device-check: ignore (a 2px hairline)
-			Position = UDim2.fromScale(at, 0),
+			Position = UDim2.fromScale(at, 0), -- device-check: ignore (a phase notch inside the bar)
 			BackgroundColor3 = hex(tokens.ink),
 			BorderSizePixel = 0,
 			ZIndex = 2,
