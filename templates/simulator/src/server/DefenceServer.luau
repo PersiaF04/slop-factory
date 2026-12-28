@@ -34,7 +34,12 @@ function DefenceServer.start(ctx: any)
 	local Players = game:GetService("Players")
 	local sync = Instance.new("RemoteEvent")
 	sync.Name, sync.Parent = "DefenceSync", ctx.remotes
-	local world = DefenceWorld.build(ctx.rbx, ctx.parent)
+	local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+	local floorY = if spawn then spawn.Position.Y + spawn.Size.Y / 2 else DefenceWorld.SITE.y
+	local moved = DefenceWorld.place(ctx.rbx, function(centre, size)
+		return #workspace:GetPartBoundsInBox(CFrame.new(centre), size) > 0
+	end, floorY)
+	local world = DefenceWorld.build(ctx.rbx, ctx.parent, moved)
 	local free, live = world.pool:GetChildren(), {}
 	local function park(id: number)
 		local body = live[id]

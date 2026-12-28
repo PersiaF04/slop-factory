@@ -30,6 +30,36 @@ DefenceWorld.HUES = {
 	leaf_glider = { 140, 220, 140 },
 }
 
+-- The island's volume (its rim, the arch and the spool) centred over a candidate site.
+function DefenceWorld.box(rbx: any, x: number, y: number, z: number): (any, any)
+	local w = DefenceWorld.SITE.size + 6
+	return rbx.Vector3.new(x, y + 6, z), rbx.Vector3.new(w, 16, w)
+end
+
+-- Moves SITE off the map before build: a site inside a game's own ground (Kite Rush's hub
+-- floor is at y 100, so the default sat in its rock and dropped everyone through the pad)
+-- searches outward, `step` studs a ring, level with `level` (the spawn's floor), for the
+-- nearest volume `blocked` reports empty. Returns whether the site moved (no ramp then).
+function DefenceWorld.place(rbx: any, blocked: (any, any) -> boolean, level: number): boolean
+	local s, step = DefenceWorld.SITE, 30
+	if not blocked(DefenceWorld.box(rbx, s.x, s.y, s.z)) then
+		return false
+	end
+	for ring = 0, 30 do
+		for _, dir in { { 0, 0 }, { 0, -1 }, { 1, 0 }, { -1, 0 }, { 0, 1 } } do
+			local x, z = s.x + dir[1] * ring * step, s.z + dir[2] * ring * step
+			if
+				(ring > 0 or dir[1] == 0 and dir[2] == 0)
+				and not blocked(DefenceWorld.box(rbx, x, level, z))
+			then
+				s.x, s.y, s.z = x, level, z
+				return true
+			end
+		end
+	end
+	return false -- nowhere clear: keep the default
+end
+
 local function ends(rbx: any)
 	local s, v = DefenceWorld.SITE, rbx.Vector3.new
 	return v(s.x - DefenceRun.PATH / 2, s.y, s.z), v(s.x + DefenceRun.PATH / 2, s.y, s.z)
@@ -57,7 +87,7 @@ local function part(rbx: any, parent: any, name: string, size: any, cf: any, rgb
 end
 
 -- The whole arena under one persistent model: island, ramp, seam, ends, pad, pool.
-function DefenceWorld.build(rbx: any, parent: any)
+function DefenceWorld.build(rbx: any, parent: any, moved: boolean?)
 	local s, v, at = DefenceWorld.SITE, rbx.Vector3.new, rbx.CFrame.new
 	local arena = rbx.Instance.new("Model")
 	arena.Name, arena.Parent = "DefenceArena", parent
@@ -107,7 +137,7 @@ function DefenceWorld.build(rbx: any, parent: any)
 	spool.Shape = rbx.Enum.PartType.Cylinder
 	-- The ramp up from the plaza's east edge and the join pad beside it.
 	local run, rise = s.x - s.size / 2 - 30, s.y
-	part(
+	local ramp = part(
 		rbx,
 		arena,
 		"Ramp",
@@ -115,6 +145,9 @@ function DefenceWorld.build(rbx: any, parent: any)
 		at(30 + run / 2, rise / 2, s.z) * rbx.CFrame.Angles(0, 0, math.atan(rise / run)),
 		{ 96, 172, 84 }
 	)
+	if moved then -- a moved island floats beside the map; Play → Go reaches its pad
+		ramp:Destroy()
+	end
 	local pad = part(
 		rbx,
 		arena,
