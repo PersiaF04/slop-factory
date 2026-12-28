@@ -27,7 +27,6 @@ function AtlasLevelCard.new(d: any)
 	local hex, s = rbx.Color3.fromHex, UDim2.fromScale
 	local tokens, Atlas, fmt = d.tokens, d.Atlas, string.format
 	local font = d.Theme.font("heading", rbx.Font, rbx.Enum)
-	local gold = d.Theme.legible(tokens.premium, tokens.paper) -- premium gold, dark enough on paper
 	local abbr = d.abbreviate -- Rules.abbreviate; Roblox can't reach shared/ by relative require
 	local NAMES = {} -- d.list is shared/MinigameList: TEXT.rows maps a type id to its name
 	for _, r in d.list.TEXT.rows do
@@ -72,7 +71,8 @@ function AtlasLevelCard.new(d: any)
 	local goal = label(root, "Goal", s(0.06, 0.24), s(0.88, 0.12), 18)
 	goal.TextWrapped = true
 	local stars = label(root, "Stars", s(0.06, 0.38), s(0.5, 0.09), 30)
-	stars.TextColor3 = hex(gold)
+	stars.TextColor3 = hex(tokens.premium) -- gold on paper needs the ink outline to read
+	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, stars)
 	local barsLine = label(root, "Bars", s(0.06, 0.47), s(0.88, 0.06), 15)
 	local friends = new("Frame", {
 		Name = "Friends",
@@ -109,7 +109,8 @@ function AtlasLevelCard.new(d: any)
 		rows[i] = { frame = row, name = name, score = score }
 	end
 	local reward = label(root, "Reward", s(0.5, 0.84), s(0.44, 0.12), 20)
-	reward.TextColor3 = hex(gold)
+	reward.TextColor3 = hex(tokens.premium)
+	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, reward)
 	local play = new("TextButton", {
 		Name = "Play",
 		Position = s(0.06, 0.84),
