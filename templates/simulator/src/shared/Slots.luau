@@ -123,7 +123,7 @@ defencePace.tap = true
 local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker" + fill
 -- Storm Breaker (#1830): the server-wide HP bar while the storm warns and fights, top
 -- centre beside the level chip.
-local stormBar = slot(0.5, 0.11, 0.5, 0.02, 0.5, 0, 30) -- "Storm 264/400 · Phase 2 · 1:12"
+local stormBar = slot(0.8, 0.16, 0.5, 0.02, 0.5, 0, 30) -- "Storm 264/400 · Phase 2 · 1:12"
 stormBar.overlay, stormBar.group = true, "front" -- up only while the storm warns or fights
 -- The tutorial's hint pill (#1611): the afk banner's shape, lower middle, one short line.
 local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36) -- "Call the next wave early for Breeze"
