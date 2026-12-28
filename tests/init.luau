@@ -175,6 +175,7 @@ local SPECS = {
 	DefenceDressing = require("./DefenceDressing.spec"),
 	DefenceKeys = require("./DefenceKeys.spec"),
 	MinigameSession = require("./MinigameSession.spec"),
+	ThemeColours = require("./ThemeColours.spec"),
 	RaceTrack = require("./RaceTrack.spec"),
 	DiveCourse = require("./DiveCourse.spec"),
 	StormBreaker = require("./StormBreaker.spec"),
