@@ -131,11 +131,12 @@ function DefenceUpgrade.mount(d: any)
 			Visible = false,
 			Text = "",
 		}, card)
-		label(
-			{ Name = "Title", Position = s(0.06, 0.06), Size = s(0.88, 0.2), TextColor3 = kraftText },
-			f,
-			15
-		)
+		label({
+			Name = "Title",
+			Position = s(0.06, 0.06),
+			Size = s(0.88, 0.2),
+			TextColor3 = kraftText,
+		}, f, 15)
 		label({
 			Name = "Nums",
 			Position = s(0.06, 0.28),
@@ -143,16 +144,12 @@ function DefenceUpgrade.mount(d: any)
 			TextColor3 = kraftText,
 			RichText = true,
 		}, f, 14)
-		local blurb = label(
-			{
-				Name = "Blurb",
-				Position = s(0.06, 0.46),
-				Size = s(0.88, 0.32),
-				TextColor3 = kraftText,
-			},
-			f,
-			14
-		)
+		local blurb = label({
+			Name = "Blurb",
+			Position = s(0.06, 0.46),
+			Size = s(0.88, 0.32),
+			TextColor3 = kraftText,
+		}, f, 14)
 		blurb.TextWrapped, blurb.TextYAlignment = true, rbx.Enum.TextYAlignment.Top
 		local pick = typ(
 			new("TextLabel", {
