@@ -18,6 +18,12 @@ return function(t)
 			tap = function(b, f)
 				taps[b.Name] = f
 			end,
+			mode = function(m)
+				calls.mode = m
+			end,
+			sell = function(id)
+				calls.sell = id
+			end,
 			upgrade = function(id)
 				calls.upgrade = id
 			end,
@@ -40,5 +46,61 @@ return function(t)
 		t.expect(calls.upgrade == "gale_moth", "upgrade fires with the tower")
 		api.render(nil)
 		t.expect(not v.Visible, "render(nil) slides the sheet away")
+	end)
+	t.test("chip cycles the targeting mode; fork tag paints", function()
+		local taps, calls = {}, {}
+		local api = Sheet.mount({
+			rbx = roblox,
+			Theme = Theme,
+			tokens = Theme.base,
+			layer = roblox.Instance.new("Frame"),
+			defence = Defence,
+			forks = Forks,
+			tap = function(b, f)
+				taps[b.Name] = f
+			end,
+			mode = function(m)
+				calls.mode = m
+			end,
+		})
+		api.render({
+			towerId = "gale_moth",
+			level = 4,
+			fork = "needle",
+			mode = "first",
+			spent = 0,
+			breeze = 0,
+			warden = 3,
+		})
+		local v = api.root.Card
+		t.expect(v.Mode.Text == "First", "chip label")
+		taps.Mode()
+		t.expect(calls.mode == "strongest", "chip cycles first → strongest")
+		t.expect(v.Fork.Visible and v.Fork.Text == "Needle Gust", "fork tag in the header")
+	end)
+	t.test("sell asks once inline, then fires", function()
+		local taps, calls = {}, {}
+		local api = Sheet.mount({
+			rbx = roblox,
+			Theme = Theme,
+			tokens = Theme.base,
+			layer = roblox.Instance.new("Frame"),
+			defence = Defence,
+			forks = Forks,
+			tap = function(b, f)
+				taps[b.Name] = f
+			end,
+			sell = function(id)
+				calls.sell = id
+			end,
+		})
+		api.render({ towerId = "puff_sprite", level = 1, spent = 100, breeze = 0 })
+		local v = api.root.Card
+		t.expect(v.Sell.Text == "Sell · +70", "70% refund on the label")
+		taps.Sell()
+		t.expect(calls.sell == nil, "first tap only asks")
+		t.expect(v.SellAsk.Visible and v.SellYes.Visible, "ask + yes show")
+		taps.SellYes()
+		t.expect(calls.sell == "puff_sprite", "yes sells the tower")
 	end)
 end
