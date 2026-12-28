@@ -36,9 +36,9 @@ function DefenceUpgrade.mount(d: any)
 	local rbx, Theme, tokens = d.rbx, d.Theme, d.tokens
 	local UDim2, Vector2, hex = rbx.UDim2, rbx.Vector2, rbx.Color3.fromHex
 	local UDim, E, AutoY = rbx.UDim.new, rbx.Enum, rbx.Enum.AutomaticSize.Y
+	local kraftText = hex(Theme.textOn(tokens, "kraft")) -- text on the violet sheet/peek fills
 	local Defence, Forks, fmt = d.defence, d.forks, string.format
 	local T, s = DefenceUpgrade.TEXT, UDim2.fromScale
-	local CREAM = "#f6dc9a" -- the house cream for tappable paper on white
 	local font = Theme.font("label", rbx.Font, rbx.Enum)
 	local function new(class: string, props: { [string]: any }, parent: any): any
 		local inst = rbx.Instance.new(class)
@@ -104,11 +104,13 @@ function DefenceUpgrade.mount(d: any)
 	local name = label({ Name = "Name", Position = s(0.17, 0.02), Size = s(0.5, 0.42) }, head, 20)
 	local forkTag =
 		label({ Name = "Fork", Position = s(0.17, 0.5), Size = s(0.32, 0.46) }, head, 14)
-	forkTag.BackgroundTransparency, forkTag.BackgroundColor3, forkTag.Visible = 0, hex(CREAM), false
+	forkTag.BackgroundTransparency, forkTag.BackgroundColor3, forkTag.Visible =
+		0, hex(tokens.kraft), false
+	forkTag.TextColor3 = kraftText
 	new("UICorner", { CornerRadius = UDim(0.5, 0) }, forkTag)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, forkTag)
 	local chip = button({ Name = "Mode", Position = s(0.68, 0.08), Size = s(0.32, 0.84) }, head)
-	chip.BackgroundColor3 = hex(CREAM)
+	chip.BackgroundColor3, chip.TextColor3 = hex(tokens.kraft), kraftText
 	local nums = label({ Name = "Nums", Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 2 }, card, 16)
 	local upgrade =
 		button({ Name = "Upgrade", Size = UDim2.new(1, 0, 0, 52), LayoutOrder = 3 }, card)
@@ -120,15 +122,38 @@ function DefenceUpgrade.mount(d: any)
 	forkRow.BackgroundTransparency, forkRow.Visible = 1, false
 	local function forkCard(i: number): any
 		local f = button({ Name = `Fork{i}`, Size = s(0.49, 1), Text = "" }, forkRow)
-		f.Position, f.BackgroundColor3, f.Visible = s((i - 1) * 0.51, 0), hex(CREAM), false
-		label({ Name = "Title", Position = s(0.06, 0.04), Size = s(0.88, 0.18) }, f, 15)
+		f.Position, f.BackgroundColor3, f.Visible = s((i - 1) * 0.51, 0), hex(tokens.kraft), false
 		label(
-			{ Name = "Nums", Position = s(0.06, 0.24), Size = s(0.88, 0.14), RichText = true },
+			{
+				Name = "Title",
+				Position = s(0.06, 0.04),
+				Size = s(0.88, 0.18),
+				TextColor3 = kraftText,
+			},
+			f,
+			15
+		)
+		label(
+			{
+				Name = "Nums",
+				Position = s(0.06, 0.24),
+				Size = s(0.88, 0.14),
+				RichText = true,
+				TextColor3 = kraftText,
+			},
 			f,
 			14
 		)
-		local blurb =
-			label({ Name = "Blurb", Position = s(0.06, 0.4), Size = s(0.88, 0.32) }, f, 14)
+		local blurb = label(
+			{
+				Name = "Blurb",
+				Position = s(0.06, 0.4),
+				Size = s(0.88, 0.32),
+				TextColor3 = kraftText,
+			},
+			f,
+			14
+		)
 		blurb.TextWrapped, blurb.TextYAlignment = true, E.TextYAlignment.Top
 		local pick = label(
 			{ Name = "Pick", Position = s(0.2, 0.76), Size = s(0.6, 0.18), Text = T.pick },
@@ -142,13 +167,14 @@ function DefenceUpgrade.mount(d: any)
 	end
 	local forks, forkIds = { forkCard(1), forkCard(2) }, {} :: { string }
 	local lock = button({ Name = "ForkLock", Size = UDim2.new(1, 0, 0, 52), LayoutOrder = 3 }, card)
-	lock.BackgroundColor3, lock.TextColor3 = hex("#8c9aa8"), hex(tokens.chalk)
+	lock.BackgroundColor3, lock.TextColor3 = hex(tokens.ink), hex(tokens.chalk)
+	lock.BackgroundTransparency = 0.35 -- dimmed ink: a locked action
 	lock.Text, lock.Visible, lock.Active = T.forkLock, false, false
 	local foot =
 		new("Frame", { Name = "Foot", Size = UDim2.new(1, 0, 0, 48), LayoutOrder = 4 }, card)
 	foot.BackgroundTransparency = 1
 	local sell = button({ Name = "Sell", Size = s(0.38, 1) }, foot)
-	sell.BackgroundColor3 = hex(CREAM)
+	sell.BackgroundColor3, sell.TextColor3 = hex(tokens.kraft), kraftText
 	local ask = label({ Name = "SellAsk", Position = s(0.4, 0), Size = s(0.42, 1) }, foot, 14)
 	ask.Visible, ask.TextXAlignment = false, E.TextXAlignment.Right
 	local yes = button({ Name = "SellYes", Position = s(0.84, 0), Size = s(0.16, 1) }, foot)
@@ -250,7 +276,8 @@ function DefenceUpgrade.mount(d: any)
 		upgrade.Text = if short
 			then fmt(T.short, num(cost), num(cost - (state.breeze or 0)))
 			else fmt(T.upgrade, num(cost))
-		upgrade.BackgroundColor3 = hex(if short then "#8c9aa8" else tokens.buy) -- the house grey for a disabled action
+		upgrade.BackgroundColor3 = hex(if short then tokens.ink else tokens.buy)
+		upgrade.BackgroundTransparency = if short then 0.35 else 0 -- dimmed ink for a disabled action
 		upgrade.TextColor3 = hex(if short then tokens.ink else tokens.chalk) -- ink reads on the grey
 		upgrade.Visible, lock.Visible, forkRow.Visible = not open and not blocked, blocked, open
 		if open then

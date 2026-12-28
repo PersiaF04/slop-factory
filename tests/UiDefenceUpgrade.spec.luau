@@ -79,13 +79,13 @@ return function(t)
 		})
 		local v = api.root.Wrap.Card
 		t.expect(v.Head.Mode.Text == "Aim: First", "chip label")
-		t.expect(v.Head.Mode.BackgroundColor3:ToHex() == "F6DC9A", "chip reads tappable on white")
+		t.expect(v.Head.Mode.BackgroundColor3:ToHex() == "5B3DF5", "chip reads tappable on white")
 		taps.Mode()
 		t.expect(calls.mode == "strongest", "chip cycles first → strongest")
 		t.expect(
 			v.Head.Fork.Visible
 				and v.Head.Fork.Text == "Needle Gust"
-				and v.Head.Fork.BackgroundColor3:ToHex() == "F6DC9A",
+				and v.Head.Fork.BackgroundColor3:ToHex() == "5B3DF5",
 			"fork tag is a cream pill in the header"
 		)
 	end)
@@ -153,7 +153,7 @@ return function(t)
 		)
 		t.expect(v.ForkRow.Fork2.Blurb.Text == "One drone, armour shredded", "fork blurb")
 		t.expect(
-			v.ForkRow.Fork1.BackgroundColor3:ToHex() == "F6DC9A"
+			v.ForkRow.Fork1.BackgroundColor3:ToHex() == "5B3DF5"
 				and v.ForkRow.Fork1.Pick.Text == "Pick",
 			"fork card is cream with a Pick affordance"
 		)
