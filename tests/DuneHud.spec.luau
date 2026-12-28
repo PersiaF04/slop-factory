@@ -270,6 +270,35 @@ return function(t)
 		r.hud.tick()
 		t.expect(not boss.Plate.Visible and not boss.PlateHit.Visible, "the plate shuts")
 	end)
+	t.test("the damage-free bar and the end-card stars grade the team", function()
+		local r = rig()
+		local boss = r.into.DuneUI.Boss
+		t.expect(not boss.Grade.Visible and not boss.End.Visible, "dormant while it sleeps")
+		r.now = 1800 * 10 + 70
+		r.syncs.WurmSync({ phase = "erupt", hp = 27, max = 36, players = 4, knocks = 2 })
+		t.expect(boss.Grade.Visible, "the team bar while it's up")
+		t.expect(
+			math.abs(boss.Grade.Fill.Size.X.Scale - 0.75) < 1e-6,
+			"2 knocks of 8 drains it: " .. boss.Grade.Fill.Size.X.Scale
+		)
+		local n1, n2 = boss.Grade.Notch1, boss.Grade.Notch2
+		t.expect(
+			n1
+				and n2
+				and math.abs(n1.Position.X.Scale - WurmFight.STARS[1]) < 1e-6
+				and math.abs(n2.Position.X.Scale - WurmFight.STARS[2]) < 1e-6,
+			"notches at the star lines"
+		)
+		r.syncs.WurmSync({ phase = "defeated", hp = 0, max = 36, players = 4, knocks = 2 })
+		t.expect(boss.End.Visible, "the end card on defeat")
+		t.expect(boss.End.Star3.TextTransparency == 0, "3 stars: bar left .75 ≥ .66")
+		t.expect(boss.End.Text.Text == "Team: 2 knocks", "knocks: " .. boss.End.Text.Text)
+		r.syncs.WurmSync({ phase = "defeated", hp = 0, max = 36, players = 4, knocks = 6 })
+		t.expect(
+			boss.End.Star1.TextTransparency == 0 and boss.End.Star3.TextTransparency > 0,
+			"6 knocks: 1 star"
+		)
+	end)
 	t.test("Back asks once before the hop, then forgets after a few seconds", function()
 		local r = rig()
 		local back = r.into.DuneUI.Back
