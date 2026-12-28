@@ -85,7 +85,9 @@ return function(t)
 			tray.confirm()
 			t.expect(sent[1] == "moth@4", sent[1])
 			t.expect(shown() == nil, "confirm closes the tray")
-			c.setState({ towers = { { seq = 1, padId = 5 } } })
+			c.setState({
+				towers = { { seq = 1, towerId = "gale_moth", level = 1, pad = 5, owner = 7, uid = "u1" } },
+			})
 			c.tap(5)
 			t.expect(ghosts[#ghosts].ok == false, "owned pad paints the ring red")
 			tray.confirm()
