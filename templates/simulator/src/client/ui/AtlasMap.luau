@@ -146,6 +146,17 @@ function AtlasMap.mount(d: any)
 		nodes[i] = b
 	end
 
+	-- The next level wears an accent ring so it never reads as finished.
+	local ring = new("Frame", {
+		Name = "Next",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(AtlasMap.NODE * 1.35, AtlasMap.NODE * 1.35), -- device-check: ignore (the ring's px)
+		BackgroundTransparency = 1,
+		Visible = false,
+	}, scroll)
+	new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, ring)
+	new("UIStroke", { Color = hex(tokens.accent), Thickness = 3 }, ring)
+
 	-- The player's kite rides the `at` node.
 	local kite = new("Frame", {
 		Name = "Kite",
@@ -206,8 +217,9 @@ function AtlasMap.mount(d: any)
 			local boss = lv.kind == "boss"
 			local size = if boss then AtlasMap.NODE * 1.4 else AtlasMap.NODE
 			b.Size = UDim2.fromOffset(size, size) -- device-check: ignore (bosses are bigger)
-			b.UIStroke.Color = hex(if boss then AtlasMap.GOLD else tokens.ink)
-			b.UIStroke.Thickness = if boss then 3 else 2
+			b.UIStroke.Color =
+				hex(if n == at then tokens.accent elseif boss then AtlasMap.GOLD else tokens.ink)
+			b.UIStroke.Thickness = if boss or n == at then 3 else 2
 			b.BackgroundColor3 = hex(
 				if lv.kind == "boss"
 					then AtlasMap.BOSS
@@ -243,6 +255,7 @@ function AtlasMap.mount(d: any)
 		local kx, ky = spot(at)
 		kite.Position = UDim2.fromOffset(kx, ky - AtlasMap.NODE) -- device-check: ignore (canvas px: rides just above the node)
 		kite.Visible = at >= first and at <= last
+		ring.Position, ring.Visible = UDim2.fromOffset(kx, ky), kite.Visible
 	end
 	local function scrollTo(n: number)
 		centre = math.max(1, n)

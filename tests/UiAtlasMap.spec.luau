@@ -103,6 +103,13 @@ return function(t)
 		m.api.scrollTo(5)
 		local kite = m.api.scroll.Kite
 		t.expect(kite.Visible, "kite sits on `at`")
+		local nextRing = m.api.scroll:FindFirstChild("Next")
+		t.expect(
+			nextRing
+				and nextRing.Visible
+				and m.api.scroll.Lv5.UIStroke.Color == roblox.Color3.fromHex(Theme.base.accent),
+			"the current level wears the next ring"
+		)
 		local a, b, c =
 			m.api.scroll.Lv4.Position.X.Offset,
 			m.api.scroll.Lv5.Position.X.Offset,
