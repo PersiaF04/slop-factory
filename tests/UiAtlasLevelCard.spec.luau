@@ -70,6 +70,10 @@ return function(t)
 		end
 		t.expect(shown == 2, "two rows fill")
 		t.expect(v.Row1:FindFirstChild("Name").Text == "Mothra", "first row's name")
+		t.expect(
+			v.Row1:FindFirstChild("Disc") and v.Row1.Disc.Rank.Text == "1",
+			"rows wear the board's rank discs"
+		)
 	end)
 	t.test(
 		"Play fires onPlay, the reward previews 3 stars, and fit() covers both phones",

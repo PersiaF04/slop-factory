@@ -80,16 +80,30 @@ function AtlasLevelCard.new(d: any)
 		BackgroundTransparency = 1,
 	}, root)
 	local rows = {} :: { any }
+	local tones = { "premium", "chalk", "kraft" } -- rank disc tones, as LeaderRows medals
 	for i = 1, 3 do
 		local row = new("Frame", {
 			Name = `Row{i}`,
 			Position = s(0, (i - 1) / 3),
-			Size = s(1, 1 / 3),
-			BackgroundColor3 = hex(tokens.paper2 or tokens.paper),
+			Size = s(1, 0.94 / 3),
+			BackgroundColor3 = hex(tokens.paper),
 			Visible = false,
 		}, friends)
-		local name = label(row, "Name", s(0.04, 0.05), s(0.6, 0.9), 16)
-		local score = label(row, "Score", s(0.66, 0.05), s(0.3, 0.9), 16)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0, 6) }, row)
+		new("UIStroke", { Color = hex(tokens.kraft), Thickness = 1 }, row)
+		local disc = new("Frame", {
+			Name = "Disc",
+			Position = s(0.03, 0.1),
+			Size = s(0.11, 0.8),
+			BackgroundColor3 = hex(tokens[tones[i]]),
+		}, row)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, disc)
+		new("UIStroke", { Color = hex(tokens.ink), Thickness = 1 }, disc)
+		local rank = label(disc, "Rank", s(0, 0), s(1, 1), 14)
+		rank.Text, rank.TextXAlignment = tostring(i), rbx.Enum.TextXAlignment.Center
+		local name = label(row, "Name", s(0.19, 0.05), s(0.52, 0.9), 16)
+		name.TextTruncate = rbx.Enum.TextTruncate.AtEnd
+		local score = label(row, "Score", s(0.72, 0.05), s(0.24, 0.9), 16)
 		score.TextXAlignment = rbx.Enum.TextXAlignment.Right
 		rows[i] = { frame = row, name = name, score = score }
 	end
