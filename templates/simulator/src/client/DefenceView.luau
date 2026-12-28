@@ -64,6 +64,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		rbx = env.rbx,
 		parent = workspaceRoot,
 		layout = require(Sim.DefenceLayout),
+		models = ReplicatedStorage:FindFirstChild("DroneMeshes"), -- the Blender critters, if shipped
 	})
 	local Sfx = require(Framework.Sfx)
 	local soundService = game:GetService("SoundService")

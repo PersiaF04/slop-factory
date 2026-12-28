@@ -17,13 +17,16 @@ DefenceDrones.PARK = { 0, -400, 0 } -- where idle bodies wait, far under the pla
 
 -- Per-type look: a few parts in the Iron Sovereign clockwork style, readable at a glance.
 -- Each part: { class, shape|nil, size, offset, colour }. `lift` floats the root over the
--- seam (gliders fly high); `bar` is the health bar's height in studs.
+-- seam (gliders fly high); `bar` is the health bar's height in studs. `height` is the studs
+-- tall the type's Blender critter stands when the game ships DroneMeshes/<typeId> (#1611 art:
+-- Iron Sovereign clockwork critters); without that mesh the parts below draw it.
 -- A part spec is a mixed tuple, so it is typed loosely: { class, shape?, size, offset, colour }.
-type Look = { lift: number, bar: number, parts: { { any } } }
+type Look = { lift: number, bar: number, height: number?, parts: { { any } } }
 type Bar = { gui: any, fill: any, held: number? }
 
 local LOOK: { [string]: Look } = {
 	scout = {
+		height = 3.2,
 		lift = 1.5,
 		bar = 4,
 		parts = {
@@ -32,6 +35,7 @@ local LOOK: { [string]: Look } = {
 		},
 	},
 	runner = {
+		height = 2.6,
 		lift = 1.4,
 		bar = 4,
 		parts = {
@@ -40,6 +44,7 @@ local LOOK: { [string]: Look } = {
 		},
 	},
 	plated = {
+		height = 4.2,
 		lift = 2,
 		bar = 5.5,
 		parts = {
@@ -49,6 +54,7 @@ local LOOK: { [string]: Look } = {
 		},
 	},
 	glider = {
+		height = 3.0,
 		lift = 9,
 		bar = 5,
 		parts = {
@@ -57,6 +63,7 @@ local LOOK: { [string]: Look } = {
 		},
 	},
 	mite = {
+		height = 1.8,
 		lift = 0.9,
 		bar = 2.5,
 		parts = {
@@ -64,6 +71,7 @@ local LOOK: { [string]: Look } = {
 		},
 	},
 	aegis = {
+		height = 3.6,
 		lift = 1.8,
 		bar = 5,
 		parts = {
@@ -72,6 +80,7 @@ local LOOK: { [string]: Look } = {
 		},
 	},
 	medic = {
+		height = 3.4,
 		lift = 1.6,
 		bar = 4.5,
 		parts = {
@@ -81,6 +90,7 @@ local LOOK: { [string]: Look } = {
 		},
 	},
 	walker = { -- the boss: a hull on four piston legs, three times anything else's size
+		height = 11,
 		lift = 4.5,
 		bar = 9,
 		parts = {
@@ -100,7 +110,11 @@ export type Deps = {
 	parent: any, -- where drone models and bars live (workspace or a folder)
 	layout: any, -- shared/DefenceLayout
 	bulkMove: ((parts: { any }, cframes: { any }) -> ())?, -- workspace.BulkMoveTo
+	models: any?, -- ReplicatedStorage.DroneMeshes (one Model per typeId) or nil: the parts
 }
+
+-- Blender faces a critter to -Y, which lands facing +Z in Roblox; lookAt noses run along -Z.
+DefenceDrones.MESH_TURN = math.pi
 
 -- Which sync ids are new or gone since the last render (pure; specs drive it).
 function DefenceDrones.diff(state: any, seen: { [number]: boolean }): ({ number }, { number })
@@ -127,10 +141,25 @@ function DefenceDrones.frame(look: any, layout: any, rbx: any, route: string?, d
 end
 
 -- One pooled body: a Model of the look's parts; offsets are read back once for moving.
-function DefenceDrones.build(look: any, rbx: any, typeId: string): any
+-- With `models` holding this type's critter, the body is that one MeshPart instead, scaled
+-- to `height` with its feet on the seam (fliers keep their lift). `barY` is where the bar sits.
+function DefenceDrones.build(look: any, rbx: any, typeId: string, models: any?): any
 	local model, parts = rbx.Instance.new("Model"), {}
 	model.Name = `Drone_{typeId}`
 	local v = rbx.Vector3.new
+	local template = look.height and models and models:FindFirstChild(typeId)
+	local mesh = template and template:FindFirstChildWhichIsA("BasePart")
+	if mesh then
+		local part, size = mesh:Clone(), mesh.Size
+		local k = look.height / size.Y
+		part.Size = v(size.X * k, size.Y * k, size.Z * k)
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+		part.Parent = model
+		local dy = if look.lift >= look.height then 0 else look.height / 2 - look.lift
+		local offset = rbx.CFrame.new(0, dy, 0) * rbx.CFrame.Angles(0, DefenceDrones.MESH_TURN, 0)
+		table.insert(parts, { part = part, offset = offset })
+		return { model = model, parts = parts, typeId = typeId, barY = look.height / 2 + 1 }
+	end
 	for _, spec in look.parts do
 		local part = rbx.Instance.new(spec[1])
 		part.Anchored, part.CanCollide = true, false
@@ -145,7 +174,7 @@ function DefenceDrones.build(look: any, rbx: any, typeId: string): any
 			offset = rbx.CFrame.new(spec[4][1], spec[4][2], spec[4][3]),
 		})
 	end
-	return { model = model, parts = parts, typeId = typeId }
+	return { model = model, parts = parts, typeId = typeId, barY = look.bar }
 end
 
 function DefenceDrones.mount(_env: any, deps: Deps)
@@ -171,7 +200,7 @@ function DefenceDrones.mount(_env: any, deps: Deps)
 				return nil -- the pool's spent: a late drone just isn't drawn
 			end
 			made += 1
-			body = DefenceDrones.build(look, rbx, e.typeId)
+			body = DefenceDrones.build(look, rbx, e.typeId, deps.models)
 			body.model.Parent = deps.parent
 		end
 		return body
@@ -220,7 +249,7 @@ function DefenceDrones.mount(_env: any, deps: Deps)
 							if not b.held then
 								bar, b.held = b, e.id
 								b.gui.Enabled, b.gui.Adornee = true, body.parts[1].part
-								b.gui.StudsOffset = rbx.Vector3.new(0, look.bar, 0)
+								b.gui.StudsOffset = rbx.Vector3.new(0, body.barY, 0)
 								barOwner[e.id] = b
 								break
 							end
