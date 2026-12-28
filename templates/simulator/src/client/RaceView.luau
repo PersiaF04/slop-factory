@@ -105,6 +105,7 @@ function RaceView.mount(env: any, remotes: any)
 		end
 	end)
 	RunService.RenderStepped:Connect(function()
+		hud.step(os.clock()) -- the next checkpoint's pip pulses
 		meter.step(os.clock())
 		if (phase == "lobby" or phase == "count") and countTo > os.clock() then
 			hud.render({ phase = phase, left = countTo - os.clock(), ready = ready })

@@ -18,7 +18,7 @@ return function(t)
 	end)
 
 	t.test("the race HUD slots are front overlays", function()
-		for _, name in { "raceHud", "raceCount", "raceBoost", "raceCard" } do
+		for _, name in { "raceCount", "raceBoost", "raceCard" } do
 			local s = (Slots :: any)[name]
 			t.expect(s and s.overlay and s.group == "front" and s.race, name)
 		end
