@@ -180,4 +180,28 @@ return function(t)
 			t.expect(plated.barY == DefenceDrones.LOOK.plated.bar, "and the parts' bar")
 		end
 	)
+
+	t.test("drones march on the arena where it was built, not the world origin", function()
+		local rbx = fakeRbx()
+		local look = DefenceDrones.LOOK.scout
+		local bare = DefenceDrones.frame(look, DefenceLayout, rbx, "main", 10)
+		t.expect(bare[1] == "look", "no origin: the plateau-local frame")
+		local pivot = rbx.CFrame.new(160, 98, -180)
+		local placed = DefenceDrones.frame(look, DefenceLayout, rbx, "main", 10, pivot)
+		t.expect(placed.root == pivot and placed.offset[1] == "look", "the arena pivot carries it")
+		local seen = {}
+		local drones = DefenceDrones.mount({}, {
+			rbx = rbx,
+			parent = rbx.Instance.new("Folder"),
+			layout = DefenceLayout,
+			origin = function()
+				return pivot
+			end,
+			bulkMove = function(_, cframes)
+				seen = cframes
+			end,
+		})
+		drones.render({ enemies = { { id = 1, typeId = "mite", d = 5, hp = 2, maxHp = 2 } } })
+		t.expect(seen[1].root.root == pivot, "render moves bodies under the pivot")
+	end)
 end
