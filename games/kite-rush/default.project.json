@@ -56,6 +56,7 @@
         "MinigameList": { "$path": "../../templates/simulator/src/shared/MinigameList.luau" },
         "MinigameSession": { "$path": "../../templates/simulator/src/shared/MinigameSession.luau" },
         "MinigameStats": { "$path": "../../templates/simulator/src/shared/MinigameStats.luau" },
+        "ObbyStage": { "$path": "../../templates/simulator/src/shared/ObbyStage.luau" },
         "OddsBoard": { "$path": "../../templates/simulator/src/shared/OddsBoard.luau" },
         "Orientation": { "$path": "../../templates/simulator/src/shared/Orientation.luau" },
         "PadNav": { "$path": "../../templates/simulator/src/shared/PadNav.luau" },
