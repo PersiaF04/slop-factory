@@ -25,6 +25,8 @@ function StarfallArena.build(rbx: any, template: any, parent: any): any
 	local at = cf(StarfallArena.AT[1], StarfallArena.AT[2], StarfallArena.AT[3])
 	local bowl = template:Clone()
 	bowl.Name = "StarfallBowl"
+	-- Persistent: every client reads its vents and draws the drops against its pivot.
+	bowl.ModelStreamingMode = rbx.Enum.ModelStreamingMode.Persistent
 	bowl:PivotTo(at)
 	local hit = rbx.Instance.new("Folder")
 	hit.Name, hit.Parent = "Collision", bowl
