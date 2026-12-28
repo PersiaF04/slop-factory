@@ -68,6 +68,12 @@ MinigameSession.TEXT = table.freeze({
 	locked = "Unlock this zone first",
 	nopad = "Still being built, try soon",
 	nochar = "Respawning, try again",
+	-- The Patchwork Climb HUD (#1756 O4): stage card, Falls chip, par marker, star glyph.
+	stage = "Stage %d",
+	tower = "Tower floor %d",
+	falls = "Falls %d",
+	par = "par %s",
+	star = "★",
 })
 
 -- "Opens in 3:12" for a closed window's seconds, "" for nil.

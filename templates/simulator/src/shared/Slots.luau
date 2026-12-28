@@ -141,6 +141,18 @@ local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D 
 for _, s in { mgReply, mgResult, mgTutor } do
 	s.overlay, s.group = true, "front"
 end
+-- Patchwork Climb (#1756 O4): the in-run edge HUD — the stage name and its Falls chip
+-- top-left under the balances, the run clock with its par marker and live stars top-right
+-- beside the action stack, and the checkpoint flag pips in a top-centre strip. Front
+-- overlays: they draw only while a run is on, clear of the jump button and thumbstick.
+local obbyStage = slot(0.3, 0.115, 0.02, 0.19, 0, 0, 14) -- "Tower floor 12" + "Falls 3"
+obbyStage.text[2] = 2
+local obbyTimer = slot(0.3, 0.115, 0.98, 0.107, 1, 0, 12) -- "1:23.4" + "par 1:30" + stars
+obbyTimer.text[2] = 2
+local obbyPips = slot(0.5, 0.055, 0.5, 0.025, 0.5, 0, 10) -- the 10 checkpoint flags
+for _, s in { obbyStage, obbyTimer, obbyPips } do
+	s.overlay, s.group, s.obby = true, "front", true
+end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
 local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles it"
 welcome.text[2], welcome.overlay, welcome.group = 6, true, "front"
@@ -250,6 +262,9 @@ return {
 	mgReply = mgReply,
 	mgResult = mgResult,
 	mgTutor = mgTutor,
+	obbyStage = obbyStage,
+	obbyTimer = obbyTimer,
+	obbyPips = obbyPips,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,
