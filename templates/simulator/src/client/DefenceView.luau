@@ -63,6 +63,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			end, cue)
 		end,
 		adornee = drones.body,
+		fx = env.fx, -- the shared FxPool holds the burst and Highlight budget
 	})
 	-- The prompt ships Enabled=false (Part 3); enable ours wherever it streams in.
 	local function promptOn(inst: Instance)

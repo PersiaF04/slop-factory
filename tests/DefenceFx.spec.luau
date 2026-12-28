@@ -64,6 +64,21 @@ local function fakeRbx()
 	return rbx, made
 end
 
+local function fakeFx(rbx)
+	return {
+		lease = function(_kind: string)
+			return rbx.Instance.new("Highlight")
+		end,
+		release = function(h: any)
+			h.Enabled = false
+		end,
+		particles = function(em: any, n: number)
+			em:Emit(n)
+			return n
+		end,
+	}
+end
+
 return function(t)
 	t.test("the diff names hits, kills, leaks, the boss intro and Anchor damage", function()
 		local last = {
@@ -100,8 +115,8 @@ return function(t)
 		local towers = {
 			spec = Defence.TOWERS,
 			list = {
-				{ seq = 1, towerId = "leaf_glider", dist = 40 }, -- range 14
-				{ seq = 2, towerId = "puff_sprite", dist = 20 }, -- range 7
+				{ seq = 1, towerId = "leaf_glider", dist = 40 }, -- range 28
+				{ seq = 2, towerId = "puff_sprite", dist = 20 }, -- range 16
 			},
 		}
 		local best = DefenceFx.shooter(towers, "main", 22)
@@ -110,7 +125,7 @@ return function(t)
 			DefenceFx.shooter(towers, "main", 44) == ({ towers.list[1] })[1],
 			"the glider's long arm"
 		)
-		t.expect(DefenceFx.shooter(towers, "main", 60) == nil, "nothing reaches")
+		t.expect(DefenceFx.shooter(towers, "main", 70) == nil, "nothing reaches")
 	end)
 
 	t.test("a render fires the pools: flash + shake on a boss hit, pop on a kill", function()
@@ -124,6 +139,7 @@ return function(t)
 			layout = DefenceLayout,
 			towerSpec = Defence.TOWERS,
 			isBoss = Defence.isBoss,
+			fx = fakeFx(rbx),
 			camera = {
 				shake = function(deg)
 					table.insert(shakes, deg)
@@ -185,6 +201,7 @@ return function(t)
 			layout = DefenceLayout,
 			towerSpec = Defence.TOWERS,
 			isBoss = Defence.isBoss,
+			fx = fakeFx(rbx),
 			sfx = function(cue)
 				table.insert(played, cue)
 				return "rbxassetid://1"

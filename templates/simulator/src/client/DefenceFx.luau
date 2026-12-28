@@ -12,7 +12,6 @@
 
 local DefenceFx = {}
 
-DefenceFx.FLASHES = 6 -- pooled hit Highlights
 DefenceFx.POPS = 8 -- pooled coin-pop emitters
 DefenceFx.SHOTS = 10 -- pooled volley Beams
 DefenceFx.EMITTERS = 4 -- pooled positional impact emitters
@@ -98,6 +97,7 @@ export type Deps = {
 	camera: any?, -- env.camera: shake, gated by reduced motion inside CameraFx
 	sfx: ((cue: string) -> string?)?, -- uploaded asset id per cue; silent when nil
 	adornee: ((id: number) -> any?)?, -- a drone's body part for the hit flash
+	fx: any?, -- env.fx (client/ui/FxPool): the burst and Highlight budget
 	now: (() -> number)?,
 	delay: ((seconds: number, fn: () -> ()) -> ())?, -- task.delay in prod
 }
@@ -146,12 +146,23 @@ function DefenceFx.mount(_env: any, deps: Deps)
 		end
 	end
 
-	-- Pooled hit flashes: a Highlight Adornee'd at the struck drone for a blink.
-	local flashes = {}
-	for _ = 1, DefenceFx.FLASHES do
-		local h = rbx.Instance.new("Highlight")
-		h.Enabled, h.FillColor, h.Parent = false, rbx.Color3.fromHex("#ffffff"), deps.parent
-		table.insert(flashes, h)
+	-- Hit flashes lease from env.fx (the FxPool holds the Highlight budget; nil means
+	-- capped or Lite, so a refused lease just skips the blink).
+	local function flash(ev: any)
+		if not deps.fx then
+			return
+		end
+		local h = deps.fx.lease("highlight")
+		if not h then
+			return
+		end
+		h.FillColor, h.Adornee, h.Parent =
+			rbx.Color3.fromHex("#ffffff"), deps.adornee and deps.adornee(ev.id), deps.parent
+		h.Enabled = true
+		delay(0.12, function()
+			h.Enabled = false
+			deps.fx.release(h)
+		end)
 	end
 
 	-- Pooled coin pops: an emitter on a parked holder, Emit'd at the kill point.
@@ -224,22 +235,15 @@ function DefenceFx.mount(_env: any, deps: Deps)
 			local pop = pops[nextPop]
 			nextPop = nextPop % #pops + 1
 			pop.holder.Position = at
-			pop.emitter:Emit(6)
+			if deps.fx then
+				deps.fx.particles(pop.emitter, 6)
+			end
 			sound(DefenceFx.CUES.boss, at.X, at.Z)
 		end
 		for _, ev in DefenceFx.events(last, state) do
 			local at = point(ev.route, ev.d)
 			if ev.kind == "hit" then
-				for _, h in flashes do
-					if not h.Enabled then
-						h.Adornee = deps.adornee and deps.adornee(ev.id)
-						h.Enabled = true
-						delay(0.12, function()
-							h.Enabled = false
-						end)
-						break
-					end
-				end
+				flash(ev)
 				volley(ev, state)
 				sound(DefenceFx.CUES.hit, at.X, at.Z)
 				if ev.boss and deps.camera then
@@ -249,7 +253,9 @@ function DefenceFx.mount(_env: any, deps: Deps)
 				local pop = pops[nextPop]
 				nextPop = nextPop % #pops + 1
 				pop.holder.Position = at
-				pop.emitter:Emit(4)
+				if deps.fx then
+					deps.fx.particles(pop.emitter, 4)
+				end
 				sound(DefenceFx.CUES.kill, at.X, at.Z)
 			elseif ev.kind == "boss" then
 				sound(DefenceFx.CUES.boss, at.X, at.Z)
