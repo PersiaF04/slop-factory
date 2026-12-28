@@ -9,11 +9,11 @@ local StormBar = {}
 
 StormBar.TEXT = table.freeze({
 	warn = "Storm incoming %s",
-	title = "STORM · Phase %d · %s",
+	title = "STORM",
+	phase = "Phase %d",
 	hits = "hits %d",
 	crits = "crits %d",
 	stunned = "Stunned!",
-	pip = "●",
 })
 
 function StormBar.mount(d: any)
@@ -98,17 +98,21 @@ function StormBar.mount(d: any)
 	end
 	local warn = label("Warn", s(0.04, 0.3), s(0.92, 0.4), "heading", ink)
 	local fight, pips = overlay("Fight"), {}
-	local title = label("Title", s(0.04, 0.06), s(0.92, 0.36), "heading", ink, fight)
-	for i = 1, 3 do -- three dots over the title: lit up to the fight's phase
-		pips[i] = label(
-			`Pip{i}`,
-			s(0.04 + (i - 1) * 0.06, 0.42),
-			s(0.05, 0.14),
-			"number",
-			tokens.ink,
-			fight
-		)
-		pips[i].Text = StormBar.TEXT.pip
+	local title = label("Title", s(0.04, 0.06), s(0.28, 0.36), "heading", ink, fight)
+	title.Text = StormBar.TEXT.title
+	local phaseL = label("Phase", s(0.33, 0.1), s(0.2, 0.28), "number", ink, fight)
+	local clk = label("Clock", s(0.78, 0.1), s(0.18, 0.28), "number", ink, fight)
+	clk.TextXAlignment = rbx.Enum.TextXAlignment.Right
+	for i = 1, 3 do -- the fight's phase, as lit dots inline with "Phase N"
+		pips[i] = new("Frame", {
+			Name = `Pip{i}`,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0.54 + (i - 1) * 0.045, 0, 0.24, 0),
+			Size = UDim2.fromOffset(12, 12), -- device-check: ignore (12 px phase dots)
+			BackgroundColor3 = hex(tokens.ink),
+			BackgroundTransparency = 0.7,
+		}, fight)
+		new("UICorner", { CornerRadius = UDim(0.5, 0) }, pips[i])
 	end
 	local track = new("Frame", {
 		Name = "Track",
@@ -168,10 +172,11 @@ function StormBar.mount(d: any)
 		end
 		vis(false, true)
 		local phase = d.storm.phase(v.hp.left, v.hp.max)
-		title.Text = string.format(StormBar.TEXT.title, phase, clock(d.storm.FIGHT - into))
+		phaseL.Text = string.format(StormBar.TEXT.phase, phase)
+		clk.Text = clock(d.storm.FIGHT - into)
 		for i, pip in pips do
-			pip.TextColor3 = hex(if i <= phase then tokens.accent else tokens.ink)
-			pip.TextTransparency = if i <= phase then 0 else 0.7
+			pip.BackgroundColor3 = hex(if i <= phase then tokens.accent else tokens.ink)
+			pip.BackgroundTransparency = if i <= phase then 0 else 0.7
 		end
 		fill.Size = UDim2.fromScale(math.clamp(v.hp.left / v.hp.max, 0, 1), 1)
 		hpText.Text = string.format("%s/%s", d.fmt(v.hp.left), d.fmt(v.hp.max))
