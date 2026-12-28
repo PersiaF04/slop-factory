@@ -31,6 +31,8 @@ function TutorOverlay.mount(d: any)
 		d.layer
 	)
 	d.Fit.apply(root, d.slot)
+	-- The slot's height fits one line; two wrapped lines and the dot row need room.
+	root.Size = UDim2.new(root.Size.X.Scale, root.Size.X.Offset, 0, if d.phone then 54 else 64) -- device-check: ignore (two lines of tutorial text)
 	local face
 	for i, tone in { "kraft", "paper" } do
 		face = new("Frame", {
