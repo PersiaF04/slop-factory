@@ -103,9 +103,43 @@ function MinigameHub.new(deps: Deps)
 		return result
 	end
 
+	-- The player is out of the session: the attribute clears and the client hears "closed".
+	function api.leave(player: any)
+		local cur = at[player]
+		at[player] = nil
+		S.leave(player)
+		if cur then
+			local spec = specs[cur.id]
+			if spec and spec.leave then
+				spec.leave(player)
+			end
+			sync(player, cur.id, "closed")
+		end
+	end
+
+	-- The result card's buttons: Again restarts through the game, Leave ends the session.
+	function api.intent(player: any, what: string)
+		local cur = at[player]
+		if not (cur and cur.phase == "result") then
+			return
+		end
+		local spec = specs[cur.id]
+		if what == "again" and spec and spec.again then
+			cur.phase = "intro"
+			spec.again(player)
+		elseif what == "leave" then
+			api.leave(player)
+		end
+	end
+
 	-- PlayerRemoving: forget them without pushing to a client that's gone.
 	function api.drop(player: any)
 		at[player] = nil
+	end
+
+	function api.current(player: any): string?
+		local cur = at[player]
+		return cur and cur.phase
 	end
 
 	return api
