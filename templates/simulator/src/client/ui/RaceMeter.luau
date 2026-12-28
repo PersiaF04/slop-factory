@@ -23,6 +23,7 @@ function RaceMeter.build(rbx: any, Theme: any, S: any, parent: any)
 		BackgroundTransparency = 0.3, -- faint over the sky read as broken on the capture (#1862)
 	}, parent)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, meter)
+	new("UIStroke", { Color = rbx.Color3.fromHex(t.ink), Thickness = Theme.stroke.regular }, meter) -- the framed gauge (#1862)
 	local fill = new("Frame", {
 		Name = "Fill",
 		AnchorPoint = Vector2.new(0, 1),

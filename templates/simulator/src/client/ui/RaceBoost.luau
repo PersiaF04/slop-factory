@@ -60,8 +60,8 @@ function RaceBoost.new(d: any)
 		BackgroundColor3 = hex("accent"),
 		BackgroundTransparency = 0,
 		TextColor3 = hex("chalk"), -- white on accent, outlined like the action tiles
-	})
-	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, boost)
+	}, "heading") -- the bold BOOST (#1862)
+	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.bold }, boost)
 	local slip = label("TextLabel", strip, {
 		Name = "Slip",
 		Visible = false,
@@ -73,6 +73,7 @@ function RaceBoost.new(d: any)
 		TextColor3 = hex("chalk"),
 	})
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, slip)
+	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, slip)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, boost)
 	local floor = rbx.Instance.new("UISizeConstraint")
 	floor.MinSize, floor.Parent = Vector2.new(44, 44), boost

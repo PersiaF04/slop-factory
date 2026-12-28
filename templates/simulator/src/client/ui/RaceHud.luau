@@ -48,18 +48,25 @@ function RaceHud.new(d: any)
 	d.fit(strip, d.slots.raceHud)
 	strip.Parent = d.layer("Panels") -- the HUD layer hides for the run (#1862)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, strip)
+	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, strip)
 	local lap = label(strip, {
 		Name = "Lap",
 		Size = UDim2.fromScale(0.5, 0.42),
 		Position = UDim2.fromScale(0.03, 0.06), -- device-check: ignore (rows inside the slot strip)
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 	}, "number")
+	-- The place badge: chalk on ink, outlined — reads at a glance mid-flight (#1862).
 	local pos = label(strip, {
 		Name = "Place",
 		Size = UDim2.fromScale(0.36, 0.42),
 		Position = UDim2.fromScale(0.52, 0.06), -- device-check: ignore (rows inside the slot strip)
-		TextXAlignment = rbx.Enum.TextXAlignment.Right,
+		TextXAlignment = rbx.Enum.TextXAlignment.Center,
+		BackgroundColor3 = hex("ink"),
+		BackgroundTransparency = 0,
+		TextColor3 = hex("chalk"),
 	}, "number")
+	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, pos)
+	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, pos)
 	local arrow = label(strip, {
 		Name = "Arrow",
 		Size = UDim2.fromScale(0.08, 0.42),

@@ -1,5 +1,6 @@
 -- UiRacePips (#1853 R3): the lap's checkpoint strip — CHECKPOINTS dots, `set` lights
 -- the ones passed and dims the rest.
+local roblox = require("@lune/roblox")
 local FakeUi = require("./FakeUi")
 local RacePips = require("../templates/simulator/src/client/ui/RacePips")
 local RaceTrack = require("../templates/simulator/src/shared/RaceTrack")
@@ -17,12 +18,16 @@ return function(t)
 		end
 		t.expect(count == RaceTrack.CHECKPOINTS, "a dot a checkpoint")
 		pips.set(4)
-		local lit = 0
+		local lit, accent = 0, 0
 		for _, n in made do
 			if string.find(n.Name, "^Pip%d+$") and n.BackgroundTransparency == 0 then
 				lit += 1
+				if n.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.accent) then
+					accent += 1
+				end
 			end
 		end
 		t.expect(lit == 4, "four lit")
+		t.expect(accent == 4, "the lit pips fill accent")
 	end)
 end
