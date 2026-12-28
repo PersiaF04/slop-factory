@@ -209,6 +209,15 @@ function Defence.upgradeCost(towerId: string, level: number): number
 	return Defence.TOWERS[towerId] and 30 * (level + 1) or math.huge
 end
 
+-- The guided first run (#1611 brief section 1): solo and scripted. Wave 1 waits for a critter on
+-- the lit pad (DefenceLayout pad 5, #1704), wave 2 for GO, then wave 3 ends it.
+Defence.TUTORIAL = {
+	pad = 5,
+	waves = { { { "scout", 3 } }, { { "scout", 4 } }, { { "scout", 6 } } } :: { { { any } } },
+	speed = 6.6, -- studs/s cap for tutorial scouts: about 70 s down the 460-stud main route
+	buyFor = 10, -- seconds "buy" shows before GO lights, so no tutorial waits on a purchase
+}
+
 -- The run HUD's strings (#1611 Part 4): every number in `line` is the server's.
 Defence.TEXT = {
 	wave = "Wave %d",
@@ -217,6 +226,13 @@ Defence.TEXT = {
 	count = "GO! %d",
 	done = "The Anchor held!",
 	lost = "The seam tore loose…",
+	-- The guided run's hint per DefenceSync step (<= 8 words each; "done" shows none).
+	tutorial = {
+		place = "Put a critter here",
+		watch = "Drones want the Anchor",
+		buy = "Breeze buys more critters",
+		go = "Call early for bonus Breeze",
+	},
 }
 
 return Defence
