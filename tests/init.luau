@@ -180,6 +180,7 @@ local SPECS = {
 	RingCourse = require("./RingCourse.spec"),
 	RingRushView = require("./RingRushView.spec"),
 	UiRingHud = require("./UiRingHud.spec"),
+	UiTangleInvite = require("./UiTangleInvite.spec"),
 	DefenceForks = require("./DefenceForks.spec"),
 	CrossRequire = require("./CrossRequire.spec"),
 	Starfall = require("./Starfall.spec"),
