@@ -129,16 +129,12 @@ function DefenceUpgrade.mount(d: any)
 			Visible = false,
 			Text = "",
 		}, forkHost)
-		label(
-			{
-				Name = "Title",
-				Position = s(0.06, 0.06),
-				Size = s(0.88, 0.2),
-				TextColor3 = kraftText,
-			},
-			f,
-			15
-		)
+		label({
+			Name = "Title",
+			Position = s(0.06, 0.06),
+			Size = s(0.88, 0.2),
+			TextColor3 = kraftText,
+		}, f, 15)
 		label({
 			Name = "Nums",
 			Position = s(0.06, 0.28),
