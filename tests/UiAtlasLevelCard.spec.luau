@@ -5,7 +5,7 @@ local Atlas = require("../templates/simulator/src/shared/Atlas")
 local Card = require("../templates/simulator/src/client/ui/AtlasLevelCard")
 local roblox = require("@lune/roblox") :: any
 
-local function mount()
+local function mount(noIcon)
 	local tapped = {}
 	local api = Card.new({
 		rbx = roblox,
@@ -14,9 +14,9 @@ local function mount()
 		Atlas = Atlas,
 		list = List,
 		abbreviate = Rules.abbreviate,
-		icon = function()
+		icon = not noIcon and function()
 			return roblox.Instance.new("Frame")
-		end,
+		end or nil,
 		tap = function(b, f)
 			tapped[b.Name] = f
 		end,
@@ -36,6 +36,10 @@ return function(t)
 		local boss = Atlas.level(15, 7)
 		m.api.set(boss, { stars = 2, held = 0 })
 		t.expect(v.Ribbon.Visible and v.Ribbon.Text == "BOSS", "boss ribbon")
+		t.expect(
+			v.Ribbon.Position.X.Scale + v.Ribbon.Size.X.Scale < 0.95,
+			"the ribbon clears the edge"
+		)
 		t.expect(v.Lv.Text == "Lv 15", "level number")
 		t.expect(v.Goal.Text == boss.goal.text, "goal line")
 		t.expect(v.Stars.Text == "★★☆", "two lit stars")
@@ -44,6 +48,7 @@ return function(t)
 		t.expect(not v.Ribbon.Visible, "plain levels get no ribbon")
 		m.api.set(Atlas.level(12, 7), { stars = 0, held = 0 })
 		t.expect(v.Ribbon.Visible and v.Ribbon.Text == "BONUS", "bonus ribbon")
+		mount(true).api.set(boss, { stars = 0, held = 0 }) -- no icon dep: set() must not throw
 	end)
 	t.test(
 		"Play fires onPlay, the reward previews 3 stars, and fit() covers both phones",

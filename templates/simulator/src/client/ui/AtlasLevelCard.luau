@@ -59,7 +59,7 @@ function AtlasLevelCard.new(d: any)
 	}, d.layer)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = 2 }, root)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, 12) }, root)
-	local ribbon = label(root, "Ribbon", s(0.7, 0.02), s(0.26, 0.07), 18)
+	local ribbon = label(root, "Ribbon", s(0.66, 0.02), s(0.22, 0.07), 18)
 	ribbon.BackgroundColor3, ribbon.BackgroundTransparency = hex(tokens.accent), 0
 	ribbon.Rotation, ribbon.TextColor3 = -4, hex("#ffffff")
 	local medal =
@@ -99,8 +99,10 @@ function AtlasLevelCard.new(d: any)
 		for _, c in medal:GetChildren() do
 			c:Destroy()
 		end
-		local art = d.icon(Panel.ICONS[level.type] or "breeze")
-		art.Name, art.Parent, art.Size = `Art_{level.type}`, medal, s(1, 1)
+		if d.icon then -- no icon dep: the medallion stays an ink ring rather than throwing
+			local art = d.icon(Panel.ICONS[level.type] or "breeze")
+			art.Name, art.Parent, art.Size = `Art_{level.type}`, medal, s(1, 1)
+		end
 		goal.Text = level.goal.text
 		local lit = math.clamp(v.stars or 0, 0, 3)
 		stars.Text = string.rep(T.star, lit) .. string.rep(T.starOff, 3 - lit)
