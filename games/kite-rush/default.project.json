@@ -68,6 +68,7 @@
         "QuestBoard": { "$path": "../../templates/simulator/src/shared/QuestBoard.luau" },
         "QuestLine": { "$path": "../../templates/simulator/src/shared/QuestLine.luau" },
         "RaceBot": { "$path": "../../templates/simulator/src/shared/RaceBot.luau" },
+        "RaceLoop": { "$path": "../../templates/simulator/src/shared/RaceLoop.luau" },
         "RaceTrack": { "$path": "../../templates/simulator/src/shared/RaceTrack.luau" },
         "RaceTracks": { "$path": "../../templates/simulator/src/shared/RaceTracks.luau" },
         "RaidHud": { "$path": "../../templates/simulator/src/shared/RaidHud.luau" },
@@ -124,6 +125,7 @@
       "EggMeshes": { "$path": "assets/EggMeshes" },
       "KiteMeshes": { "$path": "assets/KiteMeshes" },
       "PetMeshes": { "$path": "assets/PetMeshes" },
+      "StarfallArena": { "$path": "assets/StarfallArena" },
       "StarfallMeshes": { "$path": "assets/StarfallMeshes" },
       "WurmMeshes": { "$path": "assets/WurmMeshes" }
     },
