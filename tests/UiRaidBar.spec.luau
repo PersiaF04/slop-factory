@@ -77,9 +77,10 @@ return function(t)
 			total = 11,
 			step = "gears",
 			players = 4,
-			gears = { loaded = { 2, 1, 0 } },
+			gears = { loaded = { 2, 1, 0 }, carrying = true },
 		})
 		local gears = root:FindFirstChild("Gears", true)
+		local carry = root:FindFirstChild("Carry", true)
 		t.expect(
 			step(1).BackgroundColor3 == hex(Theme.base.accent)
 				and step(1).Tick1.Visible
@@ -108,6 +109,17 @@ return function(t)
 				and g2.Track:FindFirstChildOfClass("Frame").Position.X.Offset == 0,
 			"the fill sits 2 px inside its ink track"
 		)
+		local words = {}
+		for _, g in carry:GetDescendants() do
+			if g:IsA("TextLabel") then
+				words[g.Text] = true
+			end
+		end
+		t.expect(
+			carry.Visible and words[Hud.TEXT.carry] and words[Hud.TEXT.slow],
+			"the carry banner says both lines"
+		)
+		t.expect(not bar.party.Visible, "the party strip steps aside")
 		bar.set({
 			phase = "on",
 			left = 40,
@@ -118,10 +130,20 @@ return function(t)
 		})
 		local track = root:FindFirstChild("Track", true)
 		t.expect(
-			track.Visible and not gears.Visible and bar.party.Visible,
-			"the track is back for the core"
+			track.Visible and not gears.Visible and not carry.Visible and not bar.party.Visible,
+			"the track is back; the party strip lends its zone to the dive chip"
 		)
 		t.expect(text(root, "Core 40/60") ~= nil, "the core's HP in the track")
+		local prompt = root:FindFirstChild("Prompt", true)
+		t.expect(
+			prompt and prompt.Visible and prompt.BackgroundColor3 == hex(Theme.base.accent),
+			"the dive prompt is an accent chip at the card's foot"
+		)
+		local dive = text(root, Hud.TEXT.dive)
+		t.expect(
+			dive ~= nil and dive.TextColor3 == hex(Theme.textOn(Theme.base, "accent")),
+			"ink on accent, never accent on paper"
+		)
 		for _, g in track:GetChildren() do
 			if g:IsA("GuiObject") and g.ZIndex == 4 then
 				t.expect(not g.Visible, "the seams belong to the shields")

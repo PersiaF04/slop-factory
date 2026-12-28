@@ -21,9 +21,13 @@ RaidHud.TEXT = table.freeze({
 	lostBody = "%d shields left",
 	joinBody = "Tap a shield pad to join the next raid",
 	ok = "OK",
-	-- The Sovereign Raid's phases (#1756 A3): the step names and the core's HP on the bar.
+	-- The Sovereign Raid's phases (#1756 A3): the step names, the gears carry chip and the
+	-- core prompt on the bar.
 	steps = table.freeze({ shields = "Shields", gears = "Gears", core = "Core" }),
+	carry = "Carrying a core",
+	slow = "Slow while carrying",
 	core = "Core %d/%d",
+	dive = "Dive through the rings!",
 })
 
 RaidHud.PHASES = 3 -- the Sovereign's health splits into three phases, a marker at each seam
