@@ -10,11 +10,11 @@ local StormBar = {}
 
 StormBar.TEXT = table.freeze({
 	warn = "Storm incoming %s",
-	title = "STORM · Phase %d · %s",
+	title = "STORM",
+	phase = "Phase %d",
 	hits = "hits %d",
 	crits = "crits %d",
 	stunned = "Stunned!",
-	pip = "●",
 	rank = "#%d",
 	result = "of %d · %d crits",
 	orbs = "+%s",
@@ -102,17 +102,21 @@ function StormBar.mount(d: any)
 	end
 	local warn = label("Warn", s(0.04, 0.3), s(0.92, 0.4), "heading", ink)
 	local fight, result, pips = overlay("Fight"), overlay("Result"), {}
-	local title = label("Title", s(0.04, 0.06), s(0.92, 0.36), "heading", ink, fight)
-	for i = 1, 3 do -- three dots over the title: lit up to the fight's phase
-		pips[i] = label(
-			`Pip{i}`,
-			s(0.04 + (i - 1) * 0.06, 0.42),
-			s(0.05, 0.14),
-			"number",
-			tokens.ink,
-			fight
-		)
-		pips[i].Text = StormBar.TEXT.pip
+	local title = label("Title", s(0.04, 0.06), s(0.28, 0.36), "heading", ink, fight)
+	title.Text = StormBar.TEXT.title
+	local phaseL = label("Phase", s(0.33, 0.1), s(0.2, 0.28), "number", ink, fight)
+	local clk = label("Clock", s(0.78, 0.1), s(0.18, 0.28), "number", ink, fight)
+	clk.TextXAlignment = rbx.Enum.TextXAlignment.Right
+	for i = 1, 3 do -- the fight's phase, as lit dots inline with "Phase N"
+		pips[i] = new("Frame", {
+			Name = `Pip{i}`,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0.54 + (i - 1) * 0.045, 0, 0.24, 0),
+			Size = UDim2.fromOffset(12, 12), -- device-check: ignore (12 px phase dots)
+			BackgroundColor3 = hex(tokens.ink),
+			BackgroundTransparency = 0.7,
+		}, fight)
+		new("UICorner", { CornerRadius = UDim(0.5, 0) }, pips[i])
 	end
 	local track = new("Frame", {
 		Name = "Track",
@@ -144,15 +148,29 @@ function StormBar.mount(d: any)
 	local kraftText = Theme.textOn(tokens, "kraft")
 	local hitsChip = chip("Hits", 0.26, fight)
 	local critsChip = chip("Crits", 0.52, fight)
-	local rank = label("Rank", s(0.04, 0.05), s(0.4, 0.7), "heading", ink, result)
+	-- The burst card centre-stacks: huge rank, an orb + orbs row, then the detail line.
+	local rank = label("Rank", s(0, 0.02), s(1, 0.5), "heading", ink, result)
+	rank.TextXAlignment = rbx.Enum.TextXAlignment.Center
+	local row = new("Frame", {
+		Name = "Row",
+		Position = s(0, 0.52),
+		Size = s(1, 0.32),
+		BackgroundTransparency = 1,
+	}, result)
+	new("UIListLayout", {
+		FillDirection = rbx.Enum.FillDirection.Horizontal,
+		HorizontalAlignment = rbx.Enum.HorizontalAlignment.Center,
+		VerticalAlignment = rbx.Enum.VerticalAlignment.Center,
+		Padding = UDim(0, 6),
+	}, row)
 	local orbIcon = d.icon and d.icon("static") -- the burst's orb medallion, if the icon dep exists
 	if orbIcon then
-		orbIcon.Name, orbIcon.Parent = "Orb", result
-		orbIcon.Position, orbIcon.Size = s(0.44, 0.14), UDim2.new(0.08, 0, 0.55, 0)
-		new("UIAspectRatioConstraint", { AspectRatio = 1 }, orbIcon)
+		orbIcon.Name, orbIcon.Parent = "Orb", row
+		orbIcon.Size = UDim2.fromOffset(28, 28) -- device-check: ignore (the orb medallion)
 	end
-	local orbs = label("Orbs", s(0.54, 0.14), s(0.42, 0.5), "number", ink, result)
-	local rankLine = label("Line", s(0.44, 0.6), s(0.52, 0.3), "body", ink, result)
+	local orbs = label("Orbs", UDim2.new(), s(0.3, 1), "number", ink, row)
+	local rankLine = label("Line", s(0, 0.84), s(1, 0.14), "body", ink, result)
+	rankLine.TextXAlignment = rbx.Enum.TextXAlignment.Center
 
 	local api = { root = root }
 	local mode, litCrits = "off", -1
@@ -191,10 +209,11 @@ function StormBar.mount(d: any)
 		end
 		vis(false, true, false)
 		local phase = d.storm.phase(v.hp.left, v.hp.max)
-		title.Text = string.format(StormBar.TEXT.title, phase, clock(d.storm.FIGHT - into))
+		phaseL.Text = string.format(StormBar.TEXT.phase, phase)
+		clk.Text = clock(d.storm.FIGHT - into)
 		for i, pip in pips do
-			pip.TextColor3 = hex(if i <= phase then tokens.accent else tokens.ink)
-			pip.TextTransparency = if i <= phase then 0 else 0.7
+			pip.BackgroundColor3 = hex(if i <= phase then tokens.accent else tokens.ink)
+			pip.BackgroundTransparency = if i <= phase then 0 else 0.7
 		end
 		fill.Size = UDim2.fromScale(math.clamp(v.hp.left / v.hp.max, 0, 1), 1)
 		hpText.Text = string.format("%s/%s", d.fmt(v.hp.left), d.fmt(v.hp.max))

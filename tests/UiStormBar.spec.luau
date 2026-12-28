@@ -58,10 +58,15 @@ return function(t)
 		local hp = { left = 560, max = StormBreaker.hp(4) } -- 1120: share .5 = phase 2
 		api.render({ now = FIGHT_AT + 12, hp = hp, hits = 34, crits = 9 })
 		local card = api.root.Card.Fight
-		t.expect(card.Title.Text == "STORM · Phase 2 · 1:18", "title: " .. card.Title.Text)
-		t.expect(card.Pip1.TextTransparency == 0 and card.Pip3.TextTransparency > 0, "two pips lit")
+		t.expect(card.Title.Text == "STORM", "title: " .. card.Title.Text)
+		t.expect(card.Phase.Text == "Phase 2" and card.Clock.Text == "1:18", "phase + clock")
+		t.expect(card.Pip1.Size.X.Offset >= 12, "12 px pips")
 		t.expect(
-			card.Pip1.TextColor3 == roblox.Color3.fromHex(Theme.base.accent),
+			card.Pip1.BackgroundTransparency == 0 and card.Pip3.BackgroundTransparency > 0,
+			"two pips lit"
+		)
+		t.expect(
+			card.Pip1.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.accent),
 			"lit pip is accent"
 		)
 		t.expect(card.Track.Fill.Size.X.Scale == 0.5, "fill: " .. card.Track.Fill.Size.X.Scale)
@@ -111,7 +116,13 @@ return function(t)
 		api.render({ result = { rank = 3, players = 12, crits = 9, orbs = orbs } })
 		local res = api.root.Card.Result
 		t.expect(res.Visible and not card.Visible, "card replaces the bar")
-		t.expect(res.Rank.Text == "#3" and res.Orbs.Text == `+{orbs}`, "rank + orbs")
-		t.expect(res.Orb ~= nil and res.Line.Text == "of 12 · 9 crits", "icon + line")
+		t.expect(res.Rank.Text == "#3" and res.Row.Orbs.Text == `+{orbs}`, "rank + orbs")
+		t.expect(res.Row.Orb ~= nil and res.Line.Text == "of 12 · 9 crits", "icon + line")
+		t.expect(
+			res.Rank.TextXAlignment == roblox.Enum.TextXAlignment.Center
+				and res.Row.UIListLayout.HorizontalAlignment
+					== roblox.Enum.HorizontalAlignment.Center,
+			"the card centre-stacks"
+		)
 	end)
 end
