@@ -20,8 +20,8 @@ local function mount(ghosts: { any }, taps: { [string]: () -> () }, placed: { an
 		ghost = function(x, z, ok, ring)
 			table.insert(ghosts, { x = x, z = z, ok = ok, ring = ring })
 		end,
-		place = function(x, z)
-			table.insert(placed, { x = x, z = z })
+		place = function(uid, x, z)
+			table.insert(placed, { uid = uid, x = x, z = z })
 		end,
 		cancel = function()
 			table.insert(placed, "cancel")
@@ -63,9 +63,12 @@ return function(t)
 		t.expect(whyAt(100, -80, { { 100, -82 } }) == "Too close to a tower", "why: tower")
 		taps.Yes()
 		t.expect(#placed == 0, "Build won't fire while red")
-		api.render({ aim = { x = 76, z = -84 }, map = MAP, towers = {}, range = 20 })
+		api.render({ aim = { x = 76, z = -84 }, map = MAP, towers = {}, range = 20, uid = "tower7" })
 		taps.Yes()
-		t.expect(#placed == 1 and placed[1].x == 76 and placed[1].z == -84, "Build sends the snap")
+		t.expect(
+			#placed == 1 and placed[1].uid == "tower7" and placed[1].x == 76 and placed[1].z == -84,
+			"Build sends the remote's {uid, x, z} tuple on snapped studs"
+		)
 		taps.No()
 		t.expect(placed[2] == "cancel" and not api.root.Visible, "Cancel backs out")
 	end)

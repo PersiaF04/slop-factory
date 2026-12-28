@@ -3,6 +3,8 @@
 -- thumb's) board point snaps to DefenceMaps' 4-stud grid, the injected `ghost` paints the
 -- critter, its green/red tile and the range ring — grown by rangeBonus on a ledge — and a
 -- why chip names the refusal. Confirm/cancel sit bottom-right, clear of the board's centre.
+-- `place(uid, x, z)` is the DefencePlace remote's {uid, x, z} tuple on snapped studs;
+-- `uid` comes in on render's v so the mount passes the tuple straight through.
 local DefencePlace = {}
 
 DefencePlace.TEXT = table.freeze({
@@ -77,7 +79,7 @@ function DefencePlace.mount(d: any)
 		local x, z = maps.snap(v.aim.x), maps.snap(v.aim.z)
 		local ok, whyNot = maps.canPlace(v.map, x, z, v.towers or {})
 		local ring = (v.range or 0) * maps.rangeBonus(maps.heightAt(v.map, x, z))
-		aim = { x = x, z = z, ok = ok }
+		aim = { x = x, z = z, ok = ok, uid = v.uid }
 		if d.ghost then
 			d.ghost(x, z, ok, ring)
 		end
@@ -88,7 +90,7 @@ function DefencePlace.mount(d: any)
 	end
 	d.bind(yes, function()
 		if aim and aim.ok then
-			d.place(aim.x, aim.z)
+			d.place(aim.uid, aim.x, aim.z)
 		end
 	end)
 	d.bind(no, function()
