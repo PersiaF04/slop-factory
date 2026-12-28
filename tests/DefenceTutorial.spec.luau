@@ -47,7 +47,11 @@ return function(t)
 		t.expect(run.phase == "wave" and #run.queue == 3, "wave 1: three scouts")
 		api.tick(0.25)
 		for _, e in run.enemies do
-			t.expect(e.typeId == "scout" and e.speed <= Defence.TUTORIAL.speed, "slow scouts")
+			-- the cap is in v1 pace; the map's length ratio retunes it like every drone
+			t.expect(
+				e.typeId == "scout" and e.speed <= Defence.TUTORIAL.speed * run.speedScale,
+				"slow scouts"
+			)
 		end
 	end)
 
