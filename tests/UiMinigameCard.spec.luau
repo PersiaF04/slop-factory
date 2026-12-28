@@ -34,7 +34,7 @@ local view = {
 	xp = 250, -- level 4: 1 - 150/175 through its 225..400 span
 	open = true,
 	icon = "jump",
-	weekly = { { "Ana", 900 }, { "Bo", 700, me = true } },
+	weekly = { { "Ana", 900 }, { "Bo", 700, me = true } }, -- selene: allow(mixed_table)
 }
 return function(t)
 	t.test("name, pitch, best, two of three stars and the level bar fill", function()
