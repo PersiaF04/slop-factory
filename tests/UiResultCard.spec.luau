@@ -5,8 +5,9 @@ local roblox = require("@lune/roblox")
 local Card = require("../templates/simulator/src/client/ui/ResultCard")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local Session = require("../templates/simulator/src/shared/MinigameSession")
+local Ink = require("../templates/simulator/src/shared/TextInk")
 
-local function rig(live: boolean)
+local function rig(live: boolean, extra: { [string]: any }?)
 	local r = { gained = {}, taps = {}, queues = 0 }
 	local motion = {
 		enabled = function()
@@ -55,6 +56,7 @@ local function rig(live: boolean)
 		end,
 		text = Session.RESULT_TEXT,
 		phone = true,
+		landscape = extra ~= nil and extra.landscape,
 	})
 	r.find = find
 	return r
@@ -86,12 +88,24 @@ return function(t)
 			end,
 		})
 		t.expect(r.find("Outcome").Text == "Victory!", "win title")
+		t.expect(
+			r.find("Score").TextColor3 == roblox.Color3.fromHex(Theme.base.ink)
+				and r.find("Score"):FindFirstChildOfClass("UIStroke") == nil,
+			"ink text, no stroke, on the paper"
+		)
+		t.expect(math.abs(r.find("Star1").Size.X.Scale - 0.15) < 0.01, "stars sized, not 0x0")
+		t.expect(r.card.root:GetAttribute("OwnArt") == true, "the panel dress() leaves it alone")
 		t.expect(r.find("Score").Text == "fmt12480", `counted up, got {r.find("Score").Text}`)
 		t.expect(
-			r.find("Star1").TextTransparency == 0 and r.find("Star2").TextTransparency == 0,
-			"two lit"
+			r.find("Star1").Text == "★"
+				and r.find("Star1").TextColor3 == roblox.Color3.fromHex(Theme.base.premium),
+			"two lit gold"
 		)
-		t.expect(r.find("Star3").TextTransparency > 0.5, "third star dim")
+		t.expect(
+			r.find("Star3").Text == "☆"
+				and r.find("Star3").TextColor3 == roblox.Color3.fromHex(Theme.base.ink),
+			"empty star reads on paper"
+		)
 		t.expect(r.find("NewBest").Visible, "stamp shows")
 		t.expect(r.find("Rank").Text == "Friend rank #2", "rank line")
 		t.expect(
@@ -99,6 +113,24 @@ return function(t)
 			"chips"
 		)
 		t.expect(r.gained[1] == "Breeze:40" and #r.gained == 1, "currency rewards fly, items don't")
+		-- TextInk keeps ink only over a light fill; the walk mirrors its fillOf chain.
+		local node, fill: any = r.find("Score"), nil
+		while node do
+			if node.BackgroundTransparency < 0.5 then
+				fill = "#" .. node.BackgroundColor3:ToHex()
+				break
+			end
+			node = node.Parent
+		end
+		t.expect(
+			Ink.decide(Theme.base.ink, fill).text == nil,
+			"TextInk keeps the ink over the card"
+		)
+		t.expect(
+			r.find("Rewards"):FindFirstChildOfClass("UIListLayout").FillDirection
+				== roblox.Enum.FillDirection.Vertical,
+			"rewards stack one per line, never truncating"
+		)
 		r.taps.Again()
 		r.taps.Leave()
 		t.expect(sent[1] == "again" and sent[2] == "leave", "both intents fire")
@@ -108,7 +140,7 @@ return function(t)
 		local r = rig(false)
 		r.card.play(RESULT, { again = function() end, leave = function() end })
 		t.expect(r.find("Score").Text == "fmt12480", "final score at once")
-		t.expect(r.find("Star1").TextTransparency == 0, "lit without the pop")
+		t.expect(r.find("Star1").Text == "★", "lit without the pop")
 		t.expect(r.gained[1] == "Breeze:40", "rewards land without the flight")
 		t.expect(r.queues == 0, "no delayed beats when motion is gated")
 	end)
@@ -126,11 +158,23 @@ return function(t)
 			level = 1,
 		}, { again = function() end, leave = function() end })
 		t.expect(r.find("Outcome").Text == "Nice run", "done title")
-		t.expect(r.find("Star1").TextTransparency > 0.5, "no stars lit")
+		t.expect(r.find("Star1").Text == "☆", "no stars lit")
 		t.expect(
 			not r.find("NewBest").Visible and not r.find("Rank").Visible,
 			"stamp and rank hidden"
 		)
 		t.expect(not r.find("Reward1").Visible and #r.gained == 0, "no chips, no flight")
+	end)
+	t.test("landscape splits stars + score left, the rest right", function()
+		local r = rig(true, { landscape = true })
+		t.expect(
+			r.find("Stars").Parent.Name == "Left" and r.find("ScoreRow").Parent.Name == "Left",
+			"stars and score in the left column"
+		)
+		t.expect(
+			r.find("Rewards").Parent.Name == "Right" and r.find("Buttons").Parent.Name == "Right",
+			"rewards and buttons in the right column"
+		)
+		t.expect(r.find("Split").Parent == r.find("Stars").Parent.Parent.Parent, "split mounts")
 	end)
 end
