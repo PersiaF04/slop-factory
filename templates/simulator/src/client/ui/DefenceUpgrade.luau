@@ -116,62 +116,72 @@ function DefenceUpgrade.mount(d: any)
 		button({ Name = "Upgrade", Size = UDim2.new(1, 0, 0, 52), LayoutOrder = 3 }, card)
 	upgrade.BackgroundColor3, upgrade.TextColor3 = hex(tokens.buy), hex(tokens.chalk)
 
-	-- Fork pick at FORK_LEVEL: two cards in a row, or one locked card under Warden.
-	local forkRow =
-		new("Frame", { Name = "ForkRow", Size = UDim2.new(1, 0, 0, 132), LayoutOrder = 3 }, card)
-	forkRow.BackgroundTransparency, forkRow.Visible = 1, false
+	-- Fork pick at FORK_LEVEL: two cards side by side, or one locked card under Warden. Until
+	-- they join the card's rows next part they ride a transparent host at the old coordinates.
+	local forkHost =
+		new("Frame", { Name = "Forks", Size = s(1, 1), BackgroundTransparency = 1 }, root)
 	local function forkCard(i: number): any
-		local f = button({ Name = `Fork{i}`, Size = s(0.49, 1), Text = "" }, forkRow)
-		f.Position, f.BackgroundColor3, f.Visible = s((i - 1) * 0.51, 0), hex(tokens.kraft), false
+		local f = button({
+			Name = `Fork{i}`,
+			Position = s(0.06 + (i - 1) * 0.45, 0.4),
+			Size = s(0.43, 0.32),
+			BackgroundColor3 = hex(tokens.kraft),
+			Visible = false,
+			Text = "",
+		}, forkHost)
 		label(
 			{
 				Name = "Title",
-				Position = s(0.06, 0.04),
-				Size = s(0.88, 0.18),
+				Position = s(0.06, 0.06),
+				Size = s(0.88, 0.2),
 				TextColor3 = kraftText,
 			},
 			f,
 			15
 		)
-		label(
-			{
-				Name = "Nums",
-				Position = s(0.06, 0.24),
-				Size = s(0.88, 0.14),
-				RichText = true,
-				TextColor3 = kraftText,
-			},
-			f,
+		label({
+			Name = "Nums",
+			Position = s(0.06, 0.28),
+			Size = s(0.88, 0.18),
+			RichText = true,
+			TextColor3 = kraftText,
+		}, f, 14)
+		local blurb = label({
+			Name = "Blurb",
+			Position = s(0.06, 0.46),
+			Size = s(0.88, 0.32),
+			TextColor3 = kraftText,
+		}, f, 14)
+		blurb.TextWrapped, blurb.TextYAlignment = true, rbx.Enum.TextYAlignment.Top
+		local pick = typ(
+			new("TextLabel", {
+				Name = "Pick",
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = s(0.5, 0.78),
+				Size = s(0.6, 0.18),
+				BackgroundColor3 = hex(tokens.accent),
+				TextColor3 = hex(tokens.chalk),
+				Text = T.pick,
+			}, f),
 			14
 		)
-		local blurb = label(
-			{
-				Name = "Blurb",
-				Position = s(0.06, 0.4),
-				Size = s(0.88, 0.32),
-				TextColor3 = kraftText,
-			},
-			f,
-			14
-		)
-		blurb.TextWrapped, blurb.TextYAlignment = true, E.TextYAlignment.Top
-		local pick = label(
-			{ Name = "Pick", Position = s(0.2, 0.76), Size = s(0.6, 0.18), Text = T.pick },
-			f,
-			14
-		)
-		pick.BackgroundTransparency, pick.BackgroundColor3 = 0, hex(tokens.accent)
-		pick.TextColor3 = hex(tokens.chalk)
-		new("UICorner", { CornerRadius = UDim(0.5, 0) }, pick)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, pick)
 		return f
 	end
 	local forks, forkIds = { forkCard(1), forkCard(2) }, {} :: { string }
-	local lock = button({ Name = "ForkLock", Size = UDim2.new(1, 0, 0, 52), LayoutOrder = 3 }, card)
-	lock.BackgroundColor3, lock.TextColor3 = hex(tokens.ink), hex(tokens.chalk)
-	lock.BackgroundTransparency = 0.35 -- dimmed ink: a locked action
-	lock.Text, lock.Visible, lock.Active = T.forkLock, false, false
+	local lock = button({
+		Name = "ForkLock",
+		Position = s(0.06, 0.42),
+		Size = s(0.88, 0.16),
+		BackgroundColor3 = hex(tokens.ink),
+		BackgroundTransparency = 0.35, -- dimmed ink: a locked action
+		TextColor3 = hex(tokens.chalk),
+		Text = T.forkLock,
+		Visible = false,
+		Active = false,
+	}, forkHost)
 	local foot =
-		new("Frame", { Name = "Foot", Size = UDim2.new(1, 0, 0, 48), LayoutOrder = 4 }, card)
+		new("Frame", { Name = "Foot", Size = UDim2.new(1, 0, 0, 48), LayoutOrder = 5 }, card)
 	foot.BackgroundTransparency = 1
 	local sell = button({ Name = "Sell", Size = s(0.38, 1) }, foot)
 	sell.BackgroundColor3, sell.TextColor3 = hex(tokens.kraft), kraftText
@@ -279,7 +289,7 @@ function DefenceUpgrade.mount(d: any)
 		upgrade.BackgroundColor3 = hex(if short then tokens.ink else tokens.buy)
 		upgrade.BackgroundTransparency = if short then 0.35 else 0 -- dimmed ink for a disabled action
 		upgrade.TextColor3 = hex(if short then tokens.ink else tokens.chalk) -- ink reads on the grey
-		upgrade.Visible, lock.Visible, forkRow.Visible = not open and not blocked, blocked, open
+		upgrade.Visible, lock.Visible = not open and not blocked, blocked
 		if open then
 			local ids = {}
 			for id in Forks.FORKS[state.towerId] or {} do
@@ -300,6 +310,8 @@ function DefenceUpgrade.mount(d: any)
 					)
 				end
 			end
+		else
+			forks[1].Visible, forks[2].Visible = false, false
 		end
 		sell.Text = fmt(T.sell, num(Forks.refund(state.spent or 0)))
 		if d.icon and artOf ~= state.towerId then
