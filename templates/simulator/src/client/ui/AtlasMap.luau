@@ -12,7 +12,7 @@ AtlasMap.NODE = 48 -- the node chip's px size
 AtlasMap.CANVAS = 40 * 1000000 -- one endless-feeling canvas: level 625,000 before it runs out
 AtlasMap.WIDTH = 300 -- px of canvas the string winds across, centred
 AtlasMap.GOLD, AtlasMap.CLOUD, AtlasMap.STORM = "#c98a1f", "#eef7ff", "#3a4a6b"
-AtlasMap.TINTS = table.freeze({ "#bfe4ff", "#cfe9d8", "#f6e3c5", "#dccff2", "#f3cfce", "#cfe4f4" })
+AtlasMap.TINTS = table.freeze({ "#9fd6ff", "#a9dcc0", "#f4c98d", "#c9a9ec", "#f0aaa5", "#a9d0f0" })
 
 AtlasMap.TEXT = table.freeze({ star = "★" })
 
@@ -59,9 +59,21 @@ function AtlasMap.mount(d: any)
 		bands[i] = new("Frame", {
 			Name = `Band{i}`,
 			Size = rbx.UDim2.new(1, 0, 0, 15 * AtlasMap.GAP),
-			BackgroundTransparency = 0.55,
+			BackgroundTransparency = 0.35,
 			BorderSizePixel = 0,
 			Visible = false,
+		}, scroll)
+	end
+
+	-- The string itself: pooled 4px ink connectors between consecutive node centres.
+	local links = {} :: { any }
+	for i = 1, 2 * AtlasMap.SPAN do
+		links[i] = new("Frame", {
+			Name = `Link{i}`,
+			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
+			Size = rbx.UDim2.fromOffset(0, 4), -- device-check: ignore (canvas px, stretched per link)
+			BackgroundColor3 = hex(tokens.ink),
+			BorderSizePixel = 0,
 		}, scroll)
 	end
 
@@ -112,8 +124,8 @@ function AtlasMap.mount(d: any)
 		new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, cloud)
 		local lock = new("Frame", {
 			Name = "Lock",
-			AnchorPoint = rbx.Vector2.new(0.5, 1),
-			Position = s(0.85, 1.05), -- device-check: ignore (badge on the node's rim)
+			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
+			Position = s(0.95, 0.42), -- device-check: ignore (badge on the node's rim)
 			Size = rbx.UDim2.fromOffset(16, 12),
 			BackgroundColor3 = hex(tokens.ink),
 			Visible = false,
@@ -165,7 +177,7 @@ function AtlasMap.mount(d: any)
 		local w = view()
 		return curve(n) * w, AtlasMap.CANVAS - (n - 1) * AtlasMap.GAP
 	end
-	-- Refit the pools to the levels around `centre`: bands take episodes, nodes levels.
+	-- Refit the pools around `centre`: bands take episodes, links connect node i to i+1, nodes levels.
 	local function paint()
 		local first, last = centre - AtlasMap.SPAN, centre + AtlasMap.SPAN
 		local bi = 0
@@ -188,8 +200,11 @@ function AtlasMap.mount(d: any)
 			b.Num.Text = tostring(n)
 			local k = math.clamp(stars[n] or 0, 0, 3)
 			b.Stars.Text = string.rep(AtlasMap.TEXT.star, k)
-			local size = if lv.kind == "boss" then AtlasMap.NODE * 1.25 else AtlasMap.NODE
+			local boss = lv.kind == "boss"
+			local size = if boss then AtlasMap.NODE * 1.4 else AtlasMap.NODE
 			b.Size = rbx.UDim2.fromOffset(size, size) -- device-check: ignore (bosses are bigger)
+			b.UIStroke.Color = hex(if boss then AtlasMap.GOLD else tokens.ink)
+			b.UIStroke.Thickness = if boss then 3 else 2
 			b.BackgroundColor3 = hex(
 				if lv.kind == "bonus"
 					then AtlasMap.CLOUD
@@ -199,18 +214,27 @@ function AtlasMap.mount(d: any)
 			b.Cloud.Visible = lv.kind == "bonus"
 			b.Num.TextColor3 = hex(if lv.kind == "storm" then AtlasMap.CLOUD else tokens.ink)
 			local medal = b:FindFirstChild("Medal")
-			if lv.kind == "boss" and d.icon and not medal then
+			if boss and d.icon and not medal then
 				medal = d.icon(Panel.ICONS[lv.type] or "shards") -- the Defence medallion
 				medal.Name, medal.Parent = "Medal", b
 				medal.AnchorPoint = rbx.Vector2.new(0.5, 0.5)
 				medal.Position, medal.Size = s(0.5, 0.75), s(0.4, 0.4)
 			end
 			if medal then
-				medal.Visible = lv.kind == "boss"
+				medal.Visible = boss
 			end
 			local locked = n > at
 			b.Lock.Visible, b.Num.TextTransparency = locked, if locked then 0.5 else 0
 			b.Active = not locked
+		end
+		for i, l in links do
+			local n = centre - AtlasMap.SPAN - 1 + i
+			local x1, y1 = spot(n)
+			local x2, y2 = spot(n + 1)
+			l.Visible = n >= 1
+			l.Position = rbx.UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2)
+			l.Size = rbx.UDim2.fromOffset(math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2), 4)
+			l.Rotation = math.deg(math.atan2(y2 - y1, x2 - x1))
 		end
 		local kx, ky = spot(at)
 		kite.Position = rbx.UDim2.fromOffset(kx, ky - AtlasMap.NODE) -- rides just above the node
@@ -221,13 +245,14 @@ function AtlasMap.mount(d: any)
 		paint()
 		local _, y = spot(centre)
 		local _, vh = view()
-		scroll.CanvasPosition = rbx.Vector2.new(0, math.max(0, y - vh / 2 - AtlasMap.NODE / 2))
+		-- 60% down the viewport: the climb reads ahead of the player, not behind.
+		scroll.CanvasPosition = rbx.Vector2.new(0, math.max(0, y - vh * 0.6))
 	end
 	pcall(function() -- Studio scrolls by touch; the spec drives scrollTo directly
 		scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 			local y = scroll.CanvasPosition.Y
 			local _, vh = view()
-			scrollTo((AtlasMap.CANVAS - y - vh / 2) / AtlasMap.GAP + 1)
+			scrollTo((AtlasMap.CANVAS - y - vh * 0.6) / AtlasMap.GAP + 1)
 		end)
 	end)
 	local api = { root = root, scroll = scroll }

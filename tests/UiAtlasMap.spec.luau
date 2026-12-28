@@ -60,6 +60,11 @@ return function(t)
 		local s = m.api.scroll
 		local boss, cloud, storm = s.Lv15, s.Lv12, s.Lv10
 		t.expect(boss.Size.X.Offset > s.Lv14.Size.X.Offset, "boss nodes are bigger")
+		t.expect(
+			boss.UIStroke.Color == roblox.Color3.fromHex(AtlasMap.GOLD)
+				and boss.UIStroke.Thickness > 2,
+			"a gold rim makes the boss read as a boss"
+		)
 		t.expect(boss.Medal ~= nil and boss.Medal.Visible, "the Defence medallion marks the boss")
 		t.expect(cloud.Cloud.Visible, "bonus is a cloud")
 		t.expect(
@@ -75,10 +80,11 @@ return function(t)
 		local s = m.api.scroll
 		t.expect(s.Lv3.Stars.Text == "★★" and s.Lv5.Stars.Text == "★★★", "star lines")
 		t.expect(s.Lv6.Lock.Visible and s.Lv6.Num.TextTransparency > 0, "ahead: locked")
+		t.expect(s.Lv6.Lock.Position.X.Scale > 0.9, "the padlock rides the rim, not the face")
 		t.expect(not s.Lv5.Lock.Visible, "at is open")
 		local bands, tint1 = 0, nil :: any
 		for _, g in s:GetChildren() do
-			if g.Name:match("^Band%d+$") and g.Visible then
+			if g.Name:match("^Band%d+$") and g.Visible and g.BackgroundTransparency < 0.5 then
 				bands += 1
 				tint1 = tint1 or g.BackgroundColor3
 			end
@@ -99,6 +105,18 @@ return function(t)
 			m.api.scroll.Lv5.Position.X.Offset,
 			m.api.scroll.Lv6.Position.X.Offset
 		t.expect(a ~= b or b ~= c, "the path meanders")
+	end)
+	t.test("the string links nodes and scrollTo centres the level at 60%", function()
+		local m = mount()
+		m.api.set({ at = 40, stars = {} })
+		m.api.scrollTo(5)
+		local link = m.api.scroll:FindFirstChild("Link31") -- centre's link: level 5 to 6
+		t.expect(link ~= nil and link.Visible and link.Size.X.Offset > 0, "links draw the string")
+		t.expect(not m.api.scroll.Link3.Visible, "links under level 1 hide")
+		m.api.scrollTo(1)
+		local n1 = m.api.scroll.Lv1.Position.Y.Offset
+		local expected = n1 - 640 * 0.6 -- the spec's fallback viewport is 640px
+		t.expect(math.abs(m.api.scroll.CanvasPosition.Y - expected) < 1, "level 1 rests 60% down")
 	end)
 	t.test("onPick fires with the tapped level; locked nodes stay put", function()
 		local m = mount()
