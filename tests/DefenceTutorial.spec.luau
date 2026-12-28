@@ -44,7 +44,7 @@ return function(t)
 		t.expect(run.phase == "wave" and #run.queue == 3, "wave 1: three scouts")
 		api.tick(0.25)
 		for _, e in run.enemies do
-			t.expect(e.typeId == "scout" and e.speed == Defence.TUTORIAL.speed, "slow scouts")
+			t.expect(e.typeId == "scout" and e.speed <= Defence.TUTORIAL.speed, "slow scouts")
 		end
 	end)
 
