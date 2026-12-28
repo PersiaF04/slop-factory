@@ -89,6 +89,7 @@
         "Stage": { "$path": "../../templates/simulator/src/shared/Stage.luau" },
         "Starfall": { "$path": "../../templates/simulator/src/shared/Starfall.luau" },
         "Store": { "$path": "../../templates/simulator/src/shared/Store.luau" },
+        "StormBreaker": { "$path": "../../templates/simulator/src/shared/StormBreaker.luau" },
         "StreakCalendar": { "$path": "../../templates/simulator/src/shared/StreakCalendar.luau" },
         "TangleDuel": { "$path": "../../templates/simulator/src/shared/TangleDuel.luau" },
         "TangleMatch": { "$path": "../../templates/simulator/src/shared/TangleMatch.luau" },
