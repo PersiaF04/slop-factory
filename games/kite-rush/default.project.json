@@ -27,6 +27,7 @@
         "DefenceForks": { "$path": "../../templates/simulator/src/shared/DefenceForks.luau" },
         "DefenceKeys": { "$path": "../../templates/simulator/src/shared/DefenceKeys.luau" },
         "DefenceLayout": { "$path": "../../templates/simulator/src/shared/DefenceLayout.luau" },
+        "DefenceMaps": { "$path": "../../templates/simulator/src/shared/DefenceMaps.luau" },
         "DiveCourse": { "$path": "../../templates/simulator/src/shared/DiveCourse.luau" },
         "DiveScore": { "$path": "../../templates/simulator/src/shared/DiveScore.luau" },
         "Effects": { "$path": "../../templates/simulator/src/shared/Effects.luau" },
