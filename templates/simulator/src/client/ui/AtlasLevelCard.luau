@@ -22,7 +22,9 @@ local function bars(g: any): { number }
 end
 
 function AtlasLevelCard.new(d: any)
-	local rbx, hex, s = d.rbx, d.rbx.Color3.fromHex, d.rbx.UDim2.fromScale
+	local rbx = d.rbx
+	local UDim2, Vector2 = rbx.UDim2, rbx.Vector2
+	local hex, s = rbx.Color3.fromHex, UDim2.fromScale
 	local tokens, Atlas, fmt = d.tokens, d.Atlas, string.format
 	local font = d.Theme.font("heading", rbx.Font, rbx.Enum)
 	local abbr = d.abbreviate -- Rules.abbreviate; Roblox can't reach shared/ by relative require
@@ -54,7 +56,7 @@ function AtlasLevelCard.new(d: any)
 	end
 	local root = new("Frame", {
 		Name = "AtlasLevelCard",
-		Size = rbx.UDim2.fromOffset(344, 420), -- device-check: ignore (fit() sets the card's px)
+		Size = UDim2.fromOffset(344, 420), -- device-check: ignore (fit() sets the card's px)
 		BackgroundColor3 = hex(tokens.paper),
 	}, d.layer)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = 2 }, root)
@@ -86,6 +88,7 @@ function AtlasLevelCard.new(d: any)
 	new("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, play)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, play)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, 8) }, play)
+	new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, play) -- the touch floor
 
 	local api, onPlay = { root = root }, nil :: any
 	function api.set(level: any, v: any)
@@ -110,7 +113,7 @@ function AtlasLevelCard.new(d: any)
 	end
 	function api.fit(w: number, _h: number)
 		local land = w > 600
-		root.Size = rbx.UDim2.fromOffset(
+		root.Size = UDim2.fromOffset( -- device-check: ignore (the card's px for this viewport)
 			if land then math.min(w - 24, 560) else math.min(w - 24, 344),
 			if land then 320 else 420
 		) -- device-check: ignore (the card's px for this viewport)
