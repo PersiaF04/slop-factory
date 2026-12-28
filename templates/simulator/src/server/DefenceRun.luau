@@ -18,6 +18,10 @@ export type Deps = {
 	spawned: ((id: number, typeId: string) -> ())?,
 	leaked: ((id: number, typeId: string) -> ())?,
 	killed: ((id: number, typeId: string) -> ())?,
+	-- The guided first run (Defence.TUTORIAL): solo, scripted waves, lives never below 1;
+	-- `finished` fires for its player when wave 3 is cleared.
+	tutorial: boolean?,
+	finished: ((player: Player) -> ())?,
 }
 
 DefenceRun.PATH = 60 -- studs of seam from the mouth to the Kite Anchor (world maps it)
@@ -42,11 +46,17 @@ function DefenceRun.new(deps: Deps)
 		spawnIn = 0,
 		nextId = 1,
 		nextTower = 1,
+		-- The tutorial's DefenceSync step: place | watch | buy | go | done (nil: a normal run).
+		step = if deps.tutorial then "place" else nil,
+		buyLeft = 0,
 	}
 	local api = {}
 
 	function api.spawn(typeId: string, dist: number?, noSplits: boolean?)
 		local type_ = Defence.ENEMIES[typeId]
+		local speed = if run.step
+			then math.min(type_.speed, Defence.TUTORIAL.speed)
+			else type_.speed
 		local hp = Defence.enemyHp(math.max(run.wave, 1), typeId)
 		local id = run.nextId
 		run.nextId += 1
@@ -57,7 +67,7 @@ function DefenceRun.new(deps: Deps)
 			maxHp = hp,
 			shield = type_.shield or 0,
 			armour = type_.armour or 0,
-			speed = type_.speed,
+			speed = speed,
 			flying = type_.flying == true,
 			splits = if noSplits then 0 else type_.splits or 0, -- splitlings don't resplit
 			heal = type_.heal,
@@ -77,7 +87,8 @@ function DefenceRun.new(deps: Deps)
 		run.wave += 1
 		run.phase = "wave"
 		run.queue = {}
-		for _, pair in Defence.spawnList(run.wave) do
+		local list = if run.step then Defence.TUTORIAL.waves[run.wave] else nil
+		for _, pair in list or Defence.spawnList(run.wave) do
 			for _ = 1, pair[2] do
 				table.insert(run.queue, pair[1])
 			end
@@ -86,7 +97,9 @@ function DefenceRun.new(deps: Deps)
 	end
 
 	function api.join(player: Player)
-		if run.breeze[player] == nil then
+		if run.step and next(run.breeze) and run.breeze[player] == nil then
+			return -- a tutorial run is solo
+		elseif run.breeze[player] == nil then
 			run.breeze[player] = Defence.BREEZE_START
 		end
 	end
@@ -125,6 +138,12 @@ function DefenceRun.new(deps: Deps)
 			return false
 		end
 		run.breeze[player] -= cost
+		if run.step == "place" then -- the first critter is down: wave 1 marches
+			run.step = "watch"
+			api.startWave()
+		elseif run.step == "buy" then
+			run.step = "go"
+		end
 		local seq = run.nextTower
 		run.nextTower += 1
 		run.towers[seq] = {
@@ -155,9 +174,10 @@ function DefenceRun.new(deps: Deps)
 
 	-- The early-call intent: skip the rest of the build break for a Breeze bonus.
 	function api.nextWave(player: Player): boolean
-		if run.phase ~= "build" or run.breeze[player] == nil then
+		if run.phase ~= "build" or run.breeze[player] == nil or run.step == "place" then
 			return false
 		end
+		run.step = if run.step then "watch" else nil
 		run.breeze[player] += Defence.NEXT_WAVE_BONUS
 		api.startWave()
 		return true
@@ -181,8 +201,13 @@ function DefenceRun.new(deps: Deps)
 		end
 		run.t += dt
 		if run.phase == "build" then
-			run.buildLeft -= dt
+			run.buyLeft -= dt
+			if run.step == "buy" and run.buyLeft <= 0 then
+				run.step = "go"
+			end
+			run.buildLeft -= if run.step and run.cleared < 2 then 0 else dt -- waves 1-2 wait
 			if run.buildLeft <= 0 then
+				run.step = if run.step then "watch" else nil
 				api.startWave()
 			end
 			return
@@ -211,6 +236,7 @@ function DefenceRun.new(deps: Deps)
 			enemy.d += pace * dt
 			if enemy.d >= DefenceRun.PATH then
 				run.lives -= if enemy.boss then DefenceRun.LEAK_BOSS else 1
+				run.lives = if run.step then math.max(1, run.lives) else run.lives
 				if deps.leaked then
 					deps.leaked(enemy.id, enemy.typeId)
 				end
@@ -290,6 +316,20 @@ function DefenceRun.new(deps: Deps)
 			run.cleared = run.wave
 			run.phase = "build"
 			run.buildLeft = Defence.BUILD_BREAK
+			if run.step and run.cleared >= #Defence.TUTORIAL.waves then -- guided run over
+				run.phase, run.step = "done", "done"
+				for player in run.breeze do
+					if deps.pay then
+						deps.pay(player, Defence.reward(run.cleared).breeze)
+					end
+					if deps.finished then
+						deps.finished(player)
+					end
+				end
+			elseif run.step then -- after wave 1, "buy" then GO; after wave 2 the break runs
+				run.step, run.buyLeft =
+					if run.cleared == 1 then "buy" else "go", Defence.TUTORIAL.buyFor
+			end
 		end
 	end
 
@@ -324,6 +364,7 @@ function DefenceRun.new(deps: Deps)
 			lives = run.lives,
 			left = math.max(0, run.buildLeft),
 			breeze = run.breeze,
+			step = run.step,
 			enemies = enemies,
 			towers = towers,
 		}
