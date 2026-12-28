@@ -79,7 +79,7 @@ return function(t)
 
 	t.test("leaks never drop lives below 1; wave 3 is six scouts, then done", function()
 		local api, run, calls = make()
-		api.place(ana, "gale_moth", 1, 1, 0, "u1")
+		api.place(ana, "gale_moth", 7, 1, 0, "u1")
 		run.towers, run.lives = {}, 2 -- no defence: every scout reaches the Anchor
 		for wave = 1, 3 do
 			clear(api, run)
