@@ -37,4 +37,65 @@ return function(t)
 		t.expect(p.id == 1, `nearest pad is 1, got {p.id}`)
 		t.expect(DefencePlacement.near(Layout.PADS, 0, 200, 10) == nil, "far from every pad: nil")
 	end)
+	local function rig()
+		local shown, sent, ghosts = nil, {}, {}
+		local tray = {
+			index = 1,
+			onPick = nil,
+			show = function(cards)
+				shown = cards
+			end,
+			hide = function()
+				shown = nil
+			end,
+			selected = function()
+				return "moth"
+			end,
+		}
+		local c = DefencePlacement.new({
+			tray = tray,
+			fx = fx,
+			send = function(uid, padId)
+				table.insert(sent, `{uid}@{padId}`)
+			end,
+			ghost = function(pad, _card, ok)
+				table.insert(ghosts, { pad = pad, ok = ok })
+			end,
+		}, Layout.PADS)
+		return c, tray, function()
+			return shown
+		end, sent, ghosts
+	end
+	t.test("a step onto a pad opens the tray; walking off closes it", function()
+		local c, _, shown, _, ghosts = rig()
+		c.setItems(ITEMS)
+		c.step(Layout.PADS[1].x + 2, Layout.PADS[1].z)
+		t.expect(shown() ~= nil and #shown() == 2, "tray opened with two cards")
+		t.expect(ghosts[#ghosts].pad.id == 1 and ghosts[#ghosts].ok == true, "green ghost")
+		c.step(Layout.PADS[1].x + 40, Layout.PADS[1].z)
+		t.expect(shown() == nil, "walking away bails")
+	end)
+	t.test(
+		"✓ sends place(uid, padId) on a free pad; an owned pad goes red and swallows it",
+		function()
+			local c, tray, shown, sent, ghosts = rig()
+			c.setItems(ITEMS)
+			c.tap(4)
+			t.expect(shown() ~= nil, "tap from the overview opens the tray")
+			tray.confirm()
+			t.expect(sent[1] == "moth@4", sent[1])
+			t.expect(shown() == nil, "confirm closes the tray")
+			c.setState({
+				towers = {
+					{ seq = 1, towerId = "gale_moth", level = 1, pad = 5, owner = 7, uid = "u1" },
+				},
+			})
+			c.tap(5)
+			t.expect(ghosts[#ghosts].ok == false, "owned pad paints the ring red")
+			tray.confirm()
+			t.expect(#sent == 1, "no place on an owned pad")
+			tray.cancel()
+			t.expect(shown() == nil, "✕ bails")
+		end
+	)
 end
