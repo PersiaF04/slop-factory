@@ -50,8 +50,19 @@ function AtlasMap.mount(d: any)
 		ScrollBarThickness = 4,
 	}, root)
 
-	-- A node: a paper chip on an ink rim carrying the level number, a star line under
-	-- it and a padlock badge while the level stays ahead of the player's `at`.
+	-- The string itself: pooled 4px ink connectors between consecutive node centres.
+	-- A node: a paper chip on an ink rim carrying the level number.
+	local links = {} :: { any }
+	for i = 1, 2 * AtlasMap.SPAN do
+		links[i] = new("Frame", {
+			Name = `Link{i}`,
+			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
+			Size = rbx.UDim2.fromOffset(0, 4), -- device-check: ignore (canvas px, stretched per link)
+			BackgroundColor3 = hex(tokens.ink),
+			BorderSizePixel = 0,
+		}, scroll)
+	end
+
 	local nodes = {} :: { any }
 	for i = 1, 2 * AtlasMap.SPAN + 1 do
 		local b = new("TextButton", {
@@ -94,7 +105,7 @@ function AtlasMap.mount(d: any)
 		local w = view()
 		return curve(n) * w, AtlasMap.CANVAS - (n - 1) * AtlasMap.GAP
 	end
-	-- Refit the pool to the levels around `centre`: each node takes the level it shows.
+	-- Refit the pools to the levels around `centre`: links connect node i to node i+1.
 	local function paint()
 		for i, b in nodes do
 			local n = centre - AtlasMap.SPAN - 1 + i
@@ -104,19 +115,29 @@ function AtlasMap.mount(d: any)
 			b.Active = n <= at -- locked levels past `at` never pick
 			b.Num.TextTransparency = if n > at then 0.5 else 0
 		end
+		for i, l in links do
+			local n = centre - AtlasMap.SPAN - 1 + i
+			local x1, y1 = spot(n)
+			local x2, y2 = spot(n + 1)
+			l.Visible = n >= 1
+			l.Position = rbx.UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2)
+			l.Size = rbx.UDim2.fromOffset(math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2), 4)
+			l.Rotation = math.deg(math.atan2(y2 - y1, x2 - x1))
+		end
 	end
 	local function scrollTo(n: number)
 		centre = math.max(1, n)
 		paint()
 		local _, y = spot(centre)
 		local _, vh = view()
-		scroll.CanvasPosition = rbx.Vector2.new(0, math.max(0, y - vh / 2 - AtlasMap.NODE / 2))
+		-- 60% down the viewport: the climb reads ahead of the player, not behind.
+		scroll.CanvasPosition = rbx.Vector2.new(0, math.max(0, y - vh * 0.6))
 	end
 	pcall(function() -- Studio scrolls by touch; the spec drives scrollTo directly
 		scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 			local y = scroll.CanvasPosition.Y
 			local _, vh = view()
-			scrollTo((AtlasMap.CANVAS - y - vh / 2) / AtlasMap.GAP + 1)
+			scrollTo((AtlasMap.CANVAS - y - vh * 0.6) / AtlasMap.GAP + 1)
 		end)
 	end)
 	local api = { root = root, scroll = scroll }
