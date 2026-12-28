@@ -84,7 +84,8 @@ function ResultCard.mount(d: any)
 	starRow.Name = "Stars"
 	local stars = {}
 	for i = 1, 3 do
-		stars[i] = label(starRow, i, { Name = `Star{i}`, Text = "★", TextTransparency = 0.7 }, "heading")
+		stars[i] =
+			label(starRow, i, { Name = `Star{i}`, Text = "★", TextTransparency = 0.7 }, "heading")
 	end
 	local score = label(body, 3, { Name = "Score", Size = UDim2.fromScale(1, 0.14) }, "number")
 	local stamp = label(body, 4, {
@@ -143,7 +144,8 @@ function ResultCard.mount(d: any)
 			local r = (result.rewards or {})[i]
 			c.Visible = r ~= nil
 			if r then
-				c.Text = string.format(text.reward, d.fmt(r.amount or 1), r.currency or r.item or "")
+				c.Text =
+					string.format(text.reward, d.fmt(r.amount or 1), r.currency or r.item or "")
 			end
 		end
 		card.Visible = true
