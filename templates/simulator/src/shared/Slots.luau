@@ -116,6 +116,16 @@ diveReplay.text[2] = 2
 for _, s in { diveBand, diveCombo, diveReplay } do
 	s.overlay, s.group, s.dive = true, "front", true
 end
+-- Kite Race (#1853 R3): the lap/place strip and countdown top centre, the gust meter
+-- and BOOST button lower-right over the jump spot, and the placement card at the line.
+-- Front overlays: during a race they draw over the HUD they replace.
+local raceHud = slot(0.6, 0.12, 0.5, 0.02, 0.5, 0, 26) -- "Race in 0:12 · 3 ready"
+local raceBoost = slot(0.2, 0.3, 0.9, 0.74, 0.5, 0.5, 5) -- "BOOST"
+local raceCard = slot(0.6, 0.5, 0.5, 0.52, 0.5, 0.5, 22) -- "2nd · 1:32.40 · +1.2 s"
+raceCard.text[2] = 4
+for _, s in { raceHud, raceBoost, raceCard } do
+	s.overlay, s.group, s.race = true, "front", true
+end
 -- Critter Defence (#1611): the edge HUD while a run is joined — the Anchor's shared lives
 -- and the player's run Breeze top-left under the balances, the wave and the GO early call
 -- top-right beside the notice line. Front overlays: during a run they may sit over the
@@ -261,6 +271,9 @@ return {
 	diveBand = diveBand,
 	diveCombo = diveCombo,
 	diveReplay = diveReplay,
+	raceHud = raceHud,
+	raceBoost = raceBoost,
+	raceCard = raceCard,
 	defenceLives = defenceLives,
 	defenceWave = defenceWave,
 	defenceTray = defenceTray,
