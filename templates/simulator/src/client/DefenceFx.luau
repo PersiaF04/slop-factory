@@ -100,6 +100,7 @@ export type Deps = {
 	adornee: ((id: number) -> any?)?, -- a drone's body part for the hit flash
 	now: (() -> number)?,
 	delay: ((seconds: number, fn: () -> ()) -> ())?, -- task.delay in prod
+	origin: (() -> any?)?, -- the arena's pivot CFrame now: DefenceLayout is plateau-local
 }
 
 function DefenceFx.mount(_env: any, deps: Deps)
@@ -129,7 +130,14 @@ function DefenceFx.mount(_env: any, deps: Deps)
 		table.insert(emitters, { holder = holder, emit = emit, busyUntil = 0 })
 	end
 
-	local function sound(cue: string, x: number, z: number)
+	-- A DefenceLayout point (plateau-local) `y` studs up, carried onto the arena where it was
+	-- built; without an origin (specs, or while the arena streams in) it stays local.
+	local function world(x: number, y: number, z: number): any
+		local o = deps.origin and deps.origin()
+		return if o then o:PointToWorldSpace(v(x, y, z)) else v(x, y, z)
+	end
+
+	local function sound(cue: string, at: any)
 		local id = deps.sfx and deps.sfx(cue)
 		if not id then
 			return
@@ -137,7 +145,7 @@ function DefenceFx.mount(_env: any, deps: Deps)
 		for _, slot in emitters do
 			if now() >= slot.busyUntil then
 				slot.busyUntil = now() + 1
-				slot.holder.Position = v(x, 4, z)
+				slot.holder.Position = at
 				local player = rbx.Instance.new("AudioPlayer")
 				player.Asset = id
 				local wire = rbx.Instance.new("Wire")
@@ -175,7 +183,7 @@ function DefenceFx.mount(_env: any, deps: Deps)
 
 	local function point(route: string?, d: number)
 		local x, z = layout.at(route or "main", math.min(d, layout.length(route or "main")))
-		return v(x, 3, z)
+		return world(x, 3, z)
 	end
 
 	local function volley(ev: any, state: any)
@@ -220,7 +228,7 @@ function DefenceFx.mount(_env: any, deps: Deps)
 			nextPop = nextPop % #pops + 1
 			pop.holder.Position = at
 			deps.fx.particles(pop.emitter, 6)
-			sound(DefenceFx.CUES.boss, at.X, at.Z)
+			sound(DefenceFx.CUES.boss, at)
 		end
 		for _, ev in DefenceFx.events(last, state) do
 			local at = point(ev.route, ev.d)
@@ -237,7 +245,7 @@ function DefenceFx.mount(_env: any, deps: Deps)
 					end)
 				end
 				volley(ev, state)
-				sound(DefenceFx.CUES.hit, at.X, at.Z)
+				sound(DefenceFx.CUES.hit, at)
 				if ev.boss and deps.camera then
 					deps.camera.shake(0.6) -- only boss hits and the Anchor wobble the view
 				end
@@ -246,14 +254,14 @@ function DefenceFx.mount(_env: any, deps: Deps)
 				nextPop = nextPop % #pops + 1
 				pop.holder.Position = at
 				deps.fx.particles(pop.emitter, 4)
-				sound(DefenceFx.CUES.kill, at.X, at.Z)
+				sound(DefenceFx.CUES.kill, at)
 			elseif ev.kind == "boss" then
-				sound(DefenceFx.CUES.boss, at.X, at.Z)
+				sound(DefenceFx.CUES.boss, at)
 				if deps.camera then
 					deps.camera.shake(0.8)
 				end
 			elseif ev.kind == "anchor" then
-				sound(DefenceFx.CUES.anchor, at.X, at.Z)
+				sound(DefenceFx.CUES.anchor, at)
 				if deps.camera then
 					deps.camera.shake(1)
 				end
