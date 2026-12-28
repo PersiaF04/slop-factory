@@ -43,7 +43,7 @@ function TutorOverlay.mount(d: any)
 	end
 	local line = new("TextLabel", {
 		Name = "Line",
-		Size = UDim2.fromScale(0.94, 0.7),
+		Size = UDim2.fromScale(0.94, 0.64),
 		Position = UDim2.fromScale(0.03, 0.02), -- device-check: ignore (inside the pill)
 		BackgroundTransparency = 1,
 		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
@@ -59,7 +59,6 @@ function TutorOverlay.mount(d: any)
 	for i = 1, 8 do -- the longest scripted run so far has four steps
 		dots[i] = new("Frame", {
 			Name = `Dot{i}`,
-			Position = UDim2.fromScale(0.5 - (i - 0.5) * 0.07, 0.82), -- device-check: ignore (centred row in the pill)
 			Size = UDim2.fromOffset(6, 6), -- device-check: ignore (a dot's px size)
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundColor3 = hex(tokens.chalk),
@@ -173,10 +172,15 @@ function TutorOverlay.mount(d: any)
 			return
 		end
 		line.Text = step.text or ""
+		-- The row centres on `of`, dot 1 leftmost, so progress lights left to right.
 		for i, dot in dots do
-			dot.Visible = step.of ~= nil and i <= step.of
-			dot.BackgroundColor3 =
-				hex(if i <= (step.index or 0) then tokens.accent else tokens.chalk)
+			local on = step.of ~= nil and i <= step.of
+			dot.Visible = on
+			if on then
+				dot.Position = UDim2.fromScale(0.5 + (i - (step.of + 1) / 2) * 0.09, 0.86) -- device-check: ignore (centred row in the pill)
+				dot.BackgroundColor3 =
+					hex(if i <= (step.index or 0) then tokens.accent else tokens.chalk)
+			end
 		end
 		local rect, world
 		if step.aim then
