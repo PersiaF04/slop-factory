@@ -115,6 +115,12 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			return game:GetService("RunService").RenderStepped:Connect(fn)
 		end,
 	})
+	-- The drones lane (#1611): pooled client models draw the server's march off the same push.
+	local drones = require(script.Parent.DefenceDrones).mount(env, {
+		rbx = env.rbx,
+		parent = workspaceRoot,
+		layout = require(Sim.DefenceLayout),
+	})
 	-- The prompt ships Enabled=false (Part 3); enable ours wherever it streams in.
 	local function promptOn(inst: Instance)
 		if inst:IsA("ProximityPrompt") and inst.Name == "DefenceJoin" then
@@ -144,9 +150,11 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		local r = math.max(size.X, size.Z) / 2 + 14
 		return d.X * d.X + d.Z * d.Z <= r * r and math.abs(d.Y) < 24
 	end
-	sync.OnClientEvent:Connect(function(state)
+	sync.OnClientEvent:Connect(function(wire)
+		local state = require(Sim.DefenceKeys).decode(wire, me)
 		session.near(inArena())
 		hud.render(state) -- draws this frame, including the held/lost line on done
+		drones.render(state)
 		session.see(state) -- then ends membership the snapshot reports over
 		tutor.render(state and state.step) -- the tutorial line + arrow for this frame
 	end)
