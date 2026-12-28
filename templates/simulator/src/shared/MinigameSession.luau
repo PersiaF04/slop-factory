@@ -35,14 +35,10 @@ MinigameSession.ATTR = "Minigame"
 
 -- Stars for a score against a spec's { s1, s2, s3 } thresholds (ascending): 0 to 3.
 function MinigameSession.stars(spec: { stars: { number }? }?, score: number): number
-	local bars = spec and spec.stars
-	if not bars then
-		return 0
-	end
-	local b = bars :: { number } -- luau-lsp 1.32: the nil guard does not narrow `bars`
+	local list: { number } = (spec and spec.stars) or {}
 	local got = 0
-	for i = 1, math.min(#b, 3) do
-		if score >= b[i] then
+	for i = 1, math.min(#list, 3) do
+		if score >= list[i] then
 			got = i
 		end
 	end
@@ -78,10 +74,11 @@ MinigameSession.TEXT = table.freeze({
 
 -- "Opens in 3:12" for a closed window's seconds, "" for nil.
 function MinigameSession.opensIn(left: number?): string
-	if not left or left <= 0 then
+	local secs: number = left or 0
+	if secs <= 0 then
 		return ""
 	end
-	local s = math.ceil(left :: number) -- the guard above rules nil out; 1.32 won't narrow it
+	local s = math.ceil(secs)
 	if s >= 3600 then
 		return string.format("Opens in %d:%02d:%02d", s // 3600, (s // 60) % 60, s % 60)
 	end
