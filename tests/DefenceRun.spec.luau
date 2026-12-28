@@ -220,4 +220,52 @@ return function(t)
 		t.expect(calls.pay[1] == 30 * Defence.REWARD_PER_WAVE, "Breeze by wave held")
 		t.expect(calls.title == 1, "the tuned set cleared: title granted")
 	end)
+	t.test("forks open at level 3 with Warden, modes cycle, and a sale refunds 70%", function()
+		local api, run = make()
+		api.join(ana)
+		run.breeze[ana] = 500
+		t.expect(api.place(ana, "gale_moth", 1, 2, 0), "a level 2 moth")
+		t.expect(not api.fork(ana, 1, "needle", 5), "no fork before level 3")
+		t.expect(api.upgrade(ana, 1), "to level 3")
+		t.expect(not api.fork(ana, 1, "needle", 1), "Warden 1 keeps forks shut")
+		t.expect(not api.fork(ana, 1, "storm", 5), "another species' fork")
+		t.expect(api.fork(ana, 1, "needle", 2) and run.towers[1].fork == "needle", "forked")
+		t.expect(not api.fork(ana, 1, "cyclone", 5), "once a tower")
+		t.expect(api.mode(ana, 1) and run.towers[1].mode == "strongest", "the chip cycles")
+		t.expect(not api.mode({ Name = "bo" }, 1), "not theirs")
+		local before = run.breeze[ana]
+		t.expect(api.sell(ana, 1) and run.towers[1] == nil, "sold, pad free")
+		t.expect(run.breeze[ana] == before + math.floor((40 + 90) * 0.7), "70% of place + upgrade")
+		t.expect(api.place(ana, "leaf_glider", 1, 1, 0), "the pad takes a new tower")
+	end)
+	t.test("a Strongest tower aims at the toughest drone in range, not the front one", function()
+		local api, run = make()
+		api.join(ana)
+		t.expect(api.place(ana, "leaf_glider", 1, 1, 0) and api.mode(ana, 1), "a Strongest glider")
+		local pad, near = L.PADS[1], {} -- two spots on the main route within the glider's reach
+		for d = 0, L.length("main"), 1 do
+			local x, z = L.at("main", d)
+			if math.sqrt((x - pad.x) ^ 2 + (z - pad.z) ^ 2) < 20 then
+				table.insert(near, d)
+			end
+		end
+		local function drone(id, hp, d)
+			return {
+				id = id,
+				hp = hp,
+				maxHp = hp,
+				route = "main",
+				d = d,
+				speed = 0,
+				slow = 0,
+				slowUntil = 0,
+				splits = 0,
+			}
+		end
+		local front, tough = drone(1, 5, near[#near]), drone(2, 90, near[1]) -- front: further along
+		run.enemies = { [1] = front, [2] = tough }
+		run.phase = "wave"
+		api.tick(0.01)
+		t.expect(front.hp == 5 and tough.hp < 90, "the tough one took the volley")
+	end)
 end
