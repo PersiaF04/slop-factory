@@ -92,6 +92,12 @@ return function(t)
 			"dark ink rows"
 		)
 		t.expect(w.Row1.Medal ~= nil and w.Row3.Medal ~= nil, "medals for the top three")
+		t.expect(
+			math.abs(w.Row1.Text.Size.X.Scale - 0.59) < 1e-4
+				and math.abs(w.Row1.Score.Position.X.Scale - 0.72) < 1e-4
+				and not w.Row1.Text.TextWrapped,
+			"the name lane is wide and never wraps; the score keeps a right lane"
+		)
 		t.expect(w.Row2.BackgroundTransparency == 0, "the player's own row is washed")
 		t.expect(w.Row1.BackgroundTransparency == 1, "other rows stay clear")
 		local fresh = table.clone(view)

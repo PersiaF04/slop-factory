@@ -158,12 +158,16 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 			make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, medal)
 			make(rbx, "UIStroke", { Color = hex(MinigameCard.INK), Thickness = 1 }, medal)
 		end
-		local text = label(rbx, o, row, "Text", s(gutter, 0), s(0.52, 1), 15)
+		-- The name lane is wide (a wrapped name clipped to nothing in the narrow board)
+		-- and the score keeps its own right lane; neither can cover the other.
+		local text = label(rbx, o, row, "Text", s(gutter, 0), s(0.68 - gutter, 1), 15)
 		text.TextColor3 = hex(MinigameCard.INK) -- dark rows read on the cream board
 		text.UIStroke.Enabled = false
-		local score = label(rbx, o, row, "Score", s(0.58, 0), s(0.4, 1), 15)
+		text.TextWrapped = false -- clip a truly long name; never wrap it out of view
+		local score = label(rbx, o, row, "Score", s(0.72, 0), s(0.26, 1), 15)
 		score.TextColor3 = hex(MinigameCard.INK)
 		score.UIStroke.Enabled = false
+		score.TextWrapped = false
 		score.TextXAlignment = rbx.Enum.TextXAlignment.Right -- its own lane: never clipped by the rank
 		rows[i] = row
 	end
