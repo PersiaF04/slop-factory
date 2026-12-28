@@ -548,6 +548,7 @@ local SPECS = {
 	UiMiniMapCard = require("./UiMiniMapCard.spec"),
 	UiCompassStrip = require("./UiCompassStrip.spec"),
 	Compliance = require("./Compliance.spec"),
+	UiAtlasMap = require("./UiAtlasMap.spec"),
 }
 
 local passed, failed = 0, 0
