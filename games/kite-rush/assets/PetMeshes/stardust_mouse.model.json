@@ -5,12 +5,12 @@
       "name": "Body",
       "className": "MeshPart",
       "properties": {
-        "MeshId": "rbxassetid://97525098800690",
-        "TextureID": "rbxassetid://108470262794811",
+        "MeshId": "rbxassetid://88082072138888",
+        "TextureID": "rbxassetid://94895525422094",
         "Size": [
-          3,
-          2.602,
-          1.203
+          2.24,
+          2.669,
+          1.871
         ],
         "Anchored": true,
         "CanCollide": false,
