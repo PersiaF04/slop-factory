@@ -33,6 +33,8 @@ export type Deps = {
 	where: () -> { number }?, -- the local root in bowl space { x, y, z } (y up)
 	touch: boolean, -- the MAGNET.touch reach bonus
 	claim: (i: number) -> (), -- fires MinigameCatch:FireServer(i); once per drop
+	meshes: any?, -- ReplicatedStorage.StarfallMeshes: the Blender bodies (#1873), else part looks
+	tokens: any?, -- Theme.base: each kind's ring and glow tone
 	fx: any?, -- FxPool: sparkle bursts on lease, fx.pop on a catch (optional)
 	bulkMove: (parts: { any }, cframes: { any }) -> (), -- workspace.BulkMoveTo
 }
@@ -72,7 +74,7 @@ function StarfallView.mount(deps: Deps)
 		local stash = free[d.kind]
 		local body = stash and table.remove(stash)
 		if not body then
-			body = build(d.kind, rbx)
+			body = build(d.kind, rbx, deps.meshes, deps.tokens)
 			body.model.Parent = deps.parent
 		end
 		if body.sparkle and deps.fx then
@@ -112,6 +114,13 @@ function StarfallView.mount(deps: Deps)
 	-- Once a frame: place each due drop under the bowl, telegraph its landing, and claim
 	-- any the local root reaches (once each). The clock dep bends this with hit-stop.
 	-- A cylinder's flat axis is X, so the ring needs a quarter turn to lie on the floor.
+	-- Drops turn as they fall (stars spin to flash both faces; shards tumble), each its own way.
+	local function spin(i: number, age: number): any
+		if not rbx.CFrame.Angles then
+			return rbx.CFrame.new()
+		end
+		return rbx.CFrame.Angles(math.sin(i) * 0.3, age * (1.6 + (i % 3) * 0.4), 0)
+	end
 	local tilt = rbx.CFrame.Angles and rbx.CFrame.Angles(0, 0, math.pi / 2) or rbx.CFrame.new()
 
 	function api.step()
@@ -144,7 +153,7 @@ function StarfallView.mount(deps: Deps)
 							end
 							parkBody(i)
 						else
-							local base = deps.bowl() * rbx.CFrame.new(d.x, y, d.z)
+							local base = deps.bowl() * rbx.CFrame.new(d.x, y, d.z) * spin(i, age)
 							for _, slot in body.parts do
 								table.insert(parts, slot.part)
 								table.insert(cframes, base * slot.offset)

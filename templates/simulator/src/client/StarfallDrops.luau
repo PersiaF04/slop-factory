@@ -42,11 +42,29 @@ export type Body = {
 }
 
 -- One pooled body: a Model of the look's parts, a flat ring under it, a sparkle on gold.
-function StarfallDrops.build(kind: string, rbx: any): Body
+-- The Blender model each kind clones from ReplicatedStorage.StarfallMeshes (#1873).
+StarfallDrops.MESH = table.freeze({ star = "Star", gold = "GoldStar", shard = "Shard" })
+-- Each kind's telegraph ring and glow: what's landing, not just where (theme tokens).
+StarfallDrops.TONE = table.freeze({ star = "paper", gold = "premium", shard = "close" })
+
+-- One pooled body: the kind's mesh from `meshes` (the StarfallMeshes folder) with a soft glow,
+-- or the part look when there's no mesh (Lune specs, a place without the folder); a flat ring
+-- under it in the kind's tone; a sparkle on gold. `tokens` is Theme.base.
+function StarfallDrops.build(kind: string, rbx: any, meshes: any?, tokens: any?): Body
 	local model = rbx.Instance.new("Model")
 	model.Name = `Drop_{kind}`
 	local v, parts = rbx.Vector3.new, {}
-	for _, spec in LOOK[kind] do
+	local source = meshes and meshes:FindFirstChild(StarfallDrops.MESH[kind])
+	local tone = rbx.Color3.fromHex(tokens and tokens[StarfallDrops.TONE[kind]] or "#f2e7cf")
+	if source then
+		local part = source:FindFirstChildWhichIsA("MeshPart"):Clone()
+		part.Parent = model
+		local glow = rbx.Instance.new("PointLight")
+		glow.Color, glow.Range, glow.Brightness, glow.Parent = tone, 10, 1.4, part
+		table.insert(parts, { part = part, offset = rbx.CFrame.new() })
+	end
+	local specs: { { any } } = if source then {} else LOOK[kind]
+	for _, spec in specs do
 		local part = rbx.Instance.new(spec[1])
 		part.Anchored, part.CanCollide = true, false
 		if spec[2] then
@@ -68,7 +86,10 @@ function StarfallDrops.build(kind: string, rbx: any): Body
 	ring.Name, ring.Shape = "Ring", rbx.Enum.PartType.Cylinder
 	ring.Anchored, ring.CanCollide = true, false
 	ring.Size = v(0.2, StarfallDrops.REACH * 2, StarfallDrops.REACH * 2)
-	ring.Color, ring.Transparency, ring.Parent = rbx.Color3.fromHex("#f2e7cf"), 1, model
+	ring.Color, ring.Transparency, ring.Parent = tone, 1, model
+	if rbx.Enum.Material then
+		ring.Material = rbx.Enum.Material.Neon
+	end
 	return { model = model, parts = parts, ring = ring, sparkle = sparkle, kind = kind }
 end
 
