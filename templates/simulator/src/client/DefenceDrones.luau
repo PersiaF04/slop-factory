@@ -111,6 +111,7 @@ export type Deps = {
 	layout: any, -- shared/DefenceLayout
 	bulkMove: ((parts: { any }, cframes: { any }) -> ())?, -- workspace.BulkMoveTo
 	models: any?, -- ReplicatedStorage.DroneMeshes (one Model per typeId) or nil: the parts
+	origin: (() -> any?)?, -- the arena's pivot CFrame now (nil while it streams in)
 }
 
 -- Blender faces a critter to -Y, which lands facing +Z in Roblox; lookAt noses run along -Z.
@@ -133,11 +134,21 @@ function DefenceDrones.diff(state: any, seen: { [number]: boolean }): ({ number 
 	return arrived, gone
 end
 
--- The drone root's CFrame at route distance `d`, nose along the seam's heading.
-function DefenceDrones.frame(look: any, layout: any, rbx: any, route: string?, d: number): any
+-- The drone root's CFrame at route distance `d`, nose along the seam's heading. The layout
+-- is plateau-local, so `origin` (the arena's pivot, where the world lane moved the island)
+-- carries it into the world; without one the plateau sits at the world origin.
+function DefenceDrones.frame(
+	look: any,
+	layout: any,
+	rbx: any,
+	route: string?,
+	d: number,
+	origin: any?
+): any
 	local x, z, hx, hz = layout.at(route or "main", d)
 	local v = rbx.Vector3.new
-	return rbx.CFrame.lookAt(v(x, look.lift, z), v(x + hx, look.lift, z + hz))
+	local cf = rbx.CFrame.lookAt(v(x, look.lift, z), v(x + hx, look.lift, z + hz))
+	return if origin then origin * cf else cf
 end
 
 -- One pooled body: a Model of the look's parts; offsets are read back once for moving.
@@ -231,13 +242,14 @@ function DefenceDrones.mount(_env: any, deps: Deps)
 	-- One DefenceSync state push: claim, place, bar, release, one bulk move.
 	function api.render(state: any)
 		local moves, cframes, live = {}, {}, {}
+		local origin = deps.origin and deps.origin()
 		for _, e in state.enemies or {} do
 			live[e.id] = true
 			local body = bodies[e.id] or claim(e)
 			bodies[e.id] = body or bodies[e.id]
 			local look = body and DefenceDrones.LOOK[e.typeId]
 			if body and look then
-				local root = DefenceDrones.frame(look, layout, rbx, e.route, e.d)
+				local root = DefenceDrones.frame(look, layout, rbx, e.route, e.d, origin)
 				for _, slot in body.parts do
 					table.insert(moves, slot.part)
 					table.insert(cframes, root * slot.offset)
