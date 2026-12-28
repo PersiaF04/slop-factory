@@ -187,6 +187,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		hud.render(nil)
 		tutor.render(nil)
 	end)
+	require(script.Parent.DefencePlacement).mount(env, remotes, workspaceRoot) -- the pad/tray flow
 	return hud
 end
 
