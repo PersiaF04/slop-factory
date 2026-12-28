@@ -1,0 +1,24 @@
+# Persia's look gate (12-28): a PR labelled needs-look changes something players see and
+# can't merge until Persia has looked at the Studio capture and removed the label. The
+# `needs-look` check is required on main, so neither an agent nor auto-merge can skip it.
+name: needs-look
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  needs-look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Wait for Persia's look
+        if: contains(github.event.pull_request.labels.*.name, 'needs-look')
+        run: |
+          echo "::error::Labelled needs-look: Persia removes the label after looking at the Studio capture."
+          exit 1
+      - name: Clear
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'needs-look') }}
+        run: echo "No needs-look label."
