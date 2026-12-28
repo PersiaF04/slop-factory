@@ -56,10 +56,12 @@ local function label(rbx: any, o: Opts, parent: any, name: string, at: any, size
 	return text
 end
 function MinigameCard.new(env: { rbx: any }, o: Opts)
-	local rbx, hex, s = env.rbx, env.rbx.Color3.fromHex, env.rbx.UDim2.fromScale
+	local rbx, hex = env.rbx, env.rbx.Color3.fromHex
+	local UDim2, Vector2 = rbx.UDim2, rbx.Vector2
+	local s = UDim2.fromScale
 	local root = make(rbx, "Frame", {
 		Name = "MinigameCard",
-		Size = rbx.UDim2.fromOffset(370, 350),
+		Size = UDim2.fromOffset(370, 350), -- device-check: ignore (px card; part 2 fits it to the screen)
 		BackgroundColor3 = hex(MinigameCard.SKY),
 	}, nil)
 	make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0, 18) }, root)
@@ -106,6 +108,7 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 		Text = "",
 	}, root)
 	make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0, 14) }, play)
+	make(rbx, "UISizeConstraint", { MinSize = Vector2.new(44, 44) }, play) -- the touch floor
 	local go = label(rbx, o, play, "Label", s(0.1, 0.1), s(0.8, 0.8), 30)
 	go.TextXAlignment, go.Text = rbx.Enum.TextXAlignment.Center, MinigameCard.TEXT.play
 	local card = { root = root, play = play }

@@ -30,7 +30,10 @@ return function(t)
 		t.expect(next(schema:fresh().tutorials) == nil, "fresh: none done")
 		for _, old in { { rebirths = 3 }, { _version = 5, rebirths = 3 } } do
 			local data = schema:load(old) :: any
-			t.expect(data._version == Config.saveVersion and data.rebirths == 3, "migrated, progress kept")
+			t.expect(
+				data._version == Config.saveVersion and data.rebirths == 3,
+				"migrated, progress kept"
+			)
 			t.expect(next(data.tutorials) == nil, "defaults to {}")
 		end
 		t.expect(Tutorials.known(List.TEXT.rows[1][1]) and not Tutorials.known(7), "ids")

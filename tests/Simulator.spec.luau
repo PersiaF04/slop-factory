@@ -596,8 +596,12 @@ return function(t)
 		local client = fs.readFile("templates/simulator/src/client/init.client.luau")
 		t.expect(Slots.hint.text and Slots.notice.text, "both lines are measured by Fit")
 		t.expect(not string.find(client, "RewardFx.pop(", 1, true), "no popup over play")
+		-- The mount may take extra options (U4's pauseAttr, #1761); the pin is the Fit slot.
 		t.expect(
-			string.find(client, "Fit.apply(OnboardingHint.mount(gui, player), Slots.hint)", 1, true)
+			string.find(
+				client,
+				"Fit.apply%(OnboardingHint%.mount%(gui, player[^)]*%), Slots.hint%)"
+			)
 		)
 		local _, notes = string.gsub(client, 'note%(%s*"%a+",', "")
 		t.expect(notes >= 6, `every notice goes through note(), got {notes}`)
