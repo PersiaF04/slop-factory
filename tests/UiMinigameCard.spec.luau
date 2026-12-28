@@ -16,6 +16,11 @@ local function rig()
 			taps[button.Name] = fn
 		end,
 		font = roblox.Font.fromEnum(roblox.Enum.Font.FredokaOne),
+		icon = function(name)
+			local art = roblox.Instance.new("Frame")
+			art.Name = `Art_{name}`
+			return art
+		end,
 	})
 	return card, taps, function()
 		return played
@@ -28,7 +33,8 @@ local view = {
 	stars = 2,
 	xp = 250, -- level 4: 1 - 150/175 through its 225..400 span
 	open = true,
-	weekly = { { "Ana", 900 }, { "Bo", 700 } },
+	icon = "jump",
+	weekly = { { "Ana", 900 }, { "Bo", 700, me = true } },
 }
 return function(t)
 	t.test("name, pitch, best, two of three stars and the level bar fill", function()
@@ -36,11 +42,27 @@ return function(t)
 		card.set(view)
 		local b = card.root.Body
 		t.expect(b.Title.Text == "Kite Dive" and b.Pitch.Text == view.pitch, "name and pitch")
+		t.expect(
+			b.Pitch.TextWrapped and b.Pitch.TextYAlignment == roblox.Enum.TextYAlignment.Top,
+			"the pitch wraps to a second line"
+		)
 		t.expect(b.Best.Text == "Best 1240" and b.Level.Text == "Level 4", "best and level")
 		t.expect(math.abs(b.Bar.Fill.Size.X.Scale - (1 - 150 / 175)) < 1e-4, "level fill")
 		local gold = roblox.Color3.fromHex(Card.GOLD)
-		t.expect(b.Star1.BackgroundColor3 == gold and b.Star2.BackgroundColor3 == gold, "lit")
-		t.expect(b.Star3.BackgroundColor3 ~= gold, "third slot dim")
+		local function tone(i: number): any
+			local art = b[`Star{i}`].Art
+			return art.Face.Spike1.Diamond.BackgroundColor3, art.Face.Hub.BackgroundColor3
+		end
+		t.expect(
+			b.Star1.Art.Edge.Spike1.Diamond.BackgroundColor3 == roblox.Color3.fromHex(Card.INK),
+			"ink rim"
+		)
+		t.expect(b.Star1.Art.Face.Spike5 ~= nil, "five spikes make the star")
+		local s1, h1 = tone(1)
+		local s2 = tone(2)
+		local s3, h3 = tone(3)
+		t.expect(s1 == gold and h1 == gold and s2 == gold, "two stars lit gold")
+		t.expect(s3 ~= gold and h3 ~= gold, "third slot dim")
 	end)
 	t.test("Play fires only while open; closed shows the countdown chip", function()
 		local card, taps, played = rig()
@@ -54,7 +76,7 @@ return function(t)
 			card.root.Body.Chip.Visible and card.root.Body.Chip.Text == "Opens in 1:12",
 			"chip"
 		)
-		t.expect(card.play.BackgroundColor3 ~= roblox.Color3.fromHex(Card.PLAY), "Play dims")
+		t.expect(not card.play.Visible, "closed: Play hides, the chip says when")
 		taps.Play()
 		t.expect(played() == 1, "closed: Play stays put")
 	end)
@@ -64,10 +86,28 @@ return function(t)
 		local w = card.root.Weekly
 		t.expect(w.Top.Text == Card.TEXT.top and w.Row1.Text == "#1  Ana  900", "rows")
 		t.expect(w.Row2.Visible and not w.Row3.Visible and not w.None.Visible, "two of five")
+		local ink = roblox.Color3.fromHex(Card.INK)
+		t.expect(w.Row1.TextColor3 == ink and not w.Row1.UIStroke.Enabled, "dark ink rows")
+		t.expect(w.Row1.Medal ~= nil and w.Row3.Medal ~= nil, "medals for the top three")
+		t.expect(w.Row2.BackgroundTransparency == 0, "the player's own row is washed")
+		t.expect(w.Row1.BackgroundTransparency == 1, "other rows stay clear")
 		local fresh = table.clone(view)
 		fresh.weekly = nil
 		card.set(fresh)
 		t.expect(w.None.Visible and not w.Row1.Visible, "empty state")
+	end)
+	t.test("the view's icon art name rides the card's top edge", function()
+		local card = rig()
+		card.set(view)
+		local box = card.root.Icon
+		t.expect(box.Visible and box.Art_jump ~= nil, "the medallion shows")
+		local noIcon = table.clone(view)
+		noIcon.icon = nil
+		card.set(noIcon)
+		t.expect(
+			not box.Visible and box:FindFirstChild("Art_jump") == nil,
+			"cleared when the view drops it"
+		)
 	end)
 	t.test("fit: stacked at 390 portrait, two columns at 844x390, Play >= 44", function()
 		local card = rig()
