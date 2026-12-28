@@ -27,7 +27,7 @@ function TutorOverlay.mount(d: any)
 	-- The hint pill: a kraft sheet with a paper face, the line and the step dots inside.
 	local root = new(
 		"Frame",
-		{ Name = "TutorOverlay", BackgroundTransparency = 1, Visible = false },
+		{ Name = d.name or "TutorOverlay", BackgroundTransparency = 1, Visible = false },
 		d.layer
 	)
 	d.Fit.apply(root, d.slot)
