@@ -1,9 +1,11 @@
 --!strict
--- Critter Defence run (#1611): the server-authoritative wave runner's lifecycle — spawn
--- the wave's march, drones walk DefenceLayout's routes (main, plus the branch from
--- BRANCH_WAVE on, alternating spawns), leaks drain shared lives, a cleared wave counts
--- towards the run total, zero lives ends it. Towers, heals and splash measure plateau
--- studs between route points, so a pad can cover two legs of the path.
+-- Critter Defence run (#1611, #1893): the server-authoritative wave runner's lifecycle —
+-- spawn the wave's march, drones walk the run's DefenceMaps routes (main, plus the branch
+-- from the map's branchFrom on, alternating spawns), leaks drain shared lives, a cleared
+-- wave counts towards the run total, zero lives ends it. Towers place anywhere the map's
+-- grid allows (the v1 pads stay as a fallback) and ledges lift their reach; speeds are
+-- retuned by the main route's length ratio so the longer walk keeps its time-to-Anchor.
+-- Towers, heals and splash measure plateau studs between route points.
 -- Shared modules live in ReplicatedStorage.Simulator in Roblox; Lune specs load source.
 local Defence = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.Defence)
@@ -14,19 +16,18 @@ local DefenceLayout = if game
 local DefenceKeys = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.DefenceKeys)
 	else require("../shared/DefenceKeys")
+local DefenceForks = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.DefenceForks)
+	else require("../shared/DefenceForks")
+local DefenceMaps = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.DefenceMaps)
+	else require("../shared/DefenceMaps")
 
 local DefenceRun = {}
 
-local PADS = {} -- DefenceLayout's build pads by PadId
+local PADS = {} -- DefenceLayout's build pads by PadId (the legacy fallback for place)
 for _, pad in DefenceLayout.PADS do
 	PADS[pad.id] = pad
-end
-local LENGTH = { main = DefenceLayout.length("main"), branch = DefenceLayout.length("branch") }
-
--- The route a wave's `n`th spawn walks: main, then from BRANCH_WAVE on every other one
--- takes the branch.
-function DefenceRun.route(wave: number, n: number): string
-	return if wave >= DefenceLayout.BRANCH_WAVE and n % 2 == 0 then "branch" else "main"
 end
 
 -- Plateau studs between two points on the board.
@@ -34,14 +35,10 @@ local function apart(a: any, b: any): number
 	return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
 end
 
--- Studs a drone has still to walk: towers strike whoever is nearest the Anchor.
-local function left(enemy: any): number
-	return LENGTH[enemy.route] - enemy.d
-end
-
--- Re-reads where a drone stands from its route and distance.
-local function locate(enemy: any)
-	enemy.x, enemy.z = DefenceLayout.at(enemy.route, enemy.d)
+-- Re-reads where a drone stands from its route and distance (the v2 map; `at` also says
+-- whether the point is under a tunnel).
+local function locate(enemy: any, map: any)
+	enemy.x, enemy.z, enemy.tunnel = DefenceMaps.at(map, enemy.route, enemy.d)
 end
 
 export type Deps = {
@@ -56,6 +53,7 @@ export type Deps = {
 	-- `finished` fires for its player when wave 3 is cleared.
 	tutorial: boolean?,
 	finished: ((player: Player) -> ())?,
+	map: string?, -- a DefenceMaps.MAPS id; defaults to ORDER[1] until L5's rotation
 }
 
 DefenceRun.SPAWN_GAP = 0.8 -- seconds between drone spawns in a wave
@@ -65,6 +63,15 @@ DefenceRun.BOUNTY = 2 -- in-run Breeze per drone downed
 DefenceRun.BOUNTY_BOSS = 25
 
 function DefenceRun.new(deps: Deps)
+	-- The run's board (#1893): a DefenceMaps map (meadow until L5's rotation). Drones walk its
+	-- routes, towers place anywhere its grid allows; `speedScale` retunes speeds so the longer
+	-- main route keeps the v1 board's time-to-Anchor.
+	local map = DefenceMaps.MAPS[deps.map or DefenceMaps.ORDER[1]]
+	local length = {
+		main = DefenceMaps.length(map, "main"),
+		branch = DefenceMaps.length(map, "branch"),
+	}
+	local speedScale = length.main / DefenceLayout.length("main")
 	local run = {
 		phase = "build", -- build | wave | done
 		t = 0, -- run clock: slows and heals read it
@@ -80,18 +87,31 @@ function DefenceRun.new(deps: Deps)
 		spawned = 0, -- spawns this wave: picks each one's route
 		nextId = 1,
 		nextTower = 1,
+		map = map,
+		speedScale = speedScale,
 		-- The tutorial's DefenceSync step: place | watch | buy | go | done (nil: a normal run).
 		step = if deps.tutorial then "place" else nil,
 		buyLeft = 0,
 	}
 	local api = {}
 
+	-- Studs a drone has still to walk: towers strike whoever is nearest the Anchor.
+	local function left(enemy: any): number
+		return length[enemy.route] - enemy.d
+	end
+
+	-- The route a wave's `n`th spawn walks: main, then from the map's branchFrom on every
+	-- other one takes the branch.
+	local function pick(wave: number, n: number): string
+		return if wave >= map.branchFrom and n % 2 == 0 then "branch" else "main"
+	end
+
 	-- `route` defaults to the wave's alternation; splitlings keep their parent's route.
 	function api.spawn(typeId: string, dist: number?, noSplits: boolean?, route: string?)
 		local type_ = Defence.ENEMIES[typeId]
-		local speed = if run.step
-			then math.min(type_.speed, Defence.TUTORIAL.speed)
-			else type_.speed
+		local speed = (
+			if run.step then math.min(type_.speed, Defence.TUTORIAL.speed) else type_.speed
+		) * speedScale
 		if not route then
 			run.spawned += 1
 		end
@@ -111,12 +131,13 @@ function DefenceRun.new(deps: Deps)
 			heal = type_.heal,
 			healRadius = type_.healRadius or 0,
 			boss = type_.boss == true,
-			route = route or DefenceRun.route(run.wave, run.spawned),
+			route = route or pick(run.wave, run.spawned),
 			d = dist or 0,
 			slow = 0,
 			slowUntil = -1,
+			tunnel = false, -- locate() keeps it true while it walks a covered stretch
 		}
-		locate(run.enemies[id])
+		locate(run.enemies[id], map)
 		if deps.spawned then
 			deps.spawned(id, typeId)
 		end
@@ -149,22 +170,29 @@ function DefenceRun.new(deps: Deps)
 		run.breeze[player] = nil
 	end
 
-	-- Seat a critter on build pad `padId`, one tower a pad: deducts in-run Breeze. `uid`
-	-- marks the owned critter so one critter can't hold two pads.
-	function api.place(
+	-- The placed towers' grid cells for canPlace's tower check.
+	local function spots(): { { number } }
+		local out = {}
+		for _, t in run.towers do
+			table.insert(out, { t.x, t.z })
+		end
+		return out
+	end
+
+	-- Seat a critter at board (x, z) after its spot checks: deducts in-run Breeze. `uid`
+	-- marks the owned critter so one critter can't hold two spots.
+	local function seat(
 		player: Player,
 		towerId: string,
-		padId: number,
+		x: number,
+		z: number,
 		level: number,
 		bonus: number,
-		uid: string?
+		uid: string?,
+		pad: number?
 	): boolean
-		local pad = PADS[padId]
-		if run.phase == "done" or run.breeze[player] == nil or not pad then
-			return false
-		end
 		for _, tower in run.towers do
-			if tower.pad == padId or (uid and tower.uid == uid) then
+			if (pad and tower.pad == pad) or (uid and tower.uid == uid) then
 				return false
 			end
 		end
@@ -185,13 +213,101 @@ function DefenceRun.new(deps: Deps)
 			towerId = towerId,
 			level = level,
 			bonus = bonus,
-			pad = padId,
-			x = pad.x,
-			z = pad.z,
+			pad = pad,
+			x = x,
+			z = z,
+			h = DefenceMaps.heightAt(map, x, z), -- ledges lift its reach (the volley reads it)
 			cd = 0,
 			owner = player,
 			uid = uid,
+			mode = "first", -- DefenceForks.MODES: who it aims at
+			spent = cost, -- in-run Breeze in it, for the sell refund
+			fork = nil :: string?,
 		}
+		return true
+	end
+
+	-- The legacy pad fallback: a PadId resolves to its blessed spot — the v1 pads stay
+	-- placeable while the old arena stands, even where the new routes run over them.
+	function api.place(
+		player: Player,
+		towerId: string,
+		padId: number,
+		level: number,
+		bonus: number,
+		uid: string?
+	): boolean
+		local pad = PADS[padId]
+		if run.phase == "done" or run.breeze[player] == nil or not pad then
+			return false
+		end
+		return seat(player, towerId, pad.x, pad.z, level, bonus, uid, padId)
+	end
+
+	-- Place anywhere (#1893): the spot snaps to the grid and must clear the map's path
+	-- channel, blocked ground and the towers already down.
+	function api.placeAt(
+		player: Player,
+		towerId: string,
+		x: number,
+		z: number,
+		level: number,
+		bonus: number,
+		uid: string?
+	): boolean
+		if run.phase == "done" or run.breeze[player] == nil then
+			return false
+		end
+		local sx, sz = DefenceMaps.snap(x), DefenceMaps.snap(z)
+		return DefenceMaps.canPlace(map, sx, sz, spots())
+			and seat(player, towerId, sx, sz, level, bonus, uid)
+	end
+
+	-- The tower's species table with its fork applied (what range, kind and hits read).
+	local function spec(tower: any): any
+		return DefenceForks.tower(Defence.TOWERS[tower.towerId], tower.towerId, tower.fork)
+	end
+
+	local function owned(player: Player, seq: number): any?
+		local tower = run.towers[seq]
+		return if run.phase ~= "done" and tower and tower.owner == player then tower else nil
+	end
+
+	-- The fork pick at level 3 (D1): once a tower, if the player's Warden level opens forks.
+	function api.fork(player: Player, seq: number, fork: string, warden: number): boolean
+		local tower = owned(player, seq)
+		local species = tower and DefenceForks.FORKS[tower.towerId]
+		if
+			not (
+				tower
+				and species
+				and species[fork]
+				and DefenceForks.open(tower.level, tower.fork, warden)
+			)
+		then
+			return false
+		end
+		(tower :: any).fork = fork
+		return true
+	end
+
+	-- The targeting chip: First -> Strongest -> Closest -> First.
+	function api.mode(player: Player, seq: number): boolean
+		local tower = owned(player, seq)
+		if tower then
+			tower.mode = DefenceForks.nextMode(tower.mode)
+		end
+		return tower ~= nil
+	end
+
+	-- Sell: the pad frees and 70% of what went into the tower comes back.
+	function api.sell(player: Player, seq: number): boolean
+		local tower = owned(player, seq)
+		if not tower or run.step then -- the guided run keeps its towers
+			return false
+		end
+		run.towers[seq] = nil
+		run.breeze[player] += DefenceForks.refund(tower.spent)
 		return true
 	end
 
@@ -206,6 +322,7 @@ function DefenceRun.new(deps: Deps)
 		end
 		run.breeze[player] -= cost
 		tower.level += 1
+		tower.spent += cost
 		return true
 	end
 
@@ -268,8 +385,8 @@ function DefenceRun.new(deps: Deps)
 			end
 			local pace = enemy.speed * (if enemy.slowUntil > run.t then 1 - enemy.slow else 1)
 			enemy.d += pace * dt
-			locate(enemy)
-			if enemy.d >= LENGTH[enemy.route] then
+			locate(enemy, map)
+			if enemy.d >= length[enemy.route] then
 				run.lives -= if enemy.boss then DefenceRun.LEAK_BOSS else 1
 				run.lives = if run.step then math.max(1, run.lives) else run.lives
 				if deps.leaked then
@@ -295,26 +412,33 @@ function DefenceRun.new(deps: Deps)
 			return
 		end
 
-		-- Tower volleys: each ready tower strikes the drone it can see (ground towers never lock
-		-- onto gliders) in range nearest the Anchor.
+		-- Tower volleys: each ready tower strikes a drone it can see in range (ground towers
+		-- never lock onto gliders), picked by its targeting mode.
 		for _, tower in run.towers do
 			tower.cd -= dt
 			if tower.cd > 0 then
 				continue
 			end
-			tower.cd = DefenceRun.VOLLEY
-			local target, pack = nil, {}
+			-- Cadence scales with the pace: on the retuned map a drone crosses a reach
+			-- window ~speedScale times faster, so a flat 1 s volley can phase-miss the
+			-- whole window. Dividing keeps v1's strikes-per-crossing (#1893 tuning).
+			tower.cd = DefenceRun.VOLLEY / speedScale
+			local stats, pack = spec(tower), {}
+			-- High ground: a ledge tower's reach grows (DefenceMaps.rangeBonus) — cloned so
+			-- the shared species table never mutates, and hits sees the bonused range.
+			local reach: any = table.clone(stats)
+			reach.range *= DefenceMaps.rangeBonus(tower.h or 0)
 			for _, enemy in run.enemies do
+				-- a covered drone is untargetable: the hill's bulk hides it until it clears
 				local off = apart(enemy, tower)
-				if off <= Defence.TOWERS[tower.towerId].range then
+				if not enemy.tunnel and off <= reach.range then
 					enemy.dist = off -- Defence.hits reads dist/fromTarget on the drone itself
 					table.insert(pack, enemy)
-					local seen = Defence.TOWERS[tower.towerId].air or not enemy.flying
-					if seen and (not target or left(enemy) < left(target)) then
-						target = enemy
-					end
 				end
 			end
+			local target = DefenceForks.pick(tower.mode, pack, function(enemy)
+				return stats.air or not enemy.flying
+			end, left)
 			if not target then
 				continue
 			end
@@ -323,7 +447,7 @@ function DefenceRun.new(deps: Deps)
 			end
 			local scale = Defence.towerDps(tower.towerId, tower.level, tower.bonus)
 				/ Defence.TOWERS[tower.towerId].dps
-			for _, strike in Defence.hits(tower.towerId, target, pack) do
+			for _, strike in Defence.hits(reach, target, pack) do
 				local enemy = strike.enemy
 				if strike.slow then
 					enemy.slow, enemy.slowUntil = strike.slow[1], run.t + strike.slow[2]
@@ -383,6 +507,7 @@ function DefenceRun.new(deps: Deps)
 				maxHp = e.maxHp,
 				boss = e.boss,
 				flying = e.flying,
+				tunnel = e.tunnel, -- under a covered stretch (the client draws it dim)
 			})
 		end
 		for seq, tw in run.towers do
@@ -391,8 +516,14 @@ function DefenceRun.new(deps: Deps)
 				towerId = tw.towerId,
 				level = tw.level,
 				pad = tw.pad,
+				x = tw.x,
+				z = tw.z,
+				h = tw.h,
 				owner = tw.owner,
 				uid = tw.uid,
+				mode = tw.mode,
+				fork = tw.fork,
+				spent = tw.spent,
 			})
 		end
 		return {

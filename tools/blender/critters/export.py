@@ -3,13 +3,14 @@ import bpy, bmesh, os
 from palette import cell_uv, write_palette_png
 
 
-def export_game(k, out_dir, budget=4000):
-    """Merge every part into one mesh, UV each face onto its palette cell, decimate to the
-    budget and write <out_dir>/game.fbx. Returns (triangles, size_m)."""
+def export_game(k, out_dir, budget=4000, objs=None, name=None):
+    """Merge every part (or just `objs`, for one animated segment) into one mesh, UV each face
+    onto its palette cell, decimate to the budget and write <out_dir>/game.fbx. Returns
+    (triangles, size_m)."""
     dg = bpy.context.evaluated_depsgraph_get()
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    for o in k.root.children:
+    for o in objs if objs is not None else k.root.children:
         if o.type not in ("MESH", "CURVE"):
             continue
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
@@ -30,7 +31,7 @@ def export_game(k, out_dir, budget=4000):
     mesh = bpy.data.meshes.new("Critter")
     bm.to_mesh(mesh)
     bm.free()
-    ob = bpy.data.objects.new(k.root.name + "_Game", mesh)
+    ob = bpy.data.objects.new(name or k.root.name + "_Game", mesh)
     k.scene.collection.objects.link(ob)
     for p in mesh.polygons:
         p.use_smooth = True

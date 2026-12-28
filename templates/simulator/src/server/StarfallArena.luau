@@ -1,0 +1,95 @@
+--!strict
+-- The Starfall Bowl in the world (#1807 cutover): clones the Blender arena (StarfallArena/Bowl,
+-- every mesh non-colliding) to a spot in the sky and gives it plain collision: the quilt floor,
+-- a ring of slope blocks up to the cushion wall, and an invisible wall ring that keeps players
+-- in. Four vent columns (named StarfallVent, `Top` attribute) carry players up for the gold
+-- stars, and a CatchSpawn marker stands on the moon gate's pad. Pure over `rbx` for specs.
+local StarfallArena = {}
+
+StarfallArena.AT = { 0, 400, 2000 } -- the bowl floor's centre, clear sky east of the islands
+StarfallArena.FLOOR = 43 -- studs: the floor disc's radius (Starfall.RADIUS is 40)
+StarfallArena.SLOPE = { from = 42, to = 48, rise = 3 } -- grass rising to the cushion wall
+StarfallArena.WALL = { r = 50, height = 16 } -- the invisible ring behind the cushions
+StarfallArena.SEGMENTS = 24
+StarfallArena.VENTS = { r = 30, top = 34, radius = 4 } -- four updrafts, at 45 degrees
+StarfallArena.SPAWN = { 0, 1, -38 } -- on the floor just inside the moon gate, facing in
+StarfallArena.FALLEN = -20 -- studs under the floor: a player this low is put back on the spawn
+
+-- Whether a bowl-space position has fallen off the island (and needs putting back).
+function StarfallArena.fell(p: { number }): boolean
+	return p[2] < StarfallArena.FALLEN
+end
+
+-- The bowl-space position ({ x, y, z }, y up from the floor) of a world point.
+function StarfallArena.local_(pivot: any, world: any): { number }
+	local p = pivot:PointToObjectSpace(world)
+	return { p.X, p.Y, p.Z }
+end
+
+function StarfallArena.build(rbx: any, template: any, parent: any): any
+	local v, cf, ang = rbx.Vector3.new, rbx.CFrame.new, rbx.CFrame.Angles
+	local at = cf(StarfallArena.AT[1], StarfallArena.AT[2], StarfallArena.AT[3])
+	local bowl = template:Clone()
+	bowl.Name = "StarfallBowl"
+	-- The template's parts sit around the floor's centre at the origin; without this its pivot
+	-- is its bounding box's centre and the meshes land 19 studs above their collision.
+	bowl.WorldPivot = rbx.CFrame.new()
+	bowl:PivotTo(at)
+	local hit = rbx.Instance.new("Folder")
+	hit.Name, hit.Parent = "Collision", bowl
+	local function block(name: string, size: any, there: any, shape: any?): any
+		local p = rbx.Instance.new("Part")
+		p.Name, p.Anchored, p.Size, p.CFrame = name, true, size, at * there
+		p.Transparency, p.CastShadow, p.CanQuery = 1, false, false
+		if shape then
+			p.Shape = shape
+		end
+		p.Parent = hit
+		return p
+	end
+	block(
+		"Floor",
+		v(2, StarfallArena.FLOOR * 2, StarfallArena.FLOOR * 2),
+		cf(0, -1, 0) * ang(0, 0, math.pi / 2),
+		rbx.Enum.PartType.Cylinder
+	)
+	local s, w, n = StarfallArena.SLOPE, StarfallArena.WALL, StarfallArena.SEGMENTS
+	local run, chord = s.to - s.from, 2 * math.pi * s.to / n + 1
+	local tilt = math.atan2(s.rise, run)
+	for i = 0, n - 1 do
+		local a = i * 2 * math.pi / n
+		local mid = (s.from + s.to) / 2
+		local face = cf(math.sin(a) * mid, s.rise / 2 - 0.5, math.cos(a) * mid) * ang(0, a, 0)
+		block(
+			"Slope",
+			v(chord, 1, math.sqrt(run * run + s.rise * s.rise) + 0.5),
+			face * ang(-tilt, 0, 0)
+		)
+		block(
+			"Wall",
+			v(2 * math.pi * w.r / n + 1, w.height, 2),
+			cf(math.sin(a) * w.r, s.rise + w.height / 2, math.cos(a) * w.r) * ang(0, a, 0)
+		)
+	end
+	local vents = rbx.Instance.new("Folder")
+	vents.Name, vents.Parent = "Vents", bowl
+	local ve = StarfallArena.VENTS
+	for k = 0, 3 do
+		local a = math.pi / 4 + k * math.pi / 2
+		local col = block(
+			"StarfallVent",
+			v(ve.top, ve.radius * 2, ve.radius * 2),
+			cf(math.cos(a) * ve.r, ve.top / 2, -math.sin(a) * ve.r) * ang(0, 0, math.pi / 2),
+			rbx.Enum.PartType.Cylinder
+		)
+		col.CanCollide, col.CanTouch, col.Parent = false, false, vents
+		col:SetAttribute("Top", ve.top)
+	end
+	local sp = StarfallArena.SPAWN
+	local spawn = block("CatchSpawn", v(6, 1, 6), cf(sp[1], sp[2] - 0.5, sp[3]))
+	spawn.CanCollide = false -- a marker on the floor; the floor disc holds the player
+	bowl.Parent = parent
+	return bowl
+end
+
+return table.freeze(StarfallArena)

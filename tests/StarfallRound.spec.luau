@@ -57,7 +57,8 @@ return function(t)
 		t.expect(not round.claim(p, i, now), "too far away")
 		pos = q
 		t.expect(not round.claim(p, i, t0 + d.at - 1), "not falling yet")
-		t.expect(round.claim(p, i, now), "caught where it is")
+		pos = { q[1], q[2] - 4 - 3 - 2, q[3] } -- a claim made a little early, on a skewed clock
+		t.expect(round.claim(p, i, now), "caught with the clock's slack")
 		t.expect(not round.claim(p, i, now), "a drop counts once")
 		round.tick(now)
 		local hud = phases[#phases][2].hud

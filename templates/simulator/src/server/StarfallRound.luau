@@ -9,6 +9,10 @@ StarfallRound.COUNTDOWN = 3 -- seconds of 3-2-1 before the first drop
 StarfallRound.HIGH = 40 -- studs a drop starts above the bowl floor
 StarfallRound.REACH = 4 -- studs from a drop that count as a catch (plus the touch magnet)
 StarfallRound.PAY = 2 -- Breeze per point at the end of a round
+-- Seconds of clock skew and lag the height check forgives: a client claims at the edge of its
+-- own window, and a drop falls HIGH / FALL studs a second, so a 0.13 s skew alone failed every
+-- catch in a Studio playtest. The side-on reach stays exact.
+StarfallRound.SLACK = 0.35
 
 export type Deps = {
 	Starfall: any, -- shared/Starfall
@@ -17,6 +21,8 @@ export type Deps = {
 	touch: (player: any) -> boolean, -- the player's on a touch device (the magnet)
 	currency: string, -- what a round pays in (Config.train.currency)
 	seed: () -> number, -- a fresh round seed
+	now: (() -> number)?, -- the clock claims use (workspace:GetServerTimeNow), else os.time
+	exit: ((player: any) -> ())?, -- moves a player out of the bowl when they leave
 }
 
 -- Where drop `d` is at `now` ({ x, y, z }) in a round that started at `t0`, or nil when it
@@ -80,7 +86,8 @@ function StarfallRound.new(deps: Deps)
 		local reach = StarfallRound.REACH
 			+ (if deps.touch(player) then S.MAGNET.touch else S.MAGNET.mouse)
 		local dx, dz = p[1] - q[1], p[3] - q[3]
-		if dx * dx + dz * dz > reach * reach or math.abs(p[2] - q[2]) > reach + 3 then
+		local tall = reach + 3 + StarfallRound.HIGH / S.FALL * StarfallRound.SLACK
+		if dx * dx + dz * dz > reach * reach or math.abs(p[2] - q[2]) > tall then
 			return false
 		end
 		local before = run.chain.caught
@@ -113,12 +120,15 @@ function StarfallRound.new(deps: Deps)
 	end
 	function api.leave(player: any)
 		runs[player] = nil
+		if deps.exit then
+			deps.exit(player)
+		end
 	end
 	hub.register(StarfallRound.ID, {
 		stars = S.STARS,
 		again = function(player)
 			runs[player] = nil
-			api.start(player, os.time())
+			api.start(player, if deps.now then deps.now() else os.time())
 		end,
 		leave = api.leave,
 	})
