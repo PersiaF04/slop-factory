@@ -133,6 +133,7 @@ function DuneClient.start(player: Player, remotes: any): any
 			end)
 		end,
 		rules = Rules,
+		fight = require(ReplicatedStorage.Simulator.WurmFight),
 		event = dune,
 		now = function()
 			return workspace:GetServerTimeNow()
@@ -219,6 +220,7 @@ function DuneClient.start(player: Player, remotes: any): any
 		cards = cards,
 		hud = hud,
 		rules = Rules,
+		fight = require(ReplicatedStorage.Simulator.WurmFight),
 		event = dune,
 		slots = Slots,
 		remotes = remotes,

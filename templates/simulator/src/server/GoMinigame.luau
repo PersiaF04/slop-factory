@@ -18,8 +18,9 @@ GoMinigame.PADS = {
 	raid = "RaidDeck",
 	defence = "DefencePad",
 	obby = "ObbyChest",
+	gust = "CatchSpawn", -- the Starfall Bowl's moon-gate pad (#1807)
 } :: { [string]: string }
-GoMinigame.SKY = { rings = true, tangle = true, rush = true, gust = true, hurricane = true } :: {
+GoMinigame.SKY = { rings = true, tangle = true, rush = true, hurricane = true } :: {
 	[string]: boolean,
 }
 
