@@ -4473,6 +4473,17 @@ remotes.StreakSync.OnClientEvent:Connect(function(view)
 	end
 end)
 
+-- Starfall Catch (#1807): once the server builds the bowl, StarfallMount draws its drops,
+-- the catch HUD and the vent lift from the hub's "catch" Sync.
+if Rules.minigames(Config).gust then
+	task.spawn(function()
+		local bowl = workspace:WaitForChild("StarfallBowl", 60)
+		if bowl then
+			require(script.StarfallMount).mount(env, remotes, bowl :: Model)
+		end
+	end)
+end
+
 -- Kite Race (#888): the pad joins you; while racing the client predicts its own run at spec
 -- speed (soft-corrected by each RaceSync, hard-snapped past 30 studs), mounts the anchored
 -- character on the course, and steers lanes/heights with Actions binds or a swipe on phones
