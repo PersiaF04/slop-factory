@@ -15,21 +15,8 @@ function OnboardingHint.text(hint: string?, goal: string?): string?
 	return nil
 end
 
--- Is the banner paused? U4 (#1761): the caller's session attribute (a minigame's id)
--- is set while a session holds the player.
-function OnboardingHint.paused(player: any, attr: string?): boolean
-	local id = attr and player:GetAttribute(attr)
-	return type(id) == "string" and id ~= ""
-end
-
 -- `y` is the banner's top edge as a fraction of the screen (default 0.16, under the HUD).
--- `pauseAttr` hides the banner while the attribute is set (a running minigame, #1761).
-function OnboardingHint.mount(
-	gui: GuiBase2d,
-	player: Player,
-	y: number?,
-	pauseAttr: string?
-): TextLabel
+function OnboardingHint.mount(gui: GuiBase2d, player: Player, y: number?): TextLabel
 	if gui:IsA("ScreenGui") then
 		gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	end
@@ -40,12 +27,7 @@ function OnboardingHint.mount(
 	label.BackgroundTransparency, label.TextScaled = 0.3, true
 	local size = Instance.new("UITextSizeConstraint")
 	size.MinTextSize, size.Parent = 14, label
-	local paused = OnboardingHint.paused(player, pauseAttr)
 	local function refresh()
-		if paused then
-			label.Visible = false
-			return
-		end
 		local text = OnboardingHint.text(
 			player:GetAttribute(Onboarding.HINT) :: string?,
 			player:GetAttribute(Onboarding.GOAL) :: string?
@@ -54,12 +36,6 @@ function OnboardingHint.mount(
 	end
 	player:GetAttributeChangedSignal(Onboarding.HINT):Connect(refresh)
 	player:GetAttributeChangedSignal(Onboarding.GOAL):Connect(refresh)
-	if pauseAttr then
-		player:GetAttributeChangedSignal(pauseAttr):Connect(function()
-			paused = OnboardingHint.paused(player, pauseAttr)
-			refresh()
-		end)
-	end
 	refresh()
 	label.Parent = gui
 	return label

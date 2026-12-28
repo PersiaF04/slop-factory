@@ -23,7 +23,6 @@ local EventEgg = require(ReplicatedStorage.Simulator.EventEgg)
 local EventKites = require(ReplicatedStorage.Simulator.EventKites)
 local Gust = require(ReplicatedStorage.Simulator.Gust)
 local LiveEvents = require(ReplicatedStorage.Framework.LiveEvents)
-local MinigameSession = require(ReplicatedStorage.Simulator.MinigameSession)
 local Odds = require(ReplicatedStorage.Framework.Odds)
 local OnboardingHint = require(ReplicatedStorage.Framework.OnboardingHint)
 local Panels = require(ReplicatedStorage.Framework.Panels)
@@ -2532,7 +2531,6 @@ do -- scoped: frees top-level local registers (Luau allows 200)
 		}
 	)
 	env.toastTop = toasts.top -- the event ribbon times itself by its seconds on top (#1562)
-	require(script.ui.MinigameYield).watch(player, MinigameSession.ATTR, toasts.yield) -- toasts queue in a session (#1761)
 	function note(kind: string, text: string?, hex: string?, seconds: number?)
 		toasts.post(kind, text, hex, seconds ~= nil)
 		if text and seconds then
@@ -4759,7 +4757,7 @@ if Rules.minigames(Config).defence then
 	require(script.DefenceView).mount(env, remotes, workspace)
 end
 
-local hint = Fit.apply(OnboardingHint.mount(gui, player, nil, MinigameSession.ATTR), Slots.hint) -- hints yield to a minigame (#1761)
+local hint = Fit.apply(OnboardingHint.mount(gui, player), Slots.hint) -- first-minute hints
 dress(hint, HUE.train)
 require(script.ui.TourPointer).mount(env, { -- the first-time tour's paper hand (#1213)
 	hint = hint,

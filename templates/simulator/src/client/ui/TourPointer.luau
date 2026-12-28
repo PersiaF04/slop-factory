@@ -12,9 +12,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Onboarding = require(ReplicatedStorage.Framework.Onboarding)
 local Tour = require(ReplicatedStorage.Simulator.Tour)
-local MinigameSession = require(ReplicatedStorage.Simulator.MinigameSession)
 local Motion = require(script.Parent.Motion)
-local MinigameYield = require(script.Parent.MinigameYield)
 local TourHand = require(script.Parent.TourHand)
 
 local TourPointer = {}
@@ -97,17 +95,12 @@ function TourPointer.mount(env: any, o: Opts)
 		end
 		task.delay(Motion.PRESET.rise.time, bob, mine, not out)
 	end
-	local inGame = false -- #1761: the hand and ring stay down while a session runs
 	local function refresh()
 		token += 1
 		for _, c in watching do
 			c:Disconnect()
 		end
 		table.clear(watching)
-		if inGame then
-			box.Visible, ring.Visible, chip.Visible = false, false, false
-			return
-		end
 		local step = player:GetAttribute(Onboarding.STEP) :: string?
 		chip.Visible = step ~= nil
 		local open = {}
@@ -168,10 +161,6 @@ function TourPointer.mount(env: any, o: Opts)
 		end
 	end
 	player:GetAttributeChangedSignal(Onboarding.STEP):Connect(soon)
-	MinigameYield.watch(player, MinigameSession.ATTR, function(active)
-		inGame = active
-		soon()
-	end)
 	layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(soon)
 	layer:GetPropertyChangedSignal("AbsolutePosition"):Connect(soon)
 	o.hint:GetPropertyChangedSignal("Parent"):Connect(soon)
