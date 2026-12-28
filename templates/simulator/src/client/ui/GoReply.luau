@@ -9,6 +9,17 @@ local GoReply = {}
 
 local HOLD = 5 -- seconds a plain reason (missing / nopad / nochar / locked) stays up
 
+-- The medallion a refusal leads with, by why: a clock for waits, the padlock behind a
+-- zone, the mallet while the pad's still being built.
+local ICONS = {
+	missing = "static",
+	cooldown = "clock",
+	closed = "clock",
+	locked = "padlock",
+	nopad = "hammer",
+	nochar = "friends",
+}
+
 function GoReply.mount(d: any)
 	local rbx, Theme, tokens = d.rbx, d.Theme, d.tokens
 	local UDim2, Vector2, hex = rbx.UDim2, rbx.Vector2, rbx.Color3.fromHex
@@ -37,30 +48,45 @@ function GoReply.mount(d: any)
 			new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, face)
 		end
 	end
+	-- The reason's medallion sits at the pill's left end, a square as tall as the line.
+	local iconHost = new("Frame", {
+		Name = "Icon",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0.03, 0.5), -- device-check: ignore (inside the pill)
+		Size = UDim2.fromScale(0.7, 0.7), -- device-check: ignore (inside the pill)
+	}, face)
+	new("UIAspectRatioConstraint", { DominantAxis = rbx.Enum.DominantAxis.Height }, iconHost)
+
+	-- The line itself: the heading face in dark ink at ~60% of the pill's height.
 	local line = new("TextLabel", {
 		Name = "Line",
-		Size = UDim2.fromScale(0.94, 0.9),
-		Position = UDim2.fromScale(0.03, 0.05), -- device-check: ignore (inside the pill)
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0.2, 0.5), -- device-check: ignore (inside the pill)
+		Size = UDim2.fromScale(0.77, 0.6), -- device-check: ignore (inside the pill)
 		BackgroundTransparency = 1,
-		FontFace = Theme.font("body", rbx.Font, rbx.Enum),
-		TextSize = Theme.size("body", d.phone),
+		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
+		TextScaled = true,
 		TextColor3 = hex(Theme.textOn(tokens, "paper")),
+		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 		TextTruncate = rbx.Enum.TextTruncate.AtEnd,
 	}, face)
+	new("UITextSizeConstraint", { MinTextSize = 14 }, line)
 
-	-- The Notify-me chip under the pill: `closed` offers the board's RSVP (NotifyMe's action).
+	-- The Notify chip inside the pill's right end: `closed` offers the board's RSVP.
 	local notify = new("TextButton", {
 		Name = "Notify",
 		Visible = false,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 1, 6), -- device-check: ignore (hung under the pill)
-		Size = UDim2.fromOffset(120, 44), -- device-check: ignore (the touch floor, declared)
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.fromScale(0.98, 0.5), -- device-check: ignore (inside the pill)
+		Size = UDim2.fromScale(0.26, 0.76), -- device-check: ignore (inside the pill)
 		BackgroundColor3 = hex(tokens.accent),
 		FontFace = Theme.font("body", rbx.Font, rbx.Enum),
-		TextSize = Theme.size("body", d.phone),
+		TextScaled = true,
 		TextColor3 = hex(Theme.textOn(tokens, "accent")),
+		TextTruncate = rbx.Enum.TextTruncate.AtEnd,
 		Text = d.text.notify or "",
-	}, root)
+	}, face)
 	new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, notify)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, notify)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, notify)
@@ -74,10 +100,18 @@ function GoReply.mount(d: any)
 
 	local api = {}
 	local kind, base, endsAt = nil :: string?, nil :: string?, nil :: number?
+	local iconNow: any = nil
+	local function fold()
+		root.Visible, notify.Visible = false, false
+		if iconNow then
+			iconNow:Destroy()
+			iconNow = nil
+		end
+	end
 	local function refresh() -- repaint the line; fold when the countdown ends
 		local left = endsAt and math.ceil(endsAt - d.now())
 		if left and left <= 0 then
-			root.Visible, notify.Visible = false, false
+			fold()
 			return
 		end
 		local suffix = ""
@@ -91,7 +125,7 @@ function GoReply.mount(d: any)
 	function api.render(answer: any)
 		local why = answer and not answer.ok and answer.why
 		if not why or not d.text[why] then
-			root.Visible, notify.Visible = false, false
+			fold()
 			return
 		end
 		kind = why
@@ -100,8 +134,27 @@ function GoReply.mount(d: any)
 			else d.text[why]
 		local left = (why == "closed" or why == "cooldown") and answer.left
 		endsAt = d.now() + (if type(left) == "number" then left else HOLD)
-		notify.Visible = why == "closed" and d.notify ~= nil
+		-- The RSVP chip only exists while the board published an event to RSVP to.
+		local notifyOn = why == "closed"
+			and d.notify ~= nil
+			and d.eventId ~= nil
+			and d.eventId() ~= nil
+		notify.Visible = notifyOn
+		line.Size = UDim2.fromScale(if notifyOn then 0.48 else 0.77, 0.6) -- device-check: ignore (inside the pill)
+		if iconNow then
+			iconNow:Destroy()
+			iconNow = nil
+		end
+		if d.icon then
+			iconNow = d.icon(ICONS[why] or "static")
+			iconNow.Position = UDim2.fromScale(0, 0) -- device-check: ignore (inside the pill's icon square)
+			iconNow.Size = UDim2.fromScale(1, 1)
+			iconNow.Parent = iconHost
+		end
 		root.Visible = true
+		if d.motion then
+			d.motion.scale(root, "open") -- pops in 0.85 -> 1, skipped under ReducedMotion
+		end
 		refresh()
 	end
 	api.tick = refresh
@@ -128,11 +181,19 @@ function GoReply.roblox(env: any): any
 	local Sim, Framework = RS.Simulator, RS.Framework
 	local Theme: any = require(Sim.Theme)
 	local Session, Config = require(Sim.MinigameSession), require(Sim.Config)
+	local IconArt, Icons = require(script.Parent.IconArt) :: any, require(Sim.Icons) :: any
 	local social = game:GetService("SocialService")
 	return {
 		rbx = env.rbx,
 		Theme = Theme,
 		tokens = Theme.base,
+		motion = env.motion,
+		icon = function(name: string): any -- a reason medallion (shared/Icons)
+			return IconArt.new(
+				{ rbx = env.rbx, motion = env.motion, theme = Theme },
+				Icons.ART[name] or Icons.ART.breeze
+			).frame
+		end,
 		phone = require(Framework.device.Device).read().smallScreen,
 		Fit = require(Framework.device.Fit),
 		slot = require(Sim.Slots).mgReply,
@@ -163,6 +224,10 @@ function GoReply.roblox(env: any): any
 		end,
 		remote = function(): RemoteEvent?
 			return RS:WaitForChild("Remotes"):WaitForChild("GoReply", 10) :: RemoteEvent?
+		end,
+		eventId = function(): string? -- the board's RSVP event, when it published one
+			local id = workspace:GetAttribute("NextUpdateEvent")
+			return if type(id) == "string" then id else nil
 		end,
 		notify = function() -- the update board's RSVP (client/ui/NotifyMe's action)
 			local id = workspace:GetAttribute("NextUpdateEvent")
