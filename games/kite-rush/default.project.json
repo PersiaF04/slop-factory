@@ -22,6 +22,7 @@
         "Cutscene": { "$path": "../../templates/simulator/src/shared/Cutscene.luau" },
         "CutscenePath": { "$path": "../../templates/simulator/src/shared/CutscenePath.luau" },
         "Defence": { "$path": "../../templates/simulator/src/shared/Defence.luau" },
+        "DefenceKeys": { "$path": "../../templates/simulator/src/shared/DefenceKeys.luau" },
         "DefenceLayout": { "$path": "../../templates/simulator/src/shared/DefenceLayout.luau" },
         "DiveScore": { "$path": "../../templates/simulator/src/shared/DiveScore.luau" },
         "Effects": { "$path": "../../templates/simulator/src/shared/Effects.luau" },

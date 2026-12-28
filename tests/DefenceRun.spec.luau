@@ -1,6 +1,7 @@
 -- Critter Defence run (#1611): the march along the routes, leaks, lives and the wave cycle.
 local Defence = require("../templates/simulator/src/shared/Defence")
 local DefenceLayout = require("../templates/simulator/src/shared/DefenceLayout")
+local L = DefenceLayout
 local DefenceRun = require("../templates/simulator/src/server/DefenceRun")
 
 local ana = { Name = "ana" }
@@ -89,7 +90,7 @@ return function(t)
 		local before = run.enemies[hurt].d
 		api.tick(0.2)
 		local step = run.enemies[hurt].d - before
-		t.expect(step < 2.0 * 0.2 * 0.75, "slowed below the full pace")
+		t.expect(step < Defence.ENEMIES.runner.speed * 0.2 * 0.75, "slowed below the full pace")
 	end)
 	t.test("a milestone wave pays its egg ticket on the clear", function()
 		local api, run, calls = make()
@@ -99,20 +100,26 @@ return function(t)
 		api.tick(0.2)
 		t.expect(run.phase == "build" and calls.ticket == 1, "ticket on the milestone clear")
 	end)
-	t.test("placements and upgrades spend in-run Breeze; off-seam and unknown reject", function()
-		local api, run = make()
-		api.join(ana)
-		t.expect(api.place(ana, "gale_moth", 10, 1, 0), "first placement")
-		t.expect(run.breeze[ana] == Defence.BREEZE_START - 40, "40 spent")
-		t.expect(not api.place(ana, "leaf_glider", -3, 1, 0), "off the seam rejected")
-		t.expect(not api.place(ana, "nope", 10, 1, 0), "unknown species rejected")
-		t.expect(api.place(ana, "leaf_glider", 30, 1, 0, "uid-1"), "second species placed")
-		t.expect(not api.place(ana, "thunder_ray", 40, 1, 0, "uid-1"), "one critter, one spot")
-		t.expect(not api.upgrade(ana, 99), "not theirs")
-		run.breeze[ana] = 200
-		t.expect(api.upgrade(ana, 1), "upgrade one")
-		t.expect(run.towers[1].level == 2 and run.breeze[ana] == 200 - 60)
-	end)
+	t.test(
+		"placements and upgrades spend in-run Breeze; no pad, taken and unknown reject",
+		function()
+			local api, run = make()
+			api.join(ana)
+			t.expect(api.place(ana, "gale_moth", 1, 1, 0), "first placement")
+			t.expect(run.breeze[ana] == Defence.BREEZE_START - 40, "40 spent")
+			t.expect(run.towers[1].x == L.PADS[1].x and run.towers[1].z == L.PADS[1].z, "on pad 1")
+			t.expect(not api.place(ana, "leaf_glider", 0, 1, 0), "no pad 0")
+			t.expect(not api.place(ana, "leaf_glider", 13, 1, 0), "no pad 13")
+			t.expect(not api.place(ana, "leaf_glider", 1, 1, 0), "one tower a pad")
+			t.expect(not api.place(ana, "nope", 2, 1, 0), "unknown species rejected")
+			t.expect(api.place(ana, "leaf_glider", 2, 1, 0, "uid-1"), "second species placed")
+			t.expect(not api.place(ana, "thunder_ray", 3, 1, 0, "uid-1"), "one critter, one pad")
+			t.expect(not api.upgrade(ana, 99), "not theirs")
+			run.breeze[ana] = 200
+			t.expect(api.upgrade(ana, 1), "upgrade one")
+			t.expect(run.towers[1].level == 2 and run.breeze[ana] == 200 - 60)
+		end
+	)
 	t.test("the early call pays its bonus and starts the wave now", function()
 		local api, run = make()
 		api.join(ana)
@@ -128,7 +135,7 @@ return function(t)
 		local api, run, calls = make()
 		api.join(ana)
 		run.breeze[ana] = 1e9
-		t.expect(api.place(ana, "puff_sprite", 4, 1, 9), "puff sprite placed")
+		t.expect(api.place(ana, "puff_sprite", 1, 1, 9), "puff sprite placed by the straight")
 		local placed = run.breeze[ana]
 		run.phase, run.wave = "wave", 9
 		api.spawn("mite")
@@ -178,14 +185,14 @@ return function(t)
 		api.tick(0.2)
 		t.expect(calls.leaked == 1 and run.lives == Defence.SHARED_LIVES - 1, "leaked early")
 	end)
-	t.test("towers measure board studs, so a pad covers a leg of another route", function()
+	t.test("towers measure board studs, so pad 8 covers the branch beside the west leg", function()
 		local api, run = make()
 		api.join(ana)
 		run.breeze[ana] = 1e9
-		t.expect(api.place(ana, "leaf_glider", 300, 1, 0), "at the branch's join")
+		t.expect(api.place(ana, "leaf_glider", 8, 1, 0), "between the west leg and the branch")
 		run.phase, run.wave = "wave", DefenceLayout.BRANCH_WAVE
 		api.spawn("plated", 200)
-		local id = api.spawn("plated", 90) -- branch: 10 studs west of the tower, 210 behind
+		local id = api.spawn("plated", 55) -- branch: 17 studs west of pad 8
 		local hp = run.enemies[id].hp
 		api.tick(0.2)
 		t.expect(run.enemies[id].hp < hp, "struck across the board")
@@ -194,7 +201,7 @@ return function(t)
 		local api, run = make()
 		api.join(ana)
 		run.breeze[ana] = 1e9
-		api.place(ana, "leaf_glider", 20, 2, 0)
+		api.place(ana, "leaf_glider", 5, 2, 0)
 		run.phase, run.wave = "wave", 3
 		api.spawn("walker")
 		local st = api.state()
@@ -202,6 +209,7 @@ return function(t)
 		t.expect(st.enemies[1].typeId == "walker" and st.enemies[1].boss, "boss in the snapshot")
 		t.expect(st.enemies[1].route == "main", "route in the snapshot")
 		t.expect(st.towers[1].towerId == "leaf_glider" and st.towers[1].level == 2)
+		t.expect(st.towers[1].pad == 5, "pad in the snapshot")
 	end)
 	t.test("zero lives ends the run and pays by the wave cleared", function()
 		local api, run, calls = make()
