@@ -76,7 +76,7 @@ function CatchHud.mount(d: any)
 	local leftChip = chip(root, {
 		Name = "ScoreChip",
 		AnchorPoint = rbx.Vector2.new(0, 0.5),
-		Position = UDim2.fromScale(0, 0.5),
+		Position = UDim2.fromScale(0, 0.5), -- device-check: ignore (chips inside the slot-placed strip)
 		Size = UDim2.fromScale(0.42, 0.96),
 	})
 	new("UIListLayout", {
@@ -99,7 +99,7 @@ function CatchHud.mount(d: any)
 	local stunChip = chip(root, {
 		Name = "Stunned",
 		AnchorPoint = rbx.Vector2.new(1, 0.5),
-		Position = UDim2.fromScale(0.82, 0.5),
+		Position = UDim2.fromScale(0.82, 0.5), -- device-check: ignore (chips inside the slot-placed strip)
 		Size = UDim2.fromScale(0.34, 0.62),
 		Visible = false,
 	}, "kraft")
@@ -108,7 +108,7 @@ function CatchHud.mount(d: any)
 	local timerChip = chip(root, {
 		Name = "Timer",
 		AnchorPoint = rbx.Vector2.new(1, 0.5),
-		Position = UDim2.fromScale(1, 0.5),
+		Position = UDim2.fromScale(1, 0.5), -- device-check: ignore (chips inside the slot-placed strip)
 		Size = UDim2.fromScale(0.14, 0.62),
 	})
 	new("UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, timerChip) -- a round chip
