@@ -255,4 +255,62 @@ return function(t)
 		fx.render(plain)
 		t.expect(#played == 1, "a non-boss wave stays quiet")
 	end)
+
+	t.test("effects land on the arena where it was built, not the world origin", function()
+		local rbx, made = fakeRbx()
+		local parent = rbx.Instance.new("Folder")
+		local shift = { X = 160, Y = 98, Z = -180 }
+		local origin = {
+			PointToWorldSpace = function(_, p)
+				return { X = p.X + shift.X, Y = p.Y + shift.Y, Z = p.Z + shift.Z }
+			end,
+		}
+		local fx = DefenceFx.mount({}, {
+			rbx = rbx,
+			parent = parent,
+			fx = pool(rbx),
+			layout = DefenceLayout,
+			towerSpec = Defence.TOWERS,
+			sfx = function()
+				return "rbxassetid://1"
+			end,
+			now = function()
+				return 100
+			end,
+			delay = function(_s: number, _fn: () -> ()) end,
+			origin = function()
+				return origin
+			end,
+		})
+		local towers = { { seq = 1, towerId = "thunder_ray", dist = 6 } }
+		fx.render({
+			phase = "wave",
+			lives = 20,
+			wave = 1,
+			enemies = { { id = 1, typeId = "scout", d = 6, hp = 10, maxHp = 10 } },
+			towers = towers,
+		})
+		fx.render({
+			phase = "wave",
+			lives = 20,
+			wave = 1,
+			enemies = { { id = 1, typeId = "scout", d = 7, hp = 5, maxHp = 10 } },
+			towers = towers,
+		})
+		fx.render({ phase = "wave", lives = 20, wave = 1, enemies = {}, towers = towers })
+		local x, z = DefenceLayout.at("main", 7)
+		local popped, beamed = false, false
+		for _, o in made do
+			local p = o.Position
+			if o.ClassName == "Part" and p and p.Y == 3 + shift.Y then
+				popped = popped or (p.X == x + shift.X and p.Z == z + shift.Z)
+			end
+			local w = o.WorldPosition
+			if o.ClassName == "Attachment" and w and w.Y == 3 + shift.Y then
+				beamed = true
+			end
+		end
+		t.expect(popped, "the kill pop and its sound sit over the arena's seam")
+		t.expect(beamed, "the volley beam ends are on the arena too")
+	end)
 end
