@@ -23,15 +23,17 @@ Defence.SHARED_LIVES = 20
 -- hit, `shield` soaks the first damage dealt, `splits` spawns that many mites on death,
 -- `heal` tops up neighbours within `healRadius` studs each second, and `flying` drones
 -- skip the ground path so ground-only towers miss them.
+-- `speed` is studs a second along a DefenceLayout route: a scout walks the main route in
+-- about 40 s, and every type keeps its pace relative to the scout.
 Defence.ENEMIES = {
-	scout = { speed = 1.4, hpMul = 0.6 },
-	runner = { speed = 2.0, hpMul = 0.5 },
-	plated = { speed = 0.8, hpMul = 2.2, armour = 2 },
-	glider = { speed = 1.2, hpMul = 0.9, flying = true },
-	mite = { speed = 1.6, hpMul = 0.35, splits = 2 },
-	aegis = { speed = 1.0, hpMul = 1.4, shield = 30 },
-	medic = { speed = 1.1, hpMul = 0.9, heal = 0.1, healRadius = 4 },
-	walker = { speed = 0.6, hpMul = 8, boss = true },
+	scout = { speed = 11.5, hpMul = 0.6 },
+	runner = { speed = 16.4, hpMul = 0.5 },
+	plated = { speed = 6.6, hpMul = 2.2, armour = 2 },
+	glider = { speed = 9.9, hpMul = 0.9, flying = true },
+	mite = { speed = 13.1, hpMul = 0.35, splits = 2 },
+	aegis = { speed = 8.2, hpMul = 1.4, shield = 30 },
+	medic = { speed = 9.0, hpMul = 0.9, heal = 0.1, healRadius = 4 },
+	walker = { speed = 4.9, hpMul = 8, boss = true },
 }
 
 -- Thirty tuned waves: each row lists `{ typeId, count }` runs in spawn order. Boss waves
@@ -109,12 +111,13 @@ Defence.TICKET_WAVES = { 10, 20, 30 } -- a critter egg ticket at each milestone
 Defence.TITLE_WAVE = 30 -- clearing the last tuned wave grants the run title
 
 -- Towers are critter species, attacking in their look's style (issue names the four).
--- `kind` drives Defence.hits; `air` towers can see flying drones.
+-- `kind` drives Defence.hits; `air` towers can see flying drones. `range` is board studs
+-- from the tower's pad: 16-30 on the 180 x 140 plateau, so every pad covers path.
 Defence.TOWERS = {
-	gale_moth = { kind = "slow", dps = 6, range = 8, slow = 0.3, slowFor = 1.5, air = true },
-	thunder_ray = { kind = "chain", dps = 14, range = 9, chain = 3, falloff = 0.5, air = true },
-	puff_sprite = { kind = "splash", dps = 9, range = 7, radius = 2.5 },
-	leaf_glider = { kind = "single", dps = 10, range = 14 },
+	gale_moth = { kind = "slow", dps = 6, range = 18, slow = 0.3, slowFor = 1.5, air = true },
+	thunder_ray = { kind = "chain", dps = 14, range = 20, chain = 3, falloff = 0.5, air = true },
+	puff_sprite = { kind = "splash", dps = 9, range = 16, radius = 2.5 },
+	leaf_glider = { kind = "single", dps = 10, range = 28 },
 }
 
 -- A tower's damage per second: its species table scaled by the critter's level and the
@@ -206,6 +209,15 @@ function Defence.upgradeCost(towerId: string, level: number): number
 	return Defence.TOWERS[towerId] and 30 * (level + 1) or math.huge
 end
 
+-- The guided first run (#1611 brief section 1): solo and scripted. Wave 1 waits for a critter on
+-- the lit pad (DefenceLayout pad 5, #1704), wave 2 for GO, then wave 3 ends it.
+Defence.TUTORIAL = {
+	pad = 5,
+	waves = { { { "scout", 3 } }, { { "scout", 4 } }, { { "scout", 6 } } } :: { { { any } } },
+	speed = 6.6, -- studs/s cap for tutorial scouts: about 70 s down the 460-stud main route
+	buyFor = 10, -- seconds "buy" shows before GO lights, so no tutorial waits on a purchase
+}
+
 -- The run HUD's strings (#1611 Part 4): every number in `line` is the server's.
 Defence.TEXT = {
 	wave = "Wave %d",
@@ -214,6 +226,13 @@ Defence.TEXT = {
 	count = "GO! %d",
 	done = "The Anchor held!",
 	lost = "The seam tore loose…",
+	-- The guided run's hint per DefenceSync step (<= 8 words each; "done" shows none).
+	tutorial = {
+		place = "Put a critter here",
+		watch = "Drones want the Anchor",
+		buy = "Breeze buys more critters",
+		go = "Call early for bonus Breeze",
+	},
 }
 
 return Defence

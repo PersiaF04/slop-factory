@@ -1,7 +1,7 @@
--- Critter Defence arena (#1611 Part 3): the island, the 60-stud seam ends, the join pad's
--- prompt (shipped disabled for the view to enable) and the parked drone pool.
+-- Critter Defence arena (#1611 redesign): the plateau from DefenceLayout — channel, ground,
+-- kerbs, Seam and Anchor — the join pad's prompt (shipped disabled for the view to
+-- enable) and the parked drone pool.
 local roblox = require("@lune/roblox")
-local DefenceRun = require("../templates/simulator/src/server/DefenceRun")
 local DefenceWorld = require("../templates/simulator/src/server/DefenceWorld")
 local L = require("../templates/simulator/src/shared/DefenceLayout")
 
@@ -15,6 +15,13 @@ end
 
 local function inside(r: any, x: number, z: number): boolean
 	return math.abs(x - r.x) < r.w / 2 and math.abs(z - r.z) < r.d / 2
+end
+
+-- The floors players stand on; every other arena part is set dressing or a pooled drone.
+local WALK = { Ground = true, Channel = true, DefencePad = true, Ramp = true, Hill = true }
+WALK.HillTop = true
+for i = 1, #L.PADS do
+	WALK[`BuildPad{i}`] = true
 end
 
 return function(t)
@@ -54,36 +61,49 @@ return function(t)
 			t.expect(onGround and g >= h and g <= h + 0.6 + 1e-6, `kerb at {k.x},{k.z}: {g}`)
 		end
 	end)
-	t.test("the lane runs PATH studs from the mouth to the anchor across the island", function()
-		t.expect(
-			DefenceWorld.lane(roblox, 0) == v(s.x - DefenceRun.PATH / 2, s.y, s.z),
-			"mouth end"
-		)
-		t.expect(
-			DefenceWorld.lane(roblox, DefenceRun.PATH) == v(s.x + DefenceRun.PATH / 2, s.y, s.z),
-			"anchor end"
-		)
-		t.expect(DefenceWorld.lane(roblox, DefenceRun.PATH / 2) == v(s.x, s.y, s.z), "midpoint")
-	end)
-	t.test("tower spots stand off the seam on alternating shoulders", function()
-		local a, b = DefenceWorld.spot(roblox, 4), DefenceWorld.spot(roblox, 12)
-		t.expect(a.Z - s.z == 7 and b.Z - s.z == -7, "shoulders alternate")
+	t.test("twelve raised build pads stand at PADS with their PadId, and the hill", function()
+		local root = roblox.Instance.new("Model")
+		local built = DefenceWorld.build(roblox, root)
+		for _, p in L.PADS do
+			local pad = built.pads[p.id]
+			local at, size = pad.CFrame.Position, pad.Size
+			t.expect(pad:GetAttribute("PadId") == p.id and pad.CanCollide, `pad {p.id}`)
+			t.expect(size == v(L.PAD_SIZE, DefenceWorld.PAD_RISE, L.PAD_SIZE), `pad {p.id} size`)
+			t.expect(at.X == s.x + p.x and at.Z == s.z + p.z, `pad {p.id} at PADS`)
+			t.expect(math.abs(at.Y + size.Y / 2 - s.y - DefenceWorld.PAD_RISE) < 1e-4, "raised")
+		end
+		local hill = (root:FindFirstChild("DefenceArena") :: any):FindFirstChild("Hill")
+		t.expect(hill.CFrame.Position.X == s.x + L.HILL.x and hill.CanCollide, "the hill")
 	end)
 	t.test("build stands the arena, ends, a disabled DefenceJoin prompt and the pool", function()
 		local root = roblox.Instance.new("Model")
 		local built = DefenceWorld.build(roblox, root)
 		local arena = root:FindFirstChild("DefenceArena") :: any
 		t.expect(arena ~= nil and arena:FindFirstChild("KiteAnchor") ~= nil, "anchor stands")
-		t.expect(
-			arena:FindFirstChild("TornSeam") ~= nil and arena:FindFirstChild("Seam") ~= nil,
-			"seam ends"
-		)
+		t.expect(arena:FindFirstChild("TornSeam") ~= nil, "the Seam stands")
+		t.expect(built.mouth == DefenceWorld.point(roblox, "main", 0), "drones leave the Seam")
+		local counts, floors = {}, {}
+		for _, p in arena:GetDescendants() do
+			if p:IsA("BasePart") then
+				t.expect(p.Anchored, `{p.Name} anchored`)
+				counts[p.Name] = (counts[p.Name] or 0) + 1
+				local decor = not p.CanCollide and not p.CanQuery and not p.CanTouch
+				t.expect(if WALK[p.Name] then p.CanCollide else decor, `{p.Name} collision`)
+				if p.Name == "Ground" or p.Name == "Channel" then
+					floors[p.Name] = p.CFrame.Position.Y + p.Size.Y / 2
+				end
+			end
+		end
+		local plan = DefenceWorld.floor()
+		t.expect(counts.Ground == #plan.ground and counts.Kerb == #plan.kerbs, "the floor plan")
+		t.expect(floors.Ground == s.y, "build ground on SITE")
+		t.expect(math.abs(floors.Ground - floors.Channel - DefenceWorld.SINK) < 1e-4, "sunk")
 		local prompt = built.pad:FindFirstChild("DefenceJoin") :: any
 		t.expect(prompt ~= nil and prompt.Enabled == false, "prompt ships disabled")
 		local pool = arena:FindFirstChild("DefencePool") :: any
 		t.expect(#pool:GetChildren() == DefenceWorld.POOL, "pool parked")
 		local body = pool:FindFirstChild("DefenceDrone1") :: any
-		t.expect(body.Anchored and body.CFrame.Position.Y < s.y, "drones parked under the island")
+		t.expect(body.CFrame.Position.Y < s.y, "drones parked under the plateau")
 	end)
 	t.test("place keeps a clear default and moves a buried one to the nearest open spot", function()
 		local home = { x = s.x, y = s.y, z = s.z }
@@ -98,10 +118,10 @@ return function(t)
 			return centre.Z + size.Z / 2 > -100
 		end, 100)
 		t.expect(moved and s.y == 100 and s.x == home.x, "level with the spawn, same x")
-		t.expect(s.z + (s.size + 6) / 2 <= -100, "clear of the ground: " .. s.z)
+		t.expect(s.z + (L.SIZE.z + 6) / 2 <= -100, "clear of the ground: " .. s.z)
 		local root = roblox.Instance.new("Model")
 		local built = DefenceWorld.build(roblox, root, moved)
-		t.expect(built.pad.CFrame.Position.Y > 100, "the pad sits on the moved island")
+		t.expect(built.pad.CFrame.Position.Y > 100, "the pad sits on the moved plateau")
 		t.expect(
 			(root:FindFirstChild("DefenceArena") :: any):FindFirstChild("Ramp") == nil,
 			"no ramp"
