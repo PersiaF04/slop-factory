@@ -14,6 +14,10 @@ local DefenceLayout = if game
 
 local DefenceRun = {}
 
+local PADS = {} -- DefenceLayout's build pads by PadId
+for _, pad in DefenceLayout.PADS do
+	PADS[pad.id] = pad
+end
 local LENGTH = { main = DefenceLayout.length("main"), branch = DefenceLayout.length("branch") }
 
 -- The route a wave's `n`th spawn walks: main, then from BRANCH_WAVE on every other one
@@ -51,7 +55,6 @@ export type Deps = {
 	finished: ((player: Player) -> ())?,
 }
 
-DefenceRun.PATH = DefenceLayout.length("main") -- towers still stand at a main-route distance
 DefenceRun.SPAWN_GAP = 0.8 -- seconds between drone spawns in a wave
 DefenceRun.LEAK_BOSS = 5 -- shared lives a walker costs; any other drone costs 1
 DefenceRun.VOLLEY = 1 -- seconds between a tower's strikes
@@ -143,29 +146,23 @@ function DefenceRun.new(deps: Deps)
 		run.breeze[player] = nil
 	end
 
-	-- Place a critter beside the main route at `dist` studs from the Seam: deducts in-run Breeze.
-	-- `uid` marks the owned critter so one critter can't hold two spots.
+	-- Seat a critter on build pad `padId`, one tower a pad: deducts in-run Breeze. `uid`
+	-- marks the owned critter so one critter can't hold two pads.
 	function api.place(
 		player: Player,
 		towerId: string,
-		dist: number,
+		padId: number,
 		level: number,
 		bonus: number,
 		uid: string?
 	): boolean
-		if
-			run.phase == "done"
-			or run.breeze[player] == nil
-			or dist < 0
-			or dist > DefenceRun.PATH
-		then
+		local pad = PADS[padId]
+		if run.phase == "done" or run.breeze[player] == nil or not pad then
 			return false
 		end
-		if uid then
-			for _, tower in run.towers do
-				if tower.uid == uid then
-					return false
-				end
+		for _, tower in run.towers do
+			if tower.pad == padId or (uid and tower.uid == uid) then
+				return false
 			end
 		end
 		local cost = Defence.placementCost(towerId, bonus)
@@ -181,14 +178,13 @@ function DefenceRun.new(deps: Deps)
 		end
 		local seq = run.nextTower
 		run.nextTower += 1
-		local x, z = DefenceLayout.at("main", dist)
 		run.towers[seq] = {
 			towerId = towerId,
 			level = level,
 			bonus = bonus,
-			dist = dist,
-			x = x,
-			z = z,
+			pad = padId,
+			x = pad.x,
+			z = pad.z,
 			cd = 0,
 			owner = player,
 			uid = uid,
@@ -391,7 +387,7 @@ function DefenceRun.new(deps: Deps)
 				seq = seq,
 				towerId = tw.towerId,
 				level = tw.level,
-				dist = tw.dist,
+				pad = tw.pad,
 				owner = tw.owner,
 				uid = tw.uid,
 			})
