@@ -80,7 +80,6 @@ function AtlasLevelCard.new(d: any)
 		BackgroundTransparency = 1,
 	}, root)
 	local rows = {} :: { any }
-	local BROWN = "#b8722c" -- kraft brown: the kraft token is violet in this theme
 	local tones = { "premium", "chalk" } -- rank disc tones; bronze takes the brown
 	for i = 1, 3 do
 		local row = new("Frame", {
@@ -91,12 +90,12 @@ function AtlasLevelCard.new(d: any)
 			Visible = false,
 		}, friends)
 		new("UICorner", { CornerRadius = rbx.UDim.new(0, 6) }, row)
-		new("UIStroke", { Color = hex(BROWN), Thickness = 1 }, row)
+		new("UIStroke", { Color = hex(tokens.kraft), Thickness = 1 }, row)
 		local disc = new("Frame", {
 			Name = "Disc",
 			Position = s(0.03, 0.1),
 			Size = s(0.11, 0.8),
-			BackgroundColor3 = hex(if tones[i] then tokens[tones[i]] else BROWN),
+			BackgroundColor3 = hex(tokens[tones[i] or "kraft"]),
 		}, row)
 		new("UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, disc)
 		new("UIStroke", { Color = hex(tokens.ink), Thickness = 1 }, disc)
@@ -151,7 +150,7 @@ function AtlasLevelCard.new(d: any)
 			rows[i].frame.Visible = f ~= nil
 			if f then
 				rows[i].name.Text, rows[i].score.Text = f.name, abbr(f.score)
-				rows[i].frame.BackgroundColor3 = hex(if f.me then "#f6dc9a" else tokens.paper)
+				rows[i].frame.BackgroundColor3 = hex(if f.me then tokens.premium else tokens.paper)
 			end
 		end
 		reward.Text = fmt(T.reward, abbr(Atlas.reward(level, 3, v.held or 0)))
