@@ -2,8 +2,12 @@
 -- Tutorials (#1611, Persia 12-28: "lock first time players into a tutorial for all minigames").
 -- data.tutorials[minigameId] = true once its guided first run is done (save v6). Entering a
 -- MinigameList minigame without it makes that the active tutorial; the minigame runs it and
--- calls finish. TutorialSync sends the client { done = { [id] = true }, active = id? }.
+-- calls finish. TutorialSync sends the client { done = { [id] = true }, active = id?, step? }.
+-- A scripted run (shared/TutorialScript, #1756 C4) walks its steps on the minigame's events
+-- through advance; `step` = { id, text, aim, index, of } is the line the overlay shows. The
+-- step lives only for this session: leaving keeps the run locked and it restarts next entry.
 local MinigameList = require("./MinigameList")
+local TutorialScript = require("./TutorialScript")
 
 local Tutorials = {}
 
@@ -32,11 +36,23 @@ end
 -- The server API. save: the live save or nil; push: TutorialSync:FireClient.
 function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 	local active: { [any]: string } = {}
+	local at: { [any]: number } = {} -- the scripted step index of the active run
 	local self = {}
+	local function step(player: any): any?
+		local id = active[player]
+		local steps = id and TutorialScript.steps(id)
+		if not steps then
+			return nil
+		end
+		local list = steps :: { TutorialScript.Step }
+		local index = at[player] or 1
+		local s = list[index]
+		return s and { id = s.id, text = s.text, aim = s.aim, index = index, of = #list }
+	end
 	function self.publish(player: any)
 		local data = deps.save(player)
 		local done = table.clone(data and data.tutorials or {})
-		deps.push(player, { done = done, active = active[player] })
+		deps.push(player, { done = done, active = active[player], step = step(player) })
 	end
 	function self.done(player: any, id: string): boolean
 		return Tutorials.done(deps.save(player), id)
@@ -48,7 +64,25 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 		if not data or not Tutorials.known(id) or Tutorials.done(data, id) then
 			return false
 		end
-		active[player] = id
+		active[player], at[player] = id, 1
+		self.publish(player)
+		return true
+	end
+
+	-- The minigame reports `event` for `player`: it moves a scripted run on a step, and the
+	-- last step's event finishes the tutorial. True when it moved.
+	function self.advance(player: any, id: string, event: string): boolean
+		if active[player] ~= id then
+			return false
+		end
+		local index, finished = TutorialScript.advance(id, at[player] or 1, event)
+		if index == (at[player] or 1) then
+			return false
+		end
+		at[player] = index
+		if finished then
+			return self.finish(player, id)
+		end
 		self.publish(player)
 		return true
 	end
@@ -57,7 +91,7 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 		return active[player] == id
 	end
 	function self.leave(player: any)
-		active[player] = nil
+		active[player], at[player] = nil, nil
 	end
 
 	-- Finished: saved once, the active flag cleared, the client told. Repeats change nothing.
@@ -67,7 +101,7 @@ function Tutorials.new(deps: { save: (any) -> any?, push: (any, any) -> () })
 			return false
 		end
 		if active[player] == id then
-			active[player] = nil
+			active[player], at[player] = nil, nil
 		end
 		self.publish(player)
 		return true
