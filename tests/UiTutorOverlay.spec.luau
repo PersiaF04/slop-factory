@@ -27,6 +27,11 @@ local function mount(aims: { [string]: any })
 		aim = function(name)
 			return aims[name]
 		end,
+		idle = {
+			bob = function(gui)
+				pulsed.bob = gui.Name
+			end,
+		},
 	} :: any)
 	return { api = api, layer = layer, pulsed = pulsed }
 end
@@ -37,6 +42,8 @@ return function(t)
 		local root = m.layer.TutorOverlay
 		local line = root:FindFirstChild("Line", true)
 		t.expect(root.Visible and line.Text == "Tap when the marker hits centre", "line")
+		t.expect(line.TextWrapped and line.TextScaled, "the line wraps instead of truncating")
+		t.expect(line.TextTruncate == roblox.Enum.TextTruncate.None, "no truncation")
 		m.api.render(nil)
 		t.expect(not root.Visible, "nil hides")
 	end)
@@ -49,12 +56,32 @@ return function(t)
 		pad.Parent = m.layer
 		m.api.render({ text = "Step on the jump pad", aim = "DiveJumpPad", index = 1, of = 4 })
 		t.expect(m.layer.TutorArrow.Visible and m.layer.TutorRing.Visible, "aimed")
-		t.expect(m.layer.TutorRing.Size.X.Offset == 80 + 12, "ring hugs the rect")
+		local ring = m.layer.TutorRing
+		t.expect(ring.Size.X.Offset == 96 and ring.Size.Y.Offset == 96, "a 96 px circle")
+		t.expect(ring.UICorner.CornerRadius == roblox.UDim.new(1, 0), "round, not square")
 		t.expect(m.pulsed.pulse == "TutorRing", "motion pulse, gated by the dep")
+		t.expect(m.pulsed.bob == "TipBox", "the pointer bobs toward its target")
 		m.api.render({ text = "Keep flying", index = 2, of = 4 })
 		t.expect(
 			m.layer.TutorOverlay.Visible and not m.layer.TutorArrow.Visible,
 			"line without an aim"
+		)
+	end)
+	t.test("a target in a hidden ancestor gets no arrow, only the line", function()
+		local pad = roblox.Instance.new("TextButton")
+		pad.Name, pad.Visible = "DiveJumpPad", true
+		pad.AbsolutePosition, pad.AbsoluteSize =
+			roblox.Vector2.new(100, 200), roblox.Vector2.new(80, 44)
+		local panel = roblox.Instance.new("Frame")
+		panel.Visible = false
+		pad.Parent, panel.Parent = panel, nil
+		local m = mount({ DiveJumpPad = pad })
+		panel.Parent = m.layer
+		m.api.render({ text = "Step on the jump pad", aim = "DiveJumpPad", index = 1, of = 4 })
+		t.expect(m.layer.TutorOverlay.Visible, "the line still shows")
+		t.expect(
+			not m.layer.TutorArrow.Visible and not m.layer.TutorRing.Visible,
+			"no markers on a hidden target"
 		)
 	end)
 end
