@@ -2277,7 +2277,9 @@ end);
 		local track = table.clone(RaceTracks[1])
 		track.points = {}
 		for i, p in RaceTracks[1].points do
-			track.points[i] = course.origin * p
+			-- RaceTracks points are { x, y, z } tables (RaceTrack's maths), not Vector3s
+			local w = course.origin * Vector3.new(p.x, p.y, p.z)
+			track.points[i] = { x = w.X, y = w.Y, z = w.Z }
 		end
 		local len = RaceTrack.length(track)
 		local prizes = Rules.racePrizes(Config)
@@ -2296,10 +2298,21 @@ end);
 					table.insert(racers, player)
 					loop.join(player)
 				end
-				for i = 1, RaceRound.RACERS - #racers do
-					local bot = RaceBot.new(roll, RaceBot.NAMES[i])
-					table.insert(racers, bot)
-					loop.join(bot, bot)
+				if #racers == 1 and tutorials.active(racers[1], "race") then
+					-- A guided first run: just the player and a leading ghost, and the
+					-- meter comes charged so Tap to boost is one tap.
+					local ghost = RaceBot.new(function()
+						return 1
+					end, "Ghost")
+					table.insert(racers, ghost)
+					loop.join(ghost, ghost)
+					loop.racer(racers[1]).meter = 1
+				else
+					for i = 1, RaceRound.RACERS - #racers do
+						local bot = RaceBot.new(roll, RaceBot.NAMES[i])
+						table.insert(racers, bot)
+						loop.join(bot, bot)
+					end
 				end
 				return { loop = loop, racers = racers }
 			end,
@@ -2333,7 +2346,14 @@ end);
 					)
 				end
 			end,
+			solo = function(player)
+				return tutorials.active(player, "race")
+			end,
+			tutorial = function(player, event)
+				tutorials.advance(player, "race", event)
+			end,
 			finish = function(player, run) -- ghost gap, gems by place, and the card fields
+				tutorials.finish(player, "race") -- finishing a race flags its guided run
 				local gap = RaceGhost.write(saves.get(player), track.id, run.time)
 				local missed = RaceTrack.CHECKPOINTS * RaceTrack.LAPS - run.rings
 				_minigameHub.finish(player, "race", {
@@ -2364,6 +2384,7 @@ end);
 		course.pad.Touched:Connect(function(hit)
 			local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
 			if player then
+				tutorials.enter(player, "race") -- a first entry locks the guided run
 				round.ready(player, os.clock())
 			end
 		end)
