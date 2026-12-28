@@ -110,51 +110,63 @@ function DefenceHud.mount(d: any)
 	-- One chip per spawn run — the type's mini icon plus "×N" — a sky wing on flying
 	-- types (ground towers miss them), a BOSS tab in the accent ahead of the boss chip
 	-- on boss waves, and a "+N" tail once a wave sends more kinds than four cells hold.
-	-- Both sheets hug the row (AutomaticSize.X) so the card is exactly the chips' width,
-	-- anchored under the wave card's right edge; it slides in as the break starts.
+	-- The card hugs the row (AutomaticSize.X, anchored under the wave card's right edge)
+	-- while the cells stay fixed-width: an aspect constraint inside an auto-size parent
+	-- resolves to nothing, so the icon takes an explicit px square. The kraft under-sheet
+	-- becomes a 4 px foot inside the card — a childless auto-size sheet collapses to 0.
 	local nextRoot, nextCard = card(d.layer, "DefenceNext", d.slots.next)
 	local restPos = nextRoot.Position -- Fit's slot box, the slide-in's landing spot
-	for _, sheet in nextRoot:GetChildren() do -- the kraft under-sheet and the paper card
-		sheet.AutomaticSize = rbx.Enum.AutomaticSize.X
-		sheet.Size = UDim2.new(0, 0, 1, 0)
-		sheet.AnchorPoint = Vector2.new(1, 0)
-		sheet.Position = UDim2.new(1, 0, 0, if sheet == nextCard then 0 else 4) -- device-check: ignore (the sheets hug the slot's right edge)
+	for _, sheet in nextRoot:GetChildren() do -- the kraft under-sheet folds into a foot
+		if sheet ~= nextCard then
+			sheet.Name = "Foot"
+			sheet.Size = UDim2.new(1, 0, 0, 4)
+			sheet.AnchorPoint = Vector2.new(0, 1)
+			sheet.Position = UDim2.new(0, 0, 1, 0) -- device-check: ignore (the kraft peek under the card's face)
+			sheet.Parent = nextCard
+		end
 	end
+	nextCard.ClipsDescendants = true -- clips the foot to the card's round corners
+	nextCard.AutomaticSize = rbx.Enum.AutomaticSize.X
+	nextCard.Size = UDim2.new(0, 0, 1, 0)
+	nextCard.AnchorPoint = Vector2.new(1, 0)
+	nextCard.Position = UDim2.new(1, 0, 0, 0) -- device-check: ignore (the card hugs the slot's right edge)
+	-- The cells live in their own Row so the list layout never treats the foot as an item.
+	local row = new("Frame", {
+		Name = "Row",
+		AutomaticSize = rbx.Enum.AutomaticSize.X,
+		Size = UDim2.new(0, 0, 1, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5), -- device-check: ignore (the row centred in the card)
+		BackgroundTransparency = 1,
+	}, nextCard)
 	new("UIPadding", {
 		PaddingTop = rbx.UDim.new(0, 3),
-		PaddingBottom = rbx.UDim.new(0, 3),
+		PaddingBottom = rbx.UDim.new(0, 7), -- clears the foot's 4 px strip under the chips
 		PaddingLeft = rbx.UDim.new(0, 5),
 		PaddingRight = rbx.UDim.new(0, 5),
-	}, nextCard)
+	}, row)
 	new("UIListLayout", {
 		FillDirection = rbx.Enum.FillDirection.Horizontal,
 		VerticalAlignment = rbx.Enum.VerticalAlignment.Center,
 		SortOrder = rbx.Enum.SortOrder.LayoutOrder,
 		Padding = rbx.UDim.new(0, 4),
-	}, nextCard)
+	}, row)
+	local iconPx = if stacked then 30 else 16 -- a phone-portrait card is ~44 px inside
+	local countW = 34 -- "×30" at the number role
 	local function droneChip(order: number, run: { any }): any -- the icon + "×N" of one run
 		local cell = new("Frame", {
 			Name = `Chip{order}`,
 			LayoutOrder = order,
-			AutomaticSize = rbx.Enum.AutomaticSize.X,
-			Size = UDim2.new(0, 0, 1, 0),
+			Size = UDim2.new(0, iconPx + 4 + countW, 1, 0),
 			BackgroundTransparency = 1,
-		}, nextCard)
-		new("UIListLayout", {
-			FillDirection = rbx.Enum.FillDirection.Horizontal,
-			VerticalAlignment = rbx.Enum.VerticalAlignment.Center,
-			SortOrder = rbx.Enum.SortOrder.LayoutOrder,
-			Padding = rbx.UDim.new(0, 3),
-		}, cell)
+		}, row)
 		local icon = new("Frame", {
 			Name = "Icon",
-			LayoutOrder = 1,
-			Size = UDim2.new(0, 0, 0.92, 0), -- the aspect constraint squares it off the cell's height
+			Size = UDim2.fromOffset(iconPx, iconPx),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 0, 0.5, 0), -- device-check: ignore (the icon centred in its chip)
 			BackgroundColor3 = hex(tokens.kraft),
 		}, cell)
-		new("UIAspectRatioConstraint", {
-			DominantAxis = rbx.Enum.DominantAxis.Height,
-		}, icon)
 		round(icon, Theme.radius.small, Theme.stroke.regular)
 		local art = d.icon and d.icon(run[1])
 		if art then
@@ -174,9 +186,9 @@ function DefenceHud.mount(d: any)
 		}, icon)
 		local count = label({
 			Name = "Count",
-			LayoutOrder = 2,
-			AutomaticSize = rbx.Enum.AutomaticSize.X,
-			Size = UDim2.new(0, 0, 1, 0), -- the label grows to the count, never truncates it
+			Size = UDim2.new(0, countW, 1, 0),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, iconPx + 4, 0.5, 0), -- device-check: ignore (the count beside its icon)
 			TextXAlignment = rbx.Enum.TextXAlignment.Left,
 			TextColor3 = hex(Theme.textOn(tokens, "paper")),
 			Text = string.format(d.text.times, run[2]),
@@ -189,31 +201,25 @@ function DefenceHud.mount(d: any)
 		local tab = new("Frame", {
 			Name = "BossTab",
 			LayoutOrder = order,
-			AutomaticSize = rbx.Enum.AutomaticSize.X,
-			Size = UDim2.new(0, 0, 1, 0),
+			Size = UDim2.new(0, 56, 1, 0), -- "BOSS" at the number role
 			BackgroundColor3 = hex(tokens.accent),
 		}, nextCard)
 		round(tab, Theme.radius.small, Theme.stroke.regular)
-		new("UIPadding", {
-			PaddingLeft = rbx.UDim.new(0, 6),
-			PaddingRight = rbx.UDim.new(0, 6),
-		}, tab)
 		local tabText = label({
 			Name = "Tab",
-			AutomaticSize = rbx.Enum.AutomaticSize.X,
-			Size = UDim2.new(0, 0, 1, 0),
+			Size = UDim2.fromScale(1, 1),
 			TextColor3 = hex(tokens.ink),
 			Text = d.text.boss,
 		}, tab)
 		tabText.FontFace = Theme.font("heading", rbx.Font, rbx.Enum)
+		tabText.TextSize = Theme.size("number", d.phone)
 		return tab
 	end
 	local function moreCell(order: number, n: number): any -- the "+N" tail past four kinds
 		local tail = label({
 			Name = `More{order}`,
 			LayoutOrder = order,
-			AutomaticSize = rbx.Enum.AutomaticSize.X,
-			Size = UDim2.new(0, 0, 1, 0),
+			Size = UDim2.new(0, 30, 1, 0), -- "+12" at the number role
 			TextColor3 = hex(Theme.textOn(tokens, "paper")),
 			Text = string.format(d.text.more, n),
 		}, nextCard)
@@ -324,7 +330,7 @@ function DefenceHud.mount(d: any)
 			local key = `{state.step or ""}{nextWave}` -- a guided wave differs from a normal one
 			if #runs > 0 and builtFor ~= key then
 				builtFor = key
-				for _, child in nextCard:GetChildren() do -- drop last break's chips, keep layout + padding
+				for _, child in row:GetChildren() do -- drop last break's chips, keep layout + padding
 					if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
 						child:Destroy()
 					end

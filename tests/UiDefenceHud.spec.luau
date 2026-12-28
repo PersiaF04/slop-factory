@@ -266,37 +266,37 @@ return function(t)
 		build(34)
 		local more = nextCard:FindFirstChild("More4", true) :: any
 		t.expect(more ~= nil and more.Text == "+3", "the tail counts the kinds that didn't fit")
-		-- The row hugs its chips: the paper sheet auto-sizes to its cells, each cell
-		-- to its icon and count — Lune can't measure TextFits, Studio's capture
-		-- round checks true fit.
-		local sheet
-		for _, g in nextCard:GetChildren() do
-			if g:IsA("Frame") and g:FindFirstChildOfClass("UIListLayout") then
-				sheet = g
-			end
-		end
-		t.expect(sheet ~= nil, "the row's sheet carries the cells")
+		-- The card hugs its row: the paper sheet auto-sizes to the cells' fixed
+		-- widths, and the icon takes an explicit px square — an aspect constraint
+		-- inside an auto-size parent resolves to nothing (round-2 capture).
+		local row = nextCard:FindFirstChild("Row", true) :: any
+		local sheet = row and row.Parent
+		t.expect(
+			sheet ~= nil
+				and sheet.AutomaticSize == roblox.Enum.AutomaticSize.X
+				and row.AutomaticSize == roblox.Enum.AutomaticSize.X,
+			"the card and its row hug the chips"
+		)
 		local cells = 0
-		for _, g in sheet:GetChildren() do
+		for _, g in row:GetChildren() do
 			if g:IsA("GuiObject") then
 				cells += 1
 			end
 		end
 		t.expect(cells <= 4, `the row holds {cells} cells`)
+		t.expect(
+			(nextCard:FindFirstChild("Foot", true) :: any) ~= nil,
+			"the kraft peek folds into a foot inside the card"
+		)
 		local lastChip = nextCard:FindFirstChild("Chip2", true) :: any -- the tab is cell 1
 		t.expect(
-			sheet.AutomaticSize == roblox.Enum.AutomaticSize.X
-				and lastChip.AutomaticSize == roblox.Enum.AutomaticSize.X
-				and lastChip.Count.AutomaticSize == roblox.Enum.AutomaticSize.X,
-			"card, chip and count all hug their contents"
+			lastChip.Icon.Size.X.Offset == lastChip.Icon.Size.Y.Offset
+				and lastChip.Icon.Size.X.Offset >= 16,
+			`the icon is a fixed square: {lastChip.Icon.Size.X.Offset}px`
 		)
 		t.expect(
 			lastChip.Count.TextSize == Theme.size("number", true),
 			"a count rides the number role"
-		)
-		t.expect(
-			(lastChip.Icon:FindFirstChildOfClass("UIAspectRatioConstraint") :: any) ~= nil,
-			"the icon squares off the chip's height"
 		)
 		for _, g in nextCard:GetDescendants() do
 			if g:IsA("TextLabel") then
