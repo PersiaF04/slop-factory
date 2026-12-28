@@ -215,7 +215,7 @@ function DefenceDrones.mount(_env: any, deps: Deps)
 						end
 					end
 					if bar then
-						bar.fill.Size = rbx.UDim2.new(math.max(e.hp / e.maxHp, 0), 0, 1, 0)
+						bar.fill.Size = rbx.UDim2.new(math.max(e.hp / e.maxHp, 0), 0, 1, 0) -- device-check: ignore (a world-space gauge, not HUD layout)
 					end
 				end
 			end
@@ -233,13 +233,13 @@ function DefenceDrones.mount(_env: any, deps: Deps)
 	-- The bar pool is built once: 30 paper-chip gauges parked invisible until a drone bleeds.
 	for _ = 1, DefenceDrones.BARS do
 		local gui = rbx.Instance.new("BillboardGui")
-		gui.Enabled, gui.Size = false, rbx.UDim2.new(5, 0, 0.7, 0)
+		gui.Enabled, gui.Size = false, rbx.UDim2.new(5, 0, 0.7, 0) -- device-check: ignore (BillboardGui stud size, not HUD layout)
 		gui.MaxDistance = 120
 		local back = rbx.Instance.new("Frame")
-		back.Size, back.BackgroundColor3 = rbx.UDim2.new(1, 0, 1, 0), rbx.Color3.fromHex("#1e223c")
+		back.Size, back.BackgroundColor3 = rbx.UDim2.new(1, 0, 1, 0), rbx.Color3.fromHex("#1e223c") -- device-check: ignore (world-space gauge back, not HUD layout)
 		back.Parent = gui
 		local fill = rbx.Instance.new("Frame")
-		fill.Size, fill.BackgroundColor3 = rbx.UDim2.new(1, 0, 1, 0), rbx.Color3.fromHex("#ff8a3d")
+		fill.Size, fill.BackgroundColor3 = rbx.UDim2.new(1, 0, 1, 0), rbx.Color3.fromHex("#ff8a3d") -- device-check: ignore (world-space gauge fill, not HUD layout)
 		fill.Parent = back
 		gui.Parent = deps.parent
 		table.insert(barPool, { gui = gui, fill = fill, held = nil })
