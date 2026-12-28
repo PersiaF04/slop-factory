@@ -1,7 +1,7 @@
 --!strict
 -- Critter Defence's client mount (#1611 Part 4b): enables the arena's DefenceJoin prompt
--- wherever it streams in and fires DefenceJoin on trigger, feeds DefenceSync to the HUD
--- strip, and sends DefenceNextWave on the GO early call. Placement and upgrading land in
+-- wherever it streams in and fires DefenceJoin on trigger, feeds DefenceSync to the edge
+-- HUD, and sends DefenceNextWave on the GO early call. Placement and upgrading land in
 -- Part 4c. Everything drawn is the server's; the client only sends intents.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,11 +14,15 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	local Theme: any, Slots, Defence, Rules =
 		require(Sim.Theme), require(Sim.Slots), require(Sim.Defence), require(Sim.Rules)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
+	local Layout, Tour = require(Sim.DefenceLayout), require(Sim.Tour)
 	local me = game:GetService("Players").LocalPlayer
 	local session = DefenceSession.new(me)
 	local join: RemoteEvent = remotes:WaitForChild("DefenceJoin") :: RemoteEvent
 	local nextWave: RemoteEvent = remotes:WaitForChild("DefenceNextWave") :: RemoteEvent
 	local sync: RemoteEvent = remotes:WaitForChild("DefenceSync") :: RemoteEvent
+	-- The pace remotes land with a server lane; the HUD's chips stay hidden until they do.
+	local speedRemote = remotes:FindFirstChild("DefenceSpeed") :: RemoteEvent?
+	local skipRemote = remotes:FindFirstChild("DefenceSkip") :: RemoteEvent?
 	local hud = require(script.Parent.ui.DefenceHud).mount({
 		rbx = env.rbx,
 		Theme = Theme,
@@ -26,7 +30,21 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		motion = env.motion,
 		phone = Device.read().smallScreen,
 		Fit = Fit,
-		slot = Slots.defenceBar,
+		slots = {
+			lives = Slots.defenceLives,
+			wave = Slots.defenceWave,
+			next = Slots.defenceNext,
+			pace = Slots.defencePace,
+			boss = Slots.defenceBoss,
+		},
+		bonus = Defence.NEXT_WAVE_BONUS,
+		preview = Defence.spawnList,
+		speed = speedRemote and function()
+			speedRemote:FireServer()
+		end,
+		skip = skipRemote and function()
+			skipRemote:FireServer()
+		end,
 		layer = env.layers.get("HUD"),
 		text = Defence.TEXT,
 		fmt = Rules.abbreviate,
@@ -40,6 +58,86 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		joined = function()
 			return session.inRun()
 		end,
+	})
+	-- The tutorial overlay (redesign brief, 12-28): DefenceSync's `step` picks a line and
+	-- an arrow at the real control — a build pad (world, projected), the tray, or the GO.
+	local arena: Instance? = nil
+	local function arenaModel(): Model? -- the island, wherever the world lane built it
+		arena = arena or workspaceRoot:FindFirstChild("DefenceArena") :: Model?
+		return arena :: Model?
+	end
+	local function padPos(): Vector3? -- the lit pad the guided run waits on (TUTORIAL.pad)
+		local model = arenaModel()
+		if not model then
+			return nil
+		end
+		local id = Defence.TUTORIAL.pad
+		-- The world lane's built pad wins (BuildPad<id> per DefenceWorld; the placement
+		-- lane's DefencePad<id> parts are the same spot).
+		local m = model :: Model -- the guard above rules nil out; luau-lsp keeps Model? otherwise
+		local part = m:FindFirstChild(`BuildPad{id}`) or m:FindFirstChild(`DefencePad{id}`)
+		if part and part:IsA("BasePart") then
+			return part.Position
+		end
+		-- Else the layout contract's pad, plateau-local off the board's bounding box.
+		local cf, size = (model :: Model):GetBoundingBox()
+		local pad = Layout.PADS[id]
+		return cf.Position + Vector3.new(pad.x, size.Y / 2, pad.z)
+	end
+	local tutor = require(script.Parent.ui.DefenceTutor).mount({
+		rbx = env.rbx,
+		Theme = Theme,
+		tokens = Theme.base,
+		motion = env.motion,
+		phone = Device.read().smallScreen,
+		Fit = Fit,
+		slot = Slots.defenceTutor,
+		layer = env.layers.get("HUD"),
+		text = Defence.TEXT.tutorial,
+		place = Tour.place,
+		aim = {
+			go = hud.aim.go,
+			wave = hud.aim.wave,
+			tray = function() -- Part 4c's tower tray, once that lane lands it
+				return env.layers.get("HUD"):FindFirstChild("DefenceTray", true)
+			end,
+			pad = padPos,
+		},
+		project = function(pos: Vector3): (number, number, boolean)
+			local cam = workspace.CurrentCamera
+			if not cam then
+				return 0, 0, false
+			end
+			local p, on = cam:WorldToViewportPoint(pos)
+			return p.X, p.Y, on
+		end,
+		onFrame = function(fn: () -> ())
+			return game:GetService("RunService").RenderStepped:Connect(fn)
+		end,
+	})
+	-- The drones lane (#1611): pooled client models draw the server's march off the same push,
+	-- and the feel layer reads its diffs for flashes, volleys, pops, sounds and shake.
+	local drones = require(script.Parent.DefenceDrones).mount(env, {
+		rbx = env.rbx,
+		parent = workspaceRoot,
+		layout = require(Sim.DefenceLayout),
+	})
+	local Sfx = require(Framework.Sfx)
+	local soundService = game:GetService("SoundService")
+	local fx = require(script.Parent.DefenceFx).mount(env, {
+		rbx = env.rbx,
+		parent = workspaceRoot,
+		fx = env.fx,
+		layout = require(Sim.DefenceLayout),
+		towerSpec = Defence.TOWERS,
+		isBoss = Defence.isBoss,
+		camera = env.camera,
+		sfx = function(cue: string)
+			return Sfx.id(function(name)
+				return soundService:GetAttribute(name)
+			end, cue)
+		end,
+		adornee = drones.body,
 	})
 	-- The prompt ships Enabled=false (Part 3); enable ours wherever it streams in.
 	local function promptOn(inst: Instance)
@@ -57,29 +155,32 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			session.hit()
 		end
 	end)
-	local floor: BasePart? = nil
-	local function inArena(): boolean -- off the island (or its y band) ends the strip
-		if not floor then
-			local arena = workspaceRoot:FindFirstChild("DefenceArena")
-			floor = arena and arena:FindFirstChild("Floor") :: BasePart?
-		end
+	local function inArena(): boolean -- off the board (or its y band) ends the strip
+		local model = arenaModel()
 		local rootPart = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-		if not floor or not rootPart then
+		if not model or not rootPart then
 			return true -- arena or character not streamed yet: don't flicker
 		end
-		local f = floor :: BasePart -- the guard above rules nil out; old luau-lsp won't narrow the upvalue
-		local d = (rootPart :: BasePart).Position - f.Position
-		local r = f.Size.Y / 2 + 14 -- the island's rim plus its pad lip
-		return d.X * d.X + d.Z * d.Z <= r * r and math.abs(d.Y) < 12
+		-- The model's bounding box reads whatever arena is built, today's island or the
+		-- redesign's plateau: half its footprint plus a lip for the pad and ramp.
+		local cf, size = (model :: Model):GetBoundingBox()
+		local d = (rootPart :: BasePart).Position - cf.Position
+		local r = math.max(size.X, size.Z) / 2 + 14
+		return d.X * d.X + d.Z * d.Z <= r * r and math.abs(d.Y) < 24
 	end
-	sync.OnClientEvent:Connect(function(state)
+	sync.OnClientEvent:Connect(function(wire)
+		local state = require(Sim.DefenceKeys).decode(wire, me)
 		session.near(inArena())
 		hud.render(state) -- draws this frame, including the held/lost line on done
+		drones.render(state)
+		fx.render(state)
 		session.see(state) -- then ends membership the snapshot reports over
+		tutor.render(state and state.step) -- the tutorial line + arrow for this frame
 	end)
 	me.CharacterAdded:Connect(function()
 		session.reset()
 		hud.render(nil)
+		tutor.render(nil)
 	end)
 	require(script.Parent.DefencePlacement).mount(env, remotes, workspaceRoot) -- the pad/tray flow
 	return hud
