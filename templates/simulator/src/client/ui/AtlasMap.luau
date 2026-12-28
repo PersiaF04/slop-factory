@@ -19,7 +19,9 @@ local function curve(n: number): number
 end
 
 function AtlasMap.mount(d: any)
-	local rbx, hex, s = d.rbx, d.rbx.Color3.fromHex, d.rbx.UDim2.fromScale
+	local rbx = d.rbx
+	local UDim2, Vector2 = rbx.UDim2, rbx.Vector2
+	local hex, s = rbx.Color3.fromHex, UDim2.fromScale
 	local tokens = d.tokens
 	local function new(class: string, props: { [string]: any }, parent: any): any
 		local inst = rbx.Instance.new(class)
@@ -44,7 +46,7 @@ function AtlasMap.mount(d: any)
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollingDirection = rbx.Enum.ScrollingDirection.Y,
-		CanvasSize = rbx.UDim2.fromOffset(0, AtlasMap.CANVAS),
+		CanvasSize = UDim2.new(1, 0, 0, AtlasMap.CANVAS), -- full width, an endless px height
 		ScrollBarThickness = 4,
 	}, root)
 
@@ -62,6 +64,7 @@ function AtlasMap.mount(d: any)
 		}, scroll)
 		new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, b)
 		new("UIStroke", { Color = hex(tokens.ink), Thickness = 2 }, b)
+		new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, b) -- the touch floor
 		local num = new("TextLabel", {
 			Name = "Num",
 			Size = s(1, 0.6),

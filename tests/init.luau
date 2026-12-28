@@ -179,6 +179,7 @@ local SPECS = {
 	MinigameHub = require("./MinigameHub.spec"),
 	CritterClips = require("./CritterClips.spec"),
 	Atlas = require("./Atlas.spec"),
+	UiAtlasMap = require("./UiAtlasMap.spec"),
 	MinigameStats = require("./MinigameStats.spec"),
 	TutorialScript = require("./TutorialScript.spec"),
 	MinigameYield = require("./MinigameYield.spec"),
