@@ -129,14 +129,14 @@ function DefenceHud.mount(d: any)
 		ClipsDescendants = true, -- clips the foot to the card's round corners
 	}, nextRoot)
 	round(nextCard, Theme.radius.large, Theme.stroke.regular)
-	-- The kraft peek: the theme's kraft is violet, so this strip wears the drones'
-	-- clockwork brown across the card's full width (round-3 capture).
+	-- The kraft peek: a strip of the sheet tone across the card's full width —
+	-- the theme's kraft is violet on purpose (#1616's no-grey/cream round).
 	local foot = new("Frame", {
 		Name = "Foot",
 		Size = UDim2.new(1, 0, 0, 4),
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 0, 1, 0), -- device-check: ignore (the kraft peek under the card's face)
-		BackgroundColor3 = rbx.Color3.fromHex("#b8722c"),
+		BackgroundColor3 = hex(tokens.kraft),
 	}, nextCard)
 	local iconPx = if stacked then 30 else 16 -- a phone-portrait card is ~44 px inside
 	local countW = 34 -- "×30" at the number role
