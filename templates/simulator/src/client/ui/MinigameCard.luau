@@ -17,7 +17,9 @@ MinigameCard.TEXT = table.freeze({
 	play = "Play",
 	top = "Top 5 this week",
 	none = "No runs yet this week",
-	row = "#%d  %s  %d",
+	rank = "#%d  %s",
+	star = "★",
+	starOff = "☆",
 })
 -- Medal tones for the weekly board's top three; ME is the player's own row's wash.
 MinigameCard.MEDALS = table.freeze({ "#ffd43b", "#d0d5e8", "#e0a458" })
@@ -65,66 +67,6 @@ local function label(rbx: any, o: Opts, parent: any, name: string, at: any, size
 	make(rbx, "UIStroke", { Color = rbx.Color3.fromHex(MinigameCard.INK), Thickness = 1.5 }, text)
 	return text
 end
--- A five-point star built from Frames (house art: no images): five clipped windows radiating
--- from the centre at 72°, each holding a 45°-rotated square whose upper half shows as the
--- spike, plus a hub covering the middles. Drawn twice: an ink rim behind, `fill` on top.
-local function star(rbx: any, hex: (string) -> any, parent: any, name: string, fill: string): any
-	local s, host =
-		rbx.UDim2.fromScale, make(rbx, "Frame", {
-			Name = name,
-			Size = rbx.UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-		}, parent)
-	make(rbx, "UIAspectRatioConstraint", { AspectRatio = 1 }, host)
-	local fills = {} :: { any }
-	local function layer(kind: string, tone: string, w: number, reach: number, out: number)
-		local box = make(rbx, "Frame", {
-			Name = kind,
-			Size = s(1, 1),
-			BackgroundTransparency = 1,
-		}, host)
-		for k = 0, 4 do
-			local a = math.rad(k * 72)
-			local window = make(rbx, "Frame", {
-				Name = `Spike{k + 1}`,
-				AnchorPoint = rbx.Vector2.new(0.5, 1),
-				Position = s(0.5 + out * math.sin(a), 0.52 - out * math.cos(a)), -- device-check: ignore (star art)
-				Size = s(w, reach), -- device-check: ignore (star art)
-				Rotation = k * 72,
-				BackgroundTransparency = 1,
-				ClipsDescendants = true,
-			}, box)
-			make(rbx, "Frame", {
-				Name = "Diamond",
-				AnchorPoint = rbx.Vector2.new(0.5, 0.5),
-				Position = s(0.5, 1), -- device-check: ignore (centre on the window's base line)
-				Size = s(1.414 * reach / w, 1.414 * reach / w), -- device-check: ignore (apex reaches the window top)
-				SizeConstraint = rbx.Enum.SizeConstraint.RelativeXX,
-				Rotation = 45,
-				BorderSizePixel = 0,
-				BackgroundColor3 = hex(tone),
-			}, window)
-			if kind == "Face" then
-				table.insert(fills, window.Diamond)
-			end
-		end
-		local hub = make(rbx, "Frame", {
-			Name = "Hub",
-			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
-			Position = s(0.5, 0.52), -- device-check: ignore (star art)
-			Size = s(0.16, 0.16), -- device-check: ignore (star art)
-			BackgroundColor3 = hex(tone),
-		}, box)
-		make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, hub)
-		if kind == "Face" then
-			table.insert(fills, hub)
-		end
-	end
-	layer("Edge", MinigameCard.INK, 0.26, 0.5, 0.02)
-	layer("Face", fill, 0.2, 0.46, 0.0)
-	return { host = host, fills = fills }
-end
-
 function MinigameCard.new(env: { rbx: any }, o: Opts)
 	local rbx, hex, s = env.rbx, env.rbx.Color3.fromHex, env.rbx.UDim2.fromScale
 	local root = make(rbx, "Frame", {
@@ -145,13 +87,13 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 	local best = label(rbx, o, body, "Best", s(0.04, 0.44), s(0.42, 0.1), 18)
 	local stars = {} :: { any }
 	for i = 1, 3 do
-		local slot = make(rbx, "Frame", {
-			Name = `Star{i}`,
-			Position = s(0.5 + (i - 1) * 0.16, 0.42), -- device-check: ignore (star slots in the card)
-			Size = s(0.14, 0.12),
-			BackgroundTransparency = 1,
-		}, body)
-		stars[i] = star(rbx, hex, slot, "Art", MinigameCard.GOLD)
+		local glyph =
+			label(rbx, o, body, `Star{i}`, s(0.5 + (i - 1) * 0.16, 0.42), s(0.14, 0.12), 40)
+		glyph.TextXAlignment, glyph.TextYAlignment =
+			rbx.Enum.TextXAlignment.Center, rbx.Enum.TextYAlignment.Center
+		glyph.Text = MinigameCard.TEXT.starOff
+		glyph.TextColor3 = hex(MinigameCard.DIM)
+		stars[i] = glyph
 	end
 	local level = label(rbx, o, body, "Level", s(0.04, 0.57), s(0.5, 0.09), 16)
 	local bar = make(rbx, "Frame", {
@@ -196,11 +138,16 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 	none.Text, none.TextXAlignment = MinigameCard.TEXT.none, rbx.Enum.TextXAlignment.Center
 	local rows = {} :: { any }
 	for i = 1, 5 do
-		local row = label(rbx, o, weekly, `Row{i}`, s(0.06, 0.18 + i * 0.15), s(0.88, 0.14), 15)
-		row.TextColor3 = hex(MinigameCard.INK) -- dark rows read on the cream board
-		row.UIStroke.Enabled = false
+		local row = make(rbx, "Frame", {
+			Name = `Row{i}`,
+			Position = s(0.06, 0.18 + i * 0.15), -- device-check: ignore (board rows)
+			Size = s(0.88, 0.14),
+			BackgroundTransparency = 1,
+		}, weekly)
 		make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(0, 6) }, row) -- the own-row wash
-		if i <= 3 then -- a medal dot inside the row, the text padded past it
+		local gutter = 0.02
+		if i <= 3 then -- a medal dot in a fixed left gutter, clear of the rank text
+			gutter = 0.09
 			local medal = make(rbx, "Frame", {
 				Name = "Medal",
 				AnchorPoint = rbx.Vector2.new(0, 0.5),
@@ -210,8 +157,14 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 			}, row)
 			make(rbx, "UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, medal)
 			make(rbx, "UIStroke", { Color = hex(MinigameCard.INK), Thickness = 1 }, medal)
-			make(rbx, "UIPadding", { PaddingLeft = rbx.UDim.new(0, 20) }, row)
 		end
+		local text = label(rbx, o, row, "Text", s(gutter, 0), s(0.52, 1), 15)
+		text.TextColor3 = hex(MinigameCard.INK) -- dark rows read on the cream board
+		text.UIStroke.Enabled = false
+		local score = label(rbx, o, row, "Score", s(0.58, 0), s(0.4, 1), 15)
+		score.TextColor3 = hex(MinigameCard.INK)
+		score.UIStroke.Enabled = false
+		score.TextXAlignment = rbx.Enum.TextXAlignment.Right -- its own lane: never clipped by the rank
 		rows[i] = row
 	end
 	-- Ink, not chalk, everywhere on the cream board.
@@ -241,10 +194,9 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 		title.Text, pitch.Text = v.name, v.pitch
 		best.Text = string.format(MinigameCard.TEXT.best, v.best)
 		for i = 1, 3 do
-			local tone = if i <= v.stars then MinigameCard.GOLD else MinigameCard.DIM
-			for _, g in stars[i].fills do
-				g.BackgroundColor3 = hex(tone)
-			end
+			local lit = i <= v.stars
+			stars[i].Text = if lit then MinigameCard.TEXT.star else MinigameCard.TEXT.starOff
+			stars[i].TextColor3 = hex(if lit then MinigameCard.GOLD else MinigameCard.DIM)
 		end
 		local need, span = o.stats.progress(v.xp)
 		level.Text = string.format(MinigameCard.TEXT.level, o.stats.level(v.xp))
@@ -271,7 +223,8 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 			local row = list[i]
 			rows[i].Visible = row ~= nil
 			if row then
-				rows[i].Text = string.format(MinigameCard.TEXT.row, i, row.name, row.score)
+				rows[i].Text.Text = string.format(MinigameCard.TEXT.rank, i, row.name)
+				rows[i].Score.Text = tostring(row.score)
 				rows[i].BackgroundTransparency = if row.me then 0 else 1
 				rows[i].BackgroundColor3 = hex(MinigameCard.ME)
 			end
