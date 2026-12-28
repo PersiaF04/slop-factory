@@ -35,11 +35,27 @@ return function(t)
 		card.set(view)
 		local b = card.root
 		t.expect(b.Title.Text == "Kite Dive" and b.Pitch.Text == view.pitch, "name and pitch")
+		t.expect(
+			b.Pitch.TextWrapped and b.Pitch.TextYAlignment == roblox.Enum.TextYAlignment.Top,
+			"the pitch wraps to a second line"
+		)
 		t.expect(b.Best.Text == "Best 1240" and b.Level.Text == "Level 4", "best and level")
 		t.expect(math.abs(b.Bar.Fill.Size.X.Scale - (1 - 150 / 175)) < 1e-4, "level fill")
 		local gold = roblox.Color3.fromHex(Card.GOLD)
-		t.expect(b.Star1.BackgroundColor3 == gold and b.Star2.BackgroundColor3 == gold, "lit")
-		t.expect(b.Star3.BackgroundColor3 ~= gold, "third slot dim")
+		local function tone(i: number): any
+			local art = b[`Star{i}`].Art
+			return art.Face.Spike1.Diamond.BackgroundColor3, art.Face.Hub.BackgroundColor3
+		end
+		t.expect(
+			b.Star1.Art.Edge.Spike1.Diamond.BackgroundColor3 == roblox.Color3.fromHex(Card.INK),
+			"ink rim"
+		)
+		t.expect(b.Star1.Art.Face.Spike5 ~= nil, "five spikes make the star")
+		local s1, h1 = tone(1)
+		local s2 = tone(2)
+		local s3, h3 = tone(3)
+		t.expect(s1 == gold and h1 == gold and s2 == gold, "two stars lit gold")
+		t.expect(s3 ~= gold and h3 ~= gold, "third slot dim")
 	end)
 	t.test("Play fires only while open; closed shows the countdown chip", function()
 		local card, taps, played = rig()
@@ -50,7 +66,7 @@ return function(t)
 		shut.open, shut.left = false, 72
 		card.set(shut)
 		t.expect(card.root.Chip.Visible and card.root.Chip.Text == "Opens in 1:12", "chip")
-		t.expect(card.play.BackgroundColor3 ~= roblox.Color3.fromHex(Card.PLAY), "Play dims")
+		t.expect(not card.play.Visible, "closed: Play hides, the chip says when")
 		taps.Play()
 		t.expect(played() == 1, "closed: Play stays put")
 	end)
