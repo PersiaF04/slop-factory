@@ -140,7 +140,7 @@ function GoReply.roblox(env: any): any
 		text = Session.TEXT,
 		opensIn = Session.opensIn,
 		zone = function(id: any): string -- Config names the zone a GoReply's unlock names
-			for _, zone in Config.zones or {} do
+			for _, zone in (Config.zones or {}) :: { any } do
 				if zone.id == id then
 					return zone.name
 				end
