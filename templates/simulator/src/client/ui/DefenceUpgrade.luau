@@ -11,12 +11,14 @@ DefenceUpgrade.TEXT = table.freeze({
 	nums = "DPS %s → %s · Range %s → %s",
 	upgrade = "Upgrade · %s",
 	need = "Need %s more",
+	aim = "Aim: %s",
 	modes = { first = "First", strongest = "Strongest", closest = "Closest" },
 	sell = "Sell · +%s",
 	sellAsk = "Sell for %s?",
 	yes = "Yes",
 	forkLock = "Forks open at Warden 2",
 	forkNums = "dps ×%s · range ×%s",
+	pick = "Pick",
 })
 
 -- The same level scaling Defence.towerDps applies, run on a (maybe forked) species table.
@@ -35,6 +37,7 @@ function DefenceUpgrade.mount(d: any)
 	local UDim2, Vector2, hex = rbx.UDim2, rbx.Vector2, rbx.Color3.fromHex
 	local Defence, Forks, fmt = d.defence, d.forks, string.format
 	local T, s = DefenceUpgrade.TEXT, UDim2.fromScale
+	local CREAM = "#f6dc9a" -- the house cream for tappable paper on white
 	local font = Theme.font("label", rbx.Font, rbx.Enum)
 	local function new(class: string, props: { [string]: any }, parent: any): any
 		local inst = rbx.Instance.new(class)
@@ -103,9 +106,9 @@ function DefenceUpgrade.mount(d: any)
 		Name = "Mode",
 		Position = s(0.7, 0.06),
 		Size = s(0.26, 0.11),
-		BackgroundColor3 = hex(tokens.paper),
+		BackgroundColor3 = hex(CREAM),
 	}, card)
-	local nums = label({ Name = "Nums", Position = s(0.06, 0.28), Size = s(0.88, 0.08) }, card, 16)
+	local nums = label({ Name = "Nums", Position = s(0.06, 0.24), Size = s(0.88, 0.08) }, card, 16)
 	local upgrade = button({
 		Name = "Upgrade",
 		Position = s(0.06, 0.42),
@@ -120,20 +123,33 @@ function DefenceUpgrade.mount(d: any)
 			Name = `Fork{i}`,
 			Position = s(0.06 + (i - 1) * 0.45, 0.4),
 			Size = s(0.43, 0.32),
-			BackgroundColor3 = hex(tokens.paper),
+			BackgroundColor3 = hex(CREAM),
 			Visible = false,
 			Text = "",
 		}, card)
 		label({ Name = "Title", Position = s(0.06, 0.06), Size = s(0.88, 0.2) }, f, 15)
 		label({
 			Name = "Nums",
-			Position = s(0.06, 0.3),
+			Position = s(0.06, 0.28),
 			Size = s(0.88, 0.18),
 			TextColor3 = hex(tokens.accent),
 		}, f, 14)
 		local blurb =
-			label({ Name = "Blurb", Position = s(0.06, 0.5), Size = s(0.88, 0.42) }, f, 14)
+			label({ Name = "Blurb", Position = s(0.06, 0.46), Size = s(0.88, 0.32) }, f, 14)
 		blurb.TextWrapped, blurb.TextYAlignment = true, rbx.Enum.TextYAlignment.Top
+		local pick = typ(
+			new("TextLabel", {
+				Name = "Pick",
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = s(0.5, 0.78),
+				Size = s(0.6, 0.18),
+				BackgroundColor3 = hex(tokens.accent),
+				TextColor3 = hex(tokens.chalk),
+				Text = T.pick,
+			}, f),
+			14
+		)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, pick)
 		return f
 	end
 	local forks, forkIds = { forkCard(1), forkCard(2) }, {} :: { string }
@@ -151,7 +167,7 @@ function DefenceUpgrade.mount(d: any)
 		Name = "Sell",
 		Position = s(0.06, 0.8),
 		Size = s(0.36, 0.13),
-		BackgroundColor3 = hex(tokens.paper),
+		BackgroundColor3 = hex(CREAM),
 	}, card)
 	local ask = label({
 		Name = "SellAsk",
@@ -244,7 +260,7 @@ function DefenceUpgrade.mount(d: any)
 		name.Text = fmt(T.lvl, (d.name and d.name(state.towerId)) or state.towerId, lvl)
 		local word = state.fork and Forks.TEXT[state.fork]
 		forkTag.Text, forkTag.Visible = word and word[1] or "", word ~= nil
-		chip.Text = T.modes[state.mode] or state.mode or T.modes.first
+		chip.Text = fmt(T.aim, T.modes[state.mode] or state.mode or T.modes.first)
 		nums.Text = fmt(
 			T.nums,
 			num(dpsOf(spec, lvl, bonus)),
