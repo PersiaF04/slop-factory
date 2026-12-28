@@ -132,6 +132,10 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		towerSpec = Defence.TOWERS,
 		isBoss = Defence.isBoss,
 		camera = env.camera,
+		origin = function()
+			local a = workspaceRoot:FindFirstChild("DefenceArena", true) :: PVInstance?
+			return a and a:GetPivot()
+		end,
 		sfx = function(cue: string)
 			return Sfx.id(function(name)
 				return soundService:GetAttribute(name)
