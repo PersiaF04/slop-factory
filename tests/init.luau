@@ -175,6 +175,9 @@ local SPECS = {
 	DefenceDressing = require("./DefenceDressing.spec"),
 	DefenceKeys = require("./DefenceKeys.spec"),
 	MinigameSession = require("./MinigameSession.spec"),
+	RingCourse = require("./RingCourse.spec"),
+	DefenceForks = require("./DefenceForks.spec"),
+	CrossRequire = require("./CrossRequire.spec"),
 	Starfall = require("./Starfall.spec"),
 	StarfallRound = require("./StarfallRound.spec"),
 	ObbyStage = require("./ObbyStage.spec"),
@@ -553,6 +556,7 @@ local SPECS = {
 	UiCompassStrip = require("./UiCompassStrip.spec"),
 	Compliance = require("./Compliance.spec"),
 	UiAtlasLevelCard = require("./UiAtlasLevelCard.spec"),
+	UiDefenceUpgrade = require("./UiDefenceUpgrade.spec"),
 }
 
 local passed, failed = 0, 0
