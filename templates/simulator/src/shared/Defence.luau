@@ -210,7 +210,7 @@ end
 -- the lit pad (DefenceLayout pad 5, #1704), wave 2 for GO, then wave 3 ends it.
 Defence.TUTORIAL = {
 	pad = 5,
-	waves = { { { "scout", 3 } }, { { "scout", 4 } }, { { "scout", 6 } } },
+	waves = { { { "scout", 3 } }, { { "scout", 4 } }, { { "scout", 6 } } } :: { { { any } } },
 	speed = 0.8, -- tutorial scouts march at most this fast
 	buyFor = 10, -- seconds "buy" shows before GO lights, so no tutorial waits on a purchase
 }

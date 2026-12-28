@@ -87,8 +87,9 @@ function DefenceRun.new(deps: Deps)
 		run.wave += 1
 		run.phase = "wave"
 		run.queue = {}
-		local list = if run.step then Defence.TUTORIAL.waves[run.wave] else nil
-		for _, pair in list or Defence.spawnList(run.wave) do
+		local scripted = if run.step then Defence.TUTORIAL.waves[run.wave] else nil
+		local list: { { any } } = scripted or Defence.spawnList(run.wave)
+		for _, pair in list do
 			for _ = 1, pair[2] do
 				table.insert(run.queue, pair[1])
 			end
