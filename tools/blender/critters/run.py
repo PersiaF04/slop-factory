@@ -27,6 +27,10 @@ try:
     k.stage()
     k.render_turnaround(out, getattr(recipe, "HEIGHT", 2.5))
     tris, size = export_game(k, out, int(os.environ.get("CRITTER_BUDGET", getattr(recipe, "BUDGET", 2500))))
+    if os.environ.get("CRITTER_ANIM") and hasattr(recipe, "RIG"):  # #1756 AN0: segments + clips
+        from anim import bake, export_segments
+        segs, _ = export_segments(k, out, recipe.RIG, int(getattr(recipe, "BUDGET", 2500)))
+        bake(k, out, recipe.RIG, getattr(recipe, "CLIPS", {}), segs)
     for o in k.root.children:
         o.hide_render = True
     game = bpy.data.objects[pet + "_Game"]
