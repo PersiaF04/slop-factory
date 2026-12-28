@@ -560,6 +560,7 @@ local SPECS = {
 	UiCompassStrip = require("./UiCompassStrip.spec"),
 	Compliance = require("./Compliance.spec"),
 	UiDefenceUpgrade = require("./UiDefenceUpgrade.spec"),
+	UiStormBar = require("./UiStormBar.spec"),
 }
 
 local passed, failed = 0, 0
