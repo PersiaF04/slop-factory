@@ -166,6 +166,7 @@ local SPECS = {
 	DefenceWaves = require("./DefenceWaves.spec"),
 	DefenceTowers = require("./DefenceTowers.spec"),
 	DefenceRun = require("./DefenceRun.spec"),
+	DefenceTutorial = require("./DefenceTutorial.spec"),
 	DefenceServer = require("./DefenceServer.spec"),
 	DefenceWorld = require("./DefenceWorld.spec"),
 	DefenceLayout = require("./DefenceLayout.spec"),
