@@ -24,7 +24,9 @@ local function curve(n: number): number
 end
 
 function AtlasMap.mount(d: any)
-	local rbx, hex, s = d.rbx, d.rbx.Color3.fromHex, d.rbx.UDim2.fromScale
+	local rbx = d.rbx
+	local UDim2, Vector2 = rbx.UDim2, rbx.Vector2
+	local hex, s = rbx.Color3.fromHex, UDim2.fromScale
 	local tokens, Atlas = d.tokens, d.Atlas
 	local Panel = require("./MinigamesPanel") -- its ICONS table maps a minigame id to Icons.ART
 	local function new(class: string, props: { [string]: any }, parent: any): any
@@ -50,7 +52,7 @@ function AtlasMap.mount(d: any)
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollingDirection = rbx.Enum.ScrollingDirection.Y,
-		CanvasSize = rbx.UDim2.new(1, 0, 0, AtlasMap.CANVAS), -- full width, an endless px height
+		CanvasSize = UDim2.new(1, 0, 0, AtlasMap.CANVAS), -- full width, an endless px height
 		ScrollBarThickness = 4,
 	}, root)
 
@@ -59,7 +61,7 @@ function AtlasMap.mount(d: any)
 	for i = 1, 5 do
 		bands[i] = new("Frame", {
 			Name = `Band{i}`,
-			Size = rbx.UDim2.new(1, 0, 0, 15 * AtlasMap.GAP),
+			Size = UDim2.new(1, 0, 0, 15 * AtlasMap.GAP),
 			BackgroundTransparency = 0.35,
 			BorderSizePixel = 0,
 			Visible = false,
@@ -71,8 +73,8 @@ function AtlasMap.mount(d: any)
 	for i = 1, 2 * AtlasMap.SPAN do
 		links[i] = new("Frame", {
 			Name = `Link{i}`,
-			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
-			Size = rbx.UDim2.fromOffset(0, 4), -- device-check: ignore (canvas px, stretched per link)
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(0, 4), -- device-check: ignore (canvas px, stretched per link)
 			BackgroundColor3 = hex(tokens.ink),
 			BorderSizePixel = 0,
 		}, scroll)
@@ -84,15 +86,15 @@ function AtlasMap.mount(d: any)
 	for i = 1, 2 * AtlasMap.SPAN + 1 do
 		local b = new("TextButton", {
 			Name = `Node{i}`,
-			Size = rbx.UDim2.fromOffset(AtlasMap.NODE, AtlasMap.NODE), -- device-check: ignore (44+ px tap target)
-			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(AtlasMap.NODE, AtlasMap.NODE), -- device-check: ignore (44+ px tap target)
+			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundColor3 = hex(tokens.paper),
 			Text = "",
 			AutoButtonColor = false,
 		}, scroll)
 		new("UICorner", { CornerRadius = rbx.UDim.new(1, 0) }, b)
 		new("UIStroke", { Color = hex(tokens.ink), Thickness = 2 }, b)
-		new("UISizeConstraint", { MinSize = rbx.Vector2.new(44, 44) }, b) -- the touch floor
+		new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, b) -- the touch floor
 		local num = new("TextLabel", {
 			Name = "Num",
 			Size = s(1, 0.6),
@@ -115,7 +117,7 @@ function AtlasMap.mount(d: any)
 		-- Kind badges: a bump makes a bonus cloud, an art medallion marks the boss.
 		local cloud = new("Frame", {
 			Name = "Cloud",
-			AnchorPoint = rbx.Vector2.new(0.5, 1),
+			AnchorPoint = Vector2.new(0.5, 1),
 			Position = s(0.28, 0.3), -- device-check: ignore (a bump on the chip)
 			Size = s(0.34, 0.34),
 			BackgroundColor3 = hex(AtlasMap.CLOUD),
@@ -125,18 +127,18 @@ function AtlasMap.mount(d: any)
 		new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, cloud)
 		local lock = new("Frame", {
 			Name = "Lock",
-			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
+			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = s(0.8, 0.16), -- device-check: ignore (inside the face, off the string)
-			Size = rbx.UDim2.fromOffset(16, 12),
+			Size = UDim2.fromOffset(16, 12), -- device-check: ignore (the padlock's px size)
 			BackgroundColor3 = hex(tokens.ink),
 			Visible = false,
 		}, b)
 		new("UICorner", { CornerRadius = rbx.UDim.new(0, 3) }, lock)
 		local shackle = new("Frame", {
 			Name = "Shackle",
-			AnchorPoint = rbx.Vector2.new(0.5, 1),
+			AnchorPoint = Vector2.new(0.5, 1),
 			Position = s(0.5, 0.05),
-			Size = rbx.UDim2.fromOffset(8, 10),
+			Size = UDim2.fromOffset(8, 10), -- device-check: ignore (the shackle's px size)
 			BackgroundTransparency = 1,
 		}, lock)
 		new("UIStroke", { Color = hex(tokens.ink), Thickness = 2 }, shackle)
@@ -147,13 +149,13 @@ function AtlasMap.mount(d: any)
 	-- The player's kite rides the `at` node.
 	local kite = new("Frame", {
 		Name = "Kite",
-		Size = rbx.UDim2.fromOffset(28, 28), -- device-check: ignore (the marker's px size)
-		AnchorPoint = rbx.Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(28, 28), -- device-check: ignore (the marker's px size)
+		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
 	}, scroll)
 	local diamond = new("Frame", {
 		Name = "Diamond",
-		AnchorPoint = rbx.Vector2.new(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = s(0.5, 0.5),
 		Size = s(0.8, 0.8),
 		Rotation = 45,
@@ -187,7 +189,7 @@ function AtlasMap.mount(d: any)
 			local band = bands[bi]
 			local _, y = spot(e * 15)
 			band.Visible = true
-			band.Position = rbx.UDim2.fromOffset(0, y - AtlasMap.GAP / 2)
+			band.Position = UDim2.fromOffset(0, y - AtlasMap.GAP / 2) -- device-check: ignore (canvas px)
 			band.BackgroundColor3 = hex(AtlasMap.TINTS[(e - 1) % 6 + 1])
 		end
 		for i = bi + 1, #bands do
@@ -197,13 +199,13 @@ function AtlasMap.mount(d: any)
 			local n = centre - AtlasMap.SPAN - 1 + i
 			local lv = Atlas.level(math.max(1, n), d.seed or 1)
 			local x, y = spot(n)
-			b.Name, b.Position, b.Visible = `Lv{n}`, rbx.UDim2.fromOffset(x, y), n >= 1 -- device-check: ignore (canvas px)
+			b.Name, b.Position, b.Visible = `Lv{n}`, UDim2.fromOffset(x, y), n >= 1 -- device-check: ignore (canvas px)
 			b.Num.Text = tostring(n)
 			local k = math.clamp(stars[n] or 0, 0, 3)
 			b.Stars.Text = string.rep(AtlasMap.TEXT.star, k)
 			local boss = lv.kind == "boss"
 			local size = if boss then AtlasMap.NODE * 1.4 else AtlasMap.NODE
-			b.Size = rbx.UDim2.fromOffset(size, size) -- device-check: ignore (bosses are bigger)
+			b.Size = UDim2.fromOffset(size, size) -- device-check: ignore (bosses are bigger)
 			b.UIStroke.Color = hex(if boss then AtlasMap.GOLD else tokens.ink)
 			b.UIStroke.Thickness = if boss then 3 else 2
 			b.BackgroundColor3 = hex(
@@ -219,7 +221,7 @@ function AtlasMap.mount(d: any)
 			if boss and d.icon and not medal then
 				medal = d.icon(Panel.ICONS[lv.type] or "shards") -- the Defence medallion
 				medal.Name, medal.Parent = "Medal", b
-				medal.AnchorPoint = rbx.Vector2.new(0.5, 0.5)
+				medal.AnchorPoint = Vector2.new(0.5, 0.5)
 				medal.Position, medal.Size = s(0.5, 0.75), s(0.4, 0.4)
 			end
 			if medal then
@@ -234,12 +236,12 @@ function AtlasMap.mount(d: any)
 			local x1, y1 = spot(n)
 			local x2, y2 = spot(n + 1)
 			l.Visible = n >= 1
-			l.Position = rbx.UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2)
-			l.Size = rbx.UDim2.fromOffset(math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2), 4)
+			l.Position = UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2) -- device-check: ignore (canvas px)
+			l.Size = UDim2.fromOffset(math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2), 4) -- device-check: ignore (canvas px, a 4 px string link)
 			l.Rotation = math.deg(math.atan2(y2 - y1, x2 - x1))
 		end
 		local kx, ky = spot(at)
-		kite.Position = rbx.UDim2.fromOffset(kx, ky - AtlasMap.NODE) -- rides just above the node
+		kite.Position = UDim2.fromOffset(kx, ky - AtlasMap.NODE) -- device-check: ignore (canvas px: rides just above the node)
 		kite.Visible = at >= first and at <= last
 	end
 	local function scrollTo(n: number)
@@ -248,7 +250,7 @@ function AtlasMap.mount(d: any)
 		local _, y = spot(centre)
 		local _, vh = view()
 		-- 60% down the viewport: the climb reads ahead of the player, not behind.
-		scroll.CanvasPosition = rbx.Vector2.new(0, math.max(0, y - vh * 0.6))
+		scroll.CanvasPosition = Vector2.new(0, math.max(0, y - vh * 0.6))
 	end
 	pcall(function() -- Studio scrolls by touch; the spec drives scrollTo directly
 		scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
