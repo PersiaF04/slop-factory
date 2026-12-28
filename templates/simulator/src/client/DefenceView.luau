@@ -12,8 +12,9 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	local Theme: any, Slots, Defence, Rules =
 		require(Sim.Theme), require(Sim.Slots), require(Sim.Defence), require(Sim.Rules)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
+	local Gate = require(script.Parent.DefenceGate)
 	local me = game:GetService("Players").LocalPlayer
-	local joined = false
+	local gate = Gate.new({ clock = os.clock })
 	local join: RemoteEvent = remotes:WaitForChild("DefenceJoin") :: RemoteEvent
 	local nextWave: RemoteEvent = remotes:WaitForChild("DefenceNextWave") :: RemoteEvent
 	local sync: RemoteEvent = remotes:WaitForChild("DefenceSync") :: RemoteEvent
@@ -36,7 +37,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			button.Activated:Connect(fn)
 		end,
 		joined = function()
-			return joined
+			return gate.visible()
 		end,
 	})
 	-- The prompt ships Enabled=false (Part 3); enable ours wherever it streams in.
@@ -52,10 +53,24 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
 		if prompt.Name == "DefenceJoin" then
 			join:FireServer()
-			joined = true
+			gate.join()
 		end
 	end)
-	sync.OnClientEvent:Connect(hud.render)
+	-- The run gate: out when the run ends, when the player strays from the island, and on
+	-- respawn (#1699's joined-only gate leaked other players' runs onto every screen).
+	local arena = workspaceRoot:WaitForChild("DefenceArena") :: PVInstance
+	local function nearArena(): boolean?
+		local char = me.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		return root and (root.Position - arena:GetPivot().Position).Magnitude < 260
+	end
+	me.CharacterAdded:Connect(function()
+		gate.respawn()
+	end)
+	sync.OnClientEvent:Connect(function(state)
+		gate.sync(state, nearArena())
+		hud.render(state)
+	end)
 	return hud
 end
 
