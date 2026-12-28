@@ -2181,11 +2181,13 @@ task.spawn(function()
 			end))
 		end
 	end
-end)-- RaceBoost spends a burst through the round, RaceSpeed attributes carry the glide
--- multiplier, and finishers place for gems plus the track's best-time ghost. The sync
--- rides MinigameHub (id "race") for the R3 HUD modules and the card's Again / Leave.
-; -- Kite Race (#1756 R2, #1862): the pad is Ready — a 15 s lobby, bots fill to four, the -- 3-2-1 starts the run on the first track's tube. RaceLoop owns progress/draft/meter,
+end);
 (function() -- the IIFE keeps this block's locals out of the chunk's register budget
+	-- Kite Race (#1756 R2, #1862): the pad is Ready — a 15 s lobby, bots fill to four, the
+	-- 3-2-1 starts the run on the first track's tube. RaceLoop owns progress/draft/meter,
+	-- RaceBoost spends a burst through the round, RaceSpeed attributes carry the glide
+	-- multiplier, and finishers place for gems plus the track's best-time ghost. The sync
+	-- rides MinigameHub (id "race") for the R3 HUD modules and the card's Again / Leave.
 	local RaceBot = require(ReplicatedStorage.Simulator.RaceBot)
 	local RaceLoop = require(ReplicatedStorage.Simulator.RaceLoop)
 	local RaceGhost = require(ReplicatedStorage.Simulator.RaceGhost)
