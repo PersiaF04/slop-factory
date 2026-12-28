@@ -54,4 +54,35 @@ return function(t)
 		local away = RaidHud.card({ result = "won" }, 2500, fmt) :: any
 		t.expect(away.body == RaidHud.TEXT.joinBody)
 	end)
+	t.test(
+		"the MVP rows word each phase's measure; a practice raid pays PRACTICE.reward",
+		function()
+			local Phases = require("../templates/simulator/src/shared/RaidPhases")
+			local rows = RaidHud.mvps({
+				mvps = {
+					shields = { name = "Ann", stat = 212 },
+					gears = { name = "Bo", stat = 9 },
+					core = { name = "Cy", stat = 640, me = true },
+				},
+			}, Phases)
+			t.expect(
+				#rows == 3 and rows[1].phase == "shields" and rows[3].me,
+				"phase order, your flag"
+			)
+			t.expect(
+				rows[1].stat == "Most taps 212"
+					and rows[2].stat == "Most cores 9"
+					and rows[3].stat == "Most damage 640",
+				"each measure worded"
+			)
+			t.expect(#RaidHud.mvps({ mvps = {} }, Phases) == 0, "no MVPs, no rows")
+			local won = RaidHud.card(
+				{ result = "won", me = { rank = 1, taps = 9 }, practice = true },
+				2500,
+				fmt,
+				Phases
+			) :: any
+			t.expect(won.practice and won.body == "+625 Static", "a quarter of the win")
+		end
+	)
 end

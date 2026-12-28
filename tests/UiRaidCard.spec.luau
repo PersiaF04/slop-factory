@@ -20,6 +20,12 @@ local function mount()
 	d.Fit, d.slot, d.layer, d.phone =
 		{ apply = function() end }, {}, roblox.Instance.new("Frame"), true
 	d.fx, d.win, d.fmt = {}, 2500, tostring -- gated: no confetti, so no FxPool lease
+	d.phases = require("../templates/simulator/src/shared/RaidPhases")
+	d.icon = function(phase: string) -- a named stub for the phase medallion
+		local icon = roblox.Instance.new("Frame")
+		icon.Name = `Icon{phase}`
+		return icon
+	end
 	d.delay = function(_, fn)
 		log.timeout = fn
 	end
@@ -66,5 +72,49 @@ return function(t)
 		local text = texts(root, t)
 		t.expect(text[Hud.TEXT.lost].Parent.BackgroundColor3 == hex(Theme.base.close), "red")
 		t.expect(text[string.format(Hud.TEXT.lostBody, 3)], "the shields left")
+	end)
+
+	t.test("an MVP row per phase, your own washed gold; practice raids say Practice", function()
+		local card, root = mount()
+		t.expect(card.show({
+			phase = "on",
+			result = "won",
+			me = { rank = 1, taps = 9 },
+			mvps = {
+				shields = { name = "Ann", stat = 212 },
+				gears = { name = "Bo", stat = 9 },
+				core = { name = "Cy", stat = 640, me = true },
+			},
+		}))
+		local text = texts(root, t)
+		t.expect(text.Ann and text["Most taps 212"], "the shields MVP in taps")
+		t.expect(text.Bo and text["Most cores 9"], "the gears MVP in cores")
+		t.expect(text.Cy and text["Most damage 640"], "the core MVP in damage")
+		local wash = function(row: any)
+			for _, g in row:GetChildren() do
+				if g:IsA("Frame") and g.BackgroundColor3 == hex(Theme.base.premium) then
+					return g
+				end
+			end
+			return nil
+		end
+		local mine, theirs = text.Cy.Parent, text.Ann.Parent
+		t.expect(
+			math.abs(wash(mine).BackgroundTransparency - 0.72) < 0.01
+				and wash(theirs).BackgroundTransparency == 1,
+			"only your own row wears the gold wash"
+		)
+		t.expect(mine.Medallion:FindFirstChild("Iconcore"), "the phase medallion seats the icon")
+		t.expect(not text.Practice.Parent.Visible, "no practice chip on a real raid")
+		t.expect(card.show({
+			phase = "on",
+			result = "won",
+			me = { rank = 1, taps = 9 },
+			practice = true,
+			mvps = {},
+		}))
+		text = texts(root, t)
+		t.expect(text.Practice.Parent.Visible, "a practice raid says Practice")
+		t.expect(text["+625 Static"], "the practice payout at PRACTICE.reward of the win")
 	end)
 end
