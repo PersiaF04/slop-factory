@@ -50,6 +50,45 @@ return function(t)
 		t.expect(v.Ribbon.Visible and v.Ribbon.Text == "BONUS", "bonus ribbon")
 		mount(true).api.set(boss, { stars = 0, held = 0 }) -- no icon dep: set() must not throw
 	end)
+	t.test("friends' best hides empty and fills up to three rows", function()
+		local m = mount()
+		local v = m.api.root.Friends
+		m.api.set(Atlas.level(3, 1), { stars = 0, held = 0, friends = {} })
+		for _, g in v:GetChildren() do
+			t.expect(not g.Visible, "no friends: every row hidden")
+		end
+		m.api.set(Atlas.level(3, 1), {
+			stars = 0,
+			held = 0,
+			friends = { { name = "Mothra", score = 1200 }, { name = "Pip", score = 400 } },
+		})
+		local shown = 0
+		for _, g in v:GetChildren() do
+			if g.Visible then
+				shown += 1
+			end
+		end
+		t.expect(shown == 2, "two rows fill")
+		t.expect(v.Row1:FindFirstChild("Name").Text == "Mothra", "first row's name")
+		t.expect(
+			v.Row1:FindFirstChild("Disc") and v.Row1.Disc.Rank.Text == "1",
+			"rows wear the board's rank discs"
+		)
+		local edge = v.Row1:FindFirstChildOfClass("UIStroke")
+		t.expect(
+			edge and edge.Color == roblox.Color3.fromHex(Theme.base.kraft),
+			"kraft-brown hairlines"
+		)
+		m.api.set(Atlas.level(3, 1), {
+			stars = 0,
+			held = 0,
+			friends = { { name = "You", score = 800, me = true } },
+		})
+		t.expect(
+			v.Row1.BackgroundColor3 == roblox.Color3.fromHex(Theme.base.premium),
+			"the player's own row wears the gold wash"
+		)
+	end)
 	t.test(
 		"Play fires onPlay, the reward previews 3 stars, and fit() covers both phones",
 		function()
