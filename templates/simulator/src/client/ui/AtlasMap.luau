@@ -255,7 +255,7 @@ function AtlasMap.mount(d: any)
 		local kx, ky = spot(at)
 		kite.Position = UDim2.fromOffset(kx, ky - AtlasMap.NODE) -- device-check: ignore (canvas px: rides just above the node)
 		kite.Visible = at >= first and at <= last
-		ring.Position, ring.Visible = UDim2.fromOffset(kx, ky), kite.Visible
+		ring.Position, ring.Visible = UDim2.fromOffset(kx, ky), kite.Visible -- device-check: ignore (canvas px, around the kite's node)
 	end
 	local function scrollTo(n: number)
 		centre = math.max(1, n)
