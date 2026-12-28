@@ -1,6 +1,7 @@
 -- StormBar spec (#1830 P3): warn counts down with one rumble; fight paints the heading,
 -- phase pips, the HP number on its track and the hit/crit chips; a crit tick flashes
--- premium; stunned goes close-red; calm and nil hide it all.
+-- premium; stunned goes close-red; the burst card shows a huge rank plus orbs + icon;
+-- calm and nil hide it all.
 local StormBreaker = require("../templates/simulator/src/shared/StormBreaker")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local StormBar = require("../templates/simulator/src/client/ui/StormBar")
@@ -9,7 +10,7 @@ local roblox = require("@lune/roblox") :: any
 local FIGHT_AT = StormBreaker.EVERY - StormBreaker.FIGHT
 local WARN_AT = FIGHT_AT - StormBreaker.WARN
 
-local function mountBar(shakes: { string })
+local function mountBar(shakes: { string }, withIcon: boolean?)
 	return StormBar.mount({
 		rbx = roblox,
 		Theme = Theme,
@@ -21,6 +22,9 @@ local function mountBar(shakes: { string })
 		fmt = function(n)
 			return tostring(n)
 		end,
+		icon = withIcon and function()
+			return roblox.Instance.new("Frame")
+		end or nil,
 		juice = {
 			shake = function(kind)
 				table.insert(shakes, kind)
@@ -76,7 +80,7 @@ return function(t)
 	end)
 
 	t.test("crit ticks flash premium; stunned goes close", function()
-		local api = mountBar({})
+		local api = mountBar({}, true)
 		local hp = { left = 560, max = StormBreaker.hp(4) }
 		local gold = roblox.Color3.fromHex(Theme.base.premium)
 		api.render({ now = FIGHT_AT + 12, hp = hp, hits = 34, crits = 9 })
@@ -103,5 +107,11 @@ return function(t)
 			card.Track.Fill.BackgroundColor3 ~= roblox.Color3.fromHex(Theme.base.close),
 			"stun lifts"
 		)
+		local orbs = StormBreaker.split(2, { me = 45, you = 30 }).me
+		api.render({ result = { rank = 3, players = 12, crits = 9, orbs = orbs } })
+		local res = api.root.Card.Result
+		t.expect(res.Visible and not card.Visible, "card replaces the bar")
+		t.expect(res.Rank.Text == "#3" and res.Orbs.Text == `+{orbs}`, "rank + orbs")
+		t.expect(res.Orb ~= nil and res.Line.Text == "of 12 · 9 crits", "icon + line")
 	end)
 end
