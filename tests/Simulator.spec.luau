@@ -612,7 +612,13 @@ return function(t)
 			-- afk slots belong to the AFK place's own HUD (#972), dune slots to the dune
 			-- place's (#1017), never the main game's; dive slots show only mid-dive (#1167),
 			-- and the Defence edge HUD only while a run is joined (#1611).
-			if slot.tap and not slot.afk and not slot.dune and not slot.dive and not slot.defence then
+			if
+				slot.tap
+				and not slot.afk
+				and not slot.dune
+				and not slot.dive
+				and not slot.defence
+			then
 				table.insert(taps, name)
 			end
 		end

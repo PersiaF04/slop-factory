@@ -1,10 +1,11 @@
 --!strict
 -- The Critter Defence arena (#1611 redesign), code-built from DefenceLayout: a floating
 -- plateau whose build ground stands SINK over the channel every route walks, kerbs along
--- it, the Torn Seam where the routes start, the Kite Anchor where they end, a join pad
--- carrying a DefenceJoin prompt and a parked pool of drone bodies the run reuses.
--- Plateau-local (x, z) is SITE + local in the world. `rbx` is Roblox (or Lune's roblox);
--- every part is anchored, and set dressing never collides, queries or touches.
+-- it, the central hill, twelve build pads (a PadId attribute each), the Torn Seam where
+-- the routes start, the Kite Anchor where they end, a join pad carrying a DefenceJoin
+-- prompt and a parked pool of drone bodies the run reuses. Plateau-local (x, z) is
+-- SITE + local in the world. `rbx` is Roblox (or Lune's roblox); every part is anchored,
+-- and set dressing never collides, queries or touches.
 local DefenceLayout = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.DefenceLayout)
 	else require("../shared/DefenceLayout")
@@ -15,6 +16,7 @@ local L = DefenceLayout
 -- The plateau's centre on its build ground, past the plaza's east edge.
 DefenceWorld.SITE = { x = 160, y = 24, z = 0 }
 DefenceWorld.SINK = 0.6 -- the channel floor sits this far under the build ground
+DefenceWorld.PAD_RISE = 0.5 -- a build pad stands this far over the build ground
 DefenceWorld.JOIN = { x = -80, z = -66 } -- the join pad, plateau-local: north of the Seam
 DefenceWorld.POOL = 40 -- parked drone bodies; a wave never holds more alive at once
 DefenceWorld.PARK_Y = -15 -- studs under the island where returned bodies wait
@@ -76,12 +78,6 @@ end
 function DefenceWorld.point(rbx: any, route: string, d: number): any
 	local x, z = L.at(route, d)
 	return DefenceWorld.world(rbx, x, z, -DefenceWorld.SINK)
-end
-
--- Where a tower stands until towers move onto pads: 8 studs right of the main route at `d`.
-function DefenceWorld.spot(rbx: any, d: number): any
-	local x, z, hx, hz = L.at("main", d)
-	return DefenceWorld.world(rbx, x - hz * 8, z + hx * 8)
 end
 
 -- The plateau split along every channel edge: sorted cell edges on x and z, and whether
@@ -186,7 +182,7 @@ local function decor(p: any): any
 end
 
 -- The whole arena under one persistent model: the channel slab, the build ground and its
--- kerbs, the Seam and the Anchor, ramp, join pad and pool.
+-- kerbs, the hill, the build pads, the Seam and the Anchor, ramp, join pad and pool.
 function DefenceWorld.build(rbx: any, parent: any, moved: boolean?)
 	local s, v, at = DefenceWorld.SITE, rbx.Vector3.new, rbx.CFrame.new
 	local arena = rbx.Instance.new("Model")
@@ -207,6 +203,29 @@ function DefenceWorld.build(rbx: any, parent: any, moved: boolean?)
 	end
 	for _, k in plan.kerbs do
 		decor(slab("Kerb", k.x, 0.2, k.z, v(k.w, 0.4, k.d), { 232, 226, 200 }))
+	end
+	local h, lift, pads = L.HILL, DefenceWorld.PAD_RISE, {}
+	for i, tier in { { 2, 4, 2 * h.radius }, { 5.5, 3, 1.2 * h.radius } } do
+		local hill = slab(
+			if i == 1 then "Hill" else "HillTop",
+			h.x,
+			tier[1],
+			h.z,
+			v(tier[2], tier[3], tier[3]),
+			{ 110, 150, 80 }
+		)
+		hill.Shape, hill.CFrame = rbx.Enum.PartType.Cylinder, hill.CFrame * flat
+	end
+	for _, p in L.PADS do
+		pads[p.id] = slab(
+			`BuildPad{p.id}`,
+			p.x,
+			lift / 2,
+			p.z,
+			v(L.PAD_SIZE, lift, L.PAD_SIZE),
+			{ 230, 170, 110 }
+		)
+		pads[p.id]:SetAttribute("PadId", p.id)
 	end
 	local m, a = L.ROUTES.main[1], L.ROUTES.main[#L.ROUTES.main]
 	local arch = slab("TornSeam", m.x - 3, 6, m.z, v(2, 12, L.PATH_WIDTH + 2), { 40, 36, 48 })
@@ -240,7 +259,15 @@ function DefenceWorld.build(rbx: any, parent: any, moved: boolean?)
 		decor(body).Shape = rbx.Enum.PartType.Ball
 	end
 	local mouth, anchor = DefenceWorld.point(rbx, "main", 0), DefenceWorld.point(rbx, "main", 1e9)
-	return { arena = arena, pad = pad, mouth = mouth, anchor = anchor, pool = pool, park = park }
+	return {
+		arena = arena,
+		pad = pad,
+		pads = pads,
+		mouth = mouth,
+		anchor = anchor,
+		pool = pool,
+		park = park,
+	}
 end
 
 return DefenceWorld
