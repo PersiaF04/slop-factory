@@ -1,7 +1,9 @@
 -- Critter Defence run (#1611): the march along the routes, leaks, lives and the wave cycle.
 local Defence = require("../templates/simulator/src/shared/Defence")
 local DefenceLayout = require("../templates/simulator/src/shared/DefenceLayout")
+local DefenceMaps = require("../templates/simulator/src/shared/DefenceMaps")
 local L = DefenceLayout
+local Maps = DefenceMaps
 local DefenceRun = require("../templates/simulator/src/server/DefenceRun")
 
 local ana = { Name = "ana" }
@@ -81,7 +83,9 @@ return function(t)
 		run.phase, run.wave = "wave", 12
 		local hurt = api.spawn("runner")
 		run.enemies[hurt].hp = 1
-		api.spawn("medic")
+		-- the meadow's branch leaves the start at once: the medic walks the runner's leg,
+		-- seeded ahead so the quicker runner passes through its 4-stud healing reach
+		api.spawn("medic", 12, nil, "main")
 		for _ = 1, 10 do
 			api.tick(0.2)
 		end
@@ -90,13 +94,13 @@ return function(t)
 		local before = run.enemies[hurt].d
 		api.tick(0.2)
 		local step = run.enemies[hurt].d - before
-		t.expect(step < Defence.ENEMIES.runner.speed * 0.2 * 0.75, "slowed below the full pace")
+		t.expect(step < run.enemies[hurt].speed * 0.2 * 0.75, "slowed below the full pace")
 	end)
 	t.test("a milestone wave pays its egg ticket on the clear", function()
 		local api, run, calls = make()
 		api.join(ana)
 		run.phase, run.wave = "wave", 10
-		run.enemies[api.spawn("runner")].d = DefenceLayout.length("main") -- leak it now
+		run.enemies[api.spawn("runner")].d = Maps.length(run.map, "main") -- leak it now
 		api.tick(0.2)
 		t.expect(run.phase == "build" and calls.ticket == 1, "ticket on the milestone clear")
 	end)
@@ -159,14 +163,14 @@ return function(t)
 			run.enemies = {}
 			return out
 		end
-		local early = routes(DefenceLayout.BRANCH_WAVE - 1)
+		local early = routes(run.map.branchFrom - 1)
 		t.expect(table.concat(early, ",") == "main,main,main,main", "all main before it")
-		local late = routes(DefenceLayout.BRANCH_WAVE)
+		local late = routes(run.map.branchFrom)
 		t.expect(table.concat(late, ",") == "main,branch,main,branch", table.concat(late, ","))
 	end)
 	t.test("a branch drone leaks at the branch's end; its splitlings keep its route", function()
 		local api, run, calls = make()
-		run.phase, run.wave = "wave", DefenceLayout.BRANCH_WAVE
+		run.phase, run.wave = "wave", run.map.branchFrom
 		api.spawn("scout")
 		local id = api.spawn("mite")
 		local mite = run.enemies[id]
@@ -179,7 +183,7 @@ return function(t)
 			end
 		end
 		run.enemies = {}
-		local scout = run.enemies[api.spawn("scout", DefenceLayout.length("branch") - 0.1)]
+		local scout = run.enemies[api.spawn("scout", Maps.length(run.map, "branch") - 0.1)]
 		t.expect(scout.route == "main", "third spawn back on main")
 		scout.route = "branch"
 		api.tick(0.2)
@@ -190,9 +194,9 @@ return function(t)
 		api.join(ana)
 		run.breeze[ana] = 1e9
 		t.expect(api.place(ana, "leaf_glider", 8, 1, 0), "between the west leg and the branch")
-		run.phase, run.wave = "wave", DefenceLayout.BRANCH_WAVE
-		api.spawn("plated", 200)
-		local id = api.spawn("plated", 55) -- branch: 17 studs west of pad 8
+		run.phase, run.wave = "wave", run.map.branchFrom
+		api.spawn("plated", 200) -- main: far up the first leg, out of reach
+		local id = api.spawn("plated", 187) -- branch: at (-63, -10), 10 studs south of pad 8
 		local hp = run.enemies[id].hp
 		api.tick(0.2)
 		t.expect(run.enemies[id].hp < hp, "struck across the board")
@@ -243,8 +247,8 @@ return function(t)
 		api.join(ana)
 		t.expect(api.place(ana, "leaf_glider", 1, 1, 0) and api.mode(ana, 1), "a Strongest glider")
 		local pad, near = L.PADS[1], {} -- two spots on the main route within the glider's reach
-		for d = 0, L.length("main"), 1 do
-			local x, z = L.at("main", d)
+		for d = 0, Maps.length(run.map, "main"), 1 do
+			local x, z = Maps.at(run.map, "main", d)
 			if math.sqrt((x - pad.x) ^ 2 + (z - pad.z) ^ 2) < 20 then
 				table.insert(near, d)
 			end
@@ -267,5 +271,26 @@ return function(t)
 		run.phase = "wave"
 		api.tick(0.01)
 		t.expect(front.hp == 5 and tough.hp < 90, "the tough one took the volley")
+	end)
+	t.test("a drone under the hill carries its tunnel flag", function()
+		local api, run = make()
+		run.phase, run.wave = "wave", 2
+		local id = api.spawn("scout", 730) -- the covered leg under the hill
+		t.expect(run.enemies[id].tunnel, "covered under the hill")
+		run.enemies[id].d = 770 -- past the hill, on the open leg
+		api.tick(0.01)
+		t.expect(not run.enemies[id].tunnel, "clear past it")
+	end)
+	t.test("spawn speeds retune to the map's length so time-to-Anchor holds", function()
+		local api, run = make()
+		t.expect(
+			math.abs(run.speedScale - Maps.length(run.map, "main") / L.length("main")) < 1e-6,
+			"pace scale from the routes' lengths"
+		)
+		local id = api.spawn("scout")
+		t.expect(
+			math.abs(run.enemies[id].speed - Defence.ENEMIES.scout.speed * run.speedScale) < 1e-6,
+			"scaled pace"
+		)
 	end)
 end

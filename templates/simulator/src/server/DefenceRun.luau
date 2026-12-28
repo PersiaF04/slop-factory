@@ -1,8 +1,10 @@
 --!strict
--- Critter Defence run (#1611): the server-authoritative wave runner's lifecycle — spawn
--- the wave's march, drones walk DefenceLayout's routes (main, plus the branch from
--- BRANCH_WAVE on, alternating spawns), leaks drain shared lives, a cleared wave counts
--- towards the run total, zero lives ends it. Towers, heals and splash measure plateau
+-- Critter Defence run (#1611, #1893): the server-authoritative wave runner's lifecycle —
+-- spawn the wave's march, drones walk the run's DefenceMaps routes (main, plus the branch
+-- from the map's branchFrom on, alternating spawns), leaks drain shared lives, a cleared
+-- wave counts towards the run total, zero lives ends it. Speeds are retuned by the main
+-- route's length ratio so the longer walk keeps its time-to-Anchor, and a drone under a
+-- covered stretch reports its tunnel flag. Towers, heals and splash measure plateau
 -- studs between route points, so a pad can cover two legs of the path.
 -- Shared modules live in ReplicatedStorage.Simulator in Roblox; Lune specs load source.
 local Defence = if game
@@ -17,6 +19,9 @@ local DefenceKeys = if game
 local DefenceForks = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.DefenceForks)
 	else require("../shared/DefenceForks")
+local DefenceMaps = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.DefenceMaps)
+	else require("../shared/DefenceMaps")
 
 local DefenceRun = {}
 
@@ -24,27 +29,16 @@ local PADS = {} -- DefenceLayout's build pads by PadId
 for _, pad in DefenceLayout.PADS do
 	PADS[pad.id] = pad
 end
-local LENGTH = { main = DefenceLayout.length("main"), branch = DefenceLayout.length("branch") }
-
--- The route a wave's `n`th spawn walks: main, then from BRANCH_WAVE on every other one
--- takes the branch.
-function DefenceRun.route(wave: number, n: number): string
-	return if wave >= DefenceLayout.BRANCH_WAVE and n % 2 == 0 then "branch" else "main"
-end
 
 -- Plateau studs between two points on the board.
 local function apart(a: any, b: any): number
 	return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
 end
 
--- Studs a drone has still to walk: towers strike whoever is nearest the Anchor.
-local function left(enemy: any): number
-	return LENGTH[enemy.route] - enemy.d
-end
-
--- Re-reads where a drone stands from its route and distance.
-local function locate(enemy: any)
-	enemy.x, enemy.z = DefenceLayout.at(enemy.route, enemy.d)
+-- Re-reads where a drone stands from its route and distance (the v2 map; `at` also says
+-- whether the point is under a tunnel).
+local function locate(enemy: any, map: any)
+	enemy.x, enemy.z, enemy.tunnel = DefenceMaps.at(map, enemy.route, enemy.d)
 end
 
 export type Deps = {
@@ -59,6 +53,7 @@ export type Deps = {
 	-- `finished` fires for its player when wave 3 is cleared.
 	tutorial: boolean?,
 	finished: ((player: Player) -> ())?,
+	map: string?, -- a DefenceMaps.MAPS id; defaults to ORDER[1] until L5's rotation
 }
 
 DefenceRun.SPAWN_GAP = 0.8 -- seconds between drone spawns in a wave
@@ -68,6 +63,15 @@ DefenceRun.BOUNTY = 2 -- in-run Breeze per drone downed
 DefenceRun.BOUNTY_BOSS = 25
 
 function DefenceRun.new(deps: Deps)
+	-- The run's board (#1893): a DefenceMaps map (meadow until L5's rotation). Drones walk
+	-- its routes; `speedScale` retunes their speeds so the longer main route keeps the v1
+	-- board's time-to-Anchor.
+	local map = DefenceMaps.MAPS[deps.map or DefenceMaps.ORDER[1]]
+	local length = {
+		main = DefenceMaps.length(map, "main"),
+		branch = DefenceMaps.length(map, "branch"),
+	}
+	local speedScale = length.main / DefenceLayout.length("main")
 	local run = {
 		phase = "build", -- build | wave | done
 		t = 0, -- run clock: slows and heals read it
@@ -83,18 +87,31 @@ function DefenceRun.new(deps: Deps)
 		spawned = 0, -- spawns this wave: picks each one's route
 		nextId = 1,
 		nextTower = 1,
+		map = map,
+		speedScale = speedScale,
 		-- The tutorial's DefenceSync step: place | watch | buy | go | done (nil: a normal run).
 		step = if deps.tutorial then "place" else nil,
 		buyLeft = 0,
 	}
 	local api = {}
 
+	-- Studs a drone has still to walk: towers strike whoever is nearest the Anchor.
+	local function left(enemy: any): number
+		return length[enemy.route] - enemy.d
+	end
+
+	-- The route a wave's `n`th spawn walks: main, then from the map's branchFrom on every
+	-- other one takes the branch.
+	local function pick(wave: number, n: number): string
+		return if wave >= map.branchFrom and n % 2 == 0 then "branch" else "main"
+	end
+
 	-- `route` defaults to the wave's alternation; splitlings keep their parent's route.
 	function api.spawn(typeId: string, dist: number?, noSplits: boolean?, route: string?)
 		local type_ = Defence.ENEMIES[typeId]
-		local speed = if run.step
-			then math.min(type_.speed, Defence.TUTORIAL.speed)
-			else type_.speed
+		local speed = (
+			if run.step then math.min(type_.speed, Defence.TUTORIAL.speed) else type_.speed
+		) * speedScale
 		if not route then
 			run.spawned += 1
 		end
@@ -114,12 +131,13 @@ function DefenceRun.new(deps: Deps)
 			heal = type_.heal,
 			healRadius = type_.healRadius or 0,
 			boss = type_.boss == true,
-			route = route or DefenceRun.route(run.wave, run.spawned),
+			route = route or pick(run.wave, run.spawned),
 			d = dist or 0,
 			slow = 0,
 			slowUntil = -1,
+			tunnel = false, -- locate() keeps it true while it walks a covered stretch
 		}
-		locate(run.enemies[id])
+		locate(run.enemies[id], map)
 		if deps.spawned then
 			deps.spawned(id, typeId)
 		end
@@ -323,8 +341,8 @@ function DefenceRun.new(deps: Deps)
 			end
 			local pace = enemy.speed * (if enemy.slowUntil > run.t then 1 - enemy.slow else 1)
 			enemy.d += pace * dt
-			locate(enemy)
-			if enemy.d >= LENGTH[enemy.route] then
+			locate(enemy, map)
+			if enemy.d >= length[enemy.route] then
 				run.lives -= if enemy.boss then DefenceRun.LEAK_BOSS else 1
 				run.lives = if run.step then math.max(1, run.lives) else run.lives
 				if deps.leaked then
@@ -437,6 +455,7 @@ function DefenceRun.new(deps: Deps)
 				maxHp = e.maxHp,
 				boss = e.boss,
 				flying = e.flying,
+				tunnel = e.tunnel, -- under a covered stretch (the client draws it dim)
 			})
 		end
 		for seq, tw in run.towers do
