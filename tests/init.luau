@@ -177,6 +177,7 @@ local SPECS = {
 	MinigameSession = require("./MinigameSession.spec"),
 	RingCourse = require("./RingCourse.spec"),
 	RingRushView = require("./RingRushView.spec"),
+	UiRingHud = require("./UiRingHud.spec"),
 	DefenceForks = require("./DefenceForks.spec"),
 	CrossRequire = require("./CrossRequire.spec"),
 	Starfall = require("./Starfall.spec"),
