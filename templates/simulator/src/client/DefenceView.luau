@@ -64,10 +64,10 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			floor = arena and arena:FindFirstChild("Floor") :: BasePart?
 		end
 		local rootPart = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-		local f = floor -- a captured upvalue doesn't narrow; a local does
-		if not f or not rootPart then
+		if not floor or not rootPart then
 			return true -- arena or character not streamed yet: don't flicker
 		end
+		local f = floor :: BasePart -- the guard above rules nil out; old luau-lsp won't narrow the upvalue
 		local d = (rootPart :: BasePart).Position - f.Position
 		local r = f.Size.Y / 2 + 14 -- the island's rim plus its pad lip
 		return d.X * d.X + d.Z * d.Z <= r * r and math.abs(d.Y) < 12
