@@ -11,7 +11,8 @@ AtlasMap.GAP = 64 -- px between levels on the string (nodes are 44+ tap targets)
 AtlasMap.NODE = 48 -- the node chip's px size
 AtlasMap.CANVAS = 40 * 1000000 -- one endless-feeling canvas: level 625,000 before it runs out
 AtlasMap.WIDTH = 300 -- px of canvas the string winds across, centred
-AtlasMap.GOLD, AtlasMap.CLOUD, AtlasMap.STORM = "#c98a1f", "#eef7ff", "#3a4a6b"
+AtlasMap.GOLD, AtlasMap.CLOUD, AtlasMap.STORM, AtlasMap.BOSS =
+	"#c98a1f", "#eef7ff", "#3a4a6b", "#f6dc9a"
 AtlasMap.TINTS = table.freeze({ "#9fd6ff", "#a9dcc0", "#f4c98d", "#c9a9ec", "#f0aaa5", "#a9d0f0" })
 
 AtlasMap.TEXT = table.freeze({ star = "★" })
@@ -125,7 +126,7 @@ function AtlasMap.mount(d: any)
 		local lock = new("Frame", {
 			Name = "Lock",
 			AnchorPoint = rbx.Vector2.new(0.5, 0.5),
-			Position = s(0.95, 0.42), -- device-check: ignore (badge on the node's rim)
+			Position = s(0.8, 0.16), -- device-check: ignore (inside the face, off the string)
 			Size = rbx.UDim2.fromOffset(16, 12),
 			BackgroundColor3 = hex(tokens.ink),
 			Visible = false,
@@ -206,8 +207,9 @@ function AtlasMap.mount(d: any)
 			b.UIStroke.Color = hex(if boss then AtlasMap.GOLD else tokens.ink)
 			b.UIStroke.Thickness = if boss then 3 else 2
 			b.BackgroundColor3 = hex(
-				if lv.kind == "bonus"
-					then AtlasMap.CLOUD
+				if lv.kind == "boss"
+					then AtlasMap.BOSS
+					elseif lv.kind == "bonus" then AtlasMap.CLOUD
 					elseif lv.kind == "storm" then AtlasMap.STORM
 					else tokens.paper
 			)

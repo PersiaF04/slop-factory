@@ -80,7 +80,10 @@ return function(t)
 		local s = m.api.scroll
 		t.expect(s.Lv3.Stars.Text == "★★" and s.Lv5.Stars.Text == "★★★", "star lines")
 		t.expect(s.Lv6.Lock.Visible and s.Lv6.Num.TextTransparency > 0, "ahead: locked")
-		t.expect(s.Lv6.Lock.Position.X.Scale > 0.9, "the padlock rides the rim, not the face")
+		t.expect(
+			s.Lv6.Lock.Position.X.Scale < 0.9,
+			"the padlock sits inside the face, off the string"
+		)
 		t.expect(not s.Lv5.Lock.Visible, "at is open")
 		local bands, tint1 = 0, nil :: any
 		for _, g in s:GetChildren() do
