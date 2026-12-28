@@ -180,6 +180,7 @@ local SPECS = {
 	ThemeColours = require("./ThemeColours.spec"),
 	RaceTrack = require("./RaceTrack.spec"),
 	RaceTracks = require("./RaceTracks.spec"),
+	RaceBot = require("./RaceBot.spec"),
 	DiveCourse = require("./DiveCourse.spec"),
 	StormBreaker = require("./StormBreaker.spec"),
 	TangleMatch = require("./TangleMatch.spec"),
