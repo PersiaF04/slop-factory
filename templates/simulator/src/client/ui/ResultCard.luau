@@ -112,11 +112,9 @@ function ResultCard.mount(d: any)
 	for i = 1, 3 do
 		stars[i] = label(starRow, i, {
 			Name = `Star{i}`,
-			Text = "★",
-			TextTransparency = 0.7,
+			Text = "☆", -- the empty star is an ink outline: a dim gold reads cream-on-cream
 			Size = UDim2.fromScale(0.15, 0.9), -- a 0-size label draws nothing in Roblox
 		}, "heading")
-		stars[i].TextColor3 = hex("premium") -- gold stars, hero size over the role
 		stars[i].TextSize = starPx
 	end
 	local scoreRow = row(body, 3, if d.phone then 48 else 56)
@@ -133,16 +131,27 @@ function ResultCard.mount(d: any)
 		Size = UDim2.fromScale(0.4, 0.72),
 	})
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, stamp)
-	local rewards = row(body, 4, 30)
-	rewards.Name = "Rewards"
+	-- Rewards stack one per full-width line: they must never truncate.
+	local rewards = new("Frame", {
+		Name = "Rewards",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = rbx.Enum.AutomaticSize.Y,
+		LayoutOrder = 4,
+	}, body)
+	new("UIListLayout", {
+		FillDirection = rbx.Enum.FillDirection.Vertical,
+		HorizontalAlignment = rbx.Enum.HorizontalAlignment.Center,
+		Padding = rbx.UDim.new(0, 4),
+		SortOrder = rbx.Enum.SortOrder.LayoutOrder,
+	}, rewards)
 	local chips = {}
 	for i = 1, 3 do
-		chips[i] = label(rewards, i, {
-			Name = `Reward{i}`,
-			Visible = false,
-			Size = UDim2.fromScale(0.31, 1), -- bounded: three chips fill the row, never overflow
-			TextTruncate = rbx.Enum.TextTruncate.AtEnd,
-		})
+		chips[i] = label(
+			rewards,
+			i,
+			{ Name = `Reward{i}`, Visible = false, Size = UDim2.new(1, 0, 0, 20) }
+		)
 	end
 	local xp = label(body, 5, { Name = "Xp", Size = UDim2.new(1, 0, 0, 22) })
 	local rank = label(body, 6, { Name = "Rank", Visible = false, Size = UDim2.new(1, 0, 0, 20) })
@@ -151,7 +160,7 @@ function ResultCard.mount(d: any)
 	local again = chip(buttons, 1, "accent")
 	again.Name = "Again"
 	again.Text = text.again
-	local leave = chip(buttons, 2, "paper")
+	local leave = chip(buttons, 2, "skyDeep") -- the secondary fill: paper-on-paper was invisible
 	leave.Name = "Leave"
 	leave.Text = text.leave
 	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, leave)
@@ -176,9 +185,9 @@ function ResultCard.mount(d: any)
 	lay(d.landscape == true)
 	-- The slot-sized card leaves empty bands; it hugs the packed rows instead
 	-- (74 px = the paper panel's header and bottom inset).
-	local packed = 32 + 64 + (if d.phone then 48 else 56) + 30 + 22 + 20 + 56 + 6 * 8
+	local packed = 32 + 64 + (if d.phone then 48 else 56) + 68 + 22 + 20 + 56 + 6 * 8
 	if d.landscape then
-		packed = math.max(32 + 64 + 48 + 2 * 8, 30 + 22 + 20 + 56 + 3 * 8)
+		packed = math.max(32 + 64 + 48 + 2 * 8, 68 + 22 + 20 + 56 + 3 * 8)
 	end
 	card.Size = UDim2.new(card.Size.X.Scale, 0, 0, 74 + packed) -- device-check: ignore (hugs the packed px rows inside the slot's scale width)
 
@@ -219,7 +228,9 @@ function ResultCard.mount(d: any)
 		for i = 1, 3 do
 			local lit = i <= (result.stars or 0)
 			local function pop()
-				stars[i].TextTransparency = lit and 0 or 0.7
+				stars[i].Text = lit and "★" or "☆"
+				stars[i].TextColor3 = if lit then hex("premium") else hex("ink")
+				stars[i].TextTransparency = 0
 				if lit then
 					motion.scale(stars[i], "pulse")
 				end
