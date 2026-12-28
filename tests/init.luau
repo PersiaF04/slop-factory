@@ -595,6 +595,7 @@ local SPECS = {
 	UiCompassStrip = require("./UiCompassStrip.spec"),
 	Compliance = require("./Compliance.spec"),
 	UiAtlasLevelCard = require("./UiAtlasLevelCard.spec"),
+	UiDefencePlace = require("./UiDefencePlace.spec"),
 	UiDefenceUpgrade = require("./UiDefenceUpgrade.spec"),
 	UiStormBar = require("./UiStormBar.spec"),
 	UiWurmWarn = require("./UiWurmWarn.spec"),
