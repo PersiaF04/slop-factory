@@ -36,6 +36,8 @@ function GoReply.mount(d: any)
 	local root =
 		new("Frame", { Name = "GoReply", BackgroundTransparency = 1, Visible = false }, d.layer)
 	d.Fit.apply(root, d.slot)
+	-- 44 px floor: the landscape pill is a 27 px sliver at 0.07 of 390 (12-28 capture).
+	new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, root)
 	local face
 	for i, tone in { "kraft", "paper" } do
 		face = new("Frame", {
@@ -48,22 +50,31 @@ function GoReply.mount(d: any)
 			new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, face)
 		end
 	end
-	-- The reason's medallion sits at the pill's left end, a square as tall as the line.
+	-- The pill's inside is a row (AchievementCard's shape): the reason's medallion, then the
+	-- line flexed to the space it leaves, then the RSVP chip at the right end.
+	local gap = rbx.UDim.new(0, Theme.radius.small)
+	new("UIPadding", { PaddingLeft = gap, PaddingRight = gap }, face)
+	new("UIListLayout", {
+		FillDirection = rbx.Enum.FillDirection.Horizontal,
+		VerticalAlignment = rbx.Enum.VerticalAlignment.Center,
+		SortOrder = rbx.Enum.SortOrder.LayoutOrder,
+		Padding = gap,
+	}, face)
+
+	-- The reason's medallion: a square off the pill's height, first in the row.
 	local iconHost = new("Frame", {
 		Name = "Icon",
 		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.fromScale(0.03, 0.5), -- device-check: ignore (inside the pill)
-		Size = UDim2.fromScale(0.7, 0.7), -- device-check: ignore (inside the pill)
+		Size = UDim2.fromScale(0.68, 0.68),
+		SizeConstraint = rbx.Enum.SizeConstraint.RelativeYY, -- square off the pill's height
+		LayoutOrder = 1,
 	}, face)
-	new("UIAspectRatioConstraint", { DominantAxis = rbx.Enum.DominantAxis.Height }, iconHost)
 
 	-- The line itself: the heading face in dark ink at ~60% of the pill's height.
 	local line = new("TextLabel", {
 		Name = "Line",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.fromScale(0.2, 0.5), -- device-check: ignore (inside the pill)
-		Size = UDim2.fromScale(0.77, 0.6), -- device-check: ignore (inside the pill)
+		Size = UDim2.fromScale(0, 0.6),
+		LayoutOrder = 2,
 		BackgroundTransparency = 1,
 		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
 		TextScaled = true,
@@ -71,6 +82,7 @@ function GoReply.mount(d: any)
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 		TextTruncate = rbx.Enum.TextTruncate.AtEnd,
 	}, face)
+	new("UIFlexItem", { FlexMode = rbx.Enum.UIFlexMode.Fill }, line) -- the width the rest leave
 	new("UITextSizeConstraint", {
 		MinTextSize = 14,
 		MaxTextSize = Theme.size("heading", d.phone),
@@ -80,9 +92,8 @@ function GoReply.mount(d: any)
 	local notify = new("TextButton", {
 		Name = "Notify",
 		Visible = false,
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.fromScale(0.97, 0.5), -- device-check: ignore (inside the pill)
-		Size = UDim2.fromScale(0.3, 0.78), -- device-check: ignore (inside the pill)
+		Size = UDim2.new(0, 64, 0.78, 0), -- device-check: ignore ("Notify" at the 14 pt floor)
+		LayoutOrder = 3,
 		BackgroundColor3 = hex(tokens.accent),
 		FontFace = Theme.font("body", rbx.Font, rbx.Enum),
 		TextSize = Theme.size("body", d.phone),
@@ -147,8 +158,7 @@ function GoReply.mount(d: any)
 			and d.notify ~= nil
 			and d.eventId ~= nil
 			and d.eventId() ~= nil
-		notify.Visible = notifyOn
-		line.Size = UDim2.fromScale(if notifyOn then 0.48 else 0.77, 0.6) -- device-check: ignore (inside the pill)
+		notify.Visible = notifyOn -- the list layout flexes the line around it
 		if iconNow then
 			iconNow:Destroy()
 			iconNow = nil
