@@ -92,5 +92,19 @@ return function(t)
 		r.hud.render({ score = 9, caught = 99, chain = 99, mult = 4, left = 9, stunned = false })
 		t.expect(r.find("Chain").Text == "Chain 99", "Chain 99 untruncated")
 		t.expect(r.find("Mult").Text == "×4", "×4 untruncated")
+		-- Layout-aware: each label has a real width and the three tile the
+		-- chain row side by side (unsized labels pile up 0x0, as seen in
+		-- Studio's TextFits=false overlap).
+		local width = 0
+		for _, name in { "Caught", "Chain", "Mult" } do
+			local w = r.find(name).Size.X.Scale
+			t.expect(w > 0, name .. " has a real width")
+			width += w
+		end
+		t.expect(width <= 1.001, "chain labels tile the row without overlap")
+		-- The timer chip is right-anchored; its span must stay inside the strip.
+		local timer = r.find("Timer")
+		t.expect(timer.Position.X.Scale <= 1, "timer right edge inside strip")
+		t.expect(timer.Position.X.Scale - timer.Size.X.Scale >= 0, "timer left edge inside strip")
 	end)
 end
