@@ -104,7 +104,7 @@ function MinigamesPanel.new(env: { rbx: any }, o: Opts)
 		goText.Text = o.list.TEXT.go
 		local rim = make(rbx, "UIStroke", { Color = hex(MinigamesPanel.INK), Thickness = 2 }, go)
 		rim.ApplyStrokeMode = rbx.Enum.ApplyStrokeMode.Border
-		local view = {
+		local view: any = {
 			card = card,
 			chip = chip,
 			chipText = chipText,
@@ -236,10 +236,12 @@ function MinigamesPanel.mount(env: any, o: { card: any, list: any }, d: any?): a
 	})
 	-- An ok reply folds the card (the player is going); a refusal leaves it up for the toast.
 	local replied = panel.replied
-	function panel.replied(answer: any)
-		if replied(answer) then
+	function panel.replied(answer: any): boolean
+		local ok = replied(answer)
+		if ok then
 			o.card.Visible = false
 		end
+		return ok
 	end
 	panel.root.Parent = o.list
 	live.resized(o.list, panel.fit)
