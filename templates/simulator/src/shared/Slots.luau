@@ -73,11 +73,12 @@ local raceLine = slot(0.56, 0.06, 0.5, 0.7, 0.5, 0, 24) -- "#2 of 5 · 640/1500"
 -- the measured lines beneath it.
 local toast = slot(0.6, 0.12, 0.5, 0.21, 0.5, 0, 26)
 toast.text[2], toast.overlay, toast.group = 2, true, "front"
--- The Patchwork raid HUD (#1189): the Iron Sovereign's boss card (name and clock, health bar,
--- a 2x2 party grid) under the goal line between the side columns, and the victory / defeat
--- card centred. Both only show around a raid, so they draw over the HUD as front overlays.
-local raidBoss = slot(0.4, 0.19, 0.5, 0.8, 0.5, 1, 22) -- "The Iron Sovereign 2:59"
-raidBoss.text[2], raidBoss.overlay, raidBoss.group = 3, true, "front"
+-- The Patchwork raid HUD (#1189, #1756 A3): the Sovereign's phase card (the three steps, name
+-- and clock, health bar, a 2x2 party grid) under the goal line between the side columns, and
+-- the victory / defeat card centred. Both only show around a raid, so they draw over the HUD
+-- as front overlays.
+local raidBoss = slot(0.5, 0.24, 0.5, 0.8, 0.5, 1, 22) -- "#1 PaperPilot · 50"
+raidBoss.text[2], raidBoss.overlay, raidBoss.group = 4, true, "front"
 local raidCard = slot(0.62, 0.42, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap a shield pad to join"
 raidCard.text[2], raidCard.overlay, raidCard.group = 3, true, "front"
 -- The rare-pull banner (#1186): a ticket that drops in at the top centre while anyone's rare
@@ -172,6 +173,18 @@ mgInvite.text[2] = 3
 local mgTangle = slot(0.94, 0.2, 0.5, 0.74, 0.5, 0.5, 24) -- "You win 2–1 · +18 · Silk"
 for _, s in { mgReply, mgResult, mgTutor, mgCatch, mgRing, mgInvite, mgTangle } do
 	s.overlay, s.group = true, "front"
+end
+-- Patchwork Climb (#1756 O4): the in-run edge HUD — the stage name, Falls chip and live
+-- stars top-left under the balances, the run clock over its par marker top-right beside
+-- the action stack, and the checkpoint pips in a top-centre strip. Front overlays: they
+-- draw only while a run is on, clear of the jump button and thumbstick.
+local obbyStage = slot(0.3, 0.115, 0.02, 0.19, 0, 0, 14) -- "Tower floor 12" + "Falls 3"
+obbyStage.text[2] = 2
+local obbyTimer = slot(0.3, 0.115, 0.98, 0.107, 1, 0, 12) -- "1:23.4" + "par 1:30"
+obbyTimer.text[2] = 2
+local obbyPips = slot(0.5, 0.06, 0.5, 0.025, 0.5, 0, 10) -- the 10 checkpoint pips
+for _, s in { obbyStage, obbyTimer, obbyPips } do
+	s.overlay, s.group, s.obby = true, "front", true
 end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
 local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles it"
@@ -295,6 +308,9 @@ return {
 	mgRing = mgRing,
 	mgInvite = mgInvite,
 	mgTangle = mgTangle,
+	obbyStage = obbyStage,
+	obbyTimer = obbyTimer,
+	obbyPips = obbyPips,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,
