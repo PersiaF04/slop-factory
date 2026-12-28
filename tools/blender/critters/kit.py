@@ -156,7 +156,12 @@ class Kit:
             o.rotation_euler = (Vector((0, 0, 1)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
             self.scene.collection.objects.link(o)
         r = self.scene.render
-        r.engine = "BLENDER_EEVEE"
+        # CRITTER_ENGINE=CYCLES renders on the CPU, for machines with no GPU (cloud lanes).
+        r.engine = os.environ.get("CRITTER_ENGINE", "BLENDER_EEVEE")
+        if r.engine == "CYCLES":
+            self.scene.cycles.device = "CPU"
+            self.scene.cycles.samples = 24
+            self.scene.cycles.use_denoising = True
         r.resolution_x = r.resolution_y = 900
         self.scene.view_settings.view_transform = "Standard"
 
