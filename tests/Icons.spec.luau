@@ -65,6 +65,17 @@ return function(t)
 		end
 	end)
 
+	t.test("each raid phase has its own medallion (RaidPhases.ORDER)", function()
+		local Phases = require("../templates/simulator/src/shared/RaidPhases")
+		local seen = {}
+		for _, phase in Phases.ORDER do
+			local icon = Icons.raid(phase)
+			t.expect(icon and not seen[icon], `{phase} wears its own art`)
+			seen[icon] = true
+		end
+		t.expect(not pcall(Icons.raid, "nope"), "an unknown phase errors")
+	end)
+
 	t.test("extent turns with the shape", function()
 		local ex, ey = Icons.extent({ x = 0.5, y = 0.5, w = 0.4, h = 0.1, r = 90, tone = "ink" })
 		t.expect(math.abs(ex - 0.05) < 1e-9 and math.abs(ey - 0.2) < 1e-9, "a quarter turn swaps")
