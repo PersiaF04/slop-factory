@@ -42,20 +42,15 @@ return function(t)
 		t.expect(b.Best.Text == "Best 1240" and b.Level.Text == "Level 4", "best and level")
 		t.expect(math.abs(b.Bar.Fill.Size.X.Scale - (1 - 150 / 175)) < 1e-4, "level fill")
 		local gold = roblox.Color3.fromHex(Card.GOLD)
-		local function tone(i: number): any
-			local art = b[`Star{i}`].Art
-			return art.Face.Spike1.Diamond.BackgroundColor3, art.Face.Hub.BackgroundColor3
-		end
 		t.expect(
-			b.Star1.Art.Edge.Spike1.Diamond.BackgroundColor3 == roblox.Color3.fromHex(Card.INK),
-			"ink rim"
+			b.Star1.Text == Card.TEXT.star and b.Star1.TextColor3 == gold,
+			"first star lit: gold glyph"
 		)
-		t.expect(b.Star1.Art.Face.Spike5 ~= nil, "five spikes make the star")
-		local s1, h1 = tone(1)
-		local s2 = tone(2)
-		local s3, h3 = tone(3)
-		t.expect(s1 == gold and h1 == gold and s2 == gold, "two stars lit gold")
-		t.expect(s3 ~= gold and h3 ~= gold, "third slot dim")
+		t.expect(b.Star2.Text == Card.TEXT.star, "second star lit")
+		t.expect(
+			b.Star3.Text == Card.TEXT.starOff and b.Star3.TextColor3 ~= gold,
+			"third slot is the outlined empty glyph"
+		)
 	end)
 	t.test("Play fires only while open; closed shows the countdown chip", function()
 		local card, taps, played = rig()
