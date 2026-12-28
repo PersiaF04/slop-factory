@@ -130,6 +130,10 @@ local defencePace = slot(0.24, 0.15, 0.98, 0.375, 1, 0, 12) -- "1×" + "Vote to 
 defencePace.tap = true
 -- And top-centre on boss waves only: the Sovereign walker's pooled HP bar.
 local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker" + fill
+-- Storm Breaker (#1830): the server-wide HP bar while the storm warns and fights, top
+-- centre beside the level chip.
+local stormBar = slot(0.5, 0.11, 0.5, 0.02, 0.5, 0, 30) -- "Storm 264/400 · Phase 2 · 1:12"
+stormBar.overlay, stormBar.group = true, "front" -- up only while the storm warns or fights
 -- The tutorial's hint pill (#1611): the afk banner's shape, lower middle, one short line.
 local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36) -- "Call the next wave early for Breeze"
 for _, s in { defenceLives, defenceWave, defenceNext, defencePace, defenceBoss, defenceTutor } do
@@ -152,7 +156,8 @@ local mgRing = slot(0.56, 0.14, 0.5, 0.03, 0.5, 0, 24) -- "0:12.4 · Ring 20/20 
 -- Tangle Duels (#1827 T3): the invite card mid-screen (name + tier + Accept/No thanks).
 local mgInvite = slot(0.6, 0.3, 0.5, 0.5, 0.5, 0.5, 26) -- "Sky Ace wants to duel"
 mgInvite.text[2] = 3
-for _, s in { mgReply, mgResult, mgTutor, mgRing, mgInvite } do
+local mgTangle = slot(0.94, 0.2, 0.5, 0.74, 0.5, 0.5, 24) -- "You win 2–1 · +18 · Silk"
+for _, s in { mgReply, mgResult, mgTutor, mgRing, mgInvite, mgTangle } do
 	s.overlay, s.group = true, "front"
 end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
@@ -263,12 +268,14 @@ return {
 	defenceNext = defenceNext,
 	defencePace = defencePace,
 	defenceBoss = defenceBoss,
+	stormBar = stormBar,
 	defenceTutor = defenceTutor,
 	mgReply = mgReply,
 	mgResult = mgResult,
 	mgTutor = mgTutor,
 	mgRing = mgRing,
 	mgInvite = mgInvite,
+	mgTangle = mgTangle,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,

@@ -175,6 +175,9 @@ local SPECS = {
 	DefenceDressing = require("./DefenceDressing.spec"),
 	DefenceKeys = require("./DefenceKeys.spec"),
 	MinigameSession = require("./MinigameSession.spec"),
+	ThemeColours = require("./ThemeColours.spec"),
+	RaceTrack = require("./RaceTrack.spec"),
+	RaceTracks = require("./RaceTracks.spec"),
 	DiveCourse = require("./DiveCourse.spec"),
 	StormBreaker = require("./StormBreaker.spec"),
 	TangleMatch = require("./TangleMatch.spec"),
@@ -183,6 +186,7 @@ local SPECS = {
 	UiRingHud = require("./UiRingHud.spec"),
 	UiTangleInvite = require("./UiTangleInvite.spec"),
 	UiTanglePill = require("./UiTanglePill.spec"),
+	UiTangleTrack = require("./UiTangleTrack.spec"),
 	UiDiveBand = require("./UiDiveBand.spec"),
 	UiDiveCombo = require("./UiDiveCombo.spec"),
 	DefenceForks = require("./DefenceForks.spec"),
@@ -565,6 +569,7 @@ local SPECS = {
 	UiCompassStrip = require("./UiCompassStrip.spec"),
 	Compliance = require("./Compliance.spec"),
 	UiDefenceUpgrade = require("./UiDefenceUpgrade.spec"),
+	UiStormBar = require("./UiStormBar.spec"),
 	StormView = require("./StormView.spec"),
 }
 

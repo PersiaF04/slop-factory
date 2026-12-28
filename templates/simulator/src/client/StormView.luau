@@ -7,6 +7,8 @@
 local StormView = {}
 
 StormView.SPOTS = 3 -- the most a phase carries (StormBreaker.PHASES[3].spots)
+StormView.RINGS = 4 -- at most this many telegraphs live at once
+StormView.FLASH = 0.35 -- seconds a landed strike flashes before it parks
 StormView.REACH = 5 -- studs: a tap this near a live spot counts as on it
 StormView.PARK = { 0, -400, 0 } -- where idle pool members wait (Vector3 once rbx is in)
 StormView.TEXT = table.freeze({ hop = "✦" }) -- the sparkle a hopping spot pops
@@ -47,13 +49,25 @@ function StormView.mount(d: Deps)
 				)
 				* r
 	end
-	local api, lastHop = { spots = spots, park = park }, {}
+	local rings = {} -- telegraph discs: a flat cylinder per live strike, sky till it lands
+	for i = 1, StormView.RINGS do
+		local p = rbx.Instance.new("Part")
+		p.Name, p.Shape = `Ring{i}`, rbx.Enum.PartType.Cylinder
+		p.Anchored, p.CanCollide, p.CastShadow = true, false, false
+		p.Material, p.Color = rbx.Enum.Material.SmoothPlastic, rbx.Color3.fromHex(tokens.skyDeep)
+		p.Position, p.Orientation, p.Parent = park, V3.new(0, 0, 90), d.into -- cylinder axis up
+		rings[i] = { part = p, at = -1 }
+	end
+	local api, lastHop = { spots = spots, rings = rings, park = park }, {}
 
-	-- The fight paint for `t` seconds in: spot markers on their hops.
+	-- The fight paint for `t` seconds in: spot markers on their hops, rings filling.
 	function api.step(t: number, phase: number, on: boolean)
 		if not on then
 			for _, s in spots do
 				s.Position = park
+			end
+			for _, r in rings do
+				r.part.Position, r.at = park, -1
 			end
 			return
 		end
@@ -70,6 +84,32 @@ function StormView.mount(d: Deps)
 		for i = p.spots + 1, StormView.SPOTS do -- a thinner phase parks the rest
 			spots[i].Position = park
 			lastHop[i] = nil
+		end
+		local live = 1 -- strikes due inside warn live; landed ones flash FLASH seconds
+		for k = 1, StormView.RINGS * 2 do -- a generous scan; only the pool's share shows
+			if live > StormView.RINGS then
+				break
+			end
+			local st = storm.strike(d.seed, phase, k, 0)
+			local warnAt = st.at - p.warn
+			if warnAt > t then
+				break -- strikes only come later; the list is sorted by `at`
+			end
+			if st.at + StormView.FLASH < t then
+				continue -- long landed
+			end
+			local r = rings[live]
+			live += 1
+			r.at = st.at
+			local grow = math.clamp((t - warnAt) / p.warn, 0, 1) -- fills over warn seconds
+			local landed = t >= st.at
+			local radius = if landed then st.radius else math.max(1, st.radius * grow)
+			r.part.Size = V3.new(0.3, radius * 2, radius * 2)
+			r.part.Position = d.plaza + V3.new(st.x, 0.5, st.z)
+			r.part.Color = rbx.Color3.fromHex(if landed then tokens.premium else tokens.skyDeep)
+		end
+		for i = live, StormView.RINGS do
+			rings[i].part.Position, rings[i].at = park, -1
 		end
 	end
 
