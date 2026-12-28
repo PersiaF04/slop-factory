@@ -88,7 +88,8 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		local r = math.max(size.X, size.Z) / 2 + 14
 		return d.X * d.X + d.Z * d.Z <= r * r and math.abs(d.Y) < 24
 	end
-	sync.OnClientEvent:Connect(function(state)
+	sync.OnClientEvent:Connect(function(wire)
+		local state = require(Sim.DefenceKeys).decode(wire, me)
 		session.near(inArena())
 		hud.render(state) -- draws this frame, including the held/lost line on done
 		session.see(state) -- then ends membership the snapshot reports over

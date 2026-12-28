@@ -4372,7 +4372,7 @@ require(script.ui.NotifyMe).mount({
 require(script.ui.OverheadTitles).mount({
 	rbx = { Instance = Instance, UDim2 = UDim2, Vector3 = Vector3, Color3 = Color3 },
 	players = Players,
-	theme = require(ReplicatedStorage.Simulator.Theme),
+	theme = require(ReplicatedStorage.Simulator.Theme).base, -- tokens, not the module
 	font = Enum.Font.FredokaOne,
 })
 local TopbarPlus: any = require(ReplicatedStorage.Vendor.TopbarPlus)
