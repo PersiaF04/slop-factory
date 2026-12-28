@@ -43,6 +43,7 @@ export type Deps = {
 	move: (player: Player, cframe: any) -> boolean, -- false without a character
 	places: { [string]: number? }, -- dune / afk place ids
 	teleport: (placeId: number, player: Player) -> (),
+	entered: ((player: Player, id: string) -> ())?, -- Tutorials.enter: a first entry (#1611)
 }
 
 function GoMinigame.new(deps: Deps)
@@ -72,6 +73,9 @@ function GoMinigame.new(deps: Deps)
 			return false, "no character"
 		end
 		last[player] = now
+		if deps.entered then
+			deps.entered(player, entry.id)
+		end
 		return true
 	end
 

@@ -1,7 +1,9 @@
 --!strict
 -- KitePaint (#1170): draws a kite, or the critters on its line, at one transparency, locally and
--- never sent. Parts take a LocalTransparencyModifier (it sits on top of their own transparency,
--- so a glass sail stays glassier); a Beam (the string) or Trail (the tail streamers) scales its
+-- never sent. Parts scale their own Transparency toward clear (a glass sail stays glassier) and
+-- get it back at 0. Not LocalTransparencyModifier: critters live in the character, and Roblox's
+-- camera rewrites that on every character part each frame, so Hide flickered (Persia, 12-28:
+-- "they disappear and reappear"). A Beam (the string) or Trail (the tail streamers) scales its
 -- own sequence toward clear and gets it back at 0; a rope or a name tag shows until fully hidden.
 -- client/KiteFade picks the transparency from shared/KiteView.
 --
@@ -25,9 +27,12 @@ function KitePaint.new(NumberSequence: any, NumberSequenceKeypoint: any): (any, 
 
 	-- `root` and everything under it at `alpha`: 0 as built .. 1 gone.
 	return function(root: any, alpha: number)
-		for _, d in root:GetDescendants() do
+		local all = root:GetDescendants()
+		table.insert(all, root) -- a critter with no art is the ball part itself
+		for _, d in all do
 			if d:IsA("BasePart") then
-				d.LocalTransparencyModifier = alpha
+				own[d] = own[d] or d.Transparency or 0
+				d.Transparency = own[d] + (1 - own[d]) * alpha
 			elseif d:IsA("Beam") or d:IsA("Trail") then
 				own[d] = own[d] or d.Transparency
 				d.Transparency = if alpha == 0 then own[d] else scaled(own[d], alpha)
