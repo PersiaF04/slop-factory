@@ -1,0 +1,70 @@
+-- StormBar spec (#1830 P3): warn counts down with one rumble, fight paints HP/notches/
+-- phase/clock/hits, calm and nil hide it all.
+local StormBreaker = require("../templates/simulator/src/shared/StormBreaker")
+local Theme = require("../templates/simulator/src/shared/Theme")
+local StormBar = require("../templates/simulator/src/client/ui/StormBar")
+local roblox = require("@lune/roblox") :: any
+
+local FIGHT_AT = StormBreaker.EVERY - StormBreaker.FIGHT
+local WARN_AT = FIGHT_AT - StormBreaker.WARN
+
+local function mountBar(shakes: { string })
+	return StormBar.mount({
+		rbx = roblox,
+		Theme = Theme,
+		tokens = Theme.base,
+		layer = roblox.Instance.new("Frame"),
+		Fit = { apply = function() end },
+		slot = {},
+		storm = StormBreaker,
+		fmt = function(n)
+			return tostring(n)
+		end,
+		juice = {
+			shake = function(kind)
+				table.insert(shakes, kind)
+			end,
+		},
+	})
+end
+
+return function(t)
+	t.test("warn counts down and rumbles once; calm and nil hide", function()
+		local shakes = {}
+		local api = mountBar(shakes)
+		api.render({ now = WARN_AT + 6 }) -- 24 s of warn left
+		local v = api.root
+		t.expect(v.Visible, "warn shows the bar")
+		t.expect(v.Card.Warn.Text == "Storm incoming 0:24", "warn: " .. v.Card.Warn.Text)
+		t.expect(not v.Card.Track.Visible and not v.Card.Hits.Visible, "no fight paint in warn")
+		t.expect(#shakes == 1 and shakes[1] == "boss", "one rumble")
+		api.render({ now = WARN_AT + 7 })
+		t.expect(#shakes == 1, "no second rumble while warn holds")
+		api.render({ now = 10 }) -- calm
+		t.expect(not v.Visible, "calm hides the bar")
+		api.render({ now = WARN_AT + 8 })
+		t.expect(#shakes == 2, "a new warn rumbles again")
+		api.render(nil)
+		t.expect(not v.Visible, "render(nil) hides it all")
+	end)
+
+	t.test("fight: fill, notches, phase, clock and the hits line", function()
+		local api = mountBar({})
+		local hp = { left = 560, max = StormBreaker.hp(4) } -- 1120: share .5 = phase 2
+		api.render({ now = FIGHT_AT + 12, hp = hp, hits = 34, crits = 9 })
+		local card = api.root.Card
+		t.expect(card.Track.Visible, "track shows in fight")
+		t.expect(
+			card.Title.Text == `Storm 560/{hp.max} · Phase 2 · 1:18`,
+			"title: " .. card.Title.Text
+		)
+		t.expect(card.Track.Fill.Size.X.Scale == 0.5, "fill: " .. card.Track.Fill.Size.X.Scale)
+		local n1, n2 = card.Track:FindFirstChild("Notch1"), card.Track:FindFirstChild("Notch2")
+		t.expect(
+			n1 and n2 and n1.Position.X.Scale > 0.66 and n2.Position.X.Scale > 0.33,
+			"phase notches at 2/3 and 1/3"
+		)
+		t.expect(card.Hits.Text == "Your hits 34 · crits 9", "hits: " .. card.Hits.Text)
+		t.expect(not card.Warn.Visible, "no warn paint in fight")
+	end)
+end
