@@ -232,6 +232,15 @@ Defence.TEXT = {
 	pace = "%d×",
 	vote = "Vote to skip",
 	voted = "Skip %d/%d",
+	-- The tutorial overlay's one-line steps (eight words or fewer, tested): the server's
+	-- `step` field picks one; a cloud lane refines the wording.
+	tutorial = {
+		place = "Tap a pad to build a tower",
+		watch = "Your critters defend the Anchor",
+		buy = "Breeze buys more from the tray",
+		go = "Call the next wave early for Breeze",
+		done = "Hold the seam, defender",
+	},
 }
 
 return Defence

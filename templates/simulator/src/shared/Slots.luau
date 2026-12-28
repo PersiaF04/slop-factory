@@ -121,7 +121,9 @@ local defencePace = slot(0.24, 0.15, 0.98, 0.375, 1, 0, 12) -- "1×" + "Vote to 
 defencePace.tap = true
 -- And top-centre on boss waves only: the Sovereign walker's pooled HP bar.
 local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker" + fill
-for _, s in { defenceLives, defenceWave, defenceNext, defencePace, defenceBoss } do
+-- The tutorial's hint pill (#1611): the afk banner's shape, lower middle, one short line.
+local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36) -- "Call the next wave early for Breeze"
+for _, s in { defenceLives, defenceWave, defenceNext, defencePace, defenceBoss, defenceTutor } do
 	s.overlay, s.group, s.defence = true, "front", true
 end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
@@ -228,6 +230,7 @@ return {
 	defenceNext = defenceNext,
 	defencePace = defencePace,
 	defenceBoss = defenceBoss,
+	defenceTutor = defenceTutor,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,

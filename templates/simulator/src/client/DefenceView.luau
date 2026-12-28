@@ -14,6 +14,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	local Theme: any, Slots, Defence, Rules =
 		require(Sim.Theme), require(Sim.Slots), require(Sim.Defence), require(Sim.Rules)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
+	local Layout, Tour = require(Sim.DefenceLayout), require(Sim.Tour)
 	local me = game:GetService("Players").LocalPlayer
 	local session = DefenceSession.new(me)
 	local join: RemoteEvent = remotes:WaitForChild("DefenceJoin") :: RemoteEvent
@@ -58,6 +59,71 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			return session.inRun()
 		end,
 	})
+	-- The tutorial overlay (redesign brief, 12-28): DefenceSync's `step` picks a line and
+	-- an arrow at the real control — a build pad (world, projected), the tray, or the GO.
+	local arena: Instance? = nil
+	local function arenaModel(): Model? -- the island, wherever the world lane built it
+		arena = arena or workspaceRoot:FindFirstChild("DefenceArena") :: Model?
+		return arena :: Model?
+	end
+	local function padPos(): Vector3? -- the build pad nearest the character
+		local model, rootPart =
+			arenaModel(), me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+		if not model or not rootPart then
+			return nil
+		end
+		local at = (rootPart :: BasePart).Position
+		local best, bestD = nil :: Vector3?, math.huge
+		local function nearer(p: Vector3)
+			local d2 = (p - at).Magnitude
+			if d2 < bestD then
+				best, bestD = p, d2
+			end
+		end
+		for _, inst in model:GetDescendants() do -- the world lane's named pads win
+			if inst:IsA("BasePart") and string.match(inst.Name, "^DefencePad%d+$") then
+				nearer(inst.Position)
+			end
+		end
+		if not best then -- else the layout contract's pads, plateau-local off the board's box
+			local cf, size = (model :: Model):GetBoundingBox()
+			for _, pad in Layout.PADS do
+				nearer(cf.Position + Vector3.new(pad.x, size.Y / 2, pad.z))
+			end
+		end
+		return best
+	end
+	local tutor = require(script.Parent.ui.DefenceTutor).mount({
+		rbx = env.rbx,
+		Theme = Theme,
+		tokens = Theme.base,
+		motion = env.motion,
+		phone = Device.read().smallScreen,
+		Fit = Fit,
+		slot = Slots.defenceTutor,
+		layer = env.layers.get("HUD"),
+		text = Defence.TEXT.tutorial,
+		place = Tour.place,
+		aim = {
+			go = hud.aim.go,
+			wave = hud.aim.wave,
+			tray = function() -- Part 4c's tower tray, once that lane lands it
+				return env.layers.get("HUD"):FindFirstChild("DefenceTray", true)
+			end,
+			pad = padPos,
+		},
+		project = function(pos: Vector3): (number, number, boolean)
+			local cam = workspace.CurrentCamera
+			if not cam then
+				return 0, 0, false
+			end
+			local p, on = cam:WorldToViewportPoint(pos)
+			return p.X, p.Y, on
+		end,
+		onFrame = function(fn: () -> ())
+			return game:GetService("RunService").RenderStepped:Connect(fn)
+		end,
+	})
 	-- The prompt ships Enabled=false (Part 3); enable ours wherever it streams in.
 	local function promptOn(inst: Instance)
 		if inst:IsA("ProximityPrompt") and inst.Name == "DefenceJoin" then
@@ -74,16 +140,15 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			session.hit()
 		end
 	end)
-	local arena: Instance? = nil
 	local function inArena(): boolean -- off the board (or its y band) ends the strip
-		arena = arena or workspaceRoot:FindFirstChild("DefenceArena") :: Model?
+		local model = arenaModel()
 		local rootPart = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-		if not arena or not rootPart then
+		if not model or not rootPart then
 			return true -- arena or character not streamed yet: don't flicker
 		end
 		-- The model's bounding box reads whatever arena is built, today's island or the
 		-- redesign's plateau: half its footprint plus a lip for the pad and ramp.
-		local cf, size = (arena :: Model):GetBoundingBox()
+		local cf, size = model:GetBoundingBox()
 		local d = (rootPart :: BasePart).Position - cf.Position
 		local r = math.max(size.X, size.Z) / 2 + 14
 		return d.X * d.X + d.Z * d.Z <= r * r and math.abs(d.Y) < 24
@@ -92,10 +157,12 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		session.near(inArena())
 		hud.render(state) -- draws this frame, including the held/lost line on done
 		session.see(state) -- then ends membership the snapshot reports over
+		tutor.render(state and state.step) -- the tutorial line + arrow for this frame
 	end)
 	me.CharacterAdded:Connect(function()
 		session.reset()
 		hud.render(nil)
+		tutor.render(nil)
 	end)
 	return hud
 end
