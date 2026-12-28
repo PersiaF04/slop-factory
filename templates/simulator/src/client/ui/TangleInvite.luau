@@ -74,7 +74,7 @@ function TangleInvite.mount(d: any)
 		Name = "Tier",
 		Size = UDim2.fromScale(0.3, 0.2),
 		Position = UDim2.fromScale(0.35, 0.5), -- device-check: ignore (rows inside the slot-placed card)
-	}, "premium")
+	}, "kraft")
 	local tierText = label(tierChip, { Name = "Text", Size = UDim2.fromScale(1, 1) })
 
 	local api: any = { card = card }
