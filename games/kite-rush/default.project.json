@@ -70,6 +70,7 @@
         "RaceTrack": { "$path": "../../templates/simulator/src/shared/RaceTrack.luau" },
         "RaceTracks": { "$path": "../../templates/simulator/src/shared/RaceTracks.luau" },
         "RaidHud": { "$path": "../../templates/simulator/src/shared/RaidHud.luau" },
+        "RaidPhases": { "$path": "../../templates/simulator/src/shared/RaidPhases.luau" },
         "RarityCues": { "$path": "../../templates/simulator/src/shared/RarityCues.luau" },
         "RebirthFold": { "$path": "../../templates/simulator/src/shared/RebirthFold.luau" },
         "RebirthPerks": { "$path": "../../templates/simulator/src/shared/RebirthPerks.luau" },
