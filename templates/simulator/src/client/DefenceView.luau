@@ -53,6 +53,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	local fx = require(script.Parent.DefenceFx).mount(env, {
 		rbx = env.rbx,
 		parent = workspaceRoot,
+		fx = env.fx,
 		layout = require(Sim.DefenceLayout),
 		towerSpec = Defence.TOWERS,
 		isBoss = Defence.isBoss,

@@ -3,6 +3,21 @@
 local Defence = require("../templates/simulator/src/shared/Defence")
 local DefenceFx = require("../templates/simulator/src/client/DefenceFx")
 local DefenceLayout = require("../templates/simulator/src/shared/DefenceLayout")
+local FxPool = require("../templates/simulator/src/client/ui/FxPool")
+
+-- The real FxPool on the fake rbx, motion on: its budget is what the feel layer spends.
+local function pool(rbx: any, lite: boolean?)
+	local on = function()
+		return true
+	end
+	local motion = {
+		enabled = on,
+		lite = function()
+			return lite == true
+		end,
+	}
+	return FxPool.new({ Instance = rbx.Instance, motion = motion })
+end
 
 local function fakeRbx()
 	local made = {}
@@ -100,8 +115,8 @@ return function(t)
 		local towers = {
 			spec = Defence.TOWERS,
 			list = {
-				{ seq = 1, towerId = "leaf_glider", dist = 40 }, -- range 14
-				{ seq = 2, towerId = "puff_sprite", dist = 20 }, -- range 7
+				{ seq = 1, towerId = "leaf_glider", dist = 40 }, -- range 28
+				{ seq = 2, towerId = "puff_sprite", dist = 20 }, -- range 16
 			},
 		}
 		local best = DefenceFx.shooter(towers, "main", 22)
@@ -110,7 +125,7 @@ return function(t)
 			DefenceFx.shooter(towers, "main", 44) == ({ towers.list[1] })[1],
 			"the glider's long arm"
 		)
-		t.expect(DefenceFx.shooter(towers, "main", 60) == nil, "nothing reaches")
+		t.expect(DefenceFx.shooter(towers, "main", 80) == nil, "nothing reaches")
 	end)
 
 	t.test("a render fires the pools: flash + shake on a boss hit, pop on a kill", function()
@@ -121,6 +136,7 @@ return function(t)
 		local fx = DefenceFx.mount({}, {
 			rbx = rbx,
 			parent = parent,
+			fx = pool(rbx),
 			layout = DefenceLayout,
 			towerSpec = Defence.TOWERS,
 			isBoss = Defence.isBoss,
@@ -135,6 +151,9 @@ return function(t)
 			end,
 			now = function()
 				return 100
+			end,
+			adornee = function(id)
+				return { drone = id }
 			end,
 			delay = function(_s: number, _fn: () -> ()) end,
 		})
@@ -158,7 +177,7 @@ return function(t)
 		t.expect(shakes[2] == 0.6, "a boss hit shakes 0.6")
 		local flashes = 0
 		for _, o in made do
-			if o.ClassName == "Highlight" and o.Enabled then
+			if o.ClassName == "Highlight" and o.Parent == parent and o.Adornee then
 				flashes += 1
 			end
 		end
@@ -175,6 +194,37 @@ return function(t)
 		t.expect(table.find(played, "kazooFanfare") ~= nil, "the kill sting sounded")
 	end)
 
+	t.test("hit flashes lease from FxPool: none under Lite, never past its budget", function()
+		for _, lite in { true, false } do
+			local rbx, made = fakeRbx()
+			local parent = rbx.Instance.new("Folder")
+			local fx = DefenceFx.mount({}, {
+				rbx = rbx,
+				parent = parent,
+				fx = pool(rbx, lite),
+				layout = DefenceLayout,
+				towerSpec = Defence.TOWERS,
+				adornee = function(id)
+					return { drone = id }
+				end,
+				delay = function(_s: number, _fn: () -> ()) end,
+			})
+			local before, after = {}, {}
+			for id = 1, 8 do
+				table.insert(before, { id = id, typeId = "walker", d = 4, hp = 9, maxHp = 9 })
+				table.insert(after, { id = id, typeId = "walker", d = 5, hp = 8, maxHp = 9 })
+			end
+			fx.render({ phase = "wave", lives = 20, wave = 1, enemies = before, towers = {} })
+			fx.render({ phase = "wave", lives = 20, wave = 1, enemies = after, towers = {} })
+			local lit = 0
+			for _, o in made do
+				lit += if o.ClassName == "Highlight" and o.Parent == parent then 1 else 0
+			end
+			local want = if lite then 0 else FxPool.BUDGET.highlight
+			t.expect(lit == want, `lite={lite}: {lit} flashes, want {want}`)
+		end
+	end)
+
 	t.test("the last two build seconds before a boss wave sound the warning once", function()
 		local rbx = fakeRbx()
 		local parent = rbx.Instance.new("Folder")
@@ -182,6 +232,7 @@ return function(t)
 		local fx = DefenceFx.mount({}, {
 			rbx = rbx,
 			parent = parent,
+			fx = pool(rbx),
 			layout = DefenceLayout,
 			towerSpec = Defence.TOWERS,
 			isBoss = Defence.isBoss,
