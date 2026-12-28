@@ -27,6 +27,7 @@ function AtlasLevelCard.new(d: any)
 	local hex, s = rbx.Color3.fromHex, UDim2.fromScale
 	local tokens, Atlas, fmt = d.tokens, d.Atlas, string.format
 	local font = d.Theme.font("heading", rbx.Font, rbx.Enum)
+	local gold = d.Theme.legible(tokens.premium, tokens.paper) -- premium gold, dark enough on paper
 	local abbr = d.abbreviate -- Rules.abbreviate; Roblox can't reach shared/ by relative require
 	local NAMES = {} -- d.list is shared/MinigameList: TEXT.rows maps a type id to its name
 	for _, r in d.list.TEXT.rows do
@@ -63,7 +64,7 @@ function AtlasLevelCard.new(d: any)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, 12) }, root)
 	local ribbon = label(root, "Ribbon", s(0.66, 0.02), s(0.22, 0.07), 18)
 	ribbon.BackgroundColor3, ribbon.BackgroundTransparency = hex(tokens.accent), 0
-	ribbon.Rotation, ribbon.TextColor3 = -4, hex("#ffffff")
+	ribbon.Rotation, ribbon.TextColor3 = -4, hex(tokens.chalk)
 	local medal =
 		new("Frame", { Name = "Medal", Position = s(0.06, 0.05), Size = s(0.17, 0.14) }, root)
 	local lv = label(root, "Lv", s(0.28, 0.04), s(0.4, 0.1), 30)
@@ -71,7 +72,7 @@ function AtlasLevelCard.new(d: any)
 	local goal = label(root, "Goal", s(0.06, 0.24), s(0.88, 0.12), 18)
 	goal.TextWrapped = true
 	local stars = label(root, "Stars", s(0.06, 0.38), s(0.5, 0.09), 30)
-	stars.TextColor3 = hex("#c98a1f")
+	stars.TextColor3 = hex(gold)
 	local barsLine = label(root, "Bars", s(0.06, 0.47), s(0.88, 0.06), 15)
 	local friends = new("Frame", {
 		Name = "Friends",
@@ -108,7 +109,7 @@ function AtlasLevelCard.new(d: any)
 		rows[i] = { frame = row, name = name, score = score }
 	end
 	local reward = label(root, "Reward", s(0.5, 0.84), s(0.44, 0.12), 20)
-	reward.TextColor3 = hex("#c98a1f")
+	reward.TextColor3 = hex(gold)
 	local play = new("TextButton", {
 		Name = "Play",
 		Position = s(0.06, 0.84),
@@ -117,7 +118,7 @@ function AtlasLevelCard.new(d: any)
 		Text = AtlasLevelCard.TEXT.play,
 		FontFace = font,
 		TextScaled = true,
-		TextColor3 = hex("#ffffff"),
+		TextColor3 = hex(tokens.chalk),
 	}, root)
 	new("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 22 }, play)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, play)

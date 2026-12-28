@@ -2,6 +2,7 @@
 -- medallion, every shape is cut from a Theme token that differs from its coin so it reads, and
 -- every rotated shape stays inside the round coin.
 local Config = require("../games/kite-rush/Config")
+local Defence = require("../templates/simulator/src/shared/Defence")
 local Icons = require("../templates/simulator/src/shared/Icons")
 local Theme = require("../templates/simulator/src/shared/Theme")
 
@@ -25,6 +26,17 @@ return function(t)
 			t.expect(not seen[Icons.currency(currency)], `{currency} is not a menu icon`)
 		end
 		t.expect(not pcall(Icons.menu, "nope"), "an unknown menu name errors")
+	end)
+
+	t.test("every drone typeId has its own icon, distinct and never the coin", function()
+		local seen = {}
+		for typeId in Defence.ENEMIES do
+			local icon = Icons.drone(typeId)
+			t.expect(icon ~= Icons.ART.coin, `{typeId} draws its own icon`)
+			t.expect(not seen[icon], `{typeId} is not another drone's art`)
+			seen[icon] = true
+		end
+		t.expect(Icons.drone("nope") == Icons.ART.coin, "an unknown typeId is a coin")
 	end)
 
 	t.test("every shape is a Theme token that differs from its medallion", function()

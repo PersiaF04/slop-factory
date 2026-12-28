@@ -10,14 +10,14 @@ DefenceUpgrade.TEXT = table.freeze({
 	lvl = "%s · Lv %d",
 	nums = "DPS %s → %s · Range %s → %s",
 	upgrade = "Upgrade · %s",
-	need = "Need %s more",
+	short = "Upgrade · %s\nNeed %s more",
 	aim = "Aim: %s",
 	modes = { first = "First", strongest = "Strongest", closest = "Closest" },
 	sell = "Sell · +%s",
 	sellAsk = "Sell for %s?",
 	yes = "Yes",
 	forkLock = "Forks open at Warden 2",
-	forkNums = "dps ×%s · range ×%s",
+	forkNums = "dps %s · range %s",
 	pick = "Pick",
 })
 
@@ -35,9 +35,10 @@ end
 function DefenceUpgrade.mount(d: any)
 	local rbx, Theme, tokens = d.rbx, d.Theme, d.tokens
 	local UDim2, Vector2, hex = rbx.UDim2, rbx.Vector2, rbx.Color3.fromHex
+	local UDim, E, AutoY = rbx.UDim.new, rbx.Enum, rbx.Enum.AutomaticSize.Y
+	local kraftText = hex(Theme.textOn(tokens, "kraft")) -- text on the violet sheet/peek fills
 	local Defence, Forks, fmt = d.defence, d.forks, string.format
 	local T, s = DefenceUpgrade.TEXT, UDim2.fromScale
-	local CREAM = "#f6dc9a" -- the house cream for tappable paper on white
 	local font = Theme.font("label", rbx.Font, rbx.Enum)
 	local function new(class: string, props: { [string]: any }, parent: any): any
 		local inst = rbx.Instance.new(class)
@@ -60,7 +61,7 @@ function DefenceUpgrade.mount(d: any)
 		local b = typ(new("TextButton", props, parent), 18)
 		b.AutoButtonColor = false
 		new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, b)
-		new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, b)
+		new("UICorner", { CornerRadius = UDim(0, Theme.radius.small) }, b)
 		new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, b) -- the touch floor
 		return b
 	end
@@ -73,69 +74,84 @@ function DefenceUpgrade.mount(d: any)
 		d.Fit.apply(root, d.slot)
 	end
 	local rest = root.Position
-	local card
-	for i, tone in { "ink", "paper" } do -- a dark drop under the paper, as every card
-		card = new("Frame", {
-			Name = if i == 2 then "Card" else "Drop",
-			Size = s(1, 1),
-			Position = UDim2.fromOffset(0, if i == 1 then 4 else 0), -- device-check: ignore (the sheet's drop)
-			BackgroundColor3 = hex(tokens[tone]),
-			Active = true,
-		}, root)
-		new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.large) }, card)
-		if i == 2 then
-			new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, card)
-		end
-	end
-	local medal = new("Frame", {
-		Name = "Medal",
-		Position = s(0.04, 0.05),
-		Size = s(0.15, 0.15),
-		BackgroundColor3 = hex(tokens.paper),
+	-- The card hugs its rows: AutomaticSize Y over a list layout, bottom-anchored; the drop tracks it.
+	local wrap = new("Frame", { Name = "Wrap", Size = UDim2.new(1, 0, 0, 0) }, root)
+	wrap.AnchorPoint, wrap.Position = Vector2.new(0, 1), s(0, 1)
+	wrap.AutomaticSize, wrap.BackgroundTransparency = AutoY, 1
+	local drop = new("Frame", { Name = "Drop", Size = s(1, 1) }, wrap)
+	drop.Position = UDim2.fromOffset(0, 4) -- device-check: ignore (the sheet's drop)
+	drop.BackgroundColor3, drop.Active = hex(tokens.ink), true
+	new("UICorner", { CornerRadius = UDim(0, Theme.radius.large) }, drop)
+	local card = new("Frame", { Name = "Card", Size = UDim2.new(1, 0, 0, 0) }, wrap)
+	card.AutomaticSize, card.BackgroundColor3, card.Active = AutoY, hex(tokens.paper), true
+	new("UICorner", { CornerRadius = UDim(0, Theme.radius.large) }, card)
+	new("UIStroke", { Color = hex(tokens.ink), Thickness = Theme.stroke.regular }, card)
+	new("UIPadding", {
+		PaddingTop = UDim(0, 10),
+		PaddingBottom = UDim(0, 10),
+		PaddingLeft = UDim(0, 12),
+		PaddingRight = UDim(0, 12),
 	}, card)
-	new("UICorner", { CornerRadius = rbx.UDim.new(0.5, 0) }, medal)
+	new("UIListLayout", { Padding = UDim(0, 6), SortOrder = E.SortOrder.LayoutOrder }, card)
+	local head =
+		new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 56), LayoutOrder = 1 }, card)
+	head.BackgroundTransparency = 1
+	local medal = new("Frame", { Name = "Medal", Size = UDim2.new(0.14, 0, 0.9, 0) }, head)
+	medal.BackgroundColor3 = hex(tokens.paper)
+	new("UICorner", { CornerRadius = UDim(0.5, 0) }, medal)
 	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, medal)
-	local name = label({ Name = "Name", Position = s(0.22, 0.05), Size = s(0.44, 0.1) }, card, 20)
-	local forkTag = label({
-		Name = "Fork",
-		Position = s(0.22, 0.15),
-		Size = s(0.44, 0.07),
-		TextColor3 = hex(tokens.accent),
-	}, card, 14)
-	local chip = button({
-		Name = "Mode",
-		Position = s(0.7, 0.06),
-		Size = s(0.26, 0.11),
-		BackgroundColor3 = hex(CREAM),
-	}, card)
-	local nums = label({ Name = "Nums", Position = s(0.06, 0.24), Size = s(0.88, 0.08) }, card, 16)
-	local upgrade = button({
-		Name = "Upgrade",
-		Position = s(0.06, 0.42),
-		Size = s(0.88, 0.16),
-		BackgroundColor3 = hex(tokens.buy),
-		TextColor3 = hex(tokens.chalk),
-	}, card)
+	new("UIAspectRatioConstraint", { AspectRatio = 1 }, medal)
+	local name = label({ Name = "Name", Position = s(0.17, 0.02), Size = s(0.5, 0.42) }, head, 20)
+	local forkTag =
+		label({ Name = "Fork", Position = s(0.17, 0.5), Size = s(0.32, 0.46) }, head, 14)
+	forkTag.BackgroundTransparency, forkTag.BackgroundColor3, forkTag.Visible =
+		0, hex(tokens.kraft), false
+	forkTag.TextColor3 = kraftText
+	new("UICorner", { CornerRadius = UDim(0.5, 0) }, forkTag)
+	new("UIStroke", { Color = hex(tokens.ink), Thickness = 1.5 }, forkTag)
+	local chip = button({ Name = "Mode", Position = s(0.68, 0.08), Size = s(0.32, 0.84) }, head)
+	chip.BackgroundColor3, chip.TextColor3 = hex(tokens.kraft), kraftText
+	local nums = label({ Name = "Nums", Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 2 }, card, 16)
+	local upgrade =
+		button({ Name = "Upgrade", Size = UDim2.new(1, 0, 0, 52), LayoutOrder = 3 }, card)
+	upgrade.BackgroundColor3, upgrade.TextColor3 = hex(tokens.buy), hex(tokens.chalk)
 
-	-- Fork pick at FORK_LEVEL: two cards side by side, or one locked card under Warden.
+	-- Fork pick at FORK_LEVEL: two cards side by side in a row, or one locked card under Warden.
+	local forkRow = new("Frame", {
+		Name = "ForkRow",
+		Size = UDim2.new(1, 0, 0, 120),
+		LayoutOrder = 4,
+		BackgroundTransparency = 1,
+		Visible = false,
+	}, card)
 	local function forkCard(i: number): any
 		local f = button({
 			Name = `Fork{i}`,
-			Position = s(0.06 + (i - 1) * 0.45, 0.4),
-			Size = s(0.43, 0.32),
-			BackgroundColor3 = hex(CREAM),
+			Position = s((i - 1) * 0.51, 0),
+			Size = s(0.49, 1),
+			BackgroundColor3 = hex(tokens.kraft),
 			Visible = false,
 			Text = "",
-		}, card)
-		label({ Name = "Title", Position = s(0.06, 0.06), Size = s(0.88, 0.2) }, f, 15)
+		}, forkRow)
+		label({
+			Name = "Title",
+			Position = s(0.06, 0.06),
+			Size = s(0.88, 0.2),
+			TextColor3 = kraftText,
+		}, f, 15)
 		label({
 			Name = "Nums",
 			Position = s(0.06, 0.28),
 			Size = s(0.88, 0.18),
-			TextColor3 = hex(tokens.accent),
+			RichText = true,
+			TextColor3 = kraftText,
 		}, f, 14)
-		local blurb =
-			label({ Name = "Blurb", Position = s(0.06, 0.46), Size = s(0.88, 0.32) }, f, 14)
+		local blurb = label({
+			Name = "Blurb",
+			Position = s(0.06, 0.46),
+			Size = s(0.88, 0.32),
+			TextColor3 = kraftText,
+		}, f, 14)
 		blurb.TextWrapped, blurb.TextYAlignment = true, rbx.Enum.TextYAlignment.Top
 		local pick = typ(
 			new("TextLabel", {
@@ -155,37 +171,31 @@ function DefenceUpgrade.mount(d: any)
 	local forks, forkIds = { forkCard(1), forkCard(2) }, {} :: { string }
 	local lock = button({
 		Name = "ForkLock",
-		Position = s(0.06, 0.42),
-		Size = s(0.88, 0.16),
-		BackgroundColor3 = hex("#8c9aa8"),
+		Size = UDim2.new(1, 0, 0, 52),
+		LayoutOrder = 4,
+		BackgroundColor3 = hex(tokens.ink),
+		BackgroundTransparency = 0.35, -- dimmed ink: a locked action
 		TextColor3 = hex(tokens.chalk),
 		Text = T.forkLock,
 		Visible = false,
 		Active = false,
 	}, card)
-	local sell = button({
-		Name = "Sell",
-		Position = s(0.06, 0.8),
-		Size = s(0.36, 0.13),
-		BackgroundColor3 = hex(CREAM),
-	}, card)
-	local ask = label({
-		Name = "SellAsk",
-		Position = s(0.46, 0.8),
-		Size = s(0.3, 0.13),
-		Visible = false,
-		TextXAlignment = rbx.Enum.TextXAlignment.Right,
-	}, card, 14)
-	local yes = button({
-		Name = "SellYes",
-		Position = s(0.8, 0.8),
-		Size = s(0.14, 0.13),
-		BackgroundColor3 = hex(tokens.close),
-		TextColor3 = hex(tokens.chalk),
-		Text = T.yes,
-		Visible = false,
-	}, card)
+	local foot =
+		new("Frame", { Name = "Foot", Size = UDim2.new(1, 0, 0, 48), LayoutOrder = 6 }, card)
+	foot.BackgroundTransparency = 1
+	local sell = button({ Name = "Sell", Size = s(0.38, 1) }, foot)
+	sell.BackgroundColor3, sell.TextColor3 = hex(tokens.kraft), kraftText
+	local ask = label({ Name = "SellAsk", Position = s(0.4, 0), Size = s(0.42, 1) }, foot, 14)
+	ask.Visible, ask.TextXAlignment = false, E.TextXAlignment.Right
+	local yes = button({ Name = "SellYes", Position = s(0.84, 0), Size = s(0.16, 1) }, foot)
+	yes.BackgroundColor3, yes.TextColor3 = hex(tokens.close), hex(tokens.chalk)
+	yes.Text, yes.Visible = T.yes, false
 	local api, st, artOf = { root = root }, nil :: any, nil :: any
+	local function mult(v: number): string -- ×N, accent when the fork raises it
+		return if v > 1
+			then fmt('<font color="%s">×%s</font>', tokens.accent, num(v))
+			else "×" .. num(v)
+	end
 	local function slide(away: boolean)
 		local hidden = UDim2.new(rest.X.Scale, rest.X.Offset, 1, 80) -- below the screen edge
 		if not d.motion then
@@ -274,10 +284,12 @@ function DefenceUpgrade.mount(d: any)
 		local cost = Defence.upgradeCost(state.towerId, lvl)
 		local short = (state.breeze or 0) < cost
 		upgrade.Text = if short
-			then fmt(T.need, num(cost - (state.breeze or 0)))
+			then fmt(T.short, num(cost), num(cost - (state.breeze or 0)))
 			else fmt(T.upgrade, num(cost))
-		upgrade.BackgroundColor3 = hex(if short then "#8c9aa8" else tokens.buy) -- the house grey for a disabled action
-		upgrade.Visible, lock.Visible = not open and not blocked, blocked
+		upgrade.BackgroundColor3 = hex(if short then tokens.ink else tokens.buy)
+		upgrade.BackgroundTransparency = if short then 0.35 else 0 -- dimmed ink for a disabled action
+		upgrade.TextColor3 = hex(if short then tokens.ink else tokens.chalk) -- ink reads on the grey
+		upgrade.Visible, lock.Visible, forkRow.Visible = not open and not blocked, blocked, open
 		if open then
 			local ids = {}
 			for id in Forks.FORKS[state.towerId] or {} do
@@ -293,13 +305,11 @@ function DefenceUpgrade.mount(d: any)
 					f.Blurb.Text = txt[2]
 					f.Nums.Text = fmt(
 						T.forkNums,
-						num(forked(Forks.FORKS[state.towerId][id], "dps")),
-						num(forked(Forks.FORKS[state.towerId][id], "range"))
+						mult(forked(Forks.FORKS[state.towerId][id], "dps")),
+						mult(forked(Forks.FORKS[state.towerId][id], "range"))
 					)
 				end
 			end
-		else
-			forks[1].Visible, forks[2].Visible = false, false
 		end
 		sell.Text = fmt(T.sell, num(Forks.refund(state.spent or 0)))
 		if d.icon and artOf ~= state.towerId then
