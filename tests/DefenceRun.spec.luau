@@ -246,14 +246,31 @@ return function(t)
 		local api, run = make()
 		api.join(ana)
 		run.breeze[ana] = 1e9
-		-- the hill's south edge stands over the covered leg, so the path rule lifts there
-		t.expect(api.placeAt(ana, "leaf_glider", 0, -24, 1, 0), "the hill over the tunnel")
+		-- the hill's south-west edge stands over the covered leg, so the path rule lifts
+		t.expect(api.placeAt(ana, "leaf_glider", -30, -20, 1, 0), "the hill over the tunnel")
 		t.expect(run.towers[1].h == 12, "on the hill")
 		run.phase, run.wave = "wave", 2
-		local id = api.spawn("plated", 702) -- at (-28, -10): 31 studs off, past the flat 28
+		local id = api.spawn("plated", 670) -- at (-60, -10): 32 studs off, past the flat 28
+		run.enemies[id].speed = 0 -- held: the bonus, not the march, is what's tested
 		local hp = run.enemies[id].hp
 		api.tick(0.2)
 		t.expect(run.enemies[id].hp < hp, "the ledge's +20% reached it")
+	end)
+	t.test("a covered drone is untargetable until it leaves the tunnel", function()
+		local api, run = make()
+		api.join(ana)
+		run.breeze[ana] = 1e9
+		t.expect(api.placeAt(ana, "leaf_glider", 52, -4, 1, 0), "by the tunnel mouth")
+		run.phase, run.wave = "wave", 2
+		local id = api.spawn("plated", 758) -- under the hill's mouth, 25 studs off
+		local drone = run.enemies[id]
+		drone.speed = 0 -- held in place so the flag, not the march, is what's tested
+		local hp = drone.hp
+		api.tick(0.2)
+		t.expect(drone.hp == hp, "covered: the volley can't see it")
+		drone.d = 776 -- out the far side, 12 studs off
+		api.tick(1) -- past the volley cooldown
+		t.expect(drone.hp < hp, "struck once clear")
 	end)
 	t.test("a drone under the hill carries its tunnel flag", function()
 		local api, run = make()

@@ -425,8 +425,9 @@ function DefenceRun.new(deps: Deps)
 			local reach = table.clone(stats)
 			reach.range *= DefenceMaps.rangeBonus(tower.h or 0)
 			for _, enemy in run.enemies do
+				-- a covered drone is untargetable: the hill's bulk hides it until it clears
 				local off = apart(enemy, tower)
-				if off <= reach.range then
+				if not enemy.tunnel and off <= reach.range then
 					enemy.dist = off -- Defence.hits reads dist/fromTarget on the drone itself
 					table.insert(pack, enemy)
 				end
