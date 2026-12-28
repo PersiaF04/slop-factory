@@ -14,10 +14,7 @@ local DefenceLayout = if game
 
 local DefenceRun = {}
 
-local LENGTH = {}
-for route in DefenceLayout.ROUTES do
-	LENGTH[route] = DefenceLayout.length(route)
-end
+local LENGTH = { main = DefenceLayout.length("main"), branch = DefenceLayout.length("branch") }
 
 -- The route a wave's `n`th spawn walks: main, then from BRANCH_WAVE on every other one
 -- takes the branch.
