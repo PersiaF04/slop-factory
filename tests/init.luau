@@ -190,6 +190,7 @@ local SPECS = {
 	UiTanglePill = require("./UiTanglePill.spec"),
 	UiTangleTrack = require("./UiTangleTrack.spec"),
 	UiDiveBand = require("./UiDiveBand.spec"),
+	UiDiveCombo = require("./UiDiveCombo.spec"),
 	DefenceForks = require("./DefenceForks.spec"),
 	CrossRequire = require("./CrossRequire.spec"),
 	Starfall = require("./Starfall.spec"),
