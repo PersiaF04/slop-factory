@@ -4,7 +4,7 @@ local Hud = require("../templates/simulator/src/shared/RaidHud")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local hex = roblox.Color3.fromHex
 
-local function mount()
+local function mount(angle: (() -> number)?)
 	local motion = require("../templates/simulator/src/client/ui/Motion").new({
 		TweenInfo = { new = function() end },
 		Enum = roblox.Enum,
@@ -18,6 +18,7 @@ local function mount()
 	d.Fit, d.slot, d.layer, d.phone =
 		{ apply = function() end }, {}, roblox.Instance.new("Frame"), true
 	d.phases = require("../templates/simulator/src/shared/RaidPhases")
+	d.angle = angle
 	return require("../templates/simulator/src/client/ui/RaidBar").mount(d), d.layer.RaidBar, d
 end
 
@@ -149,5 +150,50 @@ return function(t)
 				t.expect(not g.Visible, "the seams belong to the shields")
 			end
 		end
+	end)
+
+	t.test("the edge arc warns only in the sweep's last second, on the beam's side", function()
+		local a = 40
+		local bar, root, d = mount(function()
+			return a
+		end)
+		local function gears(t_: number)
+			bar.set({
+				phase = "on",
+				left = 60,
+				total = 11,
+				step = "gears",
+				players = 4,
+				stepT = t_,
+				gears = { loaded = { 0, 0, 0 } },
+			})
+		end
+		gears(0) -- beams at 0 and 180 deg; beam 1 reaches 40 deg one second out
+		local left, right = d.layer.BeamArcleft, d.layer.BeamArcright
+		t.expect(left.Visible and not right.Visible, "the beam sweeps in from the left rim")
+		a = 0
+		gears(0)
+		t.expect(not left.Visible and not right.Visible, "inside the beam already: too late")
+		a = 90
+		gears(0)
+		t.expect(not left.Visible, "no beam reaches 90 deg within a second")
+		bar.set({ -- a server-published bearing beats the client's computed one
+			phase = "on",
+			left = 60,
+			total = 11,
+			step = "gears",
+			players = 4,
+			angle = 40,
+			stepT = 0,
+			gears = { loaded = { 0, 0, 0 } },
+		})
+		t.expect(left.Visible, "state.angle is used when the server sends it")
+		bar.set({ phase = "on", left = 60, total = 11, step = "core", players = 4 })
+		t.expect(not left.Visible, "the arcs are a gears-thing")
+		a = nil :: any -- no bearing (off the deck): nothing warns
+		gears(0)
+		t.expect(not left.Visible and not right.Visible, "no bearing, no arc")
+		bar.set(nil)
+		t.expect(not left.Visible and not right.Visible and not root.Visible, "nil hides all")
 	end)
 end
