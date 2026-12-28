@@ -27,7 +27,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	for i, p in RaceTracks[1].points do
 		track[i] = origin * Vector3.new(p.x, p.y, p.z)
 	end
-	local armed, live = false, false
+	local armed, live, wantArm = false, false, false
 	-- While armed the tube ride crosses altitude bands — ZoneTransition's position read
 	-- yields nil so no zone card plays mid-run (#1902 round 4).
 	_env.raceFlying = function()
@@ -36,6 +36,25 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	local yaw, pitch = 0, 0
 	local pos: Vector3?, base: CFrame? = nil, nil
 	local held = { left = 0, right = 0, up = 0, down = 0 }
+	-- The leash (#1902 round 5): world-space spline points for offSpline, and the
+	-- checkpoint spots a tripped leash returns to (the sync's `next` says which is last).
+	local trackP = table.clone(RaceTracks[1])
+	trackP.points = {}
+	local cps: { Vector3 } = {}
+	for i, w in track do
+		trackP.points[i] = { x = w.X, y = w.Y, z = w.Z }
+	end
+	for k = 1, S.CHECKPOINTS do
+		local c = S.checkpoint(RaceTracks[1], k)
+		cps[k] = origin * Vector3.new(c.x, c.y, c.z)
+	end
+	local offFor, lastCp = 0, 1
+	-- Park at the mouth aimed past ring 1 — set at arm and re-asserted on the first
+	-- racing sync, so nothing that moved pos during the count strands the run (#1902 R5).
+	local function park()
+		pos, base = track[1], CFrame.lookAt(track[1], track[2])
+		yaw, pitch, offFor = 0, 0, 0
+	end
 	local function rootPart(): BasePart?
 		local character = player.Character
 		return character and character:FindFirstChild("HumanoidRootPart") :: BasePart
@@ -85,17 +104,25 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			end
 		end
 	end
+	-- Arm only once the character AND the camera exist (#1902 round 5): a count sync can
+	-- land while the rig is still streaming, and arming then parks a ghost. wantArm makes
+	-- the frame loop retry every frame until both are ready.
 	local function arm()
+		if armed then
+			return
+		end
 		local root = rootPart()
-		if not armed and root then
+		if root and workspace.CurrentCamera then
 			root.Anchored = true -- lock before the calls below; the kite carries you
-			armed, yaw, pitch = true, 0, 0
-			local v1, v2 = track[1], track[2] -- the tube's mouth, aimed at the next ring
-			pos, base = v1, CFrame.lookAt(v1, v2)
+			armed = true
+			park()
 			steer(true)
+		else
+			wantArm = true
 		end
 	end
 	local function disarm()
+		wantArm = false
 		if not armed then
 			return
 		end
@@ -113,7 +140,13 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		end
 		if state.phase == "count" or state.phase == "racing" then
 			arm()
+			-- The first racing sync re-asserts the park: a late arm or a mid-count
+			-- respawn can't strand the run starting off the line (#1902 round 5).
+			if state.phase == "racing" and not live then
+				park()
+			end
 			live = state.phase == "racing" -- frozen at the line until the flag drops
+			lastCp = math.max((state.next or 2) - 1, 1) -- `next` is the ring to pass
 		else
 			disarm()
 		end
@@ -134,6 +167,9 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		pitch = math.clamp(pitch, -RaceFly.PITCH_MAX, RaceFly.PITCH_MAX)
 	end)
 	RunService.RenderStepped:Connect(function(dt)
+		if wantArm then
+			arm() -- the rig or camera may have streamed in since the count sync (#1902 R5)
+		end
 		local root, character = rootPart(), player.Character
 		if armed and root and character and pos and base then
 			-- Bind the guarded values to locals: a call below would drop the guard's type.
@@ -148,6 +184,21 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			if live then
 				at += d * S.SPEED * (player:GetAttribute("RaceSpeed") or 1) * dt
 				pos = at
+				-- The leash: more than 2 tube radii off the centreline for 1.5 s snaps
+				-- back to the last checkpoint — no drifting to the world's edge (#1902 R5).
+				local off = S.offSpline(trackP, { x = at.X, y = at.Y, z = at.Z }, 48)
+				if off > RaceTracks[1].radius * 2 then
+					offFor += dt
+					if offFor > 1.5 then
+						local cp = cps[lastCp]
+						base = CFrame.lookAt(cp, cps[lastCp % S.CHECKPOINTS + 1])
+						pos, offFor = cp, 0
+						at, face = cp, base :: CFrame
+						d = (face :: CFrame).LookVector -- face down-tube from the checkpoint
+					end
+				else
+					offFor = 0
+				end
 			end
 			anchor.Anchored = true -- a respawn's new root would otherwise drop
 			rig:PivotTo(CFrame.lookAt(at, at + d))

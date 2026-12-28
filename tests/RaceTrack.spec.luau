@@ -105,4 +105,19 @@ return function(t)
 			end
 		end
 	)
+
+	t.test("cap bounds the run and offSpline measures off the centreline (#1902 R5)", function()
+		t.expect(R.cap(SQUARE) == 60, "a tiny track's cap floors at a minute")
+		local big = {
+			id = "big",
+			name = "Big",
+			unlock = 1,
+			radius = 18,
+			points = { p(0, 40, 0), p(250, 40, 0), p(250, 40, 250), p(0, 40, 250) },
+		}
+		t.expect(R.cap(big) > 100, `the cap scales with the lap ({R.cap(big)})`)
+		t.expect(R.offSpline(SQUARE, p(0, 40, 0)) < 1e-6, "on the line reads zero")
+		t.expect(math.abs(R.offSpline(SQUARE, p(0, 50, 0)) - 10) < 0.5, "ten studs up reads ten")
+		t.expect(R.offSpline(SQUARE, p(500, 40, 500)) > 400, "far away reads far")
+	end)
 end

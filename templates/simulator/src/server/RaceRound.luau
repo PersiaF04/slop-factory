@@ -47,14 +47,16 @@ function RaceRound.new(deps: any)
 		return true
 	end
 
-	-- A finisher (or a straggler at timeout): deps.finish makes the card and pays.
-	local function result(player: any, now: number)
+	-- A finisher (or a straggler at the cap): deps.finish makes the card and pays;
+	-- `dnf` marks a capped-out run so the card and the ghost treat it honestly.
+	local function result(player: any, now: number, dnf: boolean?)
 		local r = field.loop.racer(player)
 		deps.sync({ [player] = true }, field, "result", {
 			result = deps.finish(player, {
 				place = field.loop.place(player),
 				time = now - t0,
 				rings = r and r.rings or 0,
+				dnf = dnf or nil,
 			}),
 		})
 		deps.speed(player, 1)
@@ -82,6 +84,9 @@ function RaceRound.new(deps: any)
 			return
 		end
 		local loop = field.loop
+		-- The cap is the track's own fair-run bound, not a fixed wall-clock: an
+		-- unfinished racer past it DNFs (#1902 round 5 — racing ran for minutes).
+		local cap = if deps.track then deps.S.cap(deps.track) else RaceRound.TIMEOUT
 		for _, id in field.racers do
 			local r = loop.racer(id)
 			if r and not r.place then
@@ -117,9 +122,10 @@ function RaceRound.new(deps: any)
 				end
 			end
 		end
-		if seats == 0 or now - t0 > RaceRound.TIMEOUT then
+		if seats == 0 or now - t0 > cap then
+			local over = now - t0 > cap
 			for player in lobby do
-				result(player, now)
+				result(player, now, over)
 			end
 			phase, field = "idle", nil
 			from, drafted = {}, {}

@@ -8,7 +8,7 @@ local RaceTracks = require("../templates/simulator/src/shared/RaceTracks")
 
 local S, track = RaceTrack, RaceTracks[1]
 
-local function rig()
+local function rig(stalled: { [any]: boolean }?)
 	local pushes, speeds, finishes, events, box, lastPos = {}, {}, {}, {}, {}, nil
 	local round = RaceRound.new({
 		S = S,
@@ -52,7 +52,10 @@ local function rig()
 			box.field = { loop = loop, racers = racers }
 			return box.field
 		end,
-		pos = function(_, r)
+		pos = function(id, r)
+			if stalled and stalled[id] then
+				return nil -- a straggler reports no position (#1902 R5: the cap's DNF)
+			end
 			if r.bot then
 				return lastPos -- the ghost bunches on the player: drafting stays in reach
 			end
@@ -114,5 +117,16 @@ return function(t)
 			toldFinish = toldFinish or e == "finish"
 		end
 		t.expect(finishes.new and toldFinish, "the line reports finish and cards")
+	end)
+
+	t.test("an unfinished racer past the track's cap cards as a DNF (#1902 R5)", function()
+		t.expect(S.cap(track) < RaceRound.TIMEOUT, "the cap is the track's bound, not 300 s")
+		local round, _, _, finishes = rig({ still = true })
+		round.ready("still", 0)
+		round.tick(RaceRound.FILL, 0.1) -- the lobby closes, the count starts
+		local go = RaceRound.FILL + RaceRound.COUNT
+		round.tick(go, 0.1) -- the flag drops
+		round.tick(go + S.cap(track) + 1, 0.1) -- the cap lands
+		t.expect(finishes.still and finishes.still.dnf == true, "the cap DNFs the straggler")
 	end)
 end

@@ -2353,11 +2353,14 @@ end);
 			end,
 			finish = function(player, run) -- ghost gap, gems by place, and the card fields
 				tutorials.finish(player, "race") -- finishing a race flags its guided run
-				local gap = RaceGhost.write(saves.get(player), track.id, run.time)
+				-- A capped-out run never writes the track's best (#1902 R5: the cap's DNF).
+				local gap = if run.dnf
+					then nil
+					else RaceGhost.write(saves.get(player), track.id, run.time)
 				local missed = RaceTrack.CHECKPOINTS * RaceTrack.LAPS - run.rings
 				_minigameHub.finish(player, "race", {
 					score = RaceRound.RACERS + 1 - run.place,
-					outcome = if run.place == 1 then "win" else "loss",
+					outcome = if run.dnf then "dnf" elseif run.place == 1 then "win" else "loss",
 					rewards = if prizes.prizes[run.place]
 						then {
 							{ currency = prizes.currency, amount = prizes.prizes[run.place] },
@@ -2368,7 +2371,10 @@ end);
 					place = run.place,
 					time = run.time,
 					gap = gap,
-					tip = if missed > 0 then missed .. " rings missed" else "",
+					tip = if run.dnf
+						then "ran out of time"
+						elseif missed > 0 then missed .. " rings missed"
+						else "",
 				}
 			end,
 		})
