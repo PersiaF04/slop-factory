@@ -73,14 +73,14 @@ local raceLine = slot(0.56, 0.06, 0.5, 0.7, 0.5, 0, 24) -- "#2 of 5 · 640/1500"
 -- the measured lines beneath it.
 local toast = slot(0.6, 0.12, 0.5, 0.21, 0.5, 0, 26)
 toast.text[2], toast.overlay, toast.group = 2, true, "front"
--- The Patchwork raid HUD (#1189, #1756 A3): the Sovereign's phase card (the three steps, name
--- and clock, health bar, a 2x2 party grid) under the goal line between the side columns, and
--- the victory / defeat card centred. Both only show around a raid, so they draw over the HUD
--- as front overlays.
-local raidBoss = slot(0.5, 0.24, 0.5, 0.8, 0.5, 1, 22) -- "#1 PaperPilot · 50"
+-- The Patchwork raid HUD (#1189, #1756 A3): the Iron Sovereign's phase card (the three steps,
+-- name and clock, the phase's progress, a 2x2 party grid) under the goal line between the
+-- side columns, and the victory / defeat card with its MVP rows centred. Both only show
+-- around a raid, so they draw over the HUD as front overlays.
+local raidBoss = slot(0.5, 0.24, 0.5, 0.8, 0.5, 1, 24) -- "Dive through the rings!"
 raidBoss.text[2], raidBoss.overlay, raidBoss.group = 4, true, "front"
-local raidCard = slot(0.62, 0.42, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap a shield pad to join"
-raidCard.text[2], raidCard.overlay, raidCard.group = 3, true, "front"
+local raidCard = slot(0.62, 0.46, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap a shield pad to join"
+raidCard.text[2], raidCard.overlay, raidCard.group = 6, true, "front"
 -- The rare-pull banner (#1186): a ticket that drops in at the top centre while anyone's rare
 -- pull shows (client/ui/RareBanner caps it at 600x84 px). A front overlay: it may sit over the
 -- counters for its few seconds.
