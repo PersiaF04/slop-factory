@@ -21,8 +21,9 @@ RaidHud.TEXT = table.freeze({
 	lostBody = "%d shields left",
 	joinBody = "Tap a shield pad to join the next raid",
 	ok = "OK",
-	-- The Sovereign Raid's phases (#1756 A3): the step names over the bar.
+	-- The Sovereign Raid's phases (#1756 A3): the step names and the core's HP on the bar.
 	steps = table.freeze({ shields = "Shields", gears = "Gears", core = "Core" }),
+	core = "Core %d/%d",
 })
 
 RaidHud.PHASES = 3 -- the Sovereign's health splits into three phases, a marker at each seam
@@ -91,7 +92,7 @@ end
 
 -- The end card for a finished raid: its title, body and tone ("buy" won, "close" lost), or nil
 -- while it runs. `win` is the Static a joined player was paid; `fmt` formats it.
-function RaidHud.card(state: any, win: number, fmt: (number) -> string): { [string]: string }?
+function RaidHud.card(state: any, win: number, fmt: (number) -> string): { [string]: any }?
 	local result = state and state.result
 	if result ~= "won" and result ~= "lost" then
 		return nil
