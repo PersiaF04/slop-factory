@@ -29,8 +29,10 @@ return function(t)
 		t.expect(cards[1].cost == 40 and cards[1].level == 2 and cards[1].name ~= nil, "stats")
 	end)
 	t.test("a pad is free until a tower row owns it; near() picks the closest pad", function()
-		t.expect(DefencePlacement.free(5, { { seq = 1, padId = 4 } }), "pad 5 free")
-		t.expect(not DefencePlacement.free(5, { { seq = 1, padId = 5 } }), "pad 5 owned")
+		-- Tower rows as DefenceSync actually sends them (DefenceRun's payload).
+		local owned = { seq = 1, towerId = "gale_moth", level = 2, pad = 5, owner = 7, uid = "u1" }
+		t.expect(DefencePlacement.free(5, { { seq = 1, pad = 4 } }), "pad 5 free")
+		t.expect(not DefencePlacement.free(5, { owned }), "pad 5 owned")
 		local p = DefencePlacement.near(Layout.PADS, Layout.PADS[1].x + 2, Layout.PADS[1].z, 10)
 		t.expect(p.id == 1, `nearest pad is 1, got {p.id}`)
 		t.expect(DefencePlacement.near(Layout.PADS, 0, 200, 10) == nil, "far from every pad: nil")
@@ -87,7 +89,9 @@ return function(t)
 			tray.confirm()
 			t.expect(sent[1] == "moth@4", sent[1])
 			t.expect(shown() == nil, "confirm closes the tray")
-			c.setState({ towers = { { seq = 1, padId = 5 } } })
+			c.setState({
+				towers = { { seq = 1, towerId = "gale_moth", level = 1, pad = 5, owner = 7, uid = "u1" } },
+			})
 			c.tap(5)
 			t.expect(ghosts[#ghosts].ok == false, "owned pad paints the ring red")
 			tray.confirm()
