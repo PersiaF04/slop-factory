@@ -2299,20 +2299,19 @@ end);
 					loop.join(player)
 				end
 				if #racers == 1 and tutorials.active(racers[1], "race") then
-					-- A guided first run: just the player and a leading ghost, and the
-					-- meter comes charged so Tap to boost is one tap.
+					-- A guided first run: a leading ghost sets the pace and the meter
+					-- comes charged so Tap to boost is one tap; bots fill behind it.
 					local ghost = RaceBot.new(function()
 						return 1
 					end, "Ghost")
 					table.insert(racers, ghost)
 					loop.join(ghost, ghost)
 					loop.racer(racers[1]).meter = 1
-				else
-					for i = 1, RaceRound.RACERS - #racers do
-						local bot = RaceBot.new(roll, RaceBot.NAMES[i])
-						table.insert(racers, bot)
-						loop.join(bot, bot)
-					end
+				end
+				for i = 1, RaceRound.RACERS - #racers do
+					local bot = RaceBot.new(roll, RaceBot.NAMES[i])
+					table.insert(racers, bot)
+					loop.join(bot, bot)
 				end
 				return { loop = loop, racers = racers }
 			end,
