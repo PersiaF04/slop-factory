@@ -184,6 +184,7 @@ end
 -- timer / HP chip under it, then the notice; Back sits small in the corner below them.
 local duneBar = slot(0.48, 0.075, 0.02, 0.02, 0, 0, 16) -- "🌶️ 123.4K Spice"
 local duneBoss = slot(0.8, 0.075, 0.5, 0.11, 0.5, 0, 28) -- "Mega-Wurm! 108/108 HP · 2:59"
+local duneWarn = slot(0.3, 0.07, 0.5, 0.19, 0.5, 0, 22) -- "BREACH! 2s" under the boss bar
 local duneNotice = slot(0.92, 0.065, 0.5, 0.2, 0.5, 0, 34) -- "The Mega-Wurm is beaten! +4.5K Spice"
 local duneBack = tap(0.27, 0.15, 0.15, 0.43, 11) -- "⬅ Kite Rush"
 local duneShop = tap(0.26, 0.15, 0.15, 0.59, 9) -- "🛒 Shop"
@@ -198,6 +199,7 @@ for _, s in
 		duneBar,
 		duneNotice,
 		duneBoss,
+		duneWarn,
 		duneBack,
 		duneTrain,
 		duneQuests,
@@ -289,6 +291,7 @@ return {
 	duneBar = duneBar,
 	duneNotice = duneNotice,
 	duneBoss = duneBoss,
+	duneWarn = duneWarn,
 	duneBack = duneBack,
 	duneQuests = duneQuests,
 	duneShop = duneShop,
