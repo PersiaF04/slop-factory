@@ -138,7 +138,9 @@ local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Closed right now · O
 local mgResult = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "NEW BEST 12,480" + stars + rewards
 mgResult.text[2] = 6
 local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D to change lanes"
-for _, s in { mgReply, mgResult, mgTutor } do
+-- Ring Rush's strip (#1815 G3): a centre clock chip over "Ring 20/20" plus a combo chip.
+local mgRing = slot(0.56, 0.14, 0.5, 0.03, 0.5, 0, 24) -- "0:12.4 · Ring 20/20 ×99"
+for _, s in { mgReply, mgResult, mgTutor, mgRing } do
 	s.overlay, s.group = true, "front"
 end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
