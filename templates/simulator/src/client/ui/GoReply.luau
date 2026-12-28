@@ -114,13 +114,15 @@ function GoReply.mount(d: any)
 			fold()
 			return
 		end
-		local suffix = ""
-		if kind == "closed" and left then
-			suffix = ` · {d.opensIn(left)}`
-		elseif kind == "cooldown" and left then
-			suffix = string.format(" · %d:%02d", left // 60, left % 60)
-		end
-		line.Text = `{base}{suffix}`
+		-- `closed` leads with its countdown (the glanceable part); the rest trail the reason.
+		line.Text = if kind == "closed" and left
+			then `{d.opensIn(left)} · {base}`
+			elseif kind == "cooldown" and left then string.format(
+				`{base} · %d:%02d`,
+				left // 60,
+				left % 60
+			)
+			else base
 	end
 	function api.render(answer: any)
 		local why = answer and not answer.ok and answer.why
