@@ -34,9 +34,9 @@ return function(t)
 		t.expect(go.go("ann" :: any, "dive", 100) == true, "dive")
 		t.expect(log.moves[1] == "ann>cf:dive" and #log.hops == 0, log.moves[1])
 		local ok, why = go.go("bo" :: any, "defence", 100)
-		t.expect(not ok and why == "no pad yet", tostring(why))
+		t.expect(not ok and why == "nopad", tostring(why))
 		ok, why = go.go("ghost" :: any, "rings", 100)
-		t.expect(not ok and why == "no character", tostring(why))
+		t.expect(not ok and why == "nochar", tostring(why))
 	end)
 
 	t.test("unknown, wrong-typed or unconfigured ids never move anyone", function()
@@ -51,7 +51,7 @@ return function(t)
 		local go = rig(KR)
 		t.expect(go.go("ann" :: any, "dive", 100), "first")
 		local ok, why = go.go("ann" :: any, "race", 100 + GoMinigame.COOLDOWN - 1)
-		t.expect(not ok and why == "too soon", tostring(why))
+		t.expect(not ok and why == "cooldown", tostring(why))
 		t.expect(go.go("bo" :: any, "race", 101), "another player is not held")
 		t.expect(go.go("ann" :: any, "race", 100 + GoMinigame.COOLDOWN), "after the cooldown")
 		go.leave("ann" :: any)
@@ -123,5 +123,38 @@ return function(t)
 		t.expect(string.find(text, obby, 1, true) ~= nil, "the nearest unlocked obby, not zoneOf")
 		local named = "item.Name ~= name or Players:GetPlayerFromCharacter(item)"
 		t.expect(string.find(text, named, 1, true) ~= nil, "a player named like a pad is skipped")
+	end)
+
+	t.test("every refusal answers with a GoReply naming why (#1756 C1)", function()
+		local go = rig(KR)
+		local _, _, r = go.go("ann" :: any, "nope", 100)
+		t.expect(r.ok == false and r.why == "missing", tostring(r.why))
+		t.expect(select(3, go.go("ann" :: any, "dive", 100)).ok, "a Go that lands says ok")
+		_, _, r = go.go("ann" :: any, "race", 102)
+		t.expect(r.why == "cooldown" and r.left == GoMinigame.COOLDOWN - 2, `left {r.left}`)
+		local dune = KR.events[1]
+		local hop = rig(KR, KR.publish.livePlaceId)
+		_, _, r = hop.go("bo" :: any, "dune", dune.starts - 60)
+		t.expect(r.why == "closed" and type(r.left) == "number" and r.left > 0, `opens in {r.left}`)
+		local gated = GoMinigame.new({
+			config = KR,
+			list = List,
+			state = function()
+				return {}
+			end,
+			spot = function()
+				return "cf"
+			end,
+			move = function()
+				return true
+			end,
+			places = {},
+			teleport = function() end,
+			locked = function(id)
+				return if id == "dive" then "storm_peak" else nil
+			end,
+		})
+		_, _, r = gated.go("cy" :: any, "dive", 100)
+		t.expect(r.why == "locked" and r.unlock == "storm_peak", "the zone lock names its zone")
 	end)
 end
