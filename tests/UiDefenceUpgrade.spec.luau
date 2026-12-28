@@ -130,7 +130,7 @@ return function(t)
 				calls.fork = { id, f }
 			end,
 		})
-		local v, f = api.root.Wrap.Card, api.root.Forks
+		local v, f = api.root.Wrap.Card, api.root.Wrap.Card.ForkRow
 		api.render({
 			towerId = "gale_moth",
 			level = 3,
@@ -167,7 +167,7 @@ return function(t)
 			warden = 1,
 		})
 		t.expect(
-			f.ForkLock.Visible and not f.Fork1.Visible and not v.Upgrade.Visible,
+			v.ForkLock.Visible and not v.ForkRow.Visible and not v.Upgrade.Visible,
 			"locked card at Warden 1"
 		)
 		api.render({
@@ -179,6 +179,6 @@ return function(t)
 			breeze = 0,
 			warden = 2,
 		})
-		t.expect(not f.Fork1.Visible and v.Upgrade.Visible, "forked towers go back to upgrade")
+		t.expect(not v.ForkRow.Visible and v.Upgrade.Visible, "forked towers go back to upgrade")
 	end)
 end
