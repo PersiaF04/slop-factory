@@ -114,20 +114,17 @@ return function(t)
 	end)
 	t.test("a bare done hides stamp, rank and chips", function()
 		local r = rig(true)
-		r.card.play(
-			{
-				id = "dive",
-				outcome = "done",
-				score = 10,
-				stars = 0,
-				best = 10,
-				newBest = false,
-				rewards = {},
-				xp = 0,
-				level = 1,
-			},
-			{ again = function() end, leave = function() end }
-		)
+		r.card.play({
+			id = "dive",
+			outcome = "done",
+			score = 10,
+			stars = 0,
+			best = 10,
+			newBest = false,
+			rewards = {},
+			xp = 0,
+			level = 1,
+		}, { again = function() end, leave = function() end })
 		t.expect(r.find("Outcome").Text == "Nice run", "done title")
 		t.expect(r.find("Star1").TextTransparency > 0.5, "no stars lit")
 		t.expect(
