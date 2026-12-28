@@ -96,6 +96,9 @@ function DefenceServer.start(ctx: any)
 			joined += 1
 		end
 		if joined < Defence.MAX_PLAYERS or run.breeze[player] then
+			if ctx.tutorials then -- the pad's prompt: a first entry flags the guided run
+				ctx.tutorials.enter(player, "defence")
+			end
 			api.join(player)
 			sync:FireClient(player, api.state())
 		end

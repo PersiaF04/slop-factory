@@ -2049,6 +2049,19 @@ if Rules.minigames(Config).pinata then
 	end)
 end
 
+-- Tutorials (#1611): a first entry into any minigame is its guided run (shared/Tutorials).
+local tutorials = (function()
+	local event = Instance.new("RemoteEvent")
+	event.Name, event.Parent = "TutorialSync", remotes
+	return require(ReplicatedStorage.Simulator.Tutorials).new({
+		save = saves.get,
+		push = function(player, payload)
+			event:FireClient(player, payload)
+		end,
+	})
+end)()
+Players.PlayerRemoving:Connect(tutorials.leave)
+
 -- Critter Defence (#1611): one shared run; DefenceServer wires the remotes and DefenceSync.
 if Rules.minigames(Config).defence then
 	require(script.DefenceServer).start({
@@ -2061,6 +2074,7 @@ if Rules.minigames(Config).defence then
 		saves = saves,
 		economy = economy,
 		inventory = inventory,
+		tutorials = tutorials,
 		held = function(player, uid)
 			return trades.escrowed(player, uid)
 		end,
@@ -2618,6 +2632,7 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		end,
 		places = { dune = Rules.eventPlaceId(Config, "dune"), afk = afkPlaceId },
 		teleport = teleport,
+		entered = tutorials.enter,
 	})
 	remote("GoMinigame", { "string(1,16)" }, function(player, _, id)
 		go.go(player, id, os.time())
@@ -2796,6 +2811,7 @@ local function onPlayerAdded(player: Player)
 		else data.tour
 	onboarding.start(player, returning, tour)
 	require(script.Cutscenes).publish(player, data, returning)
+	tutorials.publish(player)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, currency in Config.currencies do
