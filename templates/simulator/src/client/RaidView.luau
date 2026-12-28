@@ -19,6 +19,7 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 	d.motion, d.fx, d.Fit = env.motion, env.fx, require(Framework.device.Fit)
 	d.phone, d.layer, d.slot = Device.read().smallScreen, env.layers.get("HUD"), Slots.raidBoss
 	d.win, d.fmt, d.delay = Config.event.raid.win, Rules.abbreviate, task.delay
+	d.phases = require(Sim.RaidPhases)
 	d.focus = function(button: GuiObject) -- a pad lands on OK
 		if Device.read().gamepad then
 			GuiService.SelectedObject = button

@@ -1,26 +1,30 @@
--- The Patchwork raid's boss bar (#1189) under the Lune roblox fake, with motion gated.
+-- The Patchwork raid's phase bar (#1189, #1756 A3) under the Lune roblox fake, motion gated.
 local roblox = require("@lune/roblox")
 local Hud = require("../templates/simulator/src/shared/RaidHud")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local hex = roblox.Color3.fromHex
 
+local function mount()
+	local motion = require("../templates/simulator/src/client/ui/Motion").new({
+		TweenInfo = { new = function() end },
+		Enum = roblox.Enum,
+		Instance = roblox.Instance,
+		Spring = require("../packages/framework/src/Spring"),
+		reducedMotion = function()
+			return true
+		end,
+	} :: any)
+	local d: any = { rbx = roblox, Theme = Theme, tokens = Theme.base, Hud = Hud, motion = motion }
+	d.Fit, d.slot, d.layer, d.phone =
+		{ apply = function() end }, {}, roblox.Instance.new("Frame"), true
+	d.phases = require("../templates/simulator/src/shared/RaidPhases")
+	return require("../templates/simulator/src/client/ui/RaidBar").mount(d), d.layer.RaidBar, d
+end
+
 return function(t)
 	t.test("health, phase tint, seams, clock, a rebuild-free sync, 14 pt text", function()
-		local motion = require("../templates/simulator/src/client/ui/Motion").new({
-			TweenInfo = { new = function() end },
-			Enum = roblox.Enum,
-			Instance = roblox.Instance,
-			Spring = require("../packages/framework/src/Spring"),
-			reducedMotion = function()
-				return true
-			end,
-		} :: any)
-		local d: any =
-			{ rbx = roblox, Theme = Theme, tokens = Theme.base, Hud = Hud, motion = motion }
-		d.Fit, d.slot, d.layer, d.phone =
-			{ apply = function() end }, {}, roblox.Instance.new("Frame"), true
-		local bar = require("../templates/simulator/src/client/ui/RaidBar").mount(d)
-		local root, by = d.layer.RaidBar, {}
+		local bar, root = mount()
+		local by = {}
 		bar.set({ phase = "on", left = 90, shields = 3, total = 6 })
 		local count = #root:GetDescendants()
 		bar.set({ phase = "on", left = 90, shields = 3, total = 6 })
@@ -40,5 +44,36 @@ return function(t)
 		t.expect(clock.Text == "0:12" and clock.Parent.BackgroundColor3 == hex(Theme.base.close))
 		bar.set({ phase = "on", left = 50, shields = 0, total = 6, result = "won" })
 		t.expect(not root.Visible and bar.party.Parent, "hidden with a result; the party strip")
+	end)
+
+	t.test("the steps light in order; a done step swaps its word for a tick", function()
+		local bar, root = mount()
+		local function step(i: number)
+			return root:FindFirstChild(`Step{i}`, true)
+		end
+		bar.set({ phase = "on", left = 90, shields = 4, total = 11, step = "shields" })
+		t.expect(step(1).BackgroundColor3 == hex(Theme.base.paper), "the running step lit")
+		t.expect(
+			step(1):FindFirstChildOfClass("UIStroke").Transparency == 0
+				and not step(1).Tick1.Visible,
+			"lit but not ticked"
+		)
+		t.expect(
+			math.abs(step(3):FindFirstChildOfClass("TextLabel").TextTransparency - 0.45) < 0.01,
+			"the last step dim"
+		)
+		bar.set({ phase = "on", left = 80, total = 11, step = "core" })
+		t.expect(
+			step(1).BackgroundColor3 == hex(Theme.base.accent)
+				and step(1).Tick1.Visible
+				and step(1).Tick2.Visible
+				and not step(1):FindFirstChildOfClass("TextLabel").Visible,
+			"a done step: the tick takes the word's place"
+		)
+		t.expect(
+			step(2).BackgroundColor3 == hex(Theme.base.accent)
+				and step(3).BackgroundColor3 == hex(Theme.base.paper),
+			"gears done too, the core lit"
+		)
 	end)
 end
