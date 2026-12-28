@@ -1,11 +1,14 @@
 --!strict
--- The Patchwork raid's end card (#1189, #1175): when RaidSync carries a result, a paper card
--- pops up under a tilted ribbon, green "Sovereign Unmasked!" or red "The Sovereign Holds",
--- with what the SERVER paid (or a nudge to join next time) and paper confetti on a win
+-- The Patchwork raid's end card (#1189, #1175, #1756 A3): when RaidSync carries a result, a
+-- paper card pops up under a tilted ribbon, green "Sovereign Unmasked!" or red "The Sovereign
+-- Holds", with what the SERVER paid (or a nudge to join next time), a kraft "Practice" chip on
+-- practice raids, one MVP row per phase — the phase medallion, the MVP's name, their stat in
+-- the phase's own measure, your own row washed premium gold — and paper confetti on a win
 -- (FxPool, 8 at most, none under reduced motion). OK (`card.ok`, wired by the mount) or a
 -- RaidHud.CARD-second timeout closes it. Built once.
 --   local card = RaidCard.mount(d) -- rbx, Theme, tokens, Hud, motion, fx, Fit, slot, layer,
---   phone, win, fmt, delay, focus; card.show(state) -> false while the raid runs; card.hide()
+--   phone, win, fmt, delay, focus, phases, icon; card.show(state) -> false while the raid runs;
+--   card.hide()
 local RaidCard = {}
 
 RaidCard.CONFETTI = 8
@@ -52,14 +55,63 @@ function RaidCard.mount(d: any)
 	local card = paper("paper", { Size = full, Position = centre }, root, Theme.stroke.bold)
 	local ribbon = paper("buy", {
 		Size = UDim2.fromScale(1.06, 0.3),
-		Position = UDim2.fromScale(0.5, 0.14), -- device-check: ignore (the ribbon across the card's top)
+		Position = UDim2.fromScale(0.5, 0.11), -- device-check: ignore (the ribbon across the card's top)
 		Rotation = RaidCard.TILT,
 	}, card, Theme.stroke.regular)
 	local title = line("heading", 0.5, ribbon)
-	local body = line("number", 0.52, card)
+	local practice = paper("kraft", {
+		Size = UDim2.new(0.4, 0, 0, 24),
+		Position = UDim2.fromScale(0.5, 0.28), -- device-check: ignore (the chip under the ribbon)
+		Visible = false,
+	}, card, Theme.stroke.hairline)
+	local practiceText = line("label", 0.5, practice)
+	practiceText.Text = Hud.TEXT.practice
+	local body = line("number", 0.38, card)
+	-- the MVP rows: one per phase — its medallion, the MVP's name, their stat in its
+	-- measure (number first, the number role, on one line)
+	local rows = {}
+	for i = 1, 3 do
+		local row = new("Frame", {
+			AnchorPoint = mid,
+			Position = UDim2.fromScale(0.5, 0.375 + i * 0.105), -- device-check: ignore (a row in the card)
+			Size = UDim2.fromScale(0.9, 0.095),
+			BackgroundTransparency = 1,
+			Visible = false,
+		}, card)
+		local wash = new("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = hex(tokens.premium),
+			BackgroundTransparency = 1,
+		}, row)
+		new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, wash)
+		local iconCell = new("Frame", {
+			Name = "Medallion",
+			Size = UDim2.new(0.16, 0, 0.8, 0),
+			AnchorPoint = rbx.Vector2.new(0, 0.5),
+			Position = UDim2.fromScale(0.02, 0.5), -- device-check: ignore (the medallion's seat)
+			BackgroundTransparency = 1,
+		}, row)
+		local name = line("label", 0.5, row)
+		name.Position = UDim2.fromScale(0.36, 0.5) -- device-check: ignore (the MVP's name)
+		name.Size = UDim2.fromScale(0.32, 1)
+		name.TextXAlignment = rbx.Enum.TextXAlignment.Left
+		local stat = line("number", 0.5, row)
+		stat.Position = UDim2.fromScale(0.75, 0.5) -- device-check: ignore (the MVP's stat)
+		stat.Size = UDim2.fromScale(0.46, 1)
+		stat.TextWrapped = false -- "212 taps" is one line, never wrapped
+		stat.TextXAlignment = rbx.Enum.TextXAlignment.Right
+		rows[i] = {
+			frame = row,
+			wash = wash,
+			icon = iconCell,
+			name = name,
+			stat = stat,
+			shown = nil :: any,
+		}
+	end
 	local ok = paper("accent", {
 		Size = UDim2.new(0.5, 0, 0, 48), -- a 44 pt touch target at least
-		Position = UDim2.fromScale(0.5, 0.82), -- device-check: ignore (the button's row)
+		Position = UDim2.fromScale(0.5, 0.83), -- device-check: ignore (12 px clear of the rows)
 		Text = Hud.TEXT.ok,
 		FontFace = Theme.font("label", rbx.Font, rbx.Enum),
 		TextSize = Theme.size("label", d.phone),
@@ -101,13 +153,31 @@ function RaidCard.mount(d: any)
 	end
 	local api = {}
 	function api.show(state: any): boolean
-		local look = Hud.card(state, d.win, d.fmt)
+		local look = Hud.card(state, d.win, d.fmt, d.phases)
 		if not look then
 			return false
 		end
 		title.Text, body.Text = look.title, look.body
 		ribbon.BackgroundColor3 = hex(tokens[look.tone])
 		title.TextColor3 = hex(Theme.textOn(tokens, look.tone))
+		practice.Visible = look.practice == true
+		local mvps = if d.phases then Hud.mvps(state, d.phases) else {}
+		for i, row in rows do
+			local m = mvps[i]
+			if m and m ~= row.shown then
+				if row.shown == nil or row.shown.phase ~= m.phase then
+					row.icon:ClearAllChildren() -- a different phase: retire the old medallion
+					local icon = d.icon and d.icon(row.icon, m.phase)
+					if icon then
+						icon.Size = UDim2.fromScale(1, 1)
+					end
+				end
+				row.name.Text, row.stat.Text = m.name, m.stat
+				row.wash.BackgroundTransparency = if m.me then 0.72 else 1
+				row.shown = m
+			end
+			row.frame.Visible = m ~= nil
+		end
 		shown, root.Visible, serial = true, true, serial + 1
 		motion.open(root)
 		if look.tone == "buy" then
