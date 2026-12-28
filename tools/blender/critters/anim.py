@@ -59,6 +59,17 @@ def export_segments(k, out_dir, rig, budget):
         pivot = Vector(rig[name]["pivot"]) if name in rig else centre
         meta["segments"][name] = {"tris": tris, "size": [round(x, 3) for x in size],
                                   "centre": to_rbx((slo + shi) / 2 - centre), "pivot": to_rbx(pivot - centre)}
+    # One rig.fbx with every segment as its own object, named for it: a single upload imports
+    # as a Model holding one MeshPart per segment, in place.
+    bpy.ops.object.select_all(action="DESELECT")
+    for name in segs:
+        ob = bpy.data.objects[f"{k.root.name}_{name}"]
+        ob.name = name
+        ob.select_set(True)
+        bpy.context.view_layer.objects.active = ob
+    bpy.ops.export_scene.fbx(filepath=os.path.join(out_dir, "rig.fbx"), use_selection=True,
+                             use_mesh_modifiers=True, object_types={"MESH"}, path_mode="STRIP",
+                             apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y")
     with open(os.path.join(out_dir, "rig.json"), "w") as f:
         json.dump(meta, f, indent=1)
     return segs, meta
