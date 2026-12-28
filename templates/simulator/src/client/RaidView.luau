@@ -3,7 +3,9 @@
 -- RaidParty in its strip on the HUD layer, and RaidCard (victory / defeat) on the Panels layer,
 -- all fed by the server's RaidSync. The clock ticks between syncs on the shared server clock;
 -- every number is the server's. init.client.luau only requires and mounts this.
+local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RaidView = {}
@@ -21,6 +23,19 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 	d.win, d.fmt, d.delay = Config.event.raid.win, Rules.abbreviate, task.delay
 	d.phases = require(Sim.RaidPhases)
 	d.stacked = Device.read().preset == "phonePortrait" -- the gauges stack under their counts
+	d.now = function()
+		return workspace:GetServerTimeNow()
+	end
+	d.angle = function(): number? -- the raider's bearing round the deck in degrees, nil off it
+		local keep = CollectionService:GetTagged("SovereignFortress")[1]
+		local char = Players.LocalPlayer and Players.LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not (keep and root) then
+			return nil
+		end
+		local d3 = root.Position - keep:GetPivot().Position
+		return (math.deg(math.atan2(d3.Z, d3.X)) + 360) % 360
+	end
 	d.focus = function(button: GuiObject) -- a pad lands on OK
 		if Device.read().gamepad then
 			GuiService.SelectedObject = button
