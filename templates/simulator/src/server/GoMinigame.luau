@@ -4,6 +4,9 @@
 -- moves the player itself: a CFrame move onto that minigame's pad or start in this place, or
 -- a TeleportService hop to the dune or AFK place (the teleport GoAfk uses). A client position
 -- is never read. One Go per player every COOLDOWN seconds. Deps are injected so specs run it.
+-- Every Go answers with a GoReply (#1756 C1): a refusal names its reason code and, where it
+-- has one, the seconds left (cooldown, or until a closed window opens) or the zone to unlock,
+-- so the client can say why instead of nothing happening.
 local GoMinigame = {}
 GoMinigame.COOLDOWN = 5
 -- Each pad minigame's part or model by name (the obby's is its chest; it starts at Step1), and
@@ -35,6 +38,9 @@ function GoMinigame.spot(id: string, world: any): any?
 	return if at then at:GetPivot() elseif GoMinigame.SKY[id] then world.marker("TrainPad") else nil
 end
 
+export type Why = "missing" | "cooldown" | "closed" | "locked" | "nopad" | "nochar"
+export type GoReply = { ok: boolean, id: string?, why: Why?, left: number?, unlock: string? }
+
 export type Deps = {
 	config: any,
 	list: any, -- shared/MinigameList
@@ -44,39 +50,59 @@ export type Deps = {
 	places: { [string]: number? }, -- dune / afk place ids
 	teleport: (placeId: number, player: Player) -> (),
 	entered: ((player: Player, id: string) -> ())?, -- Tutorials.enter: a first entry (#1611)
+	locked: ((id: string, player: Player) -> string?)?, -- the zone a minigame waits behind, or nil
 }
 
 function GoMinigame.new(deps: Deps)
 	local last: { [Player]: number } = {}
 	local self = {}
 
-	-- One GoMinigame intent at the server's `now`. Returns ok and why not.
-	function self.go(player: Player, id: any, now: number): (boolean, string?)
+	-- One GoMinigame intent at the server's `now`: ok, the reason code, and the full GoReply.
+	function self.go(player: Player, id: any, now: number): (boolean, Why?, GoReply)
+		local function no(
+			why: Why,
+			extra: { left: number?, unlock: string? }?
+		): (boolean, Why?, GoReply)
+			local e = extra or {}
+			return false,
+				why,
+				{
+					ok = false,
+					id = if type(id) == "string" then id else nil,
+					why = why,
+					left = e.left,
+					unlock = e.unlock,
+				}
+		end
 		local entry = type(id) == "string" and deps.list.find(deps.config, id, now, deps.state())
 		if not entry then
-			return false, "not in this game"
+			return no("missing")
 		elseif last[player] and now - last[player] < GoMinigame.COOLDOWN then
-			return false, "too soon"
+			return no("cooldown", { left = GoMinigame.COOLDOWN - (now - last[player]) })
 		elseif entry.go == "place" then
 			local placeId = deps.places[entry.id]
 			if not placeId or not entry.open then
-				return false, "closed"
+				return no("closed", { left = if entry.open then nil else entry.left })
 			end
 			last[player] = now
 			deps.teleport(placeId :: number, player) -- nil returned above
-			return true
+			return true, nil, { ok = true, id = entry.id }
+		end
+		local zone = deps.locked and deps.locked(entry.id, player)
+		if zone then
+			return no("locked", { unlock = zone })
 		end
 		local cframe = deps.spot(entry.id, player)
 		if not cframe then
-			return false, "no pad yet"
+			return no("nopad")
 		elseif not deps.move(player, cframe) then
-			return false, "no character"
+			return no("nochar")
 		end
 		last[player] = now
 		if deps.entered then
 			deps.entered(player, entry.id)
 		end
-		return true
+		return true, nil, { ok = true, id = entry.id }
 	end
 
 	function self.leave(player: Player)
