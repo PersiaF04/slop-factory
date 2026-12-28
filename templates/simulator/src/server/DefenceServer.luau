@@ -156,18 +156,18 @@ function DefenceServer.start(ctx: any)
 			sync:FireClient(player, api.state())
 		end
 	end)
-	ctx.remote("DefencePlace", { "string(0,16)", "number(0,60)" }, function(player, data, uid, dist)
+	ctx.remote("DefencePlace", { "string(0,16)", "number(0,460)" }, function(player, data, uid, d)
 		local item = data.inventory and data.inventory[uid]
 		if not item or not item.equipped or ctx.held(player, uid) then
 			return -- owned, equipped and not promised to an open trade
 		end
 		local towerId, level, bonus = DefenceServer.critter(item, ctx.inventory.collection)
-		if towerId and runOf(player).place(player, towerId, dist, level, bonus, uid) then
+		if towerId and runOf(player).place(player, towerId, d, level, bonus, uid) then
 			local rgb = DefenceWorld.HUES[towerId]
 			local stand = Instance.new("Part")
 			stand.Name, stand.Anchored, stand.Size =
 				`DefenceTower_{uid}`, true, Vector3.new(4, 6, 4)
-			stand.CFrame = CFrame.new(DefenceWorld.spot(ctx.rbx, dist) + Vector3.new(0, 3, 0))
+			stand.CFrame = CFrame.new(DefenceWorld.spot(ctx.rbx, d) + Vector3.new(0, 3, 0))
 			stand.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 			stand.Parent = world.arena
 			if solo[player] then

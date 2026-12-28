@@ -211,7 +211,7 @@ end
 Defence.TUTORIAL = {
 	pad = 5,
 	waves = { { { "scout", 3 } }, { { "scout", 4 } }, { { "scout", 6 } } } :: { { { any } } },
-	speed = 0.8, -- tutorial scouts march at most this fast
+	speed = 6.6, -- studs/s cap for tutorial scouts: about 70 s down the 460-stud main route
 	buyFor = 10, -- seconds "buy" shows before GO lights, so no tutorial waits on a purchase
 }
 
