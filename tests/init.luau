@@ -209,6 +209,7 @@ local SPECS = {
 	CrossRequire = require("./CrossRequire.spec"),
 	Starfall = require("./Starfall.spec"),
 	StarfallRound = require("./StarfallRound.spec"),
+	StarfallView = require("./StarfallView.spec"),
 	RaceRound = require("./RaceRound.spec"),
 	ObbyStage = require("./ObbyStage.spec"),
 	Juice = require("./Juice.spec"),
