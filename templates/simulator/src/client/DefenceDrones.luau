@@ -90,7 +90,7 @@ local LOOK: { [string]: Look } = {
 		},
 	},
 	walker = { -- the boss: a hull on four piston legs, three times anything else's size
-		height = 11,
+		height = 8,
 		lift = 4.5,
 		bar = 9,
 		parts = {
@@ -114,8 +114,8 @@ export type Deps = {
 	origin: (() -> any?)?, -- the arena's pivot CFrame now (nil while it streams in)
 }
 
--- Blender faces a critter to -Y, which lands facing +Z in Roblox; lookAt noses run along -Z.
-DefenceDrones.MESH_TURN = math.pi
+-- A shipped critter mesh already noses along -Z like a lookAt frame (checked in Studio, 12-28).
+DefenceDrones.MESH_TURN = 0
 
 -- Which sync ids are new or gone since the last render (pure; specs drive it).
 function DefenceDrones.diff(state: any, seen: { [number]: boolean }): ({ number }, { number })
