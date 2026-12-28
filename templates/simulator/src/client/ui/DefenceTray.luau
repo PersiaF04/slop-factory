@@ -61,6 +61,37 @@ function DefenceTray.mount(d: any)
 	}, row)
 
 	local api: any = { buttons = {}, cards = {}, index = 0, onPick = nil }
+	local function chip(
+		name: string,
+		x: number,
+		w: number,
+		tone: string,
+		text: string,
+		fn: () -> ()
+	): any
+		local b = new("TextButton", {
+			Name = name,
+			Size = UDim2.fromScale(w, 0.62),
+			Position = UDim2.fromScale(x, 0.19), -- device-check: ignore (a chip inside the slot-placed card)
+			BackgroundColor3 = hex(tokens[tone]),
+			Text = text,
+			Visible = false,
+		}, card)
+		b.FontFace, b.TextSize =
+			Theme.font("heading", rbx.Font, rbx.Enum), Theme.size("heading", d.phone)
+		b.TextColor3 = hex(tokens.ink)
+		new("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, b)
+		round(b, Theme.radius.small, Theme.stroke.regular)
+		d.tap(b, fn)
+		return b
+	end
+	-- The touch lane's confirm / bail affordances; the controller replaces the stubs.
+	local cancel = chip("Cancel", 0.7, 0.12, "close", "✕", function()
+		api.cancel()
+	end)
+	local place = chip("Place", 0.83, 0.16, "accent", `✓ {d.text.place}`, function()
+		api.confirm()
+	end)
 	local function paint()
 		for i, tile in api.buttons do
 			local edge = tile:FindFirstChildWhichIsA("UIStroke")
@@ -77,11 +108,12 @@ function DefenceTray.mount(d: any)
 			end
 		end
 		table.clear(api.buttons)
-		api.cards, api.index = cards, if #cards > 0 then 1 else 0
+		api.cards, api.index = {}, if #cards > 0 then 1 else 0
 		for i, c in cards do
 			if i > DefenceTray.MAX_CARDS then
 				break
 			end
+			api.cards[i] = c
 			local tile = new("TextButton", {
 				Name = `Card{i}`,
 				Size = UDim2.fromScale(0.23, 1),
@@ -112,6 +144,7 @@ function DefenceTray.mount(d: any)
 				end
 			end)
 		end
+		cancel.Visible, place.Visible = d.touch, d.touch
 		root.Visible = true
 		paint()
 	end
@@ -121,6 +154,24 @@ function DefenceTray.mount(d: any)
 	function api.isOpen(): boolean
 		return root.Visible
 	end
+	function api.selected(): any
+		local c = api.cards[api.index]
+		return c and c.uid
+	end
+	-- The device controls move the same selection the taps do.
+	function api.index_(i: number)
+		if api.cards[i] then
+			api.index = i
+			paint()
+		end
+	end
+	function api.cycle(dir: number)
+		if api.index > 0 then
+			api.index_(((api.index - 1 + dir) % #api.cards) + 1)
+		end
+	end
+	function api.confirm() end -- the controller replaces these
+	function api.cancel() end
 	return api
 end
 
