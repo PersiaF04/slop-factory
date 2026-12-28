@@ -120,8 +120,8 @@ function AtlasMap.mount(d: any)
 			local x1, y1 = spot(n)
 			local x2, y2 = spot(n + 1)
 			l.Visible = n >= 1
-			l.Position = rbx.UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2)
-			l.Size = rbx.UDim2.fromOffset(math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2), 4)
+			l.Position = rbx.UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2) -- device-check: ignore (canvas px)
+			l.Size = rbx.UDim2.fromOffset(math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2), 4) -- device-check: ignore (canvas px, a 4 px string link)
 			l.Rotation = math.deg(math.atan2(y2 - y1, x2 - x1))
 		end
 	end
