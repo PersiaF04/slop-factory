@@ -83,9 +83,7 @@ function DefenceServer.start(ctx: any)
 			if body then
 				local rgb = DefenceWorld.BODIES[typeId] or { 80, 80, 90 }
 				body.Color = ctx.rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
-				body.CFrame = ctx.rbx.CFrame.new(
-					DefenceWorld.lane(ctx.rbx, 0) + ctx.rbx.Vector3.new(0, 1.5, 0)
-				)
+				body.CFrame = ctx.rbx.CFrame.new(world.mouth + ctx.rbx.Vector3.new(0, 1.5, 0))
 				live[id] = body
 			end
 		end,
@@ -134,8 +132,8 @@ function DefenceServer.start(ctx: any)
 			for id, enemy in run.enemies do
 				local body = live[id]
 				if body then
-					body.CFrame =
-						CFrame.new(DefenceWorld.lane(ctx.rbx, enemy.d) + Vector3.new(0, 1.5, 0))
+					local at = DefenceWorld.point(ctx.rbx, enemy.route, enemy.d)
+					body.CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0))
 				end
 			end
 			for _, player in Players:GetPlayers() do
