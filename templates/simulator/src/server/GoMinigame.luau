@@ -63,7 +63,7 @@ function GoMinigame.new(deps: Deps)
 			why: Why,
 			extra: { left: number?, unlock: string? }?
 		): (boolean, Why?, GoReply)
-			local e = extra or {}
+			local e: { left: number?, unlock: string? } = extra or { left = nil, unlock = nil }
 			return false,
 				why,
 				{
