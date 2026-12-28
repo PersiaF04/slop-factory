@@ -64,4 +64,41 @@ return function(t)
 			t.expect(seen[id], `{id} shows up in four episodes`)
 		end
 	end)
+
+	t.test("stars read the goal's direction; harder levels ask more", function()
+		local fast = Atlas.level(1, 1)
+		for n = 1, 30 do
+			local l = Atlas.level(n, 1)
+			if l.goal.better == "low" then
+				fast = l
+				break
+			end
+		end
+		local g = fast.goal.target
+		t.expect(Atlas.stars(fast, g + 1) == 0 and Atlas.stars(fast, g) == 1, "meet the bar")
+		t.expect(Atlas.stars(fast, g * 0.85) == 2 and Atlas.stars(fast, g * 0.5) == 3, "beat it")
+		local boss = Atlas.level(15, 1)
+		t.expect(Atlas.stars(boss, boss.goal.target * 1.5) == 3, "high-is-better caps at 3")
+		t.expect(
+			Atlas.level(150, 1).goal.target > Atlas.level(15, 1).goal.target,
+			"lives bar climbs"
+		)
+	end)
+
+	t.test("first clears pay most, new stars pay half, replays a quarter, fails nothing", function()
+		local l = Atlas.level(5, 1)
+		local b = Atlas.base(l)
+		t.expect(Atlas.reward(l, 1, 0) == b and Atlas.reward(l, 3, 0) == b * 2, "first clear")
+		t.expect(Atlas.reward(l, 3, 1) == math.floor(b * 0.5 * 2), "two new stars")
+		t.expect(Atlas.reward(l, 2, 3) == math.floor(b * Atlas.REPLAY), "a replay")
+		t.expect(Atlas.reward(l, 0, 0) == 0, "a fail")
+		t.expect(
+			Atlas.base(Atlas.level(12, 1)) > Atlas.base(Atlas.level(11, 1)),
+			"bonus clouds pay double"
+		)
+		t.expect(
+			Atlas.base(Atlas.level(16, 1)) > Atlas.base(Atlas.level(1, 1)),
+			"later episodes pay more"
+		)
+	end)
 end
