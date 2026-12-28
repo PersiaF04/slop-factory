@@ -112,6 +112,9 @@ export type Deps = {
 	bulkMove: ((parts: { any }, cframes: { any }) -> ())?, -- workspace.BulkMoveTo
 	models: any?, -- ReplicatedStorage.DroneMeshes (one Model per typeId) or nil: the parts
 	origin: (() -> any?)?, -- the arena's pivot CFrame now (nil while it streams in)
+	rigs: ((typeId: string) -> any?)?, -- a type's baked rig (CritterClips data) when its model has one
+	clips: any?, -- shared/CritterClips, which plays a rig's clips (with `rigs`)
+	now: (() -> number)?, -- seconds, for clips (os.clock)
 }
 
 -- A shipped critter mesh already noses along -Z like a lookAt frame (checked in Studio, 12-28).
@@ -154,11 +157,56 @@ end
 -- One pooled body: a Model of the look's parts; offsets are read back once for moving.
 -- With `models` holding this type's critter, the body is that one MeshPart instead, scaled
 -- to `height` with its feet on the seam (fliers keep their lift). `barY` is where the bar sits.
-function DefenceDrones.build(look: any, rbx: any, typeId: string, models: any?): any
+-- An animated critter (#1756 AN2): its model holds one MeshPart per rig segment, scaled
+-- together to the look's height; render() moves each by the clip's pose.
+local function rigged(look: any, rbx: any, model: any, template: any, rig: any): any?
+	local k = look.height / rig.height
+	local dy = if look.lift >= look.height then 0 else look.height / 2 - look.lift
+	local base = rbx.CFrame.new(0, dy, 0) * rbx.CFrame.Angles(0, DefenceDrones.MESH_TURN, 0)
+	local parts = {}
+	for seg in rig.segments do
+		local src = template:FindFirstChild(seg)
+		if src then
+			local part, size = src:Clone(), src.Size
+			part.Size = rbx.Vector3.new(size.X * k, size.Y * k, size.Z * k)
+			part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+			part.Parent = model
+			table.insert(parts, { part = part, offset = base, seg = seg })
+		end
+	end
+	return if #parts > 0 then { parts = parts, rig = rig, k = k } else nil
+end
+
+-- The pose a rigged body holds now: the hit clip just after it loses health, else its walk
+-- (each drone offset by its id so a column doesn't step in lockstep).
+function DefenceDrones.pose(Clips: any, body: any, e: any, now: number): { [string]: { number } }
+	if body.hp and e.hp < body.hp then
+		body.hitAt = now
+	end
+	body.hp = e.hp
+	local clips = body.rig.clips
+	if clips.hit and body.hitAt and now - body.hitAt < Clips.length(clips.hit) then
+		return Clips.sample(clips.hit, now - body.hitAt)
+	end
+	return if clips.walk then Clips.sample(clips.walk, now + e.id * 0.37) else {}
+end
+
+function DefenceDrones.build(look: any, rbx: any, typeId: string, models: any?, rig: any?): any
 	local model, parts = rbx.Instance.new("Model"), {}
 	model.Name = `Drone_{typeId}`
 	local v = rbx.Vector3.new
 	local template = look.height and models and models:FindFirstChild(typeId)
+	local anim = rig and template and rigged(look, rbx, model, template, rig)
+	if anim then
+		return {
+			model = model,
+			parts = anim.parts,
+			typeId = typeId,
+			barY = look.height / 2 + 1,
+			rig = rig,
+			k = anim.k,
+		}
+	end
 	local mesh = template and template:FindFirstChildWhichIsA("BasePart")
 	if mesh then
 		local part, size = mesh:Clone(), mesh.Size
@@ -211,7 +259,13 @@ function DefenceDrones.mount(_env: any, deps: Deps)
 				return nil -- the pool's spent: a late drone just isn't drawn
 			end
 			made += 1
-			body = DefenceDrones.build(look, rbx, e.typeId, deps.models)
+			body = DefenceDrones.build(
+				look,
+				rbx,
+				e.typeId,
+				deps.models,
+				deps.clips and deps.rigs and deps.rigs(e.typeId)
+			)
 			body.model.Parent = deps.parent
 		end
 		return body
@@ -222,7 +276,7 @@ function DefenceDrones.mount(_env: any, deps: Deps)
 			table.insert(moves, slot.part)
 			table.insert(cframes, park)
 		end
-		bodies[id] = nil
+		bodies[id], body.hp, body.hitAt = nil, nil, nil
 		free[body.typeId] = free[body.typeId] or {}
 		table.insert(free[body.typeId], body)
 		local bar = barOwner[id]
@@ -243,6 +297,7 @@ function DefenceDrones.mount(_env: any, deps: Deps)
 	function api.render(state: any)
 		local moves, cframes, live = {}, {}, {}
 		local origin = deps.origin and deps.origin()
+		local now = if deps.now then deps.now() else os.clock()
 		for _, e in state.enemies or {} do
 			live[e.id] = true
 			local body = bodies[e.id] or claim(e)
@@ -250,9 +305,19 @@ function DefenceDrones.mount(_env: any, deps: Deps)
 			local look = body and DefenceDrones.LOOK[e.typeId]
 			if body and look then
 				local root = DefenceDrones.frame(look, layout, rbx, e.route, e.d, origin)
+				local Clips = deps.clips
+				local offs = body.rig
+					and Clips
+					and Clips.offsets(
+						rbx,
+						body.rig,
+						DefenceDrones.pose(Clips, body, e, now),
+						body.k
+					)
 				for _, slot in body.parts do
 					table.insert(moves, slot.part)
-					table.insert(cframes, root * slot.offset)
+					local at = root * slot.offset
+					table.insert(cframes, if offs and slot.seg then at * offs[slot.seg] else at)
 				end
 				if e.hp < e.maxHp then -- damaged drones earn a bar; full ones show none
 					local bar = barOwner[e.id]
