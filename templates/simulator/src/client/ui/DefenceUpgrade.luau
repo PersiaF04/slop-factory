@@ -123,37 +123,25 @@ function DefenceUpgrade.mount(d: any)
 	local function forkCard(i: number): any
 		local f = button({ Name = `Fork{i}`, Size = s(0.49, 1), Text = "" }, forkRow)
 		f.Position, f.BackgroundColor3, f.Visible = s((i - 1) * 0.51, 0), hex(tokens.kraft), false
-		label(
-			{
-				Name = "Title",
-				Position = s(0.06, 0.04),
-				Size = s(0.88, 0.18),
-				TextColor3 = kraftText,
-			},
-			f,
-			15
-		)
-		label(
-			{
-				Name = "Nums",
-				Position = s(0.06, 0.24),
-				Size = s(0.88, 0.14),
-				RichText = true,
-				TextColor3 = kraftText,
-			},
-			f,
-			14
-		)
-		local blurb = label(
-			{
-				Name = "Blurb",
-				Position = s(0.06, 0.4),
-				Size = s(0.88, 0.32),
-				TextColor3 = kraftText,
-			},
-			f,
-			14
-		)
+		label({
+			Name = "Title",
+			Position = s(0.06, 0.04),
+			Size = s(0.88, 0.18),
+			TextColor3 = kraftText,
+		}, f, 15)
+		label({
+			Name = "Nums",
+			Position = s(0.06, 0.24),
+			Size = s(0.88, 0.14),
+			RichText = true,
+			TextColor3 = kraftText,
+		}, f, 14)
+		local blurb = label({
+			Name = "Blurb",
+			Position = s(0.06, 0.4),
+			Size = s(0.88, 0.32),
+			TextColor3 = kraftText,
+		}, f, 14)
 		blurb.TextWrapped, blurb.TextYAlignment = true, E.TextYAlignment.Top
 		local pick = label(
 			{ Name = "Pick", Position = s(0.2, 0.76), Size = s(0.6, 0.18), Text = T.pick },
