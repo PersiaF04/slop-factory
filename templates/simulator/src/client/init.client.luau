@@ -4483,6 +4483,7 @@ if raceSpec then
 	local course = workspace:WaitForChild("World"):WaitForChild("Minigames"):WaitForChild("Race")
 	local pad = course:WaitForChild("RacePad") :: BasePart
 	require(script.RaceFly).mount(env, remotes, pad) -- the kite carries the character too
+	require(script.RaceCourse).mount(env, remotes, pad, require(script.RingBodies)) -- the tube
 end
 
 -- Tangle duel duelBar (#852 G): on TangleSync "start" a marker swings across a bar on the
