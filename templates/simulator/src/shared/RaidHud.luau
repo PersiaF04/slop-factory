@@ -10,7 +10,7 @@ local RaidHud = {}
 
 -- Player-facing strings (a string table, never a literal in a client).
 RaidHud.TEXT = table.freeze({
-	boss = "The Iron Sovereign",
+	boss = "Sovereign",
 	clock = "%d:%02d",
 	shields = "%d/%d",
 	you = "You",
@@ -21,6 +21,8 @@ RaidHud.TEXT = table.freeze({
 	lostBody = "%d shields left",
 	joinBody = "Tap a shield pad to join the next raid",
 	ok = "OK",
+	-- The Sovereign Raid's phases (#1756 A3): the step names over the bar.
+	steps = table.freeze({ shields = "Shields", gears = "Gears", core = "Core" }),
 })
 
 RaidHud.PHASES = 3 -- the Sovereign's health splits into three phases, a marker at each seam
