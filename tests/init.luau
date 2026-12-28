@@ -169,6 +169,7 @@ local SPECS = {
 	DefenceWorld = require("./DefenceWorld.spec"),
 	DefenceLayout = require("./DefenceLayout.spec"),
 	DefenceDrones = require("./DefenceDrones.spec"),
+	DefenceFx = require("./DefenceFx.spec"),
 	UiDefenceHud = require("./UiDefenceHud.spec"),
 	Playtime = require("./Playtime.spec"),
 	Gifts = require("./Gifts.spec"),

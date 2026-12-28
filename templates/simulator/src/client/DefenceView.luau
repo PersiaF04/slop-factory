@@ -39,11 +39,28 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			return joined
 		end,
 	})
-	-- The drones lane (#1611): pooled client models draw the server's march off the same push.
+	-- The drones lane (#1611): pooled client models draw the server's march off the same push,
+	-- and the feel layer reads its diffs for flashes, volleys, pops, sounds and shake.
 	local drones = require(script.Parent.DefenceDrones).mount(env, {
 		rbx = env.rbx,
 		parent = workspaceRoot,
 		layout = require(Sim.DefenceLayout),
+	})
+	local Sfx = require(Framework.Sfx)
+	local soundService = game:GetService("SoundService")
+	local fx = require(script.Parent.DefenceFx).mount(env, {
+		rbx = env.rbx,
+		parent = workspaceRoot,
+		layout = require(Sim.DefenceLayout),
+		towerSpec = Defence.TOWERS,
+		isBoss = Defence.isBoss,
+		camera = env.camera,
+		sfx = function(cue: string)
+			return Sfx.id(function(name)
+				return soundService:GetAttribute(name)
+			end, cue)
+		end,
+		adornee = drones.body,
 	})
 	-- The prompt ships Enabled=false (Part 3); enable ours wherever it streams in.
 	local function promptOn(inst: Instance)
@@ -64,6 +81,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	sync.OnClientEvent:Connect(function(state)
 		hud.render(state)
 		drones.render(state)
+		fx.render(state)
 	end)
 	return hud
 end
