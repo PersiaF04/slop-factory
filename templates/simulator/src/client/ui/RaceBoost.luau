@@ -40,7 +40,7 @@ function RaceBoost.new(d: any)
 		BackgroundTransparency = 1,
 	})
 	d.fit(strip, d.slots.raceBoost)
-	strip.Parent = d.layer("HUD")
+	strip.Parent = d.layer("Panels") -- the HUD layer hides for the run (#1862)
 	local art = d.meter(rbx, Theme, S, strip) -- RaceMeter.build
 	local pop = label("TextLabel", strip, {
 		Name = "Pop",
@@ -50,6 +50,7 @@ function RaceBoost.new(d: any)
 		TextColor3 = hex("premium"),
 		Text = text.pop,
 	}, "number")
+	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, pop)
 	local boost = label("TextButton", strip, {
 		Name = "Boost",
 		Size = UDim2.fromScale(0.56, 0.3),
@@ -58,8 +59,9 @@ function RaceBoost.new(d: any)
 		AutoButtonColor = false,
 		BackgroundColor3 = hex("accent"),
 		BackgroundTransparency = 0,
-		TextColor3 = hex("ink"),
+		TextColor3 = hex("chalk"), -- white on accent, outlined like the action tiles
 	})
+	new("UIStroke", { Color = hex("ink"), Thickness = Theme.stroke.regular }, boost)
 	local slip = label("TextLabel", strip, {
 		Name = "Slip",
 		Visible = false,
@@ -89,8 +91,8 @@ function RaceBoost.new(d: any)
 		local m = math.clamp(state.meter or 0, 0, 1)
 		art.fill.Size = UDim2.fromScale(1, m)
 		local afford = m >= S.BOOST.cost
-		boost.TextTransparency = if afford then 0 else 0.55
-		boost.BackgroundTransparency = if afford then 0 else 0.5
+		boost.TextTransparency = if afford then 0 else 0.4
+		boost.BackgroundTransparency = if afford then 0 else 0.35
 		local drafted = state.drafted or 0
 		slip.Visible = drafted >= S.DRAFT_AFTER
 		art.streak.Visible = drafted > 0
