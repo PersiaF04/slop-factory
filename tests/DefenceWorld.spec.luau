@@ -39,4 +39,27 @@ return function(t)
 		local body = pool:FindFirstChild("DefenceDrone1") :: any
 		t.expect(body.Anchored and body.CFrame.Position.Y < s.y, "drones parked under the island")
 	end)
+	t.test("place keeps a clear default and moves a buried one to the nearest open spot", function()
+		local home = { x = s.x, y = s.y, z = s.z }
+		local function restore()
+			s.x, s.y, s.z = home.x, home.y, home.z
+		end
+		t.expect(not DefenceWorld.place(roblox, function()
+			return false
+		end, 100) and s.y == home.y, "a clear default stays put")
+		-- Kite Rush: ground fills z > -100 up to y 100; open sky south of it.
+		local moved = DefenceWorld.place(roblox, function(centre, size)
+			return centre.Z + size.Z / 2 > -100
+		end, 100)
+		t.expect(moved and s.y == 100 and s.x == home.x, "level with the spawn, same x")
+		t.expect(s.z + (s.size + 6) / 2 <= -100, "clear of the ground: " .. s.z)
+		local root = roblox.Instance.new("Model")
+		local built = DefenceWorld.build(roblox, root, moved)
+		t.expect(built.pad.CFrame.Position.Y > 100, "the pad sits on the moved island")
+		t.expect(
+			(root:FindFirstChild("DefenceArena") :: any):FindFirstChild("Ramp") == nil,
+			"no ramp"
+		)
+		restore()
+	end)
 end
