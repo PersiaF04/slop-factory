@@ -175,6 +175,7 @@ local SPECS = {
 	DefenceDressing = require("./DefenceDressing.spec"),
 	DefenceKeys = require("./DefenceKeys.spec"),
 	MinigameSession = require("./MinigameSession.spec"),
+	DefenceForks = require("./DefenceForks.spec"),
 	Starfall = require("./Starfall.spec"),
 	StarfallRound = require("./StarfallRound.spec"),
 	ObbyStage = require("./ObbyStage.spec"),
