@@ -174,7 +174,7 @@ function RaidBar.mount(d: any)
 		round(g, Theme.radius.small, Theme.stroke.hairline)
 		local gtext = text("label", {
 			Position = UDim2.fromScale(if stacked then 0 else 0.04, 0), -- device-check: ignore (the count in the cell)
-			Size = if stacked then UDim2.fromScale(1, 0.56) else UDim2.fromScale(0.38, 1),
+			Size = UDim2.fromScale(if stacked then 1 else 0.38, if stacked then 0.56 else 1),
 			TextColor3 = hex(Theme.textOn(tokens, "paper")),
 		}, g)
 		local gtrack = new("Frame", {
@@ -182,7 +182,7 @@ function RaidBar.mount(d: any)
 			Position = if stacked
 				then UDim2.fromScale(0.07, 0.66) -- device-check: ignore (the track under the count)
 				else UDim2.fromScale(0.46, 0.34), -- device-check: ignore (the track beside the count)
-			Size = if stacked then UDim2.fromScale(0.86, 0.28) else UDim2.fromScale(0.5, 0.32),
+			Size = UDim2.fromScale(if stacked then 0.86 else 0.5, if stacked then 0.28 else 0.32),
 			BackgroundColor3 = hex(tokens.ink),
 			ClipsDescendants = true,
 		}, g)
