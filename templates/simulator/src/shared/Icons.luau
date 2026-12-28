@@ -174,6 +174,52 @@ Icons.ART = {
 		p(0.4, 0.42, 0.22, 0.22, 0, "premium", true),
 		p(0.4, 0.68, 0.34, 0.28, 0, "premium", true),
 	}),
+	-- Critter Defence's drones (#1813): the build-break preview's mini icons, one per
+	-- Defence.ENEMIES typeId — the clockwork march drawn at coin size.
+	drone_scout = art("paper", { -- the grey scout ball and its antenna tip
+		p(0.5, 0.54, 0.34, 0.34, 0, "skyDeep", true),
+		p(0.5, 0.3, 0.05, 0.12, 0, "ink"),
+		p(0.5, 0.22, 0.09, 0.09, 0, "accent", true),
+	}),
+	drone_runner = art("paper", { -- the runner's dart and its speed trail
+		p(0.42, 0.52, 0.34, 0.18, 0, "buy", true),
+		p(0.62, 0.52, 0.16, 0.16, 45, "buy"),
+		p(0.24, 0.52, 0.1, 0.06, 0, "ink", true),
+	}),
+	drone_plated = art("paper", { -- the armoured block, its plate line and rivets
+		p(0.5, 0.5, 0.36, 0.36, 0, "ink"),
+		p(0.5, 0.5, 0.4, 0.05, 0, "chalk"),
+		p(0.37, 0.37, 0.07, 0.07, 0, "chalk", true),
+		p(0.63, 0.63, 0.07, 0.07, 0, "chalk", true),
+	}),
+	drone_glider = art("paper", { -- the glider's swept wings, body and tail
+		p(0.32, 0.46, 0.24, 0.1, -28, "sky"),
+		p(0.68, 0.46, 0.24, 0.1, 28, "sky"),
+		p(0.5, 0.5, 0.13, 0.13, 0, "ink", true),
+		p(0.5, 0.62, 0.05, 0.12, 0, "ink"),
+	}),
+	drone_mite = art("paper", { -- the little mite and its splayed legs
+		p(0.5, 0.48, 0.2, 0.2, 0, "accent", true),
+		p(0.36, 0.6, 0.12, 0.04, 24, "ink"),
+		p(0.64, 0.6, 0.12, 0.04, -24, "ink"),
+		p(0.5, 0.66, 0.1, 0.04, 0, "ink"),
+	}),
+	drone_aegis = art("paper", { -- the aegis shield disc, its core and stud
+		p(0.5, 0.5, 0.36, 0.36, 0, "sky", true),
+		p(0.5, 0.5, 0.2, 0.2, 0, "skyDeep", true),
+		p(0.5, 0.5, 0.08, 0.08, 0, "ink", true),
+	}),
+	drone_medic = art("paper", { -- the medic's shell and its chalk cross
+		p(0.5, 0.52, 0.32, 0.32, 0, "buy", true),
+		p(0.5, 0.52, 0.2, 0.06, 0, "chalk"),
+		p(0.5, 0.52, 0.06, 0.2, 0, "chalk"),
+	}),
+	drone_walker = art("paper", { -- the Sovereign walker: tall body, accent crown, striding legs
+		p(0.5, 0.5, 0.17, 0.34, 0, "ink"),
+		p(0.5, 0.3, 0.16, 0.07, 0, "accent"),
+		p(0.37, 0.66, 0.07, 0.14, 12, "ink"),
+		p(0.63, 0.66, 0.07, 0.14, -12, "ink"),
+	}),
 	party = art("accent", { -- a pennant on its pole with a gold knob
 		p(0.36, 0.52, 0.06, 0.56, 0, "ink"),
 		p(0.55, 0.4, 0.34, 0.24, 0, "paper"),
@@ -195,6 +241,20 @@ Icons.ART = {
 		p(0.61, 0.76, 0.16, 0.16, 45, "skyDeep"),
 		p(0.5, 0.48, 0.2, 0.2, 45, "accent"),
 		p(0.5, 0.48, 0.03, 0.26, 0, "paper"),
+	}),
+	-- The Go reply toast's reasons (#1759): a padlock for `locked`, a mallet for `nopad`.
+	padlock = art("skyDeep", { -- a paper padlock: squared shackle over a paper body
+		p(0.36, 0.32, 0.09, 0.3, 0, "ink", true),
+		p(0.64, 0.32, 0.09, 0.3, 0, "ink", true),
+		p(0.5, 0.21, 0.36, 0.1, 0, "ink", true),
+		p(0.5, 0.62, 0.52, 0.44, 0, "paper", true),
+		p(0.5, 0.58, 0.12, 0.12, 0, "accent", true),
+		p(0.5, 0.71, 0.05, 0.12, 0, "accent", true),
+	}),
+	hammer = art("buy", { -- a paper mallet: an ink head on a tilted handle
+		p(0.42, 0.6, 0.1, 0.56, 45, "premium", true),
+		p(0.64, 0.32, 0.48, 0.28, 45, "ink", true),
+		p(0.64, 0.32, 0.38, 0.18, 45, "paper", true),
 	}),
 	-- The Sovereign Raid's phase icons (#1756 A3): one per RaidPhases.ORDER, worn by the
 	-- MVP rows on the end card.
@@ -246,6 +306,11 @@ Icons.MENU = table.freeze({
 -- The icon for a menu button (Icons.MENU); an unknown name is a programming error.
 function Icons.menu(name: string): Art
 	return assert(Icons.ART[name], `Icons: no menu icon {name}`)
+end
+
+-- The icon for a drone typeId (Defence.ENEMIES); an unknown type falls back to the coin.
+function Icons.drone(typeId: string): Art
+	return Icons.ART["drone_" .. typeId] or Icons.ART.coin
 end
 
 -- The medallion for a raid phase (RaidPhases.ORDER), worn by the end card's MVP rows.
