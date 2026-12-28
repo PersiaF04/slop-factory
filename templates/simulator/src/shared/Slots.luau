@@ -139,12 +139,14 @@ local mgResult = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "NEW BEST 12,480" + s
 mgResult.text[2] = 6
 local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D to change lanes"
 -- Patchwork Climb's run HUD (#1800 O4): one top-centre chip (stage, timer and par) with the
--- ten checkpoint flags under it; the Falls chip lands with the HUD's part 2. All top-band,
+-- ten checkpoint flags under it, one top-right chip (Falls + live stars). All top-band,
 -- clear of the jump button and thumbstick; front overlays while a climb runs.
 local obbyTimer = slot(0.34, 0.11, 0.5, 0.02, 0.5, 0, 18) -- "Stage 4", "2:34.5", "par 3:00"
 obbyTimer.text[2] = 3
 local obbyPips = slot(0.8, 0.045, 0.5, 0.15, 0.5, 0, 8) -- ten checkpoint flags
-for _, s in { obbyTimer, obbyPips } do
+local obbyFalls = slot(0.2, 0.09, 0.98, 0.02, 1, 0, 10) -- "Falls 3" + the live stars
+obbyFalls.text[2] = 2
+for _, s in { obbyTimer, obbyPips, obbyFalls } do
 	s.overlay, s.group, s.obby = true, "front", true
 end
 for _, s in { mgReply, mgResult, mgTutor } do
@@ -261,6 +263,7 @@ return {
 	mgTutor = mgTutor,
 	obbyTimer = obbyTimer,
 	obbyPips = obbyPips,
+	obbyFalls = obbyFalls,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,

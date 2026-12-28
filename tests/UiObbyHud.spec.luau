@@ -73,4 +73,26 @@ return function(t)
 		m.api.render(hud({ stage = 1, checkpoint = 3, of = 10, time = 12, deaths = 0, par = 90 }))
 		t.expect(m.popped.Pip4 == nil, "no re-pop on the same render")
 	end)
+	t.test("the timer warns past par and stars preview the run's pace", function()
+		local m = mount()
+		m.api.render(hud({ time = 100, par = 90 }))
+		local v = m.api.root
+		t.expect(v.Timer.Time.TextColor3 == roblox.Color3.fromHex(ObbyHud.WARM), "over par = warm")
+		t.expect(v.Falls.Stars.Text == "★★☆", "past par, no falls: on track for 2")
+		m.api.render(hud({ time = 50 }))
+		t.expect(
+			v.Timer.Time.TextColor3 == roblox.Color3.fromHex(Theme.base.ink)
+				and v.Falls.Stars.Text == "★★★",
+			"under par: ink and 3 stars"
+		)
+	end)
+	t.test("Falls counts the deaths and wobbles once per new fall", function()
+		local m = mount()
+		m.api.render(hud({ time = 10, deaths = 1 }))
+		m.api.render(hud({ time = 12, deaths = 2 }))
+		t.expect(m.api.root.Falls.Text.Text == "Falls 2", "the falls chip")
+		t.expect(#m.wobbled == 2, "one wobble per new fall")
+		m.api.render(hud({ time = 14, deaths = 2 }))
+		t.expect(#m.wobbled == 2, "no wobble without a new fall")
+	end)
 end

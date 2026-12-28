@@ -1,14 +1,18 @@
 --!strict
 -- Patchwork Climb's in-run HUD (#1800 O4): one chip with the stage label, the m:ss.t timer
--- and its par marker (ink until `time` passes `par`, then a warm warning), and the ten
--- checkpoint flag pips under it. Every number is the server's `ObbyStage.Hud`; each newly lit
--- pip gets a Motion pulse (skipped under reduced motion). Deps injected for Lune specs.
+-- and its par marker (ink until `time` passes `par`, then a warm warning), the ten checkpoint
+-- flag pips under it, and a Falls chip top-right with the live `ObbyStage.stars` preview.
+-- Every number is the server's `ObbyStage.Hud`; each newly lit pip gets a Motion pulse and
+-- Falls wobbles once per new fall (both skipped under reduced motion).
 local ObbyHud = {}
 
 ObbyHud.WARM = "#d4563a" -- the over-par warning tone: the 3-star window has closed
 ObbyHud.TEXT = table.freeze({
 	stage = "Stage %d",
 	tower = "Tower floor %d", -- set `hud.tower` or pass a Stage with .tower for this
+	falls = "Falls %d",
+	star = "★",
+	starOff = "☆",
 	time = "%d:%02d.%d",
 	par = "par %d:%02d",
 })
@@ -71,7 +75,12 @@ function ObbyHud.mount(d: any)
 		new("UIStroke", { Color = hex(tokens.ink), Thickness = 1 }, pip)
 		pips[i] = pip
 	end
-	local prev = 0
+	local fallsChip = chip("Falls", d.slots.obbyFalls)
+	local fallsText = label(fallsChip, "Text", s(0.08, 0.06), s(0.88, 0.46), 16)
+	local starsText = label(fallsChip, "Stars", s(0.08, 0.5), s(0.88, 0.44), 18)
+	starsText.TextColor3 = hex("#c98a1f")
+
+	local prev, lastDeaths = 0, 0
 	local api = { root = root }
 	function api.render(hud: any, stage: any?)
 		root.Visible = hud ~= nil
@@ -92,6 +101,17 @@ function ObbyHud.mount(d: any)
 			end
 		end
 		prev = hud.checkpoint
+		if hud.deaths ~= lastDeaths then
+			fallsText.Text = string.format(T.falls, hud.deaths)
+			if d.motion and hud.deaths > lastDeaths then
+				d.motion.spring(8, function(v: number)
+					fallsChip.Rotation = v
+				end, 0.3, 5) -- one wobble per fall
+			end
+			lastDeaths = hud.deaths
+		end
+		local k = d.ObbyStage.stars(stage or { par = hud.par }, hud.time, hud.deaths)
+		starsText.Text = string.rep(T.star, k) .. string.rep(T.starOff, 3 - k)
 	end
 	return api
 end
