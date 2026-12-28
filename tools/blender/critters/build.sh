@@ -4,6 +4,7 @@
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$1"; shift
+mkdir -p "$out" && out="$(cd "$out" && { pwd -W 2>/dev/null || pwd; })" # absolute: the Store launcher runs elsewhere
 blender="${BLENDER:-$LOCALAPPDATA/Microsoft/WindowsApps/blender-launcher.exe}"
 for pet in "$@"; do
   rm -f "$out/$pet/stats.json" "$out/$pet/error.txt"
