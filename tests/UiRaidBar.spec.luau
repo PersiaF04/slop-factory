@@ -1,26 +1,39 @@
--- The Patchwork raid's boss bar (#1189) under the Lune roblox fake, with motion gated.
+-- The Patchwork raid's phase bar (#1189, #1756 A3) under the Lune roblox fake, motion gated.
 local roblox = require("@lune/roblox")
 local Hud = require("../templates/simulator/src/shared/RaidHud")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local hex = roblox.Color3.fromHex
 
+local function mount()
+	local motion = require("../templates/simulator/src/client/ui/Motion").new({
+		TweenInfo = { new = function() end },
+		Enum = roblox.Enum,
+		Instance = roblox.Instance,
+		Spring = require("../packages/framework/src/Spring"),
+		reducedMotion = function()
+			return true
+		end,
+	} :: any)
+	local d: any = { rbx = roblox, Theme = Theme, tokens = Theme.base, Hud = Hud, motion = motion }
+	d.Fit, d.slot, d.layer, d.phone =
+		{ apply = function() end }, {}, roblox.Instance.new("Frame"), true
+	d.phases = require("../templates/simulator/src/shared/RaidPhases")
+	return require("../templates/simulator/src/client/ui/RaidBar").mount(d), d.layer.RaidBar, d
+end
+
+local function text(root: any, words: string): any?
+	for _, g in root:GetDescendants() do
+		if g:IsA("TextLabel") and g.Text == words then
+			return g
+		end
+	end
+	return nil
+end
+
 return function(t)
 	t.test("health, phase tint, seams, clock, a rebuild-free sync, 14 pt text", function()
-		local motion = require("../templates/simulator/src/client/ui/Motion").new({
-			TweenInfo = { new = function() end },
-			Enum = roblox.Enum,
-			Instance = roblox.Instance,
-			Spring = require("../packages/framework/src/Spring"),
-			reducedMotion = function()
-				return true
-			end,
-		} :: any)
-		local d: any =
-			{ rbx = roblox, Theme = Theme, tokens = Theme.base, Hud = Hud, motion = motion }
-		d.Fit, d.slot, d.layer, d.phone =
-			{ apply = function() end }, {}, roblox.Instance.new("Frame"), true
-		local bar = require("../templates/simulator/src/client/ui/RaidBar").mount(d)
-		local root, by = d.layer.RaidBar, {}
+		local bar, root = mount()
+		local by = {}
 		bar.set({ phase = "on", left = 90, shields = 3, total = 6 })
 		local count = #root:GetDescendants()
 		bar.set({ phase = "on", left = 90, shields = 3, total = 6 })
@@ -40,5 +53,101 @@ return function(t)
 		t.expect(clock.Text == "0:12" and clock.Parent.BackgroundColor3 == hex(Theme.base.close))
 		bar.set({ phase = "on", left = 50, shields = 0, total = 6, result = "won" })
 		t.expect(not root.Visible and bar.party.Parent, "hidden with a result; the party strip")
+	end)
+
+	t.test("the steps light in order and the progress row follows the phase", function()
+		local bar, root = mount()
+		local function step(i: number)
+			return root:FindFirstChild(`Step{i}`, true)
+		end
+		bar.set({ phase = "on", left = 90, shields = 4, total = 11, step = "shields" })
+		t.expect(step(1).BackgroundColor3 == hex(Theme.base.paper), "the running step lit")
+		t.expect(
+			step(1):FindFirstChildOfClass("UIStroke").Transparency == 0
+				and not step(1).Tick1.Visible,
+			"lit but not ticked"
+		)
+		t.expect(
+			math.abs(step(3):FindFirstChildOfClass("TextLabel").TextTransparency - 0.45) < 0.01,
+			"the last step dim"
+		)
+		bar.set({
+			phase = "on",
+			left = 80,
+			total = 11,
+			step = "gears",
+			players = 4,
+			gears = { loaded = { 2, 1, 0 }, carrying = true },
+		})
+		local gears = root:FindFirstChild("Gears", true)
+		local carry = root:FindFirstChild("Carry", true)
+		t.expect(
+			step(1).BackgroundColor3 == hex(Theme.base.accent)
+				and step(1).Tick1.Visible
+				and step(1).Tick2.Visible
+				and not step(1):FindFirstChildOfClass("TextLabel").Visible,
+			"shields done: the tick takes the word's place"
+		)
+		t.expect(step(2).BackgroundColor3 == hex(Theme.base.paper), "gears lit")
+		t.expect(
+			gears.Visible and not root:FindFirstChild("Track", true).Visible,
+			"the gauges over the track"
+		)
+		local g2 = gears.Gauge2
+		t.expect(
+			g2:FindFirstChildOfClass("TextLabel").Text == "1/3"
+				and gears.Gauge3:FindFirstChildOfClass("TextLabel").Text == "0/3",
+			"each cannon's cores"
+		)
+		t.expect(
+			g2:FindFirstChildOfClass("TextLabel").TextColor3
+				== hex(Theme.textOn(Theme.base, "paper")),
+			"the count is ink on paper, not on the fill"
+		)
+		t.expect(
+			g2.Track:FindFirstChildOfClass("UIPadding").PaddingLeft.Offset == 2
+				and g2.Track:FindFirstChildOfClass("Frame").Position.X.Offset == 0,
+			"the fill sits 2 px inside its ink track"
+		)
+		local words = {}
+		for _, g in carry:GetDescendants() do
+			if g:IsA("TextLabel") then
+				words[g.Text] = true
+			end
+		end
+		t.expect(
+			carry.Visible and words[Hud.TEXT.carry] and words[Hud.TEXT.slow],
+			"the carry banner says both lines"
+		)
+		t.expect(not bar.party.Visible, "the party strip steps aside")
+		bar.set({
+			phase = "on",
+			left = 40,
+			total = 11,
+			step = "core",
+			players = 4,
+			core = { hp = 40, max = 60 },
+		})
+		local track = root:FindFirstChild("Track", true)
+		t.expect(
+			track.Visible and not gears.Visible and not carry.Visible and not bar.party.Visible,
+			"the track is back; the party strip lends its zone to the dive chip"
+		)
+		t.expect(text(root, "Core 40/60") ~= nil, "the core's HP in the track")
+		local prompt = root:FindFirstChild("Prompt", true)
+		t.expect(
+			prompt and prompt.Visible and prompt.BackgroundColor3 == hex(Theme.base.accent),
+			"the dive prompt is an accent chip at the card's foot"
+		)
+		local dive = text(root, Hud.TEXT.dive)
+		t.expect(
+			dive ~= nil and dive.TextColor3 == hex(Theme.textOn(Theme.base, "accent")),
+			"ink on accent, never accent on paper"
+		)
+		for _, g in track:GetChildren() do
+			if g:IsA("GuiObject") and g.ZIndex == 4 then
+				t.expect(not g.Visible, "the seams belong to the shields")
+			end
+		end
 	end)
 end
