@@ -269,7 +269,8 @@ function DefenceRun.new(deps: Deps)
 			return
 		end
 
-		-- Tower volleys: each ready tower strikes the drone in range nearest the Anchor.
+		-- Tower volleys: each ready tower strikes the drone it can see (ground towers never lock
+		-- onto gliders) in range nearest the Anchor.
 		for _, tower in run.towers do
 			tower.cd -= dt
 			if tower.cd > 0 then
@@ -282,7 +283,8 @@ function DefenceRun.new(deps: Deps)
 				if off <= Defence.TOWERS[tower.towerId].range then
 					enemy.dist = off -- Defence.hits reads dist/fromTarget on the drone itself
 					table.insert(pack, enemy)
-					if not target or left(enemy) < left(target) then
+					local seen = Defence.TOWERS[tower.towerId].air or not enemy.flying
+					if seen and (not target or left(enemy) < left(target)) then
 						target = enemy
 					end
 				end
