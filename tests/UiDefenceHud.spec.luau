@@ -266,33 +266,31 @@ return function(t)
 		build(34)
 		local more = nextCard:FindFirstChild("More4", true) :: any
 		t.expect(more ~= nil and more.Text == "+3", "the tail counts the kinds that didn't fit")
-		-- The card hugs its row: the paper sheet auto-sizes to the cells' fixed
-		-- widths, and the icon takes an explicit px square — an aspect constraint
-		-- inside an auto-size parent resolves to nothing (round-2 capture).
-		local row = nextCard:FindFirstChild("Row", true) :: any
-		local sheet = row and row.Parent
-		t.expect(
-			sheet ~= nil
-				and sheet.AutomaticSize == roblox.Enum.AutomaticSize.X
-				and row.AutomaticSize == roblox.Enum.AutomaticSize.X,
-			"the card and its row hug the chips"
-		)
+		-- The card hugs its row: every cell is px-placed and the card's width is the
+		-- cells' extent — a nested auto-size chain read short and let cells spill
+		-- (round-3 capture). The icon is an explicit square; the count sits after it.
+		local card = nextCard:FindFirstChild("Card") :: any
 		local cells = 0
-		for _, g in row:GetChildren() do
-			if g:IsA("GuiObject") then
+		for _, g in card:GetChildren() do
+			if g:IsA("GuiObject") and g.Name ~= "Foot" then
 				cells += 1
 			end
 		end
 		t.expect(cells <= 4, `the row holds {cells} cells`)
 		t.expect(
-			(nextCard:FindFirstChild("Foot", true) :: any) ~= nil,
-			"the kraft peek folds into a foot inside the card"
+			(card:FindFirstChild("Foot") :: any) ~= nil and card.Size.X.Offset > 0,
+			"the card sizes to its cells and wears the kraft foot"
 		)
 		local lastChip = nextCard:FindFirstChild("Chip2", true) :: any -- the tab is cell 1
 		t.expect(
 			lastChip.Icon.Size.X.Offset == lastChip.Icon.Size.Y.Offset
 				and lastChip.Icon.Size.X.Offset >= 16,
 			`the icon is a fixed square: {lastChip.Icon.Size.X.Offset}px`
+		)
+		t.expect(
+			lastChip.Count.Position.X.Offset
+				>= lastChip.Icon.Position.X.Offset + lastChip.Icon.Size.X.Offset,
+			"the count always follows the icon"
 		)
 		t.expect(
 			lastChip.Count.TextSize == Theme.size("number", true),
