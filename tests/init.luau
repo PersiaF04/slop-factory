@@ -571,6 +571,7 @@ local SPECS = {
 	Compliance = require("./Compliance.spec"),
 	UiDefenceUpgrade = require("./UiDefenceUpgrade.spec"),
 	UiStormBar = require("./UiStormBar.spec"),
+	UiWurmWarn = require("./UiWurmWarn.spec"),
 	StormView = require("./StormView.spec"),
 }
 
