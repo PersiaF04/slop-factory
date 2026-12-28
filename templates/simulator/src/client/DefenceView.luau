@@ -66,32 +66,22 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		arena = arena or workspaceRoot:FindFirstChild("DefenceArena") :: Model?
 		return arena :: Model?
 	end
-	local function padPos(): Vector3? -- the build pad nearest the character
-		local model, rootPart =
-			arenaModel(), me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-		if not model or not rootPart then
+	local function padPos(): Vector3? -- the lit pad the guided run waits on (TUTORIAL.pad)
+		local model = arenaModel()
+		if not model then
 			return nil
 		end
-		local at = (rootPart :: BasePart).Position
-		local best, bestD = nil :: Vector3?, math.huge
-		local function nearer(p: Vector3)
-			local d2 = (p - at).Magnitude
-			if d2 < bestD then
-				best, bestD = p, d2
-			end
+		local id = Defence.TUTORIAL.pad
+		-- The world lane's built pad wins (BuildPad<id> per DefenceWorld; the placement
+		-- lane's DefencePad<id> parts are the same spot).
+		local part = model:FindFirstChild(`BuildPad{id}`) or model:FindFirstChild(`DefencePad{id}`)
+		if part and part:IsA("BasePart") then
+			return part.Position
 		end
-		for _, inst in model:GetDescendants() do -- the world lane's named pads win
-			if inst:IsA("BasePart") and string.match(inst.Name, "^DefencePad%d+$") then
-				nearer(inst.Position)
-			end
-		end
-		if not best then -- else the layout contract's pads, plateau-local off the board's box
-			local cf, size = (model :: Model):GetBoundingBox()
-			for _, pad in Layout.PADS do
-				nearer(cf.Position + Vector3.new(pad.x, size.Y / 2, pad.z))
-			end
-		end
-		return best
+		-- Else the layout contract's pad, plateau-local off the board's bounding box.
+		local cf, size = (model :: Model):GetBoundingBox()
+		local pad = Layout.PADS[id]
+		return cf.Position + Vector3.new(pad.x, size.Y / 2, pad.z)
 	end
 	local tutor = require(script.Parent.ui.DefenceTutor).mount({
 		rbx = env.rbx,

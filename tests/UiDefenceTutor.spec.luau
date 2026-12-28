@@ -43,10 +43,12 @@ local function mount(overrides: { [string]: any })
 end
 
 return function(t)
-	t.test("every step's line fits the eight-word brief and a known key", function()
-		for _, step in { "place", "watch", "buy", "go", "done" } do
-			local line = Defence.TEXT.tutorial[step]
-			assert(line, `no tutorial line for {step}`)
+	t.test("every step's line fits the eight-word brief", function()
+		-- #1714 owns the table: a line per shown step; "done" deliberately has none.
+		for _, step in { "place", "watch", "buy", "go" } do
+			t.expect(Defence.TEXT.tutorial[step] ~= nil, `no tutorial line for {step}`)
+		end
+		for step, line in Defence.TEXT.tutorial do
 			local words = 0
 			for _ in string.gmatch(line, "%S+") do
 				words += 1
@@ -55,7 +57,7 @@ return function(t)
 		end
 	end)
 
-	t.test("go points the arrow and ring at the GO chip, done shows the line alone", function()
+	t.test("go points the arrow and ring at the GO chip, done folds away", function()
 		local m = mount({})
 		m.api.render("go")
 		local root = (m.layer :: any).DefenceTutor :: any
@@ -68,8 +70,8 @@ return function(t)
 		-- The ring centres on the GO rect (600,20,80,44).
 		t.expect(ring.Position == roblox.UDim2.fromOffset(640, 42))
 		t.expect(ring.Size == roblox.UDim2.fromOffset(92, 56), "the ring grows 6 px a side")
-		m.api.render("done")
-		t.expect(root.Visible and not arrow.Visible and not ring.Visible, "done: line only")
+		m.api.render("done") -- "done" carries no line: the overlay folds away
+		t.expect(not root.Visible, "done shows none")
 		m.api.render(nil)
 		t.expect(not root.Visible, "no step: hidden")
 		m.api.render("mystery")
