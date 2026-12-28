@@ -181,6 +181,7 @@ local SPECS = {
 	RaceTrack = require("./RaceTrack.spec"),
 	RaceTracks = require("./RaceTracks.spec"),
 	RaceBot = require("./RaceBot.spec"),
+	RaceLoop = require("./RaceLoop.spec"),
 	DiveCourse = require("./DiveCourse.spec"),
 	StormBreaker = require("./StormBreaker.spec"),
 	TangleMatch = require("./TangleMatch.spec"),
