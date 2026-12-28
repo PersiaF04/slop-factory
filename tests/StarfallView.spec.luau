@@ -189,4 +189,37 @@ return function(t)
 		t.expect(again.view.live() == 0, "nil parks it too")
 		t.expect(r.made[1].ring.Transparency == 1, "rings hide with their drops")
 	end)
+	t.test("a body clones its Blender mesh with a glow, its ring in the kind's tone", function()
+		local rbx, asked = fakeRbx(), {}
+		local meshes = {
+			FindFirstChild = function(_, name: string)
+				table.insert(asked, name)
+				return {
+					FindFirstChildWhichIsA = function()
+						return {
+							Clone = function()
+								return rbx.Instance.new("MeshPart")
+							end,
+						}
+					end,
+				}
+			end,
+		}
+		local tokens = { paper = "#ffffff", premium = "#ffc94d", close = "#fa5252" }
+		for kind, mesh in StarfallDrops.MESH do
+			local body = StarfallDrops.build(kind, rbx, meshes, tokens)
+			t.expect(
+				#body.parts == 1 and asked[#asked] == mesh,
+				`{kind}: one mesh part, from {mesh}`
+			)
+			t.expect(
+				body.ring.Color == rbx.Color3.fromHex(tokens[StarfallDrops.TONE[kind]]),
+				`{kind} ring tone`
+			)
+		end
+		t.expect(
+			#StarfallDrops.build("star", rbx).parts == #StarfallDrops.LOOK.star,
+			"no folder: the part look"
+		)
+	end)
 end
