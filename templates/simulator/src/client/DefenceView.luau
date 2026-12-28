@@ -74,7 +74,8 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		local id = Defence.TUTORIAL.pad
 		-- The world lane's built pad wins (BuildPad<id> per DefenceWorld; the placement
 		-- lane's DefencePad<id> parts are the same spot).
-		local part = model:FindFirstChild(`BuildPad{id}`) or model:FindFirstChild(`DefencePad{id}`)
+		local m = model :: Model -- the guard above rules nil out; luau-lsp keeps Model? otherwise
+		local part = m:FindFirstChild(`BuildPad{id}`) or m:FindFirstChild(`DefencePad{id}`)
 		if part and part:IsA("BasePart") then
 			return part.Position
 		end
@@ -138,7 +139,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		end
 		-- The model's bounding box reads whatever arena is built, today's island or the
 		-- redesign's plateau: half its footprint plus a lip for the pad and ramp.
-		local cf, size = model:GetBoundingBox()
+		local cf, size = (model :: Model):GetBoundingBox()
 		local d = (rootPart :: BasePart).Position - cf.Position
 		local r = math.max(size.X, size.Z) / 2 + 14
 		return d.X * d.X + d.Z * d.Z <= r * r and math.abs(d.Y) < 24
