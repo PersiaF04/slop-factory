@@ -39,9 +39,10 @@ function MinigameSession.stars(spec: { stars: { number }? }?, score: number): nu
 	if not bars then
 		return 0
 	end
+	local b = bars :: { number } -- luau-lsp 1.32: the nil guard does not narrow `bars`
 	local got = 0
-	for i = 1, math.min(#bars, 3) do
-		if score >= bars[i] then
+	for i = 1, math.min(#b, 3) do
+		if score >= b[i] then
 			got = i
 		end
 	end
@@ -80,7 +81,7 @@ function MinigameSession.opensIn(left: number?): string
 	if not left or left <= 0 then
 		return ""
 	end
-	local s = math.ceil(left)
+	local s = math.ceil(left :: number) -- the guard above rules nil out; 1.32 won't narrow it
 	if s >= 3600 then
 		return string.format("Opens in %d:%02d:%02d", s // 3600, (s // 60) % 60, s % 60)
 	end
