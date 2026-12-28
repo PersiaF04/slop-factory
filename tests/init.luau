@@ -175,6 +175,7 @@ local SPECS = {
 	DefenceDressing = require("./DefenceDressing.spec"),
 	DefenceKeys = require("./DefenceKeys.spec"),
 	MinigameSession = require("./MinigameSession.spec"),
+	TutorialScript = require("./TutorialScript.spec"),
 	MinigameYield = require("./MinigameYield.spec"),
 	UiDefenceHud = require("./UiDefenceHud.spec"),
 	UiDefenceTutor = require("./UiDefenceTutor.spec"),
