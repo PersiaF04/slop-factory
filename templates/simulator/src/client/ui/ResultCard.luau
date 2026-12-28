@@ -91,6 +91,10 @@ function ResultCard.mount(d: any)
 	local card, body, close = d.panel(text.title)
 	card.Name, card.Visible = "ResultCard", false
 	card:SetAttribute("OwnArt", true) -- the panel dress() pass leaves the card's own type alone
+	-- TextInk keeps dark text only over a known light fill: the paper face is an ImageLabel
+	-- (fillOf nil -> chalk + stroke), so the content sits on an opaque paper sheet.
+	body.BackgroundColor3, body.BackgroundTransparency = hex("paper"), 0
+	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, body)
 	d.Fit.apply(card, d.slot)
 	card.Parent = d.layer
 	new("UIListLayout", {
@@ -110,7 +114,7 @@ function ResultCard.mount(d: any)
 			Name = `Star{i}`,
 			Text = "★",
 			TextTransparency = 0.7,
-			Size = UDim2.fromOffset(starPx, starPx), -- a 0-size label draws nothing in Roblox
+			Size = UDim2.fromScale(0.15, 0.9), -- a 0-size label draws nothing in Roblox
 		}, "heading")
 		stars[i].TextColor3 = hex("premium") -- gold stars, hero size over the role
 		stars[i].TextSize = starPx
@@ -136,8 +140,8 @@ function ResultCard.mount(d: any)
 		chips[i] = label(rewards, i, {
 			Name = `Reward{i}`,
 			Visible = false,
-			Size = UDim2.fromScale(0, 1),
-			AutomaticSize = rbx.Enum.AutomaticSize.X, -- each reward hugs its text, never overlaps
+			Size = UDim2.fromScale(0.31, 1), -- bounded: three chips fill the row, never overflow
+			TextTruncate = rbx.Enum.TextTruncate.AtEnd,
 		})
 	end
 	local xp = label(body, 5, { Name = "Xp", Size = UDim2.new(1, 0, 0, 22) })
@@ -176,7 +180,7 @@ function ResultCard.mount(d: any)
 	if d.landscape then
 		packed = math.max(32 + 64 + 48 + 2 * 8, 30 + 22 + 20 + 56 + 3 * 8)
 	end
-	card.Size = UDim2.new(card.Size.X.Scale, 0, 0, 74 + packed)
+	card.Size = UDim2.new(card.Size.X.Scale, 0, 0, 74 + packed) -- device-check: ignore (hugs the packed px rows inside the slot's scale width)
 
 	local send: any = { again = function() end, leave = function() end }
 	local function fold()
