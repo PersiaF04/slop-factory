@@ -29,10 +29,7 @@ function KiteFade.mount(o: Options)
 	local function paint(root: any, entry: Drawn)
 		if entry.painted ~= entry.alpha then
 			entry.painted = entry.alpha
-			o.paint(root, entry.alpha)
-			if root:IsA("BasePart") then -- a critter with no art is the ball part itself
-				root.LocalTransparencyModifier = entry.alpha
-			end
+			o.paint(root, entry.alpha) -- KitePaint paints the root too: a ball critter
 		end
 	end
 
