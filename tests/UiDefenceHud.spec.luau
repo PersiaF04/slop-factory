@@ -73,7 +73,7 @@ return function(t)
 			local early = (wave:FindFirstChild("Early", true) :: any).Text
 			t.expect(waveText == "Wave 1", `the chip names the wave: {waveText}`)
 			t.expect(go.Visible and go.Text == "GO! 10", `GO counts the build clock: {go.Text}`)
-			t.expect(early == "+25 Breeze early", `the bonus sits under GO: {early}`)
+			t.expect(early == "+25 Breeze", `the bonus sits under GO: {early}`)
 			-- The preview reads the shared wave table: wave 1's march is four Scouts,
 			-- one icon-and-count chip.
 			local nextChip = layer:FindFirstChild("DefenceNext") :: any
@@ -164,6 +164,7 @@ return function(t)
 			slots = { lives = {}, wave = {}, next = {}, pace = {}, boss = {} },
 			bonus = Defence.NEXT_WAVE_BONUS,
 			preview = Defence.spawnList,
+			tutorial = Defence.TUTORIAL.waves,
 			isBoss = Defence.isBoss,
 			enemies = Defence.ENEMIES,
 			icon = function(typeId: string): any
@@ -263,21 +264,40 @@ return function(t)
 		-- four cells, so the last is a "+3" tail.
 		march(5)
 		build(34)
-		local more = nextCard:FindFirstChild("More", true) :: any
-		t.expect(
-			more ~= nil and (more:FindFirstChild("Tail", true) :: any).Text == "+3",
-			"the tail counts the kinds that didn't fit"
-		)
-		-- The row never outgrows its four cells (tab included), and every label
-		-- truncates inside its box — Lune can't measure TextFits, Studio's capture
+		local more = nextCard:FindFirstChild("More4", true) :: any
+		t.expect(more ~= nil and more.Text == "+3", "the tail counts the kinds that didn't fit")
+		-- The row hugs its chips: the paper sheet auto-sizes to its cells, each cell
+		-- to its icon and count — Lune can't measure TextFits, Studio's capture
 		-- round checks true fit.
+		local sheet
+		for _, g in nextCard:GetChildren() do
+			if g:IsA("Frame") and g:FindFirstChildOfClass("UIListLayout") then
+				sheet = g
+			end
+		end
+		t.expect(sheet ~= nil, "the row's sheet carries the cells")
 		local cells = 0
-		for _, g in (nextCard:FindFirstChild("Row", true) :: any):GetChildren() do
-			if g:IsA("Frame") then
+		for _, g in sheet:GetChildren() do
+			if g:IsA("GuiObject") then
 				cells += 1
 			end
 		end
 		t.expect(cells <= 4, `the row holds {cells} cells`)
+		local lastChip = nextCard:FindFirstChild("Chip2", true) :: any -- the tab is cell 1
+		t.expect(
+			sheet.AutomaticSize == roblox.Enum.AutomaticSize.X
+				and lastChip.AutomaticSize == roblox.Enum.AutomaticSize.X
+				and lastChip.Count.AutomaticSize == roblox.Enum.AutomaticSize.X,
+			"card, chip and count all hug their contents"
+		)
+		t.expect(
+			lastChip.Count.TextSize == Theme.size("number", true),
+			"a count rides the number role"
+		)
+		t.expect(
+			(lastChip.Icon:FindFirstChildOfClass("UIAspectRatioConstraint") :: any) ~= nil,
+			"the icon squares off the chip's height"
+		)
 		for _, g in nextCard:GetDescendants() do
 			if g:IsA("TextLabel") then
 				t.expect(
@@ -286,6 +306,20 @@ return function(t)
 				)
 			end
 		end
-		t.expect(slides == 4, "the row slid in once per break")
+		-- A guided run previews the tutorial's scripted waves, not spawnList: wave
+		-- 0's break shows tutorial wave 1 — three scouts, not spawnList(1)'s four.
+		march(35)
+		hud.render({
+			phase = "build",
+			wave = 0,
+			cleared = 0,
+			step = "watch",
+			lives = 20,
+			left = 12,
+			breeze = { [me] = 120 },
+		})
+		local tutChip = nextCard:FindFirstChild("Chip1", true) :: any
+		t.expect(tutChip.Count.Text == "×3", `the tutorial's wave 1: {tutChip.Count.Text}`)
+		t.expect(slides == 5, "the row slid in once per break")
 	end)
 end

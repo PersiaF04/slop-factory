@@ -6,7 +6,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DefenceSession = require("./DefenceSession")
-local DefenceDrones = require("./DefenceDrones")
 local Juice = require("./Juice")
 
 local DefenceView = {}
@@ -15,6 +14,8 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	local Sim, Framework = ReplicatedStorage.Simulator, ReplicatedStorage.Framework
 	local Theme: any, Slots, Defence, Rules =
 		require(Sim.Theme), require(Sim.Slots), require(Sim.Defence), require(Sim.Rules)
+	local Icons = require(Sim.Icons)
+	local IconArt = require(script.Parent.ui.IconArt)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
 	local Layout, Tour = require(Sim.DefenceLayout), require(Sim.Tour)
 	local me = game:GetService("Players").LocalPlayer
@@ -41,16 +42,16 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		},
 		bonus = Defence.NEXT_WAVE_BONUS,
 		preview = Defence.spawnList,
+		tutorial = Defence.TUTORIAL.waves, -- a guided run's scripted waves (state.step set)
 		isBoss = Defence.isBoss,
 		enemies = Defence.ENEMIES,
-		-- A drone's mini icon: its clockwork body's primary tint until DroneMeshes'
-		-- ArtIcons land (the HUD rounds and rims whatever frame this returns).
+		stacked = Device.read().preset == "phonePortrait", -- a 89 px wave card stacks
+		-- A drone's mini icon: the paper-cut piece art for its typeId (Icons.DRONE).
 		icon = function(typeId: string): any
-			local look = DefenceDrones.LOOK[typeId]
-			local art = Instance.new("Frame")
-			art.BackgroundColor3 = Color3.fromHex(look and look.parts[1][5] or "#8c9aa8")
-			art.BorderSizePixel = 0
-			return art
+			return IconArt.new(
+				{ rbx = env.rbx, motion = env.motion, theme = Theme },
+				Icons.drone(typeId)
+			).frame
 		end,
 		juice = Juice.new({ motion = env.motion, camera = env.camera, clock = os.clock }),
 		speed = speedRemote and function()

@@ -65,11 +65,14 @@ function DefenceHud.mount(d: any)
 
 	-- Top-right: the wave on an ink chip, the GO early call counting the build clock, and
 	-- the early-call bonus whispered under it (or the held/lost line when done).
+	-- A phone-portrait card is ~89 px wide — wave and GO can't sit side by side, so the
+	-- card stacks: wave across the top, GO full width under it, the bonus line last.
+	local stacked = d.stacked == true
 	local wave, waveCard = card(d.layer, "DefenceWave", d.slots.wave)
 	local chip = new("Frame", {
 		Name = "Chip",
-		Size = UDim2.fromScale(0.46, 0.5),
-		Position = UDim2.fromScale(0.05, 0.06), -- device-check: ignore (the chip's corner of the card)
+		Size = UDim2.fromScale(if stacked then 0.9 else 0.46, if stacked then 0.28 else 0.5),
+		Position = UDim2.fromScale(0.05, if stacked then 0.04 else 0.06), -- device-check: ignore (the chip's corner of the card)
 		BackgroundColor3 = hex(tokens.ink),
 	}, waveCard)
 	round(chip, Theme.radius.small)
@@ -77,14 +80,14 @@ function DefenceHud.mount(d: any)
 		Name = "Wave",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
-		TextSize = Theme.size("heading", d.phone),
+		FontFace = Theme.font(if stacked then "number" else "heading", rbx.Font, rbx.Enum),
+		TextSize = Theme.size(if stacked then "number" else "heading", d.phone),
 		TextColor3 = hex(tokens.chalk),
 	}, chip)
 	local go = new("TextButton", {
 		Name = "Go",
-		Size = UDim2.fromScale(0.4, 0.62),
-		Position = UDim2.fromScale(0.56, 0.06), -- device-check: ignore (the GO chip's corner of the card)
+		Size = UDim2.fromScale(if stacked then 0.9 else 0.4, if stacked then 0.36 else 0.62),
+		Position = UDim2.fromScale(if stacked then 0.05 else 0.56, if stacked then 0.35 else 0.06), -- device-check: ignore (the GO chip's corner of the card)
 		BackgroundColor3 = hex(tokens.accent),
 		FontFace = Theme.font("heading", rbx.Font, rbx.Enum),
 		TextSize = Theme.size("heading", d.phone),
@@ -97,8 +100,8 @@ function DefenceHud.mount(d: any)
 	d.tap(go, d.send) -- Activated (touch, click, pad)
 	local early = label({
 		Name = "Early",
-		Size = UDim2.fromScale(0.9, 0.26),
-		Position = UDim2.fromScale(0.05, 0.68), -- device-check: ignore (a row inside the card)
+		Size = UDim2.fromScale(0.9, if stacked then 0.24 else 0.26),
+		Position = UDim2.fromScale(0.05, if stacked then 0.74 else 0.68), -- device-check: ignore (a row inside the card)
 		TextXAlignment = rbx.Enum.TextXAlignment.Left,
 		TextColor3 = hex(Theme.textOn(tokens, "paper")),
 	}, waveCard)
@@ -107,35 +110,51 @@ function DefenceHud.mount(d: any)
 	-- One chip per spawn run — the type's mini icon plus "×N" — a sky wing on flying
 	-- types (ground towers miss them), a BOSS tab in the accent ahead of the boss chip
 	-- on boss waves, and a "+N" tail once a wave sends more kinds than four cells hold.
-	-- The row slides in as the break starts and hides the moment a wave marches.
+	-- Both sheets hug the row (AutomaticSize.X) so the card is exactly the chips' width,
+	-- anchored under the wave card's right edge; it slides in as the break starts.
 	local nextRoot, nextCard = card(d.layer, "DefenceNext", d.slots.next)
 	local restPos = nextRoot.Position -- Fit's slot box, the slide-in's landing spot
-	local row = new("Frame", {
-		Name = "Row",
-		Size = UDim2.fromScale(0.94, 0.86),
-		Position = UDim2.fromScale(0.03, 0.07), -- device-check: ignore (the row inside the chip)
-		BackgroundTransparency = 1,
+	for _, sheet in nextRoot:GetChildren() do -- the kraft under-sheet and the paper card
+		sheet.AutomaticSize = rbx.Enum.AutomaticSize.X
+		sheet.Size = UDim2.new(0, 0, 1, 0)
+		sheet.AnchorPoint = Vector2.new(1, 0)
+		sheet.Position = UDim2.new(1, 0, 0, if sheet == nextCard then 0 else 4) -- device-check: ignore (the sheets hug the slot's right edge)
+	end
+	new("UIPadding", {
+		PaddingTop = rbx.UDim.new(0, 3),
+		PaddingBottom = rbx.UDim.new(0, 3),
+		PaddingLeft = rbx.UDim.new(0, 5),
+		PaddingRight = rbx.UDim.new(0, 5),
 	}, nextCard)
 	new("UIListLayout", {
 		FillDirection = rbx.Enum.FillDirection.Horizontal,
 		VerticalAlignment = rbx.Enum.VerticalAlignment.Center,
 		SortOrder = rbx.Enum.SortOrder.LayoutOrder,
 		Padding = rbx.UDim.new(0, 4),
-	}, row)
+	}, nextCard)
 	local function droneChip(order: number, run: { any }): any -- the icon + "×N" of one run
 		local cell = new("Frame", {
 			Name = `Chip{order}`,
 			LayoutOrder = order,
-			Size = UDim2.fromScale(0.23, 1),
+			AutomaticSize = rbx.Enum.AutomaticSize.X,
+			Size = UDim2.new(0, 0, 1, 0),
 			BackgroundTransparency = 1,
-		}, row)
+		}, nextCard)
+		new("UIListLayout", {
+			FillDirection = rbx.Enum.FillDirection.Horizontal,
+			VerticalAlignment = rbx.Enum.VerticalAlignment.Center,
+			SortOrder = rbx.Enum.SortOrder.LayoutOrder,
+			Padding = rbx.UDim.new(0, 3),
+		}, cell)
 		local icon = new("Frame", {
 			Name = "Icon",
-			Size = UDim2.fromScale(0.5, 0.9),
-			Position = UDim2.fromScale(0, 0.05), -- device-check: ignore (the icon in its chip)
+			LayoutOrder = 1,
+			Size = UDim2.new(0, 0, 0.92, 0), -- the aspect constraint squares it off the cell's height
 			BackgroundColor3 = hex(tokens.kraft),
 		}, cell)
-		new("UIAspectRatioConstraint", {}, icon) -- the icon square rides the chip's short side
+		new("UIAspectRatioConstraint", {
+			DominantAxis = rbx.Enum.DominantAxis.Height,
+		}, icon)
 		round(icon, Theme.radius.small, Theme.stroke.regular)
 		local art = d.icon and d.icon(run[1])
 		if art then
@@ -153,27 +172,36 @@ function DefenceHud.mount(d: any)
 			Rotation = -32,
 			BackgroundColor3 = hex(tokens.sky),
 		}, icon)
-		label({
+		local count = label({
 			Name = "Count",
-			Size = UDim2.fromScale(0.5, 1),
-			Position = UDim2.fromScale(0.53, 0), -- device-check: ignore (the count beside its icon)
+			LayoutOrder = 2,
+			AutomaticSize = rbx.Enum.AutomaticSize.X,
+			Size = UDim2.new(0, 0, 1, 0), -- the label grows to the count, never truncates it
 			TextXAlignment = rbx.Enum.TextXAlignment.Left,
 			TextColor3 = hex(Theme.textOn(tokens, "paper")),
 			Text = string.format(d.text.times, run[2]),
 		}, cell)
+		count.FontFace = Theme.font("number", rbx.Font, rbx.Enum)
+		count.TextSize = Theme.size("number", d.phone)
 		return cell
 	end
 	local function bossTab(order: number): any -- the accent tab a boss preview opens with
 		local tab = new("Frame", {
 			Name = "BossTab",
 			LayoutOrder = order,
-			Size = UDim2.fromScale(0.26, 1),
+			AutomaticSize = rbx.Enum.AutomaticSize.X,
+			Size = UDim2.new(0, 0, 1, 0),
 			BackgroundColor3 = hex(tokens.accent),
-		}, row)
+		}, nextCard)
 		round(tab, Theme.radius.small, Theme.stroke.regular)
+		new("UIPadding", {
+			PaddingLeft = rbx.UDim.new(0, 6),
+			PaddingRight = rbx.UDim.new(0, 6),
+		}, tab)
 		local tabText = label({
 			Name = "Tab",
-			Size = UDim2.fromScale(1, 1),
+			AutomaticSize = rbx.Enum.AutomaticSize.X,
+			Size = UDim2.new(0, 0, 1, 0),
 			TextColor3 = hex(tokens.ink),
 			Text = d.text.boss,
 		}, tab)
@@ -181,19 +209,17 @@ function DefenceHud.mount(d: any)
 		return tab
 	end
 	local function moreCell(order: number, n: number): any -- the "+N" tail past four kinds
-		local cell = new("Frame", {
-			Name = "More",
+		local tail = label({
+			Name = `More{order}`,
 			LayoutOrder = order,
-			Size = UDim2.fromScale(0.15, 1),
-			BackgroundTransparency = 1,
-		}, row)
-		label({
-			Name = "Tail",
-			Size = UDim2.fromScale(1, 1),
+			AutomaticSize = rbx.Enum.AutomaticSize.X,
+			Size = UDim2.new(0, 0, 1, 0),
 			TextColor3 = hex(Theme.textOn(tokens, "paper")),
 			Text = string.format(d.text.more, n),
-		}, cell)
-		return cell
+		}, nextCard)
+		tail.FontFace = Theme.font("number", rbx.Font, rbx.Enum)
+		tail.TextSize = Theme.size("number", d.phone)
+		return tail
 	end
 
 	-- The pace row: a free 2x toggle, and a skip vote once the run is co-op. Each chip
@@ -255,7 +281,7 @@ function DefenceHud.mount(d: any)
 	-- The preview's per-break bookkeeping: which wave's chips are laid out (syncs repeat
 	-- per break, so rebuild only when the wave flips), whether the slide-in already ran,
 	-- and the current wave's boss flag for the one shake.
-	local builtFor, wasBreak, bossNow = -1, false, false
+	local builtFor, wasBreak, bossNow = "", false, false
 
 	local api = {}
 	-- The tutorial overlay's arrow points at these by name (DefenceTutor's aim table).
@@ -287,51 +313,59 @@ function DefenceHud.mount(d: any)
 				then string.format(d.text.count, math.ceil(state.left))
 				else d.text.go
 		end
-		-- The preview rows the wave being built: a chip per run off the shared table.
+		-- The preview rows the wave being built: a chip per run off the shared table —
+		-- the tutorial's scripted waves while a guided run is on (state.step set,
+		-- Defence.TUTORIAL.waves), Defence.spawnList on a normal run.
 		if state.phase == "build" and (state.left or 0) > 0 and d.preview then
 			local nextWave = state.wave + 1
-			if builtFor ~= nextWave then
-				builtFor = nextWave
-				for _, child in row:GetChildren() do -- drop last break's chips, keep the layout
-					if not child:IsA("UIListLayout") then
+			local runs = if state.step ~= nil and d.tutorial
+				then d.tutorial[nextWave] or {}
+				else d.preview(nextWave)
+			local key = `{state.step or ""}{nextWave}` -- a guided wave differs from a normal one
+			if #runs > 0 and builtFor ~= key then
+				builtFor = key
+				for _, child in nextCard:GetChildren() do -- drop last break's chips, keep layout + padding
+					if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
 						child:Destroy()
 					end
 				end
 				bossNow = d.isBoss ~= nil and d.isBoss(nextWave)
 				-- A boss wave opens on the accent tab, its own chip ahead of the rest.
-				local runs = {}
-				for _, run in d.preview(nextWave) do
+				local ordered = {}
+				for _, run in runs do
 					local bossRun = bossNow
 						and d.enemies ~= nil
 						and (d.enemies[run[1]] or {}).boss == true
-					table.insert(runs, if bossRun then 1 else #runs + 1, run)
+					table.insert(ordered, if bossRun then 1 else #ordered + 1, run)
 				end
 				local order, room = 1, bossNow and 3 or 4 -- the tab spends one cell of four
 				if bossNow then
 					bossTab(order)
 					order += 1
 				end
-				local shown = math.min(#runs, room)
-				if #runs > room then -- the "+N" tail takes the last cell
+				local shown = math.min(#ordered, room)
+				if #ordered > room then -- the "+N" tail takes the last cell
 					shown = room - 1
 				end
 				for i = 1, shown do
-					droneChip(order, runs[i])
+					droneChip(order, ordered[i])
 					order += 1
 				end
-				if shown < #runs then
-					moreCell(order, #runs - shown)
+				if shown < #ordered then
+					moreCell(order, #ordered - shown)
 				end
 			end
-			nextRoot.Visible = true
-			if not wasBreak then -- slide in once per break; a boss preview shakes once
-				wasBreak = true
-				if d.motion then
-					nextRoot.Position = restPos + UDim2.fromOffset(0, -8) -- device-check: ignore (the slide's start)
-					d.motion.tween(nextRoot, "sheet", { Position = restPos })
-				end
-				if bossNow and d.juice then
-					d.juice.shake("tap")
+			if #runs > 0 then
+				nextRoot.Visible = true
+				if not wasBreak then -- slide in once per break; a boss preview shakes once
+					wasBreak = true
+					if d.motion then
+						nextRoot.Position = restPos + UDim2.fromOffset(0, -8) -- device-check: ignore (the slide's start)
+						d.motion.tween(nextRoot, "sheet", { Position = restPos })
+					end
+					if bossNow and d.juice then
+						d.juice.shake("tap")
+					end
 				end
 			end
 		else

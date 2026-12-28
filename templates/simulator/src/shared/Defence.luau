@@ -225,7 +225,7 @@ Defence.TEXT = {
 	breeze = "%s Breeze",
 	go = "GO!",
 	count = "GO! %d",
-	early = "+%d Breeze early",
+	early = "+%d Breeze",
 	done = "The Anchor held!",
 	lost = "The seam tore loose…",
 	-- The edge HUD's second slice: the next-wave preview, the pace chips and the boss bar.
