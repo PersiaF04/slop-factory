@@ -40,7 +40,10 @@ return function(t)
 		end
 		t.expect(run.phase == "build" and run.wave == 0, "the break never runs out")
 		t.expect(not api.nextWave(ana), "GO is dark until a critter is down")
-		t.expect(api.place(ana, "leaf_glider", 30, 1, 0, "u1") and run.step == "watch", "placed")
+		t.expect(
+			api.place(ana, "leaf_glider", Defence.TUTORIAL.pad, 1, 0, "u1") and run.step == "watch",
+			"placed"
+		)
 		t.expect(run.phase == "wave" and #run.queue == 3, "wave 1: three scouts")
 		api.tick(0.25)
 		for _, e in run.enemies do
@@ -50,10 +53,10 @@ return function(t)
 
 	t.test("wave 1 cleared: buy, then GO starts wave 2 for the bonus", function()
 		local api, run = make()
-		api.place(ana, "leaf_glider", 30, 1, 0, "u1")
+		api.place(ana, "leaf_glider", Defence.TUTORIAL.pad, 1, 0, "u1")
 		clear(api, run)
 		t.expect(run.step == "buy" and run.cleared == 1, "buy after wave 1")
-		api.place(ana, "puff_sprite", 40, 1, 0, "u2")
+		api.place(ana, "puff_sprite", Defence.TUTORIAL.pad + 1, 1, 0, "u2")
 		t.expect(run.step == "go", "a second critter lights GO")
 		for _ = 1, 200 do
 			api.tick(0.25)
@@ -66,7 +69,7 @@ return function(t)
 
 	t.test("buy times out to go so no tutorial waits on a purchase", function()
 		local api, run = make()
-		api.place(ana, "leaf_glider", 30, 1, 0, "u1")
+		api.place(ana, "leaf_glider", Defence.TUTORIAL.pad, 1, 0, "u1")
 		clear(api, run)
 		for _ = 1, Defence.TUTORIAL.buyFor * 4 + 1 do
 			api.tick(0.25)
@@ -76,7 +79,7 @@ return function(t)
 
 	t.test("leaks never drop lives below 1; wave 3 is six scouts, then done", function()
 		local api, run, calls = make()
-		api.place(ana, "gale_moth", 0, 1, 0, "u1")
+		api.place(ana, "gale_moth", 1, 1, 0, "u1")
 		run.towers, run.lives = {}, 2 -- no defence: every scout reaches the Anchor
 		for wave = 1, 3 do
 			clear(api, run)
