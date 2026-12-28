@@ -39,7 +39,7 @@ export type View = {
 	open: boolean,
 	left: number?, -- seconds until it opens, while closed
 	icon: string?, -- the minigame's Icons.ART name; nil: no medallion
-	weekly: { any }?, -- { name, score, me? } rows, top 5; nil or {}: the empty state
+	weekly: { any }?, -- { name = .., score = .., me? } rows, top 5; nil or {}: the empty state
 }
 local function make(rbx: any, class: string, props: { [string]: any }, parent: any): any
 	local item = rbx.Instance.new(class)
@@ -270,7 +270,7 @@ function MinigameCard.new(env: { rbx: any }, o: Opts)
 			local row = list[i]
 			rows[i].Visible = row ~= nil
 			if row then
-				rows[i].Text = string.format(MinigameCard.TEXT.row, i, row[1], row[2])
+				rows[i].Text = string.format(MinigameCard.TEXT.row, i, row.name, row.score)
 				rows[i].BackgroundTransparency = if row.me then 0 else 1
 				rows[i].BackgroundColor3 = hex(MinigameCard.ME)
 			end
