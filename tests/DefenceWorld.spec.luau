@@ -18,7 +18,11 @@ local function inside(r: any, x: number, z: number): boolean
 end
 
 -- The floors players stand on; every other arena part is set dressing or a pooled drone.
-local WALK = { Ground = true, Channel = true, DefencePad = true, Ramp = true }
+local WALK = { Ground = true, Channel = true, DefencePad = true, Ramp = true, Hill = true }
+WALK.HillTop = true
+for i = 1, #L.PADS do
+	WALK[`BuildPad{i}`] = true
+end
 
 return function(t)
 	t.test("board points map plateau-local studs onto SITE, the channel floor SINK down", function()
@@ -57,13 +61,19 @@ return function(t)
 			t.expect(onGround and g >= h and g <= h + 0.6 + 1e-6, `kerb at {k.x},{k.z}: {g}`)
 		end
 	end)
-	t.test("interim tower spots stand on the ground beside the main route", function()
-		local h = L.PATH_WIDTH / 2
-		for _, d in { 4, 140, 300, 440 } do
-			local p = DefenceWorld.spot(roblox, d)
-			local g = L.gap("main", p.X - s.x, p.Z - s.z)
-			t.expect(p.Y == s.y and g > h and g < h + 4, `spot {d}: {g}`)
+	t.test("twelve raised build pads stand at PADS with their PadId, and the hill", function()
+		local root = roblox.Instance.new("Model")
+		local built = DefenceWorld.build(roblox, root)
+		for _, p in L.PADS do
+			local pad = built.pads[p.id]
+			local at, size = pad.CFrame.Position, pad.Size
+			t.expect(pad:GetAttribute("PadId") == p.id and pad.CanCollide, `pad {p.id}`)
+			t.expect(size == v(L.PAD_SIZE, DefenceWorld.PAD_RISE, L.PAD_SIZE), `pad {p.id} size`)
+			t.expect(at.X == s.x + p.x and at.Z == s.z + p.z, `pad {p.id} at PADS`)
+			t.expect(math.abs(at.Y + size.Y / 2 - s.y - DefenceWorld.PAD_RISE) < 1e-4, "raised")
 		end
+		local hill = (root:FindFirstChild("DefenceArena") :: any):FindFirstChild("Hill")
+		t.expect(hill.CFrame.Position.X == s.x + L.HILL.x and hill.CanCollide, "the hill")
 	end)
 	t.test("build stands the arena, ends, a disabled DefenceJoin prompt and the pool", function()
 		local root = roblox.Instance.new("Model")
