@@ -39,6 +39,12 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			return joined
 		end,
 	})
+	-- The drones lane (#1611): pooled client models draw the server's march off the same push.
+	local drones = require(script.Parent.DefenceDrones).mount(env, {
+		rbx = env.rbx,
+		parent = workspaceRoot,
+		layout = require(Sim.DefenceLayout),
+	})
 	-- The prompt ships Enabled=false (Part 3); enable ours wherever it streams in.
 	local function promptOn(inst: Instance)
 		if inst:IsA("ProximityPrompt") and inst.Name == "DefenceJoin" then
@@ -55,7 +61,10 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			joined = true
 		end
 	end)
-	sync.OnClientEvent:Connect(hud.render)
+	sync.OnClientEvent:Connect(function(state)
+		hud.render(state)
+		drones.render(state)
+	end)
 	return hud
 end
 

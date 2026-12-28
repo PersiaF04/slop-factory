@@ -187,6 +187,7 @@ local env = {
 		NumberSequence = NumberSequence, -- PaperPanel's fibre gradient
 		NumberSequenceKeypoint = NumberSequenceKeypoint,
 		Vector3 = Vector3, -- GateCard's card offset and confetti fall (#1193)
+		CFrame = CFrame, -- world-anchored clients: DefenceDrones' seam poses (#1611)
 		NumberRange = NumberRange, -- GateCard's confetti lifetime and speed
 	},
 	theme = Theme.fromSpec(palette, style),
