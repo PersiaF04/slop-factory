@@ -1,0 +1,128 @@
+--!strict
+-- Starfall Catch rounds (#1756 S2): on-demand 45 s rounds through the MinigameHub. Drops come
+-- from Starfall.round(seed), so the client draws them from the seed and the server holds no
+-- star parts; a claimed catch is checked against the schedule and the player's position.
+local StarfallRound = {}
+
+StarfallRound.ID = "catch"
+StarfallRound.COUNTDOWN = 3 -- seconds of 3-2-1 before the first drop
+StarfallRound.HIGH = 40 -- studs a drop starts above the bowl floor
+StarfallRound.REACH = 4 -- studs from a drop that count as a catch (plus the touch magnet)
+StarfallRound.PAY = 2 -- Breeze per point at the end of a round
+
+export type Deps = {
+	Starfall: any, -- shared/Starfall
+	hub: any, -- server/MinigameHub
+	where: (player: any) -> { number }?, -- { x, y, z }: the root in bowl space (y up from the floor)
+	touch: (player: any) -> boolean, -- the player's on a touch device (the magnet)
+	currency: string, -- what a round pays in (Config.train.currency)
+	seed: () -> number, -- a fresh round seed
+}
+
+-- Where drop `d` is at `now` ({ x, y, z }) in a round that started at `t0`, or nil when it
+-- isn't falling.
+function StarfallRound.at(S: any, d: any, t0: number, now: number): { number }?
+	local age = now - (t0 + d.at)
+	if age < 0 or age > S.FALL + 0.3 then -- 0.3 s of grace after it lands, for latency
+		return nil
+	end
+	return { d.x, math.max(0, StarfallRound.HIGH * (1 - age / S.FALL)), d.z }
+end
+function StarfallRound.new(deps: Deps)
+	local S, hub = deps.Starfall, deps.hub
+	local runs: { [any]: any } = {}
+	local api = {}
+	local function hudOf(run: any, now: number): any
+		local c = run.chain
+		return {
+			score = c.score,
+			caught = c.caught,
+			chain = c.chain,
+			mult = S.mult(c.chain),
+			left = math.max(0, math.ceil(run.t0 + S.ROUND - now)),
+			stunned = c.stunned ~= nil and now < c.stunned,
+		}
+	end
+	-- A new round for `player` (from Go or the result card's Again): false if they're busy.
+	function api.start(player: any, now: number): boolean
+		local seed = deps.seed()
+		if not runs[player] and not hub.begin(player, StarfallRound.ID, "intro") then
+			return false
+		end
+		runs[player] = {
+			seed = seed,
+			t0 = now + StarfallRound.COUNTDOWN,
+			drops = S.round(seed),
+			taken = {},
+			chain = { chain = 0, score = 0, caught = 0 },
+			phase = "intro",
+		}
+		hub.phase(
+			player,
+			StarfallRound.ID,
+			"intro",
+			{ left = StarfallRound.COUNTDOWN, seed = seed }
+		)
+		return true
+	end
+	-- A claimed catch of drop `i`: true when the schedule and the position both agree.
+	function api.claim(player: any, i: number, now: number): boolean
+		local run = runs[player]
+		local d = run and run.phase == "play" and run.drops[i]
+		if not d or run.taken[i] then
+			return false
+		end
+		local fq, fp = StarfallRound.at(S, d, run.t0, now), deps.where(player)
+		if fq == nil or fp == nil then
+			return false
+		end
+		local q: { number }, p: { number } = fq :: { number }, fp :: { number }
+		local reach = StarfallRound.REACH
+			+ (if deps.touch(player) then S.MAGNET.touch else S.MAGNET.mouse)
+		local dx, dz = p[1] - q[1], p[3] - q[3]
+		if dx * dx + dz * dz > reach * reach or math.abs(p[2] - q[2]) > reach + 3 then
+			return false
+		end
+		local before = run.chain.caught
+		run.chain, run.taken[i] = S.catch(run.chain, d.kind, now, p[2]), true
+		return run.chain.caught > before or d.kind == "shard"
+	end
+	-- Once a second: the countdown opens play, the HUD updates, time ends the round.
+	function api.tick(now: number)
+		for player, run in runs do
+			if run.phase == "intro" and now >= run.t0 then
+				run.phase = "play"
+				hub.phase(player, StarfallRound.ID, "play", { seed = run.seed })
+			end
+			if run.phase == "play" then
+				if now >= run.t0 + S.ROUND then
+					run.phase = "result"
+					local score = run.chain.score
+					hub.finish(player, StarfallRound.ID, {
+						score = score,
+						outcome = "done",
+						rewards = if score > 0
+							then { { currency = deps.currency, amount = score * StarfallRound.PAY } }
+							else {},
+					})
+				else
+					hub.phase(player, StarfallRound.ID, "play", { hud = hudOf(run, now) })
+				end
+			end
+		end
+	end
+	function api.leave(player: any)
+		runs[player] = nil
+	end
+	hub.register(StarfallRound.ID, {
+		stars = S.STARS,
+		again = function(player)
+			runs[player] = nil
+			api.start(player, os.time())
+		end,
+		leave = api.leave,
+	})
+	return api
+end
+
+return table.freeze(StarfallRound)
