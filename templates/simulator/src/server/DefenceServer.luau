@@ -90,9 +90,7 @@ function DefenceServer.start(ctx: any)
 			if part then
 				local rgb = DefenceWorld.BODIES[typeId] or { 80, 80, 90 }
 				part.Color = ctx.rbx.Color3.fromRGB(rgb[1], rgb[2], rgb[3])
-				part.CFrame = ctx.rbx.CFrame.new(
-					DefenceWorld.lane(ctx.rbx, 0) + ctx.rbx.Vector3.new(0, 1.5, 0)
-				)
+				part.CFrame = ctx.rbx.CFrame.new(world.mouth + ctx.rbx.Vector3.new(0, 1.5, 0))
 				live[id] = part
 			end
 		end
@@ -107,8 +105,8 @@ function DefenceServer.start(ctx: any)
 		function body.march(enemies: any)
 			for id, enemy in enemies do
 				if live[id] then
-					live[id].CFrame =
-						CFrame.new(DefenceWorld.lane(ctx.rbx, enemy.d) + Vector3.new(0, 1.5, 0))
+					local at = DefenceWorld.point(ctx.rbx, enemy.route, enemy.d)
+					live[id].CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0))
 				end
 			end
 		end
