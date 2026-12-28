@@ -72,7 +72,8 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		local r = f.Size.Y / 2 + 14 -- the island's rim plus its pad lip
 		return d.X * d.X + d.Z * d.Z <= r * r and math.abs(d.Y) < 12
 	end
-	sync.OnClientEvent:Connect(function(state)
+	sync.OnClientEvent:Connect(function(wire)
+		local state = require(Sim.DefenceKeys).decode(wire, me)
 		session.near(inArena())
 		hud.render(state) -- draws this frame, including the held/lost line on done
 		session.see(state) -- then ends membership the snapshot reports over
