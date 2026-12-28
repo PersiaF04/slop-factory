@@ -161,7 +161,7 @@ function StormBar.mount(d: any)
 		orbIcon.Name, orbIcon.Parent = "Orb", row
 		orbIcon.Size = UDim2.fromOffset(28, 28) -- device-check: ignore (the orb medallion)
 	end
-	local orbs = label("Orbs", UDim2.new(), UDim2.new(), "number", ink, row)
+	local orbs = label("Orbs", s(0, 0), s(0, 0), "number", ink, row)
 	orbs.AutomaticSize = rbx.Enum.AutomaticSize.X -- hug "+48 orbs" so the 6 px padding is the whole gap
 	local rankLine = label("Line", s(0, 0.84), s(1, 0.14), "body", ink, result)
 	rankLine.TextXAlignment = rbx.Enum.TextXAlignment.Center
