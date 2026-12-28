@@ -26,7 +26,7 @@ try:
     recipe.build(k)
     k.stage()
     k.render_turnaround(out, getattr(recipe, "HEIGHT", 2.5))
-    tris, size = export_game(k, out, getattr(recipe, "BUDGET", 4000))
+    tris, size = export_game(k, out, int(os.environ.get("CRITTER_BUDGET", getattr(recipe, "BUDGET", 2500))))
     for o in k.root.children:
         o.hide_render = True
     game = bpy.data.objects[pet + "_Game"]

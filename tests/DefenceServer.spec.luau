@@ -46,7 +46,7 @@ return function(t)
 		t.expect(DefenceServer.deps(ctx, body).tutorial == nil, "the shared run is no tutorial")
 		t.expect(tutorials.enter("ana", "defence") and api.state().step == "place", "guided")
 		api.join("ana" :: any)
-		api.place("ana" :: any, "leaf_glider", 30, 1, 0, "u1")
+		api.place("ana" :: any, "leaf_glider", Defence.TUTORIAL.pad, 1, 0, "u1")
 		for _ = 1, 4000 do
 			api.tick(0.25)
 			api.nextWave("ana" :: any)
