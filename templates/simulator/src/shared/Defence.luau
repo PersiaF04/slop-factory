@@ -216,6 +216,22 @@ Defence.TEXT = {
 	early = "+%d Breeze early",
 	done = "The Anchor held!",
 	lost = "The seam tore loose…",
+	-- The edge HUD's second slice: the next-wave preview, the pace chips and the boss bar.
+	next = "Next: %s",
+	run = "%d %s",
+	drones = {
+		scout = "Scout",
+		runner = "Runner",
+		plated = "Plated",
+		glider = "Glider",
+		mite = "Mite",
+		aegis = "Aegis",
+		medic = "Medic",
+		walker = "Sovereign Walker",
+	},
+	pace = "%d×",
+	vote = "Vote to skip",
+	voted = "Skip %d/%d",
 }
 
 return Defence

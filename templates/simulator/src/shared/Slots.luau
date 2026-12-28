@@ -115,7 +115,13 @@ local defenceLives = slot(0.3, 0.115, 0.02, 0.19, 0, 0, 12) -- "Anchor ♥ 20" +
 defenceLives.text[2] = 2
 local defenceWave = slot(0.24, 0.17, 0.98, 0.107, 1, 0, 16) -- "Wave 30" + GO + "+25 Breeze early"
 defenceWave.text[2], defenceWave.tap = 2, true
-for _, s in { defenceLives, defenceWave } do
+-- Under the wave card: the next wave's drone preview, then the pace row (2x, co-op vote).
+local defenceNext = slot(0.36, 0.06, 0.98, 0.295, 1, 0, 28) -- "Next: 12 Runner · 4 Glider"
+local defencePace = slot(0.24, 0.15, 0.98, 0.375, 1, 0, 12) -- "1×" + "Vote to skip"
+defencePace.tap = true
+-- And top-centre on boss waves only: the Sovereign walker's pooled HP bar.
+local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker" + fill
+for _, s in { defenceLives, defenceWave, defenceNext, defencePace, defenceBoss } do
 	s.overlay, s.group, s.defence = true, "front", true
 end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
@@ -219,6 +225,9 @@ return {
 	diveCard = diveCard,
 	defenceLives = defenceLives,
 	defenceWave = defenceWave,
+	defenceNext = defenceNext,
+	defencePace = defencePace,
+	defenceBoss = defenceBoss,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,
