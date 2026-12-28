@@ -89,7 +89,7 @@ end
 local function grid(): ({ number }, { number }, (x: number, z: number) -> boolean)
 	local h, rects = L.PATH_WIDTH / 2, {}
 	local xs, zs = { -L.SIZE.x / 2, L.SIZE.x / 2 }, { -L.SIZE.z / 2, L.SIZE.z / 2 }
-	for _, r in L.ROUTES do
+	for _, r in { L.ROUTES.main, L.ROUTES.branch } do
 		for i = 2, #r do
 			local a, b = r[i - 1], r[i]
 			local q = {
