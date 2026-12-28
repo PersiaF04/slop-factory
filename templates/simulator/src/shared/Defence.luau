@@ -218,14 +218,32 @@ Defence.TUTORIAL = {
 	buyFor = 10, -- seconds "buy" shows before GO lights, so no tutorial waits on a purchase
 }
 
--- The run HUD's strings (#1611 Part 4): every number in `line` is the server's.
+-- The run HUD's strings (#1611 Part 4): every number is the server's.
 Defence.TEXT = {
 	wave = "Wave %d",
-	line = "Lives %d · %s Breeze",
+	lives = "Anchor ♥ %d",
+	breeze = "%s Breeze",
 	go = "GO!",
 	count = "GO! %d",
+	early = "+%d Breeze early",
 	done = "The Anchor held!",
 	lost = "The seam tore loose…",
+	-- The edge HUD's second slice: the next-wave preview, the pace chips and the boss bar.
+	next = "Next: %s",
+	run = "%d %s",
+	drones = {
+		scout = "Scout",
+		runner = "Runner",
+		plated = "Plated",
+		glider = "Glider",
+		mite = "Mite",
+		aegis = "Aegis",
+		medic = "Medic",
+		walker = "Sovereign Walker",
+	},
+	pace = "%d×",
+	vote = "Vote to skip",
+	voted = "Skip %d/%d",
 	-- The guided run's hint per DefenceSync step (<= 8 words each; "done" shows none).
 	tutorial = {
 		place = "Put a critter here",
