@@ -27,9 +27,10 @@ function DefencePlacement.cards(items: any, fx: any): { any }
 end
 
 -- A pad is free while no tower row owns it — the server's same check on DefencePlace.
+-- DefenceSync tower rows carry `pad` (see DefenceRun's payload), not `padId`.
 function DefencePlacement.free(padId: number, towers: any): boolean
 	for _, t in towers or {} do
-		if t.padId == padId then
+		if t.pad == padId then
 			return false
 		end
 	end
