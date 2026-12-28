@@ -118,9 +118,10 @@ function GoReply.mount(d: any)
 			fold()
 			return
 		end
-		-- `closed` leads with its countdown (the glanceable part); the rest trail the reason.
+		-- `closed` drops its tail while the countdown shows: "Opens in 3:12" already says it
+		-- (12-28 capture); `cooldown`'s timer keeps its reason, plain reasons show theirs.
 		line.Text = if kind == "closed" and left
-			then `{d.opensIn(left)} · {base}`
+			then d.opensIn(left)
 			elseif kind == "cooldown" and left then string.format(
 				`{base} · %d:%02d`,
 				left // 60,
