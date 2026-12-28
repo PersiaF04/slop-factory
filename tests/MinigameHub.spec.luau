@@ -1,0 +1,72 @@
+-- MinigameHub (#1756 C5): one session server sets the attribute, pushes sync and result,
+-- records the save, pays, raises the weekly board and routes Again / Leave.
+local MinigameHub = require("../templates/simulator/src/server/MinigameHub")
+local MinigameSession = require("../templates/simulator/src/shared/MinigameSession")
+local MinigameStats = require("../templates/simulator/src/shared/MinigameStats")
+
+local function player(userId: number)
+	local attrs = {}
+	return {
+		UserId = userId,
+		GetAttribute = function(_, k)
+			return attrs[k]
+		end,
+		SetAttribute = function(_, k, v)
+			attrs[k] = v
+		end,
+	}
+end
+
+return function(t)
+	t.test("a run enters, then finishes with stats, pay and board", function()
+		local pushes, paid, raised = {}, {}, {}
+		local save = { minigames = {} }
+		local hub = MinigameHub.new({
+			session = MinigameSession,
+			stats = MinigameStats,
+			data = function()
+				return save
+			end,
+			push = function(_, kind, payload)
+				table.insert(pushes, { kind, payload })
+			end,
+			pay = function(_, _, reward)
+				table.insert(paid, reward)
+			end,
+			board = function(id, week)
+				return {
+					raise = function(userId, score)
+						table.insert(raised, { id, week, userId, score })
+					end,
+				}
+			end,
+			now = function()
+				return 1000000
+			end,
+		})
+		hub.register("rings", { stars = { 10, 20, 30 } })
+		local p = player(7)
+		t.expect(hub.begin(p, "rings"), "joins")
+		t.expect(
+			MinigameSession.active(p) == "rings" and pushes[1][2].phase == "intro",
+			"attribute + intro sync"
+		)
+		t.expect(not hub.begin(p, "dive"), "one session at a time")
+		hub.phase(p, "rings", "play", { left = 30 })
+		t.expect(pushes[2][2].phase == "play" and pushes[2][2].left == 30, "phase rides its extras")
+		local result = hub.finish(
+			p,
+			"rings",
+			{ score = 25, outcome = "win", rewards = { { currency = "Breeze", amount = 50 } } }
+		)
+		t.expect(result and result.stars == 2 and result.newBest, "two stars, a first best")
+		t.expect(save.minigames.rings.plays == 1, "the save records the run")
+		t.expect(#paid == 1 and paid[1].amount == 50, "the reward pays")
+		t.expect(
+			raised[1][1] == "rings" and raised[1][3] == 7 and raised[1][4] == 25,
+			"the weekly board rises"
+		)
+		t.expect(raised[1][2] == MinigameStats.week(1000000), "on this week's board")
+		t.expect(pushes[#pushes][1] == "result", "the card gets the result")
+	end)
+end
