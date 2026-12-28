@@ -59,13 +59,15 @@ return function(t)
 		t.expect(sent.ana.phase == "idle", "everyone home: back to idle")
 	end)
 
-	t.test("the server wires the pad, the steer remote and the world root", function()
+	t.test("the server wires the pad, the boost remote and the world root", function()
 		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
 		-- World builders take an Instance parent: `world` is the built table, `world.root` the Model.
 		t.expect(server:find("World.pinata(Config, MapKit, rbx, world.root)", 1, true) ~= nil)
 		t.expect(server:find("World.race(Config, MapKit, rbx, games)", 1, true) ~= nil)
+		-- #1862: the new race round on the tube; the steer remote is gone with the lanes.
 		t.expect(
-			server:find('"RaceSync"', 1, true) ~= nil and server:find('"RaceSteer"', 1, true) ~= nil
+			server:find('"RaceBoost"', 1, true) ~= nil
+				and server:find("RaceRound.new", 1, true) ~= nil
 		)
 	end)
 end
