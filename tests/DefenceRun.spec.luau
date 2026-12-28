@@ -89,7 +89,7 @@ return function(t)
 		local before = run.enemies[hurt].d
 		api.tick(0.2)
 		local step = run.enemies[hurt].d - before
-		t.expect(step < 2.0 * 0.2 * 0.75, "slowed below the full pace")
+		t.expect(step < Defence.ENEMIES.runner.speed * 0.2 * 0.75, "slowed below the full pace")
 	end)
 	t.test("a milestone wave pays its egg ticket on the clear", function()
 		local api, run, calls = make()
