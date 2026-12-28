@@ -51,7 +51,7 @@ local function rig(theirsAt)
 end
 
 local function alpha(root)
-	return root.kids[1].LocalTransparencyModifier or 0
+	return root.kids[1].Transparency or 0
 end
 
 return function(t)
@@ -121,6 +121,6 @@ return function(t)
 		end
 		s.fade.apply({ myKite = "hide", reducedMotion = true })
 		s.step(0.016)
-		t.expect(mesh.LocalTransparencyModifier == 1, "the model's mesh hides with your kite")
+		t.expect(mesh.Transparency == 1, "the model's mesh hides with your kite")
 	end)
 end
