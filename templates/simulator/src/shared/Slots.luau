@@ -126,6 +126,10 @@ local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36) -- "Call the next wav
 for _, s in { defenceLives, defenceWave, defenceNext, defencePace, defenceBoss, defenceTutor } do
 	s.overlay, s.group, s.defence = true, "front", true
 end
+-- The placement tray (#1611): the bottom row of equipped critter cards over a pad, with the
+-- Place / Cancel chips on touch. A front overlay over the thumb zone while placing.
+local defenceTray = slot(0.86, 0.17, 0.5, 0.985, 0.5, 1, 14) -- "Thunder Ray Lv 3 · 160"
+defenceTray.text[2], defenceTray.overlay, defenceTray.group = 1, true, "front"
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
 local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles it"
 welcome.text[2], welcome.overlay, welcome.group = 6, true, "front"
@@ -227,6 +231,7 @@ return {
 	diveCard = diveCard,
 	defenceLives = defenceLives,
 	defenceWave = defenceWave,
+	defenceTray = defenceTray,
 	defenceNext = defenceNext,
 	defencePace = defencePace,
 	defenceBoss = defenceBoss,

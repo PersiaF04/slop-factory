@@ -115,11 +115,29 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			return game:GetService("RunService").RenderStepped:Connect(fn)
 		end,
 	})
-	-- The drones lane (#1611): pooled client models draw the server's march off the same push.
+	-- The drones lane (#1611): pooled client models draw the server's march off the same push,
+	-- and the feel layer reads its diffs for flashes, volleys, pops, sounds and shake.
 	local drones = require(script.Parent.DefenceDrones).mount(env, {
 		rbx = env.rbx,
 		parent = workspaceRoot,
 		layout = require(Sim.DefenceLayout),
+	})
+	local Sfx = require(Framework.Sfx)
+	local soundService = game:GetService("SoundService")
+	local fx = require(script.Parent.DefenceFx).mount(env, {
+		rbx = env.rbx,
+		parent = workspaceRoot,
+		fx = env.fx,
+		layout = require(Sim.DefenceLayout),
+		towerSpec = Defence.TOWERS,
+		isBoss = Defence.isBoss,
+		camera = env.camera,
+		sfx = function(cue: string)
+			return Sfx.id(function(name)
+				return soundService:GetAttribute(name)
+			end, cue)
+		end,
+		adornee = drones.body,
 	})
 	-- The prompt ships Enabled=false (Part 3); enable ours wherever it streams in.
 	local function promptOn(inst: Instance)
@@ -155,6 +173,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		session.near(inArena())
 		hud.render(state) -- draws this frame, including the held/lost line on done
 		drones.render(state)
+		fx.render(state)
 		session.see(state) -- then ends membership the snapshot reports over
 		tutor.render(state and state.step) -- the tutorial line + arrow for this frame
 	end)

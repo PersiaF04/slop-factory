@@ -193,6 +193,12 @@ function DefenceDrones.mount(_env: any, deps: Deps)
 
 	local api = {}
 
+	-- A live body's lead part (the hit flash's Adornee), or nil.
+	function api.body(id: number): any?
+		local body = bodies[id]
+		return body and body.parts[1].part
+	end
+
 	-- One DefenceSync state push: claim, place, bar, release, one bulk move.
 	function api.render(state: any)
 		local moves, cframes, live = {}, {}, {}
