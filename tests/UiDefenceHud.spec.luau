@@ -5,6 +5,7 @@ local roblox = require("@lune/roblox")
 local Theme = require("../templates/simulator/src/shared/Theme")
 local Defence = require("../templates/simulator/src/shared/Defence")
 local ComboMeter = require("../templates/simulator/src/shared/ComboMeter")
+local Icons = require("../templates/simulator/src/shared/Icons")
 
 return function(t)
 	t.test(
@@ -20,7 +21,15 @@ return function(t)
 				motion = nil,
 				phone = true,
 				Fit = { apply = function() end },
-				slots = { lives = {}, wave = {}, go = {}, next = {}, pace = {}, boss = {} },
+				slots = { wave = {}, go = {}, next = {}, pace = {}, boss = {} },
+				topbar = layer,
+				scale = function()
+					return 1
+				end,
+				art = Icons.ART,
+				statIcon = function()
+					return roblox.Instance.new("Frame")
+				end,
 				rules = ComboMeter,
 				buildFor = Defence.BUILD_BREAK,
 				bonus = Defence.NEXT_WAVE_BONUS,
@@ -52,7 +61,7 @@ return function(t)
 					return joined
 				end,
 			} :: any)
-			local lives = layer.DefenceLives :: any
+			local lives = layer.DefenceStats :: any
 			local wave = layer.DefenceWave :: any
 			hud.render({ phase = "build", wave = 0, cleared = 0, lives = 20, breeze = {} })
 			t.expect(not lives.Visible and not wave.Visible, "hidden before joining")
@@ -68,9 +77,25 @@ return function(t)
 				left = 9.4,
 				breeze = { [me] = 120 },
 			})
-			local anchor = (lives:FindFirstChild("Anchor", true) :: any).Text
-			local banked = (lives:FindFirstChild("Breeze", true) :: any).Text
-			t.expect(anchor == "Anchor ♥ 20" and banked == "120 Breeze", `{anchor} / {banked}`)
+			-- The stats are two chips in the top bar's strip, not a pill over the board:
+			-- heart + lives and the Breeze art + bank, icon and number each (#1893).
+			local stats = layer:FindFirstChild("DefenceStats", true) :: any
+			local livesChip = stats and (stats:FindFirstChild("Lives") :: any)
+			local breezeChip = stats and (stats:FindFirstChild("Breeze") :: any)
+			t.expect(
+				stats.Visible and livesChip ~= nil and breezeChip ~= nil,
+				"the strip rows a lives chip and a breeze chip"
+			)
+			t.expect(
+				(livesChip:FindFirstChild("Count") :: any).Text == "20"
+					and (breezeChip:FindFirstChild("Count") :: any).Text == "120",
+				"each chip's icon carries the number only"
+			)
+			t.expect(
+				stats.Position == roblox.UDim2.fromOffset(16, 12)
+					and stats:FindFirstChildOfClass("UIScale") ~= nil,
+				"the row sits 16 px into the top bar and scales for tablet"
+			)
 			local waveText = (wave:FindFirstChild("Wave", true) :: any).Text
 			local go = layer:FindFirstChild("Go", true) :: any -- the disc left the card (#1893)
 			local early = (wave:FindFirstChild("Early", true) :: any).Text
@@ -136,11 +161,11 @@ return function(t)
 				lives = 14,
 				breeze = { [me] = 480 },
 			})
-			anchor = (lives:FindFirstChild("Anchor", true) :: any).Text
+			local livesNum = (lives:FindFirstChild("Lives") :: any):FindFirstChild("Count") :: any
 			waveText = (wave:FindFirstChild("Wave", true) :: any).Text
 			t.expect(
-				anchor == "Anchor ♥ 14" and waveText == "Wave 7" and not go.Visible,
-				`{anchor} / {waveText}`
+				livesNum.Text == "14" and waveText == "Wave 7" and not go.Visible,
+				`{livesNum.Text} / {waveText}`
 			)
 			-- Co-op: a second breeze row raises the skip vote; a boss wave pools walker HP.
 			hud.render({
@@ -194,7 +219,12 @@ return function(t)
 			},
 			phone = true,
 			Fit = { apply = function() end },
-			slots = { lives = {}, wave = {}, go = {}, next = {}, pace = {}, boss = {} },
+			slots = { wave = {}, go = {}, next = {}, pace = {}, boss = {} },
+			topbar = layer,
+			art = Icons.ART,
+			statIcon = function()
+				return roblox.Instance.new("Frame")
+			end,
 			rules = ComboMeter,
 			buildFor = Defence.BUILD_BREAK,
 			bonus = Defence.NEXT_WAVE_BONUS,

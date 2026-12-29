@@ -17,6 +17,7 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 	local Icons = require(Sim.Icons)
 	local IconArt = require(script.Parent.ui.IconArt)
 	local Device, Fit = require(Framework.device.Device), require(Framework.device.Fit)
+	local DeviceLayout = require(Framework.device.Layout)
 	local Layout, Tour = require(Sim.DefenceLayout), require(Sim.Tour)
 	local me = game:GetService("Players").LocalPlayer
 	local session = DefenceSession.new(me)
@@ -34,7 +35,6 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 		phone = Device.read().smallScreen,
 		Fit = Fit,
 		slots = {
-			lives = Slots.defenceLives,
 			wave = Slots.defenceWave,
 			go = Slots.defenceGo,
 			next = Slots.defenceNext,
@@ -64,6 +64,21 @@ function DefenceView.mount(env: any, remotes: Instance, workspaceRoot: Instance)
 			skipRemote:FireServer()
 		end,
 		layer = env.layers.get("Game"),
+		topbar = env.layers.get("Topbar"),
+		-- The strip chips' device scale, read per render (a rotate mid-run bumps it):
+		-- tablet 1.7 over a 500 px short side, the layout standard's exception (#1902 R7).
+		scale = function()
+			local cam = workspace.CurrentCamera
+			local v = if cam then cam.ViewportSize else Vector2.new(720, 720)
+			if Device.read().touch and math.min(v.X, v.Y) > 500 then
+				return 1.7
+			end
+			return math.max(1, DeviceLayout.scale(v))
+		end,
+		art = Icons.ART,
+		statIcon = function(art: any): any
+			return IconArt.new({ rbx = env.rbx, motion = env.motion, theme = Theme }, art).frame
+		end,
 		text = Defence.TEXT,
 		fmt = Rules.abbreviate,
 		me = me,
