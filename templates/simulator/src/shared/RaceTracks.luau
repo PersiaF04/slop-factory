@@ -12,7 +12,8 @@ local TRACKS = {
 		points = { p(0, 40, 0), p(150, 50, 40), p(200, 60, 180), p(80, 55, 260), p(-90, 45, 200), p(-120, 40, 60) } },
 	{ id = "cliff", name = "Cliff Slalom", unlock = 3, radius = 16,
 		points = { p(0, 50, 0), p(120, 80, 30), p(60, 60, 140), p(180, 90, 220), p(20, 70, 280), p(-100, 55, 140) } },
-	{ id = "spiral", name = "Storm Spiral", unlock = 5, radius = 15,
+	{ id = "spiral", name = "Storm Spiral", unlock = 5, radius = 15, speed = 50, -- the
+		-- tightest circuit: 65-stud ring gaps are under 1.2 s at the 60 default (#1902 R13)
 		points = { p(0, 40, 0), p(140, 70, 60), p(100, 110, 200), p(-40, 140, 180), p(-110, 100, 60), p(-60, 60, -20) } },
 	{ id = "jelly", name = "Jelly Canopy Weave", unlock = 8, radius = 14,
 		points = { p(0, 60, 0), p(90, 40, 90), p(170, 70, 30), p(220, 45, 170), p(60, 75, 250), p(-80, 50, 120) } },

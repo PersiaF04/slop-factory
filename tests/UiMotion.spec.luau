@@ -98,27 +98,36 @@ return function(t)
 		t.expect(not pcall(motion.tween, label, "wobble", {}), "unknown presets fail loudly")
 	end)
 
-	t.test("reduced motion and Lite snap to the end state, no tweens", function()
-		for _, lite in { false, true } do
-			local motion, made, steps = rig(not lite)
-			motion.setLite(lite)
-			t.expect(not motion.enabled(), "gated")
-			t.expect(motion.lite() == lite, "lite() reads Lite alone, not reduced motion")
-			local label = node("TextLabel")
-			t.expect(motion.tween(label, "fade", { TextTransparency = 1 }) == nil, "no tween")
-			local panel, seen, closed = node("Frame"), nil, false
-			motion.open(panel)
-			motion.close(panel, function()
-				closed = true
+	-- Reduced motion snaps every tween. Lite gates only the costly juice through enabled():
+	-- UI tweens are cheap, and under Auto most players (Roblox's "Automatic" quality) run Lite,
+	-- so gating them there left the whole game static (Persia, 12-29: "looks underwhelming").
+	t.test("reduced motion snaps to the end state, no tweens", function()
+		local motion, made, steps = rig(true)
+		t.expect(not motion.enabled() and not motion.ui(), "gated")
+		local label = node("TextLabel")
+		t.expect(motion.tween(label, "fade", { TextTransparency = 1 }) == nil, "no tween")
+		local panel, seen, closed = node("Frame"), nil, false
+		motion.open(panel)
+		motion.close(panel, function()
+			closed = true
+		end)
+		motion
+			.spring(0, function(x)
+				seen = x
 			end)
-			motion
-				.spring(0, function(x)
-					seen = x
-				end)
-				.set(0.6)
-			t.expect(panel:FindFirstChild("MotionScale").Scale == 0.85 and closed, "closed at once")
-			t.expect(label.TextTransparency == 1 and seen == 0.6 and #made + #steps == 0, "snapped")
-		end
+			.set(0.6)
+		t.expect(panel:FindFirstChild("MotionScale").Scale == 0.85 and closed, "closed at once")
+		t.expect(label.TextTransparency == 1 and seen == 0.6 and #made + #steps == 0, "snapped")
+	end)
+
+	t.test("Lite keeps UI tweens but gates the costly juice", function()
+		local motion, made = rig()
+		motion.setLite(true)
+		t.expect(not motion.enabled(), "particles, shakes and sways stay off")
+		t.expect(motion.lite() and motion.ui(), "UI tweens still run")
+		local label = node("TextLabel")
+		t.expect(motion.tween(label, "fade", { TextTransparency = 1 }) ~= nil, "a tween")
+		t.expect(#made == 1, "one tween made")
 	end)
 
 	t.test("open tweens a MotionScale wrapper; close calls back when done", function()
