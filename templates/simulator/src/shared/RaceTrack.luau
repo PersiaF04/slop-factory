@@ -1,12 +1,14 @@
 --!strict
 -- Kite Race tracks (#1756 R1): free flight inside a tube along a closed spline instead of three
 -- lanes. A track is control points (a closed Catmull-Rom loop) and a tube radius; racers fly
--- LAPS laps through checkpoints in order (no skipping: the server only counts the next one).
+-- LAPS lap(s) through checkpoints in order (no skipping: the server only counts the next one).
 -- A gust-boost meter fills from rings and drafting (+DRAFT speed after DRAFT_AFTER s close
 -- behind a rival) and spends in BOOST bursts. Tracks unlock by race level. Pure.
 local RaceTrack = {}
 
-RaceTrack.LAPS = 3
+-- One lap (#1756): the Meadow Loop crosses the map (~7,700 studs, ~2 min at SPEED); three
+-- laps of it ran over six minutes.
+RaceTrack.LAPS = 1
 RaceTrack.SPEED = 60 -- studs/s cruising
 RaceTrack.BOOST = { speed = 1.5, seconds = 1.5, cost = 0.34 } -- ×speed, burst length, meter spent
 RaceTrack.RING_FILL = 0.12 -- meter a boost ring adds
@@ -19,20 +21,22 @@ RaceTrack.CHECKPOINTS = 12 -- per lap, evenly along the spline
 export type P = { x: number, y: number, z: number }
 export type Track = { id: string, name: string, unlock: number, radius: number, points: { P } }
 
--- The course's world frame off the pad: yawed 180° so the loop runs away from the plaza
--- (its east-edge obby stairs clipped leg 1, #1902 R3), then 140 studs out so the loop
--- clears NextIsland, which sat inside the course volume (#1902 R6). RaceFly flies it,
--- RaceCourse draws it and the server scores it — one helper so the three can never
--- disagree. `cf` is CFrame (injected: global in game, roblox in specs).
-function RaceTrack.origin(pad: any, cf: any): any
-	-- 140 out, 200 up into open sky — at 60 the tube clipped the hub decor (#1902 R7).
-	return pad.CFrame * cf.Angles(0, math.pi, 0) * cf.new(140, 200, 0)
+-- The course's frame: the world itself (#1756). RaceTracks points are absolute studs in
+-- the live place, since a cross-map course threads the real islands and can't hang off
+-- the pad (the old frame yawed and lifted a ~900-stud loop off it, #1902 R3/R6/R7).
+-- RaceFly flies it, RaceCourse draws it and the server scores it through this one helper
+-- so the three can never disagree. `cf` is CFrame (injected: global in game, roblox in
+-- specs); `pad` stays in the signature for the callers.
+function RaceTrack.origin(_pad: any, cf: any): any
+	return cf.new()
 end
 
--- The time a fair run can't exceed: three laps at cruising doubled, floored at a minute
--- (RaceRound DNFs stragglers past it; #1902 round 5 — no cap meant racing ran forever).
+-- The time a fair run can't exceed: the race at cruising plus half again, floored at a
+-- minute (RaceRound DNFs stragglers past it; #1902 round 5 — no cap meant racing ran
+-- forever). 1.5x, not 2x: doubling a two-minute cross-map lap kept a straggler flying
+-- for over four minutes (#1756).
 function RaceTrack.cap(track: Track): number
-	return math.max(60, 2 * RaceTrack.LAPS * RaceTrack.length(track) / RaceTrack.SPEED)
+	return math.max(60, 1.5 * RaceTrack.LAPS * RaceTrack.length(track) / RaceTrack.SPEED)
 end
 
 -- Distance from p to the tube's centreline — the client leash's per-frame check, so

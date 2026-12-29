@@ -6,7 +6,9 @@
 local RaceRound = {}
 
 RaceRound.ID = "race"
-RaceRound.FILL, RaceRound.COUNT, RaceRound.RACERS, RaceRound.TIMEOUT = 15, 3, 4, 300
+-- TIMEOUT is the fallback cap when no track is wired: a one-lap cross-map race is ~2 min,
+-- its own cap ~3 (RaceTrack.cap), so 4 min bounds even an untracked round (#1756).
+RaceRound.FILL, RaceRound.COUNT, RaceRound.RACERS, RaceRound.TIMEOUT = 15, 3, 4, 240
 -- The result card waits for Again / Leave (#1902 R8): the disarm parks the racer back
 -- on the pad, so without the hold its Touched rejoins the lobby under the card.
 RaceRound.RESULT_HOLD = 10
