@@ -11,11 +11,6 @@ local FULL = "landscapeTaps"
 
 -- Template -> its 390 pt landscape findings on 2026-12-27, for that template's lane to fix.
 local KNOWN: { [string]: { string } } = {
-	obby = {
-		"pass[1]: touch target 165x21",
-		"pass[2]: touch target 165x21",
-		"skip: touch target 225x27",
-	},
 	grow = {
 		"expand: touch target 127x21",
 		"home: touch target 127x21",
