@@ -2434,9 +2434,12 @@ end
 		course.origin = arcade * course.origin
 		local track = table.clone(RaceTracks[1])
 		track.points = {}
+		-- RaceTrack.origin: the tube's frame, shared with RaceFly and RaceCourse (#1756:
+		-- world studs, so the arcade shift above doesn't move it).
+		local origin = RaceTrack.origin(course.pad, CFrame)
 		for i, p in RaceTracks[1].points do
 			-- RaceTracks points are { x, y, z } tables (RaceTrack's maths), not Vector3s
-			local w = course.origin * Vector3.new(p.x, p.y, p.z)
+			local w = origin * Vector3.new(p.x, p.y, p.z)
 			track.points[i] = { x = w.X, y = w.Y, z = w.Z }
 		end
 		local len = RaceTrack.length(track)

@@ -122,18 +122,22 @@ return function(t)
 		round.tick(3.2, 0.1) -- count → racing
 		t.expect(pushes[#pushes].phase == "racing", "straight to racing")
 		local r = box.field.loop.racer(box.field.racers[2])
-		r.run.lap, r.run.next = 3, 1 -- the ghost leads, so drafting stays in reach
-		for i = 1, 12 do
-			round.tick(3.2 + i * 0.1, 0.1)
+		-- The ghost leads on the last stretch, so drafting stays in reach; the player flies
+		-- all but the final checkpoint before the spend (#1756: one lap of LAPS, not three),
+		-- at 0.2 s ticks so a second of slipstream lands well before the line.
+		r.run.lap, r.run.next = S.LAPS, S.CHECKPOINTS
+		for i = 1, S.CHECKPOINTS * S.LAPS - 2 do -- the 3.2 tick already passed ring 1
+			round.tick(3.2 + i * 0.2, 0.2)
 		end
 		local seen = {}
 		for _, e in events do
 			seen[e] = true
 		end
 		t.expect(seen.steer and seen.ring and seen.draft, "steer, ring and draft reported")
-		t.expect(round.boost("new", 6) and events[#events] == "boost", "a spend reports")
-		for i = 13, S.CHECKPOINTS * S.LAPS + 6 do
-			round.tick(3.2 + i * 0.1, 0.1)
+		local now = 3.2 + (S.CHECKPOINTS * S.LAPS - 1) * 0.2
+		t.expect(round.boost("new", now) and events[#events] == "boost", "a spend reports")
+		for i = 1, 6 do
+			round.tick(now + i * 0.1, 0.1)
 		end
 		local toldFinish = false
 		for _, e in events do
@@ -143,7 +147,7 @@ return function(t)
 	end)
 
 	t.test("an unfinished racer past the track's cap cards as a DNF (#1902 R5)", function()
-		t.expect(S.cap(track) < RaceRound.TIMEOUT, "the cap is the track's bound, not 300 s")
+		t.expect(S.cap(track) < RaceRound.TIMEOUT, "the cap is the track's bound, not the fallback")
 		local round, _, _, finishes = rig({ still = true })
 		round.ready("still", 0)
 		round.tick(RaceRound.FILL, 0.1) -- the lobby closes, the count starts
