@@ -131,9 +131,15 @@ function TutorOverlay.mount(d: any)
 
 	local api = { root = root } -- root exposed so a caller can hang a chip off the pill
 	local token, following = 0, nil :: any -- the live onFrame connection, if a world target
+	-- Stage's UIScale scales offsets children set here; convert screen pixels into its units.
+	local function layerScale(): number
+		local ui = d.layer.FindFirstChild and d.layer:FindFirstChild("LayoutScale")
+		local scale = ui and ui.Scale
+		return if type(scale) == "number" and scale > 0 then scale else 1
+	end
 	local function track(rect: { x: number, y: number, w: number, h: number })
-		local size = d.layer.AbsoluteSize
-		local p = d.place(rect, size.Y, size.X, 24) -- the arrow box is a fixed 48 px
+		local size, scale = d.layer.AbsoluteSize, layerScale()
+		local p = d.place(rect, size.Y / scale, size.X / scale, 24) -- the arrow box is a fixed 48 px
 		arrow.Rotation = if p.down then 180 else 0
 		arrow.Position = UDim2.fromOffset(p.x, p.y + (if p.down then -1 else 1) * 24) -- device-check: ignore (follows its target)
 		ring.Position = UDim2.fromOffset(rect.x + rect.w / 2, rect.y + rect.h / 2) -- device-check: ignore (on the target's rect)
@@ -158,19 +164,24 @@ function TutorOverlay.mount(d: any)
 	local function aimRect(
 		name: string
 	): ({ x: number, y: number, w: number, h: number }?, boolean?)
-		local lp = d.layer.AbsolutePosition
+		local lp, scale = d.layer.AbsolutePosition, layerScale()
 		local gui = if d.aim then d.aim(name) else d.layer:FindFirstChild(name, true)
 		if gui and gui.Visible and shown(gui) then
 			local at, size = gui.AbsolutePosition - lp, gui.AbsoluteSize
 			if size.X > 0 and size.Y > 0 then
-				return { x = at.X, y = at.Y, w = size.X, h = size.Y }
+				return { x = at.X / scale, y = at.Y / scale, w = size.X / scale, h = size.Y / scale }
 			end
 		end
 		local pos = d.world and d.world(name)
 		if pos and d.project then
 			local x, y, on = d.project(pos)
 			if on then
-				return { x = x - lp.X - HALF, y = y - lp.Y - HALF, w = HALF * 2, h = HALF * 2 },
+				return {
+					x = (x - lp.X) / scale - HALF,
+					y = (y - lp.Y) / scale - HALF,
+					w = HALF * 2,
+					h = HALF * 2,
+				},
 					true
 			end
 			return nil, true -- still a world target: the frame watch waits for it to turn visible
@@ -188,7 +199,11 @@ function TutorOverlay.mount(d: any)
 		if not step then
 			return
 		end
-		line.Text = step.text or ""
+		local text = step.text
+		if step.input and d.input then
+			text = step.input[d.input()] or text
+		end
+		line.Text = text or ""
 		-- The row centres on `of`, dot 1 leftmost, so progress lights left to right.
 		for i, dot in dots do
 			local on = not d.slim and step.of ~= nil and i <= step.of
@@ -199,16 +214,16 @@ function TutorOverlay.mount(d: any)
 					hex(if i <= (step.index or 0) then tokens.accent else tokens.chalk)
 			end
 		end
-		local rect, world
+		local rect
 		if step.aim then
-			rect, world = aimRect(step.aim)
+			rect = aimRect(step.aim)
 		end
 		if rect then
 			arrow.Visible, ring.Visible = true, true
 			track(rect)
 		end
-		-- A world target moves with the camera: re-project each frame this step shows.
-		if world and d.onFrame then
+		-- Targets can appear after their step (and world targets move): re-check each frame.
+		if step.aim and d.onFrame then
 			local mine, aim = token, step.aim
 			following = d.onFrame(function()
 				if mine ~= token then
