@@ -175,15 +175,22 @@ local function controls(
 	keys: { Key },
 	dwells: { number }
 ): (
-	{ V3 },
-	{ V3 },
-	{ number },
-	{ string },
-	{ number },
-	{ number },
-	{ number },
-	{ number },
-	{ number }
+	{ V3 }, -- eyeC
+	{ V3 }, -- lookC
+	{ string }, -- kind
+	{ number }, -- cap
+	{ number }, -- lookA
+	{ number }, -- lookB
+	{ number }, -- panA
+	{ number }, -- panB
+	{ number }, -- share
+	{ number }, -- turnR
+	{ number }, -- keyMark
+	{ number }, -- panRate
+	{ V3 }, -- dirA
+	{ V3 }, -- dirB
+	{ number }, -- lenA
+	{ number } -- lenB
 )
 	-- each key's look once (coincident controls poison a Catmull-Rom tangent)
 	local lookC, lookIdx = {}, {}
@@ -602,9 +609,10 @@ local function build(id: string, keys: { Key }, dwells: { number }, legSpeed: nu
 		-- approach (the cross ~0) never caps
 		local at = splineAt(eye, s)
 		local rate = math.max(1.35 - panRate[j], 0.25)
-		for _, subj in
-			if kind[j] == "dwell" then { lookC[lookA[j]], lookC[lookB[j]] } else { lookC[lookB[j]] }
-		do
+		local subjects: { V3 } = if kind[j] == "dwell"
+			then { lookC[lookA[j]], lookC[lookB[j]] }
+			else { lookC[lookB[j]] }
+		for _, subj in subjects do
 			local rx, ry, rz = subj.x - at.x, subj.y - at.y, subj.z - at.z
 			local dd = math.sqrt(rx * rx + ry * ry + rz * rz)
 			if dd > 1e-3 then
