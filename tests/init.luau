@@ -564,6 +564,7 @@ local SPECS = {
 	EffectsRow = require("./EffectsRow.spec"),
 	FxBudget = require("./FxBudget.spec"),
 	PlaceBudget = require("./PlaceBudget.spec"),
+	PlaceCeilings = require("./PlaceCeilings.spec"),
 	PhoneLandscape = require("./PhoneLandscape.spec"),
 	WorldFx = require("./WorldFx.spec"),
 	StreamWaits = require("./StreamWaits.spec"),
