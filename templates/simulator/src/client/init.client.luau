@@ -196,6 +196,9 @@ local env = {
 		return not motion.enabled()
 	end,
 	motion = motion,
+	invertY = function() -- the Settings card's invert up/down (#1902 R12)
+		return settings.invertY == true
+	end,
 	layers = layers,
 	levelUp = nil :: any, -- the #1185 celebration's asked() and climb(), set where it mounts
 	levelBar = nil :: any, -- client/ui/LevelBar on Kite Rush's level bar: its levelled() stamp (#1139)
@@ -4526,15 +4529,8 @@ end
 -- Kite Race (#1756 R2, #1862): the pad is Ready — RaceView mounts the R3 HUD on the
 -- hub's race sync (lobby, 3-2-1, lap/place, the gust meter and the placement card);
 -- BOOST takes the jump inputs while racing. The server owns progress, places, gems.
-local raceSpec = Rules.minigames(Config).race
-if raceSpec then
-	require(script.RaceView).mount(env, remotes)
-	-- The course streams Persistent (#1630): wait on it before layers.mount and hand
-	-- RaceFly the pad — its CFrame aims the tube the mover flies.
-	local course = workspace:WaitForChild("World"):WaitForChild("Minigames"):WaitForChild("Race")
-	local pad = course:WaitForChild("RacePad") :: BasePart
-	require(script.RaceFly).mount(env, remotes, pad) -- the kite carries the character too
-	require(script.RaceCourse).mount(env, remotes, pad, require(script.RingBodies)) -- the tube
+if Rules.minigames(Config).race then
+	require(script.RaceMount).mount(env, remotes)
 end
 
 -- Patchwork Climb (#1800 O4): the server's ObbySync carries the run's hud feed —
