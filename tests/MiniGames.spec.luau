@@ -23,8 +23,12 @@ return function(t)
 		t.expect(obby.cooldown == 600 and obby.reward == 40, "a 10-minute chest cooldown")
 		local gust = config.minigames.gust
 		t.expect(
-			gust.every == 600 and gust.window == 30 and gust.stars == 30 and gust.pay == 15,
-			"30s of falling stars every 10 minutes"
+			-- Vast field (#1756): 4x the stars (density held), 2x the window, ~half pay a star.
+			gust.every == 600
+				and gust.window == 60
+				and gust.stars == 120
+				and gust.pay == 8,
+			"60s of 120 stars every 10 minutes"
 		)
 		t.expect(
 			Rules.CATCH_TEXT.left == "%ds" and Rules.CATCH_TEXT.caught == "%d stars",

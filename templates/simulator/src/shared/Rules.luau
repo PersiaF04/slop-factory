@@ -1888,10 +1888,10 @@ function Rules.gustCatch(config: any, now: number): (boolean, number)
 	return into < gust.window, gust.every - into
 end
 function Rules.starPay(config: any): number
-	return (Rules.minigames(config).gust or {}).pay or 15
+	return (Rules.minigames(config).gust or {}).pay or 8
 end
 function Rules.starCount(config: any): number
-	return (Rules.minigames(config).gust or {}).stars or 30
+	return (Rules.minigames(config).gust or {}).stars or 120
 end
 
 -- The live event schedule around `now` in framework LiveEvents form: this hour's and the next

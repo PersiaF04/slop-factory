@@ -2521,7 +2521,7 @@ end
 	end
 end)()
 
--- Gust Catch (#888): each shared-clock window rains falling stars over the plaza; a touched
+-- Gust Catch (#888): each shared-clock window hangs a star field by the plaza; a touched
 -- star pays through gainOf (every multiplier stacks) and the window totals feed the
 -- topGustStars leaderboard — the server owns counts, payout and the board.
 local gustBoard
