@@ -23,8 +23,8 @@ local JUMP, LAND = { x = 2000, y = 235, z = 300 }, { x = 0, y = 100, z = 300 }
 local function world()
 	local w = { clock = 0, where = {}, sent = {}, paid = {}, boards = 0, attr = {}, left = {} }
 	w.dive = KiteDive.new(SPEC, Skydive, DiveScore, {
-		jump = function()
-			return JUMP
+		jumps = function() -- the main pad and a far site's, its own height (#1756)
+			return { JUMP, { x = 0, y = 235, z = -3000, height = 1600 } }
 		end,
 		land = function()
 			return LAND
@@ -101,6 +101,8 @@ return function(t)
 		w.where.ana = { x = 2004, y = 238, z = 300 }
 		t.expect(w.dive.start("ana") and w.last("start").seed == 7, "started")
 		t.expect(w.where.ana.y == 800 and w.where.ana.x == 240, "placed at the drop")
+		w.where.cy = { x = 2, y = 238, z = -2998 }
+		t.expect(w.dive.start("cy") and w.where.cy.y == 1700, "the nearest site's own drop")
 		t.expect(select(2, w.dive.start("ana")) == "already diving")
 		t.expect(select(2, w.dive.start("bo")) == "no character")
 	end)

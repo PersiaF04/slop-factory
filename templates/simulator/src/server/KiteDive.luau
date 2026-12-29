@@ -8,8 +8,9 @@
 local KiteDive = {}
 
 export type V = { x: number, y: number, z: number }
+export type Pad = { x: number, y: number, z: number, height: number? } -- a site's drop height
 export type Deps = {
-	jump: () -> V?, -- the jump pad on the `from` island, once the map is up
+	jumps: () -> { Pad }, -- the drop sites' jump pads that are up (#1756), one per island
 	land: () -> V?, -- the hub's target pad
 	at: (player: Player) -> V?, -- the character's root, as the server sees it
 	place: (player: Player, drop: V, land: V) -> (), -- moves the character to the drop
@@ -40,12 +41,25 @@ function KiteDive.settle(spec: any, land: V, at: V, still: number, elapsed: numb
 	return if on then "landed" else "out"
 end
 
+-- The jump pad nearest `at`, nil while none is up.
+function KiteDive.nearest(pads: { Pad }, at: V): Pad?
+	local best, far = nil, math.huge
+	for _, pad in pads do
+		local d = (pad.x - at.x) ^ 2 + (pad.y - at.y) ^ 2 + (pad.z - at.z) ^ 2
+		if d < far then
+			best, far = pad, d
+		end
+	end
+	return best
+end
+
 function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 	local self, runs, ready, dives = {}, {} :: { [Player]: any }, {} :: { [Player]: number }, {}
 
 	-- The prompt's start, beside the jump pad and off cooldown. Returns ok and why not.
 	function self.start(player: Player): (boolean, string?)
-		local at, jump, land, now = deps.at(player), deps.jump(), deps.land(), deps.now()
+		local at, land, now = deps.at(player), deps.land(), deps.now()
+		local jump = at and KiteDive.nearest(deps.jumps(), at)
 		if runs[player] then
 			return false, "already diving"
 		elseif not (at and jump and land) then
@@ -59,7 +73,7 @@ function KiteDive.new(spec: any, Skydive: any, DiveScore: any, deps: Deps)
 			return false, "not on the jump pad"
 		end
 		local seed = deps.seed()
-		local drop = Skydive.drop(spec, land, jump)
+		local drop = Skydive.drop(spec, land, jump, jump.height)
 		local path = Skydive.path(spec, drop, land, seed)
 		runs[player] = { land = land, path = path, passed = {}, count = 0, t0 = now, still = 0 }
 		if deps.session then
