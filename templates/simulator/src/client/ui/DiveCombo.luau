@@ -41,7 +41,7 @@ function DiveCombo.new(d: any)
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, chip)
 	new("UITextSizeConstraint", { MinTextSize = 14 }, chip)
 	d.fit(chip, d.slots.diveCombo)
-	chip.Parent = d.layer("HUD")
+	chip.Parent = d.layer("Game")
 	local pop = new("TextLabel", { -- the gold ring's "+450", floating over the chip
 		Name = "Pop",
 		Visible = false,

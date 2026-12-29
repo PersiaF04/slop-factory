@@ -25,7 +25,7 @@ export type Deps = {
 function DiveFlare.new(deps: Deps)
 	local rbx, Vector2 = deps.rbx, deps.rbx.Vector2 -- the device checks read the bare name
 	local self, armed, cued = {}, false, false
-	local button = deps.Paper.make(deps, "TextButton", deps.layer("HUD"), "accent")
+	local button = deps.Paper.make(deps, "TextButton", deps.layer("Game"), "accent")
 	button.Name, button.Visible, button.AutoButtonColor = "DiveFlare", false, false
 	button.Text = deps.text.flare
 	local floor = rbx.Instance.new("UISizeConstraint")

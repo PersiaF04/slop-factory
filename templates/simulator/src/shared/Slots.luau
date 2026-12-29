@@ -220,9 +220,11 @@ local duneBar = slot(0.48, 0.075, 0.02, 0.02, 0, 0, 16) -- "🌶️ 123.4K Spice
 local duneBoss = slot(0.8, 0.075, 0.5, 0.11, 0.5, 0, 28) -- "Mega-Wurm! 108/108 HP · 2:59"
 local duneWarn = slot(0.3, 0.07, 0.5, 0.19, 0.5, 0, 22) -- "BREACH! 2s" under the boss bar
 local duneNotice = slot(0.92, 0.065, 0.5, 0.2, 0.5, 0, 34) -- "The Mega-Wurm is beaten! +4.5K Spice"
-local duneBack = tap(0.27, 0.15, 0.15, 0.43, 11) -- "⬅ Kite Rush"
-local duneShop = tap(0.26, 0.15, 0.15, 0.59, 9) -- "🛒 Shop"
-local duneQuests = tap(0.26, 0.15, 0.15, 0.75, 9) -- "📜 Quests"
+-- Back is a small corner chip under the Spice counter (#1164); Shop and Quests are the hub's
+-- menu tiles, one column on the left edge below it (menu()'s size and pitch, shifted down).
+local duneBack = tap(0.18, 0.145, 0.11, 0.25, 11) -- "⬅ Kite Rush"
+local duneShop = tap(0.102, 0.18, 0.07, 0.45, 8) -- "🛒 Shop"
+local duneQuests = tap(0.102, 0.18, 0.07, 0.645, 8) -- "📜 Quests"
 local duneCard = slot(0.94, 0.8, 0.5, 0.52, 0.5, 0.5, 30) -- over a dim backdrop; rows scroll
 local duneTrain = tap(0.3, 0.16, 0.5, 0.98, 8) -- "🌪️ Train"
 -- The dune's compass strip (#1200) top-right beside the Spice counter: its thermals and mesa
