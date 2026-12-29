@@ -2535,10 +2535,12 @@ end
 			end,
 			finish = function(player, run) -- ghost gap, gems by place, and the card fields
 				tutorials.finish(player, "race") -- finishing a race flags its guided run
+				local data = saves.get(player)
 				-- A capped-out run never writes the track's best (#1902 R5: the cap's DNF).
-				local gap = if run.dnf
-					then nil
-					else RaceGhost.write(saves.get(player), track.id, run.time)
+				local gap = if run.dnf then nil else RaceGhost.write(data, track.id, run.time)
+				-- The PB line on the card: the saved per-track best — post-write on a
+				-- finish, the still-standing best on a DNF, nil when none exists.
+				local best = RaceGhost.read(data, track.id)
 				local missed = RaceTrack.CHECKPOINTS * RaceTrack.LAPS - run.rings
 				_minigameHub.finish(player, "race", {
 					score = RaceRound.RACERS + 1 - run.place,
@@ -2553,6 +2555,9 @@ end
 					place = run.place,
 					time = run.time,
 					gap = gap,
+					best = best,
+					-- A first finish or a beaten best both count as a new PB.
+					newBest = not run.dnf and (gap == nil or gap < 0),
 					standings = run.standings,
 					-- The paid podium prize, so the card can draw what it granted
 					-- (#1862). Only when a currency is configured — the hub skips a

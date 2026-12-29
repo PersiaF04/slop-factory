@@ -202,6 +202,7 @@ local SPECS = {
 	UiRaceHud = require("./UiRaceHud.spec"),
 	UiRaceBoost = require("./UiRaceBoost.spec"),
 	UiRaceCard = require("./UiRaceCard.spec"),
+	UiRaceTrackOfDay = require("./UiRaceTrackOfDay.spec"),
 	UiRingHud = require("./UiRingHud.spec"),
 	UiTangleInvite = require("./UiTangleInvite.spec"),
 	UiTanglePill = require("./UiTanglePill.spec"),
