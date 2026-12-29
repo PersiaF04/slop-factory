@@ -50,6 +50,63 @@ function RaceTrack.offSpline(track: Track, p: P, steps: number?): number
 	return math.sqrt(best)
 end
 
+-- The spline sample `u` (0..1, wrapping) nearest `p`: where on the tube a flyer sits —
+-- the steering assist reads its lookahead from here (#1902 round 9).
+function RaceTrack.nearestU(track: Track, p: P, steps: number?): number
+	local n = steps or RaceTrack.CHECKPOINTS * 8
+	local best, bi = math.huge, 0
+	for i = 0, n - 1 do
+		local q = RaceTrack.at(track, i / n)
+		local d = (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 + (q.z - p.z) ^ 2
+		if d < best then
+			best, bi = d, i
+		end
+	end
+	return bi / n
+end
+
+-- `dir` rotated toward `want` by at most `maxAngle` radians, both unit {x,y,z} — the
+-- assist bends the course this far per frame while input composes on top (#1902 R9).
+function RaceTrack.blend(dir: P, want: P, maxAngle: number): P
+	local dot = dir.x * want.x + dir.y * want.y + dir.z * want.z
+	local angle = math.acos(math.clamp(dot, -1, 1))
+	if angle < 1e-4 then
+		return want
+	end
+	local t = math.min(1, maxAngle / angle)
+	local x, y, z =
+		dir.x + (want.x - dir.x) * t, dir.y + (want.y - dir.y) * t, dir.z + (want.z - dir.z) * t
+	local m = math.sqrt(x * x + y * y + z * z)
+	return if m > 0 then { x = x / m, y = y / m, z = z / m } else dir
+end
+
+-- The leash timer: `offFor` accumulates while `off` exceeds `maxOff` and trips past
+-- `after` seconds; it resets as soon as the flyer is back inside the tube (#1902 R9).
+function RaceTrack.leashed(
+	offFor: number,
+	off: number,
+	maxOff: number,
+	dt: number,
+	after: number
+): (number, boolean)
+	if off > maxOff then
+		offFor += dt
+		return offFor, offFor > after
+	end
+	return 0, false
+end
+
+-- `to` bounded to `maxStep` studs from `from`, direction kept — the server's plausibility
+-- clamp on a reported racer position (#1902 R9). Reads Vector3's {X} or a track's {x}
+-- fields; the result is always the plain track shape `loop.pass` scores.
+function RaceTrack.boundedStep(from: any, to: any, maxStep: number): P
+	local fx, fy, fz = from.x or from.X, from.y or from.Y, from.z or from.Z
+	local dx, dy, dz = (to.x or to.X) - fx, (to.y or to.Y) - fy, (to.z or to.Z) - fz
+	local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+	local k = if d <= maxStep then 1 else maxStep / d
+	return { x = fx + dx * k, y = fy + dy * k, z = fz + dz * k }
+end
+
 -- The tracks a race level has opened, from a track list (shared/RaceTracks holds the six).
 function RaceTrack.unlocked(tracks: { Track }, level: number): { string }
 	local out = {}

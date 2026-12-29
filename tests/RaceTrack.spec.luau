@@ -152,4 +152,42 @@ return function(t)
 		end
 		t.expect(nearest > world.radius, `the tube's wall clears the island ({nearest} studs)`)
 	end)
+
+	t.test("nearestU finds the closest spline sample (#1902 R9)", function()
+		t.expect(R.nearestU(SQUARE, p(0, 40, 0)) < 0.02, "on point 1 reads u≈0")
+		local u = R.nearestU(SQUARE, p(50, 40, 0))
+		t.expect(u > 0.1 and u < 0.4, `mid-leg reads mid-u ({u})`)
+		t.expect(math.abs(R.at(SQUARE, u).x - 50) < 20, "the u maps back near the point")
+	end)
+
+	t.test("blend rotates a heading at most maxAngle and re-normalizes (#1902 R9)", function()
+		local dir, want = p(1, 0, 0), p(0, 1, 0)
+		local half = R.blend(dir, want, math.pi / 4) -- 45° of the 90° gap
+		t.expect(math.abs(half.x - half.y) < 0.05, "half-way splits the turn")
+		local m = math.sqrt(half.x ^ 2 + half.y ^ 2 + half.z ^ 2)
+		t.expect(math.abs(m - 1) < 1e-4, "the blend stays unit")
+		local full = R.blend(dir, want, math.pi) -- the budget covers the whole gap
+		t.expect(full.y > 0.999, "a big budget lands on the target")
+		t.expect(R.blend(dir, dir, 0.1).x == 1, "aligned headings pass through")
+	end)
+
+	t.test("leashed accumulates past the radius and trips after the delay (#1902 R9)", function()
+		local offFor, snap = R.leashed(0, 40, 36, 0.1, 1.5)
+		t.expect(offFor == 0.1 and not snap, "drifting counts up, not yet")
+		offFor, snap = R.leashed(1.45, 40, 36, 0.1, 1.5)
+		t.expect(offFor > 1.5 and snap, "1.5 s out snaps")
+		offFor, snap = R.leashed(1.4, 20, 36, 0.1, 1.5)
+		t.expect(offFor == 0 and not snap, "back inside the tube resets")
+	end)
+
+	t.test("boundedStep clamps a reported teleport, keeps direction (#1902 R9)", function()
+		local p2 = R.boundedStep(p(0, 0, 0), p(100, 0, 0), 15)
+		t.expect(
+			math.abs(p2.x - 15) < 1e-6 and p2.y == 0 and p2.z == 0,
+			"a 100-stud jump reports 15"
+		)
+		t.expect(R.boundedStep(p(0, 0, 0), p(3, 4, 0), 10).x == 3, "inside the bound passes")
+		local v3 = R.boundedStep({ X = 0, Y = 0, Z = 0 }, { X = 100, Y = 0, Z = 0 }, 15)
+		t.expect(v3.x == 15, "Vector3 fields read the same")
+	end)
 end

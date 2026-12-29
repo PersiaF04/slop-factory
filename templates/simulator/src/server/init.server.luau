@@ -2382,11 +2382,13 @@ end
 			return seeded:NextNumber()
 		end
 		local lastM: { [Player]: number } = {} -- RaceSpeed attribute dedup (10 Hz writes otherwise)
+		local reported: { [Player]: any } = {} -- the pos dep's last bounded report (#1902 R9)
 		local round = RaceRound.new({
 			S = RaceTrack,
 			track = track,
 			hub = _minigameHub,
 			start = function(lobby) -- join readied players, top the field up with seeded bots
+				table.clear(reported) -- the park teleport reads as one clean first sample
 				local loop, racers = RaceLoop.new(RaceTrack, track), {}
 				for player in lobby do
 					table.insert(racers, player)
@@ -2414,7 +2416,21 @@ end
 					return RaceBot.step(r.bot, RaceTrack, track, len, now, dt, roll)
 				end
 				local root = id.Character and id.Character:FindFirstChild("HumanoidRootPart")
-				return root and root.Position
+				if not root then
+					reported[id] = nil -- a respawn's new rig re-reads unbounded
+					return nil
+				end
+				-- Plausibility (#1902 R9): the client owns the ride now, so bound each
+				-- reported step to cruise × boost × draft × lag slack; the report
+				-- ratchets toward the root, never teleports.
+				local bound = RaceTrack.SPEED
+					* RaceTrack.BOOST.speed
+					* (1 + RaceTrack.DRAFT)
+					* 1.5
+					* math.max(dt, 0.05)
+				local p = RaceTrack.boundedStep(reported[id] or root.Position, root.Position, bound)
+				reported[id] = p
+				return p
 			end,
 			speed = function(player, m)
 				if lastM[player] ~= m then
