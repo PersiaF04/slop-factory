@@ -6,7 +6,11 @@
 local RaceRound = {}
 
 RaceRound.ID = "race"
-RaceRound.FILL, RaceRound.COUNT, RaceRound.RACERS, RaceRound.TIMEOUT = 15, 3, 4, 300
+-- Eight racers a field (Persia, 12-29: "yes make it 8 racers"); the lobby waits 20 s so more
+-- real players land in one race before bots fill the rest. TIMEOUT is the fallback cap when
+-- no track is wired: a one-lap cross-map race is ~2 min, its own cap ~3 (RaceTrack.cap), so
+-- 4 min bounds even an untracked round (#1756).
+RaceRound.FILL, RaceRound.COUNT, RaceRound.RACERS, RaceRound.TIMEOUT = 20, 3, 8, 240
 -- The result card waits for Again / Leave (#1902 R8): the disarm parks the racer back
 -- on the pad, so without the hold its Touched rejoins the lobby under the card.
 RaceRound.RESULT_HOLD = 10
@@ -56,7 +60,25 @@ function RaceRound.new(deps: any)
 	-- A finisher (or a straggler at the cap): deps.finish makes the card and pays;
 	-- `dnf` marks a capped-out run so the card and the ghost treat it honestly.
 	local function result(player: any, now: number, dnf: boolean?)
-		local r = field.loop.racer(player)
+		local r, standings = field.loop.racer(player), {}
+		for _, id in field.racers do
+			local it = field.loop.racer(id)
+			if it then
+				local who = if it.bot
+					then it.bot.name or "Pilot"
+					elseif type(id) == "string" then id
+					else id.DisplayName or id.Name
+				standings[#standings + 1] = {
+					place = field.loop.place(id),
+					name = who,
+					bot = it.bot ~= nil,
+					you = id == player,
+				}
+			end
+		end
+		table.sort(standings, function(a, b)
+			return a.place < b.place
+		end)
 		-- deps.finish can throw (a board store down, a pay step failing): the round
 		-- must still end — a stuck "racing" is worse than a missing card (#1902 R6).
 		local ok, card = pcall(deps.finish, player, {
@@ -64,6 +86,7 @@ function RaceRound.new(deps: any)
 			time = now - t0,
 			rings = r and r.rings or 0,
 			dnf = dnf or nil,
+			standings = standings,
 		})
 		if not ok then
 			warn("Race finish:", card)
@@ -123,8 +146,12 @@ function RaceRound.new(deps: any)
 						end
 					end
 					local passed = loop.pass(id, pos)
+					if passed == "finish" then
+						loop.place(id)
+					end
 					if passed and not r.bot then
 						tell(id, passed) -- "ring" | "finish"
+						deps.prog(id, r.run) -- RaceNext/RaceLap: server truth (#1902 R14)
 					end
 				end
 			end

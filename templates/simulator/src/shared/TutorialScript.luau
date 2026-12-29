@@ -6,23 +6,44 @@
 -- finishes the tutorial. Defence keeps its own DefenceSync-driven tutor (#1729).
 local TutorialScript = {}
 
-export type Step = { id: string, text: string, aim: string?, ["until"]: string }
+export type Step = {
+	id: string,
+	text: string,
+	aim: string?,
+	input: { [string]: string }?,
+	["until"]: string,
+}
+export type InputStep = Step & { touch: string?, gamepad: string? }
 
-local S = function(id: string, text: string, aim: string?, event: string): Step
-	return { id = id, text = text, aim = aim, ["until"] = event }
+local S = function(
+	id: string,
+	text: string,
+	aim: string?,
+	event: string,
+	input: { [string]: string }?
+): InputStep
+	return { id = id, text = text, aim = aim, input = input, ["until"] = event }
 end
+
+local obbyStart = S("start", "Press Space to hit the first step", "Step1", "step")
+obbyStart.touch = "Tap jump to hit the first step"
+obbyStart.gamepad = "Press A to hit the first step"
+local raidHit = S("shield", "Press F to hit the glowing shield", "ShieldPad1", "shield")
+raidHit.touch = "Tap Hit to strike the glowing shield"
+raidHit.gamepad = "Press R2 to hit the glowing shield"
 
 TutorialScript.STEPS = table.freeze({
 	dive = {
 		S("jump", "Step on the jump pad", "DiveJumpPad", "launch"),
 		S("ring", "Steer through a glowing ring", nil, "ring"),
-		S("flare", "Hold jump to flare before landing", "jumpButton", "flare"),
-		S("land", "Land on the pad for a bonus", "DiveLandPad", "finish"),
+		S("near", "Get ready to open the kite", "DiveTargetPad", "band"),
+		S("flare", "Hold jump to flare before landing", "DiveFlare", "flare"),
+		S("land", "Land on the pad for a bonus", "DiveTargetPad", "finish"),
 	},
 	rings = {
 		S("first", "Fly through the first ring", nil, "ring"),
 		S("chain", "Keep going before the trail fades", nil, "ring"),
-		S("done", "Clear all five rings", nil, "finish"),
+		S("done", "Clear every ring", nil, "finish"),
 	},
 	tangle = {
 		S("near", "Fly close to another kite", nil, "challenge"),
@@ -47,14 +68,14 @@ TutorialScript.STEPS = table.freeze({
 		S("done", "Beat the clock for stars", nil, "finish"),
 	},
 	obby = {
-		S("start", "Jump onto the first step", "Step1", "step"),
-		S("check", "Touch a flag to save your spot", nil, "checkpoint"),
+		obbyStart,
+		S("check", "Touch the next step to save your spot", "Step2", "checkpoint"),
 		S("chest", "Reach the chest at the top", "ObbyChest", "finish"),
 	},
 	raid = {
-		S("deck", "Stand on the raid deck", "RaidDeck", "join"),
-		S("shield", "Hit the glowing shield plates", nil, "shield"),
-		S("done", "Break every shield together", nil, "finish"),
+		S("deck", "Stand on the glowing shield plate", "ShieldPad1", "join"),
+		raidHit,
+		S("done", "Keep hitting until the dome breaks", "ShieldPad1", "finish"),
 	},
 	rush = {
 		S("earn", "Train to earn Breeze fast", "trainButton", "earn"),
@@ -65,6 +86,11 @@ TutorialScript.STEPS = table.freeze({
 -- The step list for a minigame, or nil when it has no scripted run.
 function TutorialScript.steps(id: string): { Step }?
 	return TutorialScript.STEPS[id]
+end
+
+-- The step's line for the input in hand; keyboard text is the default.
+function TutorialScript.text(step: InputStep, preferred: string?): string
+	return (step :: any)[preferred or ""] or step.text
 end
 
 -- The step `index` would be at after `event`: the same index when the event is not the
