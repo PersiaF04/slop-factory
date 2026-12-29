@@ -1,9 +1,13 @@
 --!strict
--- RacePips (#1756 R3, #1853): the checkpoint pip strip for the lap — RaceTrack's
--- CHECKPOINTS dots in a row, `set(filled)` lighting the ones `run.next` passed.
+-- RacePips (#1756 R3, #1853, relayout #1862): the lap's checkpoint dots for the
+-- top-strip row — CHECKPOINTS 8 px dots in Offset, `set` fills the ones passed
+-- accent, and `step` pulses the next.
 local RacePips = {}
 
--- build(rbx, Theme, S, parent): the pip row and `set(filled)` for the lap's count.
+RacePips.DOT = 8 -- px, per the strip layout
+RacePips.PITCH = 12 -- dot plus its gap
+
+-- build(rbx, Theme, S, parent): the dot row and `set(filled)` / `step(clock)`.
 function RacePips.build(rbx: any, Theme: any, S: any, parent: any)
 	local t, UDim2 = Theme.base, rbx.UDim2 -- device-check: ignore (art inside the strip)
 	local function new(class: string, props: { [string]: any }, p: any): any
@@ -16,16 +20,18 @@ function RacePips.build(rbx: any, Theme: any, S: any, parent: any)
 	end
 	local row = new("Frame", {
 		Name = "Pips",
-		Size = UDim2.fromScale(0.94, 0.36),
-		Position = UDim2.fromScale(0.03, 0.56), -- device-check: ignore (the pip row inside the strip)
+		Visible = false,
+		Size = UDim2.fromOffset(S.CHECKPOINTS * RacePips.PITCH - 4, RacePips.DOT), -- device-check: ignore (content sizes are Offset px per the strip layout)
+		Position = UDim2.fromOffset(0, 13), -- device-check: ignore (centred in the 34 px row)
 		BackgroundTransparency = 1,
 	}, parent)
-	local w, dots = 1 / S.CHECKPOINTS, {}
+	local dots = {}
 	for i = 1, S.CHECKPOINTS do
 		local dot = new("Frame", {
 			Name = `Pip{i}`,
-			Size = UDim2.fromScale(w * 0.7, 0.5),
-			Position = UDim2.fromScale((i - 0.85) * w, 0.25), -- device-check: ignore (a pip)
+			AnchorPoint = rbx.Vector2.new(0, 0.5),
+			Size = UDim2.fromOffset(RacePips.DOT, RacePips.DOT), -- device-check: ignore (content sizes are Offset px per the strip layout)
+			Position = UDim2.fromOffset((i - 1) * RacePips.PITCH, RacePips.DOT / 2), -- device-check: ignore (a pip)
 			BackgroundColor3 = rbx.Color3.fromHex(t.ink),
 			BackgroundTransparency = 0.75,
 		}, row)
@@ -37,13 +43,23 @@ function RacePips.build(rbx: any, Theme: any, S: any, parent: any)
 		)
 		dots[i] = dot
 	end
+	local filled = 0
 	return {
 		row = row,
-		set = function(filled: number)
+		dots = dots,
+		set = function(n: number)
+			filled = n
 			for i = 1, S.CHECKPOINTS do
-				local lit = i <= filled
+				local lit = i <= n
 				dots[i].BackgroundTransparency = if lit then 0 else 0.75
-				dots[i].BackgroundColor3 = rbx.Color3.fromHex(if lit then t.accent else t.ink)
+				dots[i].BackgroundColor3 =
+					rbx.Color3.fromHex(if lit or i == n + 1 then t.accent else t.ink)
+			end
+		end,
+		step = function(clock: number) -- the next checkpoint's dot pulses
+			local nextDot = dots[filled + 1]
+			if nextDot then
+				nextDot.BackgroundTransparency = 0.25 + 0.35 * math.abs(math.sin(clock * 5))
 			end
 		end,
 	}
