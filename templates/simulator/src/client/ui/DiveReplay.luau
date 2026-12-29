@@ -45,7 +45,7 @@ function DiveReplay.new(d: any)
 		BackgroundTransparency = 0,
 	})
 	d.fit(strip, d.slots.diveReplay)
-	strip.Parent = d.layer("HUD")
+	strip.Parent = d.layer("Game")
 	new("UICorner", { CornerRadius = rbx.UDim.new(0, Theme.radius.small) }, strip)
 	local grade = label("TextLabel", strip, {
 		Name = "Grade",

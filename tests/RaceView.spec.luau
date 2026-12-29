@@ -55,20 +55,25 @@ return function(t)
 		t.expect(view:find("hudGui.Enabled", 1, true) == nil, "no per-game copy of the rule")
 		local hud = fs.readFile("templates/simulator/src/client/ui/RaceHud.luau")
 		t.expect(hud:find('d.layer("Panels")', 1, true) ~= nil, "race UI rides Panels")
-		for _, file in
-			{
-				"DefenceView",
-				"DefencePlacement",
-				"RaidView",
-				"StarfallMount",
-				"ui/ObbyHud",
-			}
-		do
-			local src = fs.readFile(`templates/simulator/src/client/{file}.luau`)
-			t.expect(
-				src:find('layers.get("HUD")', 1, true) == nil,
-				`{file} stays off the plaza HUD`
-			)
+		-- Every game's client and ui file, found by its name, so a new one is checked too
+		-- (the Dive HUD slipped past a hand-written list).
+		local GAME = { "Defence", "Dive", "Raid", "Starfall", "Catch", "Obby", "Race", "Pinata" }
+		local checked = 0
+		for _, dir in { "templates/simulator/src/client", "templates/simulator/src/client/ui" } do
+			for _, name in fs.readDir(dir) do
+				local isGame = false
+				for _, prefix in GAME do
+					isGame = isGame or name:sub(1, #prefix) == prefix
+				end
+				if isGame and name:match("%.luau$") then
+					checked += 1
+					local src = fs.readFile(`{dir}/{name}`)
+					local onHud = src:find('get("HUD")', 1, true)
+						or src:find('layer("HUD")', 1, true)
+					t.expect(onHud == nil, `{name} stays off the plaza HUD`)
+				end
+			end
 		end
+		t.expect(checked > 30, `the scan found the game files ({checked})`)
 	end)
 end
