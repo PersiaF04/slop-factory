@@ -99,6 +99,12 @@ return function(t)
 			"the stick steers; the rig banks into the turn"
 		)
 		t.expect(
+			fly:find("jumpStore", 1, true) ~= nil
+				and fly:find("humanoid.JumpPower, humanoid.JumpHeight = 0, 0", 1, true) ~= nil
+				and fly:find("jumpStore.power, jumpStore.height", 1, true) ~= nil,
+			"the touch jump hides while racing and restores on disarm"
+		)
+		t.expect(
 			fly:find("RaceGuide", 1, true) ~= nil and fly:find("WedgePart", 1, true) ~= nil,
 			"the soft guide arrow ahead of the kite"
 		)

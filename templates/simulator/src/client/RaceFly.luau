@@ -67,6 +67,7 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	local stickX, stickY = 0, 0 -- the left stick, analog (pad and phone share it)
 	local vstickX, vstickY = 0, 0 -- the mouse's delta-driven virtual stick (R13)
 	local mouseLocked = false -- MouseBehavior.LockCenter while racing on KB+M
+	local jumpStore: any = nil -- the humanoid's jump values, hidden while racing
 	-- Damped turn rates, the pilot's lateral lag and the kite's lagged roll.
 	local yawV, pitchV, sway, roll = 0, 0, 0, 0
 	-- Stray clock, wrong-way clock (held 2 s, #1902 R12), input clock, grace.
@@ -317,6 +318,17 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			-- Unanchored on purpose (#1902 R8): an anchored part's client moves never
 			-- replicate — every real racer read parked at the plaza.
 			humanoid.PlatformStand = true -- the kite carries you; the humanoid doesn't walk
+			-- Hide the touch jump button the supported way (#1902 R17): zeroing the
+			-- humanoid's jump on the client rig makes Roblox drop the JumpButton, so
+			-- BOOST takes its scale-anchored arc spot instead of floating beside an
+			-- empty gap. Stored values restore on every disarm path.
+			jumpStore = {
+				hum = humanoid,
+				power = humanoid.JumpPower,
+				height = humanoid.JumpHeight,
+				use = humanoid.UseJumpPower,
+			}
+			humanoid.JumpPower, humanoid.JumpHeight = 0, 0
 			root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 			mountRig(root, true)
 			guide(true)
@@ -360,7 +372,14 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			local humanoid = character:FindFirstChildOfClass("Humanoid")
 			if humanoid then
 				humanoid.PlatformStand = false
+				if jumpStore and humanoid == jumpStore.hum then -- the touch jump
+					-- comes back on every exit path (#1902 R17); a respawned
+					-- humanoid carries defaults already, so only the same one restores
+					humanoid.JumpPower, humanoid.JumpHeight = jumpStore.power, jumpStore.height
+					humanoid.UseJumpPower = jumpStore.use
+				end
 			end
+			jumpStore = nil
 			character:PivotTo(pad.CFrame + Vector3.new(0, 4, 0))
 		end
 		local cam = workspace.CurrentCamera -- hand the camera back to the follow rig
