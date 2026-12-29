@@ -191,6 +191,7 @@ function DefencePlacement.mount(env: any, remotes: Instance, workspaceRoot: Inst
 			).frame
 		end,
 		text = Defence.TEXT.tray,
+		equip = env.openCritters, -- the empty row's button: the Critters panel (#1893)
 		tap = function(button: any, fn: () -> ())
 			button.Activated:Connect(fn)
 			button.InputBegan:Connect(function(io: InputObject)

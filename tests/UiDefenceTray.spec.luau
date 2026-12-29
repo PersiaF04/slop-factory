@@ -8,7 +8,7 @@ local Defence = require("../templates/simulator/src/shared/Defence")
 return function(t)
 	local function mount(touch: boolean)
 		local layer = roblox.Instance.new("Frame")
-		local taps = {}
+		local taps, equipped = {}, 0
 		local tray = require("../templates/simulator/src/client/ui/DefenceTray").mount({
 			rbx = roblox,
 			Theme = Theme,
@@ -28,8 +28,13 @@ return function(t)
 			tap = function(button, fn)
 				taps[button] = fn
 			end,
+			equip = function()
+				equipped += 1
+			end,
 		} :: any)
-		return tray, layer, taps
+		return tray, layer, taps, function()
+			return equipped
+		end
 	end
 	local CARDS = {
 		{ uid = "u1", id = "gale_moth", name = "Gale Moth", level = 2, cost = "40" },
@@ -97,8 +102,8 @@ return function(t)
 			"chips stay hidden without touch"
 		)
 	end)
-	t.test("an empty inventory names the empty state and drops the Place chip", function()
-		local tray, layer = mount(true)
+	t.test("an empty inventory names the empty state and offers Equip critters", function()
+		local tray, layer, taps, equipped = mount(true)
 		tray.show({})
 		t.expect(
 			(layer :: any).DefenceTray:FindFirstChild("Empty", true) ~= nil
@@ -111,11 +116,19 @@ return function(t)
 				and (layer :: any).DefenceTray:FindFirstChild("Cancel", true).Visible,
 			"no Place on an empty row; Cancel still bails"
 		)
+		local equip = (layer :: any).DefenceTray:FindFirstChild("Equip", true)
+		t.expect(
+			equip ~= nil and equip.Text == "Equip critters",
+			"the empty row offers the Critters panel"
+		)
+		taps[equip]()
+		t.expect(equipped() == 1, "the tap fires d.equip")
 		tray.show(CARDS)
 		t.expect(
 			(layer :: any).DefenceTray:FindFirstChild("Empty", true) == nil
+				and (layer :: any).DefenceTray:FindFirstChild("Equip", true) == nil
 				and (layer :: any).DefenceTray:FindFirstChild("Place", true).Visible,
-			"restock clears the empty line and restores Place"
+			"restock clears the empty state and restores Place"
 		)
 	end)
 end
