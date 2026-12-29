@@ -193,6 +193,7 @@ local SPECS = {
 	StormBreaker = require("./StormBreaker.spec"),
 	TangleMatch = require("./TangleMatch.spec"),
 	RingCourse = require("./RingCourse.spec"),
+	RingShape = require("./RingShape.spec"),
 	RingRushView = require("./RingRushView.spec"),
 	UiRacePips = require("./UiRacePips.spec"),
 	UiRaceHud = require("./UiRaceHud.spec"),
@@ -313,9 +314,11 @@ local SPECS = {
 	UiQuestNote = require("./UiQuestNote.spec"),
 	UiQuestBoard = require("./UiQuestBoard.spec"),
 	Race = require("./Race.spec"),
+	RaceHud = require("./RaceHud.spec"),
 	RaceView = require("./RaceView.spec"),
 	RaceFly = require("./RaceFly.spec"),
 	RaceCourse = require("./RaceCourse.spec"),
+	RaceTutor = require("./RaceTutor.spec"),
 	Catch = require("./Catch.spec"),
 	Playtest = require("./Playtest.spec"),
 	PlaytestGate = require("./PlaytestGate.spec"),
@@ -607,6 +610,7 @@ local SPECS = {
 	UiWurmWarn = require("./UiWurmWarn.spec"),
 	StormView = require("./StormView.spec"),
 	UiDefenceVote = require("./UiDefenceVote.spec"),
+	ClientSplit = require("./ClientSplit.spec"),
 }
 
 local passed, failed = 0, 0

@@ -18,6 +18,7 @@ export type Settings = {
 	critters: string, -- one of CRITTERS: every critter, drawn locally only (Persia, 12-27)
 	music: number, -- music channel volume 0..100 (#1567)
 	sfx: number, -- sound-effect volume 0..100 (#1567)
+	invertY: boolean, -- invert up/down steering (#1902 R12: the race's pitch)
 }
 
 local RateLimit = require("./RateLimit")
@@ -46,6 +47,7 @@ Accessibility.KEYS = {
 	"critters",
 	"music",
 	"sfx",
+	"invertY",
 }
 
 -- Save-schema defaults: add `settings = Accessibility.defaults()` to a template's defaults.
@@ -63,6 +65,7 @@ function Accessibility.defaults(): Settings
 		critters = "show",
 		music = 80,
 		sfx = 100, -- cues stay at today's mix until a player turns them down
+		invertY = false,
 	}
 end
 

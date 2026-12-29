@@ -2382,6 +2382,7 @@ end
 			return seeded:NextNumber()
 		end
 		local lastM: { [Player]: number } = {} -- RaceSpeed attribute dedup (10 Hz writes otherwise)
+		local lastPos: { [Player]: any } = {} -- the path's plausibility anchor (#1902 R8)
 		local round = RaceRound.new({
 			S = RaceTrack,
 			track = track,
@@ -2391,6 +2392,9 @@ end
 				for player in lobby do
 					table.insert(racers, player)
 					loop.join(player)
+					lastPos[player] = nil -- a fresh round re-anchors the path bound
+					player:SetAttribute("RaceLap", 1)
+					player:SetAttribute("RaceNext", 1)
 				end
 				if #racers == 1 and tutorials.active(racers[1], "race") then
 					-- A guided first run: a leading ghost sets the pace and the meter
@@ -2414,13 +2418,30 @@ end
 					return RaceBot.step(r.bot, RaceTrack, track, len, now, dt, roll)
 				end
 				local root = id.Character and id.Character:FindFirstChild("HumanoidRootPart")
-				return root and root.Position
+				if not root then
+					return nil
+				end
+				-- Return the {x,y,z} the scorers read (a Vector3's .x is nil, which froze
+				-- progress) bound to the fastest legal glide — boost x draft on SPEED —
+				-- so a teleport can never buy a ring (#1902 R8).
+				local at = root.Position
+				local bound = RaceTrack.bound(
+					lastPos[id],
+					{ x = at.X, y = at.Y, z = at.Z },
+					RaceTrack.speedOf(track) * 2 * math.max(dt, 0.05)
+				)
+				lastPos[id] = bound
+				return bound
 			end,
 			speed = function(player, m)
 				if lastM[player] ~= m then
 					lastM[player] = m
 					player:SetAttribute("RaceSpeed", m)
 				end
+			end,
+			prog = function(player, run) -- server progress truth on every pass (#1902 R14)
+				player:SetAttribute("RaceLap", run.lap)
+				player:SetAttribute("RaceNext", run.next)
 			end,
 			sync = function(lobby, field, phase, extra)
 				local loop = field and field.loop
