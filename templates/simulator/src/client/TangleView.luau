@@ -1,10 +1,17 @@
 --!strict
--- Tangle duel duelBar (#852 G), moving out of init.client.luau (#1756 split): the bar a
--- marker swings across on TangleSync "start", built at the tangle slot. Init's tangle block
--- still drives it; the next split PR moves that block here as TangleView.mount(env).
+-- Tangle duel duelBar (#852 G): on TangleSync "start" a marker swings across a bar on the
+-- server clock (TangleDuel.marker, the server's own maths); one tap sends TangleTap and
+-- freezes the marker where you tapped; "over" names the winner. The server judges the tap.
+-- Moved out of init.client.luau (#1756 split): init mounts it with env.
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Actions = require(ReplicatedStorage.Framework.device.Actions)
+local Config = require(ReplicatedStorage.Simulator.Config)
+local Rules = require(ReplicatedStorage.Simulator.Rules)
 local Slots = require(ReplicatedStorage.Simulator.Slots)
+local TangleDuel = require(ReplicatedStorage.Simulator.TangleDuel)
 
 local TangleView = {}
 
@@ -29,6 +36,82 @@ function TangleView.bar(env: any): (TextButton, Frame)
 	local marker = make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1) }, duelBar)
 	marker.AnchorPoint, marker.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.03, 1.1) -- device-check: ignore
 	return duelBar, marker
+end
+
+function TangleView.mount(env: any)
+	if not Config.tangle then
+		return
+	end
+	local remotes, player, note = env.remotes, env.player, env.note
+	local tangleSync = remotes:WaitForChild("TangleSync") :: RemoteEvent
+	local tapRemote = remotes:WaitForChild("TangleTap") :: RemoteEvent
+	local text = Rules.TANGLE_TEXT
+	local duelBar, marker = TangleView.bar(env)
+	local started: number?, tapped = nil, false
+	local function tap()
+		if started and not tapped then
+			tapped = true
+			tapRemote:FireServer()
+		end
+	end
+	-- Bound only while a duel is open, like the race steering keys, so F and ButtonR2 stay free
+	-- the rest of the time. The bar itself is the touch target.
+	local function tapKeys(on: boolean)
+		if not on then
+			Actions.unbind(ContextActionService, "TangleTap")
+			return
+		end
+		Actions.bind(ContextActionService, "TangleTap", {
+			title = text.tap,
+			keyboard = { Enum.KeyCode.F },
+			gamepad = { Enum.KeyCode.ButtonR2 },
+			menu = true,
+		}, function(state)
+			if state == Enum.UserInputState.Begin then
+				tap()
+			end
+		end)
+	end
+	local function close()
+		started, duelBar.Visible = nil, false
+		tapKeys(false)
+		note("tangle", nil)
+	end
+	duelBar.Activated:Connect(tap)
+	game:GetService("RunService").RenderStepped:Connect(function()
+		if started and not tapped then
+			local t = workspace:GetServerTimeNow() - started
+			if t > Config.tangle.window then
+				close()
+				return
+			end
+			marker.Position = UDim2.fromScale(TangleDuel.marker(Config.tangle, t), 0.5) -- device-check: ignore (inside the bar)
+		end
+	end)
+	tangleSync.OnClientEvent:Connect(function(state)
+		if state.state == "start" then
+			local rival = Players:GetPlayerByUserId(state.with)
+			started, tapped, duelBar.Visible = state.start, false, true
+			tapKeys(true)
+			note(
+				"tangle",
+				string.format(text.start, if rival then rival.DisplayName else "?")
+					.. " "
+					.. text.tap
+			)
+		elseif state.state == "over" then
+			close()
+			local winner = state.winner and Players:GetPlayerByUserId(state.winner)
+			local line = if state.winner == player.UserId
+				then string.format(text.won, math.floor(state.breeze or 0))
+				elseif state.winner then string.format(
+					text.lost,
+					if winner then winner.DisplayName else "?"
+				)
+				else text.tie
+			note("tangle", line, nil, 4)
+		end
+	end)
 end
 
 return TangleView
