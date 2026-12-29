@@ -230,6 +230,9 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			b *= CFrame.Angles(-RaceFly.SWIPE_PITCH, 0, 0)
 		end
 		base, lastInput = b, os.clock()
+		if _env.onRaceTutor then
+			_env.onRaceTutor("steer")
+		end
 	end)
 	-- The pad's left stick is analog (continuous, not an action): DPad binds cover the
 	-- digital gamepad path; this only feeds the offset's velocity (DefencePlacement
@@ -268,6 +271,9 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 			local tilt = held.up - held.down + stickY
 			if turn ~= 0 or tilt ~= 0 then
 				lastInput = os.clock()
+				if _env.onRaceTutor then
+					_env.onRaceTutor("steer")
+				end
 				face = face
 					* CFrame.Angles(0, turn * RaceFly.YAW * dt, 0)
 					* CFrame.Angles(tilt * RaceFly.PITCH * dt, 0, 0)
