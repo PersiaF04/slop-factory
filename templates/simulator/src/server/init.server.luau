@@ -1900,7 +1900,7 @@ if (Config :: any).dive then
 	local DiveScore = require(ReplicatedStorage.Simulator.DiveScore)
 	local diveSync = Instance.new("RemoteEvent")
 	diveSync.Name, diveSync.Parent = "DiveSync", remotes
-	local pads: { [string]: Vector3 } = {}
+	local pads: { [string]: Vector3 }, jumps = {}, {} -- the target pad; the sites' jump pads
 	local function point(name: string): any
 		local at = pads[name]
 		return at and { x = at.X, y = at.Y, z = at.Z }
@@ -1910,8 +1910,8 @@ if (Config :: any).dive then
 		require(ReplicatedStorage.Simulator.Skydive),
 		DiveScore,
 		{
-			jump = function()
-				return point("jump")
+			jumps = function()
+				return jumps
 			end,
 			land = function()
 				return point("land")
@@ -1966,7 +1966,7 @@ if (Config :: any).dive then
 		local land = if diveSpec.land
 			then Vector3.new(diveSpec.land.x, diveSpec.land.y, diveSpec.land.z)
 			else (marker("Spawn") :: Vector3) + Vector3.new(0, 0, 30) -- beside spawn
-		pads.jump, pads.land = marker("ZoneSpawn", index) :: Vector3, land
+		pads.land = land
 		local theme = (Config :: any).theme or { primary = "#4dabf7", accent = "#ffd43b" }
 		local function disc(name: string, at: Vector3, hex: string): BasePart
 			local part = Instance.new("Part")
@@ -1980,13 +1980,26 @@ if (Config :: any).dive then
 			return part
 		end
 		disc("DiveTargetPad", land, theme.primary)
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText, prompt.ObjectText = DiveScore.TEXT.prompt, diveSpec.name
-		prompt.MaxActivationDistance, prompt.RequiresLineOfSight = diveSpec.pad, false
-		prompt.Parent = disc("DiveJumpPad", pads.jump, theme.accent)
-		prompt.Triggered:Connect(function(player)
-			dive.start(player)
-		end)
+		-- A jump pad per drop site (#1756): the islands after the hub, each higher further out;
+		-- `from`'s pad keeps the tutorial's DiveJumpPad name, the rest are DiveJumpPad<n>.
+		local sites = require(ReplicatedStorage.Simulator.DiveCourse).sites(
+			{ table.unpack(zoneIds, 2) },
+			diveSpec.height
+		)
+		for i, site in sites do
+			local at = marker("ZoneSpawn", table.find(zoneIds, site.zone))
+			if at then
+				local prompt = Instance.new("ProximityPrompt")
+				prompt.ActionText, prompt.ObjectText = DiveScore.TEXT.prompt, diveSpec.name
+				prompt.MaxActivationDistance, prompt.RequiresLineOfSight = diveSpec.pad, false
+				local name = if site.zone == diveSpec.from then "DiveJumpPad" else `DiveJumpPad{i}`
+				prompt.Parent = disc(name, at, theme.accent)
+				prompt.Triggered:Connect(function(player)
+					dive.start(player)
+				end)
+				table.insert(jumps, { x = at.X, y = at.Y, z = at.Z, height = site.height })
+			end
+		end
 	end)
 	remote("DiveFlare", {}, function(player)
 		dive.flare(player)
@@ -2113,6 +2126,9 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 			task.spawn(fn)
 		end,
 		now = os.time,
+		exit = function(player) -- leaving a run also leaves its unfinished tutorial attempt
+			tutorials.leave(player)
+		end,
 	})
 	remote("MinigameIntent", { "string(1,8)" }, function(player, _, what)
 		hub.intent(player, what)

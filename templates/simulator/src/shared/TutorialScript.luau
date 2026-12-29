@@ -6,11 +6,23 @@
 -- finishes the tutorial. Defence keeps its own DefenceSync-driven tutor (#1729).
 local TutorialScript = {}
 
-export type Step = { id: string, text: string, aim: string?, ["until"]: string }
+export type Step = {
+	id: string,
+	text: string,
+	aim: string?,
+	input: { [string]: string }?,
+	["until"]: string,
+}
 export type InputStep = Step & { touch: string?, gamepad: string? }
 
-local S = function(id: string, text: string, aim: string?, event: string): InputStep
-	return { id = id, text = text, aim = aim, ["until"] = event }
+local S = function(
+	id: string,
+	text: string,
+	aim: string?,
+	event: string,
+	input: { [string]: string }?
+): InputStep
+	return { id = id, text = text, aim = aim, input = input, ["until"] = event }
 end
 
 local obbyStart = S("start", "Press Space to hit the first step", "Step1", "step")
