@@ -18,6 +18,7 @@ local Mount = {}
 Mount.SETTLE = 5 -- seconds after join before a Zone_ change counts as a new unlock
 Mount.LOADING = 20 -- seconds at most to wait for the loading screen (its cap is 12)
 Mount.RETRY = table.freeze({ wait = 3, tries = 10 }) -- while another scene has the camera
+Mount.STREAM = 1 -- seconds a leg's stream request may wait; the scene never blocks on it
 
 local function point(id: string): CutscenePath.V3?
 	local at = workspace:GetAttribute(`CutsceneAt_{id}`)
@@ -29,6 +30,23 @@ function Mount.mount(env: any)
 	local player = require(script.Parent.ui.CutscenePlayer).new(env)
 	local queue: { () -> CutscenePath.Path? } = {}
 	local asked: { [string]: boolean } = {} -- reported this session, before the stamp comes back
+
+	-- Streaming (#1569): the islands sit outside the 512-stud target radius, so each leg's
+	-- look point is requested while the legs before it play; a late request never holds
+	-- the scene (each wait is capped and the pass runs off the scene's thread).
+	local stream = env.stream
+		or function(at: CutscenePath.V3)
+			pcall(function()
+				me:RequestStreamAroundAsync(Vector3.new(at.x, at.y, at.z), Mount.STREAM)
+			end)
+		end
+	local function prefetch(path: CutscenePath.Path)
+		task.spawn(function()
+			for _, at in CutscenePath.lookPoints(path) do
+				stream(at)
+			end
+		end)
+	end
 
 	-- Where the camera already is: its eye, looking at your character (your kite flies above it).
 	local function home(): CutscenePath.Shot?
@@ -61,19 +79,22 @@ function Mount.mount(env: any)
 			local path = queue[1]()
 			if not path or not pending(path.id) then
 				table.remove(queue, 1) -- no island yet, or already seen: drop it
-			elseif player.play(path, function(skipped)
-				report(path.id, skipped)
-			end) then
-				table.remove(queue, 1)
-				tries = 0
-				return
-			elseif tries < Mount.RETRY.tries then -- another scene has the camera
-				tries += 1
-				task.delay(Mount.RETRY.wait, pump)
-				return
 			else
-				table.remove(queue, 1)
-				tries = 0
+				prefetch(path)
+				if player.play(path, function(skipped)
+					report(path.id, skipped)
+				end) then
+					table.remove(queue, 1)
+					tries = 0
+					return
+				elseif tries < Mount.RETRY.tries then -- another scene has the camera
+					tries += 1
+					task.delay(Mount.RETRY.wait, pump)
+					return
+				else
+					table.remove(queue, 1)
+					tries = 0
+				end
 			end
 		end
 	end

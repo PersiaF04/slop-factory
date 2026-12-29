@@ -180,6 +180,22 @@ function CutscenePath.zone(zoneId: string, name: string, island: V3, home: Shot)
 	}
 end
 
+-- The points a path's camera looks at, in leg order, each once (#1569): the cutscene's
+-- stream requests. Islands sit outside the streaming radius, so each leg's look point is
+-- asked for while the leg before it plays.
+function CutscenePath.lookPoints(path: Path): { V3 }
+	local out, seen = {}, {}
+	for _, key in path.keys do
+		local look = key.look
+		local k = `{look.x},{look.y},{look.z}`
+		if not seen[k] then
+			seen[k] = true
+			table.insert(out, look)
+		end
+	end
+	return out
+end
+
 -- The letterbox at `t`, 0..1 (#1216's Cutscene.BARS timing): easing in over the start and out
 -- over the end, snapped to 1 under reduced motion. `edge` is the ease time and `ease` its curve.
 function CutscenePath.letterbox(

@@ -156,4 +156,20 @@ return function(t)
 		t.expect(CutscenePath.text(card) == "New\nReady", "a name card stacks its title")
 		t.expect(CutscenePath.text(CutscenePath.sample(PATH, 1)) == "Hello")
 	end)
+
+	t.test("lookPoints lists each leg's look point once, in leg order (#1569)", function()
+		local points = CutscenePath.lookPoints(PATH)
+		t.expect(#points == 2, "two keys on the hub dedupe")
+		t.expect(points[1] == HUB and points[2].x == 30, "in key order")
+
+		local path = CutscenePath.intro(HUB, ISLANDS, { eye = v(0, 10, 20), look = v(9, 9, 9) })
+		local pts = CutscenePath.lookPoints(path)
+		t.expect(#pts == 5, "hub + 3 of the 4 islands + home")
+		t.expect(pts[1] == HUB and pts[2] == ISLANDS[1].at and pts[4] == ISLANDS[3].at)
+		t.expect(pts[5].x == 9 and pts[5].y == 9, "the last leg looks back home")
+
+		local unlock = CutscenePath.zone("cliffs", "Windy Cliffs", ISLANDS[1].at, HOME)
+		local zp = CutscenePath.lookPoints(unlock)
+		t.expect(#zp == 2 and zp[2] == ISLANDS[1].at, "the island once, though two keys look at it")
+	end)
 end
