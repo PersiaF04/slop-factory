@@ -16,6 +16,10 @@ local CritterPlates = if game
 local RaceTrack = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.RaceTrack)
 	else require("../shared/RaceTrack")
+local RaceMeshes = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.RaceMeshes)
+	else require("../shared/RaceMeshes")
+local ObbyWorld = require("./ObbyWorld") -- each zone's Sky Obby course (#1756 O3)
 
 local World = {}
 
@@ -376,38 +380,11 @@ function World.build(
 			arch,
 			if zone.cost > 0 then `{zone.name}: {zone.cost} {config.train.currency}` else zone.name
 		)
-		if (config.minigames or {}).obby then
-			-- Sky Obby (#888): a floating course per zone, irregular from the map's seed;
-			-- the top step's chest pays on a per-player, per-zone cooldown.
-			local spin = MapKit.random(MapKit.seed(`{config.slug or config.name}/{zone.id}/obby`))
-			local course = model("SkyObby", area)
-			local px, py, pz = x + half - 6, y + 8, z + (spin() - 0.5) * 20
-			local pastels =
-				{ { 255, 182, 193 }, { 176, 224, 230 }, { 255, 218, 185 }, { 221, 255, 196 } }
-			for step = 1, 7 do
-				px += (spin() - 0.3) * 14
-				py += 5 + spin() * 7
-				pz += (spin() - 0.5) * 36
-				local size = 5 + spin() * 5
-				if arcade then
-					-- (#974) pastel cloud discs; flat tops at the old pad height — ball tops slid.
-					local puff = block(
-						course,
-						`Step{step}`,
-						v(1.5, size, size),
-						at(px, py, pz) * rbx.CFrame.Angles(0, 0, math.rad(90)),
-						pastels[(step - 1) % #pastels + 1]
-					)
-					puff.Shape = rbx.Enum.PartType.Cylinder
-				else
-					block(course, `Step{step}`, v(size, 1.5, size), at(px, py, pz), palette.accent)
-				end
-			end
-			local chest =
-				block(course, "ObbyChest", v(4, 3, 3), at(px, py + 2.5, pz), palette.accent)
-			chest:SetAttribute("Zone", zone.id)
-			label(chest, rules.OBBY.label)
-			chests[zone.id] = chest
+		if (config.minigames or {}).obby then -- Sky Obby (#888): ObbyWorld builds the course
+			local kit = { rbx = rbx, MapKit = MapKit, rules = rules, palette = palette }
+			kit.block, kit.label, kit.model, kit.arcade = block, label, model, arcade
+			kit.slug = config.slug or config.name
+			chests[zone.id] = ObbyWorld.build(kit, area, zone, x, y, z)
 		end
 	end
 	root.Parent = parent
@@ -425,6 +402,22 @@ end
 -- then keep the ball. `store` is ReplicatedStorage.EggMeshes, absent outside Kite Rush.
 function World.eggModel(store: any?, name: string): any?
 	return store and store:FindFirstChild((name:gsub("%s+", "")))
+end
+
+-- The map's windblown tree for the Defence board (#1937 fix): the map nests it as
+-- WindsweptAutumnTree_00N (Model) > "Roblox Generated Object" (Model) > body_geom
+-- (MeshPart), so match the Model by name, then its first MeshPart descendant. nil
+-- keeps the part fallback (a place without the map).
+function World.treeMesh(root: any): any?
+	for _, d in root:GetDescendants() do
+		if d:IsA("Model") and d.Name:match("^WindsweptAutumnTree") then
+			local mesh = d:FindFirstChildWhichIsA("MeshPart", true)
+			if mesh then
+				return mesh
+			end
+		end
+	end
+	return nil
 end
 
 -- The built world's anchors for Markers.anchors (#755): the same names an art-first map tags.
@@ -609,28 +602,36 @@ end
 
 -- Storm Piñata (#888): one storm cloud hangs high over the plaza, seeded off-centre so every
 -- game's map hangs it somewhere different. Lives in the map tree under `Minigames`.
+-- #1756 upscale: more, bigger lumps over twice the old +-8 spread (~50 studs across, 3x the old
+-- ~28-stud cloud's footprint) and a piñata to match. The seed offset shrinks to +-PLAZA/5 so
+-- the wider orb burst still stops short of the Meadow Hub (bbox x <= 433; the arcade's x 500).
+World.CLOUD = { lumps = 12, spread = 32, size = { 1.2, 2.2 }, pinata = 10 }
+World.ORB_FIELD = 104 -- studs square a burst scatters over: 3x the old 60x60 (spec orbs 10 -> 30)
 function World.pinata(config: any, MapKit: any, rbx: any, parent: any): any
-	local v, at = rbx.Vector3.new, rbx.CFrame.new
+	local v, at, c = rbx.Vector3.new, rbx.CFrame.new, World.CLOUD
 	local random = MapKit.random(MapKit.seed(`{config.slug or config.name}/pinata`))
 	local root = rbx.Instance.new("Model")
 	root.Name, root.Parent = "Minigames", parent
 	local cloud = rbx.Instance.new("Model")
 	cloud.Name, cloud.Parent = "StormPinata", root
-	local cx, cy, cz =
-		(random() - 0.5) * World.PLAZA, 60 + random() * 20, (random() - 0.5) * World.PLAZA
-	for i = 1, 5 do
+	local off = World.PLAZA * 0.4
+	local cx, cy, cz = (random() - 0.5) * off, 60 + random() * 20, (random() - 0.5) * off
+	for i = 1, c.lumps do
 		local lump = rbx.Instance.new("Part")
 		lump.Name, lump.Shape, lump.Anchored = `Lump{i}`, rbx.Enum.PartType.Ball, true
-		lump.Size = v(8, 5, 8) * (0.8 + random() * 0.7)
-		lump.CFrame =
-			at(cx + (random() - 0.5) * 16, cy + (random() - 0.5) * 3, cz + (random() - 0.5) * 16)
+		lump.Size = v(8, 5, 8) * (c.size[1] + random() * (c.size[2] - c.size[1]))
+		lump.CFrame = at(
+			cx + (random() - 0.5) * c.spread,
+			cy + (random() - 0.5) * 6,
+			cz + (random() - 0.5) * c.spread
+		)
 		lump.Color, lump.Material = rbx.Color3.fromRGB(80, 80, 110), rbx.Enum.Material.SmoothPlastic
 		lump.CanCollide, lump.CanQuery, lump.CanTouch = false, true, false
 		lump.Parent = cloud
 	end
 	local drop = rbx.Instance.new("Part") -- the piñata itself, hung under the lumps
 	drop.Name, drop.Shape, drop.Anchored = "Pinata", rbx.Enum.PartType.Ball, true
-	drop.Size, drop.CFrame = v(6, 6, 6), at(cx, cy - 8, cz)
+	drop.Size, drop.CFrame = v(c.pinata, c.pinata, c.pinata), at(cx, cy - 14, cz)
 	drop.Color, drop.Material = rbx.Color3.fromRGB(250, 190, 60), rbx.Enum.Material.Neon
 	drop.CanCollide, drop.CanQuery, drop.CanTouch = false, true, false
 	drop.Parent = cloud
@@ -652,7 +653,7 @@ function World.orbs(
 	local centre = cloud.PrimaryPart.CFrame
 	local seed = MapKit.seed(`{config.slug or config.name}/pinata-orbs-{round}`)
 	local orbs = {}
-	for i, prop in MapKit.scatter(seed, { "Orb" }, count, 60, {}, 4) do
+	for i, prop in MapKit.scatter(seed, { "Orb" }, count, World.ORB_FIELD, {}, 4) do
 		local orb = rbx.Instance.new("Part")
 		orb.Name, orb.Shape, orb.Anchored = `BreezeOrb{i}`, rbx.Enum.PartType.Ball, true
 		orb.Size = v(3, 3, 3)
@@ -666,8 +667,16 @@ function World.orbs(
 	return orbs
 end
 
--- Gust Catch (#888): each window the server rains `stars` neon stars over the plaza — unanchored
--- (CanQuery off, no collision) so they sink through the catchable band while the kite flies.
+-- Gust Catch (#888, vast #1756): each window the server hangs `stars` neon stars in a
+-- STAR_FIELD square of sky by the plaza. `side` is MapKit.scatter's full width: 220 (was 110,
+-- 4x the area) with 120 stars (was 30) keeps one star per ~403 stud^2. `east` slides the
+-- field off the Meadow Hub (bbox ends x 433): from the arcade's x 500 it spans x 435..655, so
+-- no star hangs over an island. Stars sit in `tiers` x `step` layers from y `low` (60..213, was
+-- 60..179). Anchored (an unanchored star free-fell out of the band in ~3 s; anchored is also
+-- cheaper than 120 physics parts) and CanQuery off, no collision: a touch catches. 120 parts
+-- live at once, swept at the close; the farthest is ~300 studs from the plaza, inside
+-- TargetRadius 512, each star streaming on its own under the Minigames folder.
+World.STAR_FIELD = { side = 220, east = 45, low = 60, tiers = 10, step = 17 }
 function World.stars(
 	config: any,
 	MapKit: any,
@@ -676,17 +685,17 @@ function World.stars(
 	count: number,
 	round: number
 ): { any }
-	local v = rbx.Vector3.new
+	local v, field = rbx.Vector3.new, World.STAR_FIELD
 	local seed = MapKit.seed(`{config.slug or config.name}/gust-stars-{round}`)
 	local stars = {}
-	for i, prop in MapKit.scatter(seed, { "Star" }, count, 110, {}, 5) do
+	for i, prop in MapKit.scatter(seed, { "Star" }, count, field.side, {}, 5) do
 		local star = rbx.Instance.new("Part")
-		star.Name, star.Shape, star.Anchored = `Star{i}`, rbx.Enum.PartType.Ball, false
+		star.Name, star.Shape, star.Anchored = `Star{i}`, rbx.Enum.PartType.Ball, true
 		star.Size = v(2.5, 2.5, 2.5)
-		star.CFrame = World.shift(config, rbx) * rbx.CFrame.new(prop.x, 60 + (i % 8) * 17, prop.z)
+		local y = field.low + (i % field.tiers) * field.step
+		star.CFrame = World.shift(config, rbx) * rbx.CFrame.new(field.east + prop.x, y, prop.z)
 		star.Color, star.Material = rbx.Color3.fromRGB(255, 214, 90), rbx.Enum.Material.Neon
 		star.CanCollide, star.CanQuery = false, false
-		star.AssemblyLinearVelocity = v(0, -5, 0)
 		star.Parent = parent
 		table.insert(stars, star)
 	end
@@ -700,7 +709,7 @@ end
 World.RACE_KINDS = { "Cloud", "Windmill", "Goose", "Toaster", "Laundry" }
 World.RACE_LANE = 10 -- studs between lanes
 World.RACE_ALT = 12 -- studs between height steps
-function World.race(config: any, MapKit: any, rbx: any, parent: any): any
+function World.race(config: any, MapKit: any, rbx: any, parent: any, store: any?): any
 	local v, at = rbx.Vector3.new, rbx.CFrame.new
 	local race = (config.minigames or {}).race or {}
 	local lanes, course = race.lanes or 3, race.course or 1500
@@ -715,6 +724,18 @@ function World.race(config: any, MapKit: any, rbx: any, parent: any): any
 	pad.CFrame = at(-World.PLAZA / 2 - 12, 0.5, 0)
 	pad.Color, pad.Material = rbx.Color3.fromRGB(255, 214, 90), rbx.Enum.Material.Neon
 	pad.Parent = root
+	-- The Blender launch deck (#1756): once RaceMeshes/LaunchDeck carries a MeshId it
+	-- dresses the pad (60×40 studs around it); the part keeps the tap, the queue spot
+	-- and its collision, just unseen. `store` is ReplicatedStorage.RaceMeshes.
+	local deck = store and RaceMeshes.ready(store:FindFirstChild("LaunchDeck"))
+	if deck then
+		local art = deck.Parent and deck.Parent:IsA("Model") and deck.Parent:Clone() or deck:Clone()
+		art.Name = "LaunchDeck"
+		local bbCf, bbSize = art:GetBoundingBox()
+		art:PivotTo(RaceMeshes.seatAt(rbx, bbCf, bbSize, pad.CFrame, pad.Size.Y))
+		art.Parent = root
+		pad.Transparency, pad.CastShadow = 1, false
+	end
 	-- The course origin: one lane-spacing's breadth per lane, three height steps, +X onward.
 	-- 40 out and 60 up, yawed to run away from the plaza: the +X heading crossed its
 	-- east-edge obby stairs (#1902 round 3). RaceTrack.origin is the one transform.

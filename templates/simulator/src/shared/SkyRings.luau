@@ -34,19 +34,27 @@ function SkyRings.trail(spec: Spec, now: number): number?
 end
 
 -- Where ring `i` of trail `n` sits, each axis in -1..1, the same on every machine. x runs along
--- the trail in order; y and z wander so each trail is a new path. Callers scale it to the sky.
+-- the trail in order; y wanders and z snakes (#1756: a sine of 1.5 bends from a per-trail phase,
+-- plus a little wander) so each trail is a new path without zigzagging across the sky.
 function SkyRings.ring(spec: Spec, n: number, i: number, seed: number): Ring
 	local function wander(salt: number): number
 		return ((n * 7919 + i * 104729 + seed * salt) % 997) / 498 - 1
 	end
 	local along = if spec.count > 1 then (i - 1) / (spec.count - 1) * 2 - 1 else 0
-	return { x = along, y = wander(31), z = wander(53) }
+	local phase = ((n * 7919 + seed * 89) % 997) / 997 * 2 * math.pi
+	local snake = 0.8 * math.sin(phase + along * 1.5 * math.pi) + 0.2 * wander(53)
+	return { x = along, y = wander(31), z = snake }
 end
 
 -- The sky the trails fly in, shared so the client draws rings where the server judges them.
+-- #1756 upscale: 228 x 120 studs (was 120 x 60, 3.8x the area). The pad is 18 west of the plaza's
+-- middle; `ahead` moves the box's middle east so its west end stays where it was (78 west of the
+-- plaza's middle, clear of the hub) and its east end is the first zone pad's far edge (World:
+-- plaza 60 + walkway 40 + pad 80), where the floor starts climbing to the next zone.
 SkyRings.SKY = {
 	lift = 9, -- studs above the anchor (the train pad): kite height (PlayerKites flies 2-10 up)
-	span = { x = 60, y = 3, z = 30 }, -- half-size of the box the rings wander in
+	ahead = 54, -- studs east (+x) of the anchor the box is centred on
+	span = { x = 114, y = 3, z = 60 }, -- half-size of the box the rings wander in
 	reach = 34, -- how far a kite flies from its player (PlayerKites: up to about 33, #1170)
 }
 SkyRings.PRACTICE_SCALE = 1.25 -- guided pass radius: same course, gentler judgment
@@ -55,7 +63,7 @@ SkyRings.PRACTICE_SCALE = 1.25 -- guided pass radius: same course, gentler judgm
 function SkyRings.spot(spec: Spec, anchor: Ring, n: number, i: number, seed: number): Ring
 	local r, s = SkyRings.ring(spec, n, i, seed), SkyRings.SKY.span
 	return {
-		x = anchor.x + r.x * s.x,
+		x = anchor.x + SkyRings.SKY.ahead + r.x * s.x,
 		y = anchor.y + SkyRings.SKY.lift + r.y * s.y,
 		z = anchor.z + r.z * s.z,
 	}
