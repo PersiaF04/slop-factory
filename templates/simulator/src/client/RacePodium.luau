@@ -1,5 +1,10 @@
 --!strict
 -- RacePodium (#1756 R-PODIUM): 3-tier finish podium near the course end + skippable CutscenePath shot on "result".
+-- shared lives in ReplicatedStorage in game, beside client/ in Lune (CrossRequire)
+local CutscenePath = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.CutscenePath)
+	else require("../shared/CutscenePath")
+
 local RacePodium = {}
 
 RacePodium.TEXT = table.freeze({ podium = "Podium!", tier = "%s %s", bot = "%s (Bot)" })
@@ -13,14 +18,10 @@ function RacePodium.path(at: { x: number, y: number, z: number }): any
 	local e0 = { x = at.x, y = at.y + 16, z = at.z + 34 }
 	local e1 = { x = at.x, y = at.y + 9, z = at.z + 20 }
 	local l1 = { x = at.x, y = at.y + 4, z = at.z }
-	return {
-		id = "race_podium",
-		hold = 1.4,
-		keys = {
-			{ t = 0, eye = e0, look = at },
-			{ t = 1.6, eye = e1, look = l1, ease = "Sine", caption = RacePodium.TEXT.podium },
-		},
-	}
+	return CutscenePath.path("race_podium", {
+		{ eye = e0, look = at },
+		{ eye = e1, look = l1, caption = RacePodium.TEXT.podium },
+	}, { 0, 1.4 })
 end
 
 function RacePodium.mount(env: any, remotes: any, pad: BasePart)

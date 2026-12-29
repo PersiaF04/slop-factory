@@ -1,5 +1,6 @@
--- CutscenePath (#1215): path timing, easing, captions, the reduced cut, the saved ids, and the
--- intro and zone unlock paths.
+-- CutscenePath (#1215): the flight spline (one continuous arc-length sweep), the
+-- composite hold arcs, captions, the reduced cut, the saved ids, and the intro and
+-- zone unlock paths.
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local CutscenePath = require("../templates/simulator/src/shared/CutscenePath")
@@ -8,22 +9,14 @@ local function v(x, y, z)
 	return { x = x, y = y, z = z }
 end
 local HUB = v(0, 0, 0)
-local PATH = {
-	id = "test",
-	keys = {
-		{ t = 0, eye = v(0, 100, 0), look = HUB },
-		{ t = 2, eye = v(0, 50, 0), look = HUB, caption = "Hello" },
-		{
-			t = 5,
-			eye = v(30, 20, 0),
-			look = v(30, 0, 0),
-			ease = "Linear",
-			caption = "Ready",
-			title = "New",
-		},
-	},
-	hold = 1,
-}
+-- legs are ~1000 studs so the flight keeps a constant-speed stretch past the ramp
+-- windows (RAMP_T at SPEED covers ~170 studs a side); every key holds, so each gets
+-- a hold loop's worth of controls plus approach/exit pads.
+local PATH = CutscenePath.path("test", {
+	{ eye = v(0, 100, 0), look = HUB },
+	{ eye = v(0, 50, 1000), look = v(0, 0, 1000), caption = "Hello" },
+	{ eye = v(30, 20, 2000), look = v(30, 0, 2000), caption = "Ready", title = "New" },
+}, { 0.5, 0.5, 1 })
 local HOME = { eye = v(0, 10, 20), look = HUB }
 local ISLANDS = {
 	{ at = v(300, 40, 0), name = "Windy Cliffs", pct = 37, currency = "Breeze" },
@@ -32,36 +25,155 @@ local ISLANDS = {
 	{ at = v(0, 160, -800), name = "Spaghetti Reef" },
 }
 
-return function(t)
-	t.test("eases start at 0, end at 1 and Cut holds until the leg ends", function()
-		for _, name in CutscenePath.EASES do
-			t.expect(CutscenePath.ease(name, 0) == 0, `{name} starts at 0`)
-			t.expect(CutscenePath.ease(name, 1) == 1, `{name} ends at 1`)
-			t.expect(CutscenePath.ease(name, 2) == 1, `{name} clamps past the end`)
+local function d(a, b)
+	return ((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2) ^ 0.5
+end
+local function unit(a)
+	local n = d(a, v(0, 0, 0))
+	return v(a.x / n, a.y / n, a.z / n)
+end
+local function deg(a, b) -- the angle between two vectors, in degrees
+	local dot = (a.x * b.x + a.y * b.y + a.z * b.z) / (d(a, v(0, 0, 0)) * d(b, v(0, 0, 0)))
+	return math.deg(math.acos(math.clamp(dot, -1, 1)))
+end
+-- the first/last span index a key owns (of a kind: "leg" lands on it, "dwell" is its hold)
+local function spanRange(mot, i, wantKind)
+	local first, last
+	for j = 1, #mot.ctrlT - 1 do
+		if mot.cap[j] == i and (not wantKind or mot.kind[j] == wantKind) then
+			first = first or j
+			last = j
 		end
-		t.expect(math.abs(CutscenePath.ease("Sine", 0.5) - 0.5) < 1e-9, "Sine is symmetric")
-		t.expect(CutscenePath.ease("Quad", 0.25) < 0.25, "Quad starts slow")
-		t.expect(CutscenePath.ease("Cut", 0.99) == 0, "Cut never glides")
+	end
+	return first, last
+end
+-- the time at an arc position (bisect the length table, then inverse the envelope)
+local function timeAtArc(path, s)
+	local sp, mot = path.spline.eye, path.motion :: any
+	local lo, hi = 1, #sp.cum
+	while lo < hi - 1 do
+		local mid = (lo + hi) // 2
+		if sp.cum[mid] <= s then
+			lo = mid
+		else
+			hi = mid
+		end
+	end
+	return mot.t[lo] + (s - sp.cum[lo]) / math.max(mot.v[lo], 1e-6)
+end
+
+return function(t)
+	t.test("a path's splines pass through every key and length is arced out", function()
+		local sp = PATH.spline.eye
+		local mot = PATH.motion :: any
+		for i, key in PATH.keys do
+			local pt = CutscenePath.sample(PATH, mot.ctrlT[mot.keyMark[i]])
+			t.expect(d(pt.eye, key.eye) < 1e-3, `key {i} sits on the eye spline mid-hold`)
+		end
+		t.expect(sp.len == sp.cum[#sp.cum], "the length table ends at the spline length")
+	end)
+
+	t.test("sampling sweeps one timeline; captions lead to their key; it ends done", function()
+		t.expect(CutscenePath.validate(PATH))
+		local mot = PATH.motion :: any
+		local start = CutscenePath.sample(PATH, 0)
+		t.expect(not start.done and start.caption == nil, "opens quietly near the hub")
+		-- mid-leg-1 (the leg span arriving at key 2) shows key 2's caption on the way
+		local leg = spanRange(mot, 2, "leg")
+		local midLeg = CutscenePath.sample(PATH, (mot.ctrlT[leg] + mot.ctrlT[leg + 1]) / 2)
+		t.expect(
+			midLeg.caption == "Hello" and midLeg.eye.z > 100 and midLeg.eye.z < 1000,
+			"mid-flight toward the caption's key"
+		)
+		-- key 2's hold loop passes through the key itself at its mark's time
+		local onKey = CutscenePath.sample(PATH, mot.ctrlT[mot.keyMark[2]])
+		t.expect(math.abs(onKey.eye.z - 1000) < 1e-3, "the hold's arc runs through the key")
+		local over = CutscenePath.sample(PATH, PATH.total)
+		t.expect(over.done and over.eye.x == 30, "done after the hold, on the last key")
 	end)
 
 	t.test(
-		"sampling glides between keys, captions lead to their key, and ends after the hold",
+		"the flight holds a constant SPEED mid-leg, eases only at the very ends (#1569)",
 		function()
-			t.expect(CutscenePath.validate(PATH))
-			t.expect(CutscenePath.duration(PATH) == 6)
-			local start = CutscenePath.sample(PATH, 0)
-			t.expect(start.eye.y == 100 and not start.done and start.caption == "Hello")
-			local mid = CutscenePath.sample(PATH, 1)
-			t.expect(math.abs(mid.eye.y - 75) < 1e-9, "Sine is halfway at half time")
-			local linear = CutscenePath.sample(PATH, 3.5)
-			t.expect(math.abs(linear.eye.x - 15) < 1e-9 and math.abs(linear.look.x - 15) < 1e-9)
+			local mot = PATH.motion :: any
+			local sp = PATH.spline.eye
+			local leg = spanRange(mot, 2, "leg")
+			-- mid-ARC (mid-time lands inside the slow ramp windows on purpose)
+			local mid = timeAtArc(PATH, (sp.ctrl[leg] + sp.ctrl[leg + 1]) / 2)
+			local a = CutscenePath.sample(PATH, mid)
+			local b = CutscenePath.sample(PATH, mid + 0.05)
+			local step = d(a.eye, b.eye)
 			t.expect(
-				linear.caption == "Ready" and linear.title == "New",
-				"the caption leads to its key"
+				math.abs(step - CutscenePath.SPEED * 0.05) < CutscenePath.SPEED * 0.006,
+				`mid-leg speed {step / 0.05} studs/s, not {CutscenePath.SPEED}`
 			)
-			t.expect(not CutscenePath.sample(PATH, 5.99).done, "still holding")
-			local over = CutscenePath.sample(PATH, 6)
-			t.expect(over.done and over.eye.x == 30, "done after the hold, on the last key")
+			-- the first seconds accelerate in; the last decelerate out
+			local p0, p1 = CutscenePath.sample(PATH, 0), CutscenePath.sample(PATH, 0.05)
+			t.expect(
+				d(p0.eye, p1.eye) < CutscenePath.SPEED * 0.02,
+				"the launch ramps up, not a snap to cruise"
+			)
+		end
+	)
+
+	t.test("no frame ever stalls: holds keep an orbit going (#1569)", function()
+		local mot = PATH.motion :: any
+		local k2 = PATH.keys[2]
+		-- somewhere in key 2's hold the eye swings well away from the key itself
+		local first, last = spanRange(mot, 2, "dwell")
+		local farthest = 0
+		for q = 0, 8 do
+			local pt = CutscenePath.sample(
+				PATH,
+				mot.ctrlT[first] + (mot.ctrlT[last + 1] - mot.ctrlT[first]) * q / 8
+			)
+			farthest = math.max(farthest, d(pt.eye, k2.eye))
+		end
+		t.expect(farthest > 3, "mid-hold the eye is away on the arc, not parked")
+		local still = 0 -- every 1/30 s step must move something
+		for tt = 0, PATH.total, 1 / 30 do
+			local a = CutscenePath.sample(PATH, tt)
+			local b = CutscenePath.sample(PATH, tt + 1 / 30)
+			if d(a.eye, b.eye) < 0.02 then
+				still += 1
+			end
+		end
+		t.expect(still <= 2, `{still} frozen frames in the whole path`)
+	end)
+
+	t.test(
+		"the flight never snaps: view turn under 90 deg/s, eye steps turn under 3 deg (#1569)",
+		function()
+			local function sweep(path, dt)
+				local worstView, worstTurn, worstJerk = 0, 0, 0
+				local lastStep = nil
+				local tt = 0
+				while tt < path.total - dt do
+					local p = CutscenePath.sample(path, tt)
+					local q = CutscenePath.sample(path, tt + dt)
+					local pd = unit(v(p.look.x - p.eye.x, p.look.y - p.eye.y, p.look.z - p.eye.z))
+					local qd = unit(v(q.look.x - q.eye.x, q.look.y - q.eye.y, q.look.z - q.eye.z))
+					worstView = math.max(worstView, deg(pd, qd) / dt)
+					local step = v(q.eye.x - p.eye.x, q.eye.y - p.eye.y, q.eye.z - p.eye.z)
+					local len = d(step, v(0, 0, 0))
+					if lastStep and len >= 2 and d(lastStep, v(0, 0, 0)) >= 2 then
+						worstTurn = math.max(worstTurn, deg(step, lastStep))
+						worstJerk =
+							math.max(worstJerk, math.abs(len - d(lastStep, v(0, 0, 0))) / dt)
+					end
+					lastStep = step
+					tt += dt
+				end
+				return worstView, worstTurn, worstJerk
+			end
+			local path = CutscenePath.intro(HUB, ISLANDS, HOME)
+			local view, turn, jerk = sweep(path, 1 / 30)
+			t.expect(view <= 90, `{view} deg/s of view turn (the camera never whips)`)
+			t.expect(turn <= 3, `{turn} deg of step turn in a 30 Hz frame (one smooth spline)`)
+			t.expect(jerk <= 2200, `{jerk} studs/s^2 of speed change (jerk is bounded)`)
+			local zone = CutscenePath.zone("cliffs", "Windy Cliffs", v(400, 60, 0), HOME)
+			local zv, zt = sweep(zone, 1 / 60)
+			t.expect(zv <= 90 and zt <= 3, "the unlock glide too")
 		end
 	)
 
@@ -69,26 +181,19 @@ return function(t)
 		local path = CutscenePath.reduced(PATH)
 		t.expect(CutscenePath.validate(path))
 		t.expect(CutscenePath.duration(path) == CutscenePath.duration(PATH), "the same length")
-		local first = CutscenePath.sample(path, 1.9)
-		t.expect(first.eye.y == 100 and first.caption == "Hello", "no glide: the first shot holds")
-		t.expect(CutscenePath.sample(path, 2).eye.y == 50, "then a hard cut")
-		t.expect(PATH.keys[3].ease == "Linear", "the original path is untouched")
+		local mot = PATH.motion :: any
+		local leg = spanRange(mot, 2, "leg")
+		local cut = CutscenePath.sample(path, (mot.ctrlT[leg] + mot.ctrlT[leg + 1]) / 2)
+		t.expect(cut.eye.y == 50 and cut.caption == "Hello", "mid-leg already on the leg's key")
+		t.expect(PATH.keys[3].eye.x == 30, "the original path is untouched")
 	end)
 
 	t.test("validate rejects bad paths; ids list the intro and every paid zone", function()
-		t.expect(not CutscenePath.validate({ id = "x", keys = {}, hold = 0 }))
-		local late = { { t = 1, eye = HUB, look = HUB } }
-		t.expect(not CutscenePath.validate({ id = "x", keys = late, hold = 0 }))
-		local back = { { t = 0, eye = HUB, look = HUB }, { t = 0, eye = HUB, look = HUB } }
-		t.expect(not CutscenePath.validate({ id = "x", keys = back, hold = 0 }))
-		local odd =
-			{ { t = 0, eye = HUB, look = HUB }, { t = 1, eye = HUB, look = HUB, ease = "Wobble" } }
-		t.expect(not CutscenePath.validate({ id = "x", keys = odd, hold = 0 }))
-		t.expect(not CutscenePath.validate({
-			id = "x",
-			keys = { { t = 0, eye = HUB, look = HUB } },
-			hold = -1,
-		}))
+		t.expect(not CutscenePath.validate({ id = "x", keys = {}, dwells = {} }))
+		local short = CutscenePath.path("x", { { eye = HUB, look = HUB } }, {})
+		t.expect(not CutscenePath.validate(short), "a dwell per key")
+		local long = CutscenePath.path("x", { { eye = HUB, look = HUB } }, { 1, 2 })
+		t.expect(not CutscenePath.validate(long), "no spare dwells")
 		local ids = CutscenePath.ids({ zones = { { id = "meadow" }, { id = "cliffs" } } })
 		t.expect(#ids == 2 and ids[1] == "intro" and ids[2] == "zone_cliffs")
 	end)
@@ -98,9 +203,14 @@ return function(t)
 		t.expect(CutscenePath.validate(path))
 		t.expect(path.id == "intro")
 		t.expect(#path.keys == 1 + CutscenePath.ISLANDS + 1, "hub, next island, one tease, home")
-		local T = CutscenePath.TIMING
-		local legs = T.open + T.leg + T.tease
-		t.expect(math.abs(CutscenePath.duration(path) - (legs + CutscenePath.HOLD.intro)) < 1e-9)
+		local mot = path.motion :: any
+		-- the holds roughly keep their beat times (span kinds mark each key's dwell)
+		local beats = { CutscenePath.TIMING.open, CutscenePath.TIMING.leg }
+		for i, want in beats do
+			local first, last = spanRange(mot, i, "dwell")
+			local got = mot.ctrlT[last + 1] - mot.ctrlT[first]
+			t.expect(math.abs(got - want) < want * 0.35, `key {i}'s hold runs {got} s, not ~{want}`)
+		end
 		t.expect(path.keys[1].caption == CutscenePath.TEXT.welcome, "the hub opens it")
 		local last = path.keys[#path.keys]
 		t.expect(last.eye == HOME.eye and last.look == HOME.look, "hands back where the camera is")
@@ -124,14 +234,12 @@ return function(t)
 		t.expect(CutscenePath.validate(path))
 		t.expect(path.id == CutscenePath.zoneId("cliffs"))
 		t.expect(CutscenePath.sample(path, 0).eye.z == HOME.eye.z, "starts where the camera is")
-		local top = CutscenePath.sample(path, CutscenePath.TIMING.rise)
-		t.expect(top.eye.y == HOME.eye.y + 60, "up through the clouds first")
 		local card = CutscenePath.sample(path, CutscenePath.duration(path) - 0.01)
 		t.expect(card.caption == "Windy Cliffs" and card.title == CutscenePath.TEXT.unlocked)
-		t.expect(
-			card.eye.x < island.x and card.look.x == island.x,
-			"parked short of it, looking at it"
-		)
+		local gaze =
+			unit(v(card.look.x - card.eye.x, card.look.y - card.eye.y, card.look.z - card.eye.z))
+		local at = unit(v(island.x - card.eye.x, island.y - card.eye.y, island.z - card.eye.z))
+		t.expect(card.eye.x < island.x and deg(gaze, at) < 2, "parked short of it, looking at it")
 		t.expect(CutscenePath.sample(path, CutscenePath.duration(path)).done)
 	end)
 
@@ -139,21 +247,30 @@ return function(t)
 		local function ease(f)
 			return f
 		end
+		local length = CutscenePath.duration(PATH)
 		t.expect(CutscenePath.letterbox(PATH, 0, 0.5, ease) == 0, "closed at the start")
 		t.expect(CutscenePath.letterbox(PATH, 0.25, 0.5, ease) == 0.5, "half in")
-		t.expect(CutscenePath.letterbox(PATH, 3, 0.5, ease) == 1, "shut through the middle")
-		t.expect(CutscenePath.letterbox(PATH, 5.75, 0.5, ease) == 0.5, "half out")
-		t.expect(CutscenePath.letterbox(PATH, 6, 0.5, ease) == 0, "gone once done")
+		t.expect(
+			CutscenePath.letterbox(PATH, length / 2, 0.5, ease) == 1,
+			"shut through the middle"
+		)
+		t.expect(CutscenePath.letterbox(PATH, length - 0.25, 0.5, ease) == 0.5, "half out")
+		t.expect(CutscenePath.letterbox(PATH, length, 0.5, ease) == 0, "gone once done")
 		t.expect(CutscenePath.letterbox(PATH, 0, 0.5, ease, true) == 1, "reduced: snapped")
-		local card = CutscenePath.sample(PATH, 4)
+		local card = CutscenePath.sample(PATH, PATH.total - 0.05)
 		t.expect(CutscenePath.text(card) == "New\nReady", "a name card stacks its title")
-		t.expect(CutscenePath.text(CutscenePath.sample(PATH, 1)) == "Hello")
+		local mot = PATH.motion :: any
+		local leg = spanRange(mot, 2, "leg")
+		t.expect(
+			CutscenePath.text(CutscenePath.sample(PATH, (mot.ctrlT[leg] + mot.ctrlT[leg + 1]) / 2))
+				== "Hello"
+		)
 	end)
 
 	t.test("lookPoints lists each leg's look point once, in leg order (#1569)", function()
 		local points = CutscenePath.lookPoints(PATH)
-		t.expect(#points == 2, "two keys on the hub dedupe")
-		t.expect(points[1] == HUB and points[2].x == 30, "in key order")
+		t.expect(#points == 3, "the three keys' looks")
+		t.expect(points[1] == HUB and points[2].z == 1000, "in key order")
 
 		local path = CutscenePath.intro(HUB, ISLANDS, { eye = v(0, 10, 20), look = v(9, 9, 9) })
 		local pts = CutscenePath.lookPoints(path)
@@ -163,7 +280,10 @@ return function(t)
 
 		local unlock = CutscenePath.zone("cliffs", "Windy Cliffs", ISLANDS[1].at, HOME)
 		local zp = CutscenePath.lookPoints(unlock)
-		t.expect(#zp == 2 and zp[2] == ISLANDS[1].at, "the island once, though two keys look at it")
+		t.expect(
+			#zp == 2 and zp[2].x == ISLANDS[1].at.x,
+			"the island once, though two keys look at it"
+		)
 	end)
 
 	t.test("park pulls the eye short of a hit and never inside PARK_MIN (#1569)", function()
@@ -178,8 +298,8 @@ return function(t)
 		local clamped = CutscenePath.park(look, eye, 3)
 		t.expect(clamped.x == CutscenePath.PARK_MIN, "never inside PARK_MIN")
 		local off = CutscenePath.park(look, v(100, 0, 100), 50)
-		local d = (off.x ^ 2 + off.z ^ 2) ^ 0.5
-		t.expect(math.abs(d - (50 - CutscenePath.PARK_PAD)) < 1e-6, "angled ray too")
+		local dd = (off.x ^ 2 + off.z ^ 2) ^ 0.5
+		t.expect(math.abs(dd - (50 - CutscenePath.PARK_PAD)) < 1e-6, "angled ray too")
 		t.expect(CutscenePath.park(look, look, 50) == look, "a degenerate ray is left alone")
 	end)
 
@@ -194,7 +314,18 @@ return function(t)
 		t.expect(edge.z == 6, "just outside stays")
 	end)
 
-	t.test("parked key eyes keep CLEAR studs off each island's bounding box (hand map)", function()
+	t.test("the hold arc swings the eye and passes through the key (#1569)", function()
+		local path = CutscenePath.path("orbit", { { eye = v(0, 0, 10), look = HUB } }, { 1 })
+		local mot = path.motion :: any
+		local start = CutscenePath.sample(path, 0)
+		t.expect(d(start.eye, path.keys[1].eye) > 1, "the hold enters on the arc's near shoulder")
+		local mid = CutscenePath.sample(path, mot.ctrlT[mot.keyMark[1]])
+		t.expect(d(mid.eye, path.keys[1].eye) < 1e-3, "and swings through the key at mid-hold")
+		local still = CutscenePath.sample(CutscenePath.reduced(path), mot.ctrlT[1] + 0.4)
+		t.expect(still.eye.x == 0 and still.eye.z == 10, "reduced: the hold keeps the key's frame")
+	end)
+
+	t.test("parked key eyes stay out of each island's bounding box (hand map)", function()
 		local shipped =
 			roblox.deserializeModel(fs.readFile("games/kite-rush/map/KiteRushMap.rbxm"))[1]
 		-- Lune reads the saved pivot by this name; it has no GetBoundingBox, so each
@@ -239,18 +370,14 @@ return function(t)
 			return (dx * dx + dy * dy + dz * dz) ^ 0.5
 		end
 		-- the stamped boxes in outside()'s shape, for the same guard the prefetch runs
-		local guards = {}
-		for n, box in boxes do
+		local all = {}
+		for _, box in boxes do
 			local lo, hi = box.lo, box.hi
-			guards[n] = {
+			table.insert(all, {
 				centre = v((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2),
 				size = v(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z),
 				top = hi.y,
-			}
-		end
-		local all = {}
-		for _, g in guards do
-			table.insert(all, g)
+			})
 		end
 		local hub = v(0, 100, 300)
 		local home = { eye = v(0, 120, 340), look = hub }
@@ -286,23 +413,5 @@ return function(t)
 				end
 			end
 		end
-	end)
-
-	t.test("the end hold orbits slowly; a reduced path holds its frame (#1569)", function()
-		local path = {
-			id = "orbit",
-			keys = { { t = 0, eye = v(0, 0, 10), look = HUB } },
-			hold = 1,
-		}
-		local start = CutscenePath.sample(path, 0)
-		t.expect(start.eye.x == 0 and start.eye.z == 10, "no drift before the hold")
-		local held = CutscenePath.sample(path, 0.5)
-		t.expect(
-			math.abs(held.eye.x + 10 * math.sin(CutscenePath.ORBIT * 0.5)) < 1e-9
-				and math.abs(held.eye.z - 10 * math.cos(CutscenePath.ORBIT * 0.5)) < 1e-9,
-			"the eye turns about the look point"
-		)
-		local still = CutscenePath.sample(CutscenePath.reduced(path), 0.5)
-		t.expect(still.eye.x == 0 and still.eye.z == 10, "reduced: no orbit")
 	end)
 end

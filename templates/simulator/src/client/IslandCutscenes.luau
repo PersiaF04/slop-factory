@@ -101,6 +101,9 @@ function Mount.mount(env: any)
 					end
 				end
 			end
+			-- the flight spline passes through the keys: refit it to the parked eyes.
+			-- Off the render thread -- a late stream request never stalls a frame.
+			CutscenePath.refly(path)
 		end)
 	end
 
