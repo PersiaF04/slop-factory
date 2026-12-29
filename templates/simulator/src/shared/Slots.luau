@@ -124,7 +124,12 @@ end
 local raceCount = slot(0.26, 0.3, 0.5, 0.42, 0.5, 0.5, 3) -- the big centred 3-2-1
 local raceCard = slot(0.6, 0.5, 0.5, 0.52, 0.5, 0.5, 22) -- "2nd · 1:32.40 · +1.2 s"
 raceCard.text[2] = 4
-for _, s in { raceCount, raceCard } do
+-- The stray / wrong-way banner (#1902 R11): one at a time in the top band, never mid-view.
+local raceAlerts = slot(0.34, 0.16, 0.5, 0.02, 0.5, 0, 16) -- "Wrong way" / "Back in 3"
+-- The pre-race lobby card: two seat columns, high enough to clear the phone thumb zones.
+local raceLobby = slot(0.6, 0.36, 0.5, 0.035, 0.5, 0, 21) -- "Patchwork Pilot · BOT"
+raceLobby.text[2] = 5
+for _, s in { raceCount, raceCard, raceAlerts, raceLobby } do
 	s.overlay, s.group, s.race = true, "front", true
 end
 -- Critter Defence (#1611): the edge HUD while a run is joined — the Anchor's shared lives
@@ -187,6 +192,9 @@ local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Opens in 3:12" (the c
 local mgResult = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "NEW BEST 12,480" + stars + rewards
 mgResult.text[2] = 6
 local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D to change lanes"
+-- Sky Race's tutor pill (#1902 R15): a slim dark one-liner under the minimap,
+-- max 0.32 of the width — 13 chars is what a phone's 14 px floor fits there.
+local raceTutor = slot(0.32, 0.06, 0.02, 0.085, 0, 0, 13) -- "Steer to ring"
 -- Starfall Catch (#1756 S3): the in-round HUD strip across the top — score + caught left,
 -- chain + multiplier mid, timer + stunned right. Front overlay: one session at a time.
 local mgCatch = slot(0.96, 0.14, 0.5, 0.03, 0.5, 0, 30) -- "12,480 ★ 34 · Chain 12 ×2.5 0:45"
@@ -196,7 +204,7 @@ local mgRing = slot(0.56, 0.14, 0.5, 0.03, 0.5, 0, 24) -- "0:12.4 · Ring 20/20 
 local mgInvite = slot(0.6, 0.3, 0.5, 0.5, 0.5, 0.5, 26) -- "Sky Ace wants to duel"
 mgInvite.text[2] = 3
 local mgTangle = slot(0.94, 0.2, 0.5, 0.74, 0.5, 0.5, 24) -- "You win 2–1 · +18 · Silk"
-for _, s in { mgReply, mgResult, mgTutor, mgCatch, mgRing, mgInvite, mgTangle } do
+for _, s in { mgReply, mgResult, mgTutor, mgCatch, mgRing, mgInvite, mgTangle, raceTutor } do
 	s.overlay, s.group = true, "front"
 end
 -- Patchwork Climb (#1756 O4): the in-run edge HUD — the stage name, Falls chip and live
@@ -319,6 +327,8 @@ return {
 	diveReplay = diveReplay,
 	raceCount = raceCount,
 	raceCard = raceCard,
+	raceAlerts = raceAlerts,
+	raceLobby = raceLobby,
 	defenceWave = defenceWave,
 	defenceGo = defenceGo,
 	defenceTray = defenceTray,
@@ -334,6 +344,7 @@ return {
 	mgResult = mgResult,
 	mgCatch = mgCatch,
 	mgTutor = mgTutor,
+	raceTutor = raceTutor,
 	mgRing = mgRing,
 	mgInvite = mgInvite,
 	mgTangle = mgTangle,

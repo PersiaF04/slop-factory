@@ -5,7 +5,8 @@ local L = require("../templates/simulator/src/shared/DefenceLayout")
 return function(t)
 	t.test("the main route is long enough to defend and the branch rejoins it", function()
 		local main, branch = L.length("main"), L.length("branch")
-		t.expect(main >= 400 and main <= 480, "main " .. main)
+		-- The drawn board is DefenceMaps' Meadow (#1893's 3x map): its long winding main route.
+		t.expect(main >= 1150 and main <= 1300, "main " .. main)
 		local m, b = L.ROUTES.main, L.ROUTES.branch
 		t.expect(b[1].x == m[1].x and b[1].z == m[1].z, "both leave the Seam")
 		t.expect(b[#b].x == m[#m].x and b[#b].z == m[#m].z, "both reach the Anchor")
@@ -13,13 +14,13 @@ return function(t)
 	end)
 	t.test("at walks the route and clamps at both ends", function()
 		local x, z = L.at("main", 0)
-		t.expect(x == -80 and z == -55, "Seam")
+		t.expect(x == -150 and z == -110, "Seam") -- Meadow's Seam corner
 		x, z = L.at("main", 1e6)
-		t.expect(x == 80 and z == 45, "Anchor")
+		t.expect(x == 140 and z == 100, "Anchor") -- Meadow's Anchor
 		local _, _, hx, hz = L.at("main", 10)
 		t.expect(hx == 1 and hz == 0, "the straight heads east")
-		x, z = L.at("main", 130 + 13)
-		t.expect(x == 50 and z == -42, "half-way down the S-bend's turn")
+		x, z = L.at("main", 270 + 20) -- the 270 stud straight, then 20 into the first turn
+		t.expect(x == 120 and z == -90, "half-way down the first turn")
 	end)
 	t.test("pads stand clear of the channel, on the plateau, apart", function()
 		local clear = L.PATH_WIDTH / 2 + L.PAD_SIZE / 2 + 1
@@ -38,10 +39,10 @@ return function(t)
 		end
 		t.expect(#L.PADS == 12, "twelve pads")
 	end)
-	t.test("the S-bend pads cover both legs", function()
-		for _, id in { 4, 5, 6 } do
-			local p = L.PADS[id]
-			t.expect(math.abs(p.z + 55) == 13 and math.abs(p.z + 29) == 13, `pad {id}`)
-		end
+	-- Meadow has no S-bend; the two-leg pad is now pad 12, between the branch and the west
+	-- leg, both inside the shortest tower range (16).
+	t.test("the corner pad covers the branch and the west leg", function()
+		local p = L.PADS[12]
+		t.expect(L.gap("branch", p.x, p.z) <= 16 and L.gap("main", p.x, p.z) <= 16, "pad 12")
 	end)
 end
