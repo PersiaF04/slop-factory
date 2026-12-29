@@ -19,6 +19,15 @@ return function(t)
 		)
 	end)
 
+	t.test("the guided round is seeded, slow and ordinary stars only", function()
+		local drops, again = Starfall.guided(42), Starfall.guided(42)
+		t.expect(#drops == Starfall.GUIDED.count and drops[1].x == again[1].x, "seeded")
+		for i, d in drops do
+			t.expect(d.kind == "star" and d.at == i * Starfall.GUIDED.every, "slow ordinary stars")
+			t.expect(math.sqrt(d.x ^ 2 + d.z ^ 2) <= 24, "near the bowl's middle")
+		end
+		t.expect(drops[#drops].at + Starfall.FALL < Starfall.GUIDED.round, "lands inside the round")
+	end)
 	t.test("chains multiply, gold needs a glide, shards stun and break the chain", function()
 		local c = { chain = 0, score = 0, caught = 0 }
 		local pts

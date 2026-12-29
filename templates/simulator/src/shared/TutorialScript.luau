@@ -57,9 +57,13 @@ TutorialScript.STEPS = table.freeze({
 		S("done", "Break it together for the prize", nil, "finish"),
 	},
 	gust = {
-		S("catch", "Run under a falling star", nil, "catch"),
-		S("streak", "Catch three in a row", nil, "streak"),
-		S("done", "Beat the clock for stars", nil, "finish"),
+		S("catch", "Catch a falling star", "nextStar", "catch", {
+			touch = "Use the stick: chase the star",
+			keyboard = "Use WASD: chase the star",
+			gamepad = "Use the left stick: chase the star",
+		}),
+		S("streak", "Catch three to build a chain", "nextStar", "streak"),
+		S("done", "Catch stars before time ends", nil, "finish"),
 	},
 	obby = {
 		S("start", "Jump onto the first step", "Step1", "step"),

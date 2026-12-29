@@ -12,8 +12,11 @@ local StarfallDrops = require("../templates/simulator/src/client/StarfallDrops")
 local function fakeRbx()
 	local cf = {}
 	cf.__index = cf
+	local function at(p: { number })
+		return setmetatable({ p = p, Position = { p[1], p[2], p[3] } }, cf)
+	end
 	cf.__mul = function(a: any, b: any)
-		return setmetatable({ p = { a.p[1] + b.p[1], a.p[2] + b.p[2], a.p[3] + b.p[3] } }, cf)
+		return at({ a.p[1] + b.p[1], a.p[2] + b.p[2], a.p[3] + b.p[3] })
 	end
 	local rbx = {}
 	rbx.Instance = {}
@@ -36,10 +39,10 @@ local function fakeRbx()
 	}
 	rbx.CFrame = {
 		new = function(x, y, z)
-			return setmetatable({ p = { x or 0, y or 0, z or 0 } }, cf)
+			return at({ x or 0, y or 0, z or 0 })
 		end,
 		Angles = function()
-			return setmetatable({ p = { 0, 0, 0 } }, cf)
+			return at({ 0, 0, 0 })
 		end,
 	}
 	rbx.Color3 = {
@@ -69,6 +72,9 @@ local function rig(opts: { touch: boolean?, root: { number }?, drops: { any } })
 		end,
 		FALL = Starfall.FALL,
 		MAGNET = Starfall.MAGNET,
+		guided = function()
+			return opts.drops
+		end,
 	}
 	local view = StarfallView.mount({
 		rbx = rbx,
@@ -136,6 +142,20 @@ return function(t)
 		t.expect(r.moves[r.made[1].ring][2] < 1, "ring sits on the floor")
 	end)
 
+	t.test("the tutor's next target moves to the next unclaimed landing", function()
+		local drops = {
+			{ kind = "star", x = 4, z = 0, at = 1 },
+			{ kind = "star", x = 8, z = 0, at = 2 },
+		}
+		local r = rig({ drops = drops, root = { 4, 1.3, 0 } })
+		r.view.render({ id = "catch", phase = "play", seed = 1, guided = true })
+		local first = r.view.nextTarget()
+		t.expect(first[1] == 104 and first[3] == 100, "the first landing in world space")
+		r.clock.t = 3.9 -- the first star is at the root; the second is still falling
+		r.view.step()
+		local second = r.view.nextTarget()
+		t.expect(#r.claimed == 1 and second[1] == 108, "the next landing after the catch")
+	end)
 	t.test("the pool never exceeds LIVE drops", function()
 		local many = {}
 		for i = 1, 40 do

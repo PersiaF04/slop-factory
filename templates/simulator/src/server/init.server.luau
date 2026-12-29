@@ -2177,6 +2177,9 @@ local starfall = (function()
 				player.Character:PivotTo(home + Vector3.new(0, 5, 0))
 			end
 		end,
+		advance = function(player, event)
+			return tutorials.advance(player, "gust", event)
+		end,
 	})
 	remote("MinigameCatch", { "integer(1,999)" }, function(player, _, i)
 		round.claim(player, i, clock())
@@ -2998,7 +3001,7 @@ do -- the Minigames panel's Go (#1562): the server picks the spot; it never read
 		entered = function(player, id) -- a first entry's tutorial; its game starts guided
 			local first = tutorials.enter(player, id)
 			if id == "gust" and starfall then
-				starfall.start(player, starfall.now())
+				starfall.start(player, starfall.now(), first)
 			elseif id == "defence" and defenceRun then
 				defenceRun.joinRun(player) -- the Go joins the run, no second prompt press
 			elseif id == "tangle" and first and tangleApi then
