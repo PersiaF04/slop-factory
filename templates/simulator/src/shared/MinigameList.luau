@@ -16,7 +16,7 @@ MinigameList.TEXT = table.freeze({
 	go = "Go", -- the Play card's button (client/ui/MinigamesPanel)
 	rows = {
 		{ "dive", "Kite Dive", "Dive the rings, flare late, land the pad", "Storm Peak jump pad" },
-		{ "rings", "Sky Rings", "Fly all five rings before the trail fades", "Over the train pad" },
+		{ "rings", "Sky Rings", "Fly every ring before the trail fades", "Over the train pad" },
 		{ "tangle", "Tangle Duels", "Cross kites, tap dead centre to win", "Fly near any kite" },
 		{ "rush", "Breeze Rush", "Earn the most Breeze, wear the crown", "Everywhere" },
 		{ "race", Rules.RACE_TEXT.title, "Three lanes, one finish line", "Arcade race pad" },
