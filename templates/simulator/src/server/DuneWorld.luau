@@ -269,6 +269,7 @@ function DuneWorld.build(rbx: any, into: any, lighting: any, terrain: any?): any
 		swirl.Acceleration, swirl.Drag = v(0, 6, 0), 0.4
 		swirl.RotSpeed, swirl.SpreadAngle = rbx.NumberRange.new(-120, 120), rbx.Vector2.new(25, 25)
 		swirl.LightEmission, swirl.Parent = 0.5, column
+		swirl:AddTag("WorldFx") -- Lite and reduced motion reach it through client/WorldFx (#1569)
 		-- Ribbons: three helixes, each a full turn in two Beams (a half turn apiece). Every
 		-- attachment's axis is the column's tangent there, so each Bezier bows round it.
 		for k = 0, 2 do
