@@ -32,7 +32,7 @@ return function(t)
 		local run = { lap = 1, next = 1 }
 		local c1, c2 = R.checkpoint(SQUARE, 1), R.checkpoint(SQUARE, 2)
 		t.expect(not R.pass(SQUARE, run, 2, c2), "no skipping ahead")
-		t.expect(not R.pass(SQUARE, run, 1, p(c1.x + 11, c1.y, c1.z)), "outside the tube")
+		t.expect(not R.pass(SQUARE, run, 1, p(c1.x, c1.y + 11, c1.z)), "outside the tube")
 		t.expect(R.pass(SQUARE, run, 1, c1) and run.next == 2, "in order")
 		for _ = 1, R.LAPS * R.CHECKPOINTS - 1 do
 			R.pass(SQUARE, run, run.next, R.checkpoint(SQUARE, run.next))
@@ -155,28 +155,6 @@ return function(t)
 
 	-- #1902 R8's pure parts: the assist's heading maths, the leash's clock and the
 	-- server's plausibility bound on a client-reported path.
-	t.test("along returns the nearest spline parameter", function()
-		local start = R.along(SQUARE, p(0, 40, 2))
-		local leg2 = R.along(SQUARE, p(96, 40, 50), 400)
-		t.expect(start < 0.1 or start > 0.9, `nearest to point 1 (wraps): {start}`)
-		t.expect(leg2 > 0.3 and leg2 < 0.45, `nearest on leg 2: {leg2}`)
-	end)
-
-	t.test("steer turns at most the asked radians toward the goal", function()
-		local flat = R.steer(p(0, 0, -1), p(0, 0, 1), 0.5)
-		local snap = R.steer(p(0, 0, -1), p(0, 1, 0), 2)
-		t.expect(-flat.z > 0.87 and -flat.z < 0.89, `half a radian in: {flat.z}`) -- cos(0.5) = .878
-		t.expect(snap.y == 1 and snap.z == 0, "within reach, it lands on the goal")
-		t.expect(R.steer(p(0, 0, -1), p(0, 0, -1), 0.01).z == -1, "a degenerate goal stays")
-	end)
-
-	t.test("the leash needs 1.5 s outside two radii, and resets on the line", function()
-		local snap, for_ = R.leash(SQUARE, 25, 0, 1.0)
-		t.expect(not snap and for_ == 1.0, "one second out is still flying")
-		snap, for_ = R.leash(SQUARE, 25, for_, 0.6)
-		t.expect(snap, "1.6 s out snaps back")
-		t.expect(R.leash(SQUARE, 5, 1, 1) == false, "back inside, the clock resets")
-	end)
 
 	t.test("bound clamps a reported step to maxD and frees a legal one", function()
 		t.expect(R.bound(p(0, 0, 0), p(1, 0, 0), 5).x == 1, "a legal step passes whole")
@@ -184,5 +162,41 @@ return function(t)
 		t.expect(R.bound(nil, p(7, 0, 0), 5).x == 7, "the first report stands")
 		local diag = R.bound(p(0, 0, 0), p(30, 40, 0), 5)
 		t.expect(diag.x == 3 and diag.y == 4, "the direction keeps, scaled")
+	end)
+
+	-- The rail's pure maths (#1902 R9): the tube frame, the u advance, the offset wall
+	-- and the rings' in-tube spread.
+	t.test("frame gives a unit tangent and an orthogonal right/up", function()
+		local f = R.frame(SQUARE, 0.125) -- mid-leg 1: the +X run
+		t.expect(f.tan.x > 0.9 and math.abs(f.tan.z) < 0.1, `tangent faces +X: {f.tan.z}`)
+		t.expect(f.right.z < -0.9 or f.right.z > 0.9, `right is horizontal: {f.right.z}`)
+		local dot = f.up.x * f.tan.x + f.up.y * f.tan.y + f.up.z * f.tan.z
+		t.expect(math.abs(dot) < 1e-6 and math.abs(f.up.y) > 0.99, "up completes the frame")
+	end)
+
+	t.test("advance steps u by speed*dt/len and wraps the loop", function()
+		t.expect(R.advance(0.5, 100, 0.25, 400) == 0.5625, "a quarter-second step")
+		t.expect(R.advance(0.99, 100, 0.25, 400) == 0.0525, "the loop wraps")
+	end)
+
+	t.test("clampOff walls the offset at maxR, keeping the direction", function()
+		local x, y = R.clampOff(30, 40, 9) -- 50 out: pulls to (5.4, 7.2)
+		t.expect(x == 5.4 and y == 7.2, "scaled to the wall")
+		local a, b = R.clampOff(3, 4, 9)
+		t.expect(a == 3 and b == 4, "inside, it passes")
+	end)
+
+	t.test("rings sit inside the cross-section, off the centreline", function()
+		local spread = 0
+		for k = 1, R.CHECKPOINTS do
+			local r, c = R.ring(SQUARE, k), R.checkpoint(SQUARE, k)
+			local d = math.sqrt((r.x - c.x) ^ 2 + (r.y - c.y) ^ 2 + (r.z - c.z) ^ 2)
+			spread = math.max(spread, d)
+			t.expect(d < SQUARE.radius * 0.45, `ring {k} stays in reach of the line`)
+		end
+		t.expect(spread > 1, `the rings do sit off the centre ({spread})`)
+		-- A centreline bot still passes: the spec's own pass-at-checkpoint loop above.
+		local run = { lap = 1, next = 1 }
+		t.expect(R.pass(SQUARE, run, 1, R.checkpoint(SQUARE, 1)), "centreline passes")
 	end)
 end

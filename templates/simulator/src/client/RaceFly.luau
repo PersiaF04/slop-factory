@@ -1,9 +1,10 @@
 --!strict
--- RaceFly (#1756 R2, #1862, #1902 R8): the free-flight mover — while a race runs, the
--- UNANCHORED character (its physics client-owned, so the flight replicates) flies the
--- tube at RaceTrack.SPEED x the RaceSpeed attribute, steered by binds or a phone swipe
--- over a spline assist. The end puts the racer back on the pad; the server owns every
--- pass and bounds the reported path.
+-- RaceFly (#1756 R2, #1862, #1902 R8-R9): the rail mover — while a race runs, the
+-- UNANCHORED character (its physics client-owned, so the flight replicates) rides the
+-- tube at RaceTrack.SPEED x the RaceSpeed attribute: u advances along the spline and
+-- input slides a 2D offset in the tube's cross-section, clamped inside the wall, so
+-- the racer can never leave the rail. The end puts them back on the pad; the server
+-- owns every pass and bounds the reported path.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,11 +13,11 @@ local UserInputService = game:GetService("UserInputService")
 
 local RaceFly = {}
 
-RaceFly.YAW, RaceFly.PITCH, RaceFly.PITCH_MAX = 1.5, 1.0, 0.9 -- rad/s turn rates, pitch clamp
-RaceFly.SWIPE_YAW, RaceFly.SWIPE_PITCH = 0.45, 0.3 -- a swipe nudges the heading
--- The assist blends the heading basis toward the tube ahead at ASSIST rad/s,
--- LOOKAHEAD studs out — a hands-off racer rides the spline; keys add on top (#1902 R8).
-RaceFly.ASSIST, RaceFly.LOOKAHEAD = 2.5, 70
+-- The rail's feel (#1902 R9): input slides the cross-section offset at SLIDE x the
+-- tube radius per second, walled at OFF_MAX x radius; BANK rolls the rig into the
+-- slide; a swipe nudges the offset by SWIPE x radius.
+RaceFly.SLIDE, RaceFly.OFF_MAX, RaceFly.BANK = 1.2, 0.9, 0.35
+RaceFly.SWIPE, RaceFly.DEADZONE = 0.35, 0.15
 
 function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	local S = require(ReplicatedStorage.Simulator.RaceTrack)
@@ -36,29 +37,30 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 	_env.raceFlying = function()
 		return armed
 	end
-	local yaw, pitch = 0, 0
-	local pos: Vector3?, base: CFrame? = nil, nil
+	-- The rail's state (#1902 R9): `u` is the spline parameter, `ox`/`oy` the offset in
+	-- the tube's cross-section (right/up studs). Everything derives from the spline,
+	-- so a new course's control points need no porting.
+	local u, ox, oy = 0, 0, 0
 	local held = { left = 0, right = 0, up = 0, down = 0 }
-	-- The leash (#1902 round 5): world-space spline points for offSpline, and the
-	-- checkpoint spots a tripped leash returns to (the sync's `next` says which is last).
+	local stickX, stickY = 0, 0 -- the gamepad's left stick, analog
 	local trackP = table.clone(RaceTracks[1])
 	trackP.points = {}
-	local cps: { Vector3 } = {}
 	for i, w in track do
 		trackP.points[i] = { x = w.X, y = w.Y, z = w.Z }
 	end
+	local cps: { Vector3 } = {}
 	for k = 1, S.CHECKPOINTS do
-		local c = S.checkpoint(RaceTracks[1], k)
+		local c = S.ring(RaceTracks[1], k)
 		cps[k] = origin * Vector3.new(c.x, c.y, c.z)
 	end
-	local offFor, lastCp = 0, 1
 	local nextI = 1 -- the ring the camera faces (#1902 R7)
 	local lapLen = S.length(trackP)
-	-- Park at the mouth aimed past ring 1 — set at arm and re-asserted on the first
-	-- racing sync, so nothing that moved pos during the count strands the run (#1902 R5).
+	local slide = RaceFly.SLIDE * trackP.radius
+	local maxOff = trackP.radius * RaceFly.OFF_MAX
+	-- Park at the mouth — set at arm and re-asserted on the first racing sync, so a
+	-- late arm or mid-count respawn can't strand the run off the line (#1902 R5).
 	local function park()
-		pos, base = track[1], CFrame.lookAt(track[1], track[2])
-		yaw, pitch, offFor = 0, 0, 0
+		u, ox, oy, stickX, stickY = 0, 0, 0, 0, 0
 	end
 	local function rootPart(): BasePart?
 		local character = player.Character
@@ -164,7 +166,6 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 				park()
 			end
 			live = state.phase == "racing" -- frozen at the line until the flag drops
-			lastCp = math.max((state.next or 2) - 1, 1) -- `next` is the ring to pass
 			nextI = math.clamp(state.next or 1, 1, S.CHECKPOINTS)
 		else
 			disarm()
@@ -174,68 +175,59 @@ function RaceFly.mount(_env: any, remotes: any, pad: BasePart)
 		if not armed then
 			return
 		end
+		-- A swipe nudges the cross-section offset (the rail clamps it to the wall).
+		local n = RaceFly.SWIPE * trackP.radius
 		if direction == Enum.SwipeDirection.Left then
-			yaw += RaceFly.SWIPE_YAW
+			ox -= n
 		elseif direction == Enum.SwipeDirection.Right then
-			yaw -= RaceFly.SWIPE_YAW
+			ox += n
 		elseif direction == Enum.SwipeDirection.Up then
-			pitch += RaceFly.SWIPE_PITCH
+			oy += n
 		else
-			pitch -= RaceFly.SWIPE_PITCH
+			oy -= n
 		end
-		pitch = math.clamp(pitch, -RaceFly.PITCH_MAX, RaceFly.PITCH_MAX)
+		ox, oy = S.clampOff(ox, oy, maxOff)
+	end)
+	-- The pad's left stick is analog (continuous, not an action): DPad binds cover the
+	-- digital gamepad path; this only feeds the offset's velocity (DefencePlacement
+	-- reads InputChanged the same way).
+	UserInputService.InputChanged:Connect(function(io: InputObject)
+		if io.KeyCode == Enum.KeyCode.Thumbstick1 then
+			stickX = if math.abs(io.Position.X) > RaceFly.DEADZONE then io.Position.X else 0
+			stickY = if math.abs(io.Position.Y) > RaceFly.DEADZONE then io.Position.Y else 0
+		end
 	end)
 	RunService.RenderStepped:Connect(function(dt)
 		if wantArm then
 			arm() -- the rig or camera may have streamed in since the count sync (#1902 R5)
 		end
 		local root, character = rootPart(), player.Character
-		if armed and root and character and pos and base then
-			-- Bind the guarded values to locals: a call below would drop the guard's type.
-			local at, face, anchor, rig = pos, base, root, character
-			yaw += (held.left - held.right) * RaceFly.YAW * dt
-			pitch = math.clamp(
-				pitch + (held.up - held.down) * RaceFly.PITCH * dt,
-				-RaceFly.PITCH_MAX,
-				RaceFly.PITCH_MAX
-			)
+		if armed and root and character then
 			local speed = S.SPEED * (player:GetAttribute("RaceSpeed") or 1)
-			if live then
-				-- The assist (#1902 R8): `base`, the persistent basis, turns toward the
-				-- spline at ASSIST rad/s — written back so the blend accumulates.
-				local u = S.along(trackP, { x = at.X, y = at.Y, z = at.Z })
-					+ RaceFly.LOOKAHEAD / lapLen
-				local ahead = S.at(trackP, u)
-				local d0 = face.LookVector
-				local d1 = S.steer(
-					{ x = d0.X, y = d0.Y, z = d0.Z },
-					{ x = ahead.x - at.X, y = ahead.y - at.Y, z = ahead.z - at.Z },
-					RaceFly.ASSIST * dt
-				)
-				base = CFrame.lookAt(Vector3.zero, Vector3.new(d1.x, d1.y, d1.z))
-				face = base :: CFrame
+			-- Keys and the stick are the offset's velocity; combined inputs cap at the
+			-- slide rate so diagonals don't outrun it.
+			local ix = held.right - held.left + stickX
+			local iy = held.up - held.down + stickY
+			local il = math.sqrt(ix * ix + iy * iy)
+			if il > 1 then
+				ix, iy = ix / il, iy / il
 			end
-			local d = (face * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)).LookVector
-			if live then
-				at += d * speed * dt
-				pos = at
-				-- The leash snaps back to the last checkpoint after 1.5 s past two
-				-- radii off the centreline — no drifting to the world's edge (#1902 R5).
-				local off = S.offSpline(trackP, { x = at.X, y = at.Y, z = at.Z }, 48)
-				local snap
-				snap, offFor = S.leash(trackP, off, offFor, dt)
-				if snap then
-					local cp = cps[lastCp]
-					base = CFrame.lookAt(cp, cps[lastCp % S.CHECKPOINTS + 1])
-					pos, offFor = cp, 0
-					at, face = cp, base :: CFrame
-					d = (face :: CFrame).LookVector -- face down-tube from the checkpoint
-				end
+			if live then -- frozen at the line until the flag drops
+				u = S.advance(u, speed, dt, lapLen)
+				ox, oy = S.clampOff(ox + ix * slide * dt, oy + iy * slide * dt, maxOff)
 			end
-			rig:PivotTo(CFrame.lookAt(at, at + d))
-			-- Velocity matches the path so the client-owned sim replicates it.
-			anchor.AssemblyAngularVelocity = Vector3.zero
-			anchor.AssemblyLinearVelocity = if live then d * speed else Vector3.zero
+			local f = S.frame(trackP, u)
+			local right = Vector3.new(f.right.x, f.right.y, f.right.z)
+			local up = Vector3.new(f.up.x, f.up.y, f.up.z)
+			local d = Vector3.new(f.tan.x, f.tan.y, f.tan.z)
+			local at = Vector3.new(f.at.x, f.at.y, f.at.z) + right * ox + up * oy
+			-- Face the tangent, rolled a touch into the slide; velocity matches the
+			-- path so the client-owned sim replicates it.
+			character:PivotTo(CFrame.lookAt(at, at + d) * CFrame.Angles(0, 0, -ix * RaceFly.BANK))
+			root.AssemblyAngularVelocity = Vector3.zero
+			root.AssemblyLinearVelocity = if live
+				then d * speed + right * (ix * slide) + up * (iy * slide)
+				else Vector3.zero
 			-- The camera frames the NEXT ring (#1902 R7): Scriptable while armed,
 			-- behind the racer looking at the checkpoint ahead; the follow rig
 			-- takes it back on disarm.

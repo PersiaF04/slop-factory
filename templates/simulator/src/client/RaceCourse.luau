@@ -36,10 +36,10 @@ function RaceCourse.mount(env: any, remotes: any, pad: BasePart, B: any)
 		table.insert(parts, part)
 		table.insert(cframes, cf)
 	end
-	-- The rings: one pooled-style body per checkpoint, laid at the track's radius and
-	-- faced down the spline to the next checkpoint.
+	-- The rings: one pooled-style body per checkpoint, set off the centreline by
+	-- S.ring's spread (#1902 R9) and faced down the spline to the next checkpoint.
 	for k = 1, S.CHECKPOINTS do
-		local a = S.checkpoint(track, k)
+		local a = S.ring(track, k)
 		local b = S.checkpoint(track, k % S.CHECKPOINTS + 1)
 		local base = rbx.CFrame.lookAt(v(a.x, a.y, a.z), v(b.x, b.y, b.z))
 		local body = B.build(rbx)

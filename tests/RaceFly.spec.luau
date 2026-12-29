@@ -1,7 +1,7 @@
--- RaceFly (#1862 R2b, #1902 R8): init mounts it with the view inside the race gate; the
--- mover flies the UNANCHORED, client-owned rig — PlatformStand plus a matching linear
--- velocity so physics replicates to the server — steered by held Actions binds or a
--- phone swipe over a spline assist, at RaceTrack.SPEED times the RaceSpeed attribute.
+-- RaceFly (#1862 R2b, #1902 R8-R9): init mounts it with the view inside the race gate;
+-- the mover rides the UNANCHORED, client-owned rig on the rail — PlatformStand plus a
+-- matching linear velocity so physics replicates — u advancing the spline while input
+-- slides a walled cross-section offset, at RaceTrack.SPEED times the RaceSpeed attr.
 local fs = require("@lune/fs")
 
 return function(t)
@@ -17,7 +17,7 @@ return function(t)
 			"PlatformStand arms and restores"
 		)
 		t.expect(
-			fly:find("AssemblyLinearVelocity = if live then d * speed", 1, true)
+			fly:find("AssemblyLinearVelocity = if live", 1, true)
 				and fly:find("AssemblyAngularVelocity = Vector3.zero", 1, true),
 			"velocity matches the path so the owned sim replicates"
 		)
@@ -36,49 +36,46 @@ return function(t)
 		)
 	end)
 
-	t.test(
-		"parks at the mouth, waits for a ready rig, leashes to the last ring (#1902 R5)",
-		function()
-			local fly = fs.readFile("templates/simulator/src/client/RaceFly.luau")
-			t.expect(
-				fly:find("CFrame.lookAt(track[1], track[2])", 1, true) ~= nil,
-				"parks aimed past ring 1"
-			)
-			t.expect(
-				fly:find('state.phase == "racing" and not live', 1, true) ~= nil,
-				"the flag's first sync re-asserts the park"
-			)
-			t.expect(
-				fly:find("workspace.CurrentCamera", 1, true) ~= nil,
-				"arms once character and camera exist"
-			)
-			t.expect(
-				fly:find("if wantArm then", 1, true) ~= nil,
-				"the frame loop retries a late rig"
-			)
-			t.expect(
-				fly:find("S.offSpline", 1, true) ~= nil
-					and fly:find("S.leash(trackP", 1, true) ~= nil,
-				"the leash trips past 2 radii for 1.5 s (RaceTrack.leash's clock)"
-			)
-			t.expect(
-				fly:find("S.along(trackP", 1, true)
-					and fly:find("S.steer(", 1, true)
-					and fly:find("RaceFly.ASSIST", 1, true)
-					and fly:find("LOOKAHEAD", 1, true)
-					and fly:find("base = CFrame.lookAt(Vector3.zero", 1, true),
-				"the assist blends the persistent basis toward the spline ahead"
-			)
-			t.expect(
-				fly:find("CameraType = Enum.CameraType.Scriptable", 1, true) ~= nil
-					and fly:find("cps[nextI]", 1, true) ~= nil
-					and fly:find("CameraType = Enum.CameraType.Custom", 1, true) ~= nil,
-				"the camera faces the next ring and hands back on disarm"
-			)
-			t.expect(
-				fly:find("lastCp % S.CHECKPOINTS + 1", 1, true) ~= nil,
-				"the leash aims down-tube"
-			)
-		end
-	)
+	t.test("parks at the mouth, waits for a ready rig, rides the rail (#1902 R5+R9)", function()
+		local fly = fs.readFile("templates/simulator/src/client/RaceFly.luau")
+		t.expect(
+			fly:find("u, ox, oy, stickX, stickY = 0, 0, 0, 0, 0", 1, true) ~= nil,
+			"the park resets the rail's u and the offset"
+		)
+		t.expect(
+			fly:find('state.phase == "racing" and not live', 1, true) ~= nil,
+			"the flag's first sync re-asserts the park"
+		)
+		t.expect(
+			fly:find("workspace.CurrentCamera", 1, true) ~= nil,
+			"arms once character and camera exist"
+		)
+		t.expect(fly:find("if wantArm then", 1, true) ~= nil, "the frame loop retries a late rig")
+		t.expect(
+			fly:find("S.advance(u, speed, dt, lapLen)", 1, true) ~= nil
+				and fly:find("S.clampOff(", 1, true) ~= nil
+				and fly:find("S.frame(trackP", 1, true) ~= nil,
+			"u advances the spline; the offset stays walled"
+		)
+		t.expect(
+			fly:find("right * ox + up * oy", 1, true) ~= nil
+				and fly:find("OFF_MAX", 1, true) ~= nil
+				and fly:find("SLIDE", 1, true) ~= nil,
+			"position is spline + right*x + up*y, clamped"
+		)
+		t.expect(
+			fly:find("Thumbstick1", 1, true) ~= nil and fly:find("Angles(0, 0, -ix", 1, true) ~= nil,
+			"the stick steers; the rig banks into the slide"
+		)
+		t.expect(
+			fly:find("S.leash(", 1, true) == nil and fly:find("S.offSpline(", 1, true) == nil,
+			"no leash: the rail can't be left"
+		)
+		t.expect(
+			fly:find("CameraType = Enum.CameraType.Scriptable", 1, true) ~= nil
+				and fly:find("cps[nextI]", 1, true) ~= nil
+				and fly:find("CameraType = Enum.CameraType.Custom", 1, true) ~= nil,
+			"the camera faces the next ring and hands back on disarm"
+		)
+	end)
 end
