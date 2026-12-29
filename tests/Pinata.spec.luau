@@ -3,7 +3,7 @@ local Rules = require("../templates/simulator/src/shared/Rules")
 local Pinata = require("../templates/simulator/src/server/Pinata")
 
 local function make(hits: number?)
-	local bursts, sent, attr = {}, {}, {}
+	local bursts, sent, attr, left = {}, {}, {}, {}
 	local pinata = Pinata.new(
 		{
 			minigames = {
@@ -25,13 +25,14 @@ local function make(hits: number?)
 				enter = function(player, id)
 					attr[player] = id
 				end,
-				leave = function(player)
+				leave = function(player, id)
 					attr[player] = nil
+					left[player] = id -- the guarded leave takes the game's id (#1939)
 				end,
 			},
 		}
 	)
-	return pinata, bursts, sent, attr
+	return pinata, bursts, sent, attr, left
 end
 
 return function(t)
@@ -90,5 +91,24 @@ return function(t)
 		t.expect(not attr[ana] and not attr[bo], "the flip unmarks the round's hitters")
 		pinata.click(ana, 115)
 		t.expect(attr[ana] == "pinata" and not attr[bo], "the next round marks fresh")
+	end)
+
+	-- #1920's check: marks used to live until the next 600 s period — they drop on the
+	-- burst itself, and on the first tick after the window shuts without one.
+	t.test("the burst drops the marks at once; an unspent window clears on its off-tick", function()
+		local pinata, _, _, attr, left = make(3)
+		local ana, bo = { Name = "ana" }, { Name = "bo" }
+		pinata.click(ana, 10)
+		pinata.click(bo, 11)
+		pinata.click(ana, 12) -- the third hit bursts it
+		t.expect(
+			not attr[ana] and not attr[bo] and left[ana] == "pinata",
+			"the burst unmarks inside the window, pinata's own leave"
+		)
+		pinata.tick(110) -- the next period's window is open
+		pinata.click(ana, 115)
+		t.expect(attr[ana] == "pinata", "a new round marks fresh")
+		pinata.tick(160) -- 60 s in: the window shut with the round unspent
+		t.expect(not attr[ana] and #pinata.hitters() == 0, "the first off-tick unmarks and forgets")
 	end)
 end

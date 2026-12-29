@@ -16,14 +16,20 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 	local hits, window = 0, -1 -- hits reset each new window; a window bursts once
 	local hitters: { Player } = {} -- who clicked this round, for the event's break pay
 
+	-- The round's over (burst, or the window shut): every hitter's mark drops — the
+	-- guarded leave only clears a mark that's still ours (#1939).
+	local function unmark()
+		for _, hitter in hitters do
+			if deps.session then
+				deps.session.leave(hitter, "pinata")
+			end
+		end
+	end
+
 	local function round(at: number)
 		local w = at // pi.every
 		if w ~= window then
-			for _, hitter in hitters do -- the round's over: unmark everyone who played it
-				if deps.session then
-					deps.session.leave(hitter)
-				end
-			end
+			unmark()
 			window, hits, hitters = w, 0, {}
 		end
 	end
@@ -58,6 +64,7 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 			end
 		end
 		if hits >= pi.hits then
+			unmark() -- the round's spent now, not at the next period's flip
 			deps.burst(pi.orbs)
 		end
 		return true, hits >= pi.hits
@@ -69,10 +76,16 @@ function Pinata.new(config: any, Rules: any, deps: Deps)
 	end
 
 	-- A 1-second server tick: republishes only when the clock flips the round, so the
-	-- hits counter never goes stale while the map sits idle.
+	-- hits counter never goes stale while the map sits idle. The first tick past the
+	-- window unmarks and forgets the round's hitters — their ~60 s session, not the
+	-- period's 600 (#1920's check).
 	function self.tick(at: number)
 		local before = window
 		round(at)
+		if not Rules.pinata(config, at) and #hitters > 0 then
+			unmark()
+			hitters = {}
+		end
 		if deps.publish and window ~= before then
 			for _, p in deps.players() do
 				deps.publish(p, self.state(at))
