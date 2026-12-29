@@ -126,7 +126,7 @@ function RaceHud.new(d: any)
 	d.fit(go, d.slots.raceCount)
 
 	-- Sky Race overlay on Game (never HUD): minimap strip + off-course alerts.
-	local V2, UDim, topC = rbx.Vector2, rbx.UDim, rbx.Vector2.new(0.5, 0)
+	local V2, UDim = rbx.Vector2, rbx.UDim
 	local overlay = new("Frame", {
 		Name = "RaceOverlay",
 		Visible = false,
@@ -149,7 +149,7 @@ function RaceHud.new(d: any)
 		local dot = new("Frame", {
 			Name = `RacerDot{i}`,
 			AnchorPoint = V2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.05, 0.5),
+			Position = UDim2.fromScale(0.05, 0.5), -- device-check: ignore (a dot on the minimap strip)
 			Size = UDim2.fromScale(0.032, 0.72),
 			BackgroundColor3 = hex("sky"),
 		}, minimap)
@@ -161,11 +161,9 @@ function RaceHud.new(d: any)
 	-- (#1902 R11: missed + wrong-way stacked mid-screen before).
 	local alerts = new("Frame", {
 		Name = "RaceAlerts",
-		AnchorPoint = topC,
-		Position = UDim2.fromScale(0.5, 0.02),
-		Size = UDim2.fromScale(0.34, 0.16),
 		BackgroundTransparency = 1,
 	}, overlay)
+	d.fit(alerts, d.slots.raceAlerts) -- the top band (Slots.raceAlerts)
 	new("UIListLayout", {
 		FillDirection = rbx.Enum.FillDirection.Vertical,
 		HorizontalAlignment = rbx.Enum.HorizontalAlignment.Center,
@@ -216,7 +214,7 @@ function RaceHud.new(d: any)
 				elseif state.phase == "racing" then
 					u = (myU + (myP - i) * 0.06) % 1
 				end
-				dot.Position = UDim2.fromScale(0.05 + u * 0.9, 0.5)
+				dot.Position = UDim2.fromScale(0.05 + u * 0.9, 0.5) -- device-check: ignore (along the strip)
 				dot.BackgroundColor3, dot.ZIndex =
 					hex(if me then "accent" else "sky"), if me then 3 else 2
 			end
