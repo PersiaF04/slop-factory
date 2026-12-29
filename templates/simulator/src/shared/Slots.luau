@@ -73,13 +73,14 @@ local raceLine = slot(0.56, 0.06, 0.5, 0.7, 0.5, 0, 24) -- "#2 of 5 · 640/1500"
 -- the measured lines beneath it.
 local toast = slot(0.6, 0.12, 0.5, 0.21, 0.5, 0, 26)
 toast.text[2], toast.overlay, toast.group = 2, true, "front"
--- The Patchwork raid HUD (#1189): the Iron Sovereign's boss card (name and clock, health bar,
--- a 2x2 party grid) under the goal line between the side columns, and the victory / defeat
--- card centred. Both only show around a raid, so they draw over the HUD as front overlays.
-local raidBoss = slot(0.4, 0.19, 0.5, 0.8, 0.5, 1, 22) -- "The Iron Sovereign 2:59"
-raidBoss.text[2], raidBoss.overlay, raidBoss.group = 3, true, "front"
-local raidCard = slot(0.62, 0.42, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap a shield pad to join"
-raidCard.text[2], raidCard.overlay, raidCard.group = 3, true, "front"
+-- The Patchwork raid HUD (#1189, #1756 A3): the Iron Sovereign's phase card (the three steps,
+-- name and clock, the phase's progress, a 2x2 party grid) under the goal line between the
+-- side columns, and the victory / defeat card with its MVP rows centred. Both only show
+-- around a raid, so they draw over the HUD as front overlays.
+local raidBoss = slot(0.5, 0.24, 0.5, 0.8, 0.5, 1, 24) -- "Dive through the rings!"
+raidBoss.text[2], raidBoss.overlay, raidBoss.group = 4, true, "front"
+local raidCard = slot(0.62, 0.46, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap a shield pad to join"
+raidCard.text[2], raidCard.overlay, raidCard.group = 6, true, "front"
 -- The rare-pull banner (#1186): a ticket that drops in at the top centre while anyone's rare
 -- pull shows (client/ui/RareBanner caps it at 600x84 px). A front overlay: it may sit over the
 -- counters for its few seconds.
@@ -136,8 +137,8 @@ local defenceLives = slot(0.3, 0.115, 0.02, 0.19, 0, 0, 12) -- "Anchor ♥ 20" +
 defenceLives.text[2] = 2
 local defenceWave = slot(0.24, 0.17, 0.98, 0.107, 1, 0, 16) -- "Wave 30" + GO + "+25 Breeze early"
 defenceWave.text[2], defenceWave.tap = 2, true
--- Under the wave card: the next wave's drone preview, then the pace row (2x, co-op vote).
-local defenceNext = slot(0.36, 0.06, 0.98, 0.295, 1, 0, 28) -- "Next: 12 Runner · 4 Glider"
+-- Under the wave card: the next wave's drone chips, then the pace row (2x, co-op vote).
+local defenceNext = slot(0.36, 0.06, 0.98, 0.295, 1, 0, 28) -- icon "×N" chips + BOSS tab
 local defencePace = slot(0.24, 0.15, 0.98, 0.375, 1, 0, 12) -- "1×" + "Vote to skip"
 defencePace.tap = true
 -- And top-centre on boss waves only: the Sovereign walker's pooled HP bar.
@@ -147,30 +148,53 @@ local defenceBoss = slot(0.4, 0.06, 0.5, 0.175, 0.5, 0, 24) -- "Sovereign Walker
 local stormBar = slot(0.8, 0.16, 0.5, 0.02, 0.5, 0, 30) -- "Storm 264/400 · Phase 2 · 1:12"
 stormBar.overlay, stormBar.group = true, "front" -- up only while the storm warns or fights
 -- The tutorial's hint pill (#1611): the afk banner's shape, lower middle, one short line.
-local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36) -- "Call the next wave early for Breeze"
-for _, s in { defenceLives, defenceWave, defenceNext, defencePace, defenceBoss, defenceTutor } do
+local defenceTutor = slot(0.5, 0.06, 0.5, 0.7, 0.5, 0, 36)
+-- The place-anywhere chips (#1893 L3): the why chip over Cancel/Build, bottom-right.
+local defencePlace = slot(0.34, 0.15, 0.98, 0.78, 1, 1, 16) -- "On the path" + Cancel/Build
+for _, s in
+	{ defenceLives, defenceWave, defenceNext, defencePace, defenceBoss, defenceTutor, defencePlace }
+do
 	s.overlay, s.group, s.defence = true, "front", true
 end
 -- The placement tray (#1611): the bottom row of equipped critter cards over a pad, with the
 -- Place / Cancel chips on touch. A front overlay over the thumb zone while placing.
 local defenceTray = slot(0.86, 0.17, 0.5, 0.985, 0.5, 1, 14) -- "Thunder Ray Lv 3 · 160"
 defenceTray.text[2], defenceTray.overlay, defenceTray.group = 1, true, "front"
+-- The run-start map vote (#1893 L5): a bottom sheet over the tray spot while the lobby
+-- picks the board — three tiles with live counts, clear of the centre box.
+local defenceVote = slot(0.96, 0.23, 0.5, 0.985, 0.5, 1, 20) -- "Vote the board · 0:12"
+defenceVote.overlay, defenceVote.group, defenceVote.defence = true, "front", true
 -- Minigame sessions (#1756 C2): the Go reply toast under the notice line, the result card
 -- mid-screen, and the generic tutorial hint pill. Front overlays: one session at a time.
 -- The reply and tutor pills are wide (0.8), so the longest line fits one row: a 0.5-wide pill
 -- truncated "Closed right now · Opens in 3:12" to "Closed..." on a 390 px phone (12-28 capture).
-local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Closed right now · Opens in 3:12"
+local mgReply = slot(0.8, 0.07, 0.5, 0.29, 0.5, 0, 30) -- "Opens in 3:12" (the closed tail drops)
 local mgResult = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "NEW BEST 12,480" + stars + rewards
 mgResult.text[2] = 6
 local mgTutor = slot(0.8, 0.075, 0.5, 0.68, 0.5, 0, 36) -- "Swipe or press A, D to change lanes"
+-- Starfall Catch (#1756 S3): the in-round HUD strip across the top — score + caught left,
+-- chain + multiplier mid, timer + stunned right. Front overlay: one session at a time.
+local mgCatch = slot(0.96, 0.14, 0.5, 0.03, 0.5, 0, 30) -- "12,480 ★ 34 · Chain 12 ×2.5 0:45"
 -- Ring Rush's strip (#1815 G3): a centre clock chip over "Ring 20/20" plus a combo chip.
 local mgRing = slot(0.56, 0.14, 0.5, 0.03, 0.5, 0, 24) -- "0:12.4 · Ring 20/20 ×99"
 -- Tangle Duels (#1827 T3): the invite card mid-screen (name + tier + Accept/No thanks).
 local mgInvite = slot(0.6, 0.3, 0.5, 0.5, 0.5, 0.5, 26) -- "Sky Ace wants to duel"
 mgInvite.text[2] = 3
 local mgTangle = slot(0.94, 0.2, 0.5, 0.74, 0.5, 0.5, 24) -- "You win 2–1 · +18 · Silk"
-for _, s in { mgReply, mgResult, mgTutor, mgRing, mgInvite, mgTangle } do
+for _, s in { mgReply, mgResult, mgTutor, mgCatch, mgRing, mgInvite, mgTangle } do
 	s.overlay, s.group = true, "front"
+end
+-- Patchwork Climb (#1756 O4): the in-run edge HUD — the stage name, Falls chip and live
+-- stars top-left under the balances, the run clock over its par marker top-right beside
+-- the action stack, and the checkpoint pips in a top-centre strip. Front overlays: they
+-- draw only while a run is on, clear of the jump button and thumbstick.
+local obbyStage = slot(0.3, 0.115, 0.02, 0.19, 0, 0, 14) -- "Tower floor 12" + "Falls 3"
+obbyStage.text[2] = 2
+local obbyTimer = slot(0.3, 0.115, 0.98, 0.107, 1, 0, 12) -- "1:23.4" + "par 1:30"
+obbyTimer.text[2] = 2
+local obbyPips = slot(0.5, 0.06, 0.5, 0.025, 0.5, 0, 10) -- the 10 checkpoint pips
+for _, s in { obbyStage, obbyTimer, obbyPips } do
+	s.overlay, s.group, s.obby = true, "front", true
 end
 -- The welcome-back card (#1187): a paper panel mid-screen on join; claiming closes it.
 local welcome = slot(0.7, 0.8, 0.5, 0.5, 0.5, 0.5, 24) -- "Double Breeze doubles it"
@@ -283,17 +307,23 @@ return {
 	defenceLives = defenceLives,
 	defenceWave = defenceWave,
 	defenceTray = defenceTray,
+	defenceVote = defenceVote,
 	defenceNext = defenceNext,
 	defencePace = defencePace,
 	defenceBoss = defenceBoss,
 	stormBar = stormBar,
 	defenceTutor = defenceTutor,
+	defencePlace = defencePlace,
 	mgReply = mgReply,
 	mgResult = mgResult,
+	mgCatch = mgCatch,
 	mgTutor = mgTutor,
 	mgRing = mgRing,
 	mgInvite = mgInvite,
 	mgTangle = mgTangle,
+	obbyStage = obbyStage,
+	obbyTimer = obbyTimer,
+	obbyPips = obbyPips,
 	welcome = welcome,
 	-- Train: the bottom centre (Persia, 12-27).
 	train = train,
