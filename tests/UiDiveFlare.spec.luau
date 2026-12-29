@@ -26,7 +26,7 @@ local function rig()
 			node.slot = slot
 		end,
 		layer = function(name)
-			assert(name == "HUD", "tappable controls live on the HUD layer")
+			assert(name == "Game", "the dive controls live on the Game layer (#1922)")
 			return hud
 		end,
 		motion = {
