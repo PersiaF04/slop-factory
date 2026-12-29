@@ -4,7 +4,8 @@
 -- server calls step(bot, now, dt) every tick for the bot's position on the tube.
 local RaceBot = {}
 
-RaceBot.NAMES = table.freeze({ "Patch", "Wisp", "Gale", "Loft", "Drift", "Kite" })
+RaceBot.NAMES =
+	table.freeze({ "Patch", "Wisp", "Gale", "Loft", "Drift", "Kite", "Stitch", "Tumble" }) -- one per bot seat (RACERS - 1)
 
 -- A seeded bot: `rng()` in 0..1 sets its pace and how greedy it is for a burst.
 function RaceBot.new(rng: () -> number, name: string?): any
