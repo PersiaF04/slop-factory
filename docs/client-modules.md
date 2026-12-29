@@ -37,6 +37,8 @@ local it mirrors):
 | `settings()` | the live Accessibility settings (a sync replaces the table) | GustView |
 | `sfx` | `sfx`, the sound cues | WelcomeView |
 | `pills` | `pills`, the currency pills by name | WelcomeView |
+| `list`, `section`, `heading`, `infoRow`, `paint`, `button` | the panel kit builders | WorkshopView |
+| `roots`, `shopBody` | `roots` (one open card at a time), `shop` (the Shop's list) | WorkshopView |
 
 ## Block map (main at 7c82e5e, 4725 lines)
 
@@ -87,7 +89,7 @@ local it mirrors):
 | 4059-4158 | welcome-back card | WelcomeView (moved) |
 | 4159-4268 | top-bar cues, Daily card | TopbarView |
 | 4269-4321 | settings button dress, left column | init |
-| 4322-4386 | Workshop | WorkshopView |
+| 4322-4386 | Workshop | WorkshopView (moved) |
 | 4387-4514 | panel fx, PadNav, Notify Me, titles, top bar, PlazaHide, menu keys | TopbarView |
 | 4515-4524 | Starfall Catch | StarfallMount (exists) |
 | 4526 | Kite Race | RaceMount (exists; mounts RaceView, RaceFly, RaceRigs, RaceCourse, RaceTutor) |
