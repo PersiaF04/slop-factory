@@ -107,8 +107,8 @@ function MinigameHub.new(deps: Deps)
 	function api.leave(player: any)
 		local cur = at[player]
 		at[player] = nil
-		S.leave(player)
 		if cur then
+			S.leave(player, cur.id)
 			local spec = specs[cur.id]
 			if spec and spec.leave then
 				spec.leave(player)

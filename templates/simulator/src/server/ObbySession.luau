@@ -35,7 +35,7 @@ function ObbySession.mark(session: any, courses: { Box }, player: any, at: Vecto
 	if on and not active then
 		session.enter(player, "obby")
 	elseif active == "obby" and not on then
-		session.leave(player)
+		session.leave(player, "obby")
 	end
 end
 
