@@ -162,6 +162,22 @@ return function(t)
 		t.expect(world.root.Plaza.Egg.Transparency == 0, "fallback keeps the ball")
 	end)
 
+	t.test("the defence tree mesh resolves inside the map's nested model (#1937)", function()
+		local root = roblox.Instance.new("Folder")
+		local model = roblox.Instance.new("Model")
+		model.Name, model.Parent = "WindsweptAutumnTree_001", root
+		local inner = roblox.Instance.new("Model")
+		inner.Name, inner.Parent = "Roblox Generated Object", model
+		local geom = roblox.Instance.new("MeshPart")
+		geom.Name, geom.Parent = "body_geom", inner
+		t.expect(World.treeMesh(root) == geom, "Model matched, mesh one level down")
+
+		local bare = roblox.Instance.new("MeshPart")
+		bare.Name, bare.Parent = "WindsweptAutumnTree_002", root
+		t.expect(World.treeMesh(root) == geom, "a bare MeshPart is not the model")
+		t.expect(World.treeMesh(roblox.Instance.new("Folder")) == nil, "no model falls back")
+	end)
+
 	t.test("each game seeds its own scenery", function()
 		local config = table.clone(games[1].config)
 		local function first(slug: string): any

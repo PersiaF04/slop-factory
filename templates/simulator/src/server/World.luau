@@ -427,6 +427,22 @@ function World.eggModel(store: any?, name: string): any?
 	return store and store:FindFirstChild((name:gsub("%s+", "")))
 end
 
+-- The map's windblown tree for the Defence board (#1937 fix): the map nests it as
+-- WindsweptAutumnTree_00N (Model) > "Roblox Generated Object" (Model) > body_geom
+-- (MeshPart), so match the Model by name, then its first MeshPart descendant. nil
+-- keeps the part fallback (a place without the map).
+function World.treeMesh(root: any): any?
+	for _, d in root:GetDescendants() do
+		if d:IsA("Model") and d.Name:match("^WindsweptAutumnTree") then
+			local mesh = d:FindFirstChildWhichIsA("MeshPart", true)
+			if mesh then
+				return mesh
+			end
+		end
+	end
+	return nil
+end
+
 -- The built world's anchors for Markers.anchors (#755): the same names an art-first map tags.
 function World.anchors(config: any, built: any): { [string]: any }
 	local plaza, pads = built.root.Plaza, {}
