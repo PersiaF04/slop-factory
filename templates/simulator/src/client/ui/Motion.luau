@@ -39,6 +39,7 @@ Motion.PRESET = table.freeze({
 	panelUnfold = preset(0.18, "Quad", "Out"), -- a menu card's blank sheet parts from its crease (#1207)
 	panelFold = preset(0.14, "Quad", "In"), -- and folds onto it as the card closes
 	pulse = preset(0.14, "Back", "Out", 1, 1.15), -- a counter's 1.15 -> 1 bump
+	punch = preset(0.2, "Back", "Out", 1, 1.45), -- a gain number's 1.45 -> 1 slam (Train's "+N")
 	fade = preset(0.14, "Quad", "Out"),
 	scatter = preset(0.16, "Quad", "Out"), -- coins burst out, then
 	fly = preset(0.18, "Quad", "In"), -- arc into the counter
@@ -105,9 +106,18 @@ function Motion.new(env: Env)
 	local m = {}
 	local lite = false
 
-	-- False under reduced motion or Effects: Lite. Optional juice checks this and skips.
+	-- False under reduced motion or Effects: Lite. Optional costly juice (particles, shakes,
+	-- sways, highlights) checks this and skips.
 	function m.enabled(): boolean
 		return not lite and not env.reducedMotion()
+	end
+
+	-- False only under reduced motion. UI tweens (a pop, a punch, a panel opening) cost next to
+	-- nothing, so Lite keeps them: Lite cuts particles, Highlights and moving foliage (#1569).
+	-- Before this split, Auto + Roblox's "Automatic" quality (most players) ran Lite and every
+	-- tween snapped, so the game looked static (Persia, 12-29: "looks underwhelming").
+	function m.ui(): boolean
+		return not env.reducedMotion()
 	end
 
 	-- Effects: Full / Lite (the #1131 change-15 setting calls this).
@@ -149,7 +159,7 @@ function Motion.new(env: Env)
 	-- Tween `goal` on `instance` with a preset; when gated, set it at once and return nil.
 	function m.tween(instance: any, name: string, goal: { [string]: any }): any?
 		local info = m.info(name)
-		if not m.enabled() then
+		if not m.ui() then
 			for k, v in goal do
 				instance[k] = v
 			end
@@ -176,7 +186,7 @@ function Motion.new(env: Env)
 			or (Motion.REBIRTH :: any)[name]
 		assert(p and p.scale, `Motion: {name} is not a scale preset`)
 		local s = m.scaleOf(gui)
-		if p.from and m.enabled() then
+		if p.from and m.ui() then
 			s.Scale = p.from
 		end
 		return m.tween(s, name, { Scale = p.scale })
@@ -225,7 +235,7 @@ function Motion.new(env: Env)
 		end
 		function h.set(x: number)
 			goal = x
-			if not m.enabled() then
+			if not m.ui() then
 				return h.snap(x)
 			end
 			stop = stop

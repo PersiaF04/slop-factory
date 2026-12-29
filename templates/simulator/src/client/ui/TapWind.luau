@@ -120,10 +120,12 @@ function TapWind.mount(env: any, o: Opts)
 			label.Name, label.BackgroundTransparency, label.ZIndex = "TapWindPop", 1, 10
 			label.AnchorPoint = Vector2.new(0.5, 1)
 			label.AutomaticSize, label.Size = Enum.AutomaticSize.XY, UDim2.fromScale(0, 0) -- fits its fixed TextSize
-			label.FontFace = Theme.font("number", Font, Enum)
+			-- The chunky display face, in chalk on a bold ink outline: it has to read as a reward
+			-- over the sky (Persia, 12-29: the small label pop "looks underwhelming").
+			label.FontFace = Theme.font("heading", Font, Enum)
 			label.TextColor3 = Color3.fromHex(Theme.base.chalk)
 			local made = Instance.new("UIStroke")
-			made.Color, made.Thickness = Color3.fromHex(Theme.base.ink), Theme.stroke.regular
+			made.Color, made.Thickness = Color3.fromHex(Theme.base.ink), Theme.stroke.bold
 			made.Parent, stroke = label, made
 		end
 		label.TextTransparency, (stroke :: UIStroke).Transparency = 0, 0
@@ -154,7 +156,7 @@ function TapWind.mount(env: any, o: Opts)
 		if o.counter then
 			motion.scale(o.counter, "pulse")
 		end
-		if not motion.enabled() then -- the counter just updates
+		if not motion.ui() then -- reduced motion: the counter just updates
 			if current then
 				drift(current)
 				current = nil
@@ -172,7 +174,8 @@ function TapWind.mount(env: any, o: Opts)
 		end
 		local label = current :: TextLabel
 		label.Text = WindTap.text(gains, o.currency, Feedback.short)
-		label.TextSize = math.round(Theme.size("label", phone))
+		label.TextSize = math.round(Theme.size("heading", phone))
+		motion.scale(label, "punch") -- every gain slams the number in, so each tap lands
 		local at = UDim2.fromOffset(base.X, base.Y - WindTap.LIFT - WindTap.rise(gains)) -- device-check: ignore (a pop's point, not HUD layout)
 		if new then
 			label.Position = at
