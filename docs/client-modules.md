@@ -93,7 +93,7 @@ local it mirrors):
 | 4387-4514 | panel fx, PadNav, Notify Me, titles, top bar, PlazaHide, menu keys | TopbarView |
 | 4515-4524 | Starfall Catch | StarfallMount (exists) |
 | 4526 | Kite Race | RaceMount (exists; mounts RaceView, RaceFly, RaceRigs, RaceCourse, RaceTutor) |
-| 4540-4549 | Patchwork Climb | ObbyView |
+| 4540-4549 | Patchwork Climb | ObbyView (moved) |
 | 4551-4637 | Tangle duel bar | TangleView (moved) |
 | 4639-4649 | Kite Dive | ui/DiveMount (exists) |
 | 4651-4654 | Critter Defence | DefenceView (exists) |

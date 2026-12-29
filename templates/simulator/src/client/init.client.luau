@@ -4223,16 +4223,8 @@ if Rules.minigames(Config).race then
 	require(script.RaceMount).mount(env, remotes)
 end
 
--- Patchwork Climb (#1800 O4): the server's ObbySync carries the run's hud feed —
--- stage, checkpoint pips, the live clock and Falls — drawn on the Game layer.
-if Rules.minigames(Config).obby then
-	local obbyHud = require(script.ui.ObbyHud).mount(require(script.ui.ObbyHud).roblox(env))
-	local obbySync = remotes:WaitForChild("ObbySync") :: RemoteEvent
-	obbySync.OnClientEvent:Connect(function(state: any)
-		obbyHud.render(if state then state.hud else nil)
-	end)
-	require(script.ObbyTutor).mount(env, remotes) -- the first climb's coach marks and card
-end
+-- Patchwork Climb (#1800 O4): client/ObbyView draws the run's hud feed from ObbySync.
+require(script.ObbyView).mount(env)
 
 -- Tangle duel duelBar (#852 G): client/TangleView draws the duel bar on TangleSync.
 require(script.TangleView).mount(env)
