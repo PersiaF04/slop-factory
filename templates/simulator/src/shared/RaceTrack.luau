@@ -34,6 +34,21 @@ end
 function RaceTrack.cap(track: Track): number
 	return math.max(60, 2 * RaceTrack.LAPS * RaceTrack.length(track) / RaceTrack.SPEED)
 end
+-- Distance from p to the tube's centreline, sampled along the closed spline — the client
+-- leash's per-frame check, so callers can trade steps for speed (#1902 round 5).
+function RaceTrack.offSpline(track: Track, p: P, steps: number?): number
+	local n = steps or RaceTrack.CHECKPOINTS * 8
+	local best = math.huge
+	for i = 0, n - 1 do
+		local q = RaceTrack.at(track, i / n)
+		local d = (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 + (q.z - p.z) ^ 2
+		if d < best then
+			best = d
+		end
+	end
+	return math.sqrt(best)
+end
+
 function RaceTrack.unlocked(tracks: { Track }, level: number): { string }
 	local out = {}
 	for _, t in tracks do
