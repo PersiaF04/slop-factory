@@ -43,8 +43,8 @@ function Assets.make(spec: any, env: Env, request: (any) -> any, art: ((string) 
 	local ids = table.clone(spec.assets or {})
 	ids.sfx = table.clone(ids.sfx or {})
 	local creator = if env.ROBLOX_CREATOR_GROUP_ID
-		then { groupId = env.ROBLOX_CREATOR_GROUP_ID }
-		else { userId = env.ROBLOX_CREATOR_USER_ID }
+		then { groupId = tonumber(env.ROBLOX_CREATOR_GROUP_ID) }
+		else { userId = tonumber(env.ROBLOX_CREATOR_USER_ID) }
 	local online = env.ROBLOX_OPEN_CLOUD_KEY
 		and (env.ROBLOX_CREATOR_GROUP_ID or env.ROBLOX_CREATOR_USER_ID)
 	local cloud = online
@@ -62,7 +62,8 @@ function Assets.make(spec: any, env: Env, request: (any) -> any, art: ((string) 
 		if not uploaded(ids[image.key]) and (file or not image.scene) then
 			ids[image.key] = if cloud
 				then cloud.upload({
-					assetType = "Decal",
+					-- Image, not Decal: texture properties only load image ids.
+					assetType = "Image",
 					displayName = `{spec.name} {image.key}`,
 					description = `{image.key} for {spec.name}`,
 					fileName = `{image.key}.png`,
