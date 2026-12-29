@@ -189,14 +189,15 @@ return function(t)
 		api.tick(0.2)
 		t.expect(calls.leaked == 1 and run.lives == Defence.SHARED_LIVES - 1, "leaked early")
 	end)
-	t.test("towers measure board studs, so pad 8 covers the branch beside the west leg", function()
+	-- On the Meadow board (#1893) the pad between the branch and the west leg is pad 12.
+	t.test("towers measure board studs, so pad 12 covers the branch beside the west leg", function()
 		local api, run = make()
 		api.join(ana)
 		run.breeze[ana] = 1e9
-		t.expect(api.place(ana, "leaf_glider", 8, 1, 0), "between the west leg and the branch")
+		t.expect(api.place(ana, "leaf_glider", 12, 1, 0), "between the west leg and the branch")
 		run.phase, run.wave = "wave", run.map.branchFrom
-		api.spawn("plated", 200) -- main: far up the first leg, out of reach
-		local id = api.spawn("plated", 187) -- branch: at (-63, -10), 10 studs south of pad 8
+		api.spawn("plated", 200) -- main: (50, -110) on the long straight, out of reach
+		local id = api.spawn("plated", 70) -- branch: at (-150, -40), 12 studs west of pad 12
 		local hp = run.enemies[id].hp
 		api.tick(0.2)
 		t.expect(run.enemies[id].hp < hp, "struck across the board")

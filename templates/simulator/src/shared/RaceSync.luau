@@ -14,6 +14,11 @@ function RaceSync.fields(loop: any, trackId: any, racerCount: number, r: any, ex
 		more.place = more.place or loop.place(r.id)
 		more.meter, more.drafted = more.meter or r.meter, more.drafted or r.draft
 	end
+	-- The field roster (#1902 R12): remote rigs, bot gliders and real minimap
+	-- dots all read it — `self` marks the recipient by name.
+	if not more.racers and loop and loop.field then
+		more.racers = loop.field(if r and r.id then (r.id :: any).Name else nil)
+	end
 	return more
 end
 
