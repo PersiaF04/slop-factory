@@ -31,8 +31,12 @@ local function started(ready: boolean)
 		at = function(index)
 			return if ready or index == 1 then { Position = index * 10 } else nil
 		end,
-		top = function(index)
-			return index * 10 + 5
+		box = function(index)
+			return {
+				centre = { x = index, y = index, z = index },
+				size = { x = 1, y = 1, z = 1 },
+				top = index * 10 + 5,
+			}
 		end,
 		world = h.world,
 		spawn = function(fn)
@@ -80,6 +84,12 @@ return function(t)
 		t.expect(h.world.attrs.CutsceneAt_cliffs == nil and h.waits == Cutscenes.TRIES)
 		local ok = started(true)
 		t.expect(ok.world.attrs.CutsceneAt_cliffs == 20 and ok.waits == 0)
+		-- every zone with a CutsceneAt_ also carries its island's bounding box (#1569)
 		t.expect(ok.world.attrs.CutsceneTop_cliffs == 25, "the island's top too (#1569)")
+		t.expect(
+			ok.world.attrs.CutsceneCentre_cliffs ~= nil
+				and ok.world.attrs.CutsceneSize_cliffs ~= nil,
+			"and the box the eyes frame"
+		)
 	end)
 end

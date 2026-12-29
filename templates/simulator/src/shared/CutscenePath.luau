@@ -24,9 +24,11 @@ CutscenePath.ISLANDS = 3 -- the intro flies past at most this many islands
 CutscenePath.EASES = table.freeze({ "Linear", "Sine", "Quad", "Cut" }) -- Cut: no glide (reduced)
 CutscenePath.CLEAR = 40 -- studs a parked eye keeps above an island's bounding top
 
--- `top` (optional): the bounding top of the island the point sits on — the server stamps it
--- beside CutsceneAt_ — so a parked eye can lift clear of the whole island, not just the pad.
-export type V3 = { x: number, y: number, z: number, top: number? }
+type P3 = { x: number, y: number, z: number }
+-- A zone model's bounding box, stamped beside CutsceneAt_ (the client can't box an
+-- unstreamed Atomic model): parked eyes frame it from outside, never from inside.
+export type Box = { centre: P3, size: P3, top: number }
+export type V3 = { x: number, y: number, z: number, box: Box? }
 export type Key = { t: number, eye: V3, look: V3, ease: string?, caption: string?, title: string? }
 export type Shot = { eye: V3, look: V3 } -- where the camera already is
 export type Path = { id: string, keys: { Key }, hold: number }
@@ -132,11 +134,20 @@ function CutscenePath.ids(config: any): { string }
 	return ids
 end
 
--- The height a parked eye sits at: 55 studs above its look point, or CLEAR above the
--- island's bounding top when the map stamps one — a shell over every part keeps the frame
--- off trees and slabs a look-point-side offset can land inside (#1569).
-local function lift(at: V3): number
-	return math.max(55, (at.top or -1e9) - at.y + CutscenePath.CLEAR)
+-- Frame an island from outside its bounding box (#1569): the eye backs down the approach
+-- line by half the widest span plus 120 studs, 60 over the top; the look is the centre
+-- at 70% of the island's height — a 3/4 aerial of the whole island, never from inside.
+-- With no stamped box it parks off the pad the old way.
+local function frame(at: V3, dir: V3): (V3, V3)
+	local box = at.box
+	if not box then
+		return add(at, v(-dir.x * 90 - dir.z * 70, 55, -dir.z * 90 + dir.x * 70)), at
+	end
+	local c = box.centre
+	local out = math.max(box.size.x, box.size.z) / 2 + 120
+	local eye = v(c.x - dir.x * out, box.top + 60, c.z - dir.z * out)
+	local look = v(c.x, box.top - 0.3 * box.size.y, c.z) -- 70% of the island's height
+	return eye, look
 end
 
 -- The first-join fly-over: high over the hub, past up to ISLANDS islands still to unlock
@@ -153,11 +164,11 @@ function CutscenePath.intro(hub: V3, islands: { { at: V3, name: string } }, home
 	})
 	for i = 1, math.min(#islands, CutscenePath.ISLANDS) do
 		local at = islands[i].at
-		local d = flat(hub, at) -- parked short of the island, off to one side, looking at it
+		local d = flat(hub, at) -- framed from outside its box, looking back at it
 		t += T.leg
-		local eye = add(at, v(-d.x * 90 - d.z * 70, lift(at), -d.z * 90 + d.x * 70))
+		local eye, look = frame(at, d)
 		local caption = string.format(CutscenePath.TEXT.ahead, islands[i].name)
-		table.insert(keys, { t = t, eye = eye, look = at, caption = caption })
+		table.insert(keys, { t = t, eye = eye, look = look, caption = caption })
 	end
 	t += if #islands > 0 then T.leg else T.home
 	table.insert(
@@ -172,16 +183,16 @@ function CutscenePath.zone(zoneId: string, name: string, island: V3, home: Shot)
 	local T = CutscenePath.TIMING
 	local toward = flat(home.eye, island)
 	local up = add(home.eye, v(0, 60, 0))
-	local near = add(island, v(-toward.x * 90, lift(island), -toward.z * 90))
+	local near, look = frame(island, toward)
 	return {
 		id = CutscenePath.zoneId(zoneId),
 		keys = {
 			{ t = 0, eye = home.eye, look = home.look },
-			{ t = T.rise, eye = up, look = island, ease = "Quad" },
+			{ t = T.rise, eye = up, look = look, ease = "Quad" },
 			{
 				t = T.rise + T.glide,
 				eye = near,
-				look = island,
+				look = look,
 				caption = name,
 				title = CutscenePath.TEXT.unlocked,
 			},
@@ -225,6 +236,40 @@ function CutscenePath.park(look: V3, eye: V3, clear: number?): V3
 	local gap = clear :: number -- non-nil past the guard above
 	local t = math.clamp(gap - CutscenePath.PARK_PAD, CutscenePath.PARK_MIN, dist) / dist
 	return lerp(look, eye, t)
+end
+
+-- Runtime guard (#1569): if a parked eye still lands inside a stamped zone's box — a
+-- re-park from a spherecast hit can pull it back in — push it out along its look->eye
+-- line to the far face, plus PARK_PAD studs.
+function CutscenePath.outside(eye: V3, look: V3, boxes: { Box }): V3
+	local d = v(eye.x - look.x, eye.y - look.y, eye.z - look.z)
+	local len = math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z)
+	if len < 1e-6 then
+		return eye
+	end
+	d = v(d.x / len, d.y / len, d.z / len)
+	local push = 0
+	for _, box in boxes do
+		local c, s = box.centre, box.size
+		if
+			math.abs(eye.x - c.x) <= s.x / 2
+			and math.abs(eye.y - c.y) <= s.y / 2
+			and math.abs(eye.z - c.z) <= s.z / 2
+		then
+			local t = 1e9 -- the eye leaves the box on the first axis the line crosses
+			for _, k in { "x", "y", "z" } do
+				local dd = (d :: any)[k]
+				if math.abs(dd) > 1e-9 then
+					local face = if dd > 0 then c[k] + s[k] / 2 else c[k] - s[k] / 2
+					t = math.min(t, (face - (eye :: any)[k]) / dd)
+				end
+			end
+			if t < 1e9 then
+				push = math.max(push, t + CutscenePath.PARK_PAD)
+			end
+		end
+	end
+	return if push > 0 then add(eye, v(d.x * push, d.y * push, d.z * push)) else eye
 end
 
 -- The letterbox at `t`, 0..1 (#1216's Cutscene.BARS timing): easing in over the start and out

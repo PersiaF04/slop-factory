@@ -192,6 +192,17 @@ return function(t)
 		t.expect(CutscenePath.park(look, look, 50) == look, "a degenerate ray is left alone")
 	end)
 
+	t.test("outside pushes an eye out of a stamped box along the approach (#1569)", function()
+		local box = { centre = v(0, 0, 0), size = v(10, 10, 10), top = 5 }
+		local eye = CutscenePath.outside(v(0, 0, 0), v(0, 0, -100), { box })
+		t.expect(eye.z > 5, "inside -> out the far face")
+		t.expect(math.abs(eye.z - (5 + CutscenePath.PARK_PAD)) < 1e-6, "PARK_PAD past the face")
+		local clear = CutscenePath.outside(v(0, 0, -50), v(0, 0, -100), { box })
+		t.expect(clear.z == -50, "an outside eye stays")
+		local edge = CutscenePath.outside(v(0, 0, 6), v(0, 0, -100), { box })
+		t.expect(edge.z == 6, "just outside stays")
+	end)
+
 	t.test("parked key eyes keep CLEAR studs off each island's bounding box (hand map)", function()
 		local shipped =
 			roblox.deserializeModel(fs.readFile("games/kite-rush/map/KiteRushMap.rbxm"))[1]
@@ -220,8 +231,14 @@ return function(t)
 		for _, part in shipped:GetDescendants() do
 			if part:IsA("BasePart") and part:HasTag("ZoneSpawn") then
 				local n, p = part:GetAttribute("zone"), part.CFrame.Position
+				local lo, hi = boxes[n].lo, boxes[n].hi
 				ats[n] = v(p.X, p.Y, p.Z)
-				ats[n].top = boxes[n].hi.y -- the server's CutsceneTop_ stamp
+				-- what the server's CutsceneCentre_/Size_/Top_ stamps hand the client
+				ats[n].box = {
+					centre = v((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2),
+					size = v(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z),
+					top = hi.y,
+				}
 			end
 		end
 		local function gap(p, box)

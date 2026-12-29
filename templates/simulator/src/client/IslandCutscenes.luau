@@ -26,14 +26,20 @@ local function point(id: string): CutscenePath.V3?
 	if typeof(at) ~= "Vector3" then
 		return nil
 	end
-	-- the island's bounding top, stamped beside CutsceneAt_: parked eyes lift above it
+	-- the island's bounding box, stamped beside CutsceneAt_: parked eyes frame it from
+	-- outside, never from inside (#1569)
+	local c, s =
+		workspace:GetAttribute(`CutsceneCentre_{id}`), workspace:GetAttribute(`CutsceneSize_{id}`)
 	local top = workspace:GetAttribute(`CutsceneTop_{id}`)
-	return {
-		x = at.X,
-		y = at.Y,
-		z = at.Z,
-		top = if typeof(top) == "number" then top else nil,
-	}
+	local out: CutscenePath.V3 = { x = at.X, y = at.Y, z = at.Z }
+	if typeof(c) == "Vector3" and typeof(s) == "Vector3" then
+		out.box = {
+			centre = { x = c.X, y = c.Y, z = c.Z },
+			size = { x = s.X, y = s.Y, z = s.Z },
+			top = if typeof(top) == "number" then top else c.Y + s.Y / 2,
+		}
+	end
+	return out
 end
 
 function Mount.mount(env: any)
@@ -63,14 +69,35 @@ function Mount.mount(env: any)
 			local hit = workspace:Spherecast(a, Mount.SWEEP, b - a, params)
 			return hit and hit.Distance
 		end
+	-- Every stamped zone box, for the outside() guard: a parked eye that still lands in
+	-- one (a re-park can pull it back in) gets pushed out along its approach line.
+	local function boxes(): { CutscenePath.Box }
+		local out = {}
+		for _, zone in Config.zones do
+			local c, s =
+				workspace:GetAttribute(`CutsceneCentre_{zone.id}`),
+				workspace:GetAttribute(`CutsceneSize_{zone.id}`)
+			if typeof(c) == "Vector3" and typeof(s) == "Vector3" then
+				table.insert(out, {
+					centre = { x = c.X, y = c.Y, z = c.Z },
+					size = { x = s.X, y = s.Y, z = s.Z },
+					top = c.Y + s.Y / 2,
+				})
+			end
+		end
+		return out
+	end
 	local function prefetch(path: CutscenePath.Path)
 		task.spawn(function()
-			local keys = path.keys
+			local keys, bounds = path.keys, boxes()
 			for _, at in CutscenePath.lookPoints(path) do
 				stream(at)
-				for _, key in keys do
+				for i, key in keys do
 					if key.look == at then
 						key.eye = CutscenePath.park(key.look, key.eye, cast(key.look, key.eye))
+						if i > 1 then -- key 1 is the live camera: it keeps its real view
+							key.eye = CutscenePath.outside(key.eye, key.look, bounds)
+						end
 					end
 				end
 			end
