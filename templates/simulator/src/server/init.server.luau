@@ -2489,6 +2489,7 @@ end
 					place = run.place,
 					time = run.time,
 					gap = gap,
+					standings = run.standings,
 					-- The paid podium prize, so the card can draw what it granted
 					-- (#1862). Only when a currency is configured — the hub skips a
 					-- reward it can't pay, and the card must not lie about one.
