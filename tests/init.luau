@@ -316,6 +316,7 @@ local SPECS = {
 	RaceView = require("./RaceView.spec"),
 	RaceFly = require("./RaceFly.spec"),
 	RaceCourse = require("./RaceCourse.spec"),
+	RaceTutor = require("./RaceTutor.spec"),
 	Catch = require("./Catch.spec"),
 	Playtest = require("./Playtest.spec"),
 	PlaytestGate = require("./PlaytestGate.spec"),

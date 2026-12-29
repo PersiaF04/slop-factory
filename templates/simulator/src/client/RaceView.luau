@@ -86,6 +86,9 @@ function RaceView.mount(env: any, remotes: any, pad: BasePart?)
 	local intent = remotes:WaitForChild("MinigameIntent")
 	d.boost = function()
 		boost:FireServer()
+		if env.onRaceTutor then
+			env.onRaceTutor("boost")
+		end
 	end
 	local hud = require(ui.RaceHud).new(d)
 	local meter = require(ui.RaceBoost).new(d)
@@ -115,7 +118,7 @@ function RaceView.mount(env: any, remotes: any, pad: BasePart?)
 			menu = true,
 		}, function(state)
 			if state == Enum.UserInputState.Begin then
-				boost:FireServer()
+				d.boost()
 			end
 		end)
 	end
