@@ -24,7 +24,7 @@ export type Run = {
 	par: number,
 }
 export type Deps = {
-	session: { enter: (player: any, id: string) -> (), leave: (player: any) -> () }?,
+	session: { enter: (player: any, id: string) -> (), leave: (player: any, id: string) -> () }?,
 	send: (player: Player, state: any) -> (), -- the ObbySync push
 	now: () -> number,
 	at: (player: Player) -> any?, -- the root's position, nil without a character
