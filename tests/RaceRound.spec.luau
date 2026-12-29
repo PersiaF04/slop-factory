@@ -8,7 +8,7 @@ local RaceTracks = require("../templates/simulator/src/shared/RaceTracks")
 
 local S, track = RaceTrack, RaceTracks[1]
 
-local function rig()
+local function rig(stalled: { [any]: boolean }?, broken: { [any]: boolean }?)
 	local pushes, speeds, finishes, events, box, lastPos = {}, {}, {}, {}, {}, nil
 	local round = RaceRound.new({
 		S = S,
@@ -16,6 +16,12 @@ local function rig()
 		hub = {
 			begin = function(p)
 				return p ~= "busy"
+			end,
+			current = function(p)
+				return box.phases[p] -- the hub's phase; finish holds it at "result"
+			end,
+			leave = function(p)
+				box.left[p] = true
 			end,
 		},
 		solo = function(p)
@@ -52,7 +58,10 @@ local function rig()
 			box.field = { loop = loop, racers = racers }
 			return box.field
 		end,
-		pos = function(_, r)
+		pos = function(id, r)
+			if stalled and stalled[id] then
+				return nil -- a straggler reports no position (#1902 R5: the cap's DNF)
+			end
 			if r.bot then
 				return lastPos -- the ghost bunches on the player: drafting stays in reach
 			end
@@ -63,10 +72,15 @@ local function rig()
 			speeds[p] = m
 		end,
 		finish = function(p, run)
+			if broken and broken[p] then
+				error("the store is down", 0) -- a finish throw must not strand the round
+			end
 			finishes[p] = run
+			box.phases[p] = "result" -- MinigameHub.finish's cur.phase = "result"
 			return { place = run.place, time = run.time }
 		end,
 	})
+	box.phases, box.left = {}, {}
 	return round, pushes, speeds, finishes, events, box
 end
 
@@ -114,5 +128,61 @@ return function(t)
 			toldFinish = toldFinish or e == "finish"
 		end
 		t.expect(finishes.new and toldFinish, "the line reports finish and cards")
+	end)
+
+	t.test("an unfinished racer past the track's cap cards as a DNF (#1902 R5)", function()
+		t.expect(S.cap(track) < RaceRound.TIMEOUT, "the cap is the track's bound, not 300 s")
+		local round, _, _, finishes = rig({ still = true })
+		round.ready("still", 0)
+		round.tick(RaceRound.FILL, 0.1) -- the lobby closes, the count starts
+		local go = RaceRound.FILL + RaceRound.COUNT
+		round.tick(go, 0.1) -- the flag drops
+		round.tick(go + S.cap(track) + 1, 0.1) -- the cap lands
+		t.expect(finishes.still and finishes.still.dnf == true, "the cap DNFs the straggler")
+	end)
+
+	t.test("a throwing finish still ends the round and frees the seat (#1902 R6)", function()
+		local round, pushes, speeds = rig(nil, { doomed = true })
+		round.ready("doomed", 0)
+		round.tick(RaceRound.FILL, 0.1)
+		round.tick(RaceRound.FILL + RaceRound.COUNT, 0.1)
+		for i = 1, S.CHECKPOINTS * S.LAPS + 2 do
+			round.tick(RaceRound.FILL + RaceRound.COUNT + i * 0.1, 0.1)
+		end
+		t.expect(pushes[#pushes].phase == "result", "the result phase still syncs")
+		t.expect(
+			pushes[#pushes].result == nil and speeds.doomed == 1,
+			"no card, but the speed resets"
+		)
+		t.expect(round.ready("doomed", 99), "the seat frees for the next round")
+	end)
+
+	local function runOut(round, t0: number): number -- race "a" to the finish line
+		round.ready("a", t0)
+		round.tick(t0 + RaceRound.FILL, 0.1)
+		round.tick(t0 + RaceRound.FILL + RaceRound.COUNT, 0.1)
+		local go = t0 + RaceRound.FILL + RaceRound.COUNT
+		for i = 1, S.CHECKPOINTS * S.LAPS + 2 do
+			round.tick(go + i * 0.1, 0.1)
+		end
+		return go + (S.CHECKPOINTS * S.LAPS + 2) * 0.1 -- the finish tick
+	end
+
+	t.test("the card holds: the pad can't rejoin; the hold auto-leaves (#1902 R8)", function()
+		local round, _, _, _, _, box = rig()
+		local fin = runOut(round, 0)
+		t.expect(box.phases.a == "result", "the hub's phase holds at result")
+		t.expect(round.ready("a", fin + 1) == false, "the park on the pad can't rejoin")
+		t.expect(not box.left.a, "the card still holds")
+		round.tick(fin + RaceRound.RESULT_HOLD, 0.1)
+		t.expect(box.left.a == true, "RESULT_HOLD seconds closes the session")
+	end)
+
+	t.test("an intent during the hold answers the card — no auto-leave", function()
+		local round, _, _, _, _, box = rig()
+		local fin = runOut(round, 0)
+		round.leave("a") -- the card's Leave (hub.intent → spec.leave)
+		round.tick(fin + RaceRound.RESULT_HOLD, 0.1)
+		t.expect(not box.left.a, "no second leave after the intent")
 	end)
 end

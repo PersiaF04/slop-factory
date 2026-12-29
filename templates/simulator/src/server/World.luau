@@ -13,6 +13,9 @@ local Space = if game
 local CritterPlates = if game
 	then require(game:GetService("ReplicatedStorage").Simulator.CritterPlates)
 	else require("../shared/CritterPlates")
+local RaceTrack = if game
+	then require(game:GetService("ReplicatedStorage").Simulator.RaceTrack)
+	else require("../shared/RaceTrack")
 
 local World = {}
 
@@ -713,7 +716,9 @@ function World.race(config: any, MapKit: any, rbx: any, parent: any): any
 	pad.Color, pad.Material = rbx.Color3.fromRGB(255, 214, 90), rbx.Enum.Material.Neon
 	pad.Parent = root
 	-- The course origin: one lane-spacing's breadth per lane, three height steps, +X onward.
-	local origin = pad.CFrame * at(40, 60, 0)
+	-- 40 out and 60 up, yawed to run away from the plaza: the +X heading crossed its
+	-- east-edge obby stairs (#1902 round 3). RaceTrack.origin is the one transform.
+	local origin = RaceTrack.origin(pad, rbx.CFrame)
 	local function spot(dist: number, lane: number, alt: number): any
 		return origin * at(dist, alt * World.RACE_ALT, (lane - (lanes + 1) / 2) * World.RACE_LANE)
 	end
