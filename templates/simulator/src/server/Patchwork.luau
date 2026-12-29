@@ -14,7 +14,7 @@ local SkyQuilt = if game
 local Patchwork = {}
 
 Patchwork.CHECK = 30 -- seconds between event checks
-Patchwork.PLAZA = 80 -- studs round the arcade plaza (and its AFK cloud) the quilt keeps clear
+Patchwork.PLAZA = 110 -- studs (#1756: the 108 plaza's AFK cloud reaches 106 out) round the arcade plaza (and its AFK cloud) the quilt keeps clear
 Patchwork.SEGMENTS = 12 -- zigzag planks per seam
 Patchwork.ZIG = 18 -- how far each zigzag corner swings off the straight line
 Patchwork.SLOPE = 30 -- degrees: the steepest plank a seam may have, or it isn't laid
