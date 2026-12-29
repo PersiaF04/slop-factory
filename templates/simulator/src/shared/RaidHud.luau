@@ -20,7 +20,13 @@ RaidHud.TEXT = table.freeze({
 	wonBody = "+%s Static",
 	lostBody = "%d shields left",
 	joinBody = "Tap a shield pad to join the next raid",
-	ok = "OK",
+	again = "Raid again",
+	leave = "Leave",
+	stats = "Time %s · Damage %s · %s", -- the end card's line; the last part is best / newBest
+	best = "Best %s",
+	newBest = "New best!",
+	star = "★",
+	starDim = "☆",
 	-- The Sovereign Raid's phases (#1756 A3): the step names, the gears carry chip and the
 	-- core prompt on the bar, the MVP rows and the practice badge on the end card.
 	steps = table.freeze({ shields = "Shields", gears = "Gears", core = "Core" }),
@@ -37,7 +43,8 @@ RaidHud.TEXT = table.freeze({
 RaidHud.PHASES = 3 -- the Sovereign's health splits into three phases, a marker at each seam
 RaidHud.URGENT = 30 -- seconds left when the clock turns urgent
 RaidHud.PARTY = 4 -- party rows: the top three, then you
-RaidHud.CARD = 6 -- seconds the end card stays up
+RaidHud.CARD = 15 -- seconds the end card stays up: time to read it and pick a button
+RaidHud.STARS = table.freeze({ 0, 0.1, 0.25 }) -- the boss share a win needs for 1, 2, 3 stars
 
 export type Member = { name: string, taps: number }
 export type Me = { rank: number, taps: number }
@@ -120,6 +127,31 @@ function RaidHud.mvps(state: any, phases: any): { MvpRow }
 		end
 	end
 	return rows
+end
+
+-- A raider's share of the boss, 0..1: damage over every shield's taps (`hp` each), win or lose.
+function RaidHud.share(damage: number, total: number?, hp: number): number
+	local all = (total or 0) * hp
+	return if all > 0 then math.clamp(damage / all, 0, 1) else 0
+end
+
+-- Stars for the end card: none on a loss, then by the share of the boss you took down.
+function RaidHud.stars(won: boolean, share: number): number
+	local got = 0
+	for i, need in RaidHud.STARS do
+		got = if won and share >= need then i else got
+	end
+	return got
+end
+
+-- The best damage after this raid, and whether this raid set it.
+function RaidHud.best(prev: number, damage: number): (number, boolean)
+	return math.max(prev, damage), damage > prev
+end
+
+-- Seconds the raid took: a win lands inside the "on" window, a loss used all of it.
+function RaidHud.took(state: any, length: number): number
+	return if state.phase == "on" then math.clamp(length - (state.left or 0), 0, length) else length
 end
 
 -- The end card for a finished raid: its title, body and tone ("buy" won, "close" lost), or nil

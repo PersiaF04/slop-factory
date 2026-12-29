@@ -20,6 +20,9 @@ local function mount()
 	d.Fit, d.slot, d.layer, d.phone =
 		{ apply = function() end }, {}, roblox.Instance.new("Frame"), true
 	d.fx, d.win, d.fmt = {}, 2500, tostring -- gated: no confetti, so no FxPool lease
+	d.hp, d.length, d.shown = 40, 180, function(on)
+		log.bound = on
+	end
 	d.phases = require("../templates/simulator/src/shared/RaidPhases")
 	d.icon = function(parent: any, phase: string) -- a named stub for the phase medallion
 		local icon = roblox.Instance.new("Frame")
@@ -48,7 +51,7 @@ local function texts(root: any, t: any): { [string]: any }
 end
 
 return function(t)
-	t.test("a win: the green ribbon, what was paid, OK focused, gone on its timeout", function()
+	t.test("a win: the green ribbon, what was paid, Again focused, gone on its timeout", function()
 		local card, root, log = mount()
 		t.expect(not card.show({ phase = "on", shields = 2, total = 5 }) and not root.Visible)
 		t.expect(card.show({ phase = "on", result = "won", me = { rank = 1, taps = 9 } }))
@@ -56,9 +59,9 @@ return function(t)
 		local title = text[Hud.TEXT.won]
 		t.expect(root.Visible and title and text["+2500 Static"], "the title and the pay")
 		t.expect(title.Parent.BackgroundColor3 == hex(Theme.base.buy), "a green ribbon")
-		t.expect(log.focus == card.ok and card.ok.Size.Y.Offset >= 44, "a pad lands on OK")
+		t.expect(log.focus == card.again and card.again.Size.Y.Offset >= 44, "the pad")
 		log.timeout()
-		t.expect(not root.Visible, "the timeout closes it")
+		t.expect(not root.Visible and log.bound == false, "the timeout closes, unbinds")
 	end)
 
 	t.test("a loss: the red ribbon, the shields left; an old timeout spares a new card", function()
@@ -73,6 +76,20 @@ return function(t)
 		local text = texts(root, t)
 		t.expect(text[Hud.TEXT.lost].Parent.BackgroundColor3 == hex(Theme.base.close), "red")
 		t.expect(text[string.format(Hud.TEXT.lostBody, 3)], "the shields left")
+	end)
+
+	t.test("your stars, time, damage and session best; the bars' seat stays hidden", function()
+		local card, root = mount()
+		local won: any = { phase = "on", left = 78, result = "won", total = 5 }
+		won.me = { rank = 2, taps = 50 }
+		card.show(won)
+		local text = texts(root, t)
+		t.expect(text["★★★"] and text["Time 1:42 · Damage 50 · New best!"], "stats")
+		won.me = { rank = 2, taps = 20 }
+		card.show(won)
+		text = texts(root, t)
+		t.expect(text["★★☆"] and text["Time 1:42 · Damage 20 · Best 50"], "the best holds")
+		t.expect(card.leave.Size.Y.Offset >= 44 and not root:FindFirstChild("Bars", true).Visible)
 	end)
 
 	t.test("an MVP row per phase, your own washed gold; practice raids say Practice", function()

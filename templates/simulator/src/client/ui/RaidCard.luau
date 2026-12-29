@@ -4,11 +4,12 @@
 -- Holds", with what the SERVER paid (or a nudge to join next time), a kraft "Practice" chip on
 -- practice raids, one MVP row per phase — the phase medallion, the MVP's name, their stat in
 -- the phase's own measure, your own row washed premium gold — and paper confetti on a win
--- (FxPool, 8 at most, none under reduced motion). OK (`card.ok`, wired by the mount) or a
--- RaidHud.CARD-second timeout closes it. Built once.
+-- (FxPool, 8 at most, none under reduced motion). Your stars, time, damage and session best
+-- sit over the rows; `Bars` is the hidden seat for the party's contribution bars. Raid again /
+-- Leave (`card.again`, `card.leave`, wired by the mount) or a RaidHud.CARD-second timeout close it.
 --   local card = RaidCard.mount(d) -- rbx, Theme, tokens, Hud, motion, fx, Fit, slot, layer,
---   phone, win, fmt, delay, focus, phases, icon; card.show(state) -> false while the raid runs;
---   card.hide()
+--   sky (the unscaled confetti layer), phone, stacked, win, hp, length, fmt, delay, focus,
+--   phases, icon, shown; card.show(state) -> false while the raid runs; card.hide()
 local RaidCard = {}
 
 RaidCard.CONFETTI = 8
@@ -49,31 +50,40 @@ function RaidCard.mount(d: any)
 	local root =
 		new("Frame", { Name = "RaidCard", BackgroundTransparency = 1, Visible = false }, d.layer)
 	d.Fit.apply(root, d.slot)
+	new("UISizeConstraint", { MaxSize = rbx.Vector2.new(560, 420) }, root)
 	local centre = UDim2.fromScale(0.5, 0.5) -- device-check: ignore (centred in the slot)
 	paper("kraft", { Size = UDim2.fromScale(1, 1), Position = UDim2.new(0.5, 0, 0.5, 6) }, root) -- device-check: ignore (the sheet's drop)
 	local full = UDim2.fromScale(1, 1)
 	local card = paper("paper", { Size = full, Position = centre }, root, Theme.stroke.bold)
 	local ribbon = paper("buy", {
-		Size = UDim2.fromScale(1.06, 0.3),
-		Position = UDim2.fromScale(0.5, 0.11), -- device-check: ignore (the ribbon across the card's top)
+		Size = UDim2.fromScale(0.8, 0.17),
+		Position = UDim2.fromScale(0.5, 0.1), -- device-check: ignore (the ribbon across the card's top)
 		Rotation = RaidCard.TILT,
 	}, card, Theme.stroke.regular)
 	local title = line("heading", 0.5, ribbon)
 	local practice = paper("kraft", {
-		Size = UDim2.new(0.4, 0, 0, 24),
-		Position = UDim2.fromScale(0.5, 0.28), -- device-check: ignore (the chip under the ribbon)
+		Size = UDim2.new(0.26, 0, 0, 24),
+		Position = UDim2.fromScale(0.85, 0.29), -- device-check: ignore (the chip under the ribbon)
 		Visible = false,
 	}, card, Theme.stroke.hairline)
 	local practiceText = line("label", 0.5, practice)
 	practiceText.Text = Hud.TEXT.practice
-	local body = line("number", 0.38, card)
+	local body = line("number", 0.29, card)
+	local stars = line("heading", 0.29, card)
+	stars.Position, stars.Size = UDim2.fromScale(0.15, 0.29), UDim2.new(0.28, 0, 0, 32) -- device-check: ignore (left of the pay)
+	local stats = line("label", 0.39, card)
+	if d.stacked then -- a narrow portrait card wraps the pay and the stats onto two lines
+		body.Size, stats.Size = UDim2.new(0.92, 0, 0, 44), UDim2.new(0.92, 0, 0, 36)
+	end
+	local bars = new("Frame", { Name = "Bars", Visible = false }, card) -- the contribution bars' seat
+	bars.Position, bars.Size = UDim2.fromScale(0.04, 0.45), UDim2.fromScale(0.92, 0.29) -- device-check: ignore (rows in the card)
 	-- the MVP rows: one per phase — its medallion, the MVP's name, their stat in its
 	-- measure (number first, the number role, on one line)
 	local rows = {}
 	for i = 1, 3 do
 		local row = new("Frame", {
 			AnchorPoint = mid,
-			Position = UDim2.fromScale(0.5, 0.375 + i * 0.105), -- device-check: ignore (a row in the card)
+			Position = UDim2.fromScale(0.5, 0.4 + i * 0.097), -- device-check: ignore (a row in the card)
 			Size = UDim2.fromScale(0.9, 0.095),
 			BackgroundTransparency = 1,
 			Visible = false,
@@ -109,19 +119,26 @@ function RaidCard.mount(d: any)
 			shown = nil :: any,
 		}
 	end
-	local ok = paper("accent", {
-		Size = UDim2.new(0.5, 0, 0, 48), -- a 44 pt touch target at least
-		Position = UDim2.fromScale(0.5, 0.83), -- device-check: ignore (12 px clear of the rows)
-		Text = Hud.TEXT.ok,
-		FontFace = Theme.font("label", rbx.Font, rbx.Enum),
-		TextSize = Theme.size("label", d.phone),
-		TextColor3 = hex(Theme.textOn(tokens, "accent")),
-	}, card, Theme.stroke.regular)
-	motion.press(ok)
+	local function button(tone: string, x: number, text: string): any
+		local b = paper(tone, {
+			Size = UDim2.new(0.44, 0, 0, 48), -- a 44 pt touch target at least
+			Position = UDim2.fromScale(x, 0.87), -- device-check: ignore (clear of the rows)
+			Text = text,
+			FontFace = Theme.font("label", rbx.Font, rbx.Enum),
+			TextSize = Theme.size("label", d.phone),
+			TextColor3 = hex(Theme.textOn(tokens, tone)),
+		}, card, Theme.stroke.regular)
+		motion.press(b)
+		return b
+	end
+	local again = button("accent", 0.26, Hud.TEXT.again)
+	local leave = button("skyDeep", 0.74, Hud.TEXT.leave)
+	local best = 0 -- this session's best damage: RaidSync carries no saved one
 	local shown, serial = false, 0
 	local function hide()
 		if shown then
 			shown = false
+			d.shown(false)
 			motion.close(root, function()
 				root.Visible = shown
 			end)
@@ -131,7 +148,7 @@ function RaidCard.mount(d: any)
 		if not motion.enabled() then
 			return -- reduced motion or Lite: no confetti, the card still says it was won
 		end
-		local from = d.fx.centre(ribbon) - d.layer.AbsolutePosition
+		local from = d.fx.centre(ribbon) - d.sky.AbsolutePosition
 		for i = 1, RaidCard.CONFETTI do
 			local bit = d.fx.lease("image")
 			if not bit then
@@ -141,7 +158,7 @@ function RaidCard.mount(d: any)
 			bit.Image, bit.BackgroundTransparency, bit.AnchorPoint, bit.ZIndex = "", 0, mid, 40
 			bit.BackgroundColor3 = hex(tokens[if i % 2 == 0 then "buy" else "premium"])
 			bit.Size, bit.Rotation = UDim2.fromOffset(10, 14), math.random(0, 90) -- device-check: ignore (a confetti scrap)
-			bit.Position, bit.Parent = UDim2.fromOffset(from.X, from.Y), d.layer -- device-check: ignore (the burst's start)
+			bit.Position, bit.Parent = UDim2.fromOffset(from.X, from.Y), d.sky -- device-check: ignore (the burst's start)
 			local to = from + rbx.Vector2.new(math.cos(a), math.sin(a)) * (110 + math.random(0, 50))
 			motion.tween(bit, "rise", { BackgroundTransparency = 1 })
 			local goal = UDim2.fromOffset(to.X, to.Y) -- device-check: ignore (the burst's end)
@@ -161,6 +178,21 @@ function RaidCard.mount(d: any)
 		ribbon.BackgroundColor3 = hex(tokens[look.tone])
 		title.TextColor3 = hex(Theme.textOn(tokens, look.tone))
 		practice.Visible = look.practice == true
+		local me = state.me
+		local joined, damage = me ~= nil and me.taps > 0, if me then me.taps else 0
+		stars.Visible, stats.Visible = joined, joined
+		body.Size = UDim2.new(if joined then 0.42 else 0.92, 0, 0, body.Size.Y.Offset)
+		if joined then
+			local fresh
+			best, fresh = Hud.best(best, damage)
+			local lit = Hud.stars(state.result == "won", Hud.share(damage, state.total, d.hp))
+			stars.Text = Hud.TEXT.star:rep(lit) .. Hud.TEXT.starDim:rep(3 - lit)
+			local took = Hud.clock(Hud.took(state, d.length))
+			local tail = if fresh
+				then Hud.TEXT.newBest
+				else string.format(Hud.TEXT.best, d.fmt(best))
+			stats.Text = string.format(Hud.TEXT.stats, took, d.fmt(damage), tail)
+		end
 		local mvps = if d.phases then Hud.mvps(state, d.phases) else {}
 		for i, row in rows do
 			local m = mvps[i]
@@ -183,7 +215,8 @@ function RaidCard.mount(d: any)
 		if look.tone == "buy" then
 			confetti()
 		end
-		d.focus(ok)
+		d.shown(true)
+		d.focus(again)
 		local mine = serial
 		d.delay(Hud.CARD, function()
 			if serial == mine then
@@ -192,7 +225,7 @@ function RaidCard.mount(d: any)
 		end)
 		return true
 	end
-	api.hide, api.ok = hide, ok -- the mount wires ok.Activated to hide (Lune fakes have no events)
+	api.hide, api.again, api.leave = hide, again, leave -- the mount wires Activated (Lune fakes have no events)
 	return api
 end
 

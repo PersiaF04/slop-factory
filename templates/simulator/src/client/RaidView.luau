@@ -1,9 +1,10 @@
 --!strict
 -- The Patchwork raid HUD's mount (#1189): RaidBar (the Iron Sovereign's health and clock) with
--- RaidParty in its strip on the HUD layer, and RaidCard (victory / defeat) on the Panels layer,
+-- RaidParty in its strip on the HUD layer, and RaidCard (victory / defeat) on the Game layer,
 -- all fed by the server's RaidSync. The clock ticks between syncs on the shared server clock;
 -- every number is the server's. init.client.luau only requires and mounts this.
 local CollectionService = game:GetService("CollectionService")
+local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +14,7 @@ local RaidView = {}
 function RaidView.mount(env: any, sync: RemoteEvent)
 	local Sim, Framework = ReplicatedStorage.Simulator, ReplicatedStorage.Framework
 	local Config: any, Rules, Slots = require(Sim.Config), require(Sim.Rules), require(Sim.Slots)
+	local Actions = require(Framework.device.Actions)
 	local Device, Theme = require(Framework.device.Device), require(Sim.Theme)
 	local rbx = { Instance = Instance, UDim2 = UDim2, UDim = UDim, Vector2 = Vector2 }
 	rbx.Color3, rbx.Enum, rbx.Font = Color3, Enum, Font
@@ -46,7 +48,7 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 		icon.Parent = parent
 		return icon
 	end
-	d.focus = function(button: GuiObject) -- a pad lands on OK
+	d.focus = function(button: GuiObject) -- a pad lands on Raid again
 		if Device.read().gamepad then
 			GuiService.SelectedObject = button
 		end
@@ -90,9 +92,38 @@ function RaidView.mount(env: any, sync: RemoteEvent)
 	end
 	local party = require(script.Parent.ui.RaidParty).mount(d, bar.party)
 	require(script.Parent.RaidTutor).mount(env, d) -- the first-hit coach and practice card
-	d.layer, d.slot = env.layers.get("Panels"), Slots.raidCard
-	local card = require(script.Parent.ui.RaidCard).mount(d)
-	card.ok.Activated:Connect(card.hide)
+	-- The card rides the scaled Game box; its confetti stays on Panels, in screen pixels.
+	d.sky, d.slot = env.layers.get("Panels"), Slots.raidCard
+	d.hp, d.length = Config.event.raid.taps, Config.event.raid.length
+	local remotes, card = ReplicatedStorage:WaitForChild("Remotes"), nil :: any
+	local uses: any = { -- Go lands back on the raid deck; the first zone is the plaza's
+		again = { "GoMinigame", "raid", Enum.KeyCode.Return, Enum.KeyCode.ButtonX },
+		leave = { "EnterZone", Config.zones[1].id, Enum.KeyCode.Backspace, Enum.KeyCode.ButtonB },
+	}
+	local function act(name: string)
+		card.hide();
+		(remotes:WaitForChild(uses[name][1]) :: RemoteEvent):FireServer(uses[name][2])
+	end
+	d.shown = function(on: boolean) -- the pad and key shortcuts live only while the card is up
+		for name, use in uses do
+			Actions.unbind(ContextActionService, `Raid_{name}`)
+			if on then -- `menu`: the card's own chips are the touch buttons
+				local spec: any = { title = d.Hud.TEXT[name], menu = true }
+				spec.keyboard, spec.gamepad = { use[3] }, { use[4] }
+				Actions.bind(ContextActionService, `Raid_{name}`, spec, function(state)
+					if state == Enum.UserInputState.Begin then
+						act(name)
+					end
+				end)
+			end
+		end
+	end
+	card = require(script.Parent.ui.RaidCard).mount(d)
+	for name in uses do
+		card[name].Activated:Connect(function()
+			act(name)
+		end)
+	end
 
 	local last: any = nil
 	sync.OnClientEvent:Connect(function(state: any)

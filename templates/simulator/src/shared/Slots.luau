@@ -79,8 +79,8 @@ toast.text[2], toast.overlay, toast.group = 2, true, "front"
 -- around a raid, so they draw over the HUD as front overlays.
 local raidBoss = slot(0.5, 0.24, 0.5, 0.8, 0.5, 1, 24) -- "Dive through the rings!"
 raidBoss.text[2], raidBoss.overlay, raidBoss.group = 4, true, "front"
-local raidCard = slot(0.62, 0.46, 0.5, 0.5, 0.5, 0.5, 22) -- "Tap a shield pad to join"
-raidCard.text[2], raidCard.overlay, raidCard.group = 6, true, "front"
+local raidCard = slot(0.84, 0.9, 0.5, 0.5, 0.5, 0.5, 34) -- "Time 1:42 · Damage 120 · New best!"
+raidCard.text[2], raidCard.overlay, raidCard.group = 9, true, "front"
 -- The rare-pull banner (#1186): a ticket that drops in at the top centre while anyone's rare
 -- pull shows (client/ui/RareBanner caps it at 600x84 px). A front overlay: it may sit over the
 -- counters for its few seconds.
