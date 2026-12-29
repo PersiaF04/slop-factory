@@ -298,12 +298,13 @@ game:GetService("RunService").Heartbeat:Connect(require(script.ui.ZoneTransition
 		Fit.apply(card, Slots.zoneCard)
 	end,
 	position = function()
-		-- The race tube crosses altitude bands; no zone card may play mid-run (#1902 R4).
-		if env.raceFlying and env.raceFlying() then
-			return nil
-		end
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		return root and root.Position
+	end,
+	-- A minigame session (lobby through result) plays no zone card: the race tube
+	-- and the disarm's park both cross altitude bands (#1902 R4, #1915).
+	inRun = function()
+		return Players.LocalPlayer:GetAttribute(MinigameSession.ATTR) ~= nil
 	end,
 	pads = require(ReplicatedStorage.Simulator.SkyBands).pads(workspace:GetAttributes()),
 	delay = task.delay,

@@ -17,6 +17,7 @@ export type Env = ZoneCard.Env & {
 	lighting: any, -- Lighting, for SkyGrade
 	position: () -> any?, -- the local root's position, nil while respawning
 	pads: { [number]: any }?, -- SkyBands.pads: a hand-built map's landings, nil on the grid
+	inRun: (() -> boolean)?, -- a minigame session plays no card: its flights cross bands
 }
 
 function ZoneTransition.new(env: Env)
@@ -53,6 +54,13 @@ function ZoneTransition.new(env: Env)
 	local zt = {}
 	-- Per frame (Heartbeat): cheap arithmetic, no remotes.
 	function zt.step()
+		-- A session crosses bands by design — the race tube and the disarm's park
+		-- (#1902 R4 armed; #1915 the result's ride home). Suppress through "closed":
+		-- the next read re-seeds the sky without a card.
+		if env.inRun and env.inRun() then
+			shown = nil
+			return
+		end
 		local pos = env.position()
 		if not pos then
 			shown = nil -- respawning: the next read sets the sky without a card
