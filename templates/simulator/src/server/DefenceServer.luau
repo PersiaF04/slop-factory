@@ -206,6 +206,12 @@ function DefenceServer.start(ctx: any)
 			if not towerId then
 				return
 			end
+			-- Placing is joining (Persia, 12-29: "the place button doesnt work"): the tray
+			-- opens for anyone on the board, so a player who walked on without the pad's
+			-- prompt joins here instead of having the place dropped silently.
+			if not solo[player] and run.breeze[player] == nil then
+				joinRun(player)
+			end
 			local placed = if b
 				then runOf(player).placeAt(player, towerId, a, b, level, bonus, uid)
 				else runOf(player).place(player, towerId, a, level, bonus, uid)
