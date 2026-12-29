@@ -1,5 +1,33 @@
 {
  "className": "Model",
+ "properties": {
+  "WorldPivotData": {
+   "OptionalCFrame": {
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "orientation": [
+     [
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      0,
+      1
+     ]
+    ]
+   }
+  }
+ },
  "children": [
   {
    "name": "SwingingKiteTailRope",
@@ -40,7 +68,33 @@
     },
     "Anchored": true,
     "CanCollide": false,
-    "CollisionFidelity": "Box"
+    "CollisionFidelity": "Box",
+    "PivotOffset": {
+     "CFrame": {
+      "position": [
+       -0.0,
+       7.011,
+       -0.012
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    }
    }
   }
  ]
