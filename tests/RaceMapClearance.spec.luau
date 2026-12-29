@@ -7,7 +7,6 @@ local R = require("../templates/simulator/src/shared/RaceTrack")
 local TRACKS = require("../templates/simulator/src/shared/RaceTracks")
 
 local CLEAR, CELL = 30, 200
-local WORLD = { meadow = true } -- the circuits drawn in world studs so far
 
 -- Every part's box, bucketed by the CELL-stud columns its reach (box + tube + CLEAR) covers.
 local function grid(reach: number)
@@ -45,27 +44,22 @@ local function gap(part: any, q: any): number
 end
 
 return function(t)
-	t.test("the world-stud courses keep their tube clear of every island", function()
+	t.test("all six world-stud courses keep their tube clear of every island", function()
 		local cells = grid(18 + CLEAR)
 		for _, track in TRACKS do
-			if WORLD[track.id] then
-				local n = math.ceil(R.length(track) / 10) -- a sample every ~10 studs
-				local worst, at = math.huge, nil
-				for i = 0, n - 1 do
-					local s = R.at(track, i / n)
-					local q = roblox.Vector3.new(s.x, s.y, s.z)
-					for _, part in cells[`{math.floor(s.x / CELL)},{math.floor(s.z / CELL)}`] or {} do
-						local d = gap(part, q) - track.radius
-						if d < worst then
-							worst, at = d, part:GetFullName()
-						end
+			local n = math.ceil(R.length(track) / 10) -- a sample every ~10 studs
+			local worst, at = math.huge, nil
+			for i = 0, n - 1 do
+				local s = R.at(track, i / n)
+				local q = roblox.Vector3.new(s.x, s.y, s.z)
+				for _, part in cells[`{math.floor(s.x / CELL)},{math.floor(s.z / CELL)}`] or {} do
+					local d = gap(part, q) - track.radius
+					if d < worst then
+						worst, at = d, part:GetFullName()
 					end
 				end
-				t.expect(
-					worst >= CLEAR,
-					`{track.id}'s wall runs {math.floor(worst)} studs off {at}`
-				)
 			end
+			t.expect(worst >= CLEAR, `{track.id}'s wall runs {math.floor(worst)} studs off {at}`)
 		end
 	end)
 end
