@@ -10,7 +10,6 @@ local FLARE = table.freeze({
 	gamepad = "Press A or R2 before landing",
 	keyboard = "Press Space or F before landing",
 })
--- The step's line for the input in hand; uncoached steps keep TutorialScript's copy.
 function DiveTutor.line(step: any, input: string?): string
 	return if step.id == "flare" then FLARE[input or "keyboard"] or FLARE.keyboard else step.text
 end
@@ -18,62 +17,65 @@ end
 function DiveTutor.mount(d: any)
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local Sim, remotes = ReplicatedStorage.Simulator, ReplicatedStorage:WaitForChild("Remotes")
-	local Rules, Session = require(Sim.Rules), require(Sim.MinigameSession)
+	local Rules, Session, Tour = require(Sim.Rules), require(Sim.MinigameSession), require(Sim.Tour)
 	local Device = require(ReplicatedStorage.Framework.device.Device)
 	local layer, phone = d.layer("Game"), d.phone()
-	local overlay = TutorOverlay.mount({
-		rbx = d.rbx,
-		Theme = d.Theme,
-		tokens = d.tokens,
-		motion = d.motion,
-		phone = phone,
-		Fit = { apply = d.fit },
-		slot = d.slots.mgTutor,
-		layer = layer,
-	})
-	local card = ResultCard.mount({
-		rbx = d.rbx,
-		theme = d.Theme,
-		motion = d.motion,
-		delay = d.delay,
-		tap = function(button, fn)
-			button.Activated:Connect(fn)
-		end,
-		panel = function(title)
-			return PaperPanel.new(
-				{ rbx = d.rbx, theme = d.Theme, close = Rules.HUD_TEXT.close, phone = phone },
-				{ title = title }
-			)
-		end,
-		Fit = { apply = d.fit },
-		slot = d.slots.mgResult,
-		layer = layer,
-		fmt = d.abbreviate,
-		text = Session.RESULT_TEXT,
-		phone = phone,
-		landscape = true,
-	})
+	local ui = table.clone(d)
+	ui.Fit, ui.layer, ui.phone = { apply = d.fit }, layer, phone
+	ui.place = Tour.place
+	ui.world = function(name: string)
+		local part = workspace:FindFirstChild(name, true)
+		return part and (part :: BasePart).Position
+	end
+	ui.project = function(pos: Vector3)
+		local camera = d.camera()
+		if not camera then
+			return 0, 0, false
+		end
+		local at, on = camera:WorldToViewportPoint(pos)
+		return at.X, at.Y, on
+	end
+	ui.slot = d.slots.mgTutor
+	local overlay = TutorOverlay.mount(ui)
+	local cardDeps = table.clone(ui)
+	cardDeps.slot = d.slots.mgResult
+	cardDeps.theme, cardDeps.fmt, cardDeps.text = d.Theme, d.abbreviate, Session.RESULT_TEXT
+	cardDeps.landscape = true
+	cardDeps.tap = function(button, fn)
+		button.Activated:Connect(fn)
+	end
+	cardDeps.panel = function(title)
+		return PaperPanel.new(
+			{ rbx = d.rbx, theme = d.Theme, close = Rules.HUD_TEXT.close, phone = phone },
+			{ title = title }
+		)
+	end
+	local card = ResultCard.mount(cardDeps)
 	remotes:WaitForChild("TutorialSync").OnClientEvent:Connect(function(payload)
 		local step = payload and payload.step
-		if payload.active == "dive" and step then
-			local shown = table.clone(step)
-			shown.text = DiveTutor.line(shown, Device.read().preferred)
-			overlay.render(shown)
+		if payload and payload.active == "dive" and step then
+			step.text = DiveTutor.line(step, Device.read().preferred)
+			overlay.render(step)
 		else
 			overlay.render(nil)
 		end
 	end)
-	local intent = remotes:WaitForChild("MinigameIntent")
-	local function send(what)
-		return function()
-			intent:FireServer(what)
+	local again = remotes:WaitForChild("DiveAgain")
+	d.sync.OnClientEvent:Connect(function(kind, payload)
+		if kind ~= "end" or not (payload and payload.tutorial) or payload.cancelled then
+			return
 		end
-	end
-	remotes:WaitForChild("MinigameResult").OnClientEvent:Connect(function(result)
-		if result and result.id == "dive" then
-			card.play(result, { again = send("again"), leave = send("leave") })
-		end
+		card.play({
+			id = "dive",
+			outcome = if payload.landed then "win" else "lose",
+			score = payload.score or 0,
+			rewards = { { currency = d.currency, amount = payload.breeze or 0 } },
+		}, {
+			again = function()
+				again:FireServer()
+			end,
+			leave = function() end,
+		})
 	end)
 end
-
 return DiveTutor

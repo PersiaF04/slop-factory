@@ -47,7 +47,7 @@ function DiveFlight.new(deps: Deps)
 				look = Vector3.new(move.X, look.Y, move.Z).Unit
 			end
 			local want = Skydive.velocity(spec, run.open, { x = look.X, y = look.Y, z = look.Z })
-			if run.slow then -- the guided first drop falls at half speed
+			if run.slow and not run.open then -- the guided first drop falls at half speed
 				want.y *= 0.5
 			end
 			local eased =

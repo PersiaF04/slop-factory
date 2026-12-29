@@ -2116,12 +2116,11 @@ local _minigameHub = (function() -- the game lanes (D6, R8, V2, G2, T2) take it 
 	Players.PlayerRemoving:Connect(hub.drop)
 	return hub
 end)()
-if dive then -- the guided first dive's result card; Again is an instant lift back up
-	dive.wire(tutorials, _minigameHub, Config.train.currency)
-	_minigameHub.register("dive", {
-		stars = { 400, 700, 950 },
-		again = dive.retry,
-	})
+if dive then -- the guided first dive's Again is an instant lift back up
+	dive.wire(tutorials)
+	remote("DiveAgain", {}, function(player)
+		dive.retry(player)
+	end)
 end
 
 -- Starfall Catch (#1807): Go lands on the Starfall Bowl's moon-gate pad and starts a round on

@@ -98,7 +98,7 @@ function DiveHud.start(deps: Deps): any
 		elseif kind == "end" then
 			finish()
 			if not payload.cancelled then
-				if not payload.tutorial then -- the guided run cards through MinigameResult instead
+				if not payload.tutorial then -- the guided run uses the shared ResultCard instead
 					card.result(payload)
 				end
 				deps.cue(if payload.landed then "levelUp" else "needMore")

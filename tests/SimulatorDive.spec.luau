@@ -1,6 +1,7 @@
 -- Kite skydiving on the server (#1167): a dive starts only on the jump pad, rings count from the
 -- server's own samples, a teleport ends the run unpaid, the flare is graded by the server's
 -- height, and the landing pays once and posts to the board.
+local fs = require("@lune/fs")
 local DiveScore = require("../templates/simulator/src/shared/DiveScore")
 local DiveTutor = require("../templates/simulator/src/client/ui/DiveTutor")
 local KiteDive = require("../templates/simulator/src/server/KiteDive")
@@ -173,8 +174,8 @@ return function(t)
 		t.expect(w.paid.ana == 10 * 1 * 2 * 0.25, "the miss rate")
 	end)
 
-	t.test("a first dive is guided, saved and carded through the hub", function()
-		local w, finished = world(), nil
+	t.test("a first dive is guided, saved and carded", function()
+		local w = world()
 		local save = { tutorials = {} }
 		local api = Tutorials.new({
 			save = function()
@@ -182,28 +183,24 @@ return function(t)
 			end,
 			push = function() end,
 		})
-		local hub = {
-			begin = function()
-				return true
-			end,
-			finish = function(_, _, run)
-				finished = run
-			end,
-		}
-		w.dive.wire(api, hub, "Breeze")
+		w.dive.wire(api)
 		w.where.ana = { x = 2004, y = 238, z = 300 }
 		t.expect(w.dive.start("ana"), "the prompt entry locks the guided run")
+		w.dive.cancel("ana", "test")
+		t.expect(not api.active("ana", "dive"), "a cancel closes the coach")
+		w.where.ana = { x = 2004, y = 238, z = 300 }
+		t.expect(w.dive.start("ana"), "a fresh attempt locks again")
 		local start = w.last("start")
 		t.expect(start.seed == Skydive.PRACTICE_SEED, "the easy fixed seed")
 		local ring = Skydive.path(SPEC, w.where.ana, LAND, start.seed)[1]
 		w.fly("ana", ring, 2)
-		w.fly("ana", { x = 0, y = 160, z = 300 }, 2)
-		w.dive.flare("ana")
-		w.fly("ana", { x = 2, y = 103, z = 301 }, 4)
+		w.dive.flare("ana") -- even an early flare lands inside the guided run's longer clock
+		w.fly("ana", { x = 2, y = 103, z = 301 }, 45)
 		w.fly("ana", { x = 2, y = 103, z = 301 }, 1)
 		t.expect(save.tutorials.dive == true, "Tutorials.finish saved the guided run")
-		t.expect(finished and finished.rewards[1].currency == "Breeze", "the result card's reward")
-		t.expect(w.paid.ana == nil and w.last("end").tutorial == true, "hub-paid")
+		local ended = w.last("end")
+		t.expect(ended.score == 450 and ended.tutorial == true, "the card payload's score")
+		t.expect(w.paid.ana ~= nil, "paid")
 		local step = { id = "flare", text = "Hold jump to flare before landing" }
 		t.expect(DiveTutor.line(step, "touch") == "Tap Open kite before landing")
 		t.expect(DiveTutor.line(step, "gamepad") == "Press A or R2 before landing")
@@ -211,8 +208,7 @@ return function(t)
 	end)
 
 	t.test("the server wires the pad's prompt, the flare intent and a per-frame sample", function()
-		local server =
-			require("@lune/fs").readFile("templates/simulator/src/server/init.server.luau")
+		local server = fs.readFile("templates/simulator/src/server/init.server.luau")
 		local block = string.match(server, "\nif %(Config :: any%)%.dive then\n(.-)\nend\n") or ""
 		for _, want in
 			{ "prompt.Triggered", 'remote("DiveFlare", {}', "Heartbeat:Connect(dive.step)" }
